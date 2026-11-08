@@ -1,0 +1,12 @@
+experts (nvfp4 + scales)        11.964 GiB
+attention (bf16)                 2.068 GiB
+embed_tokens                     1.375 GiB
+vision tower+embed (bf16)        1.067 GiB
+dense mlp (bf16)                 0.997 GiB
+router                           0.020 GiB
+norms/other                      0.001 GiB
+total 17.492436554282904 GiB
+dtype U8 10.635
+dtype BF16 5.528
+dtype F8_E4M3 1.329
+dtype F32 0.0

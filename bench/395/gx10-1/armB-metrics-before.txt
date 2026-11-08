@@ -1,0 +1,16 @@
+vllm:spec_decode_num_drafts_total{engine="0",model_name="gemma-4-26b-a4b-nvfp4"} 0.0
+vllm:spec_decode_num_drafts_created{engine="0",model_name="gemma-4-26b-a4b-nvfp4"} 1.7940998703139718e+09
+vllm:spec_decode_num_draft_tokens_total{engine="0",model_name="gemma-4-26b-a4b-nvfp4"} 0.0
+vllm:spec_decode_num_draft_tokens_created{engine="0",model_name="gemma-4-26b-a4b-nvfp4"} 1.7940998703140006e+09
+vllm:spec_decode_num_accepted_tokens_total{engine="0",model_name="gemma-4-26b-a4b-nvfp4"} 0.0
+vllm:spec_decode_num_accepted_tokens_created{engine="0",model_name="gemma-4-26b-a4b-nvfp4"} 1.7940998703140213e+09
+vllm:spec_decode_num_accepted_tokens_per_pos_total{engine="0",model_name="gemma-4-26b-a4b-nvfp4",position="0"} 0.0
+vllm:spec_decode_num_accepted_tokens_per_pos_total{engine="0",model_name="gemma-4-26b-a4b-nvfp4",position="1"} 0.0
+vllm:spec_decode_num_accepted_tokens_per_pos_total{engine="0",model_name="gemma-4-26b-a4b-nvfp4",position="2"} 0.0
+vllm:spec_decode_num_accepted_tokens_per_pos_total{engine="0",model_name="gemma-4-26b-a4b-nvfp4",position="3"} 0.0
+vllm:spec_decode_num_accepted_tokens_per_pos_total{engine="0",model_name="gemma-4-26b-a4b-nvfp4",position="4"} 0.0
+vllm:spec_decode_num_accepted_tokens_per_pos_created{engine="0",model_name="gemma-4-26b-a4b-nvfp4",position="0"} 1.7940998703140438e+09
+vllm:spec_decode_num_accepted_tokens_per_pos_created{engine="0",model_name="gemma-4-26b-a4b-nvfp4",position="1"} 1.7940998703140502e+09
+vllm:spec_decode_num_accepted_tokens_per_pos_created{engine="0",model_name="gemma-4-26b-a4b-nvfp4",position="2"} 1.7940998703140562e+09
+vllm:spec_decode_num_accepted_tokens_per_pos_created{engine="0",model_name="gemma-4-26b-a4b-nvfp4",position="3"} 1.7940998703140619e+09
+vllm:spec_decode_num_accepted_tokens_per_pos_created{engine="0",model_name="gemma-4-26b-a4b-nvfp4",position="4"} 1.7940998703140676e+09

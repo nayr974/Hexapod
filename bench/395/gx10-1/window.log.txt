@@ -1,0 +1,15 @@
+2026-11-08T00:35:10.775Z T0 guard armed (hexapod-tier-a-restore-395, fires Sun 2026-11-08 02:05:10 UTC)
+2026-11-08T00:35:27.532Z STOP_TS (docker stop -t 30 qwen38-flash rc=0; exited 2026-11-08T00:35:27.441384591Z)
+2026-11-08T00:46:00.475Z copy done (18 files sha256 match; image tar ee093bf2 match, layers identical, loaded id a0dfdeea under overlay2)
+2026-11-08T00:49:53.098Z gemma up (arm none; StartedAt 2026-11-08T00:46:02.659083003Z; Application startup complete 00:49:34.849Z; /v1/models 200)
+2026-11-08T01:00:27.168Z arm A done (none; 600.7 s, 34 cold, 322 hit, 0 errors)
+2026-11-08T01:04:45.262Z gemma up (arm dflash5; Application startup complete 01:04:30.880Z)
+2026-11-08T01:15:18.731Z arm B done (dflash5; 601.3 s, 42 cold, 409 hit, 0 errors)
+2026-11-08T01:15:20.006Z gemma removed (bench395-gemma4 count now 0)
+2026-11-08T01:24:46.200Z QWEN_200 (restore-395, 566s after its start)
+2026-11-08T01:24:48.249Z memwatch active (/home/ryan/bench-archive/model-performance-d9d10/395-20261108T012446Z)
+2026-11-08T01:39:05.451Z warm ok (first warm at the seal 01:27:04Z: cached 20800 of 21064, the pre-window seal; uncached 264 vs 17 before, steady over 5 warms, ttft 337-353 ms from 01:31Z)
+active
+0
+0
+/dev/nvme0n1p2  916G  688G  182G  80% /

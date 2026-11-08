@@ -1,0 +1,163 @@
+0a1,6
+> {#
+>   Template: Google Gemma 4 Canonical Chat Template
+>   Author: Google Gemma Engineering Team
+>   Published: 2026-07-09
+>   Context: Fixed tool-calling loops, turn closures, and thinking content-ordering.
+> #}
+119c125,127
+<     {%- if argument is string -%}
+---
+>     {%- if argument is none -%}
+>         {{- 'null' -}}
+>     {%- elif argument is string -%}
+175c183,184
+< {%- set ns = namespace(prev_message_type=None) -%}
+---
+> {#- ===== SETUP ===== -#}
+> {%- set ns = namespace(prev_message_type=None, prev_non_tool_role=None) -%}
+176a186,187
+> {%- set enable_thinking = enable_thinking | default(false) -%}
+> {%- set preserve_thinking = preserve_thinking | default(false) -%}
+179c190
+< {%- if (enable_thinking is defined and enable_thinking) or tools or messages[0]['role'] in ['system', 'developer'] -%}
+---
+> {%- if enable_thinking or tools or (messages and messages[0]['role'] in ['system', 'developer']) -%}
+182c193
+<     {%- if enable_thinking is defined and enable_thinking -%}
+---
+>     {%- if enable_thinking -%}
+186c197
+<     {%- if messages[0]['role'] in ['system', 'developer'] -%}
+---
+>     {%- if messages and messages[0]['role'] in ['system', 'developer'] -%}
+220,232c231,232
+<     {#- Detect continuation: suppress duplicate <|turn>model when previous non-tool message was also assistant -#}
+<     {%- set prev_nt = namespace(role=None, found=false) -%}
+<     {%- if loop.index0 > 0 -%}
+<         {%- for j in range(loop.index0 - 1, -1, -1) -%}
+<             {%- if not prev_nt.found -%}
+<                 {%- if loop_messages[j]['role'] != 'tool' -%}
+<                     {%- set prev_nt.role = loop_messages[j]['role'] -%}
+<                     {%- set prev_nt.found = true -%}
+<                 {%- endif -%}
+<             {%- endif -%}
+<         {%- endfor -%}
+<     {%- endif -%}
+<     {%- set continue_same_model_turn = (role == 'model' and prev_nt.role == 'assistant') -%}
+---
+>     {#- Detect continuation using tracked state — O(1) instead of O(n) backward scan -#}
+>     {%- set continue_same_model_turn = (role == 'model' and ns.prev_non_tool_role == 'assistant') -%}
+234a235
+> 
+239c240,241
+<     {%- if thinking_text and loop.index0 > ns_turn.last_user_idx and message.get('tool_calls') -%}
+---
+>     {%- set thinking_gate = (loop.index0 > ns_turn.last_user_idx) or (preserve_thinking and message.get('tool_calls')) -%}
+>     {%- if thinking_text and thinking_gate -%}
+243,244c245,246
+<             {%- if message['tool_calls'] -%}
+<                 {%- for tool_call in message['tool_calls'] -%}
+---
+>             {%- if message.get('tool_calls') -%}
+>                 {%- for tool_call in message.get('tool_calls') -%}
+254,255c256,262
+<                     {%- elif function['arguments'] is string -%}
+<                         {{- function['arguments'] -}}
+---
+>                     {%- elif function['arguments'] is none -%}
+>                     {%- else -%}
+>                         {{- raise_exception(
+>                             "chat_template: tool_calls[].function.arguments must be a "
+>                             "JSON object (mapping), not a string. Deserialize arguments "
+>                             "before passing to the template."
+>                         ) -}}
+265,266c272,273
+<                 {%- for tool_response in message['tool_responses'] -%}
+<                     {{- format_tool_response_block(tool_response['name'] | default('unknown'), tool_response['response']) -}}
+---
+>                 {%- for tool_response in message.get('tool_responses') -%}
+>                     {{- format_tool_response_block(tool_response['name'] | default('unknown', true), tool_response['response']) -}}
+280,281c287,288
+<                         {%- set ns_tname = namespace(name=follow.get('name') | default('unknown')) -%}
+<                         {%- for tc in message['tool_calls'] -%}
+---
+>                         {%- set ns_tname = namespace(name=follow.get('name') or 'unknown') -%}
+>                         {%- for tc in message.get('tool_calls') -%}
+297a305,313
+>                             {%- for part in tool_body -%}
+>                                 {%- if part.get('type') in ['image', 'image_url'] -%}
+>                                     {{- '<|image|>' -}}
+>                                 {%- elif part.get('type') in ['audio', 'input_audio'] -%}
+>                                     {{- '<|audio|>' -}}
+>                                 {%- elif part.get('type') == 'video' -%}
+>                                     {{- '<|video|>' -}}
+>                                 {%- endif -%}
+>                             {%- endfor -%}
+308c324
+<             {%- if message['content'] is string -%}
+---
+>             {%- if message.get('content') is string -%}
+314c330
+<             {%- elif message['content'] is sequence -%}
+---
+>             {%- elif message.get('content') is sequence -%}
+316c332
+<                     {%- if item['type'] == 'text' -%}
+---
+>                     {%- if item.get('type') == 'text' -%}
+322c338
+<                     {%- elif item['type'] == 'image' -%}
+---
+>                     {%- elif item.get('type') in ['image', 'image_url'] -%}
+324,325c340
+<                         {%- set ns.prev_message_type = 'image' -%}
+<                     {%- elif item['type'] == 'audio' -%}
+---
+>                     {%- elif item.get('type') in ['audio', 'input_audio'] -%}
+327,328c342
+<                         {%- set ns.prev_message_type = 'audio' -%}
+<                     {%- elif item['type'] == 'video' -%}
+---
+>                     {%- elif item.get('type') == 'video' -%}
+330d343
+<                         {%- set ns.prev_message_type = 'video' -%}
+338a352,368
+>         {#- Forward-scan: find next non-tool message role for continuation detection -#}
+>         {%- set next_nt = namespace(role=None, found=false) -%}
+>         {%- for j in range(loop.index0 + 1, loop_messages | length) -%}
+>             {%- if not next_nt.found -%}
+>                 {%- if loop_messages[j]['role'] != 'tool' -%}
+>                     {%- set next_nt.role = loop_messages[j]['role'] -%}
+>                     {%- set next_nt.found = true -%}
+>                 {%- endif -%}
+>             {%- endif -%}
+>         {%- endfor -%}
+> 
+>         {%- set continues_into_next = (
+>             role == 'model'
+>             and next_nt.role == 'assistant'
+>             and (not message.get('tool_calls') or ns_tr_out.flag)
+>         ) -%}
+> 
+341c371,372
+<         {%- elif not (ns_tr_out.flag and not has_content) -%}
+---
+>         {%- elif continues_into_next -%}
+>         {%- elif not (ns_tr_out.flag and not has_content and not next_nt.found) -%}
+343a375,377
+> 
+>     {#- Track previous non-tool role for next iteration (avoids O(n) backward scan) -#}
+>     {%- set ns.prev_non_tool_role = message['role'] -%}
+350c384
+<         {%- if not enable_thinking | default(false) -%}
+---
+>         {%- if not enable_thinking -%}
+352a387,388
+>     {%- elif ns.prev_message_type == 'tool_response' and enable_thinking -%}
+>         {{- '<|channel>thought\n' -}}
+354c390
+< {%- endif -%}
+\ No newline at end of file
+---
+> {%- endif -%}

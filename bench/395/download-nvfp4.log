@@ -1,0 +1,7 @@
+2026-11-08T00:19:25Z
+Hint: A new version of huggingface_hub (2.4.0) is available! You are using version 1.30.0.
+Hint: The `hf-cli` skill is not installed. Run `hf skills add -g --claude` to teach your AI agents how to use the `hf` CLI.
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+path=/home/ryan/.cache/huggingface/hub/models--nvidia--Gemma-4-26B-A4B-NVFP4/snapshots/a19cfe00be84568a6867111c9a68c9c44fdcffe6
+exit 0
+2026-11-08T00:22:04Z

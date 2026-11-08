@@ -1,194 +1,179 @@
-# 395 stage (i): Gemma 4 26B-A4B NVFP4A16 on stock vLLM, gx10-2
+# 395 stage (i): Gemma 4 26B-A4B NVFP4 on stock vLLM 0.33 (run on gx10-1)
 
-Brief `docs/tasks/395-gemma4-nvfp4a16-as-the-live-model.md`, decision 152, stage (i) only.
-Box gx10-2, worktree `wt-395` on origin/main 790b7f02. Raw data is under `bench/395/`.
-Times are from gx10-2's clock, 2026-11-07.
-Serves `docs/architecture/personality.md` section 3.7; **no audit row changed**: nothing was swapped, so
-the live engine and the model of record are unchanged.
+Brief `docs/tasks/395-gemma4-nvfp4a16-as-the-live-model.md`, decisions 152 and 153, stage (i) only.
+Worktree `wt-395b` on origin/main be6fb17a. Raw data in `bench/395/` (gx10-1 run: `bench/395/gx10-1/`).
+Times are UTC, read from each box's clock, 2026-11-07/08.
+Serves `docs/architecture/personality.md` section 3.7. **No audit row changed**: nothing was swapped,
+and the live engine, its argv and the model of record are unchanged.
 
-## Verdict: BLOCKED, so stage (ii) is not recommended as briefed
+## Verdict: PASSES on every stage (i) invariant it can measure; stage (ii) may proceed
 
-1. **Stock vLLM 0.33.0 refuses the checkpoint.** The error is
-   `ValueError: There is no module or parameter named 'layers.0.moe' in Gemma4Model`
-   (`attempts/a4-modelopt-textonly.log:113`). The checkpoint stores the experts
-   unfused, as `moe.experts.N.{gate,up,down}_proj`. The gemma4 loaders in the v0.33.0 image,
-   the v0.33.0 tag and upstream `main` (2026-11-07) have no mapping for those keys
-   (`attempts/a6-upstream-loader-check.txt`: 0 hits for `moe.experts` in each). So a
-   nightly is expected to refuse it too. That is a static reading; no nightly was launched.
-2. **The card's `gemma4_patched.py` does not import on 0.33.**
-   It fails with `ImportError: cannot import name 'FusedMoE' from 'vllm.model_executor.layers.fused_moe'`
-   (`attempts/a5-patch-import-check.txt`). It was written against an April vLLM.
-   Planning allowed the patch, but it would first have to be ported to 0.33, which is PR 157's
-   `fix-gemma4-nvfp4-moe` territory. Whether a patched image may go under the live robot
-   is Ryan's call.
-3. **The 22 GiB cap is broken before the KV cache exists.** Footprint (pre-start
-   MemAvailable minus the load's minimum) was **23.66 GiB** with multimodal on (my watch
-   killed it at 22:46:34Z) and **22.45 GiB** text-only, at the refusal, with no KV cache,
-   CUDA graphs or drafter yet. No `--max-model-len`/`--max-num-seqs` fits it in 22 GiB.
+`nvidia/Gemma-4-26B-A4B-NVFP4` loads and serves on the publisher's stock `vllm/vllm-openai:v0.33.0`
+with **no patch**. Against the robot's real 21,062-token prompt and 20 of Ryan's past turns:
 
-With no load completed, there are no TTFT, decode, tool-call, streaming or drafter numbers.
-Every latency invariant is **blocked**; the table is at the end.
+| figure | Gemma, no drafter | Gemma + DFlash 5 | live Qwen3.8 (recorded, not re-measured) |
+|---|---|---|---|
+| TTFT on a cache hit p50 / p90 / max | **134 / 152 / 170 ms** (uncached p50 5) | 152 / 179 / 244 ms | healthy warm minimum 179.9-230.1 ms at uncached 17 (inv. 3) |
+| TTFT cold (21.1k uncached) p50 / p90 | **3,722 / 4,078 ms** | 4,094 / 4,149 ms | model: 237.9 + 0.4715 x 21,105 = 10,189 ms |
+| decode tok/s on prose p50 / min | 27.5 / 24.2 | **45.6 / 31.3** | 25.5 (baseline 2026-09-23) |
+| requests, errors | 356, 0 | 451, 0 | |
+| tool call through `ModelGateway.stream_turn` | `roon_now_playing {"zone":"Office"}`, 1 ToolCallDelta | same | |
+| load (container start to startup complete) | 212 s | 241 s | 588 s (11-05), 566 s (this restore) |
+
+So the cold prefill is about 2.7x faster than the live model's. The cache hit is faster than the
+live healthy minimum, and decode without the drafter matches the live rate. With DFlash, decode is
+1.8x the live rate, but TTFT on a hit is 18 ms worse. Rikkarth's reference (decode p50 66 tok/s,
+TTFT 107 ms) was on the AEON-7 image and was not reached here.
+
+**Recommendation: PASS for stage (ii)**, with the DFlash drafter optional, for two reasons:
+- Its 28.7 % acceptance gives +66 % decode, but costs a hit-TTFT regression. It also needs 0.94 GiB more weights.
+- Its own log: `Draft model DFlashQwen3ForCausalLM does not support external multimodal embeddings`, so drafts on camera turns are text-only.
+
+The open risk is invariant 3 (tools render after the system text, below). Planning should price it
+before the swap.
 
 ## Versions
 
 | item | value |
 |---|---|
-| image | `vllm/vllm-openai:v0.33.0`, id/digest `sha256:d825baf9ce4b…`, arm64, pulled 21:06–21:14Z (`pull-v0.33.0.log`) |
-| in image | vLLM 0.33.0, torch 2.14.0+cu130, transformers 5.20.2, flashinfer 0.7.2.post1, cubin and jit-cache present (`image-v0.33.0-versions.txt`) |
-| checkpoint | `bg-digitalservices/Gemma-4-26B-A4B-it-NVFP4A16` @ `92b6b7a332bd27e2356321b13473daaa494c5c26`, 16.42 GB in 3 shards (`gemma-checkpoint-hashes.txt`) |
-| drafter | `z-lab/gemma-4-26B-A4B-it-DFlash` @ `77d4202772dfe50b2396ec7bac9cfffc7b9e7057`, 0.86 GB; architecture `DFlashDraftModel`, model_type qwen3 |
-| live engine (read on gx10-1) | container `qwen38-flash`, `local-inference-lab/Qwen3.8-Flash-Next-NVFP4` @ `7c4f1bc1`, `--max-model-len 262144` |
+| image | `vllm/vllm-openai:v0.33.0`, gx10-2 id `sha256:d825baf9ce4b…`; moved to gx10-1 by `docker save`/`load` (tar sha256 ee093bf2… both ends; RootFS layer list identical; gx10-1 id a0dfdeea under overlay2) |
+| in image | vLLM 0.33.0, torch 2.14.0+cu130, transformers 5.20.2, flashinfer 0.7.2.post1 (`image-v0.33.0-versions.txt`) |
+| checkpoint | `nvidia/Gemma-4-26B-A4B-NVFP4` @ `a19cfe00be84568a6867111c9a68c9c44fdcffe6`, 18,825,679,760 B, 2 shards (`nvfp4/checkpoint-hashes.txt`); every file sha256-matched on gx10-1 |
+| drafter | `z-lab/gemma-4-26B-A4B-it-DFlash` @ `77d42027…`, 0.86 GB; loaded as `DFlashQwen3ForCausalLM` |
+| live engine (gx10-1) | `qwen38-flash`, `local-inference-lab/Qwen3.8-Flash-Next-NVFP4` @ `7c4f1bc1`, image d464f3b466fa, RestartCount 0, `unless-stopped` |
 
-## Checklist item 10: the runtime's provenance
+## Checklist items 1, 2 and 10 (static, before any boot)
 
-The runtime is the publisher's stock image, with no mods and no patches. The image contains
-`gemma4.py` (sha e3922b93, identical to the v0.33.0 tag), the `gemma4` tool parser and
-reasoning parser, and `v1/spec_decode/dflash.py`. So on paper DFlash is in the runtime.
-The drafter card nevertheless names vLLM PR #41703 for Gemma4 DFlash, and the drafter was
-never loaded. **Whether the drafter works is unknown.**
+- **Layout (item 1).** ModelOpt 0.43 `quant_algo NVFP4`, group 16, **W4A4** (11,520 `input_scale`),
+  experts only. Attention, dense MLP, routers, vision tower and `lm_head` (tied) are bf16. Experts are
+  unfused as `layers.N.experts.M.{gate,up,down}_proj.*`, the native name, so the A16's `layers.0.moe`
+  refusal does not apply. No PLE table.
+- **Loader (item 10).** I read the stock `gemma4.py` (e3922b93), `routed_experts.py` and `modelopt.py`
+  out of the image with `docker create`/`cp`/`rm`; every suffix maps (`nvfp4/loader-static-check.txt`).
+  The boot confirmed it: `quantization=modelopt_fp4`, the `FLASHINFER_CUTLASS` NvFp4 MoE backend,
+  TRITON_ATTN, "Loading weights took 110.49 seconds", 18.13 GiB.
+- **Hashes (item 2).** `tokenizer.json` cc8d3a0c… is identical to Google's. `tokenizer_config.json` is
+  90c3a3ba…. The checkpoint's own **`chat_template.jinja` is 94899c0f…**, which is neither the
+  canonical ae53464b… nor the A16's 2dfbfc7d…; the diff is `nvfp4/chat-template-diff-nvidia-vs-canonical.txt`.
+  The canonical template is the one served (`--chat-template`). Every hash differs from the live engine's.
+- **KV at 262,144 tokens, fp8:** about **2.6 GiB per sequence**. That is the 5 full layers x 2 KV heads x
+  512 x K and V, plus the 25 sliding layers' 1,024-window. This is arithmetic, and the engine agrees: 15.62 GiB
+  holds 1,326,577 tokens, 5.06x concurrency at 262,144.
 
-## Checklist item 1: the checkpoint's layout
+## Why gx10-1, and the window
 
-Source: `config.json`, `hf_quant_config.json` and `model.safetensors.index.json`, read in
-`/home/ryan/build/dl-395-meta/`.
+gx10-2 could not hold it. The static load estimate was about 24.6 GiB before KV, against the 22 GiB
+cap and (MemFree after a drop minus tier-b's 16 GiB floor). Planning moved stage (i) to gx10-1 in an
+outage window:
+- Tier A was stopped and started with `docker stop -t 30` / `docker start`, never recreated or removed.
+- The restore guard was armed before the stop. It was drive-tested as a no-op at 00:34:56Z.
 
-- **Quantization.** `quant_method: modelopt`, NVFP4, group 16, weight-only (11,725
-  `weight_scale` and `weight_scale_2` tensors, no `input_scale`). The config's extra
-  compressed-tensors-style `config_groups` block reads 4-bit activations, wrong for W4A16.
-  **The brief's `--quantization compressed-tensors` does not apply**: the engine resolved
-  `modelopt_fp4` (`a2`, `a4` logs), which planning ruled is the flag.
-- **Not quantized:** `lm_head`, the vision tower and embedder, all 30 routers.
-- **Layout.** 35,923 tensors; 128 experts, 8 active, stored **unfused** per expert. **No
-  PLE table** (`hidden_size_per_layer_input 0`), so the PLE hazard of results 58/194 is absent.
-- **Attention.** 25 sliding layers (window 1024, 8 KV heads, dim 256) and 5 full layers (2 KV
-  heads, dim 512, `attention_k_eq_v`); the engine forces TRITON_ATTN for the mixed dims
-  (`a4` line 18). Softcap 30, context 262,144. At load (`a4`): FlashInferCutlassNvFp4Linear
-  and the `FLASHINFER_CUTLASS` MoE backend; the card's `--moe-backend marlin` was not reached.
+`gx10-1/window.log.txt` (gx10-1 clock):
 
-## Checklist item 2: the tokenizer and chat template, by sha256
+| UTC | milestone |
+|---|---|
+| 00:35:10.775 | T0: guard `hexapod-tier-a-restore-395` armed, 90 min (fires 02:05:10) |
+| 00:35:27.532 | **STOP_TS**, `hexapod-memwatch-qwen38-flash` stopped first |
+| 00:46:00.475 | copy done: checkpoint + drafter over 1 GbE by `ssh … 'cat >'` in 178 s; image tar in 100 s, then `docker load` |
+| 00:49:53 / 01:00:27 | Gemma up (no drafter) / arm A done |
+| 01:04:45 / 01:15:18 | Gemma up (DFlash 5) / arm B done |
+| 01:15:20.006 | `bench395-gemma4` stopped and removed; the restore service started by hand |
+| 01:24:46.200 | **QWEN_200**, 566 s after `docker start` (`gx10-1/restore.log`); a real completion: `finish_reason stop`, 'ready' |
+| 01:24:48.249 | memwatch relaunched in boot_actor's exact form (`qwen38-flash 6 5`, 2/10/30), **active**; guard timer then disarmed unfired |
+| 01:27:04 | first warm at the seal (below) |
 
-| file | live Qwen3.8 (gx10-1) | Gemma checkpoint | Google `gemma-4-26B-A4B-it` main @ 4d7ae498 |
-|---|---|---|---|
-| tokenizer.json | 0997f410… | **cc8d3a0c…** | **cc8d3a0c…** (identical) |
-| tokenizer_config.json | b11349aa… | 820ad481… | 9f4fec4b… |
-| chat_template.jinja | c3cf9e34… | 2dfbfc7d… (April) | **ae53464b…** ("Canonical", published 2026-07-09) |
+**Tier A was down 00:35:27.532Z to 01:24:46.200Z, 49 min 18.7 s.** The quiet gate was OPEN (exit 0)
+at 00:33Z and again just before the arm (`gx10-1/quiet-gate-pre.txt`). His last turn before the
+window was at 16:25Z.
 
-Sources: `live-tokenizer-hashes-gx10-1.txt`, `gemma-checkpoint-hashes.txt` and
-`google-upstream-tokenizer-hashes.txt`. The diff between the two Gemma templates is
-`chat-template-diff-vs-google-main.txt` (317 lines). The canonical template is
-`templates/gemma4-google-canonical-2026-07-09.jinja`, as ruled, passed via `--chat-template`.
+**The window's cost:**
+- **Two of Ryan's voice turns fell inside it**, at 00:59:56Z and 01:00:03Z. Both ended `ERROR
+  TierUnavailable` and got no answer, as did two other runs (00:55:45Z, 01:10:30Z).
+- His next turns, at 01:26:40-43Z, were answered (priority-0 row at 01:26:44Z, cached 20,800).
 
-Findings:
+**Warm after the restore.**
+- Before the window, from 00:22Z: prompt 20,817, cached 20,800, uncached 17, TTFT 239-259 ms.
+- After: the first warm at 01:25:02Z was cold (20,952 uncached, 14.3 s). The seal was cached again
+  by 01:27:04Z.
+- From then on: **cached 20,800** (the same seal, 13 x 1,600), prompt 21,064, **uncached 264**,
+  steady over five warms. TTFT 337-353 ms from 01:31Z.
+- The +247 tail tokens arrived with the turns since the window. That reading is an inference, not
+  proven: the warm is at the seal floor, but its uncached figure is not yet back to 17, and the
+  next reseal should be watched.
 
-- **Every hash differs from the live engine's.** As item 2 warns, the seal, every count,
-  `BRAIN_PREFIX_BLOCK` and `BRAIN_HISTORY_MAX_BLOCKS` all re-derive at a swap.
-- **Gemma's template renders the tool definitions after the system text**, at the end of the
-  system turn: `messages[0].content`, then one `<|tool>…<tool|>` per tool, then `<turn|>`.
-  Qwen renders them at the head. The brain's prompt carries the sealed history inside the
-  system message (the ring's `session history` block). So under Gemma every history reseal
-  also recomputes all 23 tool definitions after it. This is a cost per reseal, and a new
-  shape for invariant 3's arithmetic, which counts tools at the head (`align.py`,
-  `assembly.py`).
-- **Thinking off still emits a token prefix.** With `enable_thinking` false, the template
-  appends `<|channel>thought\n<channel|>` after `<|turn>model\n`.
+## Memory (gx10-1, 1 s, `gx10-1/memwatch.tsv`, kill floor 20 GiB MemAvailable on `bench395-gemma4` only)
 
-## The inputs that are ready (not run)
+- Before the Gemma start, MemAvailable was 116.12 GiB with Tier A stopped.
+- **Minimum MemAvailable: 72.98 GiB** (arm A, 00:49:29Z) and **72.63 GiB** (arm B, 01:04:25Z).
+  Minimum MemFree was 5.78 GiB. There were 0 kills.
+- Footprint, by the same minus-minimum measure as before: about 43.1-43.5 GiB under gmu 0.30.
+- The engine's own account (`gx10-1/a1-none.engine.log`): weights plus non-torch 20.03 GiB, peak
+  activation 0.83 GiB, CUDA graphs 0.07 GiB, KV 15.62 GiB. With DFlash: 20.93, 1.69, 0.10 and 13.87 GiB.
+- The engine also says `--kv-cache-memory` of 15.41 GiB fits the request; gmu 0.30 is the reservation, not the need.
+- gx10-1's own memwatch was off while its container was down, and was relaunched after.
 
-- **`live-prompt-gx10-1.json`**: the robot's real assembled context, read-only at 21:09:15Z
-  from gx10-1's prompt ring (`/api/prompt`, session reachy) by `scripts/fetch_prompt_gx10-1.py`
-  piped as `ssh ryan@192.168.88.1 'python3 -'`, token parsed and never printed. System 63,472
-  chars (sealed 20,800 Qwen tokens, block 1,600), tail 1,737 chars (452 tokens), 23 tools,
-  plus his last 20 turns (`session_id='reachy'`, `source IN ('voice','web')`, query in file).
-- **`tool-specs.json`**: the 23 live specs rebuilt from the worktree by
-  `scripts/build_tool_specs.py` ("built 23 of 23, missing []"); the ring captures names only.
-- **`scripts/bench395.py`**: the ten-minute arm (TTFT cold via a nonce-first system and on a
-  hit via his turns in the `user` block, decode tok/s, `/tokenize` spans, a tool call and a
-  prose stream through the brain's own `ModelGateway.stream_turn`; bodies by
-  `brain.gateway.gateway._body`, sampler 0.2/0.95/20 from gx10-1's request log).
-- **`scripts/serve.sh`**: the launcher, 127.0.0.1:18395, `VLLM_HOST_IP`/`GLOO_SOCKET_IFNAME` loopback.
+## Argv against the live engine (invariant 5; `gx10-1/a1-none.start.txt`)
 
-## Attempts, in order (logs in `attempts/`)
-
-| # | UTC | config (beyond `serve.sh`) | outcome |
-|---|---|---|---|
-| a1 | 21:15 | brief's flags, `compressed-tensors`, mnbt 2048, gmu 0.20 | refused in API startup: `max_tokens_per_mm_item (2496) is larger than max_num_batched_tokens (2048)` |
-| a2 | 21:16 | mnbt 2560 | resolved `modelopt_fp4`; `CUDA error: out of memory` at `gpu_worker.py:526` device init, with MemFree 1.1–1.3 GiB and MemAvailable 33 GB |
-| — | 21:19–21:20 | **INCIDENT**, not an engine attempt | an anonymous-memory balloon, to reclaim cache for CUDA (`balloon.log`), took MemAvailable to 14.35 GiB. tier-b's watchdog (floor 16 GiB) docker-killed tier-b at 21:20:22Z, and TTS stopped with it. Recorded in incidents.md (b910afd4); the services were restored by others; the balloon is ruled out for good |
-| a3 | 22:45:52 | modelopt, gmu 0.16, `--memory 22g`, canonical template | weights allocated in 4 s at "Initializing model". **My watch killed it at 22:46:34Z**: MemAvailable 19.88 GiB < 20, footprint 23.66 GiB, still loading |
-| a4 | 22:47:32 | as a3 plus `--limit-mm-per-prompt '{"image":0,"video":0,"audio":0}'` | footprint peak 22.45 GiB; **refused**: `no module or parameter named 'layers.0.moe'` at 22:48:07Z |
-| a5 | 22:48 | static import of the card's `gemma4_patched.py` over the image's `gemma4.py` (no GPU) | `ImportError: FusedMoE` |
-| a6 | 22:48 | the upstream loader source at v0.33.0 and at main | no `moe.experts` mapping in either |
-
-The command for a3 and a4 is
-`bench/395/scripts/serve.sh modelopt none [--limit-mm-per-prompt …]`.
-`attempts/a*.start.txt` carries the full `docker run` line. The resolved engine for both was
-v0.33.0 with `quantization=modelopt_fp4`, `kv_cache_dtype=fp8` and
-`enable_prefix_caching=True`.
-
-## Argv against the live engine (invariant 5)
-
-- **Kept:** `--enable-prompt-tokens-details`, `--max-num-seqs 4`, `--kv-cache-dtype fp8`,
+- **Kept:** `--enable-prompt-tokens-details`, `--max-num-seqs 4`, `--kv-cache-dtype fp8`, `--max-model-len 262144`,
   `--enable-chunked-prefill`, `--scheduling-policy priority`, `--mm-processor-cache-gb 0`,
   `--load-format safetensors --safetensors-load-strategy lazy`, `--distributed-executor-backend mp`,
-  `--tensor-parallel-size 1`, `--max-model-len 262144`, `--host 127.0.0.1`.
-- **Changed:** reasoning parser `qwen3` -> `gemma4`; tool parser `qwen3_coder` -> `gemma4`;
-  **`--max-num-batched-tokens` 2048 -> 2560** (the image item is 2,496 tokens; accepted by
-  planning); `--gpu-memory-utilization` 0.700 -> 0.16 (the gx10-2 bench cap, not a stage (ii) value).
-- **Dropped:** `--mamba-ssm-cache-dtype bfloat16` (no mamba), `--compilation-config` (Qwen's
-  `FULL_DECODE_ONLY` 1–4; default used), `--enable-log-requests`, the six `qwen38-mia-runtime`
-  bind-mount patches.
-- **Added:** `--enable-prefix-caching`, `--async-scheduling`, `--enable-auto-tool-choice`,
-  `--chat-template` (canonical); a4 only, `--limit-mm-per-prompt` zeros (text-only, so the
-  camera tool could not use it).
-
-## Memory (`memwatch.tsv`, 1 s, `scripts/memwatch.sh`)
-
-- **Resumed run** (22:45–22:48Z, 174 samples, kill floor 20 GiB on MemAvailable): minimum
-  **MemAvailable 19.88 GiB** at 22:46:34.145Z (the kill sample), minimum **MemFree 16.49 GiB**
-  at 22:48:06.540Z. **First run** (floor 8 GiB, before the ruling): minimum MemAvailable
-  14.67 GiB at 21:20:20.655Z, from the balloon, not an engine.
-- The only watchdog floor running was tier-b's: `--mem-floor-gib 16`, which reads
-  MemAvailable (`bench/99/gx10-2/watchdog.py:176`), re-checked with `ps -eo args` at 22:45Z.
-- a3's footprint: +4.2 GiB of processes before the weights (API server, EngineCore, worker,
-  CUDA context), +15.3 GiB at "Initializing model" (22:46:27–29Z), +4.2 GiB during the read;
-  page cache +1.8 GiB.
-
-**What stage (ii) on gx10-1 would need.** First a loader (a patch ported to 0.33, or a vLLM
-that maps unfused modelopt experts). Then at least 22.5–23.7 GiB at load, plus KV (at 262,144
-tokens and fp8 the 5 full layers are about 2.5 GiB per sequence, arithmetic from the config,
-not measured), plus CUDA graphs: roughly 27–30 GiB, 0.22–0.25 of gx10-1's pool, inside the
-live 0.70. Load time not measured. A full stage (i) on gx10-2 needs more than 22 GiB, so a
-window in which tier-b's 16 GiB floor does not bind.
-
-## The live engine's recorded numbers (from the invariants file, not re-measured)
-
-| figure | value |
-|---|---|
-| TTFT model | 237.9 ms + 0.4715 ms per uncached token; decode 25.5 tok/s (baseline 2026-09-23) |
-| healthy warm | minimum 179.9–230.1 ms at uncached 17 (invariant 3) |
-| his voice turns | ttft mean 812.0 ms, max 3,817 ms, uncached 552 (invariant 17, 2026-10-14) |
-
-The Gemma column is empty: blocked.
+  `--tensor-parallel-size 1`, `--enable-auto-tool-choice`, `--host 127.0.0.1`.
+- **Changed:**
+  - `--reasoning-parser qwen3` -> `gemma4`; `--tool-call-parser qwen3_coder` -> `gemma4`.
+  - `--max-num-batched-tokens 2048` -> `2560` (the image item is 2,496 tokens).
+  - `--gpu-memory-utilization 0.700` -> `0.30` (bench).
+  - `--port 18300` -> `18395` (bench, so the brain never reached it).
+  - `--served-model-name qwen3.8-flash-next` -> `gemma-4-26b-a4b-nvfp4`.
+- **Dropped:**
+  - `--mamba-ssm-cache-dtype bfloat16` (no mamba).
+  - `--compilation-config` (Qwen's mode 0, FULL_DECODE_ONLY 1-4; Gemma ran vLLM's default compile with PIECEWISE plus FULL graphs).
+  - `--enable-log-requests`.
+  - the six `qwen38-mia-runtime` bind-mount patches and the `VLLM_PLE_*` / `VLLM_MTP_*` / `VLLM_USE_V2_MODEL_RUNNER` env.
+- **Added:** `--quantization modelopt_fp4`, `--revision`, `--enable-prefix-caching`, `--async-scheduling`,
+  `--chat-template` (canonical); in arm B, `--speculative-config` DFlash 5. Docker `--memory 48g`.
+- **Loopback:** `VLLM_HOST_IP=127.0.0.1` and `GLOO_SOCKET_IFNAME=lo` were set. `ss -ltnup` found no Gemma listener off loopback.
 
 ## Per invariant
 
-| # | verdict | why |
+| # | verdict | reading |
 |---|---|---|
-| 1 block pin | blocked | no serve line printed |
-| 2 withheld block under spec | blocked | drafter never loaded |
-| 3 seal on boundary | blocked; risk named | tools render after the system text (above) |
-| 4 mamba align | n/a | no mamba; sliding window instead |
+| 1 block pin | **passes**, re-pin needed | KV groups 16 and 32, "kv lcm block sizes 32"; every hit's `cached_tokens` is 21,024 / 21,056 / 21,088, GCD 32. `BRAIN_PREFIX_BLOCK` becomes **32** (live 1,600) |
+| 2 withheld block under spec | **passes** | arm B's hit `cached_tokens` set is identical to arm A's (21,024 / 21,056 / 21,088; uncached p50 5 both), so no block is withheld under DFlash |
+| 3 seal on boundary | passes as measured; **risk named** | the hit path re-uses 21,024+ of 21,062. But Gemma renders the 23 tools AFTER the system text (system-only 16,296 tokens without tools, 20,512 with), so every history reseal re-prefills about 4,216 tool tokens. `align.py`/`assembly.py` count tools at the head and must be re-derived |
+| 4 mamba align | n/a | no mamba; one-pass seal |
 | 5 argv diff | done | above |
 | 6 mm cache | carried | `--mm-processor-cache-gb 0` |
-| 7 thinking-budget field | blocked | |
+| 7 thinking-budget field | passes | `enable_thinking: false` through `_body`; 807 of 807 replies `finish stop`, every head an `[EMOTION:…]` tag, no thought prefix in content |
 | 8 clause refit | stage (ii) | |
-| 14 align head | blocked | |
-| 15 no-words turn | blocked | |
-| 9–13, 16–22 | n/a to stage (i) | |
+| 14 align head | stage (ii) | the tokenizer glob gains the Gemma case |
+| 15 no-words turn | **passes** | 0 replies with empty content of 809 (minimum 8 chars) |
+| 9-13, 16-22 | n/a to stage (i) | |
 
-## Clean-up (22:48:49Z)
+Streaming: the brain's own `ModelGateway.stream_turn` produced 21 text deltas, 1 `ToolCallDelta` and
+1 `UsageDelta` on the tool probe, and 40 text deltas plus usage on the prose probe. That is the shape
+the gateway expects. `reasoning_or_tool_leaks_in_prose` was 0 in both arms.
 
-`bench395*` containers: 0; memwatch stopped; tier-b, its watchdog, TTS, both STT units and
-decision-d3 active. Left in place: image `vllm/vllm-openai:v0.33.0` (10.9 GB),
-`~/.cache/huggingface/hub/models--bg-digitalservices--Gemma-4-26B-A4B-it-NVFP4A16` (16.4 GB),
-`…/models--z-lab--gemma-4-26B-A4B-it-DFlash` (0.86 GB). No hexapod.db on gx10-2.
+## What stage (ii) inherits
+
+- Re-pins from the new serve line: `BRAIN_PREFIX_BLOCK` 32; `BRAIN_HISTORY_MAX_BLOCKS` at the same
+  token span; the model lock to `nvidia/Gemma-4-26B-A4B-NVFP4@a19cfe00`.
+- gx10-1 now holds the checkpoint and drafter under `~/bench-archive/395/hf/` (19.7 GB) and the image
+  `vllm/vllm-openai:v0.33.0`. Its NVMe has 182 GB free.
+- Sizing: at gmu 0.30 the 15.6 GiB KV is 5x the live context. Stage (ii) can size gmu from the
+  engine's own line, not the bench's 0.30.
+
+## Earlier attempt (a9f10fab), kept short
+
+`bg-digitalservices/Gemma-4-26B-A4B-it-NVFP4A16` @ 92b6b7a3 was refused by stock 0.33 (`no module or
+parameter named 'layers.0.moe'`; its card's patch fails `ImportError: FusedMoE`), and broke gx10-2's
+22 GiB cap at load. Logs are in `bench/395/attempts/`. The 21:20Z balloon incident is in incidents.md.
+
+## Clean-up
+
+- gx10-1:
+  - Removed: `bench395-gemma4` (0 left), `bench395-memwatch` (inactive), the restore timer (0 listed).
+  - `qwen38-flash` is running and `unless-stopped`, StartedAt 01:15:20Z.
+  - memwatch is active.
+  - Kept: `~/bench-archive/395/` (weights, scripts, logs) and the v0.33.0 image. Nothing entered `/home/ryan/Repos/Hexapod`.
+- gx10-2: tier-b, its watchdog, TTS, both STT units and decision-d3 are active. The A16 weights and the
+  image tar `~/build/395-xfer/` stay. No hexapod.db on gx10-2.

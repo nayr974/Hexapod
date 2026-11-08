@@ -1,0 +1,14 @@
+395 phase A, 2026-11-08T00:23:14Z, static read of vllm/vllm-openai:v0.33.0 (files copied out with docker create/cp/rm; no exec)
+image sha256 of files: e3922b9373db89b1aec00b06f4128448056f324e36c9ce7b81927bda04da3a33  gemma4.py cb0ccbbe1b1b4563d84f7ebef9986a27d83b939a29eb01df29ab437e1efe68e3  gemma4_mm.py 
+checkpoint nvidia/Gemma-4-26B-A4B-NVFP4 @ a19cfe00be84568a6867111c9a68c9c44fdcffe6, 47,033 tensors
+- experts stored per-expert as layers.N.experts.M.{gate,up,down}_proj.{weight,weight_scale,weight_scale_2,input_scale} (3840 each)
+- gemma4.py:646 builds layers.N.experts = FusedMoEFactory(prefix=...experts); MoERunner.load_weights (runner/moe_runner.py:301) -> RoutedExperts.load_weights (routed_experts.py:1004)
+- build_expert_params_mapping (routed_experts.py:1162, routed_experts_prefix="" from get_expert_mapping:1106) maps experts.M.gate_proj. -> experts.w13_ (w1), up_proj -> w13_ (w3), down_proj -> w2_
+- ModelOptNvFp4FusedMoE (quantization/modelopt.py:840) registers w13/w2 _weight, _weight_scale, _weight_scale_2, _input_scale (944-1026): every checkpoint suffix has a parameter
+- quant: hf_quant_config quant_algo NVFP4, config_groups input_activations num_bits 4 (not null) -> stays W4A4 NVFP4 (modelopt.py:797-811), override -> modelopt_fp4 (modelopt.py:779)
+- exclude_modules 'model.language_model.layers.N.{mlp,router,self_attn}*', 'model.vision_tower*', 'model.embed_vision*', lm_head -> split to X and X.* (modelopt.py:266-285) and remapped by gemma4_mm.py:1066 to language_model.model.layers.N... ; fnmatch at modelopt.py:222
+- dense attention/mlp bf16 go through _gemma4_layer_weights_mapper (gemma4.py:86): mlp gate/up -> gate_up_proj, q/k/v -> qkv_proj, k_eq_v full layers ship k_proj only (checkpoint: v_proj on 25 layers = 25 sliding) -> consistent
+- no PLE table (hidden_size_per_layer_input 0, no per_layer keys)
+- MoE backend auto order (fused_moe/oracle/nvfp4.py:203): FLASHINFER_TRTLLM, FLASHINFER_CUTEDSL, FLASHINFER_CUTEDSL_BATCHED, FLASHINFER_CUTLASS, VLLM_CUTLASS, MARLIN, HUMMING, EMULATION; B12X excluded on SM121 (:200). Which one is chosen is a runtime result. gelu_tanh supported by flashinfer_cutlass_moe.py:187, triton, trtllm.
+- --language-model-only exists (engine/arg_utils.py:1497); gemma4_mm.py:1101 marks the vision tower as a tower model
+Previous A16 refusal ('layers.0.moe') does not apply: no moe.* keys here.

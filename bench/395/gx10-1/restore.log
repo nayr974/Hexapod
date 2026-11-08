@@ -1,0 +1,7 @@
+2026-11-08T01:15:20.032Z restore-395: fired (pid 1966193)
+2026-11-08T01:15:20.050Z restore-395: bench container bench395-gemma4 is 
+absent
+2026-11-08T01:15:20.063Z restore-395: qwen38-flash was exited
+2026-11-08T01:15:20.296Z restore-395: docker start rc=0  status now running
+2026-11-08T01:24:46.198Z restore-395:   /v1/models 200 after 566s (measured) -- RESTORED
+2026-11-08T01:24:48.248Z restore-395: memwatch relaunched, record /home/ryan/bench-archive/model-performance-d9d10/395-20261108T012446Z, ActiveState=active

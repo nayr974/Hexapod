@@ -1,0 +1,99 @@
+{
+ "label": "armB-dflash5",
+ "model": "gemma-4-26b-a4b-nvfp4",
+ "wall_s": 601.3,
+ "cycles": 21,
+ "tokenize": {
+  "with_tools": 21062,
+  "no_tools": 16846,
+  "system_only_with_tools": 20512,
+  "system_only_no_tools": 16296
+ },
+ "n": {
+  "warmup": 1,
+  "cold": 42,
+  "hit": 409
+ },
+ "errors": [],
+ "ttft_cold_ms": {
+  "p50": 4094.2,
+  "p90": 4148.6,
+  "max": 4190.5
+ },
+ "ttft_hit_ms": {
+  "p50": 152.4,
+  "p90": 178.9,
+  "max": 243.9
+ },
+ "decode_tok_s": {
+  "p50": 45.6,
+  "min": 31.3,
+  "p10": 37.5
+ },
+ "prompt_tokens_hit": [
+  21055,
+  21056,
+  21057,
+  21058,
+  21059,
+  21060,
+  21061,
+  21062,
+  21065,
+  21066,
+  21071,
+  21089,
+  21096
+ ],
+ "cached_tokens_hit": [
+  21024,
+  21056,
+  21088
+ ],
+ "cached_tokens_cold": [
+  0
+ ],
+ "uncached_hit": {
+  "p50": 5.0,
+  "max": 72
+ },
+ "finish": {
+  "stop": 451
+ },
+ "reasoning_or_tool_leaks_in_prose": 0,
+ "probe_tool_call": {
+  "delta_kinds": {
+   "text": 9,
+   "tool_call": 1,
+   "usage": 1
+  },
+  "tool_calls": [
+   {
+    "id": "chatcmpl-tool-80f0a1f2ae58c523",
+    "name": "roon_now_playing",
+    "arguments_json": "{\"zone\": \"Office\"}"
+   }
+  ],
+  "usage": {
+   "prompt": 21062,
+   "cached": 0,
+   "completion": 38
+  },
+  "text_head": "[EMOTION:focused] [LOOK:ryan] [whisper] Let me check.\n\n",
+  "ledger_rows": 1
+ },
+ "probe_prose_stream": {
+  "delta_kinds": {
+   "text": 14,
+   "usage": 1
+  },
+  "tool_calls": [],
+  "usage": {
+   "prompt": 21062,
+   "cached": 0,
+   "completion": 37
+  },
+  "text_head": "[EMOTION:thinking] [LOOK:ryan] My daily notes. [EMOTION:sad] I read that it was last Saturday, but I was wrong.",
+  "ledger_rows": 1
+ }
+}

@@ -53,7 +53,11 @@ def load_inputs():
     umsg = next(m for m in p['messages'] if m['role'] == 'user')
     user_block = next(b for b in umsg['blocks'] if b['name'] == 'user')
     turns = [t['text'] for t in live['turns'] if t['role'] == 'user' and t['text']]
-    return system, umsg['text'], (user_block['start'], user_block['end']), turns, tools
+    # The ring's blocks carry text, not offsets: the user block is the tail's last
+    # occurrence of its own text (it ends the message).
+    start = umsg['text'].rfind(user_block['text'])
+    assert start >= 0, 'user block text not found in the tail'
+    return system, umsg['text'], (start, start + len(user_block['text'])), turns, tools
 
 
 def tail_with(user_text_full: str, span, utterance: str) -> str:
