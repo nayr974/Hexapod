@@ -886,6 +886,26 @@ boot reads boot_seal sealed:false and the later seal shows on boot_probes only; 
 cancelled at the bound advances its backoff one step. Briefs from its two candidates: 409 (a
 held briefing keeps its fresh row) and 410 (the nightly receipt tests stub the work), after
 408. The morning read is running on gx10-2 (due 09:00Z). Next: 408.
+THE MORNING READ OF 11-08 (gx10-2, read-only, 12:01-12:05Z): NIGHTLY clean 08:45:00-08:46:03Z,
+24 faculties, eras and reflect skipped, 0 WARN/ERR 08:00-10:00; the first daily note
+memory/2026-11-07.md (398 B, 6 lines) is in the prelude (515 tokens from 1 file, was 372 from
+0), arriving at the 08:58 reseal. Its lines: Mood repeats "the room's quiet now" 5 times,
+Objects lists glasses 6 times, Speech labelled "reachy:" (the session id), counts news=3 with
+no News line (brief 411). 402: 10 tombstones at 08:45:37Z, why=not_an_identity; the roster is
+[someone, ryan]. Episodes 19 live, 6 in 7 days, 11-01 missing; recall 405 calls in 7 days (any
+186, day 78, week 46, conversation 29, fact 29, moment 28, none 5, made 4), 2 errors; 406's
+budget rows 0 (no turns since 07:20). ON MY MIND: first reseal 08:25:54Z, 10 reseals at 15-30
+min, every one found the text changed (brief 412); the briefing family registered late at
+10:20:11Z (22 -> 23), handled. ERRORS: 0 ERROR, 0 tracebacks since 03:34Z; WARNINGs the boot
+line only. TURNS: 90 voice (speaker_1 85, None 4, speaker_2 1), 83 spoken, 11 cut, 6 cancelled,
+1 silent; none since 07:20:19Z; rest since 08:19Z. FOR RYAN: 02:51:30 "Are you there, robot?"
+and 03:14:20 "How do you know you're still you?" show no reply in their run ("merge: fragment
+folded"), probably merged fragments. PHANTOM ARRIVALS: four inner turns 07:31, 07:37, 07:40,
+08:00 on "Someone just came into the room" from new anon ids (6db657, 4ab6b6, c3ab35, 52a12b)
+while the name-ask was refused "1 in frame, 1 identified" (it was Ryan); each chewed the same
+doze preoccupation po-1a1b75db432 ("I'm stuck in a loop of my own..."); the reflection format
+is mixed ([EMOTION:thinking] against bare FEEL/NOTE/REFLECT/THOUGHT). Briefs 413 (brain, now)
+and 414 (perception, after 399). Order after 408: 409, 410, 411, 412, 413, 399, 414, 398, 401.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1302,7 +1322,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 408 (an activity question is about the doing; BUILDING) -> 409 (a held briefing keeps its fresh row) -> 410 (the nightly receipt tests stub the work) -> 399 (the engine's name from the pin) -> 398 (an inner directive is never spoken) -> 401 (the registry prints its inventory) -> the morning read -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 408 (an activity question is about the doing; BUILDING) -> 409 (a held briefing keeps its fresh row) -> 410 (the nightly receipt tests stub the work) -> 411 (the daily note's lines) -> 412 (On my mind changes only when the mind does) -> 413 (an arrival the frame does not bear) -> 399 (the engine's name from the pin) -> 414 (no new anon id for an identified face) -> 398 (an inner directive is never spoken) -> 401 (the registry prints its inventory) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1332,31 +1352,31 @@ RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In 
 3. 410, after 409: the nightly receipt tests stub the work (two tests in
    tests/test_nightly_receipt.py run the real five-gate nightly when a worktree has its own
    .venv, and the suite hangs).
-4. 399, after 410 and ahead of 398: the engine's name comes from the pin (window_receipt.sh,
+4. 411, after 410: the daily note's lines (the first note, 11-07: the Mood line repeats "the
+   room's quiet now" five times, Objects lists glasses six times, Speech is labelled with the
+   session id "reachy:" not a person, counts say news=3 with no News line).
+5. 412, after 411: the "On my mind" text changes only when the mind does (10 reseals in 3.5 h,
+   every one found the text changed; a diff logged once per reseal, no clock or age words in
+   the section).
+6. 413, after 412 (brain side, LIGHT): an arrival that the frame does not bear is not thought
+   about (four inner turns 07:31-08:00 on "Someone just came into the room" from new anon ids
+   while the name-ask said "1 in frame, 1 identified": it was Ryan; each chewed the same doze
+   preoccupation, "I'm stuck in a loop of my own"; one arrival thought per id per hour, a
+   preoccupation thought about in the last hour is not offered again).
+7. 399, after 413 and ahead of 414: the engine's name comes from the pin (window_receipt.sh,
    four_gates.sh, quiet_gate.py, tier-a-restore.sh and the memwatch unit hard-code qwen38-flash;
    a FULL receipt on gx10-1 would stop nothing and start Qwen beside Gemma). RULE UNTIL IT
    LANDS: NO FULL receipt on gx10-1.
-5. 398, after 399: an inner directive is never spoken (turn 19566 said "Ryan's back at the
+8. 414, after 399 (perception, FULL receipt, engine stopped): no new anon id for an identified
+   face (the same source as 402's ten tombstones; new ids 6db657, 4ab6b6, c3ab35, 52a12b minted
+   for Ryan this morning).
+9. 398, after 414: an inner directive is never spoken (turn 19566 said "Ryan's back at the
    desk and I'm not meant to greet...", the presence directive of 19564 read aloud).
-6. 401, after 398: the registry prints its own inventory into docs/rules/tools.md, which is now
+10. 401, after 398: the registry prints its own inventory into docs/rules/tools.md, which is now
    the live registry only (the old extraction moved to docs/rules/archive/; 401 repoints the
    fifteen code citations and the tests' to the archive path).
-2b. THE MORNING READ, when he reports or on 11-08 09:00Z (after the first nightly note at
-   08:45Z local midnight being 07:00Z): the note's existence and its arrival in the prelude;
-   the items with no evidence yet (a social remark to him and `windows.who`, his reply
-   admitted; a barge on his words and `barges` by reason and the Pi's second_run; a scene
-   pass and reaction; `mind.say`; `ruled_overheard` while music plays; `rituals` raised and
-   refused_condition); want-less acts per hour on true 5-min bins against 2.05, 2.76, 4.87;
-   the first-minute count of the next restart (393's second half and 395's).
-   AND (2026-11-08 03:43Z, for 403): `SELECT json_array_length(json_extract(json,'$.episodes'))` on
-   `state` key `mind.episodic` and the count of `recall_memory` ledger rows by kind with their
-   hit counts over the last 7 days: how many days exist to be found and what he asked for.
-   READ by 403 (05:32Z): 19 episodes; 410 recall_memory calls in 7 days (reachy-iv 402, reachy
-   8): any 196, day 79, week 47, fact 29, conversation 28, moment 27, made 4.
-   AND (2026-11-08 04:06Z, 400's finding): the count of "history: the reseal failed" WARNINGs since the
-   04:00:48Z restart and the token counts named (10 counts not a multiple of 32 under Gemma's
-   tokenizer at 03:37:57Z and 03:48:41Z on c64397ac); none means the restart cleared it, any
-   means a brief on the aligner's padding under the new tokenizer.
+2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
+   ongoing work when he reports, or after the 11-09 nightly.
 3. if Ryan says the opening word's shade reads wrong, the name opening the conversation
    mid-utterance (a brain brief).
 LANDED 2026-11-05 12:28Z, 362 (f774af7a, tree 761070fc, LIGHT by the classifier, the brief's FULL was
