@@ -771,6 +771,17 @@ Yes: `render_known_people` (blocks.py:1493) prints `state.mind.people`; `enrolle
 (mind/people.py:580) admits every person entity by label or key, so an `anon:<pid>` stranger
 passes the gate and the nightly mints its record. Brief 402, after 400, ahead of 399;
 decision 154.
+AND (2026-11-08 03:43Z): HIS QUESTION: "what does 'recall_memory' check? The robot doesn't seem to be
+able to search it's digests from the nightly summaries". ANSWER: five legs (memory.py:1069):
+facts told, moments marked, things made, THIS session's conversation only, and days/weeks
+through `episodic.recall` (the digest's day_summary and beats, vivid days, chapters, threads).
+Days come LAST under a 10-line cut (decision 125), so `any` drops them when facts and the
+conversation fill the ten; the match is exact slugged words over summary+beats only
+(`episode_text`), the digest's other fields unindexed; RECALL_DESCRIPTION never says the
+daily notes are there; and a day exists only where the nightly wrote a day_summary, which
+it did not before 392. Brief 403, after 402: days keep a reserved share of the ten, the
+whole digest is indexed, the description names the notes. The live count of episodes and
+his recall calls go to the morning read.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1187,7 +1198,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 400 (an unknown bracket is not a tag; BUILDING) -> 402 (a person the robot knows has a name) -> 399 (the engine's name from the pin) -> 398 (an inner directive is never spoken) -> 401 (the registry prints its inventory) -> the morning read -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 400 (an unknown bracket is not a tag; BUILDING) -> 402 (a person the robot knows has a name) -> 403 (the daily notes are findable) -> 399 (the engine's name from the pin) -> 398 (an inner directive is never spoken) -> 401 (the registry prints its inventory) -> the morning read -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1215,13 +1226,16 @@ RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In 
    know" lists `anon cda8c2`; `enrolled` admits every person entity, so the nightly mints a
    record for a stranger; only a named identity gets a record, the anon records are tombstoned,
    the renderer refuses them). Decision 154.
-3. 399, after 402 and ahead of 398: the engine's name comes from the pin (window_receipt.sh,
+3. 403, after 402, ahead of 399: the daily notes are findable (his report: recall_memory does
+   not reach the nightly digests; days rank last under a 10-line cut, exact-word match over
+   summary and beats only, the description never names the daily notes).
+4. 399, after 403 and ahead of 398: the engine's name comes from the pin (window_receipt.sh,
    four_gates.sh, quiet_gate.py, tier-a-restore.sh and the memwatch unit hard-code qwen38-flash;
    a FULL receipt on gx10-1 would stop nothing and start Qwen beside Gemma). RULE UNTIL IT
    LANDS: NO FULL receipt on gx10-1.
-4. 398, after 399: an inner directive is never spoken (turn 19566 said "Ryan's back at the
+5. 398, after 399: an inner directive is never spoken (turn 19566 said "Ryan's back at the
    desk and I'm not meant to greet...", the presence directive of 19564 read aloud).
-5. 401, after 398: the registry prints its own inventory into docs/rules/tools.md, which is now
+6. 401, after 398: the registry prints its own inventory into docs/rules/tools.md, which is now
    the live registry only (the old extraction moved to docs/rules/archive/; 401 repoints the
    fifteen code citations and the tests' to the archive path).
 2b. THE MORNING READ, when he reports or on 11-08 09:00Z (after the first nightly note at
@@ -1231,6 +1245,9 @@ RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In 
    pass and reaction; `mind.say`; `ruled_overheard` while music plays; `rituals` raised and
    refused_condition); want-less acts per hour on true 5-min bins against 2.05, 2.76, 4.87;
    the first-minute count of the next restart (393's second half and 395's).
+   AND (2026-11-08 03:43Z, for 403): `SELECT json_array_length(json_extract(json,'$.episodes'))` on
+   `state` key `mind.episodic` and the count of `recall_memory` ledger rows by kind with their
+   hit counts over the last 7 days: how many days exist to be found and what he asked for.
 3. if Ryan says the opening word's shade reads wrong, the name opening the conversation
    mid-utterance (a brain brief).
 LANDED 2026-11-05 12:28Z, 362 (f774af7a, tree 761070fc, LIGHT by the classifier, the brief's FULL was
