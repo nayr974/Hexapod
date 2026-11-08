@@ -787,6 +787,18 @@ would there be a 10 line cap?" No reason: 254's figure for a mixed search, left 
 317, and a day renders as ONE line (date and summary). 403 AMENDED: a day or week asked for,
 or a date/range query, is returned whole (summary, beats, digest text), every day in the range,
 under a token budget, not a line cap; the ten stays for `any` only.
+AND (2026-11-08 03:53Z): HIS DESIGN QUESTION: "does the robot not have any of it's curiosities or things
+that are on it's mind in the prompt? I think some of the preoccupation, intentions, goals, or
+curiousities should feed into the prompt in some way. What do you think?" READ: the live turn
+sees mood/stance, needs, body, rest, taste, the focus goal, durable route intents and the
+briefing (Self, 130 tokens) plus the inner voice's thought within 2 h; curiosities (section 6
+line 12 never got a writer), preoccupations (ON MY MIND reaches the inner brief only) and the
+intentions ledger reach no prompt line. AGREED: brief 404, after 403: a prelude section "On my
+mind" (up to three live preoccupations, three open curiosities in its own words, the focus
+goal, standing intentions with a perceivable trigger; one standing instruction: wondered about
+or held, raised when the conversation gives room, never acted on by itself), about 150 tokens,
+rebuilt at 04:00 and re-sealed off-turn at most once per 2 h when the inner life writes a new
+one, never with a session boundary.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1203,7 +1215,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 400 (an unknown bracket is not a tag; BUILDING) -> 402 (a person the robot knows has a name) -> 403 (the daily notes are findable) -> 399 (the engine's name from the pin) -> 398 (an inner directive is never spoken) -> 401 (the registry prints its inventory) -> the morning read -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 400 (an unknown bracket is not a tag; BUILDING) -> 402 (a person the robot knows has a name) -> 403 (the daily notes are findable) -> 404 (what is on its mind reaches the prompt) -> 399 (the engine's name from the pin) -> 398 (an inner directive is never spoken) -> 401 (the registry prints its inventory) -> the morning read -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1234,13 +1246,16 @@ RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In 
 3. 403, after 402, ahead of 399: the daily notes are findable (his report: recall_memory does
    not reach the nightly digests; days rank last under a 10-line cut, exact-word match over
    summary and beats only, the description never names the daily notes).
-4. 399, after 403 and ahead of 398: the engine's name comes from the pin (window_receipt.sh,
+4. 404, after 403, ahead of 399: what is on its mind reaches the prompt (his design question:
+   curiosities, preoccupations and intentions never reach the live turn; a prelude section
+   "On my mind", about 150 tokens, rebuilt at 04:00 and re-sealed off-turn at most every 2 h).
+5. 399, after 404 and ahead of 398: the engine's name comes from the pin (window_receipt.sh,
    four_gates.sh, quiet_gate.py, tier-a-restore.sh and the memwatch unit hard-code qwen38-flash;
    a FULL receipt on gx10-1 would stop nothing and start Qwen beside Gemma). RULE UNTIL IT
    LANDS: NO FULL receipt on gx10-1.
-5. 398, after 399: an inner directive is never spoken (turn 19566 said "Ryan's back at the
+6. 398, after 399: an inner directive is never spoken (turn 19566 said "Ryan's back at the
    desk and I'm not meant to greet...", the presence directive of 19564 read aloud).
-6. 401, after 398: the registry prints its own inventory into docs/rules/tools.md, which is now
+7. 401, after 398: the registry prints its own inventory into docs/rules/tools.md, which is now
    the live registry only (the old extraction moved to docs/rules/archive/; 401 repoints the
    fifteen code citations and the tests' to the archive path).
 2b. THE MORNING READ, when he reports or on 11-08 09:00Z (after the first nightly note at
