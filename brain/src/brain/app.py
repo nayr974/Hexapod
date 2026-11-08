@@ -1936,6 +1936,17 @@ class Brain:
         self.views: Any = None
         self.prelude: Any = None
         self.rewarm: Any = None
+        #: BRIEF 404: the `## On my mind` section's off-turn re-seal
+        #: (`context.mind_reseal.MindReseal`), built in `start()` once the
+        #: prefix is aligned and polled from the lifespan.
+        self.mind_reseal: Any = None
+        #: BRIEF 404: ONE LOCK OVER EVERY CHANGE TO THE BASE AND EVERY SEAL
+        #: MEASURED FROM IT -- the tools realign's align and re-seal, the 04:00
+        #: rebuild, the per-turn reseal's `seal_history`, and the On-my-mind
+        #: re-seal. A seal measured from a base another path is moving is the
+        #: `StaleAlignmentError` family (invariant 3). Never held across a
+        #: warm, which re-enters `seal_history` through `_seal_before_warm`.
+        self._prefix_lock = asyncio.Lock()
         #: Task 11 Part E: built and started on the lifespan, not in `start()`.
         self.scheduler: Any = None
         #: Task 14 Part C. Built in `start()` when `BRAIN_MIND_LOOP` is on and
@@ -2587,6 +2598,7 @@ class Brain:
         # aligned, so the padding lands after it and the whole thing caches.
         self._render_prelude()
         self._align()
+        self._arm_mind_reseal()
         # AFTER the alignment, never before: the four core families above are
         # inside the seal `_align` just computed, and subscribing first would
         # have each of them schedule a realign of a prefix they are already
@@ -3757,6 +3769,10 @@ class Brain:
             self.periodic_warm = PeriodicWarm(
                 self, period_s=self.config.prefix_warm_period_s)
             self.periodic_warm.start()
+        # BRIEF 404: the On-my-mind re-seal's poll, here for the periodic
+        # warm's reason: nothing it does belongs on the startup path.
+        if self.mind_reseal is not None:
+            self.mind_reseal.start()
         # 252: AND THE BOOT PROBES, unconditionally -- not behind
         # `prefix_warm`, because the fault it repairs is an alignment that
         # never happened and an engine verification that reads `unavailable`
@@ -5123,6 +5139,17 @@ class Brain:
         """
         result["tools"] = len(specs or ())
         t0 = time.monotonic()
+        # BRIEF 404: the align and the re-seal under the prefix lock, so the
+        # On-my-mind re-seal and the per-turn reseal cannot measure from a base
+        # this pass is moving. The warm below is outside it.
+        async with self._prefix_lock:
+            await self._realign_locked(specs, result, t0)
+        if self.config.prefix_warm:
+            result["warm"] = await self.warm_prefix()
+
+    async def _realign_locked(self, specs: list[dict[str, Any]] | None,
+                              result: dict[str, Any], t0: float) -> None:
+        """`_realign_pass`'s align and re-seal; the caller holds the lock."""
         # Off the loop: one alignment is up to ten synchronous POSTs and
         # this runs while the brain is serving turns.
         await asyncio.to_thread(self._align_now, specs)
@@ -5141,8 +5168,6 @@ class Brain:
         # the regions are re-sealed that is not the prompt the next turn
         # sends.
         result["resealed"] = await self._reseal_regions(specs)
-        if self.config.prefix_warm:
-            result["warm"] = await self.warm_prefix()
 
     async def _reseal_regions(self, specs: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
         """Re-seal every history region against the prefix as it stands now.
@@ -5213,6 +5238,127 @@ class Brain:
         if error is not None:
             record["error"] = error
         self.history_reseed = record
+
+    # ------------------------------------------------- brief 404
+    def _realign_owed(self) -> bool:
+        """A realign is pending or running AND the registry has moved past
+        the seal: it will re-seal every region itself (`_reseal_regions`)."""
+        task = self._realign_task
+        if not self.config.tool_realign or task is None or task.done():
+            return False
+        try:
+            return self.warm_tool_specs() != self.aligned_tool_specs
+        except Exception:  # noqa: BLE001 - an unreadable registry owes nothing
+            return False
+
+    def _arm_mind_reseal(self) -> None:
+        """BRIEF 404: the `## On my mind` re-seal's flag and window.
+
+        Built only when the prelude is on and the prefix is aligned -- a box
+        that serves an unaligned prefix has no seal to keep current. The view
+        hook is scoped to `state`; its body is one string test
+        (`mind_reseal.is_signal`). The poll is started on the lifespan.
+        """
+        if not self.config.prelude or self.aligned is None or self.store is None:
+            return
+        from .context.mind_reseal import MindReseal
+
+        self.mind_reseal = MindReseal(self)
+        self.mind_reseal.note_built()
+        try:
+            self.store.register_view_hook(
+                "on-my-mind-reseal", self.mind_reseal.signal, tables=("state",))
+        except Exception:  # noqa: BLE001 - a hook that will not register is not a failed start
+            log.exception("on my mind: the re-seal hook could not be registered")
+
+    async def reseal_prelude(self) -> dict[str, Any]:
+        """BRIEF 404 (2): re-render the prelude and re-seal it OFF-TURN.
+
+        The tools realign's own three steps -- align, re-seal every region,
+        warm -- with the base being the prelude rather than the tools, under
+        the same lock. Four properties, each a line below:
+
+        * **Against the current base.** The counter renders
+          `aligned_tool_specs`, the tools the seal was measured with, and the
+          re-seal is refused while a realign is owed (it would move the base
+          again and re-seal everything itself).
+        * **Measured off the loop, installed at once.** `prepare_prelude` runs
+          in a thread while turns are served on the old prefix; then the guard
+          is asked again and only a still-quiet brain installs the prelude and
+          both seals in one synchronous step (`install_prelude`).
+        * **No session boundary and no history cut.** Every region is
+          re-sealed onto the new base exactly as the realign re-seals it: the
+          session id, its turns and its entries are untouched.
+        * **Never raises.** The result dict carries the failure; the brain
+          keeps the seal it had, which costs a stale section and not a turn.
+        """
+        result: dict[str, Any] = {"ran": False, "ok": False}
+        guard = self.mind_reseal.hold if self.mind_reseal is not None else (lambda **_: None)
+        try:
+            async with self._prefix_lock:
+                held = guard(check_window=False)
+                if held:
+                    result["held"] = held
+                    return result
+                from .context.prelude import prelude_for_store
+
+                prelude = prelude_for_store(self.store, self.config.memory_dir,
+                                            count_tokens=self.assembler.count_tokens)
+                if prelude.text.strip() == self.assembler.prelude:
+                    result["reason"] = "unchanged"
+                    return result
+                specs = self.aligned_tool_specs
+                counter = self.prefix_token_counter(specs)
+                before = self.aligned.tokens_after if self.aligned else None
+                t0 = time.monotonic()
+                text, head, aligned = await asyncio.to_thread(
+                    self.assembler.prepare_prelude, prelude.text, counter)
+                result["align_ms"] = int((time.monotonic() - t0) * 1000)
+                held = guard(check_window=False)
+                if held:
+                    # A turn arrived while the candidate was measured. Nothing
+                    # was installed; the old seal serves it untouched.
+                    result["held"] = held
+                    return result
+                turns_before = {sid: len(region.entries)
+                                for sid, region in self.assembler.histories.items()}
+                self.assembler.install_prelude(text, head, aligned)
+                self.aligned = aligned
+                self.prelude = prelude
+                result["ran"] = True
+                result.update({"prefix_tokens_before": before,
+                               "prefix_tokens_after": aligned.tokens_after,
+                               "prelude_tokens": prelude.tokens,
+                               "on_my_mind": dict(prelude.on_my_mind_counts)})
+                self._log_alignment("prefix RE-SEALED for On my mind")
+                result["resealed"] = await self._reseal_regions(specs)
+                result["turns_unchanged"] = all(
+                    len(region.entries) == turns_before.get(sid, len(region.entries))
+                    for sid, region in self.assembler.histories.items())
+            if self.config.prefix_warm and result["ran"]:
+                # A moved base: repeat to observed stability, as the 04:00
+                # rebuild's warm does (`warm_resealed_prefix`).
+                result["warm"] = await self.warm_prefix(repeat=True)
+            result["ok"] = True
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - a failed re-seal is not a failed brain
+            result["error"] = f"{type(exc).__name__}: {exc}"
+            log.warning("on my mind: the re-seal failed (%s); keeping the previous seal", exc)
+        return result
+
+    def _on_my_mind_health(self) -> dict[str, Any]:
+        """`/health.prelude.on_my_mind`: what the seal carries and the cadence."""
+        prelude = self.prelude
+        body: dict[str, Any] = {
+            "tokens": (self.assembler.count_tokens(prelude.on_my_mind)
+                       if prelude is not None and getattr(prelude, "on_my_mind", "")
+                       and self.assembler is not None else 0),
+            "counts": dict(getattr(prelude, "on_my_mind_counts", {}) or {}),
+        }
+        if self.mind_reseal is not None:
+            body.update(self.mind_reseal.snapshot())
+        return body
 
     # ------------------------------------------------- task 13 Part E
     def _on_history_reseed(self, region: Any) -> None:
@@ -5715,13 +5861,27 @@ class Brain:
             if region is None or not region.needs_reseal:
                 result["reason"] = "the region is already sealed"
                 return result
+            if self._realign_owed():
+                # BRIEF 404, AND THE BOOT RACE OF 2026-11-08 05:32:48Z. The
+                # registry has moved past the seal (11, then 15, then 23 tools
+                # at boot) and a realign is pending or running; it re-seals
+                # EVERY region when it settles (`_reseal_regions`). A seal now
+                # would be measured with 23 tools against a base sealed with
+                # 15 and refused as stale ("the aligned prefix counts 17069
+                # tokens now and was sealed at 15744") -- a WARNING and a
+                # swallow row for work the realign is about to do anyway.
+                result["reason"] = "a realign is owed; it re-seals this region"
+                result["deferred_to_realign"] = True
+                return result
             result["ran"] = True
             t0 = time.monotonic()
             counter = self.prefix_token_counter()
             # Off the loop, like every other alignment: up to ten synchronous
-            # POSTs while the brain is serving turns.
-            reseed = await asyncio.to_thread(
-                self.assembler.seal_history, session_id, counter)
+            # POSTs while the brain is serving turns. BRIEF 404: under the
+            # prefix lock, so no realign or re-seal moves the base mid-seal.
+            async with self._prefix_lock:
+                reseed = await asyncio.to_thread(
+                    self.assembler.seal_history, session_id, counter)
             result["align_ms"] = int((time.monotonic() - t0) * 1000)
             if reseed is None:
                 result["reason"] = "there was nothing to seal"
@@ -6453,8 +6613,14 @@ class Brain:
         """
         from .context.prelude import rebuild_prelude_and_rewarm
 
-        self.rewarm = await rebuild_prelude_and_rewarm(
-            self, memory_root=self.config.memory_dir)
+        # BRIEF 404: under the prefix lock, like every other change to the base.
+        async with self._prefix_lock:
+            self.rewarm = await rebuild_prelude_and_rewarm(
+                self, memory_root=self.config.memory_dir)
+        if self.mind_reseal is not None:
+            # The 04:00 rebuild IS a build of `## On my mind`; the window
+            # counts from it.
+            self.mind_reseal.note_built()
         if self.views is not None:
             with contextlib.suppress(Exception):
                 self.views.render_all()
@@ -7097,6 +7263,9 @@ class Brain:
                 "service_day": str(self.prelude.service_day) if self.prelude else None,
                 "tokens": self.prelude.tokens if self.prelude else None,
                 "files": [p.name for p in self.prelude.files] if self.prelude else [],
+                # BRIEF 404: `## On my mind`, what it carries and its re-seal.
+                "reseals": self.mind_reseal.reseals if self.mind_reseal else 0,
+                "on_my_mind": self._on_my_mind_health(),
             },
             "rewarm": self.rewarm.as_dict() if self.rewarm else None,
             # Task 13 Part E: the session's replayed conversation in the stable
@@ -7521,6 +7690,10 @@ class Brain:
             # 252: stopped before the warm loop for no reason but symmetry
             # with the order they were started in.
             await self.boot_probes.stop()
+        if self.mind_reseal is not None:
+            # BRIEF 404: a cancel into the poll's sleep or into a re-seal's
+            # warm; `stop()` always returns.
+            await self.mind_reseal.stop()
         if self.periodic_warm is not None:
             # TASK 46 ITEM 3, beside the two tasks below and for their reason:
             # a warm in flight must not hold "Waiting for application

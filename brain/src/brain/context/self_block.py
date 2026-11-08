@@ -131,6 +131,11 @@ REST_KEY = "rest"
 #: re-derive the focus pick, which would be a second spelling of s12's Focus
 #: rule living in `brain`.
 GOALS_KEY = "mind.goals"
+#: BRIEF 404: the sealed prelude's text, handed in by `LiveBlockSource.
+#: self_block` under a key no store row can have (a store key never starts
+#: with an underscore). The goal line has ONE owner: when the prelude's
+#: `## On my mind` already carries this exact line, the Self line is dropped.
+PRELUDE_TEXT_KEY = "_prelude.text"
 #: TASK 170 STEP 2: the summarise job's row, read through
 #: `integrations.briefing.summary_state` so the sentence, the tool and the
 #: family's registration cannot disagree about "is there a briefing".
@@ -577,7 +582,16 @@ def _goal(ctx: Ctx) -> str:
     this line's gate; when it arrives it takes a slot beside this one.
     """
     row = ctx.row(GOALS_KEY)
-    return _text(row.get("goal_line")) if row is not None else ""
+    line = _text(row.get("goal_line")) if row is not None else ""
+    #: BRIEF 404: ONE OWNER. The prelude's `## On my mind` renders the focus
+    #: goal with its next step; when the SEALED prelude carries this same line
+    #: the turn would show it twice, so the Self block drops its copy. A goal
+    #: that moved since the seal is not in the prelude, and this line carries
+    #: it until the next re-seal does.
+    carried = ctx.raw(PRELUDE_TEXT_KEY)
+    if line and isinstance(carried, str) and " ".join(carried.split()).find(line) >= 0:
+        return ""
+    return line
 
 
 def _intent(ctx: Ctx) -> str:

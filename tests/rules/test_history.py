@@ -2141,9 +2141,13 @@ async def test_a_region_sealed_inside_a_realign_is_not_left_on_the_old_base(
     #    startup warm's own seal does.
     sealed = await brain.reseal_history(SESSION, throttle=False)
     assert not brain._realign_task.done(), "the realign is still parked in its throttle"
-    # The check of part (3), seen refusing in the composition it exists for.
-    assert sealed["ok"] is False, "a seal against a stale base is refused"
-    assert "StaleAlignmentError" in sealed["error"]
+    # BRIEF 404 (the boot race of 2026-11-08 05:32:48Z): with the realign owed
+    # the reseal is not attempted at all -- it would be refused as stale, a
+    # WARNING and a swallow row for work the realign does itself in step 4.
+    # Part (3)'s refusal is still the guard below it, driven directly by
+    # `test_a_seal_against_a_base_counted_with_another_tool_set_refuses`.
+    assert sealed["ok"] is False and "error" not in sealed, sealed
+    assert sealed["deferred_to_realign"] is True
 
     # 4. The realign settles.
     brain._realign_task.cancel()

@@ -48,6 +48,8 @@ from zoneinfo import ZoneInfo
 from mind.agenda import STATE as AGENDA_STATE_KEY
 from mind.people import is_stranger_key
 
+from mind import residents as _residents
+
 from ..room_sight import ROOM_FRESH_S, Sight, room_sight
 from ..row_keys import (
     ROOM_CAMERA_OK,
@@ -1551,3 +1553,315 @@ def render_known_people(people: Mapping[str, Any] | None, *,
     #: fails on the exact mistake that produced the 60 above rather than
     #: leaving a warning for someone to read in a log.
     return _known_people_text(names)
+
+
+# ------------------------------------------------------------ On my mind (404)
+#: **BRIEF 404: WHAT IS ON ITS MIND REACHES THE PROMPT.** Ryan, 2026-11-08:
+#: "does the robot not have any of it's curiosities or things that are on it's
+#: mind in the prompt?" Before this block the live turn saw the one focus goal
+#: (Self, §6 line 11) and nothing else of the wanting ledgers: preoccupations
+#: reached only the inner brief's `ON MY MIND`, curiosities reached no line at
+#: all (§6 line 12 never got its writer) and the intentions ledger reached
+#: nothing a turn reads.
+#:
+#: It is PREFIX, beside "People I know" and for that block's reason: a tail
+#: block is re-prefilled on every turn, and these rows change a few times a
+#: day. It is rebuilt with the prelude (boot, the 04:00 boundary) and re-sealed
+#: off-turn at most once per `ON_MY_MIND_RESEAL_MIN_S` when the mind writes a
+#: new one (`context/mind_reseal.py`).
+#:
+#: **A PAYLOAD OF STORE ROWS IN, TEXT OUT**, the rule `render_known_people`
+#: states: no `mind` READER is called (the reads are `prelude.on_my_mind_rows`).
+#: The arm vocabulary is imported from `mind.residents`, as this module already
+#: imports `mind.people.is_stranger_key`; the preoccupation numbers below are
+#: DELIBERATE DUPLICATES held equal to the faculty's own by
+#: `tests/rules/test_404_what_is_on_its_mind_reaches_the_prompt.py`.
+ON_MY_MIND_HEADER = "## On my mind"
+PREOCCUPATION_STATE_KEY = "mind.preoccupation"
+INTENTIONS_STATE_KEY = "mind.intentions"
+GOALS_STATE_KEY = "mind.goals"
+CURIOSITY_KEY_PREFIX = "curiosity."
+#: `mind.preoccupation.HALF_LIFE_S`, `ALIVE_AT` and `MAX_ALIVE`.
+PREOCCUPATION_HALF_LIFE_S = 86400.0
+PREOCCUPATION_ALIVE_AT = 0.25
+ON_MY_MIND_PREOCCUPATIONS = 3
+ON_MY_MIND_CURIOSITIES = 3
+#: One item's ceiling, in characters, cut on a word. A curiosity's question
+#: may run to 2,000 characters on its row (`residents.arm_curiosity`); the
+#: preoccupation writer already bounds a concern at 160 (`CONCERN_CHARS`).
+ON_MY_MIND_ITEM_CHARS = 160
+#: **MEASURED, AND THE BRIEF'S "ABOUT 150" DID NOT HOLD THE LIVE MIND.** The
+#: section rendered from gx10-1's own rows (read-only, 2026-11-08 05:51Z: two
+#: concerns, one musing and two questions, the focus goal's line, no
+#: perceivable intention) is **259 by `approx_tokens`, 234 by Gemma 4's
+#: `/tokenize`**, 1,077 characters; the live-shaped fixture of the 404 test
+#: (the same rows plus one intention) is 288. A ceiling of 150 would have
+#: dropped every question -- the part Ryan asked about -- so the ceiling is the
+#: live-shaped figure with headroom; the floor (the instruction plus one item)
+#: is 81, so it can never empty the block.
+ON_MY_MIND_BUDGET_TOKENS = 320
+#: The open statuses, `mind.curiosity.OPEN_STATUSES`.
+_CURIOSITY_OPEN = ("open", "pursuing")
+#: A preoccupation's arm IS the preoccupation (printed above it, once), and a
+#: glance is novelty the room block already shows, so neither is carried as a
+#: question. The arm class is `mind.residents`' ONE vocabulary (`curiosity_budget`,
+#: `curiosity_kind`, brief 295), imported and never spelled here --
+#: `test_289`'s census of second copies holds this file to it.
+#: The robot's own musings (loom, reverie). **AT MOST ONE** of them is
+#: carried: the two faculties write several phrasings of one thought (gx10-1,
+#: 2026-11-08 05:40Z: 7 open, 6 of them about one exchange of the 7th, word
+#: overlap 0.46 to 0.56 between them against 0.43 between two unrelated
+#: questions -- so no overlap figure separates them), and three of them would
+#: fill the slots meant for what it is wondering about.
+ON_MY_MIND_REFLECTIVE = 1
+#: Two items saying one thing take one slot. Content words of four letters or
+#: more, containment at 0.6 -- `mind.curiosity`'s own near-duplicate figure.
+_NEAR_DUP_CONTAINMENT = 0.6
+_STOP = frozenset(
+    "that this what with from have were been they them their there which when "
+    "where would could should about into than then your mine just also very "
+    "only over such some more most other".split())
+
+#: THE STANDING INSTRUCTION, WRITTEN ONCE (brief 404 (1)). Speech stays the
+#: agenda's and the social decider's; the inner voice proposes no action
+#: (decision 125's line), so an intention here is a reminder, never a cue.
+ON_MY_MIND_INSTRUCTION = (
+    "I hold these quietly: they come up when the conversation gives them "
+    "room, never on every turn, and an intention here reminds me what I meant "
+    "to do; it is not permission to do it now."
+)
+
+
+def _clip_item(text: str, chars: int = ON_MY_MIND_ITEM_CHARS) -> str:
+    text = " ".join(str(text or "").split())
+    if len(text) <= chars:
+        return text
+    cut = text[:chars].rsplit(" ", 1)[0].rstrip(",;:-")
+    return cut + "…"
+
+
+def _content_words(text: str) -> set[str]:
+    words = "".join(c.lower() if c.isalnum() else " " for c in text).split()
+    return {w for w in words if len(w) >= 4 and w not in _STOP}
+
+
+def _near_dup(text: str, kept: Sequence[str]) -> bool:
+    mine = _content_words(text)
+    if not mine:
+        return False
+    for other in kept:
+        theirs = _content_words(other)
+        if not theirs:
+            continue
+        if len(mine & theirs) / min(len(mine), len(theirs)) >= _NEAR_DUP_CONTAINMENT:
+            return True
+    return False
+
+
+def on_my_mind_preoccupations(row: Any, now: float,
+                              limit: int = ON_MY_MIND_PREOCCUPATIONS) -> list[str]:
+    """`preoccupation.alive`'s order: decayed strength >= 0.25, strongest first."""
+    concerns = row.get("concerns") if isinstance(row, Mapping) else None
+    if not isinstance(concerns, Sequence) or isinstance(concerns, str):
+        return []
+    live: list[tuple[float, str]] = []
+    for concern in concerns:
+        if not isinstance(concern, Mapping):
+            continue
+        text = _text(concern.get("concern"))
+        try:
+            strength = float(concern.get("strength") or 0.0)
+            last = float(concern.get("last") if concern.get("last") is not None else now)
+        except (TypeError, ValueError):
+            continue
+        decayed = strength * 0.5 ** (max(0.0, now - last) / PREOCCUPATION_HALF_LIFE_S)
+        if text and decayed >= PREOCCUPATION_ALIVE_AT:
+            live.append((decayed, text))
+    live.sort(key=lambda item: -item[0])
+    return [text for _, text in live[:max(0, limit)]]
+
+
+def _curiosity_stamp(row: Mapping[str, Any]) -> float:
+    for field in ("first_seen", "created_at", "last_seen"):
+        stamp = as_epoch(row.get(field))
+        if stamp is not None:
+            return stamp
+    return as_epoch(row.get("last_touched_ts")) or 0.0
+
+
+_GLANCE = object()
+
+
+def _arm_kind(key: str, row: Mapping[str, Any]) -> Any:
+    """`_GLANCE`, the faculty arm's kind, or None for a question (or an
+    ephemeral). Through `mind.residents`' ONE budget reader,
+    `curiosity_budget`, then the row's `kind`, the faculty prefix only for a
+    row written before the field existed."""
+    budget = _residents.curiosity_budget(key, row)
+    if budget == _residents.BUDGET_GLANCE:
+        return _GLANCE
+    if budget != _residents.BUDGET_REFLECTIVE:
+        return None
+    kind, source = _residents.curiosity_kind(row)
+    if source == _residents.KIND_FROM_FIELD:
+        return kind
+    body = key[len(CURIOSITY_KEY_PREFIX):] if key.startswith(CURIOSITY_KEY_PREFIX) else key
+    for faculty, prefix in zip(_residents.FACULTY_KINDS, _residents.FACULTY_PREFIXES,
+                               strict=True):
+        if body.startswith(prefix):
+            return faculty
+    return None
+
+
+def on_my_mind_curiosities(rows: Any, now: float, *, avoid: Sequence[str] = (),
+                           limit: int = ON_MY_MIND_CURIOSITIES) -> list[str]:
+    """Open curiosities as the question itself: durable and reflective before
+    ephemeral, newest first, at most one of the robot's own musings, and a
+    near-duplicate of one already kept skipped."""
+    if not isinstance(rows, Mapping):
+        return []
+    picked: list[tuple[int, float, str]] = []
+    for key, row in rows.items():
+        if not isinstance(row, Mapping):
+            continue
+        if str(row.get("status") or "open") not in _CURIOSITY_OPEN:
+            continue
+        arm = _arm_kind(str(key), row)
+        if arm is _GLANCE or arm == _residents.KIND_PREOCCUPATION:
+            continue
+        if row.get("retracted_by") is not None:
+            continue
+        expires = as_epoch(row.get("expires_at"))
+        if expires is not None and expires <= now:
+            continue
+        question = _text(row.get("question"))
+        if not question:
+            continue
+        reflective = arm in (_residents.KIND_LOOM, _residents.KIND_REVERIE)
+        picked.append((1 if row.get("ephemeral") else 0, -_curiosity_stamp(row),
+                       question, reflective))
+    picked.sort()
+    out: list[str] = []
+    musings = 0
+    for _, _, question, reflective in picked:
+        if len(out) >= limit:
+            break
+        if reflective and musings >= ON_MY_MIND_REFLECTIVE:
+            continue
+        if _near_dup(question, [*avoid, *out]):
+            continue
+        musings += 1 if reflective else 0
+        out.append(question)
+    return out
+
+
+def on_my_mind_goal(row: Any) -> str:
+    """The focus goal's line as its writer rendered it (`goals.goal_line`)."""
+    return _text(row.get("goal_line")) if isinstance(row, Mapping) else ""
+
+
+def _trigger_text(trigger: Mapping[str, Any]) -> str:
+    terms = [_text(t) for t in (*(trigger.get("classes") or ()), *(trigger.get("verbs") or ()))
+             if isinstance(t, str) and _text(t)]
+    if not terms:
+        return ""
+    person = _text(trigger.get("person"))
+    who = f" with {person[:1].upper() + person[1:]}" if person else ""
+    return f"when I notice {' or '.join(terms)}{who}"
+
+
+def on_my_mind_intentions(row: Any, now: float) -> list[str]:
+    """Open intentions whose trigger perception can see, as "when X, Y".
+
+    Perceivable is a trigger that names something to see or hear -- a class
+    or a verb. A promoted durable intent carries neither (`intentions.
+    promote_durable`), so it has nothing to notice and is the Self block's
+    "Holding an intent" line, not this one.
+    """
+    rows = row.get("intentions") if isinstance(row, Mapping) else None
+    if not isinstance(rows, Sequence) or isinstance(rows, str):
+        return []
+    out: list[str] = []
+    for item in rows:
+        if not isinstance(item, Mapping) or item.get("status") != "open":
+            continue
+        trigger = item.get("trigger") if isinstance(item.get("trigger"), Mapping) else {}
+        expires = as_epoch(trigger.get("expires_ts"))
+        if expires is not None and expires <= now:
+            continue
+        when = _trigger_text(trigger)
+        do = _text(item.get("do"))
+        if when and do:
+            out.append(f"{when}, {do[:1].lower() + do[1:]}")
+    return out
+
+
+def _on_my_mind_text(preoccupations: Sequence[str], curiosities: Sequence[str],
+                     goal: str, intentions: Sequence[str]) -> str:
+    lines = [ON_MY_MIND_HEADER]
+    if preoccupations:
+        lines.append("Still on my mind:")
+        lines += [f"- {_clip_item(p)}" for p in preoccupations]
+    if curiosities:
+        lines.append("Questions I am holding:")
+        lines += [f"- {_clip_item(q)}" for q in curiosities]
+    if goal:
+        #: Whole, never clipped: the Self block drops its own copy only when
+        #: this exact line is in the seal (`self_block._goal`, one owner).
+        lines.append(goal)
+    if intentions:
+        lines.append("Meant to:")
+        lines += [f"- {_clip_item(i)}" for i in intentions]
+    lines.append(ON_MY_MIND_INSTRUCTION)
+    return "\n".join(lines)
+
+
+def on_my_mind_items(payload: Mapping[str, Any] | None,
+                     now: float) -> tuple[list[str], list[str], str, list[str]]:
+    """The four lists the block is made of, before the budget. Never raises."""
+    if not isinstance(payload, Mapping):
+        return [], [], "", []
+    preoccupations = on_my_mind_preoccupations(payload.get(PREOCCUPATION_STATE_KEY), now)
+    curiosities = on_my_mind_curiosities(payload.get("curiosities"), now,
+                                         avoid=preoccupations)
+    goal = on_my_mind_goal(payload.get(GOALS_STATE_KEY))
+    intentions = on_my_mind_intentions(payload.get(INTENTIONS_STATE_KEY), now)
+    return preoccupations, curiosities, goal, intentions
+
+
+def render_on_my_mind(payload: Mapping[str, Any] | None, *, now: float,
+                      budget: int | None = ON_MY_MIND_BUDGET_TOKENS,
+                      count_tokens: TokenCounter = approx_tokens) -> str:
+    """`## On my mind`: what the robot is holding, for the sealed prefix.
+
+    `payload` maps `mind.preoccupation`, `mind.goals` and `mind.intentions`
+    to their rows' decoded json and `curiosities` to `{key: row}` for the
+    `curiosity.*` rows. Up to three live preoccupations in the robot's own
+    words, up to three open curiosities as the question itself, the focus goal
+    with its next step, and the intentions whose trigger is perceivable; then
+    the one standing instruction. **Nothing to hold renders as the empty
+    string, never a heading over nothing.**
+
+    The ceiling drops whole items from the end -- curiosities first, then
+    intentions, then preoccupations, the goal last -- and never cuts the
+    instruction; one item and the instruction are the floor, returned over
+    budget rather than emptied (`render_known_people`'s reason).
+    """
+    preoccupations, curiosities, goal, intentions = on_my_mind_items(payload, now)
+    if not (preoccupations or curiosities or goal or intentions):
+        return ""
+    text = _on_my_mind_text(preoccupations, curiosities, goal, intentions)
+    while budget is not None and count_tokens(text) > budget:
+        remaining = len(preoccupations) + len(curiosities) + len(intentions) + (1 if goal else 0)
+        if remaining <= 1:
+            break
+        if curiosities:
+            curiosities = curiosities[:-1]
+        elif intentions:
+            intentions = intentions[:-1]
+        elif len(preoccupations) > (0 if goal else 1):
+            preoccupations = preoccupations[:-1]
+        else:
+            goal = ""
+        text = _on_my_mind_text(preoccupations, curiosities, goal, intentions)
+    return text

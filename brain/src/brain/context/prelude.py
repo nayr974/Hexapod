@@ -72,7 +72,17 @@ import time
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
-from .blocks import TokenCounter, approx_tokens, render_known_people
+from .blocks import (
+    CURIOSITY_KEY_PREFIX,
+    GOALS_STATE_KEY,
+    INTENTIONS_STATE_KEY,
+    PREOCCUPATION_STATE_KEY,
+    TokenCounter,
+    approx_tokens,
+    on_my_mind_items,
+    render_known_people,
+    render_on_my_mind,
+)
 
 _LOG = logging.getLogger(__name__)
 
@@ -132,6 +142,10 @@ class Prelude:
     session_id: str | None
     sources: tuple[PreludeSource, ...]
     tokens: int
+    #: BRIEF 404: the `## On my mind` section as rendered into the head ("" when
+    #: there was nothing to hold), and its four counts for `/health.prelude`.
+    on_my_mind: str = ""
+    on_my_mind_counts: Mapping[str, int] = dataclasses.field(default_factory=dict)
 
     @property
     def files(self) -> tuple[pathlib.Path, ...]:
@@ -212,6 +226,8 @@ def render_prelude(
     total_budget: int = PRELUDE_TOTAL_TOKENS,
     count_tokens: TokenCounter = approx_tokens,
     known_people: Mapping[str, Any] | None = None,
+    on_my_mind: Mapping[str, Any] | None = None,
+    now: float | None = None,
 ) -> Prelude:
     """The prelude for one service day. Never raises; a missing tree is fine.
 
@@ -244,6 +260,20 @@ def render_prelude(
     people_block = render_known_people(known_people, count_tokens=count_tokens)
     if people_block:
         head += ["", people_block]
+    #: **BRIEF 404: WHAT IS ON ITS MIND, AFTER THE PEOPLE AND INSIDE THE SEAL,**
+    #: for the people block's reason (above): a tail block is re-prefilled on
+    #: every turn. Its own ceiling (`blocks.ON_MY_MIND_BUDGET_TOKENS`), NOT
+    #: charged to `total_budget`, so a day of recollection is never dropped to
+    #: pay for it. Rebuilt with the prelude at boot and at 04:00, and between
+    #: them re-sealed off-turn by `context.mind_reseal` at most once per
+    #: `ON_MY_MIND_RESEAL_MIN_S`.
+    stamp = time.time() if now is None else float(now)
+    mind_block = render_on_my_mind(on_my_mind, now=stamp, count_tokens=count_tokens)
+    if mind_block:
+        head += ["", mind_block]
+    preocc, curious, goal, meant = on_my_mind_items(on_my_mind, stamp)
+    counts = {"preoccupations": len(preocc), "curiosities": len(curious),
+              "goal": 1 if goal else 0, "intentions": len(meant)}
     text = "\n".join(head)
     #: BRIEF 392 (3): NO PROMISE OF NOTES THAT ARE NOT THERE. The guard says
     #: "the fenced sections below are ... memory notes, written by the nightly
@@ -291,7 +321,8 @@ def render_prelude(
                                              tokens=count_tokens(section),
                                              truncated=truncated))
     return Prelude(text=text, service_day=service_day, session_id=session_id,
-                   sources=tuple(sources), tokens=count_tokens(text))
+                   sources=tuple(sources), tokens=count_tokens(text),
+                   on_my_mind=mind_block, on_my_mind_counts=counts)
 
 
 def default_memory_root(store_path: str | pathlib.Path | None) -> pathlib.Path | None:
@@ -348,9 +379,11 @@ def prelude_for_store(store: Any, memory_root: str | pathlib.Path | None = None,
             session_id = None
     if memory_root is None:
         memory_root = default_memory_root(getattr(store, "path", None))
+    kw.setdefault("now", now.timestamp() if now is not None else None)
     return render_prelude(memory_root, service_day=day, session_id=session_id,
                           count_tokens=count_tokens,
-                          known_people=_known_people_rows(store), **kw)
+                          known_people=_known_people_rows(store),
+                          on_my_mind=on_my_mind_rows(store), **kw)
 
 
 def _known_people_rows(store: Any) -> Mapping[str, Any] | None:
@@ -376,6 +409,37 @@ def _known_people_rows(store: Any) -> Mapping[str, Any] | None:
         return None
     people = payload.get("people")
     return people if isinstance(people, Mapping) else None
+
+
+def on_my_mind_rows(store: Any) -> Mapping[str, Any] | None:
+    """BRIEF 404: the four ledgers' rows, as `render_on_my_mind` reads them.
+
+    Read through the store as `_known_people_rows` reads `mind.people` -- no
+    `mind` import -- once per prelude build (boot, 04:00, an off-turn
+    re-seal), never on a turn. The curiosity read is the prefix range
+    `residents.read_curiosities` uses, unbounded for that function's reason
+    (task 190: a limit under the table hides rows). Never raises: a store
+    that cannot be read is a mind with nothing on it, which renders nothing.
+    """
+    out: dict[str, Any] = {}
+    for key in (PREOCCUPATION_STATE_KEY, GOALS_STATE_KEY, INTENTIONS_STATE_KEY):
+        try:
+            row = store.get("state", key)
+        except Exception:  # noqa: BLE001 - the prelude is never worth a failed start
+            row = None
+        payload = (row or {}).get("json") if isinstance(row, Mapping) else None
+        if isinstance(payload, Mapping):
+            out[key] = payload
+    try:
+        rows = store.query("state", where={"key": {"like": f"{CURIOSITY_KEY_PREFIX}%"}},
+                           order="key")
+    except Exception:  # noqa: BLE001
+        rows = []
+    curiosities = {str(r.get("key")): r.get("json") for r in rows or ()
+                   if isinstance(r, Mapping) and isinstance(r.get("json"), Mapping)}
+    if curiosities:
+        out["curiosities"] = curiosities
+    return out or None
 
 
 # ------------------------------------------------------- the 04:00 rebuild
@@ -459,6 +523,10 @@ async def rebuild_prelude_and_rewarm(
                                      count_tokens=count)
         day = prelude.service_day.isoformat()
         assembler.set_prelude(prelude.text)
+        #: BRIEF 404: the object `/health.prelude` reads, so its On-my-mind
+        #: counts are the 04:00 build's and not the boot's.
+        if hasattr(app_state, "prelude"):
+            app_state.prelude = prelude
         tokens_after = prelude.tokens
     except Exception as exc:  # noqa: BLE001 - 04:00 must not end in a traceback
         error = f"{type(exc).__name__}: {exc}"

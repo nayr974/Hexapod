@@ -1036,6 +1036,12 @@ EXPECTED_SITES = {
     #: BRIEF 369: a glance is not a topic, through the owner.
     ("mind/src/mind/topics.py", "is_topic", "is_glance"):
         "369: a glance is a noticing, not a topic",
+    #: BRIEF 404: `## On my mind` carries no glance and no preoccupation arm
+    #: as a question, and at most one loom/reverie musing.
+    ("brain/src/brain/context/blocks.py", "_arm_kind", "curiosity_budget"):
+        "404: a glance or a faculty arm is not carried as a question",
+    ("brain/src/brain/context/blocks.py", "_arm_kind", "curiosity_kind"):
+        "404: which faculty's arm, the preoccupation's skipped",
 }
 
 #: The per-site read COUNT, because a set alone loses a second read at one
@@ -1064,6 +1070,8 @@ EXPECTED_READS = {
     ("mind/src/mind/curiosity.py", "decay_curiosities", "curiosity_keep_rank"): 1,
     ("brain/src/brain/console/domain_views.py", "_spec_of", "curiosity_kind"): 1,
     ("mind/src/mind/topics.py", "is_topic", "is_glance"): 1,
+    ("brain/src/brain/context/blocks.py", "_arm_kind", "curiosity_budget"): 1,
+    ("brain/src/brain/context/blocks.py", "_arm_kind", "curiosity_kind"): 1,
 }
 
 #: **AN IMPORT IS NOT A READ AND IS NOT COUNTED, EITHER WAY ROUND.** A plain

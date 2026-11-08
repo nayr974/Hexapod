@@ -49,6 +49,7 @@ from __future__ import annotations
 
 import collections
 import dataclasses
+import inspect
 import logging
 import pathlib
 import time
@@ -726,9 +727,14 @@ class LiveBlockSource:
         thought = row.get(MIND_LAST_THOUGHT)
         return thought if isinstance(thought, Mapping) else None
 
-    def self_block(self, now: float) -> str:
+    def self_block(self, now: float, prelude: str = "") -> str:
         rows = {key: self._state(key) for key, _ in SELF_LINES}
         rows.update({key: self._state(key) for key in SELF_EXTRA_KEYS})
+        #: BRIEF 404: what the sealed prelude carries, so the goal line has one
+        #: owner (`self_block._goal`).
+        if prelude:
+            from .self_block import PRELUDE_TEXT_KEY
+            rows[PRELUDE_TEXT_KEY] = prelude
         return render_self(rows, now=now, budget=self.self_budget,
                            count_tokens=self.count_tokens,
                            soma_enabled=self.soma_enabled)
@@ -872,6 +878,20 @@ class ContextAssembler:
         #: survives the 04:00 prelude rebuild; see `align`.
         self.bootstrap_aligned: AlignedPrefix | None = None
 
+    def _live_self_block(self, stamp: float) -> str:
+        """The live Self block, told what the sealed prelude carries (404).
+
+        A live source without the `prelude` keyword (a test double, an older
+        shape) is called the way it always was -- asked by signature, never by
+        catching a `TypeError`, which would hide invariant 15's kind of fault.
+        """
+        method = self.live.self_block
+        try:
+            takes = "prelude" in inspect.signature(method).parameters
+        except (TypeError, ValueError):
+            takes = False
+        return method(stamp, prelude=self.prefix) if takes else method(stamp)
+
     # -- the stable prefix -------------------------------------------------
     @property
     def prelude(self) -> str:
@@ -929,33 +949,68 @@ class ContextAssembler:
         The prelude is capped well under a block (`PRELUDE_TOTAL_TOKENS`, 700),
         so "one block" is the honest number and not an average.
         """
+        head, aligned, prelude_skipped = self._compute_alignment(
+            self._prelude, count_tokens)
+        self.bootstrap_aligned = head
+        self.aligned = aligned
+        self._log_aligned(head, prelude_skipped)
+        return self.aligned
+
+    def _compute_alignment(self, prelude: str, count_tokens: TokenCounter | None = None,
+                           ) -> tuple[AlignedPrefix, AlignedPrefix, int]:
+        """The two seals of `align`, computed and NOT installed. Blocking.
+
+        Split out by brief 404 so an off-turn re-seal can measure a new
+        prelude while the brain keeps serving the old one, and install both
+        halves in one step (`install_prelude`): a turn never sees the window
+        `set_prelude` opens, where `aligned` is None.
+        """
         counter = count_tokens or self.count_tokens
         aligner = PrefixAligner(counter, block=self.block, logger=self.log)
         head = aligner.align(self.bootstrap_prefix)
+        if not prelude:
+            return head, head, 0
+        base = self.bootstrap_prefix + "\n\n" + prelude
+        full = aligner.align(head.text + "\n\n" + prelude)
+        prelude_skipped = full.skipped
+        aligned = AlignedPrefix(
+            text=full.text,
+            tokens_before=counter(base),
+            tokens_after=full.tokens_after,
+            filler_words=head.filler_words + full.filler_words,
+            calls=head.calls + full.calls,
+            note=(f"bootstrap {head.tokens_before} -> {head.tokens_after}; "
+                  f"with the prelude -> {full.tokens_after}"),
+            block=self.block,
+            # Two seals, so two chances to lose a block; the line carries
+            # the sum AND the two halves, because a reader who cannot see
+            # which seal lost it cannot act on it.
+            skipped=head.skipped + full.skipped,
+            # Growth in the BOOTSTRAP moves both bases, so the composite's
+            # slack is whichever seal runs out first.
+            slack=min(head.slack, full.slack),
+        )
+        return head, aligned, prelude_skipped
+
+    def prepare_prelude(self, text: str, count_tokens: TokenCounter | None = None,
+                        ) -> tuple[str, AlignedPrefix, AlignedPrefix]:
+        """BRIEF 404: align a candidate prelude without installing it."""
+        text = (text or "").strip()
+        head, aligned, _ = self._compute_alignment(text, count_tokens)
+        return text, head, aligned
+
+    def install_prelude(self, text: str, head: AlignedPrefix,
+                        aligned: AlignedPrefix) -> None:
+        """BRIEF 404: the prelude and BOTH seals it was measured with, at once.
+
+        No await and no I/O, so on the event loop nothing can run between the
+        three assignments.
+        """
+        self._prelude = (text or "").strip()
         self.bootstrap_aligned = head
-        if not self._prelude:
-            self.aligned = head
-            prelude_skipped = 0
-        else:
-            full = aligner.align(head.text + "\n\n" + self._prelude)
-            prelude_skipped = full.skipped
-            self.aligned = AlignedPrefix(
-                text=full.text,
-                tokens_before=counter(self.base_prefix),
-                tokens_after=full.tokens_after,
-                filler_words=head.filler_words + full.filler_words,
-                calls=head.calls + full.calls,
-                note=(f"bootstrap {head.tokens_before} -> {head.tokens_after}; "
-                      f"with the prelude -> {full.tokens_after}"),
-                block=self.block,
-                # Two seals, so two chances to lose a block; the line carries
-                # the sum AND the two halves, because a reader who cannot see
-                # which seal lost it cannot act on it.
-                skipped=head.skipped + full.skipped,
-                # Growth in the BOOTSTRAP moves both bases, so the composite's
-                # slack is whichever seal runs out first.
-                slack=min(head.slack, full.slack),
-            )
+        self.aligned = aligned
+
+    def _log_aligned(self, head: AlignedPrefix, prelude_skipped: int) -> None:
         self.log.info(
             "context: %d bootstrap files, prefix %d -> %d tokens (+%d padding); "
             "bootstrap sealed at %d, the prelude owns the %d token(s) above it; "
@@ -965,7 +1020,6 @@ class ContextAssembler:
             self.aligned.tokens_after - head.tokens_after,
             self.block, self.aligned.skipped, head.skipped, prelude_skipped,
             self.aligned.slack)
-        return self.aligned
 
     @property
     def prefix(self) -> str:
@@ -1252,7 +1306,8 @@ class ContextAssembler:
                 else:
                     room = self.live.room(stamp)
             if self_block is None:
-                self_block = self.live.self_block(stamp) if self.live is not None else ""
+                self_block = (self._live_self_block(stamp)
+                              if self.live is not None else "")
             slots = [
                 TailBlock("now", render_now(stamp, self.tz), protected=True),
                 TailBlock(ROOM_SLOT, room or ""),

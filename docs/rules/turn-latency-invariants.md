@@ -162,6 +162,20 @@ the knob (`BRAIN_DECIDE_ADDRESSED`) is unchanged -- whichever way decision
    `/health` carries `turn_tools` and `prefix_tools_differ`. Check: those two
    fields equal and false, and no "reseal failed" line after the boot's last
    `tools: family ... changed the rendered specs` line.
+   *2026-11-08 (brief 404, gx10-2's read of gx10-1 on 474d8d1f): THE PER-TURN
+   RESEAL STILL RAN WHILE A REALIGN WAS OWED.* At 05:32:48Z, 7 s after the
+   restart, reachy-iv's reseal counted 23 tools against a base the pending
+   realign had sealed with 15 ("the aligned prefix counts 17069 tokens now and
+   was sealed at 15744") and was refused; the realign re-sealed it 2 s later.
+   Harmless, but a WARNING and a swallow row per boot. Fix (404):
+   `reseal_history` defers to an owed realign (`deferred_to_realign`, no
+   error), and ONE asyncio lock, `Brain._prefix_lock`, covers every change to
+   the base and every seal measured from it -- the realign's align + reseal,
+   the 04:00 rebuild, the per-turn `seal_history`, and the On-my-mind prelude
+   re-seal (`reseal_prelude`, which measures the new prelude off the loop
+   with `aligned_tool_specs` and installs prelude and both seals in one
+   synchronous step). The lock is never held across a warm. Check: no
+   "reseal failed" line in a boot's first minute.
 4. **Under mamba `align`, a prefix caches one prefill chunk per pass.**
    A prefix longer than `--max-num-batched-tokens` needs several warms
    to cache in full (16,023 tokens: 11,200 → 15,200 → 16,000; results
