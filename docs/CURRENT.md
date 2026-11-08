@@ -931,6 +931,18 @@ work, 30 s timeout as backstop; 26 tests in 2.3 s (three were hanging, not two).
 26 failed in 2 s, no hang. Own-.venv shape: `make test REPLAY_GATE=0` 12468 passed in 941 s
 (a throwaway worktree with a symlinked venv, since removed; the shared venv checked intact).
 Next: 411.
+LANDED (2026-11-08 14:30Z) 411: 687d6a80 (LIGHT, 12480 passed), published 14:25:37Z; one seal, 23 tools, warm
+uncached 12, boot W1 E0. Lists are sets with counts; a recurring mood reason once with its
+span; speech by person through speaker_bindings (someone: the fallback); News a row of up to 3
+titles; the note budget 220 tokens; `set_digest_row` re-renders the note after a late merge
+(the news=3/no-line cause: the briefing merges about 12 s after the note); the nightly
+re-renders the previous note. Bench re-render of 11-07: Mood "the room's quiet now (from 16:37
+to 23:32)", Speech Ryan 84 of 86 and someone 14 of 18, Objects glasses (6), News 3 titles; the
+live file untouched, re-rendered at the 11-09 nightly. RULED on its two questions: (1) the
+News titles are the briefing model's own second-person sentences, which cuts against daynotes'
+"never a model's prose": the feed headlines are used; (2) Objects counts entity rows of the 12
+newest, not the day's sightings: filtered to the day, counting sightings. Both are brief 415,
+after 412. Next: 412.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1347,7 +1359,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 411 (the daily note's lines; BUILDING) -> 412 (On my mind changes only when the mind does) -> 413 (an arrival the frame does not bear) -> 399 (the engine's name from the pin) -> 414 (no new anon id for an identified face) -> 398 (an inner directive is never spoken) -> 401 (the registry prints its inventory) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 412 (On my mind changes only when the mind does; BUILDING) -> 415 (the note's news and objects are facts) -> 413 (an arrival the frame does not bear) -> 399 (the engine's name from the pin) -> 414 (no new anon id for an identified face) -> 398 (an inner directive is never spoken) -> 401 (the registry prints its inventory) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1368,13 +1380,14 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-1. 411 (BUILDING): the daily note's lines (the first note, 11-07: the Mood line repeats "the
-   room's quiet now" five times, Objects lists glasses six times, Speech is labelled with the
-   session id "reachy:" not a person, counts say news=3 with no News line).
-2. 412, after 411: the "On my mind" text changes only when the mind does (10 reseals in 3.5 h,
+1. 412 (BUILDING): the "On my mind" text changes only when the mind does (10 reseals in 3.5 h,
    every one found the text changed; a diff logged once per reseal, no clock or age words in
    the section).
-3. 413, after 412 (brain side, LIGHT): an arrival that the frame does not bear is not thought
+2. 415, after 412: the note's news and objects are facts (411's two questions: the News titles
+   are the briefing model's own second-person sentences, so the feed headlines are used instead;
+   Objects counts entity rows of the 12 newest objects, so it is filtered to the day's sightings
+   and counts them).
+3. 413, after 415 (brain side, LIGHT): an arrival that the frame does not bear is not thought
    about (four inner turns 07:31-08:00 on "Someone just came into the room" from new anon ids
    while the name-ask said "1 in frame, 1 identified": it was Ryan; each chewed the same doze
    preoccupation, "I'm stuck in a loop of my own"; one arrival thought per id per hour, a
