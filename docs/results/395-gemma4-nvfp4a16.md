@@ -164,9 +164,7 @@ the gateway expects. `reasoning_or_tool_leaks_in_prose` was 0 in both arms.
 
 ## Earlier attempt (a9f10fab), kept short
 
-`bg-digitalservices/Gemma-4-26B-A4B-it-NVFP4A16` @ 92b6b7a3 was refused by stock 0.33 (`no module or
-parameter named 'layers.0.moe'`; its card's patch fails `ImportError: FusedMoE`), and broke gx10-2's
-22 GiB cap at load. Logs are in `bench/395/attempts/`. The 21:20Z balloon incident is in incidents.md.
+`bg-digitalservices/Gemma-4-26B-A4B-it-NVFP4A16` @ 92b6b7a3 was refused by stock 0.33 (`no module or parameter named 'layers.0.moe'`; its card's patch fails `ImportError: FusedMoE`), and broke gx10-2's 22 GiB cap at load. Logs: `bench/395/attempts/`; the 21:20Z balloon is in incidents.md.
 
 ## Clean-up
 
@@ -177,3 +175,25 @@ parameter named 'layers.0.moe'`; its card's patch fails `ImportError: FusedMoE`)
   - Kept: `~/bench-archive/395/` (weights, scripts, logs) and the v0.33.0 image. Nothing entered `/home/ryan/Repos/Hexapod`.
 - gx10-2: tier-b, its watchdog, TTS, both STT units and decision-d3 are active. The A16 weights and the
   image tar `~/build/395-xfer/` stay. No hexapod.db on gx10-2.
+
+## Stage (ii): the swap on gx10-1, 2026-11-08 (code c64397ac; raw `bench/395/gx10-1/stage2/`)
+
+Route: `live_plan.py capture-successor --spec gemma4` / `create-stopped` / `check-stopped` with Qwen up (real Docker round trip passed: candidate `gemma4-a4b` 4bacf1e8, stopped, restart `no`), then `boot_actor.py --successor`. Quiet gate OPEN (exit 0, 03:02:06.962Z, his last turn 02:54:27Z).
+
+| UTC (gx10-1 clock, `window-stage2.log`) | milestone |
+|---|---|
+| 03:02:15.557 | T0: guard `hexapod-tier-a-restore-395b` armed (40 min, `restore-stage2.sh`) |
+| 03:02:29.540 | **STOP_TS** (`docker stop -t 30 qwen38-flash`; its memwatch stopped first) |
+| 03:06:50.370 | **gemma 200** (start 03:02:29.653, weights 123.38 s + drafter 5.60 s, startup complete 03:06:47.152) |
+| 03:07:43.942 | six pins moved by `brain_env_set.py`; 03:07:53 brain restarted once (`restart_ordered.py` rc 0, socket 1.334 s) |
+| 03:10:04.843 | **settled warm: prompt 19,404, cached 19,392 (the seal), uncached 12, 280 ms** (boot passes before it: cold 0/19,417 under a 14 -> 22 tool realign, then 12,640/19,404) |
+| 03:11:24.985 | guard disarmed unfired; `hexapod-memwatch-gemma4-a4b` active (`gemma4-a4b 6 5`, 2/10/30) |
+
+- **Outage:** Tier A down **4 min 20.8 s** (STOP_TS to 200); the old brain then asked for `qwen3.8-flash-next` (two 404s) until its restart, so the turn path was out **5 min 25 s** (to 03:07:54.5). His turns in it: 0 (`turns`, `role='user' AND source IN ('voice','web')`, 03:02:29.540Z..03:10:30Z); ERROR runs 0.
+- **Start lines:** `kv lcm block sizes 32`; KV 17.4 GiB, **1,252,538 tokens, 4.78x at 262,144** (gmu 0.33 predicted 1.25M / 4.78x); 0 engine-side ERROR; the 10 WARNINGs are stage (i)'s (fp8 scales, w1/w3 scale, DFlash text-only); `:18300` on 127.0.0.1 only; `unless-stopped` read back by the actor.
+- **Argv diff from the live 41 tokens:** kept the 14 listed above; changed model, `--served-model-name gemma-4-26b-a4b-nvfp4`, gmu 0.700 -> 0.33, batched 2048 -> 2560, both parsers -> `gemma4`; **dropped `--mamba-ssm-cache-dtype`, `--compilation-config`, `--enable-log-requests`**; added `--revision a19cfe00`, `--quantization modelopt_fp4`, `--enable-prefix-caching`, `--async-scheduling`, the canonical `--chat-template` (ae53464b), DFlash 5 @ 77d42027. Image d464f3b4 -> a0dfdeea; mounts 12 -> 2; `--memory` 96g -> 48g. MTP off.
+- **Pins:** `BRAIN_PREFIX_BLOCK` 1600 -> 32, `BRAIN_HISTORY_MAX_BLOCKS` 8 -> 400, `BRAIN_HISTORY_FOLD_BACKSTOP_BLOCKS` (unset, 4) -> 200, `BRAIN_TIER_A_MODEL` -> `gemma-4-26b-a4b-nvfp4`, `BRAIN_ENGINE_CONTAINER` -> `gemma4-a4b`, `BRAIN_TIER_A_LOCK_LABEL` -> `tier-a-gemma4`. Thinking stays off; `thinking_token_budget` under gemma4 is **unverified and unused**.
+- **After:** `/health.prefix_block` 32 (env); `engine_verification` verified, block 32, `block_agrees` and `lock_agrees` true, no warnings; `prefix_tools_differ` false (22/22). MemAvailable 71.1 GiB (27.4 under Qwen); container cgroup 10.7 GiB, driver 42.3 GiB. `qwen38-flash` exited, its behaviour digest equal to the capture's; the three other `qwen38-flash*` exited, same Ids.
+- **First-minute boot count:** 3 ERROR at 03:07:53.045 (`views: RITUALS/STORY/INTENTIONS.md could not be rendered`, `Cannot operate on a closed database`) are the OLD brain's shutdown render on its closed store (inferred from the exception; first seen this restart); 1 WARNING, the start row: `/v1/models` names the HF id with no snapshot path, so that check reads `agrees=None` (the boot-log check agrees). Alignment lines are INFO `structural` (header 33 >= block 32 - 1), as built.
+- **SSE capture** (bench system prompt, priority 1, not the robot's session): through `ModelGateway`'s parser the tool stream assembles `roon_now_playing {"zone": "Office"}` and the prose stream reads clean, agreeing with the rebuilt fixture on every field the gateway reads; the real stream splits the arguments over 2 fragments, puts `finish_reason` on the last fragment's chunk, and adds `created_cache_tokens` / `kv_transfer_params`.
+- **After a reboot** docker restarts `gemma4-a4b` and not `qwen38-flash` (stopped by hand); no memwatch returns (transient, as before). **No FULL receipt on gx10-1 until brief 399.** **Way back:** `REC=/home/ryan/bench-archive/model-performance-d9d10/395b-20261108T030146Z; touch $REC/.pins-moved $REC/.brain-restarted; RESTORE_REC=$REC bash /home/ryan/Repos/Hexapod/bench/395/scripts/restore-stage2.sh`

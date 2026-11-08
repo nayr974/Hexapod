@@ -1,0 +1,38 @@
+2026-11-08 03:07:53,045 ERROR   brain.context.views: views: RITUALS.md could not be rendered
+2026-11-08 03:07:53,046 ERROR   brain.context.views: views: STORY.md could not be rendered
+2026-11-08 03:07:53,047 ERROR   brain.context.views: views: INTENTIONS.md could not be rendered
+2026-11-08 03:07:53,980 INFO    brain.app: tools: registry built, loop cap 8 iteration(s), default timeout 10 s
+2026-11-08 03:07:53,980 INFO    brain.tools.registry: tools: family camera registered with 1 tool(s): camera
+2026-11-08 03:07:53,980 INFO    brain.tools.registry: tools: family deep_think registered with 1 tool(s): deep_think
+2026-11-08 03:07:53,980 INFO    brain.tools.registry: tools: family enrolment registered with 1 tool(s): enrol_face
+2026-11-08 03:07:53,980 INFO    brain.tools.registry: tools: family memory registered with 4 tool(s): recall_memory, remember_fact, mark_moment, note_curiosity
+2026-11-08 03:07:53,980 INFO    brain.tools.registry: tools: family web registered with 2 tool(s): web_fetch, web_search
+2026-11-08 03:07:53,980 INFO    brain.tools.families: tools: 5 core families registered (camera, deep_think, enrolment, memory, web), 9 tool(s)
+2026-11-08 03:07:53,980 INFO    brain.app: tools: 5 core families registered (camera, deep_think, enrolment, memory, web), 9 tool(s): camera, deep_think, enrol_face, mark_moment, note_curiosity, recall_memory, remember_fact, web_fetch, web_search
+2026-11-08 03:07:53,980 INFO    brain.app: prefix block: 32 tokens (source env: BRAIN_PREFIX_BLOCK)
+2026-11-08 03:07:53,982 INFO    brain.tools.registry: tools: family rest registered with 1 tool(s): rest
+2026-11-08 03:07:53,982 INFO    brain.app: tools: the rest family is registered (self-doze over the gate stack's own scalar)
+2026-11-08 03:07:54,088 INFO    brain.context.assembly: prefix alignment: 14774 -> 14816 tokens, 8 filler words, 3 token counts, block 32, skipped 1, slack 8 (structural: ALIGN_HEAD 33 >= block 32 - 1)
+2026-11-08 03:07:54,250 INFO    brain.context.assembly: prefix alignment: 15044 -> 15104 tokens, 26 filler words, 6 token counts, block 32, skipped 1, slack 26 (structural: ALIGN_HEAD 33 >= block 32 - 1)
+2026-11-08 03:07:54,484 INFO    brain.app: start: commit c64397acfd (main, tree clean, verified false), tier A http://127.0.0.1:18300/v1/models -> gemma-4-26b-a4b-nvfp4 @ ? (reachable), lock nvidia/Gemma-4-26B-A4B-NVFP4 @ a19cfe00be84568a6867111c9a68c9c44fdcffe6, agrees=None (snapshot from nowhere)
+2026-11-08 03:07:54,484 WARNING brain.app: start: same repo 'nvidia/Gemma-4-26B-A4B-NVFP4'; no snapshot to compare (the lock has 'a19cfe00be84568a6867111c9a68c9c44fdcffe6', the engine reports None and refs/main on disk read None)
+2026-11-08 03:07:54,760 INFO    brain.context.assembly: prefix alignment: 17392 -> 17440 tokens, 14 filler words, 5 token counts, block 32, skipped 1, slack 14 (structural: ALIGN_HEAD 33 >= block 32 - 1)
+2026-11-08 03:07:54,760 INFO    brain.context.assembly: history: session reachy re-sealed (first) -- 66 turn(s), 0 block(s) -> 73, prefix 15104 -> 17440 tokens, 14 filler words
+2026-11-08 03:07:56,715 INFO    brain.tools.registry: tools: family home_assistant registered with 4 tool(s): ha_list_areas, ha_list_entities, ha_get_state, ha_call_service
+2026-11-08 03:07:56,715 INFO    brain.app: tools: family 'home_assistant' changed the rendered specs; the prefix moved, scheduling a realign and a re-warm
+2026-11-08 03:07:56,926 INFO    brain.context.assembly: prefix alignment: 15402 -> 15456 tokens, 20 filler words, 6 token counts, block 32, skipped 1, slack 20 (structural: ALIGN_HEAD 33 >= block 32 - 1)
+2026-11-08 03:07:57,029 INFO    brain.tools.registry: tools: family roon registered with 8 tool(s): roon_play_music, roon_zones, roon_now_playing, roon_search, roon_browse, roon_play, roon_transport, roon_volume
+2026-11-08 03:07:57,029 INFO    brain.app: tools: family 'roon' changed the rendered specs while a realign is pending; it re-reads the registry after its re-warm
+2026-11-08 03:07:57,138 INFO    brain.context.assembly: prefix alignment: 15684 -> 15744 tokens, 26 filler words, 6 token counts, block 32, skipped 1, slack 26 (structural: ALIGN_HEAD 33 >= block 32 - 1)
+2026-11-08 03:07:57,171 INFO    brain.app: context: prefix REaligned 15630 -> 15744 tokens (+114 padding, 492 block(s) of 32, block size from env, 14 tool(s) counted)
+2026-11-08 03:07:57,382 INFO    brain.context.assembly: prefix alignment: 18032 -> 18080 tokens, 14 filler words, 5 token counts, block 32, skipped 1, slack 14 (structural: ALIGN_HEAD 33 >= block 32 - 1)
+2026-11-08 03:07:57,382 INFO    brain.context.assembly: history: session reachy re-sealed (first) -- 66 turn(s), 0 block(s) -> 73, prefix 15744 -> 18080 tokens, 14 filler words
+2026-11-08 03:08:02,113 INFO    brain.app: context: prefix warm 4729 ms for session reachy (prompt 19417, cached 0, 8 completion token(s), 22 tool spec(s) on the request, history 66 turn(s) / 73 block(s), sealed tail True)
+2026-11-08 03:08:02,113 INFO    brain.app: tools: the registry moved while the realign ran (14 -> 22 tools); realigning again (pass 2)
+2026-11-08 03:08:02,257 INFO    brain.context.assembly: prefix alignment: 16727 -> 16768 tokens, 7 filler words, 3 token counts, block 32, skipped 1, slack 7 (structural: ALIGN_HEAD 33 >= block 32 - 1)
+2026-11-08 03:08:02,505 INFO    brain.context.assembly: prefix alignment: 16996 -> 17056 tokens, 26 filler words, 6 token counts, block 32, skipped 1, slack 26 (structural: ALIGN_HEAD 33 >= block 32 - 1)
+2026-11-08 03:08:02,536 INFO    brain.app: context: prefix REaligned 16955 -> 17056 tokens (+101 padding, 533 block(s) of 32, block size from env, 22 tool(s) counted)
+2026-11-08 03:08:02,640 INFO    brain.app: context: prefix warm 8107 ms for session reachy (prompt 17464, cached 17440, 8 completion token(s), 10 tool spec(s) on the request, history 66 turn(s) / 73 block(s), sealed tail True)
+2026-11-08 03:08:02,760 INFO    brain.context.assembly: prefix alignment: 19344 -> 19392 tokens, 14 filler words, 5 token counts, block 32, skipped 1, slack 14 (structural: ALIGN_HEAD 33 >= block 32 - 1)
+2026-11-08 03:08:02,760 INFO    brain.context.assembly: history: session reachy re-sealed (first) -- 66 turn(s), 0 block(s) -> 73, prefix 17056 -> 19392 tokens, 14 filler words
+2026-11-08 03:08:04,317 INFO    brain.app: context: prefix warm 1551 ms for session reachy (prompt 19404, cached 12640, 8 completion token(s), 22 tool spec(s) on the request, history 66 turn(s) / 73 block(s), sealed tail True)

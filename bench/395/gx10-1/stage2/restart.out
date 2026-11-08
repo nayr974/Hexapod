@@ -1,0 +1,9 @@
+2026-11-08T03:07:52.048Z  ordered restart: perception.service stopped -> brain.service restarted -> the store socket at /run/user/1000/hexapod/store.sock -> perception.service started (ceiling 180s, poll 0.5s)
+2026-11-08T03:07:52.048Z  running: systemctl --user stop perception.service
+2026-11-08T03:07:52.887Z  perception.service stop exited 0
+2026-11-08T03:07:52.887Z  running: systemctl --user restart brain.service
+2026-11-08T03:07:53.201Z  brain.service restart exited 0
+2026-11-08T03:07:54.535Z  the store socket at /run/user/1000/hexapod/store.sock ANSWERED after 1.334s (2 probe(s)): answered ok, state.tools.restart_ordered.probe is absent as expected
+2026-11-08T03:07:54.536Z  running: systemctl --user start perception.service
+2026-11-08T03:07:54.556Z  perception.service start exited 0
+2026-11-08T03:07:54.557Z  done: perception stopped, the brain restarted, the socket answered after 1.334s, perception started

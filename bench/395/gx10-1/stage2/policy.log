@@ -1,0 +1,57 @@
+MemAvailable_kB=121174380
+some avg10=0.00 avg60=0.00 avg300=0.00 total=54071760
+full avg10=0.00 avg60=0.00 avg300=0.00 total=53642193
+
+waiting: successor running, memwatch active, restart=no
+waiting: successor running, memwatch active, restart=no
+waiting: successor running, memwatch active, restart=no
+waiting: successor running, memwatch active, restart=no
+waiting: successor running, memwatch active, restart=no
+waiting: successor running, memwatch active, restart=no
+waiting: successor running, memwatch active, restart=no
+waiting: successor running, memwatch active, restart=no
+waiting: successor running, memwatch active, restart=no
+waiting: successor running, memwatch active, restart=no
+waiting: successor running, memwatch active, restart=no
+waiting: successor running, memwatch active, restart=no
+waiting: successor running, memwatch active, restart=no
+waiting: successor running, memwatch active, restart=no
+waiting: successor running, memwatch active, restart=no
+waiting: successor running, memwatch active, restart=no
+waiting: successor running, memwatch active, restart=no
+waiting: successor running, memwatch active, restart=no
+waiting: successor running, memwatch active, restart=no
+waiting: successor running, memwatch active, restart=no
+waiting: successor running, memwatch active, restart=no
+waiting: successor running, memwatch active, restart=no
+waiting: successor running, memwatch active, restart=no
+waiting: successor running, memwatch active, restart=no
+waiting: successor running, memwatch active, restart=no
+waiting: successor running, memwatch active, restart=no
+waiting: successor running, memwatch active, restart=no
+waiting: successor running, memwatch active, restart=no
+waiting: successor running, memwatch active, restart=no
+waiting: successor running, memwatch active, restart=no
+waiting: successor running, memwatch active, restart=no
+waiting: successor running, memwatch active, restart=no
+waiting: successor running, memwatch active, restart=no
+waiting: successor running, memwatch active, restart=no
+waiting: successor running, memwatch active, restart=no
+waiting: successor running, memwatch active, restart=no
+waiting: successor running, memwatch active, restart=no
+waiting: successor running, memwatch active, restart=no
+waiting: successor running, memwatch active, restart=no
+waiting: successor running, memwatch active, restart=no
+waiting: successor running, memwatch active, restart=no
+waiting: successor running, memwatch active, restart=no
+waiting: successor running, memwatch active, restart=no
+waiting: successor running, memwatch active, restart=no
+waiting: successor running, memwatch active, restart=no
+waiting: successor running, memwatch active, restart=no
+waiting: successor running, memwatch active, restart=no
+waiting: successor running, memwatch active, restart=no
+waiting: successor running, memwatch active, restart=no
+waiting: successor running, memwatch active, restart=no
+waiting: successor running, memwatch active, restart=no
+waiting: successor running, memwatch active, restart=no
+successor gemma4-a4b: SERVE observed /v1/models 200 on :18300; loopback and unless-stopped readback passed; the start lines, the block and the KV pool still require their own read before the brain is touched.
