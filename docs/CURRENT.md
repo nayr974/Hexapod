@@ -861,6 +861,9 @@ curiosity reads "Ryan was seen a shirtless man with a beard ... for the first ti
 and what is it for?": `seen_activity.mint_question` (:500) asks an OBJECT question of an
 activity, and the "activity" was a describer's phrase about a person's appearance, which 397's
 null class should have refused. Brief 408, after 407. Next: 406.
+HIS QUESTION (2026-11-08 07:04Z): "why at most every two hours?" My guess, not a measurement; with 404's three
+guards the cost is off-turn and small, and the inner life's passes are minutes apart. 406 gains
+part (3): the floor drops from 7200 s to 900 s.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
