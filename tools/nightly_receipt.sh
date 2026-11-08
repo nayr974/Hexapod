@@ -90,18 +90,22 @@ _gates_probe() {
   if [ -n "${NIGHTLY_GATES_PROBE+x}" ]; then printf '%s' "$NIGHTLY_GATES_PROBE"; return 0; fi
   systemctl --user list-units --no-legend --state=active 'gates*' 2>/dev/null | awk '{print $1}'
 }
-_active_gates=$(_gates_probe | tr '\n' ' ' | sed 's/ *$//')
-if [ -n "$_active_gates" ]; then
-  say "NIGHTLY SKIPPED $DATE -- a receipt is running on this box: $_active_gates"
-  say "  A nightly and a receipt are two pytest trees on one box, which voids the"
-  say "  receipt's mid-gate census (gates242c, exit 97 at 4m48s). The nightly yields;"
-  say "  the receipt is the window someone is holding origin for. Nothing was run."
-  #: EXIT 0 AND A NAMED VERDICT LINE: a deliberate skip is not a failure, and the
-  #: verdict is read from THIS LOG, never from the unit's Result= (CLAUDE.md, task
-  #: 112 C.8). "NIGHTLY SKIPPED" is the third state beside GREEN and RED, so a reader
-  #: that finds neither of those is not left guessing which one it was.
-  exit 0
-fi
+#: ---- THE NIGHTLY'S ENTRY, AND THE ONE SEAM A TEST REPLACES IT AT (410)
+#:
+#: Everything from the venv resolution to the last exit is `_nightly_work DATE OUT`,
+#: called once, after the probe, with the date and archive directory the probe's
+#: branch routes to. It is a FUNCTION so a test of the routing above it can replace
+#: it: three arms of `tests/test_nightly_receipt.py` drove the probe's "no receipt"
+#: branch against the real repo, and in a worktree with its own `.venv` that branch
+#: is the real five-gate nightly -- the suite started a nightly inside itself and
+#: hung there (407's finding). A test that reaches the work is proving the probe's
+#: routing, not the nightly, so the work is what it stubs.
+#:
+#: The body is left at column 0 rather than re-indented, so `git blame` keeps
+#: every line's history. `exit` inside it ends the script, as it always did.
+_nightly_work() {
+[ $# -eq 2 ] || { echo "usage: _nightly_work DATE OUT (got $# args)"; exit 2; }
+DATE=$1 OUT=$2
 
 #: THE VENV, FROM THE MAIN CHECKOUT, via the interpreter's OWN `sys.prefix`.
 VENV=$("$REPO/.venv/bin/python" -c 'import sys; print(sys.prefix if sys.prefix != sys.base_prefix else "")' 2>/dev/null)
@@ -289,3 +293,35 @@ if [ -e "$WT/.venv" ]; then
 fi
 
 exit $(( rcs == 0 ? 0 : 1 ))
+}
+
+#: ---- THE DOUBLE, INSTALLED BEFORE THE PROBE RUNS (410)
+#:
+#: `NIGHTLY_WORK_DOUBLE` names a file SOURCED here, which redefines `_nightly_work`
+#: with the same name and signature. Only a test sets it; nothing on the box does.
+#: Sourced BEFORE the probe, so a double can check that no probe result exists yet
+#: and the routing it records is the routing this run took. Set-but-not-a-file is
+#: refused: a test that meant to install a double and did not must not fall through
+#: to the real work.
+if [ -n "${NIGHTLY_WORK_DOUBLE+x}" ]; then
+  [ -f "$NIGHTLY_WORK_DOUBLE" ] || {
+    say "NIGHTLY ABORT: NIGHTLY_WORK_DOUBLE is set but is not a file: '$NIGHTLY_WORK_DOUBLE'"
+    exit 2; }
+  # shellcheck source=/dev/null
+  . "$NIGHTLY_WORK_DOUBLE"
+fi
+
+_active_gates=$(_gates_probe | tr '\n' ' ' | sed 's/ *$//')
+if [ -n "$_active_gates" ]; then
+  say "NIGHTLY SKIPPED $DATE -- a receipt is running on this box: $_active_gates"
+  say "  A nightly and a receipt are two pytest trees on one box, which voids the"
+  say "  receipt's mid-gate census (gates242c, exit 97 at 4m48s). The nightly yields;"
+  say "  the receipt is the window someone is holding origin for. Nothing was run."
+  #: EXIT 0 AND A NAMED VERDICT LINE: a deliberate skip is not a failure, and the
+  #: verdict is read from THIS LOG, never from the unit's Result= (CLAUDE.md, task
+  #: 112 C.8). "NIGHTLY SKIPPED" is the third state beside GREEN and RED, so a reader
+  #: that finds neither of those is not left guessing which one it was.
+  exit 0
+fi
+
+_nightly_work "$DATE" "$OUT"

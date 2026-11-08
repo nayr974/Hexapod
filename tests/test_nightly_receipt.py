@@ -12,7 +12,10 @@ measurement this file's fixture depends on and the one that caught gx10-1:
 """
 from __future__ import annotations
 
+import ast
 import os
+import shlex
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -24,6 +27,62 @@ SCRIPT = REPO / "tools/nightly_receipt.sh"
 UNIT = REPO / "deploy/gx10-2/hexapod-nightly-receipt.service"
 TIMER = REPO / "deploy/gx10-2/hexapod-nightly-receipt.timer"
 NL = "\n"
+
+#: 410: every arm's ceiling. The real five-gate nightly takes the better part of an
+#: hour, so an arm that ever reaches it again FAILS here in 30 s instead of hanging
+#: the suite inside a nested nightly. Every arm below finishes in well under one.
+RUN_CEILING_S = 30
+#: the marker `_stub_make` writes, which is how the guard tells a stub from `make`
+STUB_MAKE_MARK = "# 410: a STUB make; the five gates never run"
+
+
+class RealWorkRefused(AssertionError):
+    """The 410 guard: this arm would run the REAL nightly work."""
+
+
+def _refuse_the_real_work(env) -> None:
+    """**410 (2): FAIL FAST, WITH THE REASON, BEFORE ANY ARM CAN REACH THE REAL WORK.**
+
+    Two arms drove the probe's "no receipt" branch with no `NIGHTLY_REPO` and the
+    real `make` on `PATH`, so in a worktree with its own `.venv` that branch WAS
+    the nightly: fetch, a /dev/shm worktree, five real gates, each a `make test`
+    that collected this file again -- nested nightlies, and the suite hung. An
+    arm may reach the script only in one of two shapes:
+
+      * the work's DOUBLE is installed (`NIGHTLY_WORK_DOUBLE`, a file), so the
+        real `_nightly_work` is never called; or
+      * the work runs for real against a PLANTED repo (not this one) with a
+        STUB `make` first on `PATH`, so the gates are the stub's.
+    """
+    double = env.get("NIGHTLY_WORK_DOUBLE")
+    if double is not None:
+        if not Path(double).is_file():
+            raise RealWorkRefused(
+                f"410 GUARD: NIGHTLY_WORK_DOUBLE={double!r} is not a file, so the "
+                "double is not installed")
+        return
+    repo = env.get("NIGHTLY_REPO")
+    if not repo or Path(repo).resolve() == REPO.resolve():
+        raise RealWorkRefused(
+            "410 GUARD: this arm would reach the REAL nightly work (no "
+            "NIGHTLY_WORK_DOUBLE, and NIGHTLY_REPO is "
+            f"{'unset' if not repo else 'this repo'}): with a `.venv` in this "
+            "worktree that is five real gates inside the suite. Install the "
+            "double (`_routing_env`) or plant a repo and stub `make` (`_run`).")
+    make = shutil.which("make", path=env.get("PATH", ""))
+    if not make or STUB_MAKE_MARK not in Path(make).read_text(errors="replace"):
+        raise RealWorkRefused(
+            f"410 GUARD: the work would run against {repo} with `make` = {make}, "
+            "which is not `_stub_make`'s stub, so the five gates would be real.")
+
+
+def _nightly(env, *, cwd=None):
+    """THE ONE PLACE THIS FILE STARTS THE SCRIPT (410): guarded, and under a ceiling."""
+    _refuse_the_real_work(env)
+    return subprocess.run(["bash", str(SCRIPT), "--date", "2026-01-02"],
+                          capture_output=True, text=True, env=env,
+                          cwd=None if cwd is None else str(cwd),
+                          timeout=RUN_CEILING_S)
 
 
 def _git(root: Path, *args: str) -> str:
@@ -76,7 +135,7 @@ def _stub_make(tmp_path, *, red_gate=None, logs=None):
     a real night's logs rather than one planted line."""
     stub = tmp_path / "bin"
     stub.mkdir(exist_ok=True)
-    body = ["#!/usr/bin/env bash"]
+    body = ["#!/usr/bin/env bash", STUB_MAKE_MARK]
     if logs:
         src = tmp_path / "stub-logs"
         src.mkdir(exist_ok=True)
@@ -108,8 +167,7 @@ def _run(planted, tmp_path, *, red_gate=None, extra_env=None, logs=None):
            "NIGHTLY_GATES_PROBE": "",
            **(extra_env or {})}
     (tmp_path / "wt").mkdir(exist_ok=True)
-    got = subprocess.run(["bash", str(SCRIPT), "--date", "2026-01-02"],
-                         capture_output=True, text=True, env=env, cwd=str(planted))
+    got = _nightly(env, cwd=planted)
     verdict = tmp_path / "archive" / "2026-01-02" / "verdict.txt"
     return got, (verdict.read_text() if verdict.exists() else "")
 
@@ -336,12 +394,92 @@ def test_THE_UNIT_CARRIES_NO_HARDENING_A_USER_MANAGER_CANNOT_PERFORM(directive):
 # 246 step 5: the nightly yields to a receipt on the same box.
 # --------------------------------------------------------------------------
 
-def _nightly_skip_run(tmp_path, probe):
-    env = {**os.environ,
+#: 410: THE WORK'S DOUBLE. These arms prove the probe's ROUTING, so the work the
+#: routing reaches is replaced at its own seam -- `_nightly_work`, the same name
+#: and the production signature (DATE OUT) -- by a file the script sources before
+#: its probe runs. The double records its arguments and exits 0; it starts no gate,
+#: no model call and no store write.
+DOUBLE_INSTALLED = "410 DOUBLE installed before the probe"
+DOUBLE_REACHED = "410 DOUBLE reached"
+
+
+def _work_double(tmp_path) -> tuple[Path, Path]:
+    calls = tmp_path / "work-calls"
+    double = tmp_path / "work-double.sh"
+    double.write_text(
+        "# sourced by tools/nightly_receipt.sh (410)\n"
+        #: INSTALLED BEFORE THE PROBE: `_active_gates` is the probe's result, so
+        #: if it exists the double came too late to say what the routing did.
+        'if [ -n "${_active_gates+x}" ]; then\n'
+        '  echo "410 DOUBLE installed AFTER the probe ran"; exit 98\n'
+        "fi\n"
+        f'echo "{DOUBLE_INSTALLED}"\n'
+        "_nightly_work() {\n"
+        f'  printf \'%s\\n\' "$#" "$@" > {shlex.quote(str(calls))}\n'
+        f'  echo "{DOUBLE_REACHED}"\n'
+        "  exit 0\n"
+        "}\n")
+    return double, calls
+
+
+def _tripwire(tmp_path) -> tuple[Path, Path]:
+    """A repo whose `.venv/bin/python` and whose `git` are TRIPWIRES.
+
+    The real work's first two acts are the venv read and the fetch. Pointing
+    `NIGHTLY_REPO` and `NIGHTLY_GIT` here means that if the double is ever NOT
+    in place -- the pre-410 script, which ignores it -- the real work starts,
+    trips the wire and aborts at exit 3 in milliseconds: the hazard SHOWN, never
+    run. It is what made these arms safe to watch fail first.
+    """
+    wire = tmp_path / "REAL-WORK-REACHED"
+    repo = tmp_path / "tripwire-repo"
+    (repo / ".venv" / "bin").mkdir(parents=True)
+    script = f"#!/usr/bin/env bash\necho \"$0 $*\" >> {shlex.quote(str(wire))}\nexit 1\n"
+    for p in (repo / ".venv" / "bin" / "python", repo / "git"):
+        p.write_text(script)
+        p.chmod(0o755)
+    return repo, wire
+
+
+def _routing_env(tmp_path, base=None):
+    """The env of an arm about the probe's routing: double installed, tripwires set."""
+    double, calls = _work_double(tmp_path)
+    repo, wire = _tripwire(tmp_path)
+    env = {**(os.environ if base is None else base),
            "NIGHTLY_ARCHIVE": str(tmp_path / "arch"),
-           "NIGHTLY_GATES_PROBE": probe}
-    return subprocess.run(["bash", str(SCRIPT), "--date", "2026-01-02"],
-                          capture_output=True, text=True, env=env)
+           "NIGHTLY_REPO": str(repo),
+           "NIGHTLY_GIT": str(repo / "git"),
+           "NIGHTLY_WORKTREE_ROOT": str(tmp_path / "wt"),
+           "NIGHTLY_WORK_DOUBLE": str(double)}
+    return env, calls, wire
+
+
+def _assert_the_double_was_the_work(tmp_path, got, calls, wire):
+    """The double reached with what the probe routed, and the real work never."""
+    assert not wire.exists(), (
+        "the REAL nightly work started (the tripwire fired): " + wire.read_text())
+    assert DOUBLE_INSTALLED in got.stdout, got.stdout + got.stderr
+    assert DOUBLE_REACHED in got.stdout, got.stdout + got.stderr
+    assert got.returncode == 0, got.stdout + got.stderr
+    #: THE PRODUCTION SIGNATURE: two arguments, the date and its archive dir.
+    assert calls.read_text().splitlines() == [
+        "2", "2026-01-02", str(tmp_path / "arch" / "2026-01-02")], calls.read_text()
+    #: installed BEFORE the probe, and the probe ran before the work
+    out = got.stdout
+    assert out.index(DOUBLE_INSTALLED) < out.index(DOUBLE_REACHED), out
+
+
+def _assert_the_double_was_not_reached(got, calls, wire):
+    assert not wire.exists(), wire.read_text()
+    assert DOUBLE_INSTALLED in got.stdout, got.stdout + got.stderr
+    assert DOUBLE_REACHED not in got.stdout, got.stdout
+    assert not calls.exists(), calls.read_text()
+
+
+def _nightly_skip_run(tmp_path, probe):
+    env, calls, wire = _routing_env(tmp_path)
+    env["NIGHTLY_GATES_PROBE"] = probe
+    return _nightly(env), calls, wire
 
 
 def test_A_RECEIPT_ON_THIS_BOX_MAKES_THE_NIGHTLY_YIELD(tmp_path):
@@ -354,8 +492,9 @@ def test_A_RECEIPT_ON_THIS_BOX_MAKES_THE_NIGHTLY_YIELD(tmp_path):
     receipt. The collision is refused at the cheap end instead, and the nightly is
     the one that yields, because a receipt is a window someone is holding origin for.
     """
-    got = _nightly_skip_run(tmp_path, "gates248.service")
+    got, calls, wire = _nightly_skip_run(tmp_path, "gates248.service")
     assert got.returncode == 0, got.stdout + got.stderr
+    _assert_the_double_was_not_reached(got, calls, wire)
     assert "NIGHTLY SKIPPED" in got.stdout, got.stdout
     assert "gates248.service" in got.stdout, got.stdout
     #: NOTHING WAS RUN: the skip is before the worktree, so no verdict line claims a
@@ -370,8 +509,9 @@ def test_THE_SKIP_IS_ITS_OWN_VERDICT_WORD_AND_NOT_A_SILENT_SUCCESS(tmp_path):
     the unit's `Result=` (CLAUDE.md, task 112 C.8): `Result=success` is the struct
     default of a collected unit, so a skip that printed nothing would be
     indistinguishable from a green night in every reading anyone takes."""
-    got = _nightly_skip_run(tmp_path, "gates282.service gates282b.service")
+    got, calls, wire = _nightly_skip_run(tmp_path, "gates282.service gates282b.service")
     assert got.returncode == 0
+    _assert_the_double_was_not_reached(got, calls, wire)
     #: BOTH units named: "a receipt is running" without saying which is a sentence a
     #: reader cannot act on.
     assert "gates282.service gates282b.service" in got.stdout, got.stdout
@@ -383,12 +523,14 @@ def test_NO_RECEIPT_RUNNING_DOES_NOT_TAKE_THE_SKIP_BRANCH(tmp_path):
     """The negative control. An empty probe must reach the real work, or this guard
     would silently disable every nightly on the box -- the failure mode that looks
     exactly like success in the archive, because no verdict file would say otherwise.
-    Driven only as far as the branch: the arm asserts the skip did NOT happen, and
-    lets the run fail afterwards for its own reasons in a sandbox with no git repo.
+    Driven only as far as the branch, which is now `_nightly_work`'s DOUBLE (410):
+    this arm used to let the run "fail afterwards for its own reasons", and with a
+    `.venv` in the worktree there was no failure -- the real nightly ran.
     """
-    got = _nightly_skip_run(tmp_path, "")
+    got, calls, wire = _nightly_skip_run(tmp_path, "")
     assert "NIGHTLY SKIPPED" not in got.stdout, got.stdout
     assert "NIGHTLY start" in got.stdout, got.stdout
+    _assert_the_double_was_the_work(tmp_path, got, calls, wire)
 
 
 def _nightly_live_probe_run(tmp_path, units):
@@ -408,20 +550,20 @@ def _nightly_live_probe_run(tmp_path, units):
         #: pass over an `awk` that took the whole line.
         f"printf '%s'  {units!r}\n")
     (stub / "systemctl").chmod(0o755)
-    env = {k: v for k, v in os.environ.items() if k != "NIGHTLY_GATES_PROBE"}
+    env, calls, wire = _routing_env(
+        tmp_path, {k: v for k, v in os.environ.items() if k != "NIGHTLY_GATES_PROBE"})
     env["PATH"] = f"{stub}:{os.environ['PATH']}"
-    env["NIGHTLY_ARCHIVE"] = str(tmp_path / "arch")
-    return subprocess.run(["bash", str(SCRIPT), "--date", "2026-01-02"],
-                          capture_output=True, text=True, env=env)
+    return _nightly(env), calls, wire
 
 
 def test_THE_DEFAULT_PROBE_IS_THE_LIVE_SYSTEMCTL_READ_AND_IT_YIELDS(tmp_path):
     """Unset variable, a listing with one active unit: the nightly yields and names
     it. This is the branch the timer takes at 09:30Z; the injected-probe arms above
     prove the yielding, not the reading."""
-    got = _nightly_live_probe_run(
+    got, calls, wire = _nightly_live_probe_run(
         tmp_path, "gates291.service   loaded active running four gates\n")
     assert got.returncode == 0, got.stdout + got.stderr
+    _assert_the_double_was_not_reached(got, calls, wire)
     assert "NIGHTLY SKIPPED" in got.stdout, got.stdout
     #: COLUMN 1 ONLY: the description words from the stub's row must not reach the
     #: verdict line, or the `awk` is not doing the job the probe claims it does.
@@ -433,10 +575,16 @@ def test_THE_DEFAULT_PROBE_WITH_AN_EMPTY_LISTING_REACHES_THE_WORK(tmp_path):
     """The negative control for the LIVE branch, distinct from the injected one: an
     idle box prints no rows, `awk` emits nothing, and the nightly proceeds. Without
     this, a `systemctl` invocation that errored out would also look like 'idle' --
-    and that is the shape that silently disables every night."""
-    got = _nightly_live_probe_run(tmp_path, "")
+    and that is the shape that silently disables every night.
+
+    **410: "reaches the work" is now ASSERTED, against the work's double.** Before,
+    this arm ran the real nightly whenever the worktree had its own `.venv`, and
+    the suite hung inside it. FAILS on the pre-410 script, which ignores the double:
+    the tripwire repo's venv read fires and the double is never reached."""
+    got, calls, wire = _nightly_live_probe_run(tmp_path, "")
     assert "NIGHTLY SKIPPED" not in got.stdout, got.stdout
     assert "NIGHTLY start" in got.stdout, got.stdout
+    _assert_the_double_was_the_work(tmp_path, got, calls, wire)
 
 
 def test_AN_EMPTY_OVERRIDE_IS_HONOURED_AND_IS_NOT_READ_AS_UNSET(tmp_path):
@@ -444,17 +592,133 @@ def test_AN_EMPTY_OVERRIDE_IS_HONOURED_AND_IS_NOT_READ_AS_UNSET(tmp_path):
     `-n "${NIGHTLY_GATES_PROBE-}"`, which cannot tell an empty override from no
     override, so an arm asking for 'no receipt is running' silently got the live
     read instead. Driven with a stub `systemctl` that WOULD yield if consulted: the
-    empty override must win over it, which `-n` could never do."""
+    empty override must win over it, which `-n` could never do.
+
+    410: the branch the empty override takes is the work, so the work is the
+    double, and the arm asserts the double was reached with the routed date."""
     stub = tmp_path / "probebin"
     stub.mkdir()
     (stub / "systemctl").write_text(
         "#!/usr/bin/env bash\nprintf '%s' 'gates999.service loaded active running x\n'\n")
     (stub / "systemctl").chmod(0o755)
-    env = {**os.environ,
-           "PATH": f"{stub}:{os.environ['PATH']}",
-           "NIGHTLY_ARCHIVE": str(tmp_path / "arch"),
-           "NIGHTLY_GATES_PROBE": ""}
-    got = subprocess.run(["bash", str(SCRIPT), "--date", "2026-01-02"],
-                         capture_output=True, text=True, env=env)
+    env, calls, wire = _routing_env(tmp_path)
+    env["PATH"] = f"{stub}:{os.environ['PATH']}"
+    env["NIGHTLY_GATES_PROBE"] = ""
+    got = _nightly(env)
     assert "NIGHTLY SKIPPED" not in got.stdout, got.stdout
     assert "gates999.service" not in got.stdout, got.stdout
+    _assert_the_double_was_the_work(tmp_path, got, calls, wire)
+
+
+# --------------------------------------------------------------------------
+# 410 (2): the guard. No arm in this file reaches the real nightly work.
+# --------------------------------------------------------------------------
+
+def _no_subprocess(monkeypatch):
+    started = []
+    monkeypatch.setattr(subprocess, "run",
+                        lambda *a, **k: started.append(a) or pytest.fail(
+                            "the guard let a subprocess start: " + repr(a)))
+    return started
+
+
+def test_410_THE_GUARD_REFUSES_AN_ARM_WITH_NO_DOUBLE_BEFORE_ANYTHING_STARTS(
+        tmp_path, monkeypatch):
+    """**The shape of the two hung arms, refused with the reason, before a process.**
+    The env the pre-410 arms built: the real repo, the real `make`, no double."""
+    env = {**os.environ, "NIGHTLY_ARCHIVE": str(tmp_path / "arch"),
+           "NIGHTLY_GATES_PROBE": ""}
+    env.pop("NIGHTLY_WORK_DOUBLE", None)
+    env.pop("NIGHTLY_REPO", None)
+    started = _no_subprocess(monkeypatch)
+    with pytest.raises(RealWorkRefused, match="would reach the REAL nightly work"):
+        _nightly(env)
+    #: and NIGHTLY_REPO pointing at this repo is the same thing said explicitly
+    with pytest.raises(RealWorkRefused, match="NIGHTLY_REPO is this repo"):
+        _nightly({**env, "NIGHTLY_REPO": str(REPO)})
+    assert started == []
+
+
+def test_410_THE_GUARD_REFUSES_A_DOUBLE_THAT_IS_NOT_INSTALLED(tmp_path, monkeypatch):
+    env, _calls, _wire = _routing_env(tmp_path)
+    env["NIGHTLY_WORK_DOUBLE"] = str(tmp_path / "no-such-double.sh")
+    started = _no_subprocess(monkeypatch)
+    with pytest.raises(RealWorkRefused, match="double is not installed"):
+        _nightly(env)
+    assert started == []
+
+
+def test_410_THE_GUARD_REFUSES_A_PLANTED_REPO_WITH_THE_REAL_MAKE(planted, tmp_path,
+                                                                 monkeypatch):
+    """A planted repo is not enough: the gates are `make`'s, so `make` must be the
+    stub. The planted arms' own env, with the stub taken off `PATH`."""
+    env = {**os.environ, "NIGHTLY_REPO": str(planted),
+           "NIGHTLY_ARCHIVE": str(tmp_path / "archive")}
+    env.pop("NIGHTLY_WORK_DOUBLE", None)
+    started = _no_subprocess(monkeypatch)
+    with pytest.raises(RealWorkRefused, match="not `_stub_make`'s stub"):
+        _nightly(env)
+    assert started == []
+
+
+def test_410_THE_GUARD_PASSES_THE_TWO_SHAPES_IT_ALLOWS(planted, tmp_path):
+    """The negative control: the guard is not a wall every arm hits."""
+    env, _calls, _wire = _routing_env(tmp_path)
+    _refuse_the_real_work(env)
+    planted_env = {**os.environ, "NIGHTLY_REPO": str(planted),
+                   "PATH": f"{_stub_make(tmp_path)}:{os.environ['PATH']}"}
+    planted_env.pop("NIGHTLY_WORK_DOUBLE", None)
+    _refuse_the_real_work(planted_env)
+
+
+def test_410_EVERY_START_OF_THE_SCRIPT_IN_THIS_FILE_GOES_THROUGH_THE_GUARD():
+    """A new arm that calls `subprocess.run([... SCRIPT ...])` itself would skip the
+    guard, so the file is READ: every call that passes `SCRIPT` sits in `_nightly`,
+    or in the one arm below that bypasses the guard on purpose to drive the script's
+    own refusal (and sets the double, so it can never reach the work either)."""
+    tree = ast.parse(Path(__file__).read_text())
+    allowed = {"_nightly",
+               "test_410_A_DOUBLE_THAT_IS_SET_BUT_MISSING_ABORTS_THE_SCRIPT_not_the_work"}
+    found = []
+    for fn in ast.walk(tree):
+        if not isinstance(fn, ast.FunctionDef):
+            continue
+        for node in ast.walk(fn):
+            if isinstance(node, ast.Call) and any(
+                    isinstance(n, ast.Name) and n.id == "SCRIPT"
+                    for a in node.args for n in ast.walk(a)):
+                found.append(fn.name)
+    #: the DENOMINATOR: a walk that found nothing would pass the subset check
+    assert "_nightly" in found, found
+    assert set(found) <= allowed, (
+        "start tools/nightly_receipt.sh only through `_nightly` (410 guard): "
+        f"{sorted(set(found) - allowed)}")
+
+
+def test_410_A_DOUBLE_THAT_IS_SET_BUT_MISSING_ABORTS_THE_SCRIPT_not_the_work(tmp_path):
+    """The script's own half: a set-but-not-a-file double is refused at exit 2 by
+    the SCRIPT too, before the probe, so a test that meant to install one cannot
+    fall through to the real work even if it bypassed this file's guard."""
+    env, calls, wire = _routing_env(tmp_path)
+    missing = tmp_path / "no-such-double.sh"
+    env["NIGHTLY_WORK_DOUBLE"] = str(missing)
+    env["NIGHTLY_GATES_PROBE"] = ""
+    #: called directly, past `_nightly`'s guard, which would refuse this env
+    got = subprocess.run(["bash", SCRIPT.as_posix(), "--date", "2026-01-02"],
+                         capture_output=True, text=True, env=env, timeout=RUN_CEILING_S)
+    assert got.returncode == 2, got.stdout + got.stderr
+    assert "NIGHTLY_WORK_DOUBLE is set but is not a file" in got.stdout, got.stdout
+    assert not wire.exists(), wire.read_text()
+    assert not calls.exists()
+
+
+def test_410_A_DOUBLE_SOURCED_AFTER_THE_PROBE_REFUSES(tmp_path):
+    """The double's own check, driven: if `_active_gates` already exists the double
+    exits 98 instead of recording a routing it did not see."""
+    double, calls = _work_double(tmp_path)
+    got = subprocess.run(
+        ["bash", "-c", f"_active_gates=''; . {shlex.quote(str(double))}; _nightly_work a b"],
+        capture_output=True, text=True, timeout=RUN_CEILING_S)
+    assert got.returncode == 98, got.stdout + got.stderr
+    assert "installed AFTER the probe ran" in got.stdout, got.stdout
+    assert not calls.exists()
