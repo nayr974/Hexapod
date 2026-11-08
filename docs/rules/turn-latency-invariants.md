@@ -176,6 +176,31 @@ the knob (`BRAIN_DECIDE_ADDRESSED`) is unchanged -- whichever way decision
    with `aligned_tool_specs` and installs prelude and both seals in one
    synchronous step). The lock is never held across a warm. Check: no
    "reseal failed" line in a boot's first minute.
+   *2026-11-08 (brief 407, gx10-2's read of gx10-1 on 0dd8edab): EVERY BOOT
+   SEALED THREE TIMES.* The integrations were built BELOW `_align()` and probed
+   2 s into the scheduler's loop, so home_assistant (4 tools) and roon (8)
+   registered after the boot seal on every boot: 05:32:43 `prefix aligned`
+   with 11 tools (15104), `REaligned` with 15 (15744) at 05:32:46 and with 23
+   (17056) at 05:32:50; 06:35:10 11 -> 15 -> 23 (17280); 07:37:53 10 -> 14 ->
+   22 (17184). Each realign is a full re-prefill of the warm, and the cold
+   first pass of a 17k prefix twice over, at boot. The 22 is the briefing
+   family, absent and correctly so: at 07:20:05 `briefing_summarize` was held
+   by the gateway and wrote `state.briefing.summary` as `no_news`, `reason:
+   held` (read with `?mode=ro`), so `apply_family` withdrew it and the 07:37
+   boot found no fresh row. Symptom: more than one `prefix (aligned|REaligned)`
+   line in a boot's first ten seconds, the later ones after a `tools: family
+   ... changed the rendered specs` line. Fix (407): `start()` builds the
+   integrations above the seal and `IntegrationSupervisor.probe_at_boot` runs
+   one probe per FAMILY-OWNING integration, bounded by
+   `BRAIN_INTEGRATION_BOOT_PROBE_S` (2 s, the first probe's own wait); a probe
+   still out at the bound is cancelled and probed on the scheduler as before;
+   an answered one is armed from its own backoff, not asked again at +2 s; the
+   briefing (no family, keyed on its row) is not probed. Check: one `prefix
+   aligned` line per boot, after `integrations: boot probes done in N ms`, and
+   `tools: the boot seal counts N tool(s)`; `/health.boot_seal.tools` equal to
+   `turn_tools` and `late_families` empty unless a family truly arrived late
+   (a probe past the bound, a probe that failed and recovered, or the briefing
+   at its next summary).
 4. **Under mamba `align`, a prefix caches one prefill chunk per pass.**
    A prefix longer than `--max-num-batched-tokens` needs several warms
    to cache in full (16,023 tokens: 11,200 → 15,200 → 16,000; results

@@ -69,6 +69,7 @@ from .secrets import (
     load_integration_env,
 )
 from .supervisor import (
+    BOOT_PROBE_BUDGET_S,
     JOB_PREFIX,
     PROBE_WALL_CAP_S,
     IntegrationSupervisor,
@@ -78,6 +79,7 @@ from .supervisor import (
 
 __all__ = [
     "BACKOFF_FACTOR",
+    "BOOT_PROBE_BUDGET_S",
     "DEFAULT_INTEGRATIONS_ENV",
     "FIRST_PROBE_S",
     "JOB_PREFIX",

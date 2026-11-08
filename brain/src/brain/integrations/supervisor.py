@@ -38,8 +38,10 @@ keeping and is bounded by how often the house actually breaks.
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import logging
+import time
 from collections.abc import Iterable, Sequence
 from typing import Any
 
@@ -70,6 +72,22 @@ JOB_PREFIX = "integration_"
 #: interval: the cap is a backstop for a socket that never returns, and if it
 #: ever fires the probe's own timeout is the thing that is wrong.
 PROBE_WALL_CAP_S = 20.0
+
+#: BRIEF 407: `BRAIN_INTEGRATION_BOOT_PROBE_S`, how long `Brain.start` waits
+#: for the first probe of every integration that OWNS a family, before the
+#: boot seal. The same 2.0 s the scheduler's first probe used to wait
+#: (`FIRST_PROBE_S`), so no family arrives later than it did; on gx10-1
+#: home_assistant answered in 143-251 ms and roon in 5-9 ms (2026-11-08,
+#: three boots). A probe still out at the budget is cancelled and probed by the
+#: scheduler as before, and its family arrives late through
+#: `Brain._on_tools_changed`. 0 is the old boot: nothing probed before the seal.
+BOOT_PROBE_BUDGET_S = 2.0
+
+#: The outcomes `probe_at_boot` records per integration.
+BOOT_REGISTERED = "registered"
+BOOT_UNREACHABLE = "unreachable"
+BOOT_LATE = "late"
+BOOT_NO_FAMILY = "no_family"
 
 
 def job_name(integration: str) -> str:
@@ -103,6 +121,10 @@ class IntegrationSupervisor:
         self.scheduler: Any = None
         self.runners: dict[str, IntegrationRunner] = {}
         self._extra_jobs: list[tuple[JobSpec, Any]] = []
+        #: BRIEF 407: what `probe_at_boot` found, `None` until it ran.
+        self.boot: dict[str, Any] | None = None
+        #: The integrations whose boot probe ANSWERED (up or down).
+        self.boot_answered: set[str] = set()
         for integration in integrations:
             self.runners[integration.name] = IntegrationRunner(
                 integration,
@@ -148,7 +170,83 @@ class IntegrationSupervisor:
         return {
             "credentials": env_health(self.env) if self.env is not None else None,
             "integrations": [r.status.health() for r in self.runners.values()],
+            #: BRIEF 407: the boot probes, `None` when they never ran.
+            "boot": self.boot,
         }
+
+    # ---------------------------------------------------------------- booting
+
+    async def probe_at_boot(self, budget_s: float = BOOT_PROBE_BUDGET_S) -> dict[str, Any]:
+        """BRIEF 407: the first probe of every family-owning integration, once,
+        before the boot seal, bounded by `budget_s`.
+
+        The chat template renders every tool definition at the head of the
+        system message, so a family that registers after the seal moves the
+        whole prefix and costs a realign and a full re-prefill. On gx10-1 every
+        boot aligned three times (11, then 15, then 23 tools) because these
+        probes landed 2 s after the seal on the scheduler. Probed here, the
+        families they own are in the registry before `Brain._align` counts it.
+
+        An integration with no family (the briefing: its family is keyed on
+        the summary row, `briefing.apply_family`) is not probed: nothing it
+        answers changes the seal. A probe still out at `budget_s` is cancelled
+        (`probe_once` advances its backoff and re-raises), recorded `late`, and
+        armed by `attach` at the usual first-probe delay, so its family comes
+        through `Brain._on_tools_changed` exactly as every family used to.
+        Never raises.
+        """
+        t0 = time.monotonic()
+        outcomes: dict[str, dict[str, Any]] = {}
+        runners = {name: r for name, r in self.runners.items() if r.integration.families}
+        tasks: dict[str, asyncio.Task] = {}
+        if budget_s > 0 and runners:
+            for name, runner in runners.items():
+                tasks[name] = asyncio.ensure_future(runner.probe_once())
+            done, pending = await asyncio.wait(tasks.values(), timeout=budget_s)
+            for task in pending:
+                task.cancel()
+            for task in pending:
+                with contextlib.suppress(BaseException):
+                    await task
+        elapsed_ms = int((time.monotonic() - t0) * 1000)
+        for name, runner in self.runners.items():
+            if name not in runners:
+                outcomes[name] = {"outcome": BOOT_NO_FAMILY}
+                continue
+            task = tasks.get(name)
+            if task is None or task.cancelled() or not task.done():
+                outcomes[name] = {"outcome": BOOT_LATE}
+                #: Cancelled at the budget: `probe_once` advanced the backoff,
+                #: and `attach` arms the usual first probe for it instead.
+                runner.next_probe_s = self.first_probe_s
+                continue
+            if task.exception() is not None:  # pragma: no cover - probe_once never raises
+                outcomes[name] = {"outcome": BOOT_UNREACHABLE,
+                                  "error": f"{type(task.exception()).__name__}"}
+                continue
+            self.boot_answered.add(name)
+            families = list(runner.integration.families)
+            if runner.registered:
+                tools = sum(1 for t in self.registry if getattr(t, "family", None)
+                            in families)
+                outcomes[name] = {"outcome": BOOT_REGISTERED, "families": families,
+                                  "tools": tools}
+            else:
+                outcomes[name] = {"outcome": BOOT_UNREACHABLE,
+                                  "error": runner.status.last_error or ""}
+        late = [n for n, o in outcomes.items() if o["outcome"] == BOOT_LATE]
+        self.boot = {"budget_s": budget_s, "ms": elapsed_ms, "probes": outcomes,
+                     "late": late}
+        if budget_s <= 0:
+            self.log.info("integrations: boot probes off (budget 0); every family "
+                          "arrives on the scheduler, after the seal")
+        else:
+            self.log.info(
+                "integrations: boot probes done in %d ms (budget %.1f s): %s; late: %s",
+                elapsed_ms, budget_s,
+                ", ".join(f"{n} {o['outcome']}" for n, o in outcomes.items()) or "-",
+                ", ".join(late) or "none")
+        return self.boot
 
     # ------------------------------------------------------------- attaching
 
@@ -166,6 +264,12 @@ class IntegrationSupervisor:
         self.scheduler = scheduler
         armed: list[str] = []
         for index, (name, runner) in enumerate(self.runners.items()):
+            #: BRIEF 407: a runner `probe_at_boot` already ran is armed from
+            #: its own backoff (600 s when it answered), not at the first
+            #: probe's 2 s: that second probe would ask the same question
+            #: again two seconds after the answer.
+            delay = (runner.next_probe_s if name in self.boot_answered
+                     else self.first_probe_s + index * self.stagger_s)
             spec = JobSpec(
                 name=job_name(name),
                 kind="internal",
@@ -177,7 +281,7 @@ class IntegrationSupervisor:
             scheduler.add_job(
                 spec,
                 self._handler(runner),
-                delay_s=self.first_probe_s + index * self.stagger_s,
+                delay_s=delay,
             )
             armed.append(spec.name)
         for spec, handler in self._extra_jobs:
@@ -349,6 +453,11 @@ def build_integrations(
 
 
 __all__ = [
+    "BOOT_LATE",
+    "BOOT_NO_FAMILY",
+    "BOOT_PROBE_BUDGET_S",
+    "BOOT_REGISTERED",
+    "BOOT_UNREACHABLE",
     "JOB_PREFIX",
     "PROBE_WALL_CAP_S",
     "IntegrationSupervisor",

@@ -114,6 +114,7 @@ from .gateway_voice.ingest import INGEST
 from .gateway_voice.playback import PLAYBACK as VOICE_PLAYBACK
 from .gateway_voice.vadratio import VAD_TURNS
 from .integrations import (
+    BOOT_PROBE_BUDGET_S,
     DEFAULT_INTEGRATIONS_ENV,
     FIRST_PROBE_S,
     MAX_INTERVAL_S,
@@ -313,6 +314,9 @@ WARM_PRIORITY = 1
 #: a third covers a third family in the same boot burst. Past it the task
 #: stops, marks `unsettled`, and `/health.prefix_tools_differ` says so.
 REALIGN_MAX_PASSES = 3
+
+#: BRIEF 407: how many late families `/health.boot_seal` keeps, newest last.
+LATE_FAMILIES_KEPT = 20
 
 
 # ---------------------------------------------------------------------------
@@ -1335,6 +1339,13 @@ class Config:
     #: start: "Integrations must not block startup."
     integration_first_probe_s: float = FIRST_PROBE_S
     integration_probe_timeout_s: float = PROBE_TIMEOUT_S
+    #: BRIEF 407: `BRAIN_INTEGRATION_BOOT_PROBE_S`, the bound on the one probe
+    #: per family-owning integration that runs BEFORE the boot seal, so the
+    #: seal counts the families those probes register
+    #: (`IntegrationSupervisor.probe_at_boot`). It amends "not inline at
+    #: start" above by exactly this bound, which is the first probe's own
+    #: 2 s. 0 is the old boot.
+    integration_boot_probe_s: float = BOOT_PROBE_BUDGET_S
     #: Task 13 Part E: the session's own conversation in the stable prefix
     #: (`brain.context.history`). `BRAIN_HISTORY=0` sends the prompt this brain
     #: sent before the slice -- no conversation history at all -- which is the
@@ -1569,6 +1580,9 @@ class Config:
             ),
             integration_probe_timeout_s=max(
                 0.1, float(get("BRAIN_INTEGRATION_PROBE_TIMEOUT_S", str(PROBE_TIMEOUT_S)))
+            ),
+            integration_boot_probe_s=max(
+                0.0, float(get("BRAIN_INTEGRATION_BOOT_PROBE_S", str(BOOT_PROBE_BUDGET_S)))
             ),
             history=_flag(get("BRAIN_HISTORY"), True),
             history_max_blocks=max(
@@ -1973,6 +1987,12 @@ class Brain:
         #: The last `realign_and_rewarm` result, on `/health` as `realign`.
         self.realign: dict[str, Any] | None = None
         self._realign_task: Any = None
+        #: BRIEF 407: the boot seal -- its tool count, its families, the boot
+        #: probes -- and every family that changed the specs AFTER it
+        #: (`late_families`, bounded). `/health.boot_seal`. `None` until
+        #: `start()` has sealed.
+        self.boot_seal: dict[str, Any] | None = None
+        self._boot_sealed_at: float | None = None
         #: Monotonic: the earliest a runtime realign may run. The throttle.
         self._realign_after: float = 0.0
         #: Task 13 Part E: the last history reseal's result, on `/health` as
@@ -2595,10 +2615,20 @@ class Brain:
                       "(%s: %s); the tool arrives at the next fetch",
                       type(exc).__name__, exc)
             self._record_swallow(SWALLOWED_SITE_BRIEFING_FAMILY_BOOT, exc)
+        # BRIEF 407: THE INTEGRATIONS ARE BUILT AND PROBED HERE, ABOVE THE
+        # SEAL. Built below it, their probes landed 2 s into the scheduler's
+        # loop and every boot on gx10-1 sealed three times (2026-11-08 05:32,
+        # 06:35, 07:37: 11 tools, then 15 at home_assistant, then 23 at roon),
+        # each a full re-prefill of the warm. One bounded probe per
+        # family-owning integration now runs first, and a probe that misses
+        # the bound still arrives through `_on_tools_changed`.
+        self.integrations = self._build_integrations()
+        await self._probe_integrations_at_boot()
         # Task 11 Part D.2: the prelude joins the stable prefix *before* it is
         # aligned, so the padding lands after it and the whole thing caches.
         self._render_prelude()
         self._align()
+        self._note_boot_seal()
         self._arm_mind_reseal()
         # AFTER the alignment, never before: the four core families above are
         # inside the seal `_align` just computed, and subscribing first would
@@ -2622,13 +2652,10 @@ class Brain:
             ", ".join(gate_cfg.wake_names),
             "on" if cfg.silence else "off",
         )
-        # Task 12 Part D: the three integrations. Built here and probed on the
-        # scheduler, never here: `build_integrations` reads a credentials file
-        # and constructs objects, and contacts nothing
-        # (`brain/integrations/supervisor.py`). The families they own are
-        # registered by the first successful probe and withdrawn by the first
+        # Task 12 Part D: the three integrations. BRIEF 407 moved their build
+        # (and one bounded probe each) ABOVE `_align()`; the families they own
+        # are still registered by a successful probe and withdrawn by the first
         # failure, which is `REWRITE-PLAN.md:494-496`.
-        self.integrations = self._build_integrations()
         # Task 13 Part A: the console's event bus, and the tap that feeds it.
         # The tap wraps `Hub.broadcast` rather than replacing it -- the robot
         # is served first and the bus second -- and it has to be applied HERE,
@@ -4973,6 +5000,59 @@ class Brain:
             return
         self._log_alignment()
 
+    async def _probe_integrations_at_boot(self) -> dict[str, Any] | None:
+        """BRIEF 407: one probe per family-owning integration, before the seal.
+
+        Bounded by `BRAIN_INTEGRATION_BOOT_PROBE_S`; never raises, because no
+        integration is worth a failed start. `None` when there are none.
+        """
+        if self.integrations is None:
+            return None
+        try:
+            return await self.integrations.probe_at_boot(
+                self.config.integration_boot_probe_s)
+        except Exception as exc:  # noqa: BLE001 - the house is never worth a start
+            log.warning("integrations: the boot probes failed (%s); every family "
+                        "arrives on the scheduler, after the seal", exc)
+            return None
+
+    def _note_boot_seal(self) -> None:
+        """BRIEF 407: what the boot seal counted, once, on `/health.boot_seal`.
+
+        `tools` equals `/health.prefix_tools` at boot and should equal
+        `/health.turn_tools` for as long as `late_families` is empty.
+        """
+        boot = getattr(self.integrations, "boot", None) if self.integrations else None
+        families = list(self.tools.families()) if self.tools is not None else []
+        tools = len(self.aligned_tool_specs or ()) if self.aligned is not None else None
+        self._boot_sealed_at = time.monotonic()
+        self.boot_seal = {
+            "sealed": self.aligned is not None,
+            "tools": tools,
+            "registry_tools": len(self.tools) if self.tools is not None else 0,
+            "families": families,
+            "prefix_tokens": self.aligned.tokens_after if self.aligned else None,
+            "probes": boot,
+            "late_families": [],
+        }
+        log.info(
+            "tools: the boot seal counts %s tool(s) in %d famil%s (%s); a family "
+            "that arrives after it realigns",
+            "no" if tools is None else tools, len(families),
+            "y" if len(families) == 1 else "ies", ", ".join(families) or "-")
+
+    def _note_late_family(self, family: str) -> None:
+        """BRIEF 407: a family that moved the specs after the boot seal."""
+        if self.boot_seal is None or self._boot_sealed_at is None:
+            return
+        late = self.boot_seal["late_families"]
+        after_s = round(time.monotonic() - self._boot_sealed_at, 1)
+        late.append({"family": family or "?", "after_s": after_s,
+                     "turn_tools": self._turn_tool_count()})
+        del late[:-LATE_FAMILIES_KEPT]
+        log.info("tools: family %r changed the specs %.1f s after the boot seal",
+                 family or "?", after_s)
+
     def _on_tools_changed(self, family: str = "") -> None:
         """A family came or went, so the prefix moved. Schedule a realign.
 
@@ -5025,6 +5105,7 @@ class Brain:
         except Exception:  # noqa: BLE001 - a broken registry is not a failed probe
             log.exception("tools: the registry could not render its specs for the realign")
             return
+        self._note_late_family(family)
         if self._realign_task is not None and not self._realign_task.done():
             # One is already pending or RUNNING. BRIEF 383: this comment used
             # to say "it re-reads the registry when it runs, so this change is
@@ -7087,6 +7168,9 @@ class Brain:
                                     and self._turn_tool_count()
                                     != len(self.aligned_tool_specs or ())),
             "realign": self.realign,
+            #: BRIEF 407: one seal at boot. `tools` equals `turn_tools` and
+            #: `late_families` is empty unless a family truly arrived late.
+            "boot_seal": self.boot_seal,
             # Task 11 Part F: the block the prefix was padded to, and which of
             # `env` | `metrics` | `log` | `default` said so. `default` means
             # the engine could not be asked and the boundary is a guess.
