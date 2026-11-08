@@ -47,6 +47,7 @@ from zoneinfo import ZoneInfo
 
 from mind.agenda import STATE as AGENDA_STATE_KEY
 from mind.people import is_stranger_key
+from mind.seen_activity import is_null_mint as _is_refused_mint
 
 from mind import residents as _residents
 
@@ -1730,6 +1731,11 @@ def on_my_mind_curiosities(rows: Any, now: float, *, avoid: Sequence[str] = (),
         if arm is _GLANCE or arm == _residents.KIND_PREOCCUPATION:
             continue
         if row.get("retracted_by") is not None:
+            continue
+        #: BRIEF 408: an activity mint of a refused shape (a description, or
+        #: 277's object template on a doing) is never carried, whether or not
+        #: the retraction sweep has archived it yet.
+        if _is_refused_mint(row):
             continue
         expires = as_epoch(row.get("expires_at"))
         if expires is not None and expires <= now:

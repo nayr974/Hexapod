@@ -256,6 +256,32 @@ def open_rows(store: StoreLike) -> list[tuple[str, dict[str, Any]]]:
             if is_open(r) and not is_null_mint(r)]
 
 
+def retire(store: StoreLike, key: str, *, now: float, by: int, why: str,
+           kind: str = "retracted") -> bool:
+    """CURIOSITY'S OWN RETIREMENT (brief 408; 396's `_retire_curiosity` body,
+    moved here). An open row is archived as `kind` through residents' drop,
+    whose `curiosity.drop` ledger row comes with it; a row ALREADY closed
+    keeps its status and its own archive reason and only gains the stamp.
+    Either way the row gains `retracted_by` (the ledger row that retired it)
+    and `retracted_why`. NEVER deletes. Idempotent: a row already stamped is
+    left alone. Returns whether it acted."""
+    from . import residents
+
+    try:
+        got = store.get("state", key)
+    except Exception:  # noqa: BLE001 - an unreadable row is retired next time
+        return False
+    row = got.get("json") if isinstance(got, Mapping) else None
+    if not isinstance(row, Mapping) or row.get("retracted_by") is not None:
+        return False
+    stamp = {"retracted_by": int(by), "retracted_why": why}
+    if is_open(row):
+        residents.drop_curiosity(store, key, now, kind, fields=stamp)
+    else:
+        store.set("state", key, {"json": {**dict(row), **stamp}}, writer=residents.WRITER)
+    return True
+
+
 def armed(store: StoreLike, now: float, *, limit: int) -> list[dict[str, str]]:
     """The ARMED curiosities, highest effective salience first, up to `limit`.
 
@@ -845,6 +871,7 @@ __all__ = [
     "progress",
     "render",
     "resolve",
+    "retire",
     "spike",
 ]
 

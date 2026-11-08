@@ -303,7 +303,7 @@ def test_the_retract_row_for_a_seeded_5047662(store):
     assert len(retracts) == 2
     new = retracts[-1]
     assert new["retracts"] == row_id and new["retracted_event"] == sa.EVENT_NOVEL
-    assert new["why"] == sa.RETRACT_WHY_NOT_ACTIVITY and new["v"] == sa.RETRACT_VERSION == 2
+    assert new["why"] == sa.RETRACT_WHY_NOT_ACTIVITY and new["v"] == sa.RETRACT_VERSION >= 2
     assert new["text"] == CAMERA and new["minted"] == key
     #: The curiosity, already archived, keeps its own reason and gains the stamp.
     cur = store.get("state", key)["json"]
@@ -321,11 +321,12 @@ def test_the_retract_row_for_a_seeded_5047662(store):
     assert day["retracted"]["phrases"] == ["none"]
     #: Nothing arms on it.
     assert il.newest_activity_raise(store) is None
-    #: IDEMPOTENT at v 2.
+    #: IDEMPOTENT at v 2 (and at 408's v 3, which retires no question here).
     sa.tick(store, noon + 360.0, room={})
     assert len(rows(store, sa.EVENT_RETRACT)) == 2
     assert sa.health(store, noon + 360.0)["retracted"] == {
-        "rows": 2, "curiosities": 1, "phrases": 1, "v": 2}
+        "rows": 2, "curiosities": 1, "questions": 0, "phrases": 1,
+        "v": sa.RETRACT_VERSION}
 
 
 # ------------------------------------------------------- (4) /health

@@ -90,6 +90,20 @@ put on `retracted.phrases` only when the phrase itself is refused, because
 the confirm may have counted it under a real phrase another describe pended
 (5047662 was counted under "sitting room record collection").
 
+**BRIEF 408: THE QUESTION IS ABOUT THE DOING, AND A DESCRIPTION IS NOT A
+DOING.** `mint_question` wrote 277's OBJECT template ("What is it, and what is
+it for?") for a doing, which has no "what for"; it now writes the one doing
+template, `DOING_QUESTION`, with the subject spelled as the people record
+spells it (`people.display_name`). And a DOING whose subject is a described
+person ("a shirtless man with a beard", row 5068594's "A shirtless man with a
+beard and glasses wearing headphones sits at a desk.") is `is_description`:
+refused like 397's classes, counted as `today.refused_description` and on
+`/health.mind.seen_activity.refused_description`. At `RETRACT_VERSION` 3 the
+sweep supersedes a description row (why `a description, not a doing`) and
+retires every activity curiosity still carrying the object template through
+`curiosity.retire`, one `seen_activity.retire_question` row each; the readers
+(`is_null_mint`) skip both shapes before the sweep has run.
+
 Each judgment that surfaces writes ONE lifecycle row (`source = "rhythm"`,
 the occurrence source -- `ledger.source` is CHECK-constrained -- event
 `seen_activity.novel` or `seen_activity.returning`), and the inner life arms
@@ -137,9 +151,17 @@ EVENT_RETRACT = "seen_activity.retract"
 RETRACT_WHY_NULL = "null observation"
 #: BRIEF 397: camera narration, the robot's own view narrated as an activity.
 RETRACT_WHY_NOT_ACTIVITY = "not an activity"
+#: BRIEF 408: a describer's sentence about a person, not a doing.
+RETRACT_WHY_DESCRIPTION = "a description, not a doing"
+#: BRIEF 408: the row that retires an activity curiosity minted with 277's
+#: OBJECT template. NOT in `EVENTS`, so nothing arms on it; the lifecycle row
+#: of a real doing is not retracted, only the question it minted.
+EVENT_RETIRE_QUESTION = "seen_activity.retire_question"
+RETIRE_WHY_OBJECT_QUESTION = "object question on an activity"
 #: Bumped when `is_null` or `is_not_activity` learns a wording, so the sweep
-#: runs once more. 2: brief 397's not-activity class.
-RETRACT_VERSION = 2
+#: runs once more. 2: brief 397's not-activity class. 3: brief 408's
+#: description class and the object-question retirement.
+RETRACT_VERSION = 3
 #: The curiosity's archive reason (`residents.DROP_KINDS`).
 RETRACT_DROP_KIND = "retracted"
 #: The curiosity's origin (`curiosity.add(origin=...)`), the old `--origin
@@ -189,8 +211,15 @@ CAPPED = "capped"
 NULL = "null"
 #: BRIEF 397: a doing whose subject is the camera, the view or the robot.
 NOT_ACTIVITY = "not_activity"
+#: BRIEF 408: a doing that is a description of a person.
+DESCRIPTION = "refused_description"
 TODAY_COUNTS = ("observed", "confirmed", NOVEL, RETURNING, ROUTINE, VETOED,
-                CAPPED, "minted", NULL, NOT_ACTIVITY)
+                CAPPED, "minted", NULL, NOT_ACTIVITY, DESCRIPTION)
+#: BRIEF 408: the day row's all-time count of refused descriptions, never
+#: reset at the date (the `today` counts are).
+DESCRIPTION_TOTAL = "refused_description_total"
+#: `/health.mind.seen_activity`, in order.
+SEEN_ACTIVITY_HEALTH_FIELDS = ("refused_description", "refused_description_today")
 #: BRIEF 397: `room_now.doing.class` as `perception/sev.py:DOING_CLASSES`
 #: spells it (the brain and the mind never import perception).
 DOING_CLASS_NULL = "none"
@@ -280,31 +309,98 @@ def is_not_activity(text: Any) -> bool:
     return bool(words) and any(p.search(words) for p in _NOT_ACTIVITY)
 
 
+#: BRIEF 408: A DESCRIPTION IS NOT A DOING. THE RULE: the doing OPENS with a
+#: person noun phrase -- an optional determiner, at most four modifier words
+#: (appearance, age, build: never a function word and never an -ing verb, so
+#: "reading a book about a man" cannot reach its "man"), then a person noun.
+#: Its subject is a described person, so it is a describer's sentence; any
+#: doing after it ("... sits at a desk") is the predicate of a sentence ABOUT
+#: someone, not the doing SEV's line asks for, and precision is kept over
+#: recall here (an unknown is never novel). The brief's "no verb of doing"
+#: clause is widened on the live rows: both person-subject rows the robot
+#: minted (5020309 "A man with a beard and headphones is sitting at a desk,
+#: looking at a screen.", 5068594 "A shirtless man ... sits at a desk.") carry
+#: a verb after the description.
+#:
+#: Refused:     "a shirtless man with a beard", "A man in a grey hoodie.",
+#:              "Bearded man wearing glasses", "a young woman in a red dress"
+#: Not refused: "reading at the desk", "Holding a silver travel mug",
+#:              "Talking to a man on the phone", "Using a computer mouse while
+#:              wearing headphones."
+#:
+#: Matched on `not_activity_words` (lowercased, apostrophes dropped, so "a
+#: man's jacket" reads "a mans jacket" and is not matched). Pronouns and
+#: "someone" are not person nouns here: they carry no appearance.
+DESCRIPTION_DETERMINERS = ("a", "an", "the", "one", "this", "that", "some", "another")
+DESCRIPTION_PERSON_NOUNS = (
+    "man", "men", "woman", "women", "person", "guy", "guys", "boy", "girl", "lady",
+    "gentleman", "child", "kid", "adult", "individual", "figure", "teenager", "teen",
+    "male", "female",
+)
+#: Words a modifier is never: they start a doing or a clause, not a description.
+_DESCRIPTION_NOT_MODIFIER = frozenset({
+    "with", "in", "on", "at", "of", "to", "for", "from", "by", "about", "into", "and",
+    "or", "while", "is", "are", "was", "were", "his", "her", "their", "a", "an", "the",
+})
+DESCRIPTION_MODIFIERS_MAX = 4
+
+
+def is_description(text: Any) -> bool:
+    """BRIEF 408: is this doing a description of a person (the rule above)?"""
+    words = not_activity_words(text).split()
+    if words and words[0] in DESCRIPTION_DETERMINERS:
+        words = words[1:]
+    for i, word in enumerate(words[:DESCRIPTION_MODIFIERS_MAX + 1]):
+        if word in DESCRIPTION_PERSON_NOUNS:
+            return True
+        if (word in _DESCRIPTION_NOT_MODIFIER or word.endswith("ing")
+                or i >= DESCRIPTION_MODIFIERS_MAX):
+            return False
+    return False
+
+
 def refused_why(text: Any) -> str | None:
     """The retraction's `why` for a doing no ledger should carry, or None."""
     if is_null(text):
         return RETRACT_WHY_NULL
     if is_not_activity(text):
         return RETRACT_WHY_NOT_ACTIVITY
+    if is_description(text):
+        return RETRACT_WHY_DESCRIPTION
     return None
 
 
 def is_refused(text: Any) -> bool:
-    """BRIEF 396 and 397: null, or not an activity."""
+    """BRIEF 396, 397 and 408: null, not an activity, or a description."""
     return refused_why(text) is not None
 
 
-_MINT_SEEN = re.compile(r"\bwas seen (.*) for the first time\b", re.IGNORECASE | re.DOTALL)
+#: BRIEF 408: both templates, so a reader reads the doing off either: the
+#: pre-408 "<who> was seen <doing> for the first time." and `DOING_QUESTION`.
+_MINT_SEEN = re.compile(r"\bwas (?:seen )?(.*?) for the first time\b",
+                        re.IGNORECASE | re.DOTALL)
+#: BRIEF 408: 277's OBJECT template, which the pre-408 `mint_question` wrote
+#: for a doing. Spelled here only to RECOGNISE the rows it wrote.
+OBJECT_QUESTION = "What is it, and what is it for?"
+
+
+def is_object_question_mint(row: Mapping[str, Any]) -> bool:
+    """BRIEF 408: an activity curiosity carrying the object template."""
+    return (isinstance(row, Mapping) and str(row.get("origin") or "") == MINT_ORIGIN
+            and OBJECT_QUESTION.lower() in str(row.get("question") or "").lower())
 
 
 def is_null_mint(row: Mapping[str, Any]) -> bool:
     """BRIEF 396: is this curiosity row one this ledger minted from a null
     doing? Read off the row alone (its `mint_question` and its `about`), so a
     reader needs no ledger query. False for every other origin. BRIEF 397:
-    a mint from camera narration answers True too (`is_refused`)."""
+    a mint from camera narration answers True too (`is_refused`). BRIEF 408:
+    and a mint from a description, or one asked with the OBJECT template
+    (`is_object_question_mint`): no reader carries either shape, whether or
+    not the sweep has retired it yet."""
     if not isinstance(row, Mapping) or str(row.get("origin") or "") != MINT_ORIGIN:
         return False
-    if row.get("retracted_by") is not None:
+    if row.get("retracted_by") is not None or is_object_question_mint(row):
         return True
     seen = _MINT_SEEN.search(str(row.get("question") or ""))
     if seen is not None and is_refused(seen.group(1)):
@@ -312,7 +408,8 @@ def is_null_mint(row: Mapping[str, Any]) -> bool:
     about = str(row.get("about") or "")
     if about.startswith("activity-"):
         phrase = about[len("activity-"):].replace("-", " ").strip()
-        return not phrase or phrase in NULL_SENTINELS or is_not_activity(phrase)
+        return (not phrase or phrase in NULL_SENTINELS or is_not_activity(phrase)
+                or is_description(phrase))
     return False
 
 
@@ -497,10 +594,37 @@ def _record(day: dict[str, Any], *, phrase: str, cell: str, date: str, now: floa
     return key
 
 
+#: BRIEF 408: THE ONE ACTIVITY QUESTION, in the robot's voice, about the
+#: doing. Its wording lives here and nowhere else.
+DOING_QUESTION = "{subject} was {doing} for the first time I've seen. What was that about?"
+
+
+def _doing_words(text: str) -> str:
+    """The doing as a clause after "was": its stop dropped, its first letter
+    lowered unless the first word is an acronym ("TV ...")."""
+    doing = text.strip().rstrip(".!?;:,").strip()
+    first = doing.split(" ", 1)[0]
+    if first and not (len(first) > 1 and first.isupper()):
+        doing = doing[:1].lower() + doing[1:]
+    return doing
+
+
 def mint_question(text: str, who: str) -> str:
-    subject = who or "Someone"
-    return (f"{subject} was seen {text.rstrip('.').lower()} for the first time. "
-            "What is it, and what is it for?")
+    """BRIEF 408: the doing question (`DOING_QUESTION`), never 277's object
+    template. `who` is the subject as the people record spells it."""
+    return DOING_QUESTION.format(subject=who or "Someone", doing=_doing_words(text))
+
+
+def _subject(store: StoreLike, who: str) -> str:
+    """The subject's name as the people record spells it. Never raises."""
+    if not who:
+        return ""
+    try:
+        from .people import display_name
+
+        return str(display_name(store, who) or who)
+    except Exception:  # noqa: BLE001 - a spelling never costs the mint
+        return who
 
 
 def raise_text(event: str, text: str, who: str, *, gap_days: float | None = None) -> str:
@@ -518,7 +642,7 @@ def _mint(store: StoreLike, text: str, who: str, phrase: str, *, now: float) -> 
     from .curiosity import add as add_curiosity
 
     try:
-        out = add_curiosity(store, mint_question(text, who), now=now,
+        out = add_curiosity(store, mint_question(text, _subject(store, who)), now=now,
                             about=f"activity-{phrase.replace(' ', '-')}",
                             resolve_via="ask him or watch", salience=MINT_SALIENCE,
                             origin=MINT_ORIGIN)
@@ -577,6 +701,13 @@ def tick(store: StoreLike, now: float, *, tz: str = DEFAULT_TZ,
         today[NULL] += 1
         write_state(store, DAY_STATE, day, writer=WRITER)
         return {"reason": NULL}
+    #: BRIEF 408: A DESCRIPTION OF A PERSON IS NOT A DOING, the same refusal:
+    #: never pending, confirmed, minted, raised or returning.
+    if is_description(text):
+        today[DESCRIPTION] += 1
+        day[DESCRIPTION_TOTAL] = int(day.get(DESCRIPTION_TOTAL) or 0) + 1
+        write_state(store, DAY_STATE, day, writer=WRITER)
+        return {"reason": DESCRIPTION}
     who = _who(doing.get("actor"))
     phrase = normalise(text, actor=who)
     if not phrase:
@@ -708,27 +839,22 @@ def _lifecycle_rows(store: StoreLike) -> list[tuple[int, dict[str, Any]]]:
 
 def _retire_curiosity(store: StoreLike, key: str, *, by: int, now: float,
                       why: str = RETRACT_WHY_NULL) -> bool:
-    """Archive a minted curiosity as `retracted` through residents' own drop
-    (its `curiosity.drop` row included), stamped with the retraction's id. A
-    row ALREADY closed keeps its status and its own archive reason and only
-    gains the stamp. Idempotent: a row already stamped is left alone. Returns
-    whether it acted."""
-    from . import residents
-    from .curiosity import is_open
+    """Archive a minted curiosity as `retracted`, stamped with the
+    retraction's id, through curiosity's own retirement (`curiosity.retire`,
+    brief 408; the body this function held since 396). Returns whether it
+    acted."""
+    from .curiosity import retire
 
-    try:
-        got = store.get("state", key)
-    except Exception:  # noqa: BLE001 - an unreadable row is retired next time
-        return False
-    row = got.get("json") if isinstance(got, Mapping) else None
-    if not isinstance(row, Mapping) or row.get("retracted_by") is not None:
-        return False
-    stamp = {"retracted_by": int(by), "retracted_why": why}
-    if is_open(row):
-        residents.drop_curiosity(store, key, now, RETRACT_DROP_KIND, fields=stamp)
-    else:
-        store.set("state", key, {"json": {**dict(row), **stamp}}, writer=residents.WRITER)
-    return True
+    return retire(store, key, now=now, by=by, why=why, kind=RETRACT_DROP_KIND)
+
+
+def _object_question_mints(store: StoreLike) -> list[str]:
+    """BRIEF 408: every activity curiosity, open or closed, still carrying the
+    object template and not yet stamped by a retirement. Oldest key first."""
+    from .residents import read_curiosities
+
+    return sorted(k for k, r in read_curiosities(store)
+                  if is_object_question_mint(r) and r.get("retracted_by") is None)
 
 
 def retract_null(store: StoreLike, now: float) -> dict[str, Any]:
@@ -784,6 +910,20 @@ def retract_null(store: StoreLike, now: float) -> dict[str, Any]:
             phrases.add(phrase)
         if minted and _retire_curiosity(store, minted, by=by, now=now, why=why):
             retired += 1
+    #: BRIEF 408: THE OBJECT QUESTION ON AN ACTIVITY, retired through
+    #: curiosity's own retirement with ONE ledger row each, AFTER the rows
+    #: above (a description's mint is stamped by its retract row, not here).
+    #: The lifecycle row of a real doing stands: only its question was wrong.
+    questions = int(mark.get("questions") or 0)
+    for key in _object_question_mints(store):
+        by = append_ledger(store, LEDGER_SOURCE, {
+            "event": EVENT_RETIRE_QUESTION, "at": round(now, 3), "ts": iso(now),
+            "curiosity": key, "why": RETIRE_WHY_OBJECT_QUESTION,
+            "v": RETRACT_VERSION}, writer=WRITER)
+        if not isinstance(by, int):
+            return {"ran": True, "error": "retire row not written"}
+        if _retire_curiosity(store, key, by=by, now=now, why=RETIRE_WHY_OBJECT_QUESTION):
+            questions += 1
     #: The vocabulary's own null phrases, wherever a sighting put them.
     for _key, entry in _all_entries(store, day):
         phrase = str(entry.get("phrase") or "")
@@ -795,10 +935,15 @@ def retract_null(store: StoreLike, now: float) -> dict[str, Any]:
                       if not (isinstance(v, Mapping) and is_refused(v.get("text")))}
     day["retracted"] = {"v": RETRACT_VERSION, "phrases": sorted(phrases),
                         "rows": rows_done, "curiosities": retired,
-                        "at": iso(now)}
+                        "questions": questions, "at": iso(now)}
     write_state(store, DAY_STATE, day, writer=WRITER)
-    return {"ran": True, "rows": len(rows_done), "wrote": wrote, "retired": retired,
-            "phrases": len(phrases)}
+    out = {"ran": True, "rows": len(rows_done), "wrote": wrote, "retired": retired,
+           "questions": questions, "phrases": len(phrases)}
+    #: BRIEF 408: the sweep's one line, at the run that does the work.
+    log.info("seen_activity: retraction v%d rows=%d wrote=%d curiosities=%d "
+             "questions=%d phrases=%d", RETRACT_VERSION, out["rows"], wrote, retired,
+             questions, out["phrases"])
+    return out
 
 
 def _all_entries(store: StoreLike, day: Mapping[str, Any]) -> list[tuple[str, Mapping[str, Any]]]:
@@ -892,8 +1037,21 @@ def _retracted_health(day: Mapping[str, Any]) -> dict[str, Any]:
     mark = dict(day.get("retracted") or {})
     return {"rows": len(dict(mark.get("rows") or {})),
             "curiosities": int(mark.get("curiosities") or 0),
+            #: BRIEF 408: object questions on an activity, retired.
+            "questions": int(mark.get("questions") or 0),
             "phrases": len(list(mark.get("phrases") or ())),
             "v": int(mark.get("v") or 0) or None}
+
+
+def seen_activity_health(store: StoreLike, now: float, *,
+                         tz: str = DEFAULT_TZ) -> dict[str, int]:
+    """BRIEF 408: `/health.mind.seen_activity`: the refused descriptions, all
+    time and today, off the day row. Counts, never phrases."""
+    day = read_state(store, DAY_STATE) or _empty_day()
+    today = dict(day.get("today") or {})
+    n_today = int(today.get(DESCRIPTION) or 0) if today.get("date") == local_date(now, tz) else 0
+    return {"refused_description": int(day.get(DESCRIPTION_TOTAL) or 0),
+            "refused_description_today": n_today}
 
 
 def register_faculties() -> None:
@@ -905,11 +1063,15 @@ def register_faculties() -> None:
 
 
 __all__ = [
-    "CONFIRM_COUNT", "DAY_STATE", "EVENTS", "EVENTS_PER_DAY", "EVENT_NOVEL",
+    "CONFIRM_COUNT", "DAY_STATE", "DESCRIPTION", "DOING_QUESTION",
+    "EVENTS", "EVENTS_PER_DAY", "EVENT_NOVEL", "EVENT_RETIRE_QUESTION",
     "EVENT_RETRACT", "EVENT_RETURNING", "HEALTH_FIELDS", "LEDGER_SOURCE",
-    "LEDGER_STATE", "MINTS_PER_DAY", "NOT_ACTIVITY", "NOT_ACTIVITY_PATTERNS", "NULL",
-    "RETRACT_VERSION", "RETRACT_WHY_NOT_ACTIVITY", "RETURNING_GAP_S",
-    "RETURNING_MIN_COUNT", "fold", "health", "is_not_activity", "is_null",
-    "is_null_mint", "is_refused", "known", "nightly", "normalise",
-    "register_faculties", "retract_null", "refused_why", "tick",
+    "LEDGER_STATE", "MINTS_PER_DAY", "NOT_ACTIVITY", "NOT_ACTIVITY_PATTERNS",
+    "NULL", "OBJECT_QUESTION", "RETIRE_WHY_OBJECT_QUESTION", "RETRACT_VERSION",
+    "RETRACT_WHY_DESCRIPTION", "RETRACT_WHY_NOT_ACTIVITY", "RETURNING_GAP_S", "RETURNING_MIN_COUNT",
+    "SEEN_ACTIVITY_HEALTH_FIELDS", "fold", "health", "is_description",
+    "is_not_activity", "is_null", "is_null_mint", "is_object_question_mint",
+    "is_refused", "known", "mint_question", "nightly",
+    "normalise", "refused_why", "register_faculties", "retract_null",
+    "seen_activity_health", "tick",
 ]

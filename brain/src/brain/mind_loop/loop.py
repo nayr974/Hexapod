@@ -1843,6 +1843,9 @@ class MindLoop:
             #: not yet folded, and today's judgments against the caps. NESTED:
             #: no `HEALTH_WRITES` entry.
             "activity": self._activity_health(),
+            #: BRIEF 408: the doings refused as a description of a person, all
+            #: time and today. NESTED: no `HEALTH_WRITES` entry.
+            "seen_activity": self._seen_activity_health(),
             "inner_life": {"eyes": self._eyes_health(),
                            "triggers": self._trigger_health(),
                            #: BRIEF 380: the scene trigger's floor, gap, cap
@@ -1902,6 +1905,15 @@ class MindLoop:
         except Exception:  # noqa: BLE001 - /health never raises for a block
             log.warning("mind: the seen-activity health could not be read", exc_info=True)
             return {k: None for k in seen_activity_engine.HEALTH_FIELDS}
+
+    def _seen_activity_health(self) -> dict[str, Any]:
+        """BRIEF 408: `/health.mind.seen_activity`, off the day row."""
+        try:
+            return seen_activity_engine.seen_activity_health(self.store, self.now(),
+                                                             tz=self.config.tz)
+        except Exception:  # noqa: BLE001 - /health never raises for a block
+            log.warning("mind: the seen-activity refusals could not be read", exc_info=True)
+            return dict.fromkeys(seen_activity_engine.SEEN_ACTIVITY_HEALTH_FIELDS)
 
     def _scene_health(self) -> dict[str, Any]:
         from .inner_life import scene_health

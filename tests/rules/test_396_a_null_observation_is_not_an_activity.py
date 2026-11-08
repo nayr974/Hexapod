@@ -233,8 +233,8 @@ def test_the_retract_row_for_a_seeded_5145567(store):
     assert [n["phrase"] for n in rows(store, sa.EVENT_NOVEL)] == [
         "activity observed", "repotting fern"]
     health = sa.health(store, noon + 360.0)
-    assert health["retracted"] == {"rows": 1, "curiosities": 1, "phrases": 1,
-                                   "v": sa.RETRACT_VERSION}
+    assert health["retracted"] == {"rows": 1, "curiosities": 1, "questions": 0,
+                                   "phrases": 1, "v": sa.RETRACT_VERSION}
 
 
 @pytest.mark.asyncio
