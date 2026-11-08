@@ -672,6 +672,23 @@ need computed BEFORE asking him for the drop; if the budget cannot cover it, sta
 to gx10-1 in an outage window (timer armed before the stop, the Qwen engine stopped through
 live_plan.py's route and never removed, Gemma at the live max-model-len, ten minutes, Gemma
 removed, Qwen back, the window's length in the DONE); never a tier-b stop.
+AND (2026-11-08 00:30Z): (a) computed SHORT (budget 41.6 - 16 - 4 = 21.6 GiB against a need of about 28),
+so STAGE (i) RUNS ON gx10-1 in an outage window, about 60 min from the Qwen stop to Qwen 200
+(45 if the drafter refuses; the guard at T+90; worst case 110): the robot loses Tier A only
+(voice turns end TierUnavailable, heard but not answered; STT, TTS, perception and the brain
+stay up, no brain restart). Steps: quiet gate; the restore timer hexapod-tier-a-restore-395
+armed at T+0 (stops bench395-gemma4 by name, docker start qwen38-flash, waits for 200);
+memwatch stopped, docker stop -t 30 qwen38-flash; the checkpoint and the v0.33.0 image over
+the LAN by ssh cat / docker load, sha256-checked, about 7 min; Gemma on 127.0.0.1:18395 at
+the live max-model-len 262144, modelopt_fp4, batched 2560, canonical template, graphs on,
+gmu 0.30 (about 36.5 GiB), --memory 48g, a 1 s watch stopping under 20 GiB; ten minutes
+without the drafter and ten with DFlash at 5; Gemma removed; the restore run by hand, 200,
+the timer disarmed; a real completion and the brain's warm cached_tokens checked. RULED:
+docker stop/start under the guard is accepted in place of live_plan.py (which has no
+stop/start step; nothing recreated or removed); memwatch relaunched after in boot_actor's
+exact form; LAN transfer; bench files by ssh cat into ~/bench-archive/395/, nothing in the
+live tree; GO NOW on the quiet gate (decision 115), or at the next quiet if it holds past
+02:00Z.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
