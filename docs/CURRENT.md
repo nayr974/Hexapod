@@ -739,6 +739,11 @@ lock_agrees True; the first settled warm cached 19392 (the seal), uncached 12, 2
 17.4 GiB (1.25M tokens, 4.78x); memwatch-gemma4-a4b active; qwen38-flash and every qwen38*
 container present, stopped, unchanged. THE LIVE MODEL IS GEMMA 4 26B-A4B NVFP4 (a19cfe00) ON
 vLLM 0.33.0; RYAN'S CONVERSATION DECIDES WHETHER IT STAYS. DONE follows the landing.
+AND (2026-11-08 03:16Z): HIS FIRST REPORT ON GEMMA: "the robot has started to more often use [whisper],
+which isn't actually a tag, Can we strip this out?" Brief 400, ahead of 399: a bracketed
+token outside the vocabulary (EMOTION, LOOK, the body's set) is stripped before speech and
+before the transcript, counted by text in `/health.voice.unknown_tags`, and the prompt names
+the vocabulary once; nothing else about the model's prose is touched.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1155,7 +1160,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 395 stage (ii) (the swap on gx10-1) -> 399 (the engine's name from the pin) -> 398 (an inner directive is never spoken) -> the morning read -> the morning read -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 395 stage (ii) (the swap on gx10-1) -> 400 (an unknown bracket is not a tag) -> 399 (the engine's name from the pin) -> 398 (an inner directive is never spoken) -> the morning read -> the morning read -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1183,6 +1188,9 @@ RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In 
    (decision 152: stage (i) on gx10-2 under the same memory standing (cap 22 GiB,
    self-stop under 20 GiB, no pressure), stock vLLM, no patch; stage (ii) on gx10-1 by the
    checklist if it passes; the Qwen container kept as the way back; Ryan judges.
+1. 400, after 395's DONE, ahead of 399: an unknown bracket is not a tag and is never spoken
+   (his report: Gemma writes "[whisper]" more and more; it is stripped before speech, counted,
+   and the vocabulary is stated once in the prompt).
 1. 399, after 395 and ahead of 398: the engine's name comes from the pin (window_receipt.sh,
    four_gates.sh, quiet_gate.py, tier-a-restore.sh and the memwatch unit hard-code qwen38-flash;
    a FULL receipt on gx10-1 would stop nothing and start Qwen beside Gemma). RULE UNTIL IT
