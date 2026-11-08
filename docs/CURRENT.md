@@ -799,6 +799,17 @@ goal, standing intentions with a perceivable trigger; one standing instruction: 
 or held, raised when the conversation gives room, never acted on by itself), about 150 tokens,
 rebuilt at 04:00 and re-sealed off-turn at most once per 2 h when the inner life writes a new
 one, never with a session boundary.
+LANDED (2026-11-08 04:06Z) 400: 702bf399 (LIGHT, 12344 passed, 16 new tests seen to fail first), published
+04:00:48Z by one ordered restart, brain only, the Pi on 0.8.17. ROOT CAUSE: AGENTS.md's "Voice
+delivery" line invited free-form cues and `emotion_tags` let them through on purpose; under
+Gemma 17 of 23 turns carried one (whisper 13, laughing 2, curious 2, thinking 1). The line is
+now the vocabulary line (the free-form-cue feature is removed); an unknown bracket is stripped
+from speech and the history line, the turns row verbatim; `/health.voice.unknown_tags` and
+`unknown_args` read {} after the restart. Warm cached 22944 of 22956, uncached 12 on a block of
+32, engine_verification verified; boot WARNING 1 (the start row's "same repo; no snapshot",
+395's known finding), ERROR 0. FINDING, Gemma-era before 400: four "history: the reseal failed
+(10 token counts did not reach a multiple of 32)" WARNINGs from the c64397ac child at
+03:37:57Z and 03:48:41Z, none since the restart yet; to the morning read. Next: 402.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1215,7 +1226,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 400 (an unknown bracket is not a tag; BUILDING) -> 402 (a person the robot knows has a name) -> 403 (the daily notes are findable) -> 404 (what is on its mind reaches the prompt) -> 399 (the engine's name from the pin) -> 398 (an inner directive is never spoken) -> 401 (the registry prints its inventory) -> the morning read -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 402 (a person the robot knows has a name; BUILDING) -> 403 (the daily notes are findable) -> 404 (what is on its mind reaches the prompt) -> 399 (the engine's name from the pin) -> 398 (an inner directive is never spoken) -> 401 (the registry prints its inventory) -> the morning read -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1236,26 +1247,23 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-1. 400 (BUILDING): an unknown bracket is not a tag and is never spoken (his report: Gemma
-   writes "[whisper]" more and more; stripped before speech, counted, the vocabulary stated
-   once in the prompt).
-2. 402, after 400, ahead of 399: a person the robot knows has a name (his report: "People I
+1. 402 (BUILDING), ahead of 399: a person the robot knows has a name (his report: "People I
    know" lists `anon cda8c2`; `enrolled` admits every person entity, so the nightly mints a
    record for a stranger; only a named identity gets a record, the anon records are tombstoned,
    the renderer refuses them). Decision 154.
-3. 403, after 402, ahead of 399: the daily notes are findable (his report: recall_memory does
+2. 403, after 402, ahead of 399: the daily notes are findable (his report: recall_memory does
    not reach the nightly digests; days rank last under a 10-line cut, exact-word match over
    summary and beats only, the description never names the daily notes).
-4. 404, after 403, ahead of 399: what is on its mind reaches the prompt (his design question:
+3. 404, after 403, ahead of 399: what is on its mind reaches the prompt (his design question:
    curiosities, preoccupations and intentions never reach the live turn; a prelude section
    "On my mind", about 150 tokens, rebuilt at 04:00 and re-sealed off-turn at most every 2 h).
-5. 399, after 404 and ahead of 398: the engine's name comes from the pin (window_receipt.sh,
+4. 399, after 404 and ahead of 398: the engine's name comes from the pin (window_receipt.sh,
    four_gates.sh, quiet_gate.py, tier-a-restore.sh and the memwatch unit hard-code qwen38-flash;
    a FULL receipt on gx10-1 would stop nothing and start Qwen beside Gemma). RULE UNTIL IT
    LANDS: NO FULL receipt on gx10-1.
-6. 398, after 399: an inner directive is never spoken (turn 19566 said "Ryan's back at the
+5. 398, after 399: an inner directive is never spoken (turn 19566 said "Ryan's back at the
    desk and I'm not meant to greet...", the presence directive of 19564 read aloud).
-7. 401, after 398: the registry prints its own inventory into docs/rules/tools.md, which is now
+6. 401, after 398: the registry prints its own inventory into docs/rules/tools.md, which is now
    the live registry only (the old extraction moved to docs/rules/archive/; 401 repoints the
    fifteen code citations and the tests' to the archive path).
 2b. THE MORNING READ, when he reports or on 11-08 09:00Z (after the first nightly note at
@@ -1268,6 +1276,10 @@ RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In 
    AND (2026-11-08 03:43Z, for 403): `SELECT json_array_length(json_extract(json,'$.episodes'))` on
    `state` key `mind.episodic` and the count of `recall_memory` ledger rows by kind with their
    hit counts over the last 7 days: how many days exist to be found and what he asked for.
+   AND (2026-11-08 04:06Z, 400's finding): the count of "history: the reseal failed" WARNINGs since the
+   04:00:48Z restart and the token counts named (10 counts not a multiple of 32 under Gemma's
+   tokenizer at 03:37:57Z and 03:48:41Z on c64397ac); none means the restart cleared it, any
+   means a brief on the aligner's padding under the new tokenizer.
 3. if Ryan says the opening word's shade reads wrong, the name opening the conversation
    mid-utterance (a brain brief).
 LANDED 2026-11-05 12:28Z, 362 (f774af7a, tree 761070fc, LIGHT by the classifier, the brief's FULL was
