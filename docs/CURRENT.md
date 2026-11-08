@@ -845,6 +845,22 @@ questions: (1) yes, two budgets: the live turn (voice, web) keeps 6k, the inner 
 whole-day answer being Tier A prefill (the 10k was mine and too much for a turn: about 1.7 s
 at Gemma's prefill rate); (2) "yesterday", "today", "last week" resolve on the robot's day as
 a date does. Both are brief 406, after 404; the registration race is 407, after 406. Next: 404.
+LANDED (2026-11-08 06:40Z) 404: efae8d87 (LIGHT, 12407 passed, 16 new tests seen to fail first), published
+06:35:08Z, brain only. Live: `/health.prelude` 372 tokens, `on_my_mind` 259 tokens (2
+preoccupations, 3 curiosities, 1 goal, 0 intentions), reseals 0; seal 17280 with 23 tools; warm
+24672/24684 uncached 12; alignment failures 0; boot W1 E0 (the snapshot line) and NO
+reseal-failed line: 404 fixed the boot race itself (reseal_history defers to an owed realign;
+one `_prefix_lock` over realign, rewarm, seal_history and the prelude re-seal), so 407's part
+(2) is landed and 407 is narrowed to one seal at boot. The re-seal: off-turn, at most once per
+7200 s, only when the text differs, held while any run, speech or busy state is active or his
+last turn is under 60 s old; session and turns unchanged; cost the warm's (about 11.8k
+re-prefill); first one no earlier than about 08:35Z. NARROWINGS ACCEPTED: ceiling 320 tokens
+(the live mind measures 234-288); one loom musing at most; goal progress alone does not
+re-seal; a turn between install and region re-seal pays one uncached prefill. FINDING: a live
+curiosity reads "Ryan was seen a shirtless man with a beard ... for the first time. What is it,
+and what is it for?": `seen_activity.mint_question` (:500) asks an OBJECT question of an
+activity, and the "activity" was a describer's phrase about a person's appearance, which 397's
+null class should have refused. Brief 408, after 407. Next: 406.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1261,7 +1277,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 404 (what is on its mind reaches the prompt; BUILDING) -> 406 (recall's words for days and its two budgets) -> 407 (one seal after the tools have registered) -> 399 (the engine's name from the pin) -> 398 (an inner directive is never spoken) -> 401 (the registry prints its inventory) -> the morning read -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 406 (recall's words for days and its two budgets; BUILDING) -> 407 (one seal after the tools have registered) -> 408 (an activity question is about the doing) -> 399 (the engine's name from the pin) -> 398 (an inner directive is never spoken) -> 401 (the registry prints its inventory) -> the morning read -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1282,17 +1298,17 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-1. 404 (BUILDING), ahead of 399: what is on its mind reaches the prompt (his design question:
-   curiosities, preoccupations and intentions never reach the live turn; a prelude section
-   "On my mind", about 150 tokens, rebuilt at 04:00 and re-sealed off-turn at most every 2 h).
-2. 406, after 404: recall's words for days and its two budgets (403's two questions: the inner
+1. 406 (BUILDING): recall's words for days and its two budgets (403's two questions: the inner
    life makes 98% of recall calls and a whole-day answer is Tier A prefill, so the live turn
    keeps 6k and the inner life 2.5k; "yesterday", "today", "last week" resolve on the robot's
    day as a date does).
-3. 407, after 406: one seal after the tools have registered (403's boot WARNING: tools register
-   in three stages, 11 then 15 then 23, and reachy-iv's reseal ran against the stale 15-tool
-   base; recovered in 2 s; absent at two earlier boots: a registration race).
-4. 399, after 404 and ahead of 398: the engine's name comes from the pin (window_receipt.sh,
+2. 407, after 406: one seal after the tools have registered (403's boot WARNING: three
+   registration stages, 11 then 15 then 23 tools; its part (2), a reseal deferring to an owed
+   realign, LANDED IN 404; what remains is one seal at boot and the DONE's read).
+3. 408, after 407: an activity question is about the doing, and a description of a person is
+   not an activity (404's finding: the live curiosity "Ryan was seen a shirtless man with a
+   beard ... for the first time. What is it, and what is it for?" is in the prompt now).
+4. 399, after 408 and ahead of 398: the engine's name comes from the pin (window_receipt.sh,
    four_gates.sh, quiet_gate.py, tier-a-restore.sh and the memwatch unit hard-code qwen38-flash;
    a FULL receipt on gx10-1 would stop nothing and start Qwen beside Gemma). RULE UNTIL IT
    LANDS: NO FULL receipt on gx10-1.
