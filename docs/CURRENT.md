@@ -691,6 +691,21 @@ live tree; GO NOW on the quiet gate (decision 115), or at the next quiet if it h
 02:00Z.
 T+0: the guard hexapod-tier-a-restore-395 armed 00:35:10Z (fires 02:05:10Z); qwen38-flash
 stopped 00:35:27Z (rc 0); TIER A DOWN from then; restore expected about 01:35Z.
+AND (2026-11-08 01:58Z): 395 STAGE (i) PASSED on gx10-1 (results `docs/results/395-gemma4-nvfp4a16.md`
+6afaa7d6, raw bench/395/gx10-1 and nvfp4): `nvidia/Gemma-4-26B-A4B-NVFP4` @ a19cfe00 on stock
+vLLM 0.33.0, no patch. Gemma (no drafter / DFlash 5) against the live Qwen: TTFT on a cache hit
+p50 134 / 152 ms against 180 to 230; cold TTFT for the 21.1k-token prefix 3.7 / 4.1 s against
+10.2; decode 27.5 / 45.6 tok/s against 25.5; load 212 / 241 s against 588; 0 errors in 807
+requests; the tool call and streaming worked through stream_turn. Invariants 1, 2, 3, 7, 15
+pass; block pin 32. RISK: the template renders tools after the system text, so every reseal
+re-prefills about 4.2k tokens. THE WINDOW: Tier A down 00:35:27Z to 01:24:46Z, 49 min 19 s;
+the guard did not fire; memwatch relaunched 01:24:48Z; two of his voice turns (00:59:56Z,
+01:00:03Z, turns 19558 and 19560) went unanswered TierUnavailable. The warm after the restore
+read uncached 264 against 17 before (unproven; watch at the next reseal). FINDING: at
+01:26:40Z (turn 19566) the robot said "Ryan's back at the desk and I'm not meant to greet...",
+the presence directive of 19564 ("Greeting them is not this thought's to do") spoken aloud;
+brief 398. STAGE (ii) IS GO on his standing word (152: "let's try it as the main model for the
+live turn"; 153: "let's try 1 for a trial"); his conversation decides whether it stays.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1107,7 +1122,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 395 (the NVIDIA NVFP4 trial; phase B on his drop_caches) -> the morning read -> the morning read -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 395 stage (ii) (the swap on gx10-1) -> 398 (an inner directive is never spoken) -> the morning read -> the morning read -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1128,13 +1143,15 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-0. 395 (RUNNING, phase A: the download and the static checks of items 1, 2, 10, no launch;
-   phase B, the launch, needs Ryan's drop_caches again just before it, asked in gx10-2's
-   session) as a TRIAL with `nvidia/Gemma-4-26B-A4B-NVFP4` (decision 153; PTQ, experts only,
-   attention and router BF16, KV FP8; NVIDIA's table within 0.4 of BF16; TP=1; CUTLASS or
-   Marlin MoE): stage (i) on gx10-2 under the same memory standing (cap 22 GiB,
+0. 395 STAGE (ii) (GO on decisions 152 and 153; stage (i) PASSED, results 6afaa7d6): the swap
+   on gx10-1 by the migration checklist items 3 to 9, `nvidia/Gemma-4-26B-A4B-NVFP4` @ a19cfe00
+   on stock vLLM 0.33.0, no patch, DFlash at 5, block pin 32, the qwen38 containers untouched
+   as the way back (one line in the DONE), ONE brain restart; Ryan judges the conversation
+   (decision 152: stage (i) on gx10-2 under the same memory standing (cap 22 GiB,
    self-stop under 20 GiB, no pressure), stock vLLM, no patch; stage (ii) on gx10-1 by the
    checklist if it passes; the Qwen container kept as the way back; Ryan judges.
+1. 398, after 395: an inner directive is never spoken (turn 19566 said "Ryan's back at the
+   desk and I'm not meant to greet...", the presence directive of 19564 read aloud).
 2b. THE MORNING READ, when he reports or on 11-08 09:00Z (after the first nightly note at
    08:45Z local midnight being 07:00Z): the note's existence and its arrival in the prelude;
    the items with no evidence yet (a social remark to him and `windows.who`, his reply
