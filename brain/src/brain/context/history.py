@@ -559,7 +559,11 @@ SUMMARY_OUTPUT_CHARS = 4_000
 #: carries the same line), so this default is what a box without that line
 #: gets. The two are kept equal on purpose: the env line winning silently over
 #: a different default is the second half of the drift above.
-DEFAULT_MAX_BLOCKS = 16
+#: **395 STAGE (ii), 2026-11-08: 400, THE SAME 12,800-TOKEN SPAN AT GEMMA 4'S
+#: 32-TOKEN BLOCK** (12,800 / 32), kept equal to `deploy/brain.env.example` as
+#: the paragraph above requires. The span is the quantity; 16 was 12,800 at the
+#: 800 block and the live qwen38-flash brain ran 8 at 1,600, the same span.
+DEFAULT_MAX_BLOCKS = 400
 
 #: **The fold waits for silence** (task 18 Part E; the ruling recorded at the
 #: close of task 14, `docs/rules/brain-core.md` section 8). The summary call

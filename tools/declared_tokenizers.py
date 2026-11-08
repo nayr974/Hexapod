@@ -76,6 +76,14 @@ DECLARED: dict[str, str] = {
         "live checkpoint's, so this case adds a NAME and no new assertion; "
         "that identity is gx10-1's reading of gx10-1's disk and is not "
         "re-derivable here, where the repo is absent and skips by name.",
+    "nvidia/Gemma-4-26B-A4B-NVFP4":
+        "TIER A's 395 SUCCESSOR (revision a19cfe00), declared before it "
+        "serves for the reason the FP4-Local line gives. On gx10-1 its "
+        "snapshot is under ~/bench-archive/395/hf, not this hub, so it skips "
+        "by name there; gx10-2's hub holds it. Under this tokenizer BOTH "
+        "headers count 34 (not 33), which is the per-repo table in "
+        "test_align_head_candidate.py, and its 32-token block makes every "
+        "alignment skip structural (align.py, 395).",
     "unsloth/Qwen3.8-27B-NVFP4":
         "the task 99 stand-in, the engine a load-shape bench uses on gx10-2. "
         "Declared because it is the one a future stand-in arm would reach "

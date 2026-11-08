@@ -1,0 +1,43 @@
+# 395 stage (ii) fixture: vLLM 0.33.0 OpenAI SSE as the gemma4 tool and reasoning
+# parsers emit it, RECONSTRUCTED from stage (i)'s probe record
+# (bench/395/gx10-1/armB-dflash5/summary.json probe_tool_call / probe_prose_stream:
+# delta kinds, the tool call's id, name and arguments, the usage counts, the text)
+# over vLLM's chat.completion.chunk schema with stream_options include_usage +
+# continuous_usage_stats. NOT a byte capture; the window's bench-session probe
+# captures the raw stream (window plan step 5) and this file is checked against it.
+data: {"id":"chatcmpl-9b1f0c2d7e4a4f61a3c5d8e2f0a1b2c3","object":"chat.completion.chunk","created":1762563900,"model":"gemma-4-26b-a4b-nvfp4","choices":[{"index":0,"delta":{"role":"assistant","content":""},"logprobs":null,"finish_reason":null}],"usage":{"prompt_tokens":21062,"total_tokens":21062,"completion_tokens":0}}
+
+data: {"id":"chatcmpl-9b1f0c2d7e4a4f61a3c5d8e2f0a1b2c3","object":"chat.completion.chunk","created":1762563900,"model":"gemma-4-26b-a4b-nvfp4","choices":[{"index":0,"delta":{"content":"[EMOTION:"},"logprobs":null,"finish_reason":null}],"usage":{"prompt_tokens":21062,"total_tokens":21063,"completion_tokens":1}}
+
+data: {"id":"chatcmpl-9b1f0c2d7e4a4f61a3c5d8e2f0a1b2c3","object":"chat.completion.chunk","created":1762563900,"model":"gemma-4-26b-a4b-nvfp4","choices":[{"index":0,"delta":{"content":"thinking]"},"logprobs":null,"finish_reason":null}],"usage":{"prompt_tokens":21062,"total_tokens":21064,"completion_tokens":2}}
+
+data: {"id":"chatcmpl-9b1f0c2d7e4a4f61a3c5d8e2f0a1b2c3","object":"chat.completion.chunk","created":1762563900,"model":"gemma-4-26b-a4b-nvfp4","choices":[{"index":0,"delta":{"content":" [LOOK:"},"logprobs":null,"finish_reason":null}],"usage":{"prompt_tokens":21062,"total_tokens":21065,"completion_tokens":3}}
+
+data: {"id":"chatcmpl-9b1f0c2d7e4a4f61a3c5d8e2f0a1b2c3","object":"chat.completion.chunk","created":1762563900,"model":"gemma-4-26b-a4b-nvfp4","choices":[{"index":0,"delta":{"content":"ryan]"},"logprobs":null,"finish_reason":null}],"usage":{"prompt_tokens":21062,"total_tokens":21066,"completion_tokens":4}}
+
+data: {"id":"chatcmpl-9b1f0c2d7e4a4f61a3c5d8e2f0a1b2c3","object":"chat.completion.chunk","created":1762563900,"model":"gemma-4-26b-a4b-nvfp4","choices":[{"index":0,"delta":{"content":" My"},"logprobs":null,"finish_reason":null}],"usage":{"prompt_tokens":21062,"total_tokens":21067,"completion_tokens":5}}
+
+data: {"id":"chatcmpl-9b1f0c2d7e4a4f61a3c5d8e2f0a1b2c3","object":"chat.completion.chunk","created":1762563900,"model":"gemma-4-26b-a4b-nvfp4","choices":[{"index":0,"delta":{"content":" daily notes."},"logprobs":null,"finish_reason":null}],"usage":{"prompt_tokens":21062,"total_tokens":21068,"completion_tokens":6}}
+
+data: {"id":"chatcmpl-9b1f0c2d7e4a4f61a3c5d8e2f0a1b2c3","object":"chat.completion.chunk","created":1762563900,"model":"gemma-4-26b-a4b-nvfp4","choices":[{"index":0,"delta":{"content":" [EMOTION:"},"logprobs":null,"finish_reason":null}],"usage":{"prompt_tokens":21062,"total_tokens":21069,"completion_tokens":7}}
+
+data: {"id":"chatcmpl-9b1f0c2d7e4a4f61a3c5d8e2f0a1b2c3","object":"chat.completion.chunk","created":1762563900,"model":"gemma-4-26b-a4b-nvfp4","choices":[{"index":0,"delta":{"content":"sad]"},"logprobs":null,"finish_reason":null}],"usage":{"prompt_tokens":21062,"total_tokens":21070,"completion_tokens":8}}
+
+data: {"id":"chatcmpl-9b1f0c2d7e4a4f61a3c5d8e2f0a1b2c3","object":"chat.completion.chunk","created":1762563900,"model":"gemma-4-26b-a4b-nvfp4","choices":[{"index":0,"delta":{"content":" I read"},"logprobs":null,"finish_reason":null}],"usage":{"prompt_tokens":21062,"total_tokens":21071,"completion_tokens":9}}
+
+data: {"id":"chatcmpl-9b1f0c2d7e4a4f61a3c5d8e2f0a1b2c3","object":"chat.completion.chunk","created":1762563900,"model":"gemma-4-26b-a4b-nvfp4","choices":[{"index":0,"delta":{"content":" that it was"},"logprobs":null,"finish_reason":null}],"usage":{"prompt_tokens":21062,"total_tokens":21072,"completion_tokens":10}}
+
+data: {"id":"chatcmpl-9b1f0c2d7e4a4f61a3c5d8e2f0a1b2c3","object":"chat.completion.chunk","created":1762563900,"model":"gemma-4-26b-a4b-nvfp4","choices":[{"index":0,"delta":{"content":" last Saturday,"},"logprobs":null,"finish_reason":null}],"usage":{"prompt_tokens":21062,"total_tokens":21073,"completion_tokens":11}}
+
+data: {"id":"chatcmpl-9b1f0c2d7e4a4f61a3c5d8e2f0a1b2c3","object":"chat.completion.chunk","created":1762563900,"model":"gemma-4-26b-a4b-nvfp4","choices":[{"index":0,"delta":{"content":" but"},"logprobs":null,"finish_reason":null}],"usage":{"prompt_tokens":21062,"total_tokens":21074,"completion_tokens":12}}
+
+data: {"id":"chatcmpl-9b1f0c2d7e4a4f61a3c5d8e2f0a1b2c3","object":"chat.completion.chunk","created":1762563900,"model":"gemma-4-26b-a4b-nvfp4","choices":[{"index":0,"delta":{"content":" I was"},"logprobs":null,"finish_reason":null}],"usage":{"prompt_tokens":21062,"total_tokens":21075,"completion_tokens":13}}
+
+data: {"id":"chatcmpl-9b1f0c2d7e4a4f61a3c5d8e2f0a1b2c3","object":"chat.completion.chunk","created":1762563900,"model":"gemma-4-26b-a4b-nvfp4","choices":[{"index":0,"delta":{"content":" wrong."},"logprobs":null,"finish_reason":null}],"usage":{"prompt_tokens":21062,"total_tokens":21076,"completion_tokens":14}}
+
+data: {"id":"chatcmpl-9b1f0c2d7e4a4f61a3c5d8e2f0a1b2c3","object":"chat.completion.chunk","created":1762563900,"model":"gemma-4-26b-a4b-nvfp4","choices":[{"index":0,"delta":{"content":""},"logprobs":null,"finish_reason":"stop"}],"usage":{"prompt_tokens":21062,"total_tokens":21099,"completion_tokens":37}}
+
+data: {"id":"chatcmpl-9b1f0c2d7e4a4f61a3c5d8e2f0a1b2c3","object":"chat.completion.chunk","created":1762563900,"model":"gemma-4-26b-a4b-nvfp4","choices":[],"usage":{"prompt_tokens":21062,"total_tokens":21099,"completion_tokens":37,"prompt_tokens_details":{"cached_tokens":0}}}
+
+data: [DONE]
+

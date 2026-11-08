@@ -12,12 +12,33 @@ import time
 import urllib.request
 from pathlib import Path
 
-from live_plan import Docker, compare_candidate, digest, need, recheck
+from live_plan import (
+    RESTART_KEPT,
+    RESTART_NO,
+    Docker,
+    behavior,
+    compare_candidate,
+    compare_successor,
+    digest,
+    need,
+    recheck,
+    recheck_successor,
+)
 
 WATCH_UNIT = 'hexapod-memwatch-qwen38-flash'
 
 
 class Host:
+    #: 395 stage (ii): the container, the port and the startup memory gate are
+    #: the host's, so a successor under its own name and Tier A's live port is
+    #: watched and probed exactly as the d9d10 engine is. The defaults are the
+    #: d9d10 values, byte for byte, so every existing caller is unchanged.
+    def __init__(self, container='qwen38-flash', port=18300, gate_gib=100):
+        self.container = container
+        self.port = int(port)
+        self.gate_gib = gate_gib
+        self.watch_unit = 'hexapod-memwatch-' + container
+
     def command(self, argv, check=True):
         result = subprocess.run(argv, capture_output=True, text=True, timeout=40)
         if check:
@@ -26,12 +47,18 @@ class Host:
 
     def active(self):
         r = self.command(
-            ["systemctl", "--user", "show", WATCH_UNIT, "-p", "ActiveState", "--value"], False
+            ["systemctl", "--user", "show", self.watch_unit, "-p", "ActiveState", "--value"],
+            False,
         )
         return r.returncode == 0 and r.stdout.strip() == 'active'
 
+    def unit_active(self, unit):
+        r = self.command(["systemctl", "--user", "show", unit, "-p", "ActiveState", "--value"],
+                         False)
+        return r.returncode == 0 and r.stdout.strip() == 'active'
+
     def start_watch(self, plan, log):
-        self.command(['systemd-run', '--user', '--unit=' + WATCH_UNIT, '--collect',
+        self.command(['systemd-run', '--user', '--unit=' + self.watch_unit, '--collect',
                       '--service-type=exec', '--expand-environment=no',
                       '--setenv=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin',
                       '--setenv=MEMWATCH_MIN_FREE_GIB=2', '--setenv=MEMWATCH_FREE_GATE_GIB=10',
@@ -39,15 +66,16 @@ class Host:
                       '--setenv=MEMWATCH_ARCHIVE_DIR=' + str(Path(log).parent / 'archive'),
                       '--property=StandardOutput=append:' + str(log),
                       '--property=StandardError=append:' + str(log),
-                      '/bin/bash', plan['memwatch'], 'qwen38-flash', '6', '5'])
+                      '/bin/bash', plan['memwatch'], self.container, '6', '5'])
         need(self.active(), 'memwatch failed its immediate active-state check')
 
     def stop_watch(self):
-        self.command(['systemctl', '--user', 'stop', WATCH_UNIT], False)
+        self.command(['systemctl', '--user', 'stop', self.watch_unit], False)
 
     def models_ready(self):
         try:
-            with urllib.request.urlopen('http://127.0.0.1:18300/v1/models', timeout=5) as response:
+            url = 'http://127.0.0.1:' + str(self.port) + '/v1/models'
+            with urllib.request.urlopen(url, timeout=5) as response:
                 return response.status == 200
         except OSError:
             return False
@@ -63,7 +91,8 @@ class Host:
         }
         print('MemAvailable_kB=' + str(fields['MemAvailable']), flush=True)
         print(Path('/proc/pressure/memory').read_text(), flush=True)
-        need(fields['MemAvailable'] >= 100 * 1024**2, 'below inherited 96GiB+4GiB startup gate')
+        need(fields['MemAvailable'] >= self.gate_gib * 1024**2,
+             'below the ' + str(self.gate_gib) + 'GiB startup gate')
 
     def sleep(self, seconds):
         time.sleep(seconds)
@@ -82,8 +111,12 @@ def loopback(endpoint):
         return False
 
 
-def require_service(cgroup, invocation_id, rollback):
-    unit = 'hexapod-d9d10-rollback.service' if rollback else 'hexapod-d9d10-policy.service'
+SUCCESSOR_UNIT = 'hexapod-successor-policy.service'
+
+
+def require_service(cgroup, invocation_id, rollback, unit=None):
+    if unit is None:
+        unit = 'hexapod-d9d10-rollback.service' if rollback else 'hexapod-d9d10-policy.service'
     components = {part for line in cgroup.splitlines()
                   for part in line.split(':', 2)[-1].split('/')}
     need(unit in components and invocation_id, 'run only under the documented systemd user SERVICE')
@@ -174,6 +207,81 @@ def boot(docker, host, plan, receipt, owner_host, log_dir, ceiling=1200, rollbac
         raise
 
 
+def boot_successor(docker, host, plan, receipt, owner_host, log_dir, ceiling=1200,
+                   baseline_watch='hexapod-memwatch-qwen38-flash'):
+    """395 stage (ii): start a successor candidate UNDER ITS OWN NAME.
+
+    Nothing is renamed: the baseline (`/qwen38-flash`) must be stopped inside
+    the announced window and is left exactly as it is, the way back. The
+    sequence is the d9d10 one -- start with restart `no`, memwatch in
+    boot_actor's own form under the CANDIDATE's name, bounded readiness on the
+    port the plan read from the baseline's argv, loopback listeners, then
+    `unless-stopped` written and read back -- and a failure stops the
+    candidate with restart `no` and leaves both containers in place.
+    """
+    need(plan.get('schema') == 2, 'not a successor plan')
+    need(receipt['plan_sha256'] == digest(plan), 'plan changed after candidate creation')
+    need(host.container == plan['candidate_name'] and host.port == plan['port'],
+         'host adapter is not bound to the plan\'s candidate and port')
+    source, image = recheck_successor(docker, plan, owner_host)
+    need(not source['State']['Running'], 'baseline must be stopped inside the announced window')
+    cid = receipt['candidate_id']
+    candidate = docker.container(cid)
+    compare_successor(candidate, plan, image)
+    need(digest(behavior(candidate)) == receipt['candidate_behavior_sha256'],
+         'candidate changed since create')
+    need(not host.unit_active(baseline_watch), 'stop the baseline memwatch through its unit first')
+    need(not host.active(), 'the candidate memwatch is already running')
+    host.memory_gate()
+    listeners_before = host.listeners()
+    port = ':' + str(plan['port'])
+    need(not any(e.endswith(port) for e in listeners_before), 'API port already occupied')
+    started = False
+    try:
+        started = True
+        docker.call('POST', '/containers/' + cid + '/start')
+        host.start_watch(plan, Path(log_dir) / 'memwatch.log')
+        end = host.clock() + ceiling
+        while host.clock() < end:
+            current = docker.container(cid)
+            need(current['State']['Running'] and current['Name'] == '/' + plan['candidate_name'],
+                 'successor stopped or identity/name changed')
+            need(not docker.container(plan['source_id'])['State']['Running'],
+                 'baseline started during the successor boot')
+            need(host.active(), 'memwatch stopped during the successor boot')
+            if host.models_ready():
+                added = host.listeners() - listeners_before
+                need(all(loopback(e) for e in added), 'boot added a non-loopback TCP listener')
+                docker.call('POST', '/containers/' + cid + '/update',
+                            {'RestartPolicy': dict(RESTART_KEPT)})
+                after = docker.container(cid)
+                compare_successor(after, plan, image, restart=RESTART_KEPT, running=True)
+                need(host.active(), 'memwatch lost after policy update')
+                print('successor ' + plan['candidate_name'] + ': SERVE observed /v1/models 200'
+                      ' on ' + port + '; loopback and unless-stopped readback passed; '
+                      'the start lines, the block and the KV pool still require their own '
+                      'read before the brain is touched.', flush=True)
+                return
+            print('waiting: successor running, memwatch active, restart=no', flush=True)
+            host.sleep(5)
+        raise ValueError('boot ceiling exceeded')
+    except BaseException:
+        if started:
+            try:
+                host.stop_watch()
+            finally:
+                try:
+                    docker.call('POST', '/containers/' + cid + '/update',
+                                {'RestartPolicy': dict(RESTART_NO)})
+                finally:
+                    if docker.container(cid)['State']['Running']:
+                        docker.call('POST', '/containers/' + cid + '/stop?t=30')
+            need(not docker.container(cid)['State']['Running'], 'failed to confirm target stopped')
+            print('FAILED: successor stopped with restart=no; both containers and mounts '
+                  'retained; the baseline was not touched.', flush=True)
+        raise
+
+
 def main():
     def terminate(_signum, _frame):
         raise RuntimeError('supervised actor terminated')
@@ -187,14 +295,28 @@ def main():
         action="store_true",
         help="restore the retained baseline under its own service",
     )
+    parser.add_argument(
+        "--successor",
+        action="store_true",
+        help="start a schema-2 successor candidate under its own name (395 stage ii)",
+    )
     args = parser.parse_args()
     # It must be a detached service, not an interactive shell/scope.
     cgroup = Path('/proc/self/cgroup').read_text()
-    require_service(cgroup, os.environ.get('INVOCATION_ID'), args.rollback)
     plan = json.loads(Path(args.plan).read_text())
     receipt = json.loads(Path(args.receipt).read_text())
     log_dir = Path(args.log_dir)
     need(log_dir.is_absolute() and log_dir.is_dir(), 'existing absolute log directory required')
+    if args.successor:
+        need(not args.rollback, '--successor has no rollback form; the way back is docker start')
+        require_service(cgroup, os.environ.get('INVOCATION_ID'), False, unit=SUCCESSOR_UNIT)
+        #: The gate is the candidate's own cap plus 4 GiB, the d9d10 rule
+        #: (96 GiB cap + 4) applied to the successor's 48 GiB.
+        gate = plan['payload']['HostConfig']['Memory'] // 1024**3 + 4
+        host = Host(plan['candidate_name'], plan['port'], gate)
+        boot_successor(Docker(), host, plan, receipt, socket.gethostname(), log_dir)
+        return
+    require_service(cgroup, os.environ.get('INVOCATION_ID'), args.rollback)
     boot(Docker(), Host(), plan, receipt, socket.gethostname(), log_dir, rollback=args.rollback)
 
 

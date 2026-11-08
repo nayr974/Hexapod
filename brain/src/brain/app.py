@@ -809,7 +809,8 @@ def start_rows(*, config: Any, repo_root: pathlib.Path, lock_path: pathlib.Path,
     a store or an engine.
     """
     engine = probe(config.tier_a_url)
-    lock = lock_tier_a(lock_path)
+    lock = lock_tier_a(lock_path, getattr(config, "tier_a_lock_label",
+                                          MODELS_LOCK_TIER_A_LABEL))
     verdict = compare_lock_to_engine(lock, engine)
     tree = tree_provenance(repo_root)
     ts = _utc_now_iso()
@@ -1060,6 +1061,14 @@ class Config:
     #: Task 10 Part A.3: one synthetic turn on the aligned prefix before
     #: `/health` reports ready. `BRAIN_PREFIX_WARM=0` turns it off.
     engine_container: str | None = None
+    #: 395 stage (ii): WHICH `deploy/models.lock` LABEL IS TIER A'S FILES.
+    #: `BRAIN_TIER_A_LOCK_LABEL`, default `tier-a`. The lock is a file in the
+    #: live tree and changes only by `git pull`; the engine changes in a
+    #: window. A label PIN lets the swap and its way back move the lock with
+    #: one `brain_env_set.py` line each, beside `BRAIN_PREFIX_BLOCK`, instead
+    #: of a commit that a revert would have to undo (the brief: "a revert is
+    #: the way back line, not a patch"). Matched exactly, like the default.
+    tier_a_lock_label: str = MODELS_LOCK_TIER_A_LABEL
     #: 365: where the engine's boot identity is kept once read from its log,
     #: under the brain's state directory. `BRAIN_ENGINE_BOOT_KEPT`.
     engine_boot_kept_path: str | None = None
@@ -1480,6 +1489,8 @@ class Config:
             prefix_block=_int_or_none(get("BRAIN_PREFIX_BLOCK")),
             tier_a_log=get("BRAIN_TIER_A_LOG", DEFAULT_TIER_A_LOG),
             engine_container=get("BRAIN_ENGINE_CONTAINER", "qwen38-flash") or None,
+            tier_a_lock_label=(get("BRAIN_TIER_A_LOCK_LABEL", MODELS_LOCK_TIER_A_LABEL)
+                               or MODELS_LOCK_TIER_A_LABEL),
             engine_boot_kept_path=get("BRAIN_ENGINE_BOOT_KEPT") or None,
             voice_admission=_flag(get("BRAIN_VOICE_ADMISSION"), True),
             prefix_warm=_flag(get("BRAIN_PREFIX_WARM"), True),
@@ -6291,7 +6302,9 @@ class Brain:
             kept = self._engine_kept = KeptBoot(self.config.engine_boot_kept_path)
         boot = await asyncio.to_thread(kept.resolve, boot)
         pin = self.block_size.tokens if self.block_size else self.config.prefix_block
-        lock = lock_tier_a(pathlib.Path(__file__).resolve().parents[3] / MODELS_LOCK_REL)
+        lock = lock_tier_a(pathlib.Path(__file__).resolve().parents[3] / MODELS_LOCK_REL,
+                           getattr(self.config, "tier_a_lock_label",
+                                   MODELS_LOCK_TIER_A_LABEL))
         previous = self.engine_verification
         self.engine_verification = compare_boot(boot, pin, lock)
         # 365: ONE WARNING for one fact. A re-attempt that reaches the same

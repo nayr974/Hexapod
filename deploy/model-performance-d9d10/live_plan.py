@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Owner-local, fail-closed D9/D10 capture and STOPPED candidate creation.
 
+Two kinds of plan: `capture` copies the live engine with a reviewed delta
+(schema 1); `capture-successor` builds a different engine from a reviewed
+successor spec (schema 2, task 395 stage (ii)). Both are created stopped.
+
 No image pulls, extraction, stage writes, engine starts or service operations.
 Uses only the local Docker Unix socket. Unknown env changes are refused,
 never printed. Full Config.Env is neither serialized nor replayed.
@@ -596,6 +600,322 @@ def create_stopped(docker, plan, host):
     return candidate_id
 
 
+# ======================================================= TASK 395 STAGE (ii)
+#
+# **A SUCCESSOR ENGINE IS BUILT FROM ITS REVIEWED SPEC; IT IS NEVER A COPY OF
+# THE SOURCE.** Everything above this line makes a candidate by copying the
+# live container's whole Config/HostConfig and changing a reviewed delta, which
+# is right for re-creating the SAME engine and cannot express a different one:
+# a different image, model, argv, env and mounts is not a delta of the d9d10
+# container, it is another container. Stage (i) of brief 395 found exactly that
+# (`capture`, `create-stopped`, `check-stopped`, nothing that could take a new
+# image). So the successor route below:
+#
+#   * reads the running `/qwen38-flash` ONLY for three things -- that it is the
+#     named baseline on the reviewed d9d10 image, Tier A's `--host`/`--port`
+#     from ITS argv (CLAUDE.md: the port comes from the live argv), and the
+#     pinned memwatch recipe from its stage -- and records its behaviour digest
+#     so the baseline is re-proved unchanged before every later step;
+#   * builds the candidate's Docker create payload from `SUCCESSOR_SPECS`, a
+#     closed table: image digest, argv, the env overrides, two binds, the
+#     memory cap, the log bound, restart `no`;
+#   * gives the candidate ITS OWN NAME. The `qwen38-flash*` containers are the
+#     way back and are never removed, recreated or renamed (brief 395, Ryan's
+#     decisions 152/153), so nothing is renamed and the boot actor starts the
+#     candidate under its own name;
+#   * receipts the files the candidate opens: small ones by sha256, the shards
+#     and other large artefacts by size only (never hashed here, as above).
+#
+# The spec's values are the ones the stage (i) engine SERVED with on gx10-1
+# (`bench/395/gx10-1/a2-dflash5.start.txt`, 2026-11-08T01:00:28Z), with the
+# two bench-only values moved: `--port`/`--host` from the live argv instead of
+# 18395, and `--gpu-memory-utilization` 0.33 instead of the bench's 0.30 (the
+# sizing is in docs/results/395-gemma4-nvfp4a16.md stage (ii) and the window
+# plan: 4.8x concurrency at 262,144 with DFlash against `--max-num-seqs 4`).
+GEMMA4_DIGEST = 'sha256:a0dfdeea1d42d4201c82d9bb44f2f4bb1ac2ef5aea196e9e0d1007a2834d2f70'
+GEMMA4_MODEL = 'nvidia/Gemma-4-26B-A4B-NVFP4'
+GEMMA4_REV = 'a19cfe00be84568a6867111c9a68c9c44fdcffe6'
+DFLASH_MODEL = 'z-lab/gemma-4-26B-A4B-it-DFlash'
+DFLASH_REV = '77d4202772dfe50b2396ec7bac9cfffc7b9e7057'
+GEMMA4_HF = '/home/ryan/bench-archive/395/hf'
+GEMMA4_TEMPLATES = '/home/ryan/bench-archive/395/templates'
+GEMMA4_TEMPLATE = 'gemma4-google-canonical-2026-07-09.jinja'
+#: Google's canonical template, served by `--chat-template` (results 395, item 2).
+GEMMA4_TEMPLATE_SHA = 'ae53464bf3be25802b3a5b37def7fd89667067d7577049b3b2d74c4d8de4c6d4'
+
+
+def _gemma4_argv():
+    spec = json.dumps({'method': 'dflash', 'model': DFLASH_MODEL, 'revision': DFLASH_REV,
+                       'num_speculative_tokens': 5}, separators=(',', ':'))
+    return [GEMMA4_MODEL, '--revision', GEMMA4_REV,
+            '--served-model-name', 'gemma-4-26b-a4b-nvfp4',
+            '--quantization', 'modelopt_fp4',
+            '--enable-prefix-caching', '--enable-chunked-prefill', '--async-scheduling',
+            '--enable-auto-tool-choice', '--tool-call-parser', 'gemma4',
+            '--reasoning-parser', 'gemma4',
+            '--max-model-len', '262144', '--gpu-memory-utilization', '0.33',
+            '--max-num-seqs', '4', '--max-num-batched-tokens', '2560',
+            '--kv-cache-dtype', 'fp8', '--enable-prompt-tokens-details',
+            '--scheduling-policy', 'priority', '--mm-processor-cache-gb', '0',
+            '--load-format', 'safetensors', '--safetensors-load-strategy', 'lazy',
+            '--distributed-executor-backend', 'mp', '--tensor-parallel-size', '1',
+            '--chat-template', '/templates/' + GEMMA4_TEMPLATE,
+            '--speculative-config', spec]
+
+
+def _snap(repo, rev, name):
+    return (GEMMA4_HF + '/hub/models--' + repo.replace('/', '--') + '/snapshots/'
+            + rev + '/' + name)
+
+
+class Successor:
+    """One fresh engine's reviewed shape. Every value is a literal here."""
+
+    def __init__(self, name, *, image, candidate_name, argv, env, binds, memory_bytes,
+                 served_model_name, expected_block, hashed, sized, provenance):
+        self.name = name
+        self.image = image
+        self.candidate_name = candidate_name
+        self.argv = argv
+        self.env = env
+        self.binds = binds
+        self.memory_bytes = memory_bytes
+        self.served_model_name = served_model_name
+        self.expected_block = expected_block
+        self.hashed = hashed
+        self.sized = sized
+        self.provenance = provenance
+
+
+SUCCESSOR_SPECS = {
+    'gemma4': Successor(
+        'gemma4',
+        image=GEMMA4_DIGEST,
+        candidate_name='gemma4-a4b',
+        argv=_gemma4_argv(),
+        #: Loopback for vLLM's internal sockets under host networking
+        #: (checklist item 3; results 58 D8), and the hub offline: the
+        #: revision is pinned on the argv and the snapshot is on the disk.
+        env={'HF_HUB_OFFLINE': '1', 'VLLM_HOST_IP': '127.0.0.1', 'GLOO_SOCKET_IFNAME': 'lo'},
+        binds=[GEMMA4_HF + ':/root/.cache/huggingface',
+               GEMMA4_TEMPLATES + ':/templates:ro'],
+        #: The host-RAM cgroup cap stage (i) served under, both arms, 49 min:
+        #: it charges anon and page cache, not the driver's unified pool (the
+        #: live Qwen reads container=12.5 GiB under 96g with driver=86 GiB).
+        memory_bytes=48 * 1024**3,
+        served_model_name='gemma-4-26b-a4b-nvfp4',
+        #: "kv lcm block sizes 32" on both stage (i) boots; every hit's
+        #: cached_tokens a multiple of 32 (results 395, invariant 1).
+        expected_block=32,
+        hashed={
+            GEMMA4_TEMPLATES + '/' + GEMMA4_TEMPLATE: GEMMA4_TEMPLATE_SHA,
+            _snap(GEMMA4_MODEL, GEMMA4_REV, 'config.json'):
+                '4e379cc809c617a49179a49140f553a2d6a5ec538ed480832b0c54f6ace43d98',
+            _snap(GEMMA4_MODEL, GEMMA4_REV, 'hf_quant_config.json'):
+                'fca2ea21cded31e6cff2c56ee83a162dcd5d3ff292cbf2f6083702e9fc324454',
+            _snap(GEMMA4_MODEL, GEMMA4_REV, 'tokenizer_config.json'):
+                '90c3a3ba5bf53818383a58e1a776cbcacd2a038d4812eaa373e1522f2d06f3df',
+            _snap(GEMMA4_MODEL, GEMMA4_REV, 'generation_config.json'):
+                'd4226bbe3117d2d253ba4609720ba82c6c4ce4627a9a6ae05387c78983ac03de',
+            _snap(GEMMA4_MODEL, GEMMA4_REV, 'processor_config.json'):
+                '32bdf45d2ad4cc29a0822ddd157a182de76644f0419a6228d151495256e9813c',
+            _snap(DFLASH_MODEL, DFLASH_REV, 'config.json'):
+                '713004fd22d3b912f2c9dba03b37349594804110d74427b2062dab25a8a4ba24',
+        },
+        sized={
+            _snap(GEMMA4_MODEL, GEMMA4_REV, 'model-00001-of-00002.safetensors'): 10001865236,
+            _snap(GEMMA4_MODEL, GEMMA4_REV, 'model-00002-of-00002.safetensors'): 8786620352,
+            _snap(GEMMA4_MODEL, GEMMA4_REV, 'model.safetensors.index.json'): 4977046,
+            _snap(GEMMA4_MODEL, GEMMA4_REV, 'tokenizer.json'): 32169626,
+            _snap(DFLASH_MODEL, DFLASH_REV, 'model.safetensors'): 859384328,
+        },
+        provenance='brief 395 stage (i) arm B on gx10-1, 2026-11-08 (results 6afaa7d6)',
+    ),
+}
+
+#: The fields of a successor candidate that are ASSERTED, by name, on top of
+#: the whole-behaviour digest its receipt carries.
+GPU_ALL = [{'Driver': '', 'Count': -1, 'DeviceIDs': None,
+            'Capabilities': [['gpu']], 'Options': {}}]
+RESTART_NO = {'Name': 'no', 'MaximumRetryCount': 0}
+RESTART_KEPT = {'Name': 'unless-stopped', 'MaximumRetryCount': 0}
+
+
+def successor_spec(name):
+    spec = SUCCESSOR_SPECS.get(name)
+    need(spec is not None, 'no reviewed successor spec named ' + str(name))
+    return spec
+
+
+def _argv_value(args, name):
+    return args[flag(args, name)]
+
+
+def make_successor_plan(source, image, expected_image, host, spec_name):
+    """The successor's plan. Reads the baseline; copies none of it."""
+    spec = successor_spec(spec_name)
+    need(source['Name'] == '/qwen38-flash' and source['State']['Running'],
+         'capture requires the running named baseline')
+    need(source['Image'] == D9D10_DIGEST, 'baseline is not the reviewed d9d10 engine')
+    need(expected_image == spec.image == image['Id'], 'image identity mismatch')
+    need(image['Config'].get('Entrypoint') == ['vllm', 'serve'], 'successor entrypoint drift')
+    base = source['Config']['Cmd']
+    host_ip, port = _argv_value(base, '--host'), _argv_value(base, '--port')
+    need(host_ip == '127.0.0.1' and port.isdigit(), 'baseline Tier A bind is not loopback')
+    argv = list(spec.argv) + ['--host', host_ip, '--port', port]
+    need(not any(a.startswith('--') and '=' in a for a in argv), 'successor argv form drift')
+    base_env = env_map(image['Config'].get('Env'))
+    need(not any(k.endswith(('TOKEN', 'API_KEY', 'SECRET')) for k in spec.env),
+         'credential environment unsupported')
+    overrides = [k + '=' + v for k, v in spec.env.items() if base_env.get(k) != v]
+    stage = None
+    for mount in source['Mounts']:
+        if mount['Destination'].startswith(PKG):
+            p = Path(mount['Source'])
+            need(p.is_relative_to(ROOT) and 'files' in p.parts, 'module outside persistent stage')
+            current = Path(*p.parts[:p.parts.index('files')])
+            need(stage is None or stage == current, 'modules use multiple stages')
+            stage = current
+    need(stage is not None, 'baseline carries no runtime stage for the memwatch recipe')
+    payload = {
+        'Image': expected_image,
+        'Entrypoint': ['vllm', 'serve'],
+        'Cmd': argv,
+        'Env': overrides,
+        'HostConfig': {
+            'NetworkMode': 'host', 'IpcMode': 'host',
+            'Binds': list(spec.binds),
+            'DeviceRequests': copy.deepcopy(GPU_ALL),
+            'Memory': spec.memory_bytes, 'MemorySwap': spec.memory_bytes,
+            'RestartPolicy': dict(RESTART_NO),
+            'LogConfig': copy.deepcopy(LOG_CONFIG),
+        },
+    }
+    return {'schema': 2, 'kind': 'successor', 'spec': spec.name, 'owner_host': host,
+            'source_id': source['Id'], 'source_name': source['Name'],
+            'source_behavior_sha256': digest(behavior(source)),
+            'image_id': expected_image, 'image_config_sha256': digest(image['Config']),
+            'stage': str(stage), 'memwatch': str(stage / 'files/memwatch.sh'),
+            'candidate_name': spec.candidate_name, 'port': int(port), 'host_ip': host_ip,
+            'served_model_name': spec.served_model_name,
+            'payload': payload, 'expected_block': spec.expected_block,
+            'note': 'owner-local successor capture; the baseline is read, never copied'}
+
+
+def _mount_set(mounts):
+    return sorted((m['Type'], m['Source'], m['Destination'], bool(m['RW'])) for m in mounts)
+
+
+def _binds_as_mounts(binds):
+    out = []
+    for bind in binds:
+        parts = bind.split(':')
+        out.append(('bind', parts[0], parts[1], not (len(parts) > 2 and parts[2] == 'ro')))
+    return sorted(out)
+
+
+def compare_successor(candidate, plan, image, *, restart=RESTART_NO, running=False):
+    """Every reviewed field of a successor candidate, asserted by name."""
+    need(plan.get('schema') == 2 and plan.get('kind') == 'successor', 'not a successor plan')
+    payload = plan['payload']
+    config, hc = candidate['Config'], candidate['HostConfig']
+    need(candidate['Name'] == '/' + plan['candidate_name'], 'candidate name drift')
+    need(candidate['Image'] == plan['image_id'], 'candidate image drift')
+    need(config.get('Entrypoint') == payload['Entrypoint'], 'candidate entrypoint drift')
+    need(config.get('Cmd') == payload['Cmd'], 'candidate argv drift')
+    need(candidate['Path'] == 'vllm' and candidate['Args'] == ['serve'] + payload['Cmd'],
+         'candidate effective command differs')
+    want_env = env_map(image['Config'].get('Env'))
+    want_env.update(env_map(payload['Env']))
+    need(env_map(config.get('Env')) == want_env, 'candidate environment drift; values withheld')
+    need(hc.get('NetworkMode') == 'host' and hc.get('IpcMode') == 'host', 'network/IPC drift')
+    need(not hc.get('Privileged') and not hc.get('AutoRemove'), 'unsafe container lifecycle')
+    need(not hc.get('PortBindings') and not hc.get('PublishAllPorts'), 'port publishing drift')
+    need(not hc.get('CapAdd') and not hc.get('VolumesFrom'), 'unreviewed host side effects')
+    need(hc.get('Memory') == hc.get('MemorySwap') == payload['HostConfig']['Memory'],
+         'memory budget drift')
+    need(hc.get('DeviceRequests') == GPU_ALL, 'GPU request drift')
+    need(hc.get('LogConfig') == LOG_CONFIG, 'log bound drift')
+    need(hc.get('RestartPolicy') == restart, 'restart policy is not ' + restart['Name'])
+    need(_mount_set(candidate['Mounts']) == _binds_as_mounts(payload['HostConfig']['Binds']),
+         'unreviewed mount set')
+    need(bool(candidate['State']['Running']) == running,
+         'candidate must be ' + ('running' if running else 'stopped'))
+
+
+def successor_receipts(plan):
+    spec = successor_spec(plan['spec'])
+    receipts = {}
+    paths = dict(spec.hashed)
+    paths[plan['memwatch']] = MEMWATCH_SHA
+    for name, want in sorted(paths.items()):
+        p = Path(name)
+        need(not any(x.is_symlink() for x in (p, *p.parents)), 'symlinked runtime file refused')
+        st = p.stat()
+        need(stat.S_ISREG(st.st_mode) and 0 < st.st_size <= 1_000_000,
+             'runtime file must be small and regular (size checked before read)')
+        sha = hashlib.sha256(p.read_bytes()).hexdigest()
+        need(sha == want, 'runtime file differs from its reviewed hash: ' + p.name)
+        receipts[name] = [st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, sha]
+    for name, size in sorted(spec.sized.items()):
+        p = Path(name)
+        need(not any(x.is_symlink() for x in (p, *p.parents)), 'symlinked runtime file refused')
+        st = p.stat()
+        need(stat.S_ISREG(st.st_mode) and st.st_size == size,
+             'model artefact missing or size mismatch: ' + p.name)
+        receipts[name] = [st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns,
+                          'STAT_ONLY_NOT_REHASHED']
+    return receipts
+
+
+def capture_successor(docker, expected_image, host, spec_name):
+    source = docker.container('qwen38-flash')
+    image = docker.image(expected_image)
+    plan = make_successor_plan(source, image, expected_image, host, spec_name)
+    plan['files'] = successor_receipts(plan)
+    plan['captured_utc'] = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
+    return plan
+
+
+def recheck_successor(docker, plan, host):
+    """The baseline unchanged since capture (running or stopped), the image and
+    the files unchanged. Returns (source, image)."""
+    need(plan['owner_host'] == host, 'plan belongs to another host')
+    source = docker.container(plan['source_id'])
+    need(source['Name'] == plan['source_name'], 'baseline renamed since capture')
+    need(digest(behavior(source)) == plan['source_behavior_sha256'],
+         'baseline config changed since capture')
+    image = docker.image(plan['image_id'])
+    need(digest(image['Config']) == plan['image_config_sha256'], 'image metadata changed')
+    need(successor_receipts(plan) == plan['files'], 'runtime file changed since capture')
+    return source, image
+
+
+def create_successor(docker, plan, host):
+    _, image = recheck_successor(docker, plan, host)
+    candidate_id = docker.call(
+        'POST', '/containers/create?name=' + plan['candidate_name'], plan['payload'])['Id']
+    try:
+        candidate = docker.container(candidate_id)
+        compare_successor(candidate, plan, image)
+        recheck_successor(docker, plan, host)
+    except Exception:
+        # Only our newly-created, stopped candidate; never the baseline.
+        docker.call('DELETE', '/containers/' + candidate_id)
+        raise
+    return candidate_id, digest(behavior(candidate))
+
+
+def check_successor(docker, plan, receipt, host):
+    need(receipt['plan_sha256'] == digest(plan), 'plan changed after create')
+    _, image = recheck_successor(docker, plan, host)
+    candidate = docker.container(receipt['candidate_id'])
+    compare_successor(candidate, plan, image)
+    need(digest(behavior(candidate)) == receipt['candidate_behavior_sha256'],
+         'candidate changed since create')
+    return candidate
+
+
 def captured_line(plan):
     """What `capture` prints: the source, and the log bound the plan carries (371)."""
     log = plan['payload']['HostConfig']['LogConfig']
@@ -623,12 +943,37 @@ def main():
     check = sub.add_parser('check-stopped')
     check.add_argument('--plan', required=True)
     check.add_argument('--receipt', required=True)
+    #: 395 stage (ii): the successor's capture. `create-stopped` and
+    #: `check-stopped` read the plan's `schema` and take the matching route, so
+    #: there is one create and one check verb for both kinds of plan.
+    succ = sub.add_parser('capture-successor')
+    succ.add_argument('--spec', required=True, choices=sorted(SUCCESSOR_SPECS))
+    succ.add_argument('--expected-image', required=True)
+    succ.add_argument('--out', required=True)
     args = parser.parse_args()
     docker, host = Docker(), socket.gethostname()
     if args.action == 'capture':
         plan = capture(docker, args.expected_image, host)
         write_private(args.out, plan)
         print(captured_line(plan))
+    elif args.action == 'capture-successor':
+        plan = capture_successor(docker, args.expected_image, host, args.spec)
+        write_private(args.out, plan)
+        print('Captured successor plan ' + plan['spec'] + ' -> candidate '
+              + plan['candidate_name'] + ' on ' + plan['host_ip'] + ':' + str(plan['port'])
+              + '; baseline ' + plan['source_id'][:12] + ' read, not copied; no stage writes.')
+    elif json.loads(Path(args.plan).read_text()).get('schema') == 2:
+        plan = json.loads(Path(args.plan).read_text())
+        if args.action == 'create-stopped':
+            need(not Path(args.receipt).exists(), 'receipt exists; refusing another candidate')
+            cid, behaviour = create_successor(docker, plan, host)
+            write_private(args.receipt, {'candidate_id': cid, 'plan_sha256': digest(plan),
+                                         'candidate_behavior_sha256': behaviour})
+            print('Stopped successor candidate verified: ' + cid + '; no engine started.')
+        else:
+            receipt = json.loads(Path(args.receipt).read_text())
+            check_successor(docker, plan, receipt, host)
+            print('Stopped successor candidate, baseline and receipted files verified.')
     else:
         plan = json.loads(Path(args.plan).read_text())
         if args.action == 'create-stopped':

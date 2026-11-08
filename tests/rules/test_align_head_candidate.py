@@ -59,6 +59,12 @@ RETIRED_TOKENS = 34
 #: BRIEF 384: planning's sentence, verbatim, in the unchanged frame. 34 does
 #: not fit it; 33 is the nearest, one filler word more and never a boundary.
 HEAD_TOKENS = 33
+#: 395 stage (ii): a tokenizer that is not Qwen's counts its own numbers.
+#: Gemma 4 (nvidia/Gemma-4-26B-A4B-NVFP4 @ a19cfe00, tokenizer.json
+#: cc8d3a0c, identical to Google's): 34 and 34, counted on gx10-2
+#: 2026-11-08. Its block is 32, so the header costs more than a block and
+#: the skip it forces is structural (`align.PrefixAligner.align`).
+TOKENS_BY_REPO = {"nvidia/Gemma-4-26B-A4B-NVFP4": (34, 34)}
 PLANNING_SENTENCE = ("The lines above are the conversation so far, both sides, in "
                      "order; the sealed part ends here and the newest lines follow.")
 
@@ -79,9 +85,10 @@ def test_the_header_holds_its_token_length(repo):
     path = str(resolved)
     old = _count(path, RETIRED_HEAD)
     new = _count(path, align.ALIGN_HEAD)
-    assert old == RETIRED_TOKENS
-    assert new == HEAD_TOKENS, (
-        f"the header is {new} tokens, not {HEAD_TOKENS}; it sits inside every "
+    want_old, want_new = TOKENS_BY_REPO.get(repo, (RETIRED_TOKENS, HEAD_TOKENS))
+    assert old == want_old
+    assert new == want_new, (
+        f"the header is {new} tokens, not {want_new}; it sits inside every "
         f"filler run and its length is what the filler makes up for")
 
 

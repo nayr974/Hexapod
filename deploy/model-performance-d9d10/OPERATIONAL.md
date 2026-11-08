@@ -423,3 +423,43 @@ against a new one and refuse it for the wrong reason, which is the behaviour
 this change exists to end.
 
 `check_live.py` is untouched; the `immutable-*` files remain the d9d10 record.
+
+## 2026-11-08: a successor built from its spec, under its own name (task 395 stage ii)
+
+`capture` can only re-create the SAME engine: it copies the live container's
+whole Config/HostConfig and changes a reviewed delta. A different image, model,
+argv, env and mount set is not a delta of that container, which is what stage
+(i) of brief 395 found. `live_plan.py capture-successor --spec gemma4` builds
+the candidate from `SUCCESSOR_SPECS['gemma4']` instead (schema 2): it READS the
+running `/qwen38-flash` for its identity, its `--host`/`--port` and the pinned
+memwatch recipe, copies nothing of it, and records its behaviour digest so the
+baseline is re-proved unchanged at every later step. `create-stopped` and
+`check-stopped` dispatch on the plan's schema; the receipt adds the
+candidate's own behaviour digest. `boot_actor.py --successor` runs under
+`hexapod-successor-policy.service` and starts the candidate **under its own
+name** (`gemma4-a4b`) with the baseline stopped and **never renamed**: the
+`qwen38-flash*` containers are the way back and are not touched. Its memwatch
+is boot_actor's own form under the candidate's name
+(`hexapod-memwatch-gemma4-a4b`, `6 5`, 2/10/30); readiness is read on the port
+the plan took from the baseline's argv; `unless-stopped` is written and read
+back after `/v1/models` 200; any failure stops the candidate with restart `no`.
+
+```sh
+python3 "$tool/live_plan.py" capture-successor --spec gemma4 \
+  --expected-image sha256:a0dfdeea1d42d4201c82d9bb44f2f4bb1ac2ef5aea196e9e0d1007a2834d2f70 \
+  --out "$record/plan.json"
+python3 "$tool/live_plan.py" create-stopped --plan "$record/plan.json" --receipt "$record/candidate.json"
+python3 "$tool/live_plan.py" check-stopped --plan "$record/plan.json" --receipt "$record/candidate.json"
+# inside the window, after the restore guard is armed and qwen38-flash stopped:
+systemd-run --user --unit=hexapod-successor-policy --collect \
+  --service-type=exec --expand-environment=no \
+  --property=RuntimeMaxSec=1500s --property=TimeoutStopSec=45s --property=MemoryMax=256M \
+  --property=StandardOutput=append:"$record/policy.log" \
+  --property=StandardError=append:"$record/policy.log" \
+  /usr/bin/python3 "$tool/boot_actor.py" --successor \
+  --plan "$record/plan.json" --receipt "$record/candidate.json" --log-dir "$record"
+```
+
+The way back is not this tool: it is `docker start qwen38-flash` with the
+successor stopped by name, which `bench/395/scripts/restore-stage2.sh` does
+as the window's guard. Tests: `tests/rules/test_395_the_successor_is_built_from_its_spec.py`.

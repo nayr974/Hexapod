@@ -132,8 +132,28 @@ def window_lines(text: str, begin: datetime.datetime,
     return "\n".join(keep)
 
 
+#: 395 stage (ii): THE BLOCK LINE IS THE ENGINE'S, AND A HYBRID-ATTENTION
+#: ENGINE AND A SLIDING-WINDOW ONE PRINT DIFFERENT ONES. The mamba hybrid
+#: (Qwen3.8-Flash-Next) prints `Setting attention block size to 1600 tokens`;
+#: Gemma 4 on stock vLLM 0.33.0 prints NO such line -- its KV groups are 16 and
+#: 32 and the cache hits in their least common multiple, which it states as
+#: `kv lcm block sizes 32` (`kv_cache_utils.py:866`, both stage (i) boots,
+#: `bench/395/gx10-1/a1-none.engine.log:74`; every hit's `cached_tokens` a
+#: multiple of 32, results 395 invariant 1). Without the second form the boot
+#: of the new engine reads `unavailable` for ever and `block_agrees` -- the one
+#: startup check of `BRAIN_PREFIX_BLOCK` against the engine -- never runs.
+#: The attention line WINS when both are present: it is the one that has been
+#: proved on the hybrid, where the lcm line is not the cache's granularity.
+BLOCK_LINE_RES = (re.compile(r'Setting attention block size to (\d+) tokens'),
+                  re.compile(r'kv lcm block sizes (\d+)\b'))
+
+
 def parse_boot(text: str) -> dict[str, Any]:
-    blocks = re.findall(r'Setting attention block size to (\d+) tokens', text)
+    blocks: list[str] = []
+    for pattern in BLOCK_LINE_RES:
+        blocks = pattern.findall(text)
+        if blocks:
+            break
     models = re.findall(r"model=['\"]([^'\"]*/models--([^/'\"]+)/snapshots/([^/'\"]+))", text)
     if not blocks or not models or 'Application startup complete' not in text:
         raise ValueError('boot log lacks SERVE, attention block, or resolved snapshot')

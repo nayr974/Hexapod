@@ -720,8 +720,22 @@ class PrefixAligner:
         slack = max(0, count - c0 - overhead - 1)
         note = (f"{c0} -> {count} tokens, {words} filler words, "
                 f"{used + 1} token counts, block {n}, skipped {skipped}, slack {slack}")
+        #: 395 stage (ii): A SKIP THE HEADER ALONE FORCES IS NOT A TRIM TO
+        #: MAKE. Invariant 14's warning is for `block > ALIGN_HEAD`, where a
+        #: base inside the header's window below a boundary pays one whole
+        #: block it could have avoided by trimming (34 tokens in 1,600 on the
+        #: Qwen engine). When the header costs a block or more -- Gemma 4's
+        #: 32-token block against a ~33-token header -- EVERY base not already
+        #: on a boundary skips, the trim it names cannot exist in general, and
+        #: the cost is under two blocks of 32 tokens. Under per_turn that is
+        #: every seal, so the WARNING would be every turn and would swamp the
+        #: restart step's first-minute WARNING count. Logged at INFO, with the
+        #: same numbers, and named as structural.
+        structural = overhead + 1 >= n
+        if structural and skipped > 0:
+            note += f" (structural: ALIGN_HEAD {overhead} >= block {n} - 1)"
         self.log.info("prefix alignment: %s", note)
-        if skipped > 0:
+        if skipped > 0 and not structural:
             # The whole point of the patch. `trim` is the actionable number:
             # cut that many tokens from the stable prefix and the base falls to
             # `reachable - overhead - 1`, which is the largest base that still

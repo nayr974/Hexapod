@@ -645,22 +645,36 @@ def test_a_skipped_boundary_is_loud_and_says_what_to_trim(caplog):
     7,727 - head (26 stub words since brief 384) = 7,701, and
     `sealed_total(7701, 8)` is 7,728.
     """
-    base, block, _ = FAILING_SHAPE
+    #: 395 stage (ii): THE WARNING IS INVARIANT 14'S, block > ALIGN_HEAD, so it
+    #: is driven at the box's own 1,600 here. `FAILING_SHAPE`'s block 8 sits
+    #: under the stub's 26-token head -- the artefact regime invariant 14 names,
+    #: and the one Gemma 4's 32-token block is really in -- where every base off
+    #: a boundary skips and the aligner now says so at INFO, marked structural.
+    base, block = 1599, 1600
     with caplog.at_level(logging.INFO, logger="brain.context.align"):
         aligned = align_at(base, block)
 
     warnings = [m for lvl, m in alignment_lines(caplog) if lvl >= logging.WARNING]
     assert len(warnings) == 1, alignment_lines(caplog)
     line = warnings[0]
-    assert "SKIPPED 4 whole 8-token block(s)" in line, line
-    assert "the base counts 7727" in line, line
-    assert "only 1 token(s) under the 7728 boundary" in line, line
+    assert "SKIPPED 1 whole 1600-token block(s)" in line, line
+    assert "the base counts 1599" in line, line
+    assert "only 1 token(s) under the 1600 boundary" in line, line
     assert f"ALIGN_HEAD costs {STUB_ALIGN_HEAD_TOKENS} tokens" in line, line
     assert f"go to {aligned.tokens_after} instead" in line, line
     assert f"TRIM {STUB_ALIGN_HEAD_TOKENS} token(s)" in line, line
-    assert "stop paying 32 cached prefix tokens on every turn" in line, line
+    assert "stop paying 1600 cached prefix tokens on every turn" in line, line
     # and the trim is not a slogan: it lands on the lower boundary
-    assert sealed_total(base - STUB_ALIGN_HEAD_TOKENS, block) == 7728
+    assert sealed_total(base - STUB_ALIGN_HEAD_TOKENS, block) == 1600
+
+    # the structural regime: the same skip, at INFO, named as structural
+    caplog.clear()
+    fbase, fblock, _ = FAILING_SHAPE
+    with caplog.at_level(logging.INFO, logger="brain.context.align"):
+        align_at(fbase, fblock)
+    lines = alignment_lines(caplog)
+    assert [m for lvl, m in lines if lvl >= logging.WARNING] == [], lines
+    assert any("skipped 4" in m and "structural" in m for _, m in lines), lines
 
     # ... and it is SILENT on a clean landing. A guard that cannot be silent
     # is a guard nobody will read twice.
