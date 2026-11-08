@@ -46,6 +46,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from mind.agenda import STATE as AGENDA_STATE_KEY
+from mind.people import is_stranger_key
 
 from ..room_sight import ROOM_FRESH_S, Sight, room_sight
 from ..row_keys import (
@@ -1505,8 +1506,14 @@ def render_known_people(people: Mapping[str, Any] | None, *,
     """
     if not isinstance(people, Mapping) or not people:
         return ""
+    #: BRIEF 402 (3): THE BACKSTOP. A record keyed by a stranger's handle, or
+    #: displaying one, is not a person the robot knows (Ryan, 2026-11-08: "I don't
+    #: think we should include 'anon cda8c2'"). The nightly no longer mints them
+    #: and retires the ones it did; this refusal is for a store that has not had
+    #: that nightly yet, so a hash never reaches the prelude.
     records = [(str(slug), rec) for slug, rec in people.items()
-               if isinstance(rec, Mapping)]
+               if isinstance(rec, Mapping)
+               and not is_stranger_key(slug) and not is_stranger_key(rec.get("display"))]
     if not records:
         return ""
     records.sort(key=_known_people_key, reverse=True)

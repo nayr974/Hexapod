@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import datetime as _dt
 import logging
+import re
 import statistics
 from collections.abc import Mapping, Sequence
 from datetime import date as _date
@@ -577,17 +578,90 @@ def roster_key_for(store: StoreLike, name: Any, *,
     return None, "no_roster_key" if not keys else "ambiguous_roster_key"
 
 
+#: BRIEF 402: THE GATE IS AN IDENTITY. Ryan, 2026-11-08 (decision 154): "I don't
+#: think we should include 'anon cda8c2' and similar unregistered users as people
+#: it knows". `enrolled` admitted EVERY person row by `slug(label or key)`, so a
+#: stranger's nameless `anon:cda8c2` row passed as the name `anon cda8c2`, and the
+#: nightly minted ten such records on gx10-1 (2026-09-12 and 09-14). A person the
+#: robot knows is one it was given a name for: an `id:<name>` row, the face
+#: enrolment. Its name is the row's `label` -- the spelling the household gave;
+#: the key's suffix is not the mapping (task 137 E1.1, above).
+IDENTITY_KEY_PREFIX = "id:"
+ANON_KEY_PREFIX = "anon:"
+#: The slugged forms a stranger's key takes once it has been through `slug`
+#: (`anon:cda8c2` -> `anon cda8c2`; `anon-cda8c2` likewise). Perception mints a
+#: pid as `secrets.token_hex(3)` (`perception/persons.py`), six hex digits.
+_STRANGER_SLUG = re.compile(r"(?:anon|tr) [0-9a-f]{4,}")
+#: The live roster held 1,312 person rows, 1,220 of them `anon:`, against a read
+#: of 500 in rowid order: `id:Siddhang` (created 2026-10-19) was past the cut. The
+#: gate reads the identity rows by key, so the strangers cannot crowd them out.
+ENROLLED_READ_LIMIT = 500
+
+
+def is_stranger_key(value: Any) -> bool:
+    """True for an `anon:` or `tr:` roster key, or the slug one leaves behind.
+
+    The ONE predicate for "this is a handle, not a name": the gate, `note`, the
+    nightly's tombstone pass and the prelude's renderer all ask it.
+    """
+    text = str(value or "").strip()
+    if not text:
+        return False
+    if text.lower().startswith((ANON_KEY_PREFIX, TRACK_KEY_PREFIX)):
+        return True
+    return bool(_STRANGER_SLUG.fullmatch(slug(text)))
+
+
 def enrolled(store: StoreLike, state: Mapping[str, Any]) -> set[str]:
-    """s7's enrollment gate: the identity keys, minus the tombstones."""
+    """s7's enrollment gate: the NAMED identities' slugs, minus the tombstones.
+
+    Only an `id:<name>` row with a label enrols (brief 402); an `anon:` or `tr:`
+    row never does, whatever it is labelled.
+    """
     known: set[str] = set()
     try:
-        for row in store.query("entities", where={"kind": "person"}, limit=500):
-            key = slug(row.get("label") or row.get("key"))
-            if key:
-                known.add(key)
+        rows = store.query("entities",
+                           where={"kind": "person",
+                                  "key": {"like": IDENTITY_KEY_PREFIX + "%"}},
+                           limit=ENROLLED_READ_LIMIT)
     except Exception:  # noqa: BLE001
-        pass
+        rows = []
+    for row in rows:
+        key = str(row.get("key") or "")
+        if not key.startswith(IDENTITY_KEY_PREFIX):
+            continue
+        name = slug(row.get("label"))
+        if name and not is_stranger_key(name):
+            known.add(name)
     return known - {slug(n) for n in (state.get("forgotten") or ())}
+
+
+def tombstone_strangers(store: StoreLike, state: dict[str, Any]) -> list[str]:
+    """BRIEF 402 (2): retire every record minted for a stranger's key.
+
+    NOT A DELETE: the record leaves `people` for the `forgotten` list (the
+    tombstone this module already has) and its whole body rides on one `people`
+    ledger row, `event: tombstone`, so nothing it held is lost. Idempotent: a
+    second pass finds nothing and writes nothing. Mutates `state`; returns the
+    keys retired, sorted.
+    """
+    people = dict(state.get("people") or {})
+    retired: list[str] = []
+    for key in sorted(people):
+        record = people[key]
+        display = record.get("display") if isinstance(record, Mapping) else None
+        if not (is_stranger_key(key) or is_stranger_key(display)):
+            continue
+        people.pop(key)
+        retired.append(key)
+        append_ledger(store, LEDGER_SOURCE, {
+            "event": "tombstone", "person": key, "why": "not_an_identity",
+            "record": dict(record) if isinstance(record, Mapping) else record,
+        }, writer=WRITER)
+    if retired:
+        state["people"] = people
+        state["forgotten"] = sorted({*(state.get("forgotten") or ()), *retired})
+    return retired
 
 
 # ------------------------------------------------------------ familiarity
@@ -810,10 +884,17 @@ def note(store: StoreLike, name: str, text: str, *, date: str, warmth: float = 0
     Lifts a tombstone, as the rules' three explicit acts do
     (`people.py:188-205,639-653`).
     """
-    state = load(store)
     key = slug(name)
     if not key:
         return False
+    if is_stranger_key(name) or is_stranger_key(key):
+        #: BRIEF 402: a note about a stranger's handle mints nothing and lifts no
+        #: tombstone; the row says so, so the refusal is countable.
+        append_ledger(store, LEDGER_SOURCE,
+                      {"event": "note", "person": key, "date": date,
+                       "minted": False, "why": "not_an_identity"}, writer=WRITER)
+        return False
+    state = load(store)
     state["forgotten"] = [n for n in (state.get("forgotten") or ()) if slug(n) != key]
     people = dict(state.get("people") or {})
     record = dict(people.get(key) or new_record(name, date=date))
@@ -983,6 +1064,7 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     d = Digest.of(store, digest, target_date)
     state = load(store)
     archive = load_archive(store)
+    tombstoned_now = tombstone_strangers(store, state)
     people = dict(state.get("people") or {})
     known = enrolled(store, state)
     seen = seen_on(store, target_date, tz=tz) | seen_live_on(state, target_date)
@@ -1054,10 +1136,11 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     append_ledger(store, LEDGER_SOURCE, {
         "event": "nightly", "date": day, "people": len(people),
         "seen": sorted(seen), "curated": curated, "seeds": seeds,
-        "people_run": healthy,
+        "people_run": healthy, "tombstoned": tombstoned_now,
     }, writer=WRITER)
     return {"ok": True, "date": day, "people": len(people), "seen": sorted(seen),
-            "curated": curated, "seeds": seeds, "people_run": healthy, "gap": gap}
+            "curated": curated, "seeds": seeds, "people_run": healthy, "gap": gap,
+            "tombstoned": tombstoned_now}
 
 
 def _taste_words(store: StoreLike) -> list[str]:
@@ -1121,6 +1204,7 @@ __all__ = [
     "enrolled",
     "familiarity_step",
     "forget",
+    "is_stranger_key",
     "load",
     "new_record",
     "nightly",
@@ -1132,5 +1216,6 @@ __all__ = [
     "seen_on",
     "show",
     "status_for",
+    "tombstone_strangers",
     "warmth_step",
 ]
