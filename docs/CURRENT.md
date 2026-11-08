@@ -906,6 +906,15 @@ while the name-ask was refused "1 in frame, 1 identified" (it was Ryan); each ch
 doze preoccupation po-1a1b75db432 ("I'm stuck in a loop of my own..."); the reflection format
 is mixed ([EMOTION:thinking] against bare FEEL/NOTE/REFLECT/THOUGHT). Briefs 413 (brain, now)
 and 414 (perception, after 399). Order after 408: 409, 410, 411, 412, 413, 399, 414, 398, 401.
+LANDED (2026-11-08 12:37Z) 408: a6842ec3 (LIGHT, on 058b5f42), published 12:33:20Z. One seal 17416 -> 17504,
+23 tools; warm uncached 12; boot W1 E0. The sweep ran once at 12:34:22Z: rows 6, wrote 2
+(description retracts 5020309, 5068594), 3 questions retired (mouse, microphone, travel mug),
+nothing deleted; `refused_description` 0. One template: "<name> was <doing> for the first time
+I've seen. What was that about?" NARROWINGS ACCEPTED: the classifier refuses any doing whose
+subject is a person noun phrase even with a verb (both live rows had one; the health count
+shows if it over-refuses); the mug, mouse and mic doings were real and stay retired, no brief;
+a finite-verb doing would read "was sits" (to the next seen_activity brief); the count is on
+both `/health.mind.seen_activity` and `.activity.today`. Next: 409.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1322,7 +1331,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 408 (an activity question is about the doing; BUILDING) -> 409 (a held briefing keeps its fresh row) -> 410 (the nightly receipt tests stub the work) -> 411 (the daily note's lines) -> 412 (On my mind changes only when the mind does) -> 413 (an arrival the frame does not bear) -> 399 (the engine's name from the pin) -> 414 (no new anon id for an identified face) -> 398 (an inner directive is never spoken) -> 401 (the registry prints its inventory) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 409 (a held briefing keeps its fresh row; BUILDING) -> 410 (the nightly receipt tests stub the work) -> 411 (the daily note's lines) -> 412 (On my mind changes only when the mind does) -> 413 (an arrival the frame does not bear) -> 399 (the engine's name from the pin) -> 414 (no new anon id for an identified face) -> 398 (an inner directive is never spoken) -> 401 (the registry prints its inventory) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1343,36 +1352,33 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-1. 408 (BUILDING): an activity question is about the doing, and a description of a person is
-   not an activity (404's finding: the live curiosity "Ryan was seen a shirtless man with a
-   beard ... for the first time. What is it, and what is it for?" is in the prompt now).
-2. 409, after 408: a held briefing keeps its fresh row (407's cause of 22 vs 23 tools: at 07:20Z
+1. 409 (BUILDING): a held briefing keeps its fresh row (407's cause of 22 vs 23 tools: at 07:20Z
    briefing_summarize was held because the robot was speaking and overwrote the fresh summary
    with no_news/held; the family withdrew, a realign followed, about 3 h without briefing_read).
-3. 410, after 409: the nightly receipt tests stub the work (two tests in
+2. 410, after 409: the nightly receipt tests stub the work (two tests in
    tests/test_nightly_receipt.py run the real five-gate nightly when a worktree has its own
    .venv, and the suite hangs).
-4. 411, after 410: the daily note's lines (the first note, 11-07: the Mood line repeats "the
+3. 411, after 410: the daily note's lines (the first note, 11-07: the Mood line repeats "the
    room's quiet now" five times, Objects lists glasses six times, Speech is labelled with the
    session id "reachy:" not a person, counts say news=3 with no News line).
-5. 412, after 411: the "On my mind" text changes only when the mind does (10 reseals in 3.5 h,
+4. 412, after 411: the "On my mind" text changes only when the mind does (10 reseals in 3.5 h,
    every one found the text changed; a diff logged once per reseal, no clock or age words in
    the section).
-6. 413, after 412 (brain side, LIGHT): an arrival that the frame does not bear is not thought
+5. 413, after 412 (brain side, LIGHT): an arrival that the frame does not bear is not thought
    about (four inner turns 07:31-08:00 on "Someone just came into the room" from new anon ids
    while the name-ask said "1 in frame, 1 identified": it was Ryan; each chewed the same doze
    preoccupation, "I'm stuck in a loop of my own"; one arrival thought per id per hour, a
    preoccupation thought about in the last hour is not offered again).
-7. 399, after 413 and ahead of 414: the engine's name comes from the pin (window_receipt.sh,
+6. 399, after 413 and ahead of 414: the engine's name comes from the pin (window_receipt.sh,
    four_gates.sh, quiet_gate.py, tier-a-restore.sh and the memwatch unit hard-code qwen38-flash;
    a FULL receipt on gx10-1 would stop nothing and start Qwen beside Gemma). RULE UNTIL IT
    LANDS: NO FULL receipt on gx10-1.
-8. 414, after 399 (perception, FULL receipt, engine stopped): no new anon id for an identified
+7. 414, after 399 (perception, FULL receipt, engine stopped): no new anon id for an identified
    face (the same source as 402's ten tombstones; new ids 6db657, 4ab6b6, c3ab35, 52a12b minted
    for Ryan this morning).
-9. 398, after 414: an inner directive is never spoken (turn 19566 said "Ryan's back at the
+8. 398, after 414: an inner directive is never spoken (turn 19566 said "Ryan's back at the
    desk and I'm not meant to greet...", the presence directive of 19564 read aloud).
-10. 401, after 398: the registry prints its own inventory into docs/rules/tools.md, which is now
+9. 401, after 398: the registry prints its own inventory into docs/rules/tools.md, which is now
    the live registry only (the old extraction moved to docs/rules/archive/; 401 repoints the
    fifteen code citations and the tests' to the archive path).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
