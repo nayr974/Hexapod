@@ -689,6 +689,8 @@ stop/start step; nothing recreated or removed); memwatch relaunched after in boo
 exact form; LAN transfer; bench files by ssh cat into ~/bench-archive/395/, nothing in the
 live tree; GO NOW on the quiet gate (decision 115), or at the next quiet if it holds past
 02:00Z.
+T+0: the guard hexapod-tier-a-restore-395 armed 00:35:10Z (fires 02:05:10Z); qwen38-flash
+stopped 00:35:27Z (rc 0); TIER A DOWN from then; restore expected about 01:35Z.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
