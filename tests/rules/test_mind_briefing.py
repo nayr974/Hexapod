@@ -293,7 +293,11 @@ def test_becomings_news_reader_reads_this_faculty_s_field(store):
 
     cache_row(store)
     briefing_engine.nightly(store, ctx(Gateway(SUMMARY)), DAY, now=NOW)
-    assert becoming._news_lines(store)[0].startswith("The day's news")
+    #: BRIEF 411 (3): the row is the stories' titles, not the opener's line.
+    assert becoming._news_lines(store) == ["The storm crossed the island overnight.",
+                                           "Transit talks resumed."]
+    assert becoming._news_lines(store, DAY.isoformat()) == becoming._news_lines(store)
+    assert becoming._news_lines(store, "2026-09-05") == [], "another day's briefing"
 
 
 # ==========================================================================

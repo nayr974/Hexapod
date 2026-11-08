@@ -64,6 +64,7 @@ faculty itself takes it as an argument so a test states it.
 from __future__ import annotations
 
 import logging
+import re as _re
 from collections.abc import Mapping, Sequence
 from datetime import date as _date
 from typing import Any
@@ -741,13 +742,31 @@ def _summarise(digest: Any, record: Mapping[str, Any], rows: list[dict[str, Any]
 
 
 def _news_row(text: str) -> list[str]:
-    """s20's News row: "first 3 lines of `briefing/today.md`, last 800 chars".
+    """s20's News row, from this faculty's own summary (`news_titles`)."""
+    return news_titles(text)
+
+
+def news_titles(text: str) -> list[str]:
+    """BRIEF 411 (3): the News row -- one title per story, at most three.
+
+    s20's rule was "first 3 lines of `briefing/today.md`, last 800 chars", and
+    on 11-07 that produced `y day, with storms ...` (the 800-character tail
+    began mid-word), `## Highlights` (the marker, as an item) and a whole
+    story paragraph. The summary has an agreed shape (the prompt's opener,
+    then `HIGHLIGHTS`, then one paragraph per story), so a story's title is
+    the first sentence of its paragraph, cut at a whole word
+    (`daynotes.clean_item`). A text without the marker -- `NO_NEWS`, the
+    `SENTINEL`, a reply that never produced the shape -- keeps s20's
+    line rule, read from the 800-character tail with the partial line the
+    cut starts inside dropped and headings skipped.
 
     Applied here rather than left to the reader because this faculty runs
     *after* the daily digest (`deps`) and so is the row's writer; the numbers
     are Part B's `DIGEST_NEWS_LINES` and `DIGEST_NEWS_CHARS`, read at call time
     so there is exactly one copy of each.
     """
+    from .daynotes import clean_item
+
     chars, count = 800, 3
     try:
         from .becoming import DIGEST_NEWS_CHARS, DIGEST_NEWS_LINES
@@ -755,8 +774,23 @@ def _news_row(text: str) -> list[str]:
         chars, count = DIGEST_NEWS_CHARS, DIGEST_NEWS_LINES
     except Exception:  # noqa: BLE001 - the numbers above are the same rule
         log.debug("briefing: becoming's digest constants are not importable")
-    tail = str(text or "")[-chars:]
-    return [line.strip() for line in tail.splitlines() if line.strip()][:count]
+    body = str(text or "")
+    _, marker, stories = body.partition(HIGHLIGHTS)
+    if marker:
+        out = []
+        for block in stories.split("\n\n"):
+            story = " ".join(block.split())
+            if not story or story.startswith("#"):
+                continue
+            first = _re.split(r"(?<=[.!?])\s+", story, maxsplit=1)[0]
+            out.append(clean_item(first))
+        return out[:count]
+    tail = body[-chars:]
+    lines = tail.splitlines()
+    if len(body) > chars and lines and body[-chars - 1] != "\n":
+        lines = lines[1:]  # the cut began inside this line
+    kept = [ln.strip() for ln in lines if ln.strip() and not ln.strip().startswith("#")]
+    return [clean_item(ln) for ln in kept][:count]
 
 
 def _persona() -> str:

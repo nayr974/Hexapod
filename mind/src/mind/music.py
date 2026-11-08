@@ -331,7 +331,17 @@ def set_digest_row(
     row["rows"] = rows
     row["quiet"] = not any(rows.values())
     row["line"] = "" if not row["quiet"] else "A quiet day."
-    return write_state(store, DAILY_DIGEST_STATE, row, writer=writer)
+    wrote = write_state(store, DAILY_DIGEST_STATE, row, writer=writer)
+    #: BRIEF 411 (3): THE NOTE FOLLOWS THE ROW. The day note was written by
+    #: the digest at ORDER 5 and never again, so the briefing's News row,
+    #: merged twelve seconds later on 11-08, was in the counts and not in the
+    #: note. The merged row is the note's input; rendering it here is the one
+    #: re-run path (`daynotes.rewrite_from_digest`) every late writer shares.
+    if wrote:
+        from . import daynotes
+
+        daynotes.rewrite_from_digest(store, row, only_if_exists=False)
+    return wrote
 
 
 # -------------------------------------------------------------- the faculty

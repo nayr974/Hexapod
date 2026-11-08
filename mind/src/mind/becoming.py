@@ -52,6 +52,7 @@ from __future__ import annotations
 import datetime as _dt
 import logging
 import pathlib
+import re
 from collections.abc import Mapping, Sequence
 from datetime import date as _date
 from typing import Any
@@ -72,6 +73,7 @@ from .common import (
     StoreLike,
     append_ledger,
     as_float,
+    as_int,
     clamp,
     epoch,
     iso,
@@ -1404,18 +1406,27 @@ def nightly_daily_digest(store: StoreLike, digest: Any, target_date: _date, *,
     carried").
     """
     del digest
+    from . import daynotes
+
     day = target_date.isoformat()
+    #: BRIEF 411 (4): THE RE-RUN PATH, before this night's row replaces it.
+    #: The stored digest is the previous night's; its note is rendered again
+    #: under this build's rules (sets, speech by person, News), so a note
+    #: written by an older build is not read for another service day as it
+    #: was written. Only a note that exists is rewritten.
+    rerendered = rerender_prior_note(store, target_date, tz=tz)
     sections = gather_corpus(store, target_date, tz=tz)
     present = sections.get("present") or {}
-    mood = sections.get("mood") or {}
     rows: dict[str, Any] = {
         "around": list(present.get("names") or ()),
-        "music": [f"{m.get('title')} — {m.get('artist')}"
-                  for m in (sections.get("music") or ())],
-        "mood": [n.get("reason") for n in (mood.get("nudges") or ())][-DIGEST_MOOD_REASONS:],
-        "news": _news_lines(store),
-        "objects": _objects_in_view(store),
-        # Task 20 A.3: replies spoken against replies attempted, per session.
+        "music": daynotes.as_set(f"{m.get('title')} — {m.get('artist')}"
+                                 for m in (sections.get("music") or ())),
+        #: BRIEF 411 (1): one line per reason, with its span.
+        "mood": _mood_lines(store, target_date, tz),
+        "news": _news_lines(store, day),
+        "objects": daynotes.as_set(_objects_in_view(store)),
+        #: Task 20 A.3, BRIEF 411 (2): replies spoken against replies
+        #: attempted, per PERSON (was per session: `reachy:` on 11-07).
         "speech": _speech_lines(store, target_date, tz),
     }
     quiet = not any(rows.values())
@@ -1425,17 +1436,89 @@ def nightly_daily_digest(store: StoreLike, digest: Any, target_date: _date, *,
     #: BRIEF 392 (3): THE DAY NOTE THE PRELUDE READS. Nothing wrote
     #: `memory/<date>.md` since the port moved this block into the store, so
     #: the prelude fenced 0 files while its guard said nightly notes followed.
-    from . import daynotes
-
     note = daynotes.write_note(store, day, rows, quiet=quiet)
     ledger(store, "daily_digest", {"date": day, "quiet": quiet,
                                    "counts": {k: len(v) for k, v in rows.items()},
                                    "note": note.get("path"),
                                    **({"note_error": note["error"]}
-                                      if note.get("error") else {})})
+                                      if note.get("error") else {}),
+                                   **({"note_rerendered": rerendered["path"],
+                                       "note_rerendered_date": rerendered.get("date")}
+                                      if rerendered.get("path") else {})})
     return {"ok": True, "date": day, "quiet": quiet,
             "counts": {k: len(v) for k, v in rows.items()},
-            "note": note.get("path"), "note_error": note.get("error")}
+            "note": note.get("path"), "note_error": note.get("error"),
+            "note_rerendered": rerendered.get("path")}
+
+
+def rerender_prior_note(store: StoreLike, target_date: _date, *,
+                        tz: str = DEFAULT_TZ) -> dict[str, Any]:
+    """BRIEF 411 (4): the stored digest's note, rendered again. Never raises.
+
+    The stored row is the one the last nightly wrote (for an earlier date
+    than `target_date`; the same date is this night's own write and is not
+    touched). Its rows are re-rendered as stored -- `render_note` makes every
+    one a set -- except the three a pre-411 row got wrong in a way a set
+    cannot mend, each re-derived from its own durable source when that source
+    still covers the day: Speech from `turns` (the only place the speaker's
+    name is; the old row carries the session id), News from the briefing row
+    when it is that day's (the old row is three raw lines, a heading among
+    them), and Mood from the mood engine's nudges (for the spans). A source
+    that no longer covers the day leaves the stored row as it was.
+    """
+    from . import daynotes
+
+    try:
+        prior = read_state(store, DAILY_DIGEST_STATE) or {}
+        day = str(prior.get("date") or "")
+        if not day or day >= target_date.isoformat():
+            return {"skipped": "no earlier stored digest"}
+        that_day = _date.fromisoformat(day)
+        rows = dict(prior.get("rows") or {})
+        fresh = {
+            "speech": lambda: _speech_lines(store, that_day, tz),
+            "news": lambda: _news_lines(store, day),
+            "mood": lambda: _mood_lines(store, that_day, tz),
+        }
+        for key, derive in fresh.items():
+            if rows.get(key):
+                again = derive()
+                if again:
+                    rows[key] = again
+        return daynotes.rewrite_from_digest(store, prior, rows=rows)
+    except Exception as exc:  # noqa: BLE001 - last night's note never costs tonight's
+        log.warning("becoming: the prior note could not be re-rendered", exc_info=True)
+        return {"error": f"{type(exc).__name__}: {exc}"}
+
+
+def _mood_lines(store: StoreLike, target_date: _date, tz: str) -> list[str]:
+    """BRIEF 411 (1): the day's mood reasons, each ONCE, a recurring one with its span.
+
+    11-07's note carried "the room's quiet now" five times: the tick nudges
+    the mood with the same reason every half hour of an empty room, and the
+    row was the last five nudges. Now it is the last `DIGEST_MOOD_REASONS`
+    DISTINCT reasons (by their last occurrence), and a reason that recurred
+    reads `the room's quiet now (from 14:00 to 19:00)`, local time.
+    """
+    state = read_state(store, "mind.mood") or {}
+    groups: dict[str, list[float]] = {}
+    for row in state.get("recent_nudges") or []:
+        if not isinstance(row, Mapping) or not row.get("reason"):
+            continue
+        if not on_day(row.get("at"), target_date, tz=tz):
+            continue
+        reason = " ".join(str(truncate(row.get("reason"), 160)).split())
+        at = epoch(row.get("at"))
+        groups.setdefault(reason, []).append(at if at is not None else 0.0)
+    ranked = sorted(groups.items(), key=lambda kv: max(kv[1]))[-DIGEST_MOOD_REASONS:]
+    zone = _tz(tz)
+    out = []
+    for reason, stamps in ranked:
+        first = _dt.datetime.fromtimestamp(min(stamps), zone).strftime("%H:%M")
+        last = _dt.datetime.fromtimestamp(max(stamps), zone).strftime("%H:%M")
+        out.append(f"{reason} (from {first} to {last})"
+                   if len(stamps) > 1 and first != last else reason)
+    return out
 
 
 #: Task 20 Part A.3. The outcomes that mean a reply was attempted out loud.
@@ -1474,16 +1557,112 @@ def speech_counts(rows: Sequence[Mapping[str, Any]]) -> dict[str, dict[str, int]
     return out
 
 
+#: BRIEF 411 (2): the label of a reply whose listener is not known.
+UNATTRIBUTED = "someone"
+_DIARIZER_TAG = re.compile(r"^speaker_\d+$")
+
+
+def speaker_name(store: StoreLike, turn: Mapping[str, Any],
+                 labels: Mapping[str, str] | None = None) -> str:
+    """BRIEF 411 (2): the person a user turn was, spelled as the people record spells them.
+
+    The diarizer's tag (`speaker_1`) is resolved through `speaker_bindings`
+    by the turn's own key (`intentions.binding_key`: epoch, seq, tag) and
+    only by a binding not newer than the turn (`seq_floor <= turn_seq`, the
+    E5c rule); a tag that is already a name is that name. The spelling is the
+    person entity's `label` (`id:Ryan` -> `Ryan`), else the people record's
+    `display`, else the name as bound. Anything unresolved is `someone`.
+    """
+    from . import intentions
+
+    tag = str(turn.get("speaker") or "").strip()
+    if not tag:
+        return UNATTRIBUTED
+    name = ""
+    if _DIARIZER_TAG.match(tag) or intentions.SPEAKER_KEY_SEP in tag:
+        key = intentions.binding_key(tag, turn.get("speaker_epoch"), turn.get("turn_seq"))
+        try:
+            row = store.get("speaker_bindings", key) if key else None
+        except Exception:  # noqa: BLE001 - an unread binding is an unknown speaker
+            row = None
+        if row and row.get("name") and row.get("seq_floor") is not None and \
+                as_int(row.get("seq_floor")) <= as_int(turn.get("turn_seq")):
+            name = str(row.get("name")).strip()
+    else:
+        name = tag
+    if not name or slug(name) == UNATTRIBUTED:
+        return UNATTRIBUTED
+    if labels is None:
+        labels = person_labels(store)
+    return labels.get(slug(name)) or name
+
+
+def person_labels(store: StoreLike) -> dict[str, str]:
+    """`{slug: spelling}` from the person entities, then the people record."""
+    out: dict[str, str] = {}
+    try:
+        for row in store.query("entities", where={"kind": "person"}, limit=200):
+            if row.get("label"):
+                out.setdefault(slug(row.get("label")), str(row.get("label")).strip())
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        from . import people as _people
+
+        for key, record in ((_people.load(store) or {}).get("people") or {}).items():
+            display = str((record or {}).get("display") or "").strip()
+            if display:
+                out.setdefault(slug(key), display)
+    except Exception:  # noqa: BLE001
+        pass
+    return out
+
+
+def speech_counts_by_person(store: StoreLike,
+                            rows: Sequence[Mapping[str, Any]]) -> dict[str, dict[str, int]]:
+    """`speech_counts`, keyed by the person each reply answered (BRIEF 411 (2)).
+
+    A reply answers the newest user turn before it in its own session; that
+    turn's speaker is the person (`speaker_name`). A reply with no user turn
+    before it, or an unbound one, is `someone`'s.
+    """
+    labels = person_labels(store)
+    last_user: dict[str, Mapping[str, Any]] = {}
+    out: dict[str, dict[str, int]] = {}
+    for row in rows:
+        session = str(row.get("session_id") or "?")
+        role = str(row.get("role") or "")
+        if role == "user":
+            last_user[session] = row
+            continue
+        if role != "assistant" or row.get("speech_outcome") not in SPEECH_ATTEMPTED:
+            continue
+        asked = last_user.get(session)
+        who = speaker_name(store, asked, labels) if asked else UNATTRIBUTED
+        counted = speech_counts([row])
+        for c in counted.values():
+            bucket = out.setdefault(who, {"attempted": 0, "spoken": 0, "cut": 0,
+                                          "cancelled": 0})
+            for k, v in c.items():
+                bucket[k] += v
+    return out
+
+
 def _speech_lines(store: StoreLike, target_date: _date, tz: str) -> list[str]:
-    """s20's grounded block gains one line per session that spoke.
+    """s20's grounded block gains one line per PERSON a reply was spoken to.
+
+    BRIEF 411 (2): per person, not per session -- 11-07's note read
+    `reachy: 98 of 104 replies spoken`, the session id where a name belongs.
+    Most replies first; `someone` (unattributed) last.
 
     Nothing is written for a day with no voice turns, so a text-only day keeps
     the digest as quiet as it was before this row existed.
     """
-    counts = speech_counts(_turns_for(store, target_date, tz))
+    counts = speech_counts_by_person(store, _turns_for(store, target_date, tz))
     lines = []
-    for session, c in sorted(counts.items()):
-        line = f"{session}: {c['spoken']} of {c['attempted']} replies spoken"
+    for person, c in sorted(counts.items(),
+                            key=lambda kv: (kv[0] == UNATTRIBUTED, -kv[1]["attempted"], kv[0])):
+        line = f"{person}: {c['spoken']} of {c['attempted']} replies spoken"
         if c["cancelled"]:
             line += f", {c['cancelled']} cancelled before any audio"
         if c["cut"]:
@@ -1492,15 +1671,21 @@ def _speech_lines(store: StoreLike, target_date: _date, tz: str) -> list[str]:
     return lines
 
 
-def _news_lines(store: StoreLike) -> list[str]:
-    """s20: "News (first 3 lines of `briefing/today.md`, last 800 chars)".
+def _news_lines(store: StoreLike, day: str | None = None) -> list[str]:
+    """s20's News row: the briefing's story titles (`briefing.news_titles`).
 
-    The briefing integration's cache is Part D's; until it writes one this is
-    empty, which is the "no news today" state rather than a failure.
+    BRIEF 411 (3): with `day`, a briefing for ANOTHER date is no news for
+    this one -- at 08:45:00Z on 11-08 this read 11-06's briefing (the 11-07
+    one was written twelve seconds later, by the faculty that runs after this
+    one and merges its own row). Empty until a briefing exists, which is the
+    "no news today" state rather than a failure.
     """
-    row = read_state(store, "briefing")
-    text = str((row or {}).get("today") or "")[-DIGEST_NEWS_CHARS:]
-    return [line.strip() for line in text.splitlines() if line.strip()][:DIGEST_NEWS_LINES]
+    from .briefing import news_titles
+
+    row = read_state(store, "briefing") or {}
+    if day is not None and str(row.get("date") or "") != day:
+        return []
+    return news_titles(str(row.get("today") or ""))
 
 
 def _objects_in_view(store: StoreLike) -> list[str]:

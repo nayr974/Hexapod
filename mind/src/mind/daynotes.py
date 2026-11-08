@@ -18,6 +18,25 @@ is ONE rule with two callers (this module and the prelude):
 The note is data the model reads inside the prelude's untrusted fence, so it
 carries only what the digest measured -- names perception identified, the
 mood engine's own reasons, the speech counts -- and never a model's prose.
+
+BRIEF 411: THE NOTE'S LINES. The first note (`memory/2026-11-07.md`, read on
+every turn since the 11-08 08:58Z reseal) said "the room's quiet now" five
+times, listed glasses six times, labelled its Speech line `reachy:` (the
+session id), and its digest counted news=3 with no News line. What the note
+says five times the model believes five times, so:
+
+1. EVERY LIST IS A SET WITH COUNTS (`as_set`): `glasses (6)`, never glasses
+   six times. Applied here, at render, as well as by the digest's writer, so
+   a digest stored before 411 renders as a set too.
+2. SPEECH IS BY PERSON: the digest writes `Ryan: ...` / `someone: ...`
+   (`becoming._speech_lines`); this module renders what it is given.
+3. A COUNT HAS ITS LINE: `news` is a rendered row now (the briefing's story
+   titles, `briefing.news_titles`), and the briefing's late merge re-renders
+   the note (`music.set_digest_row` -> `write_note`) so the file and the
+   counts are written from the same row.
+4. THE BUDGET IS STATED HERE (`NOTE_TOKENS`) and spent by whole items: the
+   longest line loses its last item, with a "+N more" tail, until the note
+   fits. Nothing is cut mid-word.
 """
 
 from __future__ import annotations
@@ -26,7 +45,7 @@ import datetime as _dt
 import logging
 import os
 import pathlib
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
 log = logging.getLogger("mind.daynotes")
@@ -36,16 +55,64 @@ log = logging.getLogger("mind.daynotes")
 MEMORY_DIR_ENV = "BRAIN_MEMORY_DIR"
 MEMORY_DIRNAME = "memory"
 
-#: The rows rendered, in order, with their headings. `news` is NOT among them:
-#: the briefing is not a memory of the day, and it has its own line.
+#: The rows rendered, in order, with their headings. BRIEF 411 (3): `news` IS
+#: among them now. It was left out ("the briefing is not a memory of the day")
+#: while the digest's counts went on saying news=3, so the ledger described a
+#: line the note did not have. A row the digest counts is a row the note shows;
+#: the digest's whole row set is `NOTE_ROWS`' keys, asserted by a test.
 NOTE_ROWS: tuple[tuple[str, str], ...] = (
     ("around", "Around"),
     ("music", "Music played"),
     ("mood", "Mood, and why"),
     ("speech", "Speech"),
     ("objects", "Objects in the room"),
+    ("news", "News"),
 )
 NOTE_ITEMS_PER_ROW = 12
+
+#: BRIEF 411 (3): THE NOTE'S BUDGET, in the prelude's own unit (words / 0.75,
+#: `brain/context/blocks.approx_tokens`, repeated below because `mind` imports
+#: no `brain`). The prelude gives one memory file `PRELUDE_FILE_TOKENS` = 300
+#: and charges the fence, the title and -- for the first note -- the untrusted
+#: guard sentence against it (`brain/context/prelude.py`), about 60 tokens on
+#: 11-08. 220 leaves that wrapper room, so the prelude never has to clip a
+#: note this module wrote: a test renders the wrapper and asserts the sum.
+NOTE_TOKENS = 220
+NOTE_WORDS_PER_TOKEN = 0.75
+
+#: One item's ceiling in words. A story title or a mood reason longer than
+#: this is cut at a word, with an ellipsis -- never mid-word.
+NOTE_ITEM_WORDS = 18
+
+
+def note_tokens(text: str) -> int:
+    """The prelude's count: words / 0.75, rounded (`blocks.approx_tokens`)."""
+    return int(round(len(str(text or "").split()) / NOTE_WORDS_PER_TOKEN))
+
+
+def clean_item(item: Any, *, max_words: int = NOTE_ITEM_WORDS) -> str:
+    """One item on one line, at most `max_words` whole words."""
+    words = str(item if item is not None else "").split()
+    if len(words) <= max_words:
+        return " ".join(words)
+    return " ".join(words[:max_words]).rstrip(",;:") + "…"
+
+
+def as_set(items: Iterable[Any]) -> list[str]:
+    """BRIEF 411 (1): a list as a set with counts. `glasses (6)`, once.
+
+    Most frequent first, ties in order of first appearance; a count is
+    written only when it is more than one. Whitespace-normalised before
+    counting, so `glasses` and ` glasses ` are one item.
+    """
+    counts: dict[str, int] = {}
+    for raw in items or ():
+        text = clean_item(raw)
+        if text:
+            counts[text] = counts.get(text, 0) + 1
+    order = {text: i for i, text in enumerate(counts)}
+    ranked = sorted(counts, key=lambda t: (-counts[t], order[t]))
+    return [t if counts[t] == 1 else f"{t} ({counts[t]})" for t in ranked]
 
 
 def memory_root(store_path: Any = None, override: Any = None) -> pathlib.Path | None:
@@ -62,8 +129,14 @@ def note_path(root: pathlib.Path, day: str) -> pathlib.Path:
     return root / f"{day}.md"
 
 
-def render_note(day: str, rows: Mapping[str, Sequence[Any]], *, quiet: bool) -> str:
-    """The note's text: a dated head and one bullet per non-empty row."""
+def render_note(day: str, rows: Mapping[str, Sequence[Any]], *, quiet: bool,
+                budget: int = NOTE_TOKENS) -> str:
+    """The note's text: a dated head and one bullet per non-empty row.
+
+    Every row is a set (`as_set`), and the whole note fits `budget` tokens:
+    while it does not, the line with the most tokens gives up its last item
+    and says how many it gave up (`+3 more`). A line keeps at least one item.
+    """
     try:
         weekday = _dt.date.fromisoformat(day).strftime("%A")
     except ValueError:
@@ -75,13 +148,29 @@ def render_note(day: str, rows: Mapping[str, Sequence[Any]], *, quiet: bool) -> 
         return "\n".join(lines) + "\n"
     if not rows.get("around"):
         lines.append("- Around: no one was identified.")
+    bullets: list[tuple[str, list[str], int]] = []  # (title, shown, dropped)
     for key, title in NOTE_ROWS:
-        items = [" ".join(str(i).split()) for i in (rows.get(key) or ()) if str(i).strip()]
+        items = as_set(rows.get(key) or ())
         if not items:
             continue
-        shown = items[:NOTE_ITEMS_PER_ROW]
-        lines.append(f"- {title}: " + "; ".join(shown))
-    return "\n".join(lines) + "\n"
+        bullets.append((title, items[:NOTE_ITEMS_PER_ROW],
+                        max(0, len(items) - NOTE_ITEMS_PER_ROW)))
+
+    def bullet(title: str, shown: list[str], dropped: int) -> str:
+        tail = f"; +{dropped} more" if dropped else ""
+        return f"- {title}: " + "; ".join(shown) + tail
+
+    def text() -> str:
+        return "\n".join(lines + [bullet(*b) for b in bullets]) + "\n"
+
+    while note_tokens(text()) > budget:
+        cuttable = [i for i, b in enumerate(bullets) if len(b[1]) > 1]
+        if not cuttable:
+            break
+        i = max(cuttable, key=lambda j: note_tokens(bullet(*bullets[j])))
+        title, shown, dropped = bullets[i]
+        bullets[i] = (title, shown[:-1], dropped + 1)
+    return text()
 
 
 def write_note(store: Any, day: str, rows: Mapping[str, Sequence[Any]], *,
@@ -103,4 +192,34 @@ def write_note(store: Any, day: str, rows: Mapping[str, Sequence[Any]], *,
         return {"error": f"{type(exc).__name__}: {exc}"}
 
 
-__all__ = ["MEMORY_DIR_ENV", "memory_root", "note_path", "render_note", "write_note"]
+def rewrite_from_digest(store: Any, digest: Mapping[str, Any] | None, *,
+                        root: Any = None, only_if_exists: bool = True,
+                        rows: Mapping[str, Sequence[Any]] | None = None) -> dict[str, Any]:
+    """BRIEF 411 (4): THE RE-RUN PATH. A stored digest's note, rendered again.
+
+    `digest` is a `state.mind.daily_digest` payload (`{date, rows, quiet}`);
+    `rows`, when given, replaces its rows (the caller's freshly re-derived
+    ones). With `only_if_exists` the note is rewritten only when its file is
+    there already -- the nightly re-renders the note it wrote last night, and
+    never mints a note for a day that had none. `{"path"}`, `{"skipped"}` or
+    `{"error"}`. Never raises.
+    """
+    if not isinstance(digest, Mapping) or not digest.get("date"):
+        return {"skipped": "no stored digest"}
+    day = str(digest.get("date"))
+    directory = memory_root(getattr(store, "path", None), root)
+    if directory is None:
+        return {"error": f"no memory root: the store has no path and {MEMORY_DIR_ENV} is unset"}
+    if only_if_exists and not note_path(directory, day).is_file():
+        return {"skipped": f"no note for {day}"}
+    chosen = rows if rows is not None else (digest.get("rows") or {})
+    quiet = bool(digest.get("quiet")) and not any(chosen.values())
+    out = write_note(store, day, chosen, quiet=quiet, root=root)
+    if out.get("path"):
+        log.info("daynotes: %s re-rendered from its digest (%s)", day, out["path"])
+    return {**out, "date": day}
+
+
+__all__ = ["MEMORY_DIR_ENV", "NOTE_ROWS", "NOTE_TOKENS", "as_set", "clean_item",
+           "memory_root", "note_path", "note_tokens", "render_note",
+           "rewrite_from_digest", "write_note"]

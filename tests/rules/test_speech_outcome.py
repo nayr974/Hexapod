@@ -210,13 +210,14 @@ def test_a_turn_that_never_reached_the_gateway_is_unmarked(store):
 
 def test_the_daily_digest_counts_spoken_against_attempted(store):
     """[A.3] "replies spoken against replies attempted, per session, is a line
-    in `daily_digest`"."""
+    in `daily_digest`" -- per PERSON since BRIEF 411 (2): the four sessions'
+    replies answer no identified speaker, so they are one `someone:` line."""
     build_day(store)
     rows = becoming.nightly_daily_digest(store, None, day_of(store), tz=TZ)
     assert rows["ok"]
     payload = read_state(store, becoming.DAILY_DIGEST_STATE)
     lines = payload["rows"]["speech"]
-    assert len(lines) == 4, "one line per session"
+    assert len(lines) == 1 and lines[0].startswith("someone: "), lines
     total_spoken = sum(int(ln.split()[1]) for ln in lines)
     total_attempted = sum(int(ln.split()[3]) for ln in lines)
     assert (total_spoken, total_attempted) == (190, 501)
