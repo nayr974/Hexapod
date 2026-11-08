@@ -832,6 +832,19 @@ the filler measured once (63 of 63, closing 1); the boot aligned 14992 -> 15104 
 23232/23244 uncached 12; boot WARNING 1 (the snapshot line), no probe "did not land". The
 brief's premise (a merging tokenizer) was wrong and the worker said so; the fix stands on the
 measured cause. 403 landing, rebased on 405.
+LANDED (2026-11-08 05:38Z) 403: 474d8d1f (LIGHT, 12391 passed, 12 new tests, 11 seen to fail first), published
+05:32:41Z, brain only. A day, week, date, week-id or weekday comes back whole under a 10k-token
+budget; `any` keeps 3 day lines with a pointer to ask by day; `digest_text` (<= 2400 chars) is
+stored on each episode and searched; the description +21 tokens. Seal 17056 with 23 tools; warm
+24416/24428 uncached 12; alignment 11/11. READ: 19 episodes; 410 recall calls in 7 days, 402 of
+them the inner life's (reachy-iv). FINDING: one boot WARNING at 05:32:48Z, "the reseal failed
+(the aligned prefix counts 17069 now and was sealed at 15744)": tools register in three stages
+at boot (11, 15, 23 tools) and reachy-iv's reseal ran between the second and third against
+the stale base; recovered 2 s later; absent at the 04:29 and 05:13 boots. RULED on its two
+questions: (1) yes, two budgets: the live turn (voice, web) keeps 6k, the inner life 2.5k, a
+whole-day answer being Tier A prefill (the 10k was mine and too much for a turn: about 1.7 s
+at Gemma's prefill rate); (2) "yesterday", "today", "last week" resolve on the robot's day as
+a date does. Both are brief 406, after 404; the registration race is 407, after 406. Next: 404.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1248,7 +1261,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 403 (the daily notes are findable; LANDING) -> 404 (what is on its mind reaches the prompt) -> 399 (the engine's name from the pin) -> 398 (an inner directive is never spoken) -> 401 (the registry prints its inventory) -> the morning read -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 404 (what is on its mind reaches the prompt; BUILDING) -> 406 (recall's words for days and its two budgets) -> 407 (one seal after the tools have registered) -> 399 (the engine's name from the pin) -> 398 (an inner directive is never spoken) -> 401 (the registry prints its inventory) -> the morning read -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1269,19 +1282,23 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-1. 403 (LANDING, rebased on 405), ahead of 399: the daily notes are findable (his report: recall_memory does
-   not reach the nightly digests; days rank last under a 10-line cut, exact-word match over
-   summary and beats only, the description never names the daily notes).
-2. 404, after 403, ahead of 399: what is on its mind reaches the prompt (his design question:
+1. 404 (BUILDING), ahead of 399: what is on its mind reaches the prompt (his design question:
    curiosities, preoccupations and intentions never reach the live turn; a prelude section
    "On my mind", about 150 tokens, rebuilt at 04:00 and re-sealed off-turn at most every 2 h).
-3. 399, after 404 and ahead of 398: the engine's name comes from the pin (window_receipt.sh,
+2. 406, after 404: recall's words for days and its two budgets (403's two questions: the inner
+   life makes 98% of recall calls and a whole-day answer is Tier A prefill, so the live turn
+   keeps 6k and the inner life 2.5k; "yesterday", "today", "last week" resolve on the robot's
+   day as a date does).
+3. 407, after 406: one seal after the tools have registered (403's boot WARNING: tools register
+   in three stages, 11 then 15 then 23, and reachy-iv's reseal ran against the stale 15-tool
+   base; recovered in 2 s; absent at two earlier boots: a registration race).
+4. 399, after 404 and ahead of 398: the engine's name comes from the pin (window_receipt.sh,
    four_gates.sh, quiet_gate.py, tier-a-restore.sh and the memwatch unit hard-code qwen38-flash;
    a FULL receipt on gx10-1 would stop nothing and start Qwen beside Gemma). RULE UNTIL IT
    LANDS: NO FULL receipt on gx10-1.
-4. 398, after 399: an inner directive is never spoken (turn 19566 said "Ryan's back at the
+5. 398, after 399: an inner directive is never spoken (turn 19566 said "Ryan's back at the
    desk and I'm not meant to greet...", the presence directive of 19564 read aloud).
-5. 401, after 398: the registry prints its own inventory into docs/rules/tools.md, which is now
+6. 401, after 398: the registry prints its own inventory into docs/rules/tools.md, which is now
    the live registry only (the old extraction moved to docs/rules/archive/; 401 repoints the
    fifteen code citations and the tests' to the archive path).
 2b. THE MORNING READ, when he reports or on 11-08 09:00Z (after the first nightly note at
@@ -1294,6 +1311,8 @@ RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In 
    AND (2026-11-08 03:43Z, for 403): `SELECT json_array_length(json_extract(json,'$.episodes'))` on
    `state` key `mind.episodic` and the count of `recall_memory` ledger rows by kind with their
    hit counts over the last 7 days: how many days exist to be found and what he asked for.
+   READ by 403 (05:32Z): 19 episodes; 410 recall_memory calls in 7 days (reachy-iv 402, reachy
+   8): any 196, day 79, week 47, fact 29, conversation 28, moment 27, made 4.
    AND (2026-11-08 04:06Z, 400's finding): the count of "history: the reseal failed" WARNINGs since the
    04:00:48Z restart and the token counts named (10 counts not a multiple of 32 under Gemma's
    tokenizer at 03:37:57Z and 03:48:41Z on c64397ac); none means the restart cleared it, any
