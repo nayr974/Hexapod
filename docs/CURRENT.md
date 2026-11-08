@@ -706,6 +706,8 @@ read uncached 264 against 17 before (unproven; watch at the next reseal). FINDIN
 the presence directive of 19564 ("Greeting them is not this thought's to do") spoken aloud;
 brief 398. STAGE (ii) IS GO on his standing word (152: "let's try it as the main model for the
 live turn"; 153: "let's try 1 for a trial"); his conversation decides whether it stays.
+HIS WORD on the numbers (2026-11-08 02:09Z): "let's give it a shot for the live turn" (decision 153
+confirmed on the measured result).
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
