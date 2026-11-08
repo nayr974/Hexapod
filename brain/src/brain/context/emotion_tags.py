@@ -45,10 +45,15 @@ from __future__ import annotations
 
 import dataclasses
 import re
+import threading
+from collections.abc import Iterable
 
 __all__ = [
     "ACTION_TAG_RE",
     "BARE_CUE_WORDS",
+    "BRACKET_COUNTS",
+    "BRACKET_COUNTS_MAX_KEYS",
+    "BRACKET_COUNTS_OTHER",
     "DEFAULT_REGISTER",
     "EPISODE_TAGS",
     "MAX_INSTRUCT_CHARS",
@@ -57,15 +62,20 @@ __all__ = [
     "SAY_PREFIX_RE",
     "SPAN_SENTENCES",
     "TAG_INSTRUCTIONS",
+    "UNKNOWN_BRACKET_MAX_CHARS",
+    "VOCABULARY_PROMPT_LINE",
     "ActionTag",
+    "BracketCounts",
     "EmotionSpan",
     "TagMark",
     "instruct_for",
+    "parse_delta",
     "parse_marks",
     "parse_reply",
     "parse_tags",
     "spoken_len",
     "strip_tags",
+    "strip_unknown_brackets",
 ]
 
 #: `brain/reachyd/turn/prosody.py:24-27` (`EPISODE_TAGS`) and
@@ -162,11 +172,14 @@ ACTION_TAG_RE = re.compile(
 #:   valid set", so a bare one is a malformed emotion tag and nothing else;
 #: * the five action labels bare, i.e. an action tag that lost its parameter.
 #:
-#: NOTHING ELSE. `AGENTS.md` "Voice delivery" makes every other bracketed
-#: word a deliberate free-form voice cue -- `[whisper]`, `[laughing]`,
-#: `[long pause]`, "anything (open-ended, not a fixed list)" -- which "passes
-#: through into the spoken text and steers the voice only". A `\[\w+\]` strip
-#: would silently eat those, so the set is closed and enumerated.
+#: These keep their own branch (and their `stripped_cues` ledger row, which
+#: `RunEngine` writes from `parse_reply`'s cue list). **BRIEF 400 closed the
+#: rest of the channel**: `AGENTS.md` "Voice delivery" used to make every
+#: other bracketed word a free-form voice cue that passed through to the TTS,
+#: and on the Gemma 4 engine's first night (2026-11-08) 13 of 23 replies
+#: opened with a spoken `[whisper]`. Every other bracket is now the
+#: `unknown` branch of `_STRIP_RE` below: stripped, counted on
+#: `/health.voice.unknown_tags`, and written to no ledger.
 BARE_CUE_WORDS: tuple[str, ...] = (
     *EPISODE_TAGS,
     "look",
@@ -201,8 +214,34 @@ BARE_CUE_WORDS: tuple[str, ...] = (
 #: unchanged by this.
 SAY_PREFIX_RE = re.compile(r"^[ \t\r\n]*(SAY[ \t]*:)[ \t]*", re.IGNORECASE)
 
+#: BRIEF 400: the longest bracket CONTENT the unknown strip matches. The
+#: bracket with its two ends is then 48 characters, which is
+#: `gateway_voice.tts.OPEN_TAG_MAX_CHARS`: everything this strip can match is
+#: also something the delta carry holds whole until its `]` arrives, so a
+#: split `[whi` + `sper]` reaches the parser in one piece. Past this it is
+#: prose (`test_400_...::test_nothing_the_strip_matches_outlives_the_carry_bound`).
+UNKNOWN_BRACKET_MAX_CHARS = 46
+
+#: BRIEF 400 (3): the one line of `prompts/AGENTS.md` that states the
+#: vocabulary, here so the test can hold the prompt to it verbatim. It
+#: REPLACES the "Voice delivery" line, which invited `[whisper]`.
+VOCABULARY_PROMPT_LINE = (
+    "**Nothing else goes in brackets.** `[EMOTION:x]`, `[LOOK:x]`, "
+    "`[FACE_TRACKING:on|off]` and `[STOP]` are the only tags there are. Never "
+    "write a stage direction or a voice cue in square brackets: the driver "
+    "deletes anything else in brackets before it is spoken, so say it in "
+    "words or leave it out.")
+
 #: `ACTION_TAG_RE` with the bare cues appended, in one pass, so a cue and a
 #: tag in the same chunk are removed in the order they appear.
+#:
+#: BRIEF 400: and then ANY OTHER bracket that opens on a letter and holds no
+#: bracket or line break -- `[whisper]`, `[long pause]`, `[inner-voice]`,
+#: `[WORD:arg]` that is not one of the four labels' `\w+` shape -- as the
+#: `unknown` branch, LAST, so every tag and every bare cue still matches
+#: exactly as before. A known label with an unknown ARGUMENT
+#: (`[EMOTION:wistful]`) matches the label branch, is lifted as a tag and is
+#: the body's to drop, as it always was.
 #:
 #: THE ACTION ALTERNATIVES COME FIRST and are unchanged, so the tag half
 #: behaves exactly as it did: `[STOP]` is the action tag, and only a
@@ -215,6 +254,7 @@ _STRIP_RE = re.compile(
     r"\[(?P<label>LOOK|EMOTION|DANCE|FACE_TRACKING):(?P<param>\w+)\]"
     r"|\[(?P<stop>STOP)\]"
     r"|(?P<cue>(?i:\[(?:" + "|".join(BARE_CUE_WORDS) + r")\]))"
+    r"|\[(?P<unknown>[A-Za-z][^\[\]\n]{0," + str(UNKNOWN_BRACKET_MAX_CHARS - 1) + r"})\]"
 )
 
 #: The whitespace a removed tag leaves behind. `parse_reply` has collapsed runs
@@ -265,10 +305,20 @@ class TagMark:
         return self.label == "EMOTION"
 
 
-def _scan(text: str, head: bool) -> tuple[list[str], list[ActionTag], list[str], list[int]]:
+def _bracket_key(inner: str) -> str:
+    """`[Long  Pause]` -> `long pause`: the token a count is kept under."""
+    return " ".join(inner.split()).lower()
+
+
+def _scan(
+    text: str, head: bool,
+) -> tuple[list[str], list[ActionTag], list[str], list[int], list[str]]:
     """The ONE walk over a chunk of reply text, shared by both readers.
 
-    Returns `(speech chunks, tags, cues, tag_at)`. `tag_at[i]` is how many
+    Returns `(speech chunks, tags, cues, tag_at, brackets)`. `brackets` is
+    every bracket removed that was NOT a tag -- a bare cue or an unknown one
+    (brief 400) -- as its lowercased token, in order; `cues` is unchanged
+    (the `SAY:` prefix and the bare cues, what the ledger row records). `tag_at[i]` is how many
     entries of the speech-chunk list precede tag *i* -- an INDEX, deliberately,
     and not the spoken offset itself: the offset costs a join and a collapse
     per tag and `parse_reply` is on the speech path of every delta, so only
@@ -284,12 +334,16 @@ def _scan(text: str, head: bool) -> tuple[list[str], list[ActionTag], list[str],
     tags: list[ActionTag] = []
     out: list[str] = []
     tag_at: list[int] = []
+    brackets: list[str] = []
     pos = 0
     for match in _STRIP_RE.finditer(text):
         out.append(text[pos : match.start()])
         pos = match.end()
-        if match.group("cue"):
+        if match.group("unknown") is not None:
+            brackets.append(_bracket_key(match.group("unknown")))
+        elif match.group("cue"):
             cues.append(match.group("cue"))
+            brackets.append(_bracket_key(match.group("cue")[1:-1]))
         elif match.group("stop"):
             tag_at.append(len(out))
             tags.append(ActionTag("STOP"))
@@ -297,7 +351,7 @@ def _scan(text: str, head: bool) -> tuple[list[str], list[ActionTag], list[str],
             tag_at.append(len(out))
             tags.append(ActionTag(match.group("label"), match.group("param")))
     out.append(text[pos:])
-    return out, tags, cues, tag_at
+    return out, tags, cues, tag_at, brackets
 
 
 def parse_marks(text: str, *, head: bool = False) -> list[TagMark]:
@@ -318,7 +372,7 @@ def parse_marks(text: str, *, head: bool = False) -> list[TagMark]:
     five tags (`brain/body/emotion.py`'s measurement), so this is bounded by
     construction; `parse_reply` is unchanged and pays none of it.
     """
-    out, tags, _cues, tag_at = _scan(text or "", head)
+    out, tags, _cues, tag_at, _brackets = _scan(text or "", head)
     return [
         TagMark(tag.label, tag.param, len(_collapse("".join(out[:index]))))
         for tag, index in zip(tags, tag_at, strict=True)
@@ -341,12 +395,12 @@ def parse_reply(text: str, *, head: bool = False) -> tuple[str, list[ActionTag],
        answers with `SAY: <words>` on its own line and "only what follows
        `SAY:` reaches the speaker". Mid-sentence it is ordinary text -- "I'll
        say: nothing" must not lose its verb -- so it is anchored.
-    2. **Bare cues**: `[thinking]` and the rest of `BARE_CUE_WORDS`, which is
-       closed on purpose. `AGENTS.md` "Voice delivery" makes every OTHER
-       bracketed word a free-form voice cue that "passes through into the
-       spoken text and steers the voice", so a blanket `\\[\\w+\\]` strip
-       would eat `[whisper]` and `[laughing]`, which are meant to be spoken
-       to the engine.
+    2. **Bare cues**: `[thinking]` and the rest of `BARE_CUE_WORDS`, which
+       are also reported in the cue list (the ledger's `stripped_cues` row).
+    3. **Every other bracket** (brief 400): `[whisper]`, `[laughing]`,
+       `[long pause]`, any `[word]` or `[WORD:arg]` that is not a tag. It used
+       to pass through as a free-form voice cue; it is removed and is in no
+       list this returns (`parse_delta` reports it, for the count).
 
     and the action tags of `ACTION_TAG_RE` are parsed out as before
     (`audio_segments.py:69-81`, "The tags will be executed and stripped before
@@ -361,10 +415,100 @@ def parse_reply(text: str, *, head: bool = False) -> tuple[str, list[ActionTag],
     brain's one table two. The record is what closes the loop -- the real fix
     is in the prompt that emitted it (task 09 Part C follow-ups).
     """
-    out, tags, cues, _ = _scan(text, head)
+    out, tags, cues, _, _brackets = _scan(text, head)
     # A tag between two words leaves "a  b"; a tag on its own line leaves the
     # newlines. Collapse runs of blanks but keep one, and keep the ends.
     return _collapse("".join(out)), tags, cues
+
+
+def parse_delta(
+    text: str, *, head: bool = False,
+) -> tuple[str, list[ActionTag], list[str]]:
+    """BRIEF 400: `(speech, action tags, stripped brackets)` for the speech path.
+
+    `parse_reply` with the bracket tokens that were removed and were not tags
+    -- the bare cues and every unknown bracket, lowercased, without their
+    brackets (`[Whisper]` -> `whisper`) -- in place of the cue list, so the
+    voice session can count them (`BRACKET_COUNTS`) on the one path that
+    strips them from what Ryan hears. Same scan, same collapse.
+    """
+    out, tags, _cues, _, brackets = _scan(text, head)
+    return _collapse("".join(out)), tags, brackets
+
+
+def strip_unknown_brackets(text: str) -> str:
+    """BRIEF 400: `text` without its non-tag brackets, its TAGS KEPT.
+
+    For the model's history line (`context/history.py:SessionHistory._entry`),
+    which carries the reply as written -- `[EMOTION:x]` and `[LOOK:x]`
+    included, because the model learns its tag habit from its own lines -- and
+    must not carry the `[whisper]` it would then learn just as well. The
+    `turns` row is not edited; this is a rendering of it.
+    """
+    def keep(match: re.Match[str]) -> str:
+        if match.group("unknown") is not None or match.group("cue"):
+            return ""
+        return match.group(0)
+
+    return _collapse(_STRIP_RE.sub(keep, text or ""))
+
+
+#: BRIEF 400: at most this many distinct tokens are counted by name; the rest
+#: fold into `BRACKET_COUNTS_OTHER`, so a model that invents a new bracket per
+#: reply cannot grow `/health` without bound.
+BRACKET_COUNTS_MAX_KEYS = 64
+BRACKET_COUNTS_OTHER = "(other)"
+
+
+class BracketCounts:
+    """BRIEF 400: `/health.voice.unknown_tags` and `/health.voice.unknown_args`.
+
+    `unknown_tags`: every non-tag bracket the speech path removed, by its
+    lowercased token (`whisper: 7`), bare cues included. `unknown_args`: every
+    `[EMOTION:x]` whose `x` is not one of `EPISODE_TAGS`, by `x` lowercased --
+    lifted as a tag and left to `body/emotion.py` and the body, not stripped
+    here. Process lifetime like every other `/health.voice` counter; nothing
+    goes to the ledger; never raises; locked because the voice sockets and the
+    `/health` reader are on different threads.
+    """
+
+    __slots__ = ("_args", "_lock", "_tags")
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._tags: dict[str, int] = {}
+        self._args: dict[str, int] = {}
+
+    @staticmethod
+    def _bump(table: dict[str, int], key: str) -> None:
+        if key not in table and len(table) >= BRACKET_COUNTS_MAX_KEYS:
+            key = BRACKET_COUNTS_OTHER
+        table[key] = table.get(key, 0) + 1
+
+    def note(self, brackets: Iterable[str], tags: Iterable[ActionTag]) -> None:
+        try:
+            with self._lock:
+                for token in brackets:
+                    self._bump(self._tags, str(token))
+                for tag in tags:
+                    if tag.is_emotion:
+                        value = str(tag.param or "").strip().lower()
+                        if value and value not in EPISODE_TAGS:
+                            self._bump(self._args, value)
+        except Exception:  # noqa: BLE001 -- a counter never costs a reply
+            pass
+
+    def snapshot(self) -> dict[str, dict[str, int]]:
+        with self._lock:
+            return {"unknown_tags": dict(self._tags), "unknown_args": dict(self._args)}
+
+    def clear(self) -> None:
+        with self._lock:
+            self._tags.clear()
+            self._args.clear()
+
+
+BRACKET_COUNTS = BracketCounts()
 
 
 def parse_tags(text: str, *, head: bool = False) -> tuple[str, list[ActionTag]]:

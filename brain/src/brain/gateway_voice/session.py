@@ -65,7 +65,7 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 from .. import speaking_state, speech_onset
-from ..context.emotion_tags import EmotionSpan, parse_tags
+from ..context.emotion_tags import BRACKET_COUNTS, EmotionSpan, parse_delta
 from ..mind_loop.speech_outcome import RECORDER
 from ..row_keys import (
     MARKS_SECOND_PASS_BOUND,
@@ -3832,8 +3832,11 @@ class VoiceSession:
         whole -- stripped as normal, and its `[EMOTION:x]` arms the span it was
         always meant to arm. Nothing is lost if the `]` never comes:
         `_flush_tag_carry` speaks the carry as ordinary text at the end of the
-        run, because `[` is a character a reply may simply contain and
-        `AGENTS.md` keeps the bracketed-cue channel open on purpose.
+        run, because `[` is a character a reply may simply contain.
+
+        **Brief 400.** The same carry is what holds a split `[whi` + `sper]`
+        until it closes, so `parse_delta` strips the unknown bracket whole and
+        counts it (`BRACKET_COUNTS`, `/health.voice.unknown_tags`).
         """
         text = self._tag_carry + (text or "")
         self._tag_carry = ""
@@ -3860,7 +3863,12 @@ class VoiceSession:
         (`_flush_tag_carry`) takes exactly the same path and there is one copy
         of what a delta does.
         """
-        speech, tags = parse_tags(text, head=self._at_head)
+        speech, tags, brackets = parse_delta(text, head=self._at_head)
+        if self._speaks and (brackets or tags):
+            # BRIEF 400: counted where it is kept from the speaker, once per
+            # reply (a `speak=0` socket parses the same text and says none of
+            # it). `/health.voice.unknown_tags` and `unknown_args`.
+            BRACKET_COUNTS.note(brackets, tags)
         progress = self._progress_if_speaker()
         if progress is not None:
             # Part D: the buffer is the speakable text, so the tag and cue

@@ -9,9 +9,11 @@ what forced the choice: Tier A on task 08's prompt opened replies with a bare
 
 So the channel is closed for exactly the vocabulary the carried prompts have
 (`prompts/AGENTS.md`: the eleven `[EMOTION:x]` values, the five action labels,
-and the wake turn's `SAY:` line) and left open for everything else, because
-the same file makes every other bracketed word a deliberate free-form voice
-cue that is MEANT to reach the engine.
+and the wake turn's `SAY:` line), and since brief 400 (2026-11-08) closed for
+everything else too: `AGENTS.md` "Voice delivery" used to make every other
+bracketed word a free-form voice cue meant to reach the engine, and on the
+Gemma 4 engine's first night the robot said "[whisper]" in 13 of 23 replies.
+`tests/rules/test_400_an_unknown_bracket_is_not_a_tag.py` holds the new rule.
 
 The last test is the record: `docs/contracts/store.md` gives `runs` no json
 column, so a stripped cue lands in `ledger` with source `gateway`.
@@ -64,11 +66,12 @@ def test_a_bare_cue_is_case_insensitive_but_the_action_grammar_is_not() -> None:
     the carried regex's case sensitivity (`audio_segments.py:28-40`)."""
     assert parse_reply("[Thinking] hi")[2] == ["[Thinking]"]
     assert parse_reply("[THINKING] hi")[2] == ["[THINKING]"]
-    # Lower-case `[emotion:happy]` is not an action tag and never was; it is
-    # also not one of the closed cues, so it stays in the text as passthrough.
+    # Lower-case `[emotion:happy]` is not an action tag and never was, and it
+    # is not one of the closed cues. Since brief 400 it is an UNKNOWN bracket:
+    # removed from the speech, not lifted, and not in the ledger's cue list.
     speech, tags, cues = parse_reply("[emotion:happy] hi")
     assert (tags, cues) == ([], [])
-    assert speech == "[emotion:happy] hi"
+    assert speech == " hi"
     # `[STOP]` is still the ACTION tag it always was, and only the case the
     # carried regex never matched falls through to the cue branch.
     _, tags, cues = parse_reply("[STOP] hi")
@@ -77,13 +80,14 @@ def test_a_bare_cue_is_case_insensitive_but_the_action_grammar_is_not() -> None:
     assert (tags, cues) == ([], ["[stop]"])
 
 
-def test_a_free_form_voice_cue_is_not_touched() -> None:
-    """`AGENTS.md` "Voice delivery": `[whisper]`, `[laughing]`, `[long pause]`
-    "pass through into the spoken text and steer the voice only" -- a blanket
-    bracket strip would silently eat the feature."""
+def test_a_free_form_voice_cue_is_stripped_since_brief_400() -> None:
+    """Until brief 400 `AGENTS.md` "Voice delivery" made `[whisper]`,
+    `[laughing]`, `[long pause]` cues that "pass through into the spoken text",
+    and this test held them untouched. Ryan, 2026-11-08 03:16Z: "[whisper],
+    which isn't actually a tag, Can we strip this out?" The line is gone from
+    the prompt and the cue from the speech; it is not a ledger cue either."""
     for cue in ("[whisper]", "[laughing]", "[long pause]", "[in a tiny voice]"):
-        text = f"{cue} come closer."
-        assert parse_reply(text) == (text, [], [])
+        assert parse_reply(f"{cue} come closer.") == (" come closer.", [], [])
 
 
 # --------------------------------------------------------------------------

@@ -91,6 +91,7 @@ from . import __version__
 from .boot_probes import BootProbes
 from .context import blocks as _blocks
 from .context.align import DEFAULT_TIER_A_LOG
+from .context.emotion_tags import BRACKET_COUNTS
 from .context.history import DEFAULT_FOLD_BACKSTOP_BLOCKS as HISTORY_FOLD_BACKSTOP_BLOCKS
 from .context.history import DEFAULT_FOLD_SILENCE_S as HISTORY_FOLD_SILENCE_S
 from .context.history import DEFAULT_LAYOUT as HISTORY_LAYOUT
@@ -7413,6 +7414,13 @@ class Brain:
                 # process counters, zero until something happens. A NESTED
                 # key, so no `HEALTH_WRITES` entry.
                 "barges": VOICE_SPEECH_COUNTS.snapshot(),
+                # BRIEF 400: brackets the speech path removed that are not
+                # tags, by lowercased token (`whisper: 7`), and `[EMOTION:x]`
+                # values outside the eleven, by value -- what the model wants
+                # to say in brackets. Process counters, `{}` until it does;
+                # nothing goes to the ledger. NESTED keys, so no
+                # `HEALTH_WRITES` entry.
+                **BRACKET_COUNTS.snapshot(),
             },
         }
 

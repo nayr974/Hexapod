@@ -184,8 +184,9 @@ LATER_CUT_MAX_CHARS = 200
 #: 48 is chosen so that nothing the tag grammar can produce reaches it. The
 #: longest thing `ACTION_TAG_RE` matches is `[FACE_TRACKING:` + one `\w+` +
 #: `]` (15 + n + 1), the longest bare cue is `[face_tracking]` at 15, and the
-#: free-form voice cues `AGENTS.md` "Voice delivery" allows -- `[whisper]`,
-#: `[laughing]`, `[long pause]` -- are shorter still. Past 48 characters an
+#: unknown-bracket strip of brief 400 matches at most 48 with both brackets
+#: (`emotion_tags.UNKNOWN_BRACKET_MAX_CHARS`), so all it can strip is held
+#: whole. Past 48 characters an
 #: unmatched `[` is prose, and prose is cut normally: item 2's mark scan
 #: (`_forced`) is the second guard that still refuses to cut on punctuation
 #: inside it.
@@ -1868,9 +1869,8 @@ class ClauseCutter:
           stripped it if it is a tag, and whatever is left is ordinary text;
         * **the stream ends** -- `flush(EMIT_END_OF_STREAM)`, the one caller
           that reads `self.buffer` whole. An unmatched `[` that never became a
-          tag is prose (`AGENTS.md` "Voice delivery" keeps the bracket channel
-          open, and "[" is a character a reply may simply contain), so it is
-          spoken as written. A literal `[` must never be swallowed.
+          tag is prose ("[" is a character a reply may simply contain), so it
+          is spoken as written. A literal `[` must never be swallowed.
 
         and, as a bound rather than a rule, `open_tag_max_chars`.
         """
@@ -2128,9 +2128,9 @@ class ClauseCutter:
         where the belt goes next to the braces.
 
         It covers the closed brackets too, which the hold-back by definition
-        does not: `[whisper]` and `[long pause]` reach the cutter whole and on
-        purpose (`AGENTS.md` "Voice delivery" -- they are spoken to the engine
-        to steer the voice), and a forced cut inside one splits a cue in half.
+        does not: a closed bracket the strip does not take (one opening on a
+        digit, or past `UNKNOWN_BRACKET_MAX_CHARS`; brief 400 strips the rest)
+        reaches the cutter whole, and a forced cut inside one splits it.
 
         **And the mark must be followed by whitespace** (`last_word_end`'s
         rule, 2026-09-11). The space fallback already ends at a complete word

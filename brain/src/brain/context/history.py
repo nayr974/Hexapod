@@ -178,6 +178,7 @@ from ..row_keys import (
 )
 from .align import ALIGN_HEAD, AlignedPrefix, PrefixAligner, align_filler
 from .blocks import WORDS_PER_TOKEN
+from .emotion_tags import strip_unknown_brackets
 
 _LOG = logging.getLogger(__name__)
 
@@ -1332,7 +1333,7 @@ class SessionHistory:
                 self._pending_run = run
             entry = self._entry(row_id, run, role, row)
             if (entry is not None and role == "assistant"
-                    and is_bare_promise(row.get("text"),
+                    and is_bare_promise(strip_unknown_brackets(str(row.get("text") or "")),
                                         calls.get(run) if run else None)):
                 # Task 73 D.1. Left out of the MODEL's history and out of
                 # nothing else: the `turns` row and every ledger row of this
@@ -1363,6 +1364,11 @@ class SessionHistory:
                row: Mapping[str, Any]) -> HistoryTurn | None:
         text = _collapse(str(row.get("text") or ""))
         if role == "assistant":
+            # BRIEF 400: the reply's tags stay (the model learns its tag habit
+            # from its own lines) and any other bracket goes, or the model
+            # reads back the `[whisper]` the speaker never said and writes
+            # more of it. The `turns` row is untouched.
+            text = _collapse(strip_unknown_brackets(text))
             # `compaction.py:43-52`: the marker, never the draft. This brain
             # persists `""` for a SILENT run, so empty *is* the silence.
             body = text or SILENT_MARKER

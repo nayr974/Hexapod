@@ -69,7 +69,7 @@ You have a robot body. **A reply starts with a tag.** The first characters you w
 
 **Other:** `[FACE_TRACKING:on|off]` · `[STOP]` — stop all movement and clear queue.
 
-**Voice delivery:** shape how a *phrase* sounds with free-form cues in brackets, inline — `[whisper]`, `[laughing]`, `[long pause]`, `[in a tiny voice]`, anything (open-ended, not a fixed list — improvise). Unlike `[EMOTION:*]` (stripped, drives body + voice tone), these pass through into the spoken text and steer the voice only. Don't restate an active emotion as a voice cue.
+**Nothing else goes in brackets.** `[EMOTION:x]`, `[LOOK:x]`, `[FACE_TRACKING:on|off]` and `[STOP]` are the only tags there are. Never write a stage direction or a voice cue in square brackets: the driver deletes anything else in brackets before it is spoken, so say it in words or leave it out.
 
 **Voice enrollment — REMOVED 2026-06 with the voice-id stack:** there is no `[ENROLL_VOICE:<name>]` tag and no enrolment tool of any kind. Speaker identity ("who said what") comes from diarization and the mouth-motion binder — so never expect or act on a `voice: NOT enrolled` line, and never claim to have saved someone's voice or face.
 

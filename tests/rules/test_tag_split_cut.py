@@ -233,8 +233,7 @@ def test_an_unclosed_bracket_in_prose_is_emitted_as_text_at_end_of_stream() -> N
     """The hold-back's second release condition. **A literal `[` must never be
     swallowed.**
 
-    `AGENTS.md` "Voice delivery" keeps the bracketed channel open on purpose,
-    and a reply may simply contain a `[` -- a stage direction, a citation, a
+    A reply may simply contain a `[` -- a stage direction, a citation, a
     line of code read aloud. It is held back only while it could still become a
     tag; when the stream ends it was not one, so it is said as written.
     """
@@ -266,14 +265,17 @@ async def test_the_socket_speaks_an_unclosed_bracket_that_was_never_a_tag() -> N
 
 
 @asyncio_test
-async def test_a_free_form_cue_survives_whole_because_it_is_meant_to() -> None:
-    """`[whisper]` is NOT a tag: `AGENTS.md` makes it a voice cue that "passes
-    through into the spoken text and steers the voice only". It must reach the
-    engine intact -- which means no cut inside it either."""
+async def test_a_free_form_cue_is_held_whole_and_dropped_since_brief_400() -> None:
+    """`[whisper]` is NOT a tag, and since brief 400 it is not spoken either
+    (it used to be a voice cue `AGENTS.md` passed through). Split across the
+    four-character deltas, it is still held whole by the carry and then
+    removed whole -- no half of it reaches the engine."""
     session, observer = driven_session(hold())
     seen, _ = await emitted(session, observer, deltas("Come closer. [whisper] I have news."))
     print(seen)
-    assert "[whisper]" in " ".join(text for text, _ in seen)
+    spoken = " ".join(text for text, _ in seen)
+    assert "whisper" not in spoken and "[" not in spoken
+    assert spoken == "Come closer. I have news."
 
 
 # --------------------------------------------------------------------------
