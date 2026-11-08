@@ -78,6 +78,7 @@ import math
 import os
 import pathlib
 import re
+import threading
 
 from .blocks import WORDS_PER_TOKEN, TokenCounter
 
@@ -98,7 +99,29 @@ from .blocks import WORDS_PER_TOKEN, TokenCounter
 #: caches in; if it is ever the number a running brain used, something above
 #: it stopped passing `block=` and that is the bug.
 BLOCK_TOKENS = 1600
-MAX_ALIGN_ITERS = 10
+
+#: BRIEF 405: THE BUDGET IS TWO HALVES, THE ESTIMATES AND A WALK.
+#:
+#: Until 405 this was one number, 10, and every count was an estimate step.
+#: On 2026-11-08 under Gemma 4 (block 32) the boot seal and four reseals spent
+#: all ten without landing ("10 token counts did not reach a multiple of 32
+#: (started at 14846, last count 14910)"). The live `/tokenize` showed the
+#: filler was not the cause -- all 63 words cost one token in every position
+#: -- the search was: its per-word estimate was `(count - base) / words`,
+#: which carries the 33-token header, so at one word it read 35 tokens a word
+#: and the steps crept 1, 2, 3, 4, 5, 5, 4, 3, 2 to two tokens short.
+#:
+#: `ALIGN_ESTIMATE_ITERS` is the old ten, kept for the estimate steps. The
+#: walk then moves one filler unit a count and needs at most one block of
+#: them, because the filler is measured to cost exactly one token a unit
+#: (`measure_filler`): 32 on Gemma. `ALIGN_WALK_MAX` bounds it on a big block,
+#: where the estimates have already come within a unit or two and 64 is far
+#: more than a walk there takes; the walk's own bound is
+#: `min(block, ALIGN_WALK_MAX)`. `MAX_ALIGN_ITERS` is their sum and is the
+#: most counts the loop can make, never what it usually makes (two to four).
+ALIGN_ESTIMATE_ITERS = 10
+ALIGN_WALK_MAX = 64
+MAX_ALIGN_ITERS = ALIGN_ESTIMATE_ITERS + ALIGN_WALK_MAX
 
 #: `BRAIN_TIER_A_LOG`'s default: where `deploy/tier-a-vllm.service` sends the
 #: engine's stdout ("WHERE THIS UNIT LOGS").
@@ -157,20 +180,219 @@ def align_head() -> str:
 # and an exact multiple is reachable. Taken from bench/03/loadgen.py's
 # ALIGN_WORDS; the order here is a fixed cycle rather than that script's
 # seeded draw, which is deterministic on any machine without carrying an RNG.
-ALIGN_WORDS = (
+ALIGN_WORDS = tuple((
     "the of and to in a is it that for on with as at by from or an be this are was not but they "
     "will can has had one all you we she its their there when what which who how why then than "
     "into over about after before under while some more most other such only own same few both each"
-).split()
+).split())
 
 
-def align_filler(words: int) -> str:
-    """`words` filler words under a labelled header. Deterministic: identical
-    text for the same count on every run, process and machine, and
-    ``align_filler(w)`` is a prefix of ``align_filler(w + 1)``."""
+def align_filler(words: int, units: tuple[str, ...] | None = None) -> str:
+    """`words` filler units under a labelled header. Deterministic: identical
+    text for the same count and units on every run, process and machine, and
+    ``align_filler(w)`` is a prefix of ``align_filler(w + 1)``.
+
+    `units` is the cycle `measure_filler` kept for this tokenizer (brief 405);
+    `None` is `ALIGN_WORDS`, which is what every tokenizer measured so far
+    keeps whole."""
     if words <= 0:
         return ""
-    return align_head() + " ".join(ALIGN_WORDS[i % len(ALIGN_WORDS)] for i in range(words)) + "\n"
+    cycle = units or ALIGN_WORDS
+    return align_head() + " ".join(cycle[i % len(cycle)] for i in range(words)) + "\n"
+
+
+# --------------------------------------------------------------------------
+# brief 405: the filler measured once per tokenizer, and the search counted
+# --------------------------------------------------------------------------
+
+#: Fewer one-token words than this and the filler falls back to a unit cycle
+#: (the brief's number).
+FILLER_MIN_UNITS = 8
+
+#: The fallbacks, in order, each measured the same way before it is used. A
+#: space-separated letter costs one Gemma token; a space-separated DIGIT costs
+#: TWO (the space and the digit, measured 2026-11-08 on gx10-1's `/tokenize`),
+#: so the letters come first and the digits are only the last thing tried.
+FALLBACK_CYCLES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("letters", tuple("abcdefghijklmnopqrstuvwxyz")),
+    ("digits", tuple("0123456789")),
+)
+
+
+@dataclasses.dataclass(frozen=True)
+class FillerUnits:
+    """The filler cycle a tokenizer was measured to count one token a unit.
+
+    `source`: `words` (all of `ALIGN_WORDS`), `words-kept` (the subset that
+    cost one, re-measured as a cycle), `letters` / `digits` (a fallback),
+    `unproven` (nothing measured clean; `ALIGN_WORDS` is used and the walk is
+    all that lands it), or `unmeasured` (a counter with no `tokenizer_id`:
+    the tests' stubs, never the live counter).
+    """
+
+    units: tuple[str, ...]
+    source: str
+    tokenizer: str | None = None
+    #: positions measured, and how many of them cost exactly one token
+    positions: int = 0
+    one_token: int = 0
+    #: `/tokenize` counts the measurement spent
+    calls: int = 0
+    #: What the filler costs beyond `ALIGN_HEAD` and its units: the closing
+    #: newline, ONE token on Gemma 4 (head 33, one word 35). The first
+    #: estimate adds it; before 405 it did not, so a base whose
+    #: `base + head + 1` sat on a boundary overshot it by one -- the opening
+    #: move of every live failure. 0 when unmeasured, the stubs' old shape.
+    closing: int = 0
+
+    def as_dict(self) -> dict[str, object]:
+        return {"tokenizer": self.tokenizer, "source": self.source,
+                "units": len(self.units), "positions": self.positions,
+                "one_token": self.one_token, "calls": self.calls,
+                "closing": self.closing}
+
+
+UNMEASURED = FillerUnits(ALIGN_WORDS, "unmeasured")
+
+#: One measurement per tokenizer per process: the boot measures, every seal
+#: after it reads this. Keyed by the counter's `tokenizer_id` (the engine's
+#: model name, `tier_a_counter`), so a different model name measures again.
+_FILLER_BOOK: dict[str, FillerUnits] = {}
+_BOOK_LOCK = threading.Lock()
+_SEARCH: dict[str, object] = {}
+
+
+def _fresh_search() -> dict[str, object]:
+    return {"aligns": 0, "already_aligned": 0, "landed": 0, "landed_by_walk": 0,
+            "walk_steps": 0, "walk_steps_max": 0, "retargets": 0, "failures": 0,
+            "last": None}
+
+
+def reset_filler_book() -> None:
+    """Forget every measurement and zero the search counters (tests only)."""
+    with _BOOK_LOCK:
+        _FILLER_BOOK.clear()
+        _SEARCH.clear()
+        _SEARCH.update(_fresh_search())
+
+
+reset_filler_book()
+
+
+def _unit_costs(count_tokens: TokenCounter, cycle: tuple[str, ...]
+                ) -> tuple[list[int], int, int]:
+    """Each unit's marginal cost IN PLACE: `count(head + u1 .. uK + "\n")` for
+    K = 1 .. len + 1, differenced. Entry j is unit `j`'s cost after unit
+    `j - 1`; unit 0's is read at the wrap, after the cycle's last unit, which
+    is where it sits in every filler longer than one cycle. Also returns the
+    first count, from which `measure_filler` reads the closing cost."""
+    seq = list(cycle) + [cycle[0]]
+    counts = [count_tokens(ALIGN_HEAD + " ".join(seq[:k]) + "\n")
+              for k in range(1, len(seq) + 1)]
+    deltas = [b - a for a, b in zip(counts, counts[1:], strict=False)]   # units 1 .. len-1, then 0
+    return [deltas[-1]] + deltas[:-1], len(counts), counts[0]
+
+
+def measure_filler(count_tokens: TokenCounter, tokenizer: str,
+                   logger: logging.Logger | None = None) -> FillerUnits:
+    """Brief 405 (1): measure the filler once against the live tokenizer.
+
+    Keeps the `ALIGN_WORDS` whose marginal cost is exactly one token where
+    they sit; when fewer than `FILLER_MIN_UNITS` qualify, or the kept subset
+    does not count one a unit as a cycle of its own, falls back to the letter
+    cycle and then the digit cycle, each measured the same way. Logged ONCE,
+    with its counts. 64 counts of a short text on the live tokenizer, which
+    is also what it costs when every word qualifies, as all 63 do on Gemma 4.
+    """
+    log = logger or _LOG
+    head = count_tokens(ALIGN_HEAD)
+
+    def closing(first: int) -> int:
+        # one unit costs one token by the time this is asked
+        return max(0, first - head - 1)
+
+    costs, calls, first = _unit_costs(count_tokens, ALIGN_WORDS)
+    calls += 1
+    kept = tuple(w for w, c in zip(ALIGN_WORDS, costs, strict=True) if c == 1)
+    found: FillerUnits | None = None
+    if len(kept) == len(ALIGN_WORDS):
+        found = FillerUnits(ALIGN_WORDS, "words", tokenizer, len(costs), len(kept), calls,
+                            closing(first))
+    elif len(kept) >= FILLER_MIN_UNITS:
+        again, more, first = _unit_costs(count_tokens, kept)
+        calls += more
+        if all(c == 1 for c in again):
+            found = FillerUnits(kept, "words-kept", tokenizer, len(costs), len(kept), calls,
+                                closing(first))
+    if found is None:
+        for name, cycle in FALLBACK_CYCLES:
+            unit_costs, more, first = _unit_costs(count_tokens, cycle)
+            calls += more
+            if all(c == 1 for c in unit_costs):
+                found = FillerUnits(cycle, name, tokenizer, len(costs), len(kept), calls,
+                                    closing(first))
+                break
+    if found is None:
+        found = FillerUnits(ALIGN_WORDS, "unproven", tokenizer, len(costs), len(kept), calls)
+        log.warning(
+            "prefix filler: measured once against %s: %d of %d filler words cost exactly "
+            "one token in place, and neither the letter nor the digit cycle counts one a "
+            "unit (%d token counts); the walk alone lands the seal, costs %s",
+            tokenizer, len(kept), len(costs), calls, sorted(set(costs)))
+        return found
+    log.info(
+        "prefix filler: measured once against %s: %d of %d filler words cost exactly one "
+        "token in place (%d token counts); filler units: %s (%d), closing %d token(s)",
+        tokenizer, len(kept), len(costs), calls, found.source, len(found.units),
+        found.closing)
+    return found
+
+
+def filler_for(count_tokens: TokenCounter, logger: logging.Logger | None = None) -> FillerUnits:
+    """The measured filler for this counter's tokenizer, measuring it once.
+
+    A counter without `tokenizer_id` is a stub and gets `ALIGN_WORDS`
+    unmeasured, so no test's call count moves. The lock is held across the
+    measurement: the boot and a reseal's worker thread asking at once measure
+    once, not twice.
+    """
+    tokenizer = getattr(count_tokens, "tokenizer_id", None)
+    if not tokenizer:
+        return UNMEASURED
+    with _BOOK_LOCK:
+        known = _FILLER_BOOK.get(tokenizer)
+        if known is None:
+            known = measure_filler(count_tokens, tokenizer, logger)
+            _FILLER_BOOK[tokenizer] = known
+        return known
+
+
+def alignment_health() -> dict[str, object]:
+    """`/health.prefix_alignment`: the filler measurement and the search.
+
+    `filler.measurements` is how many tokenizers were measured this process
+    (1 after a healthy boot, never one per seal); `filler` names the latest.
+    `search` counts every `PrefixAligner.align` since boot: `landed_by_walk`
+    and `walk_steps_max` say how often and how far the one-unit walk had to
+    go, `retargets` how often a count passed its boundary and settled on the
+    next, and `failures` is the number that used to be a WARNING per seal.
+    """
+    with _BOOK_LOCK:
+        latest = list(_FILLER_BOOK.values())[-1] if _FILLER_BOOK else UNMEASURED
+        filler = dict(latest.as_dict(), measurements=len(_FILLER_BOOK))
+        search = dict(_SEARCH)
+    return {"filler": filler, "search": search}
+
+
+def _note_search(**changes: object) -> None:
+    with _BOOK_LOCK:
+        for key, value in changes.items():
+            if key == "last":
+                _SEARCH["last"] = value
+            elif key == "walk_steps_max":
+                _SEARCH[key] = max(int(_SEARCH[key]), int(value))  # type: ignore[arg-type]
+            else:
+                _SEARCH[key] = int(_SEARCH[key]) + int(value)  # type: ignore[arg-type]
 
 
 # --------------------------------------------------------------------------
@@ -597,6 +819,10 @@ class AlignedPrefix:
     #: block: `tokens_after - tokens_before - ALIGN_HEAD - 1`, and exactly 0
     #: on the early return, which is the cliff edge and not the ideal case.
     slack: int = 0
+    #: BRIEF 405: the filler cycle this seal was padded with, so a caller that
+    #: re-renders the filler from a word count (`SessionHistory.region_text`'s
+    #: `lines` layout) renders the same units the count was taken of.
+    units: tuple[str, ...] = ALIGN_WORDS
 
     @property
     def padding_tokens(self) -> int:
@@ -671,10 +897,18 @@ class PrefixAligner:
                     f"skipped 0, SLACK 0 -- one more token of prompt costs a "
                     f"whole {n}-token block")
             self.log.info("prefix alignment: %d tokens, %s", c0, note)
+            _note_search(aligns=1, already_aligned=1)
             return AlignedPrefix(prefix, c0, c0, 0, 1, note, block=n, skipped=0, slack=0)
-        # One filler word is one token, so this converges in a couple of
-        # calls; the ratio is re-measured each time anyway, and an overshoot
-        # simply moves the target to the next multiple.
+        # BRIEF 405: A SEARCH THAT ENDS. The estimate steps aim at the
+        # boundary using the filler's MARGINAL cost -- the slope between the
+        # last two filler counts, or, before there are two, the first count
+        # less the base AND the header -- never `(count - base) / words`,
+        # which carried the 33-token header and read 35 tokens a word at one
+        # word under Gemma's 32-token block. Once an estimate would move one
+        # unit or less, or the estimates are spent, the search WALKS: one
+        # unit a count, which on a filler measured to cost one token a unit
+        # (`filler_for`) reaches every count, bounded by the block. A count
+        # past its boundary settles on the next multiple and never reverses.
         #
         # The first estimate subtracts what `ALIGN_HEAD` itself costs. Without
         # that, a prefix needing `k` tokens of padding gets `k` filler *words*
@@ -685,27 +919,63 @@ class PrefixAligner:
         # Part D aligns twice (the bootstrap files, then the prelude on its own
         # boundary) and the wasted block would land between them, so the daily
         # prelude rebuild would re-warm two blocks instead of one.
-        per_word = 1.0 / WORDS_PER_TOKEN
+        filler = filler_for(self.count_tokens, self.log)
+        units = filler.units
+        measured = filler.source not in ("unmeasured", "unproven")
+        per_word = 1.0 if measured else 1.0 / WORDS_PER_TOKEN
         overhead = max(0, self.count_tokens(prefix + ALIGN_HEAD) - c0)
-        first = max(n * math.ceil((c0 + overhead + 1) / n), floor_tokens)
-        need = max(1, first - (c0 + overhead))
-        words = max(1, int(round(need * WORDS_PER_TOKEN)))
+        fixed = overhead + filler.closing
+        first = max(n * math.ceil((c0 + fixed + 1) / n), floor_tokens)
+        need = max(1, first - (c0 + fixed))
+        words = max(1, int(round(need / per_word)))
+        estimate_budget = min(ALIGN_ESTIMATE_ITERS, self.max_iters)
+        walk_budget = max(0, min(n, ALIGN_WALK_MAX, self.max_iters - estimate_budget))
         text, count, used = prefix, c0, 0
-        while used < self.max_iters:
+        estimates = walks = retargets = 0
+        walking = False
+        previous: tuple[int, int] | None = None
+        target = first
+        while True:
             used += 1
-            text = prefix + align_filler(words)
+            text = prefix + align_filler(words, units)
             count = self.count_tokens(text)
             if count % n == 0 and count >= floor_tokens:
                 break
-            if count > c0:
-                per_word = max(0.25, (count - c0) / float(words))
-            target = max(n * (c0 // n + 1), n * math.ceil(count / n), floor_tokens)
+            if previous is not None and words != previous[0]:
+                slope = (count - previous[1]) / float(words - previous[0])
+            else:
+                slope = (count - c0 - fixed) / float(words)
+            if slope > 0:
+                per_word = min(4.0, max(0.5, slope))
+            if count > target:
+                retargets += 1
+            target = max(n * math.ceil(count / n), floor_tokens)
             step = int(round((target - count) / per_word))
-            words = max(1, words + (step if step else (1 if target > count else -1)))
+            if not walking and (step <= 1 or estimates >= estimate_budget):
+                walking = True
+            if walking:
+                if walks >= walk_budget:
+                    break
+                walks += 1
+                step = 1
+            else:
+                estimates += 1
+            previous = (words, count)
+            words = max(1, words + step)
         if count % n != 0 or count < floor_tokens:
+            _note_search(aligns=1, failures=1, retargets=retargets, walk_steps=walks,
+                         walk_steps_max=walks,
+                         last={"base": c0, "count": count, "counts": used + 2,
+                               "estimates": estimates, "walks": walks, "landed": False})
             raise AlignmentError(
-                f"{self.max_iters} token counts did not reach a multiple of {n} "
-                f"at or above {floor_tokens} (started at {c0}, last count {count})")
+                f"{used} token counts did not reach a multiple of {n} "
+                f"at or above {floor_tokens} (started at {c0}, last count {count}; "
+                f"{estimates} estimate step(s) of {estimate_budget}, {walks} walk step(s) "
+                f"of {walk_budget}, filler {filler.source})")
+        _note_search(aligns=1, landed=1, landed_by_walk=1 if walks else 0,
+                     retargets=retargets, walk_steps=walks, walk_steps_max=walks,
+                     last={"base": c0, "count": count, "counts": used + 2,
+                           "estimates": estimates, "walks": walks, "landed": True})
         # -- OBSERVABILITY ONLY, below this line -----------------------------
         # Nothing here feeds a decision: `text`, `count` and `words` are
         # already fixed, and every quantity is arithmetic on numbers this call
@@ -720,6 +990,10 @@ class PrefixAligner:
         slack = max(0, count - c0 - overhead - 1)
         note = (f"{c0} -> {count} tokens, {words} filler words, "
                 f"{used + 1} token counts, block {n}, skipped {skipped}, slack {slack}")
+        if walks:
+            # 405: the walk is the search's last resort inside one block; the
+            # line says when it ran, so a tokenizer that needs it is visible.
+            note += f", walked {walks} unit(s) after {estimates} estimate step(s)"
         #: 395 stage (ii): A SKIP THE HEADER ALONE FORCES IS NOT A TRIM TO
         #: MAKE. Invariant 14's warning is for `block > ALIGN_HEAD`, where a
         #: base inside the header's window below a boundary pays one whole
@@ -750,4 +1024,4 @@ class PrefixAligner:
                 skipped, n, c0, reachable - c0, reachable, overhead, count,
                 trim, reachable, count - reachable)
         return AlignedPrefix(text, c0, count, words, used + 1, note,
-                             block=n, skipped=skipped, slack=slack)
+                             block=n, skipped=skipped, slack=slack, units=units)

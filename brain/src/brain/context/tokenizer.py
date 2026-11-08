@@ -205,4 +205,9 @@ def tier_a_counter(base_url: str, model: str, *, api_key: str | None = None,
         response.raise_for_status()
         return int(response.json()["count"]) - int(state["overhead"])
 
+    # BRIEF 405: the tokenizer this counter asks, by the engine's model name.
+    # `align.filler_for` measures the filler once per name and reads it back
+    # on every later seal; a counter without the attribute (a test's stub) is
+    # never measured.
+    count.tokenizer_id = model  # type: ignore[attr-defined]
     return count

@@ -90,7 +90,7 @@ from zoneinfo import ZoneInfo
 from . import __version__
 from .boot_probes import BootProbes
 from .context import blocks as _blocks
-from .context.align import DEFAULT_TIER_A_LOG
+from .context.align import DEFAULT_TIER_A_LOG, AlignmentError, alignment_health
 from .context.emotion_tags import BRACKET_COUNTS
 from .context.history import DEFAULT_FOLD_BACKSTOP_BLOCKS as HISTORY_FOLD_BACKSTOP_BLOCKS
 from .context.history import DEFAULT_FOLD_SILENCE_S as HISTORY_FOLD_SILENCE_S
@@ -4937,6 +4937,16 @@ class Brain:
         )
         try:
             self._align_now(specs)
+        except AlignmentError as exc:
+            # 405: the engine ANSWERED; the search did not land. The old line
+            # called this "unreachable" (2026-11-08 04:29:12Z), which sent the
+            # reader to the network when the cause was the arithmetic.
+            log.warning(
+                "context: the prefix alignment did not land (%s); serving the "
+                "unaligned prefix",
+                exc,
+            )
+            return
         except Exception as exc:  # noqa: BLE001 - a tier that is down must not stop the brain
             log.warning(
                 "context: Tier A /tokenize is unreachable (%s); serving the "
@@ -6914,6 +6924,11 @@ class Brain:
             # `env` | `metrics` | `log` | `default` said so. `default` means
             # the engine could not be asked and the boundary is a guess.
             "prefix_block": self.block_size.as_dict() if self.block_size else None,
+            #: BRIEF 405: `filler` is the one measurement of the filler against
+            #: the live tokenizer (`measurements` 1 after a healthy boot, never
+            #: one per seal); `search` counts every alignment since boot, and
+            #: `failures` is what used to be a WARNING per seal under Gemma.
+            "prefix_alignment": alignment_health(),
             #: TASK 257: the identity files this brain actually LOADED, each
             #: with which copy it came from and the sha of the text that
             #: reached the prefix. The override is Ryan's, under the state

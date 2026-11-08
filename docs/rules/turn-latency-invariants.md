@@ -854,6 +854,37 @@ for on all 108.
     `16785 -> 17600`) with **677 tokens of slack** on the bootstrap.
     Fix: none is owed while `skipped` reads 0; the number to act on
     when it does not is the `TRIM` on the warning.
+    *2026-11-08 (brief 405, gx10-2's read of gx10-1 on 232f597d): UNDER A
+    BLOCK SMALLER THAN THE HEADER, THE SEARCH ITSELF COULD NOT LAND.* Under
+    Gemma 4 (block 32, `ALIGN_HEAD` 33) the boot seal failed at 04:29:12Z
+    ("10 token counts did not reach a multiple of 32 ... (started at 14846,
+    last count 14910)"), the unaligned prefix was served until the boot
+    probe's retry 120.6 s later, and reseals failed the same way at
+    03:48:41Z (24125 -> 24191) and 04:24:59Z / 04:29:08Z (23454 -> 23518).
+    The live `/tokenize` (127.0.0.1:18300, bench bodies) REFUTED the
+    tokenizer-merge reading: all 63 `ALIGN_WORDS` cost one token in every
+    position on three bases, a letter costs one, a digit TWO, and the
+    filler's closing newline costs one. The fault was the search's own
+    arithmetic. It aimed at `base + head + 1` without the newline, so the
+    two residues where that sat on a boundary (29 and 30 of 32, one seal in
+    16) overshot by one. It then estimated a word as
+    `(count - base) / words`, which carries the 33-token header (35 a word
+    at one word), so it crept 1, 2, 3, 4, 5, 5, 4, 3, 2 and ended two short.
+    A one-token-per-word double reproduces all three live lines to the
+    token. 395's fixture left the newline free, which is why it passed.
+    Symptom: "token counts did not reach a multiple of N" on the boot line
+    (worded "Tier A /tokenize is unreachable" until 405) or on "history:
+    the reseal failed". Check: `/health.prefix_alignment.search.failures`
+    0 and `filler.measurements` 1. Fix (405): the filler is measured once per
+    tokenizer (`align.measure_filler`, 65 counts: the header alone, then the
+    cycle and its wrap; logged once as "prefix filler: measured once
+    against ..."). The first estimate adds the measured closing cost. The
+    slope is marginal, never header-weighted. The last steps walk one unit
+    inside a block-bounded budget (`MAX_ALIGN_ITERS` = 10 estimates + 64).
+    Live against the same tokenizer every residue of 32 lands in 3 counts
+    (base, header, one filler) where the old search took 3 to 12 and failed
+    two. Any engine swap's first boot should show the measurement line once,
+    and `search.retargets` stays near 0.
 
 15. **A turn that produces NO words is not slow; nothing in this file's
     latency instruments can see it, and it is looked for FIRST.** The

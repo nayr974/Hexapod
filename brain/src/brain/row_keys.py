@@ -2472,6 +2472,9 @@ HEALTH_WRITES: frozenset[str] = frozenset({
     "boot_probes",
     "ambient", "console", "decode_pacing", "gates", "history", "history_reseed",
     "history_summary", "integrations", "mind", "nightly", "prefix_block",
+    #: BRIEF 405: the filler measured once per tokenizer and the alignment
+    #: search's counters (`align.alignment_health`).
+    "prefix_alignment",
     #: TASK 360: `turn.echo_guard`, the post-tool re-say guard's record.
     "turn",
     "prefix_tokens", "prefix_tools", "prefix_warm", "prefix_warm_deferrals",

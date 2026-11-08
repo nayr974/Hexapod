@@ -1146,6 +1146,7 @@ class SessionHistory:
         #: and the `lines_words` it was computed at.
         self.sealed_blocks = 0
         self.sealed_filler_words = 0
+        self.sealed_filler_units: tuple[str, ...] | None = None
         self.sealed_lines_words = 0
         self.sealed_tokens = 0
         self.sealed_at: float | None = None
@@ -1735,7 +1736,8 @@ class SessionHistory:
             return "\n\n" + (body if body.endswith("\n") else body + "\n")
         lines = self.lines_text()
         words = self.filler_words
-        return "\n\n" + lines + (align_filler(words) if words > 0 else "\n")
+        return "\n\n" + lines + (align_filler(words, self.sealed_filler_units)
+                                   if words > 0 else "\n")
 
     # -- the reseal --------------------------------------------------------
     def drop_to_ceiling(self) -> int:
@@ -2111,6 +2113,8 @@ class SessionHistory:
         self.scale = min(2.0, max(0.5, region_tokens / approx)) if approx > 0 else 1.0
         self.sealed_blocks = blocks
         self.sealed_filler_words = aligned.filler_words
+        #: 405: the units the seal was counted with, for `region_text`.
+        self.sealed_filler_units = aligned.units
         self.sealed_lines_words = self.lines_words
         self.sealed_tokens = region_tokens
         self.sealed_at = stamp
