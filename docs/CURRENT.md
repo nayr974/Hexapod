@@ -660,6 +660,18 @@ EGOMOTION_PX 50 (a cumulative-pan guard); decor narration ("Static scene showing
 not covered. 395 PHASE A running (the download; static items 1, 2, 10; no launch); at 00:20Z
 MemFree 32.7 GiB after the receipt refilled the cache, under 16 + 22, so PHASE B needs his
 drop_caches again just before the launch, asked in gx10-2's session.
+AND (2026-11-08 00:24Z): 395 PHASE A: `nvidia/Gemma-4-26B-A4B-NVFP4` @ a19cfe00 (17.5 GiB) LOADS ON STOCK
+vLLM 0.33 by static reading, no patch (experts named layers.N.experts.M.*, taken as-is by the
+per-expert mapper and the ModelOpt NvFp4 MoE); W4A4 on the experts only, attention and MLP
+bf16, KV FP8; every tokenizer and template hash differs from Qwen's, its template a third
+revision 94899c0f. BLOCK: text-only weights 16.4 GiB, the load about 24.6 GiB before KV, over
+the 22 GiB cap; the live 262144 context is about 2.6 GiB of KV per sequence. RULED: (a)
+shaped: cap = MemFree after his drop - 16 - 4 GiB, --max-model-len 32768 (the prefix is
+20.8k), KV bounded about 2 GiB, max-num-seqs 2, utilisation from the cap, CUDA graphs on; the
+need computed BEFORE asking him for the drop; if the budget cannot cover it, stage (i) moves
+to gx10-1 in an outage window (timer armed before the stop, the Qwen engine stopped through
+live_plan.py's route and never removed, Gemma at the live max-model-len, ten minutes, Gemma
+removed, Qwen back, the window's length in the DONE); never a tier-b stop.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
