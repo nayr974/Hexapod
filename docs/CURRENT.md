@@ -708,6 +708,29 @@ brief 398. STAGE (ii) IS GO on his standing word (152: "let's try it as the main
 live turn"; 153: "let's try 1 for a trial"); his conversation decides whether it stays.
 HIS WORD on the numbers (2026-11-08 02:09Z): "let's give it a shot for the live turn" (decision 153
 confirmed on the measured result).
+AND (2026-11-08 03:02Z): 395 PHASE P LANDED c64397ac (LIGHT, 12328 passed, 36 new tests); gx10-1 not yet
+pulled. `live_plan.py capture-successor --spec gemma4` (schema 2) builds the candidate
+container `gemma4-a4b` from SUCCESSOR_SPECS (stage (i)'s arm B argv, gmu 0.33 = 40.1 GiB,
+about 1.25M KV tokens, port 18300, --memory 48g); `boot_actor.py --successor` starts it and
+hexapod-memwatch-gemma4-a4b; engine_boot parses `kv lcm block sizes`; BRAIN_TIER_A_LOCK_LABEL
+with tier-a-gemma4 lines in models.lock. Argv diff: 14 kept, 6 changed, 6 added, 3 dropped
+(--mamba-ssm-cache-dtype, --compilation-config, --enable-log-requests which put his words in
+docker logs); mounts 12 -> 2. PINS [way back]: PREFIX_BLOCK 32 [1600], HISTORY_MAX_BLOCKS 400
+[8], FOLD_BACKSTOP_BLOCKS 200 [4], TIER_A_MODEL gemma-4-26b-a4b-nvfp4 [qwen3.8-flash-next],
+ENGINE_CONTAINER gemma4-a4b [qwen38-flash], TIER_A_LOCK_LABEL tier-a-gemma4 [tier-a]. THE
+WINDOW: pull, capture-successor, create-stopped, check-stopped before T0 (no outage); quiet
+gate; T0 a 40 min guard (restore-stage2.sh, never `docker rm`); Qwen's memwatch and engine
+stopped; the successor started, 200 in about 4 min, start lines read; the six pins; ONE
+restart_ordered (publishing c64397ac); the first warm uncached 12 on a 32-multiple seal; the
+guard disarmed. Tier A down about 5 min, voice about 8. THE WAY BACK, one line: `REC=<dir>;
+touch $REC/.pins-moved $REC/.brain-restarted; RESTORE_REC=$REC bash
+bench/395/scripts/restore-stage2.sh` (stops gemma4-a4b, starts qwen38-flash, 200, memwatch,
+the six pins reverted, one restart). On reboot dockerd brings gemma4-a4b back (unless-stopped),
+qwen38-flash stays down, no memwatch for either (a gap that exists today). RULED: NO FULL
+receipt on gx10-1 until 399 lands (the receipt scripts hard-code qwen38-flash); HISTORY 400
+and FOLD 200 confirmed; the 4.2k reseal re-prefill a later brief; one bench-only raw SSE
+capture allowed; thinking OFF for the live turn; the checkpoint mounted in place and the
+pinned memwatch.sh unmodified are acceptable for the trial. GO on the quiet gate.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1124,7 +1147,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 395 stage (ii) (the swap on gx10-1) -> 398 (an inner directive is never spoken) -> the morning read -> the morning read -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 395 stage (ii) (the swap on gx10-1) -> 399 (the engine's name from the pin) -> 398 (an inner directive is never spoken) -> the morning read -> the morning read -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1152,7 +1175,11 @@ RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In 
    (decision 152: stage (i) on gx10-2 under the same memory standing (cap 22 GiB,
    self-stop under 20 GiB, no pressure), stock vLLM, no patch; stage (ii) on gx10-1 by the
    checklist if it passes; the Qwen container kept as the way back; Ryan judges.
-1. 398, after 395: an inner directive is never spoken (turn 19566 said "Ryan's back at the
+1. 399, after 395 and ahead of 398: the engine's name comes from the pin (window_receipt.sh,
+   four_gates.sh, quiet_gate.py, tier-a-restore.sh and the memwatch unit hard-code qwen38-flash;
+   a FULL receipt on gx10-1 would stop nothing and start Qwen beside Gemma). RULE UNTIL IT
+   LANDS: NO FULL receipt on gx10-1.
+2. 398, after 399: an inner directive is never spoken (turn 19566 said "Ryan's back at the
    desk and I'm not meant to greet...", the presence directive of 19564 read aloud).
 2b. THE MORNING READ, when he reports or on 11-08 09:00Z (after the first nightly note at
    08:45Z local midnight being 07:00Z): the note's existence and its arrival in the prelude;
