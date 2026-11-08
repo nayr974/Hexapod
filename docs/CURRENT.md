@@ -731,6 +731,14 @@ receipt on gx10-1 until 399 lands (the receipt scripts hard-code qwen38-flash); 
 and FOLD 200 confirmed; the 4.2k reseal re-prefill a later brief; one bench-only raw SSE
 capture allowed; thinking OFF for the live turn; the checkpoint mounted in place and the
 pinned memwatch.sh unmodified are acceptable for the trial. GO on the quiet gate.
+AND (2026-11-08 03:12Z): SWAPPED. The quiet gate opened 03:02:06Z; the 40 min guard armed 03:02:15Z;
+qwen38-flash stopped 03:02:29Z; `gemma4-a4b` has served 200 on :18300 since 03:06:50Z (Tier A
+down 4 min 21 s); THE BRAIN restarted ONCE at 03:07:53Z on live tree c64397ac with the six
+pins; the guard disarmed unfired 03:11:25Z. /health ok, prefix_block 32, block_agrees and
+lock_agrees True; the first settled warm cached 19392 (the seal), uncached 12, 280 ms; KV
+17.4 GiB (1.25M tokens, 4.78x); memwatch-gemma4-a4b active; qwen38-flash and every qwen38*
+container present, stopped, unchanged. THE LIVE MODEL IS GEMMA 4 26B-A4B NVFP4 (a19cfe00) ON
+vLLM 0.33.0; RYAN'S CONVERSATION DECIDES WHETHER IT STAYS. DONE follows the landing.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
