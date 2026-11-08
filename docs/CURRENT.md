@@ -864,6 +864,16 @@ null class should have refused. Brief 408, after 407. Next: 406.
 HIS QUESTION (2026-11-08 07:04Z): "why at most every two hours?" My guess, not a measurement; with 404's three
 guards the cost is off-turn and small, and the inner life's passes are minutes apart. 406 gains
 part (3): the floor drops from 7200 s to 900 s.
+LANDED (2026-11-08 07:42Z) 406: 0dd8edab (LIGHT, 12424 passed, 17 new tests seen to fail first), all three parts,
+published 07:37:52Z, brain only. Live: `/health.tools.recall_budgets` {turn 6000, inner 2500,
+turn_sources [voice, web]}; `on_my_mind.reseal_min_s` 900; warm 24736/24748 uncached 12;
+alignment failures 0; boot W1 E0, no reseal-failed line. today, yesterday, the day before
+yesterday, N days ago, this week, last week and weekdays resolve on the robot's day. NARROWINGS:
+the budget is keyed per TURN source (a robot-started social or presence turn gets 2500);
+"today" is usually empty (no note yet). FINDING for 407's read: this boot sealed at 17184 with
+22 tools (14, then 22) against 23 at the last; one family registers or not from boot to boot,
+probably an integration probe. Deviation stated: a bench /tokenize body scp'd to gx10-1's /tmp
+and removed. Next: 407.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1280,7 +1290,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 406 (recall's words for days and its two budgets; BUILDING) -> 407 (one seal after the tools have registered) -> 408 (an activity question is about the doing) -> 399 (the engine's name from the pin) -> 398 (an inner directive is never spoken) -> 401 (the registry prints its inventory) -> the morning read -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 407 (one seal after the tools have registered; BUILDING) -> 408 (an activity question is about the doing) -> 399 (the engine's name from the pin) -> 398 (an inner directive is never spoken) -> 401 (the registry prints its inventory) -> the morning read -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1301,14 +1311,10 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-1. 406 (BUILDING): recall's words for days and its two budgets (403's two questions: the inner
-   life makes 98% of recall calls and a whole-day answer is Tier A prefill, so the live turn
-   keeps 6k and the inner life 2.5k; "yesterday", "today", "last week" resolve on the robot's
-   day as a date does).
-2. 407, after 406: one seal after the tools have registered (403's boot WARNING: three
+1. 407 (BUILDING): one seal after the tools have registered (403's boot WARNING: three
    registration stages, 11 then 15 then 23 tools; its part (2), a reseal deferring to an owed
    realign, LANDED IN 404; what remains is one seal at boot and the DONE's read).
-3. 408, after 407: an activity question is about the doing, and a description of a person is
+2. 408, after 407: an activity question is about the doing, and a description of a person is
    not an activity (404's finding: the live curiosity "Ryan was seen a shirtless man with a
    beard ... for the first time. What is it, and what is it for?" is in the prompt now).
 4. 399, after 408 and ahead of 398: the engine's name comes from the pin (window_receipt.sh,
