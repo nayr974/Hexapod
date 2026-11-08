@@ -782,6 +782,11 @@ daily notes are there; and a day exists only where the nightly wrote a day_summa
 it did not before 392. Brief 403, after 402: days keep a reserved share of the ten, the
 whole digest is indexed, the description names the notes. The live count of episodes and
 his recall calls go to the morning read.
+AND (2026-11-08 03:46Z): HIS QUESTION: "if the robot specifically searches for a day or time period, why
+would there be a 10 line cap?" No reason: 254's figure for a mixed search, left in place by
+317, and a day renders as ONE line (date and summary). 403 AMENDED: a day or week asked for,
+or a date/range query, is returned whole (summary, beats, digest text), every day in the range,
+under a token budget, not a line cap; the ten stays for `any` only.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
