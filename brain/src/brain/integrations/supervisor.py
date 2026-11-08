@@ -119,6 +119,9 @@ class IntegrationSupervisor:
         self.stagger_s = stagger_s
         self.log = logger or log
         self.scheduler: Any = None
+        #: BRIEF 409: the wall clock `/health.integrations.briefing` reads the
+        #: summary's age on (`None`, the real one, on the robot).
+        self.clock = clock
         self.runners: dict[str, IntegrationRunner] = {}
         self._extra_jobs: list[tuple[JobSpec, Any]] = []
         #: BRIEF 407: what `probe_at_boot` found, `None` until it ran.
@@ -172,7 +175,28 @@ class IntegrationSupervisor:
             "integrations": [r.status.health() for r in self.runners.values()],
             #: BRIEF 407: the boot probes, `None` when they never ran.
             "boot": self.boot,
+            #: BRIEF 409: the summary row the family follows, and the
+            #: summarise job's own last outcome beside it, so a held or
+            #: timed-out run reads as `last_run.outcome` with the row still
+            #: `fresh` rather than as a missing tool.
+            "briefing": self._briefing_health(),
         }
+
+    def _briefing_health(self) -> dict[str, Any] | None:
+        if briefing_module.NAME not in self.runners or self.store is None:
+            return None
+        try:
+            row = briefing_module.summary_state(self.store, now=self.clock)
+            return {
+                "summary": {key: row[key] for key in
+                            ("present", "fresh", "at", "age_s", "no_news", "reason")}
+                | {"stories": len(row["stories"])},
+                "last_run": briefing_module.last_run_state(self.store) or None,
+            }
+        except Exception:  # noqa: BLE001 - /health never fails on one section
+            self.log.warning("integrations: the briefing health could not be read",
+                             exc_info=True)
+            return None
 
     # ---------------------------------------------------------------- booting
 
@@ -298,6 +322,21 @@ class IntegrationSupervisor:
         )
         return armed
 
+    def rearm_job(self, name: str):
+        """BRIEF 409: `rearm(delay_s)` for one of this supervisor's jobs.
+
+        Resolved at call time, not at build time, because the jobs are built
+        before `attach` hands the supervisor its scheduler. Raises when there
+        is no scheduler yet, so the caller records that no retry was armed
+        rather than believing one was."""
+
+        def rearm(delay_s: float) -> Any:
+            if self.scheduler is None:
+                raise RuntimeError("no scheduler attached")
+            return self.scheduler.schedule_in(name, delay_s)
+
+        return rearm
+
     def _handler(self, runner: IntegrationRunner):
         """One probe, then re-arm from the backoff. The re-arm is in a
         `finally`: a probe cancelled at the job's wall cap must still come
@@ -346,7 +385,8 @@ def build_integrations(
     clock: Any = None,
     only: Iterable[str] | None = None,
     #: TASK 170: the summarise job's one Tier A call. `None` is a brain with no
-    #: gateway mounted, and the job then writes `no_news` with the reason
+    #: gateway mounted, and the job then records `unavailable / no gateway`
+    #: in `state.briefing.last_run` and keeps the summary row (brief 409)
     #: rather than raising -- the same shape as the fetch recording "skipped,
     #: no sources configured".
     gateway: Any = None,
@@ -446,7 +486,12 @@ def build_integrations(
                 after=("briefing_fetch",),
             ),
             briefing_module.summarize_handler(
-                store=store, gateway=gateway, clock=clock, registry=registry
+                store=store, gateway=gateway, clock=clock, registry=registry,
+                #: BRIEF 409 (1): a HELD summarise re-arms itself on the
+                #: scheduler after the reply, rather than waiting for the next
+                #: fetch three hours on. Late-bound: `supervisor.scheduler` is
+                #: set by `attach`, after this registration.
+                rearm=supervisor.rearm_job("briefing_summarize"),
             ),
         )
     return supervisor

@@ -245,6 +245,41 @@ SUMMARY_KEY = "briefing.summary"
 SUMMARY_PRIORITY = 1
 SUMMARY_DEADLINE_S = 60.0
 
+#: BRIEF 409: THE SUMMARISE JOB'S OWN LAST OUTCOME, SEPARATE FROM THE ROW.
+#: At 2026-11-08 07:20:05Z `briefing_summarize` was held by the gateway's
+#: speech hold (`AmbientHeld`) and wrote `state.briefing.summary` as
+#: `no_news`, `reason: held` OVER A FRESH SUMMARY; `apply_family` read that
+#: row, withdrew `briefing_read`, a realign followed (23 tools to 22), and the
+#: 07:37 boot found no fresh row -- about three hours with no way to ask the
+#: robot for the news, over a run that never asked the model anything. A hold
+#: is not a result. So the summary row is written by exactly two outcomes --
+#: a SUMMARY, and a fetch that ran and FOUND NOTHING (`no items`) -- and every
+#: other outcome (held, aborted for his voice, timeout, a refused or failed
+#: call, an empty reply, no gateway, no or stale cache) leaves the row exactly
+#: as it was and records itself HERE instead, so the row's freshness stays
+#: the row's own window and the family follows it.
+LAST_RUN_KEY = "briefing.last_run"
+
+#: The `outcome` words `state.briefing.last_run` and the job's ledger row use.
+OUTCOME_SUMMARISED = "summarised"
+OUTCOME_NO_NEWS = "no_news"
+OUTCOME_HELD = "held"
+OUTCOME_TIMEOUT = "timeout"
+OUTCOME_UNAVAILABLE = "unavailable"
+OUTCOME_KEPT = "kept"
+
+#: BRIEF 409 (1): A HELD RUN IS RETRIED AFTER THE HOLD CLEARS, not at the next
+#: `FETCH_CRON` fire three hours later. The job has no cron of its own (it is
+#: armed by the fetch's trigger), so the retry is a `schedule_in` from inside
+#: the run, the way the integration probes re-arm from their backoff. 60 s is
+#: longer than the median reply and well inside `HOLD_MAX_S` (300 s), so the
+#: retry usually lands after the reply that held it; one still held re-arms
+#: again, a held call costs nothing (it is refused before anything is sent),
+#: and `MAX_HELD_RETRIES` bounds a hold that will not clear to 30 minutes
+#: before the next fetch takes over.
+HELD_RETRY_S = 60.0
+MAX_HELD_RETRIES = 30
+
 
 def split_sources(value: str | None) -> tuple[str, ...]:
     """`a, b ,c` to `("a", "b", "c")`. Empty and whitespace give ``()``."""
@@ -1335,6 +1370,42 @@ def _unavailable(payload: dict[str, Any], reason: str) -> dict[str, Any]:
     return out
 
 
+def classify_failure(exc: BaseException) -> tuple[str, str]:
+    """BRIEF 409 (2): `(outcome, reason)` for a summarise call that raised.
+
+    `AmbientHeld` (the speech hold refused it before it was sent) and
+    `AmbientAborted` (his voice took the slot back mid-call) are both HELD:
+    the design working, not a fault, and each is retried after the reply.
+    A deadline or a timeout of any layer is TIMEOUT. Anything else is
+    UNAVAILABLE with its sanitised class and message. Keyed on the class
+    NAME, as the handler always was, so a gateway stub in a test and the real
+    `brain.gateway` classes classify alike.
+    """
+    import asyncio as _asyncio
+
+    name = type(exc).__name__
+    if "Held" in name:
+        return OUTCOME_HELD, "held"
+    if "Aborted" in name:
+        return OUTCOME_HELD, "aborted_for_voice"
+    if (isinstance(exc, (TimeoutError, _asyncio.TimeoutError, _asyncio.CancelledError))
+            or "Timeout" in name or "Deadline" in name):
+        return OUTCOME_TIMEOUT, "timeout"
+    return OUTCOME_UNAVAILABLE, sanitize_error(f"{name}: {exc}")
+
+
+def last_run_state(store: Any) -> dict[str, Any]:
+    """`state.briefing.last_run`'s payload, `{}` when never written."""
+    if store is None:
+        return {}
+    try:
+        row = store.get("state", LAST_RUN_KEY)
+    except Exception:  # noqa: BLE001 - an unreadable row is no row
+        return {}
+    payload = (row or {}).get("json")
+    return dict(payload) if isinstance(payload, Mapping) else {}
+
+
 def summarize_handler(
     *,
     store: Any = None,
@@ -1345,6 +1416,10 @@ def summarize_handler(
     #: the row is written, not at the next probe, so the tool exists for the
     #: turn after the summary lands.
     registry: Any = None,
+    #: BRIEF 409 (1): `rearm(delay_s)` arms THIS job again, `delay_s` from
+    #: now -- the supervisor passes `scheduler.schedule_in` bound to the job's
+    #: name. `None` (every test that does not ask for it) re-arms nothing.
+    rearm: Any = None,
 ):
     """`briefing_summarize`: the cache to `state.briefing.summary`. TASK 170.
 
@@ -1364,12 +1439,26 @@ def summarize_handler(
     after every fetch would move when those are written. This writes
     `state.briefing.summary`, which the tool family and the Self block read.
     The nightly keeps working unchanged, which is step 1's own requirement.
+
+    **BRIEF 409: THE ROW IS WRITTEN BY A RESULT, NEVER BY A NON-RESULT.**
+    Two outcomes write `state.briefing.summary`: a summary, and a fresh cache
+    with no items (a fetch that ran and found nothing -- the one honest
+    `no_news`). Every other outcome -- held, aborted, timeout, a refused or
+    failed call, an empty reply, no gateway, no or stale cache -- leaves the
+    row byte-for-byte as it was and writes `state.briefing.last_run` with its
+    own reason, so a fresh summary stays fresh until its own `FRESH_S` window
+    expires and `apply_family` (which reads only the row) leaves
+    `briefing_read` where it was: no withdrawal, no realign.
     """
     import datetime as _dt
 
-    from mind.briefing import NO_NEWS, cache, fresh, items, prompt
+    from mind.briefing import FRESH_S, NO_NEWS, age_s, cache, items, prompt
+
+    from ..scheduler.ledger import HELD
 
     now = clock or (lambda: _dt.datetime.now(_dt.UTC))
+    #: Consecutive held runs since the last run that was not held.
+    streak = {"held": 0}
 
     def _record(payload: dict[str, Any]) -> None:
         if store is None:
@@ -1388,6 +1477,70 @@ def summarize_handler(
             log.warning("briefing: state.%s could not be written", SUMMARY_KEY,
                         exc_info=True)
 
+    def _last_run(payload: dict[str, Any]) -> None:
+        if store is None:
+            return
+        try:
+            store.set("state", LAST_RUN_KEY, {"json": payload}, writer=writer)
+        except Exception:  # noqa: BLE001
+            log.warning("briefing: state.%s could not be written", LAST_RUN_KEY,
+                        exc_info=True)
+
+    def _kept(stamp: str, outcome: str, reason: str, *, n_items: int,
+              n_sources: int, status: str) -> dict[str, Any]:
+        """A non-result: the row is KEPT, the reason goes to `last_run` and to
+        one ledger row, and nothing is written to `state.briefing.summary`."""
+        row = summary_state(store, now=now)
+        retry_in: float | None = None
+        if outcome == OUTCOME_HELD:
+            streak["held"] += 1
+            if rearm is not None and streak["held"] <= MAX_HELD_RETRIES:
+                try:
+                    rearm(HELD_RETRY_S)
+                    retry_in = HELD_RETRY_S
+                except Exception:  # noqa: BLE001 - a lost retry costs one fetch period
+                    log.warning("briefing summarize: the held retry could not be armed",
+                                exc_info=True)
+        else:
+            streak["held"] = 0
+        state = {
+            "at": stamp,
+            "job": "briefing_summarize",
+            "outcome": outcome,
+            "reason": reason,
+            "kept": True,
+            "row_at": row["at"],
+            "row_fresh": row["fresh"],
+            "items": n_items,
+            "sources": n_sources,
+        }
+        if outcome == OUTCOME_HELD:
+            state["held_streak"] = streak["held"]
+            state["retry_in_s"] = retry_in
+        _last_run(state)
+        ledger_row = {"job": "briefing_summarize", "status": status,
+                      "reason": reason, "items": n_items, "stories": 0,
+                      "kept_row_at": row["at"], "kept_row_fresh": row["fresh"]}
+        if outcome == OUTCOME_HELD:
+            ledger_row["retry_in_s"] = retry_in
+        _record(ledger_row)
+        if outcome == OUTCOME_HELD:
+            if retry_in is not None:
+                log.info("briefing summarize: held (%s); the summary row is kept "
+                         "(at %s, fresh %s), retry in %.0f s (%d of %d)",
+                         reason, row["at"] or "none", row["fresh"], retry_in,
+                         streak["held"], MAX_HELD_RETRIES)
+            else:
+                log.info("briefing summarize: held (%s); the summary row is kept "
+                         "(at %s, fresh %s), no retry armed (%d held in a row); "
+                         "the next fetch re-arms it", reason, row["at"] or "none",
+                         row["fresh"], streak["held"])
+        else:
+            log.info("briefing summarize: %s (%s); the summary row is kept "
+                     "(at %s, fresh %s)", outcome, reason, row["at"] or "none",
+                     row["fresh"])
+        return state
+
     async def run() -> dict[str, Any]:
         try:
             return await _run()
@@ -1400,36 +1553,49 @@ def summarize_handler(
         for_date = at.date().isoformat()
         record = cache(store) if store is not None else {}
         rows = items(record)
+        n_sources = len(record.get("sources") or ())
         #: `fresh` takes EPOCH seconds, not a datetime: `mind/briefing.py`
         #: reads `fetched_at` and compares against `now` as a float.
         epoch = at.timestamp()
 
-        if not fresh(record, epoch) or not rows:
-            why = ("no cache" if not record
-                   else "no items" if not rows
-                   else "stale")
+        if not record:
+            #: BRIEF 409 (2): no cache is not "a fetch ran and found nothing"
+            #: (every fetch that runs writes one). The row is kept and its own
+            #: window decides; the job's status is unchanged (a success): no
+            #: call was made and nothing failed.
+            return _kept(stamp, OUTCOME_KEPT, "no cache", n_items=len(rows),
+                         n_sources=n_sources, status=OUTCOME_KEPT)
+        cache_age = age_s(record, epoch)
+        if cache_age is None or cache_age > FRESH_S:
+            #: A cache that is not this fetch's is not this fetch's verdict.
+            return _kept(stamp, OUTCOME_KEPT, "stale", n_items=len(rows),
+                         n_sources=n_sources, status=OUTCOME_KEPT)
+        if not rows:
+            why = "no items"
+            #: THE ONE HONEST `no_news`: the fetch ran, its cache is fresh,
+            #: and it found nothing.
+            streak["held"] = 0
             payload = {"at": stamp, "for_date": for_date, "no_news": True,
-                       "reason": why, "items": len(rows),
-                       "sources": len(record.get("sources") or ())}
+                       "reason": why, "items": len(rows), "sources": n_sources}
             _write(payload)
+            _last_run({"at": stamp, "job": "briefing_summarize",
+                       "outcome": OUTCOME_NO_NEWS, "reason": why, "kept": False,
+                       "row_at": stamp, "items": len(rows), "sources": n_sources})
             _record({"job": "briefing_summarize", "status": NO_NEWS,
                      "reason": why, "items": len(rows),
-                     "sources": len(record.get("sources") or ()), "stories": 0})
+                     "sources": n_sources, "stories": 0})
             log.info("briefing summarize: %s (%s)", NO_NEWS, why)
             return payload
 
         if gateway is None:
-            payload = {"at": stamp, "for_date": for_date, "no_news": True,
-                       "reason": "no gateway", "items": len(rows),
-                       "sources": len(record.get("sources") or ())}
-            _write(payload)
-            _record({"job": "briefing_summarize", "status": "unavailable",
-                     "reason": "no gateway", "items": len(rows), "stories": 0})
-            return _unavailable(payload, "no gateway")
+            state = _kept(stamp, OUTCOME_UNAVAILABLE, "no gateway", n_items=len(rows),
+                          n_sources=n_sources, status=UNAVAILABLE)
+            return _unavailable(state, "no gateway")
 
         from ..gateway.types import CompletionRequest
 
         messages = prompt(rows, at.date())
+        outcome, why = OUTCOME_SUMMARISED, ""
         try:
             completion = await gateway.complete(CompletionRequest(
                 tier="a",
@@ -1439,22 +1605,30 @@ def summarize_handler(
                 messages=list(messages),
             ))
             text = str(getattr(completion, "text", "") or "").strip()
-            why = "" if text else "empty reply"
-        except Exception as exc:  # noqa: BLE001 - a failed call is an outcome
-            name = type(exc).__name__
-            text, why = "", ("held" if "Held" in name else sanitize_error(f"{name}: {exc}"))
+            if not text:
+                outcome, why = OUTCOME_UNAVAILABLE, "empty reply"
+        except BaseException as exc:  # noqa: BLE001 - a failed call is an outcome
+            text = ""
+            outcome, why = classify_failure(exc)
             log.info("briefing summarize: the call did not complete (%s)", why)
+            if not isinstance(exc, Exception):
+                #: The job's wall cap cancelled it (`_run_capped`). The row is
+                #: kept and the timeout recorded, and the cancel goes on up.
+                _kept(stamp, outcome, why, n_items=len(rows), n_sources=n_sources,
+                      status=UNAVAILABLE)
+                raise
 
         if not text:
-            payload = {"at": stamp, "for_date": for_date, "no_news": True,
-                       "reason": why or "empty reply", "items": len(rows),
-                       "sources": len(record.get("sources") or ())}
-            _write(payload)
-            _record({"job": "briefing_summarize", "status": "unavailable",
-                     "reason": why or "empty reply", "items": len(rows),
-                     "stories": 0})
-            return _unavailable(payload, why or "empty reply")
+            status = HELD if outcome == OUTCOME_HELD else UNAVAILABLE
+            state = _kept(stamp, outcome, why, n_items=len(rows),
+                          n_sources=n_sources, status=status)
+            if outcome == OUTCOME_HELD:
+                out = dict(state)
+                out[HANDLER_STATUS_KEY] = HELD
+                return out
+            return _unavailable(state, why)
 
+        streak["held"] = 0
         stories = summary_stories(text)
         payload = {
             "at": stamp,
@@ -1467,17 +1641,21 @@ def summarize_handler(
             "text_chars": len(text),
             "sha": hashlib.sha256(text.encode("utf-8")).hexdigest()[:16],
             "items": len(rows),
-            "sources": len(record.get("sources") or ()),
+            "sources": n_sources,
             "fetched_at": record.get("fetched_at"),
         }
         _write(payload)
+        _last_run({"at": stamp, "job": "briefing_summarize",
+                   "outcome": OUTCOME_SUMMARISED, "reason": "", "kept": False,
+                   "row_at": stamp, "items": len(rows), "sources": n_sources,
+                   "stories": len(stories)})
         #: COUNTS, NEVER THE TEXT: `ledger` is never pruned, and eight
         #: summaries a day would put the news cycle in it twice over -- the
         #: fetch job's own reasoning, applied to the summary.
         _record({"job": "briefing_summarize", "status": "summarised",
                  "for_date": for_date, "stories": len(stories),
                  "items": len(rows), "text_chars": len(text),
-                 "sources": len(record.get("sources") or ()),
+                 "sources": n_sources,
                  "sha": payload["sha"]})
         log.info("briefing summarize: %d story(ies) for %s from %d headline(s)",
                  len(stories), for_date, len(rows))
@@ -1488,6 +1666,11 @@ def summarize_handler(
 
 __all__ = [
     "CACHE_KEY",
+    "HELD_RETRY_S",
+    "LAST_RUN_KEY",
+    "MAX_HELD_RETRIES",
+    "classify_failure",
+    "last_run_state",
     "EC_BASE",
     "SUMMARY_KEY",
     "SUMMARY_PRIORITY",

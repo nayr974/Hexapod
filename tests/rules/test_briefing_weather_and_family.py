@@ -502,7 +502,9 @@ async def test_IT_DOES_NOT_WRITE_THE_NIGHTLYS_OWN_ROW(store):
     assert store.get("state", "mind.briefing") is None
 
 
-async def test_a_stale_cache_is_no_news_today_with_its_reason(store):
+async def test_a_stale_cache_keeps_the_row_and_records_its_reason(store):
+    """BRIEF 409 (2): a stale cache is not "a fetch ran and found nothing",
+    so it writes no `no_news` row; its reason is `state.briefing.last_run`'s."""
     registry = ToolRegistry()
     seed_cache(store, fetched_at="2026-10-13T10:00:00Z")
     gateway = StubGateway(SUMMARY_TEXT)
@@ -510,39 +512,50 @@ async def test_a_stale_cache_is_no_news_today_with_its_reason(store):
     payload = await briefing_module.summarize_handler(
         store=store, gateway=gateway, clock=at(), registry=registry)()
 
-    assert payload["no_news"] is True and payload["reason"] == "stale"
+    assert payload["kept"] is True and payload["reason"] == "stale"
+    assert store.get("state", briefing_module.SUMMARY_KEY) is None
+    assert briefing_module.last_run_state(store)["reason"] == "stale"
     #: NO CALL AT ALL: the robot does not spend a Tier A slot summarising a
     #: cache it has already decided is too old.
     assert gateway.requests == []
     assert briefing_module.TOOL_NAME not in registry.names()
 
 
-async def test_an_empty_cache_and_a_missing_gateway_are_each_a_written_reason(store):
+async def test_an_empty_cache_and_a_missing_gateway_are_each_a_recorded_reason(store):
     no_cache = await briefing_module.summarize_handler(
         store=store, gateway=StubGateway(SUMMARY_TEXT), clock=at())()
-    assert no_cache["no_news"] is True and no_cache["reason"] == "no cache"
+    assert no_cache["kept"] is True and no_cache["reason"] == "no cache"
+    assert store.get("state", briefing_module.SUMMARY_KEY) is None
 
+    #: THE ONE HONEST `no_news`: the fetch ran and found nothing.
     seed_cache(store, items=0)
     no_items = await briefing_module.summarize_handler(
         store=store, gateway=StubGateway(SUMMARY_TEXT), clock=at())()
-    assert no_items["reason"] == "no items"
+    assert no_items["no_news"] is True and no_items["reason"] == "no items"
 
     seed_cache(store)
     no_gateway = await briefing_module.summarize_handler(
         store=store, gateway=None, clock=at())()
-    assert no_gateway["no_news"] is True and no_gateway["reason"] == "no gateway"
+    assert no_gateway["reason"] == "no gateway"
+    assert no_gateway["outcome"] == briefing_module.OUTCOME_UNAVAILABLE
+    #: and the no-items row it found is left as it was
+    row = briefing_module.summary_state(store, now=at())
+    assert row["reason"] == "no items"
 
 
 async def test_a_held_call_is_a_recorded_outcome_and_not_a_failed_job(store):
     """`_check_ambient_hold` refuses tier A at priority >= 1 while the robot
-    speaks. That is the design working, so it is a row and not a traceback."""
+    speaks. That is the design working, so it is a row and not a traceback --
+    and, since brief 409, a `held` job and a `last_run`, never a summary row."""
     seed_cache(store)
     held = type("AmbientHeld", (Exception,), {})
 
     payload = await briefing_module.summarize_handler(
         store=store, gateway=StubGateway(raises=held("speaking")), clock=at())()
 
-    assert payload["no_news"] is True and payload["reason"] == "held"
+    assert payload["outcome"] == "held" and payload["reason"] == "held"
+    assert payload["job_status"] == "held"
+    assert store.get("state", briefing_module.SUMMARY_KEY) is None
 
 
 async def test_the_ledger_rows_carry_counts_and_never_the_text(store):
