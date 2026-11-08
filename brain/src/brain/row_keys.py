@@ -2481,6 +2481,9 @@ HEALTH_WRITES: frozenset[str] = frozenset({
     #: BRIEF 383 (3): the tool count a turn sends, and whether the prefix's
     #: differs from it -- the 15-against-23 of 2026-11-07, on the surface.
     "turn_tools", "prefix_tools_differ",
+    #: BRIEF 407: the one boot seal -- its tool count, families, the boot
+    #: probes, and every family that moved the specs after it.
+    "boot_seal",
     #: Task 96 B, and declared here rather than only written, because
     #: `/health` is a SURFACE in this file and an undeclared key on it
     #: fails `test_the_writer_writes_exactly_what_is_declared` -- which
