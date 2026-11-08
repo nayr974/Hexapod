@@ -810,6 +810,18 @@ from speech and the history line, the turns row verbatim; `/health.voice.unknown
 395's known finding), ERROR 0. FINDING, Gemma-era before 400: four "history: the reseal failed
 (10 token counts did not reach a multiple of 32)" WARNINGs from the c64397ac child at
 03:37:57Z and 03:48:41Z, none since the restart yet; to the morning read. Next: 402.
+LANDED (2026-11-08 04:35Z) 402: 232f597d (LIGHT, 12365 passed, 21 new tests seen to fail first), published
+04:29:11Z, brain only. Live at 04:10Z: `mind.people` held 12 records, 10 of them anon (minted
+09-12 and 09-14 from unlabelled entities, none since); the renderer drops them now, so "People
+I know" reads ryan and someone; the next nightly (~08:45Z) tombstones the 10 into `forgotten`
+with one row each, deleting nothing; `enrolled` reads labelled `id:` rows only (which lets
+Siddhang, row 998, through at last). Warm 23232/23244, uncached 12, block 32. Boot WARNING 4
+ERROR 0. FINDING: the boot seal FAILED alignment ("10 token counts did not reach a multiple of
+32 (started 14846, last 14910); serving the unaligned prefix") and landed on the probe's
+second attempt 120.6 s later; the same root as 400's reseal WARNINGs: `align.py`'s search
+assumes one filler word is one token and Gemma's tokenizer disagrees. BRIEF 405, now, ahead
+of 403. FOR RYAN: a people record named `someone` is kept (not anon; its summary is about
+him) and 82 `curiosity.*anon*` rows are untouched. Next: 405.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1226,7 +1238,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 402 (a person the robot knows has a name; BUILDING) -> 403 (the daily notes are findable) -> 404 (what is on its mind reaches the prompt) -> 399 (the engine's name from the pin) -> 398 (an inner directive is never spoken) -> 401 (the registry prints its inventory) -> the morning read -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 405 (the filler lands on 32 under any tokenizer) -> 403 (the daily notes are findable) -> 404 (what is on its mind reaches the prompt) -> 399 (the engine's name from the pin) -> 398 (an inner directive is never spoken) -> 401 (the registry prints its inventory) -> the morning read -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1247,11 +1259,11 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-1. 402 (BUILDING), ahead of 399: a person the robot knows has a name (his report: "People I
-   know" lists `anon cda8c2`; `enrolled` admits every person entity, so the nightly mints a
-   record for a stranger; only a named identity gets a record, the anon records are tombstoned,
-   the renderer refuses them). Decision 154.
-2. 403, after 402, ahead of 399: the daily notes are findable (his report: recall_memory does
+1. 405, NOW, ahead of 403: the filler lands on 32 under any tokenizer (402's finding: the boot
+   seal failed alignment, "10 token counts did not reach a multiple of 32 (14846..14910)", the
+   unaligned prefix served 120.6 s until a retry landed; the same root as 400's four reseal
+   WARNINGs; `align.py` assumes one filler word is one token, Gemma's tokenizer disagrees).
+2. 403, after 405, ahead of 399: the daily notes are findable (his report: recall_memory does
    not reach the nightly digests; days rank last under a 10-line cut, exact-word match over
    summary and beats only, the description never names the daily notes).
 3. 404, after 403, ahead of 399: what is on its mind reaches the prompt (his design question:
