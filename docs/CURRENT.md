@@ -744,6 +744,14 @@ which isn't actually a tag, Can we strip this out?" Brief 400, ahead of 399: a b
 token outside the vocabulary (EMOTION, LOOK, the body's set) is stripped before speech and
 before the transcript, counted by text in `/health.voice.unknown_tags`, and the prompt names
 the vocabulary once; nothing else about the model's prose is touched.
+AND (2026-11-08 03:23Z): HIS QUESTION: "I thought we built a tool to allow the robot to search it's own
+memory. Looking at tools.md, I don't see it. Further, tools.md seems overly large and verbose,
+it could probably use stripping down?" ANSWER: `recall_memory` exists (254,
+`brain/src/brain/tools/memory.py:1120`); `docs/rules/tools.md` is the 2026-09-06 extraction of
+the OLD app's sixteen tools for the port, searched never loaded, cited by `tools/config.py`
+for its numbers, so it is kept with a header saying what it is (this push). Brief 401, after
+398: the live registry prints its inventory (name, one line, timeout, who may call it) into a
+short section at the top of that file, pinned equal to the code by test.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1160,7 +1168,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 395 stage (ii) (the swap on gx10-1) -> 400 (an unknown bracket is not a tag) -> 399 (the engine's name from the pin) -> 398 (an inner directive is never spoken) -> the morning read -> the morning read -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 395 stage (ii) (the swap on gx10-1) -> 400 (an unknown bracket is not a tag) -> 399 (the engine's name from the pin) -> 398 (an inner directive is never spoken) -> 401 (the registry prints its inventory) -> the morning read -> the morning read -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1197,6 +1205,9 @@ RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In 
    LANDS: NO FULL receipt on gx10-1.
 2. 398, after 399: an inner directive is never spoken (turn 19566 said "Ryan's back at the
    desk and I'm not meant to greet...", the presence directive of 19564 read aloud).
+3. 401, after 398: the registry prints its own inventory into the top of docs/rules/tools.md,
+   held equal by test (his report: recall_memory missing from a 422-line extraction of the
+   old app's tools; the planning session added the header saying what the file is).
 2b. THE MORNING READ, when he reports or on 11-08 09:00Z (after the first nightly note at
    08:45Z local midnight being 07:00Z): the note's existence and its arrival in the prelude;
    the items with no evidence yet (a social remark to him and `windows.who`, his reply

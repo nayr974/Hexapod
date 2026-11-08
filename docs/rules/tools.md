@@ -1,5 +1,14 @@
 # Tools: extracted registry, loop and tool inventory
 
+> **What this file is (2026-11-08 03:23Z).** The OLD app's tool inventory, extracted from RRRobot
+> on 2026-09-06 for the port, with carry/re-derive/drop notes. It is a record, searched and
+> never loaded, kept because `brain/src/brain/tools/config.py` cites its numbers. It is NOT the
+> robot's current tool list: the live registry is `brain/src/brain/tools/*.py` (`recall_memory`,
+> brief 254, is in `memory.py`), and brief 401 puts the live inventory, printed by the registry
+> itself and held equal by test, at the top of this file. Ryan, 2026-11-08: "I thought we built
+> a tool to allow the robot to search it's own memory. Looking at tools.md, I don't see it.
+> Further, tools.md seems overly large and verbose, it could probably use stripping down?"
+
 Source: `/home/ryan/Repos/RRRobot` at commit `fae7481` (2026-07-10),
 `brain/reachyd/tools/` plus the loop in `brain/reachyd/turn/engine.py` and
 `brain/reachyd/providers/cortex_resident.py`. Paths below are relative to
