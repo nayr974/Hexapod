@@ -649,6 +649,17 @@ resumes with `nvidia/Gemma-4-26B-A4B-NVFP4` (NVIDIA's own quantisation, activati
 too) in place of the A16 checkpoint, every other term of the brief as written: a stock image,
 no patch (a checkpoint that needs one is BLOCKED again, not patched), the memory standing from
 the incident, stage (ii) only on a pass, the way back kept, his conversation the judgement.
+AND (2026-11-08 00:20Z): 397 LANDED be6fb17a (FULL, receipt 00:14:45Z sum-of-exits 0, 12291 passed, 37 new
+tests) and THE BRAIN and perception run live tree be6fb17a since the 2026-11-08 00:18:00Z
+ordered restart, the SECOND clean boot in a row (0/0), MUSIC=1, second pass parakeet-tdt;
+body stays 0.8.17. As built: DOING offers NONE and the parser maps it at the boundary (10 of
+10 calls since the restart classed none; today.null 46); camera narration refused; 5047662
+retracted by 5172895 (`retracted` {rows 4, curiosities 3, phrases 3}). FINDINGS, possible
+briefs: the slew guard measures one frame pair, so a slow pan (300 px over 5.4 s) never trips
+EGOMOTION_PX 50 (a cumulative-pan guard); decor narration ("Static scene showing a desk") is
+not covered. 395 PHASE A running (the download; static items 1, 2, 10; no launch); at 00:20Z
+MemFree 32.7 GiB after the receipt refilled the cache, under 16 + 22, so PHASE B needs his
+drop_caches again just before the launch, asked in gx10-2's session.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1065,7 +1076,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 397 (DOING has a null class) -> 395 (the NVIDIA NVFP4 trial) -> the morning read -> the morning read -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 395 (the NVIDIA NVFP4 trial; phase B on his drop_caches) -> the morning read -> the morning read -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1086,13 +1097,13 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-0. 395 RESUMES as a TRIAL with `nvidia/Gemma-4-26B-A4B-NVFP4` (decision 153), ahead of the
-   morning read once 397 lands: stage (i) on gx10-2 under the same memory standing (cap 22 GiB,
+0. 395 (RUNNING, phase A: the download and the static checks of items 1, 2, 10, no launch;
+   phase B, the launch, needs Ryan's drop_caches again just before it, asked in gx10-2's
+   session) as a TRIAL with `nvidia/Gemma-4-26B-A4B-NVFP4` (decision 153; PTQ, experts only,
+   attention and router BF16, KV FP8; NVIDIA's table within 0.4 of BF16; TP=1; CUTLASS or
+   Marlin MoE): stage (i) on gx10-2 under the same memory standing (cap 22 GiB,
    self-stop under 20 GiB, no pressure), stock vLLM, no patch; stage (ii) on gx10-1 by the
    checklist if it passes; the Qwen container kept as the way back; Ryan judges.
-1. 397 (RUNNING, receipt): the scene's DOING has a null class and camera narration is
-   not an activity (SEV's prompt offers NONE; "Camera pans slowly across a room" refused and
-   5047662 retracted).
 2b. THE MORNING READ, when he reports or on 11-08 09:00Z (after the first nightly note at
    08:45Z local midnight being 07:00Z): the note's existence and its arrival in the prelude;
    the items with no evidence yet (a social remark to him and `windows.who`, his reply
