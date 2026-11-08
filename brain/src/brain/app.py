@@ -145,6 +145,7 @@ from .row_keys import (
 from .speaking_state import writer as speaking_writer
 from .speech_onset import writer as onset_writer
 from .tools import DEFAULT_TOOL_TIMEOUT_S, ToolRegistry
+from .tools.memory import recall_budgets as _recall_budgets
 from .turn.echo import DEFAULT_HOLD_MS as ECHO_GUARD_HOLD_MS
 from .turn.echo import DEFAULT_SIMILARITY as ECHO_GUARD_SIMILARITY
 from .turn.engine import DEFAULT_THINKING, DEFAULT_THINKING_BUDGET, MAX_TOOL_ITERATIONS
@@ -7402,6 +7403,9 @@ class Brain:
                 "core_families": list(self.tool_families),
                 "names": list(self.tools.names()) if self.tools is not None else [],
                 "max_iterations": self.config.tool_max_iterations,
+                #: BRIEF 406: recall's two whole-day budgets, read from the
+                #: module this child imported (his turn 6k, any other 2.5k).
+                "recall_budgets": _recall_budgets(),
             },
             "integrations": (
                 self.integrations.health() if self.integrations is not None else None

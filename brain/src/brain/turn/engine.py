@@ -4750,6 +4750,9 @@ class RunEngine:
             #: world. `_read_only(run)` is the one reader; the registry
             #: refuses and the loop carries on with the refusal as a result.
             read_only=self._read_only(run),
+            #: BRIEF 406: whose turn asked, by the same column every rule
+            #: counts his turns by. `recall_memory` reads it for its budget.
+            turn_source=_turn_source(getattr(run, "turn", None)),
         )
         try:
             return await self.tools.execute(call.name, call.arguments_json, context)

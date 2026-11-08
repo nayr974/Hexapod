@@ -134,6 +134,17 @@ _WEEK = re.compile(r"^(\d{4})-W(\d{2})$")
 _WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday",
              "saturday", "sunday")
 _WEEKDAY = re.compile(r"^(?:on |last |this past )?(" + "|".join(_WEEKDAYS) + r")s?$")
+#: **BRIEF 406: THE ROBOT'S WORDS FOR DAYS**, each resolved on the ROBOT'S day
+#: (`store.boundary.service_day`, 04:00 to 04:00 in its zone, the clock
+#: `render_prelude` names "Today is" by) into the span a date or a week id
+#: already names. Days back from the robot's today; a week is the ISO week.
+_DAYS_BACK = {"today": 0, "yesterday": 1, "the day before yesterday": 2,
+              "day before yesterday": 2}
+_WEEKS_BACK = {"this week": 0, "last week": 1}
+_NUMBER_WORDS = ("one", "two", "three", "four", "five", "six", "seven",
+                 "eight", "nine", "ten")
+_N_DAYS_AGO = re.compile(
+    r"^(\d{1,3}|a|" + "|".join(_NUMBER_WORDS) + r") days? ago$")
 
 
 class SchemaError(Exception):
@@ -494,14 +505,45 @@ def _recall_episodes(store: Any, kind: str, query: str, since: str | None,
     return out
 
 
+def _robot_day(word: str, today: _dt.date) -> tuple[str, str] | None:
+    """BRIEF 406: `today`, `yesterday`, `the day before yesterday`,
+    `N days ago`, `this week`, `last week` as the span each names, or None.
+
+    `today` is the ROBOT's day, never the calendar's: at 03:30 the robot is
+    still in the day before, so "yesterday" is two calendar days back.
+    """
+    if word in _DAYS_BACK:
+        day = (today - _dt.timedelta(days=_DAYS_BACK[word])).isoformat()
+        return day, day
+    if word in _WEEKS_BACK:
+        monday = today - _dt.timedelta(days=today.weekday() + 7 * _WEEKS_BACK[word])
+        return monday.isoformat(), (monday + _dt.timedelta(days=6)).isoformat()
+    match = _N_DAYS_AGO.match(word)
+    if match is None:
+        return None
+    n = match.group(1)
+    back = (1 if n == "a" else _NUMBER_WORDS.index(n) + 1 if n in _NUMBER_WORDS
+            else int(n))
+    day = (today - _dt.timedelta(days=back)).isoformat()
+    return day, day
+
+
 def _direct_span(query: str, today: _dt.date) -> tuple[str, str] | None:
     """BRIEF 403: a query that NAMES a day or a week, as the span it names.
 
     A date is that day; `YYYY-Www` is its Monday to its Sunday; a weekday
     ("Tuesday", "last tuesday") is the most recent such day strictly before
-    `today`. Anything else is a search term and answers None.
+    `today`; and since 406 the robot's own words for days (`_robot_day`).
+    `today` is the robot's day (`service_day`, 04:00 to 04:00). Anything else
+    is a search term and answers None.
     """
     text = str(query or "").strip()
+    word = re.sub(r"\s+", " ", text.lower().rstrip("?.!")).strip()
+    if word.startswith("on "):
+        word = word[3:]
+    relative = _robot_day(word, today)
+    if relative is not None:
+        return relative
     if _DATE.match(text):
         try:
             _dt.date.fromisoformat(text)
@@ -814,8 +856,11 @@ RECALL_DESCRIPTION_NO_STORY = (
 #: tools render after the system text), so it is one sentence and the rest of
 #: the description is byte-for-byte what it was. Off with the 317 knob, since
 #: a box that serves no days must not promise them.
+#: BRIEF 406 names "yesterday" in it, the word he will use, and the rest of
+#: the clause and the description is byte-for-byte 403's.
 RECALL_NOTES_CLAUSE = ("Your own notes on each day and week are here too, and "
-                       "a date or a weekday is a direct lookup.")
+                       "a date, a weekday or a word like yesterday is a "
+                       "direct lookup.")
 RECALL_DESCRIPTION = RECALL_DESCRIPTION_NO_STORY.replace(
     " Not on every turn:", f" {RECALL_NOTES_CLAUSE} Not on every turn:")
 
@@ -918,7 +963,55 @@ STORY_RESERVE_LINES = 3
 #: 10,000 holds a week of ordinary days and the busiest week on record. The
 #: answer lives only in its own turn's tool loop (never in the history), so
 #: this is prefill on that turn's continuation and on nothing after it.
-RECALL_STORY_BUDGET_TOKENS = 10_000
+#:
+#: **BRIEF 406 SPLIT IT IN TWO, BY WHOSE TURN ASKED.** The answer is Tier A
+#: prefill on the turn that asked: 10,000 is about 1.7 s of it at the
+#: engine's measured rate (the planning session's figure, 2026-11-08), past
+#: the 1 s bound of `docs/rules/turn-latency-invariants.md` on a turn he is
+#: waiting on. The inner life made 402 of the 410 calls of the 7 days to
+#: 2026-11-08, between turns, where nobody waits but the 2.5k still holds two
+#: ordinary days whole.
+#:
+#: * HIS CONVERSATION (`ToolContext.turn_source` in `HIS_TURN_SOURCES`, the
+#:   `source IN ('voice','web')` population every other rule counts) gets
+#:   6,000: five ordinary days (about 1,160 each, the figure above), and a
+#:   whole week still comes back with the cut named.
+#: * EVERY OTHER TURN (the inner life on `reachy-iv`, the nightly, a bench,
+#:   a robot-started remark, a caller that never set the field) gets 2,500:
+#:   two ordinary days, or the heaviest day on record (1,791) with its notes.
+#:
+#: `/health.tools.recall_budgets` reads both from the running child.
+RECALL_STORY_BUDGET_TURN_TOKENS = 6_000
+RECALL_STORY_BUDGET_INNER_TOKENS = 2_500
+
+
+def story_budget(turn_source: str | None) -> int:
+    """BRIEF 406: the whole-day budget for the turn that asked."""
+    from ..row_keys import HIS_TURN_SOURCES
+
+    return (RECALL_STORY_BUDGET_TURN_TOKENS if turn_source in HIS_TURN_SOURCES
+            else RECALL_STORY_BUDGET_INNER_TOKENS)
+
+
+def recall_budgets() -> dict[str, Any]:
+    """`/health.tools.recall_budgets`: both numbers and who gets which."""
+    from ..row_keys import HIS_TURN_SOURCES
+
+    return {"turn": RECALL_STORY_BUDGET_TURN_TOKENS,
+            "inner": RECALL_STORY_BUDGET_INNER_TOKENS,
+            "turn_sources": list(HIS_TURN_SOURCES)}
+
+
+def _today() -> _dt.date:
+    """BRIEF 406: the robot's day now (04:00 to 04:00 in its zone)."""
+    from ..store.boundary import service_day
+
+    return service_day(_wall_clock())
+
+
+def _wall_clock() -> _dt.datetime:
+    """Now, aware, in the robot's zone. One seam, so a test can set the hour."""
+    return _dt.datetime.now(ZoneInfo(DEFAULT_TZ))
 
 #: The `scope` the answer carries. Two spellings because the 317 knob can take
 #: the two episodic legs away, and a scope line that promised days on a box
@@ -1235,7 +1328,9 @@ def build(config: ToolsConfig) -> list[Tool]:
         #: week or a weekday (`_direct_span`, which then becomes the range,
         #: intersected with any `since`/`until` given), or when a range is
         #: asked for under `any`. The ten-line cut stays for a mixed search.
-        span = (_direct_span(query, _dt.datetime.now(ZoneInfo(DEFAULT_TZ)).date())
+        #: 406: on the ROBOT's day, so "yesterday" at 03:30 is the day before
+        #: the one it is still in, and a weekday counts from that day too.
+        span = (_direct_span(query, _today())
                 if story_recall and kind in (*STORY_KINDS, "any") else None)
         story_since, story_until, story_query = since, until, query
         if span is not None:
@@ -1245,6 +1340,8 @@ def build(config: ToolsConfig) -> list[Tool]:
         whole = story_recall and (kind in STORY_KINDS or span is not None
                                   or (kind == "any" and bool(since or until)))
         story: dict[str, Any] = {"cut_days": 0, "cut_weeks": 0, "tokens": 0}
+        #: 406: his turn 6k, every other 2.5k (`story_budget`).
+        budget = story_budget(getattr(ctx, "turn_source", None))
 
         def _read() -> tuple[list[str], dict[str, int]]:
             lines: list[str] = []
@@ -1267,7 +1364,7 @@ def build(config: ToolsConfig) -> list[Tool]:
             if whole:
                 days, story["cut_days"], story["cut_weeks"] = _recall_story_whole(
                     ctx.store, kind, story_query, story_since, story_until,
-                    counts, budget=RECALL_STORY_BUDGET_TOKENS)
+                    counts, budget=budget)
                 from ..context.blocks import approx_tokens
 
                 story["tokens"] = sum(approx_tokens(d) for d in days)
@@ -1302,6 +1399,8 @@ def build(config: ToolsConfig) -> list[Tool]:
                  "whole": whole, "direct": span is not None,
                  "cut": story["cut_days"] + story["cut_weeks"],
                  "story_tokens": story["tokens"],
+                 #: 406: the budget this call was given (6000 or 2500).
+                 "budget": budget,
                  "hits": len(lines), "by_kind": counts, "at": _now()})
 
         extra: dict[str, Any] = {}
@@ -1314,7 +1413,7 @@ def build(config: ToolsConfig) -> list[Tool]:
                          if n]
                 extra["note"] = (
                     f"{' and '.join(parts)} more not shown (over the "
-                    f"{RECALL_STORY_BUDGET_TOKENS}-token budget); ask for them "
+                    f"{budget}-token budget); ask for them "
                     "by date or with a narrower since/until")
         return {"ok": True, "found": len(lines), "memories": lines, **extra,
                 #: SAID IN THE ANSWER AND NOT ONLY IN A DOCSTRING, because the

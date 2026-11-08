@@ -55,8 +55,13 @@ from .blocks import (
 
 log = logging.getLogger(__name__)
 
-#: Brief 404: "at most once per two hours".
-ON_MY_MIND_RESEAL_MIN_S = 7200.0
+#: Brief 404 said "at most once per two hours"; BRIEF 406 (3), on his question
+#: "why at most every two hours?", makes it 15 minutes. The two hours was a
+#: guess, not a measurement, and the inner life's passes run minutes apart.
+#: The cost is bounded by 404's guards (never inside a turn, never within
+#: `QUIET_AFTER_TURN_S` of his last turn, only when the text differs), so this
+#: floor only stops a chattering ledger from re-sealing on every pass.
+ON_MY_MIND_RESEAL_MIN_S = 900.0
 #: Brief 404: "never ... within 60 s after his last turn".
 QUIET_AFTER_TURN_S = 60.0
 #: How often the poll looks at the flag. A tick with the flag down is a few

@@ -339,6 +339,13 @@ class ToolContext:
     #: of its `ToolContext` sites and a test asserts the field reaches the
     #: registry from a read-only run.
     read_only: bool = False
+    #: BRIEF 406. The asking turn's `turns.source` (`engine._turn_source`):
+    #: `voice` or `web` on his conversation, an internal path's name or None
+    #: everywhere else. A tool whose cost lands on the turn reads it --
+    #: `recall_memory` sizes a whole-day answer by it. None, the default, is
+    #: the TIGHT direction: a caller that never sets it is treated as not his
+    #: turn, which costs a shorter answer and never a longer prefill.
+    turn_source: str | None = None
 
 
 #: `registry.py:20`, with the context added: every executor is async, and it

@@ -137,7 +137,7 @@ async def test_A_RANGE_OF_TWELVE_DAYS_RETURNS_ALL_TWELVE_UNDER_THE_BUDGET(store)
 async def test_WHEN_THE_BUDGET_BITES_THE_ANSWER_SAYS_HOW_MANY_DAYS_WERE_CUT(store):
     """Each day here is a third of the budget, so twelve cannot fit; the
     newest are kept and the answer names the count it left out."""
-    budget = memory_tool.RECALL_STORY_BUDGET_TOKENS
+    budget = memory_tool.RECALL_STORY_BUDGET_INNER_TOKENS
     from brain.context.blocks import WORDS_PER_TOKEN
 
     words = int(budget / 3 * WORDS_PER_TOKEN)
@@ -303,7 +303,7 @@ def test_THE_DESCRIPTION_NAMES_THE_DAILY_NOTES():
 
     assert memory_tool.RECALL_NOTES_CLAUSE in built.description
     assert "notes on each day and week" in memory_tool.RECALL_NOTES_CLAUSE
-    assert "a date or a weekday is a direct lookup" in memory_tool.RECALL_NOTES_CLAUSE
+    assert "a date, a weekday" in memory_tool.RECALL_NOTES_CLAUSE
     assert "your notes on a day" in built.parameters["properties"]["kind"]["description"]
 
 
