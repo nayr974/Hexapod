@@ -822,6 +822,16 @@ second attempt 120.6 s later; the same root as 400's reseal WARNINGs: `align.py`
 assumes one filler word is one token and Gemma's tokenizer disagrees. BRIEF 405, now, ahead
 of 403. FOR RYAN: a people record named `someone` is kept (not anon; its summary is about
 him) and 82 `curiosity.*anon*` rows are untouched. Next: 405.
+LANDED (2026-11-08 05:17Z) 405: d9b4ed0e (LIGHT, 12379 passed, 14 new tests seen to fail first), published
+05:13:17Z. THE CAUSE WAS NOT THE TOKENIZER: measured live, all 63 filler words cost one token.
+The search's arithmetic was wrong twice: the filler's closing newline was left out of the
+estimate (bases at residue 29 or 30 overshot) and the per-word slope included the 33-token
+header (counts crept up and ended 2 short); all 8 failure lines sat at residue 29 or 30. Live:
+the filler measured once (63 of 63, closing 1); the boot aligned 14992 -> 15104 first try;
+`/health.prefix_alignment.search` aligns 10, landed 10, failures 0, retargets 0; warm
+23232/23244 uncached 12; boot WARNING 1 (the snapshot line), no probe "did not land". The
+brief's premise (a merging tokenizer) was wrong and the worker said so; the fix stands on the
+measured cause. 403 landing, rebased on 405.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1238,7 +1248,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 405 (the filler lands on 32 under any tokenizer) -> 403 (the daily notes are findable) -> 404 (what is on its mind reaches the prompt) -> 399 (the engine's name from the pin) -> 398 (an inner directive is never spoken) -> 401 (the registry prints its inventory) -> the morning read -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 403 (the daily notes are findable; LANDING) -> 404 (what is on its mind reaches the prompt) -> 399 (the engine's name from the pin) -> 398 (an inner directive is never spoken) -> 401 (the registry prints its inventory) -> the morning read -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1259,23 +1269,19 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-1. 405, NOW, ahead of 403: the filler lands on 32 under any tokenizer (402's finding: the boot
-   seal failed alignment, "10 token counts did not reach a multiple of 32 (14846..14910)", the
-   unaligned prefix served 120.6 s until a retry landed; the same root as 400's four reseal
-   WARNINGs; `align.py` assumes one filler word is one token, Gemma's tokenizer disagrees).
-2. 403, after 405, ahead of 399: the daily notes are findable (his report: recall_memory does
+1. 403 (LANDING, rebased on 405), ahead of 399: the daily notes are findable (his report: recall_memory does
    not reach the nightly digests; days rank last under a 10-line cut, exact-word match over
    summary and beats only, the description never names the daily notes).
-3. 404, after 403, ahead of 399: what is on its mind reaches the prompt (his design question:
+2. 404, after 403, ahead of 399: what is on its mind reaches the prompt (his design question:
    curiosities, preoccupations and intentions never reach the live turn; a prelude section
    "On my mind", about 150 tokens, rebuilt at 04:00 and re-sealed off-turn at most every 2 h).
-4. 399, after 404 and ahead of 398: the engine's name comes from the pin (window_receipt.sh,
+3. 399, after 404 and ahead of 398: the engine's name comes from the pin (window_receipt.sh,
    four_gates.sh, quiet_gate.py, tier-a-restore.sh and the memwatch unit hard-code qwen38-flash;
    a FULL receipt on gx10-1 would stop nothing and start Qwen beside Gemma). RULE UNTIL IT
    LANDS: NO FULL receipt on gx10-1.
-5. 398, after 399: an inner directive is never spoken (turn 19566 said "Ryan's back at the
+4. 398, after 399: an inner directive is never spoken (turn 19566 said "Ryan's back at the
    desk and I'm not meant to greet...", the presence directive of 19564 read aloud).
-6. 401, after 398: the registry prints its own inventory into docs/rules/tools.md, which is now
+5. 401, after 398: the registry prints its own inventory into docs/rules/tools.md, which is now
    the live registry only (the old extraction moved to docs/rules/archive/; 401 repoints the
    fifteen code citations and the tests' to the archive path).
 2b. THE MORNING READ, when he reports or on 11-08 09:00Z (after the first nightly note at
