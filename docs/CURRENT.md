@@ -874,6 +874,18 @@ the budget is keyed per TURN source (a robot-started social or presence turn get
 22 tools (14, then 22) against 23 at the last; one family registers or not from boot to boot,
 probably an integration probe. Deviation stated: a bench /tokenize body scp'd to gx10-1's /tmp
 and removed. Next: 407.
+LANDED (2026-11-08 12:05Z) 407: 008efeaf (LIGHT, two commits on ed6bdf22), published 12:00:28Z. ONE seal at boot:
+"boot probes done in 137 ms (budget 2.0 s): home_assistant registered, roon registered,
+briefing no_family; late: none"; one "prefix aligned 17410 -> 17504, 23 tool(s)" and zero
+REaligned lines (two at every boot before); `/health.boot_seal` sealed, tools 23 = registry 23,
+9 families, late_families []; warm uncached 12; alignment failures 0; boot W1 E0; MUSIC=1,
+second pass parakeet-tdt. CAUSE OF 22 vs 23: at 07:20:05Z `briefing_summarize` was held
+(AmbientHeld, the robot speaking) and overwrote `state.briefing.summary` with no_news/held; the
+family withdrew and a realign followed; the 07:37 boot found no fresh row. Edges: Tier A down at
+boot reads boot_seal sealed:false and the later seal shows on boot_probes only; a probe
+cancelled at the bound advances its backoff one step. Briefs from its two candidates: 409 (a
+held briefing keeps its fresh row) and 410 (the nightly receipt tests stub the work), after
+408. The morning read is running on gx10-2 (due 09:00Z). Next: 408.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1290,7 +1302,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 407 (one seal after the tools have registered; BUILDING) -> 408 (an activity question is about the doing) -> 399 (the engine's name from the pin) -> 398 (an inner directive is never spoken) -> 401 (the registry prints its inventory) -> the morning read -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 408 (an activity question is about the doing; BUILDING) -> 409 (a held briefing keeps its fresh row) -> 410 (the nightly receipt tests stub the work) -> 399 (the engine's name from the pin) -> 398 (an inner directive is never spoken) -> 401 (the registry prints its inventory) -> the morning read -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1311,13 +1323,16 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-1. 407 (BUILDING): one seal after the tools have registered (403's boot WARNING: three
-   registration stages, 11 then 15 then 23 tools; its part (2), a reseal deferring to an owed
-   realign, LANDED IN 404; what remains is one seal at boot and the DONE's read).
-2. 408, after 407: an activity question is about the doing, and a description of a person is
+1. 408 (BUILDING): an activity question is about the doing, and a description of a person is
    not an activity (404's finding: the live curiosity "Ryan was seen a shirtless man with a
    beard ... for the first time. What is it, and what is it for?" is in the prompt now).
-4. 399, after 408 and ahead of 398: the engine's name comes from the pin (window_receipt.sh,
+2. 409, after 408: a held briefing keeps its fresh row (407's cause of 22 vs 23 tools: at 07:20Z
+   briefing_summarize was held because the robot was speaking and overwrote the fresh summary
+   with no_news/held; the family withdrew, a realign followed, about 3 h without briefing_read).
+3. 410, after 409: the nightly receipt tests stub the work (two tests in
+   tests/test_nightly_receipt.py run the real five-gate nightly when a worktree has its own
+   .venv, and the suite hangs).
+4. 399, after 410 and ahead of 398: the engine's name comes from the pin (window_receipt.sh,
    four_gates.sh, quiet_gate.py, tier-a-restore.sh and the memwatch unit hard-code qwen38-flash;
    a FULL receipt on gx10-1 would stop nothing and start Qwen beside Gemma). RULE UNTIL IT
    LANDS: NO FULL receipt on gx10-1.
