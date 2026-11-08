@@ -99,6 +99,30 @@ SPEECH_BEAT_MIN_ATTEMPTS = 5
 TURN_SCAN = 4000
 MARK_BULLET = "✦"
 
+#: BRIEF 403 (2): THE BOUND ON `digest_text`, the digest's other fields as one
+#: string on the episode. Measured on gx10-1's store 2026-11-08 04:3xZ: the
+#: 11-06 digest's people, texture, themes, reactions, questions and intentions
+#: ran 1,765 characters (381 tokens by `approx_tokens`), so 2,400 keeps an
+#: ordinary day whole and stops a digest at `MAX_LIST_ITEMS` x `MAX_ITEM_CHARS`
+#: (24,000 a field) from making one day the whole of a recall answer.
+DIGEST_TEXT_MAX_CHARS = 2400
+
+#: The labels `digest_text` writes, in schema order. A label tells the model
+#: reading a day whole which field a line came from; it is NOT corpus, so
+#: `episode_text` drops it and a query for "reactions" does not match every day
+#: that had one. `events` is labelled for the events past `BEATS_MAX`, which
+#: are not in the beats.
+DIGEST_LABELS: tuple[tuple[str, str], ...] = (
+    ("emotional_texture", "Felt"),
+    ("people", "People"),
+    ("themes", "Themes"),
+    ("reactions", "Reactions"),
+    ("questions", "Questions"),
+    ("intentions", "Intentions"),
+    ("events", "More events"),
+)
+_LABEL_SPELLINGS = tuple(f"{label}: " for _, label in DIGEST_LABELS)
+
 #: s6, `episodic.py:93-114`: the salience formula, term by term. "what MOVED
 #: it is the headline driver" is the 0.4 on the mood peak.
 SALIENCE_BASE = 0.3
@@ -365,6 +389,36 @@ def beats_for(digest: Digest, *, dropped: Sequence[str],
         out.append(event)
     out += [f"{MARK_BULLET} {m.get('text')}" for m in marks]
     return out
+
+
+def digest_text(digest: Digest, *, beats: Sequence[str]) -> str:
+    """BRIEF 403 (2): the digest's fields the episode does not already carry.
+
+    The episode keeps `summary` (the `day_summary`) and `beats` (the first
+    `BEATS_MAX` events plus marks); before 403 the other six fields reached no
+    search, so a day was findable by what happened and never by what the robot
+    felt, noticed about someone, reacted to, wondered or meant to do. This is
+    those fields, one labelled line each, plus any event the beats left out,
+    bounded at `DIGEST_TEXT_MAX_CHARS`. Nothing here changes the summary or
+    the beats.
+    """
+    have = {str(b) for b in beats}
+    lines: list[str] = []
+    for key, label in DIGEST_LABELS:
+        if key == "emotional_texture":
+            parts = [digest.emotional_texture] if digest.emotional_texture else []
+        elif key == "people":
+            parts = [": ".join(p for p in (str(row.get("name") or ""),
+                                           str(row.get("note") or "")) if p)
+                     for row in digest.people]
+        elif key == "events":
+            parts = [e for e in digest.events if e not in have]
+        else:
+            parts = list(digest.get(key) or ())
+        parts = [p.strip() for p in parts if str(p).strip()]
+        if parts:
+            lines.append(f"{label}: " + "; ".join(parts))
+    return truncate("\n".join(lines), DIGEST_TEXT_MAX_CHARS)
 
 
 def _turns_on(store: StoreLike, target_date: _date, tz: str) -> list[dict[str, Any]]:
@@ -812,6 +866,10 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
         firsts=firsts,
         texture=d.emotional_texture,
         learned=d.reactions[:5],
+        #: 403: the rest of the digest, searched by `episode_text` and shown
+        #: when a day is asked for whole. Only this write sets it: an episode
+        #: from before 403 has none and searches as it always did.
+        digest_text=digest_text(d, beats=beats),
         salience=score,
         threads=list(episode.get("threads") or ()),
     )
@@ -993,9 +1051,20 @@ def episode_text(episode: Mapping[str, Any]) -> str:
     prune -- `apply_consolidation` copies it whole. Spelling the corpus twice
     is how they came to differ (317 found it, 320 fixed it); spelling it once
     is why they cannot differ again.
+
+    **403 ADDS `digest_text`**, the digest's other fields, with its field
+    labels dropped (a label is not something that happened). An episode
+    written before 403 has no such field and its text is exactly what it was.
     """
-    return " ".join([str(episode.get("summary") or ""),
-                     *(str(b) for b in episode.get("beats") or ())])
+    parts = [str(episode.get("summary") or ""),
+             *(str(b) for b in episode.get("beats") or ())]
+    notes = str(episode.get("digest_text") or "")
+    for line in notes.splitlines():
+        body = next((line[len(label):] for label in _LABEL_SPELLINGS
+                     if line.startswith(label)), line)
+        if body.strip():
+            parts.append(body)
+    return " ".join(parts)
 
 
 def recall(store: StoreLike, query: str, *, limit: int = RECALL_TOP) -> list[dict[str, Any]]:

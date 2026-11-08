@@ -88,7 +88,9 @@ import logging
 import re
 from collections.abc import Mapping, Sequence
 from typing import Any
+from zoneinfo import ZoneInfo
 
+from mind.common import DEFAULT_TZ
 from mind.residents import KIND_FIELD, KIND_QUESTION
 
 from .config import ToolsConfig
@@ -126,6 +128,12 @@ _NOT_SLUG = re.compile(r"[^a-z0-9]+")
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 #: 317: the ISO week key `mind.episodic` writes on a chapter (`_iso_week`).
 _WEEK = re.compile(r"^(\d{4})-W(\d{2})$")
+#: BRIEF 403: a weekday is a direct lookup of the LAST such day before today,
+#: in the robot's own zone (the nightly's dates are local). Today itself is
+#: never meant: its note is not written until the night after.
+_WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday",
+             "saturday", "sunday")
+_WEEKDAY = re.compile(r"^(?:on |last |this past )?(" + "|".join(_WEEKDAYS) + r")s?$")
 
 
 class SchemaError(Exception):
@@ -475,11 +483,137 @@ def _recall_episodes(store: Any, kind: str, query: str, since: str | None,
         level, name = key
         if not _in_range(level, name, since, until):
             continue
-        out.append(" · ".join(p for p in (name, rows[key]) if p))
+        line = " · ".join(p for p in (name, rows[key]) if p)
+        #: 403: a line under `any` is a pointer, and it says how to follow it.
+        if level in STORY_KINDS:
+            line += f" (ask kind={level} for {name})"
+        out.append(line)
         counts[level] += 1
         if len(out) >= RECALL_MAX_LINES:
             break
     return out
+
+
+def _direct_span(query: str, today: _dt.date) -> tuple[str, str] | None:
+    """BRIEF 403: a query that NAMES a day or a week, as the span it names.
+
+    A date is that day; `YYYY-Www` is its Monday to its Sunday; a weekday
+    ("Tuesday", "last tuesday") is the most recent such day strictly before
+    `today`. Anything else is a search term and answers None.
+    """
+    text = str(query or "").strip()
+    if _DATE.match(text):
+        try:
+            _dt.date.fromisoformat(text)
+        except ValueError:
+            return None
+        return text, text
+    week = _week_span(text.upper())
+    if week is not None:
+        return week
+    match = _WEEKDAY.match(text.lower())
+    if match is None:
+        return None
+    back = (today.weekday() - _WEEKDAYS.index(match.group(1))) % 7 or 7
+    day = (today - _dt.timedelta(days=back)).isoformat()
+    return day, day
+
+
+def _collapsed(beats: Sequence[Any]) -> list[str]:
+    """The beats in order, a repeated one shown once with its count.
+
+    The live 2026-11-06 carried 56 beats of which 46 were two doze marks;
+    whole is every distinct thing that happened, not 23 copies of one.
+    """
+    seen: dict[str, int] = {}
+    for beat in beats:
+        text = str(beat)
+        seen[text] = seen.get(text, 0) + 1
+    return [f"{text} (x{n})" if n > 1 else text for text, n in seen.items()]
+
+
+def _render_day(date: str, episode: Mapping[str, Any]) -> str:
+    """One day WHOLE: date and summary, the beats, the digest's notes."""
+    lines = [" · ".join(p for p in (date, str(episode.get("summary") or "")) if p)]
+    lines += [f"- {beat}" for beat in _collapsed(episode.get("beats") or ())]
+    notes = str(episode.get("digest_text") or "").strip()
+    if notes:
+        lines.append(notes)
+    return "\n".join(lines)
+
+
+def _span_end(level: str, name: str) -> str:
+    """The last day a key covers: a date is itself, a week its Sunday."""
+    if level == "week":
+        span = _week_span(name)
+        return span[1] if span else ""
+    return name
+
+
+def _recall_story_whole(store: Any, kind: str, query: str, since: str | None,
+                        until: str | None, counts: dict[str, int], *,
+                        budget: int) -> tuple[list[str], int, int]:
+    """BRIEF 403 (1): the days and weeks asked for, WHOLE, under a budget.
+
+    Answers `(entries, cut_days, cut_weeks)`. No line cap: a term search keeps
+    `episodic.recall`'s ranking (its own top `STORY_TOP`), a range lists every
+    day in it newest first -- under `week`, every chapter that overlaps it
+    and the days inside -- and each entry is a whole day (`_render_day`) or a
+    whole chapter. Entries are kept in order until the next would pass
+    `budget` tokens; the first is always kept, and the rest are counted, never
+    silently dropped.
+    """
+    from mind import episodic
+
+    from ..context.blocks import approx_tokens
+
+    state = episodic.load(store)
+    archive = episodic.load_archive(store)
+    days: dict[str, Mapping[str, Any]] = {}
+    for episode in (*(state.get("episodes") or ()),
+                    *(archive.get("vivid_days") or ())):
+        days.setdefault(str(episode.get("date")), episode)
+    weeks: dict[str, Mapping[str, Any]] = {}
+    for chapter in archive.get("chapters") or ():
+        weeks.setdefault(str(chapter.get("week")), chapter)
+
+    if query:
+        want = {"day": ("day",), "week": ("week",)}.get(kind, ("day", "week"))
+        order: list[tuple[str, str]] = []
+        for hit in episodic.recall(store, query, limit=STORY_TOP):
+            key = (_STORY_LEVELS.get(str(hit.get("kind"))) or "", str(hit.get("key")))
+            if key[0] in want and key not in order:
+                order.append(key)
+    else:
+        want = ("day",) if kind == "day" else ("day", "week")
+        order = [("day", d) for d in days] if "day" in want else []
+        order += [("week", w) for w in weeks] if "week" in want else []
+        #: Newest first by the last day each covers; a chapter sorts ahead of
+        #: its own Sunday, so it heads the days it is made of.
+        order.sort(key=lambda k: (_span_end(*k), k[0] == "week"), reverse=True)
+
+    entries: list[tuple[str, str]] = []
+    for level, name in order:
+        if level == "day" and name in days and _in_range("day", name, since, until):
+            entries.append((level, _render_day(name, days[name])))
+        elif level == "week" and name in weeks and _in_range("week", name, since, until):
+            chapter = weeks[name]
+            entries.append((level, " · ".join(
+                p for p in (name, str(chapter.get("title") or ""),
+                            str(chapter.get("summary") or "")) if p)))
+
+    out: list[str] = []
+    used = 0
+    for level, text in entries:
+        cost = approx_tokens(text)
+        if out and used + cost > budget:
+            break
+        out.append(text)
+        used += cost
+        counts[level] += 1
+    left = entries[len(out):]
+    return (out, sum(1 for lv, _ in left if lv == "day"),
+            sum(1 for lv, _ in left if lv == "week"))
 
 
 def _now() -> str:
@@ -665,7 +799,7 @@ CURIOSITY_DESCRIPTION = (
 #: occasions are the part the model cannot infer, and the automatic recall
 #: block already covers the common case, so this is for when that block did
 #: not carry what the person is referring to.
-RECALL_DESCRIPTION = (
+RECALL_DESCRIPTION_NO_STORY = (
     "Search your own memory on purpose, when the automatic recall has not "
     "already given you what you need. Use it when the person refers to "
     "something from before that you cannot see, when you are asked whether "
@@ -673,6 +807,17 @@ RECALL_DESCRIPTION = (
     "you are about to say. Not on every turn: what you need is usually "
     "already in front of you."
 )
+
+#: **BRIEF 403 (3): THE ONE CLAUSE THAT NAMES THE DAILY NOTES.** Before it the
+#: description never said the nightly's days were here, so the model asked
+#: with `any` and got facts. It sits in the SEALED PREFIX (under Gemma the
+#: tools render after the system text), so it is one sentence and the rest of
+#: the description is byte-for-byte what it was. Off with the 317 knob, since
+#: a box that serves no days must not promise them.
+RECALL_NOTES_CLAUSE = ("Your own notes on each day and week are here too, and "
+                       "a date or a weekday is a direct lookup.")
+RECALL_DESCRIPTION = RECALL_DESCRIPTION_NO_STORY.replace(
+    " Not on every turn:", f" {RECALL_NOTES_CLAUSE} Not on every turn:")
 
 #: **`curiosity` IS NOT A KIND AND ITS ABSENCE IS DELIBERATE.** The other
 #: three memory writers store what Ryan said or what happened; `note_curiosity`
@@ -724,9 +869,9 @@ RECALL_PARAMETERS: Mapping[str, Any] = {
             "enum": list(RECALL_KINDS),
             "description": (
                 "Which memory to search: facts you were told, moments you "
-                "marked, this conversation, a day of your own life, a week of "
-                "it, something you made and finished (by its id or its "
-                "words), or all of them."
+                "marked, this conversation, your notes on a day, on a week, "
+                "something you made and finished (by its id or its words), "
+                "or all of them."
             ),
         },
         "since": {
@@ -757,6 +902,24 @@ RECALL_PARAMETERS: Mapping[str, Any] = {
 #: filling a slot, and a count is what the description can promise.
 RECALL_MAX_LINES = 10
 
+#: **BRIEF 403: UNDER `any` THE DAYS AND WEEKS KEEP THIS MANY OF THE TEN**
+#: (fewer only when there are fewer hits). Before it they ranked last and the
+#: ten were cut after them, so facts, moments and this conversation crowded
+#: the autobiography out entirely.
+STORY_RESERVE_LINES = 3
+
+#: **BRIEF 403: A DAY OR WEEK ASKED FOR COMES WHOLE, UNDER THIS MANY TOKENS**
+#: (`approx_tokens`, words / 0.75, the convention the context blocks budget
+#: in). MEASURED on gx10-1's store, read-only, 2026-11-08 04:3xZ: the twelve
+#: newest live days rendered whole by `_render_day` (repeated beats collapsed)
+#: ran 349 to 1,791 tokens before notes, median about 780; the 11-06 digest's
+#: fields that become `digest_text` add 381. An ordinary day is so about 1,160
+#: and the heaviest recent seven (10-31 to 11-06, six days written) 9,750, so
+#: 10,000 holds a week of ordinary days and the busiest week on record. The
+#: answer lives only in its own turn's tool loop (never in the history), so
+#: this is prefill on that turn's continuation and on nothing after it.
+RECALL_STORY_BUDGET_TOKENS = 10_000
+
 #: The `scope` the answer carries. Two spellings because the 317 knob can take
 #: the two episodic legs away, and a scope line that promised days on a box
 #: that does not search them is worse than no line at all.
@@ -764,7 +927,8 @@ SCOPE_LINE_NO_STORY = ("facts and moments are searched across all time; "
                        "conversation is this session only")
 SCOPE_LINE = (SCOPE_LINE_NO_STORY
               + "; your own days and weeks are searched across all time and "
-                "come last")
+                "come last, keeping at least three lines; a day or week asked "
+                "for comes whole")
 
 #: **THREE, AGAINST `recall()`'s OWN 24.** That floor's subject is whether an
 #: UTTERANCE is worth a recall on the critical path; this caller's subject is
@@ -1066,6 +1230,22 @@ def build(config: ToolsConfig) -> list[Tool]:
         except SchemaError as exc:
             return {"ok": False, "error": str(exc)}
 
+        #: **BRIEF 403: A DAY OR A WEEK ASKED FOR IS RETURNED WHOLE.** Whole
+        #: when the kind is `day` or `week`, when the query names a day, a
+        #: week or a weekday (`_direct_span`, which then becomes the range,
+        #: intersected with any `since`/`until` given), or when a range is
+        #: asked for under `any`. The ten-line cut stays for a mixed search.
+        span = (_direct_span(query, _dt.datetime.now(ZoneInfo(DEFAULT_TZ)).date())
+                if story_recall and kind in (*STORY_KINDS, "any") else None)
+        story_since, story_until, story_query = since, until, query
+        if span is not None:
+            story_since = max(p for p in (since, span[0]) if p)
+            story_until = min(p for p in (until, span[1]) if p)
+            story_query = ""
+        whole = story_recall and (kind in STORY_KINDS or span is not None
+                                  or (kind == "any" and bool(since or until)))
+        story: dict[str, Any] = {"cut_days": 0, "cut_weeks": 0, "tokens": 0}
+
         def _read() -> tuple[list[str], dict[str, int]]:
             lines: list[str] = []
             counts = {"fact": 0, "moment": 0, "conversation": 0,
@@ -1079,16 +1259,27 @@ def build(config: ToolsConfig) -> list[Tool]:
             if kind in ("conversation", "any"):
                 lines += _recall_turns(
                     ctx.store, source, query, ctx.session_id, counts)
-            #: **LAST, AND THAT IS THE BRIEF'S RULE AND NOT AN ORDERING
-            #: ACCIDENT** (Ryan, decision 125: "probably not included in the
-            #: current contextual search, or the lowest priority given the
-            #: time to return"). `lines` is cut to `RECALL_MAX_LINES` after
-            #: this, so a day only reaches the model when the facts, the
-            #: moments and the conversation have not already filled the ten.
-            if story_recall and kind in (*STORY_KINDS, "any"):
-                lines += _recall_episodes(
-                    ctx.store, kind, query, since, until, counts)
-            return lines[:RECALL_MAX_LINES], counts
+            lines = lines[:RECALL_MAX_LINES]
+            if not story_recall or kind not in (*STORY_KINDS, "any"):
+                return lines, counts
+            if story_since and story_until and story_until < story_since:
+                return lines, counts
+            if whole:
+                days, story["cut_days"], story["cut_weeks"] = _recall_story_whole(
+                    ctx.store, kind, story_query, story_since, story_until,
+                    counts, budget=RECALL_STORY_BUDGET_TOKENS)
+                from ..context.blocks import approx_tokens
+
+                story["tokens"] = sum(approx_tokens(d) for d in days)
+                return lines + days, counts
+            #: **STILL LAST, AND NO LONGER CROWDED OUT** (decision 125 ranked
+            #: the days lowest; 403 keeps them a share): the other legs give
+            #: up lines until the days hold `STORY_RESERVE_LINES` of the ten.
+            days = _recall_episodes(
+                ctx.store, kind, query, since, until, counts)
+            keep = RECALL_MAX_LINES - min(STORY_RESERVE_LINES, len(days))
+            lines = lines[:keep]
+            return lines + days[:RECALL_MAX_LINES - len(lines)], counts
 
         try:
             lines, counts = await asyncio.to_thread(_read)
@@ -1105,9 +1296,27 @@ def build(config: ToolsConfig) -> list[Tool]:
                  "query_chars": len(query), "kind": kind,
                  "since": bool(since), "until": bool(until),
                  "about": bool(about),
+                 #: 403: whether the days came whole, whether the query
+                 #: named a day/week/weekday, what the budget cut, and the
+                 #: whole answer's size. Counts, never which day.
+                 "whole": whole, "direct": span is not None,
+                 "cut": story["cut_days"] + story["cut_weeks"],
+                 "story_tokens": story["tokens"],
                  "hits": len(lines), "by_kind": counts, "at": _now()})
 
-        return {"ok": True, "found": len(lines), "memories": lines,
+        extra: dict[str, Any] = {}
+        if whole:
+            extra["cut_days"] = story["cut_days"]
+            cut = story["cut_days"] + story["cut_weeks"]
+            if cut:
+                parts = [f"{n} {word}{'' if n == 1 else 's'}" for n, word in
+                         ((story["cut_days"], "day"), (story["cut_weeks"], "week"))
+                         if n]
+                extra["note"] = (
+                    f"{' and '.join(parts)} more not shown (over the "
+                    f"{RECALL_STORY_BUDGET_TOKENS}-token budget); ask for them "
+                    "by date or with a narrower since/until")
+        return {"ok": True, "found": len(lines), "memories": lines, **extra,
                 #: SAID IN THE ANSWER AND NOT ONLY IN A DOCSTRING, because the
                 #: model is the reader who would otherwise conclude from an
                 #: empty result that nothing was ever said. 317 adds the two
@@ -1118,7 +1327,8 @@ def build(config: ToolsConfig) -> list[Tool]:
     return [
         Tool(
             name="recall_memory",
-            description=RECALL_DESCRIPTION,
+            description=(RECALL_DESCRIPTION if story_recall
+                         else RECALL_DESCRIPTION_NO_STORY),
             parameters=recall_parameters,
             executor=recall_memory,
             timeout_s=10.0,
