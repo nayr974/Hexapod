@@ -10,7 +10,7 @@ a behaviour is changed when Ryan dislikes it (REWRITE-PLAN decision 18).
 |---|---|---|---|
 | `brain-core.md` | 6.1 | 174 (152 listed, 22 found but unlisted) | 14, resolved inline in 6.1 |
 | `voice-gateway.md` | 6.2 | 131 (plus 29 found but unlisted) | 14, resolved inline in 6.2 |
-| `tools.md` | 6.1 | 16 tools, 2 carry, 12 re-derive, 2 drop | 9, resolved in task 12 |
+| `archive/tools-rrrobot-2026-09-06.md` | 6.1 | 16 tools, 2 carry, 12 re-derive, 2 drop (the old app; `tools.md` is now the live registry, brief 401) | 9, resolved in task 12 |
 | `mind-affect.md` | 6.4 | 164, with the state shapes of every persisted file | 9, resolved inline in 6.4 |
 | `mind-inner-voice.md` | 6.4 and 6.1 | 245 (plus 11 found but unlisted), 10 prompt sources mapped to `prompts/` | 12, resolved inline in 6.4 |
 | `mind-faculties.md` | 6.4 | 280, the nightly window as a table, the becoming digest field by field | 14, resolved inline in 6.4 |

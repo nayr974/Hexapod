@@ -752,6 +752,25 @@ the OLD app's sixteen tools for the port, searched never loaded, cited by `tools
 for its numbers, so it is kept with a header saying what it is (this push). Brief 401, after
 398: the live registry prints its inventory (name, one line, timeout, who may call it) into a
 short section at the top of that file, pinned equal to the code by test.
+AND (2026-11-08 03:34Z): 395 STAGE (ii) DONE from gx10-2: Gemma 4 26B-A4B NVFP4 @ a19cfe00 live as
+`gemma4-a4b` on stock vLLM 0.33.0, DFlash 5; code c64397ac, results 244229aa (LIGHT, 12328
+passed). Tier A down 4 min 21 s, the turn path 5 min 25 s, none of his turns in the window,
+the guard unfired. Warm cached 19392 uncached 12, 280 ms; block and lock agree; memwatch
+active. Way back: `REC=~/bench-archive/model-performance-d9d10/395b-20261108T030146Z; touch
+$REC/.pins-moved $REC/.brain-restarted; RESTORE_REC=$REC bash
+bench/395/scripts/restore-stage2.sh`. Findings: 3 view-render ERRORs ("closed database") in the
+first minute, read as the old brain's shutdown; the start row's lock agrees=None because
+/v1/models gives no snapshot (both to the morning read). The brief ran about 225 tool calls.
+HIS WORD on tools.md: "why would we keep it if it's for the old robot, why not replace it with
+the live registry or remove it totally?" DONE: the 2026-09-06 extraction is
+`docs/rules/archive/tools-rrrobot-2026-09-06.md`, `docs/rules/tools.md` is the live registry
+with 401's markers, 401 amended to repoint the citations. HIS REPORT: "is 'People I know' in
+the daily prelude generated? It has people that never were registered with a face. I don't
+think we should include 'anon cda8c2' and similar unregistered users as people it knows".
+Yes: `render_known_people` (blocks.py:1493) prints `state.mind.people`; `enrolled`
+(mind/people.py:580) admits every person entity by label or key, so an `anon:<pid>` stranger
+passes the gate and the nightly mints its record. Brief 402, after 400, ahead of 399;
+decision 154.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1168,7 +1187,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 395 stage (ii) (the swap on gx10-1) -> 400 (an unknown bracket is not a tag) -> 399 (the engine's name from the pin) -> 398 (an inner directive is never spoken) -> 401 (the registry prints its inventory) -> the morning read -> the morning read -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 400 (an unknown bracket is not a tag; BUILDING) -> 402 (a person the robot knows has a name) -> 399 (the engine's name from the pin) -> 398 (an inner directive is never spoken) -> 401 (the registry prints its inventory) -> the morning read -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1189,25 +1208,22 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-0. 395 STAGE (ii) (GO on decisions 152 and 153; stage (i) PASSED, results 6afaa7d6): the swap
-   on gx10-1 by the migration checklist items 3 to 9, `nvidia/Gemma-4-26B-A4B-NVFP4` @ a19cfe00
-   on stock vLLM 0.33.0, no patch, DFlash at 5, block pin 32, the qwen38 containers untouched
-   as the way back (one line in the DONE), ONE brain restart; Ryan judges the conversation
-   (decision 152: stage (i) on gx10-2 under the same memory standing (cap 22 GiB,
-   self-stop under 20 GiB, no pressure), stock vLLM, no patch; stage (ii) on gx10-1 by the
-   checklist if it passes; the Qwen container kept as the way back; Ryan judges.
-1. 400, after 395's DONE, ahead of 399: an unknown bracket is not a tag and is never spoken
-   (his report: Gemma writes "[whisper]" more and more; it is stripped before speech, counted,
-   and the vocabulary is stated once in the prompt).
-1. 399, after 395 and ahead of 398: the engine's name comes from the pin (window_receipt.sh,
+1. 400 (BUILDING): an unknown bracket is not a tag and is never spoken (his report: Gemma
+   writes "[whisper]" more and more; stripped before speech, counted, the vocabulary stated
+   once in the prompt).
+2. 402, after 400, ahead of 399: a person the robot knows has a name (his report: "People I
+   know" lists `anon cda8c2`; `enrolled` admits every person entity, so the nightly mints a
+   record for a stranger; only a named identity gets a record, the anon records are tombstoned,
+   the renderer refuses them). Decision 154.
+3. 399, after 402 and ahead of 398: the engine's name comes from the pin (window_receipt.sh,
    four_gates.sh, quiet_gate.py, tier-a-restore.sh and the memwatch unit hard-code qwen38-flash;
    a FULL receipt on gx10-1 would stop nothing and start Qwen beside Gemma). RULE UNTIL IT
    LANDS: NO FULL receipt on gx10-1.
-2. 398, after 399: an inner directive is never spoken (turn 19566 said "Ryan's back at the
+4. 398, after 399: an inner directive is never spoken (turn 19566 said "Ryan's back at the
    desk and I'm not meant to greet...", the presence directive of 19564 read aloud).
-3. 401, after 398: the registry prints its own inventory into the top of docs/rules/tools.md,
-   held equal by test (his report: recall_memory missing from a 422-line extraction of the
-   old app's tools; the planning session added the header saying what the file is).
+5. 401, after 398: the registry prints its own inventory into docs/rules/tools.md, which is now
+   the live registry only (the old extraction moved to docs/rules/archive/; 401 repoints the
+   fifteen code citations and the tests' to the archive path).
 2b. THE MORNING READ, when he reports or on 11-08 09:00Z (after the first nightly note at
    08:45Z local midnight being 07:00Z): the note's existence and its arrival in the prelude;
    the items with no evidence yet (a social remark to him and `windows.who`, his reply

@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 154. A stranger is not someone the robot knows (his own session, 2026-11-08 03:34Z)
+
+**What.** The daily prelude's "People I know" listed `anon cda8c2` and similar: the nightly mints a people record for every person entity, enrolled or not. **His words:** "is 'People I know' in the daily prelude generated? It has people that never were registered with a face. I don't think we should include 'anon cda8c2' and similar unregistered users as people it knows" **Effect:** brief 402: only a named identity gets a record; the anon records already minted are tombstoned, not deleted; the renderer refuses them as a backstop.
+
 ### 153. The Gemma 4 trial continues on NVIDIA's own NVFP4 checkpoint (his own session, 2026-11-07 23:34Z)
 
 **What.** 395 stage (i) was BLOCKED: stock vLLM 0.33 refuses `bg-digitalservices/Gemma-4-26B-A4B-it-NVFP4A16` (unfused experts, no mapping upstream) and the publisher's patch does not import. The planning session put three options: (1) screen `nvidia/Gemma-4-26B-A4B-NVFP4`, NVIDIA's own quantisation in the layout its vLLM recipes load, activations quantised too; (2) port the patch and run a patched engine under the live robot; (3) wait for upstream. **His words:** "let's try 1 for a trial" **Effect:** 395 resumes with the NVIDIA checkpoint under the same brief: stock vLLM, no patch, the memory standing from the 21:20Z incident, stage (ii) on gx10-1 only on a pass, the Qwen container the way back, his conversation the judgement. The A16 preference of decision 152 stands for when upstream loads it.
