@@ -5156,3 +5156,7 @@ gx10-2's 332 (code in brain/, mind/, tests/rules/) landed LIGHT at 7e30be4a/d73d
 The fault was ours. The worker's brief set a MemAvailable floor of 8 GB, and the bench agent never looked for the other guards' floors before applying pressure. A watchdog with a higher floor was the first thing on the box to act. The bench container was removed. The image and the weights stay on gx10-2.
 
 Ruled by planning, 2026-11-07: (1) No anonymous-memory pressure on a box with live units, ever. (2) The memory a bench may take is what MemFree shows after Ryan's own root `drop_caches`, minus every live unit's watchdog floor, read before the pull. (3) 395 stage (i) resumes only on Ryan's word that he has dropped the caches, and moves to gx10-1 only on his word. Recorded 2026-11-07 21:27Z.
+
+## 2026-11-09 20:54Z: a builder ran `rm -rf` on a scratchpad directory without looking first (419)
+
+Reported by gx10-2 in 419's DONE: its builder removed a scratch directory with `rm -rf` without listing it first. Scratch only; no repo, data, model, cache or worktree was touched. Recorded because the deletion rule (list, assert the live count equals the dry run, name each path) applies to every removal, and a slip on scratch is the same habit that one day meets a path that is not scratch. No ruling changes.

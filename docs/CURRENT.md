@@ -1006,6 +1006,16 @@ arrival_once_s 3600, offer_window_s 3600. Accepted miss: a real stranger reads u
 the census counts them or inside the 600 s identity linger after Ryan leaves, the name-ask's
 own cost. CONFIRMED to gx10-2: FULL receipts on gx10-1 are allowed again since 416; 414 goes
 after 419, 399 after 418; the stale queue line is fixed here. Next: 419.
+LANDED (2026-11-09 20:54Z) 419: bbe6b6bd (LIGHT, 12524 passed), published 20:47:26Z; boot 0/0, one seal 19200,
+23 tools, warm uncached 17. A track runs enter to first leave of the key; tracks of one label
+join under 15 min; the frame is the robot's day; words all day / morning / afternoon / evening /
+from-to / briefly at / from HH:MM; at most 3 spans per object, top 12 by hours. Bench 11-08:
+"shelf (all day, ...); microphone_stand (from 09:07 to 15:02, ...)" at 217 tokens. RULED on its
+questions: the whole note takes the robot's day, and a gap in which the stage saw nothing does
+not split a span (brief 420, after 414); the stage's bulk re-leave of about 1,000 stale keys
+four times on 11-08 (12:00, 12:33, 13:02, 16:06Z) goes to 414 as a part. SLIP recorded in
+incidents.md: the builder ran rm -rf on a scratchpad dir without looking first (scratch only).
+Next: 414.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1422,7 +1432,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 419 (an object's day is a span; BUILDING) -> 414 (no new anon id for an identified face) -> 418 (the R2T2 screen) -> 399 (the engine's name from the pin; now also a persistent memwatch unit) -> 398 (an inner directive is never spoken) -> 401 (the registry prints its inventory) -> 417 (the boot renders no empty conversation) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 414 (no new anon id for an identified face; BUILDING) -> 420 (the note's day is the robot's day) -> 418 (the R2T2 screen) -> 399 (the engine's name from the pin; now also a persistent memwatch unit) -> 398 (an inner directive is never spoken) -> 401 (the registry prints its inventory) -> 417 (the boot renders no empty conversation) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1443,9 +1453,6 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-1. 419 (BUILDING): an object's day is a span, not a count (415's question: Objects reads
-   "glasses (945)", honest object.enter admissions but re-admission churn, 4,943 enters and
-   22,151 re_mints on 11-08; the note says when the object was in view, in words).
 4b. 418, after 414 (a MEASUREMENT, bench only on gx10-2, no live unit touched, under the memory
    standing): Confucius4-R2T2 (streaming ASR on Qwen3-ASR-1.7B) against the live first pass
    (nemo-speech) and the second pass (parakeet-tdt) on a fixed set of his recorded turns: WER,
@@ -1453,10 +1460,14 @@ RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In 
 4. 399, after 418: the engine's name comes from the pin (window_receipt.sh, four_gates.sh,
    quiet_gate.py, tier-a-restore.sh and the memwatch unit hard-code qwen38-flash; right by luck
    while Qwen is live, wrong at the next swap); a persistent memwatch unit (416's edge).
-2. 414, after 419 (perception, FULL receipt with the engine stopped, ALLOWED again since 416
+1. 414 (BUILDING; perception, FULL receipt with the engine stopped, ALLOWED again since 416
    put Qwen live; the receipt scripts' qwen38-flash is right): no new anon id for an identified
    face (the same source as 402's ten tombstones; new ids 6db657, 4ab6b6, c3ab35, 52a12b minted
    for Ryan this morning).
+2b. 420, after 414: the note's day is the robot's day, and a blind gap does not split a span
+   (419's two questions: Objects uses 04:00-04:00 and the other rows the calendar day, so a
+   00:30 sighting lands in the wrong note; every object shares gaps like 15:02-16:28 where the
+   stage saw nothing, so spans fragment and the live row rarely earns a word).
 6. 398, after 414: an inner directive is never spoken (turn 19566 said "Ryan's back at the
    desk and I'm not meant to greet...", the presence directive of 19564 read aloud).
 7. 401, after 398: the registry prints its own inventory into docs/rules/tools.md, which is now
