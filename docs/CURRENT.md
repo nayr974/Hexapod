@@ -943,6 +943,16 @@ News titles are the briefing model's own second-person sentences, which cuts aga
 "never a model's prose": the feed headlines are used; (2) Objects counts entity rows of the 12
 newest, not the day's sightings: filtered to the day, counting sightings. Both are brief 415,
 after 412. Next: 412.
+HIS WORD (2026-11-09 18:00Z), DECISION 155: "let's switch back to qwen3.8-flash-next, as the small model and
+quantization causes looping in practice. I've also noticed a vLLM template update for the
+model: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/commit/812d96e1..." BRIEF 416, NOW: 395's
+way back under the window rules; Gemma kept stopped. The template commit ("Add a response
+template and generation tags", chat_template.jinja +7 -3, tokenizer_config.json +38 -1) renders
+the same text: Jinja `{% generation %}` tags around the assistant body and a `response_template`
+parsing schema replacing the inline template; tools, thinking and system handling unchanged; the
+pinned template stays. 400, 404, 405 and the rest of this window are model-independent and
+stay. With Qwen live the receipt scripts are right again: FULL receipts resume, 414 moves
+ahead of 399.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1359,7 +1369,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 412 (On my mind changes only when the mind does; BUILDING) -> 415 (the note's news and objects are facts) -> 413 (an arrival the frame does not bear) -> 399 (the engine's name from the pin) -> 414 (no new anon id for an identified face) -> 398 (an inner directive is never spoken) -> 401 (the registry prints its inventory) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 416 (back to Qwen; NOW) -> 412 (On my mind changes only when the mind does) -> 415 (the note's news and objects are facts) -> 413 (an arrival the frame does not bear) -> 414 (no new anon id for an identified face) -> 399 (the engine's name from the pin) -> 398 (an inner directive is never spoken) -> 401 (the registry prints its inventory) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1380,6 +1390,12 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
+0. 416, NOW (decision 155; 412 finishes its current part first if its tests are green, else
+   stops cleanly and resumes after): back to qwen3.8-flash-next by 395's way back under the window
+   rules (quiet gate, the guard armed before the stop, restore-stage2.sh, the six pins reverted,
+   ONE restart); gemma4-a4b and its checkpoint kept, stopped. After it the receipt scripts'
+   hard-coded qwen38-flash is right again, so FULL receipts on gx10-1 resume and 414 need not
+   wait for 399.
 1. 412 (BUILDING): the "On my mind" text changes only when the mind does (10 reseals in 3.5 h,
    every one found the text changed; a diff logged once per reseal, no clock or age words in
    the section).
@@ -1392,11 +1408,11 @@ RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In 
    while the name-ask said "1 in frame, 1 identified": it was Ryan; each chewed the same doze
    preoccupation, "I'm stuck in a loop of my own"; one arrival thought per id per hour, a
    preoccupation thought about in the last hour is not offered again).
-4. 399, after 413 and ahead of 414: the engine's name comes from the pin (window_receipt.sh,
+5. 399, after 414 and ahead of 414: the engine's name comes from the pin (window_receipt.sh,
    four_gates.sh, quiet_gate.py, tier-a-restore.sh and the memwatch unit hard-code qwen38-flash;
    a FULL receipt on gx10-1 would stop nothing and start Qwen beside Gemma). RULE UNTIL IT
    LANDS: NO FULL receipt on gx10-1.
-5. 414, after 399 (perception, FULL receipt, engine stopped): no new anon id for an identified
+4. 414, after 413 (perception, FULL receipt, engine stopped): no new anon id for an identified
    face (the same source as 402's ten tombstones; new ids 6db657, 4ab6b6, c3ab35, 52a12b minted
    for Ryan this morning).
 6. 398, after 414: an inner directive is never spoken (turn 19566 said "Ryan's back at the

@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 155. The live model goes back to Qwen3.8-Flash-Next (his own session, 2026-11-09 18:00Z)
+
+**What.** Gemma 4 26B-A4B NVFP4 has been the live Tier A since 11-08 03:06:50Z (decisions 152, 153); a day of conversation is his judgement. **His words:** "let's switch back to qwen3.8-flash-next, as the small model and quantization causes looping in practice. I've also noticed a vLLM template update for the model: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/commit/812d96e10a0dd82b69d749e68693698cf6c36daa" **Effect:** brief 416, now: the way back of 395 (`restore-stage2.sh`, the six pins reverted, one restart) under the window rules; the Gemma container and checkpoint kept, stopped. The template commit (read 11-09: "Add a response template and generation tags", 2 files) changes no rendered text: it wraps the assistant turn in Jinja `{% generation %}` tags and moves the template out of tokenizer_config.json into a `response_template` parsing schema; the pinned template in the live container stays as it is, since an older Jinja may not accept the extension and nothing the robot sees would change.
+
 ### 154. A stranger is not someone the robot knows (his own session, 2026-11-08 03:34Z)
 
 **What.** The daily prelude's "People I know" listed `anon cda8c2` and similar: the nightly mints a people record for every person entity, enrolled or not. **His words:** "is 'People I know' in the daily prelude generated? It has people that never were registered with a face. I don't think we should include 'anon cda8c2' and similar unregistered users as people it knows" **Effect:** brief 402: only a named identity gets a record; the anon records already minted are tombstoned, not deleted; the renderer refuses them as a backstop.
