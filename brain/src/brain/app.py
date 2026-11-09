@@ -5382,13 +5382,30 @@ class Brain:
                 if held:
                     result["held"] = held
                     return result
+                import json
+
+                from .context.blocks import on_my_mind_diff
                 from .context.prelude import prelude_for_store
 
-                prelude = prelude_for_store(self.store, self.config.memory_dir,
-                                            count_tokens=self.assembler.count_tokens)
-                if prelude.text.strip() == self.assembler.prelude:
+                #: BRIEF 412 (3): THE CHECK IS THE SECTION, rendered with the
+                #: seal's own wording per key. Anything else in the prelude
+                #: (the notes, the people) is the 04:00 rebuild's to carry;
+                #: before 412 the whole prelude was compared and every reseal
+                #: on gx10-1 (2026-11-08, ten in 3.5 h) found it changed.
+                sealed = self.prelude
+                prelude = prelude_for_store(
+                    self.store, self.config.memory_dir,
+                    count_tokens=self.assembler.count_tokens,
+                    on_my_mind_wording=getattr(sealed, "on_my_mind_wording", None) or None)
+                if sealed is not None:
+                    unchanged = prelude.on_my_mind == sealed.on_my_mind
+                else:
+                    unchanged = prelude.text.strip() == self.assembler.prelude
+                if unchanged:
                     result["reason"] = "unchanged"
                     return result
+                diff = on_my_mind_diff(getattr(sealed, "on_my_mind", "") or "",
+                                       prelude.on_my_mind)
                 specs = self.aligned_tool_specs
                 counter = self.prefix_token_counter(specs)
                 before = self.aligned.tokens_after if self.aligned else None
@@ -5413,6 +5430,12 @@ class Brain:
                                "prelude_tokens": prelude.tokens,
                                "on_my_mind": dict(prelude.on_my_mind_counts)})
                 self._log_alignment("prefix RE-SEALED for On my mind")
+                #: BRIEF 412 (1): ONE INFO line, the section's diff, so the next
+                #: read sees what moved. JSON, so a line inside it cannot be
+                #: mistaken for the separator.
+                result["diff"] = diff
+                log.info("on my mind: re-seal diff, %d line(s): %s", len(diff),
+                         json.dumps(diff, ensure_ascii=False))
                 result["resealed"] = await self._reseal_regions(specs)
                 result["turns_unchanged"] = all(
                     len(region.entries) == turns_before.get(sid, len(region.entries))

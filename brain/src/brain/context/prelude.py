@@ -80,6 +80,7 @@ from .blocks import (
     TokenCounter,
     approx_tokens,
     on_my_mind_items,
+    on_my_mind_sealed_wording,
     render_known_people,
     render_on_my_mind,
 )
@@ -146,6 +147,10 @@ class Prelude:
     #: there was nothing to hold), and its four counts for `/health.prelude`.
     on_my_mind: str = ""
     on_my_mind_counts: Mapping[str, int] = dataclasses.field(default_factory=dict)
+    #: BRIEF 412: the text the section carries for each ledger key in it. A
+    #: re-seal renders with it (`render_prelude(on_my_mind_wording=...)`), so
+    #: an item its faculty re-worded under the same key stays as sealed.
+    on_my_mind_wording: Mapping[str, str] = dataclasses.field(default_factory=dict)
 
     @property
     def files(self) -> tuple[pathlib.Path, ...]:
@@ -228,6 +233,7 @@ def render_prelude(
     known_people: Mapping[str, Any] | None = None,
     on_my_mind: Mapping[str, Any] | None = None,
     now: float | None = None,
+    on_my_mind_wording: Mapping[str, str] | None = None,
 ) -> Prelude:
     """The prelude for one service day. Never raises; a missing tree is fine.
 
@@ -268,10 +274,16 @@ def render_prelude(
     #: them re-sealed off-turn by `context.mind_reseal` at most once per
     #: `ON_MY_MIND_RESEAL_MIN_S`.
     stamp = time.time() if now is None else float(now)
-    mind_block = render_on_my_mind(on_my_mind, now=stamp, count_tokens=count_tokens)
+    #: BRIEF 412: `on_my_mind_wording` is the SEALED section's texts by key,
+    #: passed by an off-turn re-seal only; boot and 04:00 build it fresh.
+    mind_block = render_on_my_mind(on_my_mind, now=stamp, count_tokens=count_tokens,
+                                   wording=on_my_mind_wording)
     if mind_block:
         head += ["", mind_block]
-    preocc, curious, goal, meant = on_my_mind_items(on_my_mind, stamp)
+    preocc, curious, goal, meant = on_my_mind_items(on_my_mind, stamp,
+                                                    wording=on_my_mind_wording)
+    mind_wording = on_my_mind_sealed_wording(on_my_mind, stamp, mind_block,
+                                             wording=on_my_mind_wording)
     counts = {"preoccupations": len(preocc), "curiosities": len(curious),
               "goal": 1 if goal else 0, "intentions": len(meant)}
     text = "\n".join(head)
@@ -322,7 +334,8 @@ def render_prelude(
                                              truncated=truncated))
     return Prelude(text=text, service_day=service_day, session_id=session_id,
                    sources=tuple(sources), tokens=count_tokens(text),
-                   on_my_mind=mind_block, on_my_mind_counts=counts)
+                   on_my_mind=mind_block, on_my_mind_counts=counts,
+                   on_my_mind_wording=mind_wording)
 
 
 def default_memory_root(store_path: str | pathlib.Path | None) -> pathlib.Path | None:

@@ -1042,6 +1042,9 @@ EXPECTED_SITES = {
         "404: a glance or a faculty arm is not carried as a question",
     ("brain/src/brain/context/blocks.py", "_arm_kind", "curiosity_kind"):
         "404: which faculty's arm, the preoccupation's skipped",
+    #: BRIEF 412: the section's order is the budget class, then the key.
+    ("brain/src/brain/context/blocks.py", "_curiosity_class", "curiosity_budget"):
+        "412: durable, reflective, ephemeral -- a stable order, never a stamp",
 }
 
 #: The per-site read COUNT, because a set alone loses a second read at one
@@ -1072,6 +1075,7 @@ EXPECTED_READS = {
     ("mind/src/mind/topics.py", "is_topic", "is_glance"): 1,
     ("brain/src/brain/context/blocks.py", "_arm_kind", "curiosity_budget"): 1,
     ("brain/src/brain/context/blocks.py", "_arm_kind", "curiosity_kind"): 1,
+    ("brain/src/brain/context/blocks.py", "_curiosity_class", "curiosity_budget"): 1,
 }
 
 #: **AN IMPORT IS NOT A READ AND IS NOT COUNTED, EITHER WAY ROUND.** A plain

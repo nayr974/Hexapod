@@ -1587,6 +1587,23 @@ PREOCCUPATION_HALF_LIFE_S = 86400.0
 PREOCCUPATION_ALIVE_AT = 0.25
 ON_MY_MIND_PREOCCUPATIONS = 3
 ON_MY_MIND_CURIOSITIES = 3
+#: **BRIEF 412: THE ORDER IS THE LEDGER'S OWN STABLE KEYS, NEVER A FLOAT.** The
+#: section is inside the sealed prefix, so every byte that moves costs the
+#: warm's re-prefill (turn-latency invariant 3; about 11.8k tokens on gx10-1).
+#: A preoccupation is ordered by its strength BUCKET and then its id, so a
+#: strength drifting by decay inside a bucket reorders nothing and one that
+#: crosses a bucket is a change. The buckets are the decayed strength's floors:
+#: at or above 0.5 (inside a day of its last reinforcement at the faculty's
+#: one-day half-life), then down to `PREOCCUPATION_ALIVE_AT`, below which it is
+#: not carried at all. No strength, age or score is ever rendered.
+PREOCCUPATION_BUCKETS = (0.5, PREOCCUPATION_ALIVE_AT)
+#: A curiosity is ordered by its budget class (`residents.curiosity_budget`,
+#: the ONE reader) and then its key: the questions first, the robot's own
+#: musings next, an ephemeral last. Before 412 it was newest-first, so every
+#: musing loom or reverie minted (gx10-1, 2026-11-08: one every 15 to 30 min)
+#: took the musing slot from the one in the seal and re-sealed the prefix.
+CURIOSITY_CLASS_ORDER = (
+    _residents.BUDGET_DURABLE, _residents.BUDGET_REFLECTIVE, _residents.BUDGET_EPHEMERAL)
 #: One item's ceiling, in characters, cut on a word. A curiosity's question
 #: may run to 2,000 characters on its row (`residents.arm_curiosity`); the
 #: preoccupation writer already bounds a concern at 160 (`CONCERN_CHARS`).
@@ -1659,13 +1676,38 @@ def _near_dup(text: str, kept: Sequence[str]) -> bool:
     return False
 
 
-def on_my_mind_preoccupations(row: Any, now: float,
-                              limit: int = ON_MY_MIND_PREOCCUPATIONS) -> list[str]:
-    """`preoccupation.alive`'s order: decayed strength >= 0.25, strongest first."""
+def preoccupation_bucket(decayed: float) -> int | None:
+    """BRIEF 412: the bucket a decayed strength sits in (0 strongest), or None
+    when it is below `PREOCCUPATION_ALIVE_AT` and is not carried."""
+    for index, floor in enumerate(PREOCCUPATION_BUCKETS):
+        if decayed >= floor:
+            return index
+    return None
+
+
+def _wording(key: str, text: str, wording: Mapping[str, str] | None) -> str:
+    """BRIEF 412: the sealed wording of an item whose key the seal carries.
+
+    The preoccupation faculty re-words a concern every time it reinforces it
+    (gx10-1, 2026-11-08: po-1a1ba4349ff reinforced every 30 min from 08:25Z,
+    eleven phrasings of "the doze-cycle question remains unresolved"), and a
+    reworded item under the same key is the same item. The sealed wording
+    stands until the item leaves, or until the prelude is built fresh (boot,
+    the 04:00 boundary)."""
+    if key and wording:
+        kept = wording.get(key)
+        if isinstance(kept, str) and kept:
+            return kept
+    return text
+
+
+def _preoccupation_picks(row: Any, now: float, limit: int,
+                         wording: Mapping[str, str] | None) -> list[tuple[str, str, str]]:
+    """(id, the row's text, the text carried), bucket then id."""
     concerns = row.get("concerns") if isinstance(row, Mapping) else None
     if not isinstance(concerns, Sequence) or isinstance(concerns, str):
         return []
-    live: list[tuple[float, str]] = []
+    live: list[tuple[int, str, str, str]] = []
     for concern in concerns:
         if not isinstance(concern, Mapping):
             continue
@@ -1676,10 +1718,20 @@ def on_my_mind_preoccupations(row: Any, now: float,
         except (TypeError, ValueError):
             continue
         decayed = strength * 0.5 ** (max(0.0, now - last) / PREOCCUPATION_HALF_LIFE_S)
-        if text and decayed >= PREOCCUPATION_ALIVE_AT:
-            live.append((decayed, text))
-    live.sort(key=lambda item: -item[0])
-    return [text for _, text in live[:max(0, limit)]]
+        bucket = preoccupation_bucket(decayed)
+        if text and bucket is not None:
+            ident = str(concern.get("id") or "")
+            live.append((bucket, ident or text, text, _wording(ident, text, wording)))
+    live.sort(key=lambda item: (item[0], item[1]))
+    return [(ident, text, used) for _, ident, text, used in live[:max(0, limit)]]
+
+
+def on_my_mind_preoccupations(row: Any, now: float,
+                              limit: int = ON_MY_MIND_PREOCCUPATIONS, *,
+                              wording: Mapping[str, str] | None = None) -> list[str]:
+    """`preoccupation.alive`'s membership (decayed strength >= 0.25) in 412's
+    order: the strength bucket, then the concern's id."""
+    return [used for _, _, used in _preoccupation_picks(row, now, limit, wording)]
 
 
 def _curiosity_stamp(row: Mapping[str, Any]) -> float:
@@ -1714,14 +1766,29 @@ def _arm_kind(key: str, row: Mapping[str, Any]) -> Any:
     return None
 
 
+def _curiosity_class(key: str, row: Mapping[str, Any]) -> int:
+    budget = _residents.curiosity_budget(key, row)
+    try:
+        return CURIOSITY_CLASS_ORDER.index(budget)
+    except ValueError:
+        return len(CURIOSITY_CLASS_ORDER)
+
+
 def on_my_mind_curiosities(rows: Any, now: float, *, avoid: Sequence[str] = (),
-                           limit: int = ON_MY_MIND_CURIOSITIES) -> list[str]:
-    """Open curiosities as the question itself: durable and reflective before
-    ephemeral, newest first, at most one of the robot's own musings, and a
-    near-duplicate of one already kept skipped."""
+                           limit: int = ON_MY_MIND_CURIOSITIES,
+                           wording: Mapping[str, str] | None = None) -> list[str]:
+    """Open curiosities as the question itself, in 412's order (budget class,
+    then key), at most one of the robot's own musings, and a near-duplicate of
+    one already kept skipped."""
+    return [used for _, _, used in _curiosity_picks(rows, now, avoid, limit, wording)]
+
+
+def _curiosity_picks(rows: Any, now: float, avoid: Sequence[str], limit: int,
+                     wording: Mapping[str, str] | None) -> list[tuple[str, str, str]]:
+    """(key, the row's question, the question carried)."""
     if not isinstance(rows, Mapping):
         return []
-    picked: list[tuple[int, float, str]] = []
+    picked: list[tuple[int, str, str, bool, str]] = []
     for key, row in rows.items():
         if not isinstance(row, Mapping):
             continue
@@ -1744,20 +1811,20 @@ def on_my_mind_curiosities(rows: Any, now: float, *, avoid: Sequence[str] = (),
         if not question:
             continue
         reflective = arm in (_residents.KIND_LOOM, _residents.KIND_REVERIE)
-        picked.append((1 if row.get("ephemeral") else 0, -_curiosity_stamp(row),
-                       question, reflective))
-    picked.sort()
-    out: list[str] = []
+        picked.append((_curiosity_class(str(key), row), str(key), question, reflective,
+                       _wording(str(key), question, wording)))
+    picked.sort(key=lambda item: (item[0], item[1]))
+    out: list[tuple[str, str, str]] = []
     musings = 0
-    for _, _, question, reflective in picked:
+    for _, key, question, reflective, used in picked:
         if len(out) >= limit:
             break
         if reflective and musings >= ON_MY_MIND_REFLECTIVE:
             continue
-        if _near_dup(question, [*avoid, *out]):
+        if _near_dup(used, [*avoid, *(u for _, _, u in out)]):
             continue
         musings += 1 if reflective else 0
-        out.append(question)
+        out.append((key, question, used))
     return out
 
 
@@ -1822,22 +1889,75 @@ def _on_my_mind_text(preoccupations: Sequence[str], curiosities: Sequence[str],
     return "\n".join(lines)
 
 
-def on_my_mind_items(payload: Mapping[str, Any] | None,
-                     now: float) -> tuple[list[str], list[str], str, list[str]]:
+def on_my_mind_keyed(payload: Mapping[str, Any] | None, now: float, *,
+                     wording: Mapping[str, str] | None = None
+                     ) -> list[tuple[str, str, str]]:
+    """BRIEF 412: every carried preoccupation and curiosity as (its ledger key,
+    the row's text now, the text carried). The carried texts by key are what a
+    re-seal hands the next render as `wording`. Never raises."""
+    if not isinstance(payload, Mapping):
+        return []
+    preocc = _preoccupation_picks(payload.get(PREOCCUPATION_STATE_KEY), now,
+                                  ON_MY_MIND_PREOCCUPATIONS, wording)
+    curious = _curiosity_picks(payload.get("curiosities"), now,
+                               [used for _, _, used in preocc], ON_MY_MIND_CURIOSITIES,
+                               wording)
+    return [*preocc, *curious]
+
+
+def on_my_mind_items(payload: Mapping[str, Any] | None, now: float, *,
+                     wording: Mapping[str, str] | None = None
+                     ) -> tuple[list[str], list[str], str, list[str]]:
     """The four lists the block is made of, before the budget. Never raises."""
     if not isinstance(payload, Mapping):
         return [], [], "", []
-    preoccupations = on_my_mind_preoccupations(payload.get(PREOCCUPATION_STATE_KEY), now)
+    preoccupations = on_my_mind_preoccupations(payload.get(PREOCCUPATION_STATE_KEY), now,
+                                               wording=wording)
     curiosities = on_my_mind_curiosities(payload.get("curiosities"), now,
-                                         avoid=preoccupations)
+                                         avoid=preoccupations, wording=wording)
     goal = on_my_mind_goal(payload.get(GOALS_STATE_KEY))
     intentions = on_my_mind_intentions(payload.get(INTENTIONS_STATE_KEY), now)
     return preoccupations, curiosities, goal, intentions
 
 
+def on_my_mind_sealed_wording(payload: Mapping[str, Any] | None, now: float, block: str, *,
+                              wording: Mapping[str, str] | None = None) -> dict[str, str]:
+    """BRIEF 412: the texts by ledger key that `block` (the section as
+    rendered, after its ceiling) actually carries -- what the NEXT re-seal is
+    handed as `wording`. An item the ceiling dropped is not in it, so it comes
+    back in its row's current words. Never raises."""
+    try:
+        lines = set((block or "").splitlines())
+        return {key: used for key, _, used in on_my_mind_keyed(payload, now, wording=wording)
+                if key and f"- {_clip_item(used)}" in lines}
+    except Exception:  # noqa: BLE001 - a missing map costs one re-worded re-seal, no more
+        return {}
+
+
+#: BRIEF 412 (1): the reseal's diff line carries at most this many lines.
+ON_MY_MIND_DIFF_LINES = 20
+
+
+def on_my_mind_diff(before: str, after: str, *,
+                    limit: int = ON_MY_MIND_DIFF_LINES) -> list[str]:
+    """BRIEF 412 (1): the unified diff of two renderings of the section, no
+    context and no file headers, bounded to `limit` lines (the last says how
+    many more there were). Empty when they are equal."""
+    import difflib
+
+    lines = [line for line in difflib.unified_diff(
+        (before or "").splitlines(), (after or "").splitlines(), lineterm="", n=0)
+        if not line.startswith(("---", "+++"))]
+    if len(lines) > limit:
+        more = len(lines) - (limit - 1)
+        lines = [*lines[:limit - 1], f"... {more} more line(s)"]
+    return lines
+
+
 def render_on_my_mind(payload: Mapping[str, Any] | None, *, now: float,
                       budget: int | None = ON_MY_MIND_BUDGET_TOKENS,
-                      count_tokens: TokenCounter = approx_tokens) -> str:
+                      count_tokens: TokenCounter = approx_tokens,
+                      wording: Mapping[str, str] | None = None) -> str:
     """`## On my mind`: what the robot is holding, for the sealed prefix.
 
     `payload` maps `mind.preoccupation`, `mind.goals` and `mind.intentions`
@@ -1852,8 +1972,16 @@ def render_on_my_mind(payload: Mapping[str, Any] | None, *, now: float,
     intentions, then preoccupations, the goal last -- and never cuts the
     instruction; one item and the instruction are the floor, returned over
     budget rather than emptied (`render_known_people`'s reason).
+
+    **BRIEF 412: NOTHING HERE TELLS THE TIME.** No age, score or timestamp is
+    rendered; the order is the ledgers' stable keys (`PREOCCUPATION_BUCKETS`,
+    `CURIOSITY_CLASS_ORDER`), and `wording` maps a key the seal already
+    carries to the text it carries, so a re-worded item under the same key
+    renders byte for byte as sealed. The same mind rendered at two times is
+    the same text.
     """
-    preoccupations, curiosities, goal, intentions = on_my_mind_items(payload, now)
+    preoccupations, curiosities, goal, intentions = on_my_mind_items(payload, now,
+                                                                     wording=wording)
     if not (preoccupations or curiosities or goal or intentions):
         return ""
     text = _on_my_mind_text(preoccupations, curiosities, goal, intentions)

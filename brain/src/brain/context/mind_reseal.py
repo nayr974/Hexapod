@@ -36,12 +36,20 @@ contract rule 4). It runs on the writer's thread, so it does one string test
 and sets a flag -- invariant 22's lesson, a hook's cost is paid by whoever
 wrote. The decision is the poll's: render the section as it would be now, and
 re-seal only when it differs from the one in the seal.
+
+BRIEF 412: "differs" is the SECTION's text, rendered with the seal's own
+wording per ledger key and in the ledgers' stable order, so a strength that
+decays inside its bucket, a musing minted below the ones carried, or a concern
+re-worded by its faculty is not a change. Each re-seal that runs logs the
+section's unified diff on one INFO line ("on my mind: re-seal diff") and
+keeps it as `last_diff` here.
 """
 
 from __future__ import annotations
 
 import asyncio
 import contextlib
+import datetime as _dt
 import logging
 import time
 from collections.abc import Callable
@@ -119,6 +127,10 @@ class MindReseal:
         self.failures = 0
         self.held: dict[str, int] = {}
         self.last: dict[str, Any] | None = None
+        #: BRIEF 412 (3): the section's diff at the last re-seal that ran, and
+        #: when (UTC, ISO), for `/health.prelude.on_my_mind`.
+        self.last_diff: list[str] | None = None
+        self.last_diff_at: str | None = None
         self._task: asyncio.Task[None] | None = None
 
     # -- the hook ------------------------------------------------------------
@@ -228,6 +240,10 @@ class MindReseal:
         elif result.get("ran"):
             self.reseals += 1
             self.note_built()
+            if isinstance(result.get("diff"), list):
+                self.last_diff = list(result["diff"])
+                self.last_diff_at = _dt.datetime.fromtimestamp(
+                    self.wall(), _dt.UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
             if not result.get("ok"):
                 self.failures += 1
         self.last = result
@@ -261,4 +277,5 @@ class MindReseal:
             "reseals": self.reseals, "unchanged": self.unchanged,
             "failures": self.failures, "held": dict(self.held),
             "built_s_ago": since, "last": self.last,
+            "last_diff": self.last_diff, "last_diff_at": self.last_diff_at,
         }
