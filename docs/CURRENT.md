@@ -975,6 +975,19 @@ streams (nemo-speech, incremental deltas, 15 ms to final); the second pass (para
 what we pay for accuracy and it lands after he stops. If R2T2's streaming text matches the
 second pass on his audio it replaces both and the end-of-turn can lean on content. Brief 418,
 a ten-minute screen on gx10-2, bench only, after 414.
+LANDED (2026-11-09 19:07Z) 412: 03df4a49 (LIGHT, 12489 passed; the first land stopped at exit 10 on test_295's
+budget-reader list, fixed), published 19:02:54Z on Qwen. Boot 0/0; one seal 17826 -> 19200 (12
+x 1600, 23 tools); warm uncached 17. CAUSE: the preoccupation faculty rewrites a concern's
+wording and resets its strength on every reinforcement under the same id, and curiosities were
+newest first so every loom or reverie musing took the carried slot; nothing ticked with the
+clock; 20 reseals on 11-09 under Gemma. NOW: a stable order (preoccupations by strength bucket
+>=0.5 / >=0.25 then id; curiosities by budget class then key); a carried item keeps its sealed
+wording; no age, score or time; the dirty check compares the section only; diff line "on my
+mind: re-seal diff, N line(s)"; `/health.prelude.on_my_mind.last_diff` and `last_diff_at`.
+ACCEPTED: a newer durable question whose slug sorts late waits behind older ones (prose); a new
+daily note (08:45Z) or a People change now waits for the 04:00 local (11:00Z) rebuild rather
+than a mid-day reseal, which is the design and not a loss (the note is written at 00:45 local).
+Next: 415.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1391,7 +1404,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 412 (On my mind changes only when the mind does; RESUMED) -> 415 (the note's news and objects are facts) -> 413 (an arrival the frame does not bear) -> 414 (no new anon id for an identified face) -> 418 (the R2T2 screen) -> 399 (the engine's name from the pin; now also a persistent memwatch unit) -> 398 (an inner directive is never spoken) -> 401 (the registry prints its inventory) -> 417 (the boot renders no empty conversation) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 415 (the note's news and objects are facts; BUILDING) -> 413 (an arrival the frame does not bear) -> 414 (no new anon id for an identified face) -> 418 (the R2T2 screen) -> 399 (the engine's name from the pin; now also a persistent memwatch unit) -> 398 (an inner directive is never spoken) -> 401 (the registry prints its inventory) -> 417 (the boot renders no empty conversation) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1412,10 +1425,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-1. 412 (RESUMED after 416): the "On my mind" text changes only when the mind does (10 reseals in 3.5 h,
-   every one found the text changed; a diff logged once per reseal, no clock or age words in
-   the section).
-2. 415, after 412: the note's news and objects are facts (411's two questions: the News titles
+1. 415 (BUILDING): the note's news and objects are facts (411's two questions: the News titles
    are the briefing model's own second-person sentences, so the feed headlines are used instead;
    Objects counts entity rows of the 12 newest objects, so it is filtered to the day's sightings
    and counts them).
