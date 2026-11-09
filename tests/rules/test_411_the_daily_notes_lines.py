@@ -130,13 +130,14 @@ def add_turn(store, *, ts: float, session: str, role: str, seq: int,
 
 def test_six_glasses_render_one_glasses_6(store):
     """11-07: twelve objects, glasses six times and shelf twice. BRIEF 415:
-    seeded as the day's sightings (`object.enter`), which is what is counted."""
+    seeded as the day's sightings (`object.enter`); BRIEF 419: rendered as
+    each object's span, once, never a count."""
     for i, label in enumerate(DIGEST_1107["objects"]):
         sighting(store, label, local(DAY, 12, i), i)
     out = becoming.nightly_daily_digest(store, None, DAY, tz=TZ_NAME)
     line = line_of(note_of(store), "Objects in the room")
     items = items_of(line)
-    assert items[0] == "glasses (6)" and "shelf (2)" in items, line
+    assert items[0] == "glasses (from 12:00)" and "shelf (from 12:02)" in items, line
     assert len(items) == len(set(items)) == 6, line
     assert line.count("glasses") == 1, line
     #: the count the ledger writes is the set's size, the line's item count
@@ -326,14 +327,14 @@ def test_the_next_nightly_rerenders_the_prior_note_from_its_digest(store):
     #: at 08:45Z the briefing row is still the prior day's (it runs after)
     write_state(store, "mind.briefing", {"date": DAY.isoformat(), "today": BRIEFING_1107,
                                          "headlines": HEADLINES_1107}, writer="t")
-    #: BRIEF 415: the objects are re-counted from the day's sightings
+    #: BRIEF 415/419: the objects are re-derived from the day's sightings
     for i, label in enumerate(DIGEST_1107["objects"]):
         sighting(store, label, local(DAY, 13, i), i)
 
     out = becoming.nightly_daily_digest(store, None, NEXT, tz=TZ_NAME)
     assert out["note_rerendered"] == str(old), out
     text = old.read_text(encoding="utf-8")
-    assert text.count("the room's quiet now") == 1 and "glasses (6)" in text, text
+    assert text.count("the room's quiet now") == 1 and "glasses (from 13:00)" in text, text
     assert items_of(line_of(text, "News")) == HEADLINES_1107, text
     assert "reachy" not in text and "Ryan: 1 of 1 replies spoken" in text, text
     assert daynotes.note_tokens(text) <= daynotes.NOTE_TOKENS

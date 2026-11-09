@@ -44,6 +44,11 @@ gaming, you ..."), and its Objects row counted the twelve newest object entity
 rows. News is now the cache's feed headlines with their sources
 (`briefing.headlines`); Objects are the day's `object.enter` sightings,
 counted (`becoming._objects_seen`). This module renders what it is given.
+
+BRIEF 419: AN OBJECT'S DAY IS A SPAN. The count was re-admission churn
+(`glasses (945)`); the Objects row is now each object with WHEN it was in
+view, in words (`glasses (all day)`, `mug (briefly at 09:12)`, `bottle (from
+14:10 to 16:40)`), ordered by hours in view (`becoming._objects_seen`).
 """
 
 from __future__ import annotations

@@ -635,7 +635,7 @@ def test_the_daily_digest_writes_the_grounded_rows_for_the_target_date(store):
     assert row["rows"]["around"] == ["ryan"]
     assert row["rows"]["music"] == ["Blue in Green — Miles Davis"]
     assert row["rows"]["mood"] == ["the light works"]
-    assert row["rows"]["objects"] == ["a blue mug"]
+    assert row["rows"]["objects"] == ["a blue mug (from 12:00)"]  # BRIEF 419: its span
     assert row["line"] == ""
 
 

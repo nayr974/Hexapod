@@ -53,6 +53,7 @@ import datetime as _dt
 import logging
 import pathlib
 import re
+import time
 from collections.abc import Mapping, Sequence
 from datetime import date as _date
 from typing import Any
@@ -1391,17 +1392,47 @@ DIGEST_NEWS_LINES = 3
 DIGEST_OBJECTS = 12
 #: BRIEF 415 (2): THE SIGHTING. The objects stage writes one `object.enter`
 #: ledger row (source `perception`) each time it admits an object it is
-#: seeing, stamped `at`; that is the only per-sighting record in the store
-#: (`entities.last_seen` is overwritten by every sighting). Repeated, not
-#: imported -- `mind` imports neither `brain` nor `perception` -- and held
-#: equal to `row_keys.OBJECT_ENTER` by a test.
+#: seeing, stamped `at`, and one `object.leave` row, same `key`, when the
+#: track ends. Repeated, not imported -- `mind` imports neither `brain` nor
+#: `perception` -- and held equal to `row_keys.OBJECT_ENTER`/`OBJECT_LEAVE`
+#: by a test.
 OBJECT_SIGHTING_EVENT = "object.enter"
-#: How many sighting rows one day's read may walk, newest first. 11-08 had
-#: 4,943 `object.enter` rows; the re-run path reads the day before the night
-#: being written, so it walks about two days. The cap bounds a read on a store
-#: whose perception ran away, and a capped read logs that it was capped.
+OBJECT_LEAVE_EVENT = "object.leave"
+#: How many rows of ONE event one day's read may walk, newest first. 11-08
+#: had 4,966 `object.enter` rows and about 9,000 `object.leave` rows (four
+#: bulk sweeps of 1,000 stale keys among them); the re-run path reads the day
+#: before the night being written, so it walks about two days. The cap bounds
+#: a read on a store whose perception ran away, and a capped read says so.
 OBJECT_SIGHTING_SCAN = 60_000
 OBJECT_SIGHTING_PAGE = 2_000
+#: BRIEF 419: AN OBJECT'S DAY IS A SPAN. 415 counted the day's enters and
+#: the note read `glasses (945), bottle (657)`: honest admissions, mostly
+#: re-admission churn (one glasses track lives about 90 s), and a number in a
+#: memory note is a number the model repeats. The note says WHEN it was there.
+#:
+#: The frame is the robot's day, 04:00 to 04:00 local (`nightly`'s
+#: `DAY_BOUNDARY_HOUR`, repeated because `nightly` imports this module; held
+#: equal by a test), so "evening" runs past midnight as the day does.
+OBJECT_DAY_START_HOUR = 4
+#: Two presences of one object closer than this are one span ("a gap under
+#: 15 min closes"), and a span shorter than this is `briefly at HH:MM`.
+OBJECT_SPAN_GAP_S = 15 * 60
+OBJECT_BRIEF_S = 15 * 60
+#: THE WORDS. (word, lo, hi, core_lo, core_hi), in hours of the frame's
+#: calendar date (28 is 04:00 the next morning). A span earns the word when
+#: it lies inside [lo, hi] and covers all of [core_lo, core_hi]: `all day`
+#: is in view from 10:00 to 20:00 at least, `morning` is 08:00 to 11:00 and
+#: nothing past noon. A span that earns none is `from 14:10 to 16:40`.
+OBJECT_SPAN_WORDS: tuple[tuple[str, float, float, float, float], ...] = (
+    ("all day", 4, 28, 10, 20),
+    ("morning", 4, 12, 8, 11),
+    ("afternoon", 12, 17, 13, 16),
+    ("evening", 17, 28, 18, 22),
+)
+#: At most this many spans per object, the longest ones, told in the order
+#: they happened; the rest are `+N more`. Keeps an item under
+#: `daynotes.NOTE_ITEM_WORDS` (label + 3 x 4 words + 2).
+OBJECT_SPANS_SHOWN = 3
 DAILY_DIGEST_STATE = "mind.daily_digest"
 
 
@@ -1436,7 +1467,7 @@ def nightly_daily_digest(store: StoreLike, digest: Any, target_date: _date, *,
         #: BRIEF 411 (1): one line per reason, with its span.
         "mood": _mood_lines(store, target_date, tz),
         "news": _news_lines(store, day),
-        #: BRIEF 415 (2): the objects SIGHTED on the day, by sightings.
+        #: BRIEF 419: the objects in view on the robot's day, as spans.
         "objects": _objects_seen(store, target_date, tz),
         #: Task 20 A.3, BRIEF 411 (2): replies spoken against replies
         #: attempted, per PERSON (was per session: `reachy:` on 11-07).
@@ -1502,8 +1533,8 @@ def rerender_prior_note(store: StoreLike, target_date: _date, *,
         #: you enjoy gaming, you ...") and a stored Objects row counted entity
         #: rows; neither may stand. News is the headlines the briefing stored
         #: for that day (none on a pre-415 briefing row: the cache that held
-        #: them is gone, so no row); Objects are that day's sightings, which
-        #: the ledger keeps.
+        #: them is gone, so no row); Objects are that day's spans in view
+        #: (BRIEF 419), from the enter and leave rows the ledger keeps.
         rows["news"] = _news_lines(store, day)
         rows["objects"] = _objects_seen(store, that_day, tz)
         return daynotes.rewrite_from_digest(store, prior, rows=rows)
@@ -1716,63 +1747,190 @@ def _news_lines(store: StoreLike, day: str | None = None) -> list[str]:
     return [str(h) for h in found if str(h or "").strip()][:DIGEST_NEWS_LINES]
 
 
-def _objects_seen(store: StoreLike, target_date: _date, tz: str = DEFAULT_TZ) -> list[str]:
-    """s20's "Objects in view", BRIEF 415 (2): the day's SIGHTINGS, counted.
+def _object_day_frame(target_date: _date, tz: str) -> tuple[float, float]:
+    """BRIEF 419: the robot's day, `[04:00 target, 04:00 next)` local."""
+    from zoneinfo import ZoneInfo
 
-    411 listed the `DIGEST_OBJECTS` newest object ENTITY rows, so `glasses (6)`
-    on 11-07 said six rows existed, not that glasses were seen six times that
-    day, and an object last seen days ago could stand in today's note. Now a
-    sighting is an `OBJECT_SIGHTING_EVENT` ledger row whose `at` falls on the
-    target local date (`on_day`, the rule `people.seen_on` uses), counted per
-    label; the top `DIGEST_OBJECTS` by count, `label (n)` when n > 1. An
-    object with entity rows and no sighting that day is absent.
+    start = _dt.datetime(target_date.year, target_date.month, target_date.day,
+                         tzinfo=ZoneInfo(tz)) + _dt.timedelta(hours=OBJECT_DAY_START_HOUR)
+    return start.timestamp(), (start + _dt.timedelta(days=1)).timestamp()
 
-    The rows are walked newest first through the `(source, event, id)` index,
-    a page at a time, until a whole page is before the day or the scan cap is
-    reached. Never raises.
+
+def _frame_hour(target_date: _date, hour: float, tz: str) -> float:
+    """`hour` (may exceed 24) of `target_date`'s wall clock, as an epoch."""
+    from zoneinfo import ZoneInfo
+
+    base = _dt.datetime(target_date.year, target_date.month, target_date.day,
+                        tzinfo=ZoneInfo(tz))
+    return (base + _dt.timedelta(hours=hour)).timestamp()
+
+
+def _object_rows(store: StoreLike, event: str, start: float,
+                 end: float) -> tuple[list[dict[str, Any]], int, bool]:
+    """One event's perception ledger payloads with `at` in `[start, end)`.
+
+    Walked newest first through the `(source, event, id)` index, a page at a
+    time, until a whole page is before `start` or `OBJECT_SIGHTING_SCAN` rows
+    have been read. Each payload carries `_at`, its epoch. Raises on a store
+    error; the caller logs it.
     """
-    start, _ = day_bounds(target_date, tz=tz)
-    counts: dict[str, int] = {}
+    found: list[dict[str, Any]] = []
     scanned, cursor, capped = 0, None, False
+    while True:
+        where: dict[str, Any] = {"source": "perception", "event": event}
+        if cursor is not None:
+            where["id"] = {"<": cursor}
+        page = store.query("ledger", where=where, order="id desc",
+                           limit=OBJECT_SIGHTING_PAGE)
+        if not page:
+            break
+        older = 0
+        for row in page:
+            payload = row.get("json")
+            if not isinstance(payload, Mapping):
+                continue
+            at = epoch(payload.get("at") or payload.get("ts") or row.get("ts"))
+            if at is None:
+                continue
+            if at < start:
+                older += 1
+                continue
+            if at < end:
+                found.append({**payload, "_at": at})
+        scanned += len(page)
+        cursor = page[-1].get("id")
+        if older == len(page) or len(page) < OBJECT_SIGHTING_PAGE or cursor is None:
+            break
+        if scanned >= OBJECT_SIGHTING_SCAN:
+            capped = True
+            break
+    return found, scanned, capped
+
+
+_Track = tuple[float, float, bool]
+
+
+def _object_presences(enters: Sequence[Mapping[str, Any]],
+                      leaves: Sequence[Mapping[str, Any]]) -> dict[str, list[_Track]]:
+    """Per label, each track's `(enter, leave, open)`.
+
+    A track is its `key`: the enter opens it and the FIRST leave of that key
+    after it (and before the key's next enter) closes it; later leaves of the
+    same key are the stage's stale sweeps (11-08: 1,000 keys re-left four
+    times) and close nothing. A leave whose enter is not in the frame is not a
+    presence this day. An enter with no leave is open: `(enter, enter, True)`.
+    """
+    by_key: dict[str, list[float]] = {}
+    for row in leaves:
+        key = str(row.get("key") or row.get("label") or "")
+        by_key.setdefault(key, []).append(row["_at"])
+    for times in by_key.values():
+        times.sort()
+    enters_by_key: dict[str, list[tuple[float, str]]] = {}
+    for row in enters:
+        label = " ".join(str(row.get("label") or "").split())
+        if not label:
+            continue
+        key = str(row.get("key") or label)
+        enters_by_key.setdefault(key, []).append((row["_at"], label))
+    out: dict[str, list[_Track]] = {}
+    for key, opened in enters_by_key.items():
+        opened.sort()
+        gone = by_key.get(key, [])
+        for i, (at, label) in enumerate(opened):
+            until = opened[i + 1][0] if i + 1 < len(opened) else float("inf")
+            leave = next((t for t in gone if at <= t < until), None)
+            out.setdefault(label, []).append(
+                (at, leave, False) if leave is not None else (at, at, True))
+    return out
+
+
+def _object_spans(presences: Sequence[_Track]) -> list[_Track]:
+    """Presences joined into spans: a gap under `OBJECT_SPAN_GAP_S` closes.
+
+    A span is open when its latest moment is an open presence's enter (the
+    object came back and has not left); an open presence inside a span is
+    only a moment of it.
+    """
+    spans: list[list[Any]] = []
+    for start, end, is_open in sorted(presences):
+        if spans and start - spans[-1][1] < OBJECT_SPAN_GAP_S:
+            span = spans[-1]
+            if end > span[1] or (end == span[1] and is_open):
+                span[1], span[2] = end, is_open
+            continue
+        spans.append([start, end, is_open])
+    return [(s, e, o) for s, e, o in spans]
+
+
+def _span_words(span: _Track, target_date: _date, tz: str) -> str:
+    """BRIEF 419 (1): one span in the note's words. Third person, no count."""
+    from zoneinfo import ZoneInfo
+
+    start, end, is_open = span
+    zone = ZoneInfo(tz)
+
+    def hhmm(at: float) -> str:
+        return _dt.datetime.fromtimestamp(at, zone).strftime("%H:%M")
+
+    if is_open:
+        return f"from {hhmm(start)}"
+    if end - start < OBJECT_BRIEF_S:
+        return f"briefly at {hhmm(start)}"
+    for word, *hours in OBJECT_SPAN_WORDS:
+        lo, hi, core_lo, core_hi = (_frame_hour(target_date, h, tz) for h in hours)
+        if lo <= start <= core_lo and core_hi <= end <= hi:
+            return word
+    return f"from {hhmm(start)} to {hhmm(end)}"
+
+
+def _objects_seen(store: StoreLike, target_date: _date, tz: str = DEFAULT_TZ, *,
+                  now: float | None = None) -> list[str]:
+    """s20's "Objects in view", BRIEF 419: WHEN each object was in view.
+
+    411 listed the newest object entity rows; 415 counted the day's
+    `object.enter` rows, and the count was churn (`glasses (945)`). Now each
+    object seen in the robot's day (`_object_day_frame`, 04:00 to 04:00) is
+    rendered with its spans in words: its tracks (enter to leave, by `key`)
+    joined where the gap is under 15 minutes, each span `all day`,
+    `morning`, `afternoon`, `evening` (`OBJECT_SPAN_WORDS`), `from HH:MM to
+    HH:MM`, `briefly at HH:MM` (under 15 minutes), or `from HH:MM` when it
+    is still open. Objects by hours in view, descending (an open span counts
+    to `now` or the frame's end, whichever is first), ties by first seen; the
+    top `DIGEST_OBJECTS`. An object with entity rows and no enter in the frame
+    is absent. Never raises.
+    """
+    start, end = _object_day_frame(target_date, tz)
+    stop = min(end, time.time() if now is None else float(now))
+    enters: list[dict[str, Any]] = []
+    leaves: list[dict[str, Any]] = []
+    scanned, capped = 0, False
     try:
-        while True:
-            where: dict[str, Any] = {"source": "perception", "event": OBJECT_SIGHTING_EVENT}
-            if cursor is not None:
-                where["id"] = {"<": cursor}
-            page = store.query("ledger", where=where, order="id desc",
-                               limit=OBJECT_SIGHTING_PAGE)
-            if not page:
-                break
-            older = 0
-            for row in page:
-                payload = row.get("json")
-                if not isinstance(payload, Mapping):
-                    continue
-                when = payload.get("at") or payload.get("ts") or row.get("ts")
-                at = epoch(when)
-                if at is not None and at < start:
-                    older += 1
-                if not on_day(when, target_date, tz=tz):
-                    continue
-                label = " ".join(str(payload.get("label") or "").split())
-                if label:
-                    counts[label] = counts.get(label, 0) + 1
-            scanned += len(page)
-            cursor = page[-1].get("id")
-            if older == len(page) or len(page) < OBJECT_SIGHTING_PAGE or cursor is None:
-                break
-            if scanned >= OBJECT_SIGHTING_SCAN:
-                capped = True
-                break
+        enters, n_in, cap_in = _object_rows(store, OBJECT_SIGHTING_EVENT, start, end)
+        leaves, n_out, cap_out = _object_rows(store, OBJECT_LEAVE_EVENT, start, end)
+        scanned, capped = n_in + n_out, cap_in or cap_out
     except Exception:  # noqa: BLE001 - a reading never costs the digest
         log.warning("becoming: object sightings for %s could not be read", target_date,
                     exc_info=True)
-    order = {label: i for i, label in enumerate(counts)}
-    ranked = sorted(counts, key=lambda k: (-counts[k], order[k]))[:DIGEST_OBJECTS]
-    log.info("becoming: objects for %s: %d label(s) from %d sighting(s), %d row(s) "
-             "scanned%s", target_date.isoformat(), len(counts), sum(counts.values()),
-             scanned, " (capped)" if capped else "")
-    return [k if counts[k] == 1 else f"{k} ({counts[k]})" for k in ranked]
+    presences = _object_presences(enters, leaves)
+    ranked: list[tuple[float, float, str, list[_Track]]] = []
+    for label, tracks in presences.items():
+        spans = _object_spans(tracks)
+        held = sum((max(e, stop) if o else e) - s for s, e, o in spans)
+        ranked.append((-held, spans[0][0], label, spans))
+    ranked.sort()
+    rows: list[str] = []
+    for _, _, label, spans in ranked[:DIGEST_OBJECTS]:
+        shown = sorted(sorted(spans, key=lambda sp: -(sp[1] - sp[0]))[:OBJECT_SPANS_SHOWN])
+        told = [_span_words(sp, target_date, tz) for sp in shown]
+        if len(spans) > len(shown):
+            told.append(f"+{len(spans) - len(shown)} more")
+        rows.append(f"{label} ({', '.join(told)})")
+    log.info("becoming: objects for %s: %d label(s), %d span(s) from %d enter(s) and "
+             "%d leave(s), %d row(s) scanned%s", target_date.isoformat(), len(presences),
+             sum(len(r[3]) for r in ranked), len(enters), len(leaves), scanned,
+             " (capped)" if capped else "")
+    return rows
 
 
 def opinions_load(store: StoreLike) -> dict[str, Any]:

@@ -14,6 +14,10 @@ never a line of the summary, and a cache with no items has no News row.
 Objects are the objects SIGHTED on the note's day (`object.enter` ledger
 rows, the same `on_day` rule `people.seen_on` uses), counted by sightings,
 the top twelve; an object with rows but no sighting that day is absent.
+
+BRIEF 419 replaced the count with the span (`glasses (945)` was re-admission
+churn): the object tests below assert the span words now, and
+`test_419_an_objects_day_is_a_span.py` holds the rule itself.
 """
 
 from __future__ import annotations
@@ -189,14 +193,14 @@ def test_the_digest_reads_the_briefings_headlines_not_its_summary(store):
 # ----------------------------------------------------- (2) objects are the day's
 
 
-def test_six_sightings_and_nine_rows_render_glasses_6(store):
+def test_six_sightings_and_nine_rows_render_glasses_once(store):
     for n in range(9):
         object_row(store, "glasses", n, local(DAY, 9, n))
     for n in range(6):
         sighting(store, "glasses", local(DAY, 10, n), n)
     out = becoming.nightly_daily_digest(store, None, DAY, tz=TZ_NAME)
     items = items_of(line_of(note_of(store), "Objects in the room"))
-    assert items == ["glasses (6)"], items
+    assert items == ["glasses (from 10:00)"], items
     assert out["counts"]["objects"] == 1
 
 
@@ -204,21 +208,24 @@ def test_an_object_with_rows_and_no_sighting_that_day_is_absent(store):
     object_row(store, "shelf", 1, local(DAY, 12))   # a row, last seen on the day
     object_row(store, "lamp", 1, local(DAY, 12))
     sighting(store, "lamp", local(DAY, 13), 1)
-    sighting(store, "shelf", local(NEXT, 0, 30), 2)  # the next day's sighting
+    sighting(store, "shelf", local(NEXT, 4, 30), 2)  # the next (robot's) day's sighting
     sighting(store, "shelf", local(DAY, 0) - 60, 3)  # the day before's
     becoming.nightly_daily_digest(store, None, DAY, tz=TZ_NAME)
     line = line_of(note_of(store), "Objects in the room")
-    assert items_of(line) == ["lamp"], line
+    assert items_of(line) == ["lamp (from 13:00)"], line
     assert "shelf" not in line
 
 
-def test_objects_are_the_top_twelve_by_sightings(store):
+def test_objects_are_the_top_twelve_by_hours_in_view(store):
     for i in range(14):
-        for n in range(i + 1):
-            sighting(store, f"thing{i}", local(DAY, 8, n % 60), i * 100 + n)
+        sighting(store, f"thing{i}", local(DAY, 8), i)
+        store.append("ledger", {"source": "perception", "json": {
+            "event": "object.leave", "key": f"obj:thing{i}:{i}", "label": f"thing{i}",
+            "at": iso(local(DAY, 8) + (i + 1) * 1200)}}, writer="perception")
     rows = becoming._objects_seen(store, DAY, TZ_NAME)
-    assert rows[0] == "thing13 (14)" and len(rows) == becoming.DIGEST_OBJECTS, rows
-    assert "thing0" not in rows and "thing1 (2)" not in rows
+    assert rows[0] == "thing13 (from 08:00 to 12:40)", rows
+    assert len(rows) == becoming.DIGEST_OBJECTS, rows
+    assert not any(r.startswith(("thing0 ", "thing1 ")) for r in rows), rows
 
 
 def test_the_sighting_event_is_the_perception_rows_name():
@@ -255,7 +262,7 @@ def test_the_rerun_path_drops_a_summary_news_row_and_recounts_objects(store):
     assert out["note_rerendered"] == str(old), out
     text = old.read_text(encoding="utf-8")
     assert "- News:" not in text and "you" not in words(text), text
-    assert items_of(line_of(text, "Objects in the room")) == ["glasses (3)"], text
+    assert items_of(line_of(text, "Objects in the room")) == ["glasses (from 15:00)"], text
 
 
 def test_the_rerun_path_keeps_the_days_headlines(store):
