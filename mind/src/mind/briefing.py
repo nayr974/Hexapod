@@ -36,8 +36,8 @@ and left yesterday's file in place:
 | fresh, but the call failed | `digest model unavailable` (s21's own sentinel) |
 
 **Why the summary is not "the last briefing file".** `mind/becoming.py`'s
-`_news_lines` (s20's News row) reads exactly this row's `today` field -- "first
-3 lines, last 800 chars" -- so the row is the digest's news row's whole input.
+`_news_lines` (s20's News row) reads this row's `headlines` field (BRIEF 415:
+the cache's feed headlines, never a line of `today`, the model's prose).
 A stale cache summarised as if it were fresh puts yesterday's headlines into
 today's memory, under today's date, in the robot's own voice. "no news today"
 is the honest line, and it is the one 6.4 asks for.
@@ -64,7 +64,6 @@ faculty itself takes it as an argument so a test states it.
 from __future__ import annotations
 
 import logging
-import re as _re
 from collections.abc import Mapping, Sequence
 from datetime import date as _date
 from typing import Any
@@ -87,9 +86,9 @@ WRITER = "mind.briefing"
 #: integration's row, and this faculty is its reader.
 CACHE_STATE = "briefing.cache"
 
-#: The row this faculty owns. `mind/becoming.py`'s `_news_lines` reads its
-#: `today` field for s20's News row, which is why the field is named for the
-#: file it replaces (`briefing/today.md`).
+#: The row this faculty owns. Its `today` field is named for the file it
+#: replaces (`briefing/today.md`); `mind/becoming.py`'s `_news_lines` reads
+#: its `headlines` field for s20's News row (BRIEF 415), never `today`.
 BRIEFING_STATE = "mind.briefing"
 
 #: See the module docstring: two fetch cadences of `FETCH_CRON` (`17 */3`).
@@ -344,7 +343,11 @@ def items(record: Mapping[str, Any]) -> list[dict[str, Any]]:
         seen.add(key)
         out.append({"title": title,
                     "source": str(raw.get("source") or ""),
-                    "topic": topic_of(raw)})
+                    "topic": topic_of(raw),
+                    #: BRIEF 415: the fetch's own `kind`, so the News row can
+                    #: tell the weather item (`kind: weather`, source
+                    #: `environment-canada`, topic `other`) from a headline.
+                    "kind": str(raw.get("kind") or "")})
     return out
 
 
@@ -689,24 +692,35 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     }
     if status == "summarised":
         payload["paragraphs"] = 1 + text.count("\n\n")
+    #: BRIEF 415 (1): the row is the cache's headlines whether or not the
+    #: model answered (an empty or held summary still has its items), and
+    #: none when the cache is stale or empty -- "no news today" is the
+    #: summary's line, not a headline. Stored on the briefing row as well, so
+    #: the next nightly's re-run of this note (`becoming._news_lines`) reads
+    #: the same headlines after the cache has been replaced.
+    news = headlines(rows) if fresh(record, at, fresh_s=window) else []
+    payload["headlines"] = news
     write_state(store, BRIEFING_STATE, payload, writer=WRITER)
-    set_digest_row(store, "news", _news_row(text), target_date, writer=WRITER)
+    set_digest_row(store, "news", news, target_date, writer=WRITER)
     append_ledger(store, LEDGER_SOURCE, {
         "event": "briefing_summary", "date": day, "status": status,
         "items": len(rows), "age_s": payload["age_s"], "why": why,
+        "headlines": len(news),
         "frame_lines": frame_provenance["lines"],
         "frame_chars": frame_provenance["chars"],
         "frame_surfaces": list(frame_provenance["surfaces"]),
         # s21: "records health `briefing_digest` false" on a model failure.
         HEALTH_KEY: status != "unavailable",
     }, writer=WRITER)
-    log.info("briefing: %s for %s (%d item(s), age %s)", status, day, len(rows),
-             "unknown" if age is None else f"{age:.0f}s")
+    log.info("briefing: %s for %s (%d item(s), age %s); news row %d headline(s)",
+             status, day, len(rows), "unknown" if age is None else f"{age:.0f}s",
+             len(news))
     return {
         "ok": status != "unavailable",
         "date": day,
         "status": status,
         "items": len(rows),
+        "headlines": len(news),
         "age_s": payload["age_s"],
         "chars": len(text),
         "why": why,
@@ -741,56 +755,57 @@ def _summarise(digest: Any, record: Mapping[str, Any], rows: list[dict[str, Any]
     return "summarised", text, ""
 
 
-def _news_row(text: str) -> list[str]:
-    """s20's News row, from this faculty's own summary (`news_titles`)."""
-    return news_titles(text)
+def headlines(rows: Sequence[Mapping[str, Any]], *, limit: int | None = None) -> list[str]:
+    """BRIEF 415 (1): THE NEWS ROW IS THE FEED'S HEADLINES, never the summary.
 
+    411 took the first sentence of each story under the model's `## Highlights`,
+    and those are the briefing model's own sentences in the second person --
+    11-07's note read "Because you enjoy gaming, you might be interested ...".
+    The daily note is read back to him as memory and is never a model's prose,
+    so the row is built from `items` (the cache, deduped) and never from the
+    summary: up to `DIGEST_NEWS_LINES` headlines, each the item's own title as
+    the cache holds it with its source named (`... (cbc.ca)`).
 
-def news_titles(text: str) -> list[str]:
-    """BRIEF 411 (3): the News row -- one title per story, at most three.
-
-    s20's rule was "first 3 lines of `briefing/today.md`, last 800 chars", and
-    on 11-07 that produced `y day, with storms ...` (the 800-character tail
-    began mid-word), `## Highlights` (the marker, as an item) and a whole
-    story paragraph. The summary has an agreed shape (the prompt's opener,
-    then `HIGHLIGHTS`, then one paragraph per story), so a story's title is
-    the first sentence of its paragraph, cut at a whole word
-    (`daynotes.clean_item`). A text without the marker -- `NO_NEWS`, the
-    `SENTINEL`, a reply that never produced the shape -- keeps s20's
-    line rule, read from the 800-character tail with the partial line the
-    cut starts inside dropped and headings skipped.
-
-    Applied here rather than left to the reader because this faculty runs
-    *after* the daily digest (`deps`) and so is the row's writer; the numbers
-    are Part B's `DIGEST_NEWS_LINES` and `DIGEST_NEWS_CHARS`, read at call time
-    so there is exactly one copy of each.
+    WHICH THREE: the first headline of each KIND, in cache order (the fetch's
+    source order), then the next ones in cache order if fewer kinds exist.
+    The cache is source-ordered with five per feed, so "the first three" would
+    be three of one feed's. The weather item is not a headline and is skipped
+    (its `title` is a forecast). No items, no row.
     """
-    from .daynotes import clean_item
+    from .becoming import DIGEST_NEWS_LINES
+    from .daynotes import NOTE_ITEM_WORDS, clean_item
 
-    chars, count = 800, 3
+    count = DIGEST_NEWS_LINES if limit is None else int(limit)
+    candidates = [r for r in rows
+                  if TOPIC_WEATHER not in (str(r.get("topic") or ""), str(r.get("kind") or ""))
+                  and str(r.get("title") or "").strip()]
+    picked: list[int] = []
+    kinds: set[str] = set()
+    for i, row in enumerate(candidates):
+        kind = str(row.get("topic") or TOPIC_OTHER)
+        if kind not in kinds:
+            kinds.add(kind)
+            picked.append(i)
+    picked += [i for i in range(len(candidates)) if i not in picked]
+    chosen = [candidates[i] for i in sorted(picked[:count])]
+    out = []
+    for row in chosen:
+        name = source_name(row.get("source"))
+        title = clean_item(row.get("title"), max_words=NOTE_ITEM_WORDS - 1)
+        out.append(f"{title} ({name})" if name else title)
+    return out
+
+
+def source_name(source: Any) -> str:
+    """`https://www.cbc.ca` -> `cbc.ca`. The host, without `www.`; a weather or
+    other scheme-only source is its own string."""
+    raw = str(source or "").strip()
     try:
-        from .becoming import DIGEST_NEWS_CHARS, DIGEST_NEWS_LINES
-
-        chars, count = DIGEST_NEWS_CHARS, DIGEST_NEWS_LINES
-    except Exception:  # noqa: BLE001 - the numbers above are the same rule
-        log.debug("briefing: becoming's digest constants are not importable")
-    body = str(text or "")
-    _, marker, stories = body.partition(HIGHLIGHTS)
-    if marker:
-        out = []
-        for block in stories.split("\n\n"):
-            story = " ".join(block.split())
-            if not story or story.startswith("#"):
-                continue
-            first = _re.split(r"(?<=[.!?])\s+", story, maxsplit=1)[0]
-            out.append(clean_item(first))
-        return out[:count]
-    tail = body[-chars:]
-    lines = tail.splitlines()
-    if len(body) > chars and lines and body[-chars - 1] != "\n":
-        lines = lines[1:]  # the cut began inside this line
-    kept = [ln.strip() for ln in lines if ln.strip() and not ln.strip().startswith("#")]
-    return [clean_item(ln) for ln in kept][:count]
+        host = (_urlsplit(raw).hostname or "").lower()
+    except ValueError:
+        host = ""
+    host = host or raw
+    return host[4:] if host.startswith("www.") else host
 
 
 def _persona() -> str:
@@ -901,6 +916,7 @@ __all__ = [
     "cache",
     "call_text",
     "fresh",
+    "headlines",
     "items",
     "nightly",
     "prompt",

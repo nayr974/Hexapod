@@ -1388,8 +1388,20 @@ OPINIONS_STATE = "mind.opinions"
 #: s20, `daily-digest.py:32-114`: the five rows and their budgets.
 DIGEST_MOOD_REASONS = 5
 DIGEST_NEWS_LINES = 3
-DIGEST_NEWS_CHARS = 800
 DIGEST_OBJECTS = 12
+#: BRIEF 415 (2): THE SIGHTING. The objects stage writes one `object.enter`
+#: ledger row (source `perception`) each time it admits an object it is
+#: seeing, stamped `at`; that is the only per-sighting record in the store
+#: (`entities.last_seen` is overwritten by every sighting). Repeated, not
+#: imported -- `mind` imports neither `brain` nor `perception` -- and held
+#: equal to `row_keys.OBJECT_ENTER` by a test.
+OBJECT_SIGHTING_EVENT = "object.enter"
+#: How many sighting rows one day's read may walk, newest first. 11-08 had
+#: 4,943 `object.enter` rows; the re-run path reads the day before the night
+#: being written, so it walks about two days. The cap bounds a read on a store
+#: whose perception ran away, and a capped read logs that it was capped.
+OBJECT_SIGHTING_SCAN = 60_000
+OBJECT_SIGHTING_PAGE = 2_000
 DAILY_DIGEST_STATE = "mind.daily_digest"
 
 
@@ -1424,7 +1436,8 @@ def nightly_daily_digest(store: StoreLike, digest: Any, target_date: _date, *,
         #: BRIEF 411 (1): one line per reason, with its span.
         "mood": _mood_lines(store, target_date, tz),
         "news": _news_lines(store, day),
-        "objects": daynotes.as_set(_objects_in_view(store)),
+        #: BRIEF 415 (2): the objects SIGHTED on the day, by sightings.
+        "objects": _objects_seen(store, target_date, tz),
         #: Task 20 A.3, BRIEF 411 (2): replies spoken against replies
         #: attempted, per PERSON (was per session: `reachy:` on 11-07).
         "speech": _speech_lines(store, target_date, tz),
@@ -1477,7 +1490,6 @@ def rerender_prior_note(store: StoreLike, target_date: _date, *,
         rows = dict(prior.get("rows") or {})
         fresh = {
             "speech": lambda: _speech_lines(store, that_day, tz),
-            "news": lambda: _news_lines(store, day),
             "mood": lambda: _mood_lines(store, that_day, tz),
         }
         for key, derive in fresh.items():
@@ -1485,6 +1497,15 @@ def rerender_prior_note(store: StoreLike, target_date: _date, *,
                 again = derive()
                 if again:
                     rows[key] = again
+        #: BRIEF 415: News and Objects are ALWAYS re-derived, even to empty.
+        #: A stored News row from 411 is the briefing model's sentences ("Because
+        #: you enjoy gaming, you ...") and a stored Objects row counted entity
+        #: rows; neither may stand. News is the headlines the briefing stored
+        #: for that day (none on a pre-415 briefing row: the cache that held
+        #: them is gone, so no row); Objects are that day's sightings, which
+        #: the ledger keeps.
+        rows["news"] = _news_lines(store, day)
+        rows["objects"] = _objects_seen(store, that_day, tz)
         return daynotes.rewrite_from_digest(store, prior, rows=rows)
     except Exception as exc:  # noqa: BLE001 - last night's note never costs tonight's
         log.warning("becoming: the prior note could not be re-rendered", exc_info=True)
@@ -1672,7 +1693,13 @@ def _speech_lines(store: StoreLike, target_date: _date, tz: str) -> list[str]:
 
 
 def _news_lines(store: StoreLike, day: str | None = None) -> list[str]:
-    """s20's News row: the briefing's story titles (`briefing.news_titles`).
+    """s20's News row: the feed headlines the briefing stored (`headlines`).
+
+    BRIEF 415 (1): NEVER THE SUMMARY. 411 read `today` (the model's prose)
+    and took its stories' first sentences; this reads the `headlines` field
+    the briefing writes from the cache (`briefing.headlines`). A briefing row
+    written before 415 has no such field and so no News row: its headlines
+    went with the cache it was summarised from.
 
     BRIEF 411 (3): with `day`, a briefing for ANOTHER date is no news for
     this one -- at 08:45:00Z on 11-08 this read 11-06's briefing (the 11-07
@@ -1680,22 +1707,72 @@ def _news_lines(store: StoreLike, day: str | None = None) -> list[str]:
     one and merges its own row). Empty until a briefing exists, which is the
     "no news today" state rather than a failure.
     """
-    from .briefing import news_titles
-
     row = read_state(store, "briefing") or {}
     if day is not None and str(row.get("date") or "") != day:
         return []
-    return news_titles(str(row.get("today") or ""))
-
-
-def _objects_in_view(store: StoreLike) -> list[str]:
-    """s20: "Objects in view (12 room characterizations)"."""
-    try:
-        rows = store.query("entities", where={"kind": "object"},
-                           order="last_seen desc", limit=DIGEST_OBJECTS)
-    except Exception:  # noqa: BLE001
+    found = row.get("headlines")
+    if not isinstance(found, list):
         return []
-    return [str(r.get("label") or r.get("key")) for r in rows]
+    return [str(h) for h in found if str(h or "").strip()][:DIGEST_NEWS_LINES]
+
+
+def _objects_seen(store: StoreLike, target_date: _date, tz: str = DEFAULT_TZ) -> list[str]:
+    """s20's "Objects in view", BRIEF 415 (2): the day's SIGHTINGS, counted.
+
+    411 listed the `DIGEST_OBJECTS` newest object ENTITY rows, so `glasses (6)`
+    on 11-07 said six rows existed, not that glasses were seen six times that
+    day, and an object last seen days ago could stand in today's note. Now a
+    sighting is an `OBJECT_SIGHTING_EVENT` ledger row whose `at` falls on the
+    target local date (`on_day`, the rule `people.seen_on` uses), counted per
+    label; the top `DIGEST_OBJECTS` by count, `label (n)` when n > 1. An
+    object with entity rows and no sighting that day is absent.
+
+    The rows are walked newest first through the `(source, event, id)` index,
+    a page at a time, until a whole page is before the day or the scan cap is
+    reached. Never raises.
+    """
+    start, _ = day_bounds(target_date, tz=tz)
+    counts: dict[str, int] = {}
+    scanned, cursor, capped = 0, None, False
+    try:
+        while True:
+            where: dict[str, Any] = {"source": "perception", "event": OBJECT_SIGHTING_EVENT}
+            if cursor is not None:
+                where["id"] = {"<": cursor}
+            page = store.query("ledger", where=where, order="id desc",
+                               limit=OBJECT_SIGHTING_PAGE)
+            if not page:
+                break
+            older = 0
+            for row in page:
+                payload = row.get("json")
+                if not isinstance(payload, Mapping):
+                    continue
+                when = payload.get("at") or payload.get("ts") or row.get("ts")
+                at = epoch(when)
+                if at is not None and at < start:
+                    older += 1
+                if not on_day(when, target_date, tz=tz):
+                    continue
+                label = " ".join(str(payload.get("label") or "").split())
+                if label:
+                    counts[label] = counts.get(label, 0) + 1
+            scanned += len(page)
+            cursor = page[-1].get("id")
+            if older == len(page) or len(page) < OBJECT_SIGHTING_PAGE or cursor is None:
+                break
+            if scanned >= OBJECT_SIGHTING_SCAN:
+                capped = True
+                break
+    except Exception:  # noqa: BLE001 - a reading never costs the digest
+        log.warning("becoming: object sightings for %s could not be read", target_date,
+                    exc_info=True)
+    order = {label: i for i, label in enumerate(counts)}
+    ranked = sorted(counts, key=lambda k: (-counts[k], order[k]))[:DIGEST_OBJECTS]
+    log.info("becoming: objects for %s: %d label(s) from %d sighting(s), %d row(s) "
+             "scanned%s", target_date.isoformat(), len(counts), sum(counts.values()),
+             scanned, " (capped)" if capped else "")
+    return [k if counts[k] == 1 else f"{k} ({counts[k]})" for k in ranked]
 
 
 def opinions_load(store: StoreLike) -> dict[str, Any]:

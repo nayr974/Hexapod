@@ -94,6 +94,21 @@ def items_of(line: str) -> list[str]:
     return line.split(": ", 1)[1].split("; ")
 
 
+def sighting(store, label: str, at: float, n: int) -> None:
+    store.append("ledger", {"source": "perception", "json": {
+        "event": "object.enter", "key": f"obj:{label}:{n}", "label": label,
+        "at": iso(at)}}, writer="perception")
+
+
+#: BRIEF 415: the News row is feed headlines, which the briefing stores on
+#: its row; 411's arms below read them rather than the summary's sentences.
+HEADLINES_1107 = [
+    "Canucks lose fifth straight, 4-2 to the Oilers (cbc.ca)",
+    "Wing Commander and Ultima re-releases hit Steam and GOG (arstechnica.com)",
+    "GVPL launches a take-home board game program (victoriabuzz.com)",
+]
+
+
 def add_turn(store, *, ts: float, session: str, role: str, seq: int,
              speaker: str | None = None, epoch: str | None = None,
              outcome: str | None = None) -> None:
@@ -114,11 +129,10 @@ def add_turn(store, *, ts: float, session: str, role: str, seq: int,
 
 
 def test_six_glasses_render_one_glasses_6(store):
-    """11-07: twelve object rows, glasses six times and shelf twice."""
+    """11-07: twelve objects, glasses six times and shelf twice. BRIEF 415:
+    seeded as the day's sightings (`object.enter`), which is what is counted."""
     for i, label in enumerate(DIGEST_1107["objects"]):
-        store.set("entities", f"object:{i}", {"kind": "object", "label": label,
-                                              "last_seen": iso(local(DAY, 12, i))},
-                  writer="t")
+        sighting(store, label, local(DAY, 12, i), i)
     out = becoming.nightly_daily_digest(store, None, DAY, tz=TZ_NAME)
     line = line_of(note_of(store), "Objects in the room")
     items = items_of(line)
@@ -198,19 +212,17 @@ def test_a_binding_newer_than_the_turn_does_not_name_it(store):
 
 def test_news_3_renders_a_news_line_with_three_items(store):
     write_state(store, "mind.briefing", {"date": DAY.isoformat(), "today": BRIEFING_1107,
+                                         "headlines": HEADLINES_1107,
                                          "status": "summarised"}, writer="t")
     out = becoming.nightly_daily_digest(store, None, DAY, tz=TZ_NAME)
     assert out["counts"]["news"] == 3, out
     items = items_of(line_of(note_of(store), "News"))
-    assert len(items) == 3, items
-    assert items[0] == ("The Vancouver Canucks lost 4-2 to the Edmonton Oilers, "
-                        "with Draisaitl scoring twice."), items
-    assert not any(i.startswith("#") or i.startswith("y day") for i in items), items
+    assert items == HEADLINES_1107, items
 
 
 def test_another_days_briefing_is_no_news_for_this_one(store):
-    write_state(store, "mind.briefing", {"date": "2026-11-06", "today": BRIEFING_1107},
-                writer="t")
+    write_state(store, "mind.briefing", {"date": "2026-11-06", "today": BRIEFING_1107,
+                                         "headlines": HEADLINES_1107}, writer="t")
     out = becoming.nightly_daily_digest(store, None, DAY, tz=TZ_NAME)
     assert out["counts"]["news"] == 0 and "- News:" not in note_of(store)
 
@@ -222,9 +234,7 @@ def test_the_briefings_late_merge_rewrites_the_note(store):
         {"at": local(DAY, 9), "reason": "the light works"}]}, writer="t")
     becoming.nightly_daily_digest(store, None, DAY, tz=TZ_NAME)
     assert "- News:" not in note_of(store)
-    from mind import briefing
-
-    music_engine.set_digest_row(store, "news", briefing.news_titles(BRIEFING_1107), DAY)
+    music_engine.set_digest_row(store, "news", HEADLINES_1107, DAY)
     text = note_of(store)
     rows = read_state(store, becoming.DAILY_DIGEST_STATE)["rows"]
     for key, title in daynotes.NOTE_ROWS:
@@ -314,15 +324,17 @@ def test_the_next_nightly_rerenders_the_prior_note_from_its_digest(store):
              outcome="spoken")
 
     #: at 08:45Z the briefing row is still the prior day's (it runs after)
-    write_state(store, "mind.briefing", {"date": DAY.isoformat(), "today": BRIEFING_1107},
-                writer="t")
+    write_state(store, "mind.briefing", {"date": DAY.isoformat(), "today": BRIEFING_1107,
+                                         "headlines": HEADLINES_1107}, writer="t")
+    #: BRIEF 415: the objects are re-counted from the day's sightings
+    for i, label in enumerate(DIGEST_1107["objects"]):
+        sighting(store, label, local(DAY, 13, i), i)
 
     out = becoming.nightly_daily_digest(store, None, NEXT, tz=TZ_NAME)
     assert out["note_rerendered"] == str(old), out
     text = old.read_text(encoding="utf-8")
     assert text.count("the room's quiet now") == 1 and "glasses (6)" in text, text
-    news = items_of(line_of(text, "News"))
-    assert len(news) == 3 and not any(i.startswith(("#", "y day")) for i in news), news
+    assert items_of(line_of(text, "News")) == HEADLINES_1107, text
     assert "reachy" not in text and "Ryan: 1 of 1 replies spoken" in text, text
     assert daynotes.note_tokens(text) <= daynotes.NOTE_TOKENS
     assert daynotes.note_path(root, NEXT.isoformat()).is_file()

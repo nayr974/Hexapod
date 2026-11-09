@@ -244,33 +244,25 @@ def test_no_gateway_is_the_deterministic_night(store):
 # ==========================================================================
 
 
-def test_the_news_row_is_the_first_three_lines(store):
-    """s20: "News (first 3 lines of `briefing/today.md`, last 800 chars)"."""
+def test_the_news_row_is_the_caches_headlines_not_the_summarys_lines(store):
+    """s20's "first 3 lines of `briefing/today.md`, last 800 chars", replaced
+    by BRIEF 415: the row is three feed headlines, source named, whatever the
+    model wrote (411's story sentences were the model's own prose)."""
     cache_row(store)
     briefing_engine.nightly(
         store, ctx(Gateway("\n".join(f"line {i}" for i in range(6)))), DAY, now=NOW
     )
     rows = read_state(store, music_engine.DAILY_DIGEST_STATE)["rows"]["news"]
-    assert rows == ["line 0", "line 1", "line 2"]
-
-
-def test_the_news_row_sees_only_the_last_800_characters(store):
-    """The other half of s20's rule: a summary longer than 800 characters is
-    read from its end, so the digest never carries a whole briefing."""
-    cache_row(store)
-    briefing_engine.nightly(store, ctx(Gateway("the top\n" + "filler\n" * 200)), DAY,
-                            now=NOW)
-    rows = read_state(store, music_engine.DAILY_DIGEST_STATE)["rows"]["news"]
-    assert len(rows) == 3
-    assert "the top" not in rows
-    assert rows[1:] == ["filler", "filler"]
+    assert rows == [f"Headline {i} (feed.example)" for i in range(3)]
 
 
 def test_no_news_today_reaches_the_digest_row(store):
     briefing_engine.nightly(store, ctx(Gateway(SUMMARY)), DAY, now=NOW)
     digest = read_state(store, music_engine.DAILY_DIGEST_STATE)
     assert digest["date"] == "2026-09-06"
-    assert digest["rows"]["news"] == [briefing_engine.NO_NEWS]
+    #: BRIEF 415: a cache with no items has no News row; "no news today" is
+    #: the summary's line, not a headline.
+    assert digest["rows"]["news"] == []
 
 
 def test_the_faculty_leaves_the_other_digest_rows_alone(store):
@@ -287,15 +279,14 @@ def test_the_faculty_leaves_the_other_digest_rows_alone(store):
 
 
 def test_becomings_news_reader_reads_this_faculty_s_field(store):
-    """Part B's `_news_lines` reads `state.mind.briefing.today`; this is the
+    """Part B's `_news_lines` reads `state.mind.briefing.headlines`; this is the
     handshake between the two, asserted rather than assumed."""
     from mind import becoming
 
     cache_row(store)
     briefing_engine.nightly(store, ctx(Gateway(SUMMARY)), DAY, now=NOW)
-    #: BRIEF 411 (3): the row is the stories' titles, not the opener's line.
-    assert becoming._news_lines(store) == ["The storm crossed the island overnight.",
-                                           "Transit talks resumed."]
+    #: BRIEF 415 (1): the row is the cache's headlines, never the summary's.
+    assert becoming._news_lines(store) == [f"Headline {i} (feed.example)" for i in range(3)]
     assert becoming._news_lines(store, DAY.isoformat()) == becoming._news_lines(store)
     assert becoming._news_lines(store, "2026-09-05") == [], "another day's briefing"
 

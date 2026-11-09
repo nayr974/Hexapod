@@ -624,6 +624,10 @@ def test_the_daily_digest_writes_the_grounded_rows_for_the_target_date(store):
         {"at": at(15), "reason": "the light works", "dv": 0.2, "da": 0.0}]}, writer="t")
     store.set("entities", "object:mug", {"kind": "object", "label": "a blue mug",
                                          "last_seen": iso(at(12))}, writer="t")
+    #: BRIEF 415: an object is in the row because it was SIGHTED that day
+    store.append("ledger", {"source": "perception", "json": {
+        "event": "object.enter", "key": "object:mug", "label": "a blue mug",
+        "at": iso(at(12))}}, writer="t")
 
     outcome = becoming.nightly_daily_digest(store, ctx(), DAY)
     row = store.get("state", becoming.DAILY_DIGEST_STATE)["json"]

@@ -30,13 +30,20 @@ says five times the model believes five times, so:
    a digest stored before 411 renders as a set too.
 2. SPEECH IS BY PERSON: the digest writes `Ryan: ...` / `someone: ...`
    (`becoming._speech_lines`); this module renders what it is given.
-3. A COUNT HAS ITS LINE: `news` is a rendered row now (the briefing's story
-   titles, `briefing.news_titles`), and the briefing's late merge re-renders
+3. A COUNT HAS ITS LINE: `news` is a rendered row now (BRIEF 415: the
+   cache's feed headlines, `briefing.headlines`), and the briefing's late merge re-renders
    the note (`music.set_digest_row` -> `write_note`) so the file and the
    counts are written from the same row.
 4. THE BUDGET IS STATED HERE (`NOTE_TOKENS`) and spent by whole items: the
    longest line loses its last item, with a "+N more" tail, until the note
    fits. Nothing is cut mid-word.
+
+BRIEF 415: THE NEWS AND THE OBJECTS ARE FACTS. 411's News row was the
+briefing model's story sentences, in the second person ("Because you enjoy
+gaming, you ..."), and its Objects row counted the twelve newest object entity
+rows. News is now the cache's feed headlines with their sources
+(`briefing.headlines`); Objects are the day's `object.enter` sightings,
+counted (`becoming._objects_seen`). This module renders what it is given.
 """
 
 from __future__ import annotations
