@@ -368,6 +368,37 @@ TRIGGERS = (TRIGGER_ENDED, TRIGGER_ARRIVAL, TRIGGER_SCENE, TRIGGER_EXPECTATION,
 #: six passes an hour is the cap and the triggers are what spend it.
 POLL_S = 60
 
+#: **BRIEF 413: AN ARRIVAL THE FRAME DOES NOT BEAR IS NOT THOUGHT ABOUT.** The
+#: read of 2026-11-08 07:31-08:00Z: four passes on "Someone just came into the
+#: room", each from a NEW anon key (6db657, 4ab6b6, c3ab35, 52a12b) while the
+#: name-ask refused in the same breath on "1 in frame, 1 identified" -- it was
+#: Ryan, under keys perception minted for his own face (brief 414 is that
+#: half). Each pass chewed the same topic and the model wrote "I'm stuck in a
+#: loop of my own". Three rules, each a verdict on the arrival edge or the
+#: offer, none a hard counter on passes (RYAN-DECISIONS 83):
+#:
+#: (1) BORNE: a stranger's key (`anon:`, `tr:`) arms only when the frame holds
+#:     more people than it has identified -- `presence.frame_census`, the
+#:     name-ask's own numbers -- and an identity always arms. An unborne key is
+#:     logged once an hour (`arrival.unborne`) and arms nothing.
+#: (2) ONCE PER ARRIVAL: a key that produced an inner turn inside
+#:     `ARRIVAL_ONCE_S` arms nothing again (`/health...arrivals_suppressed`).
+#: (3) NOT CHEWED TWICE: a topic offered to a pass inside `OFFER_WINDOW_S` is
+#:     not offered to the next unless its strength rose; the offer rotates.
+ARRIVAL_ONCE_S = 3600.0
+ARRIVAL_ARMED = "armed"
+ARRIVAL_UNBORNE = "unborne"
+ARRIVAL_SUPPRESSED = "suppressed"
+#: The cursor's `seen` keys: the last edge's verdict, the keys that produced a
+#: turn (key -> when), and the unborne keys already logged (key -> when).
+ARRIVAL_VERDICT_KEY = "arrival_verdict"
+ARRIVAL_TURNS_KEY = "arrival_turns"
+ARRIVAL_UNBORNE_KEY = "arrival_unborne"
+#: (3)'s window, and the row the offers are kept on (its own row, so a pass's
+#: offer never races the trigger cursor's read-modify-write).
+OFFER_WINDOW_S = 3600.0
+OFFERS_STATE = "mind.inner_life.offers"
+
 #: **THE DOOR THAT WAS HERE IS NOW A DAMPER IN THE GATE** (task 202 step 2,
 #: RYAN-DECISIONS 85). `MIN_SINCE_HIS_TURN_S = 120.0` refused a pass outright
 #: inside two minutes of his last turn, whatever the robot wanted. Its reason
@@ -834,6 +865,11 @@ class Readings:
     #: the pass can say who without a roster lookup.
     arrival_ts: str = ""
     arrival_kind: str = ""
+    #: **BRIEF 413 (1): THE FRAME'S CENSUS AT THE ARRIVAL**, a
+    #: `presence.NameAsk` from `frame_census` -- read only when the newest
+    #: arrival is a STRANGER's key (an identity needs no frame to bear it).
+    #: None is "not read", and a stranger read None is not borne.
+    arrival_census: Any = None
     #: **BRIEF 380: THE NEWEST EMITTED SCENE EVENT**, or None when there is
     #: none inside `SCENE_FRESH_S`.
     scene_event: SceneEvent | None = None
@@ -995,10 +1031,30 @@ def arm(r: Readings, cursor: dict[str, Any], *, now: float,
             changed = True
         else:
             seen["arrival_ts"] = ""
+    #: **BRIEF 413: THE NEW STAMP IS SPENT WHATEVER ITS VERDICT**, so an
+    #: unborne or suppressed arrival is judged once and never re-read; only an
+    #: ARMED one replaces what `armed` holds (an earlier, still-held arrival
+    #: survives a stranger the frame does not bear).
     if r.arrival_ts and str(seen.get("arrival_ts") or "") < r.arrival_ts:
-        armed[TRIGGER_ARRIVAL] = r.arrival_kind or True
         seen["arrival_ts"] = r.arrival_ts
         changed = True
+        seen = _arrival_seen_pruned(seen, now)
+        arriving, _identity = arrival_identity(r.arrival_kind)
+        verdict = arrival_verdict(r, seen, now=now)
+        census = r.arrival_census
+        entry: dict[str, Any] = {
+            "verdict": verdict, "key": arriving, "ts": r.arrival_ts,
+            "in_frame": getattr(census, "people_in_frame", None),
+            "identified": getattr(census, "identified", None),
+            "census": getattr(census, "why", None)}
+        if verdict == ARRIVAL_ARMED:
+            armed[TRIGGER_ARRIVAL] = r.arrival_kind or True
+        elif verdict == ARRIVAL_UNBORNE:
+            logged = dict(seen.get(ARRIVAL_UNBORNE_KEY) or {})
+            entry["first"] = arriving not in logged
+            logged[arriving] = round(float(now), 3)
+            seen[ARRIVAL_UNBORNE_KEY] = logged
+        seen[ARRIVAL_VERDICT_KEY] = entry
 
     for key, stamp in (("deviation", _deviation_stamp(r.rhythm_deviation)),
                        ("surprise", _surprise_stamp(r.surprise))):
@@ -1011,6 +1067,101 @@ def arm(r: Readings, cursor: dict[str, Any], *, now: float,
     #: `note_thought`'s `last_thought`, and a fold that rebuilt it from the
     #: three trigger keys alone erased the last thought on every arming.
     return ({**cursor, "levels": levels, "armed": armed, "seen": seen}, changed)
+
+
+def arrival_identity(kind: str) -> tuple[str, bool]:
+    """BRIEF 413: `(key, is_identity)` of an arrival wake's subject. PURE.
+
+    An identity is a NAME (`arrival:Ryan`, `presence.NAME_RE`, never "none") or
+    an `id:` roster key, and its key is the name, so `arrival:Ryan` and
+    `arrival:id:Ryan` are one person for (2). Everything else -- `anon:<pid>`,
+    `tr:<id>`, a subject nobody can read -- is a stranger's key and is kept as
+    perception spelled it.
+    """
+    from .presence import NAME_RE, arrival_subject
+
+    subject = arrival_subject(kind) or ""
+    if subject.startswith("id:") and subject[3:]:
+        return subject[3:], True
+    if subject and subject.lower() != "none" and NAME_RE.fullmatch(subject):
+        return subject, True
+    return subject, False
+
+
+def arrival_verdict(r: Readings, seen: dict[str, Any], *, now: float) -> str:
+    """BRIEF 413 (1) and (2): what a NEW arrival stamp earns. PURE.
+
+    `unborne` when the key is a stranger's and the frame does not hold more
+    people than it has identified (`presence.frame_bears_one_more`, the
+    name-ask's comparison); `suppressed` when the key produced an inner turn
+    inside `ARRIVAL_ONCE_S`; else `armed`. Borne first: a key the frame does
+    not bear is not an arrival at all, whatever it did an hour ago.
+    """
+    from .presence import frame_bears_one_more
+
+    key, identity = arrival_identity(r.arrival_kind)
+    if not identity and (r.arrival_census is None
+                         or not frame_bears_one_more(r.arrival_census)):
+        return ARRIVAL_UNBORNE
+    last = (seen.get(ARRIVAL_TURNS_KEY) or {}).get(key)
+    if isinstance(last, (int, float)) and not isinstance(last, bool) \
+            and float(now) - float(last) < ARRIVAL_ONCE_S:
+        return ARRIVAL_SUPPRESSED
+    return ARRIVAL_ARMED
+
+
+def _arrival_seen_pruned(seen: dict[str, Any], now: float) -> dict[str, Any]:
+    """The two key -> when maps, with entries past `ARRIVAL_ONCE_S` let go, so
+    the cursor carries an hour of keys and not a lifetime of minted ids."""
+    out = dict(seen)
+    for name in (ARRIVAL_TURNS_KEY, ARRIVAL_UNBORNE_KEY):
+        got = seen.get(name)
+        if not isinstance(got, dict):
+            continue
+        out[name] = {k: v for k, v in got.items()
+                     if isinstance(v, (int, float)) and not isinstance(v, bool)
+                     and float(now) - float(v) < ARRIVAL_ONCE_S}
+    return out
+
+
+def arrival_turned(cursor: dict[str, Any], key: str, *, now: float) -> dict[str, Any]:
+    """BRIEF 413 (2): `key` produced an inner turn at `now`. PURE."""
+    seen = _arrival_seen_pruned(dict(cursor.get("seen") or {}), now)
+    turns = dict(seen.get(ARRIVAL_TURNS_KEY) or {})
+    turns[key] = round(float(now), 3)
+    seen[ARRIVAL_TURNS_KEY] = turns
+    return {**cursor, "seen": seen}
+
+
+def offered_recently(offers: Any, key: str, strength: float, *, now: float) -> bool:
+    """BRIEF 413 (3): was `key` offered to a pass inside `OFFER_WINDOW_S` at a
+    strength it has not risen above? PURE. Anything unreadable is "no"."""
+    entry = (offers or {}).get(key) if isinstance(offers, dict) else None
+    if not isinstance(entry, dict):
+        return False
+    at = entry.get("at")
+    if not isinstance(at, (int, float)) or isinstance(at, bool) \
+            or float(now) - float(at) >= OFFER_WINDOW_S:
+        return False
+    was = entry.get("strength")
+    if isinstance(was, (int, float)) and not isinstance(was, bool) \
+            and float(strength) > float(was):
+        return False
+    return True
+
+
+def offer_noted(offers: Any, work: dict[str, Any], *, now: float) -> dict[str, Any]:
+    """BRIEF 413 (3): the offers map with `work` offered at `now`. PURE. Entries
+    past the window are let go."""
+    out: dict[str, Any] = {}
+    for key, entry in (offers.items() if isinstance(offers, dict) else ()):
+        at = entry.get("at") if isinstance(entry, dict) else None
+        if isinstance(at, (int, float)) and not isinstance(at, bool) \
+                and float(now) - float(at) < OFFER_WINDOW_S:
+            out[key] = entry
+    out[str(work.get("key"))] = {"at": round(float(now), 3),
+                                 "strength": float(work.get("strength") or 0.0)}
+    return out
 
 
 def scene_day(now: float, tz: str | None = None) -> str:
@@ -1171,6 +1322,9 @@ def choose_trigger(r: Readings, cursor: dict[str, Any], *, now: float) -> Trigge
             f"{who[:1].upper()}{who[1:]} just came into the room. Greeting "
             "them is not this thought's to do. Think about what you notice, "
             "and whether any of it is worth returning to later.",
+            #: BRIEF 413 (2): the wake's kind rides the trigger so the pass
+            #: that is admitted can record which key produced a turn.
+            {"kind": kind if isinstance(kind, str) else ""},
         )
     #: **BRIEF 380: THE SCENE BRANCH RETURNS**, on an SEV arming only. A stale
     #: cursor from before decision 75 can still CARRY `armed[scene_change]` as
@@ -1351,6 +1505,8 @@ def take_readings(store: Any, now: float, *, scene_key: str = "social.scene",
     levels = dict(drives.get("levels") or {})
     summary = _state(store, "briefing.summary") or {}
     arrival_ts, arrival_kind = _newest_arrival(store)
+    census = (_arrival_census(store, now)
+              if arrival_kind and not arrival_identity(arrival_kind)[1] else None)
     return Readings(
         scene_ended=bool(conversation.get("ended")),
         scene_ts=str(scene.get("ts") or ""),
@@ -1366,6 +1522,7 @@ def take_readings(store: Any, now: float, *, scene_key: str = "social.scene",
         surprise=_fresh_surprise(store, now) if expectation else None,
         arrival_ts=arrival_ts,
         arrival_kind=arrival_kind,
+        arrival_census=census,
         scene_event=newest_scene_event(store, now),
         activity_raise=newest_activity_raise(store),
     )
@@ -1465,6 +1622,20 @@ def _newest_arrival(store: Any) -> tuple[str, str]:
     if not found or not found[0] or not found[1]:
         return "", ""
     return str(found[0]), str(found[1])
+
+
+def _arrival_census(store: Any, now: float) -> Any:
+    """BRIEF 413 (1): `presence.frame_census` over `state.room_now`, through the
+    gates' one reader (`turn/gates.read_room`). None when it cannot be read,
+    which bears nothing. Never raises."""
+    from ..turn.gates import read_room
+    from .presence import frame_census
+
+    try:
+        return frame_census(read_room(store), now_wall=float(now))
+    except Exception:  # noqa: BLE001 - an unreadable room bears no stranger
+        log.warning("inner_life: the frame census could not be read", exc_info=True)
+        return None
 
 
 def arrival_who(kind: str) -> str:
@@ -2361,6 +2532,26 @@ def _immediate_health(store: Any, *, now: float) -> dict[str, int]:
                for k in ("spoken", "dropped_shelf", "dropped_speech")}}
 
 
+def arrival_health(mind: Any) -> dict[str, Any]:
+    """BRIEF 413: `/health.mind.inner_life`'s repeat counters, off the RUNNING
+    child: arrivals suppressed (2) and unborne (1), topics held back (3), the
+    two windows, and the last arrival verdict off the cursor."""
+    faculty = getattr(mind, "inner_life", None)
+    counts = dict(getattr(faculty, "arrival_counts", None) or {})
+    try:
+        seen = dict((read_state(mind.store, STATE) or {}).get("seen") or {})
+    except Exception:  # noqa: BLE001 - health never raises
+        seen = {}
+    last = seen.get(ARRIVAL_VERDICT_KEY)
+    return {"arrivals_suppressed": int(counts.get(ARRIVAL_SUPPRESSED, 0) or 0),
+            "arrivals_unborne": int(counts.get(ARRIVAL_UNBORNE, 0) or 0),
+            "offers_held": int(getattr(faculty, "offers_held", 0) or 0),
+            "arrival_once_s": ARRIVAL_ONCE_S, "offer_window_s": OFFER_WINDOW_S,
+            "last_arrival": ({k: last.get(k) for k in
+                              ("verdict", "key", "ts", "in_frame", "identified")}
+                             if isinstance(last, dict) else None)}
+
+
 def trigger_health(mind: Any) -> dict[str, int]:
     """`/health.mind.inner_life.triggers`: passes taken by trigger, this
     process. Every fireable trigger is a key (brief 352 added `arrival`)."""
@@ -2394,6 +2585,14 @@ class InnerLife:
         #: event's verdict, the reactions written and the binds made.
         self.scene_counts: dict[str, Any] = {
             "verdicts": {v: 0 for v in SCENE_VERDICTS}, "reactions": 0, "binds": 0}
+        #: BRIEF 413: arrivals judged and NOT armed, this process --
+        #: `suppressed` (2, a key that produced a turn inside the hour) and
+        #: `unborne` (1, a stranger's key the frame does not bear) -- for
+        #: `/health.mind.inner_life`.
+        self.arrival_counts: dict[str, int] = {ARRIVAL_SUPPRESSED: 0, ARRIVAL_UNBORNE: 0}
+        #: BRIEF 413 (3): topics passed over because they were offered inside
+        #: the hour, this process.
+        self.offers_held = 0
 
     async def run(self) -> dict[str, Any]:
         """One tick: ARM, and -- BRIEF 384 -- take a live scene arming. **TASK 202 step 2.**
@@ -2452,6 +2651,7 @@ class InnerLife:
         #: happened, and an arming that failed to persist did not happen.
         noted = _note_arming(store, readings, before, cursor, now=now, tz=tz)
         self._scene_tick(readings, before, cursor, now=now)
+        self._arrival_tick(before, cursor)
         out: dict[str, Any] = {"changed": changed, "armed_row": noted}
         #: **BRIEF 384 (1): AN ARMING IS SPENT, BY THIS TICK.** The read of
         #: 2026-11-07 03:45-04:06Z: eight armings, and the only spender was
@@ -2494,6 +2694,28 @@ class InnerLife:
             log.warning("inner_life: the asleep read raised", exc_info=True)
         return trigger
 
+    def _arrival_tick(self, before: dict[str, Any], after: dict[str, Any]) -> None:
+        """BRIEF 413: an arrival stamp was judged THIS fold -- count a verdict
+        that armed nothing and log it. `arrival.unborne` is logged once per key
+        an hour (the cursor's own record says whether this is the first).
+        Never raises."""
+        was = (before.get("seen") or {}).get("arrival_ts")
+        seen = after.get("seen") or {}
+        entry = seen.get(ARRIVAL_VERDICT_KEY)
+        if not isinstance(entry, dict) or seen.get("arrival_ts") == was \
+                or entry.get("ts") != seen.get("arrival_ts"):
+            return
+        verdict = entry.get("verdict")
+        if verdict == ARRIVAL_UNBORNE:
+            self.arrival_counts[ARRIVAL_UNBORNE] += 1
+            if entry.get("first"):
+                log.info("inner_life: arrival.unborne %s (%s); arms nothing",
+                         entry.get("key"), entry.get("census") or "no census")
+        elif verdict == ARRIVAL_SUPPRESSED:
+            self.arrival_counts[ARRIVAL_SUPPRESSED] += 1
+            log.info("inner_life: arrival.suppressed %s (a turn inside %.0fs); "
+                     "arms nothing", entry.get("key"), ARRIVAL_ONCE_S)
+
     def _scene_tick(self, readings: Readings, before: dict[str, Any],
                     after: dict[str, Any], *, now: float) -> None:
         """BRIEF 380: a NEW emitted event was judged this fold -- count its
@@ -2513,7 +2735,8 @@ class InnerLife:
 
     async def _pass(self, trigger: Trigger, *, now: float,
                     research: bool = False,
-                    readings: Readings | None = None) -> dict[str, Any]:
+                    readings: Readings | None = None,
+                    offer: dict[str, Any] | None = None) -> dict[str, Any]:
         import asyncio
 
         max_calls, timeout_s = self._budget(research)
@@ -2537,6 +2760,11 @@ class InnerLife:
             #: is a drop. Both spenders (the tick and the mull) pass this line.
             _scene_account(self.store, spent=run_id is not None, now=now,
                            tz=mind_tz(self.mind))
+        if run_id is not None:
+            #: BRIEF 413 (2) and (3): an ADMITTED pass is a turn produced --
+            #: the arrival's key and the topic offered are recorded here and
+            #: nowhere earlier, so a refused call spends neither.
+            self._note_admitted(trigger, offer, now=now)
         if run_id is None:
             value = getattr(admission, "value", str(admission))
             log.info("inner_life: %s", value)
@@ -2624,6 +2852,34 @@ class InnerLife:
                           for e in effects
                           if e.get("kind") in ("DETAIL", "RESOLVE")
                           and e.get("source")]}
+
+    def _note_admitted(self, trigger: Trigger, offer: dict[str, Any] | None, *,
+                       now: float) -> None:
+        """BRIEF 413: record an admitted pass's arrival key and offered topic.
+        Never raises: accounting never costs a pass."""
+        try:
+            if trigger.kind == TRIGGER_ARRIVAL:
+                key, _identity = arrival_identity(str(trigger.cursor.get("kind") or ""))
+                if key:
+                    cursor = read_state(self.store, STATE) or {}
+                    write_state(self.store, STATE, arrival_turned(cursor, key, now=now),
+                                writer=WRITER)
+            if offer and offer.get("key"):
+                row = read_state(self.store, OFFERS_STATE) or {}
+                write_state(self.store, OFFERS_STATE,
+                            {"offers": offer_noted(row.get("offers"), offer, now=now)},
+                            writer=WRITER)
+        except Exception:  # noqa: BLE001 - accounting never costs a pass
+            log.warning("inner_life: the admitted pass was not recorded", exc_info=True)
+
+    def _offers(self) -> dict[str, Any]:
+        """BRIEF 413 (3): the topics offered inside the window. Never raises."""
+        try:
+            got = (read_state(self.store, OFFERS_STATE) or {}).get("offers")
+        except Exception:  # noqa: BLE001 - an unreadable record holds nothing back
+            log.warning("inner_life: the offers could not be read", exc_info=True)
+            return {}
+        return got if isinstance(got, dict) else {}
 
     def _describe(self) -> Any:
         """The camera tool's describe, or None when this loop has no camera.
@@ -2775,6 +3031,7 @@ class InnerLife:
             write_state(store, STATE, cursor, writer=WRITER)
         _note_arming(store, readings, before, cursor, now=at, tz=tz)
         self._scene_tick(readings, before, cursor, now=at)
+        self._arrival_tick(before, cursor)
         if getattr(self.mind, "engine", None) is None:
             return {"skipped": "no engine", "discharged": False}
         if str(topic or "").strip():
@@ -2805,11 +3062,13 @@ class InnerLife:
                 return stepped
             trigger = (topic_trigger(_topic_named(work), f"working {work['key']}")
                        if work else quiet_trigger(readings.restless))
+            offer = work
         else:
             #: ONLY AN ARMED EVENT IS DISARMED. The quiet trigger arms nothing,
             #: so `_disarm` on it would write the cursor back unchanged once a
             #: pass -- a state write per pass that says nothing.
             cursor = _disarm(store, cursor, trigger)
+            offer = work
             if work:
                 trigger = Trigger(trigger.kind, trigger.why,
                                   trigger.observation + "\n" + TOPIC_WORK_LINE.format(
@@ -2834,7 +3093,7 @@ class InnerLife:
                     "discharged": False}
         return await self._pass(trigger, now=at,
                                 research=research_budget(readings),
-                                readings=readings)
+                                readings=readings, offer=offer)
 
     async def _idle_goal_step(self, now: float,
                               work: dict[str, str] | None) -> dict[str, Any] | None:
@@ -2871,14 +3130,34 @@ class InnerLife:
                 "discharged": False, "run_id": None}
 
     def _topic_to_work(self, now: float) -> dict[str, str] | None:
-        """369: `mind.topics.next_to_work`, never raising into the pass."""
+        """369: `mind.topics.next_to_work`, never raising into the pass.
+
+        BRIEF 413 (3): a topic offered to a pass inside `OFFER_WINDOW_S` is
+        passed over unless its strength rose since, so the offer ROTATES
+        through the live set; with every one of them offered inside the hour
+        there is no topic line at all. Counted on `offers_held`.
+        """
         from mind import topics
 
+        offers = self._offers()
+        held: list[str] = []
+
+        def skip(key: str, strength: float) -> bool:
+            if offered_recently(offers, key, strength, now=now):
+                held.append(key)
+                return True
+            return False
+
         try:
-            return topics.next_to_work(self.store, now)
+            got = topics.next_to_work(self.store, now, skip=skip)
         except Exception:  # noqa: BLE001 - a missed pick is the old pass
             log.warning("inner_life: no topic to work could be read", exc_info=True)
             return None
+        if held:
+            self.offers_held += len(held)
+            log.info("inner_life: %d topic(s) offered inside %.0fs held back (%s)",
+                     len(held), OFFER_WINDOW_S, ", ".join(held))
+        return got
 
     def _his_turn_in_the_conversation(self, now: float) -> bool:
         """Does the exchange a pass would be handed hold a turn OF HIS?
@@ -3578,6 +3857,10 @@ __all__ = [
     "arrival_who",
     "trigger_health",
     "scene_health",
+    "arrival_health",
+    "arrival_identity",
+    "arrival_verdict",
+    "offered_recently",
     "SceneEvent",
     "bind_event",
     "live_armed",

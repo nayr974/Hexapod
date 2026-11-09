@@ -250,6 +250,13 @@ async def test_an_unnamed_arrival_reads_someone_never_a_roster_key(store):
     body = row["json"] if isinstance(row["json"], dict) else json.loads(row["json"])
     assert body["kind"] == "arrival:anon:7", "the writer's own subject"
     bench.now = epoch(row["ts"])
+    #: BRIEF 413 (1): a stranger's key arms only when the frame bears one
+    #: more person than it has identified, so the room says so.
+    from tests.rules.test_presence_name_ask import gist_stage, people_model, write_room
+
+    write_room(store, people_model(ryan_in_view=True),
+               gist_stage("people_in_frame: 2", frame_wall=bench.now - 5.0),
+               wall=bench.now)
     await bench.faculty.mull()
 
     (pass_row,) = [r for r in bench.rows() if "run_id" in r]

@@ -1850,7 +1850,11 @@ class MindLoop:
                            "triggers": self._trigger_health(),
                            #: BRIEF 380: the scene trigger's floor, gap, cap
                            #: and counters.
-                           "scene": self._scene_health()},
+                           "scene": self._scene_health(),
+                           #: BRIEF 413: arrivals suppressed and unborne,
+                           #: topics held back, the last arrival verdict.
+                           #: NESTED: no `HEALTH_WRITES` entry.
+                           **self._arrival_health()},
             "counters": self.counters.as_dict(),
             "last_error": self.last_error,
         })
@@ -1919,6 +1923,11 @@ class MindLoop:
         from .inner_life import scene_health
 
         return scene_health(self)
+
+    def _arrival_health(self) -> dict[str, Any]:
+        from .inner_life import arrival_health
+
+        return arrival_health(self)
 
     def _trigger_health(self) -> dict[str, int]:
         from .inner_life import trigger_health

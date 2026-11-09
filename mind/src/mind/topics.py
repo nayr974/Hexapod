@@ -43,7 +43,7 @@ from __future__ import annotations
 import logging
 import os
 import re
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import Any
 
 from . import agenda, cooling, residents
@@ -416,10 +416,32 @@ def under_bar(store: StoreLike, now: float, *, limit: int) -> list[dict[str, str
     return out
 
 
-def next_to_work(store: StoreLike, now: float) -> dict[str, str] | None:
-    """THE MULL'S PICK: the highest-salience live topic under the raise bar."""
-    got = under_bar(store, now, limit=1)
-    return got[0] if got else None
+def next_to_work(store: StoreLike, now: float, *,
+                 skip: Callable[[str, float], bool] | None = None,
+                 ) -> dict[str, Any] | None:
+    """THE MULL'S PICK: the highest-salience live topic under the raise bar.
+
+    BRIEF 413 (3): `skip(key, strength)` passes a topic over (the inner life's
+    "offered inside the hour and not risen"), so the pick ROTATES to the next
+    live topic rather than offering one thought to every pass. `strength` is
+    the row's stored `salience` -- what a reinforcement raises, never the
+    decayed reading, which only falls. The pick carries it as `strength`.
+    """
+    for key, row in live(store, now):
+        if raisable(row):
+            continue
+        strength = _strength(row)
+        if skip is not None and skip(key, strength):
+            continue
+        return {"key": key, "question": _question(row), "strength": strength}
+    return None
+
+
+def _strength(row: Mapping[str, Any]) -> float:
+    value = row.get("salience")
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return 0.0
+    return float(value)
 
 
 def with_details(row: Mapping[str, Any], *, limit: int = 2, chars: int = 160,

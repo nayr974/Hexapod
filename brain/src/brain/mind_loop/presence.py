@@ -543,13 +543,18 @@ class NameAsk:
     frame_age_s: float | None = None
 
 
-def name_ask_allowed(room: Any, *, pid: str, now_wall: float) -> NameAsk:
-    """May the dwell wake about `pid` ask a name? Fail-closed on every unknown.
+def frame_census(room: Any, *, now_wall: float) -> NameAsk:
+    """BRIEF 413: the FRAME'S TWO NUMBERS -- people in frame and identified --
+    read under the name-ask's own discipline, for every reader that needs them.
 
-    `room` is `state.room_now`'s payload (the dict, not the row). Every refusal
-    names itself, and NO branch here raises: a reader that can raise on a shape
-    it did not expect is a reader that fails open the first time perception
-    writes something new.
+    `allow` is True when both numbers were READ (fresh row, fresh fold, a whole
+    `people_in_frame`, an identity census), and the refusal is returned as is
+    otherwise -- the name-ask's own words, so "1 in frame, 1 identified" means
+    one thing whichever reader printed it. `name_ask_allowed` reads through
+    this and then asks its key questions; `inner_life`'s arrival edge reads
+    through it and asks only whether the frame bears one more person than it
+    has identified. One reader of the numbers, so the name-ask and the arrival
+    cannot disagree about who is in the room.
     """
     if not isinstance(room, Mapping):
         return NameAsk(False, "no room row")
@@ -626,6 +631,40 @@ def name_ask_allowed(room: Any, *, pid: str, now_wall: float) -> NameAsk:
     #: its own at `perception.track.IDENTITY_LINGER_S`, and the price of the
     #: other direction is the 2026-10-04 asks.
     identified = len(states)
+    return NameAsk(True, f"{count} in frame, {identified} identified",
+                   count, identified, round(age, 3))
+
+
+def frame_bears_one_more(census: NameAsk) -> bool:
+    """BRIEF 413 (1): does the frame hold someone it has NOT identified?
+
+    The name-ask's comparison, the other way up: `count > identified`. A census
+    that could not be read bears nothing, which is the fail-closed reading the
+    name-ask itself takes.
+    """
+    return (census.allow and census.people_in_frame is not None
+            and census.identified is not None
+            and census.people_in_frame > census.identified)
+
+
+def name_ask_allowed(room: Any, *, pid: str, now_wall: float) -> NameAsk:
+    """May the dwell wake about `pid` ask a name? Fail-closed on every unknown.
+
+    `room` is `state.room_now`'s payload (the dict, not the row). Every refusal
+    names itself, and NO branch here raises: a reader that can raise on a shape
+    it did not expect is a reader that fails open the first time perception
+    writes something new.
+
+    BRIEF 413: the frame's numbers come from `frame_census`, the one reader the
+    arrival edge shares; the key questions below are this rule's own.
+    """
+    census = frame_census(room, now_wall=now_wall)
+    if not census.allow:
+        return census
+    count, identified, age = (census.people_in_frame, census.identified,
+                              census.frame_age_s)
+    if count is None or identified is None or age is None:
+        return NameAsk(False, "no frame census", count, identified, age)
     entry = _roster_entry(room, pid)
     if entry is None:
         #: The wake is about a key the room model is not publishing. Nothing can
