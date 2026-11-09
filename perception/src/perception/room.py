@@ -703,6 +703,8 @@ class RoomStage:
             "objects": self._objects(),
             "doing": self._sev_fold(),
             "writer": self.writer,
+            # BRIEF 414 (2): the phantom candidates, `PersonsStage.snapshot`'s.
+            "anon_suppressed": snapshot.get("anon_suppressed"),
         }
 
     def _gist_fold(self) -> dict[str, Any] | None:

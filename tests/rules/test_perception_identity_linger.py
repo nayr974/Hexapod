@@ -590,6 +590,11 @@ def test_the_ledgers_counters_are_under_counters_where_the_tick_row_looks():
         #: and no ledger rows. Written down here because this set reds until
         #: somebody does, which is what it is for.
         "bank_appends",
+        #: BRIEF 414 (2): would-be anon ids refused because every person in
+        #: frame was already identified (candidates, once per cluster), and the
+        #: ticks they were refused on. The record with `by_key` is
+        #: `describe()["anon_suppressed"]`, a dict and so not here.
+        "anon_suppressed", "anon_suppressed_ticks",
     }
     assert all(isinstance(v, int) for v in counters.values()), (
         "Part I takes scalars only; a dict under `counters` is dropped")

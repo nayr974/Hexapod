@@ -122,6 +122,8 @@ from .integrations import (
     PROBE_TIMEOUT_S,
 )
 from .row_keys import (
+    ROOM_ANON_SUPPRESSED,
+    ROOM_TS,
     SWALLOWED_EXC_SHA8,
     SWALLOWED_EXC_TYPE,
     SWALLOWED_EXCEPTION_EVENT,
@@ -150,7 +152,7 @@ from .tools.memory import recall_budgets as _recall_budgets
 from .turn.echo import DEFAULT_HOLD_MS as ECHO_GUARD_HOLD_MS
 from .turn.echo import DEFAULT_SIMILARITY as ECHO_GUARD_SIMILARITY
 from .turn.engine import DEFAULT_THINKING, DEFAULT_THINKING_BUDGET, MAX_TOOL_ITERATIONS
-from .turn.gates import GateConfig
+from .turn.gates import GateConfig, read_room
 from .turn.pacing import PROGRESS, PacingConfig
 from .turn.sampling import TurnSampling
 
@@ -7132,6 +7134,27 @@ class Brain:
         moment.withdraw(who, for_s=float(for_s))
         return True
 
+    def _perception_health(self) -> dict[str, Any] | None:
+        """BRIEF 414 (2): `/health.perception`, read from `state.room_now`.
+
+        `anon_suppressed` is perception's own record (`persons.AnonLedger.
+        anon_suppressed_record`: `n` candidates refused a new anon id because
+        every person in frame was already identified, `ticks`, `by_key` -- the
+        identified key each coincided with -- and `last`), cumulative for the
+        perception process that wrote the row; `room_ts` is that row's own
+        stamp, so a frozen row reads as frozen. `None` with no store, and the
+        record `None` on a row written before 414 or when the read fails.
+        """
+        if self.store is None:
+            return None
+        #: Through the one declared reader of the row (`gates.read_room`,
+        #: `tests/rules/test_gates_room_age.py`), never a third spelling.
+        row = read_room(self.store)
+        if not isinstance(row, dict):
+            return {"anon_suppressed": None, "room_ts": None}
+        return {"anon_suppressed": row.get(ROOM_ANON_SUPPRESSED),
+                "room_ts": row.get(ROOM_TS)}
+
     def health(self) -> dict[str, Any]:
         """200 either way; `status` is `warming` until the warm turn is done.
 
@@ -7232,6 +7255,9 @@ class Brain:
             # (contract 2.0) and a log rotates. `telemetry` and `look_at` are
             # counters, so "the brain received no pose" and "the brain was
             # never asked" are different readings rather than the same silence.
+            # BRIEF 414 (2): perception's phantom candidates, read off the
+            # room row perception publishes (the brain never imports it).
+            "perception": self._perception_health(),
             "body": {
                 **(self.identity.as_dict() if self.identity else
                    {"brain_id": None, "instance_id": None, "source": None}),

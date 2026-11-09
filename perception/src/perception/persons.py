@@ -482,6 +482,20 @@ class Observation:
     #: default": every construction site states it, and a site that does not is
     #: a TypeError rather than a silent arm.
     may_mint: bool = field(kw_only=True)
+    #: BRIEF 414 (1), ONE FACE, ONE KEY: the identified key this face COINCIDES
+    #: WITH, when the frame holds no more persons than it has identified. Set by
+    #: `people.PersonsStage.update_stage` (the one object holding the tracks, the
+    #: room's census and the ledger) on an observation from a track that carries
+    #: no identity of its own while every person in frame is already accounted
+    #: for -- the 2026-11-08 07:31-08:00Z shape, where a second track on Ryan's
+    #: one face minted 6db657, 4ab6b6, c3ab35 and 52a12b while the census read
+    #: "1 in frame, 1 identified". `None` is the old behaviour, unchanged. The
+    #: ledger still CLUSTERS the face (so a real second person, the moment the
+    #: count says there is one, mints at once rather than eight frames later)
+    #: and refuses only the mint, counting it in `anon_suppressed`. A string and
+    #: not a track handle, by section 5's boundary rule: this module's own kind
+    #: of answer (a roster key) handed back to it.
+    coincides_with: str | None = None
 
 
 @dataclass
@@ -879,6 +893,18 @@ class AnonLedger:
         #: the wall appears here on every tick of its life and never mints.
         self.mint_withheld = 0
         self.wakes_withheld_lingering = 0
+        #: BRIEF 414 (2): A PHANTOM CANDIDATE IS NAMED. A cluster that reached
+        #: the mint (eight frames in five seconds, allowed to mint) while its
+        #: observation `coincides_with` an identified key. `anon_suppressed`
+        #: counts CANDIDATES, once per provisional cluster, so the morning read
+        #: sees a rate of would-be ids and not ticks; `anon_suppressed_ticks`
+        #: counts every refused tick beside it; `anon_suppressed_by` is the
+        #: identified key each candidate coincided with (`{"id:Ryan": 3}`).
+        self.anon_suppressed = 0
+        self.anon_suppressed_ticks = 0
+        self.anon_suppressed_by: dict[str, int] = {}
+        self.anon_suppressed_last: dict[str, Any] | None = None
+        self._suppressed_prov: set[str] = set()
 
     # ---- the per-tick entry point -------------------------------------
 
@@ -906,6 +932,8 @@ class AnonLedger:
                 self._live_tokens.add(token)
         self._expire_provisional(now)
         self._expire_evidence(now)
+        # BRIEF 414: a suppressed candidate is named once per cluster's life.
+        self._suppressed_prov &= set(self.provisional)
         self._maybe_consolidate(now)
         return out
 
@@ -1152,6 +1180,26 @@ class AnonLedger:
             #: answers "how often does a real person wait", and `person.minted`
             #: rows stay the record of the mints that happened.
             self.mint_withheld += 1
+            return cluster.prov_id
+        if len(window) >= MINT_FRAMES and o.coincides_with:
+            #: BRIEF 414 (1) and (2): ONE FACE, ONE KEY. Every person in frame
+            #: is already identified, so this would be a second id for a face
+            #: the room has already named. Refused, and named.
+            self.anon_suppressed_ticks += 1
+            if cluster.prov_id not in self._suppressed_prov:
+                self._suppressed_prov.add(cluster.prov_id)
+                self.anon_suppressed += 1
+                key = str(o.coincides_with)
+                self.anon_suppressed_by[key] = self.anon_suppressed_by.get(key, 0) + 1
+                self.anon_suppressed_last = {
+                    "candidate": cluster.prov_id, "coincided_with": key,
+                    "best_cos": None if any_pid is None else round(float(any_cos), 4),
+                    "best_pid": any_pid,
+                }
+                log.info("perception.persons: anon suppressed: candidate %s "
+                         "coincided with %s (best cos %s against %s); no new id",
+                         cluster.prov_id, key,
+                         "none" if any_pid is None else f"{any_cos:.4f}", any_pid)
             return cluster.prov_id
         if len(window) >= MINT_FRAMES:
             pid = self._mint(cluster, now)
@@ -1627,6 +1675,20 @@ class AnonLedger:
 
     # ---- views ---------------------------------------------------------
 
+    def anon_suppressed_record(self) -> dict[str, Any]:
+        """BRIEF 414 (2): the phantom candidates, as one record.
+
+        `n` is candidates (once per provisional cluster), `ticks` the refused
+        ticks, `by_key` the identified key each coincided with, `last` the most
+        recent candidate. Cumulative for the life of the process, like every
+        counter in `describe()["counters"]`. Published on `state.room_now` and
+        from there on the brain's `/health.perception.anon_suppressed`.
+        """
+        return {"n": self.anon_suppressed, "ticks": self.anon_suppressed_ticks,
+                "by_key": dict(sorted(self.anon_suppressed_by.items())),
+                "last": (None if self.anon_suppressed_last is None
+                         else dict(self.anon_suppressed_last))}
+
     def snapshot(self, now: float) -> dict[str, Any]:
         return {
             "persons": [p.as_dict(now) for p in self.persons.values()],
@@ -1643,6 +1705,8 @@ class AnonLedger:
 
     def describe(self) -> dict[str, Any]:
         return {
+            # BRIEF 414 (2): the record; its two scalars also ride in `counters`.
+            "anon_suppressed": self.anon_suppressed_record(),
             "theta": self.theta,
             "theta_is": ("an UNTUNED SEED (rules 5 port note 're-derive'; caveat 13: "
                          "'seed until a post-deploy tuning session posts the measured "
@@ -1762,6 +1826,11 @@ class AnonLedger:
                 # is here for its whole life. THE ONE NUMBER THAT SEPARATES THE
                 # GUARD WORKING FROM THE GUARD REFUSING PEOPLE.
                 "mint_withheld": self.mint_withheld,
+                # BRIEF 414 (2): would-be anon ids refused because every person
+                # in frame was already identified -- candidates, once per
+                # cluster -- and the ticks they were refused on.
+                "anon_suppressed": self.anon_suppressed,
+                "anon_suppressed_ticks": self.anon_suppressed_ticks,
                 # TASK 237: appends, beside `absorbs`' gate openings. See
                 # `__init__` -- the pair's difference is the bank's in-place
                 # turnover.

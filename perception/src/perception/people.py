@@ -103,6 +103,7 @@ from .track import (
     Track,
     TrackManager,
     YawTally,
+    iou,
 )
 
 log = logging.getLogger(__name__)
@@ -503,6 +504,14 @@ class Occupancy:
 #: same field comment says the string cannot say which side of the mint it is
 #: on); the key can, because the model only spells `anon:` once it has decided.
 TRACK_RUNG = "tr:"
+
+
+#: BRIEF 414 (1): two detections whose boxes overlap at least this much on one
+#: tick are one person's face detected twice, not two people. rules 4's own
+#: resurrect bar is `RESURRECT_IOU` 0.2 and its association weighs IoU first;
+#: 0.3 is a deliberate step above it, so two people side by side (boxes that
+#: touch, IoU near 0) are never collapsed. A seed, recorded as one.
+SAME_BOX_IOU = 0.3
 
 
 def entity_key(track: Track, now: float) -> str:
@@ -2008,6 +2017,70 @@ class PersonsStage:
         #: them; nothing gates on them.
         self.merges: list[dict[str, Any]] = []
 
+    def _one_face_one_key(self, now: float) -> dict[str, str]:
+        """BRIEF 414 (1): which unidentified detected tracks are faces the room
+        has ALREADY identified, as `{track_id: identified key}`.
+
+        THE CASE (2026-11-08 07:31-08:00Z, read-only on gx10-1's store). One
+        person in frame, identified as Ryan; the detector saw ONE face per tick
+        (`faces.embed_divergence.faces_seen_tick` 1 throughout), but the tracker
+        held a SECOND live track on that face -- the detection hopping between
+        two tracks while the other coasted on its 4 s TTL. The second track had
+        never been `known`, so it carried no identity and no linger, its face
+        drifted below theta against his bank (best cos 0.29 to 0.43, all
+        against `450ed9` or the phantom minted before it), and the ledger minted
+        6db657, 4ab6b6, c3ab35 and 52a12b (and three more that later merged)
+        while the brain's census read "1 in frame, 1 identified".
+
+        THE RULE, the brain's `presence.frame_census` read on this side: a new
+        anon id is not minted while the persons in frame are no more than the
+        persons identified. Both numbers are this object's own:
+
+          * PERSONS IN FRAME: the tracks detected on this tick, as distinct
+            boxes -- an unidentified detection whose box overlaps an identified
+            detected track (`SAME_BOX_IOU`) is that person's second detection,
+            not a second person;
+          * IDENTIFIED: the names the room holds -- carried by a live track
+            this tick (`known`, or `uncertain` inside the hold), in view on the
+            room model, or seen within `IDENTITY_LINGER_S` -- the same 600 s
+            the brain's census inherits from `identity_states`.
+
+        When the frame holds MORE persons than identified (two faces, one
+        named), nothing is returned and the stranger mints as before. The
+        COST, the same accepted miss as brief 413's: a real stranger who
+        arrives inside the 600 s after Ryan's last sighting, alone in frame,
+        is clustered but not minted until the count says there is somebody
+        unaccounted for.
+        """
+        live = self.tracker.live()
+        carried = {t.track_id: name for t in live
+                   if (name := t.carried_identity(now)) is not None}
+        detected = self.tracker.detected()
+        unidentified = [t for t in detected if t.track_id not in carried]
+        if not unidentified:
+            return {}
+        names = set(carried.values())
+        names.update(self.people.occupancy(now).names)
+        names.update(n for n, ts in self.people.identity_last_seen.items()
+                     if (now - ts) <= IDENTITY_LINGER_S)
+        if not names:
+            return {}
+        identified_boxes = [t for t in live if t.track_id in carried]
+        same_box: dict[str, str] = {}
+        for t in unidentified:
+            for other in identified_boxes:
+                if other.misses == 0 and iou(t.bbox, other.bbox) >= SAME_BOX_IOU:
+                    same_box[t.track_id] = f"id:{carried[other.track_id]}"
+                    break
+        in_frame = len(detected) - len(same_box)
+        if in_frame > len(names):
+            return {}
+        # The key it coincided with: the box it overlaps, else a live track's
+        # carried name (the coasting one of the 11-08 shape), else the room's.
+        fallback = (f"id:{sorted(set(carried.values()))[0]}" if carried
+                    else f"id:{sorted(names)[0]}")
+        return {t.track_id: same_box.get(t.track_id, fallback) for t in unidentified}
+
     def _minted_rows(self, now: float) -> list[Event]:
         """One `person.minted` event per mint this tick, drained from the
         ledger and joined to the track that caused it.
@@ -2218,6 +2291,8 @@ class PersonsStage:
         # 2. the anonymous ledger (rules 5). Every tick, including empty ones.
         frame = getattr(self.faces, "frame", None)
         observations: list[Observation] = []
+        # BRIEF 414 (1): ONE FACE, ONE KEY -- read once, before the ledger.
+        coincides = self._one_face_one_key(now)
         for track in self.tracker.detected():
             if track.embedding is None or track.last_embedded != now:
                 continue
@@ -2269,6 +2344,9 @@ class PersonsStage:
                 # `faces_stage.identify_stage` on the aligned tile the
                 # embedding came from and carried on the track beside it.
                 quality=track.quality,
+                # BRIEF 414 (1): the identified key this face coincides with,
+                # or None when the frame holds a person nobody has identified.
+                coincides_with=coincides.get(track.track_id),
             ))
         # TASK 35 PART D: WHAT A MINT IS, FROM OUT HERE. `_mint` is the only
         # thing inside `assign_tick` that adds a key to `ledger.persons` (a
@@ -2710,6 +2788,8 @@ class PersonsStage:
             **self.people.snapshot(at, live_tokens=self.ledger.live_tokens),
             "tracks": self.tracker.snapshot(at),
             "persons": self.ledger.snapshot(at),
+            # BRIEF 414 (2): carried onto `state.room_now.anon_suppressed`.
+            "anon_suppressed": self.ledger.anon_suppressed_record(),
         }
 
     def describe(self) -> dict[str, Any]:

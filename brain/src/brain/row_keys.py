@@ -289,6 +289,7 @@ __all__ = [
     "MARKS_TRANSCRIPT_CHARS",
     "MARKS_TRANSCRIPT_WORDS",
     "OBJECTS_REHYDRATED",
+    "STAGE_BLIND",
     "OBJECT_BEARING_DEG",
     "OBJECT_BEARING_RAD",
     "OBJECT_CONFIDENCE",
@@ -327,7 +328,7 @@ __all__ = [
     "PERSON_REAPPEAR",
     "RETIRED_WRITE_SUMMARY",
     "ROOM_CAMERA_DARK_S",
-    "ROOM_DOING",
+    "ROOM_DOING", "ROOM_ANON_SUPPRESSED",
     "ROOM_CAMERA_FROZEN_S",
     "ROOM_CAMERA_OK",
     "ROOM_FRAME_AGE_S",
@@ -986,6 +987,17 @@ ATTENTIVE_FLIP_DETAIL_KEYS: frozenset[str] = frozenset({
 OBJECT_ENTER = "object.enter"
 OBJECT_LEAVE = "object.leave"
 OBJECTS_REHYDRATED = "objects.rehydrated"
+#: BRIEF 414 (4): ONE ROW PER INTERVAL IN WHICH A STAGE SAW NOTHING, written by
+#: `objects.ObjectsStage` when its next sighting closes a gap of at least
+#: `objects.STAGE_BLIND_MIN_S` (a sighting is an ADMITTED object seen).
+#: Keys: `stage` ("objects"), `start` and `end`
+#: (ISO, the last sighting before and the first after), `s`, `reason` (the
+#: cause that held the most seconds: `restart`, `camera` -- no fresh frame --,
+#: `nothing_seen` -- the detector ran and held no admitted object --,
+#: `gated`, `error`) and `reasons_s` (seconds per cause).
+#: Read by the daynote (brief 420) to bridge a span across perception's
+#: absence, and by the morning read.
+STAGE_BLIND = "stage.blind"
 #: TASK 151 STEP 4. ONE ROW PER RE-MINT: a key minted for a label this model
 #: ALREADY holds -- or has held -- a key for, which is the FAULT and not a
 #: first sighting. `objects.ObjectModel._mint` records it;
@@ -1617,6 +1629,7 @@ PERCEPTION_EVENTS: frozenset[str] = frozenset({
     # is what forbids the bare string in a registered file.
     FACES_ZERO_FACE, FACES_EMBED_DIVERGENCE,
     OBJECT_ENTER, OBJECT_LEAVE, OBJECTS_REHYDRATED, OBJECT_RE_MINT,
+    STAGE_BLIND,
     SCENE_LIGHTING_CHANGE,
     SEV_EVENT, SEV_DROPPED, SEV_SILENT, SEV_RECOVERED,
     SEV_HELD, SEV_ABORTED, SEV_CALL, SEV_PAUSED, SEV_RESUMED,
@@ -1957,13 +1970,18 @@ GIST_FOLD_KEYS: frozenset[str] = frozenset({
 ROOM_DOING = "doing"
 ROOM_OBJECTS = "objects"
 ROOM_WRITER = "writer"
+#: BRIEF 414 (2): the phantom candidates -- anon ids NOT minted because every
+#: person in frame was already identified (`persons.AnonLedger.
+#: anon_suppressed_record`: n, ticks, by_key, last). Read by the brain's
+#: `/health.perception.anon_suppressed`.
+ROOM_ANON_SUPPRESSED = "anon_suppressed"
 
 ROOM_NOW_WRITES: frozenset[str] = frozenset({
     ROOM_TS, ROOM_CAMERA_OK, ROOM_PEOPLE, ROOM_UNKNOWNS, ROOM_LAST_PRESENT_TS,
     ROOM_GAZE, ROOM_NAMES, ROOM_CAMERA_DARK_S, ROOM_CAMERA, ROOM_CAMERA_FROZEN_S,
     ROOM_FRAME_AGE_S, ROOM_LAST_FRAME_TS, ROOM_N_PRESENT, ROOM_IDENTITY_STATES,
     ROOM_ROSTER, ROOM_ROSTER_FRAME, ROOM_EVENTS, ROOM_LIGHTING, ROOM_GIST,
-    ROOM_OBJECTS, ROOM_WRITER, ROOM_DOING,
+    ROOM_OBJECTS, ROOM_WRITER, ROOM_DOING, ROOM_ANON_SUPPRESSED,
 })
 
 ROOM_NOW_READS: frozenset[str] = frozenset({
@@ -1971,7 +1989,7 @@ ROOM_NOW_READS: frozenset[str] = frozenset({
     ROOM_CAMERA, ROOM_CAMERA_DARK_S, ROOM_CAMERA_FROZEN_S, ROOM_FRAME_AGE_S,
     ROOM_LAST_FRAME_TS, ROOM_LAST_PRESENT_TS, ROOM_N_PRESENT,
     ROOM_IDENTITY_STATES, ROOM_ROSTER, ROOM_ROSTER_FRAME, ROOM_EVENTS,
-    ROOM_LIGHTING, ROOM_GIST, ROOM_OBJECTS, ROOM_DOING,
+    ROOM_LIGHTING, ROOM_GIST, ROOM_OBJECTS, ROOM_DOING, ROOM_ANON_SUPPRESSED,
 })
 
 ROSTER_KEY = "key"
@@ -2529,6 +2547,9 @@ HEALTH_WRITES: frozenset[str] = frozenset({
     # person running `curl .../health` to get the value that goes into the
     # robot's `.env` as `REACHYD_BRAIN_ID`.
     "body",
+    #: BRIEF 414 (2): `perception.anon_suppressed` and `perception.room_ts`,
+    #: read off `state.room_now` (`Brain._perception_health`).
+    "perception",
 })
 
 #: THE THIRD REGRESSION TEST, AND THE ONE THAT RAN LONGEST. Since task 19

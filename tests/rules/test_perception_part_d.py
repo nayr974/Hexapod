@@ -372,9 +372,15 @@ class _Faces:
 class _Store:
     def __init__(self):
         self.sets: list[tuple] = []
+        self.blind_sets: list[tuple] = []
         self.appends: list[dict] = []
 
     def set(self, table, key, value, *, writer):
+        #: BRIEF 414 (4): the blind tracker's own `state` heartbeat is kept
+        #: apart, so `sets` stays the ENTITY rows these tests count.
+        if (table, key) == ("state", obj.BLIND_STATE_KEY):
+            self.blind_sets.append((table, key, value, writer))
+            return
         self.sets.append((table, key, value, writer))
 
     def append(self, value, *, writer="x"):

@@ -108,6 +108,7 @@ reason: `blocks.py:282-305` reads them as metres in the map frame.
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import math
 import time
@@ -146,9 +147,21 @@ from .row_keys import (
     OBJECT_LEAVE,
     OBJECT_RE_MINT,
     OBJECTS_REHYDRATED,
+    STAGE_BLIND,
 )
 
 log = logging.getLogger(__name__)
+
+#: BRIEF 414 (4): a gap between two sightings at least this long is written as
+#: one `stage.blind` row. Five minutes: 419's spans already join a gap under
+#: 15 minutes, so a shorter row would bridge nothing, and the 11-08 gap the
+#: brief names (15:02 to 16:28Z, ~1 detection per 600 runs in the dark) is far
+#: above it. A seed, recorded as one.
+STAGE_BLIND_MIN_S = 300.0
+#: The `state` row that carries the open interval across a restart (the ACL
+#: allows `perception.` keys), written at most this often.
+BLIND_STATE_KEY = "perception.objects.blind"
+BLIND_PERSIST_S = 60.0
 
 #: rules 10, "Worker cadences": "object detector `1.0` fps". CARRY.
 OBJECT_FPS = 1.0
@@ -316,6 +329,11 @@ class ObjectEntity:
     #: True when this row came back from `entities` rather than from a
     #: detection this process saw. Reported, never used as a rule.
     rehydrated: bool = False
+    #: BRIEF 414 (4): True when the row came back ALREADY BELOW THE FORGET LINE
+    #: (`OBJECT_FORGET_TH`) -- the previous process had already let it go. Its
+    #: forget in this process is a RE-LEAVE and writes no `object.leave` row
+    #: unless this process sights it first (`sightings` > 0).
+    left_before: bool = False
     #: TASK 151. The head yaw -- degrees, positive LEFT, `room.BODY_FRAME`,
     #: contract 3.5's `yaw_deg` -- that applied WHEN `bearing` ABOVE WAS
     #: TAKEN. Not the current pose, and not a pose from any other moment.
@@ -448,6 +466,11 @@ class ObjectCounters:
     #: first tick. Beside the total and never instead of it
     #: (`row_keys.OBJECT_RE_MINTS_REHYDRATED`).
     re_mints_rehydrated: int = 0
+    #: BRIEF 414 (4): `ObjectModel.releaves_suppressed`, mirrored -- keys that
+    #: came back already forgotten and were forgotten again with no row.
+    releaves_suppressed: int = 0
+    #: BRIEF 414 (4): `stage.blind` rows written (`ObjectsStage._blind_*`).
+    blind_rows: int = 0
 
 
 class ObjectModel:
@@ -463,6 +486,8 @@ class ObjectModel:
         #: 0 for the life of a run with no head pose, which is every run before
         #: this part -- see `bump_viewpoint` and `persistence.Viewpoints`.
         self.viewpoint = 0
+        #: BRIEF 414 (4): rehydrated keys forgotten again with no row written.
+        self.releaves_suppressed = 0
         #: TASK 151 STEP 4 -- THE RE-MINT INSTRUMENT. How many keys this model
         #: has minted for a label it ALREADY had one for, and one record per
         #: occurrence for `ObjectsStage._drain_events` to write
@@ -611,6 +636,7 @@ class ObjectModel:
             persistence=max(0.0, min(1.0, persistence)), bearing=bearing,
             admitted=True, sightings=0, rehydrated=True,
             head_yaw_deg=head_yaw_deg, head_pose_age_s=head_pose_age_s,
+            left_before=persistence < OBJECT_FORGET_TH,
         )
         self.entities[key] = entity
         # TASK 151 STEP 4. A ROW THAT CAME BACK IS A KEY THIS MODEL HOLDS, so
@@ -864,6 +890,19 @@ class ObjectModel:
                 #: stood here; `bump_viewpoint` is the call that falsifies it.
                 del self.entities[key]
                 dropped.append(key)
+                if entity.left_before and entity.sightings == 0:
+                    #: BRIEF 414 (4): A RE-LEAVE WRITES NOTHING. On 2026-11-08
+                    #: every perception restart (00:18, 03:07 ... 12:00, 12:33,
+                    #: 13:02Z, and 16:06Z for the 14:25 restart's, held until
+                    #: the head moved twice) adopted the newest ~1,000 object
+                    #: rows -- `OBJECT_REHYDRATE_LIMIT` -- nearly all decayed
+                    #: to 0 by age, and the first viewpoint change forgot them
+                    #: in one tick: ~1,000 `object.leave` rows for keys the
+                    #: previous process had already let go (`obj:shelf:1022693`
+                    #: left at all four). The entity is still dropped, as
+                    #: before; only the row is withheld, and counted.
+                    self.releaves_suppressed += 1
+                    continue
                 self.leaves.append({"event": OBJECT_LEAVE, "key": key,
                                     "label": entity.label})
         return dropped
@@ -933,6 +972,13 @@ class ObjectsStage:
         self.rehydrated_at: str | None = None
         self.rehydrate_error: str | None = None
         self._rehydrated = not rehydrate
+        #: BRIEF 414 (4): the blind-interval tracker. Wall clock throughout,
+        #: because the row's `start` and `end` are read against other rows.
+        self._last_saw_wall: float | None = None
+        self._blind_s: dict[str, float] = {}
+        self._blind_prev_wall: float | None = None
+        self._blind_saved_at: float | None = None
+        self.last_blind: dict[str, Any] | None = None
         if self.detector is None and build:
             try:
                 self.detector = ObjectDetector()
@@ -969,6 +1015,7 @@ class ObjectsStage:
         before this method existed and says so in `describe()`.
         """
         self._rehydrated = True
+        self._blind_restore()
         query = getattr(self.store, "query", None)
         if self.store is None or not callable(query):
             self.rehydrate_error = ("the store has no query: the room's objects "
@@ -1082,9 +1129,11 @@ class ObjectsStage:
             # detector on a frame it already saw would re-assert the same
             # objects as freshly seen, which is the shape of caveat 8's fault.
             self.counters.skipped_stale += 1
+            self._blind_account("camera")
             return
         if self._gated(now):
             self.counters.skipped_gate += 1
+            self._blind_account("gated")
             return
         t0 = time.perf_counter()
         try:
@@ -1092,6 +1141,7 @@ class ObjectsStage:
         except Exception as exc:  # noqa: BLE001 -- a bad frame costs its own tick
             self.counters.errors += 1
             log.exception("perception.objects: detect failed: %s", exc)
+            self._blind_account("error")
             return
         self.detect_ms = (time.perf_counter() - t0) * 1000.0
         self.last = found
@@ -1113,9 +1163,113 @@ class ObjectsStage:
         self.model.sight(found, now, (int(w), int(h)),
                          head_yaw_deg=None if head is None else head.yaw_deg,
                          head_pose_age_s=None if head is None else head_age)
+        # BRIEF 414 (4): THE STAGE SAW SOMETHING when an ADMITTED object was
+        # sighted on this run -- not on a raw detection: in the 11-08 dark
+        # (15:02 to 16:28Z) the detector returned a sparse low-confidence box
+        # every few runs and none of them admitted or held anything.
+        if any(e.admitted and e.last_seen == now for e in self.model.entities.values()):
+            self._blind_close()
+        else:
+            self._blind_account("nothing_seen")
         self._drain_events()
         if self.write_entities:
             self._write_entities()
+
+    # ---- BRIEF 414 (4): the stage's blind intervals ------------------
+
+    def _blind_account(self, reason: str) -> None:
+        """Charge the seconds since the last due tick to `reason`, and persist
+        the open interval at most every `BLIND_PERSIST_S`, so a restart carries
+        it (`_blind_restore`)."""
+        wall = self._wall()
+        if self._blind_prev_wall is not None:
+            dt = max(0.0, wall - self._blind_prev_wall)
+            self._blind_s[reason] = self._blind_s.get(reason, 0.0) + dt
+        self._blind_prev_wall = wall
+        self._blind_persist(wall)
+
+    def _blind_close(self) -> None:
+        """A sighting: the gap since the last one closes. At least
+        `STAGE_BLIND_MIN_S` of it is one `stage.blind` row (start, end, reason,
+        `reasons_s`), and a shorter one is nothing -- 419's spans already join a
+        gap under 15 minutes."""
+        wall = self._wall()
+        last = self._last_saw_wall
+        if self._blind_prev_wall is not None:
+            dt = max(0.0, wall - self._blind_prev_wall)
+            if dt > 0.0:
+                self._blind_s["nothing_seen"] = (
+                    self._blind_s.get("nothing_seen", 0.0) + dt)
+        if last is not None and (wall - last) >= STAGE_BLIND_MIN_S:
+            reasons = {k: round(v, 1) for k, v in sorted(self._blind_s.items()) if v > 0}
+            reason = (max(self._blind_s.items(), key=lambda kv: kv[1])[0]
+                      if self._blind_s else "unrecorded")
+            row = {"event": STAGE_BLIND, "stage": self.name,
+                   "start": _iso(last), "end": _iso(wall),
+                   "s": round(wall - last, 1), "reason": reason,
+                   "reasons_s": reasons}
+            self.counters.blind_rows += 1
+            self.last_blind = row
+            log.info("perception.objects: blind %s to %s (%.0f s, %s)",
+                     row["start"], row["end"], row["s"], reason)
+            if self.store is not None:
+                try:
+                    self.store.append({**row, "at": _iso(wall)}, writer=self.writer)
+                except Exception:  # noqa: BLE001
+                    log.warning("perception.objects: stage.blind append failed",
+                                exc_info=True)
+        wrote = self.last_blind is not None and self.last_blind.get("end") == _iso(wall)
+        self._last_saw_wall = wall
+        self._blind_s = {}
+        self._blind_prev_wall = wall
+        # At most once a minute while the stage is seeing (1 Hz sightings must
+        # not become 1 Hz state writes); at once when a row was just written.
+        self._blind_persist(wall, force=wrote)
+
+    def _blind_persist(self, wall: float, *, force: bool = False) -> None:
+        if self.store is None or self._last_saw_wall is None:
+            return
+        if (not force and self._blind_saved_at is not None
+                and (wall - self._blind_saved_at) < BLIND_PERSIST_S):
+            return
+        self._blind_saved_at = wall
+        setter = getattr(self.store, "set", None)
+        if not callable(setter):
+            return
+        payload = {"last_saw": _iso(self._last_saw_wall), "ts": _iso(wall),
+                   "reasons_s": {k: round(v, 1) for k, v in self._blind_s.items()}}
+        try:
+            setter("state", BLIND_STATE_KEY, {"json": payload}, writer=self.writer)
+        except Exception:  # noqa: BLE001 -- a lost heartbeat costs one interval's start
+            log.warning("perception.objects: %s write failed", BLIND_STATE_KEY,
+                        exc_info=True)
+
+    def _blind_restore(self) -> None:
+        """At startup: the previous process's last sighting and the seconds it
+        had charged, plus its downtime charged to `restart` -- so the interval
+        that spans a restart is ONE row whose start is the last thing the stage
+        saw, not the moment this process came up."""
+        getter = getattr(self.store, "get", None)
+        if self.store is None or not callable(getter):
+            return
+        try:
+            row = getter("state", BLIND_STATE_KEY)
+        except Exception:  # noqa: BLE001
+            return
+        payload = row.get("json") if isinstance(row, dict) else None
+        if not isinstance(payload, dict):
+            return
+        last, ts = _epoch(payload.get("last_saw")), _epoch(payload.get("ts"))
+        if last is None:
+            return
+        wall = self._wall()
+        carried = payload.get("reasons_s")
+        self._blind_s = {str(k): float(v) for k, v in (carried or {}).items()
+                         if isinstance(v, (int, float)) and not isinstance(v, bool)}
+        down = max(0.0, wall - (ts if ts is not None else last))
+        self._blind_s["restart"] = self._blind_s.get("restart", 0.0) + down
+        self._last_saw_wall = last
+        self._blind_prev_wall = wall
 
     def _due(self, now: float) -> bool:
         if self.period_s <= 0.0:
@@ -1317,6 +1471,7 @@ class ObjectsStage:
         # itself every tick is the fault this line is one keystroke away from.
         self.counters.re_mints = self.model.re_mints
         self.counters.re_mints_rehydrated = self.model.re_mints_rehydrated
+        self.counters.releaves_suppressed = self.model.releaves_suppressed
         if self.store is None:
             self.model.enters.clear()
             self.model.leaves.clear()
@@ -1388,6 +1543,14 @@ class ObjectsStage:
             },
             "counters": vars(self.counters),
             "located": len(self.model.located()),
+            # BRIEF 414 (4): the open interval, if any, and the last row.
+            "blind": {
+                "min_s": STAGE_BLIND_MIN_S,
+                "last_saw": (None if self._last_saw_wall is None
+                             else _iso(self._last_saw_wall)),
+                "open_reasons_s": {k: round(v, 1) for k, v in self._blind_s.items()},
+                "last_row": self.last_blind,
+            },
         }
         if self.detector is not None:
             out["detector"] = self.detector.describe()
@@ -1397,6 +1560,10 @@ class ObjectsStage:
         return out
 
     def close(self) -> None:
+        # BRIEF 414 (4): the stop's own moment, so the next process charges
+        # the downtime to `restart` from here and not from the last heartbeat.
+        with contextlib.suppress(Exception):
+            self._blind_persist(self._wall(), force=True)
         if self.detector is not None:
             self.detector.close()
 

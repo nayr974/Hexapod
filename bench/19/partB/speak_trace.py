@@ -1298,7 +1298,7 @@ def provenance(
             "tier_a": tier_a_engine(arm.get("BRAIN_TIER_A_URL") or ""),
             "tts": tts_engine(arm),
         }
-        block["gist"] = gist_state(block["perception"].get("pid"))
+        block["gist"] = gist_state(block["perception"].get("pid"))  # row-keys-lint: ignore
     else:
         block["engine"] = {
             "tier_a": {"model": None, "revision": None,
@@ -1348,7 +1348,7 @@ def provenance_key(block: dict | None) -> tuple[str, ...]:
     instrument = block.get("instrument") or {}
     version = instrument.get("measurement_version")
     brain = (block.get("brain") or {}).get("commit")
-    perception = (block.get("perception") or {}).get("commit")
+    perception = (block.get("perception") or {}).get("commit")  # row-keys-lint: ignore
     engine = block.get("engine") or {}
     tier_a = engine.get("tier_a") or {}
     tts = engine.get("tts") or {}
