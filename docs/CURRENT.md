@@ -953,6 +953,19 @@ parsing schema replacing the inline template; tools, thinking and system handlin
 pinned template stays. 400, 404, 405 and the rest of this window are model-independent and
 stay. With Qwen live the receipt scripts are right again: FULL receipts resume, 414 moves
 ahead of 399.
+DONE 416 (2026-11-09 18:19Z): TIER A IS QWEN3.8-FLASH-NEXT AGAIN on gx10-1. Quiet gate open 18:03:21Z, guard
+armed (disarmed unfired 18:12:59Z); gemma4-a4b stopped 18:03:33Z; qwen38-flash 200 at
+18:12:41Z (549 s cold load); ONE restart 18:12:46Z, socket 18:12:47Z. Tier A down 549 s, voice
+about 555 s; his turns in the window 0 (last 02:09:53Z). /health ok, block 1600, block_agrees
+and lock_agrees true, Qwen @7c4f1bc1, boot_seal 23 tools; first warm cached 20800 (13 x 1600) in
+15.4 s, settled uncached 17 in 498 ms; boot 0 WARNING 0 ERROR. Six pins reverted (1600 / 8 / 4
+/ qwen3.8-flash-next / qwen38-flash / tier-a); MUSIC=1, parakeet-tdt. KEPT: gemma4-a4b exited,
+restart policy no; the 19G checkpoint and every qwen38* container; the template hash is the
+lock's (c3cf9e34). Nothing removed or committed. FINDINGS: a guard under about 10 min would fire
+mid-load; two jinja2 tracebacks "No user query found in messages" at boot from the brain's
+boot-time renders, pre-existing (brief 417, after 401); the first full-hit warm took 15.4 s,
+unexplained (to the next read); the gemma memwatch was a transient --collect unit, so a reboot
+brings back neither memwatch (399 gains a persistent unit named from the pin). Next: 412.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1369,7 +1382,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 416 (back to Qwen; NOW) -> 412 (On my mind changes only when the mind does) -> 415 (the note's news and objects are facts) -> 413 (an arrival the frame does not bear) -> 414 (no new anon id for an identified face) -> 399 (the engine's name from the pin) -> 398 (an inner directive is never spoken) -> 401 (the registry prints its inventory) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 412 (On my mind changes only when the mind does; RESUMED) -> 415 (the note's news and objects are facts) -> 413 (an arrival the frame does not bear) -> 414 (no new anon id for an identified face) -> 399 (the engine's name from the pin; now also a persistent memwatch unit) -> 398 (an inner directive is never spoken) -> 401 (the registry prints its inventory) -> 417 (the boot renders no empty conversation) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1390,13 +1403,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-0. 416, NOW (decision 155; 412 finishes its current part first if its tests are green, else
-   stops cleanly and resumes after): back to qwen3.8-flash-next by 395's way back under the window
-   rules (quiet gate, the guard armed before the stop, restore-stage2.sh, the six pins reverted,
-   ONE restart); gemma4-a4b and its checkpoint kept, stopped. After it the receipt scripts'
-   hard-coded qwen38-flash is right again, so FULL receipts on gx10-1 resume and 414 need not
-   wait for 399.
-1. 412 (BUILDING): the "On my mind" text changes only when the mind does (10 reseals in 3.5 h,
+1. 412 (RESUMED after 416): the "On my mind" text changes only when the mind does (10 reseals in 3.5 h,
    every one found the text changed; a diff logged once per reseal, no clock or age words in
    the section).
 2. 415, after 412: the note's news and objects are facts (411's two questions: the News titles
@@ -1420,6 +1427,9 @@ RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In 
 7. 401, after 398: the registry prints its own inventory into docs/rules/tools.md, which is now
    the live registry only (the old extraction moved to docs/rules/archive/; 401 repoints the
    fifteen code citations and the tests' to the archive path).
+8. 417, after 401: the boot renders no empty conversation (416's finding: 2 jinja2 tracebacks
+   "No user query found in messages" in the engine log at every brain boot, about 26 on 11-08
+   before 395; the brain's boot-time renders send a prompt with no user turn).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
 3. if Ryan says the opening word's shade reads wrong, the name opening the conversation
