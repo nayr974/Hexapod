@@ -1016,6 +1016,24 @@ not split a span (brief 420, after 414); the stage's bulk re-leave of about 1,00
 four times on 11-08 (12:00, 12:33, 13:02, 16:06Z) goes to 414 as a part. SLIP recorded in
 incidents.md: the builder ran rm -rf on a scratchpad dir without looking first (scratch only).
 Next: 414.
+BLOCKED (2026-11-09 23:23Z) 414: built green on gx10-2 (b657cf2e on a8e7d393, 12536 passed), NOT landed; its FULL
+receipt on gx10-1 went red then timed out and Tier A was down 99 min (stop 21:31:32Z, the 90 min
+guard's docker start 23:01:33Z, serving 23:10:24Z). Red first: two tests in
+tests/deploy/test_d9d10_records.py, which 414 does not touch: the live container carries
+LogConfig max-size 100m / max-file 5 and the record (last changed 10-03, a54d6a7f) does not;
+likely 416's recreate, unconfirmed. Then the timeout: the gates now run about 107 min (test 15,
+orders 46, clock 45) against a 6407 s ceiling and a 90 min guard set from receipts of 5125 s, so
+the guard fired under the running gates. COST: Ryan spoke twice in the window (22:28:47Z "No
+robot, I don't wanna talk to you. You're too stupid right now.", 22:29:15Z "Well that's
+different."), both cancelled unanswered; a briefing_fetch killed, two inner turns empty; the brain
+recovered by itself at 23:10. 414's findings: the 1,000 re-leaves are _rehydrate_once reading
+back the newest 1,000 object rows (nearly all aged to 0) and forgetting them in one tick at each
+of 11 perception restarts on 11-08; the 15:02-16:28 gap was darkness; four ids to tombstone
+(6db657, 4ab6b6, c3ab35, 52a12b). Left on gx10-1: worktree ~/wt/414 at b657cf2e, branch
+w414-receipt, logs in ~/bench-archive/414 and gates414. RULED: no FULL window on gx10-1 outside
+09:30-15:00Z (after the nightly, before his morning) until Ryan says otherwise; the record and
+the window's arithmetic are brief 421, after 420; 414 re-receipts after 421 in the night slot;
+the hold line is put to Ryan (decision 156). Incident written. Next: 420.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1432,7 +1450,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 414 (no new anon id for an identified face; BUILDING) -> 420 (the note's day is the robot's day) -> 418 (the R2T2 screen) -> 399 (the engine's name from the pin; now also a persistent memwatch unit) -> 398 (an inner directive is never spoken) -> 401 (the registry prints its inventory) -> 417 (the boot renders no empty conversation) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 420 (the note's day is the robot's day; BUILDING) -> 421 (the FULL receipt fits its window) -> 414's re-receipt (built, held) -> 418 (the R2T2 screen) -> 399 (the engine's name from the pin; now also a persistent memwatch unit) -> 398 (an inner directive is never spoken) -> 401 (the registry prints its inventory) -> 417 (the boot renders no empty conversation) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1460,14 +1478,20 @@ RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In 
 4. 399, after 418: the engine's name comes from the pin (window_receipt.sh, four_gates.sh,
    quiet_gate.py, tier-a-restore.sh and the memwatch unit hard-code qwen38-flash; right by luck
    while Qwen is live, wrong at the next swap); a persistent memwatch unit (416's edge).
-1. 414 (BUILDING; perception, FULL receipt with the engine stopped, ALLOWED again since 416
+1b. 414 (BUILT at b657cf2e on gx10-2, green there; HELD for its FULL receipt until 421 lands and
+   the window runs in the night slot 09:30-15:00Z; perception, FULL receipt with the engine stopped,
    put Qwen live; the receipt scripts' qwen38-flash is right): no new anon id for an identified
    face (the same source as 402's ten tombstones; new ids 6db657, 4ab6b6, c3ab35, 52a12b minted
    for Ryan this morning).
-2b. 420, after 414: the note's day is the robot's day, and a blind gap does not split a span
+1. 420 (BUILDING): the note's day is the robot's day, and a blind gap does not split a span
    (419's two questions: Objects uses 04:00-04:00 and the other rows the calendar day, so a
    00:30 sighting lands in the wrong note; every object shares gaps like 15:02-16:28 where the
    stage saw nothing, so spans fragment and the live row rarely earns a word).
+1c. 421, after 420 (tools on gx10-2, no live window to build it): the FULL receipt fits its window
+   (414's receipt: the d9d10 record lacks the live container's log options, two tests red on every
+   FULL; the gates run 107 min against a 90 min guard and a 6407 s ceiling, so the guard restarted
+   the engine under the running gates; the engine-free gates move before the stop; the guard is
+   derived, never typed; a FULL window runs only 09:30-15:00Z).
 6. 398, after 414: an inner directive is never spoken (turn 19566 said "Ryan's back at the
    desk and I'm not meant to greet...", the presence directive of 19564 read aloud).
 7. 401, after 398: the registry prints its own inventory into docs/rules/tools.md, which is now

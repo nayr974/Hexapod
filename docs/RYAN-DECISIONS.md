@@ -11,6 +11,10 @@ each section.
 
 ## Open
 
+### 156. What the robot says when its engine is down (2026-11-09 23:23Z)
+
+**What.** On 11-09 a receipt had Tier A stopped for 99 min in your evening (21:31Z to 23:10Z). You spoke twice at 22:28Z and got nothing back; the brain was up but had no model to answer with, so both turns were cancelled silently. From now on FULL windows run only 09:30-15:00Z (your night) without your word. The open question: when the engine is down and you speak, should the robot say one fixed line through TTS ("I'm offline for a few minutes") so you know it is deliberate, say nothing as now, or should a daytime window never open at all even with warning? **Effect.** A fixed line is a small brief on the gateway (the brain already knows Tier A is unreachable); "say nothing" keeps today's behaviour; "never" removes the `--his-word` exception from 421.
+
 ## Answered
 
 ### 155. The live model goes back to Qwen3.8-Flash-Next (his own session, 2026-11-09 18:00Z)
