@@ -249,7 +249,10 @@ def test_every_digest_row_has_a_note_line():
     """A row the digest counts is a row the note can render."""
     import inspect
 
-    src = inspect.getsource(becoming.nightly_daily_digest)
+    #: BRIEF 420: the rows are built by `note_rows` (one day selection for all).
+    src = inspect.getsource(becoming.note_rows)
+    assert "note_rows(store, target_date, tz)" in inspect.getsource(
+        becoming.nightly_daily_digest)
     for key in ("around", "music", "mood", "news", "objects", "speech"):
         assert f'"{key}":' in src
     assert {k for k, _ in daynotes.NOTE_ROWS} == {

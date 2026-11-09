@@ -49,6 +49,17 @@ BRIEF 419: AN OBJECT'S DAY IS A SPAN. The count was re-admission churn
 (`glasses (945)`); the Objects row is now each object with WHEN it was in
 view, in words (`glasses (all day)`, `mug (briefly at 09:12)`, `bottle (from
 14:10 to 16:40)`), ordered by hours in view (`becoming._objects_seen`).
+
+BRIEF 420: THE NOTE'S DAY IS THE ROBOT'S DAY. 419 framed the Objects row in
+the robot's day (04:00 to 04:00) while every other row took the calendar day
+(`becoming.on_day`), so a sighting at 00:30 was in one row's yesterday and
+another's today. Every row now selects its rows through ONE function owned
+here (`note_day_bounds` / `in_note_day`), the boundary the prelude and the
+nightly's service day use (`nightly.DAY_BOUNDARY_HOUR`, held equal by a
+test); the calendar `on_day` is not called from the note. And a gap in which
+the stage saw nothing does not split an object's span: where the camera was
+away the note says so once, at its foot (`(camera away 15:02 to 16:28)`, the
+`away` row, rendered by `render_note` and never a bullet).
 """
 
 from __future__ import annotations
@@ -60,7 +71,41 @@ import pathlib
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
+from .common import DEFAULT_TZ, epoch
+
 log = logging.getLogger("mind.daynotes")
+
+#: BRIEF 420: THE NOTE'S DAY. The robot's day runs 04:00 to 04:00 local, the
+#: nightly's service day (`nightly.DAY_BOUNDARY_HOUR`, repeated because
+#: `nightly` imports `becoming`, which imports this; held equal by a test), so
+#: 00:30 on the 9th is the 8th's, in every row of the note alike.
+NOTE_DAY_START_HOUR = 4
+
+
+def note_day_bounds(day: Any, tz: str = DEFAULT_TZ) -> tuple[float, float]:
+    """`[04:00 day, 04:00 next)` local, as epochs. `day` is a date or `YYYY-MM-DD`.
+
+    THE ONE DAY SELECTION OF THE NOTE (BRIEF 420): every row of the note --
+    Around, Music, Mood, Speech, Objects, the counts -- selects its rows by
+    these bounds and by nothing else.
+    """
+    from zoneinfo import ZoneInfo
+
+    if not isinstance(day, _dt.date):
+        day = _dt.date.fromisoformat(str(day))
+    start = _dt.datetime(day.year, day.month, day.day, tzinfo=ZoneInfo(tz)) \
+        + _dt.timedelta(hours=NOTE_DAY_START_HOUR)
+    return start.timestamp(), (start + _dt.timedelta(days=1)).timestamp()
+
+
+def in_note_day(value: Any, day: Any, tz: str = DEFAULT_TZ) -> bool:
+    """Is this timestamp (epoch or ISO) inside the note's day (`note_day_bounds`)?"""
+    at = epoch(value)
+    if at is None:
+        return False
+    start, end = note_day_bounds(day, tz)
+    return start <= at < end
+
 
 #: The override, read from the environment of the process that runs the
 #: faculty -- the brain's own, inherited by a spawned nightly child.
@@ -81,6 +126,11 @@ NOTE_ROWS: tuple[tuple[str, str], ...] = (
     ("news", "News"),
 )
 NOTE_ITEMS_PER_ROW = 12
+#: BRIEF 420 (2): the note's FOOT. `away` is the intervals in which the stage
+#: saw nothing and an object's span was bridged across it; rendered once, as
+#: the note's last line, `(camera away 15:02 to 16:28)`. Not a bullet and not
+#: a set: the digest stores it beside its rows (`away=N` in its counts).
+NOTE_FOOT_ROW = "away"
 
 #: BRIEF 411 (3): THE NOTE'S BUDGET, in the prelude's own unit (words / 0.75,
 #: `brain/context/blocks.approx_tokens`, repeated below because `mind` imports
@@ -172,8 +222,11 @@ def render_note(day: str, rows: Mapping[str, Sequence[Any]], *, quiet: bool,
         tail = f"; +{dropped} more" if dropped else ""
         return f"- {title}: " + "; ".join(shown) + tail
 
+    away = [clean_item(a) for a in (rows.get(NOTE_FOOT_ROW) or ()) if clean_item(a)]
+    foot = [f"(camera away {', '.join(away)})"] if away else []
+
     def text() -> str:
-        return "\n".join(lines + [bullet(*b) for b in bullets]) + "\n"
+        return "\n".join(lines + [bullet(*b) for b in bullets] + foot) + "\n"
 
     while note_tokens(text()) > budget:
         cuttable = [i for i, b in enumerate(bullets) if len(b[1]) > 1]
@@ -232,6 +285,7 @@ def rewrite_from_digest(store: Any, digest: Mapping[str, Any] | None, *,
     return {**out, "date": day}
 
 
-__all__ = ["MEMORY_DIR_ENV", "NOTE_ROWS", "NOTE_TOKENS", "as_set", "clean_item",
-           "memory_root", "note_path", "note_tokens", "render_note",
+__all__ = ["MEMORY_DIR_ENV", "NOTE_DAY_START_HOUR", "NOTE_FOOT_ROW", "NOTE_ROWS",
+           "NOTE_TOKENS", "as_set", "clean_item", "in_note_day", "memory_root",
+           "note_day_bounds", "note_path", "note_tokens", "render_note",
            "rewrite_from_digest", "write_note"]

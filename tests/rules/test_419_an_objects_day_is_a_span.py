@@ -133,7 +133,10 @@ def test_a_stale_sweep_closes_nothing(store):
 def test_the_row_stays_under_budget_with_twelve_objects(store, tmp_path):
     for i in range(14):
         for k in range(5):     # five spans each, 40 min apart, so +2 more on every item
-            start = local(5 + k * 3, i)
+            #: BRIEF 420: staggered by the hour in three groups, so some object
+            #: is in view in every gap: a gap EVERY object shared would be the
+            #: camera's (`becoming._stage_gaps`) and would not split.
+            start = local(5 + k * 3 + i % 3, i)
             track(store, f"object_{i:02d}", i * 10 + k, start, start + 3600 + i * 60)
     rows = seen(store)
     assert len(rows) == becoming.DIGEST_OBJECTS == 12, rows

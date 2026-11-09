@@ -64,7 +64,6 @@ from .common import (
     StoreLike,
     append_ledger,
     epoch,
-    local_date,
     local_dt,
     read_state,
     truncate,
@@ -271,19 +270,26 @@ def played(
     Reads `at` -- "the field the scrobbler writes" -- and nothing else. That
     single sentence is s20's bug fixed: the digest asked for `ts`, the file
     carried `at`, and the row was empty every day from import to extraction.
+
+    BRIEF 420: THE ROBOT'S DAY (`daynotes.note_day_bounds`, 04:00 to 04:00),
+    the day every row of the note selects by; and the read is the
+    `(source, event)` index walked to the day's start
+    (`becoming._object_rows`), because the newest `LOG_KEEP` ledger rows of
+    every source were about four minutes of perception on 11-08, so the 10:30
+    Requiem was never reached and the note had no Music line.
     """
+    from . import becoming, daynotes
+
+    start, end = daynotes.note_day_bounds(target_date, tz)
     try:
-        rows = store.query("ledger", order="id desc", limit=LOG_KEEP)
+        rows, _, _ = becoming._object_rows(store, "scrobble", start, end,
+                                           source=LEDGER_SOURCE)
     except Exception:  # noqa: BLE001 - a reader never kills the night
         return []
-    day = target_date.isoformat()
     out: list[dict[str, Any]] = []
-    for row in rows:
-        payload = row.get("json")
-        if not isinstance(payload, Mapping) or payload.get("event") != "scrobble":
-            continue
+    for payload in rows:  # newest first
         at = epoch(payload.get("at"))
-        if at is None or local_date(at, tz) != day:
+        if at is None or not start <= at < end:
             continue
         out.append({
             "at": payload.get("at"),

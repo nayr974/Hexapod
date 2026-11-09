@@ -54,7 +54,7 @@ import logging
 import pathlib
 import re
 import time
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import date as _date
 from typing import Any
 
@@ -565,8 +565,10 @@ def gather_corpus(
     return sections
 
 
-def _turns_for(store: StoreLike, target_date: _date, tz: str) -> list[dict[str, Any]]:
-    start, end = day_bounds(target_date, tz=tz)
+def _turns_for(store: StoreLike, target_date: _date, tz: str, *,
+               bounds: tuple[float, float] | None = None) -> list[dict[str, Any]]:
+    """The day's turns, oldest first; `bounds` (the note's day) or the calendar day."""
+    start, end = bounds if bounds is not None else day_bounds(target_date, tz=tz)
     try:
         rows = store.query("turns", order="id desc", limit=TURN_ROWS)
     except Exception:  # noqa: BLE001
@@ -718,8 +720,10 @@ def _corpus_present(store: StoreLike, target_date: _date, tz: str) -> dict[str, 
 
 
 def _perception_rows(
-    store: StoreLike, target_date: _date, tz: str, *, limit: int = PERSON_EVENT_ROWS
+    store: StoreLike, target_date: _date, tz: str, *, limit: int = PERSON_EVENT_ROWS,
+    within: Any = None,
 ) -> list[dict[str, Any]]:
+    """The perception tail's payloads on the day: `within(when)`, else the calendar day."""
     try:
         rows = store.query(
             "ledger", where={"source": "perception"}, order="id desc", limit=limit
@@ -732,7 +736,7 @@ def _perception_rows(
         if not isinstance(payload, Mapping):
             continue
         when = payload.get("ts") or payload.get("at") or row.get("ts")
-        if not on_day(when, target_date, tz=tz):
+        if not (within(when) if within is not None else on_day(when, target_date, tz=tz)):
             continue
         out.append(dict(payload))
     return out
@@ -1398,6 +1402,19 @@ DIGEST_OBJECTS = 12
 #: by a test.
 OBJECT_SIGHTING_EVENT = "object.enter"
 OBJECT_LEAVE_EVENT = "object.leave"
+#: BRIEF 420: the room's sightings of a person, the rows `mind.people`'s
+#: `seen_days` is written from (`brain.mind_loop.presence.SIGHTING_EVENTS`),
+#: read here by the note's own day rather than through `seen_days`, whose
+#: entries are calendar dates. Held equal to `row_keys` by a test.
+PERSON_SIGHTING_EVENTS = ("person.enter", "person.leave")
+#: BRIEF 420 (2): ONE ROW PER INTERVAL IN WHICH THE OBJECTS STAGE SAW NOTHING,
+#: `{stage, start, end, s, reason, reasons_s, at}` (ISO `start`/`end`; `at`
+#: is the end). Written by brief 414 (`row_keys.STAGE_BLIND`), which is built
+#: and NOT yet on main: so the name is repeated here, as the two above are,
+#: and a test holds it equal to `row_keys.STAGE_BLIND` once that exists. With
+#: no such rows (before 414, or a gap the stage did not write), the note
+#: infers the interval from the objects themselves (`_stage_gaps`).
+STAGE_BLIND_EVENT = "stage.blind"
 #: How many rows of ONE event one day's read may walk, newest first. 11-08
 #: had 4,966 `object.enter` rows and about 9,000 `object.leave` rows (four
 #: bulk sweeps of 1,000 stale keys among them); the re-run path reads the day
@@ -1433,6 +1450,23 @@ OBJECT_SPAN_WORDS: tuple[tuple[str, float, float, float, float], ...] = (
 #: they happened; the rest are `+N more`. Keeps an item under
 #: `daynotes.NOTE_ITEM_WORDS` (label + 3 x 4 words + 2).
 OBJECT_SPANS_SHOWN = 3
+#: BRIEF 420 (2): A BLIND GAP IS BRIDGED. 11-08's every object broke at 15:02
+#: and came back at 16:28: the room was dark and the stage saw nothing, so the
+#: spans described perception's absence and not the objects'. A gap between
+#: two spans of one object is no gap when, once the time the stage was blind
+#: is taken out of it, every piece left is under `OBJECT_SPAN_GAP_S`. The
+#: blind time is a `stage.blind` row's interval, or -- with no such row --
+#: an interval of at least `OBJECT_SPAN_GAP_S` in which the stage admitted
+#: and released nothing at all, with at least `STAGE_GAP_MIN_OBJECTS` objects
+#: leaving just before it (`_stage_gaps`: one object alone cannot tell its own
+#: absence from the camera's). A gap one object has alone, while others come
+#: and go, still splits.
+STAGE_GAP_MIN_OBJECTS = 2
+#: How far past the frame's end a `stage.blind` row may be stamped (its `at`
+#: is its end, the first sighting after) and still close a gap in the frame.
+STAGE_BLIND_READ_PAST_S = 3600.0
+#: The foot line names at most this many intervals, then `+N more`.
+OBJECT_AWAY_SHOWN = 3
 DAILY_DIGEST_STATE = "mind.daily_digest"
 
 
@@ -1458,22 +1492,11 @@ def nightly_daily_digest(store: StoreLike, digest: Any, target_date: _date, *,
     #: written by an older build is not read for another service day as it
     #: was written. Only a note that exists is rewritten.
     rerendered = rerender_prior_note(store, target_date, tz=tz)
-    sections = gather_corpus(store, target_date, tz=tz)
-    present = sections.get("present") or {}
-    rows: dict[str, Any] = {
-        "around": list(present.get("names") or ()),
-        "music": daynotes.as_set(f"{m.get('title')} — {m.get('artist')}"
-                                 for m in (sections.get("music") or ())),
-        #: BRIEF 411 (1): one line per reason, with its span.
-        "mood": _mood_lines(store, target_date, tz),
-        "news": _news_lines(store, day),
-        #: BRIEF 419: the objects in view on the robot's day, as spans.
-        "objects": _objects_seen(store, target_date, tz),
-        #: Task 20 A.3, BRIEF 411 (2): replies spoken against replies
-        #: attempted, per PERSON (was per session: `reachy:` on 11-07).
-        "speech": _speech_lines(store, target_date, tz),
-    }
+    rows = note_rows(store, target_date, tz)
     quiet = not any(rows.values())
+    log.info("becoming: the note for %s takes the robot's day (%s to %s): %s",
+             day, *(iso(t) for t in daynotes.note_day_bounds(target_date, tz)),
+             ", ".join(f"{k}={len(v)}" for k, v in rows.items()))
     payload = {"date": day, "rows": rows,
                "line": "A quiet day." if quiet else "", "quiet": quiet}
     write_state(store, DAILY_DIGEST_STATE, payload, writer=WRITER)
@@ -1493,6 +1516,95 @@ def nightly_daily_digest(store: StoreLike, digest: Any, target_date: _date, *,
             "counts": {k: len(v) for k, v in rows.items()},
             "note": note.get("path"), "note_error": note.get("error"),
             "note_rerendered": rerendered.get("path")}
+
+
+def note_rows(store: StoreLike, target_date: _date, tz: str = DEFAULT_TZ) -> dict[str, Any]:
+    """BRIEF 420 (1): every row of the note, each selected by the ROBOT'S day.
+
+    One day for the note: `daynotes.note_day_bounds` (04:00 to 04:00 local)
+    is the only day selection any row below makes, so a sighting, a reply, a
+    song or a mood nudge at 00:30 is in the previous day's note in every row
+    alike. The calendar `on_day` is not called from here (asserted by a
+    test). News is the briefing written FOR the night's date, which is the
+    robot's day already (`nightly.service_day`). `away` is the note's foot.
+    """
+    from . import daynotes
+    from . import music as music_engine
+
+    objects, away = _objects_day(store, target_date, tz)
+    rows: dict[str, Any] = {
+        "around": _note_around(store, target_date, tz),
+        "music": daynotes.as_set(music_engine.digest_row(
+            music_engine.played(store, target_date, tz=tz, limit=music_engine.LOG_KEEP))),
+        #: BRIEF 411 (1): one line per reason, with its span.
+        "mood": _mood_lines(store, target_date, tz),
+        "news": _news_lines(store, target_date.isoformat()),
+        #: BRIEF 419: the objects in view on the robot's day, as spans.
+        "objects": objects,
+        #: Task 20 A.3, BRIEF 411 (2): replies spoken against replies
+        #: attempted, per PERSON (was per session: `reachy:` on 11-07).
+        "speech": _speech_lines(store, target_date, tz),
+    }
+    if away:
+        rows[daynotes.NOTE_FOOT_ROW] = away
+    return rows
+
+
+def _note_around(store: StoreLike, target_date: _date, tz: str) -> list[str]:
+    """BRIEF 420: who was around on the robot's day, grounded, never inferred.
+
+    s4.2 §3a's union (`_corpus_present`), each source read by the note's day:
+    person entities whose `last_seen` is in it, the perception tail's `names`,
+    and the room's own `person.enter` / `person.leave` rows (the rows
+    `mind.people.seen_days` is written from; `seen_days` itself holds calendar
+    dates and is not read). A sighting's name is its `identity`, else its
+    roster key's record (`people.record_key_for`: the entities table, never
+    the key's suffix), spelled as the person entity spells it.
+    """
+    from . import daynotes
+    from . import people as _people
+
+    start, end = daynotes.note_day_bounds(target_date, tz)
+    names: list[str] = []
+    labels: dict[str, str] = {}
+
+    def add(name: Any) -> None:
+        text = str(name or "").strip()
+        if not text:
+            return
+        text = labels.get(slug(text)) or text
+        if slug(text) not in {slug(n) for n in names}:
+            names.append(text)
+
+    try:
+        for row in store.query("entities", where={"kind": "person"}, limit=200):
+            if row.get("label"):
+                labels.setdefault(slug(row.get("label")), str(row.get("label")).strip())
+            if daynotes.in_note_day(row.get("last_seen"), target_date, tz):
+                add(row.get("label") or row.get("key"))
+    except Exception:  # noqa: BLE001 - a reading never costs the digest
+        pass
+    for row in _perception_rows(store, target_date, tz,
+                                within=lambda v: daynotes.in_note_day(v, target_date, tz)):
+        for name in row.get("names") or ():
+            add(name)
+    resolved: dict[str, str | None] = {}
+    for event in PERSON_SIGHTING_EVENTS:
+        try:
+            sightings, _, _ = _object_rows(store, event, start, end)
+        except Exception:  # noqa: BLE001
+            log.warning("becoming: %s rows for %s could not be read", event, target_date,
+                        exc_info=True)
+            continue
+        for payload in sightings:
+            name = payload.get("identity")
+            if not name:
+                key = str(payload.get("key") or "")
+                if key not in resolved:
+                    resolved[key] = _people.record_key_for(store, key)
+                name = resolved[key]
+            add(name)
+    return sorted(names)
 
 
 def rerender_prior_note(store: StoreLike, target_date: _date, *,
@@ -1519,15 +1631,15 @@ def rerender_prior_note(store: StoreLike, target_date: _date, *,
             return {"skipped": "no earlier stored digest"}
         that_day = _date.fromisoformat(day)
         rows = dict(prior.get("rows") or {})
-        fresh = {
-            "speech": lambda: _speech_lines(store, that_day, tz),
-            "mood": lambda: _mood_lines(store, that_day, tz),
-        }
-        for key, derive in fresh.items():
-            if rows.get(key):
-                again = derive()
-                if again:
-                    rows[key] = again
+        #: BRIEF 420: EVERY ROW IS RE-DERIVED BY THE ROBOT'S DAY. The stored row
+        #: was written at about 01:45, before that day's 04:00, and -- before
+        #: 420 -- by the calendar day; the re-run reads the whole robot's day.
+        #: A source that no longer covers the day (it comes back empty while
+        #: the stored row is not) leaves the stored row as it was.
+        again = note_rows(store, that_day, tz)
+        for key in ("around", "music", "speech", "mood"):
+            if again.get(key) or not rows.get(key):
+                rows[key] = again.get(key) or []
         #: BRIEF 415: News and Objects are ALWAYS re-derived, even to empty.
         #: A stored News row from 411 is the briefing model's sentences ("Because
         #: you enjoy gaming, you ...") and a stored Objects row counted entity
@@ -1535,8 +1647,11 @@ def rerender_prior_note(store: StoreLike, target_date: _date, *,
         #: for that day (none on a pre-415 briefing row: the cache that held
         #: them is gone, so no row); Objects are that day's spans in view
         #: (BRIEF 419), from the enter and leave rows the ledger keeps.
-        rows["news"] = _news_lines(store, day)
-        rows["objects"] = _objects_seen(store, that_day, tz)
+        rows["news"] = again["news"]
+        rows["objects"] = again["objects"]
+        rows.pop(daynotes.NOTE_FOOT_ROW, None)
+        if again.get(daynotes.NOTE_FOOT_ROW):
+            rows[daynotes.NOTE_FOOT_ROW] = again[daynotes.NOTE_FOOT_ROW]
         return daynotes.rewrite_from_digest(store, prior, rows=rows)
     except Exception as exc:  # noqa: BLE001 - last night's note never costs tonight's
         log.warning("becoming: the prior note could not be re-rendered", exc_info=True)
@@ -1551,13 +1666,19 @@ def _mood_lines(store: StoreLike, target_date: _date, tz: str) -> list[str]:
     row was the last five nudges. Now it is the last `DIGEST_MOOD_REASONS`
     DISTINCT reasons (by their last occurrence), and a reason that recurred
     reads `the room's quiet now (from 14:00 to 19:00)`, local time.
+
+    BRIEF 420: the robot's day (`daynotes.in_note_day`), so 11-08's `from
+    01:52 to 22:40` -- a quiet that began in 11-07's night -- is two days' worth
+    no longer.
     """
+    from . import daynotes
+
     state = read_state(store, "mind.mood") or {}
     groups: dict[str, list[float]] = {}
     for row in state.get("recent_nudges") or []:
         if not isinstance(row, Mapping) or not row.get("reason"):
             continue
-        if not on_day(row.get("at"), target_date, tz=tz):
+        if not daynotes.in_note_day(row.get("at"), target_date, tz):
             continue
         reason = " ".join(str(truncate(row.get("reason"), 160)).split())
         at = epoch(row.get("at"))
@@ -1710,7 +1831,12 @@ def _speech_lines(store: StoreLike, target_date: _date, tz: str) -> list[str]:
     Nothing is written for a day with no voice turns, so a text-only day keeps
     the digest as quiet as it was before this row existed.
     """
-    counts = speech_counts_by_person(store, _turns_for(store, target_date, tz))
+    from . import daynotes
+
+    #: BRIEF 420: the robot's day, as every row of the note.
+    counts = speech_counts_by_person(
+        store, _turns_for(store, target_date, tz,
+                          bounds=daynotes.note_day_bounds(target_date, tz)))
     lines = []
     for person, c in sorted(counts.items(),
                             key=lambda kv: (kv[0] == UNATTRIBUTED, -kv[1]["attempted"], kv[0])):
@@ -1748,12 +1874,12 @@ def _news_lines(store: StoreLike, day: str | None = None) -> list[str]:
 
 
 def _object_day_frame(target_date: _date, tz: str) -> tuple[float, float]:
-    """BRIEF 419: the robot's day, `[04:00 target, 04:00 next)` local."""
-    from zoneinfo import ZoneInfo
+    """BRIEF 419: the robot's day, `[04:00 target, 04:00 next)` local.
 
-    start = _dt.datetime(target_date.year, target_date.month, target_date.day,
-                         tzinfo=ZoneInfo(tz)) + _dt.timedelta(hours=OBJECT_DAY_START_HOUR)
-    return start.timestamp(), (start + _dt.timedelta(days=1)).timestamp()
+    BRIEF 420: the note's one day selection, `daynotes.note_day_bounds`."""
+    from . import daynotes
+
+    return daynotes.note_day_bounds(target_date, tz)
 
 
 def _frame_hour(target_date: _date, hour: float, tz: str) -> float:
@@ -1766,8 +1892,9 @@ def _frame_hour(target_date: _date, hour: float, tz: str) -> float:
 
 
 def _object_rows(store: StoreLike, event: str, start: float,
-                 end: float) -> tuple[list[dict[str, Any]], int, bool]:
-    """One event's perception ledger payloads with `at` in `[start, end)`.
+                 end: float, *, source: str = "perception"
+                 ) -> tuple[list[dict[str, Any]], int, bool]:
+    """One event's ledger payloads (`source`, default perception) with `at` in `[start, end)`.
 
     Walked newest first through the `(source, event, id)` index, a page at a
     time, until a whole page is before `start` or `OBJECT_SIGHTING_SCAN` rows
@@ -1777,7 +1904,7 @@ def _object_rows(store: StoreLike, event: str, start: float,
     found: list[dict[str, Any]] = []
     scanned, cursor, capped = 0, None, False
     while True:
-        where: dict[str, Any] = {"source": "perception", "event": event}
+        where: dict[str, Any] = {"source": source, "event": event}
         if cursor is not None:
             where["id"] = {"<": cursor}
         page = store.query("ledger", where=where, order="id desc",
@@ -1845,16 +1972,62 @@ def _object_presences(enters: Sequence[Mapping[str, Any]],
     return out
 
 
-def _object_spans(presences: Sequence[_Track]) -> list[_Track]:
+_Interval = tuple[float, float]
+
+
+def _merge_intervals(intervals: Iterable[_Interval]) -> list[_Interval]:
+    out: list[list[float]] = []
+    for a, b in sorted(intervals):
+        if out and a <= out[-1][1]:
+            out[-1][1] = max(out[-1][1], b)
+        else:
+            out.append([a, b])
+    return [(a, b) for a, b in out]
+
+
+def _bridged_by(gap_start: float, gap_end: float,
+                blind: Sequence[_Interval]) -> list[_Interval]:
+    """BRIEF 420 (2): the blind intervals that close this gap, or `[]`.
+
+    With the blind time taken out of `[gap_start, gap_end]`, every piece left
+    must be under `OBJECT_SPAN_GAP_S`: the object was seen within 15 minutes
+    of the stage going blind and within 15 minutes of its coming back.
+    """
+    used = [(a, b) for a, b in blind if a < gap_end and b > gap_start]
+    if not used:
+        return []
+    cursor = gap_start
+    for a, b in used:
+        if max(a, gap_start) - cursor >= OBJECT_SPAN_GAP_S:
+            return []
+        cursor = max(cursor, min(b, gap_end))
+    if gap_end - cursor >= OBJECT_SPAN_GAP_S:
+        return []
+    return used
+
+
+def _object_spans(presences: Sequence[_Track], blind: Sequence[_Interval] = (), *,
+                  bridged: set[_Interval] | None = None) -> list[_Track]:
     """Presences joined into spans: a gap under `OBJECT_SPAN_GAP_S` closes.
 
     A span is open when its latest moment is an open presence's enter (the
     object came back and has not left); an open presence inside a span is
     only a moment of it.
+
+    BRIEF 420 (2): a longer gap closes too when `blind` (merged, sorted
+    intervals in which the stage saw nothing) accounts for it
+    (`_bridged_by`); the intervals that closed one are added to `bridged`.
     """
     spans: list[list[Any]] = []
     for start, end, is_open in sorted(presences):
-        if spans and start - spans[-1][1] < OBJECT_SPAN_GAP_S:
+        closes = bool(spans) and start - spans[-1][1] < OBJECT_SPAN_GAP_S
+        if spans and not closes and blind:
+            used = _bridged_by(spans[-1][1], start, blind)
+            if used:
+                closes = True
+                if bridged is not None:
+                    bridged.update(used)
+        if closes:
             span = spans[-1]
             if end > span[1] or (end == span[1] and is_open):
                 span[1], span[2] = end, is_open
@@ -1884,8 +2057,77 @@ def _span_words(span: _Track, target_date: _date, tz: str) -> str:
     return f"from {hhmm(start)} to {hhmm(end)}"
 
 
+def _blind_rows(store: StoreLike, start: float, end: float) -> list[_Interval]:
+    """BRIEF 420 (2): the `stage.blind` rows' intervals that touch `[start, end)`.
+
+    None before brief 414 lands, and that is the ordinary case: `[]`.
+    """
+    rows, _, _ = _object_rows(store, STAGE_BLIND_EVENT, start, end + STAGE_BLIND_READ_PAST_S)
+    out: list[_Interval] = []
+    for row in rows:
+        if str(row.get("stage") or "objects") != "objects":
+            continue
+        a, b = epoch(row.get("start")), epoch(row.get("end"))
+        if a is None or b is None or b <= a or b <= start or a >= end:
+            continue
+        out.append((a, b))
+    return out
+
+
+def _stage_gaps(presences: Mapping[str, Sequence[_Track]]) -> list[_Interval]:
+    """BRIEF 420 (2): with no `stage.blind` row, the gaps EVERY object shared.
+
+    The stage's own events are its tracks' enters and (first) leaves, every
+    label together; an interval of at least `OBJECT_SPAN_GAP_S` between two of
+    them, with at least `STAGE_GAP_MIN_OBJECTS` labels leaving within
+    `OBJECT_SPAN_GAP_S` before it, is an interval the stage saw nothing in:
+    the camera went away from several objects at once and nothing arrived or
+    left until it came back. A track held across the gap (a key the stage
+    kept without seeing it: 11-08's shelf, 14:50 to 18:18, through the
+    15:02 to 16:28 darkness) is not a sighting and does not break it. A gap
+    one object has alone has one label leaving before it and never qualifies.
+    """
+    events: list[float] = []
+    ends: list[tuple[float, str]] = []
+    for label, tracks in presences.items():
+        for s, e, is_open in tracks:
+            events.append(s)
+            if not is_open:
+                events.append(e)
+                ends.append((e, label))
+    events.sort()
+    out: list[_Interval] = []
+    for gap_start, gap_end in zip(events, events[1:], strict=False):
+        if gap_end - gap_start < OBJECT_SPAN_GAP_S:
+            continue
+        before = {label for e, label in ends if gap_start - OBJECT_SPAN_GAP_S <= e <= gap_start}
+        if len(before) >= STAGE_GAP_MIN_OBJECTS:
+            out.append((gap_start, gap_end))
+    return out
+
+
+def _away_words(intervals: Iterable[_Interval], tz: str) -> list[str]:
+    """BRIEF 420 (2): the foot's intervals, `15:02 to 16:28`, at most `OBJECT_AWAY_SHOWN`."""
+    zone = _tz(tz)
+
+    def hhmm(at: float) -> str:
+        return _dt.datetime.fromtimestamp(at, zone).strftime("%H:%M")
+
+    merged = _merge_intervals(intervals)
+    told = [f"{hhmm(a)} to {hhmm(b)}" for a, b in merged[:OBJECT_AWAY_SHOWN]]
+    if len(merged) > OBJECT_AWAY_SHOWN:
+        told.append(f"+{len(merged) - OBJECT_AWAY_SHOWN} more")
+    return told
+
+
 def _objects_seen(store: StoreLike, target_date: _date, tz: str = DEFAULT_TZ, *,
                   now: float | None = None) -> list[str]:
+    """The Objects row alone (`_objects_day`, without its foot)."""
+    return _objects_day(store, target_date, tz, now=now)[0]
+
+
+def _objects_day(store: StoreLike, target_date: _date, tz: str = DEFAULT_TZ, *,
+                 now: float | None = None) -> tuple[list[str], list[str]]:
     """s20's "Objects in view", BRIEF 419: WHEN each object was in view.
 
     411 listed the newest object entity rows; 415 counted the day's
@@ -1899,6 +2141,11 @@ def _objects_seen(store: StoreLike, target_date: _date, tz: str = DEFAULT_TZ, *,
     to `now` or the frame's end, whichever is first), ties by first seen; the
     top `DIGEST_OBJECTS`. An object with entity rows and no enter in the frame
     is absent. Never raises.
+
+    BRIEF 420 (2): a gap the stage was blind for does not split a span
+    (`_object_spans`' `blind`: the `stage.blind` rows, else `_stage_gaps`),
+    and the intervals that closed one come back as the note's foot, `(camera
+    away 15:02 to 16:28)`. Returns `(rows, away)`.
     """
     start, end = _object_day_frame(target_date, tz)
     stop = min(end, time.time() if now is None else float(now))
@@ -1913,9 +2160,18 @@ def _objects_seen(store: StoreLike, target_date: _date, tz: str = DEFAULT_TZ, *,
         log.warning("becoming: object sightings for %s could not be read", target_date,
                     exc_info=True)
     presences = _object_presences(enters, leaves)
+    blind_rows: list[_Interval] = []
+    try:
+        blind_rows = _blind_rows(store, start, end)
+    except Exception:  # noqa: BLE001 - a reading never costs the digest
+        log.warning("becoming: stage.blind rows for %s could not be read", target_date,
+                    exc_info=True)
+    inferred = [] if blind_rows else _stage_gaps(presences)
+    blind = _merge_intervals(blind_rows or inferred)
+    bridged: set[_Interval] = set()
     ranked: list[tuple[float, float, str, list[_Track]]] = []
     for label, tracks in presences.items():
-        spans = _object_spans(tracks)
+        spans = _object_spans(tracks, blind, bridged=bridged)
         held = sum((max(e, stop) if o else e) - s for s, e, o in spans)
         ranked.append((-held, spans[0][0], label, spans))
     ranked.sort()
@@ -1926,11 +2182,15 @@ def _objects_seen(store: StoreLike, target_date: _date, tz: str = DEFAULT_TZ, *,
         if len(spans) > len(shown):
             told.append(f"+{len(spans) - len(shown)} more")
         rows.append(f"{label} ({', '.join(told)})")
+    away = _away_words(bridged, tz)
     log.info("becoming: objects for %s: %d label(s), %d span(s) from %d enter(s) and "
              "%d leave(s), %d row(s) scanned%s", target_date.isoformat(), len(presences),
              sum(len(r[3]) for r in ranked), len(enters), len(leaves), scanned,
              " (capped)" if capped else "")
-    return rows
+    log.info("becoming: blind gaps for %s: %d stage.blind row(s), %d inferred, %d bridged "
+             "(camera away %s)", target_date.isoformat(), len(blind_rows), len(inferred),
+             len(bridged), ", ".join(away) or "none")
+    return rows, away
 
 
 def opinions_load(store: StoreLike) -> dict[str, Any]:
