@@ -1125,8 +1125,17 @@ nightly.target_date_for (the robot's day), with a frozen-clock test at 00:45, 03
 14:00 local seen to fail on the old helper; commit fuse: 8fe7f8dd on w414, 414's own commit
 unchanged. PRODUCTION IS RIGHT: the nightly passes target_date_for, yesterday before 04:00. The 3
 clock-shift perception reds are 3 of pytest_clock_shift.py's 5 known artefacts, identical on
-origin. Engine-free phase #2 09:22:02Z, due 11:35:59Z, then the window. Next: 414's receipt, the
-deletions (159, 160), then 424.
+origin. Engine-free phase #2 09:22:02Z, due 11:35:59Z, then the window.
+LANDED (2026-11-10 11:31Z) 414: 8fe7f8dd (tree 12b2dcd7; FULL in two phases: engine-free 09:22-11:12Z green,
+window green with Tier A down 11:13:39-11:25:09Z, ceiling 194 s, guard 1352 s), published
+11:26:11Z; boot clean, prefix 18068->19200, 23 tools, uncached 17, anon_suppressed 0. One face,
+one key: no anon minted while persons in frame <= identified names (600 s linger); rehydrated keys
+below the forget threshold write no object.leave; stage.blind rows per gap >=300 s with reason.
+The four ids 6db657, 4ab6b6, c3ab35, 52a12b are still to tombstone (asked of gx10-2 before 424).
+DELETIONS (159, 160) done after the window, asserts green, 148.72 GB freed, / now 319G free:
+container 4bacf1e8044d gemma4-a4b, image a0dfdeea1d42 (vllm v0.33.0), hub/blobs 102.25 GB,
+hub/models--nvidia--Qwen3.8-Flash-Next-FP4-Local, bench-archive/395/hf 19.69 GB and
+395/templates; the live engine and checkpoint untouched. Next: 424 (his ask), then 418.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1543,7 +1552,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 414's re-receipt (BUILT, engine-free phase running) -> 424 (the Unsloth GGUF screen) -> 418 (the R2T2 screen) -> 399 (the engine's name from the pin; now also a persistent memwatch unit) -> 398 (an inner directive is never spoken) -> 401 (the registry prints its inventory) -> 417 (the boot renders no empty conversation) -> 422 (episodic and the corpus take the robot's day) -> 423 (a fixed line when the engine is down) -> 425 (no re-phase on a docs-only commit) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 424 (the Unsloth GGUF screen; BUILDING) -> 418 (the R2T2 screen) -> 399 (the engine's name from the pin; now also a persistent memwatch unit) -> 398 (an inner directive is never spoken) -> 401 (the registry prints its inventory) -> 417 (the boot renders no empty conversation) -> 422 (episodic and the corpus take the robot's day) -> 423 (a fixed line when the engine is down) -> 425 (no re-phase on a docs-only commit) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1571,15 +1580,10 @@ RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In 
 4. 399, after 418: the engine's name comes from the pin (window_receipt.sh, four_gates.sh,
    quiet_gate.py, tier-a-restore.sh and the memwatch unit hard-code qwen38-flash; right by luck
    while Qwen is live, wrong at the next swap); a persistent memwatch unit (416's edge).
-1a. 424, after 414 (a MEASUREMENT on gx10-1, the live engine stopped for it, decision 157): the
+1. 424 (BUILDING; a MEASUREMENT on gx10-1, the live engine stopped for it, decision 157): the
    Unsloth Dynamic 3.1 GGUFs of Qwen3.8-Flash-Next under llama.cpp, three arms (UD-Q4_K_XL as
    shipped; UD-IQ4_XS + Q8_0 engram; UD-IQ4_XS + BF16 engram mmap'd from NVMe): load, prefill on
    the 19200 seal, tokens/s, memory, his past turns re-run for looping; outputs saved for him.
-1b. 414 (BUILT at b657cf2e on gx10-2, green there; HELD for its FULL receipt until 421 lands and
-   the window runs in the night slot 09:30-15:00Z; perception, FULL receipt with the engine stopped,
-   put Qwen live; the receipt scripts' qwen38-flash is right): no new anon id for an identified
-   face (the same source as 402's ten tombstones; new ids 6db657, 4ab6b6, c3ab35, 52a12b minted
-   for Ryan this morning).
 6. 398, after 414: an inner directive is never spoken (turn 19566 said "Ryan's back at the
    desk and I'm not meant to greet...", the presence directive of 19564 read aloud).
 7. 401, after 398: the registry prints its own inventory into docs/rules/tools.md, which is now
