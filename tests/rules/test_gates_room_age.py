@@ -139,12 +139,28 @@ def write_room(store, payload: dict[str, Any]) -> None:
     store.set("state", ROOM_STATE_KEY, {"json": payload}, writer=room_mod.WRITER)
 
 
-#: 60 s old: SIX missed heartbeats, well past `ROOM_MAX_AGE_S` (10.07 s) and
-#: well INSIDE every other window this row is read against -- the presence
-#: gate's 60 s, the floor gate's 90 s, the name-ask's 120 s fold bound. That
-#: gap is the whole defect, so the fixture sits in it rather than at some age
-#: no window disagrees about.
-STALE_AGE_S = 60.0
+#: 61 s old: SIX missed heartbeats, well past `ROOM_MAX_AGE_S` (10.07 s), just
+#: past the presence gate's 60 s, and well INSIDE the floor gate's 90 s and the
+#: name-ask's 120 s fold bound. That gap is the whole defect, so the fixture
+#: sits in it rather than at some age no window disagrees about.
+#:
+#: NOT 60.0, which sat ON the presence gate's boundary (`age <= fresh_s` is
+#: fresh): perception's `_iso` rounds the wall to the microsecond and then
+#: truncates to the millisecond, so a stamp of `NOW - 60.0` parses back up to
+#: half a microsecond LATE whenever NOW's sub-millisecond digits are >= 999.5
+#: us (and exactly 60.0 when they are zero), the age reads <= 60 s and the gate
+#: says "present". It failed once in a full `make test` on gx10-2 for exactly
+#: that; `test_the_stale_fixture_is_not_on_the_ts_quantum` pins the NOW. One
+#: whole second clears the 1 ms quantum by three orders and keeps the
+#: refusal's `f"{age:.0f}s old"` an integer that names this constant.
+STALE_AGE_S = 61.0
+
+#: A NOW that put a `NOW - 60.0` stamp on the fresh side of the 60 s gate:
+#: sub-ms digits 999.6 us round up to the next millisecond in `_iso`.
+FUSE_NOW = 1793000000.1239996
+
+#: The contract's `ts` resolution: "UTC ISO 8601 with milliseconds".
+TS_QUANTUM_S = 0.001
 
 
 # ======================================================================
@@ -191,7 +207,11 @@ def test_the_bound_is_tighter_than_every_window_this_row_is_read_against():
     assert gates.VOICE_PRESENCE_FRESH_S < gates.FLOOR_N_PRESENT_FRESH_S
     assert gates.FLOOR_N_PRESENT_FRESH_S < presence.CONFIRM_MAX_FRAME_AGE_S
     assert STALE_AGE_S > gates.ROOM_MAX_AGE_S
-    assert STALE_AGE_S <= gates.VOICE_PRESENCE_FRESH_S
+    #: strictly past the presence window, by more than the `ts` quantum
+    #: (1 ms), and strictly inside the floor gate's: the gap the row sits in
+    assert STALE_AGE_S - TS_QUANTUM_S > gates.VOICE_PRESENCE_FRESH_S
+    assert STALE_AGE_S + TS_QUANTUM_S < gates.FLOOR_N_PRESENT_FRESH_S
+    assert STALE_AGE_S + TS_QUANTUM_S < presence.CONFIRM_MAX_FRAME_AGE_S
 
 
 # ======================================================================
@@ -335,7 +355,7 @@ async def test_the_wake_drain_calls_the_one_reader_and_not_a_sibling(store,
 def test_a_stale_row_at_each_consumer(store):
     """EVERY CONSUMER'S STATED READING OF A STALE ROW, ASSERTED PER CONSUMER.
 
-    FAILS IF: any consumer's reading of a 60 s-old row changes -- the two
+    FAILS IF: any consumer's reading of a 61 s-old row changes -- the two
     deliberate fail-opens being WIDENED or TIGHTENED is a red here, which is
     the point: step 4(b) must not have moved them, and a later task must not
     move them by accident.
@@ -385,7 +405,44 @@ def test_a_stale_row_at_each_consumer(store):
     verdict = presence.name_ask_allowed(read, pid=PID, now_wall=NOW)
     assert verdict.allow is False
     assert verdict.why.startswith("room row ")
-    assert "60s old" in verdict.why
+    assert f"{STALE_AGE_S:.0f}s old" in verdict.why
+
+
+def test_the_stale_fixture_is_not_on_the_ts_quantum():
+    """FAILS IF: the stale fixture moves back onto the presence gate's 60 s
+    boundary, where its verdict depends on NOW's sub-millisecond digits.
+
+    `FUSE_NOW` is a NOW that did it: at 60.0 the stamp's millisecond rounding
+    lands the age a hair UNDER 60 s and the gate reads the row fresh. The first
+    assertion shows the boundary really is a fuse at that NOW (so this test is
+    about a reachable state); the rest are the per-consumer readings at
+    `STALE_AGE_S`, and must hold there as at any NOW.
+    """
+    on_edge = room_payload(wall=FUSE_NOW - gates.VOICE_PRESENCE_FRESH_S)
+    edge_age = gates.room_age(on_edge, FUSE_NOW,
+                              max_age_s=gates.VOICE_PRESENCE_FRESH_S)
+    assert edge_age.age_s < gates.VOICE_PRESENCE_FRESH_S and edge_age.fresh
+    assert gates.presence_decision(
+        on_edge, FUSE_NOW, fresh_s=gates.VOICE_PRESENCE_FRESH_S) == (True, "present")
+
+    payload = room_payload(wall=FUSE_NOW - STALE_AGE_S, ryan_in_view=True)
+    assert gates.presence_decision(
+        payload, FUSE_NOW, fresh_s=gates.VOICE_PRESENCE_FRESH_S) == (
+        True, "daemon-stale")
+    assert gates.room_age(payload, FUSE_NOW,
+                          max_age_s=gates.FLOOR_N_PRESENT_FRESH_S).fresh is True
+    assert gates.n_present_from(
+        payload, FUSE_NOW, fresh_s=gates.FLOOR_N_PRESENT_FRESH_S) == 2
+    verdict = presence.name_ask_allowed(payload, pid=PID, now_wall=FUSE_NOW)
+    assert verdict.why == f"room row {STALE_AGE_S:.0f}s old"
+
+    # and at every sub-millisecond phase of NOW, not only the pinned one: the
+    # stamp is written by perception's own `_iso`, the writer of the live row
+    for us in range(1000):
+        now = FUSE_NOW - 0.0009996 + us * 1e-6
+        row = {"ts": room_mod._iso(now - STALE_AGE_S)}
+        age = gates.room_age(row, now, max_age_s=gates.VOICE_PRESENCE_FRESH_S)
+        assert age.fresh is False, (now, row)
 
 
 def test_a_stale_rows_name_ask_refusal_is_numbers_and_fixed_phrases_only():
