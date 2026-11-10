@@ -1104,7 +1104,13 @@ leftovers": the Gemma container, image and checkpoint go after 414's window; blo
 BLOBS READ (2026-11-10 07:16Z): hub/blobs is the nvidia FP4-Local checkpoint of 10-15 (bench 194), unused by the
 live engine. DECISION 160: "clear the blobs then": it goes with the Gemma leftovers after 414's
 window, about 121 GB freed in all; 424 then runs both arms. 421 LANDED 16899adc at 07:12:53Z,
-published 07:13:08Z (DONE pending). Next: 414's receipt, the deletions, then 424.
+published 07:13:08Z (DONE 2026-11-10 07:25Z): FULL in two phases, engine-free 05:03:28-06:59:32Z green with Tier A serving, window
+07:00:06-07:12:06Z green (ceiling 186 s, guard 1344 s), Tier A down 07:00:10-07:12:04Z, about 12
+min against 99 on 11-09. Boot 0/0, prefix 17829->19200, 23 tools, uncached 17. Findings to brief
+425: a spent engine-free done ref is held to its ceiling and never released (freed by hand with
+--release-window); a docs-only origin commit forces a re-phase. 414's engine-free phase runs
+07:18:08Z to about 09:32Z, then its window; the push freeze holds. Next: 414's receipt, the
+deletions (159, 160), then 424.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1521,7 +1527,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 421 (the FULL receipt fits its window; BUILDING) -> 414's re-receipt (built, held) -> 424 (the Unsloth GGUF screen) -> 418 (the R2T2 screen) -> 399 (the engine's name from the pin; now also a persistent memwatch unit) -> 398 (an inner directive is never spoken) -> 401 (the registry prints its inventory) -> 417 (the boot renders no empty conversation) -> 422 (episodic and the corpus take the robot's day) -> 423 (a fixed line when the engine is down) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 414's re-receipt (BUILT, engine-free phase running) -> 424 (the Unsloth GGUF screen) -> 418 (the R2T2 screen) -> 399 (the engine's name from the pin; now also a persistent memwatch unit) -> 398 (an inner directive is never spoken) -> 401 (the registry prints its inventory) -> 417 (the boot renders no empty conversation) -> 422 (episodic and the corpus take the robot's day) -> 423 (a fixed line when the engine is down) -> 425 (no re-phase on a docs-only commit) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1558,12 +1564,6 @@ RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In 
    put Qwen live; the receipt scripts' qwen38-flash is right): no new anon id for an identified
    face (the same source as 402's ten tombstones; new ids 6db657, 4ab6b6, c3ab35, 52a12b minted
    for Ryan this morning).
-1. 421 (BUILT 8606c14c+e62e469a on w421; its FULL receipt RUNS NOW, hours refusal removed first;
-   then 414's two phases): the FULL receipt fits its window
-   (414's receipt: the d9d10 record lacks the live container's log options, two tests red on every
-   FULL; the gates run 107 min against a 90 min guard and a 6407 s ceiling, so the guard restarted
-   the engine under the running gates; the engine-free gates move before the stop; the guard is
-   derived, never typed; NO hour window, decision 157).
 6. 398, after 414: an inner directive is never spoken (turn 19566 said "Ryan's back at the
    desk and I'm not meant to greet...", the presence directive of 19564 read aloud).
 7. 401, after 398: the registry prints its own inventory into docs/rules/tools.md, which is now
@@ -1576,6 +1576,9 @@ RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In 
    (420's finding: the note now selects 04:00-04:00 but episodic and the corpus still use the
    calendar day, so a 00:30 moment is in one day's note and another day's episode).
 10. 423, after 422 (small): one fixed spoken line when Tier A is unreachable (decision 156).
+11. 425, after 423 (small, tools): a docs-only origin commit does not force a re-phase (the window
+   phase compares the tree with docs/ excluded, or the engine-free receipt records a code-tree hash);
+   a spent engine-free done ref is released by the window phase itself (421's two findings).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
 3. if Ryan says the opening word's shade reads wrong, the name opening the conversation
