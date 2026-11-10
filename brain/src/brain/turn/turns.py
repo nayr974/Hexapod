@@ -190,6 +190,12 @@ class Turn:
     #: setters above are each one keyword away from doing so and which of
     #: them may is the launching session's call, not this agent's.
     system_context_ours: bool = False
+    #: BRIEF 398: the INSTRUCTION texts this turn's builder wrote -- what the
+    #: model is told to do or not do, never the content it is asked to voice
+    #: (a delivered impulse, a want's note). The deliverer refuses a reply
+    #: that restates one (`directive_echo.restates`) and its one retry has
+    #: them removed. Empty on every turn a person makes.
+    directives: tuple[str, ...] = ()
 
     @property
     def priority(self) -> int:
@@ -448,6 +454,13 @@ class Run:
     echo_judged_by: str | None = None
     echo_post_tool_chars: int = 0
     echo_suppressed_clauses: int = 0
+    #: BRIEF 398: the deliverer's verdict on this attempt's held reply
+    #: (`directive_echo.Refusal`, None when it may be spoken), the refused
+    #: reply itself (for the row, never the wire), and which attempt this is:
+    #: 1 for the reply, 2 for the one retry with the directive removed.
+    directive_refusal: Any = None
+    directive_refused_text: str = ""
+    directive_attempt: int = 1
 
     @property
     def priority(self) -> int:

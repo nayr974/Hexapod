@@ -273,8 +273,11 @@ SOCIAL_MARKER = "[spoke first, unprompted]"
 #: it is a note the robot made to itself about the room. So it carries NO
 #: speaker label at all, and says in the robot's own voice that it is a note.
 #: The row's own text is kept (task 163's reason stands).
+#:
+#: BRIEF 398 (1) goes one step further: the note is not in the history at all
+#: (`SessionHistory._entry`), and 383's "(my own note, not speech: ...)"
+#: wrapper went with it.
 PRESENCE_SOURCE = "presence"
-PRESENCE_NOTE = "(my own note, not speech: {text})"
 
 #: `compaction.py:_who` returns the robot's own name for an assistant row.
 #: A knob (`BRAIN_HISTORY_ROBOT_LABEL`) because this brain's persona files are
@@ -1375,12 +1378,15 @@ class SessionHistory:
             body = text or SILENT_MARKER
             label = self.robot_label
         elif row.get("source") == PRESENCE_SOURCE:
-            #: BRIEF 383: a note, not a line of speech -- no label, his or the
-            #: robot's. `label` is empty so nothing downstream can quote it.
-            if not text:
-                return None
-            body = PRESENCE_NOTE.format(text=_clip(text, self.turn_chars))
-            label = ""
+            #: BRIEF 398 (1), on 383's note: A NOTE IS NOT A LINE OF THE
+            #: CONVERSATION AT ALL. 383 rendered it unlabelled, "(my own note,
+            #: not speech: ...)" -- still a line of the transcript, which the
+            #: model may answer or quote. The wake reaches the model where an
+            #: instruction goes, in its own turn's system position
+            #: (`engine.note_in_instruction_position`), and the history
+            #: carries the reply it led to and nothing of the note. The
+            #: `turns` row is untouched.
+            return None
         elif row.get("source") in ROBOT_ROW_MARKERS:
             #: TASK 137 E2, widened to all four robot paths by task 163: the
             #: robot's own impulse, under the ROBOT's label and with a short

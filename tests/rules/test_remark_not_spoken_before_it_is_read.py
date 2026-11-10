@@ -438,7 +438,17 @@ async def test_reverse_apply_the_deliberation_IS_spoken_before_the_terminal(stor
     gateway = _WatchedGateway(clauses, sink)
     engine = _engine(store, gateway, sink, remark=False)
 
-    await _drive_remark(engine)
+    #: BRIEF 398 holds a remark that carries a directive to its terminal by
+    #: its own route (`RunEngine._directive_guarded`), whatever `remark_silence`
+    #: is. The pre-219 engine had no such route either, so the turn goes in
+    #: WITHOUT its directives: that is the engine this arm reproduces.
+    import dataclasses
+
+    run_id, _admission = await engine.submit(dataclasses.replace(
+        submit_mod.remark_turn(session_id=SESSION, agenda_id="loom:-:x",
+                               system_context=l4.WORDS_FRAME), directives=()))
+    await engine.settle()
+    assert run_id
 
     assert sink.spoken() == _DELIBERATION, (
         "the pre-219 path must speak the whole deliberation; it does, live")

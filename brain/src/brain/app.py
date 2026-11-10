@@ -149,6 +149,7 @@ from .speaking_state import writer as speaking_writer
 from .speech_onset import writer as onset_writer
 from .tools import DEFAULT_TOOL_TIMEOUT_S, ToolRegistry
 from .tools.memory import recall_budgets as _recall_budgets
+from .turn.directive_echo import COUNTS as DIRECTIVE_COUNTS
 from .turn.echo import DEFAULT_HOLD_MS as ECHO_GUARD_HOLD_MS
 from .turn.echo import DEFAULT_SIMILARITY as ECHO_GUARD_SIMILARITY
 from .turn.engine import DEFAULT_THINKING, DEFAULT_THINKING_BUDGET, MAX_TOOL_ITERATIONS
@@ -7742,6 +7743,12 @@ class Brain:
                 # nothing goes to the ledger. NESTED keys, so no
                 # `HEALTH_WRITES` entry.
                 **BRACKET_COUNTS.snapshot(),
+                # BRIEF 398: spoken robot replies the deliverer refused for
+                # restating a directive (`speech.refused_directive` rows), and
+                # how many of those it retried once with the directive
+                # removed. Process counters, zero until it happens. NESTED
+                # keys, so no `HEALTH_WRITES` entry.
+                **DIRECTIVE_COUNTS.snapshot(),
             },
         }
 

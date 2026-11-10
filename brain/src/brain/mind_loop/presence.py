@@ -909,6 +909,14 @@ def turn_for(wake: Wake, *, session_id: str) -> Any:
         trigger=TRIGGER,
         via=None,
         system_context=wake.directive or None,
+        #: BRIEF 398: the ARRIVAL wake's directive is OURS and an instruction;
+        #: a reply that restates it is refused before it is spoken. NOT the
+        #: dwell wake's: that one tells the robot what to explain ("your camera
+        #: has not learned their face ... say you have done it"), so a reply in
+        #: its words is the reply it asks for, and a retry without it would
+        #: lose the `enrol_face` it exists to get.
+        directives=((wake.directive,)
+                    if wake.directive and wake.kind.startswith("arrival:") else ()),
         # The wake's own ledger id, so a turn can be traced back to the row that
         # asked for it and a re-submission of the same row is recognisable.
         client_msg_id=f"presence:{wake.row_id}",

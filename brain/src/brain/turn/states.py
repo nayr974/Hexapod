@@ -137,6 +137,29 @@ ROBOT_TURN_SOURCES = {
     IV_PROPOSAL_DELIVER_TRIGGER: "iv_proposal_deliver",
 }
 
+#: BRIEF 398: the inner life's pass trigger (`mind_loop/inner_life.SOURCE`),
+#: spelled here for the reason the block above gives and held equal by
+#: `test_398_an_inner_directive_is_never_spoken.py`. It writes a NULL-source
+#: row (the fifth internal path above) whose text is the pass's directive.
+INNER_LIFE_TRIGGER = "inner_life"
+
+#: **BRIEF 398: A TURN WHOSE TEXT IS THE BRAIN'S OWN NOTE, NOT A LINE OF THE
+#: CONVERSATION.** The four robot paths and the inner life's pass. Their text
+#: is an instruction or a note to the model (the presence wake, the remark's
+#: "nothing was said to you", the impulse marker, the pass's observation), so
+#: `RunEngine._messages_for` renders it in the SYSTEM position, in the
+#: `system_context` section, and the user line of such a request is empty --
+#: the model is never handed it as something it may answer or quote.
+NOTE_TRIGGERS: tuple[str, ...] = (*ROBOT_TURN_SOURCES, INNER_LIFE_TRIGGER)
+
+#: BRIEF 398: the robot-own turns whose reply is SPOKEN on the person's
+#: session, and therefore the ones the deliverer reads before the speaker
+#: hears a byte (`RunEngine._directive_guarded`). `iv_proposal` and the inner
+#: life run read-only on `reachy-iv` and are never spoken; a person's own turn
+#: is never held for this (its first audible clause is invariant 8's).
+SPOKEN_ROBOT_TRIGGERS: tuple[str, ...] = (
+    PRESENCE_TRIGGER, SOCIAL_TRIGGER, IV_PROPOSAL_DELIVER_TRIGGER)
+
 #: **TASK 171 STEP 1: THE WAKE SET IS DATA, AND THE PARTITION HAS NO
 #: REMAINDER.** Ryan, 2026-10-14 08:1xZ (RYAN-DECISIONS 67): "While asleep, it
 #: shouldn't wake up to act, besides when a new person is detected or if woken

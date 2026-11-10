@@ -1115,6 +1115,9 @@ def deliver_turn(picked: dict[str, Any], *, session_id: str = "reachy") -> Any:
         trigger=DELIVER_TRIGGER,
         via=None,
         system_context=f"{picked['block']}\n\n{picked['directive']}",
+        #: BRIEF 398: the marker and the shape directive are instructions; the
+        #: block is the impulse, which is the thing TO say, and is not one.
+        directives=(DELIVER_TEXT, str(picked.get("directive") or "")),
         # Task 20 Part B.5: `pick` carries the proposer's run id as `run`, and
         # this is the one place it is known at the moment the delivering turn is
         # built. Without it the writeback drain can never say "this turn spoke

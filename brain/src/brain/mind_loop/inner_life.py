@@ -1284,6 +1284,17 @@ def _surprise_stamp(surprise: Surprise | None) -> str:
     return f"{surprise.event}@{surprise.ts:.3f}"
 
 
+#: BRIEF 398: the arrival pass's instruction, the words turn 19566 read back
+#: aloud ("I'm not meant to greet..."). Named so the pass's turn can carry it
+#: as a DIRECTIVE (`Turn.directives`) and the deliverer can refuse a spoken
+#: reply that restates it, on any session, for `directive_echo.RECENT_S`.
+ARRIVAL_DIRECTIVE = "Greeting them is not this thought's to do."
+#: Every fixed instruction sentence a trigger's observation may carry. Only
+#: these become directives: the rest of an observation is what the robot
+#: noticed (a scene's own words), which a reaction may rightly restate.
+OBSERVATION_DIRECTIVES: tuple[str, ...] = (ARRIVAL_DIRECTIVE,)
+
+
 def choose_trigger(r: Readings, cursor: dict[str, Any], *, now: float) -> Trigger | None:
     """Which trigger is due, or None. PURE.
 
@@ -1319,8 +1330,8 @@ def choose_trigger(r: Readings, cursor: dict[str, Any], *, now: float) -> Trigge
         return Trigger(
             TRIGGER_ARRIVAL,
             f"{who} arrived",
-            f"{who[:1].upper()}{who[1:]} just came into the room. Greeting "
-            "them is not this thought's to do. Think about what you notice, "
+            f"{who[:1].upper()}{who[1:]} just came into the room. "
+            f"{ARRIVAL_DIRECTIVE} Think about what you notice, "
             "and whether any of it is worth returning to later.",
             #: BRIEF 413 (2): the wake's kind rides the trigger so the pass
             #: that is admitted can record which key produced a turn.
@@ -3269,6 +3280,8 @@ class InnerLife:
                 readings=readings, eyes=eyes),
             read_only=True,
             wire_priority=AMBIENT_PRIORITY,
+            directives=tuple(d for d in OBSERVATION_DIRECTIVES
+                             if d in (trigger.observation or "")),
         )
 
     def _frame_for(self, trigger: Trigger, *, research: bool = False,

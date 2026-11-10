@@ -230,11 +230,10 @@ def test_a_presence_row_is_not_under_Reachy():
     entry = region._entry(3, "r3", "user", {
         "role": "user", "source": "presence", "text": "Ryan just arrived",
         "speaker": None})
-    assert entry is not None
-    assert not entry.line.startswith("Reachy:"), entry.line
-    assert not entry.line.startswith(f"{history_mod.USER_LABEL}:"), entry.line
-    assert "Ryan just arrived" in entry.line
-    assert "note" in entry.line, "it says what it is"
+    #: BRIEF 398 goes further than 383's unlabelled note: the row renders no
+    #: line at all -- under Reachy, under the user, or as a note -- and the
+    #: wake reaches the model in its own turn's system position instead.
+    assert entry is None, entry
 
 
 # ==========================================================================

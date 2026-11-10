@@ -116,9 +116,9 @@ from ..row_keys import (
 from ..tools import ToolContext, error_result, parse_arguments
 from ..tools import enrolment as _enrolment
 from . import binder as _binder
+from . import directive_echo, why
 from . import enrolment_wake as _enrolment_wake
 from . import rows as turn_rows
-from . import why
 from .clock import Clock, LoopClock
 from .committed import COMMITS, KEY_UNMATCHED
 from .committed import MAX_AGE_S as COMMITS_MAX_AGE_S
@@ -131,6 +131,7 @@ from .echo import (
     EchoGuard,
 )
 from .gate import AdmitEveryTurn, Gate, GateDecision, mark_queued
+from .gates import RemarkHold, contains_sentinel
 from .heard import HEARD
 from .pacing import (
     HOLD_RELEASE_AUDIO,
@@ -143,7 +144,14 @@ from .pacing import (
 )
 from .played import PLAYED
 from .sampling import TurnSampling
-from .states import ROBOT_TURN_SOURCES, SOCIAL_TRIGGER, Admission, RunState
+from .states import (
+    NOTE_TRIGGERS,
+    ROBOT_TURN_SOURCES,
+    SOCIAL_TRIGGER,
+    SPOKEN_ROBOT_TRIGGERS,
+    Admission,
+    RunState,
+)
 from .turn_route import (
     MERGE_MAX_CHARS,
     MERGE_WINDOW_S,
@@ -630,6 +638,13 @@ class RunEngine:
         #: and the next turn his face is in view stands it up again.
         self._standing_bindings: dict[tuple[str, str], Any] = {}
         self._holds: dict[str, Any] = {}
+        #: BRIEF 398: per run, "does the deliverer read this reply first", and
+        #: every directive a driven turn carried in the last
+        #: `directive_echo.RECENT_S` -- ONE engine serves every session, so
+        #: the inner life's directive on `reachy-iv` is in the vote of a reply
+        #: on `reachy`.
+        self._guarded: dict[str, bool] = {}
+        self.recent_directives = directive_echo.RecentDirectives()
         self._sessions: dict[str, _Session] = {}
         self._admit = asyncio.Lock()
         self._watchdogs: dict[str, Any] = {}
@@ -2587,7 +2602,13 @@ class RunEngine:
             # sees waits on it; before `_stream`, because the one system line
             # it may add has to be in the context `_messages_for` builds.
             await self._answer_presence_wake(run, face)
+            #: BRIEF 398: this turn's directives join the vote of every
+            #: spoken robot turn for `directive_echo.RECENT_S`, on any session.
+            self.recent_directives.note(run.turn.directives)
             state, reason = await self._stream(session, run)
+            if run.directive_refusal is not None:
+                state, reason = await self._retry_without_directive(
+                    session, run, state, reason)
             await self._finalize(session, run, state, reason)
         except asyncio.CancelledError:
             # `abort` cancelled us; it owns the terminal frame.
@@ -2596,6 +2617,88 @@ class RunEngine:
             log.exception("run %s crashed in the drive path", run.run_id)
             run.error = f"{type(exc).__name__}: {exc}"
             await self._finalize(session, run, RunState.ERROR, "drive-crash")
+
+    async def _retry_without_directive(
+        self, session: _Session, run: Run, state: RunState, reason: str
+    ) -> tuple[RunState, str]:
+        """BRIEF 398 (2): the refused reply's row, and ONE retry without it.
+
+        The attempt that restated a directive released nothing (`_flush_hold`
+        took the reply out of the hold before the flush), so it ended SILENT
+        with no delta. This writes its `speech.refused_directive` row, then
+        runs the turn ONCE MORE on the same run with the refused directive
+        removed from what the model is shown -- the note, the system context
+        and `Turn.directives` -- and that reply goes through the same vote.
+        Refused again, nothing is said: the second row says so and the run
+        ends SILENT. One run, one terminal, one assistant row: whoever awaits
+        this run (`l4.words`, `deliver`) reads the reply that was spoken, or
+        nothing.
+
+        NO RETRY when the refused attempt ran a tool. The retry starts the
+        reply from the top, and a tool that changed the world would run twice;
+        the refusal stands and nothing is said, which is the brief's "else".
+        """
+        refusal = run.directive_refusal
+        retry = (run.directive_attempt == 1 and not run.tool_calls_made)
+        self._record_refused_directive(run, refusal, retried=retry)
+        directive_echo.COUNTS.note_refused()
+        run.directive_refusal = None
+        run.directive_refused_text = ""
+        if not retry:
+            return state, reason
+        directive_echo.COUNTS.note_retried()
+        removed = refusal.directive if refusal.from_turn else ""
+        turn = run.turn
+        run.turn = dataclasses.replace(
+            turn,
+            text=directive_echo.strip_directive(turn.text, removed) or "",
+            system_context=directive_echo.strip_directive(turn.system_context, removed) or None,
+            directives=tuple(d for d in turn.directives if d != removed),
+        )
+        run.directive_attempt = 2
+        run.text = ""
+        run.tool_messages = []
+        run.pending_tool_calls = []
+        run.tool_iterations = 0
+        run.echo = None
+        self._holds.pop(run.run_id, None)
+        state, reason = await self._stream(session, run)
+        if run.directive_refusal is not None:
+            self._record_refused_directive(run, run.directive_refusal, retried=False)
+            directive_echo.COUNTS.note_refused()
+            run.directive_refusal = None
+            run.directive_refused_text = ""
+        return state, reason
+
+    def _record_refused_directive(self, run: Run, refusal: Any, *, retried: bool) -> None:
+        """One `speech.refused_directive` row (`directive_echo.ROW_WRITES`)."""
+        reply = run.directive_refused_text or ""
+        try:
+            self.store.append(
+                "ledger",
+                {
+                    "source": directive_echo.SOURCE,
+                    "json": {
+                        "event": directive_echo.EVENT,
+                        "run_id": run.run_id,
+                        "session_id": run.session_id,
+                        "trigger": run.turn.trigger,
+                        "attempt": run.directive_attempt,
+                        "retried": retried,
+                        "phrase": refusal.phrase,
+                        "directive_chars": len(refusal.directive),
+                        "from_turn": refusal.from_turn,
+                        "reply": reply.strip()[:directive_echo.REPLY_CLIP],
+                        "reply_chars": len(reply.strip()),
+                        "shared": refusal.shared,
+                        "contain": refusal.contain,
+                    },
+                },
+                writer=self.writer,
+            )
+        except Exception:  # noqa: BLE001 - a record is never worth the turn
+            log.debug("the speech.refused_directive row could not be written",
+                      exc_info=True)
 
     async def _stream(self, session: _Session, run: Run) -> tuple[RunState, str]:
         """The tool loop around the reply. Returns the terminal this run earned.
@@ -3805,7 +3908,8 @@ class RunEngine:
             # the RELEASED text, which is what makes the SILENT persistence
             # rule ("assistant row text ``""``", `engine.py:1439-1443`) fall
             # out of the same code path rather than needing a second one.
-            text = self._hold_for(run).feed(delta.text) if self.silence else delta.text
+            text = (self._hold_for(run).feed(delta.text)
+                    if self.silence or self._directive_guarded(run) else delta.text)
             if not text:
                 return ""
             if run.echo is not None:
@@ -3896,9 +4000,65 @@ class RunEngine:
             factory = self.silence
             if run.turn.trigger == SOCIAL_TRIGGER and self.remark_silence is not None:
                 factory = self.remark_silence
+            elif self._directive_guarded(run):
+                #: BRIEF 398: a spoken robot turn with a directive in play is
+                #: held to its TERMINAL, as a remark is, so the deliverer can
+                #: read the whole reply before the speaker hears a byte of it.
+                #: Nothing else changes: the hold's sentinel decline is the
+                #: ordinary one, and every other reply is released whole.
+                factory = _directive_hold
             hold = factory() if factory is not None else None
             self._holds[run.run_id] = hold
         return hold
+
+    def _directive_guarded(self, run: Run) -> bool:
+        """Does the deliverer read this run's reply before it is spoken? (398.)
+
+        A robot-own turn spoken on the person's session
+        (`states.SPOKEN_ROBOT_TRIGGERS`) with at least one directive in play:
+        its own `Turn.directives`, or one another turn carried within
+        `directive_echo.RECENT_S`. Decided ONCE per run, when the hold is
+        made, and kept on the run's hold table: a directive noted mid-reply
+        does not change a decision already taken. A person's turn is never
+        guarded.
+        """
+        decided = self._guarded.get(run.run_id)
+        if decided is None:
+            decided = (run.turn.trigger in SPOKEN_ROBOT_TRIGGERS
+                       and bool(self._directives_in_play(run)))
+            self._guarded[run.run_id] = decided
+        return decided
+
+    def _directives_in_play(self, run: Run) -> list[str]:
+        """Every directive the vote reads for this run: its own, then recent."""
+        own = [d for d in run.turn.directives if isinstance(d, str) and d.strip()]
+        return own + [d for d in self.recent_directives.recent(now=time.time())
+                      if d not in own]
+
+    def _directive_refused(self, run: Run, hold: Any) -> bool:
+        """BRIEF 398 (2): the deliverer's verdict on the held reply, at its terminal.
+
+        Called by `_flush_hold` before the hold's own flush, on a guarded run
+        only. A reply that restates a directive (`directive_echo.restates`,
+        381's 3/3 lexical vote) is TAKEN OUT OF THE HOLD, so the flush below
+        releases nothing and the attempt ends SILENT with no delta -- the
+        speaker hears nothing -- and the verdict stays on the run for `_drive`,
+        which writes the row and retries once. A sentinel decline is the
+        model's own choice and is never judged.
+        """
+        if not self._directive_guarded(run):
+            return False
+        held = str(getattr(hold, "held", "") or "")
+        if not held.strip() or contains_sentinel(held):
+            return False
+        verdict = directive_echo.restates(
+            held, self._directives_in_play(run), own=run.turn.directives)
+        if verdict is None:
+            return False
+        run.directive_refusal = verdict
+        run.directive_refused_text = held
+        hold.held = ""
+        return True
 
     def _written(self, run: Run) -> str:
         """Everything the model has written on this run: RELEASED plus still HELD.
@@ -3951,6 +4111,8 @@ class RunEngine:
         hold = self._holds.get(run.run_id)
         if hold is None:
             return False
+        if not mid_run and not getattr(hold, "_flushed", False):
+            self._directive_refused(run, hold)
         if mid_run and getattr(hold, "holds_to_terminal", False):
             # TASK 219 STEP 2. The ONE caller that passes `mid_run` is the
             # `ToolCallDelta` branch, whose rule ("a tool call means this is a
@@ -4404,10 +4566,10 @@ class RunEngine:
         continuous, a burst, the post-tool continuation -- carries the same
         transcript without any of them knowing about tools.
         """
-        directive = run.turn.system_context or ""
+        user_text, directive = note_in_instruction_position(run.turn)
         if self.assembler is not None:
             built = self.assembler.build(
-                run.turn.text,
+                user_text,
                 recall=run.recall_block,
                 # Task 40 gx10-1 Part B: the BOUND NAME, not the diarizer's
                 # tag. `assembly.py` renders `f"{speaker}: {text}"` and that
@@ -4425,7 +4587,7 @@ class RunEngine:
             self._note_room_block(run, built)
         else:
             messages = list(
-                apply_system_context([{"role": "user", "content": run.turn.text}], directive)
+                apply_system_context([{"role": "user", "content": user_text}], directive)
             )
         return messages + [dict(m) for m in run.tool_messages]
 
@@ -5173,6 +5335,7 @@ class RunEngine:
         # which is exactly what M1 asks for.
         self._flush_hold(session, run)
         self._holds.pop(run.run_id, None)
+        self._guarded.pop(run.run_id, None)
         run.finalized = True
         run.state = state
         run.reason = reason
@@ -5862,6 +6025,48 @@ class RunEngine:
         self._background.add(task)
         task.add_done_callback(self._background.discard)
         return task
+
+
+def note_in_instruction_position(turn: Turn) -> tuple[str, str]:
+    """`(user text, system_context)` as the request carries them. BRIEF 398 (1).
+
+    A person's turn is unchanged: his words on the user line, the
+    directive (if any) in the system position. A turn whose text is the
+    BRAIN'S OWN NOTE (`states.NOTE_TRIGGERS`: the presence wake, the
+    remark's "nothing was said to you", the impulse marker, the inner
+    life's observation) has that text moved INTO the system position,
+    ahead of the turn's own directive, and an empty user line -- so the
+    model is never shown an instruction as a line of the conversation it
+    may answer or quote (turn 19566 quoted 19564's "Greeting them is not
+    this thought's to do"). The user message is never dropped: the tail
+    (`## Now`, the room, `## Self`) still fills it, which is the floor the
+    engine's template needs (`assembly.build`, "THE EMPTY USER MESSAGE").
+
+    The persisted `turns` row and the `user_message` frame keep the text:
+    this is where the MODEL reads it, not what the record says.
+    """
+    directive = turn.system_context or ""
+    if turn.trigger not in NOTE_TRIGGERS:
+        return turn.text, directive
+    note = (turn.text or "").strip()
+    if not note:
+        return "", directive
+    return "", f"{note}\n\n{directive}" if directive.strip() else note
+
+
+def _speak_any(text: str) -> bool:
+    """The terminal hold's verdict for a non-remark turn: every reply may go.
+
+    BRIEF 398. What may NOT go is decided before this is asked, by
+    `RunEngine._directive_refused`; this exists because `RemarkHold` with no
+    predicate speaks nothing ("no predicate is not a pass").
+    """
+    return True
+
+
+def _directive_hold() -> Any:
+    """BRIEF 398: the terminal hold a guarded presence or delivery turn gets."""
+    return RemarkHold(speak=_speak_any)
 
 
 def _ms_from(start: float | None, end: float | None) -> int | None:

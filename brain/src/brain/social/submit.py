@@ -214,6 +214,8 @@ def remark_turn(*, session_id: str = "reachy", agenda_id: str = "",
         #: remark on equal footing with Ryan's own voice in vLLM's queue.
         wire_priority=AMBIENT_PRIORITY,
         read_only=True,
+        #: BRIEF 398: the preamble is an instruction, never a line to say.
+        directives=(DIRECTIVE,),
     )
 
 
