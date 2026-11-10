@@ -1180,6 +1180,12 @@ silence. Not done: inner-life rows on reachy-iv still render as user: lines (que
 Unmeasured: presence and impulse speech now wait for the full reply. Fact: warm uncached 2330
 "DIRTY" alternates with 17 and did so before 398 (17:12Z); each pass caches 20800 of 20817.
 Next: 401.
+LANDED (2026-11-10 18:09Z) 401: 026b064c (tree 2fb14167; LIGHT), pulled on gx10-1, no restart (brain edits are
+comments only). The inventory is 8 rows of the core families (integrations HA, Roon, briefing
+not covered; 23 tools sealed); no registration names a brief. Findings queued: the camera
+description's unfilled `__B3_LOOK_P50_S__` and the stale tools.md prose (430); brain.env.example's
+three old-path citations (folded into 427).
+Next: 417.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1596,7 +1602,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 401 (the registry prints its inventory; BUILDING) -> 417 (the boot renders no empty conversation) -> 422 (episodic and the corpus take the robot's day) -> 423 (a fixed line when the engine is down) -> 425 (no re-phase on a docs-only commit) -> 426 (engine_verification after a docker start) -> 427 (no bare engine name in the brain; the env example repinned) -> 428 (the clip ring) -> 418 again (the R2T2 screen on real clips) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 417 (the boot renders no empty conversation; BUILDING) -> 417 (the boot renders no empty conversation) -> 422 (episodic and the corpus take the robot's day) -> 423 (a fixed line when the engine is down) -> 425 (no re-phase on a docs-only commit) -> 426 (engine_verification after a docker start) -> 427 (no bare engine name in the brain; the env example repinned) -> 428 (the clip ring) -> 418 again (the R2T2 screen on real clips) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1617,10 +1623,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-1. 401 (BUILDING): the registry prints its own inventory into docs/rules/tools.md, which is now
-   the live registry only (the old extraction moved to docs/rules/archive/; 401 repoints the
-   fifteen code citations and the tests' to the archive path).
-8. 417, after 401: the boot renders no empty conversation (416's finding: 2 jinja2 tracebacks
+1. 417 (BUILDING): the boot renders no empty conversation (416's finding: 2 jinja2 tracebacks
    "No user query found in messages" in the engine log at every brain boot, about 26 on 11-08
    before 395; the brain's boot-time renders send a prompt with no user turn).
 9. 422, after 417: the episodic day and the becoming comprehension corpus take the robot's day
@@ -1634,11 +1637,15 @@ RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In 
    not only at the brain's boot (424's finding: it described the previous start until a restart).
 13. 427, after 426 (small): the brain's engine name has no bare fallback (brain/app.py:1506 falls
    back to qwen38-flash when the pin is unset); deploy/brain.env.example repinned from gemma4-a4b
-   to the live Qwen and test_395's assertion of that line retired (399's two findings).
+   to the live Qwen, its three citations of the old tools.md path repointed (401's finding), and
+   test_395's assertion of that line retired (399's two findings).
 14. 428, after 427 (small, gateway): the last N voice clips are spooled to a ring on gx10-2
    (decision 161 (a)); then 418 re-runs on a day of them.
 15. 429, after 428 (small, brain): inner-life rows on reachy-iv render as `user:` lines (398's
    finding: they need their own turns.source and a table-rebuild migration); brief to be written.
+16. 430, after 429 (small, brain): the camera tool's description reaches the model with the
+   literal `__B3_LOOK_P50_S__` unfilled (401's finding); tools.md prose still says "Until brief
+   401 lands"; brief to be written.
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
 3. if Ryan says the opening word's shade reads wrong, the name opening the conversation
