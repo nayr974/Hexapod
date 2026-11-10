@@ -36,10 +36,26 @@ What changed, and what this file is the single writer of:
 NO PRIOR MEASUREMENT IS NEVER ZERO. With nothing measured the figure is a
 printed FALLBACK, larger than anything measured, and says so on its own line.
 
+THE CODE TREE (brief 425), the one function both phases of a FULL receipt
+key on. The window phase refused (exit 99) unless the engine-free phase was
+green for the same FULL tree, and `arm_watcher.sh` wants origin/main an
+ancestor of HEAD -- so a docs-only commit on origin between the phases forced
+a rebase, the tree id changed, and 105 minutes of engine-free gates ran again
+for a change to no code. `code_tree()` is the tree with the top-level `docs/`
+and `bench/` entries left out, hashed as git hashes a tree (`git hash-object
+-t tree`, WITHOUT `-w`: nothing is written to the object store of the tree
+under receipt). `tools/four_gates.sh` writes it as the receipt's `CODE-TREE`
+line beside `TREE`; `tools/window_receipt.sh` matches the window on it. Only
+those two top-level names are excluded: `brain/docs/`, a file named `docs.md`
+or anything under `tools/` still changes the hash.
+
 USAGE
     tools/window_budget.py [--archive DIR] [--typed-guard-min N]
         prints the derivation, one `key value` line per figure, and exits
         0 derived, 3 a typed guard below the derived one (refused).
+    tools/window_budget.py --code-tree DIR [--rev REV]
+        prints `code_tree <id>` for REV (default HEAD) in DIR and exits 0;
+        exits 1 with the reason on stderr when git cannot answer.
 
 Stdlib only, read-only: it opens receipts and logs and writes nothing.
 """
@@ -49,6 +65,7 @@ import argparse
 import datetime as dt
 import math
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -74,6 +91,46 @@ LOAD_RE = re.compile(r"TierA 200 after ~([0-9]+)s")
 #: test` and after `make test-orders`. Read from the gate logs of a receipt taken
 #: before 421, where the replay arms ran inside the whole-suite gates.
 REPLAY_MARKERS = ("--- the replay gate, alone",)
+
+
+#: The top-level entries the code tree leaves out (425). The same two prefixes
+#: `tools/union_check.py`'s `DOCS_PREFIXES` treats as docs-only.
+CODE_TREE_EXCLUDED = (b"docs", b"bench")
+
+
+class CodeTreeUnread(RuntimeError):
+    """git could not answer: never a hash, never defaulted."""
+
+
+def code_tree(repo: Path, rev: str = "HEAD") -> str:
+    """The id of REV's tree with the top-level `docs/` and `bench/` trees removed.
+
+    Built from `git ls-tree -z` (the stored order, which removing entries keeps
+    valid) into the raw tree object and hashed by `git hash-object -t tree
+    --stdin` with NO `-w`, so the id is exactly what `git mktree` would write
+    and nothing is written. A blob or link that happens to be named `docs` or
+    `bench` is code, not docs, and stays in."""
+    def git(*args: str, data: bytes | None = None) -> bytes:
+        got = subprocess.run(["git", "-C", str(repo), *args], input=data,
+                             capture_output=True)
+        if got.returncode != 0:
+            raise CodeTreeUnread(f"git {' '.join(args)} in {repo} exited {got.returncode}: "
+                                 + got.stderr.decode(errors="replace").strip())
+        return got.stdout
+    body = b""
+    for entry in git("ls-tree", "-z", f"{rev}^{{tree}}").split(b"\0"):
+        if not entry:
+            continue
+        meta, name = entry.split(b"\t", 1)
+        mode, kind, oid = meta.split(b" ")
+        if kind == b"tree" and name in CODE_TREE_EXCLUDED:
+            continue
+        #: ls-tree pads a tree's mode to `040000`; the object itself says `40000`.
+        body += mode.lstrip(b"0") + b" " + name + b"\0" + bytes.fromhex(oid.decode())
+    out = git("hash-object", "-t", "tree", "--stdin", data=body).decode().strip()
+    if not out:
+        raise CodeTreeUnread(f"git hash-object gave nothing in {repo}")
+    return out
 
 
 def _stamp(s: str) -> dt.datetime | None:
@@ -239,7 +296,16 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="window_budget.py", description=__doc__.split("\n")[0])
     ap.add_argument("--archive", type=Path, default=Path.home() / "bench-archive")
     ap.add_argument("--typed-guard-min", type=int, default=None)
+    ap.add_argument("--code-tree", type=Path, default=None, metavar="DIR")
+    ap.add_argument("--rev", default="HEAD")
     a = ap.parse_args(argv)
+    if a.code_tree is not None:
+        try:
+            print(f"code_tree {code_tree(a.code_tree, a.rev)}")
+        except CodeTreeUnread as e:
+            print(f"code_tree UNREAD: {e}", file=sys.stderr)
+            return 1
+        return 0
     d = derive(a.archive)
     ok, guard_line = apply_typed_guard(d, a.typed_guard_min)
     for key in ("gates_s", "load_s", "ceiling_s", "unit_s", "guard_s", "guard_min", "expected_s"):

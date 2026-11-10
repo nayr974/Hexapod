@@ -1031,6 +1031,15 @@ _unit_start_reading() {
 #: case this check would answer about the wrong tree, and it says so here rather
 #: than pretending the question does not exist.
 #:
+#: **425: THIS CHECK IS KEPT, AND IT IS WHAT FORCES A REBASE BETWEEN THE TWO
+#: PHASES OF A FULL RECEIPT** when a docs-only commit lands on origin in
+#: between. It is not relaxed for docs-only commits: the push makes the same
+#: check, so a tree behind origin still cannot land. What changed is the
+#: other end -- `window_receipt.sh` matches the window on the CODE tree (the
+#: tree without the top-level `docs/` and `bench/`, `tools/window_budget.py`
+#: `code_tree`), which such a rebase does not move, so the rebase no longer
+#: re-runs the engine-free gates.
+#:
 #: **THE EXIT IS READ AS ITS OWN CALL AND NEVER THROUGH A PIPE** (CLAUDE.md: "an
 #: exit through a pipe is the LAST command's"), and the refusal prints BOTH
 #: hashes and the COUNT behind, because "behind" without a number is the sentence
@@ -1080,7 +1089,9 @@ _assert_tree_is_current() {
   to be redone -- 12 minutes. \`push_gate.sh\` makes this exact check immediately
   before the push; this is the same check at the first of the two edges.
   NOTHING HAS BEEN ARMED, no window take ref was taken, and the log has not been
-  touched. Rebase or pull onto origin/main, then arm again." "$STALE_TREE_RC"
+  touched. Rebase or pull onto origin/main, then arm again. (425: a rebase over
+  commits that touch only docs/ or bench/ keeps the CODE tree, and the window
+  phase matches its engine-free receipt on that, so it costs no re-phase.)" "$STALE_TREE_RC"
   fi
   TREE_HEAD=$head
   TREE_ID=$(git -C "$REPO" rev-parse "HEAD^{tree}" 2>/dev/null) || TREE_ID=""

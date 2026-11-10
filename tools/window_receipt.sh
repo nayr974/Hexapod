@@ -982,7 +982,13 @@ log "######## pre-state: $(docker inspect "$ENGINE_NAME" --format '{{.State.Stat
 #: could make disagree.
 WTREE=$(git -C "$W" rev-parse HEAD^{tree})
 WHEAD=$(git -C "$W" rev-parse HEAD)
+#: 425: AND THE CODE TREE, from the one function `four_gates.sh` writes the
+#: receipt's `CODE-TREE` line with (`tools/window_budget.py` `code_tree`: the
+#: tree without the top-level `docs/` and `bench/`). Empty when unread, and an
+#: empty one is never matched -- the window then asks for the full TREE.
+WCODE=$(python3 -B "$W/tools/window_budget.py" --code-tree "$W" 2>/dev/null | awk '$1 == "code_tree" {print $2}')
 log "######## tree $WTREE HEAD $WHEAD dirty $(git -C "$W" status --porcelain | wc -l)"
+log "######## code tree ${WCODE:-UNREAD} (the tree without docs/ and bench/, 425)"
 for o in 30 180 400; do log "  clock SOURCE before: test-clock.$o.log $(stat -c %y /tmp/test-clock.$o.log 2>/dev/null | cut -d. -f1)"; done
 
 #: ============== THE ENGINE'S PRESENCE, READ FROM THE BOX (323) ==============
@@ -1045,18 +1051,43 @@ OUTAGE_TAKEN=no
 #: "NOTHING HAS BEEN ARMED OR STOPPED".
 WB_CEILING_S=""; WB_GUARD_S=""; WB_UNIT_S=""; WB_GUARD_MIN=""
 if [ "$MODE" = FULL ] && [ "$WR_PHASE" = window ]; then
-  #: ---- (1) THE ENGINE-FREE PHASE RAN GREEN FOR THIS TREE, OR NO WINDOW (exit 99).
+  #: ---- (1) THE ENGINE-FREE PHASE RAN GREEN FOR THIS CODE TREE, OR NO WINDOW (exit 99).
   #: A content read of its receipt, never its mtime and never its existence: the
-  #: TREE line against this run's tree, the phase line, every one of the engine-
-  #: free gates by name with exit 0, and the sum-of-exits 0 on its RECEIPT end
-  #: line -- which only a run that reached its end writes.
+  #: CODE-TREE line against this run's code tree, the phase line, every one of the
+  #: engine-free gates by name with exit 0, and the sum-of-exits 0 on its RECEIPT
+  #: end line -- which only a run that reached its end writes.
+  #:
+  #: 425: THE MATCH IS ON THE CODE TREE, AND BOTH TREES ARE LOGGED. A docs-only
+  #: commit on origin between the phases forces a rebase (`arm_watcher.sh` wants
+  #: origin/main an ancestor of HEAD, and so does the push), which moves the full
+  #: tree and nothing the gates test; 421's full-tree match then re-ran 105 min of
+  #: engine-free gates for a change to no code. A change anywhere outside the
+  #: top-level `docs/` and `bench/` still moves the code tree and still refuses.
+  #: A receipt with no readable `CODE-TREE` line (older than 425), or a run whose
+  #: own code tree is unread, is matched on the full TREE exactly as before.
   EF_R="$EF_DIR/receipt.txt"
   _ef_bad=""
+  _ef_head=""
   if [ ! -f "$EF_R" ]; then
     _ef_bad="no $EF_R -- the engine-free phase has not run into this archive dir"
   else
     _ef_tree=$(grep -m1 '^TREE ' "$EF_R" | awk '{print $2}')
-    [ "$_ef_tree" = "$WTREE" ] || _ef_bad="its TREE is '${_ef_tree:-<none>}', this run's is '$WTREE'"
+    _ef_code=$(grep -m1 '^CODE-TREE ' "$EF_R" | awk '{print $2}')
+    _ef_head=$(grep -m1 '^HEAD ' "$EF_R" | awk '{print $2}')
+    case "$_ef_code" in *[!0-9a-f]*|'') _ef_code="" ;; esac
+    log "######## tree match (425): engine-free TREE ${_ef_tree:-<none>} CODE-TREE ${_ef_code:-<none>}"
+    log "  this run           TREE $WTREE CODE-TREE ${WCODE:-UNREAD}"
+    if [ -n "$_ef_code" ] && [ -n "$WCODE" ]; then
+      if [ "$_ef_code" = "$WCODE" ]; then
+        if [ "$_ef_tree" = "$WTREE" ]; then log "  MATCHED on the code tree (the full trees are equal too)"
+        else log "  MATCHED on the code tree; the full trees differ only under docs/ or bench/, so no re-phase"; fi
+      else
+        _ef_bad="its CODE-TREE is '$_ef_code', this run's is '$WCODE' -- code changed between the phases (TREE '${_ef_tree:-<none>}' vs '$WTREE')"
+      fi
+    else
+      log "  NO CODE TREE on one side (engine-free '${_ef_code:-<none>}', this run '${WCODE:-UNREAD}'): matching on the full TREE"
+      [ "$_ef_tree" = "$WTREE" ] || _ef_bad="its TREE is '${_ef_tree:-<none>}', this run's is '$WTREE'"
+    fi
     if [ -z "$_ef_bad" ]; then
       grep -q '^phase: engine-free' "$EF_R" || _ef_bad="it carries no 'phase: engine-free' line"
     fi
@@ -1078,7 +1109,8 @@ if [ "$MODE" = FULL ] && [ "$WR_PHASE" = window ]; then
     log "  NOTHING HAS BEEN ARMED OR STOPPED."
     exit 99
   fi
-  log "######## engine-free phase GREEN for tree $WTREE ($EF_R):"
+  EF_CONSUMED=yes
+  log "######## engine-free phase GREEN for tree $WTREE code tree ${WCODE:-UNREAD} ($EF_R):"
   grep -hE '^GATE |^RECEIPT (start|end)' "$EF_R" | sed 's/^/    /'
 
   #: ---- (2) THE ARITHMETIC, DERIVED AND NEVER TYPED (exit 92). One writer of it,
@@ -1637,4 +1669,64 @@ fi
 #: print it, and it carries the mode and both exit codes. Should a future version
 #: ever branch on a unit's result, it must require `EXIT_CODE=exited` and never
 #: trust `result=success`.
+#: ============ 425: THE WINDOW RELEASES THE ENGINE-FREE DONE REF IT CONSUMED
+#: The engine-free unit's `--end` re-stamps its window to
+#: `refs/push-take/receipt-done-<box>-<due>` on a green, and nothing ever
+#: released it: `push_gate.sh --push` swaps ONE done ref of this box (the
+#: window's) for its lock, so the engine-free one sat on origin to its due and
+#: 399's, 414's and 421's receipts each needed `--release-window` by hand. This
+#: run consumed that receipt, so it releases that ref here, green or red --
+#: a red window leaves nothing to push and a green one holds origin by its own
+#: done ref once its `--end` re-stamps it.
+#:
+#: WHICH REF, read from origin and never from a name: (a) THIS BOX is the box
+#: of the RUNNING window take on this run's HEAD -- the ref `arm_watcher.sh`
+#: took for this very run, whose `--end` has not run yet, so it is still the
+#: running form (323's source arm keeps `hostname` out of this file, and the
+#: reading is the stronger key anyway); (b) the ref released is a DONE form of
+#: that box whose sha is the engine-free receipt's own HEAD line -- the commit
+#: that unit's arm took its window for, which a docs-only rebase leaves behind.
+#: Another box's ref, a done ref on any other commit and this run's own window
+#: are left alone. Read and released through `tools/push_take.py` against
+#: `$W`'s origin; every failure is logged and leaves the ref to expire by its
+#: own name, which is the safe direction.
+release_consumed_ef_done() {
+  local rows st form ref due sha r box="" n=0
+  log "######## ENGINE-FREE DONE REF (425): releasing the one this window consumed (four_gates=$FRC)"
+  case "$_ef_head" in
+    ''|*[!0-9a-f]*) log "  NOT RELEASED: the engine-free receipt's HEAD line '${_ef_head:-<none>}' is not a commit, so no ref can be matched to it"; return 0 ;;
+  esac
+  #: `push_take.py read` reads an unreachable remote as EMPTY (its `ls_remote`
+  #: does not check the exit), so an unread origin lands in the no-window
+  #: branch below and is named there.
+  rows=$(PYTHONPATH= python3 -B "$WR_PUSH_TAKE" read --repo "$W" 2>/dev/null) || {
+    log "  NOT RELEASED: \`push_take.py read\` against $W's origin failed; any engine-free done ref expires by its own name"
+    return 0; }
+  while read -r st form ref due sha; do
+    [ "$form" = WINDOW ] && [ "$sha" = "$WHEAD" ] || continue
+    r=${ref#refs/push-take/receipt-}; box=${r%-*}
+    break
+  done <<<"$rows"
+  if [ -z "$box" ]; then
+    log "  NOT RELEASED: no window take ref at origin on this run's HEAD $WHEAD, so"
+    log "  which box's done refs are this box's is UNREAD (origin unreachable, or the"
+    log "  window was not armed through arm_watcher.sh). Any engine-free done ref"
+    log "  expires by its own name; \`push_gate.sh --release-window <ref>\` frees it by hand."
+    return 0
+  fi
+  while read -r st form ref due sha; do
+    [ "$form" = DONE ] && [ "$sha" = "$_ef_head" ] || continue
+    case "$ref" in "refs/push-take/receipt-done-$box-"*) ;; *) continue ;; esac
+    n=$((n+1))
+    if PYTHONPATH= python3 -B "$WR_PUSH_TAKE" release "$ref" --repo "$W" >/dev/null 2>&1; then
+      log "  ENGINE-FREE DONE REF RELEASED  $ref  (box $box, sha $sha = the engine-free receipt's HEAD; window four_gates=$FRC)"
+    else
+      log "  ENGINE-FREE DONE REF RELEASE FAILED  $ref -- it expires by its own name at ${ref##*-}"
+    fi
+  done <<<"$rows"
+  [ "$n" -gt 0 ] || log "  NONE FOUND: no receipt-done-$box-* ref at origin on $_ef_head (already released, swept, or never re-stamped); nothing released"
+}
+WR_PUSH_TAKE=${WR_PUSH_TAKE:-$SELF_REPO/tools/push_take.py}
+if [ "${EF_CONSUMED:-no}" = yes ]; then release_consumed_ef_done; fi
+
 log "######## DONE (mode=$MODE phase=$WR_PHASE guard=${WB_GUARD_S:-na}s ceiling=${WB_CEILING_S:-na}s four_gates=$FRC engine=$ERC)"

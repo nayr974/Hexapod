@@ -307,7 +307,7 @@ def box(tmp_path: Path):
     #: default so every pre-421 arm still reaches what it tests; the refusal arms
     #: below remove or spoil it.
     out = tmp_path / "out"
-    _engine_free_receipt(out, _tree(w))
+    _engine_free_receipt(out, _tree(w), code_tree=_code_tree(w), head=_head(w))
 
     mode_tool = tmp_path / "receipt_mode_stub.py"
     mode_tool.write_text(MODE_STUB)
@@ -371,15 +371,19 @@ def box(tmp_path: Path):
 
 
 def _engine_free_receipt(out: Path, tree: str, *, red: str | None = None,
-                         phase: str = "engine-free") -> Path:
+                         phase: str = "engine-free", code_tree: str | None = None,
+                         head: str = "deadbeef") -> Path:
     """Plant `<out>/engine-free/receipt.txt` as `four_gates.sh --phase engine-free`
-    writes it: the mode and phase lines, TREE, real-format GATE lines and the
-    RECEIPT end line. `red` names a gate to plant with exit 1."""
+    writes it: the mode and phase lines, HEAD, TREE, (425) CODE-TREE when given,
+    real-format GATE lines and the RECEIPT end line. `red` names a gate to plant
+    with exit 1. `code_tree=None` is a receipt from before 425, with no line."""
     d = out / "engine-free"
     d.mkdir(parents=True, exist_ok=True)
     gates = ["lint", "test", "test-overlay", "test-orders", "test-clock"]
     lines = ["mode: FULL", "reason: planted", f"phase: {phase} -- planted",
-             "RECEIPT start 2026-11-10T08:00:00Z", "HEAD deadbeef", f"TREE {tree}"]
+             "RECEIPT start 2026-11-10T08:00:00Z", f"HEAD {head}", f"TREE {tree}"]
+    if code_tree is not None:
+        lines.append(f"CODE-TREE {code_tree} (TREE without docs/ and bench/; planted)")
     rcs = 0
     for i, g in enumerate(gates):
         rc = 1 if g == red else 0
@@ -462,6 +466,43 @@ def _tree(w: Path) -> str:
     tree = p.stdout.strip()
     assert len(tree) == 40, tree
     return tree
+
+
+def _git(w: Path, *args: str) -> str:
+    p = subprocess.run(["git", "-C", str(w), *args], capture_output=True, text=True,
+                       env={**os.environ, "GIT_CONFIG_GLOBAL": "/dev/null",
+                            "GIT_CONFIG_SYSTEM": "/dev/null"})
+    assert p.returncode == 0, (args, p.stderr)
+    return p.stdout.strip()
+
+
+def _head(w: Path) -> str:
+    return _git(w, "rev-parse", "HEAD")
+
+
+def _code_tree(w: Path) -> str:
+    """425: the code tree by the ONE function, through its CLI -- the tracked
+    `tools/window_budget.py`, which `tests/test_window_budget.py` holds against
+    `git mktree` independently."""
+    p = subprocess.run([sys.executable, "-B", str(REPO / "tools/window_budget.py"),
+                        "--code-tree", str(w)], capture_output=True, text=True,
+                       env={**os.environ, "GIT_CONFIG_GLOBAL": "/dev/null",
+                            "GIT_CONFIG_SYSTEM": "/dev/null"})
+    assert p.returncode == 0, p.stderr
+    key, value = p.stdout.split()
+    assert key == "code_tree" and len(value) == 40, p.stdout
+    return value
+
+
+def _commit(w: Path, rel: str, text: str, *, append: bool = False) -> None:
+    """One commit in the fake worktree, then the pre-check marker for its new tree
+    (247), so the arm reaches the tree check and not exit 98."""
+    f = w / rel
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text((f.read_text() if append else "") + text)
+    _git(w, "add", rel)
+    _git(w, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", f"edit {rel}")
+    _precheck_marker(w)
 
 
 def _log(tmp_path: Path, name: str, *entries: tuple[str, str]) -> str:
@@ -1705,7 +1746,8 @@ def test_280_THE_OLDEST_ENTRY_READ_WRITES_NO_NOISE_INTO_THE_CERTIFYING_LOG(
     piped = [ln for ln in code if "| grep -m1" in ln]
     assert piped == [], piped
     #: THREE since 421: the engine-free receipt's TREE read, also off a FILE.
-    assert len([ln for ln in code if "grep -m1" in ln]) == 3, (
+    #: FIVE since 425: its CODE-TREE and HEAD reads, off the same FILE (`"$EF_R"`).
+    assert len([ln for ln in code if "grep -m1" in ln]) == 5, (
         "the count of `grep -m1` readers moved; each one is checked for "
         "whether its input is a file or a pipe",
         [ln for ln in code if "grep -m1" in ln])
@@ -2394,3 +2436,118 @@ def test_399_AN_EMPTY_PIN_IS_A_BOX_WITH_NO_ENGINE_AND_NOTHING_IS_STOPPED(box, tm
     lines = box.calls()
     assert not any(ln.startswith(("docker stop", "docker start", "systemd-run"))
                    for ln in lines), lines
+
+
+# =================== 425: NO RE-PHASE ON A DOCS-ONLY COMMIT
+#
+# 421's window refused (exit 99) unless the engine-free receipt's TREE was this
+# run's TREE, and `arm_watcher.sh` wants origin/main an ancestor of HEAD -- so a
+# docs-only commit on origin between the phases forced a rebase and 105 min of
+# engine-free gates again. And the engine-free unit's done ref was never
+# released: 399's, 414's and 421's receipts each needed `--release-window` by
+# hand. Every arm below is seen to fail on origin/main fa4295c3.
+
+
+@pytest.mark.parametrize("rel", ["docs/tasks/999-a-note.md", "bench/999/raw.txt"])
+def test_425_A_DOCS_ONLY_COMMIT_BETWEEN_THE_PHASES_PASSES_THE_TREE_CHECK(box, rel):
+    before_tree, before_code = _tree(box.worktree), _code_tree(box.worktree)
+    _commit(box.worktree, rel, "a docs-only commit landed on origin between the phases\n")
+    assert _tree(box.worktree) != before_tree
+    assert _code_tree(box.worktree) == before_code
+    rc, out = box(WR_MODE="FULL", WR_MODE_RC="1")
+    assert rc == 0, out
+    assert "MATCHED on the code tree; the full trees differ only under docs/ or bench/" in out, out
+    #: BOTH trees of BOTH sides are in the log.
+    assert f"engine-free TREE {before_tree} CODE-TREE {before_code}" in out, out
+    assert f"this run           TREE {_tree(box.worktree)} CODE-TREE {before_code}" in out, out
+    assert _calls(box.calls(), "four_gates.sh"), box.calls()
+
+
+def test_425_A_ONE_LINE_CODE_CHANGE_FAILS_THE_TREE_CHECK(box):
+    before_code = _code_tree(box.worktree)
+    _commit(box.worktree, "tools/window_cost.py", "# one line of code\n", append=True)
+    after_code = _code_tree(box.worktree)
+    assert after_code != before_code
+    rc, out = box(WR_MODE="FULL", WR_MODE_RC="1")
+    assert rc == 99, out
+    assert (f"its CODE-TREE is '{before_code}', this run's is '{after_code}' -- code "
+            "changed between the phases") in _flat(out), out
+    assert not _stopped(box) and not _armed(box), box.calls()
+    assert not _calls(box.calls(), "four_gates.sh"), box.calls()
+
+
+def test_425_A_PRE_425_RECEIPT_WITH_NO_CODE_TREE_STILL_NEEDS_THE_FULL_TREE(box):
+    tree = _tree(box.worktree)
+    _engine_free_receipt(box.out, tree, head=_head(box.worktree))
+    _commit(box.worktree, "docs/x.md", "docs\n")
+    rc, out = box(WR_MODE="FULL", WR_MODE_RC="1")
+    assert rc == 99, out
+    assert "matching on the full TREE" in out, out
+
+
+def _origin(box, tmp_path: Path) -> tuple[Path, dict[str, str]]:
+    """A LOCAL bare origin for the fake worktree, holding four take refs: the
+    engine-free unit's done ref (this box, on the receipt's HEAD) and three that
+    must survive -- the window's own RUNNING ref (which is also how the wrapper
+    learns which box it is: the box holding a window on this HEAD), the other
+    box's done ref on the same commit, and this box's done ref on ANOTHER
+    commit. Nothing here can reach the real origin: the worktree's only remote
+    is this directory."""
+    bare = tmp_path / "origin.git"
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(bare)], check=True)
+    w = box.worktree
+    _git(w, "remote", "add", "origin", str(bare))
+    _git(w, "push", "-q", "origin", "main")
+    head = _head(w)
+    other = _git(w, "-c", "user.email=t@t", "-c", "user.name=t", "commit-tree",
+                 "-p", head, "-m", "another receipt's commit", "HEAD^{tree}")
+    refs = {
+        "ef_done": "refs/push-take/receipt-done-boxA-1900000000",
+        "own_window": "refs/push-take/receipt-boxA-1900000600",
+        "peer_done": "refs/push-take/receipt-done-boxB-1900000000",
+        "other_done": "refs/push-take/receipt-done-boxA-1900001200",
+    }
+    for key, ref in refs.items():
+        _git(w, "push", "-q", "origin", f"{other if key == 'other_done' else head}:{ref}")
+    return bare, refs
+
+
+def _remote_refs(bare: Path) -> set[str]:
+    out = _git(bare, "for-each-ref", "--format=%(refname)", "refs/push-take/")
+    return set(out.split())
+
+
+@pytest.mark.parametrize("gates_rc", ["0", "1"], ids=["green", "red"])
+def test_425_THE_WINDOW_RELEASES_THE_ENGINE_FREE_DONE_REF_GREEN_OR_RED(box, tmp_path, gates_rc):
+    bare, refs = _origin(box, tmp_path)
+    assert _remote_refs(bare) == set(refs.values())
+    rc, out = box(WR_MODE="FULL", WR_MODE_RC="1", WR_GATES_RC=gates_rc)
+    assert _calls(box.calls(), "four_gates.sh"), out
+    assert f"four_gates={gates_rc}" in out, out
+    #: THE CONSUMED ONE IS GONE, AND ONLY IT.
+    assert _remote_refs(bare) == {refs["own_window"], refs["peer_done"], refs["other_done"]}, out
+    assert f"ENGINE-FREE DONE REF RELEASED  {refs['ef_done']}" in out, out
+    assert out.count("ENGINE-FREE DONE REF RELEASED") == 1, out
+    #: logged before the run's DONE line, inside the run's own record
+    assert out.index("ENGINE-FREE DONE REF RELEASED") < out.index("######## DONE"), out
+
+
+def test_425_A_REFUSED_WINDOW_RELEASES_NOTHING(box, tmp_path):
+    """The window never consumed a receipt it refused, so the ref is left."""
+    bare, refs = _origin(box, tmp_path)
+    _commit(box.worktree, "tools/window_cost.py", "# code\n", append=True)
+    rc, out = box(WR_MODE="FULL", WR_MODE_RC="1")
+    assert rc == 99, out
+    assert _remote_refs(bare) == set(refs.values()), out
+
+
+def test_425_WITH_NO_WINDOW_OF_ITS_OWN_ON_ORIGIN_NOTHING_IS_RELEASED(box, tmp_path):
+    """The box is read from origin -- the box holding a window on this HEAD --
+    never from a hostname (323's source arm). With no such window the wrapper
+    cannot say which done refs are its own, so it releases none and says so."""
+    bare, refs = _origin(box, tmp_path)
+    _git(box.worktree, "push", "-q", "origin", "--delete", refs["own_window"])
+    rc, out = box(WR_MODE="FULL", WR_MODE_RC="1")
+    assert rc == 0, out
+    assert _remote_refs(bare) == {refs["ef_done"], refs["peer_done"], refs["other_done"]}, out
+    assert "NOT RELEASED: no window take ref at origin on this run's HEAD" in _flat(out), out

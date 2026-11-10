@@ -1449,6 +1449,14 @@ fi
   #: gates have run, and the tree is what was actually tested (CLAUDE.md,
   #: 2026-10-03).
   echo "TREE $(git rev-parse HEAD^{tree})"
+  #: 425: THE CODE TREE BESIDE IT -- the same tree with the top-level `docs/` and
+  #: `bench/` left out, from the ONE function both phases of a FULL receipt use
+  #: (`tools/window_budget.py` `code_tree`). The window phase matches the
+  #: engine-free receipt on this line, so a docs-only rebase between the phases
+  #: is not a re-phase. Unreadable is printed as such and never as a hash; the
+  #: window then falls back to the full TREE.
+  _ct=$(python3 -B "$REPO/tools/window_budget.py" --code-tree . 2>/dev/null | awk '$1 == "code_tree" {print $2}')
+  echo "CODE-TREE ${_ct:-UNREAD} (TREE without docs/ and bench/; tools/window_budget.py --code-tree, 425)"
   #: THE TREE THESE TOOLS CAME FROM (246 step 3). HEAD and TREE say what was
   #: certified; they do not say WHICH COPY of the gates certified it. A worktree's
   #: `tools/` and the live tree's can differ by 79 lines (2026-10-22) and both print

@@ -685,6 +685,13 @@ def test_THE_RECEIPT_PATH_IS_DRIVEN_with_a_stubbed_make(tmp_path):
     #: THE TREE ID, not only the commit: a message amend churns the hash after the
     #: gates have run, and the tree is what was tested.
     assert "TREE " in text and "HEAD " in text
+    #: 425: AND THE CODE TREE BESIDE IT, by the one function the window phase
+    #: matches on -- the tree without docs/ and bench/, read from the tree the
+    #: receipt certifies.
+    code = subprocess.run([sys.executable, "-B", str(REPO / "tools" / "window_budget.py"),
+                           "--code-tree", str(tmp_path / "sandbox")],
+                          capture_output=True, text=True, check=True).stdout.split()[1]
+    assert re.search(rf"^CODE-TREE {code} \(TREE without docs/ and bench/", text, re.M), text
     #: AND THE NVRM ROWS, each with its own denominator and no duplicated label.
     assert "since-mechanism-check:" in text
     assert "nvrm-prior-hour nvrm=" in text, "the label is duplicated or missing"
@@ -787,6 +794,8 @@ def _sandbox(tmp_path, *, census=None, tracked=()):
                  root / "tools" / "module_level_skips.py")
     #: 399: the engine's name is read from the pin by this sibling of the script.
     shutil.copy2(REPO / "tools" / "engine_pin.py", root / "tools" / "engine_pin.py")
+    #: 425: the receipt's CODE-TREE line is computed by this sibling.
+    shutil.copy2(REPO / "tools" / "window_budget.py", root / "tools" / "window_budget.py")
 
     #: THE STUB'S FORMAT IS THE REAL CENSUS'S, and
     #: `test_THE_STUB_CENSUS_PRINTS_THE_REAL_CENSUS_FORMAT` asserts that
@@ -1448,6 +1457,8 @@ def _plant_census_repo(tmp_path, census_body):
     shutil.copy2(REPO / "tools" / "receipt_mode.py", root / "tools" / "receipt_mode.py")
     #: 399: the engine's name is read from the pin by this sibling of the script.
     shutil.copy2(REPO / "tools" / "engine_pin.py", root / "tools" / "engine_pin.py")
+    #: 425: the receipt's CODE-TREE line is computed by this sibling.
+    shutil.copy2(REPO / "tools" / "window_budget.py", root / "tools" / "window_budget.py")
     census = root / "tools" / "box_census.sh"
     census.write_text(census_body)
     census.chmod(0o755)

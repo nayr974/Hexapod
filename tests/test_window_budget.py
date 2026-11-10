@@ -16,6 +16,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parents[1]
 TOOL = REPO / "tools/window_budget.py"
 
@@ -148,3 +150,95 @@ def test_421_THE_CLI_EXITS_3_ON_A_LOW_TYPED_GUARD_AND_PRINTS_ITS_INPUTS(tmp_path
     assert done.returncode == 3, done.stdout
     for key in ("gates_s", "load_s", "ceiling_s", "unit_s", "guard_s", "gates_src", "load_src"):
         assert any(ln.startswith(key + " ") for ln in done.stdout.splitlines()), (key, done.stdout)
+
+
+# =================== 425: THE CODE TREE -- docs/ and bench/ out, nothing else
+#
+# The one function both phases of a FULL receipt key on. Seen to fail on
+# origin/main fa4295c3, where `code_tree` does not exist.
+
+_GIT_ENV = {"GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null",
+            "PATH": "/usr/bin:/bin"}
+
+
+def _git(repo: Path, *args: str, data: str | None = None) -> str:
+    got = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True,
+                         input=data, env=_GIT_ENV)
+    assert got.returncode == 0, (args, got.stderr)
+    return got.stdout.strip()
+
+
+def _repo(tmp_path: Path) -> Path:
+    r = tmp_path / "repo"
+    files = {
+        "brain/src/a.py": "x = 1\n", "tools/t.sh": "echo t\n",
+        "docs/tasks/1.md": "brief\n", "bench/1/raw.txt": "raw\n",
+        "brain/docs/note.md": "a docs dir that is NOT top-level\n",
+        "docs.md": "a FILE named like docs\n", "benchmarks/b.txt": "not bench/\n",
+    }
+    for rel, text in files.items():
+        (r / rel).parent.mkdir(parents=True, exist_ok=True)
+        (r / rel).write_text(text)
+    _git(tmp_path, "init", "-q", "-b", "main", str(r))
+    _commit(r)
+    return r
+
+
+def _commit(r: Path) -> None:
+    _git(r, "add", "-A")
+    _git(r, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "c")
+
+
+def _edit(r: Path, rel: str, text: str = "one more line\n") -> None:
+    f = r / rel
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text((f.read_text() if f.exists() else "") + text)
+    _commit(r)
+
+
+def test_425_THE_CODE_TREE_IS_THE_TREE_WITHOUT_TOP_LEVEL_DOCS_AND_BENCH(tmp_path):
+    r = _repo(tmp_path)
+    loose = _git(r, "count-objects")
+    got = wb.code_tree(r)
+    #: NOTHING IS WRITTEN to the object store of the tree under receipt.
+    assert _git(r, "count-objects") == loose
+    #: and it is exactly the id git itself gives that tree (mktree writes; this
+    #: is the test's own repo)
+    kept = [ln for ln in _git(r, "ls-tree", "HEAD").splitlines()
+            if ln.split("\t")[1] not in ("docs", "bench")]
+    assert len(kept) == 4, kept
+    assert got == _git(r, "mktree", data="\n".join(kept) + "\n")
+    assert got != _git(r, "rev-parse", "HEAD^{tree}")
+
+
+@pytest.mark.parametrize("rel", ["docs/tasks/1.md", "docs/new/2.md", "bench/1/raw.txt",
+                                 "bench/2/new.txt"])
+def test_425_A_CHANGE_UNDER_DOCS_OR_BENCH_LEAVES_THE_CODE_TREE(tmp_path, rel):
+    r = _repo(tmp_path)
+    before, full = wb.code_tree(r), _git(r, "rev-parse", "HEAD^{tree}")
+    _edit(r, rel)
+    assert _git(r, "rev-parse", "HEAD^{tree}") != full
+    assert wb.code_tree(r) == before
+
+
+@pytest.mark.parametrize("rel", ["brain/src/a.py", "tools/t.sh", "brain/docs/note.md",
+                                 "docs.md", "benchmarks/b.txt", "Makefile"])
+def test_425_A_CHANGE_ANYWHERE_ELSE_MOVES_THE_CODE_TREE(tmp_path, rel):
+    r = _repo(tmp_path)
+    before = wb.code_tree(r)
+    _edit(r, rel)
+    assert wb.code_tree(r) != before
+
+
+def test_425_THE_CLI_PRINTS_THE_SAME_ID_AND_REFUSES_WHEN_GIT_CANNOT_ANSWER(tmp_path):
+    r = _repo(tmp_path)
+    got = subprocess.run([sys.executable, "-B", str(TOOL), "--code-tree", str(r)],
+                         capture_output=True, text=True, env=_GIT_ENV)
+    assert got.returncode == 0, got.stderr
+    assert got.stdout == f"code_tree {wb.code_tree(r)}\n"
+    nogit = tmp_path / "not-a-repo"
+    nogit.mkdir()
+    got = subprocess.run([sys.executable, "-B", str(TOOL), "--code-tree", str(nogit)],
+                         capture_output=True, text=True, env=_GIT_ENV)
+    assert got.returncode == 1 and got.stdout == "", got
+    assert "code_tree UNREAD" in got.stderr
