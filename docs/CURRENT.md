@@ -1186,6 +1186,12 @@ not covered; 23 tools sealed); no registration names a brief. Findings queued: t
 description's unfilled `__B3_LOOK_P50_S__` and the stale tools.md prose (430); brain.env.example's
 three old-path citations (folded into 427).
 Next: 417.
+LANDED (2026-11-10 18:48Z) 417: af69fde5 (tree 3b551748; LIGHT), published 18:43:43Z; boot clean, seal unchanged
+(18068->19200, 23 tools, warm 17). jinja2 tracebacks at boot 0 (was 2); /health.engine.boot_tracebacks
+0. Cause: the token counter tried a system-only render first (400 + traceback) then fell back; the
+fallback body now goes first, byte-identical, calibration unchanged. A render with no user turn is
+refused with one WARNING.
+Next: 422.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1602,7 +1608,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 417 (the boot renders no empty conversation; BUILDING) -> 417 (the boot renders no empty conversation) -> 422 (episodic and the corpus take the robot's day) -> 423 (a fixed line when the engine is down) -> 425 (no re-phase on a docs-only commit) -> 426 (engine_verification after a docker start) -> 427 (no bare engine name in the brain; the env example repinned) -> 428 (the clip ring) -> 418 again (the R2T2 screen on real clips) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 422 (episodic and the corpus take the robot's day; BUILDING) -> 417 (the boot renders no empty conversation) -> 422 (episodic and the corpus take the robot's day) -> 423 (a fixed line when the engine is down) -> 425 (no re-phase on a docs-only commit) -> 426 (engine_verification after a docker start) -> 427 (no bare engine name in the brain; the env example repinned) -> 428 (the clip ring) -> 418 again (the R2T2 screen on real clips) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1623,10 +1629,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-1. 417 (BUILDING): the boot renders no empty conversation (416's finding: 2 jinja2 tracebacks
-   "No user query found in messages" in the engine log at every brain boot, about 26 on 11-08
-   before 395; the brain's boot-time renders send a prompt with no user turn).
-9. 422, after 417: the episodic day and the becoming comprehension corpus take the robot's day
+1. 422 (BUILDING): the episodic day and the becoming comprehension corpus take the robot's day
    (420's finding: the note now selects 04:00-04:00 but episodic and the corpus still use the
    calendar day, so a 00:30 moment is in one day's note and another day's episode).
 10. 423, after 422 (small): one fixed spoken line when Tier A is unreachable (decision 156).
