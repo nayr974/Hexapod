@@ -1194,6 +1194,12 @@ refused with one WARNING.
 Next: 422.
 422's brief was missing on origin (gx10-2, 18:5xZ); written now; gx10-2 builds 423 meanwhile.
 Next: 423, then 422.
+LANDED (2026-11-10 19:40Z) 423: fa4295c3 (tree 22c6fc4a; LIGHT), published 19:35:48Z; boot clean, prefix
+18060->19200 (was 18068, same block), 23 tools, warm 17. A voice run that errors TIER_NOT_ANSWERING
+(refused or timed-out connect) speaks "I'm offline for a few minutes." once per 5 min, after the
+rows, never in history; /health.gateway.offline_lines 0. Gaps (decision 156: no more effort here):
+a mid-stream drop or a 503 is silent; nothing on the voice path reads Tier A health.
+Next: 422.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1631,10 +1637,9 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-1. 422 (brief written 2026-11-10 18:49Z; gx10-2 builds 423 meanwhile, then 422): the episodic day and the becoming comprehension corpus take the robot's day
+1. 422 (BUILDING): the episodic day
    (420's finding: the note now selects 04:00-04:00 but episodic and the corpus still use the
    calendar day, so a 00:30 moment is in one day's note and another day's episode).
-10. 423, after 422 (small): one fixed spoken line when Tier A is unreachable (decision 156).
 11. 425, after 423 (small, tools): a docs-only origin commit does not force a re-phase (the window
    phase compares the tree with docs/ excluded, or the engine-free receipt records a code-tree hash);
    a spent engine-free done ref is released by the window phase itself (421's two findings).
