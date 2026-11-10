@@ -1096,6 +1096,12 @@ Q5_1 38.4, Q8_0 54.4, BF16 102 GB. On 128 GB: UD-Q4_K_XL 111 GB tight; IQ4_XS ma
 throughout, about 99 GiB. The brain speaks the MiaAI runtime API (1600-block alignment, embeds,
 MTP argv), so this is an engine port, not a swap. ANSWER: brief 424, a measurement after 414;
 the port is a brief only if an arm wins on his read. Next: 421's receipt, then 414's, then 424.
+DISK (2026-11-10 07:12Z, read by gx10-2): gx10-1 one NVMe 916G, 689G used, 181G free; ~/.cache/huggingface 195G
+(the live NVFP4 99G; a top-level hub/blobs 96G unexplained, being read); docker images 65G (8, 3
+active); ~/.cache/vllm 30G; ~/bench-archive 27G (Gemma 19G). 424 trimmed to two arms; the BF16
+download waits for freed space. DECISION 159: "check the blobs, and we can clear any gemma4
+leftovers": the Gemma container, image and checkpoint go after 414's window; blobs wait on the read.
+Next: 421's receipt, then 414's, then 424.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no

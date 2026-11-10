@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 159. The Gemma4 leftovers on gx10-1 go (his own session, 2026-11-10 07:12Z)
+
+**What.** gx10-1's one NVMe has 181 GB free against about 300 GB of GGUF downloads for brief 424; the Gemma checkpoint (19 GB), its stopped container and image were kept as the way back after decision 155. **His words:** "check the blobs, and we can clear any gemma4 leftovers" **Effect.** gx10-2 removes the `gemma4-a4b` container, its image and ~/bench-archive/395/hf by the deletion rule after 414's window closes, bench/395's logs kept; the 96 GB `hub/blobs` is read first and its removal waits for his word on what it is.
+
 ### 158. CLAUDE.md is not frozen; it holds rules only (his own session, 2026-11-10 04:52Z)
 
 **What.** Asked whether to lift the 10-29 freeze (decision 122, no new rule line until 11-29) to put decision 157 into CLAUDE.md. **His words:** "a freeze was probably too strong, what we shouldn't do however is add any sort of record or log to it" **Effect.** The freeze line is replaced: CLAUDE.md takes a rule when one is needed and never a record, log, incident, date table or handoff; decision 157 is now its first line under "How work moves".
