@@ -43,6 +43,20 @@ REPO = pathlib.Path(__file__).resolve().parents[1]
 SCRIPT = REPO / "tools" / "four_gates.sh"
 
 
+@pytest.fixture(autouse=True)
+def _the_engine_pin(tmp_path_factory, monkeypatch):
+    """399: THE ENGINE'S NAME COMES FROM THE PIN, and no arm may read this box's.
+
+    Every env in this file is built on `os.environ`, so the pin is set there: a
+    `BRAIN_ENV_FILE` naming the container the pre-399 arms were written against.
+    Without it the script refuses (exit 89) on a box with no brain.env, and on
+    gx10-1 every arm would read the LIVE pin. The 399 arms override it.
+    """
+    pin = tmp_path_factory.mktemp("pin") / "brain.env"
+    pin.write_text("BRAIN_TOKEN=decoy\nBRAIN_ENGINE_CONTAINER=qwen38-flash\n")
+    monkeypatch.setenv("BRAIN_ENV_FILE", str(pin))
+
+
 def sh(*args: str) -> subprocess.CompletedProcess:
     return subprocess.run(["bash", str(SCRIPT), *args], capture_output=True,
                           text=True, cwd=REPO)
@@ -771,6 +785,8 @@ def _sandbox(tmp_path, *, census=None, tracked=()):
     shutil.copy2(REPO / "tools" / "receipt_mode.py", root / "tools" / "receipt_mode.py")
     shutil.copy2(REPO / "tools" / "module_level_skips.py",
                  root / "tools" / "module_level_skips.py")
+    #: 399: the engine's name is read from the pin by this sibling of the script.
+    shutil.copy2(REPO / "tools" / "engine_pin.py", root / "tools" / "engine_pin.py")
 
     #: THE STUB'S FORMAT IS THE REAL CENSUS'S, and
     #: `test_THE_STUB_CENSUS_PRINTS_THE_REAL_CENSUS_FORMAT` asserts that
@@ -1077,8 +1093,13 @@ def _stub_make(tmp_path, *, red_gate=None, mode="FULL", docker=DOCKER_STOPPED):
     #: subject is a PATH with no docker on it.
     if docker is not None:
         _stub_docker(tmp_path, docker)
+    #: 399: THE ENGINE'S NAME COMES FROM THE PIN, so every arm gets one: the
+    #: container the pre-399 arms were written against. A 399 arm overrides it.
+    pin = tmp_path / "brain-pin.env"
+    pin.write_text("BRAIN_TOKEN=decoy\nBRAIN_ENGINE_CONTAINER=qwen38-flash\n")
     return {**os.environ, "PATH": f"{stub}:{os.environ['PATH']}",
-            "FOUR_GATES_MODE_TOOL": _mode_tool(tmp_path, mode)}
+            "FOUR_GATES_MODE_TOOL": _mode_tool(tmp_path, mode),
+            "BRAIN_ENV_FILE": str(pin)}
 
 
 def _mode_tool(tmp_path, mode="FULL") -> str:
@@ -1425,6 +1446,8 @@ def _plant_census_repo(tmp_path, census_body):
     #: refusal for the wrong reason here. With no `origin` remote the pre-flight then
     #: reads NOT APPLICABLE and proceeds, which is what these census arms are about.
     shutil.copy2(REPO / "tools" / "receipt_mode.py", root / "tools" / "receipt_mode.py")
+    #: 399: the engine's name is read from the pin by this sibling of the script.
+    shutil.copy2(REPO / "tools" / "engine_pin.py", root / "tools" / "engine_pin.py")
     census = root / "tools" / "box_census.sh"
     census.write_text(census_body)
     census.chmod(0o755)
@@ -5755,3 +5778,34 @@ def test_421_THE_MAKEFILE_HAS_THE_WINDOW_TARGET_AND_THE_ORDERS_KNOB():
     assert orders.returncode == 0, orders.stderr
     #: the recipe is one shell `if`; under REPLAY_GATE=0 its condition is false
     assert 'if [ "0" = 1 ]' in orders.stdout, orders.stdout
+
+
+# ====================================================================== 399
+#: THE ENGINE'S NAME COMES FROM THE PIN: `tier-a` maps to the container
+#: `BRAIN_ENGINE_CONTAINER` names, never to a literal.
+
+
+def test_399_TIER_A_IS_THE_PINNED_CONTAINER(tmp_path):
+    pin = tmp_path / "gemma.env"
+    pin.write_text("BRAIN_TOKEN=decoy\nBRAIN_ENGINE_CONTAINER=gemma4-a4b\n")
+    env = {**_stub_make(tmp_path), "BRAIN_ENV_FILE": str(pin),
+           "CENSUS_CALLS": str(tmp_path / "c399")}
+    got, _out = _outage_receipt(
+        tmp_path, env, "--window-minutes", "70", "--engine-outage", "tier-a",
+        "--grid-at", CLEAR_AT, name="pin399")
+    recorded = _docker_calls(tmp_path).read_text()
+    assert "gemma4-a4b" in recorded and "qwen38-flash" not in recorded, recorded
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert "tier-a verified stopped (gemma4-a4b" in got.receipt, got.receipt
+
+
+def test_399_NO_PIN_REFUSES_BEFORE_ANY_GATE_RUNS(tmp_path):
+    env = {**_stub_make(tmp_path), "BRAIN_ENV_FILE": str(tmp_path / "absent.env"),
+           "CENSUS_CALLS": str(tmp_path / "c399")}
+    got, out = _outage_receipt(
+        tmp_path, env, "--window-minutes", "70", "--engine-outage", "tier-a",
+        "--grid-at", CLEAR_AT, name="nopin399")
+    assert got.returncode == 89, got.stdout + got.stderr
+    assert "BRAIN_ENGINE_CONTAINER" in got.stdout + got.stderr
+    assert not _docker_calls(tmp_path).exists(), _docker_calls(tmp_path).read_text()
+    assert not list(out.glob("*.log")) if out.exists() else True

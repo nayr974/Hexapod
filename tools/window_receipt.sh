@@ -360,19 +360,9 @@ else
   GATES_DIR="$OUT/gates"; GATES_STDOUT="$OUT/four_gates.stdout"
 fi
 GUARD=hexapod-tier-a-restore
-#: ======================= THE ENGINE'S NAME, ONE SPELLING IN THIS FILE (323)
-#: The name the LIVE ARGV read resolves: `tools/quiet_gate.py`'s
-#: `DEFAULT_CONTAINER`, which `read_engine_argv` hands to `docker inspect` to
-#: get the engine's own `Path`/`Args` and from them Tier A's port.
-#: `tools/four_gates.sh` maps its `tier-a` token to the same literal. Three
-#: spellers, held equal by `tests/test_window_receipt.py` -- the arrangement
-#: `brain/row_keys.py` and `perception/row_keys.py` are in (CLAUDE.md) -- so a
-#: rename reds a test instead of silently reading an absent engine on the box
-#: that has one.
-ENGINE_NAME=qwen38-flash
 #: ============= THE SERVE-LINE READ'S BOUND (274 step 0a), CHOSEN BY MEASUREMENT
 #: **THE READER IS NOT MONOTONIC IN N, SO "GROW N UNTIL IT COVERS THE START" IS
-#: UNSOUND.** Measured on gx10-1 2026-10-25 against the live `qwen38-flash`
+#: UNSOUND.** Measured on gx10-1 2026-10-25 against the live the Qwen container
 #: (`running`, `.State.StartedAt` 2026-10-24T18:21:18.137353984Z, driver
 #: `json-file`, `.HostConfig.LogConfig.Config` EMPTY -- no rotation configured):
 #:
@@ -409,6 +399,33 @@ SERVE_LINE_TS=""
 mkdir -p "$OUT/gates"
 
 log() { echo "$(date -u +%FT%T.%3NZ) $*"; }
+
+#: ======================= THE ENGINE'S NAME COMES FROM THE PIN (323, then 399)
+#: The name is `BRAIN_ENGINE_CONTAINER` in the brain's own env file
+#: (`$BRAIN_ENV_FILE`, else `~/.config/hexapod/brain.env`), read by
+#: `tools/engine_pin.py` -- a non-executing parser that reads that ONE key and
+#: prints nothing else of a file full of secrets. `tools/four_gates.sh` and
+#: `tools/quiet_gate.py` read it through the same tool. Until 399 all three
+#: spelled the Qwen container as a literal, so after 395's swap a FULL receipt
+#: on gx10-1 would have stopped nothing and its guard would have started the
+#: old engine beside the new one: two engines on one box.
+#:
+#: **NO DEFAULT NAME.** An unreadable file, a missing key or a value that is not
+#: a container name REFUSES here (exit 89), before anything is armed or stopped.
+#: An EMPTY value is the brain's own "no Docker read" and means this box
+#: declares no engine: the presence read below then reports none and nothing is
+#: stopped.
+ENGINE_NAME=$(python3 "$HERE/engine_pin.py"); _pin_rc=$?
+case "$_pin_rc" in
+  0) log "engine pin: $ENGINE_NAME (BRAIN_ENGINE_CONTAINER, via $HERE/engine_pin.py)" ;;
+  4) ENGINE_NAME=""; log "engine pin: EMPTY -- this box declares no engine (BRAIN_ENGINE_CONTAINER=)" ;;
+  *) log "REFUSING (exit 89): the engine pin is unreadable (engine_pin rc=$_pin_rc, see the line above)."
+     log "  The engine's container name comes from BRAIN_ENGINE_CONTAINER in \$BRAIN_ENV_FILE"
+     log "  (default ~/.config/hexapod/brain.env) and NO name is assumed (399). Set the pin, or"
+     log "  point BRAIN_ENV_FILE at a file that carries it; an empty value declares no engine."
+     log "  NOTHING HAS BEEN ARMED OR STOPPED."
+     exit 89 ;;
+esac
 
 #: ========================= THE VENV AND THE STORE, DERIVED (brief 235 step 1)
 #: **ABOVE THE CLASSIFIER CALL ON PURPOSE, AND THAT MOVE IS A FIX.** These two
@@ -714,10 +731,12 @@ _wr_precheck_gate() {
 if ! _wr_precheck_gate; then exit 98; fi
 
 arm_guard() {
+  #: 399: a guard with no pinned name would start nothing, or the wrong engine.
+  if [ -z "$ENGINE_NAME" ]; then log "GUARD FAILED TO ARM -- NO ENGINE PIN -- REFUSING TO STOP THE ENGINE"; return 1; fi
   systemctl --user reset-failed "$GUARD.service" 2>/dev/null
   systemctl --user stop "$GUARD.timer" 2>/dev/null
   systemd-run --user --on-active="${GUARD_MIN}min" --unit="$GUARD" \
-    --timer-property=AccuracySec=1s /usr/bin/docker start qwen38-flash >/dev/null 2>&1
+    --timer-property=AccuracySec=1s /usr/bin/docker start "$ENGINE_NAME" >/dev/null 2>&1
   local t
   t=$(systemctl --user list-timers "$GUARD.timer" --no-pager 2>/dev/null | sed -n 2p | tr -s ' ' | cut -d' ' -f1-4)
   if [ -z "$t" ]; then log "GUARD FAILED TO ARM -- REFUSING TO STOP THE ENGINE"; return 1; fi
@@ -731,7 +750,7 @@ disarm_guard() { systemctl --user stop "$GUARD.timer" 2>/dev/null; log "guard di
 #: **THE TIMER DID NOT JUST SIT THERE: IT FIRED.** Measured on gx10-2, let fire
 #: deliberately so this would be behaviour and not a guess --
 #: `hexapod-tier-a-restore.service` at 2026-10-30 02:04:29 PDT ran
-#: `/usr/bin/docker start qwen38-flash`, got "No such container", exited 1, and
+#: `/usr/bin/docker start <engine>`, got "No such container", exited 1, and
 #: sat `ActiveState=failed Result=exit-code ExecMainStatus=1`. Three FULL
 #: receipts in one day left three of them in `systemctl --user --failed`, where
 #: the next reader takes them for a real engine failure on this box -- exactly
@@ -771,11 +790,11 @@ sweep_phantom_restore() {
 }
 
 start_engine() {
-  log "docker start qwen38-flash"
-  docker start qwen38-flash >/dev/null 2>&1
-  local started; started=$(docker inspect qwen38-flash --format '{{.State.StartedAt}}')
+  log "docker start $ENGINE_NAME"
+  docker start "$ENGINE_NAME" >/dev/null 2>&1
+  local started; started=$(docker inspect "$ENGINE_NAME" --format '{{.State.StartedAt}}')
   for i in $(seq 1 150); do
-    local st; st=$(docker inspect qwen38-flash --format '{{.State.Status}}' 2>/dev/null)
+    local st; st=$(docker inspect "$ENGINE_NAME" --format '{{.State.Status}}' 2>/dev/null)
     [ "$st" != "running" ] && { log "  CONTAINER '$st' -- died during load"; return 3; }
     local c; c=$(curl -s -o /dev/null -w '%{http_code}' --max-time 4 http://127.0.0.1:18300/v1/models 2>/dev/null)
     if [ "$c" = "200" ]; then
@@ -785,7 +804,7 @@ start_engine() {
       #
       #: **AND THE READ IS BOUNDED, BECAUSE THE UNBOUNDED ONE COULD NOT SEE THIS
       #: START AT ALL** (274 step 0a). What stood here was
-      #: `docker logs --timestamps qwen38-flash` with no bound. Measured on
+      #: `docker logs --timestamps <engine>` with no bound. Measured on
       #: gx10-1 2026-10-25, against the engine `running` since
       #: 2026-10-24T18:21:18.137353984Z: that read returns 508,637 stdout and
       #: 5,690 stderr entries, 120,637,893 bytes, and its NEWEST entry is
@@ -807,7 +826,7 @@ start_engine() {
       #: sentence below is only readable against the entry count and the stamp
       #: range the read actually returned, and a coverage figure on its own line
       #: is one an abridged log loses.
-      local logs; logs=$(docker logs --timestamps --tail "$SERVE_LOG_TAIL_N" qwen38-flash 2>&1)
+      local logs; logs=$(docker logs --timestamps --tail "$SERVE_LOG_TAIL_N" "$ENGINE_NAME" 2>&1)
       local nlog oldest newest last
       #: `grep .` AND NOT `wc -l`: `printf '%s\n'` over an empty capture emits
       #: one empty line, so `wc` would report 1 entry over a read that returned
@@ -857,7 +876,7 @@ start_engine() {
       #: verdict about the ENGINE over a read that could not contain the line it
       #: was judging. MEASURED on this box 2026-10-25 05:53Z, against
       #: `.State.StartedAt` 2026-10-24T18:21:18.137353984Z:
-      #: `docker logs --timestamps --tail 3000 qwen38-flash` returned oldest
+      #: `docker logs --timestamps --tail 3000 <engine>` returned oldest
       #: 2026-10-24T22:32:38Z, newest 2026-10-25T05:53:11Z and ZERO serve lines --
       #: forward coverage HELD, the back edge never asked, and rc 5 would have
       #: been printed over a four-hour hole with the start inside it. The sentence
@@ -953,7 +972,7 @@ start_engine() {
   log "  CEILING: /v1/models never reached 200 in 15 min"; return 4
 }
 
-log "######## pre-state: $(docker inspect qwen38-flash --format '{{.State.Status}}') TierA=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1:18300/v1/models)"
+log "######## pre-state: $(docker inspect "$ENGINE_NAME" --format '{{.State.Status}}') TierA=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1:18300/v1/models)"
 #: **CAPTURED AND THEN PRINTED, NOT PRINTED AND THEN RE-READ** (274 step 6).
 #: This tree id is the only thing this script knows about WHICH TREE it is taking
 #: a receipt of, and the VERDICT block far below needs it to tell this run's
@@ -969,7 +988,7 @@ for o in 30 180 400; do log "  clock SOURCE before: test-clock.$o.log $(stat -c 
 #: ============== THE ENGINE'S PRESENCE, READ FROM THE BOX (323) ==============
 #: **A FULL RECEIPT TAKES AN OUTAGE ONLY WHERE THE ENGINE IS.** Until today the
 #: outage was a function of `$MODE` ALONE, so on gx10-2 -- where
-#: `docker inspect qwen38-flash` has never resolved -- every FULL receipt
+#: `docker inspect <engine>` has never resolved -- every FULL receipt
 #: declared a Tier A outage it could not take: the stop line read
 #: `NO SUCH CONTAINER ... TierA=000 ... this receipt took NO outage`,
 #: `start_engine` returned rc=3 for the same reason, the green run published
@@ -997,7 +1016,9 @@ for o in 30 180 400; do log "  clock SOURCE before: test-clock.$o.log $(stat -c 
 ENGINE_HERE=no
 ENGINE_WHY=""
 _eng_docker=yes; command -v docker >/dev/null 2>&1 || _eng_docker=no
-if [ "$_eng_docker" = no ]; then
+if [ -z "$ENGINE_NAME" ]; then
+  ENGINE_WHY="the engine pin is EMPTY (BRAIN_ENGINE_CONTAINER=): this box declares no engine, so no container was read"
+elif [ "$_eng_docker" = no ]; then
   ENGINE_WHY="NO DOCKER ON THIS BOX (command -v docker found nothing), so $ENGINE_NAME was never read here"
 else
   _eng_st=""; _eng_rc=0
@@ -1203,12 +1224,12 @@ if [ "$MODE" = FULL ] && [ "$ENGINE_HERE" = yes ] && [ "$WR_PHASE" = window ]; t
   #: Z: `window_cost.py` bounds a TEXT column, where `Z` sorts above `.` and a
   #: `Z` bound drops every row in its own boundary second.
   STOP_TS=$(date -u +%FT%T)
-  docker stop -t 30 qwen38-flash >/dev/null 2>&1; _stop_rc=$?
+  docker stop -t 30 "$ENGINE_NAME" >/dev/null 2>&1; _stop_rc=$?
   #: ====== 251 AMENDMENT ITEM 2: A 000 BECAUSE STOPPED IS NOT A 000 BECAUSE ABSENT
   #:
   #: **THIS LINE USED TO SAY THE SAME WORDS OVER TWO OPPOSITE EVENTS.** It read
   #: `state $(docker inspect ...) TierA=... (expect 000)`, and on a box where
-  #: `qwen38-flash` DOES NOT EXIST -- gx10-2 today -- `docker inspect` writes
+  #: the Qwen container DOES NOT EXIST -- gx10-2 today -- `docker inspect` writes
   #: "No such object" to stderr and exits 1, so the capture came back EMPTY and
   #: the line published `state  TierA=000 (expect 000)`. A receipt that stopped
   #: the robot's engine and a receipt that stopped nothing at all printed the
@@ -1228,7 +1249,7 @@ if [ "$MODE" = FULL ] && [ "$ENGINE_HERE" = yes ] && [ "$WR_PHASE" = window ]; t
   #: absent alongside a non-zero exit: a `getattr` default cannot report ABSENT,
   #: and neither can an unchecked command substitution.
   _st=""; _st_rc=0
-  _st=$(docker inspect qwen38-flash --format '{{.State.Status}}' 2>/dev/null) || _st_rc=$?
+  _st=$(docker inspect "$ENGINE_NAME" --format '{{.State.Status}}' 2>/dev/null) || _st_rc=$?
   _tier=$(curl -s -o /dev/null -w '%{http_code}' --max-time 4 http://127.0.0.1:18300/v1/models)
   #: **AND THE ABSENT BRANCH ITSELF HAD TWO SUBJECTS**, which gx10-2 caught by
   #: measuring its own box rather than agreeing: `command -v docker` RESOLVES

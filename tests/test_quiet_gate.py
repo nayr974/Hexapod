@@ -135,6 +135,19 @@ def _load_gate():
 
 GATE = _load_gate()
 
+#: 399: the gate has NO default container -- the name is the brain's pin,
+#: `BRAIN_ENGINE_CONTAINER`, read by `tools/engine_pin.py` and refused when
+#: absent (`tests/test_399_engine_pin.py` drives that read for real). The arms in
+#: this file are about the clauses, and their env files are about clause 4, so the
+#: pin is answered here with the container they were written against.
+TEST_CONTAINER = "qwen38-flash"
+
+
+@pytest.fixture(autouse=True)
+def _the_pin_names_the_test_container(monkeypatch):
+    stub = SimpleNamespace(OK=0, read_pin=lambda path: (0, TEST_CONTAINER, "fixture pin"))
+    monkeypatch.setattr(GATE, "_engine_pin", lambda: stub)
+
 
 # --------------------------------------------------------------- argv samples
 #
@@ -1832,7 +1845,7 @@ def test_every_docker_call_a_whole_gate_read_makes_is_a_permitted_read(
     #: every one of them names the container.
     assert [call[0] for call in calls] == ["inspect", "inspect", "logs", "logs"], calls
     assert set(call[0] for call in calls) == {"inspect", "logs"}, calls
-    assert all(GATE.DEFAULT_CONTAINER in call for call in calls), calls
+    assert all(TEST_CONTAINER in call for call in calls), calls
 
 
 def test_the_hand_written_error_format_is_still_the_writers_own():

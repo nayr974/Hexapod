@@ -1,0 +1,48 @@
+# THE LIVE TIER A ENGINE'S HOST-MEMORY WATCHDOG, PERSISTENT (brief 399, part 5).
+#
+# WHY A UNIT. Until 399 the watchdog was a transient `systemd-run --user
+# --collect` unit (`hexapod-memwatch-<container>`, boot_actor.py's form): a
+# reboot brought the engine back through `restart=unless-stopped` and left it
+# UNWATCHED, and on unified memory an exhausted pool hangs the kernel instead of
+# raising an OOM. Enabled under `default.target`, this one comes back with the
+# box; the transient form is kept for a bench window only.
+#
+# WHICH CONTAINER. None is named here: `tools/engine_memwatch.sh` reads
+# BRAIN_ENGINE_CONTAINER from the brain's env file at EVERY start
+# (`tools/engine_pin.py`, one key, no execution) and refuses without it. After a
+# swap the pin moves (`tools/brain_env_set.py`) and this unit is restarted; the
+# restore (`tools/engine_restore.sh`) restarts it only when the pin names the
+# engine it started.
+#
+# THE WATCHDOG is the MiaAI `memwatch.sh` from the live runtime stage (the
+# sha256 `live_plan.py` pins as MEMWATCH_SHA), with boot_actor.py's floors.
+#
+# Install: `make units-install` copies it (and rewrites the repo path); then
+# `systemctl --user enable --now hexapod-memwatch.service` on the engine box.
+
+[Unit]
+Description=Host-memory watchdog for the live Tier A engine (container from BRAIN_ENGINE_CONTAINER)
+Documentation=file:///home/ryan/Repos/Hexapod/docs/tasks/399-the-engines-name-comes-from-the-pin.md
+# Restart=always on a watchdog that exits while its engine is down must never
+# hit the start limit and stay dead.
+StartLimitIntervalSec=0
+
+[Service]
+Type=exec
+Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+Environment=BRAIN_ENV_FILE=%h/.config/hexapod/brain.env
+Environment=MEMWATCH_SCRIPT=%h/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8/files/memwatch.sh
+Environment=MEMWATCH_MIN_FREE_GIB=2
+Environment=MEMWATCH_FREE_GATE_GIB=10
+Environment=MEMWATCH_GRACE=30
+Environment=MEMWATCH_LOG=%h/.local/state/hexapod/log/memwatch-engine.log
+Environment=MEMWATCH_ARCHIVE_DIR=%h/.local/state/hexapod/log/memwatch-archive
+ExecStartPre=/bin/mkdir -p %h/.local/state/hexapod/log/memwatch-archive
+ExecStart=/bin/bash /home/ryan/Repos/Hexapod/tools/engine_memwatch.sh
+StandardOutput=append:%h/.local/state/hexapod/log/memwatch-engine.log
+StandardError=append:%h/.local/state/hexapod/log/memwatch-engine.log
+Restart=always
+RestartSec=15
+
+[Install]
+WantedBy=default.target

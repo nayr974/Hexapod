@@ -316,6 +316,11 @@ def box(tmp_path: Path):
     state.mkdir()
     fake_venv = tmp_path / "fake-venv"
     (fake_venv / "bin").mkdir(parents=True)
+    #: 399: THE ENGINE'S NAME COMES FROM THE PIN, so every arm gets one. The
+    #: value is the container the pre-399 arms were written against; the 399
+    #: arms override `BRAIN_ENV_FILE` with a pin of their own, or none.
+    pin = tmp_path / "brain.env"
+    pin.write_text("BRAIN_TOKEN=decoy\nBRAIN_ENGINE_CONTAINER=qwen38-flash\n")
 
     path = str(bindir)
     _assert_stubs_first(bindir, path)
@@ -339,6 +344,7 @@ def box(tmp_path: Path):
             "HEXAPOD_STORE": str(tmp_path / "nonexistent-store.db"),
             "GIT_CONFIG_GLOBAL": "/dev/null",
             "GIT_CONFIG_SYSTEM": "/dev/null",
+            "BRAIN_ENV_FILE": str(pin),
             **env_extra,
         }
         argv = [str(tool or TOOL), str(w), str(out)]
@@ -2122,26 +2128,23 @@ def test_323_THE_ENGINE_PRESENT_PATH_TAKES_NO_SWEEP_AT_ITS_CLOSE(box):
 
 
 def test_323_THE_ENGINE_NAME_IS_THE_ONE_THE_LIVE_ARGV_TOOL_RESOLVES():
-    """**THE NAME HAS THREE SPELLERS AND THEY ARE HELD EQUAL BY THIS ARM.**
+    """**THE NAME HAS THREE READERS AND ONE SOURCE (323, then 399).**
 
-    `tools/quiet_gate.py`'s `DEFAULT_CONTAINER` is the name the live-argv read
-    resolves (`read_engine_argv` asks `docker inspect` for that container's own
-    `Path` and `Args`); `tools/four_gates.sh` maps the `tier-a` token to it; and
-    this wrapper decides the outage by inspecting it. A rename of one is caught
-    here rather than by a receipt that silently reads an absent engine on the
-    box that has one -- the same arrangement `brain/row_keys.py` and
-    `perception/row_keys.py` are held in.
+    Until 399 the three spelled one literal and this arm held them equal; after
+    395's swap all three were equally wrong. Now `tools/quiet_gate.py` (the
+    live-argv read), `tools/four_gates.sh` (the `tier-a` token) and this wrapper
+    (the outage) each read `BRAIN_ENGINE_CONTAINER` through `tools/engine_pin.py`,
+    and none of them carries a name of its own.
     """
-    wrapper = re.search(r"^ENGINE_NAME=(\S+)$", TOOL.read_text(), re.M)
-    assert wrapper, "tools/window_receipt.sh has no ENGINE_NAME assignment"
-    live = re.search(r'^DEFAULT_CONTAINER = "([^"]+)"$',
-                     (REPO / "tools/quiet_gate.py").read_text(), re.M)
-    assert live, "tools/quiet_gate.py has no DEFAULT_CONTAINER"
-    gates = re.search(r'tier-a\|tiera\)\s*_name="([^"]+)"',
-                      (REPO / "tools/four_gates.sh").read_text())
-    assert gates, "tools/four_gates.sh no longer maps tier-a to a container"
-    assert wrapper.group(1) == live.group(1) == gates.group(1), (
-        wrapper.group(1), live.group(1), gates.group(1))
+    wrapper = TOOL.read_text()
+    gates = (REPO / "tools/four_gates.sh").read_text()
+    live = (REPO / "tools/quiet_gate.py").read_text()
+    assert re.search(r'^ENGINE_NAME=\$\(python3 "\$HERE/engine_pin\.py"\)', wrapper, re.M)
+    assert re.search(r'^ENGINE_NAME=\$\(python3 "\$HERE/engine_pin\.py"\)', gates, re.M)
+    assert re.search(r'tier-a\|tiera\)\s*_name="\$ENGINE_NAME"', gates)
+    assert '"engine_pin.py"' in live and "DEFAULT_CONTAINER" not in live
+    for text in (wrapper, gates, live):
+        assert "qwen38-flash" not in text
 
 
 def test_323_THE_DECISION_IS_READ_FROM_THE_BOX_AND_NOT_FROM_A_HOSTNAME():
@@ -2349,3 +2352,45 @@ def test_421_LIGHT_REFUSES_A_PHASE(box):
     rc, out = box("--phase", "engine-free", WR_MODE="LIGHT", WR_MODE_RC="0")
     assert rc == 2, out
     assert not _calls(box.calls(), "four_gates.sh")
+
+
+# ====================================================================== 399
+#: THE ENGINE'S NAME COMES FROM THE PIN. Before 399 this file spelled the Qwen
+#: container, so after a swap a FULL receipt stopped nothing and its guard
+#: started the old engine beside the new one (395 phase P).
+
+
+def test_399_FULL_STOPS_AND_GUARDS_THE_PINNED_ENGINE(box, tmp_path):
+    pin = tmp_path / "gemma.env"
+    pin.write_text("BRAIN_TOKEN=decoy\nBRAIN_ENGINE_CONTAINER=gemma4-a4b\n")
+    rc, out = box("--window-minutes", "70", "--engine-outage", "tier-a",
+                  WR_MODE="FULL", WR_MODE_RC="1", BRAIN_ENV_FILE=str(pin))
+    assert rc == 0, out
+    lines = box.calls()
+    armed = next(ln for ln in lines if ln.startswith("systemd-run "))
+    assert armed.endswith("/usr/bin/docker start gemma4-a4b"), armed
+    assert "docker stop -t 30 gemma4-a4b" in lines, lines
+    assert not any("qwen38-flash" in ln for ln in lines), lines
+    assert "engine pin: gemma4-a4b" in out, out
+    assert "decoy" not in out
+
+
+def test_399_NO_PIN_REFUSES_BEFORE_ANYTHING_IS_ARMED_OR_STOPPED(box, tmp_path):
+    rc, out = box("--window-minutes", "70", "--engine-outage", "tier-a",
+                  WR_MODE="FULL", WR_MODE_RC="1",
+                  BRAIN_ENV_FILE=str(tmp_path / "absent.env"))
+    assert rc == 89, out
+    assert "NOTHING HAS BEEN ARMED OR STOPPED" in out, out
+    lines = box.calls()
+    assert not any(ln.startswith(("docker", "systemd-run", "four_gates")) for ln in lines), lines
+
+
+def test_399_AN_EMPTY_PIN_IS_A_BOX_WITH_NO_ENGINE_AND_NOTHING_IS_STOPPED(box, tmp_path):
+    pin = tmp_path / "none.env"
+    pin.write_text("BRAIN_ENGINE_CONTAINER=\n")
+    rc, out = box("--window-minutes", "70", WR_MODE="FULL", WR_MODE_RC="1",
+                  BRAIN_ENV_FILE=str(pin))
+    assert "engine presence: no" in out, out
+    lines = box.calls()
+    assert not any(ln.startswith(("docker stop", "docker start", "systemd-run"))
+                   for ln in lines), lines

@@ -160,7 +160,7 @@ ON.
     answers.
     The live reading, 2026-09-26 12:5xZ: `vllm serve
     local-inference-lab/Qwen3.8-Flash-Next-NVFP4 ... --host 127.0.0.1 --port
-    18300`, 43 argv tokens, from `docker inspect qwen38-flash`.
+    18300`, 43 argv tokens, from `docker inspect <engine>`.
 
 CLAUSE 4 -- STT and TTS ANSWERING, one request each, in the same call.
     With the speech box dead (gx10-2 wedged 2026-09-24 16:41Z), Ryan's words
@@ -278,7 +278,7 @@ CLAUSE 5 -- Ryan's own quiet since his last turn. WAIVED BY DEFAULT: the
     THE ENGINE. Measured 2026-10-03: the engine container's `State.StartedAt`
     is 2026-10-02T20:54:59.952887951Z and `brain.service` entered active at
     2026-10-03 00:42:20Z, 13,640 s later, with the engine's `StartedAt`
-    UNCHANGED by it (`docker inspect qwen38-flash`, `systemctl --user show
+    UNCHANGED by it (`docker inspect <engine>`, `systemctl --user show
     brain -p ActiveEnterTimestamp`). The engine outlives a brain restart, so
     its boot is not part of what this courtesy covers -- and a margin on a
     bound derived from the wrong quantity is not a margin to widen. The two
@@ -569,7 +569,22 @@ DEFAULT_BRAIN_ENV_FILE = "~/.config/hexapod/brain.env"
 #: The URL is no longer the gate's own either: both sides now read
 #: `BRAIN_VOICE_TTS_URL`, the brain through its config and the gate through
 #: `resolve_speech_url` below, so there is nothing left to drift.
-DEFAULT_CONTAINER = "qwen38-flash"
+#: 399: NO DEFAULT CONTAINER. The engine's name is `BRAIN_ENGINE_CONTAINER` in
+#: the brain's env file (`--brain-env-file`), read by `tools/engine_pin.py`, the
+#: one tool every script reads the pin through; `--engine-container` is an
+#: OPERATOR OVERRIDE. An unreadable or empty pin refuses at `parse_args`.
+_ENGINE_PIN_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "engine_pin.py")
+
+
+def _engine_pin():
+    """`tools/engine_pin.py` as a module, loaded by path from beside this file."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("engine_pin_for_quiet_gate", _ENGINE_PIN_PATH)
+    if spec is None or spec.loader is None:      # pragma: no cover
+        raise ImportError(_ENGINE_PIN_PATH)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
 #: The uvicorn/vLLM line that means the routes are being served.
 SERVE_PATTERN = "Application startup complete"
 
@@ -586,7 +601,7 @@ SERVE_PATTERN = "Application startup complete"
 #:
 #: WHY A LADDER AND NOT ONE DEEPER NUMBER. Coverage is NOT MONOTONE in the
 #: depth on this container, measured here 2026-10-29T02:48:45Z by driving
-#: `_read_log_slice` itself against the live `qwen38-flash`:
+#: `_read_log_slice` itself against the live Qwen container:
 #:
 #:   tail   4,000:   4,000 entries  2026-10-29T01:20:24Z..now   0 serve lines
 #:   tail   5,000:   5,000 entries  2026-10-29T00:28:53Z..now   0 serve lines
@@ -1217,7 +1232,7 @@ def _read_log_slice(args: list[str], timeout: float) -> dict[str, Any]:
     that returned NO LINES AT ALL and a slice that returned thousands with no
     match were the same reading -- the empty instrument, in the one function
     whose answer bounds clause 2. Measured on gx10-1 2026-10-24T21:2xZ, that is
-    not hypothetical: `docker logs --since <anything>` on `qwen38-flash`
+    not hypothetical: `docker logs --since <anything>` on the Qwen container
     returns ZERO entries (rc 0, both streams empty, driven for
     `--since 1h`, `--since 3h` and three spellings of StartedAt) while
     `--tail 4000` returns 4,000 entries spanning 19:34:57Z..21:27:20Z. The
@@ -2141,7 +2156,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                         f"{DEFAULT_BRAIN_ENV_FILE}. ONLY those two keys are "
                         "read from it and no other key's value can reach this "
                         "tool's output; the file holds secrets.")
-    p.add_argument("--engine-container", default=DEFAULT_CONTAINER)
+    p.add_argument("--engine-container", default=None,
+                   help="OPERATOR OVERRIDE. Omit it and the name is BRAIN_ENGINE_CONTAINER "
+                        "from --brain-env-file (tools/engine_pin.py); no name is assumed.")
     p.add_argument("--serve-since", default=None,
                    help="OPERATOR OVERRIDE for clause 2's bound (ISO 8601). "
                         "Omit it and the gate reads the engine's own serve line.")
@@ -2156,6 +2173,17 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         p.error("--window-seconds must be a positive integer")
     if args.courtesy_seconds < 0:
         p.error("--courtesy-seconds must be zero (waived) or a positive integer")
+    if not args.engine_container:
+        try:
+            pin = _engine_pin()
+        except (OSError, ImportError) as exc:
+            p.error(f"the engine pin cannot be read: {_ENGINE_PIN_PATH} did not load "
+                    f"({type(exc).__name__}); no engine name is assumed (399)")
+        outcome, name, detail = pin.read_pin(args.brain_env_file)
+        if outcome != pin.OK:
+            p.error(f"BRAIN_ENGINE_CONTAINER: {detail}; no engine name is assumed (399). "
+                    "Set the pin or pass --engine-container")
+        args.engine_container = name
     if args.serve_since is not None:
         try:
             normalise_store_ts(args.serve_since)

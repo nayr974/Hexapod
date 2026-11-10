@@ -2,89 +2,69 @@
 # 395 STAGE (ii) UNCONDITIONAL TIER A RESTORE on gx10-1: the way back, as a guard.
 #
 # Owned by a transient --user timer (hexapod-tier-a-restore-395b) ARMED BEFORE
-# qwen38-flash is stopped, so it outlives the session; disarmed only after the
+# the baseline is stopped, so it outlives the session; disarmed only after the
 # successor serves, the brain is published on it and the first warm reads at the
 # floor. Fired by hand it is the way back line. Form of stage (i)'s restore.sh.
 #
+# GENERIC SINCE 399: the two containers come from the window's PLAN
+# (`RESTORE_PLAN=<plan.json>`, `live_plan.py make_successor_plan`): its
+# `candidate_name` is stopped and its `source_name` started, by
+# `tools/engine_restore.sh`, which REFUSES (exit 2, nothing written) when the
+# plan is missing, the two names are the same, or either container is absent.
+# Until 399 this file named both as literals.
+#
 # What it does, in order, and nothing else:
-#   1. stops the successor's policy actor and memwatch through THEIR units;
-#   2. stops the successor `gemma4-a4b` BY EXACT NAME (restart policy set to `no`
-#      first, so docker cannot bring it back) -- never rm, never rename;
-#   3. `docker start qwen38-flash` (never recreated; it kept its own config) and
-#      waits for /v1/models 200 on the port in ITS argv (18300);
-#   4. relaunches qwen38-flash's memwatch in boot_actor.py's exact form;
-#   5. if the window moved the brain's pins (marker .pins-moved in the record),
-#      writes the qwen38-flash values back with tools/brain_env_set.py and, if
-#      the brain was restarted onto them (marker .brain-restarted), publishes
-#      the revert with ONE tools/restart_ordered.py.
-# Idempotent: with qwen38-flash already serving it changes nothing but the pins.
+#   1. stops the successor's policy actor through ITS unit;
+#   2-4. `tools/engine_restore.sh --plan "$RESTORE_PLAN"`: the candidate stopped
+#      BY EXACT NAME (restart `no` first) -- never rm, never rename -- the source
+#      started and waited for on the port in ITS argv, its memwatch relaunched;
+#   5. if the window moved the brain's pins, the marker `.pins-moved` in the
+#      record holds the way-back values, one KEY=VALUE per line; they are written
+#      back with tools/brain_env_set.py ONLY if its BRAIN_ENGINE_CONTAINER is the
+#      container just started (else exit 7, pins untouched), and if the brain was
+#      restarted onto them (marker .brain-restarted) the revert is published
+#      with ONE tools/restart_ordered.py.
+# Idempotent: with the source already serving it changes nothing but the pins.
 set -uo pipefail
-REPO=/home/ryan/Repos/Hexapod
+REPO="${RESTORE_REPO:-/home/ryan/Repos/Hexapod}"
 REC="${RESTORE_REC:?RESTORE_REC=<the window record dir>}"
-NEW=gemma4-a4b
-OLD=qwen38-flash
 log() { echo "$(date -u +%FT%T.%3NZ) restore-395b: $*"; }
+[ -n "${RESTORE_PLAN:-}" ] || { log "REFUSED (exit 2): RESTORE_PLAN=<the window's plan.json> is not set; the containers come from the plan, never from this file. NOTHING HAS BEEN STOPPED OR STARTED."; exit 2; }
+START=$(python3 -c 'import json,sys; print((json.load(open(sys.argv[1])).get("source_name") or "").lstrip("/"))' "$RESTORE_PLAN" 2>/dev/null) || START=""
 T0=$(date +%s)
-log "fired (pid $$)"
-for u in hexapod-successor-policy "hexapod-memwatch-$NEW"; do
-  if [ "$(systemctl --user show "$u" -p ActiveState --value 2>/dev/null)" = active ]; then
-    systemctl --user stop "$u"; log "unit $u stopped rc=$?"
-  fi
-done
-st=$(/usr/bin/docker inspect "$NEW" --format '{{.State.Status}}' 2>/dev/null || echo absent)
-log "successor $NEW is $st"
-if [ "$st" != absent ]; then
-  /usr/bin/docker update --restart no "$NEW" >/dev/null 2>&1; log "  restart policy no rc=$?"
-  if [ "$st" = running ] || [ "$st" = restarting ]; then
-    /usr/bin/docker stop -t 30 "$NEW" >/dev/null 2>&1
-    log "  stopped, status now $(/usr/bin/docker inspect "$NEW" --format '{{.State.Status}}')"
-  fi
+log "fired (pid $$), plan $RESTORE_PLAN"
+#: The two-name refusals are engine_restore.sh's own (`--check-only` runs them
+#: and writes nothing), asked BEFORE this script stops anything, so a refused
+#: plan leaves even the policy actor running.
+bash "$REPO/tools/engine_restore.sh" --plan "$RESTORE_PLAN" --check-only; _ck=$?
+[ "$_ck" = 0 ] || exit "$_ck"
+u=hexapod-successor-policy
+if [ "$(systemctl --user show "$u" -p ActiveState --value 2>/dev/null)" = active ]; then
+  systemctl --user stop "$u"; log "unit $u stopped rc=$?"
 fi
-PORT=$(/usr/bin/docker inspect "$OLD" --format '{{json .Args}}' | python3 -c \
-  'import json,sys; a=json.load(sys.stdin); print(a[a.index("--port")+1])')
-log "$OLD was $(/usr/bin/docker inspect "$OLD" --format '{{.State.Status}}'), port $PORT from its argv"
-/usr/bin/docker start "$OLD" >/dev/null 2>&1
-log "docker start rc=$?  status now $(/usr/bin/docker inspect "$OLD" --format '{{.State.Status}}')"
-ok=0
-for _ in $(seq 1 200); do
-  s=$(/usr/bin/docker inspect "$OLD" --format '{{.State.Status}}' 2>/dev/null)
-  [ "$s" != running ] && { log "  $OLD '$s' after $(( $(date +%s) - T0 ))s -- DIED DURING LOAD"; exit 3; }
-  c=$(/usr/bin/curl -s -o /dev/null -w '%{http_code}' --max-time 4 "http://127.0.0.1:$PORT/v1/models")
-  if [ "$c" = 200 ]; then ok=1; log "  /v1/models 200 after $(( $(date +%s) - T0 ))s -- RESTORED"; break; fi
-  sleep 6
-done
-[ "$ok" = 1 ] || { log "  CEILING with no 200 -- NOT confirmed serving"; exit 4; }
-WU=hexapod-memwatch-$OLD
-if [ "$(systemctl --user show "$WU" -p ActiveState --value 2>/dev/null)" != active ]; then
-  MW=/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8/files/memwatch.sh
-  MD="/home/ryan/bench-archive/model-performance-d9d10/395b-restore-$(date -u +%Y%m%dT%H%M%SZ)"
-  mkdir -p "$MD"; chmod 700 "$MD"
-  systemctl --user reset-failed "$WU.service" 2>/dev/null
-  systemd-run --user --unit="$WU" --collect --service-type=exec --expand-environment=no \
-    --setenv=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
-    --setenv=MEMWATCH_MIN_FREE_GIB=2 --setenv=MEMWATCH_FREE_GATE_GIB=10 \
-    --setenv=MEMWATCH_GRACE=30 --setenv=MEMWATCH_LOG="$MD/memwatch.log" \
-    --setenv=MEMWATCH_ARCHIVE_DIR="$MD/archive" \
-    --property=StandardOutput=append:"$MD/memwatch.log" \
-    --property=StandardError=append:"$MD/memwatch.log" \
-    /bin/bash "$MW" "$OLD" 6 5 >/dev/null 2>&1
-  sleep 2
-  log "memwatch relaunched ($MD): $(systemctl --user show "$WU" -p ActiveState --value)"
-fi
+bash "$REPO/tools/engine_restore.sh" --plan "$RESTORE_PLAN"; _rc=$?
+[ "$_rc" = 0 ] || [ "$_rc" = 6 ] || exit "$_rc"
 if [ -e "$REC/.pins-moved" ]; then
-  # The qwen38-flash values. The three keys the live brain.env did not carry
-  # before the window are written as the code defaults they read as.
-  for kv in BRAIN_PREFIX_BLOCK=1600 BRAIN_HISTORY_MAX_BLOCKS=8 \
-            BRAIN_TIER_A_MODEL=qwen3.8-flash-next BRAIN_ENGINE_CONTAINER=qwen38-flash \
-            BRAIN_TIER_A_LOCK_LABEL=tier-a BRAIN_HISTORY_FOLD_BACKSTOP_BLOCKS=4; do
+  _pin_to=$(sed -n 's/^BRAIN_ENGINE_CONTAINER=//p' "$REC/.pins-moved" | tail -n 1)
+  if [ "$_pin_to" != "$START" ]; then
+    log "  pins NOT written back: .pins-moved names BRAIN_ENGINE_CONTAINER='${_pin_to}', not $START (exit 7)"
+    exit 7
+  fi
+  while IFS= read -r kv; do
+    case "$kv" in ''|'#'*) continue ;; esac
     /usr/bin/python3 "$REPO/tools/brain_env_set.py" "${kv%%=*}" "${kv#*=}"
     log "  pin ${kv%%=*} -> ${kv#*=} rc=$?"
-  done
+  done < "$REC/.pins-moved"
   rm -f "$REC/.pins-moved"
+  #: The persistent memwatch watches the PIN, which now names $START.
+  if [ "$_rc" = 6 ]; then
+    systemctl --user restart hexapod-memwatch.service; log "  persistent memwatch restarted on the moved pin rc=$?"
+    _rc=0
+  fi
   if [ -e "$REC/.brain-restarted" ]; then
     /usr/bin/python3 "$REPO/tools/restart_ordered.py"; log "  restart_ordered rc=$?"
     rm -f "$REC/.brain-restarted"
   fi
 fi
 log "done after $(( $(date +%s) - T0 ))s"
-exit 0
+exit "$_rc"

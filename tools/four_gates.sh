@@ -1220,7 +1220,7 @@ fi
 #: it. On 2026-10-19 all four of gx10-1's FULL receipts invoked this script
 #: directly under `arm_watcher.sh`, with `tools/window_receipt.sh` (the wrapper that
 #: runs `docker stop -t 30`) in none of their argv, and printed
-#: `grid: verdict CLEAR (declared outage: tier-a)` while `qwen38-flash` read
+#: `grid: verdict CLEAR (declared outage: tier-a)` while the Qwen container read
 #: `StartedAt 2026-10-18T21:14:57Z`, `RestartCount 0`, running throughout.
 #:
 #: A tool printing a figure about the world that nothing verified: the same
@@ -1243,7 +1243,7 @@ fi
 #: **A CLAUSE WHOSE SUBJECT IS ABSENT IS NOT A CLAUSE THAT PASSED -- AND NOT ONE
 #: THAT FAILED EITHER.**
 #:
-#: `tier-a` maps to the literal container `qwen38-flash`, which DOES NOT EXIST
+#: `tier-a` maps to the literal container the Qwen container, which DOES NOT EXIST
 #: on gx10-2. Until today the inspect-failure branch wrote one sentence --
 #: `UNREADABLE (no docker, or no such container: <name>)` -- over two opposite
 #: boxes, and gx10-2 measured the difference on its own: `command -v docker`
@@ -1292,7 +1292,7 @@ command -v docker >/dev/null 2>&1 || _have_docker=no
 #: WITH NO ENGINE, AND THIS RECEIPT SAID NOTHING ABOUT IT.** The `live` set
 #: SENDS REQUESTS to the serving engine, and the line below has always ended
 #: "`make test-live` runs the live set on purpose with the engine up (162)" --
-#: a command that can never run on gx10-2, where `docker inspect qwen38-flash`
+#: a command that can never run on gx10-2, where `docker inspect <engine>`
 #: has never resolved. So a gx10-2 receipt and a gx10-1 receipt carried the
 #: same sentence over two different states.
 #:
@@ -1306,10 +1306,26 @@ command -v docker >/dev/null 2>&1 || _have_docker=no
 #: exactly as each asks the classifier once: two readers, each printing what it
 #: read, so a disagreement is visible rather than inherited. It is read ONCE
 #: here and never through a pipe.
-ENGINE_NAME=qwen38-flash
+#: **399: THE NAME COMES FROM THE PIN**, `BRAIN_ENGINE_CONTAINER` in the brain's
+#: env file, read by `tools/engine_pin.py` (one key, no execution) -- the same
+#: tool the wrapper and `tools/quiet_gate.py` read it through. No name is
+#: assumed: an unreadable pin REFUSES (exit 89) before any gate runs; an EMPTY
+#: pin declares no engine on this box, and the presence read says so.
+ENGINE_NAME=$(python3 "$HERE/engine_pin.py"); _pin_rc=$?
+case "$_pin_rc" in
+  0|4) [ "$_pin_rc" = 4 ] && ENGINE_NAME="" ;;
+  *) echo "REFUSING (exit 89): the engine pin is unreadable (engine_pin rc=$_pin_rc, see the line above)."
+     echo "  The engine's container name comes from BRAIN_ENGINE_CONTAINER in \$BRAIN_ENV_FILE"
+     echo "  (default ~/.config/hexapod/brain.env) and NO name is assumed (399). Set the pin, or"
+     echo "  point BRAIN_ENV_FILE at a file that carries it; an empty value declares no engine."
+     echo "  No gate has run."
+     exit 89 ;;
+esac
 ENGINE_HERE=no
 ENGINE_WHY=""
-if [ "$_have_docker" = no ]; then
+if [ -z "$ENGINE_NAME" ]; then
+  ENGINE_WHY="the engine pin is EMPTY (BRAIN_ENGINE_CONTAINER=): this box declares no engine, so no container was read"
+elif [ "$_have_docker" = no ]; then
   ENGINE_WHY="no docker on this box (command -v docker found nothing), so $ENGINE_NAME was never read here"
 else
   _eng_st=""; _eng_rc=0
@@ -1332,7 +1348,12 @@ if [ -n "$OUTAGES" ]; then
     #: named; this script does not guess it (CLAUDE.md: the live engine's model
     #: is `Cmd[0]`, and a stays-list built from a flag search came back empty).
     _name="$_c"
-    case "$_c" in tier-a|tiera) _name="qwen38-flash" ;; esac
+    case "$_c" in tier-a|tiera) _name="$ENGINE_NAME" ;; esac
+    if [ -z "$_name" ]; then
+      OUTAGE_NA=$(( OUTAGE_NA + 1 ))
+      OUTAGE_SEEN="${OUTAGE_SEEN:+$OUTAGE_SEEN; }$_c NOT APPLICABLE (none on this box: the engine pin is EMPTY, so this box declares no engine)"
+      continue
+    fi
     #: **BOTH STAMPS, AND EACH BRANCH NAMES THE ONE THAT MEANS SOMETHING FOR
     #: IT** (task 251, 2026-10-22). This read used to format
     #: `'{{.State.Running}} {{.State.FinishedAt}}'`, and gates241b's refusal
