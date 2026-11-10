@@ -66,6 +66,35 @@ def day_of(store) -> date:
     return ts.astimezone(ZoneInfo(TZ)).date()
 
 
+def note_day_of(store) -> date:
+    """The ROBOT'S day the store's own clock is writing into (BRIEF 420).
+
+    The note (`becoming.nightly_daily_digest`) selects by
+    `daynotes.note_day_bounds`, 04:00 to 04:00 local, and the nightly hands it
+    `nightly.target_date_for(window start)`. So a reply written at 00:45 is in
+    the PREVIOUS calendar date's note, and asking the digest for `day_of` (the
+    calendar date) between 00:00 and 04:00 local asked for a day that had not
+    started: the speech row came back `[]` (414's FULL receipt, 07:18-09:10Z
+    2026-11-10, in all three of test, test-orders and test-clock). The day is
+    derived from the row, by the rule production uses on it.
+    """
+    from mind import nightly
+
+    rows = store.query("turns", order="id desc", limit=1)
+    assert rows, "build the day before asking which day it is"
+    ts = _dt.datetime.fromisoformat(str(rows[0]["ts"]).replace("Z", "+00:00"))
+    return nightly.target_date_for(ts.astimezone(ZoneInfo(TZ)))
+
+
+def _store_clock_at(monkeypatch, at: _dt.datetime) -> None:
+    """Every `ts` the store writes reads `at` (`brain.store.store.utcnow`)."""
+    from brain.store import store as store_mod
+
+    stamp = (at.astimezone(_dt.UTC).isoformat(timespec="milliseconds")
+             .replace("+00:00", "Z"))
+    monkeypatch.setattr(store_mod, "utcnow", lambda: stamp)
+
+
 def build_day(store, *, all_spoken: bool = False) -> dict[str, int]:
     """501 assistant replies over four sessions.
 
@@ -213,7 +242,7 @@ def test_the_daily_digest_counts_spoken_against_attempted(store):
     in `daily_digest`" -- per PERSON since BRIEF 411 (2): the four sessions'
     replies answer no identified speaker, so they are one `someone:` line."""
     build_day(store)
-    rows = becoming.nightly_daily_digest(store, None, day_of(store), tz=TZ)
+    rows = becoming.nightly_daily_digest(store, None, note_day_of(store), tz=TZ)
     assert rows["ok"]
     payload = read_state(store, becoming.DAILY_DIGEST_STATE)
     lines = payload["rows"]["speech"]
@@ -222,6 +251,36 @@ def test_the_daily_digest_counts_spoken_against_attempted(store):
     total_attempted = sum(int(ln.split()[3]) for ln in lines)
     assert (total_spoken, total_attempted) == (190, 501)
     assert "cancelled before any audio" in lines[0]
+
+
+@pytest.mark.parametrize("hour, minute", [(0, 45), (3, 59), (4, 0), (14, 0)])
+def test_the_digest_finds_the_replies_at_any_hour_of_the_robots_day(
+        store, monkeypatch, hour, minute):
+    """The fuse above, pinned off the wall clock: the store's clock is frozen at
+    `hour:minute` local TODAY (derived from the clock, never a literal), and the
+    note for the robot's day of those rows counts them. 00:45 and 03:59 are the
+    hours the calendar day missed; 04:00 and 14:00 are the control. And the
+    production rule it rests on: before 04:00 the rows are NOT in the calendar
+    date's note, they are the day before's (BRIEF 420, `nightly.target_date_for`).
+    """
+    local = ZoneInfo(TZ)
+    today = _dt.datetime.now(local).date()
+    at = _dt.datetime.combine(today, _dt.time(hour, minute), tzinfo=local)
+    _store_clock_at(monkeypatch, at)
+    build_day(store)
+    assert day_of(store) == today
+
+    becoming.nightly_daily_digest(store, None, note_day_of(store), tz=TZ)
+    lines = read_state(store, becoming.DAILY_DIGEST_STATE)["rows"]["speech"]
+    assert len(lines) == 1 and lines[0].startswith("someone: 190 of 501 "), lines
+
+    if hour < 4:
+        assert note_day_of(store) == today - _dt.timedelta(days=1)
+        becoming.nightly_daily_digest(store, None, today, tz=TZ)
+        calendar = read_state(store, becoming.DAILY_DIGEST_STATE)["rows"]["speech"]
+        assert calendar == [], "a reply before 04:00 is the previous day's note"
+    else:
+        assert note_day_of(store) == today
 
 
 def test_silent_replies_are_not_counted_as_attempts(store):
