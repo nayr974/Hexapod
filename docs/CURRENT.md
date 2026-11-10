@@ -1111,6 +1111,16 @@ min against 99 on 11-09. Boot 0/0, prefix 17829->19200, 23 tools, uncached 17. F
 --release-window); a docs-only origin commit forces a re-phase. 414's engine-free phase runs
 07:18:08Z to about 09:32Z, then its window; the push freeze holds. Next: 414's receipt, the
 deletions (159, 160), then 424.
+RED (2026-11-10 09:12Z) 414's engine-free phase 07:18-09:10Z, no window, Tier A untouched:
+test_speech_outcome::test_the_daily_digest_counts_spoken_against_attempted fails with speech rows
+[] in all three passes AND on origin/main at 09:11Z (02:11 local) while 421 passed it at 05:03Z
+(21:03 local): a time-of-day fuse from 420's robot day (rows seeded now, between local midnight
+and 04:00, fall outside the day the test asks for); every FULL receipt between 07:00Z and 11:00Z
+goes red on it until fixed. Also 3 perception tests red under test-clock only (console views
+bound-fallback, frame snapshot mtime, part_d_sev keyframe), owner unknown. gx10-2's builder: the
+cause, whether the 08:45Z nightly now summarises the wrong day, a separate fuse: commit on w414,
+then the phase again. The test rule applies: a test derives its day from the row it seeds.
+Next: 414's receipt, the deletions (159, 160), then 424.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
