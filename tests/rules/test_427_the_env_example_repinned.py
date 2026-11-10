@@ -201,3 +201,45 @@ def test_427_check_models_accepts_the_eighth_column(tmp_path):
 def test_427_lock_tier_a_still_reads_the_real_lock():
     out = brain_app.lock_tier_a(REPO / "deploy/models.lock")
     assert out["error"] is None and out["files"] == 50 and len(out["repos"]) == 1
+
+
+# ------------------------------------- 427 (a): the generator keeps the container
+
+
+def _gen():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("gen_models_lock_427",
+                                                  REPO / "deploy/gen-models-lock.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_427_a_regenerated_lock_carries_tier_a_s_container(tmp_path):
+    """A fixture manifest, no hashing, no real model directory: the container is
+    the manifest entry's own key, beside its label, and only that label's lines
+    carry the eighth column."""
+    gen = _gen()
+    for d in ("a", "b"):
+        (tmp_path / d).mkdir()
+        (tmp_path / d / "config.json").write_text("{}")
+    manifest = {"schema": gen.SCHEMA, "hf_home": str(tmp_path / "hf"), "models": [], "files": [
+        {"label": "tier-a", "container": "engine-from-manifest", "required": True,
+         "root": str(tmp_path / "a"), "include": ["config.json"]},
+        {"label": "tier-b", "required": True, "root": str(tmp_path / "b")}]}
+    records, notes = gen.collect(manifest, do_hash=False, verbose=False)
+    lock = tmp_path / "models.lock"
+    lock.write_text(gen.render_lock(records, manifest, notes))
+    rows = {r[4]: r for r in (ln.split("\t") for ln in lock.read_text().splitlines()
+                               if ln and not ln.startswith("#"))}
+    assert rows["tier-a"][7:] == ["engine-from-manifest"]
+    assert len(rows["tier-b"]) == 7
+    assert brain_app.lock_engine_container(lock) == "engine-from-manifest"
+
+
+def test_427_the_manifest_and_the_lock_name_the_same_tier_a_container():
+    gen = _gen()
+    manifest = gen.read_manifest((REPO / "deploy/models.md").read_text(encoding="utf-8"))
+    entries = [e for e in manifest["models"] + manifest["files"] if e["label"] == "tier-a"]
+    assert entries and {e.get("container") for e in entries} == {
+        brain_app.lock_engine_container(REPO / "deploy/models.lock")} == {"qwen38-flash"}

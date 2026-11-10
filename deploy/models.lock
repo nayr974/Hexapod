@@ -19,7 +19,7 @@
 #   container (optional, 427) the container that serves this label's files;
 #             only the `tier-a` lines carry it, and it is the engine's name
 #             for the brain and tools/engine_pin.py when BRAIN_ENGINE_CONTAINER
-#             is not set. Added by hand: gen-models-lock.py writes seven.
+#             is not set; gen-models-lock.py writes it from models.md's `container`.
 #
 # The local Docker image faster-qwen3-tts-dgx-spark:local-u026 is NOT here:
 # it is not a file on a path. deploy/tts-qwen3-vc.service's own ExecStartPre

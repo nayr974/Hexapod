@@ -58,6 +58,8 @@ SCHEMA = "hexapod-models-manifest/1"
 LOCK_SCHEMA = "hexapod-models-lock/1"
 
 HEX64 = re.compile(r"\b[0-9a-f]{64}\b")
+#: Docker's own rule for a container name (427: the optional eighth column).
+CONTAINER_NAME = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_.-]*")
 # The fenced json block that follows the manifest heading.
 MANIFEST_BLOCK = re.compile(
     r"^##\s+Machine-readable manifest.*?^```json\s*$(?P<body>.*?)^```\s*$",
@@ -192,6 +194,17 @@ def collect(manifest: dict, do_hash: bool, verbose: bool) -> tuple[list[dict], l
             paths = files_in(root)
         groups.append((entry, root, paths))
 
+    #: 427 (a): a manifest entry's optional `container`, beside its `label`, is
+    #: the lock's eighth column -- the engine's name for the brain and
+    #: tools/engine_pin.py. Entries sharing a label must agree.
+    containers: dict[str, str | None] = {}
+    for entry, _root, _paths in groups:
+        c = entry.get("container")
+        if c is not None and not CONTAINER_NAME.fullmatch(str(c)):
+            raise Fail(f"{entry['label']}: container {c!r} is not a container name")
+        if containers.setdefault(entry["label"], c) != c:
+            raise Fail(f"{entry['label']}: manifest entries name different containers")
+
     for entry, root, paths in groups:
         recorded = entry.get("recorded_sha256") or {}
         for path in paths:
@@ -230,6 +243,7 @@ def collect(manifest: dict, do_hash: bool, verbose: bool) -> tuple[list[dict], l
                     "label": entry["label"],
                     "rel": rel,
                     "blob": str(blob),
+                    "container": entry.get("container"),
                     "state": state,
                 }
             )
@@ -262,6 +276,10 @@ def render_lock(records: list[dict], manifest: dict, notes: list[str]) -> str:
         "#   label     which model/unit group the file belongs to",
         "#   rel       the file's path within that group",
         "#   blob      the resolved real path (the HF blob), for reference",
+        "#   container (optional, 427) the container that serves this label's files,",
+        "#             from the manifest entry's `container`; the engine's name for",
+        "#             the brain and tools/engine_pin.py when BRAIN_ENGINE_CONTAINER",
+        "#             is not set",
         "#",
         "# The local Docker image faster-qwen3-tts-dgx-spark:local-u026 is NOT here:",
         "# it is not a file on a path. deploy/tts-qwen3-vc.service's own ExecStartPre",
@@ -272,7 +290,7 @@ def render_lock(records: list[dict], manifest: dict, notes: list[str]) -> str:
         out.append(f"# {note}")
     out += [
         "#",
-        "#path\tsha256\tsize\treq\tlabel\trel\tblob",
+        "#path\tsha256\tsize\treq\tlabel\trel\tblob\t[container]",
     ]
     for r in records:
         out.append(
@@ -285,6 +303,7 @@ def render_lock(records: list[dict], manifest: dict, notes: list[str]) -> str:
                     r["label"],
                     r["rel"],
                     r["blob"],
+                    *([r["container"]] if r.get("container") else []),
                 ]
             )
         )

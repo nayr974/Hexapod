@@ -753,6 +753,7 @@ other unit has because every other engine runs out of a venv or a container.
     },
     {
       "label": "tier-a",
+      "container": "qwen38-flash",
       "unit": "container qwen38-flash",
       "repo": "local-inference-lab/Qwen3.8-Flash-Next-NVFP4",
       "revision": "7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd",
@@ -862,6 +863,7 @@ other unit has because every other engine runs out of a venv or a container.
     },
     {
       "label": "tier-a",
+      "container": "qwen38-flash",
       "unit": "container qwen38-flash",
       "repo": "local-inference-lab/Qwen3.8-Flash-Next-NVFP4",
       "revision": "7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd",
