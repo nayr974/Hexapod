@@ -11,6 +11,10 @@ each section.
 
 ## Open
 
+### 161. Audio for the R2T2 screen (2026-11-10 13:38Z)
+
+**What.** Brief 418 (the Confucius4-R2T2 streaming-ASR screen) stopped at its first step: the gateway keeps no audio of your turns, so there is nothing to run the three recognisers against. Two ways to get a set: (a) a small build brief that spools the last N voice clips to disk on gx10-2 (bounded, voice turns only, overwritten in a ring), then 418 runs on a day's worth; (b) you record a set of, say, 30-60 short utterances and the brief uses those. (a) measures your real speech through the real mic; (b) is faster and needs no gateway change. **Effect.** (a) adds brief 427 ahead of 418's re-run; (b) 418 re-runs when the files are on gx10-2; or neither, and R2T2 is dropped.
+
 ## Answered
 
 ### 160. The FP4-Local checkpoint on gx10-1 goes (his own session, 2026-11-10 07:16Z)

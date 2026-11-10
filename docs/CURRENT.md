@@ -1152,7 +1152,12 @@ tokens (18.1-18.6 s) against the live engine's ~1,811 (10.6 s for the 19,217 sea
 beside the live engine (~80 GiB). Verdict in the file: if either, C; the case rests on his read
 of bench/424/raw/turns-B.jsonl and turns-C.jsonl, since the speed case is against (a cold seal
 ~2x slower). Findings: engine_verification describes the previous start after a docker start
-until the brain restarts (brief 426); fuse: test_gates_room_age on the 60 s boundary. Next: 418.
+until the brain restarts (brief 426); fuse: test_gates_room_age on the 60 s boundary.
+STOPPED (2026-11-10 13:38Z) 418 at part 1 by its own rule: the gateway keeps no audio of his turns (the
+UtteranceBuffer holds the clip in memory and POSTs it to :18804; no wav writer, no audio column);
+record a9fa3043 (LIGHT, 12595), published 13:34:13Z; no model pulled, the five speech units
+untouched. HIS CHOICE, open: a re-run needs audio, either a bounded clip spool in the gateway
+(a build brief: N most recent turns' clips on disk, voice only) or a set he records. Next: 399.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1569,7 +1574,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 418 (the R2T2 screen; BUILDING) -> 399 (the engine's name from the pin; now also a persistent memwatch unit) -> 398 (an inner directive is never spoken) -> 401 (the registry prints its inventory) -> 417 (the boot renders no empty conversation) -> 422 (episodic and the corpus take the robot's day) -> 423 (a fixed line when the engine is down) -> 425 (no re-phase on a docs-only commit) -> 426 (engine_verification after a docker start) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 399 (the engine's name from the pin; a persistent memwatch unit; BUILDING) -> 398 (an inner directive is never spoken) -> 401 (the registry prints its inventory) -> 417 (the boot renders no empty conversation) -> 422 (episodic and the corpus take the robot's day) -> 423 (a fixed line when the engine is down) -> 425 (no re-phase on a docs-only commit) -> 426 (engine_verification after a docker start) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1590,11 +1595,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-1. 418 (BUILDING; a MEASUREMENT, bench only on gx10-2, no live unit touched, under the memory
-   standing): Confucius4-R2T2 (streaming ASR on Qwen3-ASR-1.7B) against the live first pass
-   (nemo-speech) and the second pass (parakeet-tdt) on a fixed set of his recorded turns: WER,
-   time to first word, time to final; a results file under 200 lines; ten minutes of runs.
-4. 399, after 418: the engine's name comes from the pin (window_receipt.sh, four_gates.sh,
+1. 399 (BUILDING): the engine's name comes from the pin (window_receipt.sh, four_gates.sh,
    quiet_gate.py, tier-a-restore.sh and the memwatch unit hard-code qwen38-flash; right by luck
    while Qwen is live, wrong at the next swap); a persistent memwatch unit (416's edge).
 6. 398, after 414: an inner directive is never spoken (turn 19566 said "Ryan's back at the
