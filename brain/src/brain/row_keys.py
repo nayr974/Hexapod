@@ -275,6 +275,7 @@ __all__ = [
     "HEALTH_VOICE",
     "HEALTH_WRITES",
     "HEALTH_ENGINE_VERIFICATION_ADDS",
+    "HEALTH_ENGINE_KEYS",
     "LINTED",
     "DIARIZATION_EVENT",
     "MIC_INGEST_EVENT",
@@ -2491,6 +2492,15 @@ HEALTH_SOCIAL = "social"
 #: holds the block equal to it.
 HEALTH_ENGINE_VERIFICATION_ADDS: frozenset[str] = frozenset({
     "engine_started_at", "reverified",
+})
+
+#: BRIEF 427 (a): the keys `/health.engine` carries -- 417's two traceback keys
+#: and `container_source` (`env` | `lock`, where the engine's container name
+#: came from). Nested, so declared beside `HEALTH_WRITES` the way 426 declared
+#: `HEALTH_ENGINE_VERIFICATION_ADDS`;
+#: `tests/rules/test_427_the_env_example_repinned.py` holds the block equal to it.
+HEALTH_ENGINE_KEYS: frozenset[str] = frozenset({
+    "boot_tracebacks", "boot_tracebacks_read", "container_source",
 })
 
 HEALTH_WRITES: frozenset[str] = frozenset({

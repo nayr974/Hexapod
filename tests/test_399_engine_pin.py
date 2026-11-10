@@ -36,8 +36,8 @@ def pin_file(tmp_path: Path, *lines: str, name: str = "brain.env") -> Path:
     return p
 
 
-def run_pin(env_file: Path) -> subprocess.CompletedProcess:
-    return subprocess.run(["python3", str(PIN), "--env-file", str(env_file)],
+def run_pin(env_file: Path, *extra: str) -> subprocess.CompletedProcess:
+    return subprocess.run(["python3", str(PIN), "--env-file", str(env_file), *extra],
                           capture_output=True, text=True)
 
 
@@ -72,7 +72,12 @@ def test_399_THE_LAST_ASSIGNMENT_WINS_AND_ONE_LAYER_OF_QUOTES_COMES_OFF(tmp_path
 @pytest.mark.parametrize("case", ["no-file", "no-key"])
 def test_399_NO_PIN_REFUSES_AND_NAMES_NO_ENGINE(tmp_path, case):
     path = tmp_path / "absent.env" if case == "no-file" else pin_file(tmp_path)
-    got = run_pin(path)
+    #: 427 (a): a missing key now falls back to the lock's Tier A container, so
+    #: the refusal is a lock that names none (the fallback's own arms are in
+    #: `tests/rules/test_427_the_env_example_repinned.py`).
+    bare = tmp_path / "bare.lock"
+    bare.write_text("# hexapod-models-lock/1\n")
+    got = run_pin(path, "--lock", str(bare))
     assert got.returncode == 2, got
     assert got.stdout == ""
     assert "REFUSED" in got.stderr and "no engine name is assumed" in got.stderr

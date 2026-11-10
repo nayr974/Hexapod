@@ -22,7 +22,6 @@ import json
 import logging
 import pathlib
 
-import pytest
 from brain.app import Config, lock_tier_a
 from brain.context.align import ALIGN_HEAD, PrefixAligner
 from brain.engine_boot import compare_boot, parse_boot
@@ -155,14 +154,11 @@ def test_the_1600_block_still_warns_inside_the_header_window(caplog):
 # ---------------------------------------------------------- the template pins
 
 
-#: 427 retired the `BRAIN_ENGINE_CONTAINER=gemma4-a4b` and
-#: `BRAIN_TIER_A_LOCK_LABEL=tier-a-gemma4` lines: the example names the live
-#: Qwen (`tests/rules/test_427_the_env_example_repinned.py`).
-@pytest.mark.parametrize("line", [
-    "BRAIN_PREFIX_BLOCK=32", "BRAIN_HISTORY_MAX_BLOCKS=400",
-    "BRAIN_HISTORY_FOLD_BACKSTOP_BLOCKS=200"])
-def test_the_fresh_box_template_carries_the_successor_pins(line):
-    assert "\n" + line + "\n" in EXAMPLE
+#: 427 RETIRED `test_the_fresh_box_template_carries_the_successor_pins`: the
+#: example describes the live Qwen engine again (container, lock label, block
+#: 1600, history 8 and 4), held by
+#: `tests/rules/test_427_the_env_example_repinned.py`. The successor's numbers
+#: stay pinned below, against its spec.
 
 
 def test_the_pins_are_the_same_token_span_and_the_spec_s_own_numbers():

@@ -567,7 +567,9 @@ SUMMARY_OUTPUT_CHARS = 4_000
 #: 32-TOKEN BLOCK** (12,800 / 32), kept equal to `deploy/brain.env.example` as
 #: the paragraph above requires. The span is the quantity; 16 was 12,800 at the
 #: 800 block and the live qwen38-flash brain ran 8 at 1,600, the same span.
-DEFAULT_MAX_BLOCKS = 400
+#: **427: 8 AGAIN, THE LIVE QWEN CONTAINER'S 8 x 1,600**, because the example
+#: was repinned to the live engine and the two are kept equal.
+DEFAULT_MAX_BLOCKS = 8
 
 #: **The fold waits for silence** (task 18 Part E; the ruling recorded at the
 #: close of task 14, `docs/rules/brain-core.md` section 8). The summary call

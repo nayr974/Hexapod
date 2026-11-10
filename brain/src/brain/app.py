@@ -401,9 +401,38 @@ START_LEDGER_WRITER = "brain.app"
 
 #: The lock's label for the files Tier A is expected to load, and the lock
 #: itself, relative to the repository root. `deploy/models.lock` is
-#: tab-separated: path, sha256, size, req, label, rel, blob.
+#: tab-separated: path, sha256, size, req, label, rel, blob, and (427) an
+#: optional eighth column, the container that serves the label's files.
 MODELS_LOCK_REL = "deploy/models.lock"
 MODELS_LOCK_TIER_A_LABEL = "tier-a"
+#: 427 (a): the lock `Config.from_env` reads the engine's container from when
+#: `BRAIN_ENGINE_CONTAINER` is unset. A module attribute so a test can point it
+#: at a fixture.
+MODELS_LOCK_PATH = pathlib.Path(__file__).resolve().parents[3] / MODELS_LOCK_REL
+#: Docker's own rule for a container name (the one `tools/engine_pin.py` holds).
+_CONTAINER_NAME_RE = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_.-]*")
+
+
+def lock_engine_container(lock_path: pathlib.Path,
+                          label: str = MODELS_LOCK_TIER_A_LABEL) -> str | None:
+    """427 (a): the container `deploy/models.lock` names for `label`. Never raises.
+
+    The eighth column of the lines whose label is exactly `label`. `None` when
+    the lock cannot be read, no such line carries one, the lines disagree, or
+    the value is not a container name: the caller refuses rather than guess.
+    `tools/engine_pin.py` reads the same column the same way.
+    """
+    try:
+        text = lock_path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    names = {f[7].strip() for f in (ln.split("\t") for ln in text.splitlines()
+                                    if ln and not ln.startswith("#"))
+             if len(f) > 7 and f[4] == label and f[7].strip()}
+    if len(names) != 1:
+        return None
+    (name,) = names
+    return name if _CONTAINER_NAME_RE.fullmatch(name) else None
 
 #: One bounded GET, once, at start. Never a wait: see `_record_start` for why
 #: an unreachable engine must produce a row rather than delay one.
@@ -962,6 +991,31 @@ def _int_or_none(value: str | None) -> int | None:
     return parsed if parsed > 0 else None
 
 
+def _engine_container_from(env: dict[str, str]) -> dict[str, Any]:
+    """427 (a): `engine_container` and its source, from the env else the lock."""
+    raw = env.get("BRAIN_ENGINE_CONTAINER")
+    if raw is not None:
+        return {"engine_container": raw.strip() or None, "engine_container_source": "env"}
+    label = env.get("BRAIN_TIER_A_LOCK_LABEL") or MODELS_LOCK_TIER_A_LABEL
+    name = lock_engine_container(MODELS_LOCK_PATH, label)
+    return {"engine_container": name, "engine_container_source": "lock" if name else None}
+
+
+def _require_engine_container(config: Config) -> None:
+    """427 (a): refuse to start when neither the env nor the lock names the engine.
+
+    A bare name would point the health, the memwatch and the verifier at a
+    container that may not be the live one, so there is none to fall back to.
+    Called from `config_from` beside `_require_tier_urls`, the same one line.
+    """
+    if config.engine_container_source is None:
+        raise BrainUnconfigured(
+            "BRAIN_ENGINE_CONTAINER is not set and deploy/models.lock's "
+            f"{config.tier_a_lock_label!r} lines name no container (427): set "
+            "BRAIN_ENGINE_CONTAINER in the env file (~/.config/hexapod/brain.env), "
+            "empty to declare no engine")
+
+
 def _require_tier_urls(config: Config) -> None:
     """Refuse to start without both tier addresses (147 B.2).
 
@@ -1077,6 +1131,12 @@ class Config:
     #: Task 10 Part A.3: one synthetic turn on the aligned prefix before
     #: `/health` reports ready. `BRAIN_PREFIX_WARM=0` turns it off.
     engine_container: str | None = None
+    #: 427 (a): where `engine_container` came from -- `env`
+    #: (`BRAIN_ENGINE_CONTAINER` was set; empty disables the Docker read) or
+    #: `lock` (unset, read from `deploy/models.lock`'s Tier A container
+    #: column). `None` only from `from_env` when neither names one, which
+    #: `config_from` refuses. `/health.engine.container_source`.
+    engine_container_source: str | None = "env"
     #: 395 stage (ii): WHICH `deploy/models.lock` LABEL IS TIER A'S FILES.
     #: `BRAIN_TIER_A_LOCK_LABEL`, default `tier-a`. The lock is a file in the
     #: live tree and changes only by `git pull`; the engine changes in a
@@ -1511,7 +1571,10 @@ class Config:
             align=_flag(get("BRAIN_ALIGN_PREFIX"), True),
             prefix_block=_int_or_none(get("BRAIN_PREFIX_BLOCK")),
             tier_a_log=get("BRAIN_TIER_A_LOG", DEFAULT_TIER_A_LOG),
-            engine_container=get("BRAIN_ENGINE_CONTAINER", "qwen38-flash") or None,
+            #: 427 (a): NO LITERAL FALLBACK. Set (even empty) is `env`; unset
+            #: is the lock's Tier A container; neither is refused at boot by
+            #: `_require_engine_container`.
+            **_engine_container_from(env),
             tier_a_lock_label=(get("BRAIN_TIER_A_LOCK_LABEL", MODELS_LOCK_TIER_A_LABEL)
                                or MODELS_LOCK_TIER_A_LABEL),
             engine_boot_kept_path=get("BRAIN_ENGINE_BOOT_KEPT") or None,
@@ -7286,6 +7349,8 @@ class Brain:
             "engine": {
                 "boot_tracebacks": self.engine_boot_tracebacks.get("boot_tracebacks"),
                 "boot_tracebacks_read": dict(self.engine_boot_tracebacks),
+                #: 427 (a): `env` or `lock`; `HEALTH_ENGINE_KEYS`.
+                "container_source": self.config.engine_container_source,
             },
             "voice_admission": self.voice_admission.health(),
             #: BRIEF 423: the fixed line spoken when Tier A does not answer.
@@ -8138,6 +8203,7 @@ def config_from(args: argparse.Namespace) -> Config:
     #: command line configures the brain just as the env name does, and
     #: "absent" has to mean absent from BOTH. 147 B.2.
     _require_tier_urls(config)
+    _require_engine_container(config)
     return config
 
 
