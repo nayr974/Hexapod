@@ -1,0 +1,171 @@
+{
+ "arm": "C",
+ "start_utc": "2026-11-10T12:15:00Z",
+ "props": {
+  "default_generation_settings": {
+   "params": {
+    "seed": 4294967295,
+    "temperature": 1.0,
+    "dynatemp_range": 0.0,
+    "dynatemp_exponent": 1.0,
+    "top_k": 20,
+    "top_p": 0.949999988079071,
+    "min_p": 0.05000000074505806,
+    "top_n_sigma": -1.0,
+    "xtc_probability": 0.0,
+    "xtc_threshold": 0.10000000149011612,
+    "typical_p": 1.0,
+    "repeat_last_n": 64,
+    "repeat_penalty": 1.0,
+    "presence_penalty": 0.0,
+    "frequency_penalty": 0.0,
+    "dry_multiplier": 0.0,
+    "dry_base": 1.75,
+    "dry_allowed_length": 2,
+    "dry_penalty_last_n": 64,
+    "mirostat": 0,
+    "mirostat_tau": 5.0,
+    "mirostat_eta": 0.10000000149011612,
+    "adaptive_target": -1.0,
+    "adaptive_decay": 0.8999999761581421,
+    "max_tokens": -1,
+    "n_predict": -1,
+    "n_keep": 0,
+    "n_discard": 0,
+    "ignore_eos": false,
+    "stream": false,
+    "n_probs": 0,
+    "min_keep": 0,
+    "chat_format": "Content-only",
+    "reasoning_format": "none",
+    "reasoning_in_content": false,
+    "generation_prompt": "",
+    "samplers": [
+     "penalties",
+     "dry",
+     "top_n_sigma",
+     "top_k",
+     "typ_p",
+     "top_p",
+     "min_p",
+     "xtc",
+     "temperature"
+    ],
+    "speculative.types": "none",
+    "timings_per_token": false,
+    "post_sampling_probs": false,
+    "backend_sampling": false,
+    "lora": []
+   },
+   "n_ctx": 24576
+  },
+  "total_slots": 1,
+  "model_alias": "/home/ryan/bench-archive/424/hf/armC/Qwen3.8-Flash-Next-UD-IQ4_XS-00001-of-00004.gguf",
+  "model_ftype": "IQ4_XS - 4.25 bpw",
+  "model_path": "/home/ryan/bench-archive/424/hf/armC/Qwen3.8-Flash-Next-UD-IQ4_XS-00001-of-00004.gguf",
+  "modalities": {
+   "vision": false,
+   "video": false,
+   "audio": false
+  },
+  "media_marker": "<__media_PrMFCAGakJ83U9OWmgELSqeaA3LHkHsj__>",
+  "endpoint_slots": true,
+  "endpoint_props": false,
+  "endpoint_metrics": true,
+  "ui": false,
+  "ui_settings": {},
+  "chat_template_caps": {
+   "supports_object_arguments": true,
+   "supports_parallel_tool_calls": true,
+   "supports_preserve_reasoning": true,
+   "supports_reasoning_effort": true,
+   "supports_string_content": true,
+   "supports_system_role": true,
+   "supports_tool_calls": true,
+   "supports_tools": true,
+   "supports_typed_content": true,
+   "reasoning_effort_levels": [
+    "low",
+    "medium",
+    "xhigh"
+   ]
+  },
+  "bos_token": "<|endoftext|>",
+  "eos_token": "<|im_end|>",
+  "build_info": "b1-15759e0",
+  "is_sleeping": false,
+  "cors_proxy_enabled": false
+ },
+ "seal_tokens": 14401,
+ "prefill": [
+  {
+   "wall_s": 18.774,
+   "timings": {
+    "cache_n": 0,
+    "prompt_n": 14419,
+    "prompt_ms": 18603.046,
+    "prompt_per_token_ms": 1.2901758790484776,
+    "prompt_per_second": 775.0881226655033,
+    "predicted_n": 1,
+    "predicted_ms": 0.001,
+    "predicted_per_token_ms": 0.0,
+    "predicted_per_second": 0.0
+   },
+   "usage": {
+    "completion_tokens": 1,
+    "prompt_tokens": 14419,
+    "total_tokens": 14420,
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    }
+   }
+  },
+  {
+   "wall_s": 18.083,
+   "timings": {
+    "cache_n": 0,
+    "prompt_n": 14419,
+    "prompt_ms": 18052.759,
+    "prompt_per_token_ms": 1.2520118593522434,
+    "prompt_per_second": 798.7144790444497,
+    "predicted_n": 1,
+    "predicted_ms": 0.001,
+    "predicted_per_token_ms": 0.0,
+    "predicted_per_second": 0.0
+   },
+   "usage": {
+    "completion_tokens": 1,
+    "prompt_tokens": 14419,
+    "total_tokens": 14420,
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    }
+   }
+  }
+ ],
+ "decode": {
+  "wall_s": 11.051,
+  "timings": {
+   "cache_n": 14405,
+   "prompt_n": 24,
+   "prompt_ms": 258.72,
+   "prompt_per_token_ms": 10.780000000000001,
+   "prompt_per_second": 92.76437847866418,
+   "predicted_n": 256,
+   "predicted_ms": 10773.495,
+   "predicted_per_token_ms": 42.249,
+   "predicted_per_second": 23.66919927098866
+  },
+  "usage": {
+   "completion_tokens": 256,
+   "prompt_tokens": 14429,
+   "total_tokens": 14685,
+   "prompt_tokens_details": {
+    "cached_tokens": 14405
+   }
+  }
+ },
+ "replay_done": 40,
+ "runs_s": 94.6,
+ "end_utc": "2026-11-10T12:16:35Z"
+}

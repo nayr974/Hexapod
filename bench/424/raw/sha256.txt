@@ -1,0 +1,10 @@
+93ff23a08e5cd7501f24fa16f5b415d5807d0175e04edd3ed6a7a41b601a4eef  10946618  UD-IQ4_XS/Qwen3.8-Flash-Next-UD-IQ4_XS-00001-of-00004.gguf  lfs_oid=93ff23a08e5cd7501f24fa16f5b415d5807d0175e04edd3ed6a7a41b601a4eef  MATCH
+13d5dc8b93d039e4cfade5a9af7037f10c97f7ec4e53f75bd2e9ae34aae54aeb  49604491008  UD-IQ4_XS/Qwen3.8-Flash-Next-UD-IQ4_XS-00002-of-00004.gguf  lfs_oid=13d5dc8b93d039e4cfade5a9af7037f10c97f7ec4e53f75bd2e9ae34aae54aeb  MATCH
+f6b9b5934908a2043732269dd740155d0f921d0763a1dcdd3452246311651f87  15256783680  UD-IQ4_XS/Qwen3.8-Flash-Next-UD-IQ4_XS-00003-of-00004.gguf  lfs_oid=f6b9b5934908a2043732269dd740155d0f921d0763a1dcdd3452246311651f87  MATCH
+fd191dd766b7b9616bc648dad1d9dec7bff7cf0a6d27cb2c9edcde9be2aef966  102400491712  engram/Qwen3.8-Flash-Next-engram-BF16.gguf_file  lfs_oid=fd191dd766b7b9616bc648dad1d9dec7bff7cf0a6d27cb2c9edcde9be2aef966  MATCH
+e3d76a2747c1fe53e3420d1bb7fd9593aafd03035fee4926317db80ad5c5296a  54400261312  engram/Qwen3.8-Flash-Next-engram-Q8_0.gguf_file  lfs_oid=e3d76a2747c1fe53e3420d1bb7fd9593aafd03035fee4926317db80ad5c5296a  MATCH
+0d794b5f12865829410c84603ed196f6f11ee382e52c6bce2bcef9dc67515883  4126  engram/README.md  lfs_oid=none  n/a
+eb3be9761e83ed4e32f200680b62e85c8ad5dffc654452f77a8a11b5da1a45c5  350  engram/set_split.py  lfs_oid=none  n/a
+# after set_split.py <f> 4 4 (2026-11-10T12:05:11Z); only split.no/split.count changed
+4375b925a3abfb3859f6b634dafaab3343d9e2cdf9b3452253be465a12361426  engram/Qwen3.8-Flash-Next-engram-Q8_0.gguf_file
+ef0b98477cc7f12809ee3d3bab20c815336173448f8a940d5de9a0f3f4de1f4f  engram/Qwen3.8-Flash-Next-engram-BF16.gguf_file

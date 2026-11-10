@@ -1,0 +1,15 @@
+2026-11-10T11:35:06Z UD-IQ4_XS/Qwen3.8-Flash-Next-UD-IQ4_XS-00001-of-00004.gguf size=10946618 have=0 avail=342362787840 spare_after=342351841222
+2026-11-10T11:35:07Z fetched UD-IQ4_XS/Qwen3.8-Flash-Next-UD-IQ4_XS-00001-of-00004.gguf rc=0 in 1s
+2026-11-10T11:35:07Z UD-IQ4_XS/Qwen3.8-Flash-Next-UD-IQ4_XS-00002-of-00004.gguf size=49604491008 have=0 avail=342351835136 spare_after=292747344128
+2026-11-10T11:40:53Z fetched UD-IQ4_XS/Qwen3.8-Flash-Next-UD-IQ4_XS-00002-of-00004.gguf rc=0 in 346s
+2026-11-10T11:40:53Z UD-IQ4_XS/Qwen3.8-Flash-Next-UD-IQ4_XS-00003-of-00004.gguf size=15256783680 have=0 avail=292251267072 spare_after=276994483392
+2026-11-10T11:42:40Z fetched UD-IQ4_XS/Qwen3.8-Flash-Next-UD-IQ4_XS-00003-of-00004.gguf rc=0 in 107s
+2026-11-10T11:42:40Z engram/set_split.py size=350 have=0 avail=276994441216 spare_after=276994440866
+2026-11-10T11:42:40Z fetched engram/set_split.py rc=0 in 0s
+2026-11-10T11:42:40Z engram/README.md size=4126 have=0 avail=276994437120 spare_after=276994432994
+2026-11-10T11:42:40Z fetched engram/README.md rc=0 in 0s
+2026-11-10T11:42:40Z engram/Qwen3.8-Flash-Next-engram-Q8_0.gguf_file size=54400261312 have=0 avail=276994428928 spare_after=222594167616
+2026-11-10T11:49:47Z fetched engram/Qwen3.8-Flash-Next-engram-Q8_0.gguf_file rc=0 in 427s
+2026-11-10T11:49:47Z engram/Qwen3.8-Flash-Next-engram-BF16.gguf_file size=102400491712 have=0 avail=222594076672 spare_after=120193584960
+2026-11-10T12:02:12Z fetched engram/Qwen3.8-Flash-Next-engram-BF16.gguf_file rc=0 in 745s
+2026-11-10T12:04:47Z done; df:   112

@@ -1,0 +1,166 @@
+== engine-stopped 2026-11-10T12:07:35Z
+               total        used        free      shared  buff/cache   available
+Mem:     130596052992  5210447872 106433478656   110018560 20238970880 125385605120
+Swap:    17179865088  1955102720 15224762368
+MemAvailable:   122446880 kB
+Cached:         17915856 kB
+AnonPages:       1125800 kB
+Mapped:           448204 kB
+Shmem:            107440 kB
+memory.used [MiB], memory.total [MiB]
+[N/A], [N/A]
+pid, used_gpu_memory [MiB]
+3668093, 176 MiB
+2711926, 754 MiB
+== arm-B-before 2026-11-10T12:07:35Z
+               total        used        free      shared  buff/cache   available
+Mem:     130596052992  5222940672 106418909184   110018560 20241047552 125373112320
+Swap:    17179865088  1955102720 15224762368
+MemAvailable:   122434680 kB
+Cached:         17917884 kB
+AnonPages:       1125800 kB
+Mapped:           448184 kB
+Shmem:            107440 kB
+memory.used [MiB], memory.total [MiB]
+[N/A], [N/A]
+pid, used_gpu_memory [MiB]
+3668093, 176 MiB
+2711926, 754 MiB
+== arm-B-afterload 2026-11-10T12:11:39Z
+               total        used        free      shared  buff/cache   available
+Mem:     130596052992 71712067584  1735184384   190992384 58658525184 58883985408
+Swap:    17179865088  2949681152 14230183936
+MemAvailable:   57503892 kB
+Cached:         56211232 kB
+AnonPages:        664112 kB
+Mapped:           285044 kB
+Shmem:            186516 kB
+VmRSS:	  262076 kB
+RssAnon:	  173988 kB
+RssFile:	   46408 kB
+RssShmem:	   41680 kB
+VmSwap:	  184464 kB
+memory.used [MiB], memory.total [MiB]
+[N/A], [N/A]
+pid, used_gpu_memory [MiB]
+3668093, 176 MiB
+2711926, 754 MiB
+2732750, 62777 MiB
+== arm-B-afterruns 2026-11-10T12:13:17Z
+               total        used        free      shared  buff/cache   available
+Mem:     130596052992 72936656896  1075347456   190988288 57952714752 57659396096
+Swap:    17179865088  2812219392 14367645696
+MemAvailable:   56308004 kB
+Cached:         55512404 kB
+AnonPages:       1729172 kB
+Mapped:          1118128 kB
+Shmem:            186512 kB
+VmRSS:	 1950080 kB
+RssAnon:	 1050448 kB
+RssFile:	  852648 kB
+RssShmem:	   46984 kB
+VmSwap:	  141544 kB
+memory.used [MiB], memory.total [MiB]
+[N/A], [N/A]
+pid, used_gpu_memory [MiB]
+3668093, 176 MiB
+2711926, 754 MiB
+2732750, 62849 MiB
+== arm-B-afterstop 2026-11-10T12:13:25Z
+               total        used        free      shared  buff/cache   available
+Mem:     130596052992  4758790144 69195677696   109547520 57928765440 125837262848
+Swap:    17179865088  2607513600 14572351488
+MemAvailable:   122887952 kB
+Cached:         55489004 kB
+AnonPages:        679352 kB
+Mapped:           225292 kB
+Shmem:            106980 kB
+memory.used [MiB], memory.total [MiB]
+[N/A], [N/A]
+pid, used_gpu_memory [MiB]
+3668093, 176 MiB
+2711926, 754 MiB
+== arm-C-before 2026-11-10T12:13:25Z
+               total        used        free      shared  buff/cache   available
+Mem:     130596052992  4763783168 69190684672   109547520 57928765440 125832269824
+Swap:    17179865088  2607509504 14572355584
+MemAvailable:   122883076 kB
+Cached:         55489004 kB
+AnonPages:        678780 kB
+Mapped:           225360 kB
+Shmem:            106980 kB
+memory.used [MiB], memory.total [MiB]
+[N/A], [N/A]
+pid, used_gpu_memory [MiB]
+3668093, 176 MiB
+2711926, 754 MiB
+== arm-C-afterload 2026-11-10T12:15:00Z
+               total        used        free      shared  buff/cache   available
+Mem:     130596052992 71477555200  1480351744   189747200 59006431232 59118497792
+Swap:    17179865088  2938855424 14241009664
+MemAvailable:   57732908 kB
+Cached:         57259868 kB
+AnonPages:        700216 kB
+Mapped:           300528 kB
+Shmem:            185300 kB
+VmRSS:	  289024 kB
+RssAnon:	  174104 kB
+RssFile:	   73032 kB
+RssShmem:	   41888 kB
+VmSwap:	  184360 kB
+memory.used [MiB], memory.total [MiB]
+[N/A], [N/A]
+pid, used_gpu_memory [MiB]
+3668093, 176 MiB
+2711926, 754 MiB
+2735703, 62777 MiB
+== arm-C-afterruns 2026-11-10T12:16:35Z
+               total        used        free      shared  buff/cache   available
+Mem:     130596052992 73287380992  1018503168   189747200 58124197888 57308672000
+Swap:    17179865088  2841960448 14337904640
+MemAvailable:   55965500 kB
+Cached:         56307908 kB
+AnonPages:       1700644 kB
+Mapped:          1138092 kB
+Shmem:            185300 kB
+VmRSS:	 1990732 kB
+RssAnon:	 1050576 kB
+RssFile:	  893184 kB
+RssShmem:	   46972 kB
+VmSwap:	  141468 kB
+memory.used [MiB], memory.total [MiB]
+[N/A], [N/A]
+pid, used_gpu_memory [MiB]
+3668093, 176 MiB
+2711926, 754 MiB
+2735703, 62849 MiB
+== arm-C-afterstop 2026-11-10T12:16:43Z
+               total        used        free      shared  buff/cache   available
+Mem:     130596052992  5092261888 69173383168   108306432 58099544064 125503791104
+Swap:    17179865088  2637963264 14541901824
+MemAvailable:   122562296 kB
+Cached:         56284172 kB
+AnonPages:        649680 kB
+Mapped:           204800 kB
+Shmem:            105768 kB
+memory.used [MiB], memory.total [MiB]
+[N/A], [N/A]
+pid, used_gpu_memory [MiB]
+3668093, 176 MiB
+2711926, 754 MiB
+== engine-up 2026-11-10T12:26:06Z
+               total        used        free      shared  buff/cache   available
+Mem:     130596052992 100011102208  8616443904   235016192 23482335232 30584950784
+Swap:    17179865088  2608848896 14571016192
+MemAvailable:   29867668 kB
+Cached:         22430316 kB
+AnonPages:       8043264 kB
+Mapped:           802304 kB
+Shmem:            229508 kB
+memory.used [MiB], memory.total [MiB]
+[N/A], [N/A]
+pid, used_gpu_memory [MiB]
+3668093, 176 MiB
+2711926, 754 MiB
+2737566, 81991 MiB
+2737788, 268 MiB

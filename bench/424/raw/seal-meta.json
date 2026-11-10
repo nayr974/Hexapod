@@ -1,0 +1,19 @@
+{
+ "ts": "2026-11-10T11:38:17Z",
+ "session_id": "2026-11-10",
+ "service_day": "2026-11-10",
+ "prelude_tokens_approx": 639,
+ "prelude_sources": 1,
+ "aligned_tokens_after": 14400,
+ "built_prefix_tokens": 14400,
+ "history_tokens": 0,
+ "history_turns": 0,
+ "tier_a_count_system": 14400,
+ "chars": 56291,
+ "n_messages": 2,
+ "roles": [
+  "system",
+  "user"
+ ],
+ "history_note": "<brain.context.history.SessionHistory object at 0xfd036a15f590>"
+}
