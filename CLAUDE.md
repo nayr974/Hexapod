@@ -10,8 +10,9 @@ CONDENSED 2026-10-29 on Ryan's word (decision 122: "the original codebase
 for this project was done in a matter of weeks, but we've now spent months
 porting ... super inefficient"; "Agree in full"). The full rule set this
 replaced is `docs/rules/CLAUDE-full-2026-10-29.md`, every incident in
-`docs/rules/incidents.md`; both are searched, never loaded. NO NEW RULE LINE
-HERE UNTIL 2026-11-29; a new incident goes to `incidents.md` only.
+`docs/rules/incidents.md`; both are searched, never loaded. This file holds
+RULES ONLY (decision 158, 2026-11-10): no record, log, incident, date table or
+handoff ever goes here; an incident goes to `incidents.md`, state to CURRENT.
 
 ## Read first
 
@@ -23,6 +24,13 @@ row). `docs/rules/turn-latency-invariants.md` before latency or engine work.
 
 ## How work moves (decisions 114, 117, 121, 122)
 
+- NO CAUTION FOR UPTIME (decision 157, Ryan's eighth statement: "This is a
+  hobby project where I expect no uptime when we're doing development"):
+  nothing is scheduled by his hours, sleep, meetings or testing; no tool,
+  brief or script carries hour windows, night slots, guard floors, hold lines
+  or warnings for uptime's sake (a bound exists only to keep a measurement
+  clean or a restore certain, and says which); an outage, skipped speech or
+  a dropped turn is a fact with its times and is never a question for him.
 - A brief is ONE PARAGRAPH: what to build, where, the tests. The worker reads
   the code. A worker session runs one subagent per brief whose prompt is the
   brief's path and CURRENT's queue section; the parent relays the DONE text

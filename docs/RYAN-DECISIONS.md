@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 158. CLAUDE.md is not frozen; it holds rules only (his own session, 2026-11-10 04:52Z)
+
+**What.** Asked whether to lift the 10-29 freeze (decision 122, no new rule line until 11-29) to put decision 157 into CLAUDE.md. **His words:** "a freeze was probably too strong, what we shouldn't do however is add any sort of record or log to it" **Effect.** The freeze line is replaced: CLAUDE.md takes a rule when one is needed and never a record, log, incident, date table or handoff; decision 157 is now its first line under "How work moves".
+
 ### 157. No caution for uptime, ever (his own session, 2026-11-10 04:47Z)
 
 **What.** After the planning session moved two receipts to a night slot and asked him decision 156 because an outage had dropped two of his turns. The eighth statement of the same order. **His words:** "Re-enforce again that there does not need to be caution. This is a hobby project where I expect no uptime when we're doing development. How can you make sure this sticks, as you keep erring on caution when I've told you not to." **Effect.** STANDING, repo-wide: nothing on the robot's boxes is scheduled by his hours, sleep, meetings or testing; no tool, brief or script carries hour windows, night slots, guard floors, announcement or hold lines for uptime's sake (a bound exists only to keep a measurement clean or a restore certain, and says which); an outage, skipped speech or a dropped turn is recorded as a fact with its times and changes nothing; no question about it goes to him. 421's hours refusal (exit 89) and `--his-word` are removed before its receipt. The planning session keeps this at the top of CURRENT and in its own memory; CLAUDE.md is frozen until 11-29 and this goes there then.

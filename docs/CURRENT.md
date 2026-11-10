@@ -1081,6 +1081,12 @@ HIS WORD (2026-11-10 04:47Z), decision 157: "Re-enforce again that there does no
 refusal and --his-word are removed before its receipt; the standing order sits at the top of this
 file and in the planning session's memory; brief 423's "at most once per 5 min" stays (it is
 about repetition, not uptime). Next: 421's receipt now, then 414's.
+HIS WORD (2026-11-10 04:52Z), decision 158, on the CLAUDE.md freeze: "a freeze was probably too strong, what we
+shouldn't do however is add any sort of record or log to it". CLAUDE.md now says rules only, and
+carries decision 157 as the first line of How work moves. 421: precheck red at 04:50:51Z on gx10-1
+(check_live.py --print-fixture-plan leaked a SKIPPED line into stdout ahead of the JSON); amended
+with the hours refusal removed; the engine-free phase starts after the re-placed precheck. The
+planning session holds pushes until 414's window closes. Next: 421's receipt, then 414's.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
