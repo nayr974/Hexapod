@@ -482,3 +482,71 @@ class KeptBoot:
         out["kept_corrupt"] = self.corrupt
         out["kept_write_errors"] = self.write_errors
         return out
+
+
+# ============ BRIEF 417: THE JINJA2 TRACEBACKS THE ENGINE LOGGED AT BRAIN BOOT
+#
+# The brain's boot renders used to send a message list with no user turn (the
+# prefix count's first body), and this template answers each one 400 "No user
+# query found in messages." with a ~25-line jinja2 traceback in the engine's
+# log: two per boot at 18:12Z on 2026-11-09, about 26 on 11-08. The fix is in
+# `context/tokenizer.py` and `context/align.refuse_without_user_turn`; this is
+# the proof, read by the brain itself so the morning read has it on `/health`.
+#
+# THE SAME LOG, THE SAME DOCKER CALL, THE SAME ROUTE AS 288'S FALLBACK. No new
+# mechanism: one `docker logs --timestamps --tail N <container>` (never
+# `exec`), filtered here by each line's own stamp with `window_lines`. The
+# time-filtered `--since/--until` read is NOT used, because 288 measured it
+# returning an empty window past a rotated file's partial entry, and an empty
+# window here would read as "0 tracebacks" -- a count that could not fail.
+# A tail that does not reach back to the window's start is said, not counted.
+
+#: The brain's "first minute", from its own start.
+BOOT_TRACEBACK_WINDOW_S = 60
+
+#: One read, about three hours of this engine's serving log (288's first
+#: depth); the read happens a minute after the brain started.
+BOOT_TRACEBACK_TAIL = 5_000
+
+#: A traceback's LAST line, `jinja2.exceptions.TemplateError: No user query
+#: found in messages.` (`bench/41/gx10-1/partD/engine-log-archive/`): one per
+#: traceback. The `raise jinja2.exceptions.TemplateError(message)` frame line
+#: above it carries `(`, not `:`, and is not matched.
+JINJA2_TRACEBACK_RE = re.compile(r"\bjinja2\.exceptions\.[A-Za-z_]\w*: ")
+
+#: Why a count is None, in our own words (never docker's output).
+TRACEBACKS_NO_CONTAINER = UNAVAILABLE_NO_CONTAINER
+TRACEBACKS_DOCKER = UNAVAILABLE_DOCKER
+TRACEBACKS_NOT_COVERED = "window_not_in_tail"
+
+
+def count_jinja2_tracebacks(text: str) -> int:
+    """Tracebacks in `text`, one per terminal `jinja2.exceptions.*:` line."""
+    return sum(1 for line in text.split("\n") if JINJA2_TRACEBACK_RE.search(line))
+
+
+def read_boot_tracebacks(container: str | None, boot: datetime.datetime, *,
+                         run: Any = subprocess.run,
+                         window_s: float = BOOT_TRACEBACK_WINDOW_S,
+                         tail: int = BOOT_TRACEBACK_TAIL) -> dict[str, Any]:
+    """`boot_tracebacks`: jinja2 tracebacks the engine logged in
+    [boot, boot + window_s], or None with `reason_code` saying why."""
+    until = boot + datetime.timedelta(seconds=window_s)
+    out: dict[str, Any] = dict(boot_tracebacks=None, window_from=_iso(boot),
+                               window_until=_iso(until), log_route=None,
+                               reason_code=None)
+    if not container:
+        return {**out, 'reason_code': TRACEBACKS_NO_CONTAINER}
+    try:
+        r = run(['docker', 'logs', '--timestamps', '--tail', str(tail), container],
+                capture_output=True, text=True, timeout=TIMEOUT_S, check=True)
+        text = (r.stdout or '') + (r.stderr or '')
+    except Exception:  # noqa: BLE001 - raw docker output may carry credentials
+        return {**out, 'reason_code': TRACEBACKS_DOCKER}
+    # stdout and stderr arrive as two streams, so the oldest stamp is a min.
+    first = min((at for at in map(stamp_of, text.split("\n")) if at is not None),
+                default=None)
+    if first is None or first > boot:
+        return {**out, 'reason_code': TRACEBACKS_NOT_COVERED}
+    return {**out, 'boot_tracebacks': count_jinja2_tracebacks(window_lines(text, boot, until)),
+            'log_route': f'tail:{tail}'}

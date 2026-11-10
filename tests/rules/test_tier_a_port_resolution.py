@@ -89,7 +89,7 @@ STUB_URL = "http://stub:8000"
 #: as two non-redundant readings in both directions.
 CITED_STUB_SITE_FUNCTIONS = (
     "test_token_counter_falls_back_when_the_template_demands_a_user_turn",
-    "test_token_counter_leaves_a_working_template_untouched",
+    "test_token_counter_sends_the_user_turn_to_a_template_that_would_not_need_it",
     "test_the_calibration_probe_carries_no_tools_so_the_tool_block_is_not_subtracted",
 )
 
@@ -249,7 +249,7 @@ def test_no_module_global_in_test_context_holds_the_old_tier_a_port():
     tests in `test_context.py` --
 
       * `test_token_counter_falls_back_when_the_template_demands_a_user_turn`
-      * `test_token_counter_leaves_a_working_template_untouched`
+      * `test_token_counter_sends_the_user_turn_to_a_template_that_would_not_need_it`
       * `test_the_calibration_probe_carries_no_tools_so_the_tool_block_is_not_subtracted`
 
     -- pass it into `tier_a_counter` as a FIXTURE string that is never

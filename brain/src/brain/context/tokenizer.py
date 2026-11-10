@@ -70,13 +70,16 @@ from typing import Any
 
 import httpx
 
+from .align import refuse_without_user_turn, seal_user_turn
+
 TOKENIZE_TIMEOUT_S = 120.0
 
 
 def tier_a_counter(base_url: str, model: str, *, api_key: str | None = None,
                    enable_thinking: bool = False,
                    tools: Sequence[Mapping[str, Any]] | None = None,
-                   timeout: float = TOKENIZE_TIMEOUT_S):
+                   timeout: float = TOKENIZE_TIMEOUT_S,
+                   caller: str = "the prefix count (tier_a_counter)"):
     """A `TokenCounter` that asks Tier A how many tokens a system message is.
 
     `base_url` is the server root (e.g. ``http://127.0.0.1:8000``), not the
@@ -95,6 +98,9 @@ def tier_a_counter(base_url: str, model: str, *, api_key: str | None = None,
     what the block alignment has to land on. Without it (`None`, or an empty
     list) the field is omitted and the count is the no-tools prompt, which is
     what a brain with an empty registry sends.
+
+    `caller` is the name `align.refuse_without_user_turn`'s WARNING carries if
+    a body ever leaves without the seal's user turn (brief 417).
     """
     url = base_url.rstrip("/").removesuffix("/v1") + "/tokenize"
     headers = {"Content-Type": "application/json"}
@@ -106,21 +112,29 @@ def tier_a_counter(base_url: str, model: str, *, api_key: str | None = None,
     rendered = [dict(spec) for spec in tools] if tools else None
 
     # Task 28: some chat templates REFUSE a system-only message list. Qwen3.8-
-    # Flash-Next answers 400 "No user query found in messages." to exactly the
-    # body below, which silently disabled prefix alignment on that engine --
-    # the brain logged one warning and served an unaligned prefix, and the cost
-    # showed up as a slow TTFT that read as the model being slow.
+    # Flash-Next answers 400 "No user query found in messages." to it, which
+    # silently disabled prefix alignment on that engine -- the brain logged one
+    # warning and served an unaligned prefix.
     #
-    # The fallback appends a MINIMAL EMPTY USER TURN and subtracts its constant
-    # overhead, calibrated once against this same endpoint. It is only used when
-    # the system-only form is rejected, so every engine that accepts the
-    # original body keeps byte-identical behaviour and byte-identical counts.
-    state: dict[str, Any] = {"needs_user": False, "overhead": 0}
+    # Task 28's fix sent the system-only body FIRST and fell back on its 400:
+    # append the empty user turn, subtract its constant overhead, calibrated
+    # once against this same endpoint. BRIEF 417: that first body was a jinja2
+    # traceback in the engine log for every counter built (one per seal, two
+    # at every boot), so the probe is gone and every count body carries the
+    # aligner's own seal user turn (`align.SEAL_USER_TURN`) from the start.
+    #
+    # THE COUNT IS UNCHANGED ON THIS ENGINE: the fallback body WAS the body
+    # that answered every live count, and the overhead is calibrated exactly as
+    # it was, so `count()` still returns the prefix's tokens (tools head
+    # included) without the wrapper -- the number the seal pads to a 1,600
+    # multiple. On an engine that ACCEPTS the system-only form the count now
+    # leaves out that form's system wrapper too (a few tokens, constant), the
+    # same quantity this engine's count has always left out.
+    state: dict[str, Any] = {"overhead": None}
 
-    def _body(text: str, with_user: bool, *, with_tools: bool = True) -> dict[str, Any]:
-        messages: list[dict[str, str]] = [{"role": "system", "content": text}]
-        if with_user:
-            messages.append({"role": "user", "content": ""})
+    def _body(text: str, *, with_tools: bool = True) -> dict[str, Any]:
+        messages: list[dict[str, str]] = [{"role": "system", "content": text},
+                                          seal_user_turn()]
         body: dict[str, Any] = {
             "model": model,
             "messages": messages,
@@ -140,6 +154,9 @@ def tier_a_counter(base_url: str, model: str, *, api_key: str | None = None,
         return body
 
     def _post(body: dict[str, Any]) -> httpx.Response:
+        if "messages" in body:
+            # BRIEF 417: refused in the brain, never sent (one WARNING).
+            refuse_without_user_turn(body["messages"], caller=caller)
         with httpx.Client(timeout=timeout) as client:
             return client.post(url, json=body, headers=headers)
 
@@ -181,7 +198,7 @@ def tier_a_counter(base_url: str, model: str, *, api_key: str | None = None,
         which is better than a silently wrong calibration.
         """
         probe = "The quick brown fox jumps over the lazy dog."
-        chat = int(_post(_body(probe, True, with_tools=False)).json()["count"])
+        chat = int(_post(_body(probe, with_tools=False)).json()["count"])
         body = {"model": model, "prompt": probe, "add_special_tokens": False}
         try:
             plain_response = _post(body)
@@ -192,16 +209,11 @@ def tier_a_counter(base_url: str, model: str, *, api_key: str | None = None,
         return max(0, chat - bare)
 
     def count(text: str) -> int:
-        if not state["needs_user"]:
-            response = _post(_body(text, False))
-            if response.status_code != 400:
-                response.raise_for_status()
-                return int(response.json()["count"])
-            # 400 here is the template refusing a system-only list. Switch once,
-            # calibrate once, and never probe the rejected form again.
-            state["needs_user"] = True
+        if state["overhead"] is None:
+            # Calibrate once per counter, before the first count -- the order
+            # task 28's fallback ran in, less the refused probe ahead of it.
             state["overhead"] = _calibrate()
-        response = _post(_body(text, True))
+        response = _post(_body(text))
         response.raise_for_status()
         return int(response.json()["count"]) - int(state["overhead"])
 

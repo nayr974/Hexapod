@@ -64,6 +64,7 @@ from .align import (
     AlignedPrefix,
     PrefixAligner,
     StaleAlignmentError,
+    seal_user_turn,
 )
 from .blocks import (
     DEFAULT_TZ,
@@ -1392,9 +1393,11 @@ class ContextAssembler:
         # messages."` to a system-only list (measured twice on this engine,
         # `/tokenize` and the chat endpoint), so the floor is system + empty
         # user, `SEALED_TAIL_TOKENS` above the boundary and not zero.
-        messages.append({"role": "user",
-                         "content": "" if sealed_only else render_tail(
-                             [b for b in fitted if b.name != SYSTEM_CONTEXT_SLOT])})
+        # BRIEF 417: the sealed shape's user turn is the aligner's own
+        # (`align.SEAL_USER_TURN`), the one the prefix count also carries.
+        messages.append(seal_user_turn() if sealed_only else {
+            "role": "user",
+            "content": render_tail([b for b in fitted if b.name != SYSTEM_CONTEXT_SLOT])})
         if region is not None and region.needs_reseal:
             self._signal_reseed(region)
         self._record_prompt(

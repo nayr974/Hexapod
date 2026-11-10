@@ -324,8 +324,9 @@ def test_the_counter_sends_the_tools_field_and_omits_it_when_there_is_none(monke
     assert tier_a_counter("http://tier-a", "tier-a", tools=specs)("one two three") == 6
     assert bodies[-1]["tools"] == specs
     assert json.dumps(bodies[-1]["tools"]) == json.dumps(specs), "byte-identical"
-    # the rest of the body is task 03's form, unchanged
-    assert bodies[-1]["messages"] == [{"role": "system", "content": "one two three"}]
+    # the rest of the body is task 03's form; BRIEF 417 adds the seal's user turn
+    assert bodies[-1]["messages"] == [{"role": "system", "content": "one two three"},
+                                      {"role": "user", "content": ""}]
     assert bodies[-1]["add_generation_prompt"] is False
     assert bodies[-1]["add_special_tokens"] is False
     assert bodies[-1]["chat_template_kwargs"] == {"enable_thinking": False}
@@ -1088,6 +1089,8 @@ def tokenize_stub(monkeypatch, bodies: list[dict]) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content)
         bodies.append(body)
+        if "prompt" in body:  # BRIEF 417: the calibration's plain form, no wrapper here
+            return httpx.Response(200, json={"count": len(str(body["prompt"]).split())})
         count = len(str(body["messages"][0]["content"]).split())
         count += len(body.get("tools") or [])
         if body["chat_template_kwargs"]["enable_thinking"]:
@@ -1167,10 +1170,16 @@ def test_the_alignment_counts_the_prompt_the_turn_thinks_with(monkeypatch):
         f"the sealed prefix is {sent % BLOCK} tokens past its {BLOCK}-token "
         f"block boundary as the turn sends it ({sent} tokens): the aligner "
         f"counted a prompt the engine will not receive")
-    # ... and the shift is real, not a constant both counts happen to carry.
-    assert sent - _sent_count(brain, thinking=False) == PREAMBLE_TOKENS
+    # BRIEF 417: no count is sent system-only now, so EVERY engine takes the
+    # calibrated path, and its overhead is measured through the same flag:
+    # the preamble cancels here exactly as it does on gx10-1
+    # (`test_this_engines_400_fallback_absorbs_the_preamble`). Before 417
+    # this stub accepted the system-only form and the difference was
+    # PREAMBLE_TOKENS; the seal stays on the count either way.
+    assert sent - _sent_count(brain, thinking=False) == 0
     assert brain.aligned.tokens_after == sent, "the seal is that same count"
-    assert {b["chat_template_kwargs"]["enable_thinking"] for b in aligned_bodies} == {True}, (
+    assert {b["chat_template_kwargs"]["enable_thinking"] for b in aligned_bodies
+            if "messages" in b} == {True}, (
         "every count the alignment took was of the thinking prompt")
 
 
@@ -1183,7 +1192,8 @@ def test_turning_thinking_off_puts_the_alignment_back_where_it_was(monkeypatch):
     brain._align()
     aligned_bodies = list(bodies)
 
-    assert {b["chat_template_kwargs"]["enable_thinking"] for b in aligned_bodies} == {False}
+    assert {b["chat_template_kwargs"]["enable_thinking"] for b in aligned_bodies
+            if "messages" in b} == {False}
     sent = _sent_count(brain, thinking=False)
     assert sent % BLOCK == 0 and brain.aligned.tokens_after == sent
 
@@ -1221,7 +1231,8 @@ def test_the_warm_the_aligner_and_the_turn_send_one_prompt(monkeypatch):
     asyncio.run(brain.warm_prefix())
     warm = brain.gateway.requests[-1]
 
-    assert {b["chat_template_kwargs"]["enable_thinking"] for b in bodies} == {engine.thinking}
+    assert {b["chat_template_kwargs"]["enable_thinking"] for b in bodies
+            if "messages" in b} == {engine.thinking}
     assert warm.thinking is engine.thinking is True
     assert engine.thinking_budget == 21
 

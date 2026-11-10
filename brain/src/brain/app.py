@@ -388,6 +388,10 @@ SNAPSHOT_SOURCE_DISK = "refs/main on disk"
 #: when it does not.
 ENGINE_BOOT_VERIFIED_EVENT = "engine_boot_verified"
 
+#: BRIEF 417: seconds past the brain's first minute before the engine log is
+#: read for that minute's tracebacks, so its last lines have been written.
+BOOT_TRACEBACK_FLUSH_S = 5.0
+
 #: Both rows' `ledger.source`, and the module that wrote them.
 START_LEDGER_SOURCE = "gateway"
 START_LEDGER_WRITER = "brain.app"
@@ -2103,6 +2107,13 @@ class Brain:
         self._warm_voice_waiter: Any = None
         self._engine_verify_task: Any = None
         self.engine_verification: dict[str, Any] = {"status": "pending", "warnings": []}
+        #: BRIEF 417: when `start()` began (UTC), and the engine log's jinja2
+        #: traceback count over the minute after it -- `/health.engine`.
+        #: `None` until read, which is a different fact from a read 0.
+        self._boot_started_at: Any = None
+        self._boot_tracebacks_task: Any = None
+        self.engine_boot_tracebacks: dict[str, Any] = {"boot_tracebacks": None,
+                                                       "reason_code": "pending"}
 
     #: The teardown step in flight, for the line `shutdown` logs on the
     #: deadline. Task 36 Part A.2.
@@ -2300,6 +2311,8 @@ class Brain:
         return binder.key_bound_to(self.store, key, who)
 
     async def start(self) -> Any:
+        import datetime as _dt
+
         from .body import BodyTelemetry, BrainIdentity, ConvergeState, Hub, build_app
         from .body import emotion as body_emotion
         from .body import look as body_look
@@ -2328,6 +2341,9 @@ class Brain:
         from .turn import LoopClock, RunEngine
         from .turn.gates import GateStack, RemarkHold, SilenceHold
 
+        # BRIEF 417: the start of the brain's first minute, the window
+        # `/health.engine.boot_tracebacks` is read over.
+        self._boot_started_at = _dt.datetime.now(_dt.UTC)
         cfg = self.config
         self.store = Store.open(pathlib.Path(cfg.store_path).expanduser())
         log.info(
@@ -3705,6 +3721,8 @@ class Brain:
         from .scheduler import build_brain_scheduler
 
         self._engine_verify_task = asyncio.create_task(self._verify_engine_boot())
+        self._boot_tracebacks_task = asyncio.create_task(
+            self._read_boot_tracebacks(), name="engine-boot-tracebacks")
         if self.config.prefix_warm:
             # `seal_first`: defect D-E3. The robot session's region is padded
             # to its block boundary BEFORE this request is built, so the start
@@ -4014,6 +4032,7 @@ class Brain:
         aborted. A brain with no `tier_a_url` reads nothing and the fields are
         absent, which is the rule for every reading this probe cannot take.
         """
+        from .context.align import NoUserTurnError, refuse_without_user_turn
         from .context.warm_loop import row_provider
         from .gateway import (
             AmbientAborted,
@@ -4127,6 +4146,10 @@ class Brain:
             # It is `None` only when the assembler rendered no system message
             # at all, which on this path would itself be the finding.
             result[SYSTEM_SHA] = system_sha(built.messages, specs)
+            # BRIEF 417: a warm with no user turn is refused HERE, with one
+            # WARNING naming this caller, and never reaches the engine (whose
+            # template would 400 it with a jinja2 traceback in its log).
+            refuse_without_user_turn(built.messages, caller="warm_prefix", logger=log)
             req = TurnRequest(
                 tier="a",
                 priority=WARM_PRIORITY,
@@ -4212,6 +4235,10 @@ class Brain:
                 self._defer_warm(session, seal_first=False, repeat=repeat)
             log.info("context: the prefix warm for session %s was %s (%s)",
                      session, AmbientAborted.REASON, exc)
+        except NoUserTurnError as exc:
+            # BRIEF 417: refused before it was sent, and the WARNING is
+            # `refuse_without_user_turn`'s -- one line, not a second here.
+            result["error"] = f"{type(exc).__name__}: {exc}"
         except EngineError as exc:
             # TASK 46, the tail item: THE ONE WAY THE SEALED SHAPE CAN FAIL,
             # and it is not allowed to fail quietly.
@@ -6597,6 +6624,43 @@ class Brain:
                     "engine verification: %s", warning)
         self._record_engine_boot(self.engine_verification, lock=lock, pin=pin)
 
+    async def _read_boot_tracebacks(self, wait_s: float | None = None) -> None:
+        """BRIEF 417: `/health.engine.boot_tracebacks`, read once.
+
+        Waits until the brain's first minute has closed (plus a few seconds
+        for the engine's log to flush), then counts the jinja2 tracebacks the
+        engine logged inside it -- `engine_boot.read_boot_tracebacks`, one
+        `docker logs --tail` off the event loop. Never raises.
+        """
+        from . import engine_boot
+
+        boot = self._boot_started_at
+        if boot is None:
+            self.engine_boot_tracebacks = {"boot_tracebacks": None,
+                                           "reason_code": "no_boot_time"}
+            return
+        if wait_s is None:
+            import datetime as _dt
+            close = boot + _dt.timedelta(
+                seconds=engine_boot.BOOT_TRACEBACK_WINDOW_S + BOOT_TRACEBACK_FLUSH_S)
+            wait_s = max(0.0, (close - _dt.datetime.now(_dt.UTC)).total_seconds())
+        if wait_s:
+            await asyncio.sleep(wait_s)
+        try:
+            read = await asyncio.to_thread(engine_boot.read_boot_tracebacks,
+                                           self.config.engine_container, boot)
+        except Exception as exc:  # noqa: BLE001 - an instrument never stops the brain
+            read = {"boot_tracebacks": None, "reason_code": type(exc).__name__}
+        self.engine_boot_tracebacks = read
+        n = read.get("boot_tracebacks")
+        if n is None:
+            log.info("engine: boot tracebacks unread (%s)", read.get("reason_code"))
+        else:
+            log.log(logging.WARNING if n else logging.INFO,
+                    "engine: %d jinja2 traceback(s) in the engine log during the "
+                    "brain's first minute (%s to %s)", n,
+                    read.get("window_from"), read.get("window_until"))
+
     async def _engine_boot_key(self) -> tuple[str, str] | None:
         """365: the running engine's `(Id, StartedAt)`, one inspect, no log."""
         from .engine_boot import read_key
@@ -7186,6 +7250,12 @@ class Brain:
             # across the last interval rather than one inferred from
             # `cached_tokens`.
             "engine_verification": self.engine_verification,
+            #: BRIEF 417: the jinja2 tracebacks the engine logged in this
+            #: brain's first minute (`None` until read, a minute in).
+            "engine": {
+                "boot_tracebacks": self.engine_boot_tracebacks.get("boot_tracebacks"),
+                "boot_tracebacks_read": dict(self.engine_boot_tracebacks),
+            },
             "voice_admission": self.voice_admission.health(),
             "prefix_warm_periodic": (self.periodic_warm.snapshot()
                                      if self.periodic_warm else None),
@@ -7845,7 +7915,7 @@ class Brain:
             # in the gateway stream, and `stop()` always returns.
             await self.periodic_warm.stop()
         for task in (self._warm_task, self._warm_resume, self._warm_voice_waiter,
-                     self._engine_verify_task):
+                     self._engine_verify_task, self._boot_tracebacks_task):
             # Task 18: the deferred warm's resume task is cancelled with the
             # startup warm, and for the same reason -- a warm in flight must
             # not hold "Waiting for application shutdown" open.

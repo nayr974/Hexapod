@@ -2084,16 +2084,19 @@ def test_token_counter_falls_back_when_the_template_demands_a_user_turn(monkeypa
     assert count("one two three") == 3
     assert count("a b c d e") == 5
 
-    # the system-only form was tried once and never again
+    # BRIEF 417: the system-only form is never sent at all -- it was one
+    # jinja2 traceback in the engine log per counter built.
     system_only = [b for b in seen if "messages" in b
                    and not any(m["role"] == "user" for m in b["messages"])]
-    assert len(system_only) == 1, "the rejected form must not be probed twice"
+    assert system_only == [], "the rejected form is not probed"
 
 
-def test_token_counter_leaves_a_working_template_untouched(monkeypatch):
-    """An engine that accepts the system-only body must see byte-identical
-    requests and byte-identical counts -- the fallback is only for engines that
-    refuse it."""
+def test_token_counter_sends_the_user_turn_to_a_template_that_would_not_need_it(
+        monkeypatch):
+    """BRIEF 417 REPLACES task 28's "byte-identical on a working template":
+    no count body leaves without the seal's user turn, whatever the engine.
+    A template that would have taken the system-only form is calibrated like
+    the live one, and its count is the text's tokens without the wrapper."""
     import httpx
     from brain.context.tokenizer import tier_a_counter
 
@@ -2102,7 +2105,10 @@ def test_token_counter_leaves_a_working_template_untouched(monkeypatch):
     def handler(request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content)
         seen.append(body)
-        return httpx.Response(200, json={"count": len(body["messages"][0]["content"].split())})
+        if "prompt" in body:
+            return httpx.Response(200, json={"count": len(body["prompt"].split())})
+        return httpx.Response(200, json={"count": len(body["messages"][0]["content"].split())
+                                         + 5 * len(body["messages"])})
 
     transport = httpx.MockTransport(handler)
     real_client = httpx.Client
@@ -2112,8 +2118,8 @@ def test_token_counter_leaves_a_working_template_untouched(monkeypatch):
 
     count = tier_a_counter("http://stub:8000", "m", enable_thinking=False)
     assert count("one two three") == 3
-    assert all("prompt" not in b for b in seen), "no calibration probe on a working engine"
-    assert all(not any(m["role"] == "user" for m in b["messages"]) for b in seen)
+    chats = [b for b in seen if "messages" in b]
+    assert chats and all(b["messages"][-1] == {"role": "user", "content": ""} for b in chats)
 
 
 # ---------------------------------------------------------------------------

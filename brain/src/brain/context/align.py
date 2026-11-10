@@ -834,6 +834,55 @@ class AlignmentError(RuntimeError):
     would be mislabelled (loadgen returns 3 here and refuses to run)."""
 
 
+#: BRIEF 417: THE SEAL'S USER TURN, THE ONE EVERY BOOT RENDER CARRIES.
+#:
+#: This template answers `400 "No user query found in messages."` to a
+#: message list with no user turn, and the engine logs a jinja2 traceback of
+#: about 25 lines for each one (416: two at every brain boot, about 26 on
+#: 2026-11-08), which hides a boot's real errors. The floor of a render is
+#: therefore the system message plus THIS turn -- `assembly.SEALED_TAIL_TOKENS`
+#: above the seal -- and it is the same dict in the prefix count
+#: (`tokenizer.tier_a_counter`) and in the warm (`assembly.build`'s sealed
+#: shape), so the count is of the conversation the engine renders.
+SEAL_USER_TURN: dict[str, str] = {"role": "user", "content": ""}
+
+#: What this template does NOT take as a user query: a tool result carried in
+#: a user message (`<tool_response>`), which its "last user query" scan skips.
+_TOOL_RESPONSE = "<tool_response>"
+
+
+def seal_user_turn() -> dict[str, str]:
+    """A fresh copy of `SEAL_USER_TURN`, so no caller can mutate the constant."""
+    return dict(SEAL_USER_TURN)
+
+
+class NoUserTurnError(RuntimeError):
+    """BRIEF 417: a boot render with no user turn, refused before it was sent."""
+
+
+def refuse_without_user_turn(messages: object, *, caller: str,
+                             logger: logging.Logger | None = None) -> None:
+    """Raise `NoUserTurnError`, after ONE WARNING naming `caller`, unless
+    `messages` carries a user turn this template counts as a query.
+
+    The refusal is in the brain and the render is never sent: the engine
+    would answer 400 and log the traceback brief 417 exists to remove.
+    """
+    for message in messages if isinstance(messages, list | tuple) else ():
+        if not isinstance(message, dict) or message.get("role") != "user":
+            continue
+        content = message.get("content")
+        if isinstance(content, str) and content.lstrip().startswith(_TOOL_RESPONSE):
+            continue
+        return
+    count = len(messages) if isinstance(messages, list | tuple) else 0
+    (logger or _LOG).warning(
+        "render refused: %s would send %d message(s) with no user turn, which "
+        "this chat template answers 400 \"No user query found\" with a jinja2 "
+        "traceback in the engine log; not sent", caller, count)
+    raise NoUserTurnError(f"{caller}: no user turn in the render")
+
+
 class StaleAlignmentError(AlignmentError):
     """An `AlignedPrefix` whose recorded size is not what its text counts NOW.
 

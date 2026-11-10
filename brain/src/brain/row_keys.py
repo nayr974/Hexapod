@@ -2534,6 +2534,10 @@ HEALTH_WRITES: frozenset[str] = frozenset({
     HEALTH_SOCIAL,
     # Task 57: operator-only verification/admission diagnostics, no consumer yet.
     "engine_verification", "voice_admission",
+    #: BRIEF 417: `engine.boot_tracebacks`, the jinja2 tracebacks the engine
+    #: logged in the brain's first minute. NOT in `HEALTH_READS`: its reader
+    #: is the morning read's `curl .../health`.
+    "engine",
     # Task 39 Part F.1: the store socket's counters -- `refused`, `oversize`,
     # `clients`, `max_line`. NOT in `HEALTH_READS` yet: tonight's reader is a
     # person running `curl .../health` after the 2026-09-14 fault, and
