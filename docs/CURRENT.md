@@ -1135,7 +1135,14 @@ The four ids 6db657, 4ab6b6, c3ab35, 52a12b are still to tombstone (asked of gx1
 DELETIONS (159, 160) done after the window, asserts green, 148.72 GB freed, / now 319G free:
 container 4bacf1e8044d gemma4-a4b, image a0dfdeea1d42 (vllm v0.33.0), hub/blobs 102.25 GB,
 hub/models--nvidia--Qwen3.8-Flash-Next-FP4-Local, bench-archive/395/hf 19.69 GB and
-395/templates; the live engine and checkpoint untouched. Next: 424 (his ask), then 418.
+395/templates; the live engine and checkpoint untouched.
+THE FOUR IDS (2026-11-10 11:42Z): never people records (402's gate held; people = someone, ryan; forgotten =
+402's ten); entities rows only. MERGED into id:Ryan at 11:39:55Z, nothing deleted: 223297 (6db657),
+223305 (4ab6b6), 223354 (c3ab35), 223357 (52a12b), merged_into and retired_reason set, one
+transaction by merge414.merge_into_ryan under ENROLMENT.check (~/bench-archive/merge-414/); each
+minted on his track anon:450ed9 with identity_resolved Ryan within seconds. The persons merged map
+holds only 4ab6b6 (perception rewrites it every 60 s; the other three have no banks left, not
+urgent). Next: 424 (his ask), then 418.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
