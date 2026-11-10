@@ -47,7 +47,6 @@ from typing import Any
 from .becoming import (
     FACULTY_TIMEOUT_S,
     call_json,
-    on_day,
     record_gap,
     ref_epoch,
     sized_deadline_s,
@@ -60,11 +59,13 @@ from .common import (
     append_ledger,
     as_float,
     clamp,
+    iso,
     read_state,
     slug,
     truncate,
     write_state,
 )
+from .daynotes import in_note_day, note_day_bounds
 from .digest import Digest
 
 log = logging.getLogger("mind.episodic")
@@ -285,7 +286,10 @@ def episode_for(state: Mapping[str, Any], date: str) -> dict[str, Any] | None:
 
 def read_marks(store: StoreLike, target_date: _date, *, tz: str = DEFAULT_TZ,
                limit: int = 500) -> list[dict[str, Any]]:
-    """s6's marks for the target date, from `mark_moment`'s ledger rows."""
+    """s6's marks for the target date, from `mark_moment`'s ledger rows.
+
+    BRIEF 422: the robot's day (`daynotes.in_note_day`, 04:00 to 04:00 local),
+    so a 00:30 mark is the previous day's, as it is in that day's note."""
     try:
         rows = store.query("ledger", where={"source": MEMORY_SOURCE},
                            order="id desc", limit=limit)
@@ -297,7 +301,7 @@ def read_marks(store: StoreLike, target_date: _date, *, tz: str = DEFAULT_TZ,
         if not isinstance(payload, Mapping) or payload.get("event") != MARK_EVENT:
             continue
         when = payload.get("at") or row.get("ts")
-        if not on_day(when, target_date, tz=tz):
+        if not in_note_day(when, target_date, tz):
             continue
         significance = str(payload.get("significance") or "normal")
         out.append({
@@ -314,20 +318,20 @@ def read_marks(store: StoreLike, target_date: _date, *, tz: str = DEFAULT_TZ,
 # --------------------------------------------------------------- salience
 
 
-def mood_peak(mood: Mapping[str, Any] | None, date: str) -> float:
+def mood_peak(mood: Mapping[str, Any] | None, date: str, *,
+              tz: str = DEFAULT_TZ) -> float:
     """s6: "peak = max over recent nudges of |dv|+|da| and over emotion
-    episodes' intensity", for the target date only."""
+    episodes' intensity", for the target date only.
+
+    BRIEF 422: the target date is the robot's day (`in_note_day`, in the zone
+    the pass is handed); this compared `local_date` in the default zone."""
     if not isinstance(mood, Mapping):
         return 0.0
     peak = 0.0
     for nudge in mood.get("recent_nudges") or ():
         if not isinstance(nudge, Mapping):
             continue
-        at = nudge.get("at")
-        from .common import epoch, local_date
-
-        stamp = epoch(at)
-        if stamp is None or local_date(stamp) != date:
+        if not in_note_day(nudge.get("at"), date, tz):
             continue
         peak = max(peak, abs(as_float(nudge.get("dv"))) + abs(as_float(nudge.get("da"))))
     for episode in (mood.get("episodes") or {}).values():
@@ -422,13 +426,13 @@ def digest_text(digest: Digest, *, beats: Sequence[str]) -> str:
 
 
 def _turns_on(store: StoreLike, target_date: _date, tz: str) -> list[dict[str, Any]]:
-    """The day's turns, for the speech beat. `becoming._turns_for` is private,
-    and episodic already owns a day boundary through `on_day`."""
+    """The day's turns, for the speech beat. `becoming._turns_for` is private;
+    BRIEF 422: the day is the robot's (`in_note_day`), as the corpus's is."""
     try:
         rows = store.query("turns", order="id desc", limit=TURN_SCAN)
     except Exception:  # noqa: BLE001 - a beat is never worth failing the episode
         return []
-    return [r for r in rows if on_day(r.get("ts"), target_date, tz=tz)]
+    return [r for r in rows if in_note_day(r.get("ts"), target_date, tz)]
 
 
 def speech_beat(counts: Mapping[str, Mapping[str, int]]) -> str:
@@ -636,6 +640,9 @@ def apply_merges(state: dict[str, Any], merges: Sequence[Mapping[str, Any]], *,
 
 
 def _iso_week(date: str) -> str:
+    #: BRIEF 422 (3): `date` is an episode's, which is the ROBOT'S day (the
+    #: target date, its rows selected by `note_day_bounds`), so a Monday 00:30
+    #: row is in Sunday's episode and so in the week that Sunday closes.
     day = _dt.date.fromisoformat(date)
     year, week, _ = day.isocalendar()
     return f"{year}-W{week:02d}"
@@ -834,6 +841,10 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
 
     state = load(store)
     archive = load_archive(store)
+    #: BRIEF 422 (4): the robot's day this pass selected its rows by, kept on
+    #: the row so `/health.mind.episodic.day` names the bounds it used.
+    start, end = note_day_bounds(target_date, tz)
+    state["day"] = {"robot_day": day, "start": iso(start), "end": iso(end)}
     marks = read_marks(store, target_date, tz=tz)
     from .people import seen_on
 
@@ -845,7 +856,7 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     heard = speech_beat(speech_counts(_turns_on(store, target_date, tz)))
     if heard:
         beats.append(heard)
-    peak = mood_peak(read_state(store, "mind.mood"), day)
+    peak = mood_peak(read_state(store, "mind.mood"), day, tz=tz)
     score = salience(events=len(d.events), reactions=len(d.reactions), peak=peak,
                      first=bool(firsts), marks=marks)
 
@@ -1191,6 +1202,23 @@ def story_view(state: Mapping[str, Any], archive: Mapping[str, Any]) -> dict[str
     }
 
 
+#: BRIEF 422 (4): `/health.mind.episodic`'s keys, and its `day` block's, in
+#: one place, so the reader and its test agree. A NESTED key under `mind`, so
+#: `HEALTH_WRITES` (the top-level surface) is unchanged by it.
+HEALTH_KEYS = ("day",)
+HEALTH_DAY_KEYS = ("robot_day", "start", "end")
+
+
+def health(store: StoreLike) -> dict[str, Any]:
+    """`/health.mind.episodic`: the robot's day the last pass selected its rows
+    by, and the bounds it used (`note_day_bounds`), read off the state row the
+    pass wrote. No pass yet reads `day` as None."""
+    day = load(store).get("day")
+    if not isinstance(day, Mapping):
+        return {"day": None}
+    return {"day": {name: day.get(name) for name in HEALTH_DAY_KEYS}}
+
+
 def register_faculties() -> None:
     from .nightly import Faculty, register
 
@@ -1204,6 +1232,8 @@ def register_faculties() -> None:
 __all__ = [
     "ARCHIVE_STATE",
     "BEATS_MAX",
+    "HEALTH_DAY_KEYS",
+    "HEALTH_KEYS",
     "HEAT_DECAY",
     "L3_AFTER_DAYS",
     "MARKS_RING",
@@ -1229,6 +1259,7 @@ __all__ = [
     "firsts_for",
     "forget",
     "ground_people",
+    "health",
     "heat_step",
     "load",
     "load_archive",

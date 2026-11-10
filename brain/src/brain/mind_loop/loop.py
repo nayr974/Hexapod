@@ -1824,6 +1824,10 @@ class MindLoop:
             #: BRIEF 369 (5): the topics' counts and the top five by work.
             #: A NESTED key, so no `HEALTH_WRITES` entry.
             "topics": self._topics_health(),
+            #: BRIEF 422 (4): `day` -- the robot's day the last episodic pass
+            #: selected its rows by, with the bounds it used. A NESTED key, so
+            #: no `HEALTH_WRITES` entry.
+            "episodic": self._episodic_health(),
             #: BRIEF 368: the item count and every subject family held down
             #: now, with its state, step and next-eligible time. NESTED: no
             #: `HEALTH_WRITES` entry.
@@ -1880,6 +1884,21 @@ class MindLoop:
         except Exception:  # noqa: BLE001 - /health never raises for a block
             log.warning("mind: the agenda health could not be read", exc_info=True)
             return {name: None for name in agenda.HEALTH_KEYS}
+
+    def _episodic_health(self) -> dict[str, Any]:
+        """BRIEF 422 (4): `/health.mind.episodic` -- `day.robot_day` and the
+        `start`/`end` bounds (`daynotes.note_day_bounds`) the last pass used.
+
+        READ FROM `state.mind.episodic`, which the nightly pass writes; an
+        absent row reads `day` as None.
+        """
+        from mind import episodic
+
+        try:
+            return episodic.health(self.store)
+        except Exception:  # noqa: BLE001 - /health never raises for a block
+            log.warning("mind: the episodic health could not be read", exc_info=True)
+            return {name: None for name in episodic.HEALTH_KEYS}
 
     def _topics_health(self) -> dict[str, Any]:
         """BRIEF 369 (5): `/health.mind.topics` -- live, worked, raisable,

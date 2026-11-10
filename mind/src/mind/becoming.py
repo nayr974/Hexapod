@@ -544,6 +544,12 @@ def gather_corpus(
     section, "the off-by-one that recorded an empty new day" is what the
     anchor is for, and a section that cannot be read costs its own lines and
     nothing else.
+
+    BRIEF 422: ONE DAY, THE NOTE'S. Every leg below that selects rows by day
+    selects them by `daynotes.note_day_bounds` (04:00 to 04:00 local), so the
+    corpus the digest comprehends is the day the note describes; the calendar
+    `on_day` is called from none of them (asserted by an AST arm over this
+    table and every function its legs reach).
     """
     sections: dict[str, Any] = {}
     for name, reader in (
@@ -565,10 +571,12 @@ def gather_corpus(
     return sections
 
 
-def _turns_for(store: StoreLike, target_date: _date, tz: str, *,
-               bounds: tuple[float, float] | None = None) -> list[dict[str, Any]]:
-    """The day's turns, oldest first; `bounds` (the note's day) or the calendar day."""
-    start, end = bounds if bounds is not None else day_bounds(target_date, tz=tz)
+def _turns_for(store: StoreLike, target_date: _date, tz: str) -> list[dict[str, Any]]:
+    """The robot's day's turns, oldest first (BRIEF 422: `note_day_bounds`, the
+    calendar fallback is gone)."""
+    from . import daynotes
+
+    start, end = daynotes.note_day_bounds(target_date, tz)
     try:
         rows = store.query("turns", order="id desc", limit=TURN_ROWS)
     except Exception:  # noqa: BLE001
@@ -657,13 +665,17 @@ def _corpus_log(store: StoreLike, target_date: _date, tz: str) -> dict[str, Any]
 
 
 def _corpus_mood(store: StoreLike, target_date: _date, tz: str) -> dict[str, Any]:
-    """s4.2 §2: the last 8 nudges *dated the target day* that carry a reason."""
+    """s4.2 §2: the last 8 nudges *dated the target day* that carry a reason.
+
+    BRIEF 422: the target day is the robot's (`daynotes.in_note_day`)."""
+    from . import daynotes
+
     state = read_state(store, "mind.mood") or {}
     nudges = []
     for row in state.get("recent_nudges") or []:
         if not isinstance(row, Mapping) or not row.get("reason"):
             continue
-        if not on_day(row.get("at"), target_date, tz=tz):
+        if not daynotes.in_note_day(row.get("at"), target_date, tz):
             continue
         nudges.append({
             "at": row.get("at"),
@@ -681,14 +693,21 @@ def _corpus_present(store: StoreLike, target_date: _date, tz: str) -> dict[str, 
     whose `last_seen` falls on the target date, and the sparse one is the
     perception ledger's `names`. The union is what the digest may name; an
     empty union is the explicit "no one detected" line, not silence.
+
+    BRIEF 422: the entities and the perception tail by the robot's day
+    (`daynotes.in_note_day`). `seen_live_on` is `mind.people`'s own
+    `seen_days`, which holds calendar dates; it is a set of dates written as
+    sightings happen, not a row selection here.
     """
+    from . import daynotes
+
     names: list[str] = []
     labels: dict[str, str] = {}
     try:
         for row in store.query("entities", where={"kind": "person"}, limit=200):
             if row.get("label"):
                 labels.setdefault(slug(row.get("label")), str(row.get("label")).strip())
-            if on_day(row.get("last_seen"), target_date, tz=tz):
+            if daynotes.in_note_day(row.get("last_seen"), target_date, tz):
                 label = str(row.get("label") or row.get("key") or "").strip()
                 if label and label not in names:
                     names.append(label)
@@ -721,9 +740,11 @@ def _corpus_present(store: StoreLike, target_date: _date, tz: str) -> dict[str, 
 
 def _perception_rows(
     store: StoreLike, target_date: _date, tz: str, *, limit: int = PERSON_EVENT_ROWS,
-    within: Any = None,
 ) -> list[dict[str, Any]]:
-    """The perception tail's payloads on the day: `within(when)`, else the calendar day."""
+    """The perception tail's payloads on the robot's day (BRIEF 422:
+    `daynotes.in_note_day`; the calendar fallback is gone)."""
+    from . import daynotes
+
     try:
         rows = store.query(
             "ledger", where={"source": "perception"}, order="id desc", limit=limit
@@ -736,7 +757,7 @@ def _perception_rows(
         if not isinstance(payload, Mapping):
             continue
         when = payload.get("ts") or payload.get("at") or row.get("ts")
-        if not (within(when) if within is not None else on_day(when, target_date, tz=tz)):
+        if not daynotes.in_note_day(when, target_date, tz):
             continue
         out.append(dict(payload))
     return out
@@ -768,7 +789,11 @@ def _corpus_music(store: StoreLike, target_date: _date, tz: str) -> list[dict[st
     `music_log.jsonl` rows on `ts`, but the scrobbler writes `at`", so its
     music row is always empty. This reader accepts either key, which is that
     bug fixed on becoming's side of it; Part D owns the digest row itself.
+
+    BRIEF 422: the robot's day (`daynotes.in_note_day`), as the note's Music.
     """
+    from . import daynotes
+
     try:
         rows = store.query("ledger", order="id desc", limit=400)
     except Exception:  # noqa: BLE001
@@ -779,7 +804,7 @@ def _corpus_music(store: StoreLike, target_date: _date, tz: str) -> list[dict[st
         if not isinstance(payload, Mapping) or payload.get("event") != "scrobble":
             continue
         when = payload.get("at") or payload.get("ts") or row.get("ts")
-        if not on_day(when, target_date, tz=tz):
+        if not daynotes.in_note_day(when, target_date, tz):
             continue
         out.append({
             "title": str(payload.get("title") or ""),
@@ -1584,8 +1609,7 @@ def _note_around(store: StoreLike, target_date: _date, tz: str) -> list[str]:
                 add(row.get("label") or row.get("key"))
     except Exception:  # noqa: BLE001 - a reading never costs the digest
         pass
-    for row in _perception_rows(store, target_date, tz,
-                                within=lambda v: daynotes.in_note_day(v, target_date, tz)):
+    for row in _perception_rows(store, target_date, tz):
         for name in row.get("names") or ():
             add(name)
     resolved: dict[str, str | None] = {}
@@ -1831,12 +1855,9 @@ def _speech_lines(store: StoreLike, target_date: _date, tz: str) -> list[str]:
     Nothing is written for a day with no voice turns, so a text-only day keeps
     the digest as quiet as it was before this row existed.
     """
-    from . import daynotes
-
-    #: BRIEF 420: the robot's day, as every row of the note.
-    counts = speech_counts_by_person(
-        store, _turns_for(store, target_date, tz,
-                          bounds=daynotes.note_day_bounds(target_date, tz)))
+    #: BRIEF 420: the robot's day, as every row of the note (BRIEF 422:
+    #: `_turns_for` takes no other day).
+    counts = speech_counts_by_person(store, _turns_for(store, target_date, tz))
     lines = []
     for person, c in sorted(counts.items(),
                             key=lambda kv: (kv[0] == UNATTRIBUTED, -kv[1]["attempted"], kv[0])):
