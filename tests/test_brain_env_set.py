@@ -283,6 +283,62 @@ def test_a_400_CHARACTER_token_is_accepted_under_secret_and_refused_without(tmp_
     assert narrow.returncode == 3, narrow.stdout
 
 
+def test_a_PATH_is_a_knob_value_and_needs_no_secret(tmp_path):
+    """BRIEF 428's amendment: `BRAIN_VOICE_CLIP_DIR=/home/ryan/voice-clips`.
+
+    A path is not a secret, so it must not go through `--secret` (which hides
+    the value and widens the class). `/` joins the knob pattern; the value is
+    echoed, as every knob's is.
+
+    MUTATION IT REDS ON: drop `/` from `VALUE_RE` and the write exits 3.
+    """
+    path = _env_file(tmp_path)
+    before = path.read_text(encoding="utf-8")
+    out = _run("BRAIN_VOICE_CLIP_DIR", "/home/ryan/voice-clips", "--path", str(path))
+    assert out.returncode == 0, (out.stdout, out.stderr)
+    assert path.read_text(encoding="utf-8") == (
+        before + "BRAIN_VOICE_CLIP_DIR=/home/ryan/voice-clips\n")
+    assert "secret=no" in out.stdout or "secret=yes" not in out.stdout
+    assert "reads requested value=yes" in out.stdout
+
+
+@pytest.mark.parametrize("value, what", [
+    ("/home/ryan/voice clips", "a path with a space"),
+    ("/home/ryan/voice-clips\n", "a path with a TRAILING newline"),
+    ("/a\nBRAIN_X=1", "a path carrying a second assignment"),
+    ("'/home/ryan/x'", "a single-quoted path"),
+    ('"/home/ryan/x"', "a double-quoted path"),
+    ("/home/$USER/x", "a dollar"),
+    ("/home/`id`/x", "a backtick"),
+    ("/x;rm", "a semicolon"),
+    ("/x&y", "an ampersand"),
+    ("/x|y", "a pipe"),
+    ("/x>y", "a redirect"),
+    ("/x<y", "a redirect in"),
+    ("/x*", "a glob star"),
+    ("/x?", "a glob question mark"),
+    ("~/x", "a tilde"),
+    ("/x(y)", "parentheses"),
+    ("/x\\y", "a backslash"),
+    ("/x#y", "a hash"),
+    ("/" + "x" * 64, "65 characters"),
+])
+def test_a_PATH_with_space_quote_newline_or_shell_metacharacter_is_refused(
+        tmp_path, value, what):
+    """`/` is the ONLY character the amendment adds; every other refusal stands.
+
+    MUTATION IT REDS ON: widening `VALUE_RE` to `SECRET_VALUE_RE`'s printable
+    class (the shortcut a path could have taken) reds every quote and
+    metacharacter case; `^`/`$` anchors red the trailing newline.
+    """
+    path = _env_file(tmp_path)
+    before = path.read_bytes()
+    out = _run("BRAIN_VOICE_CLIP_DIR", value, "--path", str(path))
+    assert out.returncode == 3, (what, out.returncode, out.stdout, out.stderr)
+    assert path.read_bytes() == before, what
+    assert "does not match" in out.stderr, what
+
+
 @pytest.mark.parametrize("value, what", [
     ("two words", "a space"),
     ("one\ntwo", "a newline"),

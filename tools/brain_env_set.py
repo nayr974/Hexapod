@@ -33,7 +33,7 @@ The rest of the contract is what the permission rule is actually trusting, and
 every clause of it is armed in `tests/test_brain_env_set.py`:
 
   * **A NARROW VALUE.** Without `--secret`: letters, digits, dot, underscore,
-    colon, plus, minus; 1..64 characters. With `--secret`: any printable
+    colon, plus, minus, slash; 1..64 characters. With `--secret`: any printable
     non-whitespace, 1..512. Both anchored `\\A`/`\\Z`, which is the load-bearing
     part -- a value carrying a newline would write a SECOND assignment into the
     store through the one tool that promises a single line moves.
@@ -121,12 +121,15 @@ KEY_RE = re.compile(r"\A[A-Za-z_][A-Za-z0-9_]{0,63}\Z")
 #: knob setting and a legal password.
 CREDENTIAL_SEGMENTS = frozenset({"TOKEN", "KEY", "SECRET", "PASSWORD", "URL"})
 
-#: THE KNOB VALUE PATTERN. Letters, digits, dot, underscore, colon, plus, minus;
-#: 1 to 64 characters; anchored `\A`/`\Z` so a newline cannot ride in behind a
+#: THE KNOB VALUE PATTERN. Letters, digits, dot, underscore, colon, plus, minus,
+#: slash; 1 to 64 characters. `/` since brief 428: a path is a knob value and
+#: not a secret (`BRAIN_VOICE_CLIP_DIR=/home/ryan/voice-clips`), and `/` cannot
+#: quote, expand, separate or comment anything. Anchored `\A`/`\Z` so a
+#: newline cannot ride in behind a
 #: `$`, which matches BEFORE a trailing `\n`. `#` and whitespace are excluded at
 #: the other end for the same reason: they are how a value turns the rest of its
 #: own line into something else.
-VALUE_RE = re.compile(r"\A[A-Za-z0-9._:+-]{1,64}\Z")
+VALUE_RE = re.compile(r"\A[A-Za-z0-9._:+/-]{1,64}\Z")
 
 #: THE SECRET VALUE PATTERN. Any printable non-whitespace, up to 512 -- a token
 #: is not knob-shaped, and refusing one would force the hand edit this tool
