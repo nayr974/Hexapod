@@ -1060,6 +1060,14 @@ window would close after; --his-word logged verbatim. For 414: ceiling 204 s, ab
 RULED on the route: not at 4 pm his time (a test phase on gx10-1 skips his speech); 421's
 engine-free phase at 07:30Z, window at 09:30Z; then 414's two phases (--ceiling 8037, reason
 logged) inside the slot; red engine-free means no window. Next: 421's receipt, then 414's.
+AMENDED (2026-11-10 01:01Z) 421: e62e469a on f99781c9, local and held; the floor is gone (guard = ceiling + load
++ 600 s; for a 414-sized receipt 1362 s armed, about 12 min down; with nothing measured 1908 s).
+PLAN 11-10: 07:17Z bundle to gx10-1 ~/wt/421; 07:30Z engine-free phase (--ceiling 8037 typed,
+derive would skip the end-less 11-09 receipt); 09:30Z window; publish; then 414 the same way,
+both windows before 15:00Z. PUSH FREEZE: the planning session pushes nothing from 07:15Z until
+414's window closes (arm_watcher wants origin/main an ancestor of HEAD, and a rebase changes the
+tree the window phase must match). Finding for 421's next item: a docs-only commit must not
+force a re-phase (compare the tree with docs/ excluded). Next: 421's receipt, then 414's.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
