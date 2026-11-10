@@ -1034,6 +1034,19 @@ w414-receipt, logs in ~/bench-archive/414 and gates414. RULED: no FULL window on
 09:30-15:00Z (after the nightly, before his morning) until Ryan says otherwise; the record and
 the window's arithmetic are brief 421, after 420; 414 re-receipts after 421 in the night slot;
 the hold line is put to Ryan (decision 156). Incident written. Next: 420.
+LANDED (2026-11-10 00:02Z) 420: 9f78818b (LIGHT, 12536 passed), published 23:58:05Z; boot 0/0, one seal 19200,
+23 tools, warm uncached 17. Every row selects by 04:00-04:00 (daynotes.note_day_bounds; the note
+never calls on_day); Around now reads person.enter/leave; Music walks the scrobble index over the
+day (it was missing on 11-08 because the newest 500 ledger rows spanned 4 min; beyond the brief's
+words, accepted); a blind gap does not split a span: 414's stage.blind rows first, else an
+inferred gap (15+ min with no object enter or leave right after 2+ labels left within 15 min,
+STAGE_GAP_MIN_OBJECTS=2 a starting value); foot line "(camera away 15:02 to 16:28)" once, stored
+as digest row `away`. Bench 11-08: microphone_stand all day, Music 4 items, 209 tokens, Objects
+4 shown "+8 more" (Music's titles take the budget; watched, not ruled). becoming.STAGE_BLIND_EVENT
+repeats "stage.blind" with a test to hold it equal to row_keys.STAGE_BLIND once 414 lands. The
+11-10 nightly re-renders 11-08 and writes 11-09 from 04:00; INFO lines "the note for <day> takes
+the robot's day" and "blind gaps for <day>". Open: episodic and the comprehension corpus still
+take the calendar day (brief 422, after 417). Next: 421.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1450,7 +1463,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 420 (the note's day is the robot's day; BUILDING) -> 421 (the FULL receipt fits its window) -> 414's re-receipt (built, held) -> 418 (the R2T2 screen) -> 399 (the engine's name from the pin; now also a persistent memwatch unit) -> 398 (an inner directive is never spoken) -> 401 (the registry prints its inventory) -> 417 (the boot renders no empty conversation) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 421 (the FULL receipt fits its window; BUILDING) -> 414's re-receipt (built, held) -> 418 (the R2T2 screen) -> 399 (the engine's name from the pin; now also a persistent memwatch unit) -> 398 (an inner directive is never spoken) -> 401 (the registry prints its inventory) -> 417 (the boot renders no empty conversation) -> 422 (episodic and the corpus take the robot's day) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1483,11 +1496,7 @@ RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In 
    put Qwen live; the receipt scripts' qwen38-flash is right): no new anon id for an identified
    face (the same source as 402's ten tombstones; new ids 6db657, 4ab6b6, c3ab35, 52a12b minted
    for Ryan this morning).
-1. 420 (BUILDING): the note's day is the robot's day, and a blind gap does not split a span
-   (419's two questions: Objects uses 04:00-04:00 and the other rows the calendar day, so a
-   00:30 sighting lands in the wrong note; every object shares gaps like 15:02-16:28 where the
-   stage saw nothing, so spans fragment and the live row rarely earns a word).
-1c. 421, after 420 (tools on gx10-2, no live window to build it): the FULL receipt fits its window
+1. 421 (BUILDING; tools on gx10-2, no live window to build it): the FULL receipt fits its window
    (414's receipt: the d9d10 record lacks the live container's log options, two tests red on every
    FULL; the gates run 107 min against a 90 min guard and a 6407 s ceiling, so the guard restarted
    the engine under the running gates; the engine-free gates move before the stop; the guard is
@@ -1500,6 +1509,9 @@ RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In 
 8. 417, after 401: the boot renders no empty conversation (416's finding: 2 jinja2 tracebacks
    "No user query found in messages" in the engine log at every brain boot, about 26 on 11-08
    before 395; the brain's boot-time renders send a prompt with no user turn).
+9. 422, after 417: the episodic day and the becoming comprehension corpus take the robot's day
+   (420's finding: the note now selects 04:00-04:00 but episodic and the corpus still use the
+   calendar day, so a 00:30 moment is in one day's note and another day's episode).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
 3. if Ryan says the opening word's shade reads wrong, the name opening the conversation
