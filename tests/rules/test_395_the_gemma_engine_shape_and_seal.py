@@ -155,10 +155,12 @@ def test_the_1600_block_still_warns_inside_the_header_window(caplog):
 # ---------------------------------------------------------- the template pins
 
 
+#: 427 retired the `BRAIN_ENGINE_CONTAINER=gemma4-a4b` and
+#: `BRAIN_TIER_A_LOCK_LABEL=tier-a-gemma4` lines: the example names the live
+#: Qwen (`tests/rules/test_427_the_env_example_repinned.py`).
 @pytest.mark.parametrize("line", [
     "BRAIN_PREFIX_BLOCK=32", "BRAIN_HISTORY_MAX_BLOCKS=400",
-    "BRAIN_HISTORY_FOLD_BACKSTOP_BLOCKS=200", "BRAIN_ENGINE_CONTAINER=gemma4-a4b",
-    "BRAIN_TIER_A_LOCK_LABEL=tier-a-gemma4"])
+    "BRAIN_HISTORY_FOLD_BACKSTOP_BLOCKS=200"])
 def test_the_fresh_box_template_carries_the_successor_pins(line):
     assert "\n" + line + "\n" in EXAMPLE
 

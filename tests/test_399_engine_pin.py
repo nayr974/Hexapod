@@ -308,6 +308,10 @@ ALLOWED = re.compile(
 #: The container name as a bare word: an image tag (`:qwen38-flash-next`), a file
 #: name (`qwen38-flash-recreate.sh`) or a glob (`qwen38-flash*`) is not it.
 LITERAL = re.compile(r"qwen38-flash(?![-\w*])")
+#: 427: the pin's own template may carry the pin, on its one assignment line
+#: (`deploy/brain.env.example`, `BRAIN_ENGINE_CONTAINER=qwen38-flash`); nowhere
+#: else in that file.
+PIN_TEMPLATE, PIN_LINE = "deploy/brain.env.example", re.compile(r"^BRAIN_ENGINE_CONTAINER=")
 
 
 def test_399_THE_ENGINE_NAME_IS_A_LITERAL_NOWHERE_UNDER_TOOLS_OR_DEPLOY():
@@ -325,7 +329,8 @@ def test_399_THE_ENGINE_NAME_IS_A_LITERAL_NOWHERE_UNDER_TOOLS_OR_DEPLOY():
             text = p.read_text(encoding="utf-8")
         except UnicodeDecodeError:
             continue
-        hits += [f"{rel}:{i}" for i, ln in enumerate(text.splitlines(), 1) if LITERAL.search(ln)]
+        hits += [f"{rel}:{i}" for i, ln in enumerate(text.splitlines(), 1) if LITERAL.search(ln)
+                 and not (rel == PIN_TEMPLATE and PIN_LINE.match(ln))]
     assert hits == [], f"{len(hits)} literal(s) of the engine's container name: {hits[:20]}"
 
 
