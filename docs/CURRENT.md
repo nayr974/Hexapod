@@ -1142,7 +1142,17 @@ THE FOUR IDS (2026-11-10 11:42Z): never people records (402's gate held; people 
 transaction by merge414.merge_into_ryan under ENROLMENT.check (~/bench-archive/merge-414/); each
 minted on his track anon:450ed9 with identity_resolved Ryan within seconds. The persons merged map
 holds only 4ab6b6 (perception rewrites it every 60 s; the other three have no banks left, not
-urgent). Next: 424 (his ask), then 418.
+urgent).
+MEASURED (2026-11-10 13:13Z) 424: 0574e500 (LIGHT, 12595 passed), published 13:08:24Z, engine down 12:07:25-
+12:26:06Z behind the guard; docs/results/424-unsloth-gguf-screen.md, raw bench/424/. llama.cpp
+15759e0c, CUDA 13.0.88. B (IQ4_XS + Q8_0 engram) and C (+ BF16 engram) are the same: 62.8 GiB
+CUDA (the engram table stays CPU-side, page cache), prefill 775-799 tok/s on 14,419 uncached
+tokens (18.1-18.6 s) against the live engine's ~1,811 (10.6 s for the 19,217 seal), decode
+23.4-23.7 tok/s beside the dated 25.5 baseline, loops 0/40 on his turns, both arms. Neither fits
+beside the live engine (~80 GiB). Verdict in the file: if either, C; the case rests on his read
+of bench/424/raw/turns-B.jsonl and turns-C.jsonl, since the speed case is against (a cold seal
+~2x slower). Findings: engine_verification describes the previous start after a docker start
+until the brain restarts (brief 426); fuse: test_gates_room_age on the 60 s boundary. Next: 418.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1559,7 +1569,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 424 (the Unsloth GGUF screen; BUILDING) -> 418 (the R2T2 screen) -> 399 (the engine's name from the pin; now also a persistent memwatch unit) -> 398 (an inner directive is never spoken) -> 401 (the registry prints its inventory) -> 417 (the boot renders no empty conversation) -> 422 (episodic and the corpus take the robot's day) -> 423 (a fixed line when the engine is down) -> 425 (no re-phase on a docs-only commit) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 418 (the R2T2 screen; BUILDING) -> 399 (the engine's name from the pin; now also a persistent memwatch unit) -> 398 (an inner directive is never spoken) -> 401 (the registry prints its inventory) -> 417 (the boot renders no empty conversation) -> 422 (episodic and the corpus take the robot's day) -> 423 (a fixed line when the engine is down) -> 425 (no re-phase on a docs-only commit) -> 426 (engine_verification after a docker start) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1580,17 +1590,13 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-4b. 418, after 414 (a MEASUREMENT, bench only on gx10-2, no live unit touched, under the memory
+1. 418 (BUILDING; a MEASUREMENT, bench only on gx10-2, no live unit touched, under the memory
    standing): Confucius4-R2T2 (streaming ASR on Qwen3-ASR-1.7B) against the live first pass
    (nemo-speech) and the second pass (parakeet-tdt) on a fixed set of his recorded turns: WER,
    time to first word, time to final; a results file under 200 lines; ten minutes of runs.
 4. 399, after 418: the engine's name comes from the pin (window_receipt.sh, four_gates.sh,
    quiet_gate.py, tier-a-restore.sh and the memwatch unit hard-code qwen38-flash; right by luck
    while Qwen is live, wrong at the next swap); a persistent memwatch unit (416's edge).
-1. 424 (BUILDING; a MEASUREMENT on gx10-1, the live engine stopped for it, decision 157): the
-   Unsloth Dynamic 3.1 GGUFs of Qwen3.8-Flash-Next under llama.cpp, three arms (UD-Q4_K_XL as
-   shipped; UD-IQ4_XS + Q8_0 engram; UD-IQ4_XS + BF16 engram mmap'd from NVMe): load, prefill on
-   the 19200 seal, tokens/s, memory, his past turns re-run for looping; outputs saved for him.
 6. 398, after 414: an inner directive is never spoken (turn 19566 said "Ryan's back at the
    desk and I'm not meant to greet...", the presence directive of 19564 read aloud).
 7. 401, after 398: the registry prints its own inventory into docs/rules/tools.md, which is now
@@ -1606,6 +1612,8 @@ RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In 
 11. 425, after 423 (small, tools): a docs-only origin commit does not force a re-phase (the window
    phase compares the tree with docs/ excluded, or the engine-free receipt records a code-tree hash);
    a spent engine-free done ref is released by the window phase itself (421's two findings).
+12. 426, after 425 (small): /health.engine_verification re-verifies after an engine docker start,
+   not only at the brain's boot (424's finding: it described the previous start until a restart).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
 3. if Ryan says the opening word's shade reads wrong, the name opening the conversation
