@@ -1101,7 +1101,10 @@ DISK (2026-11-10 07:12Z, read by gx10-2): gx10-1 one NVMe 916G, 689G used, 181G 
 active); ~/.cache/vllm 30G; ~/bench-archive 27G (Gemma 19G). 424 trimmed to two arms; the BF16
 download waits for freed space. DECISION 159: "check the blobs, and we can clear any gemma4
 leftovers": the Gemma container, image and checkpoint go after 414's window; blobs wait on the read.
-Next: 421's receipt, then 414's, then 424.
+BLOBS READ (2026-11-10 07:16Z): hub/blobs is the nvidia FP4-Local checkpoint of 10-15 (bench 194), unused by the
+live engine. DECISION 160: "clear the blobs then": it goes with the Gemma leftovers after 414's
+window, about 121 GB freed in all; 424 then runs both arms. 421 LANDED 16899adc at 07:12:53Z,
+published 07:13:08Z (DONE pending). Next: 414's receipt, the deletions, then 424.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no

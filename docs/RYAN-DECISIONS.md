@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 160. The FP4-Local checkpoint on gx10-1 goes (his own session, 2026-11-10 07:16Z)
+
+**What.** gx10-2's read: ~/.cache/huggingface/hub/blobs (96 GiB, 24 files, written 2026-10-15 22:41-22:52Z) is the whole nvidia/Qwen3.8-Flash-Next-FP4-Local checkpoint from the bench-194 comparison; the live engine's argv names only local-inference-lab/Qwen3.8-Flash-Next-NVFP4, whose 50 files are regular and separate. **His words:** "clear the blobs then" **Effect.** gx10-2 removes the FP4-Local models dir and the shared blobs store with the Gemma leftovers (159) after 414's window, by the deletion rule with a .refs check; about 102 GB freed; 424 then downloads both arms, BF16 engram included.
+
 ### 159. The Gemma4 leftovers on gx10-1 go (his own session, 2026-11-10 07:12Z)
 
 **What.** gx10-1's one NVMe has 181 GB free against about 300 GB of GGUF downloads for brief 424; the Gemma checkpoint (19 GB), its stopped container and image were kept as the way back after decision 155. **His words:** "check the blobs, and we can clear any gemma4 leftovers" **Effect.** gx10-2 removes the `gemma4-a4b` container, its image and ~/bench-archive/395/hf by the deletion rule after 414's window closes, bench/395's logs kept; the 96 GB `hub/blobs` is read first and its removal waits for his word on what it is.
