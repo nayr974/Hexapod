@@ -1207,6 +1207,17 @@ Finding queued as 431: people.seen_on/seen_live_on still take the calendar day. 
 427 were missing on origin (the planning session's miss); written now and sent to gx10-2 by
 message while 425's receipt holds pushes; 428 builds meanwhile.
 Next: 425's receipt, 428, then 426 and 427.
+425's window CLOSED 22:37:38Z (3396a636 on origin; engine down 22:24:50-22:36:47Z); held commits pushed
+(79db6a14). Briefs 429, 430 and 431 written (2026-11-10 22:42Z); every queue item now has its file. 427
+ruled by message: the engine's name gets a `container` field in deploy/models.lock (env overrides,
+else the lock, else the brain refuses to start); the example is repinned fully to the live Qwen;
+428 teaches brain_env_set.py to take a path as a non-secret value.
+LANDED (2026-11-10 22:42Z) 425: 3396a636 (tree 28ad482d; FULL, engine down 22:24:50-22:36:47Z), published 22:37:48Z;
+boot clean, seal unchanged, warm 17. One code-tree hash (top-level docs/ and bench/ excluded) in
+four_gates' CODE-TREE line; the window matches on it, so a docs push no longer re-phases; the window
+released its own engine-free done ref (proven on this receipt). Finding: push_take.py's ls_remote
+ignores git's exit, so an unreachable origin reads as no refs (a later small brief).
+Next: 428 -> 426 -> 427 -> 418 again -> 429 -> 430 -> 431.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1623,7 +1634,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 425 (no re-phase on a docs-only commit; in its FULL receipt) -> 428 (the clip ring; building meanwhile) -> 426 -> 427 -> 417 (the boot renders no empty conversation) -> 422 (episodic and the corpus take the robot's day) -> 423 (a fixed line when the engine is down) -> 425 (no re-phase on a docs-only commit) -> 426 (engine_verification after a docker start) -> 427 (no bare engine name in the brain; the env example repinned) -> 428 (the clip ring) -> 418 again (the R2T2 screen on real clips) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 428 (the clip ring; BUILDING) -> 426 -> 427 -> 417 (the boot renders no empty conversation) -> 422 (episodic and the corpus take the robot's day) -> 423 (a fixed line when the engine is down) -> 425 (no re-phase on a docs-only commit) -> 426 (engine_verification after a docker start) -> 427 (no bare engine name in the brain; the env example repinned) -> 428 (the clip ring) -> 418 again (the R2T2 screen on real clips) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1644,25 +1655,22 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-1. 425 (BUILDING; FULL receipt on gx10-1 from 20:24Z, pushes held until its window closes): a docs-only origin commit does not force a re-phase (the window
-   phase compares the tree with docs/ excluded, or the engine-free receipt records a code-tree hash);
-   a spent engine-free done ref is released by the window phase itself (421's two findings).
 12. 426, after 428 (small; brief written 2026-11-10 20:29Z): /health.engine_verification re-verifies after an engine docker start,
    not only at the brain's boot (424's finding: it described the previous start until a restart).
 13. 427, after 426 (small; brief written 2026-11-10 20:29Z): the brain's engine name has no bare fallback (brain/app.py:1506 falls
    back to qwen38-flash when the pin is unset); deploy/brain.env.example repinned from gemma4-a4b
    to the live Qwen, its three citations of the old tools.md path repointed (401's finding), and
    test_395's assertion of that line retired (399's two findings).
-14. 428 (BUILDING meanwhile, its brief was on origin; gateway): the last N voice clips are spooled to a ring on gx10-2
+1. 428 (BUILDING; gateway): the last N voice clips are spooled to a ring on gx10-2
    (decision 161 (a)); then 418 re-runs on a day of them.
 15. 429, after 428 (small, brain): inner-life rows on reachy-iv render as `user:` lines (398's
-   finding: they need their own turns.source and a table-rebuild migration); brief to be written.
+   finding: they need their own turns.source and a table-rebuild migration); brief written.
 16. 430, after 429 (small, brain): the camera tool's description reaches the model with the
    literal `__B3_LOOK_P50_S__` unfilled (401's finding); tools.md prose still says "Until brief
-   401 lands"; brief to be written.
+   401 lands"; brief written (the duration is derived from the last 20 looks, never typed).
 17. 431, after 430 (small, mind): people.seen_on and seen_live_on (people.py) still select by the
    calendar day, so a person seen only at 00:30 can drop out of that day's episode or corpus
-   (422's finding); brief to be written.
+   (422's finding); brief written.
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
 3. if Ryan says the opening word's shade reads wrong, the name opening the conversation
