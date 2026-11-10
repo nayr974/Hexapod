@@ -160,6 +160,8 @@ def mount_voice(
             speak=speak,
             clock=clock,
             vad=build_vad(),
+            #: BRIEF 428: only the live session keeps clips.
+            live_session_id=default_session_id,
         )
         app.state.voice_sessions.add(session)
         log.info(

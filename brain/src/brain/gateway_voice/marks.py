@@ -60,6 +60,7 @@ from typing import Any
 
 from ..row_keys import (
     DIARIZATION_EVENT,
+    MARKS_CLIP_PATH,
     MARKS_FIRST_HEARD_ANCHOR,
     MARKS_MIC,
     MARKS_SECOND_PASS_BOUND,
@@ -444,7 +445,9 @@ def build_turn_marks_row(
                      #: frame, which is NOT 0.0), and which of the three left
                      #: bounds this clip got.
                      MARKS_SECOND_PASS_REASON, MARKS_SECOND_PASS_VAD_PEAK,
-                     MARKS_SECOND_PASS_BOUND)},
+                     MARKS_SECOND_PASS_BOUND,
+                     #: BRIEF 428: the kept clip's file, `None` when none.
+                     MARKS_CLIP_PATH)},
         "marks_ms": {
             name: _ms(anchor, value) for name, value in present.items() if anchor is not None
         },

@@ -68,6 +68,7 @@ from .. import speaking_state, speech_onset
 from ..context.emotion_tags import BRACKET_COUNTS, EmotionSpan, parse_delta
 from ..mind_loop.speech_outcome import RECORDER
 from ..row_keys import (
+    MARKS_CLIP_PATH,
     MARKS_SECOND_PASS_BOUND,
     MARKS_SECOND_PASS_CHARS,
     MARKS_SECOND_PASS_CLIP_S,
@@ -92,7 +93,7 @@ from ..turn import why  # noqa: F401
 from ..turn.clock import Clock
 from ..turn.committed import COMMITS
 from ..turn.heard import HEARD, Speaking
-from . import protocol, second_pass
+from . import clip_ring, protocol, second_pass
 from .anchors import ANCHORS
 from .config import VoiceConfig
 from .cut import CUT_POLL_S, CUT_WAIT_S, CutTap, build_turn_cut_row
@@ -413,8 +414,13 @@ class VoiceSession:
         trace: bool | None = None,
         onset: Any = None,
         speaking: Any = None,
+        live_session_id: str | None = None,
     ) -> None:
         self.config = config
+        #: BRIEF 428: the session the server names live (`BRAIN_SESSION_ID`).
+        #: Only a socket on it keeps clips; `None` (every test double and a
+        #: hand-built socket) keeps none, and a bench `?session=` is not it.
+        self.live_session_id = live_session_id
         self._send_json = send_json
         self._send_bytes = send_bytes
         self.stt_engine = stt_engine
@@ -3535,6 +3541,9 @@ class VoiceSession:
         lead_s = self._second_pass_audio.lead_s
         clip_s = self._second_pass_audio.seconds
         pcm = self._second_pass_audio.take()
+        #: BRIEF 428: the turn started `clip_s` before this take, on the
+        #: box's clock read here -- the clip ring's `<turn_started_utc>`.
+        clip_started_wall = time.time() - clip_s
         truncated = self._second_pass_audio.truncated
         self._second_pass_audio.truncated = False
         if not self.config.second_pass:
@@ -3586,7 +3595,12 @@ class VoiceSession:
             #: RESULT rather than the config, so the row names what the
             #: request carried and not what the config says it would carry.
             MARKS_SECOND_PASS_MODEL: result.model,
+            #: BRIEF 428: filled by the clip ring's write when it lands;
+            #: `None` until then and whenever nothing is written.
+            MARKS_CLIP_PATH: None,
         }
+        #: BRIEF 428: AFTER the request, and off the turn's path.
+        self._keep_clip(pcm, clip_started_wall, self._stt_source)
         if result.committed_nothing:
             # TASK 303: the capture ends here with one countable row and no
             # turn. `text` is the streaming final, which is empty -- that is
@@ -3599,6 +3613,33 @@ class VoiceSession:
                      "%.0f ms)", result.streaming_chars,
                      result.second_pass_chars or 0, result.latency_ms or 0.0)
         return result.text
+
+    def _keep_clip(self, pcm: bytes, started_wall: float,
+                   block: dict[str, Any]) -> None:
+        """BRIEF 428: the clip the second pass was sent, kept in the ring.
+
+        Called once `transcribe` has returned, so the request has been sent
+        before any byte is written. The write runs in a thread on a spawned
+        task and the turn does not wait for it; its path goes into `block`
+        (this turn's `_stt_source`) when it lands, which is before the row is
+        built on any turn that is answered. The knob off or a non-live session
+        costs one comparison and spawns nothing. `ClipRing.keep` never raises.
+        """
+        cfg = self.config
+        if (not cfg.clip_dir or not pcm or not self.live_session_id
+                or self.session_id != self.live_session_id):
+            return
+
+        async def write() -> None:
+            path = await asyncio.to_thread(
+                clip_ring.CLIP_RING.keep, pcm, clip_dir=cfg.clip_dir,
+                session_id=self.session_id, source=clip_ring.SOURCE_VOICE,
+                live_session_id=self.live_session_id, started_wall=started_wall,
+                max_n=cfg.clip_max_n, max_mb=cfg.clip_max_mb)
+            if path is not None:
+                block[MARKS_CLIP_PATH] = path
+
+        self._spawn(write(), "voice:clip-ring")
 
     def _on_final(self, text: str, reason: str, rejected: bool) -> None:
         """The endpointer's single `emit_final`, once per turn."""

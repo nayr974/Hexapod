@@ -481,6 +481,7 @@ __all__ = [
     "YAW_DIST_N",
     "TURN_MARKS_EVENT",
     "TURN_MARKS_READS",
+    "MARKS_CLIP_PATH",
     "MARKS_SECOND_PASS_BOUND",
     "MARKS_SECOND_PASS_CHARS",
     "MARKS_SECOND_PASS_CLIP_S",
@@ -2922,6 +2923,13 @@ MARKS_SECOND_PASS_VAD_PEAK = "second_pass_vad_peak"
 #: Results 301 had to infer the second from `truncated` 1. This field is the
 #: discriminator, present on every row that carries a clip.
 MARKS_SECOND_PASS_BOUND = "second_pass_bound"
+#: BRIEF 428: THE WAV OF THE CLIP THE SECOND PASS WAS SENT, kept by
+#: `gateway_voice/clip_ring.py` in `BRAIN_VOICE_CLIP_DIR`, so a clip joins its
+#: streaming text, its second-pass text and his turn without guessing. PRESENT
+#: AND `None` when no file was written: the knob off, a bench session, a write
+#: that failed open, or one not finished when the row was built (the write is
+#: off the turn's path, after the request).
+MARKS_CLIP_PATH = "clip_path"
 
 # =====================================================================
 # `played_ms_pi` -- TASK 135 PART B: WHAT REACHED THE ROOM
@@ -3004,6 +3012,8 @@ TURN_MARKS_WRITES: frozenset[str] = frozenset({
     #: left bound applied.
     MARKS_SECOND_PASS_REASON, MARKS_SECOND_PASS_VAD_PEAK,
     MARKS_SECOND_PASS_BOUND,
+    #: Brief 428: the kept clip's file.
+    MARKS_CLIP_PATH,
     #: TASK 135 PART B's `played_ms_pi` WAS DECLARED HERE AND IS GONE
     #: (2026-10-03). The row is written 1.5-2.0 s before the Pi's
     #: `speaker_report` lands, so the key was non-null on 0 of 12 rows and

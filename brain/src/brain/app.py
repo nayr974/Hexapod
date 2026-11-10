@@ -108,6 +108,7 @@ from .context.warm_loop import PREFIX_WARM_PERIOD_S, PeriodicWarm
 from .gateway_voice import VoiceConfig
 from .gateway_voice import protocol as voice_protocol
 from .gateway_voice.anchors import ANCHORS as VOICE_ANCHORS
+from .gateway_voice.clip_ring import CLIP_RING as VOICE_CLIP_RING
 from .gateway_voice.driven import on_speech_unverified
 from .gateway_voice.floor import SPEECH_COUNTS as VOICE_SPEECH_COUNTS
 from .gateway_voice.ingest import INGEST
@@ -7259,7 +7260,10 @@ class Brain:
             },
             "voice_admission": self.voice_admission.health(),
             #: BRIEF 423: the fixed line spoken when Tier A does not answer.
-            "gateway": VOICE_OFFLINE.health(),
+            #: BRIEF 428: `clip_ring`, the kept clips and the three knobs as
+            #: this child read them. A NESTED key, so no `HEALTH_WRITES` entry.
+            "gateway": {**VOICE_OFFLINE.health(),
+                        "clip_ring": VOICE_CLIP_RING.health(self.config.voice)},
             "prefix_warm_periodic": (self.periodic_warm.snapshot()
                                      if self.periodic_warm else None),
             #: 252. `None` when the loop was never built, which is a

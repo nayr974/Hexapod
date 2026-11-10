@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import dataclasses
 
+from . import clip_ring as clip_ring_mod
 from . import protocol, stt, tts, turn_end, vad
 from . import second_pass as second_pass_mod
 
@@ -183,6 +184,14 @@ class VoiceConfig:
     #: unit is keyed exactly as the streaming one is.
     second_pass_key: str = ""
 
+    # -- the clip ring (brief 428) ----------------------------------------
+    #: DEFAULT OFF: empty writes nothing. Where the second pass's clip is
+    #: kept as a WAV, on the box the gateway runs on (`clip_ring.py`).
+    clip_dir: str = ""
+    #: The ring's two bounds, oldest removed first after every write.
+    clip_max_n: int = clip_ring_mod.DEFAULT_MAX_N
+    clip_max_mb: float = clip_ring_mod.DEFAULT_MAX_MB
+
     # -- TTS ---------------------------------------------------------------
     tts_url: str = "http://127.0.0.1:8013"
     tts_voice: str = "ref_voice"
@@ -259,6 +268,9 @@ class VoiceConfig:
                                or second_pass_mod.MODEL),
             second_pass_key=(get("BRAIN_VOICE_SECOND_PASS_KEY", "")
                              or get("BRAIN_VOICE_STT_KEY", "")),
+            clip_dir=get("BRAIN_VOICE_CLIP_DIR", "").strip(),
+            clip_max_n=int(get("BRAIN_VOICE_CLIP_MAX_N", clip_ring_mod.DEFAULT_MAX_N)),
+            clip_max_mb=float(get("BRAIN_VOICE_CLIP_MAX_MB", clip_ring_mod.DEFAULT_MAX_MB)),
             tts_url=get("BRAIN_VOICE_TTS_URL", "http://127.0.0.1:8013"),
             tts_voice=get("BRAIN_VOICE_TTS_VOICE", "ref_voice"),
             tts_model=get("BRAIN_VOICE_TTS_MODEL", "tts-1"),
