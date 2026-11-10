@@ -274,6 +274,7 @@ __all__ = [
     "HEALTH_VERSION",
     "HEALTH_VOICE",
     "HEALTH_WRITES",
+    "HEALTH_ENGINE_VERIFICATION_ADDS",
     "LINTED",
     "DIARIZATION_EVENT",
     "MIC_INGEST_EVENT",
@@ -2482,6 +2483,16 @@ HEALTH_SOCIAL = "social"
 
 #: Every key `Brain.health()` returns, asserted equal to the real thing by
 #: `tests/rules/test_row_keys.py`.
+#: BRIEF 426: the two keys `/health.engine_verification` carries ON TOP of the
+#: verdict `compare_boot` returned -- the boot it describes and the number of
+#: re-verifications since the brain's boot. Declared here, beside the
+#: top-level set, because `HEALTH_WRITES` is an equality over TOP-LEVEL keys
+#: and cannot see inside `engine_verification`; `tests/test_engine_reverify.py`
+#: holds the block equal to it.
+HEALTH_ENGINE_VERIFICATION_ADDS: frozenset[str] = frozenset({
+    "engine_started_at", "reverified",
+})
+
 HEALTH_WRITES: frozenset[str] = frozenset({
     #: TASK 252: the boot probes' re-attempt loop. Declared because
     #: `/health` is a SURFACE in this file and an undeclared top-level key

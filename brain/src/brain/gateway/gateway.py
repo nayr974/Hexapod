@@ -609,6 +609,7 @@ class ModelGateway:
         embedder: Embedder | None = None,
         ambient_hold: Any = None,
         swallowed: Callable[[str, BaseException], None] | None = None,
+        reachability: Callable[[str, bool], None] | None = None,
     ) -> None:
         #: **A CONFIG IS REQUIRED AND THERE IS NO DEFAULT TO FALL BACK ON.**
         #: This read `config or GatewayConfig.default()` until 2026-10-13, so a
@@ -626,6 +627,11 @@ class ModelGateway:
         #: Task 123: the brain's swallowed-exception recorder
         #: (`Brain._record_swallow`), or None for a gateway built outside it.
         self._swallowed = swallowed
+        #: BRIEF 426: told `(tier, ok)` once per chat request -- `False` on a
+        #: transport failure (`TierUnavailable` from `_map_transport`), `True`
+        #: on a response -- so the brain sees the first success after the
+        #: engine went away. Synchronous and guarded: it never fails a call.
+        self.reachability = reachability
         self.ledger: LedgerSink = ledger if ledger is not None else InMemoryLedger()
         self._transport = transport
         self._clients: dict[str, httpx.AsyncClient] = {}
@@ -663,6 +669,14 @@ class ModelGateway:
         self._deferred: dict[str, tuple[str, str, Any]] = {}
         #: Deferred work dropped for a voice turn, by consumer, process-life.
         self.ambient_dropped: dict[str, int] = {}
+
+    def _reached(self, tier: str, ok: bool) -> None:
+        if self.reachability is None:
+            return
+        try:
+            self.reachability(tier, ok)
+        except Exception:  # noqa: BLE001 - an observer never fails a request
+            log.debug("gateway: the reachability observer raised", exc_info=True)
 
     # ---- lifecycle -----------------------------------------------------
 
@@ -1004,6 +1018,7 @@ class ModelGateway:
                 for tool_call in tools.flush():
                     yield tool_call
             record(None)
+            self._reached(req.tier, True)
             # Exactly once, last, whether or not the engine sent a usage block.
             yield UsageDelta(
                 prompt_tokens=call.prompt,
@@ -1016,6 +1031,8 @@ class ModelGateway:
         except BaseException as exc:
             mapped = _map_transport(exc, tier=req.tier, deadline_s=req.deadline_s)
             error = mapped or exc
+            if isinstance(mapped, TierUnavailable):
+                self._reached(req.tier, False)
             if mapped is None:
                 # Cancellation, including the GeneratorExit that `chat.abort`
                 # produces when it closes the iterator: re-raised untouched,
@@ -1195,6 +1212,7 @@ class ModelGateway:
             choice = (data.get("choices") or [{}])[0]
             call.finish = choice.get("finish_reason")
             call.take_usage(data.get("usage"))
+            self._reached(req.tier, True)
             return call, data
         except GatewayError as exc:
             error = exc
@@ -1202,6 +1220,8 @@ class ModelGateway:
         except BaseException as exc:
             mapped = _map_transport(exc, tier=req.tier, deadline_s=req.deadline_s)
             error = mapped or exc
+            if isinstance(mapped, TierUnavailable):
+                self._reached(req.tier, False)
             if mapped is None:
                 raise
             raise mapped from exc

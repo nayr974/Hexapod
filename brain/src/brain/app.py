@@ -105,6 +105,7 @@ from .context.history import SUMMARY_S_PER_INPUT_TOKEN as HISTORY_SUMMARY_S_PER_
 from .context.history import SUMMARY_S_PER_OUTPUT_TOKEN as HISTORY_SUMMARY_S_PER_OUTPUT
 from .context.recall import DEADLINE_S as _RECALL_DEADLINE_S
 from .context.warm_loop import PREFIX_WARM_PERIOD_S, PeriodicWarm
+from .engine_reverify import EngineReverify
 from .gateway_voice import VoiceConfig
 from .gateway_voice import protocol as voice_protocol
 from .gateway_voice.anchors import ANCHORS as VOICE_ANCHORS
@@ -2109,6 +2110,12 @@ class Brain:
         self._warm_voice_waiter: Any = None
         self._engine_verify_task: Any = None
         self.engine_verification: dict[str, Any] = {"status": "pending", "warnings": []}
+        #: BRIEF 426: re-runs `_verify_engine_boot` when the running engine's
+        #: key (`Id`, `StartedAt`) differs from the verified one -- seen by the
+        #: first Tier A success after a connection failure (the gateway's
+        #: `reachability`) or by a periodic inspect at most once a minute.
+        #: Built here, pure; its loop starts in `_lifespan`.
+        self.engine_reverify = EngineReverify(self)
         #: BRIEF 417: when `start()` began (UTC), and the engine log's jinja2
         #: traceback count over the minute after it -- `/health.engine`.
         #: `None` until read, which is a different fact from a read 0.
@@ -2395,6 +2402,9 @@ class Brain:
             # the same ledger. Built (and loaded) here so no turn pays the
             # 187 ms, and so `/health` can say which one this box got.
             embedder=self._build_embedder(),
+            # BRIEF 426: each Tier A request's transport outcome, so the first
+            # success after a connection failure checks the engine's key.
+            reachability=self.engine_reverify.note_transport,
         )
 
         # Task 12 Part B, moved AHEAD of the alignment by the closing
@@ -3831,6 +3841,9 @@ class Brain:
         # A tick with nothing outstanding is a few attribute reads.
         self.boot_probes = BootProbes(self)
         self.boot_probes.start()
+        # BRIEF 426: the periodic key check, one `docker inspect` a minute off
+        # the event loop; a voice turn never waits on it.
+        self.engine_reverify.start()
         self.scheduler = build_brain_scheduler(self)
         self.scheduler.speech_hold.admission = self.voice_admission.busy
         # Task 14 Part D.10: `REWRITE-PLAN.md` 6.1's yield rule in its final
@@ -6599,7 +6612,9 @@ class Brain:
             log.warning("views: could not be started (%s)", exc)
             self.views = None
 
-    async def _verify_engine_boot(self) -> None:
+    async def _verify_engine_boot(self, *, trigger: str | None = None) -> None:
+        """`trigger` is None at boot and from `BootProbes`; BRIEF 426's
+        `EngineReverify` names its own (`reconnect` or `periodic`)."""
         from .engine_boot import KeptBoot, compare_boot, read_boot
         boot = await asyncio.to_thread(read_boot, self.config.engine_container)
         # 365: the kept identity. A boot read from the log rewrites it; a boot
@@ -6624,7 +6639,8 @@ class Brain:
         for warning in self.engine_verification["warnings"]:
             log.log(logging.INFO if same else logging.WARNING,
                     "engine verification: %s", warning)
-        self._record_engine_boot(self.engine_verification, lock=lock, pin=pin)
+        self._record_engine_boot(self.engine_verification, lock=lock, pin=pin,
+                                 trigger=trigger)
 
     async def _read_boot_tracebacks(self, wait_s: float | None = None) -> None:
         """BRIEF 417: `/health.engine.boot_tracebacks`, read once.
@@ -6669,7 +6685,8 @@ class Brain:
         return await asyncio.to_thread(read_key, self.config.engine_container)
 
     def _record_engine_boot(self, verdict: dict[str, Any], *,
-                            lock: dict[str, Any], pin: int | None) -> None:
+                            lock: dict[str, Any], pin: int | None,
+                            trigger: str | None = None) -> None:
         """TASK 111 D.5: the durable sink this verdict has never had.
 
         **It had none at all.** `select count(*) from ledger where json like
@@ -6724,6 +6741,11 @@ class Brain:
             "lock_files": lock.get("files"),
             "lock_error": lock.get("error"),
             "started_at": verdict.get("started_at"),
+            #: BRIEF 426: the boot this verdict describes, beside
+            #: `verified_at`, and which re-verification wrote it (None for the
+            #: brain's own boot and for `BootProbes`).
+            "engine_started_at": verdict.get("started_at"),
+            "reverify_trigger": trigger,
             "container_id": verdict.get("container_id"),
             "image_id": verdict.get("image_id"),
             "warnings": list(verdict.get("warnings") or ()),
@@ -7251,7 +7273,14 @@ class Brain:
             # `last.uncached` is the eviction this box actually measured
             # across the last interval rather than one inferred from
             # `cached_tokens`.
-            "engine_verification": self.engine_verification,
+            #: BRIEF 426: the verdict plus the boot it describes and how many
+            #: times it has been re-verified since the brain's boot. The two
+            #: NESTED keys are `HEALTH_ENGINE_VERIFICATION_ADDS`.
+            "engine_verification": {
+                **self.engine_verification,
+                "engine_started_at": self.engine_verification.get("started_at"),
+                "reverified": self.engine_reverify.reverified,
+            },
             #: BRIEF 417: the jinja2 tracebacks the engine logged in this
             #: brain's first minute (`None` until read, a minute in).
             "engine": {
@@ -7911,6 +7940,9 @@ class Brain:
             # 252: stopped before the warm loop for no reason but symmetry
             # with the order they were started in.
             await self.boot_probes.stop()
+        # BRIEF 426: a cancel into its sleep or into a re-verification's read.
+        if getattr(self, "engine_reverify", None) is not None:
+            await self.engine_reverify.stop()
         if self.mind_reseal is not None:
             # BRIEF 404: a cancel into the poll's sleep or into a re-seal's
             # warm; `stop()` always returns.
