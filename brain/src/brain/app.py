@@ -111,6 +111,7 @@ from .gateway_voice.anchors import ANCHORS as VOICE_ANCHORS
 from .gateway_voice.driven import on_speech_unverified
 from .gateway_voice.floor import SPEECH_COUNTS as VOICE_SPEECH_COUNTS
 from .gateway_voice.ingest import INGEST
+from .gateway_voice.offline import OFFLINE as VOICE_OFFLINE
 from .gateway_voice.playback import PLAYBACK as VOICE_PLAYBACK
 from .gateway_voice.vadratio import VAD_TURNS
 from .integrations import (
@@ -7257,6 +7258,8 @@ class Brain:
                 "boot_tracebacks_read": dict(self.engine_boot_tracebacks),
             },
             "voice_admission": self.voice_admission.health(),
+            #: BRIEF 423: the fixed line spoken when Tier A does not answer.
+            "gateway": VOICE_OFFLINE.health(),
             "prefix_warm_periodic": (self.periodic_warm.snapshot()
                                      if self.periodic_warm else None),
             #: 252. `None` when the loop was never built, which is a

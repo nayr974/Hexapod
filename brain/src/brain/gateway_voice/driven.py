@@ -93,6 +93,7 @@ from typing import Any, Protocol
 
 from ..mind_loop.speech_outcome import RECORDER, is_broken_terminal
 from . import floor
+from .offline import OFFLINE, OFFLINE_LINE, engine_down
 
 log = logging.getLogger(__name__)
 
@@ -230,6 +231,10 @@ class RunObserver:
         self.consumed = 0
         #: The run's terminal state, or None while it is still streaming.
         self.done: str | None = None
+        #: BRIEF 423: the current run's `user_message.via`, and the task
+        #: speaking the offline line (held so it is not collected mid-line).
+        self.via: str | None = None
+        self.offline_task: asyncio.Task[None] | None = None
         self.refs = 0
         #: Task 10 Part D: the session's unspoken-text buffer, attached to
         #: `pacing.PROGRESS` for as long as this observer lives.
@@ -467,6 +472,9 @@ class RunObserver:
         run_id = frame.get("run_id")
         if not run_id or run_id != self.run_id:
             return
+        if kind == "user_message":
+            self.via = str(frame.get("via") or "") or None
+            return
         if kind == "assistant_delta":
             text = str(frame.get("text") or "")
             if not text:
@@ -576,6 +584,28 @@ class RunObserver:
             # is never corrected.
             if not self.audio_open and not broken and self._pending_speech() is False:
                 RECORDER.note_run_end(self, self.done, run_id=str(run_id))
+            # BRIEF 423: AFTER every write above, so the run's rows are what
+            # they were; the line is extra audio, not part of the run.
+            if engine_down(self.done, frame.get("reason"), self.via):
+                self._offline_line()
+
+    def _offline_line(self) -> None:
+        """BRIEF 423: speak `OFFLINE_LINE` on the session's speaker, once per
+        five minutes. A task, so the pump is not held while TTS speaks."""
+        speaker = self.speaker
+        speak = getattr(speaker, "speak_fixed", None)
+        if speak is None or not OFFLINE.admit():
+            return
+
+        async def _go() -> None:
+            try:
+                if await speak(OFFLINE_LINE):
+                    OFFLINE.note_spoken()
+            except Exception:  # noqa: BLE001 - a fixed line never breaks the pump
+                log.exception("voice: the offline line failed")
+
+        self.offline_task = asyncio.get_running_loop().create_task(
+            _go(), name=f"voice:offline:{self.session_id}")
 
     def _pending_speech(self) -> bool | None:
         """**Is any of this reply's speech still anywhere in the pipeline?**
@@ -705,6 +735,7 @@ class RunObserver:
         self.text = ""
         self.consumed = 0
         self.done = None
+        self.via = None
 
 
 class RunObservers:

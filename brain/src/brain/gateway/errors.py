@@ -21,6 +21,12 @@ class GatewayError(Exception):
     """Base for everything `ModelGateway` raises. Not itself raised."""
 
 
+#: BRIEF 423: the words `gateway._map_transport` puts in a `TierUnavailable`
+#: for a refused or timed-out connect, and so in the run's `run_state.reason`.
+#: The voice gateway reads them to know the engine did not answer.
+TIER_NOT_ANSWERING = "is not answering"
+
+
 class TierUnavailable(GatewayError):
     """Connection refused, connect timeout, or the health check failing.
 

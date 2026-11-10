@@ -32,6 +32,7 @@ import httpx
 from ..row_keys import SWALLOWED_SITE_AMBIENT_HOLD, system_sha
 from .embed import EMBED_DIM, Embedder, default_embedder
 from .errors import (
+    TIER_NOT_ANSWERING,
     AmbientAborted,
     AmbientHeld,
     BadJson,
@@ -1411,7 +1412,7 @@ def _map_transport(
 ) -> GatewayError | None:
     """httpx and asyncio failures onto the contract's four classes."""
     if isinstance(exc, httpx.ConnectError | httpx.ConnectTimeout | ConnectionError):
-        return TierUnavailable(f"tier {tier} is not answering: {exc!r}", tier=tier)
+        return TierUnavailable(f"tier {tier} {TIER_NOT_ANSWERING}: {exc!r}", tier=tier)
     if isinstance(exc, httpx.TimeoutException | TimeoutError):
         return DeadlineExceeded(
             f"tier {tier}: deadline of {deadline_s} s passed ({type(exc).__name__})",

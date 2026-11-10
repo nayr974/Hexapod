@@ -1862,6 +1862,43 @@ class VoiceSession:
         # not merely for the part of it that has already made a sound.
         self._note_speaking(True, SPEAKING_REASON_ENQUEUE)
 
+    async def speak_fixed(self, text: str) -> bool:
+        """BRIEF 423: one fixed line, outside any reply. True if it went out.
+
+        `audio.start`, the PCM in 20 ms frames, `audio.end`, and nothing of
+        the reply's bookkeeping: no queue, no floor, no outcome, no marks, no
+        `SpeechProgress` -- the line is not a turn and is in no history. The
+        echo text is the one thing kept, so the microphone does not take the
+        robot's own words for his. Refused while a reply is in progress.
+        """
+        if self.closed or self._reply_in_progress() or self._utterance_open:
+            return False
+        shaped = shape_text(text)
+        if not shaped:
+            return False
+        self._tts_text = f"{self._tts_text} {shaped}".strip()
+        self._tts_text_at = time.monotonic()
+        self._tts_clauses.append((self._tts_text_at, shaped))
+        rate = int(getattr(self.tts_engine, "sample_rate", 0) or protocol.TTS_SAMPLE_RATE)
+        size = rate * 2 * protocol.TTS_FRAME_MS // 1000
+        started = False
+        try:
+            async for pcm in self.tts_engine.stream(shaped, None):
+                if self.closed:
+                    return False
+                if not started:
+                    started = True
+                    await self.send(protocol.audio_start(rate))
+                for start in range(0, len(pcm), size):
+                    await self._send_bytes(pcm[start : start + size])
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - the line is best effort
+            log.warning("voice: the fixed line was not spoken (%s)", exc)
+        if started:
+            await self.send(protocol.audio_end())
+        return started
+
     # ------------------------------------------------------ driven speech
 
     async def attach_driven(self) -> None:

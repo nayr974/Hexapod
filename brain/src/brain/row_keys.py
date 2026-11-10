@@ -2499,6 +2499,8 @@ HEALTH_WRITES: frozenset[str] = frozenset({
     #: BRIEF 383 (3): the tool count a turn sends, and whether the prefix's
     #: differs from it -- the 15-against-23 of 2026-11-07, on the surface.
     "turn_tools", "prefix_tools_differ",
+    #: BRIEF 423: `gateway.offline_lines`, the fixed line when Tier A is down.
+    "gateway",
     #: BRIEF 407: the one boot seal -- its tool count, families, the boot
     #: probes, and every family that moved the specs after it.
     "boot_seal",
