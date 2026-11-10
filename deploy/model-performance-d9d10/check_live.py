@@ -57,6 +57,15 @@ _parser.add_argument(
          'says on its face how it was made. Commit the result or revert it; do '
          'not leave it lying in the tree.',
 )
+_parser.add_argument(
+    '--print-fixture-plan', action='store_true',
+    help='Print the fixture plan this harness builds FROM live_plan.py, '
+         'serialised exactly as a record is, to stdout, and exit 0. Writes '
+         'nothing and compares nothing. The plan record is box-independent '
+         '(no hostname or recipe path reaches it), so this is how a test on '
+         'ANY box holds EVERY box\'s committed immutable-live-fixture-plan.json '
+         'to the plan text (421).',
+)
 ARGS = _parser.parse_args()
 
 ROOT = HERE.parents[1]
@@ -92,7 +101,12 @@ RECIPE_PATHS = tuple(
     )
 )
 RECIPE = next((x for x in RECIPE_PATHS if (x / 'files').is_dir()), None)
-if RECIPE is None:
+# 421: `--print-fixture-plan` needs no recipe. The plan is built from
+# `live_plan.py` and the committed MTP0 baseline argv alone; the generator
+# evidence below feeds the REPORT (its cases and hashes), never `fixture_plan`.
+# So a box without the checkout still prints the plan, and the evidence is
+# recorded as not run, exactly as for a checkout with inputs missing.
+if RECIPE is None and not ARGS.print_fixture_plan:
     raise SystemExit(
         'generator recipe not found. Tried, in order:\n  '
         + '\n  '.join(str(x) for x in RECIPE_PATHS)
@@ -134,7 +148,7 @@ generated = ['ple_layer_patched.py', 'modelopt_patched.py', 'qsa_ops_patched.py'
 missing = sorted(
     str(Path('files') / rel)
     for rel in scripts + originals
-    if not (RECIPE / 'files' / rel).is_file()
+    if RECIPE is None or not (RECIPE / 'files' / rel).is_file()
 )
 hashes = []
 if missing:
@@ -143,7 +157,12 @@ if missing:
         + str(len(scripts + originals)) + ' generator inputs absent under '
         + str(RECIPE) + ': ' + ', '.join(missing)
     )
-    print('SKIPPED, not passed -- ' + generator_note, flush=True)
+    # A notice for the human at the terminal. On `--print-fixture-plan` stdout is
+    # the plan's JSON and NOTHING else (a test parses it whole), so there the
+    # notice goes to stderr; on every other mode it stays where it always was.
+    # gx10-1's precheck on 2026-11-10 found it at the head of the plan's stdout.
+    print('SKIPPED, not passed -- ' + generator_note, flush=True,
+          file=sys.stderr if ARGS.print_fixture_plan else sys.stdout)
     records.append({'case': 'nine generated modules byte-identical across 4/2048 and '
                             '8/8192 at MTP0', 'result': 'not run', 'reason': generator_note})
 else:
@@ -625,6 +644,23 @@ fixture_plan = {
     "fixture_only": True,
     "note": "NONDEPLOYABLE FIXTURE: fabricated Docker IDs/host/config; never use on owner",
 }
+
+# -------------------------------------------- the plan, printed and nothing else
+#
+# 421: THE PLAN RECORD IS DERIVABLE FROM THE PLAN'S TEXT, AND THIS IS THE
+# DERIVATION. 371 (159ed6e6) made `live_plan.py` write the engine's LogConfig
+# (`LOG_CONFIG`, `payload['HostConfig']['LogConfig'] = copy.deepcopy(LOG_CONFIG)`)
+# and regenerated gx10-2's record in the same commit, never gx10-1's -- because
+# a record lives under the hostname that ran the harness and only gx10-1 runs
+# it there. So every FULL receipt on gx10-1 went RED on two keys
+# (`/payload/HostConfig/LogConfig/Config/max-size`, `.../max-file`) and every
+# one on gx10-2 was green. Nothing in `fixture_plan` reads the box -- the two
+# committed plan records differed ONLY in those keys and the provenance stamp --
+# so the plan is printed here for `tests/deploy/test_d9d10_records.py` to hold
+# EVERY box's committed plan record against it, on whichever box runs the suite.
+if ARGS.print_fixture_plan:
+    print(rg.serialise(fixture_plan), end="")
+    raise SystemExit(0)
 
 # ----------------------------------------------- the two records, not two writes
 #

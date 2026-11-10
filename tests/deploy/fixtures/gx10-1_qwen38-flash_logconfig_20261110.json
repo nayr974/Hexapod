@@ -1,0 +1,11 @@
+{
+  "what": "gx10-1's LIVE engine container's HostConfig.LogConfig, read once, read-only, for brief 421",
+  "command": "ssh ryan@192.168.88.1 'docker inspect qwen38-flash --format \"{{json .HostConfig.LogConfig}} {{.State.Status}} {{.State.StartedAt}} {{.Created}}\"'",
+  "read_at": "2026-11-10T00:04:50Z",
+  "output": "{\"Type\":\"json-file\",\"Config\":{\"max-file\":\"5\",\"max-size\":\"100m\"}} running 2026-11-09T23:01:33.426585947Z 2026-11-05T22:06:00.582638178Z",
+  "LogConfig": {"Type": "json-file", "Config": {"max-file": "5", "max-size": "100m"}},
+  "State.Status": "running",
+  "State.StartedAt": "2026-11-09T23:01:33.426585947Z",
+  "Created": "2026-11-05T22:06:00.582638178Z",
+  "live_plan_py_on_gx10_1": "sha256 c766985a1da1b52cb0204c8037074018579db50b72db911dcc47b97071093abd at ~/Repos/Hexapod (last changed c64397ac); line 137 LOG_CONFIG, line 429 payload['HostConfig']['LogConfig'] = copy.deepcopy(LOG_CONFIG)  # 371"
+}

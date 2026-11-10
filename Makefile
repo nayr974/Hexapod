@@ -23,7 +23,7 @@ export RRROBOT_SSH_KEY ?= $(HOME)/.ssh/id_ed25519
 ROBOT_FLAGS := $(if $(DRY),--dry-run,) $(if $(YES),--yes,) $(ARGS)
 
 .DEFAULT_GOAL := help
-.PHONY: help precheck test test-overlay test-orders test-clock lint shadow shadow-list row-keys row-keys-list models-check models-check-full units-install \
+.PHONY: help precheck test test-overlay test-orders test-clock test-replay lint shadow shadow-list row-keys row-keys-list models-check models-check-full units-install \
         robot-pull-env robot-deploy robot-rollback robot-build-wheel \
         speech-local speech-remote
 
@@ -218,8 +218,34 @@ test-orders:  ## the whole tree N times in N different module orders, counts che
 	    $(if $(SEEDS),--seeds "$(SEEDS)",) \
 	    $(if $(DROP),--drop $(DROP),) \
 	    $(if $(COLLECT_ONLY),--collect-only,) -- -m "not replay and not live" $(ARGS)
-	@echo "--- the replay gate, alone, after the orders ---"
-	$(UV) run pytest -q -m replay
+	@if [ "$(REPLAY_GATE)" = 1 ]; then \
+	    echo "--- the replay gate, alone, after the orders ---"; \
+	    $(UV) run pytest -q -m replay; \
+	else \
+	    echo "--- the replay gate OMITTED after the orders: REPLAY_GATE=$(REPLAY_GATE) (421: it runs in the window, \`make test-replay\`)"; \
+	fi
+
+# 421: THE REPLAY ARMS, AND NOTHING ELSE -- THE ONLY GATES A FULL RECEIPT RUNS WITH
+# THE ENGINE STOPPED. `make test` and `make test-orders` each end in one replay
+# invocation, and on gx10-1 those two invocations are the whole reason the engine
+# is stopped (the SIGSEGV / NV_ERR_NO_MEMORY family; `tools/receipt_mode.py`
+# trigger 2). Until 421 a FULL window held all four gates -- about 107 minutes on
+# 2026-11-09 (test 15, orders 46, clock 45) -- for two invocations of about 80 s
+# each (results 275: 73.90 s and 88.74 s on gx10-1). So the window phase of a
+# FULL receipt (`tools/four_gates.sh --phase window`) runs THIS target alone,
+# with the engine down, and the engine-free phase runs `test` and `test-orders`
+# with `REPLAY_GATE=0` and `test-clock` (which never collected the replay set)
+# with the engine LIVE. Both invocations are kept, in the order the two gates ran
+# them, so the window loses none of the coverage it used to give: the first is
+# `make test`'s, the second `make test-orders`'s "after the orders". `-rs` on both,
+# so the skip NAMES reach the receipt (brief 280 step 5).
+test-replay:  ## the replay arms ALONE, twice, as test and test-orders ran them: the window's only gate (421)
+	@rc=0; \
+	echo "--- the replay gate, alone (make test's invocation) ---"; \
+	$(UV) run pytest -q -rs -m replay || rc=1; \
+	echo "--- the replay gate, alone (make test-orders' invocation, after the orders) ---"; \
+	$(UV) run pytest -q -rs -m replay || rc=1; \
+	exit $$rc
 
 row-keys:  ## the row-keys lint alone (task 36 Part J.2)
 	$(UV) run python tools/row_keys_lint.py

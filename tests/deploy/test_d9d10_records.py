@@ -589,11 +589,12 @@ def test_the_records_are_read_from_this_worktree():
 # -------------------------------------------------------------- the real run
 
 
-def _run_harness(*args: str) -> subprocess.CompletedProcess[str]:
+def _run_harness(*args: str, env_extra: dict[str, str] | None = None,
+                 ) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         [sys.executable, str(HARNESS), *args],
         capture_output=True, text=True, timeout=120, cwd=str(REPO),
-        env={"PATH": "/usr/bin:/bin", "PYTHONDONTWRITEBYTECODE": "1"},
+        env={"PATH": "/usr/bin:/bin", "PYTHONDONTWRITEBYTECODE": "1", **(env_extra or {})},
     )
 
 
@@ -943,3 +944,115 @@ def test_the_not_run_case_stays_recorded_as_not_run(at_this_harness_revision: Ha
     verdict = at_this_harness_revision.verdict
     assert verdict.startswith(f"PASS-WITH-{len(not_run)}-NOT-RUN ")
     assert f"{len(not_run)} NOT RUN (see report)" in verdict
+
+
+# ------------------------- 421: the plan record is the plan's text, on EVERY box
+#
+# WHY THIS SECTION EXISTS. 371 (159ed6e6) made `live_plan.py` write the
+# engine's LogConfig (`LOG_CONFIG`, line 137; `payload['HostConfig']['LogConfig']
+# = copy.deepcopy(LOG_CONFIG)`, line 429) and regenerated gx10-2's plan record in
+# the same commit. gx10-1's was never regenerated, because the tests above read
+# only `bench/.../<hostname>/` and gx10-2 cannot see gx10-1's. So every FULL
+# receipt on gx10-1 went red on two tests above --
+# `test_the_default_runs_verdict_line_keeps_its_counts_and_adds_the_records`
+# and `test_the_not_run_case_stays_recorded_as_not_run`, both downstream of a
+# RECORD-MISMATCH on `/payload/HostConfig/LogConfig/Config/max-size` and
+# `max-file` -- and every one on gx10-2 was green (414's receipt, 2026-11-09).
+#
+# THE PLAN RECORD READS NOTHING OF THE BOX (the two committed records differed in
+# those two keys and the provenance stamp and nothing else), so EVERY box's plan
+# record is held here against the plan the harness builds, on WHICHEVER box runs
+# the suite: a plan change without a record change is red on gx10-2 before any
+# window opens on gx10-1.
+
+PLAN_RECORD = "immutable-live-fixture-plan.json"
+ALL_BOXES = REPO / "bench" / "model-performance-d9d10"
+LIVE_LOGCONFIG = Path(__file__).resolve().parent / "fixtures" / \
+    "gx10-1_qwen38-flash_logconfig_20261110.json"
+
+
+def _plan_records() -> list[Path]:
+    return sorted(ALL_BOXES.glob(f"*/{PLAN_RECORD}"))
+
+
+def test_421_there_is_a_plan_record_for_each_box_this_reads():
+    """The denominator, so a glob that stopped matching cannot pass the
+    per-box arms below by giving them nothing to check."""
+    boxes = [p.parent.name for p in _plan_records()]
+    assert {"gx10-1", "gx10-2"} <= set(boxes), boxes
+
+
+@pytest.fixture(scope="module")
+def plan_from_the_plan_text() -> dict:
+    """The fixture plan as `check_live.py` builds it from `live_plan.py`,
+    printed by `--print-fixture-plan` (which writes nothing). The plan needs no
+    generator input and no recipe checkout, so there is nothing to skip on."""
+    done = _run_harness("--print-fixture-plan")
+    assert done.returncode == 0, done.stdout + done.stderr
+    return json.loads(done.stdout)
+
+
+def test_421_print_fixture_plan_writes_nothing(tmp_path):
+    before = {p: sha256_of(p) for p in ALL_BOXES.glob("*/immutable-live-*.json")}
+    done = _run_harness("--print-fixture-plan")
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.endswith("\n") and json.loads(done.stdout)["fixture_only"] is True
+    assert {p: sha256_of(p) for p in before} == before
+
+
+@pytest.mark.parametrize("recipe", ["empty", "absent"])
+def test_421_print_fixture_plan_is_only_json_when_generator_inputs_are_absent(
+    tmp_path: Path, recipe: str, plan_from_the_plan_text: dict,
+):
+    """SEEN TO FAIL on 8160423d: gx10-1's precheck (2026-11-10) found
+    `SKIPPED, not passed -- NOT RUN on this box: 9 of 14 generator inputs
+    absent ...` at the head of this mode's stdout, so `json.loads` failed there
+    and passed on gx10-2, whose checkout holds every input. D9D10_RECIPE plants
+    gx10-1's case on any box: a checkout whose `files/` is EMPTY (all 14 inputs
+    absent), and no checkout at all. stdout is the JSON alone, the notice is on
+    stderr, and the plan is the one the box's own inputs give -- the generator
+    evidence never reaches it."""
+    root = tmp_path / "recipe"
+    if recipe == "empty":
+        (root / "files").mkdir(parents=True)
+    done = _run_harness("--print-fixture-plan", env_extra={"D9D10_RECIPE": str(root)})
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert json.loads(done.stdout) == plan_from_the_plan_text
+    assert "SKIPPED, not passed" not in done.stdout
+    assert "SKIPPED, not passed -- NOT RUN on this box: 14 of 14" in done.stderr, done.stderr
+
+
+@pytest.mark.parametrize("record", _plan_records(), ids=lambda p: p.parent.name)
+def test_421_every_boxs_plan_record_is_derivable_from_the_plan(
+    record: Path, plan_from_the_plan_text: dict,
+):
+    """SEEN TO FAIL on origin/main 9f78818b for `gx10-1`: the two LogConfig keys
+    ABSENT FROM RECORD, the same two the box's own receipt named."""
+    outcome = rg.compare(record, plan_from_the_plan_text)
+    assert outcome.ok, "\n".join(outcome.lines())
+
+
+def _live_logconfig() -> dict:
+    return json.loads(LIVE_LOGCONFIG.read_text())["LogConfig"]
+
+
+def test_421_the_live_containers_log_options_are_the_plans():
+    """gx10-1's live `docker inspect` (read once, read-only, 2026-11-10T00:04:50Z)
+    against `live_plan.LOG_CONFIG`: the options came from the plan (371), not
+    from a hand recreate, so the plan is the right source to regenerate from."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("live_plan_421", PKG / "live_plan.py")
+    lp = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(lp)
+    assert lp.LOG_CONFIG == _live_logconfig()
+
+
+@pytest.mark.parametrize("record", _plan_records(), ids=lambda p: p.parent.name)
+def test_421_every_plan_record_carries_the_live_containers_log_options(record: Path):
+    """The record against the CONTAINER, not only against the plan: if the plan
+    and every record moved together away from what is live, the arm above would
+    stay green and this one would not. SEEN TO FAIL on 9f78818b for `gx10-1`
+    (`Config: {}`)."""
+    substance, _ = rg.strip_provenance(json.loads(record.read_text()))
+    assert substance["payload"]["HostConfig"]["LogConfig"] == _live_logconfig()

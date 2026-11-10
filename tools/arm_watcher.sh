@@ -6,6 +6,10 @@
 #                        [--workdir <abs dir>] -- <command> [args...]
 #       Start <command> as a transient --user unit, capture BOTH streams to the log,
 #       print the unit, the log path and the FIRST LOG LINE, then return.
+#       <seconds> may be `derive` (the last three FULL receipts + 25%) or, for a
+#       `tools/window_receipt.sh` WINDOW run, MUST be `window` (421: the unit
+#       ceiling from `tools/window_budget.py`, the same derivation as the
+#       wrapper's guard, handed to the unit as WR_ARM_CEILING_S).
 #
 #   tools/arm_watcher.sh --status --unit <name> [--task <N>] [--log <path>]
 #       Read the outcome: RUNNING, DONE, LOST MEASUREMENT, or NO LOG.
@@ -393,6 +397,10 @@ _derive_ceiling() {
       [ -f "$r" ] || continue
       m=$(grep -m1 '^mode:' "$r" 2>/dev/null | awk '{print $2}')
       [ "$m" = FULL ] || continue
+      #: 421: A WINDOW-PHASE RECEIPT IS THE REPLAY ARMS ALONE, minutes long, and
+      #: its length says nothing about a whole or engine-free run's; its own
+      #: ceiling is `--ceiling window`. Skipped here by its header line.
+      grep -q '^phase: window' "$r" 2>/dev/null && continue
       s=$(grep -m1 '^RECEIPT start' "$r" | awk '{print $3}')
       e=$(grep -m1 '^RECEIPT end' "$r" | awk '{print $3}')
       [ -n "$s" ] && [ -n "$e" ] || continue
@@ -410,9 +418,29 @@ _derive_ceiling() {
   echo "DERIVED $derived longest $longest over ${#durs[@]} FULL receipt(s): ${durs[*]}"
 }
 
+CEILING_FROM_WINDOW=no
 _timer_assert_ceiling() {
   test -n "$CEILING" ||
     die "--ceiling is required (seconds; a waiter without one is the nine-day waiter)"
+  #: 421: `window` IS THE WINDOW PHASE'S CEILING, AND IT IS THE WRAPPER'S OWN
+  #: DERIVATION, NOT A SECOND ONE. On 2026-11-09 this unit's ceiling (6407 s) and
+  #: the wrapper's guard (90 min = 5400 s) were two typed numbers and the guard was
+  #: the SMALLER, so the restore fired under the gates. `tools/window_budget.py`
+  #: is the one writer of both: this takes its `unit_s` (gates ceiling + load +
+  #: 300 s) and hands it to the unit as WR_ARM_CEILING_S, and the wrapper refuses
+  #: to stop the engine unless its guard is ABOVE that number.
+  if [ "$CEILING" = window ]; then
+    local _wb _wrc _u
+    _wb=$(python3 -B "$HERE/window_budget.py" --archive "$ARCHIVE" 2>&1); _wrc=$?
+    _u=$(printf '%s\n' "$_wb" | awk '$1 == "unit_s" { print $2; exit }')
+    case "$_u" in
+      ''|*[!0-9]*) die "--ceiling window: tools/window_budget.py (rc=$_wrc) gave no unit_s:
+$_wb" ;;
+    esac
+    CEILING=$_u; CEILING_FROM_WINDOW=yes
+    echo "ceiling derivation (421, --ceiling window): unit_s $_u from $HERE/window_budget.py --archive $ARCHIVE"
+    printf '%s\n' "$_wb" | sed 's/^/  /'
+  fi
   #: `derive` is resolved HERE, before the digit test, so every later check in this
   #: function applies to the derived number exactly as to a typed one.
   if [ "$CEILING" = derive ]; then
@@ -1497,6 +1525,30 @@ for _w in "${CMD[@]}"; do
     window_receipt.sh|*/window_receipt.sh) _via_wrapper=1 ;;
   esac
 done
+#: ================= 421: THE WINDOW'S CEILING IS PASSED THROUGH, NEVER TYPED
+#: A window-phase wrapper run (no `--phase engine-free` in its argv) is armed
+#: with `--ceiling window` or not at all; a typed number is the 6407 s that sat
+#: above a 5400 s guard on 2026-11-09. The engine-free phase stops nothing, so
+#: it keeps `--ceiling derive` (or a number), and `--ceiling window` on anything
+#: but a window run is refused as the wrong question.
+_engine_free_phase=0; _prev=""
+for _w in "${CMD[@]}"; do
+  [ "$_prev" = --phase ] && [ "$_w" = engine-free ] && _engine_free_phase=1
+  _prev=$_w
+done
+if [ "$_via_wrapper" = 1 ] && [ "$_engine_free_phase" = 0 ] && [ "$CEILING_FROM_WINDOW" = no ]; then
+  die "REFUSING: a window_receipt.sh WINDOW run is armed with --ceiling window, never a typed
+  number ($CEILING was given). The unit's ceiling and the wrapper's guard come from ONE
+  derivation (tools/window_budget.py), so the guard is always above the ceiling; on
+  2026-11-09 they were two typed numbers, 6407 s over a 5400 s guard, and the restore
+  fired under the running gates. NOTHING HAS BEEN ARMED and the log has not been touched.
+  (The engine-free phase, --phase engine-free, keeps --ceiling derive.)" 8
+fi
+if [ "$CEILING_FROM_WINDOW" = yes ] && { [ "$_via_wrapper" = 0 ] || [ "$_engine_free_phase" = 1 ]; }; then
+  die "REFUSING: --ceiling window is the WINDOW phase's ceiling (the replay arms and the
+  engine's load), and this command is not a window_receipt.sh window run. Use
+  --ceiling derive. NOTHING HAS BEEN ARMED." 8
+fi
 if [ "$_declares_outage" = 1 ] && [ "$_names_gates" = 1 ] && [ "$_via_wrapper" = 0 ]; then
   die "REFUSING: this command declares --engine-outage and runs four_gates.sh directly.
   four_gates.sh does not stop the engine -- it has no executable docker line at all --
@@ -1505,9 +1557,10 @@ if [ "$_declares_outage" = 1 ] && [ "$_names_gates" = 1 ] && [ "$_via_wrapper" =
   tier-a outage over an engine with RestartCount 0: a window that was never opened, and
   no restart guard armed against the 62-hour shape.
   Arm the TRACKED wrapper instead, which stops Tier A and arms the guard first:
-    tools/arm_watcher.sh --task <N> --unit <name> --ceiling <secs> \\
-        -- tools/window_receipt.sh <worktree> <archive-dir> <guard-min> \\
-           --window-minutes <T> --engine-outage tier-a
+    tools/arm_watcher.sh --task <N> --unit <name> --ceiling derive \\
+        -- tools/window_receipt.sh <worktree> <archive-dir> derive --phase engine-free
+    tools/arm_watcher.sh --task <N> --unit <name> --ceiling window \\
+        -- tools/window_receipt.sh <worktree> <archive-dir> derive
   NOTHING HAS BEEN ARMED and the log has not been touched. (A receipt that genuinely
   takes no outage is unaffected: drop the flag and this refusal does not fire.)" 8
 fi
@@ -1645,9 +1698,13 @@ else
   say "         announce it by message and expect no mechanical refusal"
 fi
 
+#: 421: the window ceiling, handed to the wrapper it bounds (see `--ceiling window`).
+ARM_SETENV=()
+[ "$CEILING_FROM_WINDOW" = yes ] && ARM_SETENV=(--setenv=WR_ARM_CEILING_S="$CEILING")
 "$SYSTEMD_RUN" --user --unit="$UNIT" --collect \
   --property=WorkingDirectory="$WORKDIR" \
   --property=RuntimeMaxSec="$CEILING" \
+  ${ARM_SETENV[@]+"${ARM_SETENV[@]}"} \
   --property=StandardOutput="append:$LOG" \
   --property=StandardError="append:$LOG" \
   --property=ExecStopPost="$THIS --end --unit $UNIT --log $LOG --take-ref ${TAKE_REF:-none} --take-ref-file $WINDOW_REF_FILE --notice-file $NOTICE_FILE" \

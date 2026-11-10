@@ -18,6 +18,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -753,7 +754,9 @@ def test_ARM_WATCHER_ALLOWS_THE_SAME_OUTAGE_THROUGH_THE_TRACKED_WRAPPER(box):
     #: repo with no `tools/` in it (step 1a made `$ARM_WATCHER_REPO` a fixture).
     #: The arm's subject is the outage filter and clause (6)'s resolution, both
     #: of which need the REAL tree to resolve against, so it names it.
-    rc, out = box("--task", "99", "--unit", "g2", "--ceiling", "5100",
+    #: `--ceiling window` SINCE 421: a typed number on a window run is refused
+    #: (see the 421 arms below), so the permitted direction is the derived one.
+    rc, out = box("--task", "99", "--unit", "g2", "--ceiling", "window",
                   "--workdir", str(REPO), "--",
                   "tools/window_receipt.sh", "/tmp/w", "/tmp/o", "70",
                   "--window-minutes", "70", "--engine-outage", "tier-a")
@@ -2663,3 +2666,89 @@ def test_323_A_NUMERIC_ENGINE_FIELD_IS_STILL_READ(box):
                 "--take-ref", "none", SERVICE_RESULT="success", EXIT_CODE="exited")
     assert rc == 0
     assert "ENGINE 6" in log.read_text(), log.read_text()
+
+
+
+# ===================== 421: THE WINDOW'S CEILING IS THE WRAPPER'S DERIVATION
+#
+# 2026-11-09: this unit's ceiling (6407 s) and the wrapper's guard (5400 s) were
+# two typed numbers and the guard was the smaller, so the restore fired under
+# 414's running gates. `--ceiling window` takes the unit ceiling from
+# `tools/window_budget.py` -- the same derivation as the guard -- and hands it to
+# the unit as WR_ARM_CEILING_S; a typed number on a window run is refused. Each
+# arm is seen to fail on origin/main 9f78818b, where `window` is not a number.
+
+
+def _budget_unit_s(archive: Path) -> int:
+    done = subprocess.run([sys.executable, "-B", str(REPO / "tools/window_budget.py"),
+                           "--archive", str(archive)], capture_output=True, text=True)
+    assert done.returncode == 0, done.stdout + done.stderr
+    return int(next(ln.split()[1] for ln in done.stdout.splitlines()
+                    if ln.startswith("unit_s ")))
+
+
+def test_421_A_WINDOW_RUN_WITH_A_TYPED_CEILING_IS_REFUSED_AND_ARMS_NOTHING(box):
+    rc, out = box("--task", "99", "--unit", "g421", "--ceiling", "6407",
+                  "--workdir", str(REPO), "--",
+                  "tools/window_receipt.sh", "/tmp/w", "/tmp/o", "derive")
+    assert rc == 8, out
+    assert "armed with --ceiling window, never a typed" in " ".join(out.split()), out
+    assert box.argv() == "", "systemd-run was called for a refused arm"
+
+
+def test_421_CEILING_WINDOW_IS_THE_BUDGETS_UNIT_CEILING_AND_IS_HANDED_TO_THE_UNIT(
+        box, tmp_path: Path):
+    archive = tmp_path / "bench-archive"
+    rc, out = box("--task", "99", "--unit", "g421w", "--ceiling", "window",
+                  "--workdir", str(REPO), "--",
+                  "tools/window_receipt.sh", "/tmp/w", "/tmp/o", "derive")
+    assert rc == 0, out
+    unit_s = _budget_unit_s(archive)
+    argv = box.argv().splitlines()
+    assert f"--property=RuntimeMaxSec={unit_s}" in argv, argv
+    assert f"--setenv=WR_ARM_CEILING_S={unit_s}" in argv, argv
+    assert f"ceiling derivation (421, --ceiling window): unit_s {unit_s}" in out, out
+
+
+def test_421_THE_ENGINE_FREE_PHASE_KEEPS_A_DERIVED_OR_TYPED_CEILING(box):
+    rc, out = box("--task", "99", "--unit", "g421f", "--ceiling", "9000",
+                  "--workdir", str(REPO), "--",
+                  "tools/window_receipt.sh", "/tmp/w", "/tmp/o", "derive",
+                  "--phase", "engine-free")
+    assert rc == 0, out
+    argv = box.argv().splitlines()
+    assert "--property=RuntimeMaxSec=9000" in argv, argv
+    assert not [a for a in argv if a.startswith("--setenv=WR_ARM_CEILING_S")], argv
+
+
+def test_421_CEILING_WINDOW_ON_A_COMMAND_THAT_IS_NOT_A_WINDOW_RUN_IS_REFUSED(box):
+    rc, out = box("--task", "99", "--unit", "g421x", "--ceiling", "window",
+                  "--workdir", str(REPO), "--",
+                  "tools/window_receipt.sh", "/tmp/w", "/tmp/o", "derive",
+                  "--phase", "engine-free")
+    assert rc == 8, out
+    assert box.argv() == ""
+
+
+def test_421_DERIVE_SKIPS_A_WINDOW_PHASE_RECEIPT(box, tmp_path: Path):
+    """A window receipt is minutes long; three of them must not shrink the
+    ceiling an engine-free or whole run is armed under."""
+    archive = tmp_path / "bench-archive"
+    for i, (start, end, phase) in enumerate([
+            #: the NEWEST whole run is the SHORTEST, so a derivation that let the
+            #: two window receipts into its newest three would read 5400 s, not 6600
+            ("2026-11-10T08:00:00Z", "2026-11-10T09:30:00Z", None),
+            ("2026-11-09T08:00:00Z", "2026-11-09T09:40:00Z", None),
+            ("2026-11-08T08:00:00Z", "2026-11-08T09:50:00Z", None),
+            ("2026-11-10T10:00:00Z", "2026-11-10T10:03:00Z", "window"),
+            ("2026-11-10T11:00:00Z", "2026-11-10T11:03:00Z", "window")]):
+        d = archive / f"t{i}" / "gates"
+        d.mkdir(parents=True)
+        (d / "receipt.txt").write_text(
+            "mode: FULL\n" + (f"phase: {phase} -- planted\n" if phase else "")
+            + f"RECEIPT start {start}\nRECEIPT end {end} sum-of-exits 0 over 1 gates: x 0\n")
+    #: `_derive_ceiling` reads `$HOME/bench-archive`, so HOME is the tmp dir.
+    rc, out = box("--timer-grid", "--ceiling", "derive", HOME=str(tmp_path))
+    assert rc == 0, out
+    #: longest of the three whole runs is 110 min = 6600 s; 6600 * 1.25 = 8250 -> 8257
+    assert "ceiling derivation: DERIVED 8257 longest 6600 over 3 FULL receipt(s)" in out, out

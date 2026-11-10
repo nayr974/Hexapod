@@ -695,13 +695,14 @@ def test_340_AN_UNREADABLE_DENOMINATOR_REFUSES_RATHER_THAN_PRINTING_N_ALONE(tmp_
 # ------------------------- 348 item 4: the printed command meets the real parser
 
 
-def _printed_full_arm(stdout: str) -> list[str]:
+def _printed_full_arm(stdout: str, nth: int = 0) -> list[str]:
     """The arm command the FULL verdict prints, joined over its `\\`
     continuations and split the way a shell would, `<NNN>` filled in."""
     import shlex
 
     lines = stdout.splitlines()
-    start = next(i for i, ln in enumerate(lines) if "arm_watcher.sh" in ln)
+    starts = [i for i, ln in enumerate(lines) if "arm_watcher.sh" in ln]
+    start = starts[nth]
     joined = ""
     for ln in lines[start:]:
         joined += ln.strip()
@@ -750,8 +751,16 @@ def test_348_THE_PRINTED_FULL_ARM_PARSES_IN_THE_SCRIPTS_IT_NAMES(tmp_path):
     got = run(root, env, "--repo", str(root))
     assert got.returncode == 0, (got.stdout, got.stderr)
 
-    argv = _printed_full_arm(got.stdout)
+    #: 421: TWO ARMS ARE PRINTED -- the engine-free phase, then the window -- and
+    #: both are run through the two parsers, in that order.
+    assert sum("tools/arm_watcher.sh" in ln for ln in got.stdout.splitlines()) == 2, got.stdout
+    for nth, ceiling in ((0, "derive"), (1, "window")):
+        _check_printed_arm(_printed_full_arm(got.stdout, nth), root, ceiling)
+
+
+def _check_printed_arm(argv: list[str], root, ceiling: str) -> None:
     assert argv[0].endswith("tools/arm_watcher.sh"), argv
+    assert argv[argv.index("--ceiling") + 1] == ceiling, argv
     sep = argv.index("--")
     wrapper, receipt = argv[1:sep], argv[sep + 1:]
 
@@ -770,5 +779,8 @@ def test_348_THE_PRINTED_FULL_ARM_PARSES_IN_THE_SCRIPTS_IT_NAMES(tmp_path):
     assert parsed.returncode == 0, (receipt, parsed.stdout, parsed.stderr)
     got_vars = dict(ln.split("=", 1) for ln in parsed.stdout.splitlines())
     assert got_vars["W"] == str(root), got_vars
-    assert got_vars["GUARD_MIN"].isdigit(), got_vars
+    #: 421: `derive`, the guard is derived; a number would be a typed guard.
+    assert got_vars["GUARD_MIN"] == "derive" or got_vars["GUARD_MIN"].isdigit(), got_vars
     assert not got_vars["OUT"].startswith("-"), got_vars
+    #: and the phase: the engine-free arm says so, the window arm does not
+    assert ("--phase" in receipt) == (ceiling == "derive"), receipt

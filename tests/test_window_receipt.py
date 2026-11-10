@@ -281,6 +281,10 @@ def box(tmp_path: Path):
     cost = w / "tools/window_cost.py"
     cost.write_text(COST_STUB)
     cost.chmod(0o755)
+    #: 421: THE REAL ARITHMETIC, NOT A STUB OF IT. `window_budget.py` is stdlib and
+    #: reads only `$HOME/bench-archive` -- here an empty tmp dir, so every arm gets
+    #: the printed FALLBACKs unless it plants receipts and logs of its own.
+    shutil.copy(REPO / "tools/window_budget.py", w / "tools/window_budget.py")
     #: 247: `.precheck/` is IGNORED here as it is in the repo, because the
     #: wrapper's gate reads a marker out of that directory and an untracked one
     #: would put a line in `git status` for a tree several arms read as clean.
@@ -298,10 +302,15 @@ def box(tmp_path: Path):
     #: coupling is results 246 part 4 fault 3, where three arms went green at
     #: 23:12Z and red at 23:27Z with nothing changed but the other box pushing.
     _precheck_marker(w)
+    #: 421: AND THE ENGINE-FREE PHASE'S GREEN RECEIPT FOR THAT TREE, without which
+    #: the window phase refuses at exit 99 before it arms anything -- planted by
+    #: default so every pre-421 arm still reaches what it tests; the refusal arms
+    #: below remove or spoil it.
+    out = tmp_path / "out"
+    _engine_free_receipt(out, _tree(w))
 
     mode_tool = tmp_path / "receipt_mode_stub.py"
     mode_tool.write_text(MODE_STUB)
-    out = tmp_path / "out"
     calls = tmp_path / "calls.log"
     state = tmp_path / "state"
     state.mkdir()
@@ -353,6 +362,28 @@ def box(tmp_path: Path):
     #: still finding it, which is the branch's actual discriminator.
     call.bindir = bindir  # type: ignore[attr-defined]
     return call
+
+
+def _engine_free_receipt(out: Path, tree: str, *, red: str | None = None,
+                         phase: str = "engine-free") -> Path:
+    """Plant `<out>/engine-free/receipt.txt` as `four_gates.sh --phase engine-free`
+    writes it: the mode and phase lines, TREE, real-format GATE lines and the
+    RECEIPT end line. `red` names a gate to plant with exit 1."""
+    d = out / "engine-free"
+    d.mkdir(parents=True, exist_ok=True)
+    gates = ["lint", "test", "test-overlay", "test-orders", "test-clock"]
+    lines = ["mode: FULL", "reason: planted", f"phase: {phase} -- planted",
+             "RECEIPT start 2026-11-10T08:00:00Z", "HEAD deadbeef", f"TREE {tree}"]
+    rcs = 0
+    for i, g in enumerate(gates):
+        rc = 1 if g == red else 0
+        rcs += rc
+        lines.append(f"GATE {g} exit {rc}  2026-11-10T08:{i:02d}:00Z -> 2026-11-10T08:{i:02d}:30Z")
+    exits = " ".join(f"{g} {1 if g == red else 0}" for g in gates)
+    lines.append(f"RECEIPT end 2026-11-10T09:47:00Z sum-of-exits {rcs} over 5 gates: {exits}")
+    r = d / "receipt.txt"
+    r.write_text("\n".join(lines) + "\n")
+    return r
 
 
 def _calls(lines: list[str], prefix: str) -> list[int]:
@@ -1079,7 +1110,10 @@ def test_A_STRAY_COPY_OUTSIDE_ANY_CHECKOUT_REFUSES_TO_RUN(box, tmp_path: Path):
     #: subject prints across two `echo` lines, and failed on a true claim.
     assert "NOTHING HAS BEEN ARMED, STOPPED OR CREATED" in _flat(out)
     assert box.calls() == [], "a stray copy touched something:\n" + "\n".join(box.calls())
-    assert not box.out.exists(), f"a stray copy created {box.out}"
+    #: 421: the fixture plants `out/engine-free/receipt.txt` (the window phase's
+    #: precondition), so "created nothing" is "nothing beside the planted file".
+    assert sorted(str(q.relative_to(box.out)) for q in box.out.rglob("*")) == \
+        ["engine-free", "engine-free/receipt.txt"], f"a stray copy created under {box.out}"
 
 
 def test_THE_PATHS_BLOCK_PRINTS_ITS_DERIVATION_AND_WHAT_IT_CANNOT_RESOLVE(box):
@@ -1118,7 +1152,7 @@ def test_AN_OMITTED_GUARD_CEILING_REFUSES_INSTEAD_OF_EATING_A_GRID_FLAG(box):
     assert len(lines) == 0, f"{len(lines)} call(s) recorded, expected 0: {lines}"
 
 
-def test_THE_GUARD_CEILING_IS_THE_ONE_THE_CALLER_PASSES_AND_90_IS_THE_DEFAULT(box):
+def test_THE_GUARD_CEILING_IS_THE_ONE_THE_CALLER_PASSES_WHEN_TYPED(box):
     """90 is the default, and an explicit ceiling still wins.
 
     70 was structurally too short (gx10-1, this script's FIRST PRODUCTION RUN,
@@ -1152,13 +1186,16 @@ def test_WITH_NO_FURTHER_ARGUMENTS_THE_DEFAULT_CEILING_IS_90(box):
     the second's. A test that shares a harness with another invocation is not
     coverage of the second one -- it is the first one answered twice.
     """
+    #: 421 (planning, 2026-11-10): THE DEFAULT IS `derive` AND HAS NO FLOOR. With
+    #: nothing measured under this HOME the derived guard is the FALLBACK ceiling
+    #: 750 s + FALLBACK load 558 s + 600 s = 1908 s, armed as ceil(1908/60) = 32 min.
     rc, out = box(guard_min=None, WR_MODE="FULL", WR_MODE_RC="1")
     assert rc == 0, out
     lines = box.calls()
     armed = [ln for ln in lines if ln.startswith("systemd-run ")]
     assert len(armed) == 1, f"expected exactly one arming, got {len(armed)}: {lines}"
-    assert "--on-active=90min" in armed[0], (
-        f"with no third positional the default must be 90: {armed[0]}")
+    assert "--on-active=32min" in armed[0], (
+        f"with no third positional the guard is the derived one: {armed[0]}")
 
 
 #: ============================ 274 STEP 0a: THE READER IS A THIRD OUTCOME
@@ -1530,13 +1567,17 @@ def test_THE_VERDICT_BLOCK_DOES_NOT_QUOTE_A_PREVIOUS_RUNS_RECEIPT(
         "reader cannot check the discrimination:\n" + out)
     #: **AND NOT ONE FIGURE OUT OF IT.** The point is not that a warning was
     #: printed; it is that the four reads below produced nothing.
+    #: UNDER THE VERDICT HEADING: since 421 the run prints its own engine-free
+    #: receipt's GREEN lines (a `sum-of-exits 0` among them) before it opens the
+    #: window, and that is this run's precondition, not a previous run's figure.
+    verdict = out.split("######## VERDICT", 1)[1]
     for quoted in ("TREE dead00000000000000000000000000000000dead",
                    "HEAD beef00000000000000000000000000000000beef",
                    "GATE lint rc=0",
                    "sum-of-exits 0",
                    "dirty-lines 0",
                    "RED: FAILED tests/test_a_previous_run.py"):
-        assert quoted not in out, (
+        assert quoted not in verdict, (
             f"the previous run's {quoted!r} was quoted under this run's "
             "VERDICT heading:\n" + out)
     #: the mode-agreement check is the one whose stated justification the 93
@@ -1657,7 +1698,8 @@ def test_280_THE_OLDEST_ENTRY_READ_WRITES_NO_NOISE_INTO_THE_CERTIFYING_LOG(
     #: the downstream reader drains to EOF, so no writer can take EPIPE.
     piped = [ln for ln in code if "| grep -m1" in ln]
     assert piped == [], piped
-    assert len([ln for ln in code if "grep -m1" in ln]) == 2, (
+    #: THREE since 421: the engine-free receipt's TREE read, also off a FILE.
+    assert len([ln for ln in code if "grep -m1" in ln]) == 3, (
         "the count of `grep -m1` readers moved; each one is checked for "
         "whether its input is a file or a pipe",
         [ln for ln in code if "grep -m1" in ln])
@@ -2178,3 +2220,132 @@ def test_353_THE_ROOT_DERIVATION_IS_CITED_BY_TEXT_AND_THE_TEXT_EXISTS():
     for name in ("four_gates.sh", "arm_watcher.sh"):
         lines = [ln.strip() for ln in (REPO / "tools" / name).read_text().splitlines()]
         assert cited in lines, (name, cited)
+
+
+# =================== 421: THE FULL RECEIPT FITS ITS WINDOW
+#
+# 414's receipt (2026-11-09, gx10-1): quiet gate 21:31:19Z, docker stop
+# 21:31:32Z, ~107 minutes of gates in the window under a typed 90-minute guard,
+# the guard's docker start at 23:01:33Z under the running gates, Tier A down 99
+# minutes and two of Ryan's turns unanswered. Every arm below is seen to fail on
+# origin/main 9f78818b: there the window opens without any engine-free receipt,
+# at any hour, with a typed guard, and runs the four gates in it.
+
+
+def _stopped(box) -> bool:
+    return bool(_calls(box.calls(), "docker stop"))
+
+
+def _armed(box) -> bool:
+    return bool(_calls(box.calls(), "systemd-run"))
+
+
+def test_421_THE_WINDOW_REFUSES_WITHOUT_A_GREEN_ENGINE_FREE_RECEIPT(box):
+    (box.out / "engine-free" / "receipt.txt").unlink()
+    rc, out = box(WR_MODE="FULL", WR_MODE_RC="1")
+    assert rc == 99, out
+    assert "were not run green FIRST" in _flat(out), out
+    assert "--phase engine-free" in out, out
+    assert not _stopped(box) and not _armed(box), box.calls()
+    assert not _calls(box.calls(), "four_gates.sh"), box.calls()
+
+
+@pytest.mark.parametrize("spoil", ["red-orders", "other-tree", "no-phase-line", "no-end"])
+def test_421_A_SPOILED_ENGINE_FREE_RECEIPT_IS_NOT_A_GREEN_ONE(box, spoil):
+    r = box.out / "engine-free" / "receipt.txt"
+    if spoil == "red-orders":
+        _engine_free_receipt(box.out, _tree(box.worktree), red="test-orders")
+    elif spoil == "other-tree":
+        _engine_free_receipt(box.out, "dead" * 10)
+    elif spoil == "no-phase-line":
+        r.write_text("\n".join(ln for ln in r.read_text().splitlines()
+                               if not ln.startswith("phase:")) + "\n")
+    else:
+        r.write_text("\n".join(ln for ln in r.read_text().splitlines()
+                               if not ln.startswith("RECEIPT end")) + "\n")
+    rc, out = box(WR_MODE="FULL", WR_MODE_RC="1")
+    assert rc == 99, out
+    assert not _stopped(box) and not _armed(box), box.calls()
+
+
+def test_421_THE_WINDOW_PHASE_RUNS_ONLY_THE_WINDOW_GATES_INTO_OUT_GATES(box):
+    rc, out = box(WR_MODE="FULL", WR_MODE_RC="1")
+    assert rc == 0, out
+    gates = box.calls()[_one(box.calls(), "four_gates.sh")].split()
+    assert gates[1:3] == ["--phase", "window"], gates
+    assert gates[-1] == str(box.out / "gates"), gates
+    assert "engine-free phase GREEN for tree" in out, out
+
+
+def test_421_THE_GUARD_IS_DERIVED_AND_ASSERTED_ABOVE_THE_CEILING_BEFORE_THE_STOP(box):
+    rc, out = box(guard_min="derive", WR_MODE="FULL", WR_MODE_RC="1")
+    assert rc == 0, out
+    lines = box.calls()
+    armed = lines[_one(lines, "systemd-run")]
+    #: nothing measured under this HOME: gates FALLBACK 600 s -> ceiling 750 s,
+    #: load FALLBACK 558 s, so the guard is exactly 750 + 558 + 600 = 1908 s (no floor)
+    assert "--on-active=32min" in armed, armed
+    assert "guard 1908s > unit ceiling 1608s > gates ceiling 750s: asserted" in out, out
+    budget = (box.out / "window-budget.txt").read_text()
+    for key in ("gates_s 600", "load_s 558", "ceiling_s 750", "unit_s 1608", "guard_s 1908"):
+        assert key in budget, budget
+    assert out.index("asserted") < out.index("TIER A OUTAGE START"), out
+
+
+def test_421_THE_GUARD_COMES_FROM_THE_MEASURED_ARCHIVE(box, tmp_path: Path):
+    """A 414-sized archive: two replay invocations of 1000 s and 1100 s (an
+    exaggeration, kept from when a floor could hide the arithmetic) and a 600 s load."""
+    d = tmp_path / "bench-archive" / "414" / "gates414" / "gates"
+    d.mkdir(parents=True)
+    (d / "receipt.txt").write_text("mode: FULL\nRECEIPT start 2026-11-09T21:31:40Z\n")
+    for name in ("test.log", "test-orders.log"):
+        (d / name).write_text("--- the replay gate, alone ---\n"
+                              f"5 passed in {1000 if name == 'test.log' else 1100}.0s\n")
+    (tmp_path / "bench-archive" / "414" / "gates414.log").write_text(
+        "2026-11-09T23:10:24.000Z   TierA 200 after ~600s; serve-line read\n")
+    rc, out = box(guard_min="derive", WR_MODE="FULL", WR_MODE_RC="1")
+    assert rc == 0, out
+    #: ceiling ceil(2100 * 1.25) = 2625; guard 2625 + 600 + 600 = 3825, no floor
+    budget = (box.out / "window-budget.txt").read_text()
+    assert "ceiling_s 2625" in budget and "load_s 600" in budget, budget
+    assert "unit_s 3525" in budget and "guard_s 3825" in budget, budget
+
+
+def test_421_A_TYPED_GUARD_BELOW_THE_DERIVED_ONE_IS_REFUSED_BEFORE_THE_STOP(box):
+    rc, out = box(guard_min="20", WR_MODE="FULL", WR_MODE_RC="1")
+    assert rc == 92, out
+    assert "is BELOW the derived minimum" in out, out
+    assert not _stopped(box) and not _armed(box), box.calls()
+
+
+def test_421_A_GUARD_NOT_ABOVE_THE_HANDED_IN_ARM_CEILING_IS_REFUSED(box):
+    rc, out = box(guard_min="derive", WR_MODE="FULL", WR_MODE_RC="1",
+                  WR_ARM_CEILING_S="6407")
+    assert rc == 92, out
+    assert "is NOT above the ceiling this run was" in _flat(out), out
+    assert not _stopped(box) and not _armed(box), box.calls()
+    rc, out = box(guard_min="derive", WR_MODE="FULL", WR_MODE_RC="1",
+                  WR_ARM_CEILING_S="1608")
+    assert rc == 0, out
+    assert "guard 1908s > arm_watcher's ceiling 1608s (handed in)" in out, out
+
+
+def test_421_THE_ENGINE_FREE_PHASE_STOPS_NOTHING_AT_ANY_HOUR(box):
+    (box.out / "engine-free" / "receipt.txt").unlink()
+    (box.out / "engine-free").rmdir()
+    rc, out = box("--engine-outage", "tier-a", "--phase", "engine-free",
+                  guard_min="derive", WR_MODE="FULL", WR_MODE_RC="1")
+    assert rc == 0, out
+    assert not _stopped(box) and not _armed(box), box.calls()
+    gates = box.calls()[_one(box.calls(), "four_gates.sh")].split()
+    assert gates[1:3] == ["--phase", "engine-free"], gates
+    assert "--engine-outage" not in gates, gates
+    assert gates[-1] == str(box.out / "engine-free"), gates
+    assert (box.out / "engine-free.stdout").exists()
+    assert "phase=engine-free" in out and "engine=na" in out, out
+
+
+def test_421_LIGHT_REFUSES_A_PHASE(box):
+    rc, out = box("--phase", "engine-free", WR_MODE="LIGHT", WR_MODE_RC="0")
+    assert rc == 2, out
+    assert not _calls(box.calls(), "four_gates.sh")

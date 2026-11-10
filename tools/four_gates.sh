@@ -16,6 +16,14 @@
 #     --no-precheck <reason> (247) is the ONE override on the pre-check gate:
 #     without it this script refuses at exit 98 unless `make precheck` has
 #     written `.precheck/<tree-id>` for the tree it is about to certify.
+#     --phase engine-free|window (421) splits a FULL receipt in two: `engine-free`
+#     runs lint, test, test-overlay, test-orders and test-clock with
+#     REPLAY_GATE=0 and declares NO outage (the engine stays live); `window`
+#     runs `make test-replay` alone -- the replay arms, the only gates that need
+#     the engine stopped. Refused under LIGHT. With no --phase a FULL receipt is
+#     the five gates in one run, exactly as before 421. `tools/window_receipt.sh`
+#     is the caller of both phases on gx10-1, and refuses to open a window
+#     without a green engine-free receipt for the same tree.
 #   tools/four_gates.sh --nvrm-window <since> [<until>] [<label>]  print one NVRM reading
 #   tools/four_gates.sh --nvrm-self-test              drive the detector both ways
 #   tools/four_gates.sh --precheck-self-test [reason] drive the pre-check gate alone
@@ -850,6 +858,14 @@ midgate_sample() {
 }
 
 midgate_start() {
+  #: 421: THE WINDOW PHASE HAS NO `test` GATE, so it carries no sampler and says
+  #: so ONCE, in the receipt, rather than reading as a receipt whose control ran.
+  #: Its censuses are the same tracked matcher this tree's ENGINE-FREE receipt
+  #: proved on this box minutes earlier; that receipt is the control, and
+  #: `tools/window_receipt.sh` refuses to open a window without it.
+  if [ "$PHASE" = window ] && [ "$1" = "test-replay" ]; then
+    echo "midgate: NOT SAMPLED in the window phase -- no \`$MIDGATE_GATE\` gate here; the mid-gate control for this tree is in its engine-free receipt (421)"
+  fi
   [ "$1" = "$MIDGATE_GATE" ] || return 0
   MIDGATE_STATE="$DIR/.midgate-state"
   MIDGATE_OUT="$DIR/midgate-census.txt"
@@ -894,7 +910,7 @@ case "${1:-}" in
   #: no override either, which is the one case `${1:-}` cannot distinguish and
   #: `precheck_gate` therefore tests for with `-n` on its own line.
   --precheck-self-test) shift; precheck_gate "${1:-}"; exit $? ;;
-  "" ) echo "usage: $0 [--window-minutes T] [--engine-outage NAME] [--force-window REASON] [--no-precheck REASON] [--grid-at STAMP] <output-dir> | --nvrm-window <since> [<until>] [label] | --nvrm-self-test | --infra-self-test [reason] | --precheck-self-test [reason]"; exit 2 ;;
+  "" ) echo "usage: $0 [--window-minutes T] [--engine-outage NAME] [--force-window REASON] [--no-precheck REASON] [--grid-at STAMP] [--phase engine-free|window] <output-dir> | --nvrm-window <since> [<until>] [label] | --nvrm-self-test | --infra-self-test [reason] | --precheck-self-test [reason]"; exit 2 ;;
 esac
 
 #: ---------------------------------------------------------------- the grid flags
@@ -924,6 +940,7 @@ FORCE_REASON=""
 OUTAGES=""
 ALLOW_STALE_INFRA=""
 NO_PRECHECK=""
+PHASE=""
 while :; do
   case "${1:-}" in
     --window-minutes)
@@ -966,6 +983,15 @@ while :; do
       shift; NO_PRECHECK="${1:-}"
       test -n "$NO_PRECHECK" || {
         echo "usage: --no-precheck <reason>  (a silent override is not one)"; exit 2; }
+      shift ;;
+    --phase)
+      #: 421: WHICH HALF OF A FULL RECEIPT THIS RUN IS. Two values and no third:
+      #: a phase this file does not know would run some gate list nobody wrote.
+      shift; PHASE="${1:-}"
+      case "$PHASE" in
+        engine-free|window) ;;
+        *) echo "usage: --phase engine-free|window  (got '${PHASE}')"; exit 2 ;;
+      esac
       shift ;;
     --grid-at)
       shift; GRID_AT="${1:-}"
@@ -1161,6 +1187,25 @@ if [ "$MODE" = LIGHT ] && [ -n "$OUTAGES" ]; then
   echo "  arm, so no reason to stop an engine."
   echo "  Either the caller has not adopted the mode, or the span is misclassified -- both are"
   echo "  worth a human reading, which is why this is a refusal and not a warning."
+  exit 2
+fi
+#: 421: A PHASE IS HALF OF A FULL RECEIPT, so a LIGHT span has no phases -- its
+#: two gates never held the replay arms (283 step 5) and never stopped anything.
+if [ -n "$PHASE" ] && [ "$MODE" = LIGHT ]; then
+  echo "REFUSING: --phase $PHASE was given, and this span classifies LIGHT."
+  printf '%s\n' "$MODE_OUT" | sed 's/^/  /'
+  echo "  The two phases split a FULL receipt around the engine stop (421). A LIGHT receipt"
+  echo "  runs lint and one test with the engine up and has nothing to split. Drop --phase."
+  exit 2
+fi
+#: AND THE ENGINE-FREE PHASE DECLARES NO OUTAGE, because taking none is its whole
+#: point: it runs the ~107 minutes of gates that do not need the engine's memory
+#: WITH THE ENGINE LIVE, before any window opens (421; 414's window held them
+#: all and the guard fired under them, 2026-11-09).
+if [ "$PHASE" = engine-free ] && [ -n "$OUTAGES" ]; then
+  echo "REFUSING: --engine-outage $OUTAGES was declared on the ENGINE-FREE phase."
+  echo "  That phase runs with the engine LIVE by definition (421); only --phase window"
+  echo "  holds the gates that need it stopped. Nothing has been run."
   exit 2
 fi
 
@@ -1367,6 +1412,16 @@ fi
   #: THE MODE AND ITS REASONS ARE THE HEADER'S FIRST LINES (brief 193 step 1), so a
   #: reader knows what this receipt covers before reading what it found.
   printf '%s\n' "$MODE_OUT"
+  #: 421: THE PHASE, ON ITS OWN LINE AND ONLY WHEN THERE IS ONE. Its ABSENCE is a
+  #: reading too: a FULL receipt with no `phase:` line ran all five gates in one
+  #: run, replay arms included, and `tools/window_budget.py` reads the replay
+  #: invocations' time out of such a receipt's test.log and test-orders.log.
+  if [ -n "$PHASE" ]; then
+    case "$PHASE" in
+      engine-free) echo "phase: engine-free -- lint, test, test-overlay, test-orders, test-clock with REPLAY_GATE=0 and the engine LIVE; the replay arms are the window phase's (421)" ;;
+      window)      echo "phase: window -- make test-replay ALONE, the replay arms, the only gates that need the engine stopped; the rest ran in this tree's engine-free phase (421)" ;;
+    esac
+  fi
   echo "RECEIPT start $(date -u +%FT%TZ)"
   echo "HEAD $(git rev-parse HEAD)"
   #: THE TREE, not only the commit: a message amend churns the hash after the
@@ -1599,9 +1654,21 @@ fi
   #: _BRACKETS_THE_GATE` could not check that EVERY mode runs the sampled gate.
   #: A list a reader (or a test) cannot find is the gate list back under the
   #: filesystem's control, one level up.
-  if [ "$MODE" = FULL ]; then
-    GATES="lint test test-orders test-clock"
+  if [ "$MODE" = FULL ] && [ "$PHASE" = window ]; then
+    #: 421: THE WINDOW HOLDS ONLY WHAT NEEDS THE ENGINE DOWN -- the two replay
+    #: invocations `make test` and `make test-orders` used to end in, run alone and
+    #: in that order by `make test-replay`. Read out of this file and the Makefile:
+    #: the replay set is the only `-m replay` collection in any gate, `test-clock`
+    #: deselects it (`-m "not replay"`) and `test-overlay` is the cv2 SEV set, which
+    #: is CPU and runs in the engine-free phase.
+    GATES="test-replay"
     MAKE_VARS=()
+  elif [ "$MODE" = FULL ]; then
+    GATES="lint test test-orders test-clock"
+    #: 421: the engine-free phase is the same four gates with the replay
+    #: invocations OMITTED -- `REPLAY_GATE=0` is read by `test` and `test-orders`
+    #: and inert for `lint` and `test-clock` -- so it can run with the engine live.
+    if [ "$PHASE" = engine-free ]; then MAKE_VARS=(REPLAY_GATE=0); else MAKE_VARS=(); fi
   else
     GATES="lint test"
     #: **283 STEP 5: A LIGHT RECEIPT RUNS NO REPLAY**, and until this landing the two
@@ -1907,7 +1974,13 @@ for m in (brain, perception, mind, body):
       #:
       #: `grep -m1`, not a pipe into `head`: an exit through a pipe is the last command's
       #: (CLAUDE.md), and although nothing here gates on it, a reader cannot tell which.
-      if [ "$MODE" = LIGHT ]; then
+      if [ "$PHASE" = engine-free ]; then
+        _rep=$(grep -m1 -oE '^[0-9]+/[0-9]+ tests collected' "$DIR/$g.log" || true)
+        echo "  replay-set IN THE WINDOW PHASE: ${_rep:-<no 'N/M tests collected' line: UNREAD, not zero>}," \
+             "COLLECTED AND NOT RUN HERE (REPLAY_GATE=0, 421). This is the ENGINE-FREE phase:" \
+             "the engine is live, so the replay arms run in this tree's window phase" \
+             "(\`make test-replay\`, the engine stopped) and nowhere else."
+      elif [ "$MODE" = LIGHT ]; then
         _rep=$(grep -m1 -oE '^[0-9]+/[0-9]+ tests collected' "$DIR/$g.log" || true)
         if [ -n "${_rep:-}" ]; then
           echo "  replay-set OUT OF SCOPE: $_rep, COLLECTED AND NOT RUN (REPLAY_GATE=0," \

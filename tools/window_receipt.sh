@@ -21,9 +21,11 @@
 # of the session -- and arm it with `tools/arm_watcher.sh`, never a hand-rolled
 # `systemd-run` and never `nohup ... &`:
 #
-#   tools/arm_watcher.sh --task <NNN> --unit gates<NNN> --ceiling 5100 \
-#       -- tools/window_receipt.sh <worktree> <archive-dir> <guard-min> \
-#          --window-minutes 70 --engine-outage tier-a
+#   tools/arm_watcher.sh --task <NNN> --unit gates<NNN>w --ceiling window \
+#       -- tools/window_receipt.sh <worktree> <archive-dir> derive
+#
+# (since 421 that is the WINDOW half; the engine-free half runs first -- see the
+# BRIEF 421 block under Usage below.)
 #
 # **AND THE WAIT IS ONE COMMAND (345; this note 352).** A caller who must wait
 # on this run never polls its log, its output directory or `is-active` in a
@@ -47,7 +49,30 @@
 # `make precheck`'s verdict line prints this arm-and-wait pair with this tree's
 # unit name already in it.
 #
-# Usage: tools/window_receipt.sh <worktree> <archive-dir> <guard-min> [grid flags]
+# Usage: tools/window_receipt.sh <worktree> <archive-dir> <guard-min|derive> [flags]
+#
+# 2026-11-10, BRIEF 421: A FULL RECEIPT IS TWO RUNS, AND ONLY THE SECOND STOPS
+# THE ENGINE. On 2026-11-09 414's window held all four gates (~107 min) with
+# the engine down under a typed 90-minute guard; the guard's `docker start`
+# fired under the running gates, Tier A was down 99 minutes in his evening and
+# two of his turns went unanswered. So, on the same <worktree> and <archive-dir>:
+#
+#   1. tools/arm_watcher.sh --task <NNN> --unit gates<NNN>f --ceiling derive -- \
+#        tools/window_receipt.sh <worktree> <archive-dir> derive --phase engine-free
+#      lint, test, test-overlay, test-orders, test-clock with REPLAY_GATE=0 and the
+#      ENGINE LIVE, into <archive-dir>/engine-free. No guard, no stop, any hour.
+#   2. (the quiet gate), then
+#      tools/arm_watcher.sh --task <NNN> --unit gates<NNN>w --ceiling window -- \
+#        tools/window_receipt.sh <worktree> <archive-dir> derive
+#      REFUSES (exit 99) unless step 1's receipt is green for THIS tree; then the
+#      replay arms alone (`make test-replay`) with the engine stopped, into
+#      <archive-dir>/gates. The guard is DERIVED by `tools/window_budget.py` (the
+#      in-window gates' last measured seconds x 1.25 = the ceiling; + the
+#      engine's measured load + 10 min = the guard, exactly, with no floor; a
+#      typed guard below ceiling + load + 10 min is REFUSED at 92), and
+#      `--ceiling window` hands arm_watcher the same derivation's unit ceiling,
+#      which this script asserts is below the guard. There is no hours rule: a
+#      window opens whenever it is run (decision 157).
 #
 # 2026-10-26, BRIEF 247: THIS SCRIPT REFUSES AT EXIT 98 unless `make precheck`
 # has written `.precheck/<tree-id>` in <worktree> for the tree it is about to
@@ -240,6 +265,10 @@ PYWR
 }
 if ! _wr_infra_preflight; then exit 94; fi
 
+#: (421: THE 90-MINUTE DEFAULT BELOW IS HISTORY. The default is now `derive`,
+#: ceiling + load + 10 min with no floor; a typed number must be at least that.
+#: The paragraph is kept because its measurement -- 558 s of load after
+#: `docker start` -- is still why the load is IN the guard.)
 #: **THE DEFAULT IS 90 MINUTES AND 70 WAS STRUCTURALLY TOO SHORT** (gx10-1,
 #: measured on this script's FIRST PRODUCTION RUN, 2026-10-19, results 237
 #: section 9). The guard is cancelled only on a CONFIRMED-UP finish, and
@@ -252,7 +281,7 @@ if ! _wr_infra_preflight; then exit 94; fi
 #: slower receipt it would fire mid-gates and restart the engine under the
 #: replay arm the stop exists for. 90 clears the `arm_watcher` ceiling the
 #: header recommends (5100 s = 85 min) plus the load.
-W="${1:?worktree}"; OUT="${2:?archive dir}"; GUARD_MIN="${3:-90}"
+W="${1:?worktree}"; OUT="${2:?archive dir}"; GUARD_MIN="${3:-derive}"
 #: **AND IT IS VALIDATED, BECAUSE AN OMITTED POSITIONAL EATS THE FIRST GRID
 #: FLAG.** `${3:-90}` defaults only when there is no third argument AT ALL; in
 #: the documented invocation there are always grid flags after it, so omitting
@@ -265,13 +294,16 @@ W="${1:?worktree}"; OUT="${2:?archive dir}"; GUARD_MIN="${3:-90}"
 #: armed, stopped or created -- the same fail-closed shape as the repo-root
 #: refusal above, and for the same reason: the failure is invisible otherwise.
 case "$GUARD_MIN" in
+  #: 421: `derive` (and the default) asks `tools/window_budget.py` for the guard;
+  #: a number is a TYPED guard, accepted only at or above the derived minimum.
+  derive) ;;
   ''|*[!0-9]*)
     #: **`echo`, NOT `log`, BECAUSE THIS RUNS BEFORE `log()` IS DEFINED.** The
     #: first cut used `log` here and every line read `log: command not found`
     #: while the exit code was still 92 -- a refusal that refuses correctly and
     #: says nothing, which is the one shape a reader cannot act on. Found by the
     #: arm asserting the MESSAGE and not only the status.
-    echo "REFUSING: guard minutes must be a whole number, got '$GUARD_MIN'." >&2
+    echo "REFUSING: guard minutes must be a whole number or 'derive', got '$GUARD_MIN'." >&2
     echo "  The third positional is the guard ceiling; if you omitted it, \$3 is your" >&2
     echo "  first grid flag and the guard would arm at a ceiling systemd cannot parse." >&2
     echo "  NOTHING HAS BEEN ARMED, STOPPED OR CREATED. Re-run as:" >&2
@@ -298,6 +330,35 @@ shift 3 2>/dev/null || shift $#
 #: `inactive` over an empty output directory: indistinguishable from "still
 #: starting", on the box that stops the robot's engine).
 GRID_ARGS=("$@")
+#: ===================== 421: THE WRAPPER'S OWN FLAGS, CONSUMED BEFORE FORWARDING
+#: `--phase engine-free` asks for the engine-free half of a FULL receipt. It is
+#: not a `four_gates.sh` flag in the form typed here (the gates refuse an unknown
+#: flag at exit 2), so it is taken OUT of the forwarded argv, and the phase goes
+#: back in, spelled by this script, on the FULL path only.
+WR_PHASE=window
+_keep=(); _i=0
+while [ "$_i" -lt ${#GRID_ARGS[@]} ]; do
+  case "${GRID_ARGS[$_i]}" in
+    --phase)
+      WR_PHASE="${GRID_ARGS[$((_i+1))]:-}"; _i=$((_i+2))
+      case "$WR_PHASE" in
+        engine-free|window) ;;
+        *) echo "REFUSING: --phase must be engine-free or window, got '$WR_PHASE'. NOTHING HAS BEEN ARMED, STOPPED OR CREATED." >&2
+           exit 2 ;;
+      esac ;;
+    *) _keep+=("${GRID_ARGS[$_i]}"); _i=$((_i+1)) ;;
+  esac
+done
+GRID_ARGS=(${_keep[@]+"${_keep[@]}"})
+#: WHERE EACH PHASE WRITES. The engine-free phase's receipt is the one the window
+#: phase reads before it opens, so the two paths are fixed relative to one
+#: <archive-dir> and spelled once, here.
+EF_DIR="$OUT/engine-free"
+if [ "$WR_PHASE" = engine-free ]; then
+  GATES_DIR="$EF_DIR"; GATES_STDOUT="$OUT/engine-free.stdout"
+else
+  GATES_DIR="$OUT/gates"; GATES_STDOUT="$OUT/four_gates.stdout"
+fi
 GUARD=hexapod-tier-a-restore
 #: ======================= THE ENGINE'S NAME, ONE SPELLING IN THIS FILE (323)
 #: The name the LIVE ARGV read resolves: `tools/quiet_gate.py`'s
@@ -464,6 +525,14 @@ log "######## MODE $MODE  (classifier rc=$MODE_RC, tool $MODE_TOOL)"
 #: prints a `warning:` line ABOVE its `mode:` line, so "the first line" is not
 #: reliably the mode on every path the tool has.
 printf '%s\n' "$MODE_OUT" | sed 's/^/    /'
+#: 421: A LIGHT SPAN HAS NO PHASES. Refused here, before anything is armed.
+if [ "$MODE" = LIGHT ] && [ "$WR_PHASE" = engine-free ]; then
+  log "REFUSING: --phase engine-free was given and this span classifies LIGHT. The two"
+  log "  phases split a FULL receipt around the engine stop; a LIGHT receipt stops"
+  log "  nothing and has nothing to split. NOTHING HAS BEEN ARMED OR STOPPED."
+  exit 2
+fi
+log "  phase: $WR_PHASE$( [ "$MODE" = FULL ] || printf ' (not applied: a %s receipt is one run)' "$MODE")"
 #: THE REPLAY TRIGGER IS NO LONGER BLIND, and the CAUTION block that used to
 #: stand here has been DELETED rather than left to fire. It tested
 #: `[ -x "$W/.venv/bin/python" ]` -- a repo-local venv the push gate REFUSES
@@ -948,6 +1017,96 @@ log "######## engine presence: $ENGINE_HERE -- $ENGINE_WHY"
 #: it, which is the same argument the arm/stop `if` rests on.
 OUTAGE_TAKEN=no
 
+#: ====================== 421: BEFORE THE WINDOW -- THE GREEN, THE ARITHMETIC, THE HOURS
+#: All three are READ HERE, after the engine-presence read and BEFORE `arm_guard`
+#: and `docker stop`, because a refusal that arrives after the stop has cost the
+#: outage it exists to save. Each refuses with its own exit code and the line
+#: "NOTHING HAS BEEN ARMED OR STOPPED".
+WB_CEILING_S=""; WB_GUARD_S=""; WB_UNIT_S=""; WB_GUARD_MIN=""
+if [ "$MODE" = FULL ] && [ "$WR_PHASE" = window ]; then
+  #: ---- (1) THE ENGINE-FREE PHASE RAN GREEN FOR THIS TREE, OR NO WINDOW (exit 99).
+  #: A content read of its receipt, never its mtime and never its existence: the
+  #: TREE line against this run's tree, the phase line, every one of the engine-
+  #: free gates by name with exit 0, and the sum-of-exits 0 on its RECEIPT end
+  #: line -- which only a run that reached its end writes.
+  EF_R="$EF_DIR/receipt.txt"
+  _ef_bad=""
+  if [ ! -f "$EF_R" ]; then
+    _ef_bad="no $EF_R -- the engine-free phase has not run into this archive dir"
+  else
+    _ef_tree=$(grep -m1 '^TREE ' "$EF_R" | awk '{print $2}')
+    [ "$_ef_tree" = "$WTREE" ] || _ef_bad="its TREE is '${_ef_tree:-<none>}', this run's is '$WTREE'"
+    if [ -z "$_ef_bad" ]; then
+      grep -q '^phase: engine-free' "$EF_R" || _ef_bad="it carries no 'phase: engine-free' line"
+    fi
+    if [ -z "$_ef_bad" ]; then
+      for _g in lint test test-orders test-clock; do
+        grep -qE "^GATE $_g exit 0 " "$EF_R" || { _ef_bad="GATE $_g is not 'exit 0' in it"; break; }
+      done
+    fi
+    if [ -z "$_ef_bad" ]; then
+      grep -qE '^RECEIPT end .* sum-of-exits 0 ' "$EF_R" || _ef_bad="its RECEIPT end line is absent or not 'sum-of-exits 0'"
+    fi
+  fi
+  if [ -n "$_ef_bad" ]; then
+    log "REFUSING (exit 99): test, test-orders and test-clock were not run green FIRST,"
+    log "  with the engine live, for this tree: $_ef_bad."
+    log "  A FULL window holds only the gates that need the engine stopped (421); the rest"
+    log "  run before it. Run, on this same worktree and archive dir:"
+    log "    tools/window_receipt.sh $W $OUT derive --phase engine-free"
+    log "  NOTHING HAS BEEN ARMED OR STOPPED."
+    exit 99
+  fi
+  log "######## engine-free phase GREEN for tree $WTREE ($EF_R):"
+  grep -hE '^GATE |^RECEIPT (start|end)' "$EF_R" | sed 's/^/    /'
+
+  #: ---- (2) THE ARITHMETIC, DERIVED AND NEVER TYPED (exit 92). One writer of it,
+  #: `tools/window_budget.py`, which `arm_watcher.sh --ceiling window` asks too.
+  WB_TOOL="$W/tools/window_budget.py"
+  if [ "$GUARD_MIN" = derive ]; then _wb_typed=(); else _wb_typed=(--typed-guard-min "$GUARD_MIN"); fi
+  WB_OUT=$(python3 -B "$WB_TOOL" --archive "${WR_BENCH_ARCHIVE:-$HOME/bench-archive}" ${_wb_typed[@]+"${_wb_typed[@]}"} 2>&1)
+  WB_RC=$?
+  log "######## window budget (421; $WB_TOOL rc=$WB_RC)"
+  printf '%s\n' "$WB_OUT" | sed 's/^/    /'
+  printf '%s\n' "$WB_OUT" > "$OUT/window-budget.txt"
+  while read -r _k _v; do
+    case "$_k" in
+      ceiling_s) WB_CEILING_S=$_v ;; guard_s) WB_GUARD_S=$_v ;;
+      unit_s) WB_UNIT_S=$_v ;; guard_min) WB_GUARD_MIN=$_v ;;
+    esac
+  done <<<"$WB_OUT"
+  if [ "$WB_RC" -ne 0 ] || [ -z "$WB_GUARD_S" ] || [ -z "$WB_CEILING_S" ] || [ -z "$WB_UNIT_S" ]; then
+    log "REFUSING (exit 92): the window's guard could not be derived, or the typed guard"
+    log "  $GUARD_MIN min is below the derived minimum (see the guard_line above). A guard"
+    log "  under the gates is how 414's restore fired under them on 2026-11-09."
+    log "  NOTHING HAS BEEN ARMED OR STOPPED."
+    exit 92
+  fi
+  #: GUARD > CEILING AND GUARD > THE UNIT'S CEILING, ASSERTED, NOT ASSUMED.
+  #: `arm_watcher.sh --ceiling window` hands its RuntimeMaxSec in as
+  #: WR_ARM_CEILING_S, so the two numbers this run lives under are compared in
+  #: the run itself.
+  if [ "$WB_GUARD_S" -le "$WB_CEILING_S" ] || [ "$WB_GUARD_S" -le "$WB_UNIT_S" ]; then
+    log "REFUSING (exit 92): guard ${WB_GUARD_S}s is NOT above the ceiling ${WB_CEILING_S}s and"
+    log "  the unit ceiling ${WB_UNIT_S}s. NOTHING HAS BEEN ARMED OR STOPPED."
+    exit 92
+  fi
+  if [ -n "${WR_ARM_CEILING_S:-}" ]; then
+    case "$WR_ARM_CEILING_S" in ''|*[!0-9]*) _arm_ok=no ;; *) _arm_ok=yes ;; esac
+    if [ "$_arm_ok" = no ] || [ "$WB_GUARD_S" -le "$WR_ARM_CEILING_S" ]; then
+      log "REFUSING (exit 92): the guard ${WB_GUARD_S}s is NOT above the ceiling this run was"
+      log "  armed under (WR_ARM_CEILING_S=$WR_ARM_CEILING_S from arm_watcher.sh): the restore"
+      log "  could fire under the measurement it protects. NOTHING HAS BEEN ARMED OR STOPPED."
+      exit 92
+    fi
+    log "  guard ${WB_GUARD_S}s > arm_watcher's ceiling ${WR_ARM_CEILING_S}s (handed in) > gates ceiling ${WB_CEILING_S}s: asserted"
+  else
+    log "  guard ${WB_GUARD_S}s > unit ceiling ${WB_UNIT_S}s > gates ceiling ${WB_CEILING_S}s: asserted (no arm_watcher ceiling handed in: run directly, not by --ceiling window)"
+  fi
+  GUARD_MIN=$WB_GUARD_MIN
+
+fi
+
 #: ============================================ THE OUTAGE, CONDITIONAL (193/6)
 #: **THE TWO CASES ARE WRITTEN OUT SEPARATELY AND NEITHER FALLS THROUGH THE
 #: OTHER.** THE GUARD'S ROLE, stated because it is the easy thing to get wrong:
@@ -975,7 +1134,7 @@ OUTAGE_TAKEN=no
 #: off the GPU, and a FULL span on a box with no container has nothing to take
 #: away. Written as one `if` with the three outcomes as three branches, none
 #: falling through another.
-if [ "$MODE" = FULL ] && [ "$ENGINE_HERE" = yes ]; then
+if [ "$MODE" = FULL ] && [ "$ENGINE_HERE" = yes ] && [ "$WR_PHASE" = window ]; then
   #: ============== 251 AMENDMENT ITEM 3: THE BRANCH THAT STOPS IT DECLARES IT
   #:
   #: **`GRID_ARGS` WAS INITIALISED FROM THE OPERATOR'S ARGV AT `:150` AND NEVER
@@ -1098,6 +1257,26 @@ if [ "$MODE" = FULL ] && [ "$ENGINE_HERE" = yes ]; then
   fi
   #: SET HERE AND NOWHERE ELSE: after the stop, in the stop's own branch.
   OUTAGE_TAKEN=yes
+elif [ "$MODE" = FULL ] && [ "$WR_PHASE" = engine-free ]; then
+  #: 421: THE ENGINE-FREE PHASE, AND IT STOPS NOTHING ON ANY BOX.
+  log "######## NO TIER A OUTAGE -- the ENGINE-FREE phase of a FULL receipt (421)"
+  log "  lint, test, test-overlay, test-orders and test-clock with REPLAY_GATE=0 and the"
+  log "  engine LIVE. NOTHING IS ARMED OR STOPPED. The replay arms run in the window"
+  log "  phase, which refuses to open until this phase's receipt is green for this tree."
+  #: An outage declared on this phase is a contradiction the gates refuse at
+  #: exit 2; dropped here and the drop printed, as the LIGHT branch does.
+  _keep=(); _drop=(); _i=0
+  while [ "$_i" -lt ${#GRID_ARGS[@]} ]; do
+    if [ "${GRID_ARGS[$_i]}" = "--engine-outage" ]; then
+      _drop+=("${GRID_ARGS[$_i]}" "${GRID_ARGS[$((_i+1))]:-<no value>}"); _i=$((_i+2))
+    else
+      _keep+=("${GRID_ARGS[$_i]}"); _i=$((_i+1))
+    fi
+  done
+  if [ ${#_drop[@]} -gt 0 ]; then
+    GRID_ARGS=(${_keep[@]+"${_keep[@]}"})
+    log "  engine-free: dropped ${_drop[*]} from the forwarded arguments -- this phase takes no outage."
+  fi
 elif [ "$MODE" = FULL ]; then
   #: ===== 323: FULL, AND THERE IS NO ENGINE HERE. THE THIRD STATE, AND A WORD.
   #: **ONE LINE, carrying its own subject.** The receipt's own rule is that the
@@ -1166,7 +1345,8 @@ export PYTHONPATH
 #: **AND THE LABEL HAS THREE FACTS TO FOLLOW SINCE 323**, because "ENGINE UP"
 #: over a box that has no engine is the same clause-with-no-subject one layer
 #: up: nothing here is up, down, or measured.
-if [ "$OUTAGE_TAKEN" = yes ]; then log "######## four gates, engine down"
+if [ "$OUTAGE_TAKEN" = yes ]; then log "######## four gates, engine down (window phase: the replay arms alone)"
+elif [ "$MODE" = FULL ] && [ "$WR_PHASE" = engine-free ]; then log "######## four gates, ENGINE UP (the engine-free phase of a FULL receipt, 421)"
 elif [ "$MODE" = FULL ]; then log "######## four gates, NO ENGINE ON THIS BOX (FULL gates, engine step skipped -- $ENGINE_WHY)"
 else log "######## four gates, ENGINE UP (no outage taken -- $MODE receipt)"; fi
 #: **THE INSTRUMENT SITS DOWNSTREAM OF ITS SUBJECT** (CLAUDE.md): the "AS
@@ -1174,8 +1354,11 @@ else log "######## four gates, ENGINE UP (no outage taken -- $MODE receipt)"; fi
 #: wrapper's own declaration, so it is not a record of what the gates were
 #: called with. This one is, and it is printed on the statement immediately
 #: before the call so nothing can come between the reading and its subject.
-log "  four_gates.sh argv FINAL (what the gates are called with): ${GRID_ARGS[*]:-<none>} $OUT/gates"
-bash tools/four_gates.sh "${GRID_ARGS[@]}" "$OUT/gates" > "$OUT/four_gates.stdout" 2>&1
+#: 421: THE PHASE IS SPELLED BY THIS SCRIPT, on the FULL path only (a LIGHT
+#: receipt is one run and `four_gates.sh` refuses a phase under LIGHT).
+if [ "$MODE" = FULL ]; then GRID_ARGS=(--phase "$WR_PHASE" ${GRID_ARGS[@]+"${GRID_ARGS[@]}"}); fi
+log "  four_gates.sh argv FINAL (what the gates are called with): ${GRID_ARGS[*]:-<none>} $GATES_DIR"
+bash tools/four_gates.sh ${GRID_ARGS[@]+"${GRID_ARGS[@]}"} "$GATES_DIR" > "$GATES_STDOUT" 2>&1
 FRC=$?
 #: CAPTURED ON ITS OWN STATEMENT. It used to be read as `$?` INSIDE the `log`
 #: line, which printed it and kept it nowhere -- so a 97 was unreachable to any
@@ -1220,6 +1403,10 @@ if [ "$OUTAGE_TAKEN" = yes ]; then
   else
     log "GUARD LEFT ARMED on purpose: the engine is not confirmed up"
   fi
+elif [ "$MODE" = FULL ] && [ "$WR_PHASE" = engine-free ]; then
+  ERC=na
+  log "######## NO OUTAGE TO END (the engine-free phase stopped nothing; the guard is"
+  log "  neither armed, disarmed nor touched)"
 elif [ "$MODE" = FULL ]; then
   #: ===== 323: THE THIRD WORD, AND IT IS NOT 0 AND NOT A NUMBER AT ALL.
   #: `start_engine` is not called, so there is no rc to report and inventing a
@@ -1245,7 +1432,7 @@ else
 fi
 
 log "######## VERDICT"
-R="$OUT/gates/receipt.txt"
+R="$GATES_DIR/receipt.txt"
 if [ -f "$R" ]; then
   #: THE 800-BYTE FLOOR IS A GREEN-PATH CHECK. A census VOID stops after the
   #: first gate, so a void receipt is legitimately shorter; it is comfortably
@@ -1289,11 +1476,11 @@ if [ -f "$R" ]; then
     log "  verdict about another window. On four_gates rc=$FRC this is the reading to"
     log "  expect when that rc is 93: the output directory already held artefacts, the"
     log "  refusal wrote nothing, and the file that MADE it refuse is the one sitting"
-    log "  here. THIS run's record is $OUT/four_gates.stdout; the receipt above"
+    log "  here. THIS run's record is $GATES_STDOUT; the receipt above"
     log "  belongs to whoever wrote tree ${RTREE:-<none>}. ***"
   else
     grep -hE '^GATE |sum-of-exits|^TREE|^HEAD|dirty-lines|^VOID|^  CENSUS-PROC|^census (before|during|after) ' "$R" | sed 's/^/    /'
-    grep -hE '^(FAILED|ERROR) ' "$OUT/gates"/lint.log "$OUT/gates"/test.log "$OUT/gates"/test-orders.log 2>/dev/null | sort -u | head -6 | sed 's/^/    RED: /'
+    grep -hE '^(FAILED|ERROR) ' "$GATES_DIR"/lint.log "$GATES_DIR"/test.log "$GATES_DIR"/test-orders.log "$GATES_DIR"/test-replay.log 2>/dev/null | sort -u | head -6 | sed 's/^/    RED: /'
     #: **THE RECEIPT'S OWN MODE, READ BACK OUT OF THE ARTEFACT** -- not a
     #: restatement of `$MODE`. This script and `four_gates.sh` each ask the
     #: classifier once, and a tree that changed between the two calls can make
@@ -1350,7 +1537,10 @@ if [ "$OUTAGE_TAKEN" != yes ]; then
   log "  cost: NO OUTAGE TAKEN. The window is [stop, serve line]; this receipt has"
   log "  no stop and no serve line, so there is no window to cost. NOT ZERO -- not"
   log "  measured, because nothing was taken away."
-  if [ "$MODE" = FULL ]; then
+  if [ "$MODE" = FULL ] && [ "$WR_PHASE" = engine-free ]; then
+    log "  WHY NOT: this is the ENGINE-FREE phase of a FULL receipt (421); Tier A served"
+    log "  throughout. The window phase is costed when it runs."
+  elif [ "$MODE" = FULL ]; then
     log "  WHY NOT: the span classifies FULL and the engine is NOT ON THIS BOX"
     log "  ($ENGINE_WHY). Tier A did not serve here either -- there is no Tier A here"
     log "  to serve, which is a different sentence from \"Tier A served throughout\"."
@@ -1426,4 +1616,4 @@ fi
 #: print it, and it carries the mode and both exit codes. Should a future version
 #: ever branch on a unit's result, it must require `EXIT_CODE=exited` and never
 #: trust `result=success`.
-log "######## DONE (mode=$MODE four_gates=$FRC engine=$ERC)"
+log "######## DONE (mode=$MODE phase=$WR_PHASE guard=${WB_GUARD_S:-na}s ceiling=${WB_CEILING_S:-na}s four_gates=$FRC engine=$ERC)"

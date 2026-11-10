@@ -107,7 +107,10 @@
       },
       "LogConfig": {
         "Type": "json-file",
-        "Config": {}
+        "Config": {
+          "max-size": "100m",
+          "max-file": "5"
+        }
       },
       "CapAdd": [
         "SYS_NICE",
@@ -143,5 +146,14 @@
   "files": {
     "fixture": "receipts"
   },
-  "fixture_only": true
+  "fixture_only": true,
+  "regenerated": {
+    "note": "REGENERATED RECORD. Written by an explicit `check_live.py --regenerate`, which is the only path in this package that writes these files. The default run is read-only and compares; see record_gate.py. A record that says how it was made is still a record. `superseded_sha256` is the sha256 of the whole file this one replaced, bytes as they were on disk, so a reader holding a candidate predecessor can `sha256sum` it and match without consulting git; it is null only when there was no previous file.",
+    "by": "deploy/model-performance-d9d10/check_live.py --print-fixture-plan, handed to record_gate.gate(regenerate=True) ON gx10-2 FOR gx10-1 (421): the plan record reads nothing of the box, so it is the plan's text and not the box that it records; gx10-1's immutable-live-checks.json is box-specific and was NOT touched",
+    "run": "gx10-2-20261110T001216Z-pid1902174-for-gx10-1-from-the-plan-421",
+    "at": "2026-11-10T00:12:16Z",
+    "box": "gx10-2",
+    "replaced": "2 differing key(s): /payload/HostConfig/LogConfig/Config/max-size, /payload/HostConfig/LogConfig/Config/max-file",
+    "superseded_sha256": "15d7d27bf946ba12cf48c2b4b0c96385014d24aec869606a302022eb641fc434"
+  }
 }

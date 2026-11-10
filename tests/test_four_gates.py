@@ -1613,14 +1613,22 @@ def test_THE_CENSUS_CALL_SITS_INSIDE_THE_GATE_LOOP():
     #: still be read in this file.
     assert re.match(r"\s*for g in \$GATES; do\s*$", for_ln), for_ln
     assigns = [ln.strip() for _n, ln in rows if re.match(r'\s*GATES=', ln.strip())]
-    assert len(assigns) == 2, (
-        "expected exactly two GATES assignments, the FULL list and the LIGHT "
-        f"narrowing: {assigns}")
-    #: EVERY mode's list starts `lint test` -- pinned at the first two names and
+    #: THREE SINCE 421: the FULL list, the LIGHT narrowing, and the WINDOW
+    #: phase's list, which is the replay arms alone and nothing else -- the one
+    #: list that must NOT start `lint test`, because those run with the engine
+    #: live in the engine-free phase.
+    assert len(assigns) == 3, (
+        "expected exactly three GATES assignments, the FULL list, the LIGHT "
+        f"narrowing and the 421 window list: {assigns}")
+    window = [a for a in assigns if a == 'GATES="test-replay"']
+    assert len(window) == 1, assigns
+    #: EVERY whole-run list starts `lint test` -- pinned at the first two names and
     #: not the whole list, for the reason the docstring gives: 160 added
     #: `test-overlay` to this loop and a pin on the full list would have redded
     #: that landing for no reason.
     for a in assigns:
+        if a in window:
+            continue
         got = re.search(r'GATES="([^"]+)"', a)
         assert got, a
         assert got.group(1).split()[:2] == ["lint", "test"], a
@@ -2197,7 +2205,15 @@ def test_THE_MID_GATE_SAMPLER_BRACKETS_THE_GATE_AND_CANNOT_BE_SWITCHED_OFF():
     #: checked, not just the one the default mode happens to use.
     assigns = [ln.strip() for _n, ln in rows if re.match(r'\s*GATES=', ln.strip())]
     assert assigns, "no GATES assignment: the gate list cannot be read"
+    #: 421: THE WINDOW LIST IS THE ONE EXCEPTION, AND IT SAYS SO IN ITS RECEIPT.
+    #: It has no `test` gate by design (the engine-free phase ran it), so the
+    #: control is that phase's receipt and the window receipt carries a line
+    #: saying the sampler did not run -- never silence.
+    assert any("midgate: NOT SAMPLED in the window phase" in ln for _n, ln in rows), (
+        "the window phase runs no sampled gate and its receipt no longer says so")
     for a in assigns:
+        if a == 'GATES="test-replay"':
+            continue
         got = re.search(r'GATES="([^"]+)"', a)
         assert got, a
         assert sampled in got.group(1).split(), (
@@ -5646,3 +5662,96 @@ def test_323_WITH_NO_DOCKER_AT_ALL_THE_READING_SAYS_SO_AND_IS_NOT_AN_ABSENT_CONT
     assert "engine: ABSENT" in flat, flat
     assert "no docker on this box" in flat, flat
     assert "no such container" not in flat.lower(), flat
+
+
+# ================== 421: A FULL RECEIPT IN TWO PHASES, AROUND THE ENGINE STOP
+#
+# 414's receipt on gx10-1 (2026-11-09) held lint, test, test-orders and test-clock
+# -- about 107 minutes -- inside the engine-down window for the sake of two replay
+# invocations of about 80 s each. `--phase engine-free` runs the four with the
+# replay invocations omitted (REPLAY_GATE=0) and declares no outage; `--phase
+# window` runs `make test-replay` alone. Each arm below is seen to fail on
+# origin/main 9f78818b, where `--phase` is an unknown flag (exit 2).
+
+
+def test_421_THE_ENGINE_FREE_PHASE_OMITS_ONLY_THE_REPLAY_INVOCATIONS(tmp_path):
+    env, log = _argv_env(tmp_path, mode="FULL")
+    got, out = _receipt(tmp_path, "--phase", "engine-free", env=env, name="ef")
+    assert got.returncode == 0, got.stdout + got.stderr
+    lines = log.read_text().splitlines()
+    assert [ln.split()[0] for ln in lines] == \
+        ["lint", "test", "test-overlay", "test-orders", "test-clock"], lines
+    assert "test REPLAY_GATE=0" in lines and "test-orders REPLAY_GATE=0" in lines, lines
+    text = (out / "receipt.txt").read_text()
+    assert "\nphase: engine-free" in text, text
+    assert "replay-set IN THE WINDOW PHASE" in text, text
+    assert "test-replay" not in [ln.split()[0] for ln in lines], lines
+
+
+def test_421_THE_WINDOW_PHASE_RUNS_THE_REPLAY_ARMS_ALONE(tmp_path):
+    env, log = _argv_env(tmp_path, mode="FULL")
+    got, out = _receipt(tmp_path, "--phase", "window", env=env, name="win")
+    assert got.returncode == 0, got.stdout + got.stderr
+    lines = log.read_text().splitlines()
+    assert lines == ["test-replay"], lines
+    text = (out / "receipt.txt").read_text()
+    assert "\nphase: window" in text, text
+    assert re.search(r"^GATE test-replay exit 0 ", text, re.M), text
+    assert "midgate: NOT SAMPLED in the window phase" in text, text
+    assert re.search(r"^RECEIPT end .* sum-of-exits 0 over 1 gates: test-replay 0$",
+                     text, re.M), text
+
+
+def test_421_NO_PHASE_IS_THE_FIVE_GATES_IN_ONE_RUN_WITH_NO_PHASE_LINE(tmp_path):
+    """The pre-421 shape is kept for a direct call (gx10-2's own FULL receipts),
+    and its ABSENT phase line is how `window_budget.py` knows to read the replay
+    invocations out of its test.log and test-orders.log."""
+    env, log = _argv_env(tmp_path, mode="FULL")
+    got, out = _receipt(tmp_path, env=env, name="whole")
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert "\nphase:" not in (out / "receipt.txt").read_text()
+
+
+def test_421_A_PHASE_UNDER_LIGHT_IS_REFUSED_BEFORE_ANY_GATE(tmp_path):
+    env, log = _argv_env(tmp_path, mode="LIGHT")
+    got, out = _receipt(tmp_path, "--phase", "window", env=env, name="lp")
+    assert got.returncode == 2, got.stdout + got.stderr
+    assert "this span classifies LIGHT" in got.stdout
+    assert not log.exists(), "a gate ran under a refused phase"
+
+
+def test_421_THE_ENGINE_FREE_PHASE_REFUSES_A_DECLARED_OUTAGE(tmp_path):
+    #: `_stub_make` by name: an `--engine-outage` site plants its own container
+    #: (`test_EVERY_OUTAGE_SITE_IN_THIS_FILE_PLANTS_ITS_OWN_CONTAINER`).
+    log = tmp_path / "make-argv-efo"
+    env = {**_stub_make(tmp_path, mode="FULL"), "MAKE_ARGV": str(log)}
+    got, out = _receipt(tmp_path, "--window-minutes", "70", "--engine-outage", "tier-a",
+                        "--phase", "engine-free", env=env, name="efo")
+    assert got.returncode == 2, got.stdout + got.stderr
+    assert "declared on the ENGINE-FREE phase" in got.stdout
+    assert not log.exists()
+
+
+def test_421_AN_UNKNOWN_PHASE_IS_A_USAGE_REFUSAL(tmp_path):
+    env, log = _argv_env(tmp_path, mode="FULL")
+    got, _ = _receipt(tmp_path, "--phase", "all", env=env, name="bad")
+    assert got.returncode == 2 and "usage: --phase engine-free|window" in got.stdout
+    assert not log.exists()
+
+
+def test_421_THE_MAKEFILE_HAS_THE_WINDOW_TARGET_AND_THE_ORDERS_KNOB():
+    """`make -n`, so the recipes are the Makefile's own text expanded, not a
+    re-spelling: `test-replay` is two `-m replay` invocations and nothing else,
+    and `test-orders REPLAY_GATE=0` omits its trailing replay invocation."""
+    mk = pathlib.Path(__file__).resolve().parents[1] / "Makefile"
+    rep = subprocess.run(["make", "-n", "-f", str(mk), "test-replay", "UV=uv"],
+                         capture_output=True, text=True)
+    assert rep.returncode == 0, rep.stderr
+    assert rep.stdout.count("uv run pytest -q -rs -m replay") == 2, rep.stdout
+    assert "not replay" not in rep.stdout
+    orders = subprocess.run(["make", "-n", "-f", str(mk), "test-orders", "UV=uv",
+                             "PY=python3", "REPLAY_GATE=0"],
+                            capture_output=True, text=True)
+    assert orders.returncode == 0, orders.stderr
+    #: the recipe is one shell `if`; under REPLAY_GATE=0 its condition is false
+    assert 'if [ "0" = 1 ]' in orders.stdout, orders.stdout
