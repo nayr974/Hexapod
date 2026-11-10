@@ -1192,6 +1192,8 @@ LANDED (2026-11-10 18:48Z) 417: af69fde5 (tree 3b551748; LIGHT), published 18:43
 fallback body now goes first, byte-identical, calibration unchanged. A render with no user turn is
 refused with one WARNING.
 Next: 422.
+422's brief was missing on origin (gx10-2, 18:5xZ); written now; gx10-2 builds 423 meanwhile.
+Next: 423, then 422.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1629,7 +1631,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-1. 422 (BUILDING): the episodic day and the becoming comprehension corpus take the robot's day
+1. 422 (brief written 2026-11-10 18:49Z; gx10-2 builds 423 meanwhile, then 422): the episodic day and the becoming comprehension corpus take the robot's day
    (420's finding: the note now selects 04:00-04:00 but episodic and the corpus still use the
    calendar day, so a 00:30 moment is in one day's note and another day's episode).
 10. 423, after 422 (small): one fixed spoken line when Tier A is unreachable (decision 156).
