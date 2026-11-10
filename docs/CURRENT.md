@@ -1218,6 +1218,14 @@ four_gates' CODE-TREE line; the window matches on it, so a docs push no longer r
 released its own engine-free done ref (proven on this receipt). Finding: push_take.py's ls_remote
 ignores git's exit, so an unreachable origin reads as no refs (a later small brief).
 Next: 428 -> 426 -> 427 -> 418 again -> 429 -> 430 -> 431.
+LANDED (2026-11-10 23:47Z) 428: d299e6aa (tree 7f43aad9; LIGHT), published 23:42:07Z and again 23:42:16Z (the
+first restart went out without the knob: tools/brain_env_set.py has no exec bit on gx10-1, re-run
+via python3; two restarts on one landing, a fact); boot clean, seal unchanged, warm 17. The child
+has BRAIN_VOICE_CLIP_DIR=/home/ryan/voice-clips; /health.gateway.clip_ring enabled 200/500 MB,
+0 files yet. Findings: no turn-start field, so a clip's name is the take time minus its length;
+a no-speech capture writes clip_path=None though its file is kept. 418 moves after 431 so the
+ring has a day of clips first; 427 also sets the exec bit on brain_env_set.py in git.
+Next: 426 -> 427 -> 429 -> 430 -> 431 -> 418 again.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1634,7 +1642,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 428 (the clip ring; BUILDING) -> 426 -> 427 -> 417 (the boot renders no empty conversation) -> 422 (episodic and the corpus take the robot's day) -> 423 (a fixed line when the engine is down) -> 425 (no re-phase on a docs-only commit) -> 426 (engine_verification after a docker start) -> 427 (no bare engine name in the brain; the env example repinned) -> 428 (the clip ring) -> 418 again (the R2T2 screen on real clips) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 426 (engine_verification after a docker start; BUILDING) -> 427 (no bare engine name in the brain; the env example repinned) -> 429 (an inner-life row has its own source) -> 430 (the camera's duration is derived) -> 431 (the people roster takes the robot's day) -> 418 again (the R2T2 screen on a day of real clips, once the ring holds them) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1655,14 +1663,12 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-12. 426, after 428 (small; brief written 2026-11-10 20:29Z): /health.engine_verification re-verifies after an engine docker start,
+1. 426 (BUILDING): /health.engine_verification re-verifies after an engine docker start,
    not only at the brain's boot (424's finding: it described the previous start until a restart).
 13. 427, after 426 (small; brief written 2026-11-10 20:29Z): the brain's engine name has no bare fallback (brain/app.py:1506 falls
    back to qwen38-flash when the pin is unset); deploy/brain.env.example repinned from gemma4-a4b
    to the live Qwen, its three citations of the old tools.md path repointed (401's finding), and
    test_395's assertion of that line retired (399's two findings).
-1. 428 (BUILDING; gateway): the last N voice clips are spooled to a ring on gx10-2
-   (decision 161 (a)); then 418 re-runs on a day of them.
 15. 429, after 428 (small, brain): inner-life rows on reachy-iv render as `user:` lines (398's
    finding: they need their own turns.source and a table-rebuild migration); brief written.
 16. 430, after 429 (small, brain): the camera tool's description reaches the model with the
@@ -1671,6 +1677,8 @@ RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In 
 17. 431, after 430 (small, mind): people.seen_on and seen_live_on (people.py) still select by the
    calendar day, so a person seen only at 00:30 can drop out of that day's episode or corpus
    (422's finding); brief written.
+18. 418 again, after 431: the R2T2 screen on a day of real clips from 428's ring (0 files at
+   23:42Z 11-10; it runs once the ring holds a day of his turns, read from /health.gateway.clip_ring).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
 3. if Ryan says the opening word's shade reads wrong, the name opening the conversation
