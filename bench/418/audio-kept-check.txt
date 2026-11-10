@@ -1,0 +1,30 @@
+# 418 THE SET: is his turn audio kept anywhere? Read 2026-11-10T13:15Z (gx10-2 date -u).
+# gx10-1 live tree HEAD 0574e500 (ssh ryan@192.168.88.1 'cd ~/Repos/Hexapod && git rev-parse --short HEAD'),
+# equal to this worktree's base.
+
+## 1. The gateway's clip is memory-only
+$ grep -n -E '_second_pass_audio|UtteranceBuffer\(' brain/src/brain/gateway_voice/*.py
+session.py:662   self._second_pass_audio = second_pass.UtteranceBuffer()
+session.py:1477  self._second_pass_audio.add(data)
+session.py:3500  pcm = self._second_pass_audio.take()     # joins chunks, empties the buffer
+  -> pcm goes only into the multipart POST (second_pass._wav -> "utterance.wav" part) to :18804
+$ ssh ryan@192.168.88.1 'cd ~/Repos/Hexapod && grep -rn -E "wave\.open|\.wav\"" brain/src/brain/gateway_voice/ | grep -v utterance.wav | wc -l'
+0   (live tree: no wav writer in the gateway)
+stt-second-pass.service --access-log logs request line only, "NO BODY, so no audio" (unit header)
+results 297 sec 4.2: "No audio is stored."
+
+## 2. The live store has no audio column
+$ ssh ryan@192.168.88.1 'python3 -' <<< (sqlite mode=ro URI; pragma table_info per table; columns matching audio|wav|pcm|clip|blob|sample)
+(no table printed; 'embeddings' unreadable without vec0, a vector table)
+
+## 3. No audio files on either box outside bench/ and the TTS reference
+$ ssh ryan@192.168.88.1 'bash -s'  find ~ -xdev \( -name "*.wav" -o -name "*.pcm" -o -name "*.flac" -o -name "*.opus" -o -name "*.raw" \) -newermt 2026-10-01 | grep -v -E '/(bench-archive|\.cache)/|/bench/'
+only */deploy/tts-qwen3-vc/voice.wav (the TTS reference clip) in checkouts/worktrees
+gx10-2 same find, also excluding /deploy/tts-qwen3-vc/: no files
+$ ls ~/.local/share/hexapod/   (gx10-1)
+hexapod.db hexapod.db-shm hexapod.db-wal memory views
+
+## Live units, gx10-2, read in this task (none touched)
+$ systemctl --user is-active stt-nemo-speech stt-second-pass tts-qwen3-vc tier-b-qwen36-a3b tier-b-qwen36-a3b-watchdog
+active active active active active
+MemFree 9449728 kB, MemAvailable 40811784 kB (no drop_caches; no load was made)
