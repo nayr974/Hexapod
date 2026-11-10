@@ -1,7 +1,7 @@
 """web: `web_fetch` and `web_search`, with the caps re-derived.
 
-Task 12 Part C.4 and `docs/rules/tools.md` section 7 and T8. The port note is
-"carry, both" with three re-derivations, and each has a test here: the search
+Task 12 Part C.4 and `docs/rules/archive/tools-rrrobot-2026-09-06.md` section 7 and T8. The port
+note is "carry, both" with three re-derivations, and each has a test here: the search
 timeout that RRRobot does not have, the caps (12,000 -> 4,000 characters,
 3 MB -> 2 MB), and the stale `web_search` description. The content-type
 refusal is new rather than re-derived and is tested as such.
@@ -66,8 +66,8 @@ async def test_both_tools_are_read_only_and_in_the_web_family():
 
 
 async def test_the_stale_web_search_description_is_gone():
-    """`docs/rules/tools.md` T8: it said "unavailable ... until a provider is
-    configured" long after ddgs was wired. A stale description is a lie."""
+    """`docs/rules/archive/tools-rrrobot-2026-09-06.md` T8: it said "unavailable ... until a
+    provider is configured" long after ddgs was wired. A stale description is a lie."""
     description = built(ok(b""))["web_search"].description
     assert "unavailable" not in description.lower()
     assert "until a provider is configured" not in description
@@ -222,7 +222,7 @@ async def test_the_byte_cap_stops_the_stream():
 
 
 async def test_the_caps_are_smaller_than_rrrobots():
-    """The re-derivation `docs/rules/tools.md` section 7 asks for."""
+    """The re-derivation `docs/rules/archive/tools-rrrobot-2026-09-06.md` section 7 asks for."""
     cfg = config()
     assert cfg.web_max_text < 12_000
     assert cfg.web_max_bytes < 3_000_000
@@ -286,7 +286,8 @@ async def test_a_search_returns_the_carried_line_format():
 
 
 async def test_the_search_timeout_is_a_knob_and_reaches_ddgs():
-    """`docs/rules/tools.md` T3: RRRobot's `web_search` has no timeout."""
+    """`docs/rules/archive/tools-rrrobot-2026-09-06.md` T3: RRRobot's `web_search` has no
+    timeout."""
     seen = {}
 
     def searcher(query, *, max_results, timeout_s):

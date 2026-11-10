@@ -1,7 +1,7 @@
 """web: `web_search` and `web_fetch`. No key, both read-only.
 
-Task 12 Part C.4 and `docs/rules/tools.md` section 7 (port note: **carry**,
-both, with the caps re-derived).
+Task 12 Part C.4 and `docs/rules/archive/tools-rrrobot-2026-09-06.md` section 7 (port note:
+**carry**, both, with the caps re-derived).
 
 **The key question, settled.** Part A: "Task 12 Part C.4 asks whether `web.py`
 needs a key: **it does not**. `ddgs` is a declared dependency ... and neither
@@ -15,9 +15,9 @@ camera is.
 
 Three things Part A asks to re-derive, and what each became:
 
-1. **A timeout for `web_search`.** RRRobot has none (`docs/rules/tools.md`
-   T3): "a hung DuckDuckGo call is bounded only by the run watchdog". Two
-   bounds here -- `ddgs.DDGS(timeout=...)` inside, from
+1. **A timeout for `web_search`.** RRRobot has none
+   (`docs/rules/archive/tools-rrrobot-2026-09-06.md` T3): "a hung DuckDuckGo call
+   is bounded only by the run watchdog". Two bounds here -- `ddgs.DDGS(timeout=...)` inside, from
    `BRAIN_WEB_SEARCH_TIMEOUT_S`, and the `Tool.timeout_s` outside, a little
    larger so a merely-slow search returns ddgs's own message rather than the
    registry's.
@@ -30,8 +30,9 @@ Three things Part A asks to re-derive, and what each became:
    in-process daemon").
 3. **`web_search`'s description.** RRRobot's still says the tool is
    "unavailable on local/OpenRouter backends until a provider is configured",
-   which stopped being true when `d974a34` wired `ddgs` -- `docs/rules/tools.md`
-   T8, "a stale description is a lie to the model". Rewritten below.
+   which stopped being true when `d974a34` wired `ddgs` --
+   `docs/rules/archive/tools-rrrobot-2026-09-06.md` T8, "a stale description is a lie to the model".
+   Rewritten below.
 
 One thing that is new rather than re-derived: **a content-type check**.
 RRRobot fetches anything and runs two regexes over it, so a PDF or a JPEG
@@ -119,7 +120,7 @@ FETCH_PARAMETERS: Mapping[str, Any] = {
     "additionalProperties": False,
 }
 
-#: `docs/rules/tools.md` T8: the honest description of a tool that works.
+#: `docs/rules/archive/tools-rrrobot-2026-09-06.md` T8: the honest description of a tool that works.
 SEARCH_DESCRIPTION = (
     "Search the web and get back the top results, each a title, a short "
     "summary and a link. Use it for anything current, anything you cannot "

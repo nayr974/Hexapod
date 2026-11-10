@@ -41,7 +41,8 @@ Layout:
 
 The loop that consumes these lives in `brain.turn.engine` -- the plan makes it
 engine-driven (`REWRITE-PLAN.md:431-432`) and there is exactly one of it, which
-is the first discrepancy `docs/rules/tools.md` records against RRRobot (T1).
+is the first discrepancy `docs/rules/archive/tools-rrrobot-2026-09-06.md` records
+against RRRobot (T1).
 """
 
 from __future__ import annotations

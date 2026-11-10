@@ -314,8 +314,8 @@ class Run:
     #: function definitions, rendered ONCE from the registry at the start of
     #: the turn and `None` for a turn that offered no tools (a family that is
     #: withdrawn mid-turn does not change what this turn was offered, which is
-    #: why a withdrawn tool has to be answerable -- `docs/rules/tools.md` T9).
-    #: `pending_tool_calls` is the calls the request now streaming has asked
+    #: why a withdrawn tool has to be answerable -- `docs/rules/archive/tools-rrrobot-2026-09-06.md`
+    #: T9). `pending_tool_calls` is the calls the request now streaming has asked
     #: for, drained by the loop at the end of each request; `tool_messages` is
     #: the assistant-with-`tool_calls` and `tool` messages appended so far, in
     #: order, and rides every later request of the turn.

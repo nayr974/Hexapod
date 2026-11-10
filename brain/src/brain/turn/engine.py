@@ -312,8 +312,8 @@ DEFAULT_THINKING_BUDGET = 21
 #: function calling). Eight iterations max. Tool errors are results, never
 #: exceptions." RRRobot carries the same number as two independent literals
 #: (`engine.py:43` and `cortex_resident.py:25`), neither derived and neither
-#: followed by the plan's final tools-free turn -- `docs/rules/tools.md` T2.
-#: One constant, one loop, and the cap ends in that final turn here.
+#: followed by the plan's final tools-free turn -- `docs/rules/archive/tools-rrrobot-2026-09-06.md`
+#: T2. One constant, one loop, and the cap ends in that final turn here.
 MAX_TOOL_ITERATIONS = 8
 
 #: What the model is told when its own tool call arrived truncated (task 12
@@ -2711,8 +2711,8 @@ class RunEngine:
         the registry, before the first request (`_tool_specs`); RRRobot
         re-computed them per stream in one loop and cached them at build in the
         other, and neither is right for a family that comes and goes with an
-        integration's probe (`docs/rules/tools.md` section 2, last row but
-        one). Then, per pass:
+        integration's probe (`docs/rules/archive/tools-rrrobot-2026-09-06.md` section 2, last row
+        but one). Then, per pass:
 
         1. one request (`_stream_once`, which is the whole of the pre-tool
            engine: continuous, paced, or the first-clause hold);
@@ -2729,7 +2729,7 @@ class RunEngine:
         **The cap, and what RRRobot never did.** `max_tool_iterations` (8)
         bounds step 4. When it is reached the loop does NOT simply stop with
         whatever was spoken -- which is what both of RRRobot's loops do
-        (`docs/rules/tools.md` T2, `engine.py:1232-1235`,
+        (`docs/rules/archive/tools-rrrobot-2026-09-06.md` T2, `engine.py:1232-1235`,
         `cortex_resident.py:188`) -- it issues one more request with **no
         `tools` field at all**, so the model has to answer with what it has.
         `final_no_tools` on the ledger row says that happened.
@@ -2738,7 +2738,8 @@ class RunEngine:
         withdrawn mid-turn comes back as a result string and the loop
         continues; a *provider* error ends the turn, because a dead engine is
         a run failure and not something the model can narrate
-        (`docs/rules/tools.md` section 2, "Provider errors are not results").
+        (`docs/rules/archive/tools-rrrobot-2026-09-06.md` section 2, "Provider errors are not
+        results").
 
         **Interaction with the paced and hold modes**, which is this slice's
         own decision and is recorded in `docs/results/12-brain-slice-3.md`:
@@ -4959,8 +4960,8 @@ class RunEngine:
         **Which tools get one is the registry's answer, not this method's**
         (task 12, closing addition 3): `Tool.announced` is
         `expected_s > SLOW_TOOL_S` -- one second, the number
-        `docs/rules/tools.md` line 79 and `prompts/TOOLS.md` both carry -- and
-        `Tool.spoken_placeholder` is the tool's own line or the neutral
+        `docs/rules/archive/tools-rrrobot-2026-09-06.md` line 85 and `prompts/TOOLS.md` both carry
+        -- and `Tool.spoken_placeholder` is the tool's own line or the neutral
         backstop. Today that is `camera`, `deep_think`, `web_fetch` and
         `web_search`, and not the three memory writes, which is the rules'
         own list on both sides. An integration family that declares itself
@@ -5019,8 +5020,8 @@ class RunEngine:
         `docs/contracts/store.md`'s columns exactly, and three of them are new
         against RRRobot, which stored `run_id, session_id, name, args,
         created_at` with `args` the 80-character console preview and no result,
-        duration or error at all (`docs/rules/tools.md` T4). The row is written
-        AFTER the call, because the result and the milliseconds are two of the
+        duration or error at all (`docs/rules/archive/tools-rrrobot-2026-09-06.md` T4). The row is
+        written AFTER the call, because the result and the milliseconds are two of the
         six columns; what RRRobot got from writing it first -- the audit trail
         that says the robot really did act -- is the `tool_call` frame, which
         still goes to the body before execution.

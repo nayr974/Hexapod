@@ -1,7 +1,7 @@
 """The integration shape: probe, backoff, family, status row, Self line.
 
 Task 12 Part D. `REWRITE-PLAN.md:494-498` is the specification and
-`docs/rules/tools.md` T9 is the failure it exists to prevent:
+`docs/rules/archive/tools-rrrobot-2026-09-06.md` T9 is the failure it exists to prevent:
 
 > RRRobot has no withdraw path: `ToolRegistry` only adds, and unreachability
 > shows up per call as `{"ok": false, "error": "unavailable: …"}` after the
@@ -221,8 +221,8 @@ async def test_the_family_is_registered_on_the_first_success(store):
 
 async def test_the_family_is_withdrawn_on_the_first_failure(store):
     """`REWRITE-PLAN.md:494-496`, "registered only while reachable", and
-    `docs/rules/tools.md` T9: the withdraw is safe mid-turn, so it happens on
-    the failure and not at the end of some turn."""
+    `docs/rules/archive/tools-rrrobot-2026-09-06.md` T9: the withdraw is safe mid-turn, so it
+    happens on the failure and not at the end of some turn."""
     registry = ToolRegistry()
     probe = Flapping(ok=True)
     runner = runner_for(probe, store=store, registry=registry)
@@ -429,7 +429,7 @@ async def test_the_sanitizer_runs_on_the_way_into_the_store(store):
 
 
 async def test_home_assistant_without_credentials_never_registers_a_family(store):
-    """Task 12 Part D.1 and `docs/rules/tools.md` section 9:
+    """Task 12 Part D.1 and `docs/rules/archive/tools-rrrobot-2026-09-06.md` section 9:
     `~/.config/hexapod/integrations.env` does not exist on gx10-1, so this is
     the path the box takes. The brief names it a tested path, not a gap."""
     registry = ToolRegistry()
@@ -461,8 +461,8 @@ async def test_roon_without_a_core_address_is_the_same_path(store):
 async def test_briefing_with_no_sources_is_an_absence_and_not_an_error(store):
     """The brief: "none configured → 'no sources configured', **not an
     error**". So `last_error` stays null and only `detail` says so -- the
-    2026-06-21 lesson (`docs/rules/tools.md` section 6): a failure that is
-    really an absence should read as an absence."""
+    2026-06-21 lesson (`docs/rules/archive/tools-rrrobot-2026-09-06.md` section 6): a failure that
+    is really an absence should read as an absence."""
     runner = IntegrationRunner(
         briefing_module.build(env()), registry=ToolRegistry(), store=store
     )
@@ -474,8 +474,8 @@ async def test_briefing_with_no_sources_is_an_absence_and_not_an_error(store):
 
 
 async def test_the_credentials_file_is_not_on_this_box_and_that_is_not_fatal():
-    """`stat` only, never a read. `docs/rules/tools.md` section 9 recorded the
-    same fact with the same method."""
+    """`stat` only, never a read. `docs/rules/archive/tools-rrrobot-2026-09-06.md` section 9
+    recorded the same fact with the same method."""
     loaded = load_integration_env("/nonexistent/integrations.env", environ={})
     assert loaded.exists is False
     assert "HA_URL" not in loaded

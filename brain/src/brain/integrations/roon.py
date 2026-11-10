@@ -3,8 +3,8 @@
 Task 12 Part D.2: "probe against a Roon core address knob (`ROON_CORE` in
 integrations.env, absent → same stub path); family stubbed to `roon_status`
 only." The transport control family is its own slice, and
-`docs/rules/tools.md` section 6 says why the wrapper it replaces cannot come
-across: RRRobot's `roon` tool is `bash {ws}/skills/roon/scripts/roon.sh <args>`
+`docs/rules/archive/tools-rrrobot-2026-09-06.md` section 6 says why the wrapper it replaces cannot
+come across: RRRobot's `roon` tool is `bash {ws}/skills/roon/scripts/roon.sh <args>`
 with a free-form argv (`wrappers.py:102-103`), which is exactly the shape T6
 removes.
 
@@ -158,7 +158,7 @@ NOW_TIMEOUT_S = 30.0
 
 #: Why the stub reader answers nothing. The same sentence `roon_status` prints,
 #: for the same reason: an absence stated plainly beats a clean failure
-#: (`docs/rules/tools.md` s6, commit `0171643`).
+#: (`docs/rules/archive/tools-rrrobot-2026-09-06.md` s6, commit `0171643`).
 NOT_BUILT = "transport control is not built yet"
 
 

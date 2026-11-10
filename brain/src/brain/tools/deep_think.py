@@ -2,8 +2,8 @@
 
 Task 12 Part C.2, `REWRITE-PLAN.md:473-474` ("`deep_think` becomes a Tier A
 call with thinking enabled and a larger budget, behind the same spoken
-placeholder"), `docs/rules/tools.md` section 4 (port note: **re-derive**), and
-the **6.1 additions of 2026-09-06**, whose decision is quoted whole in
+placeholder"), `docs/rules/archive/tools-rrrobot-2026-09-06.md` section 4 (port note:
+**re-derive**), and the **6.1 additions of 2026-09-06**, whose decision is quoted whole in
 `config.py` above `DEFAULT_DEEP_THINK_WALL_S`.
 
 What carries from RRRobot's `deep_think.py`:

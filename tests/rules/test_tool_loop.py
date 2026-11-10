@@ -4,8 +4,8 @@ Task 12 Part B: "Tests: table-driven over the loop rules with a stub gateway
 that scripts tool calls, including the eight-iteration cap, a timing-out tool,
 and a tool that raises."
 
-The rules each test holds are `docs/rules/tools.md` sections 1 and 2 and the
-discrepancies T2 (the cap has no final tools-free turn in RRRobot), T3 (there
+The rules each test holds are `docs/rules/archive/tools-rrrobot-2026-09-06.md` sections 1 and 2 and
+the discrepancies T2 (the cap has no final tools-free turn in RRRobot), T3 (there
 is no per-tool timeout at all), T4 (the `tool_calls` row has no result,
 duration or error) and T9 (there is no withdraw path), plus
 `REWRITE-PLAN.md:431-432` and `docs/contracts/store.md`'s `tool_calls` and
@@ -777,7 +777,8 @@ async def test_the_tool_call_frame_precedes_the_post_tool_deltas(store, clock):
 
 
 async def test_a_provider_error_is_not_a_tool_result(store, clock):
-    """`docs/rules/tools.md` section 2: a dead engine is a run failure."""
+    """`docs/rules/archive/tools-rrrobot-2026-09-06.md` section 2: a dead engine is a run
+    failure."""
     gateway = ScriptedGateway([], error=TierUnavailable("tier a is down", tier="a"))
     engine, sink = make_engine(store, gateway, clock, echo_registry())
     await run_turn(engine)
@@ -1040,7 +1041,7 @@ async def test_expected_s_over_one_second_is_what_earns_a_placeholder(store, clo
     to write a line: a slow tool that declares none gets `DEFAULT_PLACEHOLDER`
     rather than silence, and a tool under the threshold gets nothing whatever
     it declares. `SLOW_TOOL_S` is 1.0 because that is the number
-    `docs/rules/tools.md` line 79 carries from
+    `docs/rules/archive/tools-rrrobot-2026-09-06.md` line 85 carries from
     `workspace-engines/AGENTS.md:162` -- "Before any tool call that may take
     more than ~1s ... always emit one short line of visible text first".
     """

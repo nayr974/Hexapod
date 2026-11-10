@@ -1,6 +1,6 @@
 """camera: one frame on demand, downscaled, described by Tier B.
 
-Task 12 Part C.1 and `docs/rules/tools.md` section 3 (port note:
+Task 12 Part C.1 and `docs/rules/archive/tools-rrrobot-2026-09-06.md` section 3 (port note:
 **re-derive**). RRRobot's `camera.py` is a 4 s HTTP GET of the Reachy's debug
 API that returns up to 4 MB of base64 JPEG in the tool result, which the
 caller then re-injects as a follow-up user image message
@@ -28,7 +28,7 @@ body, and the registry's own catch-all is the second line of defence, not the
 first. Also carried: the 4 s fetch timeout, the 4 MB frame cap, the three
 guards (non-200, empty body, too large), and the bearer that is sent even
 though the endpoint ignores it ("so it keeps working once the robot adds
-auth", `docs/rules/tools.md` section 3).
+auth", `docs/rules/archive/tools-rrrobot-2026-09-06.md` section 3).
 
 **Frames on demand only.** Nothing here polls, and nothing here is called by
 the scheduler. `DESIGN-SUMMARY.md` 8.
@@ -361,7 +361,7 @@ PLACEHOLDER = "Let me take a look."
 #: The model-facing description. RRRobot's (`camera.py:59-60`) promised "a
 #: base64 JPEG so you can see what is in front of Reachy right now", which is
 #: no longer true of the result, and a description that lies to the model is
-#: the same bug `docs/rules/tools.md` T8 records against `web_search`.
+#: the same bug `docs/rules/archive/tools-rrrobot-2026-09-06.md` T8 records against `web_search`.
 #:
 #: **Rewritten by task 12's closing addition 2**, to the decision's own two
 #: conditions and its one prohibition:
@@ -390,8 +390,8 @@ PLACEHOLDER = "Let me take a look."
 #: `tests/rules/test_prompt_examples.py` guards it. The guard scans only
 #: `prompts/*.md`, so it cannot reach this file or the tool spec below.
 #: **TASK 88 B.1 added the two sentences about what comes back and how long it
-#: takes.** `docs/rules/tools.md` T8's rule is that a description which no
-#: longer matches the result is a lie to the model, and B.1 changed the result:
+#: takes.** `docs/rules/archive/tools-rrrobot-2026-09-06.md` T8's rule is that a description which
+#: no longer matches the result is a lie to the model, and B.1 changed the result:
 #: the tool used to return two or three sentences and now returns a thorough
 #: paragraph description, with the `question` answered first when one is given.
 #: A model told "a description" and handed six times as much text will pad its

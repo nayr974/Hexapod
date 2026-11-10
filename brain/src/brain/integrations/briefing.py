@@ -19,7 +19,7 @@ freezes is the shape -- a job that asks the status row before it asks the
 network, and records the skip as a fact rather than failing.
 
 **Why "no sources configured" is not an error.** The brief says so, and the
-reason is `docs/rules/tools.md` section 6's record of commit `0171643`
+reason is `docs/rules/archive/tools-rrrobot-2026-09-06.md` section 6's record of commit `0171643`
 (2026-06-21): RRRobot's `briefing` tool clean-failed with
 `unavailable: ... not found` because the script it ran did not exist, and the
 resident spent "~a dozen tool calls" hunting cache files by hand. A failure

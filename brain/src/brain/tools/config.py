@@ -16,8 +16,8 @@ environment, because the process already has them; everything else is
 `BRAIN_*` and is listed in `deploy/brain.env.example` under "the tools".
 
 Every default here is a decision, and the ones that are not RRRobot's carry
-their reason. `docs/rules/tools.md` sections 3, 4, 5 and 7 hold the numbers
-that were carried and the "reason not recorded" notes for the ones that were
+their reason. `docs/rules/archive/tools-rrrobot-2026-09-06.md` sections 3, 4, 5 and 7 hold the
+numbers that were carried and the "reason not recorded" notes for the ones that were
 not.
 """
 
@@ -180,7 +180,7 @@ DEFAULT_DEEP_THINK_MAX_TOKENS = 1_600
 #: `web.py:21`, carried.
 DEFAULT_WEB_FETCH_TIMEOUT_S = 10.0
 
-#: New. `web_search` has no timeout in RRRobot (`docs/rules/tools.md` T3,
+#: New. `web_search` has no timeout in RRRobot (`docs/rules/archive/tools-rrrobot-2026-09-06.md` T3,
 #: section 7: "a hung DuckDuckGo call is bounded only by the run watchdog").
 #: `ddgs.DDGS(timeout=...)` takes whole seconds and is the inner bound; the
 #: `Tool.timeout_s` is the outer one and is a little larger, so a search that
@@ -193,8 +193,8 @@ DEFAULT_WEB_SEARCH_TIMEOUT_S = 8.0
 DEFAULT_WEB_MAX_BYTES = 2_000_000
 
 #: `web.py:22` is 12,000 characters. Re-derived to 4,000 (~1,000 tokens):
-#: `docs/rules/tools.md` section 7 flags 12,000 as "large against a 500-token
-#: volatile tail" (`REWRITE-PLAN.md:417-425`), and a tool result rides the
+#: `docs/rules/archive/tools-rrrobot-2026-09-06.md` section 7 flags 12,000 as "large against a
+#: 500-token volatile tail" (`REWRITE-PLAN.md:417-425`), and a tool result rides the
 #: volatile tail of every later request of the turn.
 DEFAULT_WEB_MAX_TEXT = 4_000
 

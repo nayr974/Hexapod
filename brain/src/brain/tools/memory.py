@@ -2,11 +2,11 @@
 
 Task 12 Part C.3, `REWRITE-PLAN.md:697` ("Model-facing writes
 (`remember_fact`, `mark_moment`, `note_curiosity`) are brain tools calling the
-same functions") and `docs/rules/tools.md` section 6 (port notes:
+same functions") and `docs/rules/archive/tools-rrrobot-2026-09-06.md` section 6 (port notes:
 **re-derive** for `remember_fact` and `mark_moment`) and T5.
 
-**`note_curiosity` is designed here, not ported.** `docs/rules/tools.md` T5:
-"`note_curiosity` **does not exist** in RRRobot at `fae7481`, under that or
+**`note_curiosity` is designed here, not ported.** `docs/rules/archive/tools-rrrobot-2026-09-06.md`
+T5: "`note_curiosity` **does not exist** in RRRobot at `fae7481`, under that or
 any name ... The nearest thing is `workspace-engines/scripts/curiosity.py`, an
 engine with its own CLI, no registered tool." Its schema, its state key and
 its payload below are this part's design; everything they can copy from
@@ -14,7 +14,7 @@ its payload below are this part's design; everything they can copy from
 and not two.
 
 `remember_fact`'s schema is carried whole, because it is the one RRRobot
-schema `docs/rules/tools.md` calls "the best one in the file -- typed,
+schema `docs/rules/archive/tools-rrrobot-2026-09-06.md` calls "the best one in the file -- typed,
 enumerated, no free text into argv": `who` and `fact` required, `kind` from
 six values, `provenance` defaulting to `"stated"`, `pin`, and a `valid_until`
 of `YYYY-MM-DD`. `mark_moment` carries its two (`moment`, `significance` from
@@ -107,7 +107,8 @@ FACT_KINDS = ("life", "trait", "pref", "relation", "state", "event")
 DEFAULT_PROVENANCE = "stated"
 
 #: `wrappers.py:120-125`, carried. The default of `high` carries no recorded
-#: reason (`docs/rules/tools.md` section 6, last line) and is carried anyway.
+#: reason (`docs/rules/archive/tools-rrrobot-2026-09-06.md` section 6, last line) and is carried
+#: anyway.
 SIGNIFICANCES = ("normal", "high")
 DEFAULT_SIGNIFICANCE = "high"
 

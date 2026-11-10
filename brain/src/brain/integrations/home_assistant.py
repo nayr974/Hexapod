@@ -1,7 +1,7 @@
 """Home Assistant: `GET /api/` as the probe, four typed tools as the family.
 
-Task 12 Part D.1, and `docs/rules/tools.md` section 6 is what it replaces.
-RRRobot's `home_assistant` tool is a *shell wrapper*: one parameter, `args`, a
+Task 12 Part D.1, and `docs/rules/archive/tools-rrrobot-2026-09-06.md` section 6 is what it
+replaces. RRRobot's `home_assistant` tool is a *shell wrapper*: one parameter, `args`, a
 free-form array of strings, handed straight to `bash {ws}/skills/home-assistant/ha.sh`
 (`wrappers.py:69-75`, `84-85`). T6 records it as a discrepancy and the brief
 removes it: "each a tool with a strict schema; no free-form service calls".

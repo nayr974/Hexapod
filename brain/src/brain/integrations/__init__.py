@@ -33,10 +33,10 @@ Layout:
 * `supervisor.py` `build_integrations`, and the scheduler jobs.
 
 The registry mutation is the reason the whole thing exists:
-`ToolRegistry.withdraw_family` is safe mid-turn (`docs/rules/tools.md` T9), so
-a family disappears the moment its integration does and the model is never
-offered a tool that cannot work. `docs/rules/tools.md` records the cost of the
-alternative: commit `0171643`, 2026-06-21, "~a dozen tool calls" spent on a
+`ToolRegistry.withdraw_family` is safe mid-turn (`docs/rules/archive/tools-rrrobot-2026-09-06.md`
+T9), so a family disappears the moment its integration does and the model is never
+offered a tool that cannot work. `docs/rules/archive/tools-rrrobot-2026-09-06.md` records the cost
+of the alternative: commit `0171643`, 2026-06-21, "~a dozen tool calls" spent on a
 tool that clean-failed.
 """
 

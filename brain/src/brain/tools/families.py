@@ -1,7 +1,7 @@
 """`register_core_families`: the one wiring point for the five families.
 
 RRRobot's equivalent is `brain/reachyd/tools/__init__.py:16-25`,
-`build_registry(cfg, store, router)`, and `docs/rules/tools.md` section 1
+`build_registry(cfg, store, router)`, and `docs/rules/archive/tools-rrrobot-2026-09-06.md` section 1
 carries the rule: "One wiring point ... `build_registry(cfg, store)` is the
 single wiring point". The port note keeps the wiring point and drops the
 router argument with the Claude CLI.
@@ -28,7 +28,7 @@ registered at all: no gateway means no `camera` and no `deep_think` (both are
 Tier A calls), and no store means no `memory`. A family that cannot work is
 not registered, which is the plan's shape (`REWRITE-PLAN.md:494-498`): the
 model is told what it has, and what it does not have is absent rather than
-clean-failing per call. `docs/rules/tools.md` section 6 records what that
+clean-failing per call. `docs/rules/archive/tools-rrrobot-2026-09-06.md` section 6 records what that
 costs when it is done the other way -- commit `0171643`, a clean-failing
 `briefing` tool that cost "~a dozen tool calls" of improvisation.
 

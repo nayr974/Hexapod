@@ -8,8 +8,8 @@
 > the self block can read. The model sees "music control unavailable" as a
 > fact, not an error.
 
-`docs/rules/tools.md` T9 is why the withdraw half matters: RRRobot's registry
-only ever adds, so an unreachable integration is discovered *by the model*,
+`docs/rules/archive/tools-rrrobot-2026-09-06.md` T9 is why the withdraw half matters: RRRobot's
+registry only ever adds, so an unreachable integration is discovered *by the model*,
 one tool call at a time. Commit `0171643` (2026-06-21) is the recorded cost --
 a clean-failing `briefing` tool cost "~a dozen tool calls" of improvisation
 before the model gave up. Here the family is not on the request at all while
@@ -395,8 +395,8 @@ class IntegrationRunner:
     "Registers the tool family on the first success and withdraws it on the
     first failure" is the transition, not the probe: a family is registered
     once and stays until a probe fails, and `ToolRegistry.withdraw_family` is
-    safe mid-turn (`docs/rules/tools.md` T9) precisely so this can happen while
-    the model is mid-answer.
+    safe mid-turn (`docs/rules/archive/tools-rrrobot-2026-09-06.md` T9) precisely so this can happen
+    while the model is mid-answer.
     """
 
     def __init__(

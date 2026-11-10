@@ -1,7 +1,7 @@
 """memory: the three model-facing writes, against a real store.
 
-Task 12 Part C.3, `REWRITE-PLAN.md:697`, `docs/rules/tools.md` section 6 and
-T5. Every test here opens a real `brain.store.Store` in `tmp_path`, so the
+Task 12 Part C.3, `REWRITE-PLAN.md:697`, `docs/rules/archive/tools-rrrobot-2026-09-06.md` section 6
+and T5. Every test here opens a real `brain.store.Store` in `tmp_path`, so the
 rows are asserted against the real schema and its CHECK constraints -- which
 is how difference C1 was found (`ledger.source` has no `memory`).
 
@@ -354,7 +354,7 @@ async def test_mark_moment_takes_normal_too(store):
 
 
 # --------------------------------------------------------------------------
-# note_curiosity -- designed here, not ported (docs/rules/tools.md T5)
+# note_curiosity -- designed here, not ported (docs/rules/archive/tools-rrrobot-2026-09-06.md T5)
 # --------------------------------------------------------------------------
 
 

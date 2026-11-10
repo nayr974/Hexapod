@@ -1,6 +1,6 @@
 """The tool registry: one name to one schema to one executor.
 
-`docs/rules/tools.md` section 1 is the extraction this is built from, and
+`docs/rules/archive/tools-rrrobot-2026-09-06.md` section 1 is the extraction this is built from, and
 task 12 Part B is the brief. RRRobot's `brain/reachyd/tools/registry.py` is
 68 lines and four of its rules are carried here verbatim in behaviour:
 
@@ -12,8 +12,8 @@ task 12 Part B is the brief. RRRobot's `brain/reachyd/tools/registry.py` is
   so the store row and the console can tell it from a success.
 * **An unknown tool is a result, not an error**: `{"error": "unknown tool:
   <name>"}` (`registry.py:62-63`). This is also what makes a family withdrawn
-  *mid-turn* safe (`docs/rules/tools.md` T9): the turn's function definitions
-  were rendered before the withdrawal, so the model can and will call a tool
+  *mid-turn* safe (`docs/rules/archive/tools-rrrobot-2026-09-06.md` T9): the turn's function
+  definitions were rendered before the withdrawal, so the model can and will call a tool
   that is no longer here, and the answer is a result string.
 * **`specs` renders OpenAI function definitions** -- `{"type": "function",
   "function": {name, description, parameters}}` (`registry.py:56-58`).
@@ -24,7 +24,8 @@ task 12 Part B is the brief. RRRobot's `brain/reachyd/tools/registry.py` is
 
 Four things are new in this slice and are not RRRobot's:
 
-* **`timeout_s` per tool, enforced here** (`docs/rules/tools.md` T3). RRRobot
+* **`timeout_s` per tool, enforced here**
+  (`docs/rules/archive/tools-rrrobot-2026-09-06.md` T3). RRRobot
   has no per-tool timeout anywhere: the loop never wraps `execute`, five
   executors carry five different internal timeouts, and `deep_think` and
   `web_search` carry none at all, so a hung executor could only be ended by
@@ -67,8 +68,8 @@ from brain import row_keys as rk
 log = logging.getLogger(__name__)
 
 #: The timeout a `Tool` gets when it names none. Designed here, not carried:
-#: `docs/rules/tools.md` section 2 records that RRRobot has no default at all
-#: and its executors' own timeouts run 4 s (camera), 10 s (web fetch), 14 s and
+#: `docs/rules/archive/tools-rrrobot-2026-09-06.md` section 2 records that RRRobot has no default at
+#: all and its executors' own timeouts run 4 s (camera), 10 s (web fetch), 14 s and
 #: 20 s (qmd), 25 s (the shell wrappers). 10 s is the middle of that and is a
 #: knob (`BRAIN_TOOL_TIMEOUT_S`); it is a ceiling on a spoken turn, not a
 #: budget any tool is expected to spend.
@@ -149,7 +150,7 @@ NOT_ON_OWN_TURN = (
 
 #: **One second**: the threshold above which a tool is announced before it
 #: runs (task 12, closing addition 3, and the rule it implements).
-#: `docs/rules/tools.md` line 79 carries it from
+#: `docs/rules/archive/tools-rrrobot-2026-09-06.md` line 85 carries it from
 #: `workspace-engines/AGENTS.md:162` -- "**Before any tool call that may take
 #: more than ~1s** (web search/fetch, exec, multiple reads, skill or camera
 #: calls), always emit one short line of visible text first" -- and
@@ -367,8 +368,8 @@ class Tool:
     #: measurement that sized it -- not its timeout, which is a ceiling.
     #: `SLOW_TOOL_S` (1.0) is the line the rules draw: a tool above it is
     #: announced before it runs, a tool below it is not
-    #: (`docs/rules/tools.md` line 79, `prompts/TOOLS.md`). 0.0 -- the default
-    #: -- is "instant", which is what the three memory writes are: one local
+    #: (`docs/rules/archive/tools-rrrobot-2026-09-06.md` line 85, `prompts/TOOLS.md`). 0.0 -- the
+    #: default -- is "instant", which is what the three memory writes are: one local
     #: SQLite insert each.
     expected_s: float = 0.0
     #: The spoken line to fall back to when this tool is about to run and the
@@ -395,8 +396,8 @@ class Tool:
     def announced(self) -> bool:
         """Does the robot say something before this tool runs?
 
-        The rule, verbatim (`docs/rules/tools.md` line 79): "Before any tool
-        call that may take more than ~1s ... always emit one short line of
+        The rule, verbatim (`docs/rules/archive/tools-rrrobot-2026-09-06.md` line 85): "Before any
+        tool call that may take more than ~1s ... always emit one short line of
         visible text first". So the registry decides by `expected_s`, not by
         whether someone remembered to write a `placeholder` -- and a tool that
         declares a line is announced whatever it claims to cost, because

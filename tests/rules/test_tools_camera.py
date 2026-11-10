@@ -1,7 +1,7 @@
 """The camera family: fetch, downscale, describe, and every way it fails soft.
 
-Task 12 Part C.1 and `docs/rules/tools.md` section 3. The rule under test in
-almost every case is the one carried verbatim from `camera.py:1-11`
+Task 12 Part C.1 and `docs/rules/archive/tools-rrrobot-2026-09-06.md` section 3. The rule under test
+in almost every case is the one carried verbatim from `camera.py:1-11`
 (2026-06-09): "Fail-soft: a dict with `ok=False` + reason, never a raised
 exception (the model decides whether to retry / narrate)." A blind camera is a
 fact for the model.
@@ -106,7 +106,7 @@ async def test_the_tool_is_one_read_only_no_required_argument_tool():
 
 
 async def test_the_description_no_longer_promises_a_base64_jpeg():
-    """`docs/rules/tools.md` T8's rule: a stale description is a lie."""
+    """`docs/rules/archive/tools-rrrobot-2026-09-06.md` T8's rule: a stale description is a lie."""
     tool, _ = build(transport_for(httpx.Response(200, content=jpeg())))
     assert "base64" not in tool.description.lower()
     assert "describ" in tool.description.lower() or "description" in tool.description.lower()
@@ -419,7 +419,8 @@ async def test_no_gateway_is_a_result_body_and_no_frame_is_fetched():
 
 
 async def test_through_the_registry_a_slow_camera_is_a_timeout_result():
-    """`docs/rules/tools.md` T3: RRRobot has no per-tool timeout; this does."""
+    """`docs/rules/archive/tools-rrrobot-2026-09-06.md` T3: RRRobot has no per-tool timeout; this
+    does."""
     import asyncio
 
     tool, _ = build(transport_for(httpx.Response(200, content=jpeg(64, 64))))
@@ -533,7 +534,7 @@ async def test_the_knob_still_overrides_the_new_ceiling():
 
 
 async def test_the_model_facing_texts_say_what_comes_back_and_how_long_it_takes():
-    """`docs/rules/tools.md` T8: a description that no longer matches the
+    """`docs/rules/archive/tools-rrrobot-2026-09-06.md` T8: a description that no longer matches the
     result is a lie to the model, and B.1 changed the result.
 
     **AND THE PLACEHOLDER IS PINNED IN BOTH PLACES AT ONCE.** No duration is

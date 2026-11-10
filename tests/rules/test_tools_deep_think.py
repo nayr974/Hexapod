@@ -158,7 +158,8 @@ async def test_the_system_prompt_is_rrrobots_verbatim():
 
 
 async def test_the_description_still_asks_for_the_spoken_placeholder():
-    """`docs/rules/tools.md` section 2: the placeholder is a prompt rule."""
+    """`docs/rules/archive/tools-rrrobot-2026-09-06.md` section 2: the placeholder is a prompt
+    rule."""
     tool, _ = build()
     assert "let me think about that properly" in tool.description
     assert "NOT routine turns" in tool.description
@@ -460,7 +461,8 @@ async def test_through_the_registry_a_failure_is_still_a_result():
 async def test_the_registry_timeout_cannot_fire_before_the_wall_cap_and_the_salvage():
     """Task 12's item 3: `timeout_s` >= the wall cap + the fallback, so the
     registry's `asyncio.wait_for` is a backstop and never the thing that ends a
-    healthy call. (`docs/rules/tools.md` T3: RRRobot has no timeout at all.)"""
+    healthy call. (`docs/rules/archive/tools-rrrobot-2026-09-06.md` T3: RRRobot has no timeout at
+    all.)"""
     for wall in (20.0, 90.0, 180.0, 600.0):
         tool, cfg = build(deep_think_wall_s=wall)
         assert cfg.deep_think_wall_s == wall
