@@ -1165,7 +1165,14 @@ gx10-1 as the publish step after landing. Findings to brief 427: brain/app.py:15
 the bare name qwen38-flash when the pin is unset; deploy/brain.env.example still pins gemma4-a4b
 and test_395 asserts it.
 HIS WORD (2026-11-10 15:45Z) on 161: "for 418 / decision 161 I think A is fine". Brief 428 (the clip ring in the
-gateway) after 427; 418 re-runs on a day of real clips after it. Next: 399's receipt, then 398.
+gateway) after 427; 418 re-runs on a day of real clips after it.
+LANDED (2026-11-10 16:22Z) 399: 44f50074 (tree 0595f107; FULL, engine-free green, window 16:07:50-16:19:51Z),
+published 16:21:01Z; boot clean, prefix 18068->19200, 23 tools, warm 17. The receipt scripts take
+the engine's name from the pin; hexapod-memwatch.service enabled and active on gx10-1 (survives a
+reboot). ENGRAM READ (7c4f1bc1): ple.ple_embedding.ngram_embedding is NVFP4 (U8 [2500012,80] x
+128 shards, F8_E4M3 scales group 16, outside modelopt's config; embed_tokens BF16), so the live
+engine holds the engram at 4 bits and 424's quality premise stands; the speed case is unchanged.
+Next: 398.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1582,7 +1589,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 399 (the engine's name from the pin; a persistent memwatch unit; BUILDING) -> 398 (an inner directive is never spoken) -> 401 (the registry prints its inventory) -> 417 (the boot renders no empty conversation) -> 422 (episodic and the corpus take the robot's day) -> 423 (a fixed line when the engine is down) -> 425 (no re-phase on a docs-only commit) -> 426 (engine_verification after a docker start) -> 427 (no bare engine name in the brain; the env example repinned) -> 428 (the clip ring) -> 418 again (the R2T2 screen on real clips) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 398 (an inner directive is never spoken; BUILDING) -> 401 (the registry prints its inventory) -> 417 (the boot renders no empty conversation) -> 422 (episodic and the corpus take the robot's day) -> 423 (a fixed line when the engine is down) -> 425 (no re-phase on a docs-only commit) -> 426 (engine_verification after a docker start) -> 427 (no bare engine name in the brain; the env example repinned) -> 428 (the clip ring) -> 418 again (the R2T2 screen on real clips) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1603,10 +1610,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-1. 399 (BUILDING): the engine's name comes from the pin (window_receipt.sh, four_gates.sh,
-   quiet_gate.py, tier-a-restore.sh and the memwatch unit hard-code qwen38-flash; right by luck
-   while Qwen is live, wrong at the next swap); a persistent memwatch unit (416's edge).
-6. 398, after 414: an inner directive is never spoken (turn 19566 said "Ryan's back at the
+1. 398 (BUILDING): an inner directive is never spoken (turn 19566 said "Ryan's back at the
    desk and I'm not meant to greet...", the presence directive of 19564 read aloud).
 7. 401, after 398: the registry prints its own inventory into docs/rules/tools.md, which is now
    the live registry only (the old extraction moved to docs/rules/archive/; 401 repoints the
