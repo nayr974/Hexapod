@@ -1087,6 +1087,15 @@ carries decision 157 as the first line of How work moves. 421: precheck red at 0
 (check_live.py --print-fixture-plan leaked a SKIPPED line into stdout ahead of the JSON); amended
 with the hours refusal removed; the engine-free phase starts after the re-placed precheck. The
 planning session holds pushes until 414's window closes. Next: 421's receipt, then 414's.
+HIS ASK (2026-11-10 06:43Z): "can we run the 'dynamic 3.1' version of the unsloth quantization of the model?
+https://unsloth.ai/docs/models/qwen3.8-next Ideally with bg16 engrams". READ: unsloth/Qwen3.8-
+Flash-Next-GGUF, GGUF for llama.cpp only; Dynamic 3.1 rebuilt the 1-4-bit UD quants on 11-04; the
+engram (n-gram table, the part Unsloth says quantizes worst) is a swappable shard: IQ4_NL 28.8 GB,
+Q5_1 38.4, Q8_0 54.4, BF16 102 GB. On 128 GB: UD-Q4_K_XL 111 GB tight; IQ4_XS main (65) + Q8_0
+119 tight; + Q5_1 103 fits; + BF16 >=140 only mmap'd from NVMe. The live NVFP4 is 4-bit
+throughout, about 99 GiB. The brain speaks the MiaAI runtime API (1600-block alignment, embeds,
+MTP argv), so this is an engine port, not a swap. ANSWER: brief 424, a measurement after 414;
+the port is a brief only if an arm wins on his read. Next: 421's receipt, then 414's, then 424.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1503,7 +1512,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 421 (the FULL receipt fits its window; BUILDING) -> 414's re-receipt (built, held) -> 418 (the R2T2 screen) -> 399 (the engine's name from the pin; now also a persistent memwatch unit) -> 398 (an inner directive is never spoken) -> 401 (the registry prints its inventory) -> 417 (the boot renders no empty conversation) -> 422 (episodic and the corpus take the robot's day) -> 423 (a fixed line when the engine is down) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 421 (the FULL receipt fits its window; BUILDING) -> 414's re-receipt (built, held) -> 424 (the Unsloth GGUF screen) -> 418 (the R2T2 screen) -> 399 (the engine's name from the pin; now also a persistent memwatch unit) -> 398 (an inner directive is never spoken) -> 401 (the registry prints its inventory) -> 417 (the boot renders no empty conversation) -> 422 (episodic and the corpus take the robot's day) -> 423 (a fixed line when the engine is down) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1531,6 +1540,10 @@ RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In 
 4. 399, after 418: the engine's name comes from the pin (window_receipt.sh, four_gates.sh,
    quiet_gate.py, tier-a-restore.sh and the memwatch unit hard-code qwen38-flash; right by luck
    while Qwen is live, wrong at the next swap); a persistent memwatch unit (416's edge).
+1a. 424, after 414 (a MEASUREMENT on gx10-1, the live engine stopped for it, decision 157): the
+   Unsloth Dynamic 3.1 GGUFs of Qwen3.8-Flash-Next under llama.cpp, three arms (UD-Q4_K_XL as
+   shipped; UD-IQ4_XS + Q8_0 engram; UD-IQ4_XS + BF16 engram mmap'd from NVMe): load, prefill on
+   the 19200 seal, tokens/s, memory, his past turns re-run for looping; outputs saved for him.
 1b. 414 (BUILT at b657cf2e on gx10-2, green there; HELD for its FULL receipt until 421 lands and
    the window runs in the night slot 09:30-15:00Z; perception, FULL receipt with the engine stopped,
    put Qwen live; the receipt scripts' qwen38-flash is right): no new anon id for an identified
