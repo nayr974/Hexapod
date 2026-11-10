@@ -9,6 +9,11 @@ on Ryan's word (tokens).
 
 ## RESUMED 2026-11-05 08:07Z (Ryan, his own session: "continue")
 
+STANDING ORDER (decision 157, 2026-11-10 04:47Z, his eighth statement): "This is a hobby project where I
+expect no uptime when we're doing development." NO CAUTION FOR UPTIME: nothing is scheduled by his
+hours; no hour window, night slot, guard floor, hold line or warning exists for uptime's sake; an
+outage or a dropped turn is a fact with its times, never a reason to add one or to ask him.
+
 The pause of decision 139 is over. gx10-2 runs the queue below from 361. The robot's state in
 the header under this is as gx10-2 left it on 2026-11-01 20:2xZ and is re-read at 361's
 first restart; nothing here claims what happened on the boxes between then and now.
@@ -1072,6 +1077,10 @@ HIS WORD (2026-11-10 02:02Z) on 156: "a fixed line is fine, I don't really care 
 we're doing active development in general so no need to put much effort into this". Brief 423,
 after 422; the window hours stay the default, a daytime window needs no ceremony. Next: 421's
 receipt, then 414's.
+HIS WORD (2026-11-10 04:47Z), decision 157: "Re-enforce again that there does not need to be caution. This is a hobby project where I expect no uptime when we're doing development. How can you make sure this sticks, as you keep erring on caution when I've told you not to." DONE ON IT: the night slot is withdrawn; 421's hours
+refusal and --his-word are removed before its receipt; the standing order sits at the top of this
+file and in the planning session's memory; brief 423's "at most once per 5 min" stays (it is
+about repetition, not uptime). Next: 421's receipt now, then 414's.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1521,12 +1530,12 @@ RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In 
    put Qwen live; the receipt scripts' qwen38-flash is right): no new anon id for an identified
    face (the same source as 402's ten tombstones; new ids 6db657, 4ab6b6, c3ab35, 52a12b minted
    for Ryan this morning).
-1. 421 (BUILT 8606c14c on w421, HELD for its own FULL receipt: engine-free phase at 07:30Z,
-   window at 09:30Z on 11-10; then 414's two phases inside the slot): the FULL receipt fits its window
+1. 421 (BUILT 8606c14c+e62e469a on w421; its FULL receipt RUNS NOW, hours refusal removed first;
+   then 414's two phases): the FULL receipt fits its window
    (414's receipt: the d9d10 record lacks the live container's log options, two tests red on every
    FULL; the gates run 107 min against a 90 min guard and a 6407 s ceiling, so the guard restarted
    the engine under the running gates; the engine-free gates move before the stop; the guard is
-   derived, never typed; a FULL window runs only 09:30-15:00Z).
+   derived, never typed; NO hour window, decision 157).
 6. 398, after 414: an inner directive is never spoken (turn 19566 said "Ryan's back at the
    desk and I'm not meant to greet...", the presence directive of 19564 read aloud).
 7. 401, after 398: the registry prints its own inventory into docs/rules/tools.md, which is now

@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 157. No caution for uptime, ever (his own session, 2026-11-10 04:47Z)
+
+**What.** After the planning session moved two receipts to a night slot and asked him decision 156 because an outage had dropped two of his turns. The eighth statement of the same order. **His words:** "Re-enforce again that there does not need to be caution. This is a hobby project where I expect no uptime when we're doing development. How can you make sure this sticks, as you keep erring on caution when I've told you not to." **Effect.** STANDING, repo-wide: nothing on the robot's boxes is scheduled by his hours, sleep, meetings or testing; no tool, brief or script carries hour windows, night slots, guard floors, announcement or hold lines for uptime's sake (a bound exists only to keep a measurement clean or a restore certain, and says which); an outage, skipped speech or a dropped turn is recorded as a fact with its times and changes nothing; no question about it goes to him. 421's hours refusal (exit 89) and `--his-word` are removed before its receipt. The planning session keeps this at the top of CURRENT and in its own memory; CLAUDE.md is frozen until 11-29 and this goes there then.
+
 ### 156. What the robot says when its engine is down (his own session, 2026-11-10 02:02Z)
 
 **What.** After the 99-min outage of 11-09, whether the robot should speak a fixed line when its engine is stopped and he talks to it. **His words:** "a fixed line is fine, I don't really care if the robot is broken while we're doing active development in general so no need to put much effort into this" **Effect.** Brief 423, small and low in the queue: one fixed spoken line when Tier A is unreachable. The 09:30-15:00Z window hours stay as the default because they also keep his testing turns out of a window, but a daytime window for progress needs no apology and no ceremony; `--his-word` stands as the pass-through.
