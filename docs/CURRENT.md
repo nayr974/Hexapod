@@ -1120,7 +1120,13 @@ goes red on it until fixed. Also 3 perception tests red under test-clock only (c
 bound-fallback, frame snapshot mtime, part_d_sev keyframe), owner unknown. gx10-2's builder: the
 cause, whether the 08:45Z nightly now summarises the wrong day, a separate fuse: commit on w414,
 then the phase again. The test rule applies: a test derives its day from the row it seeds.
-Next: 414's receipt, the deletions (159, 160), then 424.
+FUSE FIXED (2026-11-10 09:22Z): tests/rules/test_speech_outcome.py's day_of asked the calendar date; it now asks
+nightly.target_date_for (the robot's day), with a frozen-clock test at 00:45, 03:59, 04:00 and
+14:00 local seen to fail on the old helper; commit fuse: 8fe7f8dd on w414, 414's own commit
+unchanged. PRODUCTION IS RIGHT: the nightly passes target_date_for, yesterday before 04:00. The 3
+clock-shift perception reds are 3 of pytest_clock_shift.py's 5 known artefacts, identical on
+origin. Engine-free phase #2 09:22:02Z, due 11:35:59Z, then the window. Next: 414's receipt, the
+deletions (159, 160), then 424.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
