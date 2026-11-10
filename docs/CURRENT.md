@@ -1047,6 +1047,19 @@ repeats "stage.blind" with a test to hold it equal to row_keys.STAGE_BLIND once 
 11-10 nightly re-renders 11-08 and writes 11-09 from 04:00; INFO lines "the note for <day> takes
 the robot's day" and "blind gaps for <day>". Open: episodic and the comprehension corpus still
 take the calendar day (brief 422, after 417). Next: 421.
+HELD (2026-11-10 00:55Z) 421: built 8606c14c on w421 (gx10-2, 12588 passed, 30 arms seen to fail first), FULL by
+the classifier (Makefile, four_gates.sh, window_receipt.sh). FOUND: live_plan.py has written
+LOG_CONFIG {max-size 100m, max-file 5} since 371 (159ed6e6); the 10-03 record predates it; the
+record is regenerated from check_live.py --print-fixture-plan and tests hold every record to the
+plan text. SHAPE: --phase engine-free (lint/test/overlay/orders/clock, REPLAY_GATE=0, engine
+live) then the window phase (exit 99 unless engine-free is green for the same tree) running only
+make test-replay; window_budget.py: ceiling = worst of newest 3 in-window x 1.25, unit = ceiling +
+load + 300 s, guard = ceiling + load + 600 s (RULED: no 90-min floor; a typed guard below the
+derived one refused), order asserted before docker stop; exit 89 outside 09:30-15:00Z or if the
+window would close after; --his-word logged verbatim. For 414: ceiling 204 s, about 12 min down.
+RULED on the route: not at 4 pm his time (a test phase on gx10-1 skips his speech); 421's
+engine-free phase at 07:30Z, window at 09:30Z; then 414's two phases (--ceiling 8037, reason
+logged) inside the slot; red engine-free means no window. Next: 421's receipt, then 414's.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1496,7 +1509,8 @@ RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In 
    put Qwen live; the receipt scripts' qwen38-flash is right): no new anon id for an identified
    face (the same source as 402's ten tombstones; new ids 6db657, 4ab6b6, c3ab35, 52a12b minted
    for Ryan this morning).
-1. 421 (BUILDING; tools on gx10-2, no live window to build it): the FULL receipt fits its window
+1. 421 (BUILT 8606c14c on w421, HELD for its own FULL receipt: engine-free phase at 07:30Z,
+   window at 09:30Z on 11-10; then 414's two phases inside the slot): the FULL receipt fits its window
    (414's receipt: the d9d10 record lacks the live container's log options, two tests red on every
    FULL; the gates run 107 min against a 90 min guard and a 6407 s ceiling, so the guard restarted
    the engine under the running gates; the engine-free gates move before the stop; the guard is
