@@ -1068,6 +1068,10 @@ both windows before 15:00Z. PUSH FREEZE: the planning session pushes nothing fro
 414's window closes (arm_watcher wants origin/main an ancestor of HEAD, and a rebase changes the
 tree the window phase must match). Finding for 421's next item: a docs-only commit must not
 force a re-phase (compare the tree with docs/ excluded). Next: 421's receipt, then 414's.
+HIS WORD (2026-11-10 02:02Z) on 156: "a fixed line is fine, I don't really care if the robot is broken while
+we're doing active development in general so no need to put much effort into this". Brief 423,
+after 422; the window hours stay the default, a daytime window needs no ceremony. Next: 421's
+receipt, then 414's.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1484,7 +1488,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 421 (the FULL receipt fits its window; BUILDING) -> 414's re-receipt (built, held) -> 418 (the R2T2 screen) -> 399 (the engine's name from the pin; now also a persistent memwatch unit) -> 398 (an inner directive is never spoken) -> 401 (the registry prints its inventory) -> 417 (the boot renders no empty conversation) -> 422 (episodic and the corpus take the robot's day) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 421 (the FULL receipt fits its window; BUILDING) -> 414's re-receipt (built, held) -> 418 (the R2T2 screen) -> 399 (the engine's name from the pin; now also a persistent memwatch unit) -> 398 (an inner directive is never spoken) -> 401 (the registry prints its inventory) -> 417 (the boot renders no empty conversation) -> 422 (episodic and the corpus take the robot's day) -> 423 (a fixed line when the engine is down) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1534,6 +1538,7 @@ RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In 
 9. 422, after 417: the episodic day and the becoming comprehension corpus take the robot's day
    (420's finding: the note now selects 04:00-04:00 but episodic and the corpus still use the
    calendar day, so a 00:30 moment is in one day's note and another day's episode).
+10. 423, after 422 (small): one fixed spoken line when Tier A is unreachable (decision 156).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
 3. if Ryan says the opening word's shade reads wrong, the name opening the conversation
