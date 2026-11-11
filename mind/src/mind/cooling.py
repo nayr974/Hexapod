@@ -202,6 +202,11 @@ PENDING_CAP = 64
 #: `source IN ('voice','web')` turn, over the raises this build now logs.
 WINDOW_S = 180.0
 
+#: BRIEF 440: his reply inside this many seconds of a raise that named a
+#: curiosity by its key answers that curiosity (`settle`'s `asked`). Inside
+#: `WINDOW_S`, so the check that judges the reply is the one that carries it.
+ASKED_WINDOW_S = 60.0
+
 EVENT_COOLED = "agenda.cooled"
 EVENT_ANSWERED = "agenda.answered"
 
@@ -322,7 +327,7 @@ def _turn_cursor(store: Any) -> int:
 def note_raise(store: Any, state: dict[str, Any], *, key: str, ident: str,
                origin: str = "", session_id: str = "", now: float,
                window_s: float = WINDOW_S, tz: str = DEFAULT_TZ,
-               family: str = "") -> dict[str, Any] | None:
+               family: str = "", curiosity: str = "") -> dict[str, Any] | None:
     """A want was raised IN WORDS: count the day's raise and arm one check.
 
     Returns the pending check, or `None` when there is nothing to watch (no
@@ -354,6 +359,12 @@ def note_raise(store: Any, state: dict[str, Any], *, key: str, ident: str,
     #: BRIEF 368: the subject family the agenda moves when this settles.
     if family:
         check["family"] = str(family)
+    #: BRIEF 440: the curiosity the raise named by its key, so his reply can
+    #: answer it. Only a `curiosity.<slug>` key: any other store key is not a
+    #: question that can close.
+    curiosity = str(curiosity or "")
+    if curiosity.startswith("curiosity."):
+        check["curiosity"] = curiosity
     pending = [p for p in _pending(state) if p.get("key") != key]
     pending.append(check)
     state[PENDING_KEY] = pending[-PENDING_CAP:]
@@ -367,7 +378,13 @@ SETTLE_SCAN = 200
 
 def _answered(store: Any, check: Mapping[str, Any], *,
               his_sources: Sequence[str]) -> bool:
-    """Did a turn of HIS land inside this check's window?
+    """Did a turn of HIS land inside this check's window? (`_reply`, as a bool.)"""
+    return _reply(store, check, his_sources=his_sources) is not None
+
+
+def _reply(store: Any, check: Mapping[str, Any], *,
+           his_sources: Sequence[str]) -> Mapping[str, Any] | None:
+    """His first turn inside this check's window, or None.
 
     **THE POPULATION IS THE RULE'S, NOT THIS MODULE'S CHOICE** (CLAUDE.md,
     EVIDENCE): `role='user'` AND `source IN ('voice','web')`, on the raise's own
@@ -390,7 +407,7 @@ def _answered(store: Any, check: Mapping[str, Any], *,
                            order="id asc", limit=SETTLE_SCAN)
     except Exception:  # noqa: BLE001 - a failed read is not an answer
         log.warning("cooling: the window could not be read", exc_info=True)
-        return False
+        return None
     for row in rows:
         if row.get("source") not in tuple(his_sources):
             continue
@@ -399,8 +416,25 @@ def _answered(store: Any, check: Mapping[str, Any], *,
         at = epoch(row.get("ts"))
         if at is None or at < raised or at > due:
             continue
-        return True
-    return False
+        return row
+    return None
+
+
+def _asked(check: Mapping[str, Any], reply: Mapping[str, Any] | None) -> dict[str, Any]:
+    """BRIEF 440: the curiosity his reply answered, or {}.
+
+    Only when the raise named a curiosity and his first turn after it landed
+    inside `ASKED_WINDOW_S`; the words and the turn id are what the agenda
+    resolves it with.
+    """
+    key = str(check.get("curiosity") or "")
+    if not key or reply is None:
+        return {}
+    at = epoch(reply.get("ts"))
+    if at is None or at - as_float(check.get("raised_ts")) > ASKED_WINDOW_S:
+        return {}
+    return {"curiosity": key, "turn_id": as_int(reply.get("id")),
+            "text": str(reply.get("text") or "")}
 
 
 def log_cooling(store: Any, event: str, *, source: str, key: str, factor: float,
@@ -455,7 +489,9 @@ def settle(store: Any, state: dict[str, Any], *, now: float,
         if not key:
             continue
         window = as_float(check.get("window_s"), WINDOW_S)
-        if _answered(store, check, his_sources=his_sources):
+        reply = _reply(store, check, his_sources=his_sources)
+        asked = _asked(check, reply)
+        if reply is not None:
             row = clear(state, key, now=now)
             event = EVENT_ANSWERED
         else:
@@ -468,7 +504,9 @@ def settle(store: Any, state: dict[str, Any], *, now: float,
         settled.append({"event": event, "key": key, **row,
                         #: BRIEF 368: what `agenda.apply_settled` reads.
                         "family": str(check.get("family") or ""),
-                        "raised_ts": as_float(check.get("raised_ts"))})
+                        "raised_ts": as_float(check.get("raised_ts")),
+                        #: BRIEF 440: what `agenda.resolve_asked` reads.
+                        "asked": asked})
     state[PENDING_KEY] = keep
     return settled
 

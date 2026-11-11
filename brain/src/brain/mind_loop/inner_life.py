@@ -664,6 +664,10 @@ def frame(max_tool_calls: int = MAX_TOOL_CALLS, *, research: bool = False,
         "A RESOLVE or a DETAIL without a source is discarded: say where you "
         "found it or do not claim it. If there is nothing worth writing, "
         "write nothing.\n"
+        #: BRIEF 440, section 8 (speculation is not evidence): a RESOLVE's
+        #: source is checkable or it is refused (`resolve_source`).
+        "A RESOLVE's source is a URL, a turn of his (turn <id>) or a tool "
+        "row (tool <id>); any other source is refused.\n"
         #: TASK 186, AND IT IS A WORDING FIX WITH A MEASUREMENT BEHIND IT. The
         #: first six live passes produced feelings, notes and reflections and
         #: ZERO ideas -- the half of Ryan's decision 71 named last ("coming up
@@ -2088,6 +2092,14 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *,
                 drop("idea_not_written")
                 continue
         elif kind == "RESOLVE":
+            if resolve_source(store, effect.get("source")) is None:
+                #: BRIEF 440: NEVER WRITTEN, AND SAID SO.
+                log.info("inner_life: RESOLVE of %s refused: source %r is neither "
+                         "a turn, a tool row nor a URL",
+                         str(effect.get("key") or "")[:120],
+                         str(effect.get("source") or "")[:120])
+                drop("resolve_source_refused")
+                continue
             if not _resolve_curiosity(store, effect, now=now):
                 drop("resolve_no_such_curiosity")
                 continue
@@ -2172,6 +2184,90 @@ def idea_thought(subject: str, line: str) -> str:
     return str(line or subject).strip()
 
 
+#: BRIEF 440: how many open questions the ended pass is shown, newest first.
+QUESTIONS_SHOWN = 12
+QUESTIONS_HEAD = "## Open questions about him"
+
+
+def open_questions_block(store: Any, *, limit: int = QUESTIONS_SHOWN) -> str:
+    """BRIEF 440 (2): the open questions, by key, for the ended pass. "" if none.
+
+    A QUESTION, not an arm: the robot's own loom, reverie and preoccupation
+    musings and its glances are not things he can answer (`residents.is_arm`).
+    Newest first by birth, so a question from yesterday's desk is above one
+    from last week.
+    """
+    from mind import curiosity as curiosity_engine
+    from mind import residents
+
+    rows = [(k, r) for k, r in curiosity_engine.open_rows(store)
+            if not residents.is_arm(k, r) and str(r.get("question") or "").strip()]
+    if not rows:
+        return ""
+    from mind.common import epoch
+
+    def born(row: dict[str, Any]) -> float:
+        return epoch(row.get("first_seen")) or epoch(row.get("created_at")) or 0.0
+
+    rows.sort(key=lambda kr: -born(kr[1]))
+    lines = [f"- {k}: {str(r.get('question') or '').strip()[:200]}" for k, r in rows[:limit]]
+    return "\n".join([
+        QUESTIONS_HEAD,
+        "If he answered one of these in the conversation below, close it: "
+        "RESOLVE <key> | turn <id>, with the id of his turn that answered it.",
+        *lines,
+    ])
+
+
+#: BRIEF 440: the three things a RESOLVE may cite (section 8: speculation is
+#: not evidence). A turn and a tool row are checked against the store; a URL
+#: is taken as written, as it always was.
+SOURCE_TURN = "turn"
+SOURCE_TOOL = "tool"
+SOURCE_URL = "url"
+_TURN_SOURCE = re.compile(r"^\s*\[?turn[\s:#]*(\d+)\]?", re.IGNORECASE)
+_TOOL_SOURCE = re.compile(r"^\s*\[?(?:tool_calls?|tool)[\s:#]*(\d+)\]?", re.IGNORECASE)
+_URL_SOURCE = re.compile(r"https?://\S+", re.IGNORECASE)
+
+
+def resolve_source(store: Any, source: Any) -> dict[str, Any] | None:
+    """What a RESOLVE's source cites, or None when it cites nothing checkable.
+
+    `turn <id>`: a `turns` row OF HIS (`deliver.is_his_turn`), and its words
+    come back as `text`; `tool <id>`: a `tool_calls` row that exists; else a
+    URL anywhere in the source. A bare sentence is None, and so is a turn or
+    tool id the store does not hold -- a citation of nothing.
+    """
+    if not isinstance(source, str):
+        return None
+    source = source.strip()
+    if not source:
+        return None
+    for kind, pattern, table in ((SOURCE_TURN, _TURN_SOURCE, "turns"),
+                                 (SOURCE_TOOL, _TOOL_SOURCE, "tool_calls")):
+        found = pattern.match(source)
+        if found is None:
+            continue
+        ident = int(found.group(1))
+        try:
+            rows = store.query(table, where={"id": ident}, limit=1)
+        except Exception:  # noqa: BLE001 - an unreadable citation is no citation
+            log.warning("inner_life: the cited %s %s could not be read", table, ident,
+                        exc_info=True)
+            return None
+        if not rows:
+            return None
+        if kind == SOURCE_TURN:
+            if not deliver.is_his_turn(rows[0]):
+                return None
+            return {"kind": kind, "id": ident, "source": f"turn:{ident}",
+                    "text": str(rows[0].get("text") or "")}
+        return {"kind": kind, "id": ident, "source": source}
+    if _URL_SOURCE.search(source):
+        return {"kind": SOURCE_URL, "source": source}
+    return None
+
+
 def _resolve_curiosity(store: Any, effect: dict[str, Any], *, now: float) -> bool:
     """Close one curiosity, WITH its source. No source, no resolution.
 
@@ -2193,6 +2289,28 @@ def _resolve_curiosity(store: Any, effect: dict[str, Any], *, now: float) -> boo
         #: was never offered (177's wall, one module over).
         log.info("inner_life: RESOLVE names %s, which is not an open curiosity", key)
         return False
+    cited = resolve_source(store, source)
+    if cited is None:
+        log.info("inner_life: RESOLVE of %s refused: source %r is neither a turn, "
+                 "a tool row nor a URL", key, source[:120])
+        return False
+    if cited["kind"] == SOURCE_TURN:
+        #: BRIEF 440 (2): HE ANSWERED IT IN WORDS. The agenda's asked route
+        #: and this one write the same fields through the one resolver: his
+        #: words as the answer, `resolve_via: asked`, the turn as provenance,
+        #: not frivolous.
+        from mind import curiosity as curiosity_engine
+
+        out = curiosity_engine.resolve(store, key, cited["text"], now=now,
+                                       via="asked", source=cited["source"])
+        if not out.get("ok"):
+            return False
+        append_ledger(
+            store, LEDGER_SOURCE,
+            {"event": "inner_life.resolved", "key": key, "source": cited["source"]},
+            writer=WRITER,
+        )
+        return True
     payload = dict(row)
     payload["status"] = "resolved"
     payload["resolved_source"] = source[:500]
@@ -3347,13 +3465,23 @@ class InnerLife:
 
             tz = ZoneInfo(str(getattr(self.mind.config, "tz", "") or DEFAULT_TZ))
             now = self.now()
+            #: BRIEF 440 (2): THE OPEN QUESTIONS, WITH THEIR KEYS, and his
+            #: turns carry their ids so a RESOLVE can cite the one that
+            #: answered. Only when there is a question: otherwise the block is
+            #: as it was, byte for byte.
+            questions = open_questions_block(self.store)
             block = deliver.conversation_block(
-                self.store, now=now, tz=tz, ended_at=self._ended_at(now))
+                self.store, now=now, tz=tz, ended_at=self._ended_at(now),
+                turn_ids=bool(questions))
         except Exception:  # noqa: BLE001 - a missing block never costs the pass
             log.warning("inner life: the conversation block was not built",
                         exc_info=True)
             return text
-        return f"{text}\n\n{block}" if block else text
+        if not block:
+            return text
+        if questions:
+            text = f"{text}\n\n{questions}"
+        return f"{text}\n\n{block}"
 
     def _raised_block(self) -> str:
         """368: `mind.agenda.raised_block`, never raising into the frame."""

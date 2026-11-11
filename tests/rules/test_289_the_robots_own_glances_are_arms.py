@@ -400,11 +400,19 @@ EXPECTED_SITES = {
         "the owner: the membership test itself",
     ("mind/src/mind/residents.py", "curiosity_budget", "is_arm"):
         "295 step 2: the reflective budget -- an arm that is not a glance",
+    #: BRIEF 440: only a QUESTION is his to answer; an arm he replied to is
+    #: taken up (368), never closed.
+    ("brain/src/brain/mind_loop/inner_life.py", "open_questions_block", "is_arm"):
+        "440: the ended pass is shown the questions, never the arms",
+    ("mind/src/mind/agenda.py", "resolve_asked", "is_arm"):
+        "440: his reply closes a question, never an arm",
 }
 
 EXPECTED_READS = {
     ("mind/src/mind/residents.py", "is_arm", "ARM_PREFIXES"): 1,
     ("mind/src/mind/residents.py", "curiosity_budget", "is_arm"): 1,
+    ("brain/src/brain/mind_loop/inner_life.py", "open_questions_block", "is_arm"): 1,
+    ("mind/src/mind/agenda.py", "resolve_asked", "is_arm"): 1,
 }
 
 PRODUCTION_SRC = ("brain/src", "mind/src", "perception/src", "body/src")

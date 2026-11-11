@@ -874,8 +874,13 @@ def conversation_lines(
     store: Any, *, now: float, tz: Any, anchor: float | None = None,
     session_id: str = "reachy",
     gap_s: float = CONVERSATION_GAP_S, ceiling: int = GROUNDING_TURNS,
+    turn_ids: bool = False,
 ) -> list[tuple[str, str, str]]:
     """`(stamp, who, text)` for the turns of the exchange that just ended.
+
+    BRIEF 440: `turn_ids` prefixes each of HIS turns (`is_his_turn`) with
+    `[turn <id>]`, so a RESOLVE can cite the turn he answered in. Off by
+    default, and every caller that does not ask keeps its lines byte for byte.
 
     Newest-first out of the store, walked back by GAP, returned oldest-first so
     the block reads in the order it was said. Attribution is
@@ -908,7 +913,10 @@ def conversation_lines(
         if row.get("role") not in ("user", "assistant") or not text:
             continue
         who, text = attribute_turn(row, text)
-        out.append((render_stamp(at, tz), who, text[:GROUNDING_CHARS]))
+        text = text[:GROUNDING_CHARS]
+        if turn_ids and is_his_turn(row):
+            text = f"[turn {row.get('id')}] {text}"
+        out.append((render_stamp(at, tz), who, text))
     out.reverse()
     return out
 
@@ -983,7 +991,7 @@ def _turn_epoch(row: Mapping[str, Any]) -> float | None:
 
 def conversation_block(store: Any, *, now: float, tz: Any,
                        ended_at: float | None = None,
-                       session_id: str = "reachy") -> str:
+                       session_id: str = "reachy", turn_ids: bool = False) -> str:
     """The exchange that just ended, for the ended-trigger pass. `""` if none.
 
     The head says WHEN it ended, computed once from `ended_at` and `now`, so
@@ -994,7 +1002,7 @@ def conversation_block(store: Any, *, now: float, tz: Any,
     be the two-spellings fault.
     """
     lines = conversation_lines(store, now=now, tz=tz, anchor=ended_at,
-                               session_id=session_id)
+                               session_id=session_id, turn_ids=turn_ids)
     if not lines:
         return ""
     head = CONVERSATION_HEAD

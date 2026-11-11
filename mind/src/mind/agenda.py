@@ -1693,6 +1693,44 @@ def apply_settled(state: dict[str, Any], settled: Sequence[Mapping[str, Any]], *
     return out
 
 
+def resolve_asked(store: Any, settled: Sequence[Mapping[str, Any]], *,
+                  now: float) -> int:
+    """BRIEF 440: A QUESTION HE ANSWERS CLOSES. Returns how many closed.
+
+    A settled check whose raise named a curiosity by its key, answered by his
+    `voice`/`web` turn inside `cooling.ASKED_WINDOW_S`, resolves that row with
+    his words as the answer, `resolve_via: asked` and the turn as provenance
+    (`turn:<id>`); not frivolous, because he answered. A row already closed is
+    left alone, and so is an ARM (`residents.is_arm`): a loom or reverie topic
+    he replied to is taken up (368), not answered -- only a question closes.
+    Logged per row; never raises: the record never costs the collect.
+    """
+    from . import curiosity, residents
+
+    closed = 0
+    for check in settled:
+        asked = check.get("asked")
+        if not isinstance(asked, Mapping) or not asked.get("curiosity"):
+            continue
+        key = str(asked["curiosity"])
+        turn_id = as_int(asked.get("turn_id"))
+        try:
+            row = curiosity._raw_row(store, key)
+            if (row is None or not curiosity.is_open(row) or turn_id <= 0
+                    or residents.is_arm(key, row)):
+                continue
+            out = curiosity.resolve(store, key, str(asked.get("text") or ""), now=now,
+                                    via="asked", source=f"turn:{turn_id}")
+        except Exception:  # noqa: BLE001 - one answer never costs the collect
+            log.warning("agenda: curiosity %s was not resolved by turn %s", key,
+                        turn_id, exc_info=True)
+            continue
+        if out.get("ok"):
+            closed += 1
+            log.info("agenda: curiosity %s resolved by his turn %s (asked)", key, turn_id)
+    return closed
+
+
 def log_suppressed(store: Any, state: dict[str, Any], *, now: float,
                    tz: str = DEFAULT_TZ) -> int:
     """`agenda.cooled` WITH ITS FAMILY, ONCE PER FAMILY PER DAY, never per tick.
@@ -1954,6 +1992,7 @@ def collect(store: Any, *, now: float, writers: Sequence[Any] = (),
     #: family with new work on its topic is re-opened.
     for event, fam in apply_settled(state, settled, now=now):
         _log_family(store, event, str(fam.get(FAMILY_FIELD)), fam, now=now)
+    resolve_asked(store, settled, now=now)
     reopen_families(store, state, now=now)
     dropped = sweep(state, now=now, tz=tz)
     for ident in dropped:

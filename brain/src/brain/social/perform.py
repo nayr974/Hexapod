@@ -1079,7 +1079,10 @@ def _mark_raised(store: Any, decision: Mapping[str, Any], *, at: float,
             cooling.note_raise(store, state, key=agenda.key_for(item), ident=ident,
                                origin=str(item.origin or ""),
                                session_id=str(session_id or ""), now=float(at),
-                               family=family)
+                               family=family,
+                               #: BRIEF 440: the curiosity this raise names by
+                               #: its key, so his reply can close it.
+                               curiosity=str(item.store_key or ""))
         saved = bool(agenda.save(store, state))
         if saved:
             agenda.log_lifecycle(store, agenda.EVENT_RAISED, ident=ident,

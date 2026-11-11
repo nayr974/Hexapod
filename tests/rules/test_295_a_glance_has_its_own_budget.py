@@ -1045,6 +1045,11 @@ EXPECTED_SITES = {
     #: BRIEF 412: the section's order is the budget class, then the key.
     ("brain/src/brain/context/blocks.py", "_curiosity_class", "curiosity_budget"):
         "412: durable, reflective, ephemeral -- a stable order, never a stamp",
+    #: BRIEF 440: a question is his to answer, an arm is not.
+    ("brain/src/brain/mind_loop/inner_life.py", "open_questions_block", "is_arm"):
+        "440: the ended pass is shown the questions, never the arms",
+    ("mind/src/mind/agenda.py", "resolve_asked", "is_arm"):
+        "440: his reply closes a question, never an arm",
 }
 
 #: The per-site read COUNT, because a set alone loses a second read at one
@@ -1076,6 +1081,8 @@ EXPECTED_READS = {
     ("brain/src/brain/context/blocks.py", "_arm_kind", "curiosity_budget"): 1,
     ("brain/src/brain/context/blocks.py", "_arm_kind", "curiosity_kind"): 1,
     ("brain/src/brain/context/blocks.py", "_curiosity_class", "curiosity_budget"): 1,
+    ("brain/src/brain/mind_loop/inner_life.py", "open_questions_block", "is_arm"): 1,
+    ("mind/src/mind/agenda.py", "resolve_asked", "is_arm"): 1,
 }
 
 #: **AN IMPORT IS NOT A READ AND IS NOT COUNTED, EITHER WAY ROUND.** A plain

@@ -591,6 +591,12 @@ def progress(
 # ----------------------------------------------------------------- resolve
 
 
+#: BRIEF 440: section 6.2's four routes, "by search, by looking, by observing
+#: or by asking Ryan". The vocabulary `resolve(via=)` accepts; the nightly
+#: caller passes none and writes none.
+RESOLVE_ROUTES = ("search", "look", "observe", "asked")
+
+
 def resolve(
     store: StoreLike,
     key: str,
@@ -600,23 +606,40 @@ def resolve(
     mood: Any = None,
     emote: Any = None,
     people: Any = None,
+    via: str = "",
+    source: str = "",
 ) -> dict[str, Any]:
     """s11's `resolve`: archive, jot, nudge mood, emote, and note the person.
 
     "a resolve with an empty pursuit log stamps a slug+tokens entry (cap 40)" --
     that is the frivolous mark, and it is stamped whether or not the knob is on,
     so that turning the knob on later has a history to work from.
+
+    **BRIEF 440: `via` AND `source`, THE ROUTE AND ITS PROVENANCE.** `via`
+    ("asked") is written as the row's `resolve_via` and `source` ("turn:21766")
+    as its `resolved_source`; a resolve WITH a source is never frivolous --
+    he answered, and that is the pursuit. Both default to "", which writes
+    neither field and keeps the frivolous rule as it was, so the nightly
+    caller's rows are byte-equal to before.
     """
     now = time.time() if now is None else now
     row = _raw_row(store, key)
     if row is None:
         return {"ok": False, "why": "no such curiosity"}
     question = str(row.get("question") or "")
-    frivolous = not (row.get("log") or [])
+    via = str(via or "").strip()
+    source = str(source or "").strip()
+    if via and via not in RESOLVE_ROUTES:
+        return {"ok": False, "why": f"unknown route {via!r}"}
+    frivolous = not (row.get("log") or []) and not source
     row["status"] = "resolved"
     row["answer"] = truncate(str(answer or ""), 600)
     row["resolved_at"] = iso(now)
     row["resolved_frivolous"] = frivolous
+    if via:
+        row["resolve_via"] = truncate(via, 40)
+    if source:
+        row["resolved_source"] = truncate(source, 500)
     row["last_touched_ts"] = now
     _write_row(store, key, row)
 
