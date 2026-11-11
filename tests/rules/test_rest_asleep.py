@@ -114,6 +114,8 @@ async def test_THE_TRIGGERS_PARTITION_WITH_NO_REMAINDER():
     #: The social submitter's trigger is the robot's own. This is the one that
     #: spoke at depth 1.0 on 2026-10-14.
     assert "proactive" in ROBOT_TRIGGERS
+    #: BRIEF 432: the inner life's pass is a robot-internal pass, not a wake.
+    assert "inner_life" in ROBOT_TRIGGERS
 
 
 # ==========================================================================

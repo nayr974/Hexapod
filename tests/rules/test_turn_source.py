@@ -137,11 +137,10 @@ def test_THE_MAPPING_IS_INJECTIVE_so_a_FUTURE_MERGE_GOES_RED() -> None:
 def test_EVERY_TRIGGER_IN_THE_TABLE_IS_A_REAL_ADMISSION_TRIGGER() -> None:
     """`PRIORITY` is the one list of triggers, so a typo in the table cannot
     hide: it would be a key the admission table has never heard of."""
-    #: BRIEF 429: `inner_life` is the one trigger admitted at the default
-    #: priority (`priority_of`); adding it to `PRIORITY` would force a side in
-    #: `test_rest_asleep.py`'s wake/robot partition, which 429 does not decide.
+    #: BRIEF 432 restores the check 429 relaxed: `inner_life` is in `PRIORITY`
+    #: at 35, on the robot's side of `test_rest_asleep.py`'s partition.
     for trigger in states.ROBOT_TURN_SOURCES:
-        assert trigger in states.PRIORITY or trigger == states.INNER_LIFE_TRIGGER, trigger
+        assert trigger in states.PRIORITY, trigger
 
 
 def test_A_PERSONS_TURN_IS_UNCHANGED_AND_AN_UNKNOWN_CHANNEL_IS_STILL_NULL() -> None:

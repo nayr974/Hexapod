@@ -69,6 +69,12 @@ PRIORITY = {
     "web": 100,
     "inner_voice": 40,
     "iv_proposal": 40,
+    # BRIEF 432: the inner life's pass (`INNER_LIFE_TRIGGER`, below). Until 432
+    # it was admitted at `DEFAULT_PRIORITY` (20). Below the inner voice's own
+    # proposal (40), above `presence` (30); on the robot's side of the
+    # wake/robot partition (`ROBOT_TRIGGERS`), because it is the robot's own
+    # pass and never a person reaching for it.
+    "inner_life": 35,
     # Declared by task 11 and unused until task 31 Part B.6: the producer is
     # `brain/mind_loop/presence.py`, which turns perception's ledger wakes into
     # `trigger="presence"` turns. Below `voice`/`web` (100) and the inner
@@ -140,8 +146,8 @@ INNER_LIFE_TRIGGER = "inner_life"
 #: BRIEF 429: the inner life's pass is the FIFTH path and is named here, with
 #: the value `'inner_life'` (migration 0023 widens the CHECK). Until 429 its
 #: row was NULL and the history renderer put the robot's own directive under
-#: `user:` on `reachy-iv`. It is not in `PRIORITY` (admitted at
-#: `DEFAULT_PRIORITY`, unchanged). The NULL rows written before 429 stay NULL.
+#: `user:` on `reachy-iv`. The NULL rows written before 429 stay NULL.
+#: BRIEF 432: it is now in `PRIORITY` at 35 and in `ROBOT_TRIGGERS`.
 ROBOT_TURN_SOURCES = {
     SOCIAL_TRIGGER: SOCIAL_SOURCE,
     PRESENCE_TRIGGER: "presence",
@@ -193,6 +199,10 @@ ROBOT_TRIGGERS: tuple[str, ...] = (
     SOCIAL_TRIGGER,
     "ritual",
     IV_PROPOSAL_DELIVER_TRIGGER,
+    #: BRIEF 432: the inner life's pass is robot-internal (read-only, on
+    #: `reachy-iv`, never spoken), so asleep it meets the gate's backstop
+    #: like `iv_proposal`; its scene trigger already skips while asleep.
+    INNER_LIFE_TRIGGER,
 )
 
 #: `engine.py:265`, "Unknown trigger default", verbatim.
