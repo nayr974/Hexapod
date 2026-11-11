@@ -1332,6 +1332,19 @@ first frame); a no-speech capture's row names its kept file; /health.gateway.cli
 Finding (gx10-2's words): the mic runs at drive=0, so ordinary live turns were missing clip_path too,
 not only no-speech ones; turn_started_utc is checked on the first voice turn.
 Next: 438, then 418 again once the ring holds a day of clips.
+DONE (2026-11-11 23:08Z) 438: 240efd80 on origin 23:02:01Z (docs and bench only, mode=ro, no restart).
+docs/results/438-curiosities-and-goals-audit.md: curiosities 36 live / 565 ever; 14 d: 206 minted,
+17 resolved, 176 dropped; 15 of 565 ever led to anything (9 of 36 live by the marks); 0 promoted ever;
+61 of 63 resolves by the nightly digest, 1 by a web search (K47), 2 by his words; 36 of 36 live about
+Ryan, the room or itself, 27 grounded, 2 with no signal; goals 4 live / 5 ever, 0 done, 3 raises all
+spoken; rituals 2 seeds, greeting honoured 4 of 6, welcome-back never; intentions: no state row and no
+ledger rows ever (6.3 reads LIVE in the audit table); interests: no engine; 0 of 229 opinions from a
+curiosity. FINDINGS -> briefs 439 (ephemeral rows never age out: curiosity.py:723-725 stamps before it
+reads; the writer stamps last_seen not last_touched_ts) and 440 (his answer does not close the row:
+mic question answered turn 21766, open 5 h later). Candidates, not briefed: the 9 glance rows call
+fixtures seen since 09-12 "appeared where there was none"; the Atlas Sound goal was answered 11-04 and
+still reads "no progress"; the 6.3 audit row. The alignment read goes to Ryan in this session.
+Next: 439, 440, then 418 again once the ring holds a day of clips.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1748,7 +1761,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 438 (the curiosities and goals audit, a measurement; RUNNING) -> 418 again (the R2T2 screen on a day of real clips, once the ring holds them) -> the next read; 418 again (the R2T2 screen on a day of real clips, once the ring holds them) -> 433 (push_gate's listings honour git's exit) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 439 (an untouched ephemeral question ages out; BUILDING) -> 440 (a question he answers closes) -> 418 again (the R2T2 screen on a day of real clips, once the ring holds them) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1769,10 +1782,12 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-1. 438 (RUNNING; a MEASUREMENT, read-only on gx10-1's store; his ask): every live curiosity, goal,
-   interest, intention and ritual quoted with its origin row and three marks (grounded? about the
-   household? led to anything?), the 14-day and all-time history; the alignment read is Ryan's and the
-   planning session's.
+1. 439 (BUILDING; small, mind): an untouched ephemeral question ages out (438's finding 1: the decay
+   pass stamps last_decay_ts before reading staleness, so a row nobody touched is never 3 h stale; the
+   inner-life writer never stamps last_touched_ts; 10 of 10 live ephemeral rows sit at salience ~0).
+2. 440, after 439 (small, mind + inner life): a question he answers closes (438's finding 2: he answered
+   the mic question at 16:56Z, turn 21766; three rows still open 5 h later; "asked Ryan" has closed 2
+   of 565 ever, both by the nightly digest).
 3. 418 again, once the ring holds a day of clips (24 at 18:39Z 11-11): the R2T2 screen on a day of real clips from 428's ring (0 files at
    23:42Z 11-10; it runs once the ring holds a day of his turns, read from /health.gateway.clip_ring).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
