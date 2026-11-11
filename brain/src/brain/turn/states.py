@@ -69,18 +69,20 @@ PRIORITY = {
     "web": 100,
     "inner_voice": 40,
     "iv_proposal": 40,
-    # BRIEF 432: the inner life's pass (`INNER_LIFE_TRIGGER`, below). Until 432
-    # it was admitted at `DEFAULT_PRIORITY` (20). Below the inner voice's own
-    # proposal (40), above `presence` (30); on the robot's side of the
-    # wake/robot partition (`ROBOT_TRIGGERS`), because it is the robot's own
-    # pass and never a person reaching for it.
-    "inner_life": 35,
     # Declared by task 11 and unused until task 31 Part B.6: the producer is
     # `brain/mind_loop/presence.py`, which turns perception's ledger wakes into
     # `trigger="presence"` turns. Below `voice`/`web` (100) and the inner
     # voice's own proposal (40), above `proactive`/`ritual` (20) -- a wake is
     # the robot noticing someone, and it never outranks a person speaking.
     "presence": 30,
+    # BRIEF 432, AS RULED BY PLANNING: the inner life's pass
+    # (`INNER_LIFE_TRIGGER`, below), admitted at `DEFAULT_PRIORITY` (20) until
+    # 432. 25: below `presence` (30), because a wake ("Ryan just arrived")
+    # outranks the robot's own thinking pass, and above `proactive`/`ritual`
+    # (20). The brief's 35 was an error. On the robot's side of the wake/robot
+    # partition (`ROBOT_TRIGGERS`): it is the robot's own pass, never a person
+    # reaching for it.
+    "inner_life": 25,
     "proactive": 20,
     "ritual": 20,
     "iv_proposal_deliver": 15,
@@ -147,7 +149,7 @@ INNER_LIFE_TRIGGER = "inner_life"
 #: the value `'inner_life'` (migration 0023 widens the CHECK). Until 429 its
 #: row was NULL and the history renderer put the robot's own directive under
 #: `user:` on `reachy-iv`. The NULL rows written before 429 stay NULL.
-#: BRIEF 432: it is now in `PRIORITY` at 35 and in `ROBOT_TRIGGERS`.
+#: BRIEF 432: it is now in `PRIORITY` at 25 and in `ROBOT_TRIGGERS`.
 ROBOT_TURN_SOURCES = {
     SOCIAL_TRIGGER: SOCIAL_SOURCE,
     PRESENCE_TRIGGER: "presence",

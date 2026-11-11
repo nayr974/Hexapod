@@ -1,7 +1,8 @@
-"""432 part (4): `inner_life` enters `PRIORITY` at 35.
+"""432 part (4): `inner_life` enters `PRIORITY` at 25 (planning's ruling).
 
 Brief `docs/tasks/432-four-small-findings-from-the-425-to-431-landings.md`:
-below `iv_proposal` (40), above `presence` (30), and the same row in
+the brief said 35; planning ruled 25, below `presence` (30) and above
+`proactive`/`ritual` (20), and the same row in
 `docs/rules/brain-core.md` section 2. This file is the test that holds the two
 tables equal: every trigger the section names with a value is a `PRIORITY`
 key with that value, and nothing in `PRIORITY` is missing from the section.
@@ -32,12 +33,16 @@ def test_the_brain_core_table_and_PRIORITY_agree():
     assert section_2() == states.PRIORITY
 
 
-def test_inner_life_is_35_between_the_proposal_and_presence():
+def test_inner_life_is_25_below_presence_and_above_proactive_and_ritual():
+    """Planning's ruling on 432 (4): a wake ("Ryan just arrived") outranks the
+    robot's own thinking pass, and that pass outranks the robot's remarks and
+    rituals. The brief's 35 was an error."""
     p = states.PRIORITY
-    assert p[states.INNER_LIFE_TRIGGER] == 35 == section_2()["inner_life"]
-    assert p[states.IV_PROPOSAL_TRIGGER] > p[states.INNER_LIFE_TRIGGER] > p[
-        states.PRESENCE_TRIGGER]
-    assert states.priority_of(states.INNER_LIFE_TRIGGER) == 35, "no longer the default"
+    assert p[states.INNER_LIFE_TRIGGER] == 25 == section_2()["inner_life"]
+    assert p[states.INNER_LIFE_TRIGGER] < p[states.PRESENCE_TRIGGER], "a wake outranks it"
+    assert p[states.INNER_LIFE_TRIGGER] > p["proactive"]
+    assert p[states.INNER_LIFE_TRIGGER] > p["ritual"]
+    assert states.priority_of(states.INNER_LIFE_TRIGGER) == 25, "no longer the default"
 
 
 def test_inner_life_is_the_robots_own_and_never_a_wake():

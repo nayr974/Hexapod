@@ -43,8 +43,8 @@ re-measure or re-decide the value on the GX10), **drop** (do not carry).
 | `voice` | 100 | `engine.py:49` | design doc line 720-726 (2026-06-08) priority table; line 625: "PREEMPT priority for inner_voice (40) vs presence (30) vs proactive (20): these are proposed orderings. Confirm ..." No later confirmation recorded | verbatim |
 | `web` | 100 | `engine.py:49` | same | verbatim |
 | `inner_voice` | 40 | `engine.py:49` | same, "proposed" | verbatim |
-| `inner_life` | 35 | `brain/turn/states.py` `PRIORITY` | brief 432 (2026-11-11): the inner life's pass, admitted at the default 20 until then; below `iv_proposal` (40), above `presence` (30); a robot-internal pass, so on the robot side of the wake/robot partition (`ROBOT_TRIGGERS`) | new in the port (no RRRobot row) |
 | `presence` | 30 | `engine.py:49` | same, "proposed" | verbatim |
+| `inner_life` | 25 | `brain/turn/states.py` `PRIORITY` | brief 432 (2026-11-11), as ruled by the planning session: the inner life's pass, admitted at the default 20 until then; below `presence` (30), because a wake ("Ryan just arrived") outranks the robot's own thinking pass, and above `proactive`/`ritual` (20); the brief's 35 was an error. A robot-internal pass, so on the robot side of the wake/robot partition (`ROBOT_TRIGGERS`) | new in the port (no RRRobot row) |
 | `proactive` | 20 | `engine.py:50` | same | verbatim |
 | `ritual` | 20 | `engine.py:50` | same | verbatim |
 | `iv_proposal` | 40 | `engine.py:50` | commit `2e60673` 2026-06-23 "IV-proposer: read-only inner voice + single foreground actuator"; value equals `inner_voice`, no separate reason | verbatim (plan lists it as "inner-voice proposal 40") |
