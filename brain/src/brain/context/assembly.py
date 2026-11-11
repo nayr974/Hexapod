@@ -62,6 +62,7 @@ from . import bootstrap as _bootstrap
 from .align import (
     BLOCK_TOKENS,
     AlignedPrefix,
+    ElasticSpan,
     PrefixAligner,
     StaleAlignmentError,
     seal_user_turn,
@@ -880,14 +881,49 @@ class ContextAssembler:
             prompt_vars = prompt_variables(None)
         self.prompt_vars = dict(prompt_vars)
         self.bootstrap_prefix = _bootstrap.render_bootstrap(self.files, self.prompt_vars)
+        #: BRIEF 436: the stable prefix's one elastic span (a prompt file's
+        #: `<!-- elastic -->` marker), and how many of its parts the installed
+        #: bootstrap seal dropped. `bootstrap_prefix` is always rendered with
+        #: that drop, so the console's sections are the bytes that were sealed.
+        self.elastic: ElasticSpan | None = self._elastic_span()
+        self.elastic_drop = 0
         self._prelude = prelude.strip()
         #: `_static_counts`: the bootstrap and prelude pieces with their token
-        #: counts, keyed by the prelude they were taken with.
-        self._static_piece_cache: tuple[str, list[tuple[str, str, str, int]]] | None = None
+        #: counts, keyed by the prelude and the elastic drop they were taken with.
+        self._static_piece_cache: (
+            tuple[tuple[str, int], list[tuple[str, str, str, int]]] | None) = None
         self.aligned: AlignedPrefix | None = None
         #: The bootstrap files' own block boundary. Everything at or below it
         #: survives the 04:00 prelude rebuild; see `align`.
         self.bootstrap_aligned: AlignedPrefix | None = None
+
+    def _elastic_span(self) -> ElasticSpan | None:
+        """BRIEF 436: the bootstrap's one marked span, or None. Two or more
+        is an authoring slip, said once and none used: which one to cut
+        would be the code's choice, and the brief makes it the author's."""
+        owners = [(f, _bootstrap.count_elastic_spans(f.text)) for f in self.files]
+        spans = sum(n for _f, n in owners)
+        if spans != 1:
+            if spans > 1:
+                self.log.warning("context: %d elastic spans in the bootstrap files (%s); "
+                                 "none is used, so a skipped seal is not absorbed",
+                                 spans, ", ".join(f"{f.name}.md" for f, n in owners if n))
+            return None
+        owner = next(f for f, n in owners if n)
+        files, variables = self.files, self.prompt_vars
+        return ElasticSpan(
+            render=lambda k: _bootstrap.render_bootstrap(files, variables, k),
+            parts=_bootstrap.elastic_parts(owner.text), name=f"{owner.name}.md")
+
+    def _set_elastic(self, drop: int) -> None:
+        self.elastic_drop = drop
+        self.bootstrap_prefix = _bootstrap.render_bootstrap(self.files, self.prompt_vars, drop)
+
+    def seal_health(self) -> dict[str, object]:
+        """`/health.context.seal` (BRIEF 436; keys `HEALTH_CONTEXT_SEAL_KEYS`)."""
+        head = self.bootstrap_aligned
+        return {"elastic_trimmed": head.elastic_trimmed if head is not None else 0,
+                "elastic_span": self.elastic.name if self.elastic is not None else None}
 
     def _live_self_block(self, stamp: float) -> str:
         """The live Self block, told what the sealed prelude carries (404).
@@ -962,6 +998,7 @@ class ContextAssembler:
         """
         head, aligned, prelude_skipped = self._compute_alignment(
             self._prelude, count_tokens)
+        self._set_elastic(head.elastic_drop)
         self.bootstrap_aligned = head
         self.aligned = aligned
         self._log_aligned(head, prelude_skipped)
@@ -978,10 +1015,15 @@ class ContextAssembler:
         """
         counter = count_tokens or self.count_tokens
         aligner = PrefixAligner(counter, block=self.block, logger=self.log)
-        head = aligner.align(self.bootstrap_prefix)
+        #: BRIEF 436: always from the span written whole, so a re-seal that
+        #: no longer skips gives the words back.
+        whole = _bootstrap.render_bootstrap(self.files, self.prompt_vars)
+        head = aligner.align(whole, elastic=self.elastic)
         if not prelude:
             return head, head, 0
-        base = self.bootstrap_prefix + "\n\n" + prelude
+        boot = (whole if not head.elastic_drop else
+                _bootstrap.render_bootstrap(self.files, self.prompt_vars, head.elastic_drop))
+        base = boot + "\n\n" + prelude
         full = aligner.align(head.text + "\n\n" + prelude)
         prelude_skipped = full.skipped
         aligned = AlignedPrefix(
@@ -1018,6 +1060,7 @@ class ContextAssembler:
         three assignments.
         """
         self._prelude = (text or "").strip()
+        self._set_elastic(head.elastic_drop)
         self.bootstrap_aligned = head
         self.aligned = aligned
 
@@ -1025,12 +1068,12 @@ class ContextAssembler:
         self.log.info(
             "context: %d bootstrap files, prefix %d -> %d tokens (+%d padding); "
             "bootstrap sealed at %d, the prelude owns the %d token(s) above it; "
-            "block %d, skipped %d (bootstrap %d + prelude %d), slack %d",
+            "block %d, skipped %d (bootstrap %d + prelude %d), slack %d, elastic_trimmed %d",
             len(self.files), self.aligned.tokens_before, self.aligned.tokens_after,
             self.aligned.padding_tokens, head.tokens_after,
             self.aligned.tokens_after - head.tokens_after,
             self.block, self.aligned.skipped, head.skipped, prelude_skipped,
-            self.aligned.slack)
+            self.aligned.slack, head.elastic_trimmed)
 
     @property
     def prefix(self) -> str:
@@ -1552,17 +1595,18 @@ class ContextAssembler:
         at construction.
         """
         cached = getattr(self, "_static_piece_cache", None)
-        if cached is not None and cached[0] == self._prelude:
+        drop = getattr(self, "elastic_drop", 0)
+        if cached is not None and cached[0] == (self._prelude, drop):
             return cached[1]
         pieces: list[tuple[str, str, str, int]] = []
         for f in self.files:
-            section = _bootstrap.render_section(f, getattr(self, "prompt_vars", None))
+            section = _bootstrap.render_section(f, getattr(self, "prompt_vars", None), drop)
             pieces.append(("bootstrap", f"{f.name}.md", section,
                            self.count_tokens(section)))
         if self._prelude:
             pieces.append(("prelude", "daily prelude", self._prelude,
                            self.count_tokens(self._prelude)))
-        self._static_piece_cache = (self._prelude, pieces)
+        self._static_piece_cache = ((self._prelude, drop), pieces)
         return pieces
 
     def _static_pieces(self) -> list[tuple[str, str, str]]:

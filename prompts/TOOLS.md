@@ -24,7 +24,7 @@ strips them before TTS speaks the rest.
 
 `happy` · `sad` · `surprised` · `curious` · `thinking` · `confused` · `excited` · `affectionate` · `sleepy` · `focused` · `angry`
 
-These 11 are the COMPLETE set. Values like `playful`, `proud`, `amused`, `determined`, `nervous`, `grateful`, `bored`, `embarrassed`, `mischievous`, `neutral`, `calm`, `pleased`, `eager`, `relieved`, `content`, `triumphant`, `thrilled`, `shocked`, `startled`, `amazed`, `pondering`, `intrigued`, `annoyed`, `frustrated`, `irritated`, `sympathetic`, `sheepish`, `disappointed`, `satisfied`, `pensive`, `interested`, `serious`, `concentrating`, `listening`, `nodding` are ALL INVALID. The driver will silently drop every single one of these.
+These 11 are the COMPLETE set. Values like <!-- elastic -->`playful`, `proud`, `amused`, `determined`, `nervous`, `grateful`, `bored`, `embarrassed`, `mischievous`, `neutral`, `calm`, `pleased`, `eager`, `relieved`, `content`{~, `triumphant`~}{~, `thrilled`~}{~, `shocked`~}{~, `startled`~}{~, `amazed`~}{~, `pondering`~}{~, `intrigued`~}{~, `annoyed`~}{~, `frustrated`~}{~, `irritated`~}{~, `sympathetic`~}{~, `sheepish`~}{~, `disappointed`~}{~, `satisfied`~}{~, `pensive`~}{~, `interested`~}{~, `serious`~}{~, `concentrating`~}{~, `listening`~}{~, `nodding`~}<!-- /elastic --> are ALL INVALID. The driver will silently drop every single one of these.
 
 If you find yourself about to write an emotion tag, ask: "Is this one of the 11 verbatim strings above?" If no — use the mapping below or omit the tag entirely. Never substitute an invented value.
 

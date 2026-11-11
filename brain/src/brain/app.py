@@ -7585,7 +7585,12 @@ class Brain:
             #: reader is `brain.context.blocks.last_thought_on`, the same
             #: function `ContextAssembler.build` calls, so the surface and the
             #: behaviour cannot disagree about what the operator set.
-            "context": {"last_thought": _blocks.last_thought_on()},
+            #: BRIEF 436: `seal`, what the stable prefix's elastic span gave up
+            #: so the bootstrap seal could land on its lower boundary
+            #: (`HEALTH_CONTEXT_SEAL_KEYS`).
+            "context": {"last_thought": _blocks.last_thought_on(),
+                        "seal": (self.assembler.seal_health() if self.assembler is not None
+                                 else {"elastic_trimmed": 0, "elastic_span": None})},
             # Task 11 Part D: what the stable prefix carries beyond the
             # bootstrap files, and when it was last rebuilt.
             "prelude": {

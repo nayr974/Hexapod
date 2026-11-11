@@ -79,6 +79,7 @@ import os
 import pathlib
 import re
 import threading
+from collections.abc import Callable
 
 from .blocks import WORDS_PER_TOKEN, TokenCounter
 
@@ -122,6 +123,32 @@ BLOCK_TOKENS = 1600
 ALIGN_ESTIMATE_ITERS = 10
 ALIGN_WALK_MAX = 64
 MAX_ALIGN_ITERS = ALIGN_ESTIMATE_ITERS + ALIGN_WALK_MAX
+
+#: BRIEF 436: WHAT AN ELASTIC CUT LEAVES THE SEAL. The warning's `trim` is the
+#: least cut that seals at the lower boundary, and it leaves that seal with
+#: zero slack -- one more token of prompt and it skips again. The elastic span
+#: is shortened by `trim + ALIGN_SLACK`, so the re-aligned seal reports
+#: `slack == ALIGN_SLACK`; the span's budget is `ALIGN_HEAD` (measured, with
+#: the filler's closing) plus this, which is the largest cut any skip needs.
+#: 13 is the brief's number: 7 under a 1,600 boundary with a 34-token header
+#: trims 28 + 13 = 41.
+ALIGN_SLACK = 13
+
+
+@dataclasses.dataclass(frozen=True)
+class ElasticSpan:
+    """BRIEF 436: the stable prefix's one elastic span, as its renderer sees it.
+
+    `render(k)` is the WHOLE prefix with the span's last `k` droppable parts
+    left out (`render(0)` is the prefix as written); `parts` is how many it
+    has. The words are the prompt author's (`context.bootstrap.render_elastic`
+    reads the marker), so a cut never invents or rewrites text.
+    """
+
+    render: Callable[[int], str]
+    parts: int
+    #: Where the span lives, for the line and `/health.context.seal`.
+    name: str = ""
 
 #: `BRAIN_TIER_A_LOG`'s default: where `deploy/tier-a-vllm.service` sends the
 #: engine's stdout ("WHERE THIS UNIT LOGS").
@@ -823,6 +850,11 @@ class AlignedPrefix:
     #: re-renders the filler from a word count (`SessionHistory.region_text`'s
     #: `lines` layout) renders the same units the count was taken of.
     units: tuple[str, ...] = ALIGN_WORDS
+    #: BRIEF 436: tokens the elastic span gave up so this seal could land on
+    #: the lower boundary (0 when nothing was cut), and how many of its parts
+    #: were dropped to do it, so the caller renders the same text.
+    elastic_trimmed: int = 0
+    elastic_drop: int = 0
 
     @property
     def padding_tokens(self) -> int:
@@ -919,7 +951,8 @@ class PrefixAligner:
         self.max_iters = max_iters
         self.log = logger or _LOG
 
-    def align(self, prefix: str, *, minimum: int = 0) -> AlignedPrefix:
+    def align(self, prefix: str, *, minimum: int = 0,
+              elastic: ElasticSpan | None = None) -> AlignedPrefix:
         """Pad `prefix` to a multiple of `block`, of at least `minimum` tokens.
 
         `minimum` is task 13 Part E's addition and defaults to the behaviour
@@ -930,7 +963,86 @@ class PrefixAligner:
         hand it a seal with no slack that re-sealed again on the following
         turn. `SessionHistory.seal` passes the boundary one whole block above
         the region's current capacity, and gets a block of padding to spend.
+
+        BRIEF 436: `elastic` is the stable prefix's one elastic span, with
+        `elastic.render(0) == prefix`. When the first pass skips a block that
+        is not structural, the span is cut by the warning's trim plus
+        `ALIGN_SLACK` (within its budget) and the prefix aligned ONCE more, so
+        the seal lands on the lower boundary; the WARNING is left for the skip
+        the span cannot absorb, and says so.
         """
+        first, line, trim, structural, head = self._search(prefix, minimum)
+        result, reason = first, ""
+        if elastic is not None and first.skipped > 0 and not structural:
+            result, reason = self._absorb(first, trim, head, minimum, elastic)
+        if elastic is not None:
+            line += f", elastic_trimmed {result.elastic_trimmed}"
+            if result is not first:
+                line = (f"{result.note}, elastic_trimmed {result.elastic_trimmed} "
+                        f"(first pass {first.tokens_before} -> {first.tokens_after} skipped "
+                        f"{first.skipped}; {result.elastic_drop} part(s) of the elastic span"
+                        f"{' in ' + elastic.name if elastic.name else ''} dropped)")
+        self.log.info("prefix alignment: %s", line)
+        if result.skipped > 0 and not structural:
+            self._warn_skipped(result, trim, head, reason or (
+                "" if elastic is None else "the elastic span cannot absorb it"))
+        return result
+
+    def _absorb(self, first: AlignedPrefix, trim: int, head: int, minimum: int,
+                elastic: ElasticSpan) -> tuple[AlignedPrefix, str]:
+        """BRIEF 436: cut the elastic span by `trim + ALIGN_SLACK` and re-align
+        once. Returns the first pass and why, when the span cannot do it."""
+        c0, need = first.tokens_before, trim + ALIGN_SLACK
+        budget = head + ALIGN_SLACK
+        if elastic.parts <= 0:
+            return first, "the elastic span cannot absorb it (it has no droppable part)"
+
+        def cut(k: int) -> int:
+            return c0 - self.count_tokens(elastic.render(k))
+
+        most = cut(elastic.parts)
+        if most < need:
+            return first, (f"the elastic span cannot absorb it (it sheds at most {most} "
+                           f"of the {need} token(s) needed)")
+        lo, hi = 1, elastic.parts           # the fewest parts whose cut reaches `need`
+        while lo < hi:
+            mid = (lo + hi) // 2
+            if cut(mid) >= need:
+                hi = mid
+            else:
+                lo = mid + 1
+        trimmed = cut(lo)
+        if trimmed > budget:
+            return first, (f"the elastic span cannot absorb it (its smallest cut that "
+                           f"reaches {need} is {trimmed}, over its {budget}-token budget)")
+        second, _line, _trim, _structural, _head = self._search(elastic.render(lo), minimum)
+        if second.skipped > 0:
+            return first, (f"the elastic span cannot absorb it (cut by {trimmed}, the "
+                           f"re-align still skipped {second.skipped})")
+        return dataclasses.replace(second, elastic_trimmed=trimmed, elastic_drop=lo), ""
+
+    def _warn_skipped(self, out: AlignedPrefix, trim: int, head: int, reason: str) -> None:
+        # The whole point of the 2026-09-25 patch. `trim` is the actionable
+        # number: cut that many tokens from the stable prefix and the base falls
+        # to `reachable - head - 1`, the largest base that still seals at
+        # `reachable`. `head` is `ALIGN_HEAD` plus the filler's measured
+        # closing (436: without it the live TRIM 26 was one short).
+        c0, n, count = out.tokens_before, out.block, out.tokens_after
+        reachable = count - out.skipped * n
+        self.log.warning(
+            "prefix alignment SKIPPED %d whole %d-token block(s): the base counts "
+            "%d, only %d token(s) under the %d boundary, and ALIGN_HEAD costs %d "
+            "tokens before the first filler word can be added, so the seal had to "
+            "go to %d instead. TRIM %d token(s) from the stable prefix to seal at "
+            "%d and stop paying %d cached prefix tokens on every turn.%s",
+            out.skipped, n, c0, reachable - c0, reachable, head, count,
+            trim, reachable, count - reachable, f" ({reason})" if reason else "")
+
+    def _search(self, prefix: str, minimum: int
+                ) -> tuple[AlignedPrefix, str, int, bool, int]:
+        """One alignment, NOT logged: the seal, its INFO line (after
+        "prefix alignment: "), the trim a skip names, whether a skip is
+        structural, and the header's measured cost."""
         n, c0 = self.block, self.count_tokens(prefix)
         floor_tokens = n * math.ceil(max(0, minimum) / n)
         if c0 % n == 0 and c0 >= floor_tokens:
@@ -945,9 +1057,9 @@ class PrefixAligner:
             note = (f"already a multiple of {n}; no filler added, block {n}, "
                     f"skipped 0, SLACK 0 -- one more token of prompt costs a "
                     f"whole {n}-token block")
-            self.log.info("prefix alignment: %d tokens, %s", c0, note)
             _note_search(aligns=1, already_aligned=1)
-            return AlignedPrefix(prefix, c0, c0, 0, 1, note, block=n, skipped=0, slack=0)
+            return (AlignedPrefix(prefix, c0, c0, 0, 1, note, block=n, skipped=0, slack=0),
+                    f"{c0} tokens, {note}", 0, False, 0)
         # BRIEF 405: A SEARCH THAT ENDS. The estimate steps aim at the
         # boundary using the filler's MARGINAL cost -- the slope between the
         # last two filler counts, or, before there are two, the first count
@@ -1057,20 +1169,9 @@ class PrefixAligner:
         structural = overhead + 1 >= n
         if structural and skipped > 0:
             note += f" (structural: ALIGN_HEAD {overhead} >= block {n} - 1)"
-        self.log.info("prefix alignment: %s", note)
-        if skipped > 0 and not structural:
-            # The whole point of the patch. `trim` is the actionable number:
-            # cut that many tokens from the stable prefix and the base falls to
-            # `reachable - overhead - 1`, which is the largest base that still
-            # seals at `reachable`.
-            trim = c0 + overhead + 1 - reachable
-            self.log.warning(
-                "prefix alignment SKIPPED %d whole %d-token block(s): the base counts "
-                "%d, only %d token(s) under the %d boundary, and ALIGN_HEAD costs %d "
-                "tokens before the first filler word can be added, so the seal had to "
-                "go to %d instead. TRIM %d token(s) from the stable prefix to seal at "
-                "%d and stop paying %d cached prefix tokens on every turn.",
-                skipped, n, c0, reachable - c0, reachable, overhead, count,
-                trim, reachable, count - reachable)
-        return AlignedPrefix(text, c0, count, words, used + 1, note,
-                             block=n, skipped=skipped, slack=slack, units=units)
+        # BRIEF 436: the trim counts the filler's closing too -- the search's
+        # `fixed` does -- or the cut it names lands one token short.
+        trim = c0 + fixed + 1 - reachable if skipped > 0 and not structural else 0
+        aligned = AlignedPrefix(text, c0, count, words, used + 1, note,
+                                block=n, skipped=skipped, slack=slack, units=units)
+        return aligned, note, trim, structural, fixed

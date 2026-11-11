@@ -21,6 +21,7 @@ from __future__ import annotations
 import dataclasses
 import hashlib
 import pathlib
+import re
 from collections.abc import Mapping
 
 ORDER = ("AGENTS", "SOUL", "TOOLS", "IDENTITY", "USER", "HEARTBEAT", "BOOTSTRAP", "MEMORY")
@@ -149,8 +150,57 @@ def load_bootstrap(root: str | pathlib.Path, session_type: str = "main",
     return out
 
 
+#: BRIEF 436: THE STABLE PREFIX'S ONE ELASTIC SPAN, MARKED BY ITS AUTHOR.
+#: A prompt file wraps one sentence or list in ``<!-- elastic -->`` ...
+#: ``<!-- /elastic -->`` and brackets the words that may go in ``{~ ~}``
+#: (a list's trailing examples, say). Rendered whole, the markers and the
+#: brackets vanish and the text is what it was; when a seal would skip a
+#: block, `PrefixAligner.align` asks for the span with its last `k` parts
+#: left out (`render_elastic(text, k)`), so the words cut are the author's
+#: choice and never the code's.
+ELASTIC_OPEN = "<!-- elastic -->"
+ELASTIC_CLOSE = "<!-- /elastic -->"
+_ELASTIC = re.compile(re.escape(ELASTIC_OPEN) + r"(.*?)" + re.escape(ELASTIC_CLOSE), re.S)
+_OPTIONAL = re.compile(r"\{~(.*?)~\}", re.S)
+
+
+def count_elastic_spans(text: str) -> int:
+    """How many marked spans `text` carries; the assembler uses one or none."""
+    return len(_ELASTIC.findall(text))
+
+
+def elastic_parts(text: str) -> int:
+    """The droppable parts in `text`'s first span (0 without one)."""
+    found = _ELASTIC.search(text)
+    return len(_OPTIONAL.findall(found.group(1))) if found else 0
+
+
+def render_elastic(text: str, drop: int = 0) -> str:
+    """`text` with its markers gone and the first span's last `drop` parts
+    left out; every other part keeps its words. Text without a marker is
+    returned unchanged."""
+    if ELASTIC_OPEN not in text and "{~" not in text:
+        return text
+    first = [True]
+
+    def span(m: re.Match[str]) -> str:
+        body = m.group(1)
+        if not first[0]:
+            return _OPTIONAL.sub(lambda o: o.group(1), body)
+        first[0] = False
+        keep = len(_OPTIONAL.findall(body)) - max(0, drop)
+        seen = [0]
+
+        def part(o: re.Match[str]) -> str:
+            seen[0] += 1
+            return o.group(1) if seen[0] <= keep else ""
+        return _OPTIONAL.sub(part, body)
+    return _ELASTIC.sub(span, text)
+
+
 def render_bootstrap(files: list[BootstrapFile],
-                     variables: Mapping[str, str] | None = None) -> str:
+                     variables: Mapping[str, str] | None = None,
+                     elastic_drop: int = 0) -> str:
     """The bootstrap files as one system-message body.
 
     **BRIEF 430: `{{name}}` IS A VALUE RENDERED ONCE, AT THE SEAL.** A file may
@@ -160,16 +210,17 @@ def render_bootstrap(files: list[BootstrapFile],
     never moves mid-boot. The `BootstrapFile.text` and its digest stay the
     file's own bytes, which is what `/health` and the console compare.
     """
-    return "\n\n".join(render_section(f, variables) for f in files)
+    return "\n\n".join(render_section(f, variables, elastic_drop) for f in files)
 
 
-def render_section(f: BootstrapFile, variables: Mapping[str, str] | None = None) -> str:
+def render_section(f: BootstrapFile, variables: Mapping[str, str] | None = None,
+                   elastic_drop: int = 0) -> str:
     """One file's `## NAME.md` section, its `{{name}}` values filled.
 
     The one spelling of a section: the console's Prompt tab counts the
     sections one at a time and must count the bytes the seal carries.
     """
-    body = f"## {f.name}.md\n{f.text.strip()}"
+    body = f"## {f.name}.md\n{render_elastic(f.text.strip(), elastic_drop)}"
     for name, value in (variables or {}).items():
         body = body.replace("{{" + name + "}}", value)
     return body

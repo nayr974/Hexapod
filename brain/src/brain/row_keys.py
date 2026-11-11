@@ -276,6 +276,7 @@ __all__ = [
     "HEALTH_WRITES",
     "HEALTH_ENGINE_VERIFICATION_ADDS",
     "HEALTH_MIND_INNER_LIFE_ADDS",
+    "HEALTH_CONTEXT_SEAL_KEYS",
     "HEALTH_ENGINE_KEYS",
     "LINTED",
     "DIARIZATION_EVENT",
@@ -2510,6 +2511,14 @@ HEALTH_ENGINE_KEYS: frozenset[str] = frozenset({
 #: `tests/rules/test_429_an_inner_life_row_has_its_own_source.py` holds the
 #: block equal to it.
 HEALTH_MIND_INNER_LIFE_ADDS: frozenset[str] = frozenset({"rows_sourced"})
+
+#: BRIEF 436: the keys `/health.context.seal` carries -- the tokens the
+#: stable prefix's elastic span gave up at the installed seal (0 when none)
+#: and the prompt file that owns the span (None without one). Nested, so
+#: declared beside `HEALTH_WRITES` the way 426 declared
+#: `HEALTH_ENGINE_VERIFICATION_ADDS`;
+#: `tests/rules/test_436_the_seal_never_skips_a_block.py` holds it equal.
+HEALTH_CONTEXT_SEAL_KEYS: frozenset[str] = frozenset({"elastic_trimmed", "elastic_span"})
 
 HEALTH_WRITES: frozenset[str] = frozenset({
     #: TASK 252: the boot probes' re-attempt loop. Declared because
