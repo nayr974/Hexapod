@@ -316,23 +316,29 @@ def test_the_ceiling_is_a_knob_and_the_default_is_sixteen(store):
 
     # 1. the constant, read the way the brain reads it -- through Config, with
     #    the live brain.env's own two lines.
-    #: 427: the block in force is the live Qwen container's 1600 again, and
-    #: the ceiling the same 12,800-token span, 8 x 1,600 (395 had it at
-    #: 400 x 32; it was 16 x 800 before that).
-    live = {"BRAIN_HISTORY": "1", "BRAIN_PREFIX_BLOCK": "1600"}
+    #: 395 stage (ii): the block in force is Gemma 4's 32, and the ceiling
+    #: the same 12,800-token span (was 16 x 800 and, live, 8 x 1,600).
+    live = {"BRAIN_HISTORY": "1", "BRAIN_PREFIX_BLOCK": "32"}
     cfg = Config.from_env(live)
     block = resolve_block_size(override=cfg.prefix_block).tokens
-    assert block == 1600, "BRAIN_PREFIX_BLOCK wins over probe and default (align.py)"
-    assert DEFAULT_MAX_BLOCKS == 8
+    assert block == 32, "BRAIN_PREFIX_BLOCK wins over probe and default (align.py)"
+    assert DEFAULT_MAX_BLOCKS == 400
     assert cfg.history_max_blocks == DEFAULT_MAX_BLOCKS
     assert block * cfg.history_max_blocks == 12_800, (
         "the region the constant's docstring claims, at the block now in force")
     assert Config.from_env({"BRAIN_HISTORY_MAX_BLOCKS": "3"}).history_max_blocks == 3
     assert Config.from_env({"BRAIN_HISTORY": "0"}).history is False
 
-    # 2. the deployment record says the same thing the default does.
+    # 2. the deployment record says the same thing the default does -- as a
+    #    TOKEN SPAN, which is the quantity (395: "the span is the quantity").
+    #    427 repinned the example to the live Qwen container (8 x 1,600), so
+    #    the example's block count no longer equals the default's (400, at the
+    #    32-token block); what must not drift is the 12,800 tokens both buy.
     example = (REPO / "deploy" / "brain.env.example").read_text(encoding="utf-8")
-    assert "\nBRAIN_HISTORY_MAX_BLOCKS=8\n" in example, (
+    ex = dict(ln.split("=", 1) for ln in example.splitlines()
+              if ln.startswith(("BRAIN_HISTORY_MAX_BLOCKS=", "BRAIN_PREFIX_BLOCK=")))
+    example_span = int(ex["BRAIN_HISTORY_MAX_BLOCKS"]) * int(ex["BRAIN_PREFIX_BLOCK"])
+    assert example_span == DEFAULT_MAX_BLOCKS * 32 == 12_800, (
         "the example env and the code default drifting apart is the defect")
 
     # 3. and sixteen of those blocks land the seal ON an 800 boundary: the
