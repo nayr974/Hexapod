@@ -25,6 +25,78 @@ MODEL = 'local-inference-lab/Qwen3.8-Flash-Next-NVFP4'
 MIA = 'e74e7af934c19799eca5a2c0dc9f97bc6decd784'
 REV = '7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd'
 MEMWATCH_SHA = '7c090fbc35575a4b49d79f17e91bbac6d058d7d7d46c1a57a0b7eda959a1fde7'
+# ---------------------------------------------------------- THE CHECKPOINTS
+#
+# **TASK 435: THE CHECKPOINT IS A PLAN FIELD, CHOSEN FROM A REVIEWED TABLE.**
+# The engine's model argument (`Cmd[0]`: a repo id the hub resolves through
+# `refs/main`, or a snapshot path) and `VLLM_PLE_PACKED_TABLE_DIR` (the packed
+# n-gram table the runtime mmaps) are a PAIR: a checkpoint is served with its
+# own table and with no other. Until 435 both were literals inside `make_plan`,
+# `proposed_args` and `file_receipts`, so the only checkpoint this tool could
+# plan was the one it was written for. Now the source's pair must be ONE ROW of
+# this table (an unreviewed model or a mismatched pair is refused), `capture
+# --checkpoint NAME` plans another row, and the plan records the change as
+# `checkpoint` + `delta` -- exactly `Cmd[0]` and the table dir, nothing else.
+# A plan that names no checkpoint (or the source's own) carries neither key and
+# is byte-identical to the plan this tool made before 435: the NVFP4 plan is the
+# way back and stays reproducible from this code.
+#   ADDING A ROW IS THE REVIEW RECORD: date it and name what served from it;
+# never edit or delete a row, because a plan somewhere is replayed against it.
+TABLE_KEY = 'VLLM_PLE_PACKED_TABLE_DIR'
+PLE_TABLE_FILE = 'language_model.model.layers.1.ple.ple_embedding.ngram_embedding.packed_u8'
+HF_CTR = '/root/.cache/huggingface'
+VLLM_CTR = '/root/.cache/vllm'
+
+
+class Checkpoint:
+    """One reviewed (model argument, packed table) pair."""
+
+    def __init__(self, name, *, model, table_dir, table_bytes, revision=None, provenance=''):
+        self.name = name
+        self.model = model
+        self.table_dir = table_dir
+        self.table_bytes = table_bytes
+        #: set for a repo-id model: what `refs/main` must hold; None for a path
+        self.revision = revision
+        self.provenance = provenance
+
+
+CHECKPOINTS = {
+    # 2026-09-21: task 58 boot 3, served until 435; the way back.
+    'nvfp4-7c4f1bc1': Checkpoint(
+        'nvfp4-7c4f1bc1', model=MODEL, revision=REV,
+        table_dir=VLLM_CTR + '/ple_cache/local-inference-lab--Qwen3.8-Flash-Next-NVFP4',
+        table_bytes=28_800_138_240,
+        provenance='task 58 boot 3 (2026-09-21) to 435; the literals make_plan used'),
+    # 2026-11-11: results 434 arm E served this pair under qwen38-flash-bench434
+    # (path /bench434/ckpt then); moved into the live home by 435 step 1.
+    'fp8engram-435': Checkpoint(
+        'fp8engram-435',
+        model=(HF_CTR + '/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4'
+               '/snapshots/' + REV + '-fp8engram'),
+        table_dir=(VLLM_CTR + '/ple_cache/'
+                   'local-inference-lab--Qwen3.8-Flash-Next-NVFP4-fp8engram'),
+        table_bytes=51_200_245_760,
+        provenance='results 434 arm E; 435 bench/435/raw (hashes and the move)'),
+}
+
+
+def checkpoint_named(name):
+    ckpt = CHECKPOINTS.get(name)
+    need(ckpt is not None, 'no reviewed checkpoint named ' + str(name))
+    return ckpt
+
+
+def checkpoint_of(model, table_dir):
+    """The reviewed row this (model, table) pair is, or a refusal."""
+    need(any(c.model == model for c in CHECKPOINTS.values()), 'model mismatch')
+    for ckpt in CHECKPOINTS.values():
+        if ckpt.model == model and ckpt.table_dir == table_dir:
+            return ckpt
+    raise ValueError('unreviewed checkpoint pair: the model and ' + TABLE_KEY
+                     + ' name different checkpoints; values withheld')
+
+
 PKG = '/usr/local/lib/python3.12/dist-packages/vllm/'
 # THE REVIEWED `--gpu-memory-utilization` BASELINES, DATED, newest first.
 # A FROZEN ARGV IS REPLAYED UNDER THE BASELINE IT WAS FROZEN UNDER, never under
@@ -175,12 +247,13 @@ def flag(args, name):
     return index + 1
 
 
-def proposed_args(args, gmu=GMU_REVIEWED):
+def proposed_args(args, gmu=GMU_REVIEWED, checkpoint=None):
     # The copy is NOT dead code now that nothing below mutates: `make_plan` assigns
     # this result into a payload that is then handed to Docker, and returning the
     # caller's own list would alias the live source container's `Config.Cmd`.
     args = args.copy()
-    need(args[0] == MODEL, 'model mismatch')
+    #: 435: any reviewed checkpoint's model, not one literal (CHECKPOINTS)
+    need(any(args[0] == c.model for c in CHECKPOINTS.values()), 'model mismatch')
     # `gmu` DEFAULTS TO THE CURRENT REVIEWED VALUE and is still a DRIFT TRIPWIRE, not
     # a knob: it must name a reviewed, dated entry, so a caller cannot invent a
     # utilisation by passing one. A tripwire has a direction -- while this value was
@@ -276,6 +349,13 @@ def proposed_args(args, gmu=GMU_REVIEWED):
     # PROVENANCE ONLY and explicitly no longer derived from GMU). GREP THOSE SYMBOLS,
     # never a line number: that file's lines moved three times in the two days around
     # this change. At d05ff05a they were :651 and :655.
+    #
+    # 435: THE ONE DELTA, and the push that adds it moves nothing else. A plan
+    # that names a checkpoint proposes its model argument; every other token is
+    # the source's, validated above. `checkpoint=None` proposes nothing, which is
+    # the replay contract check_live.py holds this function to.
+    if checkpoint is not None:
+        args[0] = checkpoint.model
     return args
 
 
@@ -351,7 +431,7 @@ def spec_for(image_digest):
     return spec
 
 
-def make_plan(source, image, expected_image, host, gmu=GMU_REVIEWED):
+def make_plan(source, image, expected_image, host, gmu=GMU_REVIEWED, checkpoint=None):
     need(source['Name'] == '/qwen38-flash' and source['State']['Running'],
          'capture requires the running named baseline')
     need(source['Image'] == image['Id'] == expected_image, 'image identity mismatch')
@@ -370,14 +450,29 @@ def make_plan(source, image, expected_image, host, gmu=GMU_REVIEWED):
     need(not any(k.endswith(('TOKEN', 'API_KEY', 'SECRET')) for k in live_env),
          'credential environment unsupported; values withheld')
     need(set(base_env) <= set(live_env), 'image environment entries were removed')
+    #: 435: the source's (Cmd[0], table) pair is one reviewed checkpoint, and
+    #: the allowlist's table value is THAT checkpoint's, not a literal.
+    env_allow = dict(spec.env_allow)
+    source_ckpt = target = None
+    if TABLE_KEY in env_allow:
+        source_ckpt = checkpoint_of(config['Cmd'][0], live_env.get(TABLE_KEY))
+        env_allow[TABLE_KEY] = source_ckpt.table_dir
+        target = checkpoint_named(checkpoint) if checkpoint else source_ckpt
+    else:
+        need(checkpoint is None, 'this spec carries no checkpoint table')
+    planned_env = dict(live_env)
+    if target is not None:
+        planned_env[TABLE_KEY] = target.table_dir
     overrides = []
     for key, value in live_env.items():
-        if key in spec.env_allow:
-            need(value == spec.env_allow[key], 'allowlisted environment drift: ' + key)
+        if key in env_allow:
+            need(value == env_allow[key], 'allowlisted environment drift: ' + key)
         if key not in base_env or base_env[key] != value:
-            need(key in spec.env_allow, 'unreviewed environment override; values withheld')
+            need(key in env_allow, 'unreviewed environment override; values withheld')
+    for key, value in planned_env.items():
+        if key not in base_env or base_env[key] != value:
             overrides.append(key + '=' + value)
-    for key, value in spec.env_allow.items():
+    for key, value in env_allow.items():
         need(live_env.get(key) == value, 'required environment absent: ' + key)
     hc = source['HostConfig']
     need(hc['NetworkMode'] == 'host' and hc['IpcMode'] == 'host', 'network/IPC drift')
@@ -423,14 +518,14 @@ def make_plan(source, image, expected_image, host, gmu=GMU_REVIEWED):
     payload = copy.deepcopy(config)
     payload['Image'] = expected_image
     payload['Env'] = overrides  # Docker inherits unchanged defaults from the pinned image.
-    payload['Cmd'] = proposed_args(config['Cmd'], gmu)
+    payload['Cmd'] = proposed_args(config['Cmd'], gmu, target)
     payload['HostConfig'] = copy.deepcopy(hc)
     payload['HostConfig']['RestartPolicy'] = {'Name': 'no', 'MaximumRetryCount': 0}
     payload['HostConfig']['LogConfig'] = copy.deepcopy(LOG_CONFIG)  # 371
     # `gmu_baseline` is what makes this plan replayable later: `compare_candidate`
     # reads it back instead of assuming today's reviewed value, so a plan captured
     # before a cutover still compares against the engine it was captured from.
-    return {'schema': 1, 'owner_host': host, 'source_id': source['Id'],
+    plan = {'schema': 1, 'owner_host': host, 'source_id': source['Id'],
             'gmu_baseline': gmu,
             'source_behavior_sha256': digest(behavior(source)),
             'image_id': expected_image, 'image_config_sha256': digest(image['Config']),
@@ -438,6 +533,17 @@ def make_plan(source, image, expected_image, host, gmu=GMU_REVIEWED):
             'candidate_name': 'qwen38-flash-d9d10-' + source['Id'][:12],
             'payload': payload, 'expected_block': spec.expected_block,
             'note': 'owner-local capture; no deployment/quality/performance claim'}
+    #: 435: only a CHANGE of checkpoint adds keys, so the same-checkpoint plan
+    #: is the pre-435 plan byte for byte (the immutable fixture records hold it).
+    if target is not None and target is not source_ckpt:
+        plan['checkpoint'] = {'name': target.name, 'model': target.model,
+                              'ple_table_dir': target.table_dir}
+        plan['delta'] = [
+            {'field': 'Cmd[0]', 'live': config['Cmd'][0], 'plan': target.model},
+            {'field': 'Env.' + TABLE_KEY, 'live': live_env[TABLE_KEY],
+             'plan': target.table_dir},
+        ]
+    return plan
 
 
 def compare_candidate(source, candidate, plan):
@@ -450,7 +556,16 @@ def compare_candidate(source, candidate, plan):
     need('gmu_baseline' in plan, 'plan predates the dated baseline table; recapture')
     expected = copy.deepcopy(behavior(source))
     expected['config']['Image'] = plan['image_id']
-    expected['config']['Cmd'] = proposed_args(source['Config']['Cmd'], plan['gmu_baseline'])
+    #: 435: the plan's checkpoint, when it names one, is the reviewed delta:
+    #: Cmd[0] and the table dir, and the comparison below allows nothing else.
+    target = checkpoint_named(plan['checkpoint']['name']) if 'checkpoint' in plan else None
+    if target is not None:
+        need(plan['checkpoint'] == {'name': target.name, 'model': target.model,
+                                    'ple_table_dir': target.table_dir},
+             'plan checkpoint differs from the reviewed table')
+        expected['config']['Env'][TABLE_KEY] = target.table_dir
+    expected['config']['Cmd'] = proposed_args(source['Config']['Cmd'], plan['gmu_baseline'],
+                                              target)
     expected['host']['RestartPolicy'] = {'Name': 'no', 'MaximumRetryCount': 0}
     expected['host']['LogConfig'] = copy.deepcopy(LOG_CONFIG)  # 371: the reviewed delta
     actual = copy.deepcopy(behavior(candidate))
@@ -468,20 +583,50 @@ def compare_candidate(source, candidate, plan):
     need(not candidate['State']['Running'], 'candidate must still be stopped')
 
 
+def _mount_source(source, destination):
+    return Path(next(m["Source"] for m in source["Mounts"] if m["Destination"] == destination))
+
+
+def _checkpoint_layout(plan, source):
+    """Where the plan's checkpoint lives on THIS host, read from the plan's own
+    fields (435): the model is `payload.Cmd[0]`; the table dir is the plan's
+    `checkpoint` when it changes one, else the source's (a same-checkpoint plan
+    copies it, and the image may carry it as a default the payload omits)."""
+    model = plan['payload']['Cmd'][0]
+    table_dir = (plan.get('checkpoint') or {}).get('ple_table_dir') \
+        or env_map(source['Config']['Env']).get(TABLE_KEY)
+    ckpt = checkpoint_of(model, table_dir)
+    hf = _mount_source(source, HF_CTR)
+    if ckpt.revision is not None:
+        hub = hf / 'hub' / ('models--' + model.replace('/', '--'))
+        ref = hub / 'refs/main'
+        snap = hub / 'snapshots' / ckpt.revision
+        paths = [ref]
+    else:
+        need(model.startswith(HF_CTR + '/hub/') and '..' not in model.split('/'),
+             'snapshot path outside the hub bind')
+        ref = None
+        snap = hf / model[len(HF_CTR) + 1:]
+        paths = []
+    paths += [snap / 'config.json', snap / 'chat_template.jinja', snap / 'tokenizer_config.json']
+    need(table_dir.startswith(VLLM_CTR + '/') and '..' not in table_dir.split('/'),
+         'packed table outside the vLLM cache bind')
+    table = _mount_source(source, VLLM_CTR) / table_dir[len(VLLM_CTR) + 1:] / PLE_TABLE_FILE
+    return ckpt, paths, ref, (table, ckpt.table_bytes)
+
+
+def checkpoint_receipt_paths(plan, source):
+    """The checkpoint's receipted small files, and its table with its size."""
+    _, paths, _, table = _checkpoint_layout(plan, source)
+    return paths, table
+
+
 def file_receipts(plan, source):
     paths = [Path(m['Source']) for m in source['Mounts'] if m['Destination'].startswith(PKG)
              or m['Destination'] == '/root/draft_vocab.txt']
     paths += [Path(plan['memwatch']), Path(plan['stage']) / '.t58-stage']
-    hf = Path(
-        next(
-            m["Source"] for m in source["Mounts"] if m["Destination"] == "/root/.cache/huggingface"
-        )
-    )
-    hub = hf / 'hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4'
-    ref = hub / 'refs/main'
-    paths += [ref, hub / 'snapshots' / REV / 'config.json',
-              hub / 'snapshots' / REV / 'chat_template.jinja',
-              hub / 'snapshots' / REV / 'tokenizer_config.json']
+    ckpt, ckpt_paths, ref, (table, table_bytes) = _checkpoint_layout(plan, source)
+    paths += ckpt_paths
     receipts = {}
     for p in paths:
         need(not any(x.is_symlink() for x in (p, *p.parents)), 'symlinked runtime file refused')
@@ -494,23 +639,13 @@ def file_receipts(plan, source):
             need(sha == MEMWATCH_SHA, 'watchdog differs from pinned recipe')
         if p.name == '.t58-stage':
             need(('commit ' + MIA) in data.decode().splitlines(), 'stage commit mismatch')
-        if p == ref:
-            need(data == REV.encode(), 'checkpoint revision/ref mismatch')
+        if ref is not None and p == ref:
+            need(data == ckpt.revision.encode(), 'checkpoint revision/ref mismatch')
         receipts[str(p)] = [st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, sha]
     # The PLE table is stat-only: never read/hash a large model artifact here.
-    cache = Path(
-        next(m["Source"] for m in source["Mounts"] if m["Destination"] == "/root/.cache/vllm")
-    )
-    table = (
-        cache
-        / (
-            "ple_cache/local-inference-lab--Qwen3.8-Flash-Next-NVFP4"
-            "/language_model.model.layers.1.ple.ple_embedding.ngram_embedding.packed_u8"
-        )
-    )
     st = table.stat()
     need(
-        stat.S_ISREG(st.st_mode) and st.st_size == 28_800_138_240,
+        stat.S_ISREG(st.st_mode) and st.st_size == table_bytes,
         "packed PLE table missing/size mismatch",
     )
     receipts[str(table)] = [
@@ -521,6 +656,18 @@ def file_receipts(plan, source):
         "STAT_ONLY_NOT_REHASHED",
     ]
     return receipts
+
+
+def candidate_receipt(plan, candidate_id, source=None):
+    """What `create-stopped` writes (435): the candidate, the plan's digest, the
+    two checkpoint fields, and the diff from the live argv -- `[]` for a plan
+    that changes nothing, else exactly `Cmd[0]` and the table dir."""
+    table = (plan.get('checkpoint') or {}).get('ple_table_dir') \
+        or env_map(plan['payload']['Env']).get(TABLE_KEY) \
+        or (env_map(source['Config']['Env']).get(TABLE_KEY) if source else None)
+    return {'candidate_id': candidate_id, 'plan_sha256': digest(plan),
+            'model': plan['payload']['Cmd'][0], 'ple_table_dir': table,
+            'delta': copy.deepcopy(plan.get('delta', []))}
 
 
 class UnixHTTP(http.client.HTTPConnection):
@@ -553,10 +700,10 @@ class Docker:
         return self.call('GET', '/images/' + identity + '/json')
 
 
-def capture(docker, expected_image, host):
+def capture(docker, expected_image, host, checkpoint=None):
     source = docker.container('qwen38-flash')
     image = docker.image(expected_image)
-    plan = make_plan(source, image, expected_image, host)
+    plan = make_plan(source, image, expected_image, host, checkpoint=checkpoint)
     plan['files'] = file_receipts(plan, source)
     plan['captured_utc'] = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
     return plan
@@ -598,6 +745,60 @@ def create_stopped(docker, plan, host):
         docker.call('DELETE', '/containers/' + candidate_id)
         raise
     return candidate_id
+
+
+# ============================================================ TASK 435
+#
+# **THE ENGINE ENDS NAMED `qwen38-flash`, BY RENAME, AND NOTHING IS REMOVED.**
+# OPERATIONAL.md's cutover (2026-10-02) was four hand commands; these are the
+# tool's own. `cutover` re-proves the plan, the baseline and the stopped
+# candidate exactly as `check-stopped` does, BEFORE touching anything; then
+# stops the baseline by id (30 s), renames it `qwen38-flash-rollback-<id12>`
+# and the candidate `qwen38-flash`, and reads both names back. The candidate is
+# left STOPPED: `boot_actor.py` (hexapod-d9d10-policy) starts it. The way back,
+# `rollback-rename`, needs both containers stopped, renames the candidate
+# `qwen38-flash-rejected-<id12>` and the baseline `qwen38-flash`, and leaves the
+# start to `boot_actor.py --rollback`. Only POST stop and POST rename are sent.
+
+
+def _rename(docker, cid, name):
+    docker.call('POST', '/containers/' + cid + '/rename?name=' + name)
+    need(docker.container(cid)['Name'] == '/' + name, 'rename did not read back: ' + name)
+
+
+def cutover(docker, plan, receipt, host):
+    need(plan.get('schema') == 1, 'cutover is the d9d10 route; a successor runs under its name')
+    need(receipt['plan_sha256'] == digest(plan), 'plan changed after create')
+    source = recheck(docker, plan, host)
+    candidate = docker.container(receipt['candidate_id'])
+    compare_candidate(source, candidate, plan)
+    need(source['Name'] == '/qwen38-flash', 'the baseline is not the canonical qwen38-flash')
+    need(candidate['Name'] == '/' + plan['candidate_name'], 'candidate name drift')
+    sid, cid = plan['source_id'], receipt['candidate_id']
+    if source['State']['Running']:
+        docker.call('POST', '/containers/' + sid + '/stop?t=30')
+        need(not docker.container(sid)['State']['Running'], 'baseline did not stop')
+    old_name = 'qwen38-flash-rollback-' + sid[:12]
+    _rename(docker, sid, old_name)
+    _rename(docker, cid, 'qwen38-flash')
+    return {'source': old_name, 'candidate': 'qwen38-flash'}
+
+
+def rollback_rename(docker, plan, receipt, host):
+    need(plan.get('schema') == 1, 'rollback-rename is the d9d10 route')
+    need(receipt['plan_sha256'] == digest(plan), 'plan changed after create')
+    need(plan['owner_host'] == host, 'plan belongs to another host')
+    sid, cid = plan['source_id'], receipt['candidate_id']
+    source, candidate = docker.container(sid), docker.container(cid)
+    need(not source['State']['Running'] and not candidate['State']['Running'],
+         'both containers must be stopped before the way-back renames')
+    need(candidate['Name'] == '/qwen38-flash'
+         and source['Name'] == '/qwen38-flash-rollback-' + sid[:12],
+         'the containers are not in the cutover\'s names')
+    rejected = 'qwen38-flash-rejected-' + cid[:12]
+    _rename(docker, cid, rejected)
+    _rename(docker, sid, 'qwen38-flash')
+    return {'candidate': rejected, 'source': 'qwen38-flash'}
 
 
 # ======================================================= TASK 395 STAGE (ii)
@@ -937,12 +1138,19 @@ def main():
     cap = sub.add_parser('capture')
     cap.add_argument('--expected-image', required=True)
     cap.add_argument('--out', required=True)
+    #: 435: plan a reviewed checkpoint other than the source's (CHECKPOINTS)
+    cap.add_argument('--checkpoint', choices=sorted(CHECKPOINTS))
     create = sub.add_parser('create-stopped')
     create.add_argument('--plan', required=True)
     create.add_argument('--receipt', required=True)
     check = sub.add_parser('check-stopped')
     check.add_argument('--plan', required=True)
     check.add_argument('--receipt', required=True)
+    #: 435: the renames that end with the engine named qwen38-flash, and back
+    for verb in ('cutover', 'rollback-rename'):
+        renames = sub.add_parser(verb)
+        renames.add_argument('--plan', required=True)
+        renames.add_argument('--receipt', required=True)
     #: 395 stage (ii): the successor's capture. `create-stopped` and
     #: `check-stopped` read the plan's `schema` and take the matching route, so
     #: there is one create and one check verb for both kinds of plan.
@@ -953,9 +1161,19 @@ def main():
     args = parser.parse_args()
     docker, host = Docker(), socket.gethostname()
     if args.action == 'capture':
-        plan = capture(docker, args.expected_image, host)
+        plan = capture(docker, args.expected_image, host, args.checkpoint)
         write_private(args.out, plan)
         print(captured_line(plan))
+        if 'delta' in plan:
+            print('Checkpoint ' + plan['checkpoint']['name'] + '; delta from the live argv: '
+                  + ', '.join(d['field'] for d in plan['delta']) + '.')
+    elif args.action in ('cutover', 'rollback-rename'):
+        plan = json.loads(Path(args.plan).read_text())
+        receipt = json.loads(Path(args.receipt).read_text())
+        verb = cutover if args.action == 'cutover' else rollback_rename
+        names = verb(docker, plan, receipt, host)
+        print(args.action + ': ' + ', '.join(k + ' -> ' + v for k, v in names.items())
+              + '; nothing removed, nothing started.')
     elif args.action == 'capture-successor':
         plan = capture_successor(docker, args.expected_image, host, args.spec)
         write_private(args.out, plan)
@@ -979,7 +1197,8 @@ def main():
         if args.action == 'create-stopped':
             need(not Path(args.receipt).exists(), 'receipt exists; refusing another candidate')
             cid = create_stopped(docker, plan, host)
-            write_private(args.receipt, {'candidate_id': cid, 'plan_sha256': digest(plan)})
+            write_private(args.receipt,
+                          candidate_receipt(plan, cid, docker.container(plan['source_id'])))
             print('Stopped candidate verified: ' + cid + '; no engine started.')
         else:
             receipt = json.loads(Path(args.receipt).read_text())

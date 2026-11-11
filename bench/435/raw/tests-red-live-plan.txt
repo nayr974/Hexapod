@@ -1,0 +1,196 @@
+FFFFFFFFFFFF                                                             [100%]
+=================================== FAILURES ===================================
+_____ test_435_the_nvfp4_plan_is_byte_identical_to_before[image-env-equal] _____
+
+shape = 'image-env-equal'
+
+    @pytest.mark.parametrize("shape", sorted(PRE_435))
+    def test_435_the_nvfp4_plan_is_byte_identical_to_before(shape):
+        source, image, image_id = _live(shape)
+        assert _sha(lp.make_plan(source, image, image_id, "fixture-owner")) == PRE_435[shape]
+>       named = lp.make_plan(source, image, image_id, "fixture-owner", checkpoint="nvfp4-7c4f1bc1")
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: make_plan() got an unexpected keyword argument 'checkpoint'
+
+tests/deploy/test_435_live_plan_checkpoint.py:92: TypeError
+____ test_435_the_nvfp4_plan_is_byte_identical_to_before[overrides-carried] ____
+
+shape = 'overrides-carried'
+
+    @pytest.mark.parametrize("shape", sorted(PRE_435))
+    def test_435_the_nvfp4_plan_is_byte_identical_to_before(shape):
+        source, image, image_id = _live(shape)
+        assert _sha(lp.make_plan(source, image, image_id, "fixture-owner")) == PRE_435[shape]
+>       named = lp.make_plan(source, image, image_id, "fixture-owner", checkpoint="nvfp4-7c4f1bc1")
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: make_plan() got an unexpected keyword argument 'checkpoint'
+
+tests/deploy/test_435_live_plan_checkpoint.py:92: TypeError
+_________ test_435_the_checkpoints_are_a_reviewed_table_of_both_fields _________
+
+    def test_435_the_checkpoints_are_a_reviewed_table_of_both_fields():
+>       nv, fp8 = lp.CHECKPOINTS["nvfp4-7c4f1bc1"], lp.CHECKPOINTS["fp8engram-435"]
+                  ^^^^^^^^^^^^^^
+E       AttributeError: module 'live_plan_435' has no attribute 'CHECKPOINTS'
+
+tests/deploy/test_435_live_plan_checkpoint.py:97: AttributeError
+____ test_435_the_fp8_plan_differs_from_live_in_cmd0_and_the_table_dir_only ____
+
+    def test_435_the_fp8_plan_differs_from_live_in_cmd0_and_the_table_dir_only():
+        source, image, image_id = _live()
+        nv = lp.make_plan(source, image, image_id, "fixture-owner")
+>       fp8 = lp.make_plan(source, image, image_id, "fixture-owner", checkpoint="fp8engram-435")
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: make_plan() got an unexpected keyword argument 'checkpoint'
+
+tests/deploy/test_435_live_plan_checkpoint.py:109: TypeError
+___ test_435_the_fp8_candidate_compares_equal_and_a_third_change_is_refused ____
+
+    def test_435_the_fp8_candidate_compares_equal_and_a_third_change_is_refused():
+        source, image, image_id = _live()
+>       plan = lp.make_plan(source, image, image_id, "fixture-owner", checkpoint="fp8engram-435")
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: make_plan() got an unexpected keyword argument 'checkpoint'
+
+tests/deploy/test_435_live_plan_checkpoint.py:130: TypeError
+________________________ test_435_both_plans_round_trip ________________________
+
+    def test_435_both_plans_round_trip():
+        """NVFP4 live -> FP8 plan -> the FP8 engine as live -> the NVFP4 plan,
+        which proposes the original container again; and capturing the FP8 live
+        with no checkpoint named proposes it unchanged."""
+        source, image, image_id = _live()
+>       fp8 = lp.make_plan(source, image, image_id, "fixture-owner", checkpoint="fp8engram-435")
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: make_plan() got an unexpected keyword argument 'checkpoint'
+
+tests/deploy/test_435_live_plan_checkpoint.py:148: TypeError
+_________ test_435_an_unreviewed_model_or_a_mismatched_pair_is_refused _________
+
+    def test_435_an_unreviewed_model_or_a_mismatched_pair_is_refused():
+        source, image, image_id = _live()
+        s = copy.deepcopy(source)
+        s["Config"]["Cmd"][0] = "/root/.cache/huggingface/hub/x/snapshots/y"
+        s["Args"] = ["serve"] + s["Config"]["Cmd"]
+        with pytest.raises(ValueError, match="model mismatch"):
+            lp.make_plan(s, image, image_id, "fixture-owner")
+        s["Config"]["Cmd"][0] = FP8_MODEL  # the FP8 model beside the NVFP4 table
+        s["Args"] = ["serve"] + s["Config"]["Cmd"]
+>       with pytest.raises(ValueError, match="checkpoint"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: Regex pattern did not match.
+E         Expected regex: 'checkpoint'
+E         Actual message: 'model mismatch'
+
+tests/deploy/test_435_live_plan_checkpoint.py:171: AssertionError
+___________ test_435_the_checkpoint_receipts_follow_the_plan_fields ____________
+
+tmp_path = PosixPath('/tmp/pytest-of-ryan/pytest-2813/test_435_the_checkpoint_receip0')
+
+    def test_435_the_checkpoint_receipts_follow_the_plan_fields(tmp_path):
+        source, image, image_id = _live()
+>       s, hub = _tree(tmp_path, source)
+                 ^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/deploy/test_435_live_plan_checkpoint.py:208: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+tmp_path = PosixPath('/tmp/pytest-of-ryan/pytest-2813/test_435_the_checkpoint_receip0')
+source = {'Id': '5d9efa00382daecbc547973cdca67fcb6243266658e968f474b9f9aded772ff7', 'Created': '2026-10-02T20:53:06.157913724Z'...4', '--enable-prompt-tokens-details', '--served-model-name', 'qwen3.8-flash-next', '--tensor-parallel-size', ...], ...}
+
+    def _tree(tmp_path: Path, source):
+        """Host dirs for the two binds, laid out as gx10-1's: both snapshots, the
+        ref, both tables (sparse files of the reviewed sizes)."""
+        hf, cache = tmp_path / "hf", tmp_path / "vllm"
+        hub = hf / "hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4"
+        (hub / "refs").mkdir(parents=True)
+        (hub / "refs/main").write_text(REV)
+        for snap in (REV, REV + "-fp8engram"):
+            d = hub / "snapshots" / snap
+            d.mkdir(parents=True)
+            for n in ("config.json", "chat_template.jinja", "tokenizer_config.json"):
+                (d / n).write_text(snap + n)
+        for name, size in ((NVFP4_TABLE, 28_800_138_240), (FP8_TABLE, 51_200_245_760)):
+>           t = cache / name.split("/root/.cache/vllm/", 1)[1] / lp.PLE_TABLE_FILE
+                                                                 ^^^^^^^^^^^^^^^^^
+E           AttributeError: module 'live_plan_435' has no attribute 'PLE_TABLE_FILE'
+
+tests/deploy/test_435_live_plan_checkpoint.py:193: AttributeError
+_________ test_435_the_receipt_carries_both_fields_and_names_the_diff __________
+
+    def test_435_the_receipt_carries_both_fields_and_names_the_diff():
+        source, image, image_id = _live()
+>       fp8 = lp.make_plan(source, image, image_id, "fixture-owner", checkpoint="fp8engram-435")
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: make_plan() got an unexpected keyword argument 'checkpoint'
+
+tests/deploy/test_435_live_plan_checkpoint.py:226: TypeError
+________________ test_435_the_cutover_renames_and_never_removes ________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0xe5ddf874bc80>
+
+    def test_435_the_cutover_renames_and_never_removes(monkeypatch):
+>       docker, plan, receipt, source, cand = _pair()
+                                              ^^^^^^^
+
+tests/deploy/test_435_live_plan_checkpoint.py:275: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    def _pair():
+        source, image, image_id = _live()
+>       plan = lp.make_plan(source, image, image_id, "fixture-owner", checkpoint="fp8engram-435")
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: make_plan() got an unexpected keyword argument 'checkpoint'
+
+tests/deploy/test_435_live_plan_checkpoint.py:268: TypeError
+____________ test_435_the_cutover_refuses_a_candidate_that_differs _____________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0xe5ddf87486e0>
+
+    def test_435_the_cutover_refuses_a_candidate_that_differs(monkeypatch):
+>       docker, plan, receipt, source, cand = _pair()
+                                              ^^^^^^^
+
+tests/deploy/test_435_live_plan_checkpoint.py:291: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    def _pair():
+        source, image, image_id = _live()
+>       plan = lp.make_plan(source, image, image_id, "fixture-owner", checkpoint="fp8engram-435")
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: make_plan() got an unexpected keyword argument 'checkpoint'
+
+tests/deploy/test_435_live_plan_checkpoint.py:268: TypeError
+___ test_435_the_way_back_renames_the_other_way_and_refuses_a_running_engine ___
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0xe5ddf8ab31a0>
+
+    def test_435_the_way_back_renames_the_other_way_and_refuses_a_running_engine(monkeypatch):
+>       docker, plan, receipt, source, cand = _pair()
+                                              ^^^^^^^
+
+tests/deploy/test_435_live_plan_checkpoint.py:300: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    def _pair():
+        source, image, image_id = _live()
+>       plan = lp.make_plan(source, image, image_id, "fixture-owner", checkpoint="fp8engram-435")
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: make_plan() got an unexpected keyword argument 'checkpoint'
+
+tests/deploy/test_435_live_plan_checkpoint.py:268: TypeError
+tokenizers: 6 declared, 5 resolved, 1 skipped by name on this box (nvidia/Qwen3.8-Flash-Next-FP4-Local)
+=========================== short test summary info ============================
+FAILED tests/deploy/test_435_live_plan_checkpoint.py::test_435_the_nvfp4_plan_is_byte_identical_to_before[image-env-equal]
+FAILED tests/deploy/test_435_live_plan_checkpoint.py::test_435_the_nvfp4_plan_is_byte_identical_to_before[overrides-carried]
+FAILED tests/deploy/test_435_live_plan_checkpoint.py::test_435_the_checkpoints_are_a_reviewed_table_of_both_fields
+FAILED tests/deploy/test_435_live_plan_checkpoint.py::test_435_the_fp8_plan_differs_from_live_in_cmd0_and_the_table_dir_only
+FAILED tests/deploy/test_435_live_plan_checkpoint.py::test_435_the_fp8_candidate_compares_equal_and_a_third_change_is_refused
+FAILED tests/deploy/test_435_live_plan_checkpoint.py::test_435_both_plans_round_trip
+FAILED tests/deploy/test_435_live_plan_checkpoint.py::test_435_an_unreviewed_model_or_a_mismatched_pair_is_refused
+FAILED tests/deploy/test_435_live_plan_checkpoint.py::test_435_the_checkpoint_receipts_follow_the_plan_fields
+FAILED tests/deploy/test_435_live_plan_checkpoint.py::test_435_the_receipt_carries_both_fields_and_names_the_diff
+FAILED tests/deploy/test_435_live_plan_checkpoint.py::test_435_the_cutover_renames_and_never_removes
+FAILED tests/deploy/test_435_live_plan_checkpoint.py::test_435_the_cutover_refuses_a_candidate_that_differs
+FAILED tests/deploy/test_435_live_plan_checkpoint.py::test_435_the_way_back_renames_the_other_way_and_refuses_a_running_engine
+12 failed in 0.29s

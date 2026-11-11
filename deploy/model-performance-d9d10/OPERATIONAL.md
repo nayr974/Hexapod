@@ -463,3 +463,40 @@ systemd-run --user --unit=hexapod-successor-policy --collect \
 The way back is not this tool: it is `docker start qwen38-flash` with the
 successor stopped by name, which `bench/395/scripts/restore-stage2.sh` does
 as the window's guard. Tests: `tests/rules/test_395_the_successor_is_built_from_its_spec.py`.
+
+## 2026-11-11: a checkpoint change, ending named `qwen38-flash` (task 435)
+
+The model argument (`Cmd[0]`) and `VLLM_PLE_PACKED_TABLE_DIR` are plan fields
+chosen from `live_plan.CHECKPOINTS`, a dated reviewed table of (model, table)
+pairs: `nvfp4-7c4f1bc1` (served 2026-09-21 to 435, the way back) and
+`fp8engram-435` (results 434 arm E). The source's pair must be one row.
+`capture --checkpoint NAME` plans another row; the plan then carries
+`checkpoint` and `delta`, and `delta` is exactly `Cmd[0]` and the table dir.
+A plan naming no checkpoint, or the source's own, carries neither and is
+byte-identical to the pre-435 plan. `file_receipts` reads the checkpoint's
+snapshot (through `refs/main` for a repo id, directly for a path) and stat-checks
+its table at the row's size. `create-stopped`'s receipt carries `model`,
+`ple_table_dir` and `delta`. Tests:
+`tests/deploy/test_435_live_plan_checkpoint.py`.
+
+The renames are the tool's own verbs now. `cutover` re-proves what
+`check-stopped` proves, then stops the baseline by id, renames it
+`qwen38-flash-rollback-<id12>` and the candidate `qwen38-flash`, and leaves the
+candidate stopped for `boot_actor.py`. `rollback-rename` needs both stopped and
+renames the candidate `qwen38-flash-rejected-<id12>` and the baseline
+`qwen38-flash`, for `boot_actor.py --rollback`. Neither removes anything.
+
+```sh
+python3 "$tool/live_plan.py" capture --checkpoint fp8engram-435 \
+  --expected-image sha256:d464f3b466fa9c45ddbff8a812e80564503b6879a9fd95c1a47514f3f0df5a4a \
+  --out "$record/plan.json"
+python3 "$tool/live_plan.py" create-stopped --plan "$record/plan.json" --receipt "$record/candidate.json"
+python3 "$tool/live_plan.py" check-stopped --plan "$record/plan.json" --receipt "$record/candidate.json"
+# inside the window, after the restore guard is armed:
+python3 "$tool/live_plan.py" cutover --plan "$record/plan.json" --receipt "$record/candidate.json"
+systemd-run --user --unit=hexapod-d9d10-policy --collect ... boot_actor.py \
+  --plan "$record/plan.json" --receipt "$record/candidate.json" --log-dir "$record"
+# the way back (the guard's body): stop the policy unit; the candidate stopped by id;
+python3 "$tool/live_plan.py" rollback-rename --plan "$record/plan.json" --receipt "$record/candidate.json"
+systemd-run --user --unit=hexapod-d9d10-rollback --collect ... boot_actor.py --rollback ...
+```

@@ -1,10 +1,10 @@
 {
   "frozen": {
-    "live_plan.py": "c766985a1da1b52cb0204c8037074018579db50b72db911dcc47b97071093abd",
+    "live_plan.py": "1a55665aaf7a8b362f8edca028c92d490bdafa27b70df44982bfff2a65095c6c",
     "boot_actor.py": "bc3a60f24f7d322671bb57fa966dc3d454f3f70b373082a1ce19f569f197fee0",
     "check_live.py": "e4d3fcd0af102c1938e025316c32a197383fb56818bf52ce01a02a529fc81b61",
     "record_gate.py": "e301bfe3f8a48c883328586b11503872825a336c1ef0c01db110bac347520e53",
-    "OPERATIONAL.md": "d663b09f9b91a089270273c4aee6dbb5ed71b61a8849e161fbde7e5fcb2f0c09",
+    "OPERATIONAL.md": "38c8010c979ef53158c7791b29bb16deb6c613562819e856797867664f186fad",
     "README.md": "15123a5fc1fe761648cc281f76169d8f0bb45fde2ce90ca18311bb84c4da509b"
   },
   "pending": []
