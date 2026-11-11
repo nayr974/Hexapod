@@ -1274,6 +1274,8 @@ of shards (33) from Qwen/Qwen3.8-Flash-Next; nothing downloaded, engine never st
 ~/bench-archive/424/hf/ go by the deletion rule, then 434 runs arm E; the BF16 patch is a later brief
 only if E says the engram matters.
 Next: 434 (0c) the clearing, then (1).
+HIS WORD (2026-11-11 17:08Z), decision 165: "let's try the FP8 only" -> no BF16 runtime patch; 434 is arm E alone.
+Next: 434 (0c), (1)-(4).
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no

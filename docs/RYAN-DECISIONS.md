@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 165. FP8 engram only; no runtime patch for BF16 (his own session, 2026-11-11 17:08Z)
+
+**What.** Told what a BF16 engram would take (a two-file patch to the runtime's packed-table builder and offload worker, shipped as a derived image, re-applied at each runtime upgrade; the open question being a 102 GB mapped table on the 128 GB box). **His words:** "let's try the FP8 only" **Effect.** 434 runs arm E alone; no BF16 patch brief; the read of the patch's size asked of gx10-2 is withdrawn.
+
 ### 164. Clear the Unsloth downloads; 434 runs the FP8 arm (his own session, 2026-11-11 17:06Z)
 
 **What.** 434 stopped at its feasibility read: the MiaAI runtime's PLE offload worker memmaps the engram but its packed path takes only NVFP4 U8 or per-tensor F8_E4M3 (BF16 refused, `worker.py:519-520`, `build_ple_packed_table.py:80-82`); and gx10-1 had 115.65 GB free against 104.30 GB of engram shards plus the 50 GB margin, the 424 downloads filling the disk. Asked whether to clear them. **His words:** "let's clear the unsloth files. What's involved with patching the third party runtime?" **Effect.** The Unsloth GGUF and engram files under `~/bench-archive/424/hf/` are removed by gx10-2 under the deletion rule (list, dry-run count asserted, each path named; the results, raw and transcripts in the repo stay); 434 then runs arm E (per-tensor FP8 engram, the runtime as it is). A BF16 engram needs a runtime patch: a later brief only if E's quality says the engram matters.
