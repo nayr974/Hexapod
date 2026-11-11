@@ -41,8 +41,11 @@ OLD_PATH_RE = re.compile(
     "snapshots/" + REV[:8] + "(?:" + REV[8:] + ")?" + r"(?!-fp8engram)(?![0-9a-f])")
 
 #: Where the old path may stay: the results and rules files quote what was
-#: measured, and `bench/` holds the raw records of those measurements.
-ALLOWED = ("docs/results/", "docs/rules/", "bench/")
+#: measured, and `bench/` holds the raw records of those measurements; the
+#: planning session's records (CURRENT, the briefs, Ryan's decisions) quote it
+#: in prose, often abbreviated.
+ALLOWED = ("docs/results/", "docs/rules/", "bench/", "docs/CURRENT.md",
+           "docs/tasks/", "docs/RYAN-DECISIONS.md")
 
 
 def _tier_a_lines() -> list[list[str]]:
