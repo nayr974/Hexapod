@@ -1,0 +1,18 @@
+building /home/ryan/bench-archive/434/out/ple_cache/bench434/language_model.model.layers.1.ple.ple_embedding.ngram_embedding.packed_u8: 128 shards x 2500012 rows x 160 B = 47.68 GiB (dtype=F8_E4M3)
+  shard 0/128 0s
+  shard 8/128 3s
+  shard 16/128 7s
+  shard 24/128 10s
+  shard 32/128 15s
+  shard 40/128 30s
+  shard 48/128 44s
+  shard 56/128 54s
+  shard 64/128 68s
+  shard 72/128 83s
+  shard 80/128 92s
+  shard 88/128 105s
+  shard 96/128 118s
+  shard 104/128 134s
+  shard 112/128 145s
+  shard 120/128 162s
+done in 175s

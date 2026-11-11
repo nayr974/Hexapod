@@ -1,0 +1,37 @@
+2026-11-11T17:24:24Z files=33 total=104298732704 have=0 avail=337314263040 need(shards_left+output+50GB)=256798732704
+2026-11-11T17:24:51Z fetched model-00005-of-00131.safetensors rc=0 size=3355888504 in 27s
+2026-11-11T17:25:27Z fetched model-00006-of-00131.safetensors rc=0 size=3200016032 in 36s
+2026-11-11T17:26:08Z fetched model-00007-of-00131.safetensors rc=0 size=3200016032 in 41s
+2026-11-11T17:26:35Z fetched model-00008-of-00131.safetensors rc=0 size=3200016032 in 27s
+2026-11-11T17:27:06Z fetched model-00009-of-00131.safetensors rc=0 size=3200016032 in 31s
+2026-11-11T17:27:38Z fetched model-00010-of-00131.safetensors rc=0 size=3200016032 in 32s
+2026-11-11T17:28:10Z fetched model-00011-of-00131.safetensors rc=0 size=3200016032 in 32s
+2026-11-11T17:28:39Z fetched model-00012-of-00131.safetensors rc=0 size=3200016032 in 29s
+2026-11-11T17:29:08Z fetched model-00013-of-00131.safetensors rc=0 size=3200016032 in 29s
+2026-11-11T17:29:36Z fetched model-00014-of-00131.safetensors rc=0 size=3200016032 in 28s
+2026-11-11T17:30:03Z fetched model-00015-of-00131.safetensors rc=0 size=3200016032 in 27s
+2026-11-11T17:30:32Z fetched model-00016-of-00131.safetensors rc=0 size=3200016032 in 29s
+2026-11-11T17:30:58Z fetched model-00017-of-00131.safetensors rc=0 size=3200016032 in 26s
+2026-11-11T17:31:24Z fetched model-00018-of-00131.safetensors rc=0 size=3200016032 in 26s
+2026-11-11T17:31:53Z fetched model-00019-of-00131.safetensors rc=0 size=3200016032 in 29s
+2026-11-11T17:32:34Z fetched model-00020-of-00131.safetensors rc=0 size=3200016032 in 41s
+2026-11-11T17:32:59Z fetched model-00021-of-00131.safetensors rc=0 size=3200016032 in 25s
+2026-11-11T17:33:26Z fetched model-00022-of-00131.safetensors rc=0 size=3200016032 in 27s
+2026-11-11T17:33:51Z fetched model-00023-of-00131.safetensors rc=0 size=3200016032 in 25s
+curl: (92) HTTP/2 stream 1 was not closed cleanly: CANCEL (err 8)
+2026-11-11T17:37:33Z fetched model-00024-of-00131.safetensors rc=0 size=3200016032 in 222s
+2026-11-11T17:37:57Z fetched model-00025-of-00131.safetensors rc=0 size=3200016032 in 24s
+2026-11-11T17:38:20Z fetched model-00026-of-00131.safetensors rc=0 size=3200016032 in 23s
+2026-11-11T17:38:42Z fetched model-00027-of-00131.safetensors rc=0 size=3200016032 in 22s
+2026-11-11T17:39:05Z fetched model-00028-of-00131.safetensors rc=0 size=3200016032 in 23s
+2026-11-11T17:39:43Z fetched model-00029-of-00131.safetensors rc=0 size=3200016032 in 38s
+2026-11-11T17:40:07Z fetched model-00030-of-00131.safetensors rc=0 size=3200016032 in 24s
+2026-11-11T17:40:32Z fetched model-00031-of-00131.safetensors rc=0 size=3200016040 in 25s
+2026-11-11T17:40:56Z fetched model-00032-of-00131.safetensors rc=0 size=3200016040 in 24s
+2026-11-11T17:41:21Z fetched model-00033-of-00131.safetensors rc=0 size=3200016040 in 25s
+2026-11-11T17:41:43Z fetched model-00034-of-00131.safetensors rc=0 size=3200016040 in 22s
+2026-11-11T17:42:06Z fetched model-00035-of-00131.safetensors rc=0 size=3200016040 in 23s
+2026-11-11T17:42:29Z fetched model-00036-of-00131.safetensors rc=0 size=3200016040 in 23s
+2026-11-11T17:42:42Z fetched model-00037-of-00131.safetensors rc=0 size=1742347160 in 13s
+2026-11-11T17:42:42Z download done in 1098s; avail 232949944320
+2026-11-11T17:43:56Z sha256 done: 33 MATCH, 0 MISMATCH

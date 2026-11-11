@@ -1,0 +1,51 @@
+{
+ "arm": "E",
+ "model": "qwen3.8-flash-next",
+ "start_utc": "2026-11-11T18:05:41Z",
+ "request_fields": [
+  "chat_template_kwargs",
+  "max_tokens",
+  "messages",
+  "model",
+  "user"
+ ],
+ "prefill": [
+  {
+   "wall_s": 10.514,
+   "prompt_tokens": 14456,
+   "cached_tokens": 0,
+   "prefill_tps_wall": 1374.9
+  },
+  {
+   "wall_s": 8.194,
+   "prompt_tokens": 14458,
+   "cached_tokens": 0,
+   "prefill_tps_wall": 1764.6
+  }
+ ],
+ "seal_warm": {
+  "ttft_s": 9.3183,
+  "wall_s": 9.3184,
+  "completion_tokens": 1,
+  "prompt_tokens": 14419,
+  "cached_tokens": 0,
+  "decode_tps": null,
+  "finish": "length",
+  "output": "[",
+  "reasoning": null
+ },
+ "decode": {
+  "ttft_s": 0.2386,
+  "wall_s": 12.0048,
+  "completion_tokens": 256,
+  "prompt_tokens": 14429,
+  "cached_tokens": 14400,
+  "decode_tps": 21.673,
+  "finish": "length",
+  "reasoning": null
+ },
+ "replay_cold_done": 40,
+ "replay_warm_done": 40,
+ "runs_s": 151.4,
+ "end_utc": "2026-11-11T18:08:12Z"
+}

@@ -1,0 +1,64 @@
+image sha256:d464f3b466fa9c45ddbff8a812e80564503b6879a9fd95c1a47514f3f0df5a4a
+env key: VLLM_HOST_IP
+env key: VLLM_PLE_CPU_OFFLOAD
+env key: VLLM_PLE_PACKED_TABLE_DIR
+env key: VLLM_PLE_OFFLOAD_STEP_TIMEOUT
+env key: HF_HOME
+env key: VLLM_USE_V2_MODEL_RUNNER
+env key: GLOO_SOCKET_IFNAME
+env key: HF_HUB_OFFLINE
+env key: TRANSFORMERS_OFFLINE
+env key: VLLM_MTP_DRAFT_VOCAB
+mount: /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8/files/qsa_nvidia_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/qsa.py:ro
+mount: /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8/files/ple_offload/ple_offload_layer.py:/usr/local/lib/python3.12/dist-packages/vllm/model_executor/layers/ple_offload_layer.py:ro
+mount: /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8/files/ple_offload/connector.py:/usr/local/lib/python3.12/dist-packages/vllm/v1/ple_offload/connector.py:ro
+mount: /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8/files/ple_offload/protocol.py:/usr/local/lib/python3.12/dist-packages/vllm/v1/ple_offload/protocol.py:ro
+mount: /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8/files/qsa_ops_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/ops/qsa.py:ro
+mount: /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8/files/mtp_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/mtp.py:ro
+mount: /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8/files/draft_vocab_en_code_47k.txt:/root/draft_vocab.txt:ro
+mount: /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8/files/modelopt_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/model_executor/layers/quantization/modelopt.py:ro
+mount: /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8/files/ple_layer_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/ple_layer.py:ro
+mount: /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8/files/ple_offload/worker.py:/usr/local/lib/python3.12/dist-packages/vllm/v1/ple_offload/worker.py:ro
+mount: /home/ryan/.cache/huggingface:/root/.cache/huggingface:ro
+mount: /home/ryan/bench-archive/434/vllm-cache:/root/.cache/vllm
+argv: /bench434/ckpt
+argv: --enable-prompt-tokens-details
+argv: --served-model-name
+argv: qwen3.8-flash-next
+argv: --tensor-parallel-size
+argv: 1
+argv: --gpu-memory-utilization
+argv: 0.700
+argv: --max-num-seqs
+argv: 4
+argv: --max-num-batched-tokens
+argv: 2048
+argv: --max-model-len
+argv: 262144
+argv: --kv-cache-dtype
+argv: fp8
+argv: --mamba-ssm-cache-dtype
+argv: bfloat16
+argv: --load-format
+argv: safetensors
+argv: --safetensors-load-strategy
+argv: lazy
+argv: --enable-chunked-prefill
+argv: --reasoning-parser
+argv: qwen3
+argv: --enable-auto-tool-choice
+argv: --tool-call-parser
+argv: qwen3_coder
+argv: --distributed-executor-backend
+argv: mp
+argv: --compilation-config
+argv: {"mode":0,"cudagraph_mode":"FULL_DECODE_ONLY","cudagraph_capture_sizes":[1,2,3,4]}
+argv: --scheduling-policy
+argv: priority
+argv: --enable-log-requests
+argv: --mm-processor-cache-gb
+argv: 0
+argv: --host
+argv: 127.0.0.1
+argv: --port
+argv: 18434

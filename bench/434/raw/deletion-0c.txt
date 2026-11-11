@@ -1,0 +1,40 @@
+# 434 (0c) deletion, decision 164 ("let's clear the unsloth files"). Host gx10-1.
+# Each path: an Unsloth download (unsloth/Qwen3.8-Flash-Next-GGUF, 424 download.sh), sha256 recorded in bench/424/raw/sha256.txt.
+# KEPT under hf/: engram/README.md, engram/set_split.py (4 KB provenance, not GGUF/engram payload), the 8 armB/armC symlinks (424-made, not downloads; dangle after).
+# KEPT: ~/bench-archive/424/{llama.cpp,raw,scripts}, bench/424/ in the repo.
+== df before 2026-11-11T17:22:23Z
+Filesystem        1B-blocks         Used    Available Use% Mounted on
+/dev/nvme0n1p2 982819848192 817178427392 115641384960  88% /
+== candidates (type size inode-links path)
+regular file 10946618 1 /home/ryan/bench-archive/424/hf/UD-IQ4_XS/Qwen3.8-Flash-Next-UD-IQ4_XS-00001-of-00004.gguf
+regular file 49604491008 1 /home/ryan/bench-archive/424/hf/UD-IQ4_XS/Qwen3.8-Flash-Next-UD-IQ4_XS-00002-of-00004.gguf
+regular file 15256783680 1 /home/ryan/bench-archive/424/hf/UD-IQ4_XS/Qwen3.8-Flash-Next-UD-IQ4_XS-00003-of-00004.gguf
+regular file 102400491712 1 /home/ryan/bench-archive/424/hf/engram/Qwen3.8-Flash-Next-engram-BF16.gguf_file
+regular file 54400261312 1 /home/ryan/bench-archive/424/hf/engram/Qwen3.8-Flash-Next-engram-Q8_0.gguf_file
+dry-run count: 5  (list length 5)
+live count (find /home/ryan/bench-archive/424/hf -type f -name *.gguf -o *.gguf_file): 5
+== asserted equal (5); removing by explicit path
+rm rc=0 /home/ryan/bench-archive/424/hf/UD-IQ4_XS/Qwen3.8-Flash-Next-UD-IQ4_XS-00001-of-00004.gguf 2026-11-11T17:22:23Z
+rm rc=0 /home/ryan/bench-archive/424/hf/UD-IQ4_XS/Qwen3.8-Flash-Next-UD-IQ4_XS-00002-of-00004.gguf 2026-11-11T17:22:23Z
+rm rc=0 /home/ryan/bench-archive/424/hf/UD-IQ4_XS/Qwen3.8-Flash-Next-UD-IQ4_XS-00003-of-00004.gguf 2026-11-11T17:22:23Z
+rm rc=0 /home/ryan/bench-archive/424/hf/engram/Qwen3.8-Flash-Next-engram-BF16.gguf_file 2026-11-11T17:22:23Z
+rm rc=0 /home/ryan/bench-archive/424/hf/engram/Qwen3.8-Flash-Next-engram-Q8_0.gguf_file 2026-11-11T17:22:23Z
+== after
+d 4096 /home/ryan/bench-archive/424/hf
+d 4096 /home/ryan/bench-archive/424/hf/armB
+l 61 /home/ryan/bench-archive/424/hf/armB/Qwen3.8-Flash-Next-UD-IQ4_XS-00001-of-00004.gguf
+l 61 /home/ryan/bench-archive/424/hf/armB/Qwen3.8-Flash-Next-UD-IQ4_XS-00002-of-00004.gguf
+l 61 /home/ryan/bench-archive/424/hf/armB/Qwen3.8-Flash-Next-UD-IQ4_XS-00003-of-00004.gguf
+l 50 /home/ryan/bench-archive/424/hf/armB/Qwen3.8-Flash-Next-UD-IQ4_XS-00004-of-00004.gguf
+d 4096 /home/ryan/bench-archive/424/hf/armC
+l 61 /home/ryan/bench-archive/424/hf/armC/Qwen3.8-Flash-Next-UD-IQ4_XS-00001-of-00004.gguf
+l 61 /home/ryan/bench-archive/424/hf/armC/Qwen3.8-Flash-Next-UD-IQ4_XS-00002-of-00004.gguf
+l 61 /home/ryan/bench-archive/424/hf/armC/Qwen3.8-Flash-Next-UD-IQ4_XS-00003-of-00004.gguf
+l 50 /home/ryan/bench-archive/424/hf/armC/Qwen3.8-Flash-Next-UD-IQ4_XS-00004-of-00004.gguf
+d 4096 /home/ryan/bench-archive/424/hf/engram
+f 4126 /home/ryan/bench-archive/424/hf/engram/README.md
+f 350 /home/ryan/bench-archive/424/hf/engram/set_split.py
+d 4096 /home/ryan/bench-archive/424/hf/UD-IQ4_XS
+== df after 2026-11-11T17:22:23Z
+Filesystem        1B-blocks         Used    Available Use% Mounted on
+/dev/nvme0n1p2 982819848192 595505410048 337314402304  64% /

@@ -1,0 +1,106 @@
+== engine-stopped 2026-11-11T17:46:06Z
+               total        used        free      shared  buff/cache   available
+Mem:     130596052992  4876759040 106975023104   109223936 20031098880 125719293952
+Swap:    17179865088  2817679360 14362185728
+MemFree:        104467796 kB
+MemAvailable:   122772748 kB
+Cached:         18063564 kB
+SwapFree:       14025572 kB
+Dirty:              3140 kB
+AnonPages:        809800 kB
+Mapped:           270448 kB
+Shmem:            106664 kB
+memory.used [MiB], memory.total [MiB]
+[N/A], [N/A]
+pid, process_name, used_gpu_memory [MiB]
+3668093, /usr/libexec/gnome-remote-desktop-daemon, 176 MiB
+3566826, /home/ryan/.cache/uv/builds-v0/.tmpWnrj4l/bin/python, 754 MiB
+brain cgroup procs RSS kB: 391540 (main 3566750)
+== built 2026-11-11T17:54:15Z
+               total        used        free      shared  buff/cache   available
+Mem:     130596052992  5063499776 97779015680   109219840 29040553984 125532553216
+Swap:    17179865088  2735882240 14443982848
+MemFree:        95487320 kB
+MemAvailable:   122590384 kB
+Cached:         26926540 kB
+SwapFree:       14105452 kB
+Dirty:              1628 kB
+AnonPages:        900284 kB
+Mapped:           287720 kB
+Shmem:            106660 kB
+memory.used [MiB], memory.total [MiB]
+[N/A], [N/A]
+pid, process_name, used_gpu_memory [MiB]
+3668093, /usr/libexec/gnome-remote-desktop-daemon, 176 MiB
+3566826, /home/ryan/.cache/uv/builds-v0/.tmpWnrj4l/bin/python, 754 MiB
+brain cgroup procs RSS kB: 470388 (main 3566750)
+== arm-E-afterload 2026-11-11T18:05:41Z
+               total        used        free      shared  buff/cache   available
+Mem:     130596052992 100150530048  7883284480   235724800 24856911872 30445522944
+Swap:    17179865088  2753671168 14426193920
+MemFree:         7698272 kB
+MemAvailable:   29732152 kB
+Cached:         22873520 kB
+SwapFree:       14088080 kB
+Dirty:             27408 kB
+AnonPages:       8192500 kB
+Mapped:          1199868 kB
+Shmem:            230200 kB
+memory.used [MiB], memory.total [MiB]
+[N/A], [N/A]
+pid, process_name, used_gpu_memory [MiB]
+3668093, /usr/libexec/gnome-remote-desktop-daemon, 176 MiB
+3566826, /home/ryan/.cache/uv/builds-v0/.tmpWnrj4l/bin/python, 754 MiB
+699280, VLLM::Worker, 81119 MiB
+699623, /usr/bin/python3, 266 MiB
+bench cgroup memory.current 12408606720 peak 32976211968
+anon 7468797952
+file 4572971008
+shmem 126775296
+file_mapped 902975488
+brain cgroup procs RSS kB: 457500 (main 3566750)
+== arm-E-afterruns 2026-11-11T18:08:12Z
+               total        used        free      shared  buff/cache   available
+Mem:     130596052992 101249282048  5837328384   236556288 25804517376 29346770944
+Swap:    17179865088  2747514880 14432350208
+MemFree:         5700516 kB
+MemAvailable:   28658956 kB
+Cached:         23770344 kB
+SwapFree:       14094092 kB
+Dirty:              1860 kB
+AnonPages:       8233032 kB
+Mapped:          1953048 kB
+Shmem:            231012 kB
+memory.used [MiB], memory.total [MiB]
+[N/A], [N/A]
+pid, process_name, used_gpu_memory [MiB]
+3668093, /usr/libexec/gnome-remote-desktop-daemon, 176 MiB
+3566826, /home/ryan/.cache/uv/builds-v0/.tmpWnrj4l/bin/python, 754 MiB
+699280, VLLM::Worker, 81993 MiB
+699623, /usr/bin/python3, 266 MiB
+bench cgroup memory.current 13414825984 peak 32976211968
+anon 7510036480
+file 5358886912
+shmem 127610880
+file_mapped 1680842752
+brain cgroup procs RSS kB: 468824 (main 3566750)
+== engine-up 2026-11-11T18:17:27Z
+               total        used        free      shared  buff/cache   available
+Mem:     130596052992 101633622016  8602869760   235843584 22690295808 28962430976
+Swap:    17179865088  2809098240 14370766848
+MemFree:         8400796 kB
+MemAvailable:   28283184 kB
+Cached:         20805196 kB
+SwapFree:       14033952 kB
+Dirty:              3148 kB
+AnonPages:       8165112 kB
+Mapped:           732380 kB
+Shmem:            230316 kB
+memory.used [MiB], memory.total [MiB]
+[N/A], [N/A]
+pid, process_name, used_gpu_memory [MiB]
+3668093, /usr/libexec/gnome-remote-desktop-daemon, 176 MiB
+3566826, /home/ryan/.cache/uv/builds-v0/.tmpWnrj4l/bin/python, 754 MiB
+715718, VLLM::Worker, 82515 MiB
+716237, /usr/bin/python3, 268 MiB
+brain cgroup procs RSS kB: 566532 (main 3566750)

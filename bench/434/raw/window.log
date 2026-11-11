@@ -1,0 +1,26 @@
+2026-11-11T17:45:54Z window open; engine running 2026-11-11T05:34:05.007964794Z; live snapshot /home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd
+2026-11-11T17:45:54Z preconditions ok: 33 MATCH, scan.json, avail 232949272576
+Running timer as unit: b434-guard.timer
+Will run service as unit: b434-guard.service
+2026-11-11T17:45:54Z GUARD ARMED (b434-guard.timer, 150 min), fires Wed 2026-11-11 20:15:54 UTC
+2026-11-11T17:45:56Z ENGINE DOWN: docker stop rc=0; state exited 2026-11-11T17:45:56.817084114Z
+2026-11-11T17:46:07Z build start
+2026-11-11T17:49:43Z build.py rc=0 in 216s
+2026-11-11T17:52:39Z build_ple_packed_table.py (runtime's, sha256 a56b633c9c53) rc=0 in 176s
+2026-11-11T17:54:07Z dtypes check rc=0: CHECK PASS
+2026-11-11T17:54:11Z value check rc=0: {"scale": 0.0002002716064453125, "values_checked": 655360, "bit_mismatch": 0, "result": "PASS"}
+2026-11-11T17:54:15Z page cache: DONTNEED on the packed table and the FP8 shards
+2026-11-11T17:54:15Z brain RSS 470388 kB; memory floor (MemAvailable) 9071611904 B = brain RSS + 8 GiB
+2026-11-11T17:54:15Z docker run qwen38-flash-bench434 (image d464f3b466fa, port 18434, model /bench434/ckpt)
+2026-11-11T17:54:16Z docker run rc=0 id e74160bb4be9
+2026-11-11T18:05:41Z arm E: LOADED in 685.996466660s
+{"arm": "E", "prefill": [{"wall_s": 10.514, "prompt_tokens": 14456, "cached_tokens": 0, "prefill_tps_wall": 1374.9}, {"wall_s": 8.194, "prompt_tokens": 14458, "cached_tokens": 0, "prefill_tps_wall": 1764.6}], "replay_cold_done": 40, "replay_warm_done": 40, "runs_s": 151.4}
+2026-11-11T18:08:12Z arm E: client rc=0
+2026-11-11T18:08:14Z bench docker stop rc=0
+2026-11-11T18:08:15Z bench docker rm rc=0 (by name qwen38-flash-bench434)
+2026-11-11T18:08:15Z window end of arm (failed='')
+2026-11-11T18:08:15Z trap: EXIT
+2026-11-11T18:08:15Z docker start qwen38-flash
+2026-11-11T18:08:15Z ENGINE START rc=0 at 2026-11-11T18:08:15Z; StartedAt 2026-11-11T18:08:15.096826992Z
+2026-11-11T18:17:27Z ENGINE UP: TierA /v1/models http 200
+2026-11-11T18:17:27Z guard disarmed (clean finish)
