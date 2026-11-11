@@ -80,6 +80,7 @@ import base64
 import contextlib
 import io
 import logging
+import statistics
 import time
 from collections.abc import Mapping
 from typing import Any
@@ -326,31 +327,93 @@ DESCRIBE_SYSTEM = (
 #: What the model is asked when the caller asks nothing in particular.
 DEFAULT_QUESTION = "What is in front of you right now?"
 
-#: **TASK 88 B.1: THE ONE PLACEHOLDER THIS TASK LEAVES OPEN.**
+#: **BRIEF 430: HOW LONG A LOOK TAKES IS READ OFF THE TOOL'S OWN LOOKS.**
 #:
-#: The model-facing texts have to say how long a look takes, and after B.1 a
-#: look is a much longer reply than the number below was measured on. **No
-#: duration is invented here.** B.3 measures five frames on each tier through
-#: this module's own executor and the orchestrator fills the figure in at the
-#: gate. Until then this exact token stands in the two places a reader of the
-#: tool sees a duration -- `DESCRIPTION` below and `prompts/TOOLS.md`'s Camera
-#: section -- so filling it is one grep and CANNOT half-land:
-#: `tests/rules/test_tools_camera.py` fails if one file carries the token and
-#: the other does not.
-LOOK_S_PLACEHOLDER = "__B3_LOOK_P50_S__"
+#: Task 88 left a token here for a measurement (B.3) that never landed, and
+#: the model was told the camera "takes about `__B3_LOOK_P50_S__` seconds"
+#: in its tool spec and in `prompts/TOOLS.md`. The number is now DERIVED: the
+#: median `look_ms` of the last `LOOK_RECENT` successful `camera` rows in
+#: `tool_calls`, rounded to whole seconds, never under `LOOK_FLOOR_S`. With no
+#: such row the sentence says `LOOK_UNMEASURED` and names no number.
+#:
+#: **READ ONCE PER BOOT, ABOVE THE SEAL** (`Brain.start`, before
+#: `register_core_families` and the `ContextAssembler`), and handed to both:
+#: the tool description is fixed in the `Tool` and the TOOLS.md phrase in the
+#: assembler's `bootstrap_prefix`, so neither moves mid-boot and the prefix
+#: cache is not broken by a look. A look taken today reaches the prompt at
+#: the next restart.
+LOOK_RECENT = 20
+LOOK_FLOOR_S = 2
+#: The row ceiling on the one boot read: aborted and failed looks are skipped
+#: in python, so the scan is wider than `LOOK_RECENT` and still bounded.
+LOOK_SCAN_ROWS = 200
+LOOK_UNMEASURED = "a few seconds"
+#: The `{{name}}` the phrase fills in `prompts/TOOLS.md`
+#: (`context.bootstrap.render_bootstrap`).
+PROMPT_VAR_LOOK = "camera_look"
 
 #: How long a look takes, for the announce rule (`Tool.expected_s`,
-#: `SLOW_TOOL_S`). Part C's five live looks ran 6.7-14.2 s on Tier A
-#: (`bench/12/partC/01-camera-live.txt`); 6.7 is the low end of that and the
-#: only thing it decides is that the camera is over the one-second line.
-#:
-#: **STALE SINCE TASK 88 B.1 AND KNOWN TO BE**: 6.7 s was measured on task
-#: 12's engine, which this box no longer runs, against a three-sentence prompt
-#: this module no longer sends. B.4 replaces it with B.3's measured Tier B look
-#: p50. It is left at 6.7 rather than guessed upward because the only decision
-#: it makes is `expected_s > SLOW_TOOL_S`, and that decision is right at any
-#: value a longer look could take.
-EXPECTED_S = 6.7
+#: `SLOW_TOOL_S`), when no look is recorded. Part C's five live looks ran
+#: 6.7-14.2 s on Tier A (`bench/12/partC/01-camera-live.txt`). Brief 430: with
+#: a recorded look it is the same median the model is told
+#: (`expected_s_for`), so the announce rule follows the live engine.
+EXPECTED_S_DEFAULT = 6.7
+
+
+def look_median_ms(store: Any) -> float | None:
+    """The median `look_ms` of the last `LOOK_RECENT` successful looks, or None.
+
+    Successful means the call raised nothing (`error` NULL) and the result is
+    `ok` with an integer `look_ms` -- an aborted look carries `look_ms` too and
+    is `ok: False`, so it is not counted. A store that cannot answer is no
+    measurement, never a failed boot.
+    """
+    if store is None:
+        return None
+    try:
+        rows = store.query("tool_calls", where={"name": "camera"},
+                           order="id desc", limit=LOOK_SCAN_ROWS)
+    except Exception:  # noqa: BLE001 - a duration is never worth a failed boot
+        log.warning("camera: the recent looks could not be read", exc_info=True)
+        return None
+    looks: list[int] = []
+    for row in rows:
+        result = row.get("result")
+        if row.get("error") is not None or not isinstance(result, Mapping):
+            continue
+        ms = result.get("look_ms")
+        if result.get("ok") is not True or isinstance(ms, bool) or not isinstance(ms, int):
+            continue
+        looks.append(ms)
+        if len(looks) == LOOK_RECENT:
+            break
+    if not looks:
+        return None
+    return float(statistics.median(looks))
+
+
+def look_seconds(median_ms: float | None) -> int | None:
+    """Whole seconds, half up, floor `LOOK_FLOOR_S`; None when unmeasured."""
+    if median_ms is None:
+        return None
+    return max(LOOK_FLOOR_S, int(median_ms / 1000.0 + 0.5))
+
+
+def look_phrase(median_ms: float | None) -> str:
+    """`about N seconds`, or `a few seconds` when no look is recorded."""
+    seconds = look_seconds(median_ms)
+    return LOOK_UNMEASURED if seconds is None else f"about {seconds} seconds"
+
+
+def expected_s_for(median_ms: float | None) -> float:
+    """The announce rule's figure: the same whole seconds, 6.7 with no data."""
+    seconds = look_seconds(median_ms)
+    return EXPECTED_S_DEFAULT if seconds is None else float(seconds)
+
+
+def prompt_variables(median_ms: float | None) -> dict[str, str]:
+    """The bootstrap's variables this module owns, for the seal."""
+    return {PROMPT_VAR_LOOK: look_phrase(median_ms)}
 
 #: The dead-air backstop, spoken by the engine only when the turn has said
 #: nothing at all. `prompts/TOOLS.md` gives this exact line for the camera --
@@ -396,8 +459,8 @@ PLACEHOLDER = "Let me take a look."
 #: paragraph description, with the `question` answered first when one is given.
 #: A model told "a description" and handed six times as much text will pad its
 #: reply with the scenery; told what it is getting, it can pick the answer out.
-#: The duration is `LOOK_S_PLACEHOLDER` until B.3 measures it.
-DESCRIPTION = (
+#: Brief 430: the duration is `look_phrase`, filled by `description_for`.
+DESCRIPTION_TEMPLATE = (
     "Look through the robot's eyes: take one frame from the camera now and "
     "return a detailed description of what is in it -- every person and what "
     "they are doing, the objects and where they sit, any readable text, the "
@@ -409,11 +472,20 @@ DESCRIPTION = (
     "and the answer depends on who or what is actually here. Do NOT call it "
     "to decorate an answer, to confirm something the Room model already "
     "says, or because a reply would sound better with a detail in it. It "
-    f"takes about {LOOK_S_PLACEHOLDER} seconds and the person waits through "
+    "takes {look} and the person waits through "
     "them, so say a short line before you call it. Set detail=true "
     "only when asked to look closely at something small or to read text in "
     "the scene."
 )
+
+
+def description_for(median_ms: float | None) -> str:
+    """The model-facing description with the look's duration filled in."""
+    return DESCRIPTION_TEMPLATE.format(look=look_phrase(median_ms))
+
+
+#: The description at no measurement -- what a test or a store-less build sees.
+DESCRIPTION = description_for(None)
 
 PARAMETERS: Mapping[str, Any] = {
     "type": "object",
@@ -550,12 +622,17 @@ def describe_messages(jpeg: bytes, question: str) -> list[dict[str, Any]]:
 
 
 def build(
-    config: ToolsConfig, *, transport: httpx.AsyncBaseTransport | None = None
+    config: ToolsConfig, *, transport: httpx.AsyncBaseTransport | None = None,
+    look_ms: float | None = None,
 ) -> list[Tool]:
     """The camera family: one tool.
 
     `transport` is for the tests (`httpx.MockTransport`); production passes
     nothing and each call opens its own client, as RRRobot's did.
+
+    `look_ms` is brief 430's median (`look_median_ms`), read once at boot by
+    the caller; it fixes the description's duration and `expected_s` for the
+    life of this `Tool`. None is "no look recorded".
     """
     from ..gateway import CompletionRequest
 
@@ -667,6 +744,9 @@ def build(
             "ok": True,
             "description": description,
             "tier": tier,
+            # Brief 430: the key the next boot's duration is read from
+            # (`look_median_ms`), the same name an aborted look carries.
+            "look_ms": describe_ms,
             "frame": (
                 f"{src_w}x{src_h} -> {out_w}x{out_h}, {len(frame)} -> {len(jpeg)} bytes, "
                 f"fetch {fetch_ms} ms, downscale {downscale_ms} ms, "
@@ -677,7 +757,7 @@ def build(
     return [
         Tool(
             name="camera",
-            description=DESCRIPTION,
+            description=description_for(look_ms),
             parameters=PARAMETERS,
             executor=camera,
             # The fetch and the describe call each carry their own budget; the
@@ -685,13 +765,10 @@ def build(
             timeout_s=config.camera_fetch_timeout_s + config.camera_deadline_s + 3.0,
             family=FAMILY,
             read_only=True,
-            # Task 12, closing addition 3: well over `SLOW_TOOL_S`, so the
-            # engine announces it. The number is Part C's own live
-            # measurement of the describe call on Tier A -- 6.7-14.2 s over
-            # five looks (`bench/12/partC/01-camera-live.txt`) -- taken at its
-            # low end, because Tier B's look time is not measured yet and the
-            # only thing this number decides is "is it over a second".
-            expected_s=EXPECTED_S,
+            # Task 12, closing addition 3: over `SLOW_TOOL_S`, so the engine
+            # announces it. Brief 430: the recorded looks' median in whole
+            # seconds (floor 2, so always over the line), 6.7 with none.
+            expected_s=expected_s_for(look_ms),
             placeholder=PLACEHOLDER,
         )
     ]

@@ -56,7 +56,7 @@ have done it.
 
 | tool | what it does | arguments |
 |---|---|---|
-| `camera` | Takes one frame from your eyes right now and returns a **detailed description** of it — people, objects, readable text, setting, light. A `question` is answered first, then the rest. Takes about `__B3_LOOK_P50_S__` seconds. | `question` (optional) — what to look for; omit for the whole scene. `detail` (optional, default false) — look closely, slower |
+| `camera` | Takes one frame from your eyes right now and returns a **detailed description** of it — people, objects, readable text, setting, light. A `question` is answered first, then the rest. Takes {{camera_look}}. | `question` (optional) — what to look for; omit for the whole scene. `detail` (optional, default false) — look closely, slower |
 | `deep_think` | Thinks one hard question through slowly, with reasoning on. Not for ordinary turns. | `question` (required) |
 | `remember_fact` | Stores one durable fact about a person. | `who`, `fact` (required); `kind` (`life`/`trait`/`pref`/`relation`/`state`/`event`), `provenance`, `pin`, `valid_until` (`YYYY-MM-DD`) |
 | `mark_moment` | Marks this moment as one worth remembering. | `moment` (required); `significance` (`normal`/`high`) |
@@ -92,7 +92,7 @@ worse than the first time.
 ### Camera
 
 `camera` takes one frame **on demand** — nothing is watching continuously, and
-you only see when you look. It takes about `__B3_LOOK_P50_S__` seconds and the
+you only see when you look. It takes {{camera_look}} and the
 person waits through them, so say a short line first ("let me take a look") and
 then call it in the same turn.
 

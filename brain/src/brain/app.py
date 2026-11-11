@@ -2503,6 +2503,17 @@ class Brain:
         # camera, deep_think, memory, web. Guarded, because a brain whose tools
         # package predates Part C must still start: an empty registry renders no
         # specs, the request carries no `tools` field, and the loop never runs.
+        # BRIEF 430: THE CAMERA'S DURATION, READ ONCE, HERE, ABOVE THE SEAL.
+        # The median `look_ms` of its last 20 successful looks fixes both the
+        # tool's description and TOOLS.md's `{{camera_look}}` for this boot;
+        # nothing re-reads it, so a look taken now cannot move the prefix.
+        from .tools.camera import look_median_ms, look_phrase
+        self.camera_look_ms = look_median_ms(self.store)
+        log.info("tools: camera look median %s over the recent looks; the "
+                 "prompt says %r for this boot",
+                 "none" if self.camera_look_ms is None
+                 else f"{self.camera_look_ms:.0f} ms",
+                 look_phrase(self.camera_look_ms))
         try:
             from .tools import register_core_families
         except ImportError as exc:  # pragma: no cover - the pre-Part-C tree
@@ -2510,7 +2521,8 @@ class Brain:
             self.tool_families = []
         else:
             self.tool_families = register_core_families(
-                self.tools, store=self.store, gateway=self.gateway, config=cfg
+                self.tools, store=self.store, gateway=self.gateway, config=cfg,
+                camera_look_ms=self.camera_look_ms,
             )
             log.info(
                 "tools: %d core famil%s registered (%s), %d tool(s): %s",
@@ -2538,9 +2550,12 @@ class Brain:
         # that starts on the wrong block still answers, and only
         # `cached_tokens` would ever say otherwise.
         self.block_size = resolve_block_size(override=cfg.prefix_block, logger=log)
+        from .tools.camera import prompt_variables
         self.assembler = ContextAssembler(
             pathlib.Path(cfg.prompts_root).expanduser(),
             block=self.block_size.tokens,
+            # Brief 430: the same boot read the camera tool was built with.
+            prompt_vars=prompt_variables(self.camera_look_ms),
             # Task 11 Part D.1: the `Room model` and `Self` blocks read the
             # store's `state` and `entities` rows on every turn. Read, never
             # cached: a cached room model is the ghost roster the 06-10 camera

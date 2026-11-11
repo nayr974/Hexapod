@@ -533,17 +533,9 @@ async def test_the_knob_still_overrides_the_new_ceiling():
     assert ToolsConfig.from_env({}).camera_max_tokens == 600
 
 
-async def test_the_model_facing_texts_say_what_comes_back_and_how_long_it_takes():
+async def test_the_model_facing_texts_say_what_comes_back():
     """`docs/rules/archive/tools-rrrobot-2026-09-06.md` T8: a description that no longer matches the
-    result is a lie to the model, and B.1 changed the result.
-
-    **AND THE PLACEHOLDER IS PINNED IN BOTH PLACES AT ONCE.** No duration is
-    invented by B.1 -- B.3 measures it -- so `camera.LOOK_S_PLACEHOLDER` stands
-    in wherever a reader of the tool sees a number: the `DESCRIPTION` the model
-    is handed in its tool spec, and `prompts/TOOLS.md`'s Camera section, which
-    is a separate file a separate edit could miss. This test fails if one is
-    filled in and the other is not, so the fill cannot half-land.
-    """
+    result is a lie to the model, and B.1 changed the result."""
     import pathlib
 
     tool, _ = build(transport_for(httpx.Response(200, content=jpeg())))
@@ -551,19 +543,141 @@ async def test_the_model_facing_texts_say_what_comes_back_and_how_long_it_takes(
     assert "detailed description" in text
     assert "answered first" in text
     assert "readable text" in text
-    assert camera_tool.LOOK_S_PLACEHOLDER in tool.description
-
     tools_md = pathlib.Path(__file__).resolve().parents[2] / "prompts" / "TOOLS.md"
-    body = tools_md.read_text(encoding="utf-8")
-    assert "detailed description" in body.lower()
-    assert body.count(camera_tool.LOOK_S_PLACEHOLDER) == 2, (
-        "the table row and the Camera section both carry the duration")
-    assert (camera_tool.LOOK_S_PLACEHOLDER in tool.description) is (
-        camera_tool.LOOK_S_PLACEHOLDER in body), (
-        "fill the placeholder in camera.py and prompts/TOOLS.md together")
-    # The old undertaking is gone from both, because it is no longer true.
-    assert "a few seconds" not in text
-    assert "a few seconds" not in body.lower()
+    assert "detailed description" in tools_md.read_text(encoding="utf-8").lower()
+
+
+# ==========================================================================
+# BRIEF 430: the duration the model reads is DERIVED from the tool's own looks
+# ==========================================================================
+#
+# The median `look_ms` of the last 20 successful `camera` rows in
+# `tool_calls`, whole seconds, floor 2, read ONCE at boot above the seal; no
+# row says "a few seconds". The tool description and the rendered
+# `prompts/TOOLS.md` take the same phrase, and `expected_s` the same median.
+# Every store here is a fixture under `tmp_path`.
+
+PROMPTS_ROOT = __import__("pathlib").Path(__file__).resolve().parents[2] / "prompts"
+
+
+@pytest.fixture()
+def look_store(tmp_path):
+    from brain.store import Store
+
+    #: NOT `hexapod.db`: this box must never hold a file by that name.
+    with Store.open(tmp_path / "test-430.db") as handle:
+        yield handle
+
+
+def seed_look(store, look_ms, *, ok=True, error=None, name="camera"):
+    """One `tool_calls` row shaped the way the engine writes it."""
+    if ok:
+        result = {"ok": True, "description": "a lighthouse lamp", "tier": "b",
+                  "look_ms": look_ms}
+    else:
+        result = camera_tool.aborted_result({}, look_ms=look_ms)
+    store.append("tool_calls", {"run_id": "r430", "name": name,
+                                "arguments": {}, "result": result,
+                                "ms": look_ms + 150, "error": error},
+                 writer="test")
+
+
+def rendered_tools_md(look_ms):
+    """`prompts/TOOLS.md` as the boot seal renders it, with this look median."""
+    from brain.context.bootstrap import load_bootstrap, render_bootstrap
+
+    files = [f for f in load_bootstrap(PROMPTS_ROOT, state_dir=PROMPTS_ROOT / "_none")
+             if f.name == "TOOLS"]
+    assert files, "prompts/TOOLS.md loads"
+    return render_bootstrap(files, camera_tool.prompt_variables(look_ms))
+
+
+async def test_430_the_rendered_texts_carry_no_token():
+    """No `__` token in the description the model is handed, and no unfilled
+    variable in the TOOLS.md it reads, with or without a measurement."""
+    tools_md = (PROMPTS_ROOT / "TOOLS.md").read_text(encoding="utf-8")
+    assert "__" not in camera_tool.DESCRIPTION
+    assert "__" not in tools_md
+    for look_ms in (None, 7_400.0):
+        tool = camera_tool.build(config(), transport=transport_for(
+            httpx.Response(200, content=jpeg())), look_ms=look_ms)[0]
+        assert "__" not in tool.description
+        body = rendered_tools_md(look_ms)
+        assert "__" not in body
+        assert "{{" not in body and "}}" not in body
+    assert not hasattr(camera_tool, "LOOK_S_PLACEHOLDER")
+
+
+async def test_430_no_look_recorded_says_a_few_seconds(look_store):
+    """0 rows (and rows that are not a successful look) yield the words."""
+    assert camera_tool.look_median_ms(look_store) is None
+    seed_look(look_store, 9_000, ok=False)              # an aborted look
+    seed_look(look_store, 9_000, error="timed out")     # a failed call
+    seed_look(look_store, 9_000, name="web_search")     # not the camera
+    median = camera_tool.look_median_ms(look_store)
+    assert median is None
+    tool = camera_tool.build(config(), transport=transport_for(
+        httpx.Response(200, content=jpeg())), look_ms=median)[0]
+    assert "takes a few seconds and the person waits" in tool.description
+    body = rendered_tools_md(median)
+    assert body.count("a few seconds") == 2, "the table row and the Camera section"
+
+
+async def test_430_twenty_rows_yield_their_median(look_store):
+    """The LAST 20 successful looks, whole seconds: older and failed rows do
+    not count."""
+    for _ in range(5):
+        seed_look(look_store, 60_000)                   # older than the last 20
+    looks = [3_000 + 500 * i for i in range(20)]        # 3.0 .. 12.5 s
+    for i, ms in enumerate(looks):
+        seed_look(look_store, ms)
+        if i % 4 == 0:
+            seed_look(look_store, 90_000, ok=False)     # aborts interleaved
+    median = camera_tool.look_median_ms(look_store)
+    assert median == 7_750.0                            # (7500 + 8000) / 2
+    assert camera_tool.look_seconds(median) == 8
+    tool = camera_tool.build(config(), transport=transport_for(
+        httpx.Response(200, content=jpeg())), look_ms=median)[0]
+    assert "takes about 8 seconds and the person waits" in tool.description
+    assert rendered_tools_md(median).count("about 8 seconds") == 2
+    # The floor: a look faster than two seconds still says two.
+    assert camera_tool.look_seconds(400.0) == 2
+
+
+async def test_430_expected_s_follows_the_median_and_defaults_to_6_7(look_store):
+    """(2): the announce rule reads the same median; 6.7 when nothing is
+    recorded. Either way the camera stays over `SLOW_TOOL_S`."""
+    from brain.tools import SLOW_TOOL_S
+
+    def expected(look_ms):
+        return camera_tool.build(config(), transport=transport_for(
+            httpx.Response(200, content=jpeg())), look_ms=look_ms)[0].expected_s
+
+    assert expected(camera_tool.look_median_ms(look_store)) == 6.7
+    for ms in [11_000] * 20:
+        seed_look(look_store, ms)
+    assert expected(camera_tool.look_median_ms(look_store)) == 11.0
+    assert expected(400.0) == 2.0 > SLOW_TOOL_S
+
+
+async def test_430_the_assembler_seals_the_phrase_it_was_handed(tmp_path):
+    """The bootstrap the prefix is aligned on carries the phrase, rendered once
+    at construction; a later store change does not reach it."""
+    from brain.context.assembly import ContextAssembler
+
+    def words(text):
+        # `test_context.stub_tokens`' convention: deterministic, reaches 1,600.
+        return int(round(len(text.split()) / 0.75))
+
+    asm = ContextAssembler(PROMPTS_ROOT, block=1600, count_tokens=words,
+                           prompt_vars=camera_tool.prompt_variables(5_200.0))
+    assert asm.bootstrap_prefix.count("about 5 seconds") == 2
+    assert "{{" not in asm.bootstrap_prefix
+    aligned = asm.align()
+    assert aligned.tokens_after % 1600 == 0, "the seal still lands on the block"
+    bare = ContextAssembler(PROMPTS_ROOT, block=1600, count_tokens=words)
+    assert bare.bootstrap_prefix.count("a few seconds") >= 2
+    assert "{{" not in bare.bootstrap_prefix
 
 
 # ==========================================================================

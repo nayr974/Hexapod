@@ -21,6 +21,7 @@ from __future__ import annotations
 import dataclasses
 import hashlib
 import pathlib
+from collections.abc import Mapping
 
 ORDER = ("AGENTS", "SOUL", "TOOLS", "IDENTITY", "USER", "HEARTBEAT", "BOOTSTRAP", "MEMORY")
 
@@ -148,6 +149,27 @@ def load_bootstrap(root: str | pathlib.Path, session_type: str = "main",
     return out
 
 
-def render_bootstrap(files: list[BootstrapFile]) -> str:
-    """The bootstrap files as one system-message body."""
-    return "\n\n".join(f"## {f.name}.md\n{f.text.strip()}" for f in files)
+def render_bootstrap(files: list[BootstrapFile],
+                     variables: Mapping[str, str] | None = None) -> str:
+    """The bootstrap files as one system-message body.
+
+    **BRIEF 430: `{{name}}` IS A VALUE RENDERED ONCE, AT THE SEAL.** A file may
+    name a variable (`prompts/TOOLS.md` names `{{camera_look}}`, the camera's
+    measured duration); the caller reads every value once at boot and this
+    fills them. The rendered body is what the prefix is aligned on, so a value
+    never moves mid-boot. The `BootstrapFile.text` and its digest stay the
+    file's own bytes, which is what `/health` and the console compare.
+    """
+    return "\n\n".join(render_section(f, variables) for f in files)
+
+
+def render_section(f: BootstrapFile, variables: Mapping[str, str] | None = None) -> str:
+    """One file's `## NAME.md` section, its `{{name}}` values filled.
+
+    The one spelling of a section: the console's Prompt tab counts the
+    sections one at a time and must count the bytes the seal carries.
+    """
+    body = f"## {f.name}.md\n{f.text.strip()}"
+    for name, value in (variables or {}).items():
+        body = body.replace("{{" + name + "}}", value)
+    return body

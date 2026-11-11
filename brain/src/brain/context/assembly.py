@@ -826,6 +826,7 @@ class ContextAssembler:
                  history_fold_backstop_blocks: int = DEFAULT_FOLD_BACKSTOP_BLOCKS,
                  on_history_reseed: Callable[[SessionHistory], None] | None = None,
                  prompts: PromptRing | None = None,
+                 prompt_vars: Mapping[str, str] | None = None,
                  logger: logging.Logger | None = None) -> None:
         self.prompts_root = pathlib.Path(prompts_root)
         self.tz = tz
@@ -869,7 +870,15 @@ class ContextAssembler:
         self.reseeds: list[HistoryReseed] = []
         self.log = logger or _LOG
         self.files = _bootstrap.load_bootstrap(self.prompts_root, session_type)
-        self.bootstrap_prefix = _bootstrap.render_bootstrap(self.files)
+        #: BRIEF 430: the bootstrap's `{{name}}` values, read ONCE by the caller
+        #: at boot (`Brain.start`) and rendered here, so they are fixed for the
+        #: boot. None is every value at its no-data default -- what a test that
+        #: builds an assembler without a store gets.
+        if prompt_vars is None:
+            from ..tools.camera import prompt_variables
+            prompt_vars = prompt_variables(None)
+        self.prompt_vars = dict(prompt_vars)
+        self.bootstrap_prefix = _bootstrap.render_bootstrap(self.files, self.prompt_vars)
         self._prelude = prelude.strip()
         #: `_static_counts`: the bootstrap and prelude pieces with their token
         #: counts, keyed by the prelude they were taken with.
@@ -1546,7 +1555,7 @@ class ContextAssembler:
             return cached[1]
         pieces: list[tuple[str, str, str, int]] = []
         for f in self.files:
-            section = f"## {f.name}.md\n{f.text.strip()}"
+            section = _bootstrap.render_section(f, getattr(self, "prompt_vars", None))
             pieces.append(("bootstrap", f"{f.name}.md", section,
                            self.count_tokens(section)))
         if self._prelude:
