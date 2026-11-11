@@ -1286,6 +1286,10 @@ Engine back, reverified 1 (426's first live proof), boot 2 WARNING (still loadin
 shards and the arm-E checkpoint stay under ~/bench-archive/434/. FOR RYAN: bench/434/raw/turns-E.jsonl
 against turns-C.jsonl and the robot; a swap is a brief only on his preference. 418 waits (24 clips).
 Next: 433.
+HIS WORD (2026-11-11 18:45Z), decision 166: "let's swap it immediately" -> brief 435 now, ahead of 433: the arm-E checkpoint
+becomes Tier A through live_plan.py (one engine outage, one brain restart), the NVFP4 checkpoint the
+way back. Still open for him: the turn sampling (nothing sent today, temperature 1.0 in effect).
+Next: 435, then 433 resumes.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1702,7 +1706,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 433 (the push gate's listings honour git's exit; BUILDING) -> 418 again (the R2T2 screen on a day of real clips, once the ring holds them) -> 433 (push_gate's listings honour git's exit) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 435 (the FP8 engram goes live; BUILDING) -> 433 (the push gate's listings honour git's exit; started) -> 418 again (the R2T2 screen on a day of real clips, once the ring holds them) -> 433 (push_gate's listings honour git's exit) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1723,7 +1727,10 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-1. 433 (BUILDING; small, tools; brief written 2026-11-11 18:41Z): push_gate.sh's takes_listing and land_holders ignore git's exit, so an
+1. 435 (BUILDING NOW; gx10-1; decision 166): the FP8-engram checkpoint (434's arm E) becomes the live Tier A
+   through live_plan.py under the guard; models.lock/models.md repinned; one brain restart; the NVFP4
+   checkpoint stays on disk as the way back.
+2. 433 (started; resumes after 435): push_gate.sh's takes_listing and land_holders ignore git's exit, so an
    unreachable origin reads as "no holders" (432's finding, outside its (3)); brief to be written.
 2. 418 again, once the ring holds a day of clips (24 at 18:39Z 11-11): the R2T2 screen on a day of real clips from 428's ring (0 files at
    23:42Z 11-10; it runs once the ring holds a day of his turns, read from /health.gateway.clip_ring).

@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 166. Swap Tier A to the FP8-engram checkpoint now (his own session, 2026-11-11 18:45Z)
+
+**What.** 434's table: arm E equal to live in speed and memory, engram error 2.66% vs 9.5%, 0 loops; his read of `turns-E.jsonl` was the deciding step. **His words:** "let's swap it immediately" **Effect.** Brief 435, now, ahead of 433: the arm-E checkpoint moves to the live models' home, `models.lock`/`models.md` repinned, the container recreated through `live_plan.py` under the guard, one brain restart; the NVFP4 checkpoint stays as the way back; checklist item 8 is his word.
+
 ### 165. FP8 engram only; no runtime patch for BF16 (his own session, 2026-11-11 17:08Z)
 
 **What.** Told what a BF16 engram would take (a two-file patch to the runtime's packed-table builder and offload worker, shipped as a derived image, re-applied at each runtime upgrade; the open question being a 102 GB mapped table on the 128 GB box). **His words:** "let's try the FP8 only" **Effect.** 434 runs arm E alone; no BF16 patch brief; the read of the patch's size asked of gx10-2 is withdrawn.
