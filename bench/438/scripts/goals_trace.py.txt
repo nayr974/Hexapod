@@ -1,0 +1,11 @@
+import sqlite3, datetime, json
+c = sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro", uri=True)
+out={"clock": datetime.datetime.now(datetime.timezone.utc).isoformat(), "q":{}}
+def grab(name, sql, *a):
+    out["q"][name]=sql; out[name]=[list(r) for r in c.execute(sql,a)]
+grab("turns_atlas", "select t.id, t.ts, t.session_id, t.role, t.source, substr(t.text,1,300) from turns_fts f join turns t on t.id=f.rowid where turns_fts match 'atlas OR deerhunter OR octoberland OR \"bradford cox\"' and t.session_id='reachy' order by t.id")
+grab("ledger_danfoss", "select l.id, l.ts, l.source, json_extract(l.json,'$.event'), substr(l.json,1,400) from ledger_fts f join ledger l on l.id=f.rowid where ledger_fts match 'danfoss OR freezer OR geolocation' order by l.id limit 40")
+grab("recall_by_day", "select substr(t.ts,1,10), r.session_id, count(*), sum(case when t.result like '%\"count\": 0%' or t.result like '%no match%' or t.result like '%nothing%' then 1 else 0 end) from tool_calls t left join runs r on r.run_id=t.run_id and r.id=(select min(id) from runs where run_id=t.run_id) where t.name='recall_memory' and t.ts>='2026-11-03' group by 1,2 order by 1,2")
+grab("turns_mic", "select t.id, t.ts, t.role, t.source, substr(t.text,1,300) from turns_fts f join turns t on t.id=f.rowid where turns_fts match 'microphone OR mic OR podcast OR recording' and t.session_id='reachy' and t.ts>='2026-11-01' order by t.id")
+grab("turns_mouse", "select t.id, t.ts, t.role, t.source, substr(t.text,1,300) from turns_fts f join turns t on t.id=f.rowid where turns_fts match 'mouse OR capacitive' and t.session_id='reachy' and t.ts>='2026-10-28' order by t.id")
+print(json.dumps(out))

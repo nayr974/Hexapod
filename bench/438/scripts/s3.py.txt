@@ -1,0 +1,12 @@
+import sqlite3, datetime, time
+c = sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro", uri=True)
+print("clock", datetime.datetime.now(datetime.timezone.utc).isoformat())
+for q in [
+ "select json_extract(json,'$.event') e, count(*), min(ts), max(ts) from ledger where source='memory' group by e order by 2 desc",
+ "select json_extract(json,'$.event') e, count(*), min(ts), max(ts) from ledger where source='becoming' group by e order by 2 desc",
+ "select json_extract(json,'$.event') e, count(*), min(ts), max(ts) from ledger where source in ('intentions','rituals','intent') group by source, e order by 2 desc",
+ "select name, count(*), min(ts), max(ts) from tool_calls group by name order by 2 desc",
+]:
+    t=time.time(); print("Q:", q)
+    for r in c.execute(q): print(r)
+    print("  %.2fs"%(time.time()-t))

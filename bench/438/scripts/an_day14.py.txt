@@ -1,0 +1,34 @@
+from common import *
+import collections, re
+W=set(DAYS)
+rows=S["curiosity"]
+first={}
+for r in R["rows"]: first.setdefault(r[0], r)
+topic_raised=set(r[3] for r in first.values() if r[3])
+def led(r):
+    j=r["json"]
+    return bool(j.get("work") or j.get("details") or j.get("log") or r["key"] in topic_raised or j.get("resolved_source"))
+print("clock",L["clock"])
+print("LED (detail/progress/topic-raise/inner-life resolve) all", sum(led(r) for r in rows), "of", len(rows), "| 14d", sum(led(r) for r in rows if rday(r["ts"]) in W), "of", sum(1 for r in rows if rday(r["ts"]) in W))
+live=[r for r in rows if r["json"].get("status") in ("open","pursuing")]
+print("LED live", sum(led(r) for r in live), "of", len(live))
+mint=collections.Counter(rday(r["ts"]) for r in rows)
+res=collections.Counter(rday(r["json"].get("resolved_at")) for r in rows if r["json"].get("status")=="resolved")
+drops=collections.Counter(rday(r[1]) for r in L["mem_drop"])
+rz=collections.defaultdict(collections.Counter)
+for r in first.values(): rz[rday(r[1])][r[2]]+=1
+gp={}
+for r in L["becoming_goals"]:
+    j=json.loads(r[2])
+    if j["event"]=="goals.pass": gp[j["date"]]=j
+hon=collections.Counter()
+for r in L["rituals_ev"]:
+    j=json.loads(r[2]) if r[2].endswith("}") else {}
+    if j.get("event")=="honored": hon[rday(r[1])]+=1
+lastd={}
+for r in L["mem_decay"]: lastd[rday(r[1])]=r
+print("robot_day | cur minted | cur resolved | cur drops | open end | raises (spoken lines by origin) | goals pass (minted/updated/active) | ritual honoured")
+for d in DAYS:
+    g=gp.get(d,{}); x=lastd.get(d)
+    print(d, mint[d], res[d], drops[d], x[5] if x else "-", dict(rz[d]), "%s/%s/%s"%(g.get("minted","-"),g.get("updated","-"),g.get("active","-")) + (" skipped" if g.get("skipped") else ""), hon[d])
+print("TOTAL 14d minted",sum(mint[d] for d in DAYS),"resolved",sum(res[d] for d in DAYS),"drops",sum(drops[d] for d in DAYS),"raises",sum(sum(rz[d].values()) for d in DAYS),"honours",sum(hon[d] for d in DAYS))

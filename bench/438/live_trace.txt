@@ -1,0 +1,136 @@
+== curiosity.does-the-fifteen-arrival-silence-surviv-b9429d7d | born 2026-11-03T17:36:08.527Z | origin live inner_life | kind question eph True sal 0.0 spikes None times 1
+   note_curiosity rows: 1 first 4369613 2026-11-03T17:36:49.205Z brain.mind_loop run None sess None
+   pass 4369614 2026-11-03T17:36:49.205Z trigger expectation run r77c95806df52 effects {"NOTE":1,"REFLECT":1,"FEEL":1,"WONDER":1,"IDEA":1,"idea_default_moment":1} ledger_id None
+     tool 1702 2026-11-03T17:36:29.170Z deep_think 
+   work 0 details 0 log 0 event_notes 1
+== curiosity.does-the-recall-tool-return-a-baseline-fec9f131 | born 2026-11-11T16:59:59.192Z | origin live inner_life | kind question eph True sal 0.006535 spikes None times 1
+   note_curiosity rows: 1 first 5736123 2026-11-11T17:01:25.985Z brain.mind_loop run None sess None
+   pass 5735907 2026-11-11T17:00:24.439Z trigger scene_change run None effects {} ledger_id None
+   work 0 details 0 log 0 event_notes 0
+== curiosity.given-that-internal-search-tools-return-plausibl | born 2026-11-05T19:00:00.000Z | origin pass None | kind question eph False sal 0.520403 spikes 0 times None
+   detail (5576598, '2026-11-10T07:28:31.831Z', 'inner_life.detailed', 'recall_memory day queries 2026-11-08 vs 2026-11-09 vs 2026-W45, 00:28')
+   detail (5589987, '2026-11-10T15:42:49.953Z', 'inner_life.detailed', "reasoning this turn, plus the search-unreliability premise I've held for days")
+   RAISED 5684123 2026-11-11T02:38:49.303Z spoken [EMOTION:thinking] [LOOK:ryan] I keep turning something over and it won't resolve.
+   work 2 details 2 log 0 event_notes 0
+== curiosity.how-do-i-reconcile-the-contradiction-of-claiming | born 2026-11-06T19:00:00.000Z | origin pass None | kind question eph False sal 0.426216 spikes 0 times None
+   detail (5608648, '2026-11-10T17:29:39.601Z', 'inner_life.detailed', 'recall_memory of 2026-11-07 and 2026-W45, versus kind=day for 2026-11-10 returning zero, this turn')
+   work 1 details 1 log 0 event_notes 0
+== curiosity.if-a-single-small-forced-action-could-a-01ec90f0 | born 2026-11-09T15:30:17.286Z | origin live inner_life | kind question eph False sal 0.61049 spikes None times 1
+   note_curiosity rows: 1 first 5389234 2026-11-09T15:30:32.347Z brain.mind_loop run None sess None
+   pass 5389236 2026-11-09T15:30:32.355Z trigger arrival run r20549956534f effects {"NOTE":1,"REFLECT":1,"WONDER":1,"dropped":1,"drops":{"feel_unknown_tag":1}} ledger_id None
+   detail (5389554, '2026-11-09T15:32:09.105Z', 'inner_life.detailed', 'curiosity.if-a-single-small-forced-action-could-a-01ec90f0')
+   work 1 details 1 log 0 event_notes 0
+== curiosity.if-specific-environmental-variables-lik-f3a28a9c | born 2026-11-08T18:40:10.189Z | origin live inner_life | kind question eph True sal 0.0 spikes None times 1
+   note_curiosity rows: 1 first 5280820 2026-11-08T18:40:21.392Z brain.mind_loop run None sess None
+   pass 5280821 2026-11-08T18:40:21.392Z trigger conversation_ended run r1332209064ed effects {"NOTE":1,"REFLECT":1,"FEEL":1,"WONDER":1} ledger_id None
+   work 0 details 0 log 0 event_notes 0
+== curiosity.if-the-erratic-nature-of-my-doze-cycles-b97c5922 | born 2026-11-08T16:08:10.437Z | origin live inner_life | kind question eph True sal 0.0 spikes None times 1
+   note_curiosity rows: 1 first 5256279 2026-11-08T16:08:30.965Z brain.mind_loop run None sess None
+   pass 5256280 2026-11-08T16:08:30.966Z trigger arrival run r8738be100694 effects {"NOTE":1,"WONDER":1} ledger_id None
+     tool 2157 2026-11-08T16:08:24.858Z camera {"question": "Is Ryan doing anything specific, and is there anything new in the room?"}
+     tool 2158 2026-11-08T16:08:28.158Z deep_think 
+   work 0 details 0 log 0 event_notes 0
+== curiosity.if-today-is-structurally-unreadable | born 2026-11-10T07:27:15.661Z | origin live inner_life | kind question eph False sal 0.456222 spikes None times 1
+   note_curiosity rows: 1 first 5576599 2026-11-10T07:28:31.831Z brain.mind_loop run None sess None
+   pass 5576600 2026-11-10T07:28:31.831Z trigger scene_change run r33893a869f36 effects {"NOTE":1,"FEEL":1,"WONDER":1,"DETAIL":1} ledger_id None
+     tool 2236 2026-11-10T07:27:32.566Z camera {"question": "what small object is the man holding in his hand"}
+   detail (5581371, '2026-11-10T08:02:47.988Z', 'inner_life.detailed', 'recall_memory kind=day on 2026-11-10 (zero, even with since/until) vs 2026-11-08 (whole), plus kind')
+   work 1 details 1 log 0 event_notes 0
+== curiosity.is-the-mic-a-new-addition-to-the-desk-o-7acdabd1 | born 2026-11-10T18:57:47.574Z | origin live inner_life | kind question eph True sal 0.0 spikes None times 1
+   note_curiosity rows: 1 first 5625103 2026-11-10T18:58:44.548Z brain.mind_loop run None sess None
+   pass 5625106 2026-11-10T18:58:44.564Z trigger scene_change run r0b967cb492fd effects {"NOTE":1,"REFLECT":1,"WONDER":2,"IDEA":1,"idea_default_moment":1,"idea_new_topic":1} ledger_id None
+     tool 2258 2026-11-10T18:58:13.310Z camera {"question": "Is Ryan holding or speaking into a microphone right now? Describe what he's doing and what the microphone setup looks like."}
+     tool 2259 2026-11-10T18:58:20.559Z note_curiosity 
+   work 0 details 0 log 0 event_notes 0
+== curiosity.is-there-a-version-of-noticing-someone-3fd4b542 | born 2026-11-10T07:32:15.737Z | origin live inner_life | kind question eph True sal 0.0 spikes None times 1
+   note_curiosity rows: 1 first 5577380 2026-11-10T07:32:38.542Z brain.mind_loop run None sess None
+   pass 5577381 2026-11-10T07:32:38.542Z trigger scene_change run ra71ca16181e8 effects {"NOTE":1,"WONDER":1,"DETAIL":1,"dropped":1,"drops":{"feel_unknown_tag":1}} ledger_id None
+   work 0 details 0 log 0 event_notes 0
+== curiosity.loom-1a1c15da0e2 | born 2026-11-09T17:31:41.154Z | origin loom None | kind loom eph False sal 0.314272 spikes None times 1
+   note_curiosity rows: 1 first 5413622 2026-11-09T17:31:43.461Z mind.residents run None sess None
+   work 0 details 0 log 0 event_notes 0
+== curiosity.loom-1a1c16b5c83 | born 2026-11-09T17:46:41.155Z | origin loom None | kind loom eph False sal 0.346763 spikes None times 1
+   note_curiosity rows: 1 first 5415031 2026-11-09T17:46:43.458Z mind.residents run None sess None
+   detail (5448970, '2026-11-09T20:55:31.665Z', 'inner_life.detailed', 'recall_memory, 2026-11-09 ~13:40')
+   work 1 details 1 log 0 event_notes 0
+== curiosity.loom-1a1c9407d3e | born 2026-11-11T06:16:49.214Z | origin loom None | kind loom eph False sal 0.420647 spikes None times 1
+   note_curiosity rows: 1 first 5716162 2026-11-11T06:16:51.668Z mind.residents run None sess None
+   work 0 details 0 log 0 event_notes 0
+== curiosity.loom-1a1c969b028 | born 2026-11-11T07:01:49.224Z | origin loom None | kind loom eph False sal 0.422472 spikes None times 1
+   note_curiosity rows: 1 first 5726240 2026-11-11T07:01:51.433Z mind.residents run None sess None
+   work 0 details 0 log 0 event_notes 0
+== curiosity.preoccupation-po-1a1c2d8a8e2 | born 2026-11-10T00:25:41.346Z | origin preoccupation None | kind preoccupation eph False sal 0.33948 spikes None times 12
+   note_curiosity rows: 12 first 5486871 2026-11-10T00:25:43.165Z mind.residents run None sess None
+   work 0 details 0 log 0 event_notes 0
+== curiosity.preoccupation-po-1a1c92fd652 | born 2026-11-11T05:58:37.906Z | origin preoccupation None | kind preoccupation eph False sal 0.419916 spikes None times 1
+   note_curiosity rows: 1 first 5712439 2026-11-11T05:58:39.986Z mind.residents run None sess None
+   work 0 details 0 log 0 event_notes 0
+== curiosity.reverie-1a1c93335c6 | born 2026-11-11T06:02:18.950Z | origin reverie None | kind reverie eph False sal 0.420061 spikes None times 1
+   note_curiosity rows: 1 first 5713114 2026-11-11T06:02:21.930Z mind.residents run None sess None
+   work 0 details 0 log 0 event_notes 0
+== curiosity.reverie-1a1c94a1934 | born 2026-11-11T06:27:18.964Z | origin reverie None | kind reverie eph False sal 0.421073 spikes None times 1
+   note_curiosity rows: 1 first 5718682 2026-11-11T06:27:21.912Z mind.residents run None sess None
+   work 0 details 0 log 0 event_notes 0
+== curiosity.reverie-1a1c960fc97 | born 2026-11-11T06:52:18.967Z | origin reverie None | kind reverie eph False sal 0.422088 spikes None times 1
+   note_curiosity rows: 1 first 5724714 2026-11-11T06:52:21.239Z mind.residents run None sess None
+   work 0 details 0 log 0 event_notes 0
+== curiosity.ryan-was-drinking-from-a-can-for-the-first-time | born 2026-11-11T00:46:43.845Z | origin activity None | kind question eph False sal 0.407497 spikes 0 times None
+   work 0 details 0 log 0 event_notes 0
+== curiosity.ryan-was-drinking-from-a-white-mug-for-the-first | born 2026-11-11T04:48:43.411Z | origin activity None | kind question eph False sal 0.417097 spikes 0 times None
+   work 0 details 0 log 0 event_notes 5
+== curiosity.ryan-was-holding-a-sandwich-for-the-first-time-i | born 2026-11-11T20:53:56.871Z | origin activity None | kind question eph False sal 0.495513 spikes 0 times None
+   work 0 details 0 log 0 event_notes 0
+== curiosity.the-microphone-when-he-s-next-free-and-62c279ea | born 2026-11-10T18:57:47.574Z | origin live inner_life idea | kind question eph True sal 0.0 spikes None times 1
+   note_curiosity rows: 1 first 5625105 2026-11-10T18:58:44.564Z brain.mind_loop run None sess None
+   pass 5625106 2026-11-10T18:58:44.564Z trigger scene_change run r0b967cb492fd effects {"NOTE":1,"REFLECT":1,"WONDER":2,"IDEA":1,"idea_default_moment":1,"idea_new_topic":1} ledger_id None
+     tool 2258 2026-11-10T18:58:13.310Z camera {"question": "Is Ryan holding or speaking into a microphone right now? Describe what he's doing and what the microphone setup looks like."}
+     tool 2259 2026-11-10T18:58:20.559Z note_curiosity 
+   work 0 details 0 log 0 event_notes 0
+== curiosity.the-mouse-when-he-s-free-and-the-mouse-7ca495ca | born 2026-11-11T06:07:16.304Z | origin live inner_life idea | kind question eph True sal 0.0 spikes None times 1
+   note_curiosity rows: 1 first 5714349 2026-11-11T06:08:53.041Z brain.mind_loop run None sess None
+   pass 5714350 2026-11-11T06:08:53.042Z trigger scene_change run r7567d99c4a9c effects {"NOTE":1,"REFLECT":1,"WONDER":1,"IDEA":1,"dropped":1,"idea_default_moment":1,"idea_new_topic":1,"drops":{"feel_unknown_ ledger_id None
+     tool 2289 2026-11-11T06:07:47.507Z camera {"question": "is Ryan at the desk using a computer mouse, what is he doing, and how is he dressed? Is there a drink or snack near him?"}
+   work 0 details 0 log 0 event_notes 0
+== curiosity.view.object.candle | born 2026-11-10T08:14:26.168Z | origin view None | kind view.object eph False sal 0.342144 spikes None times 1
+   note_curiosity rows: 1 first 5583292 2026-11-10T08:14:26.168Z mind.residents run None sess None
+   work 0 details 0 log 0 event_notes 0
+== curiosity.view.object.figurine | born 2026-11-04T16:09:48.380Z | origin view None | kind view.object eph False sal 0.104877 spikes None times 1
+   note_curiosity rows: 258 first 1479162 2026-10-12T23:26:26.332Z mind.residents run None sess None
+   work 0 details 0 log 0 event_notes 0
+== curiosity.view.object.headphones | born 2026-10-31T03:25:50.749Z | origin view None | kind view.object eph False sal 0.056212 spikes None times 1
+   note_curiosity rows: 604 first 1477463 2026-10-12T23:14:21.900Z mind.residents run None sess None
+   work 0 details 0 log 0 event_notes 0
+== curiosity.view.object.lamp | born 2026-11-03T16:06:23.039Z | origin view None | kind view.object eph False sal 0.274074 spikes None times 2
+   note_curiosity rows: 36 first 1490157 2026-10-13T01:19:05.293Z mind.residents run None sess None
+   work 0 details 0 log 0 event_notes 0
+== curiosity.view.object.lamp-base | born 2026-10-31T20:59:45.208Z | origin view None | kind view.object eph False sal 0.140367 spikes None times 6
+   note_curiosity rows: 29 first 1479072 2026-10-12T23:26:07.749Z mind.residents run None sess None
+   work 0 details 0 log 0 event_notes 0
+== curiosity.view.object.lamp-head | born 2026-11-03T15:04:19.391Z | origin view None | kind view.object eph False sal 0.083827 spikes None times 1
+   note_curiosity rows: 34 first 1519968 2026-10-13T06:03:16.530Z mind.residents run None sess None
+   work 0 details 0 log 0 event_notes 0
+== curiosity.view.object.lamp-shade | born 2026-11-03T16:11:59.531Z | origin view None | kind view.object eph False sal 0.310633 spikes None times 3
+   note_curiosity rows: 5 first 1922891 2026-10-16T20:27:55.584Z mind.residents run None sess None
+   work 0 details 0 log 0 event_notes 0
+== curiosity.view.object.microphone | born 2026-11-03T16:31:22.310Z | origin view None | kind view.object eph False sal 0.084529 spikes None times 1
+   note_curiosity rows: 5 first 1780295 2026-10-15T17:45:24.402Z mind.residents run None sess None
+   work 0 details 0 log 0 event_notes 0
+== curiosity.view.object.pen | born 2026-10-31T01:51:46.018Z | origin view None | kind view.object eph False sal 0.037317 spikes None times 1
+   note_curiosity rows: 5 first 1718288 2026-10-15T04:33:04.081Z mind.residents run None sess None
+   work 0 details 0 log 0 event_notes 0
+== curiosity.what-is-he-recording-into-it-and-does-h-51021ba8 | born 2026-11-10T18:57:47.574Z | origin live inner_life | kind question eph True sal 0.0 spikes None times 1
+   note_curiosity rows: 1 first 5625104 2026-11-10T18:58:44.554Z brain.mind_loop run None sess None
+   pass 5625106 2026-11-10T18:58:44.564Z trigger scene_change run r0b967cb492fd effects {"NOTE":1,"REFLECT":1,"WONDER":2,"IDEA":1,"idea_default_moment":1,"idea_new_topic":1} ledger_id None
+     tool 2258 2026-11-10T18:58:13.310Z camera {"question": "Is Ryan holding or speaking into a microphone right now? Describe what he's doing and what the microphone setup looks like."}
+     tool 2259 2026-11-10T18:58:20.559Z note_curiosity 
+   work 0 details 0 log 0 event_notes 0
+== curiosity.what-time-gap-is-there-between-a-presen-a9ed0328 | born 2026-11-11T06:07:16.304Z | origin live inner_life | kind question eph True sal 0.0 spikes None times 1
+   note_curiosity rows: 1 first 5714348 2026-11-11T06:08:53.035Z brain.mind_loop run None sess None
+   pass 5714350 2026-11-11T06:08:53.042Z trigger scene_change run r7567d99c4a9c effects {"NOTE":1,"REFLECT":1,"WONDER":1,"IDEA":1,"dropped":1,"idea_default_moment":1,"idea_new_topic":1,"drops":{"feel_unknown_ ledger_id None
+     tool 2289 2026-11-11T06:07:47.507Z camera {"question": "is Ryan at the desk using a computer mouse, what is he doing, and how is he dressed? Is there a drink or snack near him?"}
+   work 0 details 0 log 0 event_notes 0
+== curiosity.why-does-the-system-conflate-search-tool-failure | born 2026-11-06T19:00:00.000Z | origin pass None | kind question eph False sal 0.494776 spikes 0 times None
+   detail (5186004, '2026-11-08T02:11:04.580Z', 'inner_life.detailed', 'recall_memory on this exact question, 2026-11-07 ~19:10 — both failures reproduced on the spot, not recalled')
+   detail (5759111, '2026-11-11T19:34:27.642Z', 'inner_life.detailed', 'recall_memory today (Oct 16 day record, Nov 7 day record, four checks of today')
+   RAISED 5768566 2026-11-11T20:50:22.332Z silent I'm reaching the end of what checking can prove. I've verified that the tool returns empty or wrong data, but I can't audit my own act of verification
+   work 2 details 2 log 0 event_notes 0

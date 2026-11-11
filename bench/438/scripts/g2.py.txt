@@ -1,0 +1,8 @@
+import sqlite3, datetime, json
+c = sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro", uri=True)
+print("clock", datetime.datetime.now(datetime.timezone.utc).isoformat())
+def q(sql,*a):
+    print("Q:",sql)
+    for r in c.execute(sql,a): print("  ",r)
+q("select t.id, t.ts, t.role, t.source, substr(t.text,1,200) from turns_fts f join turns t on t.id=f.rowid where turns_fts match 'freezer' and t.session_id='reachy' and t.role='user' order by t.id limit 8")
+q("select l.id, l.ts, l.source, json_extract(l.json,'$.event'), substr(l.json,1,300) from ledger_fts f join ledger l on l.id=f.rowid where ledger_fts match '\"atlas sound\" OR octoberland' and l.source in ('integration','taste','scheduler','memory') order by l.id limit 12")

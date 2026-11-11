@@ -1,0 +1,13 @@
+import sqlite3, datetime, json
+c = sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro", uri=True)
+out={"clock": datetime.datetime.now(datetime.timezone.utc).isoformat()}
+sql = """select l.id, json_extract(l.json,'$.ts') rts, json_extract(l.json,'$.origin'), json_extract(l.json,'$.topic'),
+ t.id, t.ts, t.source, t.speech_outcome, substr(t.text,1,400),
+ (select u.id||'|'||u.ts||'|'||u.source||'|'||substr(u.text,1,200) from turns u where u.session_id='reachy' and u.role='user' and u.source in ('voice','web')
+    and u.ts > t.ts and u.ts <= strftime('%Y-%m-%dT%H:%M:%fZ', t.ts, '+60 seconds') order by u.ts limit 1)
+from ledger l left join turns t on t.session_id='reachy' and t.role='assistant'
+ and t.ts between strftime('%Y-%m-%dT%H:%M:%fZ', json_extract(l.json,'$.ts'), '-5 seconds') and strftime('%Y-%m-%dT%H:%M:%fZ', json_extract(l.json,'$.ts'), '+90 seconds')
+where l.source='social' and json_extract(l.json,'$.event')='agenda.raised' order by l.id, t.ts"""
+out["sql"]=sql
+out["rows"]=[list(r) for r in c.execute(sql)]
+print(json.dumps(out))

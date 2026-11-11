@@ -1,0 +1,5 @@
+import sqlite3, datetime
+c = sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro", uri=True)
+print("clock", datetime.datetime.now(datetime.timezone.utc).isoformat())
+for (sql,) in c.execute("select sql from sqlite_master where type in ('table','index') and sql is not null"):
+    print(sql); print("--")

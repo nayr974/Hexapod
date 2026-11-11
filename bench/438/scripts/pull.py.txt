@@ -1,0 +1,27 @@
+import sqlite3, datetime, json, time
+c = sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro", uri=True)
+out = {"clock": datetime.datetime.now(datetime.timezone.utc).isoformat(), "queries": {}}
+def grab(name, sql, *a, trunc=None):
+    t = time.time()
+    rows = []
+    for r in c.execute(sql, a):
+        r = list(r)
+        if trunc:
+            r = [x[:trunc] if isinstance(x, str) else x for x in r]
+        rows.append(r)
+    out["queries"][name] = {"sql": sql, "args": list(a), "n": len(rows), "s": round(time.time()-t, 2)}
+    out[name] = rows
+EV = "json_extract(json,'$.event')"
+grab("mem_drop", f"select id, ts, json from ledger where source='memory' and {EV}='curiosity.drop' order by id")
+grab("mem_decay", f"select id, ts, json_extract(json,'$.open_by_budget'), json_extract(json,'$.abandoned'), json_extract(json,'$.over_cap'), json_extract(json,'$.open_after'), json_extract(json,'$.archived') from ledger where source='memory' and {EV}='curiosity.decay' order by id")
+grab("mem_note", f"select id, ts, writer, json_extract(json,'$.key'), json_extract(json,'$.origin'), json_extract(json,'$.kind'), json_extract(json,'$.run_id'), json_extract(json,'$.session_id'), json_extract(json,'$.why') from ledger where source='memory' and {EV}='note_curiosity' order by id")
+grab("route_detail", f"select id, ts, json from ledger where source='route' and {EV} in ('inner_life.detailed','inner_life.resolved') order by id")
+grab("route_pass", f"select id, ts, json_extract(json,'$.trigger'), json_extract(json,'$.why'), json_extract(json,'$.run_id'), json_extract(json,'$.effects'), json_extract(json,'$.research'), json_extract(json,'$.ledger_id') from ledger where source='route' and {EV}='mind.inner_life' order by id", trunc=1500)
+grab("route_armed", f"select id, ts, json_extract(json,'$.trigger'), json_extract(json,'$.ledger_id'), json_extract(json,'$.reason') from ledger where source='route' and {EV}='mind.inner_life.armed' order by id")
+grab("agenda", f"select id, ts, json from ledger where source='social' and {EV} in ('agenda.raised','agenda.created','agenda.taken_up','agenda.answered','agenda.expired','agenda.declined','topic.work','mind.say','mind.relief','mind.made','agenda.cooled','agenda.family_cooled','agenda.superseded','agenda.reopened','topic.merged') order by id", trunc=1500)
+grab("becoming_goals", f"select id, ts, json from ledger where source='becoming' and {EV} like 'goals.%' order by id")
+grab("rituals_ev", f"select id, ts, json from ledger where source='rituals' order by id", trunc=1500)
+grab("intentions_ev", f"select id, ts, json from ledger where source='intentions' order by id", trunc=1500)
+grab("intent_reconcile", f"select id, ts, json from ledger where source='intent' and {EV}='reconcile' order by id", trunc=1500)
+grab("tools", "select t.id, t.ts, t.run_id, t.name, substr(t.arguments,1,400), substr(t.result,1,200), (select session_id from runs r where r.run_id=t.run_id limit 1) from tool_calls t where t.name in ('web_search','web_fetch','camera','note_curiosity','deep_think') order by t.id")
+print(json.dumps(out))

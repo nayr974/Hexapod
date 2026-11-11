@@ -1,0 +1,6 @@
+import sqlite3, datetime
+c = sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro", uri=True)
+print("clock", datetime.datetime.now(datetime.timezone.utc).isoformat())
+q="select key, ts, updated_at, writer, length(json) from state where key like 'mind.%' or key like '%curio%' or key like '%goal%' or key like '%ritual%' or key like '%intention%' or key like '%interest%' order by key"
+print(q)
+for r in c.execute(q): print(r)

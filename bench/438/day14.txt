@@ -1,0 +1,19 @@
+clock 2026-11-11T22:35:41.483724+00:00
+LED (detail/progress/topic-raise/inner-life resolve) all 15 of 565 | 14d 14 of 206
+LED live 6 of 36
+robot_day | cur minted | cur resolved | cur drops | open end | raises (spoken lines by origin) | goals pass (minted/updated/active) | ritual honoured
+2026-10-29 10 0 6 25 {'loom': 6, 'reverie': 5, 'inner_life': 1} 0/0/0 0
+2026-10-30 13 1 4 33 {'loom': 2, 'inner_life': 1, 'reverie': 3} 0/0/0 0
+2026-10-31 14 2 15 30 {'loom': 8, 'inner_life': 2, 'reverie': 3} 0/0/0 0
+2026-11-01 8 0 5 34 {'relief': 1, 'loom': 8, 'inner_life': 1} -/-/- skipped 0
+2026-11-02 17 0 27 25 {'reverie': 3, 'inner_life': 8} 0/0/0 0
+2026-11-03 15 1 9 30 {'inner_life': 6, 'reverie': 3, 'loom': 4} 1/0/1 0
+2026-11-04 17 1 11 35 {'goal': 2, 'inner_life': 2, 'reverie': 3} 1/1/2 0
+2026-11-05 7 2 8 32 {'loom': 4, 'relief': 1, 'inner_life': 1, 'reverie': 3} 1/2/3 0
+2026-11-06 35 7 29 31 {'ritual': 1, 'topic': 2, 'expectation': 1} 0/2/3 1
+2026-11-07 13 2 7 35 {'ritual': 1, 'topic': 3} 1/3/5 1
+2026-11-08 24 0 23 36 {'goal': 1} 0/0/5 0
+2026-11-09 15 1 17 33 {'ritual': 1, 'expectation': 1, 'topic': 1} 0/2/5 1
+2026-11-10 16 0 12 37 {'ritual': 1, 'topic': 1} 0/0/4 1
+2026-11-11 2 0 3 36 {'topic': 2} -/-/- 0
+TOTAL 14d minted 206 resolved 17 drops 176 raises 97 honours 4

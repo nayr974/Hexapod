@@ -1,0 +1,50 @@
+clock 2026-11-11T22:35:41.483724+00:00 today 2026-11-11 window 2026-10-29 .. 2026-11-11
+
+MINTED (state rows by first write ts) all 565 {'question': 102, 'question(absent)': 213, 'loom': 79, 'preoccupation': 77, 'reverie': 73, 'view.activity': 7, 'view.object': 14}
+ 14d 206 {'question': 102, 'loom': 30, 'preoccupation': 29, 'reverie': 31, 'view.object': 14}
+ origin all {'live': 114, 'none': 19, 'pass': 85, 'loom': 79, 'preoccupation': 77, 'reverie': 73, 'activity': 14, 'view': 20, 'brain.social.moment': 1, 'people': 83}
+ origin 14d {'live': 67, 'none': 3, 'pass': 18, 'loom': 30, 'preoccupation': 29, 'reverie': 31, 'activity': 14, 'view': 14}
+note_curiosity ledger rows by writer all {'brain.tools.memory': 18, 'mind.residents': 7988, 'brain.mind_loop': 114} 14d {'mind.residents': 421, 'brain.mind_loop': 67, 'brain.tools.memory': 3}
+
+RESOLVED all 63 {'nightly pass (ref 19:00Z)': 55, 'nightly pass (ref 19:00Z) / answer says unresolved or empty': 6, 'live, other (none) / answer says unresolved or empty': 1, 'inner-life RESOLVE (web search)': 1}
+ 14d 17 {'nightly pass (ref 19:00Z)': 17}
+ resolved_frivolous {'True': 61, 'None': 2}
+
+ARCHIVED (row archived_why) all 466 {'ephemeral untouched 3 h': 39, 'over the durable budget ': 170, 'over the ephemeral budget ': 49, 'over the reflective budget ': 122, 'expired': 56, 'its concern is no longer alive': 16, 'retracted': 3, 'None': 7, 'over the glance budget ': 4}
+ 14d 173 {'ephemeral untouched 3 h': 24, 'over the durable budget ': 30, 'over the ephemeral budget ': 32, 'over the reflective budget ': 56, 'expired': 21, 'its concern is no longer alive': 3, 'retracted': 3, 'over the glance budget ': 4}
+curiosity.drop ledger all 264 {'expired': 52, 'other': 8, 'over_cap:durable': 50, 'over_cap:ephemeral': 40, 'ephemeral untouched 3 h': 36, 'over_cap:reflective': 70, 'over_cap:glance': 5, 'retracted': 3} first 2026-10-16T15:26:03.588Z
+ 14d 176 {'other': 3, 'expired': 23, 'over_cap:durable': 30, 'ephemeral untouched 3 h': 24, 'over_cap:reflective': 56, 'over_cap:ephemeral': 32, 'over_cap:glance': 5, 'retracted': 3}
+promoted rows (promoted_at): 0  rows with spikes>=1: 1
+
+DAY TABLE: day | minted rows | arms(note rows) | resolved | drops | open at last decay pass of day (by budget)
+2026-10-29 10 25 0 6 25 {'ephemeral': 7, 'glance': 2, 'reflective': 8, 'durable': 8}
+2026-10-30 13 44 1 4 33 {'ephemeral': 8, 'glance': 7, 'reflective': 10, 'durable': 8}
+2026-10-31 14 29 2 15 30 {'ephemeral': 5, 'glance': 8, 'reflective': 9, 'durable': 8}
+2026-11-01 8 16 0 5 34 {'ephemeral': 10, 'glance': 8, 'reflective': 8, 'durable': 8}
+2026-11-02 17 33 0 27 25 {'ephemeral': 1, 'glance': 8, 'reflective': 8, 'durable': 8}
+2026-11-03 15 24 1 9 30 {'ephemeral': 5, 'glance': 9, 'reflective': 8, 'durable': 8}
+2026-11-04 17 27 1 11 35 {'ephemeral': 8, 'glance': 9, 'reflective': 10, 'durable': 8}
+2026-11-05 7 29 2 8 32 {'ephemeral': 7, 'glance': 9, 'reflective': 9, 'durable': 7}
+2026-11-06 35 54 7 29 31 {'ephemeral': 7, 'glance': 9, 'reflective': 7, 'durable': 8}
+2026-11-07 13 52 2 7 35 {'ephemeral': 8, 'glance': 9, 'reflective': 10, 'durable': 8}
+2026-11-08 24 54 0 23 36 {'ephemeral': 10, 'glance': 9, 'reflective': 10, 'durable': 7}
+2026-11-09 15 57 1 17 33 {'ephemeral': 6, 'glance': 9, 'reflective': 10, 'durable': 8}
+2026-11-10 16 39 0 12 37 {'ephemeral': 10, 'glance': 9, 'reflective': 10, 'durable': 8}
+2026-11-11 2 8 0 3 36 {'ephemeral': 10, 'glance': 9, 'reflective': 9, 'durable': 8}
+
+AGENDA RAISES all 239 {'loom': 114, 'reverie': 69, 'inner_life': 36, 'relief': 2, 'goal': 3, 'ritual': 4, 'topic': 9, 'expectation': 2}
+ 14d 97 {'loom': 32, 'reverie': 23, 'inner_life': 22, 'relief': 2, 'goal': 3, 'ritual': 4, 'topic': 9, 'expectation': 2}
+ outcome all {('loom', 'spoken'): 107, ('loom', 'silent'): 6, ('reverie', 'spoken'): 67, ('inner_life', 'spoken'): 36, ('loom', None): 1, ('reverie', 'silent'): 1, ('reverie', None): 1, ('relief', 'spoken'): 2, ('goal', 'spoken'): 3, ('ritual', 'spoken'): 4, ('topic', 'spoken'): 6, ('expectation', 'spoken'): 2, ('topic', 'silent'): 2, ('topic', 'cancelled'): 1}
+ outcome 14d {('loom', 'spoken'): 30, ('reverie', 'spoken'): 23, ('inner_life', 'spoken'): 22, ('loom', 'silent'): 2, ('relief', 'spoken'): 2, ('goal', 'spoken'): 3, ('ritual', 'spoken'): 4, ('topic', 'spoken'): 6, ('expectation', 'spoken'): 2, ('topic', 'silent'): 2, ('topic', 'cancelled'): 1}
+ his voice/web turn within 60s {'loom': 26, 'inner_life': 6, 'reverie': 9, 'relief': 1, 'goal': 1, 'topic': 3, 'ritual': 1}
+ topic keys raised {'curiosity.reverie-1a1b0c6b608': 2, 'curiosity.where-does-ryan-s-vinyl-wall': 2, 'curiosity.loom-1a1ac0333af': 1, 'curiosity.reverie-1a1bef03040': 2, 'curiosity.given-that-internal-search-tools-return-plausibl': 1, 'curiosity.why-does-the-system-conflate-search-tool-failure': 1}
+
+INNER-LIFE passes 1101 passes with effect all {'WONDER': 107, 'IDEA': 67, 'RESOLVE': 1, 'DETAIL': 18} 14d {'WONDER': 61, 'IDEA': 36, 'DETAIL': 18}
+tools by (name, session) all {('camera', 'reachy'): 148, ('note_curiosity', 'reachy'): 22, ('deep_think', 'reachy'): 10, ('web_search', 'reachy'): 93, ('deep_think', 'parte-probe'): 1, ('camera', 'parte-probe'): 1, ('camera', 'restart-probe'): 1, ('deep_think', 'deepthink-probe'): 1, ('camera', 'history-probe'): 2, ('deep_think', 'preempt-probe'): 1, ('deep_think', 'preempt-probe2'): 1, ('camera', 'preempt-probe3'): 1, ('web_search', 'partE-baseline'): 3, ('deep_think', 'partE-baseline'): 1, ('note_curiosity', 'partE-baseline'): 2, ('deep_think', 'ceiling-2'): 1, ('camera', 'partE-baseline2'): 2, ('web_search', 'partE-baseline2'): 1, ('camera', 'per-turn-final'): 1, ('web_fetch', 'reachy'): 41, ('camera', 't21b2'): 1, ('camera', 't21b8'): 1, ('deep_think', 't21b8'): 1, ('web_search', 'bench19-speak'): 11, ('web_search', 'reachy-iv'): 284, ('note_curiosity', 'reachy-iv'): 101, ('camera', 'bench19-speak'): 13, ('camera', 'reachy-iv'): 99, ('deep_think', 'reachy-iv'): 31, ('web_fetch', 'reachy-iv'): 198, ('web_search', 'bench-73-d4-111722'): 1, ('web_fetch', 'bench-73-d4-111722'): 1}
+tools in curiosity-touching inner-life runs all {'camera': 25, 'note_curiosity': 38, 'web_search': 91, 'web_fetch': 56, 'deep_think': 13} 14d {'deep_think': 12, 'note_curiosity': 20, 'web_search': 48, 'web_fetch': 30, 'camera': 11} runs 118 72
+tools 14d by (name,session) {('web_search', 'reachy-iv'): 108, ('web_fetch', 'reachy-iv'): 83, ('note_curiosity', 'reachy-iv'): 42, ('deep_think', 'reachy-iv'): 16, ('web_search', 'reachy'): 14, ('camera', 'reachy'): 9, ('note_curiosity', 'reachy'): 6, ('camera', 'reachy-iv'): 35, ('web_fetch', 'reachy'): 2, ('deep_think', 'reachy'): 1}
+last web_search 2026-11-10T04:41:23.905Z
+
+LED-TO (rows) all 565 {'none': 496, 'any': 69, 'resolved': 56, 'detail': 14, 'raised': 6}
+ 14d 206 {'none': 177, 'any': 29, 'resolved': 16, 'detail': 14, 'raised': 6}
+rows noted inside his live session (session_id='reachy'): 18 statuses {'archived': 13, 'resolved': 5} 14d 3

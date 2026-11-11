@@ -1,0 +1,19 @@
+import json, datetime
+from zoneinfo import ZoneInfo
+B="/home/ryan/build/wt-438/bench/438/"
+S=json.load(open(B+"state_rows.json")); L=json.load(open(B+"ledger_pull.json")); T=json.load(open(B+"trace_pull.json")); R=json.load(open(B+"raises_pull.json"))
+VAN=ZoneInfo("America/Vancouver")
+def ep(x):
+    if x is None: return None
+    if isinstance(x,(int,float)): return float(x)
+    try: return datetime.datetime.fromisoformat(str(x).replace("Z","+00:00")).timestamp()
+    except Exception: return None
+def rday(x):
+    e=ep(x)
+    if e is None: return None
+    return (datetime.datetime.fromtimestamp(e,VAN)-datetime.timedelta(hours=4)).date().isoformat()
+NOW=ep(L["clock"])
+TODAY=rday(NOW)
+DAYS=[(datetime.date.fromisoformat(TODAY)-datetime.timedelta(days=i)).isoformat() for i in range(13,-1,-1)]
+def birth(r):
+    j=r["json"]; return j.get("first_seen") or j.get("created_at") or r["ts"]

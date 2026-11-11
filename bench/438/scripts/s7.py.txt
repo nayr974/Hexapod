@@ -1,0 +1,12 @@
+import sqlite3, datetime, json
+c = sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro", uri=True)
+print("clock", datetime.datetime.now(datetime.timezone.utc).isoformat())
+def q(sql, *a):
+    print("Q:", sql, a)
+    for r in c.execute(sql, a): print("  ", r)
+q("select json_extract(json,'$.origin') o, count(*), min(ts), max(ts) from ledger where source='social' and json_extract(json,'$.event')='agenda.raised' group by o")
+q("select json_extract(json,'$.origin') o, count(*) from ledger where source='social' and json_extract(json,'$.event')='agenda.created' group by o")
+q("select id, ts, substr(json,1,1500) from ledger where source='route' and json_extract(json,'$.event')='mind.inner_life' order by id desc limit 2")
+q("select id, ts, substr(json,1,600) from ledger where source='becoming' and json_extract(json,'$.event') like 'goals.%' order by id")
+q("select id, ts, run_id, session_id, writer from runs where run_id in (select run_id from tool_calls order by id desc limit 3)")
+q("select id, ts, run_id, name, substr(arguments,1,200) from tool_calls where name in ('web_search','camera','web_fetch') order by id desc limit 4")

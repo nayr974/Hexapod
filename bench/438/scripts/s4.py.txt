@@ -1,0 +1,10 @@
+import sqlite3, datetime, json
+c = sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro", uri=True)
+out={"clock": datetime.datetime.now(datetime.timezone.utc).isoformat()}
+q="select key, ts, updated_at, writer, json from state where key like 'curiosity.%' order by key"
+out["q_curiosity"]=q
+out["curiosity"]=[dict(key=k,ts=t,updated_at=u,writer=w,json=json.loads(j)) for k,t,u,w,j in c.execute(q)]
+q2="select key, ts, updated_at, writer, json from state where key in ('mind.curiosity','mind.curiosity_decay','mind.goals','mind.rituals','mind.route_intents_durable','mind.intentions','mind.interests','mind.opinions','mind.agenda','mind.reflective','mind.becoming','mind.inner_life','mind.topics','mind.preoccupation','mind.loom','mind.reverie')"
+out["q_state"]=q2
+out["state"]={k:dict(ts=t,updated_at=u,writer=w,json=json.loads(j)) for k,t,u,w,j in c.execute(q2)}
+print(json.dumps(out))

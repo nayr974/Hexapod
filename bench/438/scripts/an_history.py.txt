@@ -1,0 +1,129 @@
+from common import *
+import collections, re
+W=set(DAYS)
+print("clock",L["clock"],"today",TODAY,"window",DAYS[0],"..",DAYS[-1])
+rows=S["curiosity"]
+def kindof(j,k):
+    kd=j.get("kind")
+    if kd: return kd
+    b=k[len("curiosity."):]
+    for p,n in (("loom-","loom"),("reverie-","reverie"),("preoccupation-","preoccupation"),("view.object","view.object"),("view.activity","view.activity")):
+        if b.startswith(p): return n
+    return "question(absent)"
+# minted
+m_all=collections.Counter(); m_14=collections.Counter(); m_day=collections.defaultdict(collections.Counter)
+o_all=collections.Counter(); o_14=collections.Counter()
+for r in rows:
+    j=r["json"]; k=r["key"]; kd=kindof(j,k); d=rday(r["ts"])
+    org=j.get("origin") or "none"
+    m_all[kd]+=1; o_all[org]+=1
+    if d in W: m_14[kd]+=1; o_14[org]+=1; m_day[d][kd]+=1
+print("\nMINTED (state rows by first write ts) all",sum(m_all.values()),dict(m_all)); print(" 14d",sum(m_14.values()),dict(m_14))
+print(" origin all",dict(o_all)); print(" origin 14d",dict(o_14))
+# re-arms
+na=collections.Counter(); n14=collections.Counter()
+for r in L["mem_note"]:
+    na[r[2]]+=1
+    if rday(r[1]) in W: n14[r[2]]+=1
+print("note_curiosity ledger rows by writer all",dict(na),"14d",dict(n14))
+# resolved
+NOT=re.compile(r"^(Not resolved|No visual clues|The day's events did not|Unknown due)",re.I)
+res_all=collections.Counter(); res_14=collections.Counter(); rdays=collections.Counter()
+for r in rows:
+    j=r["json"]
+    if j.get("status")!="resolved": continue
+    ra=j.get("resolved_at"); e=ep(ra); d=rday(ra)
+    ans=j.get("answer") or j.get("resolved_source") or ""
+    hh=datetime.datetime.fromtimestamp(e,datetime.timezone.utc).strftime("%H:%M") if e else "none"
+    if r["writer"]=="mind.inner_life" or j.get("resolved_source"): route="inner-life RESOLVE (web search)"
+    elif hh=="19:00": route="nightly pass (ref 19:00Z)"
+    else: route="live, other (%s)"%hh
+    if NOT.search(ans) or not ans: route+=" / answer says unresolved or empty"
+    res_all[route]+=1
+    if d in W: res_14[route]+=1; rdays[d]+=1
+print("\nRESOLVED all",sum(res_all.values()),dict(res_all)); print(" 14d",sum(res_14.values()),dict(res_14))
+fr=collections.Counter(str(r["json"].get("resolved_frivolous")) for r in rows if r["json"].get("status")=="resolved"); print(" resolved_frivolous",dict(fr))
+# archived why on rows
+aw=collections.Counter(); aw14=collections.Counter()
+for r in rows:
+    j=r["json"]
+    if j.get("status")=="archived":
+        w=re.sub(r"\(\d+\)","",str(j.get("archived_why")))
+        aw[w]+=1
+        if rday(j.get("archived_at")) in W: aw14[w]+=1
+print("\nARCHIVED (row archived_why) all",sum(aw.values()),dict(aw)); print(" 14d",sum(aw14.values()),dict(aw14))
+# drop ledger
+dk=collections.Counter(); dk14=collections.Counter(); dday=collections.Counter()
+for r in L["mem_drop"]:
+    j=json.loads(r[2]); k=j.get("kind"); dk[k]+=1
+    if rday(r[1]) in W: dk14[k]+=1; dday[rday(r[1])]+=1
+print("curiosity.drop ledger all",sum(dk.values()),dict(dk),"first",L["mem_drop"][0][1]); print(" 14d",sum(dk14.values()),dict(dk14))
+print("promoted rows (promoted_at):",sum(1 for r in rows if r["json"].get("promoted_at")), " rows with spikes>=1:",sum(1 for r in rows if (r["json"].get("spikes") or 0)>=1))
+# open by budget per robot day: last decay row of each day
+lastd={}
+for r in L["mem_decay"]:
+    lastd[rday(r[1])]=r
+print("\nDAY TABLE: day | minted rows | arms(note rows) | resolved | drops | open at last decay pass of day (by budget)")
+narm=collections.Counter(rday(r[1]) for r in L["mem_note"])
+for d in DAYS:
+    x=lastd.get(d); ob=json.loads(x[2]) if x and x[2] else {}
+    print(d, sum(m_day[d].values()), narm[d], rdays[d], dday[d], (x[5] if x else None), ob)
+# agenda raises
+first={}
+for r in R["rows"]:
+    first.setdefault(r[0], r)
+ra=collections.Counter(); ra14=collections.Counter(); so=collections.Counter(); so14=collections.Counter(); reply=collections.Counter()
+for r in first.values():
+    ra[r[2]]+=1; so[(r[2],r[7])]+=1
+    if r[9]: reply[r[2]]+=1
+    if rday(r[1]) in W: ra14[r[2]]+=1; so14[(r[2],r[7])]+=1
+print("\nAGENDA RAISES all",sum(ra.values()),dict(ra)); print(" 14d",sum(ra14.values()),dict(ra14))
+print(" outcome all",dict(so)); print(" outcome 14d", dict(so14)); print(" his voice/web turn within 60s",dict(reply))
+tk=collections.Counter(r[3] for r in first.values() if r[3]); print(" topic keys raised",dict(tk))
+# inner life passes and effects
+eff_all=collections.Counter(); eff14=collections.Counter()
+for r in L["route_pass"]:
+    e=r[5]
+    try: e=json.loads(e) if e else {}
+    except Exception: e={}
+    for kk in ("WONDER","DETAIL","RESOLVE","IDEA"):
+        if isinstance(e,dict) and e.get(kk): eff_all[kk]+=1; 
+        if isinstance(e,dict) and e.get(kk) and rday(r[1]) in W: eff14[kk]+=1
+print("\nINNER-LIFE passes",len(L["route_pass"]),"passes with effect all",dict(eff_all),"14d",dict(eff14))
+# tools in inner-life runs whose pass had WONDER/DETAIL/RESOLVE
+cur_runs=set(); runs14=set()
+for r in L["route_pass"]:
+    try: e=json.loads(r[5]) if r[5] else {}
+    except Exception: e={}
+    if isinstance(e,dict) and any(e.get(x) for x in ("WONDER","DETAIL","RESOLVE")) and r[4]:
+        cur_runs.add(r[4])
+        if rday(r[1]) in W: runs14.add(r[4])
+tc=collections.Counter(); tc14=collections.Counter(); sess=collections.Counter()
+for t in L["tools"]:
+    sess[(t[3],t[6])]+=1
+    if t[2] in cur_runs: tc[t[3]]+=1
+    if t[2] in runs14: tc14[t[3]]+=1
+print("tools by (name, session) all",dict(sess))
+print("tools in curiosity-touching inner-life runs all",dict(tc),"14d",dict(tc14), "runs",len(cur_runs),len(runs14))
+ws14=collections.Counter((t[3],t[6]) for t in L["tools"] if rday(t[1]) in W); print("tools 14d by (name,session)",dict(ws14))
+print("last web_search", [t[1] for t in L["tools"] if t[3]=="web_search"][-1])
+# led to anything, per row, all-time and 14d (by birth)
+topic_raised=set(r[3] for r in first.values() if r[3])
+def led(r):
+    j=r["json"]; out=[]
+    if j.get("work") or j.get("details"): out.append("detail")
+    if j.get("log"): out.append("progress")
+    if r["key"] in topic_raised: out.append("raised")
+    if j.get("status")=="resolved" and (j.get("answer") or j.get("resolved_source")) and not NOT.search(j.get("answer") or ""): out.append("resolved")
+    return out
+la=collections.Counter(); la14=collections.Counter(); n14=0
+for r in rows:
+    x=led(r); key="any" if x else "none"
+    la[key]+=1
+    for y in x: la[y]+=1
+    if rday(r["ts"]) in W:
+        n14+=1; la14[key]+=1
+        for y in x: la14[y]+=1
+print("\nLED-TO (rows) all",len(rows),dict(la)); print(" 14d",n14,dict(la14))
+his=[r for r in rows if r["json"].get("session_id")=="reachy"]
+print("rows noted inside his live session (session_id='reachy'):",len(his), "statuses",dict(collections.Counter(r["json"].get("status") for r in his)), "14d", sum(1 for r in his if rday(r["ts"]) in W))

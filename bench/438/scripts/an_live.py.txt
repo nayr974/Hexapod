@@ -1,0 +1,34 @@
+from common import *
+import sys
+sys.path.insert(0,"/home/ryan/build/wt-438/mind/src")
+passes=[(ep(r[1]),r) for r in L["route_pass"]]
+tools=L["tools"]
+run_tools={}
+for t in tools: run_tools.setdefault(t[2],[]).append(t)
+det={}
+for r in L["route_detail"]:
+    j=json.loads(r[2]); det.setdefault(j["key"],[]).append((r[0],r[1],j.get("event"),j.get("source","")[:120]))
+raises={}
+first={}
+for r in R["rows"]:
+    if r[0] in first: continue
+    first[r[0]]=r
+    if r[3]: raises.setdefault(r[3],[]).append(r)
+notes={}
+for r in L["mem_note"]:
+    notes.setdefault(r[3],[]).append(r)
+for r in S["curiosity"]:
+    j=r["json"]
+    if j.get("status") not in ("open","pursuing"): continue
+    k=r["key"]; b=birth(r); be=ep(b)
+    print("==",k, "| born",b, "| origin",j.get("origin"), j.get("why"), "| kind",j.get("kind"),"eph",j.get("ephemeral"),"sal",j.get("salience"),"spikes",j.get("spikes"),"times",j.get("times"))
+    n=notes.get(k,[])
+    if n: print("   note_curiosity rows:",len(n),"first",n[0][0],n[0][1],n[0][2],"run",n[0][6],"sess",n[0][7])
+    # nearest preceding inner-life pass
+    pre=[p for p in passes if p[0] is not None and be-5<=p[0]<=be+400][:1]
+    if pre and j.get("origin")=="live":
+        p=pre[0][1]; print("   pass",p[0],p[1],"trigger",p[2],"run",p[4],"effects",(p[5] or "")[:120], "ledger_id",p[7])
+        for t in run_tools.get(p[4],[]): print("     tool",t[0],t[1],t[3],(t[4] or "")[:150])
+    for d in det.get(k,[]): print("   detail",d)
+    for x in raises.get(k,[]): print("   RAISED",x[0],x[1],x[7],(x[8] or "")[:150])
+    print("   work",len(j.get("work") or []),"details",len(j.get("details") or []), "log",len(j.get("log") or []), "event_notes",len(j.get("event_notes") or []))

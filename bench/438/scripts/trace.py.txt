@@ -1,0 +1,22 @@
+import sqlite3, datetime, json, time
+c = sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro", uri=True)
+out = {"clock": datetime.datetime.now(datetime.timezone.utc).isoformat(), "queries": {}}
+def grab(name, sql, *a, trunc=None):
+    rows=[]
+    for r in c.execute(sql, a):
+        r=list(r)
+        if trunc: r=[x[:trunc] if isinstance(x,str) else x for x in r]
+        rows.append(r)
+    out["queries"][name]={"sql":sql,"args":list(a),"n":len(rows)}
+    out[name]=rows
+ids=[5389068,5389233,5392923,5392924,5412394,5540918,5540919,5555917,5560994,5563511,5576596,5577377,5580655,5581369,5625102,5629135,5629136,5650148,5654222,5704488,5708073,5714346,5767703,5767943,5775025,5778877,5779876]
+grab("cited", "select id, ts, source, writer, json from ledger where id in (%s) order by id" % ",".join("?"*len(ids)), *ids, trunc=900)
+EV="json_extract(json,'$.event')"
+grab("seen_novel", f"select id, ts, json from ledger where source='rhythm' and {EV} like 'seen_activity.%' order by id", trunc=900)
+labels=["candle","figurine","headphones","lamp","lamp_base","lamp_head","lamp_shade","microphone","pen"]
+grab("entities", "select key, ts, last_seen, label, confidence, retired_reason, merged_into from entities where kind='object' and label in (%s) order by label, ts" % ",".join("?"*len(labels)), *labels)
+grab("digest_rows", f"select id, ts, substr(json,1,1500) from ledger where source='becoming' and {EV} in ('digest','daily_digest') and ts >= '2026-11-04' order by id")
+# turns of Ryan on the live session, per robot day handled locally; pull ts only
+grab("ryan_turns", "select id, ts, source, substr(text,1,160) from turns where session_id='reachy' and role='user' and source in ('voice','web') and ts >= '2026-10-28' order by id")
+grab("person_enter", "select id, ts, substr(json,1,300) from ledger where source='perception' and json_extract(json,'$.event')='person.enter' and ts >= '2026-11-10T08:00' order by id")
+print(json.dumps(out))
