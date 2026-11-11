@@ -1290,6 +1290,15 @@ HIS WORD (2026-11-11 18:45Z), decision 166: "let's swap it immediately" -> brief
 becomes Tier A through live_plan.py (one engine outage, one brain restart), the NVFP4 checkpoint the
 way back. Still open for him: the turn sampling (nothing sent today, temperature 1.0 in effect).
 Next: 435, then 433 resumes.
+435 PHASE 1 BUILT (b8fe5fb6, held until the swap: the new lock against the old engine fails lock_agrees
+on a brain restart): the checkpoint moved beside live as snapshots/7c4f1bc1...-fp8engram, the packed
+table (51.2 GB) under the existing ple_cache bind; config.json differs in ple_embedding_dtype only;
+lock and models.md repinned. BLOCKED on live_plan.py (capture refused a new Cmd[0] and the packed-table
+env; it hard-coded the 7c4f snapshot). RULED (2026-11-11 19:05Z): the live_plan delta is part of 435 (the snapshot
+path and VLLM_PLE_PACKED_TABLE_DIR become plan fields, receipts carry both, sums re-frozen, the NVFP4
+plan round-trips as the way back); bench/ excluded from the old-path test; the label stays tier-a;
+433 lands meanwhile (3559a463, 185 passed).
+Next: 435 phase 2 under the guard.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
