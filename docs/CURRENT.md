@@ -1326,6 +1326,12 @@ Next: 437, then 418 again once the ring holds a day of clips.
 HIS ASK (2026-11-11 22:21Z): "let's run a audit of the robots curiosities and goals, and see if they are aligned with the goals of this project" -> brief 438, a read-only measurement on gx10-1's store, after 437 and
 ahead of 418; the planning session reads the table against personality.md section 1 for him.
 Next: 437, then 438.
+LANDED (2026-11-11 22:33Z) 437: 96a06ff4 on origin 22:28:31Z, published 22:28:51Z; boot 1 WARNING (the history seal's
+known skip, base 20794) / 0 ERROR, warm 20800/20817. A clip is named by turn_started_utc (the take's
+first frame); a no-speech capture's row names its kept file; /health.gateway.clip_ring.kept_no_speech.
+Finding (gx10-2's words): the mic runs at drive=0, so ordinary live turns were missing clip_path too,
+not only no-speech ones; turn_started_utc is checked on the first voice turn.
+Next: 438, then 418 again once the ring holds a day of clips.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1742,7 +1748,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 437 (a clip carries its turn's start; LANDING) -> 438 (the curiosities and goals audit, a measurement) -> 418 again (the R2T2 screen on a day of real clips, once the ring holds them) -> the next read; 418 again (the R2T2 screen on a day of real clips, once the ring holds them) -> 433 (push_gate's listings honour git's exit) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 438 (the curiosities and goals audit, a measurement; RUNNING) -> 418 again (the R2T2 screen on a day of real clips, once the ring holds them) -> the next read; 418 again (the R2T2 screen on a day of real clips, once the ring holds them) -> 433 (push_gate's listings honour git's exit) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1763,9 +1769,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-1. 437 (LANDING; small, gateway): a clip is named by its turn's start and a no-speech capture's row
-   names its kept file (428's two findings).
-2. 438, after 437 (a MEASUREMENT, read-only on gx10-1's store; his ask): every live curiosity, goal,
+1. 438 (RUNNING; a MEASUREMENT, read-only on gx10-1's store; his ask): every live curiosity, goal,
    interest, intention and ritual quoted with its origin row and three marks (grounded? about the
    household? led to anything?), the 14-day and all-time history; the alignment read is Ryan's and the
    planning session's.
