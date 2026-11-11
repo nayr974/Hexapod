@@ -1299,6 +1299,12 @@ path and VLLM_PLE_PACKED_TABLE_DIR become plan fields, receipts carry both, sums
 plan round-trips as the way back); bench/ excluded from the old-path test; the label stays tier-a;
 433 lands meanwhile (3559a463, 185 passed).
 Next: 435 phase 2 under the guard.
+LANDED (2026-11-11 19:36Z) 433: db1d3809 on origin 19:36:00Z, no restart. takes_listing and land_holders go through
+one origin_read; a push_take failure prints its stderr line plus "origin unreadable; no push", exits
+93, journals nothing; the three callers end in || exit 93; and assert_no_take, which read takes_live
+through process substitution and lost its exit (so --push-docs passed on an unread origin), reads
+into a variable first. 185 passed.
+Next: 435 phase 2 under the guard.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1715,7 +1721,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 435 (the FP8 engram goes live; BUILDING) -> 433 (the push gate's listings honour git's exit; started) -> 418 again (the R2T2 screen on a day of real clips, once the ring holds them) -> 433 (push_gate's listings honour git's exit) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 435 (the FP8 engram goes live; BUILDING) -> 418 again (the R2T2 screen on a day of real clips, once the ring holds them) -> 433 (push_gate's listings honour git's exit) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1739,8 +1745,6 @@ RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In 
 1. 435 (BUILDING NOW; gx10-1; decision 166): the FP8-engram checkpoint (434's arm E) becomes the live Tier A
    through live_plan.py under the guard; models.lock/models.md repinned; one brain restart; the NVFP4
    checkpoint stays on disk as the way back.
-2. 433 (started; resumes after 435): push_gate.sh's takes_listing and land_holders ignore git's exit, so an
-   unreachable origin reads as "no holders" (432's finding, outside its (3)); brief to be written.
 2. 418 again, once the ring holds a day of clips (24 at 18:39Z 11-11): the R2T2 screen on a day of real clips from 428's ring (0 files at
    23:42Z 11-10; it runs once the ring holds a day of his turns, read from /health.gateway.clip_ring).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
