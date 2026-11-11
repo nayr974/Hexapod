@@ -1,0 +1,253 @@
+== 2026-11-11T17:01:22Z gx10-1 step 0 reads
+== image
+sha256:d464f3b466fa9c45ddbff8a812e80564503b6879a9fd95c1a47514f3f0df5a4a 2026-11-11T05:34:05.007964794Z
+[vllm/vllm-openai:qwen38-flash-next] 2026-08-26T09:14:37.44811988Z
+== loader files bind-mounted into qwen38-flash (sha256)
+b9919f4c42ede71ba0582f8fe40cd905d848547c9135bca7fdbb72c0cbf43cf0  /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8/files/ple_offload/worker.py
+8a0906467764b3fc9b88badedafdecb85880360f5380e314c1f3e6194bdd2df4  /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8/files/ple_offload/ple_offload_layer.py
+9ca076235bb523128ea774215e2d6a42d1a6bfe45ffa3c91323b08dc99814979  /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8/files/ple_offload/connector.py
+f43070c8d43180abb8bdc4e22691ce6c7bc940e7a13b69b0b031e1995e6d9a6f  /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8/files/ple_layer_patched.py
+a56b633c9c530b805ed1b94bc1771efda61eb4466136ca3ae6c1ad113a9deedd  /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8/files/build_ple_packed_table.py
+2ad524d557971518564cc3de8e4630b0a822199ad7c45a442ca9a5874c82c8fb  /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8/files/modelopt_patched.py
+== worker.py 395-408 (packed table or RAM)
+   395	        # Pre-packed, memory-mapped PLE tables (see patch_ple_offload.py).
+   396	        packed_dir = os.environ.get("VLLM_PLE_PACKED_TABLE_DIR", "")
+   397	        packed_tables: dict[str, str] = {}
+   398	        if packed_dir:
+   399	            for name, layer in offload_layers.items():
+   400	                path = os.path.join(packed_dir, f"{name}.ngram_embedding.packed_u8")
+   401	                if os.path.exists(path) and os.path.exists(path + ".json"):
+   402	                    packed_tables[name] = path
+   403	                    logger.info("PLE %s: using packed mmap table %s", name, path)
+   404	                else:
+   405	                    logger.warning(
+   406	                        "PLE %s: no packed table at %s; loading shards into RAM",
+   407	                        name, path,
+   408	                    )
+== worker.py 509-561 (_attach_packed_table)
+   509	    def _attach_packed_table(name: str, layer: PleOffloadLayer, path: str) -> None:
+   510	        """Replace the shard-loaded table with a read-only memory map."""
+   511	        import numpy as np
+   512	
+   513	        meta = json.load(open(path + ".json"))
+   514	        rows, width = int(meta["total_rows"]), int(meta["row_width"])
+   515	        emb = layer.ngram_embedding
+   516	        quant_method = getattr(emb, "quant_method", None)
+   517	        expected_width = getattr(quant_method, "packed_row_width", None)
+   518	        if expected_width is None:
+   519	            if emb.weight.dtype != torch.float8_e4m3fn:
+   520	                raise RuntimeError(f"PLE {name}: unsupported packed dtype {emb.weight.dtype}")
+   521	            expected_width = emb.weight.shape[-1]
+   522	            if meta.get("shard_dtype") != "F8_E4M3" or meta.get("scales_width") != 0:
+   523	                raise RuntimeError(f"PLE {name}: FP8 packed metadata mismatch")
+   524	        elif meta.get("shard_dtype", "U8") != "U8":
+   525	            raise RuntimeError(f"PLE {name}: NVFP4 packed metadata mismatch")
+   526	        if expected_width is not None and expected_width != width:
+   527	            raise RuntimeError(
+   528	                f"PLE {name}: packed table row width {width} != "
+   529	                f"expected {expected_width}"
+   530	            )
+   531	        if emb.weight.shape[0] != rows:
+   532	            raise RuntimeError(
+   533	                f"PLE {name}: packed table has {rows} rows, model expects "
+   534	                f"{emb.weight.shape[0]}"
+   535	            )
+   536	        if os.path.getsize(path) != rows * width:
+   537	            raise RuntimeError(f"PLE {name}: packed table size mismatch")
+   538	        mm = np.memmap(path, dtype=np.uint8, mode="r", shape=(rows, width))
+   539	        # 27 GiB of randomly-accessed rows against a far smaller page
+   540	        # cache. Default mmap behaviour faults in a ~64 KiB window per
+   541	        # touched row (fault-around); nearly all of it is never read.
+   542	        # Declaring the access random makes each fault cost one page.
+   543	        try:
+   544	            import mmap as _mmap_mod
+   545	            mm._mmap.madvise(_mmap_mod.MADV_RANDOM)
+   546	            _advice = "MADV_RANDOM"
+   547	        except Exception as _exc:  # advisory only, never fatal
+   548	            _advice = f"no madvise ({_exc})"
+   549	        table = torch.from_numpy(mm)  # zero-copy, file-backed, evictable
+   550	        emb._packed_table = table
+   551	        emb._packed_table_mmap = mm
+   552	        # Same file, opened for posix_fadvise(WILLNEED): the gather in
+   553	        # ple_layer batches its page reads through this fd so the NVMe
+   554	        # sees them together instead of one fault at a time.
+   555	        emb._packed_table_fd = os.open(path, os.O_RDONLY)
+   556	        # Release the never-touched anonymous allocations.
+   557	        emb.weight.data = torch.empty(0, dtype=emb.weight.dtype)
+   558	        ws = getattr(emb, "weight_scale", None)
+   559	        if ws is not None and ws.dim() == 2:
+   560	            ws.data = torch.empty(0, dtype=ws.dtype)
+   561	        logger.info(
+== worker.py 660-670 (pinned host output buffer)
+   660	                    )
+   661	                targets.sort(key=lambda target: target.tp_rank)
+   662	                self._pinned_bufs[dp_rank][layer_name] = torch.empty(
+   663	                    max_tokens,
+   664	                    embedding_dim,
+   665	                    dtype=self._layers[layer_name].get_offload_output_dtype(
+   666	                        self.vllm_config.model_config.dtype
+   667	                    ),
+   668	                    pin_memory=True,
+   669	                )
+   670	        logger.info(
+== build_ple_packed_table.py 60-83
+    60	    # Two checkpoint families seen so far:
+    61	    #  - NVFP4-packed (community/Mia-AiLab): weight=U8 4-bit codes, PLUS a
+    62	    #    per-shard F8_E4M3 weight_scale of the same row count. Packed row =
+    63	    #    codes || scale.
+    64	    #  - plain per-tensor FP8 (NVIDIA official): weight=F8_E4M3 already
+    65	    #    byte-sized, ONE global ngram_embedding.weight_scale (no per-shard
+    66	    #    scale tensor at all). Packed row = weight bytes only; the single
+    67	    #    global scale is loaded separately by patch_ple_layer.py's
+    68	    #    Fp8EmbeddingMethod path, not baked into this table.
+    69	    has_per_shard_scale = f"{prefix}.shard_0.weight_scale" in idx
+    70	    if dt == "U8":
+    71	        assert has_per_shard_scale, "U8-coded PLE shard without a per-shard weight_scale"
+    72	        s0, sdt = view(f"{prefix}.shard_0.weight_scale"); assert sdt == "F8_E4M3", sdt
+    73	        rows, cw = w0.shape; sw = s0.shape[1]
+    74	    elif dt == "F8_E4M3":
+    75	        assert not has_per_shard_scale, "F8_E4M3 PLE shard unexpectedly has a per-shard weight_scale"
+    76	        scale_name = f"{prefix}.weight_scale"
+    77	        assert scale_name in idx, "FP8 PLE requires its global weight_scale"
+    78	        scale_meta = header(idx[scale_name])[0][scale_name]
+    79	        assert scale_meta["shape"] in ([1], []), "FP8 PLE scale must be per-tensor"
+    80	        rows, cw = w0.shape; sw = 0
+    81	    else:
+    82	        sys.exit(f"unrecognized PLE shard dtype: {dt}")
+    83	    width = cw + sw
+== ple_layer_patched.py 391-458 (method select)
+   391	
+   392	def _get_ple_embedding_quant_method(
+   393	    quant_config: QuantizationConfig | None,
+   394	    prefix: str,
+   395	    ple_embedding_dtype: object = None,
+   396	) -> QuantizeMethodBase | None:
+   397	    """Select a packed PLE embedding method for quantized checkpoint shards."""
+   398	
+   399	    # Some checkpoints declare PLE storage directly in text_config.
+   400	    if _ple_dtype_is_nvfp4(ple_embedding_dtype):
+   401	        logger.info_once(
+   402	            "PLE embedding %s uses the runtime NVFP4 method (ple_embedding_dtype)",
+   403	            prefix,
+   404	        )
+   405	        return Qwen3_8FlashNextPLENVFp4EmbeddingMethod()
+   406	    if _ple_dtype_is_fp8(ple_embedding_dtype):
+   407	        logger.info_once(
+   408	            "PLE embedding %s uses the runtime FP8 method (ple_embedding_dtype)",
+   409	            prefix,
+   410	        )
+   411	        return Qwen3_8FlashNextPLEFp8EmbeddingMethod()
+   412	
+   413	    if isinstance(quant_config, ModelOptMixedPrecisionConfig):
+   414	        # NVIDIA stores this in quantized_layers, without ple_embedding_dtype.
+   415	        # Use vLLM's resolver: apply_vllm_mapper has already renamed HF prefixes.
+   416	        algo = quant_config._resolve_quant_algo(prefix)
+   417	        if algo == "FP8":
+   418	            logger.info_once("PLE embedding %s uses ModelOpt mixed FP8", prefix)
+   419	            return Qwen3_8FlashNextPLEFp8EmbeddingMethod()
+   420	        if algo == "NVFP4":
+   421	            logger.info_once("PLE embedding %s uses ModelOpt mixed NVFP4", prefix)
+   422	            return Qwen3_8FlashNextPLENVFp4EmbeddingMethod()
+   423	        if algo is not None:
+   424	            raise ValueError(f"Unsupported ModelOpt PLE storage {algo}: {prefix}")
+   425	        return None
+   426	
+   427	    if isinstance(quant_config, Fp8Config):
+   428	        if not quant_config.is_checkpoint_fp8_serialized:
+   429	            return None
+   430	        ignored_layers = quant_config.ignored_layers
+   431	        if is_layer_skipped(
+   432	            prefix,
+   433	            ignored_layers,
+   434	            quant_config.packed_modules_mapping,
+   435	            match_mode=quant_config.ignored_layers_match_mode,
+   436	        ):
+   437	            return None
+   438	        shard_prefix = f"{prefix}.shard_"
+   439	        if any(name.startswith(shard_prefix) for name in ignored_layers):
+   440	            return None
+   441	        return Qwen3_8FlashNextPLEFp8EmbeddingMethod()
+   442	
+   443	    if isinstance(quant_config, ModelOptNvFp4Config):
+   444	        if not quant_config.is_checkpoint_nvfp4_serialized:
+   445	            return None
+   446	        if not quant_config.is_layer_excluded(prefix):
+   447	            logger.info_once("PLE embedding %s uses the runtime NVFP4 method", prefix)
+   448	            return Qwen3_8FlashNextPLENVFp4EmbeddingMethod()
+   449	        if _ple_dtype_is_fp8(ple_embedding_dtype):
+   450	            logger.info_once(
+   451	                "Excluded ModelOpt PLE embedding %s uses the runtime FP8 method",
+   452	                prefix,
+   453	            )
+   454	            return Qwen3_8FlashNextPLEFp8EmbeddingMethod()
+   455	
+   456	    return None
+   457	
+   458	
+== ple_layer_patched.py 676-718 (offload gather)
+   676	        ngram_ids = torch.cat(id_blocks, dim=-1)
+   677	        if output_buffer is not None:
+   678	            # Offload fast path. The GPU side expects, per head, the
+   679	            # same packed row the on-device lookup produces:
+   680	            # NVFP4 -> cat(codes[head_dim/2], scales[head_dim/16]).
+   681	            # Prefer a memory-mapped pre-packed table (built by
+   682	            # files/build_ple_packed_table.py); otherwise assemble
+   683	            # the row from the separate code/scale parameters.
+   684	            emb = self.ngram_embedding
+   685	            ids = ngram_ids.reshape(-1)
+   686	            packed = getattr(emb, "_packed_table", None)
+   687	            scales = getattr(emb, "weight_scale", None)
+   688	            if packed is not None:
+   689	                row_width = packed.shape[-1]
+   690	                total_width = ngram_ids.shape[-1] * row_width
+   691	                output = output_buffer[:num_tokens, :total_width]
+   692	                _ple_prefetch_rows(
+   693	                    getattr(emb, "_packed_table_fd", None), ids, row_width
+   694	                )
+   695	                torch.index_select(
+   696	                    packed, 0, ids,
+   697	                    out=output.reshape(-1, row_width).view(torch.uint8)
+   698	                )
+   699	                return output
+   700	            if scales is not None and scales.dim() == 2:
+   701	                codes = emb.weight
+   702	                scales_u8 = scales.view(torch.uint8)
+   703	                cw, sw = codes.shape[-1], scales_u8.shape[-1]
+   704	                row_width = cw + sw
+   705	                total_width = ngram_ids.shape[-1] * row_width
+   706	                output = output_buffer[:num_tokens, :total_width]
+   707	                rows = output.reshape(-1, row_width)
+   708	                rows[:, :cw].copy_(codes.index_select(0, ids))
+   709	                rows[:, cw:].copy_(scales_u8.index_select(0, ids))
+   710	                return output
+   711	            weight = emb.weight
+   712	            row_width = weight.shape[-1]
+   713	            total_width = ngram_ids.shape[-1] * row_width
+   714	            output = output_buffer[:num_tokens, :total_width]
+   715	            torch.index_select(
+   716	                weight, 0, ids, out=output.reshape(-1, row_width)
+   717	            )
+   718	            return output
+== live packed table
+total 28125144
+-rw-rw-r-- 1 ryan ryan 28800138240 Sep 21 17:46 language_model.model.layers.1.ple.ple_embedding.ngram_embedding.packed_u8
+-rw-rw-r-- 1 ryan ryan         214 Sep 21 17:46 language_model.model.layers.1.ple.ple_embedding.ngram_embedding.packed_u8.json
+{
+ "rows_per_shard": 2500012,
+ "num_shards": 128,
+ "row_width": 90,
+ "codes_width": 80,
+ "scales_width": 10,
+ "total_rows": 320001536,
+ "shard_dtype": "U8",
+ "snapshot": "7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd"
+}
+== live checkpoint /home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd
+2:base_model: Qwen/Qwen3.8-Flash-Next
+3:base_model_relation: quantized
+_name_or_path None text_config._name_or_path '' ple_embedding_dtype nvfp4
+== df
+Filesystem        1B-blocks         Used    Available Use% Mounted on
+/dev/nvme0n1p2 982819848192 817175146496 115644665856  88% /
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/nvme0n1p2  916G  762G  108G  88% /
