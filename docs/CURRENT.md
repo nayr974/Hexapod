@@ -1260,6 +1260,12 @@ HIS WORD (2026-11-11 04:43Z), decision 163: "can we just serve the bf16 ngram? I
 the live body with the BF16 engram swapped in, only the engram shards downloaded; FP8 is the fallback
 only if the runtime needs the table in a device buffer.
 Next: 432's receipt, then 434.
+LANDED (2026-11-11 05:48Z) 432: fe46e838 (tree 0ed38e68; FULL, engine-free green 05:30:54Z, window green 05:43:10Z),
+published 05:44:10Z; boot clean, prefix 18029->19200, 23 tools, warm 20800/20817. The history ceiling
+is a span (12800/1600 = 8 turns); gen-models-lock.py keeps the hand-pinned tier-a lines; push_take's
+ls_remote refuses on git's exit; inner_life at 25 in PRIORITY. The clip ring held 0 files overnight
+(0 writes since 428's publish), so 418 waits. Held commits pushed.
+Next: 434 step (0).
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1676,7 +1682,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 432 (four small findings; in its FULL receipt) -> 434 (the live body with the BF16 engram, a measurement) -> 418 again (the R2T2 screen on a day of real clips, once the ring holds them) -> 433 (push_gate's listings honour git's exit) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 434 (the live body with the BF16 engram, a measurement; BUILDING) -> 418 again (the R2T2 screen on a day of real clips, once the ring holds them) -> 433 (push_gate's listings honour git's exit) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1697,10 +1703,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-1. 432 (BUILT f54dfe1c; its FULL receipt runs on gx10-1, pushes held until the window closes): four small findings from the 425 to 431 landings (the history's block default a
-   span, not a Gemma number; gen-models-lock.py keeps the hand-pinned tier-a lines; push_take's
-   ls_remote honours git's exit; inner_life in PRIORITY).
-2. 434, NEXT after 432's receipt (a MEASUREMENT on gx10-1, engine stopped; decisions 162, 163): the live
+1. 434 (BUILDING; a MEASUREMENT on gx10-1, engine stopped for steps 2-4; decisions 162, 163): the live
    checkpoint's body with its engram tensor swapped for the original BF16 one (no re-quantization), served
    on the live MiaAI runtime as a bench container; the feasibility read is whether the loader host-maps the
    102 GB table (fits) or needs a device buffer (then an FP8 cast of the one tensor); prefill, decode,
