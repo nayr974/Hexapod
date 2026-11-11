@@ -695,9 +695,9 @@ def _corpus_present(store: StoreLike, target_date: _date, tz: str) -> dict[str, 
     empty union is the explicit "no one detected" line, not silence.
 
     BRIEF 422: the entities and the perception tail by the robot's day
-    (`daynotes.in_note_day`). `seen_live_on` is `mind.people`'s own
-    `seen_days`, which holds calendar dates; it is a set of dates written as
-    sightings happen, not a row selection here.
+    (`daynotes.in_note_day`). BRIEF 431: `seen_live_on` takes the robot's
+    day too, off the record's sighting stamps; `seen_days` (calendar dates)
+    is not read for it.
     """
     from . import daynotes
 
@@ -728,7 +728,7 @@ def _corpus_present(store: StoreLike, target_date: _date, tz: str) -> dict[str, 
         from . import people as _people
 
         state = _people.load(store)
-        for key in sorted(_people.seen_live_on(state, target_date)):
+        for key in sorted(_people.seen_live_on(state, target_date, tz=tz)):
             record = (state.get("people") or {}).get(key) or {}
             label = labels.get(key) or str(record.get("display") or key).strip()
             if label and slug(label) not in {slug(n) for n in names}:

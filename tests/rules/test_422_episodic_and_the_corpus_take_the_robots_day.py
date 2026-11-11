@@ -255,11 +255,33 @@ def calendar_calls_in_the_corpus(source: str) -> dict[str, set[str]]:
     return {k: v for k, v in seen.items() if v}
 
 
+def calendar_calls_in_people(source: str) -> dict[str, set[str]]:
+    """BRIEF 431: the arm over `people.py`. Every module function with the
+    calendar selectors it calls, and `<import>` for a calendar selector the
+    module imports at all. `local_date` is NOT one here: `note_seen` writes
+    `seen_days` with it, which holds calendar dates by contract."""
+    tree = ast.parse(source)
+    out: dict[str, set[str]] = {}
+    imported = {a.asname or a.name for n in ast.walk(tree)
+                if isinstance(n, ast.ImportFrom) for a in n.names} & CALENDAR
+    if imported:
+        out["<import>"] = imported
+    for node in ast.walk(tree):
+        if isinstance(node, ast.FunctionDef):
+            calls = _called(node) & CALENDAR
+            if calls:
+                out[node.name] = calls
+    return out
+
+
 def test_neither_module_calls_the_calendar_day_for_a_days_rows():
     assert calendar_calls_in_episodic(
         (MIND_SRC / "episodic.py").read_text(encoding="utf-8")) == set()
     assert calendar_calls_in_the_corpus(
         (MIND_SRC / "becoming.py").read_text(encoding="utf-8")) == {}
+    #: BRIEF 431: and the people roster the two of them call.
+    assert calendar_calls_in_people(
+        (MIND_SRC / "people.py").read_text(encoding="utf-8")) == {}
 
 
 def test_the_ast_arm_goes_red_when_a_calendar_on_day_is_reintroduced():

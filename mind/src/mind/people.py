@@ -45,7 +45,6 @@ from typing import Any
 from .becoming import (
     FACULTY_TIMEOUT_S,
     call_json,
-    on_day,
     record_gap,
     ref_epoch,
     sized_deadline_s,
@@ -67,6 +66,7 @@ from .common import (
     truncate,
     write_state,
 )
+from .daynotes import in_note_day, note_day_bounds
 from .digest import Digest
 
 log = logging.getLogger("mind.people")
@@ -341,12 +341,30 @@ def display_name(store: StoreLike, key: Any, *,
     return str((record or {}).get("display") or key or "")
 
 
-def seen_live_on(state: Mapping[str, Any], target_date: _date) -> set[str]:
-    """The records whose live `seen_days` include the target date (392)."""
-    day = target_date.isoformat()
+def seen_live_on(state: Mapping[str, Any], target_date: _date, *,
+                 tz: str = DEFAULT_TZ) -> set[str]:
+    """The records with a live sighting on the target date (392).
+
+    BRIEF 431: the robot's day (`daynotes.note_day_bounds`, 04:00 to 04:00
+    local), as episodic and the corpus that call this. `seen_days` holds
+    calendar dates by contract and so is not read here: a record is on the
+    day when its current visit (`visit_since_ts` to `last_seen_ts`) overlaps
+    the bounds, or the sighting before that visit (`before_visit_ts`) is in
+    them.
+    """
+    start, end = note_day_bounds(target_date, tz)
     out: set[str] = set()
     for key, record in (state.get("people") or {}).items():
-        if isinstance(record, Mapping) and day in (record.get("seen_days") or ()):
+        if not isinstance(record, Mapping):
+            continue
+        last = epoch(record.get("last_seen_ts"))
+        if last is not None:
+            since = epoch(record.get("visit_since_ts"))
+            since = last if since is None else min(since, last)
+            if since < end and last >= start:
+                out.add(str(key))
+                continue
+        if in_note_day(record.get("before_visit_ts"), target_date, tz):
             out.add(str(key))
     return out
 
@@ -428,11 +446,15 @@ def cadence_days(events: Sequence[float]) -> float | None:
 
 
 def seen_on(store: StoreLike, target_date: _date, *, tz: str = DEFAULT_TZ) -> set[str]:
-    """Who was identified on the target date. The `seen_today` D3 got wrong."""
+    """Who was identified on the target date. The `seen_today` D3 got wrong.
+
+    BRIEF 431: the robot's day (`daynotes.in_note_day`, 04:00 to 04:00 local),
+    so a person seen only at 00:30 is in the episode and the corpus of the day
+    that saw them."""
     names: set[str] = set()
     try:
         for row in store.query("entities", where={"kind": "person"}, limit=200):
-            if on_day(row.get("last_seen"), target_date, tz=tz):
+            if in_note_day(row.get("last_seen"), target_date, tz):
                 label = slug(row.get("label") or row.get("key"))
                 if label:
                     names.add(label)
@@ -448,7 +470,7 @@ def seen_on(store: StoreLike, target_date: _date, *, tz: str = DEFAULT_TZ) -> se
         if not isinstance(payload, Mapping):
             continue
         when = payload.get("ts") or row.get("ts")
-        if not on_day(when, target_date, tz=tz):
+        if not in_note_day(when, target_date, tz):
             continue
         for name in payload.get("names") or ():
             if slug(name):
@@ -1067,7 +1089,7 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     tombstoned_now = tombstone_strangers(store, state)
     people = dict(state.get("people") or {})
     known = enrolled(store, state)
-    seen = seen_on(store, target_date, tz=tz) | seen_live_on(state, target_date)
+    seen = seen_on(store, target_date, tz=tz) | seen_live_on(state, target_date, tz=tz)
     events = arrival_events(store, now=now)
     taste_words = _taste_words(store)
     tombstoned = {slug(n) for n in (state.get("forgotten") or ())}
