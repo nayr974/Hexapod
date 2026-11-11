@@ -111,3 +111,8 @@ ever created, the engine was not stopped, and the brain was not touched.
    (102.4 + 50) would not.
 2. **For arm D, a runtime patch** (BF16 in `_attach_packed_table` and in the builder), its own
    brief. Arm E is servable as it stands, as per-tensor FP8.
+
+## Audit rows
+
+No row in `docs/architecture/personality.md` changed (section 3.7 included). No arm ran, so there is no
+measurement to move one.
