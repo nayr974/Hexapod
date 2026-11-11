@@ -318,3 +318,53 @@ def test_337_SWAP_REFUSES_A_REF_OUTSIDE_THE_NAMESPACE(remote):
     #: the guard refused rather than the argument parser.
     assert "refs/push-take" in got.stderr, got.stderr
     assert refs_at(remote) == [], refs_at(remote)
+
+
+# ------------------------------------------- 432 (3): an unread remote refuses
+#
+# Brief 432 (3): `ls_remote` honours git's exit. A non-zero exit is a refusal
+# that names the remote and the error's first line, exit 93, NEVER an empty
+# listing: an unreachable origin read as "no refs" is a push let through a
+# window. Driven with a fake failing `git` first on PATH, and with a remote
+# that is a missing local path; neither touches a network or origin.
+
+
+def fake_git(tmp_path: pathlib.Path) -> dict[str, str]:
+    """A `git` that fails the way an unreachable origin does."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    git = bin_dir / "git"
+    git.write_text("#!/bin/sh\n"
+                   "echo \"fatal: unable to access 'https://unreachable.invalid/': "
+                   "Could not resolve host\" >&2\n"
+                   "echo 'second line of the error' >&2\n"
+                   "exit 128\n")
+    git.chmod(0o755)
+    return {"PATH": f"{bin_dir}:/usr/bin:/bin", "PYTHONPATH": ""}
+
+
+@pytest.mark.parametrize("verb", [["read"], ["holders", "--box", "boxA"]])
+def test_432_A_FAILING_GIT_IS_A_REFUSAL_WITH_EXIT_93_NOT_AN_EMPTY_LIST(tmp_path, verb):
+    got = subprocess.run(["python3", str(TOOL), *verb, "--repo", str(tmp_path),
+                          "--remote", "origin", "--now", str(NOW)],
+                         capture_output=True, text=True, env=fake_git(tmp_path))
+    assert got.returncode == 93, got.stdout + got.stderr
+    assert got.stdout == "", "a refusal prints no listing"
+    err = got.stderr.strip().splitlines()
+    assert len(err) == 1, err
+    assert "origin" in err[0] and "Could not resolve host" in err[0], err
+    assert "second line" not in got.stderr, "the error's FIRST line only"
+
+
+def test_432_LS_REMOTE_RAISES_ON_AN_UNREADABLE_REMOTE(remote, tmp_path):
+    """The library reader itself: a remote that is a missing local path."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("push_take_432", TOOL)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    missing = str(tmp_path / "no-such-origin.git")
+    with pytest.raises(mod.RemoteUnread) as got:
+        mod.ls_remote(remote, missing)
+    assert got.value.exit_code == 93
+    assert missing in str(got.value) and "\n" not in str(got.value), str(got.value)
+    assert mod.ls_remote(remote, "origin") == [], "a READABLE empty namespace is []"

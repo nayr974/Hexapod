@@ -1696,9 +1696,9 @@ release_consumed_ef_done() {
   case "$_ef_head" in
     ''|*[!0-9a-f]*) log "  NOT RELEASED: the engine-free receipt's HEAD line '${_ef_head:-<none>}' is not a commit, so no ref can be matched to it"; return 0 ;;
   esac
-  #: `push_take.py read` reads an unreachable remote as EMPTY (its `ls_remote`
-  #: does not check the exit), so an unread origin lands in the no-window
-  #: branch below and is named there.
+  #: `push_take.py read` refuses an unreachable remote with exit 93 (432 (3);
+  #: it used to read it as EMPTY), so an unread origin lands in the `||` arm
+  #: here and is named there.
   rows=$(PYTHONPATH= python3 -B "$WR_PUSH_TAKE" read --repo "$W" 2>/dev/null) || {
     log "  NOT RELEASED: \`push_take.py read\` against $W's origin failed; any engine-free done ref expires by its own name"
     return 0; }

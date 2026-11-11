@@ -97,6 +97,10 @@ sweepable. `classify` prints `<STATE> <FORM> <box> <due> <ref>` and exits 0 on
 LIVE, 1 otherwise, 2 on a ref outside the namespace -- a status a shell can
 branch on without parsing.
 
+BRIEF 432 (3): `read` and `holders` exit **93** with one stderr line naming
+the remote and git's first error line, and print nothing, when `ls-remote`
+exits non-zero. An unread remote is never an empty listing.
+
 `holders` prints one line per ref at the remote, SIX fields and no sha:
 
     <VERDICT> <FORM> <box> <due> <until> <ref>
@@ -237,9 +241,31 @@ def name_for(form: str, box: str, due: int) -> str:
     return f"{NAMESPACE}/{infix}{box}-{due}"
 
 
+#: Brief 432 (3): the exit `read` and `holders` refuse with when the remote
+#: could not be read. Distinct from 1 (a git write failed) and 2 (a usage or
+#: namespace refusal), so a shell caller can tell "unread" from "empty".
+REMOTE_UNREAD_EXIT = 93
+
+
+class RemoteUnread(RuntimeError):
+    """`git ls-remote` exited non-zero: the remote was NOT read (432 (3)).
+
+    One line, naming the remote and the error's first line. Never an empty
+    listing: an unreachable origin read as "no refs" is a push let through a
+    window.
+    """
+
+    exit_code = REMOTE_UNREAD_EXIT
+
+
 def ls_remote(repo: Path, remote: str) -> list[tuple[str, str]]:
     out = subprocess.run(["git", "-C", str(repo), "ls-remote", remote,
                           f"{NAMESPACE}/*"], capture_output=True, text=True)
+    if out.returncode != 0:
+        first = next((ln.strip() for ln in out.stderr.splitlines() if ln.strip()),
+                     "no error text")
+        raise RemoteUnread(f"push_take: {remote} was not read "
+                           f"(git ls-remote exit {out.returncode}): {first}")
     rows = []
     for line in out.stdout.splitlines():
         parts = line.split()
@@ -271,7 +297,14 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     repo = Path(args.repo).resolve() if args.repo else Path.cwd()
+    try:
+        return _verb(args, repo)
+    except RemoteUnread as exc:
+        print(str(exc), file=sys.stderr)
+        return exc.exit_code
 
+
+def _verb(args: argparse.Namespace, repo: Path) -> int:
     if args.verb == "forms":
         for form, infix in FORMS:
             print(f"{form} {NAMESPACE}/{infix}<box>-<due>")
