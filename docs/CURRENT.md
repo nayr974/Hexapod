@@ -1305,6 +1305,16 @@ one origin_read; a push_take failure prints its stderr line plus "origin unreada
 through process substitution and lost its exit (so --push-docs passed on an unread origin), reads
 into a variable first. 185 passed.
 Next: 435 phase 2 under the guard.
+LANDED (2026-11-11 20:48Z) 435: 225b7021 on origin 20:28:11Z; THE FP8-ENGRAM CHECKPOINT IS LIVE TIER A. Cutover
+20:30:11-20:30:35Z, receipt delta exactly Cmd[0] and the packed-table dir; engine down 20:30:35Z, 200 at
+20:41:28Z (10m53s); serve block 1600, KV 631,873 tokens, 70.98 GiB; brain restarted once 20:41:53Z,
+1 WARNING / 0 ERROR, tracebacks 0; engine_verification verified on ...-fp8engram, lock_agrees true
+(reverified 0: the brain booted after the engine). The live snapshot is 7c4f1bc1...-fp8engram beside
+the NVFP4 one; the way back is ~/bench-archive/435/scripts/restore435.sh (qwen38-flash-rollback-
+f40fa3b838a5). Memwatch on the same name and floors; lowest available 25.8 GB in the first hour.
+FINDING -> brief 436: warm 22400/22417, one block above the 20800 floor (prefix alignment SKIPPED 1
+block, base 20793; it fired at 17:43Z too, before the swap). 428's two findings -> brief 437.
+Next: 436, 437, then 418 again once the ring holds a day of clips.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1721,7 +1731,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 435 (the FP8 engram goes live; BUILDING) -> 418 again (the R2T2 screen on a day of real clips, once the ring holds them) -> 433 (push_gate's listings honour git's exit) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 436 (the seal never skips a block; BUILDING) -> 437 (a clip carries its turn's start) -> 418 again (the R2T2 screen on a day of real clips, once the ring holds them) -> the next read; 418 again (the R2T2 screen on a day of real clips, once the ring holds them) -> 433 (push_gate's listings honour git's exit) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1742,10 +1752,12 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-1. 435 (BUILDING NOW; gx10-1; decision 166): the FP8-engram checkpoint (434's arm E) becomes the live Tier A
-   through live_plan.py under the guard; models.lock/models.md repinned; one brain restart; the NVFP4
-   checkpoint stays on disk as the way back.
-2. 418 again, once the ring holds a day of clips (24 at 18:39Z 11-11): the R2T2 screen on a day of real clips from 428's ring (0 files at
+1. 436 (BUILDING; small, brain): the seal never skips a block (435's finding: the base counted 20793,
+   7 under the 20800 boundary, so the seal sits at 22400 and every turn pays 1,600 cached tokens it
+   need not; an elastic span in the prelude absorbs the aligner's trim).
+2. 437, after 436 (small, gateway): a clip is named by its turn's start and a no-speech capture's row
+   names its kept file (428's two findings).
+3. 418 again, once the ring holds a day of clips (24 at 18:39Z 11-11): the R2T2 screen on a day of real clips from 428's ring (0 files at
    23:42Z 11-10; it runs once the ring holds a day of his turns, read from /health.gateway.clip_ring).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
