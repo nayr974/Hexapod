@@ -121,6 +121,21 @@ def test_399_THE_QUIET_GATE_REFUSES_WITH_NO_PIN(tmp_path, capsys):
     assert "BRAIN_ENGINE_CONTAINER" in capsys.readouterr().err
 
 
+def test_399_THE_PIN_RESOLVES_QWEN38_FLASH_FROM_THE_FP8_ENGRAM_LOCK(tmp_path):
+    """435: the repinned lock's `tier-a` lines name the FP8-engram snapshot and
+    still carry `qwen38-flash`, so a brain env with no key resolves the same
+    engine through the lock fallback (427 (a))."""
+    lock = REPO / "deploy/models.lock"
+    rows = [ln.split("\t") for ln in lock.read_text().splitlines()
+            if ln and not ln.startswith("#") and ln.split("\t")[4] == "tier-a"]
+    assert rows and {r[0].split("/snapshots/")[1].split("/")[0] for r in rows} == {
+        "7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd-fp8engram"}
+    got = subprocess.run(["python3", str(PIN), "--env-file", str(pin_file(tmp_path)),
+                          "--lock", str(lock)], capture_output=True, text=True)
+    assert (got.returncode, got.stdout) == (0, "qwen38-flash\n"), got.stderr
+    assert_no_decoy(got.stdout + got.stderr)
+
+
 # ------------------------------------------------------------------ the restore
 
 DOCKER_STUB = r'''#!/usr/bin/env bash

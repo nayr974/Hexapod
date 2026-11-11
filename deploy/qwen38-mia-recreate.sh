@@ -418,7 +418,7 @@
 #     was checked on this box against the EXL3 image's first 32 layers:
 #     08e7f1c1... ; over all 57: ef2522d9..., i.e. seen to fail).
 #  4. mkdir -p the HF target:
-#     /home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd
+#     /home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/$MODEL_REV (the NVFP4 revision, MODEL_REV below)
 #  5. RECEIVE the checkpoint (deploy/qwen38-exl3-receive.sh ARM 3), DRY_RUN=1 first:
 #     MODEL_REPO_DIR=models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4 \
 #     MODEL_REV=7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd RECEIVE_IMAGE=0 \

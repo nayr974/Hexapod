@@ -1,0 +1,20 @@
+2026-11-11T18:52:03Z gx10-1 435 step 1 move
+before 66306:26907847 /home/ryan/bench-archive/434/out/ckpt
+before 66306:26907869 /home/ryan/bench-archive/434/out/ple_cache/bench434
+before 66306:11147006 /home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots
+before 66306:12339290 /home/ryan/.cache/vllm/ple_cache
+ckpt entries 49
+table entries 2
+targets absent
+mv ckpt rc=0
+mv table rc=0
+after 66306:26907847 /home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd-fp8engram
+after 66306:26907869 /home/ryan/.cache/vllm/ple_cache/local-inference-lab--Qwen3.8-Flash-Next-NVFP4-fp8engram
+snapshot entries 49
+table entries 2
+total 12
+drwxrwxr-x 3 ryan ryan 4096 Nov 11 18:52 .
+drwxrwxr-x 8 ryan ryan 4096 Nov 11 17:54 ..
+drwxrwxr-x 2 ryan ryan 4096 Nov 11 18:52 ple_cache
+avail 125954121728
+2026-11-11T18:52:03Z

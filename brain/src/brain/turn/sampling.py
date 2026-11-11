@@ -10,7 +10,8 @@ wake, all of them off the voice path). So every reply Ryan hears is decoded at
 whatever the served checkpoint's `generation_config.json` supplies, under
 vLLM's default `--generation-config auto` -- read on this box at
 `~/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/
-snapshots/7c4f1bc1.../generation_config.json`::
+snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd-fp8engram/generation_config.json`
+(since 435 the served snapshot; the file is the NVFP4 snapshot's own, by inode)::
 
     "do_sample": true, "temperature": 1.0, "top_k": 20, "top_p": 0.95,
     "min_p": null, "repetition_penalty": null

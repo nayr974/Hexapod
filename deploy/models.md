@@ -441,6 +441,80 @@ not a new bulk read beside the serving engine. See results 57 and its manifest
 reconciliation record. The machine-readable manifest is updated too, so its
 next regeneration will not silently restore EXL3 as the current model.
 
+## Task 435: Tier A is the FP8-engram checkpoint, 2026-11-11
+
+The engine `qwen38-flash` serves `local-inference-lab/Qwen3.8-Flash-Next-NVFP4` @
+`7c4f1bc1` with its n-gram (PLE) engram re-cast to per-tensor FP8 (E4M3, one global scale
+2.002716e-4) from the BF16 original `Qwen/Qwen3.8-Flash-Next` @ `de4b8e4d43b9`: results 434's
+arm E, decision 166. The checkpoint was moved on gx10-1 (a rename on one filesystem, no copy)
+from `~/bench-archive/434/out/ckpt` into the live models' home as the snapshot
+`7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd-fp8engram`, beside the NVFP4 snapshot, which stays on
+disk as the way back. 50 files, 128,296,068,646 B. The packed table the runtime mmaps
+(`VLLM_PLE_PACKED_TABLE_DIR`) moved the same way to
+`~/.cache/vllm/ple_cache/local-inference-lab--Qwen3.8-Flash-Next-NVFP4-fp8engram/`
+(51,200,245,760 B, `shard_dtype F8_E4M3`); it is not a lock line, like the live table before it.
+
+The 31 files the build hard-linked (every config but `config.json`, the tokenizer, the chat
+template, 19 weight shards) share the live snapshot's inodes, so they are its bytes; the 13
+under 64 MiB were also hashed equal. The 19 that differ, read with O_DIRECT beside the serving
+engine (`bench/435/raw/hashes.json`; `config.json` differs in `text_config.ple_embedding_dtype`
+only, `model-00034` only by the engram's dropped `weight_scale_2`, its other 5,352 tensors
+byte-identical to live's). All 50, so the manifest's recorded hashes appear in this prose
+(`gen-models-lock.py`'s cross-check; it read 43 tier-a hashes missing at 104ed61b):
+
+| file | bytes | sha256 | bytes are |
+|---|---|---|---|
+| `.gitattributes` | 1,635 | `d1a8f4a1d2e3787c5956393d9306365ebefe1912cb76828870682b1ab16f5c27` | live (same inode) |
+| `README.md` | 5,068 | `38073ec4fabac40c2ed0372a8f74e58e8fa51c38bd0ac671c586958347251477` | live (same inode) |
+| `chat_template.jinja` | 8,952 | `c3cf9e34abf4f9e36c2d72165aa9c132d3e2a725b6c2586aaa3a8af9d7a81041` | live (same inode) |
+| `config.json` | 109,916 | `a7efce7c68a4ed028b44c4c06fe6a07cd818c706e0b208392faa8e329f32c94f` | new |
+| `export-manifest.json` | 78,375 | `8a0b93599e3edb4ab25357e8af16cf1ac2c6a61354fcec9d6aa50ee9fbf94397` | live (same inode) |
+| `generation_config.json` | 2,097 | `735ec63e625c2086fbec18327233a03a7b060fddabfd7915af4e6fdcec3187a2` | live (same inode) |
+| `hf_quant_config.json` | 99,088 | `d60c54caa65317fd8f1338bdeb81b9014512ac8f21ec18da22541cb88c6784b7` | live (same inode) |
+| `merges.txt` | 3,353,259 | `a9d356d7bdf1ef4949e3e748e95b8e10ad9d4e2e838eddc38a0a7b6b94d1db8d` | live (same inode) |
+| `model-00001-of-00036.safetensors` | 4,248,628,952 | `a786f7bc8721e688f145f654cc0039aa37b906eac56646b2a63e03be99c790a1` | live (same inode) |
+| `model-00003-of-00036.safetensors` | 1,716,167,248 | `a6fdb45c7e2a846da393df5a1a30d1c4293362fa62684f534394b9b432ceb5f1` | live (same inode) |
+| `model-00004-of-00036.safetensors` | 4,248,633,272 | `bf3a6e32c3af0d949203c1ff015517e95f63740b1bc738c6aaf85ede43f9df06` | live (same inode) |
+| `model-00006-of-00036.safetensors` | 4,248,633,272 | `cd1d451050a7b4cee18b1a862c70705883a950b1ebdbbc02dcbbea45a58dcea7` | live (same inode) |
+| `model-00008-of-00036.safetensors` | 4,248,645,368 | `185b71a1d00fd1f828c211f925941bdf4ac9497f48786e0760aa5a450aa2ae50` | live (same inode) |
+| `model-00010-of-00036.safetensors` | 4,248,647,096 | `e7bd40743d3d03031c2984b92771a2fdd37adb600332222c0f41782c3c7e0861` | live (same inode) |
+| `model-00012-of-00036.safetensors` | 4,248,647,096 | `bd5d5f790a27aae66dcf57663ede321835dfbeb470c9607f810dd9f02ca1e08e` | live (same inode) |
+| `model-00014-of-00036.safetensors` | 4,248,647,096 | `27816478b50e7566afa7ee4fd2097414a602499e1d901aa8ef2f2629fd01a601` | live (same inode) |
+| `model-00016-of-00036.safetensors` | 4,248,647,096 | `4e452062ee8ab0c48b1b789fe3f2ea74fa03c2f134d174fb1ab446a715837451` | live (same inode) |
+| `model-00018-of-00036.safetensors` | 4,248,647,096 | `3ea1419ac7bec2b594e5ef40bee541d1dd6b7c4ab51a5812b14c1bbf68e5d3ed` | live (same inode) |
+| `model-00020-of-00036.safetensors` | 4,248,647,096 | `8ad9a9d3c23c72ad4c7e266292fb1d5a2020d0f328287d3e88112b21befb968a` | live (same inode) |
+| `model-00022-of-00036.safetensors` | 4,248,647,096 | `a136501dd94d9c331341de7e836c87955e83dacb4068d76fe20f392603c4df86` | live (same inode) |
+| `model-00024-of-00036.safetensors` | 4,248,647,096 | `07bbd539fbab1c1e6f977e56d3673ff293d19242239f85f95ee58f147b7b9fac` | live (same inode) |
+| `model-00026-of-00036.safetensors` | 4,248,647,096 | `c18ef2cc99412c6698414f254a278f1c8afc68164920d2a77bef62a9aa728112` | live (same inode) |
+| `model-00028-of-00036.safetensors` | 4,248,647,096 | `9f9160cf3d99ee90f61fc9e602655c403ed00e113d468afc834fd64d20f56eb4` | live (same inode) |
+| `model-00030-of-00036.safetensors` | 4,248,647,096 | `c3d2c1c8c3076630ef3e12ce4b0690e71e44d31e09b220d8f3a083f315efe1d5` | live (same inode) |
+| `model-00032-of-00036.safetensors` | 4,248,647,096 | `b05e9a64aad944eab94ae6a2497c6bb053e056c0f9b15d403c8c5ea1ea1d3bd8` | live (same inode) |
+| `model-00034-of-00036.safetensors` | 4,548,275,828 | `da5123c8f2e7a49cb9468a05abaded349eca9bce2a68e1c0befcee9744a6f313` | new |
+| `model-00035-of-00036.safetensors` | 2,786,893,032 | `94994a8d548461eba44e86805c4e373ec90fd9c6080cb6bbce088a1836a9cb60` | live (same inode) |
+| `model-00036-of-00036.safetensors` | 9,669,968 | `72c76c2b5249adfeaf9d284a1725aa988b8c87e63dd193faba173900a5d2c849` | live (same inode) |
+| `model-ngramfp8-00001-of-00016.safetensors` | 3,200,016,820 | `4ef04341309042b6d356b3a2a2a82a521295e0761690f1e2f74171e9420eb679` | new |
+| `model-ngramfp8-00002-of-00016.safetensors` | 3,200,016,696 | `293713a4cb3f94cb8a4d4e2f29a3eb3e51e17a4dbf2e8109adfdff8654607566` | new |
+| `model-ngramfp8-00003-of-00016.safetensors` | 3,200,016,696 | `e940eb1cab7ea2bfd91cce014b4895c7359ffbc5890daaba1faaa2b1cf771bd4` | new |
+| `model-ngramfp8-00004-of-00016.safetensors` | 3,200,016,696 | `49cf003ebf2e604dc0af3373bd4270a20787992e6a67d69714e2a9fd665dbeea` | new |
+| `model-ngramfp8-00005-of-00016.safetensors` | 3,200,016,696 | `48498114ba663840e772d6e955884dbff182c02e852c22d9488786d681670f09` | new |
+| `model-ngramfp8-00006-of-00016.safetensors` | 3,200,016,696 | `6558b63576045d1730be7a0a1baca68a4ee18de0484b7483d855792ebd37b4ab` | new |
+| `model-ngramfp8-00007-of-00016.safetensors` | 3,200,016,696 | `ebcd19f82cd91980a75ccb4eec00af732d8433dabcb024aea9def2e62ef8e839` | new |
+| `model-ngramfp8-00008-of-00016.safetensors` | 3,200,016,696 | `c94a18d741594755421cbc4bf0fe57008433dab5ae93ba597d916f9ab425c490` | new |
+| `model-ngramfp8-00009-of-00016.safetensors` | 3,200,016,696 | `408afa1d1b73623b9811ecc25e1f43244e1c03da5d2480a80f91f58b9045f8fc` | new |
+| `model-ngramfp8-00010-of-00016.safetensors` | 3,200,016,696 | `c1b51287400a5eb91bf9f710b1bfd30db501826c5f90259df3516c67282f5915` | new |
+| `model-ngramfp8-00011-of-00016.safetensors` | 3,200,016,696 | `45de501714be9ecf1dddae3bdd21a36b2fb0365cbeafd0b53efb450f4227609b` | new |
+| `model-ngramfp8-00012-of-00016.safetensors` | 3,200,016,696 | `b1acb08d56730ac0460c47a96f6ce8a10569a3d7b7dc7f036973dfd853f881a2` | new |
+| `model-ngramfp8-00013-of-00016.safetensors` | 3,200,016,696 | `f078f84f1af0a468acf531923a85bb91ece323c0ac780feac93a17ecfd21c2d8` | new |
+| `model-ngramfp8-00014-of-00016.safetensors` | 3,200,016,704 | `0e8893cc58a10d504341827dd3502988c77dc32dc2cf931f7818939c14cbc2d7` | new |
+| `model-ngramfp8-00015-of-00016.safetensors` | 3,200,016,704 | `f119e5e8effabc1b42fe2371d084e0cd72002d840cafc52a7f6390d54ef56e01` | new |
+| `model-ngramfp8-00016-of-00016.safetensors` | 3,200,016,704 | `a5802353bec8bc80015b47fcf73142d938585948924ec58c2e105c1242e787ce` | new |
+| `model.safetensors.index.json` | 33,280,098 | `e39f87d80b4ea902aa764dda4c87758bd8f7e32ed674f83d310b0f1881eb193e` | new |
+| `preprocessor_config.json` | 390 | `27225450ac9c6529872ee1924fcb0962ff5634834f817040f444118116f4e516` | live (same inode) |
+| `tokenizer.json` | 12,809,320 | `0997f410c57a1f4e53b09e4be8f4a172d90edd9564368fb0847030937229b9f3` | live (same inode) |
+| `tokenizer_config.json` | 17,928 | `b11349aafa7cdc6a320767cf7ceb29ed82f7eda5d65e8e0819e76f0ce947bf27` | live (same inode) |
+| `video_preprocessor_config.json` | 385 | `7768af27c1fafa9cc9011c1dc20067e03f8915e03b63504550e11d5066986d13` | live (same inode) |
+| `vocab.json` | 6,722,759 | `ce99b4cb2983d118806ce0a8b777a35b093e2000a503ebde25853284c9dfa003` | live (same inode) |
+
 ## Machine-readable manifest (source of truth for `models.lock`)
 
 Task 07 Part C needs `deploy/models.lock`: one line per model file the three
@@ -756,9 +830,9 @@ other unit has because every other engine runs out of a venv or a container.
       "container": "qwen38-flash",
       "unit": "container qwen38-flash",
       "repo": "local-inference-lab/Qwen3.8-Flash-Next-NVFP4",
-      "revision": "7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd",
+      "revision": "7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd-fp8engram",
       "required": true,
-      "root": "/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd",
+      "root": "/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd-fp8engram",
       "include": [
         "chat_template.jinja",
         "config.json",
@@ -767,41 +841,41 @@ other unit has because every other engine runs out of a venv or a container.
         "hf_quant_config.json",
         "merges.txt",
         "model-00001-of-00036.safetensors",
-        "model-00002-of-00036.safetensors",
         "model-00003-of-00036.safetensors",
         "model-00004-of-00036.safetensors",
-        "model-00005-of-00036.safetensors",
         "model-00006-of-00036.safetensors",
-        "model-00007-of-00036.safetensors",
         "model-00008-of-00036.safetensors",
-        "model-00009-of-00036.safetensors",
         "model-00010-of-00036.safetensors",
-        "model-00011-of-00036.safetensors",
         "model-00012-of-00036.safetensors",
-        "model-00013-of-00036.safetensors",
         "model-00014-of-00036.safetensors",
-        "model-00015-of-00036.safetensors",
         "model-00016-of-00036.safetensors",
-        "model-00017-of-00036.safetensors",
         "model-00018-of-00036.safetensors",
-        "model-00019-of-00036.safetensors",
         "model-00020-of-00036.safetensors",
-        "model-00021-of-00036.safetensors",
         "model-00022-of-00036.safetensors",
-        "model-00023-of-00036.safetensors",
         "model-00024-of-00036.safetensors",
-        "model-00025-of-00036.safetensors",
         "model-00026-of-00036.safetensors",
-        "model-00027-of-00036.safetensors",
         "model-00028-of-00036.safetensors",
-        "model-00029-of-00036.safetensors",
         "model-00030-of-00036.safetensors",
-        "model-00031-of-00036.safetensors",
         "model-00032-of-00036.safetensors",
-        "model-00033-of-00036.safetensors",
         "model-00034-of-00036.safetensors",
         "model-00035-of-00036.safetensors",
         "model-00036-of-00036.safetensors",
+        "model-ngramfp8-00001-of-00016.safetensors",
+        "model-ngramfp8-00002-of-00016.safetensors",
+        "model-ngramfp8-00003-of-00016.safetensors",
+        "model-ngramfp8-00004-of-00016.safetensors",
+        "model-ngramfp8-00005-of-00016.safetensors",
+        "model-ngramfp8-00006-of-00016.safetensors",
+        "model-ngramfp8-00007-of-00016.safetensors",
+        "model-ngramfp8-00008-of-00016.safetensors",
+        "model-ngramfp8-00009-of-00016.safetensors",
+        "model-ngramfp8-00010-of-00016.safetensors",
+        "model-ngramfp8-00011-of-00016.safetensors",
+        "model-ngramfp8-00012-of-00016.safetensors",
+        "model-ngramfp8-00013-of-00016.safetensors",
+        "model-ngramfp8-00014-of-00016.safetensors",
+        "model-ngramfp8-00015-of-00016.safetensors",
+        "model-ngramfp8-00016-of-00016.safetensors",
         "model.safetensors.index.json",
         "preprocessor_config.json",
         "tokenizer.json",
@@ -809,51 +883,51 @@ other unit has because every other engine runs out of a venv or a container.
         "video_preprocessor_config.json",
         "vocab.json"
       ],
-      "note": "Task 58 B.8 verified receipt; task 57 reconciles identity without a new bulk hash. 38 hub LFS hashes and 12 transfer-only hashes across the full checkpoint; bench/58/gx10-2/T58-checkpoint-MANIFEST.sha256 is the provenance.",
+      "note": "Task 435 (2026-11-11): the FP8-engram checkpoint, results 434 arm E: the live NVFP4 body @ 7c4f1bc1 with its n-gram engram re-cast to per-tensor FP8 from the BF16 original (bench/434/build.py), moved on gx10-1 from ~/bench-archive/434/out/ckpt into this repo dir as snapshot 7c4f1bc1...-fp8engram. 31 files share the live NVFP4 snapshot's inodes; 19 are new (16 model-ngramfp8 shards, model-00034, config.json, the index). Hashes: bench/435/raw/tier-a-files.tsv and hashes.json. The NVFP4 entry this replaced is the way back, at 104ed61b.",
       "recorded_sha256": {
         "chat_template.jinja": "c3cf9e34abf4f9e36c2d72165aa9c132d3e2a725b6c2586aaa3a8af9d7a81041",
-        "config.json": "b1ecb2697178111fb10b73354a681d10884c19ecd830af1073ea93d2a09a5358",
+        "config.json": "a7efce7c68a4ed028b44c4c06fe6a07cd818c706e0b208392faa8e329f32c94f",
         "export-manifest.json": "8a0b93599e3edb4ab25357e8af16cf1ac2c6a61354fcec9d6aa50ee9fbf94397",
         "generation_config.json": "735ec63e625c2086fbec18327233a03a7b060fddabfd7915af4e6fdcec3187a2",
         "hf_quant_config.json": "d60c54caa65317fd8f1338bdeb81b9014512ac8f21ec18da22541cb88c6784b7",
         "merges.txt": "a9d356d7bdf1ef4949e3e748e95b8e10ad9d4e2e838eddc38a0a7b6b94d1db8d",
         "model-00001-of-00036.safetensors": "a786f7bc8721e688f145f654cc0039aa37b906eac56646b2a63e03be99c790a1",
-        "model-00002-of-00036.safetensors": "0e4f57c90fa723e5bf81695afe76a77bd4c01dac94ec813ee6d0465ff8a22000",
         "model-00003-of-00036.safetensors": "a6fdb45c7e2a846da393df5a1a30d1c4293362fa62684f534394b9b432ceb5f1",
         "model-00004-of-00036.safetensors": "bf3a6e32c3af0d949203c1ff015517e95f63740b1bc738c6aaf85ede43f9df06",
-        "model-00005-of-00036.safetensors": "3a5968598ccd30ff9541af1f2dc6ac399833db3ec141e4a975651efbeacc0fce",
         "model-00006-of-00036.safetensors": "cd1d451050a7b4cee18b1a862c70705883a950b1ebdbbc02dcbbea45a58dcea7",
-        "model-00007-of-00036.safetensors": "2cc89ec5c7c7318ad94bde56e206cf2e31faed822200cc43d08f030c9aa6ecd6",
         "model-00008-of-00036.safetensors": "185b71a1d00fd1f828c211f925941bdf4ac9497f48786e0760aa5a450aa2ae50",
-        "model-00009-of-00036.safetensors": "5c6310e89aad5a48d0514e491ba3a90e70817eeebdbc6ae1ad87f34a9d26606b",
         "model-00010-of-00036.safetensors": "e7bd40743d3d03031c2984b92771a2fdd37adb600332222c0f41782c3c7e0861",
-        "model-00011-of-00036.safetensors": "42b1346f6c66302c2d8eb2355d9aed00aaad6d6d9ca1d78338b363b7939bbfb5",
         "model-00012-of-00036.safetensors": "bd5d5f790a27aae66dcf57663ede321835dfbeb470c9607f810dd9f02ca1e08e",
-        "model-00013-of-00036.safetensors": "78d08c172fff33e143c774ce764e741c98f66b98019c18424e0b82376dad71bb",
         "model-00014-of-00036.safetensors": "27816478b50e7566afa7ee4fd2097414a602499e1d901aa8ef2f2629fd01a601",
-        "model-00015-of-00036.safetensors": "579c34fe21dcd4026719d1d97513470da5a8d71417558933d5a22aec544155af",
         "model-00016-of-00036.safetensors": "4e452062ee8ab0c48b1b789fe3f2ea74fa03c2f134d174fb1ab446a715837451",
-        "model-00017-of-00036.safetensors": "53ab970e36e8ce3506ddf2ac0957f6dc2954d03c892696310c1b5453689c95be",
         "model-00018-of-00036.safetensors": "3ea1419ac7bec2b594e5ef40bee541d1dd6b7c4ab51a5812b14c1bbf68e5d3ed",
-        "model-00019-of-00036.safetensors": "5521c100d92752ad9dacab923a413a46c26eeeb40be25e105ce1c2598b4cb064",
         "model-00020-of-00036.safetensors": "8ad9a9d3c23c72ad4c7e266292fb1d5a2020d0f328287d3e88112b21befb968a",
-        "model-00021-of-00036.safetensors": "fe9c40e5b4c9f5c76f9933942a5e482051eab60e7147ba8a92fc6f83016e789d",
         "model-00022-of-00036.safetensors": "a136501dd94d9c331341de7e836c87955e83dacb4068d76fe20f392603c4df86",
-        "model-00023-of-00036.safetensors": "a721a37b20a38b68dd0407f6e4622e7bb8c53551ee52d54d49bc730f967c8f7b",
         "model-00024-of-00036.safetensors": "07bbd539fbab1c1e6f977e56d3673ff293d19242239f85f95ee58f147b7b9fac",
-        "model-00025-of-00036.safetensors": "38b381c492b36df703cb5f8929b0ae1a57bc1afdc88c2f1f0e1da5350fe0400d",
         "model-00026-of-00036.safetensors": "c18ef2cc99412c6698414f254a278f1c8afc68164920d2a77bef62a9aa728112",
-        "model-00027-of-00036.safetensors": "98abf676fb32d6d613bd9f0300c8806dc31f98a9206e7fa81169117ca36dd3be",
         "model-00028-of-00036.safetensors": "9f9160cf3d99ee90f61fc9e602655c403ed00e113d468afc834fd64d20f56eb4",
-        "model-00029-of-00036.safetensors": "5af1be56451e312babc79f045a7c66cd5d04fc72211b83d8c147f112323393d5",
         "model-00030-of-00036.safetensors": "c3d2c1c8c3076630ef3e12ce4b0690e71e44d31e09b220d8f3a083f315efe1d5",
-        "model-00031-of-00036.safetensors": "0d0939a8064a3503f02cdc5b876a7093d18c7c92243e923ee2b1063a40ee2b67",
         "model-00032-of-00036.safetensors": "b05e9a64aad944eab94ae6a2497c6bb053e056c0f9b15d403c8c5ea1ea1d3bd8",
-        "model-00033-of-00036.safetensors": "75fc462c144d9186a74aa983d4298c980410d293d7d5500bbd9b3e1bfc299e0c",
-        "model-00034-of-00036.safetensors": "4ecb48830a06e4d948b4fe2baec34af5dae87908da354582cbf8b1ae83cce2c6",
+        "model-00034-of-00036.safetensors": "da5123c8f2e7a49cb9468a05abaded349eca9bce2a68e1c0befcee9744a6f313",
         "model-00035-of-00036.safetensors": "94994a8d548461eba44e86805c4e373ec90fd9c6080cb6bbce088a1836a9cb60",
         "model-00036-of-00036.safetensors": "72c76c2b5249adfeaf9d284a1725aa988b8c87e63dd193faba173900a5d2c849",
-        "model.safetensors.index.json": "c528e5628a0f448edc52023933c207a8dbded850afdd960d893c9171a7665dde",
+        "model-ngramfp8-00001-of-00016.safetensors": "4ef04341309042b6d356b3a2a2a82a521295e0761690f1e2f74171e9420eb679",
+        "model-ngramfp8-00002-of-00016.safetensors": "293713a4cb3f94cb8a4d4e2f29a3eb3e51e17a4dbf2e8109adfdff8654607566",
+        "model-ngramfp8-00003-of-00016.safetensors": "e940eb1cab7ea2bfd91cce014b4895c7359ffbc5890daaba1faaa2b1cf771bd4",
+        "model-ngramfp8-00004-of-00016.safetensors": "49cf003ebf2e604dc0af3373bd4270a20787992e6a67d69714e2a9fd665dbeea",
+        "model-ngramfp8-00005-of-00016.safetensors": "48498114ba663840e772d6e955884dbff182c02e852c22d9488786d681670f09",
+        "model-ngramfp8-00006-of-00016.safetensors": "6558b63576045d1730be7a0a1baca68a4ee18de0484b7483d855792ebd37b4ab",
+        "model-ngramfp8-00007-of-00016.safetensors": "ebcd19f82cd91980a75ccb4eec00af732d8433dabcb024aea9def2e62ef8e839",
+        "model-ngramfp8-00008-of-00016.safetensors": "c94a18d741594755421cbc4bf0fe57008433dab5ae93ba597d916f9ab425c490",
+        "model-ngramfp8-00009-of-00016.safetensors": "408afa1d1b73623b9811ecc25e1f43244e1c03da5d2480a80f91f58b9045f8fc",
+        "model-ngramfp8-00010-of-00016.safetensors": "c1b51287400a5eb91bf9f710b1bfd30db501826c5f90259df3516c67282f5915",
+        "model-ngramfp8-00011-of-00016.safetensors": "45de501714be9ecf1dddae3bdd21a36b2fb0365cbeafd0b53efb450f4227609b",
+        "model-ngramfp8-00012-of-00016.safetensors": "b1acb08d56730ac0460c47a96f6ce8a10569a3d7b7dc7f036973dfd853f881a2",
+        "model-ngramfp8-00013-of-00016.safetensors": "f078f84f1af0a468acf531923a85bb91ece323c0ac780feac93a17ecfd21c2d8",
+        "model-ngramfp8-00014-of-00016.safetensors": "0e8893cc58a10d504341827dd3502988c77dc32dc2cf931f7818939c14cbc2d7",
+        "model-ngramfp8-00015-of-00016.safetensors": "f119e5e8effabc1b42fe2371d084e0cd72002d840cafc52a7f6390d54ef56e01",
+        "model-ngramfp8-00016-of-00016.safetensors": "a5802353bec8bc80015b47fcf73142d938585948924ec58c2e105c1242e787ce",
+        "model.safetensors.index.json": "e39f87d80b4ea902aa764dda4c87758bd8f7e32ed674f83d310b0f1881eb193e",
         "preprocessor_config.json": "27225450ac9c6529872ee1924fcb0962ff5634834f817040f444118116f4e516",
         "tokenizer.json": "0997f410c57a1f4e53b09e4be8f4a172d90edd9564368fb0847030937229b9f3",
         "tokenizer_config.json": "b11349aafa7cdc6a320767cf7ceb29ed82f7eda5d65e8e0819e76f0ce947bf27",
@@ -866,14 +940,14 @@ other unit has because every other engine runs out of a venv or a container.
       "container": "qwen38-flash",
       "unit": "container qwen38-flash",
       "repo": "local-inference-lab/Qwen3.8-Flash-Next-NVFP4",
-      "revision": "7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd",
+      "revision": "7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd-fp8engram",
       "required": false,
-      "root": "/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd",
+      "root": "/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd-fp8engram",
       "include": [
         ".gitattributes",
         "README.md"
       ],
-      "note": "Task 58 B.8 verified receipt; task 57 reconciles identity without a new bulk hash. 38 hub LFS hashes and 12 transfer-only hashes across the full checkpoint; bench/58/gx10-2/T58-checkpoint-MANIFEST.sha256 is the provenance.",
+      "note": "Task 435 (2026-11-11): the FP8-engram checkpoint, results 434 arm E: the live NVFP4 body @ 7c4f1bc1 with its n-gram engram re-cast to per-tensor FP8 from the BF16 original (bench/434/build.py), moved on gx10-1 from ~/bench-archive/434/out/ckpt into this repo dir as snapshot 7c4f1bc1...-fp8engram. 31 files share the live NVFP4 snapshot's inodes; 19 are new (16 model-ngramfp8 shards, model-00034, config.json, the index). Hashes: bench/435/raw/tier-a-files.tsv and hashes.json. The NVFP4 entry this replaced is the way back, at 104ed61b.",
       "recorded_sha256": {
         ".gitattributes": "d1a8f4a1d2e3787c5956393d9306365ebefe1912cb76828870682b1ab16f5c27",
         "README.md": "38073ec4fabac40c2ed0372a8f74e58e8fa51c38bd0ac671c586958347251477"

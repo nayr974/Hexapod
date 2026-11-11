@@ -643,7 +643,7 @@
 #   ~/.cache/huggingface/hub/models--local-inference-lab--...  "whose
 #   refs/main -> 7c4f1bc1...".  So under THAT argv the snapshot must sit at
 #       /home/ryan/.cache/huggingface/hub/models--local-inference-lab--
-#         Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd
+#         Qwen3.8-Flash-Next-NVFP4/snapshots/$MODEL_REV   (the NVFP4 revision above)
 #   AND an offline id lookup also needs refs/main holding the revision --
 #   which THIS FILE DOES NOT WRITE (it lands the snapshot's files only).
 #   The target stays HF_CACHE's default (/var/tmp/hf-qwen28) because

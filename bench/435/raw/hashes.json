@@ -1,0 +1,847 @@
+{
+ "config_diff": {
+  "/text_config/ple_embedding_dtype": [
+   "nvfp4",
+   "fp8"
+  ]
+ },
+ "end_utc": "2026-11-11T18:55:24Z",
+ "files": {
+  ".gitattributes": {
+   "dev_ino": [
+    66306,
+    11147013
+   ],
+   "how": "read",
+   "live_dev_ino": [
+    66306,
+    11147013
+   ],
+   "live_sha256": "d1a8f4a1d2e3787c5956393d9306365ebefe1912cb76828870682b1ab16f5c27",
+   "live_size": 1635,
+   "nlink": 2,
+   "regular": true,
+   "same_inode_as_live": true,
+   "sha256": "d1a8f4a1d2e3787c5956393d9306365ebefe1912cb76828870682b1ab16f5c27",
+   "size": 1635
+  },
+  "README.md": {
+   "dev_ino": [
+    66306,
+    11147071
+   ],
+   "how": "read",
+   "live_dev_ino": [
+    66306,
+    11147071
+   ],
+   "live_sha256": "38073ec4fabac40c2ed0372a8f74e58e8fa51c38bd0ac671c586958347251477",
+   "live_size": 5068,
+   "nlink": 2,
+   "regular": true,
+   "same_inode_as_live": true,
+   "sha256": "38073ec4fabac40c2ed0372a8f74e58e8fa51c38bd0ac671c586958347251477",
+   "size": 5068
+  },
+  "chat_template.jinja": {
+   "dev_ino": [
+    66306,
+    11147009
+   ],
+   "how": "read",
+   "live_dev_ino": [
+    66306,
+    11147009
+   ],
+   "live_sha256": "c3cf9e34abf4f9e36c2d72165aa9c132d3e2a725b6c2586aaa3a8af9d7a81041",
+   "live_size": 8952,
+   "nlink": 2,
+   "regular": true,
+   "same_inode_as_live": true,
+   "sha256": "c3cf9e34abf4f9e36c2d72165aa9c132d3e2a725b6c2586aaa3a8af9d7a81041",
+   "size": 8952
+  },
+  "config.json": {
+   "dev_ino": [
+    66306,
+    26907848
+   ],
+   "how": "read",
+   "live_dev_ino": [
+    66306,
+    11147010
+   ],
+   "live_sha256": "b1ecb2697178111fb10b73354a681d10884c19ecd830af1073ea93d2a09a5358",
+   "live_size": 109919,
+   "nlink": 1,
+   "regular": true,
+   "same_inode_as_live": false,
+   "sha256": "a7efce7c68a4ed028b44c4c06fe6a07cd818c706e0b208392faa8e329f32c94f",
+   "size": 109916
+  },
+  "export-manifest.json": {
+   "dev_ino": [
+    66306,
+    11147011
+   ],
+   "how": "read",
+   "live_dev_ino": [
+    66306,
+    11147011
+   ],
+   "live_sha256": "8a0b93599e3edb4ab25357e8af16cf1ac2c6a61354fcec9d6aa50ee9fbf94397",
+   "live_size": 78375,
+   "nlink": 2,
+   "regular": true,
+   "same_inode_as_live": true,
+   "sha256": "8a0b93599e3edb4ab25357e8af16cf1ac2c6a61354fcec9d6aa50ee9fbf94397",
+   "size": 78375
+  },
+  "generation_config.json": {
+   "dev_ino": [
+    66306,
+    11147012
+   ],
+   "how": "read",
+   "live_dev_ino": [
+    66306,
+    11147012
+   ],
+   "live_sha256": "735ec63e625c2086fbec18327233a03a7b060fddabfd7915af4e6fdcec3187a2",
+   "live_size": 2097,
+   "nlink": 2,
+   "regular": true,
+   "same_inode_as_live": true,
+   "sha256": "735ec63e625c2086fbec18327233a03a7b060fddabfd7915af4e6fdcec3187a2",
+   "size": 2097
+  },
+  "hf_quant_config.json": {
+   "dev_ino": [
+    66306,
+    11147014
+   ],
+   "how": "read",
+   "live_dev_ino": [
+    66306,
+    11147014
+   ],
+   "live_sha256": "d60c54caa65317fd8f1338bdeb81b9014512ac8f21ec18da22541cb88c6784b7",
+   "live_size": 99088,
+   "nlink": 2,
+   "regular": true,
+   "same_inode_as_live": true,
+   "sha256": "d60c54caa65317fd8f1338bdeb81b9014512ac8f21ec18da22541cb88c6784b7",
+   "size": 99088
+  },
+  "merges.txt": {
+   "dev_ino": [
+    66306,
+    11147015
+   ],
+   "how": "read",
+   "live_dev_ino": [
+    66306,
+    11147015
+   ],
+   "live_sha256": "a9d356d7bdf1ef4949e3e748e95b8e10ad9d4e2e838eddc38a0a7b6b94d1db8d",
+   "live_size": 3353259,
+   "nlink": 2,
+   "regular": true,
+   "same_inode_as_live": true,
+   "sha256": "a9d356d7bdf1ef4949e3e748e95b8e10ad9d4e2e838eddc38a0a7b6b94d1db8d",
+   "size": 3353259
+  },
+  "model-00001-of-00036.safetensors": {
+   "dev_ino": [
+    66306,
+    11147018
+   ],
+   "how": "same inode as live; not re-read (the lock carries live's sha256)",
+   "live_dev_ino": [
+    66306,
+    11147018
+   ],
+   "live_size": 4248628952,
+   "nlink": 2,
+   "regular": true,
+   "same_inode_as_live": true,
+   "sha256": null,
+   "size": 4248628952
+  },
+  "model-00003-of-00036.safetensors": {
+   "dev_ino": [
+    66306,
+    11147020
+   ],
+   "how": "same inode as live; not re-read (the lock carries live's sha256)",
+   "live_dev_ino": [
+    66306,
+    11147020
+   ],
+   "live_size": 1716167248,
+   "nlink": 2,
+   "regular": true,
+   "same_inode_as_live": true,
+   "sha256": null,
+   "size": 1716167248
+  },
+  "model-00004-of-00036.safetensors": {
+   "dev_ino": [
+    66306,
+    11147021
+   ],
+   "how": "same inode as live; not re-read (the lock carries live's sha256)",
+   "live_dev_ino": [
+    66306,
+    11147021
+   ],
+   "live_size": 4248633272,
+   "nlink": 2,
+   "regular": true,
+   "same_inode_as_live": true,
+   "sha256": null,
+   "size": 4248633272
+  },
+  "model-00006-of-00036.safetensors": {
+   "dev_ino": [
+    66306,
+    11147023
+   ],
+   "how": "same inode as live; not re-read (the lock carries live's sha256)",
+   "live_dev_ino": [
+    66306,
+    11147023
+   ],
+   "live_size": 4248633272,
+   "nlink": 2,
+   "regular": true,
+   "same_inode_as_live": true,
+   "sha256": null,
+   "size": 4248633272
+  },
+  "model-00008-of-00036.safetensors": {
+   "dev_ino": [
+    66306,
+    11147025
+   ],
+   "how": "same inode as live; not re-read (the lock carries live's sha256)",
+   "live_dev_ino": [
+    66306,
+    11147025
+   ],
+   "live_size": 4248645368,
+   "nlink": 2,
+   "regular": true,
+   "same_inode_as_live": true,
+   "sha256": null,
+   "size": 4248645368
+  },
+  "model-00010-of-00036.safetensors": {
+   "dev_ino": [
+    66306,
+    11147027
+   ],
+   "how": "same inode as live; not re-read (the lock carries live's sha256)",
+   "live_dev_ino": [
+    66306,
+    11147027
+   ],
+   "live_size": 4248647096,
+   "nlink": 2,
+   "regular": true,
+   "same_inode_as_live": true,
+   "sha256": null,
+   "size": 4248647096
+  },
+  "model-00012-of-00036.safetensors": {
+   "dev_ino": [
+    66306,
+    11147029
+   ],
+   "how": "same inode as live; not re-read (the lock carries live's sha256)",
+   "live_dev_ino": [
+    66306,
+    11147029
+   ],
+   "live_size": 4248647096,
+   "nlink": 2,
+   "regular": true,
+   "same_inode_as_live": true,
+   "sha256": null,
+   "size": 4248647096
+  },
+  "model-00014-of-00036.safetensors": {
+   "dev_ino": [
+    66306,
+    11147031
+   ],
+   "how": "same inode as live; not re-read (the lock carries live's sha256)",
+   "live_dev_ino": [
+    66306,
+    11147031
+   ],
+   "live_size": 4248647096,
+   "nlink": 2,
+   "regular": true,
+   "same_inode_as_live": true,
+   "sha256": null,
+   "size": 4248647096
+  },
+  "model-00016-of-00036.safetensors": {
+   "dev_ino": [
+    66306,
+    11147033
+   ],
+   "how": "same inode as live; not re-read (the lock carries live's sha256)",
+   "live_dev_ino": [
+    66306,
+    11147033
+   ],
+   "live_size": 4248647096,
+   "nlink": 2,
+   "regular": true,
+   "same_inode_as_live": true,
+   "sha256": null,
+   "size": 4248647096
+  },
+  "model-00018-of-00036.safetensors": {
+   "dev_ino": [
+    66306,
+    11147035
+   ],
+   "how": "same inode as live; not re-read (the lock carries live's sha256)",
+   "live_dev_ino": [
+    66306,
+    11147035
+   ],
+   "live_size": 4248647096,
+   "nlink": 2,
+   "regular": true,
+   "same_inode_as_live": true,
+   "sha256": null,
+   "size": 4248647096
+  },
+  "model-00020-of-00036.safetensors": {
+   "dev_ino": [
+    66306,
+    11147037
+   ],
+   "how": "same inode as live; not re-read (the lock carries live's sha256)",
+   "live_dev_ino": [
+    66306,
+    11147037
+   ],
+   "live_size": 4248647096,
+   "nlink": 2,
+   "regular": true,
+   "same_inode_as_live": true,
+   "sha256": null,
+   "size": 4248647096
+  },
+  "model-00022-of-00036.safetensors": {
+   "dev_ino": [
+    66306,
+    11147039
+   ],
+   "how": "same inode as live; not re-read (the lock carries live's sha256)",
+   "live_dev_ino": [
+    66306,
+    11147039
+   ],
+   "live_size": 4248647096,
+   "nlink": 2,
+   "regular": true,
+   "same_inode_as_live": true,
+   "sha256": null,
+   "size": 4248647096
+  },
+  "model-00024-of-00036.safetensors": {
+   "dev_ino": [
+    66306,
+    11147043
+   ],
+   "how": "same inode as live; not re-read (the lock carries live's sha256)",
+   "live_dev_ino": [
+    66306,
+    11147043
+   ],
+   "live_size": 4248647096,
+   "nlink": 2,
+   "regular": true,
+   "same_inode_as_live": true,
+   "sha256": null,
+   "size": 4248647096
+  },
+  "model-00026-of-00036.safetensors": {
+   "dev_ino": [
+    66306,
+    11147052
+   ],
+   "how": "same inode as live; not re-read (the lock carries live's sha256)",
+   "live_dev_ino": [
+    66306,
+    11147052
+   ],
+   "live_size": 4248647096,
+   "nlink": 2,
+   "regular": true,
+   "same_inode_as_live": true,
+   "sha256": null,
+   "size": 4248647096
+  },
+  "model-00028-of-00036.safetensors": {
+   "dev_ino": [
+    66306,
+    11147054
+   ],
+   "how": "same inode as live; not re-read (the lock carries live's sha256)",
+   "live_dev_ino": [
+    66306,
+    11147054
+   ],
+   "live_size": 4248647096,
+   "nlink": 2,
+   "regular": true,
+   "same_inode_as_live": true,
+   "sha256": null,
+   "size": 4248647096
+  },
+  "model-00030-of-00036.safetensors": {
+   "dev_ino": [
+    66306,
+    11147056
+   ],
+   "how": "same inode as live; not re-read (the lock carries live's sha256)",
+   "live_dev_ino": [
+    66306,
+    11147056
+   ],
+   "live_size": 4248647096,
+   "nlink": 2,
+   "regular": true,
+   "same_inode_as_live": true,
+   "sha256": null,
+   "size": 4248647096
+  },
+  "model-00032-of-00036.safetensors": {
+   "dev_ino": [
+    66306,
+    11147058
+   ],
+   "how": "same inode as live; not re-read (the lock carries live's sha256)",
+   "live_dev_ino": [
+    66306,
+    11147058
+   ],
+   "live_size": 4248647096,
+   "nlink": 2,
+   "regular": true,
+   "same_inode_as_live": true,
+   "sha256": null,
+   "size": 4248647096
+  },
+  "model-00034-of-00036.safetensors": {
+   "dev_ino": [
+    66306,
+    26907849
+   ],
+   "how": "O_DIRECT, per tensor, both files",
+   "live_dev_ino": [
+    66306,
+    11147061
+   ],
+   "live_sha256": "4ecb48830a06e4d948b4fe2baec34af5dae87908da354582cbf8b1ae83cce2c6",
+   "live_size": 4548275968,
+   "nlink": 1,
+   "regular": true,
+   "same_inode_as_live": false,
+   "sha256": "da5123c8f2e7a49cb9468a05abaded349eca9bce2a68e1c0befcee9744a6f313",
+   "size": 4548275828,
+   "tensors_bytes_differ": [],
+   "tensors_identical": 5352,
+   "tensors_live": 5353,
+   "tensors_meta_differ": [],
+   "tensors_new": 5352,
+   "tensors_only_in_live": [
+    "model.language_model.layers.1.ple.ple_embedding.ngram_embedding.weight_scale_2"
+   ],
+   "tensors_only_in_new": []
+  },
+  "model-00035-of-00036.safetensors": {
+   "dev_ino": [
+    66306,
+    11147067
+   ],
+   "how": "same inode as live; not re-read (the lock carries live's sha256)",
+   "live_dev_ino": [
+    66306,
+    11147067
+   ],
+   "live_size": 2786893032,
+   "nlink": 2,
+   "regular": true,
+   "same_inode_as_live": true,
+   "sha256": null,
+   "size": 2786893032
+  },
+  "model-00036-of-00036.safetensors": {
+   "dev_ino": [
+    66306,
+    11147068
+   ],
+   "how": "read",
+   "live_dev_ino": [
+    66306,
+    11147068
+   ],
+   "live_sha256": "72c76c2b5249adfeaf9d284a1725aa988b8c87e63dd193faba173900a5d2c849",
+   "live_size": 9669968,
+   "nlink": 2,
+   "regular": true,
+   "same_inode_as_live": true,
+   "sha256": "72c76c2b5249adfeaf9d284a1725aa988b8c87e63dd193faba173900a5d2c849",
+   "size": 9669968
+  },
+  "model-ngramfp8-00001-of-00016.safetensors": {
+   "dev_ino": [
+    66306,
+    26907850
+   ],
+   "how": "O_DIRECT",
+   "nlink": 1,
+   "regular": true,
+   "sha256": "4ef04341309042b6d356b3a2a2a82a521295e0761690f1e2f74171e9420eb679",
+   "size": 3200016820
+  },
+  "model-ngramfp8-00002-of-00016.safetensors": {
+   "dev_ino": [
+    66306,
+    26907851
+   ],
+   "how": "O_DIRECT",
+   "nlink": 1,
+   "regular": true,
+   "sha256": "293713a4cb3f94cb8a4d4e2f29a3eb3e51e17a4dbf2e8109adfdff8654607566",
+   "size": 3200016696
+  },
+  "model-ngramfp8-00003-of-00016.safetensors": {
+   "dev_ino": [
+    66306,
+    26907852
+   ],
+   "how": "O_DIRECT",
+   "nlink": 1,
+   "regular": true,
+   "sha256": "e940eb1cab7ea2bfd91cce014b4895c7359ffbc5890daaba1faaa2b1cf771bd4",
+   "size": 3200016696
+  },
+  "model-ngramfp8-00004-of-00016.safetensors": {
+   "dev_ino": [
+    66306,
+    26907853
+   ],
+   "how": "O_DIRECT",
+   "nlink": 1,
+   "regular": true,
+   "sha256": "49cf003ebf2e604dc0af3373bd4270a20787992e6a67d69714e2a9fd665dbeea",
+   "size": 3200016696
+  },
+  "model-ngramfp8-00005-of-00016.safetensors": {
+   "dev_ino": [
+    66306,
+    26907854
+   ],
+   "how": "O_DIRECT",
+   "nlink": 1,
+   "regular": true,
+   "sha256": "48498114ba663840e772d6e955884dbff182c02e852c22d9488786d681670f09",
+   "size": 3200016696
+  },
+  "model-ngramfp8-00006-of-00016.safetensors": {
+   "dev_ino": [
+    66306,
+    26907856
+   ],
+   "how": "O_DIRECT",
+   "nlink": 1,
+   "regular": true,
+   "sha256": "6558b63576045d1730be7a0a1baca68a4ee18de0484b7483d855792ebd37b4ab",
+   "size": 3200016696
+  },
+  "model-ngramfp8-00007-of-00016.safetensors": {
+   "dev_ino": [
+    66306,
+    26907857
+   ],
+   "how": "O_DIRECT",
+   "nlink": 1,
+   "regular": true,
+   "sha256": "ebcd19f82cd91980a75ccb4eec00af732d8433dabcb024aea9def2e62ef8e839",
+   "size": 3200016696
+  },
+  "model-ngramfp8-00008-of-00016.safetensors": {
+   "dev_ino": [
+    66306,
+    26907855
+   ],
+   "how": "O_DIRECT",
+   "nlink": 1,
+   "regular": true,
+   "sha256": "c94a18d741594755421cbc4bf0fe57008433dab5ae93ba597d916f9ab425c490",
+   "size": 3200016696
+  },
+  "model-ngramfp8-00009-of-00016.safetensors": {
+   "dev_ino": [
+    66306,
+    26907858
+   ],
+   "how": "O_DIRECT",
+   "nlink": 1,
+   "regular": true,
+   "sha256": "408afa1d1b73623b9811ecc25e1f43244e1c03da5d2480a80f91f58b9045f8fc",
+   "size": 3200016696
+  },
+  "model-ngramfp8-00010-of-00016.safetensors": {
+   "dev_ino": [
+    66306,
+    26907859
+   ],
+   "how": "O_DIRECT",
+   "nlink": 1,
+   "regular": true,
+   "sha256": "c1b51287400a5eb91bf9f710b1bfd30db501826c5f90259df3516c67282f5915",
+   "size": 3200016696
+  },
+  "model-ngramfp8-00011-of-00016.safetensors": {
+   "dev_ino": [
+    66306,
+    26907860
+   ],
+   "how": "O_DIRECT",
+   "nlink": 1,
+   "regular": true,
+   "sha256": "45de501714be9ecf1dddae3bdd21a36b2fb0365cbeafd0b53efb450f4227609b",
+   "size": 3200016696
+  },
+  "model-ngramfp8-00012-of-00016.safetensors": {
+   "dev_ino": [
+    66306,
+    26907861
+   ],
+   "how": "O_DIRECT",
+   "nlink": 1,
+   "regular": true,
+   "sha256": "b1acb08d56730ac0460c47a96f6ce8a10569a3d7b7dc7f036973dfd853f881a2",
+   "size": 3200016696
+  },
+  "model-ngramfp8-00013-of-00016.safetensors": {
+   "dev_ino": [
+    66306,
+    26907862
+   ],
+   "how": "O_DIRECT",
+   "nlink": 1,
+   "regular": true,
+   "sha256": "f078f84f1af0a468acf531923a85bb91ece323c0ac780feac93a17ecfd21c2d8",
+   "size": 3200016696
+  },
+  "model-ngramfp8-00014-of-00016.safetensors": {
+   "dev_ino": [
+    66306,
+    26907863
+   ],
+   "how": "O_DIRECT",
+   "nlink": 1,
+   "regular": true,
+   "sha256": "0e8893cc58a10d504341827dd3502988c77dc32dc2cf931f7818939c14cbc2d7",
+   "size": 3200016704
+  },
+  "model-ngramfp8-00015-of-00016.safetensors": {
+   "dev_ino": [
+    66306,
+    26907864
+   ],
+   "how": "O_DIRECT",
+   "nlink": 1,
+   "regular": true,
+   "sha256": "f119e5e8effabc1b42fe2371d084e0cd72002d840cafc52a7f6390d54ef56e01",
+   "size": 3200016704
+  },
+  "model-ngramfp8-00016-of-00016.safetensors": {
+   "dev_ino": [
+    66306,
+    26907865
+   ],
+   "how": "O_DIRECT",
+   "nlink": 1,
+   "regular": true,
+   "sha256": "a5802353bec8bc80015b47fcf73142d938585948924ec58c2e105c1242e787ce",
+   "size": 3200016704
+  },
+  "model.safetensors.index.json": {
+   "dev_ino": [
+    66306,
+    26907866
+   ],
+   "how": "read",
+   "live_dev_ino": [
+    66306,
+    11147069
+   ],
+   "live_sha256": "c528e5628a0f448edc52023933c207a8dbded850afdd960d893c9171a7665dde",
+   "live_size": 33295470,
+   "nlink": 1,
+   "regular": true,
+   "same_inode_as_live": false,
+   "sha256": "e39f87d80b4ea902aa764dda4c87758bd8f7e32ed674f83d310b0f1881eb193e",
+   "size": 33280098
+  },
+  "preprocessor_config.json": {
+   "dev_ino": [
+    66306,
+    11147070
+   ],
+   "how": "read",
+   "live_dev_ino": [
+    66306,
+    11147070
+   ],
+   "live_sha256": "27225450ac9c6529872ee1924fcb0962ff5634834f817040f444118116f4e516",
+   "live_size": 390,
+   "nlink": 2,
+   "regular": true,
+   "same_inode_as_live": true,
+   "sha256": "27225450ac9c6529872ee1924fcb0962ff5634834f817040f444118116f4e516",
+   "size": 390
+  },
+  "tokenizer.json": {
+   "dev_ino": [
+    66306,
+    11147073
+   ],
+   "how": "read",
+   "live_dev_ino": [
+    66306,
+    11147073
+   ],
+   "live_sha256": "0997f410c57a1f4e53b09e4be8f4a172d90edd9564368fb0847030937229b9f3",
+   "live_size": 12809320,
+   "nlink": 2,
+   "regular": true,
+   "same_inode_as_live": true,
+   "sha256": "0997f410c57a1f4e53b09e4be8f4a172d90edd9564368fb0847030937229b9f3",
+   "size": 12809320
+  },
+  "tokenizer_config.json": {
+   "dev_ino": [
+    66306,
+    11147072
+   ],
+   "how": "read",
+   "live_dev_ino": [
+    66306,
+    11147072
+   ],
+   "live_sha256": "b11349aafa7cdc6a320767cf7ceb29ed82f7eda5d65e8e0819e76f0ce947bf27",
+   "live_size": 17928,
+   "nlink": 2,
+   "regular": true,
+   "same_inode_as_live": true,
+   "sha256": "b11349aafa7cdc6a320767cf7ceb29ed82f7eda5d65e8e0819e76f0ce947bf27",
+   "size": 17928
+  },
+  "video_preprocessor_config.json": {
+   "dev_ino": [
+    66306,
+    11147074
+   ],
+   "how": "read",
+   "live_dev_ino": [
+    66306,
+    11147074
+   ],
+   "live_sha256": "7768af27c1fafa9cc9011c1dc20067e03f8915e03b63504550e11d5066986d13",
+   "live_size": 385,
+   "nlink": 2,
+   "regular": true,
+   "same_inode_as_live": true,
+   "sha256": "7768af27c1fafa9cc9011c1dc20067e03f8915e03b63504550e11d5066986d13",
+   "size": 385
+  },
+  "vocab.json": {
+   "dev_ino": [
+    66306,
+    11147075
+   ],
+   "how": "read",
+   "live_dev_ino": [
+    66306,
+    11147075
+   ],
+   "live_sha256": "ce99b4cb2983d118806ce0a8b777a35b093e2000a503ebde25853284c9dfa003",
+   "live_size": 6722759,
+   "nlink": 2,
+   "regular": true,
+   "same_inode_as_live": true,
+   "sha256": "ce99b4cb2983d118806ce0a8b777a35b093e2000a503ebde25853284c9dfa003",
+   "size": 6722759
+  }
+ },
+ "index": {
+  "engram_tensors_live": 257,
+  "engram_tensors_new": 129,
+  "metadata_live": {
+   "total_size": 105798973864
+  },
+  "metadata_new": {
+   "total_size": 128239579376
+  },
+  "non_engram_moved_or_missing": [],
+  "non_engram_same_file": 301473,
+  "non_engram_tensors_live": 301473,
+  "non_engram_tensors_new": 301473,
+  "tensors_live": 301730,
+  "tensors_new": 301602
+ },
+ "live": "/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd",
+ "mbps_cap": 400.0,
+ "new": "/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd-fp8engram",
+ "only_in_live": [
+  "model-00002-of-00036.safetensors",
+  "model-00005-of-00036.safetensors",
+  "model-00007-of-00036.safetensors",
+  "model-00009-of-00036.safetensors",
+  "model-00011-of-00036.safetensors",
+  "model-00013-of-00036.safetensors",
+  "model-00015-of-00036.safetensors",
+  "model-00017-of-00036.safetensors",
+  "model-00019-of-00036.safetensors",
+  "model-00021-of-00036.safetensors",
+  "model-00023-of-00036.safetensors",
+  "model-00025-of-00036.safetensors",
+  "model-00027-of-00036.safetensors",
+  "model-00029-of-00036.safetensors",
+  "model-00031-of-00036.safetensors",
+  "model-00033-of-00036.safetensors"
+ ],
+ "only_in_new": [
+  "model-ngramfp8-00001-of-00016.safetensors",
+  "model-ngramfp8-00002-of-00016.safetensors",
+  "model-ngramfp8-00003-of-00016.safetensors",
+  "model-ngramfp8-00004-of-00016.safetensors",
+  "model-ngramfp8-00005-of-00016.safetensors",
+  "model-ngramfp8-00006-of-00016.safetensors",
+  "model-ngramfp8-00007-of-00016.safetensors",
+  "model-ngramfp8-00008-of-00016.safetensors",
+  "model-ngramfp8-00009-of-00016.safetensors",
+  "model-ngramfp8-00010-of-00016.safetensors",
+  "model-ngramfp8-00011-of-00016.safetensors",
+  "model-ngramfp8-00012-of-00016.safetensors",
+  "model-ngramfp8-00013-of-00016.safetensors",
+  "model-ngramfp8-00014-of-00016.safetensors",
+  "model-ngramfp8-00015-of-00016.safetensors",
+  "model-ngramfp8-00016-of-00016.safetensors"
+ ],
+ "start_utc": "2026-11-11T18:52:52Z",
+ "wall_s": 151.5
+}

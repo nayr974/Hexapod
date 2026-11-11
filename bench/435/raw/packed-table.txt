@@ -1,0 +1,7 @@
+2026-11-11T18:56:05Z
+66306:12339292 28800138240 2026-09-21 17:46:09.853226512 +0000 local-inference-lab--Qwen3.8-Flash-Next-NVFP4/language_model.model.layers.1.ple.ple_embedding.ngram_embedding.packed_u8
+66306:12339293 214 2026-09-21 17:46:09.853716702 +0000 local-inference-lab--Qwen3.8-Flash-Next-NVFP4/language_model.model.layers.1.ple.ple_embedding.ngram_embedding.packed_u8.json
+682f71786ba992f7031048004cc9186ecf1f56c34575d5f0023b1b9ab44d9d77  local-inference-lab--Qwen3.8-Flash-Next-NVFP4/language_model.model.layers.1.ple.ple_embedding.ngram_embedding.packed_u8.json
+66306:26907870 51200245760 2026-11-11 17:52:39.003776575 +0000 local-inference-lab--Qwen3.8-Flash-Next-NVFP4-fp8engram/language_model.model.layers.1.ple.ple_embedding.ngram_embedding.packed_u8
+66306:26907871 184 2026-11-11 17:52:39.004699871 +0000 local-inference-lab--Qwen3.8-Flash-Next-NVFP4-fp8engram/language_model.model.layers.1.ple.ple_embedding.ngram_embedding.packed_u8.json
+fcf6219ad1fc1e6651501b6bc5960f1f73ad7e9f1409b7d0e9a87705f774084c  local-inference-lab--Qwen3.8-Flash-Next-NVFP4-fp8engram/language_model.model.layers.1.ple.ple_embedding.ngram_embedding.packed_u8.json

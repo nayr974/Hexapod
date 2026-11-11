@@ -48,13 +48,19 @@ from brain.app import (
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 
-#: Current task-58 boot identity, reconciled in task 57; old pin stays a mismatch control.
+#: The served boot identity: since 435 the FP8-engram snapshot (434's arm E),
+#: launched on its resolved path, so `/v1/models` `root` is cache-shaped and
+#: names the snapshot. `SERVED_SNAPSHOT` stays the 40-hex upstream revision:
+#: it is what `refs/main` holds (the disk fallback's arms, for an engine
+#: launched on the bare repo id) and the snapshot the new one was built from.
+#: The old pin stays a mismatch control.
+SERVED_SNAPSHOT = "7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd"
+LOCK_SNAPSHOT = SERVED_SNAPSHOT + "-fp8engram"
 SERVED_ROOT = (
     "/root/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/"
-    "7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd"
+    + LOCK_SNAPSHOT
 )
 SERVED_REPO = "local-inference-lab/Qwen3.8-Flash-Next-NVFP4"
-SERVED_SNAPSHOT = "7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd"
 PINNED_REPO = "unsloth/Qwen3.8-27B-NVFP4"
 PINNED_SNAPSHOT = "57926baca9a82b4d6906b43f2750d55315f5b10f"
 
@@ -101,7 +107,7 @@ def _engine(root=SERVED_ROOT, *, reachable=True, error=None, model_id="qwen3.8-f
 
 
 def test_hf_root_splits_into_repo_and_snapshot():
-    assert hf_repo_and_snapshot(SERVED_ROOT) == (SERVED_REPO, SERVED_SNAPSHOT)
+    assert hf_repo_and_snapshot(SERVED_ROOT) == (SERVED_REPO, LOCK_SNAPSHOT)
 
 
 def test_a_root_that_is_not_cache_shaped_is_not_guessed_at():
@@ -133,7 +139,7 @@ def test_the_lock_in_this_tree_names_the_served_model(tmp_path):
     lock = lock_tier_a(REPO / MODELS_LOCK_REL)
     assert lock["error"] is None
     assert lock["repo"] == SERVED_REPO
-    assert lock["snapshot"] == SERVED_SNAPSHOT
+    assert lock["snapshot"] == LOCK_SNAPSHOT
     assert lock["files"] > 0
 
 
@@ -185,7 +191,7 @@ def test_a_lock_naming_two_snapshots_under_one_label_says_so(tmp_path):
 
 def test_the_verdict_agrees_when_repo_and_snapshot_match():
     verdict = compare_lock_to_engine(
-        {"repo": SERVED_REPO, "snapshot": SERVED_SNAPSHOT}, _engine(),
+        {"repo": SERVED_REPO, "snapshot": LOCK_SNAPSHOT}, _engine(),
     )
     assert verdict["agrees"] is True
 
@@ -377,7 +383,7 @@ def test_an_engine_that_DID_answer_a_path_is_not_second_guessed(tmp_path):
     on a resolved path, so this branch is live on that engine. The engine's own
     word wins and the disk is not read at all -- `disk_snapshot` staying `None`
     is the record that no file was opened."""
-    lock = {"repo": SERVED_REPO, "snapshot": SERVED_SNAPSHOT,
+    lock = {"repo": SERVED_REPO, "snapshot": LOCK_SNAPSHOT,
             "repo_dir": _cache_dir(tmp_path, OTHER_SNAPSHOT)}
     verdict = compare_lock_to_engine(lock, _engine())  # cache-shaped root
 

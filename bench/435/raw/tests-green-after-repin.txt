@@ -1,0 +1,18 @@
+........................................................................ [ 16%]
+........................................................................ [ 33%]
+........................................................................ [ 50%]
+............................s........................................... [ 67%]
+........................................................................ [ 84%]
+..................................................................       [100%]
+=============================== warnings summary ===============================
+../../repos/Hexapod/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+  /home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+../../repos/Hexapod/.venv/lib/python3.12/site-packages/starlette/testclient.py:53
+  /home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/starlette/testclient.py:53: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = Callable[[], AbstractContextManager[anyio.abc.BlockingPortal]]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+tokenizers: 6 declared, 5 resolved, 1 skipped by name on this box (nvidia/Qwen3.8-Flash-Next-FP4-Local)
+425 passed, 1 skipped, 2 warnings in 16.17s

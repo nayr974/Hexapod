@@ -1,0 +1,146 @@
+F.F..........F...................F....................F.......F......... [ 75%]
+........................                                                 [100%]
+=================================== FAILURES ===================================
+___ test_435_the_lock_tier_a_lines_are_the_moved_snapshot_by_sha256_and_size ___
+
+    def test_435_the_lock_tier_a_lines_are_the_moved_snapshot_by_sha256_and_size():
+        raw = _raw()
+        assert len(raw) == 50, "the moved snapshot holds 50 files"
+        lines = _tier_a_lines()
+        got = {c[5]: (c[0], c[1], int(c[2]), c[6], c[7] if len(c) > 7 else None) for c in lines}
+        assert len(lines) == len(got) == 50
+        want = {rel: (NEW_ROOT + "/" + rel, sha, size, NEW_ROOT + "/" + rel, "qwen38-flash")
+                for rel, (sha, size, _source) in raw.items()}
+>       assert got == want
+E       AssertionError: assert {'.gitattribu...-flash'), ...} == {'.gitattribu...-flash'), ...}
+E         
+E         Differing items:
+E         {'model-00001-of-00036.safetensors': ('/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Ne...Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd/model-00001-of-00036.safetensors', 'qwen38-flash')} != {'model-00001-of-00036.safetensors': ('/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Ne...-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd-fp8engram/model-00001-of-00036.safetensors', 'qwen38-flash')}
+E         {'model-00020-of-00036.safetensors': ('/home/ryan/.cache/huggingface/hub/mod...
+E         
+E         ...Full output truncated (196 lines hidden), use '-vv' to show
+
+tests/rules/test_435_the_fp8_engram_is_tier_a.py:71: AssertionError
+_ test_435_the_old_snapshot_path_is_spelled_nowhere_outside_results_and_rules __
+
+    def test_435_the_old_snapshot_path_is_spelled_nowhere_outside_results_and_rules():
+        files = subprocess.run(["git", "ls-files", "-z"], cwd=REPO, check=True,
+                               capture_output=True).stdout.decode().split("\0")
+        hits = []
+        for rel in files:
+            if not rel or rel.startswith(ALLOWED):
+                continue
+            path = REPO / rel
+            try:
+                text = path.read_text(encoding="utf-8")
+            except (UnicodeDecodeError, IsADirectoryError, FileNotFoundError):
+                continue
+            for n, line in enumerate(text.splitlines(), 1):
+                if OLD_PATH_RE.search(line):
+                    hits.append(f"{rel}:{n}")
+>       assert hits == [], hits
+E       AssertionError: ['brain/src/brain/turn/sampling.py:13', 'deploy/models.lock:800', 'deploy/models.lock:801', 'deploy/models.lock:802', 'deploy/models.lock:803', 'deploy/models.lock:804', ...]
+E       assert ['brain/src/b...ock:804', ...] == []
+E         
+E         Left contains 55 more items, first extra item: 'brain/src/brain/turn/sampling.py:13'
+E         Use -v to get more diff
+
+tests/rules/test_435_the_fp8_engram_is_tier_a.py:102: AssertionError
+_______ test_399_THE_PIN_RESOLVES_QWEN38_FLASH_FROM_THE_FP8_ENGRAM_LOCK ________
+
+tmp_path = PosixPath('/tmp/pytest-of-ryan/pytest-2808/test_399_THE_PIN_RESOLVES_QWEN0')
+
+    def test_399_THE_PIN_RESOLVES_QWEN38_FLASH_FROM_THE_FP8_ENGRAM_LOCK(tmp_path):
+        """435: the repinned lock's `tier-a` lines name the FP8-engram snapshot and
+        still carry `qwen38-flash`, so a brain env with no key resolves the same
+        engine through the lock fallback (427 (a))."""
+        lock = REPO / "deploy/models.lock"
+        rows = [ln.split("\t") for ln in lock.read_text().splitlines()
+                if ln and not ln.startswith("#") and ln.split("\t")[4] == "tier-a"]
+>       assert rows and {r[0].split("/snapshots/")[1].split("/")[0] for r in rows} == {
+            "7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd-fp8engram"}
+E       AssertionError: assert ([['/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0...25c2086fbec18327233a03a7b060fddabfd7915af4e6fdcec3187a2', '2097', 'req', 'tier-a', 'generation_config.json', ...], ...] and {'7c4f1bc1a2d...3f00251de8dd'} == {'7c4f1bc1a2d...dd-fp8engram'}
+E         
+E         Extra items in the left set:
+E         '7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd'
+E         Extra items in the right set:
+E         '7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd-fp8engram'
+E         Use -v to get more diff)
+
+tests/test_399_engine_pin.py:131: AssertionError
+______________ test_the_lock_in_this_tree_names_the_served_model _______________
+
+tmp_path = PosixPath('/tmp/pytest-of-ryan/pytest-2808/test_the_lock_in_this_tree_nam0')
+
+    def test_the_lock_in_this_tree_names_the_served_model(tmp_path):
+        """K.2's correction, asserted against the file itself."""
+        lock = lock_tier_a(REPO / MODELS_LOCK_REL)
+        assert lock["error"] is None
+        assert lock["repo"] == SERVED_REPO
+>       assert lock["snapshot"] == LOCK_SNAPSHOT
+E       AssertionError: assert '7c4f1bc1a2d6...23f00251de8dd' == '7c4f1bc1a2d6...8dd-fp8engram'
+E         
+E         - 7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd-fp8engram
+E         ?                                         ----------
+E         + 7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd
+
+tests/rules/test_brain_started_row.py:142: AssertionError
+_____________________ test_no_warning_row_when_they_agree ______________________
+
+    def test_no_warning_row_when_they_agree():
+        """The second half of "seen to fail": the check must also be seen to
+        PASS, or an assertion that never fires reads as a pass for ever."""
+        rows = _rows(REPO / MODELS_LOCK_REL, _engine())
+>       assert [row["event"] for row in rows] == [BRAIN_STARTED_EVENT]
+E       AssertionError: assert ['brain_start...ine_disagree'] == ['brain_started']
+E         
+E         Left contains one more item: 'models_lock_engine_disagree'
+E         Use -v to get more diff
+
+tests/rules/test_brain_started_row.py:456: AssertionError
+________________ test_record_start_lands_a_row_in_a_real_ledger ________________
+
+tmp_path = PosixPath('/tmp/pytest-of-ryan/pytest-2808/test_record_start_lands_a_row_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0xee5e078d1a90>
+
+    def test_record_start_lands_a_row_in_a_real_ledger(tmp_path, monkeypatch):
+        """`ledger.source` is CHECK-constrained, so an unknown value is an
+        IntegrityError at the insert. `gateway` is an existing value -- the one
+        `reseal_history` already uses for "this side of the process" -- and this
+        asserts the row survives the constraint and the FTS trigger over it,
+        rather than trusting that it would."""
+        import sqlite3
+    
+        import brain.app as app_module
+    
+        # start_rows binds its default probe at definition time. Replacing the
+        # module's engine_identity leaves that bound callable hitting the real API.
+        monkeypatch.setattr(app_module, "start_rows", partial(start_rows, probe=lambda _url: _engine()))
+        brain = _brain_with_store(tmp_path)
+        brain._record_start()
+        brain.store.close()
+    
+        con = sqlite3.connect(f"file:{tmp_path / 'throwaway.db'}?mode=ro", uri=True)
+        rows = con.execute(
+            "select source, json_extract(json,'$.event'), json_extract(json,'$.agrees') "
+            "from ledger where json_extract(json,'$.event') = ?",
+            (BRAIN_STARTED_EVENT,),
+        ).fetchall()
+>       assert rows == [("gateway", BRAIN_STARTED_EVENT, 1)]
+E       AssertionError: assert [('gateway', ..._started', 0)] == [('gateway', ..._started', 1)]
+E         
+E         At index 0 diff: ('gateway', 'brain_started', 0) != ('gateway', 'brain_started', 1)
+E         Use -v to get more diff
+
+tests/rules/test_brain_started_row.py:623: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  brain.app:app.py:4601 start: same repo 'local-inference-lab/Qwen3.8-Flash-Next-NVFP4', different snapshot: the lock has '7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd', the engine has '7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd-fp8engram' (from /v1/models root)
+tokenizers: 6 declared, 5 resolved, 1 skipped by name on this box (nvidia/Qwen3.8-Flash-Next-FP4-Local)
+=========================== short test summary info ============================
+FAILED tests/rules/test_435_the_fp8_engram_is_tier_a.py::test_435_the_lock_tier_a_lines_are_the_moved_snapshot_by_sha256_and_size
+FAILED tests/rules/test_435_the_fp8_engram_is_tier_a.py::test_435_the_old_snapshot_path_is_spelled_nowhere_outside_results_and_rules
+FAILED tests/test_399_engine_pin.py::test_399_THE_PIN_RESOLVES_QWEN38_FLASH_FROM_THE_FP8_ENGRAM_LOCK
+FAILED tests/rules/test_brain_started_row.py::test_the_lock_in_this_tree_names_the_served_model
+FAILED tests/rules/test_brain_started_row.py::test_no_warning_row_when_they_agree
+FAILED tests/rules/test_brain_started_row.py::test_record_start_lands_a_row_in_a_real_ledger
+6 failed, 90 passed in 2.84s

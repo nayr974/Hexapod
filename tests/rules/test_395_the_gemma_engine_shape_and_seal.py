@@ -93,7 +93,7 @@ def test_the_gemma_boot_is_read_off_its_lcm_line_and_its_snapshot():
 
 def test_the_qwen_boot_still_reads_its_attention_line_first():
     text = ("x model='/root/.cache/huggingface/hub/models--local-inference-lab--"
-            "Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1'\n"
+            "Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1-fp8engram'\n"
             "Setting attention block size to 1600 tokens\nkv lcm block sizes 16\n"
             "Application startup complete.\n")
     assert parse_boot(text)["block"] == 1600

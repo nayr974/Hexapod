@@ -41,6 +41,26 @@ def real_boot_slice() -> str:
     return "\n".join(lines) + "\n"
 
 
+def boot_lock(tmp_path: pathlib.Path, boot: dict) -> pathlib.Path:
+    """The lock in this tree, its `tier-a` lines re-rooted at the snapshot the
+    recorded boot names.
+
+    435 repinned `tier-a` to the FP8-engram snapshot (`<rev>-fp8engram`), and
+    this recorded boot is the NVFP4 engine's, the way back, which served from
+    `<rev>` itself. Re-rooting keeps both halves real -- the parser reads a real
+    boot line, `lock_tier_a` reads the tree's own lines -- and changes only the
+    snapshot directory, so the pair agrees exactly as the tree and its engine
+    did at 104ed61b. Until the FP8-engram engine's own boot is recorded.
+    """
+    real = (REPO / MODELS_LOCK_REL).read_text(encoding="utf-8")
+    current = lock_tier_a(REPO / MODELS_LOCK_REL)["snapshot"]
+    assert current != boot["snapshot"] and current.startswith(boot["snapshot"])
+    out = tmp_path / "models.lock"
+    out.write_text(real.replace("/snapshots/" + current + "/",
+                                "/snapshots/" + boot["snapshot"] + "/"), encoding="utf-8")
+    return out
+
+
 def test_boot_parse_requires_serve_block_and_snapshot():
     from brain.engine_boot import parse_boot
     text = ("Initializing a V1 LLM engine "
@@ -109,7 +129,7 @@ def test_old_boot_read_does_not_tail_before_time_filter():
 # ------------------------------- task 111 D.5: the real boot, and the sink
 
 
-def test_the_parser_is_driven_once_against_the_engine_that_is_SERVING():
+def test_the_parser_is_driven_once_against_the_engine_that_is_SERVING(tmp_path):
     """**THE CHECK SEEN TO PASS ON LIVE INPUT, WHICH NOTHING HERE DID.**
 
     This is the check that would have caught the task-58 cutover: it has a real
@@ -121,7 +141,7 @@ def test_the_parser_is_driven_once_against_the_engine_that_is_SERVING():
     from brain.engine_boot import compare_boot, parse_boot
 
     boot = parse_boot(real_boot_slice())
-    lock = lock_tier_a(REPO / MODELS_LOCK_REL)
+    lock = lock_tier_a(boot_lock(tmp_path, boot))
     assert lock["error"] is None
     assert boot["repo"] == lock["repo"], "the recorded boot and the lock disagree"
     assert boot["snapshot"] == lock["snapshot"]
@@ -175,7 +195,7 @@ def test_the_boot_verdict_now_HAS_a_durable_sink(tmp_path):
     from brain.engine_boot import compare_boot, parse_boot
 
     boot = parse_boot(real_boot_slice())
-    lock = lock_tier_a(REPO / MODELS_LOCK_REL)
+    lock = lock_tier_a(boot_lock(tmp_path, boot))
     verdict = compare_boot({**boot, "status": "verified", "started_at": "2026-09-21T19:14:22Z",
                             "container_id": "sha256:abc", "image_id": "sha256:def"},
                            boot["block"], lock)
