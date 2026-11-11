@@ -381,6 +381,12 @@ def note_curiosity(
         "run_id": None,
         "session_id": None,
         "last_seen": iso(now),
+        #: **439: A NOTE IS A TOUCH.** Minted or re-noted (`times` + 1), the
+        #: question was just thought about, so the decay pass's 3 h ephemeral
+        #: abandon counts from here (`curiosity.touched_at`). Without it every
+        #: row this writer made read its staleness off the decay pass's own
+        #: stamp and could never age out.
+        "last_touched_ts": now,
     }
     # `store.set` directly, not `mind.common.write_state`: the curiosity rows
     # are the memory tool's keys (`curiosity.<slug>`, `memory.py:147`) and are
@@ -414,7 +420,11 @@ def note_curiosity(
             "run_id": None,
             "session_id": None,
             "key": key,
-            **{k: v for k, v in payload.items() if k not in ("last_seen", "times", "first_seen")},
+            **{
+                k: v
+                for k, v in payload.items()
+                if k not in ("last_seen", "times", "first_seen", "last_touched_ts")
+            },
         },
         writer=WRITER,
     )

@@ -673,6 +673,21 @@ def _render(store: StoreLike, now: float) -> None:
 # ------------------------------------------------- the decay commit (moved)
 
 
+def touched_at(row: Mapping[str, Any]) -> float | None:
+    """When the row was last thought about: `last_touched_ts`, else its birth.
+
+    Brief 439. The birth is `first_seen` (the inner-life and memory-tool
+    writers) else `created_at` (`add`). `last_decay_ts` is NOT a touch: the
+    decay pass stamps it on every row every 300 s. None when the row carries
+    none of the three, so the caller can decline to age it.
+    """
+    for name in ("last_touched_ts", "first_seen", "created_at"):
+        value = epoch(row.get(name))
+        if value is not None:
+            return value
+    return None
+
+
 def decay_curiosities(store: StoreLike, now: float) -> dict[str, Any]:
     """`curiosity.py:35,41,538-591`: the decay commit and the three budgets.
 
@@ -718,20 +733,25 @@ def decay_curiosities(store: StoreLike, now: float) -> dict[str, Any]:
             continue
         open_before += 1
         kind_source[curiosity_kind(row)[1]] += 1
+        #: **439: STALENESS IS READ BEFORE THE PASS STAMPS ANYTHING**, and from
+        #: the last touch, else the row's birth -- never `last_decay_ts` (this
+        #: very pass advances it, so a row nobody touched read 0 s stale on
+        #: every pass and the 3 h / 30 d abandons could never fire) and never
+        #: `now`. A row with neither is not aged by these rules at all.
+        touched = touched_at(row)
+        stale = None if touched is None else now - touched
         #: BRIEF 367: the DECAYED number, never the habituated one.
         row["salience"] = round(decayed_salience(row, now), 6)
         row["last_decay_ts"] = now
         counts["decayed"] += 1
-        touched = as_float(row.get("last_touched_ts"), as_float(row.get("last_decay_ts"), now))
-        stale = now - touched
         expires = epoch(row.get("expires_at"))
         if expires is not None and now >= expires:
             archive(key, "expired")
             continue
-        if row.get("ephemeral") and stale >= EPHEMERAL_ABANDON_S:
+        if stale is not None and row.get("ephemeral") and stale >= EPHEMERAL_ABANDON_S:
             archive(key, "ephemeral untouched 3 h")
             continue
-        if not row.get("ephemeral") and stale >= DURABLE_ABANDON_S:
+        if stale is not None and not row.get("ephemeral") and stale >= DURABLE_ABANDON_S:
             archive(key, "durable untouched 30 d")
             continue
         _write_row(store, key, row)

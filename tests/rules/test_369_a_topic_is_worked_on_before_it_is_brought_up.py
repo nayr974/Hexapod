@@ -311,7 +311,16 @@ def test_THE_ATLAS_SOUND_IDEAS_JOIN_ONE_TOPIC_on_the_live_wordings(store):
     twenty IDEAs put NO work on the topic and raise nothing by themselves --
     the topic waits for a DETAIL or research. The same five rows arm (indices
     0, 6, 13, 14, 16); with every score on the subject, three of the later
-    "Atlas Sound, Octoberland" lines now join the `arrival` row instead."""
+    "Atlas Sound, Octoberland" lines now join the `arrival` row instead.
+
+    **MOVED BY BRIEF 439, AND SEEN.** `note_curiosity` now stamps
+    `last_touched_ts`, so a row it minted decays in the reader from its note
+    rather than reading undecayed until the first 300 s decay pass stamps it
+    (this test runs no pass). `topics.live` orders the pool by effective
+    salience and `match` keeps the first of equal scores, so a tied line now
+    joins the NEWER row: the same five rows arm at the same indices and all
+    fifteen still join and re-derive; they now spread 8/3/2/1/1 over the five
+    rows where they landed 12/3 on two. Only which row a tie joins moved."""
     outcomes = []
     for n, line in enumerate(ATLAS_IDEAS):
         counts = il.apply_effects(store, effects_of(line), now=NOW + n * 3600.0)
@@ -325,9 +334,9 @@ def test_THE_ATLAS_SOUND_IDEAS_JOIN_ONE_TOPIC_on_the_live_wordings(store):
     assert items_of(store) == []
     rows = {k: row_of(store, k) for k in curiosity_keys(store)}
     assert all(topics.work_count(r) == 0 for r in rows.values())
-    joined = {k.split("-")[0]: r.get(topics.JOINED_FIELD) for k, r in rows.items()
-              if r.get(topics.JOINED_FIELD)}
-    assert joined == {"curiosity.music": 12, "curiosity.arrival": 3}, joined
+    assert sorted(int(r.get(topics.JOINED_FIELD) or 0) for r in rows.values()) == [
+        1, 1, 2, 3, 8], rows
+    assert sum(int(r.get(topics.JOINED_FIELD) or 0) for r in rows.values()) == 15
     #: NO item where there were twenty: re-derivations are not work.
     agenda.collect(store, now=NOW + 21 * 3600.0, writers=loop_writers(), tz=TZ)
     assert items_of(store) == []
