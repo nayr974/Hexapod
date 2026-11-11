@@ -1226,6 +1226,14 @@ has BRAIN_VOICE_CLIP_DIR=/home/ryan/voice-clips; /health.gateway.clip_ring enabl
 a no-speech capture writes clip_path=None though its file is kept. 418 moves after 431 so the
 ring has a day of clips first; 427 also sets the exec bit on brain_env_set.py in git.
 Next: 426 -> 427 -> 429 -> 430 -> 431 -> 418 again.
+LANDED (2026-11-11 00:11Z) 426: e27d504c (tree d587d271; LIGHT), published 00:06:40Z 11-11; boot clean, seal
+unchanged. EngineReverify keys on the container's (Id, StartedAt): the first success after a Tier A
+connection failure, or a docker inspect at most every 60 s off the loop, re-runs _verify_engine_boot
+on a changed key (one row with trigger and started_at). /health.engine_verification.engine_started_at
+equals docker's StartedAt (22:27:33Z, 425's window); reverified 0; the next engine restart is the
+first live proof. Findings: nested health keys declared in HEALTH_ENGINE_VERIFICATION_ADDS (HEALTH_WRITES
+is top-level only); a 4xx/5xx neither arms nor clears the trigger.
+Next: 427 -> 429 -> 430 -> 431 -> 418 again.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1642,7 +1650,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 426 (engine_verification after a docker start; BUILDING) -> 427 (no bare engine name in the brain; the env example repinned) -> 429 (an inner-life row has its own source) -> 430 (the camera's duration is derived) -> 431 (the people roster takes the robot's day) -> 418 again (the R2T2 screen on a day of real clips, once the ring holds them) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 427 (no bare engine name in the brain; the env example repinned; BUILDING) -> 429 (an inner-life row has its own source) -> 430 (the camera's duration is derived) -> 431 (the people roster takes the robot's day) -> 418 again (the R2T2 screen on a day of real clips, once the ring holds them) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1663,9 +1671,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-1. 426 (BUILDING): /health.engine_verification re-verifies after an engine docker start,
-   not only at the brain's boot (424's finding: it described the previous start until a restart).
-13. 427, after 426 (small; brief written 2026-11-10 20:29Z): the brain's engine name has no bare fallback (brain/app.py:1506 falls
+1. 427 (BUILDING): the brain's engine name has no bare fallback (brain/app.py:1506 falls
    back to qwen38-flash when the pin is unset); deploy/brain.env.example repinned from gemma4-a4b
    to the live Qwen, its three citations of the old tools.md path repointed (401's finding), and
    test_395's assertion of that line retired (399's two findings).
