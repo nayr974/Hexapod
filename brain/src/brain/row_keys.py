@@ -277,6 +277,7 @@ __all__ = [
     "HEALTH_ENGINE_VERIFICATION_ADDS",
     "HEALTH_MIND_INNER_LIFE_ADDS",
     "HEALTH_CONTEXT_SEAL_KEYS",
+    "HEALTH_GATEWAY_CLIP_RING_KEYS",
     "HEALTH_ENGINE_KEYS",
     "LINTED",
     "DIARIZATION_EVENT",
@@ -486,6 +487,7 @@ __all__ = [
     "TURN_MARKS_EVENT",
     "TURN_MARKS_READS",
     "MARKS_CLIP_PATH",
+    "MARKS_TURN_STARTED_UTC",
     "MARKS_SECOND_PASS_BOUND",
     "MARKS_SECOND_PASS_CHARS",
     "MARKS_SECOND_PASS_CLIP_S",
@@ -2520,6 +2522,16 @@ HEALTH_MIND_INNER_LIFE_ADDS: frozenset[str] = frozenset({"rows_sourced"})
 #: `tests/rules/test_436_the_seal_never_skips_a_block.py` holds it equal.
 HEALTH_CONTEXT_SEAL_KEYS: frozenset[str] = frozenset({"elastic_trimmed", "elastic_span"})
 
+#: BRIEF 437 (2): the keys `/health.gateway.clip_ring` carries (428's block,
+#: plus `kept_no_speech` beside `writes`). Nested, so declared beside
+#: `HEALTH_WRITES` the way 426 declared `HEALTH_ENGINE_VERIFICATION_ADDS`;
+#: `tests/rules/test_437_a_clip_carries_its_turns_start.py` holds the block
+#: equal to it.
+HEALTH_GATEWAY_CLIP_RING_KEYS: frozenset[str] = frozenset({
+    "enabled", "dir", "max_n", "max_mb", "count", "bytes", "last_write",
+    "writes", "kept_no_speech", "failures", "removed",
+})
+
 HEALTH_WRITES: frozenset[str] = frozenset({
     #: TASK 252: the boot probes' re-attempt loop. Declared because
     #: `/health` is a SURFACE in this file and an undeclared top-level key
@@ -2968,6 +2980,11 @@ MARKS_SECOND_PASS_BOUND = "second_pass_bound"
 #: that failed open, or one not finished when the row was built (the write is
 #: off the turn's path, after the request).
 MARKS_CLIP_PATH = "clip_path"
+#: BRIEF 437: WHEN HIS TURN BEGAN, as the gateway saw it -- the arrival of the
+#: clip's first frame on the box's clock (`UtteranceBuffer.started_wall`), ISO
+#: UTC with milliseconds, the same instant the clip's file is named for.
+#: `None` when the second pass is off or the clip was empty.
+MARKS_TURN_STARTED_UTC = "turn_started_utc"
 
 # =====================================================================
 # `played_ms_pi` -- TASK 135 PART B: WHAT REACHED THE ROOM
@@ -3052,6 +3069,8 @@ TURN_MARKS_WRITES: frozenset[str] = frozenset({
     MARKS_SECOND_PASS_BOUND,
     #: Brief 428: the kept clip's file.
     MARKS_CLIP_PATH,
+    #: Brief 437: the clip's first frame, the turn's start.
+    MARKS_TURN_STARTED_UTC,
     #: TASK 135 PART B's `played_ms_pi` WAS DECLARED HERE AND IS GONE
     #: (2026-10-03). The row is written 1.5-2.0 s before the Pi's
     #: `speaker_report` lands, so the key was non-null on 0 of 12 rows and

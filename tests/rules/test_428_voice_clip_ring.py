@@ -177,11 +177,12 @@ def test_a_voice_clip_is_written_and_named_from_its_row(tmp_path):
     stamp, _, rest = path.name.partition("_")
     assert rest == f"{row['session_id']}.wav"
     assert _ring().CLIP_NAME_RE.match(path.name)
-    #: The turn started `second_pass_clip_s` before the clip was taken: the
-    #: stamp is the box's clock, read in this call, less the row's clip.
+    #: BRIEF 437: the stamp is the clip's first frame's arrival on the box's
+    #: clock (the frame is added inside this call), and the row carries the
+    #: same instant -- no longer the take time less the clip's length.
     started = _ring().parse_stamp(stamp)
-    clip_s = row["second_pass_clip_s"]
-    assert before - clip_s - 0.01 <= started <= after - clip_s + 0.01
+    assert before - 0.01 <= started <= after + 0.01
+    assert row["turn_started_utc"] == _ring().iso_utc(started)
     #: The same bytes, as 16 kHz mono 16-bit -- the second pass's own `_wav`.
     with wave.open(str(path), "rb") as w:
         assert (w.getframerate(), w.getnchannels(), w.getsampwidth()) == (16000, 1, 2)

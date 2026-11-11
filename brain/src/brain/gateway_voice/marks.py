@@ -78,6 +78,7 @@ from ..row_keys import (
     MARKS_STREAMING_CHARS,
     MARKS_STT_SOURCE,
     MARKS_TEXTS_DIFFER,
+    MARKS_TURN_STARTED_UTC,
     TURN_MARKS_EVENT,
 )
 
@@ -447,7 +448,9 @@ def build_turn_marks_row(
                      MARKS_SECOND_PASS_REASON, MARKS_SECOND_PASS_VAD_PEAK,
                      MARKS_SECOND_PASS_BOUND,
                      #: BRIEF 428: the kept clip's file, `None` when none.
-                     MARKS_CLIP_PATH)},
+                     MARKS_CLIP_PATH,
+                     #: BRIEF 437: the clip's first frame, his turn's start.
+                     MARKS_TURN_STARTED_UTC)},
         "marks_ms": {
             name: _ms(anchor, value) for name, value in present.items() if anchor is not None
         },

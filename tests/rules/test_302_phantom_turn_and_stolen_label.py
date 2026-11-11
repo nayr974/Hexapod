@@ -780,9 +780,11 @@ def test_the_clip_buffer_holds_no_measure_of_speech_at_all():
     measure is beside the audio, taken by the VAD, and never derived from
     the samples -- which is why `peak_prob` can be `None`.
     """
+    #: BRIEF 437 added `_walls`: each chunk's arrival on the box's clock,
+    #: the turn's start -- a time, still no measure of speech.
     assert sp.UtteranceBuffer.__slots__ == (
-        "_chunks", "_bytes", "_onset_marked", "lead_s", "truncated",
-        "_vad_frames", "peak_prob", "bound")
+        "_chunks", "_walls", "_bytes", "_onset_marked", "lead_s",
+        "truncated", "_vad_frames", "peak_prob", "bound")
     buf = sp.UtteranceBuffer()
     buf.add(b"\x00\x00" * sp.SAMPLE_RATE)
     #: A second of digital silence reads exactly as a second of his voice.

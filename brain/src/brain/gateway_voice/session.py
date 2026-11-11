@@ -82,6 +82,7 @@ from ..row_keys import (
     MARKS_STREAMING_CHARS,
     MARKS_STT_SOURCE,
     MARKS_TEXTS_DIFFER,
+    MARKS_TURN_STARTED_UTC,
     SPEAKING_REASON_CANCELLED,
     SPEAKING_REASON_CLOSED,
     SPEAKING_REASON_DRAINED,
@@ -388,6 +389,11 @@ ANCHOR_START_SLACK = 2
 #: once, which is a held list that cannot grow rather than a list that can.
 MAX_PENDING_ANCHORS = 32
 
+#: BRIEF 437: the longest a final that writes its row at once waits for its
+#: clip's write. A bound to keep a wedged disk from holding the row, not a
+#: latency budget: nothing is submitted from that branch.
+CLIP_WRITE_WAIT_S = 2.0
+
 
 class VoiceSession:
     """Everything one socket owns. One instance per connection."""
@@ -667,6 +673,8 @@ class VoiceSession:
         #: costs no memory and changes nothing.
         self._second_pass_audio = second_pass.UtteranceBuffer()
         self._stt_source: dict[str, Any] | None = None
+        #: BRIEF 437: the pending clip-ring write of the last capture.
+        self._clip_write: asyncio.Task | None = None
         #: **This REPLY has reached its terminal**, not this socket. Set by
         #: the two paths that end a driven reply (`_end_audio`'s `audio.end`
         #: and `_cancel_tts`'s `audio.cancelled`) and cleared by the next
@@ -3540,10 +3548,11 @@ class VoiceSession:
         peak_prob = self._second_pass_audio.peak_prob
         lead_s = self._second_pass_audio.lead_s
         clip_s = self._second_pass_audio.seconds
+        #: BRIEF 437: the arrival of the clip's first frame, read above the
+        #: take like `seconds` -- the clip ring's `<turn_started_utc>` and the
+        #: row's. 428's take-time-minus-length stamp is gone.
+        clip_started_wall = self._second_pass_audio.started_wall
         pcm = self._second_pass_audio.take()
-        #: BRIEF 428: the turn started `clip_s` before this take, on the
-        #: box's clock read here -- the clip ring's `<turn_started_utc>`.
-        clip_started_wall = time.time() - clip_s
         truncated = self._second_pass_audio.truncated
         self._second_pass_audio.truncated = False
         if not self.config.second_pass:
@@ -3598,9 +3607,12 @@ class VoiceSession:
             #: BRIEF 428: filled by the clip ring's write when it lands;
             #: `None` until then and whenever nothing is written.
             MARKS_CLIP_PATH: None,
+            #: BRIEF 437: when his turn began, the instant the clip is named.
+            MARKS_TURN_STARTED_UTC: clip_ring.iso_utc(clip_started_wall),
         }
         #: BRIEF 428: AFTER the request, and off the turn's path.
-        self._keep_clip(pcm, clip_started_wall, self._stt_source)
+        self._keep_clip(pcm, clip_started_wall, self._stt_source,
+                        no_speech=result.committed_nothing)
         if result.committed_nothing:
             # TASK 303: the capture ends here with one countable row and no
             # turn. `text` is the streaming final, which is empty -- that is
@@ -3614,8 +3626,8 @@ class VoiceSession:
                      result.second_pass_chars or 0, result.latency_ms or 0.0)
         return result.text
 
-    def _keep_clip(self, pcm: bytes, started_wall: float,
-                   block: dict[str, Any]) -> None:
+    def _keep_clip(self, pcm: bytes, started_wall: float | None,
+                   block: dict[str, Any], *, no_speech: bool = False) -> None:
         """BRIEF 428: the clip the second pass was sent, kept in the ring.
 
         Called once `transcribe` has returned, so the request has been sent
@@ -3624,9 +3636,16 @@ class VoiceSession:
         (this turn's `_stt_source`) when it lands, which is before the row is
         built on any turn that is answered. The knob off or a non-live session
         costs one comparison and spawns nothing. `ClipRing.keep` never raises.
+
+        BRIEF 437: the task is held in `_clip_write` so a final that writes its
+        row at once -- a no-speech capture, a rejected final, every final on a
+        `drive=0` socket -- waits for it first (`_await_clip_write`), and no
+        row says `None` beside a file that exists.
         """
+        self._clip_write = None
         cfg = self.config
-        if (not cfg.clip_dir or not pcm or not self.live_session_id
+        if (not cfg.clip_dir or not pcm or started_wall is None
+                or not self.live_session_id
                 or self.session_id != self.live_session_id):
             return
 
@@ -3635,11 +3654,24 @@ class VoiceSession:
                 clip_ring.CLIP_RING.keep, pcm, clip_dir=cfg.clip_dir,
                 session_id=self.session_id, source=clip_ring.SOURCE_VOICE,
                 live_session_id=self.live_session_id, started_wall=started_wall,
-                max_n=cfg.clip_max_n, max_mb=cfg.clip_max_mb)
+                max_n=cfg.clip_max_n, max_mb=cfg.clip_max_mb,
+                no_speech=no_speech)
             if path is not None:
                 block[MARKS_CLIP_PATH] = path
 
-        self._spawn(write(), "voice:clip-ring")
+        self._clip_write = self._spawn(write(), "voice:clip-ring")
+
+    async def _await_clip_write(self) -> None:
+        """BRIEF 437: this capture's clip write, landed, before its row.
+
+        Only on a final that submits nothing from this socket, so the turn's
+        reply waits on nothing; bounded so a wedged disk cannot hold the row.
+        """
+        task, self._clip_write = self._clip_write, None
+        if task is None or task.done():
+            return
+        with contextlib.suppress(Exception):
+            await asyncio.wait_for(asyncio.shield(task), CLIP_WRITE_WAIT_S)
 
     def _on_final(self, text: str, reason: str, rejected: bool) -> None:
         """The endpointer's single `emit_final`, once per turn."""
@@ -3769,6 +3801,9 @@ class VoiceSession:
                     reason=f"no alphanumeric character in the final ({reason})",
                     room=why.RoomSeen(),
                 )
+            #: BRIEF 437: the row is written here, at once, so the clip's
+            #: write lands first and the row names the file it kept.
+            await self._await_clip_write()
             self._finish_turn("final" if not rejected else "rejected")
             return
         await self.submit_turn(text, speaker=fields.get("speaker"),

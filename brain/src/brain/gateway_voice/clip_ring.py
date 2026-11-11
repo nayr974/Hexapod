@@ -25,6 +25,13 @@ on without waiting for it.
 
 FAILS OPEN. A full disk, an unwritable dir or any exception is ONE WARNING and
 `None`; the turn proceeds and its row's `clip_path` stays `None`.
+
+BRIEF 437. `<turn_started_utc>` is the arrival of the clip's first frame
+(`UtteranceBuffer.started_wall`), carried on the row as `turn_started_utc`;
+428's take-time-minus-length stamp is gone. Every clip kept is named on its
+row: a capture with no recognised speech, and every capture on a socket that
+does not submit, waits for its write before the row (`session._keep_clip`).
+`kept_no_speech` counts the kept clips of no-speech captures beside `writes`.
 """
 
 from __future__ import annotations
@@ -75,6 +82,15 @@ def clip_name(started_wall: float, session_id: str) -> str:
     return f"{stamp(started_wall)}_{_SAFE.sub('_', str(session_id)) or '_'}.wav"
 
 
+def iso_utc(epoch_s: float | None) -> str | None:
+    """BRIEF 437: the row's `turn_started_utc`, the same instant as the name;
+    `None` for no clip (an empty buffer has no first frame)."""
+    if epoch_s is None:
+        return None
+    t = _dt.datetime.fromtimestamp(float(epoch_s), _dt.UTC)
+    return t.isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
 def _iso_now() -> str:
     now = _dt.datetime.now(_dt.UTC)
     return now.isoformat(timespec="milliseconds").replace("+00:00", "Z")
@@ -116,6 +132,9 @@ class ClipRing:
         #: Clips written and writes that failed open, since this process began.
         self.writes = 0
         self.failures = 0
+        #: BRIEF 437: of `writes`, the clips of captures with no recognised
+        #: speech -- the case 418 most wants to hear.
+        self.kept_no_speech = 0
         #: The ring as the LAST write left it. `None` until a write: not
         #: measured, which is not the same fact as an empty ring.
         self.count: int | None = None
@@ -126,7 +145,8 @@ class ClipRing:
     def keep(self, pcm: bytes, *, clip_dir: str | None, session_id: str,
              source: str, live_session_id: str | None, started_wall: float,
              max_n: int = DEFAULT_MAX_N,
-             max_mb: float = DEFAULT_MAX_MB) -> str | None:
+             max_mb: float = DEFAULT_MAX_MB,
+             no_speech: bool = False) -> str | None:
         """Write one clip and bound the ring; the path, or `None`.
 
         Never raises. `None` is "not written": the knob off, not a voice clip
@@ -138,9 +158,12 @@ class ClipRing:
             return None
         try:
             with self._lock:
-                return self._keep(pcm, Path(clip_dir), session_id, started_wall,
+                path = self._keep(pcm, Path(clip_dir), session_id, started_wall,
                                   max(1, int(max_n)),
                                   max(0, int(float(max_mb) * BYTES_PER_MB)))
+                if path is not None and no_speech:
+                    self.kept_no_speech += 1
+                return path
         except Exception as exc:  # noqa: BLE001 - the clip never breaks a turn
             self.failures += 1
             log.warning("voice: the clip ring could not keep a clip in %s (%s: %s); "
@@ -180,6 +203,7 @@ class ClipRing:
             "bytes": self.bytes,
             "last_write": self.last_write,
             "writes": self.writes,
+            "kept_no_speech": self.kept_no_speech,
             "failures": self.failures,
             "removed": self.removed,
         }
@@ -187,4 +211,5 @@ class ClipRing:
 
 CLIP_RING = ClipRing()
 
-__all__ = ["CLIP_NAME_RE", "CLIP_RING", "ClipRing", "clip_name", "parse_stamp", "stamp"]
+__all__ = ["CLIP_NAME_RE", "CLIP_RING", "ClipRing", "clip_name", "iso_utc",
+           "parse_stamp", "stamp"]

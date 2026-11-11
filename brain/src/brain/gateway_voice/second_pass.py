@@ -212,11 +212,15 @@ class UtteranceBuffer:
     contract covers this too.
     """
 
-    __slots__ = ("_chunks", "_bytes", "_onset_marked", "lead_s", "truncated",
-                 "_vad_frames", "peak_prob", "bound")
+    __slots__ = ("_chunks", "_walls", "_bytes", "_onset_marked", "lead_s",
+                 "truncated", "_vad_frames", "peak_prob", "bound")
 
     def __init__(self) -> None:
         self._chunks: list[bytes] = []
+        #: BRIEF 437: each chunk's arrival on the box's clock (`time.time()`),
+        #: index for index with `_chunks`, so the clip's first frame carries
+        #: its own moment and the turn's start is read, not derived.
+        self._walls: list[float] = []
         self._bytes = 0
         #: TASK 303: HOW MANY VAD WINDOWS WERE SCORED over this clip, and the
         #: highest probability any of them returned. Results 302 section 4
@@ -248,10 +252,12 @@ class UtteranceBuffer:
         if not pcm:
             return
         self._chunks.append(pcm)
+        self._walls.append(time.time())
         self._bytes += len(pcm)
         while self._bytes > MAX_BUFFER_BYTES and self._chunks:
             self.truncated = True
             self._bytes -= len(self._chunks.pop(0))
+            self._walls.pop(0)
 
     def mark_onset(self, pre_roll_s: float = ONSET_PRE_ROLL_S) -> None:
         """TASK 297: this turn's speech begins about here; drop what is before.
@@ -286,6 +292,7 @@ class UtteranceBuffer:
             if len(head) <= n:
                 n -= len(head)
                 self._chunks.pop(0)
+                self._walls.pop(0)
             else:
                 self._chunks[0] = head[n:]
                 n = 0
@@ -350,7 +357,7 @@ class UtteranceBuffer:
         the same reason `truncated` is: it describes the clip being taken.
         """
         pcm = b"".join(self._chunks)
-        self._chunks, self._bytes = [], 0
+        self._chunks, self._walls, self._bytes = [], [], 0
         self._onset_marked = False
         self.lead_s = 0.0
         #: TASK 303: the speech measure and the bound are per CLIP, taken with
@@ -362,7 +369,7 @@ class UtteranceBuffer:
         return pcm
 
     def reset(self) -> None:
-        self._chunks, self._bytes = [], 0
+        self._chunks, self._walls, self._bytes = [], [], 0
         self._onset_marked = False
         self.lead_s = 0.0
         self.truncated = False
@@ -373,6 +380,16 @@ class UtteranceBuffer:
     @property
     def seconds(self) -> float:
         return self._bytes / _BYTES_PER_S
+
+    @property
+    def started_wall(self) -> float | None:
+        """BRIEF 437: when the clip's first frame arrived, `None` when empty.
+
+        The turn's start as the gateway saw it begin: the first frame that is
+        still in the clip after the onset trim and the bounds, read with
+        `seconds` above `take`. A chunk the trim split keeps its own arrival.
+        """
+        return self._walls[0] if self._walls else None
 
 
 @dataclass(frozen=True)
