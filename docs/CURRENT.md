@@ -1246,6 +1246,11 @@ Gemma-sized; gen-models-lock.py would replace the hand-pinned tier-a lines; inne
 PRIORITY; with 425's push_take ls_remote exit). Noted on 7.4, no brief: seen_live_on reaches back
 two visits. The stale 393 entry is out of the Order (393 landed 11-07, 790b7f02).
 Next: 432, then 418 again once the ring holds a day of clips.
+432 BUILT (f54dfe1c, 2026-11-11 02:11Z); its FULL receipt runs on gx10-1 (FULL only for a comment edit in
+tools/window_receipt.sh); pushes held until the window closes. RULED by message: inner_life sits at
+25 in PRIORITY, below presence (30), not the brief's 35 (a wake outranks the robot's own pass); the
+receipt restarts on the change. push_gate.sh's exit-blind listings queued as 433.
+Next: 432's receipt, then 418 again once the ring holds a day of clips, then 433.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1683,11 +1688,13 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-1. 432 (BUILDING): four small findings from the 425 to 431 landings (the history's block default a
+1. 432 (BUILT f54dfe1c; its FULL receipt runs on gx10-1, pushes held until the window closes): four small findings from the 425 to 431 landings (the history's block default a
    span, not a Gemma number; gen-models-lock.py keeps the hand-pinned tier-a lines; push_take's
    ls_remote honours git's exit; inner_life in PRIORITY).
 2. 418 again, once the ring holds a day of clips: the R2T2 screen on a day of real clips from 428's ring (0 files at
    23:42Z 11-10; it runs once the ring holds a day of his turns, read from /health.gateway.clip_ring).
+3. 433, after 418 (small, tools): push_gate.sh's takes_listing and land_holders ignore git's exit, so an
+   unreachable origin reads as "no holders" (432's finding, outside its (3)); brief to be written.
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
 3. if Ryan says the opening word's shade reads wrong, the name opening the conversation
