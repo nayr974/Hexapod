@@ -1758,7 +1758,7 @@ function transcript(log, opts) {
       // beside it is read as him on a channel, not as the robot. The names are
       // `turns.source`'s own values, so this list is the CHECK's robot slice
       // and a new one appears as itself rather than as "you".
-      const ROBOT_SOURCES = ["social", "presence", "iv_proposal", "iv_proposal_deliver"];
+      const ROBOT_SOURCES = ["social", "presence", "iv_proposal", "iv_proposal_deliver", "inner_life"];
       let who = row.role === "user"
         ? (ROBOT_SOURCES.includes(row.source)
             ? "reachy · " + row.source

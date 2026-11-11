@@ -551,9 +551,8 @@ def iv_wake_turn(store, engine, *, trigger_kind: str = il_mod.TRIGGER_ENDED) -> 
     `InnerLife.turn` is the production builder and `reachy-iv` is its session
     (`deliver.PROPOSER_SESSION`). The row is persisted by the same
     `_persist_user_turn` every other row here uses, so its `source` is
-    `engine._turn_source`'s answer -- NULL, because `inner_life` is in
-    `PRIORITY` and deliberately NOT in `ROBOT_TURN_SOURCES` (a fifth internal
-    path reads NULL rather than joining a bucket, `turn/states.py`).
+    `engine._turn_source`'s answer -- `inner_life` since BRIEF 429 (NULL
+    before it, the fifth internal path unnamed).
     """
     from brain.mind_loop.loop import MindConfig, MindLoop
 
@@ -585,9 +584,10 @@ def test_THE_INNER_LIFES_OWN_WAKE_TURN_IS_SOURCE_NULL_IN_ANOTHER_SESSION(
             if int(r["id"]) == row_id]
     assert row["session_id"] == "reachy-iv" != SESSION
     assert row["role"] == TURN_ROLE_HIS
-    assert row["source"] is None, (
-        "if this is ever labelled, the session filter stops being the only "
-        "thing that can refuse it")
+    #: BRIEF 429 LABELLED IT. The session filter stays: NULL rows written
+    #: before 429 are not relabelled, so the source alone still cannot refuse
+    #: every one of them.
+    assert row["source"] == "inner_life", row
 
 
 def test_THE_FACULTYS_OWN_WAKE_TURN_DOES_NOT_FEED_IT_AN_EDGE(store, engine):
@@ -637,7 +637,9 @@ def test_THE_SOURCE_FILTER_ALONE_ALREADY_REFUSES_THE_WAKE_TURN(store, engine):
     age_row(store, his, 600.0)
     row_id = iv_wake_turn(store, engine)
     row, = [r for r in rows_of(store, session=None) if int(r["id"]) == row_id]
-    assert row["source"] is None
+    #: BRIEF 429: `inner_life` now, and still not one of his sources.
+    assert row["source"] == "inner_life"
+    assert row["source"] not in HIS_TURN_SOURCES
 
     #: The predicate itself, against the store's own SQL, so the claim is not
     #: a property of this reader's phrasing.

@@ -159,6 +159,10 @@ ROBOT_GROUNDING: dict[str, tuple[str, str | None]] = {
                     "(formed an impulse from what you noticed)"),
     "iv_proposal_deliver": ("you (voiced an impulse that was waiting)",
                             "(an impulse was waiting and you took it)"),
+    #: BRIEF 429: the inner life's pass. Its rows live on `reachy-iv`, so the
+    #: grounding block (the person's session) rarely meets one; the key is here
+    #: so no robot source falls through to "Ryan".
+    "inner_life": ("you (thought to yourself)", "(a thought to yourself)"),
 }
 
 PROPOSER_SESSION = "reachy-iv"

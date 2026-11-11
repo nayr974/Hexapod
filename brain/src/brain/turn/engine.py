@@ -574,6 +574,10 @@ class RunEngine:
         self.merge_window_s = merge_window_s
         self.merge_max_chars = merge_max_chars
         self.writer = writer
+        #: BRIEF 429: `role='user'` rows written per robot `turns.source`, this
+        #: process (`_persist_user_turn`, counted after the append). Read by
+        #: `/health.mind.inner_life.rows_sourced`.
+        self.rows_sourced: dict[str, int] = {}
         #: Task 10 Part D, `turn.decode_pacing`. Default `off`, and `off` is
         #: the continuous path this module has always taken, unchanged.
         self.pacing = pacing or PacingConfig()
@@ -5516,6 +5520,7 @@ class RunEngine:
         would be unreadable by the only turn allowed to read it.
         """
         seq = run.user_seq or self._next_turn_seq(run.session_id)
+        source = _turn_source(run.turn)
         row_id = self.store.append(
             "turns",
             {
@@ -5534,11 +5539,13 @@ class RunEngine:
                 #: `mind_loop/deliver.py`'s grounding block both label a `role='user'`
                 #: row as RYAN by default, and without this they would put the
                 #: robot's own directive in his mouth.
-                "source": _turn_source(run.turn),
+                "source": source,
                 "run_id": run.run_id,
             },
             writer=self.writer,
         )
+        if source in ROBOT_TURN_SOURCES.values():
+            self.rows_sourced[source] = self.rows_sourced.get(source, 0) + 1
         self._record_turn_admitted(run, seq, row_id)
         return seq, row_id
 

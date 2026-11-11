@@ -275,6 +275,7 @@ __all__ = [
     "HEALTH_VOICE",
     "HEALTH_WRITES",
     "HEALTH_ENGINE_VERIFICATION_ADDS",
+    "HEALTH_MIND_INNER_LIFE_ADDS",
     "HEALTH_ENGINE_KEYS",
     "LINTED",
     "DIARIZATION_EVENT",
@@ -2502,6 +2503,13 @@ HEALTH_ENGINE_VERIFICATION_ADDS: frozenset[str] = frozenset({
 HEALTH_ENGINE_KEYS: frozenset[str] = frozenset({
     "boot_tracebacks", "boot_tracebacks_read", "container_source",
 })
+
+#: BRIEF 429 (5): the key `/health.mind.inner_life` gains -- rows written with
+#: `turns.source='inner_life'` since boot. Nested, so declared beside
+#: `HEALTH_WRITES` the way 426 declared `HEALTH_ENGINE_VERIFICATION_ADDS`;
+#: `tests/rules/test_429_an_inner_life_row_has_its_own_source.py` holds the
+#: block equal to it.
+HEALTH_MIND_INNER_LIFE_ADDS: frozenset[str] = frozenset({"rows_sourced"})
 
 HEALTH_WRITES: frozenset[str] = frozenset({
     #: TASK 252: the boot probes' re-attempt loop. Declared because

@@ -575,17 +575,19 @@ def _turns_source_check_values(store) -> set[str]:
 
 
 def test_mining_keeps_voice_and_web_and_drops_every_other_source(store):
-    """TASK 185 STEP 2. Eight states, a closed enumeration, an exact keep set.
+    """TASK 185 STEP 2. Nine states (brief 429), a closed enumeration, an exact keep set.
 
     `docs/rules/mind-inner-voice.md:75` ("role user, via voice/web") is the
     design; `row_keys.HIS_TURN_SOURCES` is its one spelling.
     """
     allowed = _turns_source_check_values(store)
     assert allowed == {"voice", "web", "overheard", "social",
-                       "presence", "iv_proposal", "iv_proposal_deliver"}, allowed
-    # SEVEN VALUES, EIGHT STATES: NULL is legal and is its own case (task 163).
+                       "presence", "iv_proposal", "iv_proposal_deliver",
+                       "inner_life"}, allowed
+    # EIGHT VALUES, NINE STATES: NULL is legal and is its own case (task 163);
+    # brief 429's migration 0023 appended `inner_life`.
     states = sorted(allowed) + [None]
-    assert len(states) == 8
+    assert len(states) == 9
 
     residents.mine_utterances(store, NOW)  # first sight: the cursor, no items
     written = {}
@@ -594,20 +596,20 @@ def test_mining_keeps_voice_and_web_and_drops_every_other_source(store):
         text = f"a synthesised line written on the {label} path"
         written[text] = source
         add_turn(store, text, source=source)
-    assert len(written) == 8, "the population is eight distinct rows, not zero"
+    assert len(written) == 9, "the population is nine distinct rows, not zero"
 
     got = residents.mine_utterances(store, NOW)
     kept = {i["text"] for i in got["items"]}
 
     expected = {t for t, src in written.items() if src in HIS_TURN_SOURCES}
-    assert len(expected) == 2, "the denominator: two of the eight could be kept"
+    assert len(expected) == 2, "the denominator: two of the nine could be kept"
     assert kept == expected, (
         f"kept {sorted(kept)}; expected exactly the voice and web rows"
     )
     assert {written[t] for t in kept} == set(HIS_TURN_SOURCES)
     assert got["mined"] == 2
     # and the drop side, as a count with its denominator rather than a shape
-    assert len(written) - len(kept) == 6
+    assert len(written) - len(kept) == 7
 
 
 def test_mining_drops_overheard_because_it_is_another_human(store):

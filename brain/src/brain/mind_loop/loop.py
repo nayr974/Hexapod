@@ -1858,7 +1858,11 @@ class MindLoop:
                            #: BRIEF 413: arrivals suppressed and unborne,
                            #: topics held back, the last arrival verdict.
                            #: NESTED: no `HEALTH_WRITES` entry.
-                           **self._arrival_health()},
+                           **self._arrival_health(),
+                           #: BRIEF 429 (5): rows written with
+                           #: `source='inner_life'` since boot. NESTED:
+                           #: declared as `HEALTH_MIND_INNER_LIFE_ADDS`.
+                           **self._rows_sourced_health()},
             "counters": self.counters.as_dict(),
             "last_error": self.last_error,
         })
@@ -1947,6 +1951,11 @@ class MindLoop:
         from .inner_life import arrival_health
 
         return arrival_health(self)
+
+    def _rows_sourced_health(self) -> dict[str, int]:
+        from .inner_life import rows_sourced_health
+
+        return rows_sourced_health(self)
 
     def _trigger_health(self) -> dict[str, int]:
         from .inner_life import trigger_health

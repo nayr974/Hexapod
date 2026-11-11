@@ -39,6 +39,7 @@ import sqlite3
 import pytest
 from brain.context import history as history_mod
 from brain.mind_loop import deliver as deliver_mod
+from brain.mind_loop import inner_life as il_mod
 from brain.mind_loop import presence as presence_mod
 from brain.social import submit as submit_mod
 from brain.store import Store
@@ -49,6 +50,8 @@ REPO = pathlib.Path(__file__).resolve().parents[2]
 SCHEMA = REPO / "brain" / "src" / "brain" / "store" / "schema.sql"
 MIGRATION_0021 = (REPO / "brain" / "src" / "brain" / "store" / "migrations"
                   / "0021_turns_source_internal_paths.sql")
+MIGRATION_0023 = (REPO / "brain" / "src" / "brain" / "store" / "migrations"
+                  / "0023_turns_source_inner_life.sql")
 CONSOLE = REPO / "console" / "index.html"
 
 #: The four production builders, each called for real. A hand-built `Turn` would
@@ -66,6 +69,11 @@ def _builders(store: object) -> dict[str, object]:
         directive = None
         row_id = 7
 
+    from brain.mind_loop.loop import MindConfig, MindLoop
+
+    loop = MindLoop(store=store, gateway=None, engine=None,
+                    config=MindConfig(enabled=True, inner_life=True),
+                    clock=lambda: 0.0)
     return {
         "social": submit_mod.remark_turn(),
         "presence": presence_mod.turn_for(_Wake(), session_id="reachy"),
@@ -74,6 +82,9 @@ def _builders(store: object) -> dict[str, object]:
         "iv_proposal_deliver": deliver_mod.deliver_turn(
             {"block": "an impulse", "directive": "say it plainly", "run": "r1"},
             session_id="reachy"),
+        #: BRIEF 429: the fifth internal path, the inner life's pass.
+        "inner_life": il_mod.InnerLife(loop).turn(il_mod.Trigger(
+            il_mod.TRIGGER_ENDED, "the conversation ended", "think about it")),
     }
 
 
@@ -99,6 +110,7 @@ def test_EVERY_PRODUCTION_ROBOT_BUILDER_GETS_ITS_OWN_SOURCE(builders) -> None:
         "presence": "presence",
         "iv_proposal": "iv_proposal",
         "iv_proposal_deliver": "iv_proposal_deliver",
+        "inner_life": "inner_life",
     }, got
 
 
@@ -110,7 +122,7 @@ def test_THE_FOUR_SOURCES_ARE_DISTINCT(builders) -> None:
     stayed green, so the distinctness is asserted on its own.
     """
     got = [engine_mod._turn_source(t) for t in builders.values()]
-    assert len(set(got)) == 4, got
+    assert len(set(got)) == 5, got
     assert None not in got
 
 
@@ -125,8 +137,11 @@ def test_THE_MAPPING_IS_INJECTIVE_so_a_FUTURE_MERGE_GOES_RED() -> None:
 def test_EVERY_TRIGGER_IN_THE_TABLE_IS_A_REAL_ADMISSION_TRIGGER() -> None:
     """`PRIORITY` is the one list of triggers, so a typo in the table cannot
     hide: it would be a key the admission table has never heard of."""
+    #: BRIEF 429: `inner_life` is the one trigger admitted at the default
+    #: priority (`priority_of`); adding it to `PRIORITY` would force a side in
+    #: `test_rest_asleep.py`'s wake/robot partition, which 429 does not decide.
     for trigger in states.ROBOT_TURN_SOURCES:
-        assert trigger in states.PRIORITY, trigger
+        assert trigger in states.PRIORITY or trigger == states.INNER_LIFE_TRIGGER, trigger
 
 
 def test_A_PERSONS_TURN_IS_UNCHANGED_AND_AN_UNKNOWN_CHANNEL_IS_STILL_NULL() -> None:
@@ -261,6 +276,7 @@ def test_PRESENCE_KEEPS_ITS_TEXT_AND_THE_OTHER_TWO_DO_NOT() -> None:
     assert history_mod.ROBOT_ROW_MARKERS["social"] is not None
     assert history_mod.ROBOT_ROW_MARKERS["iv_proposal"] is not None
     assert history_mod.ROBOT_ROW_MARKERS["iv_proposal_deliver"] is not None
+    assert history_mod.ROBOT_ROW_MARKERS["inner_life"] == "[thought to itself]"
     assert deliver_mod.ROBOT_GROUNDING["presence"][1] is None
 
 
@@ -313,16 +329,21 @@ def _check_order(text: str) -> list[str]:
             if piece.strip()]
 
 
-def test_THE_SCHEMA_AND_THE_MIGRATION_DECLARE_THE_SAME_SEVEN_VALUES() -> None:
+def test_THE_SCHEMA_AND_THE_MIGRATION_DECLARE_THE_SAME_EIGHT_VALUES() -> None:
     """Seven VALUES, eight states: NULL is admitted by `source IS NULL OR ...`
     and is not a member of the tuple. This file's own migration said "seven
     states" twice before it was corrected, and the brief's first count said six.
     """
-    wanted = {"voice", "web", "overheard", "social",
-              "presence", "iv_proposal", "iv_proposal_deliver"}
+    seven = {"voice", "web", "overheard", "social",
+             "presence", "iv_proposal", "iv_proposal_deliver"}
+    #: BRIEF 429: 0023 appends `inner_life`; 0021 stays the seven it shipped.
+    wanted = seven | {"inner_life"}
     assert _check_values(SCHEMA.read_text("utf-8")) == wanted
-    assert _check_values(MIGRATION_0021.read_text("utf-8")) == wanted
-    assert len(wanted) == 7
+    assert _check_values(MIGRATION_0023.read_text("utf-8")) == wanted
+    assert _check_order(MIGRATION_0023.read_text("utf-8")) == _check_order(
+        SCHEMA.read_text("utf-8"))
+    assert _check_values(MIGRATION_0021.read_text("utf-8")) == seven
+    assert len(wanted) == 8
     #: Every robot source the classifier can emit is in the domain, or the
     #: first such turn on the live robot is an IntegrityError.
     assert set(states.ROBOT_TURN_SOURCES.values()) <= wanted
@@ -404,7 +425,7 @@ def test_THE_REBUILD_KEEPS_EVERY_COLUMNS_VALUE(tmp_path) -> None:
     before = store.query("turns", where={"session_id": "reachy"}, order="id")[0]
 
     conn = sqlite3.connect(path)
-    conn.executescript(MIGRATION_0021.read_text("utf-8"))
+    conn.executescript(MIGRATION_0023.read_text("utf-8"))
     conn.close()
 
     after = Store.open(path).query("turns", where={"session_id": "reachy"}, order="id")[0]

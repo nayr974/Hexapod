@@ -126,22 +126,29 @@ IV_PROPOSAL_DELIVER_TRIGGER = "iv_proposal_deliver"
 #: INJECTIVE, so a future merge of two paths into one name goes red rather than
 #: making "which of the two spoke" unanswerable.
 #:
-#: A FIFTH internal path is absent from this table, so it reads NULL and is
-#: visible as an unlabelled row -- never folded into one of these.
-#: `inner_voice` (40) and `ritual` (20) are in `PRIORITY` and build NO turn (no
-#: `trigger=` site in the tree names either), so they are deliberately absent.
+#: An internal path absent from this table reads NULL and is visible as an
+#: unlabelled row -- never folded into one of these. `inner_voice` (40) and
+#: `ritual` (20) are in `PRIORITY` and build NO turn (no `trigger=` site in the
+#: tree names either), so they are deliberately absent.
+#:
+#: BRIEF 398: the inner life's pass trigger (`mind_loop/inner_life.SOURCE`),
+#: spelled here for the reason the block above gives and held equal by
+#: `test_398_an_inner_directive_is_never_spoken.py`. Its row's text is the
+#: pass's directive.
+INNER_LIFE_TRIGGER = "inner_life"
+
+#: BRIEF 429: the inner life's pass is the FIFTH path and is named here, with
+#: the value `'inner_life'` (migration 0023 widens the CHECK). Until 429 its
+#: row was NULL and the history renderer put the robot's own directive under
+#: `user:` on `reachy-iv`. It is not in `PRIORITY` (admitted at
+#: `DEFAULT_PRIORITY`, unchanged). The NULL rows written before 429 stay NULL.
 ROBOT_TURN_SOURCES = {
     SOCIAL_TRIGGER: SOCIAL_SOURCE,
     PRESENCE_TRIGGER: "presence",
     IV_PROPOSAL_TRIGGER: "iv_proposal",
     IV_PROPOSAL_DELIVER_TRIGGER: "iv_proposal_deliver",
+    INNER_LIFE_TRIGGER: "inner_life",
 }
-
-#: BRIEF 398: the inner life's pass trigger (`mind_loop/inner_life.SOURCE`),
-#: spelled here for the reason the block above gives and held equal by
-#: `test_398_an_inner_directive_is_never_spoken.py`. It writes a NULL-source
-#: row (the fifth internal path above) whose text is the pass's directive.
-INNER_LIFE_TRIGGER = "inner_life"
 
 #: **BRIEF 398: A TURN WHOSE TEXT IS THE BRAIN'S OWN NOTE, NOT A LINE OF THE
 #: CONVERSATION.** The four robot paths and the inner life's pass. Their text
@@ -150,7 +157,8 @@ INNER_LIFE_TRIGGER = "inner_life"
 #: `RunEngine._messages_for` renders it in the SYSTEM position, in the
 #: `system_context` section, and the user line of such a request is empty --
 #: the model is never handed it as something it may answer or quote.
-NOTE_TRIGGERS: tuple[str, ...] = (*ROBOT_TURN_SOURCES, INNER_LIFE_TRIGGER)
+#: BRIEF 429: `INNER_LIFE_TRIGGER` is now a key of `ROBOT_TURN_SOURCES`.
+NOTE_TRIGGERS: tuple[str, ...] = tuple(ROBOT_TURN_SOURCES)
 
 #: BRIEF 398: the robot-own turns whose reply is SPOKEN on the person's
 #: session, and therefore the ones the deliverer reads before the speaker

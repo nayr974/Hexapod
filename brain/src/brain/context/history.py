@@ -257,6 +257,9 @@ ROBOT_ROW_MARKERS: dict[str, str | None] = {
     "presence": None,
     "iv_proposal": "[noticed something and formed an impulse]",
     "iv_proposal_deliver": "[had an impulse waiting and voiced it]",
+    #: BRIEF 429: the inner life's pass on `reachy-iv`. Its text is the pass's
+    #: directive, which rendered as a `user:` line until the row had a source.
+    "inner_life": "[thought to itself]",
 }
 #: THE MARKER IS SHORT ON PURPOSE. The submitter's directive is about 200
 #: characters and would sit in the history of every remark for the rest of the

@@ -60,9 +60,13 @@ CREATE TABLE IF NOT EXISTS turns (
     -- fifth internal path appears as a new NULL rather than hiding in one of
     -- these. The 442 historical NULLs stay NULL: the trigger is not on the row,
     -- so relabelling them would be a guess.
+    -- Migration 0023 (brief 429): `inner_life`, the inner life's pass on
+    -- `reachy-iv` -- the fifth path, NULL until then. Its old NULL rows stay
+    -- NULL for the same reason: a guess is not a label.
     source        TEXT CHECK (source IS NULL OR source IN
                       ('voice', 'web', 'overheard', 'social',
-                       'presence', 'iv_proposal', 'iv_proposal_deliver')),
+                       'presence', 'iv_proposal', 'iv_proposal_deliver',
+                       'inner_life')),
     run_id        TEXT,
     -- Migration 0009: what happened to this turn's audio, from what the voice
     -- gateway itself knows at `audio.end` / `audio.cancelled`. NULL on every

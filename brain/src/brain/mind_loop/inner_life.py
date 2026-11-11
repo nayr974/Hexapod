@@ -53,6 +53,7 @@ from mind.seen_activity import LEDGER_SOURCE as ACTIVITY_SOURCE
 from mind.seen_activity import is_refused as is_refused_activity
 
 from ..context.blocks import HAPPENING_MAX_AGE_S, SEV_STRONG
+from ..turn.states import INNER_LIFE_TRIGGER, ROBOT_TURN_SOURCES
 from . import deliver, route_effects
 
 log = logging.getLogger("brain.mind_loop.inner_life")
@@ -114,6 +115,10 @@ SOURCE = "inner_life"
 #: them -- imported, never typed here, because that module is where the
 #: nightly pass's firewall reads them (`REFLECTIVE_SOURCES`).
 MOMENT_SOURCES = (SOURCE, f"{SOURCE}_reflect", f"{SOURCE}_remember", f"{SOURCE}_goal")
+#: BRIEF 429: the `turns.source` the pass's row is written with -- the engine's
+#: `_turn_source` reads it from `turn.states.ROBOT_TURN_SOURCES`, so it is
+#: taken from there and never typed again here.
+INNER_LIFE_ROW_SOURCE = ROBOT_TURN_SOURCES[INNER_LIFE_TRIGGER]
 
 TRIGGER_ENDED = "conversation_ended"
 TRIGGER_BRIEFING = "briefing"
@@ -2563,6 +2568,17 @@ def arrival_health(mind: Any) -> dict[str, Any]:
                              if isinstance(last, dict) else None)}
 
 
+def rows_sourced_health(mind: Any) -> dict[str, int]:
+    """BRIEF 429: `/health.mind.inner_life.rows_sourced` -- the pass's
+    `role='user'` rows written with `source='inner_life'` since boot, off the
+    running engine's counter (`RunEngine.rows_sourced`). 0 with no engine."""
+    try:
+        counts = dict(getattr(getattr(mind, "engine", None), "rows_sourced", None) or {})
+    except Exception:  # noqa: BLE001 - health never raises
+        counts = {}
+    return {"rows_sourced": int(counts.get(INNER_LIFE_ROW_SOURCE, 0) or 0)}
+
+
 def trigger_health(mind: Any) -> dict[str, int]:
     """`/health.mind.inner_life.triggers`: passes taken by trigger, this
     process. Every fireable trigger is a key (brief 352 added `arrival`)."""
@@ -3869,6 +3885,7 @@ __all__ = [
     "TRIGGER_ARRIVAL",
     "arrival_who",
     "trigger_health",
+    "rows_sourced_health",
     "scene_health",
     "arrival_health",
     "arrival_identity",

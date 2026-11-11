@@ -623,11 +623,12 @@ TURN_ROLES = ("user", "assistant", "system")
 #: Clause 5 asks about HIS turns. Derived from the tuple above, never retyped.
 RYAN_ROLE = TURN_ROLES[0]
 
-#: `brain/src/brain/store/schema.sql:63-65`, the `turns.source` CHECK, verbatim
+#: `brain/src/brain/store/schema.sql:66-69`, the `turns.source` CHECK, verbatim
 #: and IN THE CHECK'S OWN ORDER, because the buckets below are SLICES of it:
 #:     source        TEXT CHECK (source IS NULL OR source IN
 #:                       ('voice', 'web', 'overheard', 'social',
-#:                        'presence', 'iv_proposal', 'iv_proposal_deliver')),
+#:                        'presence', 'iv_proposal', 'iv_proposal_deliver',
+#:                        'inner_life')),
 #: **THIS QUOTE HAS NOW GONE STALE TWICE, AND IT IS THE CITATION THE WHOLE
 #: DESIGN RESTS ON.** It said three values until 2026-10-13, because `social`
 #: arrived in migration 0020 (task 137 E2) and the comment was never swept; it
@@ -639,10 +640,10 @@ RYAN_ROLE = TURN_ROLES[0]
 #: file. The line numbers moved too (55-56 -> 63-65) and were re-read here, not
 #: adjusted by arithmetic.
 #: NULL is a further legal state (`source IS NULL OR ...`) and is deliberately
-#: NOT a member of this tuple; see `TURN_SOURCE_UNLABELLED`. Seven values,
-#: EIGHT states.
+#: NOT a member of this tuple; see `TURN_SOURCE_UNLABELLED`. Eight values
+#: (brief 429's migration 0023 appended `inner_life`), NINE states.
 TURN_SOURCES = ("voice", "web", "overheard", "social",
-                "presence", "iv_proposal", "iv_proposal_deliver")
+                "presence", "iv_proposal", "iv_proposal_deliver", "inner_life")
 
 #: THE THREE BUCKETS, SLICED OUT OF THE CHECK ABOVE AND NEVER RETYPED -- the
 #: same convention as `RYAN_ROLE`. "A name two components both spell will be
@@ -672,7 +673,9 @@ OVERHEARD_SOURCES = TURN_SOURCES[2:3]
 #: `test_the_turns_source_domain_is_classified_into_exactly_three_buckets` reds
 #: naming them), which is exactly what happened: that test went red in gx10-2's
 #: 163 receipt and handed over the decision, as its docstring says it exists to.
-ROBOT_SOURCES = TURN_SOURCES[3:7]
+#: BRIEF 429 widened it to `[3:8]`: `inner_life`, the inner life's pass, is
+#: the robot's own turn.
+ROBOT_SOURCES = TURN_SOURCES[3:8]
 
 #: THE NAME FOR THE FOURTH STATE THE COLUMN ADMITS, so that the census line is
 #: NAMED rather than blank. It is not folded into any bucket and not rendered

@@ -2108,8 +2108,10 @@ def test_the_turns_source_domain_is_classified_into_exactly_three_buckets():
     #: test did its job -- it went red in gx10-2's 163 receipt with the message
     #: below and handed over the bucket decision rather than letting clause 5
     #: silently treat three of the robot's own paths as not-his.
-    assert len(domain) == 7, (
-        f"turns.source now admits {len(domain)} values, not 7: {domain}. PICK A "
+    #: BRIEF 429 WIDENED IT TO 8: `inner_life` (migration 0023), the inner
+    #: life's pass, bucketed as the robot's own.
+    assert len(domain) == 8, (
+        f"turns.source now admits {len(domain)} values, not 8: {domain}. PICK A "
         "BUCKET for each new one in tools/quiet_gate.py -- RYAN_SOURCES, "
         "ROBOT_SOURCES or OVERHEARD_SOURCES -- then widen this literal. "
         "A brief that widens the CHECK owns that decision, as 163 did.")
@@ -2129,7 +2131,8 @@ def test_the_turns_source_domain_is_classified_into_exactly_three_buckets():
     #: the middle would silently re-bucket every value after it while the size
     #: and membership assertions above all still passed.
     assert domain == ("voice", "web", "overheard", "social",
-                      "presence", "iv_proposal", "iv_proposal_deliver"), (
+                      "presence", "iv_proposal", "iv_proposal_deliver",
+                      "inner_life"), (
         f"the CHECK's values have been REORDERED to {domain}. "
         f"tools/quiet_gate.py slices its buckets positionally "
         f"(RYAN_SOURCES = TURN_SOURCES[0:2] and so on), so a reorder "
@@ -2142,11 +2145,11 @@ def test_the_turns_source_domain_is_classified_into_exactly_three_buckets():
         #: robot's and none of them is his -- so none of them may move his
         #: quiet timer, which is what this bucket decides.
         "the robot's own": ("social", "presence", "iv_proposal",
-                            "iv_proposal_deliver"),
+                            "iv_proposal_deliver", "inner_life"),
         "another human who is not Ryan": ("overheard",),
     }, buckets
     # EXACTLY ONE bucket each, and the count CLOSES against the domain's size.
-    assert len(classified) == len(set(classified)) == len(domain) == 7, classified
+    assert len(classified) == len(set(classified)) == len(domain) == 8, classified
     assert sorted(classified) == sorted(domain), (classified, domain)
     # NULL IS THE FOURTH STATE THE CHECK ADMITS and is in NO bucket by design:
     # `source IS NULL OR source IN (...)`. Brief 163 owns what those rows are;
