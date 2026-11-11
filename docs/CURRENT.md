@@ -1266,6 +1266,14 @@ is a span (12800/1600 = 8 turns); gen-models-lock.py keeps the hand-pinned tier-
 ls_remote refuses on git's exit; inner_life at 25 in PRIORITY. The clip ring held 0 files overnight
 (0 writes since 428's publish), so 418 waits. Held commits pushed.
 Next: 434 step (0).
+434 (0) READ (gx10-2, ~07:1xZ): the engram is host-mapped (np.memmap MADV_RANDOM, VLLM_PLE_CPU_OFFLOAD=1)
+but the packed path takes only NVFP4 U8 or per-tensor F8_E4M3 (BF16 refused; unpacked it loads ~102 GB
+anonymous), so arm D needs a runtime patch and E is per-tensor FP8; disk 115.65 GB free vs 104.30 GB
+of shards (33) from Qwen/Qwen3.8-Flash-Next; nothing downloaded, engine never stopped. HIS WORD
+(2026-11-11 17:06Z), decision 164: "let's clear the unsloth files. What's involved with patching the third party runtime?" -> the Unsloth downloads under
+~/bench-archive/424/hf/ go by the deletion rule, then 434 runs arm E; the BF16 patch is a later brief
+only if E says the engram matters.
+Next: 434 (0c) the clearing, then (1).
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no

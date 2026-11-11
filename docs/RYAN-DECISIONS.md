@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 164. Clear the Unsloth downloads; 434 runs the FP8 arm (his own session, 2026-11-11 17:06Z)
+
+**What.** 434 stopped at its feasibility read: the MiaAI runtime's PLE offload worker memmaps the engram but its packed path takes only NVFP4 U8 or per-tensor F8_E4M3 (BF16 refused, `worker.py:519-520`, `build_ple_packed_table.py:80-82`); and gx10-1 had 115.65 GB free against 104.30 GB of engram shards plus the 50 GB margin, the 424 downloads filling the disk. Asked whether to clear them. **His words:** "let's clear the unsloth files. What's involved with patching the third party runtime?" **Effect.** The Unsloth GGUF and engram files under `~/bench-archive/424/hf/` are removed by gx10-2 under the deletion rule (list, dry-run count asserted, each path named; the results, raw and transcripts in the repo stay); 434 then runs arm E (per-tensor FP8 engram, the runtime as it is). A BF16 engram needs a runtime patch: a later brief only if E's quality says the engram matters.
+
 ### 163. Serve the BF16 engram as it is; no re-quantization (his own session, 2026-11-11 04:43Z)
 
 **What.** On brief 434 as first written (re-quantize the original release with an NVFP4 body and an FP8 engram). **His words:** "can we just serve the bf16 ngram? I read in some context quantizing the ngram offers little to no performance benefit" **Effect.** He is right on speed (a lookup's width costs no compute). 434 amended: arm D is the live checkpoint's body with its engram tensor swapped for the original BF16 one, no modelopt, only the engram shards downloaded; the feasibility read is whether the runtime host-maps the table (then BF16 fits) or loads it into a device buffer (then an FP8 cast of the one tensor is the fallback, arm E).
