@@ -1234,6 +1234,18 @@ equals docker's StartedAt (22:27:33Z, 425's window); reverified 0; the next engi
 first live proof. Findings: nested health keys declared in HEALTH_ENGINE_VERIFICATION_ADDS (HEALTH_WRITES
 is top-level only); a 4xx/5xx neither arms nor clears the trigger.
 Next: 427 -> 429 -> 430 -> 431 -> 418 again.
+LANDED (2026-11-11 01:26Z) 427, 429, 430, 431 together: LIGHT at 01:08:01Z 11-11 (427 fedf82e9..b7fac904, 429
+63f1cdfc, 430 04a749cf, 431 10aff7c9), published 01:20:38Z; boot clean, prefix 18029->19200 (430
+shortened the camera line), seal 23, warm 17. 427: container_source env; the first land was refused
+(DEFAULT_MAX_BLOCKS 400->8 broke test_404's reseal; the default stays 400 and the example is held
+to it by span, 8x1600 = 400x32). 429: migration v23 rebuilt turns, 21739/21739 rows, 5 indexes,
+3 FTS triggers, CHECK has inner_life; snapshot ~/bench-archive/429/hexapod-pre0023.db on gx10-1
+(VACUUM INTO, 4.3 GB, quick_check ok). 430: the camera says "a few seconds" until look_ms rows
+exist. 431: the roster takes the robot's day. Findings -> brief 432 (the 400-block default is
+Gemma-sized; gen-models-lock.py would replace the hand-pinned tier-a lines; inner_life not in
+PRIORITY; with 425's push_take ls_remote exit). Noted on 7.4, no brief: seen_live_on reaches back
+two visits. The stale 393 entry is out of the Order (393 landed 11-07, 790b7f02).
+Next: 432, then 418 again once the ring holds a day of clips.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1650,7 +1662,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 427 (no bare engine name in the brain; the env example repinned; BUILDING) -> 429 (an inner-life row has its own source) -> 430 (the camera's duration is derived) -> 431 (the people roster takes the robot's day) -> 418 again (the R2T2 screen on a day of real clips, once the ring holds them) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 432 (four small findings; BUILDING) -> 418 again (the R2T2 screen on a day of real clips, once the ring holds them) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1671,19 +1683,10 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-1. 427 (BUILDING): the brain's engine name has no bare fallback (brain/app.py:1506 falls
-   back to qwen38-flash when the pin is unset); deploy/brain.env.example repinned from gemma4-a4b
-   to the live Qwen, its three citations of the old tools.md path repointed (401's finding), and
-   test_395's assertion of that line retired (399's two findings).
-15. 429, after 428 (small, brain): inner-life rows on reachy-iv render as `user:` lines (398's
-   finding: they need their own turns.source and a table-rebuild migration); brief written.
-16. 430, after 429 (small, brain): the camera tool's description reaches the model with the
-   literal `__B3_LOOK_P50_S__` unfilled (401's finding); tools.md prose still says "Until brief
-   401 lands"; brief written (the duration is derived from the last 20 looks, never typed).
-17. 431, after 430 (small, mind): people.seen_on and seen_live_on (people.py) still select by the
-   calendar day, so a person seen only at 00:30 can drop out of that day's episode or corpus
-   (422's finding); brief written.
-18. 418 again, after 431: the R2T2 screen on a day of real clips from 428's ring (0 files at
+1. 432 (BUILDING): four small findings from the 425 to 431 landings (the history's block default a
+   span, not a Gemma number; gen-models-lock.py keeps the hand-pinned tier-a lines; push_take's
+   ls_remote honours git's exit; inner_life in PRIORITY).
+2. 418 again, once the ring holds a day of clips: the R2T2 screen on a day of real clips from 428's ring (0 files at
    23:42Z 11-10; it runs once the ring holds a day of his turns, read from /health.gateway.clip_ring).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
