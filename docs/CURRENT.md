@@ -1315,6 +1315,14 @@ f40fa3b838a5). Memwatch on the same name and floors; lowest available 25.8 GB in
 FINDING -> brief 436: warm 22400/22417, one block above the 20800 floor (prefix alignment SKIPPED 1
 block, base 20793; it fired at 17:43Z too, before the swap). 428's two findings -> brief 437.
 Next: 436, 437, then 418 again once the ring holds a day of clips.
+LANDED (2026-11-11 21:31Z) 436: 3291e38f on origin 21:27:10Z, published 21:27:30Z; boot clean, prefix 18027->19200,
+bootstrap 19757->20800 skipped 0, warm 20800/20817. CORRECTION (the brief misread 435's finding): the
+live 22400 was the HISTORY region's first seal for reachy (base 19200 + 31 turns), not the stable
+prefix; 436 is a guard on the prelude (an elastic span, TOOLS.md's invalid-emotion list, byte-identical
+when untrimmed; /health.context.seal {elastic_trimmed 0}) and does not move the history seal, which
+can recur and is left alone (1,600 cached tokens is not worth a brief). The aligner's TRIM count was
+one short and now counts the filler's closing token.
+Next: 437, then 418 again once the ring holds a day of clips.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1731,7 +1739,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 436 (the seal never skips a block; BUILDING) -> 437 (a clip carries its turn's start) -> 418 again (the R2T2 screen on a day of real clips, once the ring holds them) -> the next read; 418 again (the R2T2 screen on a day of real clips, once the ring holds them) -> 433 (push_gate's listings honour git's exit) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 437 (a clip carries its turn's start; LANDING) -> 418 again (the R2T2 screen on a day of real clips, once the ring holds them) -> the next read; 418 again (the R2T2 screen on a day of real clips, once the ring holds them) -> 433 (push_gate's listings honour git's exit) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1752,10 +1760,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-1. 436 (BUILDING; small, brain): the seal never skips a block (435's finding: the base counted 20793,
-   7 under the 20800 boundary, so the seal sits at 22400 and every turn pays 1,600 cached tokens it
-   need not; an elastic span in the prelude absorbs the aligner's trim).
-2. 437, after 436 (small, gateway): a clip is named by its turn's start and a no-speech capture's row
+1. 437 (LANDING; small, gateway): a clip is named by its turn's start and a no-speech capture's row
    names its kept file (428's two findings).
 3. 418 again, once the ring holds a day of clips (24 at 18:39Z 11-11): the R2T2 screen on a day of real clips from 428's ring (0 files at
    23:42Z 11-10; it runs once the ring holds a day of his turns, read from /health.gateway.clip_ring).
