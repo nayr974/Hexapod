@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 162. Re-quantize with an FP8 engram on the live runtime, next (his own session, 2026-11-11 04:15Z)
+
+**What.** After 424, he asked whether the GGUFs could be converted to NVFP4 or a different engine avoid the prefill hit; the planning session answered that converting a 4-bit GGUF is a second lossy quantization, and that the route worth measuring is re-quantizing Qwen's original BF16 release with an NVFP4 body and an FP8 engram (~106 GiB) on the live MiaAI runtime, no engine port. **His words:** "let's do that and prioritize it as the next work" **Effect.** Brief 434, a measurement on gx10-1 (feasibility reads first: the runtime's loader and modelopt at this size), queued ahead of 418 and 433, started as soon as 432's receipt closes.
+
 ### 161. Audio for the R2T2 screen (his own session, 2026-11-10 15:45Z)
 
 **What.** Brief 418 stopped: the gateway keeps no audio of his turns. Options: (a) a bounded clip spool in the gateway, (b) a set he records. **His words:** "for 418 / decision 161 I think A is fine" **Effect.** Brief 428: the gateway spools the last N voice clips (the onset-bounded clip the second pass already receives) to a ring on gx10-2's disk, voice turns only, bounded in count and bytes; 418 re-runs on a day of them once 428 is live.
