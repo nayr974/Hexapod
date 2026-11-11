@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 163. Serve the BF16 engram as it is; no re-quantization (his own session, 2026-11-11 04:43Z)
+
+**What.** On brief 434 as first written (re-quantize the original release with an NVFP4 body and an FP8 engram). **His words:** "can we just serve the bf16 ngram? I read in some context quantizing the ngram offers little to no performance benefit" **Effect.** He is right on speed (a lookup's width costs no compute). 434 amended: arm D is the live checkpoint's body with its engram tensor swapped for the original BF16 one, no modelopt, only the engram shards downloaded; the feasibility read is whether the runtime host-maps the table (then BF16 fits) or loads it into a device buffer (then an FP8 cast of the one tensor is the fallback, arm E).
+
 ### 162. Re-quantize with an FP8 engram on the live runtime, next (his own session, 2026-11-11 04:15Z)
 
 **What.** After 424, he asked whether the GGUFs could be converted to NVFP4 or a different engine avoid the prefill hit; the planning session answered that converting a 4-bit GGUF is a second lossy quantization, and that the route worth measuring is re-quantizing Qwen's original BF16 release with an NVFP4 body and an FP8 engram (~106 GiB) on the live MiaAI runtime, no engine port. **His words:** "let's do that and prioritize it as the next work" **Effect.** Brief 434, a measurement on gx10-1 (feasibility reads first: the runtime's loader and modelopt at this size), queued ahead of 418 and 433, started as soon as 432's receipt closes.

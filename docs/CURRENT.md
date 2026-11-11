@@ -1256,6 +1256,10 @@ second lossy quantization; the engram is a lookup, so an FP8 engram beside an NV
 live runtime's prefill; ~106 GiB fits, BF16's 102 GB engram does not): "let's do that and prioritize it as the next work". Brief 434, a
 measurement on gx10-1, is next after 432's receipt, ahead of 418 and 433.
 Next: 432's receipt, then 434.
+HIS WORD (2026-11-11 04:43Z), decision 163: "can we just serve the bf16 ngram? I read in some context quantizing the ngram offers little to no performance benefit". Right on speed; 434 amended: no re-quantization,
+the live body with the BF16 engram swapped in, only the engram shards downloaded; FP8 is the fallback
+only if the runtime needs the table in a device buffer.
+Next: 432's receipt, then 434.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1672,7 +1676,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 432 (four small findings; in its FULL receipt) -> 434 (an NVFP4 body with an FP8 engram, a measurement) -> 418 again (the R2T2 screen on a day of real clips, once the ring holds them) -> 433 (push_gate's listings honour git's exit) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 432 (four small findings; in its FULL receipt) -> 434 (the live body with the BF16 engram, a measurement) -> 418 again (the R2T2 screen on a day of real clips, once the ring holds them) -> 433 (push_gate's listings honour git's exit) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1696,10 +1700,11 @@ RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In 
 1. 432 (BUILT f54dfe1c; its FULL receipt runs on gx10-1, pushes held until the window closes): four small findings from the 425 to 431 landings (the history's block default a
    span, not a Gemma number; gen-models-lock.py keeps the hand-pinned tier-a lines; push_take's
    ls_remote honours git's exit; inner_life in PRIORITY).
-2. 434, NEXT after 432's receipt (a MEASUREMENT on gx10-1, engine stopped; decision 162): Qwen's original
-   BF16 release re-quantized with an NVFP4 body and an FP8 engram, served on the live MiaAI runtime as a
-   bench container; feasibility reads first (the loader, modelopt at this size, disk); prefill, decode,
-   memory and the same 40 turns as 424 saved for his read.
+2. 434, NEXT after 432's receipt (a MEASUREMENT on gx10-1, engine stopped; decisions 162, 163): the live
+   checkpoint's body with its engram tensor swapped for the original BF16 one (no re-quantization), served
+   on the live MiaAI runtime as a bench container; the feasibility read is whether the loader host-maps the
+   102 GB table (fits) or needs a device buffer (then an FP8 cast of the one tensor); prefill, decode,
+   first-token cold/warm, memory and the same 40 turns as 424 saved for his read.
 3. 418 again, once the ring holds a day of clips: the R2T2 screen on a day of real clips from 428's ring (0 files at
    23:42Z 11-10; it runs once the ring holds a day of his turns, read from /health.gateway.clip_ring).
 4. 433, after 418 (small, tools): push_gate.sh's takes_listing and land_holders ignore git's exit, so an
