@@ -2141,6 +2141,10 @@ def test_NO_TWO_REFUSALS_WITH_DIFFERENT_REMEDIES_SHARE_AN_EXIT_CODE():
         #: manager collider, an unreadable field, or past the whole bound).
         #: Its own code: the remedy is reading the grid, not the tree.
         22: "--land could not wait out a timer that collides with its ceiling",
+        #: 433: origin's take refs could not be read (`push_take` exit 93,
+        #: 432 (3)). Its own code and NOT 14 or 19: nothing is known to hold
+        #: origin; the remedy is reaching origin and re-running.
+        93: "origin's take refs could not be read; no push (433)",
     }
     src = SCRIPT.read_text()
     found = {int(m) for m in re.findall(r"(?:^|;|\s)(?:exit|return) ([0-9]+)\b", src)}
@@ -5378,3 +5382,119 @@ def test_353_PUSH_DOCS_NEVER_CONSULTS_THE_GRID_and_land_does(work, tmp_path, gat
     got, _ = land(work, tmp_path, "LIGHT", LAND_FAKE_TIMERS=str(d))
     assert got.returncode == 0, got.stdout + got.stderr
     assert [c for c in fake_calls(d) if "list-units" in c], fake_calls(d)
+
+
+# ------------------------------------- 433: the listings honour git's exit
+
+#: The one line 432 (3)'s `ls_remote` prints when `git ls-remote` fails.
+UNREAD_433 = ("push_take: origin was not read (git ls-remote exit 128): "
+              "fatal: unable to access 'origin': Could not resolve host")
+
+
+def fake_take_433(tmp_path: pathlib.Path, work: pathlib.Path, verb: str,
+                  mode: str) -> pathlib.Path:
+    """`$PUSH_TAKE_TOOL`: `verb` exits 93 with `UNREAD_433` on stderr (mode
+    UNREAD) or prints nothing and exits 0 (mode EMPTY); every other verb is
+    the real owner, so the rest of the route runs as it does in the field."""
+    fake = tmp_path / f"push_take_{verb}_{mode}.py"
+    fake.write_text(NL.join([
+        "import runpy, sys",
+        f"if sys.argv[1] == {verb!r}:",
+        f"    if {mode!r} == 'UNREAD':",
+        f"        print({UNREAD_433!r}, file=sys.stderr)",
+        "        sys.exit(93)",
+        "    sys.exit(0)",
+        f"sys.argv[0] = {str(work / 'tools' / 'push_take.py')!r}",
+        "runpy.run_path(sys.argv[0], run_name='__main__')",
+        ""]))
+    return fake
+
+
+def gate_take_433(work: pathlib.Path, tool: pathlib.Path,
+                  *args: str) -> subprocess.CompletedProcess:
+    import os
+
+    env = {k: v for k, v in os.environ.items()
+           if k not in ("UV_PROJECT_ENVIRONMENT", "UV_NO_SYNC")}
+    env.update({"PUSH_HOLD_DIR": str(work.parent / "hold"), "PUSH_BOX": "boxA",
+                "PUSH_GATE_REPO": str(work), "PYTHONPATH": "",
+                "PUSH_TAKE_TOOL": str(tool)})
+    return subprocess.run(["bash", str(SCRIPT), *args], capture_output=True,
+                          text=True, cwd=work, env=env)
+
+
+def journal_433(work: pathlib.Path) -> dict[str, bytes]:
+    hold = work.parent / "hold"
+    return {p.name: p.read_bytes() for p in sorted(hold.glob("push-takes-*"))}
+
+
+def test_433_AN_UNREAD_TAKE_LISTING_REFUSES_93_AND_WRITES_NO_JOURNAL(work, tmp_path):
+    """432 (3) made `read` exit 93; the gate's `2>/dev/null` and bare `$(...)`
+    turned that back into "no takes". `--takes` must now exit 93, print the
+    owner's line and the refusal, and leave the sightings journal as it was."""
+    seen = gate(work, "--takes")
+    assert seen.returncode == 0, seen.stdout + seen.stderr
+    before = journal_433(work)
+    #: THE DENOMINATOR: a journal that was never written cannot be "unchanged".
+    assert before, "the clean read wrote no journal, so the arm below is vacuous"
+
+    got = gate_take_433(work, fake_take_433(tmp_path, work, "read", "UNREAD"), "--takes")
+
+    out = got.stdout + got.stderr
+    assert got.returncode == 93, out
+    assert UNREAD_433 in out, out
+    assert "origin unreadable; no push" in out, out
+    assert journal_433(work) == before, "a 93 wrote to the sightings journal"
+
+
+def test_433_AN_UNREAD_TAKE_LISTING_REFUSES_THE_PUSH_ROUTE(work, tmp_path):
+    """The route's reader is `assert_no_take`, through a process substitution
+    that drops the exit by construction: driven, so an unread origin cannot
+    read as "nobody holds it" and let a docs push through."""
+    commit_docs(work, "a docs change")
+    before = git(work, "ls-remote", "origin", "refs/heads/main")
+
+    got = gate_take_433(work, fake_take_433(tmp_path, work, "read", "UNREAD"),
+                        "--push-docs")
+
+    out = got.stdout + got.stderr
+    assert got.returncode == 93, out
+    assert UNREAD_433 in out, out
+    assert "origin unreadable; no push" in out, out
+    assert git(work, "ls-remote", "origin", "refs/heads/main") == before, "it pushed"
+
+
+def test_433_AN_UNREAD_HOLDERS_LISTING_REFUSES_THE_LAND_93(work, tmp_path):
+    """`land_holders` is the lander's whole read: an unread origin must stop
+    the land with 93 and the owner's line, never print YIELD none."""
+    land_probe(work, four_inside(work))
+    commit_code(work, "mine")
+    before = origin_main(work)
+
+    got = land337(work, tmp_path, PUSH_TAKE_TOOL=str(
+        fake_take_433(tmp_path, work, "holders", "UNREAD")))
+
+    out = got.stdout + got.stderr
+    assert got.returncode == 93, out
+    assert UNREAD_433 in out, out
+    assert "origin unreadable; no push" in out, out
+    assert "YIELD none" not in out, out
+    assert origin_main(work) == before, "the land pushed past an unread origin"
+
+
+def test_433_AN_EMPTY_LISTING_AT_EXIT_0_IS_STILL_NO_HOLDS(work, tmp_path):
+    """The behaviour that must not change: a read that SUCCEEDED and found
+    nothing is no holds, on both readers."""
+    takes = gate_take_433(work, fake_take_433(tmp_path, work, "read", "EMPTY"),
+                          "--takes")
+    assert takes.returncode == 0, takes.stdout + takes.stderr
+    assert "origin unreadable" not in takes.stdout + takes.stderr
+
+    land_probe(work, four_inside(work))
+    commit_code(work, "mine")
+    got = land337(work, tmp_path, PUSH_TAKE_TOOL=str(
+        fake_take_433(tmp_path, work, "holders", "EMPTY")))
+    out = got.stdout + got.stderr
+    assert got.returncode == 0, out
+    assert "YIELD none" in out, out
+    assert "origin unreadable" not in out, out

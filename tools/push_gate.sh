@@ -1123,6 +1123,24 @@ release_crossed_window() {
   WINDOW_TO_RELEASE=""
 }
 
+#: 433: ONE READ OF ORIGIN'S TAKE REFS THROUGH THE OWNER, AND ITS EXIT IS KEPT.
+#: `$@` is the whole `push_take` command, spelled at each call site.
+#: 432 (3) made `read` and `holders` exit 93 with one stderr line when
+#: `ls-remote` fails; a `2>/dev/null` here turned that back into an empty
+#: listing, which every reader takes as "nothing is held". So stdout passes
+#: through untouched, stderr is captured and shown ONLY on failure, and any
+#: non-zero is 93 with "origin unreadable; no push". The message goes to
+#: stderr because every caller holds this function's stdout in a `$(...)`;
+#: the caller takes the exit and stops. No retry: the operator re-runs.
+origin_read() {
+  local err rc
+  { err=$("$@" 2>&1 >&3 3>&-); rc=$?; } 3>&1
+  test "$rc" -eq 0 && return 0
+  say "${err:-$*: exit $rc with no error text}" >&2
+  say "origin unreadable; no push" >&2
+  return 93
+}
+
 #: Every live take at origin, as `<ref> <expiry>`, newest bound last. Expired refs are
 #: reported separately so a caller can sweep them.
 #:
@@ -1145,7 +1163,7 @@ takes_listing() {
   #: The five fields are unchanged -- `<state> <form> <ref> <due> <sha>` --
   #: so `assert_no_take`'s loop, the journal and the verdict all read what
   #: they always read.
-  push_take read --remote origin 2>/dev/null
+  origin_read push_take read --remote origin
 }
 
 #: 280 STEP 2: WHICH BOX A TAKE REF BELONGS TO, read from its NAME.
@@ -1246,7 +1264,7 @@ takes_live() {
   #: the verdict: a second read would be a second round trip whose answer could
   #: differ from the one just printed, and a verdict about a listing the reader
   #: cannot see is the mismatched-subject family again.
-  TAKES_LISTING=$(takes_listing)
+  TAKES_LISTING=$(takes_listing) || exit 93
   takes_note "$TAKES_LISTING"
   TAKES_LIVE_N=0
   TAKES_REFS_N=0
@@ -1508,7 +1526,7 @@ peer_green_wait() {
 #: same recorded crossing: one override for one family of refusal, because two flags
 #: for "I know, do it anyway" is how one of them gets used without reading.
 assert_no_take() {
-  local route="$1" state ref expiry sha mine kind tree
+  local route="$1" state ref expiry sha mine kind tree listing
   #: **MY OWN PUSH TAKE IS SKIPPED AND MY OWN WINDOW TAKE IS NOT**, and the
   #: name is what tells them apart (brief 240 step 2). The skip below is
   #: deliberate and predates 240: a push's own in-flight 900 s take must not
@@ -1539,6 +1557,10 @@ assert_no_take() {
   #: whose two call sites were deleted and whose next green receipt
   #: reintroduces them.
   WINDOW_TO_RELEASE=""
+  #: 433: TAKEN BEFORE THE LOOP, because `< <(takes_live)` runs it in a
+  #: subshell whose exit nothing reads: an unread origin would be an empty
+  #: loop and a push let through. The loop reads the same bytes it always did.
+  listing=$(takes_live) || exit 93
   #: **THE KIND IS A FIELD NOW (240 (c)) AND THIS READ TAKES IT.** A loop
   #: left at four names would bind `ref` to the kind and `expiry` to the
   #: ref, and the numeric test below would then refuse every take on this
@@ -1684,7 +1706,7 @@ assert_no_take() {
     say "  on, because there is nothing left in it to retake (312). Wait, or cross it with"
     say "  $0 --cross-hold \"<reason>\" $route ..."
     exit 14
-  done < <(takes_live)
+  done < <(test -z "$listing" || printf '%s\n' "$listing")
 }
 
 TAKEN_REF=""
@@ -2262,7 +2284,7 @@ LAND_REBASE_RETRIES=3
 #: `holders` prints `<verdict> <form> <box> <due> <until> <ref>` and NO SHA, so
 #: this route cannot resolve an object even by accident -- which is the
 #: structural half of "there is no ancestry test".
-land_holders() { push_take holders --box "$BOX" --remote origin 2>/dev/null; }
+land_holders() { origin_read push_take holders --box "$BOX" --remote origin; }
 
 #: The hold in force, or nothing. **THE ONE THAT ENDS LAST**, because every
 #: hold must clear before this push may go and the ceiling has to be the one
@@ -2329,7 +2351,7 @@ land_yield() {
   #: read"; two calls would also be two instants, and a report that named one
   #: instant while the decision was taken in another is this repo's own
   #: printed-listing fault with a clock in it.
-  rows=$(land_holders)
+  rows=$(land_holders) || exit 93
   land_boundary_lines "$rows"
   row=$(printf '%s\n' "$rows" | land_hold_subject)
   if [ -z "$row" ]; then
@@ -2381,7 +2403,7 @@ land_yield() {
     fi
     sleep "$LAND_POLL_S"
     waited=$((waited + LAND_POLL_S))
-    rows=$(land_holders)
+    rows=$(land_holders) || exit 93
     row=$(printf '%s\n' "$rows" | land_hold_subject)
     if [ -z "$row" ]; then
       #: **WHY IT CLEARED, AND NOT ONLY THAT IT DID.** A ref that was RELEASED
