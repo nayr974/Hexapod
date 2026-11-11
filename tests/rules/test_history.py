@@ -312,7 +312,7 @@ def test_the_ceiling_is_a_knob_and_the_default_is_sixteen(store):
     """
     from brain.app import Config
     from brain.context.align import resolve_block_size
-    from brain.context.history import DEFAULT_MAX_BLOCKS
+    from brain.context.history import HISTORY_SPAN_TOKENS, history_ceiling
 
     # 1. the constant, read the way the brain reads it -- through Config, with
     #    the live brain.env's own two lines.
@@ -322,9 +322,12 @@ def test_the_ceiling_is_a_knob_and_the_default_is_sixteen(store):
     cfg = Config.from_env(live)
     block = resolve_block_size(override=cfg.prefix_block).tokens
     assert block == 32, "BRAIN_PREFIX_BLOCK wins over probe and default (align.py)"
-    assert DEFAULT_MAX_BLOCKS == 400
-    assert cfg.history_max_blocks == DEFAULT_MAX_BLOCKS
-    assert block * cfg.history_max_blocks == 12_800, (
+    #: 432: the default is the span, turned into blocks on the block in force.
+    assert HISTORY_SPAN_TOKENS == 12_800
+    assert cfg.history_max_blocks is None, "no env line: the default is derived at boot"
+    ceiling = history_ceiling(cfg.history_max_blocks, block)
+    assert ceiling == 400
+    assert block * ceiling == 12_800, (
         "the region the constant's docstring claims, at the block now in force")
     assert Config.from_env({"BRAIN_HISTORY_MAX_BLOCKS": "3"}).history_max_blocks == 3
     assert Config.from_env({"BRAIN_HISTORY": "0"}).history is False
@@ -338,8 +341,10 @@ def test_the_ceiling_is_a_knob_and_the_default_is_sixteen(store):
     ex = dict(ln.split("=", 1) for ln in example.splitlines()
               if ln.startswith(("BRAIN_HISTORY_MAX_BLOCKS=", "BRAIN_PREFIX_BLOCK=")))
     example_span = int(ex["BRAIN_HISTORY_MAX_BLOCKS"]) * int(ex["BRAIN_PREFIX_BLOCK"])
-    assert example_span == DEFAULT_MAX_BLOCKS * 32 == 12_800, (
+    assert example_span == HISTORY_SPAN_TOKENS == 12_800, (
         "the example env and the code default drifting apart is the defect")
+    assert history_ceiling(None, int(ex["BRAIN_PREFIX_BLOCK"])) == int(
+        ex["BRAIN_HISTORY_MAX_BLOCKS"]), "432: the default at the example's block IS its line"
 
     # 3. and sixteen of those blocks land the seal ON an 800 boundary: the
     #    region is held at the ceiling and the sealed prefix is a whole number

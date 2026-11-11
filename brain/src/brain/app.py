@@ -95,11 +95,10 @@ from .context.emotion_tags import BRACKET_COUNTS
 from .context.history import DEFAULT_FOLD_BACKSTOP_BLOCKS as HISTORY_FOLD_BACKSTOP_BLOCKS
 from .context.history import DEFAULT_FOLD_SILENCE_S as HISTORY_FOLD_SILENCE_S
 from .context.history import DEFAULT_LAYOUT as HISTORY_LAYOUT
-from .context.history import DEFAULT_MAX_BLOCKS as HISTORY_MAX_BLOCKS
 from .context.history import DEFAULT_ROBOT_LABEL as HISTORY_ROBOT_LABEL
 from .context.history import DEFAULT_SUMMARY_DEADLINE_S as HISTORY_SUMMARY_DEADLINE_S
 from .context.history import DEFAULT_SUMMARY_MAX_TOKENS as HISTORY_SUMMARY_MAX_TOKENS
-from .context.history import HISTORY_LAYOUTS, LAYOUT_PER_TURN, SUMMARY_HELD_RETRY_S
+from .context.history import HISTORY_LAYOUTS, LAYOUT_PER_TURN, SUMMARY_HELD_RETRY_S, history_ceiling
 from .context.history import SUMMARY_FRACTION as HISTORY_SUMMARY_FRACTION
 from .context.history import SUMMARY_S_PER_INPUT_TOKEN as HISTORY_SUMMARY_S_PER_INPUT
 from .context.history import SUMMARY_S_PER_OUTPUT_TOKEN as HISTORY_SUMMARY_S_PER_OUTPUT
@@ -1426,7 +1425,10 @@ class Config:
     #: reseal would pass it `spend_down` drops the oldest whole block of turns
     #: and `per_turn` replaces the sealed blocks with one summary block
     #: (`brain/context/history.py`, the `LAYOUT_*` constants).
-    history_max_blocks: int = HISTORY_MAX_BLOCKS
+    #: 432: `None` (no env line) is the 12,800-token span over the block the
+    #: brain reads at boot (`history.history_ceiling`), filled in at startup
+    #: once `resolve_block_size` has answered; a number is the override.
+    history_max_blocks: int | None = None
     #: `BRAIN_HISTORY_LAYOUT`: `spend_down` (task 13 Part E) or `per_turn`
     #: (task 14 Part E.2). Anything else falls back to the default with a
     #: warning -- a typo must not silently change the prompt's shape.
@@ -1658,8 +1660,9 @@ class Config:
                 0.0, float(get("BRAIN_INTEGRATION_BOOT_PROBE_S", str(BOOT_PROBE_BUDGET_S)))
             ),
             history=_flag(get("BRAIN_HISTORY"), True),
-            history_max_blocks=max(
-                1, int(get("BRAIN_HISTORY_MAX_BLOCKS", str(HISTORY_MAX_BLOCKS)))
+            history_max_blocks=(
+                max(1, int(get("BRAIN_HISTORY_MAX_BLOCKS")))
+                if get("BRAIN_HISTORY_MAX_BLOCKS") else None
             ),
             history_reseal_min_s=max(
                 0.0, float(get("BRAIN_HISTORY_RESEAL_MIN_S", str(HISTORY_RESEAL_MIN_S)))
@@ -2550,6 +2553,11 @@ class Brain:
         # that starts on the wrong block still answers, and only
         # `cached_tokens` would ever say otherwise.
         self.block_size = resolve_block_size(override=cfg.prefix_block, logger=log)
+        # Brief 432: the history ceiling's default is a span in tokens, so it
+        # is turned into blocks HERE, on the block just read -- not a constant
+        # sized for one engine's block.
+        cfg.history_max_blocks = history_ceiling(cfg.history_max_blocks,
+                                                 self.block_size.tokens)
         from .tools.camera import prompt_variables
         self.assembler = ContextAssembler(
             pathlib.Path(cfg.prompts_root).expanduser(),
@@ -5673,7 +5681,7 @@ class Brain:
         except Exception:  # noqa: BLE001 - a hook that will not register is not a failed start
             log.exception("history: the per-turn seal hook could not be registered")
             return
-        log.info("history: per-turn sealing armed (layout=%s, ceiling %d turn(s))",
+        log.info("history: per-turn sealing armed (layout=%s, ceiling %s turn(s))",
                  self.config.history_layout, self.config.history_max_blocks)
 
     def _on_turn_row(self, table: str, key: Any = None) -> None:

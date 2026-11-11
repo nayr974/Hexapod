@@ -570,7 +570,26 @@ SUMMARY_OUTPUT_CHARS = 4_000
 #: 32-TOKEN BLOCK** (12,800 / 32), kept equal to `deploy/brain.env.example` as
 #: the paragraph above requires. The span is the quantity; 16 was 12,800 at the
 #: 800 block and the live qwen38-flash brain ran 8 at 1,600, the same span.
-DEFAULT_MAX_BLOCKS = 400
+#: **432, 2026-11-11: THE SPAN IS NOW THE CONSTANT, AND THE BLOCKS ARE DERIVED.**
+#: 400 was the span only at Gemma 4's 32-token block; at the live Qwen's 1,600
+#: it was 640,000 tokens. So the default is no longer a count of blocks:
+#: `HISTORY_SPAN_TOKENS` is the quantity and `history_ceiling` divides it by
+#: the block the brain reads at boot (`align.resolve_block_size(...).tokens`),
+#: 8 at 1,600 and 400 at 32. `BRAIN_HISTORY_MAX_BLOCKS` is still an override,
+#: in blocks, and wins when set.
+HISTORY_SPAN_TOKENS = 12_800
+
+
+def history_ceiling(max_blocks: int | None, block: int) -> int:
+    """The region's ceiling in blocks: an explicit count wins, else the span.
+
+    `max_blocks` is `BRAIN_HISTORY_MAX_BLOCKS` (or a caller's own count);
+    `None` means the default, `HISTORY_SPAN_TOKENS` over `block`, never less
+    than one block.
+    """
+    if max_blocks is not None:
+        return max(1, int(max_blocks))
+    return max(1, HISTORY_SPAN_TOKENS // max(1, int(block)))
 
 #: **The fold waits for silence** (task 18 Part E; the ruling recorded at the
 #: close of task 14, `docs/rules/brain-core.md` section 8). The summary call
@@ -1106,7 +1125,7 @@ class SessionHistory:
     rows the next time the region grows.
     """
 
-    def __init__(self, session_id: str, *, block: int, max_blocks: int = DEFAULT_MAX_BLOCKS,
+    def __init__(self, session_id: str, *, block: int, max_blocks: int | None = None,
                  tz: datetime.tzinfo | None = None,
                  robot_label: str = DEFAULT_ROBOT_LABEL,
                  turn_chars: int = HISTORY_TURN_CHARS,
@@ -1119,7 +1138,7 @@ class SessionHistory:
         #: `LAYOUT_*` constants above for what each one costs.
         self.layout = layout if layout in HISTORY_LAYOUTS else DEFAULT_LAYOUT
         self.block = max(1, int(block))
-        self.max_blocks = max(1, int(max_blocks))
+        self.max_blocks = history_ceiling(max_blocks, self.block)
         self.robot_label = robot_label or DEFAULT_ROBOT_LABEL
         #: TASK 110 B.5: the robot's timezone, for the line stamps, and the
         #: day the last entry fell on so a marker is written EXACTLY at a

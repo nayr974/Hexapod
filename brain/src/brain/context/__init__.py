@@ -92,7 +92,6 @@ from .emotion_tags import (
 )
 from .history import (
     DEFAULT_LAYOUT,
-    DEFAULT_MAX_BLOCKS,
     DEFAULT_ROBOT_LABEL,
     DEFAULT_SUMMARY_DEADLINE_S,
     DEFAULT_SUMMARY_LINES,
@@ -100,6 +99,7 @@ from .history import (
     HISTORY_HEADER,
     HISTORY_INTRO,
     HISTORY_LAYOUTS,
+    HISTORY_SPAN_TOKENS,
     HISTORY_TURN_CHARS,
     LAYOUT_PER_TURN,
     LAYOUT_SPEND_DOWN,
@@ -143,7 +143,6 @@ __all__ = [
     "GX10_1_BLOCK_TOKENS",
     "PREFIX_BLOCK_ENV",
     "BlockSizeUnset",
-    "DEFAULT_MAX_BLOCKS",
     "DEFAULT_ROBOT_LABEL",
     "DEFAULT_TIER_A_LOG",
     "DEFAULT_TZ",
@@ -154,6 +153,7 @@ __all__ = [
     "DEFAULT_SUMMARY_MAX_TOKENS",
     "HISTORY_HEADER",
     "HISTORY_LAYOUTS",
+    "HISTORY_SPAN_TOKENS",
     "LAYOUT_PER_TURN",
     "LAYOUT_SPEND_DOWN",
     "SUMMARY_MARKER",

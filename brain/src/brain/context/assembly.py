@@ -94,12 +94,12 @@ from .history import (
     DEFAULT_FOLD_BACKSTOP_BLOCKS,
     DEFAULT_FOLD_SILENCE_S,
     DEFAULT_LAYOUT,
-    DEFAULT_MAX_BLOCKS,
     DEFAULT_ROBOT_LABEL,
     HISTORY_TURN_CHARS,
     HistoryReseed,
     HistorySource,
     SessionHistory,
+    history_ceiling,
 )
 
 _LOG = logging.getLogger(__name__)
@@ -818,7 +818,7 @@ class ContextAssembler:
                  live: LiveBlockSource | None = None,
                  prelude: str = "",
                  history: HistorySource | None = None,
-                 history_max_blocks: int = DEFAULT_MAX_BLOCKS,
+                 history_max_blocks: int | None = None,
                  history_robot_label: str = DEFAULT_ROBOT_LABEL,
                  history_turn_chars: int = HISTORY_TURN_CHARS,
                  history_layout: str = DEFAULT_LAYOUT,
@@ -846,7 +846,8 @@ class ContextAssembler:
         #: one assembler serves the robot's session and any probe session at
         #: once, and their transcripts are not each other's.
         self.history = history
-        self.history_max_blocks = max(1, int(history_max_blocks))
+        #: 432: `None` is the span over this assembler's block (`history_ceiling`).
+        self.history_max_blocks = history_ceiling(history_max_blocks, block)
         self.history_robot_label = history_robot_label
         self.history_turn_chars = max(1, int(history_turn_chars))
         #: Task 14 Part E.2: `spend_down` or `per_turn`, handed to every region
