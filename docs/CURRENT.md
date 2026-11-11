@@ -1276,6 +1276,16 @@ only if E says the engram matters.
 Next: 434 (0c) the clearing, then (1).
 HIS WORD (2026-11-11 17:08Z), decision 165: "let's try the FP8 only" -> no BF16 runtime patch; 434 is arm E alone.
 Next: 434 (0c), (1)-(4).
+DONE (2026-11-11 18:41Z) 434: 395aa346 on origin 18:39:36Z (docs and bench only, no restart). Arm E (per-tensor FP8
+engram, scale 2.0027e-4, the live runtime unpatched; built 216 s + the packer's 176 s; engine down
+17:45:56Z to ~18:3xZ under a 150-min guard): CUDA 81,119 MiB vs live 82,515 (C 62.8 GiB); prefill
+1,375 cold / 1,765 warm vs live ~1,811 (C 775/799); decode 21.7-23.5 (C 23.7); first token 252/258 ms
+(C 249); loops 0/40 (C 0/40); engram error vs BF16 2.66% (live NVFP4 9.5%). The replay sent no
+sampling, as live (generation_config: temperature 1.0, top_k 20, top_p 0.95; C ran at 0.7/0.8/20/1.5).
+Engine back, reverified 1 (426's first live proof), boot 2 WARNING (still loading) / 0 ERROR. The 33
+shards and the arm-E checkpoint stay under ~/bench-archive/434/. FOR RYAN: bench/434/raw/turns-E.jsonl
+against turns-C.jsonl and the robot; a swap is a brief only on his preference. 418 waits (24 clips).
+Next: 433.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1692,7 +1702,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 434 (the live body with the BF16 engram, a measurement; BUILDING) -> 418 again (the R2T2 screen on a day of real clips, once the ring holds them) -> 433 (push_gate's listings honour git's exit) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 433 (the push gate's listings honour git's exit; BUILDING) -> 418 again (the R2T2 screen on a day of real clips, once the ring holds them) -> 433 (push_gate's listings honour git's exit) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1713,15 +1723,10 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-1. 434 (BUILDING; a MEASUREMENT on gx10-1, engine stopped for steps 2-4; decisions 162, 163): the live
-   checkpoint's body with its engram tensor swapped for the original BF16 one (no re-quantization), served
-   on the live MiaAI runtime as a bench container; the feasibility read is whether the loader host-maps the
-   102 GB table (fits) or needs a device buffer (then an FP8 cast of the one tensor); prefill, decode,
-   first-token cold/warm, memory and the same 40 turns as 424 saved for his read.
-3. 418 again, once the ring holds a day of clips: the R2T2 screen on a day of real clips from 428's ring (0 files at
-   23:42Z 11-10; it runs once the ring holds a day of his turns, read from /health.gateway.clip_ring).
-4. 433, after 418 (small, tools): push_gate.sh's takes_listing and land_holders ignore git's exit, so an
+1. 433 (BUILDING; small, tools; brief written 2026-11-11 18:41Z): push_gate.sh's takes_listing and land_holders ignore git's exit, so an
    unreachable origin reads as "no holders" (432's finding, outside its (3)); brief to be written.
+2. 418 again, once the ring holds a day of clips (24 at 18:39Z 11-11): the R2T2 screen on a day of real clips from 428's ring (0 files at
+   23:42Z 11-10; it runs once the ring holds a day of his turns, read from /health.gateway.clip_ring).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
 3. if Ryan says the opening word's shade reads wrong, the name opening the conversation
