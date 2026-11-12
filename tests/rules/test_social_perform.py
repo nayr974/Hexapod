@@ -364,7 +364,8 @@ def test_THE_MOMENT_TASK_IS_WHAT_PASSES_THE_OPENNESS(store):
     assert "openness=self._moment.openness," in src
     bid = (pathlib.Path(__file__).resolve().parents[2]
            / "brain/src/brain/social/bid.py").read_text()
-    assert bid.count("openness=self._moment.openness,") == 2
+    #: BRIEF 452: `scene_glance` is the third act-row writer and reads it too.
+    assert bid.count("openness=self._moment.openness,") == 3
 
 
 # ------------------------------------------------------------- the mull (202)

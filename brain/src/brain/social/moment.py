@@ -2726,6 +2726,10 @@ class MomentTask:
         #: the posteriors are being fed at all.
         self.scored = 0
         self._seen_opening_id = 0
+        #: BRIEF 452 (3): the inner life's scene arming last glanced at, by its
+        #: ledger id. Adopted from the cursor at construction, so a restart does
+        #: not glance a second time at an arming the last process already saw.
+        self._seen_arming_id = self._live_scene_arming_id()
         #: TASK 142 PART 0: the `person.key_migrated` cursor, by ROW ID and for
         #: `_answer_new_openings`'s reason -- a timestamp cutoff on rows this
         #: module did not write is a race with the writer's clock. 0 means "not
@@ -2967,6 +2971,8 @@ class MomentTask:
         if self._answerer is not None:
             openings, answered = self._answer_new_openings(
                 speaking=speaking, in_conversation=in_conversation)
+            #: BRIEF 452 (3): a scene arming below the speech band gets a glance.
+            self._glance_at_scene_arming(speaking=speaking)
         #: TASK 139: **ANSWERING FIRST, THEN INITIATING** (design 4: the robot is
         #: reciprocal from day one and its initiations are not trained by its
         #: answers). The openings come from the answer path's own read because that
@@ -4080,6 +4086,58 @@ class MomentTask:
                 if isinstance(who, str):
                     answered.add(who)
         return seen, answered
+
+    def _scene_arming(self) -> dict[str, Any] | None:
+        """The inner life's live `armed[scene_change]`, read and never written."""
+        from mind.common import read_state as _read
+
+        from ..mind_loop.inner_life import STATE as IV_STATE
+        from ..mind_loop.inner_life import TRIGGER_SCENE, _scene_arming_live
+
+        try:
+            armed = (_read(self._store, IV_STATE) or {}).get("armed") or {}
+        except Exception:  # noqa: BLE001 - a reading never costs the tick
+            log.warning("moment: the inner life's cursor could not be read",
+                        exc_info=True)
+            return None
+        value = armed.get(TRIGGER_SCENE) if isinstance(armed, dict) else None
+        moment = getattr(self, "_moment", None)
+        now = moment._wall() if moment is not None else time.time()
+        return value if _scene_arming_live(value, now) else None
+
+    def _live_scene_arming_id(self) -> int:
+        arming = self._scene_arming()
+        return int(arming["ledger_id"]) if arming else 0
+
+    def _glance_at_scene_arming(self, *, speaking: bool) -> dict[str, Any] | None:
+        """BRIEF 452 (3): ONE wordless glance per scene arming below the band.
+
+        An arming AT or above `IMMEDIATE_BAND` on both scores is the inner
+        life's immediate reaction (382) and is left to it; below, the speech
+        band takes nothing, so the social decider answers it with a glance
+        toward its source (the arming's actor, as the roster keys a name),
+        through the Answerer's own doors and per-who refractory. The arming is
+        taken up whether or not the glance is refused, so one arming is never
+        looked at twice; the inner life's cursor and its day's cap are not
+        touched.
+        """
+        from ..mind_loop.inner_life import IMMEDIATE_BAND
+        from ..row_keys import KEY_RUNG_PREFIXES
+
+        arming = self._scene_arming()
+        if not arming or int(arming["ledger_id"]) <= self._seen_arming_id:
+            return None
+        self._seen_arming_id = int(arming["ledger_id"])
+        novelty, salience = arming.get("novelty"), arming.get("salience")
+        if isinstance(novelty, (int, float)) and isinstance(salience, (int, float)) \
+                and float(novelty) >= IMMEDIATE_BAND[0] and float(salience) >= IMMEDIATE_BAND[1]:
+            return None
+        actor = str(arming.get("actor") or "").strip()
+        who = None
+        if actor:
+            who = actor if actor.startswith(KEY_RUNG_PREFIXES) \
+                else f"{rows.ID_RUNG_PREFIX}{actor}"
+        return self._answerer.scene_glance(arming, who=who, speaking=speaking)
 
     def _hold_head(self, conversation: dict[str, Any], present: list[str]) -> bool:
         """**A CONVERSATION HOLDS THE HEAD.** Task 146 item 1. True when held.

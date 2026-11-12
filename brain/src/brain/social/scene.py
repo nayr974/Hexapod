@@ -543,6 +543,16 @@ class SceneTask:
         #: CHANGE can be seen. `unknown` until a fold has been read once, which
         #: is what makes the first reading not an opening.
         self._activity = rows.UNKNOWN
+        #: BRIEF 452 (2): the room's events as the last `room_now` carried them
+        #: (`ROOM_EVENTS`, perception's 60 s window), the newest `person.enter`
+        #: stamp taken up per key, and the stamp of the last arrival opening
+        #: written per key (`ARRIVAL_REGREET_S`). An enter stamped before this
+        #: process began is the previous process's, so `_started_wall` bounds
+        #: them: a restart writes no arrival the room did not cause.
+        self._room_events: list[Any] = []
+        self._enter_seen: dict[str, float] = {}
+        self._arrived: dict[str, float] = {}
+        self._started_wall = float(self._wall())
         #: A RESTART IS A PUBLISH, and this task is restarted by one. Without
         #: the reload a fresh process reads a person who has been attentive for
         #: minutes as a new episode and writes an opening the room did not
@@ -700,6 +710,9 @@ class SceneTask:
             muted=self._muted(),
             onset_overheard=overheard,
         )
+        from ..row_keys import ROOM_EVENTS
+        events = payload.get(ROOM_EVENTS)
+        self._room_events = list(events) if isinstance(events, list) else []
         now_wall = self._wall()
         activity, interruptible = self._gist_reading(payload, now_wall)
         return scene_row(people=people, conversation=conversation,
@@ -885,14 +898,53 @@ class SceneTask:
                 detector="activity_confirmed_change",
                 window_s=rows.ACTIVITY_CADENCE_S,
                 #: NOBODY, because the enum is a property of the ROOM as the gist
-                #: sees it, not of a person: the fold carries one activity for the
-                #: frame and attributing it to a roster key would invent a join
-                #: perception never made.
-                who=None, ts=ts))
+                #: sees it, not of a person -- UNLESS the room holds exactly one
+                #: person and that person is named (BRIEF 452): the SEV actor's
+                #: own fail-closed rule (`perception/sev.py` `_actor`), so a name
+                #: is never put on a crowd's change.
+                who=_sole_named(scene["people"]), ts=ts))
         #: Moved whether or not it fired, so `unknown` -> a word is remembered
         #: too: otherwise the first real reading after a stale patch would fire
         #: again on the next tick.
         self._activity = after
+        out.extend(self.arrival_openings(ts))
+        return out
+
+    def arrival_openings(self, ts: str) -> list[dict[str, Any]]:
+        """BRIEF 452 (2): an `arrival` opening per `person.enter` the room carries.
+
+        The enter is perception's CONFIRMED one (`people._enter`: stable, in view,
+        and outside its own departure refractory), so no hold is added here; the
+        re-greet window is perception's (`ARRIVAL_REGREET_S`), per key, against the
+        last arrival opening this process wrote. Taken once per event: the room
+        keeps an event in its window for 60 s and every tick re-reads it.
+        """
+        from ..context.blocks import as_epoch
+        from ..row_keys import PERSON_ENTER
+
+        out: list[dict[str, Any]] = []
+        for event in self._room_events:
+            if not isinstance(event, dict) or event.get("type") != PERSON_ENTER:
+                continue
+            key = event.get("key")
+            at = as_epoch(event.get("at"))
+            if not isinstance(key, str) or not key or at is None:
+                continue
+            if at < self._started_wall or at <= self._enter_seen.get(key, float("-inf")):
+                continue
+            self._enter_seen[key] = at
+            last = self._arrived.get(key)
+            if last is not None and at - last < rows.ARRIVAL_REGREET_S:
+                continue
+            self._arrived[key] = at
+            out.append(opening_row(
+                kind=rows.OPENING_ARRIVAL, strength=1.0, detector="person_enter",
+                window_s=rows.ARRIVAL_REGREET_S, who=key, ts=ts))
+        #: Bounded: a key whose last arrival is past the window needs no memory.
+        horizon = float(self._wall()) - 2.0 * rows.ARRIVAL_REGREET_S
+        for book in (self._enter_seen, self._arrived):
+            for key in [k for k, v in book.items() if v < horizon]:
+                book.pop(key, None)
         return out
 
     # ---- the loop -------------------------------------------------------
@@ -925,6 +977,11 @@ class SceneTask:
         if row is None:
             return None
         if self._last_row is not None and _same_scene(self._last_row, row):
+            #: BRIEF 452 (2): an enter can ride a `room_now` whose scene did not
+            #: change (the roster carried the person before they `entered`), so
+            #: the arrival is read on every tick, not only on a changed one.
+            for opening in self.arrival_openings(row["ts"]):
+                self._emit(opening)
             return None
         self._last_row = row
         try:
@@ -943,6 +1000,18 @@ class SceneTask:
                 "coalesced": self._coalesced,
                 "ambient": self._ambient.describe(),
                 "feed": self._feed.describe()}
+
+
+def _sole_named(people: list[dict[str, Any]]) -> str | None:
+    """BRIEF 452: the roster key of the room's ONE person when that person is
+    named, else None -- the SEV actor's fail-closed rule, on the scene."""
+    if len(people) != 1:
+        return None
+    person = people[0]
+    if person.get("identity") != rows.IDENTITY_NAMED:
+        return None
+    who = person.get("who")
+    return who if isinstance(who, str) and who else None
 
 
 def _iso(epoch: float) -> str:

@@ -62,6 +62,10 @@ class _Answerer:
         self.conversations.append(bool(in_conversation))
         return {"rung": 0} if self.answers else None
 
+    def scene_glance(self, arming, *, who, speaking=False):
+        """BRIEF 452 (3): the sub-band arming's glance; this double declines."""
+        return None
+
     def initiate(self, *, rung, who, why, valence=0.0, beeps=True, speaking=False,
                  in_conversation=False,
                  want="", subject_chars=0, origin="", agenda_id="",

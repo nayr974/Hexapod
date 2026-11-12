@@ -189,12 +189,13 @@ def test_a_second_look_inside_the_cooldown_is_not_answered_again(store):
     assert answerer.answer(opening(rows.OPENING_ATTENTIVE)) is not None
 
 
-@pytest.mark.parametrize("kind", ["departure", "social.opening", "", "activity_change"])
+@pytest.mark.parametrize("kind", ["departure", "social.opening", ""])
 def test_a_kind_C2_does_not_answer_is_IGNORED_rather_than_answered(store, kind):
     """The vocabulary is closed, so a later task's new opening kind is declined
-    rather than answered as if it were a look. `activity_change` is 131 B1.1's
-    fifth kind and is deliberately NOT a bid: it is the room changing, not a
-    person asking for anything."""
+    rather than answered as if it were a look. `activity_change` left this list
+    at BRIEF 452: the room changing is answered wordlessly now (a glance, or the
+    antennas when it is one named person's), in
+    `test_452_the_room_gets_a_wordless_answer.py`."""
     now = [1000.0]
     m, answerer, _hub, _relay = build(store, clock=lambda: now[0])
     m.tick(present=["id:Ryan"])

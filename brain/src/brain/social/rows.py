@@ -197,6 +197,13 @@ OPENING_KINDS: tuple[str, ...] = (
     OPENING_ATTENTIVE, OPENING_ARRIVAL, OPENING_PAUSE_AFTER_SPEECH,
     OPENING_AMBIENT_GATE, OPENING_ACTIVITY_CHANGE,
 )
+#: BRIEF 452 (2): the arrival opening is written once per key per this long,
+#: perception's own re-greet window (`perception.people.REGREET_AFTER_SECONDS`)
+#: MIRRORED here because the brain never imports perception, and held equal by
+#: `tests/rules/test_452_the_room_gets_a_wordless_answer.py`.
+ARRIVAL_REGREET_S = 300.0
+#: BRIEF 452 (3): the `why` of the glance a sub-band scene arming gets.
+WHY_SCENE_ARM = "scene_arm"
 
 # ---- the windows the detectors measure over. NOT env knobs (brief 131's
 # ruling, 2026-10-02): a knob here would be a second place to look when the
@@ -1640,6 +1647,8 @@ __all__ = [
     "MOMENT_STATE",
     "OPENING",
     "OPENING_ACTIVITY_CHANGE",
+    "ARRIVAL_REGREET_S",
+    "WHY_SCENE_ARM",
     "OPENING_AMBIENT_GATE",
     "OPENING_ARRIVAL",
     "OPENING_ATTENTIVE",

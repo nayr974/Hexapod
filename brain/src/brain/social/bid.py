@@ -110,7 +110,8 @@ def answerable(*, kind: str, speaking: bool, resting: bool,
     return cooldown_left_s <= 0.0
 
 
-def rung_for(*, kind: str, episode_s: float | None, policy_kind: str | None) -> int | None:
+def rung_for(*, kind: str, episode_s: float | None, policy_kind: str | None,
+             who: str | None = None) -> int | None:
     """Which rung answers this opening, or None for "nothing to do".
 
     RUNG 0 IS A GLANCE AND IT IS SKIPPED WHEN THE ROBOT IS ALREADY LOOKING. "if
@@ -121,8 +122,19 @@ def rung_for(*, kind: str, episode_s: float | None, policy_kind: str | None) -> 
     RUNG 1 IS ADDITIVE AND NEEDS THE EPISODE TO HAVE LASTED: ">= 2 s". An
     episode length of None is NOT zero -- it is "the opening row did not say" --
     so it declines rather than guessing short.
+
+    BRIEF 452: THE ROOM'S CHANGES ARE ANSWERED TOO, wordlessly. An activity
+    change is a glance unless the head is already following, and the antennas
+    (`curious` 0.2, rung 1, additive like the attentive look's) when the change
+    is one named person's (`who`, which the scene sets only on the SEV actor's
+    fail-closed rule). An arrival is a glance toward the arrival; its greeting
+    stays with the wake path.
     """
-    if kind == rows.OPENING_AMBIENT_GATE:
+    if kind == rows.OPENING_ACTIVITY_CHANGE:
+        if isinstance(who, str) and who:
+            return rows.RUNG_EMOTION
+        return None if policy_kind == "follow" else rows.RUNG_GLANCE
+    if kind in (rows.OPENING_AMBIENT_GATE, rows.OPENING_ARRIVAL):
         return None if policy_kind == "follow" else rows.RUNG_GLANCE
     if kind != rows.OPENING_ATTENTIVE:
         return None
@@ -600,7 +612,8 @@ class Answerer:
                 self.declined_by.get(empty_bid.BOOT_REFUSAL, 0) + 1)
             return None
         policy_kind = getattr(self._moment, "_policy_kind", None)
-        rung = rung_for(kind=kind, episode_s=episode_s, policy_kind=policy_kind)
+        rung = rung_for(kind=kind, episode_s=episode_s, policy_kind=policy_kind,
+                        who=who if isinstance(who, str) else None)
         if rung is None:
             self.declined += 1
             return None
@@ -634,6 +647,49 @@ class Answerer:
             #: ONLY A DELIVERED ACT GETS AN OUTCOME, which is why the pending
             #: list is appended to here and not above the send.
             self.register(row, posterior=rows.POSTERIOR_ANSWERED)
+        if isinstance(who, str):
+            self._moment._cooldowns[who] = self._clock() + rows.ACT_COOLDOWN_S
+        return row
+
+    def scene_glance(self, arming: Mapping[str, Any], *, who: str | None,
+                     speaking: bool = False) -> dict[str, Any] | None:
+        """BRIEF 452 (3): ONE glance toward a scene arming's source. Writes the row.
+
+        For a scene event that armed the inner life BELOW `IMMEDIATE_BAND`: the
+        speech band's reaction is the inner life's (382), and what it does not
+        take gets a wordless look. Answer's doors, in answer's order -- speaking
+        or asleep, the per-who refractory, the boot hold -- and the glance is
+        skipped where it is invisible (the head already following). Nothing here
+        touches the inner life's cursor, so `SCENE_CAP_PER_DAY` does not move.
+        """
+        left = self._cooldown_left(who)
+        if not answerable(kind=rows.WHY_SCENE_ARM, speaking=speaking,
+                          resting=self._moment.asleep(), cooldown_left_s=left):
+            self.declined += 1
+            return None
+        if self.boot_hold_left() > 0.0:
+            self.declined += 1
+            return None
+        policy_kind = getattr(self._moment, "_policy_kind", None)
+        if policy_kind == "follow":
+            self.declined += 1
+            return None
+        queued, parts, render = self._send(rows.RUNG_GLANCE, who)
+        row = act_row(
+            ts=_iso(self._wall()), kind=rows.ACT_GLANCE, rung=rows.RUNG_GLANCE,
+            who=who, why=rows.WHY_SCENE_ARM, opening=None,
+            delivered=queued > 0, clients=queued,
+            openness=self._moment.openness,
+            f=self._moment.focus_of(who) if isinstance(who, str) else None,
+            parts=parts, render=render,
+            cause=cause_row(kind=CAUSE_EVENT,
+                            source=str(arming.get("ledger_id") or ""),
+                            why=str(arming.get("text") or "")))
+        self._append(row)
+        self.acts += 1
+        if queued > 0:
+            self.delivered += 1
+            self._count_cause(row)
         if isinstance(who, str):
             self._moment._cooldowns[who] = self._clock() + rows.ACT_COOLDOWN_S
         return row

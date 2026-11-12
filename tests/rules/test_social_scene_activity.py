@@ -223,7 +223,9 @@ def test_the_sequence_the_design_names_desk_then_eating(store):
     assert kinds == [rows.OPENING_ACTIVITY_CHANGE], found
     row = found[0]["json"]
     assert set(row) == rows.OPENING_KEYS
-    assert row["who"] is None, "the enum is the room's, not a person's"
+    #: BRIEF 452: the enum is the room's -- and the room here is ONE named
+    #: person, which is the SEV actor's fail-closed rule for naming whose it is.
+    assert row["who"] == "id:Ryan", row
     assert row["window_s"] == rows.ACTIVITY_CADENCE_S
     assert row["detector"] == "activity_confirmed_change"
 
