@@ -205,7 +205,9 @@ def test_the_fixture_day_renders_its_marks(store):
     made = build_day(store)
     assert made == {"spoken": 150, "cut": 40, "cancelled": 311}
 
-    sections = becoming.gather_corpus(store, day_of(store), tz=TZ)
+    #: The ROBOT'S day of the rows (`note_day_of`), not the calendar date:
+    #: `gather_corpus` selects by `daynotes.note_day_bounds` (BRIEF 422).
+    sections = becoming.gather_corpus(store, note_day_of(store), tz=TZ)
     today = sections["log"]["today"]
 
     assert "[not spoken: cancelled before any audio]" in today
@@ -218,7 +220,7 @@ def test_the_fixture_day_renders_its_marks(store):
 def test_a_day_where_everything_was_heard_renders_no_marks(store):
     """[A.4] "A second fixture with every reply spoken renders no marks"."""
     build_day(store, all_spoken=True)
-    today = becoming.gather_corpus(store, day_of(store), tz=TZ)["log"]["today"]
+    today = becoming.gather_corpus(store, note_day_of(store), tz=TZ)["log"]["today"]
     assert today
     assert "[not spoken" not in today
     assert "[cut off" not in today
@@ -229,9 +231,29 @@ def test_a_turn_that_never_reached_the_gateway_is_unmarked(store):
     a reply nobody heard."""
     store.append("turns", {"session_id": "web", "role": "assistant",
                            "text": "a web reply", "source": "web"}, writer="brain.turn")
-    today = becoming.gather_corpus(store, day_of(store), tz=TZ)["log"]["today"]
+    today = becoming.gather_corpus(store, note_day_of(store), tz=TZ)["log"]["today"]
     assert "a web reply" in today
     assert "[" not in today
+
+
+@pytest.mark.parametrize("hour, minute", [(0, 45), (3, 59), (4, 0), (14, 0)])
+def test_the_corpus_renders_the_marks_at_any_hour_of_the_robots_day(
+        store, monkeypatch, hour, minute):
+    """The corpus's own fuse, pinned off the wall clock. `gather_corpus`
+    selects by the robot's day (04:00 to 04:00 local, BRIEF 422), and the three
+    arms above asked it for the CALENDAR date (`day_of`), so between 00:00 and
+    04:00 local they asked for a day that had not started and `today` came
+    back empty. The store's clock is frozen at `hour:minute` local TODAY
+    (derived from the clock, never a literal); 00:45 and 03:59 are the hours
+    the calendar day missed, 04:00 and 14:00 the control."""
+    local = ZoneInfo(TZ)
+    today = _dt.datetime.now(local).date()
+    at = _dt.datetime.combine(today, _dt.time(hour, minute), tzinfo=local)
+    _store_clock_at(monkeypatch, at)
+    build_day(store)
+    corpus = becoming.gather_corpus(store, note_day_of(store), tz=TZ)["log"]["today"]
+    assert "[not spoken: cancelled before any audio]" in corpus
+    assert "[cut off: only 0.9s of this was heard]" in corpus
 
 
 # ----------------------------------------------------- the counts and beats
