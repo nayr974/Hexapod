@@ -256,6 +256,70 @@ def open_rows(store: StoreLike) -> list[tuple[str, dict[str, Any]]]:
             if is_open(r) and not is_null_mint(r)]
 
 
+#: **BRIEF 443: A NEAR-DUPLICATE RE-ARMS THE OPEN ROW INSTEAD OF MINTING.**
+#: A new question of any origin whose content words (`keywords`: the
+#: refractory's slug tokens, stop words out) overlap an OPEN row's by MORE THAN
+#: HALF (`containment`) re-arms that row. 438's #13/#14, minted 45 minutes apart
+#: under two hash keys, score 0.565 -- under the 0.6 of 309's arm dedup and
+#: 369's topic join, which is how both were written.
+REARM_OVERLAP = 0.5
+REARM_EVENT = "curiosity.rearmed"
+
+
+def near_open(store: StoreLike, question: str, *, now: float,
+              exclude: Sequence[str] = ()) -> tuple[str, float] | None:
+    """BRIEF 443: the open row a new question near-duplicates, and the score.
+
+    The best match strictly above `REARM_OVERLAP`, sharing at least
+    `NEAR_DUP_MIN_KEYWORDS` words (one shared word is not a subject). A glance
+    is no match either way -- its key IS its label and every glance shares its
+    template words with every other (`topics.is_topic` excludes it for the same
+    reason) -- and neither is an arm past its shelf life or a merged row.
+    """
+    from .residents import is_glance
+    from .topics import MERGED_INTO_FIELD
+
+    words = keywords(question)
+    if len(words) < NEAR_DUP_MIN_KEYWORDS:
+        return None
+    skip = {str(k) for k in exclude}
+    best: tuple[str, float] | None = None
+    for key, row in open_rows(store):
+        if key in skip or is_glance(key, row) or row.get(MERGED_INTO_FIELD):
+            continue
+        expires = epoch(row.get("expires_at"))
+        if expires is not None and now >= expires:
+            continue
+        other = keywords(str(row.get("question") or ""))
+        if len(words & other) < NEAR_DUP_MIN_KEYWORDS:
+            continue
+        score = containment(words, other)
+        if score > REARM_OVERLAP and (best is None or score > best[1]):
+            best = (key, score)
+    return best
+
+
+def rearm(store: StoreLike, key: str, *, now: float, origin: str, writer: str,
+          score: float | None = None) -> bool:
+    """BRIEF 443: `times` + 1, `last_touched_ts`, the new origin on `why`.
+
+    One `curiosity.rearmed` ledger row, counts and kinds only.
+    """
+    row = _raw_row(store, key)
+    if row is None or not is_open(row):
+        return False
+    row["times"] = max(as_int(row.get("times")), 1) + 1
+    row["last_touched_ts"] = now
+    why = str(row.get("why") or "").strip()
+    row["why"] = f"{why}; {origin}" if why else str(origin)
+    _write_row(store, key, row)
+    append_ledger(store, LEDGER_SOURCE, {
+        "event": REARM_EVENT, "family": LEDGER_SOURCE, "key": key, "origin": str(origin),
+        "times": row["times"], "score": None if score is None else round(float(score), 4),
+        "at": iso(now)}, writer=writer)
+    return True
+
+
 def retire(store: StoreLike, key: str, *, now: float, by: int, why: str,
            kind: str = "retracted") -> bool:
     """CURIOSITY'S OWN RETIREMENT (brief 408; 396's `_retire_curiosity` body,

@@ -348,7 +348,66 @@ def mark_moment(
     )
 
 
+#: BRIEF 443 (3): what a note did, so the inner life's pass knows.
+WONDER_MINTED = "minted"
+WONDER_REARMED = "rearmed"
+WONDER_REFUSED = "refused"
+
+
+def curiosity_target(store: Any, question: str, *, now: float) -> tuple[str, str]:
+    """BRIEF 443: the row a note of `question` would land on, and how.
+
+    Its own key when that row is open (a re-note); else an open row it
+    near-duplicates (`curiosity.near_open`); else its own key, minted.
+    """
+    from mind.curiosity import is_open, near_open
+
+    from ..tools.memory import curiosity_key
+
+    key = curiosity_key(question)
+    existing = _raw_state(store, key)
+    if existing is not None and is_open(existing):
+        return key, WONDER_REARMED
+    near = near_open(store, question, now=now, exclude=(key,))
+    if near is not None:
+        return near[0], WONDER_REARMED
+    return key, WONDER_MINTED
+
+
+def note_curiosity_outcome(
+    store: Any, question: str, *, now: float, why: str = "", topic: str | None = None
+) -> tuple[str, str | None]:
+    """BRIEF 443: `note_curiosity`, saying which happened -- minted, re-armed or
+    refused -- with the key it landed on.
+
+    A near-duplicate of ANOTHER open row re-arms that row (`curiosity.rearm`:
+    `times` + 1, `last_touched_ts`, this note's origin on its `why`) and writes
+    no sibling; a re-note of its own open row is a re-arm by key, as before.
+    """
+    if not str(question or "").strip():
+        return WONDER_REFUSED, None
+    from mind.curiosity import rearm
+
+    from ..tools.memory import curiosity_key
+
+    target, how = curiosity_target(store, question, now=now)
+    if target != curiosity_key(question) and rearm(
+            store, target, now=now, origin=str(why or "live"), writer=WRITER):
+        return WONDER_REARMED, target
+    key = _write_curiosity(store, question, now=now, why=why, topic=topic)
+    if key is None:
+        return WONDER_REFUSED, None
+    return (how if key == target else WONDER_MINTED), key
+
+
 def note_curiosity(
+    store: Any, question: str, *, now: float, why: str = "", topic: str | None = None
+) -> str | None:
+    """The key a note landed on (BRIEF 443: possibly a near-duplicate's), or None."""
+    return note_curiosity_outcome(store, question, now=now, why=why, topic=topic)[1]
+
+
+def _write_curiosity(
     store: Any, question: str, *, now: float, why: str = "", topic: str | None = None
 ) -> str | None:
     """`curiosity.py add --ephemeral --origin live` as `note_curiosity`'s rows.

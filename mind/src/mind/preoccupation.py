@@ -35,7 +35,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
 
-from . import residents
+from . import curiosity, residents
 from .common import (
     DEFAULT_TZ,
     StoreLike,
@@ -233,7 +233,8 @@ def prune(store: StoreLike, now: float) -> dict[str, Any]:
 # ------------------------------------------------------------- the pass
 
 
-def window(store: StoreLike, now: float) -> list[residents.Beat]:
+def window(store: StoreLike, now: float, *, session_id: str = "",
+           his_sources: Sequence[str] = ()) -> list[residents.Beat]:
     """`inner_voice.py:851-869`: the four-way slice, sorted by ts.
 
     A beat's lane is its `source`: `lived` is a lived beat, `soma` is the
@@ -243,11 +244,14 @@ def window(store: StoreLike, now: float) -> list[residents.Beat]:
     concern navel-gazes".
     """
     beats = residents.substrate(
-        store, now, moments_s=WINDOW_MOMENTS_S, lived_s=WINDOW_LIVED_S
+        store, now, moments_s=WINDOW_MOMENTS_S, lived_s=WINDOW_LIVED_S,
+        session_id=session_id, his_sources=his_sources,
     )
     lanes: dict[str, list[residents.Beat]] = {name: [] for name, _ in SLICE}
     for beat in beats:
-        if beat.kind == "lived":
+        #: BRIEF 443: his turn is a thing the people here said -- the lane
+        #: this slice was built for and no writer ever filled.
+        if beat.kind in ("lived", residents.TURN_KIND):
             lanes["lived"].append(beat)
         elif beat.source == "soma":
             lanes["soma"].append(beat)
@@ -262,9 +266,10 @@ def window(store: StoreLike, now: float) -> list[residents.Beat]:
     return chosen
 
 
-def prepare(store: StoreLike, now: float) -> Pass | None:
+def prepare(store: StoreLike, now: float, *, session_id: str = "",
+            his_sources: Sequence[str] = ()) -> Pass | None:
     prune(store, now)
-    beats = window(store, now)
+    beats = window(store, now, session_id=session_id, his_sources=his_sources)
     if len(beats) < SLICE_MIN:
         return None
     return Pass(
@@ -453,9 +458,19 @@ def apply(
     distinct = {b.id: b for b in beats}
     if len(distinct) < MIN_BEATS:
         return _record(store, now, {"concern": None, "why": "fewer than two beats resolve"})
-    if not any(not b.reflective for b in distinct.values()):
-        return _record(store, now, {"concern": None, "why": "every cited beat is reflective"})
     cited = list(distinct.values())
+    if not any(not b.reflective for b in distinct.values()):
+        residents.record_refused(store, now=now, faculty="preoccupation",
+                                 reason="every cited beat is reflective", beats=cited,
+                                 writer=WRITER)
+        return _record(store, now, {"concern": None, "why": "every cited beat is reflective"})
+    #: BRIEF 443: and `rest` -- the doze -- is the inner life's own too; 438's
+    #: #16 rested on four `rest` beats and nothing else.
+    if not residents.outside_ground(cited):
+        residents.record_refused(store, now=now, faculty="preoccupation",
+                                 reason=residents.WHY_INNER_LIFE_ONLY, beats=cited,
+                                 writer=WRITER)
+        return _record(store, now, {"concern": None, "why": residents.WHY_INNER_LIFE_ONLY})
     refused = _refused_by_resolution(text, cited)
     if refused:
         return _record(store, now, {"concern": None, "why": refused})
@@ -513,6 +528,7 @@ def _commit(
     write_state(store, STATE, state, writer=WRITER)
 
     armed = None
+    rearmed = None
     if any(c.get("id") == hit["id"] for c in state["concerns"]):
         # `inner_voice.py:809-834`: only watch terms that appear in the cited
         # beats' text may arm -- the same trace loom's grounding demands.
@@ -520,14 +536,24 @@ def _commit(
         for beat in beats:
             corpus |= residents.terms_of(beat.text)
         terms = [t for t in watch if residents.terms_of(t) & corpus]
-        if terms:
+        arm_id = f"preoccupation-{hit['id']}"
+        #: BRIEF 443 (2): a near-duplicate of another OPEN row re-arms that row
+        #: (this concern's own arm is the same question and re-arms by key).
+        near = curiosity.near_open(store, text, now=now,
+                                   exclude=(f"{residents.CURIOSITY_PREFIX}{arm_id}",)
+                                   ) if terms else None
+        if near is not None and curiosity.rearm(store, near[0], now=now,
+                                                origin="preoccupation", writer=WRITER,
+                                                score=near[1]):
+            rearmed = near[0]
+        elif terms:
             armed = residents.arm_curiosity(
                 store,
                 now=now,
                 faculty="preoccupation",
                 #: 295: this faculty's arm kind, from the one vocabulary.
                 kind=residents.KIND_PREOCCUPATION,
-                arm_id=f"preoccupation-{hit['id']}",
+                arm_id=arm_id,
                 question=text,
                 watch_terms=terms,
                 refractory_s=OPPORTUNITY_REFRACTORY_S,
@@ -544,6 +570,7 @@ def _commit(
             "text": text,
             "outcome": outcome,
             "armed": armed,
+            **({"rearmed": rearmed} if rearmed else {}),
             "beat_ids": beat_ids,
             "why": "",
         },

@@ -763,7 +763,8 @@ def _mark(row: Mapping[str, Any]) -> str:
 #: `dict[reason, n]` (`inner_life.py:862`, `counts["drops"] = drops`), so
 #: `sum(effects.values())` over the raw dict would raise or lie. It is carried
 #: beside the counts, as a breakdown.
-EFFECT_COUNT_EXTRAS = ("dropped", "idea_default_moment")
+#: BRIEF 443: `wonder_rearmed`, the questions that touched an open row.
+EFFECT_COUNT_EXTRAS = ("dropped", "idea_default_moment", "wonder_rearmed")
 #: The breakdown key, by name, so the split above is one constant and not a
 #: literal in three branches.
 EFFECT_DROPS = "drops"
@@ -788,6 +789,7 @@ EFFECT_WORDS = {
     "REACT": ("reaction", "reactions"),
     "dropped": ("dropped line", "dropped lines"),
     "idea_default_moment": ("idea with no moment", "ideas with no moment"),
+    "wonder_rearmed": ("question re-armed", "questions re-armed"),
 }
 
 #: The trigger kinds in words. Keyed on the writer's OWN constants, imported,

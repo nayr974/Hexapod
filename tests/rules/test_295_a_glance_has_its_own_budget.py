@@ -1050,6 +1050,9 @@ EXPECTED_SITES = {
         "440: the ended pass is shown the questions, never the arms",
     ("mind/src/mind/agenda.py", "resolve_asked", "is_arm"):
         "440: his reply closes a question, never an arm",
+    #: BRIEF 443: a glance is no near-duplicate either way; its key is its label.
+    ("mind/src/mind/curiosity.py", "near_open", "is_glance"):
+        "443: a near-duplicate re-arms an open row, never a glance",
 }
 
 #: The per-site read COUNT, because a set alone loses a second read at one
@@ -1083,6 +1086,7 @@ EXPECTED_READS = {
     ("brain/src/brain/context/blocks.py", "_curiosity_class", "curiosity_budget"): 1,
     ("brain/src/brain/mind_loop/inner_life.py", "open_questions_block", "is_arm"): 1,
     ("mind/src/mind/agenda.py", "resolve_asked", "is_arm"): 1,
+    ("mind/src/mind/curiosity.py", "near_open", "is_glance"): 1,
 }
 
 #: **AN IMPORT IS NOT A READ AND IS NOT COUNTED, EITHER WAY ROUND.** A plain

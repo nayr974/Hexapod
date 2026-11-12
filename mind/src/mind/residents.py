@@ -125,6 +125,53 @@ class Beat:
     def reflective(self) -> bool:
         return self.source in REFLECTIVE_SOURCES
 
+    @property
+    def inner_life_own(self) -> bool:
+        """BRIEF 443: is this row the inner life's own, and so no ground?"""
+        return self.source in INNER_LIFE_OWN_SOURCES
+
+
+#: **BRIEF 443: THE ROWS THAT ARE THE INNER LIFE'S OWN, AND SO NOT GROUND.**
+#: `REFLECTIVE_SOURCES` and the doze: a `rest` beat is the robot's own sleep
+#: cycle written by `rest_beats`, and 438's #16 rested on four of them alone
+#: because `rest` was never in the firewall (results 438 section 2). A
+#: reflective, reverie, loom or preoccupation question needs at least ONE
+#: cited row outside this set -- a turn, a moment the robot marked with the
+#: tool in a conversation, a felt event -- or it is not written.
+INNER_LIFE_OWN_SOURCES = REFLECTIVE_SOURCES | frozenset({"rest"})
+#: The reason on the pass row and on the `curiosity.refused` row.
+WHY_INNER_LIFE_ONLY = "every cited row is the inner life's own"
+REFUSED_EVENT = "curiosity.refused"
+#: BRIEF 443: his turns offered beside the moments, newest last, at most this
+#: many. A turn is cited as `t<turns.id>`.
+TURN_KIND = "turn"
+TURN_BEATS = 6
+TURN_SCAN = 60
+
+
+def outside_ground(beats: Sequence[Beat]) -> list[Beat]:
+    """BRIEF 443: the cited rows that are NOT the inner life's own."""
+    return [b for b in beats if not b.inner_life_own]
+
+
+def record_refused(store: StoreLike, *, now: float, faculty: str, reason: str,
+                   beats: Sequence[Beat], writer: str, count: int = 1) -> int | None:
+    """BRIEF 443: ONE `curiosity.refused` row per pass, counting what it refused.
+
+    Counts and kinds only: the cited ids and their sources, never the text.
+    """
+    sources: dict[str, int] = {}
+    for beat in beats:
+        sources[beat.source] = sources.get(beat.source, 0) + 1
+    return append_ledger(
+        store,
+        MEMORY_SOURCE,
+        {"event": REFUSED_EVENT, "family": MEMORY_FAMILY, "faculty": str(faculty),
+         "count": int(count), "reason": str(reason), "at": iso(now),
+         "beat_ids": [b.id for b in beats], "sources": sources},
+        writer=writer,
+    )
+
 
 def _ledger_rows(store: StoreLike, source: str, limit: int) -> list[dict[str, Any]]:
     try:
@@ -142,6 +189,8 @@ def substrate(
     moments_s: float,
     lived_s: float,
     limit: int = SUBSTRATE_LIMIT,
+    session_id: str = "",
+    his_sources: Sequence[str] = (),
 ) -> list[Beat]:
     """`inner_voice.py:582-611`: recent moments and lived beats, newest last.
 
@@ -176,15 +225,59 @@ def substrate(
                 kind=kind,
             )
         )
+    #: BRIEF 443: HIS TURNS, so a faculty has something real to cite. Only
+    #: when the caller hands in his sources (`mind/` cannot import
+    #: `row_keys.HIS_TURN_SOURCES`); with none the substrate is as it was.
+    out.extend(heard(store, now, window_s=moments_s, session_id=session_id,
+                     his_sources=his_sources))
     out.sort(key=lambda b: b.ts)
+    return out
+
+
+def _turn_beat(row: Mapping[str, Any]) -> Beat:
+    return Beat(id=f"t{row.get('id')}", ts=epoch(row.get("ts")) or 0.0,
+                source=TURN_KIND, text=truncate(row.get("text"), 400), kind=TURN_KIND)
+
+
+def heard(store: StoreLike, now: float, *, window_s: float, session_id: str = "",
+          his_sources: Sequence[str] = (), limit: int = TURN_BEATS) -> list[Beat]:
+    """BRIEF 443: his newest turns inside the window, as citable beats."""
+    sources = tuple(str(s) for s in his_sources)
+    if not sources:
+        return []
+    where: dict[str, Any] = {"role": "user"}
+    if session_id:
+        where["session_id"] = str(session_id)
+    try:
+        rows = store.query("turns", where=where, order="id desc", limit=TURN_SCAN)
+    except Exception:  # noqa: BLE001 - a read must never kill a tick
+        log.warning("residents: turns could not be read", exc_info=True)
+        return []
+    out: list[Beat] = []
+    for row in rows:
+        if str(row.get("source") or "") not in sources or not str(row.get("text") or "").strip():
+            continue
+        at = epoch(row.get("ts"))
+        if at is None or now - at > window_s or at > now:
+            continue
+        out.append(_turn_beat(row))
+        if len(out) >= limit:
+            break
     return out
 
 
 def resolve(store: StoreLike, beat_id: str) -> Beat | None:
     """`moments.get`/`lived.get`: does this anchor id name a real row?"""
     text = str(beat_id or "").strip()
-    if len(text) < 2 or text[0] not in ("m", "l") or not text[1:].isdigit():
+    if len(text) < 2 or text[0] not in ("m", "l", "t") or not text[1:].isdigit():
         return None
+    if text[0] == "t":
+        #: BRIEF 443: a turn is cited by its own row id and must name one.
+        try:
+            turns = store.query("turns", where={"id": int(text[1:])}, limit=1)
+        except Exception:  # noqa: BLE001
+            return None
+        return _turn_beat(turns[0]) if turns else None
     try:
         rows = store.query("ledger", where={"id": int(text[1:])}, limit=1)
     except Exception:  # noqa: BLE001
@@ -1578,6 +1671,7 @@ __all__ = [
     "GLANCE_CAP",
     "GLANCE_KINDS",
     "GLANCE_PREFIXES",
+    "INNER_LIFE_OWN_SOURCES",
     "INNER_LIFE_SOURCES",
     "KIND_ABSENT",
     "KIND_FIELD",
@@ -1599,12 +1693,16 @@ __all__ = [
     "REFLECTIVE_CAP",
     "REFLECTIVE_SOURCES",
     "REFLECTIVE_STATE",
+    "REFUSED_EVENT",
     "SALIENCE_HALFLIFE_D",
     "SIG_TERMS",
+    "TURN_BEATS",
+    "TURN_KIND",
     "VIEW_KINDS",
     "VIEW_ORIGIN",
     "VOICED_GIVEUP_S",
     "VOICED_WAIT_S",
+    "WHY_INNER_LIFE_ONLY",
     "WRITEBACK_STATE",
     "admit_moment",
     "arm_curiosity",
@@ -1621,6 +1719,7 @@ __all__ = [
     "due",
     "error_key",
     "grounded",
+    "heard",
     "is_arm",
     "is_glance",
     "jaccard",
@@ -1628,8 +1727,10 @@ __all__ = [
     "live_arms",
     "load_reflective",
     "note_for_key",
+    "outside_ground",
     "read_curiosities",
     "record_reflective_fire",
+    "record_refused",
     "resolve",
     "rest_beats",
     "run_key",

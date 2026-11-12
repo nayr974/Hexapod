@@ -730,10 +730,18 @@ class ReflectiveJobs:
         )
         return outcome, out
 
+    def _heard(self) -> dict[str, Any]:
+        """BRIEF 443: his turns on the robot's session, for the substrate."""
+        from ..row_keys import HIS_TURN_SOURCES
+
+        return {"session_id": str(self.mind.config.session_id or ""),
+                "his_sources": HIS_TURN_SOURCES}
+
     async def run_loom(self) -> dict[str, Any]:
         return await self._pass(
             "loom",
-            lambda store, now: loom_engine.prepare(store, now, loom_engine.LOOM),
+            lambda store, now: loom_engine.prepare(store, now, loom_engine.LOOM,
+                                                   **self._heard()),
             loom_engine.apply,
             enabled=self.config.loom,
         )
@@ -741,7 +749,8 @@ class ReflectiveJobs:
     async def run_reverie(self) -> dict[str, Any]:
         return await self._pass(
             "reverie",
-            lambda store, now: loom_engine.prepare(store, now, reverie_engine.REVERIE),
+            lambda store, now: loom_engine.prepare(store, now, reverie_engine.REVERIE,
+                                                   **self._heard()),
             loom_engine.apply,
             enabled=self.config.reverie,
         )
@@ -996,7 +1005,7 @@ class ReflectiveJobs:
     async def run_preoccupation(self) -> dict[str, Any]:
         return await self._pass(
             "preoccupation",
-            preoccupation_engine.prepare,
+            lambda store, now: preoccupation_engine.prepare(store, now, **self._heard()),
             preoccupation_engine.apply,
             enabled=self.config.preoccupation,
             recheck=self._preoccupation_recheck() if self.config.preoccupation_recheck

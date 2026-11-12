@@ -1928,6 +1928,11 @@ def _rows_since(store: Any, cutoff: float, *, limit: int = 500,
 #: work now and leave `social.initiate` rows a census can join.
 
 
+#: BRIEF 443 (3): a WONDER that re-armed an open row rather than minting one,
+#: counted beside `WONDER` (which counts every one written either way).
+WONDER_REARMED_COUNT = "wonder_rearmed"
+
+
 def apply_effects(store: Any, effects: list[dict[str, Any]], *,
                   now: float, event: dict[str, Any] | None = None,
                   session_id: str = "reachy") -> dict[str, int]:
@@ -1957,6 +1962,9 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *,
     #: hallucinated mood tag from an invented moment from a resolution with
     #: no source, which are three different things to fix.
     drops: dict[str, int] = {}
+    #: BRIEF 443: the rows this pass's WONDERs landed on, and how many re-armed.
+    wondered: set[str] = set()
+    counts[WONDER_REARMED_COUNT] = 0
 
     def drop(reason: str) -> None:
         counts["dropped"] += 1
@@ -1986,11 +1994,21 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *,
                 significance="normal",
             )
         elif kind == "WONDER":
-            if route_effects.note_curiosity(
-                store, text[:500], now=now, why=f"{SOURCE}", topic=None
-            ) is None:
+            #: BRIEF 443 (3): THE VERB SAYS WHICH HAPPENED -- minted, re-armed
+            #: or refused -- and a WONDER landing on a row this pass already
+            #: wrote or re-armed is not tried again.
+            target, _how = route_effects.curiosity_target(store, text[:500], now=now)
+            if target in wondered:
+                drop("wonder_same_pass")
+                continue
+            outcome, landed = route_effects.note_curiosity_outcome(
+                store, text[:500], now=now, why=f"{SOURCE}", topic=None)
+            if landed is None:
                 drop("wonder_not_written")
                 continue
+            wondered.add(landed)
+            if outcome == route_effects.WONDER_REARMED:
+                counts[WONDER_REARMED_COUNT] += 1
         elif kind == "IDEA":
             #: **AN IDEA WITH AN UNKNOWN MOMENT IS KEPT, NOT DROPPED** (task
             #: 189 step 1, the planning session's ruling, 2026-10-15). The ONLY

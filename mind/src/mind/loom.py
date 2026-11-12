@@ -42,7 +42,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
 
-from . import agenda, cooling, residents, topics
+from . import agenda, cooling, curiosity, residents, topics
 from .common import (
     DEFAULT_TZ,
     StoreLike,
@@ -191,7 +191,8 @@ def render(beats: Sequence[residents.Beat]) -> str:
     return "\n".join(f"{b.id} ({b.source}): {b.text}" for b in beats)
 
 
-def prepare(store: StoreLike, now: float, spec: Spec = LOOM) -> Pass | None:
+def prepare(store: StoreLike, now: float, spec: Spec = LOOM, *, session_id: str = "",
+            his_sources: Sequence[str] = ()) -> Pass | None:
     """The substrate and the arm cap. `None` when there is nothing to do.
 
     The cap is checked *before* the model call, not after: an eleventh arm the
@@ -204,10 +205,18 @@ def prepare(store: StoreLike, now: float, spec: Spec = LOOM) -> Pass | None:
     #: the expiry mattered, and a count taken later would be taken after the
     #: new arm was written.
     expired = len(residents.expired_arms(store, spec.prefix, now))
-    beats = residents.substrate(store, now, moments_s=MOMENTS_S, lived_s=LIVED_S)
+    beats = residents.substrate(store, now, moments_s=MOMENTS_S, lived_s=LIVED_S,
+                                session_id=session_id, his_sources=his_sources)
     if len(beats) < SUBSTRATE_MIN:
         return None
-    beats = tuple(beats[-SUBSTRATE_MAX:])
+    #: BRIEF 443: HIS TURNS KEEP THEIR PLACE. The newest sixteen by time are
+    #: mostly doze beats (556 `rest` moments in 14 days on the live store
+    #: against 50 the robot marked itself), so the turns are taken first and
+    #: the moments fill the rest; with no turns this is the old cut exactly.
+    turns = [b for b in beats if b.kind == residents.TURN_KIND]
+    others = [b for b in beats if b.kind != residents.TURN_KIND]
+    beats = tuple(sorted(turns + others[-(SUBSTRATE_MAX - len(turns)):],
+                         key=lambda b: b.ts))
     #: BRIEF 368 (amendment 17:03Z): THE PASS IS SHOWN WHAT HAS BEEN RAISED,
     #: and whether he took it up, so it does not re-derive the same subject
     #: from the same record. "" when nothing was raised: the prompt is then
@@ -246,6 +255,17 @@ def apply(
     )
     if not beats:
         return _record(store, now, spec, {"armed": None, "why": why, **expired})
+    #: **BRIEF 443: SPECULATION IS NEVER EVIDENCE** (personality.md section 8).
+    #: A realization every cited row of which is the inner life's own -- its
+    #: notes, reflections, doze beats -- is not written, and the refusal is
+    #: counted on its own ledger row.
+    if not residents.outside_ground(beats):
+        residents.record_refused(store, now=now, faculty=spec.name,
+                                 reason=residents.WHY_INNER_LIFE_ONLY, beats=beats,
+                                 writer=spec.writer)
+        return _record(store, now, spec, {
+            "armed": None, "why": residents.WHY_INNER_LIFE_ONLY,
+            "beat_ids": [b.id for b in beats], **expired})
     #: **RESULTS 309 OPTION 1: THE DEDUP AT THE ARM, BEFORE THE ROW EXISTS.**
     #:
     #: This faculty re-runs every `refractory_s` and arms a NEW curiosity each
@@ -286,6 +306,15 @@ def apply(
         return _record(store, now, spec, {
             "armed": None, "why": topics.STATE_JOINED, "joined": joined["topic"],
             "score": joined["score"], "topic_state": joined["work"], **expired})
+    #: BRIEF 443 (2): A NEAR-DUPLICATE OF ANY OPEN ROW RE-ARMS IT. What reaches
+    #: here scored under both bars above; more than half its words in an open
+    #: row is the same question again, so that row is touched, not a sibling.
+    near = curiosity.near_open(store, realization, now=now)
+    if near is not None and curiosity.rearm(store, near[0], now=now, origin=spec.name,
+                                            writer=spec.writer, score=near[1]):
+        return _record(store, now, spec, {
+            "armed": None, "why": curiosity.REARM_EVENT, "rearmed": near[0],
+            "score": round(near[1], 4), "beat_ids": [b.id for b in beats], **expired})
     arm_id = f"{spec.prefix}{int(now * 1000):x}"
     key = residents.arm_curiosity(
         store,
