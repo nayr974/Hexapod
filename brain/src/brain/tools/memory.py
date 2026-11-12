@@ -1107,6 +1107,11 @@ RECALL_PARAMETERS: Mapping[str, Any] = {
                 "but 'day' and 'week', where a date range alone is enough. A "
                 "date (2026-09-01) or a week (2026-W36) here is a direct "
                 "lookup of that day or that week."
+                #: BRIEF 446 (8): ONE sentence, in the sealed prefix; the
+                #: text above is byte-for-byte what it was.
+                " For a day or a week, give the date (or since/until) and "
+                "leave query empty; add words only to narrow a day you "
+                "already have."
             ),
         },
         "about": {

@@ -241,3 +241,24 @@ def test_the_day_answer_stays_inside_RECALL_MAX_LINES(store):
     got = recall(store, kind="day", since=day.isoformat(), until=day.isoformat())
     assert got["found"] == memory_tool.RECALL_MAX_LINES, got["found"]
     assert "a long day" in got["memories"][0]
+
+
+# ------------------------------------------- 446 (8): how to ask for a day
+
+#: The description as it was before 446, byte for byte. It sits in the
+#: sealed prefix, so (8) adds ONE sentence and changes nothing else.
+QUERY_BEFORE_446 = (
+    "What to look for, in your own words. Required for every kind "
+    "but 'day' and 'week', where a date range alone is enough. A "
+    "date (2026-09-01) or a week (2026-W36) here is a direct "
+    "lookup of that day or that week.")
+
+
+def test_the_query_description_SAYS_HOW_TO_ASK_FOR_A_DAY_in_one_added_sentence():
+    text = memory_tool.RECALL_PARAMETERS["properties"]["query"]["description"]
+    assert text.startswith(QUERY_BEFORE_446), text
+    added = text[len(QUERY_BEFORE_446):]
+    assert added.startswith(" ") and added.count(".") == 1 and added.endswith("."), added
+    low = added.lower()
+    assert "day" in low and "week" in low and "leave query empty" in low, added
+    assert "since/until" in low and "narrow" in low, added
