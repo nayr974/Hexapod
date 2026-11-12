@@ -363,6 +363,7 @@ def recall(
     # Unconditional since task 185 step 1: `session_id` cannot be None here,
     # the guard at the top of the function having refused that call outright.
     hits = _scope_to_session(store, hits, session_id)
+    hits = _facts_in_force(store, hits)
     ordered = sorted(hits.values(), key=_rank_key)[: k + 2 * k_fts]
     if ordered and not budget.gone(clock):
         ordered = _hydrate_turns(store, ordered)
@@ -664,6 +665,63 @@ def _scope_to_session(
                         "and was dropped", hit.source_table)
             continue
         out[key] = hit
+    return out
+
+
+#: BRIEF 447: the memory family's withdrawal rows. They are the filing card of
+#: a fact taken back, never a memory, so the block does not show them.
+FACT_WITHDRAWAL_EVENTS = frozenset({"fact.retracted", "fact.superseded"})
+
+
+def _facts_in_force(
+    store: Any, hits: dict[tuple[str, int], Hit]
+) -> dict[tuple[str, int], Hit]:
+    """BRIEF 447 (3), (4): a `remember_fact` hit is shown only while its fact is.
+
+    The ledger row of a `remember_fact` names its `fact.*` key; that row is
+    read, and a fact retracted, superseded or past its `valid_until` is
+    dropped even on an exact-word match. One kept is rendered as its words
+    with its key (`[fact.ryan.pref.coffee-not-tea] Ryan drinks coffee`), so
+    the robot can hand the key to `forget_fact` or `replaces`. A withdrawal
+    row is dropped. A `remember_fact` row with no key, or whose key has no
+    row, is left as it was. Two primary-key reads, only when a ledger hit is
+    in hand; a read that fails drops the memory family's hits (a fact taken
+    back is worse to show than a fact missed).
+    """
+    ids = sorted({h.source_id for h in hits.values() if h.source_table == "ledger"})
+    if not ids:
+        return hits
+    from ..tools import memory as memory_tool
+
+    try:
+        rows = {int(r["id"]): r.get("json") for r in store.query("ledger", where={"id": ids})}
+        payloads = {i: (json.loads(v) if isinstance(v, str) else v) for i, v in rows.items()}
+        keys = sorted({str(p["key"]) for p in payloads.values()
+                       if isinstance(p, dict) and p.get("event") == "remember_fact"
+                       and p.get("key")})
+        facts = ({str(r["key"]): r.get("json") for r in store.query("state", where={"key": keys})}
+                 if keys else {})
+    except Exception:  # noqa: BLE001 - fail closed on the memory family's rows
+        log.warning("recall: the fact check over ledger hits failed", exc_info=True)
+        return {k: h for k, h in hits.items()
+                if not (h.source_table == "ledger" and h.source == "memory")}
+    out: dict[tuple[str, int], Hit] = {}
+    for k, found in hits.items():
+        hit = found
+        payload = payloads.get(hit.source_id) if hit.source_table == "ledger" else None
+        if isinstance(payload, dict):
+            event = payload.get("event")
+            if event in FACT_WITHDRAWAL_EVENTS:
+                continue
+            fact = facts.get(str(payload.get("key") or "")) if event == "remember_fact" else None
+            if isinstance(fact, str):
+                fact = json.loads(fact)
+            if isinstance(fact, dict) and fact.get("fact"):
+                if not memory_tool.fact_in_force(fact):
+                    continue
+                hit = dataclasses.replace(hit, text=memory_tool.fact_line(
+                    str(payload["key"]), str(fact["fact"])))
+        out[k] = hit
     return out
 
 

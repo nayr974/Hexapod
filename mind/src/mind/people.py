@@ -151,6 +151,28 @@ SEAM_WARMTH_FLOOR = 0.4
 FACT_KEY_PREFIX = "fact."
 CURIOSITY_KEY_PREFIX = "curiosity."
 
+#: **BRIEF 447: A `fact.*` ROW THE ROBOT FORGOT OR CORRECTED IS KEPT AND
+#: MARKED, NEVER DELETED.** `forget_fact` sets `status: retracted`;
+#: `remember_fact` with `replaces` sets the old row's `status: superseded`.
+#: Every reader of `fact.*` rows skips both, and a `valid_until` before the
+#: day it reads on (`tool_fact_in_force`); `brain/tools/memory.py` imports
+#: these so the grammar has one spelling.
+FACT_RETRACTED = "retracted"
+FACT_SUPERSEDED = "superseded"
+FACT_WITHDRAWN = (FACT_RETRACTED, FACT_SUPERSEDED)
+
+
+def tool_fact_in_force(payload: Mapping[str, Any], *, date: str) -> bool:
+    """BRIEF 447: a `fact.*` row's payload is still true on `date` (YYYY-MM-DD).
+
+    False for a retracted or superseded row and for a `valid_until` before
+    `date` -- a fact valid until a day is true through that day.
+    """
+    if str(payload.get("status") or "") in FACT_WITHDRAWN:
+        return False
+    valid_until = str(payload.get("valid_until") or "")
+    return not (valid_until and valid_until < date)
+
 CURATE_SCHEMA: dict[str, Any] = {
     "type": "object",
     "additionalProperties": False,
@@ -792,6 +814,11 @@ def decay_facts(
     words = {slug(w) for w in taste_words if slug(w)}
     for fact in record.get("facts") or []:
         row = dict(fact)
+        #: BRIEF 447: a copy of a fact the robot forgot or corrected goes to
+        #: the archive under that word, ahead of everything else.
+        if row.get("withdrawn") in FACT_WITHDRAWN:
+            archived.append({**row, "archived_as": row["withdrawn"], "archived_on": date})
+            continue
         valid_until = str(row.get("valid_until") or "")
         if valid_until and valid_until < date:
             archived.append({**row, "archived_as": "expired", "archived_on": date})
@@ -858,7 +885,10 @@ def archive_facts(archive: dict[str, Any], name: str, rows: Sequence[Mapping[str
 
 def archive_slice(archive: Mapping[str, Any], name: str, terms: Sequence[str]) -> list[dict]:
     """s7: "curator sees a keyword-relevance slice of 12"."""
-    rows = list((archive.get("archive") or {}).get(name) or [])
+    #: BRIEF 447: a fact he took back is not shown to the curator, which
+    #: would otherwise read it as an archived fact worth restoring.
+    rows = [r for r in (archive.get("archive") or {}).get(name) or []
+            if r.get("archived_as") not in FACT_WITHDRAWN]
     keys = {w for term in terms for w in slug(term).split() if len(w) > 2}
     scored = []
     for row in rows:
@@ -875,6 +905,10 @@ def adopt_tool_facts(store: StoreLike, record: dict[str, Any], *, date: str) -> 
     fact, kind, provenance, pin, valid_until}` -- "the grammar 6.4 will read",
     in its own words. This is 6.4 reading it: the model's own memory and the
     curator's are one tier, not two.
+
+    BRIEF 447: a row not in force on `date` (`tool_fact_in_force`) is not
+    adopted, and a copy already adopted of a retracted or superseded row is
+    marked `withdrawn` so `decay_facts` archives it under that word.
     """
     name = str(record.get("name") or "")
     try:
@@ -887,6 +921,14 @@ def adopt_tool_facts(store: StoreLike, record: dict[str, Any], *, date: str) -> 
         payload = row.get("json")
         if not isinstance(payload, Mapping):
             continue
+        if not tool_fact_in_force(payload, date=date):
+            status = str(payload.get("status") or "")
+            if status in FACT_WITHDRAWN:
+                gone = slug(payload.get("fact"))
+                for fact in record.get("facts") or ():
+                    if slug(fact.get("text")) == gone:
+                        fact["withdrawn"] = status
+            continue
         made = add_fact(
             record, payload.get("fact"), kind=str(payload.get("kind") or "state"),
             provenance=str(payload.get("provenance") or "stated"), date=date,
@@ -898,6 +940,43 @@ def adopt_tool_facts(store: StoreLike, record: dict[str, Any], *, date: str) -> 
 
 
 # ------------------------------------------------------------ live writes
+
+
+def withdraw_fact(store: StoreLike, who: str, text: str, *, date: str,
+                  status: str) -> int:
+    """BRIEF 447: the adopted copy of a fact the robot forgot or corrected,
+    moved to the person's archive under `status` at once.
+
+    Without this the copy `adopt_tool_facts` made would stay in the record --
+    and in the briefing's "He has told me:" lines -- until the next nightly.
+    Moved, never deleted (`archived_as` is `retracted` or `superseded`).
+    Returns how many copies moved.
+    """
+    if status not in FACT_WITHDRAWN:
+        raise ValueError(f"status must be one of {FACT_WITHDRAWN}")
+    key, gone = slug(who), slug(text)
+    if not key or not gone:
+        return 0
+    state = load(store)
+    people = dict(state.get("people") or {})
+    record = people.get(key)
+    if not isinstance(record, Mapping):
+        return 0
+    record = dict(record)
+    facts = list(record.get("facts") or ())
+    moved = [f for f in facts if isinstance(f, Mapping) and slug(f.get("text")) == gone]
+    if not moved:
+        return 0
+    record["facts"] = [f for f in facts if f not in moved]
+    people[key] = record
+    state["people"] = people
+    archive = load_archive(store)
+    archive_facts(archive, key, [{**f, "archived_as": status, "archived_on": date}
+                                 for f in moved])
+    save_archive(store, archive)
+    save(store, state)
+    return len(moved)
+
 
 
 def note(store: StoreLike, name: str, text: str, *, date: str, warmth: float = 0.0) -> bool:
@@ -1211,6 +1290,9 @@ __all__ = [
     "CADENCE_WINDOW_DAYS",
     "FACTS_CAP",
     "FACT_HALFLIFE_D",
+    "FACT_RETRACTED",
+    "FACT_SUPERSEDED",
+    "FACT_WITHDRAWN",
     "PRIMARY",
     "PROVENANCE_SALIENCE",
     "STATE",
@@ -1239,5 +1321,7 @@ __all__ = [
     "show",
     "status_for",
     "tombstone_strangers",
+    "tool_fact_in_force",
     "warmth_step",
+    "withdraw_fact",
 ]

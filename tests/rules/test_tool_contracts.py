@@ -568,6 +568,14 @@ PROMISES: dict[str, Promise] = {
         own_ledger=True,
         extra={"query": "coffee"},
     ),
+    #: 447: its schema requires nothing, because it takes a key OR who and
+    #: fact; the empty payload is refused in its own words, and nothing moves.
+    "forget_fact": Promise(
+        clause="'Name it by its key as recall showed it, or by who and the "
+               "fact's words.' -- neither given is refused.",
+        ok=False,
+        refusal="key is required, or who and fact together",
+    ),
     "remember_fact": Promise(
         clause="'one keyed `state` row per fact key' under "
                "`fact.<who>.<kind>.<slug>`, the kind defaulting to `state`.",

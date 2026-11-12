@@ -92,6 +92,12 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from mind.common import DEFAULT_TZ
+from mind.people import (
+    FACT_RETRACTED,
+    FACT_SUPERSEDED,
+    FACT_WITHDRAWN,
+    tool_fact_in_force,
+)
 from mind.residents import KIND_FIELD, KIND_QUESTION
 
 from mind import intentions as mind_intentions
@@ -170,6 +176,35 @@ def slug(text: str, *, limit: int = MAX_SLUG) -> str:
 def fact_key(who: str, kind: str, fact: str) -> str:
     """`fact.<who>.<kind>.<slug>`. The grammar 6.4 will read."""
     return f"fact.{slug(who, limit=24)}.{kind}.{slug(fact)}"
+
+
+#: BRIEF 447: what `forget_fact`'s `key` and `remember_fact`'s `replaces` must
+#: look like -- `fact_key`'s own output, so a key recall rendered is accepted
+#: back as it was shown and nothing else is.
+_FACT_KEY = re.compile(
+    r"^fact\.[a-z0-9]+(?:-[a-z0-9]+)*\.(?:" + "|".join(FACT_KINDS)
+    + r")\.[a-z0-9]+(?:-[a-z0-9]+)*$")
+
+
+def is_fact_key(text: str) -> bool:
+    """BRIEF 447: `text` is in the `fact.<who>.<kind>.<slug>` grammar."""
+    return isinstance(text, str) and len(text) <= 96 and bool(_FACT_KEY.match(text))
+
+
+def fact_in_force(payload: Mapping[str, Any], today: _dt.date | None = None) -> bool:
+    """BRIEF 447: not retracted, not superseded, and no `valid_until` before the
+    robot's day (`_today`). The one test every reader of `fact.*` rows takes."""
+    return tool_fact_in_force(payload, date=(today or _today()).isoformat())
+
+
+def fact_line(key: str, *parts: str) -> str:
+    """BRIEF 447 (4): a fact line, its key in the form the robot hands back.
+
+    `when · who · [fact.ryan.pref.coffee-not-tea] · text` -- the key sits
+    before the words so a line still ends with what the fact says.
+    """
+    *head, text = parts
+    return " · ".join(p for p in (*head, f"[{key}]" if key else "", text) if p)
 
 
 def curiosity_key(question: str) -> str:
@@ -294,30 +329,35 @@ def _recall_facts(store: Any, query: str, about: str | None,
       query that is only a name still lists that person's facts;
     * the rows are ranked by how many of the query's words they hold, then
       newest first, so the ten-line cut drops the weakest and the oldest.
+
+    **BRIEF 447: A ROW NOT IN FORCE IS NEVER RETURNED**, even on an exact
+    match: retracted, superseded, or past its `valid_until` (`fact_in_force`).
+    Each line carries its key (`fact_line`) so forget and replace can be aimed.
     """
     want = _terms(query)
     prefix = f"fact.{slug(about, limit=24)}." if about else "fact."
-    rows: list[tuple[str, str, str]] = []
+    rows: list[tuple[str, str, str, str]] = []
     names = _terms(about or "")
+    today = _today()
     for row in store.query("state", {"key": {"like": f"{prefix}%"}}):
         payload = row.get("json") if isinstance(row.get("json"), Mapping) else {}
         text = str(payload.get("fact") or "")
         when = payload.get("at") or row.get("updated_at")
-        if not text or not _since_ok(when, since):
+        if not text or not _since_ok(when, since) or not fact_in_force(payload, today):
             continue
         who = str(payload.get("who") or "")
         names |= _terms(who)
-        rows.append((str(when or ""), who, text))
+        rows.append((str(when or ""), who, text, str(row.get("key") or "")))
     subject = want - names
     scored: list[tuple[int, str, str]] = []
-    for when, who, text in rows:
+    for when, who, text, key in rows:
         score = 0
         if want:
             held = _terms(text) if subject else _terms(f"{who} {text}")
             score = len((subject or want) & held)
             if not score:
                 continue
-        scored.append((score, when, " · ".join(p for p in (when[:16], who, text) if p)))
+        scored.append((score, when, fact_line(key, when[:16], who, text)))
     scored.sort(key=lambda item: item[1], reverse=True)
     scored.sort(key=lambda item: item[0], reverse=True)
     counts["fact"] += len(scored)
@@ -762,13 +802,15 @@ def _recall_day_stamped(store: Any, source: str, since: str | None,
         return at is not None and start <= at < end
 
     facts: list[tuple[str, str]] = []
+    today = _today()
     for row in store.query("state", {"key": {"like": "fact.%"}}):
         payload = row.get("json") if isinstance(row.get("json"), Mapping) else {}
         text = str(payload.get("fact") or "")
         when = str(payload.get("at") or row.get("updated_at") or "")
-        if text and inside(when):
-            facts.append((when, " · ".join(p for p in (
-                "fact", when[:16], str(payload.get("who") or ""), text) if p)))
+        #: BRIEF 447: a fact not in force is not what that day remembered.
+        if text and inside(when) and fact_in_force(payload, today):
+            facts.append((when, fact_line(str(row.get("key") or ""), "fact", when[:16],
+                                          str(payload.get("who") or ""), text)))
     moments: list[tuple[str, str]] = []
     for row in store.query("ledger", {"source": source}, order="id desc", limit=500):
         payload = row.get("json") if isinstance(row.get("json"), Mapping) else {}
@@ -987,6 +1029,90 @@ def _upsert_state(store: Any, key: str, payload: dict[str, Any],
     return payload
 
 
+def _fact_key_argument(store: Any, key: str, name: str) -> Mapping[str, Any]:
+    """BRIEF 447: the in-force row under `key`, or a `SchemaError` naming why not.
+
+    A key outside the `fact.` grammar, a key with no row, and a row already
+    retracted or superseded are each refused, so a withdrawal cannot land on
+    a curiosity, a typo, or a fact already taken back.
+    """
+    if not is_fact_key(key):
+        raise SchemaError(f"{name} {key!r} is not a fact key; a key looks like "
+                          "fact.<who>.<kind>.<words>, as recall shows it")
+    row = store.get("state", key)
+    payload = row.get("json") if isinstance(row, Mapping) else None
+    if not isinstance(payload, Mapping) or not payload.get("fact"):
+        raise SchemaError(f"no fact is kept under {key}")
+    status = str(payload.get("status") or "")
+    if status in FACT_WITHDRAWN:
+        raise SchemaError(f"{key} is already {status}")
+    return payload
+
+
+def _facts_by_words(store: Any, who: str, words: str) -> list[str]:
+    """BRIEF 447: the in-force keys of `who`'s facts that `words` name.
+
+    Every row whose slug is `words`' own slug (one per kind), else the one row
+    holding the most of `words`' subject words -- at least half of them. Two
+    rows tied at the top are refused with their keys, so the robot can aim by
+    key; nothing is taken back on a guess.
+    """
+    today = _today()
+    rows: list[tuple[str, str]] = []
+    for row in store.query("state", {"key": {"like": f"fact.{slug(who, limit=24)}.%"}}):
+        payload = row.get("json") if isinstance(row.get("json"), Mapping) else {}
+        key = str(row.get("key") or "")
+        if is_fact_key(key) and payload.get("fact") and fact_in_force(payload, today):
+            rows.append((key, str(payload.get("fact"))))
+    exact = [k for k, _ in rows if k.endswith(f".{slug(words)}")]
+    if exact:
+        return exact
+    want = _terms(words) - _terms(who)
+    scored = sorted(((len(want & _terms(text)), k) for k, text in rows), reverse=True)
+    if not want or not scored or 2 * scored[0][0] < len(want) or not scored[0][0]:
+        raise SchemaError(f"no fact about {who} matches {words!r}; recall it first "
+                          "and forget it by its key")
+    top = [k for score, k in scored if score == scored[0][0]]
+    if len(top) > 1:
+        raise SchemaError("more than one fact matches; forget one by its key: "
+                          + ", ".join(top[:5]))
+    return top
+
+
+def _withdraw(store: Any, source: str, key: str, base: Mapping[str, Any], *,
+              status: str, why: str = "", superseded_by: str = "") -> None:
+    """BRIEF 447: mark `state[key]` `status` and write its one ledger row.
+
+    The row keeps every field it had and gains the mark, its stamp, the why
+    (a retraction) or the new key (a supersession) and the turn's `run_id`.
+    Its adopted copy in `mind.people` moves to that person's archive.
+    """
+    from mind import people
+
+    row = store.get("state", key)
+    payload = dict(row["json"]) if isinstance(row, Mapping) and isinstance(
+        row.get("json"), Mapping) else {}
+    now = _now()
+    payload["status"] = status
+    entry: dict[str, Any] = {**base, "key": key, "who": payload.get("who"), "at": now}
+    if status == FACT_RETRACTED:
+        payload.update({"retracted_at": now, "why": why,
+                        "retracted_run_id": base.get("run_id")})
+        entry.update({"event": FACT_RETRACTED_EVENT, "why": why})
+    else:
+        payload.update({"superseded_at": now, "superseded_by": superseded_by,
+                        "superseded_run_id": base.get("run_id")})
+        entry.update({"event": FACT_SUPERSEDED_EVENT, "superseded_by": superseded_by})
+    store.set("state", key, {"json": payload}, writer=WRITER)
+    _append_ledger(store, source, entry)
+    try:
+        people.withdraw_fact(store, str(payload.get("who") or ""),
+                             str(payload.get("fact") or ""),
+                             date=_today().isoformat(), status=status)
+    except Exception:  # noqa: BLE001 - the mark stands; the nightly also archives the copy
+        log.warning("the people copy of %s was not archived", key, exc_info=True)
+
+
 # --------------------------------------------------------------------------
 # the three tools
 # --------------------------------------------------------------------------
@@ -1023,10 +1149,43 @@ REMEMBER_PARAMETERS: Mapping[str, Any] = {
             "type": "string",
             "description": "YYYY-MM-DD, when the fact stops being true. Omit if it does not.",
         },
+        "replaces": {
+            "type": "string",
+            "description": "The key of the fact this corrects, as recall showed it; "
+                           "that one is marked superseded.",
+        },
     },
     "required": ["who", "fact"],
     "additionalProperties": False,
 }
+
+#: BRIEF 447 (1), decision 169: "can a robot forget a fact, or edit a fact? I
+#: think we should allow for both". The row is never deleted: it is marked
+#: `retracted` and every reader of `fact.*` rows skips it.
+FORGET_DESCRIPTION = (
+    "Forget a fact you were told that is wrong or no longer true, when he says "
+    "'forget that' or 'that's not true any more'. Name it by its key as recall "
+    "showed it, or by who and the fact's words. It is never recalled again."
+)
+
+FORGET_PARAMETERS: Mapping[str, Any] = {
+    "type": "object",
+    "properties": {
+        "key": {"type": "string",
+                "description": "The fact's key as recall showed it, "
+                               "e.g. fact.ryan.pref.likes-tea."},
+        "who": {"type": "string",
+                "description": "Who the fact is about, with fact instead of key."},
+        "fact": {"type": "string",
+                 "description": "The fact's words, with who instead of key."},
+        "why": {"type": "string", "description": "Why, in his words or yours. One line."},
+    },
+    "additionalProperties": False,
+}
+
+#: BRIEF 447: the two ledger events a withdrawal writes, one per row marked.
+FACT_RETRACTED_EVENT = "fact.retracted"
+FACT_SUPERSEDED_EVENT = "fact.superseded"
 
 MARK_DESCRIPTION = (
     "Mark this moment as one worth remembering -- something happened that you "
@@ -1376,10 +1535,15 @@ def build(config: ToolsConfig) -> list[Tool]:
             provenance = _text(arguments, "provenance", required=False) or DEFAULT_PROVENANCE
             pin = _bool(arguments, "pin")
             valid_until = _date(arguments, "valid_until")
+            replaces = _text(arguments, "replaces", required=False)
+            key = fact_key(who, kind, fact)
+            if replaces and replaces != key:
+                await asyncio.to_thread(_fact_key_argument, ctx.store, replaces, "replaces")
+            elif replaces and not is_fact_key(replaces):
+                raise SchemaError(f"replaces {replaces!r} is not a fact key")
         except SchemaError as exc:
             return {"ok": False, "error": str(exc)}
 
-        key = fact_key(who, kind, fact)
         now = _now()
         payload = {
             "who": who,
@@ -1395,9 +1559,43 @@ def build(config: ToolsConfig) -> list[Tool]:
         entry = dict(_base(ctx, "remember_fact"))
         entry.update({"key": key, **{k: v for k, v in payload.items() if k != "last_seen"}})
 
+        if replaces:
+            entry["replaces"] = replaces
+        superseded: list[str] = []
+
         def write() -> dict[str, Any]:
+            #: BRIEF 447 (2): what this corrects. `replaces`, and the same
+            #: words filed under another kind -- a correction of the kind is a
+            #: correction, not a second fact beside the first.
+            today = _today()
+            targets = [replaces] if replaces and replaces != key else []
+            for other in FACT_KINDS:
+                twin = fact_key(who, other, fact)
+                if other == kind or twin in targets:
+                    continue
+                row = ctx.store.get("state", twin)
+                if isinstance(row, Mapping) and isinstance(row.get("json"), Mapping) \
+                        and fact_in_force(row["json"], today):
+                    targets.append(twin)
+            #: The same key with a new `valid_until` is corrected in place:
+            #: the row is rewritten and the old value kept on the ledger row.
+            same = ctx.store.get("state", key)
+            was = same.get("json") if isinstance(same, Mapping) else None
+            corrected = (isinstance(was, Mapping) and bool(was.get("fact"))
+                         and str(was.get("status") or "") not in FACT_WITHDRAWN
+                         and was.get("valid_until") != valid_until)
             stored = _upsert_state(ctx.store, key, dict(payload))
             _append_ledger(ctx.store, source, entry)
+            for old in targets:
+                _withdraw(ctx.store, source, old, _base(ctx, FACT_SUPERSEDED_EVENT),
+                          status=FACT_SUPERSEDED, superseded_by=key)
+                superseded.append(old)
+            if corrected:
+                _append_ledger(ctx.store, source, {
+                    **_base(ctx, FACT_SUPERSEDED_EVENT), "key": key, "who": who,
+                    "superseded_by": key, "was": {"valid_until": was.get("valid_until")},
+                    "at": now})
+                superseded.append(key)
             return stored
 
         try:
@@ -1405,12 +1603,55 @@ def build(config: ToolsConfig) -> list[Tool]:
         except Exception as exc:  # noqa: BLE001 - a refused write is a fact
             log.warning("remember_fact could not write %s", key, exc_info=True)
             return {"ok": False, "error": f"could not remember that: {type(exc).__name__}: {exc}"}
-        return {
+        out = {
             "ok": True,
             "key": key,
             "times": stored["times"],
             "note": "stored; you can recall it from here on.",
         }
+        if superseded:
+            out["superseded"] = superseded
+            out["note"] = "stored; the fact it corrects will not be recalled again."
+        return out
+
+    async def forget_fact(arguments: Mapping[str, Any], ctx: Any) -> dict[str, Any]:
+        """BRIEF 447 (1): the robot takes a fact back. Marked, never deleted."""
+        if ctx.store is None:
+            return {"ok": False, "error": "memory unavailable (no store)"}
+        if not _mine(ctx):
+            log.info("forget_fact: refused, session %r is not the robot's",
+                     getattr(ctx, "session_id", None))
+            return {"ok": False, "status": "refused", "error": NOT_MY_SESSION}
+        try:
+            _unknown(arguments, FORGET_PARAMETERS["properties"])
+            key = _text(arguments, "key", required=False)
+            who = _text(arguments, "who", required=False)
+            fact = _text(arguments, "fact", required=False)
+            why = _text(arguments, "why", required=False)
+            if key and (who or fact):
+                raise SchemaError("give key, or who and fact, not both")
+            if key:
+                await asyncio.to_thread(_fact_key_argument, ctx.store, key, "key")
+                keys = [key]
+            elif who and fact:
+                keys = await asyncio.to_thread(_facts_by_words, ctx.store, who, fact)
+            else:
+                raise SchemaError("key is required, or who and fact together")
+        except SchemaError as exc:
+            return {"ok": False, "error": str(exc)}
+
+        def write() -> None:
+            for one in keys:
+                _withdraw(ctx.store, source, one, _base(ctx, FACT_RETRACTED_EVENT),
+                          status=FACT_RETRACTED, why=why)
+
+        try:
+            await asyncio.to_thread(write)
+        except Exception as exc:  # noqa: BLE001 - a refused write is a fact
+            log.warning("forget_fact could not write %s", keys, exc_info=True)
+            return {"ok": False, "error": f"could not forget that: {type(exc).__name__}: {exc}"}
+        return {"ok": True, "forgotten": keys,
+                "note": "forgotten; it will not be recalled again."}
 
     async def mark_moment(arguments: Mapping[str, Any], ctx: Any) -> dict[str, Any]:
         if ctx.store is None:
@@ -1781,6 +2022,16 @@ def build(config: ToolsConfig) -> list[Tool]:
             description=REMEMBER_DESCRIPTION,
             parameters=REMEMBER_PARAMETERS,
             executor=remember_fact,
+            timeout_s=5.0,
+            family=FAMILY,
+            read_only=False,
+        ),
+        #: BRIEF 447. A write (marks a `fact.*` row), quiet like the others.
+        Tool(
+            name="forget_fact",
+            description=FORGET_DESCRIPTION,
+            parameters=FORGET_PARAMETERS,
+            executor=forget_fact,
             timeout_s=5.0,
             family=FAMILY,
             read_only=False,
