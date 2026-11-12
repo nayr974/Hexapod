@@ -1379,6 +1379,11 @@ by words matched then newest (memory.py:267); off-subject fact lines 682 -> 82; 
 first. FINDINGS: 381 of 392 calls were the inner voice's (reachy-iv), not the robot's turns; 45 of 47
 wrong-span answers predate 403's fix. NOT BUILT: the empty-result text clause -> ruled into 445 (6).
 Next: 443, 444, 445, then 418 again once the ring holds a day of clips.
+HIS REPORT (2026-11-12 01:38Z): the robot said "[EMOTION:thinking] [LOOK:ryan] I can't search my memory from inside the voice loop. I just have what the system hands me, and it gave me nothing." and he asked "isn't there a memory search tool? maybe it needs to be labelled better?".
+CAUSE, read in the tree: prompts/AGENTS.md:15 "You never fetch it and there is no search tool for it",
+while recall_memory is registered on his turns and TOOLS.md's Memory section names only the writers.
+-> brief 446, prompts only, after 443 and ahead of 444.
+Next: 443, 446, 444, 445, then 418 again once the ring holds a day of clips.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1795,7 +1800,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 443 (a reflection cites something real; LANDING) -> 443 (a reflection cites something real) -> 444 (a glance question only for a new label) -> 445 (the robot's own intentions) -> 418 again (the R2T2 screen on a day of real clips, once the ring holds them) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 443 (a reflection cites something real; LANDING) -> 446 (the prompt tells the robot it can search its memory) -> 443 (a reflection cites something real) -> 444 (a glance question only for a new label) -> 445 (the robot's own intentions) -> 418 again (the R2T2 screen on a day of real clips, once the ring holds them) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1819,12 +1824,15 @@ RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In 
 1. 443 (LANDING; decision 167; firewall, mind): a reflection cites something real: a loom/reverie/preoccupation
    question needs one non-inner-life row or is refused and counted; a near-duplicate of an open row
    re-arms it instead of minting.
-2. 444 (built; decision 167; small, social + mind): a glance question only for a label the entity table has
+2. 446, after 443 and ahead of 444 (his report; prompts only): AGENTS.md:15 tells the robot "there is no
+   search tool" for its memory while recall_memory is registered; the robot said so to him. Both prompt
+   files name the reader; one seal move at the publish.
+3. 444 (built; decision 167; small, social + mind): a glance question only for a label the entity table has
    never held; "appeared where there was none" goes; known-fixture rows archived by the decay pass.
-3. 445 (built; decision 167; mind + tools): the robot's own intentions: why mind.intentions was never written,
+4. 445 (built; decision 167; mind + tools): the robot's own intentions: why mind.intentions was never written,
    an intend tool (doable act, perceivable trigger, clocks refused), the matcher on logged events, the
    inner life's "when X, do Y" routed to intentions; the 6.3 audit row moves.
-4. 418 again, once the ring holds a day of clips (24 at 18:39Z 11-11): the R2T2 screen on a day of real clips from 428's ring (0 files at
+5. 418 again, once the ring holds a day of clips (24 at 18:39Z 11-11): the R2T2 screen on a day of real clips from 428's ring (0 files at
    23:42Z 11-10; it runs once the ring holds a day of his turns, read from /health.gateway.clip_ring).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
