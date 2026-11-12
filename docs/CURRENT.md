@@ -1528,6 +1528,15 @@ intend, :106/:107/:120 aligned, no restraint removed; 14 of 22 tests failed firs
 mind.goals.reach_out: used 0 of 3, hint false (present false, bright false, not_quiet false: night, he
 is away). HIS WORD on 459 (06:2x-06:3xZ): the inner life should not wake it; no unprompted remark while
 sleeping; "that aligns, thanks" -> 459 unchanged.
+HIS WORD (2026-11-12 07:32Z): "Can we write code for some of the briefs on this box and hand them off to gx10-2 later to test
+and validate?" -> DRAFTS on origin, never main, written here without the real test runner (no pytest on
+this box): draft/450-interests 6a6a80ac, draft/451-goals 6851b080, draft/456-night-note cf1a9030; each
+commit body lists built / not built / what ran. gx10-2 fetches, rebases, adds 459's quiet, runs the suite
+and lands each at its turn. Rulings in 456: step (3) dropped; the note's shelf is six hours after his
+first visit. 455 was already built on gx10-2 (657bb748), no draft; its finding: ambient gate rows stopped
+10-19 (room talk lands as addressing:overheard), so that opening will rarely fire. ORIGIN WAS RED 07:15Z:
+3 tests in test_speech_outcome.py fail between local midnight and the 04:00 robot-day boundary (a clock
+fuse); gx10-2 fixes it as a commit under 459.
 Next: 459, 452, 455, 453, 457, 449, 458, 450, 451, 456, then 418 again.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
