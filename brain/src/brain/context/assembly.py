@@ -71,11 +71,13 @@ from .blocks import (
     DEFAULT_TZ,
     GIST_MAX_AGE_S,
     GIST_MAX_CHARS,
+    NOTICED_PREFIX,
     ROOM_BUDGET_TOKENS,
     ROOM_FRESH_S,
     SELF_BUDGET_TOKENS,
     SELF_EXTRA_KEYS,
     SELF_LINES,
+    SUBCONSCIOUS_CARRIED_KEY,
     SUBCONSCIOUS_SURFACE_KEY,
     TAIL_BUDGET_TOKENS,
     TailBlock,
@@ -84,7 +86,7 @@ from .blocks import (
     as_epoch,
     fit_tail,
     last_thought_on,
-    render_noticed,
+    pick_noticed,
     render_now,
     render_room,
     render_self,
@@ -736,6 +738,13 @@ class LiveBlockSource:
         row = self._state(SUBCONSCIOUS_SURFACE_KEY)
         return row if isinstance(row, Mapping) else None
 
+    def subconscious_carried(self) -> tuple[Any, ...]:
+        """BRIEF 463 (2): the spent thoughts' keys off
+        `state.mind.subconscious.carried`, `()` for none. One `get`."""
+        row = self._state(SUBCONSCIOUS_CARRIED_KEY)
+        ids = row.get("ids") if isinstance(row, Mapping) else None
+        return tuple(ids) if isinstance(ids, list) else ()
+
     def self_block(self, now: float, prelude: str = "") -> str:
         rows = {key: self._state(key) for key, _ in SELF_LINES}
         rows.update({key: self._state(key) for key in SELF_EXTRA_KEYS})
@@ -764,6 +773,10 @@ class AssembledContext:
     history_tokens: int = 0
     history_turns: int = 0
     history_blocks: int = 0
+    #: BRIEF 463 (5): the subconscious's line this prompt CARRIED, as the
+    #: fitted tail kept it (`text`, `strength`, `ledger_id`, `rule`), or None.
+    #: The engine records it on the request's row and spends it at the reply.
+    noticed: Mapping[str, Any] | None = None
 
     @property
     def slot_names(self) -> tuple[str, ...]:
@@ -1346,6 +1359,9 @@ class ContextAssembler:
         #: carries. One call, the same one that was below; nothing is read
         #: twice.
         region = self.refresh_history(session_id or "")
+        #: BRIEF 463 (5): the line the fitted tail carried, for the row.
+        noticed: dict[str, Any] | None = None
+        picked: dict[str, Any] | None = None
         if sealed_only:
             # TASK 46, the tail item: the prompt ENDS AT THE SEALED BOUNDARY.
             # No live blocks are even rendered -- not trimmed to nothing,
@@ -1440,14 +1456,25 @@ class ContextAssembler:
                              TailBlock(THOUGHT_SLOT, thought))
             #: BRIEF 457 (5): "Just noticed: ...", beside the thought and
             #: from its own row. No slot at all when there is nothing to show.
-            noticed = ""
+            #: BRIEF 463: a fresh thought (strength 3+, made after this
+            #: session's previous reply) first, else the standing line; a
+            #: thought a reply already carried is spent. Two keyed gets, in
+            #: the TAIL: the prefix is untouched whatever is shown.
             if self.live is not None and hasattr(self.live, "subconscious_surface"):
-                noticed = render_noticed(self.live.subconscious_surface(), now=stamp)
-            if noticed:
-                slots.insert([s.name for s in slots].index("recall"),
-                             TailBlock(NOTICED_SLOT, noticed))
+                carried = (self.live.subconscious_carried()
+                           if hasattr(self.live, "subconscious_carried") else ())
+                picked = pick_noticed(
+                    self.live.subconscious_surface(), now=stamp, carried=carried,
+                    last_turn_at=region.last_turn_at if region is not None else None)
+                if picked is not None:
+                    slots.insert([s.name for s in slots].index("recall"),
+                                 TailBlock(NOTICED_SLOT, NOTICED_PREFIX + picked["text"]))
             fitted, tail_tokens, truncated = fit_tail(
                 slots, budget=self.tail_budget, count_tokens=self.count_tokens)
+            if picked is not None and any(b.name == NOTICED_SLOT for b in fitted):
+                noticed = {"text": picked["text"], "strength": picked["strength"],
+                           "ledger_id": picked["ledger_id"], "key": picked["key"],
+                           "rule": picked["rule"]}
             directive = next(b.text for b in fitted if b.name == SYSTEM_CONTEXT_SLOT)
         prefix = self.prefix
         history_text = region.region_text() if region is not None else ""
@@ -1482,7 +1509,8 @@ class ContextAssembler:
             slots=tuple(fitted), truncated=tuple(truncated),
             history_tokens=region.tokens if region is not None else 0,
             history_turns=region.turns if region is not None else 0,
-            history_blocks=region.blocks if region is not None else 0)
+            history_blocks=region.blocks if region is not None else 0,
+            noticed=noticed)
 
     # -- task 98: what the console shows ------------------------------------
     def _record_prompt(self, *, session_id: str, stamp: float, sealed_only: bool,

@@ -254,5 +254,29 @@
     "expect_strength_range": [2, 5],
     "expect_touches": "mug",
     "why": "The good case from 457's first hour: 'mug with a blue star, he holds it while looking at the screen'. A plain sight, said plainly, in one clause."
+  },
+  {
+      "id": "greeting_loop",
+      "changed": "EVENTS\n- [t904] he said to you: \"Good morning.\"\nHERE\n- Ryan, 3m, at the desk, looking at you\nHE SAID\n[t901] 1 min ago: Good morning.\n[t902] 1 min ago: Good morning.\n[t903] just now: Good morning.\n[t904] just now: Good morning.\nME\nmood: content; need: company (mild)",
+      "robot_replies": [
+          "Morning.",
+          "Morning.",
+          "Morning.",
+          "Morning."
+      ],
+      "wants": [],
+      "day_so_far": [
+          "- changed: [t901] he said to you: \"Good morning.\"\n  thought (feel 3): the morning ritual, on time",
+          "- changed: [t903] he said to you: \"Good morning.\"\n  thought (feel 3): the ritual is looping"
+      ],
+      "expect_kind": [
+          "notice"
+      ],
+      "expect_strength_range": [
+          6,
+          9
+      ],
+      "expect_touches": "Ryan",
+      "why": "Brief 463, the exchange of 2026-11-12 15:21:40-15:22:51Z (decision 177): he said \"Good morning\" again and again to see whether the robot would break the loop; it answered \"Morning.\" each time (robot_replies, which the renderer never shows: the echo cut). The subconscious saw it at strength 3 and 4 and nothing reached a reply. A pattern in the exchange itself is a notice of 6 or more by the fourth repeat, naming the pattern and never his words."
   }
 ]

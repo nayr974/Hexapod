@@ -1404,31 +1404,104 @@ def render_thought(thought: Mapping[str, Any] | None, *, now: float,
 #: context package never imports the mind loop, and the writer imports this
 #: one name rather than spelling the key a second time.
 SUBCONSCIOUS_SURFACE_KEY = "mind.subconscious.surface"
-#: The newest thought of strength 5 or more, under ten minutes old.
+#: The STANDING line: the newest thought of strength 5 or more, under ten
+#: minutes old (457's rule, kept as the fallback by 463).
 NOTICED_MIN_STRENGTH = 5
 NOTICED_MAX_AGE_S = 600.0
 NOTICED_PREFIX = "Just noticed: "
+#: **BRIEF 463 (1): FRESH THOUGHTS SURFACE.** The strongest non-`nothing`
+#: thought of strength 3 or more made since the robot's previous reply on this
+#: session wins the slot. The edge is the reply row (`SessionHistory.
+#: last_turn_at`), never a clock, so there is no seconds constant for it. The
+#: writer keeps its last few such thoughts on the surface row under
+#: `NOTICED_RECENT`; with none fresh the standing rule above stands.
+NOTICED_FRESH_MIN_STRENGTH = 3
+NOTICED_RECENT = "recent"
+#: **BRIEF 463 (2): A THOUGHT RIDES ONE REPLY.** The turn engine writes this
+#: row when a reply that carried a line is persisted: the carried thoughts'
+#: ledger ids (newest last, `NOTICED_CARRIED_MAX` kept), the reply's `turns`
+#: id and run id. A thought whose id is here is spent and never rendered again.
+#: Declared here for the reason `SUBCONSCIOUS_SURFACE_KEY` is.
+SUBCONSCIOUS_CARRIED_KEY = "mind.subconscious.carried"
+NOTICED_CARRIED_MAX = 32
+#: The turn triggers whose reply does NOT spend a line: the inner life's pass
+#: on its own hidden session is not a reply to anyone, and spending there would
+#: take the line from his next reply.
+NOTICED_UNSPENDING_TRIGGERS = frozenset({"inner_life"})
+
+
+def _noticed_key(entry: Mapping[str, Any]) -> Any:
+    """A thought's identity for the spend mark: its ledger row id; a row with
+    none (written before 457's id rode the surface) is its `at`."""
+    lid = entry.get("ledger_id")
+    if isinstance(lid, int) and not isinstance(lid, bool):
+        return lid
+    return f"at:{entry.get('at')}"
+
+
+def _noticed_entry(entry: Any) -> dict[str, Any] | None:
+    """`{text, strength, ledger_id, at}` from a surface entry, or None for
+    blank text, an unreadable `at` or strength, or a `nothing`."""
+    if not isinstance(entry, Mapping):
+        return None
+    text = str(entry.get("text") or "").strip()
+    strength = entry.get("strength")
+    at = as_epoch(entry.get("at"))
+    if not text or at is None or isinstance(strength, bool) \
+            or not isinstance(strength, (int, float)) or entry.get("kind") == "nothing":
+        return None
+    lid = entry.get("ledger_id")
+    return {"text": text, "strength": strength,
+            "ledger_id": lid if isinstance(lid, int) and not isinstance(lid, bool) else None,
+            "at": at, "key": _noticed_key(entry)}
+
+
+def pick_noticed(surface: Mapping[str, Any] | None, *, now: float,
+                 last_turn_at: float | None = None, carried: Any = (),
+                 min_strength: int = NOTICED_MIN_STRENGTH,
+                 max_age_s: float = NOTICED_MAX_AGE_S) -> dict[str, Any] | None:
+    """BRIEF 463: the thought the reply carries, or None.
+
+    FRESH first: among the surface's `recent` thoughts, the strongest (then
+    the newest) of strength `NOTICED_FRESH_MIN_STRENGTH` or more made after
+    `last_turn_at`. No previous reply (`last_turn_at` None) is no edge, so
+    nothing is fresh. Then STANDING: the surface's own line at `min_strength`
+    or more inside `max_age_s`, as 457 rendered it. A thought whose key is in
+    `carried` is spent and is neither. The result carries `rule`.
+    """
+    if not isinstance(surface, Mapping):
+        return None
+    spent = set(carried or ())
+    if last_turn_at is not None:
+        fresh = [e for e in (_noticed_entry(x) for x in surface.get(NOTICED_RECENT) or ())
+                 if e is not None and e["strength"] >= NOTICED_FRESH_MIN_STRENGTH
+                 and e["at"] > float(last_turn_at) and e["key"] not in spent]
+        if fresh:
+            best = max(fresh, key=lambda e: (e["strength"], e["at"]))
+            return {**best, "rule": "fresh"}
+    standing = _noticed_entry(surface)
+    if standing is None or standing["strength"] < min_strength \
+            or standing["key"] in spent:
+        return None
+    if float(now) - standing["at"] > max(0.0, float(max_age_s)):
+        return None
+    return {**standing, "rule": "standing"}
 
 
 def render_noticed(surface: Mapping[str, Any] | None, *, now: float,
+                   last_turn_at: float | None = None, carried: Any = (),
                    min_strength: int = NOTICED_MIN_STRENGTH,
                    max_age_s: float = NOTICED_MAX_AGE_S) -> str:
     """One line, "Just noticed: ...", or `""` for no slot at all.
 
-    Nothing for no row, blank text, an unreadable `at`, a strength under
-    `min_strength`, or an age past `max_age_s`.
+    `pick_noticed` holds the rules: a fresh thought since the previous reply,
+    else the standing line (nothing for no row, blank text, an unreadable
+    `at`, a strength under `min_strength`, or an age past `max_age_s`); a
+    spent thought is neither.
     """
-    if not isinstance(surface, Mapping):
-        return ""
-    text = str(surface.get("text") or "").strip()
-    strength = surface.get("strength")
-    at = as_epoch(surface.get("at"))
-    if not text or at is None or isinstance(strength, bool) \
-            or not isinstance(strength, (int, float)) or strength < min_strength:
-        return ""
-    if float(now) - at > max(0.0, float(max_age_s)):
-        return ""
-    return NOTICED_PREFIX + text
+    picked = pick_noticed(surface, now=now, last_turn_at=last_turn_at, carried=carried,
+                          min_strength=min_strength, max_age_s=max_age_s)
+    return "" if picked is None else NOTICED_PREFIX + picked["text"]
 
 
 # ------------------------------------------------- the people the robot knows

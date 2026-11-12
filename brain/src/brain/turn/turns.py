@@ -414,6 +414,10 @@ class Run:
     room_sha: str | None = None
     scene_chars: int = 0
     scene_sha: str | None = None
+    #: BRIEF 463: the subconscious's line this run's prompt carried
+    #: (`AssembledContext.noticed`), or None. Recorded on each request's row
+    #: and spent when the reply is persisted.
+    noticed: dict[str, Any] | None = None
     #: The store row's `turn_seq` for this run's user turn, echoed as
     #: `user_message.seq` (contract 4.2).
     user_seq: int | None = None

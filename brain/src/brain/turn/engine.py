@@ -4553,6 +4553,7 @@ class RunEngine:
                 room_sha=run.room_sha,
                 scene_chars=run.scene_chars,
                 scene_sha=run.scene_sha,
+                noticed=run.noticed,
             )
             self.store.append(
                 "ledger", {"source": "gateway", "json": row}, writer=self.writer
@@ -4590,6 +4591,10 @@ class RunEngine:
             )
             messages = list(built.messages)
             self._note_room_block(run, built)
+            #: BRIEF 463 (5): the line this prompt carried. Every build of the
+            #: run sets it, so a later request records what IT carried.
+            noticed = getattr(built, "noticed", None)
+            run.noticed = dict(noticed) if isinstance(noticed, Mapping) else None
         else:
             messages = list(
                 apply_system_context([{"role": "user", "content": user_text}], directive)
@@ -5625,7 +5630,37 @@ class RunEngine:
         from ..mind_loop.speech_outcome import RECORDER
 
         RECORDER.apply_pending(run.run_id, turn_id, store=self.store)
+        self._spend_noticed(run, turn_id)
         return turn_id
+
+    def _spend_noticed(self, run: Run, turn_id: int) -> None:
+        """BRIEF 463 (2): A THOUGHT RIDES ONE REPLY. The reply that carried a
+        "Just noticed:" line is persisted, so its thought is spent: its key is
+        appended to `state.mind.subconscious.carried` (the last
+        `NOTICED_CARRIED_MAX`), with this reply's `turns` id and run id. The
+        inner life's own pass is not a reply and spends nothing. Never raises:
+        a bookkeeping row must not cost the turn."""
+        from ..context.blocks import (
+            NOTICED_CARRIED_MAX,
+            NOTICED_UNSPENDING_TRIGGERS,
+            SUBCONSCIOUS_CARRIED_KEY,
+        )
+
+        noticed = run.noticed
+        if not noticed or run.turn.trigger in NOTICED_UNSPENDING_TRIGGERS:
+            return
+        try:
+            row = self.store.get("state", SUBCONSCIOUS_CARRIED_KEY)
+            prior = (row or {}).get("json") if isinstance(row, Mapping) else None
+            ids = list((prior or {}).get("ids") or []) if isinstance(prior, Mapping) else []
+            key = noticed.get("key", noticed.get("ledger_id"))
+            ids = [*[i for i in ids if i != key], key][-NOTICED_CARRIED_MAX:]
+            self.store.set("state", SUBCONSCIOUS_CARRIED_KEY, {"json": {
+                "ids": ids, "turn_id": int(turn_id), "run_id": run.run_id,
+                "session_id": run.session_id, "at": time.time()}}, writer=self.writer)
+        except Exception:  # noqa: BLE001 - an instrument is not a turn
+            log.debug("the noticed line could not be spent for %s", run.run_id,
+                      exc_info=True)
 
     def _record_name_fixup(
         self, turn: Turn, turn_id: int, *, run_id: str | None

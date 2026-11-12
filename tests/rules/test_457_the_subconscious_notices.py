@@ -448,7 +448,8 @@ async def test_a_pass_writes_the_surface_at_5_and_not_at_4(store):
     sev(store)
     await fac.run()
     await fac._task
-    assert read_state(store, "mind.subconscious.surface") is None
+    #: BRIEF 463: a 4 rides the fresh list, never the standing line.
+    assert "text" not in (read_state(store, "mind.subconscious.surface") or {})
     sev(store, "Ryan stands up")
     await fac.run()
     await fac._task
@@ -590,7 +591,7 @@ def test_the_scenario_fixtures_speak_the_renderers_labels():
     mod = sc()
     path = pathlib.Path(__file__).resolve().parents[1] / "fixtures" / "subconscious_scenarios.json"
     scenarios = json.loads(path.read_text(encoding="utf-8"))
-    assert len(scenarios) == 25
+    assert len(scenarios) == 26
     for s in scenarios:
         labels = {line for line in s["changed"].splitlines()
                   if line and not line.startswith(("-", "[", " ")) and ":" not in line}

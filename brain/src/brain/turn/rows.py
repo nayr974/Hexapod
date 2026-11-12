@@ -368,6 +368,7 @@ __all__ = [
     "build_turn_merged_row",
     "build_turn_request_row",
     "TURN_REQUEST_ROOM_BLOCK",
+    "TURN_REQUEST_NOTICED",
     "digest",
 ]
 
@@ -474,6 +475,12 @@ TURN_REQUEST_EVENT = "turn_request"
 #: the key-that-does-not-exist fault, in prose.)
 TURN_REQUEST_ROOM_BLOCK = "room_block"
 
+#: BRIEF 463 (5): the subconscious's "Just noticed:" line THIS request
+#: carried, as the fitted tail kept it: `{"text", "strength", "ledger_id"}`
+#: (the thought's own `ledger` row, `source='route'`), or None when the tail
+#: carried none. Text, because the line is the robot's own thought.
+TURN_REQUEST_NOTICED = "noticed"
+
 #: Every key `build_turn_request_row` writes. A reader names one of these or
 #: it names nothing -- `pcm_sec`/`pcm_seconds` and
 #: `present_duration_s`/`present_s` were both a reader and a writer each
@@ -491,6 +498,9 @@ TURN_REQUEST_WRITES = frozenset({
     # window spanning it branches on KEY PRESENCE, never on a zero `chars`
     # (which is a real state -- a warm, or a block the tail budget trimmed).
     TURN_REQUEST_ROOM_BLOCK,
+    # BRIEF 463 (5), added 2026-11-12: a window spanning it branches on key
+    # presence; None is "no line", a real state.
+    TURN_REQUEST_NOTICED,
 })
 
 
@@ -618,6 +628,8 @@ def build_turn_request_row(
     room_sha: str | None = None,
     scene_chars: int = 0,
     scene_sha: str | None = None,
+    #: BRIEF 463 (5): the line the fitted tail carried, or None.
+    noticed: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Enough to rebuild this request's body exactly, and nothing else.
 
@@ -712,6 +724,11 @@ def build_turn_request_row(
             "sha": room_sha,
             "scene_chars": int(scene_chars),
             "scene_sha": scene_sha,
+        },
+        TURN_REQUEST_NOTICED: None if not noticed else {
+            "text": str(noticed.get("text") or ""),
+            "strength": noticed.get("strength"),
+            "ledger_id": noticed.get("ledger_id"),
         },
     }
 

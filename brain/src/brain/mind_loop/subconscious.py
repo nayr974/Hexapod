@@ -65,7 +65,11 @@ from mind.common import (
     write_state,
 )
 
-from ..context.blocks import SUBCONSCIOUS_SURFACE_KEY
+from ..context.blocks import (
+    NOTICED_FRESH_MIN_STRENGTH,
+    NOTICED_RECENT,
+    SUBCONSCIOUS_SURFACE_KEY,
+)
 from ..gateway import AmbientAborted, AmbientHeld, BadJson, JsonRequest
 from . import brief as brief_mod
 
@@ -166,6 +170,12 @@ BAD_JSON = "bad_json"
 #: (5): the line in his turn.
 SURFACE_MIN_STRENGTH = 5
 SURFACE_MAX_AGE_S = 600.0
+#: BRIEF 463 (1): every non-`nothing` thought of strength 3 or more is kept on
+#: the surface row's `recent` list, newest last, this many; the tail line picks
+#: the strongest made since the robot's previous reply. Cleared at the
+#: empty-room stream reset, so a night's last thought is not the morning's.
+SURFACE_FRESH_MIN_STRENGTH = NOTICED_FRESH_MIN_STRENGTH
+SURFACE_RECENT_MAX = 12
 
 #: The starting events.
 EV_SEV = "sev"
@@ -848,6 +858,14 @@ class Subconscious:
         state["wants"] = build_wants(self.store, now)
         state["stream_started"] = now
 
+    def clear_recent(self) -> None:
+        """BRIEF 463: the empty-room reset drops the fresh list (an edge, not a
+        clock); the standing line keeps its own age cap."""
+        surface = read_state(self.store, SUBCONSCIOUS_SURFACE_KEY)
+        if isinstance(surface, Mapping) and surface.get(NOTICED_RECENT):
+            write_state(self.store, SUBCONSCIOUS_SURFACE_KEY,
+                        {**surface, NOTICED_RECENT: []}, writer=WRITER)
+
     # -- the flow --------------------------------------------------------
 
     @property
@@ -1042,6 +1060,7 @@ class Subconscious:
         cursor = dict(read_state(self.store, CURSOR_STATE) or {})
         if cursor.pop("reset_due", False):
             self.reset_stream(state, now)
+            self.clear_recent()
             write_state(self.store, CURSOR_STATE, cursor, writer=WRITER)
         elif not state.get("stream_started"):
             self.reset_stream(state, now)
@@ -1152,10 +1171,15 @@ class Subconscious:
         today["counts"] = counts
         state["today"] = today
         state["last_pass_ts"] = now
-        if t.kind != KIND_NOTHING and t.strength >= SURFACE_MIN_STRENGTH:
-            write_state(self.store, SUBCONSCIOUS_SURFACE_KEY,
-                        {"text": t.thought, "at": now, "strength": t.strength,
-                         "kind": t.kind, "ledger_id": ledger_id}, writer=WRITER)
+        if t.kind != KIND_NOTHING and t.strength >= SURFACE_FRESH_MIN_STRENGTH:
+            line = {"text": t.thought, "at": now, "strength": t.strength,
+                    "kind": t.kind, "ledger_id": ledger_id}
+            surface = dict(read_state(self.store, SUBCONSCIOUS_SURFACE_KEY) or {})
+            recent = [e for e in surface.get(NOTICED_RECENT) or () if isinstance(e, Mapping)]
+            surface[NOTICED_RECENT] = [*recent, line][-SURFACE_RECENT_MAX:]
+            if t.strength >= SURFACE_MIN_STRENGTH:
+                surface.update(line)
+            write_state(self.store, SUBCONSCIOUS_SURFACE_KEY, surface, writer=WRITER)
         return {"kind": t.kind, "strength": t.strength, "ledger_id": ledger_id,
                 "effect": effect}
 
