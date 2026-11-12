@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 175. The subconscious design's four choices (his own session, 2026-11-12 05:51Z)
+
+**What.** Section 11 of `docs/architecture/subconscious-design.md`: (1) may a thought make the robot speak outside a conversation, through the gate; (2) overheard speech: think only, or may it connect later; (3) the camera frame on every visual event; (4) the small decision model left out of the first version. **His words:** "1. Yes. 2. Let's go with think only. 3. Yes. 4. Your design, your choice. If it doesn't fit it doesn't fit." **Effect.** (1) yes; (2) think only; (3) yes; (4) left out, the planner's call. Briefs 457 (the subconscious notices) and 458 (attention reaches the gate).
+
 ### 174. The subconscious may pause during speech (his own session, 2026-11-12 05:44Z)
 
 **What.** The cost risk of a frequent pass is a collision with a voice turn. **His words:** "it can be disabled during speech if needed" **Effect.** The design pauses the pass from his speech onset until the robot's reply has finished playing; no abort machinery beyond closing its own socket at the onset.
