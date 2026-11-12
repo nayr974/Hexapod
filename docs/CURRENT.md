@@ -1361,6 +1361,15 @@ checked and fixed), 443 (a reflection cites something real), 444 (a glance quest
 label), 445 (the robot's own intentions), after 441 and ahead of 418; personality.md 6.2 drops the
 interest from its graduation sentence. Still his: the turn sampling.
 Next: 441, 442, 443, 444, 445, then 418 again once the ring holds a day of clips.
+LANDED (2026-11-12 00:58Z) 441: 6bfc9a55 on origin 00:52:04Z, 12814 passed; published 00:52:29Z, 0 WARNING / 0 ERROR,
+engine verified. goals.raised appends "raised with him: ..." with the spoken turn id (perform.py:565/861,
+goals.py:751); his reply within 60 s goes through 440's join to goals.heard (agenda.py:1734, goals.py:716);
+the nightly pass renders both plus [answered] when tells_him matches (goals.py:950/710); progress
+untouched; 13 tests failed first. FINDING -> ruling on 444: LOG_KEEP 4 pushes the entries out in two
+nights; they get their own `heard` list capped at 8. 439 LIVE: the first curiosity.decay row after the
+publish (00:07:32Z) archived {"ephemeral untouched 3 h": 10}; ephemeral open is 0 (ledger source
+memory, json like curiosity.decay, ts >= 00:02:29Z).
+Next: 442, 443, 444, 445, then 418 again once the ring holds a day of clips.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1777,7 +1786,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 441 (a goal hears his answer; BUILDING) -> 442 (the recall tool, checked and fixed) -> 443 (a reflection cites something real) -> 444 (a glance question only for a new label) -> 445 (the robot's own intentions) -> 418 again (the R2T2 screen on a day of real clips, once the ring holds them) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 442 (the recall tool, checked and fixed; LANDING) -> 443 (a reflection cites something real; built) -> 443 (a reflection cites something real) -> 444 (a glance question only for a new label) -> 445 (the robot's own intentions) -> 418 again (the R2T2 screen on a day of real clips, once the ring holds them) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1798,21 +1807,18 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-1. 441 (BUILDING; small, mind + social): a goal hears his answer (438's finding 5: Atlas Sound raised
-   twice, answered turn 14476, the nightly note still says "no progress made on messaging Ryan"; the
-   raise and his reply go on the goal's log through 440's join, and the pass reads them).
-2. 442, after 441 (decision 167; tools + memory; a check then a fix): the recall tool's misses, every
+1. 442 (LANDING; decision 167; tools + memory; a check then a fix): the recall tool's misses, every
    recall_memory call of 11-04 to 11-11 re-run read-only and marked right/empty/wrong span/wrong
    subject/misread; the top cause fixed; results file under 200 lines.
-3. 443 (decision 167; firewall, mind): a reflection cites something real: a loom/reverie/preoccupation
+2. 443 (built; decision 167; firewall, mind): a reflection cites something real: a loom/reverie/preoccupation
    question needs one non-inner-life row or is refused and counted; a near-duplicate of an open row
    re-arms it instead of minting.
-4. 444 (decision 167; small, social + mind): a glance question only for a label the entity table has
+3. 444 (decision 167; small, social + mind): a glance question only for a label the entity table has
    never held; "appeared where there was none" goes; known-fixture rows archived by the decay pass.
-5. 445 (decision 167; mind + tools): the robot's own intentions: why mind.intentions was never written,
+4. 445 (decision 167; mind + tools): the robot's own intentions: why mind.intentions was never written,
    an intend tool (doable act, perceivable trigger, clocks refused), the matcher on logged events, the
    inner life's "when X, do Y" routed to intentions; the 6.3 audit row moves.
-6. 418 again, once the ring holds a day of clips (24 at 18:39Z 11-11): the R2T2 screen on a day of real clips from 428's ring (0 files at
+5. 418 again, once the ring holds a day of clips (24 at 18:39Z 11-11): the R2T2 screen on a day of real clips from 428's ring (0 files at
    23:42Z 11-10; it runs once the ring holds a day of his turns, read from /health.gateway.clip_ring).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
