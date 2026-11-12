@@ -1491,6 +1491,10 @@ an edge on his state is allowed) -> brief 455 after 452. Absent: READ for ~2 h (
 sleep; an IDEA lives 6 h; no morning surfacing; ORDER 70 correspond is an empty slot -> brief 456 after 451.
 The read doc has a second-pass section. READ (gx10-2, gx10-1 05:18:11Z, brain child pID 2530456, one name
 per environ read): BRAIN_MIND_INNER_LIFE=1 and BRAIN_SOCIAL_SPEECH=1, both on live (code defaults OFF).
+HIS WORD (2026-11-12 05:27Z), decision 173: the subconscious (the original's System 1, retired by accident
+2026-10-12) comes back as a feeder; "put some significant time and effort into designing how it should best
+operate ... before writing a brief" -> the planner is designing (four readers out); the design lands as
+docs/architecture/subconscious-design.md, then a brief ahead of 449. gx10-2's queue is unchanged meanwhile.
 Next: 448, 454, 452, 455, 453, 449, 450, 451, 456, then 418 again.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;

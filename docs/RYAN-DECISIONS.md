@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 173. The subconscious comes back, designed before it is briefed (his own session, 2026-11-12 05:27Z)
+
+**What.** The original's System 1 (a fast pass every few seconds over the room and the camera frame, whose small thoughts built pressure on the gate) was ported weaker and fell out on 2026-10-12 when the social-moment switch replaced it; nothing on the robot notices between turns. Proposed: bring it back as a feeder that never speaks and never moves the body. **His words:** "The "subconcious" "tier 1" layer (subconcious -> inner life -> live turn) is supposed to drive a lot of the dynamic behavior in the original architecture, but I see little evidence that it does much of anything" and then "Agree, bring it back. I think it's a critical piece, put some significant time and effort into designing how it should best operate to drive the behavior we're looking for before writing a brief" **Effect.** A design first (`docs/architecture/subconscious-design.md`, from four readers: the original as built, the retired chain in this tree, the engine's cost and the feeds, his recorded wants and a day's events), then the brief, queued ahead of 449.
+
 ### 172. The 30-day horizon stands and resets on each sighting (his own session, 2026-11-12 05:01Z)
 
 **What.** 448's working value for "never held". **His words:** "30 day horizon is good, but have it reset if the same object is seen." **Effect.** Ruling in 448: the horizon counts from the most recent sighting; every sighting leaves the row the check reads; a day-0/day-29/day-45/day-60 test.
