@@ -170,13 +170,13 @@ def test_a_pause_edge_is_written_once_per_turn_and_not_while_a_run_is_in_flight(
 # --------------------------------------------- (3) both are wordless occasions
 
 
-def _gated_task(store):
+def _gated_task(store, rest=None):
     """The task as the app builds it (`test_social_initiate.build`'s shape), its
     wall clock taken from the row this file seeds."""
     from tests.rules.test_social_initiate import _Answerer
 
     t0 = seeded_now(store)
-    moment = moment_mod.Moment(store, clock=lambda: 1000.0, wall=lambda: t0)
+    moment = moment_mod.Moment(store, rest=rest, clock=lambda: 1000.0, wall=lambda: t0)
     gate = moment_mod.Gate(store, moment, clock=lambda: 1000.0, wall=lambda: t0,
                            rng=None)
     task = moment_mod.MomentTask(store, moment, answerer=_Answerer(), gate=gate,
@@ -353,3 +353,70 @@ def test_an_agenda_item_set_to_quiet_settled_is_due_at_it(store):
     assert moment_mod._opening_kind(scene) == agenda.MOMENT_ANY
     assert rows.OPENING_QUIET_SETTLED == agenda.MOMENT_QUIET_SETTLED
     assert agenda.MOMENT_QUIET_SETTLED in agenda.RAISE_MOMENTS
+
+
+# ------------------------- 459: rest's `quiet` (the eyes' first heavy blink)
+#
+# NOT the `quiet_settled` opening: that is HIS focus going silent; this is the
+# ROBOT's rest scalar latched at its first heavy blink (`RestScalar.quiet`).
+
+
+def _resting_quiet():
+    """459's depth where `quiet()` is True and `asleep()` still False."""
+    from tests.conftest import rest_scalar_at
+
+    from .test_452_the_room_gets_a_wordless_answer import QUIET_DEPTH
+
+    scalar = rest_scalar_at(QUIET_DEPTH)
+    assert scalar.quiet is True
+    return scalar
+
+
+@pytest.mark.parametrize("kind", [rows.OPENING_AMBIENT_GATE,
+                                  rows.OPENING_PAUSE_AFTER_SPEECH,
+                                  rows.OPENING_QUIET_SETTLED])
+def test_none_of_455s_occasions_asks_the_gate_once_the_robot_is_resting_quiet(store, kind):
+    """Covered by 459's door on the occasion's drain (`MomentTask._initiate`
+    reads `Moment.quiet()`), held here for the three new kinds: neither a glance
+    want (offered at every occasion) nor a spoken one reaches the gate."""
+    from mind.candidates import Candidate
+
+    moment, gate, task = _gated_task(store, rest=_resting_quiet())
+    assert moment.quiet() is True and moment.asleep() is False
+    task._drain = lambda scene: [
+        Candidate(source="curiosity", target=WHO, value=4.0,
+                  lowest_rung=rows.RUNG_GLANCE, why="loom-1"),
+        Candidate(source="agenda", target=WHO, value=40.0,
+                  lowest_rung=rows.RUNG_WORDS, why="intention")]
+    asked: list[Any] = []
+    real = gate.decide
+
+    def spy(candidate, **kw):
+        asked.append(candidate)
+        return real(candidate, **kw)
+
+    gate.decide = spy
+    assert _initiate(task, kind) == [] and asked == []
+
+
+def test_the_ambient_gates_glance_is_refused_once_the_robot_is_resting_quiet(store):
+    """Covered by 459's door in `Answerer.answer` (`Moment.quiet()`); the pause
+    and the quiet edge have no answer at all (`rung_for` is None)."""
+    from brain.social import bid as bid_mod
+
+    from .test_452_the_room_gets_a_wordless_answer import _Hub, _Relay
+
+    now = seeded_now(store)
+    relay, hub = _Relay(), _Hub()
+    m = moment_mod.Moment(store, relay=relay, rest=_resting_quiet(),
+                          clock=lambda: now, wall=lambda: now)
+    ans = bid_mod.Answerer(store, m, hub=hub, relay=relay, session_id="reachy",
+                           clock=lambda: now, wall=lambda: now)
+    for kind in (rows.OPENING_AMBIENT_GATE, rows.OPENING_PAUSE_AFTER_SPEECH,
+                 rows.OPENING_QUIET_SETTLED):
+        assert bid_mod.rung_for(kind=kind, episode_s=None, policy_kind=None) is (
+            rows.RUNG_GLANCE if kind == rows.OPENING_AMBIENT_GATE else None)
+        opening = scene_mod.opening_row(kind=kind, strength=1.0, detector="d",
+                                        window_s=1.0, who=WHO, ts=iso(now))
+        assert ans.answer(opening) is None, kind
+    assert relay.policies == [] and hub.frames == []
