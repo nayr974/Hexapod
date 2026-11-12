@@ -2018,6 +2018,10 @@ class Moment:
             #: BRIEF 444 (2): A KNOWN LABEL RETURNING after 277's gap re-arms
             #: its OPEN row, keeping that row's words, and otherwise writes
             #: nothing. An unreadable table (None) is not "new".
+            #: BRIEF 448: "held" now means seen within `VIEW_FORGOTTEN_S`
+            #: (30 days), so a long absence makes the label new again, and the
+            #: question names the gap ("... in here since <month> <day>.").
+            #: The 3 h window stays the re-arm rule for an OPEN row only.
             held = residents.label_held_before(self._store, what, self._wall())
             if held is not False:
                 row = residents.open_row(
@@ -2025,6 +2029,9 @@ class Moment:
                 if row is None:
                     return
                 question = str(row.get("question") or question)
+            else:
+                question = residents.new_label_question(
+                    what, residents.label_last_seen(self._store, what, self._wall()))
         try:
             #: **BRIEF 295 STEP 1: THE GLANCE SAYS SO ON ITS OWN ROW.** The
             #: kind comes from `residents.VIEW_KINDS`, which owns the map

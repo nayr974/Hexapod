@@ -50,6 +50,7 @@ from .common import (
     epoch,
     half_life_scale,
     iso,
+    local_dt,
     read_state,
     slug,
     truncate,
@@ -935,13 +936,19 @@ VIEW_SIGHTING_S = 10578.2
 KNOWN_FIXTURE = "known fixture"
 
 
-def label_held_before(store: StoreLike, label: object, before: float) -> bool | None:
-    """BRIEF 444: has `entities` held an object row of `label` before `before`?
+#: BRIEF 448: HOW LONG A LABEL STAYS HELD AFTER ITS LAST SIGHTING. Ryan's
+#: question 2026-11-12 03:27Z ("'never held' is a long time, does that
+#: decay?"): 444 read the whole table with no lower bound, so a candle put away
+#: in September and lit again in March was not new. The span is the one the
+#: durable budget already uses for "untouched" (`DURABLE_ABANDON_S`, 30 days),
+#: A WORKING VALUE until a measured distribution of long absences says
+#: otherwise (448's DONE reads the long-gap distribution on gx10-1).
+VIEW_FORGOTTEN_S = DURABLE_ABANDON_S
 
-    True or False from the table; None when the label is not a non-empty
-    string (refused at this boundary) or the store cannot be read -- a caller
-    never treats None as "new".
-    """
+
+def _object_rows(store: StoreLike, label: object, where: Mapping[str, Any], *,
+                 order: str | None = None) -> list[Mapping[str, Any]] | None:
+    """One `entities` read for an object label; None when refused or unreadable."""
     if not isinstance(label, str) or not label.strip():
         log.warning("residents: a label check for %r was refused", label)
         return None
@@ -949,13 +956,46 @@ def label_held_before(store: StoreLike, label: object, before: float) -> bool | 
     if not callable(query):
         return None
     try:
-        rows = query("entities", where={
-            "kind": ENTITY_OBJECT_KIND, "label": label,
-            "ts": {"<": iso(float(before) - VIEW_SIGHTING_S)}}, limit=1)
-        return bool(list(rows))
+        return list(query("entities", where={
+            "kind": ENTITY_OBJECT_KIND, "label": label, **where},
+            order=order, limit=1))
     except Exception:  # noqa: BLE001 - a read that fails mints nothing
         log.warning("residents: the entities read for a label failed", exc_info=True)
         return None
+
+
+def label_held_before(store: StoreLike, label: object, before: float) -> bool | None:
+    """BRIEF 444/448: was the label in the room within the horizon before `before`?
+
+    A row counts when it was born before this sighting's presence (older than
+    `VIEW_SIGHTING_S`) AND last seen within `VIEW_FORGOTTEN_S` of `before`:
+    its life overlaps the horizon. `last_seen`, not `ts`, is the end, because
+    gx10-1 tracks some fixtures on one row for 36 days (shelf, poster). True or
+    False from the table; None when the label is not a non-empty string
+    (refused at this boundary) or the store cannot be read -- a caller never
+    treats None as "new".
+    """
+    rows = _object_rows(store, label, {
+        "ts": {"<": iso(float(before) - VIEW_SIGHTING_S)},
+        "last_seen": {">=": iso(float(before) - VIEW_FORGOTTEN_S)}})
+    return None if rows is None else bool(rows)
+
+
+def label_last_seen(store: StoreLike, label: object, before: float) -> float | None:
+    """BRIEF 448: the label's last sighting before this presence, or None if never."""
+    rows = _object_rows(store, label, {
+        "ts": {"<": iso(float(before) - VIEW_SIGHTING_S)}}, order="last_seen desc")
+    if not rows:
+        return None
+    return epoch(rows[0].get("last_seen")) or epoch(rows[0].get("ts"))
+
+
+def new_label_question(label: str, last_seen: float | None) -> str:
+    """BRIEF 448 (2): the wording names the gap."""
+    if last_seen is None:
+        return f"I haven't seen a {label} in this room before."
+    return (f"I haven't seen a {label} in here since "
+            f"{local_dt(last_seen).strftime('%B %-d')}.")
 
 
 def open_row(store: StoreLike, key: str) -> dict[str, Any] | None:
@@ -967,7 +1007,11 @@ def open_row(store: StoreLike, key: str) -> dict[str, Any] | None:
 
 
 def known_fixture(store: StoreLike, row: Mapping[str, Any]) -> bool:
-    """BRIEF 444 (3): an open `view.object` row about a label held before its birth."""
+    """BRIEF 444 (3): an open `view.object` row about a label held before its birth.
+
+    BRIEF 448 (3): "held" is `label_held_before`'s, so the same 30-day horizon:
+    a row minted for a long-absent object is not archived as a fixture.
+    """
     if row.get(KIND_FIELD) != KIND_VIEW_OBJECT:
         return False
     born = epoch(row.get("first_seen"))
@@ -1743,6 +1787,9 @@ __all__ = [
     "KIND_VIEW_ACTIVITY",
     "KIND_VIEW_OBJECT",
     "KNOWN_FIXTURE",
+    "VIEW_FORGOTTEN_S",
+    "label_last_seen",
+    "new_label_question",
     "MEMORY_FAMILY",
     "MEMORY_SOURCE",
     "NOTE_CHARS",
