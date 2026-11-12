@@ -1495,6 +1495,12 @@ HIS WORD (2026-11-12 05:27Z), decision 173: the subconscious (the original's Sys
 2026-10-12) comes back as a feeder; "put some significant time and effort into designing how it should best
 operate ... before writing a brief" -> the planner is designing (four readers out); the design lands as
 docs/architecture/subconscious-design.md, then a brief ahead of 449. gx10-2's queue is unchanged meanwhile.
+DESIGN WRITTEN (2026-11-12 05:44Z): docs/architecture/subconscious-design.md. A change-driven pass on Tier B (about
+0.4 s; the frame on visual events; paused during speech, decision 174), a running stream of its own day, six
+kinds (nothing, feel, notice, connect, wonder, mull), each written into an existing seam; a new attention
+seam and a `noticed` opening feed the one gate; no act verb. Two briefs follow (the noticing; the attention)
+ON HIS READ of section 11's four choices; not briefed yet. Readers' notes: $S/s1/. FINDING for the build:
+Tier B's unit lacks --scheduling-policy priority (tier-b-qwen36-a3b.service:115-133).
 Next: 448, 454, 452, 455, 453, 449, 450, 451, 456, then 418 again.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
