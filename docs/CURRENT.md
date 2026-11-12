@@ -1432,6 +1432,15 @@ HIS QUESTION (2026-11-12 03:27Z): ""never held" is a long time, does that decay?
 bound -> brief 448 after 447: a 30-day horizon (DURABLE_ABANDON_S's span, a working value; the DONE reads
 the long-gap distribution), "since <date>" wording, the fixture archive on the same horizon.
 Next: 446, 445, 447, 448, then 418 again.
+LANDED (2026-11-12 04:08Z) 446: a220aa63 on origin 04:03:51Z, 12870 passed; published 04:04:22Z, 0 WARNING / 0 ERROR,
+engine verified. "no search tool" appears 0 times in the live AGENTS.md. memory.py: a miss names the
+kind, span and subject and when the notes begin; a ranged day/week query that matches nothing falls
+back to the range's notes (:1580); the robot-day's facts, moments and made things follow the note
+(:742/:1594); the query description has its sentence (:1111); all tests failed first. The 2026-10-05
+note exists; its 02:16:45Z miss was the word filter. SEAL: prefix 18248 -> 19200, bootstrap 21930 ->
+22400, skipped 0, slack 437, elastic_trimmed 0; warm 22400/22417, one block above 20800 BY GROWTH (the
+prelude passed the boundary), not a skip; a fact, cached tokens, no action.
+Next: 445, 447, 448, then 418 again.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1848,7 +1857,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 446 (the prompt tells the robot it can search its memory; LANDING) -> 443 (a reflection cites something real) -> 444 (a glance question only for a new label) -> 445 (the robot's own intentions) -> 447 (the robot can forget a fact and correct one) -> 448 (a long absence makes an object new again) -> 418 again (the R2T2 screen on a day of real clips, once the ring holds them) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 445 (the robot's own intentions; LANDING) -> 443 (a reflection cites something real) -> 444 (a glance question only for a new label) -> 445 (the robot's own intentions) -> 447 (the robot can forget a fact and correct one) -> 448 (a long absence makes an object new again) -> 418 again (the R2T2 screen on a day of real clips, once the ring holds them) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1869,19 +1878,16 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-1. 446 (LANDING; his report and decision 168; prompts + the recall tool): AGENTS.md:15 tells the robot "there is no
-   search tool" for its memory while recall_memory is registered; the robot said so to him. Both prompt
-   files name the reader; one seal move at the publish.
-2. 445 (built; decision 167; mind + tools): the robot's own intentions: why mind.intentions was never written,
+1. 445 (LANDING; decision 167; mind + tools): the robot's own intentions: why mind.intentions was never written,
    an intend tool (doable act, perceivable trigger, clocks refused), the matcher on logged events, the
    inner life's "when X, do Y" routed to intentions; the 6.3 audit row moves.
-3. 447, after 445 (decision 169; tools + memory): the robot can forget a fact and correct one: a
+2. 447, after 445 (decision 169; tools + memory): the robot can forget a fact and correct one: a
    forget_fact tool (row marked retracted, kept), remember_fact gains replaces (old row superseded),
    every reader skips retracted/superseded/expired rows, recall lines carry the key, TOOLS.md.
-4. 448, after 447 (his question; small, social + mind): a long absence makes an object new again:
+3. 448, after 447 (built; his question; small, social + mind): a long absence makes an object new again:
    444's "never held" takes a 30-day horizon (the durable staleness span, a working value until the gap
    distribution is read); the wording names the gap ("since <date>"); the fixture archive uses it too.
-5. 418 again, once the ring holds a day of clips (24 at 18:39Z 11-11): the R2T2 screen on a day of real clips from 428's ring (0 files at
+4. 418 again, once the ring holds a day of clips (24 at 18:39Z 11-11): the R2T2 screen on a day of real clips from 428's ring (0 files at
    23:42Z 11-10; it runs once the ring holds a day of his turns, read from /health.gateway.clip_ring).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
