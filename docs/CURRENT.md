@@ -1464,6 +1464,11 @@ HIS WORD (2026-11-12 05:01Z): "leave temperature at 1, 30 day horizon is good, b
 closes) and 172 (ruling in 448: the horizon counts from the most recent sighting; every sighting
 leaves the row the check reads; day-0/29/45/60 test).
 Next: 447, 448, 452, 453, 449, 450, 451, then 418 again.
+RULING in 449 (2026-11-12 05:10Z, the vocabulary read, $S/init/vocab.md): 17 of 764 trigger classes equal a detector
+label (YOLO-World, 40 classes baked at export; the class list lives in RRRobot, not this repo); one
+normaliser both sides, three arms (object.enter EDGE, persons, activities), arm_curiosity gains
+ephemeral, terms_of admits 3-letter labels, thought writers asked for one camera-visible term.
+Next: 447, 448, 452, 453, 449, 450, 451, then 418 again.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
