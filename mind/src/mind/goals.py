@@ -753,6 +753,43 @@ def heard(store: StoreLike, ident: str, text: object, *, turn: object,
     return dict(goal)
 
 
+#: BRIEF 458 (4): the prefix of a `heard` entry a `connect` wrote. NOT one of
+#: `RAISED_PREFIX` or `HEARD_PREFIX`: the robot noticed it, he did not say it,
+#: and `_is_spoken` keeps reading it as not spoken.
+NOTICED_PREFIX = "noticed: "
+
+
+def noticed(store: StoreLike, ident: str, thought: object, *, event_row: object,
+            now: float) -> dict[str, Any] | None:
+    """BRIEF 458 (4): a `connect` met this goal -- the event onto its `heard`
+    list (441, 444) in the list's own entry shape, `{at, note, turn, row}`,
+    `turn` None because no turn of his carried it. No progress is written (s12:
+    timing is not progress). The same event row is written once.
+
+    Returns the goal as it now stands, or None when no goal answers or the
+    thought is empty (refused, never written)."""
+    words = str(thought).strip() if isinstance(thought, str) else ""
+    #: The event's id as the caller holds it: a ledger row id (an int) or a
+    #: turn's ref (`t<id>`); never a bool, never empty.
+    row: Any = (event_row if isinstance(event_row, int) and not isinstance(event_row, bool)
+                and event_row > 0 else str(event_row or "").strip()
+                if isinstance(event_row, str) else "")
+    if not words or not row:
+        return None
+    state = load(store)
+    goal = find(state, ident)
+    if goal is None:
+        return None
+    if any(isinstance(e, Mapping) and e.get("row") == row
+           for e in goal.get("heard") or ()):
+        return dict(goal)
+    entry = _entry(float(now), NOTICED_PREFIX, words, None)
+    entry["row"] = row
+    _append_entry(goal, entry)
+    save(store, state, now=float(now))
+    return dict(goal)
+
+
 def raised(store: StoreLike, ident: str, *, now: float | None = None,
            note: str = "", said: object = "",
            turn: object = None) -> dict[str, Any] | None:
@@ -1837,6 +1874,8 @@ def registered() -> bool:
 
 
 __all__ = [
+    "NOTICED_PREFIX",
+    "noticed",
     "COMPLETION_RELIEF",
     "HEARD_PREFIX",
     "RAISED_PREFIX",

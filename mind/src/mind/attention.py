@@ -27,59 +27,30 @@ IT NEVER FIRES FOR A STRANGER OR FOR OVERHEARD SPEECH (decision 175, choice 2:
 think only; section 8, "No identity, no fire"). The caller knows both facts and
 says them as keyword flags; `add` and `connect` refuse and write nothing.
 
-WHAT IS NOT HERE, AND WHY. This file is the mind's half, drafted on the
-planning box while 452, 455, 459 and 457 were in flight in
-`brain/src/brain/social/`. Nothing under `brain/` is edited by it.
+THE WIRING (brief 458; the draft's ten sites, as landed):
 
-WIRING, for the machine that finishes 458 (each entry is one site):
-
-1. THE FIFTH SOURCE. `brain/social/moment.py` `_drain` (about :3437-3466)
-   gains a fifth entry, `_attention_candidates`, beside its four: it calls
-   `attention.candidates(store, now, scene)` and returns the list (zero or one
-   `Candidate`, source `attention`). The candidate asks `RUNG_LOOK`; for a
-   target not among the scene's people (`meta["look"] == "object"`) the look
-   is 452's look-at-object `Glance`, for a person the existing glance. The
-   gate performs exactly `lowest_rung` and nothing escalates (`candidates.py`,
-   the field's note), so "a sound and then words" needs the rung picked from
-   `value` against `moment.RUNG_COST` under the dampers; `rung_for` below is
-   offered as the one place for that pick.
-2. SPENT ON AN ACT. Where the gate writes `social.act` for a candidate of
-   source `attention`, call `attention.spend(store, meta["target"], now=now)`;
-   likewise for an agenda candidate of origin `connect` whose touched target
-   holds attention.
-3. LET-PASS. Where the act's outcome settles (326's outcome, the agenda's
-   unanswered window, `cooling.WINDOW_S`), an attention or connect act with no
-   turn of his inside the window calls `attention.let_pass(store, target,
-   now=now)`; a turn inside it calls `attention.answered(...)`.
-4. THE OPENING. `brain/social/rows.py` (:186-196, the closed kinds) gains the
-   kind `noticed`, spelled `agenda.MOMENT_NOTICED`, and `scene.opening_row`
-   (:446) writes one `social.opening` of that kind when `opens_now(kind,
-   strength)` is true: strength from the thought, who or what from `touches`.
-   `moment._opening_kind` must return `noticed` for such an opening, and
-   `agenda.OPENING_MOMENTS` gains it in the same landing (it is held equal to
-   `OPENING_KINDS` by test). `agenda.RAISE_MOMENTS` ALREADY admits it on this
-   branch, so tests 375 (`THE_RAISE_MOMENTS_ARE_THE_ONES_THE_RAISER_ASKS_DUE_
-   WITH`) and 376 (`THE_SCHEMAS_MOMENTS_ARE_THE_RAISERS_MOMENTS`) are red
-   until `_opening_kind` returns it; whether `mind.say`'s schema offers
-   `noticed` to the model is the finisher's ruling (376 holds the two sets
-   equal today, and `say.SCHEMA` reads `RAISE_MOMENTS`).
-5. THE WORDS FRAME (decision 141, never a want-less bid). A raise of source
-   `attention` quotes `candidate.meta["why_text"]` (the thought) as the want;
-   a raise of an agenda item of origin `connect` quotes the item's
-   `event_text` (the thought, stored verbatim) and may name `why` (both row
-   ids). `bid.cause_of` already carries `event_id` and `event_text`.
-6. QUIET (459). Where 459's `quiet` is read at the gate, an attention or
-   connect candidate is refused like any other act: asleep or quiet, nothing
-   is offered. `candidates` here does not read it; the gate's own rule does.
-7. THE SUBCONSCIOUS (457). A `notice` calls `add(...)` with `gain` the affect
-   gain the gate already computes, and `identified=` and `overheard=` from
-   the pass; a `connect` calls `connect(...)`; a strength of
-   `OPENING_STRENGTH` or more, or any connect, then writes the opening of (4).
-8. HEALTH. `/health`'s subconscious block gains `attention.top(store,
-   now=now)` (three `{target, level}` rows), and `HEALTH_WRITES` gains its key.
-9. 449's PURSUIT. `connect` spikes the touched curiosity; handing it to 449's
-   pursuit as an opportunity is not done here (449 was not on this branch).
-10. THE AUDIT ROW (personality.md 3.5) moves at the landing, not here.
+1. THE FIFTH SOURCE: `brain/social/moment.py` `_drain` -> `_attention_candidates`
+   -> `candidates(..., costs=RUNG_COST, damper=<the gate's dampers now>)`.
+   A thing is looked at (452's `look.glance_for`, through `bid.Answerer._glance`'s
+   `look`); a person's rung is `rung_for(value - damper, costs)`.
+2/3. SPENT AND COOLED: `MomentTask._note_attention` after `perform` calls
+   `note_act` for a performed act of source `attention` or origin `connect`;
+   `settle` (the subconscious job's every run) judges each check with
+   `cooling.settle` -- no turn of his inside `cooling.WINDOW_S` halves the
+   next additions, a turn clears it. `let_pass`/`answered` are its two halves.
+4. THE OPENING: `brain/social/rows.py` `OPENING_NOTICED`; the subconscious
+   writes one through `scene.opening_row` when `opens_now`; `_opening_kind`
+   returns it; `agenda.OPENING_MOMENTS` and `RAISE_MOMENTS` hold it (and so
+   `mind.say`'s schema offers it, test 376).
+5. THE WORDS FRAME: the candidate's `meta["subject"]` is the thought, and a
+   connect item's decision `subject` is its `event_text` (`moment._want_subject`).
+6. QUIET (459): no subconscious pass runs quiet, `_initiate` drains nothing
+   quiet, and `bid.initiate` refuses every rung quiet.
+7. THE SUBCONSCIOUS: `Subconscious.attend` (notice -> `add` with
+   `affect_gain`; connect -> `connect` with `meets` as its second row).
+8. HEALTH: `/health.subconscious.attention` is `top`.
+9. 449's PURSUIT: not on main when 458 was built; `connect` spikes the
+   curiosity only.
 """
 
 from __future__ import annotations
@@ -89,10 +60,9 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from . import agenda, cooling, curiosity, goals, intentions
-from .candidates import QUEUE_TTL_S, Candidate
+from .candidates import QUEUE_TTL_S, Candidate, ref_for
 from .common import (
     StoreLike,
-    append_ledger,
     as_float,
     as_int,
     iso,
@@ -100,6 +70,7 @@ from .common import (
     truncate,
     write_state,
 )
+from .gate import mood_gain
 from .route import PRESSURE_CAP, PRESSURE_HALFLIFE_S, add_pressure, decay_pressure
 
 log = logging.getLogger(__name__)
@@ -145,20 +116,39 @@ CONNECT_ORIGIN = "connect"
 CONNECT_SHELF_S = agenda.SHELF_LIFE_S[CONNECT_ORIGIN]
 CONNECT_VALUE_BASE = agenda.VALUE_BY_ORIGIN[CONNECT_ORIGIN]
 CONNECT_VALUE_PER_STRENGTH = 0.5
+#: THE RULING (2026-11-12): a connect's value is CAPPED so it never outranks an
+#: intention (`agenda.VALUE_BY_ORIGIN["intention"]`, 12), which is a promise.
+#: 8 + 0.5 x 10 would be 13. Held under the intention's value by test.
+CONNECT_VALUE_CAP = 11.5
 WHY_CHARS = 200
+#: The source an attention candidate carries, and the origin its cooling
+#: checks are logged under.
+ATTENTION_SOURCE = "attention"
+#: Where this row's settled let-pass checks are logged: the subconscious's own
+#: ledger source (`brain.mind_loop.subconscious.LEDGER_SOURCE`, held equal by
+#: test), so the agenda's `agenda.cooled` readers under `social` never count an
+#: attention target as an agenda topic.
+LEDGER_SOURCE = "appraiser"
+#: `{agenda ref: {target, at}}`: which attention target a connect's agenda item
+#: is about, so the act on that item spends and cools THAT target. Kept for the
+#: item's shelf and the unanswered window after it.
+CONNECTS_KEY = "connects"
+CONNECTS_KEEP_S = 2 * agenda.SHELF_LIFE_S["connect"] + cooling.WINDOW_S
 
 #: What a touched thing is, as `connect` resolved it.
 TOUCH_CURIOSITY = "curiosity"
 TOUCH_GOAL = "goal"
 TOUCH_INTENTION = "intention"
+#: BRIEF 458 (4): what it met was HIS WORDS (a turn under HE SAID): nothing to
+#: spike, append or arm; the one item is aimed at him.
+TOUCH_WORDS = "his words"
 #: The `armed.on` an intention armed by a connect carries. Not one of
 #: `intentions`' openings on purpose: no ledger opening matched it, a thought
 #: did, and a reader of the `armed` row can tell the two apart.
 ARMED_ON_CONNECT = "connect"
-#: The prefix of a goal's `heard` entry written by a connect. NOT one of
-#: `goals.RAISED_PREFIX` or `goals.HEARD_PREFIX`: the robot noticed it, he did
-#: not say it, and `goals._is_spoken` keeps reading it as not spoken.
-NOTICED_PREFIX = "noticed: "
+#: The prefix of a goal's `heard` entry written by a connect: `goals`' own
+#: (the ruling moved the append into `goals.noticed`).
+NOTICED_PREFIX = goals.NOTICED_PREFIX
 
 REFUSED_OVERHEARD = "overheard only"
 REFUSED_UNIDENTIFIED = "unidentified"
@@ -167,6 +157,27 @@ REFUSED_NO_STRENGTH = "no strength"
 REFUSED_NO_THOUGHT = "no thought"
 REFUSED_NOT_FOUND = "touches nothing open"
 REFUSED_NO_ROWS = "two row ids are needed"
+
+
+def _ref(value: Any) -> Any:
+    """A row id as its caller holds it: a positive ledger id (int, or digits),
+    or a ref such as `t412` (a turn) or a want's key. "" for anything else."""
+    if isinstance(value, bool):
+        return ""
+    if isinstance(value, int):
+        return value if value > 0 else ""
+    text = str(value or "").strip()
+    if text.isdigit():
+        return int(text) if int(text) > 0 else ""
+    return text
+
+
+def affect_gain(readiness: float) -> float:
+    """SECTION 8, "Affect is a gain": the mood's readiness scales a notice, it
+    never starts one. `1 + gate.mood_gain(readiness)` -- rule 138's term, the
+    one the inner voice's route already computes -- floored at 0, so a low
+    mood can damp a thought to nothing and never turn it negative."""
+    return max(0.0, 1.0 + mood_gain(as_float(readiness)))
 
 
 # ----------------------------------------------------------------- the state
@@ -207,7 +218,18 @@ def save(store: StoreLike, state: dict[str, Any], *, now: float) -> bool:
                 or cooling.factor(state, str(target), now=now) < 1.0:
             keep[str(target)] = dict(row)
     state["targets"] = keep
-    cooling.prune(state, [t for t in keep if cooling.factor(state, t, now=now) < 1.0])
+    #: A COOLED TARGET KEEPS ITS COOLING whether or not it still holds a level:
+    #: a spent target holds none, and its let-pass is exactly what must last.
+    cooled = [str(k) for k in (state.get(cooling.STATE_KEY) or {})
+              if cooling.factor(state, str(k), now=now) < 1.0]
+    cooling.prune(state, sorted({*cooled,
+                                 *(t for t in keep
+                                   if cooling.factor(state, t, now=now) < 1.0)}))
+    connects = state.get(CONNECTS_KEY)
+    state[CONNECTS_KEY] = {
+        str(ref): dict(row) for ref, row in (connects.items()
+                                             if isinstance(connects, Mapping) else ())
+        if isinstance(row, Mapping) and float(now) - as_float(row.get("at")) <= CONNECTS_KEEP_S}
     state["version"] = STATE_VERSION
     state["updated_at"] = iso(now)
     return write_state(store, STATE, state, writer=WRITER)
@@ -271,12 +293,18 @@ def spend(store: StoreLike, target: str, *, now: float) -> bool:
     cooling table is untouched: whether he answered is `let_pass`/`answered`."""
     state = load(store)
     name = str(target or "").strip()
+    if not _spent(state, name, now=now):
+        return False
+    return save(store, state, now=now)
+
+
+def _spent(state: dict[str, Any], name: str, *, now: float) -> bool:
     if name not in state["targets"]:
         return False
     state["targets"][name] = {**state["targets"][name], "level": 0.0, "fed": 0.0,
                               "thought": "", "cite": [], "at": round(float(now), 3),
                               "spent_at": round(float(now), 3)}
-    return save(store, state, now=now)
+    return True
 
 
 def let_pass(store: StoreLike, target: str, *, now: float) -> float:
@@ -305,6 +333,50 @@ def answered(store: StoreLike, target: str, *, now: float) -> None:
         save(store, state, now=now)
 
 
+def target_of(store: StoreLike, *, target: str = "", agenda_id: str = "") -> str:
+    """The attention target an act was about: the candidate's own, or for an
+    agenda item of origin `connect` the thing its connect touched (`connect`
+    records it by the item's ref). "" when the act was about no target."""
+    name = str(target or "").strip()
+    if name or not agenda_id:
+        return name
+    row = (load(store).get(CONNECTS_KEY) or {}).get(ref_for(str(agenda_id)))
+    return str(row.get("target") or "").strip() if isinstance(row, Mapping) else ""
+
+
+def note_act(store: StoreLike, *, now: float, target: str = "", agenda_id: str = "",
+             origin: str = ATTENTION_SOURCE, session_id: str = "") -> str:
+    """BRIEF 458 (2) and (5), THE ACT SITE'S ONE CALL: an act performed on an
+    attention candidate, or on a connect's agenda item, SPENDS that target to
+    zero and arms ONE response check in this row's cooling table
+    (`cooling.note_raise`, the agenda's own watcher, window `cooling.WINDOW_S`).
+    `settle` judges it: no turn of his inside the window halves the next
+    additions (`cooling.cool`), a turn clears it (`cooling.clear`). Returns the
+    target, or "" when the act was about none."""
+    name = target_of(store, target=target, agenda_id=agenda_id)
+    if not name:
+        return ""
+    state = load(store)
+    _spent(state, name, now=now)
+    cooling.note_raise(store, state, key=name, ident=name, origin=str(origin or ""),
+                       session_id=str(session_id or ""), now=float(now))
+    save(store, state, now=now)
+    return name
+
+
+def settle(store: StoreLike, *, now: float, his_sources: Sequence[str],
+           ledger_source: str = LEDGER_SOURCE) -> list[dict[str, Any]]:
+    """Every let-pass check whose window has closed, judged by `cooling.settle`
+    over this row's own table -- one mechanism, no second copy. Returns what
+    settled; saves only when something did."""
+    state = load(store)
+    settled = cooling.settle(store, state, now=now, his_sources=his_sources,
+                             ledger_source=ledger_source)
+    if settled:
+        save(store, state, now=now)
+    return settled
+
+
 # ------------------------------------------------------ the gate and /health
 
 
@@ -328,7 +400,9 @@ def rung_for(value: float, costs: Mapping[int, float],
 
 
 def candidates(store: StoreLike, now: float,
-               scene: Mapping[str, Any] | None = None) -> list[Any]:
+               scene: Mapping[str, Any] | None = None, *,
+               costs: Mapping[int, float] | None = None,
+               damper: float = 0.0) -> list[Any]:
     """BRIEF 458 (2), the fifth source: AT MOST ONE `Candidate`, for the
     strongest target at or above `CANDIDATE_FLOOR`.
 
@@ -343,6 +417,18 @@ def candidates(store: StoreLike, now: float,
     `target` is a PERSON only when the attention target is one of the scene's
     people; a label or a want's id is carried in `meta["target"]` with
     `meta["look"] == "object"`, and the candidate's own target is None.
+
+    THE RUNG (brief 458 (2)). A thing is looked at: `lowest_rung` is the look
+    (452's look-at-object glance). A PERSON's rung is the gate's ordinary
+    arithmetic: `rung_for(value - damper, costs)`, the dearest of words, a
+    sound and a look that the value clears with the gate's dampers taken off
+    first, so words need the level to clear rung 4's cost under every damper
+    then standing. `costs` and `damper` are the gate's, handed in; without
+    them a person gets the look too.
+
+    THE WANT (decision 141). The thought rides `meta["subject"]` as well, so
+    the gate prices it as a want (`empty_bid.has_want`) and the words frame
+    quotes it; a target with no thought is a want-less look.
     """
     people: set[str] = set()
     if isinstance(scene, Mapping):
@@ -359,13 +445,16 @@ def candidates(store: StoreLike, now: float,
         return []
     value, name, row = best
     person = name in people
+    rung = (rung_for(value - max(0.0, float(damper)), costs)
+            if person and costs else RUNG_LOOK)
+    thought = str(row.get("thought") or "")
     return [Candidate(
-        source="attention", target=name if person else None, value=value,
-        lowest_rung=RUNG_LOOK, shelf_life_s=min(HALFLIFE_S, QUEUE_TTL_S),
+        source=ATTENTION_SOURCE, target=name if person else None, value=value,
+        lowest_rung=rung, shelf_life_s=min(HALFLIFE_S, QUEUE_TTL_S),
         why="attention",
         meta={"target": name, "look": "person" if person else "object",
-              "why_text": str(row.get("thought") or ""),
-              "cite": [as_int(c) for c in (row.get("cite") or ())]})]
+              "why_text": thought, "subject": thought,
+              "cite": [c for c in (_ref(c) for c in (row.get("cite") or ())) if c]})]
 
 
 def opens_now(kind: str, strength: float) -> bool:
@@ -391,99 +480,79 @@ def _touched(store: StoreLike, touches: str) -> str:
     return ""
 
 
-def _goal_noticed(store: StoreLike, ident: str, thought: str, *, event_row: int,
-                  now: float) -> bool:
-    """The event onto the goal's `heard` list (441, 444): `{at, note, turn,
-    row}` in the list's own entry shape, `turn` None because no turn of his
-    carried it. No progress is written (s12: timing is not progress). The
-    same event row is written once."""
-    state = goals.load(store)
-    goal = goals.find(state, ident)
-    if goal is None:
-        return False
-    if any(isinstance(e, Mapping) and e.get("row") == int(event_row)
-           for e in goal.get("heard") or ()):
-        return True
-    entry = {"at": iso(now), "turn": None, "row": int(event_row),
-             "note": truncate(NOTICED_PREFIX + thought, goals.ENTRY_CHARS)}
-    goal["heard"] = [*(goal.get("heard") or []), entry][-goals.HEARD_KEEP:]
-    return bool(goals.save(store, state, now=now))
+def is_turn_ref(ref: Any) -> bool:
+    """`t<id>`: a turn under HE SAID (457's `meets` vocabulary)."""
+    text = str(ref or "")
+    return len(text) > 1 and text[0] == "t" and text[1:].isdigit()
 
 
-def _intention_armed(store: StoreLike, ident: str, *, event_row: int, now: float) -> bool:
-    """Arm one open intention on this event, in `intentions.arm`'s own row
-    shape (`armed: {on, ledger_id, at}`) with its own `armed` ledger row, so
-    `intentions.agenda_items` offers it for `ARMED_SHELF_S` as for an opening."""
-    state = intentions.load(store)
-    for row in state.get("intentions") or ():
-        if not isinstance(row, dict) or str(row.get("id")) != ident:
-            continue
-        if row.get("status") != "open" or intentions.in_refractory(row, now=now):
-            return False
-        if not intentions.armed_live(row, now=now):
-            row["armed"] = {"on": ARMED_ON_CONNECT, "ledger_id": int(event_row),
-                            "at": float(now)}
-            intentions.save(store, state)
-            append_ledger(store, intentions.LEDGER_SOURCE,
-                          {"event": "armed", "id": ident, **row["armed"]},
-                          writer=intentions.WRITER)
-        return True
-    return False
-
-
-def connect_item(thought: str, *, strength: float, event_row: int, met_row: int,
+def connect_item(thought: str, *, strength: float, event_row: Any, met_row: Any,
                  target: str | None = None) -> agenda.Item:
     """THE ONE agenda item a `connect` offers (brief 458 (4)): the thought as
-    the want, at `any`, worth 8 + 0.5 x strength for 300 s, its `why` citing
-    BOTH rows (the event and the turn or want it met), bound to the event as a
-    reaction is (`event_id`, `event_text`) so the frame can quote the thought."""
+    the want, at `any`, worth 8 + 0.5 x strength CAPPED at 11.5 (the ruling:
+    never above an intention) for 300 s, its `why` citing BOTH rows (the event
+    and the turn or want it met), bound to the event as a reaction is
+    (`event_id`, `event_text`) so the frame can quote the thought."""
     words = truncate(str(thought or "").strip(), THOUGHT_CHARS)
     amount = min(max(as_float(strength), 0.0), STRENGTH_MAX)
+    event, met = _ref(event_row), _ref(met_row)
     return agenda.Item(
         subject=words, origin=CONNECT_ORIGIN, target=target,
         best_moment=agenda.MOMENT_ANY,
-        value_asked=CONNECT_VALUE_BASE + CONNECT_VALUE_PER_STRENGTH * amount,
+        value_asked=min(CONNECT_VALUE_CAP,
+                        CONNECT_VALUE_BASE + CONNECT_VALUE_PER_STRENGTH * amount),
         shelf_life_s=CONNECT_SHELF_S,
-        why=truncate(f"event {int(event_row)} met {int(met_row)}: {words}", WHY_CHARS),
-        event_id=str(int(event_row)), event_text=words)
+        why=truncate(f"event {event} met {met}: {words}", WHY_CHARS),
+        event_id=str(event), event_text=words)
 
 
-def connect(store: StoreLike, *, touches: str, thought: str, strength: float,
-            event_row: int, met_row: int, now: float, target: str | None = None,
-            identified: bool = True, overheard: bool = False) -> dict[str, Any]:
+def connect(store: StoreLike, *, thought: str, strength: float, event_row: Any,
+            met_row: Any, now: float, touches: str = "", target: str | None = None,
+            about: str = "", identified: bool = True,
+            overheard: bool = False) -> dict[str, Any]:
     """A `connect`: this event meets something said, asked, wanted or intended.
 
-    `touches` naming an open curiosity SPIKES it (`curiosity.spike`); naming a
-    goal appends the event to its heard list; naming an open intention arms
-    it. In each case ONE agenda item of origin `connect` is offered
-    (`connect_item`), aimed at `target` -- him, when the touched thing is his
-    words; the caller knows and says. Returns `{ok, kind, agenda_ref, created,
-    opening, why}`; `opening` is True on success (any connect asks the gate at
-    once) and the caller writes the opening.
+    `met_row` is 457's `meets` (the ruling): the turn it met (`t<id>`) or the
+    want's row. `touches` is the faculty row the want resolved to, when it was
+    one: naming an open curiosity SPIKES it (`curiosity.spike`); naming a goal
+    appends the event to its heard list (`goals.noticed`); naming an open
+    intention arms it (`intentions.arm_on`). A connect that met HIS WORDS
+    needs no row: nothing is spiked, the item is aimed at him (`target`). In
+    each case ONE agenda item of origin `connect` is offered (`connect_item`).
+    `about` is the attention target the thought was about (the thing), kept by
+    the item's ref so the act on it spends and cools that target (`note_act`).
+
+    Returns `{ok, kind, agenda_ref, created, opening, why}`; `opening` is True
+    on success (any connect asks the gate at once) and the caller writes it.
 
     REFUSED, AND NOTHING IS WRITTEN: an overheard-only pass, an unidentified
     target, no thought, a missing row id, or a `touches` that names nothing
-    open. A touch its own faculty refuses (a curiosity cooled by its
-    refractory, an intention inside its refractory) offers no item either:
-    the connection did not land, so there is nothing to bring up.
+    open (and a connect with no `touches` that did not meet his words). A touch
+    its own faculty refuses (a curiosity cooled by its refractory, an intention
+    inside its refractory) offers no item either: the connection did not
+    land, so there is nothing to bring up.
     """
     out: dict[str, Any] = {"ok": False, "kind": "", "agenda_ref": None,
                            "created": False, "opening": False, "why": ""}
     key = str(touches or "").strip()
     words = str(thought or "").strip()
+    event, met = _ref(event_row), _ref(met_row)
     out["why"] = (REFUSED_OVERHEARD if overheard else REFUSED_UNIDENTIFIED if not identified
                   else REFUSED_NO_THOUGHT if not words
-                  else REFUSED_NO_ROWS if as_int(event_row) <= 0 or as_int(met_row) <= 0
-                  else REFUSED_NOT_FOUND if not key else "")
+                  else REFUSED_NO_ROWS if not event or not met
+                  else REFUSED_NOT_FOUND if not key and not is_turn_ref(met) else "")
     if out["why"]:
         return out
-    kind = _touched(store, key)
+    kind = _touched(store, key) if key else TOUCH_WORDS
     if kind == TOUCH_CURIOSITY:
         landed = bool(curiosity.spike(store, key, now=now).get("ok"))
     elif kind == TOUCH_GOAL:
-        landed = _goal_noticed(store, key, words, event_row=as_int(event_row), now=now)
+        landed = goals.noticed(store, key, words, event_row=event, now=now) is not None
     elif kind == TOUCH_INTENTION:
-        landed = _intention_armed(store, key, event_row=as_int(event_row), now=now)
+        landed = intentions.arm_on(store, key, on=ARMED_ON_CONNECT, ledger_id=event,
+                                   now=now)
+    elif kind == TOUCH_WORDS:
+        landed = True
     else:
         out["why"] = REFUSED_NOT_FOUND
         return out
@@ -491,15 +560,32 @@ def connect(store: StoreLike, *, touches: str, thought: str, strength: float,
     if not landed:
         out["why"] = f"the touched {kind} refused it"
         return out
-    item = connect_item(words, strength=strength, event_row=as_int(event_row),
-                        met_row=as_int(met_row), target=target)
+    item = connect_item(words, strength=strength, event_row=event, met_row=met,
+                        target=target)
     out["agenda_ref"], out["created"] = agenda.offer(store, item, now=now)
     out["ok"] = out["agenda_ref"] is not None
     out["opening"] = out["ok"]
+    thing = str(about or "").strip()
+    if out["ok"] and thing:
+        state = load(store)
+        connects = dict(state.get(CONNECTS_KEY) or {})
+        connects[str(out["agenda_ref"])] = {"target": thing, "at": round(float(now), 3)}
+        state[CONNECTS_KEY] = connects
+        save(store, state, now=now)
     return out
 
 
 __all__ = [
+    "ATTENTION_SOURCE",
+    "CONNECTS_KEY",
+    "CONNECT_VALUE_CAP",
+    "LEDGER_SOURCE",
+    "TOUCH_WORDS",
+    "affect_gain",
+    "is_turn_ref",
+    "note_act",
+    "settle",
+    "target_of",
     "ARMED_ON_CONNECT",
     "CANDIDATE_FLOOR",
     "CAP",

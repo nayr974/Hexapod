@@ -113,6 +113,8 @@ def test_NO_OTHER_PRODUCER_asks_for_a_rung_without_this_test_knowing(store):
         "rhythm.py": {3},
         "agenda.py": {"expression"},      # RUNG_OBLIGATION if obligation else RUNG_RAISE
         "candidates.py": {"expression"},   # from_row, a reader of stored rows
+        #: BRIEF 458: a look at a thing, a person's rung by the gate's arithmetic
+        "attention.py": {"expression"},
     }, found
 
 

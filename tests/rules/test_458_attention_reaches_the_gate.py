@@ -351,8 +351,16 @@ def test_the_connect_origin_is_in_BOTH_agenda_tables_with_the_briefs_numbers():
     assert agenda.SHELF_LIFE_S[attention.CONNECT_ORIGIN] == 300.0
     assert agenda.VALUE_BY_ORIGIN[attention.CONNECT_ORIGIN] == 8.0
     assert attention.CONNECT_ORIGIN in agenda.ORIGINS
+    item = attention.connect_item(THOUGHT, strength=4.0, event_row=1, met_row=2)
+    assert item.value == pytest.approx(10.0) and item.shelf == pytest.approx(300.0)
+
+
+def test_a_connects_value_is_CAPPED_at_11_5_under_an_intentions_12():
+    """THE RULING (2026-11-12): a connect never outranks an intention, which is
+    a promise. WHAT REDS THIS (the draft): 8 + 0.5 x 10 = 13.0, over 12."""
     item = attention.connect_item(THOUGHT, strength=10.0, event_row=1, met_row=2)
-    assert item.value == pytest.approx(13.0) and item.shelf == pytest.approx(300.0)
+    assert item.value == pytest.approx(11.5) == attention.CONNECT_VALUE_CAP
+    assert attention.CONNECT_VALUE_CAP < agenda.VALUE_BY_ORIGIN["intention"]
 
 
 def test_RAISE_MOMENTS_admits_noticed_and_only_a_strong_thought_or_a_connect_opens():
@@ -383,3 +391,374 @@ def test_rung_for_picks_the_dearest_rung_the_value_clears():
     assert attention.rung_for(2.0, costs) == 0
     assert attention.rung_for(5.0, costs) == 2
     assert attention.rung_for(9.0, costs) == 4
+
+
+# =================================================== THE BRAIN SIDE (wiring)
+#
+# s8   the fifth source is drained, and a person's rung is the gate's arithmetic
+# s9   a strength-7 thought writes ONE `noticed` opening, a strength-6 none
+# s10  a connect through the subconscious names both rows (`meets`)
+# s11  an act spends; an unanswered act halves the next addition (one watcher)
+# s12  overheard and asleep/quiet: nothing
+# s13  the words frame quotes the thought; a look at a thing is a bearing glance
+# s14  health
+
+from typing import Any  # noqa: E402
+
+from brain.social import moment as moment_mod  # noqa: E402
+from brain.social import rows as social_rows  # noqa: E402
+from mind.common import append_ledger, iso  # noqa: E402
+
+SESSION = "bench-458"
+
+
+def _sc():
+    import importlib
+
+    return importlib.import_module("brain.mind_loop.subconscious")
+
+
+def _seed_ryan(store, now: float) -> None:
+    """Ryan present (`room_now`) and on the roster (`entities`), so his name
+    resolves to the scene's own key."""
+    store.set("entities", ME, {"kind": "person", "label": "Ryan"}, writer="test")
+    store.set("state", "room_now", {"json": {
+        "ts": iso(now), "camera_ok": True, "people": 1, "names": ["Ryan"],
+        "unknowns": 0}}, writer="test")
+
+
+class _Mind:
+    def __init__(self, store, now: float) -> None:
+        from brain.mind_loop.loop import MindConfig
+
+        self.store = store
+        self.gateway = None
+        self.config = MindConfig(subconscious=True, session_id=SESSION)
+        self._now = now
+        self.camera_config = None
+
+    def now(self) -> float:
+        return self._now
+
+
+def _faculty(store, now: float):
+    _seed_ryan(store, now)
+    return _sc().Subconscious(_Mind(store, now), onset=lambda: (False, 1),
+                              speaking=lambda: False,
+                              room_text=lambda _now: "ROOM: Ryan at the desk")
+
+
+def _event(store, text: str = "a green mug appears on the desk") -> Any:
+    sc = _sc()
+    row = append_ledger(store, "perception", {"event": "sev_event", "emitted": True,
+                                              "text": text, "salience": 0.7}, writer="test")
+    return sc.Event(sc.EV_SEV, "ledger", int(row), text, 0.7, 0.0, labels=("mug",))
+
+
+def _openings(store) -> list[dict]:
+    return [r["json"] for r in store.query("ledger", where={"source": social_rows.SOURCE},
+                                           order="id asc", limit=200)
+            if (r.get("json") or {}).get("event") == social_rows.OPENING]
+
+
+def _thought(kind: str, strength: int, *, touches: str = "", meets: str = "",
+             text: str = THOUGHT):
+    return _sc().Thought(text, kind, strength, touches, "", meets=meets)
+
+
+# ------------------------------------------------ s8: the fifth source
+
+
+def test_the_drain_asks_attention_as_its_FIFTH_source_and_offers_its_look(store):
+    """WHAT REDS THIS (the draft): `_drain` had four sources; nothing reached
+    the gate however much attention a target held."""
+    _row, at = seed(store, "fixture.drain")
+    moment = moment_mod.Moment(store, clock=lambda: 1000.0, wall=lambda: at)
+    task = moment_mod.MomentTask(store, moment, clock=lambda: 1000.0)
+    attention.add(store, MUG, 9.0, now=at, thought=THOUGHT)
+
+    got = [c for c in task._drain({"people": [{"who": ME}]}) if c.source == "attention"]
+
+    assert len(got) == 1 and task.drained["attention"] == 1
+    assert got[0].lowest_rung == social_rows.RUNG_GLANCE
+    assert got[0].meta["look"] == "object" and got[0].target is None
+
+
+def test_a_PERSONS_rung_is_the_gates_arithmetic_under_the_dampers_standing(store):
+    """Words need the level to clear rung 4's cost with the dampers taken off;
+    a thing is only ever looked at."""
+    _row, at = seed(store, "fixture.rung")
+    attention.add(store, ME, 10.0, now=at, thought="he is looking right at me")
+    scene = {"people": [{"who": ME}]}
+    costs = moment_mod.RUNG_COST
+
+    (words,) = attention.candidates(store, at, scene, costs=costs, damper=0.0)
+    (sound,) = attention.candidates(store, at, scene, costs=costs, damper=5.0)
+    (look,) = attention.candidates(store, at, scene, costs=costs, damper=9.0)
+
+    assert words.target == ME and words.lowest_rung == social_rows.RUNG_WORDS
+    assert sound.lowest_rung == social_rows.RUNG_COMPOSED
+    assert look.lowest_rung == social_rows.RUNG_GLANCE
+    #: the same value on a THING is a look at every damper
+    attention.spend(store, ME, now=at)
+    attention.add(store, MUG, 10.0, now=at, thought=THOUGHT)
+    (thing,) = attention.candidates(store, at, scene, costs=costs, damper=0.0)
+    assert thing.lowest_rung == social_rows.RUNG_GLANCE
+
+
+def test_the_attention_candidate_is_a_WANT_and_its_decision_quotes_the_thought(store):
+    """BRIEF 458 (6), decision 141: never a want-less bid. WHAT REDS THIS (the
+    draft): the thought rode `why_text` only, so `empty_bid.has_want` read the
+    candidate as want-less and the words frame had nothing to quote."""
+    from brain.social import empty_bid
+    from brain.social.l4 import words_frame
+
+    _row, at = seed(store, "fixture.want")
+    attention.add(store, ME, 10.0, now=at, thought="he is looking right at me")
+    (cand,) = attention.candidates(store, at, {"people": [{"who": ME}]},
+                                   costs=moment_mod.RUNG_COST)
+    assert empty_bid.has_want(cand)
+    assert moment_mod._want_subject(cand) == "he is looking right at me"
+    frame = words_frame(subject=moment_mod._want_subject(cand), origin="attention")
+    assert "he is looking right at me" in frame
+
+
+def test_a_connect_items_decision_quotes_its_THOUGHT_not_the_slug(store):
+    event, at = seed(store, "fixture.event")
+    met, _ = seed(store, "fixture.met")
+    key = curiosity.add(store, QUESTION, now=at)["key"]
+    thought = "There: the Mug, new since this morning!"
+    attention.connect(store, touches=key, thought=thought, strength=6.0,
+                      event_row=event, met_row=met, now=at)
+    state = agenda.load(store, now=at)
+    (row,) = [r for r in agenda.due(state, now=at, moment=agenda.MOMENT_NOTICED)
+              if r["origin"] == "connect"]
+    cand = agenda.to_candidate(row, now=at)
+    assert cand.meta["subject"] != thought, "the agenda's own row is slugged"
+    assert moment_mod._want_subject(cand) == thought
+
+
+# --------------------------------------------- s9: the `noticed` opening
+
+
+def test_noticed_is_a_closed_opening_kind_and_the_agendas_moment():
+    assert social_rows.OPENING_NOTICED == agenda.MOMENT_NOTICED
+    assert social_rows.OPENING_NOTICED in social_rows.OPENING_KINDS
+    assert agenda.MOMENT_NOTICED in agenda.OPENING_MOMENTS
+    assert social_rows.OPENING_NOTICED not in social_rows.WORDLESS_OPENINGS
+    assert moment_mod._opening_kind({"people": [{"who": ME}]},
+                                    {agenda.MOMENT_NOTICED}) == agenda.MOMENT_NOTICED
+
+
+@pytest.mark.parametrize("strength,opens", [(7, 1), (6, 0)])
+def test_a_strength_7_notice_writes_ONE_noticed_opening_and_a_6_none(store, strength,
+                                                                       opens):
+    """WHAT REDS THIS (the draft): a notice was recorded in the stream and
+    nothing else -- no attention, no opening."""
+    _row, at = seed(store, "fixture.notice")
+    fac = _faculty(store, at)
+    ev = _event(store)
+
+    fac.apply({}, _thought("notice", strength, touches="mug"), [ev], now=at, frame=False)
+
+    assert attention.level(store, MUG, now=at) == pytest.approx(float(strength))
+    got = _openings(store)
+    assert len(got) == opens
+    if opens:
+        assert got[0]["kind"] == social_rows.OPENING_NOTICED
+        assert got[0]["strength"] == pytest.approx(0.7) and got[0]["who"] is None
+
+
+def test_a_notice_about_HIM_targets_his_roster_key_and_the_opening_names_him(store):
+    _row, at = seed(store, "fixture.him")
+    fac = _faculty(store, at)
+
+    fac.apply({}, _thought("notice", 8, touches="Ryan", text="he looks up at me"),
+              [_event(store)], now=at, frame=False)
+
+    assert attention.level(store, ME, now=at) == pytest.approx(8.0)
+    (opening,) = _openings(store)
+    assert opening["who"] == ME
+
+
+# ------------------------------------- s10: a connect through `meets`
+
+
+def test_a_connect_meeting_a_WANT_spikes_its_curiosity_and_cites_both_rows(store):
+    """The ruling: the second row is 457's `meets`. WHAT REDS THIS (the draft):
+    a connect was only recorded; no curiosity moved, no item, no opening."""
+    _row, at = seed(store, "fixture.connect")
+    fac = _faculty(store, at)
+    key = curiosity.add(store, QUESTION, now=at)["key"]
+    before = int(dict(curiosity.open_rows(store))[key].get("spikes") or 0)
+    state = {"wants": [{"id": "q1", "line": "question: kettle", "ref": key}]}
+    ev = _event(store, "the kettle clicks twice")
+
+    out = fac.apply(state, _thought("connect", 5, touches="kettle", meets="q1"), [ev],
+                    now=at, frame=False)
+
+    assert out["effect"]["attention"]["ok"]
+    assert int(dict(curiosity.open_rows(store))[key]["spikes"]) == before + 1
+    (item,) = connect_rows(store)
+    assert f"event {ev.row_id} met {key}:" in item["why"]
+    assert item["value"] == pytest.approx(8.0 + 0.5 * 5)
+    (opening,) = _openings(store)
+    assert opening["kind"] == social_rows.OPENING_NOTICED
+
+
+def test_a_connect_meeting_HIS_WORDS_is_aimed_at_him_and_cites_the_turn(store):
+    _row, at = seed(store, "fixture.words")
+    fac = _faculty(store, at)
+
+    fac.apply({}, _thought("connect", 4, touches="mug", meets="t41",
+                           text="the coffee he nearly forgot, in his hand"),
+              [_event(store)], now=at, frame=False)
+
+    (item,) = connect_rows(store)
+    assert item["target"] == ME and " met t41:" in item["why"]
+
+
+# ------------------------- s11: an act spends; unanswered halves the next
+
+
+def _act(task, cand) -> str:
+    decision = {"source": cand.source, "origin": "",
+                "attention_target": cand.meta["target"], "agenda_id": ""}
+    return task._note_attention(decision, {"performed": True})
+
+
+def test_a_PERFORMED_attention_act_spends_its_target_and_a_refused_one_does_not(store):
+    _row, at = seed(store, "fixture.act")
+    moment = moment_mod.Moment(store, clock=lambda: 1000.0, wall=lambda: at)
+    task = moment_mod.MomentTask(store, moment, clock=lambda: 1000.0)
+    attention.add(store, MUG, 9.0, now=at, thought=THOUGHT)
+    (cand,) = attention.candidates(store, at, None)
+
+    assert task._note_attention({"source": "attention", "attention_target": MUG},
+                                {"performed": False}) == ""
+    assert attention.level(store, MUG, now=at) == pytest.approx(9.0)
+    assert _act(task, cand) == MUG
+    assert attention.level(store, MUG, now=at) == 0.0
+
+
+def test_an_UNANSWERED_act_halves_the_next_addition_by_the_agendas_own_watcher(store):
+    """WHAT REDS THIS (the draft): nothing called `let_pass`, so a look he let
+    pass cost the next look nothing."""
+    _row, at = seed(store, "fixture.unanswered")
+    attention.add(store, MUG, 9.0, now=at, thought=THOUGHT)
+    attention.note_act(store, target=MUG, now=at, session_id=SESSION)
+
+    inside = attention.settle(store, now=at + cooling.WINDOW_S - 1.0,
+                              his_sources=("voice", "web"))
+    settled = attention.settle(store, now=at + cooling.WINDOW_S + 1.0,
+                               his_sources=("voice", "web"))
+    got = attention.add(store, MUG, 8.0, now=at + cooling.WINDOW_S + 1.0)
+
+    assert inside == [] and [s["event"] for s in settled] == [cooling.EVENT_COOLED]
+    assert got["added"] == pytest.approx(8.0 * cooling.STEP, rel=1e-3)
+
+
+def test_a_turn_of_his_inside_the_window_leaves_the_next_addition_whole(store):
+    _row, at = seed(store, "fixture.reply")
+    attention.add(store, MUG, 9.0, now=at, thought=THOUGHT)
+    attention.note_act(store, target=MUG, now=at, session_id=SESSION)
+    store.append("turns", {"session_id": SESSION, "role": "user", "source": "voice",
+                           "text": "oh, that mug"}, writer="test")
+    (turn,) = store.query("turns", order="id desc", limit=1)
+    then = float(epoch(turn["ts"]))
+
+    settled = attention.settle(store, now=max(then, at) + cooling.WINDOW_S + 1.0,
+                               his_sources=("voice", "web"))
+
+    assert [s["event"] for s in settled] == [cooling.EVENT_ANSWERED]
+    assert attention.add(store, MUG, 8.0, now=then + 1.0)["added"] == pytest.approx(8.0)
+
+
+def test_an_act_on_a_CONNECT_item_spends_and_cools_the_thing_it_was_about(store):
+    event, at = seed(store, "fixture.event")
+    met, _ = seed(store, "fixture.met")
+    key = curiosity.add(store, QUESTION, now=at)["key"]
+    attention.add(store, MUG, 5.0, now=at)
+    attention.connect(store, touches=key, thought=THOUGHT, strength=6.0,
+                      event_row=event, met_row=met, now=at, about=MUG)
+    (item,) = connect_rows(store)
+    moment = moment_mod.Moment(store, clock=lambda: 1000.0, wall=lambda: at)
+    task = moment_mod.MomentTask(store, moment, clock=lambda: 1000.0)
+
+    got = task._note_attention({"source": "agenda", "origin": "connect",
+                                "agenda_id": item["id"]}, {"performed": True})
+
+    assert got == MUG and attention.level(store, MUG, now=at) == 0.0
+
+
+# ------------------------------------------- s12: overheard and quiet
+
+
+def test_an_OVERHEARD_only_pass_writes_no_attention_no_opening_no_item(store):
+    _row, at = seed(store, "fixture.overheard")
+    fac = _faculty(store, at)
+    sc = _sc()
+    heard = sc.Event(sc.EV_OVERHEARD, "turns", 9, 'overheard: "a mug"', 0.5, at)
+
+    fac.attend({}, _thought("notice", 9, touches="mug"), [heard], now=at)
+    fac.attend({}, _thought("connect", 9, touches="mug", meets="t9"), [heard], now=at)
+
+    assert attention.top(store, now=at) == []
+    assert _openings(store) == [] and connect_rows(store) == []
+
+
+# ------------------------------- s13: a look at a thing is a bearing glance
+
+
+def test_a_look_AT_A_THING_is_452s_bearing_glance_and_an_absent_one_sends_nothing(
+        tmp_path):
+    """WHAT REDS THIS (the draft): `initiate` took no label, so an attention
+    look at an object glanced at nobody."""
+    import time as _time
+
+    from brain.body.gaze_policy import is_bearing_glance
+    from brain.console import perception_views as pv
+    from brain.social import bid as bid_mod
+
+    from .test_452_the_room_gets_a_wordless_answer import _Hub, _Relay
+
+    with Store.open(tmp_path / "bench-458-look.db") as handle:
+        now = _time.time()
+        handle.set("entities", "obj:shelf:1", {
+            "kind": "object", "label": "shelf", "yaw": -0.6596, "frame": "head_camera",
+            "last_seen": pv._iso(now), "confidence": 0.99, "source": "head"},
+            writer="perception.objects")
+        moment = moment_mod.Moment(handle, clock=lambda: now, wall=lambda: now)
+        relay, hub = _Relay(), _Hub()
+        ans = bid_mod.Answerer(handle, moment, hub=hub, relay=relay, session_id=SESSION,
+                               clock=lambda: now, wall=lambda: now)
+
+        row = ans.initiate(rung=0, who=None, why="attention", look="shelf")
+        assert row is not None and row["delivered"] is True
+        assert is_bearing_glance(relay.policies[-1]) and relay.policies[-1].label == "shelf"
+        assert ans.initiate(rung=0, who=None, why="attention", look="no-such") is None
+        assert len(relay.policies) == 1, "the head is never turned toward an absence"
+
+
+# ------------------------------------------------------------ s14: health
+
+
+def test_health_carries_the_three_strongest_targets(store):
+    _row, at = seed(store, "fixture.health")
+    fac = _faculty(store, at)
+    for name, strength in (("mug", 3.0), ("lamp", 9.0), (ME, 6.0), ("door", 1.0)):
+        attention.add(store, name, strength, now=at)
+
+    got = fac.health()
+
+    assert "attention" in _sc().HEALTH_KEYS and set(got) == _sc().HEALTH_KEYS
+    assert [r["target"] for r in got["attention"]] == ["lamp", ME, "mug"]
+
+
+def test_the_let_pass_rows_go_to_the_subconscious_own_source():
+    assert attention.LEDGER_SOURCE == _sc().LEDGER_SOURCE
+
+
+def test_affect_is_a_GAIN_it_scales_and_never_starts():
+    assert attention.affect_gain(0.0) == pytest.approx(1.0)
+    assert attention.affect_gain(1.0) > 1.0 > attention.affect_gain(-1.0) >= 0.0

@@ -3347,7 +3347,7 @@ class MomentTask:
                 #: this is, so a reader can tell "this producer has none" from
                 #: "the agenda item had none", and D3's state builder says
                 #: `unknown` rather than inventing one.
-                "subject": (getattr(candidate, "meta", None) or {}).get("subject", ""),
+                "subject": _want_subject(candidate),
                 "origin": (getattr(candidate, "meta", None) or {}).get("origin", ""),
                 #: TASK 219 step 1: THE PRODUCING FACULTY'S EXACT STORE KEY, and
                 #: it travels for one reason: `subject` above is the SLUGGED
@@ -3392,6 +3392,14 @@ class MomentTask:
                 "why_text": str((getattr(candidate, "meta", None) or {})
                                 .get("why_text") or ""),
                 "opening_who": (opening or {}).get("who"),
+                #: BRIEF 458 (2): the thing an attention look is AT (a scene
+                #: object's label, 452's look-at-object glance); None for a
+                #: person, whose glance is the existing one.
+                "look_label": _look_label(candidate),
+                #: BRIEF 458 (2): the attention target the act spends.
+                "attention_target": str((getattr(candidate, "meta", None) or {})
+                                        .get("target") or "")
+                if getattr(candidate, "source", "") == "attention" else "",
                 #: **THE CANDIDATE OBJECT ITSELF TRAVELS, and this is the one key on
                 #: a decision that is not data.** TASK 158 D3 needs it: a consumed
                 #: `hold` "returns the candidate to the held queue with its reason"
@@ -3566,7 +3574,12 @@ class MomentTask:
                                #: like the others and spent by the same gate.
                                #: Until now the inner life fired on its own
                                #: behind five hard doors; it is a WANT now.
-                               ("mull", self._mull_candidates)):
+                               ("mull", self._mull_candidates),
+                               #: **BRIEF 458 (2): ATTENTION, THE FIFTH.** The
+                               #: subconscious's notices about one target add
+                               #: up; the strongest above the floor is one
+                               #: candidate whose cheapest form is a look.
+                               ("attention", self._attention_candidates)):
             try:
                 got = source(scene, now) or []
             except Exception:  # noqa: BLE001
@@ -3716,6 +3729,24 @@ class MomentTask:
                 self._moment.drop_pressure(pressure_key(candidate))
             out.append(candidate)
         return out
+
+    def _attention_candidates(self, scene: dict[str, Any], now: float) -> list[Any]:
+        """BRIEF 458 (2): at most one `attention` candidate (`mind.attention`).
+
+        The rung is the gate's ordinary arithmetic, handed in rather than
+        re-derived: `RUNG_COST` and the dampers standing now (`Gate._dampers`,
+        the mute reading included), so a person's words need the level to
+        clear rung 4's cost under them; a thing is looked at. Asleep or quiet
+        nothing is drained at all (`_initiate`'s door, 459)."""
+        from mind import attention
+
+        damper = 0.0
+        if self._gate is not None:
+            muted, unmuted_at = self._mute_reading()
+            damper, _why = self._gate._dampers(now=self._clock(), muted=muted,
+                                               unmuted_at=unmuted_at, speaking=False)
+        return list(attention.candidates(self._store, self._moment._wall(), scene,
+                                         costs=RUNG_COST, damper=damper))
 
     def _curiosity_candidates(self, scene: dict[str, Any], now: float) -> list[Any]:
         from mind import curiosity
@@ -3926,7 +3957,37 @@ class MomentTask:
             present=self._present_keys,
             now=self._moment._wall())
         self._note_spoke(decision, result)
+        self._note_attention(decision, result)
         return result
+
+    def _note_attention(self, decision: Mapping[str, Any],
+                        result: Mapping[str, Any] | None) -> str:
+        """BRIEF 458 (2) and (5): a PERFORMED act on an attention candidate, or
+        on a connect's agenda item, spends its target and arms the let-pass
+        check (`mind.attention.note_act`). Nothing for any other act, nothing
+        for one that was not performed. Never raises."""
+        if not (result or {}).get("performed"):
+            return ""
+        source = str(decision.get("source") or "")
+        origin = str(decision.get("origin") or "")
+        if source != "attention" and origin != "connect":
+            return ""
+        try:
+            from mind import attention
+
+            return attention.note_act(
+                self._store, now=self._moment._wall(),
+                target=str(decision.get("attention_target") or ""),
+                agenda_id=str(decision.get("agenda_id") or "") if origin == "connect" else "",
+                origin=source if source == "attention" else origin,
+                session_id=self._attention_session())
+        except Exception:  # noqa: BLE001 - accounting never costs an act
+            log.warning("moment: the attention spend failed", exc_info=True)
+            return ""
+
+    def _attention_session(self) -> str:
+        """The robot's session, which his reply must land on (cooling's rule)."""
+        return str(getattr(self._answerer, "_session_id", "") or "")
 
     def _note_spoke(self, decision: Mapping[str, Any],
                     result: Mapping[str, Any] | None = None) -> None:
@@ -4849,6 +4910,26 @@ def _immediate_reaction(candidate: Any) -> bool:
             and str(meta.get("immediate") or "") in agenda.IMMEDIATE_KINDS)
 
 
+def _want_subject(candidate: Any) -> str:
+    """The want's words for the decision (`subject`). BRIEF 458 (6), decision
+    141: an agenda item of origin `connect` quotes its THOUGHT (`event_text`,
+    stored verbatim), never `as_row`'s slug of it; an attention candidate's
+    thought already rides `meta["subject"]`. Every other candidate: as before."""
+    meta = getattr(candidate, "meta", None) or {}
+    if str(meta.get("origin") or "") == "connect" and str(meta.get("event_text") or ""):
+        return str(meta.get("event_text"))
+    return str(meta.get("subject") or "")
+
+
+def _look_label(candidate: Any) -> str | None:
+    """BRIEF 458 (2): the label an attention candidate's look is at, or None."""
+    meta = getattr(candidate, "meta", None) or {}
+    if getattr(candidate, "source", "") != "attention" or meta.get("look") != "object":
+        return None
+    label = str(meta.get("target") or "").strip()
+    return label or None
+
+
 def _opening_kind(scene: dict[str, Any], kinds: Any = ()) -> str:
     """The moment an agenda item is matched against, from the scene.
 
@@ -4861,13 +4942,23 @@ def _opening_kind(scene: dict[str, Any], kinds: Any = ()) -> str:
     BRIEF 455 (4): ONE opening's kind IS the moment, when the tick carries a
     `quiet_settled` (`kinds`) and nobody is attending: an `any` item matches it as
     it matches `any`, so nothing the other occasions would have offered is lost.
+
+    BRIEF 458 (3): and `noticed` the same way, ahead of `quiet_settled` -- the
+    subconscious asked the gate now, and a connect's item (`any`) is due at it.
     """
-    from mind.agenda import MOMENT_ANY, MOMENT_ATTENTIVE, MOMENT_QUIET_SETTLED
+    from mind.agenda import (
+        MOMENT_ANY,
+        MOMENT_ATTENTIVE,
+        MOMENT_NOTICED,
+        MOMENT_QUIET_SETTLED,
+    )
 
     people = scene.get("people") or []
     attending = any(isinstance(p, dict) and p.get("attentive") for p in people)
     if attending:
         return MOMENT_ATTENTIVE
+    if MOMENT_NOTICED in kinds:
+        return MOMENT_NOTICED
     return MOMENT_QUIET_SETTLED if MOMENT_QUIET_SETTLED in kinds else MOMENT_ANY
 
 

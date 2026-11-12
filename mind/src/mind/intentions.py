@@ -476,6 +476,33 @@ def arm(store: StoreLike, *, now: float) -> list[str]:
     return armed
 
 
+def arm_on(store: StoreLike, ident: str, *, on: str, ledger_id: object,
+           now: float) -> bool:
+    """BRIEF 458 (4): arm ONE open intention on an event a `connect` named, in
+    `arm`'s own row shape (`armed: {on, ledger_id, at}`) with its own `armed`
+    ledger row, so `agenda_items` offers it for `ARMED_SHELF_S` exactly as for
+    a logged opening. `on` names what armed it (a connect is not one of the
+    openings, and a reader of the row can tell the two apart).
+
+    False for an id that is not open or is inside its refractory; True when it
+    is armed now or already was."""
+    state = load(store)
+    for row in state.get("intentions") or ():
+        if not isinstance(row, dict) or str(row.get("id")) != str(ident):
+            continue
+        if row.get("status") != "open" or in_refractory(row, now=now):
+            return False
+        if not armed_live(row, now=now):
+            row["armed"] = {"on": str(on), "ledger_id": ledger_id,
+                            "at": float(now)}
+            save(store, state)
+            append_ledger(store, LEDGER_SOURCE,
+                          {"event": "armed", "id": str(ident), **row["armed"]},
+                          writer=WRITER)
+        return True
+    return False
+
+
 def match_openings(store: StoreLike, *, now: float, offer: bool = True,
                    tz: str = DEFAULT_TZ) -> dict[str, Any]:
     """BRIEF 445 (3), the mind loop's call: arm, then put each armed row on the
@@ -1108,6 +1135,7 @@ def register_faculties() -> None:
 
 
 __all__ = [
+    "arm_on",
     "ARMED_SHELF_S",
     "DOABLE",
     "WHENS",

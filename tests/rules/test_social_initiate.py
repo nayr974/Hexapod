@@ -543,7 +543,8 @@ def test_EVERY_SOURCE_IS_COUNTED_BY_ORIGIN_in_describe(store):
                for elt in node.iter.elts
                if isinstance(elt, ast.Tuple) and elt.elts
                and isinstance(elt.elts[0], ast.Constant)}
-    assert in_code == {"agenda", "curiosity", "rhythm", "mull"}, in_code
+    #: BRIEF 458 added the fifth, `attention`.
+    assert in_code == {"agenda", "curiosity", "rhythm", "mull", "attention"}, in_code
     assert set(seen["drained"]) == in_code
     assert seen["drained"]["rhythm"] == 1
     assert seen["drained"]["mull"] == 0, "no drives row and no anchor is no want"

@@ -196,9 +196,16 @@ OPENING_ACTIVITY_CHANGE = "activity_change"
 #: BRIEF 455 (4): a present person's focus band crossing into `silent` with no
 #: turn in flight -- an EDGE on his state, never a clock (personality.md:40-42).
 OPENING_QUIET_SETTLED = "quiet_settled"
+#: BRIEF 458 (3): the subconscious had a thought strong enough to ask the gate
+#: NOW (strength 7 or more, or any `connect`; `mind.attention.opens_now`),
+#: written by `brain.mind_loop.subconscious`. A FULL occasion; the bid rides
+#: the attention or connect candidate, never this opening's own answer
+#: (`bid.rung_for` is None for it).
+OPENING_NOTICED = "noticed"
 OPENING_KINDS: tuple[str, ...] = (
     OPENING_ATTENTIVE, OPENING_ARRIVAL, OPENING_PAUSE_AFTER_SPEECH,
     OPENING_AMBIENT_GATE, OPENING_ACTIVITY_CHANGE, OPENING_QUIET_SETTLED,
+    OPENING_NOTICED,
 )
 #: BRIEF 455 (3): the openings at which the gate offers only the glance and
 #: emotion rungs. The robot answering overheard speech waits for the complete
@@ -1681,6 +1688,7 @@ __all__ = [
     "WHY_MUSIC_START",
     "OPENING_AMBIENT_GATE",
     "OPENING_QUIET_SETTLED",
+    "OPENING_NOTICED",
     "PAUSE_AFTER_SPEECH_S",
     "WORDLESS_OPENINGS",
     "OPENING_ARRIVAL",

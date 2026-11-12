@@ -117,8 +117,8 @@ KINDS = (KIND_NOTHING, KIND_FEEL, KIND_NOTICE, KIND_CONNECT, KIND_WONDER, KIND_M
 READERS: dict[str, str] = {
     KIND_NOTHING: "the stream (habituation): mind.subconscious.stream",
     KIND_FEEL: "mood: route_effects.apply_emotion -> state.mind.mood.episodes",
-    KIND_NOTICE: "the stream and the subconscious.thought row (458's attention)",
-    KIND_CONNECT: "the stream and the subconscious.thought row (458's attention)",
+    KIND_NOTICE: "attention: mind.attention.add -> state.mind.subconscious.attention",
+    KIND_CONNECT: "attention: mind.attention.connect -> one agenda item of origin connect",
     KIND_WONDER: "curiosity: mind.curiosity.add -> state.curiosity.*",
     KIND_MULL: "the inner life: inner_life.TRIGGER_SUBCONSCIOUS",
 }
@@ -857,6 +857,9 @@ class Subconscious:
     async def run(self) -> dict[str, Any]:
         """The job: read the rows, offer them, start a pass if one may."""
         now = self.now()
+        #: BRIEF 458 (5): the let-pass checks whose window has closed, judged
+        #: by the agenda cooling's own watcher over the attention row.
+        self.settle_attention(now)
         events = self.read_rows(now)
         waiting = self.offer(events, now) if events else len(self.waiting)
         started = self.maybe_start(now)
@@ -1079,6 +1082,8 @@ class Subconscious:
                                 triggers={"verbs": [], "classes": labels},
                                 cites=[e.cite() for e in events])
             effect["wonder"] = {"action": got.get("action"), "key": got.get("key")}
+        if t.kind in (KIND_NOTICE, KIND_CONNECT):
+            effect["attention"] = self.attend(state, t, events, now=now)
         row = {
             "event": LEDGER_EVENT,
             "origin": SOURCE,
@@ -1112,6 +1117,138 @@ class Subconscious:
         return {"kind": t.kind, "strength": t.strength, "ledger_id": ledger_id,
                 "effect": effect}
 
+    # -- attention (458) -------------------------------------------------
+
+    def settle_attention(self, now: float) -> int:
+        """BRIEF 458 (5): `mind.attention.settle` over his turns. Never raises."""
+        try:
+            from mind import attention
+
+            return len(attention.settle(self.store, now=now, his_sources=HIS_SOURCES))
+        except Exception:  # noqa: BLE001 - a missed settle is the next run's
+            log.warning("subconscious: the attention checks could not settle",
+                        exc_info=True)
+            return 0
+
+    def _target(self, state: Mapping[str, Any], ref: str, events: Sequence[Event],
+                names: Sequence[str]) -> tuple[str, bool, str]:
+        """`(target, identified, want_ref)` for a thought's `touches` (or a
+        `meets`): a want's id is that want's row (`ref`); a present person's
+        name is their ROSTER KEY (`people.roster_key_for`, the scene's `who`);
+        a label is itself. An unnamed person ("someone unfamiliar", a stranger,
+        a roster miss) is unidentified. An empty `touches` falls back to the
+        pass's own events: the one named actor, else the one label."""
+        text = str(ref or "").strip()
+        for want in state.get("wants") or ():
+            if isinstance(want, Mapping) and str(want.get("id")) == text:
+                return str(want.get("ref") or ""), True, str(want.get("ref") or "")
+        if not text:
+            whos = {e.who for e in events if e.who}
+            labels = {label for e in events for label in e.labels}
+            if len(whos) == 1:
+                text = next(iter(whos))
+            elif len(labels) == 1:
+                return next(iter(labels)), True, ""
+            else:
+                return "", True, ""
+        if text in names or any(e.who == text for e in events):
+            if text.startswith("someone") or text == "a stranger":
+                return text, False, ""
+            try:
+                from mind import people
+
+                key, _why = people.roster_key_for(self.store, text)
+            except Exception:  # noqa: BLE001 - a miss is unidentified, never a guess
+                key = None
+            return (key, True, "") if key else (text, False, "")
+        return text, True, ""
+
+    def attend(self, state: Mapping[str, Any], t: Thought, events: Sequence[Event], *,
+               now: float) -> dict[str, Any]:
+        """BRIEF 458 (7)'s callers: a `notice` adds to attention, a `connect`
+        offers its one item, and a strong thought or any connect writes ONE
+        `noticed` opening so the gate is asked at once. An overheard-only pass
+        and a stranger-only one were already filed as `nothing`
+        (`filed_by_noise`); the flags are passed again so the mind refuses too.
+        Quiet, no pass runs at all (459). Never raises."""
+        from mind import attention
+
+        out: dict[str, Any] = {}
+        try:
+            names, _unknowns = self.present(now)
+            overheard = bool(events) and all(e.kind == EV_OVERHEARD for e in events)
+            target, identified, _want = self._target(state, t.touches, events, names)
+            cite = [e.row_id for e in events if e.table == "ledger"]
+            if t.kind == KIND_NOTICE:
+                got = attention.add(
+                    self.store, target, float(t.strength), now=now,
+                    gain=attention.affect_gain(self._readiness()), thought=t.thought,
+                    cite=cite, identified=identified, overheard=overheard)
+                out = {"target": target, "ok": got["ok"], "level": round(got["level"], 3),
+                       "why": got["why"]}
+                opens = got["ok"] and attention.opens_now(t.kind, t.strength)
+            elif t.kind == KIND_CONNECT:
+                met_target, _met_ok, want_ref = self._target(state, t.meets, events, names)
+                first = max(events, key=lambda e: (e.salience, e.at)) if events else None
+                event = (first.row_id if first is not None and first.table == "ledger"
+                         else first.ref if first is not None else "")
+                his = attention.is_turn_ref(t.meets)
+                got = attention.connect(
+                    self.store, thought=t.thought, strength=float(t.strength),
+                    event_row=event, met_row=t.meets if his else (want_ref or t.meets),
+                    now=now, touches=want_ref,
+                    target=self._him(names) if his else None,
+                    about=target or met_target, identified=identified,
+                    overheard=overheard)
+                out = {"target": target, "ok": got["ok"], "touched": got["kind"],
+                       "agenda_ref": got["agenda_ref"], "why": got["why"]}
+                opens = bool(got["opening"])
+            else:
+                return {}
+            if opens:
+                out["opening"] = self._open(t, target if identified else "", now=now)
+        except Exception as exc:  # noqa: BLE001 - attention never costs the thought
+            log.warning("subconscious: attention failed", exc_info=True)
+            out = {"ok": False, "why": f"{type(exc).__name__}"}
+        return out
+
+    def _him(self, names: Sequence[str]) -> str | None:
+        """The one named person present, by roster key: whose words were met."""
+        named = [n for n in names if not n.startswith("someone")]
+        if len(named) != 1:
+            return None
+        try:
+            from mind import people
+
+            key, _why = people.roster_key_for(self.store, named[0])
+        except Exception:  # noqa: BLE001
+            return None
+        return key
+
+    def _readiness(self) -> float:
+        try:
+            from .route_effects import stance_readiness
+
+            return float(stance_readiness(self.store))
+        except Exception:  # noqa: BLE001 - no reading is a gain of 1
+            return 0.0
+
+    def _open(self, t: Thought, target: str, *, now: float) -> int | None:
+        """ONE `social.opening` of kind `noticed` (brief 458 (3)): strength from
+        the thought (0-10 onto the row's 0-1), `who` the roster key when the
+        thought was about a person (the row carries no label: `OPENING_KEYS`)."""
+        from mind.common import iso
+
+        from ..social import rows
+        from ..social.scene import opening_row
+
+        who = target if target.startswith(("id:", "anon:")) else None
+        row = opening_row(kind=rows.OPENING_NOTICED,
+                          strength=float(t.strength) / 10.0, detector=SOURCE,
+                          window_s=0.0, who=who, ts=iso(now))
+        return as_int(self.store.append("ledger", {"source": rows.SOURCE, "json": row},
+                                        writer=WRITER)) or None
+
     # -- health ----------------------------------------------------------
 
     def health(self) -> dict[str, Any]:
@@ -1124,11 +1261,23 @@ class Subconscious:
             "last_error": self.health_state.last_error,
             "today": dict(today.get("counts") or {}) if same_day else {},
             "waiting": len(self.waiting),
+            #: BRIEF 458 (8): the three strongest attention targets now.
+            "attention": _attention_top(self.store, self.now()),
         }
 
 
+def _attention_top(store: Any, now: float) -> list[dict[str, Any]]:
+    try:
+        from mind import attention
+
+        return attention.top(store, now=now)
+    except Exception:  # noqa: BLE001 - the surface must not take /health down
+        return []
+
+
 #: `/health.subconscious`'s keys, held equal by the tests.
-HEALTH_KEYS = frozenset({"enabled", "last_pass_ts", "last_error", "today", "waiting"})
+HEALTH_KEYS = frozenset({"enabled", "last_pass_ts", "last_error", "today", "waiting",
+                         "attention"})
 
 
 def health(mind: Any) -> dict[str, Any]:
@@ -1136,12 +1285,15 @@ def health(mind: Any) -> dict[str, Any]:
     faculty = getattr(mind, "subconscious", None) if mind is not None else None
     if faculty is None:
         return {"enabled": False, "last_pass_ts": None, "last_error": None,
-                "today": {}, "waiting": 0}
+                "today": {}, "waiting": 0,
+                "attention": _attention_top(mind.store, time.time())
+                if mind is not None and getattr(mind, "store", None) is not None else []}
     try:
         return faculty.health()
     except Exception as exc:  # noqa: BLE001 - the surface must not take /health down
         return {"enabled": True, "last_pass_ts": None,
-                "last_error": f"health: {type(exc).__name__}", "today": {}, "waiting": 0}
+                "last_error": f"health: {type(exc).__name__}", "today": {}, "waiting": 0,
+                "attention": []}
 
 
 def stream_view(store: Any, *, limit: int = 40) -> list[dict[str, Any]]:

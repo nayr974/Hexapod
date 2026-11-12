@@ -242,6 +242,19 @@ def _rows(store) -> list[tuple[str, int, float, float, str]]:
     out.append(("mull", moment_mod.rows.RUNG_MULL, lows[0], highs[0],
                 f"x {drives.VALUE_PER_RESTLESS:g}; needs pressure under "
                 f"restless {crossing:.4f}"))
+
+    #: BRIEF 458: ATTENTION, through its producer (`mind.attention.candidates`):
+    #: the floor's own level and the cap, each on a thing, so a look.
+    from mind import attention
+    vals = []
+    for level in (attention.CANDIDATE_FLOOR, attention.CAP):
+        attention.add(store, f"jar{level:g}", level, now=BASE_WALL, thought="a jar")
+        got = attention.candidates(store, BASE_WALL, {"people": []})
+        attention.spend(store, f"jar{level:g}", now=BASE_WALL)
+        assert len(got) == 1, f"attention gave {len(got)} at level {level}"
+        vals.append(got[0])
+    out.append(("attention", vals[0].lowest_rung, vals[0].value, vals[1].value,
+                "a look at a thing; a person's rung is the gate's arithmetic"))
     return out
 
 
@@ -401,7 +414,8 @@ def test_every_candidate_source_in_the_code_is_in_this_table(store):
     """
     in_table = {row[0].split(":")[0] for row in _rows(store)}
     in_code = _sources_in_the_code()
-    assert in_table == {"curiosity", "rhythm", "agenda", "mull"}
+    #: BRIEF 458 added the fifth, `attention`.
+    assert in_table == {"curiosity", "rhythm", "agenda", "mull", "attention"}
     assert in_code == in_table, (
         f"`MomentTask._drain` drains {sorted(in_code)} and this table prices "
         f"{sorted(in_table)}")

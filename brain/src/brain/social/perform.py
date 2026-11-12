@@ -209,7 +209,10 @@ async def perform(decision: Mapping[str, Any], *, store: Any, engine: Any = None
 
     #: BRIEF 449 x 452: a LOOK names its object, so the glance part turns the
     #: head to the thing the question is about, not to his face.
-    look_at = _look_label(store, decision, at=float(at if wall is None else wall))
+    #: BRIEF 458 (2): AND an attention look at a thing (`moment._look_label`)
+    #: rides the same `look_at` -- one way to look at a thing, not two.
+    look_at = (_look_label(store, decision, at=float(at if wall is None else wall))
+               or str(decision.get("look_label") or "").strip())
     try:
         row = answerer.initiate(rung=rung, who=who,
                                why=_act_why(decision),

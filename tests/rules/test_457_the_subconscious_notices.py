@@ -483,7 +483,7 @@ def test_the_knob_off_makes_no_call_and_changes_no_other_behaviour(store):
     assert mod.register_jobs(Scheduler(), off) == []
     assert getattr(off, "subconscious", None) is None
     assert mod.health(off) == {"enabled": False, "last_pass_ts": None, "last_error": None,
-                               "today": {}, "waiting": 0}
+                               "today": {}, "waiting": 0, "attention": []}
     assert set(mod.health(off)) == mod.HEALTH_KEYS
     assert gw.calls == []
     #: The inner life reads no subconscious row and arms nothing new.
