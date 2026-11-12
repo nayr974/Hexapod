@@ -2327,8 +2327,9 @@ class MindLoop:
         #: offer every live arm raw in the pass that armed it.
         #: BRIEF 449 (5): `pursuit`, the asked-route curiosity's one item.
         #: BRIEF 456: `correspond` IS THE EIGHTH. The nightly pass mints the
-        #: night's note; this writer re-offers it so its shelf ends at 12:00
-        #: local of the day he returns, and offers nothing once that passed.
+        #: night's note; this writer re-offers it so its shelf ends six hours
+        #: after his first visit following the night (the ruling, not a
+        #: clock's noon), and offers nothing once that passed.
         writers: tuple[Any, ...] = (rituals, intentions, becoming, topics,
                                     expectation, goals, pursuit, correspond)
         if not self.config.expectation:

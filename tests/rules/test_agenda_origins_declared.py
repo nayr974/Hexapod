@@ -38,6 +38,7 @@ from mind.agenda import (
 )
 
 from mind import attention as attention_mod
+from mind import correspond as correspond_mod
 from mind import expectation as expectation_mod
 from mind import goals as goals_mod
 from mind import loom as loom_mod
@@ -125,6 +126,8 @@ NAMED_ORIGINS: dict[tuple[str, str], str] = {
     ("mind/pursuit.py", "ORIGIN"): pursuit_mod.ORIGIN,
     #: BRIEF 458: the one item a `connect` offers (`attention.connect_item`).
     ("mind/attention.py", "CONNECT_ORIGIN"): attention_mod.CONNECT_ORIGIN,
+    #: BRIEF 456: the night's one note (`correspond.item_for`).
+    ("mind/correspond.py", "ORIGIN"): correspond_mod.ORIGIN,
 }
 
 
@@ -260,6 +263,9 @@ def test_the_writers_found_are_the_ones_expected_and_the_walk_can_fail():
         #: BRIEF 458: the twelfth writer, ONE site -- `attention.connect_item`,
         #: the one thing a `connect` thought brings up.
         "connect": ["mind/attention.py"],
+        #: BRIEF 456: the thirteenth writer, ONE site -- `correspond.item_for`,
+        #: the night's one note.
+        "night": ["mind/correspond.py"],
     }, found
 
     #: ONE SITE PER ORIGIN, asserted separately, because the file-level
@@ -274,7 +280,7 @@ def test_the_writers_found_are_the_ones_expected_and_the_walk_can_fail():
         #: goal's one offer (`goals._offer_finished`), beside the focus offer.
         "goal": 2,
         "relief": 1, "deliberation": 1, "reaction": 1, "curiosity": 1,
-        "connect": 1}, found
+        "connect": 1, "night": 1}, found
 
     #: THE PLANTED WRITER, so a walk that matched nothing cannot read as a clean
     #: tree. Five instruments on these boxes in one night reported "no output".

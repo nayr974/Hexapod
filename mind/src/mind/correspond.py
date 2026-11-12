@@ -14,29 +14,42 @@ story count -- and keeps each with its ledger row id. `render` turns the counts
 into at most `SENTENCES_MAX` sentences BY TEMPLATE. No model is called anywhere
 in this module, so the note cannot say a thing the rows do not.
 
-**ONE ITEM, AND ITS SHELF ENDS AT A CLOCK TIME.** The note is one agenda item
-of origin `night` (`agenda.VALUE_BY_ORIGIN`: 9, a ritual's value, so it clears
-the gate at his first look). Its shelf ends at 12:00 local of the day he
-returns (`noon_after`): `nightly` mints it with the shelf to the next local
-noon, and `agenda_items` -- the collect writer -- re-offers it with the shelf
-re-derived, so a night he does not come back after rolls the noon forward and
-his return fixes it. An empty gather writes the state row and mints nothing.
+**ONE ITEM, AND ITS SHELF ENDS ON HIS STATE, NOT A CLOCK.** The note is one
+agenda item of origin `night` (`agenda.VALUE_BY_ORIGIN`: 9, a ritual's value,
+so it clears the gate at his first look). THE RULING (2026-11-12): its shelf
+ends `VISIT_SHELF_S` (six hours) after HIS FIRST VISIT following the night --
+a clock's noon would have expired a note as he walked in after noon. While he
+is away the end is `now + VISIT_SHELF_S`, re-derived by `agenda_items` (the
+collect writer) on every collect, so it is never spent before he is back; his
+first `person.enter` fixes it. An empty gather writes the state row and mints
+nothing.
+
+**WHAT IS NOT HERE: the brief's step (3)** (an IDEA minted in an absence
+outliving six hours) was DROPPED by the same ruling: since brief 369 an IDEA
+mints no agenda item, so there is no shelf to extend; the night's ideas reach
+him through this note's gather instead.
+
+**QUIET (459).** Nothing here speaks or moves. The note is an agenda item, and
+its only way out is the moment's drain and the gate, both of which read
+`RestScalar.quiet` already; the Self line is the prompt's, read only when he
+is talking to it.
 
 **THE WORDS LIVE IN THIS MODULE'S STATE ROW.** The item's `store_key` is
 `STORE_KEY`; `residents.note_for_key` resolves it through `note_text` here, the
 same join 219 built for a curiosity's question, so the agenda row carries no
 sentence of its own.
 
-**SOURCES NOT ON MAIN.** Briefs 449 (a resolution's source), 450 (interest
-changes) and 451 (goal steps overnight) were drafts when this was written.
-Every field of theirs is read with `.get` and an absent event name simply
-gathers nothing; `RESOLVED_EVENTS` and `INTEREST_EVENTS` are the one place each
-name is spelled, to be corrected at the landing.
+**THE SOURCES.** A resolution with a source is 449's `inner_life.resolved`
+row (the one ledger row `curiosity.resolve` gets on the search and look routes,
+and on the turn route the inner life cites); a step is `goals.EVENT_STEP` and
+451's daily `goals.step`; an interest change is 450's `interests.pass` row
+(its `added`, `reinforced`, `revived` and `faded` counts), stamped by the
+store's own `ts` column because its `at` is the target date's noon. Every
+field is read with `.get`, and a name with no writer simply gathers nothing.
 """
 
 from __future__ import annotations
 
-import datetime as _dt
 import logging
 import time
 from collections.abc import Mapping
@@ -51,7 +64,6 @@ from .common import (
     epoch,
     iso,
     local_date,
-    local_dt,
     read_state,
     slug,
     state_key,
@@ -75,13 +87,17 @@ ORIGIN = "night"
 #: One subject for every night, so the id is stable and a second night of one
 #: absence UPSERTS the note rather than listing two (`agenda.add`).
 SUBJECT = "overnight note"
-#: The local hour the shelf ends at, on the day he returns.
-NOON_HOUR = 12
+#: THE RULING: the shelf ends this long after his first visit following the
+#: night (and, while he is still away, this long after the latest collect).
+VISIT_SHELF_S = 6 * 3600.0
 #: The brief's bound on the rendered text.
 SENTENCES_MAX = 3
 #: How many row ids the text itself cites; the state row keeps every one.
-ROWS_CITED_MAX = 12
-NOTE_CHARS = 480
+ROWS_CITED_MAX = 8
+#: The raise reads the words through `residents.note_for_key`, which bounds
+#: them at its own `NOTE_CHARS` (320); the render keeps to that, so the row
+#: citation at the end is never the part cut. Held equal by a test.
+NOTE_CHARS = 320
 
 #: Whose leaving and returning the note is measured by. `intentions.MINT_PERSON`,
 #: repeated because that module's `_is_him` is private; held equal by a test.
@@ -101,13 +117,17 @@ EV_LEAVE = "person.leave"
 #: and to keep this module's imports to the agenda; a test holds the `mind`
 #: ones equal.
 PASS_EVENT = ("route", "mind.inner_life")
-#: BRIEF 449 is not on main: `inner_life.resolved` is today's row and carries
-#: `source`; the second name is where 449's draft may write, read if present.
-RESOLVED_EVENTS = (("route", "inner_life.resolved"), ("memory", "curiosity.resolved"))
-STEP_EVENTS = (("becoming", "goals.enrich.step"),)
-#: BRIEF 450 is not on main: no row says an interest changed today. These are
-#: the draft's likely names; with none written the gather counts no interests.
-INTEREST_EVENTS = (("taste", "interests.changed"), ("becoming", "interests.changed"))
+#: BRIEF 449: the inner life's RESOLVE writes this row beside
+#: `curiosity.resolve`, with the cited `source`; it is the night's only
+#: resolution writer (the asked route needs his turn).
+RESOLVED_EVENTS = (("route", "inner_life.resolved"),)
+#: `goals.EVENT_STEP` (an enrichment plan's step) and BRIEF 451's
+#: `goals.EVENT_DAILY_STEP` (a step a day on an active goal).
+STEP_EVENTS = (("becoming", "goals.enrich.step"), ("becoming", "goals.step"))
+#: BRIEF 450: `interests.PASS_EVENT` on `interests.LEDGER_SOURCE`, one row per
+#: nightly pass; the counts in `INTEREST_COUNTS` are what changed in it.
+INTEREST_EVENTS = (("becoming", "interests.pass"),)
+INTEREST_COUNTS = ("added", "reinforced", "revived", "faded")
 BRIEFING_EVENT = ("integration", "briefing_summary")
 #: The pass row's `effects` counts that are the note's (`deliver.INNER_LIFE_KINDS`).
 KIND_REMEMBER = "REMEMBER"
@@ -121,17 +141,8 @@ KINDS = ("resolved", "steps", "interests", "remembered", "ideas", "wonders", "st
 #: newest first. A night is tens of rows of each; the cap bounds a fault.
 PAGE = 200
 SCAN_MAX = 2000
-#: While he is away the noon rolls forward THIS LONG BEFORE it is reached:
-#: longer than `collect`'s ten-minute cadence, so the item is never swept
-#: between the two ticks that would have re-offered it (311's rule).
-ROLL_AHEAD_S = 3600.0
 #: With no `person.leave` of his on the ledger the gather reads one day back.
 FALLBACK_SINCE_S = agenda.DAY_S
-
-#: BRIEF 456 (3): an IDEA or WONDER minted in a visit lives six hours from its
-#: minting (`inner_life.IDEA_SHELF_LIFE_S`, `agenda.SHELF_LIFE_S["inner_life"]`);
-#: one minted in an absence lives until his next first visit plus this.
-IDEA_SHELF_S = agenda.SHELF_LIFE_S["inner_life"]
 
 
 # ------------------------------------------------------------- the ledger
@@ -144,15 +155,19 @@ def _is_him(payload: Mapping[str, Any]) -> bool:
     return PERSON in (slug(named), slug(payload.get("identity")))
 
 
-def _at(row: Mapping[str, Any]) -> float | None:
+def _at(row: Mapping[str, Any], *, written: bool = False) -> float | None:
+    """The row's instant: its payload's `at`, else the store's `ts` column.
+    `written` reads the column alone (a row whose `at` is not its writing)."""
     payload = row.get("json")
     if not isinstance(payload, Mapping):
         return None
+    if written:
+        return epoch(row.get("ts"))
     return epoch(payload.get("at") or payload.get("ts") or row.get("ts"))
 
 
 def _rows(store: Any, source: str, event: str, *, start: float,
-          end: float) -> list[dict[str, Any]]:
+          end: float, written: bool = False) -> list[dict[str, Any]]:
     """One event's rows with their stamp in `(start, end]`, oldest first.
 
     Walked newest first by row id, a page at a time, until a whole page is
@@ -175,7 +190,7 @@ def _rows(store: Any, source: str, event: str, *, start: float,
             break
         older = 0
         for row in page:
-            at = _at(row)
+            at = _at(row, written=written)
             if at is None:
                 continue
             if at <= start:
@@ -209,55 +224,20 @@ def first_enter_after(store: Any, since: float, *, now: float) -> float | None:
     return None
 
 
-def absent(store: Any, *, now: float) -> bool:
-    """Is he away: no `person.enter` of his since his last `person.leave`?
+# ---------------------------------------------------------------- the shelf
 
-    With no leave on the ledger at all this is False -- an absence nobody
-    recorded is not one this module may assert.
+
+def shelf_end(*, created: float, back: float | None, now: float) -> float:
+    """THE RULING: `VISIT_SHELF_S` after his first visit following the night.
+
+    `back` is his first `person.enter` after the leave the note counts from,
+    or None while he is away. A visit already under way when the note was made
+    counts from the note (`created`), not from before it existed. Away, the end
+    is `VISIT_SHELF_S` past `now`, so a collect always re-offers it unspent.
     """
-    left = last_leave(store, now=now)
-    if left is None:
-        return False
-    return first_enter_after(store, left[0], now=now) is None
-
-
-# ---------------------------------------------------------------- the clock
-
-
-def noon_after(ts: float, tz: str = DEFAULT_TZ) -> float:
-    """The first 12:00 local at or after `ts`'s instant, as epoch seconds.
-
-    For a return before noon that is 12:00 of the return day, the brief's
-    case. For a return after noon it is the next day's: the brief's literal
-    "12:00 of the day he returns" would already be past, and a note that
-    expired as he walked in would be the fault the brief is repairing.
-    """
-    then = local_dt(ts, tz)
-    noon = then.replace(hour=NOON_HOUR, minute=0, second=0, microsecond=0)
-    if then >= noon:
-        noon = noon + _dt.timedelta(days=1)
-    return noon.timestamp()
-
-
-def absence_shelf_s(store: Any, *, minted_at: float, now: float) -> float:
-    """BRIEF 456 (3): the shelf of an IDEA or WONDER minted at `minted_at`.
-
-    Minted in a visit: `IDEA_SHELF_S` from its minting, as before. Minted in
-    an absence (no `person.enter` of his between his last `person.leave` and
-    the minting): until his next first visit plus `IDEA_SHELF_S`; while he has
-    not returned the shelf is measured to `now` plus that, so it is never
-    spent before he is back.
-
-    **NOT WIRED on main as this was written.** Since brief 369 an IDEA writes
-    no agenda item (it joins or arms a topic) and `inner_life` is a raw
-    origin, so no live item carries the six hours this replaces; the caller is
-    the landing's to name.
-    """
-    left = last_leave(store, now=minted_at)
-    if left is None or first_enter_after(store, left[0], now=minted_at) is not None:
-        return IDEA_SHELF_S
-    back = first_enter_after(store, minted_at, now=now)
-    return ((now if back is None else back) - minted_at) + IDEA_SHELF_S
+    if back is None:
+        return now + VISIT_SHELF_S
+    return max(back, created) + VISIT_SHELF_S
 
 
 # --------------------------------------------------------------- the gather
@@ -283,8 +263,10 @@ def gather(store: Any, *, since: float, until: float) -> dict[str, list[dict[str
             out["steps"].append({"id": row["_id"], "n": 1,
                                  "goal": str(row.get("goal") or "")})
     for source, event in INTEREST_EVENTS:
-        for row in _rows(store, source, event, start=since, end=until):
-            out["interests"].append({"id": row["_id"], "n": 1})
+        for row in _rows(store, source, event, start=since, end=until, written=True):
+            n = sum(as_int(row.get(name)) for name in INTEREST_COUNTS)
+            if n > 0:
+                out["interests"].append({"id": row["_id"], "n": n})
     for row in _rows(store, *PASS_EVENT, start=since, end=until):
         effects = row.get("effects")
         if not isinstance(effects, Mapping):
@@ -374,8 +356,10 @@ def render(gathered: Mapping[str, Any]) -> str:
         sentences.append(second + ".")
     cited = ", ".join(str(i) for i in rows[:ROWS_CITED_MAX])
     more = len(rows) - ROWS_CITED_MAX
-    sentences.append(f"Rows {cited}" + (f" and {more} more." if more > 0 else "."))
-    return " ".join(sentences[:SENTENCES_MAX])[:NOTE_CHARS]
+    cite = f"Rows {cited}" + (f" and {more} more." if more > 0 else ".")
+    #: The citation is never the part cut: the prose before it gives way.
+    told = " ".join(sentences[:SENTENCES_MAX - 1])[:max(0, NOTE_CHARS - len(cite) - 1)]
+    return f"{told} {cite}".strip()
 
 
 # ----------------------------------------------------------------- the item
@@ -400,14 +384,14 @@ def item_for(*, shelf_s: float) -> agenda.Item:
                        why=ORIGIN, store_key=STORE_KEY)
 
 
-IDENT = agenda.Item(subject=SUBJECT, origin=ORIGIN).ident()
+IDENT = item_for(shelf_s=VISIT_SHELF_S).ident()
 
 
-def _shelf_end(store: Any, row: dict[str, Any], *, now: float, tz: str) -> float:
-    """When the note's shelf ends: the noon after his return, else after now.
+def _shelf_end(store: Any, row: dict[str, Any], *, now: float) -> float:
+    """When the note's shelf ends (`shelf_end`), his return read off the ledger.
 
     His return is read once and kept on the state row (`returned_ts`), so the
-    noon stops rolling at the visit that fixed it.
+    end stops rolling at the visit that fixed it.
     """
     created = as_float(row.get("created_ts"))
     back = as_float(row.get("returned_ts")) or None
@@ -416,22 +400,24 @@ def _shelf_end(store: Any, row: dict[str, Any], *, now: float, tz: str) -> float
         if back is not None:
             row["returned_ts"] = round(back, 3)
             write_state(store, STATE, row, writer=WRITER)
-    return noon_after(now + ROLL_AHEAD_S if back is None else back, tz)
+    return shelf_end(created=created, back=back, now=now)
 
 
 def agenda_items(store: Any, *, now: float, tz: str = DEFAULT_TZ) -> list[agenda.Item]:
     """The collect writer: the note, re-offered with its shelf re-derived.
 
     `agenda.add` keeps the first `created_ts` and takes the new row's shelf,
-    so offering `end - created_ts` is what moves the shelf's END to the noon
-    after his return. Nothing is offered once that noon has passed, so the
-    sweep's drop is not followed by a re-add (results 309's churn).
+    so offering `end - created_ts` is what moves the shelf's END to six hours
+    after his return. Nothing is offered once that has passed, so the sweep's
+    drop is not followed by a re-add (results 309's churn). `tz` is the
+    collect's signature and unused: the shelf is his state's, not the clock's.
     """
+    del tz
     row = note(store)
     created = as_float(row.get("created_ts"))
     if not created or as_int(row.get("things")) <= 0 or not row.get("text"):
         return []
-    end = _shelf_end(store, row, now=now, tz=tz)
+    end = _shelf_end(store, row, now=now)
     if end <= now:
         return []
     return [item_for(shelf_s=end - created)]
@@ -478,7 +464,9 @@ def compose(store: Any, *, now: float, tz: str = DEFAULT_TZ) -> dict[str, Any]:
            "item": False, "at": iso(now)}
     if rows and text and ok:
         ref, created_item = agenda.offer(
-            store, item_for(shelf_s=noon_after(now, tz) - created), now=now)
+            store, item_for(shelf_s=shelf_end(
+                created=created, back=first_enter_after(store, since, now=now),
+                now=now) - created), now=now)
         out["item"] = ref is not None
         out["created"] = bool(created_item)
     append_ledger(store, LEDGER_SOURCE, {
@@ -508,20 +496,16 @@ __all__ = [
     "EVENT",
     "EV_ENTER",
     "EV_LEAVE",
-    "IDEA_SHELF_S",
     "IDENT",
     "KINDS",
-    "NOON_HOUR",
     "ORIGIN",
     "PERSON",
-    "ROLL_AHEAD_S",
     "SENTENCES_MAX",
     "STATE",
     "STORE_KEY",
     "SUBJECT",
+    "VISIT_SHELF_S",
     "WRITER",
-    "absence_shelf_s",
-    "absent",
     "agenda_items",
     "compose",
     "counts_of",
@@ -530,11 +514,11 @@ __all__ = [
     "item_for",
     "last_leave",
     "nightly",
-    "noon_after",
     "note",
     "note_text",
     "register_faculties",
     "render",
     "rows_of",
+    "shelf_end",
     "things_of",
 ]

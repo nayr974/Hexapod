@@ -216,13 +216,15 @@ def test_the_order_is_section_sixes_order():
     #: renders nothing here (no `mind.people` or `room_now` row).
     #: BRIEF 449: `Questions settled`, after the goal line (11) and before
     #: line 13; it renders nothing here (no `mind.curiosity` row).
+    #: BRIEF 456: `Overnight:`, after the Seen line and above the briefing; it
+    #: renders nothing here (no `mind.correspond` row).
     assert [spec.section for spec in LINES] == [
         "§6 line 1", "§6 line 2", "task 355", "brief 370",
         *(f"§6 line {n}" for n in (3, 4, 5, 7, 8, 11)),
         #: BRIEF 450: the `Interests:` line, after the goal line; it renders
         #: nothing here (no `mind.interests` row).
         "brief 450", "brief 449", "§6 line 13",
-        "brief 392", "task 170 step 2",
+        "brief 392", "brief 456", "task 170 step 2",
     ]
     assert "social.last_bid" not in rows
     assert not any(line.startswith("Just now") for line in got)

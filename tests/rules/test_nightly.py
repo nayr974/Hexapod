@@ -606,6 +606,10 @@ RULE_TIMEOUTS: dict[str, tuple[float, str]] = {
     # worth of `social.outcome` rows, a multiply per origin and a clamp, no model
     # call, so it takes the same short cap for the same reason.
     "motive_gains": (60.0, "no rule (personality.md 3.8 gives no cap; it is model-free)"),
+    # BRIEF 456. No rule: s4.4's `correspond` slot (ORDER 70) is the nightly
+    # note, a deterministic gather of ledger rows and one agenda write, no
+    # model call, so it takes the model-free folds' short cap.
+    "correspond": (60.0, "no rule (brief 456's note is model-free)"),
     # Task 20 Part C, the two weekly jobs. s18 gives reflect "timeout 120"; s17
     # gives eras no number of its own and borrows becoming's 90 s. Each faculty
     # cap is the call's deadline plus a minute, so a model that answers at the

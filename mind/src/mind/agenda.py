@@ -245,10 +245,11 @@ SHELF_LIFE_S: dict[str, float] = {
     #: one writer and passes this number as the item's own.
     "connect": 300.0,
     #: BRIEF 456: A DAY, AND IT IS THE FALLBACK AND NOT THE RULE. The nightly
-    #: note's shelf ends at a CLOCK TIME -- 12:00 local of the day he returns
-    #: -- so `mind.correspond` states it on every item (`Item.shelf` prefers
-    #: the item's own) and re-derives it on each collect. This entry declares
-    #: the origin and is consulted only by an item that somehow carried none.
+    #: note's shelf ends ON HIS STATE -- six hours after his first visit
+    #: following the night (the 2026-11-12 ruling) -- so `mind.correspond`
+    #: states it on every item (`Item.shelf` prefers the item's own) and
+    #: re-derives it on each collect. This entry declares the origin and is
+    #: consulted only by an item that somehow carried none.
     "night": DAY_S,
 }
 DEFAULT_SHELF_LIFE_S = DAY_S
