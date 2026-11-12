@@ -435,11 +435,12 @@ def test_THE_WRITER_IS_IN_THE_LOOPS_TUPLE_AT_ITS_OWN_POSITION():
     names = [e.id for e in literals[0].elts if isinstance(e, ast.Name)]
     #: BRIEF 369: `topics` REPLACED `loom` AND `reverie` (decision 142: an arm
     #: is a topic with no work on it, and only a worked topic is raised).
+    #: BRIEF 449: `pursuit` (the asked-route curiosity's item) joins last.
     assert names == ["rituals", "intentions", "becoming", "topics",
-                     "expectation", "goals"], names
+                     "expectation", "goals", "pursuit"], names
     #: THE COUNT, SEPARATELY: the list above would read a writer replaced as a
     #: writer renamed, and this says how many there are.
-    assert len(names) == 6, names
+    assert len(names) == 7, names
     #: AND THIS FACULTY IS IN IT, by name, which is the claim the arm is about.
     assert "expectation" in names
     #: BRIEF 373: AND NO RAW ORIGIN IS A WRITER. Loom, reverie and the inner

@@ -80,6 +80,7 @@ from .blocks import (
     TokenCounter,
     approx_tokens,
     on_my_mind_items,
+    on_my_mind_resolutions,
     on_my_mind_sealed_wording,
     render_known_people,
     render_on_my_mind,
@@ -285,7 +286,9 @@ def render_prelude(
     mind_wording = on_my_mind_sealed_wording(on_my_mind, stamp, mind_block,
                                              wording=on_my_mind_wording)
     counts = {"preoccupations": len(preocc), "curiosities": len(curious),
-              "goal": 1 if goal else 0, "intentions": len(meant)}
+              "goal": 1 if goal else 0, "intentions": len(meant),
+              #: BRIEF 449 (4): pursued resolutions counted apart from the night's.
+              **on_my_mind_resolutions((on_my_mind or {}).get("curiosities"))}
     text = "\n".join(head)
     #: BRIEF 392 (3): NO PROMISE OF NOTES THAT ARE NOT THERE. The guard says
     #: "the fenced sections below are ... memory notes, written by the nightly

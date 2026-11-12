@@ -2054,6 +2054,8 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *,
     #: BRIEF 443: the rows this pass's WONDERs landed on, and how many re-armed.
     wondered: set[str] = set()
     counts[WONDER_REARMED_COUNT] = 0
+    #: BRIEF 449 (3): the RESOLVEs this pass refused for want of a source.
+    refused_resolves = 0
 
     def drop(reason: str) -> None:
         counts["dropped"] += 1
@@ -2210,6 +2212,8 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *,
                          str(effect.get("key") or "")[:120],
                          str(effect.get("source") or "")[:120])
                 drop("resolve_source_refused")
+                #: BRIEF 449 (3): and COUNTED, the 443 way (one row per pass).
+                refused_resolves += 1
                 continue
             if not _resolve_curiosity(store, effect, now=now):
                 drop("resolve_no_such_curiosity")
@@ -2252,6 +2256,11 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *,
             drop("unknown_kind")
             continue
         counts[kind] = counts.get(kind, 0) + 1
+    if refused_resolves:
+        from mind import residents as mind_residents
+
+        mind_residents.record_refused(store, now=now, faculty=SOURCE, reason=WHY_NO_SOURCE,
+                                      beats=(), writer=WRITER, count=refused_resolves)
     if drops:
         counts["drops"] = drops  # type: ignore[assignment]
     return counts
@@ -2336,6 +2345,10 @@ def open_questions_block(store: Any, *, limit: int = QUESTIONS_SHOWN) -> str:
 SOURCE_TURN = "turn"
 SOURCE_TOOL = "tool"
 SOURCE_URL = "url"
+#: BRIEF 449 (2): what the robot SAW -- a `curiosity.opportunity` row, which a
+#: look's pass cites as `view:<id>` (`mind.pursuit.source_of`).
+SOURCE_VIEW = "view"
+_VIEW_SOURCE = re.compile(r"^\s*\[?view[\s:#]*(\d+)\]?", re.IGNORECASE)
 _TURN_SOURCE = re.compile(r"^\s*\[?turn[\s:#]*(\d+)\]?", re.IGNORECASE)
 _TOOL_SOURCE = re.compile(r"^\s*\[?(?:tool_calls?|tool)[\s:#]*(\d+)\]?", re.IGNORECASE)
 _URL_SOURCE = re.compile(r"https?://\S+", re.IGNORECASE)
@@ -2374,9 +2387,31 @@ def resolve_source(store: Any, source: Any) -> dict[str, Any] | None:
             return {"kind": kind, "id": ident, "source": f"turn:{ident}",
                     "text": str(rows[0].get("text") or "")}
         return {"kind": kind, "id": ident, "source": source}
+    found = _VIEW_SOURCE.match(source)
+    if found is not None:
+        return _view_source(store, int(found.group(1)))
     if _URL_SOURCE.search(source):
         return {"kind": SOURCE_URL, "source": source}
     return None
+
+
+def _view_source(store: Any, ident: int) -> dict[str, Any] | None:
+    """BRIEF 449: `view:<id>` names a `curiosity.opportunity` row, or nothing."""
+    from mind.pursuit import OPPORTUNITY_EVENT
+
+    try:
+        rows = store.query("ledger", where={"id": ident}, limit=1)
+    except Exception:  # noqa: BLE001 - an unreadable citation is no citation
+        return None
+    payload = rows[0].get("json") if rows else None
+    if not isinstance(payload, dict) or payload.get("event") != OPPORTUNITY_EVENT:
+        return None
+    return {"kind": SOURCE_VIEW, "id": ident, "source": f"view:{ident}",
+            "key": str(payload.get("key") or "")}
+
+
+#: BRIEF 449 (3): the reason on the pass's `curiosity.refused` row (443's row).
+WHY_NO_SOURCE = "a RESOLVE with no checkable source"
 
 
 def _resolve_curiosity(store: Any, effect: dict[str, Any], *, now: float) -> bool:
@@ -2422,40 +2457,25 @@ def _resolve_curiosity(store: Any, effect: dict[str, Any], *, now: float) -> boo
             writer=WRITER,
         )
         return True
-    payload = dict(row)
-    payload["status"] = "resolved"
-    payload["resolved_source"] = source[:500]
-    #: **260 AMENDMENT: ONE TYPE, AND IT IS THE ONE THE OTHER WRITER USES.**
-    #: This wrote the raw float while `mind/curiosity.py:450` writes
-    #: `iso(now)`, so the live store carries `resolved_at` as a string on 40
-    #: rows and a float on ONE -- gx10-1's read of the curiosities route,
-    #: results 262's 7.2 part. The console survives it (unknown keys are
-    #: dumped by name and TYPE, which is how it was found), but any consumer
-    #: doing date arithmetic on the field breaks on the one row.
-    #:
-    #: The string form wins because it is what forty rows and the other
-    #: writer already use, not because it is better. The one live float row
-    #: is LISTED in results and NOT repaired, **on cost alone**: a migration
-    #: for a single row written during development costs more than it buys.
-    #:
-    #: An earlier draft of this comment added "and the memory is reset after
-    #: development anyway". That is Ryan's word (RYAN-DECISIONS 14,
-    #: 2026-10-01: "I'll reset it manually now that there's a console
-    #: feature for this") and the decision is CLOSED ON HIS INTENT, not on
-    #: an event -- 23 days later the store still runs from 2026-09-06. So it
-    #: is a future voluntary act stated in the present tense, and a
-    #: no-repair decision resting on it rests on a cleanup that may never
-    #: come. The cost argument survives the wipe never happening; the
-    #: parenthetical does not, so it is gone. (gx10-1, 2026-10-24.)
-    payload["resolved_at"] = iso(now)
-    try:
-        store.set("state", key, {"json": payload}, writer=WRITER)
-    except Exception:  # noqa: BLE001 - a refused write is not a lost pass
-        log.warning("inner_life: curiosity %s could not be resolved", key, exc_info=True)
+    #: BRIEF 449 (2, 3): THE ONE RESOLVER, WITH ITS ROUTE. What the robot saw
+    #: closes it via `look`; a URL or a tool row (a search's result) via
+    #: `search`. It wrote its own closure before 449 (no `resolve_via`), and
+    #: `resolved_at` is the resolver's `iso(now)` (260's one type).
+    from mind import curiosity as curiosity_engine
+
+    if cited["kind"] == SOURCE_VIEW and cited.get("key") not in ("", key):
+        log.info("inner_life: RESOLVE of %s refused: %s is a look at %s", key,
+                 cited["source"], cited.get("key"))
+        return False
+    via = "look" if cited["kind"] == SOURCE_VIEW else "search"
+    out = curiosity_engine.resolve(store, key, "", now=now, via=via,
+                                   source=str(cited["source"])[:500])
+    if not out.get("ok"):
         return False
     append_ledger(
         store, LEDGER_SOURCE,
-        {"event": "inner_life.resolved", "key": key, "source": source[:500]},
+        {"event": "inner_life.resolved", "key": key, "source": str(cited["source"])[:500],
+         "via": via},
         writer=WRITER,
     )
     return True

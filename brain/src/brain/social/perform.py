@@ -225,9 +225,64 @@ async def perform(decision: Mapping[str, Any], *, store: Any, engine: Any = None
         log.warning("perform: the act at rung %s raised", rung, exc_info=True)
         return {"performed": False, "reason": "act_failed", "rung": rung}
     if row is not None and row.get("delivered") is True:
-        _habituate(store, decision, at=float(at if wall is None else wall))
+        spent_at = float(at if wall is None else wall)
+        look = _look_key(store, decision, at=spent_at)
+        if look:
+            #: BRIEF 449 (2): A LOOK DOES NOT SPEND THE QUESTION IT LOOKS FOR,
+            #: and one inner-life pass follows it with the view row as source.
+            out = {"performed": True, "reason": "", "rung": rung, "act": row}
+            out["look"] = await _look_pass(store, look, muller=muller, at=spent_at)
+            return out
+        _habituate(store, decision, at=spent_at)
     return {"performed": row is not None, "reason": "" if row else "declined",
             "rung": rung, "act": row}
+
+
+def _look_key(store: Any, decision: Mapping[str, Any], *, at: float) -> str:
+    """BRIEF 449 (2): the curiosity this act LOOKS at, or "".
+
+    A curiosity candidate's row with a live opportunity (`mind.pursuit`): read
+    off the row and not the candidate's meta, so a candidate that waited in
+    the held queue (whose meta keeps only `store_key`) is a look too.
+    """
+    if str(decision.get("source") or "") != "curiosity":
+        return ""
+    key = str(decision.get("cause_source") or "")
+    try:
+        from mind.pursuit import live_opportunity
+        from mind.residents import CURIOSITY_PREFIX, _raw
+    except Exception:  # noqa: BLE001 - an unbuilt faculty looks at nothing
+        return ""
+    if not key.startswith(CURIOSITY_PREFIX):
+        return ""
+    return key if live_opportunity(_raw(store, key), now=at) else ""
+
+
+async def _look_pass(store: Any, key: str, *, muller: Any, at: float) -> dict[str, Any]:
+    """The one inner-life pass after a look, then the look counted. Never raises.
+
+    The pass is the mull's (`InnerLife.mull(topic=)`, its own budget and tool
+    wall), told what it looked at and the row to cite; its RESOLVE closes the
+    question via `look` (`inner_life._resolve_curiosity`) or leaves it open."""
+    from mind import pursuit
+
+    faculty = muller
+    if faculty is not None and not hasattr(faculty, "mull") and callable(faculty):
+        faculty = faculty()
+    passed = False
+    if faculty is not None and hasattr(faculty, "mull"):
+        try:
+            got = await faculty.mull(f"look {key}", now=at,
+                                     topic=pursuit.look_topic(store, key, now=at))
+            passed = isinstance(got, Mapping) and bool(got.get("run_id"))
+        except Exception:  # noqa: BLE001 - a failed pass is a look still counted
+            log.warning("perform: the look's pass raised", exc_info=True)
+    try:
+        counted = pursuit.looked(store, key, now=at)
+    except Exception:  # noqa: BLE001 - the record never costs the act
+        log.warning("perform: the look on %s was not counted", key, exc_info=True)
+        counted = {}
+    return {"key": key, "passed": passed, "resolved": bool(counted.get("resolved"))}
 
 
 def _act_why(decision: Mapping[str, Any]) -> str:

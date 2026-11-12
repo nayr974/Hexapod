@@ -40,6 +40,7 @@ from mind.agenda import (
 from mind import expectation as expectation_mod
 from mind import goals as goals_mod
 from mind import loom as loom_mod
+from mind import pursuit as pursuit_mod
 from mind import relief as relief_mod
 from mind import reverie as reverie_mod
 from mind import say as say_mod
@@ -119,6 +120,8 @@ NAMED_ORIGINS: dict[tuple[str, str], str] = {
     ("mind/say.py", "REACTION_ORIGIN"): say_mod.REACTION_ORIGIN,
     #: BRIEF 369: the one writer of a WORKED topic (`topics.agenda_items`).
     ("mind/topics.py", "ORIGIN"): topics_mod.ORIGIN,
+    #: BRIEF 449: the asked-route curiosity's one item (`pursuit.agenda_items`).
+    ("mind/pursuit.py", "ORIGIN"): pursuit_mod.ORIGIN,
 }
 
 
@@ -248,6 +251,9 @@ def test_the_writers_found_are_the_ones_expected_and_the_walk_can_fail():
         #: BRIEF 380: the tenth writer, ONE site -- `say.reaction_item`, the
         #: one thing a scene pass may say about what he just did.
         "reaction": ["mind/say.py"],
+        #: BRIEF 449: the eleventh writer, ONE site -- `pursuit.agenda_items`,
+        #: the loudest asked-route question about him or the room.
+        "curiosity": ["mind/pursuit.py"],
     }, found
 
     #: ONE SITE PER ORIGIN, asserted separately, because the file-level
@@ -261,7 +267,7 @@ def test_the_writers_found_are_the_ones_expected_and_the_walk_can_fail():
         #: BRIEF 370: the second `goal` site is the finished enrichment
         #: goal's one offer (`goals._offer_finished`), beside the focus offer.
         "goal": 2,
-        "relief": 1, "deliberation": 1, "reaction": 1}, found
+        "relief": 1, "deliberation": 1, "reaction": 1, "curiosity": 1}, found
 
     #: THE PLANTED WRITER, so a walk that matched nothing cannot read as a clean
     #: tree. Five instruments on these boxes in one night reported "no output".

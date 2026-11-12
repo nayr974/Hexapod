@@ -52,6 +52,7 @@ from .common import (
     truncate,
     write_state,
 )
+from .labels import SEEABLE_WATCH_LINE
 
 log = logging.getLogger("mind.loom")
 
@@ -114,6 +115,8 @@ SYSTEM = (
     "on, and up to four watch terms -- concrete words from those beats that "
     "would tell you the thread is live again. Cite only ids you were given. "
     "If nothing connects, answer with an empty realization."
+    #: BRIEF 449 RULING (11): a watch term the camera can see, when it can.
+    + SEEABLE_WATCH_LINE
 )
 
 SCHEMA: dict[str, Any] = {

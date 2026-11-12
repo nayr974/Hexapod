@@ -1057,6 +1057,12 @@ EXPECTED_SITES = {
     #: BRIEF 443: a glance is no near-duplicate either way; its key is its label.
     ("mind/src/mind/curiosity.py", "near_open", "is_glance"):
         "443: a near-duplicate re-arms an open row, never a glance",
+    #: BRIEF 449: a glance with no route of its own resolves by looking, and
+    #: the asked route closes a question, never an arm (440's rule).
+    ("mind/src/mind/pursuit.py", "route_of", "is_glance"):
+        "449: a glance is pursued by looking",
+    ("mind/src/mind/pursuit.py", "asked_rows", "is_arm"):
+        "449: the asked route's item is a question, never an arm",
 }
 
 #: The per-site read COUNT, because a set alone loses a second read at one
@@ -1091,6 +1097,8 @@ EXPECTED_READS = {
     ("brain/src/brain/mind_loop/inner_life.py", "open_questions_block", "is_arm"): 1,
     ("mind/src/mind/agenda.py", "resolve_asked", "is_arm"): 1,
     ("mind/src/mind/curiosity.py", "near_open", "is_glance"): 1,
+    ("mind/src/mind/pursuit.py", "route_of", "is_glance"): 1,
+    ("mind/src/mind/pursuit.py", "asked_rows", "is_arm"): 1,
 }
 
 #: **AN IMPORT IS NOT A READ AND IS NOT COUNTED, EITHER WAY ROUND.** A plain

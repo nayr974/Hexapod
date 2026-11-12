@@ -1116,6 +1116,8 @@ SELF_LINES: tuple[tuple[str, str], ...] = (
     #: rendered it, which is the half of task 77 Part B's removal that lived
     #: in this file.
     ("mind.goals", "Working toward"),     # §6 line 11, `mind.goals`
+    #: BRIEF 449 (4): the render row's resolution counts, for `Questions settled`.
+    ("mind.curiosity", "Questions settled"),
     ("mind.route_intents_durable", "Holding an intent"),  # §6 line 13
     #: TASK 170 STEP 2. NOT a §6 line and not an integration line: the
     #: briefing's sentence is keyed on `state.briefing.summary`, the row the
@@ -1691,8 +1693,24 @@ ON_MY_MIND_INSTRUCTION = (
     "room, never on every turn. An intention here reminds me what I meant "
     "to do; it is not permission to do it now. A question or goal here I may "
     "raise once, briefly, when my Self line shows \"a good moment to share/ask "
-    "if it fits\"; otherwise it waits."
+    "if it fits\"; otherwise it waits. A question with a live opportunity -- "
+    "the thing it is about just came into view -- may be looked at or asked."
 )
+
+
+def on_my_mind_resolutions(rows: Any) -> dict[str, int]:
+    """BRIEF 449 (4): the curiosities resolved, pursued apart from nightly.
+
+    `resolved_pursued` is a row closed by a route with its source (looked,
+    searched, observed or asked: `mind.curiosity.RESOLVE_ROUTES`), and
+    `resolved_nightly` one the night's integrator closed (`resolve_via:
+    nightly`). Counts for `/health.prelude.on_my_mind`, never rendered."""
+    out = {"resolved_pursued": 0, "resolved_nightly": 0}
+    if not isinstance(rows, Mapping):
+        return out
+    from mind.curiosity import resolutions
+
+    return resolutions([(str(k), r) for k, r in rows.items() if isinstance(r, Mapping)])
 
 
 def _clip_item(text: str, chars: int = ON_MY_MIND_ITEM_CHARS) -> str:

@@ -160,9 +160,10 @@ def test_A_RESOLVE_WITH_A_BARE_SENTENCE_AS_SOURCE_IS_REFUSED_AND_LOGGED(store, c
 
 def test_THE_NIGHTLY_INTEGRATE_PATHS_ROWS_ARE_BYTE_EQUAL_TO_THE_DEFAULTS(store, tmp_path,
                                                                      monkeypatch):
-    """`resolve`'s new `via`/`source` default to "": the nightly caller passes
-    neither, and its row is byte-equal to an explicit call with both empty --
-    no `resolve_via` rewritten, no `resolved_source`, the frivolous rule as before."""
+    """`resolve`'s new `via`/`source` default to "". BRIEF 449 (4): the nightly
+    caller now passes `via="nightly"` and no source, and its row is byte-equal
+    to an explicit call with those -- `resolve_via: nightly`, no
+    `resolved_source`, the frivolous rule as before."""
     import datetime as _dt
 
     from mind import becoming
@@ -183,12 +184,13 @@ def test_THE_NIGHTLY_INTEGRATE_PATHS_ROWS_ARE_BYTE_EQUAL_TO_THE_DEFAULTS(store, 
     with Store.open(tmp_path / "other.db") as other:
         curiosity.add(other, "why does the freezer cycle twice a night", now=seeded,
                       resolve_via="ask him or watch")
-        curiosity.resolve(other, key, "the defrost timer", now=now, via="", source="")
+        curiosity.resolve(other, key, "the defrost timer", now=now, via="nightly",
+                          source=None)
         curiosity.decay_curiosities(other, now)
         explicit = _raw(other, key)
 
     assert json.dumps(nightly_row, sort_keys=True) == json.dumps(explicit, sort_keys=True)
-    assert nightly_row["resolve_via"] == "ask him or watch"
+    assert nightly_row["resolve_via"] == "nightly"
     assert "resolved_source" not in nightly_row
     assert nightly_row["resolved_frivolous"] is True
 

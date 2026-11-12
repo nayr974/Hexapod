@@ -418,6 +418,7 @@ def candidates(store: StoreLike, now: float,
     because a `social.act` row carries no text and the question itself is Ryan's.
     """
     from .candidates import Candidate
+    from .pursuit import live_opportunity
 
     people = []
     if isinstance(scene, Mapping):
@@ -448,10 +449,20 @@ def candidates(store: StoreLike, now: float,
             #: is about where the writer named one (`topic` from `arm_curiosity`, a
             #: glance's label; `about` from `add`), else
             #: its question. Never invented: "" when the row has neither.
-            meta={"store_key": str(key), "why_text": _why_text(row)}))
+            meta={"store_key": str(key), "why_text": _why_text(row),
+                  #: BRIEF 449 (2): A LIVE OPPORTUNITY MAKES THIS ACT A LOOK at
+                  #: the label that matched (`mind.pursuit`); `perform` reads
+                  #: the row, not this, so a held candidate is a look too.
+                  **_look_meta(live_opportunity(row, now=now))}))
     #: HIGHEST VALUE FIRST, so a gate that takes the head of the list takes the
     #: loudest question rather than whichever row the store returned first.
     return sorted(out, key=lambda c: -c.value)
+
+
+def _look_meta(opportunity: Mapping[str, Any] | None) -> dict[str, str]:
+    if not opportunity:
+        return {}
+    return {"route": "look", "look_at": str(opportunity.get("label") or "")}
 
 
 def _why_text(row: Mapping[str, Any]) -> str:
@@ -685,6 +696,10 @@ def progress(
 #: or by asking Ryan". The vocabulary `resolve(via=)` accepts; the nightly
 #: caller passes none and writes none.
 RESOLVE_ROUTES = ("search", "look", "observe", "asked")
+#: BRIEF 449 (4): the nightly integrator's label. Not a route -- the night read
+#: the day's digest, it pursued nothing -- so it is counted apart from them.
+NIGHTLY_VIA = "nightly"
+RESOLVE_VIAS = (*RESOLVE_ROUTES, NIGHTLY_VIA)
 
 
 def resolve(
@@ -697,7 +712,7 @@ def resolve(
     emote: Any = None,
     people: Any = None,
     via: str = "",
-    source: str = "",
+    source: str | None = "",
 ) -> dict[str, Any]:
     """s11's `resolve`: archive, jot, nudge mood, emote, and note the person.
 
@@ -719,7 +734,7 @@ def resolve(
     question = str(row.get("question") or "")
     via = str(via or "").strip()
     source = str(source or "").strip()
-    if via and via not in RESOLVE_ROUTES:
+    if via and via not in RESOLVE_VIAS:
         return {"ok": False, "why": f"unknown route {via!r}"}
     frivolous = not (row.get("log") or []) and not source
     row["status"] = "resolved"
@@ -772,7 +787,34 @@ def render(store: StoreLike, now: float | None = None) -> dict[str, Any]:
         value = effective_salience(row, now)
         if value > best_s:
             best_q, best_s = str(row.get("question") or ""), value
-    return {"top_question": best_q, "top_salience": round(best_s, 6)}
+    return {"top_question": best_q, "top_salience": round(best_s, 6),
+            **resolutions(read_curiosities(store), now=now)}
+
+
+#: BRIEF 449 (4): the window the render counts resolutions over -- the Self
+#: block's "in the last day".
+RESOLVED_WINDOW_S = 86400.0
+
+
+def resolutions(rows: Sequence[tuple[str, Mapping[str, Any]]], *,
+                now: float | None = None) -> dict[str, int]:
+    """BRIEF 449 (4): resolved rows by how: `resolved_pursued` (a route --
+    looked, searched, observed or asked) and `resolved_nightly` (the night's
+    integrator). With `now`, only those resolved in the last day."""
+    out = {"resolved_pursued": 0, "resolved_nightly": 0}
+    for _key, row in rows:
+        if row.get("status") != "resolved":
+            continue
+        if now is not None:
+            at = epoch(row.get("resolved_at"))
+            if at is None or not 0.0 <= float(now) - at <= RESOLVED_WINDOW_S:
+                continue
+        via = str(row.get("resolve_via") or "")
+        if via == NIGHTLY_VIA:
+            out["resolved_nightly"] += 1
+        elif via in RESOLVE_ROUTES and row.get("resolved_source"):
+            out["resolved_pursued"] += 1
+    return out
 
 
 def _render(store: StoreLike, now: float) -> None:
@@ -1124,7 +1166,10 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
             if key not in known:
                 counts["dropped_ids"] += 1
                 continue
-            resolve(store, key, str((item or {}).get("answer") or ""), now=now)
+            #: BRIEF 449 (4): LABELLED, so a closure the night made is never
+            #: counted as one the robot pursued.
+            resolve(store, key, str((item or {}).get("answer") or ""), now=now,
+                    via=NIGHTLY_VIA, source=None)
             resolved_ids.add(key)
             counts["resolved"] += 1
         for item in (payload.get("adjust") or []):

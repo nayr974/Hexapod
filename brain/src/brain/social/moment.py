@@ -2085,7 +2085,9 @@ class Moment:
                 #: file is `brain.social.moment` -- true, and useless to the
                 #: reading faculty, which wants to know how the question was
                 #: born rather than which module typed it.
-                origin=VIEW_ORIGIN)
+                origin=VIEW_ORIGIN,
+                #: BRIEF 449 (6): ephemeral, so two opportunities promote it.
+                ephemeral=why == "object")
         except Exception:
             #: A curiosity that cannot be written must not cost the tick: this
             #: runs inside `Store.set`'s hook chain, where an exception delays

@@ -26,6 +26,7 @@ from datetime import date
 from typing import Any
 
 from .common import DEFAULT_TZ, StoreLike
+from .labels import SEEABLE_WATCH_LINE
 from .loom import Pass, Spec, apply, prepare
 from .loom import agenda_items as _agenda_items
 from .loom import tick as _tick
@@ -67,6 +68,8 @@ SYSTEM = (
     "thought in a sentence, the ids of the beats it rests on, and up to four "
     "watch terms taken from those beats. Cite only ids you were given. If "
     "nothing opens, answer with an empty realization."
+    #: BRIEF 449 RULING (11): a watch term the camera can see, when it can.
+    + SEEABLE_WATCH_LINE
 )
 
 #: Migration 0008 gave reverie its own `ledger.source`; `mind.loom`'s shared

@@ -181,7 +181,11 @@ def test_260c_F_resolved_at_IS_ONE_TYPE_AT_BOTH_WRITERS():
                     out.append(node.value)
         return out
 
-    for module in (inner_life, curiosity):
+    #: BRIEF 449: the inner life no longer writes the row itself -- every
+    #: RESOLVE goes through `curiosity.resolve`, so ONE writer is left, and the
+    #: inner life is held to writing none.
+    assert not _assigned(inner_life, "resolved_at")
+    for module in (curiosity,):
         values = _assigned(module, "resolved_at")
         assert values, f"{module.__name__} no longer writes resolved_at"
         for value in values:

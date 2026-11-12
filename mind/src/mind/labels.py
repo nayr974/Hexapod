@@ -1,0 +1,138 @@
+"""One normaliser for what the camera names and what a thought watches for.
+
+BRIEF 449 RULING (8): a plain string compare fired for almost nothing -- of 764
+model-written trigger classes in 438's state rows, 17 equal any detector label.
+So ONE normaliser is applied to BOTH sides of a match (`mind.pursuit`): the
+console's rule (`brain/console/perception_views.py:_normalise_ref`: casefold,
+every non-alphanumeric run to `_`), perception's alias table
+(`perception/detect_objects.py:ALIASES`), a plural fold through
+`residents.stem`, and `route.CLASS_SYNONYMS` re-keyed to the post-alias
+spellings. `mind` imports neither `brain` nor `perception`, so the rule and the
+table are carried here and held equal to both by test 449.
+"""
+
+from __future__ import annotations
+
+import re
+
+#: `perception/detect_objects.py:ALIASES`, verbatim (held equal by test 449).
+ALIASES = {"laptop": "screen", "monitor": "screen", "water_bottle": "bottle"}
+_NON_ALNUM = re.compile(r"[^a-z0-9]+")
+
+#: THE DETECTOR'S VOCABULARY: YOLO-World-v2's 40 classes baked at export,
+#: `~/models/hexapod/31/yolo_world_v2s_640.classes.json` on gx10-1 (vocab
+#: version 1, read 2026-11-12 with `cat`), less `person` (ignored on ingest,
+#: `detect_objects.IGNORED_CLASSES`). Changing it is a rebuild of the graph,
+#: not a config line, so a constant is honest; a rebuild re-reads this.
+DETECTOR_CLASSES: tuple[str, ...] = (
+    "armchair", "desk", "blinds", "lamp", "figurine", "helmet", "model rocket",
+    "action figure", "toy airplane", "lamp shade", "lamp base", "lamp arm",
+    "lamp head", "lamp joint", "closet", "water bottle", "bottle", "candle",
+    "monitor", "bottle cap", "cable", "curtain rod", "pen", "pen holder",
+    "bottle opener", "antenna", "vinyl record", "book", "cross", "globe",
+    "poster", "microphone", "shelf", "headphones", "mouse", "keyboard",
+    "glasses", "microphone stand", "wine glass",
+)
+
+#: `route.CLASS_SYNONYMS` (`mind/route.py:140`), the same table; re-keyed below.
+_ENDS_ES = ("ss", "x", "ch", "sh")
+
+
+def token(value: object) -> str:
+    """Case and punctuation folded, no alias: the console's `_normalise_token`.
+    A person's name is matched on this, so a person called Laptop is no screen."""
+    return _NON_ALNUM.sub("_", str(value or "").strip().lower()).strip("_")
+
+
+def fold(word: str) -> str:
+    """The plural fold through `residents.stem`: a word and its plural meet.
+
+    `stem` strips `-ing/-ed/-es/-s` only from words of five letters or more,
+    so the fold stems the PLURAL of each spelling: `bottle` and `bottles` are
+    both `bottl`, `cup` and `cups` both `cups`, `glass` and `glasses` both
+    `glass`."""
+    from .residents import stem
+
+    if not word:
+        return word
+    if word.endswith(_ENDS_ES):
+        return stem(word + "es")
+    if word.endswith("s"):
+        return stem(word)
+    return stem(word + "s")
+
+
+def normalise(value: object) -> str:
+    """BRIEF 449 (8): the ONE spelling a label and a watched class are compared in."""
+    base = token(value)
+    base = ALIASES.get(base, base)
+    folded = "_".join(fold(w) for w in base.split("_") if w)
+    return _CANONICAL.get(folded, folded)
+
+
+def _synonym_groups() -> dict[str, str]:
+    """`route.CLASS_SYNONYMS` re-keyed to post-alias, folded spellings: every
+    member of a group maps to the group's key."""
+    from .route import CLASS_SYNONYMS
+
+    def spelt(value: str) -> str:
+        base = token(value)
+        return "_".join(fold(w) for w in ALIASES.get(base, base).split("_") if w)
+
+    #: A synonym that folds onto a DIFFERENT detector class is left out: the
+    #: table's `glass` (a drinking glass) folds onto the detector's `glasses`
+    #: (eyewear), and spectacles are not a cup.
+    classes = {spelt(c) for c in DETECTOR_CLASSES}
+    out: dict[str, str] = {}
+    for key, others in CLASS_SYNONYMS.items():
+        head = spelt(key)
+        for member in (key, *others):
+            m = spelt(member)
+            if m != head and m in classes:
+                continue
+            out.setdefault(m, out.get(head, head))
+    return out
+
+
+_CANONICAL: dict[str, str] = {}
+_CANONICAL.update(_synonym_groups())
+
+
+def same(a: object, b: object) -> bool:
+    """Do two spellings name one thing, both through `normalise`?"""
+    left, right = normalise(a), normalise(b)
+    return bool(left) and left == right
+
+
+#: BRIEF 449 RULING (10): the short words `residents.terms_of` admits below
+#: its four-letter floor, because the camera can see them (`pen`, and `cup` and
+#: `mug` through the synonym table).
+def _short_words() -> frozenset[str]:
+    from .route import CLASS_SYNONYMS
+
+    words: set[str] = set()
+    for name in (*DETECTOR_CLASSES, *CLASS_SYNONYMS,
+                 *(w for ws in CLASS_SYNONYMS.values() for w in ws)):
+        words |= {w for w in token(name).split("_") if 0 < len(w) < 4}
+    return frozenset(words)
+
+
+SEEABLE_SHORT_WORDS = _short_words()
+
+
+def seeable(term: object) -> bool:
+    """Is this watch term one the detector can report (a class, an alias or a
+    synonym of one)?"""
+    want = normalise(term)
+    return bool(want) and want in _SEEABLE
+
+
+_SEEABLE = frozenset({normalise(c) for c in DETECTOR_CLASSES}
+                     | {normalise(a) for a in ALIASES})
+
+#: BRIEF 449 RULING (11): the line the thought writers (loom, reverie,
+#: preoccupation) add to their instructions, naming what the camera can see.
+SEEABLE_WATCH_LINE = (
+    " When the thought is about the room, make at least one watch term a "
+    "thing the camera can see: " + ", ".join(DETECTOR_CLASSES) + "."
+)

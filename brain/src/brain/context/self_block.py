@@ -553,6 +553,28 @@ def _finished(ctx: Ctx) -> str:
             "there before you share it, and never make up the rest.")
 
 
+#: BRIEF 449 (4): `mind.curiosity`'s render row, which counts the last day's
+#: resolutions pursued apart from those the night closed.
+CURIOSITY_KEY = "mind.curiosity"
+SETTLED_PREFIX = "Questions settled in the last day:"
+
+
+def _settled(ctx: Ctx) -> str:
+    """BRIEF 449 (4): `Questions settled in the last day: N I pursued (looked,
+    searched or asked), M closed by the nightly review.` Absent when both are 0."""
+    row = ctx.row(CURIOSITY_KEY)
+    if row is None:
+        return ""
+    pursued = row.get("resolved_pursued")
+    nightly = row.get("resolved_nightly")
+    pursued = pursued if isinstance(pursued, int) and not isinstance(pursued, bool) else 0
+    nightly = nightly if isinstance(nightly, int) and not isinstance(nightly, bool) else 0
+    if pursued <= 0 and nightly <= 0:
+        return ""
+    return (f"{SETTLED_PREFIX} {pursued} I pursued (looked, searched or asked), "
+            f"{nightly} closed by the nightly review.")
+
+
 def _goal(ctx: Ctx) -> str:
     """§6 line 11, the goal line: `Working toward: <title> (next: <step>)`.
 
@@ -787,6 +809,7 @@ LINES: tuple[LineSpec, ...] = (
     #: tracking for someone else -- which is §6's ordering, not a new one.
     LineSpec("goal", "§6 line 11", (GOALS_KEY, MOOD_KEY, "mind.route", ROOM_KEY,
                                     _reach_out.STATE), _goal),
+    LineSpec("settled", "brief 449", (CURIOSITY_KEY,), _settled),
     LineSpec("intent", "§6 line 13", (DURABLE_INTENT_KEY,), _intent),
     #: BRIEF 392: above the briefing, so the budget drops the news first.
     LineSpec("last_seen", "brief 392", (PEOPLE_KEY, ROOM_KEY), _last_seen),

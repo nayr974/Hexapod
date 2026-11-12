@@ -310,9 +310,18 @@ def resolve(store: StoreLike, beat_id: str) -> Beat | None:
 _WORD = re.compile(r"[a-z][a-z']{3,}")
 
 
+_SHORT_WORD = re.compile(r"\b[a-z]{1,3}\b")
+
+
 def terms_of(text: object) -> set[str]:
-    """The >=4-character words a watch term must trace to (`IV:616-667`)."""
-    return set(_WORD.findall(str(text or "").lower()))
+    """The >=4-character words a watch term must trace to (`IV:616-667`), and
+    BRIEF 449 RULING (10): a shorter word the camera can see (`pen`, `cup`,
+    `mug`: `labels.SEEABLE_SHORT_WORDS`), so a thing on the desk can be watched."""
+    from .labels import SEEABLE_SHORT_WORDS
+
+    lowered = str(text or "").lower()
+    short = {w for w in _SHORT_WORD.findall(lowered) if w in SEEABLE_SHORT_WORDS}
+    return set(_WORD.findall(lowered)) | short
 
 
 def grounded(
@@ -729,10 +738,13 @@ def curiosity_budget(key: str, row: Mapping[str, Any] | None) -> str:
     then glance, then the faculty arms, then everything else -- the questions
     Ryan asks, which is what the durable budget is for.
     """
-    if row is not None and row.get("ephemeral"):
-        return BUDGET_EPHEMERAL
+    #: BRIEF 449 (6): A GLANCE STAYS IN ITS OWN BUDGET when it is ephemeral --
+    #: the minter asks for `ephemeral` so two opportunities promote it, and the
+    #: flag must not move it into the budget the robot's other wonderings share.
     if is_glance(key, row):
         return BUDGET_GLANCE
+    if row is not None and row.get("ephemeral"):
+        return BUDGET_EPHEMERAL
     if is_arm(key, row):
         return BUDGET_REFLECTIVE
     return BUDGET_DURABLE
@@ -854,6 +866,7 @@ def arm_curiosity(
     person: str | None = None,
     beat_ids: Sequence[str] = (),
     origin: str | None = None,
+    ephemeral: bool = False,
 ) -> str:
     """`inner_voice.py:655`, `curiosity.py:50-59,290-313`: the durable arm.
 
@@ -881,7 +894,10 @@ def arm_curiosity(
         "origin": str(origin or faculty),
         #: 295: the writer's own arm class, read by `is_arm` and the console.
         KIND_FIELD: str(kind),
-        "ephemeral": False,
+        #: BRIEF 449 (6): the glance minter asks for an ephemeral row so two
+        #: touches can promote it (`curiosity.spike`); a row already promoted
+        #: stays durable when it is re-armed.
+        "ephemeral": bool(ephemeral) and not existing.get("promoted_at"),
         "salience": ARM_SALIENCE,
         "trigger": {
             "verbs": [],
@@ -898,6 +914,10 @@ def arm_curiosity(
     }
     if expires_in_s is not None:
         payload["expires_at"] = iso(now + expires_in_s)
+    #: BRIEF 449: what pursuit and promotion wrote on the row survives a re-arm.
+    for name in ARM_KEPT_FIELDS:
+        if name in existing:
+            payload[name] = existing[name]
     _write(store, key, payload)
     append_ledger(
         store,
@@ -914,12 +934,18 @@ def arm_curiosity(
             "origin": payload["origin"],
             #: 295: and the SAME kind, for the same reason.
             KIND_FIELD: payload[KIND_FIELD],
-            "ephemeral": False,
+            "ephemeral": payload["ephemeral"],
             "salience": ARM_SALIENCE,
         },
         writer=WRITER,
     )
     return key
+
+
+#: BRIEF 449: the fields a re-arm keeps -- the spikes and promotion
+#: (`curiosity.spike`), and the opportunity, its count and the looks
+#: (`mind.pursuit`).
+ARM_KEPT_FIELDS = ("spikes", "promoted_at", "opportunity", "opportunities", "looks")
 
 
 #: BRIEF 444: `entities.kind` for perception's object rows (`perception/

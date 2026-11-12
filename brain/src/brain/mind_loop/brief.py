@@ -456,6 +456,32 @@ def _time_line(inp: BriefInputs) -> list[str]:
     return [line]
 
 
+def _opportunity_line(inp: BriefInputs) -> list[str]:
+    """BRIEF 449 (1): `OPPORTUNITY: <what came into view> -- <the question>`,
+    one line, for the open curiosity whose live opportunity is newest
+    (`mind.pursuit.live_opportunity`: a trigger class matched an edge, a
+    person or the activity, and the look has not been taken)."""
+    from mind.pursuit import live_opportunity
+
+    best: tuple[float, str] | None = None
+    for row in inp.curiosities:
+        if str(row.get("status") or "open") not in ("open", "pursuing"):
+            continue
+        opp = live_opportunity(row, now=inp.now)
+        question = str(row.get("question") or "").strip()
+        if opp is None or not question:
+            continue
+        at = float(opp.get("at") or 0.0)
+        line = f"OPPORTUNITY: {opp.get('label') or 'it'} -- {question}"
+        if best is None or at > best[0]:
+            best = (at, truncate(line, OPPORTUNITY_CHARS))
+    return [best[1]] if best else []
+
+
+#: BRIEF 449: the OPPORTUNITY line's bound, `ON MY MIND`'s 120 plus the label.
+OPPORTUNITY_CHARS = 160
+
+
 def _absent(_: BriefInputs) -> list[str]:
     """A section of 2.2 whose producer this box does not have yet."""
     return []
@@ -476,7 +502,7 @@ SECTIONS: tuple[tuple[str, Any], ...] = (
     ("HEARD", _heard_block),
     ("CONNECT", _absent),  # needs an object term from perception
     ("DIRECTED-AT-ME", _absent),  # gesture + gaze, 6.3
-    ("OPPORTUNITY", _absent),  # curiosity triggers, task 15
+    ("OPPORTUNITY", _opportunity_line),  # curiosity triggers, brief 449
     ("INTENTION", _absent),  # intentions, task 15
     ("ME", _me_line),
     ("PERSON-STATE", _absent),  # the VLM read, 6.3

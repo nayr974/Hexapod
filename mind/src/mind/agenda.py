@@ -221,6 +221,10 @@ SHELF_LIFE_S: dict[str, float] = {
     #: KEEPS it (`REACTION_KEPT_S`) rather than dropping it, so the record of
     #: what the robot meant to say stays on the list for the day.
     "reaction": 120.0,
+    #: BRIEF 449 (5): A DAY. An asked-route curiosity's item is re-derived by
+    #: `pursuit.agenda_items` on every `collect` while the question is open,
+    #: and the family hold (368) is what keeps it down after a raise.
+    "curiosity": DAY_S,
 }
 DEFAULT_SHELF_LIFE_S = DAY_S
 #: BRIEF 380 (3): the reaction origin, its shelf, and how long a spent one is
@@ -318,6 +322,10 @@ VALUE_BY_ORIGIN: dict[str, float] = {
     #: 4's 8.0, so a reaction can be said on its own value while it is fresh;
     #: below anything he asked for.
     "reaction": 9.0,
+    #: BRIEF 449 (5): NINE, RITUAL'S, the brief's own number: a question the
+    #: robot holds about him or the room whose route is to ask him clears rung
+    #: 4's 8.0 on its value when he is present, as a ritual does.
+    "curiosity": 9.0,
 }
 DEFAULT_VALUE = 4.0
 #: Design section 7: "an obligation 30" -- "value enough to clear any availability

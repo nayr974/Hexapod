@@ -46,6 +46,7 @@ from .common import (
     truncate,
     write_state,
 )
+from .labels import SEEABLE_WATCH_LINE
 
 log = logging.getLogger("mind.preoccupation")
 
@@ -135,6 +136,8 @@ SYSTEM = (
     "is still unresolved -- a concern, in a sentence of at most twenty words -- "
     "the ids of the beats it rests on, and up to four watch terms taken from "
     "those beats. Cite at least two ids, and only ids you were given."
+    #: BRIEF 449 RULING (11): a watch term the camera can see, when it can.
+    + SEEABLE_WATCH_LINE
 )
 
 #: **THE SENTENCE FIELD, DECLARED BESIDE THE WRITER THAT FILLS IT** (262

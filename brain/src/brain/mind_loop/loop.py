@@ -1067,6 +1067,11 @@ class MindLoop:
             opened = await asyncio.to_thread(
                 _match_openings, self.store, now, bool(self.config.social_speech),
                 self.config.tz)
+        #: BRIEF 449 (1): a question the robot holds is pursued -- its trigger
+        #: classes matched on this poll's edges and the scene, its route run.
+        async with self._lock:
+            pursued = await asyncio.to_thread(
+                _pursue, self.store, now, bool(self.config.social_speech), self.config.tz)
         async with self._lock:
             spooled = await asyncio.to_thread(deliver.read_spool, self.store, now)
             due, why = await asyncio.to_thread(
@@ -1081,6 +1086,7 @@ class MindLoop:
             "lane": lane.get("lane"),
             "intents": intents,
             "intentions": opened,
+            "pursuit": pursued,
             "push": why,
         }
 
@@ -2272,6 +2278,7 @@ class MindLoop:
             expectation,
             goals,
             intentions,
+            pursuit,
             rituals,
             topics,
         )
@@ -2304,8 +2311,9 @@ class MindLoop:
         #: work on them yet, and `topics.agenda_items` is the one writer that
         #: turns a WORKED topic into an item -- so the two faculties no longer
         #: offer every live arm raw in the pass that armed it.
+        #: BRIEF 449 (5): `pursuit`, the asked-route curiosity's one item.
         writers: tuple[Any, ...] = (rituals, intentions, becoming, topics,
-                                    expectation, goals)
+                                    expectation, goals, pursuit)
         if not self.config.expectation:
             writers = tuple(w for w in writers if w is not expectation)
         if not self.config.goals:
@@ -2634,6 +2642,17 @@ def _match_openings(store: Any, now: float, offer: bool, tz: str) -> dict[str, A
     except Exception:  # noqa: BLE001 - one faculty never stops the residents' spin
         log.warning("mind: the intentions matcher failed", exc_info=True)
         return {"armed": 0, "offered": 0, "error": True}
+
+
+def _pursue(store: Any, now: float, offer: bool, tz: str) -> dict[str, Any]:
+    """BRIEF 449: `pursuit.tick`, never raising into the spin."""
+    try:
+        from mind import pursuit
+
+        return pursuit.tick(store, now=now, offer=offer, tz=tz)
+    except Exception:  # noqa: BLE001 - one faculty never stops the residents' spin
+        log.warning("mind: the pursuit faculty failed", exc_info=True)
+        return {"opportunities": 0, "error": True}
 
 
 def _push_due(store: Any, now: float, spooled: dict, session_id: str) -> tuple[bool, str]:
