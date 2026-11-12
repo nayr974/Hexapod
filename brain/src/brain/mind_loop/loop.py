@@ -2288,6 +2288,7 @@ class MindLoop:
         from mind import (
             agenda,
             becoming,
+            correspond,
             expectation,
             goals,
             intentions,
@@ -2325,8 +2326,11 @@ class MindLoop:
         #: turns a WORKED topic into an item -- so the two faculties no longer
         #: offer every live arm raw in the pass that armed it.
         #: BRIEF 449 (5): `pursuit`, the asked-route curiosity's one item.
+        #: BRIEF 456: `correspond` IS THE EIGHTH. The nightly pass mints the
+        #: night's note; this writer re-offers it so its shelf ends at 12:00
+        #: local of the day he returns, and offers nothing once that passed.
         writers: tuple[Any, ...] = (rituals, intentions, becoming, topics,
-                                    expectation, goals, pursuit)
+                                    expectation, goals, pursuit, correspond)
         if not self.config.expectation:
             writers = tuple(w for w in writers if w is not expectation)
         if not self.config.goals:

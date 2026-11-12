@@ -1138,8 +1138,10 @@ SELF_LINES: tuple[tuple[str, str], ...] = (
 #: (`self_block._goal`); the hint's other rows are already in the read set.
 #: BRIEF 450: `mind.interests`, whose precomputed `line` is the Self block's
 #: `Interests:` line (`self_block._interests`).
+#: BRIEF 456: `mind.correspond`, the night's note, which the `Overnight:`
+#: line reads (`self_block._overnight`); a literal for `mind.people`'s reason.
 SELF_EXTRA_KEYS: tuple[str, ...] = ("mind.people", "room_now", REACH_OUT_STATE_KEY,
-                                    "mind.interests")
+                                    "mind.interests", "mind.correspond")
 
 
 def render_self(state: Mapping[str, Any], *, now: float,

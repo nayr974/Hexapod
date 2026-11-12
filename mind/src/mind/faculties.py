@@ -62,6 +62,8 @@ ENGINE_MODULES = (
     "episodic",
     "people",
     "intentions",
+    # BRIEF 456: the nightly note, ORDER 70 -- the slot that had no module.
+    "correspond",
     "curiosity",
     "predict",
     "loom",

@@ -435,9 +435,10 @@ def test_THE_WRITER_IS_IN_THE_LOOPS_TUPLE_AT_ITS_OWN_POSITION():
     names = [e.id for e in literals[0].elts if isinstance(e, ast.Name)]
     #: BRIEF 369: `topics` REPLACED `loom` AND `reverie` (decision 142: an arm
     #: is a topic with no work on it, and only a worked topic is raised).
-    #: BRIEF 449: `pursuit` (the asked-route curiosity's item) joins last.
+    #: BRIEF 449: `pursuit` (the asked-route curiosity's item) joins.
+    #: BRIEF 456: `correspond`, the night's note, is the eighth.
     assert names == ["rituals", "intentions", "becoming", "topics",
-                     "expectation", "goals", "pursuit"], names
+                     "expectation", "goals", "pursuit", "correspond"], names
     #: THE COUNT, SEPARATELY: the list above would read a writer replaced as a
     #: writer renamed, and this says how many there are.
     assert len(names) == 7, names
