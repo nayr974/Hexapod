@@ -1682,7 +1682,12 @@ wordless_candidates/mood_emotion in moment.py (~4980) offered in _initiate, rung
 state rest.cause; declines in state.social.declines. FINDING: with BRAIN_SOCIAL_ANSWER=1 the Answerer
 glances at a pause directly, so the gate's glance is skipped as answered and only the emotion goes through
 the gate. 144 tool calls.
-Next: 466's forty thoughts, then 462 B after the nightly.
+466 DONE (2026-11-12 22:15Z): cbdaef49 on origin 20:39:33Z (13229 passed), published 20:39:51Z. His hour from
+21:43:16Z (read at 22:13Z): 49 thoughts: nothing 40, notice 7, feel 1, wonder 1, connect 0; 7 filed
+duplicate. Passes per 10 min 16, 9, 10, 14. READ: the judging is right ("he repeats the meeting story
+without answering my question" 6; "I know the shape of his week but not his work" wonder 5); the pass
+rate did not fall (the bar lowers strength, not passes); a phantom stranger was thought of. -> brief 468.
+Next: 468, then 462 B after the nightly (~08:45Z).
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -2099,7 +2104,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 466 (the subconscious gets used to things; its forty thoughts) -> 462 (the first day of the new behaviour, read; parts A and B) -> then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 468 (a sight already seen starts no pass) -> 462 (the first day of the new behaviour, read; parts A and B) -> then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2120,10 +2125,9 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-1. 466 (its forty thoughts next; 460's forty thoughts; inner life + prompt): the subconscious gets used to things, and
-   thinks more than captions: habituation per event kind (no clock), a food-name change is no change, stable
-   want ids and `meets` for wants only, strangers only with no named person, the prompt asks what a change is
-   to the robot.
+1. 468 (466's present hour; inner life): a sight already seen starts no pass: the input is checked against
+   this visit's descriptions before the call, the per-kind bar gates the pass, an unnamed face beside a named
+   person is not told to the model.
 2. 462 (part A READ, fde23934 on w462, lands after 464; part B after the first nightly; a measurement; read-only): the first day of the new behaviour, read: part A after his first present
    hour with five turns (openings, gate decisions, wordless acts, attention, pursuit, thoughts, unprompted
    lines, naps and wakes), part B after the first nightly (interests, goals, the night note); each landing
