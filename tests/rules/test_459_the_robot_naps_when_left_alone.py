@@ -195,13 +195,15 @@ def test_door_the_OCCASION_DRAIN(store):
     si.scene_row(store)
     si.an_agenda_intention(store)
     task.tick()
-    assert task.declined[social_rows.DECLINE_ASLEEP] == 1
+    #: 453: quiet short of full sleep is declined under its own name.
+    assert task.declined[social_rows.DECLINE_QUIET] == 1
 
     now2 = [1000.0]
     _m, _g, task2 = si.build(store, now=now2, answerer=si._Answerer(),
                              rest=AWAKE_ENOUGH)
     task2.tick()
     assert task2.declined.get(social_rows.DECLINE_ASLEEP, 0) == 0
+    assert task2.declined.get(social_rows.DECLINE_QUIET, 0) == 0
 
 
 @pytest.mark.asyncio

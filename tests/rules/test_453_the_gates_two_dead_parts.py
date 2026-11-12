@@ -324,3 +324,68 @@ def test_each_instead_line_names_exactly_its_rungs_parts():
         for part, words in _PART_WORDS.items():
             named = any(w in text.lower() for w in words)
             assert named == (part in parts), (rung, text, part, parts)
+
+
+# ------------------------------------------------ 459's quiet, counted under its own name
+
+#: Between the first heavy blink and full sleep: `quiet` and not `asleep`.
+_DOZING = 0.6
+
+
+def _declined(store) -> list[dict]:
+    return [r["json"] for r in store.query("ledger", where={"source": rows.SOURCE},
+                                           order="id")
+            if (r.get("json") or {}).get("event") == rows.INITIATE
+            and r["json"].get("kind") == rows.INITIATE_KIND_DECLINED]
+
+
+def _dozing_task(store, depth: float):
+    wall = seeded_wall(store)
+    clocks = _Clocks(wall)
+    moment = moment_mod.Moment(store, rest=_Rest(depth), clock=clocks.clock,
+                               wall=clocks.wall)
+    assert moment.quiet() is True
+    gate = moment_mod.Gate(store, moment, clock=clocks.clock, wall=clocks.wall)
+    task = moment_mod.MomentTask(store, moment, answerer=_Answerer(answers=False),
+                                 gate=gate, clock=clocks.clock)
+    _arm(store, wall, 1)
+    _room(store, wall)
+    return moment, task
+
+
+def test_a_quiet_occasion_is_declined_as_quiet_and_not_as_asleep(store):
+    """WHAT REDS THIS (pre-453, post-459): the drain shuts on `quiet()` and
+    the row said `asleep` across the whole band from depth 0.3 to 1.0."""
+    moment, task = _dozing_task(store, _DOZING)
+    assert moment.asleep() is False
+    task.tick()
+    (row,) = _declined(store)
+    assert row["why"] == rows.DECLINE_QUIET == "quiet"
+    assert row["refused"] == {} and row["decided"] == 0
+    assert rows.DECLINE_QUIET in rows.DECLINE_REASONS
+
+
+def test_full_sleep_is_still_declined_as_asleep(store):
+    moment, task = _dozing_task(store, 1.0)
+    assert moment.asleep() is True
+    task.tick()
+    (row,) = _declined(store)
+    assert row["why"] == rows.DECLINE_ASLEEP
+
+
+def test_a_quiet_answerer_counts_its_decline_by_reason(store):
+    """WHAT REDS THIS (pre-453): `Answerer.answer` refused on `quiet()` and
+    counted only the bare `declined`, so no census could say why."""
+    from brain.social import bid as bid_mod
+
+    wall = seeded_wall(store)
+    moment = moment_mod.Moment(store, rest=_Rest(_DOZING), clock=lambda: wall,
+                               wall=lambda: wall)
+    ans = bid_mod.Answerer(store, moment, session_id="bench-453",
+                           clock=lambda: wall, wall=lambda: wall)
+    opening = scene_mod.opening_row(kind=rows.OPENING_ATTENTIVE, strength=0.8,
+                                    detector="attentive_hold",
+                                    window_s=rows.ATTENTIVE_HELD_S, who=WHO,
+                                    ts=iso(wall))
+    assert ans.answer(opening) is None
+    assert ans.declined_by == {rows.DECLINE_QUIET: 1}

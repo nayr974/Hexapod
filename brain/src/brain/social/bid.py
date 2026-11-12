@@ -599,6 +599,10 @@ class Answerer:
         if not answerable(kind=kind, speaking=speaking, resting=resting,
                           cooldown_left_s=left):
             self.declined += 1
+            #: BRIEF 453 x 459: a quiet refusal is counted under its own name.
+            if resting and not speaking:
+                self.declined_by[rows.DECLINE_QUIET] = (
+                    self.declined_by.get(rows.DECLINE_QUIET, 0) + 1)
             return None
         #: BRIEF 389: NO ANSWER IN THE MINUTE AFTER BOOT, with the gate's own
         #: reason (`empty_bid.BOOT_REFUSAL`). A rule, like the gate's: no row,

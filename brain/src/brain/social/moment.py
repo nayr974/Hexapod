@@ -3069,8 +3069,12 @@ class MomentTask:
         #: BRIEF 459: `quiet()` -- the drain shuts from the first heavy blink.
         asleep = (not speaking) and self._moment.quiet()
         if speaking or asleep:
+            #: BRIEF 453 x 459: full sleep is `asleep`; quiet short of it is
+            #: `quiet`, under its own name.
             self._note_decline(
-                rows.DECLINE_SPEAKING if speaking else rows.DECLINE_ASLEEP)
+                rows.DECLINE_SPEAKING if speaking
+                else (rows.DECLINE_ASLEEP if self._moment.asleep()
+                      else rows.DECLINE_QUIET))
             return []
         #: SNAPSHOT BEFORE THE DRAIN, because the drain is ONCE PER TICK and every
         #: occasion in the tick shares its candidates -- so the row's `drained` is this

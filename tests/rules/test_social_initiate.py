@@ -904,7 +904,8 @@ def test_SIXTY_SLEEPING_OCCASIONS_LEAVE_ONE_ROW_AND_THE_WAKE_CARRIES_THE_COUNT(s
     #: The first row of an episode reports no run before it.
     assert declined[0]["declined_since_last"] is None
     #: The live counters agree with the rows.
-    assert task.declined == {rows.DECLINE_ASLEEP: 60, rows.DECLINE_SPEAKING: 0}
+    assert task.declined == {rows.DECLINE_ASLEEP: 60, rows.DECLINE_SPEAKING: 0,
+                             rows.DECLINE_QUIET: 0}
     assert task.declined_episodes == 1
 
     #: **AWAKE, ON THE SAME TASK, BY THE ROBOT'S OWN SCALAR.** A first draft
@@ -952,7 +953,8 @@ def test_A_SPEAKING_EPISODE_IS_THE_SAME_SHAPE_UNDER_ITS_OWN_REASON(store):
     declined = declined_rows(store)
     assert len(declined) == 1, declined
     assert declined[0]["why"] == rows.DECLINE_SPEAKING
-    assert task.declined == {rows.DECLINE_ASLEEP: 0, rows.DECLINE_SPEAKING: 12}
+    assert task.declined == {rows.DECLINE_ASLEEP: 0, rows.DECLINE_SPEAKING: 12,
+                             rows.DECLINE_QUIET: 0}
     assert task.declined_episodes == 1
 
 
@@ -986,7 +988,8 @@ def test_A_CHANGE_OF_REASON_IS_A_NEW_EPISODE_AND_CLOSES_THE_OLD_RUN(store):
     assert since[rows.DECLINE_ASLEEP] == 5, since
     assert since[rows.DECLINE_SPEAKING] == 0, since
     assert task.declined_episodes == 2
-    assert task.declined == {rows.DECLINE_ASLEEP: 5, rows.DECLINE_SPEAKING: 3}
+    assert task.declined == {rows.DECLINE_ASLEEP: 5, rows.DECLINE_SPEAKING: 3,
+                             rows.DECLINE_QUIET: 0}
 
 
 def test_AN_AWAKE_SILENT_RUN_WRITES_NO_DECLINED_ROW_AND_NO_RUN_KEY(store):
@@ -1009,7 +1012,8 @@ def test_AN_AWAKE_SILENT_RUN_WRITES_NO_DECLINED_ROW_AND_NO_RUN_KEY(store):
         assert row["why"] is None, row
         assert row["declined_since_last"] is None, row
         assert set(row) == set(rows.INITIATE_KEYS), set(row) ^ set(rows.INITIATE_KEYS)
-    assert task.declined == {rows.DECLINE_ASLEEP: 0, rows.DECLINE_SPEAKING: 0}
+    assert task.declined == {rows.DECLINE_ASLEEP: 0, rows.DECLINE_SPEAKING: 0,
+                             rows.DECLINE_QUIET: 0}
     assert task.declined_episodes == 0
 
 
@@ -1029,7 +1033,8 @@ def test_DESCRIBE_PUBLISHES_THE_COUNTERS_AND_THEY_AGREE_WITH_THE_ROWS(store):
 
     described = task.describe()
     assert described["declined"] == {rows.DECLINE_ASLEEP: 9,
-                                     rows.DECLINE_SPEAKING: 0}
+                                     rows.DECLINE_SPEAKING: 0,
+                                     rows.DECLINE_QUIET: 0}
     assert described["declined_episodes"] == len(declined_rows(store)) == 1
     #: AND THE FOURTH SILENCE IS DISTINGUISHABLE FROM THE OTHER THREE: `drained`
     #: empty with `declined` climbing is asleep-or-talking, which read

@@ -359,7 +359,11 @@ DECLINE_SPEAKING = "speaking"
 #: returns two definitions with different subjects, and a reader who takes the
 #: first is reading about offer dating while thinking about sleep. One spelling
 #: for two subjects is the two-spellings-for-one-subject fault reflected.
-DECLINE_REASONS = (DECLINE_ASLEEP, DECLINE_SPEAKING)
+#: BRIEF 453 x 459: QUIET IS ITS OWN REASON. The drain shuts on
+#: `Moment.quiet()` (depth 0.3, latched), and the row called the whole band
+#: below full sleep `asleep`; `asleep` is full sleep only now.
+DECLINE_QUIET = "quiet"
+DECLINE_REASONS = (DECLINE_ASLEEP, DECLINE_SPEAKING, DECLINE_QUIET)
 
 INITIATE_KEYS = frozenset({"event", "ts", "occasion", "opening", "who",
                            "skipped_answered", "drained", "drained_total", "decided",
@@ -1659,6 +1663,7 @@ __all__ = [
     "MOMENT_KEYS",
     "MOMENT_OPTIONAL_KEYS",
     "DECLINE_ASLEEP",
+    "DECLINE_QUIET",
     "DECLINE_REASONS",
     "DECLINE_SPEAKING",
     "GATE_REFUSALS",
