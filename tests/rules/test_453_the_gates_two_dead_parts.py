@@ -286,3 +286,41 @@ def test_the_declared_refusals_equal_what_the_gate_can_return():
                 elif isinstance(leaf, ast.Attribute):
                     found.add(getattr(empty_bid, leaf.attr))
     assert found == set(rows.GATE_REFUSALS)
+
+
+# ------------------------------------------------ (4) the INSTEAD menu is true to the rungs
+
+#: The words a menu line may use for each part a rung is composed of
+#: (`bid.compose`'s frame types). A line names a part iff the rung has it.
+_PART_WORDS = {
+    rows.ACT_GLANCE: ("glance", "look"),
+    "emotion": ("feel", "curious"),
+    "sfx": ("sound", "tick"),
+}
+
+
+def _instead_menu() -> dict[int, str]:
+    """`l4.WORDS_FRAME`'s INSTEAD menu, parsed: rung -> its line's words."""
+    import re
+
+    from brain.social import l4
+
+    seg = l4.WORDS_FRAME.split("fits better -- ", 1)[1].split(".\n", 1)[0]
+    found = re.findall(r"(?:^|, )(\d) (.*?)(?=, \d |$)", seg)
+    return {int(n): text for n, text in found}
+
+
+def test_each_instead_line_names_exactly_its_rungs_parts():
+    """WHAT REDS THIS (pre-453): line 1 offered "a glance with your antennas
+    up" (rung 1 is an emotion, no glance), line 2 "a short sound" (rung 2 is a
+    glance, an emotion and a tick), line 3 "a look" (rung 3 has no glance)."""
+    from brain.social import bid as bid_mod
+
+    menu = _instead_menu()
+    assert sorted(menu) == [rows.RUNG_GLANCE, rows.RUNG_EMOTION, rows.RUNG_COMPOSED,
+                            rows.RUNG_VALENCE]
+    for rung, text in menu.items():
+        parts, _render = bid_mod.compose(rung, valence=1.0, beeps=True)
+        for part, words in _PART_WORDS.items():
+            named = any(w in text.lower() for w in words)
+            assert named == (part in parts), (rung, text, part, parts)

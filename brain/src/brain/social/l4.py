@@ -439,14 +439,20 @@ async def interpret(engine: Any, store: Any, *, enabled: bool,
 #: proposer prompt's own token (`deliver.py:158,175,196,203`, `deliver.SENTINELS`)
 #: reused rather than respelled -- a second spelling of a decline is two things to
 #: keep in step and the reason that constant is shared.
+#: BRIEF 453 (4): THE INSTEAD MENU NAMES EACH RUNG'S OWN PARTS (`bid.compose`):
+#: 0 a glance; 1 an emotion (`RUNG1_TAG`, no glance); 2 a glance, a stronger
+#: emotion and a tick (the tick only with beeps on); 3 an emotion by valence.
+#: It read "1 a glance with your antennas up, 2 a short sound, 3 a look", true
+#: to none of 1-3. Pinned line by line in `test_453_the_gates_two_dead_parts.py`.
 WORDS_FRAME = (
     "You are about to speak first, unprompted. Two answers other than words are "
     "open to you and both are real choices, not failures:\n"
     "  * reply exactly STAY_SILENT if saying anything now would be worse than "
     "saying nothing;\n"
     "  * reply exactly INSTEAD: <n> with n 0, 1, 2 or 3 if something smaller than "
-    "a sentence fits better -- 0 a glance, 1 a glance with your antennas up, 2 a "
-    "short sound, 3 a look that shows what you feel.\n"
+    "a sentence fits better -- 0 a glance, 1 a small curious lift of your "
+    "antennas, 2 a glance with a stronger feeling and a short tick, 3 a show of "
+    "what you feel.\n"
     "Otherwise say the one thing you have been meaning to say, in a sentence or "
     "two, and nothing else."
 )
