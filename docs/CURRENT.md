@@ -1345,6 +1345,17 @@ mic question answered turn 21766, open 5 h later). Candidates, not briefed: the 
 fixtures seen since 09-12 "appeared where there was none"; the Atlas Sound goal was answered 11-04 and
 still reads "no progress"; the 6.3 audit row. The alignment read goes to Ryan in this session.
 Next: 439, 440, then 418 again once the ring holds a day of clips.
+LANDED (2026-11-12 00:07Z) 439 (55b27787) and 440 (600878b4), both on origin 00:02:10Z 11-12, 12801 passed; published
+00:02:29Z, 0 WARNING / 0 ERROR, warm 20800/20817, engine verified. 439: decay reads staleness before
+stamping, from last_touched_ts, else first_seen, else created_at (curiosity.py:699/764); note_curiosity
+stamps last_touched_ts (route_effects.py:389); 5 tests failed first; test_369's Atlas join split
+moved 12/3 -> 8/3/2/1/1 (ties go to the newer row; total 15); the first live curiosity.decay row's
+archived count is gx10-2's to read. 440: an agenda raise followed by his turn within 60 s resolves
+via asked, source turn:N (agenda.py:1696); the inner-life RESOLVE takes "turn <id>" and refuses
+anything else (inner_life.py:2304, 2233); 7 tests failed first. FINDING: his mic answer had no raise
+before it, so only the inner-life path can close it; the join covers questions, not loom or reverie
+arms (those decay on the reflective budget). 438's finding 5 -> brief 441.
+Next: 441, then 418 again once the ring holds a day of clips (~16:53Z).
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1761,7 +1772,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 439 (an untouched ephemeral question ages out; BUILDING) -> 440 (a question he answers closes) -> 418 again (the R2T2 screen on a day of real clips, once the ring holds them) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 441 (a goal hears his answer; BUILDING) -> 418 again (the R2T2 screen on a day of real clips, once the ring holds them, ~16:53Z 11-12) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1782,13 +1793,10 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-1. 439 (BUILDING; small, mind): an untouched ephemeral question ages out (438's finding 1: the decay
-   pass stamps last_decay_ts before reading staleness, so a row nobody touched is never 3 h stale; the
-   inner-life writer never stamps last_touched_ts; 10 of 10 live ephemeral rows sit at salience ~0).
-2. 440, after 439 (small, mind + inner life): a question he answers closes (438's finding 2: he answered
-   the mic question at 16:56Z, turn 21766; three rows still open 5 h later; "asked Ryan" has closed 2
-   of 565 ever, both by the nightly digest).
-3. 418 again, once the ring holds a day of clips (24 at 18:39Z 11-11): the R2T2 screen on a day of real clips from 428's ring (0 files at
+1. 441 (BUILDING; small, mind + social): a goal hears his answer (438's finding 5: Atlas Sound raised
+   twice, answered turn 14476, the nightly note still says "no progress made on messaging Ryan"; the
+   raise and his reply go on the goal's log through 440's join, and the pass reads them).
+2. 418 again, once the ring holds a day of clips (24 at 18:39Z 11-11): the R2T2 screen on a day of real clips from 428's ring (0 files at
    23:42Z 11-10; it runs once the ring holds a day of his turns, read from /health.gateway.clip_ring).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
