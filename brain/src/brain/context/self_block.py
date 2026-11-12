@@ -93,6 +93,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from mind import agenda as _agenda
+from mind import correspond as _correspond
 from mind import reach_out as _reach_out
 from mind import route as _route
 
@@ -759,6 +760,67 @@ def _last_seen(ctx: Ctx) -> str:
     return "Seen: " + text[0].upper() + text[1:] + "."
 
 
+#: BRIEF 456 (4): the night's note, `mind.correspond`'s one state row.
+CORRESPOND_KEY = _correspond.STORE_KEY
+
+
+def _overnight(ctx: Ctx) -> str:
+    """BRIEF 456 (4): `Overnight: <n> things; the note is on my agenda.`
+
+    Rendered on HIS FIRST VISIT after the note was written -- he is on a fresh
+    room row, his current visit began after the note's `until`, and the
+    sighting before that visit did not -- and only while the note's item is
+    still on the agenda, inside its shelf and not raised since the note was
+    made. Raised or expired, the line is gone. Every input is a row
+    `LiveBlockSource` already read: the note, the agenda and the people record.
+    """
+    note = ctx.row(CORRESPOND_KEY)
+    agenda = ctx.row(AGENDA_KEY)
+    if note is None or agenda is None:
+        return ""
+    try:
+        things = int(note.get("things") or 0)
+    except (TypeError, ValueError):
+        return ""
+    ident = _text(note.get("item"))
+    until = as_epoch(note.get("until"))
+    if things <= 0 or not ident or not until:
+        return ""
+    row = next((r for r in agenda.get("items") or ()
+                if isinstance(r, Mapping) and r.get("id") == ident), None)
+    if row is None:
+        return ""
+    created = as_epoch(row.get("created_ts"))
+    try:
+        shelf = float(row.get("shelf_life_s") or 0.0)
+    except (TypeError, ValueError):
+        return ""
+    if not created or ctx.now - created >= shelf:
+        return ""
+    #: Raised: the agenda's own same-day mark, a local date, on or after the
+    #: local date of the note. ISO dates compare as strings.
+    raised = (agenda.get("raised") or {}).get(ident)
+    made = _dt.datetime.fromtimestamp(until, ZoneInfo(ctx.tz)).date().isoformat()
+    if isinstance(raised, str) and raised >= made:
+        return ""
+    people = (ctx.row(PEOPLE_KEY) or {}).get("people")
+    if not isinstance(people, Mapping):
+        return ""
+    from mind.common import slug
+
+    if _correspond.PERSON not in {slug(name) for name in _present_names(ctx)}:
+        return ""
+    record = people.get(_correspond.PERSON)
+    if not isinstance(record, Mapping):
+        return ""
+    since = as_epoch(record.get("visit_since_ts"))
+    before = as_epoch(record.get("before_visit_ts"))
+    if not since or since <= until or (before and before > until):
+        return ""
+    return (f"Overnight: {things} thing{'s' if things != 1 else ''}; "
+            "the note is on my agenda.")
+
+
 #: The order is §6's, top to bottom, and it is a priority order: the budget in
 #: `blocks.render_self` drops whole lines from the end
 #: (`docs/rules/brain-core.md` section 8's port note, D13).
@@ -790,6 +852,10 @@ LINES: tuple[LineSpec, ...] = (
     LineSpec("intent", "§6 line 13", (DURABLE_INTENT_KEY,), _intent),
     #: BRIEF 392: above the briefing, so the budget drops the news first.
     LineSpec("last_seen", "brief 392", (PEOPLE_KEY, ROOM_KEY), _last_seen),
+    #: BRIEF 456 (4): beside the Seen line, whose visit it is read from, and
+    #: above the briefing, so the budget drops the news first.
+    LineSpec("overnight", "brief 456", (CORRESPOND_KEY, AGENDA_KEY, PEOPLE_KEY,
+                                        ROOM_KEY), _overnight),
     LineSpec("briefing", "task 170 step 2", (BRIEFING_KEY,), _briefing),
 )
 

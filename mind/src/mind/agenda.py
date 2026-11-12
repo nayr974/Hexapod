@@ -216,6 +216,12 @@ SHELF_LIFE_S: dict[str, float] = {
     #: KEEPS it (`REACTION_KEPT_S`) rather than dropping it, so the record of
     #: what the robot meant to say stays on the list for the day.
     "reaction": 120.0,
+    #: BRIEF 456: A DAY, AND IT IS THE FALLBACK AND NOT THE RULE. The nightly
+    #: note's shelf ends at a CLOCK TIME -- 12:00 local of the day he returns
+    #: -- so `mind.correspond` states it on every item (`Item.shelf` prefers
+    #: the item's own) and re-derives it on each collect. This entry declares
+    #: the origin and is consulted only by an item that somehow carried none.
+    "night": DAY_S,
 }
 DEFAULT_SHELF_LIFE_S = DAY_S
 #: BRIEF 380 (3): the reaction origin, its shelf, and how long a spent one is
@@ -313,6 +319,11 @@ VALUE_BY_ORIGIN: dict[str, float] = {
     #: 4's 8.0, so a reaction can be said on its own value while it is fresh;
     #: below anything he asked for.
     "reaction": 9.0,
+    #: BRIEF 456: NINE, EQUAL TO `ritual`'S, by the brief's own placing: the
+    #: night's note "clears the gate at his first look as ritual does". It is
+    #: the robot's account of its own night, raised once, and below anything
+    #: he asked for.
+    "night": 9.0,
 }
 DEFAULT_VALUE = 4.0
 #: Design section 7: "an obligation 30" -- "value enough to clear any availability

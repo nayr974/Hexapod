@@ -1068,6 +1068,13 @@ def note_for_key(store: StoreLike, key: str, *, limit: int = NOTE_CHARS) -> str:
     whatever the caller happened to pass.
     """
     name = str(key or "")
+    #: BRIEF 456: THE NIGHT'S NOTE IS THE ONE KEY OUTSIDE THE NAMESPACE, and
+    #: it is matched whole and read by its own module -- the guard below
+    #: still refuses every other `state` key. One resolver, still.
+    from . import correspond
+
+    if name == correspond.STORE_KEY:
+        return truncate(correspond.note_text(store), int(limit))
     if not name.startswith(CURIOSITY_PREFIX):
         return ""
     row = _raw(store, name)
