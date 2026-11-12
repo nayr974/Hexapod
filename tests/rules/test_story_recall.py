@@ -185,8 +185,13 @@ async def test_A_RANGE_WITH_NO_TERM_LISTS_EXACTLY_THE_SPANS_DAYS(store):
 @aio
 async def test_A_TERM_PLUS_A_RANGE_THAT_EXCLUDES_ITS_DAY_FINDS_NOTHING(store):
     """Both together INTERSECT. A range is not a hint and a term is not a
-    bypass: the day the term matches is outside the window, so there is no
-    hit, and a tool that returned it anyway would make `since` decorative."""
+    bypass: the day the term matches is outside the window, so it is never
+    returned, and a tool that returned it anyway would make `since` decorative.
+
+    BRIEF 446 (a) CHANGES WHAT THE MISS ANSWERS, not the window: the date is
+    the lookup and the words only filter, so a term that keeps nothing inside
+    the range gives back the range's own day, with a sentence saying the words
+    matched nothing. The kettle day stays out."""
     base = today() - _dt.timedelta(days=10)
     first, _, last = seed_days(
         store,
@@ -198,7 +203,9 @@ async def test_A_TERM_PLUS_A_RANGE_THAT_EXCLUDES_ITS_DAY_FINDS_NOTHING(store):
     assert (await recall(store, query="kettle", kind="day"))["found"] == 1
     got = await recall(store, query="kettle", kind="day", since=last, until=last)
 
-    assert got["found"] == 0, got["memories"]
+    assert got["found"] == 1, got["memories"]
+    assert last in got["memories"][0] and "kettle" not in got["memories"][0]
+    assert "'kettle' matched nothing" in got["note"], got
 
 
 @aio

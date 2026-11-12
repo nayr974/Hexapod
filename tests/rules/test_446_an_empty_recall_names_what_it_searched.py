@@ -125,15 +125,119 @@ def test_a_week_before_the_first_day_note_says_when_the_notes_begin(store):
 
 
 def test_a_day_HELD_BUT_UNMATCHED_says_it_is_held_and_how_to_read_it(store):
-    """The 02:16:45Z call: kind day, since = until = a day the archive holds,
-    query "October 5 what happened" -> found 0, because the words matched no
-    summary. The note must not say the day is missing."""
+    """With NO date range the words are the whole search, so a miss says the
+    notes are held and how to read them, never that they are missing. (With a
+    range, 446 (a) gives the range's notes back instead: the tests below.)"""
     day = seed_day(store, today() - _dt.timedelta(days=3), "the hall light flickered")
-    got = recall(store, query="what happened", kind="day", since=day, until=day)
+    got = recall(store, query="what happened", kind="day")
     assert got["found"] == 0, got
     note = got["note"]
-    assert note.startswith(f"1 of your day notes is held for {day}, but none matched "
-                           "'what happened'."), note
+    assert note.startswith("1 of your day notes is held across all time, but none "
+                           "matched 'what happened'."), note
     assert "No day notes" not in note
     whole = recall(store, kind="day", since=day, until=day)
     assert whole["found"] == 1 and "hall light" in whole["memories"][0], whole
+
+
+# ------------------------------------------- 446 (a): the date is the lookup
+
+
+def seed_vivid(store: Any, day: str, summary: str) -> None:
+    """An ARCHIVED vivid day, the shape the live 2026-10-05 note has."""
+    episodic.save_archive(store, {"chapters": [], "vivid_days": [
+        {"date": day, "summary": summary, "beats": [], "salience": 0.9}]})
+
+
+def test_the_021645Z_call_RETURNS_THE_DAY_its_words_did_not_match(store):
+    """The live call, its exact arguments, on a seeded double: the archive
+    held 2026-10-05 and the words matched no summary, so it answered found 0.
+    The date is the lookup; the words only filter, and a filter that keeps
+    nothing gives the day back with a sentence saying so."""
+    args = {"query": "October 5 what happened", "kind": "day",
+            "since": "2026-10-05", "until": "2026-10-05"}
+    seed_vivid(store, args["since"], "Ryan rewired the hall light and we talked music")
+    got = recall(store, **args)
+    assert got["ok"] is True and got["found"] == 1, got
+    assert args["since"] in got["memories"][0] and "hall light" in got["memories"][0]
+    note = str(got.get("note") or "")
+    assert "'October 5 what happened'" in note and "matched nothing" in note, note
+    assert "here is" in note.lower(), note
+
+
+def test_words_that_DO_match_still_filter_the_range(store):
+    first = (today() - _dt.timedelta(days=4)).isoformat()
+    second = (today() - _dt.timedelta(days=3)).isoformat()
+    state = episodic.empty_state()
+    state["episodes"] = [
+        {"date": first, "summary": "the kettle broke", "beats": [], "salience": 0.4},
+        {"date": second, "summary": "we played chess", "beats": [], "salience": 0.4}]
+    episodic.save(store, state)
+    got = recall(store, query="chess", kind="day", since=first, until=second)
+    assert got["found"] == 1 and "chess" in got["memories"][0], got
+    assert "matched nothing" not in str(got.get("note") or "")
+
+
+# ------------------------------------------- 446 (6), decision 168
+
+
+def local_iso(day: _dt.date, hour: int, minute: int = 0) -> str:
+    """A local wall time on `day`, as the store's UTC ISO."""
+    from zoneinfo import ZoneInfo
+
+    from mind.common import DEFAULT_TZ
+    at = _dt.datetime(day.year, day.month, day.day, hour, minute, tzinfo=ZoneInfo(DEFAULT_TZ))
+    return at.astimezone(_dt.UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def seed_fact(store: Any, at: str, fact: str, slug: str) -> None:
+    store.set("state", f"fact.ryan.pref.{slug}",
+              {"json": {"who": "ryan", "fact": fact, "kind": "pref", "at": at,
+                        "first_seen": at, "last_seen": at, "times": 1}},
+              writer=memory_tool.WRITER)
+
+
+def test_a_day_with_NO_NOTE_and_one_fact_RETURNS_THE_FACT(store):
+    day = today() - _dt.timedelta(days=6)
+    seed_fact(store, local_iso(day, 15, 58), "Ryan drinks coffee, not tea.", "coffee")
+    got = recall(store, kind="day", since=day.isoformat(), until=day.isoformat())
+    assert got["found"] == 1, got
+    line = got["memories"][0]
+    assert line.startswith("fact · ") and "coffee" in line, line
+    assert "No day notes" not in str(got.get("note") or "")
+
+
+def test_the_NOTE_STAYS_FIRST_then_facts_moments_and_made(store):
+    day = today() - _dt.timedelta(days=6)
+    seed_vivid(store, day.isoformat(), "a quiet day in the workshop")
+    seed_fact(store, local_iso(day, 9), "Ryan's sister is called Ana.", "sister")
+    store.append("ledger", {"source": ToolsConfig.from_env({}).memory_ledger_source,
+                            "json": {"event": "mark_moment", "moment": "the first light test",
+                 "at": local_iso(day, 20)}}, writer=memory_tool.WRITER)
+    got = recall(store, query="workshop", kind="day", since=day.isoformat(),
+                 until=day.isoformat())
+    lines = got["memories"]
+    assert len(lines) == 3, lines
+    assert "workshop" in lines[0] and not lines[0].startswith(("fact", "moment")), lines
+    assert lines[1].startswith("fact · ") and "Ana" in lines[1], lines
+    assert lines[2].startswith("moment · ") and "light test" in lines[2], lines
+
+
+def test_a_fact_at_0330_local_BELONGS_TO_THE_PREVIOUS_robot_day(store):
+    day = today() - _dt.timedelta(days=6)
+    before = day - _dt.timedelta(days=1)
+    seed_fact(store, local_iso(day, 3, 30), "Ryan fixed the router at night.", "router")
+    on_day = recall(store, kind="day", since=day.isoformat(), until=day.isoformat())
+    assert on_day["found"] == 0, on_day
+    assert on_day["note"].startswith("No day notes"), on_day
+    prior = recall(store, kind="day", since=before.isoformat(), until=before.isoformat())
+    assert prior["found"] == 1 and "router" in prior["memories"][0], prior
+
+
+def test_the_day_answer_stays_inside_RECALL_MAX_LINES(store):
+    day = today() - _dt.timedelta(days=6)
+    seed_vivid(store, day.isoformat(), "a long day")
+    for i in range(memory_tool.RECALL_MAX_LINES + 5):
+        seed_fact(store, local_iso(day, 10, i), f"Ryan likes thing number {i}.", f"t{i}")
+    got = recall(store, kind="day", since=day.isoformat(), until=day.isoformat())
+    assert got["found"] == memory_tool.RECALL_MAX_LINES, got["found"]
+    assert "a long day" in got["memories"][0]

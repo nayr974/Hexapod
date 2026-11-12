@@ -725,6 +725,72 @@ def _recall_story_whole(store: Any, kind: str, query: str, since: str | None,
             sum(1 for lv, _ in left if lv == "week"))
 
 
+def _day_window(since: str | None, until: str | None) -> tuple[float, float]:
+    """BRIEF 446 (6): the robot-days `since`..`until` as one epoch window.
+
+    Each day is `[04:00, 04:00)` local (`mind.daynotes.note_day_bounds`, the
+    day note's own selection), so a fact stamped 03:30 belongs to the day
+    before. A missing bound is open on that side.
+    """
+    from mind.daynotes import note_day_bounds
+
+    start = note_day_bounds(since)[0] if since else float("-inf")
+    end = note_day_bounds(until)[1] if until else float("inf")
+    return start, end
+
+
+def _recall_day_stamped(store: Any, source: str, since: str | None,
+                        until: str | None, counts: dict[str, int]) -> list[str]:
+    """BRIEF 446 (6), decision 168: what was remembered IN the asked days.
+
+    "I think a search for the day should also return facts remembered on that
+    day." The facts, then the moments, then the things made whose own stamp
+    falls inside `_day_window`, each line labelled by its kind and dated by
+    the same stamp the other legs show (a fact's `at`, else its row's
+    `updated_at`; a moment's `at`; a made row's `ts`). Newest first within a
+    kind. No word filter: the date is the lookup.
+    """
+    from mind.common import epoch
+
+    start, end = _day_window(since, until)
+
+    def inside(stamp: Any) -> bool:
+        at = epoch(stamp)
+        return at is not None and start <= at < end
+
+    facts: list[tuple[str, str]] = []
+    for row in store.query("state", {"key": {"like": "fact.%"}}):
+        payload = row.get("json") if isinstance(row.get("json"), Mapping) else {}
+        text = str(payload.get("fact") or "")
+        when = str(payload.get("at") or row.get("updated_at") or "")
+        if text and inside(when):
+            facts.append((when, " · ".join(p for p in (
+                "fact", when[:16], str(payload.get("who") or ""), text) if p)))
+    moments: list[tuple[str, str]] = []
+    for row in store.query("ledger", {"source": source}, order="id desc", limit=500):
+        payload = row.get("json") if isinstance(row.get("json"), Mapping) else {}
+        text = str(payload.get("moment") or "")
+        when = str(payload.get("at") or "")
+        if payload.get("event") == "mark_moment" and text and inside(when):
+            moments.append((when, f"moment · {when[:16]} · {text}"))
+    made: list[tuple[str, str]] = []
+    for row in store.query("ledger", {"source": MADE_SOURCE}, order="id desc", limit=500):
+        payload = row.get("json") if isinstance(row.get("json"), Mapping) else {}
+        text = str(payload.get("text") or "")
+        when = str(row.get("ts") or "")
+        if payload.get("event") == MADE_EVENT and text and inside(when):
+            made.append((when, " · ".join(p for p in (
+                "made", when[:16], str(payload.get("topic") or ""),
+                f"(id {payload.get('goal_id')})" if payload.get("goal_id") else "",
+                text) if p)))
+    out: list[str] = []
+    for name, rows in (("fact", facts), ("moment", moments), ("made", made)):
+        rows.sort(key=lambda r: r[0], reverse=True)
+        counts[name] += len(rows)
+        out += [line for _, line in rows]
+    return out
+
+
 def _now() -> str:
     """The store's timestamp shape: UTC ISO 8601 with milliseconds."""
     return _dt.datetime.now(_dt.UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
@@ -762,6 +828,17 @@ def story_notes(store: Any, kind: str, since: str | None,
     return held, (min(days) if days else None)
 
 
+def _span_words(since: str | None, until: str | None) -> str:
+    """The asked span in words, as the sentences for a miss name it."""
+    if since and until:
+        return f"for {since}" if since == until else f"from {since} to {until}"
+    if since:
+        return f"since {since}"
+    if until:
+        return f"up to {until}"
+    return "across all time"
+
+
 def empty_note(*, query: str, about: str, kind: str, since: str | None,
                until: str | None, held: int = 0,
                first_day: str | None = None) -> str:
@@ -775,14 +852,7 @@ def empty_note(*, query: str, about: str, kind: str, since: str | None,
     """
     subject = " and ".join(p for p in (f"'{query}'" if query else "",
                                        f"about {about}" if about else "") if p)
-    if since and until:
-        span = f"for {since}" if since == until else f"from {since} to {until}"
-    elif since:
-        span = f"since {since}"
-    elif until:
-        span = f"up to {until}"
-    else:
-        span = "across all time"
+    span = _span_words(since, until)
     what = EMPTY_KIND_NAMES.get(kind, f"{kind} memories")
     if held:
         return (f"{held} of your {what} {'is' if held == 1 else 'are'} held {span}, "
@@ -1473,7 +1543,8 @@ def build(config: ToolsConfig) -> list[Tool]:
             story_query = ""
         whole = story_recall and (kind in STORY_KINDS or span is not None
                                   or (kind == "any" and bool(since or until)))
-        story: dict[str, Any] = {"cut_days": 0, "cut_weeks": 0, "tokens": 0}
+        story: dict[str, Any] = {"cut_days": 0, "cut_weeks": 0, "tokens": 0,
+                                 "fell_back": False, "cut_stamped": 0}
         #: 406: his turn 6k, every other 2.5k (`story_budget`).
         budget = story_budget(getattr(ctx, "turn_source", None))
 
@@ -1499,9 +1570,27 @@ def build(config: ToolsConfig) -> list[Tool]:
                 days, story["cut_days"], story["cut_weeks"] = _recall_story_whole(
                     ctx.store, kind, story_query, story_since, story_until,
                     counts, budget=budget)
+                ranged = kind in STORY_KINDS and bool(story_since or story_until)
+                #: 446 (a): THE DATE IS THE LOOKUP, THE WORDS ONLY FILTER. A
+                #: ranged day or week search whose words keep nothing gives
+                #: the range's notes back, and the answer says so (the
+                #: 2026-11-12 02:16:45Z call found 0 on a day the archive held).
+                if not days and story_query and ranged:
+                    days, story["cut_days"], story["cut_weeks"] = _recall_story_whole(
+                        ctx.store, kind, "", story_since, story_until,
+                        counts, budget=budget)
+                    story["fell_back"] = bool(days)
                 from ..context.blocks import approx_tokens
 
                 story["tokens"] = sum(approx_tokens(d) for d in days)
+                #: 446 (6), decision 168: after the note, what was remembered
+                #: in those robot-days, inside RECALL_MAX_LINES, note first.
+                if ranged:
+                    stamped = _recall_day_stamped(
+                        ctx.store, source, story_since, story_until, counts)
+                    room = max(0, RECALL_MAX_LINES - len(days))
+                    story["cut_stamped"] = max(0, len(stamped) - room)
+                    days = days + stamped[:room]
                 return lines + days, counts
             #: **STILL LAST, AND NO LONGER CROWDED OUT** (decision 125 ranked
             #: the days lowest; 403 keeps them a share): the other legs give
@@ -1533,6 +1622,10 @@ def build(config: ToolsConfig) -> list[Tool]:
                  "whole": whole, "direct": span is not None,
                  "cut": story["cut_days"] + story["cut_weeks"],
                  "story_tokens": story["tokens"],
+                 #: 446: whether the words fell back to the date, and how
+                 #: many day-stamped lines the line cap left out.
+                 "fell_back": story["fell_back"],
+                 "cut_remembered": story["cut_stamped"],
                  #: 406: the budget this call was given (6000 or 2500).
                  "budget": budget,
                  "hits": len(lines), "by_kind": counts, "at": _now()})
@@ -1549,6 +1642,14 @@ def build(config: ToolsConfig) -> list[Tool]:
                     f"{' and '.join(parts)} more not shown (over the "
                     f"{budget}-token budget); ask for them "
                     "by date or with a narrower since/until")
+            if story["cut_stamped"]:
+                extra["cut_remembered"] = story["cut_stamped"]
+            if story["fell_back"]:
+                what = EMPTY_KIND_NAMES.get(kind, kind)
+                lead = (f"'{query}' matched nothing in your {what} "
+                        f"{_span_words(story_since, story_until)}; here is what "
+                        "those days hold.")
+                extra["note"] = f"{lead} {extra['note']}" if "note" in extra else lead
         #: BRIEF 445 (6), 442's ruling: a miss NAMES what was searched, so the
         #: model cannot read an empty list as a fact about the world.
         #: 446 (5): for the days and weeks it also says whether notes are
