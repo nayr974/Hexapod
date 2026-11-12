@@ -1632,6 +1632,9 @@ AmbientGateWindow; OVERHEARD_GATES :1135 = {addressing:overheard, addressing:no_
 overheard 7498, no_who 511 of 8850 gate rows (ledger source=gateway, kind=gate). RULED: no_who (aimed at
 nobody) stays counted as room talk. 460: no thoughts since its publish (rest depth 0.60, no turns; held by
 quiet as designed); the wait is re-armed. Brief 462 written (the first-day read, parts A and B).
+HIS WORD (2026-11-12 18:28Z), decision 177: "the robot did greet me repeatedly but I forced the behavior by saying "Good morning" to it over and over. I was curious if it would break the loop on its own"
+-> the loop thoughts were true perception; no greeting fault. ASKED gx10-2 (read-only): his turns and the
+robot's replies 15:21-15:32Z, to see whether a reply broke the loop and what the thoughts reached.
 Next: 460's forty thoughts, then 462 A and B.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;

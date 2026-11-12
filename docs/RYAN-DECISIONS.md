@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 177. The morning loop was his test (his own session, 2026-11-12 18:28Z)
+
+**What.** 457's first forty thoughts (from 15:21:29Z 2026-11-12) spoke of "the eighth hello" and a loop; he was asked whether the robot had really greeted him over and over. **His words:** "the robot did greet me repeatedly but I forced the behavior by saying \"Good morning\" to it over and over. I was curious if it would break the loop on its own" **Effect.** The subconscious saw a real thing: its loop thoughts were true perception, not invention, and no greeting fault exists. What 460 fixes stands (the same thought many times, a connect per repeat). The open question is his: whether the robot breaks such a loop itself; gx10-2 asked (read-only) for the turns of those minutes.
+
 ### 176. Naps when left alone; no bids once the eyes blink off (his own session, 2026-11-12 06:17Z)
 
 **What.** By day sleep needs about 114 minutes without a reset and every run that ends with text, the unspoken inner-life passes included, resets it; the doors shut at full sleep only (decision 69's default, never ruled by him). **His words:** "I've noticed the robot rarely naps during the day anymore, and I think that it makes bids while napping when it does. I'd like it to more consistantly nap when I'm not interacting with it, and also once the eyes start blinking off, it should stop making bids." **Effect.** Brief 459: only his turns, his arrival and a greeting wake it; one `quiet` predicate from the heavy-blink depth 0.3, latched until a wake, read by every door; a stir does not reopen them; an anonymous arrival beside a named person does not wake; the day's tau 30 minutes as a working value. This is decision 69's "quiet while dozing too", now his.
