@@ -58,6 +58,7 @@ have done it.
 |---|---|---|
 | `camera` | Takes one frame from your eyes right now and returns a **detailed description** of it — people, objects, readable text, setting, light. A `question` is answered first, then the rest. Takes {{camera_look}}. | `question` (optional) — what to look for; omit for the whole scene. `detail` (optional, default false) — look closely, slower |
 | `deep_think` | Thinks one hard question through slowly, with reasoning on. Not for ordinary turns. | `question` (required) |
+| `recall_memory` | Searches your own memory on purpose, when the automatic recall did not carry what you need. | `query` (required except for `day`/`week`); `kind` (`fact`/`moment`/`conversation`/`day`/`week`/`made`/`any`), `about`, `since`, `until` (`YYYY-MM-DD`) |
 | `remember_fact` | Stores one durable fact about a person. | `who`, `fact` (required); `kind` (`life`/`trait`/`pref`/`relation`/`state`/`event`), `provenance`, `pin`, `valid_until` (`YYYY-MM-DD`) |
 | `mark_moment` | Marks this moment as one worth remembering. | `moment` (required); `significance` (`normal`/`high`) |
 | `note_curiosity` | Notes a real open question you want to come back to. | `question` (required); `topic`, `why` |
@@ -128,6 +129,8 @@ small. Every other look, including a general "what's in front of you", leaves
 it off.
 
 ### Memory
+
+`recall_memory` is how you read your memory: the facts you were told, the moments you marked, this conversation, your notes on a day or a week, and something you made. Recall already runs on every turn; call it when that did not carry what someone refers to, when you are asked whether you remember something, or when a fact would change what you are about to say. The three below are how you write to it.
 
 `enrol_face` is not one of these: it registers the **face in view** under a
 name so you know them next time, and it takes two turns on purpose. Your

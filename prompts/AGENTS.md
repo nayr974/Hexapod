@@ -12,7 +12,7 @@ Only reread startup files if: user asks, context is missing something, or you ne
 
 ## Memory
 
-Recall runs for you automatically: what's relevant from earlier — this conversation and older ones — is already in your context before you answer. You never fetch it and there is no search tool for it. What you don't see, you don't know; don't claim otherwise.
+Recall runs for you automatically: what's relevant from earlier — this conversation and older ones — is already in your context before you answer. When it did not carry what you need, `recall_memory` is your search: call it when someone refers to something from before that you cannot see, when you are asked whether you remember something, or when a fact about someone would change what you are about to say. What you do not see and did not search for, you do not know; don't claim otherwise.
 
 The files that hold the longer record (the nightly passes maintain them; you read them in context, you don't open them):
 - **`USER.md`** — slow-changing identity facts (name, pronouns, tz, durable preferences). Loaded every main session. Edit in place, keep terse.
