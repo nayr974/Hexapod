@@ -1404,6 +1404,9 @@ RULING -> 446 (7): a dated day/week search whose words match nothing returns the
 a line saying so; the date is the lookup, the words a filter. 446 prompts 92836550 and step 5 14be3b25
 built; (6) and (7) to add before the landing.
 Next: 443, 446, 444, 445, then 418 again.
+HIS QUESTION (2026-11-12 02:34Z): "do we need to better instruct it on how to do a day search" -> yes, one sentence on the
+query parameter (date alone for a day or week, words only to narrow) -> 446 (8).
+Next: 443, 446, 444, 445, then 418 again.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
