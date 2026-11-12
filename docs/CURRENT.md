@@ -1654,7 +1654,15 @@ gone (1 connect, was 15; 7 filed duplicate, 2 stranger; bad_json 0). Now a capti
 minutes on his lunch, started by the food's label changing; 17 nothing; no feel, wonder or mull. 13 of
 457's 15 connects cited a TURN id as meets; want ids are positional per pass. -> brief 466 after 465.
 462 part A is running.
-Next: 464, 465, 466, then 462 A and B.
+462 PART A (2026-11-12 19:53Z; fde23934 on w462): the hour from 18:34:30Z: asleep 57m46s (to 19:32:16Z), the mic muted
+from the console 17:52:04-19:32:06Z, woken by name 19:32:21Z (social.addressing 5923670). FIRED: 459
+(body.rest 5923558), 453 (initiate 5923687 refused no_drive:20, with welcome draws), 449 (opportunity
+5923715, object arm), 455 (pause_after_speech only, 5923769). HELD BY QUIET: 452, 454 (budget 2/3), 457,
+458, 460. NEVER HAD ITS OCCASION: 445, 447, 448, 461, 463 (noticed null on all 6 turn_requests); 450, 451,
+456 wait on the nightly. BREAKS: a pause can never act (bid.py:139-140 returns None; no glance or emotion
+in the queue); after the wake 2 of 3 subconscious calls cancelled and 1 cut at 60 tokens; rest beats all
+labelled "(boot)", a restart loses the asleep declines. -> brief 467 after 466.
+Next: 464, 465, 466, 467, then 462 B.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -2071,7 +2079,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 464 (the subconscious hears what the robot said) -> 465 (an inner-life pass thinks, it does not answer) -> 466 (the subconscious gets used to things) -> 462 (the first day of the new behaviour, read; parts A and B) -> then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 464 (the subconscious hears what the robot said) -> 465 (an inner-life pass thinks, it does not answer) -> 466 (the subconscious gets used to things) -> 467 (three breaks from the first-day read) -> 462 (the first day of the new behaviour, read; parts A and B) -> then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2101,7 +2109,10 @@ RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In 
    thinks more than captions: habituation per event kind (no clock), a food-name change is no change, stable
    want ids and `meets` for wants only, strangers only with no named person, the prompt asks what a change is
    to the robot.
-4. 462 (part A RUNNING; a measurement; read-only): the first day of the new behaviour, read: part A after his first present
+4. 467, after 466 (462 A's breaks; social + inner life + rest): a wordless occasion has its own candidates (a
+   pause could never act), the thought is not cut at 60 tokens and a cancelled pass's change is carried, the
+   rest beat names its cause and a restart keeps the day's asleep declines.
+5. 462 (part A READ, fde23934 on w462, lands after 464; part B after the first nightly; a measurement; read-only): the first day of the new behaviour, read: part A after his first present
    hour with five turns (openings, gate decisions, wordless acts, attention, pursuit, thoughts, unprompted
    lines, naps and wakes), part B after the first nightly (interests, goals, the night note); each landing
    marked FIRED, HELD BY QUIET, NEVER HAD ITS OCCASION or BROKEN.
