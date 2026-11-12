@@ -48,6 +48,7 @@ from __future__ import annotations
 import datetime as _dt
 import logging
 import math
+import random
 import re
 import time
 from collections.abc import Callable, Mapping, Sequence
@@ -999,6 +1000,7 @@ def initiate_row(*, ts: str, occasion: str, opening: str | None, who: str | None
                  kind: str = rows.INITIATE_KIND_OCCASION,
                  why: str | None = None,
                  declined_since_last: Mapping[str, Any] | None = None,
+                 welcome: Sequence[float] | None = None,
                  ) -> dict[str, Any]:
     """`social.initiate`: one row per occasion, so a non-act leaves a trace (task 139.6).
 
@@ -1047,6 +1049,9 @@ def initiate_row(*, ts: str, occasion: str, opening: str | None, who: str | None
         "kind": str(kind),
         "why": (None if why is None else str(why)),
         "declined_since_last": _declined_since_last(declined_since_last),
+        #: BRIEF 453: the welcome each decision drew, so a census can see the
+        #: draw is a draw (with no rng every one was the prior's mean, 0.5).
+        "welcome": [round(float(w), 4) for w in (welcome or [])],
     }
 
 
@@ -1136,6 +1141,7 @@ __all__ = [
     "focus_entry",
     "focus_keys",
     "focus_row",
+    "gate_rng",
     "glance_aside_period_s",
     "his_onset",
     "his_turn_live",
@@ -3154,6 +3160,8 @@ class MomentTask:
             skipped = 0
             decided_here = 0
             refused_here: dict[str, int] = {}
+            #: BRIEF 453: every gate decision of this occasion, act or refusal.
+            seen: list[dict[str, Any]] = []
             #: **THIS TICK'S OWN COUNTS** (fixed 2026-10-05). `self.drained` is a
             #: process-lifetime counter, and the first version of this row wrote it as
             #: though it were this occasion's -- so the first arming read 17 -> 1054 ->
@@ -3167,13 +3175,20 @@ class MomentTask:
                     skipped += 1
                     continue
                 decision = self._decide(candidate, episode=episode, present=present,
-                                        opening=opening, speaking=speaking)
+                                        opening=opening, speaking=speaking, seen=seen)
                 if decision is not None:
                     decisions.append(decision)
-                    decided_here += 1
-                    why = str(decision.get("why") or "")
-                    if not decision.get("act"):
-                        refused_here[why] = refused_here.get(why, 0) + 1
+            #: **BRIEF 453: COUNTED OFF THE GATE'S OWN DECISIONS.** `_decide`
+            #: returns None for every refusal (held or dropped), so counting
+            #: what it returned gave `refused == {}` on all 4,870 live rows and
+            #: `decided` counted acts only.
+            welcomes: list[float] = []
+            for gated in seen:
+                decided_here += 1
+                welcomes.append(float(gated.get("welcome") or 0.0))
+                if not gated.get("act"):
+                    why = str(gated.get("why") or "")
+                    refused_here[why] = refused_here.get(why, 0) + 1
             #: **THE ROW FOR A NON-ACT** (139.6): written for every occasion, whether or not
             #: anything was performed, so "the gate refused" and "the gate was never asked"
             #: are different readings at last. Counts and slugs; never a want's own detail.
@@ -3193,7 +3208,8 @@ class MomentTask:
                 #: the last row of any kind -- TAKEN here, so the counts are
                 #: reported exactly once and on the first row that follows them.
                 kind=rows.INITIATE_KIND_OCCASION, why=None,
-                declined_since_last=self._take_declined_run()))
+                declined_since_last=self._take_declined_run(),
+                welcome=welcomes))
         return decisions
 
     def _agenda_rows(self) -> list[Mapping[str, Any]]:
@@ -3262,12 +3278,47 @@ class MomentTask:
             raised += 1
         return raised
 
+    def _mute_reading(self) -> tuple[bool, float | None]:
+        """BRIEF 453: `(muted, unmuted_at)` from the console's mute state.
+
+        `state.mute` is the one row `body.mute.MuteSwitch` writes (the console's
+        button and the double tap both go through it). `unmuted_at` is the
+        row's `updated_at` when it reads unmuted, moved onto THIS task's clock
+        (the gate's `now` is monotonic, the row's stamp is wall), so the gate's
+        1800 s post-unmute damper can fire; None when there is no row, the row
+        reads muted, or the stamp cannot be read. An unreadable row is not a
+        mute (the fail-open every mute reader takes). Never raises.
+        """
+        from ..body.mute import MUTE_STATE_KEY, MUTE_STATE_TABLE, muted_from_row
+
+        try:
+            row = self._store.get(MUTE_STATE_TABLE, MUTE_STATE_KEY)
+        except Exception:  # noqa: BLE001 - a reading never costs a decision
+            log.warning("moment: the mute state could not be read", exc_info=True)
+            return False, None
+        if muted_from_row(row):
+            return True, None
+        at = _epoch((row or {}).get("updated_at"))
+        if not at:
+            return False, None
+        age = max(0.0, self._moment.wall_now() - at)
+        return False, self._clock() - age
+
     def _decide(self, candidate: Any, *, episode: str, present: list[str],
-                opening: dict[str, Any] | None, speaking: bool) -> dict[str, Any] | None:
-        """One candidate through the gate; held, dropped or returned to be performed."""
+                opening: dict[str, Any] | None, speaking: bool,
+                seen: list[dict[str, Any]] | None = None) -> dict[str, Any] | None:
+        """One candidate through the gate; held, dropped or returned to be performed.
+
+        BRIEF 453: `seen`, when given, receives the gate's own decision whether
+        it acted or refused, which is what `social.initiate`'s `refused` counts.
+        """
         try:
             opening_who = (opening or {}).get("who")
+            #: BRIEF 453: THE MUTE, which this call never passed, so the gate's
+            #: post-unmute damper (`Gate._dampers`) had no production caller.
+            muted, unmuted_at = self._mute_reading()
             decision = self._gate.decide(candidate, episode=episode, present=present,
+                                         muted=muted, unmuted_at=unmuted_at,
                                          speaking=speaking,
                                          availability_penalty=self._penalty_for(candidate),
                                          opening_who=(opening_who
@@ -3276,6 +3327,8 @@ class MomentTask:
         except Exception:  # noqa: BLE001 - one bad candidate is not a dead tick
             log.warning("moment: the gate raised on a candidate", exc_info=True)
             return None
+        if seen is not None:
+            seen.append(decision)
         self.decided += 1
         if decision.get("act"):
             return dict(decision) | {
@@ -4861,6 +4914,16 @@ PRIOR_BETA = 4.0
 #: no, so a person the robot has learned to leave alone is re-tested rather than
 #: written off for ever (design 7, "epsilon-bids never zero").
 EPSILON_PER_PERSON_DAY = 0.05
+
+
+def gate_rng(seed: int | None = None) -> random.Random:
+    """BRIEF 453: THE PRODUCTION GATE'S RNG, seeded from the clock at boot.
+
+    `app.py` built the Gate with no rng, so `_welcome_for` returned the
+    prior's mean (0.5) on every decision and `_epsilon` never fired. A test
+    passes `seed` and gets the same draws every run.
+    """
+    return random.Random(time.time_ns() if seed is None else seed)
 
 #: **THE COST LADDER, design 3.6's rung table, column 5.** A rung's cost is what
 #: the drive must EXCEED to reach it, and it is the whole reason a rung

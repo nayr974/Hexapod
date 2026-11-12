@@ -3204,7 +3204,7 @@ class Brain:
             # answerer is built only when its own knob is on, and `MomentTask` takes
             # `answerer=None` happily (its `tick` skips the answer path).
             from .social.bid import Answerer
-            from .social.moment import Gate, Moment, MomentTask
+            from .social.moment import Gate, Moment, MomentTask, gate_rng
 
             #: **TASK 171: THE SCALAR, NOT THE WATCHER.** This line passed
             #: `rest=self.rest_watch` from the day it was written, and
@@ -3234,8 +3234,10 @@ class Brain:
                     booted_at=self._started_mono)
             #: BRIEF 387: the boot instant, on the gate's own (monotonic)
             #: clock, so no want-less bid goes in the minute after boot.
+            #: BRIEF 453: and an rng seeded from the clock at boot. With none,
+            #: every welcome was the prior's mean (0.5) and epsilon never fired.
             self.social_gate = Gate(self.store, self.social_moment,
-                                    booted_at=self._started_mono)
+                                    booted_at=self._started_mono, rng=gate_rng())
             self.social_moment_task = MomentTask(
                 self.store, self.social_moment, answerer=self.social_answerer,
                 gate=self.social_gate,
