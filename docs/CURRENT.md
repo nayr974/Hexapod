@@ -1635,7 +1635,12 @@ quiet as designed); the wait is re-armed. Brief 462 written (the first-day read,
 HIS WORD (2026-11-12 18:28Z), decision 177: "the robot did greet me repeatedly but I forced the behavior by saying "Good morning" to it over and over. I was curious if it would break the loop on its own"
 -> the loop thoughts were true perception; no greeting fault. ASKED gx10-2 (read-only): his turns and the
 robot's replies 15:21-15:32Z, to see whether a reply broke the loop and what the thoughts reached.
-Next: 460's forty thoughts, then 462 A and B.
+THE LOOP EXCHANGE (2026-11-12 18:31Z; gx10-2's read of session reachy 15:21-15:32Z): eleven "Morning." replies; the
+robot did not break the loop (it ended when he asked for the briefing). The subconscious saw it at 15:22:23
+(feel 3), :37 (4), :42 (3); none surfaced (the tail line needs 5); first line 15:23:19. Later one mug thought
+rode eight replies while the loop ran again. AGENTS.md says nothing of the line; the line is not logged per
+turn. -> brief 463, ahead of 460's thoughts.
+Next: 463, 460's forty thoughts, then 462 A and B.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -2052,7 +2057,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 460's forty thoughts -> 462 (the first day of the new behaviour, read; parts A and B) -> then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 463 (what the subconscious notices reaches the reply) -> 460's forty thoughts -> 462 (the first day of the new behaviour, read; parts A and B) -> then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2073,8 +2078,11 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-1. 460's DONE: the forty thoughts of his next present hour, relayed when they exist (a wait is armed).
-2. 462 (a measurement; read-only): the first day of the new behaviour, read: part A after his first present
+1. 463 (decision 177; inner life + context + prompts): what the subconscious notices reaches the reply: a fresh
+   thought of strength 3+ since the last reply surfaces, a thought rides one reply, the prompt rates a pattern
+   in the exchange 6+, AGENTS.md says what the line is, the turn row records it.
+2. 460's DONE: the forty thoughts of his next present hour, relayed when they exist (a wait is armed).
+3. 462 (a measurement; read-only): the first day of the new behaviour, read: part A after his first present
    hour with five turns (openings, gate decisions, wordless acts, attention, pursuit, thoughts, unprompted
    lines, naps and wakes), part B after the first nightly (interests, goals, the night note); each landing
    marked FIRED, HELD BY QUIET, NEVER HAD ITS OCCASION or BROKEN.
