@@ -1,0 +1,13 @@
+import sqlite3, os, json
+c = sqlite3.connect("file:"+os.path.expanduser("~/.local/share/hexapod/hexapod.db")+"?mode=ro", uri=True)
+print("now", c.execute("select strftime('%Y-%m-%dT%H:%M:%fZ','now')").fetchone()[0])
+print("== context only (after the window end 19:34:30.207Z): social.act rows")
+for i,ts,j in c.execute("select id,ts,json from ledger where json_extract(json,'$.event')='social.act' and ts>='2026-11-12T19:34:30.207Z' order by ts"):
+    d=json.loads(j); print(i,ts,"kind=",d.get("kind"),"rung=",d.get("rung"),"why=",d.get("why"),"opening=",d.get("opening"),"delivered=",d.get("delivered"),"parts=",d.get("parts"))
+print("== context: subconscious.thought after window by kind / filed")
+for r in c.execute("select json_extract(json,'$.kind'),json_extract(json,'$.filed'),count(*) from ledger where json_extract(json,'$.event')='subconscious.thought' and ts>='2026-11-12T19:34:30.207Z' group by 1,2"): print(r)
+print("== context: openings after window by kind")
+for r in c.execute("select json_extract(json,'$.kind'),count(*) from ledger where json_extract(json,'$.event')='social.opening' and ts>='2026-11-12T19:34:30.207Z' group by 1"): print(r)
+print("== window: tts_trace count, assistant turns on reachy without a preceding user turn (unprompted)")
+print(c.execute("select count(*) from ledger where json_extract(json,'$.event')='tts_trace' and ts>='2026-11-12T18:34:30.207Z' and ts<'2026-11-12T19:34:30.207Z'").fetchone())
+print(c.execute("select count(*) from turns a where a.session_id='reachy' and a.role='assistant' and a.ts>='2026-11-12T18:34:30.207Z' and a.ts<'2026-11-12T19:34:30.207Z' and (select role from turns b where b.session_id='reachy' and b.turn_seq=a.turn_seq-1)!='user'").fetchone())

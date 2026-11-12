@@ -1,0 +1,7 @@
+import sqlite3, os, sys, json
+c = sqlite3.connect("file:"+os.path.expanduser("~/.local/share/hexapod/hexapod.db")+"?mode=ro", uri=True)
+print("now", c.execute("select strftime('%Y-%m-%dT%H:%M:%fZ','now')").fetchone()[0])
+for lo, hi, label in [("2026-11-12T18:34:30.207Z","2026-11-12T19:34:30.207Z","window"),("2026-11-12T00:00:00Z","2026-11-12T18:34:30.207Z","day_before_window")]:
+    print("==", label, lo, hi)
+    for r in c.execute("select json_extract(json,'$.event') e, writer, count(*), min(ts), max(ts) from ledger where ts>=? and ts<? group by e, writer order by e", (lo,hi)):
+        print("|".join(map(str,r)))

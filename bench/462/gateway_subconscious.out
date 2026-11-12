@@ -1,0 +1,15 @@
+now 2026-11-12T19:49:53.920Z
+== model_gateway rows mentioning subconscious, 19:20Z-19:36Z
+5923785 2026-11-12T19:32:34.886Z "{\"ts\": \"2026-11-12T19:32:34.886+00:00\", \"method\": \"complete_json\", \"tier\": \"b\", \"priority\": 1, \"prefix_id\": null, \"deadline_s\": 2.847856203094125, \"ttft_ms\": null, \"total_ms\": 872.22, \"prompt_tokens\": null, \"cached_tokens\": null, \"completion_tokens\": null, \"reasoning_tokens\": null, \"finish_reason\": null, \"request_id\": null, \"system_sha\": \"bef5750a33b0df50\", \
+5923843 2026-11-12T19:32:41.490Z "{\"ts\": \"2026-11-12T19:32:41.490+00:00\", \"method\": \"complete_json\", \"tier\": \"b\", \"priority\": 1, \"prefix_id\": null, \"deadline_s\": 2.901980143971741, \"ttft_ms\": null, \"total_ms\": 1211.954, \"prompt_tokens\": null, \"cached_tokens\": null, \"completion_tokens\": null, \"reasoning_tokens\": null, \"finish_reason\": null, \"request_id\": null, \"system_sha\": \"bef5750a33b0df50\",
+5923944 2026-11-12T19:32:54.673Z "{\"ts\": \"2026-11-12T19:32:54.673+00:00\", \"method\": \"complete_json\", \"tier\": \"b\", \"priority\": 1, \"prefix_id\": null, \"deadline_s\": 2.8507895190268755, \"ttft_ms\": 1146.431, \"total_ms\": 1146.45, \"prompt_tokens\": 10383, \"cached_tokens\": 9648, \"completion_tokens\": 60, \"reasoning_tokens\": 0, \"finish_reason\": \"length\", \"request_id\": \"chatcmpl-9b56c0700c5e4efb\", \"syst
+5924378 2026-11-12T19:35:34.576Z "{\"ts\": \"2026-11-12T19:35:34.576+00:00\", \"method\": \"complete_json\", \"tier\": \"b\", \"priority\": 1, \"prefix_id\": null, \"deadline_s\": 2.9638681318610907, \"ttft_ms\": 1069.322, \"total_ms\": 1069.355, \"prompt_tokens\": 10350, \"cached_tokens\": 9648, \"completion_tokens\": 53, \"reasoning_tokens\": 0, \"finish_reason\": \"stop\", \"request_id\": \"chatcmpl-af23d5c546283c6d\", \"syste
+5924462 2026-11-12T19:35:50.790Z "{\"ts\": \"2026-11-12T19:35:50.790+00:00\", \"method\": \"complete_json\", \"tier\": \"b\", \"priority\": 1, \"prefix_id\": null, \"deadline_s\": 2.965526834130287, \"ttft_ms\": 1106.295, \"total_ms\": 1106.308, \"prompt_tokens\": 10453, \"cached_tokens\": 9648, \"completion_tokens\": 54, \"reasoning_tokens\": 0, \"finish_reason\": \"stop\", \"request_id\": \"chatcmpl-ac974ddd727f589e\", \"system
+5924492 2026-11-12T19:35:54.956Z "{\"ts\": \"2026-11-12T19:35:54.956+00:00\", \"method\": \"complete_json\", \"tier\": \"b\", \"priority\": 1, \"prefix_id\": null, \"deadline_s\": 2.961058884859085, \"ttft_ms\": 1038.94, \"total_ms\": 1038.959, \"prompt_tokens\": 10487, \"cached_tokens\": 9648, \"completion_tokens\": 49, \"reasoning_tokens\": 0, \"finish_reason\": \"stop\", \"request_id\": \"chatcmpl-835e69fc85833838\", \"system_
+== first thought after the window, latency
+(5924379, '2026-11-12T19:35:34.591Z', 1106, 1794512133.461433)
+== last subconscious.thought before window
+(5902729, '2026-11-12T16:31:18.225Z', 'nothing')
+== model_gateway rows with consumer subconscious inside the window, before and after 19:32:21Z (the named wake)
+(None, None)
+(3,)

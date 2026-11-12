@@ -1,0 +1,234 @@
+{
+ "note": "extract of /health read 2026-11-12 ~19:40Z (after the window; counters since the 19:24:15Z restart)",
+ "subconscious": {
+  "enabled": true,
+  "last_pass_ts": 1794512489.2547092,
+  "last_error": "deadline",
+  "today": {
+   "notice": 54,
+   "feel": 9,
+   "nothing": 102,
+   "connect": 24,
+   "wonder": 3
+  },
+  "waiting": 0,
+  "bad_json": 2,
+  "attention": [
+   {
+    "target": "id:Ryan",
+    "level": 13.47
+   }
+  ]
+ },
+ "mind.goals": {
+  "enabled": true,
+  "reach_out": {
+   "budget": {
+    "day": "2026-11-12",
+    "used": 2,
+    "cap": 3
+   },
+   "hint": false,
+   "conditions": {
+    "present": true,
+    "bright": false,
+    "not_told_silent": true,
+    "not_quiet": true,
+    "budget": true
+   }
+  }
+ },
+ "mind.interests": {
+  "active": 0,
+  "faded": 0,
+  "meta": 0,
+  "top": [],
+  "last_pass": null
+ },
+ "nightly.target_date": "2026-11-11",
+ "nightly.faculties": [
+  {
+   "name": "daily_digest",
+   "state": "done"
+  },
+  {
+   "name": "opinions",
+   "state": "done"
+  },
+  {
+   "name": "becoming",
+   "state": "done"
+  },
+  {
+   "name": "mood_integrate",
+   "state": "done"
+  },
+  {
+   "name": "interests",
+   "state": "pending"
+  },
+  {
+   "name": "goals",
+   "state": "done"
+  },
+  {
+   "name": "curiosity",
+   "state": "done"
+  },
+  {
+   "name": "people",
+   "state": "done"
+  },
+  {
+   "name": "rituals",
+   "state": "done"
+  },
+  {
+   "name": "intentions",
+   "state": "done"
+  },
+  {
+   "name": "episodic",
+   "state": "done"
+  },
+  {
+   "name": "concepts",
+   "state": "done"
+  },
+  {
+   "name": "self_intentions",
+   "state": "done"
+  },
+  {
+   "name": "correspond",
+   "state": "pending"
+  },
+  {
+   "name": "predict",
+   "state": "done"
+  },
+  {
+   "name": "loom",
+   "state": "done"
+  },
+  {
+   "name": "reverie",
+   "state": "done"
+  },
+  {
+   "name": "replay",
+   "state": "done"
+  },
+  {
+   "name": "preoccupation",
+   "state": "done"
+  },
+  {
+   "name": "belief",
+   "state": "done"
+  },
+  {
+   "name": "briefing",
+   "state": "done"
+  },
+  {
+   "name": "music",
+   "state": "done"
+  },
+  {
+   "name": "receptivity",
+   "state": "done"
+  },
+  {
+   "name": "rhythm_fold",
+   "state": "done"
+  },
+  {
+   "name": "seen_activity_fold",
+   "state": "done"
+  },
+  {
+   "name": "motive_gains",
+   "state": "done"
+  },
+  {
+   "name": "eras",
+   "state": "pending"
+  },
+  {
+   "name": "reflect",
+   "state": "pending"
+  }
+ ],
+ "social.answerer": {
+  "acts": 3,
+  "delivered": 3,
+  "wantless": 0,
+  "by_cause": {
+   "answer": 2,
+   "want": 1
+  },
+  "declined": 23,
+  "outcomes": 3,
+  "declined_by": {
+   "quiet": 12
+  },
+  "boot_hold_left_s": 0.0,
+  "pending": 0,
+  "plainer": 0,
+  "awaiting": 0,
+  "speech_end_opened": 0,
+  "speech_end_withdrawn": 0,
+  "speech_end_closed": 0,
+  "speech_end_abandoned": 0,
+  "verdict_by_reply": 0,
+  "spoken_window_s": 10.0,
+  "frame_window_s": 4.0
+ },
+ "social.declined": {
+  "asleep": 505,
+  "quiet": 9,
+  "speaking": 19
+ },
+ "social.drained": {
+  "agenda": 486,
+  "attention": 230,
+  "curiosity": 8748,
+  "mull": 486,
+  "rhythm": 0
+ },
+ "social.dropped": {
+  "no_drive": 119,
+  "cost": 4,
+  "refractory": 1
+ },
+ "social.performed": 2,
+ "gates": {
+  "presence": "shadow",
+  "rest": "enforce",
+  "floor": "shadow",
+  "addressing": "enforce",
+  "addressing_counts": {
+   "bid_no_window": 1,
+   "reply_refused_no_who": 0
+  },
+  "wake_names": [
+   "Reggie",
+   "Reachy"
+  ],
+  "addressing_openers": [
+   "reggie",
+   "reachy",
+   "richie",
+   "ritchie",
+   "reachie",
+   "rachine",
+   "ricci",
+   "richia",
+   "robot"
+  ],
+  "silence_hold": true,
+  "asleep": false,
+  "asleep_refusals": {}
+ }
+}

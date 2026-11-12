@@ -1,0 +1,39 @@
+import sqlite3, os, json, collections
+c = sqlite3.connect("file:"+os.path.expanduser("~/.local/share/hexapod/hexapod.db")+"?mode=ro", uri=True)
+print("now", c.execute("select strftime('%Y-%m-%dT%H:%M:%fZ','now')").fetchone()[0])
+lo, hi = "2026-11-12T18:34:30.207Z","2026-11-12T19:34:30.207Z"
+def q(sql,*a): return c.execute(sql,a).fetchall()
+print("== openings by kind in window"); 
+for r in q("select json_extract(json,'$.kind'),count(*) from ledger where json_extract(json,'$.event')='social.opening' and ts>=? and ts<? group by 1",lo,hi): print(r)
+print("== openings by kind, window, before the wake (ts < 19:32:16.852Z) / after")
+for r in q("select json_extract(json,'$.kind'), sum(ts<'2026-11-12T19:32:16.852Z'), sum(ts>='2026-11-12T19:32:16.852Z') from ledger where json_extract(json,'$.event')='social.opening' and ts>=? and ts<? group by 1",lo,hi): print(r)
+print("== initiate rows in window by kind/why/opening kind")
+for i,ts,j in q("select id,ts,json from ledger where json_extract(json,'$.event')='social.initiate' and ts>=? and ts<? order by ts",lo,hi):
+    d=json.loads(j); op=d.get("occasion","")
+    k=None
+    if op.startswith("op"):
+        k=q("select json_extract(json,'$.kind') from ledger where id=?",int(op[2:]))[0][0]
+    print(i,ts,d["kind"],d["why"],"opening_kind=",k,"decided=",d["decided"],"refused=",d["refused"],"welcome_n=",len(d["welcome"]),"welcome_minmax=",(min(d["welcome"]),max(d["welcome"])) if d["welcome"] else None)
+print("== last initiate before window")
+print(q("select id,ts,substr(json,1,400) from ledger where json_extract(json,'$.event')='social.initiate' and ts<? order by ts desc limit 1",lo))
+print("== gaze_policy in window by policy/from/label")
+for r in q("select json_extract(json,'$.policy'),json_extract(json,'$.from'),json_extract(json,'$.label'),count(*) from ledger where json_extract(json,'$.event')='social.gaze_policy' and ts>=? and ts<? group by 1,2,3",lo,hi): print(r)
+print("== social.act / social.outcome / mind.say in window (should be 0) and since window end")
+for ev in ("social.act","social.outcome","mind.say","social.submit"):
+    print(ev, q("select count(*) from ledger where json_extract(json,'$.event')=? and ts>=? and ts<?",ev,lo,hi)[0][0], "after:", q("select count(*) from ledger where json_extract(json,'$.event')=? and ts>=?",ev,hi)[0][0])
+print("== intentions armed/closed (source memory) in window")
+print(q("select count(*) from ledger where source='memory' and json_extract(json,'$.event') in ('armed','closed') and ts>=? and ts<?",lo,hi))
+print("== tool_call rows in window"); print(q("select count(*) from ledger where json_extract(json,'$.event')='tool_call' and ts>=? and ts<?",lo,hi))
+print("== turn_request noticed in window")
+for i,ts,j in q("select id,ts,json from ledger where json_extract(json,'$.event')='turn_request' and ts>=? and ts<? order by ts",lo,hi):
+    d=json.loads(j); print(i,ts,"has_key=", "noticed" in d, "noticed=", d.get("noticed"), "trigger=",d.get("trigger"))
+print("== note_curiosity by kind in window / today")
+for r in q("select json_extract(json,'$.kind'),count(*) from ledger where json_extract(json,'$.event')='note_curiosity' and ts>=? and ts<? group by 1",lo,hi): print("win",r)
+for r in q("select json_extract(json,'$.kind'),count(*) from ledger where json_extract(json,'$.event')='note_curiosity' and ts>='2026-11-12T00:00:00Z' group by 1"): print("day",r)
+print("== object.enter labels in window, and whether each had an object.enter in the 30 days before the window")
+labs=collections.Counter(r[0] for r in q("select json_extract(json,'$.label') from ledger where json_extract(json,'$.event')='object.enter' and ts>=? and ts<?",lo,hi))
+for l,n in labs.items():
+    prior=q("select max(ts) from ledger where json_extract(json,'$.event') in ('object.enter','object.re_mint') and json_extract(json,'$.label')=? and ts<? and ts>=?",l,lo,"2026-10-13T18:34:30Z")[0][0]
+    print(l,n,"prior_seen:",prior)
+print("== person.attentive_flip etc not needed; curiosity.opportunity in window")
+for r in q("select id,ts,json_extract(json,'$.arm'),json_extract(json,'$.route'),json_extract(json,'$.label') from ledger where json_extract(json,'$.event')='curiosity.opportunity' and ts>=? and ts<?",lo,hi): print(r)

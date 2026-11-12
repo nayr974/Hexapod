@@ -1,0 +1,71 @@
+now 2026-11-12T19:45:28.018Z
+== openings by kind in window
+('arrival', 12)
+('attentive_episode', 18)
+('pause_after_speech', 5)
+== openings by kind, window, before the wake (ts < 19:32:16.852Z) / after
+('arrival', 11, 1)
+('attentive_episode', 16, 2)
+('pause_after_speech', 0, 5)
+== initiate rows in window by kind/why/opening kind
+5923217 2026-11-12T19:24:17.412Z declined asleep opening_kind= None decided= 0 refused= {} welcome_n= 0 welcome_minmax= None
+5923556 2026-11-12T19:32:16.751Z declined quiet opening_kind= None decided= 0 refused= {} welcome_n= 0 welcome_minmax= None
+5923687 2026-11-12T19:32:22.885Z occasion None opening_kind= attentive_episode decided= 20 refused= {'no_drive': 20} welcome_n= 20 welcome_minmax= (0.3274, 0.835)
+5923748 2026-11-12T19:32:30.814Z declined speaking opening_kind= None decided= 0 refused= {} welcome_n= 0 welcome_minmax= None
+5923770 2026-11-12T19:32:32.840Z occasion None opening_kind= pause_after_speech decided= 0 refused= {} welcome_n= 0 welcome_minmax= None
+5923809 2026-11-12T19:32:36.984Z declined speaking opening_kind= None decided= 0 refused= {} welcome_n= 0 welcome_minmax= None
+5923841 2026-11-12T19:32:41.239Z occasion None opening_kind= pause_after_speech decided= 0 refused= {} welcome_n= 0 welcome_minmax= None
+5923848 2026-11-12T19:32:42.394Z occasion None opening_kind= attentive_episode decided= 20 refused= {'no_drive': 20} welcome_n= 20 welcome_minmax= (0.3634, 0.8298)
+5923888 2026-11-12T19:32:46.652Z declined speaking opening_kind= None decided= 0 refused= {} welcome_n= 0 welcome_minmax= None
+5923936 2026-11-12T19:32:52.962Z occasion None opening_kind= pause_after_speech decided= 0 refused= {} welcome_n= 0 welcome_minmax= None
+5923978 2026-11-12T19:33:00.325Z declined speaking opening_kind= None decided= 0 refused= {} welcome_n= 0 welcome_minmax= None
+5923992 2026-11-12T19:33:03.148Z occasion None opening_kind= pause_after_speech decided= 0 refused= {} welcome_n= 0 welcome_minmax= None
+5924023 2026-11-12T19:33:10.015Z declined speaking opening_kind= None decided= 0 refused= {} welcome_n= 0 welcome_minmax= None
+5924036 2026-11-12T19:33:13.989Z occasion None opening_kind= pause_after_speech decided= 0 refused= {} welcome_n= 0 welcome_minmax= None
+== last initiate before window
+[(5919220, '2026-11-12T18:11:01.222Z', '{"event": "social.initiate", "ts": "2026-11-12T18:11:01.222Z", "occasion": "dc1641005", "opening": null, "who": null, "skipped_answered": 0, "drained": {}, "drained_total": {}, "decided": 0, "refused": {}, "held": 0, "rest_factor": 0.0, "kind": "declined", "why": "asleep", "declined_since_last": {"asleep": 0, "speaking": 0, "quiet": 550, "first": "2026-11-12T17:51:46.811Z", "last": "2026-11-12T18:')]
+== gaze_policy in window by policy/from/label
+('aside', 'follow', None, 1)
+('explore', 'orient', None, 18)
+('follow', 'explore', None, 1)
+('follow', 'orient', None, 10)
+('orient', 'explore', None, 18)
+('orient', 'follow', None, 11)
+== social.act / social.outcome / mind.say in window (should be 0) and since window end
+social.act 0 after: 4
+social.outcome 0 after: 4
+mind.say 0 after: 0
+social.submit 0 after: 0
+== intentions armed/closed (source memory) in window
+[(0,)]
+== tool_call rows in window
+[(0,)]
+== turn_request noticed in window
+5923675 2026-11-12T19:32:21.033Z has_key= True noticed= None trigger= None
+5923790 2026-11-12T19:32:35.600Z has_key= True noticed= None trigger= None
+5923868 2026-11-12T19:32:45.260Z has_key= True noticed= None trigger= None
+5923893 2026-11-12T19:32:47.027Z has_key= True noticed= None trigger= None
+5923961 2026-11-12T19:32:58.040Z has_key= True noticed= None trigger= None
+5924009 2026-11-12T19:33:08.314Z has_key= True noticed= None trigger= None
+== note_curiosity by kind in window / today
+win ('view.activity', 1)
+day ('loom', 5)
+day ('preoccupation', 21)
+day ('reverie', 4)
+day ('view.activity', 41)
+== object.enter labels in window, and whether each had an object.enter in the 30 days before the window
+poster 1 prior_seen: 2026-11-12T18:03:45.644Z
+glasses 11 prior_seen: 2026-11-12T18:34:22.635Z
+bottle 4 prior_seen: 2026-11-12T18:34:07.692Z
+desk 3 prior_seen: 2026-11-12T18:34:27.072Z
+lamp_head 4 prior_seen: 2026-11-12T18:31:01.655Z
+shelf 2 prior_seen: 2026-11-12T17:46:43.067Z
+keyboard 1 prior_seen: 2026-11-12T18:34:23.850Z
+microphone_stand 6 prior_seen: 2026-11-12T17:55:50.432Z
+armchair 2 prior_seen: 2026-11-12T18:34:28.127Z
+headphones 3 prior_seen: 2026-11-12T18:30:55.642Z
+screen 2 prior_seen: 2026-11-12T18:34:23.851Z
+microphone 2 prior_seen: 2026-11-12T17:02:00.158Z
+== person.attentive_flip etc not needed; curiosity.opportunity in window
+(5923715, '2026-11-12T19:32:27.050Z', 'object', 'search', 'desk')
+(5923716, '2026-11-12T19:32:27.056Z', 'object', 'search', 'glasses')

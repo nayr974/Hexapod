@@ -1,0 +1,17 @@
+import sqlite3, os, json
+c = sqlite3.connect("file:"+os.path.expanduser("~/.local/share/hexapod/hexapod.db")+"?mode=ro", uri=True)
+print("now", c.execute("select strftime('%Y-%m-%dT%H:%M:%fZ','now')").fetchone()[0])
+print("== body.rest rows with reason != 'cadence', 2026-11-12T15:00Z .. 19:45Z (id|ts|reason|w|depth|resting|quiet)")
+for i,ts,j in c.execute("select id,ts,json from ledger where json_extract(json,'$.event')='body.rest' and json_extract(json,'$.reason')!='cadence' and ts>='2026-11-12T15:00:00Z' and ts<'2026-11-12T19:45:00Z' order by ts"):
+    d=json.loads(j); print(i,ts,d["reason"],d["w"],d["depth"],d["resting"],d["quiet"])
+print("== mark_moment source=rest same span")
+for i,ts,j in c.execute("select id,ts,json from ledger where json_extract(json,'$.event')='mark_moment' and json_extract(json,'$.source')='rest' and ts>='2026-11-12T15:00:00Z' and ts<'2026-11-12T19:45:00Z' order by ts"):
+    print(i,ts,json.loads(j).get("moment"))
+print("== turn_null_run gate rest:* same span")
+for i,ts,j in c.execute("select id,ts,json from ledger where json_extract(json,'$.event')='turn_null_run' and json_extract(json,'$.gate') like 'rest%' and ts>='2026-11-12T15:00:00Z' and ts<'2026-11-12T19:45:00Z' order by ts"):
+    d=json.loads(j); print(i,ts,d.get("gate"),d.get("reason"),d.get("trigger"))
+print("== robot_action rows same span")
+for i,ts,j in c.execute("select id,ts,json from ledger where json_extract(json,'$.event')='robot_action' and ts>='2026-11-12T15:00:00Z' and ts<'2026-11-12T19:45:00Z' order by ts"):
+    d=json.loads(j); print(i,ts,d.get("action"),d.get("source"))
+print("== his turns 15:00Z..19:45Z: last before window and first after")
+print(c.execute("select id,ts,text from turns where role='user' and source in ('voice','web') and session_id='reachy' and ts<'2026-11-12T18:34:30.207Z' order by ts desc limit 1").fetchone())

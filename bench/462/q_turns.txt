@@ -1,0 +1,21 @@
+import sqlite3, os
+c = sqlite3.connect("file:"+os.path.expanduser("~/.local/share/hexapod/hexapod.db")+"?mode=ro", uri=True)
+print("now", c.execute("select strftime('%Y-%m-%dT%H:%M:%fZ','now')").fetchone()[0])
+print([r[1] for r in c.execute("pragma table_info(turns)")])
+lo, hi = "2026-11-12T18:34:30.207Z","2026-11-12T19:34:30.207Z"
+print("== his turns: role='user' source IN ('voice','web') session_id='reachy' in window")
+print(c.execute("select count(*) from turns where role='user' and source in ('voice','web') and session_id='reachy' and ts>=? and ts<?",(lo,hi)).fetchone())
+print("== all turns session_id='reachy' in window (id|ts|turn_seq|role|source|speaker|text)")
+for r in c.execute("select id,ts,turn_seq,role,source,speaker,text from turns where session_id='reachy' and ts>=? and ts<? order by ts",(lo,hi)):
+    print("|".join(map(str,r)))
+print("== turns other sessions in window, by session/role/source")
+for r in c.execute("select session_id,role,source,count(*) from turns where session_id!='reachy' and ts>=? and ts<? group by 1,2,3",(lo,hi)):
+    print(r)
+print("== subconscious.thought anywhere since 16:00Z, by writer")
+for r in c.execute("select writer,count(*),min(ts),max(ts) from ledger where json_extract(json,'$.event')='subconscious.thought' and ts>='2026-11-12T16:00:00Z' group by writer"):
+    print(r)
+print("== events containing 'subcon' since 16:30")
+for r in c.execute("select json_extract(json,'$.event'),writer,count(*) from ledger where ts>='2026-11-12T16:30:00Z' and (json like '%subconscious%') group by 1,2"):
+    print(r)
+print("== state keys like subcon/rest/attention/reach")
+print([r[1] for r in c.execute("pragma table_info(state)")])

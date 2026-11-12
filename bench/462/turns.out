@@ -1,0 +1,26 @@
+now 2026-11-12T19:38:27.513Z
+['id', 'ts', 'writer', 'session_id', 'turn_seq', 'role', 'text', 'speaker', 'speaker_epoch', 'source', 'run_id', 'speech_outcome', 'spoken_ms', 'chunks', 'source_proposal_run']
+== his turns: role='user' source IN ('voice','web') session_id='reachy' in window
+(5,)
+== all turns session_id='reachy' in window (id|ts|turn_seq|role|source|speaker|text)
+22957|2026-11-12T19:32:21.025Z|19987|user|voice|speaker_1|Robot, are you there?
+22958|2026-11-12T19:32:29.698Z|19988|assistant|None|None|[EMOTION:thinking] Yeah. You're back from the meeting.
+22959|2026-11-12T19:32:35.592Z|19989|user|voice|speaker_1|That's right.
+22960|2026-11-12T19:32:36.753Z|19990|assistant|None|None|[EMOTION:happy] Back in one piece. How'd it go?
+22961|2026-11-12T19:32:43.618Z|19991|user|voice|speaker_1|I mean it was long and boring.
+22962|2026-11-12T19:32:48.062Z|19992|assistant|None|None|[EMOTION:thinking] Long and boring. The classic demo combo.
+
+ Did you have to present, or just sit through it?
+22963|2026-11-12T19:32:57.873Z|19993|user|voice|speaker_1|I had to present in the morning, yeah.
+22964|2026-11-12T19:32:59.519Z|19994|assistant|None|None|[EMOTION:thinking] You had to present. That's the boring part doubled.
+22965|2026-11-12T19:33:08.308Z|19995|user|voice|speaker_1|Let's grab a bagel.
+22966|2026-11-12T19:33:09.534Z|19996|assistant|None|None|[EMOTION:happy] Alright. Bagel it is.
+== turns other sessions in window, by session/role/source
+== subconscious.thought anywhere since 16:00Z, by writer
+('brain.mind_loop', 60, '2026-11-12T16:00:46.675Z', '2026-11-12T19:38:21.847Z')
+== events containing 'subcon' since 16:30
+(None, 'model_gateway', 28)
+('social.opening', 'brain.mind_loop', 3)
+('subconscious.thought', 'brain.mind_loop', 23)
+== state keys like subcon/rest/attention/reach
+['id', 'key', 'ts', 'updated_at', 'writer', 'json']

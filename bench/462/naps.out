@@ -1,0 +1,61 @@
+now 2026-11-12T19:44:08.223Z
+== body.rest rows with reason != 'cadence', 2026-11-12T15:00Z .. 19:45Z (id|ts|reason|w|depth|resting|quiet)
+5883209 2026-11-12T15:17:37.019Z resting 0.0 1.0 True True
+5883339 2026-11-12T15:21:37.126Z resting 0.9979 0.0 False False
+5912624 2026-11-12T17:03:13.324Z depth 0.3366 0.07 False False
+5913098 2026-11-12T17:05:13.536Z depth 0.3149 0.18 False False
+5913370 2026-11-12T17:06:13.551Z depth 0.3046 0.23 False False
+5913653 2026-11-12T17:07:13.602Z depth 0.2946 0.28 False False
+5913823 2026-11-12T17:07:53.605Z quiet 0.2881 0.31 False True
+5914030 2026-11-12T17:09:13.769Z depth 0.2755 0.37 False True
+5914278 2026-11-12T17:11:13.898Z depth 0.2578 0.46 False True
+5914514 2026-11-12T17:13:14.038Z depth 0.2411 0.54 False True
+5914757 2026-11-12T17:15:14.166Z depth 0.2255 0.62 False True
+5915038 2026-11-12T17:17:14.289Z depth 0.211 0.7 False True
+5915287 2026-11-12T17:19:14.424Z depth 0.1974 0.76 False True
+5915566 2026-11-12T17:21:14.705Z depth 0.1846 0.83 False True
+5915849 2026-11-12T17:23:14.723Z depth 0.1727 0.89 False True
+5916361 2026-11-12T17:26:14.927Z depth 0.1562 0.97 False True
+5916664 2026-11-12T17:28:34.965Z depth 0.2894 0.3 False True
+5916918 2026-11-12T17:30:35.018Z depth 0.2708 0.4 False True
+5917062 2026-11-12T17:32:35.326Z depth 0.2533 0.48 False True
+5917097 2026-11-12T17:33:35.331Z depth 0.2449 0.53 False True
+5917185 2026-11-12T17:35:35.377Z depth 0.2291 0.6 False True
+5917295 2026-11-12T17:37:35.462Z depth 0.2144 0.68 False True
+5917359 2026-11-12T17:39:35.714Z depth 0.2005 0.75 False True
+5917457 2026-11-12T17:41:35.735Z depth 0.1876 0.81 False True
+5917558 2026-11-12T17:43:35.862Z depth 0.1755 0.87 False True
+5917698 2026-11-12T17:45:36.043Z depth 0.1641 0.93 False True
+5917818 2026-11-12T17:48:36.289Z resting 0.1485 1.0 True True
+5917907 2026-11-12T17:51:17.735Z resting 0.1358 1.0 True True
+5917998 2026-11-12T17:51:57.898Z resting 0.2818 0.34 False True
+5918138 2026-11-12T17:53:57.946Z depth 0.2636 0.43 False True
+5918249 2026-11-12T17:55:58.113Z depth 0.2466 0.52 False True
+5918371 2026-11-12T17:57:58.243Z depth 0.2307 0.6 False True
+5918467 2026-11-12T17:59:58.253Z depth 0.2158 0.67 False True
+5918634 2026-11-12T18:01:58.355Z depth 0.2019 0.74 False True
+5918744 2026-11-12T18:03:58.618Z depth 0.1888 0.81 False True
+5918857 2026-11-12T18:05:58.905Z depth 0.1766 0.87 False True
+5919021 2026-11-12T18:07:58.918Z depth 0.1652 0.92 False True
+5919155 2026-11-12T18:09:59.027Z depth 0.1546 0.98 False True
+5919216 2026-11-12T18:10:59.029Z resting 0.1495 1.0 True True
+5923210 2026-11-12T19:24:15.626Z resting 0.013 1.0 True True
+5923558 2026-11-12T19:32:16.852Z resting 0.3097 0.2 False True
+5923810 2026-11-12T19:32:36.987Z quiet 0.9999 0.0 False False
+== mark_moment source=rest same span
+5883340 2026-11-12T15:21:37.133Z came back up out of the doze (spoke)
+5917825 2026-11-12T17:48:40.653Z settled into a doze (boot)
+5917974 2026-11-12T17:51:47.905Z came back up out of the doze (boot)
+5919221 2026-11-12T18:11:01.227Z settled into a doze (boot)
+5923560 2026-11-12T19:32:17.031Z came back up out of the doze (boot)
+== turn_null_run gate rest:* same span
+5916511 2026-11-12T17:27:32.621Z rest:stir resting, no wake name (W=0.15) voice
+5917951 2026-11-12T17:51:46.440Z rest:stir resting, no wake name (W=0.13) voice
+5923543 2026-11-12T19:32:13.989Z rest:stir resting, no wake name (W=0.01) voice
+5923553 2026-11-12T19:32:16.562Z rest:stir resting, no wake name (W=0.16) voice
+== robot_action rows same span
+5883345 2026-11-12T15:21:38.140Z unmute console
+5918010 2026-11-12T17:52:04.341Z mute console
+5923528 2026-11-12T19:32:06.185Z unmute console
+== his turns 15:00Z..19:45Z: last before window and first after
+(22297, '2026-11-12T16:30:32.445Z', "Be quiet now, robot. I'm going on a meter.")

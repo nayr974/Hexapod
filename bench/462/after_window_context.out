@@ -1,0 +1,22 @@
+now 2026-11-12T19:48:06.533Z
+== context only (after the window end 19:34:30.207Z): social.act rows
+5925031 2026-11-12T19:37:18.645Z kind= emotion rung= 1 why= activity_change opening= social.opening delivered= True parts= ['emotion']
+5925073 2026-11-12T19:37:23.435Z kind= emotion rung= 0 why= attention opening= attentive_episode delivered= True parts= ['glance']
+5926035 2026-11-12T19:40:18.697Z kind= glance rung= 0 why= activity_change opening= social.opening delivered= True parts= ['glance']
+5927691 2026-11-12T19:45:19.386Z kind= emotion rung= 1 why= activity_change opening= social.opening delivered= True parts= ['emotion']
+== context: subconscious.thought after window by kind / filed
+('connect', None, 1)
+('nothing', None, 17)
+('nothing', 'duplicate', 11)
+('nothing', 'stranger', 2)
+('notice', None, 19)
+== context: openings after window by kind
+('activity_change', 3)
+('ambient_gate', 1)
+('arrival', 1)
+('attentive_episode', 3)
+('noticed', 1)
+('pause_after_speech', 1)
+== window: tts_trace count, assistant turns on reachy without a preceding user turn (unprompted)
+(5,)
+(0,)

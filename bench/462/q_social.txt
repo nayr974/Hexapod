@@ -1,0 +1,8 @@
+import sqlite3, os
+c = sqlite3.connect("file:"+os.path.expanduser("~/.local/share/hexapod/hexapod.db")+"?mode=ro", uri=True)
+print("now", c.execute("select strftime('%Y-%m-%dT%H:%M:%fZ','now')").fetchone()[0])
+lo, hi = "2026-11-12T18:34:30.207Z","2026-11-12T19:34:30.207Z"
+for ev in ["social.opening","social.initiate","social.act","social.outcome","social.submit","social.openness","social.focus","social.addressing","body.rest","body.gaze_asides","body.gaze_drop","body.gaze_hold","body.emotion","wake_delivered","person.enter","person.leave","person.reappear","curiosity.opportunity","curiosity.refused","note_curiosity","mark_moment","mind.say","brain_started","speech_cancelled","mic_ingest","robot_action","turn_dropped","turn_null_run","agenda.expired","curiosity.drop","social.l4"]:
+    rows = c.execute("select id,ts,writer,json from ledger where json_extract(json,'$.event')=? and ts>=? and ts<? order by ts",(ev,lo,hi)).fetchall()
+    print("==", ev, len(rows))
+    for r in rows: print("|".join(map(str,r)))

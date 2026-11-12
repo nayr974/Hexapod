@@ -1,0 +1,15 @@
+import sqlite3, os, json
+c = sqlite3.connect("file:"+os.path.expanduser("~/.local/share/hexapod/hexapod.db")+"?mode=ro", uri=True)
+print("now", c.execute("select strftime('%Y-%m-%dT%H:%M:%fZ','now')").fetchone()[0])
+print("== subconscious.thought since 460 publish 2026-11-12T16:34:43Z (id|ts|kind|strength|filed|meets|met-effect|thought)")
+for i,ts,j in c.execute("select id,ts,json from ledger where json_extract(json,'$.event')='subconscious.thought' and ts>='2026-11-12T16:34:43Z' order by ts"):
+    d=json.loads(j)
+    print(i,ts,d.get("kind"),d.get("strength"),"filed=",d.get("filed"),"meets=",d.get("meets"),"effect=",json.dumps(d.get("effect"))[:300],"|",d.get("thought"), "| keys:",sorted(d.keys()))
+print("== the 460 publish brain_started rows 16:00-20:00")
+for r in c.execute("select id,ts,json_extract(json,'$.commit') from ledger where json_extract(json,'$.event')='brain_started' and ts>='2026-11-12T16:00:00Z' order by ts"): print(r)
+print("== state rows")
+for k in ["proactivity.reach_out","mind.subconscious","mind.subconscious.attention","mind.subconscious.surface","mind.attention"]:
+    r=c.execute("select key,ts,updated_at,writer,substr(json,1,3000) from state where key=?",(k,)).fetchone()
+    print(k, r if r is None else "|".join(map(str,r)))
+print("== state keys like subcon/attention/reach")
+for r in c.execute("select key,ts,length(json) from state where key like '%subcon%' or key like '%attention%' or key like '%reach%' or key like '%rest%'"): print(r)
