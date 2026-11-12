@@ -1589,7 +1589,14 @@ under BRAIN_MIND_SUBCONSCIOUS=1); 0 WARNING / 0 ERROR, engine verified, warm 208
 moment.py:4958), the fifth drain source (moment.py:3580/3731), connect -> pursuit.connected
 (mind/pursuit.py:361), one look path by 449's initiate(look_at=), 459's quiet; tests 375/376 green.
 RULED (in the brief): a thing only ever gets a look, words go only to a person. 140 + 119 tool calls.
-Next: 450, 451, 456, then 418 again.
+LANDED (2026-11-12 15:21Z) 450: f349dcc5 on origin 15:17:13Z (13163 passed); published 15:17:34Z, no new env; 0 WARNING
+/ 0 ERROR, engine verified, warm 20800/20817; /health.mind.interests {active 0, top [], last_pass null},
+fills at the first nightly. Wiring: nightly faculty interests.py:664 at ORDER 44; his_turns :509 (voice/web,
+live session, robot-day); Self line self_block.py:831; READ takes its topic from the top interest
+(activities.py:1983/1862); quiet holds READ (pinned by test). WORKING VALUE (the worker's reading, accepted):
+with no model call a theme counts for a day only when at least half its content words appear in his turns
+that day; read against the first nightly's result.
+Next: 451, 456, then 418 again.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -2006,7 +2013,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 450 (the robot has interests; BUILDING) -> 451 (goals from his life) -> 456 (the night leaves a note) -> 418 again (the R2T2 screen on a day of real clips, once the ring holds them) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 451 (goals from his life; LANDING) -> 456 (the night leaves a note) -> 418 again (the R2T2 screen on a day of real clips, once the ring holds them) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2027,14 +2034,12 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-1. 450 (BUILDING from the draft; decision 170; mind): the robot has interests: deterministic mind.interests from four
-   sources, s13 decay and meta cap, relief READ reads it, one Self-block line; 6.2 prose restored.
-2. 451, after 450 (drafted; decision 170; mind): goals from his life: his turns as the first input, interests and
+1. 451 (LANDING; decision 170; mind): goals from his life: his turns as the first input, interests and
    topics as mint sources, the "## Working toward" echo broken, a step a day on an active goal.
-3. 456, after 451 (drafted; decision 170; mind + inner life): the night leaves a note: correspond fills ORDER 70, one
+2. 456, after 451 (building from the draft; decision 170; mind + inner life): the night leaves a note: correspond fills ORDER 70, one
    agenda item of origin night (value 9, shelf to noon of the return day) from the night's resolutions, steps,
    interests and ideas; an IDEA minted in an absence outlives six hours; one Self line on the first visit.
-4. 418 again, once the ring holds a day of clips (24 at 18:39Z 11-11): the R2T2 screen on a day of real clips from 428's ring (0 files at
+3. 418 again, once the ring holds a day of clips (24 at 18:39Z 11-11): the R2T2 screen on a day of real clips from 428's ring (0 files at
    23:42Z 11-10; it runs once the ring holds a day of his turns, read from /health.gateway.clip_ring).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
