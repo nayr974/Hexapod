@@ -1515,6 +1515,12 @@ CAUSE (the rest read): every FINAL run wakes it fully, the unspoken inner-life p
 (gates.py:2765, engine.py:5376); by day sleep needs ~114 min without one; asleep = full sleep only
 (gates.py:1143; decision 69's default), so ~40 min of blinking has every door open; a stir (+0.15) lands
 back in that band. -> brief 459, after 454 and ahead of 452. gx10-2 asked (read-only) for the nap record.
+NAP RECORD (2026-11-12 06:18Z; gx10-2, gx10-1 06:10Z, read-only, body.rest rows): BRAIN_GATE_REST=enforce live. Last 7 d:
+198 wakes (W >= 0.5): reachy-iv FINAL 84, person.enter 40, reachy not-voice FINAL 40, voice 34; 153 of 198
+had no voice row. Real daytime naps ~1 a day of 8-30 min; 09-29..10-06 had 1-4 naps of 100+ min; daytime
+reachy-iv FINAL runs went 0 -> 43 on 10-15 (nearest landing cb7fa936, BRAIN_MIND_INNER_LIFE=1). Acts while
+depth > 0 in 14 d: 18 of 1556 social.act rows (rung 0: 10, rung 2: 8, rung 4: 0); 43 spoken turns while
+dozing/asleep, all presence greetings (a wake trigger by design). 459's cause confirmed.
 Next: 454, 459, 452, 455, 453, 457, 449, 458, 450, 451, 456, then 418 again.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
