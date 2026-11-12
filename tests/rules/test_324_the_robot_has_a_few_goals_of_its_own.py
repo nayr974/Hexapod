@@ -201,7 +201,7 @@ def test_the_knob_is_an_ALLOWLIST_default_ON_and_reaches_health_mind():
 
     source = (loop_mod.__file__ or "")
     assert source.startswith(ROOT), (source, ROOT)
-    assert '"goals": {"enabled": self.config.goals}' in \
+    assert '"goals": {"enabled": self.config.goals,' in \
         open(source, encoding="utf-8").read()
 
 
@@ -651,8 +651,8 @@ def test_the_SELF_BLOCKS_LINE_11_carries_the_focus_title(store):
     assert "mind.goals" in dict(SELF_LINES)
     lines = self_block.compose({"mind.goals": row}, now=BASE, tz=TZ)
     assert row["goal_line"] in lines
-    #: §6's SUFFIX stays off: it is gated on `proactivity.reach_out`, which
-    #: nothing in this tree has ever written.
+    #: §6's SUFFIX stays off: since 454 it renders only under `reach_out.hint`'s
+    #: five conditions, and this read set carries no room, mood or budget row.
     assert "a good moment to share" not in " ".join(lines)
     #: AND LINE 11 SITS WHERE §6 PUTS IT -- the order is a priority order and
     #: `_cap_lines` drops from the end.

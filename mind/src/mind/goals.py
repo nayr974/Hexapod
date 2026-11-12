@@ -53,7 +53,7 @@ from dataclasses import dataclass, field
 from datetime import date as _date
 from typing import Any
 
-from . import agenda, cooling, relief
+from . import agenda, cooling, reach_out, relief
 from .common import (
     DEFAULT_TZ,
     StoreLike,
@@ -511,18 +511,19 @@ def focus_goal(state: Mapping[str, Any]) -> dict[str, Any] | None:
     return None
 
 
-def render_goal_line(state: Mapping[str, Any]) -> str:
+def render_goal_line(state: Mapping[str, Any], *, hint: bool = False) -> str:
     """Brief 324 clause 4: `Working toward: <title> (next: <step>)`.
 
     **s12's LINE HAS A THIRD CLAUSE AND IT IS LEFT OFF.** Its form is
     `"Working toward: title (next: ...) · I can act: ..."`, whose tail reads a
-    goal's `action` field -- the thing the robot could do unprompted -- and
-    `docs/rules/mind-inner-voice.md` s6 gates that half behind the reach-out
-    budget (`proactivity.json.reach_out`). **Nothing in this tree has ever
-    written that budget**, which `brain/context/self_block.py`'s own docstring
-    has said since task 77 Part B. A clause gated on a row with no writer would
-    be a line that can never appear, so the brief's two-clause form is what is
-    rendered and the deviation is recorded in the DONE.
+    goal's `action` field -- the thing the robot could do unprompted. The
+    brief's two-clause form is what is rendered.
+
+    BRIEF 454: `hint` appends §6's suffix (`reach_out.SUFFIX`, " — a good
+    moment to share/ask if it fits"). It is the caller's reading of
+    `reach_out.hint` -- the budget now has its writer -- and `save` never
+    passes it: the stored `goal_line` is bare, because the hint is a fact about
+    this instant (presence, mood, quiet) and a stored line would carry it stale.
     """
     goal = focus_goal(state)
     if goal is None:
@@ -534,7 +535,7 @@ def render_goal_line(state: Mapping[str, Any]) -> str:
     step = str(goal.get("next_step") or "").strip()
     if step:
         line += f" (next: {step})"
-    return line
+    return reach_out.suffixed(line, hint)
 
 
 # ------------------------------------------------------------- the mutators
@@ -764,10 +765,10 @@ def raised(store: StoreLike, ident: str, *, now: float | None = None,
     `progress`: a goal mentioned every day and never worked on still goes
     stale, which is the point.
 
-    `proactivity.json`'s half is NOT written: nothing in this tree has ever
-    written `proactivity.reach_out` (`brain/context/self_block.py` says so),
-    and inventing the first writer of a budget three other rules read would be
-    a knob this brief did not ask for.
+    BRIEF 454: `proactivity.reach_out`'s half IS written now -- one raise
+    spent from today's budget (`reach_out.spend`), which is what hides the
+    Self hint after the third raise of a robot-day. `perform` leaves a goal's
+    raise to this function, so it is counted once.
 
     BRIEF 441: with the words that were SAID, the raise appends a `heard` entry
     `{at, note: "raised with him: <what was said>", turn}`, `turn` the spoken
@@ -790,6 +791,7 @@ def raised(store: StoreLike, ident: str, *, now: float | None = None,
     if words:
         _append_entry(goal, _entry(float(now), RAISED_PREFIX, words, _valid_turn(turn)))
     save(store, state, now=now)
+    reach_out.spend(store, now=float(now))
     return dict(goal)
 
 
@@ -879,13 +881,9 @@ def _bright(store: StoreLike) -> bool:
     in one pass at one instant; recomputing the baseline here would be a second
     spelling of rule 9 reading a different clock.
     """
-    row = read_state(store, "mind.mood")
-    if not isinstance(row, Mapping):
-        return False
-    valence, baseline = row.get("valence"), row.get("valence_baseline")
-    if not isinstance(valence, (int, float)) or not isinstance(baseline, (int, float)):
-        return False
-    return float(valence) > float(baseline)
+    #: BRIEF 454: the comparison is `reach_out.bright`'s, the Self hint's
+    #: reading of the same row, so the offer and the hint cannot disagree.
+    return reach_out.bright(read_state(store, "mind.mood"))
 
 
 # ----------------------------------------------------- the one nightly call

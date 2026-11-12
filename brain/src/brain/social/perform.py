@@ -1141,6 +1141,15 @@ def _mark_raised(store: Any, decision: Mapping[str, Any], *, at: float,
                                  now=float(at),
                                  #: BRIEF 369 (5): a topic's raise names its topic.
                                  topic=agenda.topic_of(item))
+        #: BRIEF 454: A SPOKEN RAISE SPENDS THE REACH-OUT BUDGET, whose Self
+        #: hint is the one licence `prompts/AGENTS.md` gives to bring up a want.
+        #: Not on a take-up (`arm_check=False`: his turn, not the robot's
+        #: raise), and not for a goal: `goals.raised` spends that one, so a
+        #: goal's raise through both sites is counted once.
+        if saved and arm_check and str(decision.get("origin") or "") != GOAL_ORIGIN:
+            from mind import reach_out
+
+            reach_out.spend(store, now=float(at))
         return saved
     except Exception:  # noqa: BLE001 - the guard never costs the remark
         log.warning("perform: the raised item could not be marked", exc_info=True)

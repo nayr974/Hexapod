@@ -47,6 +47,7 @@ from zoneinfo import ZoneInfo
 
 from mind.agenda import STATE as AGENDA_STATE_KEY
 from mind.people import is_stranger_key
+from mind.reach_out import STATE as REACH_OUT_STATE_KEY
 from mind.seen_activity import is_null_mint as _is_refused_mint
 
 from mind import residents as _residents
@@ -1131,7 +1132,9 @@ SELF_LINES: tuple[tuple[str, str], ...] = (
 #: (`mind.people` is a 20 KB card file and `room_now` is the Room view's), for
 #: the `Seen:` line. `LiveBlockSource.self_block` and `views._self_rows` add
 #: them to the read set.
-SELF_EXTRA_KEYS: tuple[str, ...] = ("mind.people", "room_now")
+#: BRIEF 454: `proactivity.reach_out`, the budget the goal line's hint reads
+#: (`self_block._goal`); the hint's other rows are already in the read set.
+SELF_EXTRA_KEYS: tuple[str, ...] = ("mind.people", "room_now", REACH_OUT_STATE_KEY)
 
 
 def render_self(state: Mapping[str, Any], *, now: float,
@@ -1616,8 +1619,11 @@ ON_MY_MIND_ITEM_CHARS = 160
 #: (the same rows plus one intention) is 288. A ceiling of 150 would have
 #: dropped every question -- the part Ryan asked about -- so the ceiling is the
 #: live-shaped figure with headroom; the floor (the instruction plus one item)
-#: is 81, so it can never empty the block.
-ON_MY_MIND_BUDGET_TOKENS = 320
+#: is 81, so it can never empty the block. BRIEF 454: the instruction grew
+#: by 33 (48 -> 81 by `approx_tokens`) to say a question or a goal may be
+#: raised under the Self hint, so the ceiling grew by the same 32 and the
+#: live-shaped fixture (321 with it) keeps its items; the floor is now 114.
+ON_MY_MIND_BUDGET_TOKENS = 352
 #: The open statuses, `mind.curiosity.OPEN_STATUSES`.
 _CURIOSITY_OPEN = ("open", "pursuing")
 #: A preoccupation's arm IS the preoccupation (printed above it, once), and a
@@ -1643,10 +1649,14 @@ _STOP = frozenset(
 #: THE STANDING INSTRUCTION, WRITTEN ONCE (brief 404 (1)). Speech stays the
 #: agenda's and the social decider's; the inner voice proposes no action
 #: (decision 125's line), so an intention here is a reminder, never a cue.
+#: BRIEF 454 (3): a question or a goal here may be brought up under the Self
+#: line's hint (`mind.reach_out.SUFFIX`), once and briefly; otherwise it waits.
 ON_MY_MIND_INSTRUCTION = (
     "I hold these quietly: they come up when the conversation gives them "
-    "room, never on every turn, and an intention here reminds me what I meant "
-    "to do; it is not permission to do it now."
+    "room, never on every turn. An intention here reminds me what I meant "
+    "to do; it is not permission to do it now. A question or goal here I may "
+    "raise once, briefly, when my Self line shows \"a good moment to share/ask "
+    "if it fits\"; otherwise it waits."
 )
 
 

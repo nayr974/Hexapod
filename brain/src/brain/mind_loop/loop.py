@@ -1803,7 +1803,10 @@ class MindLoop:
             #: hand. One field, because it is one knob with four consumers (the
             #: ORDER-46 faculty, the self block's line 11, `mood.focus_goal`
             #: and this agenda writer).
-            "goals": {"enabled": self.config.goals},
+            #: BRIEF 454: and the reach-out budget with the Self hint it gates,
+            #: so the hint is read from the running child. NESTED: no
+            #: `HEALTH_WRITES` entry (`row_keys.HEALTH_MIND_GOALS_KEYS`).
+            "goals": {"enabled": self.config.goals, "reach_out": self._reach_out_health()},
             #: BRIEF 325: **THE KNOB AND THE LEARNED NUMBERS, ON THE SURFACE
             #: READ FROM THE RUNNING CHILD.** `enabled` for CLAUDE.md's evidence
             #: rule (a knob's state is read from the child, never a brief or a
@@ -1958,6 +1961,19 @@ class MindLoop:
         from .inner_life import arrival_health
 
         return arrival_health(self)
+
+    def _reach_out_health(self) -> dict[str, Any] | None:
+        """BRIEF 454: `{budget, hint, conditions}`, None when it cannot be read."""
+        from mind import reach_out
+
+        from ..room_sight import ROOM_FRESH_S
+
+        try:
+            return reach_out.health(self.store, now=self.now(), room_fresh_s=ROOM_FRESH_S,
+                                    tz=self.config.tz)
+        except Exception:  # noqa: BLE001 - a health read never costs /health
+            log.warning("mind: the reach-out budget could not be read", exc_info=True)
+            return None
 
     def _rows_sourced_health(self) -> dict[str, int]:
         from .inner_life import rows_sourced_health

@@ -276,6 +276,7 @@ __all__ = [
     "HEALTH_WRITES",
     "HEALTH_ENGINE_VERIFICATION_ADDS",
     "HEALTH_MIND_INNER_LIFE_ADDS",
+    "HEALTH_MIND_GOALS_KEYS",
     "HEALTH_CONTEXT_SEAL_KEYS",
     "HEALTH_GATEWAY_CLIP_RING_KEYS",
     "HEALTH_ENGINE_KEYS",
@@ -2531,6 +2532,13 @@ HEALTH_GATEWAY_CLIP_RING_KEYS: frozenset[str] = frozenset({
     "enabled", "dir", "max_n", "max_mb", "count", "bytes", "last_write",
     "writes", "kept_no_speech", "failures", "removed",
 })
+
+#: BRIEF 454: the keys `/health.mind.goals` carries -- 324's knob and the
+#: reach-out budget with its Self hint (`mind.reach_out.health`). Nested, so
+#: declared beside `HEALTH_WRITES` the way 426 declared
+#: `HEALTH_ENGINE_VERIFICATION_ADDS`;
+#: `tests/rules/test_454_the_prompt_lets_the_robot_bring_up_a_want.py` holds it equal.
+HEALTH_MIND_GOALS_KEYS: frozenset[str] = frozenset({"enabled", "reach_out"})
 
 HEALTH_WRITES: frozenset[str] = frozenset({
     #: TASK 252: the boot probes' re-attempt loop. Declared because

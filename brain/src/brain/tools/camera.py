@@ -460,16 +460,18 @@ PLACEHOLDER = "Let me take a look."
 #: A model told "a description" and handed six times as much text will pad its
 #: reply with the scenery; told what it is getting, it can pick the answer out.
 #: Brief 430: the duration is `look_phrase`, filled by `description_for`.
+#: BRIEF 454: the third reason, `prompts/TOOLS.md`'s and AGENTS.md's.
 DESCRIPTION_TEMPLATE = (
     "Look through the robot's eyes: take one frame from the camera now and "
     "return a detailed description of what is in it -- every person and what "
     "they are doing, the objects and where they sit, any readable text, the "
     "setting and the light. If you pass a question, it is answered first and "
-    "in full, then the rest of the scene. Two reasons to call it, and no "
+    "in full, then the rest of the scene. Three reasons to call it, and no "
     "others: (1) the person asks about what is visible -- 'look at this', "
     "'what am I holding', 'how does this look' -- or (2) your Room model "
     "block says it is blind or stale (the freshness window is 360 seconds) "
-    "and the answer depends on who or what is actually here. Do NOT call it "
+    "and the answer depends on who or what is actually here, or (3) one step "
+    "on an open question or goal of yours, at most once per turn. Do NOT call it "
     "to decorate an answer, to confirm something the Room model already "
     "says, or because a reply would sound better with a detail in it. It "
     "takes {look} and the person waits through "

@@ -54,9 +54,9 @@ written since a bench run fails that at both ends, so:
   * **9 Lately** -- task 15's `episodic.json` lately line.
   * **10 Realign** -- task 15's `reflection.json.realign` note. The <= 10-day
     age gate was already written here and goes with the line.
-  * **11 the goal line** -- task 15, plus Part C's reach-out gate. Nothing has
-    ever written `proactivity.reach_out`, which this module's own `_goal`
-    docstring already said.
+  * **11 the goal line** -- task 15, plus Part C's reach-out gate. (Back:
+    324 wrote the line, and brief 454 wrote `proactivity.reach_out`, so its
+    hint suffix renders; see `_goal`.)
   * **14 With you** -- perception's roster half (Phase 4) and task 15's
     ritual clauses.
 
@@ -93,6 +93,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from mind import agenda as _agenda
+from mind import reach_out as _reach_out
 from mind import route as _route
 
 from ..row_keys import MOOD_STATE_KEY
@@ -565,11 +566,15 @@ def _goal(ctx: Ctx) -> str:
       path from the focus goal (s12's Focus rule, "explicit id, else the most
       recently progressed active goal"). It is a real writer, it is rewritten by
       every pass and by every live progress, and it carries no fixture;
-    * §6's SUFFIX (" — a good moment to share if it fits") is still withheld,
-      because it is gated on the reach-out budget and **nothing writes
-      `proactivity.reach_out` to this day**. A suffix gated on a row with no
-      writer could never appear, and printing it unconditionally would be the
-      gate's words without the gate.
+    * §6's SUFFIX (" — a good moment to share/ask if it fits") was withheld
+      until BRIEF 454, because it was gated on a reach-out budget nothing wrote,
+      and `prompts/AGENTS.md`'s one licence to raise a want was this suffix.
+      `mind.reach_out` is the budget's writer now, and the suffix renders when
+      and only when `reach_out.hint` holds on this turn's rows: a known person
+      present on a fresh room row, a bright mood, no live told-silent damper,
+      not the quiet hours, and `used < cap` today. While it holds, the line is
+      rendered even when the sealed prelude carries it (404's one owner yields
+      to the hint: the hint has to sit on a Self line to be read at all).
 
     NO FRESHNESS WINDOW, which is §6's own reading for this line (it gives one
     only to lines 4, 5, 6 and 10). A goal is a standing thing: the row is
@@ -588,10 +593,13 @@ def _goal(ctx: Ctx) -> str:
     #: the turn would show it twice, so the Self block drops its copy. A goal
     #: that moved since the seal is not in the prelude, and this line carries
     #: it until the next re-seal does.
-    carried = ctx.raw(PRELUDE_TEXT_KEY)
-    if line and isinstance(carried, str) and " ".join(carried.split()).find(line) >= 0:
+    if not line:
         return ""
-    return line
+    hint = _reach_out.hint(ctx.state, now=ctx.now, room_fresh_s=ROOM_FRESH_S, tz=ctx.tz)
+    carried = ctx.raw(PRELUDE_TEXT_KEY)
+    if not hint and isinstance(carried, str) and " ".join(carried.split()).find(line) >= 0:
+        return ""
+    return _reach_out.suffixed(line, hint)
 
 
 def _intent(ctx: Ctx) -> str:
@@ -777,7 +785,8 @@ LINES: tuple[LineSpec, ...] = (
     #: drops from the end), so putting it here rather than appending it says
     #: that what the robot is working toward outranks a commitment it is
     #: tracking for someone else -- which is §6's ordering, not a new one.
-    LineSpec("goal", "§6 line 11", (GOALS_KEY,), _goal),
+    LineSpec("goal", "§6 line 11", (GOALS_KEY, MOOD_KEY, "mind.route", ROOM_KEY,
+                                    _reach_out.STATE), _goal),
     LineSpec("intent", "§6 line 13", (DURABLE_INTENT_KEY,), _intent),
     #: BRIEF 392: above the briefing, so the budget drops the news first.
     LineSpec("last_seen", "brief 392", (PEOPLE_KEY, ROOM_KEY), _last_seen),
