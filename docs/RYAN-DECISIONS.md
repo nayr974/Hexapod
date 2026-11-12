@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 178. The inner life answers like a turn (his own session, 2026-11-12 19:46Z)
+
+**What.** His report, with one pass pasted from the console: asked to read the briefing and add a DETAIL to a held question, the pass at 15:54:40Z wrote `[EMOTION:happy] [LOOK:ryan] Hey Ryan.` **His words:** "the robot frequently answers the inner life like it is replying to a turn, rather than actually thinking over the prompt" **Effect.** Brief 465: an inner-life pass gets its own tail (no line written for the speaking self), its frame last, its text tagged as private; a pass that spoke instead of thinking is marked and kept out of the next pass's history.
+
 ### 177. The morning loop was his test (his own session, 2026-11-12 18:28Z)
 
 **What.** 457's first forty thoughts (from 15:21:29Z 2026-11-12) spoke of "the eighth hello" and a loop; he was asked whether the robot had really greeted him over and over. **His words:** "the robot did greet me repeatedly but I forced the behavior by saying \"Good morning\" to it over and over. I was curious if it would break the loop on its own" **Effect.** The subconscious saw a real thing: its loop thoughts were true perception, not invention, and no greeting fault exists. What 460 fixes stands (the same thought many times, a connect per repeat). The open question is his: whether the robot breaks such a loop itself; gx10-2 asked (read-only) for the turns of those minutes.
