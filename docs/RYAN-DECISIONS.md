@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 176. Naps when left alone; no bids once the eyes blink off (his own session, 2026-11-12 06:17Z)
+
+**What.** By day sleep needs about 114 minutes without a reset and every run that ends with text, the unspoken inner-life passes included, resets it; the doors shut at full sleep only (decision 69's default, never ruled by him). **His words:** "I've noticed the robot rarely naps during the day anymore, and I think that it makes bids while napping when it does. I'd like it to more consistantly nap when I'm not interacting with it, and also once the eyes start blinking off, it should stop making bids." **Effect.** Brief 459: only his turns, his arrival and a greeting wake it; one `quiet` predicate from the heavy-blink depth 0.3, latched until a wake, read by every door; a stir does not reopen them; an anonymous arrival beside a named person does not wake; the day's tau 30 minutes as a working value. This is decision 69's "quiet while dozing too", now his.
+
 ### 175. The subconscious design's four choices (his own session, 2026-11-12 05:51Z)
 
 **What.** Section 11 of `docs/architecture/subconscious-design.md`: (1) may a thought make the robot speak outside a conversation, through the gate; (2) overheard speech: think only, or may it connect later; (3) the camera frame on every visual event; (4) the small decision model left out of the first version. **His words:** "1. Yes. 2. Let's go with think only. 3. Yes. 4. Your design, your choice. If it doesn't fit it doesn't fit." **Effect.** (1) yes; (2) think only; (3) yes; (4) left out, the planner's call. Briefs 457 (the subconscious notices) and 458 (attention reaches the gate).
