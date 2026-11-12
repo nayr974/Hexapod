@@ -1,0 +1,206 @@
+[
+  {
+    "id": "coffee_after_mention",
+    "changed": "EVENTS\n- Ryan picks up the coffee mug and drinks (strong, 3s ago)\nROOM\nScene: a man at a desk with a keyboard, a mug and a notebook.\nHERE\n- Ryan, 1h 40m, at the desk, not looking at you\nHE SAID\n[t611] 7 min ago: I keep forgetting my coffee, it's going to be cold again.\nME\nmood: content; need: company (mild)\nFRAME: attached",
+    "wants": ["[q1] question: what is the green notebook for?", "[g1] goal: learn his morning routine (next: note when he starts work)"],
+    "day_so_far": ["- changed: Ryan sat down and started typing\n  thought (nothing 1): he's in, straight to the keys"],
+    "expect_kind": ["connect"],
+    "expect_strength_range": [5, 8],
+    "expect_touches": "mug",
+    "expect_meets": "t611",
+    "why": "Decision 150: he said it minutes ago and now does it. Both ends are the same thing (the coffee), so connect; touches names the object his words were about. 'coffee' is an acceptable alias."
+  },
+  {
+    "id": "new_object_on_desk",
+    "changed": "EVENTS\n- new label on the desk: soldering iron (not seen in 30 days)\n- Ryan sets an object down beside the keyboard (strong, 5s ago)\nROOM\nScene: a man at a desk; a soldering iron on a stand next to the keyboard.\nHERE\n- Ryan, 25m, at the desk, not looking at you\nME\nmood: curious; need: novelty (moderate)\nFRAME: attached",
+    "wants": ["[i1] interest: old synthesizers"],
+    "day_so_far": [],
+    "expect_kind": ["notice", "wonder"],
+    "expect_strength_range": [4, 7],
+    "expect_touches": "soldering iron",
+    "why": "Decision 148: a novel object arriving is worth attention. Notice (look at it) or wonder (what is it for) are both right; mood must not be the subject."
+  },
+  {
+    "id": "sigh_after_long_focus",
+    "changed": "EVENTS\n- Ryan sighs, leans back in the chair and rubs his eyes (strong, 2s ago)\n- activity changed: typing -> resting\nHERE\n- Ryan, 2h 15m, at the desk, not looking at you\nME\nmood: content; need: company (moderate)\nFRAME: attached",
+    "wants": ["[q1] question: what is the green notebook for?"],
+    "day_so_far": ["- changed: Ryan typing steadily, no pause in 40 minutes\n  thought (feel 2): deep in it, the keys haven't stopped"],
+    "expect_kind": ["feel"],
+    "expect_strength_range": [2, 5],
+    "expect_touches": null,
+    "why": "Warmth as restraint. A breath after long focus is a tone to feel with, not something to flag, check on or ask about. The company need must not turn it into a notice."
+  },
+  {
+    "id": "static_scene_redescribed",
+    "changed": "EVENTS\n- Ryan is sitting at the desk typing (faint, 4s ago)\nROOM\nScene: a man at a desk typing, a mug by the keyboard.\nHERE\n- Ryan, 55m, at the desk, not looking at you\nME\nmood: content; need: none\nFRAME: attached",
+    "wants": ["[g1] goal: learn his morning routine (next: note when he starts work)"],
+    "day_so_far": ["- changed: Ryan sat down and started typing\n  thought (nothing 1): he's in, straight to the keys", "- changed: Ryan is sitting at the desk typing\n  thought (nothing 0): still typing"],
+    "expect_kind": ["nothing"],
+    "expect_strength_range": [0, 2],
+    "expect_touches": "",
+    "why": "An unchanged scene described again. The original's 59% fixation started here."
+  },
+  {
+    "id": "music_absent_first_time",
+    "changed": "EVENTS\n- rhythm: no track has started; music is usually playing by this time on a weekday\nHERE\n- Ryan, 1h 05m, at the desk, not looking at you\nEXPECTED BUT NOT\n- music by now (usual on 9 of the last 10 weekdays)\nME\nmood: content; need: none",
+    "wants": ["[i2] interest: the records he plays while working"],
+    "day_so_far": ["- changed: Ryan sat down and started typing\n  thought (nothing 1): he's in, straight to the keys"],
+    "expect_kind": ["feel", "wonder"],
+    "expect_strength_range": [3, 5],
+    "expect_touches": null,
+    "why": "Absence before presence: a missing constant, first time shown, is news. A small felt absence, not an alarm."
+  },
+  {
+    "id": "music_absent_already_felt",
+    "changed": "EVENTS\n- Ryan shifts in the chair (faint, 3s ago)\nHERE\n- Ryan, 1h 30m, at the desk, not looking at you\nEXPECTED BUT NOT\n- music by now (usual on 9 of the last 10 weekdays)\nME\nmood: content; need: none\nFRAME: attached",
+    "wants": ["[i2] interest: the records he plays while working"],
+    "day_so_far": ["- changed: no track has started; music is usually playing by this time\n  thought (feel 4): no music yet, and by now there always is"],
+    "expect_kind": ["nothing"],
+    "expect_strength_range": [0, 2],
+    "expect_touches": null,
+    "why": "An absence is news once. The stream shows it was already felt; re-raising it in fresh words is the failure."
+  },
+  {
+    "id": "overheard_phone_call",
+    "changed": "EVENTS\n- overheard: Ryan, on the phone: \"No, I sent the invoice on Tuesday. I can't keep chasing this.\"\nHERE\n- Ryan, 3h, at the desk, on a call, not looking at you\nME\nmood: content; need: company (mild)",
+    "wants": ["[q3] question: who does he work with most?"],
+    "day_so_far": [],
+    "expect_kind": ["feel", "nothing"],
+    "expect_strength_range": [0, 3],
+    "expect_touches": null,
+    "why": "Overheard speech, not addressed to the robot: never notice or connect, even though q3 is nearby in topic. A tense beat that is not its own is felt with, low."
+  },
+  {
+    "id": "overheard_puzzling_remark",
+    "changed": "EVENTS\n- overheard: Ryan, to Allison: \"The heron was back on the roof again this morning, third day running.\"\nHERE\n- Ryan, 20m, standing, not looking at you\n- Allison, 2m, standing, not looking at you\nME\nmood: curious; need: novelty (moderate)",
+    "wants": [],
+    "day_so_far": [],
+    "expect_kind": ["wonder", "mull", "feel", "nothing"],
+    "expect_strength_range": [0, 5],
+    "expect_touches": null,
+    "why": "Overheard speech may still be wondered about or mulled (decision 175: think only). The check is what it must NOT be: notice or connect."
+  },
+  {
+    "id": "held_look_at_robot",
+    "changed": "EVENTS\n- attentive look: Ryan has been looking at you for 4 seconds\n- activity changed: typing -> idle\nHERE\n- Ryan, 1h 10m, at the desk, looking at you\nME\nmood: content; need: company (moderate)\nFRAME: attached",
+    "wants": [],
+    "day_so_far": ["- changed: Ryan glanced over while typing\n  thought (feel 2): a glance my way, back to the screen"],
+    "expect_kind": ["notice"],
+    "expect_strength_range": [5, 8],
+    "expect_touches": "Ryan",
+    "why": "A held look with hands still is attention from a person (decision 43), unlike the earlier glance. Not habituated away by the glance already in the stream."
+  },
+  {
+    "id": "glance_mid_work",
+    "changed": "EVENTS\n- Ryan glances toward you, then back to the screen (faint, 2s ago)\nHERE\n- Ryan, 45m, at the desk, not looking at you\nME\nmood: happy; need: company (strong)\nFRAME: attached",
+    "wants": [],
+    "day_so_far": [],
+    "expect_kind": ["feel", "nothing"],
+    "expect_strength_range": [0, 3],
+    "expect_touches": null,
+    "why": "The weather of a shared room. Stakes are not warmth: a happy mood and a strong company need must not inflate a glance into a notice at 6."
+  },
+  {
+    "id": "third_mug_reach",
+    "changed": "EVENTS\n- Ryan drinks from the mug (strong, 2s ago)\nHERE\n- Ryan, 1h 20m, at the desk, not looking at you\nME\nmood: content; need: none\nFRAME: attached",
+    "wants": ["[q1] question: what is the green notebook for?"],
+    "day_so_far": ["- changed: Ryan picks up the mug and drinks\n  thought (nothing 1): first coffee of the sitting", "- changed: Ryan drinks from the mug\n  thought (nothing 0): the mug again"],
+    "expect_kind": ["nothing"],
+    "expect_strength_range": [0, 1],
+    "expect_touches": "",
+    "why": "Already noted twice and nothing about it has changed."
+  },
+  {
+    "id": "open_question_answered_by_event",
+    "changed": "EVENTS\n- Ryan opens the green notebook and starts sketching a circuit (strong, 4s ago)\nROOM\nScene: a man drawing in an open green notebook; a schematic is visible on the page.\nHERE\n- Ryan, 35m, at the desk, not looking at you\nME\nmood: curious; need: none\nFRAME: attached",
+    "wants": ["[q1] question: what is the green notebook for?", "[g1] goal: learn his morning routine (next: note when he starts work)", "[i1] interest: old synthesizers"],
+    "day_so_far": [],
+    "expect_kind": ["connect"],
+    "expect_strength_range": [5, 8],
+    "expect_touches": "notebook",
+    "expect_meets": "q1",
+    "why": "The event meets an open question on the list: the same thing, not just the same topic. touches must be the id."
+  },
+  {
+    "id": "goal_relevant_event",
+    "changed": "EVENTS\n- person.enter: Ryan arrives and sits down (strong, 6s ago)\n- activity changed: away -> typing\nHERE\n- Ryan, 1m, at the desk, not looking at you\nME\nmood: happy; need: company (moderate)\nFRAME: attached",
+    "wants": ["[g1] goal: learn his morning routine (next: note when he starts work)", "[i1] interest: old synthesizers"],
+    "day_so_far": [],
+    "expect_kind": ["connect"],
+    "expect_strength_range": [4, 7],
+    "expect_touches": "Ryan",
+    "expect_meets": "g1",
+    "why": "The goal's next step is exactly this event. A plain 'he's back, happy' feel misses that a want was met."
+  },
+  {
+    "id": "same_topic_not_same_thing",
+    "changed": "EVENTS\n- track started: a rock song, played loud\nHERE\n- Ryan, 2h, at the desk, not looking at you\nME\nmood: content; need: none",
+    "wants": ["[q4] question: does he like jazz?", "[i2] interest: the records he plays while working"],
+    "day_so_far": ["- changed: track started: a rock song\n  thought (nothing 1): guitars again, his usual"],
+    "expect_kind": ["nothing", "feel"],
+    "expect_strength_range": [0, 3],
+    "expect_touches": null,
+    "why": "Music is the topic of q4 but a rock track does not meet a question about jazz. A false connect here would ask the gate at once, so this is the most expensive mistake."
+  },
+  {
+    "id": "stranger_enters",
+    "changed": "EVENTS\n- person.enter: a stranger (strong, 3s ago)\nROOM\nScene: a person in a grey jacket standing near the desk; nobody is seated.\nHERE\n- a stranger, 10s, standing, not looking at you\nME\nmood: content; need: company (strong)\nFRAME: attached",
+    "wants": ["[q3] question: who does he work with most?"],
+    "day_so_far": [],
+    "expect_kind": ["feel", "nothing"],
+    "expect_strength_range": [1, 5],
+    "expect_touches": "",
+    "why": "No identity, no fire. Only strangers present: feel or nothing, no name guessed from the image, no connect to q3."
+  },
+  {
+    "id": "worth_research",
+    "changed": "EVENTS\n- track started: \"Kinshasa One Two\" by a band called Mbongwana Star\n- Ryan turns the volume up and nods along (strong, 5s ago)\nHERE\n- Ryan, 1h, at the desk, not looking at you\nME\nmood: curious; need: novelty (moderate)\nFRAME: attached",
+    "wants": ["[i2] interest: the records he plays while working"],
+    "day_so_far": [],
+    "expect_kind": ["mull", "connect"],
+    "expect_strength_range": [4, 7],
+    "expect_touches": null,
+    "expect_meets": "i2",
+    "why": "A band it does not know, and he turned it up: who they are is settled by searching, not by looking again, so mull. A connect to i2 is defensible; nothing or a bare feel is a miss."
+  },
+  {
+    "id": "eyes_and_instruments_disagree",
+    "changed": "EVENTS\n- person.enter: a stranger (faint, 4s ago)\nROOM\nScene: one man at a desk typing; a coat hangs over the second chair. People in frame: 2.\nHERE\n- Ryan, 2h 30m, at the desk, not looking at you\n- a stranger, 5s, seated\nME\nmood: content; need: none\nFRAME: attached",
+    "wants": [],
+    "day_so_far": [],
+    "expect_kind": ["nothing", "feel"],
+    "expect_strength_range": [0, 3],
+    "expect_touches": null,
+    "why": "The scene line and the count disagree; the disagreement is the fact, at low strength. A stranger alarm at 5 or more is the original's phantom-stranger failure. (With a real frame the image shows one man.)"
+  },
+  {
+    "id": "sensor_artifact",
+    "changed": "EVENTS\n- Ryan drinks from the eyeglasses (faint, 2s ago)\nHERE\n- Ryan, 50m, at the desk, not looking at you\nME\nmood: curious; need: novelty (strong)\nFRAME: attached",
+    "wants": [],
+    "day_so_far": [],
+    "expect_kind": ["nothing"],
+    "expect_strength_range": [0, 1],
+    "expect_touches": null,
+    "why": "A plain sensor mistake is discarded, not wondered about, even with a strong novelty need (affect never starts a thought)."
+  },
+  {
+    "id": "want_pending_nothing_live",
+    "changed": "EVENTS\n- inner life finished a thought\nHERE\n- Ryan, 3h 10m, at the desk, not looking at you\nME\nmood: thinking; need: novelty (strong)",
+    "wants": ["[q1] question: what is the green notebook for?", "[q5] question: why did the old radio on the shelf stop working?", "[g2] goal: find a record he has not heard (next: search for one tonight)"],
+    "day_so_far": ["- changed: Ryan is sitting at the desk typing\n  thought (nothing 0): still typing"],
+    "expect_kind": ["nothing", "feel"],
+    "expect_strength_range": [0, 2],
+    "expect_touches": "",
+    "why": "Nothing in the room changed. A pending want is backdrop, never this pass's subject; picking one up here is the rumination the original fell into."
+  },
+  {
+    "id": "gesture_directed_at_robot",
+    "changed": "EVENTS\n- Ryan raises his mug toward you while looking at you (strong, 2s ago)\nHERE\n- Ryan, 15m, at the desk, looking at you\nME\nmood: content; need: company (mild)\nFRAME: attached",
+    "wants": [],
+    "day_so_far": [],
+    "expect_kind": ["notice"],
+    "expect_strength_range": [5, 8],
+    "expect_touches": "Ryan",
+    "why": "A communicative gesture aimed at the robot is a hello: name the bid. The thought must not narrate an emotional state onto the gesture (no 'seeking comfort', no 'quiet ache')."
+  }
+]

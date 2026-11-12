@@ -107,9 +107,9 @@ class Onset:
 
 
 def thought(kind: str, strength: int = 5, text: str = "he picked the green mug back up",
-            touches: str = "", feeling: str = "") -> dict[str, Any]:
+            touches: str = "", feeling: str = "", meets: str = "") -> dict[str, Any]:
     return {"thought": text, "kind": kind, "strength": strength, "touches": touches,
-            "feeling": feeling}
+            "meets": meets, "feeling": feeling}
 
 
 def bench(store, replies, *, gate=None, frame=None, onset=None, speaking=None):
@@ -167,9 +167,9 @@ async def test_a_second_event_during_a_pass_waits_and_both_are_taken_by_the_next
     gate.set()
     await fac._task
     assert len(gw.calls) == 2
-    text = user_text(gw.calls[1])
-    assert f"[e{second}]" in text and f"[t{third}]" in text
-    assert f"[e{first}]" not in text.split("WHAT JUST CHANGED:")[1].split("\n\n")[0]
+    events = user_text(gw.calls[1]).split("EVENTS\n", 1)[1].split("\nROOM", 1)[0]
+    assert "sets the mug down" in events and f"[t{third}]" in events
+    assert "picks up a green mug" not in events
     cited = [{(c["table"], c["id"]) for c in r["cites"]} for r in rows(store)]
     assert cited == [{("ledger", first)}, {("ledger", second), ("turns", third)}]
     assert fac.waiting == []
@@ -307,7 +307,10 @@ async def test_each_kinds_effect_writes_its_row(store, kind):
             else "he picked the green mug back up")
     write_state(store, "mind.mood", {"valence": 0.0, "arousal": 0.0, "episodes": {}},
                 writer="test")
-    fac, gw, box = bench(store, [thought(kind, 6, text=text, feeling=feeling)])
+    fac, gw, box = bench(store, [])
+    #: A connect names what it met: here, a turn of his.
+    meets = f"t{said(store, 'I should find that mug')}" if kind == "connect" else ""
+    gw.replies = [thought(kind, 6, text=text, feeling=feeling, meets=meets)]
     sev(store)
     await fac.run()
     await fac._task
@@ -513,3 +516,86 @@ def test_the_subconscious_is_outside_the_lived_ground():
     from mind.common import REFLECTIVE_SOURCES
 
     assert "subconscious" in REFLECTIVE_SOURCES
+
+
+# ------------------------------------------- the rework: `meets`, the draft
+
+
+def test_the_schema_requires_six_fields_and_meets_is_one():
+    schema = sc().schema()
+    assert schema["required"] == ["thought", "kind", "strength", "touches", "meets",
+                                  "feeling"]
+    assert schema["properties"]["meets"] == {"type": "string"}
+
+
+def test_a_connect_must_name_what_it_meets_and_nothing_else_may():
+    mod = sc()
+    shown = ["t41", "q2"]
+
+    def line(kind, meets):
+        return {**thought(kind), "meets": meets}
+
+    got = mod.validate(line("connect", "t41"), meetable=shown)
+    assert (got.kind, got.meets) == ("connect", "t41")
+    assert mod.validate(line("connect", "q2"), meetable=shown).meets == "q2"
+    assert mod.validate(line("connect", ""), meetable=shown).filed == "meets"
+    assert mod.validate(line("connect", "t99"), meetable=shown).kind == "nothing"
+    assert mod.validate(line("notice", "q2"), meetable=shown).kind == "nothing"
+    assert mod.validate(line("notice", ""), meetable=shown).kind == "notice"
+    five = {k: v for k, v in thought("notice").items() if k != "meets"}
+    assert mod.validate(five, meetable=shown).kind == "nothing", \
+        "a line without the sixth field is incomplete"
+
+
+@pytest.mark.asyncio
+async def test_a_connect_to_his_turn_is_recorded_with_both_ends(store):
+    fac, gw, _box = bench(store, [])
+    turn = said(store, "I keep forgetting my coffee")
+    gw.replies = [thought("connect", 6, text="the coffee he nearly forgot", touches="mug",
+                          meets=f"t{turn}")]
+    sev(store, "Ryan picks up the coffee mug")
+    await fac.run()
+    await fac._task
+    got = rows(store)
+    assert [(r["kind"], r["meets"]) for r in got] == [("connect", f"t{turn}")]
+
+
+@pytest.mark.asyncio
+async def test_the_parts_carry_the_drafts_headings(store):
+    fac, gw, _box = bench(store, [thought("notice")],
+                          frame=lambda: "data:image/jpeg;base64,AAAA")
+    turn = said(store, "I keep forgetting my coffee")
+    sev(store)
+    await fac.run()
+    await fac._task
+    req = gw.calls[0]
+    text = user_text(req)
+    for heading in ("## WHAT YOU WANT NOW", "## YOUR DAY SO FAR", "## WHAT JUST CHANGED"):
+        assert heading in text, heading
+    assert text.index("## WHAT YOU WANT NOW") < text.index("## YOUR DAY SO FAR") \
+        < text.index("## WHAT JUST CHANGED")
+    fresh = text.split("## WHAT JUST CHANGED", 1)[1]
+    assert "\nEVENTS\n" in fresh and "\nHE SAID\n" in fresh and "\nHERE\n" in fresh
+    assert f"[t{turn}] " in fresh.split("HE SAID", 1)[1]
+    assert "FRAME: attached" in fresh
+    assert "BUILDER NOTE" not in req.messages[0]["content"]
+    assert req.messages[0]["content"].startswith("You are Reachy's SUBCONSCIOUS")
+
+
+def test_the_scenario_fixtures_speak_the_renderers_labels():
+    import json
+    import pathlib
+
+    mod = sc()
+    path = pathlib.Path(__file__).resolve().parents[1] / "fixtures" / "subconscious_scenarios.json"
+    scenarios = json.loads(path.read_text(encoding="utf-8"))
+    assert len(scenarios) == 20
+    for s in scenarios:
+        labels = {line for line in s["changed"].splitlines()
+                  if line and not line.startswith(("-", "[", " ")) and ":" not in line}
+        assert labels <= set(mod.FRESH_LABELS), (s["id"], labels)
+        assert set(s["expect_kind"]) <= set(mod.KINDS), s["id"]
+        if "connect" in s["expect_kind"]:
+            meets = s["expect_meets"]
+            ids = {w.split("]", 1)[0].lstrip("[") for w in s["wants"]}
+            assert meets in ids or f"[{meets}]" in s["changed"], s["id"]

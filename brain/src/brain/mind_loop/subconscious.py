@@ -179,10 +179,6 @@ HIS_SOURCES = ("voice", "web")
 OVERHEARD_SOURCE = "overheard"
 
 USER_SUFFIX = "\n\nRespond with ONLY the JSON."
-STREAM_FENCE_OPEN = (
-    "YOUR DAY SO FAR -- your own earlier noticing, NOT evidence about the room. "
-    "Do not note any of it again unless it has visibly changed.")
-
 
 def enabled(env: Mapping[str, str] | None = None) -> bool:
     """`BRAIN_MIND_SUBCONSCIOUS`, the allowlist form; unset is OFF."""
@@ -203,12 +199,16 @@ def schema() -> dict[str, Any]:
     return {
         "type": "object",
         "additionalProperties": False,
-        "required": ["thought", "kind", "strength", "touches", "feeling"],
+        "required": ["thought", "kind", "strength", "touches", "meets", "feeling"],
         "properties": {
             "thought": {"type": "string"},
             "kind": {"type": "string", "enum": list(KINDS)},
             "strength": {"type": "integer", "minimum": 0, "maximum": 10},
             "touches": {"type": "string"},
+            #: THE RULING (2026-11-12): what a `connect` met -- a turn id
+            #: `t<id>` from HE SAID or a want's id -- and empty on every other
+            #: kind, so a connection names both its ends.
+            "meets": {"type": "string"},
             "feeling": {"type": "string", "enum": ["", *_emotions()]},
         },
     }
@@ -335,11 +335,12 @@ def classify_turn(row: Mapping[str, Any], *, now: float) -> Event | None:
     at = epoch(row.get("ts")) or now
     source = str(row.get("source") or "")
     if source in HIS_SOURCES:
-        return Event(EV_HIS_TURN, "turns", row_id, truncate(f'he said: "{text}"', EVENT_CHARS),
+        return Event(EV_HIS_TURN, "turns", row_id,
+                     truncate(f'[t{row_id}] he said to you: "{text}"', EVENT_CHARS),
                      SALIENCE[EV_HIS_TURN], at)
     if source == OVERHEARD_SOURCE:
         return Event(EV_OVERHEARD, "turns", row_id,
-                     truncate(f'overheard, not said to you: "{text}"', EVENT_CHARS),
+                     truncate(f'overheard: "{text}"', EVENT_CHARS),
                      SALIENCE[EV_OVERHEARD], at)
     return None
 
@@ -361,18 +362,28 @@ class Thought:
     feeling: str = ""
     valid: bool = True
     filed: str = ""
+    meets: str = ""
 
     def as_dict(self) -> dict[str, Any]:
         return {"thought": self.thought, "kind": self.kind, "strength": self.strength,
-                "touches": self.touches, "feeling": self.feeling}
+                "touches": self.touches, "meets": self.meets, "feeling": self.feeling}
 
 
 def nothing(why: str) -> Thought:
     return Thought("", KIND_NOTHING, 0, valid=False, filed=why)
 
 
-def validate(obj: Any, *, touchable: Sequence[str] = ()) -> Thought:
-    """The five fields, or `nothing` (brief 457 (4)). Never raises.
+FIELDS = ("thought", "kind", "strength", "touches", "meets", "feeling")
+
+
+def validate(obj: Any, *, touchable: Sequence[str] = (),
+             meetable: Sequence[str] = ()) -> Thought:
+    """The six fields, or `nothing` (brief 457 (4) and its `meets` ruling).
+    Never raises.
+
+    `meets` is required on a `connect` and must be one of `meetable` (the turn
+    ids under HE SAID and the want ids the pass was shown); a `connect`
+    without one, or any other kind WITH one, is filed as `nothing`.
 
     A `touches` outside what the pass was shown is dropped to empty rather
     than invalidating the thought: the model pointing at a thing it cannot
@@ -380,7 +391,7 @@ def validate(obj: Any, *, touchable: Sequence[str] = ()) -> Thought:
     """
     if not isinstance(obj, dict):
         return nothing("not an object")
-    if any(k not in obj for k in ("thought", "kind", "strength", "touches", "feeling")):
+    if any(k not in obj for k in FIELDS):
         return nothing("missing field")
     kind = obj.get("kind")
     if kind not in KINDS:
@@ -404,7 +415,16 @@ def validate(obj: Any, *, touchable: Sequence[str] = ()) -> Thought:
     allowed = {t.lower() for t in touchable if t}
     if touches and touches.lower() not in allowed:
         touches = ""
-    return Thought(text, str(kind), int(strength), touches, feeling)
+    meets = obj.get("meets")
+    if not isinstance(meets, str):
+        return nothing("meets")
+    meets = meets.strip()
+    if kind == KIND_CONNECT:
+        if not meets or meets not in {m for m in meetable if m}:
+            return nothing("meets")
+    elif meets:
+        return nothing("meets")
+    return Thought(text, str(kind), int(strength), touches, feeling, meets=meets)
 
 
 def overlaps(a: str, b: str) -> bool:
@@ -435,16 +455,21 @@ def filed_by_noise(t: Thought, events: Sequence[Event], stream: Sequence[Mapping
 
 def _filed(t: Thought, why: str) -> Thought:
     return Thought(t.thought, KIND_NOTHING, t.strength, t.touches, t.feeling,
-                   valid=t.valid, filed=why)
+                   valid=t.valid, filed=why, meets="")
 
 
 # ------------------------------------------------------------- the prompt
 
 
+_BUILDER_NOTE = re.compile(r"\A\s*<!--.*?-->\s*", re.DOTALL)
+
+
 def load_prompt(root: str = "prompts") -> str:
     import pathlib
 
-    return (pathlib.Path(root).expanduser() / PROMPT_FILE).read_text(encoding="utf-8")
+    text = (pathlib.Path(root).expanduser() / PROMPT_FILE).read_text(encoding="utf-8")
+    #: The draft's builder note is for the builder, never the model.
+    return _BUILDER_NOTE.sub("", text, count=1).lstrip()
 
 
 def build_wants(store: Any, now: float) -> list[dict[str, str]]:
@@ -461,7 +486,7 @@ def build_wants(store: Any, now: float) -> list[dict[str, str]]:
 
         rows = sorted(open_rows(store), key=lambda kr: -effective_salience(kr[1], now))
         for key, row in rows[:5]:
-            add("q", f"a question you are holding: {row.get('question') or key}", key)
+            add("q", f"question: {row.get('question') or key}", key)
     except Exception:  # noqa: BLE001 - every want is best-effort
         log.debug("subconscious: curiosities unreadable", exc_info=True)
     try:
@@ -469,7 +494,7 @@ def build_wants(store: Any, now: float) -> list[dict[str, str]]:
 
         for g in goals.active_goals(goals.load(store))[:3]:
             step = str(g.get("next_step") or "").strip()
-            add("g", f"a goal: {g.get('title') or g.get('id')}"
+            add("g", f"goal: {g.get('title') or g.get('id')}"
                 + (f" (next: {step})" if step else ""), str(g.get("id") or ""))
     except Exception:  # noqa: BLE001
         log.debug("subconscious: goals unreadable", exc_info=True)
@@ -479,7 +504,7 @@ def build_wants(store: Any, now: float) -> list[dict[str, str]]:
         for row in (intentions.load(store).get("intentions") or [])[:6]:
             if isinstance(row, dict) and row.get("status") == "open":
                 on = (row.get("trigger") or {}).get("on") or "the moment comes"
-                add("i", f"you meant to {row.get('do')} when {on}", str(row.get("id") or ""))
+                add("n", f"intention: when {on}, {row.get('do')}", str(row.get("id") or ""))
     except Exception:  # noqa: BLE001
         log.debug("subconscious: intentions unreadable", exc_info=True)
     try:
@@ -487,33 +512,43 @@ def build_wants(store: Any, now: float) -> list[dict[str, str]]:
 
         work = topics.next_to_work(store, now)
         if work:
-            add("t", f"the topic you are working on: {work.get('question') or work.get('key')}",
+            #: "p", not the draft's "t": `t<id>` is a turn id, and `meets`
+            #: takes either.
+            add("p", f"topic: {work.get('question') or work.get('key')}",
                 str(work.get("key") or ""))
     except Exception:  # noqa: BLE001
         log.debug("subconscious: topics unreadable", exc_info=True)
     return out
 
 
+#: The three headings the draft prompt names (`prompts/subconscious.md`'s
+#: builder note), in cache order after the fixed text.
+H_WANTS = "## WHAT YOU WANT NOW"
+H_DAY = "## YOUR DAY SO FAR"
+H_FRESH = "## WHAT JUST CHANGED"
+#: The fresh part's labels, each omitted when it has nothing; the scenario
+#: fixtures speak exactly these.
+FRESH_LABELS = ("EVENTS", "ROOM", "HERE", "HE SAID", "EXPECTED BUT NOT", "ME")
+FRAME_LINE = "FRAME: attached"
+
+
 def render_wants(wants: Sequence[Mapping[str, str]]) -> str:
-    lines = ['WHAT YOU WANT RIGHT NOW (name an id in "touches" if this touches one):']
+    lines = [H_WANTS]
     if not wants:
         lines.append("(nothing in particular)")
-    for i, w in enumerate(wants, 1):
-        lines.append(f"{i}. [{w['id']}] {w['line']}")
+    lines += [f"[{w['id']}] {w['line']}" for w in wants]
     return "\n".join(lines)
 
 
 def render_stream(carry: Sequence[str], stream: Sequence[Mapping[str, Any]]) -> str:
-    lines = [STREAM_FENCE_OPEN, "<<<"]
-    for line in carry:
-        lines.append(f"earlier today: {line}")
+    lines = [H_DAY]
+    lines += [f"- earlier: {line}" for line in carry]
     for entry in stream:
         lines.append(f"- changed: {entry.get('changed') or ''}")
-        lines.append(f"  thought: {entry.get('thought') or '(nothing)'} "
-                     f"({entry.get('kind')}, {entry.get('strength')})")
+        lines.append(f"  thought ({entry.get('kind')} {entry.get('strength')}): "
+                     f"{entry.get('thought') or '(none)'}")
     if not carry and not stream:
         lines.append("(nothing yet)")
-    lines.append(">>>")
     return "\n".join(lines)
 
 
@@ -536,12 +571,13 @@ def carry_over(stream: Sequence[Mapping[str, Any]], carry: Sequence[str] = ()) -
     return lines[:CARRY_LINES]
 
 
-def his_turns(store: Any, now: float, *, session: str) -> list[str]:
-    """His and overheard turns of the last half hour, by turn id. Never the
-    robot's (the echo cut)."""
+def his_turns(store: Any, now: float, *, session: str) -> list[tuple[int, str]]:
+    """HE SAID: his turns of the last half hour, `(turn id, line)`, oldest
+    first. Never the robot's (the echo cut) and never overheard speech, which
+    is an EVENTS line of its own."""
     try:
         rows = store.query("turns", where={"session_id": session, "role": "user",
-                                           "source": [*HIS_SOURCES, OVERHEARD_SOURCE]},
+                                           "source": list(HIS_SOURCES)},
                            order="id desc", limit=HIS_TURNS_MAX)
     except Exception:  # noqa: BLE001
         log.debug("subconscious: turns unreadable", exc_info=True)
@@ -549,22 +585,31 @@ def his_turns(store: Any, now: float, *, session: str) -> list[str]:
     out = []
     for row in reversed(rows or []):
         at = epoch(row.get("ts"))
-        if at is None or now - at > HIS_TURNS_S:
+        if at is None or now - at > HIS_TURNS_S or not isinstance(row.get("id"), int):
             continue
-        mark = " (overheard)" if row.get("source") == OVERHEARD_SOURCE else ""
-        out.append(f'- [t{row.get("id")}]{mark} "{truncate(row.get("text"), TURN_CHARS)}"')
+        minutes = int(max(0.0, now - at) // 60)
+        ago = "just now" if minutes <= 0 else f"{minutes} min ago"
+        out.append((int(row["id"]),
+                    f"[t{row['id']}] {ago}: {truncate(row.get('text'), TURN_CHARS)}"))
     return out
 
 
-def render_fresh(events: Sequence[Event], *, room: str, turns: Sequence[str],
-                 standing: Sequence[str]) -> str:
-    lines = ["WHAT JUST CHANGED:"]
-    lines += [f"- [{e.ref}] {e.text}" for e in events]
-    lines += ["", room.strip() or "(the room is not being read)"]
-    if turns:
-        lines += ["", "WHAT WAS SAID IN THE LAST HALF HOUR (by turn id):", *turns]
-    if standing:
-        lines += ["", *standing]
+def render_fresh(events: Sequence[Event], *, room: str, here: Sequence[str],
+                 turns: Sequence[str], expected: Sequence[str] = (),
+                 me: Sequence[str] = ()) -> str:
+    """Part 4 under the draft's labels, a label omitted when it is empty."""
+    lines = [H_FRESH]
+    for label, items in (("EVENTS", [f"- {e.text}" for e in events]),
+                         #: The room block's own `## ...` heading is dropped:
+                         #: the prompt's three headings are the only ones.
+                         ("ROOM", [x for x in room.strip().splitlines()
+                                   if x.strip() and not x.startswith("## ")]),
+                         ("HERE", [f"- {h}" for h in here]),
+                         ("HE SAID", list(turns)),
+                         ("EXPECTED BUT NOT", [f"- {x}" for x in expected]),
+                         ("ME", list(me))):
+        if items:
+            lines += [label, *items]
     return "\n".join(lines)
 
 
@@ -827,19 +872,24 @@ class Subconscious:
             log.debug("subconscious: room unreadable", exc_info=True)
             return ""
 
-    def _standing(self, now: float) -> list[str]:
-        """Expected-but-not, mood and the strongest need: brief.py's emitters."""
+    def _standing(self, now: float) -> tuple[list[str], list[str]]:
+        """`(EXPECTED BUT NOT, ME)` from brief.py's emitters: the ripe
+        deviations, and the mood line with the strongest need."""
         try:
             inp = brief_mod.read_inputs(self.store, now, tz=self._tz())
         except Exception:  # noqa: BLE001
-            return []
-        out: list[str] = []
-        for emit in (brief_mod._expected_block, brief_mod._me_line, brief_mod._wanting_line):
+            return [], []
+
+        def lines(emit: Any) -> list[str]:
             try:
-                out.extend(emit(inp))
+                return list(emit(inp))
             except Exception:  # noqa: BLE001
-                continue
-        return out
+                return []
+
+        expected = [x.strip() for x in lines(brief_mod._expected_block)[1:]]
+        me = [x.split(":", 1)[1].strip() if x.startswith(("ME:", "WANTING:")) else x
+              for x in lines(brief_mod._me_line) + lines(brief_mod._wanting_line)]
+        return expected, me
 
     def _touchable(self, wants: Sequence[Mapping[str, str]], events: Sequence[Event],
                    names: Sequence[str]) -> list[str]:
@@ -874,7 +924,7 @@ class Subconscious:
         user = "\n\n".join([render_wants(list(state.get("wants") or [])),
                             render_stream(list(state.get("carry") or []),
                                           list(state.get("stream") or [])),
-                            fresh]) + USER_SUFFIX
+                            fresh + (f"\n{FRAME_LINE}" if frame else "")]) + USER_SUFFIX
         content: Any = user
         if frame:
             content = [{"type": "text", "text": user},
@@ -947,9 +997,16 @@ class Subconscious:
         elif stream_tokens(list(state.get("stream") or [])) > STREAM_TOKENS:
             self.reset_stream(state, now)
         names, unknowns = self.present(now)
-        fresh = render_fresh(events, room=self._room(now),
-                             turns=his_turns(self.store, now, session=self._session()),
-                             standing=self._standing(now))
+        said = his_turns(self.store, now, session=self._session())
+        expected, me = self._standing(now)
+        here = list(names) + ["a stranger"] * max(0, int(unknowns))
+        fresh = render_fresh(events, room=self._room(now), here=here,
+                             turns=[line for _id, line in said], expected=expected, me=me)
+        #: What a `connect` may meet: a turn under HE SAID or among the
+        #: events, or a want's id.
+        meetable = ([f"t{tid}" for tid, _line in said]
+                    + [e.ref for e in events if e.table == "turns"]
+                    + [w["id"] for w in (state.get("wants") or [])])
         key = scene_key(fresh)
         if key == state.get("last_key"):
             self.health_state.counters["deduped"] += 1
@@ -978,7 +1035,7 @@ class Subconscious:
             return {"ok": False, "why": error}
         latency_ms = int((time.monotonic() - started) * 1000)
         thought = validate(reply, touchable=self._touchable(
-            list(state.get("wants") or []), events, names))
+            list(state.get("wants") or []), events, names), meetable=meetable)
         thought = filed_by_noise(thought, events, list(state.get("stream") or []), now=now,
                                  only_strangers=not names and unknowns > 0)
         out = self.apply(state, thought, events, now=now, frame=bool(frame),
