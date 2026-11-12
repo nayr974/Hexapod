@@ -224,8 +224,12 @@ def test_a_dropped_collision_is_recorded_as_a_durable_drop(store):
     **RED ON THE PRE-FIX CODE**, where `curiosity.loom-weaving` overflowing
     the durable budget would have been written down as `reflective`.
     """
+    #: BRIEF 445 (7): `curiosity.add` re-arms a near-duplicate now, so the
+    #: eight durable rows are eight different questions, not one numbered.
+    things = ("blue mug", "red scarf", "brass key", "green kettle", "paper map",
+              "silver spoon", "wool hat", "glass jar", "cork board", "tin whistle")
     for i in range(residents.ACTIVE_CAP):
-        write_question(store, f"where did the blue mug {i} go", salience=0.90 - i * 0.01)
+        write_question(store, f"where did the {things[i]} go", salience=0.90 - i * 0.01)
     weakest = write_question(store, "loom weaving", salience=0.10)
 
     residents.decay_curiosities(store, NOW + 1.0)

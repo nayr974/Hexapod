@@ -88,11 +88,16 @@ def test_near_duplicate_reinforce_on_ephemeral_adds(store, first, second, expect
 
 
 def test_a_durable_add_does_not_reinforce(store):
-    """The rule says "an ephemeral add". A durable add is a deliberate act and
-    is allowed to stand beside a similar question."""
-    add(store, "Why does the fridge hum at night?")
+    """The rule says "an ephemeral add": a durable add is never SPIKED as a
+    reinforce. BRIEF 445 (7) ruled 443's overlap check onto this writer, so a
+    near-duplicate of an open row now RE-ARMS it (`times` + 1, no spike)
+    instead of standing beside it; a question that shares too little is still
+    added."""
+    first = add(store, "Why does the fridge hum at night?")
     out = add(store, "Why does the fridge hum?")
-    assert out["action"] == "added"
+    assert out == {"action": "rearmed", "key": first["key"]}, out
+    assert store.get("state", first["key"])["json"]["spikes"] == 0
+    assert add(store, "Why does the kettle click?")["action"] == "added"
 
 
 # ----------------------------------------------------------------- spike

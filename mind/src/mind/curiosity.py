@@ -527,6 +527,18 @@ def add(
     if existing is not None and is_open(existing):
         spike(store, key, now=now)
         return {"action": "reinforced", "key": key}
+    #: BRIEF 445 (7): 443's overlap check on this writer too -- a LIVE
+    #: question (his, or the robot's own wondering) whose words overlap an open
+    #: row's by more than half re-arms it. A templated mint (`rhythm`,
+    #: `seen_activity`) is not checked: its question is a sentence frame with
+    #: the subject slotted in, so every mint shares the frame's words with
+    #: every other (the glance's reason in `near_open`), and 381's four mints a
+    #: day would collapse into one.
+    near = (near_open(store, question, now=now, exclude=(key,))
+            if str(origin or "live") == "live" else None)
+    if near is not None and rearm(store, near[0], now=now, origin=str(origin or "live"),
+                                  writer=WRITER, score=near[1]):
+        return {"action": "rearmed", "key": near[0]}
 
     row = {
         "question": question,

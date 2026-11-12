@@ -249,3 +249,37 @@ def test_the_RESIDENTS_SPIN_arms_and_puts_the_intention_on_the_agenda_at_once(st
     items = [r for r in (agenda.load(store).get("items") or ())
              if str(r.get("origin")) == "intention"]
     assert [r["subject"] for r in items] == [rows_of(store)[0]["id"]], items
+
+
+# ------------------------------------------------------------- step (7)
+
+
+def test_a_NOTE_CURIOSITY_of_an_open_questions_words_REARMS_it(store):
+    """443's overlap check on the tool's path: a near-duplicate re-arms the
+    open row (`times` + 1) and returns `rearmed`; no sibling is minted."""
+    ctx = ToolContext(store=store, session_id=SESSION, run_id=RUN)
+    reg = registry()
+    first = asyncio.run(reg.execute("note_curiosity", json.dumps(
+        {"question": "what is the microphone on the desk used for"}), ctx)).result
+    assert first["ok"] is True, first
+    before = [r["key"] for r in store.query("state") if str(r["key"]).startswith("curiosity.")]
+    times = store.get("state", first["key"])["json"].get("times")
+
+    again = asyncio.run(reg.execute("note_curiosity", json.dumps(
+        {"question": "what is the desk microphone used for"}), ctx)).result
+    assert again["ok"] is True and again.get("status") == "rearmed", again
+    assert again["key"] == first["key"], again
+    after = [r["key"] for r in store.query("state") if str(r["key"]).startswith("curiosity.")]
+    assert after == before, after
+    row = store.get("state", first["key"])["json"]
+    assert int(row["times"]) > int(times or 1), row
+
+
+def test_curiosity_ADD_rearms_a_near_duplicate_instead_of_minting(store):
+    from mind import curiosity
+
+    at = arrival(store)
+    made = curiosity.add(store, "what is the microphone on the desk used for", now=at)
+    assert made["action"] == "added", made
+    again = curiosity.add(store, "what is the desk microphone used for", now=at + 1.0)
+    assert again == {"action": "rearmed", "key": made["key"]}, again

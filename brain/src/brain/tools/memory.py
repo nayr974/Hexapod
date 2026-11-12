@@ -870,6 +870,20 @@ def empty_note(*, query: str, about: str, kind: str, since: str | None,
             "was recorded, not a fact that it never happened.")
 
 
+def _rearm_near(store: Any, question: str, key: str) -> str | None:
+    """BRIEF 445 (7): the open row `question` near-duplicates, re-armed, or None."""
+    from mind import curiosity
+
+    at = time.time()
+    near = curiosity.near_open(store, question, now=at, exclude=(key,))
+    if near is None:
+        return None
+    if not curiosity.rearm(store, near[0], now=at, origin="note_curiosity",
+                           writer=WRITER, score=near[1]):
+        return None
+    return near[0]
+
+
 def _text(arguments: Mapping[str, Any], name: str, *, required: bool = True) -> str:
     value = arguments.get(name)
     if value is None:
@@ -1458,6 +1472,13 @@ def build(config: ToolsConfig) -> list[Tool]:
             return {"ok": False, "error": str(exc)}
 
         key = curiosity_key(question)
+        #: BRIEF 445 (7): 443's overlap check on the tool's path. A question
+        #: whose words overlap ANOTHER open row's by more than half re-arms
+        #: that row (`curiosity.rearm`) and mints no sibling.
+        rearmed = await asyncio.to_thread(_rearm_near, ctx.store, question, key)
+        if rearmed is not None:
+            return {"ok": True, "key": rearmed, "status": "rearmed",
+                    "note": "already an open question of yours; it is re-armed."}
         now = _now()
         payload = {
             "question": question,
