@@ -635,8 +635,8 @@ reading does not web-search a glance; 277, decision 111, live 2026-10-25), a
 changed activity, rhythm deviations and the nightly pass; they resolve by
 search, by looking, by observing or by asking Ryan, with provenance, and a
 person-fact from a single source lands quarantined until recurrence confirms
-it. Resolved questions graduate into memory, an interest or an opinion and
-retire behind a refractory.
+it. Resolved questions graduate into memory or an opinion (no interest engine
+exists; decision 167, 2026-11-12) and retire behind a refractory.
 
 **6.3 Intentions.** The "when X happens, do Y" ledger, because the model's own
 memory will not hold a plan across a gap. Triggers must be perceivable
