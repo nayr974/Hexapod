@@ -730,6 +730,73 @@ def _now() -> str:
     return _dt.datetime.now(_dt.UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
+#: BRIEF 446 (5): what each kind is called in the sentence for a miss.
+EMPTY_KIND_NAMES = {"fact": "facts", "moment": "moments",
+                    "conversation": "lines of this conversation",
+                    "day": "day notes", "week": "week notes",
+                    "made": "things you made", "any": "memories"}
+
+
+def story_notes(store: Any, kind: str, since: str | None,
+                until: str | None) -> tuple[int, str | None]:
+    """BRIEF 446 (5): `(notes in the span, the first day note's date)`.
+
+    Read from `mind.episodic` -- the live L1 `episodes` of `mind.episodic` and
+    the archived `vivid_days` and `chapters` of `mind.episodic_archive` -- ONCE
+    per call, and only for a miss. `kind` "day" counts days, "week" counts
+    chapters, anything else counts both.
+    """
+    from mind import episodic
+
+    state = episodic.load(store)
+    archive = episodic.load_archive(store)
+    days = {str(e.get("date")) for e in (*(state.get("episodes") or ()),
+                                         *(archive.get("vivid_days") or ()))
+            if _DATE.match(str(e.get("date") or ""))}
+    weeks = {str(c.get("week")) for c in archive.get("chapters") or ()}
+    held = 0
+    if kind != "week":
+        held += sum(1 for d in days if _in_range("day", d, since, until))
+    if kind != "day":
+        held += sum(1 for w in weeks if _in_range("week", w, since, until))
+    return held, (min(days) if days else None)
+
+
+def empty_note(*, query: str, about: str, kind: str, since: str | None,
+               until: str | None, held: int = 0,
+               first_day: str | None = None) -> str:
+    """BRIEF 445 (6), 446 (5): the sentence for a recall that found nothing.
+
+    It names the KIND searched, the SPAN and the SUBJECT, so an honest empty
+    cannot be read as a broken tool (2026-11-12 02:17Z: the robot read two as
+    "date lookups are broken"). For the days and weeks it says which of the
+    two misses it was: notes held in the span that the words did not match
+    (`held`), or a span before the first day note (`first_day`).
+    """
+    subject = " and ".join(p for p in (f"'{query}'" if query else "",
+                                       f"about {about}" if about else "") if p)
+    if since and until:
+        span = f"for {since}" if since == until else f"from {since} to {until}"
+    elif since:
+        span = f"since {since}"
+    elif until:
+        span = f"up to {until}"
+    else:
+        span = "across all time"
+    what = EMPTY_KIND_NAMES.get(kind, f"{kind} memories")
+    if held:
+        return (f"{held} of your {what} {'is' if held == 1 else 'are'} held {span}, "
+                f"but none matched {subject or 'the search'}. Ask with the date "
+                "alone (since and until, no query) to read them whole.")
+    end = until or since
+    if kind in STORY_KINDS and first_day and end and end < first_day:
+        return (f"No {what} exist {span}; your day notes begin {first_day}. "
+                "That is before anything was written down, not a fault.")
+    return (f"No {what} found for {subject or 'anything'} {span}. The store "
+            f"holds nothing for that ({what} searched); that is a miss in what "
+            "was recorded, not a fact that it never happened.")
+
+
 def _text(arguments: Mapping[str, Any], name: str, *, required: bool = True) -> str:
     value = arguments.get(name)
     if value is None:
@@ -1482,6 +1549,22 @@ def build(config: ToolsConfig) -> list[Tool]:
                     f"{' and '.join(parts)} more not shown (over the "
                     f"{budget}-token budget); ask for them "
                     "by date or with a narrower since/until")
+        #: BRIEF 445 (6), 442's ruling: a miss NAMES what was searched, so the
+        #: model cannot read an empty list as a fact about the world.
+        #: 446 (5): for the days and weeks it also says whether notes are
+        #: held in the span (the words missed) or the span is before the
+        #: first day note, read from `mind.episodic` once.
+        if not lines:
+            held, first_day = 0, None
+            if story_recall and kind in (*STORY_KINDS, "any"):
+                with contextlib.suppress(Exception):
+                    held, first_day = await asyncio.to_thread(
+                        story_notes, ctx.store, kind, story_since, story_until)
+                if not (story_since or story_until) and kind == "any":
+                    held = 0
+            extra["note"] = empty_note(query=query, about=about, kind=kind,
+                                       since=story_since, until=story_until,
+                                       held=held, first_day=first_day)
         return {"ok": True, "found": len(lines), "memories": lines, **extra,
                 #: SAID IN THE ANSWER AND NOT ONLY IN A DOCSTRING, because the
                 #: model is the reader who would otherwise conclude from an
