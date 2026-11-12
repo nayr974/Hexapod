@@ -553,6 +553,20 @@ class SceneTask:
         self._enter_seen: dict[str, float] = {}
         self._arrived: dict[str, float] = {}
         self._started_wall = float(self._wall())
+        #: BRIEF 455: the two ledger cursors, by ROW ID (`_answer_new_openings`'
+        #: reason), each adopted at construction so a restart answers no row the
+        #: last process saw: the gateway's gate rows (the ambient gate) and the
+        #: moment's `social.focus` rows (the quiet edge). None until a read has
+        #: succeeded once; the first successful read adopts and emits nothing.
+        self._gate_seen: int | None = self._newest_id(self._gateway_source())
+        self._focus_seen: int | None = self._newest_id(rows.SOURCE)
+        #: BRIEF 455 (4): the people whose crossing into `silent` was taken,
+        #: until a focus row says the band left it.
+        self._quiet: set[str] = set()
+        #: BRIEF 455 (2): armed when his turn is seen ending under
+        #: `PAUSE_AFTER_SPEECH_S` ago, spent by the pause it makes. A turn this
+        #: process never saw end (a restart hours after it) is never armed.
+        self._pause_armed = False
         #: A RESTART IS A PUBLISH, and this task is restarted by one. Without
         #: the reload a fresh process reads a person who has been attentive for
         #: minutes as a new episode and writes an opening the room did not
@@ -908,6 +922,116 @@ class SceneTask:
         #: again on the next tick.
         self._activity = after
         out.extend(self.arrival_openings(ts))
+        out.extend(self.pause_openings(scene))
+        out.extend(self.row_openings(scene))
+        return out
+
+    # ---- BRIEF 455: the pause, the ambient gate and the quiet edge -------
+
+    @staticmethod
+    def _gateway_source() -> str:
+        from ..turn.gates import LEDGER_SOURCE
+        return LEDGER_SOURCE
+
+    def _newest_id(self, source: str) -> int | None:
+        try:
+            got = self._store.query("ledger", where={"source": source},
+                                    order="id desc", limit=1)
+        except Exception:  # noqa: BLE001 - adopted on the first good read
+            log.warning("scene: %s cursor read failed", source, exc_info=True)
+            return None
+        return int(got[0].get("id") or 0) if got else 0
+
+    def _rows_after(self, source: str, seen: int | None,
+                    ) -> tuple[int | None, list[dict[str, Any]]]:
+        """`(cursor, payloads)` of the `source` rows after `seen`, oldest first."""
+        if seen is None:
+            return self._newest_id(source), []
+        try:
+            got = self._store.query("ledger", where={"source": source,
+                                                     "id": {">": seen}},
+                                    order="id", limit=100)
+        except Exception:  # noqa: BLE001 - a reading never costs the scene
+            log.warning("scene: %s read failed", source, exc_info=True)
+            return seen, []
+        out = []
+        for stored in got:
+            row_id = stored.get("id")
+            if isinstance(row_id, int):
+                seen = max(seen, row_id)
+            payload = stored.get("json")
+            if isinstance(payload, dict):
+                out.append(payload)
+        return seen, out
+
+    def pause_openings(self, scene: dict[str, Any]) -> list[dict[str, Any]]:
+        """BRIEF 455 (2): `pause_after_speech`, one edge per turn of his.
+
+        The edge is the first reading at or past `PAUSE_AFTER_SPEECH_S` since his
+        turn ended with the robot not speaking, no onset and no run in flight --
+        so the robot's own reply to the turn is not the pause, the quiet after it
+        is. Armed by seeing the turn end under the window, spent by the pause.
+        """
+        conv = scene.get("conversation") or {}
+        since = conv.get("since_last_turn_end_s")
+        if not isinstance(since, (int, float)):
+            return []
+        if since < rows.PAUSE_AFTER_SPEECH_S:
+            self._pause_armed = True
+            return []
+        if (not self._pause_armed or conv.get("speaking") or conv.get("onset_busy")
+                or int(conv.get("runs_in_flight") or 0) > 0):
+            return []
+        self._pause_armed = False
+        return [opening_row(
+            kind=rows.OPENING_PAUSE_AFTER_SPEECH, strength=1.0,
+            detector="turn_end_quiet", window_s=rows.PAUSE_AFTER_SPEECH_S,
+            who=_sole_named(scene.get("people") or []), ts=scene["ts"])]
+
+    def row_openings(self, scene: dict[str, Any]) -> list[dict[str, Any]]:
+        """BRIEF 455 (1) and (4): the openings read off other writers' rows.
+
+        Read on every tick, changed scene or not, as the arrival is: a gate row
+        or a focus edge can land while the scene stands still.
+        """
+        ts = scene["ts"]
+        out: list[dict[str, Any]] = []
+        self._gate_seen, gates = self._rows_after(self._gateway_source(),
+                                                  self._gate_seen)
+        for gate in gates:
+            #: The floor's AMBIENT drop: what was said was said to the room.
+            if gate.get("kind") != "gate" or not str(gate.get("gate") or "").endswith(
+                    ":ambient"):
+                continue
+            if not self._ambient.admit(self._clock()):
+                continue
+            out.append(opening_row(
+                kind=rows.OPENING_AMBIENT_GATE, strength=1.0, detector="gate_ambient",
+                window_s=rows.AMBIENT_QUIET_S, who=_gate_who(gate), ts=ts))
+        self._focus_seen, social = self._rows_after(rows.SOURCE, self._focus_seen)
+        conv = scene.get("conversation") or {}
+        present = {p.get("who") for p in scene.get("people") or []
+                   if isinstance(p, dict)}
+        for focus in social:
+            who = focus.get("who")
+            if focus.get("event") != rows.FOCUS_ROW or not isinstance(who, str):
+                continue
+            if focus.get("band") != rows.FOCUS_BAND_SILENT:
+                self._quiet.discard(who)
+                continue
+            if who in self._quiet or focus.get("from_band") == rows.FOCUS_BAND_SILENT:
+                continue
+            #: The crossing is taken whether or not it is an opening: the edge is
+            #: the band's, and "not again until it leaves silent" holds either way.
+            if len(self._quiet) > 256:
+                self._quiet.clear()
+            self._quiet.add(who)
+            if who not in present or int(conv.get("runs_in_flight") or 0) > 0:
+                continue
+            out.append(opening_row(
+                kind=rows.OPENING_QUIET_SETTLED, strength=1.0,
+                detector="focus_band_silent", window_s=rows.FOCUS_FOLLOW_CROSS_S,
+                who=who, ts=ts))
         return out
 
     def arrival_openings(self, ts: str) -> list[dict[str, Any]]:
@@ -980,7 +1104,7 @@ class SceneTask:
             #: BRIEF 452 (2): an enter can ride a `room_now` whose scene did not
             #: change (the roster carried the person before they `entered`), so
             #: the arrival is read on every tick, not only on a changed one.
-            for opening in self.arrival_openings(row["ts"]):
+            for opening in self.arrival_openings(row["ts"]) + self.row_openings(row):
                 self._emit(opening)
             return None
         self._last_row = row
@@ -1000,6 +1124,17 @@ class SceneTask:
                 "coalesced": self._coalesced,
                 "ambient": self._ambient.describe(),
                 "feed": self._feed.describe()}
+
+
+def _gate_who(gate: dict[str, Any]) -> str | None:
+    """BRIEF 455 (1): the gate row's who when it is a roster key, else None --
+    the diarizer's `speaker_N` tag is not a person the head can find."""
+    from ..row_keys import KEY_RUNG_PREFIXES
+
+    detail = gate.get("detail")
+    addressing = detail.get("addressing") if isinstance(detail, dict) else None
+    who = addressing.get("who") if isinstance(addressing, dict) else None
+    return who if isinstance(who, str) and who.startswith(KEY_RUNG_PREFIXES) else None
 
 
 def _sole_named(people: list[dict[str, Any]]) -> str | None:

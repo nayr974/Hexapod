@@ -79,9 +79,12 @@ MOMENT_ARRIVAL = "arrival"
 MOMENT_PAUSE_AFTER_SPEECH = "pause_after_speech"
 MOMENT_AMBIENT_GATE = "ambient_gate"
 MOMENT_ACTIVITY_CHANGE = "activity_change"
+#: BRIEF 455 (4): he is present and has gone quiet (his focus band crossed into
+#: `silent` with no turn in flight). A full occasion, so a want can be spent.
+MOMENT_QUIET_SETTLED = "quiet_settled"
 OPENING_MOMENTS: tuple[str, ...] = (
     MOMENT_ATTENTIVE, MOMENT_ARRIVAL, MOMENT_PAUSE_AFTER_SPEECH,
-    MOMENT_AMBIENT_GATE, MOMENT_ACTIVITY_CHANGE,
+    MOMENT_AMBIENT_GATE, MOMENT_ACTIVITY_CHANGE, MOMENT_QUIET_SETTLED,
 )
 #: An item that suits any opening says so rather than listing five. It is not a
 #: sixth opening and the equality test above excludes it by name.
@@ -105,7 +108,9 @@ MOMENTS: tuple[str, ...] = (*OPENING_MOMENTS, MOMENT_ANY)
 #: and `rituals.claim` runs only in `social/perform.py` AFTER the gate chose an
 #: item this raiser offered. A raiser that asks at another opening adds that
 #: opening HERE, and every writer offers it from that day.
-RAISE_MOMENTS: tuple[str, ...] = (MOMENT_ATTENTIVE, MOMENT_ANY)
+#: BRIEF 455: `quiet_settled` is the third -- the raiser asks at it on a tick
+#: whose openings carry one (`moment._opening_kind`'s `kinds`).
+RAISE_MOMENTS: tuple[str, ...] = (MOMENT_ATTENTIVE, MOMENT_QUIET_SETTLED, MOMENT_ANY)
 
 #: HOW LONG AN ITEM STAYS WORTH RAISING, by the faculty that wrote it, DERIVED
 #: from each faculty's own horizon rather than chosen here -- a second set of
@@ -2157,6 +2162,7 @@ __all__ = [
     "MOMENT_PAUSE_AFTER_SPEECH",
     "OBLIGATION_VALUE",
     "OPENING_MOMENTS",
+    "MOMENT_QUIET_SETTLED",
     "ORIGINS",
     "RUNG_OBLIGATION",
     "RUNG_RAISE",

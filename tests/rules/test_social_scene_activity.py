@@ -274,8 +274,9 @@ def test_a_RESTART_mid_activity_does_not_fire_an_opening(store):
 
 def test_the_fifth_kind_is_in_the_closed_vocabulary():
     assert rows.OPENING_ACTIVITY_CHANGE in rows.OPENING_KINDS
-    assert len(rows.OPENING_KINDS) == 5
-    assert len(set(rows.OPENING_KINDS)) == 5
+    #: BRIEF 455 added the sixth, `quiet_settled`.
+    assert len(rows.OPENING_KINDS) == 6
+    assert len(set(rows.OPENING_KINDS)) == 6
 
 
 def test_the_scenes_activity_is_always_in_PERCEPTIONS_vocabulary(store):

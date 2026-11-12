@@ -178,13 +178,11 @@ CONVERSATION_STATES: tuple[str, ...] = (
 CONVERSATION_ACTIVE_STATES: frozenset[str] = (
     frozenset(CONVERSATION_STATES) - {CONVERSATION_IDLE})
 
-#: `social.opening` ledger rows: a moment at which the robot COULD speak. B1
-#: writes them and nothing reads them yet -- the row is the measurement that
-#: decides whether the detector is worth acting on, and acting is C1's.
+#: `social.opening` ledger rows: a moment at which the robot COULD act. The
+#: scene writes them and `MomentTask` answers each one and asks the gate at it.
 OPENING = "social.opening"
 
-#: The opening kinds B1 detects, CLOSED. The activity change waits for task 132;
-#: a departure and "the room went quiet" are not in B1 (brief, Not in scope).
+#: The opening kinds, CLOSED. A departure is not one.
 OPENING_ATTENTIVE = "attentive_episode"
 OPENING_ARRIVAL = "arrival"
 OPENING_PAUSE_AFTER_SPEECH = "pause_after_speech"
@@ -195,10 +193,21 @@ OPENING_AMBIENT_GATE = "ambient_gate"
 #: consumer adds no second hold and says so, where the attentive opening had to
 #: add one because the raw flip had none.
 OPENING_ACTIVITY_CHANGE = "activity_change"
+#: BRIEF 455 (4): a present person's focus band crossing into `silent` with no
+#: turn in flight -- an EDGE on his state, never a clock (personality.md:40-42).
+OPENING_QUIET_SETTLED = "quiet_settled"
 OPENING_KINDS: tuple[str, ...] = (
     OPENING_ATTENTIVE, OPENING_ARRIVAL, OPENING_PAUSE_AFTER_SPEECH,
-    OPENING_AMBIENT_GATE, OPENING_ACTIVITY_CHANGE,
+    OPENING_AMBIENT_GATE, OPENING_ACTIVITY_CHANGE, OPENING_QUIET_SETTLED,
 )
+#: BRIEF 455 (3): the openings at which the gate offers only the glance and
+#: emotion rungs. The robot answering overheard speech waits for the complete
+#: stack (Ryan's standing word), and a pause is his to fill first.
+WORDLESS_OPENINGS: frozenset[str] = frozenset({OPENING_AMBIENT_GATE,
+                                               OPENING_PAUSE_AFTER_SPEECH})
+#: BRIEF 455 (2): his turn ended this long ago with the robot silent, no onset
+#: and no run in flight -- the pause, once per turn.
+PAUSE_AFTER_SPEECH_S = 5.0
 #: BRIEF 452 (2): the arrival opening is written once per key per this long,
 #: perception's own re-greet window (`perception.people.REGREET_AFTER_SECONDS`)
 #: MIRRORED here because the brain never imports perception, and held equal by
@@ -1655,6 +1664,9 @@ __all__ = [
     "WHY_SCENE_ARM",
     "WHY_MUSIC_START",
     "OPENING_AMBIENT_GATE",
+    "OPENING_QUIET_SETTLED",
+    "PAUSE_AFTER_SPEECH_S",
+    "WORDLESS_OPENINGS",
     "OPENING_ARRIVAL",
     "OPENING_ATTENTIVE",
     "OPENING_KEYS",

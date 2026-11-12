@@ -2726,6 +2726,8 @@ class MomentTask:
         #: the posteriors are being fed at all.
         self.scored = 0
         self._seen_opening_id = 0
+        #: BRIEF 455 (4): this tick's opening kinds, set in `tick` before the drain.
+        self._tick_kinds: set[str] = set()
         #: BRIEF 452 (3): the inner life's scene arming last glanced at, by its
         #: ledger id. Adopted from the cursor at construction, so a restart does
         #: not glance a second time at an arming the last process already saw.
@@ -2984,6 +2986,9 @@ class MomentTask:
         #: reciprocal from day one and its initiations are not trained by its
         #: answers). The openings come from the answer path's own read because that
         #: read advances the cursor; initiating never re-reads them.
+        #: BRIEF 455 (4): the kinds this tick's openings carry, for the agenda's
+        #: moment (`_opening_kind`) -- set before the drain `_initiate` runs.
+        self._tick_kinds = {str(o.get("kind") or "") for _row_id, o in openings}
         decisions = self._initiate(
             scene=scene, present=[w for w in present if isinstance(w, str)],
             speaking=speaking, answered=answered, openings=openings,
@@ -3106,7 +3111,13 @@ class MomentTask:
         #: candidate that was worth doing then may not pass now.
         from mind.candidates import from_row, resolve_refs
 
-        queued = [c for c in (from_row(e) for e in self._moment.flush_held()) if c]
+        #: BRIEF 455 (3): a tick whose every occasion is wordless leaves the held
+        #: queue where it is -- a held want flushed at an occasion that cannot
+        #: offer it would be taken and never re-held. An obligation's own
+        #: occasion is a full one.
+        full = any(_full_occasion(o) for _row_id, o in openings)
+        queued = ([c for c in (from_row(e) for e in self._moment.flush_held()) if c]
+                  if full or obligations else [])
         #: **THE AGENDA JOIN IS RESOLVED HERE, from the opaque ref the held row
         #: carries.** The row stores `agenda_ref` (a hash) and never the ident,
         #: because the ident carries the subject as readable text and the held row
@@ -3123,10 +3134,10 @@ class MomentTask:
         queued = resolve_refs(queued, self._agenda_rows())
         occasions: list[tuple[str, dict[str, Any] | None]] = [
             (f"op{row_id}", opening) for row_id, opening in openings]
-        if obligations and not occasions:
+        if obligations and not full:
             #: An obligation with no opening gets its own occasion, keyed by the
             #: moment's clock so it is still ONE draw rather than one per tick.
-            occasions = [(f"ob{int(self._clock())}", None)]
+            occasions = [*occasions, (f"ob{int(self._clock())}", None)]
 
         for episode, opening in occasions:
             who = (opening or {}).get("who")
@@ -3150,7 +3161,7 @@ class MomentTask:
             #: minute, when it was the running total and the real per-occasion numbers were
             #: five, four and two drains of a 207-row store. The cumulative-counter-in-a-
             #: window fault, in the row I added to stop a different blindness.
-            for candidate in queued + fresh:
+            for candidate in _offered_at(opening, queued + fresh):
                 if answered_who is not None and getattr(candidate, "target",
                                                         None) == answered_who:
                     skipped += 1
@@ -3615,7 +3626,8 @@ class MomentTask:
         wall = self._moment._wall()
         present = [p.get("who") for p in (scene.get("people") or [])
                    if isinstance(p, dict) and isinstance(p.get("who"), str)]
-        due = agenda.due(state, now=wall, moment=_opening_kind(scene),
+        due = agenda.due(state, now=wall,
+                         moment=_opening_kind(scene, self._tick_kinds),
                          present=[w for w in present if isinstance(w, str)])
         #: BRIEF 380 (3): a DUE reaction holds every want-less bid until its
         #: shelf runs out, read off the agenda's own `due` and never re-derived.
@@ -4778,7 +4790,7 @@ def _immediate_reaction(candidate: Any) -> bool:
             and str(meta.get("immediate") or "") in agenda.IMMEDIATE_KINDS)
 
 
-def _opening_kind(scene: dict[str, Any]) -> str:
+def _opening_kind(scene: dict[str, Any], kinds: Any = ()) -> str:
     """The moment an agenda item is matched against, from the scene.
 
     The agenda matches on the OPENING's kind and the scene does not carry one, so this
@@ -4786,12 +4798,42 @@ def _opening_kind(scene: dict[str, Any]) -> str:
     somebody is attending, `MOMENT_ANY`'s partner otherwise. It is deliberately NOT the
     opening row's kind -- `agenda.due` is asked once per tick for all occasions, and
     passing one occasion's kind would filter the others' items out.
+
+    BRIEF 455 (4): ONE opening's kind IS the moment, when the tick carries a
+    `quiet_settled` (`kinds`) and nobody is attending: an `any` item matches it as
+    it matches `any`, so nothing the other occasions would have offered is lost.
     """
-    from mind.agenda import MOMENT_ANY, MOMENT_ATTENTIVE
+    from mind.agenda import MOMENT_ANY, MOMENT_ATTENTIVE, MOMENT_QUIET_SETTLED
 
     people = scene.get("people") or []
     attending = any(isinstance(p, dict) and p.get("attentive") for p in people)
-    return MOMENT_ATTENTIVE if attending else MOMENT_ANY
+    if attending:
+        return MOMENT_ATTENTIVE
+    return MOMENT_QUIET_SETTLED if MOMENT_QUIET_SETTLED in kinds else MOMENT_ANY
+
+
+#: BRIEF 455 (3): the rungs the gate is offered at a wordless opening -- the
+#: glance and the emotion rungs (`KIND_FOR_RUNG`), never speech.
+WORDLESS_OCCASION_RUNGS: frozenset[int] = frozenset(
+    r for r, k in rows.KIND_FOR_RUNG.items() if k in (rows.ACT_GLANCE, rows.ACT_EMOTION))
+
+
+def _full_occasion(opening: Mapping[str, Any] | None) -> bool:
+    """BRIEF 455 (3): may the gate offer speech at this occasion?"""
+    return str((opening or {}).get("kind") or "") not in rows.WORDLESS_OPENINGS
+
+
+def _offered_at(opening: Mapping[str, Any] | None, candidates: list[Any]) -> list[Any]:
+    """BRIEF 455 (3): the candidates the gate is asked about at this occasion.
+
+    Every one at a full occasion; at an ambient gate or a pause only the glance and
+    emotion rungs, because the robot answering overheard speech waits for the
+    complete stack (Ryan's standing word) and a pause is his to fill first.
+    """
+    if _full_occasion(opening):
+        return candidates
+    return [c for c in candidates
+            if int(getattr(c, "lowest_rung", -1)) in WORDLESS_OCCASION_RUNGS]
 
 
 def register(store: Any, task: MomentTask) -> None:

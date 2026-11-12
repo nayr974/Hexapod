@@ -507,8 +507,9 @@ def test_THE_DEFAULTED_MOMENT_IS_THE_AGENDAS_OWN_AND_TAKES_ANY_OPENING(store):
                   best_moment="attentive_episode")
     assert [m for m in OPENING_MOMENTS if moment_matches(narrow, m)] == [
         "attentive_episode"]
-    #: AND THE VOCABULARY IS NOT WIDENED: six names before 189 and six after.
-    assert len(MOMENTS) == 6 and MOMENT_ANY in MOMENTS
+    #: AND THE VOCABULARY IS NOT WIDENED BY 189: six names before it and six
+    #: after; BRIEF 455's `quiet_settled` is the seventh, an opening the scene writes.
+    assert len(MOMENTS) == 7 and MOMENT_ANY in MOMENTS
 
 
 def test_AN_IDEA_WITH_NO_SUBJECT_IS_REFUSED_AT_THE_SHAPE_and_the_applier_guards_it():

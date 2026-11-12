@@ -60,7 +60,10 @@ def _raisers_moments() -> set[str]:
 
     return {_opening_kind({"people": [{"who": ME, "attentive": True}]}),
             _opening_kind({"people": [{"who": ME, "attentive": False}]}),
-            _opening_kind({"people": []})}
+            _opening_kind({"people": []}),
+            #: BRIEF 455: a tick that carries a `quiet_settled` opening
+            _opening_kind({"people": [{"who": ME, "attentive": False}]},
+                          {agenda.MOMENT_QUIET_SETTLED})}
 
 
 def test_THE_SCHEMAS_MOMENTS_ARE_THE_RAISERS_MOMENTS():
