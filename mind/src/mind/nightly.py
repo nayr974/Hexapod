@@ -166,6 +166,11 @@ class Digest:
     #: `{faculty: reason}` for every dependency that failed, timed out or was
     #: never registered. A faculty runs anyway and records what it missed.
     gaps: dict[str, str] = field(default_factory=dict)
+    #: BRIEF 451: the live conversation's session id, HANDED IN by the brain
+    #: (`brain.app.Config.session_id`, through `NightlyWindow` and the pool),
+    #: so a faculty that reads his turns never spells or env-reads it. "" is
+    #: a window that was handed none, and such a faculty reads no turns.
+    session_id: str = ""
 
     def get(self, key: str, default: Any = None) -> Any:
         """Read one digest field. `digest.get("events", [])`."""
@@ -1028,7 +1033,7 @@ class GatewayHeld(GatewayFailed):
 
 def _child(conn: Any, factory: Callable[[], StoreLike], f: Faculty,
            digest_data: dict, gaps: dict, upstream: dict,
-           day: date) -> None:  # pragma: no cover - runs in the spawned child
+           day: date, session_id: str = "") -> None:  # pragma: no cover - runs in the spawned child
     """The spawned process' whole life: open a store, run one faculty, send.
 
     Nothing is raised out of here: the pipe carries `("done", ok, ...)` and
@@ -1051,6 +1056,7 @@ def _child(conn: Any, factory: Callable[[], StoreLike], f: Faculty,
             priority=f.priority,
             upstream=dict(upstream or {}),
             gaps=dict(gaps or {}),
+            session_id=str(session_id or ""),
         )
         result = f.run(store, digest, day)
         outcome = dict(result) if isinstance(result, Mapping) else {"result": result}
@@ -1195,8 +1201,11 @@ class NightlyPool:
         window: tuple[str, str] = (WINDOW_START, WINDOW_END),
         runner: Callable[[Faculty, StoreLike, Digest, date], RunnerResult] | None = None,
         start_method: str = "spawn",
+        session_id: str = "",
     ) -> None:
         self.store_factory = store_factory
+        #: BRIEF 451: handed to every faculty on `Digest.session_id`.
+        self.session_id = str(session_id or "")
         #: Parent-side, thread-safe, blocking. The wiring in `brain/app.py`
         #: submits it to the brain's loop; a test passes a fake. `None` means
         #: the window runs model-free and a faculty's call fails on its row.
@@ -1255,7 +1264,7 @@ class NightlyPool:
         proc = ctx.Process(
             target=_child,
             args=(child, self.store_factory, f, digest.data, digest.gaps,
-                  digest.upstream, day),
+                  digest.upstream, day, digest.session_id),
             name=f"nightly:{f.name}",
             daemon=False,
         )
@@ -1330,7 +1339,8 @@ class NightlyPool:
         """
         chosen = self.faculties()
         wanted = set(only) if only is not None else None
-        ctx = Digest(target_date=target_date, data=dict(digest or {}))
+        ctx = Digest(target_date=target_date, data=dict(digest or {}),
+                     session_id=self.session_id)
         runs: dict[str, FacultyRun] = {
             f.name: FacultyRun(name=f.name, tier=f.tier, priority=f.priority) for f in chosen
         }

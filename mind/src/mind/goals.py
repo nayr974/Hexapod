@@ -160,19 +160,25 @@ CITE_PREFIX = {CITE_TURN: "t", CITE_INTEREST: "i", CITE_TOPIC: "p", CITE_RESOLVE
 #: `brain.row_keys.HIS_TURN_SOURCES`, held equal by test 451 (the
 #: `row_keys.py` precedent); a caller may hand the pair in instead.
 HIS_SOURCES: tuple[str, ...] = ("voice", "web")
-#: The live session, by the name `MindConfig.from_env` reads. Bench sessions
-#: are excluded by this filter and never by name (`taste.voiced_where`).
-SESSION_ENV = "BRAIN_SESSION_ID"
-SESSION_DEFAULT = "reachy"
+#: The live session is HANDED IN (`Digest.session_id`, from the brain's
+#: `Config.session_id` through `NightlyWindow` and the pool), never read from
+#: the environment nor defaulted here: `mind/` must not be a second owner of
+#: that value (task 306's reasoning for `taste.tick`). Bench sessions are
+#: excluded by this filter and never by name. A pass handed no session reads
+#: no turns, and says so on its outcome (`his_turns_why`).
+NO_SESSION = "no live session handed in"
 #: How much of his day reaches the prompt: the newest turns, oldest first.
 HIS_TURNS_SCAN = 500
 PROMPT_HIS_TURNS = 24
 HIS_TURN_CHARS = 240
-#: BRIEF 450's row. NOT ON MAIN when 451 was drafted, so it is read
-#: defensively: entries shaped `{topic, charge, last, evidence[]}` under any
-#: of these members, an absent or misshapen row being no interests.
+#: BRIEF 450's row (`mind.interests.STATE`, `ITEMS_MEMBER`), respelled so
+#: this module imports nothing of 450's and a tree without it reads no
+#: interests; test 451 holds the two equal once 450 is in the tree. Entries
+#: are `{topic, charge, status, ...}`; only an ACTIVE entry with a positive
+#: charge is a source (a faded interest, or an aversion, is not a want).
 INTERESTS_STATE = "mind.interests"
-INTERESTS_MEMBERS = ("interests", "items", "entries")
+INTERESTS_MEMBER = "interests"
+INTERESTS_ACTIVE = "active"
 PROMPT_INTERESTS = 6
 PROMPT_TOPICS = 6
 PROMPT_RESOLVED = 6
@@ -1099,12 +1105,6 @@ def _goal_lines(g: Mapping[str, Any]) -> str:
                         for e in spoken)])
 
 
-def session_id(env: Mapping[str, str] | None = None) -> str:
-    """The live session's id, `BRAIN_SESSION_ID`, as `MindConfig.from_env` reads it."""
-    return str((os.environ if env is None else env).get(SESSION_ENV) or "").strip() \
-        or SESSION_DEFAULT
-
-
 def his_turns(store: StoreLike, target_date: _date, *, tz: str = DEFAULT_TZ,
               session: str | None = None,
               his_sources: Sequence[str] = HIS_SOURCES) -> list[dict[str, Any]]:
@@ -1119,7 +1119,7 @@ def his_turns(store: StoreLike, target_date: _date, *, tz: str = DEFAULT_TZ,
     from . import daynotes
 
     sources = tuple(str(s) for s in his_sources)
-    live = session_id() if session is None else str(session)
+    live = str(session or "").strip()
     if not sources or not live:
         return []
     start, end = daynotes.note_day_bounds(target_date, tz)
@@ -1157,12 +1157,11 @@ def _interest_rows(store: StoreLike) -> list[Mapping[str, Any]]:
         row = read_state(store, INTERESTS_STATE)
     except Exception:  # noqa: BLE001 - an unreadable row is no interests
         return []
-    found: object = row if isinstance(row, list) else None
-    if isinstance(row, Mapping):
-        found = next((row[m] for m in INTERESTS_MEMBERS if isinstance(row.get(m), list)),
-                     None)
+    found = row.get(INTERESTS_MEMBER) if isinstance(row, Mapping) else None
     rows = [e for e in (found if isinstance(found, list) else [])
-            if isinstance(e, Mapping) and str(e.get("topic") or "").strip()]
+            if isinstance(e, Mapping) and str(e.get("topic") or "").strip()
+            and str(e.get("status") or INTERESTS_ACTIVE) == INTERESTS_ACTIVE
+            and as_float(e.get("charge")) > 0.0]
     rows.sort(key=lambda e: -as_float(e.get("charge")))
     return rows
 
@@ -1419,12 +1418,21 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
 
     #: BRIEF 451: what a new goal may cite, read ONCE and used twice -- the
     #: prompt's list and the citation's check are the same dict.
-    sources = mint_sources(store, target_date, tz=tz, session=session,
+    #: The live session is the pool's (`Digest.session_id`), or a caller's.
+    live = str(session if session is not None
+               else getattr(digest, "session_id", "") or "").strip()
+    sources = mint_sources(store, target_date, tz=tz, session=live,
                            his_sources=his_sources)
     out["his_turns"] = sum(1 for s in sources.values() if s.get("kind") == CITE_TURN)
-    mintable = bool(d.intentions or d.events or sources)
+    if not live:
+        out["his_turns_why"] = NO_SESSION
+    #: BRIEF 451: the digest's intentions and events are context, no longer
+    #: sources -- a night with nothing citable mints nothing, so with no goals
+    #: either there is nothing to call the model about.
+    mintable = bool(sources)
     if not (state.get("goals") or []) and not mintable:
-        why = "no goals and nothing to mint from (no intentions, no events)"
+        why = ("no goals and nothing to mint from (no turns of his, interests, "
+               "worked topics or resolved curiosities)")
         state["last_pass"] = {"at": iso(now), "date": day, "skipped": why}
         save(store, state, now=now)
         _row(store, PASS_EVENT, {"at": now, "ts": iso(now), "date": day,
@@ -1462,8 +1470,8 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
             counts["artefact_refused"] += int(bool(applied["artefact_refused"]))
         #: BRIEF 451 (5): the night's allowance, 2 with his turns present.
         allowed = new_max(sources)
-        for item in (payload.get("new") or []):
-            item = item if isinstance(item, Mapping) else {}
+        for offered in (payload.get("new") or []):
+            item: Mapping[str, Any] = offered if isinstance(offered, Mapping) else {}
             if counts["minted"] >= allowed:
                 break
             #: BRIEF 451 (1): NO CITATION, NO GOAL. A refused row does not

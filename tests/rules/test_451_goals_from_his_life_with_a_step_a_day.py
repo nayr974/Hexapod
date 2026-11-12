@@ -26,6 +26,7 @@ from brain.row_keys import HIS_TURN_SOURCES
 from brain.store import Store
 from mind.common import DEFAULT_TZ, epoch
 from mind.nightly import Digest as Context
+from mind.nightly import Faculty, NightlyPool, inline_runner
 
 from mind import goals, reach_out
 
@@ -72,8 +73,10 @@ def _day_of_turn(row: dict) -> _date:
     return _day_of(epoch(row["ts"]))
 
 
-def _ctx(gateway, day: _date, **digest) -> Context:
-    return Context(target_date=day, data=dict(digest), gateway=gateway)
+def _ctx(gateway, day: _date, *, session: str = SESSION, **digest) -> Context:
+    """The pool's context, the live session HANDED IN on it (`Digest.session_id`)."""
+    return Context(target_date=day, data=dict(digest), gateway=gateway,
+                   session_id=session)
 
 
 def _new(title: str, *cites: str, about: str = "him", step: str = STEP) -> dict:
@@ -104,10 +107,11 @@ def _goal(store, *, at: float, title: str = TITLE, step: str = STEP) -> dict:
 
 
 def _seed_interest(store, topic: str) -> None:
-    """Brief 450's row, whose writer is not on main: the documented entry shape
-    `{topic, charge, last, evidence[]}`, written as a state row."""
+    """Brief 450's row in its writer's shape (`mind.interests.empty_state`,
+    `touch`): `{interests: [{topic, charge, status, ...}]}`, as a state row."""
     store.set("state", goals.INTERESTS_STATE, {"json": {"interests": [
-        {"topic": topic, "charge": 0.8, "last": None, "evidence": []}]}}, writer="test")
+        {"topic": topic, "charge": 0.8, "status": "active", "last": None,
+         "evidence": []}]}}, writer="test")
 
 
 # ------------------------------------------------- (1) the citation
@@ -122,7 +126,7 @@ def test_A_GOAL_CITING_HIS_TURN_IS_MINTED_and_one_citing_nothing_is_REFUSED(stor
                              _new(TITLE, token)))
     out = goals.nightly(store, _ctx(gateway, _day_of_turn(turn),
                                     day_summary="a day", events=["he talked about birds"]),
-                        _day_of_turn(turn), session=SESSION,
+                        _day_of_turn(turn),
                         his_sources=HIS_TURN_SOURCES)
 
     assert out["minted"] == 1 and out["refused"] == 1, out
@@ -147,12 +151,14 @@ def test_ONLY_HIS_TURNS_ON_THE_LIVE_SESSION_ARE_CITABLE(store):
     bench = _turn(store, "bench words", session=BENCH_SESSION)
     social = _turn(store, "an impulse of the robot's own", source="social")
     robot = _turn(store, "the robot's reply", role="assistant", source="voice")
+    #: Something citable, so the pass runs and the three rows reach the check.
+    _seed_interest(store, "the birds at his feeder")
     gateway = Gateway(_reply(_new("From the bench", f"t{bench['id']}"),
                              _new("From an impulse", f"t{social['id']}"),
                              _new("From its own reply", f"t{robot['id']}")))
     day = _day_of_turn(bench)
     out = goals.nightly(store, _ctx(gateway, day, events=["something happened"]), day,
-                        session=SESSION, his_sources=HIS_TURN_SOURCES)
+                        his_sources=HIS_TURN_SOURCES)
 
     assert out["minted"] == 0 and out["refused"] == 3 and out["his_turns"] == 0, out
     assert "bench words" not in _user(gateway)
@@ -173,7 +179,7 @@ def test_AN_INTEREST_IS_A_MINT_SOURCE(store):
     _seed_interest(store, "the birds at his feeder")
     day = _day_of(time.time())
     gateway = Gateway(_reply(_new(TITLE, "i1")))
-    out = goals.nightly(store, _ctx(gateway, day), day, session=SESSION)
+    out = goals.nightly(store, _ctx(gateway, day), day)
 
     assert out["minted"] == 1 and out["refused"] == 0, out
     assert "[i1] the birds at his feeder" in _user(gateway)
@@ -193,7 +199,7 @@ def test_THE_RENDERED_INPUTS_CARRY_NO_WORKING_TOWARD_TEXT(store):
         gateway, day,
         day_summary=f"A quiet day.\n## Working toward\n- {goal['title']}\n",
         intentions=[goal["title"], "ask him how the garden is doing"],
-        events=["he mentioned the feeder"]), day, session=SESSION)
+        events=["he mentioned the feeder"]), day)
 
     user = _user(gateway)
     assert "## Working toward" not in user
@@ -218,12 +224,10 @@ def test_A_SECOND_SELF_REFERENTIAL_GOAL_IS_REFUSED(store):
         _reply(_new("Understand my own voice better", token, about="him"),
                _new("Notice more about how I feel", token, about="self"),
                _new(TITLE, token, about="him")))
-    first = goals.nightly(store, _ctx(gateway, day, events=["a day"]), day,
-                          session=SESSION)
+    first = goals.nightly(store, _ctx(gateway, day, events=["a day"]), day)
     assert first["minted"] == 1 and first["meta_refused"] == 0, first
 
-    second = goals.nightly(store, _ctx(gateway, day, events=["a day"]), day,
-                           session=SESSION)
+    second = goals.nightly(store, _ctx(gateway, day, events=["a day"]), day)
     assert second["meta_refused"] == 2 and second["minted"] == 1, second
     active = goals.active_goals(goals.load(store))
     assert sum(1 for g in active if goals.about_self(g)) == goals.META_CAP == 1
@@ -308,8 +312,7 @@ def test_NEW_MAX_IS_2_WITH_HIS_TURNS_PRESENT_and_1_without(store):
     day = _day_of(time.time())
     three = [_new("First thing", "i1"), _new("Second thing", "i1"),
              _new("Third thing", "i1")]
-    without = goals.nightly(store, _ctx(Gateway(_reply(*three)), day), day,
-                            session=SESSION)
+    without = goals.nightly(store, _ctx(Gateway(_reply(*three)), day), day)
     assert without["his_turns"] == 0 and without["minted"] == 1, without
 
     turn = _turn(store)
@@ -318,7 +321,7 @@ def test_NEW_MAX_IS_2_WITH_HIS_TURNS_PRESENT_and_1_without(store):
     three = [_new("Fourth thing", token), _new("Fifth thing", token),
              _new("Sixth thing", token)]
     gateway = Gateway(_reply(*three))
-    with_turns = goals.nightly(store, _ctx(gateway, day), day, session=SESSION)
+    with_turns = goals.nightly(store, _ctx(gateway, day), day)
     assert with_turns["his_turns"] == 1 and with_turns["minted"] == 2, with_turns
     system = gateway.calls[0]["messages"][0]["content"]
     assert f"at most {goals.NEW_MAX_WITH_HIS_TURNS}" in system
@@ -343,3 +346,169 @@ def test_THE_GOAL_LINE_NAMES_THE_STEP_TAKEN_TODAY_and_not_tomorrow(store):
     #: The stored line is bare: "today" is rendered at read time.
     assert state["goal_line"] == f"Working toward: {TITLE} (next: {STEP})"
     assert goals.step_today_clause(state, now=at + DAY_S) == ""
+
+
+# ------------------------------------------- the live session is handed in
+
+
+def test_THE_SESSION_IS_HANDED_IN_and_the_environment_is_never_read(store, monkeypatch):
+    """A pass handed no session reads no turns -- even with `BRAIN_SESSION_ID`
+    naming the session his turn is on -- and says why on its outcome.
+    MUTATION: read the session from the environment, or default it here."""
+    monkeypatch.setenv("BRAIN_SESSION_ID", SESSION)
+    turn = _turn(store)
+    day = _day_of_turn(turn)
+    gateway = Gateway(_reply(_new(TITLE, f"t{turn['id']}")))
+    out = goals.nightly(store, _ctx(gateway, day, session="", events=["birds"]), day)
+    assert out["his_turns"] == 0 and out["his_turns_why"] == goals.NO_SESSION, out
+    assert out["skipped"].startswith("no goals and nothing to mint from"), out
+    assert gateway.calls == []
+
+
+_SEEN: list[str] = []
+
+
+def _probe(store, digest, day) -> dict:
+    """A faculty that records the session its context carries."""
+    _SEEN.append(digest.session_id)
+    return {"ok": True}
+
+
+def test_THE_POOL_HANDS_THE_SESSION_TO_EVERY_FACULTY(store):
+    """`NightlyPool(session_id=)` reaches `Digest.session_id` by the inline
+    runner and by the spawned child's own constructor (`_child`). MUTATION:
+    drop the pool's `session_id` from the context it builds."""
+    from mind import nightly as nightly_mod
+
+    _SEEN.clear()
+    probe = Faculty(name="probe451", run=_probe, timeout_s=10.0, order=1)
+    pool = NightlyPool(faculties=[probe], runner=inline_runner(), session_id="live-451")
+    pool.run(store, target_date=_day_of(time.time()), resume=False)
+    assert _SEEN == ["live-451"]
+
+    class Conn:
+        def __init__(self) -> None:
+            self.sent: list = []
+
+        def send(self, item) -> None:
+            self.sent.append(item)
+
+    conn = Conn()
+    nightly_mod._child(conn, lambda: store, probe, {}, {}, {}, _day_of(time.time()),
+                       "live-451")
+    assert _SEEN == ["live-451", "live-451"] and conn.sent[0][1] is True, conn.sent
+
+
+def test_THE_BRAIN_HANDS_ITS_OWN_SESSION_TO_THE_WINDOW(store, monkeypatch):
+    """`build_nightly` passes `brain.config.session_id` to the pool, the value
+    `Config.from_env` read once. MUTATION: build the window without it."""
+    from types import SimpleNamespace
+
+    from brain.scheduler import nightly as window_mod
+
+    monkeypatch.setenv("BRAIN_NIGHTLY", "1")
+    brain = SimpleNamespace(store=store, gateway=None,
+                            config=SimpleNamespace(session_id="live-451"))
+    window = window_mod.build_nightly(brain)
+    assert window is not None and window.pool.session_id == "live-451"
+
+
+# ------------------------------------------- 450's row, reconciled
+
+
+def test_A_FADED_INTEREST_IS_NOT_A_SOURCE(store):
+    """Only an ACTIVE entry with a positive charge is citable (450 fades an
+    entry in place, never deleting it). MUTATION: drop the status test."""
+    store.set("state", goals.INTERESTS_STATE, {"json": {"interests": [
+        {"topic": "an old faded thing", "charge": 0.04, "status": "faded"},
+        {"topic": "the birds at his feeder", "charge": 0.6, "status": "active"}]}},
+        writer="test")
+    sources = goals.mint_sources(store, _day_of(time.time()))
+    assert [s["text"] for s in sources.values()] == ["the birds at his feeder"]
+
+
+def test_THE_INTERESTS_ROW_IS_450S_ROW():
+    """Held equal to brief 450's writer once it is in the tree."""
+    interests = pytest.importorskip("mind.interests")
+    assert goals.INTERESTS_STATE == interests.STATE
+    assert goals.INTERESTS_MEMBER == interests.ITEMS_MEMBER
+    assert goals.INTERESTS_ACTIVE == interests.ACTIVE
+
+
+# ------------------------------------------- the brain's three edits
+
+
+def test_THE_SELF_BLOCK_GOAL_LINE_NAMES_TODAYS_STEP_even_when_the_prelude_carries_it(store):
+    """`self_block._goal` renders ` (today: ...)` from the row at read time,
+    and a sealed prelude carrying the bare line does not swallow the news.
+    MUTATION: drop the `step_today_clause` call in `_goal`."""
+    from brain.context import self_block
+
+    at = epoch(_turn(store)["ts"])
+    goal = _goal(store, at=at)
+    goals.record_daily_step(store, goal["id"], "Read about chickadees.", now=at)
+    row = goals.load(store)
+    bare = row["goal_line"]
+    carried = f"## On my mind\n{bare}"
+    ctx = self_block.Ctx(state={self_block.GOALS_KEY: row,
+                                self_block.PRELUDE_TEXT_KEY: carried}, now=at)
+    line = self_block._goal(ctx)
+    assert line.startswith(bare + " (today: Read about chickadees.)"), line
+    #: A robot-day later, the prelude's copy stands alone again.
+    later = self_block.Ctx(state={self_block.GOALS_KEY: row,
+                                  self_block.PRELUDE_TEXT_KEY: carried}, now=at + DAY_S)
+    assert self_block._goal(later) == ""
+
+
+def test_THE_IDLE_TICK_TAKES_THE_DAYS_ONE_STEP_through_the_reflective_harness(store):
+    """`InnerLife._idle_goal_step` -> `_daily_goal_step` ->
+    `ReflectiveJobs.run_goal_daily_step` -> `goals.apply_daily_step`, over the
+    REAL client at the transport (`relief_bench`): with no enrichment goal
+    open, the first idle tick of the robot-day steps the nightly goal, a tick
+    past the refractory the same day does not, and the next day's does.
+    MUTATION: drop the `_daily_goal_step` call (no tick steps the goal)."""
+    import asyncio
+
+    from brain.mind_loop import inner_life
+    from brain.mind_loop.loop import MindConfig, MindLoop
+    from brain.turn import ManualClock, RunEngine
+
+    from mind import daynotes
+    from tests.rules import relief_bench
+    from tests.rules.test_inner_life_research import ScriptedGateway
+
+    anchor = epoch(_turn(store, "anchor", session=BENCH_SESSION)["ts"])
+    start, _end = daynotes.note_day_bounds(_day_of(anchor), DEFAULT_TZ)
+    goal = _goal(store, at=start + 3600.0)
+    clock = {"t": start + 2 * 3600.0}
+    engine = RunEngine(store=store, gateway=ScriptedGateway(*["DETAIL x | y | z"] * 4),
+                       broadcast=lambda s, f: None, clock=ManualClock(1000.0),
+                       merge_window_s=0.0)
+    loop = MindLoop(store=store, gateway=None, engine=engine,
+                    config=MindConfig(enabled=True, inner_life=True),
+                    clock=lambda: clock["t"])
+    transport, sent = relief_bench.engine(
+        {"thought": "Birds, then.", "text": "Read about chickadees."},
+        {"thought": "Again.", "text": "Read about juncos."})
+    relief_bench.wire(loop, transport)
+    faculty = inner_life.InnerLife(loop)
+
+    first = asyncio.run(faculty.mull("act", now=clock["t"]))
+    assert first.get("goal_step", {}).get("advanced") is True, first
+    assert len(sent) == 1 and STEP in json_text(sent[0])
+    clock["t"] += goals.STEP_REFRACTORY_S + 120.0
+    second = asyncio.run(faculty.mull("act", now=clock["t"]))
+    assert not second.get("goal_step"), second
+    assert len(sent) == 1
+    clock["t"] += DAY_S
+    third = asyncio.run(faculty.mull("act", now=clock["t"]))
+    assert third.get("goal_step", {}).get("advanced") is True, third
+    notes = [e["note"] for e in goals.find(goals.load(store), goal["id"])["log"]]
+    assert notes == [goals.STEPPED_PREFIX + "Read about chickadees.",
+                     goals.STEPPED_PREFIX + "Read about juncos."]
+
+
+def json_text(body: dict) -> str:
+    import json
+
+    return json.dumps(body)

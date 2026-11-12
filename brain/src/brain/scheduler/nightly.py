@@ -289,6 +289,7 @@ class NightlyWindow:
         store_path: str | None = None,
         pool: Any = None,
         loop: asyncio.AbstractEventLoop | None = None,
+        session_id: str = "",
     ) -> None:
         from mind.nightly import NightlyPool
 
@@ -311,6 +312,8 @@ class NightlyWindow:
             size=self.config.size,
             timeouts=self.config.timeouts,
             window=self.config.window,
+            #: BRIEF 451: the live session, handed to the faculties.
+            session_id=session_id,
         )
         self.last: dict[str, Any] = {}
         self.armed: str | None = None
@@ -626,7 +629,13 @@ def build_nightly(brain: Any) -> NightlyWindow | None:
         log.info("nightly: disabled (BRAIN_NIGHTLY=0)")
         return None
     try:
-        return NightlyWindow(store=brain.store, gateway=brain.gateway, config=config)
+        #: BRIEF 451: the brain's own session id (`Config.session_id`, read
+        #: once from `BRAIN_SESSION_ID`) is HANDED to the faculties, so the
+        #: goals pass reads his turns of the live conversation and never a
+        #: bench session's, without `mind/` spelling or env-reading the id.
+        session = str(getattr(getattr(brain, "config", None), "session_id", "") or "")
+        return NightlyWindow(store=brain.store, gateway=brain.gateway, config=config,
+                             session_id=session)
     except Exception as exc:  # noqa: BLE001 - a broken night is not a dead brain
         log.warning("nightly: could not be built (%s: %s)", type(exc).__name__, exc)
         return None

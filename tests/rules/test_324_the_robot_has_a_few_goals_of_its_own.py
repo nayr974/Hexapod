@@ -129,6 +129,15 @@ def ctx(gateway=None, *, day: _date = None, **digest) -> Context:
     return Context(target_date=day or TARGET, data=dict(digest), gateway=gateway)
 
 
+def seed_interest(store, topic: str = "the window thread") -> str:
+    """BRIEF 451: something a new goal may cite (an interest, `i1`). A goal is
+    no longer minted from the robot's own intentions or events alone."""
+    store.set("state", goals.INTERESTS_STATE, {"json": {goals.INTERESTS_MEMBER: [
+        {"topic": topic, "charge": 0.5, "status": goals.INTERESTS_ACTIVE}]}},
+        writer="test")
+    return "i1"
+
+
 def seed_digest(store, **fields) -> None:
     """Last night's digest, THROUGH `becoming.save_digest`."""
     becoming.save_digest(store, DigestPayload(date=TARGET.isoformat(), **fields))
@@ -244,6 +253,7 @@ def test_a_seeded_digest_with_ONE_INTENTION_and_NO_GOALS_mints_EXACTLY_ONE(store
     """
     seed_digest(store, intentions=["get better at noticing when he is tired"],
                 day_summary="a quiet day at the desk")
+    cite = seed_interest(store, "how Ryan is at the end of the day")
     gateway = Gateway({
         "update": [],
         #: TWO offered, one allowed: the cap is this faculty's and not the
@@ -251,8 +261,9 @@ def test_a_seeded_digest_with_ONE_INTENTION_and_NO_GOALS_mints_EXACTLY_ONE(store
         "new": [
             {"title": "Notice when Ryan is tired", "kind": "relational",
              "horizon": "ongoing", "motivation": "I want to be easier to be around",
-             "next_step": "check his voice at the end of the day"},
-            {"title": "A second thing", "next_step": "ask him about it tomorrow"},
+             "next_step": "check his voice at the end of the day", "cites": [cite]},
+            {"title": "A second thing", "next_step": "ask him about it tomorrow",
+             "cites": [cite]},
         ],
         "focus": "",
     })
@@ -295,9 +306,12 @@ def test_the_call_is_SKIPPED_AND_STAMPED_with_no_goals_and_nothing_to_mint_from(
     assert gateway.calls == []
     assert goals.load(store)["last_pass"]["skipped"] == out["skipped"]
 
-    #: AND IT IS NOT SKIPPED on an event alone -- `events` is one of the two
-    #: things there is to mint from.
-    out2 = goals.nightly(store, ctx(Gateway({"new": [{"title": "Learn his kettle"}]}),
+    #: AND IT IS NOT SKIPPED with something citable (BRIEF 451: his turns,
+    #: an interest, a worked topic or a resolved curiosity; the digest's own
+    #: events and intentions are context and no longer a source).
+    cite = seed_interest(store, "his kettle")
+    out2 = goals.nightly(store, ctx(Gateway({"new": [{"title": "Learn his kettle",
+                                                      "cites": [cite]}]}),
                                     events=["the kettle boiled over"]), TARGET)
     assert "skipped" not in out2, out2
     assert out2["minted"] == 1
@@ -457,8 +471,10 @@ def test_a_SIXTH_active_goal_PAUSES_THE_STALEST(store):
     #: the ladder demotes the same second.
     assert len([g for g in state["goals"] if g["status"] == "active"]) == 5
     goals.save(store, state, now=BASE)
+    cite = seed_interest(store)
     out = goals.nightly(store, ctx(Gateway({"new": [{"title": "A seventh thing",
-                                                     "next_step": "check it tomorrow"}]}),
+                                                     "next_step": "check it tomorrow",
+                                                     "cites": [cite]}]}),
                                    events=["something happened"]), TARGET)
     assert out["minted"] == 0 and out["new_over_cap"] == 1, out
     assert goals.find(goals.load(store), "a seventh thing") is None
@@ -1081,8 +1097,9 @@ def test_the_pass_writes_a_LEDGER_ROW_of_counts_and_never_a_title(store):
     the two would see different passes' numbers).
     """
     seed_digest(store, intentions=["finish the window thread"])
+    cite = seed_interest(store)
     gateway = Gateway({"new": [{"title": "Finish the window thread",
-                               "next_step": "read it again on Friday"}]})
+                               "next_step": "read it again on Friday", "cites": [cite]}]})
     goals.nightly(store, ctx(gateway, intentions=["finish the window thread"]), TARGET)
 
     rows = store.query("ledger", where={"source": goals.LEDGER_SOURCE}, limit=50)
