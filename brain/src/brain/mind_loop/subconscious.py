@@ -30,6 +30,14 @@ Three rules shape the flow, none of them a counter (decision 83):
 3. ENERGY THINS IT. The salience an event needs rises with rest depth;
    quiet (459's `RestScalar.quiet`, from the first heavy blink), or nobody
    present, no pass.
+4. IT GETS USED TO THINGS (BRIEF 466): the salience a change of one event
+   kind needs rises by `HABIT_STEP` with each pass of that kind that ended
+   `nothing` or filed, and falls back to the rest bar when a pass of that kind
+   yields strength `HABIT_RESET_STRENGTH` or more, or when the kind was absent
+   (a whole pass ran with no row of it read) and returns. An edge, no clock;
+   the state is `habit` on the stream's own row and `/health.subconscious.bar`
+   shows it. A change in a food's or object's NAME alone is no change
+   (`scene_key`).
 
 **PAUSED DURING SPEECH** (decision 174): from his speech onset until the
 robot's reply has finished playing no pass starts, and one in flight closes
@@ -184,6 +192,14 @@ MARK_WORDS = ("raised", "let_pass", "resolved", "asked")
 #: BRIEF 460 (5): the reply that was not JSON, counted by cause on
 #: `/health.subconscious.bad_json` (a nested key; `HEALTH_WRITES` unchanged).
 BAD_JSON = "bad_json"
+#: BRIEF 466 (1): HABITUATION. Each pass of a kind that ended `nothing` or
+#: filed raises that kind's bar by this much, up to `HABIT_MAX` (so his turn,
+#: 0.9, still starts a pass awake); a pass of the kind at this strength or
+#: more, or the kind's return after an absent pass, puts it back.
+HABIT_KEY = "habit"
+HABIT_STEP = 0.1
+HABIT_MAX = 0.6
+HABIT_RESET_STRENGTH = 5
 #: (5): the line in his turn.
 SURFACE_MIN_STRENGTH = 5
 SURFACE_MAX_AGE_S = 600.0
@@ -412,6 +428,8 @@ class Thought:
     valid: bool = True
     filed: str = ""
     meets: str = ""
+    #: BRIEF 466 (4): a filed thought is strength 0; the model's number is here.
+    was: int | None = None
 
     def as_dict(self) -> dict[str, Any]:
         return {"thought": self.thought, "kind": self.kind, "strength": self.strength,
@@ -422,6 +440,9 @@ def nothing(why: str) -> Thought:
     return Thought("", KIND_NOTHING, 0, valid=False, filed=why)
 
 
+#: A turn id (`t<id>`): never what a `connect` meets (BRIEF 466 (2)).
+_TURN_ID = re.compile(r"t\d+")
+
 FIELDS = ("thought", "kind", "strength", "touches", "meets", "feeling")
 
 
@@ -430,9 +451,10 @@ def validate(obj: Any, *, touchable: Sequence[str] = (),
     """The six fields, or `nothing` (brief 457 (4) and its `meets` ruling).
     Never raises.
 
-    `meets` is required on a `connect` and must be one of `meetable` (the turn
-    ids under HE SAID and the want ids the pass was shown); a `connect`
-    without one, or any other kind WITH one, is filed as `nothing`.
+    `meets` is required on a `connect` and must be one of `meetable` (the want
+    ids the pass was shown; BRIEF 466 (2): never a turn id -- 13 of 457's 15
+    connects met one of his turns, not a want); a `connect` without one, a
+    turn id, or any other kind WITH one, is filed as `nothing`.
 
     A `touches` outside what the pass was shown is dropped to empty rather
     than invalidating the thought: the model pointing at a thing it cannot
@@ -473,7 +495,8 @@ def validate(obj: Any, *, touchable: Sequence[str] = (),
         return nothing("meets")
     meets = meets.strip()
     if kind == KIND_CONNECT:
-        if not meets or meets not in {m for m in meetable if m}:
+        if not meets or _TURN_ID.fullmatch(meets) \
+                or meets not in {m for m in meetable if m}:
             return nothing("meets")
     elif meets:
         return nothing("meets")
@@ -510,8 +533,11 @@ def filed_by_noise(t: Thought, events: Sequence[Event], stream: Sequence[Mapping
 
 
 def _filed(t: Thought, why: str, *, keep_feeling: bool = True) -> Thought:
-    return Thought(t.thought, KIND_NOTHING, t.strength, t.touches,
-                   t.feeling if keep_feeling else "", valid=t.valid, filed=why, meets="")
+    """BRIEF 466 (4): a filed thought is strength 0 (460's forty held one at
+    8); the model's own number rides as `was`."""
+    return Thought(t.thought, KIND_NOTHING, 0, t.touches,
+                   t.feeling if keep_feeling else "", valid=t.valid, filed=why, meets="",
+                   was=t.strength)
 
 
 def _mark_view(row: Mapping[str, Any] | None) -> dict[str, Any]:
@@ -536,14 +562,36 @@ def load_prompt(root: str = "prompts") -> str:
     return _BUILDER_NOTE.sub("", text, count=1).lstrip()
 
 
+#: BRIEF 466 (2): a want's id is its kind's letter and this many hex digits of
+#: its row's id (a collision inside one pass takes more digits).
+WANT_ID_HEX = 4
+
+
+def want_id(prefix: str, ref: str, *, digits: int = WANT_ID_HEX) -> str:
+    """A want's id, DERIVED FROM ITS ROW (BRIEF 466 (2)): the curiosity, goal,
+    intention or topic row id hashed, so the same want has the same id on
+    every pass and across stream resets -- 460's one connect per want could
+    not hold on positional ids. Letters and digits after the kind's letter;
+    never `t<digits>` (that is a turn id) because the prefix is never `t`."""
+    import hashlib
+
+    return prefix + hashlib.sha1(str(ref).encode("utf-8")).hexdigest()[:digits]
+
+
 def build_wants(store: Any, now: float) -> list[dict[str, str]]:
-    """Part 2: up to twelve numbered wants, each with an id. Never raises."""
+    """Part 2: up to twelve wants, each with an id derived from its row
+    (`want_id`). Never raises."""
     out: list[dict[str, str]] = []
 
     def add(prefix: str, line: str, ref: str) -> None:
         if len(out) < WANTS_MAX and line.strip():
-            out.append({"id": f"{prefix}{sum(1 for o in out if o['id'][0] == prefix) + 1}",
-                        "line": truncate(line, 140), "ref": ref})
+            taken = {o["id"] for o in out}
+            digits = WANT_ID_HEX
+            ident = want_id(prefix, ref or line, digits=digits)
+            while ident in taken and digits < 40:
+                digits += 2
+                ident = want_id(prefix, ref or line, digits=digits)
+            out.append({"id": ident, "line": truncate(line, 140), "ref": ref})
 
     try:
         from mind.curiosity import effective_salience, open_rows
@@ -576,8 +624,7 @@ def build_wants(store: Any, now: float) -> list[dict[str, str]]:
 
         work = topics.next_to_work(store, now)
         if work:
-            #: "p", not the draft's "t": `t<id>` is a turn id, and `meets`
-            #: takes either.
+            #: "p", not the draft's "t": `t<id>` is a turn id.
             add("p", f"topic: {work.get('question') or work.get('key')}",
                 str(work.get("key") or ""))
     except Exception:  # noqa: BLE001
@@ -746,12 +793,39 @@ def render_fresh(events: Sequence[Event], *, room: str, here: Sequence[str],
 _REF = re.compile(r"\[[et]\d+\]")
 
 
+#: BRIEF 466 (1): A NAME ALONE IS NO CHANGE. The thing a hand eats, drinks,
+#: holds or uses is masked to `something` -- the noun phrase after one of these
+#: verbs, up to a clause boundary -- so "eats a slice of pizza while wearing
+#: headphones" and "eats cereal while wearing headphones" are one scene (460's
+#: forty: the vision's name for his lunch went pizza, taco, sandwich, bagel,
+#: cereal in ten minutes, and each name started a pass). The doing (the verb)
+#: and the people stay in the key.
+_HANDLING = (r"eat|eats|eating|ate|drink|drinks|drinking|drank|sip|sips|sipping"
+             r"|chew|chews|chewing|munch|munches|munching|nibble|nibbles|nibbling"
+             r"|bite|bites|biting|snack|snacks|snacking|hold|holds|holding|held"
+             r"|use|uses|using|pick up|picks up|picking up|picked up"
+             r"|take a bite of|takes a bite of|taking a bite of"
+             r"|snack on|snacks on|snacking on")
+_THING = re.compile(
+    rf"\b(?P<verb>{_HANDLING})\s+(?:from\s+|on\s+|into\s+)?"
+    r"(?P<thing>(?!something\b)[^,.;:!?\n()\[\]\"]+?)"
+    r"(?=\s+(?:while|and|with|at|in|on|from|as|by|near|beside|over|to|for|then"
+    r"|before|after|but|or)\b|[,.;:!?\n()\[\]\"]|$)",
+    re.IGNORECASE)
+
+
+def mask_names(text: str) -> str:
+    """The handled thing's name masked to `something` (BRIEF 466 (1))."""
+    return _THING.sub(lambda m: f"{m.group('verb').lower()} something", text or "")
+
+
 def scene_key(fresh: str) -> str:
     """The unchanged-brief key: `brief.brief_key`'s normalisation (relative
     ages and the clock stripped) over the fresh part, with the starting rows'
     own ids stripped too -- the same thing seen again under a new row id is
-    not a change."""
-    return brief_mod.brief_key(_REF.sub("", fresh or ""))
+    not a change -- and the name of what is eaten, drunk or held masked
+    (`mask_names`): a food's name changing alone is no change."""
+    return brief_mod.brief_key(mask_names(_REF.sub("", fresh or "")))
 
 
 # ------------------------------------------------------------ the faculty
@@ -799,6 +873,9 @@ class Subconscious:
         self._need_row = False
         self.health_state = Health()
         self._prompt: str | None = None
+        #: BRIEF 466 (1): the event kinds READ since the last pass, admitted or
+        #: under the bar: a kind with none through a whole pass was absent.
+        self._seen_kinds: set[str] = set()
 
     # -- seams -----------------------------------------------------------
 
@@ -922,11 +999,13 @@ class Subconscious:
                 state["reset_due"] = True
             state["empty_since"] = None
             write_state(self.store, CURSOR_STATE, state, writer=WRITER)
-        need = salience_needed(self.rest_depth())
+        base = salience_needed(self.rest_depth())
+        habit = _habit(self._state())
         have = {(e.table, e.row_id) for e in self.waiting}
         added = 0
         for e in events:
-            if e.salience < need or (e.table, e.row_id) in have:
+            self._seen_kinds.add(e.kind)
+            if e.salience < _bar(base, habit, e.kind) or (e.table, e.row_id) in have:
                 continue
             self.waiting.append(e)
             have.add((e.table, e.row_id))
@@ -934,6 +1013,42 @@ class Subconscious:
         if added:
             self._need_row = False
         return len(self.waiting)
+
+    # -- habituation (466) ----------------------------------------------
+
+    def bar(self, kind: str) -> float:
+        """The salience a row of `kind` needs now: the rest bar plus the
+        kind's habit (none while the kind is marked absent: its return is the
+        edge)."""
+        return _bar(salience_needed(self.rest_depth()), _habit(self._state()), kind)
+
+    def habituate(self, state: dict[str, Any], events: Sequence[Event], t: Thought) -> None:
+        """BRIEF 466 (1), after a pass that made a call: each kind in its
+        events steps up on a `nothing` or a filed thought and falls back on
+        strength `HABIT_RESET_STRENGTH` or more; a kind with habit that was
+        neither in this pass, nor waiting, nor read since the last pass is
+        marked absent, and its next row comes in at the rest bar."""
+        habit = _habit(state)
+        kinds = {e.kind for e in events}
+        present = kinds | {e.kind for e in self.waiting} | self._seen_kinds
+        self._seen_kinds = set()
+        for kind in list(habit):
+            if kind not in present:
+                habit[kind] = {**habit[kind], "absent": True}
+        quiet = t.kind == KIND_NOTHING or bool(t.filed)
+        for kind in kinds:
+            if not quiet and t.strength >= HABIT_RESET_STRENGTH:
+                habit.pop(kind, None)
+                continue
+            lift = 0.0 if (habit.get(kind) or {}).get("absent") \
+                else as_float((habit.get(kind) or {}).get("lift"))
+            if quiet:
+                lift = min(HABIT_MAX, round(lift + HABIT_STEP, 6))
+            if lift > 0:
+                habit[kind] = {"lift": lift, "absent": False}
+            else:
+                habit.pop(kind, None)
+        state[HABIT_KEY] = habit
 
     def reset_stream(self, state: dict[str, Any], now: float) -> None:
         """Part 3 reset; part 2 is rewritten here and only here."""
@@ -1146,23 +1261,28 @@ class Subconscious:
         if cursor.pop("reset_due", False):
             self.reset_stream(state, now)
             self.clear_recent()
+            #: BRIEF 466 (1): the room was empty; everything comes back new.
+            state[HABIT_KEY] = {}
             write_state(self.store, CURSOR_STATE, cursor, writer=WRITER)
         elif not state.get("stream_started"):
             self.reset_stream(state, now)
         elif stream_tokens(list(state.get("stream") or [])) > STREAM_TOKENS:
             self.reset_stream(state, now)
         names, unknowns = self.present(now)
+        named = named_present(read_room(self.store), names, events)
         talk = exchange(self.store, now, session=self._session())
         self.hear_own(state, talk)
         expected, me = self._standing(now)
-        here = list(names) + ["a stranger"] * max(0, int(unknowns))
+        #: BRIEF 466 (3): a named person the roster holds in view but the
+        #: committed count missed (his face minting an anon id) is HERE.
+        here = (list(names) + [n for n in named if n not in names]
+                + ["a stranger"] * max(0, int(unknowns)))
         fresh = render_fresh(events, room=self._room(now), here=here,
                              turns=[s.line for s in talk], expected=expected, me=me)
-        #: What a `connect` may meet: a turn of his under HE SAID or among
-        #: the events, or a want's id. Never the robot's own line.
-        meetable = ([f"t{s.turn_id}" for s in talk if not s.mine]
-                    + [e.ref for e in events if e.table == "turns"]
-                    + [w["id"] for w in (state.get("wants") or [])])
+        #: What a `connect` may meet: a want's id, and only that (BRIEF 466
+        #: (2)); his turns stay under HE SAID for a later event to be seen
+        #: beside, never as an end of a connection.
+        meetable = [w["id"] for w in (state.get("wants") or [])]
         key = scene_key(fresh)
         if key == state.get("last_key"):
             self.health_state.counters["deduped"] += 1
@@ -1194,9 +1314,13 @@ class Subconscious:
         latency_ms = int((time.monotonic() - started) * 1000)
         thought = validate(reply, touchable=self._touchable(
             list(state.get("wants") or []), events, names), meetable=meetable)
+        #: BRIEF 466 (3), 459's rule (4): the stranger filing only when no
+        #: named person is present -- an anon id beside him is most often his
+        #: own face under changed light.
         thought = filed_by_noise(thought, events, list(state.get("stream") or []), now=now,
-                                 only_strangers=not names and unknowns > 0)
+                                 only_strangers=not named and not names and unknowns > 0)
         thought = self.filed_by_met(state, thought, now=now)
+        self.habituate(state, events, thought)
         out = self.apply(state, thought, events, now=now, frame=bool(frame),
                          latency_ms=latency_ms)
         state["last_key"] = key
@@ -1250,6 +1374,8 @@ class Subconscious:
             "at": now,
             **t.as_dict(),
             "filed": t.filed or None,
+            #: BRIEF 466 (4): the model's strength on a filed thought.
+            **({"was": t.was} if t.was is not None else {}),
             #: Ids only: no text of his rides this row.
             "cites": [e.cite() for e in events],
             "turn_ids": [e.row_id for e in events if e.table == "turns"],
@@ -1525,7 +1651,49 @@ class Subconscious:
             BAD_JSON: int(self.health_state.counters.get(BAD_JSON, 0)),
             #: BRIEF 458 (8): the three strongest attention targets now.
             "attention": _attention_top(self.store, self.now()),
+            #: BRIEF 466 (1): the salience each event kind needs now.
+            "bar": self.bars(state),
         }
+
+    def bars(self, state: Mapping[str, Any]) -> dict[str, float]:
+        base = salience_needed(self.rest_depth())
+        habit = _habit(state)
+        return {kind: round(_bar(base, habit, kind), 3) for kind in SALIENCE}
+
+
+def _habit(state: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
+    raw = state.get(HABIT_KEY) if isinstance(state, Mapping) else None
+    return {str(k): dict(v) for k, v in (raw or {}).items() if isinstance(v, Mapping)}
+
+
+def _bar(base: float, habit: Mapping[str, Mapping[str, Any]], kind: str) -> float:
+    row = habit.get(kind) or {}
+    lift = 0.0 if row.get("absent") else as_float(row.get("lift"))
+    return max(0.0, min(1.0, base + lift))
+
+
+def named_present(room: Mapping[str, Any] | None, names: Sequence[str],
+                  events: Sequence[Event]) -> list[str]:
+    """BRIEF 466 (3): the NAMED people here: the roster's names (never a
+    `someone (N)` stand-in), a named roster entry in view (an `id:` key), and
+    a named actor on one of the pass's own events. PURE."""
+    out: list[str] = []
+
+    def add(name: Any) -> None:
+        text = str(name or "").strip()
+        if text and not text.startswith("someone") and text != "a stranger" \
+                and text not in out:
+            out.append(text)
+
+    for name in names:
+        add(name)
+    for entry in (room or {}).get("roster") or ():
+        if isinstance(entry, Mapping) and str(entry.get("key") or "").startswith("id:") \
+                and entry.get("in_view") is not False:
+            add(entry.get("identity") or str(entry["key"])[3:])
+    for e in events:
+        add(e.who)
+    return out
 
 
 def _attention_top(store: Any, now: float) -> list[dict[str, Any]]:
@@ -1539,7 +1707,7 @@ def _attention_top(store: Any, now: float) -> list[dict[str, Any]]:
 
 #: `/health.subconscious`'s keys, held equal by the tests.
 HEALTH_KEYS = frozenset({"enabled", "last_pass_ts", "last_error", "today", "waiting",
-                         BAD_JSON, "attention"})
+                         BAD_JSON, "attention", "bar"})
 
 
 def health(mind: Any) -> dict[str, Any]:
@@ -1547,7 +1715,7 @@ def health(mind: Any) -> dict[str, Any]:
     faculty = getattr(mind, "subconscious", None) if mind is not None else None
     if faculty is None:
         return {"enabled": False, "last_pass_ts": None, "last_error": None,
-                "today": {}, "waiting": 0, BAD_JSON: 0,
+                "today": {}, "waiting": 0, BAD_JSON: 0, "bar": {},
                 "attention": _attention_top(mind.store, time.time())
                 if mind is not None and getattr(mind, "store", None) is not None else []}
     try:
@@ -1555,7 +1723,7 @@ def health(mind: Any) -> dict[str, Any]:
     except Exception as exc:  # noqa: BLE001 - the surface must not take /health down
         return {"enabled": True, "last_pass_ts": None,
                 "last_error": f"health: {type(exc).__name__}", "today": {}, "waiting": 0,
-                BAD_JSON: 0, "attention": []}
+                BAD_JSON: 0, "attention": [], "bar": {}}
 
 
 def stream_view(store: Any, *, limit: int = 40) -> list[dict[str, Any]]:
@@ -1591,6 +1759,6 @@ def register_jobs(scheduler: Any, mind: Any) -> list[str]:
 __all__ = [
     "ENABLED_ENV", "HEALTH_KEYS", "JOB", "KINDS", "LEDGER_EVENT", "LEDGER_SOURCE",
     "READERS", "SOURCE", "STATE", "Event", "Said", "Subconscious", "Thought",
-    "classify_ledger", "classify_turn", "exchange", "filed_by_noise", "health", "register_jobs",
-    "stream_view", "validate",
+    "classify_ledger", "classify_turn", "exchange", "filed_by_noise", "health",
+    "named_present", "register_jobs", "scene_key", "stream_view", "validate", "want_id",
 ]

@@ -73,8 +73,8 @@ def test_a_strength_6_repeat_inside_the_window_is_filed_duplicate(store):  # noq
     said_once = "he asks what's on my mind again; the cycle is broken"
     stream = [{"at": now - 75, "kind": "connect", "strength": 6, "thought": said_once}]
     for kind in ("connect", "notice", "feel", "wonder", "mull"):
-        line = thought(kind, 6, text=said_once, meets="t1" if kind == "connect" else "")
-        got = mod.filed_by_noise(mod.validate(line, meetable=["t1"]), ev, stream,
+        line = thought(kind, 6, text=said_once, meets="q1" if kind == "connect" else "")
+        got = mod.filed_by_noise(mod.validate(line, meetable=["q1"]), ev, stream,
                                  now=now, only_strangers=False)
         assert (got.kind, got.filed) == ("nothing", "duplicate"), kind
     strong = mod.validate(thought("notice", 9, text=said_once))
@@ -90,12 +90,16 @@ def test_a_strength_6_repeat_inside_the_window_is_filed_duplicate(store):  # noq
 @pytest.mark.asyncio
 async def test_a_repeat_through_a_pass_is_filed_and_opens_nothing(store):  # noqa: F811
     line = "he asks what's on my mind again; the cycle is broken"
+    now = seeded_now(store)
+    key = curiosity.add(store, "what is on his mind today?", now=now)["key"]
     fac, _gw, _box = bench(store, [])
-    turn = said(store, "what's on your mind")
-    fac.mind.gateway.replies = [thought("connect", 6, text=line, meets=f"t{turn}"),
+    said(store, "what's on your mind")
+    #: BRIEF 466 (2): a connect meets a want's id, never his turn.
+    fac.mind.gateway.replies = [thought("connect", 6, text=line, meets=sc().want_id("q", key)),
                                 thought("notice", 6, text=line)]
     await one_pass(fac, store, "Ryan looks at the robot")
     first = len(openings(store))
+    assert first == 1, "the connect asks the gate"
     await one_pass(fac, store, "Ryan drinks from the mug")
     got = rows(store)
     assert [(r["kind"], r["filed"]) for r in got] == [("connect", None),
@@ -118,11 +122,12 @@ async def test_a_second_connect_on_one_want_is_filed_met_until_the_wants_row_cha
     now = seeded_now(store)
     key = curiosity.add(store, QUESTION, now=now)["key"]
     fac, gw, _box = bench(store, [])
-    gw.replies = [_connect("the antenna box has a screen, he just woke it", "q1"),
-                  _connect("its little screen glows green on the shelf now", "q1")]
+    q1 = sc().want_id("q", key)
+    gw.replies = [_connect("the antenna box has a screen, he just woke it", q1),
+                  _connect("its little screen glows green on the shelf now", q1)]
     await one_pass(fac, store, "Ryan takes the black box down from the shelf")
     state = fac._state()
-    assert [w["ref"] for w in state["wants"] if w["id"] == "q1"] == [key]
+    assert [w["ref"] for w in state["wants"] if w["id"] == q1] == [key]
     assert len(openings(store)) == 1, "the first connect asks the gate"
     await one_pass(fac, store, "Ryan turns the black box over in his hands")
     got = rows(store)
@@ -132,21 +137,24 @@ async def test_a_second_connect_on_one_want_is_filed_met_until_the_wants_row_cha
     assert fac._state()["stream"][-1]["kind"] == "nothing"
     #: The want's row changes (resolved): a connect on it passes the guard.
     curiosity.resolve(store, key, "a radio", now=now)
-    gw.replies = [_connect("the box he named a radio hums when he sets it down", "q1")]
+    gw.replies = [_connect("the box he named a radio hums when he sets it down", q1)]
     await one_pass(fac, store, "Ryan sets the black box on the desk")
     assert [(r["kind"], r["filed"]) for r in rows(store)][-1] == ("connect", None)
 
 
 @pytest.mark.asyncio
-async def test_a_connect_on_his_words_passes_again_once_the_first_was_raised(
+async def test_a_connect_on_a_want_passes_again_once_the_first_was_raised(
         store):  # noqa: F811
-    """The edge on a turn of his: raised (the act on the connect's item)."""
+    """The edge on a want: raised (the act on the connect's item). 460 wrote
+    this on a turn of his; BRIEF 466 (2) admits want ids only."""
+    now = seeded_now(store)
+    key = curiosity.add(store, "where does he keep forgetting his coffee?", now=now)["key"]
     fac, gw, _box = bench(store, [])
-    turn = said(store, "I keep forgetting my coffee")
+    want = sc().want_id("q", key)
     gw.replies = [thought("connect", 6, text="the coffee he nearly forgot", touches="mug",
-                          meets=f"t{turn}"),
+                          meets=want),
                   thought("connect", 6, text="green mug lifted to his mouth", touches="mug",
-                          meets=f"t{turn}")]
+                          meets=want)]
     await one_pass(fac, store, "Ryan picks up the coffee mug")
     assert len(openings(store)) == 1
     await one_pass(fac, store, "Ryan sips from the coffee mug")
@@ -158,7 +166,7 @@ async def test_a_connect_on_his_words_passes_again_once_the_first_was_raised(
     (item_at,) = [epoch(r["ts"]) for r in store.query("ledger", order="id desc", limit=1)]
     attention.note_act(store, agenda_id=_ident_for(store, ref), now=float(item_at))
     gw.replies = [thought("connect", 6, text="cold coffee poured into the plant pot",
-                          touches="mug", meets=f"t{turn}")]
+                          touches="mug", meets=want)]
     await one_pass(fac, store, "Ryan pours the mug into the plant pot")
     assert [r["filed"] for r in rows(store)] == [None, "met", None]
     assert len(openings(store)) == 2

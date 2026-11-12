@@ -308,8 +308,15 @@ async def test_each_kinds_effect_writes_its_row(store, kind):
     write_state(store, "mind.mood", {"valence": 0.0, "arousal": 0.0, "episodes": {}},
                 writer="test")
     fac, gw, box = bench(store, [])
-    #: A connect names what it met: here, a turn of his.
-    meets = f"t{said(store, 'I should find that mug')}" if kind == "connect" else ""
+    #: A connect names what it met: a want's id (BRIEF 466 (2): never a turn).
+    meets = ""
+    if kind == "connect":
+        from mind import goals
+
+        gstate = goals.load(store)
+        goal = goals.mint(gstate, title="find the green mug he lost", now=box[0])
+        goals.save(store, gstate, now=box[0])
+        meets = sc().want_id("g", goal["id"])
     gw.replies = [thought(kind, 6, text=text, feeling=feeling, meets=meets)]
     sev(store)
     await fac.run()
@@ -485,7 +492,8 @@ def test_the_knob_off_makes_no_call_and_changes_no_other_behaviour(store):
     assert mod.register_jobs(Scheduler(), off) == []
     assert getattr(off, "subconscious", None) is None
     assert mod.health(off) == {"enabled": False, "last_pass_ts": None, "last_error": None,
-                               "today": {}, "waiting": 0, "bad_json": 0, "attention": []}
+                               "today": {}, "waiting": 0, "bad_json": 0, "attention": [],
+                               "bar": {}}
     assert set(mod.health(off)) == mod.HEALTH_KEYS
     assert gw.calls == []
     #: The inner life reads no subconscious row and arms nothing new.
@@ -537,8 +545,9 @@ def test_a_connect_must_name_what_it_meets_and_nothing_else_may():
     def line(kind, meets):
         return {**thought(kind), "meets": meets}
 
+    #: BRIEF 466 (2): a turn id is never met, even where it was shown.
     got = mod.validate(line("connect", "t41"), meetable=shown)
-    assert (got.kind, got.meets) == ("connect", "t41")
+    assert (got.kind, got.filed) == ("nothing", "meets")
     assert mod.validate(line("connect", "q2"), meetable=shown).meets == "q2"
     assert mod.validate(line("connect", ""), meetable=shown).filed == "meets"
     assert mod.validate(line("connect", "t99"), meetable=shown).kind == "nothing"
@@ -550,7 +559,9 @@ def test_a_connect_must_name_what_it_meets_and_nothing_else_may():
 
 
 @pytest.mark.asyncio
-async def test_a_connect_to_his_turn_is_recorded_with_both_ends(store):
+async def test_a_connect_to_his_turn_is_filed_meets(store):
+    """BRIEF 466 (2): `meets` admits want ids only (457's own first version
+    recorded this connect; 13 of its 15 connects met a turn)."""
     fac, gw, _box = bench(store, [])
     turn = said(store, "I keep forgetting my coffee")
     gw.replies = [thought("connect", 6, text="the coffee he nearly forgot", touches="mug",
@@ -559,7 +570,7 @@ async def test_a_connect_to_his_turn_is_recorded_with_both_ends(store):
     await fac.run()
     await fac._task
     got = rows(store)
-    assert [(r["kind"], r["meets"]) for r in got] == [("connect", f"t{turn}")]
+    assert [(r["kind"], r["meets"], r["filed"]) for r in got] == [("nothing", "", "meets")]
 
 
 @pytest.mark.asyncio
@@ -591,7 +602,7 @@ def test_the_scenario_fixtures_speak_the_renderers_labels():
     mod = sc()
     path = pathlib.Path(__file__).resolve().parents[1] / "fixtures" / "subconscious_scenarios.json"
     scenarios = json.loads(path.read_text(encoding="utf-8"))
-    assert len(scenarios) == 26
+    assert len(scenarios) == 28
     for s in scenarios:
         labels = {line for line in s["changed"].splitlines()
                   if line and not line.startswith(("-", "[", " ")) and ":" not in line}

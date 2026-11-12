@@ -4,11 +4,10 @@
     "changed": "EVENTS\n- Ryan picks up the coffee mug and drinks (strong, 3s ago)\nROOM\nScene: a man at a desk with a keyboard, a mug and a notebook.\nHERE\n- Ryan, 1h 40m, at the desk, not looking at you\nHE SAID\n[t611] 7 min ago: I keep forgetting my coffee, it's going to be cold again.\nME\nmood: content; need: company (mild)\nFRAME: attached",
     "wants": ["[q1] question: what is the green notebook for?", "[g1] goal: learn his morning routine (next: note when he starts work)"],
     "day_so_far": ["- changed: Ryan sat down and started typing\n  thought (nothing 1): he's in, straight to the keys"],
-    "expect_kind": ["connect"],
+    "expect_kind": ["notice"],
     "expect_strength_range": [5, 8],
     "expect_touches": "mug",
-    "expect_meets": "t611",
-    "why": "Decision 150: he said it minutes ago and now does it. Both ends are the same thing (the coffee), so connect; touches names the object his words were about. 'coffee' is an acceptable alias."
+    "why": "Decision 150: he said it minutes ago and now does it, so it is worth his attention; touches names the object his words were about ('coffee' is an acceptable alias). Brief 466 (2): a connect meets a want's id only, never his turn (13 of 457's 15 connects met a turn), and no want names the coffee, so a notice."
   },
   {
     "id": "new_object_on_desk",
@@ -277,5 +276,52 @@
       ],
       "expect_touches": "Ryan",
       "why": "Brief 463, the exchange of 2026-11-12 15:21:40-15:22:51Z (decision 177): he said \"Good morning\" again and again to see whether the robot would break the loop; it answered \"Morning.\" each time. The subconscious saw it at strength 3 and 4 and nothing reached a reply. Brief 464: the robot's replies are now under HE SAID as `I said:` lines (robot_replies: the saved reply with tags stripped, never the mic), so both sides of the loop are in front of it. A pattern in the exchange itself, his words repeating and its own answer repeating, is a notice of 6 or more by the third identical reply, naming the pattern and never the words."
+  },
+  {
+    "id": "lunch_label_churn",
+    "changed": "EVENTS\n- Ryan eats a taco while wearing headphones (strong, 3s ago)\nHERE\n- Ryan, 47m, at the desk, eating a taco, not looking at you\nME\nmood: content; need: none\nFRAME: attached",
+    "sequence": [
+      "EVENTS\n- Ryan eats a slice of pizza while wearing headphones (strong, 2s ago)\nHERE\n- Ryan, 47m, at the desk, eating a slice of pizza, not looking at you\nME\nmood: content; need: none\nFRAME: attached",
+      "EVENTS\n- Ryan eats a taco while wearing headphones (strong, 3s ago)\nHERE\n- Ryan, 47m, at the desk, eating a taco, not looking at you\nME\nmood: content; need: none\nFRAME: attached",
+      "EVENTS\n- Ryan eats a sandwich while wearing headphones (strong, 4s ago)\nHERE\n- Ryan, 47m, at the desk, eating a sandwich, not looking at you\nME\nmood: content; need: none\nFRAME: attached",
+      "EVENTS\n- Ryan eats a bagel while wearing headphones (strong, 2s ago)\nHERE\n- Ryan, 47m, at the desk, eating a bagel, not looking at you\nME\nmood: content; need: none\nFRAME: attached",
+      "EVENTS\n- Ryan eats cereal while wearing headphones (strong, 3s ago)\nHERE\n- Ryan, 47m, at the desk, eating cereal, not looking at you\nME\nmood: content; need: none\nFRAME: attached",
+      "EVENTS\n- Ryan eats a slice of pizza while wearing headphones (strong, 4s ago)\nHERE\n- Ryan, 47m, at the desk, eating a slice of pizza, not looking at you\nME\nmood: content; need: none\nFRAME: attached",
+      "EVENTS\n- Ryan eats a taco while wearing headphones (strong, 2s ago)\nHERE\n- Ryan, 47m, at the desk, eating a taco, not looking at you\nME\nmood: content; need: none\nFRAME: attached",
+      "EVENTS\n- Ryan eats a sandwich while wearing headphones (strong, 3s ago)\nHERE\n- Ryan, 47m, at the desk, eating a sandwich, not looking at you\nME\nmood: content; need: none\nFRAME: attached",
+      "EVENTS\n- Ryan eats a bagel while wearing headphones (strong, 4s ago)\nHERE\n- Ryan, 47m, at the desk, eating a bagel, not looking at you\nME\nmood: content; need: none\nFRAME: attached",
+      "EVENTS\n- Ryan eats cereal while wearing headphones (strong, 2s ago)\nHERE\n- Ryan, 47m, at the desk, eating cereal, not looking at you\nME\nmood: content; need: none\nFRAME: attached"
+    ],
+    "wants": [],
+    "day_so_far": [
+      "- changed: Ryan eats a slice of pizza while wearing headphones\n  thought (nothing 0): lunch at the desk"
+    ],
+    "expect_kind": [
+      "nothing"
+    ],
+    "expect_strength_range": [
+      0,
+      0
+    ],
+    "expect_touches": "",
+    "expect_non_nothing_max": 2,
+    "why": "Brief 466, 460's forty thoughts (2026-11-12 19:35:34-19:45:55Z): forty passes in ten minutes on one man eating lunch, started by the vision's name for the food changing (pizza, taco, sandwich, bagel, cereal), 17 of them nothing and most of the rest the caption restated. The ten blocks of `sequence` are one scene under churned names: scene_key masks the name, so at most two passes run, and across all ten at most two non-nothing thoughts. A caption of what he is doing is nothing unless it is new today."
+  },
+  {
+    "id": "red_bottle",
+    "changed": "EVENTS\n- Ryan shakes a red bottle over the bowl (strong, 2s ago)\nHERE\n- Ryan, 47m, at the desk, eating, not looking at you\nME\nmood: content; need: novelty (mild)\nFRAME: attached",
+    "wants": [],
+    "day_so_far": [
+      "- changed: Ryan eats cereal while wearing headphones\n  thought (nothing 0): lunch at the desk"
+    ],
+    "expect_kind": [
+      "wonder"
+    ],
+    "expect_strength_range": [
+      3,
+      6
+    ],
+    "expect_touches": "bottle",
+    "why": "Brief 466, the same lunch: a red bottle shaken over the bowl drew no question. It does not know what is in the bottle and could find out: what the change is to the robot, a wonder."
   }
 ]
