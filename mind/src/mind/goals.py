@@ -132,8 +132,73 @@ STEP_EMOTE = ("focused", 0.15)
 #: a cap of five is already a goal list that turns over in a week.
 NEW_MAX = 1
 
+#: BRIEF 451 (5): two on a night whose inputs include HIS turns, `NEW_MAX`
+#: otherwise. A night he spoke on has more of his life to want things from.
+NEW_MAX_WITH_HIS_TURNS = 2
+
 #: Brief 324 clause 5: "not raised within 3 days (`last_proactive_at`)".
 PROACTIVE_COOLDOWN_S = 3 * 86400.0
+
+#: **BRIEF 451, decision 170: GOALS FROM HIS LIFE.** Until 451 a goal was minted
+#: from the robot's own day summary, events, themes and intentions and never
+#: from his words; 438 found four goals and none done. A new goal now CITES
+#: where it came from -- a turn of his (`t<turns.id>`, the 443 way), an
+#: interest (`i<n>`, brief 450), a worked topic (`p<n>`) or a resolved
+#: curiosity (`c<n>`) -- and one that cites none of the sources the pass was
+#: shown is refused and counted on a `goals.refused` row.
+REFUSED_EVENT = "goals.refused"
+CITES_FIELD = "cites"
+FROM_FIELD = "from"
+CITE_TURN = "turn"
+CITE_INTEREST = "interest"
+CITE_TOPIC = "topic"
+CITE_RESOLVED = "resolved"
+#: The token's letter per kind. `t` is 443's own (`residents._turn_beat`).
+CITE_PREFIX = {CITE_TURN: "t", CITE_INTEREST: "i", CITE_TOPIC: "p", CITE_RESOLVED: "c"}
+#: WHOSE TURN IS HIS (CLAUDE.md, EVIDENCE): `source IN ('voice','web')`.
+#: `mind/` cannot import `brain/`, so this is a deliberate duplicate of
+#: `brain.row_keys.HIS_TURN_SOURCES`, held equal by test 451 (the
+#: `row_keys.py` precedent); a caller may hand the pair in instead.
+HIS_SOURCES: tuple[str, ...] = ("voice", "web")
+#: The live session, by the name `MindConfig.from_env` reads. Bench sessions
+#: are excluded by this filter and never by name (`taste.voiced_where`).
+SESSION_ENV = "BRAIN_SESSION_ID"
+SESSION_DEFAULT = "reachy"
+#: How much of his day reaches the prompt: the newest turns, oldest first.
+HIS_TURNS_SCAN = 500
+PROMPT_HIS_TURNS = 24
+HIS_TURN_CHARS = 240
+#: BRIEF 450's row. NOT ON MAIN when 451 was drafted, so it is read
+#: defensively: entries shaped `{topic, charge, last, evidence[]}` under any
+#: of these members, an absent or misshapen row being no interests.
+INTERESTS_STATE = "mind.interests"
+INTERESTS_MEMBERS = ("interests", "items", "entries")
+PROMPT_INTERESTS = 6
+PROMPT_TOPICS = 6
+PROMPT_RESOLVED = 6
+RESOLVED_WINDOW_D = 7.0
+SOURCE_CHARS = 200
+
+#: **BRIEF 451 (3): THE META CAP.** At most one active goal is about the
+#: robot itself. The model says so on the row (`about`), and the pattern is
+#: the backstop for a goal that says "him" and is titled "my own voice".
+META_CAP = 1
+ABOUT_FIELD = "about"
+ABOUT_SELF = "self"
+ABOUTS: tuple[str, ...] = ("him", "world", ABOUT_SELF)
+_SELF_RE = re.compile(
+    r"\b(myself|my\s+own|who\s+i\s+am|"
+    r"my\s+(voice|moods?|memory|memories|thinking|thoughts|attention|responses?|"
+    r"replies|behaviou?r|habits?|personality|feelings?|goals?|curiosity|self|"
+    r"inner\s+life|reflections?)|"
+    r"how\s+i\s+(think|feel|respond|sound|speak|listen|behave|react))\b", re.I)
+
+#: The digest section the pass must never read back (brief 451 (2)): the
+#: digest echoes the goals as `## Working toward` and the next pass read its
+#: own output. The current goals reach the pass ONCE, as `current_goals_str`.
+WORKING_TOWARD_HEADING = "## Working toward"
+#: An intention that repeats a current goal's title this closely is the echo.
+ECHO_BAR = 0.6
 
 #: Brief 324 clause 5 and `personality.md` 6.1's "a good moment and a bright
 #: mood". The moment is the agenda's; the mood is this bound, and it is
@@ -511,7 +576,8 @@ def focus_goal(state: Mapping[str, Any]) -> dict[str, Any] | None:
     return None
 
 
-def render_goal_line(state: Mapping[str, Any], *, hint: bool = False) -> str:
+def render_goal_line(state: Mapping[str, Any], *, hint: bool = False,
+                     now: float | None = None, tz: str = DEFAULT_TZ) -> str:
     """Brief 324 clause 4: `Working toward: <title> (next: <step>)`.
 
     **s12's LINE HAS A THIRD CLAUSE AND IT IS LEFT OFF.** Its form is
@@ -524,6 +590,10 @@ def render_goal_line(state: Mapping[str, Any], *, hint: bool = False) -> str:
     `reach_out.hint` -- the budget now has its writer -- and `save` never
     passes it: the stored `goal_line` is bare, because the hint is a fact about
     this instant (presence, mood, quiet) and a stored line would carry it stale.
+
+    BRIEF 451 (6): with `now`, the line names the step taken today, if any
+    (`step_today_clause`), before the hint. `save` passes no `now` for the
+    same reason it passes no hint.
     """
     goal = focus_goal(state)
     if goal is None:
@@ -535,6 +605,8 @@ def render_goal_line(state: Mapping[str, Any], *, hint: bool = False) -> str:
     step = str(goal.get("next_step") or "").strip()
     if step:
         line += f" (next: {step})"
+    if now is not None:
+        line += step_today_clause(state, now=now, tz=tz)
     return reach_out.suffixed(line, hint)
 
 
@@ -953,6 +1025,9 @@ NIGHTLY_SCHEMA: dict[str, Any] = {
                     "horizon": {"type": "string"},
                     "motivation": {"type": "string"},
                     "next_step": {"type": "string"},
+                    #: BRIEF 451: where the goal came from, and who it is about.
+                    "cites": {"type": "array", "items": {"type": "string"}},
+                    "about": {"type": "string"},
                 },
                 "required": ["title"],
             },
@@ -1024,8 +1099,218 @@ def _goal_lines(g: Mapping[str, Any]) -> str:
                         for e in spoken)])
 
 
-def nightly_messages(state: Mapping[str, Any], digest: Any) -> list[dict[str, Any]]:
+def session_id(env: Mapping[str, str] | None = None) -> str:
+    """The live session's id, `BRAIN_SESSION_ID`, as `MindConfig.from_env` reads it."""
+    return str((os.environ if env is None else env).get(SESSION_ENV) or "").strip() \
+        or SESSION_DEFAULT
+
+
+def his_turns(store: StoreLike, target_date: _date, *, tz: str = DEFAULT_TZ,
+              session: str | None = None,
+              his_sources: Sequence[str] = HIS_SOURCES) -> list[dict[str, Any]]:
+    """BRIEF 451 (1): HIS turns of the robot-day, oldest first, `{id, text}`.
+
+    The population is the rule's (CLAUDE.md, EVIDENCE): `role='user'`, `source
+    IN ('voice','web')`, on the live session, so a bench session's turns and
+    the social layer's own `role='user'` rows are never his words. The day is
+    the note's (`daynotes.note_day_bounds`, 04:00 to 04:00 local), brief 422's
+    one day. Never raises: a failed read is a night without his turns.
+    """
+    from . import daynotes
+
+    sources = tuple(str(s) for s in his_sources)
+    live = session_id() if session is None else str(session)
+    if not sources or not live:
+        return []
+    start, end = daynotes.note_day_bounds(target_date, tz)
+    try:
+        rows = store.query("turns", where={"role": "user", "session_id": live},
+                           order="id desc", limit=HIS_TURNS_SCAN)
+    except Exception:  # noqa: BLE001 - a read never costs the pass
+        log.warning("goals: his turns could not be read", exc_info=True)
+        return []
+    out: list[dict[str, Any]] = []
+    for row in rows:
+        text = " ".join(str(row.get("text") or "").split())
+        if str(row.get("source") or "") not in sources or not text:
+            continue
+        at = epoch(row.get("ts"))
+        if at is None or at < start or at >= end:
+            continue
+        turn = _valid_turn(row.get("id"))
+        if turn is None:
+            continue
+        out.append({"id": turn, "text": truncate(text, HIS_TURN_CHARS)})
+        if len(out) >= PROMPT_HIS_TURNS:
+            break
+    out.reverse()
+    return out
+
+
+def _interest_rows(store: StoreLike) -> list[Mapping[str, Any]]:
+    """BRIEF 450's `mind.interests` entries, strongest first; [] when absent.
+
+    Defensive on purpose (see `INTERESTS_STATE`): the row's writer was not on
+    main when this was drafted, so nothing here trusts a member's name or type.
+    """
+    try:
+        row = read_state(store, INTERESTS_STATE)
+    except Exception:  # noqa: BLE001 - an unreadable row is no interests
+        return []
+    found: object = row if isinstance(row, list) else None
+    if isinstance(row, Mapping):
+        found = next((row[m] for m in INTERESTS_MEMBERS if isinstance(row.get(m), list)),
+                     None)
+    rows = [e for e in (found if isinstance(found, list) else [])
+            if isinstance(e, Mapping) and str(e.get("topic") or "").strip()]
+    rows.sort(key=lambda e: -as_float(e.get("charge")))
+    return rows
+
+
+def mint_sources(store: StoreLike, target_date: _date, *, tz: str = DEFAULT_TZ,
+                 session: str | None = None,
+                 his_sources: Sequence[str] = HIS_SOURCES) -> dict[str, dict[str, Any]]:
+    """BRIEF 451 (1), (2): everything a new goal may cite, `{token: {kind, text, ref}}`.
+
+    His turns of the day first (`t<turns.id>`), then the interests (`i<n>`),
+    the worked topics (`p<n>`) and the curiosities resolved inside
+    `RESOLVED_WINDOW_D` (`c<n>`). The dict is BOTH the prompt's list and the
+    citation's check: a token the pass was not shown is not a citation. Each
+    leg is fail-soft and costs only its own lines.
+    """
+    from .becoming import ref_epoch
+
+    now = ref_epoch(target_date, tz=tz)
+    out: dict[str, dict[str, Any]] = {}
+    for turn in his_turns(store, target_date, tz=tz, session=session,
+                          his_sources=his_sources):
+        out[f"{CITE_PREFIX[CITE_TURN]}{turn['id']}"] = {
+            "kind": CITE_TURN, "text": turn["text"], "ref": turn["id"]}
+    for n, entry in enumerate(_interest_rows(store)[:PROMPT_INTERESTS], 1):
+        topic = truncate(str(entry.get("topic") or "").strip(), SOURCE_CHARS)
+        out[f"{CITE_PREFIX[CITE_INTEREST]}{n}"] = {
+            "kind": CITE_INTEREST, "text": topic, "ref": topic}
+    try:
+        from . import topics
+
+        worked = [(k, r) for k, r in topics.live(store, now) if topics.work_count(r) > 0]
+        for n, (key, row) in enumerate(worked[:PROMPT_TOPICS], 1):
+            out[f"{CITE_PREFIX[CITE_TOPIC]}{n}"] = {
+                "kind": CITE_TOPIC, "ref": str(key),
+                "text": truncate(str(row.get("question") or row.get("text") or ""),
+                                 SOURCE_CHARS)}
+    except Exception:  # noqa: BLE001 - fail-soft, like every corpus leg
+        log.warning("goals: the worked topics could not be read", exc_info=True)
+    try:
+        from .curiosity import read_curiosities
+
+        resolved = []
+        for key, row in read_curiosities(store):
+            at = epoch(row.get("resolved_at"))
+            #: Resolved up to the end of the target day and no more than the
+            #: window before its noon; a frivolous resolve taught nothing.
+            if str(row.get("status") or "") != "resolved" or at is None \
+                    or row.get("resolved_frivolous") \
+                    or not -86400.0 <= (now - at) <= RESOLVED_WINDOW_D * 86400.0:
+                continue
+            resolved.append((at, str(key), row))
+        resolved.sort(key=lambda r: -r[0])
+        for n, (_at, key, row) in enumerate(resolved[:PROMPT_RESOLVED], 1):
+            text = f"{row.get('question') or ''} -> {row.get('answer') or ''}"
+            out[f"{CITE_PREFIX[CITE_RESOLVED]}{n}"] = {
+                "kind": CITE_RESOLVED, "ref": key,
+                "text": truncate(" ".join(text.split()), SOURCE_CHARS)}
+    except Exception:  # noqa: BLE001 - fail-soft
+        log.warning("goals: the resolved curiosities could not be read", exc_info=True)
+    return out
+
+
+def has_his_turns(sources: Mapping[str, Mapping[str, Any]] | None) -> bool:
+    return any(s.get("kind") == CITE_TURN for s in (sources or {}).values())
+
+
+def new_max(sources: Mapping[str, Mapping[str, Any]] | None) -> int:
+    """BRIEF 451 (5): 2 on a night whose inputs include his turns, 1 otherwise."""
+    return NEW_MAX_WITH_HIS_TURNS if has_his_turns(sources) else NEW_MAX
+
+
+def cited(item: Mapping[str, Any],
+          sources: Mapping[str, Mapping[str, Any]] | None) -> list[str]:
+    """BRIEF 451 (1): the tokens this `new` row cites that the pass WAS SHOWN.
+
+    Only the `cites` member is read, and only a token in `sources` counts: a
+    turn id the model made up, or a real turn that is not his of this day on
+    the live session, is no citation. [] is the refusal.
+    """
+    raw = item.get(CITES_FIELD) if isinstance(item, Mapping) else None
+    if isinstance(raw, str):
+        raw = re.split(r"[\s,;]+", raw)
+    if not isinstance(raw, Sequence):
+        return []
+    out: list[str] = []
+    for token in raw:
+        key = str(token or "").strip().strip("[]()`'\"").lower()
+        if key and key in (sources or {}) and key not in out:
+            out.append(key)
+    return out
+
+
+def about_self(goal: Mapping[str, Any]) -> bool:
+    """BRIEF 451 (3): is this goal about the robot itself?
+
+    The row's own `about` when it says so, else the title's wording: a goal
+    minted before 451 carries no `about` and is read by its title alone.
+    """
+    if str(goal.get(ABOUT_FIELD) or "").strip().lower() == ABOUT_SELF:
+        return True
+    return bool(_SELF_RE.search(str(goal.get("title") or "")))
+
+
+def _without_working_toward(text: object) -> str:
+    """BRIEF 451 (2): `text` less any `## Working toward` section it carries
+    (the heading and its lines, up to the next heading or the end)."""
+    kept: list[str] = []
+    inside = False
+    for line in str(text or "").splitlines():
+        if line.strip().lower().startswith(WORKING_TOWARD_HEADING.lower()):
+            inside = True
+            continue
+        if inside and line.lstrip().startswith("#"):
+            inside = False
+        if not inside:
+            kept.append(line)
+    return "\n".join(kept).strip()
+
+
+def _echoes(line: object, titles: Sequence[str]) -> bool:
+    """Does this intention repeat a current goal's title? (The digest's echo.)"""
+    from . import topics
+
+    have = topics.words(line)
+    for title in titles:
+        want = topics.words(title)
+        if want and len(want & have) / len(want) >= ECHO_BAR:
+            return True
+    return False
+
+
+def _source_lines(sources: Mapping[str, Mapping[str, Any]], kind: str) -> list[str]:
+    return [f"- [{token}] {s.get('text')}" for token, s in sources.items()
+            if s.get("kind") == kind]
+
+
+def nightly_messages(state: Mapping[str, Any], digest: Any,
+                     sources: Mapping[str, Mapping[str, Any]] | None = None
+                     ) -> list[dict[str, Any]]:
     """The one call's messages: s12's prompt, grounded in the digest's four fields.
+
+    BRIEF 451: HIS WORDS COME FIRST. `sources` (`mint_sources`) is rendered
+    ahead of the digest -- his turns of the day with their ids, then the
+    interests, worked topics and resolved curiosities -- and a new goal must
+    cite one. The digest's `## Working toward` echo is kept out: any such
+    section is cut from the day summary, an intention that repeats a current
+    goal's title is dropped, and the goals are passed once, under `My current
+    goals`.
 
     `day_summary`, `events`, `themes` and `intentions` and nothing else (brief
     clause 1). s12's own prompt gathered interests, opinions, mood nudges and
@@ -1053,7 +1338,19 @@ def nightly_messages(state: Mapping[str, Any], digest: Any) -> list[dict[str, An
         "A `project` goal may be marked `done` ONLY if its `progress_note` "
         "NAMES THE ARTEFACT it produced -- a file, a row, a thing you said or "
         "made. A note that names nothing keeps the goal active.",
-        f"`new`: at most {NEW_MAX}, and only if a real new intention is evident.",
+        f"`new`: at most {new_max(sources)}, and only if a real new intention is "
+        "evident IN RYAN'S LIFE: something he said today, an interest, a topic "
+        "you have worked on, or something you found out.",
+        #: BRIEF 451 (1): the citation, and the refusal said out loud so the
+        #: model is not refused with no idea why (324's reasoning for the
+        #: artefact rule).
+        "Every `new` goal carries `cites`: the bracketed tokens it came from "
+        "(`t<id>` a thing Ryan said, `i<n>` an interest, `p<n>` a topic, `c<n>` "
+        "something found out). A new goal that cites none of the listed tokens "
+        "is REFUSED. Your own day summary and intentions are not sources.",
+        #: BRIEF 451 (3): the meta cap.
+        "Every `new` goal carries `about`: `him`, `world` or `self`. At most "
+        f"{META_CAP} active goal may be about yourself; a second is refused.",
         "`focus`: the single goal most alive right now, by id.",
         #: BRIEF 441: what the indented lines and the marker are; the step is
         #: the model's to decide.
@@ -1062,14 +1359,30 @@ def nightly_messages(state: Mapping[str, Any], digest: Any) -> list[dict[str, An
         "means he has replied to it: decide that step from his words.",
         "Use only the ids listed. Never invent an id.",
     ])
+    sources = sources or {}
+    titles = [str(g.get("title") or "") for g in (state.get("goals") or [])
+              if isinstance(g, Mapping) and not is_enrichment(g)]
+    intentions = [i for i in (getattr(digest, "intentions", None) or ())
+                  if not _echoes(i, titles)][:PROMPT_INTENTIONS]
     user = "\n".join([
-        f"Day: {getattr(digest, 'day_summary', '') or ''}",
+        #: BRIEF 451 (1): the pass's FIRST input is what he said.
+        "What Ryan said today (his words, each with its turn id):",
+        *(_source_lines(sources, CITE_TURN) or ["(he said nothing today)"]),
+        "Interests:",
+        *_source_lines(sources, CITE_INTEREST),
+        "Topics I have worked on:",
+        *_source_lines(sources, CITE_TOPIC),
+        "Things I found out:",
+        *_source_lines(sources, CITE_RESOLVED),
+        f"Day: {_without_working_toward(getattr(digest, 'day_summary', '') or '')}",
         "Events:",
         *(f"- {e}" for e in (getattr(digest, "events", None) or ())[:PROMPT_EVENTS]),
         "Themes:",
         *(f"- {t}" for t in (getattr(digest, "themes", None) or ())[:PROMPT_THEMES]),
-        "What I said I was working toward:",
-        *(f"- {i}" for i in (getattr(digest, "intentions", None) or ())[:PROMPT_INTENTIONS]),
+        #: BRIEF 451 (2): context, never a source; the echo is filtered above
+        #: and the old heading ("What I said I was working toward") is gone.
+        "Intentions I voiced today (not a source for a new goal):",
+        *(f"- {i}" for i in intentions),
         "My current goals:",
         current_goals_str(state),
     ])
@@ -1077,7 +1390,8 @@ def nightly_messages(state: Mapping[str, Any], digest: Any) -> list[dict[str, An
 
 
 def nightly(store: StoreLike, digest: Any, target_date: _date, *,
-            tz: str = DEFAULT_TZ) -> dict[str, Any]:
+            tz: str = DEFAULT_TZ, session: str | None = None,
+            his_sources: Sequence[str] = HIS_SOURCES) -> dict[str, Any]:
     """s4.4's `goals` slot, ORDER 46: the rules, then one model call.
 
     THE SKIP IS A STATE, NOT A SILENCE (brief clause 1): "the call SKIPPED AND
@@ -1103,7 +1417,12 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     decayed = decay_goals(state, now)
     out: dict[str, Any] = {"ok": True, "date": day, "decay": decayed}
 
-    mintable = bool(d.intentions or d.events)
+    #: BRIEF 451: what a new goal may cite, read ONCE and used twice -- the
+    #: prompt's list and the citation's check are the same dict.
+    sources = mint_sources(store, target_date, tz=tz, session=session,
+                           his_sources=his_sources)
+    out["his_turns"] = sum(1 for s in sources.values() if s.get("kind") == CITE_TURN)
+    mintable = bool(d.intentions or d.events or sources)
     if not (state.get("goals") or []) and not mintable:
         why = "no goals and nothing to mint from (no intentions, no events)"
         state["last_pass"] = {"at": iso(now), "date": day, "skipped": why}
@@ -1113,11 +1432,14 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
         return {**out, "skipped": why}
 
     payload, why = call_json(
-        digest, nightly_messages(state, d), NIGHTLY_SCHEMA,
+        digest, nightly_messages(state, d, sources), NIGHTLY_SCHEMA,
         schema_name="goals", consumer="goals.nightly",
     )
     counts = {"updated": 0, "minted": 0, "dropped_ids": 0, "steps_replaced": 0,
-              "artefact_refused": 0, "archived": 0, "new_over_cap": 0}
+              "artefact_refused": 0, "archived": 0, "new_over_cap": 0,
+              #: BRIEF 451: a new goal citing nothing it was shown, and a
+              #: second goal about the robot itself.
+              "refused": 0, "meta_refused": 0}
     if payload is None:
         record_gap(store, "goals.nightly", why)
         out["gap"] = why
@@ -1138,7 +1460,27 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
             counts["updated"] += 1
             counts["steps_replaced"] += int(bool(applied["step_replaced"]))
             counts["artefact_refused"] += int(bool(applied["artefact_refused"]))
-        for item in (payload.get("new") or [])[:NEW_MAX]:
+        #: BRIEF 451 (5): the night's allowance, 2 with his turns present.
+        allowed = new_max(sources)
+        for item in (payload.get("new") or []):
+            item = item if isinstance(item, Mapping) else {}
+            if counts["minted"] >= allowed:
+                break
+            #: BRIEF 451 (1): NO CITATION, NO GOAL. A refused row does not
+            #: spend the night's allowance: the next row is still read.
+            cites = cited(item, sources)
+            if not cites:
+                counts["refused"] += 1
+                continue
+            #: BRIEF 451 (3): the meta cap, counted over the ACTIVE goals as
+            #: they stand now, a goal minted a moment ago included.
+            about = str(item.get(ABOUT_FIELD) or "").strip().lower()
+            about = about if about in ABOUTS else ""
+            if about_self({"title": item.get("title"), ABOUT_FIELD: about}) and sum(
+                    1 for g in active_goals(state)
+                    if not is_enrichment(g) and about_self(g)) >= META_CAP:
+                counts["meta_refused"] += 1
+                continue
             #: s12's `apply_model`: "new goals (respect the active cap)". The
             #: cap is re-read each time round rather than once before the loop,
             #: so a `NEW_MAX` above 1 would still stop at the cap.
@@ -1146,12 +1488,17 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
                 counts["new_over_cap"] = counts.get("new_over_cap", 0) + 1
                 continue
             made = mint(state, now=now,
-                        title=str((item or {}).get("title") or ""),
-                        kind=str((item or {}).get("kind") or ""),
-                        horizon=str((item or {}).get("horizon") or "near"),
-                        motivation=str((item or {}).get("motivation") or ""),
-                        next_step=(item or {}).get("next_step"),
+                        title=str(item.get("title") or ""),
+                        kind=str(item.get("kind") or ""),
+                        horizon=str(item.get("horizon") or "near"),
+                        motivation=str(item.get("motivation") or ""),
+                        next_step=item.get("next_step"),
                         origin="pass")
+            if made is not None:
+                made[CITES_FIELD] = cites
+                made[FROM_FIELD] = [{"kind": sources[c]["kind"], "ref": sources[c]["ref"]}
+                                    for c in cites]
+                made[ABOUT_FIELD] = about or (ABOUT_SELF if about_self(made) else "")
             counts["minted"] += int(made is not None)
         want = str(payload.get("focus") or "").strip()
         if want and find(state, want) is not None:
@@ -1165,6 +1512,14 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     counts["archived"] = len(archive_closed(state, now=now))
     state["last_pass"] = {"at": iso(now), "date": day, "skipped": "", **counts}
     save(store, state, now=now)
+    if counts["refused"] or counts["meta_refused"]:
+        #: BRIEF 451: ONE `goals.refused` row per pass, counts only (443's
+        #: `curiosity.refused` shape).
+        _row(store, REFUSED_EVENT, {"at": now, "ts": iso(now), "date": day,
+                                    "count": counts["refused"] + counts["meta_refused"],
+                                    "uncited": counts["refused"],
+                                    "meta": counts["meta_refused"],
+                                    "his_turns": out["his_turns"]})
     _row(store, PASS_EVENT, {"at": now, "ts": iso(now), "date": day,
                              **counts, **{f"decay_{k}": v for k, v in decayed.items()},
                              "active": len(active_goals(state)),
@@ -1738,6 +2093,175 @@ def apply_step(store: StoreLike, now: float, reply: Mapping[str, Any] | None,
                        thought=str(reply.get("thought") or ""))
 
 
+# ------------------------------------------------ BRIEF 451 (4): a step a day
+
+#: **BRIEF 451 (4): A STEP A DAY.** Until 451 a goal of the nightly pass was
+#: only ever RAISED, once per `PROACTIVE_COOLDOWN_S`, with no step between
+#: raises. An active goal with a doable next step now gets ONE step per
+#: robot-day (04:00 to 04:00 local, `reach_out.robot_day`): a Tier B call in
+#: the step faculty's own shape (`StepPass`, the reflective lane, 370's
+#: refractory), its result appended to the goal's `log` in 441's entry shape
+#: `{at, note: "took a step: <what was done>", turn}`, where the nightly pass
+#: reads it beside its own notes. A goal whose `heard` list holds his answer
+#: takes the answer as the step's input, and `turn` names that turn.
+STEPPED_PREFIX = "took a step: "
+STEP_DAY_FIELD = "step_day"
+STEP_TODAY_FIELD = "step_today"
+STEP_AT_FIELD = "last_step_at"
+STEP_ANSWER_FIELD = "step_answer_turn"
+EVENT_DAILY_STEP = "goals.step"
+DAILY_COUNT = "daily_steps"
+STEP_TODAY_CHARS = 120
+DAILY_STEP_SYSTEM = (
+    "You are a small robot with a life of your own. You are working toward "
+    "something, and you have a quiet moment to take ONE small step on it by "
+    "yourself, now, in thought or in writing. Do exactly the step you are "
+    "given and nothing beyond it. If Ryan has answered you about it, work "
+    "from his words. Answer with one short private thought and, in text, "
+    "what you did or worked out, in a sentence or two."
+)
+
+
+def unused_answer(goal: Mapping[str, Any]) -> Mapping[str, Any] | None:
+    """His newest `he said:` entry on the goal that no step has taken yet."""
+    for entry in reversed(_spoken_entries(goal)):
+        if str(entry.get("note") or "").startswith(HEARD_PREFIX):
+            used = goal.get(STEP_ANSWER_FIELD)
+            return None if used is not None and entry.get("turn") == used else entry
+    return None
+
+
+def doable(goal: Mapping[str, Any]) -> bool:
+    """BRIEF 451 (4): can the robot take this goal's next step by itself, now?
+
+    The step names a thing to do (324's own action-verb pattern, never the
+    fallback written for a goal with no step). A step that is TELLING HIM
+    something (441's `tells_him`) is the agenda's to raise, not a step to take
+    alone -- until he has answered, and then his answer is the input.
+    """
+    step = str(goal.get("next_step") or "").strip()
+    if not step or step == ACTIVE_FALLBACK:
+        return False
+    if unused_answer(goal) is not None:
+        return True
+    if tells_him(step):
+        return False
+    return bool(_ACTION_VERB_RE.search(_INERT_IDIOM_RE.sub(" ", step)))
+
+
+def stepped_today(goal: Mapping[str, Any], now: float, tz: str = DEFAULT_TZ) -> bool:
+    return str(goal.get(STEP_DAY_FIELD) or "") == reach_out.robot_day(now, tz)
+
+
+def daily_step_goal(state: Mapping[str, Any], now: float, *,
+                    tz: str = DEFAULT_TZ) -> dict[str, Any] | None:
+    """The goal whose step is due: active, the nightly pass's own (never an
+    enrichment goal, which has its plan), doable, and not stepped this
+    robot-day. The focus goal first, then the most recently progressed."""
+    focus = pick_focus(_without_enrichment(state))
+    rows = [g for g in active_goals(state) if not is_enrichment(g)]
+    rows.sort(key=lambda g: (str(g.get("id") or "") != focus,
+                             -(epoch(g.get("last_progressed")) or 0.0)))
+    for goal in rows:
+        if doable(goal) and not stepped_today(goal, now, tz):
+            return goal
+    return None
+
+
+def prepare_daily_step(store: StoreLike, now: float, *, goal_id: str = "",
+                       by: str = "", tz: str = DEFAULT_TZ) -> StepPass | None:
+    """BRIEF 451 (4): the day's one step on a goal, as the step faculty's pass.
+    None when no goal is due (none doable, or each already stepped today)."""
+    state = load(store)
+    goal = find(state, goal_id) if goal_id else daily_step_goal(state, now, tz=tz)
+    if goal is None or is_enrichment(goal) or str(goal.get("status") or ACTIVE) != ACTIVE \
+            or not doable(goal) or stepped_today(goal, now, tz):
+        return None
+    lines = [f"What you are working toward: {goal.get('title')}"]
+    if goal.get("motivation"):
+        lines.append(f"Why: {goal.get('motivation')}")
+    for entry in _nightly_notes(goal):
+        lines.append(f"Earlier ({entry.get('at')}): {entry.get('note')}")
+    answer = unused_answer(goal)
+    if answer is not None:
+        #: His answer is the step's input, verbatim, as the nightly reads it.
+        for entry in _spoken_entries(goal):
+            lines.append(f"{entry.get('note')}")
+        lines.append("He has answered. Take the step FROM HIS ANSWER.")
+    lines.append(f"The step to take now: {goal.get('next_step')}")
+    return StepPass(system=DAILY_STEP_SYSTEM, user="\n".join(lines),
+                    goal_id=str(goal["id"]), by=by)
+
+
+def record_daily_step(store: StoreLike, goal_id: str, text: object, *, now: float,
+                      tz: str = DEFAULT_TZ, by: str = "",
+                      thought: str = "") -> dict[str, Any]:
+    """BRIEF 451 (4): ONE step taken on a goal today, on its `log`. No second.
+
+    The entry is 441's shape with its own prefix; `turn` is his answer's turn
+    when the step took one. `last_progressed` is stamped -- the robot worked on
+    the goal, which is what the staleness ladder asks -- and `progress` is NOT
+    moved: how far the goal has come is the nightly pass's to say, reading
+    this entry. The stored `goal_line` stays bare; `step_today_clause` renders
+    the day's step for the Self block from the fields written here.
+    """
+    words = " ".join(str(text or "").split()) if isinstance(text, str) else ""
+    state = load(store)
+    goal = find(state, goal_id)
+    if goal is None or is_enrichment(goal) or str(goal.get("status") or ACTIVE) != ACTIVE:
+        return {"advanced": False, "refused": "no active goal answers", "goal": goal_id}
+    if not words:
+        return {"advanced": False, "refused": "the step wrote nothing", "goal": goal_id}
+    if stepped_today(goal, now, tz):
+        return {"advanced": False, "refused": "a step was already taken today",
+                "goal": goal_id}
+    answer = unused_answer(goal)
+    turn = _valid_turn(answer.get("turn")) if answer is not None else None
+    entry = _entry(float(now), STEPPED_PREFIX, words, turn)
+    goal["log"] = [*(goal.get("log") or []), entry][-LOG_KEEP:]
+    goal[STEP_DAY_FIELD] = reach_out.robot_day(now, tz)
+    goal[STEP_TODAY_FIELD] = truncate(words, NOTE_CHARS)
+    goal[STEP_AT_FIELD] = iso(now)
+    goal["last_progressed"] = iso(now)
+    if answer is not None:
+        goal[STEP_ANSWER_FIELD] = answer.get("turn")
+    state[DAILY_COUNT] = int(state.get(DAILY_COUNT) or 0) + 1
+    save(store, state, now=now)
+    _row(store, EVENT_DAILY_STEP, {"at": round(float(now), 3), "goal": goal["id"],
+                                   "day": goal[STEP_DAY_FIELD], "by": str(by or ""),
+                                   "chars": len(words), "from_answer": turn is not None,
+                                   "thought": bool(str(thought or "").strip())})
+    return {"advanced": True, "goal": goal["id"], "day": goal[STEP_DAY_FIELD],
+            "from_answer": turn is not None, "daily": True}
+
+
+def apply_daily_step(store: StoreLike, now: float, reply: Mapping[str, Any] | None,
+                     pass_: StepPass, *, tz: str = DEFAULT_TZ) -> dict[str, Any]:
+    """The day's step's answer, recorded. A reply with no text is not a step."""
+    if not isinstance(reply, Mapping):
+        return {"advanced": False, "refused": "no answer", "goal": pass_.goal_id}
+    return record_daily_step(store, pass_.goal_id, str(reply.get("text") or ""),
+                             now=now, tz=tz, by=pass_.by,
+                             thought=str(reply.get("thought") or ""))
+
+
+def step_today_clause(state: Mapping[str, Any] | None, *, now: float,
+                      tz: str = DEFAULT_TZ) -> str:
+    """BRIEF 451 (6): ` (today: <the step taken>)` for the FOCUS goal, or "".
+
+    Rendered at read time from the row, never stored on `goal_line`: "today"
+    is a fact about this instant (454's reasoning for the hint), and a stored
+    clause would still say today tomorrow.
+    """
+    if not isinstance(state, Mapping):
+        return ""
+    goal = focus_goal(state)
+    if goal is None or not stepped_today(goal, now, tz):
+        return ""
+    step = truncate(str(goal.get(STEP_TODAY_FIELD) or "").strip(), STEP_TODAY_CHARS)
+    return f" (today: {step})" if step else ""
+
+
 # ------------------------------------------- BRIEF 372: a step that reads
 
 
@@ -1876,6 +2400,27 @@ def registered() -> bool:
 __all__ = [
     "NOTICED_PREFIX",
     "noticed",
+    "ABOUT_SELF",
+    "EVENT_DAILY_STEP",
+    "HIS_SOURCES",
+    "INTERESTS_STATE",
+    "META_CAP",
+    "NEW_MAX",
+    "NEW_MAX_WITH_HIS_TURNS",
+    "REFUSED_EVENT",
+    "STEPPED_PREFIX",
+    "about_self",
+    "apply_daily_step",
+    "cited",
+    "daily_step_goal",
+    "doable",
+    "his_turns",
+    "mint_sources",
+    "new_max",
+    "nightly_messages",
+    "prepare_daily_step",
+    "record_daily_step",
+    "step_today_clause",
     "COMPLETION_RELIEF",
     "HEARD_PREFIX",
     "RAISED_PREFIX",

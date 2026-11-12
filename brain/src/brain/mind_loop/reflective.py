@@ -887,6 +887,20 @@ class ReflectiveJobs:
             phase=GOAL_STEP_PHASE, enabled=self.config.relief,
             budget_s=float(goals_engine.STEP_TIMEOUT_S))
 
+    async def run_goal_daily_step(self, goal_id: str, *, by: str = "") -> dict[str, Any]:
+        """BRIEF 451 (4): the day's ONE step on a goal of the nightly pass,
+        through the same harness and under the same name, refractory and
+        budget as 370's step (`goal_step_due` is its gate too). Only an answer
+        that RAN reaches `goals.apply_daily_step`, which refuses a second
+        step in one robot-day."""
+        return await self.run_asked(
+            goals_engine.STEP_NAME,
+            lambda store, now: goals_engine.prepare_daily_step(store, now,
+                                                               goal_id=goal_id, by=by),
+            goals_engine.apply_daily_step,
+            phase=GOAL_STEP_PHASE, enabled=self.config.relief,
+            budget_s=float(goals_engine.STEP_TIMEOUT_S))
+
     async def _reading_step(self, reading: Mapping[str, Any], *, by: str,
                             read: Callable[..., Any] | None) -> dict[str, Any]:
         """BRIEF 372: one READING step, counted under the step's own name.
