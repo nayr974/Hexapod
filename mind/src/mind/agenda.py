@@ -105,7 +105,14 @@ MOMENTS: tuple[str, ...] = (*OPENING_MOMENTS, MOMENT_ANY)
 #: and `rituals.claim` runs only in `social/perform.py` AFTER the gate chose an
 #: item this raiser offered. A raiser that asks at another opening adds that
 #: opening HERE, and every writer offers it from that day.
-RAISE_MOMENTS: tuple[str, ...] = (MOMENT_ATTENTIVE, MOMENT_ANY)
+#:
+#: BRIEF 458 (3): `noticed` IS THE THIRD. A thought of strength 7 or more, or
+#: any `connect`, writes a `social.opening` of that kind so the gate is asked
+#: at once (`mind.attention.opens_now`); the raiser asks `due` with it and an
+#: `any` item is due at it. It joins `OPENING_MOMENTS` in the landing that
+#: adds the kind to `brain.social.rows` (the two are held equal by test).
+MOMENT_NOTICED = "noticed"
+RAISE_MOMENTS: tuple[str, ...] = (MOMENT_ATTENTIVE, MOMENT_ANY, MOMENT_NOTICED)
 
 #: HOW LONG AN ITEM STAYS WORTH RAISING, by the faculty that wrote it, DERIVED
 #: from each faculty's own horizon rather than chosen here -- a second set of
@@ -216,6 +223,14 @@ SHELF_LIFE_S: dict[str, float] = {
     #: KEEPS it (`REACTION_KEPT_S`) rather than dropping it, so the record of
     #: what the robot meant to say stays on the list for the day.
     "reaction": 120.0,
+    #: BRIEF 458 (4): FIVE MINUTES, attention's own half-life
+    #: (`route.PRESSURE_HALFLIFE_S`). A `connect` is the subconscious seeing
+    #: that what just happened meets something said, asked, wanted or
+    #: intended; it is worth bringing up while the event is still the present,
+    #: and past that it is the touched curiosity, goal or intention that
+    #: carries it, each on its own shelf. `mind.attention.connect_item` is its
+    #: one writer and passes this number as the item's own.
+    "connect": 300.0,
 }
 DEFAULT_SHELF_LIFE_S = DAY_S
 #: BRIEF 380 (3): the reaction origin, its shelf, and how long a spent one is
@@ -313,6 +328,16 @@ VALUE_BY_ORIGIN: dict[str, float] = {
     #: 4's 8.0, so a reaction can be said on its own value while it is fresh;
     #: below anything he asked for.
     "reaction": 9.0,
+    #: BRIEF 458 (4): EIGHT, THE BASE OF `8 + 0.5 x strength` -- the brief's
+    #: own numbers. Every connect item names its own price
+    #: (`mind.attention.connect_item`), so this entry is the one a strength-0
+    #: connect would carry and the base the writer reads. It is rung 4's 8.0,
+    #: so any connect can be said on its own value while it is fresh, as a
+    #: reaction can. AT STRENGTH 9 AND 10 IT IS 12.5 AND 13, ABOVE AN
+    #: INTENTION'S 12, which the ordering note above ("nothing ... above 12")
+    #: did not foresee: the brief's arithmetic, kept, and named here so the
+    #: first reader of `social.act` knows where to look.
+    "connect": 8.0,
 }
 DEFAULT_VALUE = 4.0
 #: Design section 7: "an obligation 30" -- "value enough to clear any availability
@@ -2154,6 +2179,7 @@ __all__ = [
     "MOMENT_ANY",
     "MOMENT_ARRIVAL",
     "MOMENT_ATTENTIVE",
+    "MOMENT_NOTICED",
     "MOMENT_PAUSE_AFTER_SPEECH",
     "OBLIGATION_VALUE",
     "OPENING_MOMENTS",
