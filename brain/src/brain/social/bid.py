@@ -663,8 +663,9 @@ class Answerer:
         touches the inner life's cursor, so `SCENE_CAP_PER_DAY` does not move.
         """
         left = self._cooldown_left(who)
+        #: BRIEF 459: `quiet()` -- no wordless bid once the eyes blink.
         if not answerable(kind=rows.WHY_SCENE_ARM, speaking=speaking,
-                          resting=self._moment.asleep(), cooldown_left_s=left):
+                          resting=self._moment.quiet(), cooldown_left_s=left):
             self.declined += 1
             return None
         if self.boot_hold_left() > 0.0:
@@ -702,9 +703,10 @@ class Answerer:
 
         Outside the speech caps and the per-who refractory (a track start is
         rare and is the room's, not a bid at him); refused while the robot
-        speaks, while asleep and in the boot hold. No words, no outcome.
+        speaks, once quiet (459) and in the boot hold. No words, no outcome.
         """
-        if speaking or self._moment.asleep() or self.boot_hold_left() > 0.0:
+        #: BRIEF 459: `quiet()` -- no wordless bid once the eyes blink.
+        if speaking or self._moment.quiet() or self.boot_hold_left() > 0.0:
             self.declined += 1
             return None
         queued, parts, render = self._send(rows.RUNG_EMOTION, who,

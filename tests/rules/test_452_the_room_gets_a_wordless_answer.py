@@ -255,9 +255,10 @@ def _scene(store, *, wall: float) -> None:
         interruptible=0.9)}, writer=scene_mod.WRITER)
 
 
-def _rig(store, wall: list[float]):
+def _rig(store, wall: list[float], *, rest=None):
     relay, hub = _Relay(), _Hub()
-    m = moment_mod.Moment(store, relay=relay, clock=lambda: wall[0], wall=lambda: wall[0])
+    m = moment_mod.Moment(store, relay=relay, rest=rest, clock=lambda: wall[0],
+                          wall=lambda: wall[0])
     ans = bid_mod.Answerer(store, m, hub=hub, relay=relay, session_id="reachy",
                            clock=lambda: wall[0], wall=lambda: wall[0])
     task = moment_mod.MomentTask(store, m, answerer=ans, clock=lambda: wall[0])
@@ -484,3 +485,90 @@ def test_a_track_start_with_nobody_present_gets_nothing(store):
     wall[0] = t0 + 2.0
     task.tick()
     assert _music_acts(store) == [] and hub.frames == []
+
+
+# ------------------------------------- 459: no wordless bid once the eyes blink
+
+
+#: 459's line: `RestScalar.quiet` from the first heavy blink, and still awake
+#: enough that `asleep()` reads False -- the depth where the two doors differ.
+QUIET_DEPTH = 0.3
+
+
+def _quiet_rest():
+    from tests.conftest import rest_scalar_at
+
+    scalar = rest_scalar_at(QUIET_DEPTH)
+    assert scalar.quiet is True
+    return scalar
+
+
+def test_a_sub_band_arming_is_not_glanced_at_once_the_robot_is_quiet(store):
+    """BRIEF 459 x 452 (3). WHAT REDS THIS (pre-fix): `scene_glance` read
+    `asleep()`, so between the first heavy blink and sleep it still glanced."""
+    t0 = seeded_now(store)
+    wall = [t0]
+    task, hub, relay = _rig(store, wall, rest=_quiet_rest())
+    assert task._moment.quiet() is True and task._moment.asleep() is False
+    _scene(store, wall=t0)
+    task.tick()
+    sev_event(store, text="reaches for the lamp", at=t0 + 1.0, novelty=0.8,
+              vl=0.4, name="Ryan")
+    cursor, _trigger = armed(store, t0 + 2.0)
+    write_state(store, il.STATE, cursor, writer=il.WRITER)
+    wall[0] = t0 + 3.0
+    _scene(store, wall=wall[0])
+    task.tick()
+    #: no act and no glance (the moment's own openness rendering may still set
+    #: its explore policy; that is not a bid)
+    assert _acts(store) == []
+    assert [p for p in relay.policies if getattr(p, "kind", "") == "glance"] == []
+
+
+def test_a_track_start_gets_no_emotion_once_the_robot_is_quiet(store):
+    """BRIEF 459 x 452 (8). WHAT REDS THIS (pre-fix): `music_start` read
+    `asleep()`, so a quiet robot still perked its antennas at a new track."""
+    t0 = seeded_now(store)
+    wall = [t0]
+    task, hub, _relay = _rig(store, wall, rest=_quiet_rest())
+    _scene(store, wall=t0)
+    task.tick()
+    _scrobble(store, t0 + 1.0, title="Roygbiv")
+    wall[0] = t0 + 2.0
+    _scene(store, wall=wall[0])
+    task.tick()
+    assert _music_acts(store) == [] and hub.frames == []
+
+
+def test_the_opening_answers_are_refused_once_quiet(store):
+    """The activity-change and arrival answers go through `Answerer.answer`,
+    whose door 459 already moved to `quiet()`: covered, held here."""
+    now = seeded_now(store)
+    relay, hub = _Relay(), _Hub()
+    m = moment_mod.Moment(store, relay=relay, rest=_quiet_rest(),
+                          clock=lambda: now, wall=lambda: now)
+    ans = bid_mod.Answerer(store, m, hub=hub, relay=relay, session_id="reachy",
+                           clock=lambda: now, wall=lambda: now)
+    for kind, who in ((rows.OPENING_ACTIVITY_CHANGE, None), (rows.OPENING_ARRIVAL, WHO)):
+        opening = scene_mod.opening_row(kind=kind, strength=1.0, detector="d",
+                                        window_s=1.0, who=who, ts=iso(now))
+        assert ans.answer(opening) is None, kind
+    assert _acts(store) == [] and relay.policies == []
+
+
+def test_an_object_glance_pushes_nothing_once_quiet(look_store):
+    """The look-at-object `Glance` moves the head only through the driver's
+    `tick`, whose 459 `quiet` stop already holds the head: covered, held here."""
+    import random
+
+    from brain.body import look
+    from brain.body.gaze_policy import Explore, GazePolicyDriver
+
+    g = look.glance_for(look_store, "shelf")
+    assert g is not None
+    scalar = _quiet_rest()
+    driver = GazePolicyDriver(Explore(checkin_s=(500.0, 600.0)),
+                              rng=random.Random(452), at=0.0,
+                              rest=lambda: (scalar.depth, scalar.resting, scalar.quiet))
+    driver.set(g, 1.0)
+    assert [driver.tick(1.0 + 0.125 * n) for n in range(1, 16)] == [None] * 15
