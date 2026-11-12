@@ -1649,7 +1649,12 @@ robot's own replies (echo cut) -> brief 464.
 HIS WORD (2026-11-12 19:46Z), decision 178: "the robot frequently answers the inner life like it is replying to a turn, rather than actually thinking over the prompt" (the 15:54:40Z pass
 answered `[EMOTION:happy] [LOOK:ryan] Hey Ryan.`). The frame is one tail block among the speaking self's
 (assembly.py:1396); the pass's history is its own past passes. -> brief 465, after 464.
-Next: 464, 465, 460's forty thoughts, then 462 A and B.
+460 DONE (2026-11-12 19:48Z): 3b17b398; the forty thoughts of 19:35:34-19:45:55Z are in the DONE. READ: repetition
+gone (1 connect, was 15; 7 filed duplicate, 2 stranger; bad_json 0). Now a captioner: forty passes in ten
+minutes on his lunch, started by the food's label changing; 17 nothing; no feel, wonder or mull. 13 of
+457's 15 connects cited a TURN id as meets; want ids are positional per pass. -> brief 466 after 465.
+462 part A is running.
+Next: 464, 465, 466, then 462 A and B.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -2066,7 +2071,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 464 (the subconscious hears what the robot said) -> 465 (an inner-life pass thinks, it does not answer) -> 460's forty thoughts -> 462 (the first day of the new behaviour, read; parts A and B) -> then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 464 (the subconscious hears what the robot said) -> 465 (an inner-life pass thinks, it does not answer) -> 466 (the subconscious gets used to things) -> 462 (the first day of the new behaviour, read; parts A and B) -> then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2092,8 +2097,11 @@ RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In 
 2. 465, after 464 (decision 178; his report; inner life + context): an inner-life pass thinks, it does not
    answer: its own tail with the frame last, the text tagged private, a pass that spoke instead marked and kept
    out of the next pass's history.
-3. 460's DONE: the forty thoughts of his next present hour, relayed when they exist (a wait is armed).
-4. 462 (a measurement; read-only): the first day of the new behaviour, read: part A after his first present
+3. 466, after 465 (460's forty thoughts; inner life + prompt): the subconscious gets used to things, and
+   thinks more than captions: habituation per event kind (no clock), a food-name change is no change, stable
+   want ids and `meets` for wants only, strangers only with no named person, the prompt asks what a change is
+   to the robot.
+4. 462 (part A RUNNING; a measurement; read-only): the first day of the new behaviour, read: part A after his first present
    hour with five turns (openings, gate decisions, wordless acts, attention, pursuit, thoughts, unprompted
    lines, naps and wakes), part B after the first nightly (interests, goals, the night note); each landing
    marked FIRED, HELD BY QUIET, NEVER HAD ITS OCCASION or BROKEN.
