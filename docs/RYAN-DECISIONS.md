@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 169. The robot can forget a fact and correct one (his own session, 2026-11-12 03:14Z)
+
+**What.** `remember_fact` upserts by the slug of the fact's words; no tool retracts or replaces a fact, and the tool's reader ignores `valid_until`. **His words:** "can a robot forget a fact, or edit a fact? I think we should allow for both" **Effect.** Brief 447: a `forget_fact` tool (the row marked retracted, kept, never deleted), `remember_fact` gains `replaces` (the old row marked superseded), every reader skips retracted, superseded and expired rows, recall lines carry the key, two sentences in TOOLS.md.
+
 ### 168. A day search returns the facts remembered that day (his own session, 2026-11-12 02:29Z)
 
 **What.** The robot's own search audit asked for its notes on October 5th and got nothing, though a fact stored that day had come back a moment earlier; `recall_memory`'s `day` kind read only the episodic day note. **His words:** "I think a search for the day should also return facts remembered on that day" **Effect.** Brief 446 (6): a `day` or `week` search returns the day note, then the facts, moments and made things stamped in that robot-day; the empty sentence only when all are empty.

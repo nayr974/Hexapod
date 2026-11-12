@@ -1416,6 +1416,10 @@ word overlap) re-arms the open row (curiosity.py:269/302); 9 of 11 tests failed 
 refused or re-armed since the publish; #17-#19 overlap only ~0.39 so they still mint apart;
 curiosity.add (the tool's and the inner life's path) is not wired to re-arm -> ruled into 445 (7).
 Next: 446, 444, 445, then 418 again.
+HIS WORD (2026-11-12 03:14Z), decision 169: "can a robot forget a fact, or edit a fact? I think we should allow for both" -> brief 447 after 445: forget_fact (retracted, kept),
+remember_fact replaces (superseded), every fact reader skips retracted/superseded/expired (the tool's
+reader ignores valid_until today; only people.py honours it), recall lines carry the key.
+Next: 446, 444, 445, 447, then 418 again.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1832,7 +1836,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 446 (the prompt tells the robot it can search its memory; BUILDING) -> 444 (a glance question only for a new label; LANDING) -> 443 (a reflection cites something real) -> 444 (a glance question only for a new label) -> 445 (the robot's own intentions) -> 418 again (the R2T2 screen on a day of real clips, once the ring holds them) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 446 (the prompt tells the robot it can search its memory; BUILDING) -> 444 (a glance question only for a new label; LANDING) -> 443 (a reflection cites something real) -> 444 (a glance question only for a new label) -> 445 (the robot's own intentions) -> 447 (the robot can forget a fact and correct one) -> 418 again (the R2T2 screen on a day of real clips, once the ring holds them) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1861,7 +1865,10 @@ RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In 
 3. 445 (built; decision 167; mind + tools): the robot's own intentions: why mind.intentions was never written,
    an intend tool (doable act, perceivable trigger, clocks refused), the matcher on logged events, the
    inner life's "when X, do Y" routed to intentions; the 6.3 audit row moves.
-4. 418 again, once the ring holds a day of clips (24 at 18:39Z 11-11): the R2T2 screen on a day of real clips from 428's ring (0 files at
+4. 447, after 445 (decision 169; tools + memory): the robot can forget a fact and correct one: a
+   forget_fact tool (row marked retracted, kept), remember_fact gains replaces (old row superseded),
+   every reader skips retracted/superseded/expired rows, recall lines carry the key, TOOLS.md.
+5. 418 again, once the ring holds a day of clips (24 at 18:39Z 11-11): the R2T2 screen on a day of real clips from 428's ring (0 files at
    23:42Z 11-10; it runs once the ring holds a day of his turns, read from /health.gateway.clip_ring).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
