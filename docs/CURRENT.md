@@ -1668,7 +1668,13 @@ the history seal, 336 turns, 0 -> 5 blocks). subconscious.py: exchange :675 read
 turns rows by run_id ("I said:" / "I said, unasked:"), robot_line :643 strips tags and caps 30 words,
 hear_own :1208 with a said_through cursor; a reply starts no pass; prompt rule 7 names both sides.
 FOR RYAN: the good-morning test can be run again.
-Next: 465, 466, 467, then 462 B.
+LANDED (2026-11-12 21:20Z) 465: 4d995871 on origin 21:16:13Z (LIGHT, 13238 passed); published 21:16:39Z, no new env; 0
+WARNING / 0 ERROR, engine verified, warm 28800/28817 (bootstrap 19224 -> 19267, inside the padding).
+CAUSE FOUND: in the 15:54:40Z pass the 500-token tail cut the frame mid-sentence and dropped the room and
+self blocks, so `## Now` stood last. 14 d (turns reachy-iv, role assistant, the spoke_instead rule): 465
+passes, 287 with no grammar line. COST: each inner-life pass now sends ~600 more uncached tail tokens.
+gx10-2 lands 467 next, then 466.
+Next: 467, 466, then 462 B.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -2085,7 +2091,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 465 (an inner-life pass thinks, it does not answer) -> 466 (the subconscious gets used to things) -> 467 (three breaks from the first-day read) -> 462 (the first day of the new behaviour, read; parts A and B) -> then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 467 (three breaks from the first-day read; LANDING) -> 466 (the subconscious gets used to things) -> 462 (the first day of the new behaviour, read; parts A and B) -> then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2106,17 +2112,14 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-1. 465 (building; decision 178; his report; inner life + context): an inner-life pass thinks, it does not
-   answer: its own tail with the frame last, the text tagged private, a pass that spoke instead marked and kept
-   out of the next pass's history.
-2. 466, after 465 (building; 460's forty thoughts; inner life + prompt): the subconscious gets used to things, and
+2. 466, after 467 (building; 460's forty thoughts; inner life + prompt): the subconscious gets used to things, and
    thinks more than captions: habituation per event kind (no clock), a food-name change is no change, stable
    want ids and `meets` for wants only, strangers only with no named person, the prompt asks what a change is
    to the robot.
-3. 467, after 466 (462 A's breaks; social + inner life + rest): a wordless occasion has its own candidates (a
+1. 467 (LANDING; 462 A's breaks; social + inner life + rest): a wordless occasion has its own candidates (a
    pause could never act), the thought is not cut at 60 tokens and a cancelled pass's change is carried, the
    rest beat names its cause and a restart keeps the day's asleep declines.
-4. 462 (part A READ, fde23934 on w462, lands after 464; part B after the first nightly; a measurement; read-only): the first day of the new behaviour, read: part A after his first present
+3. 462 (part A READ, fde23934 on w462, lands after 464; part B after the first nightly; a measurement; read-only): the first day of the new behaviour, read: part A after his first present
    hour with five turns (openings, gate decisions, wordless acts, attention, pursuit, thoughts, unprompted
    lines, naps and wakes), part B after the first nightly (interests, goals, the night note); each landing
    marked FIRED, HELD BY QUIET, NEVER HAD ITS OCCASION or BROKEN.
