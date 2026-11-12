@@ -36,7 +36,16 @@ from brain.store import Store
 from brain.store import store as store_mod
 from mind.common import DEFAULT_TZ, iso, local_dt
 
-from mind import agenda, briefing, correspond, faculties, goals, intentions, residents
+from mind import (
+    agenda,
+    briefing,
+    correspond,
+    faculties,
+    goals,
+    intentions,
+    interests,
+    residents,
+)
 
 TZ = ZoneInfo(DEFAULT_TZ)
 KEY = "id:Ryan"
@@ -111,6 +120,10 @@ def test_THE_DUPLICATED_NAMES_ARE_HELD_EQUAL_and_the_slot_has_a_module():
     assert {source for source, _ in correspond.STEP_EVENTS} == {goals.LEDGER_SOURCE}
     assert correspond.RESOLVED_EVENTS == ((PASS_SOURCE, "inner_life.resolved"),)
     assert correspond.PASS_EVENT == (PASS_SOURCE, PASS_EVENT)
+    #: BRIEF 450, landed: its pass row and the counts that say what changed.
+    assert correspond.INTEREST_EVENTS == ((interests.LEDGER_SOURCE, interests.PASS_EVENT),)
+    assert correspond.INTEREST_COUNTS == (interests.ADDED, interests.REINFORCED,
+                                          interests.REVIVED, interests.FADED)
     assert correspond.BRIEFING_EVENT[0] == briefing.LEDGER_SOURCE
     #: The raise reads the words through the one resolver's bound.
     assert correspond.NOTE_CHARS == residents.NOTE_CHARS
@@ -221,10 +234,10 @@ def test_AN_INTEREST_PASS_AND_A_DAILY_STEP_are_the_nights(store, monkeypatch):
     wall = [left + 7200.0]
     monkeypatch.setattr(store_mod, "utcnow", lambda: iso(wall[0]))
     noon_before = at_local(left, days=0, hour=12)
-    passed = int(store.append("ledger", {"source": "becoming", "json": {
-        "event": "interests.pass", "at": noon_before, "ts": iso(noon_before),
+    passed = int(store.append("ledger", {"source": interests.LEDGER_SOURCE, "json": {
+        "event": interests.PASS_EVENT, "at": noon_before, "ts": iso(noon_before),
         "added": 1, "reinforced": 2, "revived": 0, "faded": 1, "seen": 5,
-    }}, writer="mind.interests"))
+    }}, writer=interests.WRITER))
     daily = int(store.append("ledger", {"source": goals.LEDGER_SOURCE, "json": {
         "event": "goals.step", "at": round(left + 5400.0, 3), "goal": "g2",
     }}, writer=goals.WRITER))

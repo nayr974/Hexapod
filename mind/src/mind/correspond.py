@@ -125,7 +125,9 @@ RESOLVED_EVENTS = (("route", "inner_life.resolved"),)
 #: `goals.EVENT_DAILY_STEP` (a step a day on an active goal).
 STEP_EVENTS = (("becoming", "goals.enrich.step"), ("becoming", "goals.step"))
 #: BRIEF 450: `interests.PASS_EVENT` on `interests.LEDGER_SOURCE`, one row per
-#: nightly pass; the counts in `INTEREST_COUNTS` are what changed in it.
+#: nightly pass (ORDER 44, before this one); the counts in `INTEREST_COUNTS`
+#: (`interests.ADDED`, `REINFORCED`, `REVIVED`, `FADED`) are what changed in
+#: it. Spelled here for the module's import reason; held equal by a test.
 INTEREST_EVENTS = (("becoming", "interests.pass"),)
 INTEREST_COUNTS = ("added", "reinforced", "revived", "faded")
 BRIEFING_EVENT = ("integration", "briefing_summary")
