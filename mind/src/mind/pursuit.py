@@ -322,16 +322,21 @@ def tick(store: StoreLike, *, now: float, offer: bool = True,
 
 
 def _opportunity(store: StoreLike, key: str, *, label: str, event_id: int | None,
-                 route: str, arm: str, now: float) -> bool:
-    """One opportunity: the ledger row, the spike, the stamp on the row."""
+                 route: str, arm: str, now: float, via: str = "") -> bool:
+    """One opportunity: the ledger row, the spike, the stamp on the row.
+
+    BRIEF 458 (4): `via` names a match that was not this module's word match
+    (`VIA_CONNECT`, the subconscious model's); absent for 449's own."""
     from . import curiosity
     from .residents import _raw, _write
 
-    ident = append_ledger(store, LEDGER_SOURCE, {
+    payload = {
         "event": OPPORTUNITY_EVENT, "family": LEDGER_SOURCE, "key": key,
         "label": label, "arm": arm, "route": route, "event_id": event_id,
-        "at": iso(now)},
-        writer=WRITER)
+        "at": iso(now)}
+    if via:
+        payload["via"] = via
+    ident = append_ledger(store, LEDGER_SOURCE, payload, writer=WRITER)
     if ident is None:
         return False
     curiosity.spike(store, key, now=now)
@@ -341,9 +346,54 @@ def _opportunity(store: StoreLike, key: str, *, label: str, event_id: int | None
     row[OPPORTUNITY_FIELD] = {"at": round(float(now), 3), "label": label,
                               "row": int(ident), "route": route, "arm": arm,
                               "event_id": event_id}
+    if via:
+        row[OPPORTUNITY_FIELD]["via"] = via
     row[OPPORTUNITIES_FIELD] = as_int(row.get(OPPORTUNITIES_FIELD)) + 1
     _write(store, key, row)
     return True
+
+
+#: BRIEF 458 (4): the subconscious's `connect` -- the model's match, which
+#: stands beside this module's word match; either suffices.
+VIA_CONNECT = "connect"
+
+
+def connected(store: StoreLike, key: str, *, label: str, event_id: Any, now: float,
+              offer: bool = True, tz: str = DEFAULT_TZ) -> dict[str, Any]:
+    """BRIEF 458 (4): a `connect` touched this open curiosity -- AN OPPORTUNITY.
+
+    The same opportunity `tick` writes for a word match (the ledger row, the
+    spike, the stamp), marked `via: connect`, so the row's route runs exactly as
+    after a word match: a look while it is live (at `label`, the thing the
+    thought was about; a roster key is a person arm), the asked route's one
+    item at once. Inside the row's refractory no second opportunity is written
+    and the curiosity is only spiked (the connect still lands). Quiet needs no
+    check here: no subconscious pass runs quiet (459). Never raises."""
+    from . import curiosity
+
+    try:
+        row = dict(curiosity.open_rows(store)).get(key)
+        if row is None:
+            return {"ok": False, "opportunity": False, "why": "not open"}
+        last = row.get(OPPORTUNITY_FIELD)
+        last_at = as_float(last.get("at")) if isinstance(last, Mapping) else 0.0
+        if last_at and float(now) - last_at < refractory_s(row):
+            return {"ok": bool(curiosity.spike(store, key, now=now).get("ok")),
+                    "opportunity": False, "why": "refractory"}
+        thing = str(label or "").strip()
+        arm = ARM_PERSON if thing.startswith(ROSTER_ID_PREFIX) else ARM_OBJECT
+        route = route_of(key, row)
+        event = (event_id if isinstance(event_id, int) and not isinstance(event_id, bool)
+                 else None)
+        ok = _opportunity(store, key, label=thing, event_id=event, route=route, arm=arm,
+                          now=now, via=VIA_CONNECT)
+        offered = (_offer_asked(store, key, now=now, tz=tz)
+                   if ok and route == ROUTE_ASKED and offer else 0)
+        return {"ok": ok, "opportunity": ok, "route": route, "offered": offered,
+                "why": "" if ok else "not written"}
+    except Exception:  # noqa: BLE001 - a missed hand-off is the spike's alone
+        log.warning("pursuit: the connect on %s was not handed over", key, exc_info=True)
+        return {"ok": False, "opportunity": False, "why": "error"}
 
 
 def source_of(opportunity: Mapping[str, Any]) -> str:
@@ -439,6 +489,8 @@ def _offer_asked(store: StoreLike, key: str, *, now: float, tz: str) -> int:
 
 
 __all__ = [
+    "VIA_CONNECT",
+    "connected",
     "OPPORTUNITY_EVENT",
     "OPPORTUNITY_FIELD",
     "ORIGIN",

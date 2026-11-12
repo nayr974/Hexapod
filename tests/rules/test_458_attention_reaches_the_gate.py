@@ -403,6 +403,7 @@ def test_rung_for_picks_the_dearest_rung_the_value_clears():
 # s13  the words frame quotes the thought; a look at a thing is a bearing glance
 # s14  health
 
+import asyncio  # noqa: E402
 from typing import Any  # noqa: E402
 
 from brain.social import moment as moment_mod  # noqa: E402
@@ -735,17 +736,17 @@ def test_quiet_NOTHING_attention_reaches_the_gate_or_the_head(store):
     relay, hub = _Relay(), _Hub()
     ans = bid_mod.Answerer(store, moment, hub=hub, relay=relay, session_id=SESSION,
                            clock=lambda: at, wall=lambda: at)
-    assert ans.initiate(rung=0, who=None, why="attention", look="shelf") is None
+    assert ans.initiate(rung=0, who=None, why="attention", look_at="shelf") is None
     assert relay.policies == []
 
 
 # ------------------------------- s13: a look at a thing is a bearing glance
 
 
-def test_a_look_AT_A_THING_is_452s_bearing_glance_and_an_absent_one_sends_nothing(
-        tmp_path):
-    """WHAT REDS THIS (the draft): `initiate` took no label, so an attention
-    look at an object glanced at nobody."""
+def test_a_look_AT_A_THING_is_452s_bearing_glance_by_449s_one_path(tmp_path):
+    """ONE way to look at a thing: 449's `initiate(look_at=)`. A label with no
+    bearing is 449's own fallback, the face glance -- never a bearing glance
+    toward an absence."""
     import time as _time
 
     from brain.body.gaze_policy import is_bearing_glance
@@ -765,11 +766,58 @@ def test_a_look_AT_A_THING_is_452s_bearing_glance_and_an_absent_one_sends_nothin
         ans = bid_mod.Answerer(handle, moment, hub=hub, relay=relay, session_id=SESSION,
                                clock=lambda: now, wall=lambda: now)
 
-        row = ans.initiate(rung=0, who=None, why="attention", look="shelf")
+        row = ans.initiate(rung=0, who=None, why="attention", look_at="shelf")
         assert row is not None and row["delivered"] is True
         assert is_bearing_glance(relay.policies[-1]) and relay.policies[-1].label == "shelf"
-        assert ans.initiate(rung=0, who=None, why="attention", look="no-such") is None
-        assert len(relay.policies) == 1, "the head is never turned toward an absence"
+        assert ans.initiate(rung=0, who=None, why="attention", look_at="no-such")
+        assert not is_bearing_glance(relay.policies[-1]), "never toward an absence"
+
+
+def test_an_attention_decisions_label_reaches_the_act_as_449s_look_at(store):
+    """WHAT REDS THIS (before the reconcile): the attention label rode its own
+    `look=` keyword beside 449's `look_at=`, two ways to look at one thing."""
+    from brain.social import perform as perform_mod
+
+    seen: list[dict] = []
+
+    class _Ans:
+        def initiate(self, **kw):
+            seen.append(kw)
+            return {"event": social_rows.ACT, "delivered": True}
+
+    _row, at = seed(store, "fixture.lookat")
+    decision = {"act": True, "rung": social_rows.RUNG_GLANCE, "who": None,
+                "source": "attention", "look_label": "shelf", "why": "act"}
+    asyncio.run(perform_mod.perform(decision, store=store, answerer=_Ans(), now=at))
+    assert seen and seen[0].get("look_at") == "shelf" and "look" not in seen[0]
+
+
+def test_a_connect_touching_a_curiosity_is_HANDED_TO_449s_PURSUIT(store):
+    """BRIEF 458 (4): the model's match stands beside 449's word match. WHAT
+    REDS THIS (the 458 build before 449 landed): the connect spiked the row
+    and wrote no opportunity, so the question's route never ran."""
+    from mind import pursuit
+
+    event, at = seed(store, "fixture.event")
+    met, _ = seed(store, "fixture.met")
+    key = curiosity.add(store, QUESTION, now=at, resolve_via="look")["key"]
+
+    got = attention.connect(store, touches=key, thought=THOUGHT, strength=6.0,
+                            event_row=event, met_row=met, now=at, about=MUG)
+
+    assert got["ok"] and got["pursuit"]["opportunity"]
+    opps = [r["json"] for r in store.query("ledger", where={"source": pursuit.LEDGER_SOURCE},
+                                           order="id asc", limit=50)
+            if r["json"].get("event") == pursuit.OPPORTUNITY_EVENT]
+    assert len(opps) == 1 and opps[0]["via"] == pursuit.VIA_CONNECT
+    assert opps[0]["key"] == key and opps[0]["label"] == MUG
+    opp = pursuit.live_opportunity(dict(curiosity.open_rows(store))[key], now=at)
+    assert opp is not None and opp["arm"] == pursuit.ARM_OBJECT and opp["label"] == MUG
+    #: inside the row's refractory a second connect lands (a spike) and writes
+    #: no second opportunity
+    again = attention.connect(store, touches=key, thought=THOUGHT, strength=6.0,
+                              event_row=event, met_row=met, now=at + 1.0, about=MUG)
+    assert again["ok"] and not again["pursuit"]["opportunity"]
 
 
 # ------------------------------------------------------------ s14: health

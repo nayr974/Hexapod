@@ -31,8 +31,8 @@ THE WIRING (brief 458; the draft's ten sites, as landed):
 
 1. THE FIFTH SOURCE: `brain/social/moment.py` `_drain` -> `_attention_candidates`
    -> `candidates(..., costs=RUNG_COST, damper=<the gate's dampers now>)`.
-   A thing is looked at (452's `look.glance_for`, through `bid.Answerer._glance`'s
-   `look`); a person's rung is `rung_for(value - damper, costs)`.
+   A thing is looked at (452's `look.glance_for`, through `perform`'s
+   `look_at`, 449's own look path); a person's rung is `rung_for(value - damper, costs)`.
 2/3. SPENT AND COOLED: `MomentTask._note_attention` after `perform` calls
    `note_act` for a performed act of source `attention` or origin `connect`;
    `settle` (the subconscious job's every run) judges each check with
@@ -49,8 +49,9 @@ THE WIRING (brief 458; the draft's ten sites, as landed):
 7. THE SUBCONSCIOUS: `Subconscious.attend` (notice -> `add` with
    `affect_gain`; connect -> `connect` with `meets` as its second row).
 8. HEALTH: `/health.subconscious.attention` is `top`.
-9. 449's PURSUIT: not on main when 458 was built; `connect` spikes the
-   curiosity only.
+9. 449's PURSUIT: a connect touching a curiosity is `pursuit.connected` --
+   the same opportunity a word match writes (`via: connect`), so its route
+   runs: a look at the thing, or the asked route's one item.
 """
 
 from __future__ import annotations
@@ -59,7 +60,7 @@ import logging
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from . import agenda, cooling, curiosity, goals, intentions
+from . import agenda, cooling, curiosity, goals, intentions, pursuit
 from .candidates import QUEUE_TTL_S, Candidate, ref_for
 from .common import (
     StoreLike,
@@ -514,7 +515,8 @@ def connect(store: StoreLike, *, thought: str, strength: float, event_row: Any,
 
     `met_row` is 457's `meets` (the ruling): the turn it met (`t<id>`) or the
     want's row. `touches` is the faculty row the want resolved to, when it was
-    one: naming an open curiosity SPIKES it (`curiosity.spike`); naming a goal
+    one: naming an open curiosity hands it to 449's pursuit as an opportunity
+    (`pursuit.connected`: the spike, the stamp, the route); naming a goal
     appends the event to its heard list (`goals.noticed`); naming an open
     intention arms it (`intentions.arm_on`). A connect that met HIS WORDS
     needs no row: nothing is spiked, the item is aimed at him (`target`). In
@@ -545,7 +547,12 @@ def connect(store: StoreLike, *, thought: str, strength: float, event_row: Any,
         return out
     kind = _touched(store, key) if key else TOUCH_WORDS
     if kind == TOUCH_CURIOSITY:
-        landed = bool(curiosity.spike(store, key, now=now).get("ok"))
+        #: BRIEF 458 (4): HANDED TO 449's PURSUIT as an opportunity (the spike
+        #: is the opportunity's own), so the question's route runs.
+        handed = pursuit.connected(store, key, label=str(about or "").strip(),
+                                   event_id=event, now=now)
+        out["pursuit"] = handed
+        landed = bool(handed.get("ok"))
     elif kind == TOUCH_GOAL:
         landed = goals.noticed(store, key, words, event_row=event, now=now) is not None
     elif kind == TOUCH_INTENTION:
