@@ -1069,9 +1069,12 @@ class MindLoop:
                 self.config.tz)
         #: BRIEF 449 (1): a question the robot holds is pursued -- its trigger
         #: classes matched on this poll's edges and the scene, its route run.
+        #: BRIEF 449 x 459: held while quiet (this loop's door, `rest.quiet`).
+        quiet = self._asleep()
         async with self._lock:
             pursued = await asyncio.to_thread(
-                _pursue, self.store, now, bool(self.config.social_speech), self.config.tz)
+                _pursue, self.store, now, bool(self.config.social_speech), self.config.tz,
+                quiet)
         async with self._lock:
             spooled = await asyncio.to_thread(deliver.read_spool, self.store, now)
             due, why = await asyncio.to_thread(
@@ -2644,12 +2647,13 @@ def _match_openings(store: Any, now: float, offer: bool, tz: str) -> dict[str, A
         return {"armed": 0, "offered": 0, "error": True}
 
 
-def _pursue(store: Any, now: float, offer: bool, tz: str) -> dict[str, Any]:
+def _pursue(store: Any, now: float, offer: bool, tz: str,
+            quiet: bool = False) -> dict[str, Any]:
     """BRIEF 449: `pursuit.tick`, never raising into the spin."""
     try:
         from mind import pursuit
 
-        return pursuit.tick(store, now=now, offer=offer, tz=tz)
+        return pursuit.tick(store, now=now, offer=offer, tz=tz, quiet=quiet)
     except Exception:  # noqa: BLE001 - one faculty never stops the residents' spin
         log.warning("mind: the pursuit faculty failed", exc_info=True)
         return {"opportunities": 0, "error": True}

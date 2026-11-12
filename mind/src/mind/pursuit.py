@@ -279,21 +279,31 @@ def events_since(store: StoreLike, state: dict[str, Any]) -> list[tuple[int, str
 
 
 def tick(store: StoreLike, *, now: float, offer: bool = True,
-         tz: str = DEFAULT_TZ) -> dict[str, Any]:
+         tz: str = DEFAULT_TZ, quiet: bool = False) -> dict[str, Any]:
     """BRIEF 449 (1), the mind loop's call. Never raises.
 
     Returns counts: `opportunities` written, `refractory` matches held back,
-    `offered` asked-route items put on the agenda at once.
+    `offered` asked-route items put on the agenda at once, `quiet` matches
+    held because the robot was quiet.
+
+    BRIEF 449 x 459: QUIET HOLDS THE PURSUIT. From the first heavy blink
+    (`RestScalar.quiet`, the mind loop's door) a match writes no opportunity,
+    spikes nothing and offers nothing: no look and no question is raised by a
+    robot whose eyes are closing. The cursor still moves, so an edge seen while
+    quiet is not pursued as a stale one after the wake.
     """
     from . import curiosity
 
     state = dict(read_state(store, STATE) or {})
     events = events_since(store, state)
     people, activity = scene_now(store, now=now)
-    counts = {"opportunities": 0, "refractory": 0, "offered": 0}
+    counts = {"opportunities": 0, "refractory": 0, "offered": 0, "quiet": 0}
     for key, row in curiosity.open_rows(store):
         hit = match(row, events=events, people=people, activity=activity)
         if hit is None:
+            continue
+        if quiet:
+            counts["quiet"] += 1
             continue
         last = row.get(OPPORTUNITY_FIELD)
         last_at = as_float(last.get("at")) if isinstance(last, Mapping) else 0.0

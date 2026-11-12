@@ -489,3 +489,64 @@ def test_THE_INNER_VOICE_BRIEF_CARRIES_THE_OPPORTUNITY_LINE(store):
     #: and none once the opportunity is past its shelf.
     later = bf.read_inputs(store, seen + 2 * 900.0 + 1.0, tz=TZ)
     assert emit(later) == []
+
+
+# ---------------------------------------------------------- 449 x 459: quiet
+
+#: A detector class (`mind.labels.DETECTOR_CLASSES`), for the arms below that
+#: turn the head: the camera can see a bottle.
+SEEN = "bottle"
+SEEN_KEY = f"{residents.CURIOSITY_PREFIX}view.object.{SEEN}"
+
+
+def _glance_at(store, label: str) -> float:
+    _moment(store, time.time())._note_view(why="object", subject=label)  # noqa: SLF001
+    return float(_row(store, f"{residents.CURIOSITY_PREFIX}view.object.{label}")
+                 ["last_touched_ts"])
+
+
+def test_QUIET_HOLDS_THE_PURSUIT_no_opportunity_no_spike_and_no_stale_edge_after(store):
+    """BRIEF 449 x 459. WHAT REDS THIS (pre-fix): `pursuit.tick` had no quiet,
+    so from the first heavy blink a matched edge still wrote an opportunity,
+    spiked the row and made its candidate a look -- a pursuit the robot starts
+    while its eyes are closing."""
+    p = _pursuit()
+    born = _glance(store)
+    p.tick(store, now=born, tz=TZ)
+    before = _row(store, KEY)["salience"]
+    _, seen = _object_enter(store)
+    got = p.tick(store, now=seen, tz=TZ, quiet=True)
+    assert got["quiet"] == 1 and got["opportunities"] == 0
+    assert _opportunities(store) == []
+    row = _row(store, KEY)
+    assert row["salience"] == before and "opportunity" not in row
+    #: the edge seen while quiet is not pursued stale once awake ...
+    assert p.tick(store, now=seen + 1.0, tz=TZ)["opportunities"] == 0
+    #: ... and a new edge awake is.
+    _, again = _object_enter(store)
+    assert p.tick(store, now=again, tz=TZ)["opportunities"] == 1
+
+
+@pytest.mark.asyncio
+async def test_THE_MIND_LOOPS_DOOR_HOLDS_THE_PURSUIT_AT_QUIET_and_admits_it_awake(store):
+    """BRIEF 449 x 459: the residents poll passes its own door (`rest.quiet`,
+    `app.py`'s `asleep=` binding) to the pursuit: at depth 0.3 nothing is
+    pursued, at 0.29 the same edge is."""
+    from brain.turn import gates as gates_mod
+
+    from tests.conftest import rest_scalar_at
+    from tests.rules.test_mind_loop_deliver import ScriptedGateway, make_engine, make_loop
+
+    born = _glance(store)
+    for depth, want in ((gates_mod.QUIET_DEPTH, 0), (0.29, 1)):
+        scalar = rest_scalar_at(depth)
+        engine = make_engine(store, ScriptedGateway())
+        loop = make_loop(store, engine, clock=lambda: born, asleep=lambda s=scalar: s.quiet,
+                         intent_enabled=False)
+        await loop.tick_residents()                   # the cursor starts here
+        _, seen = _object_enter(store)
+        loop.clock = lambda s=seen: s
+        out = await loop.tick_residents()
+        assert out["pursuit"]["opportunities"] == want, depth
+        assert len(_opportunities(store)) == want, depth
+
