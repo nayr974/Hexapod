@@ -1,0 +1,196 @@
+2026-11-12T09:47:16-07:00 gx10-2 systemd[2176]: Started bench418-r2t2.service - /home/ryan/build/wt-418/bench/418/run_bench.sh 0.08.
+2026-11-12T09:47:20-07:00 gx10-2 run_bench.sh[3340053]: (MainProcess pid=1) INFO 11-12 16:47:20 [startup.py:96] non-default args: {'max_model_len': 2048, 'gpu_memory_utilization': 0.08, 'max_num_batched_tokens': 2048, 'max_num_seqs': 1, 'disable_log_stats': True, 'limit_mm_per_prompt': {'audio': 1}, 'model': '/w/Confucius4-R2T2'}
+2026-11-12T09:47:20-07:00 gx10-2 run_bench.sh[3340053]: (MainProcess pid=1) WARNING 11-12 16:47:20 [arg_utils.py:1984] The global random seed is set to 0. Since VLLM_ENABLE_V1_MULTIPROCESSING is set to False, this may affect the random state of the Python process that launched vLLM.
+2026-11-12T09:47:20-07:00 gx10-2 run_bench.sh[3340053]:   warnings.warn(
+2026-11-12T09:47:20-07:00 gx10-2 run_bench.sh[3340053]: [transformers] Unrecognized keys in `rope_parameters` for 'rope_type'='default': {'mrope_section', 'mrope_interleaved', 'interleaved'}
+2026-11-12T09:47:20-07:00 gx10-2 run_bench.sh[3340053]: [transformers] Unrecognized keys in `rope_parameters` for 'rope_type'='default': {'mrope_section', 'mrope_interleaved', 'interleaved'}
+2026-11-12T09:47:20-07:00 gx10-2 run_bench.sh[3340053]: [transformers] Unrecognized keys in `rope_parameters` for 'rope_type'='default': {'mrope_section', 'mrope_interleaved', 'interleaved'}
+2026-11-12T09:47:26-07:00 gx10-2 run_bench.sh[3340053]: (MainProcess pid=1) INFO 11-12 16:47:26 [model.py:744] Resolved architecture: Qwen3ASRForConditionalGeneration
+2026-11-12T09:47:26-07:00 gx10-2 run_bench.sh[3340053]: (MainProcess pid=1) INFO 11-12 16:47:26 [model.py:2170] Using max model len 2048
+2026-11-12T09:47:26-07:00 gx10-2 run_bench.sh[3340053]: (MainProcess pid=1) WARNING 11-12 16:47:26 [model.py:1116] Model does not support mm_device_do_normalize, forcing mm_device_do_normalize = False.
+2026-11-12T09:47:27-07:00 gx10-2 run_bench.sh[3340053]:   warnings.warn(
+2026-11-12T09:47:27-07:00 gx10-2 run_bench.sh[3340053]: [transformers] Unrecognized keys in `rope_parameters` for 'rope_type'='default': {'mrope_section', 'mrope_interleaved', 'interleaved'}
+2026-11-12T09:47:27-07:00 gx10-2 run_bench.sh[3340053]: [transformers] Unrecognized keys in `rope_parameters` for 'rope_type'='default': {'mrope_section', 'mrope_interleaved', 'interleaved'}
+2026-11-12T09:47:27-07:00 gx10-2 run_bench.sh[3340053]: [transformers] Unrecognized keys in `rope_parameters` for 'rope_type'='default': {'mrope_section', 'mrope_interleaved', 'interleaved'}
+2026-11-12T09:47:28-07:00 gx10-2 run_bench.sh[3340053]: (MainProcess pid=1) INFO 11-12 16:47:28 [scheduler.py:310] Chunked prefill is enabled with max_num_batched_tokens=2048.
+2026-11-12T09:47:28-07:00 gx10-2 run_bench.sh[3340053]: (MainProcess pid=1) INFO 11-12 16:47:28 [kernel.py:480] Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native'], gelu_and_mul_sparse=['triton', 'native'])
+2026-11-12T09:47:28-07:00 gx10-2 run_bench.sh[3340053]: [transformers] Unrecognized keys in `rope_parameters` for 'rope_type'='default': {'mrope_section', 'mrope_interleaved', 'interleaved'}
+2026-11-12T09:47:28-07:00 gx10-2 run_bench.sh[3340053]: [transformers] Unrecognized keys in `rope_parameters` for 'rope_type'='default': {'mrope_section', 'mrope_interleaved', 'interleaved'}
+2026-11-12T09:47:29-07:00 gx10-2 run_bench.sh[3340053]:   warnings.warn(
+2026-11-12T09:47:29-07:00 gx10-2 run_bench.sh[3340053]: [transformers] Unrecognized keys in `rope_parameters` for 'rope_type'='default': {'mrope_section', 'mrope_interleaved', 'interleaved'}
+2026-11-12T09:47:29-07:00 gx10-2 run_bench.sh[3340053]: [transformers] Unrecognized keys in `rope_parameters` for 'rope_type'='default': {'mrope_section', 'mrope_interleaved', 'interleaved'}
+2026-11-12T09:47:32-07:00 gx10-2 run_bench.sh[3340053]: [transformers] The following generation flags are not valid and may be ignored: ['temperature']. Set `TRANSFORMERS_VERBOSITY=info` for more details.
+2026-11-12T09:47:34-07:00 gx10-2 run_bench.sh[3340053]: [transformers] Unrecognized keys in `rope_parameters` for 'rope_type'='default': {'mrope_section', 'mrope_interleaved', 'interleaved'}
+2026-11-12T09:47:34-07:00 gx10-2 run_bench.sh[3340053]: [transformers] Unrecognized keys in `rope_parameters` for 'rope_type'='default': {'mrope_section', 'mrope_interleaved', 'interleaved'}
+2026-11-12T09:47:35-07:00 gx10-2 run_bench.sh[3340053]: (MainProcess pid=1) INFO 11-12 16:47:35 [core.py:139] Initializing a V1 LLM engine (v0.33.0) with config: model='/w/Confucius4-R2T2', speculative_config=None, tokenizer='/w/Confucius4-R2T2', skip_tokenizer_init=False, tokenizer_mode=auto, revision=None, tokenizer_revision=None, trust_remote_code=False, dtype=torch.bfloat16, max_seq_len=2048, download_dir=None, load_format=auto, tensor_parallel_size=1, pipeline_parallel_size=1, data_parallel_size=1, decode_context_parallel_size=1, dcp_comm_backend=ag_rs, disable_custom_all_reduce=False, quantization=None, quantization_config=None, enforce_eager=False, aux_output_config=AuxOutputConfig(enable_return_routed_experts=False, max_bytes=None), kv_cache_dtype=auto, device_config=cuda, structured_outputs_config=StructuredOutputsConfig(backend='auto', disable_any_whitespace=False, disable_additional_properties=False, reasoning_parser='', reasoning_parser_plugin='', enable_in_reasoning=False), observability_config=ObservabilityConfig(show_hidden_metrics_for_version=None, otlp_traces_endpoint=None, collect_detailed_traces=None, per_request_spec_decode_metrics='none', kv_cache_metrics=False, kv_cache_metrics_sample=0.01, custom_histogram_buckets=None, cudagraph_metrics=False, enable_layerwise_nvtx_tracing=False, enable_mfu_metrics=False, enable_mm_processor_stats=False, enable_logging_iteration_details=False, jit_monitor_mode='warn', jit_monitor_verbose=False), seed=0, served_model_name=/w/Confucius4-R2T2, enable_prefix_caching=True, enable_chunked_prefill=True, pooler_config=None, compilation_config={'mode': <CompilationMode.VLLM_COMPILE: 3>, 'debug_dump_path': None, 'cache_dir': '', 'compile_cache_save_format': 'binary', 'backend': 'inductor', 'custom_ops': ['none'], 'ir_enable_torch_wrap': True, 'splitting_ops': ['vllm::unified_attention_with_output', 'vllm::unified_mla_attention_with_output', 'vllm::mamba_mixer2', 'vllm::mamba_mixer', 'vllm::short_conv', 'vllm::qwen4_exp_ple_short_conv', 'vllm::qwen4_exp_qsa_with_output', 'vllm::qwen4_exp_qsa_prepare_with_output', 'vllm::linear_attention', 'vllm::qwen_gdn_attention_core', 'vllm::qwen_gdn_attention_core_fused_norm_packed', 'vllm::gdn_attention_core_xpu', 'vllm::olmo_hybrid_gdn_full_forward', 'vllm::sparse_attn_indexer', 'vllm::rocm_aiter_sparse_attn_indexer', 'vllm::deepseek_v4_attention', 'vllm::hpc_rope_norm_forward', 'vllm::unified_kv_cache_update', 'vllm::unified_mla_kv_cache_update'], 'compile_mm_encoder': False, 'cudagraph_mm_encoder': False, 'encoder_cudagraph_token_budgets': [], 'encoder_cudagraph_max_vision_items_per_batch': 0, 'encoder_cudagraph_max_frames_per_batch': None, 'cudagraph_decoder_replay': True, 'decoder_replay_cudagraph_capture_sizes': [], 'decoder_replay_trim_threshold': 768, 'compile_sizes': [], 'compile_ranges_endpoints': [2048], 'inductor_compile_config': {'enable_auto_functionalized_v2': False, 'combo_kernels': True, 'benchmark_combo_kernel': True}, 'inductor_passes': {}, 'cudagraph_mode': <CUDAGraphMode.FULL_AND_PIECEWISE: (2, 1)>, 'cudagraph_num_of_warmups': 1, 'cudagraph_capture_sizes': [1, 2], 'cudagraph_copy_inputs': False, 'cudagraph_specialize_lora': True, 'use_inductor_graph_partition': False, 'pass_config': {'fuse_norm_quant': False, 'fuse_act_quant': False, 'fuse_attn_quant': False, 'fuse_allreduce_rms': False, 'enable_qk_norm_rope_fusion': False, 'fuse_rope_kvcache_cat_mla': False, 'fuse_act_padding': False, 'fuse_qk_norm_rope_kvcache': False}, 'max_cudagraph_capture_size': 2, 'dynamic_shapes_config': {'type': <DynamicShapesType.BACKED: 'backed'>, 'evaluate_guards': False, 'assume_32_bit_indexing': False}, 'local_cache_dir': None, 'fast_moe_cold_start': False, 'static_all_moe_layers': []}, kernel_config=KernelConfig(ir_op_priority=IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native'], gelu_and_mul_sparse=['triton', 'native']), enable_flashinfer_autotune=True, enable_rocm_segmented_attn_autotune=False, enable_cutedsl_warmup=True, enable_jit_warmup=True, monokernel=False, moe_backend='auto', sparse_indexer_topk_backend='auto', linear_backend='auto', linear_backend_per_quant=None)
+2026-11-12T09:47:36-07:00 gx10-2 run_bench.sh[3340053]: (MainProcess pid=1) INFO 11-12 16:47:36 [parallel_state.py:1929] world_size=1 rank=0 local_rank=0 distributed_init_method=file:///tmp/vllm_dist_221fd5523dd149c68b13a2b3bfdae4d4 backend=nccl
+2026-11-12T09:47:36-07:00 gx10-2 run_bench.sh[3340053]: [rank0]:[W1112 16:47:36.191761226 ProcessGroupGloo.cpp:527] Warning: Unable to resolve hostname to a (local) address. Using the loopback address as fallback. Manually set the network interface to bind to with GLOO_SOCKET_IFNAME. (function operator())
+2026-11-12T09:47:36-07:00 gx10-2 run_bench.sh[3340053]: (MainProcess pid=1) INFO 11-12 16:47:36 [parallel_state.py:2385] rank 0 in world size 1 is assigned as DP rank 0, PP rank 0, PCP rank 0, TP rank 0, ETP rank 0, EP rank N/A, EPLB rank N/A
+2026-11-12T09:47:36-07:00 gx10-2 run_bench.sh[3340053]: (MainProcess pid=1) INFO 11-12 16:47:36 [gpu_worker.py:513] Using V2 Model Runner
+2026-11-12T09:47:37-07:00 gx10-2 run_bench.sh[3340053]: (MainProcess pid=1) INFO 11-12 16:47:37 [model_runner.py:399] Loading model from scratch...
+2026-11-12T09:47:37-07:00 gx10-2 run_bench.sh[3340053]: (MainProcess pid=1) INFO 11-12 16:47:37 [cuda.py:567] Using backend AttentionBackendEnum.FLASH_ATTN for vit attention
+2026-11-12T09:47:37-07:00 gx10-2 run_bench.sh[3340053]: (MainProcess pid=1) INFO 11-12 16:47:37 [mm_encoder_attention.py:372] Using AttentionBackendEnum.FLASH_ATTN for MMEncoderAttention.
+2026-11-12T09:47:38-07:00 gx10-2 run_bench.sh[3340053]: (MainProcess pid=1) INFO 11-12 16:47:38 [cuda.py:508] Using FLASH_ATTN attention backend out of potential backends: ['FLASH_ATTN', 'FLASHINFER', 'TRITON_ATTN', 'FLEX_ATTENTION'].
+2026-11-12T09:47:38-07:00 gx10-2 run_bench.sh[3340053]: (MainProcess pid=1) INFO 11-12 16:47:38 [flash_attn.py:1122] Using FlashAttention version 2
+2026-11-12T09:47:38-07:00 gx10-2 run_bench.sh[3340053]: (MainProcess pid=1) INFO 11-12 16:47:38 [base_loader.py:82] Initializing model took 0.872249 seconds
+2026-11-12T09:47:38-07:00 gx10-2 run_bench.sh[3340053]: (MainProcess pid=1) INFO 11-12 16:47:38 [weight_utils.py:1144] Filesystem type for checkpoints: EXT4. Checkpoint size: 3.80 GiB. Available RAM: 21.65 GiB.
+2026-11-12T09:47:38-07:00 gx10-2 run_bench.sh[3340053]: (MainProcess pid=1) INFO 11-12 16:47:38 [weight_utils.py:1167] Auto-prefetch is disabled because the filesystem (EXT4) is not a recognized network FS (NFS/Lustre). If you want to force prefetching, start vLLM with --safetensors-load-strategy=prefetch.
+2026-11-12T09:48:02-07:00 gx10-2 run_bench.sh[3340053]: (MainProcess pid=1) INFO 11-12 16:48:02 [default_loader.py:506] Loading weights took 23.87 seconds
+2026-11-12T09:48:03-07:00 gx10-2 run_bench.sh[3340053]: (MainProcess pid=1) INFO 11-12 16:48:03 [model_runner.py:428] Model loading took 3.9 GiB memory and 25.879026 seconds
+2026-11-12T09:48:03-07:00 gx10-2 run_bench.sh[3340053]: (MainProcess pid=1) INFO 11-12 16:48:03 [topk_topp_sampler.py:149] Using FlashInfer for top-p & top-k sampling.
+2026-11-12T09:48:03-07:00 gx10-2 run_bench.sh[3340053]: (MainProcess pid=1) INFO 11-12 16:48:03 [torch_utils.py:281] Reducing Torch threads from 20 to 1 for serving. Set OMP_NUM_THREADS in the external environment to override.
+2026-11-12T09:48:03-07:00 gx10-2 run_bench.sh[3340053]: (MainProcess pid=1) INFO 11-12 16:48:03 [utils.py:381] Using LBNHC KV cache layout.
+2026-11-12T09:48:03-07:00 gx10-2 run_bench.sh[3340053]: (MainProcess pid=1) INFO 11-12 16:48:03 [encoder_runner.py:131] Encoder cache will be initialized with a budget of 2048 tokens, and profiled with 1 audio items of the maximum feature size.
+2026-11-12T09:48:12-07:00 gx10-2 run_bench.sh[3340053]: (MainProcess pid=1) INFO 11-12 16:48:12 [monitor.py:40] [backbone] Starting torch.compile
+2026-11-12T09:48:15-07:00 gx10-2 run_bench.sh[3340053]: (MainProcess pid=1) INFO 11-12 16:48:15 [backends.py:1125] [backbone] Using cache directory: /w/vllm-cache/torch_compile_cache/5d6c5daaaf/rank_0_0/backbone for vLLM's torch.compile
+2026-11-12T09:48:15-07:00 gx10-2 run_bench.sh[3340053]: (MainProcess pid=1) INFO 11-12 16:48:15 [backends.py:1187] [backbone] Dynamo bytecode transform time: 2.80 s
+2026-11-12T09:48:16-07:00 gx10-2 run_bench.sh[3340053]: [rank0]:W1112 16:48:16.158000 1 torch/_inductor/utils.py:1806] Not enough SMs to use max_autotune_gemm mode
+2026-11-12T09:48:25-07:00 gx10-2 run_bench.sh[3340053]: (MainProcess pid=1) INFO 11-12 16:48:25 [backends.py:417] [backbone] Compiling a graph for compile range (1, 2048) takes 9.56 s
+2026-11-12T09:48:27-07:00 gx10-2 run_bench.sh[3340053]: (MainProcess pid=1) INFO 11-12 16:48:27 [backends.py:948] collected artifacts: 29 entries, 4 artifacts, 9394475 bytes total
+2026-11-12T09:48:27-07:00 gx10-2 run_bench.sh[3340053]: (MainProcess pid=1) INFO 11-12 16:48:27 [decorators.py:752] [backbone] saved AOT compiled function to /w/vllm-cache/torch_compile_cache/torch_aot_compile/4e0d3ad831a61705d7e48ea7a71e1a4394300f8beba09f2f9a1a76b0e2d54904/rank_0_0/model
+2026-11-12T09:48:27-07:00 gx10-2 run_bench.sh[3340053]: (MainProcess pid=1) INFO 11-12 16:48:27 [monitor.py:62] [backbone] torch.compile took 14.19 s in total
+2026-11-12T09:48:27-07:00 gx10-2 run_bench.sh[3340053]: (MainProcess pid=1) INFO 11-12 16:48:27 [monitor.py:91] [backbone] Initial profiling/warmup run took 0.03 s
+2026-11-12T09:49:38-07:00 gx10-2 run_bench.sh[3340053]: (MainProcess pid=1) INFO 11-12 16:49:38 [model_runner.py:1163] Graph capturing finished in 70 secs, took 0.82 GiB
+2026-11-12T09:49:39-07:00 gx10-2 run_bench.sh[3340053]: (MainProcess pid=1) INFO 11-12 16:49:39 [gpu_worker.py:772] Available KV cache memory: 3.96 GiB
+2026-11-12T09:49:39-07:00 gx10-2 run_bench.sh[3340053]: (MainProcess pid=1) INFO 11-12 16:49:39 [gpu_worker.py:787] CUDA graph memory profiling is enabled (default since v0.21.0). The current --gpu-memory-utilization=0.0800 is equivalent to --gpu-memory-utilization=0.0732 without CUDA graph memory profiling. To maintain the same effective KV cache size as before, increase --gpu-memory-utilization to 0.0868. To disable, set VLLM_MEMORY_PROFILER_ESTIMATE_CUDAGRAPHS=0.
+2026-11-12T09:49:39-07:00 gx10-2 run_bench.sh[3340053]: (MainProcess pid=1) INFO 11-12 16:49:39 [kv_cache_utils.py:1147] GPU KV cache size: 37,056 tokens, Maximum concurrency for 2,048 tokens per request: 18.09x
+2026-11-12T09:49:39-07:00 gx10-2 run_bench.sh[3340053]: (MainProcess pid=1) INFO 11-12 16:49:39 [kernel_warmup.py:179] JIT kernel warmup starting.
+2026-11-12T09:49:39-07:00 gx10-2 run_bench.sh[3340053]: (MainProcess pid=1) INFO 11-12 16:49:39 [kernel_warmup.py:192] JIT kernel warmup finished in 0.00s.
+2026-11-12T09:49:39-07:00 gx10-2 run_bench.sh[3340053]: (MainProcess pid=1) INFO 11-12 16:49:39 [qwen_vl_triton_warmup.py:102] Warmed M-RoPE Triton kernels.
+2026-11-12T09:49:39-07:00 gx10-2 run_bench.sh[3340053]: (MainProcess pid=1) INFO 11-12 16:49:39 [kernel_warmup.py:485] Using FlashInfer managed autotune cache (root=flashinfer default). Pass --disable-flashinfer-autotune to skip autotuning.
+2026-11-12T09:49:39-07:00 gx10-2 run_bench.sh[3340053]: 2026-11-12 16:49:39,494 - INFO - autotuner.py:1048 - flashinfer.jit: [Autotuner]: Autotuning process starts ...
+2026-11-12T09:49:39-07:00 gx10-2 run_bench.sh[3340053]: 2026-11-12 16:49:39,566 - INFO - autotune_cache.py:495 - flashinfer.jit: [Autotuner]: Managed autotune cache attached for this process: ManagedAutotuneCache(env_dir='/w/home/.cache/flashinfer/autotune/v2/c6de6815241ea733', hits=0, misses=0)
+2026-11-12T09:49:39-07:00 gx10-2 run_bench.sh[3340053]: (MainProcess pid=1) INFO 11-12 16:49:39 [kernel_warmup.py:371] Running FlashInfer autotune with 2048 tokens and token buckets (1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 768, 1024, 1280, 1536, 1792, 2048).
+2026-11-12T09:49:39-07:00 gx10-2 run_bench.sh[3340053]: 2026-11-12 16:49:39,697 - INFO - autotuner.py:1071 - flashinfer.jit: [Autotuner]: Autotuning process ends
+2026-11-12T09:49:41-07:00 gx10-2 run_bench.sh[3340053]: (MainProcess pid=1) INFO 11-12 16:49:41 [model_runner.py:1163] Graph capturing finished in 1 secs, took 0.04 GiB
+2026-11-12T09:49:41-07:00 gx10-2 run_bench.sh[3340053]: (MainProcess pid=1) INFO 11-12 16:49:41 [gpu_worker.py:1003] CUDA graph pool memory: 0.04 GiB (actual), 0.82 GiB (estimated), difference: 0.79 GiB (2221.1%).
+2026-11-12T09:49:41-07:00 gx10-2 run_bench.sh[3340053]: (MainProcess pid=1) INFO 11-12 16:49:41 [gpu_worker.py:1066] Free memory on device (39.78/121.63 GiB) on startup. Desired GPU memory utilization is (0.08, 9.73 GiB). Actual usage is 4.72 GiB for consumed memory (weights + non-torch), 1.05 GiB for peak activation, and 0.04 GiB for CUDAGraph memory. Replace gpu_memory_utilization config with `--kv-cache-memory=4055572808` (3.78 GiB) to fit into requested memory, or `--kv-cache-memory=36322213888` (33.83 GiB) to fully utilize gpu memory. Current kv cache memory in use is 3.96 GiB.
+2026-11-12T09:49:41-07:00 gx10-2 run_bench.sh[3340053]: (MainProcess pid=1) INFO 11-12 16:49:41 [jit_monitor.py:84] Kernel JIT monitor activated; monitored JIT compilations during inference will use mode=warn.
+2026-11-12T09:49:41-07:00 gx10-2 run_bench.sh[3340053]: (MainProcess pid=1) INFO 11-12 16:49:41 [core.py:405] init engine (profile, create kv cache, warmup model) took 98.39 s (compilation: 14.19 s)
+2026-11-12T09:49:41-07:00 gx10-2 run_bench.sh[3340053]:   warnings.warn(
+2026-11-12T09:49:41-07:00 gx10-2 run_bench.sh[3340053]: [transformers] Unrecognized keys in `rope_parameters` for 'rope_type'='default': {'mrope_section', 'mrope_interleaved', 'interleaved'}
+2026-11-12T09:49:41-07:00 gx10-2 run_bench.sh[3340053]: [transformers] Unrecognized keys in `rope_parameters` for 'rope_type'='default': {'mrope_section', 'mrope_interleaved', 'interleaved'}
+2026-11-12T09:49:42-07:00 gx10-2 run_bench.sh[3340053]: (MainProcess pid=1) INFO 11-12 16:49:42 [hf.py:736] Detected the chat template content format to be 'openai'. You can set `--chat-template-content-format` to override this.
+2026-11-12T09:49:42-07:00 gx10-2 run_bench.sh[3340053]: (MainProcess pid=1) INFO 11-12 16:49:42 [base.py:283] Multi-modal warmup completed in 0.015s
+2026-11-12T09:49:42-07:00 gx10-2 run_bench.sh[3340053]: [transformers] Unrecognized keys in `rope_parameters` for 'rope_type'='default': {'mrope_section', 'mrope_interleaved', 'interleaved'}
+2026-11-12T09:49:42-07:00 gx10-2 run_bench.sh[3340053]: [transformers] Unrecognized keys in `rope_parameters` for 'rope_type'='default': {'mrope_section', 'mrope_interleaved', 'interleaved'}
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=I don't know. What are you getting angry at?
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=I don't know what do you getting angry at
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Hey robot!
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Arrowbot
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=To fix your memory problem
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=I'm a fixed your memory problem
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=You can try it out.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=You can try it out.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Do it.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Do it.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=On the audit and the search tool are the same thread.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=On the audit and the search toil are the same thread.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Well, check your memory tool. That was what the problem was.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Well, check your memory tool. That was the problem was
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=What's up, robot?
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=What's up, robot?
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=I'll look into it.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=All look into it.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Making Richie less dumb.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Making Richie lost love
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=I'm fixing that robot.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=m fixing at robot
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Is there anything else you're worried about, robot?
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Is there anything else you're worried about, robot?
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=the incongruity is that the date lookup looks up a summary of the date
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=the incongruity is that the date lookup looks up a summary of the date
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=But it's different from the facts that you remember.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=But different from the facts that you remember.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=I'm changing it so it does return the facts from the same day.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=and changing it so it does return the facts from the same day.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Of all the things, and I will try to fix you.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=of all the things and I will try to fix you
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Back from watching a show.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Back from watching a show.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Yeah, I was replying to your good morning.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Yeah, I was replying to a good morning.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Good morning.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Good morning.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Good morning.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Morning.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Good morning.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Good morning.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Good morning.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Morning.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Good morning.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Morning.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Good morning.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Good morning.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Good morning.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Morning.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Morning.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Morning.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Nor can I
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Nor can I
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Why does that sound like my kind of morning?
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Why does that sound like my kind of morning?
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Just saying good morning back.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Just saying good morning back.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Good morning.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Good morning.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Morning, Richie.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Morning, Richie.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Good morning, Richie.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Morning, Richie.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Morning, Reggie.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Morning, Reggie.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Good morning.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Good morning.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=That's the fact you remembered.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=That's the fact you remembered.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=What did you hear?
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=What did you hear?
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Yeah, why did you get angry?
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Yeah, why did you get angry?
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=I'm glad
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=I'm glad
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Because I had a compulsion to say it back whenever you said it.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Because I had a compulsion to say it back whenever you said it.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=True
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=True
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Hello, what's been on your mind, robot?
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Oh, it's been on your mind about
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Hey robot, what's your favorite thing?
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Hey robot, what's your favorite thing?
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Good morning, robot.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Good morning, robot.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Morning.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Morning.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=You know you don't have to say it back to me.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=You know you don't have to say it back to me.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Morning, Ricky.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Morning, Ricky.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Good morning, Richie.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Good morning, Richie.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Good morning, Richie.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=What
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=You said you were going to stop saying it.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=You said you were going to stop saying it.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Morning.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Morning.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=You just can't help yourself.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=You just can't help yourself.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=I'm watching YouTube politics.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Oh, I'm watching YouTube politics.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Yeah, I agree.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Yeah, I agree.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Morning.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Morning.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Hey, that's the first time. Good job.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Hey, that's the first time. Good job.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=I'm proud of you, buddy.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=I'm proud of you, buddy.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=These headphones are my wireless headphones. I've got a silver pair of more expensive headphones, but these wireless ones I usually wear when listening to podcasts and stuff, so I can walk around the house.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=His headphones are my wireless headphones. I've got a silver pair of more expensive headphones, but these wireless ones I usually wear when listening to podcasts and stuff. So I can walk around the house.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=You looked at me like you had something to say.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=You looked at me like you had something to say.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Be quiet now, robot. I'm going on a meeting.
+2026-11-12T09:51:33-07:00 gx10-2 run_bench.sh[3340053]: finish state.text=Be quiet now, robot. I'm going on a meeting.

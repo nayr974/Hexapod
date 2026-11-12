@@ -1,0 +1,59 @@
+n clips 60 R2T2 runs 120 reference corrections 5
+arm 1 recoverable 47 of 60 {'cut_partial_len_match': 20, 'equal_to_second_pass': 27, 'not_on_any_row': 13}
+
+== WER % vs reference_verbatim, corpus-level: (edits, ref words, WER) ==
+-- all 60
+  arm 2 live second pass        (0, 317, 0.0)
+  arm 3 R2T2 160 ms U=1          (30, 317, 9.46)  no-fixup: (33, 317, 10.41)
+  arm 3 R2T2 160 ms U=0          (40, 317, 12.62)  no-fixup: (43, 317, 13.56)
+-- arm-1-recoverable 47
+  arm 1 live first pass         (23, 270, 8.52)  no-fixup: (24, 270, 8.89)
+  arm 2 live second pass        (0, 270, 0.0)
+  arm 3 R2T2 160 ms U=1          (18, 270, 6.67)  no-fixup: (19, 270, 7.04)
+  arm 3 R2T2 160 ms U=0          (26, 270, 9.63)  no-fixup: (27, 270, 10.0)
+
+== WER % vs reference_corrected, corpus-level: (edits, ref words, WER) ==
+-- all 60
+  arm 2 live second pass        (5, 317, 1.58)
+  arm 3 R2T2 160 ms U=1          (25, 317, 7.89)  no-fixup: (31, 317, 9.78)
+  arm 3 R2T2 160 ms U=0          (36, 317, 11.36)  no-fixup: (41, 317, 12.93)
+-- arm-1-recoverable 47
+  arm 1 live first pass         (23, 270, 8.52)  no-fixup: (24, 270, 8.89)
+  arm 2 live second pass        (0, 270, 0.0)
+  arm 3 R2T2 160 ms U=1          (18, 270, 6.67)  no-fixup: (19, 270, 7.04)
+  arm 3 R2T2 160 ms U=0          (26, 270, 9.63)  no-fixup: (27, 270, 10.0)
+
+== agreement between hypotheses (WER of B against A as reference), recoverable subset ==
+  first pass vs second pass     (23, 270, 8.52)
+  R2T2 U=1 vs first pass        (22, 260, 8.46)
+  R2T2 U=0 vs first pass        (30, 260, 11.54)
+  R2T2 U=0 vs R2T2 U=1          (28, 319, 8.78)
+
+== R2T2 latency on the chunk clock (real-time feed simulated: chunk k is ready at its audio end;
+   emit_k = max(audio_end_k, emit_{k-1}) + compute_k; finish after the last chunk) ==
+-- U=1
+  first committed word, ms from clip start       {'n': 60, 'p50': 1069.0, 'p90': 1392.9, 'max': 5849.7, 'mean': 1253.8} (no word before finish: 2 )
+  first committed word, ms from VAD open (-500)   {'n': 60, 'p50': 569.0, 'p90': 892.9, 'max': 5349.7, 'mean': 753.8}
+  time to final, ms after the clip's last sample  {'n': 60, 'p50': 68.3, 'p90': 97.2, 'max': 215.3, 'mean': 74.2}
+  per-call compute ms                             {'n': 934, 'p50': 59.8, 'p90': 94.6, 'max': 167.9, 'mean': 62.9}
+  compute / audio (RTF)                           {'n': 60, 'p50': 0.398, 'p90': 0.44, 'max': 0.496, 'mean': 0.397}
+  committed-prefix violations (a committed word later changed): 3
+-- U=0
+  first committed word, ms from clip start       {'n': 60, 'p50': 879.5, 'p90': 1030.5, 'max': 5850.0, 'mean': 1002.6} (no word before finish: 1 )
+  first committed word, ms from VAD open (-500)   {'n': 60, 'p50': 379.5, 'p90': 530.5, 'max': 5350.0, 'mean': 502.6}
+  time to final, ms after the clip's last sample  {'n': 60, 'p50': 38.3, 'p90': 47.8, 'max': 78.3, 'mean': 40.7}
+  per-call compute ms                             {'n': 934, 'p50': 44.4, 'p90': 72.5, 'max': 161.7, 'mean': 48.0}
+  compute / audio (RTF)                           {'n': 60, 'p50': 0.297, 'p90': 0.326, 'max': 0.512, 'mean': 0.301}
+  committed-prefix violations (a committed word later changed): 0
+
+== live arms, time to final from the turn_marks row (ms) ==
+  rows with a commit mark 59 ; anchored on speech_end 56
+  arm 1 first pass: stt_final - commit           {'n': 59, 'p50': 42.6, 'p90': 98.6, 'max': 194.0, 'mean': 57.5}
+  arm 1 first pass: stt_final - speech_end       {'n': 56, 'p50': 554.5, 'p90': 610.9, 'max': 706.0, 'mean': 569.3}
+  arm 2 second pass: final - commit + second_pass_ms  {'n': 59, 'p50': 59.6, 'p90': 132.7, 'max': 283.3, 'mean': 78.4}
+  arm 2 second pass: final - speech_end + second_pass_ms {'n': 56, 'p50': 571.2, 'p90': 647.8, 'max': 795.3, 'mean': 590.1}
+  turns.ts - turn_marks.anchor_ts (speech_end)   {'n': 56, 'p50': 579.0, 'p90': 674.5, 'max': 846.0, 'mean': 605.0}
+  live first partial (revisable), ms from clip start {'n': 52, 'p50': 1049.8, 'p90': 1386.7, 'max': 1991.7, 'mean': 1054.6}
+  commit - speech_end (the endpointer's wait)     {'n': 56, 'p50': 512.0, 'p90': 512.0, 'max': 512.0, 'mean': 512.0}
+  second_pass_ms (row)                            {'n': 60, 'p50': 16.4, 'p90': 23.4, 'max': 189.3, 'mean': 20.8}
+  clip seconds                                    {'n': 60, 'p50': 1.9, 'p90': 4.3, 'max': 10.6, 'mean': 2.6}

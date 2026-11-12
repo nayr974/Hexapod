@@ -1,0 +1,5 @@
+2026-11-12T16:17:00 2026-11-12T16:47:16 n 162 second_pass_ms p50/p90/max 19.5 38.8 193.9  first-pass stt_final-commit p50/p90/max 38.8 71.9 230.8 {None: 5, 'second_pass': 155, 'second_pass_error': 2}
+2026-11-12T16:47:16 2026-11-12T16:49:42 n 26 second_pass_ms p50/p90/max 23.6 94.5 166.4  first-pass stt_final-commit p50/p90/max 42.3 180.9 215.0 {'second_pass': 26}
+2026-11-12T16:49:42 2026-11-12T16:51:41 n 22 second_pass_ms p50/p90/max 65.0 115.9 212.6  first-pass stt_final-commit p50/p90/max 61.6 106.4 174.1 {'second_pass': 22}
+2026-11-12T16:51:41 2026-11-12T16:56:00 n 47 second_pass_ms p50/p90/max 17.6 43.1 129.2  first-pass stt_final-commit p50/p90/max 33.9 68.6 166.0 {'second_pass': 47}
+('2026-11-12T16:55:07.987Z',)

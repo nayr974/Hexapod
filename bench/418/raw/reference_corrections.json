@@ -1,0 +1,8 @@
+{
+ "_rule": "Hand-corrected only where the second pass is plainly wrong from the text and its context (this session cannot listen to audio): the robot's name in a direct address spelled as a non-word or another name, and two words contradicted by the neighbouring turns. Each is listed; WER is reported against both the verbatim and the corrected reference.",
+ "20261112T152614.451Z_reachy.wav": {"from": "Good morning, Regia.", "to": "Good morning, Reachy.", "why": "vocative to the robot in a greeting; 'Regia' is not a name in the house"},
+ "20261112T154811.422Z_reachy.wav": {"from": "Good morning, Ricky.", "to": "Good morning, Reachy.", "why": "vocative to the robot in the same greeting run (15:47-15:48Z, the robot's name in 3 of the run's 6 greetings)"},
+ "20261112T154826.297Z_reachy.wav": {"from": "Morning Reacy.", "to": "Morning Reachy.", "why": "'Reacy' is not a word; the robot's name misspelled"},
+ "20261112T154750.777Z_reachy.wav": {"from": "You know you don't have to say get back to me.", "to": "You know you don't have to say it back to me.", "why": "the conversation's own previous turn (15:27:53Z) is 'a compulsion to say it back whenever you said it'"},
+ "20261112T163029.706Z_reachy.wav": {"from": "Be quiet now, robot. I'm going on a meter.", "to": "Be quiet now, robot. I'm going on a meeting.", "why": "the turns that follow from 16:35Z are an overheard work meeting (source 'overheard', rows.jsonl)"}
+}

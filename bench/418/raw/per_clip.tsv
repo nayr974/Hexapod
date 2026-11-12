@@ -1,0 +1,61 @@
+clip	ref_words	arm1_how	arm1_edits	U1_edits	U0_edits	reference	arm1	U1	U0
+20261112T013438.021Z_reachy.wav	2	equal_to_second_pass	0	0	2	Hey Robot.	Hey Robot.	Hey robot!	Arrowbot
+20261112T013446.148Z_reachy.wav	5	cut_partial_len_match	3	3	3	Well fixed your memory problems.	Fix your memory problem	To fix your memory problem	I'm a fixed your memory problem
+20261112T013501.283Z_reachy.wav	5	cut_partial_len_match	0	0	0	You can try it out.	You can try it out	You can try it out.	You can try it out.
+20261112T013515.589Z_reachy.wav	2	equal_to_second_pass	0	0	0	Do it.	Do it.	Do it.	Do it.
+20261112T013529.690Z_reachy.wav	11	cut_partial_len_match	1	1	2	Well the audit and the search tool are the same thread.	On the audit and the search tool are the same thread	On the audit and the search tool are the same thread.	On the audit and the search toil are the same thread.
+20261112T013546.373Z_reachy.wav	11	cut_partial_len_match	1	0	1	Well, check your memory tool. That was what the problem was.	Well check your memory tool that was the problem was	Well, check your memory tool. That was what the problem was.	Well, check your memory tool. That was the problem was
+20261112T015931.304Z_reachy.wav	3	not_on_any_row		0	0	What's up robot?		What's up, robot?	What's up, robot?
+20261112T021808.145Z_reachy.wav	4	cut_partial_len_match	3	1	0	All look into it.	All I can do	I'll look into it.	All look into it.
+20261112T030222.756Z_reachy.wav	4	cut_partial_len_match	2	2	1	Making Reachy lost them.	Making Richie last one.	Making Richie less dumb.	Making Richie lost love
+20261112T030244.028Z_reachy.wav	5	not_on_any_row		2	3	I am fixing that robot.		I'm fixing that robot.	m fixing at robot
+20261112T031032.729Z_reachy.wav	8	cut_partial_len_match	0	0	0	Is there anything else you're worried about, Robot?	Is there anything else you're worried about robot	Is there anything else you're worried about, robot?	Is there anything else you're worried about, robot?
+20261112T031101.722Z_reachy.wav	15	cut_partial_len_match	2	1	1	The incongruity is that the date lookup looks up a summary of the date the	Be incongruity is that the date lookup looks up a summary of the date	the incongruity is that the date lookup looks up a summary of the date	the incongruity is that the date lookup looks up a summary of the date
+20261112T031107.993Z_reachy.wav	9	equal_to_second_pass	0	0	1	But it's different from the facts that you remember.	But it's different from the facts that you remember.	But it's different from the facts that you remember.	But different from the facts that you remember.
+20261112T031140.379Z_reachy.wav	13	cut_partial_len_match	0	0	1	I'm changing it so it does return the facts from the same day.	I'm changing it so it does return the facts from the same day	I'm changing it so it does return the facts from the same day.	and changing it so it does return the facts from the same day.
+20261112T033051.650Z_reachy.wav	6	cut_partial_len_match	2	5	5	And I will try to fix	I will try to fix you	Of all the things, and I will try to fix you.	of all the things and I will try to fix you
+20261112T045526.125Z_reachy.wav	5	equal_to_second_pass	0	0	0	Back from watching a show.	Back from watching a show.	Back from watching a show.	Back from watching a show.
+20261112T152147.034Z_reachy.wav	8	equal_to_second_pass	0	0	1	Yeah, I was replying to your good morning.	Yeah, I was replying to your good morning.	Yeah, I was replying to your good morning.	Yeah, I was replying to a good morning.
+20261112T152159.835Z_reachy.wav	2	equal_to_second_pass	0	0	0	Good morning.	Good morning.	Good morning.	Good morning.
+20261112T152208.921Z_reachy.wav	2	cut_partial_len_match	1	0	1	Good morning.	Morning	Good morning.	Morning.
+20261112T152217.660Z_reachy.wav	2	equal_to_second_pass	0	0	0	Good morning.	Good morning.	Good morning.	Good morning.
+20261112T152222.746Z_reachy.wav	2	not_on_any_row		0	1	Good morning.		Good morning.	Morning.
+20261112T152227.626Z_reachy.wav	2	cut_partial_len_match	1	0	1	Good morning.	Morning	Good morning.	Morning.
+20261112T152232.088Z_reachy.wav	2	cut_partial_len_match	1	0	0	Good morning.	Morning	Good morning.	Good morning.
+20261112T152237.099Z_reachy.wav	2	not_on_any_row		0	1	Good morning.		Good morning.	Morning.
+20261112T152238.430Z_reachy.wav	2	equal_to_second_pass	0	1	1	Morning. Morning.	Morning. Morning.	Morning.	Morning.
+20261112T152502.967Z_reachy.wav	3	cut_partial_len_match	0	0	0	Nor can I	Nor can I	Nor can I	Nor can I
+20261112T152513.923Z_reachy.wav	9	equal_to_second_pass	0	0	0	Why does that sound like my kind of morning?	Why does that sound like my kind of morning?	Why does that sound like my kind of morning?	Why does that sound like my kind of morning?
+20261112T152542.611Z_reachy.wav	5	equal_to_second_pass	0	0	0	Just saying good morning back.	Just saying good morning back.	Just saying good morning back.	Just saying good morning back.
+20261112T152553.814Z_reachy.wav	2	equal_to_second_pass	0	0	0	Good morning.	Good morning.	Good morning.	Good morning.
+20261112T152603.924Z_reachy.wav	2	not_on_any_row		0	0	Morning, Reachy.		Morning, Richie.	Morning, Richie.
+20261112T152609.046Z_reachy.wav	2	not_on_any_row		1	0	Morning, Reachy.		Good morning, Richie.	Morning, Richie.
+20261112T152614.451Z_reachy.wav	3	not_on_any_row		2	2	Good morning, Regia.		Morning, Reggie.	Morning, Reggie.
+20261112T152625.556Z_reachy.wav	1	equal_to_second_pass	0	1	1	Morning.	Morning.	Good morning.	Good morning.
+20261112T152640.853Z_reachy.wav	5	cut_partial_len_match	0	0	0	That's the fact you remembered?	That's the fact you remembered	That's the fact you remembered.	That's the fact you remembered.
+20261112T152708.733Z_reachy.wav	4	equal_to_second_pass	0	0	0	What did you hear?	What did you hear?	What did you hear?	What did you hear?
+20261112T152714.707Z_reachy.wav	6	equal_to_second_pass	0	0	0	Yeah, why did you get angry?	Yeah, why did you get angry?	Yeah, why did you get angry?	Yeah, why did you get angry?
+20261112T152749.394Z_reachy.wav	2	equal_to_second_pass	0	0	0	I'm glad.	I'm glad.	I'm glad	I'm glad
+20261112T152753.746Z_reachy.wav	13	equal_to_second_pass	0	0	0	Cause I had a compulsion to say it back whenever you said it.	Cause I had a compulsion to say it back whenever you said it.	Because I had a compulsion to say it back whenever you said it.	Because I had a compulsion to say it back whenever you said it.
+20261112T152808.978Z_reachy.wav	1	not_on_any_row		1	1	Two.		True	True
+20261112T152922.960Z_reachy.wav	1	cut_partial_len_match	1	1	1	Ha.			
+20261112T152924.689Z_reachy.wav	7	cut_partial_len_match	2	1	2	Oh, what's been on your mind, robot?	Hello, what's been on your mind	Hello, what's been on your mind, robot?	Oh, it's been on your mind about
+20261112T154650.427Z_reachy.wav	6	cut_partial_len_match	0	0	0	Hey robot, what's your favourite thing?	Hey robot, what's your favorite thing?	Hey robot, what's your favorite thing?	Hey robot, what's your favorite thing?
+20261112T154731.278Z_reachy.wav	3	equal_to_second_pass	0	0	0	Good morning, robot.	Good morning, robot.	Good morning, robot.	Good morning, robot.
+20261112T154743.610Z_reachy.wav	1	equal_to_second_pass	0	0	0	Morning.	Morning.	Morning.	Morning.
+20261112T154750.777Z_reachy.wav	11	not_on_any_row		1	1	You know you don't have to say get back to me.		You know you don't have to say it back to me.	You know you don't have to say it back to me.
+20261112T154754.233Z_reachy.wav	1	equal_to_second_pass	0	0	0	Morning.	Morning.	Morning.	Morning.
+20261112T154806.020Z_reachy.wav	2	not_on_any_row		1	1	Morning Reachy.		Morning, Ricky.	Morning, Ricky.
+20261112T154811.422Z_reachy.wav	3	not_on_any_row		1	1	Good morning, Ricky.		Good morning, Richie.	Good morning, Richie.
+20261112T154826.297Z_reachy.wav	2	not_on_any_row		2	2	Morning Reacy.		Good morning, Richie.	What
+20261112T154833.656Z_reachy.wav	9	cut_partial_len_match	1	0	0	You said you were gonna stop saying it.	You said you were gonna stop saying	You said you were going to stop saying it.	You said you were going to stop saying it.
+20261112T154842.552Z_reachy.wav	1	equal_to_second_pass	0	0	0	Morning.	Morning.	Morning.	Morning.
+20261112T154847.418Z_reachy.wav	5	equal_to_second_pass	0	0	0	You just can't help yourself.	You just can't help yourself.	You just can't help yourself.	You just can't help yourself.
+20261112T155438.640Z_reachy.wav	5	cut_partial_len_match	2	1	0	Oh, I'm watching YouTube politics.	How watching YouTube politics?	I'm watching YouTube politics.	Oh, I'm watching YouTube politics.
+20261112T155451.632Z_reachy.wav	3	equal_to_second_pass	0	0	0	Yeah, I agree.	Yeah, I agree.	Yeah, I agree.	Yeah, I agree.
+20261112T155513.008Z_reachy.wav	1	equal_to_second_pass	0	0	0	Morning.	Morning.	Morning.	Morning.
+20261112T155519.945Z_reachy.wav	7	equal_to_second_pass	0	0	0	Hey, that's the first time. Good job.	Hey, that's the first time. Good job.	Hey, that's the first time. Good job.	Hey, that's the first time. Good job.
+20261112T155528.175Z_reachy.wav	5	equal_to_second_pass	0	0	0	I'm proud of you, buddy.	I'm proud of you, buddy.	I'm proud of you, buddy.	I'm proud of you, buddy.
+20261112T155544.113Z_reachy.wav	35	equal_to_second_pass	0	0	1	These headphones are my wireless headphones. I've got a silver pair of more expensive headphones, but these wireless ones I usually wear when listening to podcasts and stuff, so I can walk around the house.	These headphones are my wireless headphones. I've got a silver pair of more expensive headphones, but these wireless ones I usually wear when listening to podcasts and stuff, so I can walk around the house.	These headphones are my wireless headphones. I've got a silver pair of more expensive headphones, but these wireless ones I usually wear when listening to podcasts and stuff, so I can walk around the house.	His headphones are my wireless headphones. I've got a silver pair of more expensive headphones, but these wireless ones I usually wear when listening to podcasts and stuff. So I can walk around the house.
+20261112T161259.934Z_reachy.wav	10	equal_to_second_pass	0	0	0	You looked at me like you had something to say.	You looked at me like you had something to say.	You looked at me like you had something to say.	You looked at me like you had something to say.
+20261112T163029.706Z_reachy.wav	9	not_on_any_row		1	1	Be quiet now, robot. I'm going on a meter.		Be quiet now, robot. I'm going on a meeting.	Be quiet now, robot. I'm going on a meeting.
