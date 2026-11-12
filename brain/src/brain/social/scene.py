@@ -999,14 +999,13 @@ class SceneTask:
         self._gate_seen, gates = self._rows_after(self._gateway_source(),
                                                   self._gate_seen)
         for gate in gates:
-            #: The floor's AMBIENT drop: what was said was said to the room.
-            if gate.get("kind") != "gate" or not str(gate.get("gate") or "").endswith(
-                    ":ambient"):
+            detector = _room_gate_detector(gate)
+            if detector is None:
                 continue
             if not self._ambient.admit(self._clock()):
                 continue
             out.append(opening_row(
-                kind=rows.OPENING_AMBIENT_GATE, strength=1.0, detector="gate_ambient",
+                kind=rows.OPENING_AMBIENT_GATE, strength=1.0, detector=detector,
                 window_s=rows.AMBIENT_QUIET_S, who=_gate_who(gate), ts=ts))
         self._focus_seen, social = self._rows_after(rows.SOURCE, self._focus_seen)
         conv = scene.get("conversation") or {}
@@ -1126,15 +1125,54 @@ class SceneTask:
                 "feed": self._feed.describe()}
 
 
+#: **BRIEF 461: THE OVERHEARD CLASS.** Since 387 room talk not meant for the
+#: robot is dropped by the ADDRESSING gate, not the floor: `addressing.
+#: step_voice` returns `overhear=True` with exactly these two whys (closed and
+#: unnamed; an opening aimed at nobody, 359), the gateway's verdict is
+#: `addressing:<why>`, and the turn is stored as `turns.source='overheard'`.
+#: The last `:ambient` row was written 2026-10-19, so 455's opening read only
+#: the floor's drop and almost never fired.
+OVERHEARD_GATES: frozenset[str] = frozenset(
+    f"addressing:{why}" for why in (rows.ADDRESSING_WHY_OVERHEARD,
+                                    rows.ADDRESSING_WHY_NO_WHO))
+#: The opening row's `detector`, so a census can tell the two classes apart
+#: under the one kind `ambient_gate`.
+DETECTOR_GATE_AMBIENT = "gate_ambient"
+DETECTOR_GATE_OVERHEARD = "gate_overheard"
+
+
+def _room_gate_detector(gate: dict[str, Any]) -> str | None:
+    """BRIEF 455 (1) and 461 (1): which room class a gateway row is, or None.
+
+    The floor's AMBIENT drop (`...:ambient`: said to the room) and the
+    addressing gate's overheard drop (`OVERHEARD_GATES`). Only a DROP is the
+    room's: an admitted turn was the robot's to answer."""
+    if gate.get("kind") != "gate":
+        return None
+    verdict = str(gate.get("gate") or "")
+    if verdict.endswith(":ambient"):
+        return DETECTOR_GATE_AMBIENT
+    if gate.get("admit") is False and verdict.rpartition(" ")[2] in OVERHEARD_GATES:
+        return DETECTOR_GATE_OVERHEARD
+    return None
+
+
 def _gate_who(gate: dict[str, Any]) -> str | None:
-    """BRIEF 455 (1): the gate row's who when it is a roster key, else None --
-    the diarizer's `speaker_N` tag is not a person the head can find."""
+    """BRIEF 455 (1) and 461 (2): who spoke, when it is a roster key, else None
+    -- the diarizer's `speaker_N` tag is not a person the head can find.
+
+    The row's `speaker` is the one who spoke; `detail.addressing.who` is the
+    conversation's person, None on an overheard drop (the state is CLOSED or
+    aimed at nobody), so it is the fallback and not the source."""
     from ..row_keys import KEY_RUNG_PREFIXES
 
     detail = gate.get("detail")
     addressing = detail.get("addressing") if isinstance(detail, dict) else None
-    who = addressing.get("who") if isinstance(addressing, dict) else None
-    return who if isinstance(who, str) and who.startswith(KEY_RUNG_PREFIXES) else None
+    for who in (gate.get("speaker"),
+                addressing.get("who") if isinstance(addressing, dict) else None):
+        if isinstance(who, str) and who.startswith(KEY_RUNG_PREFIXES):
+            return who
+    return None
 
 
 def _sole_named(people: list[dict[str, Any]]) -> str | None:
