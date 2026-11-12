@@ -82,9 +82,13 @@ MOMENT_ACTIVITY_CHANGE = "activity_change"
 #: BRIEF 455 (4): he is present and has gone quiet (his focus band crossed into
 #: `silent` with no turn in flight). A full occasion, so a want can be spent.
 MOMENT_QUIET_SETTLED = "quiet_settled"
+#: BRIEF 458 (3): a thought strong enough to ask the gate now (`mind.attention`
+#: `opens_now`) -- strength 7 or more, or any `connect`.
+MOMENT_NOTICED = "noticed"
 OPENING_MOMENTS: tuple[str, ...] = (
     MOMENT_ATTENTIVE, MOMENT_ARRIVAL, MOMENT_PAUSE_AFTER_SPEECH,
     MOMENT_AMBIENT_GATE, MOMENT_ACTIVITY_CHANGE, MOMENT_QUIET_SETTLED,
+    MOMENT_NOTICED,
 )
 #: An item that suits any opening says so rather than listing five. It is not a
 #: sixth opening and the equality test above excludes it by name.
@@ -110,7 +114,14 @@ MOMENTS: tuple[str, ...] = (*OPENING_MOMENTS, MOMENT_ANY)
 #: opening HERE, and every writer offers it from that day.
 #: BRIEF 455: `quiet_settled` is the third -- the raiser asks at it on a tick
 #: whose openings carry one (`moment._opening_kind`'s `kinds`).
-RAISE_MOMENTS: tuple[str, ...] = (MOMENT_ATTENTIVE, MOMENT_QUIET_SETTLED, MOMENT_ANY)
+#:
+#: BRIEF 458 (3): `noticed` IS THE FOURTH. A thought of strength 7 or more, or
+#: any `connect`, writes a `social.opening` of that kind so the gate is asked
+#: at once (`mind.attention.opens_now`); the raiser asks `due` with it and an
+#: `any` item is due at it.
+RAISE_MOMENTS: tuple[str, ...] = (
+    MOMENT_ATTENTIVE, MOMENT_QUIET_SETTLED, MOMENT_ANY, MOMENT_NOTICED,
+)
 
 #: HOW LONG AN ITEM STAYS WORTH RAISING, by the faculty that wrote it, DERIVED
 #: from each faculty's own horizon rather than chosen here -- a second set of
@@ -225,6 +236,14 @@ SHELF_LIFE_S: dict[str, float] = {
     #: `pursuit.agenda_items` on every `collect` while the question is open,
     #: and the family hold (368) is what keeps it down after a raise.
     "curiosity": DAY_S,
+    #: BRIEF 458 (4): FIVE MINUTES, attention's own half-life
+    #: (`route.PRESSURE_HALFLIFE_S`). A `connect` is the subconscious seeing
+    #: that what just happened meets something said, asked, wanted or
+    #: intended; it is worth bringing up while the event is still the present,
+    #: and past that it is the touched curiosity, goal or intention that
+    #: carries it, each on its own shelf. `mind.attention.connect_item` is its
+    #: one writer and passes this number as the item's own.
+    "connect": 300.0,
 }
 DEFAULT_SHELF_LIFE_S = DAY_S
 #: BRIEF 380 (3): the reaction origin, its shelf, and how long a spent one is
@@ -326,6 +345,15 @@ VALUE_BY_ORIGIN: dict[str, float] = {
     #: robot holds about him or the room whose route is to ask him clears rung
     #: 4's 8.0 on its value when he is present, as a ritual does.
     "curiosity": 9.0,
+    #: BRIEF 458 (4): EIGHT, THE BASE OF `8 + 0.5 x strength` -- the brief's
+    #: own numbers. Every connect item names its own price
+    #: (`mind.attention.connect_item`), so this entry is the one a strength-0
+    #: connect would carry and the base the writer reads. It is rung 4's 8.0,
+    #: so any connect can be said on its own value while it is fresh, as a
+    #: reaction can. THE RULING (2026-11-12) CAPS it at 11.5
+    #: (`attention.CONNECT_VALUE_CAP`), so even at strength 9 and 10 it stays
+    #: under an intention's 12, which is a promise.
+    "connect": 8.0,
 }
 DEFAULT_VALUE = 4.0
 #: Design section 7: "an obligation 30" -- "value enough to clear any availability
@@ -2167,6 +2195,7 @@ __all__ = [
     "MOMENT_ANY",
     "MOMENT_ARRIVAL",
     "MOMENT_ATTENTIVE",
+    "MOMENT_NOTICED",
     "MOMENT_PAUSE_AFTER_SPEECH",
     "OBLIGATION_VALUE",
     "OPENING_MOMENTS",
