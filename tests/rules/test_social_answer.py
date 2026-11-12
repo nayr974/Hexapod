@@ -172,6 +172,10 @@ def test_no_act_while_RESTING_and_it_is_read_from_the_scalar(store):
     from tests.conftest import rest_sink_to
 
     rest_sink_to(rest, 0.0)
+    #: BRIEF 459: `quiet` is LATCHED, so W moving back up is not enough --
+    #: the doors reopen only on a wake.
+    assert answerer.answer(opening(rows.OPENING_ATTENTIVE)) is None
+    rest.wake("voice")
     assert answerer.answer(opening(rows.OPENING_ATTENTIVE)) is not None
 
 

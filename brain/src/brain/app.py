@@ -3092,7 +3092,11 @@ class Brain:
                     #: his last bearing; his re-keyed track is followed.
                     room_hold=self._gaze_room_hold,
                     bound=self._gaze_bound,
-                    rest=lambda: (self.gates.rest.depth, self.gates.rest.resting)))
+                    #: BRIEF 459: and `quiet`, third -- the glance, explore
+                    #: and face-follow stop there; the sleep pose stays at
+                    #: `resting`.
+                    rest=lambda: (self.gates.rest.depth, self.gates.rest.resting,
+                                  self.gates.rest.quiet)))
             # TASK 210 RULING 2: every `body_pose` row carries the gaze
             # command in force when the frame came back, which is what makes
             # arrival-to-first-look one join over append-only rows. Through
@@ -4726,7 +4730,11 @@ class Brain:
                 #: shape as the mood push's for the same reason: a brain built
                 #: without a stack reads AWAKE rather than raising inside a
                 #: lambda somebody calls every ten seconds.
-                asleep=lambda: self.gates.rest.asleep if self.gates else False,
+                #: BRIEF 459: bound to `RestScalar.quiet`, NOT `asleep`: the
+                #: loop's `asleep` door is every mind-side bid (the proposer,
+                #: the deliverer, the scene pass, `mind_say`, the activities),
+                #: and decision 176 shuts them all from the first heavy blink.
+                asleep=lambda: self.gates.rest.quiet if self.gates else False,
                 #: TASK 210 RULING 1: end sleep on the ARRIVAL EVENT, with no
                 #: turn behind it. THIS LINE IS WHAT MAKES THE FIX REACHABLE --
                 #: `MindLoop` defaults it to None and a loop built without it

@@ -614,6 +614,9 @@ class Counters:
     #: `presence_woke` does not is a robot opening its eyes for strangers,
     #: which is exactly what 210 is for.
     presence_rest_woke: int = 0
+    #: BRIEF 459: unnamed arrivals that did NOT wake the robot because a named
+    #: person was present (`say.known_present`).
+    presence_rest_wake_held_named: int = 0
     #: BRIEF 357: arrival wakes consumed UNSPOKEN because a conversation was
     #: already open or opening, or a voice turn was admitted inside the
     #: grace. `/health.mind.presence_wakes.greet_skipped_in_conversation`.
@@ -1478,6 +1481,23 @@ class MindLoop:
                 except Exception:  # noqa: BLE001 - a note never costs the consumer
                     log.warning("presence: the arrival was not noted for mind_say",
                                 exc_info=True)
+        #: BRIEF 459 (4): AN ANONYMOUS NEW PID BESIDE A NAMED PERSON DOES NOT
+        #: WAKE IT. His own face under changed light has minted most of them
+        #: (memory of 2026-09-26), so an unnamed arrival while somebody NAMED
+        #: is present is held; a named arrival (his return after his own
+        #: absence) and an unnamed one into an empty room wake as before.
+        if arrivals and self.arrival_wake is not None and not any(
+                presence.NAME_RE.fullmatch(presence.arrival_subject(w.kind) or "")
+                for w in arrivals):
+            try:
+                named_here = await asyncio.to_thread(
+                    self.say_task.known_present, self.say_task.now())
+            except Exception:  # noqa: BLE001 - a read never costs the consumer
+                log.warning("presence: the named-present read raised", exc_info=True)
+                named_here = []
+            if named_here:
+                self.counters.presence_rest_wake_held_named += 1
+                arrivals = []
         if arrivals and self.arrival_wake is not None:
             try:
                 self.arrival_wake("presence")

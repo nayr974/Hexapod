@@ -249,7 +249,10 @@ async def test_THE_REFUSAL_DOES_NOT_FIRE_IN_THE_DOZE(store):
     works, not where the doors shut.
     """
     stack = make_stack(store, rest_mode=MODE_ENFORCE)
-    rest_sink_to(stack.rest, 0.5)
+    #: BRIEF 459 (decision 176) MOVED THE LINE to the first heavy blink
+    #: (`QUIET_DEPTH` 0.3): the doze above it is quiet, so the awake doze
+    #: this arm keeps is 0.29.
+    rest_sink_to(stack.rest, 0.29)
     decision = await stack.decide(Turn(text="", trigger="proactive"))
     assert decision.admit is True
     assert stack.asleep_refusals == {} and asleep_rows(store) == []
@@ -465,8 +468,9 @@ async def test_THE_ANSWER_PATH_IS_SILENT_AND_STILL_WHILE_ASLEEP(store):
     #: AWAKE, the same opening, through the same objects: the arm that proves
     #: the refusal is the depth and not the fixture. A rung-0 glance is a
     #: RELAY policy, not a hub frame, which is why both are asserted.
-    #: AWAKE AT DEPTH 0.5, which is the ruling: the doze bids.
-    rest_sink_to(scalar, 0.5)
+    #: AWAKE AT DEPTH 0.29 (brief 459: quiet from 0.3, latched until a wake).
+    scalar.wake("voice")
+    rest_sink_to(scalar, 0.29)
     assert answerer.answer(opening) is not None
     assert len(relay.policies) > pushed
 
@@ -490,7 +494,8 @@ async def test_THE_ACT_DOOR_REFUSES_EVERY_RUNG_WHILE_ASLEEP(store):
     assert hub.frames == []
     assert len(relay.policies) == pushed_before
 
-    rest_sink_to(scalar, 0.5)  # the doze acts, by the ruling
+    scalar.wake("voice")       # brief 459: only a wake unlatches quiet
+    rest_sink_to(scalar, 0.29)  # under the first heavy blink, the doze acts
     assert answerer.initiate(rung=social_rows.RUNG_GLANCE, who="id:Ryan",
                              why="test") is not None
 

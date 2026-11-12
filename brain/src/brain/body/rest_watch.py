@@ -89,6 +89,9 @@ WRITER = "brain.body.rest_watch"
 #: Why a given `body.rest` row was written. Distinguishable in one query.
 ROW_CADENCE = "cadence"
 ROW_RESTING = "resting"
+#: BRIEF 459: `RestScalar.quiet` flipped (the first heavy blink, or the wake
+#: that lifted it), so the nap's quiet instant is a row of its own.
+ROW_QUIET = "quiet"
 ROW_DEPTH = "depth"
 
 
@@ -129,6 +132,8 @@ class RestWatcher:
         self.last_error: str | None = None
         self.last_depth: float = 0.0
         self.last_resting: bool = False
+        #: BRIEF 459.
+        self.last_quiet: bool = False
         self.last_w: float = 1.0
         self.last_sent_at: float | None = None
         #: None until the first cadence row, so the first tick writes one and
@@ -136,6 +141,7 @@ class RestWatcher:
         self._row_at: float | None = None
         self._row_depth: float = 0.0
         self._row_resting: bool = False
+        self._row_quiet: bool = False
         self._task: asyncio.Task[None] | None = None
 
     # -- construction ------------------------------------------------------
@@ -198,6 +204,7 @@ class RestWatcher:
         self.last_w = float(getattr(self.rest, "w", 1.0))
         self.last_depth = round(float(self.rest.depth), 2)
         self.last_resting = bool(self.rest.resting)
+        self.last_quiet = bool(getattr(self.rest, "quiet", False))
 
         # THE ROW BEFORE THE FRAME. `save` swallows its own store errors
         # (`gates.py:726-733`) and is the sole writer of `state.rest`.
@@ -272,6 +279,8 @@ class RestWatcher:
         moved = frame is not None and abs(self.last_depth - self._row_depth) >= FRAME_DEPTH_STEP
         if flipped:
             reason = ROW_RESTING
+        elif self.last_quiet != self._row_quiet:
+            reason = ROW_QUIET
         elif moved:
             reason = ROW_DEPTH
         elif due:
@@ -281,6 +290,7 @@ class RestWatcher:
         self._row_at = at
         self._row_depth = self.last_depth
         self._row_resting = self.last_resting
+        self._row_quiet = self.last_quiet
         self._write_row(reason, frame is not None)
 
     def _write_row(self, reason: str, sent: bool) -> None:
@@ -299,6 +309,8 @@ class RestWatcher:
                 "w": round(float(self.last_w), 4),
                 "depth": self.last_depth,
                 "resting": self.last_resting,
+                #: BRIEF 459: the latched bid predicate, `RestScalar.quiet`.
+                "quiet": self.last_quiet,
                 #: Whether a frame went out on the tick that wrote this row.
                 #: A `cadence` row with `sent: false` is the normal quiet case.
                 "sent": bool(sent),
@@ -314,6 +326,19 @@ class RestWatcher:
             self.rows += 1
         except Exception:  # noqa: BLE001 - the instrument never stops the robot
             self._fault("row")
+
+    def _last_wake(self, now: float | None) -> dict[str, Any] | None:
+        """`{"reason", "age_s"}` of the scalar's last wake, or None (none yet)."""
+        reason = getattr(self.rest, "last_wake_reason", None)
+        if reason is None:
+            return None
+        at = getattr(self.rest, "last_wake_at", None)
+        try:
+            at_now = self.clock.now() if now is None else float(now)
+            age = None if at is None else round(max(0.0, at_now - float(at)), 1)
+        except Exception:  # noqa: BLE001 - a clock with no loop under it
+            age = None
+        return {"reason": str(reason), "age_s": age}
 
     def _tau_s(self) -> float | None:
         try:
@@ -385,6 +410,11 @@ class RestWatcher:
             "frames_sent": self.frames_sent,
             "depth": self.last_depth,
             "resting": self.last_resting,
+            #: BRIEF 459: `RestScalar.quiet` NOW (not the last tick's), and the
+            #: last WAKE's cause with its age -- a nap that never came reads
+            #: here as a recent wake and the reason names who woke it.
+            "quiet": bool(getattr(self.rest, "quiet", False)),
+            "last_wake": self._last_wake(now),
             "w": round(float(self.last_w), 4),
             "ticks": self.ticks,
             "rows": self.rows,
@@ -397,6 +427,7 @@ class RestWatcher:
 __all__ = [
     "LEDGER_SOURCE",
     "ROW_CADENCE",
+    "ROW_QUIET",
     "ROW_DEPTH",
     "ROW_RESTING",
     "WATCH_PERIOD_S",

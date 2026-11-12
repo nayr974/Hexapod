@@ -116,7 +116,7 @@ from ..row_keys import (
 from .clock import Clock, LoopClock
 from .fixups import MISHEARD_AS_REACHY
 from .gate import GateDecision
-from .states import ROBOT_TRIGGERS, RunState
+from .states import ROBOT_TRIGGERS, WAKE_TRIGGERS, RunState
 from .turns import Run, Turn
 from .why import GateOutcome, RoomSeen, build_null_run_row, find_turn_marks_id, write_row
 
@@ -192,6 +192,13 @@ REST_STIR = 0.15
 HYST_BAND = 0.06
 #: `rest.py:43`: broadcast on a depth change of at least this.
 FRAME_DEPTH_STEP = 0.05
+#: **BRIEF 459: THE DEPTH AT WHICH THE ROBOT IS QUIET.** The eyes' heavy-blink
+#: stage starts here (`body/shell/eyes.py:HEAVY_BLINK_DEPTH`, the body's own
+#: constant), and from the first heavy blink the robot bids for nothing
+#: (decision 176: "once the eyes start blinking off, it should stop making
+#: bids"). A deliberate duplicate -- the brain does not import the body's
+#: shell -- held equal by `tests/rules/test_459_the_robot_naps_when_left_alone.py`.
+QUIET_DEPTH = 0.3
 #: `rest.py:45`: "a self-doze intent older than this = a crashed turn's
 #: leftover -> ignore". Task 43 Part B.3; the same 120 s, and for the same
 #: reason -- the intent is armed by the `rest` tool and consumed by the
@@ -1032,6 +1039,15 @@ class RestScalar:
         self.last_tick: float | None = None
         self.since = 0.0
         self.last_reset_reason = "boot"
+        #: BRIEF 459: the last WAKE's cause and its monotonic instant, for
+        #: `/health.body.rest_watch.last_wake` (a stir, a doze and the boot are
+        #: not wakes, so `last_reset_reason` cannot answer it).
+        self.last_wake_reason: str | None = None
+        self.last_wake_at: float | None = None
+        #: BRIEF 459: the latch under `quiet`. Set by `_latch_quiet` once depth
+        #: reaches `QUIET_DEPTH`; cleared ONLY by `wake` lifting W above the
+        #: drowsy line. See `quiet`.
+        self._quiet_latched = False
         #: Pending ("wake"|"stir"|"surface"|"settle", reason) for the next frame.
         self._event: tuple[str, str] | None = None
         #: (quantized depth, resting) as last broadcast, for the change gate.
@@ -1142,6 +1158,46 @@ class RestScalar:
         """
         return self.enabled and self.resting
 
+    @property
+    def quiet(self) -> bool:
+        """**BRIEF 459: THE ONE LATCHED PREDICATE EVERY BID'S DOOR READS.**
+
+        Ryan, decision 176: "once the eyes start blinking off, it should stop
+        making bids". THE CONTRACT, for every reader (the answer path, the act
+        funnel, social submit, the scene pass, the proposer and deliverer, the
+        gate's robot-trigger backstop, the arrival glance, explore and
+        face-follow; and 452's wordless answers, 455's openings, 457's passes
+        and 458's attention, which are to read THIS and nothing else):
+
+        * TRUE from `depth >= QUIET_DEPTH` (0.3, the eyes' heavy-blink stage:
+          `body/shell/eyes.py:HEAVY_BLINK_DEPTH`, held equal by test), and
+          therefore through all of `resting`.
+        * LATCHED: once true it stays true until `wake` lifts W above
+          `rest_drowsy_at` (the drowsy line). Nothing else clears it -- not a
+          `stir` (an overheard line still adds its 0.15 and shows its ember),
+          not W drifting back over the resting exit, not `surface`/`settle`.
+          The robot counts as awake again only by a wake.
+        * A wake is HIS: `on_terminal` wakes only on a `WAKE_TRIGGERS` run
+          (voice, web, a presence greeting), the early wake on an admitted turn
+          of his, and the arrival wake (`GateStack.wake_now`). A run the robot
+          started itself does not wake it, spoken or not.
+        * Knob off (`BRAIN_GATE_REST=off`) reads NOT quiet, as `enabled` does
+          everywhere ("knob off => held awake").
+        * A pure read: never raises, never moves W. A reader with no scalar
+          reads NOT quiet (the robot's default is to be available).
+
+        `asleep` (full sleep) stays the predicate of the things that are SLEEP
+        rather than bids: the head's centred sleep pose, the mood push, DOZE.
+        """
+        if not self.enabled:
+            return False
+        return self._quiet_latched or self.resting or self.depth >= QUIET_DEPTH
+
+    def _latch_quiet(self) -> None:
+        """Set the latch if the depth has reached the quiet line. Never clears."""
+        if self.enabled and (self.resting or self.depth >= QUIET_DEPTH):
+            self._quiet_latched = True
+
     def tau_mult(self) -> float:
         """The divisor on tau now. Knob off: today's one step (`rest_night_mult`
         inside quiet hours, else 1). Knob on: `circadian_mult` at local hour."""
@@ -1181,6 +1237,7 @@ class RestScalar:
         self.last_tick = now
         if not self.enabled:
             self.w = 1.0
+            self._quiet_latched = False
             self._recompute(now)
             return
         self.w = max(0.0, min(1.0, self.w * math.exp(-dt / self.tau_s())))
@@ -1201,11 +1258,23 @@ class RestScalar:
         self.w = max(self.w, self.wake_ceiling()) if self.config.rest_circadian else 1.0
         self.last_tick = now
         self.last_reset_reason = reason
+        self.last_wake_reason = reason
+        self.last_wake_at = now
+        #: BRIEF 459: the ONLY place the quiet latch clears, and only when the
+        #: wake lifted W above the drowsy line (A6's ceiling is floored there
+        #: plus a margin, so every wake does today).
+        if self.w > self.config.rest_drowsy_at:
+            self._quiet_latched = False
         self._recompute(now)
 
     def stir(self, reason: str, now: float | None = None) -> None:
-        """`rest.py:172-180`: "lighten the sleep, don't wake"."""
+        """`rest.py:172-180`: "lighten the sleep, don't wake".
+
+        BRIEF 459: the latch is taken BEFORE W rises, so a stir out of the
+        quiet band leaves `quiet` true: a stir never reopens the doors.
+        """
         now = self.clock.now() if now is None else now
+        self._latch_quiet()
         self.w = max(0.0, min(1.0, self.w + self.config.rest_stir))
         self.last_tick = now
         self._event = ("stir", reason)
@@ -1293,6 +1362,7 @@ class RestScalar:
             self.resting = self.w < rest_at
         if self.resting != was:
             self.since = now
+        self._latch_quiet()
 
     # -- the frame --------------------------------------------------------
 
@@ -1333,6 +1403,8 @@ class RestScalar:
             "depth": round(self.depth, 4),
             "ts": now,
             "reason": self.last_reset_reason,
+            #: BRIEF 459: the latch survives a restart mid-nap.
+            "quiet": self.quiet,
         }
 
     def save(self, store: Any, *, writer: str = WRITER) -> None:
@@ -1361,6 +1433,7 @@ class RestScalar:
                 return
             self.w = max(0.0, min(1.0, float(payload.get("w", 1.0))))
             self.resting = bool(payload.get("resting", False))
+            self._quiet_latched = bool(payload.get("quiet", False)) and self.enabled
             saved = _epoch(payload.get("ts"))
             if saved is not None and self.enabled:
                 elapsed = max(0.0, self.wall_clock() - saved)
@@ -2451,7 +2524,9 @@ class GateStack:
         if self.config.rest_mode == MODE_OFF:
             return None
         try:
-            if not self.rest.asleep:
+            #: BRIEF 459: `quiet`, not `asleep` -- the backstop shuts from the
+            #: first heavy blink, with every producer's own door.
+            if not self.rest.quiet:
                 return None
             depth = round(self.rest.depth, 3)
         except Exception as exc:
@@ -2763,7 +2838,15 @@ class GateStack:
                     # place of this run's late wake, which is the whole point
                     # of arming it -- `rest.py:233-254`, and the tool's own
                     # "the doze takes hold AFTER the reply lands".
-                    if not self.rest.consume_doze_intent(now):
+                    #: BRIEF 459 (decision 176): ONLY HE WAKES IT. A FINAL run
+                    #: woke W for every trigger, the robot's own unspoken
+                    #: inner-life passes on `reachy-iv` among them, so the
+                    #: robot kept itself awake by thinking. A run the robot
+                    #: started itself (inner life, proposer, ritual, remark,
+                    #: activity) leaves W alone, spoken or not; his reply to a
+                    #: remark wakes it by the admitted-turn path (`_early_wake`).
+                    doze = self.rest.consume_doze_intent(now)
+                    if not doze and run.turn.trigger in WAKE_TRIGGERS:
                         self.rest.wake("spoke", now)
             elif self.config.rest_mode != MODE_OFF:
                 self.rest.settle(state.wire)

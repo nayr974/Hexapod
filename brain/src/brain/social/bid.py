@@ -581,7 +581,8 @@ class Answerer:
         #: answered openings at every depth below full sleep -- and with
         #: `app.py` passing the watcher the factor was 1.0 regardless, so it
         #: could not have refused at any depth at all.
-        resting = self._moment.asleep()
+        #: BRIEF 459: `quiet()`, from the first heavy blink and latched.
+        resting = self._moment.quiet()
         left = self._cooldown_left(who)
         if not answerable(kind=kind, speaking=speaking, resting=resting,
                           cooldown_left_s=left):
@@ -708,7 +709,8 @@ class Answerer:
         #: funnel every rung 0 to 3 reaches (`perform.py:108`), so an
         #: `asleep()` here is "no bid for attention of any kind while asleep"
         #: (Ryan, 08:3xZ): no beep, no expression, no composed move.
-        if speaking or self._moment.asleep():
+        #: BRIEF 459: `quiet()` -- no act of any rung once the eyes blink.
+        if speaking or self._moment.quiet():
             self.declined += 1
             return None
         queued, parts, render = self._send(rung, who, valence=valence,

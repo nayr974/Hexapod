@@ -196,6 +196,11 @@ IDLE_RGB: tuple[int, int, int] = (0, 65, 170)
 #: at start. Named so the overheard cue's dimming and its restoration are both
 #: arithmetic over ONE number rather than two literals that can drift.
 BASE_INTENSITY = 0.87
+#: The rest depth at which the heavy blinks start (`_blink_delay`). BRIEF 459:
+#: the brain's `turn/gates.py:QUIET_DEPTH` is this same number -- from the
+#: first heavy blink the robot bids for nothing (decision 176) -- held equal by
+#: `tests/rules/test_459_the_robot_naps_when_left_alone.py`.
+HEAVY_BLINK_DEPTH = 0.3
 
 #: TASK 356, Ryan 2026-10-31: "when the robot is not in active conversation and
 #: speech comes in as overheard, I'd like the robots eyes to be slightly paler
@@ -1046,7 +1051,7 @@ class EyesController:
     def _blink_delay(self) -> float | None:
         """Seconds to the next heavy blink, or None (awake/surfaced/dark)."""
         d = self._rest_depth
-        if self._resting or self._surfaced or d < 0.3:
+        if self._resting or self._surfaced or d < HEAVY_BLINK_DEPTH:
             return None
         return 10.0 - 6.0 * d          # ~8 s dips early, ~4.4 s when nearly under
 

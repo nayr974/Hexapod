@@ -769,7 +769,9 @@ def test_the_app_binds_the_policy_to_the_one_live_scalar() -> None:
     src = inspect.getsource(Brain.start)
     head = src[src.index("self.gaze_relay = GazeRelay"):]
     head = head[:head.index("Task 43 Part A")] if "Task 43 Part A" in head else head
-    assert "rest=lambda: (self.gates.rest.depth, self.gates.rest.resting)" in head, head
+    #: BRIEF 459: and `quiet` third.
+    assert ("rest=lambda: (self.gates.rest.depth, self.gates.rest.resting,\n"
+            "                                  self.gates.rest.quiet)") in head, head
     assert "body.rest" not in head and "state.rest" not in head, (
         head, "the policy must read the in-process scalar, never the record")
 
@@ -788,7 +790,8 @@ def test_a_driver_with_no_rest_read_is_wide_awake() -> None:
     frame = driver.tick(1.0)
     assert frame is not None
     snap = driver.snapshot(at=1.0)
-    assert snap["rest"] == {"depth": 0.0, "resting": False, "factor": 1.0}
+    assert snap["rest"] == {"depth": 0.0, "resting": False, "quiet": False,
+                            "factor": 1.0}
 
 
 def test_a_rest_read_that_raises_leaves_the_head_moving() -> None:

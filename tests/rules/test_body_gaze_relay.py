@@ -694,7 +694,9 @@ def test_the_snapshot_key_set_is_pinned_in_both_directions(tmp_path) -> None:
                        #: holds begun, how each ended, re-keyed tracks followed.
                        "held_after_loss", "released_on_leave",
                        "released_on_expiry", "hold_resumed",
-                       "hold_room_unknown", "rekeyed_followed"}
+                       "hold_room_unknown", "rekeyed_followed",
+                       #: BRIEF 459: ticks held still by `quiet`.
+                       "quiet"}
     assert counts == declared_counts, (
         f"policy.counts drifted: +{sorted(counts - declared_counts)} "
         f"-{sorted(declared_counts - counts)}")

@@ -1393,12 +1393,17 @@ class Moment:
         return max(0.0, min(1.0, 1.0 - depth))
 
     def asleep(self) -> bool:
-        """**THE ONE PREDICATE, forwarded from the scalar that owns it.**
+        """FULL SLEEP, forwarded from the scalar that owns it.
 
-        `RestScalar.asleep` (`turn/gates.py`) is `enabled and (resting or depth
-        > 0.0)`. Forwarded rather than recomputed here from `rest_factor`,
+        `RestScalar.asleep` (`turn/gates.py`) is `enabled and resting` --
+        full sleep only (decision 69; this docstring said `resting or depth >
+        0.0`, which the code had stopped implementing, and brief 459 made it
+        true). Forwarded rather than recomputed here from `rest_factor`,
         because a second expression over the same quantity is how `bid.py:316`
         and `submit.py:139-140` came to disagree about the same robot.
+
+        **NO BID'S DOOR READS THIS ANY MORE** (brief 459): they read `quiet`
+        below, which is true from the first heavy blink and latched.
 
         No scalar reads AWAKE, for `rest_factor`'s own reason above.
         """
@@ -1408,6 +1413,22 @@ class Moment:
             return bool(self._rest.asleep)
         except Exception:  # noqa: BLE001 - a reading never costs a tick
             log.warning("moment: rest asleep read failed", exc_info=True)
+            return False
+
+    def quiet(self) -> bool:
+        """**BRIEF 459: `RestScalar.quiet`, forwarded** -- the one predicate
+        every bid's door in this package reads (the answer, the act, the
+        occasion's drain, social submit). True from depth 0.3 (the eyes' heavy
+        blink), latched until a wake; see `RestScalar.quiet` for the contract.
+
+        No scalar reads NOT quiet, for `rest_factor`'s own reason above.
+        """
+        if self._rest is None:
+            return False
+        try:
+            return bool(self._rest.quiet)
+        except Exception:  # noqa: BLE001 - a reading never costs a tick
+            log.warning("moment: rest quiet read failed", exc_info=True)
             return False
 
     def focus_of(self, who: str, now: float | None = None) -> float:
@@ -3021,7 +3042,8 @@ class MomentTask:
         #: into a local so the reason is read once and keeps this expression's
         #: own short-circuit: `speaking` wins, and `asleep()` is not called when
         #: the robot is talking, exactly as before.
-        asleep = (not speaking) and self._moment.asleep()
+        #: BRIEF 459: `quiet()` -- the drain shuts from the first heavy blink.
+        asleep = (not speaking) and self._moment.quiet()
         if speaking or asleep:
             self._note_decline(
                 rows.DECLINE_SPEAKING if speaking else rows.DECLINE_ASLEEP)
@@ -3795,7 +3817,9 @@ class MomentTask:
             #: and threaded from here -- the single site that computes it for
             #: the whole act path, exactly as `in_conversation` is threaded
             #: (`perform.py`'s own "one funnel" reasoning).
-            asleep=self._moment.asleep(), hold=self._hold,
+            #: BRIEF 459: the QUIET predicate rides this parameter, so the
+            #: act and social submit shut from the first heavy blink.
+            asleep=self._moment.quiet(), hold=self._hold,
             tts_ok=self._tts_ok, opening=decision.get("opening"),
             decider=self._decider,
             #: The act row's openness band. Read from the moment HERE because the

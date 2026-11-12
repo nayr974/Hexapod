@@ -714,6 +714,9 @@ class DriverCounts:
     #: Ticks held silent because the scalar said `resting`. The one observable
     #: on `/health` that says the stop half of the rule is in force live.
     asleep: int = 0
+    #: BRIEF 459: ticks held still because the scalar said `quiet` (from the
+    #: first heavy blink) while not yet `resting`: no explore goal, no orient.
+    quiet: int = 0
     #: DISTINCT EXPLORE GOALS MINTED -- a bearing this driver newly chose to
     #: look at, counted once each. It is here, beside `passed`/`dropped`/
     #: `synthetic`, because THIS CLASS OWNS THE GOAL TIMER (`_next_goal_at`).
@@ -833,6 +836,8 @@ class GazePolicyDriver:
         #: None for "awake". See `RestRead`. READ ONLY, never ticked or woken
         #: from here: the wake path is the scalar's own business.
         self.rest_read = rest
+        #: BRIEF 459: the last face bearing `_follow_scaled` sent.
+        self._follow_sent: tuple[float, float] | None = None
         #: **TASK 226: THE LOOK ASIDE'S CADENCE, READ LIVE AND NOT COPIED.**
         #:
         #: `social/moment.py:glance_aside_period_s` is the one owner of the bands
@@ -1081,7 +1086,16 @@ class GazePolicyDriver:
     # ---- the rest state ----------------------------------------------
 
     def _rest(self) -> tuple[float, bool]:
-        """`(depth, resting)` now: the scalar's, clamped, or awake.
+        """`(depth, resting)` now. See `_rest3`."""
+        depth, resting, _quiet = self._rest3()
+        return depth, resting
+
+    def _rest3(self) -> tuple[float, bool, bool]:
+        """`(depth, resting, quiet)` now: the scalar's, clamped, or awake.
+
+        BRIEF 459: `rest_read` may answer a third element, `RestScalar.quiet`
+        (`app.py` does); a two-element reader reads `quiet` as `resting`,
+        which is the pre-459 stop exactly.
 
         Never raises into the relay, for the reason `set` does not: a rest read
         that throws must not stop the head. A throw reads as awake, which is
@@ -1090,13 +1104,15 @@ class GazePolicyDriver:
         robot going still for a reason nobody can see.
         """
         if self.rest_read is None:
-            return 0.0, False
+            return 0.0, False, False
         try:
-            depth, resting = self.rest_read()
-            return max(0.0, min(1.0, float(depth))), bool(resting)
+            got = tuple(self.rest_read())
+            depth, resting = got[0], bool(got[1])
+            quiet = resting or (len(got) > 2 and bool(got[2]))
+            return max(0.0, min(1.0, float(depth))), resting, quiet
         except Exception as exc:  # noqa: BLE001 - a rest read never stops the head
             self.last_error = f"rest: {type(exc).__name__}: {exc}"
-            return 0.0, False
+            return 0.0, False, False
 
     def _resolve_then(self, then: Any) -> Policy:
         return then if then is not None else self.previous
@@ -1163,7 +1179,11 @@ class GazePolicyDriver:
         #: tracking the face at perception's arrival rate with the eyes off,
         #: which is the fault task 176 fixes. `tick` drifts the head to centre;
         #: this is what stops perception's frames fighting that drift.
-        resting = self._rest()[1]
+        #: BRIEF 459: every pass below reads `quiet` (from the first heavy
+        #: blink, latched), not `resting`: no glance, no check-in, no
+        #: face-follow once the eyes blink. The name `resting` is kept for the
+        #: clauses below, which are unchanged in shape.
+        depth, _asleep, resting = self._rest3()
         passes = False
         if isinstance(policy, (Follow, Glance)):
             passes = (policy.who is None or who == policy.who) and not resting
@@ -1199,6 +1219,11 @@ class GazePolicyDriver:
                 passes = False
             if passes and is_face_target(frame) and isinstance(policy, Follow):
                 self._note_his_face(frame, policy, at, his=rekeyed or who == policy.who)
+                #: BRIEF 459: face-follow scales by `1 - depth`, like the idle
+                #: head: each passed frame moves the head that fraction of the
+                #: way from the last bearing sent, so a drowsy robot follows
+                #: slowly and stops at quiet (above). Awake it is the frame.
+                frame = self._follow_scaled(frame, depth)
         elif isinstance(policy, Explore):
             # A check-in passes a real face frame, which moves the head. Asleep
             # that is a push, and the rule says NONE -- so it is gated here as
@@ -1248,6 +1273,27 @@ class GazePolicyDriver:
         self.counts.dropped += 1
         return None
 
+    def _follow_scaled(self, frame: Frame, depth: float) -> Frame:
+        """BRIEF 459: a passed `Follow` face frame eased by `rest_factor(depth)`.
+
+        Depth 0 returns the frame itself (byte-identical awake). Otherwise the
+        target is `last + (target - last) * (1 - depth)` from the last bearing
+        this method sent, so the head's speed along his face scales with the
+        factor the idle head uses.
+        """
+        target = frame["target"]
+        yaw, pitch = float(target["yaw_deg"]), float(target["pitch_deg"])
+        last = self._follow_sent
+        if depth <= 0.0 or last is None:
+            self._follow_sent = (yaw, pitch)
+            return frame
+        f = rest_factor(depth)
+        eased_yaw = last[0] + (yaw - last[0]) * f
+        eased_pitch = last[1] + (pitch - last[1]) * f
+        self._follow_sent = (eased_yaw, eased_pitch)
+        return {**frame, "target": {**target, "yaw_deg": eased_yaw,
+                                    "pitch_deg": eased_pitch}}
+
     # ---- the per-poll tick -------------------------------------------
 
     def tick(self, at: float) -> Frame | None:
@@ -1273,13 +1319,20 @@ class GazePolicyDriver:
         """
         self._expire(at)
         policy = self.policy
-        depth, resting = self._rest()
+        depth, resting, quiet = self._rest3()
         if resting:
             #: BRIEF 386: asleep, the head drifts centred (RYAN-DECISIONS 68),
             #: and a hold in force is over -- waking does not send it back.
             if self._hold_since is not None:
                 self._end_hold(spent=True)
             return self._asleep(at)
+        #: BRIEF 459: QUIET (the first heavy blink, latched until a wake) and
+        #: not yet asleep: no explore goal, no orient, nothing pushed. The
+        #: head holds; the sleep pose is still `resting`'s. Above `_on_wake`,
+        #: so a stir out of sleep does not "wake" the head either.
+        if quiet:
+            self.counts.quiet += 1
+            return None
         if self._asleep_since is not None:
             self._on_wake(at)
         factor = rest_factor(depth)
@@ -1976,12 +2029,12 @@ class GazePolicyDriver:
     # ---- what a reader sees ------------------------------------------
 
     def snapshot(self, *, at: float) -> dict[str, Any]:
-        depth, resting = self._rest()
+        depth, resting, quiet = self._rest3()
         return {
             **describe(self.policy),
             #: What the idle motion is being scaled BY, so the rule can be read
             #: off `/health` live rather than inferred from the head.
-            "rest": {"depth": round(depth, 3), "resting": resting,
+            "rest": {"depth": round(depth, 3), "resting": resting, "quiet": quiet,
                      "factor": round(rest_factor(depth), 3)},
             "since_s": round(max(0.0, at - self.since), 3),
             "checkin": self._checkin_until is not None and at < self._checkin_until,

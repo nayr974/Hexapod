@@ -72,6 +72,7 @@ class Acts:
         task._in_conversation = False
         task._present_keys = list(present)
         task._moment = SimpleNamespace(rest_factor=lambda: 1.0, asleep=lambda: False,
+                                       quiet=lambda: False,
                                        openness="", _wall=lambda: 0.0)
         self.result: dict = {}
         self.seen: list[str] = []
