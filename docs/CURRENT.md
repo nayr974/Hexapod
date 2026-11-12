@@ -1392,6 +1392,9 @@ likely; the robot's days begin later) and the tool hands back a bare empty list,
 reads as a fault -> 442's unbuilt empty-result clause moves from 445 into 446 (5), and 446's DONE
 reads the three calls and whether a 10-05 day note exists.
 Next: 443, 446, 444, 445, then 418 again.
+HIS WORD (2026-11-12 02:29Z), decision 168: "I think a search for the day should also return facts remembered on that day" -> 446 (6): a day or week search returns the note, then
+the facts, moments and made things stamped in that robot-day; the empty sentence only when all are empty.
+Next: 443, 446, 444, 445, then 418 again.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no

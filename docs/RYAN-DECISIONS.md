@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 168. A day search returns the facts remembered that day (his own session, 2026-11-12 02:29Z)
+
+**What.** The robot's own search audit asked for its notes on October 5th and got nothing, though a fact stored that day had come back a moment earlier; `recall_memory`'s `day` kind read only the episodic day note. **His words:** "I think a search for the day should also return facts remembered on that day" **Effect.** Brief 446 (6): a `day` or `week` search returns the day note, then the facts, moments and made things stamped in that robot-day; the empty sentence only when all are empty.
+
 ### 167. The three design gaps from the curiosities audit (his own session, 2026-11-12 00:16Z)
 
 **What.** 438's read: (1) intentions have never been written and interests have no engine; (2) the inner life mints mostly about its own recall-tool misses and its dozing, and reflects on reflections; (3) the nine glance questions call September fixtures new. The planning session proposed: check and fix the recall tool first; build intentions and drop "interest" from 6.2's graduation sentence; two firewall rules (a reflection cites a non-inner-life row; a near-duplicate re-arms instead of minting), no cap on self-directed questions; a glance question only for a label the room has never held. **His words:** "I'm on board with all" **Effect.** Briefs 442 (the recall tool, checked and fixed), 443 (a reflection cites something real), 444 (a glance question only for a new label), 445 (the robot's own intentions), after 441 and ahead of 418; personality.md 6.2 now says questions graduate into memory or an opinion.
