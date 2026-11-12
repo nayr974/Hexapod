@@ -392,8 +392,9 @@ def test_the_duplicate_guard_files_a_repeat_as_nothing(store):
     stream = [{"at": now - 60, "kind": "notice", "thought": "he picked the green mug back up"}]
     repeat = mod.validate(thought("notice", 3, text="picked the green mug up again"))
     assert mod.filed_by_noise(repeat, ev, stream, now=now, only_strangers=False).kind == "nothing"
+    #: BRIEF 460 (1): at every strength (457 filed only strength <= 3).
     stronger = mod.validate(thought("notice", 4, text="picked the green mug up again"))
-    assert mod.filed_by_noise(stronger, ev, stream, now=now, only_strangers=False).kind == "notice"
+    assert mod.filed_by_noise(stronger, ev, stream, now=now, only_strangers=False).kind == "nothing"
     old = [{**stream[0], "at": now - 601}]
     assert mod.filed_by_noise(repeat, ev, old, now=now, only_strangers=False).kind == "notice"
 
@@ -483,7 +484,7 @@ def test_the_knob_off_makes_no_call_and_changes_no_other_behaviour(store):
     assert mod.register_jobs(Scheduler(), off) == []
     assert getattr(off, "subconscious", None) is None
     assert mod.health(off) == {"enabled": False, "last_pass_ts": None, "last_error": None,
-                               "today": {}, "waiting": 0, "attention": []}
+                               "today": {}, "waiting": 0, "bad_json": 0, "attention": []}
     assert set(mod.health(off)) == mod.HEALTH_KEYS
     assert gw.calls == []
     #: The inner life reads no subconscious row and arms nothing new.
@@ -589,7 +590,7 @@ def test_the_scenario_fixtures_speak_the_renderers_labels():
     mod = sc()
     path = pathlib.Path(__file__).resolve().parents[1] / "fixtures" / "subconscious_scenarios.json"
     scenarios = json.loads(path.read_text(encoding="utf-8"))
-    assert len(scenarios) == 20
+    assert len(scenarios) == 25
     for s in scenarios:
         labels = {line for line in s["changed"].splitlines()
                   if line and not line.startswith(("-", "[", " ")) and ":" not in line}

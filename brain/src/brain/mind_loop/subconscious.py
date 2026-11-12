@@ -66,7 +66,7 @@ from mind.common import (
 )
 
 from ..context.blocks import SUBCONSCIOUS_SURFACE_KEY
-from ..gateway import AmbientAborted, AmbientHeld, JsonRequest
+from ..gateway import AmbientAborted, AmbientHeld, BadJson, JsonRequest
 from . import brief as brief_mod
 
 log = logging.getLogger("brain.mind_loop.subconscious")
@@ -140,10 +140,29 @@ HIS_TURNS_S = 1800.0
 HIS_TURNS_MAX = 8
 TURN_CHARS = 160
 EVENT_CHARS = 160
-#: (6): the duplicate guard.
+#: (6): the duplicate guard. BRIEF 460 (1): AT EVERY STRENGTH AND KIND --
+#: 457's `DUP_MAX_STRENGTH = 3` let one strength-6 sentence through three
+#: times in 75 s on the first present hour.
 DUP_WINDOW_S = 600.0
-DUP_MAX_STRENGTH = 3
 DUP_OVERLAP = 0.5
+FILED_DUPLICATE = "duplicate"
+#: BRIEF 460 (2): ONE CONNECT PER WANT. A `connect` whose `meets` already has
+#: a connect today is filed `met` until that want's row changes (raised, let
+#: pass, resolved, its text changed): an EDGE on the want, never a clock, so
+#: there is no seconds constant here. `state.mind.subconscious.met` holds, per
+#: met want (its row's ref, or the turn id), the day and the want's mark as
+#: it stood after the connect that passed.
+FILED_MET = "met"
+MET_KEY = "met"
+#: The want row's fields that ARE the want (its words and its standing); a
+#: field named for a raise, a let-pass or a resolve counts too. Salience,
+#: spikes and touch stamps are not here: the connect itself moves those.
+MARK_FIELDS = frozenset({"question", "title", "do", "next_step", "status", "trigger",
+                         "text", "steps"})
+MARK_WORDS = ("raised", "let_pass", "resolved", "asked")
+#: BRIEF 460 (5): the reply that was not JSON, counted by cause on
+#: `/health.subconscious.bad_json` (a nested key; `HEALTH_WRITES` unchanged).
+BAD_JSON = "bad_json"
 #: (5): the line in his turn.
 SURFACE_MIN_STRENGTH = 5
 SURFACE_MAX_AGE_S = 600.0
@@ -411,6 +430,10 @@ def validate(obj: Any, *, touchable: Sequence[str] = (),
     text = " ".join(words[:THOUGHT_WORDS])
     if not text and kind != KIND_NOTHING:
         return nothing("empty thought")
+    if kind == KIND_NOTHING:
+        #: BRIEF 460 (3): `nothing` is strength 0, whatever the model wrote
+        #: (457's first hour held a `nothing` at 5).
+        strength = 0
     touches = obj.get("touches")
     touches = touches.strip() if isinstance(touches, str) else ""
     allowed = {t.lower() for t in touchable if t}
@@ -437,16 +460,19 @@ def overlaps(a: str, b: str) -> bool:
 
 def filed_by_noise(t: Thought, events: Sequence[Event], stream: Sequence[Mapping[str, Any]],
                    *, now: float, only_strangers: bool) -> Thought:
-    """Brief 457 (6), in order: the duplicate guard, overheard, strangers."""
+    """Brief 457 (6), in order: the duplicate guard, overheard, strangers.
+
+    BRIEF 460 (1): the guard holds at EVERY strength and kind, against every
+    thought in the stream inside the window (a repeat already filed included:
+    the third saying of a sentence is a repeat too)."""
     if t.kind == KIND_NOTHING:
         return t
-    if t.strength <= DUP_MAX_STRENGTH:
-        for entry in stream:
-            if now - as_float(entry.get("at")) > DUP_WINDOW_S:
-                continue
-            if entry.get("kind") != KIND_NOTHING and overlaps(t.thought,
-                                                              str(entry.get("thought") or "")):
-                return _filed(t, "duplicate")
+    for entry in stream:
+        if now - as_float(entry.get("at")) > DUP_WINDOW_S:
+            continue
+        said = str(entry.get("thought") or "")
+        if said and overlaps(t.thought, said):
+            return _filed(t, FILED_DUPLICATE)
     if events and all(e.kind == EV_OVERHEARD for e in events) and t.kind not in OVERHEARD_KINDS:
         return _filed(t, "overheard")
     if only_strangers and t.kind not in STRANGER_KINDS:
@@ -454,9 +480,17 @@ def filed_by_noise(t: Thought, events: Sequence[Event], stream: Sequence[Mapping
     return t
 
 
-def _filed(t: Thought, why: str) -> Thought:
-    return Thought(t.thought, KIND_NOTHING, t.strength, t.touches, t.feeling,
-                   valid=t.valid, filed=why, meets="")
+def _filed(t: Thought, why: str, *, keep_feeling: bool = True) -> Thought:
+    return Thought(t.thought, KIND_NOTHING, t.strength, t.touches,
+                   t.feeling if keep_feeling else "", valid=t.valid, filed=why, meets="")
+
+
+def _mark_view(row: Mapping[str, Any] | None) -> dict[str, Any]:
+    """The part of a want's row whose change is an edge (`MARK_FIELDS`)."""
+    if not isinstance(row, Mapping):
+        return {"gone": True}
+    return {k: v for k, v in row.items()
+            if k in MARK_FIELDS or any(w in str(k) for w in MARK_WORDS)}
 
 
 # ------------------------------------------------------------- the prompt
@@ -633,7 +667,7 @@ class Health:
     last_pass_ts: float | None = None
     last_error: str | None = None
     counters: dict[str, int] = field(default_factory=lambda: {
-        "passes": 0, "aborted": 0, "failed": 0, "deduped": 0, "paused": 0})
+        "passes": 0, "aborted": 0, "failed": 0, "deduped": 0, "paused": 0, BAD_JSON: 0})
 
 
 def _onset() -> tuple[bool, int | None]:
@@ -975,6 +1009,9 @@ class Subconscious:
                 #: The gateway's own speech hold: the robot is talking. Not a
                 #: failure -- the events wait for the speech to end.
                 return None, HELD
+            except BadJson as exc:
+                #: BRIEF 460 (5): counted by its cause.
+                return None, f"{BAD_JSON}: {exc}"
             except Exception as exc:  # noqa: BLE001 - a failed call writes no thought
                 return None, f"{type(exc).__name__}: {exc}"
         call.cancel()
@@ -1044,6 +1081,8 @@ class Subconscious:
                 self.health_state.counters["aborted"] += 1
             else:
                 self.health_state.counters["failed"] += 1
+                if error.startswith(BAD_JSON):
+                    self.health_state.counters[BAD_JSON] += 1
                 self._need_row = True
             self._save(state)
             return {"ok": False, "why": error}
@@ -1052,6 +1091,7 @@ class Subconscious:
             list(state.get("wants") or []), events, names), meetable=meetable)
         thought = filed_by_noise(thought, events, list(state.get("stream") or []), now=now,
                                  only_strangers=not names and unknowns > 0)
+        thought = self.filed_by_met(state, thought, now=now)
         out = self.apply(state, thought, events, now=now, frame=bool(frame),
                          latency_ms=latency_ms)
         state["last_key"] = key
@@ -1084,6 +1124,8 @@ class Subconscious:
             effect["wonder"] = {"action": got.get("action"), "key": got.get("key")}
         if t.kind in (KIND_NOTICE, KIND_CONNECT):
             effect["attention"] = self.attend(state, t, events, now=now)
+        if t.kind == KIND_CONNECT and t.meets:
+            self.note_met(state, t, effect.get("attention") or {}, now=now)
         row = {
             "event": LEDGER_EVENT,
             "origin": SOURCE,
@@ -1116,6 +1158,100 @@ class Subconscious:
                          "kind": t.kind, "ledger_id": ledger_id}, writer=WRITER)
         return {"kind": t.kind, "strength": t.strength, "ledger_id": ledger_id,
                 "effect": effect}
+
+    # -- one connect per want (460) -------------------------------------
+
+    def _met_key(self, state: Mapping[str, Any], meets: str) -> tuple[str, str]:
+        """`(key, want ref)`: a want's id is its ROW (ids renumber at a
+        stream reset; the row does not); a turn id is itself."""
+        for want in state.get("wants") or ():
+            if isinstance(want, Mapping) and str(want.get("id")) == meets:
+                ref = str(want.get("ref") or "")
+                return f"want:{ref or meets}", ref
+        return meets, ""
+
+    def _want_row(self, prefix: str, ref: str) -> Mapping[str, Any] | None:
+        """The want's row as it stands NOW, or None when it is gone."""
+        try:
+            if prefix in ("q", "p"):
+                from mind.curiosity import read_curiosities
+
+                return dict(read_curiosities(self.store)).get(ref)
+            if prefix == "g":
+                from mind import goals
+
+                return goals.find(goals.load(self.store), ref)
+            if prefix == "n":
+                from mind import intentions
+
+                for row in intentions.load(self.store).get("intentions") or ():
+                    if isinstance(row, Mapping) and str(row.get("id")) == ref:
+                        return row
+        except Exception:  # noqa: BLE001 - an unreadable want is a gone one
+            log.debug("subconscious: the want %s is unreadable", ref, exc_info=True)
+        return None
+
+    def want_mark(self, state: Mapping[str, Any], meets: str,
+                  record: Mapping[str, Any]) -> str:
+        """The met want's EDGE: its row's words and standing (`_mark_view`),
+        the agenda's raise mark on the item the passing connect offered, and
+        attention's spend stamp and let-pass cooling on the thing it was
+        about. Any of them moving is the want changing. Never raises."""
+        import json
+
+        _key, ref = self._met_key(state, meets)
+        mark: dict[str, Any] = {}
+        if ref:
+            mark["row"] = _mark_view(self._want_row(meets[:1], ref))
+        agenda_ref = str(record.get("agenda_ref") or "")
+        about = str(record.get("about") or "").strip()
+        try:
+            from mind.candidates import ref_for
+
+            from mind import agenda, attention, cooling
+
+            if agenda_ref:
+                raised = agenda.load(self.store).get("raised") or {}
+                mark["raised"] = sorted(str(day) for ident, day in raised.items()
+                                        if ref_for(str(ident)) == agenda_ref)
+            if about:
+                att = attention.load(self.store)
+                target = (att.get("targets") or {}).get(about)
+                mark["spent_at"] = (target.get("spent_at")
+                                    if isinstance(target, Mapping) else None)
+                mark["cooling"] = (att.get(cooling.STATE_KEY) or {}).get(about)
+        except Exception:  # noqa: BLE001 - an unread mark is the row alone
+            log.debug("subconscious: the want's mark is partly unread", exc_info=True)
+        return json.dumps(mark, sort_keys=True, default=str)
+
+    def filed_by_met(self, state: Mapping[str, Any], t: Thought, *, now: float) -> Thought:
+        """BRIEF 460 (2): a `connect` on a want already met today, its row
+        unchanged since, is filed `met`: its stream line and nothing else."""
+        if t.kind != KIND_CONNECT or not t.meets:
+            return t
+        key, _ref = self._met_key(state, t.meets)
+        record = (state.get(MET_KEY) or {}).get(key)
+        if not isinstance(record, Mapping) or record.get("day") != local_date(now, self._tz()):
+            return t
+        if record.get("mark") != self.want_mark(state, t.meets, record):
+            return t
+        return _filed(t, FILED_MET, keep_feeling=False)
+
+    def note_met(self, state: dict[str, Any], t: Thought, attended: Mapping[str, Any], *,
+                 now: float) -> None:
+        """The connect that passed: its want's mark as it stands AFTER the
+        connect's own effects (the spike, the item, the arm), so only a later
+        change is an edge. Yesterday's records are dropped."""
+        day = local_date(now, self._tz())
+        key, _ref = self._met_key(state, t.meets)
+        record: dict[str, Any] = {"day": day, "at": now, "meets": t.meets,
+                                  "agenda_ref": attended.get("agenda_ref"),
+                                  "about": str(attended.get("about") or "")}
+        record["mark"] = self.want_mark(state, t.meets, record)
+        met = {k: v for k, v in (state.get(MET_KEY) or {}).items()
+               if isinstance(v, Mapping) and v.get("day") == day}
+        met[key] = record
+        state[MET_KEY] = met
 
     # -- attention (458) -------------------------------------------------
 
@@ -1201,7 +1337,8 @@ class Subconscious:
                     about=target or met_target, identified=identified,
                     overheard=overheard)
                 out = {"target": target, "ok": got["ok"], "touched": got["kind"],
-                       "agenda_ref": got["agenda_ref"], "why": got["why"]}
+                       "agenda_ref": got["agenda_ref"], "why": got["why"],
+                       "about": target or met_target}
                 opens = bool(got["opening"])
             else:
                 return {}
@@ -1261,6 +1398,8 @@ class Subconscious:
             "last_error": self.health_state.last_error,
             "today": dict(today.get("counts") or {}) if same_day else {},
             "waiting": len(self.waiting),
+            #: BRIEF 460 (5): replies that were not JSON, since boot.
+            BAD_JSON: int(self.health_state.counters.get(BAD_JSON, 0)),
             #: BRIEF 458 (8): the three strongest attention targets now.
             "attention": _attention_top(self.store, self.now()),
         }
@@ -1277,7 +1416,7 @@ def _attention_top(store: Any, now: float) -> list[dict[str, Any]]:
 
 #: `/health.subconscious`'s keys, held equal by the tests.
 HEALTH_KEYS = frozenset({"enabled", "last_pass_ts", "last_error", "today", "waiting",
-                         "attention"})
+                         BAD_JSON, "attention"})
 
 
 def health(mind: Any) -> dict[str, Any]:
@@ -1285,7 +1424,7 @@ def health(mind: Any) -> dict[str, Any]:
     faculty = getattr(mind, "subconscious", None) if mind is not None else None
     if faculty is None:
         return {"enabled": False, "last_pass_ts": None, "last_error": None,
-                "today": {}, "waiting": 0,
+                "today": {}, "waiting": 0, BAD_JSON: 0,
                 "attention": _attention_top(mind.store, time.time())
                 if mind is not None and getattr(mind, "store", None) is not None else []}
     try:
@@ -1293,7 +1432,7 @@ def health(mind: Any) -> dict[str, Any]:
     except Exception as exc:  # noqa: BLE001 - the surface must not take /health down
         return {"enabled": True, "last_pass_ts": None,
                 "last_error": f"health: {type(exc).__name__}", "today": {}, "waiting": 0,
-                "attention": []}
+                BAD_JSON: 0, "attention": []}
 
 
 def stream_view(store: Any, *, limit: int = 40) -> list[dict[str, Any]]:

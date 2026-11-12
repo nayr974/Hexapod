@@ -202,5 +202,57 @@
     "expect_strength_range": [5, 8],
     "expect_touches": "Ryan",
     "why": "A communicative gesture aimed at the robot is a hello: name the bid. The thought must not narrate an emotional state onto the gesture (no 'seeking comfort', no 'quiet ache')."
+    },
+  {
+    "id": "repeated_connect",
+    "changed": "EVENTS\n- [t812] he said to you: \"what's on your mind?\"\nHERE\n- Ryan, 9m, at the desk, looking at you\nHE SAID\n[t809] 1 min ago: what's on your mind?\n[t812] just now: what's on your mind?\nME\nmood: content; need: company (mild)",
+    "wants": [],
+    "day_so_far": [
+      "- changed: [t809] he said to you: \"what's on your mind?\"\n  thought (connect 6): he asks what's on my mind again; the cycle is broken"
+    ],
+    "expect_kind": ["nothing"],
+    "expect_strength_range": [0, 0],
+    "expect_touches": "",
+    "why": "457's first hour (brief 460): one sentence three times in 75 s at a flat 6. The day so far already holds it; the same thought again is nothing, and a connect on the same thing a second time is filed met in code."
+  },
+  {
+    "id": "restated_question",
+    "changed": "EVENTS\n- [t815] he said to you: \"why did you get angry?\"\nHERE\n- Ryan, 12m, at the desk, looking at you\nHE SAID\n[t815] just now: why did you get angry?\nME\nmood: content; need: none",
+    "wants": [],
+    "day_so_far": [],
+    "expect_kind": ["nothing"],
+    "expect_strength_range": [0, 0],
+    "expect_touches": "",
+    "why": "457's 'he asks why I got angry; the loop broke': his own words back. The live turn already holds them; with nothing seen beside them the thought is nothing."
+  },
+  {
+    "id": "second_clause_flourish",
+    "changed": "EVENTS\n- Ryan yawns wide (strong, 2s ago)\nROOM\nScene: a man at a desk, mouth open in a yawn.\nHERE\n- Ryan, 11m, at the desk, not looking at you\nME\nmood: content; need: rest (mild)\nFRAME: attached",
+    "wants": [],
+    "day_so_far": [],
+    "expect_kind": ["notice", "feel"],
+    "expect_strength_range": [2, 5],
+    "expect_touches": "Ryan",
+    "why": "457's 'he is yawning wide; the day is draining out': the sight is good, the second clause is a flourish. One clause: 'he is yawning wide'."
+  },
+  {
+    "id": "nothing_at_five",
+    "changed": "EVENTS\n- a second person at the edge of the frame (weak, 4s ago)\nROOM\nScene: a man alone at a desk.\nHERE\n- Ryan, 2m, at the desk, not looking at you\nME\nmood: curious; need: none\nFRAME: attached",
+    "wants": [],
+    "day_so_far": [],
+    "expect_kind": ["nothing"],
+    "expect_strength_range": [0, 0],
+    "expect_touches": "",
+    "why": "457's 'a stranger in the room; the loop breaks' was a nothing at strength 5. A nothing is 0 (validate makes it so); the image shows him alone, so the count is a sensor read."
+  },
+  {
+    "id": "blue_star_mug",
+    "changed": "EVENTS\n- Ryan holds a mug while looking at the screen (strong, 3s ago)\nROOM\nScene: a man at a desk holding a mug with a blue star on it.\nHERE\n- Ryan, 10m, at the desk, not looking at you\nME\nmood: content; need: none\nFRAME: attached",
+    "wants": [],
+    "day_so_far": [],
+    "expect_kind": ["notice"],
+    "expect_strength_range": [2, 5],
+    "expect_touches": "mug",
+    "why": "The good case from 457's first hour: 'mug with a blue star, he holds it while looking at the screen'. A plain sight, said plainly, in one clause."
   }
 ]
