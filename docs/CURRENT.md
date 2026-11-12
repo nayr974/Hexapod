@@ -1537,6 +1537,9 @@ first visit. 455 was already built on gx10-2 (657bb748), no draft; its finding: 
 10-19 (room talk lands as addressing:overheard), so that opening will rarely fire. ORIGIN WAS RED 07:15Z:
 3 tests in test_speech_outcome.py fail between local midnight and the 04:00 robot-day boundary (a clock
 fuse); gx10-2 fixes it as a commit under 459.
+TWO MORE DRAFTS (2026-11-12 07:54Z): draft/457-prompt 1db26ab3 (prompts/subconscious.md + 20 scenario fixtures) and
+draft/458-attention 31e3ebab (mind/attention.py + tests, mind side only). Rulings in the briefs: the
+thought gains a sixth field `meets` (a connect names both ends); a connect's value is capped at 11.5.
 Next: 459, 452, 455, 453, 457, 449, 458, 450, 451, 456, then 418 again.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
