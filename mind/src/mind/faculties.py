@@ -55,6 +55,9 @@ ENGINE_MODULES = (
     #: and a withheld registration must be visible in the same place as a
     #: missing module.
     "goals",
+    #: BRIEF 450: the interest engine, in the reserved ORDER 44. Deterministic,
+    #: no model call; `deps` orders the run and this tuple only the import.
+    "interests",
     "rituals",
     "episodic",
     "people",

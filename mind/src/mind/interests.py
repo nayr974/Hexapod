@@ -1,0 +1,572 @@
+"""Interests: what the robot keeps coming back to, by a rule and not a model.
+
+BRIEF 450, serving `personality.md` 6.2 (the interest engine) and section 7
+(becoming), on decision 170: "I'd hope for a richer variety of goals and
+interests that it actively pursues". `docs/rules/mind-faculties.md` s13 is the
+old rule; this reverses decision 167's "no interest engine".
+
+WHAT LIVES HERE. One row (`state.mind.interests`) of up to `CAP` active
+entries `{topic, charge, last, evidence[]}` with a signed charge, and the
+nightly pass that writes it, ORDER 44. **DETERMINISTIC, NO MODEL CALL.** The
+pass reads FOUR SOURCES ONLY, each adding a fixed increment (`INCREMENTS`) and
+one evidence ref (a row id):
+
+* `topic`     -- a topic worked on `TOPIC_NIGHTS` or more nights (`topics`'
+                 `work` ring on the curiosity row);
+* `curiosity` -- a curiosity resolved via search or look WITH a source
+                 (`resolve_via`, `resolved_source`);
+* `music`     -- music the robot itself chose (relief's MUSIC rows on the
+                 ledger, `event='mind.relief'`);
+* `theme`     -- a theme recurring across `THEME_DAYS` or more days, as the
+                 nightly digest reads them.
+
+THE DECAY IS s13's: |charge| >= `CORE_AT` is core and halves over
+`CORE_HALF_LIFE_D`, the rest over `HALF_LIFE_D`, sign preserved, from the
+entry's own `last`. An entry under `FADE_UNDER` is archived IN PLACE (`status:
+faded`) and never deleted; a later piece of evidence revives it (s13: "dormant
+entries revive on touch"). META CAP: at most `META_CAP` active entries about
+the robot itself, its memory or its code; a third is refused.
+
+WHAT IS DELIBERATELY NOT HERE (a draft's list, recorded in its commit).
+
+* **No crowding pressure.** s13 divides the half-life by positive cores past
+  nine; brief 450 names only the two half-lives and the cap.
+* **No taste write-through, no tiers, no distinctness warning.** s13 rows the
+  brief does not carry.
+* **No goals wiring.** "the nightly goals pass may read interests as a mint
+  source (451 does the wiring)".
+* **No `/health` count.** Brief clause 6 is conditional; nothing here adds a
+  key to `/health`, so `HEALTH_WRITES` is untouched.
+
+THE LEDGER SOURCE IS `becoming`, for `goals.py`'s reason: `ledger.source` is
+CHECK-constrained and `interests` is not one of its values.
+"""
+
+from __future__ import annotations
+
+import logging
+import re
+from collections.abc import Mapping, Sequence
+from datetime import date as _date
+from typing import Any
+
+from .common import (
+    DEFAULT_TZ,
+    StoreLike,
+    append_ledger,
+    as_float,
+    clamp,
+    decay,
+    epoch,
+    iso,
+    local_date,
+    read_state,
+    slug,
+    truncate,
+    write_state,
+)
+
+log = logging.getLogger("mind.interests")
+
+WRITER = "mind.interests"
+#: Brief 450: "STATE `mind.interests`".
+STATE = "mind.interests"
+#: See the module docstring: `goals.py`'s precedent.
+LEDGER_SOURCE = "becoming"
+PASS_EVENT = "interests.pass"
+ITEMS_MEMBER = "interests"
+
+#: Brief 450 (1): "up to 16 entries". The cap is on ACTIVE entries; a faded
+#: entry is archived in place and is not counted.
+CAP = 16
+#: Brief 450 (3): "at most two entries about the robot itself, its memory or
+#: its code". s13's reason: "the list drifts self-referential because the
+#: Becoming digest over-weights its own system events".
+META_CAP = 2
+
+#: s13, Charge model: "|charge| >= 0.5 = core (half-life 56 d), else 4 d; sign
+#: preserved".
+CORE_AT = 0.5
+CORE_HALF_LIFE_D = 56.0
+HALF_LIFE_D = 4.0
+#: Brief 450 (3): "entries under 0.05 are archived in place".
+FADE_UNDER = 0.05
+CHARGE_MAX = 1.0
+
+ACTIVE = "active"
+FADED = "faded"
+
+SOURCE_TOPIC = "topic"
+SOURCE_CURIOSITY = "curiosity"
+SOURCE_MUSIC = "music"
+SOURCE_THEME = "theme"
+#: Brief 450 (2): "each source adds a fixed increment named in a constant".
+#: Each is inside s13's own bound ("adjust delta clamped +-0.2"). A worked
+#: topic is the strongest because it is three nights of the robot's own work.
+INCREMENTS: dict[str, float] = {
+    SOURCE_TOPIC: 0.2,
+    SOURCE_CURIOSITY: 0.15,
+    SOURCE_MUSIC: 0.1,
+    SOURCE_THEME: 0.15,
+}
+
+#: Brief 450 (2): "a topic worked on three or more nights".
+TOPIC_NIGHTS = 3
+#: Brief 450 (2): "across three or more days".
+THEME_DAYS = 3
+#: How far back a theme's days count. Three days inside two weeks is a
+#: recurring theme; three days across a year is not.
+THEME_WINDOW_D = 14
+#: The bound on the theme memory. The row is one `state` value.
+THEMES_KEEP = 64
+#: Brief 450 (2): "a curiosity resolved via search or look with a source".
+SOURCED_ROUTES: tuple[str, ...] = ("search", "look")
+#: The relief deliberation's ledger event and the choice that is music. The
+#: event is `brain.mind_loop.activities.EVENT_RELIEF`, respelled because
+#: `mind` does not import `brain`; the test file holds the two equal.
+RELIEF_EVENT = "mind.relief"
+RELIEF_SOURCE = "social"
+MUSIC_CHOICE = "music"
+#: How many of the newest `social` ledger rows one night scans for music.
+MUSIC_SCAN = 2000
+
+#: The first pass has no `last_pass` to read from, so it reads one day back.
+FIRST_WINDOW_S = 86400.0
+
+EVIDENCE_KEEP = 12
+TOPIC_CHARS = 80
+#: Brief 450 (5): "the top three by charge".
+SELF_TOP = 3
+LINE_PREFIX = "Interests: "
+
+#: s13's `_META_TERMS`, in this stack's words: the robot itself, its memory,
+#: its code.
+_META_RE = re.compile(
+    r"\b(myself|my own (mind|memory|memories|code|self|thoughts?|mood|state|prompts?)|"
+    r"my (memory|memories|code|codebase|prompts?|logs?|ledger|faculties|architecture)|"
+    r"robot'?s? (memory|code|mind|self)|being a robot|self[- ]?(model|reflection|"
+    r"awareness|knowledge|improvement)|source code|codebase|inner (voice|life)|"
+    r"introspection|consciousness|sentience|language models?|llm)\b",
+    re.I,
+)
+
+
+def is_meta(topic: object) -> bool:
+    """Is this topic about the robot itself, its memory or its code?"""
+    return bool(_META_RE.search(str(topic or "")))
+
+
+# ------------------------------------------------------------------- the row
+
+
+def empty_state() -> dict[str, Any]:
+    """The row's shape, declared in one place. `line` is the Self block's
+    string, rendered by its writer -- `goals.goal_line`'s bargain."""
+    return {ITEMS_MEMBER: [], "themes": {}, "line": "", "last_pass": None, "version": 1}
+
+
+def load(store: StoreLike) -> dict[str, Any]:
+    """The row, with every key present. Never raises."""
+    row = read_state(store, STATE)
+    state = empty_state()
+    if isinstance(row, Mapping):
+        state.update(row)
+    if not isinstance(state.get(ITEMS_MEMBER), list):
+        state[ITEMS_MEMBER] = []
+    if not isinstance(state.get("themes"), dict):
+        state["themes"] = {}
+    return state
+
+
+def save(store: StoreLike, state: dict[str, Any], *, now: float) -> bool:
+    """Re-render the line, write. The ONE write path."""
+    state["line"] = render_line(state)
+    state["ts"] = now
+    state["at"] = iso(now)
+    state["version"] = 1
+    return write_state(store, STATE, state, writer=WRITER)
+
+
+def entries(state: Mapping[str, Any], *, status: str | None = ACTIVE) -> list[dict[str, Any]]:
+    """The entries with this status (None: all of them), in row order."""
+    return [e for e in (state.get(ITEMS_MEMBER) or []) if isinstance(e, dict)
+            and (status is None or str(e.get("status") or ACTIVE) == status)]
+
+
+def _same(a: str, b: str) -> bool:
+    """One topic or two? The slug, else `topics`' own token-set similarity."""
+    from . import topics
+
+    if slug(a) == slug(b):
+        return True
+    return topics.score(a, b) >= topics.similarity_bar()
+
+
+def find(state: Mapping[str, Any], topic: str) -> dict[str, Any] | None:
+    """The entry this topic belongs to, active or faded, or None."""
+    for entry in entries(state, status=None):
+        if _same(str(entry.get("topic") or ""), topic):
+            return entry
+    return None
+
+
+# ------------------------------------------------------------------ the decay
+
+
+def half_life_d(charge: float) -> float:
+    """s13: core halves over 56 d, the rest over 4 d."""
+    return CORE_HALF_LIFE_D if abs(charge) >= CORE_AT else HALF_LIFE_D
+
+
+def decayed_charge(entry: Mapping[str, Any], now: float) -> float:
+    """The charge as of `now`, decayed FROM THE ENTRY'S OWN `last`.
+
+    The half-life is the one the charge had at `last`, for the whole interval,
+    and the sign is preserved (the decay is toward zero). An entry with no
+    stamp does not decay: a missing stamp is not evidence of age.
+    """
+    charge = as_float(entry.get("charge"))
+    last = epoch(entry.get("last"))
+    if last is None:
+        return charge
+    return decay(charge, 0.0, half_life_d(charge) * 86400.0, now - last)
+
+
+def _commit_decay(entry: dict[str, Any], now: float) -> None:
+    entry["charge"] = round(decayed_charge(entry, now), 6)
+    entry["last"] = iso(now)
+
+
+def decay_entries(state: dict[str, Any], now: float) -> dict[str, int]:
+    """Decay every active entry to `now`, then fade what fell under the bar.
+
+    Faded IN PLACE: `status: faded`, the entry kept with its evidence. Brief
+    450: "never deleted".
+    """
+    counts = {"faded": 0}
+    for entry in entries(state):
+        _commit_decay(entry, now)
+        if abs(as_float(entry.get("charge"))) < FADE_UNDER:
+            entry["status"] = FADED
+            entry["faded_at"] = iso(now)
+            counts["faded"] += 1
+    return counts
+
+
+# ------------------------------------------------------------- the one writer
+
+ADDED = "added"
+REINFORCED = "reinforced"
+REVIVED = "revived"
+SEEN = "seen"
+META_REFUSED = "meta_refused"
+REFUSED = "refused"
+
+
+def touch(state: dict[str, Any], topic: object, *, source: str, ref: object,
+          now: float) -> str:
+    """One piece of evidence for one topic. The ONE way a charge rises.
+
+    Returns `added`, `reinforced`, `revived`, `seen` (this ref is already on
+    the entry: nothing added), `meta_refused` (a third self-referential entry)
+    or `refused` (no topic, no ref, or a source that is not one of the four).
+
+    The cap is NOT applied here; `enforce_cap` is the one enforcer, after the
+    night's evidence is in -- `goals.mint`'s division.
+    """
+    topic = truncate(" ".join(str(topic or "").split()), TOPIC_CHARS)
+    ref = str(ref or "").strip()
+    if not topic or not ref or source not in INCREMENTS:
+        return REFUSED
+    entry = find(state, topic)
+    if entry is not None and ref in (entry.get("evidence") or ()):
+        return SEEN
+    meta = is_meta(topic)
+    reviving = entry is not None and str(entry.get("status") or ACTIVE) == FADED
+    if (entry is None or reviving) and (meta or bool((entry or {}).get("meta"))):
+        if sum(1 for e in entries(state) if e.get("meta")) >= META_CAP:
+            return META_REFUSED
+    if entry is None:
+        entry = {"topic": topic, "charge": 0.0, "last": iso(now), "evidence": [],
+                 "status": ACTIVE, "meta": meta, "source": source, "created": iso(now)}
+        state[ITEMS_MEMBER] = [*(state.get(ITEMS_MEMBER) or []), entry]
+        result = ADDED
+    else:
+        _commit_decay(entry, now)
+        result = REVIVED if reviving else REINFORCED
+        entry["status"] = ACTIVE
+        entry.pop("faded_at", None)
+        entry.pop("evicted", None)
+    entry["charge"] = round(clamp(as_float(entry.get("charge")) + INCREMENTS[source],
+                                  -CHARGE_MAX, CHARGE_MAX), 6)
+    entry["last"] = iso(now)
+    entry["evidence"] = [*(entry.get("evidence") or []), ref][-EVIDENCE_KEEP:]
+    return result
+
+
+def enforce_cap(state: dict[str, Any], now: float) -> int:
+    """Brief 450: "the 17th entry evicts the lowest |charge|".
+
+    Evicted is faded in place with `evicted: true`, never deleted. Ties go to
+    the entry touched longest ago.
+    """
+    active = sorted(entries(state), key=lambda e: (abs(as_float(e.get("charge"))),
+                                                   epoch(e.get("last")) or 0.0))
+    over = max(0, len(active) - CAP)
+    for entry in active[:over]:
+        entry["status"] = FADED
+        entry["faded_at"] = iso(now)
+        entry["evicted"] = True
+    return over
+
+
+# ------------------------------------------------------------- the readers
+
+
+def top(state: Mapping[str, Any], n: int = SELF_TOP) -> list[dict[str, Any]]:
+    """The top `n` active entries by charge, positive only: a dislike is not
+    an interest to name or to read about."""
+    liked = [e for e in entries(state) if as_float(e.get("charge")) > 0]
+    return sorted(liked, key=lambda e: -as_float(e.get("charge")))[:max(0, n)]
+
+
+def render_line(state: Mapping[str, Any]) -> str:
+    """Brief 450 (5): `Interests: a, b, c`, the top three by charge; "" when
+    there is none."""
+    names = [str(e.get("topic") or "").strip() for e in top(state)]
+    names = [n for n in names if n]
+    return LINE_PREFIX + ", ".join(names) if names else ""
+
+
+def top_interest(store: StoreLike | None) -> str:
+    """Brief 450 (4): the highest-charge interest WITH EVIDENCE, as relief's
+    READ subject. "" when there is none or the row cannot be read. Never
+    raises."""
+    if store is None:
+        return ""
+    try:
+        for entry in top(load(store), CAP):
+            if entry.get("evidence") and str(entry.get("topic") or "").strip():
+                return str(entry["topic"]).strip()
+    except Exception:  # noqa: BLE001 - a read never costs the deliberation
+        log.warning("interests: the top interest could not be read", exc_info=True)
+    return ""
+
+
+# -------------------------------------------------------- the four sources
+
+
+def _in_window(at: float | None, since: float, now: float) -> bool:
+    return at is not None and since < at <= now
+
+
+def topic_evidence(store: StoreLike, *, since: float, now: float,
+                   tz: str = DEFAULT_TZ) -> list[tuple[str, str]]:
+    """`(topic, ref)` for each topic worked on `TOPIC_NIGHTS` or more local
+    days whose latest work is inside the window.
+
+    The ref is `<curiosity key>@<day>`, so a topic still being worked adds
+    once per further night and a re-run of one night adds nothing.
+    """
+    from . import residents, topics
+
+    out: list[tuple[str, str]] = []
+    for key, row in residents.read_curiosities(store):
+        if row.get(topics.MERGED_INTO_FIELD):
+            continue
+        stamps = [epoch(p.get("ts")) for p in (row.get(topics.WORK_FIELD) or ())
+                  if isinstance(p, Mapping)]
+        stamps = [s for s in stamps if s is not None and s <= now]
+        days = {local_date(s, tz) for s in stamps}
+        question = str(row.get("question") or row.get("text") or "").strip()
+        if len(days) < TOPIC_NIGHTS or not question:
+            continue
+        latest = max(stamps)
+        if _in_window(latest, since, now):
+            out.append((question, f"{key}@{local_date(latest, tz)}"))
+    return out
+
+
+def curiosity_evidence(store: StoreLike, *, since: float, now: float
+                       ) -> list[tuple[str, str]]:
+    """`(topic, ref)` for each curiosity resolved via search or look WITH a
+    source inside the window. The ref is the row's key.
+
+    BRIEF 449 DEPENDENCY, READ DEFENSIVELY: `resolve_via` and
+    `resolved_source` are written by `curiosity.resolve` (brief 440's fields);
+    449 is what makes search and look resolutions carry them. A row without
+    either field is no evidence, so before 449 lands this source is silent
+    rather than wrong.
+    """
+    from . import residents
+
+    out: list[tuple[str, str]] = []
+    for key, row in residents.read_curiosities(store):
+        if str(row.get("status") or "") != "resolved":
+            continue
+        via = str(row.get("resolve_via") or "").strip().lower()
+        source = str(row.get("resolved_source") or row.get("source") or "").strip()
+        question = str(row.get("question") or row.get("text") or "").strip()
+        if via not in SOURCED_ROUTES or not source or not question:
+            continue
+        if _in_window(epoch(row.get("resolved_at")), since, now):
+            out.append((question, key))
+    return out
+
+
+def music_evidence(store: StoreLike, *, since: float, now: float
+                   ) -> list[tuple[str, str]]:
+    """`(topic, ref)` for each piece of music the robot itself chose inside
+    the window: a `mind.relief` row whose choice is music, that named what to
+    play and was not declined. The ref is `ledger:<id>`.
+    """
+    try:
+        rows = store.query("ledger", where={"source": RELIEF_SOURCE},
+                           order="id desc", limit=MUSIC_SCAN)
+    except Exception:  # noqa: BLE001 - a read never costs the pass
+        log.warning("interests: the relief rows could not be read", exc_info=True)
+        return []
+    out: list[tuple[str, str]] = []
+    for row in reversed(list(rows)):
+        payload = row.get("json")
+        if not isinstance(payload, Mapping) or payload.get("event") != RELIEF_EVENT:
+            continue
+        if payload.get("choice") != MUSIC_CHOICE or payload.get("declined"):
+            continue
+        content = payload.get("content")
+        query = str(content.get("query") or "").strip() if isinstance(content, Mapping) else ""
+        if not query or not _in_window(epoch(row.get("ts")), since, now):
+            continue
+        out.append((query, f"ledger:{row.get('id')}"))
+    return out
+
+
+def theme_evidence(state: dict[str, Any], themes: Sequence[object], day: str
+                   ) -> list[tuple[str, str]]:
+    """Record tonight's themes under `day`; return `(topic, ref)` for each
+    that has now been seen on `THEME_DAYS` or more days inside the window.
+
+    The memory is on this row (`themes`: slug -> `{topic, days[]}`), because
+    the digest row holds one day. The ref is `mind.becoming@<day>`: the digest
+    row and the day it was for.
+
+    A DRAFT'S GAP, NAMED: the brief's population is HIS turns (`source IN
+    ('voice','web')`, the live session); this reads the digest's `themes` as
+    the nightly comprehension wrote them, which is over the whole day.
+    """
+    memory = {str(k): dict(v) for k, v in (state.get("themes") or {}).items()
+              if isinstance(v, Mapping)}
+    try:
+        floor = _date.fromisoformat(day).toordinal() - THEME_WINDOW_D
+    except ValueError:
+        return []
+
+    def _recent(d: object) -> bool:
+        try:
+            return _date.fromisoformat(str(d)).toordinal() > floor
+        except ValueError:
+            return False
+
+    out: list[tuple[str, str]] = []
+    for raw in themes:
+        theme = truncate(" ".join(str(raw or "").split()), TOPIC_CHARS)
+        key = slug(theme)
+        if not key:
+            continue
+        match = next((k for k, v in memory.items()
+                      if k == key or _same(str(v.get("topic") or ""), theme)), key)
+        slot = memory.setdefault(match, {"topic": theme, "days": []})
+        fresh = day not in (slot.get("days") or [])
+        days = sorted({str(d) for d in (slot.get("days") or []) if _recent(d)} | {day})
+        slot["days"] = days
+        if fresh and len(days) >= THEME_DAYS:
+            out.append((str(slot.get("topic") or theme), f"mind.becoming@{day}"))
+    for slot in memory.values():
+        slot["days"] = [d for d in (slot.get("days") or []) if _recent(d)]
+    kept = sorted(((k, v) for k, v in memory.items() if v.get("days")),
+                  key=lambda kv: kv[1]["days"][-1])[-THEMES_KEEP:]
+    state["themes"] = dict(kept)
+    return out
+
+
+# ---------------------------------------------------------- the nightly pass
+
+
+def nightly(store: StoreLike, digest: Any, target_date: _date, *,
+            tz: str = DEFAULT_TZ) -> dict[str, Any]:
+    """s4.4's `interests` slot, ORDER 44: decay, the four sources, the cap.
+
+    No model call. The window is `(last pass, now]`, `now` being the target
+    date's reference epoch as every nightly faculty reads it, so a night run
+    twice adds nothing the second time and a night missed is covered by the
+    next.
+    """
+    from .becoming import Digest, ref_epoch
+
+    day = target_date.isoformat()
+    now = ref_epoch(target_date, tz=tz)
+    state = load(store)
+    last = state.get("last_pass") if isinstance(state.get("last_pass"), Mapping) else {}
+    since = epoch(last.get("at"))
+    if since is None or since > now:
+        since = now - FIRST_WINDOW_S
+
+    counts: dict[str, int] = {ADDED: 0, REINFORCED: 0, REVIVED: 0, SEEN: 0,
+                              META_REFUSED: 0, REFUSED: 0}
+    counts.update(decay_entries(state, now))
+
+    themes: Sequence[object] = ()
+    try:
+        themes = list(Digest.of(store, digest, target_date).themes or ())
+    except Exception:  # noqa: BLE001 - a night with no digest still decays
+        log.warning("interests: the digest's themes could not be read", exc_info=True)
+    by_source: dict[str, list[tuple[str, str]]] = {
+        SOURCE_TOPIC: topic_evidence(store, since=since, now=now, tz=tz),
+        SOURCE_CURIOSITY: curiosity_evidence(store, since=since, now=now),
+        SOURCE_MUSIC: music_evidence(store, since=since, now=now),
+        SOURCE_THEME: theme_evidence(state, themes, day),
+    }
+    for source, found in by_source.items():
+        for topic, ref in found:
+            counts[touch(state, topic, source=source, ref=ref, now=now)] += 1
+    counts["evicted"] = enforce_cap(state, now)
+
+    found_counts = {f"from_{s}": len(f) for s, f in by_source.items()}
+    state["last_pass"] = {"at": iso(now), "date": day, **counts, **found_counts}
+    save(store, state, now=now)
+    out = {"ok": True, "date": day, **counts, **found_counts,
+           "active": len(entries(state)),
+           "faded_total": len(entries(state, status=FADED))}
+    try:
+        append_ledger(store, LEDGER_SOURCE, {"event": PASS_EVENT, "at": now,
+                                             "ts": iso(now), **out}, writer=WRITER)
+    except Exception:  # noqa: BLE001 - the record never costs the pass
+        log.warning("interests: the pass row was not written", exc_info=True)
+    return out
+
+
+def register_faculties() -> None:
+    """s4.4's `interests` slot: the reserved ORDER 44, before `goals` at 46
+    ("interests before goals (goals reads A2)").
+
+    `deps=("becoming",)` because the theme source reads the digest. Tier A's
+    default priority is kept and never used: the pass makes no model call.
+    """
+    from .faculties import ORDER
+    from .nightly import Faculty, register
+
+    register(Faculty(name="interests", run=nightly, deps=("becoming",),
+                     order=ORDER["interests"]))
+
+
+__all__ = [
+    "ACTIVE", "ADDED", "CAP", "CORE_AT", "CORE_HALF_LIFE_D", "FADED", "FADE_UNDER",
+    "HALF_LIFE_D", "INCREMENTS", "ITEMS_MEMBER", "LINE_PREFIX", "META_CAP",
+    "META_REFUSED", "PASS_EVENT", "REINFORCED", "RELIEF_EVENT", "REVIVED", "SEEN",
+    "SELF_TOP", "SOURCED_ROUTES", "SOURCE_CURIOSITY", "SOURCE_MUSIC", "SOURCE_THEME",
+    "SOURCE_TOPIC", "STATE", "THEME_DAYS", "TOPIC_NIGHTS", "curiosity_evidence",
+    "decay_entries", "decayed_charge", "empty_state", "enforce_cap", "entries", "find",
+    "half_life_d", "is_meta", "load", "music_evidence", "nightly", "register_faculties",
+    "render_line", "save", "theme_evidence", "top", "top_interest", "topic_evidence",
+    "touch",
+]
