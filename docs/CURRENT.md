@@ -1619,7 +1619,14 @@ LANDED (2026-11-12 16:36Z) 460: 3b17b398 on origin, published 16:34:43Z; its DON
 next present hour. 418: the clip ring is at its cap (max_n 200, 20.9 MB of max_mb 500, removed 3; oldest
 01:06:05Z, newest 16:34:47Z = 15.5 h; a robot-day needs 300+). RULED: BRAIN_VOICE_CLIP_MAX_N=1000 by
 brain_env_set with its restart now; 418 runs now on the 200 clips held (copied out first), not after a day.
-Next: 418 again, then 460's forty thoughts; tomorrow the first night's interests, goals and note.
+DONE (2026-11-12 17:17Z) 418: acbd0732 on origin 17:15:40Z (a measurement, no restart); docs/results/418-r2t2-screen.md,
+raw bench/418/. 60 of 77 voice turns. WER against the second-pass text with 5 hand corrections: R2T2 U=1
+7.89 %, U=0 11.36 %, first pass 8.52 % on its 47 turns with text (R2T2 U=1 6.67 % on those), second pass
+1.58 % (circular). First committed word 1069 ms (U=1), 880 ms (U=0). Peak 5.8 GiB host. FACT: while it
+decoded, live second_pass_ms p50 19.5 -> 65 ms, back to 17.6, no timeouts. READ: no clear gain over the
+first pass; a replacement needs references Ryan writes by ear; put to him, nothing queued for it.
+Brief 461 written (the ambient opening hears the room).
+Next: 461, then 460's forty thoughts; tomorrow the first night's interests, goals and note.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -2036,7 +2043,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 418 again NOW (the R2T2 screen on a day of real clips, once the ring holds them) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 461 (the ambient opening hears the room) -> 460's forty thoughts -> the next read (the first night's interests, goals and note); then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2057,8 +2064,9 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-1. 418 again, NOW on the 200 clips the ring holds (ruled 2026-11-12 16:36Z; was: once the ring holds a day of clips (24 at 18:39Z 11-11): the R2T2 screen on a day of real clips from 428's ring (0 files at
-   23:42Z 11-10; it runs once the ring holds a day of his turns, read from /health.gateway.clip_ring).
+1. 461 (455's finding; social): the ambient opening hears the room: 455's cursor admits today's overheard
+   gate rows beside `:ambient` (none written since 10-19), still a wordless occasion, held by quiet.
+2. 460's DONE: the forty thoughts of his next present hour, relayed when they exist.
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
 3. if Ryan says the opening word's shade reads wrong, the name opening the conversation
