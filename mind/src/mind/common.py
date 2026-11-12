@@ -100,9 +100,14 @@ INNER_LIFE_SOURCES = frozenset(
 #: project usually discovers things in.
 PROPOSER_SOURCES = frozenset({"inner_voice", "reflect", "remember", "goal"})
 
+#: BRIEF 457: the subconscious's tag -- its mood episodes, its questions and its
+#: `subconscious.thought` rows are what the robot noticed in itself, never
+#: lived ground for the nightly pass (design section 9).
+SUBCONSCIOUS_SOURCES = frozenset({"subconscious"})
+
 REFLECTIVE_SOURCES = frozenset(
     {"loom", "reverie", "replay", "preoccupation", "belief", "contradiction", "reflection"}
-) | INNER_LIFE_SOURCES | PROPOSER_SOURCES
+) | INNER_LIFE_SOURCES | PROPOSER_SOURCES | SUBCONSCIOUS_SOURCES
 
 
 # --------------------------------------------------------------- arithmetic

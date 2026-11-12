@@ -1,0 +1,1114 @@
+"""The subconscious: a small mind that notices. BRIEF 457.
+
+`docs/architecture/subconscious-design.md` sections 4 to 9 are the design of
+record; decisions 173, 174 and 175. One knob, `BRAIN_MIND_SUBCONSCIOUS`,
+default OFF in code.
+
+**A PASS IS STARTED BY A ROW, NEVER BY A TICK** (design section 4). The job
+below runs every `WATCH_S` only to READ the rows written since its cursor --
+the `intentions.arm` shape -- and a read that finds no starting row starts
+nothing and writes nothing. The starting rows: an emitted `sev_event`, a
+confirmed activity change and an attentive-look opening (`social.opening`),
+`person.enter` / `leave` / `reappear`, a turn of his or an overheard one, a
+scrobble, a `view.object` glance arm (a label new to the room), a rhythm
+deviation, a soma beat, an inner-life pass ending, a conversation ending.
+
+Three rules shape the flow, none of them a counter (decision 83):
+
+1. ONE PASS AT A TIME. Rows that arrive during a pass wait; the next pass
+   takes the `TAKE` most salient. The call's own length is the only spacing.
+2. AN UNCHANGED BRIEF KEY STARTS NOTHING (`brief.brief_key`, reused).
+3. ENERGY THINS IT. The salience an event needs rises with rest depth;
+   asleep, or nobody present, no pass.
+
+**PAUSED DURING SPEECH** (decision 174): from his speech onset until the
+robot's reply has finished playing no pass starts, and one in flight closes
+its own socket on a NEW onset sequence number -- the gist's way, through
+`tools/camera.py`'s onset helpers. The gateway cannot abort a Tier B call
+(`gateway._register_ambient` is Tier A only), so this consumer cancels its own
+request task, which closes its connection.
+
+**THE CALL** reuses the retired appraiser's shape (`appraise.py`: one
+`complete_json`, a flat schema, a `validate` that makes an invalid line
+`nothing`) under a new consumer tag; the old jobs stay retired.
+
+**EVERY ROW IS ITS OWN** (design section 9): the ledger row is
+`subconscious.thought` under the retired appraiser's ledger source with
+`origin: subconscious`, the mood episode's source and the curiosity's origin
+are `subconscious`, and `mind.common.REFLECTIVE_SOURCES` holds the name so the
+nightly pass never reads any of it as lived ground.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import logging
+import os
+import re
+import time
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
+from typing import Any
+
+from mind.common import (
+    DEFAULT_TZ,
+    append_ledger,
+    as_float,
+    as_int,
+    epoch,
+    local_date,
+    read_room,
+    read_state,
+    truncate,
+    write_state,
+)
+
+from ..context.blocks import SUBCONSCIOUS_SURFACE_KEY
+from ..gateway import AmbientAborted, AmbientHeld, JsonRequest
+from . import brief as brief_mod
+
+log = logging.getLogger("brain.mind_loop.subconscious")
+
+ENABLED_ENV = "BRAIN_MIND_SUBCONSCIOUS"
+ENABLED_DEFAULT = False
+
+JOB = "mind_subconscious"
+#: How often the rows are READ. Not a pass cadence: a read with no new
+#: starting row makes no call and writes nothing.
+WATCH_S = 2
+WRITER = "brain.mind_loop"
+#: The tag on every row this faculty writes (`REFLECTIVE_SOURCES` holds it).
+SOURCE = "subconscious"
+#: The retired appraiser's ledger source (the CHECK list holds no new one);
+#: the event name and `origin` say whose row it is.
+LEDGER_SOURCE = "appraiser"
+LEDGER_EVENT = "subconscious.thought"
+STATE = "mind.subconscious"
+#: The row reader's own row (cursor, the empty clock), so a pass in flight
+#: and the reader never write one row from two stale copies.
+CURSOR_STATE = "mind.subconscious.cursor"
+PROMPT_FILE = "subconscious.md"
+
+#: THE CALL (brief 457 (2)).
+TIER = "b"
+PRIORITY = 1
+DEADLINE_S = 3.0
+MAX_TOKENS = 60
+TEMPERATURE = 0.3
+FRAME_PX = 640
+ONSET_POLL_S = 0.05
+#: A pass closed by a new onset (the gist's word, `gist.py:280`), and one the
+#: gateway's speech hold refused: both wait for the speech to end, neither is
+#: a failure that needs a new row.
+ABORTED = "aborted_for_voice"
+HELD = "held_for_speech"
+
+KIND_NOTHING = "nothing"
+KIND_FEEL = "feel"
+KIND_NOTICE = "notice"
+KIND_CONNECT = "connect"
+KIND_WONDER = "wonder"
+KIND_MULL = "mull"
+KINDS = (KIND_NOTHING, KIND_FEEL, KIND_NOTICE, KIND_CONNECT, KIND_WONDER, KIND_MULL)
+#: WHO READS EACH KIND (design section 7). A kind with no reader fails
+#: `tests/rules/test_457_the_subconscious_notices.py`.
+READERS: dict[str, str] = {
+    KIND_NOTHING: "the stream (habituation): mind.subconscious.stream",
+    KIND_FEEL: "mood: route_effects.apply_emotion -> state.mind.mood.episodes",
+    KIND_NOTICE: "the stream and the subconscious.thought row (458's attention)",
+    KIND_CONNECT: "the stream and the subconscious.thought row (458's attention)",
+    KIND_WONDER: "curiosity: mind.curiosity.add -> state.curiosity.*",
+    KIND_MULL: "the inner life: inner_life.TRIGGER_SUBCONSCIOUS",
+}
+THOUGHT_WORDS = 14
+#: The episode's intensity (brief 457 (5)).
+FEEL_BASE = 0.2
+FEEL_PER_STRENGTH = 0.04
+
+#: Up to this many waiting events go into one pass.
+TAKE = 5
+#: Part 2, up to twelve lines.
+WANTS_MAX = 12
+#: Part 3's reset: the room empty this long, or the stream past this size.
+EMPTY_RESET_S = 1800.0
+STREAM_TOKENS = 8000
+CARRY_LINES = 6
+#: Part 4: his turns of the last half hour, by turn id.
+HIS_TURNS_S = 1800.0
+HIS_TURNS_MAX = 8
+TURN_CHARS = 160
+EVENT_CHARS = 160
+#: (6): the duplicate guard.
+DUP_WINDOW_S = 600.0
+DUP_MAX_STRENGTH = 3
+DUP_OVERLAP = 0.5
+#: (5): the line in his turn.
+SURFACE_MIN_STRENGTH = 5
+SURFACE_MAX_AGE_S = 600.0
+
+#: The starting events.
+EV_SEV = "sev"
+EV_ACTIVITY = "activity"
+EV_ENTER = "enter"
+EV_LEAVE = "leave"
+EV_REAPPEAR = "reappear"
+EV_LOOK = "look"
+EV_HIS_TURN = "his_turn"
+EV_OVERHEARD = "overheard"
+EV_TRACK = "track"
+EV_LABEL = "label"
+EV_DEVIATION = "deviation"
+EV_SOMA = "soma"
+EV_INNER = "inner_life"
+EV_ENDED = "ended"
+#: A visual start carries one frame (brief 457 (2)); nothing else does.
+VISUAL_EVENTS = frozenset({EV_SEV, EV_LABEL, EV_ENTER, EV_REAPPEAR, EV_ACTIVITY})
+#: Each event's salience, 0 to 1; a sev event carries its own.
+SALIENCE = {
+    EV_HIS_TURN: 0.9, EV_ENTER: 0.8, EV_REAPPEAR: 0.7, EV_ENDED: 0.7, EV_LOOK: 0.7,
+    EV_LEAVE: 0.6, EV_ACTIVITY: 0.6, EV_LABEL: 0.6, EV_DEVIATION: 0.6,
+    EV_OVERHEARD: 0.5, EV_INNER: 0.5, EV_TRACK: 0.4, EV_SOMA: 0.4, EV_SEV: 0.5,
+}
+#: (6): what an overheard-only pass may be, and an unidentified-only one.
+OVERHEARD_KINDS = frozenset({KIND_NOTHING, KIND_FEEL, KIND_WONDER, KIND_MULL})
+STRANGER_KINDS = frozenset({KIND_NOTHING, KIND_FEEL})
+
+LEDGER_SCAN = 500
+HIS_SOURCES = ("voice", "web")
+OVERHEARD_SOURCE = "overheard"
+
+USER_SUFFIX = "\n\nRespond with ONLY the JSON."
+STREAM_FENCE_OPEN = (
+    "YOUR DAY SO FAR -- your own earlier noticing, NOT evidence about the room. "
+    "Do not note any of it again unless it has visibly changed.")
+
+
+def enabled(env: Mapping[str, str] | None = None) -> bool:
+    """`BRAIN_MIND_SUBCONSCIOUS`, the allowlist form; unset is OFF."""
+    raw = (os.environ if env is None else env).get(ENABLED_ENV)
+    if raw is None or not str(raw).strip():
+        return ENABLED_DEFAULT
+    return str(raw).strip().lower() in ("1", "true", "yes", "on")
+
+
+def _emotions() -> tuple[str, ...]:
+    from mind.mood import EMOTION_TAGS
+
+    return tuple(EMOTION_TAGS)
+
+
+def schema() -> dict[str, Any]:
+    """The five fields, flat (appraise.py's `additionalProperties: false`)."""
+    return {
+        "type": "object",
+        "additionalProperties": False,
+        "required": ["thought", "kind", "strength", "touches", "feeling"],
+        "properties": {
+            "thought": {"type": "string"},
+            "kind": {"type": "string", "enum": list(KINDS)},
+            "strength": {"type": "integer", "minimum": 0, "maximum": 10},
+            "touches": {"type": "string"},
+            "feeling": {"type": "string", "enum": ["", *_emotions()]},
+        },
+    }
+
+
+# ------------------------------------------------------------- the events
+
+
+@dataclass(frozen=True)
+class Event:
+    """One starting row: where it is, what it is, in its own words."""
+
+    kind: str
+    table: str
+    row_id: int
+    text: str
+    salience: float
+    at: float
+    labels: tuple[str, ...] = ()
+    who: str = ""
+
+    @property
+    def ref(self) -> str:
+        return f"{'t' if self.table == 'turns' else 'e'}{self.row_id}"
+
+    def cite(self) -> dict[str, Any]:
+        return {"table": self.table, "id": self.row_id, "kind": self.kind}
+
+
+def _payload(row: Mapping[str, Any]) -> dict[str, Any] | None:
+    body = row.get("json")
+    if isinstance(body, str):
+        import json
+
+        try:
+            body = json.loads(body)
+        except ValueError:
+            return None
+    return body if isinstance(body, dict) else None
+
+
+def _who_of(body: Mapping[str, Any]) -> str:
+    identity = str(body.get("identity") or "").strip()
+    if identity and identity.lower() != "none":
+        return identity
+    key = str(body.get("key") or "")
+    if key.startswith("id:") and key[3:]:
+        return key[3:]
+    return "someone unfamiliar"
+
+
+def classify_ledger(row: Mapping[str, Any], *, now: float) -> Event | None:
+    """A ledger row as a starting event, or None. PURE."""
+    body = _payload(row)
+    row_id = row.get("id")
+    if body is None or not isinstance(row_id, int):
+        return None
+    source = str(row.get("source") or "")
+    event = str(body.get("event") or "")
+    at = epoch(row.get("ts")) or now
+
+    def ev(kind: str, text: str, *, salience: float | None = None,
+           labels: tuple[str, ...] = (), who: str = "") -> Event:
+        return Event(kind, "ledger", row_id, truncate(text, EVENT_CHARS),
+                     SALIENCE[kind] if salience is None else salience, at, labels, who)
+
+    if source == "perception":
+        if event == "sev_event":
+            if body.get("emitted") is not True or not str(body.get("text") or "").strip():
+                return None
+            actor = body.get("actor") if isinstance(body.get("actor"), dict) else {}
+            return ev(EV_SEV, str(body.get("text")),
+                      salience=max(0.0, min(1.0, as_float(body.get("salience"), 0.5))),
+                      who=str(actor.get("name") or ""))
+        if event in ("person.enter", "person.reappear", "person.leave"):
+            who = _who_of(body)
+            kind = {"person.enter": EV_ENTER, "person.reappear": EV_REAPPEAR,
+                    "person.leave": EV_LEAVE}[event]
+            verb = {EV_ENTER: "came in", EV_REAPPEAR: "came back", EV_LEAVE: "left"}[kind]
+            return ev(kind, f"{who} {verb}", who=who)
+        return None
+    if source == "social" and event == "social.opening":
+        kind = str(body.get("kind") or "")
+        who = str(body.get("who") or "")
+        if kind == "attentive_episode":
+            return ev(EV_LOOK, f"{who or 'someone'} is looking at you", who=who)
+        if kind == "activity_change":
+            return ev(EV_ACTIVITY, "what he is doing changed", who=who)
+        return None
+    if source == "integration" and event == "scrobble":
+        title = str(body.get("title") or "").strip()
+        artist = str(body.get("artist") or "").strip()
+        if not title:
+            return None
+        return ev(EV_TRACK, f"a track started: {title}" + (f" by {artist}" if artist else ""))
+    if source == "memory" and event == "note_curiosity" and body.get("kind") == "view.object":
+        label = str(body.get("key") or "").rsplit("view.object.", 1)[-1].replace("-", " ")
+        if not label.strip():
+            return None
+        return ev(EV_LABEL, f"something new to the room: {label}", labels=(label,))
+    if source == "rhythm" and event == "deviation":
+        return ev(EV_DEVIATION, f"expected and not happening: {body.get('kind') or 'a habit'}")
+    if source == "soma" and event == "beat":
+        text = str(body.get("text") or body.get("kind") or "").strip()
+        return ev(EV_SOMA, f"in its body: {text}") if text else None
+    if source == "route":
+        if event == "mind.inner_life" and body.get("trigger") != SOURCE:
+            gist = str(body.get("gist") or "").strip()
+            return ev(EV_INNER, "the inner life finished a thought"
+                      + (f": {gist}" if gist else ""))
+        if event == "mind.inner_life.armed" and body.get("trigger") == "conversation_ended":
+            return ev(EV_ENDED, "the conversation ended")
+    return None
+
+
+def classify_turn(row: Mapping[str, Any], *, now: float) -> Event | None:
+    """A `turns` row as a starting event: his, or overheard. Never the robot's."""
+    row_id = row.get("id")
+    if row.get("role") != "user" or not isinstance(row_id, int):
+        return None
+    text = str(row.get("text") or "").strip()
+    if not text:
+        return None
+    at = epoch(row.get("ts")) or now
+    source = str(row.get("source") or "")
+    if source in HIS_SOURCES:
+        return Event(EV_HIS_TURN, "turns", row_id, truncate(f'he said: "{text}"', EVENT_CHARS),
+                     SALIENCE[EV_HIS_TURN], at)
+    if source == OVERHEARD_SOURCE:
+        return Event(EV_OVERHEARD, "turns", row_id,
+                     truncate(f'overheard, not said to you: "{text}"', EVENT_CHARS),
+                     SALIENCE[EV_OVERHEARD], at)
+    return None
+
+
+def salience_needed(rest_depth: float) -> float:
+    """Energy thins it: the salience an event needs is the rest depth."""
+    return max(0.0, min(1.0, float(rest_depth)))
+
+
+# -------------------------------------------------------------- the output
+
+
+@dataclass
+class Thought:
+    thought: str
+    kind: str
+    strength: int
+    touches: str = ""
+    feeling: str = ""
+    valid: bool = True
+    filed: str = ""
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"thought": self.thought, "kind": self.kind, "strength": self.strength,
+                "touches": self.touches, "feeling": self.feeling}
+
+
+def nothing(why: str) -> Thought:
+    return Thought("", KIND_NOTHING, 0, valid=False, filed=why)
+
+
+def validate(obj: Any, *, touchable: Sequence[str] = ()) -> Thought:
+    """The five fields, or `nothing` (brief 457 (4)). Never raises.
+
+    A `touches` outside what the pass was shown is dropped to empty rather
+    than invalidating the thought: the model pointing at a thing it cannot
+    name is a weaker thought, not a broken one.
+    """
+    if not isinstance(obj, dict):
+        return nothing("not an object")
+    if any(k not in obj for k in ("thought", "kind", "strength", "touches", "feeling")):
+        return nothing("missing field")
+    kind = obj.get("kind")
+    if kind not in KINDS:
+        return nothing("kind")
+    strength = obj.get("strength")
+    if isinstance(strength, bool) or not isinstance(strength, (int, float)) \
+            or not 0 <= strength <= 10 or int(strength) != strength:
+        return nothing("strength")
+    feeling = obj.get("feeling")
+    if not isinstance(feeling, str) or (feeling and feeling not in _emotions()):
+        return nothing("feeling")
+    text = obj.get("thought")
+    if not isinstance(text, str):
+        return nothing("thought")
+    words = text.split()
+    text = " ".join(words[:THOUGHT_WORDS])
+    if not text and kind != KIND_NOTHING:
+        return nothing("empty thought")
+    touches = obj.get("touches")
+    touches = touches.strip() if isinstance(touches, str) else ""
+    allowed = {t.lower() for t in touchable if t}
+    if touches and touches.lower() not in allowed:
+        touches = ""
+    return Thought(text, str(kind), int(strength), touches, feeling)
+
+
+def overlaps(a: str, b: str) -> bool:
+    """443's overlap function: content words shared by MORE than half."""
+    from mind.curiosity import containment, keywords
+
+    return containment(keywords(a), keywords(b)) > DUP_OVERLAP
+
+
+def filed_by_noise(t: Thought, events: Sequence[Event], stream: Sequence[Mapping[str, Any]],
+                   *, now: float, only_strangers: bool) -> Thought:
+    """Brief 457 (6), in order: the duplicate guard, overheard, strangers."""
+    if t.kind == KIND_NOTHING:
+        return t
+    if t.strength <= DUP_MAX_STRENGTH:
+        for entry in stream:
+            if now - as_float(entry.get("at")) > DUP_WINDOW_S:
+                continue
+            if entry.get("kind") != KIND_NOTHING and overlaps(t.thought,
+                                                              str(entry.get("thought") or "")):
+                return _filed(t, "duplicate")
+    if events and all(e.kind == EV_OVERHEARD for e in events) and t.kind not in OVERHEARD_KINDS:
+        return _filed(t, "overheard")
+    if only_strangers and t.kind not in STRANGER_KINDS:
+        return _filed(t, "stranger")
+    return t
+
+
+def _filed(t: Thought, why: str) -> Thought:
+    return Thought(t.thought, KIND_NOTHING, t.strength, t.touches, t.feeling,
+                   valid=t.valid, filed=why)
+
+
+# ------------------------------------------------------------- the prompt
+
+
+def load_prompt(root: str = "prompts") -> str:
+    import pathlib
+
+    return (pathlib.Path(root).expanduser() / PROMPT_FILE).read_text(encoding="utf-8")
+
+
+def build_wants(store: Any, now: float) -> list[dict[str, str]]:
+    """Part 2: up to twelve numbered wants, each with an id. Never raises."""
+    out: list[dict[str, str]] = []
+
+    def add(prefix: str, line: str, ref: str) -> None:
+        if len(out) < WANTS_MAX and line.strip():
+            out.append({"id": f"{prefix}{sum(1 for o in out if o['id'][0] == prefix) + 1}",
+                        "line": truncate(line, 140), "ref": ref})
+
+    try:
+        from mind.curiosity import effective_salience, open_rows
+
+        rows = sorted(open_rows(store), key=lambda kr: -effective_salience(kr[1], now))
+        for key, row in rows[:5]:
+            add("q", f"a question you are holding: {row.get('question') or key}", key)
+    except Exception:  # noqa: BLE001 - every want is best-effort
+        log.debug("subconscious: curiosities unreadable", exc_info=True)
+    try:
+        from mind import goals
+
+        for g in goals.active_goals(goals.load(store))[:3]:
+            step = str(g.get("next_step") or "").strip()
+            add("g", f"a goal: {g.get('title') or g.get('id')}"
+                + (f" (next: {step})" if step else ""), str(g.get("id") or ""))
+    except Exception:  # noqa: BLE001
+        log.debug("subconscious: goals unreadable", exc_info=True)
+    try:
+        from mind import intentions
+
+        for row in (intentions.load(store).get("intentions") or [])[:6]:
+            if isinstance(row, dict) and row.get("status") == "open":
+                on = (row.get("trigger") or {}).get("on") or "the moment comes"
+                add("i", f"you meant to {row.get('do')} when {on}", str(row.get("id") or ""))
+    except Exception:  # noqa: BLE001
+        log.debug("subconscious: intentions unreadable", exc_info=True)
+    try:
+        from mind import topics
+
+        work = topics.next_to_work(store, now)
+        if work:
+            add("t", f"the topic you are working on: {work.get('question') or work.get('key')}",
+                str(work.get("key") or ""))
+    except Exception:  # noqa: BLE001
+        log.debug("subconscious: topics unreadable", exc_info=True)
+    return out
+
+
+def render_wants(wants: Sequence[Mapping[str, str]]) -> str:
+    lines = ['WHAT YOU WANT RIGHT NOW (name an id in "touches" if this touches one):']
+    if not wants:
+        lines.append("(nothing in particular)")
+    for i, w in enumerate(wants, 1):
+        lines.append(f"{i}. [{w['id']}] {w['line']}")
+    return "\n".join(lines)
+
+
+def render_stream(carry: Sequence[str], stream: Sequence[Mapping[str, Any]]) -> str:
+    lines = [STREAM_FENCE_OPEN, "<<<"]
+    for line in carry:
+        lines.append(f"earlier today: {line}")
+    for entry in stream:
+        lines.append(f"- changed: {entry.get('changed') or ''}")
+        lines.append(f"  thought: {entry.get('thought') or '(nothing)'} "
+                     f"({entry.get('kind')}, {entry.get('strength')})")
+    if not carry and not stream:
+        lines.append("(nothing yet)")
+    lines.append(">>>")
+    return "\n".join(lines)
+
+
+def stream_tokens(stream: Sequence[Mapping[str, Any]]) -> int:
+    chars = sum(len(str(e.get("changed") or "")) + len(str(e.get("thought") or "")) + 40
+                for e in stream)
+    return chars // 4
+
+
+def carry_over(stream: Sequence[Mapping[str, Any]], carry: Sequence[str] = ()) -> list[str]:
+    """At most six lines, built in code from the highest-strength thoughts."""
+    kept = [e for e in stream if e.get("kind") != KIND_NOTHING and e.get("thought")]
+    kept.sort(key=lambda e: (-as_int(e.get("strength")), -as_float(e.get("at"))))
+    lines = [str(e["thought"]) for e in kept[:CARRY_LINES]]
+    for line in carry:
+        if len(lines) >= CARRY_LINES:
+            break
+        if line not in lines:
+            lines.append(line)
+    return lines[:CARRY_LINES]
+
+
+def his_turns(store: Any, now: float, *, session: str) -> list[str]:
+    """His and overheard turns of the last half hour, by turn id. Never the
+    robot's (the echo cut)."""
+    try:
+        rows = store.query("turns", where={"session_id": session, "role": "user",
+                                           "source": [*HIS_SOURCES, OVERHEARD_SOURCE]},
+                           order="id desc", limit=HIS_TURNS_MAX)
+    except Exception:  # noqa: BLE001
+        log.debug("subconscious: turns unreadable", exc_info=True)
+        return []
+    out = []
+    for row in reversed(rows or []):
+        at = epoch(row.get("ts"))
+        if at is None or now - at > HIS_TURNS_S:
+            continue
+        mark = " (overheard)" if row.get("source") == OVERHEARD_SOURCE else ""
+        out.append(f'- [t{row.get("id")}]{mark} "{truncate(row.get("text"), TURN_CHARS)}"')
+    return out
+
+
+def render_fresh(events: Sequence[Event], *, room: str, turns: Sequence[str],
+                 standing: Sequence[str]) -> str:
+    lines = ["WHAT JUST CHANGED:"]
+    lines += [f"- [{e.ref}] {e.text}" for e in events]
+    lines += ["", room.strip() or "(the room is not being read)"]
+    if turns:
+        lines += ["", "WHAT WAS SAID IN THE LAST HALF HOUR (by turn id):", *turns]
+    if standing:
+        lines += ["", *standing]
+    return "\n".join(lines)
+
+
+_REF = re.compile(r"\[[et]\d+\]")
+
+
+def scene_key(fresh: str) -> str:
+    """The unchanged-brief key: `brief.brief_key`'s normalisation (relative
+    ages and the clock stripped) over the fresh part, with the starting rows'
+    own ids stripped too -- the same thing seen again under a new row id is
+    not a change."""
+    return brief_mod.brief_key(_REF.sub("", fresh or ""))
+
+
+# ------------------------------------------------------------ the faculty
+
+
+@dataclass
+class Health:
+    last_pass_ts: float | None = None
+    last_error: str | None = None
+    counters: dict[str, int] = field(default_factory=lambda: {
+        "passes": 0, "aborted": 0, "failed": 0, "deduped": 0, "paused": 0})
+
+
+def _onset() -> tuple[bool, int | None]:
+    from ..tools.camera import onset_state
+
+    busy, seq, _detail = onset_state()
+    return busy, seq
+
+
+def _robot_speaking() -> bool:
+    try:
+        from ..speaking_state import writer
+
+        return bool(writer().describe().get("busy"))
+    except Exception:  # noqa: BLE001 - an unknown is not speaking
+        return False
+
+
+class Subconscious:
+    """The faculty. One pass at a time; rows that arrive during a pass wait."""
+
+    def __init__(self, mind: Any, *, onset: Callable[[], tuple[bool, int | None]] | None = None,
+                 speaking: Callable[[], bool] | None = None,
+                 frame: Callable[[], Any] | None = None,
+                 room_text: Callable[[float], str] | None = None) -> None:
+        self.mind = mind
+        self.store = mind.store
+        self.onset = onset or _onset
+        self.speaking = speaking or _robot_speaking
+        self._frame = frame
+        self._room_text = room_text
+        self.waiting: list[Event] = []
+        self._task: asyncio.Task[Any] | None = None
+        self._need_row = False
+        self.health_state = Health()
+        self._prompt: str | None = None
+
+    # -- seams -----------------------------------------------------------
+
+    def now(self) -> float:
+        return float(self.mind.now())
+
+    @property
+    def prompt(self) -> str:
+        if self._prompt is None:
+            root = getattr(getattr(self.mind, "config", None), "prompts_root", "prompts")
+            self._prompt = load_prompt(root)
+        return self._prompt
+
+    def _tz(self) -> str:
+        return str(getattr(getattr(self.mind, "config", None), "tz", DEFAULT_TZ) or DEFAULT_TZ)
+
+    def _session(self) -> str:
+        return str(getattr(getattr(self.mind, "config", None), "session_id", "reachy"))
+
+    def _state(self) -> dict[str, Any]:
+        return dict(read_state(self.store, STATE) or {})
+
+    def _save(self, state: Mapping[str, Any]) -> None:
+        write_state(self.store, STATE, state, writer=WRITER)
+
+    def present(self, now: float) -> tuple[list[str], int]:
+        return brief_mod.present_roster(read_room(self.store), now)
+
+    def asleep(self) -> bool:
+        door = getattr(self.mind, "asleep", None)
+        try:
+            return bool(door()) if callable(door) else False
+        except Exception:  # noqa: BLE001
+            return False
+
+    def rest_depth(self) -> float:
+        depth = getattr(self.mind, "rest_depth", None)
+        try:
+            return float(depth()) if callable(depth) else 0.0
+        except Exception:  # noqa: BLE001
+            return 0.0
+
+    def in_speech(self) -> bool:
+        """His onset to the end of the robot's reply playing (decision 174)."""
+        try:
+            busy, _seq = self.onset()
+        except Exception:  # noqa: BLE001
+            busy = False
+        return bool(busy) or bool(self.speaking())
+
+    # -- the rows --------------------------------------------------------
+
+    def read_rows(self, now: float) -> list[Event]:
+        """The starting rows since the cursor, oldest first. A cursor that has
+        never been written ADOPTS the newest ids and starts nothing, so a
+        first start does not think about the whole ledger."""
+        state = dict(read_state(self.store, CURSOR_STATE) or {})
+        cursor = dict(state.get("cursor") or {})
+        try:
+            if "ledger" not in cursor:
+                newest = self.store.query("ledger", order="id desc", limit=1)
+                turns = self.store.query("turns", order="id desc", limit=1)
+                cursor = {"ledger": as_int((newest or [{}])[0].get("id")),
+                          "turns": as_int((turns or [{}])[0].get("id"))}
+                state["cursor"] = cursor
+                write_state(self.store, CURSOR_STATE, state, writer=WRITER)
+                return []
+            ledger = self.store.query("ledger", where={"id": {">": as_int(cursor["ledger"])}},
+                                      order="id asc", limit=LEDGER_SCAN)
+            turns = self.store.query("turns", where={"id": {">": as_int(cursor.get("turns"))}},
+                                     order="id asc", limit=LEDGER_SCAN)
+        except Exception:  # noqa: BLE001 - a missed read is the next one's
+            log.warning("subconscious: the rows could not be read", exc_info=True)
+            return []
+        events: list[Event] = []
+        for row in ledger or ():
+            got = classify_ledger(row, now=now)
+            if got is not None:
+                events.append(got)
+        session = self._session()
+        for row in turns or ():
+            if row.get("session_id") != session:
+                continue
+            got = classify_turn(row, now=now)
+            if got is not None:
+                events.append(got)
+        if ledger or turns:
+            if ledger:
+                cursor["ledger"] = as_int(ledger[-1].get("id"))
+            if turns:
+                cursor["turns"] = as_int(turns[-1].get("id"))
+            state["cursor"] = cursor
+            write_state(self.store, CURSOR_STATE, state, writer=WRITER)
+        return events
+
+    def offer(self, events: Sequence[Event], now: float) -> int:
+        """Events into the wait. Nobody present: dropped, and the empty clock
+        runs. Returns how many now wait."""
+        names, unknowns = self.present(now)
+        state = dict(read_state(self.store, CURSOR_STATE) or {})
+        if not names and not unknowns:
+            if state.get("empty_since") is None:
+                state["empty_since"] = now
+                write_state(self.store, CURSOR_STATE, state, writer=WRITER)
+            self.waiting.clear()
+            return 0
+        since = state.get("empty_since")
+        if since is not None:
+            #: The reset itself is the pass's (it owns the stream row).
+            if now - as_float(since) >= EMPTY_RESET_S:
+                state["reset_due"] = True
+            state["empty_since"] = None
+            write_state(self.store, CURSOR_STATE, state, writer=WRITER)
+        need = salience_needed(self.rest_depth())
+        have = {(e.table, e.row_id) for e in self.waiting}
+        added = 0
+        for e in events:
+            if e.salience < need or (e.table, e.row_id) in have:
+                continue
+            self.waiting.append(e)
+            have.add((e.table, e.row_id))
+            added += 1
+        if added:
+            self._need_row = False
+        return len(self.waiting)
+
+    def reset_stream(self, state: dict[str, Any], now: float) -> None:
+        """Part 3 reset; part 2 is rewritten here and only here."""
+        state["carry"] = carry_over(list(state.get("stream") or []),
+                                    list(state.get("carry") or []))
+        state["stream"] = []
+        state["wants"] = build_wants(self.store, now)
+        state["stream_started"] = now
+
+    # -- the flow --------------------------------------------------------
+
+    @property
+    def in_flight(self) -> bool:
+        return self._task is not None and not self._task.done()
+
+    def can_start(self, now: float, *, chained: bool = False) -> bool:
+        """`chained` is the running pass asking for its successor, so its own
+        task does not count as one in flight."""
+        if (self.in_flight and not chained) or not self.waiting or self._need_row:
+            return False
+        if self.asleep():
+            self.waiting.clear()
+            return False
+        names, unknowns = self.present(now)
+        if not names and not unknowns:
+            self.waiting.clear()
+            return False
+        if self.in_speech():
+            self.health_state.counters["paused"] += 1
+            return False
+        return True
+
+    def maybe_start(self, now: float) -> bool:
+        """Start the pass task if the wait holds a row and nothing forbids it."""
+        if not self.can_start(now):
+            return False
+        #: TAKEN NOW, before the task runs, so a row read while the pass is in
+        #: flight waits for the next pass and never joins this one.
+        self._task = asyncio.ensure_future(self._chain(self.take()))
+        return True
+
+    async def _chain(self, events: list[Event]) -> None:
+        """One pass, then the next while rows wait (each started by its rows)."""
+        while True:
+            await self.pass_once(self.now(), events)
+            if not self.can_start(self.now(), chained=True):
+                return
+            events = self.take()
+
+    async def run(self) -> dict[str, Any]:
+        """The job: read the rows, offer them, start a pass if one may."""
+        now = self.now()
+        events = self.read_rows(now)
+        waiting = self.offer(events, now) if events else len(self.waiting)
+        started = self.maybe_start(now)
+        return {"events": len(events), "waiting": waiting, "started": started}
+
+    def take(self) -> list[Event]:
+        """The `TAKE` most salient waiting events, out of the wait."""
+        ranked = sorted(self.waiting, key=lambda e: (-e.salience, e.row_id))
+        taken = ranked[:TAKE]
+        keys = {(e.table, e.row_id) for e in taken}
+        self.waiting = [e for e in self.waiting if (e.table, e.row_id) not in keys]
+        return sorted(taken, key=lambda e: e.at)
+
+    # -- one pass --------------------------------------------------------
+
+    def _room(self, now: float) -> str:
+        if self._room_text is not None:
+            return self._room_text(now)
+        try:
+            from ..context.assembly import LiveBlockSource
+
+            return LiveBlockSource(self.store).room(now)
+        except Exception:  # noqa: BLE001
+            log.debug("subconscious: room unreadable", exc_info=True)
+            return ""
+
+    def _standing(self, now: float) -> list[str]:
+        """Expected-but-not, mood and the strongest need: brief.py's emitters."""
+        try:
+            inp = brief_mod.read_inputs(self.store, now, tz=self._tz())
+        except Exception:  # noqa: BLE001
+            return []
+        out: list[str] = []
+        for emit in (brief_mod._expected_block, brief_mod._me_line, brief_mod._wanting_line):
+            try:
+                out.extend(emit(inp))
+            except Exception:  # noqa: BLE001
+                continue
+        return out
+
+    def _touchable(self, wants: Sequence[Mapping[str, str]], events: Sequence[Event],
+                   names: Sequence[str]) -> list[str]:
+        out = [w["id"] for w in wants] + list(names)
+        for e in events:
+            out += list(e.labels)
+            if e.who:
+                out.append(e.who)
+        room = read_room(self.store) or {}
+        for obj in room.get("objects") or ():
+            if isinstance(obj, dict) and obj.get("label"):
+                out.append(str(obj["label"]))
+        return out
+
+    async def _frame_url(self) -> str | None:
+        if self._frame is not None:
+            got = self._frame()
+            return await got if asyncio.iscoroutine(got) else got
+        cfg = getattr(self.mind, "camera_config", None)
+        if cfg is None:
+            return None
+        from ..tools.camera import data_url, downscale, fetch_frame
+
+        raw = await fetch_frame(cfg, transport=getattr(self.mind, "camera_transport", None))
+        jpeg, _dims = await asyncio.to_thread(downscale, raw, max_px=FRAME_PX,
+                                              quality=cfg.camera_jpeg_quality)
+        return data_url(jpeg)
+
+    def messages(self, state: Mapping[str, Any], events: Sequence[Event], *, fresh: str,
+                 frame: str | None) -> list[dict[str, Any]]:
+        """Four parts, cache order: who it is (system), wants, stream, fresh."""
+        user = "\n\n".join([render_wants(list(state.get("wants") or [])),
+                            render_stream(list(state.get("carry") or []),
+                                          list(state.get("stream") or [])),
+                            fresh]) + USER_SUFFIX
+        content: Any = user
+        if frame:
+            content = [{"type": "text", "text": user},
+                       {"type": "image_url", "image_url": {"url": frame}}]
+        return [{"role": "system", "content": self.prompt}, {"role": "user", "content": content}]
+
+    async def _call(self, messages: list[dict[str, Any]], *, budget_s: float
+                    ) -> tuple[Any, str | None]:
+        """`(reply, error)`. The call is its own task so a new onset can close
+        its socket; `error` is `aborted_for_voice`, `deadline` or the
+        transport's own words."""
+        gateway = getattr(self.mind, "gateway", None)
+        if gateway is None:
+            return None, "no gateway"
+        try:
+            _busy, seq0 = self.onset()
+        except Exception:  # noqa: BLE001
+            seq0 = None
+        req = JsonRequest(tier=TIER, priority=PRIORITY, deadline_s=max(0.1, budget_s),
+                          messages=messages, schema=schema(), schema_name="subconscious",
+                          max_tokens=MAX_TOKENS, temperature=TEMPERATURE,
+                          tags={"consumer": SOURCE})
+        call = asyncio.ensure_future(gateway.complete_json(req))
+        watch = asyncio.ensure_future(self._watch_onset(seq0))
+        try:
+            done, _pending = await asyncio.wait({call, watch}, timeout=max(0.1, budget_s),
+                                                return_when=asyncio.FIRST_COMPLETED)
+        finally:
+            watch.cancel()
+        if call in done:
+            try:
+                return call.result(), None
+            except (AmbientHeld, AmbientAborted):
+                #: The gateway's own speech hold: the robot is talking. Not a
+                #: failure -- the events wait for the speech to end.
+                return None, HELD
+            except Exception as exc:  # noqa: BLE001 - a failed call writes no thought
+                return None, f"{type(exc).__name__}: {exc}"
+        call.cancel()
+        with contextlib.suppress(asyncio.CancelledError, Exception):
+            await call
+        return None, (ABORTED if watch in done else "deadline")
+
+    async def _watch_onset(self, seq0: int | None) -> None:
+        from ..tools.camera import is_new_onset
+
+        while True:
+            await asyncio.sleep(ONSET_POLL_S)
+            try:
+                busy, seq = self.onset()
+            except Exception:  # noqa: BLE001
+                continue
+            if is_new_onset(bool(busy), seq, seq0):
+                return
+
+    async def pass_once(self, now: float, events: list[Event] | None = None
+                        ) -> dict[str, Any]:
+        """One pass over the most salient waiting events. Never raises."""
+        if events is None:
+            events = self.take()
+        if not events:
+            return {"ok": False, "why": "nothing waiting"}
+        state = self._state()
+        cursor = dict(read_state(self.store, CURSOR_STATE) or {})
+        if cursor.pop("reset_due", False):
+            self.reset_stream(state, now)
+            write_state(self.store, CURSOR_STATE, cursor, writer=WRITER)
+        elif not state.get("stream_started"):
+            self.reset_stream(state, now)
+        elif stream_tokens(list(state.get("stream") or [])) > STREAM_TOKENS:
+            self.reset_stream(state, now)
+        names, unknowns = self.present(now)
+        fresh = render_fresh(events, room=self._room(now),
+                             turns=his_turns(self.store, now, session=self._session()),
+                             standing=self._standing(now))
+        key = scene_key(fresh)
+        if key == state.get("last_key"):
+            self.health_state.counters["deduped"] += 1
+            self._save(state)
+            return {"ok": False, "why": "unchanged key"}
+        started = time.monotonic()
+        frame = None
+        if any(e.kind in VISUAL_EVENTS for e in events):
+            try:
+                frame = await asyncio.wait_for(self._frame_url(), timeout=DEADLINE_S)
+            except Exception as exc:  # noqa: BLE001 - no frame is a text pass
+                log.info("subconscious: no frame (%s)", type(exc).__name__)
+        budget = DEADLINE_S - (time.monotonic() - started)
+        reply, error = await self._call(self.messages(state, events, fresh=fresh, frame=frame),
+                                        budget_s=budget)
+        if error is not None:
+            #: A failed or aborted pass writes no thought; its events return.
+            self.waiting = list(events) + self.waiting
+            self.health_state.last_error = error
+            if error in (ABORTED, HELD):
+                self.health_state.counters["aborted"] += 1
+            else:
+                self.health_state.counters["failed"] += 1
+                self._need_row = True
+            self._save(state)
+            return {"ok": False, "why": error}
+        latency_ms = int((time.monotonic() - started) * 1000)
+        thought = validate(reply, touchable=self._touchable(
+            list(state.get("wants") or []), events, names))
+        thought = filed_by_noise(thought, events, list(state.get("stream") or []), now=now,
+                                 only_strangers=not names and unknowns > 0)
+        out = self.apply(state, thought, events, now=now, frame=bool(frame),
+                         latency_ms=latency_ms)
+        state["last_key"] = key
+        self._save(state)
+        self.health_state.last_pass_ts = now
+        self.health_state.counters["passes"] += 1
+        return {"ok": True, **out}
+
+    # -- the effects -----------------------------------------------------
+
+    def apply(self, state: dict[str, Any], t: Thought, events: Sequence[Event], *,
+              now: float, frame: bool, latency_ms: int | None = None) -> dict[str, Any]:
+        """Brief 457 (5): the stream, one ledger row, and the kind's effect."""
+        from . import route_effects
+
+        effect: dict[str, Any] = {}
+        if t.feeling:
+            intensity = FEEL_BASE + FEEL_PER_STRENGTH * t.strength
+            effect["feel"] = route_effects.apply_emotion(
+                self.store, t.feeling, intensity, now=now, nuance=t.thought,
+                source=SOURCE, tz=self._tz(), refresh=True)
+        if t.kind == KIND_WONDER:
+            from mind import curiosity
+
+            labels = sorted({label for e in events for label in e.labels})
+            got = curiosity.add(self.store, t.thought, now=now, about=t.touches,
+                                ephemeral=True, origin=SOURCE,
+                                triggers={"verbs": [], "classes": labels},
+                                cites=[e.cite() for e in events])
+            effect["wonder"] = {"action": got.get("action"), "key": got.get("key")}
+        row = {
+            "event": LEDGER_EVENT,
+            "origin": SOURCE,
+            "at": now,
+            **t.as_dict(),
+            "filed": t.filed or None,
+            #: Ids only: no text of his rides this row.
+            "cites": [e.cite() for e in events],
+            "turn_ids": [e.row_id for e in events if e.table == "turns"],
+            "frame": bool(frame),
+            "latency_ms": latency_ms,
+            "effect": effect,
+        }
+        ledger_id = append_ledger(self.store, LEDGER_SOURCE, row, writer=WRITER)
+        entry = {"at": now, "changed": truncate("; ".join(e.text for e in events), 200),
+                 **t.as_dict(), "ledger_id": ledger_id}
+        state["stream"] = [*list(state.get("stream") or []), entry]
+        today = dict(state.get("today") or {})
+        day = local_date(now, self._tz())
+        if today.get("day") != day:
+            today = {"day": day, "counts": {}}
+        counts = dict(today.get("counts") or {})
+        counts[t.kind] = as_int(counts.get(t.kind)) + 1
+        today["counts"] = counts
+        state["today"] = today
+        state["last_pass_ts"] = now
+        if t.kind != KIND_NOTHING and t.strength >= SURFACE_MIN_STRENGTH:
+            write_state(self.store, SUBCONSCIOUS_SURFACE_KEY,
+                        {"text": t.thought, "at": now, "strength": t.strength,
+                         "kind": t.kind, "ledger_id": ledger_id}, writer=WRITER)
+        return {"kind": t.kind, "strength": t.strength, "ledger_id": ledger_id,
+                "effect": effect}
+
+    # -- health ----------------------------------------------------------
+
+    def health(self) -> dict[str, Any]:
+        state = self._state()
+        today = state.get("today") or {}
+        same_day = today.get("day") == local_date(self.now(), self._tz())
+        return {
+            "enabled": True,
+            "last_pass_ts": self.health_state.last_pass_ts or state.get("last_pass_ts"),
+            "last_error": self.health_state.last_error,
+            "today": dict(today.get("counts") or {}) if same_day else {},
+            "waiting": len(self.waiting),
+        }
+
+
+#: `/health.subconscious`'s keys, held equal by the tests.
+HEALTH_KEYS = frozenset({"enabled", "last_pass_ts", "last_error", "today", "waiting"})
+
+
+def health(mind: Any) -> dict[str, Any]:
+    """`/health.subconscious`: the running faculty's, or the off block."""
+    faculty = getattr(mind, "subconscious", None) if mind is not None else None
+    if faculty is None:
+        return {"enabled": False, "last_pass_ts": None, "last_error": None,
+                "today": {}, "waiting": 0}
+    try:
+        return faculty.health()
+    except Exception as exc:  # noqa: BLE001 - the surface must not take /health down
+        return {"enabled": True, "last_pass_ts": None,
+                "last_error": f"health: {type(exc).__name__}", "today": {}, "waiting": 0}
+
+
+def stream_view(store: Any, *, limit: int = 40) -> list[dict[str, Any]]:
+    """The console's stream: the newest entries, oldest first. Never raises."""
+    try:
+        stream = list((read_state(store, STATE) or {}).get("stream") or [])
+    except Exception:  # noqa: BLE001
+        return []
+    out = []
+    for entry in stream[-max(1, int(limit)):]:
+        at = as_float(entry.get("at"))
+        out.append({"at": at, "kind": entry.get("kind"), "strength": entry.get("strength"),
+                    "touches": entry.get("touches"), "thought": entry.get("thought"),
+                    "changed": entry.get("changed")})
+    return out
+
+
+def register_jobs(scheduler: Any, mind: Any) -> list[str]:
+    """The faculty's one job, or nothing when the knob is off."""
+    from ..scheduler.jobs import JobSpec
+
+    if not getattr(mind.config, "subconscious", False):
+        return []
+    faculty = Subconscious(mind)
+    mind.subconscious = faculty
+    spec = JobSpec(name=JOB, every_s=WATCH_S, handler=JOB, misfire="skip",
+                   wall_cap_s=30, quiet=True)
+    scheduler.add_job(spec, faculty.run)
+    log.info("subconscious: registered, reading rows every %ds", WATCH_S)
+    return [JOB]
+
+
+__all__ = [
+    "ENABLED_ENV", "HEALTH_KEYS", "JOB", "KINDS", "LEDGER_EVENT", "LEDGER_SOURCE",
+    "READERS", "SOURCE", "STATE", "Event", "Subconscious", "Thought",
+    "classify_ledger", "classify_turn", "filed_by_noise", "health", "register_jobs",
+    "stream_view", "validate",
+]

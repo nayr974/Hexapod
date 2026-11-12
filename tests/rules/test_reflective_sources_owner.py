@@ -57,6 +57,8 @@ MEMBERS = {
     #: wrote them. `reflection` is already above -- the proposer emits it for
     #: a share-thought NOTE.
     "inner_voice", "reflect", "remember", "goal",
+    #: and brief 457's subconscious: what it noticed in itself, never lived.
+    "subconscious",
 }
 
 
@@ -119,17 +121,19 @@ def test_THE_MEMBERS_ARE_THE_ARCHITECTURES_WORDS():
         INNER_LIFE_SOURCES,
         PROPOSER_SOURCES,
         REFLECTIVE_SOURCES,
+        SUBCONSCIOUS_SOURCES,
     )
 
     assert REFLECTIVE_SOURCES == MEMBERS
     assert INNER_LIFE_SOURCES <= REFLECTIVE_SOURCES
     #: the union HAPPENED, which is the one thing a literal reader cannot see
     assert len(REFLECTIVE_SOURCES) == (
-        7 + len(INNER_LIFE_SOURCES) + len(PROPOSER_SOURCES))
-    #: THE THREE GROUPS ARE DISJOINT, which is what makes the arithmetic above
-    #: an assertion about the union rather than about three numbers that
+        7 + len(INNER_LIFE_SOURCES) + len(PROPOSER_SOURCES) + len(SUBCONSCIOUS_SOURCES))
+    #: THE GROUPS ARE DISJOINT, which is what makes the arithmetic above
+    #: an assertion about the union rather than about numbers that
     #: happen to add up.
     assert not (INNER_LIFE_SOURCES & PROPOSER_SOURCES)
+    assert not (SUBCONSCIOUS_SOURCES & (INNER_LIFE_SOURCES | PROPOSER_SOURCES))
 
 
 def test_EVERY_CONSUMER_HOLDS_THE_OWNERS_OBJECT_not_a_copy_of_its_value():

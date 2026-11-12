@@ -204,6 +204,20 @@ TRIGGER_CAP_CLEARED = "cap_cleared"
 #: nothing, still.
 TRIGGER_SCENE = "scene_change"
 
+#: **BRIEF 457: THE SUBCONSCIOUS'S `mull`.** A `subconscious.thought` ledger
+#: row of kind `mull` (`brain/mind_loop/subconscious.py`) arms this, as a
+#: VALUE EDGE on the row's ledger id: one thought, one arming. It is worth the
+#: same `drives.VALUE_PER_EVENT` 8.0 to the mull as every other armed event,
+#: through `live_armed`, with no second pricing.
+TRIGGER_SUBCONSCIOUS = "subconscious"
+SUBCONSCIOUS_SEEN_KEY = "subconscious_id"
+#: A mull row older than this at its first reading is not armed (a restart
+#: must not think about yesterday's noticing).
+SUBCONSCIOUS_FRESH_S = 1800.0
+SUBCONSCIOUS_LEDGER_SOURCE = "appraiser"
+SUBCONSCIOUS_EVENT = "subconscious.thought"
+SUBCONSCIOUS_SCAN = 20
+
 #: **BRIEF 380 (2): THE FLOOR, TAKEN FROM THE DETECTOR'S OWN STRONG BAND.** An
 #: EMITTED `sev_event` whose `novelty` is at or above this arms the trigger;
 #: below it the event is FAINT and arms nothing. `blocks.SEV_STRONG` is twice
@@ -366,8 +380,12 @@ ACTIVITY_SCAN = 20
 #: expectation, by the same sentence: what he just did in this room is a thing
 #: that happened in the room WITH somebody, and it does not outrank a
 #: conversation that ended or somebody coming in.
+#:
+#: **BRIEF 457 PUTS THE SUBCONSCIOUS'S MULL AFTER EXPECTATION**: a thought the
+#: robot's own noticing handed over is its own, so it does not outrank what
+#: happened in the room or what it expected, and it outranks the briefing.
 TRIGGERS = (TRIGGER_ENDED, TRIGGER_ARRIVAL, TRIGGER_SCENE, TRIGGER_EXPECTATION,
-            TRIGGER_BRIEFING, TRIGGER_QUIET)
+            TRIGGER_SUBCONSCIOUS, TRIGGER_BRIEFING, TRIGGER_QUIET)
 
 #: How often the tick asks whether a trigger is due. Not a cadence for passes:
 #: six passes an hour is the cap and the triggers are what spend it.
@@ -884,6 +902,9 @@ class Readings:
     scene_event: SceneEvent | None = None
     #: **BRIEF 381: THE NEWEST SEEN-ACTIVITY LIFECYCLE ROW**, or None.
     activity_raise: ActivityRaise | None = None
+    #: **BRIEF 457: THE NEWEST SUBCONSCIOUS `mull`**, `(ledger_id, thought,
+    #: at)`, or None.
+    subconscious_mull: tuple[int, str, float] | None = None
 
 
 @dataclass(frozen=True)
@@ -1071,6 +1092,25 @@ def arm(r: Readings, cursor: dict[str, Any], *, now: float,
             armed[TRIGGER_EXPECTATION] = stamp
             seen[key] = stamp
             changed = True
+
+    #: **BRIEF 457: THE SUBCONSCIOUS'S MULL, A VALUE EDGE ON ITS LEDGER ID.**
+    #: First sight adopts (the arrival's rule): a cursor with history that has
+    #: never recorded the key takes the newest id without arming.
+    #: A cursor with NO history records 0 without a write of its own and
+    #: takes the edge from there, which is the arrival's "" exactly.
+    mull = r.subconscious_mull
+    if SUBCONSCIOUS_SEEN_KEY not in seen:
+        if any(key in cursor for key in ("levels", "armed", "seen")):
+            seen[SUBCONSCIOUS_SEEN_KEY] = mull[0] if mull is not None else 0
+            changed = True
+        else:
+            seen[SUBCONSCIOUS_SEEN_KEY] = 0
+    if mull is not None and mull[0] > int(seen.get(SUBCONSCIOUS_SEEN_KEY) or 0):
+        seen[SUBCONSCIOUS_SEEN_KEY] = mull[0]
+        changed = True
+        if float(now) - mull[2] <= SUBCONSCIOUS_FRESH_S:
+            armed[TRIGGER_SUBCONSCIOUS] = {"ledger_id": mull[0], "thought": mull[1],
+                                           "at": round(float(now), 3)}
 
     #: `**cursor` FIRST (brief 352's finding): the row is shared with
     #: `note_thought`'s `last_thought`, and a fold that rebuilt it from the
@@ -1386,6 +1426,18 @@ def choose_trigger(r: Readings, cursor: dict[str, Any], *, now: float) -> Trigge
             "expected, what happened instead, and whether it is worth "
             "returning to later.",
         )
+    #: BRIEF 457: the subconscious handed a thought over to be mulled.
+    mull = armed.get(TRIGGER_SUBCONSCIOUS)
+    if mull:
+        thought = str((mull or {}).get("thought") or "") if isinstance(mull, dict) else ""
+        return Trigger(
+            TRIGGER_SUBCONSCIOUS,
+            "a thought it noticed and wanted to turn over",
+            f"Something you noticed a moment ago and wanted to think about: "
+            f"{thought.rstrip('.')}. "
+            "Think it through, and whether it is worth returning to later.",
+            dict(mull) if isinstance(mull, dict) else {},
+        )
     if armed.get(TRIGGER_BRIEFING):
         return Trigger(
             TRIGGER_BRIEFING,
@@ -1545,7 +1597,31 @@ def take_readings(store: Any, now: float, *, scene_key: str = "social.scene",
         arrival_census=census,
         scene_event=newest_scene_event(store, now),
         activity_raise=newest_activity_raise(store),
+        subconscious_mull=newest_subconscious_mull(store),
     )
+
+
+def newest_subconscious_mull(store: Any) -> tuple[int, str, float] | None:
+    """BRIEF 457: the newest `subconscious.thought` of kind `mull`, or None.
+
+    ONE query on the `(source, event, id)` index. Never raises.
+    """
+    try:
+        rows = store.query("ledger", where={"source": SUBCONSCIOUS_LEDGER_SOURCE,
+                                            "event": SUBCONSCIOUS_EVENT},
+                           order="id desc", limit=SUBCONSCIOUS_SCAN)
+    except Exception:  # noqa: BLE001 - an unreadable ledger is not a trigger
+        log.warning("inner_life: the subconscious rows could not be read", exc_info=True)
+        return None
+    for row in rows or ():
+        body = row.get("json") if isinstance(row, dict) else None
+        if not isinstance(body, dict) or body.get("kind") != "mull":
+            continue
+        thought = str(body.get("thought") or "").strip()
+        at = body.get("at")
+        if thought and isinstance(at, (int, float)) and isinstance(row.get("id"), int):
+            return int(row["id"]), thought, float(at)
+    return None
 
 
 def newest_activity_raise(store: Any) -> ActivityRaise | None:
@@ -4046,6 +4122,7 @@ __all__ = [
     "STATE",
     "TRIGGERS",
     "TRIGGER_EXPECTATION",
+    "TRIGGER_SUBCONSCIOUS",
     "TRIGGER_ARRIVAL",
     "arrival_who",
     "trigger_health",

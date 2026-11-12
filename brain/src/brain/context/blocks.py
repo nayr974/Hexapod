@@ -1389,6 +1389,41 @@ def render_thought(thought: Mapping[str, Any] | None, *, now: float,
     ])
 
 
+# ------------------------------------------- what the subconscious just noticed
+
+#: **BRIEF 457 (5): THE SUBCONSCIOUS'S LINE IN HIS TURN.** The row the
+#: faculty writes (`brain/mind_loop/subconscious.py`) and this renderer reads:
+#: its own row, never the inner life's cursor. Declared HERE because the
+#: context package never imports the mind loop, and the writer imports this
+#: one name rather than spelling the key a second time.
+SUBCONSCIOUS_SURFACE_KEY = "mind.subconscious.surface"
+#: The newest thought of strength 5 or more, under ten minutes old.
+NOTICED_MIN_STRENGTH = 5
+NOTICED_MAX_AGE_S = 600.0
+NOTICED_PREFIX = "Just noticed: "
+
+
+def render_noticed(surface: Mapping[str, Any] | None, *, now: float,
+                   min_strength: int = NOTICED_MIN_STRENGTH,
+                   max_age_s: float = NOTICED_MAX_AGE_S) -> str:
+    """One line, "Just noticed: ...", or `""` for no slot at all.
+
+    Nothing for no row, blank text, an unreadable `at`, a strength under
+    `min_strength`, or an age past `max_age_s`.
+    """
+    if not isinstance(surface, Mapping):
+        return ""
+    text = str(surface.get("text") or "").strip()
+    strength = surface.get("strength")
+    at = as_epoch(surface.get("at"))
+    if not text or at is None or isinstance(strength, bool) \
+            or not isinstance(strength, (int, float)) or strength < min_strength:
+        return ""
+    if float(now) - at > max(0.0, float(max_age_s)):
+        return ""
+    return NOTICED_PREFIX + text
+
+
 # ------------------------------------------------- the people the robot knows
 
 #: **281: THE NAMES, IN THE STABLE PREFIX, NOT IN THE TAIL.** Ryan, 2026-10-25:

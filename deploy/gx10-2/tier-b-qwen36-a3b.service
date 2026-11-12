@@ -100,6 +100,9 @@ ExecStartPre=-/usr/bin/docker rm -f tier-b-qwen36-a3b
 # --network host so ${HEXAPOD_BIND_ADDR} inside the container is the same
 # address the 1 Hz sampler and gx10-1 reach; loopback would break both silently.
 # --memory is the PRIMARY guard; the watchdog unit is the backstop.
+# --scheduling-policy priority: brief 457 (8) restores the 4B unit's flag, lost
+# in the 35B swap. Without it the engine serves first come, first served and
+# ignores each request's `priority`; warm_loop.py:52-54 relies on it.
 ExecStart=/usr/bin/docker run --rm --restart no \
     --name tier-b-qwen36-a3b \
     --gpus all --network host --ipc host \
@@ -124,6 +127,7 @@ ExecStart=/usr/bin/docker run --rm --restart no \
     --max-num-seqs 4 \
     --max-num-batched-tokens 2048 \
     --enable-chunked-prefill \
+    --scheduling-policy priority \
     --kv-cache-dtype fp8 \
     --mamba-ssm-cache-dtype bfloat16 \
     --limit-mm-per-prompt '{"image":1,"video":0}' \

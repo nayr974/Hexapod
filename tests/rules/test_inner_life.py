@@ -242,6 +242,7 @@ def test_THE_TRIGGER_SET_IS_THE_THREE_and_scene_change_returns_on_sev():
     #: old rows carry, so the census still reads one name.
     assert il.TRIGGERS == (il.TRIGGER_ENDED, il.TRIGGER_ARRIVAL,
                            il.TRIGGER_SCENE, il.TRIGGER_EXPECTATION,
+                           il.TRIGGER_SUBCONSCIOUS,  # brief 457
                            il.TRIGGER_BRIEFING,
                            il.TRIGGER_QUIET)  # brief 352 added arrival
     assert il.TRIGGER_SCENE == "scene_change", "the spelling is kept for the census"

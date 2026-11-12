@@ -1853,6 +1853,14 @@ function transcript(log, opts) {
         for (const row of (r.turns || [])) items.push([row.ts, 0, () => t.onRow(row)]);
         for (const entry of ((iv || {}).passes || []))
           items.push([entry.ts, 1, () => t.onPass(entry)]);
+        //: BRIEF 457: the subconscious's stream, one quiet line per thought,
+        //: in time order with the rest.
+        for (const sc of ((iv || {}).subconscious || []))
+          items.push([new Date((sc.at || 0) * 1000).toISOString(), 2, () => put(el("div",
+            { class: "mchip sc", title: sc.changed || "" },
+            "noticed · " + (sc.kind || "?") + " " + (sc.strength ?? "?")
+              + (sc.touches ? " · " + sc.touches : "") + " · " + (sc.thought || "(nothing)")),
+            atBottom())]);
         //: Oldest first, and a tie broken by his line ahead of a pass: a pass
         //: is a thought ABOUT what was just said, so on an equal stamp it
         //: belongs after it.

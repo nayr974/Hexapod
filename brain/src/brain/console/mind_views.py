@@ -852,6 +852,8 @@ def _trigger_words() -> dict[str, str]:
         _iv.TRIGGER_EXPECTATION: "the day went differently than expected",
         #: BRIEF 352: perception's arrival wake; the row's `why` says who.
         _iv.TRIGGER_ARRIVAL: "somebody arrived",
+        #: BRIEF 457: a `mull` the subconscious handed over.
+        _iv.TRIGGER_SUBCONSCIOUS: "something it noticed",
         #: DISABLED since RYAN-DECISIONS 75 and kept because the HISTORY
         #: carries it: 50 of the 76 passes on gx10-1 (2026-10-16) were armed
         #: by it, and they are the ones his conversation view will show most
@@ -1125,8 +1127,20 @@ def inner_life(
         #: a change to the bundle.
         "collapsed": True,
         "passes": passes,
+        #: BRIEF 457 (7): the subconscious's stream, oldest first -- what it
+        #: noticed (kind, strength, touches, thought). Its own row, read here
+        #: so the inner-life panel shows both minds' thinking.
+        "subconscious": _subconscious_stream(store),
         "missing": missing,
     }
+
+
+def _subconscious_stream(store: Any) -> list[dict[str, Any]]:
+    try:
+        from ..mind_loop.subconscious import stream_view
+    except Exception:  # noqa: BLE001 - the console must not need the mind loop
+        return []
+    return stream_view(store)
 
 
 __all__ = ["affect", "inner_life", "night", "route", "speech"]

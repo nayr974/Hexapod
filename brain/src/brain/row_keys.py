@@ -2615,6 +2615,8 @@ HEALTH_WRITES: frozenset[str] = frozenset({
     #: BRIEF 414 (2): `perception.anon_suppressed` and `perception.room_ts`,
     #: read off `state.room_now` (`Brain._perception_health`).
     "perception",
+    #: BRIEF 457 (7): the subconscious's block (`subconscious.health`).
+    "subconscious",
 })
 
 #: THE THIRD REGRESSION TEST, AND THE ONE THAT RAN LONGEST. Since task 19

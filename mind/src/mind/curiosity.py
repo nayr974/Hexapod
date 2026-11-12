@@ -477,6 +477,11 @@ def _refractory_s(store: StoreLike) -> float:
 
 # --------------------------------------------------------------------- add
 
+#: BRIEF 457: the origins whose `add` goes through 443's overlap check -- his
+#: and the robot's live wondering, and the subconscious's `wonder` (a
+#: near-duplicate of an open row re-arms it).
+NEAR_CHECKED_ORIGINS = ("live", "subconscious")
+
 
 def add(
     store: StoreLike,
@@ -489,8 +494,13 @@ def add(
     ephemeral: bool = False,
     origin: str = "live",
     triggers: Mapping[str, Any] | None = None,
+    cites: Sequence[Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """s11's `add`, with the near-duplicate reinforce and the refractory.
+
+    BRIEF 457: `cites` -- the rows that started the question (the
+    subconscious's `wonder` names its starting rows by table and id), kept on
+    the row when given.
 
     Returns `{action, key}` where `action` is `added`, `reinforced` or
     `dropped`. The two guards are why this is not a bare write:
@@ -535,7 +545,7 @@ def add(
     #: every other (the glance's reason in `near_open`), and 381's four mints a
     #: day would collapse into one.
     near = (near_open(store, question, now=now, exclude=(key,))
-            if str(origin or "live") == "live" else None)
+            if str(origin or "live") in NEAR_CHECKED_ORIGINS else None)
     if near is not None and rearm(store, near[0], now=now, origin=str(origin or "live"),
                                   writer=WRITER, score=near[1]):
         return {"action": "rearmed", "key": near[0]}
@@ -561,6 +571,8 @@ def add(
         "last_decay_ts": now,
         "triggers": dict(triggers or {}),
     }
+    if cites:
+        row["cites"] = [dict(c) for c in cites]
     _write_row(store, key, row)
     _render(store, now)
     return {"action": "added", "key": key}

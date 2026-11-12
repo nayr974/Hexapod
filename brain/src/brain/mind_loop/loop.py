@@ -363,6 +363,10 @@ class MindConfig:
     #: field were renamed, which is the reader-with-no-writer fault wearing a
     #: knob's clothes.
     inner_life: bool = False
+    #: BRIEF 457: `BRAIN_MIND_SUBCONSCIOUS`, the noticing faculty. OFF in code;
+    #: the publish sets it in gx10-1's brain.env. Off, `subconscious.
+    #: register_jobs` registers nothing and no Tier B call is made.
+    subconscious: bool = False
     #: **THE RESEARCH BUDGET'S TWO KNOBS** (task 258 step 1, Ryan's ask that
     #: the inner life take its time when nothing is waiting). Both default to
     #: `inner_life`'s own constants, so an unset env is the module's figure
@@ -539,6 +543,7 @@ class MindConfig:
             presence_wakes=flag("BRAIN_MIND_PRESENCE_WAKES", cls.presence_wakes),
             presence_confirm=flag("BRAIN_PRESENCE_CONFIRM", cls.presence_confirm),
             inner_life=flag("BRAIN_MIND_INNER_LIFE", cls.inner_life),
+            subconscious=flag("BRAIN_MIND_SUBCONSCIOUS", cls.subconscious),
             inner_life_research_calls=_research_calls(get),
             inner_life_research_timeout_s=_research_timeout_s(get),
             rest_circadian=flag("BRAIN_REST_CIRCADIAN", cls.rest_circadian),
@@ -2544,6 +2549,14 @@ class MindLoop:
             registered.extend(inner_life.register_jobs(scheduler, self))
         except Exception:  # noqa: BLE001 - a missing faculty is not a dead loop
             log.warning("mind: the inner life could not be registered", exc_info=True)
+        #: BRIEF 457: the subconscious, behind `BRAIN_MIND_SUBCONSCIOUS`, in the
+        #: inner life's shape: an EMPTY list when the knob is off.
+        try:
+            from . import subconscious
+
+            registered.extend(subconscious.register_jobs(scheduler, self))
+        except Exception:  # noqa: BLE001 - a missing faculty is not a dead loop
+            log.warning("mind: the subconscious could not be registered", exc_info=True)
         log.info("mind: %d job(s) registered: %s", len(registered), ", ".join(registered))
         #: BRIEF 390: brief 173's fault, checked where it can actually occur --
         #: an armed job that IS registered while every hand that arms it is not

@@ -76,6 +76,7 @@ from .blocks import (
     SELF_BUDGET_TOKENS,
     SELF_EXTRA_KEYS,
     SELF_LINES,
+    SUBCONSCIOUS_SURFACE_KEY,
     TAIL_BUDGET_TOKENS,
     TailBlock,
     TokenCounter,
@@ -83,6 +84,7 @@ from .blocks import (
     as_epoch,
     fit_tail,
     last_thought_on,
+    render_noticed,
     render_now,
     render_room,
     render_self,
@@ -729,6 +731,11 @@ class LiveBlockSource:
         thought = row.get(MIND_LAST_THOUGHT)
         return thought if isinstance(thought, Mapping) else None
 
+    def subconscious_surface(self) -> Mapping[str, Any] | None:
+        """BRIEF 457: `state.mind.subconscious.surface`, or None. One `get`."""
+        row = self._state(SUBCONSCIOUS_SURFACE_KEY)
+        return row if isinstance(row, Mapping) else None
+
     def self_block(self, now: float, prelude: str = "") -> str:
         rows = {key: self._state(key) for key, _ in SELF_LINES}
         rows.update({key: self._state(key) for key in SELF_EXTRA_KEYS})
@@ -780,6 +787,8 @@ class AssembledContext:
 #: `ROOM_SLOT`: `build` writes it, the console's prompt tab shows it under this
 #: name, and nothing spells it twice.
 THOUGHT_SLOT = "thought"
+#: BRIEF 457 (5): the subconscious's one line, beside the thought.
+NOTICED_SLOT = "noticed"
 
 RECAP_TAIL_ENV = "BRAIN_RECAP_TAIL_LINES"
 RECAP_SLOT = "recap"
@@ -1429,6 +1438,14 @@ class ContextAssembler:
             if thought:
                 slots.insert([s.name for s in slots].index("recall"),
                              TailBlock(THOUGHT_SLOT, thought))
+            #: BRIEF 457 (5): "Just noticed: ...", beside the thought and
+            #: from its own row. No slot at all when there is nothing to show.
+            noticed = ""
+            if self.live is not None and hasattr(self.live, "subconscious_surface"):
+                noticed = render_noticed(self.live.subconscious_surface(), now=stamp)
+            if noticed:
+                slots.insert([s.name for s in slots].index("recall"),
+                             TailBlock(NOTICED_SLOT, noticed))
             fitted, tail_tokens, truncated = fit_tail(
                 slots, budget=self.tail_budget, count_tokens=self.count_tokens)
             directive = next(b.text for b in fitted if b.name == SYSTEM_CONTEXT_SLOT)

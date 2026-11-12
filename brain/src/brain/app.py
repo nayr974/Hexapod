@@ -7340,6 +7340,16 @@ class Brain:
         return {"anon_suppressed": row.get(ROOM_ANON_SUPPRESSED),
                 "room_ts": row.get(ROOM_TS)}
 
+    def _subconscious_health(self) -> dict[str, Any]:
+        """BRIEF 457 (7): `/health.subconscious`. Never raises."""
+        try:
+            from .mind_loop.subconscious import health as subconscious_health
+
+            return subconscious_health(self.mind)
+        except Exception as exc:  # noqa: BLE001 - the surface must not fail
+            return {"enabled": False, "last_pass_ts": None,
+                    "last_error": f"{type(exc).__name__}", "today": {}, "waiting": 0}
+
     def health(self) -> dict[str, Any]:
         """200 either way; `status` is `warming` until the warm turn is done.
 
@@ -7800,6 +7810,9 @@ class Brain:
             # the relay owns the bound, and a second copy would be a second thing
             # to keep equal), so the pair is read across the two blocks.
             "social": self.social_health(),
+            #: BRIEF 457 (7): the subconscious -- enabled, its last pass and
+            #: last error, today's count by kind, and what waits.
+            "subconscious": self._subconscious_health(),
             # Task 18 Part A: the night. `window` and `target_date` are the
             # service day this window is for (the 04:00 boundary rule), and
             # every faculty's state, timing and outcome comes from the `jobs`
