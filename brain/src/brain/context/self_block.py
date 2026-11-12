@@ -93,6 +93,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from mind import agenda as _agenda
+from mind import goals as _goals
 from mind import reach_out as _reach_out
 from mind import route as _route
 
@@ -596,10 +597,15 @@ def _goal(ctx: Ctx) -> str:
     if not line:
         return ""
     hint = _reach_out.hint(ctx.state, now=ctx.now, room_fresh_s=ROOM_FRESH_S, tz=ctx.tz)
+    #: BRIEF 451 (6): the step taken today on the focus goal, if any, rendered
+    #: from the row at read time (the stored line is bare). Like the hint, it
+    #: is news the sealed prelude cannot carry, so the line renders with it.
+    today = _goals.step_today_clause(row, now=ctx.now, tz=ctx.tz)
     carried = ctx.raw(PRELUDE_TEXT_KEY)
-    if not hint and isinstance(carried, str) and " ".join(carried.split()).find(line) >= 0:
+    if not hint and not today and isinstance(carried, str) \
+            and " ".join(carried.split()).find(line) >= 0:
         return ""
-    return _reach_out.suffixed(line, hint)
+    return _reach_out.suffixed(line + today, hint)
 
 
 def _intent(ctx: Ctx) -> str:

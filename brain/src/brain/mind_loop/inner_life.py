@@ -3290,7 +3290,10 @@ class InnerLife:
             state = goals_engine.load(self.store)
             goal = goals_engine.open_enrichment(state)
             if goal is None:
-                return None
+                #: BRIEF 451 (4): with no enrichment goal open, the idle tick
+                #: is the day's one step on a goal of the nightly pass, if one
+                #: is due (doable, not stepped this robot-day).
+                return await self._daily_goal_step(jobs, state, now)
             if work and state.get(goals_engine.IDLE_MEMBER) == goals_engine.IDLE_GOAL:
                 goals_engine.note_idle(self.store, goals_engine.IDLE_TOPIC, now=now)
                 return None
@@ -3306,6 +3309,26 @@ class InnerLife:
         except Exception:  # noqa: BLE001 - a missed step is the old pass
             log.warning("inner_life: the goal step raised", exc_info=True)
             return None
+        return {"trigger": "goal", "goal_step": dict(got),
+                "advanced": bool(got.get("advanced")),
+                "discharged": False, "run_id": None}
+
+    async def _daily_goal_step(self, jobs: Any, state: Mapping[str, Any],
+                               now: float) -> dict[str, Any] | None:
+        """BRIEF 451 (4): one step a robot-day on an active goal, or None (the
+        tick is the topic's or the quiet pass's). Called inside
+        `_idle_goal_step`'s guard, so a raise here is the old pass."""
+        from mind import goals as goals_engine
+
+        if not hasattr(jobs, "run_goal_daily_step"):
+            return None
+        goal = goals_engine.daily_step_goal(state, now)
+        if goal is None:
+            return None
+        due, _why, _left = jobs.goal_step_due(now)
+        if not due:
+            return None
+        got = await jobs.run_goal_daily_step(str(goal.get("id") or ""), by="mull")
         return {"trigger": "goal", "goal_step": dict(got),
                 "advanced": bool(got.get("advanced")),
                 "discharged": False, "run_id": None}
