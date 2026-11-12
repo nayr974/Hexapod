@@ -583,6 +583,10 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
         #: gone).
         if intention is not None and intention.get("status") != "open":
             _drop_item(store, decision)
+        #: BRIEF 445: the fired intention closes with the turn that carried it
+        #: (None when the run said nothing), on every exit after the words.
+        if intention is not None:
+            _close_intention(store, decision, run_id=str(said.get("run_id") or ""))
         #: **TASK 316: A CLAIMED BEAT'S ITEM LEAVES THE AGENDA TOO**, after
         #: `_mark_raised` and not gated on `spoke`, both for 315's reasons
         #: above: the mark is what arms 310's response check and resolves the
@@ -856,6 +860,22 @@ def _fire_intention(store: Any, decision: Mapping[str, Any], *,
     if row is None:
         log.warning("perform: no intention row answered to the raised subject")
     return row
+
+
+def _close_intention(store: Any, decision: Mapping[str, Any], *,
+                     run_id: str) -> Mapping[str, Any] | None:
+    """BRIEF 445: name the spoken turn on the fired intention. Never raises."""
+    ident = str(decision.get("subject") or "").strip()
+    if not ident:
+        return None
+    try:
+        from mind import intentions
+
+        return intentions.closed_with(store, ident, turn=_spoken_turn_id(store, run_id),
+                                      run_id=run_id)
+    except Exception:  # noqa: BLE001 - a missing close never costs the act
+        log.warning("perform: the intention's turn could not be recorded", exc_info=True)
+        return None
 
 
 def _spoken_turn_id(store: Any, run_id: str) -> int | None:

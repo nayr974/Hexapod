@@ -452,6 +452,7 @@ VALUES: dict[str, Any] = {
     "fact": "he drinks his coffee black",
     "moment": "the first song he asked for",
     "question": "why is steel stronger than iron",
+    "do": "ask him what the mic is for",
 }
 
 #: A typed example for a required field the schema describes only by type.
@@ -581,6 +582,14 @@ PROMISES: dict[str, Promise] = {
     "note_curiosity": Promise(
         clause="'`curiosity.<slug>`' -- one keyed `state` row, status open.",
         state=("curiosity.why-is-steel-stronger-than-iron",),
+        own_ledger=True,
+    ),
+    "intend": Promise(
+        clause="'when one of the listed things happens, do one act' -- one "
+               "row in `state.mind.intentions`, written by `intentions.add`, "
+               "with its own `add` ledger row. 'Openings only, never a clock "
+               "time.'",
+        state=("mind.intentions",),
         own_ledger=True,
     ),
     "web_fetch": Promise(

@@ -1084,7 +1084,8 @@ async def test_the_four_slow_core_tools_are_the_announced_ones(store, clock):
     #: with no model call -- the same legs the automatic recall block runs
     #: on every turn. "One moment, checking" in the middle of being asked
     #: whether you remember something is `enrol_face`'s absurdity again.
-    assert quiet == ["enrol_face", "mark_moment", "note_curiosity",
+    #: 445: `intend` is one local write, quiet like `note_curiosity`.
+    assert quiet == ["enrol_face", "intend", "mark_moment", "note_curiosity",
                      "recall_memory", "remember_fact"]
     # every announced tool says something, and no two of the four say the
     # same thing back to back on different tools

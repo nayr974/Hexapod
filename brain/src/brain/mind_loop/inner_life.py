@@ -1933,9 +1933,22 @@ def _rows_since(store: Any, cutoff: float, *, limit: int = 500,
 WONDER_REARMED_COUNT = "wonder_rearmed"
 
 
+def _wonder_intended(store: Any, text: str, *, now: float, run_id: str) -> bool:
+    """BRIEF 445 (4): a WONDER shaped "when X, do Y" goes to `intentions`."""
+    from mind import intentions as intentions_engine
+
+    parsed = intentions_engine.parse_when_do(text)
+    if parsed is None:
+        return False
+    when, do = parsed
+    row, _why = intentions_engine.intend(
+        store, do, when, now=now, source=f"{SOURCE}:{run_id}" if run_id else SOURCE)
+    return row is not None
+
+
 def apply_effects(store: Any, effects: list[dict[str, Any]], *,
                   now: float, event: dict[str, Any] | None = None,
-                  session_id: str = "reachy") -> dict[str, int]:
+                  session_id: str = "reachy", run_id: str = "") -> dict[str, int]:
     """Every parsed line, applied by the MIND. Never by the model.
 
     The counts are the row's payload and the only record of what a pass did;
@@ -1993,6 +2006,10 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *,
                 store, text[:1000], now=now, source=f"{SOURCE}_{kind.lower()}",
                 significance="normal",
             )
+        elif kind == "WONDER" and _wonder_intended(store, text, now=now, run_id=run_id):
+            #: BRIEF 445 (4): "when X, do Y" is a plan, not a question; it is
+            #: counted as the WONDER it was and written to intentions.
+            pass
         elif kind == "WONDER":
             #: BRIEF 443 (3): THE VERB SAYS WHICH HAPPENED -- minted, re-armed
             #: or refused -- and a WONDER landing on a row this pass already
@@ -2957,6 +2974,7 @@ class InnerLife:
         counts = await asyncio.to_thread(
             apply_effects, self.store, effects, now=now,
             event=(dict(trigger.cursor) if trigger.kind == TRIGGER_SCENE else None),
+            run_id=str(run_id),
             session_id=str(getattr(getattr(self.mind, "config", None), "session_id",
                                    "reachy") or "reachy"),
         )

@@ -1053,6 +1053,12 @@ class MindLoop:
                     self.store, self.gateway, now, tier=self.config.intent_tier,
                     tz=self.config.tz,
                 )
+        #: BRIEF 445 (3): the openings logged since the last spin, matched to
+        #: the robot's own open intentions; an armed one goes on the agenda now.
+        async with self._lock:
+            opened = await asyncio.to_thread(
+                _match_openings, self.store, now, bool(self.config.social_speech),
+                self.config.tz)
         async with self._lock:
             spooled = await asyncio.to_thread(deliver.read_spool, self.store, now)
             due, why = await asyncio.to_thread(
@@ -1066,6 +1072,7 @@ class MindLoop:
             "mined": mined.get("mined", 0),
             "lane": lane.get("lane"),
             "intents": intents,
+            "intentions": opened,
             "push": why,
         }
 
@@ -2567,6 +2574,17 @@ JOB_SPECS: tuple[JobSpec, ...] = (
 
 
 # ------------------------------------------------------------------ helpers
+
+
+def _match_openings(store: Any, now: float, offer: bool, tz: str) -> dict[str, Any]:
+    """BRIEF 445: `intentions.match_openings`, never raising into the spin."""
+    try:
+        from mind import intentions
+
+        return intentions.match_openings(store, now=now, offer=offer, tz=tz)
+    except Exception:  # noqa: BLE001 - one faculty never stops the residents' spin
+        log.warning("mind: the intentions matcher failed", exc_info=True)
+        return {"armed": 0, "offered": 0, "error": True}
 
 
 def _push_due(store: Any, now: float, spooled: dict, session_id: str) -> tuple[bool, str]:

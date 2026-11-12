@@ -86,12 +86,15 @@ import datetime as _dt
 import hashlib
 import logging
 import re
+import time
 from collections.abc import Mapping, Sequence
 from typing import Any
 from zoneinfo import ZoneInfo
 
 from mind.common import DEFAULT_TZ
 from mind.residents import KIND_FIELD, KIND_QUESTION
+
+from mind import intentions as mind_intentions
 
 from .config import ToolsConfig
 from .registry import Tool, unknown_arguments
@@ -1037,6 +1040,29 @@ CURIOSITY_DESCRIPTION = (
     "an open question you can come back to."
 )
 
+#: BRIEF 445: the robot's own "when X, do Y" (design 6.3). The opening is a
+#: closed set the robot can perceive and the act a closed set it can do; a
+#: clock time is refused, because an intention waits for an opening.
+INTEND_DESCRIPTION = (
+    "Keep a plan of your own for the next good opening: when one of the listed "
+    "things happens, do one act (look, say, tell, ask, play or search). Use it "
+    "when you mean to do something later and the moment is not now -- 'when he "
+    "is next free, ask what the mic is for'. Openings only, never a clock time."
+)
+
+INTEND_PARAMETERS: Mapping[str, Any] = {
+    "type": "object",
+    "properties": {
+        "do": {"type": "string",
+               "description": "The act, starting with look, say, tell, ask, play or search."},
+        "when": {"type": "string", "enum": list(mind_intentions.WHENS),
+                 "description": "The opening: he arrives, he leaves, the conversation ends, "
+                                "something new in the room, music starts."},
+    },
+    "required": ["do", "when"],
+    "additionalProperties": False,
+}
+
 #: TASK 254, THE FAMILY'S FIRST READ. Ryan's ask, verbatim: "Can we give the
 #: robot the ability to search it's own memories?"
 #:
@@ -1397,6 +1423,25 @@ def build(config: ToolsConfig) -> list[Tool]:
             return {"ok": False, "error": f"could not mark that: {type(exc).__name__}: {exc}"}
         return {"ok": True, "ledger_id": row_id, "significance": significance, "note": "marked."}
 
+    async def intend(arguments: Mapping[str, Any], ctx: Any) -> dict[str, Any]:
+        """BRIEF 445: validated here, written by `mind.intentions.intend`."""
+        if ctx.store is None:
+            return {"ok": False, "error": "memory unavailable (no store)"}
+        if not _mine(ctx):
+            return {"ok": False, "status": "refused", "error": NOT_MY_SESSION}
+        do, when = arguments.get("do"), arguments.get("when")
+        if not isinstance(do, str) or not isinstance(when, str):
+            return {"ok": False, "error": "`do` and `when` must both be strings"}
+        why = mind_intentions.refusal(do, when)
+        if why is not None:
+            return {"ok": False, "error": why}
+        source = f"turn:{ctx.run_id}" if ctx.run_id else "turn"
+        row, why = await asyncio.to_thread(
+            mind_intentions.intend, ctx.store, do, when, now=time.time(), source=source)
+        if row is None:
+            return {"ok": False, "error": why or "not kept"}
+        return {"ok": True, "id": row["id"], "when": when, "status": row["status"]}
+
     async def note_curiosity(arguments: Mapping[str, Any], ctx: Any) -> dict[str, Any]:
         if ctx.store is None:
             return {"ok": False, "error": "memory unavailable (no store)"}
@@ -1733,6 +1778,18 @@ def build(config: ToolsConfig) -> list[Tool]:
             description=CURIOSITY_DESCRIPTION,
             parameters=CURIOSITY_PARAMETERS,
             executor=note_curiosity,
+            timeout_s=5.0,
+            family=FAMILY,
+            read_only=False,
+        ),
+        #: BRIEF 445. A write (`state.mind.intentions`), so not read-only: the
+        #: inner life's own plans reach the same writer through its WONDER
+        #: line (`inner_life.apply_effects`), not through this tool.
+        Tool(
+            name="intend",
+            description=INTEND_DESCRIPTION,
+            parameters=INTEND_PARAMETERS,
+            executor=intend,
             timeout_s=5.0,
             family=FAMILY,
             read_only=False,

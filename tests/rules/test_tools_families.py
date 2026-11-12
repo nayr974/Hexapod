@@ -49,6 +49,8 @@ def test_all_five_families_register_and_the_names_come_back():
         "camera",
         "deep_think",
         "enrol_face",
+        #: 445: the robot's own "when X, do Y".
+        "intend",
         "mark_moment",
         "note_curiosity",
         #: 254: the memory family's fourth and its first READ.
@@ -63,7 +65,7 @@ def test_every_tool_renders_a_well_formed_function_definition():
     registry = ToolRegistry()
     register_core_families(registry, store=object(), gateway=object(), config=FakeAppConfig())
     specs = registry.specs()
-    assert len(specs) == 9, "254 added recall_memory"
+    assert len(specs) == 10, "254 added recall_memory, 445 intend"
     for spec in specs:
         assert spec["type"] == "function"
         function = spec["function"]
@@ -133,7 +135,7 @@ def test_registering_twice_is_idempotent():
     registry = ToolRegistry()
     register_core_families(registry, store=object(), gateway=object(), config=FakeAppConfig())
     register_core_families(registry, store=object(), gateway=object(), config=FakeAppConfig())
-    assert len(registry) == 9, "254 added recall_memory"
+    assert len(registry) == 10, "254 added recall_memory, 445 intend"
 
 
 def test_build_core_families_answers_without_a_registry():
@@ -147,6 +149,8 @@ def test_build_core_families_answers_without_a_registry():
         "remember_fact",
         "mark_moment",
         "note_curiosity",
+        #: 445: last, a write like the three before it.
+        "intend",
     ]
 
 

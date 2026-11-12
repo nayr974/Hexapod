@@ -56,6 +56,7 @@ date and every age is measured from it.
 from __future__ import annotations
 
 import datetime as _dt
+import json as _json
 import logging
 import re as _re
 from collections.abc import Mapping, Sequence
@@ -78,6 +79,8 @@ from .common import (
     append_ledger,
     as_float,
     as_int,
+    epoch,
+    local_date,
     read_state,
     slug,
     truncate,
@@ -234,8 +237,281 @@ def add(store: StoreLike, intention: Mapping[str, Any]) -> dict[str, Any]:
     save(store, state)
     append_ledger(store, LEDGER_SOURCE,
                   {"event": "add", "id": row.get("id"), "origin": row.get("origin"),
-                   "do": row.get("do")}, writer=WRITER)
+                   "do": row.get("do"),
+                   #: BRIEF 445: the turn or pass that meant it.
+                   "source": row.get("source") or row.get("created_by")}, writer=WRITER)
     return row
+
+
+# ------------------------------------------------- the robot's own (445)
+
+#: BRIEF 445, design 6.3: "triggers must be perceivable ... actions must be
+#: doable". The closed set of openings the robot can perceive, each with the
+#: phrase the On-my-mind block renders (`blocks._trigger_text` reads
+#: `classes`). A clock time is not here on purpose: openings, not clocks.
+WHEN_ARRIVES = "he_arrives"
+WHEN_LEAVES = "he_leaves"
+WHEN_ENDS = "conversation_ends"
+WHEN_NEW_OBJECT = "new_object"
+WHEN_MUSIC = "music_starts"
+WHENS: dict[str, str] = {
+    WHEN_ARRIVES: "Ryan arriving",
+    WHEN_LEAVES: "Ryan leaving",
+    WHEN_ENDS: "the conversation ending",
+    WHEN_NEW_OBJECT: "something new in the room",
+    WHEN_MUSIC: "music starting",
+}
+#: The doable acts, as the first word of `do`. `ask`, `say` and `tell` are owed
+#: to a person (relational: they wait for him to be attending); the rest take
+#: any opening.
+DOABLE = ("look", "say", "tell", "ask", "play", "search")
+RELATIONAL_ACTS = ("say", "tell", "ask")
+#: A `when` that reads as a clock or a calendar, so the refusal can say why.
+CLOCK_RE = _re.compile(
+    r"\d|\b(am|pm|o'?clock|noon|midnight|tomorrow|tonight|today|morning|afternoon"
+    r"|evening|night|hour|hours|minute|minutes|later|monday|tuesday|wednesday"
+    r"|thursday|friday|saturday|sunday|week|weekend)\b", _re.IGNORECASE)
+#: How long an arming stays offerable on the agenda. Past it the opening has
+#: gone and the intention waits for the next one.
+ARMED_SHELF_S = 1800.0
+#: A scrobble is MUSIC STARTING only after this much silence; a track change
+#: inside a session is not an opening.
+MUSIC_GAP_S = 1800.0
+#: Ledger rows the matcher scans per call; the cursor resumes after the last.
+ARM_BATCH = 500
+#: The ledger rows the five openings are read from (brief 445 (3)). Spelled
+#: here because `mind` imports neither `brain` nor `perception`.
+EV_ENTER = "person.enter"
+EV_LEAVE = "person.leave"
+EV_ARMED = "mind.inner_life.armed"
+EV_ENDED_TRIGGER = "conversation_ended"
+EV_NOVEL = "seen_activity.novel"
+EV_SCROBBLE = "scrobble"
+CURSOR = "cursor"
+MUSIC_SEEN = "music_seen_at"
+
+
+def refusal(do: Any, when: Any) -> str | None:
+    """Why `do`/`when` is not an intention, or None. The boundary, once."""
+    text = " ".join(str(do or "").split())
+    if not text:
+        return "`do` is empty: say the act, starting with " + ", ".join(DOABLE)
+    if len(text) > DO_CHARS:
+        return f"`do` is longer than {DO_CHARS} characters"
+    verb = slug(text).split(" ", 1)[0]
+    if verb not in DOABLE:
+        return (f"`do` must start with a doable act ({', '.join(DOABLE)}); "
+                f"{verb!r} is not one")
+    key = str(when or "").strip()
+    if key in WHENS:
+        return None
+    if CLOCK_RE.search(key):
+        return ("a clock time is refused: an intention waits for an opening, not a clock; "
+                "`when` is one of " + ", ".join(WHENS))
+    return f"`when` must be one of {', '.join(WHENS)}; {key!r} is not"
+
+
+def intention_for(do: str, when: str, *, now: float, source: str,
+                  fire_mode: str = "once", tz: str = DEFAULT_TZ) -> dict[str, Any]:
+    """The row for a validated `do`/`when`. Call `refusal` first."""
+    text = " ".join(str(do).split())
+    verb = slug(text).split(" ", 1)[0]
+    trigger: dict[str, Any] = {"kind": "event", "on": when, "classes": [WHENS[when]],
+                               "verbs": [], "refractory_s": DEFAULT_REFRACTORY_S}
+    if when in (WHEN_ARRIVES, WHEN_LEAVES):
+        trigger["person"] = MINT_PERSON
+    row = new_intention(
+        text, date=_local_day(now, tz), now=now, trigger=trigger, fire_mode=fire_mode,
+        origin="self", stakes="relational" if verb in RELATIONAL_ACTS else "task",
+        created_by=source)
+    row["source"] = source
+    return row
+
+
+def intend(store: StoreLike, do: Any, when: Any, *, now: float, source: str,
+           tz: str = DEFAULT_TZ) -> tuple[dict[str, Any] | None, str | None]:
+    """BRIEF 445: the robot's own "when X, do Y", validated and written by `add`.
+
+    Returns `(row, None)` or `(None, why)`. `source` is the turn or the pass
+    that meant it (`turn:<run_id>`, `inner_life:<run_id>`). The matcher's
+    cursor starts HERE when it has none, so an event that landed before the
+    intention was formed cannot fire it.
+    """
+    why = refusal(do, when)
+    if why is not None:
+        return None, why
+    row = intention_for(str(do), str(when), now=now, source=source, tz=tz)
+    if load(store).get(CURSOR) is None:
+        _start_cursor(store)
+    return add(store, row), None
+
+
+def _local_day(now: float, tz: str) -> str:
+    return local_date(now, tz)
+
+
+def _start_cursor(store: StoreLike) -> int:
+    try:
+        rows = store.query("ledger", order="id desc", limit=1)
+    except Exception:  # noqa: BLE001 - no cursor is a fresh start, not a crash
+        return 0
+    newest = as_int(rows[0].get("id")) if rows else 0
+    state = load(store)
+    state[CURSOR] = newest
+    save(store, state)
+    return newest
+
+
+#: "when he's next free, ask about the mic" -> ("he's next free", "ask about the mic").
+WHEN_DO_RE = _re.compile(r"^\s*when(?:ever)?\s+(?P<when>[^,;]+?)\s*[,;]\s*(?:then\s+)?"
+                         r"(?P<do>.+?)\s*[.!?]?\s*$", _re.IGNORECASE)
+#: The phrase families each opening is heard in, checked in this order.
+WHEN_PHRASES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    (WHEN_MUSIC, ("music", "song", "track", "playing", "plays")),
+    (WHEN_NEW_OBJECT, ("something new", "new object", "new thing", "appears", "shows up in")),
+    (WHEN_LEAVES, ("leaves", "leave", "goes out", "heads out", "steps out", "is gone")),
+    (WHEN_ARRIVES, ("arrives", "comes in", "comes back", "gets back", "is back", "returns",
+                    "walks in", "next see", "next here", "sits down")),
+    (WHEN_ENDS, ("free", "done", "finished", "finishes", "not busy", "not mid", "wraps up",
+                 "conversation ends", "stops talking", "between takes", "break")),
+)
+
+
+def parse_when_do(text: str) -> tuple[str, str] | None:
+    """A sentence of the shape "when X, do Y" as `(when, do)`, or None.
+
+    None when it is not that shape, when X names no opening the robot can
+    perceive (a clock is not one), or when Y is not a doable act -- and then the
+    sentence is what it was before 445: a question, for curiosity.
+    """
+    match = WHEN_DO_RE.match(str(text or ""))
+    if not match:
+        return None
+    said, do = match.group("when").lower(), match.group("do").strip()
+    if CLOCK_RE.search(said):
+        return None
+    for when, phrases in WHEN_PHRASES:
+        if any(p in said for p in phrases):
+            return (when, do) if refusal(do, when) is None else None
+    return None
+
+
+def _is_him(payload: Mapping[str, Any]) -> bool:
+    key = str(payload.get("key") or "")
+    named = key.split(":", 1)[1] if key.startswith("id:") else ""
+    return MINT_PERSON in (slug(named), slug(payload.get("identity")))
+
+
+def opening_of(payload: Mapping[str, Any]) -> str | None:
+    """The opening a ledger row is, or None. Music is handled in `arm`."""
+    event = payload.get("event")
+    if event == EV_ENTER and _is_him(payload):
+        return WHEN_ARRIVES
+    if event == EV_LEAVE and _is_him(payload):
+        return WHEN_LEAVES
+    if event == EV_ARMED and payload.get("trigger") == EV_ENDED_TRIGGER:
+        return WHEN_ENDS
+    if event == EV_NOVEL:
+        return WHEN_NEW_OBJECT
+    if event == EV_SCROBBLE:
+        return WHEN_MUSIC
+    return None
+
+
+def arm(store: StoreLike, *, now: float) -> list[str]:
+    """BRIEF 445 (3): match the openings logged since the cursor to open intentions.
+
+    An open row whose `trigger.on` is the opening, not already armed and not
+    inside its refractory, is ARMED (`armed: {on, ledger_id, at}`) and one
+    `armed` ledger row is written; `agenda_items` then offers it for
+    `ARMED_SHELF_S`. The cursor moves over every row scanned. Returns the ids
+    armed. Never raises.
+    """
+    state = load(store)
+    cursor = state.get(CURSOR)
+    if cursor is None:
+        _start_cursor(store)
+        return []
+    try:
+        scanned = store.query("ledger", where={"id": {">": as_int(cursor)}},
+                              order="id asc", limit=ARM_BATCH)
+    except Exception:  # noqa: BLE001 - a missed read is the next tick's
+        log.warning("intentions: the openings could not be read", exc_info=True)
+        return []
+    if not scanned:
+        return []
+    rows = [r for r in (state.get("intentions") or ()) if isinstance(r, dict)]
+    armed: list[str] = []
+    for entry in scanned:
+        payload = entry.get("json")
+        if isinstance(payload, str):
+            try:
+                payload = _json.loads(payload)
+            except ValueError:
+                payload = None
+        if not isinstance(payload, Mapping):
+            continue
+        opening = opening_of(payload)
+        if opening == WHEN_MUSIC:
+            at = epoch(entry.get("ts")) or now
+            last = as_float(state.get(MUSIC_SEEN))
+            state[MUSIC_SEEN] = at
+            if last and at - last < MUSIC_GAP_S:
+                continue
+        if opening is None:
+            continue
+        for row in rows:
+            if row.get("status") != "open" or row.get("armed"):
+                continue
+            if (row.get("trigger") or {}).get("on") != opening or in_refractory(row, now=now):
+                continue
+            row["armed"] = {"on": opening, "ledger_id": as_int(entry.get("id")), "at": now}
+            armed.append(str(row.get("id")))
+    state[CURSOR] = as_int(scanned[-1].get("id"))
+    save(store, state)
+    for ident in armed:
+        row = next(r for r in rows if str(r.get("id")) == ident)
+        append_ledger(store, LEDGER_SOURCE, {"event": "armed", "id": ident, **row["armed"]},
+                      writer=WRITER)
+    return armed
+
+
+def match_openings(store: StoreLike, *, now: float, offer: bool = True,
+                   tz: str = DEFAULT_TZ) -> dict[str, Any]:
+    """BRIEF 445 (3), the mind loop's call: arm, then put each armed row on the
+    agenda AT ONCE (`agenda.offer`) rather than at the next ten-minute collect,
+    so an arrival is an opening while he is still arriving. `offer` is False on
+    a box whose agenda nobody raises (the speech knob off)."""
+    armed = arm(store, now=now)
+    offered = 0
+    if armed and offer:
+        for item in agenda_items(store, now=now, tz=tz):
+            if item.subject in armed:
+                ref, _created = agenda.offer(store, item, now=now)
+                offered += 1 if ref else 0
+    return {"armed": len(armed), "offered": offered}
+
+
+def armed_live(row: Mapping[str, Any], *, now: float) -> bool:
+    armed = row.get("armed")
+    return isinstance(armed, Mapping) and now - as_float(armed.get("at")) <= ARMED_SHELF_S
+
+
+def closed_with(store: StoreLike, ident: str, *, turn: int | None,
+                run_id: str = "") -> dict[str, Any] | None:
+    """BRIEF 445: the fired intention names the turn that carried it."""
+    state = load(store)
+    for row in state.get("intentions") or ():
+        if row.get("id") != ident:
+            continue
+        row["closed_turn"] = turn
+        row["closed_run"] = run_id
+        save(store, state)
+        append_ledger(store, LEDGER_SOURCE, {"event": "closed", "id": ident, "turn": turn,
+                                             "run_id": run_id, "status": row.get("status")},
+                      writer=WRITER)
+        return row
+    return None
 
 
 def cap(rows: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
@@ -311,6 +587,11 @@ def agenda_items(store: StoreLike, *, now: float,
         #: this is the one place that distinction is acted on.
         if in_refractory(row, now=now):
             continue
+        #: BRIEF 445: a row that waits for an opening (`trigger.on`) is offered
+        #: only while an opening it matched is fresh (`arm`); a row with no
+        #: opening (a promoted or minted one) takes any, as before.
+        if (row.get("trigger") or {}).get("on") and not armed_live(row, now=now):
+            continue
         ident = str(row.get("id") or "")
         if not ident:
             continue
@@ -321,6 +602,8 @@ def agenda_items(store: StoreLike, *, now: float,
             target=None,
             best_moment=agenda.MOMENT_ATTENTIVE if relational else agenda.MOMENT_ANY,
             why="intention",
+            #: BRIEF 445: an armed row is on the agenda while its opening lasts.
+            shelf_life_s=ARMED_SHELF_S if row.get("armed") else None,
         ))
     return out
 
@@ -334,6 +617,8 @@ def fired(store: StoreLike, ident: str, *, now: float, note: str = "") -> dict[s
         row["last_fired_ts"] = now
         row["fired_count"] = as_int(row.get("fired_count")) + 1
         row["note"] = truncate(note, NOTE_CHARS)
+        #: BRIEF 445: the opening is spent by the firing.
+        row.pop("armed", None)
         if row.get("fire_mode") == "once":
             row["status"] = "fired"
         save(store, state)
@@ -823,6 +1108,17 @@ def register_faculties() -> None:
 
 
 __all__ = [
+    "ARMED_SHELF_S",
+    "DOABLE",
+    "WHENS",
+    "arm",
+    "closed_with",
+    "intend",
+    "intention_for",
+    "match_openings",
+    "opening_of",
+    "parse_when_do",
+    "refusal",
     "SPEAKER_KEY_RE",
     "SPEAKER_KEY_SEP",
     "binding_key",
