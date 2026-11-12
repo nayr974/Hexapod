@@ -1,0 +1,39 @@
+marks, all 392: {'right': 159, 'empty': 73, 'wrong subject': 107, 'wrong span': 47, 'refused': 6}
+reachy {'right': 7, 'wrong subject': 2, 'wrong span': 1, 'empty': 1}
+reachy-iv {'right': 152, 'empty': 72, 'wrong subject': 105, 'wrong span': 46, 'refused': 6}
+by kind:
+  None {'refused': 1, 'wrong subject': 5, 'right': 4, 'wrong span': 1}
+  any {'right': 59, 'wrong subject': 77, 'empty': 1, 'wrong span': 3}
+  conversation {'empty': 16, 'wrong span': 1, 'right': 10, 'refused': 1}
+  curiosity {'refused': 1}
+  day {'right': 39, 'wrong span': 31, 'empty': 21, 'wrong subject': 2}
+  fact {'wrong subject': 13, 'right': 7, 'empty': 12}
+  made {'empty': 4}
+  moment {'right': 18, 'empty': 1, 'wrong subject': 10, 'refused': 2}
+  pref {'refused': 1}
+  week {'empty': 18, 'wrong span': 11, 'right': 22}
+misread candidates: [1916, 1990, 1992, 2118, 2120, 2141, 2186, 2188, 2190, 2191, 2312, 2313]
+REPLAY marks, all 392: {'right': 180, 'wrong subject': 119, 'empty': 82, 'wrong span': 5, 'refused': 6}
+  None {'refused': 1, 'wrong subject': 7, 'right': 2, 'wrong span': 1}
+  any {'right': 54, 'wrong subject': 83, 'empty': 1, 'wrong span': 2}
+  conversation {'right': 10, 'empty': 17, 'refused': 1}
+  curiosity {'refused': 1}
+  day {'right': 50, 'empty': 36, 'wrong span': 2, 'wrong subject': 5}
+  fact {'wrong subject': 13, 'right': 7, 'empty': 12}
+  made {'empty': 4}
+  moment {'right': 18, 'empty': 1, 'wrong subject': 10, 'refused': 2}
+  pref {'refused': 1}
+  week {'empty': 11, 'right': 39, 'wrong subject': 1}
+logged -> replay: {('right', 'right'): 144, ('right', 'wrong subject'): 14, ('empty', 'right'): 8, ('wrong subject', 'wrong subject'): 103, ('empty', 'empty'): 65, ('wrong span', 'empty'): 16, ('wrong span', 'wrong span'): 5, ('wrong span', 'right'): 24, ('refused', 'refused'): 6, ('wrong subject', 'right'): 4, ('wrong span', 'wrong subject'): 2, ('right', 'empty'): 1}
+logged empties by why:
+   29 a day or week not over yet (its note is written the night after); the day's moments or turns were in the store
+   17 only in his session's turns (out of the inner life's reach by rule)
+   12 its own session's turns hold the words; the conversation leg keeps the FTS top 2 (K_FTS) across all sessions before the session filter
+    6 in reach: day
+    3 only under another kind: moment,turn
+    2 only under another kind: day,moment
+    1 in reach: moment (beyond the 500-row window)
+    1 in reach: moment
+    1 only under another kind: moment
+    1 only under another kind: day,moment,turn
+misread: 0 of 12 phrase candidates on reading (see results)

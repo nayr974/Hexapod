@@ -1,0 +1,25 @@
+# 442 C7: gx10-2-side arithmetic over bench/442/facts_after.jsonl (JSON only). The on-subject rule is
+# mark.py's: a line is on subject when it shares a content word (replay.py's list) with the query.
+import json, re, sys
+B = sys.argv[1]
+STOP = set(open(f"{B}/scripts/replay.py.txt").read().split('STOP = set("""')[1].split('"""')[0].split())
+NC = re.compile(r"^(w\d{1,2}|january|february|march|april|june|july|august|september|october|november|"
+                r"december|monday|tuesday|wednesday|thursday|friday|saturday|sunday|mondays|nov|oct)$")
+def words(t): return {w for w in re.sub(r"[^a-z0-9]+", "-", (t or "").lower()).strip("-").split("-")}
+def content(q): return {w for w in words(q) if len(w) > 2 and w not in STOP and not w.isdigit() and not NC.match(w)}
+tot = {"old": [0, 0], "new": [0, 0]}; calls_off = {"old": 0, "new": 0}; n = 0
+for line in open(f"{B}/facts_after.jsonl"):
+    r = json.loads(line); n += 1
+    q = content(r["args"]["query"])
+    for side in ("old", "new"):
+        off = sum(1 for ln in r[side] if q and not (q & words(ln.split(" · ", 2)[-1])))
+        tot[side][0] += len(r[side]) - off; tot[side][1] += off
+        if r[side] and off * 2 > len(r[side]): calls_off[side] += 1
+print("fact-leg calls", n)
+for side in ("old", "new"):
+    print(side, "lines on subject", tot[side][0], "off", tot[side][1], "calls with most fact lines off", calls_off[side])
+for i in (1761, 1762, 2187):
+    for line in open(f"{B}/facts_after.jsonl"):
+        r = json.loads(line)
+        if r["id"] == i:
+            print(i, r["args"]["query"], "| new:", [x[:70] for x in r["new"][:3]])

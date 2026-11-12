@@ -1,0 +1,8 @@
+# 442 C3b: when each day note and week chapter was written (ledger source 'episodic'). Read-only.
+import sqlite3, datetime, json
+c = sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro", uri=True)
+print("clock", datetime.datetime.now(datetime.timezone.utc).isoformat())
+SQL=("select id, ts, json_extract(json,'$.event'), json_extract(json,'$.date'), json_extract(json,'$.week'), json_extract(json,'$.chapter') "
+     "from ledger where source='episodic' and ts>='2026-10-25' and json_extract(json,'$.event') in ('episode','chapter') order by id")
+print("Q:", SQL)
+for r in c.execute(SQL): print(" ", r)

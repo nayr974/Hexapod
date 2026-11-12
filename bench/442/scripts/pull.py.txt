@@ -1,0 +1,16 @@
+# 442 C2: every recall_memory tool_calls row 11-04..11-11 UTC, its session (runs), and its run's assistant text. Read-only.
+import sqlite3, datetime, json, sys
+c = sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro", uri=True)
+sys.stderr.write("clock %s\n" % datetime.datetime.now(datetime.timezone.utc).isoformat())
+SQL = ("select t.id, t.ts, t.run_id, r.session_id, t.arguments, t.result, t.ms, t.error from tool_calls t "
+       "left join (select run_id, min(session_id) session_id from runs group by run_id) r on r.run_id=t.run_id "
+       "where t.name='recall_memory' and t.ts>='2026-11-04' and t.ts<'2026-11-12' order by t.id")
+sys.stderr.write("Q: %s\n" % SQL)
+n = 0
+for row in c.execute(SQL):
+    tid, ts, run, sess, a, res, ms, err = row
+    said = [x[0] for x in c.execute("select text from turns where run_id=? and role='assistant' order by id", (run,))]
+    print(json.dumps({"id": tid, "ts": ts, "run": run, "session": sess, "args": json.loads(a or "null"),
+                      "result": json.loads(res or "null"), "ms": ms, "error": err, "said": said}))
+    n += 1
+sys.stderr.write("rows %d\n" % n)

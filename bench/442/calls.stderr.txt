@@ -1,0 +1,3 @@
+clock 2026-11-12T00:19:55.809854+00:00
+Q: select t.id, t.ts, t.run_id, r.session_id, t.arguments, t.result, t.ms, t.error from tool_calls t left join (select run_id, min(session_id) session_id from runs group by run_id) r on r.run_id=t.run_id where t.name='recall_memory' and t.ts>='2026-11-04' and t.ts<'2026-11-12' order by t.id
+rows 392

@@ -1,0 +1,134 @@
+# 442 C5: the marks, on gx10-2, over bench/442/calls.jsonl (what the robot got, as logged)
+# and bench/442/replay.jsonl (span, content words, evidence, the replay). JSON only, never the store.
+# Rules, in order:
+#   refused      the logged result is ok:false (a schema refusal)
+#   empty        found 0, and the evidence search names a row the words and span match
+#   right        found 0 and nothing matches anywhere; or found > 0 and neither rule below fires
+#   wrong span   a span was asked (since/until, a direct span, or a day the query text names)
+#                and more than half the answer's dated lines fall outside it
+#   wrong subject more than half the answer's lines share no content word with the query
+#   misread      a right answer the run's own text calls empty or failed (flagged by phrase, then read)
+import json, re, sys, collections
+
+B = sys.argv[1] if len(sys.argv) > 1 else "bench/442"
+calls = {json.loads(l)["id"]: json.loads(l) for l in open(f"{B}/calls.jsonl")}
+rep = [json.loads(l) for l in open(f"{B}/replay.jsonl")]
+#: content words come from the replay (replay.py's list); week ids, months and weekdays are a span, not a subject
+NOT_CONTENT = re.compile(r"^(w\d{1,2}|january|february|march|april|june|july|august|september|october|november|"
+                         r"december|monday|tuesday|wednesday|thursday|friday|saturday|sunday|mondays|nov|oct)$")
+
+DATE = re.compile(r"^(\d{4}-\d{2}-\d{2})")
+WEEK = re.compile(r"^(\d{4})-W(\d{2})")
+EMPTY_TALK = re.compile(r"came back empty|returned nothing|returns? empty|returned empty|no results|nothing came back|"
+                        r"found nothing|zero hits|0 hits|came up empty|empty result|returned no|nothing there|"
+                        r"has no record|no record of", re.I)
+
+
+def slugw(text):
+    return set(re.sub(r"[^a-z0-9]+", "-", (text or "").lower()).strip("-").split("-"))
+
+
+def line_day(line):
+    m = DATE.match(line)
+    if m:
+        return m.group(1), m.group(1)
+    m = WEEK.match(line)
+    if m:
+        import datetime as dt
+        mon = dt.date.fromisocalendar(int(m.group(1)), int(m.group(2)), 1)
+        return mon.isoformat(), (mon + dt.timedelta(days=6)).isoformat()
+    return None
+
+
+def mark(r, c):
+    res = c["result"] or {}
+    if not res.get("ok"):
+        return "refused", {}
+    lines = res.get("memories") or []
+    if not lines:
+        return ("empty", {"row": r["evidence"][0]}) if r["evidence"] else ("right", {})
+    words = {w for w in r["words"] if not NOT_CONTENT.match(w)}
+    lo, hi = r["span"]
+    off = sum(1 for ln in lines if words and not (words & slugw(ln)))
+    dated = [line_day(ln) for ln in lines]
+    dated = [d for d in dated if d]
+    out = [d for d in dated if (hi is not None and d[0] > hi) or (lo is not None and d[1] < lo)]
+    info = {"lines": len(lines), "off_subject": off, "dated": len(dated), "out_of_span": len(out)}
+    if (lo or hi) and dated and len(out) * 2 > len(dated):
+        return "wrong span", info
+    if words and off * 2 > len(lines):
+        return "wrong subject", info
+    return "right", info
+
+
+rows = []
+for r in rep:
+    c = calls[r["id"]]
+    m, info = mark(r, c)
+    rows.append({"id": r["id"], "ts": r["ts"], "session": r["session"], "today": r["today"],
+                 "kind": c["args"].get("kind"), "args": c["args"], "mark": m, "info": info,
+                 "found": (c["result"] or {}).get("found"), "replay_found": r["replay_found"],
+                 "said_flag": bool(EMPTY_TALK.search(" ".join(c["said"] or [])))})
+
+# misread candidates: right, found > 0, the run's text talks of an empty/failed search,
+# and no other call in the same run came back empty or refused
+by_run = collections.defaultdict(list)
+for x in rows:
+    by_run[calls[x["id"]]["run"]].append(x)
+for x in rows:
+    sib = by_run[calls[x["id"]]["run"]]
+    x["misread_candidate"] = (x["mark"] == "right" and (x["found"] or 0) > 0 and x["said_flag"]
+                              and not any(s["found"] in (0, None) for s in sib))
+
+json.dump(rows, open(f"{B}/marks.json", "w"), indent=0)
+cnt = collections.Counter(x["mark"] for x in rows)
+print("marks, all 392:", dict(cnt))
+for sess in ("reachy", "reachy-iv"):
+    print(sess, dict(collections.Counter(x["mark"] for x in rows if x["session"] == sess)))
+print("by kind:")
+for k in sorted({str(x["kind"]) for x in rows}):
+    print(" ", k, dict(collections.Counter(x["mark"] for x in rows if str(x["kind"]) == k)))
+print("misread candidates:", [x["id"] for x in rows if x["misread_candidate"]])
+
+# The same rules over the REPLAY (the live code today, the store as it stood at each call):
+# what is still broken after 403/406, which is what a fix must address.
+def mark_replay(r):
+    fake = {"result": {"ok": r["replay_ok"], "memories": r["replay"]}}
+    if r["replay_ok"] is None:
+        fake["result"]["ok"] = False
+    return mark(r, fake)
+
+for x, r in zip(rows, rep):
+    x["replay_mark"], x["replay_info"] = mark_replay(r)
+json.dump(rows, open(f"{B}/marks.json", "w"), indent=0)
+print("REPLAY marks, all 392:", dict(collections.Counter(x["replay_mark"] for x in rows)))
+for k in sorted({str(x["kind"]) for x in rows}):
+    print(" ", k, dict(collections.Counter(x["replay_mark"] for x in rows if str(x["kind"]) == k)))
+print("logged -> replay:", dict(collections.Counter((x["mark"], x["replay_mark"]) for x in rows)))
+
+# Why each LOGGED empty was empty (the evidence row's kind and whether the call could reach it)
+REACH = {"fact": {"fact"}, "moment": {"moment"}, "made": {"made"}, "day": {"day"}, "week": {"day"},
+         "conversation": {"turn"}, "any": {"fact", "moment", "made", "day", "turn"}}
+why = collections.Counter()
+for x, r in zip(rows, rep):
+    if x["mark"] != "empty":
+        continue
+    k, s, ev = x["kind"], x["session"], r["evidence"]
+    inreach = [e for e in ev if e["kind"] in REACH.get(k, set()) and (e["kind"] != "turn" or e.get("session") == s)]
+    if k in ("day", "week") and r["span"][1] and r["span"][1] >= x["today"]:
+        w = "a day or week not over yet (its note is written the night after); the day's moments or turns were in the store"
+    elif inreach and inreach[0]["kind"] == "turn":
+        w = "its own session's turns hold the words; the conversation leg keeps the FTS top 2 (K_FTS) across all sessions before the session filter"
+    elif inreach:
+        w = "in reach: " + inreach[0]["kind"] + (" (beyond the 500-row window)" if inreach[0].get("in_500_window") is False else "")
+    elif s == "reachy-iv" and any(e["kind"] == "turn" and e.get("session") == "reachy" for e in ev):
+        w = "only in his session's turns (out of the inner life's reach by rule)"
+    else:
+        w = "only under another kind: " + ",".join(sorted({e["kind"] for e in ev}))
+    x["empty_why"] = w
+    why[w] += 1
+json.dump(rows, open(f"{B}/marks.json", "w"), indent=0)
+print("logged empties by why:")
+for w, n in why.most_common():
+    print(f"  {n:3d} {w}")
+print("misread: 0 of", sum(x["misread_candidate"] for x in rows), "phrase candidates on reading (see results)")

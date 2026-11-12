@@ -1,0 +1,6 @@
+clock 2026-11-12T00:25:25.366605+00:00
+Q: select ts, json_extract(json,'$.event'), json_extract(json,'$.date'), json_extract(json,'$.week') from ledger where source='episodic' and json_extract(json,'$.event') in ('episode','chapter')
+Q: select t.id, t.ts, t.arguments, t.result, r.session_id from tool_calls t left join (select run_id, min(session_id) session_id from runs group by run_id) r on r.run_id=t.run_id where t.name='recall_memory' and t.ts>='2026-11-04' and t.ts<'2026-11-12' order by t.id
+Q: select max(id) from ledger where source='memory' and ts<=?
+calls 392; writes refused by the proxy (the tool's own ledger row): 386
+clock 2026-11-12T00:27:34.485426+00:00

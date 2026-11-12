@@ -1,0 +1,16 @@
+# 442 C1: the census. recall_memory calls by session and UTC day, by kind; the memory ledger's
+# daily volume (the moment leg reads its newest 500); mind.made rows. Read-only.
+import sqlite3, datetime
+c = sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro", uri=True)
+print("clock", datetime.datetime.now(datetime.timezone.utc).isoformat())
+def q(sql, *a):
+    print("Q:", sql, a)
+    for r in c.execute(sql, a): print("  ", r)
+W = "t.name='recall_memory' and t.ts>='2026-11-04' and t.ts<'2026-11-12'"
+q(f"select r.session_id, substr(t.ts,1,10), count(*) from tool_calls t left join (select distinct run_id, session_id from runs) r on r.run_id=t.run_id where {W} group by 1,2 order by 1,2")
+q(f"select count(*) from tool_calls t where {W}")
+q(f"select json_extract(arguments,'$.kind'), count(*), sum(json_extract(result,'$.found')=0), sum(coalesce(json_extract(result,'$.ok'),0)=0) from tool_calls t where {W} group by 1")
+q("select substr(ts,1,10), count(*), sum(json_extract(json,'$.event')='mark_moment'), sum(json_extract(json,'$.event')='recall_memory') from ledger where source='memory' and ts>='2026-11-04' and ts<'2026-11-12' group by 1")
+q("select count(*) from ledger where source='memory' and json_extract(json,'$.event')='mark_moment'")
+q("select count(*), min(ts), max(ts) from ledger where source='social' and json_extract(json,'$.event')='mind.made'")
+q("select count(*) from state where key like 'fact.%'")

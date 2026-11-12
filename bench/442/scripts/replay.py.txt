@@ -1,0 +1,253 @@
+# 442 C4: every recall_memory call of 2026-11-04..11-11 UTC re-run READ-ONLY through the
+# live tree's own executor (brain.tools.memory.build -> recall_memory), against
+# Store.open_read_only wrapped in a proxy that (a) refuses append/set before SQLite
+# sees them and (b) shows each call the store AS IT STOOD at the call: ledger rows
+# up to the call's id cutoff, day notes and chapters only once their `episodic`
+# ledger row was written, facts only once first seen, turns only up to the call.
+# The robot's "today" is the call's own service_day. Then, for each call, the
+# evidence search: rows the query's content words and asked span match, anywhere
+# in the store (facts, mark_moment rows, day notes, mind.made, turns of either
+# session), each with whether the call's kind and session could reach it.
+# Run on gx10-1: ssh ryan@192.168.88.1 'cd ~/Repos/Hexapod && PYTHONPATH=... .venv/bin/python -' < replay.py
+import asyncio, datetime as dt, json, re, sys, types
+from zoneinfo import ZoneInfo
+
+from brain.store.store import Store
+from brain.store.boundary import service_day
+from brain.tools import memory
+from brain.tools.config import ToolsConfig
+
+DB = "/home/ryan/.local/share/hexapod/hexapod.db"
+TZ = ZoneInfo("America/Vancouver")
+err = sys.stderr.write
+err("clock %s\n" % dt.datetime.now(dt.timezone.utc).isoformat())
+ro = Store.open_read_only(DB)
+conn = ro._conn
+
+def utc(ts):
+    return dt.datetime.fromisoformat(ts.replace("Z", "+00:00"))
+
+Q_WRITTEN = ("select ts, json_extract(json,'$.event'), json_extract(json,'$.date'), json_extract(json,'$.week') "
+             "from ledger where source='episodic' and json_extract(json,'$.event') in ('episode','chapter')")
+err("Q: %s\n" % Q_WRITTEN)
+day_written, week_written = {}, {}
+for ts, ev, d, w in conn.execute(Q_WRITTEN):
+    if ev == "episode":
+        day_written.setdefault(d, ts)
+    else:
+        week_written.setdefault(w, ts)
+
+
+class AsOf:
+    """The read-only store as it stood at `ts`. Writes refused here, before SQLite."""
+
+    def __init__(self, inner, ts, cutoff):
+        self.inner, self.ts, self.cutoff = inner, ts, cutoff
+        self.refused = 0
+
+    def append(self, *a, **k):
+        self.refused += 1
+        raise PermissionError("442 replay: no writes")
+
+    set = append
+
+    def get(self, table, key):
+        row = self.inner.get(table, key)
+        if row is None or table != "state" or key not in ("mind.episodic", "mind.episodic_archive"):
+            return row
+        row = dict(row)
+        payload = dict(row.get("json") or {})
+        if "episodes" in payload:
+            payload["episodes"] = [e for e in payload["episodes"]
+                                   if day_written.get(str(e.get("date")), "") <= self.ts]
+        if "chapters" in payload:
+            payload["chapters"] = [c for c in payload["chapters"]
+                                   if week_written.get(str(c.get("week")), "") <= self.ts]
+        row["json"] = payload
+        return row
+
+    def query(self, table, where=None, order=None, limit=None):
+        where = dict(where or {})
+        if table == "ledger" and "id" not in where:
+            where["id"] = {"<=": self.cutoff}
+        rows = self.inner.query(table, where, order, limit)
+        if table == "turns":
+            rows = [r for r in rows if str(r.get("ts") or "") <= self.ts]
+        if table == "state":
+            def seen(r):
+                p = r.get("json") if isinstance(r.get("json"), dict) else {}
+                return str(p.get("first_seen") or p.get("at") or r.get("updated_at") or "")
+            rows = [r for r in rows if seen(r) <= self.ts]
+        return rows
+
+    def __getattr__(self, name):
+        return getattr(self.inner, name)
+
+
+STOP = set("""the and for was are but not you your with from this that what when where which who whom why how
+have has had his her him she they them their there then than been being into onto over under about after
+before again also just like some any all its it's i'm im ive i've me my mine our out off one two did does
+doing done get got let lets say said says see seen saw can could would should will yet still very much more
+most only own same such too now here today tonight yesterday morning evening night day days week weeks
+time times thing things something nothing anything everything ryan ryans reachy robot""".split())
+
+MONTHS = {m: i for i, m in enumerate(
+    ["january", "february", "march", "april", "may", "june", "july", "august",
+     "september", "october", "november", "december"], 1)}
+
+
+def content_words(text):
+    return sorted({w for w in memory.slug(text, limit=10_000).split("-")
+                   if len(w) > 2 and w not in STOP and not w.isdigit()})
+
+
+def text_span(query, today):
+    """A day the query's TEXT names, beyond what _direct_span reads."""
+    t = (query or "").lower()
+    m = re.search(r"\b(\d{4}-\d{2}-\d{2})\b", t)
+    if m:
+        return m.group(1), m.group(1)
+    m = re.search(r"\b(" + "|".join(MONTHS) + r")\s+(\d{1,2})\b", t)
+    if m:
+        d = dt.date(today.year, MONTHS[m.group(1)], int(m.group(2))).isoformat()
+        return d, d
+    if re.search(r"\b(today|tonight|this morning|this evening|this afternoon|just now|right now)\b", t):
+        return today.isoformat(), today.isoformat()
+    if re.search(r"\byesterday\b", t):
+        d = (today - dt.timedelta(days=1)).isoformat()
+        return d, d
+    m = re.search(r"\b(\d{4})-w(\d{2})\b", t)
+    if m:
+        return memory._week_span(f"{m.group(1)}-W{m.group(2)}")
+    return None
+
+
+def asked_span(args, today):
+    q = str(args.get("query") or "")
+    since, until = args.get("since"), args.get("until")
+    span = memory._direct_span(q, today) or text_span(q, today)
+    los = [p for p in (since and str(since)[:10], span and span[0]) if p]
+    his = [p for p in (until and str(until)[:10], span and span[1]) if p]
+    return (max(los) if los else None), (min(his) if his else None)
+
+
+def robot_day_of(ts):
+    return service_day(utc(ts).astimezone(TZ)).isoformat()
+
+
+def in_span(day, lo, hi):
+    return (lo is None or day >= lo) and (hi is None or day <= hi)
+
+
+def hits_words(text, words, need):
+    have = set(memory.slug(text or "", limit=100_000).split("-"))
+    got = [w for w in words if w in have]
+    return got if len(got) >= need else None
+
+
+def evidence(call_ts, cutoff, session, words, lo, hi):
+    """Rows matching the words and span, anywhere, as at the call. At most 3 per kind."""
+    need = min(2, len(words)) if words else 0
+    out = []
+    if not words and lo is None:
+        return out
+    # facts
+    for r in ro.query("state", {"key": {"like": "fact.%"}}):
+        p = r.get("json") or {}
+        when = str(p.get("first_seen") or p.get("at") or r.get("updated_at") or "")
+        if when > call_ts:
+            continue
+        if not in_span(robot_day_of(when) if when else "", lo, hi):
+            continue
+        got = hits_words(p.get("fact"), words, need) if words else []
+        if got is not None:
+            out.append({"kind": "fact", "row": r.get("key"), "at": when, "words": got,
+                        "text": str(p.get("fact"))[:200]})
+    # mark_moment rows: all of them by the (source, event, id) index, as at the call
+    moments = ro.query("ledger", {"source": "memory", "event": "mark_moment", "id": {"<=": cutoff}},
+                       order="id desc")
+    window = ro.query("ledger", {"source": "memory", "id": {"<=": cutoff}}, order="id desc", limit=500)
+    oldest_in_window = min((int(r["id"]) for r in window), default=0)
+    for r in moments:
+        p = r.get("json") or {}
+        when = str(p.get("at") or r.get("ts") or "")
+        if not in_span(robot_day_of(when), lo, hi):
+            continue
+        got = hits_words(p.get("moment"), words, need) if words else []
+        if got is not None:
+            out.append({"kind": "moment", "row": f"ledger {r['id']}", "at": when, "words": got,
+                        "in_500_window": int(r["id"]) >= oldest_in_window,
+                        "text": str(p.get("moment"))[:200]})
+    # day notes and chapters written before the call
+    st = AsOf(ro, call_ts, cutoff)
+    from mind import episodic
+    for e in episodic.load(st).get("episodes") or []:
+        d = str(e.get("date"))
+        if in_span(d, lo, hi):
+            got = hits_words(episodic.episode_text(e), words, need) if words else []
+            if got is not None or (lo is not None and lo == hi):
+                out.append({"kind": "day", "row": f"mind.episodic {d}", "at": day_written.get(d), "words": got})
+    # mind.made
+    for r in ro.query("ledger", {"source": "social", "event": "mind.made", "id": {"<=": cutoff}}):
+        p = r.get("json") or {}
+        if not in_span(robot_day_of(r["ts"]), lo, hi):
+            continue
+        got = hits_words(f"{p.get('topic')} {p.get('text')}", words, need) if words else []
+        if got is not None:
+            out.append({"kind": "made", "row": f"ledger {r['id']}", "at": r["ts"], "words": got})
+    # turns of both robot sessions (FTS), user and assistant
+    if words:
+        match = " OR ".join(f'"{w}"' for w in words[:12])
+        sql = ("select t.id, t.ts, t.session_id, t.role, t.source, t.text from turns_fts f join turns t on t.id=f.rowid "
+               "where turns_fts match ? and t.ts<=? and t.session_id in ('reachy','reachy-iv') order by rank limit 60")
+        for tid, ts, sess, role, src, text in conn.execute(sql, (match, call_ts)):
+            if not in_span(robot_day_of(ts), lo, hi):
+                continue
+            got = hits_words(text, words, need)
+            if got is not None:
+                out.append({"kind": "turn", "row": f"turns {tid}", "at": ts, "session": sess,
+                            "role": role, "source": src, "words": got, "text": (text or "")[:200]})
+    by = {}
+    kept = []
+    for e in sorted(out, key=lambda e: -len(e.get("words") or [])):
+        k = (e["kind"], e.get("session"))
+        if by.get(k, 0) < 3:
+            by[k] = by.get(k, 0) + 1
+            kept.append(e)
+    return kept
+
+
+tools = {t.name: t for t in memory.build(ToolsConfig())}
+recall = tools["recall_memory"].executor
+SQL = ("select t.id, t.ts, t.arguments, t.result, r.session_id from tool_calls t "
+       "left join (select run_id, min(session_id) session_id from runs group by run_id) r on r.run_id=t.run_id "
+       "where t.name='recall_memory' and t.ts>='2026-11-04' and t.ts<'2026-11-12' order by t.id")
+err("Q: %s\n" % SQL)
+CUT = "select max(id) from ledger where source='memory' and ts<=?"
+err("Q: %s\n" % CUT)
+refused = 0
+n = 0
+for tid, ts, a, res, sess in conn.execute(SQL).fetchall():
+    args = json.loads(a or "{}")
+    logged = json.loads(res or "{}")
+    cutoff = conn.execute(CUT, (ts,)).fetchone()[0]
+    when = utc(ts).astimezone(TZ)
+    memory._wall_clock = lambda when=when: when
+    today = service_day(when)
+    store = AsOf(ro, ts, cutoff)
+    ctx = types.SimpleNamespace(store=store, session_id=sess, run_id="bench-442-replay", turn_source=None)
+    out = asyncio.run(recall(args, ctx))
+    refused += store.refused
+    lo, hi = asked_span(args, today)
+    words = content_words(args.get("query") or "")
+    rec = {"id": tid, "ts": ts, "session": sess, "today": today.isoformat(), "args": args,
+           "span": [lo, hi], "words": words,
+           "logged_found": logged.get("found"), "logged_ok": logged.get("ok", "error" not in logged),
+           "replay_found": out.get("found"), "replay_ok": out.get("ok"),
+           "replay": [str(m)[:400] for m in out.get("memories") or []],
+           "replay_error": out.get("error"),
+           "evidence": evidence(ts, cutoff, sess, words, lo, hi) if args.get("query") or lo else []}
+    print(json.dumps(rec))
+    n += 1
+err("calls %d; writes refused by the proxy (the tool's own ledger row): %d\n" % (n, refused))
+err("clock %s\n" % dt.datetime.now(dt.timezone.utc).isoformat())

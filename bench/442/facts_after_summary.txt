@@ -1,0 +1,6 @@
+fact-leg calls 182
+old lines on subject 77 off 682 calls with most fact lines off 94
+new lines on subject 178 off 82 calls with most fact lines off 23
+1761 Ryan tea mug drinking coffee tea preference | new: ['2026-10-05T15:58 · ryan · Ryan drinks coffee, not tea.']
+1762 coffee not tea mug mug says tea stop defaulting to tea | new: ['2026-10-05T15:58 · ryan · Ryan drinks coffee, not tea.']
+2187 bottle on the desk at the 13:12 look | new: []

@@ -227,6 +227,43 @@ def _since_ok(stamp: Any, since: str | None) -> bool:
     return len(text) >= 10 and text[:10] >= since
 
 
+#: **BRIEF 442: WORDS THAT NAME NO SUBJECT.** The check
+#: (`docs/results/442-recall-tool-check.md`) found the fact leg keeping a row
+#: when "the", "and", "for" or "was" was a substring of it, so every fact
+#: matched every sentence. A small closed list, not a language model: what is
+#: left of a query once these go is what it is about.
+_NO_SUBJECT = frozenset("""
+    the and for was are but not you your with from this that what when where
+    which who whom why how have has had his her him she they them their there
+    then than been being into onto over under about after before again also
+    just like some any all its it's i'm ive me my mine our out off one two did
+    does doing done get got let lets say said says see seen saw can could would
+    should will yet still very much more most only own same such too now here
+    today tonight yesterday morning evening night day days week weeks time
+    times thing things something nothing anything everything told tell asked
+    look looked
+""".split())
+
+
+def _stem(word: str) -> str:
+    """`drinking`, `drinks` and `drink` as one word; nothing cleverer."""
+    for suffix in ("ing", "ed", "s"):
+        if word.endswith(suffix) and not word.endswith("ss") \
+                and len(word) - len(suffix) >= 4 - (suffix == "s"):
+            return word[: -len(suffix)]
+    return word
+
+
+def _terms(text: str) -> set[str]:
+    """The words of `text` that can carry a subject, stemmed.
+
+    **NOT `slug()`.** `slug` cuts at 48 characters and appends a digest, so a
+    long query was matched on its first few words and an 8-hex string.
+    """
+    return {_stem(w) for w in _NOT_SLUG.split(str(text or "").lower())
+            if len(w) > 2 and w not in _NO_SUBJECT and not w.isdigit()}
+
+
 def _recall_facts(store: Any, query: str, about: str | None,
                   since: str | None, counts: dict[str, int]) -> list[str]:
     """`state` rows under the `fact.` grammar, matched on their own words.
@@ -236,23 +273,52 @@ def _recall_facts(store: Any, query: str, about: str | None,
     from the robot's questions about Ryan and CLAUDE.md counts them by prefix
     and never lists them. A tool that walked the keyed table would have
     returned them.
+
+    **BRIEF 442: MATCHED ON THE FACT'S OWN WORDS AND RANKED.** Before it a row
+    was kept when any query word of three letters was a SUBSTRING of its key
+    plus its text. The key carries `<who>`, so "ryan" matched every fact about
+    him; "the" matched "there"; and the rows came back in store order, oldest
+    first, until the tool's ten lines were full -- 564 of the 633 fact lines
+    the check's replay returned shared no content word with the query (call
+    1761, "Ryan tea mug drinking coffee tea preference", got ten September
+    facts and not "Ryan drinks coffee, not tea."). Now:
+
+    * the match is on whole, stemmed words of the FACT TEXT (`_terms`), never
+      the key and never a substring;
+    * every person's name the facts are filed under (each row's `who`, and
+      `about`) is dropped from the query when the query has other words, so a
+      fact is found by what it says and not by naming him or the robot; a
+      query that is only a name still lists that person's facts;
+    * the rows are ranked by how many of the query's words they hold, then
+      newest first, so the ten-line cut drops the weakest and the oldest.
     """
-    want = [w for w in slug(query).split("-") if len(w) > 2]
+    want = _terms(query)
     prefix = f"fact.{slug(about, limit=24)}." if about else "fact."
-    out: list[str] = []
+    rows: list[tuple[str, str, str]] = []
+    names = _terms(about or "")
     for row in store.query("state", {"key": {"like": f"{prefix}%"}}):
         payload = row.get("json") if isinstance(row.get("json"), Mapping) else {}
         text = str(payload.get("fact") or "")
         when = payload.get("at") or row.get("updated_at")
         if not text or not _since_ok(when, since):
             continue
-        hay = f"{row.get('key')} {text}".lower()
-        if want and not any(w in hay for w in want):
-            continue
         who = str(payload.get("who") or "")
-        out.append(" · ".join(p for p in (str(when or "")[:16], who, text) if p))
-        counts["fact"] += 1
-    return out
+        names |= _terms(who)
+        rows.append((str(when or ""), who, text))
+    subject = want - names
+    scored: list[tuple[int, str, str]] = []
+    for when, who, text in rows:
+        score = 0
+        if want:
+            held = _terms(text) if subject else _terms(f"{who} {text}")
+            score = len((subject or want) & held)
+            if not score:
+                continue
+        scored.append((score, when, " · ".join(p for p in (when[:16], who, text) if p)))
+    scored.sort(key=lambda item: item[1], reverse=True)
+    scored.sort(key=lambda item: item[0], reverse=True)
+    counts["fact"] += len(scored)
+    return [line for _, _, line in scored]
 
 
 def _recall_moments(store: Any, source: str, query: str, since: str | None,

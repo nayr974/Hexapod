@@ -1,0 +1,119 @@
+FFFF.F                                                                   [100%]
+=================================== FAILURES ===================================
+___ test_CALL_1761_THE_COFFEE_FACT_COMES_FIRST_AND_THE_SPARE_KEY_NOT_AT_ALL ____
+
+store = <brain.store.store.Store object at 0xf5d6f4bc3d40>
+
+    async def test_CALL_1761_THE_COFFEE_FACT_COMES_FIRST_AND_THE_SPARE_KEY_NOT_AT_ALL(store):
+        """The robot's own query, its own `about`, the ten facts it got and the one it wanted."""
+        await _seed(store)
+    
+        got = await _recall(store, query="Ryan tea mug drinking coffee tea preference",
+                            about="ryan", kind="fact")
+    
+        assert got["ok"] is True
+        assert got["memories"], got
+>       assert got["memories"][0].endswith(COFFEE), got["memories"]
+E       AssertionError: ['2026-11-12T00:35 · ryan · The spare key is in the blue tin on the kitchen shelf.', '2026-11-12T00:35 · ryan · The pr... — a recurring line for him lately.", '2026-11-12T00:35 · ryan · Went to sleep (said so, then said again later).', ...]
+E       assert False
+E        +  where False = <built-in method endswith of str object at 0xf5d6f47a3240>('Ryan drinks coffee, not tea.')
+E        +    where <built-in method endswith of str object at 0xf5d6f47a3240> = '2026-11-12T00:35 · ryan · The spare key is in the blue tin on the kitchen shelf.'.endswith
+
+tests/rules/test_442_a_fact_is_found_by_its_own_words.py:90: AssertionError
+__________________ test_CALL_2187_A_BOTTLE_IS_NOT_A_SPARE_KEY __________________
+
+store = <brain.store.store.Store object at 0xf5d6f4ad0f20>
+
+    async def test_CALL_2187_A_BOTTLE_IS_NOT_A_SPARE_KEY(store):
+        """"bottle on the desk at the 13:12 look" (2026-11-09 20:54Z) got September facts.
+    
+        No seeded fact mentions a bottle, a desk or a look, so the fact leg has
+        nothing to say: "the" and "ryan" are not a subject.
+        """
+        await _seed(store)
+    
+        got = await _recall(store, query="bottle on the desk at the 13:12 look", kind="fact")
+    
+        assert got["ok"] is True
+>       assert got["found"] == 0, got["memories"]
+E       AssertionError: ['2026-11-12T00:35 · ryan · The spare key is in the blue tin on the kitchen shelf.', '2026-11-12T00:35 · ryan · The pr... — a recurring line for him lately.", '2026-11-12T00:35 · ryan · Went to sleep (said so, then said again later).', ...]
+E       assert 9 == 0
+
+tests/rules/test_442_a_fact_is_found_by_its_own_words.py:107: AssertionError
+_______________ test_THE_BEST_MATCH_IS_NOT_CUT_BY_THE_TEN_LINES ________________
+
+store = <brain.store.store.Store object at 0xf5d6f4ad32f0>
+
+    async def test_THE_BEST_MATCH_IS_NOT_CUT_BY_THE_TEN_LINES(store):
+        """Eleven older facts that share one word with the query, then the one that shares three.
+    
+        Before the fix the reader returned rows in store order and the tool kept
+        the first ten, so the newest and best match was the one cut.
+        """
+        for fact in CALL_1761_LINES:
+            await _remember(store, f"{fact} (kitchen)")
+        await _remember(store, "The kitchen shelf by the window holds his tea tin.")
+        await _remember(store, "He keeps the coffee grinder on the kitchen shelf next to the tea tin.")
+    
+        got = await _recall(store, query="coffee grinder kitchen shelf", kind="fact")
+    
+>       assert got["memories"][0].endswith(
+            "He keeps the coffee grinder on the kitchen shelf next to the tea tin."), got["memories"]
+E       AssertionError: ['2026-11-12T00:35 · ryan · The spare key is in the blue tin on the kitchen shelf. (kitchen)', '2026-11-12T00:35 · rya...for him lately. (kitchen)", '2026-11-12T00:35 · ryan · Went to sleep (said so, then said again later). (kitchen)', ...]
+E       assert False
+E        +  where False = <built-in method endswith of str object at 0xf5d6f44ae5b0>('He keeps the coffee grinder on the kitchen shelf next to the tea tin.')
+E        +    where <built-in method endswith of str object at 0xf5d6f44ae5b0> = '2026-11-12T00:35 · ryan · The spare key is in the blue tin on the kitchen shelf. (kitchen)'.endswith
+
+tests/rules/test_442_a_fact_is_found_by_its_own_words.py:123: AssertionError
+_________ test_EQUAL_MATCHES_COME_NEWEST_FIRST_BY_THE_ROWS_OWN_STAMPS __________
+
+store = <brain.store.store.Store object at 0xf5d6f49fda00>
+
+    async def test_EQUAL_MATCHES_COME_NEWEST_FIRST_BY_THE_ROWS_OWN_STAMPS(store):
+        """Among facts that match equally, the newest leads; the order is read off the rows."""
+        for fact in ("The kettle lives on the left burner.",
+                     "The kettle whistles when it boils.",
+                     "The kettle was a gift from his sister."):
+            await _remember(store, fact)
+            await asyncio.sleep(0.005)  # the store stamps in milliseconds; three distinct stamps
+        stamps = {row["json"]["fact"]: str(row["updated_at"])
+                  for row in store.query("state", {"key": {"like": "fact.%"}})}
+    
+        got = await _recall(store, query="kettle", kind="fact")
+    
+        texts = [line.rsplit(" · ", 1)[-1] for line in got["memories"]]
+>       assert texts == sorted(stamps, key=lambda f: stamps[f], reverse=True), (texts, stamps)
+E       AssertionError: (['The kettle lives on the left burner.', 'The kettle whistles when it boils.', 'The kettle was a gift from his sister...les when it boils.': '2026-11-12T00:35:24.024Z', 'The kettle was a gift from his sister.': '2026-11-12T00:35:24.030Z'})
+E       assert ['The kettle ... his sister.'] == ['The kettle ...left burner.']
+E         
+E         At index 0 diff: 'The kettle lives on the left burner.' != 'The kettle was a gift from his sister.'
+E         Use -v to get more diff
+
+tests/rules/test_442_a_fact_is_found_by_its_own_words.py:142: AssertionError
+__ test_A_LONG_QUERY_IS_MATCHED_ON_ALL_ITS_WORDS_NOT_ITS_FIRST_48_CHARACTERS ___
+
+store = <brain.store.store.Store object at 0xf5d6f4a01e50>
+
+    async def test_A_LONG_QUERY_IS_MATCHED_ON_ALL_ITS_WORDS_NOT_ITS_FIRST_48_CHARACTERS(store):
+        """`slug()` cuts at 48 characters and appends a digest; the words past the cut were lost."""
+        await _seed(store)
+    
+        got = await _recall(
+            store, kind="fact",
+            query="what was it that I was told about the drink he has in the morning, coffee")
+    
+>       assert got["memories"] and got["memories"][0].endswith(COFFEE), got["memories"]
+E       AssertionError: ['2026-11-12T00:35 · ryan · The spare key is in the blue tin on the kitchen shelf.', '2026-11-12T00:35 · ryan · The pr... — a recurring line for him lately.", '2026-11-12T00:35 · ryan · Went to sleep (said so, then said again later).', ...]
+E       assert (['2026-11-12T00:35 · ryan · The spare key is in the blue tin on the kitchen shelf.', '2026-11-12T00:35 · ryan · The pr... — a recurring line for him lately.", '2026-11-12T00:35 · ryan · Went to sleep (said so, then said again later).', ...] and False)
+E        +  where False = <built-in method endswith of str object at 0xf5d6f44b21f0>('Ryan drinks coffee, not tea.')
+E        +    where <built-in method endswith of str object at 0xf5d6f44b21f0> = '2026-11-12T00:35 · ryan · The spare key is in the blue tin on the kitchen shelf.'.endswith
+
+tests/rules/test_442_a_fact_is_found_by_its_own_words.py:162: AssertionError
+tokenizers: 6 declared, 5 resolved, 1 skipped by name on this box (nvidia/Qwen3.8-Flash-Next-FP4-Local)
+=========================== short test summary info ============================
+FAILED tests/rules/test_442_a_fact_is_found_by_its_own_words.py::test_CALL_1761_THE_COFFEE_FACT_COMES_FIRST_AND_THE_SPARE_KEY_NOT_AT_ALL
+FAILED tests/rules/test_442_a_fact_is_found_by_its_own_words.py::test_CALL_2187_A_BOTTLE_IS_NOT_A_SPARE_KEY
+FAILED tests/rules/test_442_a_fact_is_found_by_its_own_words.py::test_THE_BEST_MATCH_IS_NOT_CUT_BY_THE_TEN_LINES
+FAILED tests/rules/test_442_a_fact_is_found_by_its_own_words.py::test_EQUAL_MATCHES_COME_NEWEST_FIRST_BY_THE_ROWS_OWN_STAMPS
+FAILED tests/rules/test_442_a_fact_is_found_by_its_own_words.py::test_A_LONG_QUERY_IS_MATCHED_ON_ALL_ITS_WORDS_NOT_ITS_FIRST_48_CHARACTERS
+5 failed, 1 passed in 0.57s
