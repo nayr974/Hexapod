@@ -1395,6 +1395,15 @@ Next: 443, 446, 444, 445, then 418 again.
 HIS WORD (2026-11-12 02:29Z), decision 168: "I think a search for the day should also return facts remembered on that day" -> 446 (6): a day or week search returns the note, then
 the facts, moments and made things stamped in that robot-day; the empty sentence only when all are empty.
 Next: 443, 446, 444, 445, then 418 again.
+446's STORE READ (2026-11-12 02:30Z, gx10-2, read-only): the planning session's "probably honest" was WRONG. A
+2026-10-05 day note EXISTS (an archived vivid day in mind.episodic_archive; day notes begin 09-06). The
+02:16:45Z call (day, since=until=10-05, query "October 5 what happened") found 0 because a day search
+with words still word-matches the summaries. The 02:16:52Z call (moment since 11-07, "music playing
+this week") found 2, not 0: its own 11-11 moments about auditing recall. The fact call was right.
+RULING -> 446 (7): a dated day/week search whose words match nothing returns the range's notes with
+a line saying so; the date is the lookup, the words a filter. 446 prompts 92836550 and step 5 14be3b25
+built; (6) and (7) to add before the landing.
+Next: 443, 446, 444, 445, then 418 again.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
