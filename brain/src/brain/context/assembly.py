@@ -745,7 +745,7 @@ class LiveBlockSource:
         ids = row.get("ids") if isinstance(row, Mapping) else None
         return tuple(ids) if isinstance(ids, list) else ()
 
-    def self_block(self, now: float, prelude: str = "") -> str:
+    def self_block(self, now: float, prelude: str = "", inner: bool = False) -> str:
         rows = {key: self._state(key) for key, _ in SELF_LINES}
         rows.update({key: self._state(key) for key in SELF_EXTRA_KEYS})
         #: BRIEF 404: what the sealed prelude carries, so the goal line has one
@@ -755,7 +755,7 @@ class LiveBlockSource:
             rows[PRELUDE_TEXT_KEY] = prelude
         return render_self(rows, now=now, budget=self.self_budget,
                            count_tokens=self.count_tokens,
-                           soma_enabled=self.soma_enabled)
+                           soma_enabled=self.soma_enabled, inner=inner)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -802,6 +802,9 @@ class AssembledContext:
 THOUGHT_SLOT = "thought"
 #: BRIEF 457 (5): the subconscious's one line, beside the thought.
 NOTICED_SLOT = "noticed"
+#: BRIEF 465 (1): the inner life's private observation and frame, the LAST
+#: block of its pass's user message (never the system position).
+INNER_FRAME_SLOT = "inner_frame"
 
 RECAP_TAIL_ENV = "BRAIN_RECAP_TAIL_LINES"
 RECAP_SLOT = "recap"
@@ -947,7 +950,7 @@ class ContextAssembler:
         return {"elastic_trimmed": head.elastic_trimmed if head is not None else 0,
                 "elastic_span": self.elastic.name if self.elastic is not None else None}
 
-    def _live_self_block(self, stamp: float) -> str:
+    def _live_self_block(self, stamp: float, inner: bool = False) -> str:
         """The live Self block, told what the sealed prelude carries (404).
 
         A live source without the `prelude` keyword (a test double, an older
@@ -956,10 +959,16 @@ class ContextAssembler:
         """
         method = self.live.self_block
         try:
-            takes = "prelude" in inspect.signature(method).parameters
+            params = inspect.signature(method).parameters
         except (TypeError, ValueError):
-            takes = False
-        return method(stamp, prelude=self.prefix) if takes else method(stamp)
+            params = {}
+        kwargs: dict[str, Any] = {}
+        if "prelude" in params:
+            kwargs["prelude"] = self.prefix
+        #: BRIEF 465 (1): asked only of a source that takes it.
+        if inner and "inner" in params:
+            kwargs["inner"] = True
+        return method(stamp, **kwargs)
 
     # -- the stable prefix -------------------------------------------------
     @property
@@ -1276,7 +1285,8 @@ class ContextAssembler:
               self_block: str | None = None, speaker: str | None = None,
               now: float | None = None, session_id: str | None = None,
               system_context: str = "",
-              sealed_only: bool = False) -> AssembledContext:
+              sealed_only: bool = False,
+              inner_life: bool = False) -> AssembledContext:
         """One turn's `messages`, with the tail cut to the budget.
 
         The tail is the live blocks in the rules' order, then recall, then the
@@ -1348,6 +1358,17 @@ class ContextAssembler:
         last: of the protected slots it gives ground first, because the user's
         own words outrank a directive about them -- and the clock, as ever,
         goes last of all.
+
+        **BRIEF 465 (1), decision 178: `inner_life` IS THE PASS'S OWN TAIL.**
+        The inner life's pass ran on this tail with its frame in the system
+        position above the speaking self's lines, and the 500-token budget cut
+        that frame mid-sentence (the frame alone is ~570 tokens). Its tail now
+        renders no line written for the speaking self (`self_block.
+        SPEAKING_LINES`, the reach-out hint, the thought-of-its-own block,
+        `Just noticed:`, the recap) and carries the directive -- the private
+        observation and the frame -- WHOLE, as the LAST block of the user
+        message, outside the budget the live blocks share. The prefix and the
+        history region are untouched.
         """
         stamp = self.clock() if now is None else now
         #: Task 98: `state.room_now.gist` as the live source read it this turn,
@@ -1385,7 +1406,7 @@ class ContextAssembler:
                 else:
                     room = self.live.room(stamp)
             if self_block is None:
-                self_block = (self._live_self_block(stamp)
+                self_block = (self._live_self_block(stamp, inner=inner_life)
                               if self.live is not None else "")
             slots = [
                 TailBlock("now", render_now(stamp, self.tz), protected=True),
@@ -1410,7 +1431,7 @@ class ContextAssembler:
             #: the question. NOT protected -- under budget pressure the recap
             #: is the right thing to drop, since its content is already in the
             #: region above.
-            recap = render_recap(
+            recap = "" if inner_life else render_recap(
                 region.recap_lines(recap_tail_lines()) if region is not None else [])
             if recap:
                 slots.insert([s.name for s in slots].index("user"),
@@ -1446,7 +1467,7 @@ class ContextAssembler:
             #: predates this method must not fail to build a prompt
             #: (`tests/test_warm_sealed_tail.py:Live`).
             thought = ""
-            if last_thought_on() and self.live is not None and hasattr(
+            if not inner_life and last_thought_on() and self.live is not None and hasattr(
                     self.live, "last_thought"):
                 thought = render_thought(
                     self.live.last_thought(), now=stamp,
@@ -1460,7 +1481,8 @@ class ContextAssembler:
             #: session's previous reply) first, else the standing line; a
             #: thought a reply already carried is spent. Two keyed gets, in
             #: the TAIL: the prefix is untouched whatever is shown.
-            if self.live is not None and hasattr(self.live, "subconscious_surface"):
+            if (not inner_life and self.live is not None
+                    and hasattr(self.live, "subconscious_surface")):
                 carried = (self.live.subconscious_carried()
                            if hasattr(self.live, "subconscious_carried") else ())
                 picked = pick_noticed(
@@ -1469,13 +1491,24 @@ class ContextAssembler:
                 if picked is not None:
                     slots.insert([s.name for s in slots].index("recall"),
                                  TailBlock(NOTICED_SLOT, NOTICED_PREFIX + picked["text"]))
+            budget = self.tail_budget
+            if inner_life:
+                #: BRIEF 465 (1): THE FRAME IS LAST AND WHOLE. The directive
+                #: leaves the system position for its own slot at the end of
+                #: the user message, and the budget widens by its size (370
+                #: 3b's rule for the finished piece), so the live blocks keep
+                #: their share and the frame is never cut.
+                frame_text = (system_context or "").strip()
+                slots = [s for s in slots if s.name != SYSTEM_CONTEXT_SLOT]
+                slots.append(TailBlock(INNER_FRAME_SLOT, frame_text, protected=True))
+                budget += self.count_tokens(frame_text) if frame_text else 0
             fitted, tail_tokens, truncated = fit_tail(
-                slots, budget=self.tail_budget, count_tokens=self.count_tokens)
+                slots, budget=budget, count_tokens=self.count_tokens)
             if picked is not None and any(b.name == NOTICED_SLOT for b in fitted):
                 noticed = {"text": picked["text"], "strength": picked["strength"],
                            "ledger_id": picked["ledger_id"], "key": picked["key"],
                            "rule": picked["rule"]}
-            directive = next(b.text for b in fitted if b.name == SYSTEM_CONTEXT_SLOT)
+            directive = next((b.text for b in fitted if b.name == SYSTEM_CONTEXT_SLOT), "")
         prefix = self.prefix
         history_text = region.region_text() if region is not None else ""
         prefix_tokens = (self.aligned.tokens_after if self.aligned

@@ -145,6 +145,7 @@ from .pacing import (
 from .played import PLAYED
 from .sampling import TurnSampling
 from .states import (
+    INNER_LIFE_TRIGGER,
     NOTE_TRIGGERS,
     ROBOT_TURN_SOURCES,
     SOCIAL_TRIGGER,
@@ -4574,6 +4575,11 @@ class RunEngine:
         """
         user_text, directive = note_in_instruction_position(run.turn)
         if self.assembler is not None:
+            #: BRIEF 465 (1): the inner life's pass gets its own tail (no line
+            #: for the speaking self, the frame last). Named only when true, so
+            #: an assembler double that predates it builds every other turn.
+            own_tail = ({"inner_life": True}
+                        if run.turn.trigger == INNER_LIFE_TRIGGER else {})
             built = self.assembler.build(
                 user_text,
                 recall=run.recall_block,
@@ -4588,6 +4594,7 @@ class RunEngine:
                 speaker=self._speaker_label(run),
                 session_id=run.session_id,
                 system_context=directive,
+                **own_tail,
             )
             messages = list(built.messages)
             self._note_room_block(run, built)

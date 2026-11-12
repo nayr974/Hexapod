@@ -143,7 +143,7 @@ async def test_HEALTH_COUNTS_ROWS_SOURCED_SINCE_BOOT_and_the_key_is_declared(sto
     await _drive_pass(store, engine)
     block = mind.health()["inner_life"]
     assert block["rows_sourced"] == 2, block
-    assert set(bk.HEALTH_MIND_INNER_LIFE_ADDS) == {"rows_sourced"}
+    assert set(bk.HEALTH_MIND_INNER_LIFE_ADDS) == {"rows_sourced", "spoke_instead"}
     assert set(bk.HEALTH_MIND_INNER_LIFE_ADDS) <= set(block)
     #: The top-level equality still holds with the nested key in.
     assert bk.HEALTH_MIND in bk.HEALTH_WRITES

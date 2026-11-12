@@ -164,7 +164,12 @@ def ended_trigger(store, *, now: float = NOW) -> il.Trigger:
 
 
 def frame_for(store, trigger, **kw) -> str:
-    return il.InnerLife(make_loop(store, **kw)).turn(trigger).system_context or ""
+    """The pass's frame, without 465's closing grammar sentence (asserted here
+    on every call, so it is never silently absent)."""
+    context = il.InnerLife(make_loop(store, **kw)).turn(trigger).system_context or ""
+    close = "\n\n" + il.FRAME_CLOSE
+    assert context.endswith(close)
+    return context[:-len(close)]
 
 
 # ------------------------------------------------------------------ arm (a)

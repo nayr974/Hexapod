@@ -709,11 +709,14 @@ def test_is_pass_is_a_positive_predicate_over_every_row_shape_task_191() -> None
     #: happened on a pass the engine then refused is still a look. `eyes` is
     #: a dict of four booleans-and-a-key -- never a run -- so `_is_pass` is
     #: unchanged by it, driven below.
+    #: **AND `spoke_instead`, FROM 465** (gx10-2, 2026-11-12): a boolean on
+    #: the pass, True when it wrote no grammar line. Not a run: `_is_pass` is
+    #: unchanged by it.
     shapes = {
         "an admission refusal": {"now", "admission", "discharged", "eyes"},
         "a pass": {"now", "run_id", "state", "counts", "ms", "malformed",
                    "discharged", "research", "max_tool_calls", "timeout_s",
-                   "gist", "eyes"},
+                   "gist", "eyes", "spoke_instead"},
         "a decline: the ended trigger over a conversation of the robot's own":
             {"now", "declined", "discharged"},
         "an arming, which is not a `_row` row at all": {"now"},

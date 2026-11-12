@@ -2514,7 +2514,9 @@ HEALTH_ENGINE_KEYS: frozenset[str] = frozenset({
 #: `HEALTH_WRITES` the way 426 declared `HEALTH_ENGINE_VERIFICATION_ADDS`;
 #: `tests/rules/test_429_an_inner_life_row_has_its_own_source.py` holds the
 #: block equal to it.
-HEALTH_MIND_INNER_LIFE_ADDS: frozenset[str] = frozenset({"rows_sourced"})
+#: BRIEF 465 (4) adds `spoke_instead`, the robot-day's passes that wrote no
+#: grammar line.
+HEALTH_MIND_INNER_LIFE_ADDS: frozenset[str] = frozenset({"rows_sourced", "spoke_instead"})
 
 #: BRIEF 436: the keys `/health.context.seal` carries -- the tokens the
 #: stable prefix's elastic span gave up at the installed seal (0 when none)

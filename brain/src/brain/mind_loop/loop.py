@@ -1910,7 +1910,11 @@ class MindLoop:
                            #: BRIEF 429 (5): rows written with
                            #: `source='inner_life'` since boot. NESTED:
                            #: declared as `HEALTH_MIND_INNER_LIFE_ADDS`.
-                           **self._rows_sourced_health()},
+                           **self._rows_sourced_health(),
+                           #: BRIEF 465 (4): the robot-day's passes that
+                           #: spoke instead of thinking. NESTED: declared
+                           #: as `HEALTH_MIND_INNER_LIFE_ADDS`.
+                           **self._spoke_instead_health()},
             "counters": self.counters.as_dict(),
             "last_error": self.last_error,
         })
@@ -2018,6 +2022,11 @@ class MindLoop:
         except Exception:  # noqa: BLE001 - a health read never costs /health
             log.warning("mind: the reach-out budget could not be read", exc_info=True)
             return None
+
+    def _spoke_instead_health(self) -> dict[str, int]:
+        from .inner_life import spoke_instead_health
+
+        return spoke_instead_health(self)
 
     def _rows_sourced_health(self) -> dict[str, int]:
         from .inner_life import rows_sourced_health

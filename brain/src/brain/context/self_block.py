@@ -210,6 +210,9 @@ class Ctx:
     now: float
     soma_enabled: bool = True
     tz: str = DEFAULT_TZ
+    #: BRIEF 465 (1): the inner life's pass, whose tail carries no line
+    #: written for the speaking self (`SPEAKING_LINES`, the reach-out hint).
+    inner: bool = False
 
     def row(self, key: str) -> Mapping[str, Any] | None:
         """The row at `key` when it is an object, else None."""
@@ -623,7 +626,9 @@ def _goal(ctx: Ctx) -> str:
     #: it until the next re-seal does.
     if not line:
         return ""
-    hint = _reach_out.hint(ctx.state, now=ctx.now, room_fresh_s=ROOM_FRESH_S, tz=ctx.tz)
+    #: BRIEF 465 (1): the hint invites a word to him; a pass speaks to nobody.
+    hint = (False if ctx.inner else
+            _reach_out.hint(ctx.state, now=ctx.now, room_fresh_s=ROOM_FRESH_S, tz=ctx.tz))
     #: BRIEF 451 (6): the step taken today on the focus goal, if any, rendered
     #: from the row at read time (the stored line is bare). Like the hint, it
     #: is news the sealed prelude cannot carry, so the line renders with it.
@@ -909,8 +914,16 @@ LINES: tuple[LineSpec, ...] = (
 )
 
 
+#: BRIEF 465 (1), decision 178: the lines written for the SPEAKING self -- what
+#: it just said to him, when it last saw him, the night's news for his visit.
+#: An inner-life pass renders none of them: each invites a greeting or a reply,
+#: and the pass at 15:54:40Z wrote "Hey Ryan." The goal line stays, its hint
+#: does not (`_goal`).
+SPEAKING_LINES = frozenset({"just_now", "last_seen", "overnight"})
+
+
 def compose(state: Mapping[str, Any], *, now: float, soma_enabled: bool = True,
-            tz: str = DEFAULT_TZ) -> list[str]:
+            tz: str = DEFAULT_TZ, inner: bool = False) -> list[str]:
     """The Self block's lines, in §6's order, before the budget.
 
     One pass over the rows `LiveBlockSource` already read for this turn, so
@@ -918,9 +931,11 @@ def compose(state: Mapping[str, Any], *, now: float, soma_enabled: bool = True,
     renderer raises contributes nothing and the rest of the block still
     renders: a bad row in one engine's state must not cost the turn its self.
     """
-    ctx = Ctx(state=state, now=now, soma_enabled=soma_enabled, tz=tz)
+    ctx = Ctx(state=state, now=now, soma_enabled=soma_enabled, tz=tz, inner=inner)
     lines: list[str] = []
     for spec in LINES:
+        if inner and spec.name in SPEAKING_LINES:
+            continue
         try:
             text = spec.render(ctx)
         except Exception:  # noqa: BLE001 - one bad row is not a lost turn

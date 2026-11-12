@@ -1159,7 +1159,8 @@ async def test_A_MULL_WITH_NOTHING_ARMED_IS_THE_QUIET_PASS(store):
     #: THE OBSERVATION IS THE ONE CONSTANT BOTH CALLERS USE, never a second
     #: spelling of the robot's own prompt.
     turn = il.InnerLife(loop).turn(il.quiet_trigger(0.9))
-    assert turn.text == il.QUIET_OBSERVATION
+    #: BRIEF 465 (2): behind the private tag.
+    assert turn.text == f"{il.PRIVATE_TAG} {il.QUIET_OBSERVATION}"
 
 
 async def test_A_MULL_WITH_AN_ARMED_EVENT_USES_IT_AND_DISARMS_IT(store):

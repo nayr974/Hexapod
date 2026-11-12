@@ -767,6 +767,36 @@ def is_bare_promise(text: str | None, tool_calls: int | None) -> bool:
     return opens_with_promise(text)
 
 
+#: **BRIEF 465 (3), decision 178: A SLIP IS NOT A LESSON.** The inner life's
+#: grammar: the parser's kinds (`mind_loop.deliver.INNER_LIFE_KINDS`, held
+#: equal by `tests/rules/test_465_...`) and the closing THOUGHT line. Spelled
+#: here because this module is below the mind loop and must not import it.
+INNER_LIFE_GRAMMAR: tuple[str, ...] = (
+    "GOAL", "NOTE", "REFLECT", "REMEMBER", "FEEL", "WONDER", "IDEA", "RESOLVE",
+    "DETAIL", "REACT", "THOUGHT")
+_GRAMMAR_LINE_RE = re.compile(rf"^(?:{'|'.join(INNER_LIFE_GRAMMAR)})\b")
+#: The silence spellings (`deliver.SENTINELS`): a pass that wrote only one of
+#: them said nothing, which is not a slip.
+_SILENCE_LINES = frozenset({"STAY_SILENT", "HEARTBEAT_OK", "SAY: STAY_SILENT"})
+#: `turns.source` of the pass's own user row (`states.ROBOT_TURN_SOURCES`).
+INNER_LIFE_ROW_SOURCE = "inner_life"
+
+
+def spoke_instead(text: str | None) -> bool:
+    """BRIEF 465 (3): did an inner-life pass answer instead of thinking?
+
+    True when the output has words and not one grammar line -- only speaking
+    tags and words, like the 15:54:40Z pass's `[EMOTION:happy] [LOOK:ryan]
+    Hey Ryan.` An empty output (the frame's "write nothing") or a silence
+    spelling is not a slip. A line that NAMES a kind counts even if the
+    parser refuses it: the pass tried to think.
+    """
+    lines = [line.strip() for line in (text or "").splitlines() if line.strip()]
+    if not lines or all(line in _SILENCE_LINES for line in lines):
+        return False
+    return not any(_GRAMMAR_LINE_RE.match(line) for line in lines)
+
+
 #: TASK 110 B.5, Ryan 2026-09-26: "We should include short timestamps in the
 #: conversation log." The Now block and recall carry minutes; the history
 #: region's lines carry none, so nothing in the replayed conversation says
@@ -1160,6 +1190,11 @@ class SessionHistory:
         #: snapshot precedes persist ... so it is appended exactly once".
         self._pending: list[HistoryTurn] = []
         self._pending_run: str | None = None
+        #: BRIEF 465 (3): the pending run is an inner-life pass, and the day
+        #: marker as it stood before its first line (a skipped pass gives it
+        #: back, so the next line still opens the day).
+        self._pending_inner = False
+        self._day_before_pending: str | None = None
         #: The highest `turns.id` this region has seen, and the boundary it is
         #: scoped to. Both from the store.
         self.last_row_id = 0
@@ -1187,6 +1222,9 @@ class SessionHistory:
         #: other way to see. It is NOT `dropped`: `dropped` is the ceiling
         #: shedding its oldest entries and is a capacity number.
         self.promises_cut = 0
+        #: BRIEF 465 (3): inner-life passes that spoke instead of thinking and
+        #: were left out of this region (`spoke_instead`).
+        self.spoke_skipped = 0
         #: Task 14 Part E.2, `per_turn` only: the summary block that replaced
         #: the sealed blocks at the ceiling, its words (counted inside
         #: `lines_words`, so the filler bookkeeping needs no second case), and
@@ -1281,6 +1319,7 @@ class SessionHistory:
         self._last_day = None
         self._pending.clear()
         self._pending_run = None
+        self._pending_inner = False
         self.boundary_seq = int(boundary_seq)
         self.last_row_id = max(self.last_row_id, int(boundary_seq))
         self.lines_words = 0
@@ -1292,6 +1331,7 @@ class SessionHistory:
         self.reseeds = 0
         self.dropped = 0
         self.promises_cut = 0
+        self.spoke_skipped = 0
         self.summary = ""
         self.summary_words = 0
         self.summary_at = None
@@ -1357,6 +1397,11 @@ class SessionHistory:
             if run != self._pending_run:
                 added += self._flush_pending()
                 self._pending_run = run
+                self._pending_inner = False
+            if not self._pending:
+                self._day_before_pending = self._last_day
+            if role == "user" and row.get("source") == INNER_LIFE_ROW_SOURCE:
+                self._pending_inner = True
             entry = self._entry(row_id, run, role, row)
             if (entry is not None and role == "assistant"
                     and is_bare_promise(strip_unknown_brackets(str(row.get("text") or "")),
@@ -1369,6 +1414,16 @@ class SessionHistory:
                 # so the question stays and only the empty promise goes.
                 self.promises_cut += 1
                 entry = None
+            if (role == "assistant" and self._pending_inner
+                    and spoke_instead(str(row.get("text") or ""))):
+                #: BRIEF 465 (3): the pass that answered instead of thinking
+                #: is left out WHOLE -- its marker line and its reply -- so no
+                #: later pass learns from it. At ingest, like D.1's cut: the
+                #: `turns` rows are untouched and no sealed byte moves.
+                self._pending.clear()
+                self._last_day = self._day_before_pending
+                self.spoke_skipped += 1
+                entry = None
             if entry is not None:
                 self._pending.append(entry)
             if role == "assistant":
@@ -1380,6 +1435,7 @@ class SessionHistory:
                 # never reached this branch, and `continue` was safe.)
                 added += self._flush_pending()
                 self._pending_run = None
+                self._pending_inner = False
                 # Task 18 Part E: the silence timer arms on every terminal
                 # turn, whether or not this region is anywhere near its
                 # ceiling. It is the session's clock, not the fold's.

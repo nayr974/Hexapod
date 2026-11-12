@@ -53,6 +53,7 @@ from mind.seen_activity import LEDGER_SOURCE as ACTIVITY_SOURCE
 from mind.seen_activity import is_refused as is_refused_activity
 
 from ..context.blocks import HAPPENING_MAX_AGE_S, SEV_STRONG
+from ..context.history import spoke_instead
 from ..turn.states import INNER_LIFE_TRIGGER, ROBOT_TURN_SOURCES
 from . import deliver, route_effects
 
@@ -742,6 +743,15 @@ def frame(max_tool_calls: int = MAX_TOOL_CALLS, *, research: bool = False,
 #: The voice-adjacent frame, DERIVED from the builder above and not a second
 #: copy of it. Named because it is the default every caller had before 258.
 FRAME = frame()
+
+#: **BRIEF 465 (2), decision 178.** Every pass's observation opens with this
+#: tag, so the text says what it is: not a wake, not a turn of anyone's, and
+#: nothing to answer. `prompts/AGENTS.md` names it beside the wake tags.
+PRIVATE_TAG = "[inner life; private; nobody is here to answer]"
+#: **BRIEF 465 (1).** The last sentence before generation, after every block
+#: the frame gathers (the eyes, the scene, the agenda, the conversation): the
+#: grammar, said once more, and what is not in it.
+FRAME_CLOSE = "Write only the lines above; a greeting or a reply is not one of them."
 
 
 # --------------------------------------------------------------- the readings
@@ -2817,6 +2827,38 @@ def arrival_health(mind: Any) -> dict[str, Any]:
                              if isinstance(last, dict) else None)}
 
 
+#: BRIEF 465 (4): the cursor's day count of passes that spoke instead.
+SPOKE_INSTEAD_KEY = "spoke_instead"
+
+
+def spoke_instead_today(seen: dict[str, Any], *, now: float,
+                        tz: str | None = None) -> int:
+    """BRIEF 465 (4): today's count off the cursor, 0 on another day. PURE."""
+    got = seen.get(SPOKE_INSTEAD_KEY)
+    if not isinstance(got, dict) or got.get("day") != scene_day(now, tz):
+        return 0
+    return int(got.get("n") or 0)
+
+
+def spoke_instead_bumped(seen: dict[str, Any], *, now: float,
+                         tz: str | None = None) -> dict[str, Any]:
+    """BRIEF 465 (4): the cursor with today's count one higher. PURE."""
+    return {**seen, SPOKE_INSTEAD_KEY: {
+        "day": scene_day(now, tz),
+        "n": spoke_instead_today(seen, now=now, tz=tz) + 1}}
+
+
+def spoke_instead_health(mind: Any) -> dict[str, int]:
+    """BRIEF 465 (4): `/health.mind.inner_life.spoke_instead`, the robot-day's
+    passes that wrote no grammar line. Never raises."""
+    try:
+        seen = dict((read_state(mind.store, STATE) or {}).get("seen") or {})
+        n = spoke_instead_today(seen, now=mind.now(), tz=mind_tz(mind))
+    except Exception:  # noqa: BLE001 - health never raises
+        n = 0
+    return {SPOKE_INSTEAD_KEY: n}
+
+
 def rows_sourced_health(mind: Any) -> dict[str, int]:
     """BRIEF 429: `/health.mind.inner_life.rows_sourced` -- the pass's
     `role='user'` rows written with `source='inner_life'` since boot, off the
@@ -3061,6 +3103,15 @@ class InnerLife:
         _reasoning, effects, _proposal, _tag = deliver.parse_output(
             outcome.text, effect_re=deliver.INNER_LIFE_RE
         )
+        #: **BRIEF 465 (3): A SLIP IS NOT A LESSON.** A pass that wrote no
+        #: grammar line answered instead of thinking. Its rows stay in the
+        #: store; it applies nothing, it is marked on its row and counted for
+        #: the day, and the history renderer leaves it out of every later
+        #: pass's prompt by the same rule (`history.spoke_instead`). No retry.
+        slipped = spoke_instead(outcome.text)
+        if slipped:
+            effects = []
+            self._count_spoke_instead(now)
         #: TASK 186: lines that NAMED a kind and did not parse. They never
         #: reach `apply_effects`, so without this the row cannot tell "the
         #: model wrote no IDEA" from "it wrote one the parser refused".
@@ -3079,7 +3130,7 @@ class InnerLife:
         #: effects came from and never from them: `parse_thought` reads the
         #: model's own last sentence, so a pass that wrote no line has no gist
         #: and nothing stands in for one.
-        gist = deliver.parse_thought(outcome.text)
+        gist = "" if slipped else deliver.parse_thought(outcome.text)
         #: The state row BEFORE the ledger row, which is `run()`'s order and
         #: its reason: the row is a record of a thought that was kept, and a
         #: thought that failed to persist was not kept.
@@ -3102,6 +3153,8 @@ class InnerLife:
                   counts=counts, ms=ms, malformed=malformed,
                   discharged=discharged, research=research,
                   max_tool_calls=max_calls, timeout_s=timeout_s,
+                  #: BRIEF 465 (3): True on a pass that spoke instead.
+                  spoke_instead=slipped,
                   #: PASSED ALWAYS, KEPT ONLY WHEN THERE IS ONE. `_row` drops
                   #: an empty gist, so the ROW is absent the key rather than
                   #: carrying `""` -- "it wrote no line" and "it wrote an
@@ -3129,6 +3182,19 @@ class InnerLife:
                           for e in effects
                           if e.get("kind") in ("DETAIL", "RESOLVE")
                           and e.get("source")]}
+
+    def _count_spoke_instead(self, now: float) -> None:
+        """BRIEF 465 (4): the robot-day's count of passes that spoke instead,
+        on the cursor (`seen.spoke_instead`), so a restart keeps the day.
+        Read-modify-write on the loop thread. Never raises."""
+        try:
+            cursor = read_state(self.store, STATE) or {}
+            seen = dict(cursor.get("seen") or {})
+            seen = spoke_instead_bumped(seen, now=now, tz=mind_tz(self.mind))
+            write_state(self.store, STATE, {**cursor, "seen": seen}, writer=WRITER)
+        except Exception:  # noqa: BLE001 - accounting never costs the pass
+            log.warning("inner_life: the spoke_instead count was not written",
+                        exc_info=True)
 
     def _note_admitted(self, trigger: Trigger, offer: dict[str, Any] | None, *,
                        now: float) -> None:
@@ -3542,7 +3608,8 @@ class InnerLife:
         from ..turn.turns import Turn
 
         return Turn(
-            text=trigger.observation,
+            #: BRIEF 465 (2): the observation says it is private.
+            text=f"{PRIVATE_TAG} {trigger.observation}",
             session_id=getattr(self.mind.config, "proposer_session", deliver.PROPOSER_SESSION),
             trigger=SOURCE,
             via=None,
@@ -3564,9 +3631,11 @@ class InnerLife:
             #:
             #: ONLY THIS TRIGGER. A quiet or briefing pass is not about what was
             #: said and gets `FRAME` alone.
+            #: BRIEF 465 (1): the frame ends on the grammar sentence, after
+            #: every block `_frame_for` appends.
             system_context=self._frame_for(
                 trigger, research=research, max_tool_calls=max_tool_calls,
-                readings=readings, eyes=eyes),
+                readings=readings, eyes=eyes) + "\n\n" + FRAME_CLOSE,
             read_only=True,
             wire_priority=AMBIENT_PRIORITY,
             directives=tuple(d for d in OBSERVATION_DIRECTIVES
@@ -4170,6 +4239,7 @@ __all__ = [
     "arrival_who",
     "trigger_health",
     "rows_sourced_health",
+    "spoke_instead_health",
     "scene_health",
     "arrival_health",
     "arrival_identity",

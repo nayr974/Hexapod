@@ -1147,7 +1147,8 @@ SELF_EXTRA_KEYS: tuple[str, ...] = ("mind.people", "room_now", REACH_OUT_STATE_K
 def render_self(state: Mapping[str, Any], *, now: float,
                 budget: int | None = SELF_BUDGET_TOKENS,
                 count_tokens: TokenCounter = approx_tokens,
-                soma_enabled: bool = True, tz: str = DEFAULT_TZ) -> str:
+                soma_enabled: bool = True, tz: str = DEFAULT_TZ,
+                inner: bool = False) -> str:
     """The conditional lines of `mind-inner-voice.md` section 6, in its order,
     inside a budget, plus task 12 Part D's integration lines after them.
 
@@ -1174,7 +1175,8 @@ def render_self(state: Mapping[str, Any], *, now: float,
     """
     from .self_block import FINISHED_PREFIX, compose
 
-    lines = compose(state, now=now, soma_enabled=soma_enabled, tz=tz)
+    #: BRIEF 465 (1): `inner` is the inner life's pass (`self_block.SPEAKING_LINES`).
+    lines = compose(state, now=now, soma_enabled=soma_enabled, tz=tz, inner=inner)
     #: BRIEF 370 (3b): the finished piece is carried WHOLE, so the block's
     #: budget grows by that one line's size while it stands rather than the
     #: piece pushing the other lines out or being dropped itself.
