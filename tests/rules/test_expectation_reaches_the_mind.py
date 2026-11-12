@@ -208,8 +208,11 @@ def test_THE_TRIGGER_SET_GAINS_EXPECTATION_AND_IT_RANKS_UNDER_THE_ROOM(store):
     #: Brief 352 put `arrival` between the room's ended conversation and
     #: expectation; expectation's place relative to the rest is unchanged.
     #: Brief 380 returned `scene_change` third, after the arrival.
+    #: Brief 457 put the subconscious's mull after expectation, before the
+    #: briefing.
     assert il.TRIGGERS == (il.TRIGGER_ENDED, il.TRIGGER_ARRIVAL,
                            il.TRIGGER_SCENE, il.TRIGGER_EXPECTATION,
+                           il.TRIGGER_SUBCONSCIOUS,
                            il.TRIGGER_BRIEFING, il.TRIGGER_QUIET)
     assert il.TRIGGER_EXPECTATION == "expectation"
 
