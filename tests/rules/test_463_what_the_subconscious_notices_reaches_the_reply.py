@@ -342,6 +342,7 @@ def test_the_fixture_holds_the_loop():
     said = [line for line in loop["changed"].splitlines() if line.startswith("[t")]
     assert len(said) >= 4, "by the fourth repeat"
     assert len({line.split(": ", 1)[1] for line in said}) == 1, "the same words each time"
-    assert len(loop["robot_replies"]) == len(said)
+    #: BRIEF 464: a reply under each answered turn; the last is the one judged.
+    assert len(loop["robot_replies"]) == len(said) - 1
     assert len(set(loop["robot_replies"])) == 1, "the same answer each time"
 

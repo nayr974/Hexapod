@@ -12,6 +12,15 @@ confirmed activity change and an attentive-look opening (`social.opening`),
 `person.enter` / `leave` / `reappear`, a turn of his or an overheard one, a
 scrobble, a `view.object` glance arm (a label new to the room), a rhythm
 deviation, a soma beat, an inner-life pass ending, a conversation ending.
+A line the robot spoke is NEVER a starting row (BRIEF 464): only his words,
+the camera and the room start a pass.
+
+**IT HEARS WHAT THE ROBOT SAID** (BRIEF 464): the robot's own replies and
+unprompted lines enter as TEXT, from the saved reply on the live session's
+`turns` rows with the tags stripped -- never from the microphone, so the echo
+cut (its own voice heard back) stands. Under HE SAID each of his turns is
+followed by the reply given to it, `I said: ...`, and an unprompted line is
+`I said, unasked: ...`; the day's stream keeps each once, as one line.
 
 Three rules shape the flow, none of them a counter (decision 83):
 
@@ -142,6 +151,14 @@ CARRY_LINES = 6
 #: Part 4: his turns of the last half hour, by turn id.
 HIS_TURNS_S = 1800.0
 HIS_TURNS_MAX = 8
+#: BRIEF 464: the robot's own lines under HE SAID, from the saved reply (never
+#: the microphone, so the echo cut stands), each at most this many words.
+REPLY_WORDS = 30
+I_SAID = "I said:"
+I_SAID_UNASKED = "I said, unasked:"
+#: How many of the session's newest rows the exchange is read from: his
+#: `HIS_TURNS_MAX` turns, a reply under each, and the robot's own note rows.
+EXCHANGE_SCAN = HIS_TURNS_MAX * 4
 TURN_CHARS = 160
 EVENT_CHARS = 160
 #: (6): the duplicate guard. BRIEF 460 (1): AT EVERY STRENGTH AND KIND --
@@ -355,7 +372,9 @@ def classify_ledger(row: Mapping[str, Any], *, now: float) -> Event | None:
 
 
 def classify_turn(row: Mapping[str, Any], *, now: float) -> Event | None:
-    """A `turns` row as a starting event: his, or overheard. Never the robot's."""
+    """A `turns` row as a starting event: his, or overheard. Never the robot's:
+    a reply or an unprompted line is read by `exchange` and starts nothing
+    (BRIEF 464 (2))."""
     row_id = row.get("id")
     if row.get("role") != "user" or not isinstance(row_id, int):
         return None
@@ -589,6 +608,10 @@ def render_stream(carry: Sequence[str], stream: Sequence[Mapping[str, Any]]) -> 
     lines = [H_DAY]
     lines += [f"- earlier: {line}" for line in carry]
     for entry in stream:
+        if entry.get("said"):
+            #: BRIEF 464: a line the robot spoke, one line of the day.
+            lines.append(f"- {entry['said']}")
+            continue
         lines.append(f"- changed: {entry.get('changed') or ''}")
         lines.append(f"  thought ({entry.get('kind')} {entry.get('strength')}): "
                      f"{entry.get('thought') or '(none)'}")
@@ -598,7 +621,8 @@ def render_stream(carry: Sequence[str], stream: Sequence[Mapping[str, Any]]) -> 
 
 
 def stream_tokens(stream: Sequence[Mapping[str, Any]]) -> int:
-    chars = sum(len(str(e.get("changed") or "")) + len(str(e.get("thought") or "")) + 40
+    chars = sum(len(str(e.get("changed") or "")) + len(str(e.get("thought") or ""))
+                + len(str(e.get("said") or "")) + (4 if e.get("said") else 40)
                 for e in stream)
     return chars // 4
 
@@ -616,27 +640,88 @@ def carry_over(stream: Sequence[Mapping[str, Any]], carry: Sequence[str] = ()) -
     return lines[:CARRY_LINES]
 
 
-def his_turns(store: Any, now: float, *, session: str) -> list[tuple[int, str]]:
-    """HE SAID: his turns of the last half hour, `(turn id, line)`, oldest
-    first. Never the robot's (the echo cut) and never overheard speech, which
-    is an EVENTS line of its own."""
+def robot_line(text: Any) -> str:
+    """BRIEF 464: the saved reply as it was spoken: tags stripped by the one
+    parser (`emotion_tags.strip_tags`, `SAY:` and unknown brackets with them),
+    at most `REPLY_WORDS` words."""
+    from ..context.emotion_tags import strip_tags
+
+    words = strip_tags(str(text or ""), head=True).split()
+    if len(words) > REPLY_WORDS:
+        words = words[:REPLY_WORDS]
+        words[-1] += "..."
+    return " ".join(words)
+
+
+def _unasked_sources() -> frozenset[str]:
+    """The sources of the robot's own SPOKEN turns on his session (a remark,
+    a greeting, a delivered idea): `turn/states.py`'s one table."""
+    from ..turn.states import ROBOT_TURN_SOURCES, SPOKEN_ROBOT_TRIGGERS
+
+    return frozenset(ROBOT_TURN_SOURCES[t] for t in SPOKEN_ROBOT_TRIGGERS)
+
+
+@dataclass(frozen=True)
+class Said:
+    """One line of the exchange: his turn (`mine` False, its id meetable) or
+    the robot's own spoken line (`mine` True, its id the stream's cursor)."""
+
+    turn_id: int
+    line: str
+    mine: bool = False
+    at: float = 0.0
+
+
+def exchange(store: Any, now: float, *, session: str) -> list[Said]:
+    """HE SAID, both sides, oldest first: his turns of the last half hour by
+    turn id, and under each the reply the robot gave to it (`I said: ...`);
+    a line the robot spoke unprompted is `I said, unasked: ...` (BRIEF 464).
+
+    The robot's lines are its SAVED REPLIES on this session's `turns` rows,
+    never a transcript: the echo cut (the mic hearing its own voice) stands,
+    and nothing here can make the robot's words his. Overheard speech is an
+    EVENTS line of its own; the robot's directive rows (a remark's "nothing
+    was said to you") are notes, never lines."""
     try:
-        rows = store.query("turns", where={"session_id": session, "role": "user",
-                                           "source": list(HIS_SOURCES)},
-                           order="id desc", limit=HIS_TURNS_MAX)
+        rows = store.query("turns", where={"session_id": session},
+                           order="id desc", limit=EXCHANGE_SCAN)
     except Exception:  # noqa: BLE001
         log.debug("subconscious: turns unreadable", exc_info=True)
         return []
-    out = []
-    for row in reversed(rows or []):
+    rows = [r for r in reversed(rows or []) if isinstance(r.get("id"), int)]
+    by_run = {r.get("run_id"): str(r.get("source") or "") for r in rows
+              if r.get("role") == "user" and r.get("run_id")}
+    unasked = _unasked_sources()
+    his: list[Said] = []
+    mine: list[Said] = []
+    for row in rows:
         at = epoch(row.get("ts"))
-        if at is None or now - at > HIS_TURNS_S or not isinstance(row.get("id"), int):
+        if at is None or now - at > HIS_TURNS_S:
             continue
-        minutes = int(max(0.0, now - at) // 60)
-        ago = "just now" if minutes <= 0 else f"{minutes} min ago"
-        out.append((int(row["id"]),
-                    f"[t{row['id']}] {ago}: {truncate(row.get('text'), TURN_CHARS)}"))
-    return out
+        role = row.get("role")
+        if role == "user" and row.get("source") in HIS_SOURCES:
+            minutes = int(max(0.0, now - at) // 60)
+            ago = "just now" if minutes <= 0 else f"{minutes} min ago"
+            his.append(Said(int(row["id"]),
+                            f"[t{row['id']}] {ago}: {truncate(row.get('text'), TURN_CHARS)}",
+                            at=at))
+        elif role == "assistant":
+            text = robot_line(row.get("text"))
+            source = by_run.get(row.get("run_id")) if row.get("run_id") else None
+            if not text:
+                continue
+            if source in unasked:
+                mine.append(Said(int(row["id"]), f"{I_SAID_UNASKED} {text}", True, at))
+            elif source is None or source in HIS_SOURCES:
+                mine.append(Said(int(row["id"]), f"{I_SAID} {text}", True, at))
+    kept = his[-HIS_TURNS_MAX:] + mine[-HIS_TURNS_MAX:]
+    return sorted(kept, key=lambda s: s.turn_id)
+
+
+def his_turns(store: Any, now: float, *, session: str) -> list[tuple[int, str]]:
+    """His turns of the last half hour, `(turn id, line)`, oldest first: the
+    meetable half of `exchange`."""
+    return [(s.turn_id, s.line) for s in exchange(store, now, session=session) if not s.mine]
 
 
 def render_fresh(events: Sequence[Event], *, room: str, here: Sequence[str],
@@ -1067,14 +1152,15 @@ class Subconscious:
         elif stream_tokens(list(state.get("stream") or [])) > STREAM_TOKENS:
             self.reset_stream(state, now)
         names, unknowns = self.present(now)
-        said = his_turns(self.store, now, session=self._session())
+        talk = exchange(self.store, now, session=self._session())
+        self.hear_own(state, talk)
         expected, me = self._standing(now)
         here = list(names) + ["a stranger"] * max(0, int(unknowns))
         fresh = render_fresh(events, room=self._room(now), here=here,
-                             turns=[line for _id, line in said], expected=expected, me=me)
-        #: What a `connect` may meet: a turn under HE SAID or among the
-        #: events, or a want's id.
-        meetable = ([f"t{tid}" for tid, _line in said]
+                             turns=[s.line for s in talk], expected=expected, me=me)
+        #: What a `connect` may meet: a turn of his under HE SAID or among
+        #: the events, or a want's id. Never the robot's own line.
+        meetable = ([f"t{s.turn_id}" for s in talk if not s.mine]
                     + [e.ref for e in events if e.table == "turns"]
                     + [w["id"] for w in (state.get("wants") or [])])
         key = scene_key(fresh)
@@ -1118,6 +1204,19 @@ class Subconscious:
         self.health_state.last_pass_ts = now
         self.health_state.counters["passes"] += 1
         return {"ok": True, **out}
+
+    def hear_own(self, state: dict[str, Any], talk: Sequence[Said]) -> int:
+        """BRIEF 464 (1): the robot's spoken lines into the day's stream, one
+        line each and once each (`said_through`, a turn id, is the cursor),
+        under the stream's own token budget. Returns how many were added."""
+        through = as_int(state.get("said_through"))
+        new = [s for s in talk if s.mine and s.turn_id > through]
+        if not new:
+            return 0
+        state["stream"] = [*list(state.get("stream") or []),
+                           *({"at": s.at, "said": s.line, "turn_id": s.turn_id} for s in new)]
+        state["said_through"] = max(s.turn_id for s in new)
+        return len(new)
 
     # -- the effects -----------------------------------------------------
 
@@ -1470,7 +1569,7 @@ def stream_view(store: Any, *, limit: int = 40) -> list[dict[str, Any]]:
         at = as_float(entry.get("at"))
         out.append({"at": at, "kind": entry.get("kind"), "strength": entry.get("strength"),
                     "touches": entry.get("touches"), "thought": entry.get("thought"),
-                    "changed": entry.get("changed")})
+                    "changed": entry.get("said") or entry.get("changed")})
     return out
 
 
@@ -1491,7 +1590,7 @@ def register_jobs(scheduler: Any, mind: Any) -> list[str]:
 
 __all__ = [
     "ENABLED_ENV", "HEALTH_KEYS", "JOB", "KINDS", "LEDGER_EVENT", "LEDGER_SOURCE",
-    "READERS", "SOURCE", "STATE", "Event", "Subconscious", "Thought",
-    "classify_ledger", "classify_turn", "filed_by_noise", "health", "register_jobs",
+    "READERS", "SOURCE", "STATE", "Event", "Said", "Subconscious", "Thought",
+    "classify_ledger", "classify_turn", "exchange", "filed_by_noise", "health", "register_jobs",
     "stream_view", "validate",
 ]

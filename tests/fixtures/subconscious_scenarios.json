@@ -257,9 +257,8 @@
   },
   {
       "id": "greeting_loop",
-      "changed": "EVENTS\n- [t904] he said to you: \"Good morning.\"\nHERE\n- Ryan, 3m, at the desk, looking at you\nHE SAID\n[t901] 1 min ago: Good morning.\n[t902] 1 min ago: Good morning.\n[t903] just now: Good morning.\n[t904] just now: Good morning.\nME\nmood: content; need: company (mild)",
+      "changed": "EVENTS\n- [t904] he said to you: \"Good morning.\"\nHERE\n- Ryan, 3m, at the desk, looking at you\nHE SAID\n[t901] 1 min ago: Good morning.\nI said: Morning.\n[t902] 1 min ago: Good morning.\nI said: Morning.\n[t903] just now: Good morning.\nI said: Morning.\n[t904] just now: Good morning.\nME\nmood: content; need: company (mild)",
       "robot_replies": [
-          "Morning.",
           "Morning.",
           "Morning.",
           "Morning."
@@ -277,6 +276,6 @@
           9
       ],
       "expect_touches": "Ryan",
-      "why": "Brief 463, the exchange of 2026-11-12 15:21:40-15:22:51Z (decision 177): he said \"Good morning\" again and again to see whether the robot would break the loop; it answered \"Morning.\" each time (robot_replies, which the renderer never shows: the echo cut). The subconscious saw it at strength 3 and 4 and nothing reached a reply. A pattern in the exchange itself is a notice of 6 or more by the fourth repeat, naming the pattern and never his words."
+      "why": "Brief 463, the exchange of 2026-11-12 15:21:40-15:22:51Z (decision 177): he said \"Good morning\" again and again to see whether the robot would break the loop; it answered \"Morning.\" each time. The subconscious saw it at strength 3 and 4 and nothing reached a reply. Brief 464: the robot's replies are now under HE SAID as `I said:` lines (robot_replies: the saved reply with tags stripped, never the mic), so both sides of the loop are in front of it. A pattern in the exchange itself, his words repeating and its own answer repeating, is a notice of 6 or more by the third identical reply, naming the pattern and never the words."
   }
 ]
