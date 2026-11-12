@@ -207,6 +207,9 @@ async def perform(decision: Mapping[str, Any], *, store: Any, engine: Any = None
     #: gate's terms, and the opening's kind is the one `_decide` put on it.
     from .bid import cause_of
 
+    #: BRIEF 449 x 452: a LOOK names its object, so the glance part turns the
+    #: head to the thing the question is about, not to his face.
+    look_at = _look_label(store, decision, at=float(at if wall is None else wall))
     try:
         row = answerer.initiate(rung=rung, who=who,
                                why=_act_why(decision),
@@ -220,7 +223,8 @@ async def perform(decision: Mapping[str, Any], *, store: Any, engine: Any = None
                                opening=(opening if isinstance(opening, str) and opening
                                         else decision.get("opening")),
                                bid_key=(str(decision["bid_key"])
-                                        if decision.get("bid_key") else None))
+                                        if decision.get("bid_key") else None),
+                               **({"look_at": look_at} if look_at else {}))
     except Exception:  # noqa: BLE001 - a failed act is a reason, not a crash
         log.warning("perform: the act at rung %s raised", rung, exc_info=True)
         return {"performed": False, "reason": "act_failed", "rung": rung}
@@ -256,6 +260,27 @@ def _look_key(store: Any, decision: Mapping[str, Any], *, at: float) -> str:
     if not key.startswith(CURIOSITY_PREFIX):
         return ""
     return key if live_opportunity(_raw(store, key), now=at) else ""
+
+
+def _look_label(store: Any, decision: Mapping[str, Any], *, at: float) -> str:
+    """BRIEF 449 x 452: the label a look's live opportunity matched, or "".
+
+    Only an OBJECT arm names a thing; a person or activity arm's look is the
+    face glance it always was."""
+    key = _look_key(store, decision, at=at)
+    if not key:
+        return ""
+    try:
+        from mind.pursuit import ARM_OBJECT, live_opportunity
+        from mind.residents import _raw
+
+        opp = live_opportunity(_raw(store, key), now=at) or {}
+        if opp.get("arm") != ARM_OBJECT:
+            return ""
+    except Exception:  # noqa: BLE001 - an unread row is a face glance
+        return ""
+    label = opp.get("label")
+    return label.strip() if isinstance(label, str) else ""
 
 
 async def _look_pass(store: Any, key: str, *, muller: Any, at: float) -> dict[str, Any]:

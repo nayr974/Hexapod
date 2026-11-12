@@ -74,7 +74,7 @@ class _Answerer:
     def initiate(self, *, rung, who, why, valence=0.0, beeps=True, speaking=False,
                  in_conversation=False,
                  want="", subject_chars=0, origin="", agenda_id="",
-                 cause=None, opening=None, bid_key=None):
+                 cause=None, opening=None, bid_key=None, look_at=None):
         self.initiated.append({"rung": rung, "who": who, "why": why})
         return {"event": rows.ACT, "rung": rung, "who": who}
 

@@ -790,7 +790,11 @@ class Answerer:
                  #: key the gate priced it under (`empty_bid.key_for`).
                  cause: Mapping[str, Any] | None = None,
                  opening: str | None = None,
-                 bid_key: str | None = None) -> dict[str, Any] | None:
+                 bid_key: str | None = None,
+                 #: BRIEF 449 x 452: a LOOK's object -- the label a curiosity's
+                 #: opportunity matched. The glance part turns the head to it
+                 #: (`look.glance_for`) instead of to `who`'s face.
+                 look_at: str | None = None) -> dict[str, Any] | None:
         """TASK 136 D3: an act the robot STARTS, at rungs 2 and 3. Writes the row.
 
         SEPARATE FROM `answer` BECAUSE THE EVIDENCE IS DIFFERENT, not because the
@@ -813,7 +817,8 @@ class Answerer:
             return None
         queued, parts, render = self._send(rung, who, valence=valence,
                                            beeps=beeps,
-                                           facing=not in_conversation)
+                                           facing=not in_conversation,
+                                           look_at=look_at)
         if not parts:
             self.declined += 1
             return None
@@ -1278,6 +1283,7 @@ class Answerer:
 
     def _send(self, rung: int, who: Any, *, valence: float = 0.0,
               beeps: bool = True, facing: bool = True,
+              look_at: str | None = None,
               ) -> tuple[int, list[str], str | None]:
         """The rung's frames, through `broadcast_robot`. Returns (queued, parts, render).
 
@@ -1299,7 +1305,7 @@ class Answerer:
         try:
             for part in parts:
                 if part == rows.ACT_GLANCE:
-                    got = self._glance(who)
+                    got = self._glance(who, look_at=look_at)
                 elif part == "emotion":
                     got = self._emotion(rung, valence, facing=facing)
                 else:
@@ -1352,13 +1358,28 @@ class Answerer:
             self._session_id, build_sfx(rows.SFX_FACE_LOCK))
         return int(queued)
 
-    def _glance(self, who: Any) -> int:
+    def _glance(self, who: Any, *, look_at: str | None = None) -> int:
         from ..body.gaze_policy import Glance
         if self._relay is None:
             return 0
         dwell = sum(rows.GLANCE_ASIDE_DWELL_S) / 2.0
-        self._relay.set_policy(Glance(who=who if isinstance(who, str) else None,
-                                      dwell_s=dwell), now=self._clock())
+        policy: Any = None
+        if look_at:
+            #: BRIEF 449 x 452 (6): A LOOK TURNS THE HEAD TO THE THING, through
+            #: the `[LOOK:]` tag's own route and hold. None when the room has
+            #: no bearing for it -- the head is never turned toward an absence,
+            #: and the act falls back to the face glance it always was.
+            from ..body.look import glance_for
+
+            try:
+                policy = glance_for(self._store, look_at, now=self._wall())
+            except Exception:  # noqa: BLE001 - an unresolved thing is a face glance
+                log.warning("bid: the look at %r did not resolve", look_at,
+                            exc_info=True)
+                policy = None
+        if policy is None:
+            policy = Glance(who=who if isinstance(who, str) else None, dwell_s=dwell)
+        self._relay.set_policy(policy, now=self._clock())
         robots = getattr(self._hub, "robot_clients", None)
         if callable(robots):
             return int(len(robots(self._session_id) or ()))

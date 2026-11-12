@@ -550,3 +550,79 @@ async def test_THE_MIND_LOOPS_DOOR_HOLDS_THE_PURSUIT_AT_QUIET_and_admits_it_awak
         assert out["pursuit"]["opportunities"] == want, depth
         assert len(_opportunities(store)) == want, depth
 
+
+# ---------------------------------------------------------- 449 x 452: the object glance
+
+
+class _Policies:
+    def __init__(self) -> None:
+        self.policies: list[Any] = []
+
+    def set_policy(self, policy, *, now=None) -> bool:
+        self.policies.append(policy)
+        return True
+
+
+def _seat(store, label: str, *, yaw: float = -0.6596) -> None:
+    """The object's entity row, in `test_452`'s `look_store` shape, stamped now."""
+    from brain.console import perception_views as pv
+
+    store.set("entities", f"obj:{label}:1", {
+        "kind": "object", "label": label, "yaw": yaw, "frame": "head_camera",
+        "last_seen": pv._iso(time.time()), "confidence": 0.99, "source": "head",
+    }, writer="perception.objects")
+
+
+def _object_look(store, *, seat: bool) -> tuple[Any, list[Any]]:
+    p = _pursuit()
+    born = _glance_at(store, SEEN)
+    p.tick(store, now=born, tz=TZ)
+    if seat:
+        _seat(store, SEEN)
+    _, seen = _object_enter(store, SEEN)
+    p.tick(store, now=seen, tz=TZ)
+    r = rig(store, at=seen)
+    relay = _Policies()
+    r.answerer._relay = relay                        # noqa: SLF001
+    got = [c for c in curiosity.candidates(store, seen, {"people": [{"who": WHO}]})
+           if c.why == SEEN_KEY]
+    assert got, "the opportunity's row is no candidate"
+    decision = r.decide(got[0])
+    assert decision is not None and decision["act"] is True and decision["rung"] == 2
+    out = r.perform(decision)
+    assert out["performed"] is True and out["act"]["delivered"] is True
+    return out, relay.policies
+
+
+def test_A_LOOK_TURNS_THE_HEAD_TO_THE_THING_it_is_about(store):
+    """BRIEF 449 x 452 (6). WHAT REDS THIS (pre-fix): the look's glance part was
+    `Glance(who)` -- his face -- because no social code could aim the head at a
+    scene object; 452's `look.glance_for` is that primitive."""
+    from brain.body.gaze_policy import Glance, is_bearing_glance
+
+    _out, policies = _object_look(store, seat=True)
+    glances = [g for g in policies if isinstance(g, Glance)]
+    assert len(glances) == 1
+    assert is_bearing_glance(glances[0]) and glances[0].label == SEEN
+    assert glances[0].who is None
+
+
+def test_A_LOOK_AT_A_THING_WITH_NO_BEARING_IS_THE_FACE_GLANCE_it_always_was(store):
+    """The head is never turned toward an absence (`glance_for` None)."""
+    from brain.body.gaze_policy import Glance, is_bearing_glance
+
+    _out, policies = _object_look(store, seat=False)
+    glances = [g for g in policies if isinstance(g, Glance)]
+    assert len(glances) == 1 and not is_bearing_glance(glances[0])
+    assert glances[0].who == WHO
+
+
+def test_A_LOOK_NAMES_NO_OBJECT_ONCE_THE_ARM_IS_A_PERSON(store):
+    """Only an object arm's label is a thing to look at."""
+    key = curiosity.add(store, "what is he working on", now=time.time())["key"]
+    row = _row(store, key)
+    row["opportunity"] = {"at": time.time(), "label": "id:Ryan", "row": 1,
+                          "route": "look", "arm": "person", "event_id": None}
+    store.set("state", key, {"json": row}, writer="test")
+    decision = {"source": "curiosity", "cause_source": key}
+    assert perform_mod._look_label(store, decision, at=time.time()) == ""  # noqa: SLF001
