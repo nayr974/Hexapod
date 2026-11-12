@@ -211,8 +211,8 @@ def _question(row: Mapping[str, Any]) -> str:
 def is_topic(key: str, row: Mapping[str, Any], now: float) -> bool:
     """A LIVE topic: an open curiosity, unexpired, not merged, not a glance.
 
-    A glance (`curiosity.view.*`) is excluded: "a pen has appeared where there
-    was none" is a noticing, not a topic, and every glance shares its template
+    A glance (`curiosity.view.*`) is excluded: "I haven't seen a pen in this
+    room before." is a noticing, not a topic, and every glance shares its template
     words with every other one.
     """
     from .curiosity import is_open

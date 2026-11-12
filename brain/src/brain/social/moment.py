@@ -2000,12 +2000,11 @@ class Moment:
         except Exception:
             return
         what = subject or why
-        #: BRIEF 277 STEP 2: THE QUESTION NAMES THE EVENT. "What changed
-        #: about <label>?" was not a real open question -- nothing had
-        #: changed about the lamp, it had merely been re-keyed -- and the
-        #: only consumer that acted on a curiosity web-searched it. An
-        #: object view is now the appearance itself, said as the event.
-        question = (f"A {what} has appeared where there was none"
+        #: BRIEF 277 STEP 2: THE QUESTION NAMES THE EVENT. **BRIEF 444: AND
+        #: THE EVENT IS A LABEL NEW TO THE ROOM**, i.e. one the `entities`
+        #: table never held before this sighting. 438 found all 9 live glance
+        #: rows calling the room's fixtures new (headphones: 10,685 rows).
+        question = (f"I haven't seen a {what} in this room before."
                     if why == "object"
                     else f"What is going on with {what}?")
         #: A STABLE `arm_id`, not a timestamped one. `loom.py:201` builds
@@ -2015,6 +2014,17 @@ class Moment:
         #: and a restart cannot duplicate it. That is also the only dedupe that
         #: survives this process, which the in-memory `_view_noted` does not.
         arm_id = f"view.{why}.{re.sub(r'[^a-z0-9]+', '-', what.lower()).strip('-')}"
+        if why == "object":
+            #: BRIEF 444 (2): A KNOWN LABEL RETURNING after 277's gap re-arms
+            #: its OPEN row, keeping that row's words, and otherwise writes
+            #: nothing. An unreadable table (None) is not "new".
+            held = residents.label_held_before(self._store, what, self._wall())
+            if held is not False:
+                row = residents.open_row(
+                    self._store, f"{residents.CURIOSITY_PREFIX}{arm_id}")
+                if row is None:
+                    return
+                question = str(row.get("question") or question)
         try:
             #: **BRIEF 295 STEP 1: THE GLANCE SAYS SO ON ITS OWN ROW.** The
             #: kind comes from `residents.VIEW_KINDS`, which owns the map

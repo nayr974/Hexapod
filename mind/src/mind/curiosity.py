@@ -55,6 +55,7 @@ from .residents import (
     KIND_FIELD,
     KIND_QUESTION,
     KIND_SOURCES,
+    KNOWN_FIXTURE,
     REFLECTIVE_CAP,
     SALIENCE_HALFLIFE_D,
     curiosity_budget,
@@ -62,6 +63,7 @@ from .residents import (
     curiosity_key,
     curiosity_kind,
     drop_curiosity,
+    known_fixture,
     read_curiosities,
 )
 from .residents import (
@@ -834,6 +836,10 @@ def decay_curiosities(store: StoreLike, now: float) -> dict[str, Any]:
         expires = epoch(row.get("expires_at"))
         if expires is not None and now >= expires:
             archive(key, "expired")
+            continue
+        #: BRIEF 444 (3): a glance at a label the room held before its birth.
+        if known_fixture(store, row):
+            archive(key, KNOWN_FIXTURE)
             continue
         if stale is not None and row.get("ephemeral") and stale >= EPHEMERAL_ABANDON_S:
             archive(key, "ephemeral untouched 3 h")

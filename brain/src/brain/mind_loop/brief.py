@@ -501,8 +501,8 @@ def top_curiosity(rows: list[dict[str, Any]]) -> dict[str, Any] | None:
     **BRIEF 277 STEP 3: READING DOES NOT WEB-SEARCH A GLANCE.** This is the
     picker that puts a curiosity in front of the inner life's research pass
     (4.2), and an arm born of the head turning toward an object is not a
-    question research can answer -- "a bottle has appeared where there was
-    none" resolves by LOOKING, which is the path that armed it, or it
+    question research can answer -- "I haven't seen a bottle in this room
+    before." resolves by LOOKING, which is the path that armed it, or it
     expires by its refractory and 6.2's decay. View arms were 81.7% of all
     arming events when this was written (results 277 step 0), so leaving
     them in meant the pass was mostly offered glances.

@@ -921,6 +921,61 @@ def arm_curiosity(
     return key
 
 
+#: BRIEF 444: `entities.kind` for perception's object rows (`perception/
+#: objects.py`'s `ENTITY_KIND`, spelled in `docs/contracts/store.md`).
+ENTITY_OBJECT_KIND = "object"
+#: BRIEF 444: HOW LONG BEFORE A SIGHTING AN `entities` ROW MUST BE TO MEAN THE
+#: LABEL WAS HELD BEFORE IT. 277's measured p90 of the room leave-to-return gap
+#: (`brain/social/moment.py:VIEW_NEW_AFTER_S`, held equal by test 444): a row
+#: born inside it belongs to this same presence -- perception writes the row
+#: before the brain reads the payload, and re-mints keys within it -- and a row
+#: older than it is the label having been here before.
+VIEW_SIGHTING_S = 10578.2
+#: BRIEF 444: the decay pass's archive reason for a glance at a known label.
+KNOWN_FIXTURE = "known fixture"
+
+
+def label_held_before(store: StoreLike, label: object, before: float) -> bool | None:
+    """BRIEF 444: has `entities` held an object row of `label` before `before`?
+
+    True or False from the table; None when the label is not a non-empty
+    string (refused at this boundary) or the store cannot be read -- a caller
+    never treats None as "new".
+    """
+    if not isinstance(label, str) or not label.strip():
+        log.warning("residents: a label check for %r was refused", label)
+        return None
+    query = getattr(store, "query", None)
+    if not callable(query):
+        return None
+    try:
+        rows = query("entities", where={
+            "kind": ENTITY_OBJECT_KIND, "label": label,
+            "ts": {"<": iso(float(before) - VIEW_SIGHTING_S)}}, limit=1)
+        return bool(list(rows))
+    except Exception:  # noqa: BLE001 - a read that fails mints nothing
+        log.warning("residents: the entities read for a label failed", exc_info=True)
+        return None
+
+
+def open_row(store: StoreLike, key: str) -> dict[str, Any] | None:
+    """BRIEF 444: the curiosity row at `key` if it is open, else None."""
+    row = _raw(store, key)
+    if row is None or (row.get("status") or "open") != "open":
+        return None
+    return row
+
+
+def known_fixture(store: StoreLike, row: Mapping[str, Any]) -> bool:
+    """BRIEF 444 (3): an open `view.object` row about a label held before its birth."""
+    if row.get(KIND_FIELD) != KIND_VIEW_OBJECT:
+        return False
+    born = epoch(row.get("first_seen"))
+    if born is None:
+        return False
+    return label_held_before(store, row.get("topic"), born) is True
+
+
 #: TASK 219 step 1: the bound on a note handed out of this module.
 #:
 #: 320 CHARACTERS, read from the live population and not invented. All
@@ -995,7 +1050,9 @@ def note_for_key(store: StoreLike, key: str, *, limit: int = NOTE_CHARS) -> str:
 #: a slug, and this row's whole contract is counts and kinds.
 DROP_KINDS = ("expired", "ephemeral untouched 3 h", "durable untouched 30 d",
               #: BRIEF 396: a curiosity minted from a null observation.
-              "retracted")
+              "retracted",
+              #: BRIEF 444: a glance at a label the room already held.
+              KNOWN_FIXTURE)
 
 
 def drop_kind(why: str) -> str:
@@ -1662,6 +1719,7 @@ __all__ = [
     "CURIOSITY_SOFT_MAX",
     "DECAY_EVERY_S",
     "DURABLE_ABANDON_S",
+    "ENTITY_OBJECT_KIND",
     "EPHEMERAL_ABANDON_S",
     "EPHEMERAL_CAP",
     "EPHEMERAL_HALFLIFE_S",
@@ -1684,6 +1742,7 @@ __all__ = [
     "KIND_UNREADABLE",
     "KIND_VIEW_ACTIVITY",
     "KIND_VIEW_OBJECT",
+    "KNOWN_FIXTURE",
     "MEMORY_FAMILY",
     "MEMORY_SOURCE",
     "NOTE_CHARS",
@@ -1700,6 +1759,7 @@ __all__ = [
     "TURN_KIND",
     "VIEW_KINDS",
     "VIEW_ORIGIN",
+    "VIEW_SIGHTING_S",
     "VOICED_GIVEUP_S",
     "VOICED_WAIT_S",
     "WHY_INNER_LIFE_ONLY",
@@ -1723,10 +1783,13 @@ __all__ = [
     "is_arm",
     "is_glance",
     "jaccard",
+    "known_fixture",
+    "label_held_before",
     "last_attempt",
     "live_arms",
     "load_reflective",
     "note_for_key",
+    "open_row",
     "outside_ground",
     "read_curiosities",
     "record_reflective_fire",

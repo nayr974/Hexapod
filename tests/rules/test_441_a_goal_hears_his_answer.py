@@ -89,7 +89,7 @@ def test_A_SPOKEN_GOAL_RAISE_APPENDS_ITS_LOG_ENTRY_with_the_spoken_turns_id(stor
     robot = _robot_turn(store)
     _raise(store, goal, at=raised)
 
-    log = _goal_row(store)["log"]
+    log = _goal_row(store)["heard"]
     assert log == [{"at": iso(raised), "note": f"raised with him: {SPOKEN}",
                     "turn": int(robot["id"])}], log
 
@@ -108,7 +108,7 @@ def test_HIS_REPLY_20_S_LATER_APPENDS_HIS_WORDS_through_the_same_join(store):
 
     _collect(store, raised)
 
-    log = _goal_row(store)["log"]
+    log = _goal_row(store)["heard"]
     assert [e["note"] for e in log] == [f"raised with him: {SPOKEN}", f"he said: {ANSWER}"]
     assert log[-1] == {"at": iso(epoch(his["ts"])), "note": f"he said: {ANSWER}",
                        "turn": int(his["id"])}
@@ -122,7 +122,7 @@ def test_NO_REPLY_LEAVES_THE_RAISE_ALONE_on_the_log(store):
 
     _collect(store, raised)
 
-    log = _goal_row(store)["log"]
+    log = _goal_row(store)["heard"]
     assert [e["note"] for e in log] == [f"raised with him: {SPOKEN}"], log
 
 
@@ -136,7 +136,7 @@ def test_A_REPLY_PAST_THE_MINUTE_IS_NOT_HIS_ANSWER_TO_THE_GOAL(store):
 
     _collect(store, raised)
 
-    assert [e["note"] for e in _goal_row(store)["log"]] == [f"raised with him: {SPOKEN}"]
+    assert [e["note"] for e in _goal_row(store)["heard"]] == [f"raised with him: {SPOKEN}"]
 
 
 def test_THE_RENDERED_GOAL_SHOWS_BOTH_ENTRIES_and_answered_beside_a_tell_him_step(store):
@@ -183,7 +183,8 @@ def test_PROGRESS_AND_LAST_PROGRESSED_ARE_UNCHANGED_by_a_raise_with_a_reply(stor
     _collect(store, raised)
 
     after = _goal_row(store)
-    assert len(after["log"]) == 2
+    #: 444 (4): the two entries live on `heard`, not on the nightly `log`.
+    assert len(after["heard"]) == 2 and after["log"] == []
     assert after["progress"] == before["progress"]
     assert after["last_progressed"] == before["last_progressed"]
     assert after.get("progress_note", "") == before.get("progress_note", "")
@@ -196,4 +197,4 @@ def test_HEARD_REFUSES_A_BAD_TURN_OR_NO_WORDS_at_its_boundary(store, turn, text)
     raised = time.time() - 20.0
     goal = _goal(store, at=raised - 3600.0)
     assert goals.heard(store, goal["id"], text, turn=turn, at=raised) is None
-    assert _goal_row(store)["log"] == []
+    assert _goal_row(store)["log"] == [] and not _goal_row(store).get("heard")

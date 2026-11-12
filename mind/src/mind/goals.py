@@ -99,6 +99,10 @@ ONGOING_MULT = 3.0
 ARCHIVE_KEEP = 100
 #: s12, Progress: the per-goal progress trail.
 LOG_KEEP = 4
+#: BRIEF 444 (4), RULING 2026-11-12 00:58Z: the raise and reply entries live
+#: in their own `heard` list with their own cap, so four nightly notes cannot
+#: push his answer out in two nights.
+HEARD_KEEP = 8
 
 HORIZONS: tuple[str, ...] = ("near", "ongoing", "long")
 KINDS: tuple[str, ...] = ("project", "practice", "relational")
@@ -697,7 +701,7 @@ def _entry(at: float, prefix: str, words: str, turn: int | None) -> dict[str, An
 
 
 def _append_entry(goal: dict[str, Any], entry: Mapping[str, Any]) -> None:
-    goal["log"] = [*(goal.get("log") or []), dict(entry)][-LOG_KEEP:]
+    goal["heard"] = [*(goal.get("heard") or []), dict(entry)][-HEARD_KEEP:]
 
 
 def _valid_turn(turn: object) -> int | None:
@@ -715,7 +719,7 @@ def tells_him(step: object) -> bool:
 
 def heard(store: StoreLike, ident: str, text: object, *, turn: object,
           at: float) -> dict[str, Any] | None:
-    """BRIEF 441: his reply to a spoken raise, on the goal's `log`. No progress.
+    """BRIEF 441: his reply to a spoken raise, on the goal's `heard` (444). No progress.
 
     `{at, note: "he said: <his words>", turn}` from the 60 s raise-to-reply
     join 440 built (`cooling._asked`, read by `agenda.goal_heard`): one join
@@ -738,8 +742,8 @@ def heard(store: StoreLike, ident: str, text: object, *, turn: object,
     if goal is None:
         log.warning("goals: no goal answers %r for his turn %s", ident, turn_id)
         return None
-    for entry in goal.get("log") or ():
-        if isinstance(entry, Mapping) and entry.get("turn") == turn_id \
+    for entry in _spoken_entries(goal):
+        if entry.get("turn") == turn_id \
                 and str(entry.get("note") or "").startswith(HEARD_PREFIX):
             return dict(goal)
     _append_entry(goal, _entry(float(at), HEARD_PREFIX, words, turn_id))
@@ -765,7 +769,7 @@ def raised(store: StoreLike, ident: str, *, now: float | None = None,
     and inventing the first writer of a budget three other rules read would be
     a knob this brief did not ask for.
 
-    BRIEF 441: with the words that were SAID, the raise appends a `log` entry
+    BRIEF 441: with the words that were SAID, the raise appends a `heard` entry
     `{at, note: "raised with him: <what was said>", turn}`, `turn` the spoken
     turn's id (None when it cannot be named), so the nightly pass reads a goal
     that was spoken. Still no progress and no staleness.
@@ -941,10 +945,25 @@ def current_goals_str(state: Mapping[str, Any]) -> str:
     return "\n".join(_goal_lines(g) for g in rows)
 
 
+def _is_spoken(entry: object) -> bool:
+    return isinstance(entry, Mapping) and str(entry.get("note") or "").startswith(
+        (RAISED_PREFIX, HEARD_PREFIX))
+
+
 def _spoken_entries(goal: Mapping[str, Any]) -> list[Mapping[str, Any]]:
-    """BRIEF 441: the goal's raise and reply entries, oldest first."""
+    """BRIEF 441: the goal's raise and reply entries, oldest first.
+
+    BRIEF 444 (4): from the `heard` list, plus any written on `log` before it
+    existed (441's live entries), so none is lost in the move.
+    """
+    legacy = [e for e in (goal.get("log") or ()) if _is_spoken(e)]
+    return [*legacy, *(e for e in (goal.get("heard") or ()) if _is_spoken(e))]
+
+
+def _nightly_notes(goal: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    """BRIEF 444 (4): the nightly notes on `log`, the spoken entries excluded."""
     return [e for e in (goal.get("log") or ()) if isinstance(e, Mapping)
-            and str(e.get("note") or "").startswith((RAISED_PREFIX, HEARD_PREFIX))]
+            and not _is_spoken(e) and e.get("note")]
 
 
 def _goal_lines(g: Mapping[str, Any]) -> str:
@@ -963,8 +982,11 @@ def _goal_lines(g: Mapping[str, Any]) -> str:
             f"({g.get('kind') or KIND_DEFAULT}, {g.get('horizon')}, "
             f"{int(round(as_float(g.get('progress')) * 100))}%, {g.get('status')}) "
             f"next: {step}" + (" [answered]" if answered else ""))
-    return "\n".join([head, *(f"    {e.get('at')} {e.get('note')} (turn {e.get('turn')})"
-                                for e in spoken)])
+    #: BRIEF 444 (4): both lists, the nightly notes then the spoken entries.
+    return "\n".join([head,
+                      *(f"    {e.get('at')} note: {e.get('note')}" for e in _nightly_notes(g)),
+                      *(f"    {e.get('at')} {e.get('note')} (turn {e.get('turn')})"
+                        for e in spoken)])
 
 
 def nightly_messages(state: Mapping[str, Any], digest: Any) -> list[dict[str, Any]]:
