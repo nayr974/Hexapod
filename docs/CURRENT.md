@@ -1609,7 +1609,13 @@ mint_sources :1169, the citation check :1479); the session handed in at schedule
 mind/nightly.py:1343; the daily step inner_life.py:3392 -> reflective.py:890; Self clause self_block.py:625.
 FINDING: digest intentions/events no longer count as goal sources; a night with nothing to cite skips the
 model call. 456 rebasing onto 451 (pinning goals.step); 460 building.
-Next: 456, 460, then 418 again.
+LANDED (2026-11-12 16:20Z) 456: 90d056ec on origin 16:15:51Z (13191 passed); published 16:16:12Z, no new env; 0 WARNING
+/ 0 ERROR, engine verified, warm 22400/22417. correspond at nightly ORDER 70 (faculties.py:66/:115), the
+eighth agenda writer (loop.py:2334), the `Overnight:` line (self_block.py:900), words resolve at
+residents.py:1102, step sources from goals' EVENT_STEP and EVENT_DAILY_STEP; both rulings in (shelf = 6 h
+after his first visit; step (3) dropped). No /health key; the note first shows after tonight's nightly.
+READ TOMORROW: the first night's interests (450), goals (451) and note (456).
+Next: 460, then 418 again.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -2026,7 +2032,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 456 (the night leaves a note; LANDING) -> 460 (the subconscious stops repeating itself) -> 418 again (the R2T2 screen on a day of real clips, once the ring holds them) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 460 (the subconscious stops repeating itself; LANDING) -> 418 again (the R2T2 screen on a day of real clips, once the ring holds them) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2047,13 +2053,10 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-1. 456 (LANDING; decision 170; mind + inner life): the night leaves a note: correspond fills ORDER 70, one
-   agenda item of origin night (value 9, shelf to noon of the return day) from the night's resolutions, steps,
-   interests and ideas; an IDEA minted in an absence outlives six hours; one Self line on the first visit.
-2. 460, after 456 (building; 457's first forty thoughts; inner life + prompt): the subconscious stops repeating itself: the
+1. 460 (LANDING; 457's first forty thoughts; inner life + prompt): the subconscious stops repeating itself: the
    duplicate guard at every strength, one connect per want until the want changes, nothing = strength 0, the
    prompt asks for one plain clause and never his own words back.
-3. 418 again, once the ring holds a day of clips (24 at 18:39Z 11-11): the R2T2 screen on a day of real clips from 428's ring (0 files at
+2. 418 again, once the ring holds a day of clips (24 at 18:39Z 11-11): the R2T2 screen on a day of real clips from 428's ring (0 files at
    23:42Z 11-10; it runs once the ring holds a day of his turns, read from /health.gateway.clip_ring).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
