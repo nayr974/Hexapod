@@ -66,6 +66,11 @@ class _Answerer:
         """BRIEF 452 (3): the sub-band arming's glance; this double declines."""
         return None
 
+    def music_start(self, scrobble, *, who, ledger_id, speaking=False,
+                    in_conversation=False):
+        """BRIEF 452 (8): the track start's emotion; this double declines."""
+        return None
+
     def initiate(self, *, rung, who, why, valence=0.0, beeps=True, speaking=False,
                  in_conversation=False,
                  want="", subject_chars=0, origin="", agenda_id="",

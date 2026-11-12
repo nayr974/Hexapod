@@ -79,6 +79,8 @@ GAZE_ASIDE_CONVERSATION = "conversation"
 
 GAZE_POLICY_KEYS = frozenset({
     "event", "policy", "from", "who", "dwell_s", "ttl_s", "bearing_deg",
+    #: BRIEF 452 (6): an object glance's label (never its bearing).
+    "label",
     GAZE_ASIDE_RETURN_DEG, GAZE_ASIDE_CONVERSATION,
     GAZE_POLICY_BEST_WHO, GAZE_POLICY_BEST_F, GAZE_POLICY_BEST_BAND,
     GAZE_POLICY_PRESENT_N,
@@ -204,6 +206,8 @@ OPENING_KINDS: tuple[str, ...] = (
 ARRIVAL_REGREET_S = 300.0
 #: BRIEF 452 (3): the `why` of the glance a sub-band scene arming gets.
 WHY_SCENE_ARM = "scene_arm"
+#: BRIEF 452 RULING (8): the `why` of the one emotion a track start gets.
+WHY_MUSIC_START = "music_start"
 
 # ---- the windows the detectors measure over. NOT env knobs (brief 131's
 # ruling, 2026-10-02): a knob here would be a second place to look when the
@@ -1649,6 +1653,7 @@ __all__ = [
     "OPENING_ACTIVITY_CHANGE",
     "ARRIVAL_REGREET_S",
     "WHY_SCENE_ARM",
+    "WHY_MUSIC_START",
     "OPENING_AMBIENT_GATE",
     "OPENING_ARRIVAL",
     "OPENING_ATTENTIVE",

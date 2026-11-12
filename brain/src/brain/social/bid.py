@@ -694,6 +694,42 @@ class Answerer:
             self._moment._cooldowns[who] = self._clock() + rows.ACT_COOLDOWN_S
         return row
 
+    def music_start(self, scrobble: Mapping[str, Any], *, who: str | None,
+                    ledger_id: int, speaking: bool = False,
+                    in_conversation: bool = False) -> dict[str, Any] | None:
+        """BRIEF 452 RULING (8): ONE rung-1 emotion (`curious` 0.2) at a track
+        start while he is present. Writes the row.
+
+        Outside the speech caps and the per-who refractory (a track start is
+        rare and is the room's, not a bid at him); refused while the robot
+        speaks, while asleep and in the boot hold. No words, no outcome.
+        """
+        if speaking or self._moment.asleep() or self.boot_hold_left() > 0.0:
+            self.declined += 1
+            return None
+        queued, parts, render = self._send(rows.RUNG_EMOTION, who,
+                                           facing=not in_conversation)
+        if not parts:
+            self.declined += 1
+            return None
+        title = str(scrobble.get("title") or "")
+        artist = str(scrobble.get("artist") or "")
+        row = act_row(
+            ts=_iso(self._wall()), kind=rows.ACT_EMOTION, rung=rows.RUNG_EMOTION,
+            who=who, why=rows.WHY_MUSIC_START, opening=None,
+            delivered=queued > 0, clients=queued,
+            openness=self._moment.openness,
+            f=self._moment.focus_of(who) if isinstance(who, str) else None,
+            parts=parts, render=render,
+            cause=cause_row(kind=CAUSE_EVENT, source=str(ledger_id),
+                            why=f"{title} by {artist}" if artist else title))
+        self._append(row)
+        self.acts += 1
+        if queued > 0:
+            self.delivered += 1
+            self._count_cause(row)
+        return row
+
     def boot_hold_left(self, now: float | None = None) -> float:
         """BRIEF 389: seconds left of the boot hold on this answerer's clock."""
         from . import empty_bid

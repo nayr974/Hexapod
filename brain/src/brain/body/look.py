@@ -195,6 +195,28 @@ MAX_LIVE_RUNS = 8
 MAX_RUN_CHARS = 16_384
 
 
+def glance_for(store: Any, label: str, *, then: Any = None,
+               now: float | None = None,
+               hold_ms: int = LOOK_HOLD_MS) -> Any:
+    """BRIEF 452 RULING (6): a `Glance` at a scene object, or None.
+
+    The look-at-object primitive the social layer and the mind call: the
+    label resolves exactly as the `[LOOK:<object>]` tag does (`look_at_for`
+    through `perception_views.object_bearing`, the Pi's `bearing_conf` floor,
+    the age cap and the pose compensation), and the glance dwells the tag's
+    own hold. None whenever the tag would send nothing -- the head is never
+    turned toward an absence.
+    """
+    from .gaze_policy import Glance
+
+    frame = look_at_for(store, label, hold_ms=hold_ms, now=now)
+    if frame is None:
+        return None
+    return Glance(who=None, dwell_s=float(hold_ms) / 1000.0, then=then,
+                  label=str(label).strip(), yaw_deg=float(frame["yaw_deg"]),
+                  pitch_deg=float(frame.get("pitch_deg") or 0.0))
+
+
 def look_at_for(
     store: Any,
     ref: str,
@@ -509,6 +531,7 @@ __all__ = [
     "MAX_LIVE_RUNS",
     "MAX_RUN_CHARS",
     "LookAtTap",
+    "glance_for",
     "look_at_for",
     "look_at_tap",
 ]

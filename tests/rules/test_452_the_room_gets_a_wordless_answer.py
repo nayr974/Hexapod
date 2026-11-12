@@ -355,3 +355,132 @@ def test_an_arming_live_when_the_task_starts_is_not_glanced_at(store):
     _scene(store, wall=wall[0])
     task.tick()
     assert _acts(store) == []
+
+
+# ------------------------------------------------ (6) a glance at an object
+
+
+@pytest.fixture()
+def look_store(tmp_path):
+    """Task 31's shelf (and 38's under-floor lamp) in the shapes
+    `test_body_look_at.py` transcribed off the live store, stamped from the
+    clock at seeding."""
+    import time as _time
+
+    from brain.console import perception_views as pv
+
+    with Store.open(tmp_path / "bench-452-look.db") as handle:
+        now = pv._iso(_time.time())
+        for key, label, yaw, conf in (("obj:shelf:156", "shelf", -0.6596, 0.9896),
+                                      ("obj:lamp:1", "lamp", 0.2000, 0.1000)):
+            handle.set("entities", key, {
+                "kind": "object", "label": label, "yaw": yaw, "frame": "head_camera",
+                "last_seen": now, "confidence": conf, "source": "head",
+            }, writer="perception.objects")
+        yield handle
+
+
+def test_a_label_glance_resolves_a_bearing_and_a_person_glance_is_unchanged(look_store):
+    """RULING (6). WHAT REDS THIS (pre-ruling): `Glance` took a person and
+    nothing else, so no social or mind code could aim the head at an object."""
+    import random
+
+    from brain.body import look
+    from brain.body.gaze_policy import Explore, GazePolicyDriver, Glance, describe
+
+    frame = look.look_at_for(look_store, "shelf")
+    assert frame is not None
+    g = look.glance_for(look_store, "shelf")
+    assert g is not None and g.who is None and g.label == "shelf"
+    assert g.yaw_deg == pytest.approx(frame["yaw_deg"])
+    #: the [LOOK:] tag's own hold, 2.5 s
+    assert g.dwell_s == pytest.approx(look.LOOK_HOLD_MS / 1000.0)
+    assert look.glance_for(look_store, "nothing-here") is None
+    #: the lamp is under the Pi's bearing_conf floor: the same refusal
+    assert look.glance_for(look_store, "lamp") is None
+    assert describe(g) == {"policy": "glance", "label": "shelf",
+                           "dwell_s": pytest.approx(2.5)}
+
+    #: the driver turns the head toward the bearing, passes no face, and returns
+    driver = GazePolicyDriver(Explore(checkin_s=(500.0, 600.0)),
+                              rng=random.Random(452), at=0.0)
+    driver.set(g, 1.0)
+    pushed = [driver.tick(1.0 + 0.125 * n) for n in range(1, 16)]
+    yaws = [f["target"]["yaw_deg"] for f in pushed if f]
+    assert yaws and abs(yaws[-1] - g.yaw_deg) < abs(yaws[0] - g.yaw_deg) + 1e-9
+    assert abs(yaws[-1] - g.yaw_deg) < 1.0, yaws
+    driver.tick(1.0 + g.dwell_s + 0.1)
+    assert isinstance(driver.policy, Explore)
+
+    #: a person glance is the same value it always was
+    person = Glance("id:Ryan", dwell_s=2.0)
+    assert person == Glance(who="id:Ryan", dwell_s=2.0)
+    assert person.label is None and person.yaw_deg is None
+    assert describe(person) == {"policy": "glance", "who": "id:Ryan", "dwell_s": 2.0}
+
+
+# ------------------------------------------------- (8) a track start
+
+
+def _scrobble(store, at: float, *, title: str, artist: str = "Boards of Canada",
+              fresh: bool = False) -> None:
+    """One `scrobble` row through the REAL writer (`mind.music.scrobble`).
+    `fresh` forgets the last track first, which is how one track is logged twice
+    (a restart's re-read, a second zone)."""
+    from mind import music
+
+    if fresh:
+        write_state(store, music.MUSIC_STATE, {}, writer=music.WRITER)
+    got = music.scrobble(store, {"state": "playing", "title": title,
+                                 "artist": artist, "zone": "Office"}, at)
+    assert got["logged"], got
+
+
+def _music_acts(store) -> list[dict[str, Any]]:
+    return [a for a in _acts(store) if a["why"] == "music_start"]
+
+
+def test_two_scrobbles_of_one_track_produce_one_act(store):
+    """RULING (8). WHAT REDS THIS (pre-ruling): nothing in brain or body read a
+    scrobble, so a track starting in his presence did nothing to the body."""
+    t0 = seeded_now(store)
+    wall = [t0]
+    task, hub, _relay = _rig(store, wall)
+    _scene(store, wall=t0)
+    task.tick()
+    _scrobble(store, t0 + 1.0, title="Roygbiv")
+    wall[0] = t0 + 2.0
+    _scene(store, wall=wall[0])
+    task.tick()
+    acts = _music_acts(store)
+    assert len(acts) == 1, _acts(store)
+    act = acts[0]
+    assert act["rung"] == rows.RUNG_EMOTION and act["kind"] == rows.ACT_EMOTION
+    assert act["why"] == rows.WHY_MUSIC_START and act["who"] == WHO
+    #: one antenna emotion at 0.2, and no words
+    assert len(hub.frames) == 1 and hub.frames[0]["type"] == "emotion"
+    assert store.query("turns") == []
+
+    #: the same track logged again is not a second start
+    _scrobble(store, t0 + 5.0, title="Roygbiv", fresh=True)
+    wall[0] = t0 + 6.0
+    _scene(store, wall=wall[0])
+    task.tick()
+    assert len(_music_acts(store)) == 1
+
+    #: the next track is
+    _scrobble(store, t0 + 200.0, title="Aquarius")
+    wall[0] = t0 + 201.0
+    _scene(store, wall=wall[0])
+    task.tick()
+    assert len(_music_acts(store)) == 2
+
+
+def test_a_track_start_with_nobody_present_gets_nothing(store):
+    t0 = seeded_now(store)
+    wall = [t0]
+    task, hub, _relay = _rig(store, wall)
+    _scrobble(store, t0 + 1.0, title="Roygbiv")
+    wall[0] = t0 + 2.0
+    task.tick()
+    assert _music_acts(store) == [] and hub.frames == []

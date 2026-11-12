@@ -2730,6 +2730,10 @@ class MomentTask:
         #: ledger id. Adopted from the cursor at construction, so a restart does
         #: not glance a second time at an arming the last process already saw.
         self._seen_arming_id = self._live_scene_arming_id()
+        #: BRIEF 452 RULING (8): the newest scrobble row taken up, by ledger id,
+        #: adopted at construction for the arming's reason; and the last track
+        #: answered, so one track logged twice is one start.
+        self._seen_scrobble_id, self._last_track = self._newest_scrobble()
         #: TASK 142 PART 0: the `person.key_migrated` cursor, by ROW ID and for
         #: `_answer_new_openings`'s reason -- a timestamp cutoff on rows this
         #: module did not write is a race with the writer's clock. 0 means "not
@@ -2973,6 +2977,9 @@ class MomentTask:
                 speaking=speaking, in_conversation=in_conversation)
             #: BRIEF 452 (3): a scene arming below the speech band gets a glance.
             self._glance_at_scene_arming(speaking=speaking)
+            #: BRIEF 452 (8): a track start while he is present, one emotion.
+            self._emote_at_track_start(speaking=speaking,
+                                       in_conversation=in_conversation)
         #: TASK 139: **ANSWERING FIRST, THEN INITIATING** (design 4: the robot is
         #: reciprocal from day one and its initiations are not trained by its
         #: answers). The openings come from the answer path's own read because that
@@ -4138,6 +4145,60 @@ class MomentTask:
             who = actor if actor.startswith(KEY_RUNG_PREFIXES) \
                 else f"{rows.ID_RUNG_PREFIX}{actor}"
         return self._answerer.scene_glance(arming, who=who, speaking=speaking)
+
+    def _scrobbles(self, *, limit: int = 5) -> list[tuple[int, dict[str, Any]]]:
+        """The newest `scrobble` ledger rows (`mind.music.scrobble`), oldest first."""
+        from mind import music
+
+        try:
+            found = self._store.query("ledger", where={"source": music.LEDGER_SOURCE},
+                                      order="id desc", limit=limit)
+        except Exception:  # noqa: BLE001 - a reading never costs the tick
+            log.warning("moment: the scrobble read failed", exc_info=True)
+            return []
+        out = [(int(r["id"]), r.get("json") or {}) for r in found
+               if isinstance(r.get("id"), int)
+               and (r.get("json") or {}).get("event") == "scrobble"]
+        return sorted(out, key=lambda pair: pair[0])
+
+    @staticmethod
+    def _track_key(row: Mapping[str, Any]) -> tuple[str, str]:
+        """`music.is_change`'s identity of a track: title and artist."""
+        return (str(row.get("title") or "").strip().lower(),
+                str(row.get("artist") or "").strip().lower())
+
+    def _newest_scrobble(self) -> tuple[int, tuple[str, str] | None]:
+        got = self._scrobbles(limit=1)
+        if not got:
+            return 0, None
+        row_id, row = got[-1]
+        return row_id, self._track_key(row)
+
+    def _emote_at_track_start(self, *, speaking: bool,
+                              in_conversation: bool = False) -> dict[str, Any] | None:
+        """BRIEF 452 RULING (8): one emotion per track start while he is present.
+
+        A NEW track is a scrobble past the cursor whose title and artist differ
+        from the last one answered (`music.is_change`'s identity), so a track
+        logged twice is one start. Nobody named present: taken up, not answered.
+        """
+        acted = None
+        for row_id, row in self._scrobbles():
+            if row_id <= self._seen_scrobble_id:
+                continue
+            self._seen_scrobble_id = row_id
+            track = self._track_key(row)
+            if not track[0] or track == self._last_track:
+                continue
+            self._last_track = track
+            named = [w for w in self._present_keys
+                     if isinstance(w, str) and w.startswith(rows.ID_RUNG_PREFIX)]
+            if not named:
+                continue
+            acted = self._answerer.music_start(
+                row, who=named[0] if len(named) == 1 else None, ledger_id=row_id,
+                speaking=speaking, in_conversation=in_conversation) or acted
+        return acted
 
     def _hold_head(self, conversation: dict[str, Any], present: list[str]) -> bool:
         """**A CONVERSATION HOLDS THE HEAD.** Task 146 item 1. True when held.

@@ -461,12 +461,27 @@ class Follow:
 
 @dataclass(frozen=True)
 class Glance:
-    """Pass `who`'s face for `dwell_s`, then `then` (None: the previous one)."""
+    """Pass `who`'s face for `dwell_s`, then `then` (None: the previous one).
+
+    BRIEF 452 RULING (6): OR A THING. With `yaw_deg` set the glance is at a
+    BEARING -- a scene object resolved by its `label` (`look.glance_for`, the
+    `[LOOK:]` tag's own route and hold) or a bearing given outright: the head
+    slews to it as an `Orient` does, passes no face while it dwells, and
+    returns. A person glance (`yaw_deg` None) is exactly what it always was.
+    """
 
     who: str | None
     dwell_s: float
     then: Any = None
     kind: str = "glance"
+    label: str | None = None
+    yaw_deg: float | None = None
+    pitch_deg: float = 0.0
+
+
+def is_bearing_glance(policy: Any) -> bool:
+    """BRIEF 452 (6): a `Glance` at a bearing (an object), not at a face."""
+    return isinstance(policy, Glance) and policy.yaw_deg is not None
 
 
 @dataclass(frozen=True)
@@ -522,6 +537,9 @@ def describe(policy: Policy) -> dict[str, Any]:
     if who is not None:
         out["who"] = who
     if isinstance(policy, Glance):
+        #: An object's LABEL, never its bearing: the row carries kinds and keys.
+        if policy.label is not None:
+            out["label"] = policy.label
         out["dwell_s"] = round(float(policy.dwell_s), 3)
     if isinstance(policy, Orient):
         out["ttl_s"] = round(float(policy.ttl_s), 3)
@@ -1048,7 +1066,7 @@ class GazePolicyDriver:
         `leaving` is None for the constructor, which has no outgoing policy
         and no face bearing yet either.
         """
-        if isinstance(leaving, (Follow, Glance)):
+        if isinstance(leaving, (Follow, Glance)) and not is_bearing_glance(leaving):
             return self.last_face_yaw
         return None
 
@@ -1072,7 +1090,7 @@ class GazePolicyDriver:
             self._checkin_until = None
             if isinstance(policy, Explore):
                 self._next_checkin_at = self._draw_checkin(at, policy)
-        elif isinstance(policy, Orient):
+        elif isinstance(policy, Orient) or is_bearing_glance(policy):
             # The reflex starts its slew from where the head IS. Adopting the
             # face bearing here is right only when the policy being left was
             # holding the head on that face (see `_adopted_face_yaw`); from
@@ -1185,7 +1203,12 @@ class GazePolicyDriver:
         #: clauses below, which are unchanged in shape.
         depth, _asleep, resting = self._rest3()
         passes = False
-        if isinstance(policy, (Follow, Glance)):
+        if is_bearing_glance(policy):
+            #: BRIEF 452 (6): looking at a thing, so no face is passed while it
+            #: dwells; the glance ends on its time and the policy before it
+            #: takes the faces back.
+            pass
+        elif isinstance(policy, (Follow, Glance)):
             passes = (policy.who is None or who == policy.who) and not resting
             #: BRIEF 386: OR a re-keyed track the room has bound to him. His
             #: face re-keyed to a new track and `Follow(id:Ryan)` passed none
@@ -1359,7 +1382,7 @@ class GazePolicyDriver:
                 or policy.who is None else None
             return self._explore_step(at, policy.period_s, exclude=exclude,
                                       factor=factor)
-        if isinstance(policy, Orient):
+        if isinstance(policy, Orient) or is_bearing_glance(policy):
             # UNSCALED, at `ORIENT_SLEW_DEG_PER_S`, and the only motion here
             # that is not. An orient is a reflex toward a sound on a 3.0 s TTL
             # and 60 deg of reach: scaling its rate by `1 - depth` would hand
@@ -2002,7 +2025,8 @@ class GazePolicyDriver:
             # The two awake rates. `rate` is passed explicitly by exactly one
             # caller, `_asleep`, whose drift must not be scaled by `1 - depth`
             # (which is ~0 at `resting`): see that method.
-            rate = (ORIENT_SLEW_DEG_PER_S if isinstance(self.policy, Orient)
+            rate = (ORIENT_SLEW_DEG_PER_S
+                    if isinstance(self.policy, Orient) or is_bearing_glance(self.policy)
                     else SLEW_DEG_PER_S * factor)
         self.yaw = slew(self.yaw, self.goal_yaw, dt, rate=rate)
         self.pitch = slew(self.pitch, self.goal_pitch, dt, rate=rate)
@@ -2082,6 +2106,7 @@ __all__ = [
     "Explore",
     "Follow",
     "Glance",
+    "is_bearing_glance",
     "GazePolicyDriver",
     "Orient",
     "Policy",
