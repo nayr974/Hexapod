@@ -707,6 +707,38 @@ def test_an_OVERHEARD_only_pass_writes_no_attention_no_opening_no_item(store):
     assert _openings(store) == [] and connect_rows(store) == []
 
 
+def test_quiet_NOTHING_attention_reaches_the_gate_or_the_head(store):
+    """459's quiet, at both doors 458 acts through: `_initiate`'s drain (no
+    attention candidate is asked) and `bid.initiate` (no look at a thing)."""
+    from brain.social import bid as bid_mod
+
+    from tests.conftest import rest_scalar_at
+
+    from .test_452_the_room_gets_a_wordless_answer import QUIET_DEPTH, _Hub, _Relay
+
+    _row, at = seed(store, "fixture.quiet")
+    scalar = rest_scalar_at(QUIET_DEPTH)
+    assert scalar.quiet is True
+    attention.add(store, MUG, 15.0, now=at, thought=THOUGHT)
+    moment = moment_mod.Moment(store, rest=scalar, clock=lambda: 1000.0, wall=lambda: at)
+    gate = moment_mod.Gate(store, moment, clock=lambda: 1000.0, wall=lambda: at, rng=None)
+    task = moment_mod.MomentTask(store, moment, gate=gate, clock=lambda: 1000.0)
+    asked: list[Any] = []
+    gate.decide = lambda c, **kw: asked.append(c)
+
+    got = task._initiate(scene={"people": [{"who": ME}]}, present=[ME], speaking=False,
+                         answered=set(),
+                         openings=[(7, {"event": social_rows.OPENING,
+                                        "kind": social_rows.OPENING_NOTICED, "who": None})])
+
+    assert got == [] and asked == []
+    relay, hub = _Relay(), _Hub()
+    ans = bid_mod.Answerer(store, moment, hub=hub, relay=relay, session_id=SESSION,
+                           clock=lambda: at, wall=lambda: at)
+    assert ans.initiate(rung=0, who=None, why="attention", look="shelf") is None
+    assert relay.policies == []
+
+
 # ------------------------------- s13: a look at a thing is a bearing glance
 
 
