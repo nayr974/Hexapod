@@ -282,7 +282,9 @@ async def test_a_visual_start_carries_one_image_and_a_spoken_one_none(store):
     assert [images(c) for c in gw.calls] == [1, 0]
     assert len(frames) == 1
     req = gw.calls[0]
-    assert (req.tier, req.priority, req.max_tokens, req.temperature) == ("b", 1, 60, 0.3)
+    #: BRIEF 467 (2): the cap is derived from the schema's longest line.
+    assert (req.tier, req.priority, req.max_tokens, req.temperature) == (
+        "b", 1, sc().token_cap(), 0.3)
     assert req.deadline_s <= 3.0 and req.tags["consumer"] == "subconscious"
     assert [r["frame"] for r in rows(store)] == [True, False]
 
@@ -492,7 +494,9 @@ def test_the_knob_off_makes_no_call_and_changes_no_other_behaviour(store):
     assert mod.register_jobs(Scheduler(), off) == []
     assert getattr(off, "subconscious", None) is None
     assert mod.health(off) == {"enabled": False, "last_pass_ts": None, "last_error": None,
-                               "today": {}, "waiting": 0, "bad_json": 0, "attention": [],
+                               "today": {}, "waiting": 0, "bad_json": 0,
+                               #: BRIEF 467 (2)
+                               "truncated": 0, "paused": 0, "attention": [],
                                "bar": {}}
     assert set(mod.health(off)) == mod.HEALTH_KEYS
     assert gw.calls == []

@@ -1070,7 +1070,7 @@ class ModelGateway:
         _call, data = await self._post("complete_json", req, body)
         choice = (data.get("choices") or [{}])[0]
         raw = (choice.get("message") or {}).get("content") or ""
-        return _parse_json(raw, tier=req.tier)
+        return _parse_json(raw, tier=req.tier, finish_reason=choice.get("finish_reason"))
 
     async def stream_json(self, req: JsonRequest) -> dict[str, Any]:
         """`complete_json` over the streaming path; the parsed object back.
@@ -1258,15 +1258,19 @@ def _timeout(cfg: TierConfig, deadline_s: float | None) -> httpx.Timeout:
     return httpx.Timeout(deadline_s, connect=cfg.connect_timeout_s)
 
 
-def _parse_json(raw: str, *, tier: str) -> dict[str, Any]:
+def _parse_json(raw: str, *, tier: str, finish_reason: str | None = None) -> dict[str, Any]:
     """The one place a schema'd reply becomes an object. `complete_json` and
-    `stream_json` differ in how the text arrives, never in what it must be."""
+    `stream_json` differ in how the text arrives, never in what it must be.
+    BRIEF 467 (2): `finish_reason` rides the `BadJson`, so a caller can tell a
+    reply its `max_tokens` cut from one that was malformed."""
     try:
         parsed = json.loads(raw)
     except ValueError as exc:
-        raise BadJson(f"tier {tier}: reply is not JSON ({exc})", raw=raw) from exc
+        raise BadJson(f"tier {tier}: reply is not JSON ({exc})", raw=raw,
+                      finish_reason=finish_reason) from exc
     if not isinstance(parsed, dict):
-        raise BadJson(f"tier {tier}: reply is JSON but not an object", raw=raw)
+        raise BadJson(f"tier {tier}: reply is JSON but not an object", raw=raw,
+                      finish_reason=finish_reason)
     return parsed
 
 

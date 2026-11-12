@@ -1268,7 +1268,11 @@ def rest_beats(store: StoreLike, now: float) -> dict[str, Any]:
     if was is None:
         out["skipped"] = "first sight"
     elif bool(was) != resting:
-        reason = str(payload.get("reason") or "")
+        #: BRIEF 467 (3): the flip's own cause (`decay`, or the wake's or
+        #: stir's reason) -- `reason` is the last reset, "boot" after every
+        #: restart until a wake, which is why 462's beats all read "(boot)".
+        #: A row from before 467 carries no `cause` and reads as it did.
+        reason = str(payload.get("cause") or payload.get("reason") or "")
         prose = DOZE_TEXT if resting else WAKE_TEXT
         if reason:
             prose = f"{prose} ({reason})"

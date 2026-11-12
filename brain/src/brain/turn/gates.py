@@ -290,6 +290,8 @@ SENTINELS: tuple[str, ...] = (SILENT_SENTINEL,)
 #: `ROOM_STATE_KEY` is imported from `brain/row_keys.py` (task 36 Part J); it
 #: was one of three copies of the string.
 REST_STATE_KEY = "rest"
+#: BRIEF 467 (3): the rest beat's cause when W fell into rest on its own.
+REST_CAUSE_DECAY = "decay"
 #: The `writer` on every row this module writes, and the `ledger` source the
 #: contract allows for the brain's own side of the process.
 WRITER = "brain.turn.gates"
@@ -1039,6 +1041,15 @@ class RestScalar:
         self.last_tick: float | None = None
         self.since = 0.0
         self.last_reset_reason = "boot"
+        #: BRIEF 467 (3): THE CAUSE OF THE LAST `resting` FLIP, which the rest
+        #: beat names: `decay` for W falling into rest, the wake's or stir's
+        #: reason for coming up out of it, `self-doze:<variant>` for the tool.
+        #: `last_reset_reason` is "boot" after every restart until a wake, so
+        #: 462's four beats all read "(boot)" -- the 19:32 stir among them.
+        #: `_cause` is what moved W in the call now running; `flip_cause` is
+        #: kept in `state.rest` and survives a restart.
+        self._cause = REST_CAUSE_DECAY
+        self.flip_cause: str | None = None
         #: BRIEF 459: the last WAKE's cause and its monotonic instant, for
         #: `/health.body.rest_watch.last_wake` (a stir, a doze and the boot are
         #: not wakes, so `last_reset_reason` cannot answer it).
@@ -1241,6 +1252,7 @@ class RestScalar:
             self._recompute(now)
             return
         self.w = max(0.0, min(1.0, self.w * math.exp(-dt / self.tau_s())))
+        self._cause = REST_CAUSE_DECAY
         self._recompute(now)
 
     def wake(self, reason: str, now: float | None = None) -> None:
@@ -1265,6 +1277,7 @@ class RestScalar:
         #: plus a margin, so every wake does today).
         if self.w > self.config.rest_drowsy_at:
             self._quiet_latched = False
+        self._cause = reason
         self._recompute(now)
 
     def stir(self, reason: str, now: float | None = None) -> None:
@@ -1278,6 +1291,7 @@ class RestScalar:
         self.w = max(0.0, min(1.0, self.w + self.config.rest_stir))
         self.last_tick = now
         self._event = ("stir", reason)
+        self._cause = reason
         self._recompute(now)
 
     def surface(self, reason: str) -> None:
@@ -1350,6 +1364,7 @@ class RestScalar:
         if variant != "drowsy":
             # `rest.py:269`: "the deliberate lie-down sigh (not a startle)".
             self._event = ("settle", "self-doze")
+        self._cause = f"self-doze:{variant}"
         self._recompute(now)
 
     def _recompute(self, now: float) -> None:
@@ -1362,6 +1377,7 @@ class RestScalar:
             self.resting = self.w < rest_at
         if self.resting != was:
             self.since = now
+            self.flip_cause = self._cause or REST_CAUSE_DECAY
         self._latch_quiet()
 
     # -- the frame --------------------------------------------------------
@@ -1405,6 +1421,9 @@ class RestScalar:
             "reason": self.last_reset_reason,
             #: BRIEF 459: the latch survives a restart mid-nap.
             "quiet": self.quiet,
+            #: BRIEF 467 (3): what caused the last `resting` flip (the rest
+            #: beat's label); None before the first flip this row has seen.
+            "cause": self.flip_cause,
         }
 
     def save(self, store: Any, *, writer: str = WRITER) -> None:
@@ -1434,6 +1453,8 @@ class RestScalar:
             self.w = max(0.0, min(1.0, float(payload.get("w", 1.0))))
             self.resting = bool(payload.get("resting", False))
             self._quiet_latched = bool(payload.get("quiet", False)) and self.enabled
+            cause = payload.get("cause")
+            self.flip_cause = cause if isinstance(cause, str) and cause else None
             saved = _epoch(payload.get("ts"))
             if saved is not None and self.enabled:
                 elapsed = max(0.0, self.wall_clock() - saved)

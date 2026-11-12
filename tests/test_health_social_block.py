@@ -273,6 +273,8 @@ def test_the_enabled_block_names_its_whole_key_set(store):
         #: this block, because `HEALTH_WRITES` is an equality over TOP-LEVEL
         #: keys and `social` is one of them whatever is nested inside it.
         "declined", "declined_episodes", "declined_open",
+        #: BRIEF 467 (3): the robot-day's declines, kept in the store.
+        "declined_today",
         "answerer", "gate", "moment",
         #: TASK 158: the two deciders, each under its own name. Both classes'
         #: `describe()` carried a docstring naming this block and NEITHER had

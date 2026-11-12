@@ -61,7 +61,9 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import json
 import logging
+import math
 import os
 import re
 import time
@@ -116,7 +118,10 @@ PROMPT_FILE = "subconscious.md"
 TIER = "b"
 PRIORITY = 1
 DEADLINE_S = 3.0
-MAX_TOKENS = 60
+#: BRIEF 467 (2): `MAX_TOKENS` is DERIVED below (`token_cap`), after the
+#: schema it must fit: it was a typed 60, and 462's third post-wake call was
+#: cut there (`finish_reason: length` at 60 completion tokens), so no thought
+#: was made in the minutes after he woke it.
 TEMPERATURE = 0.3
 FRAME_PX = 640
 ONSET_POLL_S = 0.05
@@ -192,6 +197,11 @@ MARK_WORDS = ("raised", "let_pass", "resolved", "asked")
 #: BRIEF 460 (5): the reply that was not JSON, counted by cause on
 #: `/health.subconscious.bad_json` (a nested key; `HEALTH_WRITES` unchanged).
 BAD_JSON = "bad_json"
+#: BRIEF 467 (2): a reply the cap cut (`BadJson.finish_reason == "length"`),
+#: counted beside `bad_json` and never in it; and a pass his speech cancelled
+#: (or the gateway's speech hold refused), whose events are carried.
+TRUNCATED = "truncated"
+PAUSED = "paused"
 #: BRIEF 466 (1): HABITUATION. Each pass of a kind that ended `nothing` or
 #: filed raises that kind's bar by this much, up to `HABIT_MAX` (so his turn,
 #: 0.9, still starts a pass awake); a pass of the kind at this strength or
@@ -828,6 +838,52 @@ def scene_key(fresh: str) -> str:
     return brief_mod.brief_key(mask_names(_REF.sub("", fresh or "")))
 
 
+# ------------------------------------------------------- the cap (467 (2))
+
+#: The lengths the longest valid line is built from: a long English word, and
+#: the longest thing `touches` names (a roster name, an object label or a
+#: want id). Lengths of text the model writes, never a token count.
+LONG_WORD_CHARS = 12
+TOUCH_CHARS = 32
+#: Characters per token for the estimate: JSON's quotes, colons and braces
+#: tokenize near one each, English near four, so a low ratio over-counts.
+CHARS_PER_TOKEN = 2.5
+#: The room above the longest valid line: whitespace the engine may put
+#: between the fields, and a word the estimate under-counts.
+TOKEN_MARGIN = 24
+
+
+def longest_line() -> str:
+    """BRIEF 467 (2): the longest line `validate` keeps, as the engine would
+    write it (one field to a line): `THOUGHT_WORDS` long words, a `connect`
+    (the kind with a `meets`), strength 10, the longest touch, a want id one collision step long
+    (`build_wants` adds two digits per step) and the longest feeling. PURE."""
+    obj = {
+        "thought": " ".join(["w" * LONG_WORD_CHARS] * THOUGHT_WORDS),
+        #: the one kind that carries `meets`
+        "kind": KIND_CONNECT,
+        "strength": 10,
+        "touches": "x" * TOUCH_CHARS,
+        "meets": want_id("q", "longest", digits=WANT_ID_HEX + 2),
+        "feeling": max(_emotions(), key=len),
+    }
+    return json.dumps({k: obj[k] for k in FIELDS}, indent=1)
+
+
+def line_tokens(text: str) -> int:
+    """The token estimate of `text` (`CHARS_PER_TOKEN`). PURE."""
+    return math.ceil(len(text) / CHARS_PER_TOKEN)
+
+
+def token_cap() -> int:
+    """The call's `max_tokens`: the schema's longest valid line plus the
+    margin. Derived, so a field, a kind or a word more moves it."""
+    return line_tokens(longest_line()) + TOKEN_MARGIN
+
+
+MAX_TOKENS = token_cap()
+
+
 # ------------------------------------------------------------ the faculty
 
 
@@ -836,7 +892,8 @@ class Health:
     last_pass_ts: float | None = None
     last_error: str | None = None
     counters: dict[str, int] = field(default_factory=lambda: {
-        "passes": 0, "aborted": 0, "failed": 0, "deduped": 0, "paused": 0, BAD_JSON: 0})
+        "passes": 0, "aborted": 0, "failed": 0, "deduped": 0, "waited": 0,
+        PAUSED: 0, BAD_JSON: 0, TRUNCATED: 0})
 
 
 def _onset() -> tuple[bool, int | None]:
@@ -876,6 +933,11 @@ class Subconscious:
         #: BRIEF 466 (1): the event kinds READ since the last pass, admitted or
         #: under the bar: a kind with none through a whole pass was absent.
         self._seen_kinds: set[str] = set()
+        #: BRIEF 467 (2): the events of a pass his speech cancelled, by key,
+        #: still in `waiting`: the next pass takes every one of them beside
+        #: its own most salient, so what started the cancelled pass is in the
+        #: first WHAT JUST CHANGED after he stops speaking.
+        self._carried: list[tuple[str, int]] = []
 
     # -- seams -----------------------------------------------------------
 
@@ -1085,7 +1147,9 @@ class Subconscious:
             self.waiting.clear()
             return False
         if self.in_speech():
-            self.health_state.counters["paused"] += 1
+            #: A pass not started while speech is in flight (not `paused`,
+            #: which is a pass his speech cancelled, BRIEF 467 (2)).
+            self.health_state.counters["waited"] += 1
             return False
         return True
 
@@ -1118,9 +1182,15 @@ class Subconscious:
         return {"events": len(events), "waiting": waiting, "started": started}
 
     def take(self) -> list[Event]:
-        """The `TAKE` most salient waiting events, out of the wait."""
-        ranked = sorted(self.waiting, key=lambda e: (-e.salience, e.row_id))
-        taken = ranked[:TAKE]
+        """The `TAKE` most salient waiting events, out of the wait, and
+        (BRIEF 467 (2)) every event a cancelled pass carried, whatever its
+        salience: up to `TAKE` more."""
+        carried = set(self._carried)
+        self._carried = []
+        kept = [e for e in self.waiting if (e.table, e.row_id) in carried][:TAKE]
+        ranked = sorted((e for e in self.waiting if (e.table, e.row_id) not in carried),
+                        key=lambda e: (-e.salience, e.row_id))
+        taken = kept + ranked[:TAKE]
         keys = {(e.table, e.row_id) for e in taken}
         self.waiting = [e for e in self.waiting if (e.table, e.row_id) not in keys]
         return sorted(taken, key=lambda e: e.at)
@@ -1228,6 +1298,9 @@ class Subconscious:
                 #: failure -- the events wait for the speech to end.
                 return None, HELD
             except BadJson as exc:
+                #: BRIEF 467 (2): a reply the cap cut is its own cause.
+                if getattr(exc, "finish_reason", None) == "length":
+                    return None, f"{TRUNCATED}: {exc}"
                 #: BRIEF 460 (5): counted by its cause.
                 return None, f"{BAD_JSON}: {exc}"
             except Exception as exc:  # noqa: BLE001 - a failed call writes no thought
@@ -1304,10 +1377,18 @@ class Subconscious:
             self.health_state.last_error = error
             if error in (ABORTED, HELD):
                 self.health_state.counters["aborted"] += 1
+                #: BRIEF 467 (2): paused, and its change carried into the next
+                #: pass rather than left to compete with what arrives during
+                #: his speech.
+                self.health_state.counters[PAUSED] += 1
+                keys = [(e.table, e.row_id) for e in events]
+                self._carried = [*keys, *(k for k in self._carried if k not in keys)]
             else:
                 self.health_state.counters["failed"] += 1
                 if error.startswith(BAD_JSON):
                     self.health_state.counters[BAD_JSON] += 1
+                elif error.startswith(TRUNCATED):
+                    self.health_state.counters[TRUNCATED] += 1
                 self._need_row = True
             self._save(state)
             return {"ok": False, "why": error}
@@ -1649,6 +1730,10 @@ class Subconscious:
             "waiting": len(self.waiting),
             #: BRIEF 460 (5): replies that were not JSON, since boot.
             BAD_JSON: int(self.health_state.counters.get(BAD_JSON, 0)),
+            #: BRIEF 467 (2): replies the cap cut, and passes his speech
+            #: cancelled (their events carried), since boot.
+            TRUNCATED: int(self.health_state.counters.get(TRUNCATED, 0)),
+            PAUSED: int(self.health_state.counters.get(PAUSED, 0)),
             #: BRIEF 458 (8): the three strongest attention targets now.
             "attention": _attention_top(self.store, self.now()),
             #: BRIEF 466 (1): the salience each event kind needs now.
@@ -1707,7 +1792,7 @@ def _attention_top(store: Any, now: float) -> list[dict[str, Any]]:
 
 #: `/health.subconscious`'s keys, held equal by the tests.
 HEALTH_KEYS = frozenset({"enabled", "last_pass_ts", "last_error", "today", "waiting",
-                         BAD_JSON, "attention", "bar"})
+                         BAD_JSON, TRUNCATED, PAUSED, "attention", "bar"})
 
 
 def health(mind: Any) -> dict[str, Any]:
@@ -1715,7 +1800,8 @@ def health(mind: Any) -> dict[str, Any]:
     faculty = getattr(mind, "subconscious", None) if mind is not None else None
     if faculty is None:
         return {"enabled": False, "last_pass_ts": None, "last_error": None,
-                "today": {}, "waiting": 0, BAD_JSON: 0, "bar": {},
+                "today": {}, "waiting": 0, BAD_JSON: 0, TRUNCATED: 0, PAUSED: 0,
+                "bar": {},
                 "attention": _attention_top(mind.store, time.time())
                 if mind is not None and getattr(mind, "store", None) is not None else []}
     try:
@@ -1723,7 +1809,7 @@ def health(mind: Any) -> dict[str, Any]:
     except Exception as exc:  # noqa: BLE001 - the surface must not take /health down
         return {"enabled": True, "last_pass_ts": None,
                 "last_error": f"health: {type(exc).__name__}", "today": {}, "waiting": 0,
-                BAD_JSON: 0, "attention": [], "bar": {}}
+                BAD_JSON: 0, TRUNCATED: 0, PAUSED: 0, "attention": [], "bar": {}}
 
 
 def stream_view(store: Any, *, limit: int = 40) -> list[dict[str, Any]]:

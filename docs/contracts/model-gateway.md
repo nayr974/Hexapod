@@ -80,8 +80,9 @@ nightly jobs. Returns `Completion(text, usage, finish_reason)`.
 
 `complete` with `response_format` set to a JSON schema the caller supplies
 and the parsed object returned. If the engine returns text that does not
-parse, the gateway raises `BadJson` with the raw text attached; it does not
-retry. Retry policy belongs to the caller.
+parse, the gateway raises `BadJson` with the raw text attached, and (from
+467) the engine's `finish_reason`, so `"length"` names a reply `max_tokens`
+cut; it does not retry. Retry policy belongs to the caller.
 
 ### `embed`
 

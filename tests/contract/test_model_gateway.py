@@ -808,6 +808,22 @@ async def test_complete_json_raises_bad_json_with_the_raw_text_and_does_not_retr
 
 
 @pytest.mark.asyncio
+async def test_complete_json_bad_json_carries_the_engines_finish_reason(stubs: Stubs) -> None:
+    """BRIEF 467 (2): a reply `max_tokens` cut says so, so a caller can count
+    it apart from a malformed one."""
+    stubs.b.state.completion = completion_body(text='{"thought": "he is', finish="length")
+    async with make_gateway(stubs) as gw:
+        with pytest.raises(BadJson) as caught:
+            await gw.complete_json(json_request())
+    assert caught.value.finish_reason == "length"
+    stubs.b.state.completion = completion_body(text="Sure! {verdict", finish="stop")
+    async with make_gateway(stubs) as gw:
+        with pytest.raises(BadJson) as caught:
+            await gw.complete_json(json_request())
+    assert caught.value.finish_reason == "stop"
+
+
+@pytest.mark.asyncio
 async def test_complete_json_rejects_json_that_is_not_an_object(stubs: Stubs) -> None:
     stubs.b.state.completion = completion_body(text="[1, 2, 3]")
     async with make_gateway(stubs) as gw:

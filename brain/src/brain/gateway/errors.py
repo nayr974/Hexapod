@@ -54,9 +54,12 @@ class BadJson(GatewayError):
     The gateway does not retry; retry policy belongs to the caller.
     """
 
-    def __init__(self, message: str, *, raw: str) -> None:
+    def __init__(self, message: str, *, raw: str, finish_reason: str | None = None) -> None:
         super().__init__(message)
         self.raw = raw
+        #: BRIEF 467 (2): the engine's `finish_reason` when the call had one;
+        #: `"length"` is a reply `max_tokens` cut, not a malformed one.
+        self.finish_reason = finish_reason
 
 
 class EngineError(GatewayError):

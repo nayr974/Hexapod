@@ -2701,7 +2701,15 @@ class MomentTask:
         self._decline_run: dict[str, int] = {}
         self._decline_first: str | None = None
         self._decline_last: str | None = None
+        #: BRIEF 467 (3): THE DAY'S DECLINES BY REASON, kept in the store by
+        #: robot-day (`DECLINES_STATE`) with the open run, so a restart neither
+        #: zeroes the day nor drops a run no row has reported yet -- 462's 19:24
+        #: restart lost 73 minutes of asleep declines and the next row's
+        #: `declined_since_last` was null.
+        self._declines_day: str | None = None
+        self._declines_today: dict[str, int] = {}
         self._clock = clock
+        self._load_declines()
         #: TASK 164: the last tick's "a conversation is in progress" reading, for
         #: `_perform` -- which runs AFTER `tick` returns (`_run` awaits each
         #: decision) and so cannot see the local. Stashed rather than put on the
@@ -3175,7 +3183,13 @@ class MomentTask:
             #: minute, when it was the running total and the real per-occasion numbers were
             #: five, four and two drains of a 207-row store. The cumulative-counter-in-a-
             #: window fault, in the row I added to stop a different blindness.
-            for candidate in _offered_at(opening, queued + fresh):
+            #: BRIEF 467 (1): and, at a wordless occasion, its own glance and
+            #: emotion, after the queue's.
+            offered = _offered_at(opening, queued + fresh)
+            if not _full_occasion(opening):
+                offered = offered + wordless_candidates(
+                    opening, emotion=mood_emotion(self._store))
+            for candidate in offered:
                 if answered_who is not None and getattr(candidate, "target",
                                                         None) == answered_who:
                     skipped += 1
@@ -3392,6 +3406,10 @@ class MomentTask:
                 "why_text": str((getattr(candidate, "meta", None) or {})
                                 .get("why_text") or ""),
                 "opening_who": (opening or {}).get("who"),
+                #: BRIEF 467 (1): a wordless emotion's tag (the mood's); ""
+                #: for every other candidate, whose rung 1 is `RUNG1_TAG`.
+                "emotion": str((getattr(candidate, "meta", None) or {})
+                               .get("emotion") or ""),
                 #: BRIEF 458 (2): the thing an attention look is AT (a scene
                 #: object's label, 452's look-at-object glance); None for a
                 #: person, whose glance is the existing one.
@@ -3428,7 +3446,11 @@ class MomentTask:
         #: rung's price was multiplied. A `cost` refusal at penalty 1 is the candidate
         #: simply not being worth its rung, which no later opening changes, and holding
         #: it would fill the queue with wants that can never pass.
-        if why == "cost" and float(decision.get("penalty") or 1.0) > 1.0:
+        #: BRIEF 467 (1): a wordless occasion's own candidate is never held --
+        #: it belongs to the occasion that offered it, and a held glance would
+        #: be flushed at a later, full one.
+        if why == "cost" and float(decision.get("penalty") or 1.0) > 1.0 \
+                and getattr(candidate, "source", "") != WORDLESS_SOURCE:
             if self._moment.hold_candidate(candidate):
                 self.held += 1
                 return None
@@ -3503,9 +3525,14 @@ class MomentTask:
         """
         stamp = _iso(self._moment.wall_now())
         self.declined[why] = self.declined.get(why, 0) + 1
+        today = self._robot_day()
+        if self._declines_day != today:
+            self._declines_day, self._declines_today = today, {}
+        self._declines_today[why] = self._declines_today.get(why, 0) + 1
         if self._decline_prev == why:
             self._decline_run[why] = self._decline_run.get(why, 0) + 1
             self._decline_last = stamp
+            self._save_declines()
             return
         #: The boundary: the run that just ended is reported on THIS row, and
         #: the new run starts at one.
@@ -3521,6 +3548,60 @@ class MomentTask:
             rest_factor=self._moment.rest_factor(),
             kind=rows.INITIATE_KIND_DECLINED, why=why,
             declined_since_last=ending))
+        self._save_declines()
+
+    def _robot_day(self) -> str:
+        from mind.common import DEFAULT_TZ
+        from mind.reach_out import robot_day
+
+        return robot_day(self._moment.wall_now(), DEFAULT_TZ)
+
+    def _declines_now(self) -> dict[str, Any]:
+        """BRIEF 467 (3): `/health`'s `declined_today`: the robot-day and each
+        reason declined on it (none on a day with no decline yet)."""
+        today = self._robot_day()
+        counts = self._declines_today if self._declines_day == today else {}
+        return {"day": today, **{k: int(v) for k, v in sorted(counts.items()) if v}}
+
+    def _save_declines(self) -> None:
+        """BRIEF 467 (3): the day's counts and the open run, into the store.
+        One small state row, rewritten per decline. Never raises."""
+        from mind.common import write_state
+
+        row = {"day": self._declines_day, "counts": dict(self._declines_today),
+               "run": dict(self._decline_run), "prev": self._decline_prev,
+               "first": self._decline_first, "last": self._decline_last}
+        try:
+            write_state(self._store, DECLINES_STATE, row, writer=WRITER)
+        except Exception:  # noqa: BLE001 - accounting never costs a tick
+            log.warning("moment: the declines row was not written", exc_info=True)
+
+    def _load_declines(self) -> None:
+        """BRIEF 467 (3): take up the day's counts (today's only) and the run
+        the last process left open. Never raises."""
+        from mind.common import read_state
+
+        try:
+            row = read_state(self._store, DECLINES_STATE)
+            if not isinstance(row, Mapping):
+                return
+            counts = row.get("counts")
+            if row.get("day") == self._robot_day() and isinstance(counts, Mapping):
+                self._declines_day = str(row["day"])
+                self._declines_today = {str(k): int(v) for k, v in counts.items()
+                                        if isinstance(v, int) and not isinstance(v, bool)}
+            run = row.get("run")
+            if isinstance(run, Mapping) and run:
+                self._decline_run = {str(k): int(v) for k, v in run.items()
+                                     if isinstance(v, int) and not isinstance(v, bool)}
+                prev = row.get("prev")
+                self._decline_prev = prev if isinstance(prev, str) else None
+                self._decline_first = row.get("first") if isinstance(row.get("first"),
+                                                                     str) else None
+                self._decline_last = row.get("last") if isinstance(row.get("last"),
+                                                                   str) else None
+        except Exception:  # noqa: BLE001 - a fresh tally is the fallback
+            log.warning("moment: the declines row could not be read", exc_info=True)
 
     def _take_declined_run(self) -> dict[str, Any] | None:
         """The run of declines since the last row, TAKEN: read and cleared.
@@ -3538,6 +3619,8 @@ class MomentTask:
         self._decline_run = {}
         self._decline_first = self._decline_last = None
         self._decline_prev = None
+        #: BRIEF 467 (3): reported, so a restart does not report it again.
+        self._save_declines()
         return out
 
     def _append(self, row: dict[str, Any]) -> None:
@@ -4804,6 +4887,10 @@ class MomentTask:
                 #: `declined_episodes` is the row count a census should find.
                 "declined": dict(sorted(self.declined.items())),
                 "declined_episodes": self.declined_episodes,
+                #: BRIEF 467 (3): the robot-day's declines by reason, from the
+                #: store, so a restart does not zero them (`declined` above is
+                #: this process's).
+                "declined_today": self._declines_now(),
                 #: **THE OPEN RUN, because the LEDGER CANNOT SEE IT.** A run is
                 #: reported on the next row of any kind, so a run still open
                 #: when somebody reads is in no row at all -- which on a robot
@@ -4860,6 +4947,9 @@ class MomentTask:
 #: `spoken`, `dropped_shelf` and `dropped_speech`, and the idents deferred by
 #: his speech and already judged (the newest `REACTIONS_KEPT` of each).
 REACTIONS_STATE = "social.reactions"
+#: BRIEF 467 (3): the day's declines by reason and the open run
+#: (`MomentTask._save_declines`), this task its one writer.
+DECLINES_STATE = "social.declines"
 REACTION_SPOKEN = "spoken"
 REACTION_DROPPED_SHELF = "dropped_shelf"
 REACTION_DROPPED_SPEECH = "dropped_speech"
@@ -4984,6 +5074,71 @@ def _offered_at(opening: Mapping[str, Any] | None, candidates: list[Any]) -> lis
         return candidates
     return [c for c in candidates
             if int(getattr(c, "lowest_rung", -1)) in WORDLESS_OCCASION_RUNGS]
+
+
+#: BRIEF 467 (1): the producer name of a wordless occasion's own candidates.
+WORDLESS_SOURCE = "wordless"
+#: What each of them is worth ABOVE its own rung's cost (`RUNG_COST`), so a
+#: glance and an emotion clear their rung at a neutral welcome and are refused
+#: only by the gate's ordinary terms: the dampers, the empty-bid price and
+#: hold, the boot hold, the refractories and a low welcome.
+WORDLESS_MARGIN = 1.0
+
+
+def mood_emotion(store: Any) -> str:
+    """BRIEF 467 (1): the low emotion a wordless occasion draws from the mood.
+
+    `state.mind.mood`'s `suggested_emotion` (rule 35's dominant episode), else
+    the grid's first `lean`, else rung 1's own tag. A tag outside the eleven,
+    or the startle rung 3 forbids (`RUNG3_FORBIDDEN_TAG`), is skipped. Never
+    raises: an unreadable mood is rung 1's tag.
+    """
+    from mind.common import read_state
+
+    from ..body.emotion import EMOTION_TAGS
+    from .bid import RUNG1_TAG
+
+    try:
+        mood = read_state(store, "mind.mood") or {}
+    except Exception:  # noqa: BLE001 - a reading never costs an occasion
+        return RUNG1_TAG
+    lean = mood.get("lean") if isinstance(mood, Mapping) else None
+    for tag in (mood.get("suggested_emotion") if isinstance(mood, Mapping) else None,
+                *(lean if isinstance(lean, (list, tuple)) else ())):
+        if isinstance(tag, str) and tag in EMOTION_TAGS \
+                and tag != rows.RUNG3_FORBIDDEN_TAG:
+            return tag
+    return RUNG1_TAG
+
+
+def wordless_candidates(opening: Mapping[str, Any] | None, *,
+                        emotion: str) -> list[Any]:
+    """BRIEF 467 (1): A WORDLESS OCCASION HAS ITS OWN CANDIDATES. PURE.
+
+    At a `pause_after_speech` or an `ambient_gate` opening the gate is offered
+    a glance toward who spoke (rung 0, only when the opening names somebody)
+    and one low emotion drawn from the mood (rung 1, `emotion`), with no queue
+    item: 462's five pauses drained 20 curiosity, agenda and mull candidates,
+    none a glance or an emotion, and decided 0. Nothing at a full occasion.
+    Neither is a want (`empty_bid.has_want` is false), so both pay the
+    want-less price.
+    """
+    from mind.candidates import Candidate
+
+    kind = str((opening or {}).get("kind") or "")
+    if kind not in rows.WORDLESS_OPENINGS:
+        return []
+    who = (opening or {}).get("who")
+    out: list[Any] = []
+    if isinstance(who, str) and who:
+        out.append(Candidate(source=WORDLESS_SOURCE, target=who,
+                             value=RUNG_COST[rows.RUNG_GLANCE] + WORDLESS_MARGIN,
+                             lowest_rung=rows.RUNG_GLANCE, why=kind))
+    out.append(Candidate(source=WORDLESS_SOURCE, target=None,
+                         value=RUNG_COST[rows.RUNG_EMOTION] + WORDLESS_MARGIN,
+                         lowest_rung=rows.RUNG_EMOTION, why=kind,
+                         meta={"emotion": str(emotion or "")}))
+    return out
 
 
 def register(store: Any, task: MomentTask) -> None:

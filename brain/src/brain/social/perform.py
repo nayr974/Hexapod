@@ -213,6 +213,8 @@ async def perform(decision: Mapping[str, Any], *, store: Any, engine: Any = None
     #: rides the same `look_at` -- one way to look at a thing, not two.
     look_at = (_look_label(store, decision, at=float(at if wall is None else wall))
                or str(decision.get("look_label") or "").strip())
+    #: BRIEF 467 (1): a wordless occasion's emotion carries the mood's tag.
+    emotion = str(decision.get("emotion") or "").strip()
     try:
         row = answerer.initiate(rung=rung, who=who,
                                why=_act_why(decision),
@@ -227,7 +229,8 @@ async def perform(decision: Mapping[str, Any], *, store: Any, engine: Any = None
                                         else decision.get("opening")),
                                bid_key=(str(decision["bid_key"])
                                         if decision.get("bid_key") else None),
-                               **({"look_at": look_at} if look_at else {}))
+                               **({"look_at": look_at} if look_at else {}),
+                               **({"emotion": emotion} if emotion else {}))
     except Exception:  # noqa: BLE001 - a failed act is a reason, not a crash
         log.warning("perform: the act at rung %s raised", rung, exc_info=True)
         return {"performed": False, "reason": "act_failed", "rung": rung}

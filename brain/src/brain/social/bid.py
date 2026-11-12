@@ -129,12 +129,19 @@ def rung_for(*, kind: str, episode_s: float | None, policy_kind: str | None,
     is one named person's (`who`, which the scene sets only on the SEV actor's
     fail-closed rule). An arrival is a glance toward the arrival; its greeting
     stays with the wake path.
+
+    BRIEF 467 (1): A PAUSE IS NAMED BESIDE THE AMBIENT GATE -- a glance toward
+    who spoke, unless the head is already following. It was None, and with no
+    glance or emotion in the queue at a wordless occasion 462's five pauses
+    decided nothing. The gate's own wordless candidates
+    (`moment.wordless_candidates`) are offered at both kinds as well.
     """
     if kind == rows.OPENING_ACTIVITY_CHANGE:
         if isinstance(who, str) and who:
             return rows.RUNG_EMOTION
         return None if policy_kind == "follow" else rows.RUNG_GLANCE
-    if kind in (rows.OPENING_AMBIENT_GATE, rows.OPENING_ARRIVAL):
+    if kind in (rows.OPENING_AMBIENT_GATE, rows.OPENING_ARRIVAL,
+                rows.OPENING_PAUSE_AFTER_SPEECH):
         return None if policy_kind == "follow" else rows.RUNG_GLANCE
     if kind != rows.OPENING_ATTENTIVE:
         return None
@@ -794,7 +801,10 @@ class Answerer:
                  #: BRIEF 449 x 452: a LOOK's object -- the label a curiosity's
                  #: opportunity matched. The glance part turns the head to it
                  #: (`look.glance_for`) instead of to `who`'s face.
-                 look_at: str | None = None) -> dict[str, Any] | None:
+                 look_at: str | None = None,
+                 #: BRIEF 467 (1): rung 1's tag when the candidate carried one
+                 #: (the mood's, `moment.mood_emotion`); None is `RUNG1_TAG`.
+                 emotion: str | None = None) -> dict[str, Any] | None:
         """TASK 136 D3: an act the robot STARTS, at rungs 2 and 3. Writes the row.
 
         SEPARATE FROM `answer` BECAUSE THE EVIDENCE IS DIFFERENT, not because the
@@ -818,7 +828,7 @@ class Answerer:
         queued, parts, render = self._send(rung, who, valence=valence,
                                            beeps=beeps,
                                            facing=not in_conversation,
-                                           look_at=look_at)
+                                           look_at=look_at, emotion=emotion)
         if not parts:
             self.declined += 1
             return None
@@ -1284,6 +1294,7 @@ class Answerer:
     def _send(self, rung: int, who: Any, *, valence: float = 0.0,
               beeps: bool = True, facing: bool = True,
               look_at: str | None = None,
+              emotion: str | None = None,
               ) -> tuple[int, list[str], str | None]:
         """The rung's frames, through `broadcast_robot`. Returns (queued, parts, render).
 
@@ -1307,7 +1318,7 @@ class Answerer:
                 if part == rows.ACT_GLANCE:
                     got = self._glance(who, look_at=look_at)
                 elif part == "emotion":
-                    got = self._emotion(rung, valence, facing=facing)
+                    got = self._emotion(rung, valence, facing=facing, tag=emotion)
                 else:
                     got = self._sfx()
                 if got > 0:
@@ -1318,7 +1329,8 @@ class Answerer:
             return (0, sent, render)
         return (queued, sent, render if "sfx" in sent else None)
 
-    def _emotion(self, rung: int, valence: float, *, facing: bool = True) -> int:
+    def _emotion(self, rung: int, valence: float, *, facing: bool = True,
+                 tag: str | None = None) -> int:
         """The emotion frame for a rung. Tag and intensity are the plan's.
 
         TASK 156 (b): `facing=False` forbids this animation from moving where the
@@ -1339,7 +1351,9 @@ class Answerer:
         elif rung == rows.RUNG_COMPOSED:
             tag, intensity = RUNG1_TAG, rows.RUNG2_INTENSITY
         else:
-            tag, intensity = RUNG1_TAG, RUNG1_INTENSITY
+            #: BRIEF 467 (1): a wordless occasion's emotion is the mood's tag,
+            #: at rung 1's own low intensity.
+            tag, intensity = (tag or RUNG1_TAG), RUNG1_INTENSITY
         if self._hub is None:
             return 0
         queued, _dropped = self._hub.broadcast_robot(

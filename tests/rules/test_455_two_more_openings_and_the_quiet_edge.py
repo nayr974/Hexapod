@@ -256,7 +256,9 @@ def test_a_glance_want_is_still_offered_at_an_ambient_occasion(store):
 
     gate.decide = spy
     _initiate(task, rows.OPENING_AMBIENT_GATE)
-    assert seen == [rows.RUNG_GLANCE]
+    #: BRIEF 467 (1): the queue's glance, then the occasion's own glance and
+    #: emotion; never the rung-4 want.
+    assert seen == [rows.RUNG_GLANCE, rows.RUNG_GLANCE, rows.RUNG_EMOTION]
 
 
 # ------------------------------------------------------ (4) the quiet edge
@@ -400,8 +402,9 @@ def test_none_of_455s_occasions_asks_the_gate_once_the_robot_is_resting_quiet(st
 
 
 def test_the_ambient_gates_glance_is_refused_once_the_robot_is_resting_quiet(store):
-    """Covered by 459's door in `Answerer.answer` (`Moment.quiet()`); the pause
-    and the quiet edge have no answer at all (`rung_for` is None)."""
+    """Covered by 459's door in `Answerer.answer` (`Moment.quiet()`); the quiet
+    edge has no answer at all (`rung_for` is None), and BRIEF 467 (1) named the
+    pause beside the ambient gate (a glance), refused at the same door."""
     from brain.social import bid as bid_mod
 
     from .test_452_the_room_gets_a_wordless_answer import _Hub, _Relay
@@ -415,7 +418,7 @@ def test_the_ambient_gates_glance_is_refused_once_the_robot_is_resting_quiet(sto
     for kind in (rows.OPENING_AMBIENT_GATE, rows.OPENING_PAUSE_AFTER_SPEECH,
                  rows.OPENING_QUIET_SETTLED):
         assert bid_mod.rung_for(kind=kind, episode_s=None, policy_kind=None) is (
-            rows.RUNG_GLANCE if kind == rows.OPENING_AMBIENT_GATE else None)
+            None if kind == rows.OPENING_QUIET_SETTLED else rows.RUNG_GLANCE)
         opening = scene_mod.opening_row(kind=kind, strength=1.0, detector="d",
                                         window_s=1.0, who=WHO, ts=iso(now))
         assert ans.answer(opening) is None, kind
