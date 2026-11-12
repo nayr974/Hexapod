@@ -1384,6 +1384,14 @@ CAUSE, read in the tree: prompts/AGENTS.md:15 "You never fetch it and there is n
 while recall_memory is registered on his turns and TOOLS.md's Memory section names only the writers.
 -> brief 446, prompts only, after 443 and ahead of 444.
 Next: 443, 446, 444, 445, then 418 again once the ring holds a day of clips.
+HIS PASTE (2026-11-12 02:18Z): the robot ran its own search audit at 02:16-02:17Z (three recall_memory calls on
+reachy): facts right ("coffee, not tea"), "my notes on October 5th" empty, "music this week" empty,
+read by it as "date lookups are broken" and "contaminated". The planning session's read: the facts
+pass confirms 442 (live 01:28Z); the two empties are probably honest (no day note for 10-05 is
+likely; the robot's days begin later) and the tool hands back a bare empty list, which the robot
+reads as a fault -> 442's unbuilt empty-result clause moves from 445 into 446 (5), and 446's DONE
+reads the three calls and whether a 10-05 day note exists.
+Next: 443, 446, 444, 445, then 418 again.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
