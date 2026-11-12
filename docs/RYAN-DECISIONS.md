@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 170. A richer variety of goals and interests, actively pursued (his own session, 2026-11-12 04:35Z)
+
+**What.** Asked for a productive overnight task, he named the gap. **His words:** "Right now, the robot is okay as a mostly passive assistant, but I'm still only barely seeing signs of dynamic behavior." and "I'd hope for a richer variety of goals and interests that it actively pursues" **Effect.** The initiative read (`docs/architecture/initiative-read-2026-11-12.md`: five places where a want stops, with lines) and briefs 452 (the room gets a wordless answer), 453 (the gate's two dead parts), 449 (a question the robot holds is pursued), 450 (the robot has interests; reverses 167's "no interest engine"), 451 (goals from his life, with a step a day), queued after 448.
+
 ### 169. The robot can forget a fact and correct one (his own session, 2026-11-12 03:14Z)
 
 **What.** `remember_fact` upserts by the slug of the fact's words; no tool retracts or replaces a fact, and the tool's reader ignores `valid_until`. **His words:** "can a robot forget a fact, or edit a fact? I think we should allow for both" **Effect.** Brief 447: a `forget_fact` tool (the row marked retracted, kept, never deleted), `remember_fact` gains `replaces` (the old row marked superseded), every reader skips retracted, superseded and expired rows, recall lines carry the key, two sentences in TOOLS.md.
