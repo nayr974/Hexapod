@@ -677,8 +677,80 @@ def archive_closed(state: dict[str, Any], *, now: float, mood: Any = None,
     return closed
 
 
+#: BRIEF 441: the two `log` entries a spoken raise and his reply write, each
+#: `{at, note, turn}`. The prefixes are how the nightly rendering finds them.
+RAISED_PREFIX = "raised with him: "
+HEARD_PREFIX = "he said: "
+ENTRY_CHARS = NOTE_CHARS
+
+#: BRIEF 441 (3): a next step that is TELLING HIM something -- a verb of saying
+#: and him as its object. Only a marker for the pass ("answered"); the pass, not
+#: this pattern, decides what becomes of the step.
+_TELL_VERB_RE = re.compile(
+    r"\b(tell|ask|messag|mention|share|show|rais|bring|let|talk|chat|say|suggest|"
+    r"offer|recommend|play|check\s+with|text)\w*\b", re.I)
+_TELL_HIM_RE = re.compile(r"\b(him|ryan)\b", re.I)
+
+
+def _entry(at: float, prefix: str, words: str, turn: int | None) -> dict[str, Any]:
+    return {"at": iso(at), "note": truncate(prefix + words, ENTRY_CHARS), "turn": turn}
+
+
+def _append_entry(goal: dict[str, Any], entry: Mapping[str, Any]) -> None:
+    goal["log"] = [*(goal.get("log") or []), dict(entry)][-LOG_KEEP:]
+
+
+def _valid_turn(turn: object) -> int | None:
+    """A turns-row id: a positive int, never a bool or a numeric string."""
+    if isinstance(turn, bool) or not isinstance(turn, int) or turn <= 0:
+        return None
+    return turn
+
+
+def tells_him(step: object) -> bool:
+    """BRIEF 441 (3): is this next step to tell him (or ask him) something?"""
+    text = str(step or "")
+    return bool(_TELL_VERB_RE.search(text) and _TELL_HIM_RE.search(text))
+
+
+def heard(store: StoreLike, ident: str, text: object, *, turn: object,
+          at: float) -> dict[str, Any] | None:
+    """BRIEF 441: his reply to a spoken raise, on the goal's `log`. No progress.
+
+    `{at, note: "he said: <his words>", turn}` from the 60 s raise-to-reply
+    join 440 built (`cooling._asked`, read by `agenda.goal_heard`): one join
+    serves both ledgers. `progress`, `last_progressed` and `progress_note` are
+    not touched -- s12: raising is timing, not progress, and so is his answer
+    until the nightly pass reads it and says otherwise.
+
+    THE BOUNDARY: a turn that is not a positive int id, words that are empty,
+    or an id no goal answers are refused (None, logged), never written. The
+    same turn is written once.
+    """
+    words = str(text).strip() if isinstance(text, str) else ""
+    turn_id = _valid_turn(turn)
+    if turn_id is None or not words or not str(ident or "").strip():
+        log.warning("goals: a reply for %r was refused (turn %r, %d chars)",
+                    ident, turn, len(words))
+        return None
+    state = load(store)
+    goal = find(state, ident)
+    if goal is None:
+        log.warning("goals: no goal answers %r for his turn %s", ident, turn_id)
+        return None
+    for entry in goal.get("log") or ():
+        if isinstance(entry, Mapping) and entry.get("turn") == turn_id \
+                and str(entry.get("note") or "").startswith(HEARD_PREFIX):
+            return dict(goal)
+    _append_entry(goal, _entry(float(at), HEARD_PREFIX, words, turn_id))
+    save(store, state, now=float(at))
+    log.info("goals: goal %s heard his turn %s", goal.get("id"), turn_id)
+    return dict(goal)
+
+
 def raised(store: StoreLike, ident: str, *, now: float | None = None,
-           note: str = "") -> dict[str, Any] | None:
+           note: str = "", said: object = "",
+           turn: object = None) -> dict[str, Any] | None:
     """A goal was RAISED with Ryan. Stamps `last_proactive_at`; no progress.
 
     s12, Raise/defer: "stamps `proactivity.json reach_out` and
@@ -693,10 +765,16 @@ def raised(store: StoreLike, ident: str, *, now: float | None = None,
     and inventing the first writer of a budget three other rules read would be
     a knob this brief did not ask for.
 
+    BRIEF 441: with the words that were SAID, the raise appends a `log` entry
+    `{at, note: "raised with him: <what was said>", turn}`, `turn` the spoken
+    turn's id (None when it cannot be named), so the nightly pass reads a goal
+    that was spoken. Still no progress and no staleness.
+
     Returns the goal row as it now stands, or None when no goal answers -- the
     miss is returned rather than swallowed so `perform` can log it.
     """
     now = time.time() if now is None else now
+    words = str(said).strip() if isinstance(said, str) else ""
     state = load(store)
     goal = find(state, ident)
     if goal is None:
@@ -705,6 +783,8 @@ def raised(store: StoreLike, ident: str, *, now: float | None = None,
     if note:
         goal["last_raised_note"] = truncate(note, NOTE_CHARS)
     goal["last_raised_at"] = iso(now)
+    if words:
+        _append_entry(goal, _entry(float(now), RAISED_PREFIX, words, _valid_turn(turn)))
     save(store, state, now=now)
     return dict(goal)
 
@@ -858,12 +938,33 @@ def current_goals_str(state: Mapping[str, Any]) -> str:
             and not is_enrichment(g)]
     if not rows:
         return "(none yet)"
-    return "\n".join(
-        f"- [{g.get('id')}] \"{g.get('title')}\" "
-        f"({g.get('kind') or KIND_DEFAULT}, {g.get('horizon')}, "
-        f"{int(round(as_float(g.get('progress')) * 100))}%, {g.get('status')}) "
-        f"next: {g.get('next_step') or ''}"
-        for g in rows)
+    return "\n".join(_goal_lines(g) for g in rows)
+
+
+def _spoken_entries(goal: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    """BRIEF 441: the goal's raise and reply entries, oldest first."""
+    return [e for e in (goal.get("log") or ()) if isinstance(e, Mapping)
+            and str(e.get("note") or "").startswith((RAISED_PREFIX, HEARD_PREFIX))]
+
+
+def _goal_lines(g: Mapping[str, Any]) -> str:
+    """One goal for the nightly pass, with its raise and reply entries verbatim.
+
+    BRIEF 441 (2) and (3): the model that writes the note and advances the step
+    has the raise and his answer in front of it, and a step that tells him
+    something carries `[answered]` once he has replied. The pass decides the
+    step; this only says so.
+    """
+    spoken = _spoken_entries(g)
+    step = str(g.get("next_step") or "")
+    answered = tells_him(step) and any(
+        str(e.get("note") or "").startswith(HEARD_PREFIX) for e in spoken)
+    head = (f"- [{g.get('id')}] \"{g.get('title')}\" "
+            f"({g.get('kind') or KIND_DEFAULT}, {g.get('horizon')}, "
+            f"{int(round(as_float(g.get('progress')) * 100))}%, {g.get('status')}) "
+            f"next: {step}" + (" [answered]" if answered else ""))
+    return "\n".join([head, *(f"    {e.get('at')} {e.get('note')} (turn {e.get('turn')})"
+                                for e in spoken)])
 
 
 def nightly_messages(state: Mapping[str, Any], digest: Any) -> list[dict[str, Any]]:
@@ -897,6 +998,11 @@ def nightly_messages(state: Mapping[str, Any], digest: Any) -> list[dict[str, An
         "made. A note that names nothing keeps the goal active.",
         f"`new`: at most {NEW_MAX}, and only if a real new intention is evident.",
         "`focus`: the single goal most alive right now, by id.",
+        #: BRIEF 441: what the indented lines and the marker are; the step is
+        #: the model's to decide.
+        "Under a goal, `raised with him:` is what you said to Ryan when you "
+        "raised it and `he said:` is his reply. `[answered]` beside a step "
+        "means he has replied to it: decide that step from his words.",
         "Use only the ids listed. Never invent an id.",
     ])
     user = "\n".join([
@@ -1712,6 +1818,10 @@ def registered() -> bool:
 
 __all__ = [
     "COMPLETION_RELIEF",
+    "HEARD_PREFIX",
+    "RAISED_PREFIX",
+    "heard",
+    "tells_him",
     "ENRICH_CHOICES",
     "ENRICH_FIELD",
     "PLAN_MAX",

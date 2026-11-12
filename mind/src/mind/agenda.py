@@ -1731,6 +1731,34 @@ def resolve_asked(store: Any, settled: Sequence[Mapping[str, Any]], *,
     return closed
 
 
+def goal_heard(store: Any, settled: Sequence[Mapping[str, Any]]) -> int:
+    """BRIEF 441: A GOAL HEARS HIS ANSWER. Returns how many replies were written.
+
+    The settled check whose raise named a goal, answered by his `voice`/`web`
+    turn inside `cooling.ASKED_WINDOW_S` (440's join), appends `he said: <his
+    words>` with the turn id to that goal's `log` (`goals.heard`), at the
+    reply's own instant. No progress. Never raises: the record never costs
+    the collect.
+    """
+    from . import goals
+
+    wrote = 0
+    for check in settled:
+        asked = check.get("asked")
+        if not isinstance(asked, Mapping) or not asked.get("goal"):
+            continue
+        try:
+            row = goals.heard(store, str(asked["goal"]), asked.get("text"),
+                              turn=as_int(asked.get("turn_id")),
+                              at=as_float(asked.get("at")))
+        except Exception:  # noqa: BLE001 - one reply never costs the collect
+            log.warning("agenda: goal %s did not hear turn %s", asked.get("goal"),
+                        asked.get("turn_id"), exc_info=True)
+            continue
+        wrote += int(row is not None)
+    return wrote
+
+
 def log_suppressed(store: Any, state: dict[str, Any], *, now: float,
                    tz: str = DEFAULT_TZ) -> int:
     """`agenda.cooled` WITH ITS FAMILY, ONCE PER FAMILY PER DAY, never per tick.
@@ -1993,6 +2021,7 @@ def collect(store: Any, *, now: float, writers: Sequence[Any] = (),
     for event, fam in apply_settled(state, settled, now=now):
         _log_family(store, event, str(fam.get(FAMILY_FIELD)), fam, now=now)
     resolve_asked(store, settled, now=now)
+    goal_heard(store, settled)
     reopen_families(store, state, now=now)
     dropped = sweep(state, now=now, tz=tz)
     for ident in dropped:

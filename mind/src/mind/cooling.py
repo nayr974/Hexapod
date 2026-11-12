@@ -327,7 +327,8 @@ def _turn_cursor(store: Any) -> int:
 def note_raise(store: Any, state: dict[str, Any], *, key: str, ident: str,
                origin: str = "", session_id: str = "", now: float,
                window_s: float = WINDOW_S, tz: str = DEFAULT_TZ,
-               family: str = "", curiosity: str = "") -> dict[str, Any] | None:
+               family: str = "", curiosity: str = "",
+               goal: str = "") -> dict[str, Any] | None:
     """A want was raised IN WORDS: count the day's raise and arm one check.
 
     Returns the pending check, or `None` when there is nothing to watch (no
@@ -365,6 +366,11 @@ def note_raise(store: Any, state: dict[str, Any], *, key: str, ident: str,
     curiosity = str(curiosity or "")
     if curiosity.startswith("curiosity."):
         check["curiosity"] = curiosity
+    #: BRIEF 441: the goal the raise named by its id, so his reply reaches its
+    #: log through this same join.
+    goal = str(goal or "").strip()
+    if goal:
+        check["goal"] = goal
     pending = [p for p in _pending(state) if p.get("key") != key]
     pending.append(check)
     state[PENDING_KEY] = pending[-PENDING_CAP:]
@@ -426,15 +432,27 @@ def _asked(check: Mapping[str, Any], reply: Mapping[str, Any] | None) -> dict[st
     Only when the raise named a curiosity and his first turn after it landed
     inside `ASKED_WINDOW_S`; the words and the turn id are what the agenda
     resolves it with.
+
+    BRIEF 441: ONE JOIN, TWO LEDGERS. A raise that named a goal gets the same
+    reading under `goal`, with the reply's own instant (`at`) for its log
+    entry; `curiosity` is present only when the raise named one, so
+    `agenda.resolve_asked` reads exactly what it read before.
     """
     key = str(check.get("curiosity") or "")
-    if not key or reply is None:
+    goal = str(check.get("goal") or "")
+    if not (key or goal) or reply is None:
         return {}
     at = epoch(reply.get("ts"))
     if at is None or at - as_float(check.get("raised_ts")) > ASKED_WINDOW_S:
         return {}
-    return {"curiosity": key, "turn_id": as_int(reply.get("id")),
-            "text": str(reply.get("text") or "")}
+    out: dict[str, Any] = {"turn_id": as_int(reply.get("id")),
+                           "text": str(reply.get("text") or "")}
+    if key:
+        out["curiosity"] = key
+    if goal:
+        out["goal"] = goal
+        out["at"] = round(float(at), 3)
+    return out
 
 
 def log_cooling(store: Any, event: str, *, source: str, key: str, factor: float,

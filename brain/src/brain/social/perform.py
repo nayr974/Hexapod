@@ -560,7 +560,10 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
         #: want and must not spend its day". A silent run leaves the goal
         #: offerable at the next `collect`, which is right: it was not raised.
         if spoke and str(decision.get("origin") or "") == GOAL_ORIGIN:
-            _stamp_goal_raise(store, decision, at=row_at)
+            #: BRIEF 441: with what was said and the run that said it, so the
+            #: raise lands on the goal's log with the spoken turn's id.
+            _stamp_goal_raise(store, decision, at=row_at, said=spoken,
+                              run_id=str(said.get("run_id") or ""))
         #: **TASK 315: A CLOSED INTENTION'S ITEM LEAVES THE AGENDA, AND IT LEAVES
         #: HERE RATHER THAN AT THE FIRE.**
         #:
@@ -855,8 +858,27 @@ def _fire_intention(store: Any, decision: Mapping[str, Any], *,
     return row
 
 
+def _spoken_turn_id(store: Any, run_id: str) -> int | None:
+    """BRIEF 441: the id of the assistant turn this run wrote, or None. Never raises.
+
+    The same read `deliver.await_terminal` makes for the run's text: the
+    newest `role='assistant'` turn carrying the run's id.
+    """
+    if not run_id:
+        return None
+    try:
+        rows = store.query("turns", where={"run_id": run_id, "role": "assistant"},
+                           order="id desc", limit=1)
+    except Exception:  # noqa: BLE001 - an unnamed turn never costs the stamp
+        log.warning("perform: the spoken turn could not be read", exc_info=True)
+        return None
+    turn = rows[0].get("id") if rows else None
+    return int(turn) if isinstance(turn, int) and not isinstance(turn, bool) else None
+
+
 def _stamp_goal_raise(store: Any, decision: Mapping[str, Any], *,
-                      at: float) -> Mapping[str, Any] | None:
+                      at: float, said: str = "",
+                      run_id: str = "") -> Mapping[str, Any] | None:
     """TASK 324: stamp the raised goal's three-day timing window. Never raises.
 
     **THE ID IS THE DECISION'S `subject`, FOR 315's REASON EXACTLY.** A goal's
@@ -866,6 +888,9 @@ def _stamp_goal_raise(store: Any, decision: Mapping[str, Any], *,
     unchanged and can be looked up again here. `agenda_id` cannot serve: it is
     `origin:target:subject` and its own docstring says nothing ever parses it
     back apart.
+
+    BRIEF 441: `said` (the sentence spoken) and the spoken turn's id, read off
+    `run_id`, go to `goals.raised`, which appends the raise to the goal's log.
 
     A miss returns None and costs the remark nothing -- and is logged rather
     than swallowed, because an unstamped raise means the anti-nag window did not
@@ -878,7 +903,9 @@ def _stamp_goal_raise(store: Any, decision: Mapping[str, Any], *,
         from mind import goals
 
         row = goals.raised(store, ident, now=float(at),
-                           note=str(decision.get("why") or "gate"))
+                           note=str(decision.get("why") or "gate"),
+                           said=str(said or ""),
+                           turn=_spoken_turn_id(store, str(run_id or "")))
     except Exception:  # noqa: BLE001 - a missing stamp never costs the act
         log.warning("perform: the goal's proactive window could not be stamped",
                     exc_info=True)
@@ -1082,7 +1109,11 @@ def _mark_raised(store: Any, decision: Mapping[str, Any], *, at: float,
                                family=family,
                                #: BRIEF 440: the curiosity this raise names by
                                #: its key, so his reply can close it.
-                               curiosity=str(item.store_key or ""))
+                               curiosity=str(item.store_key or ""),
+                               #: BRIEF 441: the goal this raise names by its
+                               #: id, so his reply reaches its log.
+                               goal=(str(item.subject or "")
+                                     if str(item.origin or "") == GOAL_ORIGIN else ""))
         saved = bool(agenda.save(store, state))
         if saved:
             agenda.log_lifecycle(store, agenda.EVENT_RAISED, ident=ident,
