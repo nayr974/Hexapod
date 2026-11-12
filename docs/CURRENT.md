@@ -1626,7 +1626,13 @@ raw bench/418/. 60 of 77 voice turns. WER against the second-pass text with 5 ha
 decoded, live second_pass_ms p50 19.5 -> 65 ms, back to 17.6, no timeouts. READ: no clear gain over the
 first pass; a replacement needs references Ryan writes by ear; put to him, nothing queued for it.
 Brief 461 written (the ambient opening hears the room).
-Next: 461, then 460's forty thoughts; tomorrow the first night's interests, goals and note.
+LANDED (2026-11-12 17:55Z) 461: 7ffea9ed on origin 17:50:58Z (13203 passed); published 17:51:13Z, no new env; 0 WARNING
+/ 0 ERROR, engine verified, warm 22400/22417. scene.py: row_openings :1002 feeds _room_gate_detector into
+AmbientGateWindow; OVERHEARD_GATES :1135 = {addressing:overheard, addressing:no_who}; _gate_who :1160. 14 d:
+overheard 7498, no_who 511 of 8850 gate rows (ledger source=gateway, kind=gate). RULED: no_who (aimed at
+nobody) stays counted as room talk. 460: no thoughts since its publish (rest depth 0.60, no turns; held by
+quiet as designed); the wait is re-armed. Brief 462 written (the first-day read, parts A and B).
+Next: 460's forty thoughts, then 462 A and B.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -2043,7 +2049,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 461 (the ambient opening hears the room) -> 460's forty thoughts -> the next read (the first night's interests, goals and note); then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 460's forty thoughts -> 462 (the first day of the new behaviour, read; parts A and B) -> then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2064,9 +2070,11 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-1. 461 (455's finding; social): the ambient opening hears the room: 455's cursor admits today's overheard
-   gate rows beside `:ambient` (none written since 10-19), still a wordless occasion, held by quiet.
-2. 460's DONE: the forty thoughts of his next present hour, relayed when they exist.
+1. 460's DONE: the forty thoughts of his next present hour, relayed when they exist (a wait is armed).
+2. 462 (a measurement; read-only): the first day of the new behaviour, read: part A after his first present
+   hour with five turns (openings, gate decisions, wordless acts, attention, pursuit, thoughts, unprompted
+   lines, naps and wakes), part B after the first nightly (interests, goals, the night note); each landing
+   marked FIRED, HELD BY QUIET, NEVER HAD ITS OCCASION or BROKEN.
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
 3. if Ryan says the opening word's shade reads wrong, the name opening the conversation
