@@ -116,8 +116,9 @@ def test_THE_DUPLICATED_NAMES_ARE_HELD_EQUAL_and_the_slot_has_a_module():
     assert correspond.PERSON == intentions.MINT_PERSON
     assert (correspond.EV_ENTER, correspond.EV_LEAVE) == (intentions.EV_ENTER,
                                                           intentions.EV_LEAVE)
-    assert correspond.STEP_EVENTS[0] == (goals.LEDGER_SOURCE, goals.EVENT_STEP)
-    assert {source for source, _ in correspond.STEP_EVENTS} == {goals.LEDGER_SOURCE}
+    #: BRIEF 451, landed: the enrichment step and the daily step, by goals' own names.
+    assert correspond.STEP_EVENTS == ((goals.LEDGER_SOURCE, goals.EVENT_STEP),
+                                      (goals.LEDGER_SOURCE, goals.EVENT_DAILY_STEP))
     assert correspond.RESOLVED_EVENTS == ((PASS_SOURCE, "inner_life.resolved"),)
     assert correspond.PASS_EVENT == (PASS_SOURCE, PASS_EVENT)
     #: BRIEF 450, landed: its pass row and the counts that say what changed.
@@ -239,7 +240,7 @@ def test_AN_INTEREST_PASS_AND_A_DAILY_STEP_are_the_nights(store, monkeypatch):
         "added": 1, "reinforced": 2, "revived": 0, "faded": 1, "seen": 5,
     }}, writer=interests.WRITER))
     daily = int(store.append("ledger", {"source": goals.LEDGER_SOURCE, "json": {
-        "event": "goals.step", "at": round(left + 5400.0, 3), "goal": "g2",
+        "event": goals.EVENT_DAILY_STEP, "at": round(left + 5400.0, 3), "goal": "g2",
     }}, writer=goals.WRITER))
     night = at_local(left, days=1, hour=3, minute=40)
     correspond.compose(store, now=night)

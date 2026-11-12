@@ -55,7 +55,7 @@ import time
 from collections.abc import Mapping
 from typing import Any
 
-from . import agenda
+from . import agenda, goals
 from .common import (
     DEFAULT_TZ,
     append_ledger,
@@ -122,8 +122,10 @@ PASS_EVENT = ("route", "mind.inner_life")
 #: resolution writer (the asked route needs his turn).
 RESOLVED_EVENTS = (("route", "inner_life.resolved"),)
 #: `goals.EVENT_STEP` (an enrichment plan's step) and BRIEF 451's
-#: `goals.EVENT_DAILY_STEP` (a step a day on an active goal).
-STEP_EVENTS = (("becoming", "goals.enrich.step"), ("becoming", "goals.step"))
+#: `goals.EVENT_DAILY_STEP` (a step a day on an active goal), by goals' own
+#: names: `goals` is `mind`, so it is imported rather than respelled.
+STEP_EVENTS = ((goals.LEDGER_SOURCE, goals.EVENT_STEP),
+               (goals.LEDGER_SOURCE, goals.EVENT_DAILY_STEP))
 #: BRIEF 450: `interests.PASS_EVENT` on `interests.LEDGER_SOURCE`, one row per
 #: nightly pass (ORDER 44, before this one); the counts in `INTEREST_COUNTS`
 #: (`interests.ADDED`, `REINFORCED`, `REVIVED`, `FADED`) are what changed in
