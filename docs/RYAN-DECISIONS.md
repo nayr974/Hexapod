@@ -13,6 +13,14 @@ each section.
 
 ## Answered
 
+### 172. The 30-day horizon stands and resets on each sighting (his own session, 2026-11-12 05:01Z)
+
+**What.** 448's working value for "never held". **His words:** "30 day horizon is good, but have it reset if the same object is seen." **Effect.** Ruling in 448: the horizon counts from the most recent sighting; every sighting leaves the row the check reads; a day-0/day-29/day-45/day-60 test.
+
+### 171. Turn sampling stays at temperature 1.0 (his own session, 2026-11-12 05:01Z)
+
+**What.** The engine runs the checkpoint's generation_config (temperature 1.0, top_k 20, top_p 0.95); the model card suggests 0.7 for some uses. **His words:** "leave temperature at 1" **Effect.** No brief; the question closes.
+
 ### 170. A richer variety of goals and interests, actively pursued (his own session, 2026-11-12 04:35Z)
 
 **What.** Asked for a productive overnight task, he named the gap. **His words:** "Right now, the robot is okay as a mostly passive assistant, but I'm still only barely seeing signs of dynamic behavior." and "I'd hope for a richer variety of goals and interests that it actively pursues" **Effect.** The initiative read (`docs/architecture/initiative-read-2026-11-12.md`: five places where a want stops, with lines) and briefs 452 (the room gets a wordless answer), 453 (the gate's two dead parts), 449 (a question the robot holds is pursued), 450 (the robot has interests; reverses 167's "no interest engine"), 451 (goals from his life, with a step a day), queued after 448.

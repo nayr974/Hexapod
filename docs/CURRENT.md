@@ -1460,6 +1460,10 @@ FINDINGS: (1) the tools region grew +343 tokens and crossed a block, 18248->1920
 the stable prefix is now 24000 (warm 24000/24017); a fact, no action. (2) rhythm and seen_activity skip
 the re-arm by design: their shared template would fold 381's four daily questions into one.
 Next: 447, 448, 452, 453, 449, 450, 451, then 418 again.
+HIS WORD (2026-11-12 05:01Z): "leave temperature at 1, 30 day horizon is good, but have it reset if the same object is seen." -> decision 171 (temperature stays 1.0; the question
+closes) and 172 (ruling in 448: the horizon counts from the most recent sighting; every sighting
+leaves the row the check reads; day-0/29/45/60 test).
+Next: 447, 448, 452, 453, 449, 450, 451, then 418 again.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
