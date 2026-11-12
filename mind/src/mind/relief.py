@@ -307,28 +307,22 @@ def prepare(store: Any, now: float, *, context: Mapping[str, Any]) -> Pass:
 
     `store` and `now` are the harness's signature and are not read: every fact
     in the prompt is one the caller took for the SAME tick its picker decided
-    on, so the robot deliberates over the room the picker saw. THE ONE
-    EXCEPTION is brief 450's: READ's subject (`interests.top_interest`) is read
-    from `store` when the context does not carry `interest`, and it is a
-    nightly row, not a fact about the room.
+    on, so the robot deliberates over the room the picker saw. Brief 450's
+    READ subject is one of them: `context["interest"]`, the activity layer's
+    `interests.top_interest` read for the same tick.
 
     354: the options are `context["options"]`, the set the activity layer
     found AVAILABLE this tick. Music is listed only when it is among them;
     otherwise ONE line says why not, in the clause's own words
     (`context["music_closed"]`), and the candidates are not shown.
     """
-    del now
+    del store, now
     offered = tuple(o for o in (str(o) for o in (context.get("options") or ()))
                     if o in CHOICES)
-    #: BRIEF 450 (4): READ's subject is the top interest. The caller may hand
-    #: it in (`context["interest"]`); when it does not, this is the one row
-    #: `prepare` reads itself, and only while READ is on offer.
-    interest = ""
-    if READ in offered:
-        from . import interests as _interests
-
-        interest = truncate(str(context.get("interest") or "").strip()
-                            or _interests.top_interest(store), TOPIC_CHARS).strip()
+    #: BRIEF 450 (4): READ's subject is the top interest, handed in by the
+    #: caller (`context["interest"]`) and named only while READ is on offer.
+    interest = (truncate(str(context.get("interest") or "").strip(), TOPIC_CHARS).strip()
+                if READ in offered else "")
     music = MUSIC in offered
     candidates = tuple(c for c in (context.get("candidates") or ())
                        if isinstance(c, Mapping) and str(c.get("query") or "").strip())

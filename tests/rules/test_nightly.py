@@ -569,6 +569,10 @@ RULE_TIMEOUTS: dict[str, tuple[float, str]] = {
     # (90 s) is what `call_json` gives it -- the call's give-up, not the
     # faculty's kill, exactly as for `curiosity` below.
     "goals": (900.0, "s4.4, becoming.py:307-322"),
+    # BRIEF 450. s4.4's `interests` slot (ORDER 44, "interests before goals").
+    # No rule: s13's pass is model-free arithmetic over one row and three
+    # bounded scans, so it takes `predict`'s short cap.
+    "interests": (120.0, "no rule (brief 450: model-free, three bounded scans)"),
     # Task 20 Part B.4. s4.4's `curiosity` slot is one of becoming's children in
     # RUN_ORDER, so it takes the same per-child cap as its peers; s11's own
     # "timeout 90" is the model call's deadline, not the faculty's kill.

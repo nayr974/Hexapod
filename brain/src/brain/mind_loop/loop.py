@@ -1868,6 +1868,10 @@ class MindLoop:
             #: BRIEF 369 (5): the topics' counts and the top five by work.
             #: A NESTED key, so no `HEALTH_WRITES` entry.
             "topics": self._topics_health(),
+            #: BRIEF 450 (6): the interest row's counts, its top three and
+            #: the last pass's date (`interests.health`). NESTED: no
+            #: `HEALTH_WRITES` entry (`row_keys.HEALTH_MIND_INTERESTS_KEYS`).
+            "interests": self._interests_health(),
             #: BRIEF 422 (4): `day` -- the robot's day the last episodic pass
             #: selected its rows by, with the bounds it used. A NESTED key, so
             #: no `HEALTH_WRITES` entry.
@@ -1995,6 +1999,12 @@ class MindLoop:
         from .inner_life import arrival_health
 
         return arrival_health(self)
+
+    def _interests_health(self) -> dict[str, Any]:
+        """BRIEF 450 (6): `interests.health`, which never raises."""
+        from mind import interests
+
+        return interests.health(self.store)
 
     def _reach_out_health(self) -> dict[str, Any] | None:
         """BRIEF 454: `{budget, hint, conditions}`, None when it cannot be read."""

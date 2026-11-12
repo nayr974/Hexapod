@@ -1853,6 +1853,15 @@ class Activities:
             act = {"act": "start", "choice": Activity(
                 chosen, SIGNATURES[chosen], pressure_of(chosen, r, now), why)}
             acted = f"started {chosen}"
+            interest = str(got.get("interest") or "").strip()
+            if chosen == READ and interest:
+                #: BRIEF 450 (4): READ READS ABOUT ITS SUBJECT. The top
+                #: interest `relief.apply` named goes to the reading pass as
+                #: its topic (`_read` -> `InnerLife.mull(topic=)`), so the
+                #: pass works it rather than 318's own unnamed reading.
+                act["reading"] = {"topic": interest,
+                                  "why": f"an interest of its own: {interest}"}
+                acted = f"started {chosen} about {interest}"
         elif decided and chosen in SIGNATURES:
             acted = f"{chosen} is not available"
             declined = acted
@@ -1900,6 +1909,7 @@ class Activities:
 
     def _relief_context(self, r: Readings, now: float) -> dict[str, Any]:
         """What the robot deliberates over: this tick's readings, and its rows."""
+        from mind import interests as interests_engine
         from mind import mood as mood_engine
         from mind import music as music_engine
         from mind import taste as taste_engine
@@ -1968,6 +1978,10 @@ class Activities:
             #: BRIEF 370: the open goal, named as unfinished work.
             "open_goal": safe(lambda: self._open_goal(now), None),
             "last_remembered": safe(lambda: self._last_remembered(r.tz), ""),
+            #: BRIEF 450 (4): READ's subject, the highest-charge interest with
+            #: evidence, read only while reading is available.
+            "interest": (safe(lambda: interests_engine.top_interest(self.store), "")
+                         if reading_ok else ""),
         }
 
     # ------------------------------------------------- 354: the new doers

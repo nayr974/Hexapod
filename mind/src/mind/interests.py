@@ -17,8 +17,10 @@ one evidence ref (a row id):
                  (`resolve_via`, `resolved_source`);
 * `music`     -- music the robot itself chose (relief's MUSIC rows on the
                  ledger, `event='mind.relief'`);
-* `theme`     -- a theme recurring across `THEME_DAYS` or more days, as the
-                 nightly digest reads them.
+* `theme`     -- a theme recurring in HIS turns (`HIS_SOURCES`, the live
+                 session) across `THEME_DAYS` or more robot-days: the
+                 digest names the day's themes, and a theme counts for a day
+                 only when his own turns of that day carry it.
 
 THE DECAY IS s13's: |charge| >= `CORE_AT` is core and halves over
 `CORE_HALF_LIFE_D`, the rest over `HALF_LIFE_D`, sign preserved, from the
@@ -35,8 +37,14 @@ WHAT IS DELIBERATELY NOT HERE (a draft's list, recorded in its commit).
   brief does not carry.
 * **No goals wiring.** "the nightly goals pass may read interests as a mint
   source (451 does the wiring)".
-* **No `/health` count.** Brief clause 6 is conditional; nothing here adds a
-  key to `/health`, so `HEALTH_WRITES` is untouched.
+
+THE `/health` COUNT is `health()`, nested under `/health.mind.interests`
+(`row_keys.HEALTH_MIND_INTERESTS_KEYS`); `HEALTH_WRITES` is a top-level set
+and gains nothing.
+
+QUIET (459) needs nothing here: the pass and the Self line are inward, and
+relief's READ is an activity, which `activities.AVAILABLE[READ]` already holds
+behind `asleep` -- the mind loop's door, bound to `RestScalar.quiet`.
 
 THE LEDGER SOURCE IS `becoming`, for `goals.py`'s reason: `ledger.source` is
 CHECK-constrained and `interests` is not one of its values.
@@ -119,6 +127,20 @@ THEME_DAYS = 3
 THEME_WINDOW_D = 14
 #: The bound on the theme memory. The row is one `state` value.
 THEMES_KEEP = 64
+#: Whose turns a theme must recur in: HIS (`brain.row_keys.HIS_TURN_SOURCES`,
+#: respelled because `mind` does not import `brain`; the test file holds the
+#: two equal), in the robot's live conversation and never a bench session.
+HIS_SOURCES: tuple[str, ...] = ("voice", "web")
+#: The live session's env name and the brain's own default for it
+#: (`brain.app.Config`, `MindConfig.from_env`). A nightly faculty runs in a
+#: spawned child with no config handed in, and inherits the brain's environ.
+SESSION_ENV = "BRAIN_SESSION_ID"
+DEFAULT_SESSION = "reachy"
+#: How many of the newest user turns of the live session one night scans.
+TURN_SCAN = 4000
+#: The share of a theme's content words his turns of the day must carry for
+#: the theme to count as his that day ("bird migration" needs one of two).
+THEME_CARRIED = 0.5
 #: Brief 450 (2): "a curiosity resolved via search or look with a source".
 SOURCED_ROUTES: tuple[str, ...] = ("search", "look")
 #: The relief deliberation's ledger event and the choice that is music. The
@@ -130,6 +152,10 @@ MUSIC_CHOICE = "music"
 #: How many of the newest `social` ledger rows one night scans for music.
 MUSIC_SCAN = 2000
 
+#: The faculty's kill. No rule: the pass is model-free arithmetic over one
+#: row and three bounded scans (curiosities, `MUSIC_SCAN` ledger rows,
+#: `TURN_SCAN` turns), so it takes `predict`'s short cap, not a model's.
+TIMEOUT_S = 120.0
 #: The first pass has no `last_pass` to read from, so it reads one day back.
 FIRST_WINDOW_S = 86400.0
 
@@ -353,6 +379,31 @@ def top_interest(store: StoreLike | None) -> str:
     return ""
 
 
+#: BRIEF 450 (6): the keys `/health.mind.interests` carries
+#: (`brain.row_keys.HEALTH_MIND_INTERESTS_KEYS`, held equal by test).
+HEALTH_KEYS: tuple[str, ...] = ("active", "faded", "meta", "top", "last_pass")
+
+
+def health(store: StoreLike | None) -> dict[str, Any]:
+    """`/health.mind.interests`: the counts, the top three and the last pass's
+    date. A row that cannot be read reads as `None` counts, never as zero."""
+    out: dict[str, Any] = dict.fromkeys(HEALTH_KEYS)
+    if store is None:
+        return out
+    try:
+        state = load(store)
+    except Exception:  # noqa: BLE001 - a health read never costs /health
+        log.warning("interests: the row could not be read for /health", exc_info=True)
+        return out
+    live = entries(state)
+    last = state.get("last_pass") if isinstance(state.get("last_pass"), Mapping) else {}
+    out.update(active=len(live), faded=len(entries(state, status=FADED)),
+               meta=sum(1 for e in live if e.get("meta")),
+               top=[str(e.get("topic") or "") for e in top(state)],
+               last_pass=last.get("date") if last else None)
+    return out
+
+
 # -------------------------------------------------------- the four sources
 
 
@@ -441,18 +492,81 @@ def music_evidence(store: StoreLike, *, since: float, now: float
     return out
 
 
-def theme_evidence(state: dict[str, Any], themes: Sequence[object], day: str
-                   ) -> list[tuple[str, str]]:
-    """Record tonight's themes under `day`; return `(topic, ref)` for each
-    that has now been seen on `THEME_DAYS` or more days inside the window.
+def live_session(env: Mapping[str, str] | None = None) -> str:
+    """The robot's live conversation, read from the brain's own env name."""
+    import os
 
-    The memory is on this row (`themes`: slug -> `{topic, days[]}`), because
-    the digest row holds one day. The ref is `mind.becoming@<day>`: the digest
-    row and the day it was for.
+    source = os.environ if env is None else env
+    return str(source.get(SESSION_ENV) or "").strip() or DEFAULT_SESSION
 
-    A DRAFT'S GAP, NAMED: the brief's population is HIS turns (`source IN
-    ('voice','web')`, the live session); this reads the digest's `themes` as
-    the nightly comprehension wrote them, which is over the whole day.
+
+def _stems(text: object) -> set[str]:
+    from . import curiosity, residents
+
+    return {residents.stem(w) for w in curiosity.keywords(str(text or ""))}
+
+
+def his_turns(store: StoreLike, day: _date, *, tz: str = DEFAULT_TZ,
+              session_id: str = "") -> list[dict[str, Any]]:
+    """HIS turns of the robot-day `day` (`daynotes.note_day_bounds`), oldest
+    first: role user, `source IN HIS_SOURCES`, the live session only."""
+    from . import daynotes
+
+    start, end = daynotes.note_day_bounds(day, tz)
+    session = session_id or live_session()
+    try:
+        rows = store.query("turns", where={"role": "user", "session_id": session},
+                           order="id desc", limit=TURN_SCAN)
+    except Exception:  # noqa: BLE001 - a read never costs the pass
+        log.warning("interests: his turns could not be read", exc_info=True)
+        return []
+    out = []
+    for row in rows:
+        if str(row.get("source") or "") not in HIS_SOURCES:
+            continue
+        if str(row.get("session_id") or session) != session:
+            continue
+        at = epoch(row.get("ts"))
+        if at is None or not start <= at < end or not str(row.get("text") or "").strip():
+            continue
+        out.append(dict(row))
+    out.reverse()
+    return out
+
+
+def carried_by(theme: str, turns: Sequence[Mapping[str, Any]]) -> Mapping[str, Any] | None:
+    """The newest of HIS turns that carries this theme, or None.
+
+    Carried: at least `THEME_CARRIED` of the theme's content words (stemmed,
+    `residents.stem`) appear in the turns of the day taken together, and the
+    turn returned is the newest holding one of them -- the evidence ref.
+    """
+    wanted = _stems(theme)
+    if not wanted:
+        return None
+    said: set[str] = set()
+    newest: Mapping[str, Any] | None = None
+    for row in turns:
+        words = _stems(row.get("text"))
+        if words & wanted:
+            newest = row
+        said |= words
+    if newest is None or len(said & wanted) / len(wanted) < THEME_CARRIED:
+        return None
+    return newest
+
+
+def theme_evidence(state: dict[str, Any], themes: Sequence[object], day: str,
+                   turns: Sequence[Mapping[str, Any]] = ()) -> list[tuple[str, str]]:
+    """Record under `day` each of tonight's themes HIS turns carried; return
+    `(topic, ref)` for each now seen on `THEME_DAYS` or more days inside the
+    window.
+
+    The digest names the day's themes over the whole day (the robot's inner
+    life and a bench included); a theme counts for `day` ONLY when `turns`
+    -- his own, `his_turns` -- carry it (`carried_by`). The memory is on this
+    row (`themes`: slug -> `{topic, days[]}`), because the digest row holds
+    one day. The ref is `turn:<id>`, the newest of his turns that carried it.
     """
     memory = {str(k): dict(v) for k, v in (state.get("themes") or {}).items()
               if isinstance(v, Mapping)}
@@ -471,7 +585,8 @@ def theme_evidence(state: dict[str, Any], themes: Sequence[object], day: str
     for raw in themes:
         theme = truncate(" ".join(str(raw or "").split()), TOPIC_CHARS)
         key = slug(theme)
-        if not key:
+        turn = carried_by(theme, turns) if key else None
+        if turn is None:
             continue
         match = next((k for k, v in memory.items()
                       if k == key or _same(str(v.get("topic") or ""), theme)), key)
@@ -480,7 +595,7 @@ def theme_evidence(state: dict[str, Any], themes: Sequence[object], day: str
         days = sorted({str(d) for d in (slot.get("days") or []) if _recent(d)} | {day})
         slot["days"] = days
         if fresh and len(days) >= THEME_DAYS:
-            out.append((str(slot.get("topic") or theme), f"mind.becoming@{day}"))
+            out.append((str(slot.get("topic") or theme), f"turn:{turn.get('id')}"))
     for slot in memory.values():
         slot["days"] = [d for d in (slot.get("days") or []) if _recent(d)]
     kept = sorted(((k, v) for k, v in memory.items() if v.get("days")),
@@ -524,7 +639,8 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
         SOURCE_TOPIC: topic_evidence(store, since=since, now=now, tz=tz),
         SOURCE_CURIOSITY: curiosity_evidence(store, since=since, now=now),
         SOURCE_MUSIC: music_evidence(store, since=since, now=now),
-        SOURCE_THEME: theme_evidence(state, themes, day),
+        SOURCE_THEME: theme_evidence(state, themes, day,
+                                     his_turns(store, target_date, tz=tz)),
     }
     for source, found in by_source.items():
         for topic, ref in found:
@@ -556,17 +672,18 @@ def register_faculties() -> None:
     from .nightly import Faculty, register
 
     register(Faculty(name="interests", run=nightly, deps=("becoming",),
-                     order=ORDER["interests"]))
+                     timeout_s=TIMEOUT_S, order=ORDER["interests"]))
 
 
 __all__ = [
     "ACTIVE", "ADDED", "CAP", "CORE_AT", "CORE_HALF_LIFE_D", "FADED", "FADE_UNDER",
-    "HALF_LIFE_D", "INCREMENTS", "ITEMS_MEMBER", "LINE_PREFIX", "META_CAP",
-    "META_REFUSED", "PASS_EVENT", "REINFORCED", "RELIEF_EVENT", "REVIVED", "SEEN",
-    "SELF_TOP", "SOURCED_ROUTES", "SOURCE_CURIOSITY", "SOURCE_MUSIC", "SOURCE_THEME",
-    "SOURCE_TOPIC", "STATE", "THEME_DAYS", "TOPIC_NIGHTS", "curiosity_evidence",
-    "decay_entries", "decayed_charge", "empty_state", "enforce_cap", "entries", "find",
-    "half_life_d", "is_meta", "load", "music_evidence", "nightly", "register_faculties",
-    "render_line", "save", "theme_evidence", "top", "top_interest", "topic_evidence",
-    "touch",
+    "HALF_LIFE_D", "HEALTH_KEYS", "HIS_SOURCES", "INCREMENTS", "ITEMS_MEMBER",
+    "LINE_PREFIX", "META_CAP", "META_REFUSED", "PASS_EVENT", "REINFORCED",
+    "RELIEF_EVENT", "REVIVED", "SEEN", "SELF_TOP", "SOURCED_ROUTES", "SOURCE_CURIOSITY",
+    "SOURCE_MUSIC", "SOURCE_THEME", "SOURCE_TOPIC", "STATE", "THEME_DAYS",
+    "TOPIC_NIGHTS", "carried_by", "curiosity_evidence", "decay_entries",
+    "decayed_charge", "empty_state", "enforce_cap", "entries", "find", "half_life_d",
+    "health", "his_turns", "is_meta", "live_session", "load", "music_evidence",
+    "nightly", "register_faculties", "render_line", "save", "theme_evidence", "top",
+    "top_interest", "topic_evidence", "touch",
 ]

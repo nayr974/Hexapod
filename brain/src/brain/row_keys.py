@@ -277,6 +277,7 @@ __all__ = [
     "HEALTH_ENGINE_VERIFICATION_ADDS",
     "HEALTH_MIND_INNER_LIFE_ADDS",
     "HEALTH_MIND_GOALS_KEYS",
+    "HEALTH_MIND_INTERESTS_KEYS",
     "HEALTH_CONTEXT_SEAL_KEYS",
     "HEALTH_GATEWAY_CLIP_RING_KEYS",
     "HEALTH_ENGINE_KEYS",
@@ -2539,6 +2540,15 @@ HEALTH_GATEWAY_CLIP_RING_KEYS: frozenset[str] = frozenset({
 #: `HEALTH_ENGINE_VERIFICATION_ADDS`;
 #: `tests/rules/test_454_the_prompt_lets_the_robot_bring_up_a_want.py` holds it equal.
 HEALTH_MIND_GOALS_KEYS: frozenset[str] = frozenset({"enabled", "reach_out"})
+
+#: BRIEF 450 (6): the keys `/health.mind.interests` carries -- the active,
+#: faded and self-referential counts, the top three and the last pass's date
+#: (`mind.interests.health`). Nested, so declared beside `HEALTH_WRITES` the
+#: way 426 declared `HEALTH_ENGINE_VERIFICATION_ADDS`;
+#: `tests/rules/test_450_the_robot_has_interests.py` holds it equal.
+HEALTH_MIND_INTERESTS_KEYS: frozenset[str] = frozenset({
+    "active", "faded", "meta", "top", "last_pass",
+})
 
 HEALTH_WRITES: frozenset[str] = frozenset({
     #: TASK 252: the boot probes' re-attempt loop. Declared because

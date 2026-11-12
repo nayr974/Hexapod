@@ -785,9 +785,6 @@ def _last_seen(ctx: Ctx) -> str:
     return "Seen: " + text[0].upper() + text[1:] + "."
 
 
-#: The order is §6's, top to bottom, and it is a priority order: the budget in
-#: `blocks.render_self` drops whole lines from the end
-#: (`docs/rules/brain-core.md` section 8's port note, D13).
 def _interests(ctx: Ctx) -> str:
     """BRIEF 450 (5): `Interests: a, b, c`, the top three by charge.
 
@@ -800,6 +797,9 @@ def _interests(ctx: Ctx) -> str:
     return _text(row.get("line")) if row is not None else ""
 
 
+#: The order is §6's, top to bottom, and it is a priority order: the budget in
+#: `blocks.render_self` drops whole lines from the end
+#: (`docs/rules/brain-core.md` section 8's port note, D13).
 LINES: tuple[LineSpec, ...] = (
     LineSpec("mood", "§6 line 1", (MOOD_KEY,), _mood),
     LineSpec("stance", "§6 line 2", (MOOD_KEY,), _stance),

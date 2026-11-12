@@ -17,7 +17,10 @@ store only through `StoreLike`'s four calls. The two arms that need `brain`
 import it inside the arm.
 
 EACH ARM REDS ON THE ABSENCE OF `mind/interests.py` (`ModuleNotFoundError`);
-the arms on existing code name their mutation.
+the arms on existing code name their mutation. The landing's arms (his turns
+as the theme source, READ reading about its subject, the activity layer's
+context, `/health.mind.interests`) were each run red against the draft at
+6a6a80ac before the code under them was written.
 """
 
 from __future__ import annotations
@@ -54,6 +57,7 @@ class MemoryStore:
     def __init__(self) -> None:
         self.state: dict[str, dict] = {}
         self.ledger: list[dict] = []
+        self.turns: list[dict] = []
         self.clock = BASE
 
     def get(self, table: str, key: str) -> dict[str, Any] | None:
@@ -66,6 +70,10 @@ class MemoryStore:
         self.state[key] = {"json": value["json"], "writer": writer}
 
     def append(self, table: str, value: dict, *, writer: str) -> int:
+        if table == "turns":
+            row = {"id": len(self.turns) + 1, "ts": iso(self.clock), **value}
+            self.turns.append(row)
+            return row["id"]
         assert table == "ledger", table
         row = {"id": len(self.ledger) + 1, "ts": iso(self.clock), "writer": writer,
                "source": value["source"], "json": value["json"]}
@@ -79,6 +87,11 @@ class MemoryStore:
             like = (where.get("key") or {}).get("like", "%")
             rows = [{"key": k, "json": v["json"]} for k, v in sorted(self.state.items())
                     if fnmatch.fnmatchcase(k, like.replace("%", "*"))]
+        elif table == "turns":
+            rows = [dict(r) for r in self.turns
+                    if all(r.get(k) == v for k, v in where.items())]
+            if order == "id desc":
+                rows.reverse()
         else:
             assert table == "ledger", table
             rows = [dict(r) for r in self.ledger
@@ -244,20 +257,66 @@ def test_the_relief_event_is_the_activity_layers_own_spelling():
 # ----------------------------------------------------------------- 5. themes
 
 
+def said(store, day: _dt.date, text: str, *, source: str = "voice",
+         session: str = "reachy", role: str = "user") -> int:
+    """One turn at local 10:00 of `day` (inside its robot-day), through the
+    store's own `append`, stamped by the store's clock."""
+    store.clock = _dt.datetime.combine(day, _dt.time(10), ZoneInfo(TZ)).timestamp()
+    try:
+        return store.append("turns", {"session_id": session, "role": role,
+                                      "source": source, "text": text},
+                            writer="test.450")
+    finally:
+        store.clock = BASE
+
+
+THEME_TALK = ("The birds were migrating over the lake again this morning.",
+              "Do you think the birds will come back north in April?",
+              "Another flock of birds went over, heading south for the migration.")
+
+
+def test_his_sources_are_the_brains_own_spelling():
+    """MUTATION: respell `HIS_SOURCES` or the session's env name."""
+    from brain import row_keys
+
+    assert tuple(interests.HIS_SOURCES) == tuple(row_keys.HIS_TURN_SOURCES)
+    assert interests.live_session({}) == "reachy"
+    assert interests.live_session({"BRAIN_SESSION_ID": "live-1"}) == "live-1"
+
+
 def test_a_theme_on_TWO_days_adds_nothing_and_on_THREE_adds(store):
+    """The theme is in the digest AND in his turns of each day."""
     days = [TARGET - _dt.timedelta(days=n) for n in (2, 1, 0)]
-    for day in days[:2]:
+    for day, text in zip(days[:2], THEME_TALK, strict=False):
+        said(store, day, text)
         out = run(store, day, themes=["bird migration"])
         assert out["from_theme"] == 0
     assert active(store) == []
+    last = said(store, days[2], THEME_TALK[2])
     out = run(store, days[2], themes=["Bird migration"])
     assert out["from_theme"] == 1
     rows = active(store)
     assert len(rows) == 1 and rows[0]["topic"] == "bird migration"
-    assert rows[0]["evidence"] == [f"mind.becoming@{TARGET.isoformat()}"]
+    assert rows[0]["evidence"] == [f"turn:{last}"]
+
+
+def test_a_digest_theme_HIS_TURNS_never_carried_adds_NOTHING(store):
+    """The draft's gap: the digest's whole-day themes. A theme only the robot's
+    own rows, a bench session or another source carried is not his.
+    MUTATION: drop the `carried_by` filter, or read every turn."""
+    days = [TARGET - _dt.timedelta(days=n) for n in (2, 1, 0)]
+    for day, text in zip(days, THEME_TALK, strict=True):
+        said(store, day, text, source="inner_life")
+        said(store, day, text, session="bench-450")
+        said(store, day, text, role="assistant")
+        said(store, day, "What is on the calendar for tomorrow?")
+        out = run(store, day, themes=["bird migration"])
+        assert out["from_theme"] == 0
+    assert active(store) == [] and interests.load(store)["themes"] == {}
 
 
 def test_a_theme_seen_twice_on_ONE_day_is_one_day(store):
+    said(store, TARGET, THEME_TALK[0])
     for _ in range(3):
         run(store, TARGET, themes=["bird migration"])
     assert active(store) == []
@@ -391,11 +450,24 @@ def test_the_SELF_BLOCK_renders_the_line_after_the_goal_line(store):
 
 
 def test_READ_names_the_TOP_interest(store):
-    """Brief 450 (4). MUTATION: drop `interest` from `relief.prepare`'s Pass,
-    or the READ arm from `relief.apply`."""
+    """Brief 450 (4). The activity layer's context carries the top interest
+    while reading is available, and `relief` names it. MUTATION: drop
+    `interest` from `_relief_context`, from `relief.prepare`'s Pass, or the
+    READ arm from `relief.apply`."""
+    from types import SimpleNamespace
+
+    from brain.mind_loop import activities as act
+
     words = seeded(store)
     assert interests.top_interest(store) == words[0]
-    pass_ = relief.prepare(store, BASE, context={"options": [relief.READ, relief.WATCH]})
+    layer = act.Activities(SimpleNamespace(store=store))
+    context = layer._relief_context(
+        act.Readings(research_wired=True, research_quiet=True, tz=TZ), BASE)
+    assert context["interest"] == words[0] and relief.READ in context["options"]
+    closed = layer._relief_context(act.Readings(research_wired=True, tz=TZ), BASE)
+    assert closed["interest"] == "", "no reading available, no subject"
+    pass_ = relief.prepare(store, BASE, context={"options": [relief.READ, relief.WATCH],
+                                                 "interest": context["interest"]})
     assert pass_.interest == words[0]
     assert f"If you read, it would be about: {words[0]}" in pass_.user
     got = relief.apply(store, BASE, {"choice": relief.READ, "why": "to settle",
@@ -412,6 +484,109 @@ def test_READ_with_NO_interest_is_as_it_was(store):
     assert pass_.interest == "" and "If you read" not in pass_.user
     got = relief.apply(store, BASE, {"choice": relief.READ, "why": "to settle"}, pass_)
     assert got["decided"] and got["topic"] is None and "interest" not in got
-    #: And READ not on offer reads no row at all.
-    seeded(store)
-    assert relief.prepare(None, BASE, context={"options": [relief.WATCH]}).interest == ""
+    #: And READ not on offer names no subject.
+    assert relief.prepare(None, BASE, context={"options": [relief.WATCH],
+                                               "interest": "barn owls"}).interest == ""
+
+
+# ------------------------------------------------------- 11. the READ doing
+
+
+def _landed(store, got: dict[str, Any], **readings: Any) -> dict[str, Any]:
+    """`Activities._relief_landed` over one finished deliberation."""
+    import asyncio
+    import time
+    from types import SimpleNamespace
+
+    from brain.mind_loop import activities as act
+
+    task = act.Activities(SimpleNamespace(store=store))
+    task._relief_asked_at = BASE
+    task._relief_t0 = time.monotonic()
+    loop = asyncio.new_event_loop()
+    try:
+        fut = loop.create_future()
+        fut.set_result({"outcome": "ran", "decided": True, **got})
+        r = act.Readings(research_wired=True, research_quiet=True, **readings)
+        return task._relief_landed(fut, r, BASE)
+    finally:
+        loop.close()
+
+
+def test_READ_of_an_interest_READS_ABOUT_IT(store):
+    """Brief 450 (4): the reading pass is handed the interest as its topic.
+    MUTATION: drop the `reading` arm in `_relief_landed`."""
+    import asyncio
+    from types import SimpleNamespace
+
+    from brain.mind_loop import activities as act
+
+    out = _landed(store, {"choice": relief.READ, "why": "to settle",
+                          "topic": "barn owls", "interest": "barn owls"})
+    assert out["act"] == "start" and out["choice"].name == act.READ
+    assert out["reading"]["topic"] == "barn owls"
+    assert out["relief"]["acted"] == "started read about barn owls"
+
+    seen: list[dict[str, Any]] = []
+
+    class Reading:
+        async def mull(self, why: str = "", **kw: Any) -> dict[str, Any]:
+            seen.append({"why": why, **kw})
+            return {}
+
+    async def go() -> dict[str, Any]:
+        task = act.Activities(SimpleNamespace(store=store, inner_life=Reading()))
+        doing = await task._read(**out["reading"])
+        await task._reading
+        return doing
+
+    doing = asyncio.run(go())
+    assert doing["topic"] == "barn owls" and seen[0]["topic"] == "barn owls"
+
+    #: No interest: 318's own reading, as it was. Quiet (459's `asleep` door,
+    #: bound to `RestScalar.quiet`): READ is not available, nothing starts.
+    plain = _landed(store, {"choice": relief.READ, "why": "to settle"})
+    assert plain["act"] == "start" and "reading" not in plain
+    quiet = _landed(store, {"choice": relief.READ, "why": "to settle",
+                            "interest": "barn owls"}, asleep=True)
+    assert quiet["act"] == "fall" and "reading" not in quiet
+
+
+
+# ------------------------------------------------------------ 12. /health
+
+
+def test_HEALTH_carries_the_interest_count_under_mind(store):
+    """Brief 450 (6). MUTATION: drop `interests` from `MindLoop.health`, or a
+    key from either spelling."""
+    from brain import row_keys
+
+    assert set(interests.HEALTH_KEYS) == set(row_keys.HEALTH_MIND_INTERESTS_KEYS)
+    assert "interests" not in row_keys.HEALTH_WRITES
+    assert interests.health(store) == {"active": 0, "faded": 0, "meta": 0,
+                                       "top": [], "last_pass": None}
+    words = seeded(store)
+    run(store)
+    block = interests.health(store)
+    assert block["active"] == len(active(store)) > 0
+    assert block["top"] == words[:interests.SELF_TOP]
+    assert block["last_pass"] == TARGET.isoformat()
+    assert interests.health(None)["active"] is None
+
+
+def test_the_MIND_LOOPS_health_carries_the_block(tmp_path):
+    """The wiring: `/health.mind.interests` off a real store and a real loop.
+    MUTATION: drop the `interests` line from `MindLoop.health`."""
+    from brain.mind_loop.loop import MindConfig, MindLoop
+    from brain.store import Store
+
+    from brain import row_keys
+
+    with Store.open(tmp_path / "bench-450.db") as real:
+        words = seeded(real)
+        mind = MindLoop(store=real, gateway=None,
+                        config=MindConfig(enabled=True, prompts_root="prompts"),
+                        clock=lambda: BASE + 1.0)
+        block = mind.health()["interests"]
+    assert set(block) == set(row_keys.HEALTH_MIND_INTERESTS_KEYS)
+    assert block["active"] == 4 and block["top"] == words[:interests.SELF_TOP]
