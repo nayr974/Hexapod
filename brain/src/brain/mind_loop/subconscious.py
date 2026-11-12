@@ -19,7 +19,8 @@ Three rules shape the flow, none of them a counter (decision 83):
    takes the `TAKE` most salient. The call's own length is the only spacing.
 2. AN UNCHANGED BRIEF KEY STARTS NOTHING (`brief.brief_key`, reused).
 3. ENERGY THINS IT. The salience an event needs rises with rest depth;
-   asleep, or nobody present, no pass.
+   quiet (459's `RestScalar.quiet`, from the first heavy blink), or nobody
+   present, no pass.
 
 **PAUSED DURING SPEECH** (decision 174): from his speech onset until the
 robot's reply has finished playing no pass starts, and one in flight closes
@@ -697,7 +698,12 @@ class Subconscious:
     def present(self, now: float) -> tuple[list[str], int]:
         return brief_mod.present_roster(read_room(self.store), now)
 
-    def asleep(self) -> bool:
+    def quiet(self) -> bool:
+        """BRIEF 459's `RestScalar.quiet` (`turn/gates.py`), read through the
+        mind loop's door: `app._build_mind` wires `asleep=lambda:
+        self.gates.rest.quiet`. Latched from depth 0.3 (the first heavy
+        blink) until a wake of his; a stir does not clear it; the rest knob
+        off reads not quiet. No double door: this is the one predicate."""
         door = getattr(self.mind, "asleep", None)
         try:
             return bool(door()) if callable(door) else False
@@ -767,6 +773,11 @@ class Subconscious:
     def offer(self, events: Sequence[Event], now: float) -> int:
         """Events into the wait. Nobody present: dropped, and the empty clock
         runs. Returns how many now wait."""
+        if self.quiet():
+            #: Quiet: no pass, and nothing waits for one -- what changed
+            #: while it dozed is not news when it wakes.
+            self.waiting.clear()
+            return 0
         names, unknowns = self.present(now)
         state = dict(read_state(self.store, CURSOR_STATE) or {})
         if not names and not unknowns:
@@ -814,7 +825,7 @@ class Subconscious:
         task does not count as one in flight."""
         if (self.in_flight and not chained) or not self.waiting or self._need_row:
             return False
-        if self.asleep():
+        if self.quiet():
             self.waiting.clear()
             return False
         names, unknowns = self.present(now)

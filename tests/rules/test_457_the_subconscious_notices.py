@@ -599,3 +599,68 @@ def test_the_scenario_fixtures_speak_the_renderers_labels():
             meets = s["expect_meets"]
             ids = {w.split("]", 1)[0].lstrip("[") for w in s["wants"]}
             assert meets in ids or f"[{meets}]" in s["changed"], s["id"]
+
+
+# --------------------------------------- 459's quiet: the door this reads
+
+
+def quiet_wired(fac, scalar) -> None:
+    """The mind loop's door as `app._build_mind` wires it since 459:
+    `asleep=lambda: self.gates.rest.quiet`, and the depth beside it."""
+    fac.mind.asleep = lambda: scalar.quiet
+    fac.mind.rest_depth = lambda: scalar.depth
+
+
+@pytest.mark.asyncio
+async def test_quiet_drops_the_rows_offered_and_starts_no_pass(store):
+    from tests.conftest import rest_scalar_at
+
+    fac, gw, _box = bench(store, [thought("notice")])
+    scalar = rest_scalar_at(0.3)
+    assert scalar.quiet is True and scalar.asleep is False, \
+        "the case: quiet (the first heavy blink) and not yet asleep"
+    quiet_wired(fac, scalar)
+    sev(store, salience=0.9)
+    got = await fac.run()
+    assert got["waiting"] == 0 and got["started"] is False
+    assert fac.health()["waiting"] == 0
+    assert gw.calls == []
+
+
+@pytest.mark.asyncio
+async def test_a_stir_does_not_reopen_it_and_a_wake_does(store):
+    from tests.conftest import rest_scalar_at
+
+    fac, gw, _box = bench(store, [thought("notice")])
+    scalar = rest_scalar_at(0.0)
+    scalar.w = 0.149
+    scalar.tick(scalar.clock.now())
+    quiet_wired(fac, scalar)
+    scalar.stir("overheard")
+    assert scalar.quiet is True and scalar.depth < 0.3
+    sev(store, salience=0.9)
+    got = await fac.run()
+    assert got["waiting"] == 0 and gw.calls == [], "a stir reopened the subconscious"
+    scalar.wake("voice")
+    sev(store, "Ryan sits back down", salience=0.9)
+    got = await fac.run()
+    assert got["started"] is True
+    await fac._task
+    assert len(gw.calls) == 1
+
+
+@pytest.mark.asyncio
+async def test_the_rest_knob_off_reads_not_quiet(store):
+    from brain.turn.gates import MODE_OFF
+
+    from tests.conftest import rest_scalar_at
+
+    fac, gw, _box = bench(store, [thought("notice")])
+    scalar = rest_scalar_at(1.0, mode=MODE_OFF)
+    assert scalar.quiet is False and scalar.depth == 0.0
+    quiet_wired(fac, scalar)
+    sev(store)
+    got = await fac.run()
+    assert got["started"] is True
+    await fac._task
+    assert len(gw.calls) == 1
