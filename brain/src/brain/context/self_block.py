@@ -132,6 +132,10 @@ REST_KEY = "rest"
 #: re-derive the focus pick, which would be a second spelling of s12's Focus
 #: rule living in `brain`.
 GOALS_KEY = "mind.goals"
+#: BRIEF 450: the interest engine's row. `mind/interests.py` writes `line` on
+#: every save -- `goal_line`'s bargain -- so this block reads one string and
+#: never re-derives the top three.
+INTERESTS_KEY = "mind.interests"
 #: BRIEF 404: the sealed prelude's text, handed in by `LiveBlockSource.
 #: self_block` under a key no store row can have (a store key never starts
 #: with an underscore). The goal line has ONE owner: when the prelude's
@@ -784,6 +788,18 @@ def _last_seen(ctx: Ctx) -> str:
 #: The order is §6's, top to bottom, and it is a priority order: the budget in
 #: `blocks.render_self` drops whole lines from the end
 #: (`docs/rules/brain-core.md` section 8's port note, D13).
+def _interests(ctx: Ctx) -> str:
+    """BRIEF 450 (5): `Interests: a, b, c`, the top three by charge.
+
+    The line is `mind.interests.line`, rendered by the engine's one save path
+    (`interests.render_line`). No row, or no active interest, renders nothing:
+    "none when empty". No freshness window, for the goal line's reason: an
+    interest is a standing thing and the row is rewritten every night.
+    """
+    row = ctx.row(INTERESTS_KEY)
+    return _text(row.get("line")) if row is not None else ""
+
+
 LINES: tuple[LineSpec, ...] = (
     LineSpec("mood", "§6 line 1", (MOOD_KEY,), _mood),
     LineSpec("stance", "§6 line 2", (MOOD_KEY,), _stance),
@@ -809,6 +825,10 @@ LINES: tuple[LineSpec, ...] = (
     #: tracking for someone else -- which is §6's ordering, not a new one.
     LineSpec("goal", "§6 line 11", (GOALS_KEY, MOOD_KEY, "mind.route", ROOM_KEY,
                                     _reach_out.STATE), _goal),
+    #: BRIEF 450: right after the goal line -- what the robot is drawn to
+    #: beside what it is working toward, and above a commitment it is
+    #: tracking for someone else (`_cap_lines` drops from the end).
+    LineSpec("interests", "brief 450", (INTERESTS_KEY,), _interests),
     LineSpec("settled", "brief 449", (CURIOSITY_KEY,), _settled),
     LineSpec("intent", "§6 line 13", (DURABLE_INTENT_KEY,), _intent),
     #: BRIEF 392: above the briefing, so the budget drops the news first.

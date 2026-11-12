@@ -287,6 +287,9 @@ class Pass:
     curiosities: tuple[tuple[str, str, str], ...] = ()
     #: BRIEF 370: the open enrichment goal (`goals.summary`), or None.
     open_goal: Mapping[str, Any] | None = None
+    #: BRIEF 450 (4): READ's subject, the highest-charge interest with
+    #: evidence (`interests.top_interest`), or "" when there is none.
+    interest: str = ""
 
 
 def _line(label: str, value: Any) -> str | None:
@@ -304,16 +307,28 @@ def prepare(store: Any, now: float, *, context: Mapping[str, Any]) -> Pass:
 
     `store` and `now` are the harness's signature and are not read: every fact
     in the prompt is one the caller took for the SAME tick its picker decided
-    on, so the robot deliberates over the room the picker saw.
+    on, so the robot deliberates over the room the picker saw. THE ONE
+    EXCEPTION is brief 450's: READ's subject (`interests.top_interest`) is read
+    from `store` when the context does not carry `interest`, and it is a
+    nightly row, not a fact about the room.
 
     354: the options are `context["options"]`, the set the activity layer
     found AVAILABLE this tick. Music is listed only when it is among them;
     otherwise ONE line says why not, in the clause's own words
     (`context["music_closed"]`), and the candidates are not shown.
     """
-    del store, now
+    del now
     offered = tuple(o for o in (str(o) for o in (context.get("options") or ()))
                     if o in CHOICES)
+    #: BRIEF 450 (4): READ's subject is the top interest. The caller may hand
+    #: it in (`context["interest"]`); when it does not, this is the one row
+    #: `prepare` reads itself, and only while READ is on offer.
+    interest = ""
+    if READ in offered:
+        from . import interests as _interests
+
+        interest = truncate(str(context.get("interest") or "").strip()
+                            or _interests.top_interest(store), TOPIC_CHARS).strip()
     music = MUSIC in offered
     candidates = tuple(c for c in (context.get("candidates") or ())
                        if isinstance(c, Mapping) and str(c.get("query") or "").strip())
@@ -360,6 +375,7 @@ def prepare(store: Any, now: float, *, context: Mapping[str, Any]) -> Pass:
         None if music else _line("Music is not available now",
                                  context.get("music_closed") or "it was not offered"),
         _line("What you could do instead", ", ".join(o for o in offered if o in BASIC)),
+        _line("If you read, it would be about", interest),
         *(f"You could also: {own[o]}" for o in offered if o in own
           and (o != CURIOSITY or curiosities)),
     ]
@@ -381,7 +397,8 @@ def prepare(store: Any, now: float, *, context: Mapping[str, Any]) -> Pass:
     return Pass(system=SYSTEM, user=user, schema=schema_for(offered),
                 trigger=str(context.get("trigger") or ""),
                 candidates=candidates, offered=offered, curiosities=curiosities,
-                open_goal=dict(open_goal) if open_goal else None)
+                open_goal=dict(open_goal) if open_goal else None,
+                interest=interest)
 
 
 def apply(store: Any, now: float, reply: Mapping[str, Any] | None,
@@ -473,6 +490,11 @@ def apply(store: Any, now: float, reply: Mapping[str, Any] | None,
         out["reads"] = reads
         out["title"] = title
     out["topic"] = topic or None
+    if choice == READ and pass_.interest:
+        #: BRIEF 450 (4): READ names the top interest as its subject, and the
+        #: activity layer's `mind.relief` row carries it as `topic`.
+        out["topic"] = pass_.interest
+        out["interest"] = pass_.interest
     out["choice"] = choice
     out["decided"] = True
     return out
