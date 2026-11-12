@@ -38,6 +38,16 @@ Three rules shape the flow, none of them a counter (decision 83):
    the state is `habit` on the stream's own row and `/health.subconscious.bar`
    shows it. A change in a food's or object's NAME alone is no change
    (`scene_key`).
+5. A SIGHT ALREADY SEEN STARTS NO PASS (BRIEF 468): before the call, a
+   change whose description overlaps (`overlaps`, the duplicate guard's rule)
+   one already put to a pass during this VISIT starts nothing and is counted
+   `seen`; the visit ends on an edge (a named person leaving, a new named
+   arrival, the room empty), never on a clock. His speech, a new object, a
+   named arrival and a track start are never `seen`. The kind's bar (4) is
+   compared with each event's salience where the pass is STARTED, so an
+   event admitted under an older bar starts nothing once the bar has risen
+   (`below_bar`). While a named person is present an unnamed face is not told
+   to the model (`phantom`).
 
 **PAUSED DURING SPEECH** (decision 174): from his speech onset until the
 robot's reply has finished playing no pass starts, and one in flight closes
@@ -208,7 +218,11 @@ PAUSED = "paused"
 #: more, or the kind's return after an absent pass, puts it back.
 HABIT_KEY = "habit"
 HABIT_STEP = 0.1
-HABIT_MAX = 0.6
+#: BRIEF 468 (2): to the top of the scale (was 0.6, under the look's 0.7 and
+#: an arrival's 0.8, so those kinds could never be habituated: "Ryan is looking
+#: at me, waiting" eight times in an hour). His speech is never barred by
+#: habit (`UNBARRED`), so the old cap's one reason is kept by name.
+HABIT_MAX = 1.0
 HABIT_RESET_STRENGTH = 5
 #: (5): the line in his turn.
 SURFACE_MIN_STRENGTH = 5
@@ -243,6 +257,22 @@ SALIENCE = {
     EV_LEAVE: 0.6, EV_ACTIVITY: 0.6, EV_LABEL: 0.6, EV_DEVIATION: 0.6,
     EV_OVERHEARD: 0.5, EV_INNER: 0.5, EV_TRACK: 0.4, EV_SOMA: 0.4, EV_SEV: 0.5,
 }
+#: BRIEF 468 (1): A SIGHT ALREADY SEEN. The descriptions put to a pass during
+#: this visit (`state.mind.subconscious.cursor.visit`), at most `VISIT_MAX`,
+#: oldest dropped; and the robot-day's counts of what the screen held back.
+SEEN = "seen"
+BELOW_BAR = "below_bar"
+VISIT_KEY = "visit"
+VISIT_MAX = 200
+SCREENED_KEY = "screened"
+#: Never `seen`: his speech, a new object, a track starting (a named arrival
+#: too: `never_seen`).
+NEVER_SEEN = frozenset({EV_HIS_TURN, EV_LABEL, EV_TRACK})
+#: BRIEF 468 (2): never barred by habit (the rest bar still thins it).
+UNBARRED = frozenset({EV_HIS_TURN})
+#: BRIEF 468 (3): the kinds whose `who` is a person, so an unnamed one beside a
+#: named person is his own face under a new id, never told to the model.
+PERSON_EVENTS = frozenset({EV_ENTER, EV_REAPPEAR, EV_LEAVE, EV_LOOK})
 #: (6): what an overheard-only pass may be, and an unidentified-only one.
 OVERHEARD_KINDS = frozenset({KIND_NOTHING, KIND_FEEL, KIND_WONDER, KIND_MULL})
 STRANGER_KINDS = frozenset({KIND_NOTHING, KIND_FEEL})
@@ -1049,8 +1079,10 @@ class Subconscious:
         names, unknowns = self.present(now)
         state = dict(read_state(self.store, CURSOR_STATE) or {})
         if not names and not unknowns:
-            if state.get("empty_since") is None:
-                state["empty_since"] = now
+            #: BRIEF 468 (1): the room empty is the visit's end.
+            if state.get("empty_since") is None or state.get(VISIT_KEY):
+                state["empty_since"] = state.get("empty_since") or now
+                state[VISIT_KEY] = []
                 write_state(self.store, CURSOR_STATE, state, writer=WRITER)
             self.waiting.clear()
             return 0
@@ -1063,18 +1095,110 @@ class Subconscious:
             write_state(self.store, CURSOR_STATE, state, writer=WRITER)
         base = salience_needed(self.rest_depth())
         habit = _habit(self._state())
+        named = named_present(read_room(self.store), names, events)
+        #: BRIEF 468 (1): a named person leaving or a new named arrival ends
+        #: the visit: what was seen before it is new again.
+        if any(visit_edge(e) for e in events) and state.get(VISIT_KEY):
+            state[VISIT_KEY] = []
+            write_state(self.store, CURSOR_STATE, state, writer=WRITER)
+        visit = list(state.get(VISIT_KEY) or [])
         have = {(e.table, e.row_id) for e in self.waiting}
-        added = 0
+        added = seen = below = 0
         for e in events:
             self._seen_kinds.add(e.kind)
-            if e.salience < _bar(base, habit, e.kind) or (e.table, e.row_id) in have:
+            if (e.table, e.row_id) in have or phantom(e, named):
+                #: BRIEF 468 (3): an unnamed face beside a named person is his
+                #: own under a new id; it starts nothing and is never told.
+                continue
+            if e.salience < _bar(base, habit, e.kind):
+                below += 1
+                continue
+            if seen_before(e, visit):
+                seen += 1
                 continue
             self.waiting.append(e)
             have.add((e.table, e.row_id))
             added += 1
+        if seen or below:
+            self._count(seen=seen, below=below, now=now)
         if added:
             self._need_row = False
         return len(self.waiting)
+
+    # -- the screen (468) -----------------------------------------------
+
+    def _count(self, *, seen: int, below: int, now: float) -> None:
+        """BRIEF 468 (4): the robot-day's `seen` and `below_bar`, on the row
+        reader's own row. Never raises."""
+        from mind.reach_out import robot_day
+
+        try:
+            state = dict(read_state(self.store, CURSOR_STATE) or {})
+            day = robot_day(now, self._tz())
+            got = dict(state.get(SCREENED_KEY) or {})
+            if got.get("day") != day:
+                got = {"day": day, SEEN: 0, BELOW_BAR: 0}
+            got[SEEN] = as_int(got.get(SEEN)) + int(seen)
+            got[BELOW_BAR] = as_int(got.get(BELOW_BAR)) + int(below)
+            state[SCREENED_KEY] = got
+            write_state(self.store, CURSOR_STATE, state, writer=WRITER)
+        except Exception:  # noqa: BLE001 - accounting never costs a pass
+            log.warning("subconscious: the screen's counts were not written", exc_info=True)
+
+    def screened(self, now: float) -> dict[str, int]:
+        """BRIEF 468 (4): `{seen, below_bar}` for the robot-day now."""
+        from mind.reach_out import robot_day
+
+        got = (read_state(self.store, CURSOR_STATE) or {}).get(SCREENED_KEY) or {}
+        if not isinstance(got, Mapping) or got.get("day") != robot_day(now, self._tz()):
+            return {SEEN: 0, BELOW_BAR: 0}
+        return {SEEN: as_int(got.get(SEEN)), BELOW_BAR: as_int(got.get(BELOW_BAR))}
+
+    def screen(self, now: float) -> int:
+        """BRIEF 468 (1) and (2), WHERE THE PASS IS STARTED: each waiting event
+        is held to its kind's bar as it stands now (a pass that ended
+        `nothing` since it was admitted raised it) and to this visit's
+        descriptions (a pass since may have put the same sight to the
+        model). Events a cancelled pass carried are its own (467). Returns
+        how many were held back."""
+        if not self.waiting:
+            return 0
+        visit = list((read_state(self.store, CURSOR_STATE) or {}).get(VISIT_KEY) or [])
+        base = salience_needed(self.rest_depth())
+        habit = _habit(self._state())
+        carried = set(self._carried)
+        kept: list[Event] = []
+        seen = below = 0
+        for e in self.waiting:
+            if (e.table, e.row_id) in carried:
+                kept.append(e)
+            elif e.salience < _bar(base, habit, e.kind):
+                below += 1
+            elif seen_before(e, visit):
+                seen += 1
+            else:
+                kept.append(e)
+        if seen or below:
+            self.waiting = kept
+            self._count(seen=seen, below=below, now=now)
+        return seen + below
+
+    def put_to_pass(self, events: Sequence[Event]) -> None:
+        """BRIEF 468 (1): the descriptions of a pass's events join the visit
+        (never-seen kinds aside), once each by row."""
+        new = [e for e in events if not never_seen(e)]
+        if not new:
+            return
+        state = dict(read_state(self.store, CURSOR_STATE) or {})
+        visit = [v for v in state.get(VISIT_KEY) or () if isinstance(v, Mapping)]
+        refs = {str(v.get("ref")) for v in visit}
+        for e in new:
+            ref = f"{e.table}:{e.row_id}"
+            if ref not in refs:
+                visit.append({"ref": ref, "text": e.text, "kind": e.kind})
+                refs.add(ref)
+        state[VISIT_KEY] = visit[-VISIT_MAX:]
+        write_state(self.store, CURSOR_STATE, state, writer=WRITER)
 
     # -- habituation (466) ----------------------------------------------
 
@@ -1146,6 +1270,9 @@ class Subconscious:
         if not names and not unknowns:
             self.waiting.clear()
             return False
+        self.screen(now)
+        if not self.waiting:
+            return False
         if self.in_speech():
             #: A pass not started while speech is in flight (not `paused`,
             #: which is a pass his speech cancelled, BRIEF 467 (2)).
@@ -1193,6 +1320,7 @@ class Subconscious:
         taken = kept + ranked[:TAKE]
         keys = {(e.table, e.row_id) for e in taken}
         self.waiting = [e for e in self.waiting if (e.table, e.row_id) not in keys]
+        self.put_to_pass(taken)
         return sorted(taken, key=lambda e: e.at)
 
     # -- one pass --------------------------------------------------------
@@ -1348,9 +1476,19 @@ class Subconscious:
         expected, me = self._standing(now)
         #: BRIEF 466 (3): a named person the roster holds in view but the
         #: committed count missed (his face minting an anon id) is HERE.
-        here = (list(names) + [n for n in named if n not in names]
-                + ["a stranger"] * max(0, int(unknowns)))
-        fresh = render_fresh(events, room=self._room(now), here=here,
+        #: BRIEF 468 (3): and while one is, no unnamed face is HERE, in the
+        #: ROOM or in EVENTS (466's hour: "a stranger sits beside Ryan" at 5
+        #: while he sat alone). Nobody named: an unnamed arrival as before.
+        if named:
+            here = ([n for n in names if not unnamed(n)]
+                    + [n for n in named if n not in names])
+        else:
+            here = list(names) + ["a stranger"] * max(0, int(unknowns))
+        shown = [e for e in events if not phantom(e, named)]
+        if not shown:
+            self._save(state)
+            return {"ok": False, "why": "phantom"}
+        fresh = render_fresh(shown, room=without_phantoms(self._room(now), named), here=here,
                              turns=[s.line for s in talk], expected=expected, me=me)
         #: What a `connect` may meet: a want's id, and only that (BRIEF 466
         #: (2)); his turns stay under HE SAID for a later event to be seen
@@ -1738,6 +1876,9 @@ class Subconscious:
             "attention": _attention_top(self.store, self.now()),
             #: BRIEF 466 (1): the salience each event kind needs now.
             "bar": self.bars(state),
+            #: BRIEF 468 (4): the robot-day's changes held back before the
+            #: call: a sight already seen this visit, and one under its bar.
+            **self.screened(self.now()),
         }
 
     def bars(self, state: Mapping[str, Any]) -> dict[str, float]:
@@ -1753,7 +1894,8 @@ def _habit(state: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
 
 def _bar(base: float, habit: Mapping[str, Mapping[str, Any]], kind: str) -> float:
     row = habit.get(kind) or {}
-    lift = 0.0 if row.get("absent") else as_float(row.get("lift"))
+    #: BRIEF 468 (2): his speech is never barred by habit.
+    lift = 0.0 if row.get("absent") or kind in UNBARRED else as_float(row.get("lift"))
     return max(0.0, min(1.0, base + lift))
 
 
@@ -1781,6 +1923,74 @@ def named_present(room: Mapping[str, Any] | None, names: Sequence[str],
     return out
 
 
+def unnamed(who: Any) -> bool:
+    """BRIEF 468 (3): a person event's `who` that is no name: empty, a
+    `someone ...` stand-in, "a stranger", or a handle (`anon:`, `tr:`). PURE."""
+    from mind.people import is_stranger_key
+
+    text = str(who or "").strip()
+    low = text.lower()
+    return (not text or low.startswith("someone") or low in ("a stranger", "none")
+            or is_stranger_key(text))
+
+
+def phantom(e: Event, named: Sequence[str]) -> bool:
+    """BRIEF 468 (3): an unnamed person's arrival, leaving, return or look while
+    a named person is present -- his own face under a new id -- is never told
+    to the model and starts nothing. With nobody named it is told as before."""
+    return bool(named) and e.kind in PERSON_EVENTS and unnamed(e.who)
+
+
+def never_seen(e: Event) -> bool:
+    """BRIEF 468 (1): his speech, a new object, a track starting and a named
+    arrival always start a pass."""
+    return e.kind in NEVER_SEEN or (e.kind == EV_ENTER and not unnamed(e.who))
+
+
+def visit_edge(e: Event) -> bool:
+    """BRIEF 468 (1): the visit's end, an edge: a named person leaving, or a
+    new named arrival."""
+    return e.kind in (EV_ENTER, EV_LEAVE) and not unnamed(e.who)
+
+
+def seen_before(e: Event, visit: Sequence[Mapping[str, Any]]) -> bool:
+    """BRIEF 468 (1): `e`'s description overlaps one already put to a pass this
+    visit (the duplicate guard's `overlaps`). Its own earlier entry (a pass his
+    speech cancelled, or a failed one, put it back) is not a sighting. PURE."""
+    if never_seen(e):
+        return False
+    ref = f"{e.table}:{e.row_id}"
+    return any(str(v.get("ref")) != ref and overlaps(e.text, str(v.get("text") or ""))
+               for v in visit if isinstance(v, Mapping))
+
+
+#: BRIEF 468 (3): a roster line for an unnamed person, and a line naming one.
+_PHANTOM_ROSTER = re.compile(r"^\s*-\s*(?:anon:|tr:|someone\b)[^\n]*\(person\)", re.I)
+_PHANTOM_WORDS = re.compile(r"not yet introduced|unfamiliar|\bstrangers?\b"
+                            r"|\b(?:anon|tr):[0-9a-z]+", re.I)
+_HERE_LINE = re.compile(r"\b(?:is|are) here\.\s*$")
+
+
+def without_phantoms(room: str, named: Sequence[str]) -> str:
+    """BRIEF 468 (3): the room block with no unnamed person in it while a named
+    one is present: an unnamed roster line is dropped, and the who-is-here
+    sentence is the named people's alone. Nobody named: the block as it is."""
+    if not named:
+        return room
+    out: list[str] = []
+    for line in (room or "").splitlines():
+        if _PHANTOM_ROSTER.search(line):
+            continue
+        if _PHANTOM_WORDS.search(line):
+            if _HERE_LINE.search(line):
+                who = list(named)
+                said = who[0] if len(who) == 1 else ", ".join(who[:-1]) + " and " + who[-1]
+                out.append(f"{said} {'is' if len(who) == 1 else 'are'} here.")
+            continue
+        out.append(line)
+    return "\n".join(out)
+
+
 def _attention_top(store: Any, now: float) -> list[dict[str, Any]]:
     try:
         from mind import attention
@@ -1792,7 +2002,8 @@ def _attention_top(store: Any, now: float) -> list[dict[str, Any]]:
 
 #: `/health.subconscious`'s keys, held equal by the tests.
 HEALTH_KEYS = frozenset({"enabled", "last_pass_ts", "last_error", "today", "waiting",
-                         BAD_JSON, TRUNCATED, PAUSED, "attention", "bar"})
+                         BAD_JSON, TRUNCATED, PAUSED, "attention", "bar",
+                         SEEN, BELOW_BAR})
 
 
 def health(mind: Any) -> dict[str, Any]:
@@ -1801,7 +2012,7 @@ def health(mind: Any) -> dict[str, Any]:
     if faculty is None:
         return {"enabled": False, "last_pass_ts": None, "last_error": None,
                 "today": {}, "waiting": 0, BAD_JSON: 0, TRUNCATED: 0, PAUSED: 0,
-                "bar": {},
+                "bar": {}, SEEN: 0, BELOW_BAR: 0,
                 "attention": _attention_top(mind.store, time.time())
                 if mind is not None and getattr(mind, "store", None) is not None else []}
     try:
@@ -1809,7 +2020,8 @@ def health(mind: Any) -> dict[str, Any]:
     except Exception as exc:  # noqa: BLE001 - the surface must not take /health down
         return {"enabled": True, "last_pass_ts": None,
                 "last_error": f"health: {type(exc).__name__}", "today": {}, "waiting": 0,
-                BAD_JSON: 0, TRUNCATED: 0, PAUSED: 0, "attention": [], "bar": {}}
+                BAD_JSON: 0, TRUNCATED: 0, PAUSED: 0, "attention": [], "bar": {},
+                SEEN: 0, BELOW_BAR: 0}
 
 
 def stream_view(store: Any, *, limit: int = 40) -> list[dict[str, Any]]:
@@ -1846,5 +2058,6 @@ __all__ = [
     "ENABLED_ENV", "HEALTH_KEYS", "JOB", "KINDS", "LEDGER_EVENT", "LEDGER_SOURCE",
     "READERS", "SOURCE", "STATE", "Event", "Said", "Subconscious", "Thought",
     "classify_ledger", "classify_turn", "exchange", "filed_by_noise", "health",
-    "named_present", "register_jobs", "scene_key", "stream_view", "validate", "want_id",
+    "named_present", "never_seen", "phantom", "register_jobs", "scene_key", "seen_before",
+    "stream_view", "unnamed", "validate", "want_id", "without_phantoms",
 ]

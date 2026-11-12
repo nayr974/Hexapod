@@ -190,6 +190,10 @@ async def test_an_unchanged_key_starts_nothing(store):
     await fac.run()
     await fac._task
     assert len(gw.calls) == 1
+    #: BRIEF 468 (1): the same sight again this visit is `seen` before the
+    #: key is asked; with the visit's descriptions cleared the key decides.
+    cursor = dict(read_state(store, sc().CURSOR_STATE) or {})
+    write_state(store, sc().CURSOR_STATE, {**cursor, sc().VISIT_KEY: []}, writer="test")
     sev(store)  # the same thing again, under a new row id, in the same room
     await fac.run()
     if fac._task is not None:
@@ -497,7 +501,8 @@ def test_the_knob_off_makes_no_call_and_changes_no_other_behaviour(store):
                                "today": {}, "waiting": 0, "bad_json": 0,
                                #: BRIEF 467 (2)
                                "truncated": 0, "paused": 0, "attention": [],
-                               "bar": {}}
+                               #: BRIEF 468 (4)
+                               "bar": {}, "seen": 0, "below_bar": 0}
     assert set(mod.health(off)) == mod.HEALTH_KEYS
     assert gw.calls == []
     #: The inner life reads no subconscious row and arms nothing new.

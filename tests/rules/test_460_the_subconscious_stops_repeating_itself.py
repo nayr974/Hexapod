@@ -138,7 +138,8 @@ async def test_a_second_connect_on_one_want_is_filed_met_until_the_wants_row_cha
     #: The want's row changes (resolved): a connect on it passes the guard.
     curiosity.resolve(store, key, "a radio", now=now)
     gw.replies = [_connect("the box he named a radio hums when he sets it down", q1)]
-    await one_pass(fac, store, "Ryan sets the black box on the desk")
+    #: BRIEF 468 (1): worded apart from the first two, which this visit has seen.
+    await one_pass(fac, store, "Ryan puts the radio beside the keyboard")
     assert [(r["kind"], r["filed"]) for r in rows(store)][-1] == ("connect", None)
 
 
@@ -157,7 +158,8 @@ async def test_a_connect_on_a_want_passes_again_once_the_first_was_raised(
                           meets=want)]
     await one_pass(fac, store, "Ryan picks up the coffee mug")
     assert len(openings(store)) == 1
-    await one_pass(fac, store, "Ryan sips from the coffee mug")
+    #: BRIEF 468 (1): worded apart from the first, which this visit has seen.
+    await one_pass(fac, store, "he drinks, the green cup at his lips")
     assert [r["filed"] for r in rows(store)] == [None, "met"]
     assert len(openings(store)) == 1
     #: The gate acted on the first connect's item: raised.
