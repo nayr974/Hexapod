@@ -891,8 +891,9 @@ def test_the_SEVENTH_agenda_writer_is_wired_and_its_knob_SUBTRACTS():
     assert source.startswith(ROOT), (source, ROOT)
     text = open(source, encoding="utf-8").read()
     #: BRIEF 369: `topics` replaced `loom` and `reverie` in the tuple; BRIEF
-    #: 449 put `pursuit` after goals.
-    assert "topics,\n                                    expectation, goals, pursuit)" in text
+    #: 449 put `pursuit` after goals, and 456 `correspond` after it.
+    assert ("topics,\n                                    expectation, goals, pursuit, "
+            "correspond)") in text
     assert "if not self.config.goals:" in text
     assert "w is not goals" in text
     #: And the signature the collector calls it with.
