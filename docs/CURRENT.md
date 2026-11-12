@@ -1485,6 +1485,13 @@ recall._facts_in_force (recall.py:676), people.adopt_tool_facts/decay/archive an
 FINDING: before this the tool returned facts past valid_until. gx10-2 reports 452 and 453 built, 449
 building, before the rulings of this hour landed; told to re-read each brief before landing it.
 Next: 448, 454, 452, 453, 449, 450, 451, then 418 again.
+OPENINGS PASS (2026-11-12 05:17Z, $S/init/openings.md): 131 shipped one of four opening detectors; ambient and pause
+are unbuilt, nothing refuses them; no "gone quiet" edge exists (a timer is forbidden, personality.md:40-42;
+an edge on his state is allowed) -> brief 455 after 452. Absent: READ for ~2 h (bypasses the gate), then
+sleep; an IDEA lives 6 h; no morning surfacing; ORDER 70 correspond is an empty slot -> brief 456 after 451.
+The read doc has a second-pass section. ASKED gx10-2 (read-only): live BRAIN_MIND_INNER_LIFE and
+BRAIN_SOCIAL_SPEECH (code defaults OFF; READ needs the inner life wired).
+Next: 448, 454, 452, 455, 453, 449, 450, 451, 456, then 418 again.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1901,7 +1908,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 448 (a long absence makes an object new again; LANDING) -> 454 (the prompt lets the robot bring up a want) -> 452 (the room gets a wordless answer) -> 453 (the gate's two dead parts) -> 449 (a question the robot holds is pursued) -> 450 (the robot has interests) -> 451 (goals from his life) -> 418 again (the R2T2 screen on a day of real clips, once the ring holds them) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 448 (a long absence makes an object new again; LANDING) -> 454 (the prompt lets the robot bring up a want) -> 452 (the room gets a wordless answer) -> 455 (two more openings and the quiet edge) -> 453 (the gate's two dead parts) -> 449 (a question the robot holds is pursued) -> 450 (the robot has interests) -> 451 (goals from his life) -> 456 (the night leaves a note) -> 418 again (the R2T2 screen on a day of real clips, once the ring holds them) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1931,16 +1938,22 @@ RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In 
 3. 452, after 454 (built; decision 170; social + body; env knob at the publish): the room gets a wordless answer:
    activity_change and arrival openings answered with a glance/curious in bid.rung_for, a sub-band scene
    arming gets a glance outside the 8/day cap, BRAIN_MOOD_ON_CHANGE on at the publish.
-4. 453, after 452 (built; decision 170; small, social): the gate's two dead parts: the mute damper never fires
+4. 455, after 452 (decision 170; social): two more openings and the quiet edge: ambient_gate and
+   pause_after_speech emitted as WORDLESS occasions (overheard speech waits for the full stack), quiet_settled
+   (the focus band's edge into silent while he is present) as a full occasion so the idle want can be spent.
+5. 453, after 455 (built; decision 170; small, social): the gate's two dead parts: the mute damper never fires
    (moment.py:3217 passes no muted); the Gate has no rng (app.py:3233), refusals carry their reason.
-5. 449, after 453 (building; decision 170; mind + inner life): a question the robot holds is pursued: OPPORTUNITY
+6. 449, after 453 (building; decision 170; mind + inner life): a question the robot holds is pursued: OPPORTUNITY
    matching trigger.classes against the scene, look/search/ask routes run through curiosity.resolve with
    via and source, nightly resolutions labelled, asked route as an agenda item of value 9, promotion reachable.
-6. 450, after 449 (decision 170; mind): the robot has interests: deterministic mind.interests from four
+7. 450, after 449 (decision 170; mind): the robot has interests: deterministic mind.interests from four
    sources, s13 decay and meta cap, relief READ reads it, one Self-block line; 6.2 prose restored.
-7. 451, after 450 (decision 170; mind): goals from his life: his turns as the first input, interests and
+8. 451, after 450 (decision 170; mind): goals from his life: his turns as the first input, interests and
    topics as mint sources, the "## Working toward" echo broken, a step a day on an active goal.
-8. 418 again, once the ring holds a day of clips (24 at 18:39Z 11-11): the R2T2 screen on a day of real clips from 428's ring (0 files at
+9. 456, after 451 (decision 170; mind + inner life): the night leaves a note: correspond fills ORDER 70, one
+   agenda item of origin night (value 9, shelf to noon of the return day) from the night's resolutions, steps,
+   interests and ideas; an IDEA minted in an absence outlives six hours; one Self line on the first visit.
+10. 418 again, once the ring holds a day of clips (24 at 18:39Z 11-11): the R2T2 screen on a day of real clips from 428's ring (0 files at
    23:42Z 11-10; it runs once the ring holds a day of his turns, read from /health.gateway.clip_ring).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.

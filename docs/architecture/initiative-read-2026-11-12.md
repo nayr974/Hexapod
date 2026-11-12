@@ -90,3 +90,25 @@ done, `mind.interests` never written.
 Not built, by rule: no scheduled behaviour, no measurement arm; the inner voice
 proposes no action (decision on the inner voice, 2026-10-14); speech stays with
 the agenda and the one social decider.
+
+## Second pass (2026-11-12 05:17Z): three checks on the briefs
+
+- **Vocabulary.** 17 of 764 model-written trigger classes equal a detector label;
+  the detector is YOLO-World with 40 classes baked at export, lowercase with `_`
+  (detect_objects.py:105-112); the thought arms carry themes. Ruled into 449
+  (8)-(11): one normaliser both sides, three arms on the `object.enter` edge.
+- **Framing.** AGENTS.md:97/107/161 let the robot raise a want only under a Self
+  hint that has never rendered, gated on `proactivity.reach_out`, which nothing
+  writes (self_block.py:568-573, goals.py:518-526). On his turns the robot is
+  told never to bring up a goal or a question. Brief 454. The body without
+  speech: a glance at a person, a low emotion, a tick; no code aims the head at
+  an object (look.py:465 is the one caller, inside a reply); BRAIN_GAZE_POLICY
+  off; nothing reads a scrobble. Ruled into 452 (6)-(8); the INSTEAD menu
+  mismatch into 453 (4).
+- **Openings and the empty hours.** 131 shipped one of four detectors; ambient
+  and pause are unbuilt residue, no rule refuses them; no "gone quiet" edge
+  exists and a timer is forbidden (personality.md:40-42). Brief 455: ambient and
+  pause as wordless occasions, `quiet_settled` as a full one. Absent, the robot
+  reads for about two hours (READ bypasses the gate, activities.py:1557) then
+  sleeps; an IDEA lives six hours (inner_life.py:478); no morning surfacing;
+  ORDER 70 `correspond` is an empty slot. Brief 456.
