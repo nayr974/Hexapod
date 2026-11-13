@@ -1743,7 +1743,13 @@ digest predates subjects; becoming was not re-run); `goals.pass` 6059537 call ok
 updated 1, the 4 old uncited goals stay; `night.note` 6059539 = "The briefing has 3 stories. Rows 6057179."
 (a row id in a line meant for him: a defect, asked about). OPEN: `goals.pass` ts is the target noon, not the
 run clock; `brain_env_set` refuses commas. The real test is the 11-13 nightly (~08:45Z 11-14).
-Next: 472; then the read of the 11-13 nightly; his ruling on the Pi leftovers; 470's mood-gesture count.
+472 LANDED (2026-11-13 14:32Z; 73c6813a on origin 14:27:47Z, 13291 passed, published 14:28:06Z W0 E0, warm
+20800/20817): `reach_out.spend` is the check, under one lock, in `perform._words` before the words; past the
+cap a `reach_out.refused` row and nothing spoken. Before it NO spender asked the budget; 11-12's fourth was
+the agenda `topic` item (`agenda.raised` 6054354, 07:31:21Z). Also fixed there: the night note spoke its row
+ids ("Rows 6057179."); ids now stay in `rows`. 471's refused goal: `goals.refused` 6059536 counts only
+(uncited 1), its text recorded nowhere; updated: "Audit internal search tool reliability" -> 0.65.
+Next: the read of the 11-13 nightly (~08:45Z 11-14); 470's mood-gesture count; his ruling on the Pi leftovers.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -2160,7 +2166,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 472 (the reach-out budget is checked by every spender) -> then briefs from his reports. THE PLANNING
+party once 347 is done. Order: the read of the 11-13 nightly (interests, goals, note) -> then briefs from it and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2182,7 +2188,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
-2. 472 (`docs/tasks/472-reach-out-budget-checked-by-every-spender.md`): the spend refuses past the cap.
+2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
