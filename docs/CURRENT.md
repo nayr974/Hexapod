@@ -1698,6 +1698,10 @@ READ (gx10-2, 05:14-05:30Z): Follow alone, 82-106 move starts a minute, 73 of 21
 inside 1.5 s: face-box jitter passed straight through, and body spill past 40 degrees; an empty room flips
 explore<->orient every ~3 s; /health's reaching verdict is false. -> brief 469. ASKED HIM: Explore slower,
 only when alone, or off.
+HIS WORD (2026-11-13 05:34Z): "it's not the look around, the head doesn't pivot, it looks at it's taret and wobbles on a exact 3hz frequency"
+-> not Explore; a loop (the camera rides the head; each move shifts the box). 469 ruled: MOVE, THEN LOOK
+(no new Follow target from a frame taken before the head settled; half the error per step); first the
+frequency from pose rows and the commit of today that changed the Follow path.
 Next: 469, then 462 B after the nightly (~08:45Z).
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
