@@ -1712,6 +1712,10 @@ confused 0.12); gx10-2 set BRAIN_MOOD_ON_CHANGE=0 and REACHYD_MOODPUSH=0 and res
 180: "it's the curious mood then. What *persistant* emotions exist? The emotions were to decay"
 -> 470 tightened: no oscillation in a held mood at all; the push STAYS OFF until he says he wants a held
 stance. OPEN: his 3 Hz is not in curious' spec; watch his next word.
+HIS WORD (2026-11-13 07:02Z), decision 181: "I'm okay with the mood, but it was unexpected new behavior. I think it's too repetitive. Maybe it triggers every so often, instead of a persistant movement. It looks drunk."
+-> 470: still stance, a decaying gesture on a mood CHANGE, 467's low emotion at a pause; the push back on
+after the body fix. GOOD (his paste, 06:59Z): the robot asked about a bin he had dug out from under the
+shelf and said it had been watching him dig for it: a noticed thought reaching speech.
 Next: 470's body fix, then 462 B after the nightly (~08:45Z).
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;

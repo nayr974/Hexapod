@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 181. The mood shows now and then, not as a held movement (his own session, 2026-11-13 07:02Z)
+
+**What.** Asked whether he wants a held mood at all. **His words:** "I'm okay with the mood, but it was unexpected new behavior. I think it's too repetitive. Maybe it triggers every so often, instead of a persistant movement. It looks drunk." He also pasted an exchange he called good behaviour out of the subconscious: Ryan 06:59:22: "Why are you interested in the pin?" / reachy 06:59:25: "[EMOTION:curious] Because you pulled it out from under the shelf. I've been watching you dig for it for a few minutes." **Effect.** 470's last ruling: a held mood is a still stance with no motion; the mood moves the body only as a decaying gesture when it changes and as 467's low emotion at a pause through the gate; the push goes back on after the body fix. New live behaviour is told to him BEFORE it goes on, not after he sees it.
+
 ### 180. Emotions were to decay (his own session, 2026-11-13 06:58Z)
 
 **What.** The head's persistent motion was the held `curious` mood (intensity 0.344): the body's MoodVoice runs the whole emotion spec, its sway included, for as long as the brain refreshes the mood, and `BRAIN_MOOD_ON_CHANGE=1` (on with 452, 2026-11-12) refreshed it for good. **His words:** "it's the curious mood then. What *persistant* emotions exist? The emotions were to decay" **Effect.** The mood push is off (both knobs, 470 step 0). 470 is tightened: a held mood carries no oscillation at all. The push stays off after the fix until he says whether he wants a held still stance; put to him.
