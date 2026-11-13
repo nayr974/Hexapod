@@ -4,8 +4,9 @@
 Self line shows " — a good moment to share/ask if it fits", and that suffix had
 never rendered: it was gated on a `proactivity.reach_out` budget nothing wrote
 (`self_block._goal`, `goals.render_goal_line`). The budget gets its writer
-(`mind.reach_out`, cap 3 per robot-day, spent by a spoken raise), the suffix
-renders under five conditions, and the prompt's two contradictions go.
+(`mind.reach_out`, counted by a spoken raise; brief 477: no cap, the fifth
+condition is the gate's decayed pressure of what it said), the suffix renders
+under five conditions, and the prompt's two contradictions go.
 
 No date literal: every instant is today's local afternoon (or small hours) off
 the clock, and each budget row's day is `reach_out.robot_day` of the instant
@@ -71,7 +72,7 @@ def _rows(store, now: float, *, budget=None, **override) -> dict:
         "mind.route": {},
         "room_now": {"ts": iso(now - 5.0), "identity_states": {"Ryan": "present"}},
         reach_out.STATE: budget if budget is not None else
-        {"day": reach_out.robot_day(now), "used": 0, "cap": reach_out.CAP},
+        {"day": reach_out.robot_day(now), "used": 0},
     }
     rows.update(override)
     return rows
@@ -110,17 +111,20 @@ def _knocked(store, which: str) -> tuple[dict, float]:
     if which == "quiet":
         small_hours = _local(2)
         return _rows(store, small_hours), small_hours
-    if which == "budget":
-        return _rows(store, now, budget={"day": reach_out.robot_day(now),
-                                         "used": reach_out.CAP, "cap": reach_out.CAP}), now
+    if which == "pressed":
+        #: BRIEF 477: lines just said, weighing past `HINT_PRESSURE`; the
+        #: count is irrelevant (0 here).
+        lines = [{"at": now - 30.0 - k, "ref": f"r{k}", "caller": "becoming"}
+                 for k in range(3)]
+        return _rows(store, now, budget={"day": reach_out.robot_day(now), "used": 0,
+                                         "lines": lines}), now
     if which == "corrupt_budget":
-        return _rows(store, now, budget={"day": reach_out.robot_day(now), "used": "x",
-                                         "cap": reach_out.CAP}), now
+        return _rows(store, now, budget={"day": reach_out.robot_day(now), "used": "x"}), now
     raise AssertionError(which)
 
 
 @pytest.mark.parametrize("which", ["present", "stale_room", "bright", "told_silent",
-                                   "quiet", "budget", "corrupt_budget"])
+                                   "quiet", "pressed", "corrupt_budget"])
 def test_THE_SUFFIX_IS_ABSENT_WHEN_ANY_ONE_FAILS(store, which):
     _goal(store, at=AFTERNOON)
     rows, now = _knocked(store, which)
@@ -219,6 +223,11 @@ def _stored(store):
     return None if not row else row.get("json")
 
 
+def _counted(store):
+    held = _stored(store)
+    return None if held is None else {k: held.get(k) for k in ("day", "used")}
+
+
 def _hint(store, now: float) -> bool:
     return reach_out.hint(_rows(store, now, budget=_stored(store) or None), now=now,
                           room_fresh_s=360.0, tz=DEFAULT_TZ)
@@ -230,8 +239,8 @@ def test_A_SPOKEN_RAISE_INCREMENTS_USED_and_the_fourth_has_no_hint(store):
     assert _hint(store, AFTERNOON), "no raise yet: the hint shows"
 
     _agenda_raise(store, "what he is turning into", at=AFTERNOON)
-    assert _stored(store) == {"day": reach_out.robot_day(AFTERNOON), "used": 1,
-                              "cap": reach_out.CAP}
+    assert _counted(store) == {"day": reach_out.robot_day(AFTERNOON), "used": 1}
+    assert "cap" not in _stored(store)
     assert _hint(store, AFTERNOON + 1.0)
 
     _goal_raise(store, goal, at=AFTERNOON + 60.0)
@@ -240,7 +249,8 @@ def test_A_SPOKEN_RAISE_INCREMENTS_USED_and_the_fourth_has_no_hint(store):
 
     _agenda_raise(store, "the window thread", at=AFTERNOON + 120.0)
     assert _stored(store)["used"] == 3
-    #: the cap is spent: no licence for a fourth raise today
+    #: BRIEF 477: three lines just said weigh past `HINT_PRESSURE`: no licence
+    #: for a fourth now (the pressure, not the count; it comes back by decay)
     assert not _hint(store, AFTERNOON + 121.0)
     assert HINT not in _goal_line(_rows(store, AFTERNOON + 121.0, budget=_stored(store)),
                                   AFTERNOON + 121.0)
@@ -260,8 +270,8 @@ def test_A_TAKE_UP_OF_A_WORDLESS_BID_SPENDS_NOTHING(store):
     assert _stored(store) is None
 
 
-def test_THE_NEXT_ROBOT_DAY_RESETS_IT(store):
-    for k in range(reach_out.CAP):
+def test_THE_NEXT_ROBOT_DAY_RESETS_THE_COUNT_and_the_hint_is_back_by_decay(store):
+    for k in range(3):
         _agenda_raise(store, f"item {k}", at=AFTERNOON + k)
     assert not _hint(store, AFTERNOON + 10.0)
     #: 03:59 the next morning is still this robot-day; 04:00 is the next one
@@ -269,10 +279,9 @@ def test_THE_NEXT_ROBOT_DAY_RESETS_IT(store):
     assert reach_out.robot_day(_local(4, 0, days=1)) != reach_out.robot_day(AFTERNOON)
 
     tomorrow = _local(14, days=1)
-    assert _hint(store, tomorrow), "yesterday's spent budget is today's fresh one"
+    assert _hint(store, tomorrow), "yesterday's lines have decayed by today"
     _agenda_raise(store, "a new day's item", at=tomorrow)
-    assert _stored(store) == {"day": reach_out.robot_day(tomorrow), "used": 1,
-                              "cap": reach_out.CAP}
+    assert _counted(store) == {"day": reach_out.robot_day(tomorrow), "used": 1}
 
 
 # ------------------------------------------------------------ (6) /health
@@ -287,8 +296,8 @@ def test_HEALTH_MIND_GOALS_CARRIES_THE_BUDGET_AND_THE_HINT(store):
     block = mind.health()["goals"]
     assert set(block) == set(bk.HEALTH_MIND_GOALS_KEYS) == {"enabled", "reach_out"}
     out = block["reach_out"]
-    assert out["budget"] == {"day": reach_out.robot_day(AFTERNOON), "used": 1,
-                             "cap": reach_out.CAP}
+    assert out["budget"] == {"day": reach_out.robot_day(AFTERNOON), "used": 1}
+    assert out["pressure"] > 0.0, out
     assert set(out["conditions"]) == set(reach_out.CONDITIONS)
     assert out["hint"] is False and out["conditions"]["present"] is False
     assert bk.HEALTH_MIND in bk.HEALTH_WRITES and "reach_out" not in bk.HEALTH_WRITES

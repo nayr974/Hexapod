@@ -880,9 +880,10 @@ def raised(store: StoreLike, ident: str, *, now: float | None = None,
     `progress`: a goal mentioned every day and never worked on still goes
     stale, which is the point.
 
-    BRIEF 454 -> 472: `proactivity.reach_out`'s half is spent BEFORE the
-    words, by `perform._words` (`reach_out.spend`, which refuses at the cap),
-    so this function, called after a goal was spoken, spends nothing.
+    BRIEF 454 -> 472 -> 477: `proactivity.reach_out`'s half is counted BEFORE
+    the words, by `perform._words` (`reach_out.spend`, which refuses nothing;
+    the gate prices the line), so this function, called after a goal was
+    spoken, counts nothing.
 
     BRIEF 441: with the words that were SAID, the raise appends a `heard` entry
     `{at, note: "raised with him: <what was said>", turn}`, `turn` the spoken

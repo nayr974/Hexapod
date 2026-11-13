@@ -3,9 +3,10 @@
 On robot-day 2026-11-12 `proactivity.reach_out` read `used` 4 of `cap` 3
 (`bench/462/b_reach_out.out`): every raise in words spent the budget AFTER it
 was spoken (`perform._mark_raised`, `goals.raised`) and nothing asked it
-first, so the cap only hid the Self hint. Now the spend is the check, taken in
-`perform._words` before the words run: at `used == cap` it refuses, writes a
-`reach_out.refused` ledger row naming the caller, and the line is not spoken.
+first. 472 made the spend a check taken in `perform._words` before the words
+run, refusing at the cap; BRIEF 477 (decision 187) removed the refusal: the
+spend still happens there, before the words, for every spending caller, and
+counts the line; whether it is spoken is the gate's (`said`), never a count.
 
 Also in this landing: the night note's text (what the robot means to say)
 names the things and never a row id; the rows are cited on the state row.
@@ -28,8 +29,11 @@ from mind.common import DEFAULT_TZ
 
 from mind import agenda, attention, correspond, goals, pursuit, reach_out
 
+#: The refusal 472 added and 477 removed: no row and no reason carries it now.
 REFUSAL = "reach_out_spent"
 EVENT_REFUSED = "reach_out.refused"
+#: More lines than 472's cap ever allowed.
+MANY = 5
 
 
 def _local(hour: int, minute: int = 0, *, days: int = 0) -> float:
@@ -66,7 +70,7 @@ def spoken(monkeypatch):
 
 def _seed_used(store, used: int, *, at: float) -> None:
     store.set("state", reach_out.STATE, {"json": {
-        "day": reach_out.robot_day(at), "used": used, "cap": reach_out.CAP}},
+        "day": reach_out.robot_day(at), "used": used}},
         writer=reach_out.WRITER)
 
 
@@ -88,7 +92,7 @@ def _perform(store, decision: dict, *, at: float) -> dict:
 
 
 def _refusals(store) -> list[dict]:
-    return [r["json"] for r in store.query("ledger", {"source": reach_out.LEDGER_SOURCE})
+    return [r["json"] for r in store.query("ledger", {"source": "social"})
             if (r.get("json") or {}).get("event") == EVENT_REFUSED]
 
 
@@ -99,33 +103,33 @@ SPENDERS = ("becoming", goals.ORIGIN, pursuit.ORIGIN, correspond.ORIGIN,
 
 
 @pytest.mark.parametrize("origin", SPENDERS)
-def test_AT_THE_CAP_EACH_SPENDING_CALLER_IS_REFUSED_AND_SPEAKS_NOTHING(store, spoken, origin):
-    _seed_used(store, reach_out.CAP, at=AFTERNOON)
+def test_PAST_472S_CAP_EACH_SPENDING_CALLER_SPEAKS_AND_COUNTS(store, spoken, origin):
+    """477: what 472 refused at the cap is now spoken and counted."""
+    _seed_used(store, MANY, at=AFTERNOON)
     decision = _decision(store, origin, f"a want of {origin}", at=AFTERNOON)
 
     out = _perform(store, decision, at=AFTERNOON + 1.0)
 
-    assert spoken == [], "the line was asked for past the cap"
-    assert out["performed"] is False and out["reason"] == REFUSAL, out
-    assert _used(store) == reach_out.CAP
-    refused = _refusals(store)
-    assert len(refused) == 1 and refused[0]["caller"] == origin, refused
-    assert refused[0]["used"] == refused[0]["cap"] == reach_out.CAP
-    assert refused[0]["agenda_ref"], refused
+    assert len(spoken) == 1, "the line was not asked for"
+    assert out["performed"] is True and out["reason"] != REFUSAL, out
+    assert _used(store) == MANY + 1
+    assert _refusals(store) == []
+    line = store.get("state", reach_out.STATE)["json"]["lines"][-1]
+    assert line["caller"] == origin and line["ref"], line
 
 
-def test_UNDER_THE_CAP_A_SPOKEN_RAISE_SPENDS_ONE(store, spoken):
-    _seed_used(store, reach_out.CAP - 1, at=AFTERNOON)
+def test_A_SPOKEN_RAISE_COUNTS_ONE(store, spoken):
+    _seed_used(store, 2, at=AFTERNOON)
     out = _perform(store, _decision(store, "becoming", "the window", at=AFTERNOON),
                    at=AFTERNOON + 1.0)
     assert out["performed"] is True and len(spoken) == 1, out
-    assert _used(store) == reach_out.CAP
+    assert _used(store) == 3
     assert _refusals(store) == []
 
 
-def test_TWO_RAISES_IN_FLIGHT_AT_ONCE_ONE_BELOW_THE_CAP_SPEAK_ONCE(store, spoken):
-    """Both pass a check before either writes: the 11-12 shape, through perform."""
-    _seed_used(store, reach_out.CAP - 1, at=AFTERNOON)
+def test_TWO_RAISES_IN_FLIGHT_AT_ONCE_BOTH_SPEAK_AND_BOTH_COUNT(store, spoken):
+    """477: no refusal by count; the lock keeps both counted (no lost update)."""
+    _seed_used(store, 2, at=AFTERNOON)
     first = _decision(store, "becoming", "the first", at=AFTERNOON)
     second = _decision(store, pursuit.ORIGIN, "the second", at=AFTERNOON)
 
@@ -135,13 +139,13 @@ def test_TWO_RAISES_IN_FLIGHT_AT_ONCE_ONE_BELOW_THE_CAP_SPEAK_ONCE(store, spoken
             perform.perform(second, store=store, speech_enabled=True, now=AFTERNOON + 1.0))
 
     outs = asyncio.run(both())
-    assert sorted(o["performed"] for o in outs) == [False, True], outs
-    assert len(spoken) == 1
-    assert _used(store) == reach_out.CAP
+    assert [o["performed"] for o in outs] == [True, True], outs
+    assert len(spoken) == 2
+    assert _used(store) == 4
 
 
 class _Contended:
-    """The real store, whose budget read waits for a second reader (bounded)."""
+    """The real store, whose row read waits for a second reader (bounded)."""
 
     def __init__(self, inner: Store) -> None:
         self.inner = inner
@@ -162,8 +166,8 @@ class _Contended:
         return self.inner.append(table, value, writer=writer)
 
 
-def test_TWO_SPENDS_IN_THE_SAME_MOMENT_AT_CAP_LESS_ONE_LEAVE_USED_AT_CAP(store):
-    _seed_used(store, reach_out.CAP - 1, at=AFTERNOON)
+def test_TWO_SPENDS_IN_THE_SAME_MOMENT_ARE_BOTH_COUNTED_UNDER_THE_LOCK(store):
+    _seed_used(store, 2, at=AFTERNOON)
     contended = _Contended(store)
     got: list = []
 
@@ -176,28 +180,31 @@ def test_TWO_SPENDS_IN_THE_SAME_MOMENT_AT_CAP_LESS_ONE_LEAVE_USED_AT_CAP(store):
     for t in threads:
         t.join(5.0)
     assert len(got) == 2
-    assert sorted(bool((g or {}).get("spent")) for g in got) == [False, True], got
-    assert _used(store) == reach_out.CAP
-    assert len(_refusals(store)) == 1
+    assert [bool((g or {}).get("spent")) for g in got] == [True, True], got
+    assert _used(store) == 4
+    assert len(store.get("state", reach_out.STATE)["json"]["lines"]) == 2
+    assert _refusals(store) == []
 
 
 def test_A_RAISE_THAT_SAYS_NOTHING_GIVES_ITS_SPEND_BACK(store, monkeypatch):
-    """Regression guard for the moved spend (pre-fix spent nothing here too)."""
+    """Regression guard for the moved spend; 477: its line leaves no pressure."""
     async def silent(engine, store, **kw):
         return {"admitted": True, "reason": "stay_silent", "text": "", "run_id": "r"}
 
     monkeypatch.setattr(l4, "words", silent)
-    _seed_used(store, reach_out.CAP - 1, at=AFTERNOON)
+    _seed_used(store, 2, at=AFTERNOON)
     out = _perform(store, _decision(store, "becoming", "unsaid", at=AFTERNOON),
                    at=AFTERNOON + 1.0)
     assert out["performed"] is False
-    assert _used(store) == reach_out.CAP - 1
+    assert _used(store) == 2
+    held = store.get("state", reach_out.STATE)["json"]
+    assert held.get("lines", []) == []
+    assert reach_out.pressure(held, now=AFTERNOON + 2.0) == 0.0
 
 
-def test_THE_REFUSAL_ROW_IS_ON_THE_AGENDAS_OWN_SOURCE():
-    assert reach_out.LEDGER_SOURCE == agenda.LEDGER_SOURCE
-    assert reach_out.EVENT_REFUSED == EVENT_REFUSED
-    assert perform.REFUSAL_REACH_OUT == REFUSAL and REFUSAL in perform.REFUSALS
+def test_NO_REFUSAL_BY_COUNT_IS_LEFT():
+    assert not hasattr(reach_out, "EVENT_REFUSED")
+    assert not hasattr(perform, "REFUSAL_REACH_OUT") and REFUSAL not in perform.REFUSALS
 
 
 # ------------------------------------------- the night note names no row id

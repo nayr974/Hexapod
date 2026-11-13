@@ -2072,7 +2072,7 @@ class MindLoop:
         return interests.health(self.store)
 
     def _reach_out_health(self) -> dict[str, Any] | None:
-        """BRIEF 454: `{budget, hint, conditions}`, None when it cannot be read."""
+        """BRIEF 454 -> 477: `{budget, pressure, hint, conditions}`, None when unreadable."""
         from mind import reach_out
 
         from ..room_sight import ROOM_FRESH_S
@@ -2081,7 +2081,7 @@ class MindLoop:
             return reach_out.health(self.store, now=self.now(), room_fresh_s=ROOM_FRESH_S,
                                     tz=self.config.tz)
         except Exception:  # noqa: BLE001 - a health read never costs /health
-            log.warning("mind: the reach-out budget could not be read", exc_info=True)
+            log.warning("mind: the reach-out row could not be read", exc_info=True)
             return None
 
     def _spoke_instead_health(self) -> dict[str, int]:

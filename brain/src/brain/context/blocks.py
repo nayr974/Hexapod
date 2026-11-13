@@ -1134,7 +1134,7 @@ SELF_LINES: tuple[tuple[str, str], ...] = (
 #: (`mind.people` is a 20 KB card file and `room_now` is the Room view's), for
 #: the `Seen:` line. `LiveBlockSource.self_block` and `views._self_rows` add
 #: them to the read set.
-#: BRIEF 454: `proactivity.reach_out`, the budget the goal line's hint reads
+#: BRIEF 454 -> 477: `proactivity.reach_out`, the row the goal line's hint reads
 #: (`self_block._goal`); the hint's other rows are already in the read set.
 #: BRIEF 450: `mind.interests`, whose precomputed `line` is the Self block's
 #: `Interests:` line (`self_block._interests`).

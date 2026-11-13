@@ -296,9 +296,14 @@ def take_up_run(store: Any, run_id: str, *, session_id: str,
     #: never spoken (a want-less glance whose window his turn fell inside) is
     #: NOT a take-up: the branch below only clears its line and spends its day.
     if row.get("rung") in SPOKEN_RUNGS and row.get("agenda_id"):
-        from mind import agenda
+        from mind import agenda, reach_out
+
+        from .perform import _agenda_ref
 
         agenda.take_up(store, str(row["agenda_id"]), at=turn_at)
+        #: BRIEF 477: and the line's pressure in the gate falls faster from
+        #: here: a welcomed line costs little, an ignored one more.
+        reach_out.answered(store, ref=_agenda_ref(str(row["agenda_id"])), at=turn_at)
     if row.get("rung") not in SPOKEN_RUNGS and row.get("agenda_id"):
         from .perform import _mark_raised
 

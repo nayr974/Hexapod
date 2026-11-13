@@ -1,4 +1,4 @@
-"""Brief 454: the reach-out budget, and the Self hint it gates.
+"""Brief 454 -> 477: the reach-out row (a count and a pressure), and the Self hint.
 
 `prompts/AGENTS.md` lets the robot bring up a goal or a question of its own
 ONLY when its Self line shows " — a good moment to share/ask if it fits", and
@@ -8,17 +8,21 @@ that suffix had never been rendered: `brain/context/self_block.py` and
 a want was unsatisfiable by construction. This module is the budget's writer
 and the hint's one predicate.
 
-THE BUDGET is the state row `proactivity.reach_out`, `{day, used, cap}`:
-`cap` raises per robot-day (`CAP` 3), `used` incremented by every raise in
-words (`brain/social/perform._words`, BEFORE the words run: `spend` refuses at
-the cap and the line is not spoken; a run that says nothing `release`s it;
-brief 472) -- and reset by the robot-day (04:00 to 04:00 local,
-`daynotes.NOTE_DAY_START_HOUR`, the nightly's service day). An ABSENT row is
-a day with nothing spent; a row this module cannot read as `{day, used, cap}`
-FAILS CLOSED (`mind-inner-voice.md` s6: "fail CLOSED on a missing/corrupt
-budget (anti-nag)") -- absent cannot fail closed here, because the row's only
-writer is a raise, and a hint that needs a raise before it can show is the
-fault this brief exists for.
+THE ROW is the state row `proactivity.reach_out`, `{day, used, lines}`.
+BRIEF 477 (decision 187, decision 83): NOTHING IS LIMITED BY COUNT. `used` is the robot-
+day's count of unprompted lines (04:00 to 04:00 local,
+`daynotes.NOTE_DAY_START_HOUR`), a FACT for the Self block and /health and
+never a refusal. `lines` is what the gate prices: each spoken raise
+(`perform._words` -> `spend`, BEFORE the words run; a run that says nothing
+`release`s it) appends `{at, ref, caller}`, and `pressure` sums them into the
+term `brain.social.moment.Gate.decide` adds to a spoken rung's bar. Each
+line's part decays continuously (`SAID_HL_S`) and falls faster once he takes
+it up (`answered`, from `last_bid.take_up_run`; `SAID_ANSWERED_HL_S`), so a
+welcomed line costs little and an ignored one more; nothing resets at a day
+boundary. A line whose part is under `SAID_PRUNE` is dropped on the next
+write. An ABSENT row is nothing said; a row this module cannot read FAILS
+CLOSED for the hint (`mind-inner-voice.md` s6, anti-nag) and reads as no
+pressure for the gate (a reading never costs a decision).
 
 THE HINT holds when and only when all five hold (`conditions`): a known
 person is present (a fresh `room_now.identity_states` names one `present`),
@@ -26,7 +30,8 @@ the mood is bright (`valence` above `valence_baseline` on one `mind.mood`
 row, the same reading `goals.agenda_items` gates on), no told-silent damper
 is live (`mind.route.told_silent_at`, decayed by `gate`'s own numbers, above
 `gate.TOLD_SILENT_FLOOR`), it is not the quiet hours (`common.quiet_hours`,
-rule 106), and `used < cap` today.
+rule 106), and what it has said lately weighs under `HINT_PRESSURE` (477:
+the gate's own term, decayed; never a count).
 """
 
 from __future__ import annotations
@@ -42,10 +47,8 @@ from .common import (
     DEFAULT_TZ,
     ROOM_STATE_KEY,
     StoreLike,
-    append_ledger,
     epoch,
     half_life_scale,
-    iso,
     local_dt,
     quiet_hours,
     read_room,
@@ -60,8 +63,22 @@ log = logging.getLogger("mind.reach_out")
 #: `spend`), and the Self block's read set names this same string.
 STATE = "proactivity.reach_out"
 WRITER = "mind.reach_out"
-#: Raises of the robot's own per robot-day (brief 454 (1)).
-CAP = 3
+#: BRIEF 477: THE PRESSURE OF WHAT IT HAS SAID UNPROMPTED, in the gate's units
+#: (`brain.social.moment.RUNG_COST`: a remark costs 8, an opening 14). WORKING
+#: VALUES: one fresh line adds `W_SAID` to the next spoken rung's bar; an
+#: ignored line's part halves every `SAID_HL_S`, and from the moment he takes
+#: it up every `SAID_ANSWERED_HL_S`. Three ignored lines a minute apart put
+#: about 18 on the bar of a remark (8), so a want under ~26 waits and one
+#: above it speaks; the held want banks its own pressure meanwhile (design
+#: 3.4), so it is a wait and never a refusal.
+W_SAID = 6.0
+SAID_HL_S = 1800.0
+SAID_ANSWERED_HL_S = 300.0
+#: A line whose part is below this is dropped from `lines` on the next write.
+SAID_PRUNE = 0.05
+#: The hint's fifth condition: it shows while the pressure is under this
+#: (two fresh ignored lines' worth). A working value.
+HINT_PRESSURE = 2.0 * W_SAID
 #: §6 line 11's tail, spelled ONCE: `goals.render_goal_line` and the Self
 #: block both append it through `suffixed`.
 SUFFIX = " — a good moment to share/ask if it fits"
@@ -72,7 +89,7 @@ ROOM_KEY = ROOM_STATE_KEY
 #: `perception/people.identity_states`' word for a live known track.
 PRESENT = "present"
 #: The five conditions, in the order `conditions` reports them.
-CONDITIONS = ("present", "bright", "not_told_silent", "not_quiet", "budget")
+CONDITIONS = ("present", "bright", "not_told_silent", "not_quiet", "unpressed")
 
 
 def robot_day(now: float, tz: str = DEFAULT_TZ) -> str:
@@ -81,27 +98,78 @@ def robot_day(now: float, tz: str = DEFAULT_TZ) -> str:
 
 
 def _fresh(now: float, tz: str) -> dict[str, Any]:
-    return {"day": robot_day(now, tz), "used": 0, "cap": CAP}
+    return {"day": robot_day(now, tz), "used": 0}
+
+
+def _is_int(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _is_num(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
 
 
 def budget(row: Any, *, now: float, tz: str = DEFAULT_TZ) -> dict[str, Any] | None:
-    """Today's `{day, used, cap}` from a decoded row, or None when it is corrupt.
+    """Today's `{day, used}` from a decoded row, or None when it is corrupt.
 
-    Absent (None) is a day with nothing spent; a row from an earlier robot-day
-    is today's fresh budget (the reset); a row whose fields are not a day, an
-    int and an int is None, which every reader treats as SPENT.
+    Absent (None) is a day with nothing said; a row from an earlier robot-day
+    is today's count from 0; a row whose `day` is not a string or whose `used`
+    is not an int is None. Any other field a pre-477 row carries is ignored.
     """
     if row is None:
         return _fresh(now, tz)
     if not isinstance(row, Mapping):
         return None
-    day, used, cap = row.get("day"), row.get("used"), row.get("cap")
-    if not isinstance(day, str) or isinstance(used, bool) or not isinstance(used, int) \
-            or isinstance(cap, bool) or not isinstance(cap, int):
+    day, used = row.get("day"), row.get("used")
+    if not isinstance(day, str) or not _is_int(used):
         return None
     if day != robot_day(now, tz):
         return _fresh(now, tz)
-    return {"day": day, "used": used, "cap": cap}
+    return {"day": day, "used": used}
+
+
+def _lines(row: Any) -> list[dict[str, Any]]:
+    """The row's readable `lines`; [] when absent (a pre-477 row) or unreadable."""
+    held = row.get("lines") if isinstance(row, Mapping) else None
+    if not isinstance(held, list):
+        return []
+    return [dict(line) for line in held
+            if isinstance(line, Mapping) and _is_num(line.get("at"))]
+
+
+def line_pressure(line: Mapping[str, Any], *, now: float) -> float:
+    """One line's part of the pressure at `now`. BRIEF 477.
+
+    `W_SAID * 0.5 ** (age / SAID_HL_S)` while it is ignored; from its
+    `answered_at` on, what was left then halves every `SAID_ANSWERED_HL_S`.
+    Continuous in `now`, and the same at the instant of the answer.
+    """
+    at = float(line["at"])
+    if now <= at:
+        return W_SAID
+    answered = line.get("answered_at")
+    if _is_num(answered) and at <= float(answered) < now:
+        left = W_SAID * half_life_scale(SAID_HL_S, float(answered) - at)
+        return left * half_life_scale(SAID_ANSWERED_HL_S, now - float(answered))
+    return W_SAID * half_life_scale(SAID_HL_S, now - at)
+
+
+def pressure(row: Any, *, now: float) -> float:
+    """BRIEF 477: the pressure of what it has said unprompted, at `now`.
+
+    The sum of `line_pressure` over the row's lines; 0.0 for an absent row.
+    This is the term `Gate.decide` adds to a spoken rung's bar.
+    """
+    return sum(line_pressure(line, now=now) for line in _lines(row))
+
+
+def pressure_of(store: StoreLike, *, now: float) -> float:
+    """`pressure` off the store; 0.0 when the row cannot be read. Never raises."""
+    try:
+        return pressure(_read(store), now=now)
+    except Exception:  # noqa: BLE001 - a reading never costs a decision
+        log.warning("reach_out: the pressure could not be read", exc_info=True)
+        return 0.0
 
 
 def _read(store: StoreLike) -> Any:
@@ -111,82 +179,110 @@ def _read(store: StoreLike) -> Any:
 
 
 def load(store: StoreLike, *, now: float, tz: str = DEFAULT_TZ) -> dict[str, Any] | None:
-    """Today's budget off the store; None (spent) when it cannot be read."""
+    """Today's `{day, used}` off the store; None when it cannot be read."""
     try:
         held = _read(store)
-    except Exception:  # noqa: BLE001 - an unreadable budget fails CLOSED
-        log.warning("reach_out: the budget could not be read", exc_info=True)
+    except Exception:  # noqa: BLE001 - an unreadable row reads as corrupt
+        log.warning("reach_out: the row could not be read", exc_info=True)
         return None
     return budget(held, now=now, tz=tz)
 
 
-#: BRIEF 472: the one lock every spend and release of this process takes, so a
-#: read-check-write is one step: two raises in the same moment at `used ==
-#: cap - 1` leave `used == cap` and exactly one of them refused.
+#: The one lock every spend, release and answer of this process takes, so
+#: each read-modify-write of the row is one step and two lines spoken in the
+#: same moment are both counted (brief 472; 477 keeps it for that alone).
 _LOCK = threading.Lock()
-#: BRIEF 472: the refusal's ledger row, on the agenda's own source (`social`,
-#: `agenda.LEDGER_SOURCE`, held equal by test: this module imports no agenda).
-LEDGER_SOURCE = "social"
-EVENT_REFUSED = "reach_out.refused"
-#: What `spend` returns in `refused` when the cap is reached.
-REFUSED_SPENT = "reach_out_spent"
+
+
+def _write(store: StoreLike, counted: Mapping[str, Any], lines: list[dict[str, Any]],
+           *, now: float) -> dict[str, Any]:
+    kept = [line for line in lines if line_pressure(line, now=now) >= SAID_PRUNE]
+    row = {"day": counted["day"], "used": int(counted["used"]), "lines": kept}
+    store.set("state", STATE, {"json": row}, writer=WRITER)
+    return row
 
 
 def spend(store: StoreLike, *, now: float, tz: str = DEFAULT_TZ,
           caller: str = "", ref: str = "") -> dict[str, Any] | None:
-    """One raise of the robot's own ASKS to be spoken: `used += 1`, or refused.
+    """One unprompted line is about to be spoken: count it and add its pressure.
 
-    BRIEF 472: THE SPEND IS THE CHECK. Under `_LOCK` it reads today's budget
-    and, at `used >= cap`, writes nothing to the budget, appends one
-    `reach_out.refused` ledger row naming `caller` (and the item's `ref`), and
-    returns `{"spent": False, "refused": "reach_out_spent", day, used, cap,
-    caller}`; the caller then says nothing. Otherwise it returns `{"spent":
-    True, day, used, cap}` with `used` already counted. The words path
+    BRIEF 477: NEVER A REFUSAL. Under `_LOCK` it reads the row, counts the
+    line into today's `used` and appends `{at, ref, caller}` to `lines`, and
+    returns `{"spent": True, day, used, at, ref}`. The words path
     (`perform._words`) calls it BEFORE the words run and `release`s it when
-    the run says nothing. Never raises: a store fault returns None.
-
-    A corrupt row is replaced by today's budget with this raise spent, so one
-    bad write costs at most the rest of one day's hints.
+    the run says nothing. A corrupt row is replaced by today's count with this
+    line in it. Never raises: a store fault returns None.
     """
     try:
         with _LOCK:
-            row = budget(_read(store), now=now, tz=tz) or _fresh(now, tz)
-            if int(row["used"]) >= int(row["cap"]):
-                refusal = {"spent": False, "refused": REFUSED_SPENT, **row,
-                           "caller": str(caller or "")}
-                append_ledger(store, LEDGER_SOURCE, {
-                    "event": EVENT_REFUSED, "caller": str(caller or ""),
-                    "agenda_ref": str(ref or ""), "day": row["day"],
-                    "used": int(row["used"]), "cap": int(row["cap"]),
-                    "at": round(float(now), 3), "ts": iso(now)}, writer=WRITER)
-                return refusal
-            row["used"] = int(row["used"]) + 1
-            store.set("state", STATE, {"json": dict(row)}, writer=WRITER)
-            return {"spent": True, **row}
-    except Exception:  # noqa: BLE001 - the budget never costs the remark
-        log.warning("reach_out: the raise could not be spent", exc_info=True)
+            held = _read(store)
+            counted = budget(held, now=now, tz=tz) or _fresh(now, tz)
+            counted["used"] = int(counted["used"]) + 1
+            line = {"at": round(float(now), 3), "ref": str(ref or ""),
+                    "caller": str(caller or "")}
+            _write(store, counted, [*_lines(held), line], now=now)
+            return {"spent": True, "day": counted["day"], "used": counted["used"],
+                    "at": line["at"], "ref": line["ref"]}
+    except Exception:  # noqa: BLE001 - the row never costs the remark
+        log.warning("reach_out: the line could not be counted", exc_info=True)
         return None
 
 
 def release(store: StoreLike, spent: Any, *, now: float, tz: str = DEFAULT_TZ) -> bool:
-    """BRIEF 472: give back a `spend` whose line was NOT spoken. Never raises.
+    """Give back a `spend` whose line was NOT spoken. Never raises.
 
-    Only a spend that took (`spent["spent"]`), and only on the robot-day it
-    was taken: a raise asked at 03:59 and silent at 04:01 has nothing to give
-    back on a fresh day. `used` never goes below 0.
+    Its line leaves `lines` (it added no pressure: nothing was said), and
+    `used` goes down by one on the robot-day it was taken, never below 0.
     """
     if not isinstance(spent, Mapping) or spent.get("spent") is not True:
         return False
     try:
         with _LOCK:
-            row = budget(_read(store), now=now, tz=tz)
-            if row is None or row["day"] != spent.get("day") or int(row["used"]) <= 0:
+            held = _read(store)
+            counted = budget(held, now=now, tz=tz)
+            if counted is None:
                 return False
-            row["used"] = int(row["used"]) - 1
-            store.set("state", STATE, {"json": dict(row)}, writer=WRITER)
+            lines = _lines(held)
+            mine = [i for i, line in enumerate(lines)
+                    if line.get("at") == spent.get("at") and line.get("ref") == spent.get("ref")]
+            if mine:
+                del lines[mine[-1]]
+            back = counted["day"] == spent.get("day") and int(counted["used"]) > 0
+            if back:
+                counted["used"] = int(counted["used"]) - 1
+            if not (mine or back):
+                return False
+            _write(store, counted, lines, now=now)
             return True
-    except Exception:  # noqa: BLE001 - the budget never costs the remark
-        log.warning("reach_out: the unspoken raise could not be released", exc_info=True)
+    except Exception:  # noqa: BLE001 - the row never costs the remark
+        log.warning("reach_out: the unspoken line could not be released", exc_info=True)
+        return False
+
+
+def answered(store: StoreLike, *, ref: str, at: float, tz: str = DEFAULT_TZ) -> bool:
+    """BRIEF 477: he took up the line `ref` at `at`: its pressure falls faster.
+
+    Stamps `answered_at` on the newest unanswered line with that `ref` spoken
+    at or before `at` (`last_bid.take_up_run`, the one reading of a take-up).
+    Returns whether a line was stamped. Never raises.
+    """
+    if not ref:
+        return False
+    try:
+        with _LOCK:
+            held = _read(store)
+            lines = _lines(held)
+            mine = [i for i, line in enumerate(lines)
+                    if line.get("ref") == ref and float(line["at"]) <= float(at)
+                    and not _is_num(line.get("answered_at"))]
+            if not mine:
+                return False
+            lines[mine[-1]]["answered_at"] = round(float(at), 3)
+            counted = budget(held, now=at, tz=tz) or _fresh(at, tz)
+            _write(store, counted, lines, now=at)
+            return True
+    except Exception:  # noqa: BLE001 - the stamp never costs the turn
+        log.warning("reach_out: the answer could not be stamped", exc_info=True)
         return False
 
 
@@ -228,13 +324,15 @@ def present(room: Any, *, now: float, fresh_s: float) -> bool:
 def conditions(rows: Mapping[str, Any], *, now: float, room_fresh_s: float,
                tz: str = DEFAULT_TZ) -> dict[str, bool]:
     """The five conditions on rows keyed by state key (`CONDITIONS` order)."""
-    spent = budget(rows.get(STATE), now=now, tz=tz)
+    own = rows.get(STATE)
+    readable = own is None or (isinstance(own, Mapping)
+                               and budget(own, now=now, tz=tz) is not None)
     return {
         "present": present(rows.get(ROOM_KEY), now=now, fresh_s=room_fresh_s),
         "bright": bright(rows.get(MOOD_KEY)),
         "not_told_silent": not told_silent(rows.get(ROUTE_KEY), now=now),
         "not_quiet": not quiet_hours(now, tz=tz),
-        "budget": spent is not None and spent["used"] < spent["cap"],
+        "unpressed": readable and pressure(own, now=now) < HINT_PRESSURE,
     }
 
 
@@ -251,19 +349,20 @@ def suffixed(line: str, live: bool) -> str:
 
 def health(store: StoreLike, *, now: float, room_fresh_s: float,
            tz: str = DEFAULT_TZ) -> dict[str, Any]:
-    """`/health.mind.goals.reach_out`: today's budget and the hint, from the store."""
+    """`/health.mind.goals.reach_out`: today's count, the pressure and the hint."""
     try:
         own = _read(store)
-    except Exception:  # noqa: BLE001 - read as corrupt: the budget fails closed
+    except Exception:  # noqa: BLE001 - read as corrupt: the hint fails closed
         own = "unreadable"
     rows = {STATE: own, MOOD_KEY: read_state(store, MOOD_KEY),
             ROUTE_KEY: read_state(store, ROUTE_KEY), ROOM_KEY: read_room(store)}
     held = conditions(rows, now=now, room_fresh_s=room_fresh_s, tz=tz)
-    return {"budget": budget(own, now=now, tz=tz), "hint": all(held.values()),
-            "conditions": held}
+    return {"budget": budget(own, now=now, tz=tz),
+            "pressure": round(pressure(own, now=now), 4) if own != "unreadable" else None,
+            "hint": all(held.values()), "conditions": held}
 
 
-__all__ = ["CAP", "CONDITIONS", "EVENT_REFUSED", "LEDGER_SOURCE", "REFUSED_SPENT", "STATE",
-           "SUFFIX", "WRITER", "bright", "budget", "conditions",
-           "health", "hint", "load", "present", "release", "robot_day", "spend", "suffixed",
-           "told_silent"]
+__all__ = ["CONDITIONS", "HINT_PRESSURE", "SAID_ANSWERED_HL_S", "SAID_HL_S", "SAID_PRUNE",
+           "STATE", "SUFFIX", "WRITER", "W_SAID", "answered", "bright", "budget",
+           "conditions", "health", "hint", "line_pressure", "load", "present", "pressure",
+           "pressure_of", "release", "robot_day", "spend", "suffixed", "told_silent"]

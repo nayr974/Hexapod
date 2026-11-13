@@ -91,15 +91,10 @@ REFUSAL_RITUAL_UNCLAIMED = "ritual_unclaimed"
 #: is "not now", this is "not true", and the item is marked superseded.
 REFUSAL_RITUAL_CONDITION = "ritual_condition"
 
-#: BRIEF 472: the raise the reach-out budget refused (`reach_out.spend` at
-#: `used >= cap`): the line is not asked for and not spoken.
-REFUSAL_REACH_OUT = "reach_out_spent"
-
 REFUSALS: tuple[str, ...] = ("not_chosen", "speech_off", "no_answerer", "no_rung",
                              REFUSAL_WORTH_HOLD, REFUSAL_WORTH_DROP,
                              REFUSAL_NO_MULLER, REFUSAL_MULL_FAILED,
-                             REFUSAL_RITUAL_UNCLAIMED, REFUSAL_RITUAL_CONDITION,
-                             REFUSAL_REACH_OUT)
+                             REFUSAL_RITUAL_UNCLAIMED, REFUSAL_RITUAL_CONDITION)
 
 
 async def perform(decision: Mapping[str, Any], *, store: Any, engine: Any = None,
@@ -465,18 +460,17 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
     #:
     #: `fired` CLOSES A `once` ROW and only stamps a `recurring` one, so the
     #: lifecycle is the faculty's and this site decides nothing about it.
-    #: **BRIEF 472: THE REACH-OUT BUDGET IS SPENT HERE, BEFORE THE WORDS, AND
-    #: THE SPEND IS THE CHECK.** Every raise of an agenda item in words -- the
-    #: agenda's own items, a goal, 449's pursued curiosity, 456's night note,
-    #: the subconscious's connect -- funnels through this one site, and until
-    #: 472 its spend came AFTER the words (`_mark_raised`, `goals.raised`) and
-    #: asked nothing: the cap only hid the Self hint, so on 11-12 a fourth
-    #: raise was spoken and counted (`used` 4 of `cap` 3). `reach_out.spend`
-    #: refuses at the cap under its lock, writes `reach_out.refused` naming
-    #: the caller (the item's origin), and the raise returns unspoken. Before
-    #: the intention's fire and the ritual's claim, so a refused raise spends
-    #: neither; after the worth decider's hold/drop, which never speak. A run
-    #: that then says nothing gives the spend back (`_release`).
+    #: **BRIEF 472 -> 477: THE LINE IS COUNTED HERE, BEFORE THE WORDS, AND
+    #: NOTHING IS REFUSED BY THE COUNT.** Every raise of an agenda item in
+    #: words -- the agenda's own items, a goal, 449's pursued curiosity, 456's
+    #: night note, the subconscious's connect -- funnels through this one
+    #: site. `reach_out.spend` counts it into the day's `used` (a fact) and
+    #: adds its line to the pressure the gate prices the NEXT spoken rung at
+    #: (`moment.Gate.decide`, `said`): decision 187, decision 83. Whether a
+    #: line is spoken was decided by that gate before this call. Before the
+    #: intention's fire and the ritual's claim; after the worth decider's
+    #: hold/drop, which never speak. A run that then says nothing gives the
+    #: line back (`_release`), so it adds no pressure.
     reach = None
     if str(decision.get("agenda_id") or ""):
         from mind import reach_out
@@ -484,10 +478,6 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
         reach = reach_out.spend(store, now=float(row_at),
                                 caller=str(decision.get("origin") or "agenda"),
                                 ref=_agenda_ref(str(decision.get("agenda_id") or "")))
-        if isinstance(reach, Mapping) and reach.get("spent") is False:
-            return {"performed": False, "reason": REFUSAL_REACH_OUT, "rung": rung,
-                    "gate_reason": str(decision.get("why") or ""),
-                    "budget": {k: reach.get(k) for k in ("day", "used", "cap", "caller")}}
     intention = None
     if str(decision.get("origin") or "") == INTENTION_ORIGIN:
         intention = _fire_intention(store, decision, at=row_at)
@@ -1341,9 +1331,9 @@ def _mark_raised(store: Any, decision: Mapping[str, Any], *, at: float,
                                  now=float(at),
                                  #: BRIEF 369 (5): a topic's raise names its topic.
                                  topic=agenda.topic_of(item))
-        #: BRIEF 454 -> 472: the reach-out budget is NOT spent here any more.
-        #: `_words` spends it before the words run (and refuses at the cap), so
-        #: a raise is counted once whatever its origin, and a take-up
+        #: BRIEF 454 -> 472 -> 477: the reach-out line is NOT counted here.
+        #: `_words` counts it before the words run (and refuses nothing), so a
+        #: raise is counted once whatever its origin, and a take-up
         #: (`arm_check=False`, his turn) never reaches that spend.
         return saved
     except Exception:  # noqa: BLE001 - the guard never costs the remark
@@ -1352,17 +1342,18 @@ def _mark_raised(store: Any, decision: Mapping[str, Any], *, at: float,
 
 
 def _agenda_ref(ident: str) -> str:
-    """The agenda id's ledger ref (`candidates.ref_for`), "" when unhashable."""
+    """The agenda id's ref (`candidates.ref_for`), "" when unhashable: the key a
+    reach-out line is stamped with and answered by (`last_bid.take_up_run`)."""
     try:
         from mind.candidates import ref_for
 
         return str(ref_for(ident) or "")
-    except Exception:  # noqa: BLE001 - a missing ref never costs the refusal row
+    except Exception:  # noqa: BLE001 - a missing ref never costs the line
         return ""
 
 
 def _release(store: Any, reach: Any, *, at: float) -> None:
-    """BRIEF 472: give back a reach-out spend whose line was not spoken."""
+    """BRIEF 472 -> 477: give back a reach-out line that was not spoken."""
     if reach is None:
         return
     from mind import reach_out

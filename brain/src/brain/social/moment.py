@@ -5345,6 +5345,8 @@ class Gate:
         #: reason: one store read per tick however many candidates the drain
         #: produced.
         self._his_turn_cache: tuple[float, float] | None = None
+        #: BRIEF 477: the said pressure, memoised per tick the same way.
+        self._said_cache: tuple[float, float] | None = None
         self.draws = 0
         self.refused: dict[str, int] = {}
 
@@ -5433,6 +5435,16 @@ class Gate:
             run_hold = max(run_hold, _eb.RUN_HOLD_COST)
         empty_term += run_hold
         floor += empty_term
+        #: **BRIEF 477: WHAT IT HAS ALREADY SAID UNPROMPTED RAISES THE BAR.**
+        #: Decision 187 (no limit, only pressure) and 83: `mind.reach_out.pressure`,
+        #: each line spoken up with adding `W_SAID` that decays with time and
+        #: falls faster once he took it up. Added to a SPOKEN rung's floor (a
+        #: line is what it prices), not scaled by the penalty, so a strong want
+        #: still clears it and a weak one is refused as `cost` -- and banks its
+        #: own pressure below, so it waits rather than being refused for good.
+        said = self._said_pressure(now)
+        said_added = said if rung in (rows.RUNG_WORDS, rows.RUNG_OPEN) else 0.0
+        floor += said_added
         #: BRIEF 387: AND NONE IN THE FIRST MINUTE AFTER BOOT. A rule, not a
         #: price: refused as `booting`, ahead of the economics, so it banks no
         #: pressure and epsilon cannot override it. A want pays none.
@@ -5458,6 +5470,11 @@ class Gate:
                                now=now, depth=depth, speaking=speaking, act_p=act_p,
                                floor=floor, benefit=benefit, intrude=intrude,
                                booting=booting)
+        #: BRIEF 477: the said term HELD it when the same bid clears its rung
+        #: without it (the economic refusals only; a rule is not a price).
+        bare = floor - said_added
+        held_by = ("said" if refusal in ("cost", "posterior") and said_added > 0.0
+                   and act_p > bare and benefit > bare * (1.0 - welcome) else "")
         decision = {
             "who": who, "rung": rung, "value": round(value, 4),
             "dampers": round(damper_total, 4), "damper_why": damper_why,
@@ -5486,6 +5503,11 @@ class Gate:
             "reaction_due": reaction_due,
             #: BRIEF 387: whether it fell inside the minute after boot.
             "booting": booting,
+            #: BRIEF 477: the pressure of what it has said unprompted (`said`),
+            #: what it added to this rung's bar (`said_added`, in `floor`), and
+            #: `held_by` "said" when that term is what refused the bid.
+            "said": round(said, 4), "said_added": round(said_added, 4),
+            "held_by": held_by,
         }
         #: EPSILON OVERRIDES THE ECONOMIC REFUSALS AND ONLY THOSE. `posterior` and
         #: `cost` are both "the robot judged it not worth doing", which is exactly
@@ -5613,6 +5635,22 @@ class Gate:
             #: would send a reader to the wrong rule.
             why = "told_silent"
         return total, why
+
+    def _said_pressure(self, now: float) -> float:
+        """BRIEF 477: `mind.reach_out.pressure_of`, aged on the WALL clock.
+
+        The lines are stamped in wall seconds (`perform._words`' `row_at`), so
+        they are aged against `self._wall()` for `_told_silent_damper`'s reason.
+        ONE READ PER TICK, memoised on the monotonic instant the same way.
+        """
+        cached = self._said_cache
+        if cached is not None and cached[0] == now:
+            return cached[1]
+        from mind import reach_out
+
+        value = reach_out.pressure_of(self._store, now=self._wall())
+        self._said_cache = (now, value)
+        return value
 
     def _his_turn_damper(self, now: float) -> float:
         """`W_HIS_TURN`, fading linearly to nothing by `HIS_TURN_FADE_S`. 202.

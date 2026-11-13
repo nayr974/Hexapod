@@ -603,9 +603,11 @@ def _goal(ctx: Ctx) -> str:
       `mind.reach_out` is the budget's writer now, and the suffix renders when
       and only when `reach_out.hint` holds on this turn's rows: a known person
       present on a fresh room row, a bright mood, no live told-silent damper,
-      not the quiet hours, and `used < cap` today. While it holds, the line is
-      rendered even when the sealed prelude carries it (404's one owner yields
-      to the hint: the hint has to sit on a Self line to be read at all).
+      not the quiet hours, and what it said lately weighing under
+      `reach_out.HINT_PRESSURE` (477: the gate's decayed term, never a count).
+      While it holds, the line is rendered even when the sealed prelude
+      carries it (404's one owner yields to the hint: the hint has to sit on
+      a Self line to be read at all).
 
     NO FRESHNESS WINDOW, which is §6's own reading for this line (it gives one
     only to lines 4, 5, 6 and 10). A goal is a standing thing: the row is
