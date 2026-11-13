@@ -118,8 +118,12 @@ def _prompts(tmp_path: pathlib.Path, fixed: int, optional: int) -> pathlib.Path:
     return tmp_path
 
 
-def test_the_assembler_trims_the_prompt_file_s_span_at_the_bootstrap_seal(tmp_path, caplog):
+def test_the_assembler_trims_the_prompt_file_s_span_at_the_bootstrap_seal(tmp_path, caplog,
+                                                                         monkeypatch):
     # "## AGENTS.md" is 2 words; 2 + 1531 + "x" + 60 = 1594, so 6 under 1600
+    # the box's own `<state>/prompts` overrides must not reach this prefix (476:
+    # gx10-1's SOUL.md override failed this test there and nowhere else)
+    monkeypatch.setattr(_bootstrap, "STATE_DIR", str(tmp_path / "state"))
     root = _prompts(tmp_path, 1531, 60)
     a = ContextAssembler(root, count_tokens=_counter, block=1600)
     assert a.elastic is not None and a.elastic.parts == 60
