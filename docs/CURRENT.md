@@ -1756,7 +1756,12 @@ carrying emotion 3; `mood_history` 4, steady. Mood push since the 14:28Z restart
 unchanged 29, deferred 2, asleep 5, faults 0. Held mood now `focused`. Whether the wobble is gone is asked of him.
 DECISION 183 (2026-11-13 17:05Z): the Pi leftovers are closed: the clone's bump and the two rewritten files stay; the
 rrrobot package on the Pi is Ryan's to remove by his own hand. No worker action.
-Next: 473; the read of the 11-13 nightly (~08:45Z 11-14); his word on the wobble.
+473 LANDED (2026-11-13 17:26Z; 7e12e640 on origin 17:21:50Z, 13300 passed, published 17:22:06Z W0 E0): `perform._words`
+calls `Answerer.address` -> `GazeRelay.claim_head(who, "addressing")` before the words: Follow on a live track,
+else Orient at `person_last_bearing` (any age); explore, glances and look-at-thing refused while held; voice
+onset and his own track win; released at speech end, a silent run, or 180 s. Act row: look live|last_seen|none.
+NOT covered: the arrival-wake greeting (its own turn, not `_words`): brief 474 queued.
+Next: 474; the read of the 11-13 nightly (~08:45Z 11-14); his word on the wobble.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -2173,7 +2178,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 473 (speaking up turns to the listener) -> the read of the 11-13 nightly (interests, goals, note) -> then briefs from it and his reports. THE PLANNING
+party once 347 is done. Order: 474 (the arrival greeting turns to the listener too) -> the read of the 11-13 nightly (interests, goals, note) -> then briefs from it and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2196,7 +2201,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 473 (`docs/tasks/473-speaking-up-turns-to-the-listener.md`): NOW, before the nightly read.
+2a. 473 is LANDED (7e12e640). 474 (`docs/tasks/474-arrival-greeting-turns-to-the-listener.md`): NOW.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
