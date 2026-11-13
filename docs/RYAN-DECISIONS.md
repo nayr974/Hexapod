@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 187. Speaking up has no daily limit, only pressure (his own session, 2026-11-13 21:16Z)
+
+**What.** His answer to the planning session's summary line "The speaking-up limit of three a day is now actually enforced" (472). **His words:** "This shouldn't be a limit, we previously decided on no hard limits just pressure gates" **Effect.** 472's enforcement was the planning session's error against decision 83. Brief 477: the cap and its refusal are removed; what the robot has already said unprompted becomes a decaying pressure in the one gate.
+
 ### 186. The large model does the looking outside a conversation (his own session, 2026-11-13 20:26Z)
 
 **What.** His report on the subconscious's camera thoughts and two questions. **His words:** "the VLM doesn't seem accurate enough for the subconcious, I'm not sure I'm asking for it to be turned off but it's hallucinating or getting things incorrect quite a bit. Can we use the large model for image analysis when not in conversation? Is there a way we can cancel / immediately bail on work if a real live turn comes in in that case?" **Effect.** Answered yes to both from the code (a motion clip already goes to Tier A and is dropped on a voice onset; the gateway already aborts ambient Tier A calls for a turn). Brief 476: outside a conversation the subconscious's frame and the minute gist are read by Tier A; a voice onset cancels the look at once; the subconscious is not turned off.
