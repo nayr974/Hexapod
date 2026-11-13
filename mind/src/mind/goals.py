@@ -880,10 +880,9 @@ def raised(store: StoreLike, ident: str, *, now: float | None = None,
     `progress`: a goal mentioned every day and never worked on still goes
     stale, which is the point.
 
-    BRIEF 454: `proactivity.reach_out`'s half IS written now -- one raise
-    spent from today's budget (`reach_out.spend`), which is what hides the
-    Self hint after the third raise of a robot-day. `perform` leaves a goal's
-    raise to this function, so it is counted once.
+    BRIEF 454 -> 472: `proactivity.reach_out`'s half is spent BEFORE the
+    words, by `perform._words` (`reach_out.spend`, which refuses at the cap),
+    so this function, called after a goal was spoken, spends nothing.
 
     BRIEF 441: with the words that were SAID, the raise appends a `heard` entry
     `{at, note: "raised with him: <what was said>", turn}`, `turn` the spoken
@@ -906,7 +905,6 @@ def raised(store: StoreLike, ident: str, *, now: float | None = None,
     if words:
         _append_entry(goal, _entry(float(now), RAISED_PREFIX, words, _valid_turn(turn)))
     save(store, state, now=now)
-    reach_out.spend(store, now=float(now))
     return dict(goal)
 
 

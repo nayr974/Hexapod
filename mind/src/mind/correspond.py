@@ -92,11 +92,9 @@ SUBJECT = "overnight note"
 VISIT_SHELF_S = 6 * 3600.0
 #: The brief's bound on the rendered text.
 SENTENCES_MAX = 3
-#: How many row ids the text itself cites; the state row keeps every one.
-ROWS_CITED_MAX = 8
 #: The raise reads the words through `residents.note_for_key`, which bounds
-#: them at its own `NOTE_CHARS` (320); the render keeps to that, so the row
-#: citation at the end is never the part cut. Held equal by a test.
+#: them at its own `NOTE_CHARS` (320); the render keeps to that. Held equal
+#: by a test.
 NOTE_CHARS = 320
 
 #: Whose leaving and returning the note is measured by. `intentions.MINT_PERSON`,
@@ -383,8 +381,9 @@ def render(gathered: Mapping[str, Any]) -> str:
     """The note, at most `SENTENCES_MAX` sentences, by template. "" when empty.
 
     Sentence one is what the robot did, sentence two what it thought of and
-    what the briefing holds, the last cites the rows. Every number is a count
-    of rows the gather holds.
+    what the briefing holds. No row id is in the text (brief 472): the rows
+    are cited on the state row's `rows`. Every number is a count of rows the
+    gather holds.
     """
     counts = counts_of(gathered)
     rows = rows_of(gathered)
@@ -425,12 +424,11 @@ def render(gathered: Mapping[str, Any]) -> str:
         second = f"{second}, and {told}" if second else told[0].upper() + told[1:]
     if second:
         sentences.append(second + ".")
-    cited = ", ".join(str(i) for i in rows[:ROWS_CITED_MAX])
-    more = len(rows) - ROWS_CITED_MAX
-    cite = f"Rows {cited}" + (f" and {more} more." if more > 0 else ".")
-    #: The citation is never the part cut: the prose before it gives way.
-    told = " ".join(sentences[:SENTENCES_MAX - 1])[:max(0, NOTE_CHARS - len(cite) - 1)]
-    return f"{told} {cite}".strip()
+    #: BRIEF 472: THE TEXT NAMES THE THINGS, NEVER A ROW ID. It is what the
+    #: robot means to SAY (`residents.note_for_key` -> `perform._want_of`), and
+    #: "Rows 6057179." was spoken material; the citation is the state row's
+    #: `rows` field, which `compose` writes beside this text.
+    return " ".join(sentences[:SENTENCES_MAX])[:NOTE_CHARS].strip()
 
 
 # ----------------------------------------------------------------- the item

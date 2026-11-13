@@ -159,8 +159,9 @@ def test_TWO_RESOLUTIONS_AND_ONE_STEP_yield_ONE_night_item_citing_THREE_rows(sto
     assert note["counts"]["resolved"] == 2 and note["counts"]["steps"] == 1
     assert note["since"] == round(left, 3)
     text = note["text"]
-    for row_id in ids:
-        assert str(row_id) in text, text
+    #: BRIEF 472: the rows are cited on the state row (`rows`, above), never in
+    #: the text, which is what the robot says.
+    assert "Rows" not in text and "Row " not in text, text
     assert 1 <= text.count(".") <= correspond.SENTENCES_MAX, text
     #: The raise's words are THIS row's, through the one resolver.
     assert residents.note_for_key(store, item["store_key"]) == text

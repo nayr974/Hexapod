@@ -91,10 +91,15 @@ REFUSAL_RITUAL_UNCLAIMED = "ritual_unclaimed"
 #: is "not now", this is "not true", and the item is marked superseded.
 REFUSAL_RITUAL_CONDITION = "ritual_condition"
 
+#: BRIEF 472: the raise the reach-out budget refused (`reach_out.spend` at
+#: `used >= cap`): the line is not asked for and not spoken.
+REFUSAL_REACH_OUT = "reach_out_spent"
+
 REFUSALS: tuple[str, ...] = ("not_chosen", "speech_off", "no_answerer", "no_rung",
                              REFUSAL_WORTH_HOLD, REFUSAL_WORTH_DROP,
                              REFUSAL_NO_MULLER, REFUSAL_MULL_FAILED,
-                             REFUSAL_RITUAL_UNCLAIMED, REFUSAL_RITUAL_CONDITION)
+                             REFUSAL_RITUAL_UNCLAIMED, REFUSAL_RITUAL_CONDITION,
+                             REFUSAL_REACH_OUT)
 
 
 async def perform(decision: Mapping[str, Any], *, store: Any, engine: Any = None,
@@ -460,6 +465,29 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
     #:
     #: `fired` CLOSES A `once` ROW and only stamps a `recurring` one, so the
     #: lifecycle is the faculty's and this site decides nothing about it.
+    #: **BRIEF 472: THE REACH-OUT BUDGET IS SPENT HERE, BEFORE THE WORDS, AND
+    #: THE SPEND IS THE CHECK.** Every raise of an agenda item in words -- the
+    #: agenda's own items, a goal, 449's pursued curiosity, 456's night note,
+    #: the subconscious's connect -- funnels through this one site, and until
+    #: 472 its spend came AFTER the words (`_mark_raised`, `goals.raised`) and
+    #: asked nothing: the cap only hid the Self hint, so on 11-12 a fourth
+    #: raise was spoken and counted (`used` 4 of `cap` 3). `reach_out.spend`
+    #: refuses at the cap under its lock, writes `reach_out.refused` naming
+    #: the caller (the item's origin), and the raise returns unspoken. Before
+    #: the intention's fire and the ritual's claim, so a refused raise spends
+    #: neither; after the worth decider's hold/drop, which never speak. A run
+    #: that then says nothing gives the spend back (`_release`).
+    reach = None
+    if str(decision.get("agenda_id") or ""):
+        from mind import reach_out
+
+        reach = reach_out.spend(store, now=float(row_at),
+                                caller=str(decision.get("origin") or "agenda"),
+                                ref=_agenda_ref(str(decision.get("agenda_id") or "")))
+        if isinstance(reach, Mapping) and reach.get("spent") is False:
+            return {"performed": False, "reason": REFUSAL_REACH_OUT, "rung": rung,
+                    "gate_reason": str(decision.get("why") or ""),
+                    "budget": {k: reach.get(k) for k in ("day", "used", "cap", "caller")}}
     intention = None
     if str(decision.get("origin") or "") == INTENTION_ORIGIN:
         intention = _fire_intention(store, decision, at=row_at)
@@ -517,16 +545,19 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
 
                     mind_agenda.supersede_condition(store, detail["agenda_id"],
                                                     now=float(row_at), detail=detail)
+                _release(store, reach, at=row_at)
                 return {"performed": False, "reason": REFUSAL_RITUAL_CONDITION,
                         "rung": rung, "gate_reason": str(decision.get("why") or ""),
                         "condition": detail}
         if not ritual_id:
             #: An item that names no ritual this faculty has cannot be claimed
             #: for some OTHER beat -- that substitution is the 11-07 fault.
+            _release(store, reach, at=row_at)
             return {"performed": False, "reason": REFUSAL_RITUAL_UNCLAIMED,
                     "rung": rung, "gate_reason": str(decision.get("why") or "")}
         ritual = _claim_ritual(store, present=present, at=row_at, ritual_id=ritual_id)
         if ritual is None:
+            _release(store, reach, at=row_at)
             return {"performed": False, "reason": REFUSAL_RITUAL_UNCLAIMED,
                     "rung": rung, "gate_reason": str(decision.get("why") or "")}
         ritual_cause = str(ritual.get("cause") or "")
@@ -544,6 +575,7 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
     #: `reconcile` is deliberately left to be the only thing that ever reverts
     #: one: it has the 360 s evidence this site does not.
     spoken = ""
+    delivered = False
     try:
         #: **THE ANSWERER IS FORWARDED**, and the first version passed None, which the
         #: brief's own third sequence caught: with no answerer a lower-rung reply reads as
@@ -588,6 +620,7 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
         #: `delivered: true` because a turn was submitted would be the
         #: queued-count-versus-spoken fault in a new place.
         spoke = said.get("admitted") is True and said.get("reason") == ""
+        delivered = spoke
         #: TASK 316: THE SENTENCE, from the one branch of `l4.words` that
         #: reports one. It is read under `spoke` rather than unconditionally
         #: because that is the same predicate the words branch is, and a text
@@ -704,6 +737,9 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
         return {"performed": spoke, "reason": said.get("reason") or "", "rung": rung,
                 "act": row, "words": said}
     finally:
+        #: BRIEF 472: a raise that was not spoken spent nothing.
+        if not delivered:
+            _release(store, reach, at=row_at)
         if ritual is not None:
             #: `was_silent` IS "no line to quote", which is the same reading
             #: `honor` itself takes: a non-empty `spoken` is the honoured day,
@@ -1227,19 +1263,33 @@ def _mark_raised(store: Any, decision: Mapping[str, Any], *, at: float,
                                  now=float(at),
                                  #: BRIEF 369 (5): a topic's raise names its topic.
                                  topic=agenda.topic_of(item))
-        #: BRIEF 454: A SPOKEN RAISE SPENDS THE REACH-OUT BUDGET, whose Self
-        #: hint is the one licence `prompts/AGENTS.md` gives to bring up a want.
-        #: Not on a take-up (`arm_check=False`: his turn, not the robot's
-        #: raise), and not for a goal: `goals.raised` spends that one, so a
-        #: goal's raise through both sites is counted once.
-        if saved and arm_check and str(decision.get("origin") or "") != GOAL_ORIGIN:
-            from mind import reach_out
-
-            reach_out.spend(store, now=float(at))
+        #: BRIEF 454 -> 472: the reach-out budget is NOT spent here any more.
+        #: `_words` spends it before the words run (and refuses at the cap), so
+        #: a raise is counted once whatever its origin, and a take-up
+        #: (`arm_check=False`, his turn) never reaches that spend.
         return saved
     except Exception:  # noqa: BLE001 - the guard never costs the remark
         log.warning("perform: the raised item could not be marked", exc_info=True)
         return False
+
+
+def _agenda_ref(ident: str) -> str:
+    """The agenda id's ledger ref (`candidates.ref_for`), "" when unhashable."""
+    try:
+        from mind.candidates import ref_for
+
+        return str(ref_for(ident) or "")
+    except Exception:  # noqa: BLE001 - a missing ref never costs the refusal row
+        return ""
+
+
+def _release(store: Any, reach: Any, *, at: float) -> None:
+    """BRIEF 472: give back a reach-out spend whose line was not spoken."""
+    if reach is None:
+        return
+    from mind import reach_out
+
+    reach_out.release(store, reach, now=float(at))
 
 
 def _iso(epoch: float) -> str:

@@ -14,6 +14,7 @@ the test seeds it at.
 
 from __future__ import annotations
 
+import asyncio
 import datetime as _dt
 import pathlib
 import time
@@ -162,6 +163,26 @@ def test_EVERY_ROW_THE_HINT_READS_IS_IN_THE_READ_SET():
 # ------------------------------------------- (1) the budget and its writers
 
 
+async def _speaks(engine, store, **kw):
+    """`l4.words` for a run that SPEAKS (brief 472: the spend is in `_words`)."""
+    return {"admitted": True, "reason": "", "text": "Have you heard it click?",
+            "run_id": "run-454"}
+
+
+def _spoken_raise(store, decision: dict, *, at: float) -> dict:
+    """BRIEF 472: a raise IN WORDS goes through `perform`, whose words path
+    spends the budget before the words run (the post-speech sites spend none)."""
+    from brain.social import l4, rows
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(l4, "words", _speaks)
+        out = asyncio.run(perform.perform({**decision, "act": True,
+                                           "rung": rows.RUNG_WORDS},
+                                          store=store, speech_enabled=True, now=at))
+    assert out["performed"] is True, out
+    return out
+
+
 def _agenda_raise(store, subject: str, *, at: float, origin: str = "becoming",
                   arm_check: bool = True) -> dict:
     item = agenda.Item(subject=subject, origin=origin, target=None, why=origin)
@@ -170,13 +191,17 @@ def _agenda_raise(store, subject: str, *, at: float, origin: str = "becoming",
     assert agenda.save(store, state)
     decision = {"agenda_id": item.ident(), "origin": origin, "subject": subject,
                 "why": origin}
-    assert perform._mark_raised(store, decision, at=at, session_id=SESSION,
-                                arm_check=arm_check)
+    if arm_check:
+        _spoken_raise(store, decision, at=at)
+    else:
+        #: TASK 355's take-up: his turn, marked off the conversation, no spend.
+        assert perform._mark_raised(store, decision, at=at, session_id=SESSION,
+                                    arm_check=False)
     return decision
 
 
 def _goal_raise(store, goal: dict, *, at: float) -> None:
-    """A goal raised IN WORDS through perform's two spoken-raise sites."""
+    """A goal raised IN WORDS through perform's words path."""
     item = agenda.Item(subject=str(goal["id"]), origin=goals.ORIGIN, target=None,
                        best_moment=goals.BEST_MOMENT, why="goal",
                        topic_key=cooling.topic_key(str(goal["title"])))
@@ -185,9 +210,8 @@ def _goal_raise(store, goal: dict, *, at: float) -> None:
     assert agenda.save(store, state)
     decision = {"agenda_id": item.ident(), "origin": goals.ORIGIN,
                 "subject": str(goal["id"]), "why": "goal"}
-    assert perform._mark_raised(store, decision, at=at, session_id=SESSION)
-    assert perform._stamp_goal_raise(store, decision, at=at, said="Have you heard it click?",
-                                     run_id="run-454") is not None
+    _spoken_raise(store, decision, at=at)
+    assert goals.find(goals.load(store), str(goal["id"]))["last_raised_at"]
 
 
 def _stored(store):
@@ -222,9 +246,12 @@ def test_A_SPOKEN_RAISE_INCREMENTS_USED_and_the_fourth_has_no_hint(store):
                                   AFTERNOON + 121.0)
 
 
-def test_GOALS_RAISED_SPENDS_ONE(store):
+def test_A_GOALS_RAISE_SPENDS_ONE_and_goals_raised_itself_spends_none(store):
     goal = _goal(store, at=AFTERNOON)
+    #: BRIEF 472: `goals.raised` runs AFTER the words; the spend was before.
     assert goals.raised(store, str(goal["id"]), now=AFTERNOON, said="Heard it?") is not None
+    assert _stored(store) is None
+    _goal_raise(store, goal, at=AFTERNOON + 1.0)
     assert _stored(store)["used"] == 1
 
 

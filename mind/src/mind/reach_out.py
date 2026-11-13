@@ -9,10 +9,10 @@ a want was unsatisfiable by construction. This module is the budget's writer
 and the hint's one predicate.
 
 THE BUDGET is the state row `proactivity.reach_out`, `{day, used, cap}`:
-`cap` raises per robot-day (`CAP` 3), `used` incremented by a spoken agenda
-raise (`brain/social/perform._mark_raised`) and by a spoken goal raise
-(`goals.raised`) -- each raise counted once, `perform` leaves a goal's raise
-to `goals.raised` -- and reset by the robot-day (04:00 to 04:00 local,
+`cap` raises per robot-day (`CAP` 3), `used` incremented by every raise in
+words (`brain/social/perform._words`, BEFORE the words run: `spend` refuses at
+the cap and the line is not spoken; a run that says nothing `release`s it;
+brief 472) -- and reset by the robot-day (04:00 to 04:00 local,
 `daynotes.NOTE_DAY_START_HOUR`, the nightly's service day). An ABSENT row is
 a day with nothing spent; a row this module cannot read as `{day, used, cap}`
 FAILS CLOSED (`mind-inner-voice.md` s6: "fail CLOSED on a missing/corrupt
@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import datetime as _dt
 import logging
+import threading
 from collections.abc import Mapping
 from typing import Any
 
@@ -41,8 +42,10 @@ from .common import (
     DEFAULT_TZ,
     ROOM_STATE_KEY,
     StoreLike,
+    append_ledger,
     epoch,
     half_life_scale,
+    iso,
     local_dt,
     quiet_hours,
     read_room,
@@ -117,20 +120,74 @@ def load(store: StoreLike, *, now: float, tz: str = DEFAULT_TZ) -> dict[str, Any
     return budget(held, now=now, tz=tz)
 
 
-def spend(store: StoreLike, *, now: float, tz: str = DEFAULT_TZ) -> dict[str, Any] | None:
-    """One raise of the robot's own was SPOKEN: `used += 1`. Never raises.
+#: BRIEF 472: the one lock every spend and release of this process takes, so a
+#: read-check-write is one step: two raises in the same moment at `used ==
+#: cap - 1` leave `used == cap` and exactly one of them refused.
+_LOCK = threading.Lock()
+#: BRIEF 472: the refusal's ledger row, on the agenda's own source (`social`,
+#: `agenda.LEDGER_SOURCE`, held equal by test: this module imports no agenda).
+LEDGER_SOURCE = "social"
+EVENT_REFUSED = "reach_out.refused"
+#: What `spend` returns in `refused` when the cap is reached.
+REFUSED_SPENT = "reach_out_spent"
+
+
+def spend(store: StoreLike, *, now: float, tz: str = DEFAULT_TZ,
+          caller: str = "", ref: str = "") -> dict[str, Any] | None:
+    """One raise of the robot's own ASKS to be spoken: `used += 1`, or refused.
+
+    BRIEF 472: THE SPEND IS THE CHECK. Under `_LOCK` it reads today's budget
+    and, at `used >= cap`, writes nothing to the budget, appends one
+    `reach_out.refused` ledger row naming `caller` (and the item's `ref`), and
+    returns `{"spent": False, "refused": "reach_out_spent", day, used, cap,
+    caller}`; the caller then says nothing. Otherwise it returns `{"spent":
+    True, day, used, cap}` with `used` already counted. The words path
+    (`perform._words`) calls it BEFORE the words run and `release`s it when
+    the run says nothing. Never raises: a store fault returns None.
 
     A corrupt row is replaced by today's budget with this raise spent, so one
     bad write costs at most the rest of one day's hints.
     """
     try:
-        row = budget(_read(store), now=now, tz=tz) or _fresh(now, tz)
-        row["used"] = int(row["used"]) + 1
-        store.set("state", STATE, {"json": dict(row)}, writer=WRITER)
-        return row
+        with _LOCK:
+            row = budget(_read(store), now=now, tz=tz) or _fresh(now, tz)
+            if int(row["used"]) >= int(row["cap"]):
+                refusal = {"spent": False, "refused": REFUSED_SPENT, **row,
+                           "caller": str(caller or "")}
+                append_ledger(store, LEDGER_SOURCE, {
+                    "event": EVENT_REFUSED, "caller": str(caller or ""),
+                    "agenda_ref": str(ref or ""), "day": row["day"],
+                    "used": int(row["used"]), "cap": int(row["cap"]),
+                    "at": round(float(now), 3), "ts": iso(now)}, writer=WRITER)
+                return refusal
+            row["used"] = int(row["used"]) + 1
+            store.set("state", STATE, {"json": dict(row)}, writer=WRITER)
+            return {"spent": True, **row}
     except Exception:  # noqa: BLE001 - the budget never costs the remark
         log.warning("reach_out: the raise could not be spent", exc_info=True)
         return None
+
+
+def release(store: StoreLike, spent: Any, *, now: float, tz: str = DEFAULT_TZ) -> bool:
+    """BRIEF 472: give back a `spend` whose line was NOT spoken. Never raises.
+
+    Only a spend that took (`spent["spent"]`), and only on the robot-day it
+    was taken: a raise asked at 03:59 and silent at 04:01 has nothing to give
+    back on a fresh day. `used` never goes below 0.
+    """
+    if not isinstance(spent, Mapping) or spent.get("spent") is not True:
+        return False
+    try:
+        with _LOCK:
+            row = budget(_read(store), now=now, tz=tz)
+            if row is None or row["day"] != spent.get("day") or int(row["used"]) <= 0:
+                return False
+            row["used"] = int(row["used"]) - 1
+            store.set("state", STATE, {"json": dict(row)}, writer=WRITER)
+            return True
+    except Exception:  # noqa: BLE001 - the budget never costs the remark
+        log.warning("reach_out: the unspoken raise could not be released", exc_info=True)
+        return False
 
 
 def bright(mood: Any) -> bool:
@@ -206,6 +263,7 @@ def health(store: StoreLike, *, now: float, room_fresh_s: float,
             "conditions": held}
 
 
-__all__ = ["CAP", "CONDITIONS", "STATE", "SUFFIX", "WRITER", "bright", "budget", "conditions",
-           "health", "hint", "load", "present", "robot_day", "spend", "suffixed",
+__all__ = ["CAP", "CONDITIONS", "EVENT_REFUSED", "LEDGER_SOURCE", "REFUSED_SPENT", "STATE",
+           "SUFFIX", "WRITER", "bright", "budget", "conditions",
+           "health", "hint", "load", "present", "release", "robot_day", "spend", "suffixed",
            "told_silent"]
