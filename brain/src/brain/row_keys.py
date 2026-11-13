@@ -4884,3 +4884,41 @@ BRIEFING_PER_SOURCE_KEYS: tuple[str, ...] = (
 #: two-modules-agree test is what notices if one half ever drifts.
 REFLECTIVE_EXPIRED = "expired"
 REFLECTIVE_EXPIRED_ARMS = "expired_arms"
+
+
+# ----------------------------------------------------------------- brief 476
+# DECLARED IN BOTH MODULES IN ONE COMMIT and held equal by
+# `tests/rules/test_row_keys.py::test_the_two_keys_modules_agree`.
+#
+# BRIEF 476 (decision 186): outside a conversation the large model looks.
+# The subconscious's look (`brain/mind_loop/look.py`) and the minute gist
+# (`perception/gist.py`) take ONE switch: the scene's conversation state idle
+# (`social.scene.in_conversation`), no onset busy, and the warm guard not
+# tripped. Perception cannot import the brain, so the scene row's key and the
+# active states are spelled here; `test_476_...::test_the_switch_keys_are_
+# the_scenes_own` pins them to `brain.social.rows`.
+#: `state.social.scene`, the scene writer's row (`rows.SCENE_STATE`).
+SCENE_STATE_KEY = "social.scene"
+#: `rows.CONVERSATION_ACTIVE_STATES`, as a tuple: every state but `idle`.
+CONVERSATION_ACTIVE: tuple[str, ...] = ("speaking", "to_robot", "to_room")
+#: The look's row keys: which eye a pass had, which tier a look went to,
+#: why it was cancelled (None when it was not), and how many ms it ran.
+LOOK_EYE = "eye"
+LOOK_TIER = "tier"
+LOOK_CANCELLED = "cancelled"
+LOOK_MS = "ms"
+#: `eye`: the large model's account (a), the small model's own image (b), no
+#: frame (none).
+EYE_A = "a"
+EYE_B = "b"
+EYE_NONE = "none"
+#: `cancelled`: his voice onset.
+CANCELLED_ONSET = "onset"
+#: The subconscious's one row per Tier A look (`ledger`, source `appraiser`).
+LOOK_EVENT = "subconscious.look"
+#: The warm guard's row: `tripped` (None, or `{at, before, after}`) sends every
+#: look back to Tier B until the brain restarts; `kept` counts the warms that
+#: came back whole after a look.
+LOOK_GUARD_STATE = "mind.subconscious.look_guard"
+LOOK_GUARD_TRIPPED = "tripped"
+LOOK_GUARD_KEPT = "kept"

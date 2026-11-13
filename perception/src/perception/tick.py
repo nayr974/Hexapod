@@ -2227,6 +2227,7 @@ def build_stages(
     from .gaze import GazeStage, open_sink
     from .gist import ONSET_ENV as GIST_ONSET_ENV
     from .gist import GistStage, TierBClient
+    from .gist import tier_a_client as gist_tier_a_client
     from .objects import ObjectsStage
     from .people import PersonsStage
     from .persons_store import LedgerStore
@@ -2423,10 +2424,13 @@ def build_stages(
             # and are switched independently, so one env name for two
             # consumers is how a box ends up with a stage nobody meant to
             # disable.
+            # BRIEF 476 (2): and Tier A outside a conversation, SEV's engine,
+            # when a Tier A address is set (`gist.tier_for` is the switch).
             gist = GistStage(faces, client=client, persons=persons, clock=clock,
                              store=sink, wall=wall,
                              swallowed=swallowed,
-                             onset_enabled=_env_on(GIST_ONSET_ENV, True))
+                             onset_enabled=_env_on(GIST_ONSET_ENV, True),
+                             client_a=gist_tier_a_client())
             gist_record = {"attached": True, **gist.describe()}
         else:
             gist_record = {"attached": False,

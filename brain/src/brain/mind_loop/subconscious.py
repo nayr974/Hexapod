@@ -100,7 +100,9 @@ from ..context.blocks import (
     SUBCONSCIOUS_SURFACE_KEY,
 )
 from ..gateway import AmbientAborted, AmbientHeld, BadJson, JsonRequest
+from ..row_keys import EYE_A, EYE_B, EYE_NONE, LOOK_EVENT, LOOK_EYE, LOOK_TIER
 from . import brief as brief_mod
+from . import look as look_mod
 
 log = logging.getLogger("brain.mind_loop.subconscious")
 
@@ -361,6 +363,15 @@ def _who_of(body: Mapping[str, Any]) -> str:
     if key.startswith("id:") and key[3:]:
         return key[3:]
     return "someone unfamiliar"
+
+
+def is_gist_on_a(row: Mapping[str, Any]) -> bool:
+    """BRIEF 476 (4): perception's `gist_call` row for a gist that went to
+    Tier A. PURE."""
+    if str(row.get("source") or "") != "perception":
+        return False
+    body = _payload(row)
+    return bool(body) and body.get("event") == "gist_call" and body.get(LOOK_TIER) == "a"
 
 
 def classify_ledger(row: Mapping[str, Any], *, now: float) -> Event | None:
@@ -681,6 +692,12 @@ H_FRESH = "## WHAT JUST CHANGED"
 #: fixtures speak exactly these.
 FRESH_LABELS = ("EVENTS", "ROOM", "HERE", "HE SAID", "EXPECTED BUT NOT", "ME")
 FRAME_LINE = "FRAME: attached"
+#: BRIEF 476 (1): the large model's account of the frame, in place of the
+#: image, closing WHAT JUST CHANGED.
+SEEN_LABEL = "SEEN:"
+#: BRIEF 476 (1): why a frame went to the small model instead (no Tier A
+#: look): the switch's reasons, and a pass carrying a cancelled look's events.
+OFF_CARRIED = "carried"
 
 
 def render_wants(wants: Sequence[Mapping[str, str]]) -> str:
@@ -968,6 +985,12 @@ class Subconscious:
         #: its own most salient, so what started the cancelled pass is in the
         #: first WHAT JUST CHANGED after he stops speaking.
         self._carried: list[tuple[str, int]] = []
+        #: BRIEF 476 (3): the events of a pass whose Tier A look his onset
+        #: cancelled. Their next pass does not look on Tier A again: a
+        #: cancelled look is dropped, never re-sent.
+        self._no_look: set[tuple[str, int]] = set()
+        #: BRIEF 476 (4): the warm guard is re-armed once per process.
+        self._rearmed = False
 
     # -- seams -----------------------------------------------------------
 
@@ -1015,6 +1038,66 @@ class Subconscious:
         except Exception:  # noqa: BLE001
             return 0.0
 
+    # -- BRIEF 476: the look and the warm guard --------------------------
+
+    def _warm_last(self) -> Any:
+        door = getattr(self.mind, "warm_last", None)
+        try:
+            return door() if callable(door) else None
+        except Exception:  # noqa: BLE001 - no warm reading is no guard reading
+            return None
+
+    def _rearm(self) -> None:
+        """The latch and any pending check are this process's: cleared once,
+        before the first look is noted or the first warm judged."""
+        if not self._rearmed:
+            self._rearmed = True
+            look_mod.rearm(self.store)
+
+    def _note_look(self) -> None:
+        try:
+            self._rearm()
+            look_mod.note_look(self.store, self._warm_last(), ended_at=time.time())
+        except Exception:  # noqa: BLE001
+            log.warning("subconscious: the look guard could not note a look", exc_info=True)
+
+    def check_warm(self) -> str | None:
+        """BRIEF 476 (4): re-arm once per process, then judge the first warm
+        after a Tier A look (`look.check_warm`). Never raises."""
+        try:
+            self._rearm()
+            return look_mod.check_warm(self.store, self._warm_last())
+        except Exception:  # noqa: BLE001
+            log.warning("subconscious: the warm guard could not be read", exc_info=True)
+            return None
+
+    def why_not_look(self, events: Sequence[Event]) -> str | None:
+        """None when this pass's frame goes to Tier A; else why not."""
+        if any((e.table, e.row_id) in self._no_look for e in events):
+            return OFF_CARRIED
+        try:
+            busy, _seq = self.onset()
+        except Exception:  # noqa: BLE001
+            busy = False
+        return look_mod.why_not_tier_a(self.store, onset_busy=bool(busy))
+
+    async def _look(self, frame: str, now: float) -> look_mod.Look:
+        """One Tier A look, its ledger row, and the warm guard's note."""
+        gateway = getattr(self.mind, "gateway", None)
+        if gateway is None:
+            return look_mod.Look(error="no gateway")
+        warm = self._warm_last()
+        got = await look_mod.look(gateway, frame, onset=self.onset)
+        try:
+            self._rearm()
+            look_mod.note_look(self.store, warm, ended_at=time.time())
+        except Exception:  # noqa: BLE001
+            log.warning("subconscious: the look guard could not note a look", exc_info=True)
+        append_ledger(self.store, LEDGER_SOURCE, {
+            "event": LOOK_EVENT, "origin": SOURCE, "at": now, **got.row(),
+            "warm_before": look_mod.warm_point(warm)}, writer=WRITER)
+        return got
+
     def in_speech(self) -> bool:
         """His onset to the end of the robot's reply playing (decision 174)."""
         try:
@@ -1048,10 +1131,17 @@ class Subconscious:
             log.warning("subconscious: the rows could not be read", exc_info=True)
             return []
         events: list[Event] = []
+        a_looks = 0
         for row in ledger or ():
             got = classify_ledger(row, now=now)
             if got is not None:
                 events.append(got)
+            elif is_gist_on_a(row):
+                a_looks += 1
+        if a_looks:
+            #: BRIEF 476 (4): the gist's Tier A look is guarded by the same
+            #: warm check as this faculty's own.
+            self._note_look()
         session = self._session()
         for row in turns or ():
             if row.get("session_id") != session:
@@ -1300,6 +1390,9 @@ class Subconscious:
     async def run(self) -> dict[str, Any]:
         """The job: read the rows, offer them, start a pass if one may."""
         now = self.now()
+        #: BRIEF 476 (4): the first warm after a Tier A look, against the one
+        #: before it.
+        self.check_warm()
         #: BRIEF 458 (5): the let-pass checks whose window has closed, judged
         #: by the agenda cooling's own watcher over the attention row.
         self.settle_attention(now)
@@ -1383,12 +1476,16 @@ class Subconscious:
         return data_url(jpeg)
 
     def messages(self, state: Mapping[str, Any], events: Sequence[Event], *, fresh: str,
-                 frame: str | None) -> list[dict[str, Any]]:
-        """Four parts, cache order: who it is (system), wants, stream, fresh."""
+                 frame: str | None, seen: str | None = None) -> list[dict[str, Any]]:
+        """Four parts, cache order: who it is (system), wants, stream, fresh.
+        BRIEF 476 (1): `seen` is Tier A's account of the frame, carried as text
+        in place of the image."""
+        tail = (f"\n{FRAME_LINE}" if frame else "") + (
+            f"\n{SEEN_LABEL} {seen}" if seen else "")
         user = "\n\n".join([render_wants(list(state.get("wants") or [])),
                             render_stream(list(state.get("carry") or []),
                                           list(state.get("stream") or [])),
-                            fresh + (f"\n{FRAME_LINE}" if frame else "")]) + USER_SUFFIX
+                            fresh + tail]) + USER_SUFFIX
         content: Any = user
         if frame:
             content = [{"type": "text", "text": user},
@@ -1501,13 +1598,39 @@ class Subconscious:
             return {"ok": False, "why": "unchanged key"}
         started = time.monotonic()
         frame = None
+        seen: str | None = None
+        eye = EYE_NONE
         if any(e.kind in VISUAL_EVENTS for e in events):
             try:
                 frame = await asyncio.wait_for(self._frame_url(), timeout=DEADLINE_S)
             except Exception as exc:  # noqa: BLE001 - no frame is a text pass
                 log.info("subconscious: no frame (%s)", type(exc).__name__)
+        if frame:
+            eye = EYE_B
+            #: BRIEF 476 (1): outside a conversation the frame goes to Tier A
+            #: first, and the pass thinks over its account, not the image.
+            if self.why_not_look(events) is None:
+                got = await self._look(frame, now)
+                if got.cancelled:
+                    #: (3): his onset closed the look. Dropped, never re-sent:
+                    #: the pass waits for the speech to end, as a pass his
+                    #: speech cancelled always has, and its events carry.
+                    keys = [(e.table, e.row_id) for e in events]
+                    self._no_look.update(keys)
+                    self.waiting = list(events) + self.waiting
+                    self.health_state.last_error = ABORTED
+                    self.health_state.counters["aborted"] += 1
+                    self.health_state.counters[PAUSED] += 1
+                    self._carried = [*keys, *(k for k in self._carried if k not in keys)]
+                    self._save(state)
+                    return {"ok": False, "why": ABORTED}
+                if got.ok:
+                    seen, frame, eye = got.text, None, EYE_A
+                #: The pass's own budget starts after the look: nobody waits.
+                started = time.monotonic()
         budget = DEADLINE_S - (time.monotonic() - started)
-        reply, error = await self._call(self.messages(state, events, fresh=fresh, frame=frame),
+        reply, error = await self._call(self.messages(state, events, fresh=fresh, frame=frame,
+                                                      seen=seen),
                                         budget_s=budget)
         if error is not None:
             #: A failed or aborted pass writes no thought; its events return.
@@ -1540,8 +1663,9 @@ class Subconscious:
                                  only_strangers=not named and not names and unknowns > 0)
         thought = self.filed_by_met(state, thought, now=now)
         self.habituate(state, events, thought)
+        self._no_look.difference_update((e.table, e.row_id) for e in events)
         out = self.apply(state, thought, events, now=now, frame=bool(frame),
-                         latency_ms=latency_ms)
+                         latency_ms=latency_ms, eye=eye)
         state["last_key"] = key
         self._save(state)
         self.health_state.last_pass_ts = now
@@ -1564,8 +1688,10 @@ class Subconscious:
     # -- the effects -----------------------------------------------------
 
     def apply(self, state: dict[str, Any], t: Thought, events: Sequence[Event], *,
-              now: float, frame: bool, latency_ms: int | None = None) -> dict[str, Any]:
-        """Brief 457 (5): the stream, one ledger row, and the kind's effect."""
+              now: float, frame: bool, latency_ms: int | None = None,
+              eye: str | None = None) -> dict[str, Any]:
+        """Brief 457 (5): the stream, one ledger row, and the kind's effect.
+        BRIEF 476 (1): `eye` is which eye the pass had (`a`, `b`, `none`)."""
         from . import route_effects
 
         effect: dict[str, Any] = {}
@@ -1599,6 +1725,7 @@ class Subconscious:
             "cites": [e.cite() for e in events],
             "turn_ids": [e.row_id for e in events if e.table == "turns"],
             "frame": bool(frame),
+            LOOK_EYE: eye or (EYE_B if frame else EYE_NONE),
             "latency_ms": latency_ms,
             "effect": effect,
         }

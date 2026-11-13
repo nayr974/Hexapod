@@ -740,6 +740,12 @@ class MindLoop:
         #: 473's one entry (`perform.address_listener`). None, or a None
         #: answerer: the line is said as before, `look: none`.
         answerer: Any = None,
+        #: **BRIEF 476 (4): `() -> dict | None`**, the periodic warm's last
+        #: reading (`PeriodicWarm.last`), late-bound (`app.py` passes a lambda
+        #: over `self.periodic_warm`). The subconscious's warm guard compares
+        #: the warm before a Tier A look with the first one after it. None:
+        #: no guard reading, and the look is not refused for it.
+        warm_last: Any = None,
     ) -> None:
         self.store = store
         self.gateway = gateway
@@ -767,6 +773,7 @@ class MindLoop:
         self.camera_config = camera_config
         self.camera_transport = camera_transport
         self.answerer = answerer
+        self.warm_last = warm_last
         #: 318: built lazily by `activities_task`, so a loop whose knob is off
         #: never constructs it and `/health` says `enabled: false` from the
         #: config rather than from an object that exists and does nothing.

@@ -152,9 +152,17 @@ from .ingest_head import (
     utcnow,
 )
 from .row_keys import (
+    CANCELLED_ONSET,
+    CONVERSATION_ACTIVE,
     GIST_ACTIVITY,
     GIST_INTERRUPTIBLE,
     GIST_PEOPLE_IN_FRAME,
+    LOOK_CANCELLED,
+    LOOK_GUARD_STATE,
+    LOOK_GUARD_TRIPPED,
+    LOOK_MS,
+    LOOK_TIER,
+    SCENE_STATE_KEY,
     SPEAKING_BUSY,
     SPEAKING_DEADLINE_WALL,
     SPEAKING_PID,
@@ -1067,12 +1075,15 @@ class TierBClient:
     """
 
     def __init__(self, url: str = "", key: str = "", model: str = "",
-                 *, timeout_s: float = DEADLINE_S) -> None:
+                 *, timeout_s: float = DEADLINE_S, tier: str = "b") -> None:
         self.url = url or _env("PERCEPTION_GIST_URL", "BRAIN_TIER_B_URL")
         self.key = key or _env("PERCEPTION_GIST_KEY", "BRAIN_TIER_B_KEY")
         self.model = model or _env("PERCEPTION_GIST_MODEL", "BRAIN_TIER_B_MODEL",
                                    default="tier-b")
         self.timeout_s = timeout_s
+        #: BRIEF 476 (2): the same client serves the gist on Tier A
+        #: (`tier_a_client`); the tier names itself on its errors.
+        self.tier = tier
         # -- TASK 75 PART B.1: THE CANCEL SEAM ---------------------------
         #: `conn` was a method local, exactly as `sev.TierAClient`'s was before
         #: task 54 Part B.3, so nothing outside `complete()` could reach the
@@ -1183,7 +1194,7 @@ class TierBClient:
             response = conn.getresponse()
             payload = response.read()
             if response.status != 200:
-                raise RuntimeError(f"tier b returned HTTP {response.status}: "
+                raise RuntimeError(f"tier {self.tier} returned HTTP {response.status}: "
                                    f"{payload[:200].decode('utf-8', 'replace')}")
         except Exception:
             # THE BRANCH THE WHOLE ABORT PATH RESTS ON. An aborted call raises
@@ -1216,8 +1227,51 @@ class TierBClient:
 
     def describe(self) -> dict[str, Any]:
         return {"url": self.url, "model": self.model, "keyed": bool(self.key),
-                "priority": PRIORITY, "max_tokens": GIST_MAX_TOKENS,
+                "tier": self.tier, "priority": PRIORITY, "max_tokens": GIST_MAX_TOKENS,
                 "timeout_s": self.timeout_s}
+
+
+def tier_a_client() -> TierBClient | None:
+    """BRIEF 476 (2): the gist's Tier A client, SEV's engine (`sev.TierAClient`
+    reads the same names), or None when no Tier A address is set."""
+    url = _env("PERCEPTION_GIST_A_URL", "PERCEPTION_SEV_URL", "BRAIN_TIER_A_URL")
+    if not url:
+        return None
+    return TierBClient(
+        url=url, key=_env("PERCEPTION_GIST_A_KEY", "PERCEPTION_SEV_KEY", "BRAIN_TIER_A_KEY"),
+        model=_env("PERCEPTION_GIST_A_MODEL", "PERCEPTION_SEV_MODEL", "BRAIN_TIER_A_MODEL",
+                   default="tier-a"), tier="a")
+
+
+def tier_for(store: Any, *, onset_busy: bool) -> str:
+    """BRIEF 476 (2): THE SWITCH, `brain.mind_loop.look.why_not_tier_a` read
+    from perception's side: Tier A when the scene's conversation state is idle
+    (absent or unreadable as the brain's reader has it: no row is not a
+    conversation), no onset is busy, and the brain's warm guard is not
+    tripped. A READ THAT RAISES IS TIER B, the gist as it was before 476."""
+    if onset_busy:
+        return "b"
+    query = getattr(store, "query", None)
+    if not callable(query):
+        return "a"
+    try:
+        for key in (SCENE_STATE_KEY, LOOK_GUARD_STATE):
+            rows = query("state", where={"key": key}, limit=1) or []
+            payload = (rows[0] or {}).get("json") if rows else None
+            if not isinstance(payload, dict):
+                continue
+            if key == SCENE_STATE_KEY:
+                conversation = payload.get("conversation")
+                if (isinstance(conversation, dict)
+                        and str(conversation.get("state") or "") in CONVERSATION_ACTIVE):
+                    return "b"
+            elif payload.get(LOOK_GUARD_TRIPPED):
+                return "b"
+    except Exception:  # noqa: BLE001 - unknown is the small model, as before
+        log.debug("perception.gist: the tier switch could not read the store",
+                  exc_info=True)
+        return "b"
+    return "a"
 
 
 class GistStage:
@@ -1234,6 +1288,7 @@ class GistStage:
                  onset: Any = None, onset_enabled: bool = True,
                  onset_watch_s: float = ONSET_WATCH_S,
                  swallowed: Callable[[str, BaseException], None] | None = None,
+                 client_a: Any = None,
                  ) -> None:
         #: TASK 113: injected by the tick, a no-op when a test or a bench builds
         #: the stage directly, so the instrument is opt-in at construction
@@ -1242,6 +1297,9 @@ class GistStage:
         self.faces = faces
         self.persons = persons
         self.client = client if client is not None else TierBClient()
+        #: BRIEF 476 (2): outside a conversation the frame goes here (`tier_for`).
+        #: None: no Tier A, every gist on Tier B as before.
+        self.client_a = client_a
         self._clock = clock
         self._wall = wall
         self.every_s = float(every_s)
@@ -1284,7 +1342,7 @@ class GistStage:
         #: first slot is due now, which is what `last_handoff_at is None` meant.
         self._next_slot_at: float | None = None
         self._lock = threading.Lock()
-        self._pending: tuple[Any, str, str | None] | None = None
+        self._pending: tuple[Any, str, str | None, str] | None = None
         self._in_flight = False
         # -- TASK 75 PART B.1: the onset channel and THE THIRD THREAD -------
         #: The SAME channel SEV reads (`speech_onset.OnsetReader`, task 54
@@ -1363,6 +1421,8 @@ class GistStage:
             if busy:
                 self._skip_slot(now, reason, detail)
                 return
+        #: BRIEF 476 (2): the tier, by the subconscious's switch.
+        tier = self._pick_tier()
         with self._lock:
             # `_in_flight` as well as `_pending`: between the worker taking the
             # job and finishing the call, `_pending` is None but a call IS
@@ -1372,11 +1432,20 @@ class GistStage:
                 self.counters.skipped_inflight += 1
                 return
             # A REFERENCE, not a copy. See the module docstring.
-            self._pending = (frame, utcnow(), getattr(last, "etag", None))
+            self._pending = (frame, utcnow(), getattr(last, "etag", None), tier)
         self.last_handoff_at = now
         self._next_slot_at = now + self.every_s
         self.counters.handoffs += 1
         self._event.set()
+
+    def _pick_tier(self) -> str:
+        if self.client_a is None:
+            return "b"
+        try:
+            busy = bool(self._onset_read().busy)
+        except Exception:  # noqa: BLE001 - an unread onset is the small model
+            return "b"
+        return tier_for(self.store, onset_busy=busy)
 
     # ---- the yield and the skipped slot --------------------------------
 
@@ -1531,7 +1600,7 @@ class GistStage:
         return {
             "event": ROW_CALL,
             "ok": result.ok,
-            "tier": result.tier,
+            LOOK_TIER: result.tier,
             "ts": result.ts,
             "started_at": result.started_at,
             "call_ms": round(result.call_ms, 3),
@@ -1583,6 +1652,11 @@ class GistStage:
             "aborted": result.aborted,
             "reason": REASON_ABORTED_VOICE if result.aborted else None,
             "abort": result.abort,
+            # BRIEF 476 (3): the look's own two keys, shared with the
+            # subconscious's look row: why the call was ended (his onset, or
+            # None) and how many whole ms it ran.
+            LOOK_CANCELLED: CANCELLED_ONSET if result.aborted else None,
+            LOOK_MS: int(round(result.call_ms)),
         }
 
     def _abort_block(self, result: GistResult) -> dict[str, Any]:
@@ -1722,7 +1796,7 @@ class GistStage:
             current["aborted"] = True
             current["abort_at"] = self._wall()
             current["onset"] = None if state is None else state.as_row()
-            hit = self.client.abort()
+            hit = current.get("client", self.client).abort()
         if not hit:
             # The call had no socket to shut down -- it had not dialled, or it
             # had already returned. The flight is still marked, because
@@ -1748,10 +1822,13 @@ class GistStage:
                 with self._lock:
                     self._in_flight = False
 
-    def _do(self, job: tuple[Any, str, str | None]) -> None:
-        frame, ts, etag = job
+    def _do(self, job: tuple[Any, ...]) -> None:
+        frame, ts, etag = job[:3]
+        tier = job[3] if len(job) > 3 else "b"
+        client = self.client_a if tier == "a" and self.client_a is not None else self.client
         h, w = (frame.shape[0], frame.shape[1]) if hasattr(frame, "shape") else (0, 0)
-        result = GistResult(ts=ts, text="", ok=False, etag=etag, frame_wh=(w, h))
+        result = GistResult(ts=ts, text="", ok=False, etag=etag, frame_wh=(w, h),
+                            tier="a" if client is self.client_a else "b")
         try:
             t0 = time.perf_counter()
             jpeg = downscale_jpeg(frame)
@@ -1764,9 +1841,9 @@ class GistStage:
             # can abort in is exactly the window the request is on the wire.
             with self._flight_lock:
                 self._flight = {"started_at": result.started_at,
-                                "t1": t1, "aborted": False}
+                                "t1": t1, "aborted": False, "client": client}
             self._watch_wake.set()
-            raw, usage, finish_reason = self.client.complete(describe_messages(jpeg))
+            raw, usage, finish_reason = client.complete(describe_messages(jpeg))
             result.call_ms = (time.perf_counter() - t1) * 1000.0
             # TASK 132 B2, AND IT HAPPENS HERE FOR ONE REASON: `result.text` is
             # what the fold publishes and what the brain puts in front of the
@@ -1902,6 +1979,8 @@ class GistStage:
                      "the tick's decoded frame; priority 1 (ambient), not the "
                      "tool's 0"),
             "client": self.client.describe(),
+            #: BRIEF 476 (2): the Tier A client outside a conversation, or None.
+            "client_a": self.client_a.describe() if self.client_a is not None else None,
             # TASK 132 B2: the confirm's own state, so "why is the Scene line
             # still saying desk" is answered from `describe()` rather than from
             # two gist rows and an inference.

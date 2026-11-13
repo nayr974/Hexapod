@@ -4785,6 +4785,11 @@ class Brain:
                 #: to its listener through 473's entry; late-bound for
                 #: `_arrival_rest_wake`'s reason.
                 answerer=lambda: getattr(self, "social_answerer", None),
+                #: BRIEF 476 (4): the periodic warm's last reading, for the
+                #: subconscious's warm guard around a Tier A look; late-bound
+                #: (the warm loop starts after the mind is built).
+                warm_last=lambda: getattr(getattr(self, "periodic_warm", None),
+                                          "last", None),
             )
             #: TASK 215 step 4: THE SCROBBLER'S SOURCE, AND IT HAD NO WRITER.
             #: `briefing_music.py:129` reads `mind.roon_now_playing` and
