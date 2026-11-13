@@ -1721,7 +1721,14 @@ INCIDENT (2026-11-13 07:51Z; incidents.md): 470's deploy ran `make robot-deploy`
 on, brain restarted 07:49:35Z. LEFT BEHIND, RYAN'S TO RULE: the RRRobot clone's pyproject bump (uncommitted),
 rrrobot 0.2.567 in the Pi's apps_venv, the rewritten PID patch and daemon_launcher.sh (old files gone).
 gx10-2 told to change nothing more there and asked (read-only) for diffs and the body's live state.
-Next: his ruling on the Pi leftovers; 470's DONE; 462 B after the nightly (~08:45Z).
+LANDED (2026-11-13 07:52Z) 470: 8326ce12 on origin (13262 passed, 5 new tests failed first); the Pi runs body 0.8.18
+(hello 07:49:02Z): no oscillating pull in a held mood; mood pushes on; no mood change since the 07:49:35Z
+restart, so the held stance is not yet seen live. INCIDENT READ (07:51Z): hardware_config.yaml differs from
+upstream only in the two antenna PIDs (100,0,20; upstream 200,0,0), which the RRRobot script writes on every
+run, so most likely what was there; daemon_launcher.sh equals the clone's HEAD copy; the rules docs name
+rrrobot-0.2.566 as already on the Pi (now 0.2.567; the .566 wheel is gone from body/env/wheels, likely
+pruned). Live: motors on, 49.4 Hz, 0 errors, camera frames 124 ms old; tracking unobserved (nobody in frame).
+Next: his ruling on the Pi leftovers; 462 B after the nightly (~08:45Z).
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -2159,9 +2166,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-1. 470 (decision 179; body + brain env): a mood is a posture, not a motion: step (0) NOW turns the mood push
-   off and names the held mood; MoodVoice drops every oscillating pull above 0.3 Hz; then the push goes back on.
-2. 462 (part A READ, fde23934 on w462, lands after 464; part B after the first nightly; a measurement; read-only): the first day of the new behaviour, read: part A after his first present
+1. 462 (part A READ, fde23934 on w462, lands after 464; part B after the first nightly; a measurement; read-only): the first day of the new behaviour, read: part A after his first present
    hour with five turns (openings, gate decisions, wordless acts, attention, pursuit, thoughts, unprompted
    lines, naps and wakes), part B after the first nightly (interests, goals, the night note); each landing
    marked FIRED, HELD BY QUIET, NEVER HAD ITS OCCASION or BROKEN.
