@@ -1,0 +1,10 @@
+his turns 94 themes 4 THEME_CARRIED 0.5
+FAIL 0/7=0.00 'The difficulty of breaking repetitive cycles (both conversational and systemic).'
+   wanted ['both', 'break', 'conversational', 'cycl', 'difficulty', 'repetitive', 'systemic'] carried []
+FAIL 1/7=0.14 "The disconnect between the robot's internal narrative (auditing memory) and the "
+   wanted ['audit', 'between', 'disconnect', 'internal', 'memory', 'narrative', 'robot'] carried ['robot']
+FAIL 2/9=0.22 "The robot's struggle to trust its own perception versus its memory retrieval too"
+   wanted ['memory', 'own', 'perception', 'retrieval', 'robot', 'struggle', 'too', 'trust', 'versu'] carried ['robot', 'too']
+FAIL 1/8=0.12 "Work as a persistent, late-night burden for Ryan, contrasting with the robot's '"
+   wanted ['burden', 'contrast', 'late', 'night', 'persistent', 'robot', 'ryan', 'work'] carried ['robot']
+FAILED 4 of 4

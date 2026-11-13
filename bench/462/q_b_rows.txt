@@ -1,0 +1,12 @@
+import sqlite3, os, json
+c = sqlite3.connect("file:"+os.path.expanduser("~/.local/share/hexapod/hexapod.db")+"?mode=ro", uri=True)
+print("now", c.execute("select strftime('%Y-%m-%dT%H:%M:%fZ','now')").fetchone()[0])
+def q(sql,*a): return c.execute(sql,a).fetchall()
+lo = "2026-11-13T06:00:00Z"
+print("== nightly rows"); 
+for r in q("select id,ts,writer,source,substr(json,1,600) from ledger where json_extract(json,'$.event')='nightly' and ts>='2026-11-12' order by ts"): print(r)
+print("== events since 2026-11-13T06:00Z by source/event (count, first id, first ts)")
+for r in q("select source,json_extract(json,'$.event'),count(*),min(id),min(ts),max(ts) from ledger where ts>=? group by 1,2 order by 5",lo): print(r)
+print("== state rows")
+for k in ("mind.interests","mind.goals","mind.correspond"):
+    print(k, q("select key,ts,updated_at,writer,length(json) from state where key like ?", "%"+k+"%"))

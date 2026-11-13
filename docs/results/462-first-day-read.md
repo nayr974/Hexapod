@@ -94,6 +94,26 @@ were never tested with him; the read that tests them is an awake present hour. (
 produce an act (rung_for None + no wordless candidate). (3) Right after the wake the subconscious lost
 all three calls (two cancelled while the robot spoke, one cut at 60 tokens).
 
-## Part B (after the first nightly): pending
-Interests with scores and sources; goals minted with citations and any step; the night note's text and
-whether it was raised at his first visit; themes failing 450's half-the-content-words test.
+## Part B (after the first nightly: target 2026-11-12, run 08:45:00-08:47:50Z, pool 2, all `done`)
+Read 2026-11-13 08:59-09:03Z; `q_b_*.txt` -> `b_*.out`; `/health` in `b_health.json`. 1. INTERESTS: none.
+`state.mind.interests` = `{"interests": [], "themes": {}}`; `interests.pass` 6057187: added, reinforced, seen 0,
+from_topic/curiosity/music/theme 0, active 0 (`b_detail.out`); /health `interests.active` 0. Its window (11-11T19:00Z,
+11-12T19:00Z] (first pass = now-24 h, `now` = target-day noon): `inner_life.resolved` 0, `curiosity.resolve` 0,
+`mind.relief` 0, `topic.work` 4, none at 3 nights (`b_sources.out`). FINDING: the evening's evidence (`inner_life.resolved`
+6048841 at 07:01Z) is after that noon and counts only next night.
+2. GOALS: 0 minted, 0 updated, 0 steps. `goals.pass` 6057213: minted 0, updated 0, refused 0, active 4, all pre-451 (`cites`
+null); `goals.step`/`goals.enrich.step` since 11-12T08:00Z: 0. The call failed: `model_gateway` 6057212, consumer
+`goals.nightly`, `DeadlineExceeded` at 90.02 s, issued 08:46:19.5Z while curiosity.integrate, people.curate and
+episodic.curate ran on Tier A (`b_goalcall.out`), with 24 of his turns citable (/health goals outcome `his_turns`); gap in
+`state.mind.becoming.gaps["goals.nightly"]`. FINDING: `goals.pass` has no `gap` field: a failed night reads as a quiet one.
+3. NIGHT NOTE: text "". `night.note` 6057165 (08:45:00.681Z): things 0, item false; `state.mind.correspond` gathered from
+`person.leave` 6055869 (07:37:06Z) to 08:45:00Z, all seven counts 0. Not raised, and no visit yet: `person.enter` with ts >
+08:47:04.920Z = 0 at 09:03:00Z (last 6053855, 07:30:03Z). FINDING: `correspond` (ORDER 70, no `deps`) started 08:45:00.4Z,
+79 s before `interests` and 170 s before `goals` ended: the night's own `interests.pass` and steps land after it gathers.
+4. THEMES failing 450's half-the-content-words test: 4 of 4. `b_themes_test.py` runs `interests.carried_by` on
+`state.mind.becoming.digest.themes` and his 94 turns of robot-day 11-12: 0/7, 1/7, 2/9, 1/8 (`b_themes_test.out`). They are
+sentences about the robot ("The robot's struggle to trust its own perception ..."); `themes` {} agrees.
+Context, not part B: `state.proactivity.reach_out` reads day 11-12 used 4 of cap 3 (07:31:21Z, `b_reach_out.out`).
+VERDICTS: 450 interests NEVER HAD ITS OCCASION (`interests.pass` 6057187, every source 0; themes 4/4 under 0.5); 451 goals
+from his life BROKEN (`model_gateway` 6057212 `goals.nightly` DeadlineExceeded; `goals.pass` 6057213 minted 0); 456 the
+night's note NEVER HAD ITS OCCASION (`night.note` 6057165 things 0, item false; no visit yet).

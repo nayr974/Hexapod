@@ -1,0 +1,23 @@
+import sqlite3, os, json
+c = sqlite3.connect("file:"+os.path.expanduser("~/.local/share/hexapod/hexapod.db")+"?mode=ro", uri=True)
+print("now", c.execute("select strftime('%Y-%m-%dT%H:%M:%fZ','now')").fetchone()[0])
+def q(sql,*a): return c.execute(sql,a).fetchall()
+lo, hi = "2026-11-11T19:00:00Z", "2026-11-12T19:00:00Z"
+print("== interests window (last pass none -> now-24h, now] = (", lo, ",", hi, "]")
+for src, ev in (("route","inner_life.resolved"),("memory","curiosity.resolve"),("mind","mind.relief")):
+    print(src, ev, "in window:", q("select count(*) from ledger where json_extract(json,'$.event')=? and ts>? and ts<=?",ev,lo,hi)[0][0],
+          "since:", q("select count(*),min(id),min(ts) from ledger where json_extract(json,'$.event')=? and ts>?",ev,hi))
+print("mind.relief any source in window:", q("select source,count(*) from ledger where json_extract(json,'$.event')='mind.relief' and ts>? and ts<=? group by 1",lo,hi))
+print("topic.work in window:", q("select count(*) from ledger where json_extract(json,'$.event')='topic.work' and ts>? and ts<=?",lo,hi))
+print("== goals state last_pass")
+g = json.loads(q("select json from state where key='mind.goals'")[0][0])
+print(json.dumps(g.get("last_pass")))
+print("active goals:")
+for x in g.get("goals", []):
+    if x.get("status") == "active":
+        print(json.dumps({k: x.get(k) for k in ("id","origin","created","last_progressed","cites","from","about","next_step")})[:600])
+print("goals keys:", sorted(g.keys()))
+print("== model_gateway rows 08:47:31.9Z-08:47:50Z (the goals call)")
+for r in q("select id,ts,substr(json,1,700) from ledger where source='model_gateway' and ts>='2026-11-13T08:47:31.9Z' and ts<='2026-11-13T08:47:50Z' order by id"): print(r)
+print("== nightly faculty outcomes: state rows like '%nightly%'")
+for r in q("select key,updated_at,length(json) from state where key like '%nightly%'"): print(r)

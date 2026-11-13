@@ -1,0 +1,12 @@
+import sqlite3, os, json
+c = sqlite3.connect("file:"+os.path.expanduser("~/.local/share/hexapod/hexapod.db")+"?mode=ro", uri=True)
+print("now", c.execute("select strftime('%Y-%m-%dT%H:%M:%fZ','now')").fetchone()[0])
+def q(sql,*a): return c.execute(sql,a).fetchall()
+d = json.loads(q("select json from state where key='mind.becoming'")[0][0])
+print("== STATE mind.becoming gaps", json.dumps(d.get("gaps")))
+print("== model_gateway rows 08:45:00Z-08:48:00Z: id ts method tier priority total_ms finish error consumer")
+for i, ts, j in q("select id,ts,json from ledger where source='model_gateway' and ts>='2026-11-13T08:45:00Z' and ts<'2026-11-13T08:48:00Z' order by id"):
+    x = json.loads(j)
+    x = json.loads(x) if isinstance(x, str) else x
+    print(i, ts, x.get("method"), x.get("tier"), x.get("priority"), x.get("total_ms"), x.get("finish_reason"), x.get("error"), (x.get("tags") or {}).get("consumer"))
+print("== tables"); print([r[0] for r in q("select name from sqlite_master where type='table'")])

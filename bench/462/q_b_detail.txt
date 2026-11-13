@@ -1,0 +1,16 @@
+import sqlite3, os, json
+c = sqlite3.connect("file:"+os.path.expanduser("~/.local/share/hexapod/hexapod.db")+"?mode=ro", uri=True)
+print("now", c.execute("select strftime('%Y-%m-%dT%H:%M:%fZ','now')").fetchone()[0])
+def q(sql,*a): return c.execute(sql,a).fetchall()
+for k in ("mind.interests","mind.correspond","mind.goals"):
+    print("== STATE", k); print(q("select ts,updated_at,writer,json from state where key=?",k))
+for ev in ("interests.pass","goals.pass","goals.refused","goals.step","goals.enrich.step","goals.enrich.created","night.note","daily_digest","digest","mind.made","goals.decay"):
+    print("== ledger", ev, "since 2026-11-12T08:00Z")
+    for r in q("select id,ts,writer,source,json from ledger where json_extract(json,'$.event')=? and ts>='2026-11-12T08:00:00Z' order by ts",ev): print(r)
+print("== person.enter after 08:47:04.920Z (query: source='perception' and event='person.enter' and ts > '2026-11-13T08:47:04.920Z')")
+print(q("select count(*),min(ts),max(ts) from ledger where source='perception' and json_extract(json,'$.event')='person.enter' and ts>'2026-11-13T08:47:04.920Z'"))
+print("== last person.enter / person.leave overall")
+for ev in ("person.enter","person.leave"):
+    print(ev, q("select id,ts,json from ledger where source='perception' and json_extract(json,'$.event')=? order by ts desc limit 2",ev))
+print("== agenda rows naming night/overnight since 2026-11-13T08:00Z")
+for r in q("select id,ts,source,substr(json,1,500) from ledger where ts>='2026-11-13T08:00:00Z' and (json like '%overnight%' or json like '%\"night\"%' or json like '%mind.correspond%')"): print(r)

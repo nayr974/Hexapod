@@ -1,0 +1,13 @@
+import sqlite3, os, json
+c = sqlite3.connect("file:"+os.path.expanduser("~/.local/share/hexapod/hexapod.db")+"?mode=ro", uri=True)
+print("now", c.execute("select strftime('%Y-%m-%dT%H:%M:%fZ','now')").fetchone()[0])
+def q(sql,*a): return c.execute(sql,a).fetchall()
+row = q("select ts,json from state where key='mind.becoming'")[0]
+d = json.loads(row[1])
+print("== STATE mind.becoming ts", row[0], "date", d.get("date"))
+print("THEMES", json.dumps((d.get("digest") or {}).get("themes")))
+# robot-day 2026-11-12 = [04:00 America/Vancouver (PST, -08:00)) = [2026-11-12T12:00Z, 2026-11-13T12:00Z)
+print("== his turns: role='user' AND source IN ('voice','web') AND session_id='reachy' AND ts in [2026-11-12T12:00:00Z, 2026-11-13T12:00:00Z)")
+rows = q("select id,ts,source,text from turns where role='user' and source in ('voice','web') and session_id='reachy' and ts>='2026-11-12T12:00:00Z' and ts<'2026-11-13T12:00:00Z' order by id")
+print("COUNT", len(rows))
+for r in rows: print("TURN", json.dumps(r))

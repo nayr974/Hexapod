@@ -1,0 +1,4 @@
+import sqlite3, os
+c = sqlite3.connect("file:"+os.path.expanduser("~/.local/share/hexapod/hexapod.db")+"?mode=ro", uri=True)
+print(c.execute("select strftime('%Y-%m-%dT%H:%M:%fZ','now')").fetchone())
+print(c.execute("select key,ts,updated_at,writer,json from state where key like '%reach_out%'").fetchall())

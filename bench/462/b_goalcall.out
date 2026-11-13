@@ -1,0 +1,16 @@
+now 2026-11-13T09:02:23.560Z
+== STATE mind.becoming gaps {"curiosity": "no engine in this slice", "interests": "no engine in this slice", "lived": "no engine in this slice", "relationships": "no opinions engine in this slice: the A3 warmth blend and the C1\u2192A3 seam are skipped", "episodic": "no moments store in this slice: `_admit_moments` and the reflective prunes (rules s6, s16) do not run", "concepts": "no moments store in this slice: concepts decay, none are minted (rules s16)", "self_intentions": "no lived-capture engine in this slice (rules s15): nothing to mint from", "goals.nightly": "GatewayFailed: DeadlineExceeded: tier a: deadline of 90.0 s passed (TimeoutError)"}
+== model_gateway rows 08:45:00Z-08:48:00Z: id ts method tier priority total_ms finish error consumer
+6057178 2026-11-13T08:45:47.933Z complete a 2 43918.486 stop None briefing
+6057184 2026-11-13T08:46:08.371Z stream_turn a 1 679.407 length None warm
+6057185 2026-11-13T08:46:18.747Z stream_turn a 2 77131.194 stop None becoming.comprehend
+6057188 2026-11-13T08:46:22.964Z complete_json a 2 3869.153 stop None becoming.mood
+6057191 2026-11-13T08:46:42.190Z complete_json a 2 18632.77 stop None curiosity.integrate
+6057198 2026-11-13T08:47:04.917Z complete_json a 2 21397.39 stop None people.curate
+6057202 2026-11-13T08:47:31.410Z complete_json a 2 23819.124 stop None episodic.curate
+6057206 2026-11-13T08:47:43.353Z stream_turn a 1 2214.848 length None warm
+6057208 2026-11-13T08:47:44.021Z stream_turn a 1 636.805 length None warm
+6057210 2026-11-13T08:47:44.713Z stream_turn a 1 664.083 length None warm
+6057212 2026-11-13T08:47:49.914Z complete_json a 2 90021.453 None DeadlineExceeded goals.nightly
+== tables
+['schema_migrations', 'runs', 'tool_calls', 'jobs', 'state', 'knobs', 'embeddings', 'embeddings_info', 'embeddings_chunks', 'sqlite_sequence', 'embeddings_rowids', 'embeddings_vector_chunks00', 'embeddings_metadatachunks00', 'embeddings_metadatatext00', 'embeddings_metadatachunks01', 'embeddings_auxiliary', 'face_prototypes', 'speaker_bindings', 'entities', 'ledger', 'ledger_fts', 'ledger_fts_data', 'ledger_fts_idx', 'ledger_fts_docsize', 'ledger_fts_config', 'turns', 'turns_fts', 'turns_fts_data', 'turns_fts_idx', 'turns_fts_docsize', 'turns_fts_config']
