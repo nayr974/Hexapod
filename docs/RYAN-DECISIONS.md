@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 186. The large model does the looking outside a conversation (his own session, 2026-11-13 20:26Z)
+
+**What.** His report on the subconscious's camera thoughts and two questions. **His words:** "the VLM doesn't seem accurate enough for the subconcious, I'm not sure I'm asking for it to be turned off but it's hallucinating or getting things incorrect quite a bit. Can we use the large model for image analysis when not in conversation? Is there a way we can cancel / immediately bail on work if a real live turn comes in in that case?" **Effect.** Answered yes to both from the code (a motion clip already goes to Tier A and is dropped on a voice onset; the gateway already aborts ambient Tier A calls for a turn). Brief 476: outside a conversation the subconscious's frame and the minute gist are read by Tier A; a voice onset cancels the look at once; the subconscious is not turned off.
+
 ### 185. Any pose that persists is subtle (his own session, 2026-11-13 17:54Z)
 
 **What.** His report after the mood was switched off and the body restarted. **His words:** "It is still tilted. The per reply tilt is fine as it decays. Any peristing pose needs to be subtle, otherwise it looks more like the robot is broken" **Effect.** The per-reply tilt stays as it is. A rule for the body: with no reply emotion live, everything it holds keeps the head within about 3 degrees of level. 475 gains a ruling: find what still holds the tilt with the mood off, and meet that rule.
