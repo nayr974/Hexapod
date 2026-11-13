@@ -3258,7 +3258,14 @@ class Brain:
             "body identity on hello: brain_id=%s instance_id=%s (%s)",
             self.identity.brain_id, self.identity.instance_id, self.identity.source,
         )
-        converge = ConvergeState(self.store)
+        #: BRIEF 475: `REACHYD_MOODPUSH=0|false|off` is the connect push's off
+        #: switch (`prosody.py:51-55`); nothing passed it, so the mood went to
+        #: every connecting body with the knob set to 0.
+        from .body.server import mood_push_enabled_from
+
+        converge = ConvergeState(
+            self.store,
+            mood_push_enabled=mood_push_enabled_from(os.environ))
         if cfg.mood_on_change:
             from .body.mood_push import MoodPusher
 

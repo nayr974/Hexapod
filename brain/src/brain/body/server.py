@@ -63,7 +63,7 @@ import contextlib
 import hmac
 import logging
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from typing import Any
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
@@ -145,6 +145,18 @@ def _number(value: Any) -> float:
         return float(value)  # type: ignore[arg-type]
     except (TypeError, ValueError):
         return 0.0
+
+
+#: BRIEF 475: the connect push's off switch, `prosody.py:51-55`'s words.
+MOOD_PUSH_ENV = "REACHYD_MOODPUSH"
+
+
+def mood_push_enabled_from(env: Mapping[str, str]) -> bool:
+    """`REACHYD_MOODPUSH=0|false|off` turns the connect push off; unset is on."""
+    value = env.get(MOOD_PUSH_ENV)
+    if value is None:
+        return True
+    return value.strip().lower() not in ("0", "false", "off")
 
 
 class ConvergeState:
