@@ -4773,6 +4773,11 @@ class Brain:
                 #: BRIEF 342: the inner life's eyes are the camera tool's own
                 #: describe, built from this brain's `ToolsConfig`.
                 camera_config=self.config.tools,
+                #: BRIEF 474: a line the loop says unprompted (the arrival
+                #: greeting, the name-ask, a delivered proposal) turns the head
+                #: to its listener through 473's entry; late-bound for
+                #: `_arrival_rest_wake`'s reason.
+                answerer=lambda: getattr(self, "social_answerer", None),
             )
             #: TASK 215 step 4: THE SCROBBLER'S SOURCE, AND IT HAD NO WRITER.
             #: `briefing_music.py:129` reads `mind.roon_now_playing` and

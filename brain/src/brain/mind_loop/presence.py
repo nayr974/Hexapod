@@ -923,6 +923,23 @@ def turn_for(wake: Wake, *, session_id: str) -> Any:
     )
 
 
+def listener_of(kind: str) -> str | None:
+    """BRIEF 474: the ROSTER KEY a speaking wake's line is said to, or None.
+
+    A named arrival (`arrival:<Name>`) is said to `id:<Name>`, an unnamed one
+    to its own roster key, and the stranger's name-ask (`unknown:<pid>:dwell`)
+    to `anon:<pid>`. Read off the kind through `arrival_subject` and
+    `dwell_kind_pid`, the one declaration of each.
+    """
+    subject = arrival_subject(kind)
+    if subject is not None:
+        if NAME_RE.fullmatch(subject):
+            return f"id:{subject}"
+        return subject if subject.startswith(ROSTER_KEY_PREFIXES) else None
+    pid = dwell_kind_pid(kind)
+    return f"anon:{pid}" if pid is not None else None
+
+
 def record(
     store: Any,
     wake: Wake,
@@ -933,6 +950,7 @@ def record(
     run_id: str | None = None,
     admission: str | None = None,
     reason: str | None = None,
+    look: Mapping[str, Any] | None = None,
 ) -> int | None:
     """The delivery record: one `ledger` row per consumed wake.
 
@@ -959,6 +977,12 @@ def record(
     }
     if reason is not None:
         row["reason"] = reason
+    #: BRIEF 474: a SUBMITTED wake's addressing look (`rows.ADDRESS_LOOKS`)
+    #: and its bearing, as `social.act` carries them for a spoken-up line.
+    if look is not None:
+        row["look"] = look.get("look")
+        bearing = look.get("bearing_deg")
+        row["look_bearing_deg"] = None if bearing is None else round(float(bearing), 1)
     return append_ledger(store, SOURCE, row, writer=WRITER)
 
 
@@ -1242,6 +1266,7 @@ __all__ = [
     "cursor",
     "dwell_pid",
     "last_id",
+    "listener_of",
     "STAGE_CONFIRM",
     "STAGE_NAME",
     "mark_confirming",

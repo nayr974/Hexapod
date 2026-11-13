@@ -732,6 +732,14 @@ class MindLoop:
         music_zone: Any = None,
         camera_config: Any = None,
         camera_transport: Any = None,
+        #: **BRIEF 474: `() -> Answerer | None`**, the social layer's answerer,
+        #: late-bound (`app.py` passes `lambda: self.social_answerer`). Every
+        #: line this loop submits on the robot's own session with no turn of
+        #: the listener's before it -- the presence wakes and a delivered
+        #: proposal -- first turns the head to the listener through it, by
+        #: 473's one entry (`perform.address_listener`). None, or a None
+        #: answerer: the line is said as before, `look: none`.
+        answerer: Any = None,
     ) -> None:
         self.store = store
         self.gateway = gateway
@@ -758,6 +766,7 @@ class MindLoop:
         #: `camera_transport` is `camera.build`'s test seam; None in production.
         self.camera_config = camera_config
         self.camera_transport = camera_transport
+        self.answerer = answerer
         #: 318: built lazily by `activities_task`, so a loop whose knob is off
         #: never constructs it and `/health` says `enabled: false` from the
         #: config rather than from an object that exists and does nothing.
@@ -846,6 +855,31 @@ class MindLoop:
                 log.warning("mind: could not arm %s", job, exc_info=True)
 
     # -------------------------------------------------------- engine ticks
+
+    def _address(self, who: str | None, present: Any = ()) -> dict[str, Any]:
+        """BRIEF 474: turn to the listener before a line no turn of theirs
+        opened, through 473's one entry. Never raises; `look: none` when this
+        loop has no answerer."""
+        from ..social import perform
+
+        answerer = None
+        if self.answerer is not None:
+            try:
+                answerer = self.answerer()
+            except Exception:  # noqa: BLE001 - a look never costs the line
+                log.warning("mind: the answerer seam raised", exc_info=True)
+        return perform.address_listener(answerer, who=who, present=tuple(present or ()))
+
+    def _addressed(self, look: dict[str, Any], run_id: Any) -> None:
+        """BRIEF 474: the run the claimed line became (473's settle)."""
+        from ..social import perform
+
+        if not look.get("claimed") or self.answerer is None:
+            return
+        try:
+            perform.address_settled(self.answerer(), look, run_id)
+        except Exception:  # noqa: BLE001 - a release never costs the line
+            log.warning("mind: the addressing claim was not settled", exc_info=True)
 
     async def tick_mood(self) -> dict[str, Any]:
         async with self._lock:
@@ -1361,11 +1395,21 @@ class MindLoop:
             self._hold.note_held("proactive")
             self._arm(DELIVER_JOB, 1.0)
             return {"skipped": "held"}
+        #: BRIEF 474: a proposal is said on his session with no turn of his
+        #: before it, so the head turns first -- to the one person present,
+        #: the rule `_words` applies to a decision naming nobody.
+        try:
+            present = await asyncio.to_thread(self.say_task.known_present, now)
+        except Exception:  # noqa: BLE001 - a read never costs the line
+            log.warning("deliver: the present read raised", exc_info=True)
+            present = []
+        look = self._address(None, present)
         run_id, admission = await self.engine.submit(turn)
+        self._addressed(look, run_id)
         if run_id is None:
             # `engine.py:737-748`: BUSY-dropped, and the proposal is untouched.
             return {"admission": getattr(admission, "value", str(admission)),
-                    "proposal": picked["id"]}
+                    "proposal": picked["id"], "look": look["look"]}
         self.counters.proposals_delivered += 1
         outcome = await deliver.await_terminal(
             self.store, run_id, timeout_s=deliver.DELIVER_TIMEOUT_S
@@ -1389,6 +1433,8 @@ class MindLoop:
             "state": outcome.state,
             "outcome": what,
             "ms": outcome.ms,
+            "look": look["look"],
+            "look_bearing_deg": look["bearing_deg"],
         }
 
     # ------------------------------------------------------ presence wakes
@@ -1651,7 +1697,15 @@ class MindLoop:
                 stopped_early = True
                 break
             turn = presence.turn_for(wake, session_id=self.config.session_id)
+            #: **BRIEF 474: THE GREETING TURNS TO THE LISTENER FIRST.** After
+            #: every refusal above and BEFORE the submit, so the look is
+            #: commanded before the first word: the arrival's `id:<Name>`, or
+            #: the stranger's `anon:<pid>` for the name-ask (`listener_of`).
+            #: Held by the relay's claim until this run's speech end; a wake
+            #: the engine did not admit releases it at once.
+            look = self._address(presence.listener_of(wake.kind))
             run_id, admission = await self.engine.submit(turn)
+            self._addressed(look, run_id)
             verdict = getattr(admission, "value", str(admission))
             #: 228 STEP 1b, OPENER 2. **ONLY ON A RUN**, and only for an
             #: arrival: `run_id is None` means the engine did not admit the
@@ -1672,7 +1726,7 @@ class MindLoop:
             await asyncio.to_thread(
                 presence.record, self.store, wake, now=now, spoke=run_id is not None,
                 why="submitted" if run_id is not None else "not admitted",
-                run_id=run_id, admission=verdict,
+                run_id=run_id, admission=verdict, look=look,
             )
             last, consumed = wake.row_id, consumed + 1
             self.counters.presence_woke += 1

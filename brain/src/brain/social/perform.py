@@ -584,7 +584,7 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
     #: run, so the look is commanded before the first word; held through the
     #: line by the relay's claim and released at the line's speech end, or in
     #: the `finally` below when nothing was spoken.
-    look = _address(answerer, who=who, present=present)
+    look = address_listener(answerer, who=who, present=present)
     try:
         #: **THE ANSWERER IS FORWARDED**, and the first version passed None, which the
         #: brief's own third sequence caught: with no answerer a lower-rung reply reads as
@@ -637,8 +637,7 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
         if spoke:
             spoken = str(said.get("text") or "")
             #: BRIEF 473: the claim is this run's; its speech end releases it.
-            if look["claimed"]:
-                answerer.addressed(said.get("run_id"))
+            address_settled(answerer, look, said.get("run_id"))
         #: D3's row is written HERE and not before the call, because `live_answer` is
         #: the one column H4 scores the engine against and it does not exist until the
         #: words job has reported. A row written at `ask` time would have carried the
@@ -910,9 +909,16 @@ def _want_of(store: Any, decision: Mapping[str, Any]) -> tuple[str, str, str]:
     return store_key, note, want
 
 
-def _address(answerer: Any, *, who: str | None,
-             present: Sequence[str] = ()) -> dict[str, Any]:
+def address_listener(answerer: Any, *, who: str | None,
+                     present: Sequence[str] = ()) -> dict[str, Any]:
     """BRIEF 473: the addressing look, through the answerer's relay. Never raises.
+
+    **BRIEF 474: THE ONE ENTRY** for every line the robot speaks with no turn
+    of the listener's before it: `_words` here, and the mind loop's presence
+    wakes (the arrival greeting, the stranger's name-ask) and its delivered
+    proposal (`MindLoop.tick_presence`, `MindLoop.run_deliver`). Called after
+    every refusal and BEFORE the line's run is asked for; settled by
+    `address_settled` once the run is known.
 
     The person addressed is the decision's `who`; a decision naming nobody
     addresses the one person present when there is exactly one. Returns
@@ -941,6 +947,25 @@ def _address(answerer: Any, *, who: str | None,
     out["bearing_deg"] = got.get("bearing_deg")
     out["claimed"] = look != rows.ADDRESS_LOOK_NONE
     return out
+
+
+def address_settled(answerer: Any, look: Mapping[str, Any], run_id: Any) -> None:
+    """BRIEF 474: the run a claimed line became. Never raises.
+
+    A run id hands the claim to that run, whose speech end releases it
+    (`Answerer.addressed`, which also releases at once when the edge has
+    already landed); no run -- the engine did not admit the line -- releases
+    it now. The speaking row's `CEILING_S` bounds a run that never speaks.
+    """
+    if answerer is None or not look.get("claimed"):
+        return
+    try:
+        if run_id:
+            answerer.addressed(run_id)
+        else:
+            answerer.unaddress()
+    except Exception:  # noqa: BLE001 - a release never costs the line
+        log.warning("perform: the addressing claim was not settled", exc_info=True)
 
 
 def rows_act(*, rung: int, who: str | None, why: str, opening: str | None,
@@ -1350,5 +1375,5 @@ def _iso(epoch: float) -> str:
             .isoformat(timespec="milliseconds").replace("+00:00", "Z"))
 
 
-__all__ = ["GOAL_ORIGIN", "INTENTION_ORIGIN", "REFUSALS", "RITUAL_ORIGIN", "WRITER", "perform",
-           "rows_act"]
+__all__ = ["GOAL_ORIGIN", "INTENTION_ORIGIN", "REFUSALS", "RITUAL_ORIGIN", "WRITER",
+           "address_listener", "address_settled", "perform", "rows_act"]
