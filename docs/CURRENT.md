@@ -1772,7 +1772,12 @@ second land is in flight.
 DECISION 185 (2026-11-13 17:54Z): STILL TILTED with the mood off (Ryan); the per-reply tilt is fine; any persisting pose
 must be subtle. 475 ruled: name what holds the roll at rest (voice by voice, or the mechanism), and the body
 holds the head within 0.05 rad of level when no reply emotion is live.
-Next: 475's holder line, then its build; 474's DONE; the read of the 11-13 nightly (~08:45Z 11-14).
+475 ROLL READ (2026-11-13 17:56Z; read 17:54:57Z, nobody speaking, mood push off): COMMANDED roll 17.75 deg
+(`pose_out.roll_deg`, `roll_still_s` 473: frozen since ~17:47:04Z), REPORTED 17.02 deg: NOT mechanical. Last
+emotion-bearing act before the freeze: composed rung-2 (glance+emotion+sfx) 17:46:48Z, curiosity
+preoccupation, body last_tag `curious`. The body's /status has no per-voice read; the builder finds the pull
+that does not decay, adds a per-voice roll read to /status, and builds the 0.05 rad rule.
+Next: 475's build and DONE; 474's DONE; the read of the 11-13 nightly (~08:45Z 11-14).
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
