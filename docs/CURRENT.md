@@ -1702,7 +1702,12 @@ HIS WORD (2026-11-13 05:34Z): "it's not the look around, the head doesn't pivot,
 -> not Explore; a loop (the camera rides the head; each move shifts the box). 469 ruled: MOVE, THEN LOOK
 (no new Follow target from a frame taken before the head settled; half the error per step); first the
 frequency from pose rows and the commit of today that changed the Follow path.
-Next: 469, then 462 B after the nightly (~08:45Z).
+LANDED (2026-11-13 06:51Z) 469: 555413c6, published 06:16:21Z, clean, 13262 passed; deadband 2 degrees, half step, settle
+gate; orient.py's DoA reflex was re-arming Orient (now waits 15 s for a source to go quiet). THE WOBBLE IS
+NOT STOPPED: move starts/min 98-100 after (103-112 before); the head moves on HELD targets, so it is the
+body's own. CAUSE FOUND IN CODE (the planning session): MoodVoice (voices.py:608) holds the whole emotion
+spec, oscillating pulls included, and BRAIN_MOOD_ON_CHANGE=1 (on since 452) refreshes it for good. -> 470.
+Next: 470 (step 0 at once), then 462 B after the nightly (~08:45Z).
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -2140,8 +2145,8 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-1. 469 (decision 179; his report; the brain's gaze relay): the head holds still when nothing moved: a deadband
-   and smoothing on Follow targets, no explore<->orient flip in an empty room, one `who`, a true verdict.
+1. 470 (decision 179; body + brain env): a mood is a posture, not a motion: step (0) NOW turns the mood push
+   off and names the held mood; MoodVoice drops every oscillating pull above 0.3 Hz; then the push goes back on.
 2. 462 (part A READ, fde23934 on w462, lands after 464; part B after the first nightly; a measurement; read-only): the first day of the new behaviour, read: part A after his first present
    hour with five turns (openings, gate decisions, wordless acts, attention, pursuit, thoughts, unprompted
    lines, naps and wakes), part B after the first nightly (interests, goals, the night note); each landing
