@@ -1782,7 +1782,15 @@ that does not decay, adds a per-voice roll read to /status, and builds the 0.05 
 greeting, stranger name-ask) and `MindLoop.run_deliver`, each before `engine.submit`; `wake_delivered` rows
 carry look. Not covered, by design: the hidden inner-life session (never spoken) and `driven._offline_line`
 (after his own failed turn).
-Next: 475's build and DONE; the read of the 11-13 nightly (~08:45Z 11-14).
+475 LANDED (2026-11-13 19:28Z; 446de276 on origin 19:23:23Z, 13318 passed; body 0.8.19 on the Pi, wheel e7b24f9ac308,
+app restarted 19:24:09Z; brain 19:24:20Z W0 E0, warm 22400/22417). THE HOLDER: the mood was never off:
+`REACHYD_MOODPUSH` was read by nothing in the brain (`mood_push_enabled` defaulted True), so every body
+connect re-sent `thinking` and 0.8.18 held its 0.40 static roll (settles 0.3100 rad = 17.76 deg; reproduced).
+NOW: `MoodVoice` holds nothing; a re-sent live emotion ends when the first send's decay would;
+`pose_out.head_pulls` per-voice roll/pitch on /status; `REACHYD_MOODPUSH` wired to the connect push. Pushes
+back ON (both 1). At rest 19:27:44Z (dozing: only RestingVoice pitch -0.55 w0.7): COMMANDED roll 0.0 deg,
+REPORTED roll 5.55 deg, pitch -19.76 deg: the residue is the mechanism or the doze pitch's kinematics; put to Ryan.
+Next: the read of the 11-13 nightly (~08:45Z 11-14); his eyes on the head at rest.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -2199,7 +2207,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 475 (a mood arrives and fades; the body holds nothing; the 0.05 rad rule) -> the read of the 11-13 nightly (interests, goals, note) -> then briefs from it and his reports. THE PLANNING
+party once 347 is done. Order: the read of the 11-13 nightly (interests, goals, note) -> then briefs from it and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2222,7 +2230,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 475 (`docs/tasks/475-a-mood-arrives-and-fades.md`): NOW, ahead of 474 (`docs/tasks/474-arrival-greeting-turns-to-the-listener.md`). 473 is LANDED (7e12e640).
+2a. 473 (7e12e640), 474 (e3e5b7ca) and 475 (446de276, body 0.8.19) are LANDED. NEXT: the 11-13 nightly read.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
