@@ -1764,7 +1764,12 @@ NOT covered: the arrival-wake greeting (its own turn, not `_words`): brief 474 q
 DECISION 184 (2026-11-13 17:40Z; Ryan: "the robot's head is now tilted right basically 100% of the time"): 470's held stance keeps the specs' static head
 roll (curious 0.15 rad, thinking 0.40 rad) for as long as the mood lasts. Brief 475 FIRST: read the held tag,
 pushes off and restart now, then the mood plays once on change and fades to nothing held.
-Next: 475, then 474; the read of the 11-13 nightly (~08:45Z 11-14).
+475 STEP 0 (2026-11-13 17:44Z): CONFIRMED: the held tag was `thinking` (static roll 0.40 w0.5), live head roll
+0.31-0.32 rad at 17:41:05Z. `BRAIN_MOOD_ON_CHANGE=0`, `REACHYD_MOODPUSH=0`, brain restarted 17:41:30Z, body app
+restarted 17:41:47Z (0.8.18, mood_push null). After: roll -0.05..0.30 and moving while he talks (reply
+emotions thinking, happy, curious); level-at-rest not yet seen. MOOD IS OFF until 475's body fix. 474's
+second land is in flight.
+Next: 475's build; 474's DONE; the read of the 11-13 nightly (~08:45Z 11-14).
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
