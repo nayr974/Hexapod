@@ -151,6 +151,10 @@ def test_the_refused_report_is_the_contracts_frame() -> None:
 # The version, in its four places
 # ---------------------------------------------------------------------
 
+#: HISTORY (brief 470, body 0.8.18): 388 shipped as 0.8.17 and this test
+#: pinned that version in the four places. The four places now move with
+#: `tests/body/motion/test_mood_voice.py`; this test keeps them agreeing with
+#: each other and keeps 0.8.17's entry in the version history.
 BODY_VERSION = "0.8.17"
 
 
@@ -172,5 +176,6 @@ def test_the_body_version_agrees_in_its_four_places() -> None:
         "tests/test_import_smoke.py": re.search(
             r'"body": "([^"]+)"', smoke).group(1),
     }
-    assert set(found.values()) == {BODY_VERSION}, found
+    assert len(set(found.values())) == 1, found
+    assert body.__doc__ and f"{BODY_VERSION} (brief 388" in body.__doc__
     assert body.__doc__ and f"{BODY_VERSION} (brief 388" in body.__doc__

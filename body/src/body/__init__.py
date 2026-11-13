@@ -2,6 +2,19 @@
 
 REWRITE-PLAN.md section 4.
 
+0.8.18 (brief 470, 2026-11-13) -- A MOOD IS A POSTURE, NOT A MOTION.
+
+  `MoodVoice` evaluated the WHOLE `EMOTION_SPECS` entry for the held mood,
+  oscillating pulls included, and since `BRAIN_MOOD_ON_CHANGE=1` (452) the
+  mood was refreshed for good, so a mood whose spec oscillates was a wobble
+  that never ended (decision 179: "it looks at it's taret and wobbles on a
+  exact 3hz frequency"; the mood held was curious 0.344, a 0.2 Hz head-roll
+  sway). Decision 180: "The emotions were to decay". The held mood now
+  contributes NO `OscillatingPull` at any frequency (`_evaluate_spec(...,
+  oscillate=False)`): only its still stance -- static pulls, gravity,
+  modulation -- and the once-per-change arrival gesture, which decays by its
+  own lifetime. The reactive `[EMOTION:x]` path is unchanged and still wags.
+
 0.8.17 (brief 388, 2026-11-07) -- A SECOND REPLY IS SPOKEN OR REFUSED, NEVER KEPT.
 
   `_on_assistant_delta` returned without `begin_speech` while the current run
@@ -242,4 +255,4 @@ RANGES, AND A COMPOSED ACT GIVES UP THE FACING CHANNELS INSTEAD.
     counter, and published 0.32 s for a reply that played in full.
 """
 
-__version__ = "0.8.17"
+__version__ = "0.8.18"

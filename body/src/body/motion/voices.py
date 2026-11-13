@@ -158,6 +158,7 @@ def _lifetime_envelope(t: float, bump_t: float, lifetime_s: Optional[float]) -> 
 def _evaluate_spec(
     spec, t: float, alpha: float, bus: "ForceBus", bump_t: float,
     *, skip_channels: tuple[int, ...] = (),
+    oscillate: bool = True,
 ) -> None:
     """Translate one `EmotionSpec` (at the given α) into bus calls.
 
@@ -173,6 +174,10 @@ def _evaluate_spec(
       * Empty by default, so every caller that does not pass it gets this
         build's full behaviour. ABSENT MEANS TODAY, at this layer as on the
         wire.
+
+    `oscillate=False` (body 0.8.18, brief 470, decision 180) withholds EVERY
+    oscillating pull, at any frequency. Only `MoodVoice` passes it; True, the
+    default, is every reactive caller's unchanged behaviour.
 
     Walks rules in this order: global modulation, per-channel
     modulation, static pulls, oscillating pulls, gravity, then the
@@ -218,7 +223,7 @@ def _evaluate_spec(
         bus.pull(p.channel, target=p.target, weight=p.weight * alpha * env)
 
     # Oscillating pulls — sinusoidal target with α-scaled weight.
-    for osc in spec.oscillating_pulls:
+    for osc in (spec.oscillating_pulls if oscillate else ()):
         if osc.channel in skip_channels:
             continue
         env = _lifetime_envelope(t, bump_t, osc.lifetime_s)
@@ -634,6 +639,18 @@ class MoodVoice:
     `lifetime_s` transient rules fire once per genuine mood shift (a
     small visible "mood arrived" gesture), then the sustained pulls and
     modulation persist alone.
+
+    A MOOD IS A POSTURE, NOT A MOTION (body 0.8.18, brief 470, decisions 179
+    and 180). Since `BRAIN_MOOD_ON_CHANGE=1` (452) the mood was refreshed for
+    good, so a held spec that oscillates was a wobble that never ended -- Ryan:
+    "it looks at it's taret and wobbles on a exact 3hz frequency"; the mood
+    held was curious 0.344, its 0.2 Hz head-roll sway. Decision 180: "The
+    emotions were to decay" -- nothing the body HOLDS may move. So the mood
+    contributes NO `OscillatingPull` at any frequency (`oscillate=False`):
+    only the still stance (static pulls, gravity, modulation) and the
+    once-per-change arrival gesture, which decays by its own `lifetime_s`.
+    Every wag, sway, tremor and bounce is the reactive `[EMOTION:x]` path's
+    alone, and `EmotionVoice` evaluates that unchanged.
     """
 
     name = "MoodVoice"
@@ -691,7 +708,9 @@ class MoodVoice:
         alpha = self._intensity * self.AMBIENT_SCALE * stale * cross * my_factor
         if alpha < 0.01:
             return
-        _evaluate_spec(spec, t, alpha, bus, self._change_t)
+        _evaluate_spec(
+            spec, t, alpha, bus, self._change_t, oscillate=False,
+        )
 
 
 # ---------------------------------------------------------------------
