@@ -1707,7 +1707,12 @@ gate; orient.py's DoA reflex was re-arming Orient (now waits 15 s for a source t
 NOT STOPPED: move starts/min 98-100 after (103-112 before); the head moves on HELD targets, so it is the
 body's own. CAUSE FOUND IN CODE (the planning session): MoodVoice (voices.py:608) holds the whole emotion
 spec, oscillating pulls included, and BRAIN_MOOD_ON_CHANGE=1 (on since 452) refreshes it for good. -> 470.
-Next: 470 (step 0 at once), then 462 B after the nightly (~08:45Z).
+470 STEP 0 (2026-11-13 06:58Z): the held mood was curious 0.344 (excited 0.195, affectionate 0.136, focused 0.125,
+confused 0.12); gx10-2 set BRAIN_MOOD_ON_CHANGE=0 and REACHYD_MOODPUSH=0 and restarted. HIS WORD, decision
+180: "it's the curious mood then. What *persistant* emotions exist? The emotions were to decay"
+-> 470 tightened: no oscillation in a held mood at all; the push STAYS OFF until he says he wants a held
+stance. OPEN: his 3 Hz is not in curious' spec; watch his next word.
+Next: 470's body fix, then 462 B after the nightly (~08:45Z).
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no

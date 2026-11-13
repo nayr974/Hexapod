@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 180. Emotions were to decay (his own session, 2026-11-13 06:58Z)
+
+**What.** The head's persistent motion was the held `curious` mood (intensity 0.344): the body's MoodVoice runs the whole emotion spec, its sway included, for as long as the brain refreshes the mood, and `BRAIN_MOOD_ON_CHANGE=1` (on with 452, 2026-11-12) refreshed it for good. **His words:** "it's the curious mood then. What *persistant* emotions exist? The emotions were to decay" **Effect.** The mood push is off (both knobs, 470 step 0). 470 is tightened: a held mood carries no oscillation at all. The push stays off after the fix until he says whether he wants a held still stance; put to him.
+
 ### 179. The head wobbles (his own session, 2026-11-13 05:32Z)
 
 **What.** His report after the gaze policy came on with 452. **His words:** "why is the robot's head wobbling?" and, asked what it looks like, "a slow persistant head rotation, it's definitely something that was added today, not a bug. what's the mood posture?" **Effect.** gx10-2's read: Follow passes each jittering face-box frame through as a new target (82-106 move starts a minute), and an empty room flips explore and orient every 3 s. Brief 469: a deadband and smoothing in the brain's relay, no flip in an empty room, one `who`. PUT TO HIM, unanswered: Explore slower, only when alone, or off.
