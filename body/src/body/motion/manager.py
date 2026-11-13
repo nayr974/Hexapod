@@ -131,6 +131,24 @@ _YAW_ATOL = 1e-4
 # from a non-zero target — a loose body atol leaves a visible
 # settling gap when the head sustains an off-axis face track.
 _CHANNEL_QUIET_ATOL = 1e-3
+
+#: `head_pulls` probe cadence: one tick in 25 (~0.5 s at the loop's rate).
+HEAD_PULLS_EVERY_TICKS = 25
+#: Bound on the voices listed (there are fewer than this registered).
+HEAD_PULLS_MAX_VOICES = 24
+
+
+def _head_pulls_view(probe: dict) -> dict:
+    """The probe as bounded JSON: `{voice: {"roll": {"w", "target"}, ...}}`,
+    radians, four decimals; at most `HEAD_PULLS_MAX_VOICES` voices."""
+    names = {CH_HEAD_ROLL: "roll", CH_HEAD_PITCH: "pitch"}
+    out: dict = {}
+    for voice in sorted(probe)[:HEAD_PULLS_MAX_VOICES]:
+        out[voice] = {
+            names[ch]: {"w": round(w, 4), "target": round(tg, 4)}
+            for ch, (w, tg) in sorted(probe[voice].items()) if ch in names
+        }
+    return out
 _CHANNEL_QUIET_ATOLS: tuple[float, ...] = (
     _HEAD_ATOL, _HEAD_ATOL, _HEAD_ATOL,    # head.tx / ty / tz
     _HEAD_ATOL, _HEAD_ATOL, _HEAD_ATOL,    # head.roll / pitch / yaw
@@ -222,6 +240,9 @@ class MovementManager:
         # meaningful GC pressure from the hot path. integrator.step
         # calls bus.reset() internally when one is passed.
         self._bus = ForceBus(N_CHANNELS)
+        # `/status` pose_out.head_pulls (body 0.8.19): the last probed tick.
+        self._head_pulls: dict = {}
+        self._probe_countdown = 1
         # TASK 145. The head's angular-speed budget: the one velocity bound
         # no writer can reach, applied inside `step` at the only place in
         # this package that assigns `Channel.v`. Constructed here and never
@@ -644,6 +665,15 @@ class MovementManager:
         with self._shared_lock:
             return self._shared_commanded_head_yaw
 
+    def head_pulls(self) -> dict:
+        """Each voice's pull on head roll and pitch at the last probed tick.
+
+        `/status` `pose_out.head_pulls` (body 0.8.19, brief 475's ruling): a
+        held tilt is readable voice by voice, live. Replaced whole on the
+        tick thread every `HEAD_PULLS_EVERY_TICKS`, so a reader holds one
+        consistent dict without a lock."""
+        return self._head_pulls
+
     def get_commanded_pose(self) -> dict:
         """Lean commanded camera pose for the perception spatial map (spatial-object-memory SPEC,
         Phase 0). Channel positions are the commanded spring targets in radians. Read without the
@@ -821,12 +851,10 @@ class MovementManager:
             # /emotion/X?hold API path that always clears first.
             for other in list(self.emotion_state.intensities.keys()):
                 if other != name:
-                    self.emotion_state.intensities.pop(other, None)
-                    self.emotion_state.bump_times.pop(other, None)
-                    # The facing flag is pruned with the emotion it belongs
-                    # to, or a cleared name's flag would apply to its next
-                    # activation (body 0.8.10).
-                    self.emotion_state.no_facing.discard(other)
+                    # `forget` drops the facing flag (body 0.8.10) and the
+                    # activation's end (0.8.19) with the emotion, or a
+                    # cleared name's would apply to its next activation.
+                    self.emotion_state.forget(other)
             self.emotion_state.bump(name, delta, t=t, facing=facing)
             # Some emotions drive a one-shot transient voice alongside
             # the persistent state bump:
@@ -860,11 +888,13 @@ class MovementManager:
             name, intensity = payload
             clamped = max(0.0, min(MAX_INTENSITY, float(intensity)))
             if clamped < PRUNE_THRESHOLD:
-                self.emotion_state.intensities.pop(name, None)
-                self.emotion_state.bump_times.pop(name, None)
-                self.emotion_state.no_facing.discard(name)
+                self.emotion_state.forget(name)
             else:
                 self.emotion_state.intensities[name] = clamped
+                # A hold is not an activation's decay: it decays at its
+                # half-life once the hold worker stops (body 0.8.19).
+                self.emotion_state.ends.pop(name, None)
+                self.emotion_state.rebumped.discard(name)
                 # Refresh bump_times so the per-rule lifetime_s
                 # envelopes (e.g. sad's head-pitch 3 s fade) stay reset
                 # for the duration of the hold — the API test sees the
@@ -878,6 +908,8 @@ class MovementManager:
             self.emotion_state.intensities.clear()
             self.emotion_state.bump_times.clear()
             self.emotion_state.no_facing.clear()
+            self.emotion_state.ends.clear()
+            self.emotion_state.rebumped.clear()
             self.emotion_state.last_update = t
         elif cmd == "look":
             direction = payload
@@ -1193,8 +1225,16 @@ class MovementManager:
         # stop / crash, so a dead subprocess reads as 0.0 here.
         amp = self._sample_amplitude()
         self._wobble_voice.update_amplitude(amp, current_time)
+        probe = None
+        self._probe_countdown -= 1
+        if self._probe_countdown <= 0:
+            self._probe_countdown = HEAD_PULLS_EVERY_TICKS
+            probe = {}
         step(self.channels, self.voices, current_time, dt, bus=self._bus,
-             budget=self._head_budget)
+             budget=self._head_budget, probe=probe,
+             probe_channels=(CH_HEAD_ROLL, CH_HEAD_PITCH))
+        if probe is not None:
+            self._head_pulls = _head_pulls_view(probe)
         self._prune_dead_voices(current_time)
         # Motion self-noise report (commit gate): while the body is moving
         # fast enough to be audible — a recent commanded gesture, or any

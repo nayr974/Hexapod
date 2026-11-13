@@ -17,6 +17,18 @@ REWRITE-PLAN.md section 4.
   gone with the hold. 467's `mood_emotion` occasions are the reactive
   `[EMOTION:x]` path's and are unchanged.
 
+  THE RULING (decision 185: "Any peristing pose needs to be subtle"). The
+  head stayed tilted with the mood pushes "off" because the brain's converge
+  push sends the mood on every connect (`REACHYD_MOODPUSH` is read by nothing
+  in the brain), so the restarted body held `thinking` at 0.31 rad -- the
+  17.75 deg live read, reproduced by `tests/body/motion/test_475_level_at_rest.py`.
+  Two more changes: ONE DECAY PER ACTIVATION -- an emotion re-sent while live
+  plays (its intensity rises, its gestures restart) but decays onto its first
+  activation's end (`EmotionState.ends` / `rebumped`) instead of restarting
+  the hold; a single send decays exactly as before. And `/status`
+  `pose_out.head_pulls`: each voice's weight and target on head roll and
+  pitch at the manager's last probed tick (one in 25), bounded JSON.
+
 0.8.18 (brief 470, 2026-11-13) -- A MOOD IS A POSTURE, NOT A MOTION.
 
   `MoodVoice` evaluated the WHOLE `EMOTION_SPECS` entry for the held mood,

@@ -321,7 +321,22 @@ class PoseReporter(threading.Thread):
             #: fault; a few seconds of it is just a calm robot.
             "roll_deg": round(math.degrees(self.roll_rad), 2),
             "roll_still_s": round(self._roll_still_s, 1),
+            #: Body 0.8.19, brief 475's ruling: WHAT holds the roll (and
+            #: pitch), voice by voice -- `{voice: {"roll": {"w", "target"},
+            #: "pitch": {...}}}` in radians at the manager's last probed tick
+            #: (~0.5 s). `{}` from a manager without the probe.
+            "head_pulls": self._head_pulls(),
         }
+
+    def _head_pulls(self) -> dict[str, Any]:
+        reader = getattr(self.manager, "head_pulls", None)
+        if reader is None:
+            return {}
+        try:
+            pulls = reader()
+        except Exception:  # noqa: BLE001 -- an instrument is not an app exit
+            return {}
+        return pulls if isinstance(pulls, dict) else {}
 
     # -- the thread ---------------------------------------------------------
 

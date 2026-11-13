@@ -74,8 +74,17 @@ def step(
     dt: float,
     bus: Optional[ForceBus] = None,
     budget: Optional[HeadSpeedBudget] = None,
+    probe: Optional[dict] = None,
+    probe_channels: tuple[int, ...] = (),
 ) -> None:
     """Advance the spring-mass-damper system by `dt` seconds.
+
+    `probe` (body 0.8.19, brief 475's ruling): when a dict is passed, each
+    voice's own pull on each of `probe_channels` is recorded into it as
+    `probe[voice.name][ch] = (weight, target)` -- the bus's weight and
+    weighted-target sums read before and after that voice's `contribute`, so
+    nothing is evaluated twice. A voice with no pull on a probed channel is
+    left out. `None`, the default, is every tick's unchanged path.
 
     Mutates `channels` in place. `voices` is read but not mutated; the
     caller is responsible for pruning dead voices and registering new
@@ -130,7 +139,15 @@ def step(
         if not v.is_alive(t):
             continue
         my_factor = suppression.get(v.name, 1.0)
-        v.contribute(t, dt, bus, my_factor)
+        if probe is None:
+            v.contribute(t, dt, bus, my_factor)
+        else:
+            before = [(bus.weight_sum[c], bus.target_sum[c]) for c in probe_channels]
+            v.contribute(t, dt, bus, my_factor)
+            for c, (w0, s0) in zip(probe_channels, before):
+                w = bus.weight_sum[c] - w0
+                if w > 0.0:
+                    probe.setdefault(v.name, {})[c] = (w, (bus.target_sum[c] - s0) / w)
         lease = getattr(v, "speed_cap_lease", ())
         if lease:
             leases.update(lease)

@@ -18,6 +18,7 @@ an emotion can do (new rule types, new fields), edit this file.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from typing import Callable, Optional, TYPE_CHECKING
 
@@ -49,6 +50,15 @@ PRUNE_THRESHOLD = 0.015
 # cache it module-wide so `EmotionState.decay()` (called every tick)
 # doesn't re-run the `import` statement 47×/s (T3.1).
 _EMOTION_SPECS_CACHE = None
+
+
+def _natural_decay_s(name: str, intensity: float) -> float:
+    """Seconds for `intensity` to reach `PRUNE_THRESHOLD` at `name`'s half-life."""
+    spec = _emotion_specs().get(name)
+    hl = spec.half_life_s if spec is not None else DEFAULT_HALF_LIFE_S
+    if intensity <= PRUNE_THRESHOLD:
+        return 0.0
+    return hl * math.log2(intensity / PRUNE_THRESHOLD)
 
 
 def _emotion_specs():
@@ -262,6 +272,18 @@ class EmotionState:
     #: which is what keeps this half independent of the brain's half.
     #: Pruned in lockstep with `intensities`, like `bump_times`.
     no_facing: set[str] = field(default_factory=set)
+    #: ONE DECAY PER ACTIVATION (body 0.8.19, brief 475's ruling, decision
+    #: 185: "Any peristing pose needs to be subtle"). When a name is bumped
+    #: while NOT live, the time its natural half-life decay reaches
+    #: `PRUNE_THRESHOLD` is its END. A re-send while it is still live plays
+    #: (the intensity rises, the per-rule gestures restart) but does NOT move
+    #: the end: from then on the name decays exponentially onto its original
+    #: end and is pruned there, so an emotion re-sent every few seconds no
+    #: longer holds its tilt for good. A name bumped once is never in
+    #: `rebumped` and decays exactly as before (the per-reply tilt, unchanged).
+    #: Pruned in lockstep with `intensities`.
+    ends: dict[str, float] = field(default_factory=dict)
+    rebumped: set[str] = field(default_factory=set)
     last_update: float = 0.0
 
     def bump(
@@ -286,8 +308,14 @@ class EmotionState:
         # (decayed) value. decay() updates last_update; if t == last_update
         # the call is a no-op so two bumps in the same tick stack cleanly.
         self.decay(t)
+        live = name in self.intensities
         current = self.intensities.get(name, 0.0)
         self.intensities[name] = min(MAX_INTENSITY, current + delta)
+        if live and name in self.ends:
+            self.rebumped.add(name)
+        else:
+            self.rebumped.discard(name)
+            self.ends[name] = t + _natural_decay_s(name, self.intensities[name])
         # Stamp bump time — used by per-rule fast-decay envelopes (e.g.
         # sad's head-pitch lifetime_s=3 so face tracking gets the head
         # back). Bumps refresh the stamp so re-bumping a fading emotion
@@ -322,14 +350,33 @@ class EmotionState:
         # this per-tick path doesn't re-run an `import` statement (T3.1).
         specs = _emotion_specs()
         for name in list(self.intensities.keys()):
+            if name in self.rebumped:
+                # Onto the first activation's end, exponentially: the factor
+                # that takes the intensity to PRUNE_THRESHOLD exactly at it.
+                end = self.ends[name]
+                remaining = end - self.last_update
+                if t >= end or remaining <= 0.0:
+                    self.forget(name)
+                    continue
+                level = self.intensities[name]
+                if level > PRUNE_THRESHOLD:
+                    self.intensities[name] = level * (
+                        PRUNE_THRESHOLD / level) ** (elapsed / remaining)
+                continue
             spec = specs.get(name)
             hl = spec.half_life_s if spec is not None else DEFAULT_HALF_LIFE_S
             self.intensities[name] *= 0.5 ** (elapsed / hl)
             if self.intensities[name] < PRUNE_THRESHOLD:
-                del self.intensities[name]
-                self.bump_times.pop(name, None)
-                self.no_facing.discard(name)
+                self.forget(name)
         self.last_update = t
+
+    def forget(self, name: str) -> None:
+        """Drop `name` and everything kept in lockstep with it."""
+        self.intensities.pop(name, None)
+        self.bump_times.pop(name, None)
+        self.no_facing.discard(name)
+        self.ends.pop(name, None)
+        self.rebumped.discard(name)
 
     def snapshot(self) -> dict[str, float]:
         """Read-only copy of current intensities. Cheap; no allocations
