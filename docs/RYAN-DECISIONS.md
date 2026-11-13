@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 184. The head is held tilted (his own session, 2026-11-13 17:40Z)
+
+**What.** His report after 470 (a held mood as a still stance). **His words:** "the robot's head is now tilted right basically 100% of the time" **Effect.** Brief 475: the mood holds nothing in the body; it plays once when it changes and fades to neutral, and shows again only at the occasional mood emotion. Mood pushes off until the body fix is on the Pi. The planning session had told him the held mood would be "a still stance" without saying that stance included a head tilt.
+
 ### 183. The Pi leftovers of the 470 deploy error (his own session, 2026-11-13 17:05Z)
 
 **What.** Three leftovers put to him: (1) the RRRobot clone's uncommitted pyproject bump on gx10-1, (2) rrrobot 0.2.567 in the Pi's apps_venv, (3) the rewritten `hardware_config.yaml` PID patch and `daemon_launcher.sh`. **His words:** "1. Not concerned. 2. I can remove it. 3. No concern with leaving them" **Effect.** (1) left as it is; (2) his to remove, by his own hand, no worker touches it; (3) left as they are. The hold on the Pi and the clone ends with nothing for the worker to do.
