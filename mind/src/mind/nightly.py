@@ -1388,6 +1388,16 @@ class NightlyPool:
                 run, f = runs[name], by_name[name]
                 if wanted is not None and name not in wanted:
                     run.state, run.detail = SKIPPED, "not in this run's set"
+                    #: BRIEF 471: a leg left out of the set that already ran
+                    #: for this date hands on its stamped outcome, as the
+                    #: resume guard below does, so a dependant run alone
+                    #: (`only=`) does not record a finished leg as a gap.
+                    prior = stamp_row(store, name, target_date, cadence=f.cadence) \
+                        if stamped(store, name, target_date, cadence=f.cadence) else None
+                    detail = (prior or {}).get("after_guards") or {}
+                    if isinstance(detail, Mapping) and detail.get("outcome"):
+                        run.outcome = dict(detail["outcome"])
+                        ctx.upstream[name] = run.outcome
                     pending.remove(name)
                     progressed = True
                     continue

@@ -1388,6 +1388,51 @@ def nightly_messages(state: Mapping[str, Any], digest: Any,
     return [{"role": "system", "content": system}, {"role": "user", "content": user}]
 
 
+#: BRIEF 471 (4): when a pass minted the goal, by the run's own clock.
+MINTED_AT_FIELD = "minted_at"
+#: BRIEF 471 (5): why a goal left the list without being finished.
+RETIRED_FIELD = "retired"
+RETIRED_UNCITED = "uncited"
+#: BRIEF 471 (3): the call failures that are NOT the gateway's, and so are not
+#: retried: there is no gateway at all, or the model answered with a non-object.
+_NOT_RETRIED = ("no gateway", "reply was not an object")
+
+
+def run_clock() -> float:
+    """The run's own clock. One seam, so a test can say when the night ran."""
+    return time.time()
+
+
+def retryable_why(why: object) -> bool:
+    """BRIEF 471 (3): is this `call_json` failure the gateway's (retry once)?"""
+    text = str(why or "").strip()
+    return bool(text) and not text.startswith(_NOT_RETRIED)
+
+
+def retire_uncited(state: dict[str, Any], *, now: float) -> int:
+    """BRIEF 471 (5): mark every open goal that cites nothing as retired.
+
+    A goal of the pass or the robot's own (`origin` `pass`/`self`) with no
+    `cites` -- no turn of his, interest, worked topic or resolved curiosity --
+    is set ABANDONED with `retired: uncited`; `archive_closed` moves it to the
+    archive (never deleted). His own goals (`origin: ryan`) and enrichment
+    goals (brief 370's, the robot's activity) are left alone.
+    """
+    n = 0
+    for goal in (state.get("goals") or []):
+        if not isinstance(goal, dict) or is_enrichment(goal) or goal.get(CITES_FIELD):
+            continue
+        if str(goal.get("origin") or "pass") == "ryan":
+            continue
+        if str(goal.get("status") or ACTIVE) not in OPEN_STATUSES:
+            continue
+        goal["status"] = ABANDONED
+        goal[RETIRED_FIELD] = RETIRED_UNCITED
+        goal["closed_at"] = iso(now)
+        n += 1
+    return n
+
+
 def nightly(store: StoreLike, digest: Any, target_date: _date, *,
             tz: str = DEFAULT_TZ, session: str | None = None,
             his_sources: Sequence[str] = HIS_SOURCES) -> dict[str, Any]:
@@ -1433,24 +1478,41 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     if not (state.get("goals") or []) and not mintable:
         why = ("no goals and nothing to mint from (no turns of his, interests, "
                "worked topics or resolved curiosities)")
-        state["last_pass"] = {"at": iso(now), "date": day, "skipped": why}
+        gap = "; ".join(f"{k}: {v}" for k, v in sorted(
+            dict(getattr(digest, "gaps", None) or {}).items()))
+        state["last_pass"] = {"at": iso(now), "date": day, "skipped": why, "gap": gap}
         save(store, state, now=now)
         _row(store, PASS_EVENT, {"at": now, "ts": iso(now), "date": day,
-                                 "skipped": why, **decayed})
-        return {**out, "skipped": why}
+                                 "skipped": why, "gap": gap, **decayed})
+        return {**out, "skipped": why, "gap": gap}
 
-    payload, why = call_json(
-        digest, nightly_messages(state, d, sources), NIGHTLY_SCHEMA,
-        schema_name="goals", consumer="goals.nightly",
-    )
+    messages = nightly_messages(state, d, sources)
+    payload, why = call_json(digest, messages, NIGHTLY_SCHEMA,
+                             schema_name="goals", consumer="goals.nightly")
+    retried = False
+    if payload is None and retryable_why(why):
+        #: BRIEF 471 (3): ONE RETRY ON A GATEWAY FAILURE. 462 B's call hit its
+        #: 90 s deadline with no first token while the curate calls held Tier A;
+        #: the step now waits on those (`deps`), and a failure that is still the
+        #: gateway's gets one more go before the night is written down as a gap.
+        log.info("goals: the nightly call failed (%s); retrying once", why)
+        retried = True
+        payload, why = call_json(digest, messages, NIGHTLY_SCHEMA,
+                                 schema_name="goals", consumer="goals.nightly")
+    out["retried"] = retried
     counts = {"updated": 0, "minted": 0, "dropped_ids": 0, "steps_replaced": 0,
               "artefact_refused": 0, "archived": 0, "new_over_cap": 0,
               #: BRIEF 451: a new goal citing nothing it was shown, and a
               #: second goal about the robot itself.
               "refused": 0, "meta_refused": 0}
+    #: BRIEF 471 (3): THE GAP IS ON THE PASS, so a failed night never reads as a
+    #: quiet one ("" on a night whose call came back). The pool's own dependency
+    #: gaps (a curate step that failed) ride beside it.
+    gap = "; ".join([*(f"{k}: {v}" for k, v in sorted(
+        dict(getattr(digest, "gaps", None) or {}).items())), *([why] if payload is None else [])])
+    out["gap"] = gap
     if payload is None:
         record_gap(store, "goals.nightly", why)
-        out["gap"] = why
     else:
         #: THE KNOWN IDS ARE TAKEN BEFORE ANYTHING IS APPLIED, so an id minted
         #: by THIS call cannot be "updated" by the same call -- an update
@@ -1503,6 +1565,10 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
                         next_step=item.get("next_step"),
                         origin="pass")
             if made is not None:
+                #: BRIEF 471 (4): the run's own clock, which the night's note
+                #: reads to name a goal minted since he left (`created` is the
+                #: target day's noon, the anchor the ladder reads).
+                made[MINTED_AT_FIELD] = iso(run_clock())
                 made[CITES_FIELD] = cites
                 made[FROM_FIELD] = [{"kind": sources[c]["kind"], "ref": sources[c]["ref"]}
                                     for c in cites]
@@ -1514,11 +1580,18 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
         elif want:
             counts["dropped_ids"] += 1
 
+    #: BRIEF 471 (5): THE OLD GOALS GO WHEN A CITED ONE ARRIVES. A goal that
+    #: cites nothing of his turns or the world (all four pre-451 goals, 462 B)
+    #: is retired by the first pass that mints a cited one: ABANDONED with
+    #: `retired`, then archived below like any closed goal, never deleted.
+    counts["uncited_archived"] = (retire_uncited(state, now=now)
+                                  if counts["minted"] else 0)
     #: The archive runs whatever the call did, so a `done` the model set and a
     #: `done` a live caller set leave by the same door and nudge by the same
     #: two hooks.
     counts["archived"] = len(archive_closed(state, now=now))
-    state["last_pass"] = {"at": iso(now), "date": day, "skipped": "", **counts}
+    state["last_pass"] = {"at": iso(now), "date": day, "skipped": "", "gap": gap,
+                          "retried": retried, **counts}
     save(store, state, now=now)
     if counts["refused"] or counts["meta_refused"]:
         #: BRIEF 451: ONE `goals.refused` row per pass, counts only (443's
@@ -1529,6 +1602,7 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
                                     "meta": counts["meta_refused"],
                                     "his_turns": out["his_turns"]})
     _row(store, PASS_EVENT, {"at": now, "ts": iso(now), "date": day,
+                             "gap": gap, "retried": retried,
                              **counts, **{f"decay_{k}": v for k, v in decayed.items()},
                              "active": len(active_goals(state)),
                              "archived_total": len(state.get("archived") or []),
@@ -2374,8 +2448,22 @@ def record_reading(store: StoreLike, goal_id: str, got: Mapping[str, Any] | None
     return {**out, "read": found}
 
 
+#: BRIEF 471 (3): THE GOALS STEP TAKES ITS TURN AFTER THE NIGHT'S OTHER TIER A
+#: CALLS. 462 B's `goals.nightly` was issued while `becoming.comprehend`,
+#: `curiosity.integrate`, `people.curate` and `episodic.curate` held the engine
+#: and died at its 90 s deadline with no first token. A dependency, not a longer
+#: clock: the pool starts it only once every one of these is terminal, and a
+#: name the registry lacks (`goals`' knob off, a module skipped) waits for
+#: nothing. `interests` is here because the pass reads its row as a mint source.
+AFTER: tuple[str, ...] = ("becoming", "mood_integrate", "interests", "curiosity",
+                          "people", "rituals", "episodic")
+
+
 def register_faculties() -> None:
     """s4.4's `goals` slot: ORDER 46, after `interests` and before `curiosity`.
+
+    BRIEF 471: ORDER still says 46, and `deps=AFTER` now holds it until the
+    curate steps have ended; the number orders the queue, the deps the start.
 
     `deps=("becoming",)` because the pass reads the digest, and the knob is read
     HERE: off, nothing is registered at 46 and every consumer sees the pre-324
@@ -2389,7 +2477,7 @@ def register_faculties() -> None:
         log.info("goals: %s is off; the faculty is not registered", ENABLED_ENV)
         return
     register(Faculty(name="goals", run=nightly, timeout_s=FACULTY_TIMEOUT_S,
-                     deps=("becoming",), tier="a", priority=2, order=46))
+                     deps=AFTER, tier="a", priority=2, order=46))
 
 
 def registered() -> bool:
@@ -2406,6 +2494,13 @@ def registered() -> bool:
 
 
 __all__ = [
+    "AFTER",
+    "MINTED_AT_FIELD",
+    "RETIRED_FIELD",
+    "RETIRED_UNCITED",
+    "retire_uncited",
+    "retryable_why",
+    "run_clock",
     "NOTICED_PREFIX",
     "noticed",
     "ABOUT_SELF",

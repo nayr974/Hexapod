@@ -173,7 +173,8 @@ def test_the_faculty_is_REGISTERED_at_ORDER_46_with_deps_becoming():
     faculty = registry.get("goals")
     assert faculty is not None, sorted(registry)
     assert faculty.order == faculties.ORDER["goals"] == 46
-    assert faculty.deps == ("becoming",)
+    #: BRIEF 471 (3): still after `becoming`, and now after the curate steps too.
+    assert faculty.deps == goals.AFTER and faculty.deps[0] == "becoming"
     assert faculty.run is goals.nightly
 
 

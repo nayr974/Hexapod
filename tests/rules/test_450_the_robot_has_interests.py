@@ -285,15 +285,16 @@ def test_his_sources_are_the_brains_own_spelling():
 
 
 def test_a_theme_on_TWO_days_adds_nothing_and_on_THREE_adds(store):
-    """The theme is in the digest AND in his turns of each day."""
+    """The theme is in the digest AND in his turns of each day. BRIEF 471 (2):
+    the digest's field is now `subjects` (short noun phrases), not `themes`."""
     days = [TARGET - _dt.timedelta(days=n) for n in (2, 1, 0)]
     for day, text in zip(days[:2], THEME_TALK, strict=False):
         said(store, day, text)
-        out = run(store, day, themes=["bird migration"])
+        out = run(store, day, subjects=["bird migration"])
         assert out["from_theme"] == 0
     assert active(store) == []
     last = said(store, days[2], THEME_TALK[2])
-    out = run(store, days[2], themes=["Bird migration"])
+    out = run(store, days[2], subjects=["Bird migration"])
     assert out["from_theme"] == 1
     rows = active(store)
     assert len(rows) == 1 and rows[0]["topic"] == "bird migration"
@@ -310,7 +311,7 @@ def test_a_digest_theme_HIS_TURNS_never_carried_adds_NOTHING(store):
         said(store, day, text, session="bench-450")
         said(store, day, text, role="assistant")
         said(store, day, "What is on the calendar for tomorrow?")
-        out = run(store, day, themes=["bird migration"])
+        out = run(store, day, subjects=["bird migration"])
         assert out["from_theme"] == 0
     assert active(store) == [] and interests.load(store)["themes"] == {}
 
@@ -318,7 +319,7 @@ def test_a_digest_theme_HIS_TURNS_never_carried_adds_NOTHING(store):
 def test_a_theme_seen_twice_on_ONE_day_is_one_day(store):
     said(store, TARGET, THEME_TALK[0])
     for _ in range(3):
-        run(store, TARGET, themes=["bird migration"])
+        run(store, TARGET, subjects=["bird migration"])
     assert active(store) == []
 
 

@@ -19,8 +19,9 @@ one evidence ref (a row id):
                  ledger, `event='mind.relief'`);
 * `theme`     -- a theme recurring in HIS turns (`HIS_SOURCES`, the live
                  session) across `THEME_DAYS` or more robot-days: the
-                 digest names the day's themes, and a theme counts for a day
-                 only when his own turns of that day carry it.
+                 digest names the day's SUBJECTS (BRIEF 471: its `subjects`,
+                 short noun phrases, not its sentence `themes`), and one
+                 counts for a day only when his own turns of that day carry it.
 
 THE DECAY IS s13's: |charge| >= `CORE_AT` is core and halves over
 `CORE_HALF_LIFE_D`, the rest over `HALF_LIFE_D`, sign preserved, from the
@@ -54,6 +55,7 @@ from __future__ import annotations
 
 import logging
 import re
+import time
 from collections.abc import Mapping, Sequence
 from datetime import date as _date
 from typing import Any
@@ -175,6 +177,17 @@ _META_RE = re.compile(
     r"introspection|consciousness|sentience|language models?|llm)\b",
     re.I,
 )
+
+
+#: BRIEF 471 (2): a subject is a SHORT noun phrase ("a record", "his meeting");
+#: a longer string is a sentence, which is what the themes were.
+SUBJECT_WORDS = 5
+#: BRIEF 471 (2): "never the robot's own workings, memory, search or
+#: perception". `_META_RE` reads the robot itself; this reads its machinery.
+_WORKINGS_RE = re.compile(
+    r"\b(robot'?s?|reachy|memory|memories|recall|search(es|ing)?|retrieval|lookup|"
+    r"perception|perceive|camera|microphone|mic|sensors?|tools?|prompts?|logs?|"
+    r"ledger|database|audit)\b", re.I)
 
 
 def is_meta(topic: object) -> bool:
@@ -607,40 +620,92 @@ def theme_evidence(state: dict[str, Any], themes: Sequence[object], day: str,
 # ---------------------------------------------------------- the nightly pass
 
 
+def is_subject(phrase: object) -> bool:
+    """BRIEF 471 (2): is this a SUBJECT -- a short noun phrase for a thing in
+    the world -- and not a sentence, nor the robot's own workings?
+
+    At most `SUBJECT_WORDS` words, no sentence end, and nothing `_WORKINGS_RE`
+    or `is_meta` reads as the robot, its memory, its search or its perception.
+    """
+    text = " ".join(str(phrase or "").split())
+    if not text or len(text.split()) > SUBJECT_WORDS or text.endswith((".", "!", "?")):
+        return False
+    return not (is_meta(text) or _WORKINGS_RE.search(text))
+
+
+def subject_evidence(state: dict[str, Any], subjects: Sequence[object], day: str,
+                     turns: Sequence[Mapping[str, Any]] = ()) -> list[tuple[str, str]]:
+    """BRIEF 471 (2): the theme source, read from the digest's `subjects`.
+
+    Only a phrase `is_subject` passes goes on to `theme_evidence`, whose
+    carried-by-his-turns test and `THEME_DAYS` recurrence are unchanged; the
+    digest's sentence `themes` are no longer read here (they stay for mood and
+    goals, which they already feed).
+    """
+    return theme_evidence(state, [s for s in subjects if is_subject(s)], day, turns)
+
+
+def run_clock() -> float:
+    """The run's own clock. One seam, so a test can say what time the night ran."""
+    return time.time()
+
+
+def _gap_of(digest: Any, read_gaps: Sequence[str]) -> str:
+    """BRIEF 471 (3): what this pass could not read, "" on a whole night.
+
+    The pool's dependency gaps (`Digest.gaps`: becoming failed, timed out or
+    never ran) and the pass's own failed reads, so a night that could not see
+    its sources never reads as a quiet one.
+    """
+    parts = [f"{k}: {v}" for k, v in sorted(dict(getattr(digest, "gaps", None) or {}).items())]
+    return "; ".join([*parts, *read_gaps])
+
+
 def nightly(store: StoreLike, digest: Any, target_date: _date, *,
-            tz: str = DEFAULT_TZ) -> dict[str, Any]:
+            tz: str = DEFAULT_TZ, now: float | None = None) -> dict[str, Any]:
     """s4.4's `interests` slot, ORDER 44: decay, the four sources, the cap.
 
-    No model call. The window is `(last pass, now]`, `now` being the target
-    date's reference epoch as every nightly faculty reads it, so a night run
-    twice adds nothing the second time and a night missed is covered by the
-    next.
+    No model call. **BRIEF 471 (1): THE WINDOW IS `(last pass, the run's own
+    clock]`.** It was `(last pass, the target day's noon]`, so the evening of
+    the robot-day being closed (462 B: an `inner_life.resolved` at 07:01Z)
+    fell after it and counted only a night late. Now the pass reads the whole
+    robot-day up to the moment it runs, and the next night starts where this
+    one ended: no row counted twice, none skipped. A first pass reads from the
+    robot-day's start (or a day back, whichever is earlier). The clock is
+    never earlier than the target day's noon, the anchor every other faculty
+    reads.
     """
+    from . import daynotes
     from .becoming import Digest, ref_epoch
 
     day = target_date.isoformat()
-    now = ref_epoch(target_date, tz=tz)
+    now = max(run_clock() if now is None else float(now), ref_epoch(target_date, tz=tz))
     state = load(store)
     last = state.get("last_pass") if isinstance(state.get("last_pass"), Mapping) else {}
     since = epoch(last.get("at"))
     if since is None or since > now:
-        since = now - FIRST_WINDOW_S
+        since = min(daynotes.note_day_bounds(target_date, tz)[0], now - FIRST_WINDOW_S)
 
     counts: dict[str, int] = {ADDED: 0, REINFORCED: 0, REVIVED: 0, SEEN: 0,
                               META_REFUSED: 0, REFUSED: 0}
     counts.update(decay_entries(state, now))
 
-    themes: Sequence[object] = ()
+    read_gaps: list[str] = []
+    subjects: Sequence[object] = ()
     try:
-        themes = list(Digest.of(store, digest, target_date).themes or ())
-    except Exception:  # noqa: BLE001 - a night with no digest still decays
-        log.warning("interests: the digest's themes could not be read", exc_info=True)
+        made = Digest.of(store, digest, target_date)
+        subjects = list(made.subjects or ())
+        if made.empty:
+            read_gaps.append(f"no digest for {day}")
+    except Exception as exc:  # noqa: BLE001 - a night with no digest still decays
+        log.warning("interests: the digest's subjects could not be read", exc_info=True)
+        read_gaps.append(f"digest unreadable: {type(exc).__name__}")
     by_source: dict[str, list[tuple[str, str]]] = {
         SOURCE_TOPIC: topic_evidence(store, since=since, now=now, tz=tz),
         SOURCE_CURIOSITY: curiosity_evidence(store, since=since, now=now),
         SOURCE_MUSIC: music_evidence(store, since=since, now=now),
-        SOURCE_THEME: theme_evidence(state, themes, day,
-                                     his_turns(store, target_date, tz=tz)),
+        SOURCE_THEME: subject_evidence(state, subjects, day,
+                                       his_turns(store, target_date, tz=tz)),
     }
     for source, found in by_source.items():
         for topic, ref in found:
@@ -648,14 +713,17 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     counts["evicted"] = enforce_cap(state, now)
 
     found_counts = {f"from_{s}": len(f) for s, f in by_source.items()}
-    state["last_pass"] = {"at": iso(now), "date": day, **counts, **found_counts}
+    gap = _gap_of(digest, read_gaps)
+    state["last_pass"] = {"at": iso(now), "date": day, "since": iso(since), "gap": gap,
+                          **counts, **found_counts}
     save(store, state, now=now)
-    out = {"ok": True, "date": day, **counts, **found_counts,
+    out = {"ok": True, "date": day, "gap": gap, **counts, **found_counts,
            "active": len(entries(state)),
            "faded_total": len(entries(state, status=FADED))}
     try:
         append_ledger(store, LEDGER_SOURCE, {"event": PASS_EVENT, "at": now,
-                                             "ts": iso(now), **out}, writer=WRITER)
+                                             "ts": iso(now), "since": iso(since), **out},
+                      writer=WRITER)
     except Exception:  # noqa: BLE001 - the record never costs the pass
         log.warning("interests: the pass row was not written", exc_info=True)
     return out
@@ -684,6 +752,7 @@ __all__ = [
     "TOPIC_NIGHTS", "carried_by", "curiosity_evidence", "decay_entries",
     "decayed_charge", "empty_state", "enforce_cap", "entries", "find", "half_life_d",
     "health", "his_turns", "is_meta", "live_session", "load", "music_evidence",
-    "nightly", "register_faculties", "render_line", "save", "theme_evidence", "top",
+    "is_subject", "nightly", "register_faculties", "render_line", "run_clock", "save",
+    "subject_evidence", "theme_evidence", "top",
     "top_interest", "topic_evidence", "touch",
 ]

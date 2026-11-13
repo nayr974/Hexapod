@@ -139,7 +139,16 @@ KIND_IDEA = "IDEA"
 KIND_WONDER = "WONDER"
 
 #: The gather's kinds, in the order the text names them.
-KINDS = ("resolved", "steps", "interests", "remembered", "ideas", "wonders", "stories")
+KINDS = ("resolved", "steps", "goals", "interests", "remembered", "ideas", "wonders",
+         "stories")
+#: BRIEF 471 (4): `goals.PASS_EVENT` on `goals.LEDGER_SOURCE`; a pass that
+#: minted is the row the named goal cites. The titles are read off
+#: `state.mind.goals` by their `goals.MINTED_AT_FIELD` (the run's clock).
+GOAL_PASS_EVENT = (goals.LEDGER_SOURCE, goals.PASS_EVENT)
+#: How many new goals or interests the note names by title.
+NAMED_MAX = 2
+#: BRIEF 471 (4): the note runs AFTER the two passes whose work it reports.
+AFTER: tuple[str, ...] = ("interests", "goals")
 
 #: One page of a ledger read and the most rows one event's read will walk,
 #: newest first. A night is tens of rows of each; the cap bounds a fault.
@@ -266,11 +275,21 @@ def gather(store: Any, *, since: float, until: float) -> dict[str, list[dict[str
         for row in _rows(store, source, event, start=since, end=until):
             out["steps"].append({"id": row["_id"], "n": 1,
                                  "goal": str(row.get("goal") or "")})
+    minted = [r for r in _rows(store, *GOAL_PASS_EVENT, start=since, end=until,
+                               written=True) if as_int(r.get("minted")) > 0]
+    if minted:
+        titles = _new_goal_titles(store, since=since, until=until)
+        out["goals"].append({"id": minted[-1]["_id"],
+                             "n": len(titles) or sum(as_int(r.get("minted")) for r in minted),
+                             "titles": titles})
     for source, event in INTEREST_EVENTS:
         for row in _rows(store, source, event, start=since, end=until, written=True):
             n = sum(as_int(row.get(name)) for name in INTEREST_COUNTS)
             if n > 0:
-                out["interests"].append({"id": row["_id"], "n": n})
+                entry: dict[str, Any] = {"id": row["_id"], "n": n}
+                if as_int(row.get("added")) > 0:
+                    entry["topics"] = _new_interest_topics(store, since=since, until=until)
+                out["interests"].append(entry)
     for row in _rows(store, *PASS_EVENT, start=since, end=until):
         effects = row.get("effects")
         if not isinstance(effects, Mapping):
@@ -287,6 +306,45 @@ def gather(store: Any, *, since: float, until: float) -> dict[str, list[dict[str
         if n > 0:
             out["stories"].append({"id": newest["_id"], "n": n})
     return out
+
+
+def _new_goal_titles(store: Any, *, since: float, until: float) -> list[str]:
+    """BRIEF 471 (4): the titles of goals a pass minted in `(since, until]`."""
+    try:
+        state = goals.load(store)
+    except Exception:  # noqa: BLE001 - a read never costs the note
+        log.warning("correspond: the goals row could not be read", exc_info=True)
+        return []
+    out = []
+    for goal in (state.get(goals.ITEMS_MEMBER) or []):
+        at = epoch(goal.get(goals.MINTED_AT_FIELD)) if isinstance(goal, Mapping) else None
+        title = str(goal.get("title") or "").strip() if isinstance(goal, Mapping) else ""
+        if at is not None and since < at <= until and title:
+            out.append(title)
+    return out
+
+
+def _new_interest_topics(store: Any, *, since: float, until: float) -> list[str]:
+    """BRIEF 471 (4): the topics of interests ADDED in `(since, until]`."""
+    from . import interests
+
+    try:
+        state = interests.load(store)
+    except Exception:  # noqa: BLE001 - a read never costs the note
+        log.warning("correspond: the interests row could not be read", exc_info=True)
+        return []
+    out = []
+    for entry in interests.entries(state):
+        at = epoch(entry.get("created"))
+        topic = str(entry.get("topic") or "").strip()
+        if at is not None and since < at <= until and topic:
+            out.append(topic)
+    return out
+
+
+def named(gathered: Mapping[str, Any], kind: str, member: str) -> list[str]:
+    """The titles (goals) or topics (interests) the gather names, in order."""
+    return [str(t) for e in (gathered.get(kind) or ()) for t in (e.get(member) or ())]
 
 
 def counts_of(gathered: Mapping[str, Any]) -> dict[str, int]:
@@ -338,7 +396,16 @@ def render(gathered: Mapping[str, Any]) -> str:
                    + " with a source")
     if counts["steps"]:
         did.append("took " + _n(counts["steps"], "step", "steps") + " on a goal")
-    if counts["interests"]:
+    goal_titles = named(gathered, "goals", "titles")[:NAMED_MAX]
+    if goal_titles:
+        did.append("set myself " + ("a new goal, " if len(goal_titles) == 1 else "new goals, ")
+                   + _join([f'"{t}"' for t in goal_titles]))
+    elif counts["goals"]:
+        did.append("set myself " + _n(counts["goals"], "new goal", "new goals"))
+    topics = named(gathered, "interests", "topics")[:NAMED_MAX]
+    if topics:
+        did.append("took up " + _join([f'"{t}"' for t in topics]))
+    elif counts["interests"]:
         did.append("changed " + _n(counts["interests"], "interest", "interests"))
     if counts["remembered"]:
         did.append("remembered " + _n(counts["remembered"], "fact", "facts"))
@@ -430,7 +497,7 @@ def agenda_items(store: Any, *, now: float, tz: str = DEFAULT_TZ) -> list[agenda
 # -------------------------------------------------------------- the nightly
 
 
-def compose(store: Any, *, now: float, tz: str = DEFAULT_TZ) -> dict[str, Any]:
+def compose(store: Any, *, now: float, tz: str = DEFAULT_TZ, gap: str = "") -> dict[str, Any]:
     """Gather since his last leave, write the state row, mint the one item.
 
     A second night of ONE absence keeps the first night's `created_ts`: the
@@ -462,10 +529,13 @@ def compose(store: Any, *, now: float, tz: str = DEFAULT_TZ) -> dict[str, Any]:
         "things": things_of(gathered) if rows else 0, "counts": counts_of(gathered),
         "rows": rows, "gather": {k: list(v) for k, v in gathered.items()},
         "text": text, "item": IDENT if rows else "",
+        #: BRIEF 471 (3): what the night could not do, so an empty note after
+        #: a failed night never reads as a quiet one.
+        "gap": gap,
     }
     ok = write_state(store, STATE, row, writer=WRITER)
     out = {"ok": bool(ok), "things": row["things"], "rows": len(rows),
-           "item": False, "at": iso(now)}
+           "item": False, "at": iso(now), "gap": gap}
     if rows and text and ok:
         ref, created_item = agenda.offer(
             store, item_for(shelf_s=shelf_end(
@@ -475,29 +545,57 @@ def compose(store: Any, *, now: float, tz: str = DEFAULT_TZ) -> dict[str, Any]:
         out["created"] = bool(created_item)
     append_ledger(store, LEDGER_SOURCE, {
         "event": EVENT, "at": round(now, 3), "things": row["things"],
-        "rows": len(rows), "item": bool(out["item"]), **row["counts"]}, writer=WRITER)
+        "rows": len(rows), "item": bool(out["item"]), "gap": gap, **row["counts"]},
+        writer=WRITER)
     return out
+
+
+def gap_of(digest: Any) -> str:
+    """BRIEF 471 (3): the night's gaps the note inherits, "" on a whole night.
+
+    The pool's own dependency gaps (`Digest.gaps`: `interests` or `goals`
+    failed, timed out, never ran) and the `gap` each of those passes put on
+    its outcome (`Digest.upstream`), e.g. the goals call's deadline.
+    """
+    parts = [f"{k}: {v}" for k, v in sorted(dict(getattr(digest, "gaps", None) or {}).items())]
+    upstream = getattr(digest, "upstream", None) or {}
+    for name in AFTER:
+        got = upstream.get(name) if isinstance(upstream, Mapping) else None
+        why = str(got.get("gap") or "").strip() if isinstance(got, Mapping) else ""
+        if why:
+            parts.append(f"{name}: {why}")
+    return "; ".join(parts)
 
 
 def nightly(store: Any, digest: Any, target_date: Any) -> dict[str, Any]:
     """ORDER 70, the nightly note. Model-free: rows in, one row and one item out."""
-    del digest, target_date
-    return compose(store, now=time.time())
+    del target_date
+    return compose(store, now=time.time(), gap=gap_of(digest))
 
 
 def register_faculties() -> None:
     """The note, at `faculties.ORDER["correspond"]`. The name is plural
-    (`motive_gains.register_faculties`' note). No `deps`: every row it reads
-    was written before the window, by the day and not by the night."""
+    (`motive_gains.register_faculties`' note).
+
+    BRIEF 471 (4): `deps=AFTER`. It had none, on the reading that every row it
+    gathers was the day's -- but the night's own `interests.pass` and goal
+    mints are rows it gathers, and 462 B's note gathered at 08:45:00.4Z, 79 s
+    before `interests` and 170 s before `goals` ended. Now it gathers after
+    both, so the note can name the night's new interest or goal."""
     from .faculties import ORDER
     from .nightly import Faculty, register
 
-    register(Faculty(name="correspond", run=nightly, timeout_s=60.0,
+    register(Faculty(name="correspond", run=nightly, timeout_s=60.0, deps=AFTER,
                      tier="a", priority=2, order=ORDER["correspond"]))
 
 
 __all__ = [
+    "AFTER",
     "EVENT",
+    "GOAL_PASS_EVENT",
+    "NAMED_MAX",
+    "gap_of",
+    "named",
     "EV_ENTER",
     "EV_LEAVE",
     "IDENT",

@@ -142,6 +142,15 @@ class NightlyConfig:
     #: with no console and no shell into the process: set it, restart, and one
     #: window runs at that time and never re-arms.
     once_at: str | None = None
+    #: BRIEF 471: `BRAIN_NIGHTLY_ONCE_DATE`, `YYYY-MM-DD`. The one-shot's target
+    #: date, when it is not the service day the one-shot fires in -- a night
+    #: whose legs must be run again late, for the day they were owed on.
+    once_date: str | None = None
+    #: BRIEF 471: `BRAIN_NIGHTLY_ONCE_ONLY`, comma-separated faculty names.
+    #: The one-shot runs ONLY these, with the resume guard OFF for them (each
+    #: runs even if already stamped for that date), and offers no owed dates.
+    #: Every other leg hands on its stamped outcome. Empty: the whole window.
+    once_only: tuple[str, ...] = ()
     #: `BRAIN_NIGHTLY_RESUME`: arm the mid-window resume on attach.
     resume: bool = True
     #: `BRAIN_NIGHTLY_GATEWAY`: let faculties make model calls at all. Off is
@@ -167,7 +176,19 @@ class NightlyConfig:
             except ValueError:
                 log.warning("nightly: BRAIN_NIGHTLY_ONCE_AT=%r is not HH:MM; ignored", once)
                 once = None
+        once_date = (get("BRAIN_NIGHTLY_ONCE_DATE") or "").strip() or None
+        if once_date:
+            try:
+                _dt.date.fromisoformat(once_date)
+            except ValueError:
+                log.warning("nightly: BRAIN_NIGHTLY_ONCE_DATE=%r is not YYYY-MM-DD; ignored",
+                            once_date)
+                once_date = None
+        once_only = tuple(n.strip() for n in (get("BRAIN_NIGHTLY_ONCE_ONLY") or "").split(",")
+                          if n.strip())
         return cls(
+            once_date=once_date,
+            once_only=once_only,
             enabled=_flag(get("BRAIN_NIGHTLY"), True),
             window=window,
             size=max(1, int(get("BRAIN_NIGHTLY_POOL") or 2)),
@@ -413,15 +434,26 @@ class NightlyWindow:
         )
         day = self.target_date(at=now, job=job)
         self.pool.gateway_call = self._gateway_call()
-        log.info("nightly: window %s-%s for %s (%d faculties, pool %d)",
+        only = self.config.once_only if job == ONCE_JOB else ()
+        if job == ONCE_JOB and self.config.once_date:
+            day = _dt.date.fromisoformat(self.config.once_date)
+        log.info("nightly: window %s-%s for %s (%d faculties, pool %d%s)",
                  self.config.window[0], self.config.window[1], day,
-                 len(self.pool.faculties()), self.config.size)
-        payload = await asyncio.to_thread(self.pool.run, self.store, target_date=day)
+                 len(self.pool.faculties()), self.config.size,
+                 f", only {', '.join(only)}" if only else "")
+        if only:
+            #: BRIEF 471: the named legs, again, for the named day: the resume
+            #: guard would skip a leg already stamped `success`, which is the
+            #: whole of what a late re-run of that leg is for.
+            payload = await asyncio.to_thread(
+                self.pool.run, self.store, target_date=day, only=only, resume=False)
+        else:
+            payload = await asyncio.to_thread(self.pool.run, self.store, target_date=day)
         payload["job"] = job
         self.last = payload
         states = {f["name"]: f["state"] for f in payload.get("faculties", [])}
         log.info("nightly: window for %s done: %s", day, states)
-        payload["owed"] = await self._run_owed(day)
+        payload["owed"] = {} if only else await self._run_owed(day)
         return payload
 
     async def _run_owed(self, today: _dt.date) -> dict[str, Any]:

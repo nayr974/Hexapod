@@ -163,12 +163,13 @@ DIGEST = {
 # ------------------------------------------------------------- the schema
 
 
-def test_the_digest_has_exactly_the_eight_keys():
+def test_the_digest_has_exactly_the_nine_keys():
     """[s4.3] "The model returns bare JSON with exactly these keys"
-    (`becoming.py:236-245`, present at import 2026-06-10)."""
+    (`becoming.py:236-245`, present at import 2026-06-10), plus BRIEF 471's
+    ninth, `subjects` (the interest engine's source)."""
     assert digest_mod.SCHEMA_KEYS == (
         "day_summary", "events", "people", "emotional_texture", "themes",
-        "reactions", "questions", "intentions",
+        "reactions", "questions", "intentions", "subjects",
     )
     assert [f.name for f in digest_mod.FIELDS] == list(digest_mod.SCHEMA_KEYS)
     assert set(becoming.DIGEST_SCHEMA["properties"]) == set(digest_mod.SCHEMA_KEYS)
@@ -232,7 +233,8 @@ def test_the_prompt_carries_every_shaping_rule():
     The count is asserted so that adding a rule is a deliberate act with a test
     change beside it, which is how the seventh arrived.
     """
-    assert len(digest_mod.PROMPT_RULES) == 7
+    #: BRIEF 471 (2): the eighth, what `subjects` holds.
+    assert len(digest_mod.PROMPT_RULES) == 8
     messages = becoming.comprehend_messages({}, DAY)
     system = messages[0]["content"]
     for rule in digest_mod.PROMPT_RULES:

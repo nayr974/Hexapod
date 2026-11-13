@@ -1,4 +1,6 @@
-"""Becoming's digest: the eight fields, field by field, and nothing else.
+"""Becoming's digest: the nine fields, field by field, and nothing else.
+
+BRIEF 471 added the ninth, `subjects` (the interest engine's source).
 
 `docs/rules/mind-faculties.md` s4.3 (`DIGEST_SCHEMA`, `becoming.py:236-245`,
 present at import 2026-06-10): "The model returns bare JSON with exactly these
@@ -117,6 +119,18 @@ FIELDS: tuple[Field, ...] = (
         "bearing on what is being worked toward",
         ("goals",),
     ),
+    #: BRIEF 471 (2): `themes` came back as sentences about the robot ("The
+    #: robot's struggle to trust its own perception ..."), and 4 of 4 failed
+    #: 450's carried-by-his-turns test (results 462 B). The interest engine's
+    #: theme source is this field instead: short noun phrases for the things
+    #: in the world that came up in HIS turns. The sentence themes stay for
+    #: mood and goals.
+    Field(
+        "subjects",
+        "list of short noun phrases",
+        "the things in the world that came up in his turns",
+        ("interests",),
+    ),
 )
 
 #: The eight keys, in schema order. "exactly these keys" (s4.3).
@@ -144,6 +158,12 @@ PROMPT_RULES: tuple[str, ...] = (
     " was heard only in part; an unmarked reply was spoken in full. Repetition"
     " in the record may be the robot's own replies being cut off and retried,"
     " not the person repeating themselves.",
+    # BRIEF 471 (2): the interest engine's source. The themes came back as
+    # sentences about the robot and none was carried by his turns (results 462 B).
+    "`subjects` lists short noun phrases, one to four words, for the things in"
+    " the world that came up in the person's own turns today (a record, a bin,"
+    " his meeting, a game); never the robot's own workings, memory, search or"
+    " perception. `themes` stays what the day was about, in sentences.",
 )
 
 #: `becoming.py:236-245`: the model returns **bare JSON**. Caps are the port's
@@ -174,6 +194,8 @@ class Digest:
     reactions: list[str] = field(default_factory=list)
     questions: list[str] = field(default_factory=list)
     intentions: list[str] = field(default_factory=list)
+    #: BRIEF 471 (2): see `FIELDS`.
+    subjects: list[str] = field(default_factory=list)
     #: Epoch seconds of the comprehension that produced it, when known.
     generated_at: float | None = None
     #: s4.3's port note for task 18: becoming's voice reads `prompts/SOUL.md`

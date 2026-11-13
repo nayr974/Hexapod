@@ -274,6 +274,8 @@ DIGEST_SCHEMA: dict[str, Any] = {
         "reactions": {"type": "array", "items": {"type": "string"}},
         "questions": {"type": "array", "items": {"type": "string"}},
         "intentions": {"type": "array", "items": {"type": "string"}},
+        #: BRIEF 471 (2): the interest engine's source (`digest.FIELDS`).
+        "subjects": {"type": "array", "items": {"type": "string"}},
     },
     "required": list(SCHEMA_KEYS),
 }
