@@ -1728,7 +1728,16 @@ upstream only in the two antenna PIDs (100,0,20; upstream 200,0,0), which the RR
 run, so most likely what was there; daemon_launcher.sh equals the clone's HEAD copy; the rules docs name
 rrrobot-0.2.566 as already on the Pi (now 0.2.567; the .566 wheel is gone from body/env/wheels, likely
 pruned). Live: motors on, 49.4 Hz, 0 errors, camera frames 124 ms old; tracking unobserved (nobody in frame).
-Next: his ruling on the Pi leftovers; 462 B after the nightly (~08:45Z).
+462 PART B (2026-11-13 12:07Z; 88b35db7 on origin 12:03:35Z, docs only; `docs/results/462-first-day-read.md`): the
+first nightly after the 11-12 landings (run 08:45:00-08:47:50Z) made NOTHING: 450 interests NEVER HAD ITS
+OCCASION (`interests.pass` 6057187, every source 0; its window ended at the target day's noon, so the evening
+fell outside; the 4 digest themes are sentences about the robot and 4/4 fail the half-content-words test);
+451 goals BROKEN (`goals.nightly` DeadlineExceeded at 90 s behind the curate calls on Tier A; `goals.pass`
+has no gap field; the 4 active goals are pre-451, uncited, about the robot's own tools); 456 note NEVER HAD
+ITS OCCASION (things 0; `correspond` gathers before interests and goals end; no visit since). Also reach-out
+used 4 of cap 3 on 11-12. Briefs 471 (the night makes its interests, goals and note) and 472 (the reach-out
+budget) written and queued.
+Next: 471, then 472; his ruling on the Pi leftovers; 470's mood-gesture count after his first present hour.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -2145,7 +2154,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 462 (the first day of the new behaviour, read; parts A and B) -> then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 471 (the night makes its interests, goals and note) -> 472 (the reach-out budget is checked by every spender) -> then briefs from his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2166,10 +2175,11 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-1. 462 (part A READ, fde23934 on w462, lands after 464; part B after the first nightly; a measurement; read-only): the first day of the new behaviour, read: part A after his first present
-   hour with five turns (openings, gate decisions, wordless acts, attention, pursuit, thoughts, unprompted
-   lines, naps and wakes), part B after the first nightly (interests, goals, the night note); each landing
-   marked FIRED, HELD BY QUIET, NEVER HAD ITS OCCASION or BROKEN.
+1. 471 (`docs/tasks/471-the-night-makes-its-interests-goals-and-note.md`): the nightly's window, subject themes,
+   the goals call after the curate calls with one retry and a gap field, the note last, old uncited goals
+   archived; then the three steps run once for 11-12 and the DONE quotes what they made.
+2. 472 (`docs/tasks/472-reach-out-budget-checked-by-every-spender.md`): the spend refuses past the cap.
+2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
 3. if Ryan says the opening word's shade reads wrong, the name opening the conversation
