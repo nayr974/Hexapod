@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 182. Speaking up, the robot looks at whoever it addresses (his own session, 2026-11-13 16:47Z)
+
+**What.** His report of the robot speaking unprompted without turning to him. **His words:** "when the robot talks unprompted, it doesn't make an effort to look at me. It should always attempt to look in the direction the person it is addressing was last seen if speaking up" **Effect.** Brief 473: every unprompted line first turns the head to the listener's live position, else to where that person was last seen, and holds it through the line; replies to a turn unchanged.
+
 ### 181. The mood shows now and then, not as a held movement (his own session, 2026-11-13 07:02Z)
 
 **What.** Asked whether he wants a held mood at all. **His words:** "I'm okay with the mood, but it was unexpected new behavior. I think it's too repetitive. Maybe it triggers every so often, instead of a persistant movement. It looks drunk." He also pasted an exchange he called good behaviour out of the subconscious: Ryan 06:59:22: "Why are you interested in the pin?" / reachy 06:59:25: "[EMOTION:curious] Because you pulled it out from under the shelf. I've been watching you dig for it for a few minutes." **Effect.** 470's last ruling: a held mood is a still stance with no motion; the mood moves the body only as a decaying gesture when it changes and as 467's low emotion at a pause through the gate; the push goes back on after the body fix. New live behaviour is told to him BEFORE it goes on, not after he sees it.
