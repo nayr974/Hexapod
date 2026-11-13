@@ -1777,7 +1777,12 @@ holds the head within 0.05 rad of level when no reply emotion is live.
 emotion-bearing act before the freeze: composed rung-2 (glance+emotion+sfx) 17:46:48Z, curiosity
 preoccupation, body last_tag `curious`. The body's /status has no per-voice read; the builder finds the pull
 that does not decay, adds a per-voice roll read to /status, and builds the 0.05 rad rule.
-Next: 475's build and DONE; 474's DONE; the read of the 11-13 nightly (~08:45Z 11-14).
+474 LANDED (2026-11-13 18:01Z; e3e5b7ca on origin 17:57:43Z, 13307 passed, published 17:57:59Z W0 E0, warm
+25600/27217): `perform.address_listener` is the shared entry; new callers `MindLoop.tick_presence` (arrival
+greeting, stranger name-ask) and `MindLoop.run_deliver`, each before `engine.submit`; `wake_delivered` rows
+carry look. Not covered, by design: the hidden inner-life session (never spoken) and `driven._offline_line`
+(after his own failed turn).
+Next: 475's build and DONE; the read of the 11-13 nightly (~08:45Z 11-14).
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -2194,7 +2199,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 475 (a mood arrives and fades; the body holds nothing) -> 474 (the arrival greeting turns to the listener too) -> the read of the 11-13 nightly (interests, goals, note) -> then briefs from it and his reports. THE PLANNING
+party once 347 is done. Order: 475 (a mood arrives and fades; the body holds nothing; the 0.05 rad rule) -> the read of the 11-13 nightly (interests, goals, note) -> then briefs from it and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
