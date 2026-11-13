@@ -1716,7 +1716,12 @@ HIS WORD (2026-11-13 07:02Z), decision 181: "I'm okay with the mood, but it was 
 -> 470: still stance, a decaying gesture on a mood CHANGE, 467's low emotion at a pause; the push back on
 after the body fix. GOOD (his paste, 06:59Z): the robot asked about a bin he had dug out from under the
 shelf and said it had been watching him dig for it: a noticed thought reaching speech.
-Next: 470's body fix, then 462 B after the nightly (~08:45Z).
+INCIDENT (2026-11-13 07:51Z; incidents.md): 470's deploy ran `make robot-deploy` (RRRobot's app, not the body) at
+~07:42Z; no body app 07:42:49-07:49:02Z; body 0.8.18 then installed by the documented route, mood pushes back
+on, brain restarted 07:49:35Z. LEFT BEHIND, RYAN'S TO RULE: the RRRobot clone's pyproject bump (uncommitted),
+rrrobot 0.2.567 in the Pi's apps_venv, the rewritten PID patch and daemon_launcher.sh (old files gone).
+gx10-2 told to change nothing more there and asked (read-only) for diffs and the body's live state.
+Next: his ruling on the Pi leftovers; 470's DONE; 462 B after the nightly (~08:45Z).
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
