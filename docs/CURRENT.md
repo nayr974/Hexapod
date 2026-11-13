@@ -1750,7 +1750,11 @@ the agenda `topic` item (`agenda.raised` 6054354, 07:31:21Z). Also fixed there: 
 ids ("Rows 6057179."); ids now stay in `rows`. 471's refused goal: `goals.refused` 6059536 counts only
 (uncited 1), its text recorded nowhere; updated: "Audit internal search tool reliability" -> 0.65.
 DECISION 182 (2026-11-13 16:47Z): speaking up, the robot looks where its listener was last seen; brief 473 queued first.
-Next: 473; the read of the 11-13 nightly (~08:45Z 11-14); 470's mood-gesture count; his ruling on the Pi leftovers.
+470's COUNT (2026-11-13 16:50Z; his first present hour, `person.enter` 15:47:00.931Z + 1 h): `body.emotion` 6 rows / 9
+tags (thinking 7, angry 1, curious 1), all on his turns; rung-1 emotion on `activity_change` 4; composed acts
+carrying emotion 3; `mood_history` 4, steady. Mood push since the 14:28Z restart: changes 41, pushed 6,
+unchanged 29, deferred 2, asleep 5, faults 0. Held mood now `focused`. Whether the wobble is gone is asked of him.
+Next: 473; the read of the 11-13 nightly (~08:45Z 11-14); his word on the wobble and the Pi leftovers.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
