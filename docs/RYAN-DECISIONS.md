@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 185. Any pose that persists is subtle (his own session, 2026-11-13 17:54Z)
+
+**What.** His report after the mood was switched off and the body restarted. **His words:** "It is still tilted. The per reply tilt is fine as it decays. Any peristing pose needs to be subtle, otherwise it looks more like the robot is broken" **Effect.** The per-reply tilt stays as it is. A rule for the body: with no reply emotion live, everything it holds keeps the head within about 3 degrees of level. 475 gains a ruling: find what still holds the tilt with the mood off, and meet that rule.
+
 ### 184. The head is held tilted (his own session, 2026-11-13 17:40Z)
 
 **What.** His report after 470 (a held mood as a still stance). **His words:** "the robot's head is now tilted right basically 100% of the time" **Effect.** Brief 475: the mood holds nothing in the body; it plays once when it changes and fades to neutral, and shows again only at the occasional mood emotion. Mood pushes off until the body fix is on the Pi. The planning session had told him the held mood would be "a still stance" without saying that stance included a head tilt.

@@ -1769,7 +1769,10 @@ pushes off and restart now, then the mood plays once on change and fades to noth
 restarted 17:41:47Z (0.8.18, mood_push null). After: roll -0.05..0.30 and moving while he talks (reply
 emotions thinking, happy, curious); level-at-rest not yet seen. MOOD IS OFF until 475's body fix. 474's
 second land is in flight.
-Next: 475's build; 474's DONE; the read of the 11-13 nightly (~08:45Z 11-14).
+DECISION 185 (2026-11-13 17:54Z): STILL TILTED with the mood off (Ryan); the per-reply tilt is fine; any persisting pose
+must be subtle. 475 ruled: name what holds the roll at rest (voice by voice, or the mechanism), and the body
+holds the head within 0.05 rad of level when no reply emotion is live.
+Next: 475's holder line, then its build; 474's DONE; the read of the 11-13 nightly (~08:45Z 11-14).
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
