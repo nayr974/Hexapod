@@ -1693,7 +1693,12 @@ LANDED (2026-11-13 04:42Z) 468: c27b05a6, published 22:51:32Z, clean, engine ver
 sights worth having ("Ryan reaches up to the shelf, pulling out a record" 5; "Ryan is wearing glasses, a
 change from his usual bare eyes"). SMALL: the glasses thought came twice (touches Ryan vs glasses, so the
 guard missed it). The rate is left here; the next aim comes from the nightly's wants.
-Next: 462 B after the nightly (~08:45Z).
+HIS WORD (2026-11-13 05:32Z), decision 179: "why is the robot's head wobbling?" / "a slow persistant head rotation, it's definitely something that was added today, not a bug."
+READ (gx10-2, 05:14-05:30Z): Follow alone, 82-106 move starts a minute, 73 of 215 yaw steps reversing
+inside 1.5 s: face-box jitter passed straight through, and body spill past 40 degrees; an empty room flips
+explore<->orient every ~3 s; /health's reaching verdict is false. -> brief 469. ASKED HIM: Explore slower,
+only when alone, or off.
+Next: 469, then 462 B after the nightly (~08:45Z).
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -2131,7 +2136,9 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-1. 462 (part A READ, fde23934 on w462, lands after 464; part B after the first nightly; a measurement; read-only): the first day of the new behaviour, read: part A after his first present
+1. 469 (decision 179; his report; the brain's gaze relay): the head holds still when nothing moved: a deadband
+   and smoothing on Follow targets, no explore<->orient flip in an empty room, one `who`, a true verdict.
+2. 462 (part A READ, fde23934 on w462, lands after 464; part B after the first nightly; a measurement; read-only): the first day of the new behaviour, read: part A after his first present
    hour with five turns (openings, gate decisions, wordless acts, attention, pursuit, thoughts, unprompted
    lines, naps and wakes), part B after the first nightly (interests, goals, the night note); each landing
    marked FIRED, HELD BY QUIET, NEVER HAD ITS OCCASION or BROKEN.

@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 179. The head wobbles (his own session, 2026-11-13 05:32Z)
+
+**What.** His report after the gaze policy came on with 452. **His words:** "why is the robot's head wobbling?" and, asked what it looks like, "a slow persistant head rotation, it's definitely something that was added today, not a bug. what's the mood posture?" **Effect.** gx10-2's read: Follow passes each jittering face-box frame through as a new target (82-106 move starts a minute), and an empty room flips explore and orient every 3 s. Brief 469: a deadband and smoothing in the brain's relay, no flip in an empty room, one `who`. PUT TO HIM, unanswered: Explore slower, only when alone, or off.
+
 ### 178. The inner life answers like a turn (his own session, 2026-11-12 19:46Z)
 
 **What.** His report, with one pass pasted from the console: asked to read the briefing and add a DETAIL to a held question, the pass at 15:54:40Z wrote `[EMOTION:happy] [LOOK:ryan] Hey Ryan.` **His words:** "the robot frequently answers the inner life like it is replying to a turn, rather than actually thinking over the prompt" **Effect.** Brief 465: an inner-life pass gets its own tail (no line written for the speaking self), its frame last, its text tagged as private; a pass that spoke instead of thinking is marked and kept out of the next pass's history.
