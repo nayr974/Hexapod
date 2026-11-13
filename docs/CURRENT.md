@@ -1687,7 +1687,13 @@ the gate. 144 tool calls.
 duplicate. Passes per 10 min 16, 9, 10, 14. READ: the judging is right ("he repeats the meeting story
 without answering my question" 6; "I know the shape of his week but not his work" wonder 5); the pass
 rate did not fall (the bar lowers strength, not passes); a phantom stranger was thought of. -> brief 468.
-Next: 468, then 462 B after the nightly (~08:45Z).
+LANDED (2026-11-13 04:42Z) 468: c27b05a6, published 22:51:32Z, clean, engine verified, warm 27200/27217. His hour
+23:17-00:17Z (2 turns of his): passes per 10 min 14, 5, 8, 10, 14, 5 (56; 466 ran 49 in 40 min); 47 nothing,
+8 notice, 1 feel, 12 filed duplicate; /health seen 22, below_bar 11, bar 0.416. The non-nothing ones are
+sights worth having ("Ryan reaches up to the shelf, pulling out a record" 5; "Ryan is wearing glasses, a
+change from his usual bare eyes"). SMALL: the glasses thought came twice (touches Ryan vs glasses, so the
+guard missed it). The rate is left here; the next aim comes from the nightly's wants.
+Next: 462 B after the nightly (~08:45Z).
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -2104,7 +2110,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 468 (a sight already seen starts no pass) -> 462 (the first day of the new behaviour, read; parts A and B) -> then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 462 (the first day of the new behaviour, read; parts A and B) -> then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2125,10 +2131,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-1. 468 (466's present hour; inner life): a sight already seen starts no pass: the input is checked against
-   this visit's descriptions before the call, the per-kind bar gates the pass, an unnamed face beside a named
-   person is not told to the model.
-2. 462 (part A READ, fde23934 on w462, lands after 464; part B after the first nightly; a measurement; read-only): the first day of the new behaviour, read: part A after his first present
+1. 462 (part A READ, fde23934 on w462, lands after 464; part B after the first nightly; a measurement; read-only): the first day of the new behaviour, read: part A after his first present
    hour with five turns (openings, gate decisions, wordless acts, attention, pursuit, thoughts, unprompted
    lines, naps and wakes), part B after the first nightly (interests, goals, the night note); each landing
    marked FIRED, HELD BY QUIET, NEVER HAD ITS OCCASION or BROKEN.
