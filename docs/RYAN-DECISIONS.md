@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 183. The Pi leftovers of the 470 deploy error (his own session, 2026-11-13 17:05Z)
+
+**What.** Three leftovers put to him: (1) the RRRobot clone's uncommitted pyproject bump on gx10-1, (2) rrrobot 0.2.567 in the Pi's apps_venv, (3) the rewritten `hardware_config.yaml` PID patch and `daemon_launcher.sh`. **His words:** "1. Not concerned. 2. I can remove it. 3. No concern with leaving them" **Effect.** (1) left as it is; (2) his to remove, by his own hand, no worker touches it; (3) left as they are. The hold on the Pi and the clone ends with nothing for the worker to do.
+
 ### 182. Speaking up, the robot looks at whoever it addresses (his own session, 2026-11-13 16:47Z)
 
 **What.** His report of the robot speaking unprompted without turning to him. **His words:** "when the robot talks unprompted, it doesn't make an effort to look at me. It should always attempt to look in the direction the person it is addressing was last seen if speaking up" **Effect.** Brief 473: every unprompted line first turns the head to the listener's live position, else to where that person was last seen, and holds it through the line; replies to a turn unchanged.

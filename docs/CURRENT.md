@@ -1754,7 +1754,9 @@ DECISION 182 (2026-11-13 16:47Z): speaking up, the robot looks where its listene
 tags (thinking 7, angry 1, curious 1), all on his turns; rung-1 emotion on `activity_change` 4; composed acts
 carrying emotion 3; `mood_history` 4, steady. Mood push since the 14:28Z restart: changes 41, pushed 6,
 unchanged 29, deferred 2, asleep 5, faults 0. Held mood now `focused`. Whether the wobble is gone is asked of him.
-Next: 473; the read of the 11-13 nightly (~08:45Z 11-14); his word on the wobble and the Pi leftovers.
+DECISION 183 (2026-11-13 17:05Z): the Pi leftovers are closed: the clone's bump and the two rewritten files stay; the
+rrrobot package on the Pi is Ryan's to remove by his own hand. No worker action.
+Next: 473; the read of the 11-13 nightly (~08:45Z 11-14); his word on the wobble.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
