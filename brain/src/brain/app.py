@@ -3107,6 +3107,9 @@ class Brain:
             # every pose row reads `who: None`, which is true: with no relay
             # nothing is commanding the head.
             self.body_telemetry.set_gaze_target(self.gaze_relay.gaze_target)
+            #: BRIEF 469: and every pose back to the relay, whose Follow opens
+            #: a new look only after the head settled on the last one.
+            self.body_telemetry.on_pose = self.gaze_relay.note_pose
             log.info("gaze relay: policy %s (BRAIN_GAZE_POLICY=%s)",
                      self.gaze_relay.policy.policy.kind,
                      "1" if cfg.gaze_policy else "0")

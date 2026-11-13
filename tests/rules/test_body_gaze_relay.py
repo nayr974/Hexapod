@@ -71,6 +71,7 @@ from brain.body.gaze_relay import (
     POLL_PERIOD_S,
     PRODUCER_MAX_PULL_HZ,
     PRODUCER_RUNTIME_SUBDIR,
+    REACH_FOLLOWING,
     REACH_IDLE,
     REACH_NO_CLIENT,
     REACH_NO_FEED,
@@ -301,7 +302,10 @@ def document(path, *, ts: float, seq: int, frames: list[dict]) -> None:
         json.dumps({"ts": ts, "seq": seq, "frames": frames}), encoding="utf-8")
 
 
-def target_frame(*, ts: str = "2026-09-14T11:00:00.000Z", yaw: float = 1.0,
+FRAME_TS = "2026-09-14T11:00:00.000Z"
+
+
+def target_frame(*, ts: str = FRAME_TS, yaw: float = 1.0,
                  ttl_ms: int = DEFAULT_TARGET_TTL_MS) -> dict:
     """One legal target frame, from the BRAIN's own builder -- not typed."""
     return v2.build_gaze_target(yaw_deg=yaw, pitch_deg=0.0, frame_ts=ts,
@@ -696,7 +700,12 @@ def test_the_snapshot_key_set_is_pinned_in_both_directions(tmp_path) -> None:
                        "released_on_expiry", "hold_resumed",
                        "hold_room_unknown", "rekeyed_followed",
                        #: BRIEF 459: ticks held still by `quiet`.
-                       "quiet"}
+                       "quiet",
+                       #: BRIEF 469: a named Follow's moves, its held re-sends
+                       #: (inside the deadband, or captured before the head
+                       #: settled), and an unnamed `who` refused for a named one.
+                       "follow_moves", "follow_held", "follow_unsettled",
+                       "unnamed_refused"}
     assert counts == declared_counts, (
         f"policy.counts drifted: +{sorted(counts - declared_counts)} "
         f"-{sorted(declared_counts - counts)}")
@@ -1415,7 +1424,8 @@ def test_the_reach_window_holds_a_real_denominator():
     """
     assert REACH_WINDOW_S * pgaze.MEASURED_FRESH_HZ > 50.0
     assert set(REACH_WHY) == set(REACH_VERDICTS)
-    assert len(REACH_VERDICTS) == 5
+    #: BRIEF 469 (4): `following` is the sixth.
+    assert len(REACH_VERDICTS) == 6
 
 
 def test_the_relay_can_say_the_knob_is_on_and_frames_are_reaching_the_body(tmp_path):
@@ -1494,12 +1504,26 @@ def test_the_relay_can_say_the_knob_is_on_and_frames_are_reaching_the_body(tmp_p
     assert snap["reaching"]["pair"]["open"]["offered"] == passed + dropped
     assert snap["reaching"]["pair"]["open"]["for_s"] > 0.0
 
+    # 3b. BRIEF 469 (4): the same named Follow against HIS frames -- the head
+    #     follows him, and the verdict says so rather than "will not follow".
+    for i in range(12, 20):
+        now[0] += 0.2
+        frame = v2.build_gaze_target(yaw_deg=3.0, pitch_deg=0.0, frame_ts=FRAME_TS,
+                                     ttl_ms=DEFAULT_TARGET_TTL_MS, ts=FRAME_TS,
+                                     track_id=7, label="Ryan", who="id:Ryan")
+        document(path, ts=now[0], seq=i, frames=[{"seq": i, "frame": frame}])
+        relay.poll()
+        client.queue.clear()
+    snap = verdict()
+    assert snap["reaching"]["verdict"] == REACH_FOLLOWING
+    assert snap["reaching"]["body"] is True
+
     # 4. nobody in frame: harmless, and it says so
     relay.policy = GazePolicyDriver(at=now[0])
     release = {"type": "gaze", "ts": "2026-09-14T11:00:00.000Z", "target": None}
     for _ in range(3):
         now[0] += CONDITION_DWELL_S
-        document(path, ts=now[0], seq=12, frames=[{"seq": 12, "frame": release}])
+        document(path, ts=now[0], seq=20, frames=[{"seq": 20, "frame": release}])
         relay.poll()
     snap = verdict()
     assert snap["feed"]["condition"] == FEED_IDLE
@@ -1509,7 +1533,7 @@ def test_the_relay_can_say_the_knob_is_on_and_frames_are_reaching_the_body(tmp_p
     # 5. a target, and nothing connected to the robot socket
     hub2 = Hub()
     relay2 = GazeRelay(hub2, session_id=SESSION, path=path, clock=lambda: now[0])
-    document(path, ts=now[0], seq=13, frames=[{"seq": 13, "frame": target_frame()}])
+    document(path, ts=now[0], seq=21, frames=[{"seq": 21, "frame": target_frame()}])
     relay2.poll()
     snap2 = relay2.snapshot()
     seen.append(snap2["reaching"]["verdict"])

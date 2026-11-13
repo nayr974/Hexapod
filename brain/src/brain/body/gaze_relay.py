@@ -454,6 +454,12 @@ WRITER = "brain.body.gaze_relay"
 #: as the conditions: every one of them is reached by a test and none of them
 #: is unreachable.
 REACH_REACHING = "reaching"
+#: BRIEF 469 (4): a NAMED `Follow` is in force and its frames -- perception's
+#: face frames, moves and held re-sends alike, or the policy's own hold on his
+#: bearing -- were delivered inside the horizon. Before this a head following
+#: him under the hold or between face deliveries read `withheld`, "the head
+#: will not follow anybody", while it followed.
+REACH_FOLLOWING = "following"
 REACH_WITHHELD = "withheld"
 REACH_IDLE = "idle"
 REACH_NO_CLIENT = "no_client"
@@ -461,6 +467,8 @@ REACH_NO_FEED = "no_feed"
 
 REACH_WHY: dict[str, str] = {
     REACH_REACHING: "the knob is on AND frames are reaching the body",
+    REACH_FOLLOWING: "a named Follow is in force AND its frames are reaching "
+                     "the body: the head is following",
     REACH_WITHHELD: "frames are arriving and the POLICY is dropping them: "
                     "the head will not follow anybody",
     REACH_IDLE: "nobody is in frame, so there is nothing to reach the body",
@@ -1586,6 +1594,10 @@ class GazeRelay:
         self.last_delivered_at: float | None = None
         self.last_face_delivered_at: float | None = None
         self.last_no_client_at: float | None = None
+        #: BRIEF 469 (4): the last delivery of a target frame while a NAMED
+        #: `Follow` was in force -- its face frames (moved or held) and its
+        #: own synthetic hold alike. `_push` is the one writer.
+        self.last_follow_delivered_at: float | None = None
         #: Social autonomy A1: what the relay does with each frame. With the
         #: default `Follow(None)` every frame passes exactly as before this
         #: existed and no synthetic frame is ever made, so a brain with
@@ -2105,6 +2117,11 @@ class GazeRelay:
         condition = self.feed.condition
         if condition is None or condition not in FEED_HARMLESS:
             return REACH_NO_FEED, reaching
+        #: BRIEF 469 (4): the head follows when Follow frames were delivered
+        #: inside the horizon, whichever of them carried it there.
+        if self._named_follow() and self.last_follow_delivered_at is not None \
+                and (at - self.last_follow_delivered_at) * 1000.0 <= self.horizon_ms:
+            return REACH_FOLLOWING, True
         if condition == FEED_IDLE:
             return REACH_IDLE, reaching
         if reaching:
@@ -2321,6 +2338,8 @@ class GazeRelay:
         self.last_push_at = at
         if queued:
             self.last_delivered_at = at
+            if isinstance(frame.get("target"), dict) and self._named_follow():
+                self.last_follow_delivered_at = at
         if queued == 0 and dropped == 0:
             self.counters.no_client += 1
             self.last_no_client_at = at
@@ -2413,6 +2432,27 @@ class GazeRelay:
         if stale:
             return live_who, live_kind, None
         return who, live_kind, at
+
+    def _named_follow(self) -> bool:
+        """BRIEF 469 (4): is a `Follow` naming somebody in force? Never raises."""
+        try:
+            policy = self.policy.policy
+        except Exception:  # noqa: BLE001 - an instrument never raises here
+            return False
+        who = getattr(policy, "who", None)
+        return (getattr(policy, "kind", None) == "follow"
+                and isinstance(who, str) and bool(who))
+
+    def note_pose(self, yaw_deg: float | None, pitch_deg: float | None,
+                  moving: bool, at: float) -> None:
+        """BRIEF 469: one body pose, handed to the policy for MOVE, THEN LOOK's
+        settle edge. `BodyTelemetry.on_pose` is the caller. Never raises."""
+        try:
+            self.policy.note_pose(yaw_deg, pitch_deg, bool(moving), float(at))
+        except Exception as exc:  # noqa: BLE001 - a pose never stops the head
+            self.last_error = f"note_pose: {type(exc).__name__}: {exc}"
+            self._log_once("policy:pose", logging.ERROR,
+                           "gaze relay: the gaze policy raised on a pose")
 
     def _join_at_newest(self, doc_seq: int, held: int, why: str) -> None:
         """Take the newest frame and count the backlog behind it as skipped.
@@ -2742,6 +2782,7 @@ __all__ = [
     "POLL_PERIOD_S",
     "PRODUCER_MAX_PULL_HZ",
     "PRODUCER_RUNTIME_SUBDIR",
+    "REACH_FOLLOWING",
     "REACH_IDLE",
     "REACH_NO_CLIENT",
     "REACH_NO_FEED",

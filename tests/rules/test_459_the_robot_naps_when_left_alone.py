@@ -341,13 +341,18 @@ def test_door_FACE_FOLLOW_scales_by_one_minus_depth_and_stops_at_quiet():
 
     quiet = _gaze(gaze_mod.Follow(who="id:Ryan"), QUIET)
     assert quiet.on_frame(frame(10.0), 1.0) is None
+    #: BRIEF 469: a named Follow moves, then looks -- the next look waits for
+    #: the head to settle (no pose stream here: the move's own end) and steps
+    #: `FOLLOW_STEP_FRACTION` of the error; 459's `1 - depth` scales that step.
+    settled = 1.0 + gaze_mod.FOLLOW_SETTLE_FALLBACK_S + 0.1
+    half = gaze_mod.FOLLOW_STEP_FRACTION
     drowsy = _gaze(gaze_mod.Follow(who="id:Ryan"), AWAKE_ENOUGH)
     assert drowsy.on_frame(frame(0.0), 1.0)["target"]["yaw_deg"] == 0.0
-    got = drowsy.on_frame(frame(10.0), 1.1)["target"]["yaw_deg"]
-    assert got == pytest.approx(10.0 * (1.0 - AWAKE_ENOUGH))
+    got = drowsy.on_frame(frame(10.0), settled)["target"]["yaw_deg"]
+    assert got == pytest.approx(10.0 * half * (1.0 - AWAKE_ENOUGH))
     awake = _gaze(gaze_mod.Follow(who="id:Ryan"), 0.0)
     awake.on_frame(frame(0.0), 1.0)
-    assert awake.on_frame(frame(10.0), 1.1)["target"]["yaw_deg"] == 10.0
+    assert awake.on_frame(frame(10.0), settled)["target"]["yaw_deg"] == 10.0 * half
 
 
 # ==========================================================================

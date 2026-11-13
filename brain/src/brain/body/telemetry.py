@@ -445,6 +445,11 @@ class BodyTelemetry:
         #: reflex (`brain/body/orient.py`). A consumer that raises is counted
         #: and stepped over; the instrument never stops the robot.
         self.on_doa = on_doa
+        #: BRIEF 469: called with `(yaw_deg, pitch_deg, moving, at)` for every
+        #: pose, after its row is written: the gaze relay's settle edge (MOVE,
+        #: THEN LOOK). None -- every caller but `app.py` -- calls nothing. A
+        #: consumer that raises is counted and stepped over, as `on_doa`.
+        self.on_pose: Callable[..., Any] | None = None
         #: TASK 210 RULING 2. Called with no arguments for `(who, policy,
         #: who_at)` -- the gaze command in force -- and supplied by `app.py`
         #: from the relay, which is the one place that knows it.
@@ -662,6 +667,13 @@ class BodyTelemetry:
         )
         self._set("state", BODY_POSE_STATE_KEY, row)
         self._head_yaw = row[POSE_YAW_DEG]
+        if self.on_pose is not None:
+            try:
+                self.on_pose(row[POSE_YAW_DEG], data.get("pitch_deg") or 0.0,
+                             bool(data.get("moving")), now)
+            except Exception:  # noqa: BLE001 - the instrument never stops the robot
+                self.errors += 1
+                log.warning("body telemetry: the pose consumer raised", exc_info=True)
 
         moving = bool(row[POSE_MOVING])
         who = row[POSE_WHO]

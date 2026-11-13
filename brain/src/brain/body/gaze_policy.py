@@ -259,6 +259,43 @@ SYNTH_PERIOD_S = 0.18
 SYNTH_TTL_MS = 400
 #: A face frame newer than this means a person is present for a check-in.
 PRESENT_S = 2.0
+
+#: BRIEF 469 (decision 179 and its ruling): MOVE, THEN LOOK. The camera rides
+#: the head, and perception's target is the head pose it last RECEIVED plus the
+#: face's bearing in an image CAPTURED up to ~170 ms earlier
+#: (`perception/gaze.py:head_frame_target`). A frame captured while the head
+#: was still moving therefore carries the head's own motion back as a new
+#: demand, and passed straight through at the body's gain 0.95 that is a loop:
+#: Ryan's "it looks at it's taret and wobbles on a exact 3hz frequency". So
+#: under `Follow` a face frame opens a new look only when it was captured
+#: after the head settled on the last target sent; the step it sends is
+#: `FOLLOW_STEP_FRACTION` of the error, so the loop cannot overshoot; and an
+#: error inside `FOLLOW_DEADBAND_DEG` (yaw and pitch) sends nothing new. Every
+#: frame that opens no look re-sends the LAST target sent with the new frame's
+#: `ts`, so the body's 400 ms TTL never lapses into WAITING while he sits still.
+#: No exponential mean: smoothing is delay, and delay is what feeds the loop.
+FOLLOW_DEADBAND_DEG = 2.0
+FOLLOW_STEP_FRACTION = 0.5
+#: A not-moving pose this soon after a move was sent predates the move (link,
+#: body tick, `pose_out`'s 10 Hz): it is not the settle edge.
+FOLLOW_MOVE_START_S = 0.15
+#: With no pose stream (`note_pose` never called, or silent this long), the head
+#: is taken to have settled this long after the move was sent -- the move's own
+#: end, estimated from the head's ~86 deg/s spring on a deadband-sized step.
+FOLLOW_SETTLE_FALLBACK_S = 0.5
+#: A move whose settle is never seen (a pose stream stuck `moving`, a person
+#: walking) is taken as settled at this age, so the head can never freeze.
+FOLLOW_SETTLE_MAX_S = 1.0
+#: A `frame_ts` further than this from the relay's clock is not a capture time
+#: on this box's clock; the frame's arrival is used instead.
+FOLLOW_CAPTURE_SANE_S = 5.0
+#: The last target sent older than this is not where the head is: the next face
+#: frame is an acquisition and is sent whole.
+FOLLOW_STALE_S = PRESENT_S
+#: BRIEF 469 (3), ONE WHO: a named (`id:`) face frame seen this recently means a
+#: named person is present, and while one is, `Follow`'s `who` is never an
+#: unnamed key (459's and 468's rule: his own face mints them).
+NAMED_PRESENT_S = PRESENT_S
 #: BRIEF 386: how long his face may go unsent before the hold pushes his last
 #: bearing. DERIVED, not picked: the body releases a target `ttl_ms` past its
 #: `ts` (`body/motion/gaze.py`'s TTL release, perception's 400 ms, the same as
@@ -628,6 +665,12 @@ def frame_who(frame: Frame) -> str | None:
     return None
 
 
+def _unnamed(who: Any) -> bool:
+    """BRIEF 469 (3): a person key that is not a name (`anon:`, `tr:`,
+    `track:`). `None` -- every face -- is not an unnamed key."""
+    return isinstance(who, str) and bool(who) and not who.startswith(ID_KEY_PREFIX)
+
+
 def is_face_target(frame: Any) -> bool:
     return isinstance(frame, dict) and isinstance(frame.get("target"), dict)
 
@@ -803,6 +846,15 @@ class DriverCounts:
     #: BRIEF 386: face frames passed under `Follow(who)` because their key is
     #: bound to `who` (a re-keyed track), counted once per key per `Follow`.
     rekeyed_followed: int = 0
+    #: BRIEF 469: Follow face frames that opened a new look (a MOVE); that were
+    #: inside the deadband of the last target sent (re-sent HELD); and that
+    #: were captured before the head settled on the last move (re-sent held).
+    follow_moves: int = 0
+    follow_held: int = 0
+    follow_unsettled: int = 0
+    #: BRIEF 469 (3): a `Follow` naming an unnamed key while a named person
+    #: was present, replaced by the named one.
+    unnamed_refused: int = 0
 
 
 class GazePolicyDriver:
@@ -854,8 +906,19 @@ class GazePolicyDriver:
         #: None for "awake". See `RestRead`. READ ONLY, never ticked or woken
         #: from here: the wake path is the scalar's own business.
         self.rest_read = rest
-        #: BRIEF 459: the last face bearing `_follow_scaled` sent.
+        #: BRIEF 459: the last face bearing `_follow_scaled` / `_follow_step` sent.
         self._follow_sent: tuple[float, float] | None = None
+        #: BRIEF 469: when a Follow target last went out (a move or a held
+        #: re-send), when the last MOVE went out, and when the head was seen
+        #: settled on it (None: not yet). `_pose_moved` is whether a pose since
+        #: that move said `moving`; `_pose_seen_at` the last pose at all.
+        self._follow_sent_at: float | None = None
+        self._follow_moved_at: float | None = None
+        self._follow_settled_at: float | None = None
+        self._pose_moved = False
+        self._pose_seen_at: float | None = None
+        #: BRIEF 469 (3): `id:` key -> when a face frame of theirs was last seen.
+        self._named_seen: dict[str, float] = {}
         #: **TASK 226: THE LOOK ASIDE'S CADENCE, READ LIVE AND NOT COPIED.**
         #:
         #: `social/moment.py:glance_aside_period_s` is the one owner of the bands
@@ -988,7 +1051,18 @@ class GazePolicyDriver:
     # ---- setting the policy ------------------------------------------
 
     def set(self, policy: Policy, at: float) -> bool:
-        """Put `policy` in force. False when it is already the one in force."""
+        """Put `policy` in force. False when it is already the one in force.
+
+        BRIEF 469 (3), ONE WHO: a `Follow` naming an unnamed key while a named
+        person is present is put in force as a `Follow` of the named person.
+        This is the one door every writer comes through (the moment's render,
+        the activities, the answerer), so the rule is one check here.
+        """
+        if isinstance(policy, Follow) and _unnamed(policy.who):
+            named = self._named_present(float(at))
+            if named is not None:
+                self.counts.unnamed_refused += 1
+                policy = Follow(who=named)
         if policy == self.policy:
             return False
         previous = self.policy
@@ -1008,6 +1082,9 @@ class GazePolicyDriver:
         #: into a `Follow` of the same person.
         self._end_hold()
         self._bound_keys.clear()
+        #: BRIEF 469: a new policy decides where the head goes, so the next
+        #: Follow face frame is an acquisition and no move is in flight.
+        self._follow_reset()
         if not (isinstance(policy, Follow) and policy.who == self._his_who):
             self._his_who = None
             self._his_sent_at = None
@@ -1187,6 +1264,15 @@ class GazePolicyDriver:
             self.last_face_yaw = float(frame["target"]["yaw_deg"])
             self.last_face_pitch = float(frame["target"]["pitch_deg"])
             self.last_face_who = frame_who(frame)
+            seen_who = self.last_face_who
+            if isinstance(seen_who, str) and seen_who.startswith(ID_KEY_PREFIX):
+                #: BRIEF 469 (3): what `set` reads for "a named person is
+                #: present". Recorded, never acted on here: the rule is at the
+                #: one door policies come through, so a `Follow(anon)` already
+                #: in force (the 10-09 retired-key freeze) is still the
+                #: migration row's to end, and the moment's next render of it
+                #: is what `set` turns back to him.
+                self._named_seen[seen_who] = at
         policy = self.policy
         who = frame_who(frame) if is_face_target(frame) else self.last_face_who
         #: **THE STOP LIVES HERE AS WELL AS IN `tick`, AND FOR `Follow` AND
@@ -1246,7 +1332,11 @@ class GazePolicyDriver:
                 #: head: each passed frame moves the head that fraction of the
                 #: way from the last bearing sent, so a drowsy robot follows
                 #: slowly and stops at quiet (above). Awake it is the frame.
-                frame = self._follow_scaled(frame, depth)
+                #: BRIEF 469: a NAMED Follow moves, then looks (see
+                #: `FOLLOW_DEADBAND_DEG`). `Follow(None)` is the knob-off relay,
+                #: byte for byte today's, with 459's easing alone.
+                frame = (self._follow_step(frame, depth, at) if policy.who is not None
+                         else self._follow_scaled(frame, depth))
         elif isinstance(policy, Explore):
             # A check-in passes a real face frame, which moves the head. Asleep
             # that is a push, and the rule says NONE -- so it is gated here as
@@ -1297,12 +1387,12 @@ class GazePolicyDriver:
         return None
 
     def _follow_scaled(self, frame: Frame, depth: float) -> Frame:
-        """BRIEF 459: a passed `Follow` face frame eased by `rest_factor(depth)`.
+        """BRIEF 459: a passed `Follow(None)` face frame eased by `rest_factor(depth)`.
 
         Depth 0 returns the frame itself (byte-identical awake). Otherwise the
         target is `last + (target - last) * (1 - depth)` from the last bearing
         this method sent, so the head's speed along his face scales with the
-        factor the idle head uses.
+        factor the idle head uses. A named `Follow` takes `_follow_step`.
         """
         target = frame["target"]
         yaw, pitch = float(target["yaw_deg"]), float(target["pitch_deg"])
@@ -1316,6 +1406,126 @@ class GazePolicyDriver:
         self._follow_sent = (eased_yaw, eased_pitch)
         return {**frame, "target": {**target, "yaw_deg": eased_yaw,
                                     "pitch_deg": eased_pitch}}
+
+    def _follow_step(self, frame: Frame, depth: float, at: float) -> Frame:
+        """BRIEF 469: MOVE, THEN LOOK, on a passed `Follow` face frame.
+
+        Returns the frame to push: either a MOVE (a new target, a fraction of
+        the error from the last target sent) or the last target sent, re-sent
+        HELD with this frame's `ts` so the body's TTL does not lapse. A move
+        happens only when (a) the frame was captured after the head settled on
+        the last move and (b) its target is outside `FOLLOW_DEADBAND_DEG` of
+        the last target sent. The first frame of a `Follow` (or after the last
+        target went stale) is an acquisition and is sent whole.
+
+        BRIEF 459's drowsy easing is kept as a scale on the step: the fraction
+        is `FOLLOW_STEP_FRACTION * rest_factor(depth)`.
+        """
+        target = frame["target"]
+        yaw, pitch = float(target["yaw_deg"]), float(target["pitch_deg"])
+        last = self._follow_sent
+        fresh = (last is not None and self._follow_sent_at is not None
+                 and at - self._follow_sent_at <= FOLLOW_STALE_S)
+        if not fresh or last is None:
+            self._follow_move(yaw, pitch, at)
+            return frame
+        edge = self._settle_edge(at)
+        if edge is None or self._captured_at(frame, at) < edge:
+            self.counts.follow_unsettled += 1
+            return self._follow_held(frame, last, at)
+        err_yaw, err_pitch = yaw - last[0], pitch - last[1]
+        if abs(err_yaw) <= FOLLOW_DEADBAND_DEG and abs(err_pitch) <= FOLLOW_DEADBAND_DEG:
+            self.counts.follow_held += 1
+            return self._follow_held(frame, last, at)
+        f = FOLLOW_STEP_FRACTION * rest_factor(depth)
+        step_yaw, step_pitch = last[0] + err_yaw * f, last[1] + err_pitch * f
+        self._follow_move(step_yaw, step_pitch, at)
+        return {**frame, "target": {**target, "yaw_deg": step_yaw,
+                                    "pitch_deg": step_pitch}}
+
+    def _follow_move(self, yaw: float, pitch: float, at: float) -> None:
+        self._follow_sent = (yaw, pitch)
+        self._follow_sent_at = at
+        self._follow_moved_at = at
+        self._follow_settled_at = None
+        self._pose_moved = False
+        self.counts.follow_moves += 1
+
+    def _follow_held(self, frame: Frame, last: tuple[float, float], at: float) -> Frame:
+        self._follow_sent_at = at
+        return {**frame, "target": {**frame["target"], "yaw_deg": last[0],
+                                    "pitch_deg": last[1]}}
+
+    def _follow_reset(self) -> None:
+        self._follow_sent = None
+        self._follow_sent_at = None
+        self._follow_moved_at = None
+        self._follow_settled_at = None
+        self._pose_moved = False
+
+    def _settle_edge(self, at: float) -> float | None:
+        """The instant from which a captured frame may open the next look.
+
+        The body's pose rows give it (`note_pose`: the first not-moving pose
+        after the move started); with no pose stream it is the move's own end,
+        estimated (`FOLLOW_SETTLE_FALLBACK_S`); and a settle never seen is
+        taken at `FOLLOW_SETTLE_MAX_S`. None: the head is still on its way.
+        """
+        moved = self._follow_moved_at
+        if moved is None:
+            return None
+        if self._follow_settled_at is not None:
+            return self._follow_settled_at
+        if at - moved >= FOLLOW_SETTLE_MAX_S:
+            return moved + FOLLOW_SETTLE_MAX_S
+        no_pose = (self._pose_seen_at is None
+                   or at - self._pose_seen_at > FOLLOW_SETTLE_MAX_S)
+        if no_pose and at - moved >= FOLLOW_SETTLE_FALLBACK_S:
+            return moved + FOLLOW_SETTLE_FALLBACK_S
+        return None
+
+    @staticmethod
+    def _captured_at(frame: Frame, at: float) -> float:
+        """The frame's capture instant (`frame_ts`) on the relay's clock, or
+        its arrival `at` when `frame_ts` is absent or not on this clock."""
+        raw = frame.get("frame_ts")
+        if isinstance(raw, str) and raw:
+            try:
+                cap = _dt.datetime.fromisoformat(raw.replace("Z", "+00:00")).timestamp()
+            except ValueError:
+                return at
+            if abs(at - cap) <= FOLLOW_CAPTURE_SANE_S:
+                return cap
+        return at
+
+    def note_pose(self, yaw_deg: float | None, pitch_deg: float | None,
+                  moving: bool, at: float) -> None:
+        """BRIEF 469: one body pose (contract 3.5), for the settle edge.
+
+        Fed by `BodyTelemetry.on_pose` through the relay. Only `moving` and the
+        instant are read: the settle edge is the first pose saying the head is
+        still after the move began -- after a pose said `moving`, or at least
+        `FOLLOW_MOVE_START_S` after the move was sent.
+        """
+        at = float(at)
+        self._pose_seen_at = at
+        moved = self._follow_moved_at
+        if moved is None or self._follow_settled_at is not None or at < moved:
+            return
+        if moving:
+            self._pose_moved = True
+            return
+        if self._pose_moved or at - moved >= FOLLOW_MOVE_START_S:
+            self._follow_settled_at = at
+
+    def _named_present(self, at: float) -> str | None:
+        """BRIEF 469 (3): the named key seen most recently inside
+        `NAMED_PRESENT_S`, or None when no named person is in frame."""
+        best: tuple[float, str] | None = None
+        for who, seen in self._named_seen.items():
+            if at - seen <= NAMED_PRESENT_S and (best is None or seen > best[0]):
+                best = (seen, who)
+        return None if best is None else best[1]
 
     # ---- the per-poll tick -------------------------------------------
 
@@ -2090,6 +2300,14 @@ __all__ = [
     "GLANCE_KEY_SPACES",
     "EXPLORE_PERIOD_S",
     "FOLLOW_ANY",
+    "FOLLOW_CAPTURE_SANE_S",
+    "FOLLOW_DEADBAND_DEG",
+    "FOLLOW_MOVE_START_S",
+    "FOLLOW_SETTLE_FALLBACK_S",
+    "FOLLOW_SETTLE_MAX_S",
+    "FOLLOW_STALE_S",
+    "FOLLOW_STEP_FRACTION",
+    "NAMED_PRESENT_S",
     "ID_KEY_PREFIX",
     "ORIENT_SLEW_DEG_PER_S",
     "POLICY_ENV",
