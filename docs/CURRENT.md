@@ -1721,7 +1721,7 @@ INCIDENT (2026-11-13 07:51Z; incidents.md): 470's deploy ran `make robot-deploy`
 on, brain restarted 07:49:35Z. LEFT BEHIND, RYAN'S TO RULE: the RRRobot clone's pyproject bump (uncommitted),
 rrrobot 0.2.567 in the Pi's apps_venv, the rewritten PID patch and daemon_launcher.sh (old files gone).
 gx10-2 told to change nothing more there and asked (read-only) for diffs and the body's live state.
-LANDED (2026-11-13 07:52Z) 470: 8326ce12 on origin (13262 passed, 5 new tests failed first); the Pi runs body 0.8.18
+LANDED (2026-11-13 07:52Z) 470: 8326ce12 on origin (13268 passed, 5 new tests failed first); the Pi runs body 0.8.18
 (hello 07:49:02Z): no oscillating pull in a held mood; mood pushes on; no mood change since the 07:49:35Z
 restart, so the held stance is not yet seen live. INCIDENT READ (07:51Z): hardware_config.yaml differs from
 upstream only in the two antenna PIDs (100,0,20; upstream 200,0,0), which the RRRobot script writes on every
