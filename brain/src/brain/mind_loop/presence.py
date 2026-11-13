@@ -981,7 +981,8 @@ def record(
     #: and its bearing, as `social.act` carries them for a spoken-up line.
     if look is not None:
         row["look"] = look.get("look")
-        bearing = look.get("bearing_deg")
+        #: `bearing_deg` here is `perform.address_listener`'s result key, not a roster row.
+        bearing = look.get("bearing_deg")  # row-keys-lint: ignore
         row["look_bearing_deg"] = None if bearing is None else round(float(bearing), 1)
     return append_ledger(store, SOURCE, row, writer=WRITER)
 
