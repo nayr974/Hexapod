@@ -1,10 +1,11 @@
-"""MoodVoice — ambient mood → sustained idle posture (brain `mood` frame).
+"""MoodVoice — a change of ambient mood → one low arrival that fades.
 
-The brain pushes its dominant A1 episode + intensity; MoodVoice holds a
-low-weight version of the matching EMOTION_SPECS pose. Covered here: the
-AMBIENT_SCALE cap, the change-vs-refresh lifetime clock (transient spec rules
-fire once per mood SHIFT), the reactive-emotion crossfade, the stale fade,
-and the manager's set_mood command plumbing.
+The brain pushes its dominant A1 episode + intensity; on a CHANGE of the
+dominant tag MoodVoice plays a low-weight version of the matching
+EMOTION_SPECS pose under a reactive emotion's decay, then holds nothing
+(brief 475). Covered here: the AMBIENT_SCALE cap, the change-vs-refresh clock
+(the arrival fires once per mood SHIFT), the reactive-emotion crossfade, and
+the manager's set_mood command plumbing.
 """
 
 from __future__ import annotations
@@ -58,19 +59,21 @@ def _voice(state: EmotionState | None = None) -> MoodVoice:
     return MoodVoice(state if state is not None else EmotionState())
 
 
-def test_holds_sustained_pose_at_ambient_scale():
-    """Long after a mood change, the sustained rules (sad's antenna droop —
-    no lifetime_s) persist at intensity × AMBIENT_SCALE; transient rules
-    (sad's 3 s head slump) have released."""
+def test_arrival_plays_the_spec_at_ambient_scale():
+    """At a mood change the spec plays at intensity × AMBIENT_SCALE (sad's
+    antenna droop, no lifetime_s), and long after it nothing is held."""
     v = _voice()
     v.set_mood("sad", 0.9, t=0.0)
     bus = FakeBus()
-    v.contribute(t=100.0, dt=0.02, bus=bus, my_factor=1.0)
+    v.contribute(t=0.0, dt=0.02, bus=bus, my_factor=1.0)
     alpha = 0.9 * MoodVoice.AMBIENT_SCALE
     spec_w = EMOTION_SPECS["sad"].static_pulls[0].weight        # antenna droop
     assert _pull_weights(bus, CH_ANT_LEFT) == [spec_w * alpha]
-    assert _pull_weights(bus, CH_HEAD_PITCH) == []              # lifetime expired
-    assert bus.mods                                             # modulation persists
+    assert _pull_weights(bus, CH_HEAD_PITCH)                    # 3 s slump, at onset
+    assert bus.mods
+    bus = FakeBus()
+    v.contribute(t=100.0, dt=0.02, bus=bus, my_factor=1.0)
+    assert bus.pulls == [] and bus.mods == []                   # decayed: nothing held
 
 
 def test_mood_change_fires_transients_refresh_does_not():
@@ -111,41 +114,18 @@ def test_reactive_emotion_crossfades_mood_out():
     v = _voice(state)
     v.set_mood("sad", 0.9, t=0.0)
     bus = FakeBus()
-    v.contribute(t=100.0, dt=0.02, bus=bus, my_factor=1.0)
+    v.contribute(t=0.0, dt=0.02, bus=bus, my_factor=1.0)
     w_solo = _pull_weights(bus, CH_ANT_LEFT)[0]
 
-    state.bump("happy", MAX_INTENSITY, t=100.0)                 # reactive α = 1.0
+    state.bump("happy", MAX_INTENSITY, t=0.0)                   # reactive α = 1.0
     bus = FakeBus()
-    v.contribute(t=100.0, dt=0.02, bus=bus, my_factor=1.0)
+    v.contribute(t=0.0, dt=0.02, bus=bus, my_factor=1.0)
     assert bus.pulls == []
 
     state.intensities["happy"] = MAX_INTENSITY / 2.0            # reactive α = 0.5
     bus = FakeBus()
-    v.contribute(t=100.0, dt=0.02, bus=bus, my_factor=1.0)
+    v.contribute(t=0.0, dt=0.02, bus=bus, my_factor=1.0)
     assert _pull_weights(bus, CH_ANT_LEFT)[0] == w_solo * 0.5
-
-
-def test_stale_fade_releases_the_pose():
-    v = _voice()
-    v.set_mood("sad", 0.9, t=0.0)
-    bus = FakeBus()
-    v.contribute(t=10.0, dt=0.02, bus=bus, my_factor=1.0)
-    w_fresh = _pull_weights(bus, CH_ANT_LEFT)[0]
-    # Mid-fade: half weight.
-    mid = MoodVoice.STALE_AFTER_S + MoodVoice.FADE_S / 2.0
-    bus = FakeBus()
-    v.contribute(t=mid, dt=0.02, bus=bus, my_factor=1.0)
-    assert _pull_weights(bus, CH_ANT_LEFT)[0] == w_fresh * 0.5
-    # Fully stale: nothing.
-    bus = FakeBus()
-    v.contribute(t=MoodVoice.STALE_AFTER_S + MoodVoice.FADE_S + 1.0,
-                 dt=0.02, bus=bus, my_factor=1.0)
-    assert bus.pulls == [] and bus.mods == []
-    # A fresh push revives it.
-    v.set_mood("sad", 0.9, t=10_000.0)
-    bus = FakeBus()
-    v.contribute(t=10_010.0, dt=0.02, bus=bus, my_factor=1.0)
-    assert _pull_weights(bus, CH_ANT_LEFT)[0] == w_fresh
 
 
 def test_park_suppresses_mood_voice():
@@ -226,21 +206,25 @@ def _peak_hz(x: np.ndarray) -> float:
 
 
 def _assert_held_still(tag: str) -> None:
-    """Held at intensity 1.0, long after the arrival gesture: no pull on any
-    head or antenna channel moves at all across ten seconds of ticks, and the
-    spec's sustained static pulls are all still there, every tick."""
+    """At intensity 1.0: across the arrival's first ten seconds every pull is
+    one of the spec's STATIC pulls (no oscillating target at any frequency),
+    and long after it (brief 475) nothing on any head or antenna channel is
+    pulled at all."""
     v = _voice()
     v.set_mood(tag, 1.0, t=0.0)
+    statics = {(p.channel, p.target) for p in EMOTION_SPECS[tag].static_pulls}
+    assert statics, tag
+    seen = 0
+    for k in range(int(round(_WINDOW_S / _TICK_S))):
+        bus = FakeBus()
+        v.contribute(t=k * _TICK_S, dt=_TICK_S, bus=bus, my_factor=1.0)
+        for ch, target, _w in bus.pulls:
+            assert (ch, target) in statics, (tag, ch, target)
+            seen += 1
+    assert seen, tag
     series = _run_ticks(v, t0=1000.0)
     for ch, x in series.items():
-        assert np.ptp(x) < 1e-12, (tag, ch, float(np.ptp(x)))
-    bus = FakeBus()
-    v.contribute(t=1000.0, dt=_TICK_S, bus=bus, my_factor=1.0)
-    alpha = 1.0 * MoodVoice.AMBIENT_SCALE
-    held = [p for p in EMOTION_SPECS[tag].static_pulls if p.lifetime_s is None]
-    assert held, tag
-    for p in held:
-        assert (p.channel, p.target, p.weight * alpha) in bus.pulls, (tag, p)
+        assert not x.any(), (tag, ch)
 
 
 def test_held_excited_is_still_and_keeps_its_posture():
@@ -248,8 +232,8 @@ def test_held_excited_is_still_and_keeps_its_posture():
     bus = FakeBus()
     v = _voice()
     v.set_mood("excited", 1.0, t=0.0)
-    v.contribute(t=1000.0, dt=_TICK_S, bus=bus, my_factor=1.0)
-    assert bus.mods                         # its modulation is part of the stance
+    v.contribute(t=0.0, dt=_TICK_S, bus=bus, my_factor=1.0)
+    assert bus.mods                         # its modulation is part of the arrival
 
 
 def test_held_affectionate_no_longer_sways_and_keeps_its_posture():
@@ -312,7 +296,7 @@ def test_the_same_mood_re_sent_ten_times_yields_one_arrival_gesture():
 # The version, in its four places
 # ---------------------------------------------------------------------
 
-BODY_VERSION = "0.8.18"
+BODY_VERSION = "0.8.19"
 
 
 def test_the_body_version_agrees_in_its_four_places() -> None:
@@ -335,4 +319,81 @@ def test_the_body_version_agrees_in_its_four_places() -> None:
             r'"body": "([^"]+)"', smoke).group(1),
     }
     assert set(found.values()) == {BODY_VERSION}, found
-    assert body.__doc__ and f"{BODY_VERSION} (brief 470" in body.__doc__
+    assert body.__doc__ and f"{BODY_VERSION} (brief 475" in body.__doc__
+
+
+# ---------------------------------------------------------------------
+# Brief 475: a mood arrives and fades; the body holds nothing
+# ---------------------------------------------------------------------
+#
+# Decision 184 (Ryan: "the robot's head is now tilted right basically 100% of
+# the time"): 470 left a held mood's STATIC pulls held for good, so a mood
+# whose spec cocks the head (curious, thinking) was a head tilted for as long
+# as the mood lasted. Decisions 180 ("The emotions were to decay") and 181
+# ("Maybe it triggers every so often, instead of a persistant movement"): on a
+# CHANGE of the dominant mood the spec plays once as a low arrival under a
+# reactive emotion's decay, then the voice contributes nothing.
+
+#: Well past any arrival: a reactive emotion at full intensity with the
+#: longest half-life in the table is pruned long before this.
+_AFTER_DECAY_S = 600.0
+
+
+def _contrib(voice: MoodVoice, t: float) -> FakeBus:
+    bus = FakeBus()
+    voice.contribute(t=t, dt=_TICK_S, bus=bus, my_factor=1.0)
+    return bus
+
+
+def _roll(bus: FakeBus) -> float:
+    return sum(w * tg for (c, tg, w) in bus.pulls if c == CH_HEAD_ROLL)
+
+
+def _silent(bus: FakeBus) -> bool:
+    return not (bus.pulls or bus.mods or bus.gravs or bus.impulses)
+
+
+def test_475_held_curious_commands_no_head_roll_once_its_arrival_decays():
+    v = _voice()
+    v.set_mood("curious", 1.0, t=0.0)
+    assert _roll(_contrib(v, 0.5)) != 0.0               # the arrival cocks it
+    for k in range(int(round(_WINDOW_S / _TICK_S))):
+        bus = _contrib(v, _AFTER_DECAY_S + k * _TICK_S)
+        assert _roll(bus) == 0.0 and _silent(bus)
+
+
+def test_475_the_same_mood_re_sent_ten_times_after_the_decay_commands_nothing():
+    v = _voice()
+    v.set_mood("curious", 0.8, t=0.0)
+    for k in range(10):
+        t = _AFTER_DECAY_S + 60.0 * k
+        v.set_mood("curious", 0.8, t=t)
+        for dt in (0.0, 0.5, 2.0, 10.0):
+            assert _silent(_contrib(v, t + dt)), (k, dt)
+
+
+def test_475_a_change_of_mood_plays_one_arrival_that_ends_at_neutral():
+    v = _voice()
+    v.set_mood("sad", 0.9, t=0.0)
+    t0 = _AFTER_DECAY_S
+    v.set_mood("curious", 0.9, t=t0)
+    onsets, was_on, last_on = 0, False, None
+    n = int(round(_AFTER_DECAY_S / _TICK_S))
+    for k in range(n):
+        t = t0 + k * _TICK_S
+        on = not _silent(_contrib(v, t))
+        onsets += on and not was_on
+        was_on = on
+        if on:
+            last_on = t
+    assert onsets == 1
+    assert last_on is not None and last_on < t0 + _AFTER_DECAY_S / 2.0
+    assert _silent(_contrib(v, t0 + _AFTER_DECAY_S))   # ends at neutral
+
+
+def test_475_thinking_held_leaves_the_roll_at_zero():
+    v = _voice()
+    v.set_mood("thinking", 1.0, t=0.0)
+    for k in range(int(round(_WINDOW_S / _TICK_S))):
+        v.set_mood("thinking", 1.0, t=_AFTER_DECAY_S + k * _TICK_S)
+        assert _roll(_contrib(v, _AFTER_DECAY_S + k * _TICK_S)) == 0.0

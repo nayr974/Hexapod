@@ -30,7 +30,7 @@ This module builds up incrementally across phases:
     - DirectedTurnVoice (richer than the Phase C stub)
 
   Post-rewrite (2026-06-10):
-    - MoodVoice — ambient brain mood → sustained low-weight idle posture
+    - MoodVoice — a change of ambient brain mood → one low arrival that fades
 
 See §5 of docs/motor-control-rewrite.md for the full catalogue.
 
@@ -60,12 +60,11 @@ from .channels import (
     FACING_CHANNELS,
     N_CHANNELS,
 )
-from .emotion import MAX_INTENSITY
+from .emotion import MAX_INTENSITY, EmotionState
 from .emotion_specs import EMOTION_SPECS
 
 if TYPE_CHECKING:
     from .bus import ForceBus
-    from .emotion import EmotionState
 
 
 logger = logging.getLogger(__name__)
@@ -606,84 +605,86 @@ class BreathingVoice:
 
 
 # ---------------------------------------------------------------------
-# MoodVoice — ambient mood → sustained idle posture (brain `mood` frame)
+# MoodVoice — ambient mood → a low arrival that fades (brain `mood` frame)
 # ---------------------------------------------------------------------
 
 
 class MoodVoice:
-    """Holds the brain's ambient mood as a low-weight, sustained posture.
+    """The brain's ambient mood, shown as a low ARRIVAL that fades.
 
     The brain broadcasts a `mood` frame (dominant A1 episode tag +
     intensity) whenever its mood engine writes mood.json (~15 min ticks
-    plus event bumps) and on robot connect. This voice evaluates the
-    SAME `EMOTION_SPECS` entry as a reactive emotion would — but scaled
-    way down and held indefinitely — so the robot *carries* its mood
-    between conversations (drooped when sad, perky when excited)
-    instead of sitting in neutral breathing the moment reactive
-    emotion decays.
+    plus event bumps, and on every change with `BRAIN_MOOD_ON_CHANGE=1`)
+    and on robot connect. This voice evaluates the SAME `EMOTION_SPECS`
+    entry as a reactive emotion would, scaled down -- but only when the
+    dominant mood CHANGES, and only for as long as a reactive emotion's
+    decay lasts.
 
-    Three rules keep it ambient rather than acting:
+    A MOOD ARRIVES AND FADES; THE BODY HOLDS NOTHING (body 0.8.19, brief 475,
+    decisions 180, 181 and 184). 470 took the motion out of a held mood and
+    left its STATIC pulls held for good, so a mood whose spec cocks the head
+    (curious's roll 0.15, thinking's 0.40) was a head tilted for as long as
+    the mood lasted -- Ryan: "the robot's head is now tilted right basically
+    100% of the time". Decision 180: "The emotions were to decay"; 181: "Maybe
+    it triggers every so often, instead of a persistant movement". So:
 
-      1. `AMBIENT_SCALE` caps the spec alpha at a fraction of a full
-         reactive emotion — posture coloration, not a performance.
-      2. Reactive crossfade: contribution scales by (1 − reactive
-         dominant α), so an `[EMOTION:x]` bump owns the stage alone and
-         the ambient pose eases back in as the bump decays.
-      3. Stale fade: no fresh `set_mood` for `STALE_AFTER_S` (brain or
-         WS down — the brain pushes at least every ~15 min while
-         healthy) → fades out over `FADE_S` and the robot returns to
-         plain breathing. Same fail-soft contract as prosody.
+      1. A change of dominant mood -- the pushed TAG differs from the tag
+         held, intensity ignored; None -> tag counts, a re-send of the same
+         tag does not -- starts ONE arrival. The arrival is a private
+         `EmotionState` bumped with the mood (intensity x `MAX_INTENSITY`)
+         at the change: its envelope is that state's own exponential decay
+         at the spec's `half_life_s`, pruned at `PRUNE_THRESHOLD`, which is
+         the reactive `[EMOTION:x]` decay itself, same shape and length,
+         not a copy of it. The spec's per-rule `lifetime_s` gestures run
+         from the change time as before.
+      2. `AMBIENT_SCALE` caps it at a fraction of a reactive emotion -- a low
+         arrival, not a performance -- and still no `OscillatingPull` at any
+         frequency (`oscillate=False`, brief 470): static pulls, gravity,
+         modulation and the arrival gesture only.
+      3. Once the arrival has decayed the voice contributes ZERO until the
+         dominant mood changes again; a refresh of the same mood plays
+         nothing.
+      4. Reactive crossfade, unchanged: the arrival scales by (1 - reactive
+         dominant alpha), so a live `[EMOTION:x]` bump owns the stage alone.
 
-    Spec-reuse detail: `bump_t` passed to `_evaluate_spec` is the time
-    of the last dominant-tag CHANGE, not the last refresh — so a spec's
-    `lifetime_s` transient rules fire once per genuine mood shift (a
-    small visible "mood arrived" gesture), then the sustained pulls and
-    modulation persist alone.
-
-    A MOOD IS A POSTURE, NOT A MOTION (body 0.8.18, brief 470, decisions 179
-    and 180). Since `BRAIN_MOOD_ON_CHANGE=1` (452) the mood was refreshed for
-    good, so a held spec that oscillates was a wobble that never ended -- Ryan:
-    "it looks at it's taret and wobbles on a exact 3hz frequency"; the mood
-    held was curious 0.344, its 0.2 Hz head-roll sway. Decision 180: "The
-    emotions were to decay" -- nothing the body HOLDS may move. So the mood
-    contributes NO `OscillatingPull` at any frequency (`oscillate=False`):
-    only the still stance (static pulls, gravity, modulation) and the
-    once-per-change arrival gesture, which decays by its own `lifetime_s`.
-    Every wag, sway, tremor and bounce is the reactive `[EMOTION:x]` path's
-    alone, and `EmotionVoice` evaluates that unchanged.
+    The mood's other occasion (467's `mood_emotion`: the brain opens an
+    unprompted line with the mood's tag as its `[EMOTION:x]`) is the reactive
+    path's, through `EmotionVoice`, and is untouched here.
     """
 
     name = "MoodVoice"
 
     # Fraction of a full-intensity emotion at mood intensity 1.0.
     AMBIENT_SCALE = 0.35
-    # Brain pushes at least every ~15 min while healthy; 40 min of
-    # silence means brain/engine/WS is down → fade out over 10 min.
-    STALE_AFTER_S = 40.0 * 60.0
-    FADE_S = 10.0 * 60.0
 
     def __init__(self, emotion_state: "EmotionState") -> None:
         self._emotion_state = emotion_state
         self._tag: Optional[str] = None
         self._intensity = 0.0
-        self._set_t = 0.0          # last refresh (staleness clock)
-        self._change_t = 0.0       # last dominant-tag change (lifetime envelopes)
+        self._set_t = 0.0          # last refresh
+        self._change_t = 0.0       # last dominant-tag change (arrival start)
+        # The arrival: a reactive emotion's own decay, bumped at the change.
+        self._arrival = EmotionState()
 
     def set_mood(self, tag: Optional[str], intensity: float, t: float) -> None:
-        """Update the held mood. Called on the tick thread via the
-        manager's command queue. `tag=None` clears (springs relax the
-        posture back naturally — no explicit release needed)."""
+        """Update the mood. Called on the tick thread via the manager's
+        command queue. A change of tag starts one arrival; a refresh of the
+        same tag only updates the stored intensity. `tag=None` clears."""
+        try:
+            level = max(0.0, min(1.0, float(intensity)))
+        except (TypeError, ValueError):
+            level = 0.0
         if tag != self._tag:
             self._change_t = t
+            self._arrival = EmotionState()
+            if tag is not None and level > 0.0:
+                self._arrival.bump(tag, level * MAX_INTENSITY, t)
         self._tag = tag
-        try:
-            self._intensity = max(0.0, min(1.0, float(intensity)))
-        except (TypeError, ValueError):
-            self._intensity = 0.0
+        self._intensity = level
         self._set_t = t
 
     def is_alive(self, t: float) -> bool:
-        return True   # always registered; gated by `_tag` + staleness
+        return True   # always registered; silent outside an arrival
 
     def contribute(
         self, t: float, dt: float, bus: "ForceBus", my_factor: float,
@@ -693,19 +694,16 @@ class MoodVoice:
         spec = EMOTION_SPECS.get(self._tag)
         if spec is None:
             return
-        # Stale fade — linear 1→0 across [STALE_AFTER_S, STALE_AFTER_S+FADE_S].
-        age = t - self._set_t
-        if age >= self.STALE_AFTER_S + self.FADE_S:
+        self._arrival.decay(t)
+        envelope = self._arrival.alpha(self._tag)
+        if envelope <= 0.0:
             return
-        stale = 1.0 if age <= self.STALE_AFTER_S else (
-            1.0 - (age - self.STALE_AFTER_S) / self.FADE_S
-        )
-        # Reactive crossfade — a live emotion bump takes the stage alone.
+        # Reactive crossfade -- a live emotion bump takes the stage alone.
         cross = 1.0
         name, _ = self._emotion_state.dominant()
         if name is not None:
             cross = max(0.0, 1.0 - self._emotion_state.alpha(name))
-        alpha = self._intensity * self.AMBIENT_SCALE * stale * cross * my_factor
+        alpha = envelope * self.AMBIENT_SCALE * cross * my_factor
         if alpha < 0.01:
             return
         _evaluate_spec(

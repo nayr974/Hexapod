@@ -2,6 +2,21 @@
 
 REWRITE-PLAN.md section 4.
 
+0.8.19 (brief 475, 2026-11-13) -- A MOOD ARRIVES AND FADES; THE BODY HOLDS NOTHING.
+
+  0.8.18 took the motion out of a held mood and left its STATIC pulls held
+  for good, so a mood whose spec cocks the head (curious's roll 0.15,
+  thinking's 0.40) was a head tilted for as long as the mood lasted
+  (decision 184: "the robot's head is now tilted right basically 100% of the
+  time"). `MoodVoice` now holds nothing: a change of the dominant mood tag
+  plays the spec once as a low arrival (`AMBIENT_SCALE`, still no
+  `OscillatingPull`) under a reactive emotion's own decay -- a private
+  `EmotionState` bumped at the change, the spec's `half_life_s`, pruned at
+  `PRUNE_THRESHOLD` -- and then contributes zero until the tag changes
+  again; a refresh of the same mood plays nothing. The 40-min stale fade is
+  gone with the hold. 467's `mood_emotion` occasions are the reactive
+  `[EMOTION:x]` path's and are unchanged.
+
 0.8.18 (brief 470, 2026-11-13) -- A MOOD IS A POSTURE, NOT A MOTION.
 
   `MoodVoice` evaluated the WHOLE `EMOTION_SPECS` entry for the held mood,
@@ -255,4 +270,4 @@ RANGES, AND A COMPOSED ACT GIVES UP THE FACING CHANNELS INSTEAD.
     counter, and published 0.32 s for a reply that played in full.
 """
 
-__version__ = "0.8.18"
+__version__ = "0.8.19"
