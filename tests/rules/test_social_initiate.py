@@ -79,6 +79,19 @@ class _Answerer:
         self.initiated.append({"rung": rung, "who": who, "why": why})
         return {"event": rows.ACT, "rung": rung, "who": who}
 
+    def address(self, who):
+        """BRIEF 473: the addressing look before a spoken-up line. Recorded;
+        this double has no relay, so it reads `none` and claims nothing."""
+        self.addressed_to = [*getattr(self, "addressed_to", []), who]
+        return {"look": rows.ADDRESS_LOOK_NONE, "bearing_deg": None}
+
+    def addressed(self, run_id):
+        """BRIEF 473: the claimed line's run. Nothing is claimed here."""
+
+    def unaddress(self):
+        """BRIEF 473: the claim's release. Nothing is claimed here."""
+        return False
+
     def register(self, act, *, posterior, run_id=None):
         """**AND `register` IS THE THIRD METHOD THIS GUARD HAS CAUGHT.** Brief
         326 gave `perform._words` an `answerer.register(...)` call -- the

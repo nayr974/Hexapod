@@ -570,6 +570,46 @@ HOLD_REFUSAL_COUNTERS: dict[str, str] = {
 }
 
 
+# =========================================================================
+# BRIEF 473: THE ADDRESSING CLAIM
+# =========================================================================
+#
+# Decision 182 (Ryan, 2026-11-13: "when the robot talks unprompted, it doesn't
+# make an effort to look at me. It should always attempt to look in the
+# direction the person it is addressing was last seen if speaking up"). A line
+# the robot speaks up with first turns the head to the person it addresses and
+# holds it there through the line. It comes through THIS relay, the one
+# arbiter of the head, as a CLAIM with its reason -- never a second route to
+# the neck -- and while the claim stands `set_policy` refuses the writers that
+# would take the head back: the room policy (`explore`, `away`) and every
+# glance (a look at a thing, an answer's glance). What still wins is a new
+# voice onset (`orient`, the sound reflex) and the listener's own track
+# (`follow` of him, or of anyone, which passes his face).
+
+#: The reasons a claim may carry. A closed set of one, asserted by its test.
+CLAIM_ADDRESSING = "addressing"
+CLAIM_REASONS = frozenset({CLAIM_ADDRESSING})
+#: The policy kinds a claim lets through, beside a `follow` of its own person.
+CLAIM_YIELDS = frozenset({"orient"})
+
+
+@dataclass
+class GazeClaim:
+    """The head claimed for one person, for one reason, until released."""
+
+    who: str
+    reason: str
+    #: The relay-clock reading past which the claim is spent on its own: a
+    #: bound for a release that never arrives, so a lost speech edge cannot
+    #: hold the head for ever. Not a freshness window on anybody's bearing.
+    until: float
+    #: The `Orient` the claim put in force for a last-seen bearing, or None.
+    orient: Any = None
+
+    def in_force(self, at: float) -> bool:
+        return at < self.until
+
+
 @dataclass
 class ConversationHold:
     """What the social layer pushed down, and what this episode has spent.
@@ -1494,6 +1534,12 @@ class RelayCounters:
     #: The read of 11-07: 167 arms to 25 releases, some with the flag closed.
     hold_refused_closed: int = 0
     hold_rearms: int = 0
+    #: BRIEF 473: addressing claims made, offers a claim refused, and claims
+    #: ended by their release or by their own bound.
+    claims: int = 0
+    claim_refused: int = 0
+    claim_released: int = 0
+    claim_expired: int = 0
 
     def as_dict(self) -> dict[str, int]:
         return asdict(self)
@@ -1618,6 +1664,8 @@ class GazeRelay:
         #: behaves exactly as it did before this existed -- `in_force` is False
         #: and `refuse` returns None on every offer, which is the way back.
         self.hold = ConversationHold()
+        #: BRIEF 473: the addressing claim in force, or None.
+        self.claim: GazeClaim | None = None
         #: The last refusal the HOLD made, as `<reason> (<kind>)`. Kept apart
         #: from `last_refusal`, which is the document's, because the two
         #: answer different questions and one overwriting the other would make
@@ -1845,6 +1893,15 @@ class GazeRelay:
         where a census can read it off `/health` rather than in three places.
         """
         at = self._clock() if now is None else float(now)
+        #: BRIEF 473: AN ADDRESSING CLAIM IS ASKED FIRST. While the robot
+        #: speaks up to somebody nothing but a voice onset or that person's
+        #: own track takes the head; the refusal is "nothing changed", as the
+        #: hold's is.
+        if self._claim_refuses(policy, at):
+            self.counters.claim_refused += 1
+            self.last_hold_refusal = \
+                f"{CLAIM_ADDRESSING} ({getattr(policy, 'kind', '?')})"
+            return False
         #: BRIEF 378: THE HOLD READS THE CONVERSATION FLAG. It used to be in
         #: force only while armed, and the social layer armed it on the scene's
         #: MOMENTARY state (speaking, a run in flight, mic onset), so in the
@@ -1887,6 +1944,100 @@ class GazeRelay:
             if self.hold.glances > before:
                 self.counters.hold_glanced += 1
         return changed
+
+    # ---- the addressing claim (brief 473) ----------------------------
+
+    def _claim_refuses(self, policy: Policy, at: float) -> bool:
+        """Does the claim in force refuse `policy`? Ends a spent claim first."""
+        claim = self.claim
+        if claim is None:
+            return False
+        if not claim.in_force(at):
+            self._end_claim(at, expired=True)
+            return False
+        kind = str(getattr(policy, "kind", "") or "")
+        if kind in CLAIM_YIELDS:
+            return False
+        if kind == "follow" and getattr(policy, "who", None) in (None, claim.who):
+            return False
+        return True
+
+    def claim_head(self, who: str, *, reason: str, ttl_s: float,
+                   yaw_deg: float | None = None, pitch_deg: float = 0.0,
+                   now: float | None = None) -> bool:
+        """BRIEF 473: claim the head for `who`, for `reason`, until released.
+
+        `ttl_s` is the claim's bound on THIS relay's clock (a caller's clock
+        may be another one: the answerer's is monotonic, this one is wall).
+
+        `Follow(who)` goes in force -- his live track when perception has one
+        -- and with `yaw_deg` (where he was LAST SEEN, when no live track has
+        him) an `Orient` at that bearing over it, held to the claim's bound
+        and returning to `Follow(who)`, so his face, once it comes, is
+        followed. No aside starts while the claim stands. The claim is the
+        arbiter's own entry, so the conversation hold (which refuses the
+        sound reflex and spends a glance budget) is not asked: a look at the
+        person being spoken to is what the hold itself is for. Never raises;
+        False when nothing was claimed.
+        """
+        at = self._clock() if now is None else float(now)
+        if reason not in CLAIM_REASONS or not isinstance(who, str) or not who:
+            return False
+        until = at + max(0.0, float(ttl_s))
+        try:
+            from .gaze_policy import Follow, Orient
+
+            if self.claim is not None:
+                self._end_claim(at, expired=False)
+            driver = self.policy
+            driver._abandon_aside(at)
+            driver.set(Follow(who=who), at)
+            orient = None
+            if yaw_deg is not None:
+                orient = Orient(yaw_deg=float(yaw_deg), pitch_deg=float(pitch_deg),
+                                ttl_s=max(0.0, float(until) - at), then=None)
+                driver.set(orient, at)
+            self.claim = GazeClaim(who=who, reason=reason, until=float(until),
+                                   orient=orient)
+            driver.claimed_until = float(until)
+            self.counters.claims += 1
+            return True
+        except Exception as exc:  # noqa: BLE001 - a claim never stops the relay
+            self.last_error = f"claim_head: {type(exc).__name__}: {exc}"
+            return False
+
+    def release_claim(self, *, now: float | None = None) -> bool:
+        """BRIEF 473: the line is over; the head is the policies' again. Never raises."""
+        at = self._clock() if now is None else float(now)
+        if self.claim is None:
+            return False
+        try:
+            self._end_claim(at, expired=False)
+        except Exception as exc:  # noqa: BLE001
+            self.last_error = f"release_claim: {type(exc).__name__}: {exc}"
+        return True
+
+    def claimed(self, *, now: float | None = None) -> str | None:
+        """BRIEF 473: the reason of the claim in force, or None."""
+        at = self._clock() if now is None else float(now)
+        claim = self.claim
+        return claim.reason if claim is not None and claim.in_force(at) else None
+
+    def _end_claim(self, at: float, *, expired: bool) -> None:
+        claim, self.claim = self.claim, None
+        if claim is None:
+            return
+        self.policy.claimed_until = None
+        if expired:
+            self.counters.claim_expired += 1
+        else:
+            self.counters.claim_released += 1
+        if claim.orient is not None and self.policy.policy == claim.orient:
+            from .gaze_policy import Follow
+
+            #: The last-seen look still in force at the release: his Follow,
+            #: which is where its own expiry would have gone.
+            self.policy.set(Follow(who=claim.who), at)
 
     # ---- the conversation hold (task 146 item 1) ---------------------
 

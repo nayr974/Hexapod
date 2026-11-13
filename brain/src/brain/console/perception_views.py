@@ -2409,6 +2409,70 @@ def object_bearing(store: Any, ref: str, *, now: float | None = None,
 # --------------------------------------------------- 4.2 the idle glance
 
 
+def person_last_bearing(store: Any, who: str, *,
+                        now: float | None = None) -> dict[str, Any] | None:
+    """BRIEF 473: where `who` (a roster key, `id:<name>`) was LAST SEEN, or None.
+
+    Decision 182 (Ryan: "It should always attempt to look in the direction the
+    person it is addressing was last seen if speaking up"), under decision 83:
+    NO FRESHNESS WINDOW. The live roster's bearing when the room places him this
+    tick, else the newest durable `entities` row for that identity (his own
+    row, or a retired row forwarding to it, newest `last_seen` first) that
+    carries a yaw, WHATEVER ITS AGE -- the fallback `_located_people`
+    deliberately refuses, because this caller asks for exactly the place he
+    used to be.
+
+    The yaw is read the way `body.look.look_at_for` reads one: the body frame
+    when the source says `body` and carries `body_yaw_deg` (no arithmetic, the
+    D.6 rule), else the camera-relative bearing as a command yaw, through
+    today's head pose only for a live roster bearing (a remembered one may have
+    been taken during another pan). None when no bearing for him was ever
+    stored: the head is never turned toward an absence.
+    """
+    key = str(who or "").strip()
+    if not key:
+        return None
+    at = _now() if now is None else float(now)
+    missing: list[str] = []
+    snapshot = _state(store, ROOM_STATE_KEY, missing)
+    for entry in ((snapshot or {}).get(ROOM_ROSTER) or []):
+        if not isinstance(entry, Mapping) or entry.get("key") != key:
+            continue
+        bearing = _num_or_none(entry.get(ROSTER_BEARING_RAD))
+        if bearing is None:
+            continue
+        if (entry.get(ROSTER_YAW_FRAME) == "body"
+                and _num_or_none(entry.get(ROSTER_YAW_DEG)) is not None):
+            yaw, frame = float(entry[ROSTER_YAW_DEG]), "body"
+        else:
+            yaw, frame = _command_yaw_deg(bearing), IDENTITY_TF
+            head = head_yaw_now(store, at)
+            if head is not None:
+                yaw, frame = head_camera_to_body_deg(yaw, head), "body"
+        age = _num_or_none(entry.get(ROSTER_LAST_SEEN_AGE_S))
+        return {"yaw_deg": round(yaw, 1), "pitch_deg": 0.0, "frame": frame,
+                "source": "roster", "key": key,
+                "age_s": age if age is not None else _age_s(entry.get("last_seen"), at)}
+    rows = (_rows(store, "entities", missing, where={"key": key}, limit=1)
+            + _rows(store, "entities", missing, where={"merged_into": key},
+                    order="last_seen desc", limit=8))
+    rows = [r for r in rows if r.get("kind") in (None, "person")]
+    rows.sort(key=lambda r: str(r.get("last_seen") or ""), reverse=True)
+    for row in rows:
+        body = _num_or_none(row.get("body_yaw_deg"))
+        if row.get(ROSTER_YAW_FRAME) == "body" and body is not None:
+            yaw, frame = body, "body"
+        else:
+            raw = _num_or_none(row.get("yaw"))
+            if raw is None:
+                continue
+            yaw, frame = _command_yaw_deg(raw), IDENTITY_TF
+        return {"yaw_deg": round(yaw, 1), "pitch_deg": 0.0, "frame": frame,
+                "source": "entities", "key": str(row.get("key") or key),
+                "age_s": _age_s(row.get("last_seen"), at)}
+    return None
+
+
 def refresh_target(store: Any, *, long_: bool = False, now: float | None = None,
                    people_limit: int = PEOPLE_CAP,
                    object_limit: int = OBJECT_CAP) -> dict[str, Any]:

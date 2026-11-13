@@ -169,7 +169,12 @@ def act_row(*, ts: str, kind: str, rung: int, who: str | None, why: str,
             render: str | None = None,
             #: BRIEF 367 (1): what caused the act (`cause_row`), None when the
             #: caller had none to give.
-            cause: Mapping[str, Any] | None = None) -> dict[str, Any]:
+            cause: Mapping[str, Any] | None = None,
+            #: BRIEF 473: the addressing look of a line spoken up with
+            #: (`rows.ADDRESS_LOOKS`) and its bearing; None for an act that
+            #: speaks no line.
+            look: str | None = None,
+            look_bearing_deg: float | None = None) -> dict[str, Any]:
     """`social.act`: one row per act TRIED, delivered or not.
 
     `parts` names the FRAME TYPES an act was composed of and never their
@@ -186,7 +191,10 @@ def act_row(*, ts: str, kind: str, rung: int, who: str | None, why: str,
             "parts": list(parts or []), "render": render,
             "subject_chars": int(subject_chars), "origin": origin,
             "want": str(want or ""),
-            "cause": None if cause is None else dict(cause)}
+            "cause": None if cause is None else dict(cause),
+            "look": look,
+            "look_bearing_deg": (None if look_bearing_deg is None
+                                 else round(float(look_bearing_deg), 1))}
 
 
 #: BRIEF 367: the cause's kind for an act that ANSWERED his look (`answer`).
@@ -516,6 +524,9 @@ class Answerer:
         self.declined_by: dict[str, int] = {}
         self._hub = hub
         self._relay = relay
+        #: BRIEF 473: the run an addressing claim is held for: None with no
+        #: claim, "" while the words run that will speak it is in flight.
+        self._address_run: str | None = None
         self._session_id = session_id
         self._clock = clock
         self._wall = wall
@@ -932,6 +943,85 @@ class Answerer:
         self._awaiting[rid] = _Awaiting(
             self._clock() + rows.AWAIT_SPEECH_END_S, act, posterior)
 
+    def address(self, who: Any) -> dict[str, Any]:
+        """BRIEF 473: before a line the robot speaks up with, turn to `who`.
+
+        Decision 182: at his live face track when the relay has one, else at
+        the direction he was LAST SEEN (`perception_views.person_last_bearing`,
+        whatever its age, decision 83), claimed through the relay -- the one
+        arbiter of the head -- with the reason `addressing`, and held until
+        `unaddress` (the line's speech end, or a run that spoke nothing).
+        Returns `{look, bearing_deg}` for the act row; `look: none` and no
+        claim when there is no relay, nobody named, or no bearing of his was
+        ever stored. Never raises.
+        """
+        none = {"look": rows.ADDRESS_LOOK_NONE, "bearing_deg": None}
+        relay = self._relay
+        if relay is None or not isinstance(who, str) or not who:
+            return none
+        try:
+            from ..body.gaze_relay import CLAIM_ADDRESSING
+            from ..speaking_state import CEILING_S
+
+            #: The bound is the speaking row's own ceiling, the longest a
+            #: reply's audio can legitimately take: a lost speech edge must
+            #: not hold the head for ever. It is no window on his bearing.
+            #: On the RELAY's clock (`now` omitted): this answerer's is
+            #: monotonic and the relay's is wall.
+            if relay.face_live(who):
+                yaw = relay.policy.last_face_yaw
+                if not relay.claim_head(who, reason=CLAIM_ADDRESSING,
+                                        ttl_s=CEILING_S):
+                    return none
+                self._address_run = ""
+                return {"look": rows.ADDRESS_LOOK_LIVE,
+                        "bearing_deg": None if yaw is None else round(float(yaw), 1)}
+            from ..console.perception_views import person_last_bearing
+
+            seen = person_last_bearing(self._store, who, now=self._wall())
+            if seen is None:
+                return none
+            if not relay.claim_head(who, reason=CLAIM_ADDRESSING, ttl_s=CEILING_S,
+                                    yaw_deg=float(seen["yaw_deg"]),
+                                    pitch_deg=float(seen.get("pitch_deg") or 0.0)):
+                return none
+            self._address_run = ""
+            return {"look": rows.ADDRESS_LOOK_LAST_SEEN,
+                    "bearing_deg": float(seen["yaw_deg"])}
+        except Exception:  # noqa: BLE001 - a look never costs the line
+            log.warning("bid: the addressing look at %r failed", who, exc_info=True)
+            return none
+
+    def addressed(self, run_id: Any) -> None:
+        """BRIEF 473: the claimed line is run `run_id`; its speech end releases.
+
+        The edge can land before this (a reply cancelled at its first PCM,
+        326's race), in which case `_ended_runs` already holds it and the
+        claim is released now."""
+        if self._address_run is None:
+            return
+        rid = str(run_id or "")
+        if not rid:
+            self.unaddress()
+            return
+        self._address_run = rid
+        if rid in self._ended_runs:
+            self.unaddress()
+
+    def unaddress(self) -> bool:
+        """BRIEF 473: release the addressing claim, if one is held. Never raises."""
+        if self._address_run is None:
+            return False
+        self._address_run = None
+        relay = self._relay
+        if relay is None:
+            return False
+        try:
+            return bool(relay.release_claim())
+        except Exception:  # noqa: BLE001 - a release never breaks a reply
+            log.warning("bid: the addressing claim was not released", exc_info=True)
+            return False
+
     def note_speech_end(self, run_id: Any, *, reason: str = "") -> bool:
         """BRIEF 326: **THIS RUN'S SPEECH HAS STOPPED.** Never raises.
 
@@ -963,6 +1053,9 @@ class Answerer:
         rid = str(run_id or "")
         if not rid:
             return False
+        #: BRIEF 473: the line the head was claimed for is over.
+        if self._address_run is not None and self._address_run == rid:
+            self.unaddress()
         try:
             entry = self._awaiting.pop(rid, None)
             if entry is None:

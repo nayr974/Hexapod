@@ -1243,7 +1243,21 @@ ACT_KEYS = frozenset({
     #: opening's kind -- or for an answer, the look it answered. None only on an
     #: act whose caller had no cause to give (a words-job fallback).
     "cause",
+    #: BRIEF 473: WHERE THE HEAD WAS TURNED BEFORE A LINE THE ROBOT SPOKE UP
+    #: WITH -- `ADDRESS_LOOKS`, and the bearing it was turned to (degrees, the
+    #: command frame), None on `none`. Both None on an act that speaks no line
+    #: (rungs 0 to 3), for `parts`' reason: on every row, never sometimes.
+    "look", "look_bearing_deg",
 })
+#: BRIEF 473: the addressing look's three readings. `live`: the listener's live
+#: face track; `last_seen`: the newest stored bearing for him, whatever its age
+#: (decision 83); `none`: no bearing of his was ever stored, and the line was
+#: spoken as before.
+ADDRESS_LOOK_LIVE = "live"
+ADDRESS_LOOK_LAST_SEEN = "last_seen"
+ADDRESS_LOOK_NONE = "none"
+ADDRESS_LOOKS: tuple[str, ...] = (ADDRESS_LOOK_LIVE, ADDRESS_LOOK_LAST_SEEN,
+                                  ADDRESS_LOOK_NONE)
 RUNG_GLANCE = 0
 RUNG_EMOTION = 1
 ACT_RUNGS: tuple[int, ...] = (RUNG_GLANCE, RUNG_EMOTION)
@@ -1570,6 +1584,10 @@ __all__ = [
     "ACT_GLANCE",
     "ACT_KEYS",
     "ACT_OPEN",
+    "ADDRESS_LOOKS",
+    "ADDRESS_LOOK_LAST_SEEN",
+    "ADDRESS_LOOK_LIVE",
+    "ADDRESS_LOOK_NONE",
     "ACT_WORDS",
     "KIND_FOR_RUNG",
     "ACT_KEYS",

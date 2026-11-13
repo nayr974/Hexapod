@@ -1000,6 +1000,13 @@ class GazePolicyDriver:
         #: synthetic target back to his last bearing; the first face of his
         #: that passes ends it early. None when no return is in flight.
         self._return_until: float | None = None
+        #: BRIEF 473: THE ADDRESSING CLAIM'S HOLD ON THE ASIDE. Set by the relay
+        #: (`GazeRelay.claim_head`, the one arbiter) to the claim's expiry while
+        #: the robot speaks up to somebody, and None again at its release: no
+        #: look-aside STARTS inside it, so the head stays on the listener for
+        #: the line. Not a policy -- an aside is never one (226) -- so it is a
+        #: bound on the aside's own clock, read in `_aside_step`.
+        self.claimed_until: float | None = None
         self.counts = DriverCounts()
         self.buckets = Buckets()
         self.policy: Policy = policy
@@ -1654,6 +1661,11 @@ class GazePolicyDriver:
             #: of `/health` must be able to tell this from a band that correctly
             #: says there are no asides in the current focus state.
             self.counts.asides_unwired += 1
+            return None
+        if self.claimed_until is not None and at < self.claimed_until:
+            #: BRIEF 473: speaking up to him, the head holds on him: no aside
+            #: begins and the cadence is redrawn after the claim's release.
+            self._aside_due = None
             return None
         if self._aside_until is not None:
             if at < self._aside_until and not self._cut_short():

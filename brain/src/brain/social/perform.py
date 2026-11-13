@@ -576,6 +576,15 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
     #: one: it has the 360 s evidence this site does not.
     spoken = ""
     delivered = False
+    #: **BRIEF 473: SPEAKING UP, THE HEAD TURNS TO THE LISTENER FIRST.** Every
+    #: line this function asks for is one no turn of his opened -- the agenda's
+    #: items, a pursuit line, the night note, the subconscious's connect, a
+    #: ritual's greeting, a goal, an intention -- so this is the one site.
+    #: After every refusal above (none of them speaks) and BEFORE the words
+    #: run, so the look is commanded before the first word; held through the
+    #: line by the relay's claim and released at the line's speech end, or in
+    #: the `finally` below when nothing was spoken.
+    look = _address(answerer, who=who, present=present)
     try:
         #: **THE ANSWERER IS FORWARDED**, and the first version passed None, which the
         #: brief's own third sequence caught: with no answerer a lower-rung reply reads as
@@ -627,6 +636,9 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
         #: carried off any other outcome would be a line nobody heard.
         if spoke:
             spoken = str(said.get("text") or "")
+            #: BRIEF 473: the claim is this run's; its speech end releases it.
+            if look["claimed"]:
+                answerer.addressed(said.get("run_id"))
         #: D3's row is written HERE and not before the call, because `live_answer` is
         #: the one column H4 scores the engine against and it does not exist until the
         #: words job has reported. A row written at `ask` time would have carried the
@@ -719,7 +731,8 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
         row = rows_act(rung=rung, who=who, why=_act_why(decision),
                        opening=opening, delivered=spoke, decision=decision,
                        openness=openness, run_id=said.get("run_id"), at=row_at,
-                       want=want)
+                       want=want, look=look["look"],
+                       look_bearing_deg=look["bearing_deg"])
         try:
             store.append("ledger", {"source": rows.SOURCE, "json": row}, writer=WRITER)
         except Exception:  # noqa: BLE001 - a row never costs the act
@@ -740,6 +753,9 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
         #: BRIEF 472: a raise that was not spoken spent nothing.
         if not delivered:
             _release(store, reach, at=row_at)
+            #: BRIEF 473: and a line not spoken holds no look.
+            if look["claimed"]:
+                answerer.unaddress()
         if ritual is not None:
             #: `was_silent` IS "no line to quote", which is the same reading
             #: `honor` itself takes: a non-empty `spoken` is the honoured day,
@@ -894,9 +910,44 @@ def _want_of(store: Any, decision: Mapping[str, Any]) -> tuple[str, str, str]:
     return store_key, note, want
 
 
+def _address(answerer: Any, *, who: str | None,
+             present: Sequence[str] = ()) -> dict[str, Any]:
+    """BRIEF 473: the addressing look, through the answerer's relay. Never raises.
+
+    The person addressed is the decision's `who`; a decision naming nobody
+    addresses the one person present when there is exactly one. Returns
+    `{look, bearing_deg, claimed}`; `look: none` with no answerer, nobody to
+    address, or no bearing of theirs ever stored.
+    """
+    out: dict[str, Any] = {"look": rows.ADDRESS_LOOK_NONE, "bearing_deg": None,
+                           "claimed": False}
+    person = who
+    if not person:
+        keys = [k for k in present if isinstance(k, str) and k]
+        person = keys[0] if len(keys) == 1 else None
+    if not person or answerer is None:
+        return out
+    try:
+        got = answerer.address(person)
+    except Exception:  # noqa: BLE001 - a look never costs the line
+        log.warning("perform: the addressing look raised", exc_info=True)
+        return out
+    if not isinstance(got, Mapping):
+        return out
+    look = got.get("look")
+    if look not in rows.ADDRESS_LOOKS:
+        return out
+    out["look"] = look
+    out["bearing_deg"] = got.get("bearing_deg")
+    out["claimed"] = look != rows.ADDRESS_LOOK_NONE
+    return out
+
+
 def rows_act(*, rung: int, who: str | None, why: str, opening: str | None,
              delivered: bool, decision: Mapping[str, Any], run_id: Any,
-             at: float, openness: str = "", want: str = "") -> dict[str, Any]:
+             at: float, openness: str = "", want: str = "",
+             look: str | None = None,
+             look_bearing_deg: float | None = None) -> dict[str, Any]:
     """The `social.act` row for a spoken act, through `bid.act_row`.
 
     Built by the WRITER of every other act row rather than assembled here, so a
@@ -946,7 +997,9 @@ def rows_act(*, rung: int, who: str | None, why: str, opening: str | None,
         want=want,
         render=None,
         #: BRIEF 367 (1): the cause, as for every other act the gate allowed.
-        cause=cause_of(decision))
+        cause=cause_of(decision),
+        #: BRIEF 473: where the head was turned before the line, and to what.
+        look=look, look_bearing_deg=look_bearing_deg)
 
 
 def _fire_intention(store: Any, decision: Mapping[str, Any], *,
