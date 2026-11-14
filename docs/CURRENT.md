@@ -1818,7 +1818,11 @@ subject present ("Magic: The Gathering"); `goals.pass` minted 0, updated 2, refu
 citable), 4 pre-471 goals stand ("Audit internal search tool reliability" 0.65 -> 0.7), 1 archived (poem);
 `night.note` 6189525 "The briefing has 3 stories." Brief 478 written. ZERO PASSES answered: not a defect:
 `body.rest` latched quiet 05:36:40Z (depth 0.31), ten minutes before 476's restart, and quiet stops every pass.
-Next: 478; 476's hour again with turns; his eyes on the head at rest.
+476's HOUR WITH TURNS (2026-11-14 10:12Z; 09:11:39-10:11:38Z): looks 5, all Tier A, 1 cancelled at onset, close 2 ms max;
+gist 57 of 57 Tier A, 0 cancelled; thought eye a 4, b 1, none 1. His replies n 5: first audio p50 955, p90
+1192, max 3452 ms (11-13: n 53, p50 917, p90 1300, max 2397). One reply above the old max; n too small;
+asked what was in flight on Tier A at that turn's onset. 478's land waits on the nightly full receipt.
+Next: 478's DONE with the once-run for 11-13; the 3452 ms turn's answer; his eyes on the head at rest.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
