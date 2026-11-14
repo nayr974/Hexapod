@@ -1842,7 +1842,13 @@ wait for `goals.step_written` runs to 20:00Z; the DONE quotes the step.
 turns): 53 `social.initiate` occasions, the mull's drive drained 4648 times, and NO row records a mull
 performed (refusals mostly `no_drive`, `cost`, `refractory`); resting again since 19:24Z. 451's goal step has
 no path but an afforded mull, so no goal was stepped. Brief 481 written: the robot actually mulls.
-Next: 481; his eyes on the head at rest and the camera thoughts.
+481 STEP 0 (2026-11-14 20:10Z; the 53 occasions of 15:30-19:24Z): 17 never offered a mull (`restless` and `armed` both
+0; `mood.tick` re-zeroes restless whenever he is engaged); of 36 offered: 20 refused on cost (value + pressure
+- dampers short of floor 11 x penalty 1 or 3), 11 `no_drive` (dampers conversing 20, told-silent 26, his-turn
+>= value), 3 posterior, 2 resting. `drained` 4648 is candidates produced, one per tick, nothing spent (the
+planning session's "drive used up" was wrong). `refractory` is a 60 s timer per (who, rung) on `social.act`:
+it goes (decision 83). The rows carry counts only, not the numbers compared.
+Next: 481's build and DONE; his eyes on the head at rest and the camera thoughts.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
