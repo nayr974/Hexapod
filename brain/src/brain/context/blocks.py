@@ -50,6 +50,7 @@ from mind.people import is_stranger_key
 from mind.reach_out import STATE as REACH_OUT_STATE_KEY
 from mind.seen_activity import is_null_mint as _is_refused_mint
 
+from mind import goals as _goals
 from mind import residents as _residents
 
 from ..room_sight import ROOM_FRESH_S, Sight, room_sight
@@ -1972,8 +1973,10 @@ def _curiosity_picks(rows: Any, now: float, avoid: Sequence[str], limit: int,
 
 
 def on_my_mind_goal(row: Any) -> str:
-    """The focus goal's line as its writer rendered it (`goals.goal_line`)."""
-    return _text(row.get("goal_line")) if isinstance(row, Mapping) else ""
+    """The focus goal's line as its writer rendered it (`goals.goal_line`).
+
+    BRIEF 480 (2): without the placeholder step a pre-480 row stored."""
+    return _goals.bare_line(_text(row.get("goal_line"))) if isinstance(row, Mapping) else ""
 
 
 def _trigger_text(trigger: Mapping[str, Any]) -> str:

@@ -276,8 +276,11 @@ def test_A_GOAL_WITH_NO_DOABLE_STEP_TAKES_NONE(store):
     at = epoch(_turn(store)["ts"])
     _goal(store, at=at, step="Ask Ryan which birds he has seen, when he is in the room")
     assert goals.prepare_daily_step(store, at) is None
+    #: BRIEF 480 (2): a goal born with no step is not stepped: it is asked
+    #: for its first step instead.
     _goal(store, at=at, title="A goal born with no step", step="")
-    assert goals.prepare_daily_step(store, at) is None
+    pass_ = goals.prepare_daily_step(store, at)
+    assert pass_ is not None and pass_.writes_step and "The step to take now" not in pass_.user
 
 
 def test_HIS_ANSWER_ON_THE_HEARD_LIST_IS_THE_STEPS_INPUT(store):

@@ -620,18 +620,19 @@ def test_an_INERT_next_step_is_REPLACED_and_one_with_a_verb_is_KEPT(store):
     assert goals._activate_next_step("when he next mentions the hall light") == \
         "when he next mentions the hall light"
 
+    #: BRIEF 480 (2): an inert step is NO step, never the placeholder.
     for inert in ("let it rest", "play it by ear", "same posture", "wait and see",
-                  "let it arrive on its own", "", "   "):
-        assert goals._activate_next_step(inert) == goals.ACTIVE_FALLBACK, inert
+                  "let it arrive on its own", "", "   ", goals.ACTIVE_FALLBACK):
+        assert goals._activate_next_step(inert) == "", inert
 
     #: AND IT RUNS ON EVERY WRITE, which is the claim that matters: the model's
     #: own inert phrase never reaches the row.
     state = goals.empty_state()
     goal = goals.mint(state, title="A thing", now=BASE, next_step="let it rest")
-    assert goal["next_step"] == goals.ACTIVE_FALLBACK
+    assert goal["next_step"] == ""
     out = goals.apply_update(state, goal, {"next_step": "let it sit for a while"}, now=BASE)
     assert out["step_replaced"] is True
-    assert goal["next_step"] == goals.ACTIVE_FALLBACK
+    assert goal["next_step"] == ""
     out = goals.apply_update(state, goal, {"next_step": "draft it on Friday"}, now=BASE)
     assert out["step_replaced"] is False
     assert goal["next_step"] == "draft it on Friday"

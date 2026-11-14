@@ -620,7 +620,8 @@ def _goal(ctx: Ctx) -> str:
     this line's gate; when it arrives it takes a slot beside this one.
     """
     row = ctx.row(GOALS_KEY)
-    line = _text(row.get("goal_line")) if row is not None else ""
+    #: BRIEF 480 (2): the placeholder step a pre-480 row stored is never shown.
+    line = _goals.bare_line(_text(row.get("goal_line"))) if row is not None else ""
     #: BRIEF 404: ONE OWNER. The prelude's `## On my mind` renders the focus
     #: goal with its next step; when the SEALED prelude carries this same line
     #: the turn would show it twice, so the Self block drops its copy. A goal

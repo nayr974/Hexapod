@@ -287,9 +287,12 @@ _INERT_IDIOM_RE = re.compile(
     r"nothing (to \w+|much|new|concrete|for now|yet|else))\b",
     re.I,
 )
-#: s12's fixed sentence, verbatim. One sentence and not a family of them: it is
-#: the thing the model reads back tomorrow, and a rotating phrasing would make
-#: "did the backstop fire" unanswerable from the row.
+#: s12's fixed sentence, verbatim. BRIEF 480 (2): IT IS NEVER STORED OR SHOWN.
+#: 479's MTG goal was minted with it as its step, and the Self block said it to
+#: the robot as if it were the step. A goal with no active step now has NO step
+#: (`next_step` ""), and the goals step faculty writes it one at its next run
+#: (`needs_step`). The constant stays so a row written before 480 is read
+#: without it (`load`, `bare_line`).
 ACTIVE_FALLBACK = "Name one concrete thing I can do or check next, and a cue for when."
 
 #: The bound on a step, a note and a title. A `state` row with no per-field cap
@@ -303,19 +306,38 @@ ID_CHARS = 48
 
 def _activate_next_step(text: object) -> str:
     """s12's INVERTED rule: keep a step that names an action or a cue, else
-    replace it with `ACTIVE_FALLBACK`.
+    NO step ("").
 
-    Erring toward the fallback is the SAFE direction -- the fallback still
-    forces a revisit -- which is why the probe is an allowlist of action and cue
-    shapes rather than a blocklist of holding postures.
+    BRIEF 480 (2): the "else" was `ACTIVE_FALLBACK`, stored on the goal. It is
+    now the empty step, which the step faculty fills (`needs_step`); the
+    placeholder sentence is never written. The probe is still an allowlist of
+    action and cue shapes rather than a blocklist of holding postures.
     """
     body = truncate(str(text or "").strip(), STEP_CHARS)
-    if not body:
-        return ACTIVE_FALLBACK
+    if not body or body == ACTIVE_FALLBACK:
+        return ""
     probe = _INERT_IDIOM_RE.sub(" ", body)
     if _ACTION_VERB_RE.search(probe) or _CUE_RE.search(probe):
         return body
-    return ACTIVE_FALLBACK
+    return ""
+
+
+#: BRIEF 480 (2): the clause a pre-480 `goal_line` carried for the placeholder.
+_FALLBACK_CLAUSE = f" (next: {ACTIVE_FALLBACK})"
+
+
+def bare_line(line: object) -> str:
+    """BRIEF 480 (2): a stored goal line with the placeholder's clause taken
+    out, for the readers of a row written before 480 (the Self block, the
+    prelude's `On my mind`)."""
+    return str(line or "").replace(_FALLBACK_CLAUSE, "")
+
+
+def needs_step(goal: Mapping[str, Any]) -> bool:
+    """BRIEF 480 (2): an active goal of the nightly pass with no step: the step
+    faculty writes it one (`prepare_daily_step`)."""
+    return (not is_enrichment(goal) and str(goal.get("status") or ACTIVE) == ACTIVE
+            and not _activate_next_step(goal.get("next_step")))
 
 
 # --------------------------------------------------------- the artefact rule
@@ -425,6 +447,12 @@ def load(store: StoreLike) -> dict[str, Any]:
         state["goals"] = []
     if not isinstance(state.get("archived"), list):
         state["archived"] = []
+    #: BRIEF 480 (2): a row written before 480 carries the placeholder as a
+    #: step; it is read as no step, and the next save writes it so.
+    for goal in (*state["goals"], *state["archived"]):
+        if isinstance(goal, dict) and str(goal.get("next_step") or "").strip() == ACTIVE_FALLBACK:
+            goal["next_step"] = ""
+    state["goal_line"] = bare_line(state.get("goal_line"))
     return state
 
 
@@ -654,7 +682,7 @@ def render_goal_line(state: Mapping[str, Any], *, hint: bool = False,
     if not title:
         return ""
     line = f"Working toward: {title}"
-    step = str(goal.get("next_step") or "").strip()
+    step = _activate_next_step(goal.get("next_step"))
     if step:
         line += f" (next: {step})"
     if now is not None:
@@ -696,9 +724,9 @@ def mint(state: dict[str, Any], *, title: str, now: float, horizon: str = "near"
         "kind": kind if kind in KINDS else KIND_DEFAULT,
         "horizon": horizon if horizon in HORIZONS else "near",
         "motivation": truncate(str(motivation or "").strip(), MOTIVATION_CHARS),
-        #: EVERY `next_step` WRITE PASSES THROUGH, including a mint with none:
-        #: a goal born without a step is the holding posture the rule exists to
-        #: prevent, and it is born with the fallback instead.
+        #: EVERY `next_step` WRITE PASSES THROUGH, including a mint with none.
+        #: BRIEF 480 (2): a goal born without an active step is born with NO
+        #: step, never the placeholder, and the step faculty writes it one.
         "next_step": _activate_next_step(next_step),
         "progress": 0.0,
         "progress_note": "",
@@ -745,8 +773,12 @@ def apply_update(state: dict[str, Any], goal: dict[str, Any], item: Mapping[str,
 
     step = str(item.get("next_step") or "").strip()
     if step:
+        #: BRIEF 480 (2): an inert step is refused and the goal KEEPS the step
+        #: it had (it used to be replaced by the placeholder); `step_replaced`
+        #: still counts the refusal.
         active = _activate_next_step(step)
-        goal["next_step"] = active
+        if active:
+            goal["next_step"] = active
         out["step_replaced"] = active != step
 
     want = str(item.get("status") or "").strip()
@@ -1075,7 +1107,7 @@ NIGHTLY_SCHEMA: dict[str, Any] = {
                     "kind": {"type": "string"},
                     "horizon": {"type": "string"},
                     "motivation": {"type": "string"},
-                    "next_step": {"type": "string"},
+                    "next_step": {"type": "string", "minLength": 1},
                     #: BRIEF 451: where the goal came from, and who it is about.
                     #: BRIEF 479 (1): REQUIRED and never empty, so the model
                     #: cannot answer without it (`nightly_schema` narrows the
@@ -1084,7 +1116,9 @@ NIGHTLY_SCHEMA: dict[str, Any] = {
                               "minItems": 1},
                     "about": {"type": "string"},
                 },
-                "required": ["title", "cites"],
+                #: BRIEF 480 (1): `next_step` REQUIRED and never empty, so a new
+                #: goal comes with its first step (479's MTG goal came with none).
+                "required": ["title", "cites", "next_step"],
             },
         },
         "focus": {"type": "string"},
@@ -1153,7 +1187,8 @@ def _goal_lines(g: Mapping[str, Any]) -> str:
     step; this only says so.
     """
     spoken = _spoken_entries(g)
-    step = str(g.get("next_step") or "")
+    #: BRIEF 480 (2): a goal with no step says so, never the placeholder.
+    step = _activate_next_step(g.get("next_step")) or "(no step yet)"
     answered = tells_him(step) and any(
         str(e.get("note") or "").startswith(HEARD_PREFIX) for e in spoken)
     head = (f"- [{g.get('id')}] \"{g.get('title')}\" "
@@ -1371,6 +1406,16 @@ def _source_lines(sources: Mapping[str, Mapping[str, Any]], kind: str) -> list[s
             if s.get("kind") == kind]
 
 
+#: BRIEF 480 (1): the first step, said once and used by the nightly pass and
+#: the step faculty's step-writing pass alike.
+NEXT_STEP_RULE = (
+    "Every `new` goal carries `next_step`: ONE thing you can do yourself with "
+    "what you have (ask him one question at a good moment, look something up, "
+    "watch for a thing on the desk, bring him a finding) and the occasion that "
+    "would make it timely (when he next sits at the desk, when he mentions it "
+    "again) -- never a clock time.")
+
+
 def nightly_messages(state: Mapping[str, Any], digest: Any,
                      sources: Mapping[str, Mapping[str, Any]] | None = None
                      ) -> list[dict[str, Any]]:
@@ -1402,6 +1447,8 @@ def nightly_messages(state: Mapping[str, Any], digest: Any,
         "happened.",
         "EVERY next_step is a concrete thing to DO or CHECK with a cue for WHEN "
         "-- never a holding posture ('let it rest', 'wait and see').",
+        #: BRIEF 480 (1): what a new goal's first step is.
+        NEXT_STEP_RULE,
         #: **THE MODEL IS TOLD THE ARTEFACT RULE**, which brief 324 requires in
         #: so many words. The deterministic test is still the authority -- a
         #: prose contract does not hold on these models (#31) -- but a model
@@ -1596,7 +1643,9 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
               "refused": 0, "meta_refused": 0, "uncited_archived": 0,
               #: BRIEF 479 (2): a goal the match cited, and one the match
               #: found carried but that is about the robot's own workings.
-              "matched": 0, "workings_refused": 0}
+              "matched": 0, "workings_refused": 0,
+              #: BRIEF 480 (3): an update to a goal this pass archives.
+              UPDATES_ARCHIVED: 0}
     #: BRIEF 479 (3): each dropped update or focus WITH ITS TEXT.
     dropped: list[dict[str, Any]] = []
     #: BRIEF 471 (3): THE GAP IS ON THE PASS, so a failed night never reads as a
@@ -1614,19 +1663,6 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
         #: unknown id however the dict is ordered.
         known = {str(g.get("id") or "") for g in (state.get("goals") or [])
                  if isinstance(g, Mapping) and not is_enrichment(g)}
-        for item in (payload.get("update") or []):
-            ident = str((item or {}).get("id") or "")
-            #: BRIEF 479 (3): the id as the model spelled it, folded, then
-            #: tried against the titles; a miss is dropped WITH ITS TEXT.
-            goal = resolve(state, ident, known)
-            if goal is None:
-                counts["dropped_ids"] += 1
-                dropped.append(_dropped(item, "update"))
-                continue
-            applied = apply_update(state, goal, item or {}, now=now)
-            counts["updated"] += 1
-            counts["steps_replaced"] += int(bool(applied["step_replaced"]))
-            counts["artefact_refused"] += int(bool(applied["artefact_refused"]))
         #: BRIEF 451 (5): the night's allowance, 2 with his turns present.
         allowed = new_max(sources)
         uncited = _take_new(state, payload.get("new"), sources, allowed=allowed,
@@ -1650,6 +1686,32 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
                 refused.extend(still)
         else:
             refused.extend(uncited)
+        #: BRIEF 480 (3): WHAT IS ARCHIVED IS DECIDED BEFORE ANY UPDATE IS
+        #: APPLIED. 479's pass applied 3 updates and then retired those goals
+        #: under 471's rule (`uncited_archived` 4): the new goals are taken
+        #: first, the uncited old ones retired if one was minted, and only
+        #: then are the updates read, an update to a goal now closed dropped.
+        counts["uncited_archived"] += (retire_uncited(state, now=now)
+                                       if counts["minted"] else 0)
+        for item in (payload.get("update") or []):
+            ident = str((item or {}).get("id") or "")
+            #: BRIEF 479 (3): the id as the model spelled it, folded, then
+            #: tried against the titles; a miss is dropped WITH ITS TEXT.
+            goal = resolve(state, ident, known)
+            if goal is None:
+                counts["dropped_ids"] += 1
+                dropped.append(_dropped(item, "update"))
+                continue
+            if str(goal.get("status") or ACTIVE) in CLOSED_STATUSES:
+                #: BRIEF 480 (3): THIS PASS IS ARCHIVING IT, so the update is
+                #: dropped WITH ITS TEXT and never lands on an archived row.
+                counts[UPDATES_ARCHIVED] += 1
+                dropped.append(_dropped(item, DROPPED_ARCHIVED))
+                continue
+            applied = apply_update(state, goal, item or {}, now=now)
+            counts["updated"] += 1
+            counts["steps_replaced"] += int(bool(applied["step_replaced"]))
+            counts["artefact_refused"] += int(bool(applied["artefact_refused"]))
         want = str(payload.get("focus") or "").strip()
         focus = resolve(state, want) if want else None
         if focus is not None:
@@ -1724,6 +1786,10 @@ CITED_BY_MATCH = "match"
 #: update or focus: `[{id, as, progress_delta, progress_note, next_step, status}]`,
 #: `as` one of `update` / `focus`.
 DROPPED_FIELD = "dropped"
+#: BRIEF 480 (3): the `as` of a dropped update aimed at a goal this pass
+#: archives, and the `goals.pass` / `last_pass` count of them.
+DROPPED_ARCHIVED = "archived"
+UPDATES_ARCHIVED = "updates_archived"
 #: BRIEF 479 (2): his own name is never in his own turns, so it is not one of
 #: the words a goal about him must find there.
 _HIS_NAME_RE = re.compile(r"\bryan(?:'s|s)?\b", re.I)
@@ -2384,6 +2450,9 @@ class StepPass:
     timeout_s: float = STEP_TIMEOUT_S
     tier: str = STEP_TIER
     priority: int = STEP_PRIORITY
+    #: BRIEF 480 (2): the pass writes a stepless goal its first step
+    #: (`apply_daily_step` reads `next_step` off the answer) instead of taking one.
+    writes_step: bool = False
 
 
 def prepare_step(store: StoreLike, now: float, *, goal_id: str = "",
@@ -2473,6 +2542,100 @@ DAILY_STEP_SYSTEM = (
 )
 
 
+#: **BRIEF 480 (2): A GOAL WITH NO STEP GETS ONE FROM THIS FACULTY.** The same
+#: idle tick, harness, name, refractory and budget as the day's step: the goal
+#: with no step (`needs_step`, the focus first) is asked for its first step,
+#: one thing the robot can do itself and the occasion that makes it timely
+#: (`NEXT_STEP_RULE`), through the inverted rule. Writing the step is not
+#: taking one (no `log` entry, no `step_day`); the next due tick may take it.
+#: ONE ASK A ROBOT-DAY per goal (`STEP_ASKED_DAY_FIELD`), so an answer that
+#: names nothing is not asked for again every refractory.
+STEP_ASKED_DAY_FIELD = "step_asked_day"
+EVENT_STEP_WRITTEN = "goals.step_written"
+WRITE_STEP_SYSTEM = (
+    "You are a small robot with a life of your own. You are working toward "
+    "something and it has no next step yet. Name the ONE next step: "
+    + NEXT_STEP_RULE.split(": ", 1)[1]
+    + " Answer with one short private thought and the step, in a sentence."
+)
+WRITE_STEP_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["thought", "next_step"],
+    "properties": {"thought": {"type": "string"},
+                   "next_step": {"type": "string", "minLength": 1}},
+}
+
+
+def asked_today(goal: Mapping[str, Any], now: float, tz: str = DEFAULT_TZ) -> bool:
+    """BRIEF 480 (2): was this goal asked for its first step this robot-day?"""
+    return str(goal.get(STEP_ASKED_DAY_FIELD) or "") == reach_out.robot_day(now, tz)
+
+
+def _cited_words(store: StoreLike, goal: Mapping[str, Any]) -> list[str]:
+    """His words the goal grew from (its `from` turn refs), bounded; [] when
+    the store cannot say."""
+    out: list[str] = []
+    for src in (goal.get(FROM_FIELD) or ()):
+        if not isinstance(src, Mapping) or src.get("kind") != CITE_TURN:
+            continue
+        try:
+            rows = store.query("turns", where={"id": src.get("ref")}, limit=1)
+        except Exception:  # noqa: BLE001 - context, never a reason to skip
+            rows = []
+        for row in rows or ():
+            text = truncate(" ".join(str(row.get("text") or "").split()), HIS_TURN_CHARS)
+            if text:
+                out.append(text)
+    return out
+
+
+def _write_step_pass(store: StoreLike, goal: Mapping[str, Any], *, by: str) -> StepPass:
+    lines = [f"What you are working toward: {goal.get('title')}"]
+    if goal.get("motivation"):
+        lines.append(f"Why: {goal.get('motivation')}")
+    for words in _cited_words(store, goal):
+        lines.append(f"Ryan said: {words}")
+    for entry in [*_nightly_notes(goal), *_spoken_entries(goal)]:
+        lines.append(f"Earlier ({entry.get('at')}): {entry.get('note')}")
+    lines.append("It has no next step yet. Name the one next step.")
+    return StepPass(system=WRITE_STEP_SYSTEM, user="\n".join(lines),
+                    goal_id=str(goal["id"]), by=by, schema=dict(WRITE_STEP_SCHEMA),
+                    writes_step=True)
+
+
+def record_first_step(store: StoreLike, goal_id: str, text: object, *, now: float,
+                      tz: str = DEFAULT_TZ, by: str = "",
+                      thought: str = "") -> dict[str, Any]:
+    """BRIEF 480 (2): a stepless goal's first step, through the inverted rule.
+
+    Kept: `next_step` is written and the goal line re-rendered by `save`. An
+    answer that names nothing to do: refused with its text, and the goal stays
+    stepless until tomorrow's ask. One `goals.step_written` row either way."""
+    words = truncate(" ".join(str(text or "").split()), STEP_CHARS) \
+        if isinstance(text, str) else ""
+    state = load(store)
+    goal = find(state, goal_id)
+    if goal is None or not needs_step(goal):
+        return {"advanced": False, "step_written": False, "goal": goal_id,
+                "refused": "no stepless active goal answers"}
+    step = _activate_next_step(words)
+    day = reach_out.robot_day(now, tz)
+    goal[STEP_ASKED_DAY_FIELD] = day
+    if step:
+        goal["next_step"] = step
+    save(store, state, now=now)
+    refused = "" if step else "the step names nothing to do"
+    _row(store, EVENT_STEP_WRITTEN, {"at": round(float(now), 3), "goal": goal["id"],
+                                     "day": day, "by": str(by or ""), "step": step,
+                                     "refused": refused,
+                                     "answer": "" if step else words,
+                                     "thought": bool(str(thought or "").strip())})
+    out = {"advanced": False, "step_written": bool(step), "goal": goal["id"],
+           "step": step, "day": day}
+    return {**out, "refused": refused} if refused else out
+
+
 def unused_answer(goal: Mapping[str, Any]) -> Mapping[str, Any] | None:
     """His newest `he said:` entry on the goal that no step has taken yet."""
     for entry in reversed(_spoken_entries(goal)):
@@ -2508,12 +2671,19 @@ def daily_step_goal(state: Mapping[str, Any], now: float, *,
                     tz: str = DEFAULT_TZ) -> dict[str, Any] | None:
     """The goal whose step is due: active, the nightly pass's own (never an
     enrichment goal, which has its plan), doable, and not stepped this
-    robot-day. The focus goal first, then the most recently progressed."""
+    robot-day. The focus goal first, then the most recently progressed.
+
+    BRIEF 480 (2): or a goal with NO step not yet asked for one this
+    robot-day, in the same order: its first step is what is due."""
     focus = pick_focus(_without_enrichment(state))
     rows = [g for g in active_goals(state) if not is_enrichment(g)]
     rows.sort(key=lambda g: (str(g.get("id") or "") != focus,
                              -(epoch(g.get("last_progressed")) or 0.0)))
     for goal in rows:
+        if needs_step(goal):
+            if not asked_today(goal, now, tz):
+                return goal
+            continue
         if doable(goal) and not stepped_today(goal, now, tz):
             return goal
     return None
@@ -2525,6 +2695,9 @@ def prepare_daily_step(store: StoreLike, now: float, *, goal_id: str = "",
     None when no goal is due (none doable, or each already stepped today)."""
     state = load(store)
     goal = find(state, goal_id) if goal_id else daily_step_goal(state, now, tz=tz)
+    if goal is not None and needs_step(goal):
+        #: BRIEF 480 (2): a stepless goal is asked for its first step.
+        return None if asked_today(goal, now, tz) else _write_step_pass(store, goal, by=by)
     if goal is None or is_enrichment(goal) or str(goal.get("status") or ACTIVE) != ACTIVE \
             or not doable(goal) or stepped_today(goal, now, tz):
         return None
@@ -2591,6 +2764,10 @@ def apply_daily_step(store: StoreLike, now: float, reply: Mapping[str, Any] | No
     """The day's step's answer, recorded. A reply with no text is not a step."""
     if not isinstance(reply, Mapping):
         return {"advanced": False, "refused": "no answer", "goal": pass_.goal_id}
+    if getattr(pass_, "writes_step", False):
+        return record_first_step(store, pass_.goal_id, str(reply.get("next_step") or ""),
+                                 now=now, tz=tz, by=pass_.by,
+                                 thought=str(reply.get("thought") or ""))
     return record_daily_step(store, pass_.goal_id, str(reply.get("text") or ""),
                              now=now, tz=tz, by=pass_.by,
                              thought=str(reply.get("thought") or ""))
@@ -2774,6 +2951,15 @@ __all__ = [
     "noticed",
     "ABOUT_SELF",
     "EVENT_DAILY_STEP",
+    "EVENT_STEP_WRITTEN",
+    "DROPPED_ARCHIVED",
+    "NEXT_STEP_RULE",
+    "STEP_ASKED_DAY_FIELD",
+    "UPDATES_ARCHIVED",
+    "asked_today",
+    "bare_line",
+    "needs_step",
+    "record_first_step",
     "HIS_SOURCES",
     "INTERESTS_STATE",
     "META_CAP",

@@ -108,7 +108,10 @@ def test_an_answer_WITHOUT_CITES_fails_the_SCHEMA_the_call_is_given(store):
     #: Only a token the pass was shown is a citation the shape allows.
     with pytest.raises(jsonschema.ValidationError):
         jsonschema.validate({"new": [{"title": MELODY, "cites": ["t999999"]}]}, schema)
-    jsonschema.validate({"new": [{"title": MELODY, "cites": [f"t{turn['id']}"]}]}, schema)
+    #: BRIEF 480 (1): a new goal also carries its first step.
+    jsonschema.validate({"new": [{"title": MELODY, "cites": [f"t{turn['id']}"],
+                                  "next_step": "Look it up and tell him when he is back"}]},
+                        schema)
 
 
 def test_an_UNCITED_goal_his_turn_CARRIES_is_minted_cited_by_MATCH_with_that_turn(store):
