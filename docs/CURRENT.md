@@ -1838,7 +1838,11 @@ step is the placeholder (the model gave none); 3 updates went to goals archived 
 only inside an afforded mull (`inner_life.mull` -> `_idle_goal_step`) and the gate refuses every mull while
 the robot rests (`gates.asleep` true); the MTG goal's stored step is still the placeholder (read as none). A
 wait for `goals.step_written` runs to 20:00Z; the DONE quotes the step.
-Next: 480's DONE (the MTG step, once the robot is awake); his eyes on the head at rest and the camera thoughts.
+480 DONE, PART 4 BLOCKED (2026-11-14 20:06Z): no `goals.step_written` by 20:05Z. AWAKE 15:30-19:24Z (25 `person.enter`, 41
+turns): 53 `social.initiate` occasions, the mull's drive drained 4648 times, and NO row records a mull
+performed (refusals mostly `no_drive`, `cost`, `refractory`); resting again since 19:24Z. 451's goal step has
+no path but an afforded mull, so no goal was stepped. Brief 481 written: the robot actually mulls.
+Next: 481; his eyes on the head at rest and the camera thoughts.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -2255,7 +2259,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 480 (a new goal comes with its first step) -> then briefs from it and his reports. THE PLANNING
+party once 347 is done. Order: 481 (awake and idle, the robot actually mulls; a held goal is a reason to) -> then briefs from it and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2278,7 +2282,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 480 (`docs/tasks/480-a-new-goal-comes-with-its-first-step.md`): NOW. 476-479 LANDED (479: 60a7bcf0).
+2a. 481 (`docs/tasks/481-awake-and-idle-the-robot-mulls.md`): NOW. 476-480 LANDED (480: eac7e079, its part 4 moved into 481).
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
