@@ -1834,7 +1834,11 @@ THE FIRST CITED GOAL, now the focus: "Engage with the unboxed Star Trek MTG star
 Star Trek magic the gathering cards.", t24396 "It was a whole starter set."); refused 0; ARCHIVED the 4
 uncited old goals (Atlas Sound, acoustic geolocation, search-tool audit, temporal cross-referencing). Its next
 step is the placeholder (the model gave none); 3 updates went to goals archived in the same pass. Brief 480.
-Next: 480; his eyes on the head at rest and on the camera thoughts.
+480 ON ORIGIN (2026-11-14 14:05Z; eac7e079 13:05:30Z, published 13:05:50Z W0 E0); part (4) WAITS: the step faculty runs
+only inside an afforded mull (`inner_life.mull` -> `_idle_goal_step`) and the gate refuses every mull while
+the robot rests (`gates.asleep` true); the MTG goal's stored step is still the placeholder (read as none). A
+wait for `goals.step_written` runs to 20:00Z; the DONE quotes the step.
+Next: 480's DONE (the MTG step, once the robot is awake); his eyes on the head at rest and the camera thoughts.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
