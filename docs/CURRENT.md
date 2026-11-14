@@ -1808,7 +1808,12 @@ rungs the sum of 6.0 x 0.5^(age/1800 s) per unprompted line (working value); onc
 remainder halves every 300 s; no day reset; row keys `said`, `said_added`, `held_by`. `CAP`, `cap`,
 `reach_out.refused` gone. RATIFIED: 472's lock only makes two simultaneous lines both count; no guard against
 two at once (that would be a new hard rule). The Self hint shows while pressure is under 12.0 (builder's value).
-Next: the read of the 11-13 nightly (~08:45Z 11-14); 476's live hour; his eyes on the head at rest.
+476's LIVE HOUR (2026-11-14 07:14Z; 06:10:38-07:10:38Z, `person.enter` 6184871): gist 60 of 60 on Tier A, 0 cancelled;
+`subconscious.look` 0 and `subconscious.thought` 0 (last thought 05:27:22Z, BEFORE 476's restart; /health seen
+171, below_bar 101); his turns in the hour 0 (11-13 day: n 53, first audio p50 917, p90 1300, max 2397 ms).
+The hour answers nothing about delay. OPEN: no subconscious pass at all since 476's restart with him present:
+asked whether that is 466/468's screen or 476's doing.
+Next: the read of the 11-13 nightly (~08:45Z 11-14); 476's hour again with turns; the zero-pass answer.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
