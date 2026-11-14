@@ -44,6 +44,7 @@ under `memory`.
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import re
@@ -168,8 +169,17 @@ HIS_SOURCES: tuple[str, ...] = ("voice", "web")
 #: no turns, and says so on its outcome (`his_turns_why`).
 NO_SESSION = "no live session handed in"
 #: How much of his day reaches the prompt: the newest turns, oldest first.
+#: **BRIEF 478: THE SCAN IS PER SOURCE.** It was the newest 500 `role=user`
+#: rows of the session, of which the social layer's `overheard` rows are most:
+#: on 11-13 there were 1097 of them against his 61 voice turns, the 500th
+#: newest was turn 25122, and the pass saw 10 of his turns (`goals.refused`
+#: 6189522, `his_turns` 10) -- none of them turn 24392, "So on the Star Trek
+#: magic the gathering cards." Each of `HIS_SOURCES` is now read on its own.
 HIS_TURNS_SCAN = 500
-PROMPT_HIS_TURNS = 24
+#: BRIEF 478: "the nightly prompt shows his day's turns": a whole day of his
+#: (61 on 11-13), bounded by a count and a character budget, newest kept.
+PROMPT_HIS_TURNS = 80
+PROMPT_HIS_CHARS = 8000
 HIS_TURN_CHARS = 240
 #: BRIEF 450's row (`mind.interests.STATE`, `ITEMS_MEMBER`), respelled so
 #: this module imports nothing of 450's and a tree without it reads no
@@ -1122,13 +1132,20 @@ def his_turns(store: StoreLike, target_date: _date, *, tz: str = DEFAULT_TZ,
     if not sources or not live:
         return []
     start, end = daynotes.note_day_bounds(target_date, tz)
+    rows: list[Mapping[str, Any]] = []
     try:
-        rows = store.query("turns", where={"role": "user", "session_id": live},
-                           order="id desc", limit=HIS_TURNS_SCAN)
+        #: BRIEF 478: one read per source of his, so the social layer's own
+        #: `role=user` rows (`overheard`, `presence`) cannot crowd his out.
+        for source in sources:
+            rows.extend(store.query("turns", where={"role": "user", "session_id": live,
+                                                    "source": source},
+                                    order="id desc", limit=HIS_TURNS_SCAN))
     except Exception:  # noqa: BLE001 - a read never costs the pass
         log.warning("goals: his turns could not be read", exc_info=True)
         return []
+    rows.sort(key=lambda r: -(_valid_turn(r.get("id")) or 0))
     out: list[dict[str, Any]] = []
+    chars = 0
     for row in rows:
         text = " ".join(str(row.get("text") or "").split())
         if str(row.get("source") or "") not in sources or not text:
@@ -1139,7 +1156,11 @@ def his_turns(store: StoreLike, target_date: _date, *, tz: str = DEFAULT_TZ,
         turn = _valid_turn(row.get("id"))
         if turn is None:
             continue
-        out.append({"id": turn, "text": truncate(text, HIS_TURN_CHARS)})
+        said = truncate(text, HIS_TURN_CHARS)
+        chars += len(said)
+        if chars > PROMPT_HIS_CHARS:
+            break
+        out.append({"id": turn, "text": said})
         if len(out) >= PROMPT_HIS_TURNS:
             break
     out.reverse()
@@ -1339,13 +1360,22 @@ def nightly_messages(state: Mapping[str, Any], digest: Any,
         f"`new`: at most {new_max(sources)}, and only if a real new intention is "
         "evident IN RYAN'S LIFE: something he said today, an interest, a topic "
         "you have worked on, or something you found out.",
+        #: BRIEF 478 (2): what a goal that grows from his day looks like, and
+        #: what it is never about (the four pre-451 goals were the robot's
+        #: own search tool and protocols).
+        "Read what Ryan said today FIRST and let new goals GROW FROM IT: "
+        "something to find out, to make, to bring him, or to try, about a "
+        "thing he cares about or one of your own interests in the world. "
+        "Never a goal about your own memory, search, tools, prompts or how you "
+        "work.",
         #: BRIEF 451 (1): the citation, and the refusal said out loud so the
         #: model is not refused with no idea why (324's reasoning for the
         #: artefact rule).
-        "Every `new` goal carries `cites`: the bracketed tokens it came from "
-        "(`t<id>` a thing Ryan said, `i<n>` an interest, `p<n>` a topic, `c<n>` "
-        "something found out). A new goal that cites none of the listed tokens "
-        "is REFUSED. Your own day summary and intentions are not sources.",
+        "Every `new` goal carries `cites`: the bracketed tokens it grew from, "
+        "naming the turn ids (`t<id>`) of the things Ryan said that it came "
+        "from (`i<n>` an interest, `p<n>` a topic, `c<n>` something found out "
+        "also count). A new goal that cites none of the listed tokens is "
+        "REFUSED. Your own day summary and intentions are not sources.",
         #: BRIEF 451 (3): the meta cap.
         "Every `new` goal carries `about`: `him`, `world` or `self`. At most "
         f"{META_CAP} active goal may be about yourself; a second is refused.",
@@ -1499,11 +1529,17 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
         payload, why = call_json(digest, messages, NIGHTLY_SCHEMA,
                                  schema_name="goals", consumer="goals.nightly")
     out["retried"] = retried
+    #: BRIEF 478 (2): the refused goals WITH THEIR TEXT, whether the pass sent
+    #: the uncited ones back, and (on a night that minted nothing) the model's
+    #: own answers, so an empty night shows what was said.
+    refused: list[dict[str, Any]] = []
+    resent = False
+    resend_answer: Mapping[str, Any] | None = None
     counts = {"updated": 0, "minted": 0, "dropped_ids": 0, "steps_replaced": 0,
               "artefact_refused": 0, "archived": 0, "new_over_cap": 0,
               #: BRIEF 451: a new goal citing nothing it was shown, and a
               #: second goal about the robot itself.
-              "refused": 0, "meta_refused": 0}
+              "refused": 0, "meta_refused": 0, "uncited_archived": 0}
     #: BRIEF 471 (3): THE GAP IS ON THE PASS, so a failed night never reads as a
     #: quiet one ("" on a night whose call came back). The pool's own dependency
     #: gaps (a curate step that failed) ride beside it.
@@ -1531,48 +1567,27 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
             counts["artefact_refused"] += int(bool(applied["artefact_refused"]))
         #: BRIEF 451 (5): the night's allowance, 2 with his turns present.
         allowed = new_max(sources)
-        for offered in (payload.get("new") or []):
-            item: Mapping[str, Any] = offered if isinstance(offered, Mapping) else {}
-            if counts["minted"] >= allowed:
-                break
-            #: BRIEF 451 (1): NO CITATION, NO GOAL. A refused row does not
-            #: spend the night's allowance: the next row is still read.
-            cites = cited(item, sources)
-            if not cites:
-                counts["refused"] += 1
-                continue
-            #: BRIEF 451 (3): the meta cap, counted over the ACTIVE goals as
-            #: they stand now, a goal minted a moment ago included.
-            about = str(item.get(ABOUT_FIELD) or "").strip().lower()
-            about = about if about in ABOUTS else ""
-            if about_self({"title": item.get("title"), ABOUT_FIELD: about}) and sum(
-                    1 for g in active_goals(state)
-                    if not is_enrichment(g) and about_self(g)) >= META_CAP:
-                counts["meta_refused"] += 1
-                continue
-            #: s12's `apply_model`: "new goals (respect the active cap)". The
-            #: cap is re-read each time round rather than once before the loop,
-            #: so a `NEW_MAX` above 1 would still stop at the cap.
-            if len(active_goals(state)) >= ACTIVE_CAP:
-                counts["new_over_cap"] = counts.get("new_over_cap", 0) + 1
-                continue
-            made = mint(state, now=now,
-                        title=str(item.get("title") or ""),
-                        kind=str(item.get("kind") or ""),
-                        horizon=str(item.get("horizon") or "near"),
-                        motivation=str(item.get("motivation") or ""),
-                        next_step=item.get("next_step"),
-                        origin="pass")
-            if made is not None:
-                #: BRIEF 471 (4): the run's own clock, which the night's note
-                #: reads to name a goal minted since he left (`created` is the
-                #: target day's noon, the anchor the ladder reads).
-                made[MINTED_AT_FIELD] = iso(run_clock())
-                made[CITES_FIELD] = cites
-                made[FROM_FIELD] = [{"kind": sources[c]["kind"], "ref": sources[c]["ref"]}
-                                    for c in cites]
-                made[ABOUT_FIELD] = about or (ABOUT_SELF if about_self(made) else "")
-            counts["minted"] += int(made is not None)
+        uncited = _take_new(state, payload.get("new"), sources, allowed=allowed,
+                            counts=counts, refused=refused, now=now)
+        if uncited and counts["minted"] < allowed:
+            #: BRIEF 478 (2): AN UNCITED GOAL IS SENT BACK ONCE, WITH THAT SAID.
+            #: 11-13's pass refused two goals for citing nothing while ten of
+            #: his turns were citable (`goals.refused` 6189522); the model was
+            #: never told. Only the resend's `new` is read; a goal still
+            #: uncited is refused and its text kept on `goals.refused`.
+            resent = True
+            again, why_again = call_json(
+                digest, resend_messages(messages, payload, uncited), NIGHTLY_SCHEMA,
+                schema_name="goals", consumer="goals.nightly")
+            if again is None:
+                refused.extend({**r, "resend": why_again or "no answer"} for r in uncited)
+            else:
+                resend_answer = again
+                still = _take_new(state, again.get("new"), sources, allowed=allowed,
+                                  counts=counts, refused=refused, now=now)
+                refused.extend(still)
+        else:
+            refused.extend(uncited)
         want = str(payload.get("focus") or "").strip()
         if want and find(state, want) is not None:
             state["focus_id"] = want
@@ -1583,35 +1598,163 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     #: cites nothing of his turns or the world (all four pre-451 goals, 462 B)
     #: is retired by the first pass that mints a cited one: ABANDONED with
     #: `retired`, then archived below like any closed goal, never deleted.
-    counts["uncited_archived"] = (retire_uncited(state, now=now)
-                                  if counts["minted"] else 0)
+    counts["uncited_archived"] += (retire_uncited(state, now=now)
+                                   if counts["minted"] else 0)
     #: The archive runs whatever the call did, so a `done` the model set and a
     #: `done` a live caller set leave by the same door and nudge by the same
     #: two hooks.
     counts["archived"] = len(archive_closed(state, now=now))
+    #: BRIEF 478: a resend's own refusals are counted once, by the row's list.
+    counts["refused"] = sum(1 for r in refused if r.get("why") == REFUSED_UNCITED)
+    counts["meta_refused"] = sum(1 for r in refused if r.get("why") == REFUSED_META)
+    answers: dict[str, Any] = {}
+    if payload is not None and not counts["minted"]:
+        answers[ANSWER_FIELD] = raw_answer(payload)
+        if resend_answer is not None:
+            answers[RESEND_ANSWER_FIELD] = raw_answer(resend_answer)
     state["last_pass"] = {"at": iso(now), "date": day, "skipped": "", "gap": gap,
-                          "retried": retried, **counts}
+                          "retried": retried, "resent": resent, **counts, **answers}
     save(store, state, now=now)
-    if counts["refused"] or counts["meta_refused"]:
-        #: BRIEF 451: ONE `goals.refused` row per pass, counts only (443's
-        #: `curiosity.refused` shape).
+    if refused:
+        #: BRIEF 451: ONE `goals.refused` row per pass (443's
+        #: `curiosity.refused` shape). BRIEF 478 (2): WITH EACH GOAL'S TEXT
+        #: (`REFUSED_GOALS_FIELD`), so a refusal can be read and not only
+        #: counted.
         _row(store, REFUSED_EVENT, {"at": now, "ts": iso(now), "date": day,
                                     "count": counts["refused"] + counts["meta_refused"],
                                     "uncited": counts["refused"],
                                     "meta": counts["meta_refused"],
-                                    "his_turns": out["his_turns"]})
+                                    "his_turns": out["his_turns"], "resent": resent,
+                                    REFUSED_GOALS_FIELD: refused})
     _row(store, PASS_EVENT, {"at": now, "ts": iso(now), "date": day,
-                             "gap": gap, "retried": retried,
+                             "gap": gap, "retried": retried, "resent": resent,
                              **counts, **{f"decay_{k}": v for k, v in decayed.items()},
                              "active": len(active_goals(state)),
                              "archived_total": len(state.get("archived") or []),
-                             "focus": bool(state.get("focus_id"))})
-    return {**out, **counts, "active": len(active_goals(state)),
+                             "focus": bool(state.get("focus_id")), **answers})
+    return {**out, **counts, "resent": resent, "active": len(active_goals(state)),
             "focus": str(state.get("focus_id") or "")}
 
 
+#: BRIEF 478 (2): the `goals.refused` member that carries each refused goal's
+#: text: `[{title, motivation, next_step, cites, about, why}]`, `why` one of
+#: `REFUSED_UNCITED` (no listed token cited, after the one resend) or
+#: `REFUSED_META` (a second goal about the robot itself); `resend` is the
+#: resend call's failure when it did not come back.
+REFUSED_GOALS_FIELD = "goals"
+REFUSED_UNCITED = "uncited"
+REFUSED_META = "meta"
+#: BRIEF 478: the model's own answer on a pass that minted nothing (and the
+#: resend's), on `goals.pass` and `last_pass`, bounded.
+ANSWER_FIELD = "answer"
+RESEND_ANSWER_FIELD = "resend_answer"
+ANSWER_CHARS = 4000
+#: BRIEF 478 (2): what the resend says. The model is told what was refused
+#: and why, once.
+RESEND_TEXT = (
+    "These new goals were REFUSED because they cite none of the listed tokens:\n"
+    "{titles}\n"
+    "Send them again in `new`, each with `cites` naming the turn ids (`t<id>`) "
+    "of what Ryan said that it grew from (or an `i`, `p` or `c` token listed "
+    "above), or leave out any that did not grow from one. Return bare JSON; "
+    "only `new` is read.")
+
+
+def raw_answer(payload: Mapping[str, Any] | None) -> str:
+    """The model's answer as it came back, as JSON text, bounded."""
+    try:
+        text = json.dumps(dict(payload or {}), ensure_ascii=False, sort_keys=True)
+    except (TypeError, ValueError):
+        text = str(payload)
+    return truncate(text, ANSWER_CHARS)
+
+
+def resend_messages(messages: Sequence[Mapping[str, Any]], payload: Mapping[str, Any],
+                    uncited: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """BRIEF 478 (2): the first call's messages, its answer, and the refusal."""
+    titles = "\n".join(f'- "{r.get("title")}" (cites: {r.get("cites") or "none"})'
+                       for r in uncited)
+    return [*(dict(m) for m in messages),
+            {"role": "assistant", "content": raw_answer(payload)},
+            {"role": "user", "content": RESEND_TEXT.format(titles=titles)}]
+
+
+def _refused(item: Mapping[str, Any], why: str) -> dict[str, Any]:
+    """One refused goal, with its text (BRIEF 478)."""
+    raw = item.get(CITES_FIELD)
+    return {"title": truncate(str(item.get("title") or ""), TITLE_CHARS),
+            "motivation": truncate(str(item.get("motivation") or ""), MOTIVATION_CHARS),
+            "next_step": truncate(str(item.get("next_step") or ""), STEP_CHARS),
+            "cites": [str(c) for c in raw] if isinstance(raw, list) else str(raw or ""),
+            "about": str(item.get(ABOUT_FIELD) or ""), "why": why}
+
+
+def _take_new(state: dict[str, Any], offered: Any,
+              sources: Mapping[str, Mapping[str, Any]], *, allowed: int,
+              counts: dict[str, int], refused: list[dict[str, Any]],
+              now: float) -> list[dict[str, Any]]:
+    """Mint what an answer's `new` may mint; return the UNCITED ones refused.
+
+    A meta-refused goal goes straight onto `refused` (a resend would not
+    change who it is about); an uncited one is returned, for the caller to
+    send back once or refuse.
+    """
+    uncited: list[dict[str, Any]] = []
+    for row in (offered if isinstance(offered, list) else []):
+        item: Mapping[str, Any] = row if isinstance(row, Mapping) else {}
+        if counts["minted"] >= allowed:
+            break
+        #: BRIEF 451 (1): NO CITATION, NO GOAL. A refused row does not
+        #: spend the night's allowance: the next row is still read.
+        cites = cited(item, sources)
+        if not cites:
+            uncited.append(_refused(item, REFUSED_UNCITED))
+            continue
+        #: BRIEF 451 (3): the meta cap, counted over the ACTIVE goals as
+        #: they stand now, a goal minted a moment ago included.
+        about = str(item.get(ABOUT_FIELD) or "").strip().lower()
+        about = about if about in ABOUTS else ""
+        if about_self({"title": item.get("title"), ABOUT_FIELD: about}) and sum(
+                1 for g in active_goals(state)
+                if not is_enrichment(g) and about_self(g)) >= META_CAP:
+            refused.append(_refused(item, REFUSED_META))
+            continue
+        #: s12's `apply_model`: "new goals (respect the active cap)". The
+        #: cap is re-read each time round rather than once before the loop,
+        #: so a `NEW_MAX` above 1 would still stop at the cap.
+        #: BRIEF 478: once this pass has minted a cited goal, the uncited old
+        #: ones are retired NOW (471's rule, which ran only after the loop),
+        #: so four of them do not hold the night's second cited goal off the
+        #: cap of five (11-13: four uncited goals stood).
+        if len(active_goals(state)) >= ACTIVE_CAP and counts["minted"]:
+            counts["uncited_archived"] += retire_uncited(state, now=now)
+        if len(active_goals(state)) >= ACTIVE_CAP:
+            counts["new_over_cap"] = counts.get("new_over_cap", 0) + 1
+            continue
+        made = mint(state, now=now,
+                    title=str(item.get("title") or ""),
+                    kind=str(item.get("kind") or ""),
+                    horizon=str(item.get("horizon") or "near"),
+                    motivation=str(item.get("motivation") or ""),
+                    next_step=item.get("next_step"),
+                    origin="pass")
+        if made is not None:
+            #: BRIEF 471 (4): the run's own clock, which the night's note
+            #: reads to name a goal minted since he left (`created` is the
+            #: target day's noon, the anchor the ladder reads).
+            made[MINTED_AT_FIELD] = iso(run_clock())
+            made[CITES_FIELD] = cites
+            made[FROM_FIELD] = [{"kind": sources[c]["kind"], "ref": sources[c]["ref"]}
+                                for c in cites]
+            made[ABOUT_FIELD] = about or (ABOUT_SELF if about_self(made) else "")
+        counts["minted"] += int(made is not None)
+    return uncited
+
+
 def _row(store: StoreLike, event: str, payload: Mapping[str, Any]) -> None:
-    """One ledger row per pass. COUNTS AND FLAGS, never a title.
+    """One ledger row per pass. COUNTS AND FLAGS, never a title -- save two
+    BRIEF 478 members: `goals.refused`'s refused goals with their text, and a
+    pass's `answer` on a night that minted nothing.
 
     A goal's title is the robot's own sentence about its direction and the row
     is a series: `focus` is a BOOL, not an id, so the series says whether there

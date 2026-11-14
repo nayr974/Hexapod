@@ -284,21 +284,21 @@ def test_his_sources_are_the_brains_own_spelling():
     assert interests.live_session({"BRAIN_SESSION_ID": "live-1"}) == "live-1"
 
 
-def test_a_theme_on_TWO_days_adds_nothing_and_on_THREE_adds(store):
+def test_a_theme_on_ONE_day_adds_a_weak_interest_and_each_return_adds_again(store):
     """The theme is in the digest AND in his turns of each day. BRIEF 471 (2):
-    the digest's field is now `subjects` (short noun phrases), not `themes`."""
+    the digest's field is now `subjects` (short noun phrases), not `themes`.
+    BRIEF 478 (1) amends 450's three-day bar: ONE day's carried subject adds a
+    weak interest, and each further day it returns adds again."""
     days = [TARGET - _dt.timedelta(days=n) for n in (2, 1, 0)]
-    for day, text in zip(days[:2], THEME_TALK, strict=False):
-        said(store, day, text)
-        out = run(store, day, subjects=["bird migration"])
-        assert out["from_theme"] == 0
-    assert active(store) == []
-    last = said(store, days[2], THEME_TALK[2])
-    out = run(store, days[2], subjects=["Bird migration"])
-    assert out["from_theme"] == 1
+    turns = []
+    for n, (day, text) in enumerate(zip(days, THEME_TALK, strict=True)):
+        turns.append(said(store, day, text))
+        out = run(store, day, subjects=["bird migration" if n else "Bird migration"])
+        assert out["from_theme"] == 1, out
+        assert out["added" if n == 0 else "reinforced"] == 1, out
     rows = active(store)
-    assert len(rows) == 1 and rows[0]["topic"] == "bird migration"
-    assert rows[0]["evidence"] == [f"turn:{last}"]
+    assert len(rows) == 1 and rows[0]["topic"] == "Bird migration"
+    assert rows[0]["evidence"] == [f"turn:{t}" for t in turns]
 
 
 def test_a_digest_theme_HIS_TURNS_never_carried_adds_NOTHING(store):
@@ -317,10 +317,15 @@ def test_a_digest_theme_HIS_TURNS_never_carried_adds_NOTHING(store):
 
 
 def test_a_theme_seen_twice_on_ONE_day_is_one_day(store):
+    """BRIEF 478: one day mints one weak interest; re-running that night adds
+    nothing twice (the same turn's ref is `seen`)."""
     said(store, TARGET, THEME_TALK[0])
     for _ in range(3):
         run(store, TARGET, subjects=["bird migration"])
-    assert active(store) == []
+    rows = active(store)
+    assert len(rows) == 1 and len(rows[0]["evidence"]) == 1, rows
+    assert rows[0]["charge"] == pytest.approx(
+        interests.INCREMENTS[interests.SOURCE_THEME], abs=1e-3)
 
 
 # ------------------------------------------------------------------ 6. decay

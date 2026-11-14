@@ -143,6 +143,9 @@ KINDS = ("resolved", "steps", "goals", "interests", "remembered", "ideas", "wond
 #: minted is the row the named goal cites. The titles are read off
 #: `state.mind.goals` by their `goals.MINTED_AT_FIELD` (the run's clock).
 GOAL_PASS_EVENT = (goals.LEDGER_SOURCE, goals.PASS_EVENT)
+#: BRIEF 478 (3): the state row's, the outcome's and `night.note`'s flag for a
+#: night with nothing of its own to say (no text, no item).
+EMPTY_FIELD = "empty"
 #: How many new goals or interests the note names by title.
 NAMED_MAX = 2
 #: BRIEF 471 (4): the note runs AFTER the two passes whose work it reports.
@@ -501,7 +504,8 @@ def compose(store: Any, *, now: float, tz: str = DEFAULT_TZ, gap: str = "") -> d
     A second night of ONE absence keeps the first night's `created_ts`: the
     item is the same want, upserted, and its age is measured from the row
     that first carried it. An empty gather writes the row with `things` 0 and
-    mints nothing.
+    mints nothing; so does a gather of the briefing alone (BRIEF 478: the row
+    says `empty`, its text is "").
     """
     left = last_leave(store, now=now)
     since, since_row = (left if left is not None else (now - FALLBACK_SINCE_S, 0))
@@ -517,8 +521,14 @@ def compose(store: Any, *, now: float, tz: str = DEFAULT_TZ, gap: str = "") -> d
     if same_leave and prior.get("returned_ts"):
         read_from = max(since, as_float(prior.get("until")))
     gathered = gather(store, since=read_from, until=now)
-    rows = rows_of(gathered)
-    text = render(gathered)
+    #: BRIEF 478 (3): A COUNT OF BRIEFING STORIES IS NOT A NOTE. 11-13's note
+    #: (`night.note` 6189525) was "The briefing has 3 stories." and was offered
+    #: as an agenda item. With nothing of the robot's own to say (`things_of`:
+    #: no finding, step, new goal or interest, fact, idea or question) the
+    #: night writes no text and mints no item, and its row says `empty`.
+    empty = things_of(gathered) <= 0
+    rows = [] if empty else rows_of(gathered)
+    text = "" if empty else render(gathered)
     created = carried or now
     row: dict[str, Any] = {
         "date": local_date(now, tz), "since": round(since, 3),
@@ -526,14 +536,14 @@ def compose(store: Any, *, now: float, tz: str = DEFAULT_TZ, gap: str = "") -> d
         "until": round(now, 3), "created_ts": round(created, 3), "returned_ts": None,
         "things": things_of(gathered) if rows else 0, "counts": counts_of(gathered),
         "rows": rows, "gather": {k: list(v) for k, v in gathered.items()},
-        "text": text, "item": IDENT if rows else "",
+        "text": text, "item": IDENT if rows else "", EMPTY_FIELD: empty,
         #: BRIEF 471 (3): what the night could not do, so an empty note after
         #: a failed night never reads as a quiet one.
         "gap": gap,
     }
     ok = write_state(store, STATE, row, writer=WRITER)
     out = {"ok": bool(ok), "things": row["things"], "rows": len(rows),
-           "item": False, "at": iso(now), "gap": gap}
+           "item": False, "at": iso(now), "gap": gap, EMPTY_FIELD: empty}
     if rows and text and ok:
         ref, created_item = agenda.offer(
             store, item_for(shelf_s=shelf_end(
@@ -543,7 +553,8 @@ def compose(store: Any, *, now: float, tz: str = DEFAULT_TZ, gap: str = "") -> d
         out["created"] = bool(created_item)
     append_ledger(store, LEDGER_SOURCE, {
         "event": EVENT, "at": round(now, 3), "things": row["things"],
-        "rows": len(rows), "item": bool(out["item"]), "gap": gap, **row["counts"]},
+        "rows": len(rows), "item": bool(out["item"]), "gap": gap, EMPTY_FIELD: empty,
+        **row["counts"]},
         writer=WRITER)
     return out
 
@@ -589,6 +600,7 @@ def register_faculties() -> None:
 
 __all__ = [
     "AFTER",
+    "EMPTY_FIELD",
     "EVENT",
     "GOAL_PASS_EVENT",
     "NAMED_MAX",

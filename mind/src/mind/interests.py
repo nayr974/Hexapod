@@ -17,11 +17,18 @@ one evidence ref (a row id):
                  (`resolve_via`, `resolved_source`);
 * `music`     -- music the robot itself chose (relief's MUSIC rows on the
                  ledger, `event='mind.relief'`);
-* `theme`     -- a theme recurring in HIS turns (`HIS_SOURCES`, the live
-                 session) across `THEME_DAYS` or more robot-days: the
-                 digest names the day's SUBJECTS (BRIEF 471: its `subjects`,
-                 short noun phrases, not its sentence `themes`), and one
-                 counts for a day only when his own turns of that day carry it.
+* `theme`     -- a subject HIS turns (`HIS_SOURCES`, the live session)
+                 carried on a robot-day: the digest names the day's SUBJECTS
+                 (BRIEF 471: its `subjects`, short noun phrases, not its
+                 sentence `themes`), and one counts for a day only when his
+                 own turns of that day carry it. BRIEF 478: ONE such day mints
+                 a weak interest (`INCREMENTS[theme]`, under a 4-day half-life
+                 it fades in about a week), each further day it returns adds
+                 again, and a subject that does not return fades. There is no
+                 count of days as a bar: 11-13's "Magic: The Gathering" was
+                 carried by his turn 24392 and recorded under `themes` with
+                 days ["2026-11-13"], and the old three-day bar
+                 (`THEME_DAYS`) kept it from the interests (`from_theme` 0).
 
 THE DECAY IS s13's: |charge| >= `CORE_AT` is core and halves over
 `CORE_HALF_LIFE_D`, the rest over `HALF_LIFE_D`, sign preserved, from the
@@ -122,10 +129,8 @@ INCREMENTS: dict[str, float] = {
 
 #: Brief 450 (2): "a topic worked on three or more nights".
 TOPIC_NIGHTS = 3
-#: Brief 450 (2): "across three or more days".
-THEME_DAYS = 3
-#: How far back a theme's days count. Three days inside two weeks is a
-#: recurring theme; three days across a year is not.
+#: How far back a theme's days are remembered on the row (`themes`). BRIEF
+#: 478: the days are a record of when it came up, not a bar to pass.
 THEME_WINDOW_D = 14
 #: The bound on the theme memory. The row is one `state` value.
 THEMES_KEEP = 64
@@ -572,14 +577,15 @@ def carried_by(theme: str, turns: Sequence[Mapping[str, Any]]) -> Mapping[str, A
 def theme_evidence(state: dict[str, Any], themes: Sequence[object], day: str,
                    turns: Sequence[Mapping[str, Any]] = ()) -> list[tuple[str, str]]:
     """Record under `day` each of tonight's themes HIS turns carried; return
-    `(topic, ref)` for each now seen on `THEME_DAYS` or more days inside the
-    window.
+    `(topic, ref)` for EACH ONE carried (BRIEF 478: one day is enough; the
+    interest is weak and `touch` strengthens it each day it returns).
 
     The digest names the day's themes over the whole day (the robot's inner
     life and a bench included); a theme counts for `day` ONLY when `turns`
     -- his own, `his_turns` -- carry it (`carried_by`). The memory is on this
     row (`themes`: slug -> `{topic, days[]}`), because the digest row holds
-    one day. The ref is `turn:<id>`, the newest of his turns that carried it.
+    one day. The ref is `turn:<id>`, the newest of his turns that carried it,
+    so a re-run of one night is `seen` by `touch` and adds nothing twice.
     """
     memory = {str(k): dict(v) for k, v in (state.get("themes") or {}).items()
               if isinstance(v, Mapping)}
@@ -604,11 +610,12 @@ def theme_evidence(state: dict[str, Any], themes: Sequence[object], day: str,
         match = next((k for k, v in memory.items()
                       if k == key or _same(str(v.get("topic") or ""), theme)), key)
         slot = memory.setdefault(match, {"topic": theme, "days": []})
-        fresh = day not in (slot.get("days") or [])
         days = sorted({str(d) for d in (slot.get("days") or []) if _recent(d)} | {day})
         slot["days"] = days
-        if fresh and len(days) >= THEME_DAYS:
-            out.append((str(slot.get("topic") or theme), f"turn:{turn.get('id')}"))
+        #: BRIEF 478: NO COUNT OF DAYS AS A BAR. The pre-478 test was `fresh
+        #: and len(days) >= THEME_DAYS` (3), so a re-run of a recorded day
+        #: and any subject on its first or second day added nothing.
+        out.append((str(slot.get("topic") or theme), f"turn:{turn.get('id')}"))
     for slot in memory.values():
         slot["days"] = [d for d in (slot.get("days") or []) if _recent(d)]
     kept = sorted(((k, v) for k, v in memory.items() if v.get("days")),
@@ -638,7 +645,7 @@ def subject_evidence(state: dict[str, Any], subjects: Sequence[object], day: str
     """BRIEF 471 (2): the theme source, read from the digest's `subjects`.
 
     Only a phrase `is_subject` passes goes on to `theme_evidence`, whose
-    carried-by-his-turns test and `THEME_DAYS` recurrence are unchanged; the
+    carried-by-his-turns test is unchanged (BRIEF 478: one day is enough); the
     digest's sentence `themes` are no longer read here (they stay for mood and
     goals, which they already feed).
     """
@@ -748,7 +755,7 @@ __all__ = [
     "HALF_LIFE_D", "HEALTH_KEYS", "HIS_SOURCES", "INCREMENTS", "ITEMS_MEMBER",
     "LINE_PREFIX", "META_CAP", "META_REFUSED", "PASS_EVENT", "REINFORCED",
     "RELIEF_EVENT", "REVIVED", "SEEN", "SELF_TOP", "SOURCED_ROUTES", "SOURCE_CURIOSITY",
-    "SOURCE_MUSIC", "SOURCE_THEME", "SOURCE_TOPIC", "STATE", "THEME_DAYS",
+    "SOURCE_MUSIC", "SOURCE_THEME", "SOURCE_TOPIC", "STATE",
     "TOPIC_NIGHTS", "carried_by", "curiosity_evidence", "decay_entries",
     "decayed_charge", "empty_state", "enforce_cap", "entries", "find", "half_life_d",
     "health", "his_turns", "is_meta", "live_session", "load", "music_evidence",

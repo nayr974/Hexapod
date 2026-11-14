@@ -365,7 +365,8 @@ def test_AN_UNCITED_OLD_GOAL_is_archived_when_a_cited_goal_is_minted(store):
     assert old is not None and not old.get(goals.CITES_FIELD)
 
     #: A night that mints nothing cited leaves the old goal where it is.
-    _goals_night(store, Gateway(_new()), day)
+    #: BRIEF 478: the uncited goal is sent back once, and comes back uncited.
+    _goals_night(store, Gateway(_new(), _new()), day)
     assert [g["id"] for g in goals.active_goals(goals.load(store))] == [old["id"]]
 
     out = _goals_night(store, Gateway(_new(f"t{turn['id']}")), day)
