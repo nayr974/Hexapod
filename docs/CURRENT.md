@@ -1849,7 +1849,7 @@ no path but an afforded mull, so no goal was stepped. Brief 481 written: the rob
 planning session's "drive used up" was wrong). `refractory` is a 60 s timer per (who, rung) on `social.act`:
 it goes (decision 83). The rows carry counts only, not the numbers compared.
 481 PUBLISHED (2026-11-14 23:15Z; e09c3219e on origin 20:58Z, gx10-1 restart 20:59:02Z W0 E0). The robot rested to
-23:13:52Z (`person.enter` 23:13:38Z); then 4 `mind.inner_life.mull` rows: 3 held while a run was in flight, 1
+23:13:52Z (`person.enter` 23:13:38Z); then 4 `mind.inner_life.mull` rows: 3 held (detail "held" only; the cause unread), 1
 RAN 23:14:19Z (wants armed:arrival, armed:briefing, goal_stepless; left: step). THE MTG GOAL'S STEP: "I will
 read the included tutorial scenario in the rulebook so I can explain the basic gameplay mechanics to him when
 he next sits at the desk." (a step it cannot take as written: it has no rulebook; watch what the next mull
