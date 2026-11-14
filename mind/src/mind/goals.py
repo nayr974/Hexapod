@@ -1589,6 +1589,9 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     #: `decay` ALONE WITH NO MODEL CALL").
     decayed = decay_goals(state, now)
     out: dict[str, Any] = {"ok": True, "date": day, "decay": decayed}
+    #: BRIEF 481 (3): the ids before the call, so the minted ones are known.
+    before_ids = {str(g.get("id") or "") for g in (state.get("goals") or [])
+                  if isinstance(g, Mapping)}
 
     #: BRIEF 451: what a new goal may cite, read ONCE and used twice -- the
     #: prompt's list and the citation's check are the same dict.
@@ -1744,6 +1747,18 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     state["last_pass"] = {"at": iso(now), "date": day, "skipped": "", "gap": gap,
                           "retried": retried, "resent": resent, **counts, **answers}
     save(store, state, now=now)
+    #: **BRIEF 481 (3): THE STEP HAS A SECOND DOOR.** A goal this pass minted
+    #: with no step is given its first step by the step faculty (its prompt,
+    #: `_write_step_pass`, and its recorder, `record_first_step`) in this same
+    #: pass, on the pool's gateway -- so no minted goal waits for a mull to be
+    #: afforded before it has anything to do. The mull still works and replaces
+    #: steps by day.
+    first = first_steps(store, digest, minted_ids(state, before_ids), now=now, tz=tz)
+    counts.update(first)
+    if any(first.values()):
+        state = load(store)
+        state["last_pass"] = {**dict(state.get("last_pass") or {}), **first}
+        save(store, state, now=now)
     if refused:
         #: BRIEF 451: ONE `goals.refused` row per pass (443's
         #: `curiosity.refused` shape). BRIEF 478 (2): WITH EACH GOAL'S TEXT
@@ -1764,6 +1779,46 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
                              "focus": bool(state.get("focus_id")), **answers})
     return {**out, **counts, "resent": resent, "active": len(active_goals(state)),
             "focus": str(state.get("focus_id") or "")}
+
+
+#: BRIEF 481 (3): the pass's counts of first steps written and refused.
+FIRST_STEPS = "first_steps"
+FIRST_STEPS_REFUSED = "first_steps_refused"
+FIRST_STEP_BY = "nightly"
+
+
+def minted_ids(state: Mapping[str, Any], before: set[str]) -> list[str]:
+    """The active goals of the pass not there before it, in row order."""
+    return [str(g.get("id") or "") for g in active_goals(state)
+            if str(g.get("id") or "") not in before and not is_enrichment(g)]
+
+
+def first_steps(store: StoreLike, digest: Any, ids: Sequence[str], *, now: float,
+                tz: str = DEFAULT_TZ) -> dict[str, int]:
+    """BRIEF 481 (3): each stepless goal in `ids` asked for its first step,
+    one call each through the step faculty's pass. Never raises."""
+    from .becoming import call_json
+
+    out = {FIRST_STEPS: 0, FIRST_STEPS_REFUSED: 0}
+    for ident in ids:
+        goal = find(load(store), ident)
+        if goal is None or not needs_step(goal):
+            continue
+        try:
+            step = _write_step_pass(store, goal, by=FIRST_STEP_BY)
+            reply, _why = call_json(digest, [{"role": "system", "content": step.system},
+                                             {"role": "user", "content": step.user}],
+                                    step.schema, schema_name="goal_first_step",
+                                    max_tokens=STEP_MAX_TOKENS,
+                                    consumer="goals.first_step")
+        except Exception:  # noqa: BLE001 - the mull is still the way by day
+            log.warning("goals: the first step could not be asked", exc_info=True)
+            reply = None
+        got = record_first_step(store, ident, (reply or {}).get("next_step"), now=now,
+                                tz=tz, by=FIRST_STEP_BY,
+                                thought=str((reply or {}).get("thought") or ""))
+        out[FIRST_STEPS if got.get("step_written") else FIRST_STEPS_REFUSED] += 1
+    return out
 
 
 #: BRIEF 478 (2): the `goals.refused` member that carries each refused goal's

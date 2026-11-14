@@ -798,8 +798,16 @@ async def _mull(decision: Mapping[str, Any], *, rung: int, muller: Any,
         return {"performed": False, "reason": REFUSAL_MULL_FAILED, "rung": rung,
                 "detail": type(faculty).__name__}
     why = str(decision.get("why") or "") or "the stimulation need"
+    #: BRIEF 481 (2): the wants that raised it, off the candidate's meta, so
+    #: the mull works the one it was raised by and its row names them. Passed
+    #: only to a faculty that takes them.
+    wants = list((getattr(decision.get("candidate"), "meta", None) or {})
+                 .get("wants") or ())
+    kwargs: dict[str, Any] = {"now": at}
+    if wants and _takes(faculty.mull, "wants"):
+        kwargs["wants"] = wants
     try:
-        got = await faculty.mull(why, now=at)
+        got = await faculty.mull(why, **kwargs)
     except Exception:  # noqa: BLE001 - a failed thought is a reason, not a crash
         log.warning("perform: the mull raised", exc_info=True)
         return {"performed": False, "reason": REFUSAL_MULL_FAILED, "rung": rung}
@@ -816,6 +824,18 @@ async def _mull(decision: Mapping[str, Any], *, rung: int, muller: Any,
         return {"performed": False, "reason": str(got.get("admission") or "no_run"),
                 "rung": rung, "pass": dict(got)}
     return {"performed": True, "reason": "", "rung": rung, "pass": dict(got)}
+
+
+def _takes(fn: Any, name: str) -> bool:
+    """Does `fn` accept the keyword `name`? False when it cannot be read."""
+    import inspect
+
+    try:
+        params = inspect.signature(fn).parameters
+    except (TypeError, ValueError):
+        return False
+    return name in params or any(p.kind is inspect.Parameter.VAR_KEYWORD
+                                 for p in params.values())
 
 
 def _register_outcome(answerer: Any, row: Mapping[str, Any], *,

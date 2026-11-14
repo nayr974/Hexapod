@@ -720,7 +720,13 @@ def test_is_pass_is_a_positive_predicate_over_every_row_shape_task_191() -> None
         "a decline: the ended trigger over a conversation of the robot's own":
             {"now", "declined", "discharged"},
         "an arming, which is not a `_row` row at all": {"now"},
+        #: **BRIEF 481 (4): THE MULL'S OWN ROW**, `inner_life.mull_row`, a pure
+        #: builder for `mind.inner_life.mull` -- its own event, so
+        #: `_inner_life_rows_sql`'s `$.event = LEDGER_EVENT` never reads it,
+        #: even though it can carry the pass's `run_id`. Asserted below.
+        "the mull's own row, its own event": {"at", "about", "wants", "got", "goal"},
     }
+    assert _iv_mod.MULL_EVENT != _iv_mod.LEDGER_EVENT
     tree = ast.parse(_Path(_iv_mod.__file__).read_text(encoding="utf-8"))
     sites = [n for n in ast.walk(tree)
              if isinstance(n, ast.Call) and ast.unparse(n.func).endswith("_row")]
@@ -781,7 +787,8 @@ def test_is_pass_is_a_positive_predicate_over_every_row_shape_task_191() -> None
 
     #: And the COUNT, last, because two sites could carry one keyword set and
     #: the two assertions above would both hold.
-    assert len(sites) == len(shapes) == 4, legend
+    #: BRIEF 481: five, the mull's own row the fifth.
+    assert len(sites) == len(shapes) == 5, legend
 
     assert mind_views._is_pass(
         {"run_id": "r", "state": "FINAL", "effects": {"NOTE": 1}}) is True

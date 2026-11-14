@@ -1001,6 +1001,7 @@ def initiate_row(*, ts: str, occasion: str, opening: str | None, who: str | None
                  why: str | None = None,
                  declined_since_last: Mapping[str, Any] | None = None,
                  welcome: Sequence[float] | None = None,
+                 mull: Mapping[str, Any] | None = None,
                  ) -> dict[str, Any]:
     """`social.initiate`: one row per occasion, so a non-act leaves a trace (task 139.6).
 
@@ -1052,7 +1053,28 @@ def initiate_row(*, ts: str, occasion: str, opening: str | None, who: str | None
         #: BRIEF 453: the welcome each decision drew, so a census can see the
         #: draw is a draw (with no rng every one was the prior's mean, 0.5).
         "welcome": [round(float(w), 4) for w in (welcome or [])],
+        #: BRIEF 481 (4): the mull at this occasion -- None when it was not
+        #: offered, else `mull_verdict`: the term that held it (`why`, or
+        #: "act") and the numbers that term compared.
+        "mull": (None if mull is None else dict(mull)),
     }
+
+
+#: BRIEF 481 (4): the decision fields `mull_verdict` carries, the numbers each
+#: refusal compares: `no_drive` is `act_p` (value + pressure - dampers) <= 0;
+#: `cost` is `act_p` <= `floor`; `posterior` is `benefit` <= `intrude`.
+MULL_VERDICT_FIELDS = ("why", "value", "pressure", "dampers", "damper_why", "act_p",
+                       "floor", "welcome", "benefit", "intrude")
+
+
+def mull_verdict(decision: Mapping[str, Any] | None,
+                 wants: Sequence[str] = ()) -> dict[str, Any] | None:
+    """BRIEF 481 (4): what the gate said about the mull, and why. Pure."""
+    if not decision:
+        return None
+    out = {k: decision.get(k) for k in MULL_VERDICT_FIELDS}
+    out["wants"] = [str(w) for w in wants]
+    return out
 
 
 def _declined_since_last(run: Mapping[str, Any] | None) -> dict[str, Any] | None:
@@ -2682,6 +2704,9 @@ class MomentTask:
         self.drained: dict[str, int] = {}
         self.decided = 0
         self.held = 0
+        #: BRIEF 481: the term the mull's own occasion was last held by, so it
+        #: writes a row on a change only.
+        self._mull_last_term: Any = None
         #: BRIEF 382: ticks an immediate reaction waited for his turn's end.
         self.reactions_deferred = 0
         #: BRIEF 382: idents already judged spoken or dropped, this process.
@@ -3121,7 +3146,10 @@ class MomentTask:
         #: than the room; moving the drain above the tick would disturb the
         #: migrations-then-raise-then-tick order Part 0 established for a reason.
         self._raise_for_thoughts(queued_and_fresh=fresh, present=present)
-        if not openings and not obligations:
+        mulls = [c for c in fresh if getattr(c, "source", "") == "mull"]
+        own_mull = bool(mulls) and not obligations \
+            and not any(_full_occasion(o) for _row_id, o in openings)
+        if not openings and not obligations and not own_mull:
             return []
 
         decisions: list[dict[str, Any]] = []
@@ -3158,8 +3186,11 @@ class MomentTask:
             #: An obligation with no opening gets its own occasion, keyed by the
             #: moment's clock so it is still ONE draw rather than one per tick.
             occasions = [*occasions, (f"ob{int(self._clock())}", None)]
+        if own_mull:
+            occasions = [*occasions, (f"{MULL_OCCASION_PREFIX}{int(self._clock())}", None)]
 
         for episode, opening in occasions:
+            mull_own = episode.startswith(MULL_OCCASION_PREFIX) and opening is None
             who = (opening or {}).get("who")
             #: **THE SKIP IS SCOPED TO THE ANSWERED PERSON, NOT THE WHOLE OCCASION**
             #: (task 139.6, ruled 2026-10-03 after the arming's first hour). An initiation
@@ -3185,17 +3216,26 @@ class MomentTask:
             #: window fault, in the row I added to stop a different blindness.
             #: BRIEF 467 (1): and, at a wordless occasion, its own glance and
             #: emotion, after the queue's.
-            offered = _offered_at(opening, queued + fresh)
+            offered = (list(mulls) if mull_own
+                       else _offered_at(opening, queued + fresh))
             if not _full_occasion(opening):
                 offered = offered + wordless_candidates(
                     opening, emotion=mood_emotion(self._store))
+            #: BRIEF 481 (4): the gate's decision on the mull at this occasion.
+            mull_seen: dict[str, Any] | None = None
+            mull_wants: list[str] = []
             for candidate in offered:
                 if answered_who is not None and getattr(candidate, "target",
                                                         None) == answered_who:
                     skipped += 1
                     continue
+                before = len(seen)
                 decision = self._decide(candidate, episode=episode, present=present,
                                         opening=opening, speaking=speaking, seen=seen)
+                if getattr(candidate, "source", "") == "mull" and len(seen) > before:
+                    mull_seen = seen[-1]
+                    mull_wants = list((getattr(candidate, "meta", None) or {})
+                                      .get("wants") or ())
                 if decision is not None:
                     decisions.append(decision)
             #: **BRIEF 453: COUNTED OFF THE GATE'S OWN DECISIONS.** `_decide`
@@ -3209,6 +3249,16 @@ class MomentTask:
                 if not gated.get("act"):
                     why = str(gated.get("why") or "")
                     refused_here[why] = refused_here.get(why, 0) + 1
+            mull = mull_verdict(mull_seen, mull_wants)
+            if mull_own:
+                #: BRIEF 481: THE MULL'S OWN OCCASION WRITES ON A CHANGE ONLY --
+                #: an act, or a refusal held by a different term than the last
+                #: one -- because it is asked every tick (206's one-row-per-
+                #: episode rule); the count between rides `decided`.
+                term = (mull or {}).get("why")
+                if term != "act" and term == self._mull_last_term:
+                    continue
+                self._mull_last_term = term
             #: **THE ROW FOR A NON-ACT** (139.6): written for every occasion, whether or not
             #: anything was performed, so "the gate refused" and "the gate was never asked"
             #: are different readings at last. Counts and slugs; never a want's own detail.
@@ -3229,7 +3279,7 @@ class MomentTask:
                 #: reported exactly once and on the first row that follows them.
                 kind=rows.INITIATE_KIND_OCCASION, why=None,
                 declined_since_last=self._take_declined_run(),
-                welcome=welcomes))
+                welcome=welcomes, mull=mull))
         return decisions
 
     def _agenda_rows(self) -> list[Mapping[str, Any]]:
@@ -3913,14 +3963,31 @@ class MomentTask:
         #: it, the term ACCUMULATES rather than firing once. Read from that
         #: cursor and not re-derived: `inner_life.arm` is the one writer, and a
         #: second reading of the scene would be the two-spellings fault.
-        worth += VALUE_PER_EVENT * self._armed_events()
+        armed = self._armed_kinds()
+        worth += VALUE_PER_EVENT * len(armed)
+        #: **BRIEF 481 (2): A HELD WANT IS DRIVE** (`inner_life.held_wants`):
+        #: a stepless focus goal, a goal whose step is due, an interest with an
+        #: open question, each `VALUE_PER_HELD` less what a mull that ran about
+        #: it has spent. The keys ride on the candidate so the mull works the
+        #: want that raised it and its row can say which.
+        from ..mind_loop.inner_life import held_wants
+
+        held = held_wants(self._store, wall)
+        worth += sum(v for _k, v in held)
         if worth <= 0.0:
             return []
+        wants = ([MULL_WANT_RESTLESS] if float(value) > 0.0 else []) \
+            + [f"armed:{k}" for k in armed] + [k for k, v in held if v > 0.0]
         return [Candidate(source="mull", target=None, value=worth,
                           lowest_rung=rows.RUNG_MULL,
-                          why="the stimulation need")]
+                          why="the stimulation need",
+                          meta={"wants": wants})]
 
     def _armed_events(self) -> int:
+        """How many triggers are armed and unthought-about (`_armed_kinds`)."""
+        return len(MomentTask._armed_kinds(self))
+
+    def _armed_kinds(self) -> list[str]:
         """How many of the inner life's triggers are armed and unthought-about.
 
         THE CURSOR IS THE INNER LIFE'S and is read, never written, here: `arm`
@@ -3945,7 +4012,7 @@ class MomentTask:
         #: raises no want here either.
         moment = getattr(self, "_moment", None)
         now = moment._wall() if moment is not None else time.time()
-        return len(live_armed(armed, now=now))
+        return list(live_armed(armed, now=now))
 
     def _rhythm_candidates(self, scene: dict[str, Any], now: float) -> list[Any]:
         from mind.common import read_state
@@ -5223,11 +5290,18 @@ RUNG_COST = {rows.RUNG_GLANCE: 0.0, rows.RUNG_EMOTION: 1.0,
              #: thing 83 removed.
              rows.RUNG_MULL: 11.0}
 
-#: The refractories, by rung, read by QUERY over `social.act` rather than from a
-#: counter this process holds: a restart must not forget them, and a query cannot
-#: drift from the rows a census reads (design 7's starting values).
-REFRACTORY_S = {rows.RUNG_GLANCE: 60.0, rows.RUNG_EMOTION: 60.0,
-                rows.RUNG_COMPOSED: 60.0, rows.RUNG_VALENCE: 60.0}
+#: **BRIEF 481: THE REFRACTORY IS GONE, AND ITS SPACING IS A PRESSURE.** It
+#: was a 60 s timer per (who, rung) over `social.act` that REFUSED, and
+#: decision 83 ("no hard counters or timers, only triggers and pressure up or
+#: down on needs") and 187 ("no hard limits just pressure gates") rule a timer
+#: out. What spaced the acts in time is now a term on the rung's FLOOR: a fresh
+#: act at the same (who, rung) adds `RECENT_ACT_COST`, fading linearly to
+#: nothing by the rung's `RECENT_ACT_FADE_S` (his turn's idiom, decision 85).
+#: A strong want still clears it; a weak one is refused as `cost` and banks
+#: its pressure. Still read by QUERY over `social.act`, so a restart keeps it.
+RECENT_ACT_FADE_S = {rows.RUNG_GLANCE: 60.0, rows.RUNG_EMOTION: 60.0,
+                     rows.RUNG_COMPOSED: 60.0, rows.RUNG_VALENCE: 60.0}
+RECENT_ACT_COST = 5.0
 
 #: Mute is a STATE and not an exception, with a damper that outlives it: for this
 #: long after an unmute the robot stays quieter than usual, because the unmute is
@@ -5271,6 +5345,16 @@ POST_UNMUTE_DAMPER = 10.0
 #: produce an answer. A starting value, moved by a ruling with its reason.
 W_HIS_TURN = 22.0
 HIS_TURN_FADE_S = 120.0
+
+#: BRIEF 481: the want key the stimulation need rides under on the mull.
+MULL_WANT_RESTLESS = "restless"
+#: **BRIEF 481 (1): THE MULL HAS ITS OWN OCCASION.** The mull is the robot's
+#: own want and intrudes on nobody (rung 6 is a private pass), so it does not
+#: wait for a person's opening: on a tick with no full opening and no
+#: obligation, the drained mull candidate is decided at an occasion of its own,
+#: `mu<clock>`. Before 481 it was drained every tick and decided only at an
+#: opening -- 4,648 drains and 36 decisions on 2026-11-14 15:30-19:25Z.
+MULL_OCCASION_PREFIX = "mu"
 
 
 def _cause_source(candidate: Any) -> str:
@@ -5445,6 +5529,9 @@ class Gate:
         said = self._said_pressure(now)
         said_added = said if rung in (rows.RUNG_WORDS, rows.RUNG_OPEN) else 0.0
         floor += said_added
+        #: BRIEF 481: what the refractory was, as a price (`RECENT_ACT_COST`).
+        recent_added = self._recent_act_term(who, rung)
+        floor += recent_added
         #: BRIEF 387: AND NONE IN THE FIRST MINUTE AFTER BOOT. A rule, not a
         #: price: refused as `booting`, ahead of the economics, so it banks no
         #: pressure and epsilon cannot override it. A want pays none.
@@ -5508,6 +5595,8 @@ class Gate:
             #: `held_by` "said" when that term is what refused the bid.
             "said": round(said, 4), "said_added": round(said_added, 4),
             "held_by": held_by,
+            #: BRIEF 481: what a fresh act at this (who, rung) added to `floor`.
+            "recent_added": round(recent_added, 4),
         }
         #: EPSILON OVERRIDES THE ECONOMIC REFUSALS AND ONLY THOSE. `posterior` and
         #: `cost` are both "the robot judged it not worth doing", which is exactly
@@ -5856,8 +5945,6 @@ class Gate:
         #: curiosities in one tick were fourteen acts.
         if self._acted.get((subject, rung, episode)):
             return "acted_this_episode"
-        if self._refractory_left(who, rung, now) > 0.0:
-            return "refractory"
         #: THE TWO ECONOMIC REFUSALS, IN THIS ORDER, and the order is the whole
         #: distinction a census needs. Adding the cost made `posterior` unreachable
         #: at first -- every cost is >= 0, so `act_p <= cost` fired before
@@ -5891,28 +5978,23 @@ class Gate:
         which refuses: a rung nobody has priced is not one to act on."""
         return RUNG_COST.get(rung, float("inf"))
 
-    def _refractory_left(self, who: Any, rung: int, now: float) -> float:
-        """Seconds left on this (person, rung) refractory, BY QUERY over `social.act`.
+    def _recent_act_term(self, who: Any, rung: int) -> float:
+        """BRIEF 481: `RECENT_ACT_COST`, fading to 0 by the rung's fade, BY QUERY.
 
-        **`who` MAY BE None AND THAT IS THE POINT** (142 Part 4): an act row for an
-        untargeted want carries `who IS NULL`, so `None` matches those rows and the
-        per-rung refractory applies to the untargeted population as a whole. The rows
-        cannot say WHICH faculty raised a who-less act -- they carry `why`, not `source` --
-        so the refractory is per rung there, which is the existing window applied to a
-        population that had none. The once-per-episode rule is what separates the faculties,
-        keyed by origin in `_acted`.
-
-        A counter in this process would be forgotten at a restart and could drift
-        from the rows a census reads; the rows are the record, so the query is the
-        reading. `order` is passed because a `query` without one has no order
-        (task 112 B.6).
+        What the refractory spaced, as a price on the floor rather than a
+        refusal (decision 83). `who` MAY BE None (142 Part 4): an untargeted
+        act row carries `who IS NULL`, so None matches those rows. A rung with
+        no fade (speech, the mull) pays nothing here. A row whose stamp cannot
+        be read is treated as FRESH (the full term). Never raises.
         """
-        window = REFRACTORY_S.get(rung, 60.0)
+        fade = RECENT_ACT_FADE_S.get(rung)
+        if not fade:
+            return 0.0
         try:
             found = self._store.query("ledger", where={"source": rows.SOURCE},
                                       order="id desc", limit=40)
         except Exception:  # noqa: BLE001 - a reading never costs a decision
-            log.warning("gate: refractory read failed", exc_info=True)
+            log.warning("gate: the recent-act read failed", exc_info=True)
             return 0.0
         wall_now = self._wall()
         for stored in found:
@@ -5921,14 +6003,11 @@ class Gate:
                 continue
             if int(payload.get("rung", -1)) != rung:
                 continue
-            age = wall_now - _epoch(payload.get("ts"))
-            #: A row whose stamp cannot be read is treated as FRESH, which refuses
-            #: rather than acts: the fail-closed direction for a refractory.
-            if age < 0 or _epoch(payload.get("ts")) == 0.0:
-                return window
-            if age < window:
-                return window - age
-            break
+            stamp = _epoch(payload.get("ts"))
+            age = wall_now - stamp
+            if age < 0 or stamp == 0.0:
+                return RECENT_ACT_COST
+            return RECENT_ACT_COST * max(0.0, 1.0 - age / float(fade))
         return 0.0
 
     def _epsilon(self, who: Any) -> bool:

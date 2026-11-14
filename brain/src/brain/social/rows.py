@@ -390,14 +390,17 @@ INITIATE_KEYS = frozenset({"event", "ts", "occasion", "opening", "who",
                            "kind", "why", "declined_since_last",
                            #: BRIEF 453: the welcome each decision of this
                            #: occasion drew, in decision order; [] when none.
-                           "welcome"})
+                           "welcome",
+                           #: BRIEF 481 (4): the mull's verdict and its terms;
+                           #: None when the mull was not offered.
+                           "mull"})
 
 #: BRIEF 453: THE KEYS `refused` MAY CARRY, one per reason `Gate._refuse` can
 #: return, held equal to it by test. Until 453 every live row's `refused` was
 #: `{}` (4,870 of 4,870 over 14 robot-days): `_decide` returned None on a
 #: refusal and the occasion loop counted only what came back.
 GATE_REFUSALS = ("resting", "speaking", "booting", "rung_not_built",
-                 "acted_this_episode", "refractory", "no_drive", "posterior", "cost")
+                 "acted_this_episode", "no_drive", "posterior", "cost")
 
 PRESSURE_CEILING = "social.pressure_ceiling"
 PRESSURE_CEILING_KEYS = frozenset({"event", "ts", "size", "oldest_age_s", "dropped",

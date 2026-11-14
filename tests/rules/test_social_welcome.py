@@ -235,7 +235,7 @@ def test_a_BURST_of_untargeted_candidates_in_one_tick_yields_ONE_act(store, burs
     assert whys[0] == "act", "the first one should be the act"
 
 
-def test_the_REFRACTORY_now_applies_to_a_WHO_LESS_act(store):
+def test_the_RECENT_ACT_TERM_applies_to_a_WHO_LESS_act(store):
     """The second half: a new episode must still wait out the rung's refractory.
 
     The `acted_this_episode` rule only separates one episode from the next; what spaces
@@ -245,7 +245,8 @@ def test_the_REFRACTORY_now_applies_to_a_WHO_LESS_act(store):
     """
     now = [1000.0]
     _m, g = build(store, now=now, rng=_Welcome(0.9))
-    c = Candidate(source="curiosity", target=None, value=8.0,
+    #: 6.0: clears the rung's 3.0 alone and not 3.0 plus a fresh act's price.
+    c = Candidate(source="curiosity", target=None, value=6.0,
                   lowest_rung=rows.RUNG_COMPOSED, why="q")
     first = g.decide(c, episode="e1", present=["id:Ryan"])
     assert first["act"] is True
@@ -257,13 +258,16 @@ def test_the_REFRACTORY_now_applies_to_a_WHO_LESS_act(store):
         why="q", opening=None, delivered=1, clients=1, openness=rows.OPENNESS_AVAILABLE,
         f=None, parts=[], render=None)}, writer="test")
 
-    #: A NEW EPISODE, inside the rung's 60 s window: refused for time, not for the episode.
+    #: A NEW EPISODE, inside the rung's 60 s fade: the who-less act's row
+    #: prices it (BRIEF 481: the refractory is `RECENT_ACT_COST` on the floor,
+    #: decision 83), so this want is refused as `cost`, not for the episode.
     now[0] += 10.0
     later = g.decide(c, episode="e2", present=["id:Ryan"])
-    assert later["act"] is False and later["why"] == "refractory", later
+    assert later["act"] is False and later["why"] == "cost", later
+    assert later["recent_added"] > 0.0
 
-    #: AND PAST THE WINDOW IT ACTS AGAIN -- the rule spaces, it does not silence.
-    now[0] += moment_mod.REFRACTORY_S[rows.RUNG_COMPOSED] + 5.0
+    #: AND PAST THE FADE IT ACTS AGAIN -- the price spaces, it does not silence.
+    now[0] += moment_mod.RECENT_ACT_FADE_S[rows.RUNG_COMPOSED] + 5.0
     assert g.decide(c, episode="e3", present=["id:Ryan"])["act"] is True
 
 

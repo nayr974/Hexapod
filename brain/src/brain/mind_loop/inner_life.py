@@ -1329,6 +1329,153 @@ def live_armed(armed: Any, *, now: float | None = None) -> list[str]:
     return out
 
 
+#: **BRIEF 481 (2): A HELD WANT IS DRIVE.** What the robot has on its mind,
+#: each a term on the mull's value beside the stimulation need and the armed
+#: events (`moment._mull_candidates`): a focus goal with no step, a goal whose
+#: step's occasion has come (`goals.daily_step_goal`: doable, not taken this
+#: robot-day), an interest with an open curiosity under it. The fourth -- a
+#: thought the subconscious filed to be turned over -- is already an armed
+#: trigger (`TRIGGER_SUBCONSCIOUS`, 457) and adds through `live_armed`.
+#: No schedule and no quota: the sum goes through the ordinary gate.
+#:
+#: **12.0, BECAUSE ONE HELD WANT IS SOMETHING ON ITS MIND**: an idle robot
+#: (no damper, availability 1) with one of these clears the mull's 11.0 on its
+#: own; his turn's 22.0 or a conversation's 20.0 still hold it.
+VALUE_PER_HELD = 12.0
+#: A want a mull RAN about is spent, and comes back as a pressure: its term
+#: is `VALUE_PER_HELD x min(1, since / HELD_RECOVER_S)` from that run. Not a
+#: refusal and not a timer on the mull -- the other wants still count, and
+#: drive spent is drive used (481 (1)): only a mull that ran stamps it.
+HELD_RECOVER_S = 1800.0
+#: The cursor member the spent stamps live under: `{want key: wall s}`.
+HELD_SPENT_KEY = "held_spent"
+HELD_GOAL_STEPLESS = "goal_stepless"
+HELD_GOAL_STEP = "goal_step"
+HELD_INTEREST = "interest"
+#: An interest is unresolved when an open curiosity carries its words.
+HELD_INTEREST_OVERLAP = 0.5
+
+
+def held_wants(store: Any, now: float) -> list[tuple[str, float]]:
+    """BRIEF 481 (2): `[(want key, value)]` of what is held now. Never raises.
+
+    Keys are `goal_stepless:<goal id>`, `goal_step:<goal id>` and
+    `interest:<curiosity key>`; a value is `VALUE_PER_HELD` recovered from the
+    last mull that ran about that key."""
+    from mind import curiosity
+    from mind import goals as goals_engine
+    from mind import interests as interests_engine
+
+    found: list[str] = []
+    try:
+        state = goals_engine.load(store)
+        focus = goals_engine.focus_goal(state)
+        if focus is not None and goals_engine.needs_step(focus):
+            found.append(f"{HELD_GOAL_STEPLESS}:{focus.get('id')}")
+        due = goals_engine.daily_step_goal(state, now)
+        if due is not None and not goals_engine.needs_step(due):
+            found.append(f"{HELD_GOAL_STEP}:{due.get('id')}")
+    except Exception:  # noqa: BLE001 - an unreadable row holds nothing
+        log.warning("inner_life: the goals could not be read for held wants",
+                    exc_info=True)
+    try:
+        liked = interests_engine.top(interests_engine.load(store), 3)
+        if liked:
+            rows = curiosity.open_rows(store)
+            for entry in liked:
+                words = curiosity.keywords(str(entry.get("topic") or ""))
+                if not words:
+                    continue
+                hit = next((k for k, r in rows if curiosity.containment(
+                    words, curiosity.keywords(str(r.get("question") or "")))
+                    >= HELD_INTEREST_OVERLAP), None)
+                if hit:
+                    found.append(f"{HELD_INTEREST}:{hit}")
+                    break
+    except Exception:  # noqa: BLE001
+        log.warning("inner_life: the interests could not be read for held wants",
+                    exc_info=True)
+    spent = (read_state(store, STATE) or {}).get(HELD_SPENT_KEY) or {}
+    out: list[tuple[str, float]] = []
+    for key in found:
+        at = spent.get(key) if isinstance(spent, dict) else None
+        since = (float(now) - float(at)) if isinstance(at, (int, float)) else None
+        frac = 1.0 if since is None else max(0.0, min(1.0, since / HELD_RECOVER_S))
+        out.append((key, round(VALUE_PER_HELD * frac, 4)))
+    return out
+
+
+def spend_held(store: Any, keys: Any, *, now: float) -> None:
+    """BRIEF 481 (1): a mull that RAN spends the held wants that raised it."""
+    keys = [str(k) for k in (keys or ()) if str(k).split(":", 1)[0] in
+            (HELD_GOAL_STEPLESS, HELD_GOAL_STEP, HELD_INTEREST)]
+    if not keys:
+        return
+    try:
+        cursor = dict(read_state(store, STATE) or {})
+        spent = dict(cursor.get(HELD_SPENT_KEY) or {})
+        for key in keys:
+            spent[key] = float(now)
+            kind, _sep, ident = key.partition(":")
+            if kind in (HELD_GOAL_STEPLESS, HELD_GOAL_STEP):
+                #: ONE GOAL, ONE WANT: a mull that wrote a goal its step has
+                #: also spent the want to take it, which comes back as the
+                #: same pressure rather than on the next tick.
+                spent[f"{HELD_GOAL_STEPLESS}:{ident}"] = float(now)
+                spent[f"{HELD_GOAL_STEP}:{ident}"] = float(now)
+        cursor[HELD_SPENT_KEY] = spent
+        write_state(store, STATE, cursor, writer=WRITER)
+    except Exception:  # noqa: BLE001 - accounting never costs a pass
+        log.warning("inner_life: the held wants were not spent", exc_info=True)
+
+
+#: **BRIEF 481 (4): THE MULL'S OWN ROW**, one per mull the gate afforded:
+#: what it was about, which wants raised it, and what it LEFT -- a step, a
+#: finding, a question for him, or nothing. `ran` is false when nothing ran
+#: (the engine refused, no step was due), and then it spent no drive.
+MULL_EVENT = "mind.inner_life.mull"
+MULL_LEFT_STEP = "step"
+MULL_LEFT_FINDING = "finding"
+MULL_LEFT_QUESTION = "question"
+MULL_LEFT_NOTHING = "nothing"
+MULL_LEFTS = (MULL_LEFT_STEP, MULL_LEFT_FINDING, MULL_LEFT_QUESTION, MULL_LEFT_NOTHING)
+MULL_ROW_KEYS = frozenset({"event", "at", "ts", "about", "wants", "ran", "left",
+                           "detail", "run_id", "goal"})
+#: A pass's effects that leave a question for him, and those that are a finding.
+_QUESTION_EFFECTS = ("WONDER",)
+_FINDING_EFFECTS = ("RESOLVE", "DETAIL", "IDEA", "NOTE", "FEEL")
+
+
+def mull_left(got: Mapping[str, Any]) -> tuple[bool, str, str]:
+    """`(ran, left, detail)` for one mull's result. Pure."""
+    step = got.get("goal_step") if isinstance(got.get("goal_step"), Mapping) else None
+    if step is not None:
+        wrote = str(step.get("step") or step.get("text") or "")
+        if step.get("step_written") or step.get("advanced"):
+            return True, MULL_LEFT_STEP, wrote
+        return str(step.get("outcome") or "") == "ran", MULL_LEFT_NOTHING, \
+            str(step.get("refused") or step.get("why_not") or step.get("outcome") or "")
+    if not got.get("run_id"):
+        return False, MULL_LEFT_NOTHING, str(got.get("admission") or got.get("declined")
+                                             or got.get("skipped") or "")
+    effects = got.get("effects") if isinstance(got.get("effects"), Mapping) else {}
+    if any(int(effects.get(k) or 0) for k in _QUESTION_EFFECTS):
+        return True, MULL_LEFT_QUESTION, str(got.get("gist") or "")
+    if any(int(effects.get(k) or 0) for k in _FINDING_EFFECTS):
+        return True, MULL_LEFT_FINDING, str(got.get("gist") or "")
+    return True, MULL_LEFT_NOTHING, str(got.get("gist") or "")
+
+
+def mull_row(*, at: float, about: str, wants: Any, got: Mapping[str, Any],
+             goal: str = "") -> dict[str, Any]:
+    """BRIEF 481 (4): the `mind.inner_life.mull` payload. Pure."""
+    ran, left, detail = mull_left(got)
+    return {"event": MULL_EVENT, "at": round(float(at), 3), "ts": iso(at),
+            "about": str(about or ""), "wants": [str(w) for w in (wants or ())],
+            "ran": bool(ran), "left": left, "detail": str(detail or "")[:300],
+            "run_id": got.get("run_id"), "goal": str(goal or "")}
+
+
 def _deviation_stamp(deviation: Deviation | None) -> str:
     """`(kind, first_seen)` as one comparable string, or "" for none."""
     if deviation is None:
@@ -3326,7 +3473,73 @@ class InnerLife:
             return False
 
     async def mull(self, why: str = "", *, now: float | None = None,
-                   topic: str = "") -> dict[str, Any]:
+                   topic: str = "", wants: Any = ()) -> dict[str, Any]:
+        """BRIEF 481: `_mull`, and the mull's own row (4) and its spending (1).
+
+        `wants` are the keys of what raised the want (`moment._mull_candidates`'
+        meta). A goal want is worked FIRST: the step faculty on that goal. The
+        row is written by the OUTERMOST call only (a goal's reading step calls
+        back in here, and that is one mull). A held want is spent only when
+        the mull ran.
+        """
+        at = self.now() if now is None else float(now)
+        outer = not getattr(self, "_mulling", False)
+        self._mulling = True
+        try:
+            wants = [str(w) for w in (wants or ())]
+            got: dict[str, Any] | None = None
+            goal = ""
+            if outer and not str(topic or "").strip():
+                got, goal = await self._held_goal_step(at, wants)
+            if got is None:
+                got = await self._mull(why, now=at, topic=topic)
+        finally:
+            if outer:
+                self._mulling = False
+        if outer:
+            step = got.get("goal_step")
+            if not goal and isinstance(step, Mapping):
+                goal = str(step.get("goal") or "")
+            about = (f"goal {goal}" if goal else str(got.get("trigger") or "")
+                     or str(topic or "") or "the stimulation need")
+            row = mull_row(at=at, about=about, wants=wants, got=got, goal=goal)
+            try:
+                append_ledger(self.store, LEDGER_SOURCE, row, writer=WRITER)
+            except Exception:  # noqa: BLE001 - accounting never costs a pass
+                log.warning("inner_life: the mull row was not written", exc_info=True)
+            if row["ran"]:
+                spend_held(self.store, wants, now=at)
+        return got
+
+    async def _held_goal_step(self, now: float, wants: list[str]
+                              ) -> tuple[dict[str, Any] | None, str]:
+        """BRIEF 481 (2): a goal want raised this mull, so its step is worked:
+        the step faculty on THAT goal (a stepless one is asked for its first
+        step). `(None, "")` when no goal want is held or the faculty is not
+        due, and the mull is the ordinary pass. Never raises."""
+        ident = ""
+        for key in wants:
+            kind, _sep, rest = key.partition(":")
+            if kind in (HELD_GOAL_STEPLESS, HELD_GOAL_STEP) and rest:
+                ident = rest
+                break
+        jobs = getattr(self.mind, "reflective", None)
+        if not ident or jobs is None or not hasattr(jobs, "run_goal_daily_step"):
+            return None, ""
+        try:
+            due, _why, _left = jobs.goal_step_due(now)
+            if not due:
+                return None, ""
+            got = await jobs.run_goal_daily_step(ident, by="mull")
+        except Exception:  # noqa: BLE001 - a missed step is the old pass
+            log.warning("inner_life: the held goal's step raised", exc_info=True)
+            return None, ""
+        return {"trigger": "goal", "goal_step": dict(got),
+                "advanced": bool(got.get("advanced") or got.get("step_written")),
+                "discharged": False, "run_id": None}, ident
+
+    async def _mull(self, why: str = "", *, now: float | None = None,
+                    topic: str = "") -> dict[str, Any]:
         """**THE SOCIAL GATE'S ENTRY POINT (202).** One pass, because it was
         AFFORDED -- not because a trigger fired behind five doors.
 
@@ -3391,6 +3604,7 @@ class InnerLife:
         #: A conversation's end is fresh material and is left alone.
         work = (None if trigger is not None and trigger.kind == TRIGGER_ENDED
                 else self._topic_to_work(at))
+        armed_value: Any = None
         if trigger is None:
             #: **BRIEF 370: THE IDLE TICK ALSO WORKS THE OPEN GOAL.** Nothing
             #: is fresh, so this tick does ONE of two kinds of idle work: a
@@ -3410,6 +3624,7 @@ class InnerLife:
             #: ONLY AN ARMED EVENT IS DISARMED. The quiet trigger arms nothing,
             #: so `_disarm` on it would write the cursor back unchanged once a
             #: pass -- a state write per pass that says nothing.
+            armed_value = (cursor.get("armed") or {}).get(trigger.kind)
             cursor = _disarm(store, cursor, trigger)
             offer = work
             if work:
@@ -3434,9 +3649,16 @@ class InnerLife:
             log.info("inner_life: ended pass declined, %s", DECLINE_NO_TURN_OF_HIS)
             return {"trigger": trigger.kind, "declined": DECLINE_NO_TURN_OF_HIS,
                     "discharged": False}
-        return await self._pass(trigger, now=at,
-                                research=research_budget(readings),
-                                readings=readings, offer=offer)
+        got = await self._pass(trigger, now=at,
+                               research=research_budget(readings),
+                               readings=readings, offer=offer)
+        if got.get("run_id") is None and armed_value is not None:
+            #: **BRIEF 481 (1): DRIVE SPENT IS DRIVE USED.** The event was
+            #: disarmed for this pass and the engine refused it, so nothing
+            #: thought about it: it is armed again, and the want it added to
+            #: the mull's drive is where it was.
+            _rearm(store, trigger.kind, armed_value)
+        return got
 
     async def _idle_goal_step(self, now: float,
                               work: dict[str, str] | None) -> dict[str, Any] | None:
@@ -4075,6 +4297,19 @@ def reaction_immediacy(store: Any, event: Mapping[str, Any], *, now: float,
     if match is not None:
         return {"by": IMMEDIATE_CONVERSATION, "match": match["named"], **bound}
     return None
+
+
+def _rearm(store: Any, kind: str, value: Any) -> None:
+    """BRIEF 481 (1): put back an arming a refused pass took. Never raises."""
+    try:
+        cursor = dict(read_state(store, STATE) or {})
+        armed = dict(cursor.get("armed") or {})
+        if not armed.get(kind):
+            armed[kind] = value
+            cursor["armed"] = armed
+            write_state(store, STATE, cursor, writer=WRITER)
+    except Exception:  # noqa: BLE001 - accounting never costs a pass
+        log.warning("inner_life: the arming could not be put back", exc_info=True)
 
 
 def _disarm(store: Any, cursor: dict[str, Any], trigger: Trigger) -> dict[str, Any]:

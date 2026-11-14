@@ -390,10 +390,12 @@ class _Muller:
         self.calls: list = []
 
     async def mull(self, why: str = "", *, now: float | None = None,
-                   topic: str = ""):
+                   topic: str = "", wants=()):
         #: 354: `topic` mirrors the real method's (the subject a relief
-        #: deliberation chose); `perform` never passes it.
-        self.calls.append({"why": why, "now": now, **({"topic": topic} if topic else {})})
+        #: deliberation chose); `perform` never passes it. BRIEF 481: `wants`,
+        #: the keys of what raised the mull, passed when the candidate has any.
+        self.calls.append({"why": why, "now": now, **({"topic": topic} if topic else {}),
+                           **({"wants": list(wants)} if wants else {})})
         if self.raises:
             raise RuntimeError("the engine fell over")
         return self.result

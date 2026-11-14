@@ -270,26 +270,38 @@ def test_BID_CANNOT_PERFORM_A_SPEECH_RUNG_so_the_words_job_is_the_only_one(store
         assert bid_mod.compose(rung) == ([], None), rung
 
 
-def test_the_REFRACTORY_is_read_by_QUERY_over_the_act_rows(store):
-    """Not from a counter this process holds: a restart must not forget it, and a
-    counter can drift from the rows a census reads. The act is written by the real
-    writer, so the row the query finds is the row production writes."""
+def test_the_RECENT_ACT_TERM_is_read_by_QUERY_over_the_act_rows(store):
+    """BRIEF 481: the refractory was a 60 s timer that refused (decision 83
+    rules a timer out); its spacing is now `RECENT_ACT_COST` on the rung's
+    floor, fading to nothing. Still read by query over the act rows the real
+    writer wrote, not a counter this process holds."""
     now = [1000.0]
-    m, g = build(store, clock=lambda: now[0])
+    m, g = build(store, clock=lambda: now[0], seed=None)
     answerer = bid_mod.Answerer(store, m, hub=_Hub(1), relay=_Relay(),
                                 session_id="reachy", clock=lambda: now[0],
                                 wall=lambda: BASE_WALL + now[0] - 1000.0)
     m.tick(present=["id:Ryan"])
     answerer.initiate(rung=rows.RUNG_COMPOSED, who="id:Ryan", why="curiosity")
 
-    d = g.decide(candidate(), episode="fresh", present=["id:Ryan"])
-    assert d["act"] is False and d["why"] == "refractory"
-    now[0] += moment_mod.REFRACTORY_S[rows.RUNG_COMPOSED] + 1.0
-    assert g.decide(candidate(), episode="later", present=["id:Ryan"])["act"] is True
+    #: AN AGENDA WANT, so the want-less price (367) is not what is read here.
+    def want(value: float) -> Candidate:
+        return Candidate(source="agenda", target="id:Ryan", value=value,
+                         lowest_rung=rows.RUNG_COMPOSED, why="q")
+
+    d = g.decide(want(20.0), episode="fresh", present=["id:Ryan"])
+    assert d["act"] is True, d
+    assert d["recent_added"] == pytest.approx(moment_mod.RECENT_ACT_COST, abs=0.1)
+    assert d["floor"] == pytest.approx(moment_mod.RUNG_COST[rows.RUNG_COMPOSED]
+                                       + d["recent_added"])
+    weak = g.decide(want(5.0), episode="weak", present=["id:Ryan"])
+    assert weak["act"] is False and weak["why"] == "cost"
+    now[0] += moment_mod.RECENT_ACT_FADE_S[rows.RUNG_COMPOSED] + 1.0
+    later = g.decide(want(5.0), episode="later", present=["id:Ryan"])
+    assert later["recent_added"] == 0.0 and later["act"] is True
 
 
-def test_a_REFRACTORY_survives_a_restart_because_it_is_a_query(store):
-    """The gate is rebuilt with no memory and the refusal still holds."""
+def test_the_RECENT_ACT_TERM_survives_a_restart_because_it_is_a_query(store):
+    """The gate is rebuilt with no memory and the term still stands."""
     now = [1000.0]
     m, g = build(store, clock=lambda: now[0])
     answerer = bid_mod.Answerer(store, m, hub=_Hub(1), relay=_Relay(),
@@ -300,7 +312,7 @@ def test_a_REFRACTORY_survives_a_restart_because_it_is_a_query(store):
 
     _m2, fresh_gate = build(store, clock=lambda: now[0])
     d = fresh_gate.decide(candidate(), episode="after_restart", present=["id:Ryan"])
-    assert d["why"] == "refractory", "a fresh process forgot the refractory"
+    assert d["recent_added"] > 0.0, "a fresh process forgot the recent act"
 
 
 # ------------------------------------------------------ the rung's cost
@@ -567,19 +579,18 @@ def test_the_SEQUENCE_the_plan_names_opening_rung0_positive_rung1_none_cooldown(
     act1 = answerer.answer(opening, episode_s=3.0)
     assert act1["rung"] == rows.RUNG_EMOTION
 
-    #: THEN NONE -- and the refusal is the REFRACTORY, not the per-episode rule,
-    #: which I had assumed and the sequence corrected. The answerer wrote a rung-1
-    #: act seconds ago, so the gate reads that ROW and refuses the same rung for
-    #: 60 s. Both rules are live; the refractory simply outranks the draw here,
-    #: and asserting the one I expected would have been asserting my model of the
-    #: composition rather than the composition.
-    d = g.decide(candidate(rung=rows.RUNG_EMOTION), episode="ep", present=["id:Ryan"])
-    assert d["act"] is False and d["why"] == "refractory"
+    #: THEN NONE for a want too weak to pay for the act just made: the
+    #: answerer wrote a rung-1 act seconds ago, so the gate reads that ROW and
+    #: the rung's bar carries `RECENT_ACT_COST` (BRIEF 481: what was the 60 s
+    #: refractory is a price, decision 83) -- refused as `cost`.
+    d = g.decide(candidate(rung=rows.RUNG_EMOTION, value=3.0), episode="ep",
+                 present=["id:Ryan"])
+    assert d["act"] is False and d["why"] == "cost" and d["recent_added"] > 0.0
 
-    #: past the refractory the draw happens, and the SECOND one in that episode
+    #: past the fade the draw happens, and the SECOND one in that episode
     #: is refused by the per-episode rule -- so the two refusals are driven in the
     #: order the robot would meet them.
-    now[0] += moment_mod.REFRACTORY_S[rows.RUNG_EMOTION] + 1.0
+    now[0] += moment_mod.RECENT_ACT_FADE_S[rows.RUNG_EMOTION] + 1.0
     first = g.decide(candidate(rung=rows.RUNG_EMOTION), episode="ep",
                      present=["id:Ryan"])
     assert first["act"] is True, first["why"]
@@ -590,10 +601,11 @@ def test_the_SEQUENCE_the_plan_names_opening_rung0_positive_rung1_none_cooldown(
     #: and the cool-down is visible as refusals with their own names, which is
     #: what makes a rate that looks wrong diagnosable rather than mysterious
     assert g.describe()["refused"]["acted_this_episode"] >= 1
-    assert g.describe()["refused"]["refractory"] >= 1
+    assert g.describe()["refused"]["cost"] >= 1
+    assert "refractory" not in g.describe()["refused"]
 
 
-def test_an_act_row_with_an_UNREADABLE_STAMP_refuses_rather_than_acts(store):
+def test_an_act_row_with_an_UNREADABLE_STAMP_is_priced_as_fresh(store):
     """The fail-closed direction, and the audit found it untested.
 
     **THIS IS THE ONE FIXTURE IN THE FILE NOT BUILT BY CALLING THE WRITER, and
@@ -609,7 +621,7 @@ def test_an_act_row_with_an_UNREADABLE_STAMP_refuses_rather_than_acts(store):
     and an unrefused one is two acts the person experiences as a stutter.
     """
     now = [1000.0]
-    _m, g = build(store, clock=lambda: now[0])
+    _m, g = build(store, clock=lambda: now[0], seed=None)
     store.append("ledger", {"source": rows.SOURCE, "json": {
         "event": rows.ACT, "ts": "not a stamp", "kind": rows.ACT_COMPOSED,
         "rung": rows.RUNG_COMPOSED, "who": "id:Ryan", "why": "x",
@@ -618,8 +630,10 @@ def test_an_act_row_with_an_UNREADABLE_STAMP_refuses_rather_than_acts(store):
         "parts": ["glance"], "render": None,
     }}, writer="a.damaged.or.older.writer")
     d = g.decide(candidate(), episode="e", present=["id:Ryan"])
-    assert d["act"] is False and d["why"] == "refractory", \
+    assert d["recent_added"] == moment_mod.RECENT_ACT_COST, \
         "an act of unknown age was treated as old enough to act again on"
+    weak = g.decide(candidate(value=5.0), episode="w", present=["id:Ryan"])
+    assert weak["act"] is False and weak["why"] == "cost"
 
 
 # ------------------- his turn's recency, as a fading damper (202 / decision 85)
