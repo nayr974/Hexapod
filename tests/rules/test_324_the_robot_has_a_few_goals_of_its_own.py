@@ -321,13 +321,16 @@ def test_the_call_is_SKIPPED_AND_STAMPED_with_no_goals_and_nothing_to_mint_from(
 def test_an_UNKNOWN_ID_is_DROPPED_AND_COUNTED(store):
     """Clause 1: "unknown ids DROPPED AND COUNTED".
 
-    AND IT IS NEVER MATCHED FORGIVINGLY. s12's own `find` resolved a prefix or a
-    slugified title when unambiguous, because a RESIDENT typed the id; nothing
-    types an id here, so a near-miss is a hallucination and turning it into an
-    edit of a real goal is the opposite of counting it.
+    A PREFIX IS NEVER MATCHED. s12's own `find` resolved a prefix when
+    unambiguous; a near-miss of that kind is a hallucination and turning it
+    into an edit of a real goal is the opposite of counting it. BRIEF 479 (3)
+    changed one thing: the nightly pass's `resolve` folds case, spaces,
+    underscores and hyphens and tries the titles, so the title spelled with
+    capitals now updates its goal (11-13's `audit_internal_...` drop); `find`
+    itself stays exact.
 
-    MUTATION IT REDS ON: fall back to a prefix or title match in `goals.find`
-    (the `notice-when` row lands on the real goal and `dropped_ids` is 0).
+    MUTATION IT REDS ON: fall back to a prefix match in `goals.resolve` or any
+    loosening of `goals.find` (the asserts on `find` below).
     """
     goals.save(store, {**goals.empty_state()}, now=BASE)
     state = goals.load(store)
@@ -341,10 +344,10 @@ def test_an_UNKNOWN_ID_is_DROPPED_AND_COUNTED(store):
         {"id": "notice when ryan is tired", "progress_delta": 0.1},  # the real id
     ], "new": [], "focus": "nope"})
     out = goals.nightly(store, ctx(gateway, events=["something"]), TARGET)
-    assert out["updated"] == 1
-    #: Two unknown update ids and one unknown `focus`.
-    assert out["dropped_ids"] == 3, out
-    assert goals.load(store)["goals"][0]["progress"] == 0.1
+    assert out["updated"] == 2
+    #: One unknown update id (the prefix) and one unknown `focus`.
+    assert out["dropped_ids"] == 2, out
+    assert goals.load(store)["goals"][0]["progress"] == pytest.approx(0.3)
 
     #: **THE RESOLVER ITSELF, DIRECTLY.** The count above is produced by TWO
     #: guards -- the `known` set taken before anything is applied, and `find`'s

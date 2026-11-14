@@ -474,6 +474,42 @@ def find(state: Mapping[str, Any], ident: object) -> dict[str, Any] | None:
     return None
 
 
+def _folded(text: object) -> str:
+    """BRIEF 479 (3): an id or title with case, spaces, underscores and hyphens
+    (and every other non-alphanumeric) folded: `audit_internal_search_tool`
+    and "audit internal search tool" read the same."""
+    return " ".join(slug(str(text or "").replace("_", " ")).split())
+
+
+def resolve(state: Mapping[str, Any], ident: object,
+            known: Sequence[str] | set[str] | None = None) -> dict[str, Any] | None:
+    """BRIEF 479 (3): the goal the MODEL named, or None.
+
+    The exact id first (`find`); then the normalised id (`_folded`); then, on a
+    miss, the normalised title -- an id cut at `ID_CHARS` is matched by the
+    whole title it was cut from. ONE goal or none: two goals that fold to the
+    same words are no answer, and a prefix is never a match. `known`, when
+    given, is the set of ids a goal must be among (the ids taken before the
+    pass applied anything). `find` stays exact: a resident's lookup is not the
+    model's.
+    """
+    goal = find(state, ident)
+    if goal is not None:
+        return goal if known is None or str(goal.get("id") or "") in known else None
+    want = _folded(ident)
+    if not want:
+        return None
+    pool = [g for g in (state.get("goals") or []) if isinstance(g, Mapping)
+            and (known is None or str(g.get("id") or "") in known)]
+    for field_name in ("id", "title"):
+        hits = [g for g in pool if _folded(g.get(field_name)) == want]
+        if len(hits) == 1:
+            return hits[0]  # type: ignore[return-value]
+        if hits:
+            return None
+    return None
+
+
 def days_untouched(goal: Mapping[str, Any], now: float) -> float:
     """Days since `last_progressed`. A row with no stamp reads 0 days.
 
@@ -1041,16 +1077,33 @@ NIGHTLY_SCHEMA: dict[str, Any] = {
                     "motivation": {"type": "string"},
                     "next_step": {"type": "string"},
                     #: BRIEF 451: where the goal came from, and who it is about.
-                    "cites": {"type": "array", "items": {"type": "string"}},
+                    #: BRIEF 479 (1): REQUIRED and never empty, so the model
+                    #: cannot answer without it (`nightly_schema` narrows the
+                    #: items to the tokens the pass was shown).
+                    "cites": {"type": "array", "items": {"type": "string"},
+                              "minItems": 1},
                     "about": {"type": "string"},
                 },
-                "required": ["title"],
+                "required": ["title", "cites"],
             },
         },
         "focus": {"type": "string"},
     },
     "required": [],
 }
+
+def nightly_schema(sources: Mapping[str, Mapping[str, Any]] | None) -> dict[str, Any]:
+    """BRIEF 479 (1): `NIGHTLY_SCHEMA` with each `new` goal's `cites` items
+    held to the tokens this pass was shown (an `enum`), so a citation of a turn
+    it never saw is not an answer the shape allows. With nothing shown the
+    shape is `NIGHTLY_SCHEMA`'s (an empty `enum` is no schema)."""
+    schema = json.loads(json.dumps(NIGHTLY_SCHEMA))
+    tokens = sorted(str(t) for t in (sources or {}))
+    if tokens:
+        cites = schema["properties"]["new"]["items"]["properties"][CITES_FIELD]
+        cites["items"] = {"type": "string", "enum": tokens}
+    return schema
+
 
 #: How much of the digest reaches the prompt. Caps, because the digest's lists
 #: are unbounded and a prompt whose size nobody chose is a deadline nobody can
@@ -1516,7 +1569,8 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
         return {**out, "skipped": why, "gap": gap}
 
     messages = nightly_messages(state, d, sources)
-    payload, why = call_json(digest, messages, NIGHTLY_SCHEMA,
+    schema = nightly_schema(sources)
+    payload, why = call_json(digest, messages, schema,
                              schema_name="goals", consumer="goals.nightly")
     retried = False
     if payload is None and retryable_why(why):
@@ -1526,7 +1580,7 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
         #: gateway's gets one more go before the night is written down as a gap.
         log.info("goals: the nightly call failed (%s); retrying once", why)
         retried = True
-        payload, why = call_json(digest, messages, NIGHTLY_SCHEMA,
+        payload, why = call_json(digest, messages, schema,
                                  schema_name="goals", consumer="goals.nightly")
     out["retried"] = retried
     #: BRIEF 478 (2): the refused goals WITH THEIR TEXT, whether the pass sent
@@ -1539,7 +1593,12 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
               "artefact_refused": 0, "archived": 0, "new_over_cap": 0,
               #: BRIEF 451: a new goal citing nothing it was shown, and a
               #: second goal about the robot itself.
-              "refused": 0, "meta_refused": 0, "uncited_archived": 0}
+              "refused": 0, "meta_refused": 0, "uncited_archived": 0,
+              #: BRIEF 479 (2): a goal the match cited, and one the match
+              #: found carried but that is about the robot's own workings.
+              "matched": 0, "workings_refused": 0}
+    #: BRIEF 479 (3): each dropped update or focus WITH ITS TEXT.
+    dropped: list[dict[str, Any]] = []
     #: BRIEF 471 (3): THE GAP IS ON THE PASS, so a failed night never reads as a
     #: quiet one ("" on a night whose call came back). The pool's own dependency
     #: gaps (a curate step that failed) ride beside it.
@@ -1557,9 +1616,12 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
                  if isinstance(g, Mapping) and not is_enrichment(g)}
         for item in (payload.get("update") or []):
             ident = str((item or {}).get("id") or "")
-            goal = find(state, ident) if ident in known else None
+            #: BRIEF 479 (3): the id as the model spelled it, folded, then
+            #: tried against the titles; a miss is dropped WITH ITS TEXT.
+            goal = resolve(state, ident, known)
             if goal is None:
                 counts["dropped_ids"] += 1
+                dropped.append(_dropped(item, "update"))
                 continue
             applied = apply_update(state, goal, item or {}, now=now)
             counts["updated"] += 1
@@ -1577,7 +1639,7 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
             #: uncited is refused and its text kept on `goals.refused`.
             resent = True
             again, why_again = call_json(
-                digest, resend_messages(messages, payload, uncited), NIGHTLY_SCHEMA,
+                digest, resend_messages(messages, payload, uncited), schema,
                 schema_name="goals", consumer="goals.nightly")
             if again is None:
                 refused.extend({**r, "resend": why_again or "no answer"} for r in uncited)
@@ -1589,10 +1651,12 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
         else:
             refused.extend(uncited)
         want = str(payload.get("focus") or "").strip()
-        if want and find(state, want) is not None:
-            state["focus_id"] = want
+        focus = resolve(state, want) if want else None
+        if focus is not None:
+            state["focus_id"] = str(focus.get("id") or "")
         elif want:
             counts["dropped_ids"] += 1
+            dropped.append(_dropped({"id": want}, "focus"))
 
     #: BRIEF 471 (5): THE OLD GOALS GO WHEN A CITED ONE ARRIVES. A goal that
     #: cites nothing of his turns or the world (all four pre-451 goals, 462 B)
@@ -1607,7 +1671,10 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     #: BRIEF 478: a resend's own refusals are counted once, by the row's list.
     counts["refused"] = sum(1 for r in refused if r.get("why") == REFUSED_UNCITED)
     counts["meta_refused"] = sum(1 for r in refused if r.get("why") == REFUSED_META)
+    counts["workings_refused"] = sum(1 for r in refused if r.get("why") == REFUSED_WORKINGS)
     answers: dict[str, Any] = {}
+    if dropped:
+        answers[DROPPED_FIELD] = dropped
     if payload is not None and not counts["minted"]:
         answers[ANSWER_FIELD] = raw_answer(payload)
         if resend_answer is not None:
@@ -1621,9 +1688,10 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
         #: (`REFUSED_GOALS_FIELD`), so a refusal can be read and not only
         #: counted.
         _row(store, REFUSED_EVENT, {"at": now, "ts": iso(now), "date": day,
-                                    "count": counts["refused"] + counts["meta_refused"],
+                                    "count": len(refused),
                                     "uncited": counts["refused"],
                                     "meta": counts["meta_refused"],
+                                    "workings": counts["workings_refused"],
                                     "his_turns": out["his_turns"], "resent": resent,
                                     REFUSED_GOALS_FIELD: refused})
     _row(store, PASS_EVENT, {"at": now, "ts": iso(now), "date": day,
@@ -1644,6 +1712,21 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
 REFUSED_GOALS_FIELD = "goals"
 REFUSED_UNCITED = "uncited"
 REFUSED_META = "meta"
+#: BRIEF 479 (2): an uncited goal his turns carry that is about the robot's
+#: own memory, search or tools (`interests.is_workings`).
+REFUSED_WORKINGS = "workings"
+#: BRIEF 479 (2): how a minted goal got its `cites`: the model's own tokens,
+#: or the code's match of the goal's words to one of his turns.
+CITED_BY_FIELD = "cited_by"
+CITED_BY_MODEL = "model"
+CITED_BY_MATCH = "match"
+#: BRIEF 479 (3): the `goals.pass` / `last_pass` member that keeps each dropped
+#: update or focus: `[{id, as, progress_delta, progress_note, next_step, status}]`,
+#: `as` one of `update` / `focus`.
+DROPPED_FIELD = "dropped"
+#: BRIEF 479 (2): his own name is never in his own turns, so it is not one of
+#: the words a goal about him must find there.
+_HIS_NAME_RE = re.compile(r"\bryan(?:'s|s)?\b", re.I)
 #: BRIEF 478: the model's own answer on a pass that minted nothing (and the
 #: resend's), on `goals.pass` and `last_pass`, bounded.
 ANSWER_FIELD = "answer"
@@ -1689,6 +1772,37 @@ def _refused(item: Mapping[str, Any], why: str) -> dict[str, Any]:
             "about": str(item.get(ABOUT_FIELD) or ""), "why": why}
 
 
+def _dropped(item: Mapping[str, Any] | None, what: str) -> dict[str, Any]:
+    """BRIEF 479 (3): one dropped update or focus, with its text."""
+    row = item if isinstance(item, Mapping) else {}
+    out: dict[str, Any] = {"id": truncate(str(row.get("id") or ""), TITLE_CHARS), "as": what}
+    for key, cap in (("progress_note", NOTE_CHARS), ("next_step", STEP_CHARS),
+                     ("status", ID_CHARS)):
+        if row.get(key):
+            out[key] = truncate(str(row.get(key)), cap)
+    if row.get("progress_delta") is not None:
+        out["progress_delta"] = row.get("progress_delta")
+    return out
+
+
+def matched_turn(item: Mapping[str, Any],
+                 sources: Mapping[str, Mapping[str, Any]] | None) -> str | None:
+    """BRIEF 479 (2): the token of the one turn of his that carries this goal.
+
+    The goal's own title, matched by interests' carried-by measure
+    (`interests.best_carrier`: half its content words in his turns of the day,
+    the turn holding the most of them) over the turns the pass was shown. None
+    when no turn of his carries it.
+    """
+    from . import interests
+
+    turns = [{"token": token, "text": s.get("text")} for token, s in (sources or {}).items()
+             if s.get("kind") == CITE_TURN]
+    title = _HIS_NAME_RE.sub(" ", str(item.get("title") or ""))
+    best = interests.best_carrier(title, turns) if turns else None
+    return str(best["token"]) if best is not None else None
+
+
 def _take_new(state: dict[str, Any], offered: Any,
               sources: Mapping[str, Mapping[str, Any]], *, allowed: int,
               counts: dict[str, int], refused: list[dict[str, Any]],
@@ -1707,9 +1821,20 @@ def _take_new(state: dict[str, Any], offered: Any,
         #: BRIEF 451 (1): NO CITATION, NO GOAL. A refused row does not
         #: spend the night's allowance: the next row is still read.
         cites = cited(item, sources)
+        by = CITED_BY_MODEL
         if not cites:
-            uncited.append(_refused(item, REFUSED_UNCITED))
-            continue
+            #: BRIEF 479 (2): THE CODE FINDS IT WHEN THE MODEL DOES NOT. 11-13's
+            #: two goals were his day's and carried no `cites` member at all.
+            token = matched_turn(item, sources)
+            if token is None:
+                uncited.append(_refused(item, REFUSED_UNCITED))
+                continue
+            from .interests import is_workings
+
+            if is_workings(item.get("title")):
+                refused.append(_refused(item, REFUSED_WORKINGS))
+                continue
+            cites, by = [token], CITED_BY_MATCH
         #: BRIEF 451 (3): the meta cap, counted over the ACTIVE goals as
         #: they stand now, a goal minted a moment ago included.
         about = str(item.get(ABOUT_FIELD) or "").strip().lower()
@@ -1744,6 +1869,8 @@ def _take_new(state: dict[str, Any], offered: Any,
             #: target day's noon, the anchor the ladder reads).
             made[MINTED_AT_FIELD] = iso(run_clock())
             made[CITES_FIELD] = cites
+            made[CITED_BY_FIELD] = by
+            counts["matched"] += int(by == CITED_BY_MATCH)
             made[FROM_FIELD] = [{"kind": sources[c]["kind"], "ref": sources[c]["ref"]}
                                 for c in cites]
             made[ABOUT_FIELD] = about or (ABOUT_SELF if about_self(made) else "")

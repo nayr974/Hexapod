@@ -574,6 +574,27 @@ def carried_by(theme: str, turns: Sequence[Mapping[str, Any]]) -> Mapping[str, A
     return newest
 
 
+def best_carrier(theme: str, turns: Sequence[Mapping[str, Any]]
+                 ) -> Mapping[str, Any] | None:
+    """BRIEF 479 (2): the ONE turn of his that best carries `theme`, or None.
+
+    The day must carry it first (`carried_by`, the same measure); the turn
+    returned is then the one holding the most of its content words, the newest
+    on a tie -- a citation names the turn the words came from, not merely the
+    last one that shared a word.
+    """
+    if carried_by(theme, turns) is None:
+        return None
+    wanted = _stems(theme)
+    best: Mapping[str, Any] | None = None
+    most = 0
+    for row in turns:
+        held = len(_stems(row.get("text")) & wanted)
+        if held and held >= most:
+            best, most = row, held
+    return best
+
+
 def theme_evidence(state: dict[str, Any], themes: Sequence[object], day: str,
                    turns: Sequence[Mapping[str, Any]] = ()) -> list[tuple[str, str]]:
     """Record under `day` each of tonight's themes HIS turns carried; return
@@ -637,7 +658,14 @@ def is_subject(phrase: object) -> bool:
     text = " ".join(str(phrase or "").split())
     if not text or len(text.split()) > SUBJECT_WORDS or text.endswith((".", "!", "?")):
         return False
-    return not (is_meta(text) or _WORKINGS_RE.search(text))
+    return not is_workings(text)
+
+
+def is_workings(text: object) -> bool:
+    """Is this about the robot itself, its memory, its search, its tools or its
+    perception (`is_meta` or `_WORKINGS_RE`)? BRIEF 479 reads it for goals too."""
+    words = str(text or "")
+    return bool(is_meta(words) or _WORKINGS_RE.search(words))
 
 
 def subject_evidence(state: dict[str, Any], subjects: Sequence[object], day: str,
@@ -756,10 +784,11 @@ __all__ = [
     "LINE_PREFIX", "META_CAP", "META_REFUSED", "PASS_EVENT", "REINFORCED",
     "RELIEF_EVENT", "REVIVED", "SEEN", "SELF_TOP", "SOURCED_ROUTES", "SOURCE_CURIOSITY",
     "SOURCE_MUSIC", "SOURCE_THEME", "SOURCE_TOPIC", "STATE",
-    "TOPIC_NIGHTS", "carried_by", "curiosity_evidence", "decay_entries",
+    "TOPIC_NIGHTS", "best_carrier", "carried_by", "curiosity_evidence", "decay_entries",
     "decayed_charge", "empty_state", "enforce_cap", "entries", "find", "half_life_d",
     "health", "his_turns", "is_meta", "live_session", "load", "music_evidence",
-    "is_subject", "nightly", "register_faculties", "render_line", "run_clock", "save",
+    "is_subject", "is_workings", "nightly", "register_faculties", "render_line",
+    "run_clock", "save",
     "subject_evidence", "theme_evidence", "top",
     "top_interest", "topic_evidence", "touch",
 ]
