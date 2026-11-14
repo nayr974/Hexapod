@@ -1796,7 +1796,13 @@ voice onset; the warm prefix must be untouched or the brief stops.
 DECISION 187 (2026-11-13 21:16Z; Ryan: "This shouldn't be a limit, we previously decided on no hard limits just pressure gates"):
 472's cap enforcement was wrong (decision 83). Brief 477: no cap, no refusal by count; lines already spoken
 are a decaying pressure in the gate. UNTIL 477 LANDS the robot is silenced after three unprompted lines a day.
-Next: 476 (in flight), then 477; the read of the 11-13 nightly (~08:45Z 11-14); his eyes on the head at rest.
+476 LANDED (2026-11-14 05:50Z; 84f87c42, FULL receipt, Tier A down 05:34-05:36:49Z, published 05:46:34Z W0 E0, warm
+25600/25617): outside a conversation Tier A reads the subconscious's frame and the minute gist; onset cancels.
+The warm STOP was not hit (a look shares no block with the warm; 1,089 warms beside 8,538 image calls held
+their floor; a live guard sends looks back to Tier B if one drops). Idle gaps between his turns count as
+outside a conversation. Two clock/box-dependent tests fixed in-span (436, 449); `mint_crops` fault-count red
+in one order, green alone and on re-run. OWED: the live-hour measurement after his next present hour.
+Next: 477 (landing); the read of the 11-13 nightly (~08:45Z 11-14); 476's live hour; his eyes on the head at rest.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -2213,7 +2219,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 476 (the large model looks outside a conversation) -> 477 (speaking up has no cap, only pressure) -> the read of the 11-13 nightly (interests, goals, note) -> then briefs from it and his reports. THE PLANNING
+party once 347 is done. Order: 477 (speaking up has no cap, only pressure) -> the read of the 11-13 nightly (interests, goals, note) -> then briefs from it and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2236,7 +2242,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 476 (`docs/tasks/476-the-large-model-looks-outside-a-conversation.md`): NOW, then 477 (`docs/tasks/477-speaking-up-has-no-cap-only-pressure.md`); the 11-13 nightly read is taken when it has run. 473, 474, 475 LANDED.
+2a. 476 is LANDED (84f87c42; its live-hour measurement is owed). NOW: 477 (`docs/tasks/477-speaking-up-has-no-cap-only-pressure.md`); the 11-13 nightly read is taken when it has run. 473, 474, 475 LANDED.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
