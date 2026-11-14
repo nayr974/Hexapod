@@ -1848,7 +1848,13 @@ no path but an afforded mull, so no goal was stepped. Brief 481 written: the rob
 >= value), 3 posterior, 2 resting. `drained` 4648 is candidates produced, one per tick, nothing spent (the
 planning session's "drive used up" was wrong). `refractory` is a 60 s timer per (who, rung) on `social.act`:
 it goes (decision 83). The rows carry counts only, not the numbers compared.
-Next: 481's build and DONE; his eyes on the head at rest and the camera thoughts.
+481 PUBLISHED (2026-11-14 23:15Z; e09c3219e on origin 20:58Z, gx10-1 restart 20:59:02Z W0 E0). The robot rested to
+23:13:52Z (`person.enter` 23:13:38Z); then 4 `mind.inner_life.mull` rows: 3 held while a run was in flight, 1
+RAN 23:14:19Z (wants armed:arrival, armed:briefing, goal_stepless; left: step). THE MTG GOAL'S STEP: "I will
+read the included tutorial scenario in the rulebook so I can explain the basic gameplay mechanics to him when
+he next sits at the desk." (a step it cannot take as written: it has no rulebook; watch what the next mull
+makes of it). The DONE follows his awake hour.
+Next: 481's DONE with the hour's mulls; his eyes on the head at rest and the camera thoughts.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
