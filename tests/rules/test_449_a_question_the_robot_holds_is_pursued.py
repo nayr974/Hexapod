@@ -426,10 +426,14 @@ def test_AN_ASKED_ROUTE_CURIOSITY_IS_ONE_AGENDA_ITEM_OF_VALUE_9_AND_A_SECOND_DAY
     """WHAT REDS THIS (pre-449): an asked-route curiosity reached the agenda only
     through a topic after two pieces of work, valued 5 -- under rung 4's 8."""
     p = _pursuit()
+    #: seeded at noon of today (TZ is UTC): its cooling ends exactly a day after
+    #: the raise, so a raise in the first minute of a day has no "next day"
+    #: inside it (476's receipt seeded at 00:00:03Z and failed here)
+    noon = time.time() // agenda.DAY_S * agenda.DAY_S + agenda.DAY_S / 2
     key = curiosity.add(store, "What is he building on the bench these days?",
-                        now=time.time(), resolve_via="asked")["key"]
+                        now=noon, resolve_via="asked")["key"]
     curiosity.add(store, "Which of his records does he play the most?",
-                  now=time.time(), resolve_via="asked")
+                  now=noon, resolve_via="asked")
     born = float(epoch(_row(store, key)["created_at"]))
 
     items = p.agenda_items(store, now=born, tz=TZ)
