@@ -291,3 +291,27 @@ def test_A_NIGHT_WITH_ONLY_THE_BRIEFING_writes_NO_note_and_its_row_says_EMPTY(st
             if r.get("origin") == correspond.ORIGIN] == []
     (row,) = _rows(store, correspond.LEDGER_SOURCE, correspond.EVENT)
     assert row[correspond.EMPTY_FIELD] is True and row["stories"] == 3, row
+
+
+# ------------------------------------------- the once-run, set by the tool
+
+
+def test_THE_ONCE_RUNS_LEGS_can_be_set_by_brain_env_set_with_a_plus():
+    """`tools/brain_env_set.py` refuses a comma (CURRENT: "`brain_env_set`
+    refuses commas"), so 471's `interests,goals,correspond` needed a hand edit.
+    RED on pre-478 code: `+` is not a separator."""
+    import importlib.util
+    from pathlib import Path
+
+    from brain.scheduler.nightly import NightlyConfig
+
+    tool = Path(__file__).resolve().parents[2] / "tools" / "brain_env_set.py"
+    spec = importlib.util.spec_from_file_location("brain_env_set_478", tool)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    value = "interests+goals+correspond"
+    assert module.VALUE_RE.match(value) and not module.VALUE_RE.match(value.replace("+", ","))
+    config = NightlyConfig.from_env({"BRAIN_NIGHTLY_ONCE_ONLY": value})
+    assert config.once_only == ("interests", "goals", "correspond")
+    assert NightlyConfig.from_env({"BRAIN_NIGHTLY_ONCE_ONLY": "interests, goals"}
+                                  ).once_only == ("interests", "goals")

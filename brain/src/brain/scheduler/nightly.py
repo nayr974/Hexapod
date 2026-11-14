@@ -46,6 +46,7 @@ import asyncio
 import datetime as _dt
 import logging
 import os
+import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
@@ -184,7 +185,10 @@ class NightlyConfig:
                 log.warning("nightly: BRAIN_NIGHTLY_ONCE_DATE=%r is not YYYY-MM-DD; ignored",
                             once_date)
                 once_date = None
-        once_only = tuple(n.strip() for n in (get("BRAIN_NIGHTLY_ONCE_ONLY") or "").split(",")
+        #: BRIEF 478: `,` or `+` between names. `tools/brain_env_set.py`'s knob
+        #: pattern refuses a comma and allows `+`, so the once-run's three legs
+        #: can be set by the tool (`interests+goals+correspond`).
+        once_only = tuple(n.strip() for n in re.split(r"[,+]", get("BRAIN_NIGHTLY_ONCE_ONLY") or "")
                           if n.strip())
         return cls(
             once_date=once_date,
