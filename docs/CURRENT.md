@@ -1822,7 +1822,14 @@ citable), 4 pre-471 goals stand ("Audit internal search tool reliability" 0.65 -
 gist 57 of 57 Tier A, 0 cancelled; thought eye a 4, b 1, none 1. His replies n 5: first audio p50 955, p90
 1192, max 3452 ms (11-13: n 53, p50 917, p90 1300, max 2397). One reply above the old max; n too small;
 asked what was in flight on Tier A at that turn's onset. 478's land waits on the nightly full receipt.
-Next: 478's DONE with the once-run for 11-13; the 3452 ms turn's answer; his eyes on the head at rest.
+478 LANDED (2026-11-14 12:02Z; e53f4df8 on origin 11:50:30Z, published 11:50:48Z W0 E0). ONCE-RUN 11-13 (12:00Z): the
+FIRST INTEREST: "Magic: The Gathering" (charge 0.15, turn 24392 "So on the Star Trek magic the gathering
+cards."); the note: "While you were out I took up "Magic: The Gathering"." GOALS minted 0: resent, refused 2
+for no `cites` field: "Identify Slay the Spire 2 melody character", "Find out Ryan's job title and career
+goals"; the audit goal's update dropped on an id written with underscores. Brief 479 written. THE 3452 ms
+REPLY: Tier A idle; first clause 355 ms, TTS first byte 3097 ms, 1.3 s after a barge `tts_cancel` (third in
+12 s); no gist, look or warm in flight: NOT 476; a TTS-after-barge finding, unbriefed.
+Next: 479; his eyes on the head at rest and on the camera thoughts.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -2239,7 +2246,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 478 (a second empty night: interests, cited goals, a real note) -> then briefs from it and his reports. THE PLANNING
+party once 347 is done. Order: 479 (a good goal is not thrown away for a missing field) -> then briefs from it and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2262,7 +2269,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 478 (`docs/tasks/478-a-second-empty-night.md`): NOW. 476 (its hour with turns owed) and 477 LANDED.
+2a. 479 (`docs/tasks/479-a-good-goal-is-not-thrown-away.md`): NOW. 476, 477, 478 (e53f4df8) LANDED.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
