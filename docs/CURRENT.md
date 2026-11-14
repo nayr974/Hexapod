@@ -1813,7 +1813,12 @@ two at once (that would be a new hard rule). The Self hint shows while pressure 
 171, below_bar 101); his turns in the hour 0 (11-13 day: n 53, first audio p50 917, p90 1300, max 2397 ms).
 The hour answers nothing about delay. OPEN: no subconscious pass at all since 476's restart with him present:
 asked whether that is 466/468's screen or 476's doing.
-Next: the read of the 11-13 nightly (~08:45Z 11-14); 476's hour again with turns; the zero-pass answer.
+THE 11-13 NIGHTLY (2026-11-14 08:51Z; rows 6189491-6189525, read 08:50Z): EMPTY AGAIN. `interests.pass` all 0 with one
+subject present ("Magic: The Gathering"); `goals.pass` minted 0, updated 2, refused 2 uncited (10 of his turns
+citable), 4 pre-471 goals stand ("Audit internal search tool reliability" 0.65 -> 0.7), 1 archived (poem);
+`night.note` 6189525 "The briefing has 3 stories." Brief 478 written. ZERO PASSES answered: not a defect:
+`body.rest` latched quiet 05:36:40Z (depth 0.31), ten minutes before 476's restart, and quiet stops every pass.
+Next: 478; 476's hour again with turns; his eyes on the head at rest.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -2230,7 +2235,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: the read of the 11-13 nightly (interests, goals, note) -> then briefs from it and his reports. THE PLANNING
+party once 347 is done. Order: 478 (a second empty night: interests, cited goals, a real note) -> then briefs from it and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2253,7 +2258,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 476 (84f87c42; live-hour measurement owed) and 477 (79fef766) are LANDED. NOW: the 11-13 nightly read.
+2a. 478 (`docs/tasks/478-a-second-empty-night.md`): NOW. 476 (its hour with turns owed) and 477 LANDED.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
