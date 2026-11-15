@@ -854,6 +854,13 @@ class MindLoop:
         """Is the valve shut? Asked at a job's fire and before each Tier call."""
         return self._hold.held()
 
+    def holder(self) -> str:
+        """BRIEF 482 (1): what shuts the valve, in words ("" when open)."""
+        try:
+            return str(self._hold.holder())
+        except Exception:  # noqa: BLE001 - a valve with no words names nothing
+            return ""
+
     def _arm(self, job: str, delay_s: float = 0.0) -> None:
         if self._scheduler is not None:
             try:

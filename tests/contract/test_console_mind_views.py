@@ -724,7 +724,10 @@ def test_is_pass_is_a_positive_predicate_over_every_row_shape_task_191() -> None
         #: builder for `mind.inner_life.mull` -- its own event, so
         #: `_inner_life_rows_sql`'s `$.event = LEDGER_EVENT` never reads it,
         #: even though it can carry the pass's `run_id`. Asserted below.
-        "the mull's own row, its own event": {"at", "about", "wants", "got", "goal"},
+        #: BRIEF 482 (2): and `recent`, what the recent mulls left, so a
+        #: detail that says one of them again is recorded as nothing.
+        "the mull's own row, its own event": {"at", "about", "wants", "got", "goal",
+                                              "recent"},
     }
     assert _iv_mod.MULL_EVENT != _iv_mod.LEDGER_EVENT
     tree = ast.parse(_Path(_iv_mod.__file__).read_text(encoding="utf-8"))

@@ -304,6 +304,59 @@ MOTIVATION_CHARS = 300
 ID_CHARS = 48
 
 
+#: **BRIEF 482 (5): A STEP THE ROBOT CAN TAKE.** On 2026-11-14 23:14Z the
+#: step faculty gave the MTG goal "I will read the included tutorial scenario
+#: in the rulebook...", and the robot has no hands and no rulebook. What it
+#: can do, said once and given to both step prompts (`NEXT_STEP_RULE`):
+CAN_DO = ("ask him one question at a good moment, look something up on the web, "
+          "watch the desk through your camera, recall what he said, tell him a "
+          "finding")
+CANNOT_DO = ("you cannot handle anything or read anything in the room (a book, "
+             "a rulebook, a card, a box, a page): you have no hands, and your "
+             "camera sees the desk, not the print")
+#: ...and the step check: a step whose doing needs hands. Two shapes. The
+#: robot READING a physical thing (a rulebook, a card, a box...) with no web
+#: word in the step; or the step OPENING on a handling verb (the robot's own
+#: act: "Sort the two decks...", "I will shuffle..."). "Watch him sort the
+#: decks" and "ask him to read the rulebook" are his hands, not its own.
+_PHYSICAL_TEXT_RE = re.compile(
+    r"\b(rule\s?books?|rules\s+(?:sheet|insert|booklet)|booklets?|manuals?|leaflets?|"
+    r"pamphlets?|inserts?|instruction\s+(?:sheet|card|booklet)s?|cards?|boxe?s?|"
+    r"packaging|labels?|sleeves?|books?|pages?|paper(?:s|work)?|printouts?)\b", re.I)
+_SELF_READ_RE = re.compile(
+    r"(?<!him to )(?<!him )(?<!he )(?<!he'll )(?<!he will )(?<!they )\b(read|reading|skim|"
+    r"skimming|scan|scanning|study|studying|go through|look through|flip through|"
+    r"page through)\b", re.I)
+_WEB_RE = re.compile(r"\b(online|on the web|the web|web|website|search|look(?:ing)? "
+                     r"(?:it |them |that )?up|pdf|wiki\w*|internet|url)\b", re.I)
+#: The things in the room a hand would be needed for, beyond the printed ones.
+_ROOM_THING_RE = re.compile(
+    r"\b(decks?|cards?|dice|die|tokens?|counters?|pieces?|minis|miniatures?|figures?|"
+    r"(?:play)?mats?|boxe?s?|sleeves?|binders?|trays?|booster(?:s| packs?)?)\b", re.I)
+_HANDS_OPEN_RE = re.compile(
+    r"^\s*(?:i\s+(?:will|shall|can)\s+|i'll\s+|i\s+)?(?:carefully\s+|first\s+)?"
+    r"(pick\w*\s+up|hold|open|unbox|unpack|shuffl\w*|sort|sleev\w*|flip|turn\s+over|"
+    r"touch|handle|carry|lift|stack|deal|lay\s+out|play)\b", re.I)
+
+
+def needs_hands(step: object) -> bool:
+    """BRIEF 482 (5): does taking this step need hands the robot does not
+    have (handling or reading an object in the room)? Pure.
+
+    The robot reading a printed thing with no web word in the step, or the
+    step opening on the robot's own handling verb with a thing in the room
+    after it. A step of his hands ("watch him sort the decks", "ask him to
+    read the rulebook") is not refused."""
+    text = " ".join(str(step or "").split())
+    if not text:
+        return False
+    on_web = bool(_WEB_RE.search(text))
+    if not on_web and _SELF_READ_RE.search(text) and _PHYSICAL_TEXT_RE.search(text):
+        return True
+    return bool(_HANDS_OPEN_RE.match(text)) and bool(
+        _ROOM_THING_RE.search(text) or _PHYSICAL_TEXT_RE.search(text))
+
+
 def _activate_next_step(text: object) -> str:
     """s12's INVERTED rule: keep a step that names an action or a cue, else
     NO step ("").
@@ -315,6 +368,10 @@ def _activate_next_step(text: object) -> str:
     """
     body = truncate(str(text or "").strip(), STEP_CHARS)
     if not body or body == ACTIVE_FALLBACK:
+        return ""
+    #: BRIEF 482 (5): a step that needs hands is no step: the goal stays
+    #: stepless and the step faculty is asked again (`step_askable`).
+    if needs_hands(body):
         return ""
     probe = _INERT_IDIOM_RE.sub(" ", body)
     if _ACTION_VERB_RE.search(probe) or _CUE_RE.search(probe):
@@ -1410,10 +1467,9 @@ def _source_lines(sources: Mapping[str, Mapping[str, Any]], kind: str) -> list[s
 #: the step faculty's step-writing pass alike.
 NEXT_STEP_RULE = (
     "Every `new` goal carries `next_step`: ONE thing you can do yourself with "
-    "what you have (ask him one question at a good moment, look something up, "
-    "watch for a thing on the desk, bring him a finding) and the occasion that "
+    f"what you have ({CAN_DO}) and the occasion that "
     "would make it timely (when he next sits at the desk, when he mentions it "
-    "again) -- never a clock time.")
+    f"again) -- never a clock time. And never a step with hands: {CANNOT_DO}.")
 
 
 def nightly_messages(state: Mapping[str, Any], digest: Any,
@@ -2590,7 +2646,8 @@ STEP_TODAY_CHARS = 120
 DAILY_STEP_SYSTEM = (
     "You are a small robot with a life of your own. You are working toward "
     "something, and you have a quiet moment to take ONE small step on it by "
-    "yourself, now, in thought or in writing. Do exactly the step you are "
+    "yourself, now, in thought or in writing. What you can do: " + CAN_DO + "; "
+    + CANNOT_DO + ". Do exactly the step you are "
     "given and nothing beyond it. If Ryan has answered you about it, work "
     "from his words. Answer with one short private thought and, in text, "
     "what you did or worked out, in a sentence or two."
@@ -2606,6 +2663,12 @@ DAILY_STEP_SYSTEM = (
 #: ONE ASK A ROBOT-DAY per goal (`STEP_ASKED_DAY_FIELD`), so an answer that
 #: names nothing is not asked for again every refractory.
 STEP_ASKED_DAY_FIELD = "step_asked_day"
+#: BRIEF 482 (5): the robot-day a step that needed hands was asked to be
+#: rewritten. A stored step the check refuses is rewritten at the next mull
+#: even on a day the goal was already asked (it was asked under the old
+#: prompt); once a day, so an answer that needs hands again is not re-asked
+#: every refractory -- it is cleared and the goal waits for tomorrow's ask.
+STEP_REWRITE_DAY_FIELD = "step_rewrite_day"
 EVENT_STEP_WRITTEN = "goals.step_written"
 WRITE_STEP_SYSTEM = (
     "You are a small robot with a life of your own. You are working toward "
@@ -2625,6 +2688,22 @@ WRITE_STEP_SCHEMA: dict[str, Any] = {
 def asked_today(goal: Mapping[str, Any], now: float, tz: str = DEFAULT_TZ) -> bool:
     """BRIEF 480 (2): was this goal asked for its first step this robot-day?"""
     return str(goal.get(STEP_ASKED_DAY_FIELD) or "") == reach_out.robot_day(now, tz)
+
+
+def hands_step(goal: Mapping[str, Any]) -> str:
+    """BRIEF 482 (5): the goal's stored step when the step check refuses it."""
+    step = " ".join(str(goal.get("next_step") or "").split())
+    return step if step and needs_hands(step) else ""
+
+
+def step_askable(goal: Mapping[str, Any], now: float, tz: str = DEFAULT_TZ) -> bool:
+    """BRIEF 482 (5): may the step faculty be asked for this goal's step now?
+    Not yet asked today (480), or its stored step needs hands and has not been
+    asked to be rewritten today."""
+    if not asked_today(goal, now, tz):
+        return True
+    return bool(hands_step(goal)) and \
+        str(goal.get(STEP_REWRITE_DAY_FIELD) or "") != reach_out.robot_day(now, tz)
 
 
 def _cited_words(store: StoreLike, goal: Mapping[str, Any]) -> list[str]:
@@ -2653,7 +2732,14 @@ def _write_step_pass(store: StoreLike, goal: Mapping[str, Any], *, by: str) -> S
         lines.append(f"Ryan said: {words}")
     for entry in [*_nightly_notes(goal), *_spoken_entries(goal)]:
         lines.append(f"Earlier ({entry.get('at')}): {entry.get('note')}")
-    lines.append("It has no next step yet. Name the one next step.")
+    stuck = hands_step(goal)
+    if stuck:
+        #: BRIEF 482 (5): the step it has is one it cannot take.
+        lines.append(f"Its step was: {stuck}")
+        lines.append(f"You cannot take that step: {CANNOT_DO}. Name one you can "
+                     f"take ({CAN_DO}).")
+    else:
+        lines.append("It has no next step yet. Name the one next step.")
     return StepPass(system=WRITE_STEP_SYSTEM, user="\n".join(lines),
                     goal_id=str(goal["id"]), by=by, schema=dict(WRITE_STEP_SCHEMA),
                     writes_step=True)
@@ -2677,10 +2763,18 @@ def record_first_step(store: StoreLike, goal_id: str, text: object, *, now: floa
     step = _activate_next_step(words)
     day = reach_out.robot_day(now, tz)
     goal[STEP_ASKED_DAY_FIELD] = day
+    stuck = hands_step(goal)
+    if stuck:
+        #: BRIEF 482 (5): the step that needed hands is replaced or, by an
+        #: answer that needs hands again, cleared -- never kept.
+        goal[STEP_REWRITE_DAY_FIELD] = day
     if step:
         goal["next_step"] = step
+    elif stuck:
+        goal["next_step"] = ""
     save(store, state, now=now)
-    refused = "" if step else "the step names nothing to do"
+    refused = "" if step else ("the step needs hands" if needs_hands(words)
+                               else "the step names nothing to do")
     _row(store, EVENT_STEP_WRITTEN, {"at": round(float(now), 3), "goal": goal["id"],
                                      "day": day, "by": str(by or ""), "step": step,
                                      "refused": refused,
@@ -2736,7 +2830,7 @@ def daily_step_goal(state: Mapping[str, Any], now: float, *,
                              -(epoch(g.get("last_progressed")) or 0.0)))
     for goal in rows:
         if needs_step(goal):
-            if not asked_today(goal, now, tz):
+            if step_askable(goal, now, tz):
                 return goal
             continue
         if doable(goal) and not stepped_today(goal, now, tz):
@@ -2752,7 +2846,7 @@ def prepare_daily_step(store: StoreLike, now: float, *, goal_id: str = "",
     goal = find(state, goal_id) if goal_id else daily_step_goal(state, now, tz=tz)
     if goal is not None and needs_step(goal):
         #: BRIEF 480 (2): a stepless goal is asked for its first step.
-        return None if asked_today(goal, now, tz) else _write_step_pass(store, goal, by=by)
+        return _write_step_pass(store, goal, by=by) if step_askable(goal, now, tz) else None
     if goal is None or is_enrichment(goal) or str(goal.get("status") or ACTIVE) != ACTIVE \
             or not doable(goal) or stepped_today(goal, now, tz):
         return None
@@ -2810,8 +2904,11 @@ def record_daily_step(store: StoreLike, goal_id: str, text: object, *, now: floa
                                    "day": goal[STEP_DAY_FIELD], "by": str(by or ""),
                                    "chars": len(words), "from_answer": turn is not None,
                                    "thought": bool(str(thought or "").strip())})
+    #: BRIEF 482 (4): THE STEP IS ON THE RESULT, so the mull's row carries
+    #: it (23:25:41Z's step row had an empty detail: this returned no words).
     return {"advanced": True, "goal": goal["id"], "day": goal[STEP_DAY_FIELD],
-            "from_answer": turn is not None, "daily": True}
+            "from_answer": turn is not None, "daily": True,
+            "step": truncate(words, STEP_CHARS)}
 
 
 def apply_daily_step(store: StoreLike, now: float, reply: Mapping[str, Any] | None,

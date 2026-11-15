@@ -85,6 +85,11 @@ HOLD_MAX_S = 300.0
 AMBIENT_JOBS: frozenset[str] = frozenset({"mind_appraise"})
 
 
+#: BRIEF 482 (1): `SpeechHold.holder`'s two words, one per thing that shuts it.
+HOLDER_HIS_TURN = "his voice turn"
+HOLDER_SPEAKING = "the robot speaking"
+
+
 class SpeechHold:
     """Held or not, since when, why, and how much work it stopped.
 
@@ -242,6 +247,27 @@ class SpeechHold:
             self.release(f"expired after {self.max_s:g}s")
             return False
         return True
+
+    def holder(self) -> str:
+        """BRIEF 482 (1): WHAT shuts the valve, in words, or "" when it is open.
+
+        `held()` is a boolean, and a mull it stopped could say only "held"
+        (three of them on 2026-11-14 23:14Z, each passed by the gate). Two
+        things shut it, and they are told apart: his voice turn (the task-57
+        admission predicate: his speech onset or his run in flight) and the
+        robot's own reply (the audio hold, with its reason and its run).
+        Asks the predicate once; never raises; changes no state.
+        """
+        try:
+            external = bool(self.admission and self.admission())
+        except Exception:  # noqa: BLE001 - an unreadable predicate names nothing
+            external = False
+        if external:
+            return HOLDER_HIS_TURN
+        if self.since is None:
+            return ""
+        run = f", run {self.run_id}" if self.run_id else ""
+        return f"{HOLDER_SPEAKING} ({self.reason or 'speaking'}{run})"
 
     def is_held_for(self, run_id: Any) -> bool:
         """Is this hold the one `run_id`'s own first token took? FAILS CLOSED.

@@ -39,7 +39,9 @@ from .test_social_initiate import _Answerer, _Rest
 
 MTG = "Engage with the unboxed Star Trek MTG starter set"
 HIS_MTG = "I just unboxed the Star Trek MTG starter set, the Magic decks are great."
-FIRST_STEP = "Sort the two decks by colour when he next opens the box at the desk"
+#: BRIEF 482 (5): a step the robot can take (481 had "Sort the two decks...",
+#: which needs hands and is now refused by the step check).
+FIRST_STEP = "Ask him which deck he liked better when he next opens the box at the desk"
 SESSION = "reachy"
 BENCH_SESSION = "bench-481"
 

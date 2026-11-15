@@ -458,7 +458,8 @@ async def test_the_floor_still_holds_for_a_faculty_whose_knob_is_on(store):
     jobs._scheduler = FakeScheduler()
     jobs.mind._hold.hold("speaking")
     out = await jobs.run_loom()
-    assert out == {"skipped": "held"}
+    #: BRIEF 482 (1): a held fire names its holder beside the word.
+    assert out == {"skipped": "held", "held_by": "the robot speaking (speaking)"}
     assert jobs._scheduler.armed == [("mind_loom", 1.0)]
 
 

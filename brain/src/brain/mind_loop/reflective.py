@@ -359,6 +359,9 @@ KNOB_OFF = "knob off"
 REFRACTORY = "refractory"
 NOTHING_TO_DO = "nothing to work on"
 HELD = "held"
+#: BRIEF 482 (1): the member a HELD fire's row names its holder under
+#: (`SpeechHold.holder`: his voice turn, or the robot speaking).
+HELD_BY = "held_by"
 UNREACHABLE = "model unreachable"
 #: `mind_predict`'s own gate, which the five armed faculties do not have.
 GATE_CLOSED = "gate closed"
@@ -450,6 +453,13 @@ class ReflectiveJobs:
             return bool(self.mind.held())
         except Exception:  # noqa: BLE001 - an unattached loop is never held
             return False
+
+    def holder(self) -> str:
+        """BRIEF 482 (1): what held this fire, in words; "" when it cannot say."""
+        try:
+            return str(self.mind.holder() or "")
+        except Exception:  # noqa: BLE001 - an unattached loop names nothing
+            return ""
 
     def note_held(self, what: str) -> None:
         with contextlib.suppress(Exception):
@@ -640,8 +650,9 @@ class ReflectiveJobs:
             reply = await self._ask(pass_, f"mind.{faculty}")
         except _Held:
             # Not a run: the stamp stays where it is and the re-arm below
-            # brings the faculty back as soon as the reply is over.
-            return HELD, {"skipped": HELD}
+            # brings the faculty back as soon as the reply is over. BRIEF 482
+            # (1): and WHAT held it, so a mull row can name it.
+            return HELD, {"skipped": HELD, HELD_BY: self.holder()}
         except BadJson as exc:
             if not unparsed_is_answer:
                 log.info("%s: model call failed (%s: %s)", faculty,
@@ -944,7 +955,8 @@ class ReflectiveJobs:
         if self.held():
             #: Yield to his voice: not a run, nothing stamped.
             self.note_held(f"mind.{name}")
-            return HELD, {"skipped": HELD, "advanced": False, "goal": goal_id}
+            return HELD, {"skipped": HELD, "advanced": False, "goal": goal_id,
+                          HELD_BY: self.holder()}
         if read is None:
             read = getattr(getattr(self.mind, "inner_life", None), "mull", None)
         if read is None:
@@ -1348,6 +1360,7 @@ __all__ = [
     "DECAY_S",
     "GATE_CLOSED",
     "HELD",
+    "HELD_BY",
     "JOB_OF",
     "KNOB_OF",
     "KNOB_OFF",

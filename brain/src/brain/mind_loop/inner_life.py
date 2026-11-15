@@ -1375,6 +1375,13 @@ def held_wants(store: Any, now: float) -> list[tuple[str, float]]:
         due = goals_engine.daily_step_goal(state, now)
         if due is not None and not goals_engine.needs_step(due):
             found.append(f"{HELD_GOAL_STEP}:{due.get('id')}")
+        elif due is not None and goals_engine.hands_step(due):
+            #: BRIEF 482 (5): a goal whose step needs hands is held as
+            #: stepless whether or not it is the focus, so the next mull
+            #: rewrites it (`goals.step_askable`).
+            stuck = f"{HELD_GOAL_STEPLESS}:{due.get('id')}"
+            if stuck not in found:
+                found.append(stuck)
     except Exception:  # noqa: BLE001 - an unreadable row holds nothing
         log.warning("inner_life: the goals could not be read for held wants",
                     exc_info=True)
@@ -1430,50 +1437,202 @@ def spend_held(store: Any, keys: Any, *, now: float) -> None:
 
 
 #: **BRIEF 481 (4): THE MULL'S OWN ROW**, one per mull the gate afforded:
-#: what it was about, which wants raised it, and what it LEFT -- a step, a
-#: finding, a question for him, or nothing. `ran` is false when nothing ran
-#: (the engine refused, no step was due), and then it spent no drive.
+#: what it was about, which wants raised it, and what it LEFT. `ran` is false
+#: when nothing ran (the engine refused, no step was due, the speech hold was
+#: shut), and then it spent no drive.
+#:
+#: **BRIEF 482 (3): `left` SAYS WHAT IT IS.** In 481's first awake hour six
+#: rows said `question` and held notes ("He's been losing to a commander he's
+#: heard give a hundred speeches..."): any WONDER line made the label, and the
+#: detail was the pass's closing THOUGHT whatever it was. Now: a `step` (the
+#: goal's step, with its words), a `finding` (a sourced RESOLVE or DETAIL that
+#: landed, with what was found), a `question` (a WONDER that landed AND is a
+#: question, with its words), a `note` (anything else kept: a NOTE, a
+#: reflection, an idea, a closing thought), or `nothing`.
 MULL_EVENT = "mind.inner_life.mull"
 MULL_LEFT_STEP = "step"
 MULL_LEFT_FINDING = "finding"
 MULL_LEFT_QUESTION = "question"
+MULL_LEFT_NOTE = "note"
 MULL_LEFT_NOTHING = "nothing"
-MULL_LEFTS = (MULL_LEFT_STEP, MULL_LEFT_FINDING, MULL_LEFT_QUESTION, MULL_LEFT_NOTHING)
+MULL_LEFTS = (MULL_LEFT_STEP, MULL_LEFT_FINDING, MULL_LEFT_QUESTION, MULL_LEFT_NOTE,
+              MULL_LEFT_NOTHING)
+#: BRIEF 482 (1): `held_by` names what held a mull that did not run ("" when
+#: nothing did): `SpeechHold.holder`'s words, never the bare "held".
+#: Spelled as `reflective.HELD_BY` is (held equal by test): the reflective
+#: module imports this one's neighbours, so the word is not imported back.
+HELD_BY = "held_by"
 MULL_ROW_KEYS = frozenset({"event", "at", "ts", "about", "wants", "ran", "left",
-                           "detail", "run_id", "goal"})
-#: A pass's effects that leave a question for him, and those that are a finding.
-_QUESTION_EFFECTS = ("WONDER",)
-_FINDING_EFFECTS = ("RESOLVE", "DETAIL", "IDEA", "NOTE", "FEEL")
+                           "detail", "run_id", "goal", "held_by"})
+#: The effects whose landing is a finding, and those that are a kept note.
+_FINDING_EFFECTS = ("RESOLVE", "DETAIL")
+_NOTE_EFFECTS = ("NOTE", "REFLECT", "REMEMBER", "IDEA", "FEEL", "WONDER")
+#: BRIEF 482 (3): a question is a WONDER whose words ask: a `?`, or an
+#: interrogative opening. "He's been losing..." is neither.
+_QUESTION_OPEN_RE = re.compile(
+    r"^\s*(?:what|which|who|whom|whose|why|how|when|where|whether|is|are|was|were|"
+    r"do|does|did|can|could|would|will|should|has|have|had)\b", re.I)
+#: ...and a question FOR HIM names him: the only kind the mull offers the
+#: agenda (`pursuit`'s asked route), so a note is never raised as a question.
+_FOR_HIM_RE = re.compile(r"\b(?:he|him|his|he's|he'd|ryan|you|your)\b", re.I)
+#: The asked route's word on a curiosity row (`pursuit.route_of` reads it).
+ASK_HIM_VIA = "ask him"
+
+#: **BRIEF 482 (2): A THOUGHT IS NOT WRITTEN TWICE.** Two thoughts were each
+#: written twice in the hour ("Three boxes and a sleeve argument later..." at
+#: 23:23 and 23:26Z). A mull is shown what its recent mulls left (the frame's
+#: block), and a line that says the same as one of them -- containment of its
+#: content words at `MULL_REPEAT_OVERLAP`, or the same words outright -- is not
+#: written: dropped from the pass by name (`repeat_recent_mull`), and the row
+#: leaves nothing.
+MULL_RECENT_N = 6
+MULL_RECENT_S = 6 * 3600.0
+MULL_RECENT_SCAN = 500
+MULL_REPEAT_OVERLAP = 0.8
+MULL_REPEAT_MIN_WORDS = 4
+DROP_REPEAT = "repeat_recent_mull"
+#: The effects a repeat is checked on: the ones that keep words.
+_REPEAT_EFFECTS = ("NOTE", "REFLECT", "REMEMBER", "WONDER", "IDEA")
+MULL_RECENT_HEAD = ("What your recent mulls already left (do not write any of "
+                    "these again; if nothing new comes, write nothing):")
 
 
-def mull_left(got: Mapping[str, Any]) -> tuple[bool, str, str]:
-    """`(ran, left, detail)` for one mull's result. Pure."""
+def is_question(text: object) -> bool:
+    """BRIEF 482 (3): do these words ask something? Pure."""
+    words = str(text or "").strip()
+    return bool(words) and (words.rstrip().endswith("?")
+                            or bool(_QUESTION_OPEN_RE.match(words)))
+
+
+def question_for_him(text: object) -> bool:
+    """BRIEF 482 (3): a question, and one that names him. Pure."""
+    return is_question(text) and bool(_FOR_HIM_RE.search(str(text or "")))
+
+
+def _words_of(text: object) -> set[str]:
+    from mind import curiosity
+
+    return curiosity.keywords(str(text or ""))
+
+
+def repeats(text: object, recent: Any) -> str:
+    """BRIEF 482 (2): the recent left `text` says again, or "". Pure."""
+    from mind import curiosity
+
+    body = " ".join(str(text or "").split()).casefold()
+    if not body:
+        return ""
+    words = _words_of(body)
+    for prior in recent or ():
+        said = " ".join(str(prior or "").split()).casefold()
+        if not said:
+            continue
+        if said == body:
+            return str(prior)
+        theirs = _words_of(said)
+        if (min(len(words), len(theirs)) >= MULL_REPEAT_MIN_WORDS
+                and curiosity.containment(words, theirs) >= MULL_REPEAT_OVERLAP):
+            return str(prior)
+    return ""
+
+
+def recent_mull_lefts(store: Any, now: float) -> list[str]:
+    """BRIEF 482 (2): what the last `MULL_RECENT_N` mulls inside
+    `MULL_RECENT_S` left (their details, newest first). Never raises."""
+    try:
+        got = store.query("ledger", where={"source": LEDGER_SOURCE}, order="id desc",
+                          limit=MULL_RECENT_SCAN)
+    except Exception:  # noqa: BLE001 - an unread past hides nothing from the pass
+        log.warning("inner_life: the recent mulls could not be read", exc_info=True)
+        return []
+    out: list[str] = []
+    for row in got or ():
+        body = row.get("json") if isinstance(row, Mapping) else None
+        if not isinstance(body, Mapping) or body.get("event") != MULL_EVENT:
+            continue
+        at = body.get("at")
+        if isinstance(at, (int, float)) and float(now) - float(at) > MULL_RECENT_S:
+            break
+        detail = str(body.get("detail") or "").strip()
+        if body.get("ran") and body.get("left") != MULL_LEFT_NOTHING and detail \
+                and detail not in out:
+            out.append(detail)
+            if len(out) >= MULL_RECENT_N:
+                break
+    return out
+
+
+def recent_mulls_block(recent: Any) -> str:
+    """The frame's block of what recent mulls left; "" when none. Pure."""
+    lines = [f"- {str(r)[:300]}" for r in (recent or ()) if str(r or "").strip()]
+    return "\n".join([MULL_RECENT_HEAD, *lines]) if lines else ""
+
+
+def without_repeats(effects: list[dict[str, Any]], gist: str, recent: Any
+                    ) -> tuple[list[dict[str, Any]], str, int]:
+    """BRIEF 482 (2): `(effects, gist, dropped)` with every line that says
+    again what a recent mull left taken out. Pure."""
+    if not recent:
+        return effects, gist, 0
+    kept = [e for e in effects if not (str(e.get("kind")) in _REPEAT_EFFECTS
+                                       and repeats(e.get("text"), recent))]
+    dropped = len(effects) - len(kept)
+    if gist and repeats(gist, recent):
+        gist, dropped = "", dropped + 1
+    return kept, gist, dropped
+
+
+def mull_left(got: Mapping[str, Any], recent: Any = ()) -> tuple[bool, str, str]:
+    """`(ran, left, detail)` for one mull's result. Pure.
+
+    BRIEF 482: a step row carries its step or leaves nothing (4); a held step
+    names its holder (1); the label is what was left (3); a detail that says
+    again what a recent mull left is nothing (2)."""
     step = got.get("goal_step") if isinstance(got.get("goal_step"), Mapping) else None
     if step is not None:
-        wrote = str(step.get("step") or step.get("text") or "")
+        wrote = " ".join(str(step.get("step") or step.get("text") or "").split())
         if step.get("step_written") or step.get("advanced"):
+            if not wrote:
+                return True, MULL_LEFT_NOTHING, ""
             return True, MULL_LEFT_STEP, wrote
-        return str(step.get("outcome") or "") == "ran", MULL_LEFT_NOTHING, \
-            str(step.get("refused") or step.get("why_not") or step.get("outcome") or "")
+        holder = str(step.get(HELD_BY) or "")
+        why = (f"held by {holder}" if holder else
+               str(step.get("refused") or step.get("why_not") or step.get("outcome") or ""))
+        return str(step.get("outcome") or "") == "ran", MULL_LEFT_NOTHING, why
     if not got.get("run_id"):
-        return False, MULL_LEFT_NOTHING, str(got.get("admission") or got.get("declined")
-                                             or got.get("skipped") or "")
+        holder = str(got.get(HELD_BY) or "")
+        return False, MULL_LEFT_NOTHING, (f"held by {holder}" if holder else
+                                          str(got.get("admission") or got.get("declined")
+                                              or got.get("skipped") or ""))
     effects = got.get("effects") if isinstance(got.get("effects"), Mapping) else {}
-    if any(int(effects.get(k) or 0) for k in _QUESTION_EFFECTS):
-        return True, MULL_LEFT_QUESTION, str(got.get("gist") or "")
-    if any(int(effects.get(k) or 0) for k in _FINDING_EFFECTS):
-        return True, MULL_LEFT_FINDING, str(got.get("gist") or "")
-    return True, MULL_LEFT_NOTHING, str(got.get("gist") or "")
+    ran = True
+    left, detail = MULL_LEFT_NOTHING, ""
+    found = [str(f.get("text") or "") for f in (got.get("found") or ())
+             if isinstance(f, Mapping) and str(f.get("text") or "").strip()]
+    asked = [str(w) for w in (got.get("wondered") or ()) if is_question(w)]
+    notes = [str(n) for n in (got.get("noted") or ()) if str(n or "").strip()]
+    gist = str(got.get("gist") or "")
+    if found and any(int(effects.get(k) or 0) for k in _FINDING_EFFECTS):
+        left, detail = MULL_LEFT_FINDING, found[0]
+    elif asked and int(effects.get("WONDER") or 0):
+        left, detail = MULL_LEFT_QUESTION, asked[0]
+    elif gist or notes:
+        left, detail = MULL_LEFT_NOTE, gist or notes[0]
+    if detail and repeats(detail, recent):
+        return ran, MULL_LEFT_NOTHING, ""
+    return ran, left, detail
 
 
 def mull_row(*, at: float, about: str, wants: Any, got: Mapping[str, Any],
-             goal: str = "") -> dict[str, Any]:
+             goal: str = "", recent: Any = ()) -> dict[str, Any]:
     """BRIEF 481 (4): the `mind.inner_life.mull` payload. Pure."""
-    ran, left, detail = mull_left(got)
+    ran, left, detail = mull_left(got, recent)
+    step = got.get("goal_step") if isinstance(got.get("goal_step"), Mapping) else {}
+    held_by = "" if ran else str(step.get(HELD_BY) or got.get(HELD_BY) or "")
     return {"event": MULL_EVENT, "at": round(float(at), 3), "ts": iso(at),
             "about": str(about or ""), "wants": [str(w) for w in (wants or ())],
             "ran": bool(ran), "left": left, "detail": str(detail or "")[:300],
-            "run_id": got.get("run_id"), "goal": str(goal or "")}
+            "run_id": got.get("run_id"), "goal": str(goal or ""), "held_by": held_by}
 
 
 def _deviation_stamp(deviation: Deviation | None) -> str:
@@ -3259,6 +3418,14 @@ class InnerLife:
         if slipped:
             effects = []
             self._count_spoke_instead(now)
+        #: BRIEF 482 (2): A MULL DOES NOT WRITE A THOUGHT TWICE. A line that
+        #: says again what a recent mull left is not applied, nor its THOUGHT
+        #: noted; counted on the row's drops by name.
+        gist = "" if slipped else deliver.parse_thought(outcome.text)
+        repeated = 0
+        if getattr(self, "_mulling", False):
+            effects, gist, repeated = without_repeats(
+                list(effects), gist, getattr(self, "_mull_recent", ()))
         #: TASK 186: lines that NAMED a kind and did not parse. They never
         #: reach `apply_effects`, so without this the row cannot tell "the
         #: model wrote no IDEA" from "it wrote one the parser refused".
@@ -3273,11 +3440,14 @@ class InnerLife:
                                    "reachy") or "reachy"),
         )
         self.scene_counts["reactions"] += int(counts.get("REACT", 0) or 0)
+        if repeated:
+            counts["dropped"] = int(counts.get("dropped") or 0) + repeated
+            counts[DROP_REPEAT] = repeated
         #: **BRIEF 330: THE CLOSING LINE.** Taken from the SAME output the
         #: effects came from and never from them: `parse_thought` reads the
         #: model's own last sentence, so a pass that wrote no line has no gist
-        #: and nothing stands in for one.
-        gist = "" if slipped else deliver.parse_thought(outcome.text)
+        #: and nothing stands in for one. (BRIEF 482: parsed above, beside the
+        #: effects, so a repeat is dropped from both.)
         #: The state row BEFORE the ledger row, which is `run()`'s order and
         #: its reason: the row is a record of a thought that was kept, and a
         #: thought that failed to persist was not kept.
@@ -3328,7 +3498,13 @@ class InnerLife:
                            "text": e.get("text") or "", "source": e.get("source")}
                           for e in effects
                           if e.get("kind") in ("DETAIL", "RESOLVE")
-                          and e.get("source")]}
+                          and e.get("source")],
+                #: BRIEF 482 (3): the words of its WONDERs and kept notes, so
+                #: the mull row says what it left. The return only.
+                "wondered": [str(e.get("text") or "") for e in effects
+                             if e.get("kind") == "WONDER"],
+                "noted": [str(e.get("text") or e.get("subject") or "") for e in effects
+                          if e.get("kind") in ("NOTE", "REFLECT", "REMEMBER", "IDEA")]}
 
     def _count_spoke_instead(self, now: float) -> None:
         """BRIEF 465 (4): the robot-day's count of passes that spoke instead,
@@ -3484,6 +3660,10 @@ class InnerLife:
         """
         at = self.now() if now is None else float(now)
         outer = not getattr(self, "_mulling", False)
+        if outer:
+            #: BRIEF 482 (2): what the recent mulls left, read ONCE: the frame
+            #: shows it and the pass drops a line that says it again.
+            self._mull_recent = recent_mull_lefts(self.store, at)
         self._mulling = True
         try:
             wants = [str(w) for w in (wants or ())]
@@ -3497,16 +3677,20 @@ class InnerLife:
             if outer:
                 self._mulling = False
         if outer:
+            recent, self._mull_recent = getattr(self, "_mull_recent", []), []
             step = got.get("goal_step")
             if not goal and isinstance(step, Mapping):
                 goal = str(step.get("goal") or "")
             about = (f"goal {goal}" if goal else str(got.get("trigger") or "")
                      or str(topic or "") or "the stimulation need")
-            row = mull_row(at=at, about=about, wants=wants, got=got, goal=goal)
+            row = mull_row(at=at, about=about, wants=wants, got=got, goal=goal,
+                           recent=recent)
             try:
                 append_ledger(self.store, LEDGER_SOURCE, row, writer=WRITER)
             except Exception:  # noqa: BLE001 - accounting never costs a pass
                 log.warning("inner_life: the mull row was not written", exc_info=True)
+            if row["left"] == MULL_LEFT_QUESTION and question_for_him(row["detail"]):
+                offer_question(self.store, row["detail"], now=at)
             if row["ran"]:
                 spend_held(self.store, wants, now=at)
         return got
@@ -3904,6 +4088,12 @@ class InnerLife:
         raised = self._raised_block()
         if raised:
             text = f"{text}\n\n{raised}"
+        #: BRIEF 482 (2): a mull is shown what its recent mulls left. Only on
+        #: a mull with one: every other pass keeps its frame byte for byte.
+        recent = (recent_mulls_block(getattr(self, "_mull_recent", ()))
+                  if getattr(self, "_mulling", False) else "")
+        if recent:
+            text = f"{text}\n\n{recent}"
         if trigger.kind != TRIGGER_ENDED:
             return text
         try:
@@ -4297,6 +4487,26 @@ def reaction_immediacy(store: Any, event: Mapping[str, Any], *, now: float,
     if match is not None:
         return {"by": IMMEDIATE_CONVERSATION, "match": match["named"], **bound}
     return None
+
+
+def offer_question(store: Any, text: str, *, now: float) -> str:
+    """BRIEF 482 (3): a mull's real question for him goes to the agenda the
+    one way a question does -- its curiosity row on the asked route
+    (`resolve_via` "ask him"), which `pursuit.agenda_items` offers, once a
+    day. Returns the key marked, or "". Never raises."""
+    try:
+        target, _how = route_effects.curiosity_target(store, text[:500], now=now)
+        got = store.get("state", target) if target else None
+        body = dict((got or {}).get("json") or {}) if isinstance(got, Mapping) else {}
+        if not body or str(body.get("status") or "") != "open":
+            return ""
+        if str(body.get("resolve_via") or "") != ASK_HIM_VIA:
+            body["resolve_via"] = ASK_HIM_VIA
+            store.set("state", target, {"json": body}, writer=WRITER)
+        return str(target)
+    except Exception:  # noqa: BLE001 - an offer never costs the mull
+        log.warning("inner_life: the question was not offered", exc_info=True)
+        return ""
 
 
 def _rearm(store: Any, kind: str, value: Any) -> None:
