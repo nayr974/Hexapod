@@ -48,7 +48,15 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from mind.agenda import IMMEDIATE_CONVERSATION, IMMEDIATE_STRONG
-from mind.common import DEFAULT_TZ, append_ledger, iso, local_date, read_state, write_state
+from mind.common import (
+    DEFAULT_TZ,
+    append_ledger,
+    iso,
+    local_date,
+    pressure,
+    read_state,
+    write_state,
+)
 from mind.seen_activity import EVENT_RETURNING as ACTIVITY_RETURNING
 from mind.seen_activity import EVENTS as ACTIVITY_EVENTS
 from mind.seen_activity import LEDGER_SOURCE as ACTIVITY_SOURCE
@@ -1457,6 +1465,19 @@ VALUE_PER_HELD = 12.0
 HELD_RECOVER_S = 1800.0
 #: The cursor member the spent stamps live under: `{want key: wall s}`.
 HELD_SPENT_KEY = "held_spent"
+#: **BRIEF 492 (2): A HELD WANT THAT POINTED AT NOTHING CARRIES THAT NO-OP'S
+#: PRESSURE.** On gx10-1 2026-11-15 from 18:37:39Z a goal's held step want
+#: priced a mull about once a second for five hours (6,896 identical rows,
+#: `nothing to work on`): the step faculty found nothing (the id lookup
+#: missed), a no-op is not a run, so nothing was spent (481 (1)) and the same
+#: want cleared the same price on the next tick. Now a goal step that found
+#: nothing to work on stamps the want here, and its term is less
+#: `pressure(stamp, weight=VALUE_PER_HELD, half_life=HELD_NOTHING_HL_S)`
+#: (484's shape, `weight x 0.5^(age/half-life)`; no timer, decisions 83 and
+#: 187): the want is near zero the instant after and clears the mull's 11.0
+#: on its own again only after ~3.6 half-lives. `{want key: wall s}`.
+HELD_NOTHING_KEY = "held_nothing"
+HELD_NOTHING_HL_S = 600.0
 HELD_GOAL_STEPLESS = "goal_stepless"
 HELD_GOAL_STEP = "goal_step"
 HELD_INTEREST = "interest"
@@ -1510,14 +1531,44 @@ def held_wants(store: Any, now: float) -> list[tuple[str, float]]:
     except Exception:  # noqa: BLE001
         log.warning("inner_life: the interests could not be read for held wants",
                     exc_info=True)
-    spent = (read_state(store, STATE) or {}).get(HELD_SPENT_KEY) or {}
+    cursor = read_state(store, STATE) or {}
+    spent = cursor.get(HELD_SPENT_KEY) or {}
+    nothing = cursor.get(HELD_NOTHING_KEY) or {}
     out: list[tuple[str, float]] = []
     for key in found:
         at = spent.get(key) if isinstance(spent, dict) else None
         since = (float(now) - float(at)) if isinstance(at, (int, float)) else None
         frac = 1.0 if since is None else max(0.0, min(1.0, since / HELD_RECOVER_S))
-        out.append((key, round(VALUE_PER_HELD * frac, 4)))
+        idle = nothing.get(key) if isinstance(nothing, dict) else None
+        #: BRIEF 492 (2): less what its last no-op left on it.
+        held = pressure(float(idle) if isinstance(idle, (int, float)) else None,
+                        now=float(now), weight=VALUE_PER_HELD,
+                        half_life=HELD_NOTHING_HL_S)
+        out.append((key, round(max(0.0, VALUE_PER_HELD * frac - held), 4)))
     return out
+
+
+def stamp_nothing(store: Any, ident: str, *, now: float) -> None:
+    """BRIEF 492 (2): a goal step that found nothing to work on weighs on the
+    goal's held want (both its keys, as `spend_held` spends them). Never
+    raises."""
+    try:
+        cursor = dict(read_state(store, STATE) or {})
+        nothing = dict(cursor.get(HELD_NOTHING_KEY) or {})
+        for kind in (HELD_GOAL_STEPLESS, HELD_GOAL_STEP):
+            nothing[f"{kind}:{ident}"] = float(now)
+        cursor[HELD_NOTHING_KEY] = nothing
+        write_state(store, STATE, cursor, writer=WRITER)
+    except Exception:  # noqa: BLE001 - accounting never costs a pass
+        log.warning("inner_life: the no-op's pressure was not stamped", exc_info=True)
+
+
+def step_found_nothing(got: Mapping[str, Any]) -> bool:
+    """BRIEF 492 (2): did the step faculty find nothing to work on? Pure."""
+    from .reflective import NOTHING_TO_DO
+
+    return (not (got.get("advanced") or got.get("step_written"))
+            and NOTHING_TO_DO in (got.get("outcome"), got.get("skipped")))
 
 
 def spend_held(store: Any, keys: Any, *, now: float) -> None:
@@ -3937,6 +3988,13 @@ class InnerLife:
         except Exception:  # noqa: BLE001 - a missed step is the old pass
             log.warning("inner_life: the held goal's step raised", exc_info=True)
             return None, ""
+        if step_found_nothing(got):
+            #: BRIEF 492 (2): the want pointed at nothing. It carries that
+            #: no-op's pressure, and the mull is the ordinary pass, which
+            #: thinks about what else raised it (the armed events) instead of
+            #: returning the same nothing on every tick.
+            stamp_nothing(self.store, ident, now=now)
+            return None, ""
         return {"trigger": "goal", "goal_step": dict(got),
                 "advanced": bool(got.get("advanced") or got.get("step_written")),
                 "discharged": False, "run_id": None}, ident
@@ -4123,6 +4181,11 @@ class InnerLife:
         if not due:
             return None
         got = await jobs.run_goal_daily_step(str(goal.get("id") or ""), by="mull")
+        if step_found_nothing(got):
+            #: BRIEF 492 (2): as `_held_goal_step`: the tick is the topic's or
+            #: the quiet pass's, and the want carries the no-op's pressure.
+            stamp_nothing(self.store, str(goal.get("id") or ""), now=now)
+            return None
         return {"trigger": "goal", "goal_step": dict(got),
                 "advanced": bool(got.get("advanced")),
                 "discharged": False, "run_id": None}

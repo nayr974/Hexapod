@@ -500,7 +500,8 @@ def goal_id(title: str) -> str:
     """s12's id: the slugified title, bounded. Ids are joinable by construction
     -- `agenda.Item.as_row` stores `slug(subject)`, so an id that is already a
     slug survives the trip and `perform` can look the goal up again."""
-    return slug(title)[:ID_CHARS] or "goal"
+    #: BRIEF 492 (2): stripped AFTER the cut, which can land on a space.
+    return slug(title)[:ID_CHARS].strip() or "goal"
 
 
 def empty_state() -> dict[str, Any]:
@@ -582,7 +583,12 @@ def find(state: Mapping[str, Any], ident: object) -> dict[str, Any] | None:
     if not want:
         return None
     for g in (state.get("goals") or []):
-        if isinstance(g, Mapping) and str(g.get("id") or "") == want:
+        #: BRIEF 492 (2): the STORED id is read the way the asked one is. An
+        #: id minted before 492 (2) can end in the space `goal_id`'s cut left
+        #: ("investigate anti static solutions for mtg matte "), and with
+        #: only the asked id stripped no lookup by id ever found that goal:
+        #: the step faculty said `nothing to work on` once a second.
+        if isinstance(g, Mapping) and str(g.get("id") or "").strip() == want:
             return g  # type: ignore[return-value]
     return None
 
@@ -3321,7 +3327,7 @@ def finding_note(store: StoreLike, key: object) -> str:
         return ""
     state = load(store)
     rows = [g for g in [*(state.get("goals") or ()), *(state.get("archived") or ())]
-            if isinstance(g, Mapping) and str(g.get("id") or "") == ident]
+            if isinstance(g, Mapping) and str(g.get("id") or "").strip() == ident.strip()]
     for goal in rows:
         for f in (goal.get(FINDINGS_FIELD) or ()):
             if isinstance(f, Mapping) and f.get("n") == n:
