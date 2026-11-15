@@ -1858,7 +1858,13 @@ makes of it). The DONE follows his awake hour.
 `no_turn_of_his`. The "questions" were notes ("He's been losing to a commander he's heard give a hundred
 speeches...", the inner-sleeve answer to his dust problem); two written twice; the 3 held were passed by the
 gate (`act_p` 18.4 vs floor 11) and say only "held"; one step row empty. Brief 482 written.
-Next: 482; his eyes on the head at rest and the camera thoughts.
+482 LANDED (2026-11-15 01:07Z; a53816f3 on origin 00:50:55Z, published 00:51:10Z W0). The 3 held mulls: the speech hold
+(`mind.held()`: his voice turn or the robot's audio), now named in `held_by`. THE MTG STEP, rewritten by its
+first mull 01:06:30Z: "I will look up the official rules for the Star Trek MTG starter set online so I can
+explain the gameplay mechanics to him when he next sits at the desk." Findings: the step faculty keeps a 600 s
+refractory timer (decision 83); the old brain's shutdown logged 1 ERROR (STORY.md rendered after the store
+closed). Brief 483 written (the timer goes; a survey of the timers and caps still standing).
+Next: 483; his eyes on the head at rest and the camera thoughts.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -2275,7 +2281,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 482 (a mull says what held it, writes nothing twice, steps it can take) -> then briefs from it and his reports. THE PLANNING
+party once 347 is done. Order: 483 (the goal step's timer goes; the standing timers listed) -> then briefs from it and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2298,7 +2304,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 482 (`docs/tasks/482-a-mull-says-what-held-it.md`): NOW. 476-481 LANDED (481: e09c3219).
+2a. 483 (`docs/tasks/483-the-goal-step-timer-goes.md`): NOW. 476-482 LANDED (482: a53816f3).
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
