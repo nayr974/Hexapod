@@ -1937,7 +1937,13 @@ sibling `/mind` views; zero holds over 5.5 min since. Still on the loop: `/runs`
 `MuteSwitch.set(False)` with source "leave"; one row `body.mute_released` naming the leave. A stranger's or
 anonymous leave releases nothing (last week 363 of 446 leaves named him); needs BRAIN_MIND_PRESENCE_WAKES (set
 live). Put to Ryan: 12 s out of view is the whole wait, and an unnamed leave does not release. 490 STARTED.
-Next: 490; his eyes on the head at rest, the camera thoughts, and how forthcoming the robot now is.
+490 LANDED (2026-11-15 15:23Z; e0c92194 on origin 15:11:53Z (with d92fa0a6, 47dca846, 8e7416de, e8015684) LIGHT,
+published 15:12:09Z E0; `tts-qwen3-vc` restarted 15:12:36Z; ~350 tool calls). (1) Console routes and periodic
+ticks read off the loop; slow-callback threshold 200 ms; holds in 10 min 10 -> 6, five of them a `store.set`
+waiting behind a worker scan on the store's one RLock, one an attention get. (2) BARGES: a barged clause's
+synthesis kept the TTS model lock to its end; first byte after 3 cancels 8188/8267 ms -> 566/610 ms (cold
+575-597 ms; `bench/490/gx10-2/tts_barge_bench.py`). Brief 491 written (reads on their own connection).
+Next: 491; his eyes on the head at rest, the camera thoughts, and how forthcoming the robot now is.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -2354,7 +2360,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 490 (no store read on the loop; speech after barges) -> then briefs from it and his reports. THE PLANNING
+party once 347 is done. Order: 491 (the store reads on its own connection) -> then briefs from it and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2377,7 +2383,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 490 (`docs/tasks/490-no-store-read-on-the-loop.md`): NOW. 476-489 LANDED (489: 00b3e34c).
+2a. 491 (`docs/tasks/491-the-store-reads-on-its-own-connection.md`): NOW. 476-490 LANDED (490: e0c92194).
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
