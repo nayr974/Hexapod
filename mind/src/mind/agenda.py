@@ -437,12 +437,16 @@ SUPERSEDED_WORK_FIELD = "superseded_work"
 #: The topic state a supersede recorded when no live topic took its text.
 SUPERSEDED_NO_TOPIC = "no_topic"
 #: BRIEF 392: a ritual item whose condition no longer held at its raise is
-#: marked `superseded: condition` and is not due for this long; then the
-#: next raise re-checks it. An hour, because a condition like an absence does
-#: not come true again inside a visit.
+#: marked `superseded: condition`; the next raise re-checks it.
+#: BRIEF 486 (seconds): its hour (was `CONDITION_RECHECK_S` 3600, a window that
+#: refused) is pressure: the supersede leaves `CONDITION_W` halving every
+#: `CONDITION_HL_S` (the old hour, a working value; `condition_pressure`)
+#: against the item's want (`item_want`), so a plain item waits about the old
+#: hour and one its faculty asks twice its origin's for is re-checked at once.
 SUPERSEDED_CONDITION = "condition"
 SUPERSEDED_CONDITION_FIELD = "superseded_condition"
-CONDITION_RECHECK_S = 3600.0
+CONDITION_W = 2.0
+CONDITION_HL_S = 3600.0
 
 
 @dataclass(frozen=True)
@@ -914,7 +918,7 @@ def supersede_condition(store: Any, ident: str, *, now: float,
 
     The raise refused it because its ritual's condition no longer held (an
     absence of 7 h is not 48). It stays on the agenda as the record, is not
-    due for `CONDITION_RECHECK_S`, and carries what was measured. Returns
+    held by `condition_pressure` (BRIEF 486), and carries what was measured. Returns
     whether a row was marked. Never raises.
     """
     try:
@@ -1144,6 +1148,15 @@ def raise_pressure(state: Mapping[str, Any], row: Mapping[str, Any], *, now: flo
     return max(own, pressure(spent, now=now, weight=RAISE_W, half_life=RAISE_HL_S))
 
 
+def condition_pressure(row: Mapping[str, Any], *, now: float) -> float:
+    """BRIEF 486: what a `superseded: condition` mark leaves on the item's next
+    offer (was `CONDITION_RECHECK_S`'s hour), as `mind.common.pressure`. PURE."""
+    at = row.get(SUPERSEDED_TS_FIELD)
+    if not isinstance(at, (int, float)) or isinstance(at, bool):
+        return 0.0
+    return pressure(float(at), now=now, weight=CONDITION_W, half_life=CONDITION_HL_S)
+
+
 def person_pressure(state: Mapping[str, Any], *, origin: str, target: str | None,
                     now: float) -> float:
     """BRIEF 485 (3): what this faculty's last raise for this person leaves on
@@ -1292,6 +1305,8 @@ DUE_ABSENT = "absent"
 #: raise's pressure is over the item's want. A reaction said is "said".
 DUE_RAISE_PRESSURE = "raise pressure"
 DUE_SAID = "said"
+#: BRIEF 486: a condition supersede's pressure is over the item's want.
+DUE_CONDITION_PRESSURE = "condition pressure"
 DUE_FAMILY_PREFIX = "family "
 #: And the two `raisable_now` adds: a want the cooling scales below one, and a
 #: `topic` item whose topic is not worked now.
@@ -1312,11 +1327,11 @@ def due_refusal(state: Mapping[str, Any], row: Mapping[str, Any], *, now: float,
     #: age -- only a worked `topic` item brings a curiosity up.
     if is_raw(row):
         return DUE_SUPERSEDED
-    #: BRIEF 392: a ritual item refused on its condition rests for
-    #: `CONDITION_RECHECK_S` before it is offered again (and re-checked again).
+    #: BRIEF 392: a ritual item refused on its condition rests before it is
+    #: offered again (and re-checked again). BRIEF 486: by pressure, not an hour.
     if row.get(SUPERSEDED_FIELD) == SUPERSEDED_CONDITION and \
-            now - as_float(row.get(SUPERSEDED_TS_FIELD)) < CONDITION_RECHECK_S:
-        return DUE_SUPERSEDED
+            condition_pressure(row, now=now) > item_want(state, row, now=now):
+        return DUE_CONDITION_PRESSURE
     item = from_row(row)
     created = as_float(row.get("created_ts"))
     if item is None or not created or now - created >= item.shelf:
@@ -2323,6 +2338,10 @@ __all__ = [
     "raised_day",
     "DUE_RAISE_PRESSURE",
     "DUE_SAID",
+    "DUE_CONDITION_PRESSURE",
+    "CONDITION_HL_S",
+    "CONDITION_W",
+    "condition_pressure",
     "RAISED_AT_KEY",
     "RAISE_HELD_BY",
     "RAISE_HL_S",

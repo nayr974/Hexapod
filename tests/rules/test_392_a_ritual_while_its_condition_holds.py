@@ -164,9 +164,10 @@ def test_a_welcome_back_raised_at_a_7_hour_gap_is_REFUSED_and_its_item_MARKED(st
     health = rituals.raise_health(store)
     assert health["refused_condition"] == 1 and health["raised"] == 0, health
     assert health["refused_by"] == {rituals.COND_ABSENCE_SHORT: 1}, health
-    #: and the superseded item is not offered again inside the recheck window
+    #: and the superseded item is not offered again while its supersede's
+    #: pressure is over its want (BRIEF 486: was the recheck hour)
     assert agenda.due_refusal(agenda.load(store), row, now=back + 120,
-                              moment=None, present=[KEY]) == agenda.DUE_SUPERSEDED
+                              moment=None, present=[KEY]) == agenda.DUE_CONDITION_PRESSURE
 
 
 def test_a_welcome_back_raised_at_a_50_hour_gap_is_RAISED_with_50_hours_in_its_cause(store):
