@@ -1864,7 +1864,22 @@ first mull 01:06:30Z: "I will look up the official rules for the Star Trek MTG s
 explain the gameplay mechanics to him when he next sits at the desk." Findings: the step faculty keeps a 600 s
 refractory timer (decision 83); the old brain's shutdown logged 1 ERROR (STORY.md rendered after the store
 closed). Brief 483 written (the timer goes; a survey of the timers and caps still standing).
-Next: 483; his eyes on the head at rest and the camera thoughts.
+483 LANDED (2026-11-15 01:47Z; 37196b46 on origin 01:43:34Z, published 01:43:51Z W0 E0): the step faculty's 600 s
+refractory is gone; the views stop before the store. THE SURVEY of what alone still refuses: 
+1 `PROACTIVE_COOLDOWN_S` 3 d (`goals.py:141`, offering the focus);
+2 preoccupation `OPPORTUNITY_REFRACTORY` 6 h;
+3 one step per goal per robot-day (`goals.py:2818`) and the first-step ask once a day;
+4 rhythm `MINT_BUDGET` 2/day;
+5 seen_activity MINTS 4 and EVENTS 8 per day;
+6 reverie/loom opportunity 3 h;
+7 EYES 12/day + 1800 s gap;
+8 SCENE 8/day + 45 s gap;
+9 faculty refractories (say 1800, preoccupation 1800, reverie 1500, loom 900, belief 900, replay 600, relief 600 s);
+10 the 3600 s holds (curiosity trigger, topic offer, mood object);
+11 `L4_CAPS` 6/h (RUNG4 600 s);
+12 WITHDRAW 1800, MUSIC_GAP 1800, REGREET 300, ACT_COOLDOWN 30 s.
+Brief 484 written (all twelve become pressure; told to Ryan before it lands, decision 181).
+Next: 484; his eyes on the head at rest and the camera thoughts.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -2281,7 +2296,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 483 (the goal step's timer goes; the standing timers listed) -> then briefs from it and his reports. THE PLANNING
+party once 347 is done. Order: 484 (the standing timers and caps become pressure) -> then briefs from it and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2304,7 +2319,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 483 (`docs/tasks/483-the-goal-step-timer-goes.md`): NOW. 476-482 LANDED (482: a53816f3).
+2a. 484 (`docs/tasks/484-the-standing-timers-become-pressure.md`): NOW. 476-483 LANDED (483: 37196b46).
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
