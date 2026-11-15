@@ -245,8 +245,9 @@ ROSTER_CANNOT_TELL = frozenset({"stale", "no-row", "no-ts"})
 #: the reply window's own figure (decision 103's, `DECISION_103_WINDOW_S`):
 #: a man who spoke inside it is in a conversation whether or not the state
 #: machine opened one (the roster's "cannot tell" admits without opening).
-#: BRIEF 486: KEPT: it defines a conversation going on (the reply window),
-#: and refuses no greeting that is owed.
+#: BRIEF 487: NOT A REFUSAL (486 wrote KEPT; it guards no engine, boot or
+#: measurement): it defines a conversation going on (the reply window), so a
+#: greeting inside it is not owed, and refuses no greeting that is.
 PRESENCE_GREET_GRACE_S = 30.0
 
 

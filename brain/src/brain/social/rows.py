@@ -264,9 +264,18 @@ ENDED_QUIET_S = 25.0
 #: and the next two inside this window are suppressed -- the gate fires on its
 #: own cadence and three openings in a minute would be the detector counting the
 #: gate rather than the room.
-#: BRIEF 486: KEPT: a debounce of the detector (the gate's own cadence is not
-#: the room), not a refusal of an act.
+#: BRIEF 487 (3): PRESSURE (class a), and 486's KEPT was wrong: an opening is
+#: answered with a glance (`bid.py`: "one place decides how often the room's
+#: talk is worth a look"), so the window refused that look. Now the HALF-LIFE:
+#: the last opening leaves `AMBIENT_W` halving every `AMBIENT_QUIET_S`, and a
+#: gate row is an opening while its want clears it -- `AMBIENT_WANT` for room
+#: talk (alone, the old five minutes), `AMBIENT_ID_WANT` when a roster key
+#: spoke (2 * 2^(-t/300) <= 1.5 at about 125 s). Still the room, not the gate:
+#: the gate's own cadence (seconds) never clears 2.0 down to either want.
 AMBIENT_QUIET_S = 300.0
+AMBIENT_W = 2.0
+AMBIENT_WANT = 1.0
+AMBIENT_ID_WANT = 1.5
 AMBIENT_SUPPRESS_N = 2
 
 #: TASK 131 B1.1: the activity-change opening's window, which is a CADENCE and
@@ -1633,8 +1642,11 @@ __all__ = [
     "SUBMIT",
     "SUBMIT_ROW_KEYS",
     "ACT_RUNGS",
+    "AMBIENT_ID_WANT",
     "AMBIENT_QUIET_S",
     "AMBIENT_SUPPRESS_N",
+    "AMBIENT_W",
+    "AMBIENT_WANT",
     "ATTENTIVE_AWAY_S",
     "ATTENTIVE_HELD_S",
     "CONVERSATION_ACTIVE_STATES",

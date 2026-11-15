@@ -263,8 +263,10 @@ def activity_change_opening(*, before: Any, after: Any) -> bool:
 class AmbientGateWindow:
     """The ambient-gate opening's suppression, which needs memory of the last.
 
-    The first ambient gate row after `AMBIENT_QUIET_S` of quiet is an opening;
-    the next `AMBIENT_SUPPRESS_N` inside that window are not. Kept as an object
+    BRIEF 487 (3): the last opening's PRESSURE (`rows.AMBIENT_W`, halving
+    every `rows.AMBIENT_QUIET_S`) against the row's want; alone, room talk
+    waits the old five minutes and a roster key speaking about two. While it
+    holds, the next `AMBIENT_SUPPRESS_N` are counted. Kept as an object
     rather than a pure function because this is the one clause with state, and
     the state is one stamp and one count -- held here so the scene task does not
     carry it and a test can drive it without a scene.
@@ -274,10 +276,16 @@ class AmbientGateWindow:
         self._last_opening_at: float | None = None
         self._suppressed_since: int = 0
 
-    def admit(self, now: float) -> bool:
+    def pressure(self, now: float) -> float:
+        """The last opening's pressure at `now` (monotonic), 0.0 with none."""
+        from mind.common import pressure
+
+        return pressure(self._last_opening_at, now=float(now), weight=rows.AMBIENT_W,
+                        half_life=rows.AMBIENT_QUIET_S)
+
+    def admit(self, now: float, *, want: float = rows.AMBIENT_WANT) -> bool:
         """True when this gate row is an opening. `now` is monotonic seconds."""
-        last = self._last_opening_at
-        if last is not None and (now - last) < rows.AMBIENT_QUIET_S:
+        if self.pressure(now) > float(want):
             if self._suppressed_since < rows.AMBIENT_SUPPRESS_N:
                 self._suppressed_since += 1
             return False
@@ -1002,11 +1010,13 @@ class SceneTask:
             detector = _room_gate_detector(gate)
             if detector is None:
                 continue
-            if not self._ambient.admit(self._clock()):
+            who = _gate_who(gate)
+            want = rows.AMBIENT_ID_WANT if who else rows.AMBIENT_WANT
+            if not self._ambient.admit(self._clock(), want=want):
                 continue
             out.append(opening_row(
                 kind=rows.OPENING_AMBIENT_GATE, strength=1.0, detector=detector,
-                window_s=rows.AMBIENT_QUIET_S, who=_gate_who(gate), ts=ts))
+                window_s=rows.AMBIENT_QUIET_S, who=who, ts=ts))
         self._focus_seen, social = self._rows_after(rows.SOURCE, self._focus_seen)
         conv = scene.get("conversation") or {}
         present = {p.get("who") for p in scene.get("people") or []

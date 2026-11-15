@@ -583,8 +583,12 @@ def selectable(state: Mapping[str, Any], *, person: str, now: float, today: str,
                 continue
             out.append(row)
         elif kind == "return_after_absence":
-            #: BRIEF 486: KEPT: the 48 h is the beat's CONDITION (what a return
-            #: is, per ritual, re-checked at the raise by 392), not a refusal.
+            #: BRIEF 487: NOT A REFUSAL (486 wrote KEPT; it guards no engine,
+            #: boot or measurement): the 48 h is the beat's CONDITION, what a
+            #: return IS, per ritual (`min_absence_hours`, stretched by his
+            #: cadence) and re-checked at the raise by 392; the beat cannot
+            #: recur without another absence, so there is no refractory to
+            #: turn into pressure.
             gap_h = as_float(trigger.get("min_absence_hours"), 48.0)
             cad = cadence.get(person)
             if cad:
