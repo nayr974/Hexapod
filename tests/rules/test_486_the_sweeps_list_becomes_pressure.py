@@ -107,3 +107,51 @@ def test_S2_INSIDE_THE_OLD_SPACING_A_STRONG_BEAT_IS_CLAIMED_AND_A_PLAIN_ONE_HELD
     rituals.save(store, state)
     got = rituals.claim(store, now=now + 60.0, present=["ryan"])
     assert got is not None and got["id"] == "morning-greeting", got
+
+
+# ------------------------------- seconds: the intention refractories 3600/86400
+
+
+def _intention(store, do: str, *, at: float, refractory: float, on: str | None = None):
+    from mind import intentions
+    trigger: dict[str, Any] = {"refractory_s": refractory}
+    if on:
+        trigger["on"] = on
+    row = intentions.add(store, intentions.new_intention(
+        do, date=_dt.date.fromtimestamp(at).isoformat(), now=at - 600.0,
+        trigger=trigger, fire_mode="recurring"))
+    assert intentions.fired(store, row["id"], now=at) is not None
+    return row
+
+
+def _offered(store, *, now: float) -> set[str]:
+    from mind import intentions
+    return {i.subject for i in intentions.agenda_items(store, now=now)}
+
+
+def test_S3_INSIDE_THE_OLD_REFRACTORY_AN_ARMED_INTENTION_IS_OFFERED_A_PLAIN_ONE_HELD(store):
+    from mind import intentions
+    now = seeded_now(store)
+    plain = _intention(store, "water the tomatoes", at=now,
+                       refractory=intentions.DEFAULT_REFRACTORY_S)
+    waits = _intention(store, "ask how the climb went", at=now,
+                       refractory=intentions.DEFAULT_REFRACTORY_S, on="arrival")
+    at = now + 0.5 * HOUR
+    #: the opening it waited for arms it inside the old hour, and it is offered
+    assert intentions.arm_on(store, waits["id"], on="arrival", ledger_id=1, now=at)
+    assert _offered(store, now=at) == {waits["id"]}
+    #: the plain one is held, its pressure over its want
+    row = next(r for r in intentions.load(store)["intentions"] if r["id"] == plain["id"])
+    assert intentions.refractory_pressure(row, now=at) > intentions.intention_want(row, now=at)
+    #: and past one half-life it is back
+    assert plain["id"] in _offered(store, now=now + HOUR + 60.0)
+
+
+def test_S3_THE_DAY_LONG_REFRACTORY_HALVES_IN_HOURS(store):
+    from mind import intentions
+    now = seeded_now(store)
+    row = _intention(store, "tell him what the lived plan was", at=now,
+                     refractory=intentions.MINT_REFRACTORY_S)
+    assert row["id"] not in _offered(store, now=now + 6 * HOUR)
+    #: thirteen hours on, inside the old 86400 s: the pressure is under its want
+    assert row["id"] in _offered(store, now=now + 13 * HOUR)

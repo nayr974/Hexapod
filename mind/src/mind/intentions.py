@@ -118,6 +118,19 @@ MINT_PER_RUN = 1
 MINT_LIVED_WINDOW = 8
 MINT_ACTION_CHARS = 110
 MINT_REFRACTORY_S = 86400.0
+#: **BRIEF 486 (seconds): THE REFRACTORY IS PRESSURE** (decisions 83 and 187).
+#: A row inside `trigger.refractory_s` of its last firing was refused whatever
+#: it wanted (`DEFAULT_REFRACTORY_S` 3600, `MINT_REFRACTORY_S` 86400). Now the
+#: firing leaves `REFRACT_W` halving every half-life -- the row's own
+#: refractory, capped at `REFRACT_HL_MAX_S` (12 h) so a day-long one halves in
+#: hours (`refractory_pressure`) -- against its want (`intention_want`): 1.0,
+#: or `ARMED_WANT` while the opening it waited for is fresh. A plain row waits
+#: about one half-life; an armed one clears it sooner. The agenda's own raise
+#: pressure (485) still presses the item it was raised as.
+REFRACT_W = 2.0
+REFRACT_HL_MAX_S = 12 * 3600.0
+PLAIN_WANT = 1.0
+ARMED_WANT = 1.5
 MINT_EXPIRES_DAYS = 14
 MINT_PERSON = "ryan"
 #: s4.5, intents: the durable ledger's own numbers.
@@ -471,7 +484,8 @@ def arm(store: StoreLike, *, now: float) -> list[str]:
         for row in rows:
             if row.get("status") != "open" or row.get("armed"):
                 continue
-            if (row.get("trigger") or {}).get("on") != opening or in_refractory(row, now=now):
+            if (row.get("trigger") or {}).get("on") != opening or \
+                    in_refractory(row, now=now, armed=True):
                 continue
             row["armed"] = {"on": opening, "ledger_id": as_int(entry.get("id")), "at": now}
             armed.append(str(row.get("id")))
@@ -498,7 +512,7 @@ def arm_on(store: StoreLike, ident: str, *, on: str, ledger_id: object,
     for row in state.get("intentions") or ():
         if not isinstance(row, dict) or str(row.get("id")) != str(ident):
             continue
-        if row.get("status") != "open" or in_refractory(row, now=now):
+        if row.get("status") != "open" or in_refractory(row, now=now, armed=True):
             return False
         if not armed_live(row, now=now):
             row["armed"] = {"on": str(on), "ledger_id": ledger_id,
@@ -558,7 +572,32 @@ def cap(rows: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
     return open_rows + other[-budget:] if budget else open_rows
 
 
-def in_refractory(row: Mapping[str, Any], *, now: float) -> bool:
+def refractory_half_life(row: Mapping[str, Any]) -> float:
+    """BRIEF 486: the row's refractory as a half-life, capped at
+    `REFRACT_HL_MAX_S`; zero or less is the faculty's default (as 315)."""
+    refractory = as_float((row.get("trigger") or {}).get("refractory_s"))
+    if refractory <= 0:
+        refractory = DEFAULT_REFRACTORY_S
+    return min(refractory, REFRACT_HL_MAX_S)
+
+
+def refractory_pressure(row: Mapping[str, Any], *, now: float) -> float:
+    """BRIEF 486: what the row's last firing leaves on offering it again. PURE."""
+    last = as_float(row.get("last_fired_ts"))
+    if not last:
+        return 0.0
+    return pressure(last, now=now, weight=REFRACT_W, half_life=refractory_half_life(row))
+
+
+def intention_want(row: Mapping[str, Any], *, now: float, armed: bool | None = None) -> float:
+    """BRIEF 486: the row's want against its refractory pressure: `ARMED_WANT`
+    while the opening it waited for is fresh (or `armed` says it is being
+    armed now), else `PLAIN_WANT`. PURE."""
+    live = armed_live(row, now=now) if armed is None else armed
+    return ARMED_WANT if live else PLAIN_WANT
+
+
+def in_refractory(row: Mapping[str, Any], *, now: float, armed: bool | None = None) -> bool:
     """Is this row inside the refractory its last firing stamped?
 
     **TASK 315: THE FIELD WAS WRITTEN AND NOTHING READ IT.** `fired` has
@@ -576,14 +615,11 @@ def in_refractory(row: Mapping[str, Any], *, now: float) -> bool:
     could -- falls back to the faculty's own default rather than meaning "no
     refractory at all", because a trigger that asked for none is a trigger that
     did not answer.
+
+    BRIEF 486: "inside" is now the firing's pressure over the row's want
+    (`refractory_pressure` against `intention_want`), not a window.
     """
-    last = as_float(row.get("last_fired_ts"))
-    if not last:
-        return False
-    refractory = as_float((row.get("trigger") or {}).get("refractory_s"))
-    if refractory <= 0:
-        refractory = DEFAULT_REFRACTORY_S
-    return now < last + refractory
+    return refractory_pressure(row, now=now) > intention_want(row, now=now, armed=armed)
 
 
 def agenda_items(store: StoreLike, *, now: float,
@@ -1178,6 +1214,13 @@ __all__ = [
     "empty_state",
     "fired",
     "in_refractory",
+    "intention_want",
+    "refractory_half_life",
+    "refractory_pressure",
+    "ARMED_WANT",
+    "PLAIN_WANT",
+    "REFRACT_HL_MAX_S",
+    "REFRACT_W",
     "intention_id",
     "load",
     "lived_plans",
