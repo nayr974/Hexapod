@@ -1151,6 +1151,9 @@ def _iso(epoch: float) -> str:
 
 __all__ = [
     "EPSILON_PER_PERSON_DAY",
+    "EPSILON_HL_S",
+    "EPSILON_W",
+    "EPSILON_WANT",
     "Gate",
     "RUNG_COST",
     "HOOK_NAME",
@@ -5279,6 +5282,19 @@ PRIOR_BETA = 4.0
 #: no, so a person the robot has learned to leave alone is re-tested rather than
 #: written off for ever (design 7, "epsilon-bids never zero").
 EPSILON_PER_PERSON_DAY = 0.05
+#: **BRIEF 486 (days): THE BUDGET IS PRESSURE, NOT A UTC DAY.** The one
+#: exploration decision per person was keyed by `wall // 86400`, so a decision
+#: at 23:59Z left a fresh one at 00:00Z. Now the last decision for a person
+#: leaves `EPSILON_W` halving every `EPSILON_HL_S` (12 h, the brief's day-long
+#: rule; a working value; `Gate.epsilon_pressure`), and a new decision is
+#: drawn only while it is at or under `EPSILON_WANT`: about one decision per
+#: person per 12 h, so the rate stays well inside the simulated hour's band
+#: (above 0, under 1 per person-day at 0.05 a draw). Exploration has no want
+#: of its own to out-bid it with: a bid strong enough needs none, it clears
+#: the posterior and the cost itself.
+EPSILON_W = 2.0
+EPSILON_HL_S = 12 * 3600.0
+EPSILON_WANT = 1.0
 
 
 def gate_rng(seed: int | None = None) -> random.Random:
@@ -5486,8 +5502,9 @@ class Gate:
         #: a person's welcome be re-rolled until it said yes, which is the opposite of
         #: learning; a draw per tick would do the same more slowly.
         self._welcome: dict[tuple[str, int, str], float] = {}
-        #: who -> the day number its one exploration was spent in.
-        self._epsilon_spent: dict[str, int] = {}
+        #: who -> the wall instant its last exploration decision was made
+        #: (BRIEF 486: was the day number).
+        self._epsilon_spent: dict[str, float] = {}
         #: `(monotonic instant, damper)` for 139.3's told_silent read: one state read per
         #: tick however many candidates the drain produced.
         self._told_silent_cache: tuple[float, float] | None = None
@@ -6135,10 +6152,10 @@ class Gate:
         wrote down -- and this is the shape of it that a bench could see and a unit
         test could not.
         
-        So it is a BUDGET: at most one exploration per person per rolling day, and
-        the 0.05 decides whether that day's one is spent at all. The budget is held
-        per person and keyed by the day the wall clock is in, so a restart inside a
-        day does not hand out a second one.
+        So it is a BUDGET: one exploration decision per person, then none while
+        that decision's pressure holds (BRIEF 486; was the day the wall clock is
+        in), and the 0.05 decides whether each one is spent at all. The budget
+        is held per person in this process.
 
         `rng` is injected so a test can drive both arms; with none, the draw is
         deterministic FALSE rather than random, because a bench that drew randomly
@@ -6146,15 +6163,22 @@ class Gate:
         """
         if not isinstance(who, str) or self._rng is None:
             return False
-        day = int(self._wall() // 86400)
-        if self._epsilon_spent.get(who) == day:
+        #: BRIEF 486: the last decision's pressure, not the UTC day.
+        if self.epsilon_pressure(who) > EPSILON_WANT:
             return False
         #: SPENT WHETHER OR NOT IT FIRES: the budget is one DECISION per person-day,
         #: not one success -- otherwise a person whose coin keeps coming up tails is
         #: re-drawn on every refusal for the rest of the day, which is the
         #: per-decision rate again wearing a budget's name.
-        self._epsilon_spent[who] = day
+        self._epsilon_spent[who] = float(self._wall())
         return bool(self._rng.random() < EPSILON_PER_PERSON_DAY)
+
+    def epsilon_pressure(self, who: str) -> float:
+        """BRIEF 486: what `who`'s last exploration decision leaves on the next."""
+        from mind.common import pressure
+
+        return pressure(self._epsilon_spent.get(who), now=float(self._wall()),
+                        weight=EPSILON_W, half_life=EPSILON_HL_S)
 
     def describe(self) -> dict[str, Any]:
         return {"draws": self.draws, "refused": dict(self.refused),

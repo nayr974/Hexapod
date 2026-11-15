@@ -489,3 +489,28 @@ def test_D2_A_BEAT_FIRED_THIS_MORNING_IS_PRESSURE_NOT_THE_CALENDAR_DAY(store):
     rituals.save(store, state)
     again = rituals.claim(store, now=later + 60.0, present=["ryan"])
     assert again is not None and again["id"] == "morning-greeting", again
+
+
+# ------------------------------------------- days: EPSILON_PER_PERSON_DAY's day
+
+
+def test_D3_THE_EXPLORATION_BUDGET_HAS_NO_DAY_BOUNDARY(store):
+    from brain.social import moment as moment_mod
+
+    class _Always:
+        def random(self) -> float:
+            return 0.0
+
+    #: 23:00 UTC on the seeded day; two hours later is the next UTC day
+    late = (seeded_now(store) // DAY) * DAY + 23 * HOUR
+    wall = [late]
+    m = moment_mod.Moment(store, relay=None, clock=lambda: 1000.0, wall=lambda: wall[0])
+    g = moment_mod.Gate(store, m, clock=lambda: 1000.0, wall=lambda: wall[0], rng=_Always())
+    assert g._epsilon("id:Ryan") is True
+    wall[0] = late + 2 * HOUR
+    assert int(wall[0] // DAY) != int(late // DAY)
+    #: past midnight the old budget was new; the last decision's pressure holds it
+    assert g._epsilon("id:Ryan") is False
+    assert g.epsilon_pressure("id:Ryan") > moment_mod.EPSILON_WANT
+    wall[0] = late + 13 * HOUR
+    assert g._epsilon("id:Ryan") is True
