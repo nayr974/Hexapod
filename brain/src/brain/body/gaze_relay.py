@@ -2322,7 +2322,14 @@ class GazeRelay:
                     self._quiet_error = self.last_error
                 #: BRIEF 390: and the once-per-life line waits for the boot
                 #: quiet too, or it would be the same stale said a second way.
-                if self.feed.boot_ended_by is not None:
+                #: BRIEF 487: and a STALE waits for the settled condition, the
+                #: dwell the feed applies: one document past the horizon and
+                #: fresh again inside `CONDITION_DWELL_S` is a flap (counted
+                #: in `feed.flaps`), and this line was the one path that
+                #: wrote it at WARNING -- the first flap of every life, which
+                #: is how two boots running each read W1 ("544 ms", "789 ms").
+                settled = exc.reason != "stale" or self.feed.condition == FEED_STALE
+                if self.feed.boot_ended_by is not None and settled:
                     self._log_once(f"document:{exc.reason}", logging.WARNING,
                                    "gaze relay: %s (%s)", exc.reason, exc.detail)
             elif self._present:
