@@ -105,6 +105,10 @@ STAMPS = frozenset(ROW_OF)
 #: `ivp:50`: "rarest/most-earned first".
 ROW_PRIORITY = ("ritual", "reflective", "moment")
 #: `ivp:51`: a reflective proposal survives this many SILENT declines.
+#: BRIEF 486: KEPT (class c). It counts the robot's own decisions (a deliver
+#: turn that chose silence), not a gate's refusal, and each re-spool is
+#: another deliver turn on the ENGINE for a proposal it already declined; the
+#: proposal's TTL is its other bound.
 RESPOOL_MAX_DECLINES = 2
 
 #: `IV:2364-2382`, the act-shapes hint map (2026-07-02).
