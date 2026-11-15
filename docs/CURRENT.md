@@ -1894,7 +1894,15 @@ ERROR; 35 tests failed first; 253 tool calls). ALL TWELVE are pressure now (weig
 12 withdraw, music, act (1800, 1800, 30 s): 2.0 at the same. KEPT: `ARRIVAL_REGREET` 300 s (perception's measurement, test 452).
 Findings: the 60 s immediate reaction, `ARRIVAL_ONCE` 3600 s and the agenda's once-a-day family still refuse;
 `BRAIN_MIND_EYES_CAP_PER_DAY` is read by nothing. Brief 485 written (those three become pressure; the dead env goes).
-Next: 485; his eyes on the head at rest, the camera thoughts, and how forthcoming the robot now is.
+485 LANDED (2026-11-15 04:21Z; c163435e on origin 04:17:00Z LIGHT, published 04:17:15Z E0 W1 (gaze relay stale 544 ms);
+7 tests failed first). Immediate reaction 60 s -> 2.0 at 60 s; ARRIVAL_ONCE 3600 s -> 2.0 at 3600 s (stranger want 1.0,
+identity 1.5); the agenda's once-a-day family -> 2.0 at 12 h (a reaction is still said once). The eyes env was
+never in the example or the live env. THE SWEEP IS NOT NONE:
+SECONDS: CONDITION_RECHECK 3600, SOCIAL_BEAT 1800, return_after_absence 48 h, intention 3600/86400, FEEL_REFRACT 45, curiosity 90/1200, idle push 30-300, BOOT_HOLD 60, GREET_GRACE 30, AMBIENT_QUIET 300, VIEW_NEW 10578, SCENE_HIS_TURN 45, REBOUND 14400;
+COUNTS: goals META 1/ACTIVE 5, rituals 12, interests META 2, loom/reverie ARM 4/3, RESPOOL 2, curiosity ADD 3;
+DAYS: family cooling 1-14 d, TAKEN_UP 14 d, ritual fired-today, EPSILON per person-day, filed_by_met.
+Brief 486 written (each is pressure, a capacity that competes, or kept for the engine/boot/a measurement).
+Next: 486; his eyes on the head at rest, the camera thoughts, and how forthcoming the robot now is.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -2311,7 +2319,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 485 (the last three refusals become pressure) -> then briefs from it and his reports. THE PLANNING
+party once 347 is done. Order: 486 (the sweep's list becomes pressure) -> then briefs from it and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2334,7 +2342,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 485 (`docs/tasks/485-the-last-three-refusals-become-pressure.md`): NOW. 476-484 LANDED (484: 7322a5c9).
+2a. 486 (`docs/tasks/486-the-sweeps-list-becomes-pressure.md`): NOW. 476-485 LANDED (485: c163435e).
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
