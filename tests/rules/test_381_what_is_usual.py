@@ -128,20 +128,26 @@ def test_the_first_sighting_is_novel_and_the_second_is_not(store):
     assert len(rows(store, sa.EVENT_NOVEL)) == 1
 
 
-def test_the_caps_hold(store):
+def test_the_pressure_holds_a_burst(store):
+    """BRIEF 484 (5): the caps (8 events, 4 mints a day) are pressure. A burst
+    of two-sighting novelties two minutes apart surfaces about as many as the
+    cap did and mints about as many, then the pressure holds the rest."""
     noon = seeded_noon(store)
-    got = [sight(store, text, noon + i * 120.0) for i, text in enumerate(DISTINCT)]
-    assert [g["reason"] for g in got] == [sa.NOVEL] * len(DISTINCT)
-    assert len(rows(store, sa.EVENT_NOVEL)) == sa.EVENTS_PER_DAY == 8
-    assert [g["surfaced"] for g in got].count(False) == len(DISTINCT) - sa.EVENTS_PER_DAY
+    burst = [*DISTINCT, "whittling spoon", "darning socks", "icing cupcakes",
+             "oiling hinges"]
+    got = [sight(store, text, noon + i * 120.0) for i, text in enumerate(burst)]
+    surfaced = [g for g in got if g.get("surfaced") is True]
+    held = [g for g in got if g.get("surfaced") is False]
+    assert 7 <= len(surfaced) <= 9, len(surfaced)
+    assert held and all(g["held_by"] == sa.EVENT_BAR for g in held), held
     minted = [k for k, row in curiosity.open_rows(store)
               if str(row.get("origin")) == sa.MINT_ORIGIN]
-    assert len(minted) == sa.MINTS_PER_DAY == 4
-    #: Past the cap the ledger still learns: all nine are known.
+    assert 4 <= len(minted) <= 5, len(minted)
+    #: Held, the ledger still learns: every one confirmed is known.
     have = sa.known({}, read_state(store, sa.DAY_STATE) or {})
-    assert len(have) == len(DISTINCT)
+    assert len(have) >= len(surfaced) + len(held) - 1
     today = read_state(store, sa.DAY_STATE)["today"]
-    assert (today[sa.NOVEL], today[sa.CAPPED], today["minted"]) == (8, 1, 4)
+    assert today[sa.HELD] == len(held) and today["minted"] == len(minted)
 
 
 def _ledger_with(store, phrase: str, *, count: int, last_seen: float) -> None:
@@ -231,7 +237,7 @@ async def test_the_rows_exist(store):
     row = novel[0]
     assert row["phrase"] == "repotting fern" and row["who"] == "Ryan"
     assert row["cell"] and row["key"] == sa.entry_key(row["phrase"], row["cell"])
-    assert row["votes"] == 3 and row["cap"] == sa.EVENTS_PER_DAY and row["minted"]
+    assert row["votes"] == 3 and row["pressure"] == 0.0 and row["minted"]
     #: NEVER THE ROBOT'S OWN: not `activity.*`, and not under `social`.
     assert not row["event"].startswith("activity.")
     assert not [r for r in store.query("ledger", where={"source": "social"})

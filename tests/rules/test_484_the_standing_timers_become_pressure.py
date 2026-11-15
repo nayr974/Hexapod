@@ -321,3 +321,42 @@ def test_4_THE_MINT_PRESSURE_DECAYS_AND_IS_KEPT_ON_THE_BASELINE(store):
 
 def test_4_NO_MINT_IS_REFUSED_BY_A_DAILY_BUDGET():
     assert "MINT_BUDGET_PER_DAY" not in _source("mind/src/mind/rhythm.py")
+
+
+# ------------------------ (5) seen_activity's EVENTS 8 and MINTS 4 a day
+
+
+def _day_at_the_old_caps(store, noon: float) -> None:
+    """Today's counts at the old caps (8 events, 4 mints), their stamps fresh."""
+    from mind import seen_activity as sa
+
+    day = sa._empty_day()  # noqa: SLF001
+    day["today"] = {"date": local_date(noon, DEFAULT_TZ), sa.NOVEL: 8, "minted": 4}
+    day[sa.EVENT_STAMPS] = [{"at": noon - 60.0 - k} for k in range(8)]
+    day[sa.MINT_STAMPS] = [{"at": noon - 60.0 - k} for k in range(4)]
+    store.set("state", sa.DAY_STATE, {"json": day}, writer=sa.WRITER)
+
+
+def test_5_PAST_THE_DAYS_CAPS_A_RETURN_SURFACES_AND_A_NOVELTY_IS_HELD_THEN_DECAYS(store):
+    from mind import seen_activity as sa
+
+    from .test_381_what_is_usual import _ledger_with, seeded_noon, sight
+
+    noon = seeded_noon(store)
+    _ledger_with(store, "tuning guitar", count=5, last_seen=noon - 15 * 86400.0)
+    _day_at_the_old_caps(store, noon)
+    weak = sight(store, "Juggling three oranges.", noon)
+    assert weak["reason"] == sa.NOVEL and weak["surfaced"] is False, weak
+    assert weak["held_by"] == sa.EVENT_BAR and weak["pressure"] >= 2.0, weak
+    strong = sight(store, "Tuning a guitar.", noon + 120.0)
+    assert strong["reason"] == sa.RETURNING and strong["surfaced"] is True, strong
+    #: The same robot-day, hours on: the pressure has decayed and it surfaces.
+    later = sight(store, "Knitting a scarf.", noon + 6 * HOUR)
+    assert later["reason"] == sa.NOVEL and later["surfaced"] is True, later
+    assert later["minted"], later
+
+
+def test_5_NO_SIGHTING_IS_REFUSED_BY_A_DAYS_COUNT():
+    text = _source("mind/src/mind/seen_activity.py")
+    assert "EVENTS_PER_DAY =" not in text and "MINTS_PER_DAY =" not in text
+    assert ">= EVENTS_PER_DAY" not in text and "< MINTS_PER_DAY" not in text

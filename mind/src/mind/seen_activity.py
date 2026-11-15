@@ -36,9 +36,12 @@ The pieces, each the old organ's:
   unknown is never novel. The old votes were three Qwen calls; these are three
   lexical judges (`VOTES`), deterministic and model-free, at two bars and two
   tokenisations -- recorded as the difference, not hidden.
-* **CAPS** (`:87-88`): `seen_activity.novel` and `seen_activity.returning`
-  share `EVENTS_PER_DAY` (8); the curiosity mint, novel only, `MINTS_PER_DAY`
-  (4), through `curiosity.add`. Past a cap the ledger still learns.
+* **PRESSURE, NOT CAPS** (BRIEF 484 (5); were `:87-88`'s `EVENTS_PER_DAY` 8
+  and `MINTS_PER_DAY` 4): each surfaced `seen_activity.novel` or
+  `seen_activity.returning` leaves `EVENT_W` on the next, each curiosity mint
+  (novel only, through `curiosity.add`) `MINT_W` on the next mint, decaying;
+  a sighting surfaces or mints while its want clears it. Held, the ledger
+  still learns.
 * **RETURNING** (`:81-82`): a phrase unseen for more than `RETURNING_GAP_S`
   (14 days) with at least `RETURNING_MIN_COUNT` (3) prior sightings.
 * **NOTHING DELETES A SIGHTING**: no eviction (the old `LEDGER_CAP` is not
@@ -128,6 +131,8 @@ from .common import (
     local_date,
     read_room,
     read_state,
+    stamps_add,
+    stamps_pressure,
     write_state,
 )
 
@@ -181,9 +186,24 @@ DOING_FRESH_S = 120.0
 #: `:81-82`.
 RETURNING_MIN_COUNT = 3
 RETURNING_GAP_S = 14 * 86400.0
-#: `:87-88`: the day's attention caps, keyed to the LOCAL date.
-EVENTS_PER_DAY = 8
-MINTS_PER_DAY = 4
+#: **BRIEF 484 (5): THE DAY'S CAPS ARE PRESSURE** (decisions 83 and 187;
+#: were `:87-88`'s `EVENTS_PER_DAY` 8 and `MINTS_PER_DAY` 4, keyed to the
+#: local date). Each surfaced event adds `EVENT_W`, each mint `MINT_W`, both
+#: halving every `SURFACE_HL_S`, kept as `[{at}]` on the day row
+#: (`EVENT_STAMPS`, `MINT_STAMPS`; never reset at the date). A sighting's want
+#: is its confirmed count (a novel one, 2 at the least), a return's its prior
+#: count (3 at the least). WORKING VALUES: a burst of two-sighting novelties
+#: surfaces seven or eight and mints about four before it is held, as the caps
+#: did, and an hour or three later it can surface again; a return clears
+#: sooner. Nobody takes a sighting up, so neither has an answered half-life.
+EVENT_W = 0.3
+MINT_W = 0.6
+SURFACE_HL_S = 3 * 3600.0
+EVENT_STAMPS = "event_stamps"
+MINT_STAMPS = "mint_stamps"
+#: The terms' names where a hold is returned.
+EVENT_BAR = "event_pressure"
+MINT_BAR = "mint_pressure"
 #: The alias memory (`canon.py`'s LRU, `ALIAS_CAP` 128).
 ALIAS_CAP = 128
 #: A phrase is at most this many content words; SEV's doing is one clause.
@@ -206,7 +226,7 @@ NOVEL = "novel"
 RETURNING = "returning"
 ROUTINE = "routine"
 VETOED = "vetoed"
-CAPPED = "capped"
+HELD = "held"
 #: BRIEF 396: a doing that says nothing happened. Counted, never observed.
 NULL = "null"
 #: BRIEF 397: a doing whose subject is the camera, the view or the robot.
@@ -214,7 +234,7 @@ NOT_ACTIVITY = "not_activity"
 #: BRIEF 408: a doing that is a description of a person.
 DESCRIPTION = "refused_description"
 TODAY_COUNTS = ("observed", "confirmed", NOVEL, RETURNING, ROUTINE, VETOED,
-                CAPPED, "minted", NULL, NOT_ACTIVITY, DESCRIPTION)
+                HELD, "minted", NULL, NOT_ACTIVITY, DESCRIPTION)
 #: BRIEF 408: the day row's all-time count of refused descriptions, never
 #: reset at the date (the `today` counts are).
 DESCRIPTION_TOTAL = "refused_description_total"
@@ -226,8 +246,8 @@ DOING_CLASS_NULL = "none"
 DOING_CLASS_NOT_ACTIVITY = "not_activity"
 #: `/health.mind.activity`, in order.
 HEALTH_FIELDS = ("phrases", "keys", "sightings", "unfolded_days", "pending",
-                 "last_fold", "today", "confirm_count", "events_per_day",
-                 "mints_per_day", "returning_gap_days", "returning_min_count",
+                 "last_fold", "today", "confirm_count", "event_pressure",
+                 "mint_pressure", "returning_gap_days", "returning_min_count",
                  "retracted")
 
 _WORD = re.compile(r"[a-z0-9']+")
@@ -637,6 +657,17 @@ def raise_text(event: str, text: str, who: str, *, gap_days: float | None = None
     return f"{subject} is doing something never seen here before: {doing}"
 
 
+def _bar(day: Mapping[str, Any], field: str, weight: float, now: float) -> float:
+    """BRIEF 484 (5): the pressure of the stamps in `field` at `now`."""
+    return stamps_pressure(day.get(field), now=now, weight=weight, half_life=SURFACE_HL_S)
+
+
+def _stamp(day: dict[str, Any], field: str, weight: float, now: float) -> None:
+    """BRIEF 484 (5): one more act in `field`, the decayed ones dropped."""
+    day[field] = stamps_add(day.get(field), now, now=now, weight=weight,
+                            half_life=SURFACE_HL_S)
+
+
 def _mint(store: StoreLike, text: str, who: str, phrase: str, *, now: float) -> str:
     """The curiosity, through curiosity's own writer. Returns its key or ""."""
     from .curiosity import add as add_curiosity
@@ -769,21 +800,28 @@ def tick(store: StoreLike, now: float, *, tz: str = DEFAULT_TZ,
             return {**out, "reason": VETOED, "votes": votes, "as": near}
         key = _record(day, phrase=canon, cell=cell, date=date, now=now, count=n_sight,
                       who=who)
-        if today[NOVEL] + today[RETURNING] >= EVENTS_PER_DAY:
-            today[CAPPED] += 1
+        bar = _bar(day, EVENT_STAMPS, EVENT_W, now)
+        if float(n_sight) <= bar:
+            today[HELD] += 1
             write_state(store, DAY_STATE, day, writer=WRITER)
-            return {**out, "reason": NOVEL, "surfaced": False}
+            return {**out, "reason": NOVEL, "surfaced": False, "held_by": EVENT_BAR,
+                    "pressure": round(bar, 4)}
         today[NOVEL] += 1
+        _stamp(day, EVENT_STAMPS, EVENT_W, now)
         minted = ""
-        if today["minted"] < MINTS_PER_DAY:
+        mint_bar = _bar(day, MINT_STAMPS, MINT_W, now)
+        if float(n_sight) > mint_bar:
             minted = _mint(store, text, who, canon, now=now)
             if minted:
                 today["minted"] += 1
+                _stamp(day, MINT_STAMPS, MINT_W, now)
         write_state(store, DAY_STATE, day, writer=WRITER)
         row = {"event": EVENT_NOVEL, "at": round(now, 3), "ts": iso(now), "phrase": canon,
                "cell": cell, "key": key, "text": text, "who": who or None,
                "count": n_sight, "votes": len(votes), "today": today[NOVEL] + today[RETURNING],
-               "cap": EVENTS_PER_DAY, "minted": minted or None,
+               "pressure": round(bar, 4), "minted": minted or None,
+               **({} if minted else {"mint_held_by": MINT_BAR,
+                                     "mint_pressure": round(mint_bar, 4)}),
                "reason": raise_text(EVENT_NOVEL, text, who)}
         row_id = append_ledger(store, LEDGER_SOURCE, row, writer=WRITER)
         return {**out, "reason": NOVEL, "surfaced": True, "row": row_id, "minted": minted}
@@ -793,18 +831,21 @@ def tick(store: StoreLike, now: float, *, tz: str = DEFAULT_TZ,
     gap = now - float(last) if isinstance(last, (int, float)) else 0.0
     key = _record(day, phrase=canon, cell=cell, date=date, now=now, count=n_sight, who=who)
     if int(prior.get("count") or 0) >= RETURNING_MIN_COUNT and gap > RETURNING_GAP_S:
-        if today[NOVEL] + today[RETURNING] >= EVENTS_PER_DAY:
-            today[CAPPED] += 1
+        bar = _bar(day, EVENT_STAMPS, EVENT_W, now)
+        if float(prior.get("count") or 0) <= bar:
+            today[HELD] += 1
             write_state(store, DAY_STATE, day, writer=WRITER)
-            return {**out, "reason": RETURNING, "surfaced": False}
+            return {**out, "reason": RETURNING, "surfaced": False, "held_by": EVENT_BAR,
+                    "pressure": round(bar, 4)}
         today[RETURNING] += 1
+        _stamp(day, EVENT_STAMPS, EVENT_W, now)
         write_state(store, DAY_STATE, day, writer=WRITER)
         gap_days = round(gap / 86400.0, 2)
         row = {"event": EVENT_RETURNING, "at": round(now, 3), "ts": iso(now),
                "phrase": canon, "cell": cell, "key": key, "text": text, "who": who or None,
                "count": n_sight, "prior_count": int(prior.get("count") or 0),
                "gap_days": gap_days, "last_seen": iso(float(last)),
-               "today": today[NOVEL] + today[RETURNING], "cap": EVENTS_PER_DAY,
+               "today": today[NOVEL] + today[RETURNING], "pressure": round(bar, 4),
                "reason": raise_text(EVENT_RETURNING, text, who, gap_days=gap_days)}
         row_id = append_ledger(store, LEDGER_SOURCE, row, writer=WRITER)
         return {**out, "reason": RETURNING, "surfaced": True, "row": row_id,
@@ -1025,8 +1066,10 @@ def health(store: StoreLike, now: float, *, tz: str = DEFAULT_TZ) -> dict[str, A
             "last_fold": str(ledger.get("last_fold") or "") or None,
             "today": {"date": today["date"],
                       **{k: int(today.get(k) or 0) for k in TODAY_COUNTS}},
-            "confirm_count": CONFIRM_COUNT, "events_per_day": EVENTS_PER_DAY,
-            "mints_per_day": MINTS_PER_DAY,
+            "confirm_count": CONFIRM_COUNT,
+            #: BRIEF 484 (5): the pressures now, where the caps were.
+            "event_pressure": round(_bar(day, EVENT_STAMPS, EVENT_W, now), 4),
+            "mint_pressure": round(_bar(day, MINT_STAMPS, MINT_W, now), 4),
             "returning_gap_days": RETURNING_GAP_S / 86400.0,
             "returning_min_count": RETURNING_MIN_COUNT,
             #: BRIEF 396: what the sweep superseded. Counts, never phrases.
@@ -1064,12 +1107,12 @@ def register_faculties() -> None:
 
 __all__ = [
     "CONFIRM_COUNT", "DAY_STATE", "DESCRIPTION", "DOING_QUESTION",
-    "EVENTS", "EVENTS_PER_DAY", "EVENT_NOVEL", "EVENT_RETIRE_QUESTION",
+    "EVENTS", "EVENT_BAR", "EVENT_STAMPS", "EVENT_W", "EVENT_NOVEL", "EVENT_RETIRE_QUESTION",
     "EVENT_RETRACT", "EVENT_RETURNING", "HEALTH_FIELDS", "LEDGER_SOURCE",
-    "LEDGER_STATE", "MINTS_PER_DAY", "NOT_ACTIVITY", "NOT_ACTIVITY_PATTERNS",
+    "LEDGER_STATE", "MINT_BAR", "MINT_STAMPS", "MINT_W", "NOT_ACTIVITY", "NOT_ACTIVITY_PATTERNS",
     "NULL", "OBJECT_QUESTION", "RETIRE_WHY_OBJECT_QUESTION", "RETRACT_VERSION",
     "RETRACT_WHY_DESCRIPTION", "RETRACT_WHY_NOT_ACTIVITY", "RETURNING_GAP_S", "RETURNING_MIN_COUNT",
-    "SEEN_ACTIVITY_HEALTH_FIELDS", "fold", "health", "is_description",
+    "SEEN_ACTIVITY_HEALTH_FIELDS", "SURFACE_HL_S", "fold", "health", "is_description",
     "is_not_activity", "is_null", "is_null_mint", "is_object_question_mint",
     "is_refused", "known", "mint_question", "nightly",
     "normalise", "refused_why", "register_faculties", "retract_null",
