@@ -424,3 +424,46 @@ def test_C5_EVERY_NEW_QUESTION_OF_THE_NIGHT_COMPETES_AND_THE_WEAKEST_GO(store, m
     assert set(new) <= open_q, open_q
     #: the full durable budget let its weakest go, not the newcomers
     assert len(open_q) == residents.ACTIVE_CAP
+
+
+# ------------------------------- days: the family cooling 1-14 d, TAKEN_UP 14 d
+
+
+def _family_items(at: float):
+    state = agenda.empty_state()
+    plain = agenda.Item(subject="the tide tables", origin="becoming", family="curiosity.tide")
+    strong = agenda.Item(subject="the tide is the highest of the year", origin="becoming",
+                         family="curiosity.tide",
+                         value_asked=4.0 * agenda.VALUE_BY_ORIGIN["becoming"])
+    for item in (plain, strong):
+        agenda.add(state, item, now=at - 600.0)
+    return state, plain, strong
+
+
+def test_D1_A_COOLED_FAMILY_IS_PRESSURE_THAT_HALVES_IN_HOURS(store):
+    raised = seeded_now(store) - 6 * HOUR
+    state, plain, strong = _family_items(raised)
+    agenda.note_family_raise(state, "curiosity.tide", now=raised)
+    agenda.family_cool(state, "curiosity.tide", raised_ts=raised)
+    at = raised + 6 * HOUR
+    #: inside the old one-day step: the plain one is held by the family, named
+    p_row = _row(state, plain.ident())
+    assert agenda.family_blocked(state, p_row, now=at) == agenda.FAMILY_COOLING
+    assert agenda.family_pressure(state, "curiosity.tide", now=at) > \
+        agenda.item_want(state, p_row, now=at)
+    #: a strong one of the same family is not held by it
+    assert agenda.family_blocked(state, _row(state, strong.ident()), now=at) == ""
+    #: and the plain one is due again inside the old day
+    later = raised + 13 * HOUR
+    assert agenda.due_refusal(state, p_row, now=later, moment=agenda.MOMENT_ANY) == ""
+
+
+def test_D1_A_TAKEN_UP_FAMILY_IS_PRESSURE_NOT_FOURTEEN_DAYS(store):
+    raised = seeded_now(store) - 6 * HOUR
+    state, plain, _strong = _family_items(raised)
+    agenda.note_family_raise(state, "curiosity.tide", now=raised)
+    agenda.family_take_up(state, "curiosity.tide", raised_ts=raised, at=raised + 60.0)
+    p_row = _row(state, plain.ident())
+    assert agenda.family_blocked(state, p_row, now=raised + 1 * DAY) == agenda.FAMILY_TAKEN_UP
+    #: four days on, inside the old fourteen, the pressure is under a plain want
+    assert agenda.family_blocked(state, p_row, now=raised + 4 * DAY) == ""

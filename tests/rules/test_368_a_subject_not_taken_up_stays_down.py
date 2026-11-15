@@ -23,6 +23,7 @@ date literal; `make test-clock` walks it.
 from __future__ import annotations
 
 import datetime as _dt
+import math
 import time
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -115,8 +116,9 @@ def _ledger(store, event: str) -> list[dict[str, Any]]:
 def test_two_WRITERS_on_one_topic_share_a_family_and_the_second_is_not_due_the_next_day(store):
     """A pre-368 loom item and 369's topic item on ONE curiosity: one family.
     The loom wording is raised in words and met with silence; the topic's item
-    -- another ident, another writer -- is not due on the NEXT local day,
-    because its family is cooling for one day. Before 368 it was due."""
+    -- another ident, another writer -- is not due six hours on, because its
+    family is cooling (BRIEF 486: pressure halving every 12 h; was one day).
+    Before 368 it was due."""
     key = _topic(store, at=NOW - 600.0)
     state = agenda.load(store)
     legacy = agenda.Item(subject=key, origin="loom", store_key=key,
@@ -130,10 +132,11 @@ def test_two_WRITERS_on_one_topic_share_a_family_and_the_second_is_not_due_the_n
     assert rows_now[topics.ORIGIN][agenda.FAMILY_FIELD] == key
     _speak(store, legacy.ident(), at=NOW)
     _collect(store, NOW + 400.0)                     # the window closed: silence
-    later = NOW + 20 * 3600.0
-    assert local_date(later, TZ) != local_date(NOW, TZ)
+    later = NOW + 6 * 3600.0
     assert [r["origin"] for r in _due(store, later)] == []
     assert _family(store, key)["step"] == 1
+    #: BRIEF 486: and past the step's half-life it is due again
+    assert [r["origin"] for r in _due(store, NOW + 13 * 3600.0)] == [topics.ORIGIN]
 
 
 def test_an_INNER_LIFE_item_and_a_REVERIE_item_on_one_curiosity_share_it_through_merged_into(store):
@@ -180,20 +183,25 @@ def test_an_ORIGIN_with_no_topic_key_keeps_its_own_identity_and_an_OBLIGATION_is
 
 
 def test_NOT_TAKEN_UP_cools_1_2_4_8_then_14_and_14_days_on_a_driven_clock(store):
+    """BRIEF 486: each step is pressure (`COOL_WEIGHTS`, doubling as the days
+    did) halving every `FAMILY_HL_S`; `until` is when a plain want clears."""
     key = _topic(store, at=NOW - 600.0)
     _collect(store, NOW - 300.0)
     at = NOW
-    for step, days in enumerate((1, 2, 4, 8, 14, 14), start=1):
+    for step, weight in enumerate((*agenda.COOL_WEIGHTS, agenda.COOL_WEIGHTS[-1]), start=1):
         _collect(store, at - 60.0)
-        assert [r["origin"] for r in _due(store, at)] == [topics.ORIGIN], (step, days)
+        assert [r["origin"] for r in _due(store, at)] == [topics.ORIGIN], (step, weight)
         _speak(store, _ident(store), at=at)
         _collect(store, at + 400.0)
         fam = _family(store, key)
         assert (fam["step"], fam["state"]) == (step, "cooling"), fam
-        assert fam["until"] == pytest.approx(at + days * DAY, abs=0.01)
-        _collect(store, at + days * DAY - 120.0)
-        assert _due(store, at + days * DAY - 60.0) == [], (step, days)
-        at = at + days * DAY + 60.0
+        clears = at + agenda.FAMILY_HL_S * math.log2(weight)
+        assert fam["until"] == pytest.approx(clears, abs=0.01)
+        _collect(store, clears - 120.0)
+        assert _due(store, clears - 60.0) == [], (step, weight)
+        #: half a half-life more: the item's own raise pressure (485) and 310's
+        #: cooled want have both let it through by then
+        at = clears + agenda.FAMILY_HL_S / 2
     #: ONE ROW A DAY for the suppressed item, never one per collect.
     cooled = [r for r in _ledger(store, cooling.EVENT_COOLED) if r.get("family") == key]
     assert len(cooled) == len({local_date(r["at"], TZ) for r in cooled}) >= 6
@@ -231,16 +239,17 @@ def test_a_SPOKEN_raise_he_ANSWERED_is_taken_up_for_14_days_and_NEW_WORK_reopens
     assert (fam["state"], fam["step"]) == ("taken_up", 0), fam
     _collect(store, at + 400.0)                 # 310's reply reading agrees
     assert _family(store, key)["state"] == "taken_up"
-    _collect(store, at + 13 * DAY)
-    assert _due(store, at + 13 * DAY + 60.0) == []
+    #: BRIEF 486: the take-up is pressure (`TAKEN_UP_W`), held two days on
+    _collect(store, at + 2 * DAY)
+    assert _due(store, at + 2 * DAY + 60.0) == []
     #: A NEW PIECE OF WORK, NAMED: due again, and the row says which piece.
     assert topics.note_work(store, key, "A second single, Lantern, is due in March.",
-                            kind=topics.KIND_DETAIL, now=at + 13 * DAY + 120.0,
+                            kind=topics.KIND_DETAIL, now=at + 2 * DAY + 120.0,
                             pass_id="p-new") == topics.STATE_WORK
-    _collect(store, at + 13 * DAY + 180.0)
+    _collect(store, at + 2 * DAY + 180.0)
     fam = _family(store, key)
     assert fam["state"] == "reopened" and fam["reopened_by"]["pass"] == "p-new", fam
-    assert [r["origin"] for r in _due(store, at + 13 * DAY + 240.0)] == [topics.ORIGIN]
+    assert [r["origin"] for r in _due(store, at + 2 * DAY + 240.0)] == [topics.ORIGIN]
     assert [r["family"] for r in _ledger(store, agenda.EVENT_REOPENED)] == [key]
 
 
@@ -253,10 +262,13 @@ def test_TAKEN_UP_without_new_work_is_due_again_only_after_14_days(store):
     _spoken_act(store, ident, at=at, rung=rows.RUNG_OPEN)
     _his_turn(store, "r-368-14")
     assert last_bid.take_up_run(store, "r-368-14", session_id=SESSION)
-    _collect(store, at + 14 * DAY - 120.0)
-    assert _due(store, at + 14 * DAY - 60.0) == []
-    _collect(store, at + 14 * DAY + 60.0)
-    assert [r["origin"] for r in _due(store, at + 14 * DAY + 120.0)] == [topics.ORIGIN]
+    #: BRIEF 486: until the take-up's pressure clears a plain want (was 14 d)
+    clears = _family(store, key)["until"]
+    assert clears - at < 3 * DAY
+    _collect(store, clears - 120.0)
+    assert _due(store, clears - 60.0) == []
+    _collect(store, clears + 60.0)
+    assert [r["origin"] for r in _due(store, clears + 120.0)] == [topics.ORIGIN]
     assert _family(store, key)["state"] == "taken_up"
 
 
@@ -316,11 +328,11 @@ def test_HEALTH_lists_the_families_held_down_with_step_and_next_eligible_time(st
     _collect(store, NOW - 300.0)
     _speak(store, _ident(store), at=NOW)
     _collect(store, NOW + 400.0)
-    later = NOW + 13 * 3600.0                       # the next local day
+    later = NOW + 6 * 3600.0                        # BRIEF 486: inside the half-life
     got = agenda.health(store, now=later, tz=TZ)
     assert set(got) == set(agenda.HEALTH_KEYS)
     assert got["families"] == [{"family": key, "state": "cooling", "step": 1,
-                                "until": iso(NOW + DAY)}], got
+                                "until": iso(NOW + agenda.FAMILY_HL_S)}], got
     mind = MindLoop(store=store, gateway=None, engine=None,
                     config=MindConfig(enabled=True, tz=TZ), clock=lambda: later)
     assert mind.health()["agenda"] == got

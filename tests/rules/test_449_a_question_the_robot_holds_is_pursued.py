@@ -26,7 +26,7 @@ from brain.context.self_block import compose
 from brain.mind_loop import inner_life as il
 from brain.social import perform as perform_mod
 from brain.store import Store
-from mind.common import epoch, iso, local_date
+from mind.common import epoch, iso
 
 from mind import agenda, curiosity, residents
 
@@ -458,14 +458,17 @@ def test_AN_ASKED_ROUTE_CURIOSITY_IS_ONE_AGENDA_ITEM_OF_VALUE_9_AND_A_SECOND_DAY
     agenda.family_cool(state, family, raised_ts=born)
     agenda.save(store, state)
 
-    day_two = born + agenda.DAY_S - 60.0
-    assert local_date(day_two, TZ) != local_date(born, TZ)
+    #: BRIEF 486: the step is pressure halving every 12 h (was a day); six
+    #: hours on it still holds a plain want
+    day_two = born + 6 * 3600.0
     agenda.collect(store, now=day_two, writers=(p,))
     state = agenda.load(store, now=day_two)
     row = next(r for r in state.get("items") or () if str(r.get("id")) == ident)
     assert agenda.family_blocked(state, row, now=day_two, tz=TZ) == "cooling"
+    #: held: by its own raise's pressure (485) first, its family's under it
     assert agenda.due_refusal(state, row, now=day_two, moment=agenda.MOMENT_ANY,
-                              tz=TZ).startswith(agenda.DUE_FAMILY_PREFIX)
+                              tz=TZ) in (agenda.DUE_RAISE_PRESSURE,
+                                         agenda.DUE_FAMILY_PREFIX + "cooling")
 
 
 # ---------------------------------------------------------- (7) the prompt

@@ -53,6 +53,7 @@ from .common import (
     iso,
     local_date,
     pressure,
+    pressure_clears_at,
     read_state,
     slug,
     write_state,
@@ -411,6 +412,20 @@ COOL_STEPS_DAYS: tuple[int, ...] = (1, 2, 4, 8, 14)
 #: Days a family stays down after a raise in words he DID take up, unless a
 #: new piece of work on the topic is named.
 TAKEN_UP_DAYS = 14
+#: **BRIEF 486 (days): THE COOLING AND THE TAKE-UP ARE PRESSURE** (decisions
+#: 83 and 187). A cooled family was refused for 1, 2, 4, 8, then 14 days, and
+#: a taken-up one for 14, whatever an item of it wanted. Now each leaves
+#: pressure halving every `FAMILY_HL_S` (12 h, the brief's day-long rule;
+#: a working value) from its own stamp -- a cooling `COOL_WEIGHTS[step]` from
+#: the raise he did not take up (doubling per step, as the days did), a
+#: take-up `TAKEN_UP_W` from the take-up -- against the item's want
+#: (`item_want`). A plain item waits 12, 24, 36, 48, 60 h through the steps
+#: and 60 h after a take-up; one asked at twice its origin's waits a
+#: half-life less. `until` is now the instant a plain want clears (a record;
+#: `/health` and the log rows read it); the day counts above name the steps.
+FAMILY_HL_S = 12 * 3600.0
+COOL_WEIGHTS: tuple[float, ...] = (2.0, 4.0, 8.0, 16.0, 32.0)
+TAKEN_UP_W = 32.0
 #: The state names a family row can carry (`/health`, `agenda.cooled`).
 FAMILY_RAISED = "raised"
 FAMILY_COOLING = "cooling"
@@ -1703,8 +1718,12 @@ def family_cool(state: dict[str, Any], family: str, *, raised_ts: float) -> dict
         return None
     step = as_int(row.get("step")) + 1
     days = COOL_STEPS_DAYS[min(step, len(COOL_STEPS_DAYS)) - 1]
+    #: BRIEF 486: `until` is when the step's pressure clears a plain want.
+    weight = COOL_WEIGHTS[min(step, len(COOL_WEIGHTS)) - 1]
     row.update(step=step, state=FAMILY_COOLING, days=days,
-               until=round(float(raised_ts) + days * DAY_S, 3))
+               cooled_ts=round(float(raised_ts), 3),
+               until=round(pressure_clears_at(float(raised_ts), weight=weight,
+                                              half_life=FAMILY_HL_S, want=1.0), 3))
     _put_family(state, family, row)
     return row
 
@@ -1718,7 +1737,8 @@ def family_take_up(state: dict[str, Any], family: str, *, raised_ts: float,
         return None
     row.update(step=0, state=FAMILY_TAKEN_UP, days=TAKEN_UP_DAYS,
                taken_up_ts=round(float(at), 3), reopened_by=None,
-               until=round(float(at) + TAKEN_UP_DAYS * DAY_S, 3))
+               until=round(pressure_clears_at(float(at), weight=TAKEN_UP_W,
+                                              half_life=FAMILY_HL_S, want=1.0), 3))
     _put_family(state, family, row)
     return row
 
@@ -1748,6 +1768,26 @@ def take_up(store: Any, ident: str, *, at: float) -> dict[str, Any] | None:
         return None
 
 
+def family_pressure(state: Mapping[str, Any], family: str, *, now: float) -> float:
+    """BRIEF 486: what a family's cooling or take-up leaves on its items now
+    (was a refusal until `until`). 0.0 for a family raised, re-opened or
+    unknown. PURE."""
+    fam = family_row(state, family)
+    kind = fam.get("state")
+    if kind == FAMILY_COOLING:
+        step = max(1, as_int(fam.get("step")))
+        #: the raise the step was measured from (`cooled_ts`, BRIEF 486), or
+        #: the family's last raise for a row written before it
+        at = as_float(fam.get("cooled_ts")) or as_float(fam.get("raised_ts"))
+        return pressure(at or None, now=now,
+                        weight=COOL_WEIGHTS[min(step, len(COOL_WEIGHTS)) - 1],
+                        half_life=FAMILY_HL_S)
+    if kind == FAMILY_TAKEN_UP:
+        return pressure(as_float(fam.get("taken_up_ts")) or None, now=now,
+                        weight=TAKEN_UP_W, half_life=FAMILY_HL_S)
+    return 0.0
+
+
 def family_blocked(state: Mapping[str, Any], row: Mapping[str, Any], *,
                    now: float, tz: str = DEFAULT_TZ) -> str:
     """Why this item's family keeps it down now, or "" when it does not.
@@ -1765,8 +1805,11 @@ def family_blocked(state: Mapping[str, Any], row: Mapping[str, Any], *,
     if not fam:
         return ""
     del tz
+    #: BRIEF 486: the family's pressure against this item's want (a bare
+    #: family row, as `/health` asks, is read at a plain want of 1.0).
+    want = item_want(state, row, now=now) if from_row(row) is not None else 1.0
     if fam.get("state") in (FAMILY_COOLING, FAMILY_TAKEN_UP) and \
-            float(now) < as_float(fam.get("until")):
+            family_pressure(state, family, now=now) > want:
         return str(fam.get("state"))
     return ""
 
@@ -2281,6 +2324,10 @@ __all__ = [
     "is_raw",
     "supersede_raw",
     "TAKEN_UP_DAYS",
+    "COOL_WEIGHTS",
+    "FAMILY_HL_S",
+    "TAKEN_UP_W",
+    "family_pressure",
     "family_blocked",
     "family_for",
     "health",
