@@ -18,7 +18,8 @@ shelf) spent at the decider's ordinary pace. A reaction is IMMEDIATE when
 An immediate reaction carries a `must_by` -- the one social decider's existing
 immediacy, an obligation -- so it is spoken at rung 4 on the next tick with no
 opening, never over his speech (deferred while his turn is live, dropped
-unsaid when its shelf passes first), at most one a minute and eight a day.
+unsaid when its shelf passes first), under the last one's pressure (485:
+the old minute is its half-life).
 
 Every instant is derived from a row this file seeds; no date literal. The
 store is a tmp_path file that is not named `hexapod.db`.
@@ -324,8 +325,9 @@ def test_an_ordinary_acts_cause_says_not_immediate(store, monkeypatch):
 
 
 def test_at_most_one_immediate_reaction_a_minute_and_no_days_cap(store, monkeypatch):
-    """BRIEF 484 (8): one a minute stands; the eight a day is gone (the
-    arming each reacts to has already cleared the scene pressure)."""
+    """BRIEF 484 (8): the eight a day is gone (the arming each reacts to has
+    already cleared the scene pressure). BRIEF 485 (1): the minute is the
+    half-life of a pressure; an event just over the band waits about it."""
     now = seeded_now(store)
     monkeypatch.setattr(store_mod, "utcnow", lambda: iso(now))
 
@@ -344,13 +346,13 @@ def test_at_most_one_immediate_reaction_a_minute_and_no_days_cap(store, monkeypa
     second = offer(now + 30.0, 1)
     assert not second.get("immediate"), "inside the minute: as 380 built it"
     assert second.get("must_by") is None
-    at = now + il.IMMEDIATE_MIN_GAP_S + 1.0
+    at = now + il.IMMEDIATE_HL_S + 1.0
     assert offer(at, 2).get("immediate")
     for n in range(3, len(things)):
-        at += il.IMMEDIATE_MIN_GAP_S + 1.0
+        at += il.IMMEDIATE_HL_S + 1.0
         assert offer(at, n).get("immediate"), n
     said = say_rows(store)
     assert [s.get("immediate_refused") for s in said if s.get("immediate_refused")] \
-        == [say_task.IMMEDIATE_REFUSED_GAP]
+        == [say_task.IMMEDIATE_REFUSED_PRESSURE]
 
 

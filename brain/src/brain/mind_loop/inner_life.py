@@ -315,10 +315,18 @@ IMMEDIATE_CONVERSATION_S = 3600.0
 #: How many of the session's newest turns the one query reads; an hour of
 #: conversation is well inside it.
 IMMEDIATE_TURNS_SCAN = 200
-#: At most one immediate reaction a minute (BRIEF 484 (8): no day's cap; the
-#: arming it reacts to has already cleared `scene_pressure`). Counted on the
-#: agenda's record (`agenda.IMMEDIATE_KEY`).
-IMMEDIATE_MIN_GAP_S = 60.0
+#: **BRIEF 485 (1): THE MINUTE IS A PRESSURE, NOT A HOLD** (decisions 83 and
+#: 187). The last immediate reaction (`agenda.IMMEDIATE_KEY`'s `last_at`)
+#: leaves `IMMEDIATE_W` halving every `IMMEDIATE_HL_S` (the old one-a-minute,
+#: now the half-life; working values), and the next is immediate when its
+#: want clears what is left (`say.immediate_pressure`). The want is how far
+#: the event stands over the line that made it immediate: (a) the lesser of
+#: novelty and salience over `IMMEDIATE_BAND`'s own, (b) the match's score
+#: over `BIND_SCORE_FLOOR` -- 1.0 at the line, so a plain one waits about the
+#: old minute and one at twice the line clears at any time. No day's cap
+#: (484 (8)); the arming already cleared `scene_pressure`.
+IMMEDIATE_W = 2.0
+IMMEDIATE_HL_S = 60.0
 #: The kinds are the agenda's own (`IMMEDIATE_STRONG`, `IMMEDIATE_CONVERSATION`,
 #: imported above).
 
@@ -4611,21 +4619,25 @@ def reaction_immediacy(store: Any, event: Mapping[str, Any], *, now: float,
     `IMMEDIATE_BAND` on both scores; else `{"by": IMMEDIATE_CONVERSATION,
     "match": <named>}` when it matches a turn of the last hour
     (`conversation_match`); else None, and the reaction stays as 380 built it.
-    The bound (`min_gap_s` one a minute; BRIEF 484: no day's cap) rides on
-    the judgment and is applied by the writer, `offer_reaction`.
+    The pressure's terms (BRIEF 485 (1): `weight`, `half_life_s`, and the
+    event's `want`) ride on the judgment and are applied by the writer,
+    `offer_reaction`.
     """
-    #: the bound travels with the judgment: the writer imports nothing of ours
-    bound = {"min_gap_s": IMMEDIATE_MIN_GAP_S}
+    #: the terms travel with the judgment: the writer imports nothing of ours
+    bound = {"weight": IMMEDIATE_W, "half_life_s": IMMEDIATE_HL_S}
     novelty, salience = event.get("novelty"), event.get("salience")
     floor_n, floor_s = IMMEDIATE_BAND
     if isinstance(novelty, (int, float)) and isinstance(salience, (int, float)) \
             and float(novelty) >= floor_n and float(salience) >= floor_s:
-        return {"by": IMMEDIATE_STRONG, "match": "", **bound}
+        want = min(float(novelty) / floor_n, float(salience) / floor_s)
+        return {"by": IMMEDIATE_STRONG, "match": "", "want": round(want, 4), **bound}
     match = conversation_match(store, str(event.get("text") or ""),
                                actor=str(event.get("actor") or ""), now=now,
                                session_id=session_id)
     if match is not None:
-        return {"by": IMMEDIATE_CONVERSATION, "match": match["named"], **bound}
+        want = max(1.0, float(match["score"]) / BIND_SCORE_FLOOR)
+        return {"by": IMMEDIATE_CONVERSATION, "match": match["named"],
+                "want": round(want, 4), **bound}
     return None
 
 
@@ -4852,7 +4864,8 @@ __all__ = [
     "IMMEDIATE_BAND",
     "IMMEDIATE_CONVERSATION",
     "IMMEDIATE_CONVERSATION_S",
-    "IMMEDIATE_MIN_GAP_S",
+    "IMMEDIATE_HL_S",
+    "IMMEDIATE_W",
     "IMMEDIATE_STRONG",
     "conversation_match",
     "event_referent",

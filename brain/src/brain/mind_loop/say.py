@@ -550,24 +550,49 @@ def duplicate_of(store: Any, item: agenda_engine.Item, now: float, *,
 #: life's scene pass, not an arrival or a presence.
 TRIGGER_REACTION = "reaction"
 #: BRIEF 382: why a reaction the inner life judged immediate was written as
-#: 380 built it instead -- inside the minute of the last immediate one.
-#: BRIEF 484 (8): no day's cap (the arming already cleared the scene pressure).
-IMMEDIATE_REFUSED_GAP = "gap"
+#: 380 built it instead. BRIEF 485 (1): the last immediate one's pressure was
+#: more than this event's want (was "gap", a one-a-minute hold); the row names
+#: both (`immediate_pressure`, `immediate_want`). BRIEF 484 (8): no day's cap.
+IMMEDIATE_REFUSED_PRESSURE = "pressure"
 
 
-def _immediate_bound(store: Any, immediate: Mapping[str, Any], *, now: float,
-                     tz: str) -> str:
-    """BRIEF 382: "" when one more immediate reaction may be made now, else
-    why not. Read off the agenda's own record (`agenda.immediate_today`)
-    against the bound the judgment carries (`min_gap_s`, the inner life's own
-    constant, handed in because this faculty imports nothing that can speak).
-    BRIEF 484 (8): no count refuses."""
-    gap = float(immediate.get("min_gap_s") or 0.0)
-    _count, last_at = agenda_engine.immediate_today(agenda_engine.load(store, now=now),
-                                                    now=now, tz=tz)
-    if last_at is not None and float(now) - last_at < gap:
-        return IMMEDIATE_REFUSED_GAP
-    return ""
+def immediate_pressure(store: Any, *, now: float, weight: float | None = None,
+                       half_life: float | None = None) -> float:
+    """BRIEF 485 (1): what the last immediate reaction leaves on the next, now.
+
+    `mind.common.pressure` on the agenda's own record (`agenda.IMMEDIATE_KEY`
+    `last_at`), continuous, no day boundary. The terms default to the inner
+    life's (`IMMEDIATE_W`, `IMMEDIATE_HL_S`); the writer passes the ones the
+    judgment carried. Never raises (0.0 on an unreadable record)."""
+    from mind.common import pressure
+
+    if weight is None or half_life is None:
+        from .inner_life import IMMEDIATE_HL_S, IMMEDIATE_W
+
+        weight = IMMEDIATE_W if weight is None else weight
+        half_life = IMMEDIATE_HL_S if half_life is None else half_life
+    try:
+        _count, last_at = agenda_engine.immediate_today(
+            agenda_engine.load(store, now=now), now=now)
+    except Exception:  # noqa: BLE001 - a reading never costs the pass
+        log.warning("say: the immediate record could not be read", exc_info=True)
+        return 0.0
+    return pressure(last_at, now=now, weight=float(weight), half_life=float(half_life))
+
+
+def _immediate_bound(store: Any, immediate: Mapping[str, Any], *, now: float
+                     ) -> tuple[str, float, float]:
+    """BRIEF 485 (1): `("", pressure, want)` when this immediate reaction's want
+    clears the last one's pressure now, else `(IMMEDIATE_REFUSED_PRESSURE, ...)`.
+    The terms are the judgment's (`weight`, `half_life_s`, `want`), handed in
+    because this faculty imports nothing that can speak. No count refuses."""
+    want = float(immediate.get("want") or 1.0)
+    weight = float(immediate.get("weight") or 0.0)
+    half = float(immediate.get("half_life_s") or 0.0)
+    pressed = immediate_pressure(store, now=now, weight=weight, half_life=half) \
+        if weight > 0.0 and half > 0.0 else 0.0
+    return ((IMMEDIATE_REFUSED_PRESSURE if pressed > want else ""),
+            round(pressed, 4), round(want, 4))
 
 
 def offer_reaction(store: Any, want: str, *, event: Mapping[str, Any], now: float,
@@ -586,11 +611,11 @@ def offer_reaction(store: Any, want: str, *, event: Mapping[str, Any], now: floa
     `ledger_id` and `text` are what the item is bound to.
 
     BRIEF 382: `immediate` is the inner life's judgment
-    (`inner_life.reaction_immediacy`: `{"by", "match", "min_gap_s"}`,
-    or None). Inside the bound it carries -- one a minute -- the item is written
-    immediate (a `must_by`, spent at once); outside it, as 380 built it, with
-    the reason on the row. The row always says which: `immediate` is the kind
-    or None.
+    (`inner_life.reaction_immediacy`: `{"by", "match", "want", "weight",
+    "half_life_s"}`, or None). When its want clears the last immediate one's
+    pressure (BRIEF 485 (1)) the item is written immediate (a `must_by`, spent
+    at once); else as 380 built it, with the reason and the pressure on the
+    row. The row always says which: `immediate` is the kind or None.
     """
     ledger_id = event.get("ledger_id")
     text = str(event.get("text") or "")
@@ -607,7 +632,8 @@ def offer_reaction(store: Any, want: str, *, event: Mapping[str, Any], now: floa
     by = str((immediate or {}).get("by") or "")
     row.update(immediate=None, immediate_match=None)
     if by:
-        refused = _immediate_bound(store, immediate or {}, now=now, tz=tz)
+        refused, pressed, wanted = _immediate_bound(store, immediate or {}, now=now)
+        row.update(immediate_pressure=pressed, immediate_want=wanted)
         if refused:
             row["immediate_refused"] = refused
         else:
@@ -662,8 +688,9 @@ def register_jobs(scheduler: Any, mind: Any) -> list[str]:
 
 __all__ = [
     "TRIGGER_REACTION",
-    "IMMEDIATE_REFUSED_GAP",
+    "IMMEDIATE_REFUSED_PRESSURE",
     "duplicate_of",
+    "immediate_pressure",
     "offer_reaction",
     "ARRIVAL_FRESH_S",
     "JOB",
