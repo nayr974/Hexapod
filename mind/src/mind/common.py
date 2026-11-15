@@ -153,6 +153,30 @@ def half_life_scale(half_life: float, dt: float) -> float:
     return math.pow(0.5, dt / half_life)
 
 
+def pressure(at: float | None, *, now: float, weight: float, half_life: float,
+             answered_at: float | None = None,
+             answered_half_life: float | None = None) -> float:
+    """BRIEF 484: the pressure one act leaves on doing that kind of thing again.
+
+    477's shape (`reach_out.line_pressure`) for any stamp: `weight` at the act,
+    halving every `half_life` while it is ignored; from `answered_at` on (he
+    took it up), what was left then halves every `answered_half_life`.
+    Continuous in `now`; no day boundary, no count. 0.0 with no stamp.
+    Decisions 83 and 187: what this replaces was a refusal, and a want that
+    out-bids it is let through at any time.
+    """
+    if at is None:
+        return 0.0
+    at = float(at)
+    if now <= at:
+        return float(weight)
+    if (answered_at is not None and answered_half_life is not None
+            and at <= float(answered_at) < now):
+        left = float(weight) * half_life_scale(half_life, float(answered_at) - at)
+        return left * half_life_scale(answered_half_life, now - float(answered_at))
+    return float(weight) * half_life_scale(half_life, now - at)
+
+
 # ------------------------------------------------------------------ strings
 
 _NON_ALNUM = re.compile(r"[^a-z0-9]+")

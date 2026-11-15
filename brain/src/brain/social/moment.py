@@ -5274,6 +5274,14 @@ def gate_rng(seed: int | None = None) -> random.Random:
 #: It is not academic: rungs 4 and 5 are SPEECH and task 138 builds them, so a
 #: ladder priced 50 % high would have made the robot speak less than the man asked
 #: for, under a word that was specifically "Warm".
+#: **BRIEF 484: THE ORIGINS WHOSE OWN LAST ACT RAISES THEIR BAR**, `origin ->
+#: (module, reader(store, *, now) -> float, the term's name on the decision)`.
+#: Each was a refusal 483's survey found (decisions 83 and 187).
+ORIGIN_BARS: dict[str, tuple[str, str, str]] = {
+    #: (1) the focus goal's 3-day `PROACTIVE_COOLDOWN_S`.
+    "goal": ("mind.goals", "raised_pressure_of", "goal_raised"),
+}
+
 RUNG_COST = {rows.RUNG_GLANCE: 0.0, rows.RUNG_EMOTION: 1.0,
              rows.RUNG_COMPOSED: 3.0, rows.RUNG_VALENCE: 5.0, 4: 8.0, 5: 14.0,
              #: **THE MULL, 11.0** (202; the planning session's figure, from
@@ -5431,6 +5439,8 @@ class Gate:
         self._his_turn_cache: tuple[float, float] | None = None
         #: BRIEF 477: the said pressure, memoised per tick the same way.
         self._said_cache: tuple[float, float] | None = None
+        #: BRIEF 484: each origin's own pressure (`ORIGIN_BARS`), memoised per tick.
+        self._origin_bar_cache: dict[str, tuple[float, float]] = {}
         self.draws = 0
         self.refused: dict[str, int] = {}
 
@@ -5532,6 +5542,14 @@ class Gate:
         #: BRIEF 481: what the refractory was, as a price (`RECENT_ACT_COST`).
         recent_added = self._recent_act_term(who, rung)
         floor += recent_added
+        #: **BRIEF 484: WHAT AN ORIGIN HAS JUST DONE RAISES ITS OWN BAR**
+        #: (decisions 83 and 187). Each refusal 483's survey found standing in
+        #: a faculty whose want passes through this gate is the same kind of
+        #: term as `said`: `ORIGIN_BARS` names the origin's reader, its value is
+        #: added to the floor (not scaled by the penalty), and `held_by` names
+        #: it when it is what refused the bid. A strong want still clears it.
+        bar, bar_by = self._origin_bar(candidate)
+        floor += bar
         #: BRIEF 387: AND NONE IN THE FIRST MINUTE AFTER BOOT. A rule, not a
         #: price: refused as `booting`, ahead of the economics, so it banks no
         #: pressure and epsilon cannot override it. A want pays none.
@@ -5562,6 +5580,11 @@ class Gate:
         bare = floor - said_added
         held_by = ("said" if refusal in ("cost", "posterior") and said_added > 0.0
                    and act_p > bare and benefit > bare * (1.0 - welcome) else "")
+        #: BRIEF 484: and the origin's own term, by the same test.
+        bare = floor - bar
+        if (not held_by and refusal in ("cost", "posterior") and bar > 0.0
+                and act_p > bare and benefit > bare * (1.0 - welcome)):
+            held_by = bar_by
         decision = {
             "who": who, "rung": rung, "value": round(value, 4),
             "dampers": round(damper_total, 4), "damper_why": damper_why,
@@ -5597,6 +5620,8 @@ class Gate:
             "held_by": held_by,
             #: BRIEF 481: what a fresh act at this (who, rung) added to `floor`.
             "recent_added": round(recent_added, 4),
+            #: BRIEF 484: the origin's own pressure (in `floor`) and its name.
+            "bar": round(bar, 4), "bar_by": bar_by if bar > 0.0 else "",
         }
         #: EPSILON OVERRIDES THE ECONOMIC REFUSALS AND ONLY THOSE. `posterior` and
         #: `cost` are both "the robot judged it not worth doing", which is exactly
@@ -5740,6 +5765,37 @@ class Gate:
         value = reach_out.pressure_of(self._store, now=self._wall())
         self._said_cache = (now, value)
         return value
+
+    def _origin_bar(self, candidate: Any) -> tuple[float, str]:
+        """BRIEF 484: `(term, name)` for the candidate's origin, else `(0.0, "")`.
+
+        The origin is the agenda's (`meta.origin`, or `why` on a held
+        candidate, whose meta is not kept). Read on the WALL clock (the stamps
+        are wall seconds) and memoised per instant. Never raises.
+        """
+        if getattr(candidate, "source", "") != "agenda":
+            return 0.0, ""
+        meta = getattr(candidate, "meta", None) or {}
+        origin = str(meta.get("origin") or getattr(candidate, "why", "") or "")
+        entry = ORIGIN_BARS.get(origin)
+        if entry is None:
+            return 0.0, ""
+        module, reader, name = entry
+        wall = self._wall()
+        cached = self._origin_bar_cache.get(origin)
+        if cached is not None and cached[0] == wall:
+            return cached[1], name
+        try:
+            import importlib
+
+            value = float(getattr(importlib.import_module(module), reader)(
+                self._store, now=wall))
+        except Exception:  # noqa: BLE001 - a reading never costs a decision
+            log.warning("gate: the %s pressure could not be read", origin, exc_info=True)
+            value = 0.0
+        value = max(0.0, value)
+        self._origin_bar_cache[origin] = (wall, value)
+        return value, name
 
     def _his_turn_damper(self, now: float) -> float:
         """`W_HIS_TURN`, fading linearly to nothing by `HIS_TURN_FADE_S`. 202.

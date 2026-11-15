@@ -1,0 +1,119 @@
+"""Brief 484: the standing timers and caps 483's survey named become pressure.
+
+Decisions 83 ("no hard counters or timers, only triggers and pressure") and 187
+("no hard limits just pressure gates"). Each item of the survey stops being a
+refusal: what was just done raises the bar for doing that kind of thing again
+(`mind.common.pressure`, 477's shape), the raise decays continuously, falls
+faster once he took the last one up, and a strong enough want clears it at any
+time. Nothing resets at a day boundary and no count refuses.
+
+One section per survey item, in the survey's order. Every instant is derived
+from the clock (`_local`) or from the row a test seeds, never a date literal.
+"""
+
+from __future__ import annotations
+
+import datetime as _dt
+import time
+from pathlib import Path
+
+import pytest
+from brain.social import moment as moment_mod
+from brain.social import rows
+from brain.store import Store
+from mind.candidates import Candidate
+from mind.common import DEFAULT_TZ, epoch
+
+from mind import goals, mood
+
+ROOT = Path(__file__).resolve().parents[2]
+HOUR = 3600.0
+
+
+def _local(hour: int, minute: int = 0, *, days: int = 0) -> float:
+    from zoneinfo import ZoneInfo
+
+    zone = ZoneInfo(DEFAULT_TZ)
+    today = _dt.datetime.fromtimestamp(time.time(), zone).date() + _dt.timedelta(days=days)
+    return _dt.datetime.combine(today, _dt.time(hour, minute), zone).timestamp()
+
+
+AFTERNOON = _local(14)
+
+
+@pytest.fixture()
+def store(tmp_path):
+    with Store.open(tmp_path / "hexapod.db") as handle:
+        yield handle
+
+
+def _gate(store, wall0: float):
+    """The real gate on a real moment; the wall clock moves with `now[0]`."""
+    now = [wall0]
+    m = moment_mod.Moment(store, relay=None, rest=None, clock=lambda: now[0],
+                          wall=lambda: now[0])
+    g = moment_mod.Gate(store, m, clock=lambda: now[0], wall=lambda: now[0], rng=None)
+    return g, now
+
+
+def _source(rel: str) -> str:
+    return (ROOT / rel).read_text(encoding="utf-8")
+
+
+# ------------------------------------- (1) offering the focus: 3 d -> pressure
+
+
+def _raised_goal(store) -> float:
+    """A bright mood and one goal, raised; returns the raise's own stamp."""
+    state = goals.empty_state()
+    goals.mint(state, title="Learn his kettle", now=AFTERNOON - 86400.0,
+               next_step="listen for the second click tonight")
+    goals.save(store, state, now=AFTERNOON)
+    row = mood.tick(store, AFTERNOON, inputs=mood.MoodInputs(present=()))
+    row["valence"] = 0.9
+    store.set("state", "mind.mood", {"json": row}, writer="test")
+    assert goals.raised(store, "learn his kettle", now=AFTERNOON) is not None
+    return float(epoch(goals.load(store)["last_proactive_at"]))
+
+
+def _goal_want(value: float) -> Candidate:
+    return Candidate(source="agenda", target=None, value=value,
+                     lowest_rung=rows.RUNG_WORDS, why=goals.ORIGIN,
+                     meta={"origin": goals.ORIGIN})
+
+
+def test_1_THE_FOCUS_IS_OFFERED_AN_HOUR_AFTER_A_RAISE_AND_THE_GATE_PRICES_IT(store):
+    raised = _raised_goal(store)
+    #: The old limit (3 days) is reached: the offer is made all the same.
+    assert len(goals.agenda_items(store, now=raised + HOUR)) == 1
+    gate, now = _gate(store, raised + HOUR)
+    strong = gate.decide(_goal_want(60.0), episode="e-484-1-strong", present=[])
+    assert strong["act"] is True, strong
+    weak = gate.decide(_goal_want(12.0), episode="e-484-1-weak", present=[])
+    assert weak["act"] is False and weak["why"] == "cost", weak
+    assert weak["held_by"] == goals.RAISED_BAR == "goal_raised", weak
+    assert weak["bar_by"] == "goal_raised" and weak["bar"] > 0.0, weak
+    #: Decayed, the same weak want clears.
+    now[0] = raised + 30 * HOUR
+    later = gate.decide(_goal_want(12.0), episode="e-484-1-later", present=[])
+    assert later["act"] is True and later["bar"] < weak["bar"], (weak, later)
+
+
+def test_1_THE_RAISE_PRESSURE_DECAYS_AND_FALLS_FASTER_ONCE_HE_ANSWERED(store):
+    raised = _raised_goal(store)
+    state = goals.load(store)
+    soon = goals.raised_pressure(state, now=raised + HOUR)
+    late = goals.raised_pressure(state, now=raised + 8 * HOUR)
+    assert soon > late > 0.0, (soon, late)
+    #: Not a day-boundary reset: continuous across the robot-day's 04:00.
+    assert goals.raised_pressure(state, now=raised + 15 * HOUR) > 0.0
+    goals.heard(store, "learn his kettle", "oh, the kettle -- yes", turn=7,
+                at=raised + 30.0)
+    answered = goals.raised_pressure(goals.load(store), now=raised + 8 * HOUR)
+    assert answered < late, (answered, late)
+
+
+def test_1_NO_COOLDOWN_REFUSES_THE_OFFER():
+    text = _source("mind/src/mind/goals.py")
+    assert "PROACTIVE_COOLDOWN_S" not in text
+    assert moment_mod.ORIGIN_BARS[goals.ORIGIN][2] == goals.RAISED_BAR

@@ -838,17 +838,18 @@ def test_the_offer_appears_ABOVE_baseline_and_NOT_BELOW(store):
     assert "goal" in agenda.ORIGINS
 
 
-def test_the_offer_is_WITHHELD_WITHIN_3_DAYS_of_the_last_raise(store):
+def test_the_last_raise_is_PRESSURE_and_raising_is_not_progress(store):
     """Clause 5: "not raised within 3 days (`last_proactive_at`) -- raising is
-    TIMING, not progress".
+    TIMING, not progress". BRIEF 484 (1): the 3 days are now the gate's
+    `goal_raised` pressure, not a refusal here (`test_484_*`).
 
     AND THE STAMP HAS A WRITER. `goals.raised` is it, and
     `brain/social/perform.py` calls it on the raise that actually spoke -- a
     field with no writer could never close this window, which is the fossil
     family this repo keeps finding.
 
-    MUTATION IT REDS ON: drop the `last_proactive_at` test from `agenda_items`
-    (the same goal is offered the next tick after being raised); or refresh
+    MUTATION IT REDS ON: stop stamping `last_proactive_at` in `goals.raised`
+    (the raise would leave no pressure); or refresh
     `last_progressed` in `goals.raised` (raising would count as progress and
     keep a never-worked goal off the staleness ladder for ever).
     """
@@ -868,10 +869,10 @@ def test_the_offer_is_WITHHELD_WITHIN_3_DAYS_of_the_last_raise(store):
     assert after["goals"][0]["last_progressed"] == before["last_progressed"]
     assert after["goals"][0]["progress"] == before["progress"]
 
-    assert goals.agenda_items(store, now=BASE) == []
-    assert goals.agenda_items(store, now=BASE + 3 * DAY - 1.0) == []
-    assert len(goals.agenda_items(store, now=BASE + 3 * DAY + 1.0)) == 1
-    assert goals.PROACTIVE_COOLDOWN_S == 3 * DAY
+    #: BRIEF 484 (1): no 3-day refusal; the raise is the gate's pressure.
+    assert len(goals.agenda_items(store, now=BASE)) == 1
+    assert goals.raised_pressure(after, now=BASE) == pytest.approx(goals.RAISED_W)
+    assert goals.raised_pressure(after, now=BASE + DAY) < goals.RAISED_W
 
     #: A RAISE AGAINST AN ID NO GOAL ANSWERS RETURNS None rather than stamping
     #: the window, so `perform` can log the miss instead of closing a window

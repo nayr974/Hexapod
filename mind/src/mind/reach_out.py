@@ -54,6 +54,9 @@ from .common import (
     read_room,
     read_state,
 )
+from .common import (
+    pressure as common_pressure,
+)
 from .daynotes import NOTE_DAY_START_HOUR
 
 log = logging.getLogger("mind.reach_out")
@@ -144,14 +147,10 @@ def line_pressure(line: Mapping[str, Any], *, now: float) -> float:
     `answered_at` on, what was left then halves every `SAID_ANSWERED_HL_S`.
     Continuous in `now`, and the same at the instant of the answer.
     """
-    at = float(line["at"])
-    if now <= at:
-        return W_SAID
     answered = line.get("answered_at")
-    if _is_num(answered) and at <= float(answered) < now:
-        left = W_SAID * half_life_scale(SAID_HL_S, float(answered) - at)
-        return left * half_life_scale(SAID_ANSWERED_HL_S, now - float(answered))
-    return W_SAID * half_life_scale(SAID_HL_S, now - at)
+    return common_pressure(float(line["at"]), now=now, weight=W_SAID, half_life=SAID_HL_S,
+                           answered_at=float(answered) if _is_num(answered) else None,
+                           answered_half_life=SAID_ANSWERED_HL_S)
 
 
 def pressure(row: Any, *, now: float) -> float:

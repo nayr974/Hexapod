@@ -63,6 +63,7 @@ from .common import (
     clamp,
     epoch,
     iso,
+    pressure,
     read_state,
     slug,
     truncate,
@@ -137,8 +138,21 @@ NEW_MAX = 1
 #: otherwise. A night he spoke on has more of his life to want things from.
 NEW_MAX_WITH_HIS_TURNS = 2
 
-#: Brief 324 clause 5: "not raised within 3 days (`last_proactive_at`)".
-PROACTIVE_COOLDOWN_S = 3 * 86400.0
+#: **BRIEF 484 (1): RAISING THE FOCUS IS PRESSURE, NOT A 3-DAY COOLDOWN**
+#: (decisions 83 and 187). Brief 324 clause 5 refused the offer for 3 days
+#: after `last_proactive_at`; now the last raise adds `RAISED_W` to the bar of
+#: the next goal offer in the one gate (`moment.Gate.decide`, held as
+#: `goal_raised`), halving every `RAISED_HL_S` while he ignored it and every
+#: `RAISED_ANSWERED_HL_S` from his answer on (a `he said:` entry after the
+#: raise). WORKING VALUES, in hours as the brief asks: fresh it is more than
+#: a goal's 6.0 plus a full want's banked pressure can clear (so a day still
+#: brings the focus up about once), ignored it is clearable in about half a
+#: day, answered in a few hours; a strong want clears it at any time.
+RAISED_W = 24.0
+RAISED_HL_S = 6 * 3600.0
+RAISED_ANSWERED_HL_S = 2 * 3600.0
+#: The term's name on the decision (`held_by`, `bar_by`).
+RAISED_BAR = "goal_raised"
 
 #: **BRIEF 451, decision 170: GOALS FROM HIS LIFE.** Until 451 a goal was minted
 #: from the robot's own day summary, events, themes and intentions and never
@@ -1076,8 +1090,9 @@ def agenda_items(store: StoreLike, *, now: float,
       reach-out gate ("fail CLOSED on a missing/corrupt budget (anti-nag)"),
       and the alternative is a robot that raises goals because a field is
       absent.
-    * **not raised in 3 days** (`last_proactive_at`), which `raised` above
-      stamps and `brain/social/perform.py` calls on the raise that spoke.
+    * BRIEF 484 (1): **no longer "not raised in 3 days"**. The last raise
+      (`last_proactive_at`, which `raised` above stamps) is the gate's
+      `goal_raised` pressure (`raised_pressure`), never a refusal here.
 
     ONE ITEM AT MOST, the FOCUS goal. Offering all five would put the agenda's
     cap and the gate's choice in competition with the focus pick, and the focus
@@ -1087,16 +1102,13 @@ def agenda_items(store: StoreLike, *, now: float,
     `last_proactive_at`, which is the line `rituals.agenda_items` draws in its
     own docstring and the reason this function is safe to call every `collect`.
     """
-    del tz  # the gates here are durations, not days: no local date is read
+    del tz  # no local date is read
     state = load(store)
     #: BRIEF 370: NOTHING IS OFFERED FOR AN UNFINISHED ENRICHMENT GOAL. The
     #: focus here is picked among the others; a finished one offers itself
     #: once, from `record_step`.
     goal = focus_goal(_without_enrichment(state))
     if goal is None:
-        return []
-    last = epoch(state.get("last_proactive_at"))
-    if last is not None and (now - last) < PROACTIVE_COOLDOWN_S:
         return []
     if not _bright(store):
         return []
@@ -1133,6 +1145,40 @@ def _bright(store: StoreLike) -> bool:
     #: BRIEF 454: the comparison is `reach_out.bright`'s, the Self hint's
     #: reading of the same row, so the offer and the hint cannot disagree.
     return reach_out.bright(read_state(store, "mind.mood"))
+
+
+def _answered_at(state: Mapping[str, Any], raised_at: float) -> float | None:
+    """His first `he said:` on the goal last raised, at or after the raise."""
+    for goal in [*(state.get("goals") or ())]:
+        if not isinstance(goal, Mapping):
+            continue
+        at = epoch(goal.get("last_raised_at"))
+        if at is None or abs(at - raised_at) > 1.0:
+            continue
+        heard = [epoch(e.get("at")) for e in _spoken_entries(goal)
+                 if str(e.get("note") or "").startswith(HEARD_PREFIX)]
+        later = [h for h in heard if h is not None and h >= raised_at]
+        return min(later) if later else None
+    return None
+
+
+def raised_pressure(state: Mapping[str, Any], *, now: float) -> float:
+    """BRIEF 484 (1): the pressure the last raise leaves on the next goal offer."""
+    last = epoch(state.get("last_proactive_at"))
+    if last is None:
+        return 0.0
+    return pressure(last, now=now, weight=RAISED_W, half_life=RAISED_HL_S,
+                    answered_at=_answered_at(state, last),
+                    answered_half_life=RAISED_ANSWERED_HL_S)
+
+
+def raised_pressure_of(store: StoreLike, *, now: float) -> float:
+    """`raised_pressure` off the store; 0.0 when it cannot be read. Never raises."""
+    try:
+        return raised_pressure(load(store), now=now)
+    except Exception:  # noqa: BLE001 - a reading never costs a decision
+        log.warning("goals: the raise pressure could not be read", exc_info=True)
+        return 0.0
 
 
 # ----------------------------------------------------- the one nightly call
@@ -2630,7 +2676,7 @@ def apply_step(store: StoreLike, now: float, reply: Mapping[str, Any] | None,
 # ------------------------------------------------ BRIEF 451 (4): a step a day
 
 #: **BRIEF 451 (4): A STEP A DAY.** Until 451 a goal of the nightly pass was
-#: only ever RAISED, once per `PROACTIVE_COOLDOWN_S`, with no step between
+#: only ever RAISED (then once per 3 days; 484: under `RAISED_W`'s pressure), with no step between
 #: raises. An active goal with a doable next step now gets ONE step per
 #: robot-day (04:00 to 04:00 local, `reach_out.robot_day`): a Tier B call in
 #: the step faculty's own shape (`StepPass`, the reflective lane, 370's
@@ -3182,7 +3228,10 @@ __all__ = [
     "ITEMS_MEMBER",
     "ORIGIN",
     "PAUSE_AFTER_D",
-    "PROACTIVE_COOLDOWN_S",
+    "RAISED_ANSWERED_HL_S",
+    "RAISED_BAR",
+    "RAISED_HL_S",
+    "RAISED_W",
     "SENTENCE_FIELD",
     "STATE",
     "WRITER",
@@ -3202,6 +3251,8 @@ __all__ = [
     "nightly",
     "pick_focus",
     "raised",
+    "raised_pressure",
+    "raised_pressure_of",
     "registered",
     "render_goal_line",
     "save",
