@@ -1925,7 +1925,14 @@ marked "stable"). (2) The relay's once-per-life stale line now waits out the 1.5
 are inferred to be a ~2.5 s event-loop stall, not found. (3) AMBIENT_QUIET 300 s -> pressure 2.0 at 300 s (want
 1.0, 1.5 for a named speaker); GREET_GRACE and return_after_absence are not refusals.
 Brief 488 written (the inner voice's third block; the boot stall). After it: the slow TTS start after barges.
-Next: 488; his eyes on the head at rest, the camera thoughts, and how forthcoming the robot now is.
+488 LANDED (2026-11-15 12:00Z; 4a78e119 06:46:57Z + 43a15f67 11:53:48Z LIGHT, published 11:54:05Z W0 E0). THE BLOCK:
+the bytes repeat; the engine caches a fresh tail block only on a later pass and the brain called pass 2 "stable";
+stable is now said only when hits reach the sealed boundary (`reachy-iv` 25600/27217 growing, then 27200/27217
+stable). THE STALL: the console's `/mind/speech` -> `mind_views._gateway_rows` -> a sync `store.query` held the
+loop 2376 and 1560 ms every ~2 min; at boot the tokenizer's SSL context 2062 ms. Both off the loop, with four
+sibling `/mind` views; zero holds over 5.5 min since. Still on the loop: `/runs` `/turns` `/jobs` `/ledger`.
+489 STARTED by gx10-2. Brief 490 written (those four routes; the slow TTS start after barges).
+Next: 489, then 490; his eyes on the head at rest, the camera thoughts, and how forthcoming the robot now is.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -2342,7 +2349,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 488 (the inner voice's third block is cached; the boot stall is found) -> 489 (decision 188: when he leaves, the console mute comes off; `docs/tasks/489-when-he-leaves-the-mute-comes-off.md`) -> then briefs from it and his reports. THE PLANNING
+party once 347 is done. Order: 490 (no store read on the loop; speech after barges; after 489) <- 489 (decision 188: when he leaves, the console mute comes off; `docs/tasks/489-when-he-leaves-the-mute-comes-off.md`) -> then briefs from it and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2365,7 +2372,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 488 (`docs/tasks/488-the-inner-voices-third-block.md`): NOW. 476-487 LANDED (487: 438b3ccf).
+2a. 489 (`docs/tasks/489-when-he-leaves-the-mute-comes-off.md`): NOW; then 490 (`docs/tasks/490-no-store-read-on-the-loop.md`). 476-488 LANDED (488: 43a15f67).
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
