@@ -46,6 +46,7 @@ debugging perception and the ghost roster is the evidence.
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import dataclasses
 import datetime as _dt
@@ -544,6 +545,26 @@ class RenderedViews:
         if self.debounce_s and (now - self._last) < self.debounce_s:
             return
         self._last = now
+        #: BRIEF 490 (3): a write made ON THE LOOP renders on a worker thread.
+        #: The hook runs inside the writer's call, so a `state` write from a
+        #: loop task paid every keyed read and file write of the render there
+        #: (the live loop watch: 215 and 244 ms in `_state`, under
+        #: `_provisional` and `_self_rows`). A write on any other thread
+        #: renders where it is, as before; `render_all`'s lock and `stopped`
+        #: hold either way.
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            loop = None
+        if loop is not None:
+            try:
+                loop.run_in_executor(None, self._render_after_write, now, table)
+                return
+            except RuntimeError:  # the executor is shut down: the loop is going
+                return
+        self._render_after_write(now, table)
+
+    def _render_after_write(self, now: float, table: str) -> None:
         try:
             self.render_all(now=now)
         except Exception:  # noqa: BLE001 - contract rule 4

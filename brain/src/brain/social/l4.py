@@ -30,6 +30,7 @@ armed on its own measure.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 from collections.abc import Mapping
@@ -457,7 +458,9 @@ async def interpret(engine: Any, store: Any, *, enabled: bool,
     is ours, recorded as a kind and a LENGTH.
     """
     at = time.time() if now is None else float(now)
-    gate = pre_checks(store, rows.L4_INTERPRET, enabled=enabled, engine=engine, now=at)
+    #: BRIEF 490 (3): the doors' two ledger scans on a worker thread.
+    gate = await asyncio.to_thread(
+        pre_checks, store, rows.L4_INTERPRET, enabled=enabled, engine=engine, now=at)
     if not gate["open"]:
         return _record(store, rows.L4_INTERPRET, gate, ts=at, admitted=False,
                        reason=gate["refusal"], opening=(opening or {}).get("id"))

@@ -1022,7 +1022,11 @@ class Activities:
                 depth = float(rest())
             except Exception:  # noqa: BLE001 - a bad read is not a dead tick
                 log.warning("activities: the rest depth read raised", exc_info=True)
-        r = take_readings(
+        #: BRIEF 490 (3): the readings' rows on a worker thread; the knob,
+        #: clock and in-process readings above and in the arguments are taken
+        #: on the loop first, as they were.
+        r = await asyncio.to_thread(
+            take_readings,
             self.store, now,
             tz=getattr(cfg, "tz", DEFAULT_TZ),
             enabled=bool(getattr(cfg, "activities", False)),
@@ -1640,7 +1644,7 @@ class Activities:
         now = self.now()
         self._look = None
         r = await self.readings(now)
-        row = self.state()
+        row = await asyncio.to_thread(self.state)  # BRIEF 490 (3)
         running = str(row.get("activity") or "") or None
         if not r.enabled:
             #: THE KNOB-OFF ARM WRITES NOTHING AT ALL -- not a state row and
@@ -1741,7 +1745,7 @@ class Activities:
             #: of activity as his music rule ending. The reason a stop
             #: carries is the reason it HAPPENED.
             await self.stop(row, REASON_CHOSEN, now)
-            row = self.state()
+            row = await asyncio.to_thread(self.state)  # BRIEF 490 (3)
             r = dataclasses.replace(
                 r, current=None,
                 last={str(k): float(v) for k, v in (row.get("last") or {}).items()

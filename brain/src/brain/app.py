@@ -2790,7 +2790,8 @@ class Brain:
         # counted against `aligned_tool_specs` like any late family.
         for family in missed:
             self._on_tools_changed(family)
-        self._start_views()
+        #: BRIEF 490 (3): the first render's reads off the loop.
+        await asyncio.to_thread(self._start_views)
 
         self.hub = Hub()
         pacing: PacingConfig = cfg.pacing or PacingConfig()
@@ -3214,7 +3215,10 @@ class Brain:
             # way back.
             from .social.scene import SceneFeed, SceneTask
             self.social_scene_feed = SceneFeed()
-            self.social_scene = SceneTask(self.store, self.social_scene_feed)
+            #: BRIEF 490 (3): built on a worker thread -- the reload and the two
+            #: ledger cursors (`_newest_id`) held the loop 395 ms at a live boot.
+            self.social_scene = await asyncio.to_thread(
+                lambda: SceneTask(self.store, self.social_scene_feed))
             log.info("social scene: built (reloaded=%s)", self.social_scene.loaded)
         if cfg.social_moment:
             # TASK 139: THE WIRING, which until now did not exist. `Moment`,
@@ -3261,32 +3265,42 @@ class Brain:
             #: "THE REST FACTOR COMES FROM THE IN-PROCESS SCALAR". `:2474`
             #: already hands the gaze relay the same scalar, and `self.gates`
             #: is built well above this line.
-            self.social_moment = Moment(
-                self.store, relay=self.gaze_relay, rest=self.gates.rest)
+            from .store.read_ahead import ReadAhead
+
+            #: BRIEF 490 (3): the four share one `ReadAhead` over the store,
+            #: so `MomentTask.run` takes the tick's reads on a worker thread
+            #: before the tick (`MomentTask._tick_read_ahead`); outside the
+            #: tick it is the store. Each constructor's own reload is read on
+            #: a worker thread too (`await asyncio.to_thread` below).
+            social_store = ReadAhead(self.store)
+            self.social_moment = await asyncio.to_thread(
+                lambda: Moment(social_store, relay=self.gaze_relay, rest=self.gates.rest))
             if cfg.social_answer:
                 #: BRIEF 389: and the answerer the same instant, so the
                 #: minute after boot holds its answers to a look too.
                 self.social_answerer = Answerer(
-                    self.store, self.social_moment, hub=self.hub,
+                    social_store, self.social_moment, hub=self.hub,
                     relay=self.gaze_relay, session_id=cfg.session_id,
                     booted_at=self._started_mono)
             #: BRIEF 387: the boot instant, on the gate's own (monotonic)
             #: clock, so no want-less bid goes in the minute after boot.
             #: BRIEF 453: and an rng seeded from the clock at boot. With none,
             #: every welcome was the prior's mean (0.5) and epsilon never fired.
-            self.social_gate = Gate(self.store, self.social_moment,
-                                    booted_at=self._started_mono, rng=gate_rng())
-            self.social_moment_task = MomentTask(
-                self.store, self.social_moment, answerer=self.social_answerer,
-                gate=self.social_gate,
-                #: TASK 212: `BRAIN_REST_CIRCADIAN`, late-bound like
-                #: `mood_push`'s rest reading above, and taken from the
-                #: GateConfig the rest scalar itself reads -- so the needs'
-                #: night curve and the rest scalar's can never disagree about
-                #: what the operator set. Consulted only on the mull's
-                #: cold-store fallback; the warm path reads the multiplier off
-                #: `state.mind.drives`.
-                circadian=lambda: self.gates.config.rest_circadian)
+            self.social_gate = await asyncio.to_thread(
+                lambda: Gate(social_store, self.social_moment,
+                             booted_at=self._started_mono, rng=gate_rng()))
+            self.social_moment_task = await asyncio.to_thread(
+                lambda: MomentTask(
+                    social_store, self.social_moment, answerer=self.social_answerer,
+                    gate=self.social_gate,
+                    #: TASK 212: `BRAIN_REST_CIRCADIAN`, late-bound like
+                    #: `mood_push`'s rest reading above, and taken from the
+                    #: GateConfig the rest scalar itself reads -- so the needs'
+                    #: night curve and the rest scalar's can never disagree about
+                    #: what the operator set. Consulted only on the mull's
+                    #: cold-store fallback; the warm path reads the multiplier off
+                    #: `state.mind.drives`.
+                    circadian=lambda: self.gates.config.rest_circadian))
             log.info("social moment: built (answerer=%s, gate=yes)",
                      self.social_answerer is not None)
         log.info(
@@ -7048,7 +7062,8 @@ class Brain:
             self.mind_reseal.note_built()
         if self.views is not None:
             with contextlib.suppress(Exception):
-                self.views.render_all()
+                #: BRIEF 490 (3): the render's reads off the loop.
+                await asyncio.to_thread(self.views.render_all)
         return self.rewarm
 
     def social_health(self) -> dict[str, Any]:

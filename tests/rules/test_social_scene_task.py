@@ -178,7 +178,7 @@ def test_a_bad_tick_does_not_end_the_task(store):
         feed.bind_loop(asyncio.get_running_loop())
         boom = {"n": 0}
 
-        def failing():
+        def failing(*_reads):                       # BRIEF 490 (3): `tick(reads)`
             boom["n"] += 1
             raise RuntimeError("a bad tick")
 

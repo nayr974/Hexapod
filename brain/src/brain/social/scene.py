@@ -496,6 +496,11 @@ __all__ = [
 # ------------------------------------------------------------- the scene task
 
 
+#: BRIEF 490 (3): "not read yet" for `_since_last_turn_end`, apart from the
+#: None a failed read answers.
+_UNREAD: Any = object()
+
+
 class SceneTask:
     """Drains the feed, computes the scene, writes it ON CHANGE.
 
@@ -667,12 +672,42 @@ class SceneTask:
 
     # ---- the scene ------------------------------------------------------
 
-    def compute(self) -> dict[str, Any] | None:
+    def read(self) -> dict[str, Any]:
+        """BRIEF 490 (3): every store read one tick makes, and nothing else.
+
+        `run` takes this on a worker thread and hands the answer to `tick`, so
+        the scans (`_rows_after`'s two ledger reads, the runs and last-turn
+        reads) never hold the loop; everything that moves the task's own state
+        stays in `tick`, on the loop. The reads are the ones `tick` would make
+        inline and in its order, and the cursors are the ones it would use:
+        only `tick` moves them, and it is not running while this is. Room-less
+        is the room row alone, as `compute` reads nothing more before it
+        returns None. The writes stay in `tick`; none of the reads below is of
+        a row `tick` writes before it would have read it (the scene row and
+        the openings are written after, and no `state` hook appends a ledger
+        row).
+        """
+        from ..row_keys import ROOM_STATE_KEY
+
+        got: dict[str, Any] = {"room": self._store.get("state", ROOM_STATE_KEY)}
+        if not isinstance((got["room"] or {}).get("json"), dict):
+            return got
+        got["runs"] = self._runs_in_flight()
+        got["last_turn"] = self._last_turn_rows()
+        got["muted"] = self._muted()
+        got["gate"] = self._rows_after(self._gateway_source(), self._gate_seen)
+        got["focus"] = self._rows_after(rows.SOURCE, self._focus_seen)
+        return got
+
+    def compute(self, reads: dict[str, Any] | None = None) -> dict[str, Any] | None:
         """The scene as it is now, or None when there is no `room_now` to read.
 
         None is "we have never seen the room", which is NOT an empty room: an
         empty room renders a scene with no people, and the two are different
         facts (the brief's empty-store rule).
+
+        `reads` is `read()`'s answer, taken off the loop; without one the reads
+        are taken here, as before 490 (3).
         """
         from .. import speaking_state
         from ..row_keys import (
@@ -686,7 +721,7 @@ class SceneTask:
             ROSTER_PRESENT_S,
         )
 
-        row = self._store.get("state", ROOM_STATE_KEY)
+        row = reads["room"] if reads is not None else self._store.get("state", ROOM_STATE_KEY)
         payload = (row or {}).get("json")
         if not isinstance(payload, dict):
             return None
@@ -725,11 +760,13 @@ class SceneTask:
 
         onset, overheard = self._onset_reading()
         conversation = conversation_block(
-            runs_in_flight=self._runs_in_flight(),
+            runs_in_flight=(reads["runs"] if reads is not None
+                            else self._runs_in_flight()),
             speaking=bool(speaking_state.writer().describe().get("busy")),
             onset_busy=onset,
-            since_last_turn_end_s=self._since_last_turn_end(),
-            muted=self._muted(),
+            since_last_turn_end_s=self._since_last_turn_end(
+                reads["last_turn"] if reads is not None else _UNREAD),
+            muted=reads["muted"] if reads is not None else self._muted(),
             onset_overheard=overheard,
         )
         from ..row_keys import ROOM_EVENTS
@@ -798,7 +835,21 @@ class SceneTask:
         #: BRIEF 387: the classifier's ruling on the onset under way.
         return busy, busy and bool(snap.get("overheard"))
 
-    def _since_last_turn_end(self) -> float | None:
+    def _last_turn_rows(self) -> list[Any] | None:
+        """`_since_last_turn_end`'s one read: his newest turn row, or None when
+        the read failed (BRIEF 490 (3) split it out so `read` can take it)."""
+        try:
+            return self._store.query(
+                "turns",
+                where={"session_id": self._session_id,
+                       "role": TURN_ROLE_HIS,
+                       "source": list(HIS_TURN_SOURCES)},
+                order="id desc", limit=1)
+        except Exception:  # noqa: BLE001
+            log.warning("scene: last-turn read failed", exc_info=True)
+            return None
+
+    def _since_last_turn_end(self, found: Any = _UNREAD) -> float | None:
         """Seconds since HIS last turn ended, or None when none is known.
 
         The mic path emits no end-of-turn event the brain can subscribe to, so
@@ -838,17 +889,12 @@ class SceneTask:
         statement. The alternative -- a read per source and a max in Python --
         would be two statements answering one question, and the `IN` form is
         what `tools/quiet_gate.py` already uses for the same population.
+
+        `found` is `_last_turn_rows()`' answer when it was read off the loop
+        (BRIEF 490 (3)); `_UNREAD`, the default, reads it here.
         """
-        try:
-            found = self._store.query(
-                "turns",
-                where={"session_id": self._session_id,
-                       "role": TURN_ROLE_HIS,
-                       "source": list(HIS_TURN_SOURCES)},
-                order="id desc", limit=1)
-        except Exception:  # noqa: BLE001
-            log.warning("scene: last-turn read failed", exc_info=True)
-            return None
+        if found is _UNREAD:
+            found = self._last_turn_rows()
         if not found:
             return None
         ts = (found[0] or {}).get("ts")
@@ -866,7 +912,8 @@ class SceneTask:
         except Exception:  # noqa: BLE001 - an opening never costs the scene
             log.warning("scene: opening row failed", exc_info=True)
 
-    def openings_for(self, scene: dict[str, Any]) -> list[dict[str, Any]]:
+    def openings_for(self, scene: dict[str, Any],
+                     reads: dict[str, Any] | None = None) -> list[dict[str, Any]]:
         """The openings this scene implies, as rows, without writing them.
 
         Separate from `_emit` so a test can read the decision without a store,
@@ -931,7 +978,7 @@ class SceneTask:
         self._activity = after
         out.extend(self.arrival_openings(ts))
         out.extend(self.pause_openings(scene))
-        out.extend(self.row_openings(scene))
+        out.extend(self.row_openings(scene, reads))
         return out
 
     # ---- BRIEF 455: the pause, the ambient gate and the quiet edge -------
@@ -996,16 +1043,19 @@ class SceneTask:
             detector="turn_end_quiet", window_s=rows.PAUSE_AFTER_SPEECH_S,
             who=_sole_named(scene.get("people") or []), ts=scene["ts"])]
 
-    def row_openings(self, scene: dict[str, Any]) -> list[dict[str, Any]]:
+    def row_openings(self, scene: dict[str, Any],
+                     reads: dict[str, Any] | None = None) -> list[dict[str, Any]]:
         """BRIEF 455 (1) and (4): the openings read off other writers' rows.
 
         Read on every tick, changed scene or not, as the arrival is: a gate row
-        or a focus edge can land while the scene stands still.
+        or a focus edge can land while the scene stands still. `reads` carries
+        the two scans when `read()` took them off the loop (BRIEF 490 (3)).
         """
         ts = scene["ts"]
         out: list[dict[str, Any]] = []
-        self._gate_seen, gates = self._rows_after(self._gateway_source(),
-                                                  self._gate_seen)
+        self._gate_seen, gates = (reads["gate"] if reads is not None else
+                                  self._rows_after(self._gateway_source(),
+                                                   self._gate_seen))
         for gate in gates:
             detector = _room_gate_detector(gate)
             if detector is None:
@@ -1017,7 +1067,8 @@ class SceneTask:
             out.append(opening_row(
                 kind=rows.OPENING_AMBIENT_GATE, strength=1.0, detector=detector,
                 window_s=rows.AMBIENT_QUIET_S, who=who, ts=ts))
-        self._focus_seen, social = self._rows_after(rows.SOURCE, self._focus_seen)
+        self._focus_seen, social = (reads["focus"] if reads is not None else
+                                    self._rows_after(rows.SOURCE, self._focus_seen))
         conv = scene.get("conversation") or {}
         present = {p.get("who") for p in scene.get("people") or []
                    if isinstance(p, dict)}
@@ -1095,25 +1146,30 @@ class SceneTask:
                     break
                 self._coalesced += 1
             try:
-                self.tick()
+                #: BRIEF 490 (3): the tick's reads on a worker thread (the
+                #: live loop watch caught `_rows_after` at 210-217 ms once a
+                #: minute); the computation and the writes on the loop.
+                reads = await asyncio.to_thread(self.read)
+                self.tick(reads)
             except Exception:  # noqa: BLE001 - the task outlives one bad tick
                 log.warning("scene: tick failed", exc_info=True)
 
-    def tick(self) -> dict[str, Any] | None:
+    def tick(self, reads: dict[str, Any] | None = None) -> dict[str, Any] | None:
         """One computation. Returns the row when it CHANGED, else None.
 
         The comparison ignores `ts`, because every `room_now` write moves it and
         a scene that wrote on every tick would be a row per tick -- which is the
-        thing `state` rows exist not to be.
+        thing `state` rows exist not to be. `reads` is `read()`'s answer.
         """
-        row = self.compute()
+        row = self.compute(reads)
         if row is None:
             return None
         if self._last_row is not None and _same_scene(self._last_row, row):
             #: BRIEF 452 (2): an enter can ride a `room_now` whose scene did not
             #: change (the roster carried the person before they `entered`), so
             #: the arrival is read on every tick, not only on a changed one.
-            for opening in self.arrival_openings(row["ts"]) + self.row_openings(row):
+            for opening in (self.arrival_openings(row["ts"])
+                            + self.row_openings(row, reads)):
                 self._emit(opening)
             return None
         self._last_row = row
@@ -1123,7 +1179,7 @@ class SceneTask:
         except Exception:  # noqa: BLE001
             log.warning("scene: state write failed", exc_info=True)
             return None
-        for opening in self.openings_for(row):
+        for opening in self.openings_for(row, reads):
             self._emit(opening)
         return row
 

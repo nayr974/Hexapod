@@ -3357,6 +3357,35 @@ def trigger_health(mind: Any) -> dict[str, int]:
 
 # ----------------------------------------------------------------- the pass
 
+#: BRIEF 490 (3): `InnerLife._scene_due`'s "not read yet", apart from None.
+_UNREAD: Any = object()
+
+
+def _scene_candidate(mind: Any, readings: Readings, cursor: dict[str, Any], *,
+                     now: float) -> Trigger | None:
+    """BRIEF 490 (3), `InnerLife._scene_due`'s first half: the scene trigger
+    `choose_trigger` names, with an engine to take it."""
+    if getattr(mind, "engine", None) is None:
+        return None
+    trigger = choose_trigger(readings, cursor, now=now)
+    if trigger is None or trigger.kind != TRIGGER_SCENE:
+        return None
+    return trigger
+
+
+def _scene_door(mind: Any, trigger: Trigger, since: float | None) -> Trigger | None:
+    """Its second half: the trigger, unless his turn (`since` seconds ago) or
+    sleep holds it."""
+    if since is not None and since < SCENE_HIS_TURN_HOLD_S:
+        return None
+    door = getattr(mind, "asleep", None)
+    try:
+        if door is not None and bool(door()):
+            return None
+    except Exception:  # noqa: BLE001 - a bad read is not a dead tick
+        log.warning("inner_life: the asleep read raised", exc_info=True)
+    return trigger
+
 
 class InnerLife:
     """The faculty, over one `MindLoop`'s store, engine and valve."""
@@ -3464,7 +3493,12 @@ class InnerLife:
         #: (`choose_trigger`'s order, which leaves those to the gate), behind
         #: his turn (`SCENE_HIS_TURN_HOLD_S`) and sleep, ahead of expectation,
         #: the briefing and the quiet pass.
-        trigger = self._scene_due(readings, cursor, now=now)
+        #: BRIEF 490 (3): `_scene_due`'s one read (`since_his_turn_s`, a
+        #: `turns` scan) off the loop, and only when a scene trigger is due.
+        since = (await asyncio.to_thread(since_his_turn_s, self.store, now=now)
+                 if _scene_candidate(self.mind, readings, cursor, now=now) is not None
+                 else None)
+        trigger = self._scene_due(readings, cursor, now=now, since=since)
         if trigger is not None:
             cursor = _disarm(store, cursor, trigger)
             #: THE PLAIN BUDGET: the job's wall cap is `PASS_TIMEOUT_S + 30`,
@@ -3475,23 +3509,18 @@ class InnerLife:
         return out
 
     def _scene_due(self, readings: Readings, cursor: dict[str, Any], *,
-                   now: float) -> Trigger | None:
-        """BRIEF 384 (1): the scene trigger, when this tick is to take it."""
-        if getattr(self.mind, "engine", None) is None:
+                   now: float, since: Any = _UNREAD) -> Trigger | None:
+        """BRIEF 384 (1): the scene trigger, when this tick is to take it.
+
+        BRIEF 490 (3): `since` is `since_his_turn_s`, which `run` reads on a
+        worker thread when `_scene_candidate` names a trigger (it is pure, so
+        asking it twice answers once); without it, read here."""
+        trigger = _scene_candidate(self.mind, readings, cursor, now=now)
+        if trigger is None:
             return None
-        trigger = choose_trigger(readings, cursor, now=now)
-        if trigger is None or trigger.kind != TRIGGER_SCENE:
-            return None
-        since = since_his_turn_s(self.store, now=now)
-        if since is not None and since < SCENE_HIS_TURN_HOLD_S:
-            return None
-        door = getattr(self.mind, "asleep", None)
-        try:
-            if door is not None and bool(door()):
-                return None
-        except Exception:  # noqa: BLE001 - a bad read is not a dead tick
-            log.warning("inner_life: the asleep read raised", exc_info=True)
-        return trigger
+        if since is _UNREAD:
+            since = since_his_turn_s(self.store, now=now)
+        return _scene_door(self.mind, trigger, since)
 
     def _arrival_tick(self, before: dict[str, Any], after: dict[str, Any]) -> None:
         """BRIEF 413: an arrival stamp was judged THIS fold -- count a verdict

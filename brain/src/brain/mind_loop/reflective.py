@@ -160,6 +160,10 @@ KNOB_OF: dict[str, str] = {
 }
 
 
+#: BRIEF 490 (3): `_rearm`'s "not read yet".
+_UNREAD: Any = object()
+
+
 @dataclass
 class ReflectiveConfig:
     """`BRAIN_MIND_*`, one knob per faculty and per resident.
@@ -503,7 +507,7 @@ class ReflectiveJobs:
         finally:
             self._bump(faculty, outcome)
 
-    def _rearm(self, faculty: str) -> None:
+    def _rearm(self, faculty: str, *, state: Any = _UNREAD) -> None:
         """Put the armed job back on the clock. Always, even on a failure.
 
         An armed job leaves `Scheduler._next` when it fires, so a handler that
@@ -544,7 +548,10 @@ class ReflectiveJobs:
             return
         refractory, offset = PHASES[faculty]
         now = self.now()
-        state = mind_residents.load_reflective(self.store)
+        #: BRIEF 490 (3): `state` is the stamp row read on a worker thread by
+        #: `_rearm_off_loop`; without it, read here.
+        if state is _UNREAD:
+            state = mind_residents.load_reflective(self.store)
         _due, remaining = mind_residents.due(
             state, faculty, now, refractory_s=refractory, offset_s=offset
         )
@@ -555,6 +562,14 @@ class ReflectiveJobs:
             remaining = max(remaining, float(refractory))
         with contextlib.suppress(Exception):
             self._scheduler.schedule_in(JOB_OF[faculty], max(remaining, 1.0))
+
+    async def _rearm_off_loop(self, faculty: str) -> None:
+        """BRIEF 490 (3): `_rearm` with its stamp row read on a worker thread;
+        the re-arm itself (the scheduler's) stays on the loop."""
+        if self._scheduler is None:
+            return
+        state = await asyncio.to_thread(mind_residents.load_reflective, self.store)
+        self._rearm(faculty, state=state)
 
     async def _ask(self, pass_: Any, consumer: str) -> Mapping[str, Any] | None:
         """One Tier B `complete_json`, with the yield rule on the line above.
@@ -612,7 +627,7 @@ class ReflectiveJobs:
                 ),
             )
         finally:
-            self._rearm(faculty)
+            await self._rearm_off_loop(faculty)
             log.debug("job %s re-armed", job)
 
     async def _pass_once(
@@ -1131,7 +1146,7 @@ class ReflectiveJobs:
         try:
             return await self._counted("belief", self._belief_once)
         finally:
-            self._rearm("belief")
+            await self._rearm_off_loop("belief")
 
     async def _belief_once(self) -> tuple[str, dict[str, Any]]:
         if not self.config.belief:

@@ -4081,7 +4081,7 @@ class MomentTask:
                 except asyncio.QueueEmpty:
                     break
             try:
-                decided = self.tick()
+                decided = await self._tick_read_ahead()
             except Exception:  # noqa: BLE001 - the task outlives one bad tick
                 log.warning("moment: tick failed", exc_info=True)
                 continue
@@ -4092,6 +4092,26 @@ class MomentTask:
                     await self._perform(decision)
                 except Exception:  # noqa: BLE001 - one failed act is not a dead task
                     log.warning("moment: performing a decision failed", exc_info=True)
+
+    async def _tick_read_ahead(self) -> dict[str, Any] | None:
+        """BRIEF 490 (3): `tick` with its store reads taken ahead, off the loop.
+
+        `app.py` hands the moment, the gate, the answerer and this task one
+        `store.read_ahead.ReadAhead` over the store: the reads the last tick
+        made are made again on a worker thread, and the tick, still one
+        synchronous call on the loop, is answered from them wherever nothing
+        has been written to what they read since. Any other read is live, as
+        before. A plain store (the tests' rigs) ticks as it always did.
+        """
+        import asyncio
+
+        from ..store.read_ahead import ReadAhead
+        ahead = self._store
+        if not isinstance(ahead, ReadAhead):
+            return self.tick()
+        await asyncio.to_thread(ahead.prefetch)
+        with ahead.serving():
+            return self.tick()
 
     async def _perform(self, decision: dict[str, Any]) -> dict[str, Any]:
         """One decision through E3.1's `perform`, which is the ONE performer.
@@ -4897,14 +4917,13 @@ class MomentTask:
         `migrations_empty` 7 instead of as a confident `migrated` 14.
         """
         from ..row_keys import PERSON_KEY_MIGRATED
+        from ..store.read_ahead import read_via
 
         try:
-            found = self._store._conn.execute(
-                "SELECT id, json FROM ledger WHERE source = ? "
-                "AND json_extract(json, '$.event') = ? AND id > ? "
-                "ORDER BY id ASC LIMIT ?",
-                (rows.PERCEPTION_SOURCE, PERSON_KEY_MIGRATED,
-                 self._seen_migration_id, MIGRATION_BATCH)).fetchall()
+            #: BRIEF 490 (3): through the tick's read-ahead, so it is taken
+            #: off the loop before the tick when nothing has landed since.
+            found = read_via(self._store, _migration_rows, PERSON_KEY_MIGRATED,
+                             self._seen_migration_id, tables=("ledger",))
         except Exception:  # noqa: BLE001 - a reading never costs a tick
             log.warning("moment: the key migrations could not be read",
                         exc_info=True)
@@ -5072,6 +5091,16 @@ REACTION_DROPPED_SPEECH = "dropped_speech"
 REACTION_OUTCOMES: tuple[str, ...] = (REACTION_SPOKEN, REACTION_DROPPED_SHELF,
                                       REACTION_DROPPED_SPEECH)
 REACTIONS_KEPT = 32
+
+
+def _migration_rows(store: Any, event: str, seen: int) -> list[Any]:
+    """`MomentTask._apply_migrations`' read: the `person.key_migrated` rows past
+    `seen`, oldest first (its docstring says why through the connection)."""
+    return store._conn.execute(
+        "SELECT id, json FROM ledger WHERE source = ? "
+        "AND json_extract(json, '$.event') = ? AND id > ? "
+        "ORDER BY id ASC LIMIT ?",
+        (rows.PERCEPTION_SOURCE, event, seen, MIGRATION_BATCH)).fetchall()
 
 
 def reaction_tally(row: Mapping[str, Any], *, now: float) -> dict[str, Any]:
