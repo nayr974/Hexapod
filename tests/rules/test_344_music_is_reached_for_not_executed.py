@@ -346,9 +346,14 @@ async def test_NO_ANSWER_WITHIN_THE_BUDGET_STARTS_NO_MUSIC_AND_SAYS_WHY(store, m
 
 
 @pytest.mark.asyncio
-async def test_A_SECOND_PICK_INSIDE_600_S_ASKS_NOTHING_AND_PLAYS_NOTHING(store):
+async def test_A_SECOND_PICK_INSIDE_600_S_ASKS_NOTHING_AND_PLAYS_NOTHING(store, monkeypatch):
     """The refractory is the faculty's, stamped by `_pass_once` on a run, and
-    the decline is decided before any task -- so it asks nothing at all."""
+    the decline is decided before any task -- so it asks nothing at all.
+    BRIEF 484 (9): at a PLAIN want (the restless level's lift held at 1 here;
+    `test_484` drives the lift), the pressure's half-life is the old 600 s."""
+    from brain.mind_loop import activities as act_mod
+
+    monkeypatch.setattr(act_mod, "relief_want", lambda _r: 1.0)
     now = in_window(store)
     seed(store, now)
     task, tools, sent = build(store, now, relief_bench.other("nothing"),

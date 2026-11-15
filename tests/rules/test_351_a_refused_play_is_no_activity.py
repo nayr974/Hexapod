@@ -178,11 +178,15 @@ async def test_THE_STATE_ROW_CARRIES_THE_PICK_AND_THE_REASON_AND_NOTHING_IS_DISC
 @pytest.mark.asyncio
 @pytest.mark.parametrize("kind", sorted(KINDS))
 async def test_A_SECOND_TICK_INSIDE_THE_REFRACTORY_ASKS_NOTHING_AND_FALLS_TO_NOT_MUSIC(
-        store, kind):
+        store, kind, monkeypatch):
     """Build step (3). MUTATION (the pre-351 code): the next tick finds MUSIC
     in force and keeps it, so the robot "listens" to silence instead of
     falling through. And no other path re-enters music: across the whole
-    refractory there is one play and one ask."""
+    refractory there is one play and one ask. BRIEF 484 (9): at a plain want
+    (the restless lift held at 1 here), the half-life is the old 600 s."""
+    from brain.mind_loop import activities as act_mod
+
+    monkeypatch.setattr(act_mod, "relief_want", lambda _r: 1.0)
     task, tools, sent, _core, now, _anchor, _slug, _out = await refused(
         store, kind, relief_bench.music(MISSING))
     nxt = await tick(task, store, now + 2 * TICK_S)

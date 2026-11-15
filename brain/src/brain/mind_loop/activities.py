@@ -691,6 +691,19 @@ def restless_reach(readings: Readings, now: float) -> bool:
     return best is not None and best.name == MUSIC
 
 
+#: BRIEF 484 (9): how much the restless level adds to relief's want against
+#: its own pressure (`residents.due`): a fully restless robot is asked again
+#: about 40% of a half-life sooner, never at once (the Tier B cadence).
+RELIEF_WANT_PER_RESTLESS = 0.5
+
+
+def relief_want(r: Readings) -> float:
+    """BRIEF 484 (9): `1 + RELIEF_WANT_PER_RESTLESS * restless`, restless in [0, 1]."""
+    level = getattr(r, "restless", 0.0)
+    level = float(level) if isinstance(level, (int, float)) else 0.0
+    return 1.0 + RELIEF_WANT_PER_RESTLESS * max(0.0, min(1.0, level))
+
+
 def pressure_of(name: str, r: Readings, now: float) -> float:
     """One activity's value by `choose`'s own arithmetic, availability aside."""
     for spec in PRESSURES:
@@ -1772,7 +1785,10 @@ class Activities:
         jobs = self._reflective()
         if jobs is None:
             return {"act": "fall", "relief": {"declined": "no reflective faculties"}}
-        due, why, left = jobs.relief_due(now)
+        #: BRIEF 484 (9): the restless level is the deliberation's want against
+        #: relief's own pressure (`RELIEF_WANT_PER_RESTLESS`).
+        want = relief_want(r)
+        due, why, left = jobs.relief_due(now, want=want)
         if not due:
             self._bump("relief_declined")
             return {"act": "fall", "relief": {"declined": why, "in_s": round(left, 1)}}
@@ -1780,7 +1796,7 @@ class Activities:
         self._relief_asked_at = now
         self._relief_t0 = time.monotonic()
         self._relief_trigger = str(context.get("trigger") or "")
-        self._relief_task = asyncio.ensure_future(jobs.run_relief(context))
+        self._relief_task = asyncio.ensure_future(jobs.run_relief(context, want=want))
         self.relief["asked"] += 1
         self._bump("relief_asked")
         log.info("activities: asked mind_relief (%s)", self._relief_trigger)

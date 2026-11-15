@@ -359,7 +359,10 @@ class ReflectiveConfig:
 #: happened (CLAUDE.md's reader-and-writer rule).
 RAN = "ran"
 KNOB_OFF = "knob off"
+#: BRIEF 484 (9): the word for a pass the faculty's own pressure held
+#: (`residents.due`); kept for the census, and its rows say `held_by`.
 REFRACTORY = "refractory"
+FACULTY_BAR = "faculty_pressure"
 NOTHING_TO_DO = "nothing to work on"
 HELD = "held"
 #: BRIEF 482 (1): the member a HELD fire's row names its holder under
@@ -622,6 +625,7 @@ class ReflectiveJobs:
         recheck: Callable[..., Any] | None = None,
         phase: tuple[float, float] | None = None,
         unparsed_is_answer: bool = False,
+        want: float = 1.0,
     ) -> tuple[str, dict[str, Any]]:
         """One fire. Returns `(outcome, row)` -- the outcome named by the
         branch that took it, which is the only place it is known for certain.
@@ -639,10 +643,13 @@ class ReflectiveJobs:
         refractory, offset = phase if phase is not None else PHASES[faculty]
         state = mind_residents.load_reflective(self.store)
         ready, remaining = mind_residents.due(
-            state, faculty, now, refractory_s=refractory, offset_s=offset
+            state, faculty, now, refractory_s=refractory, offset_s=offset, want=want
         )
         if not ready:
-            return REFRACTORY, {"skipped": REFRACTORY, "in_s": round(remaining, 1)}
+            #: BRIEF 484 (9): held by the faculty's pressure (the outcome keeps
+            #: its `refractory` word for the census; the row names the term).
+            return REFRACTORY, {"skipped": REFRACTORY, "in_s": round(remaining, 1),
+                                "held_by": FACULTY_BAR}
         pass_ = await asyncio.to_thread(prepare, self.store, now)
         if pass_ is None:
             # A pass with nothing to look at has still run: the stamp moves
@@ -779,7 +786,7 @@ class ReflectiveJobs:
             enabled=self.config.replay,
         )
 
-    def relief_due(self, now: float) -> tuple[bool, str, float]:
+    def relief_due(self, now: float, *, want: float = 1.0) -> tuple[bool, str, float]:
         """344: may `mind_relief` be asked now? `(due, why not, seconds)`.
 
         THE PICKER ASKS THIS BEFORE IT STARTS A DELIBERATION, so "declined" is
@@ -796,10 +803,10 @@ class ReflectiveJobs:
             dead Tier B is not asked every ten-second tick.
         """
         return self.asked_due(relief_engine.NAME, RELIEF_PHASE, now,
-                              enabled=self.config.relief)
+                              enabled=self.config.relief, want=want)
 
     def asked_due(self, name: str, phase: tuple[float, float], now: float, *,
-                  enabled: bool = True) -> tuple[bool, str, float]:
+                  enabled: bool = True, want: float = 1.0) -> tuple[bool, str, float]:
         """364: `relief_due`'s body, for ANY asked faculty. `(due, why not, s)`.
 
         Extracted rather than copied when `mind_say` became the second faculty
@@ -812,7 +819,7 @@ class ReflectiveJobs:
         refractory, offset = phase
         state = mind_residents.load_reflective(self.store)
         ready, remaining = mind_residents.due(
-            state, name, now, refractory_s=refractory, offset_s=offset)
+            state, name, now, refractory_s=refractory, offset_s=offset, want=want)
         if not ready:
             return False, REFRACTORY, remaining
         attempt = mind_residents.last_attempt(state, name)
@@ -849,7 +856,8 @@ class ReflectiveJobs:
         return True, "", 0.0
 
     async def run_relief(
-        self, context: Mapping[str, Any], *, budget_s: float | None = None
+        self, context: Mapping[str, Any], *, budget_s: float | None = None,
+        want: float = 1.0,
     ) -> dict[str, Any]:
         """344: one deliberation, through the same `_pass_once` as the rest.
 
@@ -870,7 +878,8 @@ class ReflectiveJobs:
             lambda store, now: relief_engine.prepare(store, now, context=context),
             relief_engine.apply,
             phase=RELIEF_PHASE, enabled=self.config.relief,
-            budget_s=float(relief_engine.TIMEOUT_S if budget_s is None else budget_s))
+            budget_s=float(relief_engine.TIMEOUT_S if budget_s is None else budget_s),
+            want=want)
 
     def goal_step_due(self, now: float) -> tuple[bool, str, float]:
         """BRIEF 370: may one step of the open goal be taken now? Relief's
@@ -998,6 +1007,7 @@ class ReflectiveJobs:
         self, name: str, prepare: Callable[..., Any],
         apply: Callable[..., dict[str, Any]], *, phase: tuple[float, float],
         enabled: bool, budget_s: float, unparsed_is_answer: bool = False,
+        want: float = 1.0,
     ) -> dict[str, Any]:
         """364: `run_relief`'s body, for ANY asked faculty -- relief's and
         `mind_say`'s one harness, not a copy of it.
@@ -1016,7 +1026,8 @@ class ReflectiveJobs:
                 outcome, row = await asyncio.wait_for(
                     self._pass_once(name, prepare, apply, enabled=enabled,
                                     phase=phase,
-                                    unparsed_is_answer=unparsed_is_answer),
+                                    unparsed_is_answer=unparsed_is_answer,
+                                    want=want),
                     timeout=budget,
                 )
             except TimeoutError:

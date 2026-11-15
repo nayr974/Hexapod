@@ -126,6 +126,15 @@ HELD = "held"
 OUTCOMES: tuple[str, ...] = (ITEM, NOTHING, REFUSED, DUPLICATE, UNREACHABLE, HELD)
 
 
+#: **BRIEF 484 (9): AN ARRIVAL CLEARS THE FACULTY'S PRESSURE AT ANY TIME.**
+#: `mind_say`'s 1800 s (`BRAIN_MIND_SAY_REFRACTORY_S`) is now its pressure's
+#: half-life (`residents.due`, weight 2.0): a presence waits it out, as
+#: before, and somebody arriving is a want over the weight, so the robot
+#: deliberates what to say to him whenever he comes in (the arrival itself
+#: is once per key per perception's re-greet window).
+ARRIVAL_WANT = 2.5
+
+
 def refractory_from_env(env: Mapping[str, str] | None = None) -> float:
     """`BRAIN_MIND_SAY_REFRACTORY_S`, or `say.REFRACTORY_S`. A bad value is the
     default, never zero: a refractory of nothing would ask the shared Tier B
@@ -303,7 +312,10 @@ class SayTask:
         jobs = getattr(self.mind, "reflective", None)
         if jobs is None or getattr(jobs, "gateway", None) is None:
             return self._not(NOT_UNWIRED)
-        ok, why, left = jobs.asked_due(say_engine.NAME, self.phase, now)
+        #: BRIEF 484 (9): an arrival is a strong want against the faculty's
+        #: own pressure (`ARRIVAL_WANT`); presence a plain one.
+        want = ARRIVAL_WANT if trigger.startswith("arrival:") else 1.0
+        ok, why, left = jobs.asked_due(say_engine.NAME, self.phase, now, want=want)
         if not ok:
             reason = NOT_RETRY if why == "model unreachable" else NOT_REFRACTORY
             return self._not(reason, in_s=round(left, 1))
@@ -317,7 +329,7 @@ class SayTask:
             say_engine.NAME,
             lambda store, at: say_engine.prepare(store, at, context=context),
             say_engine.apply, phase=self.phase, enabled=True,
-            budget_s=self.budget_s, unparsed_is_answer=True)
+            budget_s=self.budget_s, unparsed_is_answer=True, want=want)
         return self._landed(got, target, trigger, now,
                             latency_s=round(time.monotonic() - t0, 3))
 

@@ -51,6 +51,8 @@ from .common import (
     half_life_scale,
     iso,
     local_dt,
+    pressure,
+    pressure_clears_at,
     read_state,
     slug,
     truncate,
@@ -1593,6 +1595,19 @@ def fired_key(name: str) -> str:
     return f"last_{name}_fired_at"
 
 
+#: **BRIEF 484 (9): A FACULTY'S REFRACTORY IS PRESSURE** (decisions 83 and
+#: 187; say 1800, preoccupation 1800, reverie 1500, loom 900, belief 900,
+#: replay 600, relief 600 s are now each faculty's HALF-LIFE). The last pass
+#: that ran leaves `FACULTY_W`, halving every half-life. A pass is due while
+#: its want is at or over the pressure: a plain want (1) waits one half-life,
+#: exactly the old refractory, so the phase offsets, the first-fire seeding
+#: and the Tier B cadence hold; an asked faculty's caller may hand in more
+#: (`ReflectiveJobs.asked_due(want=)`: an arrival for `mind_say` clears it at
+#: any time, the restless level brings relief sooner). Nobody takes a
+#: reflective pass up, so it has no answered half-life. Working values.
+FACULTY_W = 2.0
+
+
 def due(
     state: Mapping[str, Any],
     name: str,
@@ -1600,24 +1615,34 @@ def due(
     *,
     refractory_s: float,
     offset_s: float = 0.0,
+    want: float = 1.0,
 ) -> tuple[bool, float]:
-    """`IV:691-707`: the per-faculty refractory and its first-fire phase.
+    """`IV:691-707`: the per-faculty pressure and its first-fire phase.
 
-    `state["last_<name>_at"]` is the refractory stamp and is persisted across
-    restarts (`IV:2570-2573`). On the *first* sight of a faculty the stamp is
-    seeded to `now - refractory + offset`, so the first fire lands one offset
-    from here and every fire after it stays that far off its neighbours --
-    "equal cadences don't align and stampede the 35B after a restart"
+    `state["last_<name>_at"]` is the stamp and is persisted across restarts
+    (`IV:2570-2573`). On the *first* sight of a faculty the stamp is seeded
+    to `now - refractory + offset`, so the first fire lands one offset from
+    here and every fire after it stays that far off its neighbours -- "equal
+    cadences don't align and stampede the 35B after a restart"
     (`IV:695-697`).
 
-    Returns `(due, seconds_until_due)`.
+    BRIEF 484 (9): due while `want` is at or over the pressure (`FACULTY_W`,
+    half-life `refractory_s`); a zero `refractory_s` is always due. Returns
+    `(due, seconds_until_due)`.
     """
+    half = float(refractory_s)
+    if half <= 0.0:
+        return True, 0.0
     key = run_key(name)
     last = state.get(key)
     if last is None:
-        last = now - float(refractory_s) + float(offset_s)
-    remaining = float(refractory_s) - (now - as_float(last, now))
-    return remaining <= 0.0, max(0.0, remaining)
+        last = now - half + float(offset_s)
+    last = as_float(last, now)
+    held = pressure(last, now=now, weight=FACULTY_W, half_life=half)
+    if held <= float(want):
+        return True, 0.0
+    clears = pressure_clears_at(last, weight=FACULTY_W, half_life=half, want=float(want))
+    return False, max(0.0, clears - now)
 
 
 def load_reflective(store: StoreLike) -> dict[str, Any]:
@@ -1860,6 +1885,7 @@ __all__ = [
     "delivered_at_of",
     "delivery_of",
     "drop_curiosity",
+    "FACULTY_W",
     "due",
     "error_key",
     "grounded",

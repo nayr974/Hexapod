@@ -177,6 +177,28 @@ def pressure(at: float | None, *, now: float, weight: float, half_life: float,
     return float(weight) * half_life_scale(half_life, now - at)
 
 
+def pressure_clears_at(at: float, *, weight: float, half_life: float, want: float,
+                       answered_at: float | None = None,
+                       answered_half_life: float | None = None) -> float:
+    """BRIEF 484: the instant `pressure(at, ...)` first falls to `want` or under.
+
+    Closed form of `pressure`'s two pieces: the ignored decay to the answer
+    (if any), then the answered one. `at` when `want >= weight` (it clears at
+    once); `inf` when it never can (a non-positive want or half-life).
+    """
+    at = float(at)
+    if want >= weight:
+        return at
+    if want <= 0.0 or half_life <= 0.0:
+        return math.inf
+    ignored = at + half_life * math.log2(weight / want)
+    if answered_at is None or answered_half_life is None or answered_half_life <= 0.0 \
+            or float(answered_at) < at or float(answered_at) >= ignored:
+        return ignored
+    left = float(weight) * half_life_scale(half_life, float(answered_at) - at)
+    return float(answered_at) + answered_half_life * math.log2(left / want)
+
+
 def stamps_pressure(stamps: Any, *, now: float, weight: float, half_life: float,
                     answered_half_life: float | None = None) -> float:
     """BRIEF 484: the sum of `pressure` over `[{at, answered_at?}, ...]`.

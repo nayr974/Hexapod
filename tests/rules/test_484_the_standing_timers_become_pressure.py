@@ -619,3 +619,39 @@ def test_12_NONE_OF_THE_FOUR_IS_A_WINDOW_THAT_REFUSES_SAVE_THE_KEPT_REGREET():
     from brain.social import rows as social_rows
 
     assert social_rows.ARRIVAL_REGREET_S == 300.0
+
+
+# ------------- (9) the faculty refractories (say, preoccupation, reverie, loom,
+# ------------- belief, replay, relief) -> each faculty's pressure
+
+
+def test_9_INSIDE_THE_OLD_REFRACTORY_A_STRONG_WANT_IS_DUE_AND_A_PLAIN_ONE_IS_HELD():
+    from mind import loom, residents
+
+    at = AFTERNOON
+    state = {residents.run_key("loom"): at - 100.0}       # loom ran 100 s ago (900 s)
+    kw = {"refractory_s": loom.REFRACTORY_S, "offset_s": 0.0}
+    plain, left = residents.due(state, "loom", at, **kw)
+    assert plain is False and 0.0 < left <= loom.REFRACTORY_S - 100.0 + 1e-6
+    assert residents.due(state, "loom", at, want=2.5, **kw) == (True, 0.0)
+    #: A want between waits less than a plain one: the pressure decays to it.
+    _held, sooner = residents.due(state, "loom", at, want=1.5, **kw)
+    assert 0.0 < sooner < left
+    #: At the old refractory a plain want is due, as before (phases hold).
+    assert residents.due(state, "loom", at - 100.0 + loom.REFRACTORY_S, **kw)[0] is True
+
+
+def test_9_THE_ASKED_FACULTIES_CARRY_THEIR_WANTS():
+    from brain.mind_loop import activities, say
+
+    from mind import residents
+
+    assert say.ARRIVAL_WANT > residents.FACULTY_W      # an arrival clears it at once
+    assert activities.relief_want(activities.Readings(restless=0.0)) == 1.0
+    assert activities.relief_want(activities.Readings(restless=1.0)) == 1.5
+
+
+def test_9_NO_FACULTY_IS_REFUSED_BY_A_WINDOW():
+    text = _source("mind/src/mind/residents.py")
+    assert "remaining = float(refractory_s) - (now" not in text
+    assert "pressure(last, now=now, weight=FACULTY_W" in text
