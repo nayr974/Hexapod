@@ -237,8 +237,10 @@ def test_A_LINE_THAT_SPEAKS_NOTHING_HOLDS_NO_LOOK(store, rig, monkeypatch):
     assert relay.set_policy(Explore(), now=clock()) is True
 
 
-def test_THE_CLAIM_ENDS_ON_ITS_OWN_BOUND_WHEN_NO_SPEECH_END_ARRIVES(
-        store, rig, spoken):
+def test_THE_CLAIM_FADES_WHEN_NO_SPEECH_END_ARRIVES(store, rig, spoken):
+    """BRIEF 493: no flat bound -- the speaking row's ceiling is the claim's
+    half-life, and the room's explore (want 0.25) takes the head once two
+    half-lives have faded it, not at one."""
     from brain.speaking_state import CEILING_S
 
     relay, answerer, clock = rig
@@ -246,6 +248,8 @@ def test_THE_CLAIM_ENDS_ON_ITS_OWN_BOUND_WHEN_NO_SPEECH_END_ARRIVES(
     at = _wall_now()
     _perform(store, answerer, _decision(store, at=at), at=at)
     clock.t += CEILING_S + 1.0
+    assert relay.set_policy(Explore(), now=clock()) is False
+    clock.t += CEILING_S
     assert relay.set_policy(Explore(), now=clock()) is True
     assert relay.counters.claim_expired == 1
 

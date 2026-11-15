@@ -24,19 +24,25 @@ key is settable here.
 credential-shaped -- `_TOKEN`, `_KEY`, `_SECRET`, `_PASSWORD`, `_URL`, matched
 case-insensitively -- is settable only with an explicit `--secret`. The flag
 exists so a credential cannot be written by a slip in a one-word command, not to
-make writing it impossible. Under `--secret` the value pattern widens (a token
-is not knob-shaped) and the tool stops echoing the value ALTOGETHER, printing
+make writing it impossible. Under `--secret` the tool stops echoing the value
+ALTOGETHER (since brief 493 the value pattern is one for both), printing
 `sha256:<first 12 hex>` instead -- so a rotation can be verified as matching
 without the secret ever entering a transcript, a log or a scrollback.
 
 The rest of the contract is what the permission rule is actually trusting, and
 every clause of it is armed in `tests/test_brain_env_set.py`:
 
-  * **A NARROW VALUE.** Without `--secret`: letters, digits, dot, underscore,
-    colon, plus, minus, slash; 1..64 characters. With `--secret`: any printable
-    non-whitespace, 1..512. Both anchored `\\A`/`\\Z`, which is the load-bearing
-    part -- a value carrying a newline would write a SECOND assignment into the
-    store through the one tool that promises a single line moves.
+  * **ANY VALUE THE FILE CAN HOLD, NEVER A NEWLINE (brief 493).** Any
+    characters but a line break or another control character (a tab is held),
+    up to 4096, with `--secret` or without. A value is written bare when it is
+    plain (`PLAIN_RE`: letters, digits and `._:+/,-`), else in single quotes,
+    else -- it holds a `'` -- in double quotes; a value holding a `'` AND one
+    of `"`, `\\`, `$` or a backtick is refused, because no quoting reads the
+    same through both of the file's readers (`systemd`'s `EnvironmentFile=`
+    and `brain.app.load_env_file`, which strips one pair of outer quotes and
+    unescapes nothing). Anchored `\\A`/`\\Z`, which is the load-bearing part --
+    a value carrying a newline would write a SECOND assignment into the store
+    through the one tool that promises a single line moves.
   * **AMBIGUITY IS A REFUSAL, NEVER A GUESS.** If the key already appears more
     than once, `systemd`'s `EnvironmentFile=` parser decides which wins by
     position, and that precedence is what bit this box on the first clause
@@ -121,21 +127,55 @@ KEY_RE = re.compile(r"\A[A-Za-z_][A-Za-z0-9_]{0,63}\Z")
 #: knob setting and a legal password.
 CREDENTIAL_SEGMENTS = frozenset({"TOKEN", "KEY", "SECRET", "PASSWORD", "URL"})
 
-#: THE KNOB VALUE PATTERN. Letters, digits, dot, underscore, colon, plus, minus,
-#: slash; 1 to 64 characters. `/` since brief 428: a path is a knob value and
-#: not a secret (`BRAIN_VOICE_CLIP_DIR=/home/ryan/voice-clips`), and `/` cannot
-#: quote, expand, separate or comment anything. Anchored `\A`/`\Z` so a
-#: newline cannot ride in behind a
-#: `$`, which matches BEFORE a trailing `\n`. `#` and whitespace are excluded at
-#: the other end for the same reason: they are how a value turns the rest of its
-#: own line into something else.
-VALUE_RE = re.compile(r"\A[A-Za-z0-9._:+/-]{1,64}\Z")
+#: **THE VALUE PATTERN, ONE FOR BOTH (brief 493).** Before 493 a knob value
+#: was `[A-Za-z0-9._:+/-]{1,64}` and so a comma was refused --
+#: `BRAIN_NIGHTLY_ONCE_ONLY=interests,goals,correspond` needed a hand edit --
+#: and a secret was any printable non-whitespace, written bare even when it
+#: held a quote `systemd` would have parsed. Now the bound is the file's own:
+#: anything but a line break or a control character (a tab is held, quoted),
+#: up to 4096. Anchored `\A`/`\Z` so a newline cannot ride in behind a `$`,
+#: which matches BEFORE a trailing `\n`. How the value is written is
+#: `quoted`'s, below.
+VALUE_RE = re.compile(r"\A[^\x00-\x08\x0a-\x1f\x7f]{0,4096}\Z")
+#: The same pattern under `--secret`: the flag gates a credential-shaped NAME
+#: and hides the value; it no longer widens anything.
+SECRET_VALUE_RE = VALUE_RE
 
-#: THE SECRET VALUE PATTERN. Any printable non-whitespace, up to 512 -- a token
-#: is not knob-shaped, and refusing one would force the hand edit this tool
-#: exists to retire. Still anchored, and still no whitespace and no newline,
-#: which are the only characters that could break the one-line promise.
-SECRET_VALUE_RE = re.compile(r"\A[\x21-\x7e]{1,512}\Z")
+#: A value written BARE: what no reader of the file can take for a quote, an
+#: escape, a comment or a separator. Everything else is quoted (`quoted`).
+PLAIN_RE = re.compile(r"\A[A-Za-z0-9._:+/,-]*\Z")
+
+#: What `systemd` unescapes inside double quotes; `load_env_file` unescapes
+#: nothing, so a double-quoted value must hold none of these.
+_DQ_SPECIAL = frozenset('"\\$`')
+
+
+def quoted(value: str) -> str | None:
+    """BRIEF 493: `value` as the file must hold it, or None when it cannot.
+
+    Bare when plain; else single-quoted (both readers take a single-quoted
+    value literally); else, holding a `'`, double-quoted when it holds none
+    of `systemd`'s double-quote escapes. None for a value holding a `'` and
+    one of those: `systemd` and `brain.app.load_env_file` would read it
+    differently, whatever the quoting.
+    """
+    if PLAIN_RE.match(value):
+        return value
+    if "'" not in value:
+        return f"'{value}'"
+    if not (_DQ_SPECIAL & set(value)):
+        return f'"{value}"'
+    return None
+
+
+def unquoted(raw: str) -> str:
+    """The value an assignment's right-hand side reads as -- the inverse of
+    `quoted`, and `brain.app.load_env_file`'s reading: blanks stripped, one
+    pair of matching outer quotes removed."""
+    raw = raw.strip()
+    if len(raw) >= 2 and raw[0] == raw[-1] and raw[0] in "\"'":
+        return raw[1:-1]
+    return raw
 
 
 #: How `systemd`'s `EnvironmentFile=` sees an assignment, and the same anchor
@@ -169,7 +209,7 @@ def _reads_requested(text: str, key: str, value: str) -> bool:
     hits = [line for line in text.splitlines() if _assign_re(key).search(line)]
     if not hits:
         return False
-    return hits[-1].split("=", 1)[1] == value
+    return unquoted(hits[-1].split("=", 1)[1]) == value
 
 
 def digest(value: str) -> str:
@@ -307,8 +347,8 @@ def main(argv: list[str] | None = None) -> int:
                          "ones, after a timestamped backup; prints line numbers "
                          "and the key name only")
     ap.add_argument("--secret", action="store_true",
-                    help="required for a credential-shaped name; widens the value "
-                         "pattern and prints a digest instead of the value")
+                    help="required for a credential-shaped name; prints a digest "
+                         "instead of the value")
     ap.add_argument("--path", default=DEFAULT_PATH,
                     help=f"the env file (default: {DEFAULT_PATH})")
     ap.add_argument("--dry-run", action="store_true",
@@ -352,6 +392,14 @@ def main(argv: list[str] | None = None) -> int:
         return refuse(
             f"the value for {key} does not match {pattern.pattern} "
             f"(length {len(value)}); the value itself is not echoed here")
+    #: BRIEF 493: written as the file needs it, or refused when no quoting
+    #: reads the same through both of the file's readers.
+    written = quoted(value)
+    if written is None:
+        return refuse(
+            f"the value for {key} holds a single quote and one of \" \\ $ ` -- "
+            "systemd's EnvironmentFile= and brain.app.load_env_file would read "
+            "it differently; the value itself is not echoed here")
 
     #: A symlink is SEEN rather than followed: following one would write through
     #: to a file the caller never named, `os.replace` would REPLACE THE LINK
@@ -383,7 +431,7 @@ def main(argv: list[str] | None = None) -> int:
     #: ONE new text, built in memory, and `--dry-run` is the one branch that
     #: does not write it -- never a second code path that can drift from the
     #: real one (`deploy/speech-arm.sh`'s `run ()`, task 19 Part A.4).
-    assignment = f"{key}={value}"
+    assignment = f"{key}={written}"
     if hits:
         replaced, appended = 1, 0
         out: list[str] = []

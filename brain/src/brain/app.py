@@ -1992,6 +1992,8 @@ class Brain:
         #: the knob changed nothing at all.
         self.social_moment: Any = None
         self.social_answerer: Any = None
+        #: BRIEF 493 (3): the loop his answer's release is scheduled on.
+        self._answered_loop: Any = None
         self.social_gate: Any = None
         self.social_moment_task: Any = None
         #: TASK 355: the take-up hook for the bid's want (`_bind_last_bid_take_up`).
@@ -3303,6 +3305,11 @@ class Brain:
                     circadian=lambda: self.gates.config.rest_circadian))
             log.info("social moment: built (answerer=%s, gate=yes)",
                      self.social_answerer is not None)
+            if self.social_answerer is not None:
+                #: BRIEF 493 (3): his answer releases the addressing claim.
+                self._answered_loop = asyncio.get_running_loop()
+                self.store.register_view_hook(
+                    "addressing-answered", self._addressing_answered, tables=("turns",))
         log.info(
             "body identity on hello: brain_id=%s instance_id=%s (%s)",
             self.identity.brain_id, self.identity.instance_id, self.identity.source,
@@ -3588,6 +3595,33 @@ class Brain:
         if self.gates is None:
             return None
         return self.gates.note_speech_started(reason, run_id)
+
+    def _addressing_answered(self, table: str, key: Any = None) -> bool:
+        """BRIEF 493 (3): A TURN OF HIS LANDED, SO HE ANSWERED: the addressing
+        claim on the head is released (`Answerer.note_answered`), on the loop.
+
+        A `turns` view hook, so it runs in the writer's thread: nothing is read
+        unless a claim is held (`GazeRelay.claim`), and then one newest-row
+        read -- a `user` row from `voice` or `web` on the live session is his.
+        Returns whether a release was scheduled. Never raises.
+        """
+        answerer = getattr(self, "social_answerer", None)
+        relay = getattr(self, "gaze_relay", None)
+        loop = getattr(self, "_answered_loop", None)
+        if answerer is None or loop is None or getattr(relay, "claim", None) is None:
+            return False
+        try:
+            rows = self.store.query("turns", order="id desc", limit=1)
+            row = rows[0] if rows else None
+            if (not row or row.get("role") != "user"
+                    or row.get("source") not in ("voice", "web")
+                    or str(row.get("session_id") or "") != self.config.session_id):
+                return False
+            loop.call_soon_threadsafe(answerer.note_answered)
+            return True
+        except Exception:  # noqa: BLE001 - a release never costs a turn
+            log.warning("social: his answer did not release the claim", exc_info=True)
+            return False
 
     def _addressing_speech_ended(self, reason: str,
                                  run_id: str | None = None) -> str | None:

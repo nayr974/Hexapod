@@ -258,12 +258,11 @@ def test_a_CREDENTIAL_SHAPED_name_IS_accepted_with_secret(tmp_path):
 # ================================================== the value patterns
 
 def test_a_400_CHARACTER_token_is_accepted_under_secret_and_refused_without(tmp_path):
-    """A token is not knob-shaped, and the widened pattern is what admits it.
+    """A 400-character token is written under `--secret` and refused without
+    it -- by its credential-shaped NAME, not its length.
 
-    MUTATION IT REDS ON: use `VALUE_RE` on both paths (delete the
-    `SECRET_VALUE_RE if secret else VALUE_RE` choice) and the 400-char write is
-    refused -- forcing exactly the hand edit this tool replaced. Widening the
-    KNOB pattern to 512 instead reds the second half of this arm.
+    BRIEF 493: the knob pattern is no longer narrow (any value the file can
+    hold, to 4096), so the second half now pins that a long knob is written.
     """
     long_token = "A1b2-c3_d4." * 36 + "tail"   # 400 chars, printable, no space
     assert len(long_token) == 400
@@ -278,9 +277,9 @@ def test_a_400_CHARACTER_token_is_accepted_under_secret_and_refused_without(tmp_
     assert ok.returncode == 0, ok.stderr
     assert path.read_text(encoding="utf-8") == before.decode() + f"SERVICE_TOKEN={long_token}\n"
 
-    #: AND THE KNOB PATTERN IS STILL NARROW: 65 characters without the flag.
-    narrow = _run("BRAIN_MIND_GOALS", "x" * 65, "--path", str(path))
-    assert narrow.returncode == 3, narrow.stdout
+    #: BRIEF 493: AND A LONG KNOB IS WRITTEN WITHOUT THE FLAG.
+    wide = _run("BRAIN_MIND_GOALS", "x" * 65, "--path", str(path))
+    assert wide.returncode == 0, wide.stdout
 
 
 def test_a_PATH_is_a_knob_value_and_needs_no_secret(tmp_path):
@@ -302,10 +301,11 @@ def test_a_PATH_is_a_knob_value_and_needs_no_secret(tmp_path):
     assert "reads requested value=yes" in out.stdout
 
 
-@pytest.mark.parametrize("value, what", [
+#: BRIEF 493: VALUES THE FILE CAN HOLD, ONCE REFUSED, NOW WRITTEN -- each
+#: quoted as the file needs it and read back the same by the repo's reader
+#: of the file (`brain.app.load_env_file`).
+HOLDABLE = [
     ("/home/ryan/voice clips", "a path with a space"),
-    ("/home/ryan/voice-clips\n", "a path with a TRAILING newline"),
-    ("/a\nBRAIN_X=1", "a path carrying a second assignment"),
     ("'/home/ryan/x'", "a single-quoted path"),
     ('"/home/ryan/x"', "a double-quoted path"),
     ("/home/$USER/x", "a dollar"),
@@ -322,46 +322,50 @@ def test_a_PATH_is_a_knob_value_and_needs_no_secret(tmp_path):
     ("/x\\y", "a backslash"),
     ("/x#y", "a hash"),
     ("/" + "x" * 64, "65 characters"),
-])
-def test_a_PATH_with_space_quote_newline_or_shell_metacharacter_is_refused(
-        tmp_path, value, what):
-    """`/` is the ONLY character the amendment adds; every other refusal stands.
+    ("two words", "a space"),
+    ("1 # really 0", "a comment"),
+    ("has\ttab", "a tab"),
+    ("", "empty"),
+    ("semi;colon", "a shell separator"),
+    ('quote"d', "a quote"),
+    ("a,b,c", "a comma"),
+]
 
-    MUTATION IT REDS ON: widening `VALUE_RE` to `SECRET_VALUE_RE`'s printable
-    class (the shortcut a path could have taken) reds every quote and
-    metacharacter case; `^`/`$` anchors red the trailing newline.
-    """
+
+@pytest.mark.parametrize("value, what", HOLDABLE)
+def test_a_VALUE_THE_FILE_CAN_HOLD_is_written_quoted_and_reads_back_the_same(
+        tmp_path, value, what):
+    """BRIEF 493: these were refusals; each now lands, and the file reads it
+    back as given. MUTATION IT REDS ON: write the value bare (drop `quoted`)
+    and every space, quote and hash case reads back as something else."""
+    import importlib
+
+    sys.path.insert(0, str(REPO / "brain" / "src"))
+    load_env_file = importlib.import_module("brain.app").load_env_file
     path = _env_file(tmp_path)
-    before = path.read_bytes()
     out = _run("BRAIN_VOICE_CLIP_DIR", value, "--path", str(path))
-    assert out.returncode == 3, (what, out.returncode, out.stdout, out.stderr)
-    assert path.read_bytes() == before, what
-    assert "does not match" in out.stderr, what
+    assert out.returncode == 0, (what, out.returncode, out.stderr)
+    assert "reads requested value=yes" in out.stdout, what
+    assert load_env_file(path)["BRAIN_VOICE_CLIP_DIR"] == value, what
 
 
 @pytest.mark.parametrize("value, what", [
-    ("two words", "a space"),
+    ("/home/ryan/voice-clips\n", "a path with a TRAILING newline"),
+    ("/a\nBRAIN_X=1", "a path carrying a second assignment"),
     ("one\ntwo", "a newline"),
     ("0\n", "a TRAILING newline"),
-    ("1 # really 0", "a comment"),
-    ("0#x", "a bare hash"),
-    ("has\ttab", "a tab"),
-    ("", "empty"),
-    ("x" * 65, "65 characters"),
-    ("semi;colon", "a shell separator"),
-    ("quote\"d", "a quote"),
+    ("a\rb", "a carriage return"),
+    ("x" * 4097, "4097 characters"),
 ])
 def test_a_KNOB_value_outside_the_pattern_is_refused_and_the_file_is_byte_identical(
         tmp_path, value, what):
-    """Nine shapes, and the newline one is the load-bearing refusal.
+    """The newline is the load-bearing refusal (brief 493 kept it alone with
+    the other control characters and the file's length).
 
     MUTATION IT REDS ON: change `VALUE_RE`'s anchors from `\\A`/`\\Z` to `^`/`$`
     and `"0\\n"` passes -- `$` matches at the end of the string OR just before a
     trailing newline, so a value ending in one slips through and writes a blank
     line into the store through the tool that promises a single line moves.
-    `"one\\ntwo"` is NOT that case and the sweep proved it: an interior newline is
-    refused by `$` as well, so the trailing one is the whole arm. Widening the
-    character class (adding `\\s` or `#`) reds the other eight.
     """
     path = _env_file(tmp_path)
     before = path.read_bytes()
@@ -371,23 +375,29 @@ def test_a_KNOB_value_outside_the_pattern_is_refused_and_the_file_is_byte_identi
     assert "does not match" in out.stderr, what
 
 
-@pytest.mark.parametrize("value, what", [
-    ("two words", "a space"),
-    ("one\ntwo", "a newline"),
-    ("has\ttab", "a tab"),
-    ("tok\n", "a TRAILING newline"),
-    ("", "empty"),
-    ("x" * 513, "513 characters"),
-])
-def test_a_SECRET_value_with_whitespace_or_over_512_is_still_refused(
-        tmp_path, value, what):
-    """`--secret` widens the class; it does not retire the one-line promise.
+def test_a_value_NO_QUOTING_READS_THE_SAME_is_refused(tmp_path):
+    """BRIEF 493: a `'` with one of `"`, `\\`, `$`, a backtick reads one way
+    through systemd's double quotes and another through `load_env_file`."""
+    path = _env_file(tmp_path)
+    before = path.read_bytes()
+    out = _run("BRAIN_MIND_GOALS", "it's $x", "--path", str(path))
+    assert out.returncode == 3, (out.returncode, out.stderr)
+    assert path.read_bytes() == before
+    assert "read it differently" in out.stderr
 
-    MUTATION IT REDS ON: set `SECRET_VALUE_RE = re.compile(r"\\A.{1,512}\\Z",
-    re.S)` -- `.` with DOTALL takes the newline, and a token carrying one writes
-    a second assignment into the secret store. Changing the anchors to `^`/`$`
-    reds `"tok\\n"` on its own, because `$` matches before a trailing newline.
-    Dropping the `{1,512}` bound reds the last case.
+
+@pytest.mark.parametrize("value, what", [
+    ("one\ntwo", "a newline"),
+    ("tok\n", "a TRAILING newline"),
+    ("x" * 4097, "4097 characters"),
+])
+def test_a_SECRET_value_with_a_newline_or_over_4096_is_still_refused(
+        tmp_path, value, what):
+    """`--secret` does not retire the one-line promise.
+
+    MUTATION IT REDS ON: `re.compile(r"\\A.{0,4096}\\Z", re.S)` -- `.` with
+    DOTALL takes the newline, and a token carrying one writes a second
+    assignment into the secret store.
     """
     path = _env_file(tmp_path)
     before = path.read_bytes()

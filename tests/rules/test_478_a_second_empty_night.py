@@ -310,7 +310,8 @@ def test_THE_ONCE_RUNS_LEGS_can_be_set_by_brain_env_set_with_a_plus():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     value = "interests+goals+correspond"
-    assert module.VALUE_RE.match(value) and not module.VALUE_RE.match(value.replace("+", ","))
+    #: BRIEF 493: the tool takes the comma too now; `+` stays a separator.
+    assert module.VALUE_RE.match(value) and module.VALUE_RE.match(value.replace("+", ","))
     config = NightlyConfig.from_env({"BRAIN_NIGHTLY_ONCE_ONLY": value})
     assert config.once_only == ("interests", "goals", "correspond")
     assert NightlyConfig.from_env({"BRAIN_NIGHTLY_ONCE_ONLY": "interests, goals"}

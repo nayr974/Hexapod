@@ -175,6 +175,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import math
 import os
 import pathlib
 import re
@@ -593,21 +594,71 @@ CLAIM_REASONS = frozenset({CLAIM_ADDRESSING})
 CLAIM_YIELDS = frozenset({"orient"})
 
 
+#: **BRIEF 493 (3): THE CLAIM FADES; IT HAS NO TIMER** (decisions 83, 187).
+#: 473 spent the claim at a flat 180 s. It is now released by what ends it --
+#: the line's speech end (`Answerer.note_speech_end`), his answer
+#: (`Answerer.note_answered`, his turn), his leaving (a `person.leave` naming
+#: him since the claim, read through the driver's `room_hold`) -- and
+#: otherwise it is a PRESSURE against the next claimant:
+#: `CLAIM_WEIGHT x 0.5 ** (age / half_life)`, the 477 shape
+#: (`Gate._said_pressure`), with 473's 180 s as the half-life. A claimant
+#: whose want is at least the pressure takes the head and the claim ends
+#: (counted `claim_expired`); a weaker one is refused (`claim_refused`).
+CLAIM_WEIGHT = 1.0
+#: WORKING VALUES: what each claimant bids for the head, against the weight.
+#: A glance at a thing or another person's follow takes it after one
+#: half-life; the room's own policies (nothing in particular to look at) and a
+#: look-aside after two. `set_policy(..., want=)` lets a caller with a
+#: strength of its own bid it instead.
+CLAIMANT_WANTS = {"explore": 0.25, "away": 0.25, "glance": 0.5, "follow": 0.5}
+CLAIMANT_WANT_DEFAULT = 0.5
+ASIDE_WANT = 0.25
+
+
+def claimant_want(policy: Any) -> float:
+    """BRIEF 493 (3): what `policy` bids against a claim, by its kind."""
+    return CLAIMANT_WANTS.get(str(getattr(policy, "kind", "") or ""),
+                              CLAIMANT_WANT_DEFAULT)
+
+
 @dataclass
 class GazeClaim:
-    """The head claimed for one person, for one reason, until released."""
+    """The head claimed for one person, for one reason, until what ends it
+    ends it -- or a claimant out-bids what is left of it (brief 493)."""
 
     who: str
     reason: str
-    #: The relay-clock reading past which the claim is spent on its own: a
-    #: bound for a release that never arrives, so a lost speech edge cannot
-    #: hold the head for ever. Not a freshness window on anybody's bearing.
-    until: float
+    #: The relay-clock reading the claim was made at; its pressure ages from it.
+    at: float
+    #: The pressure's half-life, s (473's 180 s, the speaking row's ceiling).
+    half_life: float
     #: The `Orient` the claim put in force for a last-seen bearing, or None.
     orient: Any = None
+    weight: float = CLAIM_WEIGHT
+    #: When the room was last asked whether he left (throttled).
+    room_read_at: float | None = None
+
+    def pressure(self, at: float) -> float:
+        """`weight x 0.5 ** (age / half_life)`; the whole weight at its making."""
+        age = float(at) - self.at
+        if age <= 0.0:
+            return float(self.weight)
+        if self.half_life <= 0.0:
+            return 0.0
+        return float(self.weight) * 0.5 ** (age / self.half_life)
+
+    def fades_below(self, want: float) -> float:
+        """The instant the pressure falls to `want` (the claim's own instant
+        for a want at or above the weight; never, for a want of nothing)."""
+        if want >= self.weight or self.half_life <= 0.0:
+            return self.at
+        if want <= 0.0:
+            return math.inf
+        return self.at + self.half_life * math.log2(self.weight / want)
 
     def in_force(self, at: float) -> bool:
-        return at < self.until
+        """Held, with pressure left against the weakest claimant (an aside)."""
+        return self.pressure(at) > ASIDE_WANT
 
 
 @dataclass
@@ -1875,7 +1926,8 @@ class GazeRelay:
             self._log_once("drop:row", logging.ERROR,
                            "gaze relay: a drop-state row could not be written")
 
-    def set_policy(self, policy: Policy, *, now: float | None = None) -> bool:
+    def set_policy(self, policy: Policy, *, now: float | None = None,
+                   want: float | None = None) -> bool:
         """Put a gaze policy in force (L3's one lever on the head). Never raises.
 
         True when it changed. See `gaze_policy.py` for what each one pushes.
@@ -1897,7 +1949,7 @@ class GazeRelay:
         #: speaks up to somebody nothing but a voice onset or that person's
         #: own track takes the head; the refusal is "nothing changed", as the
         #: hold's is.
-        if self._claim_refuses(policy, at):
+        if self._claim_refuses(policy, at, want):
             self.counters.claim_refused += 1
             self.last_hold_refusal = \
                 f"{CLAIM_ADDRESSING} ({getattr(policy, 'kind', '?')})"
@@ -1947,43 +1999,69 @@ class GazeRelay:
 
     # ---- the addressing claim (brief 473) ----------------------------
 
-    def _claim_refuses(self, policy: Policy, at: float) -> bool:
-        """Does the claim in force refuse `policy`? Ends a spent claim first."""
+    def _claim_refuses(self, policy: Policy, at: float,
+                       want: float | None = None) -> bool:
+        """Does the claim in force refuse `policy`? BRIEF 493: ends a claim
+        whose person has left, and one the claimant out-bids."""
         claim = self.claim
         if claim is None:
             return False
-        if not claim.in_force(at):
-            self._end_claim(at, expired=True)
+        if self._claim_left(claim, at):
+            self._end_claim(at, expired=False)
             return False
         kind = str(getattr(policy, "kind", "") or "")
         if kind in CLAIM_YIELDS:
             return False
         if kind == "follow" and getattr(policy, "who", None) in (None, claim.who):
             return False
+        bid = claimant_want(policy) if want is None else float(want)
+        if claim.pressure(at) <= bid:
+            self._end_claim(at, expired=True)
+            return False
         return True
 
-    def claim_head(self, who: str, *, reason: str, ttl_s: float,
+    def _claim_left(self, claim: GazeClaim, at: float) -> bool:
+        """BRIEF 493 (3): has a `person.leave` naming him landed since the
+        claim? The driver's `room_hold` (brief 386's read), at most every
+        `ROOM_RECHECK_S`. Unknown is not a leave. Never raises."""
+        room = getattr(self.policy, "room_hold", None)
+        if room is None:
+            return False
+        if claim.room_read_at is not None and \
+                at - claim.room_read_at < gaze_policy.ROOM_RECHECK_S:
+            return False
+        claim.room_read_at = at
+        try:
+            return room(claim.who, claim.at, at) == gaze_policy.ROOM_LEFT
+        except Exception as exc:  # noqa: BLE001 - a read never stops the head
+            self.last_error = f"claim room: {type(exc).__name__}: {exc}"
+            return False
+
+    def claim_head(self, who: str, *, reason: str, half_life_s: float,
                    yaw_deg: float | None = None, pitch_deg: float = 0.0,
                    now: float | None = None) -> bool:
         """BRIEF 473: claim the head for `who`, for `reason`, until released.
 
-        `ttl_s` is the claim's bound on THIS relay's clock (a caller's clock
-        may be another one: the answerer's is monotonic, this one is wall).
+        BRIEF 493: released by what ends it (`release_claim`: the speech end,
+        his answer; his leaving, read here), else fading as a pressure with
+        `half_life_s` against the next claimant (`GazeClaim.pressure`), on
+        THIS relay's clock (a caller's clock may be another one: the
+        answerer's is monotonic, this one is wall).
 
         `Follow(who)` goes in force -- his live track when perception has one
         -- and with `yaw_deg` (where he was LAST SEEN, when no live track has
-        him) an `Orient` at that bearing over it, held to the claim's bound
-        and returning to `Follow(who)`, so his face, once it comes, is
-        followed. No aside starts while the claim stands. The claim is the
-        arbiter's own entry, so the conversation hold (which refuses the
-        sound reflex and spends a glance budget) is not asked: a look at the
-        person being spoken to is what the hold itself is for. Never raises;
-        False when nothing was claimed.
+        him) an `Orient` at that bearing over it, held for one half-life and
+        returning to `Follow(who)`, so his face, once it comes, is followed.
+        No aside starts while the claim's pressure is above an aside's want.
+        The claim is the arbiter's own entry, so the conversation hold (which
+        refuses the sound reflex and spends a glance budget) is not asked: a
+        look at the person being spoken to is what the hold itself is for.
+        Never raises; False when nothing was claimed.
         """
         at = self._clock() if now is None else float(now)
         if reason not in CLAIM_REASONS or not isinstance(who, str) or not who:
             return False
-        until = at + max(0.0, float(ttl_s))
+        half_life = max(0.0, float(half_life_s))
         try:
             from .gaze_policy import Follow, Orient
 
@@ -1995,11 +2073,11 @@ class GazeRelay:
             orient = None
             if yaw_deg is not None:
                 orient = Orient(yaw_deg=float(yaw_deg), pitch_deg=float(pitch_deg),
-                                ttl_s=max(0.0, float(until) - at), then=None)
+                                ttl_s=half_life, then=None)
                 driver.set(orient, at)
-            self.claim = GazeClaim(who=who, reason=reason, until=float(until),
-                                   orient=orient)
-            driver.claimed_until = float(until)
+            self.claim = GazeClaim(who=who, reason=reason, at=at,
+                                   half_life=half_life, orient=orient)
+            driver.claimed_until = self.claim.fades_below(ASIDE_WANT)
             self.counters.claims += 1
             return True
         except Exception as exc:  # noqa: BLE001 - a claim never stops the relay
@@ -2018,7 +2096,8 @@ class GazeRelay:
         return True
 
     def claimed(self, *, now: float | None = None) -> str | None:
-        """BRIEF 473: the reason of the claim in force, or None."""
+        """BRIEF 473: the reason of the claim in force, or None (BRIEF 493:
+        in force while its pressure is above an aside's want)."""
         at = self._clock() if now is None else float(now)
         claim = self.claim
         return claim.reason if claim is not None and claim.in_force(at) else None

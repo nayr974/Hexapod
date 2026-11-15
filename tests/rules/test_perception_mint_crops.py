@@ -940,6 +940,94 @@ def test_the_crop_costs_the_tick_no_more_than_the_copies_it_promises(tmp_path: P
     ratio. It is what absorbs a single contention spike inside one block: at 20
     hogs one block read 1.219 while its two siblings read 1.031 and 1.064.
     """
+    #: **BRIEF 493 (4): THE RIG SEEDS ITS OWN PROCESS.** The fault leg counts
+    #: the PROCESS's minor faults, so it read whatever allocator state the
+    #: tests before it left: glibc serves these 0.45 MB and 0.69 MB arrays from
+    #: the heap only once its dynamic mmap threshold has risen past them, and a
+    #: process whose threshold was fixed (any `mallopt`, a `MALLOC_*` variable)
+    #: gives every capture a fresh `mmap` -- 560 faults a capture, red after
+    #: such a predecessor and green alone (476's receipt). So the measurement
+    #: runs in a fresh interpreter with the allocator's env scrubbed
+    #: (`_crop_cost_child`) and reads the same whatever ran before it.
+    got = _crop_cost_child(tmp_path)
+    blocks, minted = got["blocks"], got["minted"]
+    # AND THE LOOP DID THE WORK. `capture` counts every refusal and raises
+    # nothing, so a regression that made it refuse (a bad box, a pid it will
+    # not take, `PERCEPTION_MINT_CROPS=0`) would leave this timing 185 early
+    # returns at a few microseconds each and PASS -- faster than ever, on a rig
+    # that captured nothing, and the RATIO would pass hardest of all because
+    # the baseline still does the copies. The old wall-clock rig had the same
+    # hole and closed it the same way.
+    assert got["captured"] == minted, (
+        f"only {got['captured']} of {minted} captures were queued, so the "
+        f"measurement above compared refusals against crops: {got['counters']}")
+    # The frame the baseline reduces is the frame `capture` reduced, by shape
+    # and not by hope: if `reduce_frame`'s geometry ever moves, this says so
+    # loudly instead of letting the ratio drift and mean something else.
+    assert got["job_shapes"] == got["baseline_shapes"], (
+        f"the baseline no longer does the same work as `capture`: "
+        f"{got['job_shapes']} against {got['baseline_shapes']}")
+    ratio = min(b["ratio"] for b in blocks)
+    faults = max(b["faults"] for b in blocks)
+    reading = (
+        f"crop cost: ratio {ratio:.3f} of the two copies it promises "
+        f"(ceiling {CROP_RATIO_CEILING}), {faults:.1f} minor faults per capture "
+        f"(ceiling {CROP_FAULTS_CEILING}); per block "
+        + ", ".join(f"{b['ratio']:.3f} ({b['cost']:.3f} ms against "
+                    f"{b['promised']:.3f} ms p95)" for b in blocks)
+        + f"; NOT ASSERTED ON, printed for a reader: the "
+          f"{got['reduce_path']} path, box at start {got['box_start']}, "
+          f"at end {got['box_end']}")
+    print(reading)
+    assert faults < CROP_FAULTS_CEILING, (
+        f"{faults:.1f} minor faults per capture: the rig is retaining the crops "
+        f"or its allocator serves each capture fresh pages, and is measuring "
+        f"the kernel zeroing pages, not the tick. {reading}")
+    assert ratio < CROP_RATIO_CEILING, (
+        f"the tick pays {ratio:.3f} times what `mint_crops` says a crop costs it "
+        f"-- two array copies -- against a ceiling of {CROP_RATIO_CEILING} whose "
+        f"headroom is the measured spread of this ratio from a quiet box to 28 "
+        f"concurrent bandwidth hogs. {reading}")
+    # And the deployed path is the cv2 one by construction, not by luck: this
+    # is the line that would have to change if `reduce_frame` ever stopped
+    # preferring it, and the baseline above mirrors that branch.
+    assert "cv2" in mc.reduce_frame.__doc__
+
+
+#: BRIEF 493 (4): what the child prints before its JSON, so a stray line on
+#: its stdout is never parsed as the reading.
+CROP_COST_MARK = "CROP-COST-JSON "
+#: The env the allocator reads at start, scrubbed from the child's: a
+#: `MALLOC_*` variable or a glibc tunable fixes the very threshold the fault
+#: leg depends on.
+ALLOCATOR_ENV_PREFIXES = ("MALLOC_", "GLIBC_TUNABLES")
+
+
+def _crop_cost_child(tmp_path: Path) -> dict[str, Any]:
+    """BRIEF 493 (4): `_crop_cost` in a FRESH interpreter, its allocator the
+    one a process starts with, whatever this one has been through. The child
+    imports this file by its directory and this process's `sys.path`, so it
+    measures this tree."""
+    import sys
+
+    env = {k: v for k, v in os.environ.items()
+           if not k.startswith(ALLOCATOR_ENV_PREFIXES)}
+    env["PYTHONPATH"] = os.pathsep.join(p for p in sys.path if p)
+    code = ("import json, pathlib, sys; sys.path.insert(0, sys.argv[1]); "
+            "import test_perception_mint_crops as t; "
+            "print(t.CROP_COST_MARK + json.dumps(t._crop_cost(pathlib.Path(sys.argv[2]))))")
+    done = subprocess.run([sys.executable, "-c", code, str(Path(__file__).resolve().parent),
+                           str(tmp_path)], env=env, capture_output=True, text=True,
+                          timeout=300, check=False)
+    lines = [line for line in done.stdout.splitlines() if line.startswith(CROP_COST_MARK)]
+    assert done.returncode == 0 and lines, (
+        f"the crop-cost child failed (exit {done.returncode}): {done.stderr[-2000:]}")
+    return json.loads(lines[-1][len(CROP_COST_MARK):])
+
+
+def _crop_cost(tmp_path: Path) -> dict[str, Any]:
+    """The measurement `test_the_crop_costs_the_tick_no_more_than_the_copies_it_promises`
+    asserts on, returned as plain data (it runs in `_crop_cost_child`)."""
     box = _box_conditions()
     crops = mc.MintCrops(tmp_path / "mints", queue_max=10**6)
     crops._ensure_thread = lambda: None       # type: ignore[method-assign]
@@ -969,49 +1057,16 @@ def test_the_crop_costs_the_tick_no_more_than_the_copies_it_promises(tmp_path: P
             blocks.append({"cost": cost[at95], "promised": promised[at95],
                            "ratio": cost[at95] / promised[at95],
                            "faults": (after.ru_minflt - before.ru_minflt) / n})
-    # AND THE LOOP DID THE WORK. `capture` counts every refusal and raises
-    # nothing, so a regression that made it refuse (a bad box, a pid it will
-    # not take, `PERCEPTION_MINT_CROPS=0`) would leave this timing 185 early
-    # returns at a few microseconds each and PASS -- faster than ever, on a rig
-    # that captured nothing, and the RATIO would pass hardest of all because
-    # the baseline still does the copies. The old wall-clock rig had the same
-    # hole and closed it the same way.
-    assert crops.counters.captured == minted, (
-        f"only {crops.counters.captured} of {minted} captures were queued, so the "
-        f"measurement above compared refusals against crops: {crops.counters}")
-    # The frame the baseline reduces is the frame `capture` reduced, by shape
-    # and not by hope: if `reduce_frame`'s geometry ever moves, this says so
-    # loudly instead of letting the ratio drift and mean something else.
+    captured = crops.counters.captured
     crops.capture(f"{minted:06x}", frame, bbox)
     job = crops._queue.get_nowait()
     face, small = the_tick_work_the_module_promises(frame, bbox, crops.max_px)
-    assert (job.face.shape, job.frame.shape) == (face.shape, small.shape), (
-        f"the baseline no longer does the same work as `capture`: "
-        f"{job.face.shape}/{job.frame.shape} against {face.shape}/{small.shape}")
-    ratio = min(b["ratio"] for b in blocks)
-    faults = max(b["faults"] for b in blocks)
-    reading = (
-        f"crop cost: ratio {ratio:.3f} of the two copies it promises "
-        f"(ceiling {CROP_RATIO_CEILING}), {faults:.1f} minor faults per capture "
-        f"(ceiling {CROP_FAULTS_CEILING}); per block "
-        + ", ".join(f"{b['ratio']:.3f} ({b['cost']:.3f} ms against "
-                    f"{b['promised']:.3f} ms p95)" for b in blocks)
-        + f"; NOT ASSERTED ON, printed for a reader: the "
-          f"{_reduce_path()} path, box at start {box}, "
-          f"at end {_box_conditions()}")
-    print(reading)
-    assert faults < CROP_FAULTS_CEILING, (
-        f"{faults:.1f} minor faults per capture: the rig is retaining the crops "
-        f"and is measuring the kernel zeroing pages, not the tick. {reading}")
-    assert ratio < CROP_RATIO_CEILING, (
-        f"the tick pays {ratio:.3f} times what `mint_crops` says a crop costs it "
-        f"-- two array copies -- against a ceiling of {CROP_RATIO_CEILING} whose "
-        f"headroom is the measured spread of this ratio from a quiet box to 28 "
-        f"concurrent bandwidth hogs. {reading}")
-    # And the deployed path is the cv2 one by construction, not by luck: this
-    # is the line that would have to change if `reduce_frame` ever stopped
-    # preferring it, and the baseline above mirrors that branch.
-    assert "cv2" in mc.reduce_frame.__doc__
+    return {"blocks": blocks, "minted": minted, "captured": captured,
+            "counters": str(crops.counters),
+            "job_shapes": [list(job.face.shape), list(job.frame.shape)],
+            "baseline_shapes": [list(face.shape), list(small.shape)],
+            "reduce_path": _reduce_path(), "box_start": box,
+            "box_end": _box_conditions()}
 
 
 def test_the_writer_is_off_when_the_env_says_so() -> None:

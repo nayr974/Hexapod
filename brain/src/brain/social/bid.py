@@ -971,15 +971,17 @@ class Answerer:
             from ..body.gaze_relay import CLAIM_ADDRESSING
             from ..speaking_state import CEILING_S
 
-            #: The bound is the speaking row's own ceiling, the longest a
-            #: reply's audio can legitimately take: a lost speech edge must
-            #: not hold the head for ever. It is no window on his bearing.
+            #: BRIEF 493: the speaking row's own ceiling is the claim's
+            #: HALF-LIFE, not its end: released by the speech end, his answer
+            #: or his leaving, it otherwise fades against the next claimant,
+            #: so a lost speech edge cannot hold the head for ever. It is no
+            #: window on his bearing.
             #: On the RELAY's clock (`now` omitted): this answerer's is
             #: monotonic and the relay's is wall.
             if relay.face_live(who):
                 yaw = relay.policy.last_face_yaw
                 if not relay.claim_head(who, reason=CLAIM_ADDRESSING,
-                                        ttl_s=CEILING_S):
+                                        half_life_s=CEILING_S):
                     return none
                 self._address_run = ""
                 return {"look": rows.ADDRESS_LOOK_LIVE,
@@ -989,7 +991,7 @@ class Answerer:
             seen = person_last_bearing(self._store, who, now=self._wall())
             if seen is None:
                 return none
-            if not relay.claim_head(who, reason=CLAIM_ADDRESSING, ttl_s=CEILING_S,
+            if not relay.claim_head(who, reason=CLAIM_ADDRESSING, half_life_s=CEILING_S,
                                     yaw_deg=float(seen["yaw_deg"]),
                                     pitch_deg=float(seen.get("pitch_deg") or 0.0)):
                 return none
@@ -1015,6 +1017,12 @@ class Answerer:
         self._address_run = rid
         if rid in self._ended_runs:
             self.unaddress()
+
+    def note_answered(self) -> bool:
+        """BRIEF 493 (3): HE ANSWERED -- a turn of his landed -- so the line
+        he answered no longer holds the head. Bound in `app` to his `turns`
+        row (`_addressing_answered`). Never raises."""
+        return self.unaddress()
 
     def unaddress(self) -> bool:
         """BRIEF 473: release the addressing claim, if one is held. Never raises."""

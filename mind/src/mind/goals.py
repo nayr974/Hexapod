@@ -88,6 +88,10 @@ ITEMS_MEMBER = "goals"
 ARCHIVE_MEMBER = "archived"
 SENTENCE_FIELD = "title"
 PASS_EVENT = "goals.pass"
+#: BRIEF 493 (1): the `goals.pass` row's `at`/`ts` are the run's own clock
+#: (`run_clock`), and the day the pass was FOR -- the target day's noon, the
+#: anchor its rules read -- is this named field beside `date`.
+PASS_DAY_AT_FIELD = "day_at"
 DECAY_EVENT = "goals.decay"
 
 #: s12, Caps and staleness: "5 active (stalest paused beyond); active untouched
@@ -1645,6 +1649,15 @@ def run_clock() -> float:
     return time.time()
 
 
+def _pass_clock(day_at: float) -> dict[str, Any]:
+    """BRIEF 493 (1): a `goals.pass` row's stamps. `at` and `ts` say when the
+    pass RAN (`run_clock`); `PASS_DAY_AT_FIELD` says which day's noon it was
+    for. Before 493 the row's `ts` was the target day's noon, so a reader of
+    the row's own stamp put a 03:00 pass fifteen hours before it ran."""
+    ran = run_clock()
+    return {"at": ran, "ts": iso(ran), PASS_DAY_AT_FIELD: iso(day_at)}
+
+
 def retryable_why(why: object) -> bool:
     """BRIEF 471 (3): is this `call_json` failure the gateway's (retry once)?"""
     text = str(why or "").strip()
@@ -1727,7 +1740,7 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
             dict(getattr(digest, "gaps", None) or {}).items()))
         state["last_pass"] = {"at": iso(now), "date": day, "skipped": why, "gap": gap}
         save(store, state, now=now)
-        _row(store, PASS_EVENT, {"at": now, "ts": iso(now), "date": day,
+        _row(store, PASS_EVENT, {**_pass_clock(now), "date": day,
                                  "skipped": why, "gap": gap, **decayed})
         return {**out, "skipped": why, "gap": gap}
 
@@ -1884,7 +1897,7 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
                                     "workings": counts["workings_refused"],
                                     "his_turns": out["his_turns"], "resent": resent,
                                     REFUSED_GOALS_FIELD: refused})
-    _row(store, PASS_EVENT, {"at": now, "ts": iso(now), "date": day,
+    _row(store, PASS_EVENT, {**_pass_clock(now), "date": day,
                              "gap": gap, "retried": retried, "resent": resent,
                              **counts, **{f"decay_{k}": v for k, v in decayed.items()},
                              "active": len(active_goals(state)),
