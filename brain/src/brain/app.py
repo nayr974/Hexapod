@@ -4200,16 +4200,49 @@ class Brain:
         own_probe = repeat  # periodic warms remain one pass, using their supplied probe
         previous: tuple[str, int] | None = None
         fingerprint = ""
+        #: BRIEF 488: the sealed boundary of the prompt `_issue` last built, to
+        #: the last full block -- the prefix two identical passes REPEAT.
+        #: `None` with no alignment (nothing is sealed, so nothing is owed).
+        repeated: int | None = None
         limit = min(3, self.config.prefix_warm_max_passes) if repeat else 2
         # Single-pass rollback retains the pre-existing one shape-fallback retry.
 
-        def pass_state(cached: Any, error: Any = None) -> str:
+        def covers(cached: int, prompt: Any) -> bool:
+            """BRIEF 488: did this pass's hits reach the whole repeated prefix?
+
+            The target is the sealed boundary floored to the engine's block,
+            and never past the last full block the engine can hit
+            (`(prompt - 1) // block`, vLLM keeps one token to compute). On
+            2026-11-15 05:25:34Z `reachy-iv`'s pass 2 cached 24000 of 25617
+            with the same fingerprint and the same count as pass 1, and was
+            called "stable": the third block (24000..25600) was repeated and
+            not cached, and no third pass was sent.
+            """
+            if repeated is None:
+                return True
+            block = int(getattr(self.assembler, "block", 0) or 0)
+            target = repeated
+            if block > 0 and isinstance(prompt, int) and prompt > 0:
+                target = min(target, (prompt - 1) // block * block)
+            return cached >= target
+
+        def pass_state(cached: Any, error: Any = None, prompt: Any = None) -> str:
             if error is not None:
                 return "interrupted"
             if cached is None:
                 return "usage_unavailable"
-            if previous is not None and previous[0] == fingerprint and cached <= previous[1]:
-                return "stable" if cached == previous[1] else "regressed"
+            if previous is not None and previous[0] == fingerprint:
+                if cached < previous[1]:
+                    return "regressed"
+                if covers(cached, prompt) and (cached == previous[1] or repeated is not None):
+                    # BRIEF 488: a repeat whose hits reach the sealed boundary;
+                    # with a seal to measure against, also one that grew past
+                    # its partner to reach it (05:25:24Z's pass 3, 24000 of
+                    # 24017, read `incomplete_at_cap`).
+                    return "stable"
+                # BRIEF 488: short of the repeated prefix, even at the same
+                # count twice. Not stable: the next pass is sent, and at the
+                # cap it is `incomplete_at_cap`, never "stable".
             if not repeat:
                 return "single_pass"
             return "incomplete_at_cap" if result["pass_count"] >= limit else "growing"
@@ -4219,7 +4252,8 @@ class Brain:
             out = dict(base or {})
             out.update(shape)
             out.update(warm_pass=result["pass_count"], warm_pass_limit=limit,
-                       warm_pass_state=pass_state(row.cached_tokens, row.error))
+                       warm_pass_state=pass_state(row.cached_tokens, row.error,
+                                                  getattr(row, "prompt_tokens", None)))
             return out
 
         ledger_extra = _with_shape
@@ -4229,7 +4263,7 @@ class Brain:
             """Build at the chosen shape and stream it. One request."""
             import hashlib
             import json
-            nonlocal fingerprint
+            nonlocal fingerprint, repeated
             if self.voice_admission.busy():
                 raise AmbientHeld("speech onset before warm send", tier="a", priority=1,
                                   consumer="warm")
@@ -4248,6 +4282,11 @@ class Brain:
             fingerprint = hashlib.sha256(json.dumps(
                 [built.messages, specs, self.config.thinking], sort_keys=True,
                 default=str).encode()).hexdigest()
+            block = int(getattr(self.assembler, "block", 0) or 0)
+            repeated = (int(built.prefix_tokens) // block * block
+                        if block > 0 and getattr(self.assembler, "aligned", None) is not None
+                        and isinstance(getattr(built, "prefix_tokens", None), int)
+                        else None)
             shape[WARM_SEALED_TAIL] = sealed
             result[WARM_SEALED_TAIL] = sealed
             result["history_turns"] = built.history_turns
@@ -4315,10 +4354,11 @@ class Brain:
                     result["pass_state"] = "interrupted"
                     raise
                 cached = result.get("cached_tokens")
-                status = pass_state(cached)
+                status = pass_state(cached, None, result.get("prompt_tokens"))
                 result["passes"].append({"pass": result["pass_count"],
                     "cached_tokens": cached, "prompt_tokens": result.get("prompt_tokens"),
-                    "sealed_tail": sealed, "state": status})
+                    "sealed_tail": sealed, "state": status, "repeated_prefix": repeated})
+                result["repeated_prefix"] = repeated
                 result["pass_state"] = status
                 if status in {"stable", "regressed", "usage_unavailable"} or not repeat:
                     break
@@ -4442,7 +4482,8 @@ class Brain:
             log.info(
                 "context: prefix warm %d ms for session %s (prompt %s, cached %s, "
                 "%s completion token(s), %s tool spec(s) on the request, "
-                "history %s turn(s) / %s block(s), sealed tail %s)",
+                "history %s turn(s) / %s block(s), sealed tail %s; pass %s %s, "
+                "repeated prefix %s)",
                 result["ms"],
                 session,
                 result.get("prompt_tokens"),
@@ -4452,6 +4493,8 @@ class Brain:
                 result.get("history_turns"),
                 result.get("history_blocks"),
                 result.get(WARM_SEALED_TAIL),
+                result.get("pass_count"), result.get("pass_state"),
+                result.get("repeated_prefix"),
             )
         return result
 
