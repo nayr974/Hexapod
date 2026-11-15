@@ -1947,7 +1947,12 @@ synthesis kept the TTS model lock to its end; first byte after 3 cancels 8188/82
 take pooled read-only connections (8 idle), the RLock guards the writer alone; holds over 200 ms in 10 min
 6 -> 0 (16:32:31-16:42:42Z, console not opened in either read). Briefs 492 (a goal's step is carried out and
 its finding reaches him) and 493 (four small defects) written.
-Next: 492, then 493; his eyes on the head at rest, the camera thoughts, how forthcoming the robot now is, and
+493 LANDED (2026-11-15 17:50Z; 87d2debb on origin 17:46:47Z LIGHT, published 17:47:03Z W0 E0; 4 tests): `goals.pass`
+rows carry the run clock as `ts` and the day as `day_at`; `brain_env_set` takes commas (control chars refused);
+the addressing claim is released by speech end, his answer or `person.leave`, else fades 0.5^(age/180 s) (explore
+0.25 waits ~360 s); `mint_crops` fault count runs in a fresh interpreter (cause: glibc mmap threshold set by an
+earlier test). 492's DONE follows its first live lookup.
+Next: 492's DONE; his eyes on the head at rest, the camera thoughts, how forthcoming the robot now is, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2365,7 +2370,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 492 (a goal's step is carried out) -> 493 (four small defects) -> then briefs from it and his reports. THE PLANNING
+party once 347 is done. Order: 492 (a goal's step is carried out; DONE after its first live lookup) -> then briefs from it and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2388,7 +2393,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 492 (`docs/tasks/492-a-goal-step-is-carried-out.md`): NOW; then 493 (`docs/tasks/493-four-small-defects.md`). 476-491 LANDED (491: 9342adaa).
+2a. 492 (`docs/tasks/492-a-goal-step-is-carried-out.md`): NOW, its DONE waits on the first live lookup. 476-491 and 493 LANDED (493: 87d2debb).
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
