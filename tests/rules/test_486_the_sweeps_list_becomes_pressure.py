@@ -203,3 +203,39 @@ def test_S5_INSIDE_THE_OLD_WINDOWS_A_STRONG_CURIOSITY_IS_NOTED_A_PLAIN_ONE_HELD(
     assert p > w == 1.0
     strong = _bubble(store, at=now + 120.0, salience=10, impulse="where did the cat go")
     assert strong["curiosity"] == "curiosity.where-did-the-cat-go", strong
+
+
+# --------------------------------------------------------- seconds: REBOUND_S 14400
+
+
+def _soma_run(store, script, *, start: float, step: float = 600.0):
+    from mind.vitals import Reading
+
+    from mind import soma, vitals
+    out, now = [], start
+    for status in script:
+        readings = {name: Reading("ok") for name in vitals.VITALS}
+        readings["disk"] = Reading(status)
+        state = soma.tick(store, now, inputs=soma.SomaInputs(readings=readings, quiet=False),
+                          intent=soma.Intent(True, start))
+        out.append((now, state["vitals"]["disk"], list(state["beats"])))
+        now += step
+    return out
+
+
+def test_S6_A_SUSTAINED_DEGRADE_AFTER_A_RECOVERY_IS_FELT_BEFORE_THE_OLD_FOUR_HOURS(store):
+    from mind import soma
+    start = seeded_now(store) - 2 * HOUR
+    _soma_run(store, ["bad", "bad", "bad", "ok", "ok"], start=start)        # arc 1
+    after = start + 5 * 600.0
+    flap = _soma_run(store, ["bad", "bad", "bad"], start=after)
+    row = flap[-1][1]
+    recovery_ts = row["last_beat"]["ts"]
+    #: a fresh degrade just after the recovery is held, the pressure named
+    assert [b for _, _, bs in flap for b in bs] == []
+    assert soma.rebound_pressure(row, flap[-1][0]) > soma.degrade_want(row, flap[-1][0])
+    #: and held, it grows: it is felt once, inside the old 14400 s
+    late = _soma_run(store, ["bad"] * 30, start=after + 3 * 600.0)
+    beats = [(now, b) for now, _, bs in late for b in bs]
+    assert len(beats) == 1 and beats[0][1]["kind"] == "degraded", beats
+    assert beats[0][0] < recovery_ts + 14400.0, (beats[0][0] - recovery_ts)

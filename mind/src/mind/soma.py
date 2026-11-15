@@ -54,6 +54,7 @@ from .common import (
     as_float,
     as_int,
     epoch,
+    pressure,
     quiet_hours,
     read_room,
     read_state,
@@ -89,6 +90,21 @@ GOOD_TICKS = 2
 TICK_GAP_MAX_S = 1500.0
 #: Rule 82, `soma.py:65`: the refractory, measured from the recovery beat.
 REBOUND_S = 14400.0
+#: **BRIEF 486 (seconds): THE REFRACTORY IS PRESSURE** (decisions 83 and 187).
+#: A degrade inside `REBOUND_S` of a recovery beat was refused and owed, and
+#: the owed one paid at `last_beat.ts + REBOUND_S` whatever it was. Now the
+#: recovery beat leaves `REBOUND_W` halving every `REBOUND_HL_S` (the old four
+#: hours, a working value; `rebound_pressure`) against the degrade's want
+#: (`degrade_want`): `DEGRADE_WANT` for a fresh one, growing by one every
+#: `REBOUND_SUSTAIN_S` it has been held owed -- a flap is refused, a fault
+#: that stays is felt sooner the longer it stays (about 2 h after a
+#: recovery for one that began within the half hour, not 4). Still one beat
+#: (rule 82's one-shot owed) and still measured from the recovery beat, never
+#: from the suppression.
+REBOUND_W = 2.0
+REBOUND_HL_S = REBOUND_S
+DEGRADE_WANT = 1.0
+REBOUND_SUSTAIN_S = REBOUND_S
 #: Rule 83, `soma.py:66`: the consumer's freshness gate. One constant, not the
 #: source's two (the consumer hardcoded 1500 rather than importing it).
 SOMA_STALE_S = 1500.0
@@ -305,6 +321,23 @@ def transition_of(
     return None
 
 
+def rebound_pressure(row: Mapping[str, Any], now: float) -> float:
+    """BRIEF 486: what the last RECOVERY beat leaves on a degrade beat. PURE."""
+    last = row.get("last_beat") or {}
+    if str(last.get("kind") or "") != "recovered":
+        return 0.0
+    return pressure(as_float(last.get("ts"), 0.0), now=now, weight=REBOUND_W,
+                    half_life=REBOUND_HL_S)
+
+
+def degrade_want(row: Mapping[str, Any], now: float) -> float:
+    """BRIEF 486: a degrade's want: `DEGRADE_WANT`, plus one per
+    `REBOUND_SUSTAIN_S` it has been held owed. PURE."""
+    owed = row.get("owed_degrade_ts")
+    held = max(0.0, now - as_float(owed, now)) if owed is not None else 0.0
+    return DEGRADE_WANT + held / REBOUND_SUSTAIN_S
+
+
 def admit(
     row: dict[str, Any], transition: Transition, now: float, *, vital: str, reason: str
 ) -> dict[str, Any] | None:
@@ -318,12 +351,11 @@ def admit(
     """
     last = row.get("last_beat") or {}
     last_kind = str(last.get("kind") or "")
-    last_ts = as_float(last.get("ts"), 0.0)
 
     if transition.kind == "degraded":
         if last_kind == "degraded":
             return None
-        if last_kind == "recovered" and now - last_ts < REBOUND_S:
+        if last_kind == "recovered" and rebound_pressure(row, now) > degrade_want(row, now):
             if row.get("owed_degrade_ts") is None:
                 row["owed_degrade_ts"] = now
             return None
@@ -345,7 +377,8 @@ def admit(
 
 
 def owed_expired(row: Mapping[str, Any], status: str, now: float) -> bool:
-    """Rule 82: the owed re-arm fires from `last_beat.ts + REBOUND_S`.
+    """Rule 82: the owed re-arm fires from the recovery beat (BRIEF 486: when its
+    pressure falls under the owed degrade's want; was `last_beat.ts + REBOUND_S`).
 
     "NOT from suppression time (which would silence a fault up to 2xREBOUND)",
     and only while the vital is still confirmed degraded after a *recovered*
@@ -356,7 +389,8 @@ def owed_expired(row: Mapping[str, Any], status: str, now: float) -> bool:
     last = row.get("last_beat") or {}
     if str(last.get("kind")) != "recovered":
         return False
-    return now >= as_float(last.get("ts"), 0.0) + REBOUND_S
+    #: BRIEF 486: when the recovery's pressure falls under the owed want.
+    return rebound_pressure(row, now) <= degrade_want(row, now)
 
 
 def park(row: dict[str, Any], transition: Transition, now: float) -> None:

@@ -74,7 +74,7 @@ def test_constants():
     assert (vitals.MIND_SLOW_S, vitals.MIND_TIMEOUT_S) == (5.0, 6.0)
     assert (soma.BAD_TICKS, soma.GOOD_TICKS) == (3, 2)
     assert soma.TICK_GAP_MAX_S == 1500
-    assert soma.REBOUND_S == 14400
+    assert soma.REBOUND_S == 14400 == soma.REBOUND_HL_S   # BRIEF 486: a half-life
     assert soma.SOMA_STALE_S == 1500
     assert soma.STATE_VERSION == 3
 
@@ -377,14 +377,17 @@ def test_refractory_owes_a_degrade_and_pays_it_once(store):
 
     # Still degraded, and still ticking -- a gap would be anesthesia (rule 81)
     # and would clear the owed rather than pay it. Exactly one beat, at the
-    # first tick at or after `last_beat.ts + REBOUND_S`, and never again.
+    # first tick where the recovery's pressure is under the owed want (BRIEF
+    # 486; was `last_beat.ts + REBOUND_S`), and never again.
     recovery_ts = row["last_beat"]["ts"]
     late = run(store, ["bad"] * 30, start=after + 3 * TICK)
     beats = [(now, b) for now, _, bs in late for b in bs]
     assert len(beats) == 1
     assert beats[0][1]["kind"] == "degraded"
-    assert beats[0][0] >= recovery_ts + soma.REBOUND_S
-    assert beats[0][0] - TICK < recovery_ts + soma.REBOUND_S
+    paid = late[[now for now, _, _ in late].index(beats[0][0]) - 1][1]
+    assert soma.rebound_pressure(paid, beats[0][0] - TICK) > \
+        soma.degrade_want(paid, beats[0][0] - TICK)
+    assert beats[0][0] - recovery_ts < soma.REBOUND_S
     assert late[-1][1]["owed_degrade_ts"] is None
 
 
