@@ -170,3 +170,36 @@ def test_S4_INSIDE_THE_OLD_45_S_A_STRONG_FEEL_IS_FELT_AND_A_PLAIN_ONE_HELD(store
     plain = route.resolve(state, route.Bid(drive="play", salience=5.0, suggest="feel"), ctx)
     assert (plain["tier"], plain["why"]) == ("hold", "feel_pressure"), plain
     assert plain["gates"]["feel_pressure"] > plain["gates"]["feel_want"] == 1.0, plain
+
+
+# ------------------------------------ seconds: curiosity 90 s attempt, 1200 s create
+
+
+def _bubble(store, *, at: float, salience: int, impulse: str):
+    import brain.mind_loop.appraise as ap
+    from brain.mind_loop import route_effects
+    got = ap.validate({"salience": salience, "drive": "curiosity", "impulse": impulse,
+                       "suggest": "note", "addressed": False})
+    return route_effects.apply(store, got, {"tier": "note"},
+                               route_effects.LoopContext(now=at), curiosity_create=True)
+
+
+def test_S5_INSIDE_THE_OLD_WINDOWS_A_STRONG_CURIOSITY_IS_NOTED_A_PLAIN_ONE_HELD(store):
+    from brain.mind_loop import route_effects
+    from mind.common import write_state
+
+    from mind import route as route_engine
+    now = seeded_now(store)
+    write_state(store, route_engine.STATE, route_engine.cold_start(now - 2 * HOUR),
+                writer="test")
+    first = _bubble(store, at=now, salience=6, impulse="why does that lamp flicker")
+    assert first["curiosity"] == "curiosity.why-does-that-lamp-flicker", first
+    #: 60 s on: inside both old windows (90 s attempt, 1200 s create)
+    plain = _bubble(store, at=now + 60.0, salience=4, impulse="what is in the box")
+    skipped = plain["curiosity"]["skipped"]
+    assert skipped.startswith(route_effects.CURIOSITY_HELD_BY), plain
+    state = route_engine.load(store, now + 60.0)
+    p, w = route_effects.curiosity_pressure(state, now + 60.0), route_effects.curiosity_want(4)
+    assert p > w == 1.0
+    strong = _bubble(store, at=now + 120.0, salience=10, impulse="where did the cat go")
+    assert strong["curiosity"] == "curiosity.where-did-the-cat-go", strong

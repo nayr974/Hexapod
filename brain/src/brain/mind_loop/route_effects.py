@@ -62,6 +62,7 @@ from mind.common import (
     clamp,
     epoch,
     iso,
+    pressure,
     quiet_hours,
     read_state,
     truncate,
@@ -95,6 +96,20 @@ DIRECTED_NUANCE = "met a wordless bid"
 CURIOSITY_FLOOR = 4
 CURIOSITY_ATTEMPT_COOLDOWN_S = 90.0
 CURIOSITY_CREATE_REFRACT_S = 1200.0
+#: **BRIEF 486 (seconds): THE TWO WINDOWS ARE PRESSURE** (decisions 83 and
+#: 187). The 90 s attempt cooldown and the 1200 s create refractory refused a
+#: bubble whatever its salience. Now the last attempt leaves
+#: `CURIOSITY_ATTEMPT_W` halving every `CURIOSITY_ATTEMPT_COOLDOWN_S` and the
+#: last create `CURIOSITY_CREATE_W` halving every `CURIOSITY_CREATE_REFRACT_S`
+#: (the old windows as half-lives, working values; `curiosity_pressure`, the
+#: larger), against the bubble's want (`curiosity_want`: salience over the
+#: floor). A bubble at the floor waits about the old windows; one at twice
+#: the floor is noted at any time. The floor itself is a want threshold, kept.
+#: Rule 144's cold start still stamps the create, so a restart reads as a
+#: create just made (pressure, not a twenty-minute hold).
+CURIOSITY_ATTEMPT_W = 2.0
+CURIOSITY_CREATE_W = 2.0
+CURIOSITY_HELD_BY = "curiosity pressure"
 #: `curiosity.py:42-46`: an ephemeral spike goes to 0.95.
 CURIOSITY_SPIKE_TO = 0.95
 
@@ -541,16 +556,33 @@ def capture_told_silent(store: Any, now: float) -> bool:
     return True
 
 
+def _stamp(state: dict[str, Any], key: str) -> float | None:
+    value = as_float(state.get(key), float("-inf"))
+    return value if value != float("-inf") else None
+
+
+def curiosity_pressure(state: dict[str, Any], now: float) -> float:
+    """BRIEF 486: the larger of what the last attempt and the last create
+    leave on the next bubble. PURE."""
+    return max(pressure(_stamp(state, "last_curiosity_attempt_at"), now=now,
+                        weight=CURIOSITY_ATTEMPT_W, half_life=CURIOSITY_ATTEMPT_COOLDOWN_S),
+               pressure(_stamp(state, "last_curiosity_create_at"), now=now,
+                        weight=CURIOSITY_CREATE_W, half_life=CURIOSITY_CREATE_REFRACT_S))
+
+
+def curiosity_want(salience: int | float) -> float:
+    """BRIEF 486: a bubble's want: its salience over the floor. PURE."""
+    return float(salience) / float(CURIOSITY_FLOOR)
+
+
 def curiosity_allowed(state: dict[str, Any], salience: int, now: float) -> tuple[bool, str]:
-    """`IV:2916-2920`: the floor, the attempt cooldown and the create refractory."""
+    """`IV:2916-2920`: the floor, then (BRIEF 486) the attempt's and the
+    create's pressure against the bubble's want (was the two windows)."""
     if salience < CURIOSITY_FLOOR:
         return False, f"salience {salience} < floor {CURIOSITY_FLOOR}"
-    attempt = as_float(state.get("last_curiosity_attempt_at"), float("-inf"))
-    if now - attempt < CURIOSITY_ATTEMPT_COOLDOWN_S:
-        return False, "attempt cooldown"
-    created = as_float(state.get("last_curiosity_create_at"), float("-inf"))
-    if now - created < CURIOSITY_CREATE_REFRACT_S:
-        return False, "create refractory"
+    pressed, want = curiosity_pressure(state, now), curiosity_want(salience)
+    if pressed > want:
+        return False, f"{CURIOSITY_HELD_BY} {pressed:.2f} > want {want:.2f}"
     return True, ""
 
 
@@ -750,6 +782,11 @@ __all__ = [
     "capture_told_silent",
     "context_for",
     "curiosity_allowed",
+    "curiosity_pressure",
+    "curiosity_want",
+    "CURIOSITY_ATTEMPT_W",
+    "CURIOSITY_CREATE_W",
+    "CURIOSITY_HELD_BY",
     "directed_bid_met",
     "feel_intensity",
     "mark_moment",

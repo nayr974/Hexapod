@@ -450,7 +450,8 @@ def test_the_curiosity_bubble_is_off_by_default_and_gated_when_on(store):
     cold = route_effects.apply(
         store, got, {"tier": "note"}, route_effects.LoopContext(now=NOW), curiosity_create=True
     )
-    assert cold["curiosity"] == {"skipped": "create refractory"}
+    #: BRIEF 486: the windows are pressure; salience 6 is held by it.
+    assert cold["curiosity"]["skipped"].startswith(route_effects.CURIOSITY_HELD_BY), cold
 
     later = NOW + route_effects.CURIOSITY_CREATE_REFRACT_S + 1.0
     done = route_effects.apply(
@@ -460,12 +461,12 @@ def test_the_curiosity_bubble_is_off_by_default_and_gated_when_on(store):
     rows = residents.read_curiosities(store)
     assert rows[0]["question"] == "why does that flicker" and rows[0]["status"] == "open"
 
-    # The create refractory then holds the next one off for 1200 s.
+    # The create's pressure then holds the next plain one off (BRIEF 486).
     again = route_effects.apply(
         store, got, {"tier": "note"},
         route_effects.LoopContext(now=later + 100.0), curiosity_create=True,
     )
-    assert again["curiosity"] == {"skipped": "create refractory"}
+    assert again["curiosity"]["skipped"].startswith(route_effects.CURIOSITY_HELD_BY), again
 
 
 def test_below_the_curiosity_floor_nothing_is_attempted(store):
