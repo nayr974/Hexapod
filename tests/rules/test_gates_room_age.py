@@ -229,6 +229,7 @@ DECLARED_ROOM_READS = {
     ("brain/turn/gates.py", "read_room"),
     ("brain/mind_loop/residents.py", "present_now"),
     ("brain/social/scene.py", "SceneTask.compute"),
+    ("brain/social/scene.py", "SceneTask.read"),
 }
 
 

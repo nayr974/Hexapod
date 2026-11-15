@@ -769,6 +769,9 @@ def read_room(store: Any) -> dict[str, Any] | None:
         frozen row's roster is rendered into the scene as the people here now.
         The second live instance of this ruling's fault; owed in results 219,
         not fixed by step 4(b).
+      * `social/scene.py:SceneTask.read` -- the same read as `compute`'s,
+        taken on a worker thread for the tick (490 (3)); `compute` uses it and
+        reads live only when called without one. Same row, same ruling.
     And `mind.common.read_room` is a sixth, outside this package and NOT
     collapsible: `mind/pyproject.toml` declares `dependencies = []`, so `mind`
     can import neither `brain` nor `perception`.
