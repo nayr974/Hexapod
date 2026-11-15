@@ -2692,6 +2692,26 @@ STEP_ANSWER_FIELD = "step_answer_turn"
 EVENT_DAILY_STEP = "goals.step"
 DAILY_COUNT = "daily_steps"
 STEP_TODAY_CHARS = 120
+#: **BRIEF 484 (3): A STEP A DAY IS PRESSURE, NOT A DAY'S COUNT** (decisions
+#: 83 and 187). The last step on a goal (`STEP_AT_FIELD`) leaves `STEP_W` on
+#: the next, halving every `STEP_HL_S`, and every `STEP_ANSWERED_HL_S` from
+#: his `he said:` after it. A goal's want is `STEP_WANT`, and `STEP_ANSWER_WANT`
+#: while his answer waits unused (`unused_answer`), which clears it at any
+#: time. The first-step ask and the hands-step rewrite (480, 482) are priced
+#: the same way off their own stamps (`STEP_ASKED_AT_FIELD`,
+#: `STEP_REWRITE_AT_FIELD`). WORKING VALUES: an unanswered goal is stepped
+#: again about every 12 h, so a waking day still brings about one. The day
+#: fields stay, as facts (`step_today_clause`). A row from before 484 with a
+#: day field and no stamp reads as no pressure.
+STEP_W = 2.0
+STEP_HL_S = 12 * 3600.0
+STEP_ANSWERED_HL_S = 3 * 3600.0
+STEP_WANT = 1.0
+STEP_ANSWER_WANT = 3.0
+STEP_ASKED_AT_FIELD = "step_asked_at"
+STEP_REWRITE_AT_FIELD = "step_rewrite_at"
+#: The term's name where a hold is returned.
+STEP_BAR = "step_pressure"
 DAILY_STEP_SYSTEM = (
     "You are a small robot with a life of your own. You are working toward "
     "something, and you have a quiet moment to take ONE small step on it by "
@@ -2745,14 +2765,46 @@ def hands_step(goal: Mapping[str, Any]) -> str:
     return step if step and needs_hands(step) else ""
 
 
+def _heard_after(goal: Mapping[str, Any], at: float) -> float | None:
+    """His first `he said:` on `goal` at or after `at`, as an epoch, or None."""
+    heard = [epoch(e.get("at")) for e in _spoken_entries(goal)
+             if str(e.get("note") or "").startswith(HEARD_PREFIX)]
+    later = [h for h in heard if h is not None and h >= at]
+    return min(later) if later else None
+
+
+def stamp_pressure(goal: Mapping[str, Any], field: str, *, now: float) -> float:
+    """BRIEF 484 (3): what the stamp in `field` leaves on doing it again."""
+    at = epoch(goal.get(field))
+    if at is None:
+        return 0.0
+    return pressure(at, now=now, weight=STEP_W, half_life=STEP_HL_S,
+                    answered_at=_heard_after(goal, at),
+                    answered_half_life=STEP_ANSWERED_HL_S)
+
+
+def step_want(goal: Mapping[str, Any]) -> float:
+    """BRIEF 484 (3): the goal's want for a step: more while his answer waits."""
+    return STEP_ANSWER_WANT if unused_answer(goal) is not None else STEP_WANT
+
+
+def step_held(goal: Mapping[str, Any], now: float, field: str = STEP_AT_FIELD) -> float | None:
+    """BRIEF 484 (3): the pressure that holds this goal's next step (or ask,
+    by `field`), or None when its want clears it."""
+    held = stamp_pressure(goal, field, now=now)
+    if held <= 0.0 or step_want(goal) > held:
+        return None
+    return held
+
+
 def step_askable(goal: Mapping[str, Any], now: float, tz: str = DEFAULT_TZ) -> bool:
     """BRIEF 482 (5): may the step faculty be asked for this goal's step now?
-    Not yet asked today (480), or its stored step needs hands and has not been
-    asked to be rewritten today."""
-    if not asked_today(goal, now, tz):
+    The last ask's pressure clears (480; BRIEF 484 (3): was "not yet asked
+    today"), or its stored step needs hands and the last rewrite's does."""
+    del tz  # BRIEF 484: no day is read
+    if step_held(goal, now, STEP_ASKED_AT_FIELD) is None:
         return True
-    return bool(hands_step(goal)) and \
-        str(goal.get(STEP_REWRITE_DAY_FIELD) or "") != reach_out.robot_day(now, tz)
+    return bool(hands_step(goal)) and step_held(goal, now, STEP_REWRITE_AT_FIELD) is None
 
 
 def _cited_words(store: StoreLike, goal: Mapping[str, Any]) -> list[str]:
@@ -2812,11 +2864,13 @@ def record_first_step(store: StoreLike, goal_id: str, text: object, *, now: floa
     step = _activate_next_step(words)
     day = reach_out.robot_day(now, tz)
     goal[STEP_ASKED_DAY_FIELD] = day
+    goal[STEP_ASKED_AT_FIELD] = iso(now)
     stuck = hands_step(goal)
     if stuck:
         #: BRIEF 482 (5): the step that needed hands is replaced or, by an
         #: answer that needs hands again, cleared -- never kept.
         goal[STEP_REWRITE_DAY_FIELD] = day
+        goal[STEP_REWRITE_AT_FIELD] = iso(now)
     if step:
         goal["next_step"] = step
     elif stuck:
@@ -2868,11 +2922,12 @@ def stepped_today(goal: Mapping[str, Any], now: float, tz: str = DEFAULT_TZ) -> 
 def daily_step_goal(state: Mapping[str, Any], now: float, *,
                     tz: str = DEFAULT_TZ) -> dict[str, Any] | None:
     """The goal whose step is due: active, the nightly pass's own (never an
-    enrichment goal, which has its plan), doable, and not stepped this
-    robot-day. The focus goal first, then the most recently progressed.
+    enrichment goal, which has its plan), doable, and its want clearing its
+    last step's pressure (BRIEF 484 (3); was "not stepped this robot-day").
+    The focus goal first, then the most recently progressed.
 
-    BRIEF 480 (2): or a goal with NO step not yet asked for one this
-    robot-day, in the same order: its first step is what is due."""
+    BRIEF 480 (2): or a goal with NO step whose ask is not held, in the same
+    order: its first step is what is due."""
     focus = pick_focus(_without_enrichment(state))
     rows = [g for g in active_goals(state) if not is_enrichment(g)]
     rows.sort(key=lambda g: (str(g.get("id") or "") != focus,
@@ -2882,7 +2937,7 @@ def daily_step_goal(state: Mapping[str, Any], now: float, *,
             if step_askable(goal, now, tz):
                 return goal
             continue
-        if doable(goal) and not stepped_today(goal, now, tz):
+        if doable(goal) and step_held(goal, now) is None:
             return goal
     return None
 
@@ -2897,7 +2952,7 @@ def prepare_daily_step(store: StoreLike, now: float, *, goal_id: str = "",
         #: BRIEF 480 (2): a stepless goal is asked for its first step.
         return _write_step_pass(store, goal, by=by) if step_askable(goal, now, tz) else None
     if goal is None or is_enrichment(goal) or str(goal.get("status") or ACTIVE) != ACTIVE \
-            or not doable(goal) or stepped_today(goal, now, tz):
+            or not doable(goal) or step_held(goal, now) is not None:
         return None
     lines = [f"What you are working toward: {goal.get('title')}"]
     if goal.get("motivation"):
@@ -2918,7 +2973,8 @@ def prepare_daily_step(store: StoreLike, now: float, *, goal_id: str = "",
 def record_daily_step(store: StoreLike, goal_id: str, text: object, *, now: float,
                       tz: str = DEFAULT_TZ, by: str = "",
                       thought: str = "") -> dict[str, Any]:
-    """BRIEF 451 (4): ONE step taken on a goal today, on its `log`. No second.
+    """BRIEF 451 (4): a step taken on a goal, on its `log`; held while the last
+    one's pressure is over the goal's want (BRIEF 484 (3)).
 
     The entry is 441's shape with its own prefix; `turn` is his answer's turn
     when the step took one. `last_progressed` is stamped -- the robot worked on
@@ -2934,8 +2990,10 @@ def record_daily_step(store: StoreLike, goal_id: str, text: object, *, now: floa
         return {"advanced": False, "refused": "no active goal answers", "goal": goal_id}
     if not words:
         return {"advanced": False, "refused": "the step wrote nothing", "goal": goal_id}
-    if stepped_today(goal, now, tz):
-        return {"advanced": False, "refused": "a step was already taken today",
+    held = step_held(goal, now)
+    if held is not None:
+        return {"advanced": False, "refused": "a step was already taken: held by "
+                f"{STEP_BAR}", "held_by": STEP_BAR, "pressure": round(held, 4),
                 "goal": goal_id}
     answer = unused_answer(goal)
     turn = _valid_turn(answer.get("turn")) if answer is not None else None
@@ -3155,7 +3213,15 @@ __all__ = [
     "EVENT_STEP_WRITTEN",
     "DROPPED_ARCHIVED",
     "NEXT_STEP_RULE",
+    "STEP_ANSWERED_HL_S",
+    "STEP_ANSWER_WANT",
+    "STEP_ASKED_AT_FIELD",
     "STEP_ASKED_DAY_FIELD",
+    "STEP_BAR",
+    "STEP_HL_S",
+    "STEP_REWRITE_AT_FIELD",
+    "STEP_W",
+    "STEP_WANT",
     "UPDATES_ARCHIVED",
     "asked_today",
     "bare_line",
@@ -3180,6 +3246,10 @@ __all__ = [
     "prepare_daily_step",
     "record_daily_step",
     "step_today_clause",
+    "stamp_pressure",
+    "step_askable",
+    "step_held",
+    "step_want",
     "COMPLETION_RELIEF",
     "HEARD_PREFIX",
     "RAISED_PREFIX",

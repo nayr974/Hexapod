@@ -203,3 +203,77 @@ def test_2_6_10_NO_OPPORTUNITY_IS_REFUSED_BY_A_WINDOW():
     text = _source("mind/src/mind/pursuit.py")
     assert "< refractory_s(row)" not in text
     assert '"refractory"' not in text
+
+
+# ------------- (3) one step per goal per robot-day, the first-step ask once a day
+
+
+STEP_TEXT = "Read about how a kettle's thermostat works tonight"
+
+
+def _stepped_goal(store, at: float) -> str:
+    """One active goal with a step it can take, stepped at `at`."""
+    state = goals.empty_state()
+    goal = goals.mint(state, title="Learn his kettle", now=at - 86400.0, next_step=STEP_TEXT)
+    goals.save(store, state, now=at)
+    assert goals.doable(goals.find(goals.load(store), goal["id"]))
+    got = goals.record_daily_step(store, goal["id"], "Read how the bimetal strip clicks.",
+                                  now=at)
+    assert got["advanced"] is True, got
+    return goal["id"]
+
+
+def test_3_A_SECOND_STEP_THE_SAME_ROBOT_DAY_IS_TAKEN_ON_HIS_ANSWER_AND_HELD_WITHOUT(store):
+    at = AFTERNOON
+    ident = _stepped_goal(store, at)
+    #: The old limit (one a robot-day) is reached; no answer: held, named.
+    assert goals.prepare_daily_step(store, at + HOUR) is None
+    weak = goals.record_daily_step(store, ident, "Another step.", now=at + HOUR)
+    assert weak["advanced"] is False and weak["held_by"] == goals.STEP_BAR, weak
+    assert weak["pressure"] > 0.0
+    #: His answer waits: the want is strong, the second step is taken.
+    goals.heard(store, ident, "it clicks off at boiling", turn=11, at=at + HOUR)
+    pass_ = goals.prepare_daily_step(store, at + HOUR + 60.0)
+    assert pass_ is not None and pass_.goal_id == ident
+    strong = goals.record_daily_step(store, ident, "Noted where it clicks.",
+                                     now=at + HOUR + 60.0)
+    assert strong["advanced"] is True, strong
+
+
+def test_3_THE_STEP_PRESSURE_CROSSES_THE_ROBOT_DAY_AND_DECAYS(store):
+    at = _local(3, 50, days=1)
+    ident = _stepped_goal(store, at)
+    from mind import reach_out
+
+    after_four = at + 20 * 60.0
+    assert reach_out.robot_day(after_four) != reach_out.robot_day(at)
+    #: Nothing resets at 04:00: the next robot-day's first minutes still hold it.
+    assert goals.prepare_daily_step(store, after_four) is None
+    goal = goals.find(goals.load(store), ident)
+    soon = goals.stamp_pressure(goal, goals.STEP_AT_FIELD, now=at + HOUR)
+    late = goals.stamp_pressure(goal, goals.STEP_AT_FIELD, now=at + 6 * HOUR)
+    assert soon > late > 0.0
+    assert goals.prepare_daily_step(store, at + 13 * HOUR) is not None
+
+
+def test_3_THE_FIRST_STEP_ASK_IS_PRESSURE_NOT_ONCE_A_DAY(store):
+    at = _local(3, 30, days=1)
+    state = goals.empty_state()
+    goal = goals.mint(state, title="A goal born with no step", now=at - 86400.0)
+    goals.save(store, state, now=at)
+    assert goals.prepare_daily_step(store, at) is not None
+    refused = goals.record_first_step(store, goal["id"], "hmm", now=at)
+    assert refused["step_written"] is False
+    goal = goals.find(goals.load(store), goal["id"])
+    #: Past 04:00 the old once-a-day rule asked again; the pressure holds it.
+    assert goals.step_askable(goal, at + HOUR) is False
+    assert goals.step_askable(goal, at + 13 * HOUR) is True
+
+
+def test_3_NO_STEP_IS_REFUSED_BY_THE_ROBOT_DAY():
+    text = _source("mind/src/mind/goals.py")
+    #: `stepped_today` is left only as a fact the Self block renders
+    #: (`step_today_clause`); `asked_today` only as a fact.
+    assert text.count("stepped_today(") == 2, text.count("stepped_today(")
+    assert text.count("asked_today(") == 1
+    assert "already taken today" not in text
