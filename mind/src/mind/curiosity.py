@@ -1099,6 +1099,11 @@ INTEGRATE_SCHEMA: dict[str, Any] = {
 }
 
 #: s4.5: "add: [1-3 ...]" and "salience_delta -0.3..0.3".
+#: BRIEF 486 (counts): `ADD_MAX` is the number the model is ASKED for, no
+#: longer a cut: every new question of the night is added, the strongest by
+#: its salience first, and they compete in the budgets `decay_curiosities`
+#: enforces last (each sorted by salience, the overflow abandoned), so a full
+#: queue lets its weakest go rather than refusing the fourth on the count.
 ADD_MAX = 3
 ADJUST_CLAMP = 0.3
 
@@ -1114,7 +1119,7 @@ def integrate_messages(digest: Any, live: Sequence[tuple[str, Mapping[str, Any]]
         persona_note(),
         "You are reviewing the questions the robot is holding, after a day.",
         "Return bare JSON.",
-        f"`add`: {ADD_MAX} at most, only genuinely new questions today raised.",
+        f"`add`: about {ADD_MAX}, only genuinely new questions today raised.",
         f"`adjust`: salience_delta between {-ADJUST_CLAMP} and {ADJUST_CLAMP}, by id.",
         "`resolve`: only a question today actually answered, with the answer.",
         "Use only the ids listed. Never invent an id.",
@@ -1183,7 +1188,9 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
                                            as_float((item or {}).get("salience_delta"))))
             progress(store, key, now=now, salience_delta=delta)
             counts["adjusted"] += 1
-        for item in (payload.get("add") or [])[:ADD_MAX]:
+        adds = [i for i in (payload.get("add") or []) if isinstance(i, Mapping)]
+        adds.sort(key=lambda i: -as_float(i.get("salience"), ARM_SALIENCE))
+        for item in adds:
             question = str((item or {}).get("question") or "").strip()
             if not question:
                 continue

@@ -399,3 +399,28 @@ def test_C4_A_FULL_SET_OF_ARMS_TAKES_A_NEWCOMER_AND_LETS_THE_WEAKEST_GO(store, f
     assert out["armed"] and out.get("displaced") == keys[1], out
     assert store.get("state", keys[1])["json"]["status"] == "archived"
     assert len(residents.live_arms(store, spec.prefix, now)) == spec.arm_cap
+
+
+# ------------------------------------------------------ counts: curiosity ADD_MAX 3
+
+
+def test_C5_EVERY_NEW_QUESTION_OF_THE_NIGHT_COMPETES_AND_THE_WEAKEST_GO(store, monkeypatch):
+    from mind import becoming, curiosity, residents
+    day = _dt.datetime.fromtimestamp(seeded_now(store), ZoneInfo(DEFAULT_TZ)).date()
+    ref = becoming.ref_epoch(day, tz=DEFAULT_TZ)
+    old = [curiosity.add(store, q, now=ref - 600.0, salience=0.3)["key"]
+           for q in ("when do tomatoes ripen", "how deep is the lake", "who built the bridge",
+                     "what makes bread rise", "where do swallows winter",
+                     "why is copper green", "how old is the cedar", "what keeps a kite up")]
+    assert len(set(old)) == residents.ACTIVE_CAP
+    new = [f"why does the {w} heron stand so still" for w in
+           ("grey", "blue", "white", "small", "lone")]
+    monkeypatch.setattr(becoming, "call_json", lambda *a, **k: (
+        {"add": [{"question": q, "salience": 0.9} for q in new]}, ""))
+    out = curiosity.nightly(store, None, day, tz=DEFAULT_TZ)
+    #: all five were offered past the old three; none was refused on the count
+    assert out["added"] == len(new) > curiosity.ADD_MAX, out
+    open_q = {str(r.get("question")) for _k, r in curiosity.open_rows(store)}
+    assert set(new) <= open_q, open_q
+    #: the full durable budget let its weakest go, not the newcomers
+    assert len(open_q) == residents.ACTIVE_CAP
