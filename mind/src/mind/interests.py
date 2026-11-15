@@ -100,6 +100,14 @@ CAP = 16
 #: its code". s13's reason: "the list drifts self-referential because the
 #: Becoming digest over-weights its own system events".
 META_CAP = 2
+#: **BRIEF 486 (counts): THE META CAP IS WHERE COMPETITION BEGINS.** A third
+#: self-referential entry was refused on the count. Now, at `META_CAP`
+#: active meta entries, the newcomer's charge (what this touch would leave
+#: it: its decayed charge plus the source's increment) competes with the
+#: weakest meta entry's |decayed charge|; a stronger newcomer is admitted and
+#: the weakest is faded in place (`evicted`, `displaced_by`), as
+#: `enforce_cap` fades; one no stronger is `meta_refused` as before.
+DISPLACED_BY_FIELD = "displaced_by"
 
 #: s13, Charge model: "|charge| >= 0.5 = core (half-life 56 d), else 4 d; sign
 #: preserved".
@@ -328,8 +336,19 @@ def touch(state: dict[str, Any], topic: object, *, source: str, ref: object,
     meta = is_meta(topic)
     reviving = entry is not None and str(entry.get("status") or ACTIVE) == FADED
     if (entry is None or reviving) and (meta or bool((entry or {}).get("meta"))):
-        if sum(1 for e in entries(state) if e.get("meta")) >= META_CAP:
-            return META_REFUSED
+        metas = [e for e in entries(state) if e.get("meta")]
+        if len(metas) >= META_CAP:
+            #: BRIEF 486: the newcomer competes with the weakest meta entry.
+            mine = abs(decayed_charge(entry, now)) if entry is not None else 0.0
+            newcomer = mine + INCREMENTS[source]
+            weakest = min(metas, key=lambda e: (abs(decayed_charge(e, now)),
+                                                epoch(e.get("last")) or 0.0))
+            if newcomer <= abs(decayed_charge(weakest, now)):
+                return META_REFUSED
+            weakest["status"] = FADED
+            weakest["faded_at"] = iso(now)
+            weakest["evicted"] = True
+            weakest[DISPLACED_BY_FIELD] = topic
     if entry is None:
         entry = {"topic": topic, "charge": 0.0, "last": iso(now), "evidence": [],
                  "status": ACTIVE, "meta": meta, "source": source, "created": iso(now)}
@@ -781,7 +800,7 @@ def register_faculties() -> None:
 __all__ = [
     "ACTIVE", "ADDED", "CAP", "CORE_AT", "CORE_HALF_LIFE_D", "FADED", "FADE_UNDER",
     "HALF_LIFE_D", "HEALTH_KEYS", "HIS_SOURCES", "INCREMENTS", "ITEMS_MEMBER",
-    "LINE_PREFIX", "META_CAP", "META_REFUSED", "PASS_EVENT", "REINFORCED",
+    "LINE_PREFIX", "META_CAP", "DISPLACED_BY_FIELD", "META_REFUSED", "PASS_EVENT", "REINFORCED",
     "RELIEF_EVENT", "REVIVED", "SEEN", "SELF_TOP", "SOURCED_ROUTES", "SOURCE_CURIOSITY",
     "SOURCE_MUSIC", "SOURCE_THEME", "SOURCE_TOPIC", "STATE",
     "TOPIC_NIGHTS", "best_carrier", "carried_by", "curiosity_evidence", "decay_entries",

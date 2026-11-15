@@ -341,3 +341,31 @@ def test_C2_A_FULL_SET_OF_FRESH_RITUALS_HOLDS_A_NEWCOMER(store):
     assert len(rituals.active(rituals.load(store))) == rituals.ACTIVE_CAP
     assert rituals.propose(store, title="Tea", prompt="Offer tea.", person="sam",
                            kind="first_presence_in_window", now=now) is None
+
+
+# ------------------------------------------------------ counts: interests META_CAP 2
+
+
+def test_C3_A_THIRD_SELF_INTEREST_STRONGER_THAN_THE_WEAKEST_TAKES_ITS_PLACE(store):
+    from mind import interests
+    now = seeded_now(store)
+    state = interests.empty_state()
+    old = ("how my own memory works", "reading my code")
+    for topic in old:
+        assert interests.touch(state, topic, source=interests.SOURCE_MUSIC, ref="r",
+                               now=now - 8 * DAY) == interests.ADDED
+    #: eight days on (two 4-day half-lives), each is a quarter of its 0.1
+    got = interests.touch(state, "what self-awareness is",
+                          source=interests.SOURCE_TOPIC, ref="r", now=now)
+    assert got == interests.ADDED, got
+    metas = [e["topic"] for e in interests.entries(state) if e.get("meta")]
+    assert len(metas) == interests.META_CAP and "what self-awareness is" in metas
+    gone = [e for e in interests.entries(state, status=None)
+            if e.get(interests.DISPLACED_BY_FIELD)]
+    assert len(gone) == 1 and gone[0]["status"] == interests.FADED, gone
+    #: a weak newcomer against two fresh strong ones is held on its charge
+    survivor = next(t for t in metas if t != "what self-awareness is")
+    assert interests.touch(state, survivor, source=interests.SOURCE_TOPIC, ref="r2",
+                           now=now) == interests.REINFORCED
+    assert interests.touch(state, "how my own code is tested", source=interests.SOURCE_MUSIC,
+                           ref="r", now=now) == interests.META_REFUSED
