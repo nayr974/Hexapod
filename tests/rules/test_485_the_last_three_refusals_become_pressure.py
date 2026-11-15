@@ -184,7 +184,8 @@ def test_3_AN_HOUR_AFTER_A_RAISE_A_STRONG_ITEM_IS_DUE_AND_A_PLAIN_ONE_IS_HELD(st
     assert held == agenda.DUE_RAISE_PRESSURE == "raise pressure", held
     assert agenda.raise_pressure(state, _row(state, plain.ident()), now=at) > \
         agenda.item_want(state, _row(state, plain.ident()), now=at) == 1.0
-    assert agenda.due_refusal(state, _row(state, strong.ident()), now=at, moment=agenda.MOMENT_ANY) == ""
+    assert agenda.due_refusal(state, _row(state, strong.ident()), now=at,
+                              moment=agenda.MOMENT_ANY) == ""
     #: the pressure decays: half a day later the plain one is due again
     assert agenda.due_refusal(state, _row(state, plain.ident()), now=raised_at + 13 * HOUR,
                               moment=agenda.MOMENT_ANY) == ""
@@ -207,7 +208,8 @@ def test_3_A_FAMILYS_RAISE_IS_PRESSURE_ON_ITS_OTHER_WORDINGS(store):
     assert agenda.family_blocked(state, _row(state, other.ident()), now=at) == ""
     assert agenda.due_refusal(state, _row(state, other.ident()), now=at, moment=agenda.MOMENT_ANY) \
         == agenda.DUE_RAISE_PRESSURE
-    assert agenda.due_refusal(state, _row(state, loud.ident()), now=at, moment=agenda.MOMENT_ANY) == ""
+    assert agenda.due_refusal(state, _row(state, loud.ident()), now=at,
+                              moment=agenda.MOMENT_ANY) == ""
     near = agenda.raise_pressure(state, _row(state, other.ident()), now=at)
     far = agenda.raise_pressure(state, _row(state, other.ident()), now=at + 6 * HOUR)
     assert agenda.RAISE_W > near > far > 0.0, (near, far)
