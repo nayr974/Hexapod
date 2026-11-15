@@ -201,8 +201,8 @@ TRIGGER_CAP_CLEARED = "cap_cleared"
 #: novelty 0.59 on average, salience 0.43, about 875 a day. The floor is the
 #: detector's own strong band (`SCENE_NOVELTY_FLOOR` below, twice its emit
 #: threshold), and the arming is bounded the way the old activity ledger was:
-#: once per `SCENE_MIN_GAP_S`, `SCENE_CAP_PER_DAY` a day. `object.enter` arms
-#: nothing, still.
+#: once per 45 s and 8 a day, which BRIEF 484 (8) made pressure
+#: (`scene_pressure`). `object.enter` arms nothing, still.
 TRIGGER_SCENE = "scene_change"
 
 #: **BRIEF 457: THE SUBCONSCIOUS'S `mull`.** A `subconscious.thought` ledger
@@ -228,10 +228,25 @@ SCENE_NOVELTY_FLOOR = SEV_STRONG
 #: RRRobot's `sev_fresh` window (`inner_voice.py:3492-3504`, 45 s): at most one
 #: arming per 45 s, and an event older than 45 s is not "just happened" to the
 #: trigger (the room block shows it for 180 s regardless).
-SCENE_MIN_GAP_S = 45.0
 SCENE_FRESH_S = 45.0
-#: The old activity-novelty ledger's day (`mind-faculties.md` section 23): 8.
-SCENE_CAP_PER_DAY = 8
+#: **BRIEF 484 (8): NO 45 s GAP AND NO 8 A DAY; WHAT WAS ARMED AND RUN IS
+#: PRESSURE** (decisions 83 and 187; were `SCENE_MIN_GAP_S` 45 and
+#: `SCENE_CAP_PER_DAY` 8, the old activity ledger's day). The last arming
+#: (`SCENE_AT_KEY`) leaves `SCENE_ARM_W` halving every `SCENE_ARM_HL_S` (the
+#: old gap), and each scene pass run (`scene_spent`) `SCENE_PASS_W` halving
+#: every `SCENE_PASS_HL_S`, kept as `scene_stamps: [{at}]` on the cursor and
+#: never reset at the day. An event's want is its novelty over the floor
+#: (1.0 at the floor), and it arms while that clears the sum (`scene_pressure`),
+#: else its verdict is `held`. WORKING VALUES: an event at the floor waits
+#: the old 45 s after an arming, one at twice the floor clears it at any
+#: time; a burst of eight passes weighs 2.0, so the day behaves as the cap
+#: did and a strong event still gets through. Nobody takes a scene up, so
+#: neither part has an answered half-life.
+SCENE_ARM_W = 2.0
+SCENE_ARM_HL_S = 45.0
+SCENE_PASS_W = 0.25
+SCENE_PASS_HL_S = 3 * 3600.0
+SCENE_STAMPS = "scene_stamps"
 #: An arming the gate has not spent within the HAPPENING window is about
 #: something that is no longer happening: `arm` lets it go.
 SCENE_ARMED_MAX_AGE_S = HAPPENING_MAX_AGE_S
@@ -262,16 +277,16 @@ SCENE_RESET_BRIEF = 384
 SCENE_RESET_EVENT = "mind.inner_life.scene_reset"
 #: **BRIEF 384 (1): THE TICK SPENDS A SCENE ARMING ITSELF, BEHIND HIS TURN.**
 #: A turn of his inside this long holds the tick's scene pass to a later tick;
-#: it is the scene's own 45 s (`SCENE_MIN_GAP_S`), so a held arming still has
+#: it is the scene's own 45 s (`SCENE_ARM_HL_S`), so a held arming still has
 #: two of the 60 s ticks inside its 180 s window (`SCENE_ARMED_MAX_AGE_S`).
-SCENE_HIS_TURN_HOLD_S = SCENE_MIN_GAP_S
+SCENE_HIS_TURN_HOLD_S = SCENE_ARM_HL_S
 SCENE_ARMED = "armed"
 SCENE_FAINT = "faint"
-SCENE_REFRACTORY = "refractory"
-SCENE_CAPPED = "capped"
+#: BRIEF 484 (8): `held` (by `scene_pressure`) where `refractory` and
+#: `capped` were.
+SCENE_HELD = "held"
 SCENE_EXPIRED = "expired"
-SCENE_VERDICTS = (SCENE_ARMED, SCENE_FAINT, SCENE_REFRACTORY, SCENE_CAPPED,
-                  SCENE_EXPIRED)
+SCENE_VERDICTS = (SCENE_ARMED, SCENE_FAINT, SCENE_HELD, SCENE_EXPIRED)
 #: `/health.mind.inner_life.scene`, in order. BRIEF 382 adds today's
 #: immediate reactions and what became of them: spoken, dropped because the
 #: shelf passed (`dropped_shelf`) or because his speech outlived it
@@ -279,8 +294,10 @@ SCENE_VERDICTS = (SCENE_ARMED, SCENE_FAINT, SCENE_REFRACTORY, SCENE_CAPPED,
 #: BRIEF 384 adds today's spent, dropped and capped beside `armed_today`, which
 #: is now the armings made today and no longer what the cap reads. BRIEF 387
 #: adds the `day` they are of, the robot's local day (`scene_day`).
-SCENE_HEALTH_FIELDS = ("novelty_floor", "min_gap_s", "fresh_s", "cap_per_day",
-                       "day", "armed_today", "spent_today", "dropped_today", "capped_today",
+#: BRIEF 484 (8): `arm_half_life_s` and `pressure` where `min_gap_s` and
+#: `cap_per_day` were, `held_today` where `capped_today` was.
+SCENE_HEALTH_FIELDS = ("novelty_floor", "arm_half_life_s", "fresh_s", "pressure",
+                       "day", "armed_today", "spent_today", "dropped_today", "held_today",
                        "verdicts", "reactions", "binds",
                        "immediate", "spoken", "dropped_shelf", "dropped_speech")
 
@@ -298,8 +315,9 @@ IMMEDIATE_CONVERSATION_S = 3600.0
 #: How many of the session's newest turns the one query reads; an hour of
 #: conversation is well inside it.
 IMMEDIATE_TURNS_SCAN = 200
-#: At most one immediate reaction a minute; the day's cap is the armings' own
-#: (`SCENE_CAP_PER_DAY`). Counted on the agenda's record (`agenda.IMMEDIATE_KEY`).
+#: At most one immediate reaction a minute (BRIEF 484 (8): no day's cap; the
+#: arming it reacts to has already cleared `scene_pressure`). Counted on the
+#: agenda's record (`agenda.IMMEDIATE_KEY`).
 IMMEDIATE_MIN_GAP_S = 60.0
 #: The kinds are the agenda's own (`IMMEDIATE_STRONG`, `IMMEDIATE_CONVERSATION`,
 #: imported above).
@@ -986,7 +1004,7 @@ def arm(r: Readings, cursor: dict[str, Any], *, now: float,
     #:
     #: **BRIEF 384: THE ARMING CHARGES NOTHING.** The day's count moves when
     #: a pass runs (`scene_spent`); here the tally records what was armed, what
-    #: the cap refused, and what was DROPPED -- let go past its window, or
+    #: the pressure held (484; was the cap), and what was DROPPED -- let go past its window, or
     #: replaced while still live by a newer arming.
     stale = armed.get(TRIGGER_SCENE)
     if isinstance(stale, dict) and not _scene_arming_live(stale, now):
@@ -1001,8 +1019,8 @@ def arm(r: Readings, cursor: dict[str, Any], *, now: float,
         verdict = scene_verdict(ev, seen, now=now, tz=tz)
         seen[SCENE_VERDICT_KEY] = verdict
         changed = True
-        if verdict == SCENE_CAPPED:
-            seen = _tally_bump(seen, "capped", now=now, tz=tz)
+        if verdict == SCENE_HELD:
+            seen = _tally_bump(seen, "held", now=now, tz=tz)
         if verdict == SCENE_ARMED:
             if _scene_arming_live(armed.get(TRIGGER_SCENE), now):
                 seen = _tally_bump(seen, "dropped", now=now, tz=tz)
@@ -1251,14 +1269,36 @@ def scene_today(seen: dict[str, Any], *, now: float, tz: str | None = None) -> i
 
 def scene_spent(seen: dict[str, Any], *, now: float,
                 tz: str | None = None) -> dict[str, Any]:
-    """BRIEF 384 (2): a scene pass RAN -- the day's count moves. PURE."""
+    """BRIEF 384 (2): a scene pass RAN -- the day's count moves (a fact), and
+    BRIEF 484 (8): its stamp joins `scene_stamps`, the pressure. PURE."""
+    from mind.common import stamps_add
+
     out = dict(seen)
     out[SCENE_TODAY_KEY] = scene_today(seen, now=now, tz=tz) + 1
     out[SCENE_DAY_KEY] = scene_day(now, tz)
+    out[SCENE_STAMPS] = stamps_add(seen.get(SCENE_STAMPS), now, now=now,
+                                   weight=SCENE_PASS_W, half_life=SCENE_PASS_HL_S)
     return out
 
 
-_TALLY_COUNTS = ("armed", "dropped", "capped")
+def scene_pressure(seen: Mapping[str, Any], *, now: float) -> float:
+    """BRIEF 484 (8): the last arming's and the passes' pressure at `now`. PURE."""
+    from mind.common import pressure, stamps_pressure
+
+    last = seen.get(SCENE_AT_KEY)
+    arm = (pressure(float(last), now=float(now), weight=SCENE_ARM_W,
+                    half_life=SCENE_ARM_HL_S)
+           if isinstance(last, (int, float)) and not isinstance(last, bool) else 0.0)
+    return arm + stamps_pressure(seen.get(SCENE_STAMPS), now=float(now),
+                                 weight=SCENE_PASS_W, half_life=SCENE_PASS_HL_S)
+
+
+def scene_want(ev: SceneEvent) -> float:
+    """BRIEF 484 (8): an event's want, its novelty over the floor."""
+    return float(ev.novelty) / SCENE_NOVELTY_FLOOR if SCENE_NOVELTY_FLOOR > 0 else 0.0
+
+
+_TALLY_COUNTS = ("armed", "dropped", "held")
 
 
 def scene_tally(seen: dict[str, Any], *, now: float,
@@ -1282,17 +1322,15 @@ def scene_verdict(ev: SceneEvent, seen: dict[str, Any], *, now: float,
                   tz: str | None = None) -> str:
     """BRIEF 380 (2): what a NEW emitted event earns. PURE.
 
-    `faint` under the floor; `refractory` inside 45 s of the last arming;
-    `capped` past the day's eight; else `armed`.
+    `faint` under the floor; BRIEF 484 (8): `held` while its want is under
+    `scene_pressure` (was `refractory` inside 45 s, `capped` past eight a
+    day); else `armed`.
     """
+    del tz  # BRIEF 484: no day is read
     if ev.novelty < SCENE_NOVELTY_FLOOR:
         return SCENE_FAINT
-    last = seen.get(SCENE_AT_KEY)
-    if isinstance(last, (int, float)) and not isinstance(last, bool) \
-            and float(now) - float(last) < SCENE_MIN_GAP_S:
-        return SCENE_REFRACTORY
-    if scene_today(seen, now=now, tz=tz) >= SCENE_CAP_PER_DAY:
-        return SCENE_CAPPED
+    if scene_want(ev) <= scene_pressure(seen, now=now):
+        return SCENE_HELD
     return SCENE_ARMED
 
 
@@ -3141,15 +3179,16 @@ def scene_health(mind: Any) -> dict[str, Any]:
     #: BRIEF 387: the mind's own zone, the one the fold and the row use.
     tz = mind_tz(mind)
     tally = scene_tally(seen, now=now, tz=tz)
-    return {"novelty_floor": SCENE_NOVELTY_FLOOR, "min_gap_s": SCENE_MIN_GAP_S,
-            "fresh_s": SCENE_FRESH_S, "cap_per_day": SCENE_CAP_PER_DAY,
+    return {"novelty_floor": SCENE_NOVELTY_FLOOR, "arm_half_life_s": SCENE_ARM_HL_S,
+            "fresh_s": SCENE_FRESH_S,
+            "pressure": round(scene_pressure(seen, now=now), 4),
             #: BRIEF 387: the day the four counts are of (`scene_day`).
             "day": scene_day(now, tz),
-            #: BRIEF 384: four separate counts; the cap reads `spent_today`.
+            #: BRIEF 384: four separate counts (484: facts; nothing caps them).
             "armed_today": tally["armed"],
             "spent_today": scene_today(seen, now=now, tz=tz),
             "dropped_today": tally["dropped"],
-            "capped_today": tally["capped"],
+            "held_today": tally["held"],
             "verdicts": {v: int((counts.get("verdicts") or {}).get(v, 0))
                          for v in SCENE_VERDICTS},
             "reactions": int(counts.get("reactions", 0) or 0),
@@ -4350,7 +4389,7 @@ def scene_arming(arming: dict[str, Any], *, now: float, today: int) -> dict[str,
     return {"event": ARMED_EVENT, "at": now, "trigger": TRIGGER_SCENE,
             "ledger_id": arming.get("ledger_id"), "sev_id": arming.get("id"),
             "novelty": arming.get("novelty"), "salience": arming.get("salience"),
-            "floor": SCENE_NOVELTY_FLOOR, "today": today, "cap": SCENE_CAP_PER_DAY,
+            "floor": SCENE_NOVELTY_FLOOR, "today": today,
             #: BRIEF 381: which source armed it -- `sev`, or the seen-activity
             #: event that raised it.
             "reason": arming.get("reason") or SCENE_REASON_SEV}
@@ -4555,11 +4594,11 @@ def reaction_immediacy(store: Any, event: Mapping[str, Any], *, now: float,
     `IMMEDIATE_BAND` on both scores; else `{"by": IMMEDIATE_CONVERSATION,
     "match": <named>}` when it matches a turn of the last hour
     (`conversation_match`); else None, and the reaction stays as 380 built it.
-    The bound (`min_gap_s` one a minute, `cap` the armings' day) rides on the
-    judgment and is applied by the writer, `offer_reaction`.
+    The bound (`min_gap_s` one a minute; BRIEF 484: no day's cap) rides on
+    the judgment and is applied by the writer, `offer_reaction`.
     """
     #: the bound travels with the judgment: the writer imports nothing of ours
-    bound = {"min_gap_s": IMMEDIATE_MIN_GAP_S, "cap": SCENE_CAP_PER_DAY}
+    bound = {"min_gap_s": IMMEDIATE_MIN_GAP_S}
     novelty, salience = event.get("novelty"), event.get("salience")
     floor_n, floor_s = IMMEDIATE_BAND
     if isinstance(novelty, (int, float)) and isinstance(salience, (int, float)) \
@@ -4781,7 +4820,8 @@ __all__ = [
     "scene_verdict",
     "BIND_FIELD",
     "BOUND_EVENT",
-    "SCENE_CAP_PER_DAY",
+    "SCENE_ARM_HL_S",
+    "SCENE_ARM_W",
     "BIND_SCORE_FLOOR",
     "BIND_MIN_SHARED",
     "BIND_REFERENT_SPAN",
@@ -4800,7 +4840,9 @@ __all__ = [
     "conversation_match",
     "event_referent",
     "reaction_immediacy",
-    "SCENE_MIN_GAP_S",
+    "SCENE_PASS_HL_S",
+    "SCENE_PASS_W",
+    "SCENE_STAMPS",
     "SCENE_NOVELTY_FLOOR",
     "TRIGGER_SCENE",
     "ActivityRaise",

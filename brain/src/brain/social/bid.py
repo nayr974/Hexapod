@@ -682,7 +682,7 @@ class Answerer:
         take gets a wordless look. Answer's doors, in answer's order -- speaking
         or asleep, the per-who refractory, the boot hold -- and the glance is
         skipped where it is invisible (the head already following). Nothing here
-        touches the inner life's cursor, so `SCENE_CAP_PER_DAY` does not move.
+        touches the inner life's cursor, so the scene pressure does not move.
         """
         left = self._cooldown_left(who)
         #: BRIEF 459: `quiet()` -- no wordless bid once the eyes blink.

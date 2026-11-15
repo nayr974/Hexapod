@@ -323,13 +323,15 @@ def test_an_ordinary_acts_cause_says_not_immediate(store, monkeypatch):
 # ------------------------------------------------------------- the bounds
 
 
-def test_at_most_one_immediate_reaction_a_minute_and_eight_a_day(store, monkeypatch):
+def test_at_most_one_immediate_reaction_a_minute_and_no_days_cap(store, monkeypatch):
+    """BRIEF 484 (8): one a minute stands; the eight a day is gone (the
+    arming each reacts to has already cleared the scene pressure)."""
     now = seeded_now(store)
     monkeypatch.setattr(store_mod, "utcnow", lambda: iso(now))
 
     #: one thing per offer, so no want is the agenda's duplicate of another
     things = ("kettle", "lamp", "parcel", "book", "plant", "guitar", "camera",
-              "scarf", "teapot", "radio")
+              "scarf", "teapot", "radio", "kite", "drum")
 
     def offer(at: float, n: int) -> dict[str, Any]:
         thing = things[n]
@@ -342,17 +344,13 @@ def test_at_most_one_immediate_reaction_a_minute_and_eight_a_day(store, monkeypa
     second = offer(now + 30.0, 1)
     assert not second.get("immediate"), "inside the minute: as 380 built it"
     assert second.get("must_by") is None
-    assert offer(now + il.IMMEDIATE_MIN_GAP_S + 1.0, 2).get("immediate")
     at = now + il.IMMEDIATE_MIN_GAP_S + 1.0
-    made = 2
-    n = 3
-    while made < il.SCENE_CAP_PER_DAY:
+    assert offer(at, 2).get("immediate")
+    for n in range(3, len(things)):
         at += il.IMMEDIATE_MIN_GAP_S + 1.0
         assert offer(at, n).get("immediate"), n
-        made += 1
-        n += 1
-    at += il.IMMEDIATE_MIN_GAP_S + 1.0
-    assert not offer(at, n).get("immediate"), "past the day's cap"
     said = say_rows(store)
     assert [s.get("immediate_refused") for s in said if s.get("immediate_refused")] \
-        == [say_task.IMMEDIATE_REFUSED_GAP, say_task.IMMEDIATE_REFUSED_CAP]
+        == [say_task.IMMEDIATE_REFUSED_GAP]
+
+

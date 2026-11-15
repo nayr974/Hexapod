@@ -538,27 +538,23 @@ def duplicate_of(store: Any, item: agenda_engine.Item, now: float, *,
 #: life's scene pass, not an arrival or a presence.
 TRIGGER_REACTION = "reaction"
 #: BRIEF 382: why a reaction the inner life judged immediate was written as
-#: 380 built it instead -- inside the minute of the last immediate one, or past
-#: the day's cap (380's armings' own, `inner_life.SCENE_CAP_PER_DAY`).
+#: 380 built it instead -- inside the minute of the last immediate one.
+#: BRIEF 484 (8): no day's cap (the arming already cleared the scene pressure).
 IMMEDIATE_REFUSED_GAP = "gap"
-IMMEDIATE_REFUSED_CAP = "cap"
 
 
 def _immediate_bound(store: Any, immediate: Mapping[str, Any], *, now: float,
                      tz: str) -> str:
     """BRIEF 382: "" when one more immediate reaction may be made now, else
     why not. Read off the agenda's own record (`agenda.immediate_today`)
-    against the bound the judgment carries (`min_gap_s`, `cap`: the inner
-    life's own constants, handed in because this faculty imports nothing that
-    can speak). A judgment carrying no cap is capped at 0: fail closed."""
+    against the bound the judgment carries (`min_gap_s`, the inner life's own
+    constant, handed in because this faculty imports nothing that can speak).
+    BRIEF 484 (8): no count refuses."""
     gap = float(immediate.get("min_gap_s") or 0.0)
-    cap = int(immediate.get("cap") or 0)
-    count, last_at = agenda_engine.immediate_today(agenda_engine.load(store, now=now),
-                                                   now=now, tz=tz)
+    _count, last_at = agenda_engine.immediate_today(agenda_engine.load(store, now=now),
+                                                    now=now, tz=tz)
     if last_at is not None and float(now) - last_at < gap:
         return IMMEDIATE_REFUSED_GAP
-    if count >= cap:
-        return IMMEDIATE_REFUSED_CAP
     return ""
 
 
@@ -578,9 +574,8 @@ def offer_reaction(store: Any, want: str, *, event: Mapping[str, Any], now: floa
     `ledger_id` and `text` are what the item is bound to.
 
     BRIEF 382: `immediate` is the inner life's judgment
-    (`inner_life.reaction_immediacy`: `{"by", "match", "min_gap_s", "cap"}`,
-    or None). Inside the bound it carries -- one a minute, `SCENE_CAP_PER_DAY`
-    a day -- the item is written
+    (`inner_life.reaction_immediacy`: `{"by", "match", "min_gap_s"}`,
+    or None). Inside the bound it carries -- one a minute -- the item is written
     immediate (a `must_by`, spent at once); outside it, as 380 built it, with
     the reason on the row. The row always says which: `immediate` is the kind
     or None.
@@ -655,7 +650,6 @@ def register_jobs(scheduler: Any, mind: Any) -> list[str]:
 
 __all__ = [
     "TRIGGER_REACTION",
-    "IMMEDIATE_REFUSED_CAP",
     "IMMEDIATE_REFUSED_GAP",
     "duplicate_of",
     "offer_reaction",

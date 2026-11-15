@@ -146,39 +146,43 @@ def test_a_replaced_arming_charges_nothing(store):
     now = local_noon(seeded_now(store))
     strong(store, now - 2.0)
     cursor, _t = armed(store, now)
-    strong(store, now + il.SCENE_MIN_GAP_S + 3.0, text="swings the lamp round to the wall")
-    cursor, trigger = armed(store, now + il.SCENE_MIN_GAP_S + 4.0, cursor)
+    strong(store, now + il.SCENE_ARM_HL_S + 3.0, text="swings the lamp round to the wall")
+    cursor, trigger = armed(store, now + il.SCENE_ARM_HL_S + 4.0, cursor)
     assert trigger is not None and "lamp" in trigger.observation
     tally = il.scene_tally(cursor["seen"], now=now)
     assert (tally["armed"], tally["dropped"]) == (2, 1)
     assert il.scene_today(cursor["seen"], now=now) == 0
 
 
-def test_eight_passes_cap_eight_armings_alone_do_not(store):
-    """WHAT REDS THIS (pre-384): eleven armings, none spent, capped at eight."""
+def test_passes_weigh_on_the_next_arming_and_armings_alone_do_not(store):
+    """WHAT REDS THIS (pre-384): eleven armings, none spent, capped at eight.
+    BRIEF 484 (8): what weighs is the passes run (`scene_stamps`), not a cap."""
     base = local_noon(seeded_now(store))
     cursor: dict[str, Any] = {}
     fired = 0
-    for n in range(il.SCENE_CAP_PER_DAY + 3):
-        at = base + n * (il.SCENE_MIN_GAP_S + 5.0)
+    for n in range(11):
+        at = base + n * (il.SCENE_ARM_HL_S + 5.0)
         strong(store, at, text=f"does a striking thing number {n} with the lamp")
         cursor, trigger = armed(store, at + 1.0, cursor)
         if trigger is not None and trigger.kind == il.TRIGGER_SCENE:
             fired += 1
             cursor = spent(cursor)
-    assert fired == il.SCENE_CAP_PER_DAY + 3, "armings alone hit the cap"
+    assert fired == 11, "armings alone weighed on the next"
     assert il.scene_today(cursor["seen"], now=base) == 0
-    #: now eight passes run
-    for n in range(il.SCENE_CAP_PER_DAY + 3):
-        at = base + 3600.0 + n * (il.SCENE_MIN_GAP_S + 5.0)
+    #: now passes run, and they weigh
+    ran = 0
+    for n in range(11):
+        at = base + 3600.0 + n * (4 * il.SCENE_ARM_HL_S)
         strong(store, at, text=f"does a striking thing number {n} with the chair")
         cursor, trigger = armed(store, at + 1.0, cursor)
         if trigger is not None and trigger.kind == il.TRIGGER_SCENE:
             cursor = spent(cursor)
             cursor = {**cursor, "seen": il.scene_spent(cursor["seen"], now=at + 2.0)}
-    assert il.scene_today(cursor["seen"], now=base) == il.SCENE_CAP_PER_DAY
-    assert cursor["seen"][il.SCENE_VERDICT_KEY] == il.SCENE_CAPPED
-    assert il.scene_tally(cursor["seen"], now=base)["capped"] == 3
+            ran += 1
+    assert 2 <= ran < 11, ran
+    assert il.scene_today(cursor["seen"], now=base) == ran
+    assert cursor["seen"][il.SCENE_VERDICT_KEY] == il.SCENE_HELD
+    assert il.scene_tally(cursor["seen"], now=base)["held"] == 11 - ran
 
 
 @pytest.mark.asyncio
@@ -198,7 +202,7 @@ async def test_a_refused_engine_call_is_a_drop_not_a_spend(store):
 
 
 @pytest.mark.asyncio
-async def test_health_shows_armed_spent_dropped_and_capped(store):
+async def test_health_shows_armed_spent_dropped_and_held(store):
     now = seeded_now(store)
     loop, faculty, _gw = bench(store, [now], PASS)
     strong(store, now - 3.0)
@@ -206,7 +210,7 @@ async def test_health_shows_armed_spent_dropped_and_capped(store):
     scene = loop.health()["inner_life"]["scene"]
     assert set(scene) == set(il.SCENE_HEALTH_FIELDS)
     assert (scene["armed_today"], scene["spent_today"], scene["dropped_today"],
-            scene["capped_today"]) == (1, 1, 0, 0)
+            scene["held_today"]) == (1, 1, 0, 0)
 
 
 class Scheduler:
@@ -223,13 +227,13 @@ def test_the_reset_row_at_startup_once(store):
     restart leaves a count of the new semantics alone."""
     now = local_noon(seeded_now(store))
     seen = {il.SCENE_DAY_KEY: local_date(now, DEFAULT_TZ),
-            il.SCENE_TODAY_KEY: il.SCENE_CAP_PER_DAY}
+            il.SCENE_TODAY_KEY: 8}
     write_state(store, il.STATE, {"seen": seen, "armed": {}}, writer=il.WRITER)
     loop, _faculty, _gw = bench(store, [now], PASS)
     assert il.register_jobs(Scheduler(), loop) == [il.JOB]
     assert il.scene_today(seen_of(store), now=now) == 0
     [row] = il_rows(store, il.SCENE_RESET_EVENT)
-    assert row["was"] == il.SCENE_CAP_PER_DAY and row["brief"] == 384
+    assert row["was"] == 8 and row["brief"] == 384
     #: a pass after the reset, then a second restart: the count stands
     after = seen_of(store)
     after[il.SCENE_TODAY_KEY] = 1

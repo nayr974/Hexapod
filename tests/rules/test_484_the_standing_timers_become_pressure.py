@@ -405,3 +405,46 @@ def test_7_NO_LOOK_IS_REFUSED_BY_A_GAP_OR_A_DAYS_COUNT():
     text = _source("brain/src/brain/mind_loop/inner_life.py")
     assert not re.search(r"\bEYES_(CAP_PER_DAY|MIN_GAP_S)\b", text)
     assert "now - last_at >= gap" not in text
+
+
+# ------------------------------------------- (8) SCENE 8 a day and the 45 s gap
+
+
+def _event(novelty: float, ident: int, at: float):
+    from brain.mind_loop import inner_life as il
+
+    return il.SceneEvent(ledger_id=ident, text="lifts the kettle", novelty=novelty,
+                         salience=0.7, ts=at)
+
+
+def test_8_PAST_EIGHT_PASSES_AND_INSIDE_45S_A_STRONG_EVENT_ARMS_AND_A_FAINT_ONE_IS_HELD():
+    from brain.mind_loop import inner_life as il
+
+    at = AFTERNOON
+    floor = il.SCENE_NOVELTY_FLOOR
+    seen = {il.SCENE_DAY_KEY: il.scene_day(at), il.SCENE_TODAY_KEY: 8}
+    #: The old day's cap reached: an event at the floor still arms.
+    assert il.scene_verdict(_event(floor, 1, at), seen, now=at) == il.SCENE_ARMED
+    seen = {**seen, il.SCENE_AT_KEY: at}
+    #: One second after an arming: a weak event is held, a strong one arms.
+    assert il.scene_verdict(_event(floor, 2, at), seen, now=at + 1.0) == "held"
+    assert il.scene_pressure(seen, now=at + 1.0) >= 1.0
+    assert il.scene_verdict(_event(1.2 * floor * 2, 3, at), seen,
+                            now=at + 1.0) == il.SCENE_ARMED
+
+
+def test_8_THE_SCENE_PRESSURE_DECAYS_AND_THE_PASSES_WEIGH():
+    from brain.mind_loop import inner_life as il
+
+    at = AFTERNOON
+    seen = {il.SCENE_AT_KEY: at}
+    assert il.scene_pressure(seen, now=at + 10.0) > il.scene_pressure(seen, now=at + 60.0) > 0
+    ran = il.scene_spent(seen, now=at)
+    assert il.scene_pressure(ran, now=at + HOUR) > il.scene_pressure(seen, now=at + HOUR)
+
+
+def test_8_NO_SCENE_IS_REFUSED_BY_A_GAP_OR_A_DAYS_COUNT():
+    text = _source("brain/src/brain/mind_loop/inner_life.py")
+    assert not re.search(r"\bSCENE_(CAP_PER_DAY|MIN_GAP_S)\s*=", text)
+    assert ">= SCENE_CAP_PER_DAY" not in text
+    assert "IMMEDIATE_REFUSED_CAP" not in _source("brain/src/brain/mind_loop/say.py")

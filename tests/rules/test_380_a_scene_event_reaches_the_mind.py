@@ -248,28 +248,28 @@ def test_the_scene_trigger_does_not_fire_twice_inside_45_s(store):
     strong(store, now + 20.0, text="throws the mug into the air and catches it")
     cursor, trigger = armed(store, now + 21.0, cursor)
     assert trigger is None, "the trigger fired twice inside 45 s"
-    assert cursor["seen"][il.SCENE_VERDICT_KEY] == il.SCENE_REFRACTORY
-    strong(store, now + il.SCENE_MIN_GAP_S + 5.0, text="spins the chair around twice")
-    cursor, trigger = armed(store, now + il.SCENE_MIN_GAP_S + 6.0, cursor)
+    #: BRIEF 484 (8): held by the arming's pressure (was `refractory`).
+    assert cursor["seen"][il.SCENE_VERDICT_KEY] == il.SCENE_HELD
+    strong(store, now + il.SCENE_ARM_HL_S + 5.0, text="spins the chair around twice")
+    cursor, trigger = armed(store, now + il.SCENE_ARM_HL_S + 6.0, cursor)
     assert trigger is not None and trigger.kind == il.TRIGGER_SCENE
 
 
-def test_the_scene_trigger_does_not_fire_past_the_days_cap(store):
+def test_a_burst_of_scene_passes_is_held_by_their_pressure(store):
+    """BRIEF 484 (8): no cap of eight a day; the passes run weigh on the next."""
     base = local_noon(seeded_now(store))
     cursor: dict[str, Any] = {}
     fired = 0
-    for n in range(il.SCENE_CAP_PER_DAY + 3):
-        at = base + n * (il.SCENE_MIN_GAP_S + 5.0)
+    for n in range(11):
+        at = base + n * (4 * il.SCENE_ARM_HL_S)
         strong(store, at, text=f"does a striking thing number {n} with the lamp")
         cursor, trigger = armed(store, at + 1.0, cursor)
         if trigger is not None and trigger.kind == il.TRIGGER_SCENE:
             fired += 1
-            #: BRIEF 384: the cap counts PASSES RUN, so each is a pass here
             cursor = spent(cursor)
             cursor = {**cursor, "seen": il.scene_spent(cursor["seen"], now=at + 2.0)}
-    assert il.SCENE_CAP_PER_DAY == 8
-    assert fired == il.SCENE_CAP_PER_DAY
-    assert cursor["seen"][il.SCENE_VERDICT_KEY] == il.SCENE_CAPPED
+    assert 2 <= fired < 11, fired
+    assert cursor["seen"][il.SCENE_VERDICT_KEY] == il.SCENE_HELD
 
 
 def test_a_stale_pre_75_scene_key_still_does_not_fire(store):
@@ -515,8 +515,8 @@ async def test_the_scene_health_is_read_off_the_running_faculty(store):
     assert health["triggers"][il.TRIGGER_SCENE] == 1
     scene = health["scene"]
     assert scene["novelty_floor"] == il.SCENE_NOVELTY_FLOOR
-    assert scene["min_gap_s"] == il.SCENE_MIN_GAP_S
-    assert scene["cap_per_day"] == il.SCENE_CAP_PER_DAY
+    assert scene["arm_half_life_s"] == il.SCENE_ARM_HL_S
+    assert scene["pressure"] > 0.0
     assert scene["armed_today"] == 1
     assert scene["verdicts"][il.SCENE_ARMED] == 1
     assert set(scene) == set(il.SCENE_HEALTH_FIELDS)
