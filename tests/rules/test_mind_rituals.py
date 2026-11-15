@@ -93,7 +93,7 @@ def test_the_constants():
     assert rituals.HONOR_STARVATION_SKIPS == 7
     assert (rituals.EVIDENCE_DAYS, rituals.LOG_MAX, rituals.TAIL_PRUNE,
             rituals.ACTIVE_CAP) == (90, 40, 20, 12)
-    assert rituals.SOCIAL_BEAT_SPACING_S == 1800
+    assert (rituals.SPACING_W, rituals.SPACING_HL_S) == (2.0, 1800)   # BRIEF 486: was the 1800 s window
     assert rituals.RECONCILE_AFTER_S == 360        # 2 x WAKE_TIMEOUT
     assert rituals.ABSENCE_CADENCE_FRACTION == 0.7
     assert (rituals.DEFAULT_WARMTH, rituals.DEFAULT_PRIORITY) == (0.6, 40)
@@ -313,7 +313,8 @@ def test_a_beat_fires_once_a_calendar_day(store):
 
 
 def test_no_claim_within_the_social_beat_spacing(store):
-    """[s5] "no claim if any ritual fired within 1800 s"."""
+    """[s5] "no claim if any ritual fired within 1800 s"; BRIEF 486: the
+    spacing is pressure, and a default beat waits about the old 30 min."""
     state = rituals.load(store, date=DAY.isoformat())
     rituals.find(state, "welcome-back")["last_fired"] = at(7, 50)
     rituals.save(store, state)

@@ -59,6 +59,7 @@ from .common import (
     as_int,
     local_date,
     local_dt,
+    pressure,
     quiet_hours,
     read_state,
     slug,
@@ -100,7 +101,18 @@ TAIL_PRUNE = 20
 ACTIVE_CAP = 12
 #: s3, `reachy_common.py:113`: "after a ritual social beat, hold cadence-raises
 #: /share-hints ~30 min".
-SOCIAL_BEAT_SPACING_S = 1800.0
+#: BRIEF 486 (seconds): the 30 min (was `SOCIAL_BEAT_SPACING_S` 1800, "no
+#: claim if any ritual fired within 1800 s", a window that refused) is
+#: pressure: the newest beat fired leaves `SPACING_W` halving every
+#: `SPACING_HL_S` (the old 30 min, a working value; `spacing_pressure`)
+#: against the beat's own want (`ritual_want`: its priority over
+#: `DEFAULT_PRIORITY`), so a plain beat waits about the old half hour and one
+#: its faculty ranks at twice the default clears it at once. A held claim is
+#: written on the state as `SPACING_HELD_KEY` with the pressure and the want.
+SPACING_W = 2.0
+SPACING_HL_S = 1800.0
+SPACING_HELD_KEY = "held"
+SPACING_HELD_BY = "spacing_pressure"
 #: s3, `reachy_common.py:114`: `2 × WAKE_TIMEOUT`. "a pending ritual fire older
 #: than this = crashed mid-wake → REVERT".
 RECONCILE_AFTER_S = 360.0
@@ -664,12 +676,21 @@ def claim(store: StoreLike, *, now: float, present: Sequence[str] = (),
                if slug(n) and isinstance(records.get(slug(n)), Mapping)
                and records[slug(n)].get("last_seen_ts") is not None}
     claimed = None
-    if not blocked and not _recently_fired(state, now):
+    spaced = spacing_pressure(state, now)
+    if not blocked:
         for name in present:
             person = slug(name)
             rows = selectable(state, person=person, now=now, today=today,
                               seen_before=seen_before, cadence=cadence, tz=tz,
                               absence=absence, ritual_id=ritual_id)
+            #: BRIEF 486: the spacing is pressure against each beat's want.
+            wanted = [r for r in rows if spaced <= ritual_want(r)]
+            if rows and not wanted:
+                state[SPACING_HELD_KEY] = {
+                    "id": rows[0].get("id"), "person": person, "at": now,
+                    "held_by": SPACING_HELD_BY, "pressure": round(spaced, 4),
+                    "want": round(ritual_want(rows[0]), 4)}
+            rows = wanted
             if not rows:
                 continue
             row = rows[0]
@@ -897,13 +918,22 @@ def raise_health(store: StoreLike) -> dict[str, Any]:
             "last_refused_condition": raises.get(f"last_{REFUSED_CONDITION}")}
 
 
-def _recently_fired(state: Mapping[str, Any], now: float) -> bool:
-    """s5: "no claim if any ritual fired within 1800 s"."""
+def ritual_want(row: Mapping[str, Any]) -> float:
+    """BRIEF 486: a beat's want against the pressure on it: its own priority
+    over `DEFAULT_PRIORITY` (1.0 for a default beat). PURE."""
+    return max(0.0, as_float(row.get("priority"), DEFAULT_PRIORITY)) / float(DEFAULT_PRIORITY)
+
+
+def spacing_pressure(state: Mapping[str, Any], now: float) -> float:
+    """BRIEF 486: what the newest beat fired (any ritual) leaves on the next
+    claim (was s5's "no claim if any ritual fired within 1800 s"). PURE."""
+    out = 0.0
     for row in state.get("rituals") or ():
         fired = as_float(row.get("last_fired"))
-        if fired and (now - fired) < SOCIAL_BEAT_SPACING_S:
-            return True
-    return False
+        if fired:
+            out = max(out, pressure(fired, now=now, weight=SPACING_W,
+                                    half_life=SPACING_HL_S))
+    return out
 
 
 def honor(store: StoreLike, fire_id: str, *, now: float, spoken: str = "",
@@ -1203,7 +1233,12 @@ __all__ = [
     "LOG_MAX",
     "RECONCILE_AFTER_S",
     "SEEDS",
-    "SOCIAL_BEAT_SPACING_S",
+    "SPACING_HELD_BY",
+    "SPACING_HELD_KEY",
+    "SPACING_HL_S",
+    "SPACING_W",
+    "ritual_want",
+    "spacing_pressure",
     "STATE",
     "STAY_IF",
     "accrue",

@@ -79,3 +79,31 @@ def test_S1_A_CONDITION_SUPERSEDE_IS_PRESSURE_NOT_AN_HOUR(store):
     state = agenda.load(store, now=later)
     assert agenda.due_refusal(state, _row(state, plain.ident()), now=later,
                               moment=agenda.MOMENT_ANY) == ""
+
+
+# ------------------------------------------- seconds: SOCIAL_BEAT_SPACING_S 1800
+
+
+def _morning(store) -> float:
+    """08:30 local on the seeded day: inside the morning greeting's window."""
+    return seeded_now(store) - 3.5 * HOUR
+
+
+def test_S2_INSIDE_THE_OLD_SPACING_A_STRONG_BEAT_IS_CLAIMED_AND_A_PLAIN_ONE_HELD(store):
+    from mind import rituals
+    now = _morning(store)
+    state = rituals.load(store)
+    rituals.find(state, "welcome-back")["last_fired"] = now - 600.0
+    rituals.save(store, state)
+    #: ten minutes after another beat, a plain beat is held and the pressure named
+    assert rituals.claim(store, now=now, present=["ryan"]) is None
+    held = rituals.load(store).get(rituals.SPACING_HELD_KEY) or {}
+    assert held.get("id") == "morning-greeting", held
+    assert held.get("held_by") == rituals.SPACING_HELD_BY, held
+    assert held["pressure"] > held["want"] == 1.0, held
+    #: a beat its faculty wants three times as much is claimed inside the old 1800 s
+    state = rituals.load(store)
+    rituals.find(state, "morning-greeting")["priority"] = 3 * rituals.DEFAULT_PRIORITY
+    rituals.save(store, state)
+    got = rituals.claim(store, now=now + 60.0, present=["ryan"])
+    assert got is not None and got["id"] == "morning-greeting", got
