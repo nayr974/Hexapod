@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 188. When he leaves, the console mute comes off (his own session, 2026-11-15 08:59Z)
+
+**What.** The console mute is his hand; it stays on after he walks away until he remembers it. **His words:** "when I go away for long enough to trigger a camera-presence event, let's have the robot microphone unmute (the console mute)" **Effect.** Brief 489: the camera's leave event releases a console mute that is on; nothing re-mutes on his return.
+
 ### 187. Speaking up has no daily limit, only pressure (his own session, 2026-11-13 21:16Z)
 
 **What.** His answer to the planning session's summary line "The speaking-up limit of three a day is now actually enforced" (472). **His words:** "This shouldn't be a limit, we previously decided on no hard limits just pressure gates" **Effect.** 472's enforcement was the planning session's error against decision 83. Brief 477: the cap and its refusal are removed; what the robot has already said unprompted becomes a decaying pressure in the one gate.

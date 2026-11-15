@@ -2342,7 +2342,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 488 (the inner voice's third block is cached; the boot stall is found) -> then briefs from it and his reports. THE PLANNING
+party once 347 is done. Order: 488 (the inner voice's third block is cached; the boot stall is found) -> 489 (decision 188: when he leaves, the console mute comes off; `docs/tasks/489-when-he-leaves-the-mute-comes-off.md`) -> then briefs from it and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
