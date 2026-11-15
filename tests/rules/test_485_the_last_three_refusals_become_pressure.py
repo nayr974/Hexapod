@@ -95,3 +95,61 @@ def test_1_THE_IMMEDIATE_PRESSURE_DECAYS_AND_NO_COUNT_REFUSES(store, monkeypatch
     text = _source("brain/src/brain/mind_loop/say.py")
     assert "IMMEDIATE_REFUSED_GAP" not in text and "min_gap_s" not in text
     assert "IMMEDIATE_MIN_GAP_S" not in _source("brain/src/brain/mind_loop/inner_life.py")
+
+
+# -------------------------------------------- (2) ARRIVAL_ONCE_S 3600 s -> pressure
+
+
+def _arrivals(store):
+    """A bench whose faculty has had its first sight, and the writers' rows."""
+    from tests.rules.test_342_the_inner_life_has_eyes import Bench
+
+    return Bench(store)
+
+
+@pytest.mark.asyncio
+async def test_2_INSIDE_THE_OLD_HOUR_HIS_RETURN_IS_THOUGHT_ABOUT_AND_A_STRANGERS_IS_HELD(store):
+    from mind.common import read_state
+
+    from tests.rules.test_352_an_arrival_arms_a_look import arrive, arrive_later
+    from tests.rules.test_413_an_arrival_the_frame_does_not_bear import stranger_beside_him
+
+    bench = _arrivals(store)
+    await bench.faculty.run()
+    first = arrive(store, name="Ryan")
+    t = epoch(first["ts"])
+    bench.now = t
+    assert (await bench.faculty.mull())["trigger"] == il.TRIGGER_ARRIVAL
+    #: 40 minutes on, inside the old hour: his return (an identity) is armed.
+    again = arrive_later(store, first, name="Ryan")
+    bench.now = t + 2400.0
+    await bench.faculty.run()
+    armed = dict((read_state(store, il.STATE) or {}).get("armed") or {})
+    assert armed.get(il.TRIGGER_ARRIVAL) == "arrival:Ryan", armed
+    assert (await bench.faculty.mull())["trigger"] == il.TRIGGER_ARRIVAL
+    #: a stranger's key that had its turn is held at the same age, the
+    #: pressure named on the verdict.
+    anon = arrive_later(store, again, name=None, pid="9")
+    bench.now = t + 2500.0
+    stranger_beside_him(store, bench.now)
+    assert (await bench.faculty.mull())["trigger"] == il.TRIGGER_ARRIVAL
+    later = arrive_later(store, anon, name=None, pid="9")
+    bench.now = t + 2500.0 + 2400.0
+    stranger_beside_him(store, bench.now)
+    await bench.faculty.run()
+    seen = dict((read_state(store, il.STATE) or {}).get("seen") or {})
+    entry = seen[il.ARRIVAL_VERDICT_KEY]
+    assert entry["ts"] == later["ts"] and entry["verdict"] == il.ARRIVAL_SUPPRESSED, entry
+    assert entry["held_by"] == il.ARRIVAL_HELD_BY == "arrival_pressure", entry
+    assert entry["pressure"] > entry["want"] == il.ARRIVAL_WANT, entry
+
+
+def test_2_THE_ARRIVAL_PRESSURE_DECAYS_AND_NO_WINDOW_REFUSES(store):
+    t = seeded_now(store)
+    seen = {il.ARRIVAL_TURNS_KEY: {"anon:9": t}}
+    soon = il.arrival_pressure(seen, "anon:9", now=t + 600.0)
+    late = il.arrival_pressure(seen, "anon:9", now=t + 3000.0)
+    assert il.ARRIVAL_W > soon > late > 0.0, (soon, late)
+    assert il.arrival_pressure(seen, "anon:other", now=t + 600.0) == 0.0
+    assert il.ARRIVAL_HL_S == 3600.0 and il.ARRIVAL_ID_WANT > il.ARRIVAL_WANT
+    assert "ARRIVAL_ONCE_S =" not in _source("brain/src/brain/mind_loop/inner_life.py")

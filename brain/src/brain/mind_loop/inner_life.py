@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import json as _json
 import logging
+import math
 import re
 import time
 from collections.abc import Mapping
@@ -431,12 +432,26 @@ POLL_S = 60
 #:     more people than it has identified -- `presence.frame_census`, the
 #:     name-ask's own numbers -- and an identity always arms. An unborne key is
 #:     logged once an hour (`arrival.unborne`) and arms nothing.
-#: (2) ONCE PER ARRIVAL: a key that produced an inner turn inside
-#:     `ARRIVAL_ONCE_S` arms nothing again (`/health...arrivals_suppressed`).
+#: (2) ONCE PER ARRIVAL, AS A PRESSURE (BRIEF 485 (2), decisions 83 and 187;
+#:     was `ARRIVAL_ONCE_S` 3600 s, a window that refused): a key's last inner
+#:     turn leaves `ARRIVAL_W` halving every `ARRIVAL_HL_S` (the old hour, a
+#:     working value), and its next arrival arms only when its want clears
+#:     what is left -- `ARRIVAL_WANT` for a stranger's key, so a minted key
+#:     still waits the old hour (413's loop), `ARRIVAL_ID_WANT` for an identity,
+#:     whose return is the arrival most worth a thought (he is back inside
+#:     25 minutes of the last one). A held one is `suppressed`, its verdict
+#:     naming `held_by`, `pressure` and `want` (`/health...arrivals_suppressed`).
 #: (3) NOT CHEWED TWICE: a topic just offered to a pass is not offered to the
 #:     next unless its strength clears the offer's pressure (484, `OFFER_W`);
 #:     the offer rotates.
-ARRIVAL_ONCE_S = 3600.0
+ARRIVAL_W = 2.0
+ARRIVAL_HL_S = 3600.0
+ARRIVAL_WANT = 1.0
+ARRIVAL_ID_WANT = 1.5
+ARRIVAL_HELD_BY = "arrival_pressure"
+#: How long a key -> when entry is kept: until its pressure is under the
+#: smallest want (`ARRIVAL_WANT`), after which it can hold nothing.
+ARRIVAL_KEPT_S = ARRIVAL_HL_S * math.log2(ARRIVAL_W / ARRIVAL_WANT)
 ARRIVAL_ARMED = "armed"
 ARRIVAL_UNBORNE = "unborne"
 ARRIVAL_SUPPRESSED = "suppressed"
@@ -1116,7 +1131,7 @@ def arm(r: Readings, cursor: dict[str, Any], *, now: float,
         seen["arrival_ts"] = r.arrival_ts
         changed = True
         seen = _arrival_seen_pruned(seen, now)
-        arriving, _identity = arrival_identity(r.arrival_kind)
+        arriving, identity = arrival_identity(r.arrival_kind)
         verdict = arrival_verdict(r, seen, now=now)
         census = r.arrival_census
         entry: dict[str, Any] = {
@@ -1124,6 +1139,12 @@ def arm(r: Readings, cursor: dict[str, Any], *, now: float,
             "in_frame": getattr(census, "people_in_frame", None),
             "identified": getattr(census, "identified", None),
             "census": getattr(census, "why", None)}
+        #: BRIEF 485 (2): the term, named on the verdict it decided.
+        if verdict != ARRIVAL_UNBORNE:
+            entry.update(pressure=round(arrival_pressure(seen, arriving, now=now), 4),
+                         want=arrival_want(identity))
+        if verdict == ARRIVAL_SUPPRESSED:
+            entry["held_by"] = ARRIVAL_HELD_BY
         if verdict == ARRIVAL_ARMED:
             armed[TRIGGER_ARRIVAL] = r.arrival_kind or True
         elif verdict == ARRIVAL_UNBORNE:
@@ -1189,9 +1210,11 @@ def arrival_verdict(r: Readings, seen: dict[str, Any], *, now: float) -> str:
 
     `unborne` when the key is a stranger's and the frame does not hold more
     people than it has identified (`presence.frame_bears_one_more`, the
-    name-ask's comparison); `suppressed` when the key produced an inner turn
-    inside `ARRIVAL_ONCE_S`; else `armed`. Borne first: a key the frame does
-    not bear is not an arrival at all, whatever it did an hour ago.
+    name-ask's comparison); `suppressed` when the key's last inner turn
+    leaves more pressure than this arrival's want (BRIEF 485 (2):
+    `arrival_pressure` against `arrival_want`); else `armed`. Borne first: a
+    key the frame does not bear is not an arrival at all, whatever it did an
+    hour ago.
     """
     from .presence import frame_bears_one_more
 
@@ -1199,16 +1222,34 @@ def arrival_verdict(r: Readings, seen: dict[str, Any], *, now: float) -> str:
     if not identity and (r.arrival_census is None
                          or not frame_bears_one_more(r.arrival_census)):
         return ARRIVAL_UNBORNE
-    last = (seen.get(ARRIVAL_TURNS_KEY) or {}).get(key)
-    if isinstance(last, (int, float)) and not isinstance(last, bool) \
-            and float(now) - float(last) < ARRIVAL_ONCE_S:
+    if arrival_pressure(seen, key, now=now) > arrival_want(identity):
         return ARRIVAL_SUPPRESSED
     return ARRIVAL_ARMED
 
 
+def arrival_want(identity: bool) -> float:
+    """BRIEF 485 (2): an arrival's want: `ARRIVAL_ID_WANT` for an identity,
+    else `ARRIVAL_WANT`. PURE."""
+    return ARRIVAL_ID_WANT if identity else ARRIVAL_WANT
+
+
+def arrival_pressure(seen: dict[str, Any], key: str, *, now: float) -> float:
+    """BRIEF 485 (2): what `key`'s last inner turn leaves on its next arrival.
+
+    `mind.common.pressure` (`ARRIVAL_W`, `ARRIVAL_HL_S`) on the cursor's
+    `ARRIVAL_TURNS_KEY` stamp; continuous, no window. 0.0 with none. PURE."""
+    from mind.common import pressure
+
+    last = (seen.get(ARRIVAL_TURNS_KEY) or {}).get(key)
+    if not isinstance(last, (int, float)) or isinstance(last, bool):
+        return 0.0
+    return pressure(float(last), now=float(now), weight=ARRIVAL_W, half_life=ARRIVAL_HL_S)
+
+
 def _arrival_seen_pruned(seen: dict[str, Any], now: float) -> dict[str, Any]:
-    """The two key -> when maps, with entries past `ARRIVAL_ONCE_S` let go, so
-    the cursor carries an hour of keys and not a lifetime of minted ids."""
+    """The two key -> when maps, with entries past `ARRIVAL_KEPT_S` let go (a
+    pressure that can hold no want), so the cursor carries an hour of keys and
+    not a lifetime of minted ids."""
     out = dict(seen)
     for name in (ARRIVAL_TURNS_KEY, ARRIVAL_UNBORNE_KEY):
         got = seen.get(name)
@@ -1216,7 +1257,7 @@ def _arrival_seen_pruned(seen: dict[str, Any], now: float) -> dict[str, Any]:
             continue
         out[name] = {k: v for k, v in got.items()
                      if isinstance(v, (int, float)) and not isinstance(v, bool)
-                     and float(now) - float(v) < ARRIVAL_ONCE_S}
+                     and float(now) - float(v) < ARRIVAL_KEPT_S}
     return out
 
 
@@ -3253,7 +3294,7 @@ def arrival_health(mind: Any) -> dict[str, Any]:
     return {"arrivals_suppressed": int(counts.get(ARRIVAL_SUPPRESSED, 0) or 0),
             "arrivals_unborne": int(counts.get(ARRIVAL_UNBORNE, 0) or 0),
             "offers_held": int(getattr(faculty, "offers_held", 0) or 0),
-            "arrival_once_s": ARRIVAL_ONCE_S, "offer_half_life_s": OFFER_HL_S,
+            "arrival_half_life_s": ARRIVAL_HL_S, "offer_half_life_s": OFFER_HL_S,
             "last_arrival": ({k: last.get(k) for k in
                               ("verdict", "key", "ts", "in_frame", "identified")}
                              if isinstance(last, dict) else None)}
@@ -3464,8 +3505,9 @@ class InnerLife:
                          entry.get("key"), entry.get("census") or "no census")
         elif verdict == ARRIVAL_SUPPRESSED:
             self.arrival_counts[ARRIVAL_SUPPRESSED] += 1
-            log.info("inner_life: arrival.suppressed %s (a turn inside %.0fs); "
-                     "arms nothing", entry.get("key"), ARRIVAL_ONCE_S)
+            log.info("inner_life: arrival.suppressed %s (pressure %.2f over want "
+                     "%.2f); arms nothing", entry.get("key"),
+                     float(entry.get("pressure") or 0.0), float(entry.get("want") or 0.0))
 
     def _scene_tick(self, readings: Readings, before: dict[str, Any],
                     after: dict[str, Any], *, now: float) -> None:
@@ -4840,7 +4882,9 @@ __all__ = [
     "scene_health",
     "arrival_health",
     "arrival_identity",
+    "arrival_pressure",
     "arrival_verdict",
+    "arrival_want",
     "offered_recently",
     "SceneEvent",
     "bind_event",
