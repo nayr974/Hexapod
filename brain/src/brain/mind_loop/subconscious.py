@@ -200,6 +200,17 @@ FILED_DUPLICATE = "duplicate"
 #: it stood after the connect that passed.
 FILED_MET = "met"
 MET_KEY = "met"
+#: **BRIEF 486 (days): "TODAY" IS PRESSURE.** The record held for the local
+#: day, so a connect at 23:59 left the want free at 00:00 and one at 00:01
+#: held it for a day, whatever the second one's strength. Now the connect that
+#: passed leaves `MET_W` halving every `MET_HL_S` (12 h, the brief's day-long
+#: rule; a working value; `met_pressure`) against the next connect's want
+#: (`met_want`: its strength over `HABIT_RESET_STRENGTH`): a connect at 6 is
+#: filed for about 9 h, one at 10 passes at once. The want's row changing is
+#: still the edge that frees it. A record is kept `MET_KEPT_S`.
+MET_W = 2.0
+MET_HL_S = 12 * 3600.0
+MET_KEPT_S = 4 * MET_HL_S
 #: The want row's fields that ARE the want (its words and its standing); a
 #: field named for a raise, a let-pass or a resolve counts too. Salience,
 #: spikes and touch stamps are not here: the connect itself moves those.
@@ -485,6 +496,11 @@ class Thought:
     def as_dict(self) -> dict[str, Any]:
         return {"thought": self.thought, "kind": self.kind, "strength": self.strength,
                 "touches": self.touches, "meets": self.meets, "feeling": self.feeling}
+
+
+def met_want(strength: int | float) -> float:
+    """BRIEF 486: a connect's want against a met want's pressure. PURE."""
+    return float(strength) / float(HABIT_RESET_STRENGTH)
 
 
 def nothing(why: str) -> Thought:
@@ -1826,17 +1842,34 @@ class Subconscious:
             return t
         key, _ref = self._met_key(state, t.meets)
         record = (state.get(MET_KEY) or {}).get(key)
-        if not isinstance(record, Mapping) or record.get("day") != local_date(now, self._tz()):
+        if not isinstance(record, Mapping):
+            return t
+        #: BRIEF 486: the passed connect's pressure against this one's want.
+        if self.met_pressure(state, t.meets, now=now) <= met_want(t.strength):
             return t
         if record.get("mark") != self.want_mark(state, t.meets, record):
             return t
         return _filed(t, FILED_MET, keep_feeling=False)
 
+    def met_pressure(self, state: Mapping[str, Any], meets: str, *, now: float) -> float:
+        """BRIEF 486: what the connect that passed on this want leaves now."""
+        from mind.common import pressure
+
+        key, _ref = self._met_key(state, meets)
+        record = (state.get(MET_KEY) or {}).get(key)
+        if not isinstance(record, Mapping):
+            return 0.0
+        at = record.get("at")
+        if not isinstance(at, (int, float)) or isinstance(at, bool):
+            return 0.0
+        return pressure(float(at), now=now, weight=MET_W, half_life=MET_HL_S)
+
     def note_met(self, state: dict[str, Any], t: Thought, attended: Mapping[str, Any], *,
                  now: float) -> None:
         """The connect that passed: its want's mark as it stands AFTER the
         connect's own effects (the spike, the item, the arm), so only a later
-        change is an edge. Yesterday's records are dropped."""
+        change is an edge. BRIEF 486: a record is dropped after `MET_KEPT_S`
+        (was: yesterday's)."""
         day = local_date(now, self._tz())
         key, _ref = self._met_key(state, t.meets)
         record: dict[str, Any] = {"day": day, "at": now, "meets": t.meets,
@@ -1844,7 +1877,8 @@ class Subconscious:
                                   "about": str(attended.get("about") or "")}
         record["mark"] = self.want_mark(state, t.meets, record)
         met = {k: v for k, v in (state.get(MET_KEY) or {}).items()
-               if isinstance(v, Mapping) and v.get("day") == day}
+               if isinstance(v, Mapping) and isinstance(v.get("at"), (int, float))
+               and now - float(v["at"]) < MET_KEPT_S}
         met[key] = record
         state[MET_KEY] = met
 

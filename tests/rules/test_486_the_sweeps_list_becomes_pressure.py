@@ -514,3 +514,42 @@ def test_D3_THE_EXPLORATION_BUDGET_HAS_NO_DAY_BOUNDARY(store):
     assert g.epsilon_pressure("id:Ryan") > moment_mod.EPSILON_WANT
     wall[0] = late + 13 * HOUR
     assert g._epsilon("id:Ryan") is True
+
+
+# -------------------------------------- days: the subconscious's met-today filing
+
+
+@pytest.mark.asyncio
+async def test_D4_A_STRONG_CONNECT_ON_A_MET_WANT_PASSES_AND_A_PLAIN_ONE_IS_FILED(tmp_path):
+    from mind import curiosity
+
+    from .test_457_the_subconscious_notices import bench, rows, sc, sev
+    from .test_457_the_subconscious_notices import seeded_now as now_of
+
+    with Store.open(tmp_path / "bench-486-d4.db") as st:
+        mod = sc()
+        now = now_of(st)
+        key = curiosity.add(st, "what is the black box with the antenna on the shelf?",
+                            now=now)["key"]
+        fac, gw, box = bench(st, [])
+        q1 = mod.want_id("q", key)
+
+        async def one(text: str, line: str, strength: int, at: float) -> None:
+            box[0] = at
+            gw.replies = [{"thought": line, "kind": "connect", "strength": strength,
+                           "touches": "", "meets": q1, "feeling": ""}]
+            sev(st, text)
+            await fac.run()
+            if fac._task is not None:
+                await fac._task
+
+        await one("Ryan takes the black box down", "the antenna box has a screen", 6, now)
+        #: a plain connect at once after is filed met, the pressure over its want
+        await one("Ryan turns the box over", "its little screen glows green", 6, now)
+        assert [r["filed"] for r in rows(st)] == [None, "met"]
+        state = fac._state()
+        assert fac.met_pressure(state, q1, now=now) > mod.met_want(6)
+        #: a connect the model holds at full strength passes the same minute
+        await one("Ryan holds the box to his ear", "the radio in the box is playing a song",
+                  10, now)
+        assert [r["filed"] for r in rows(st)][-1] is None, rows(st)[-1]
