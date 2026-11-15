@@ -213,6 +213,16 @@ SOURCE_CHARS = 200
 #: robot itself. The model says so on the row (`about`), and the pattern is
 #: the backstop for a goal that says "him" and is titled "my own voice".
 META_CAP = 1
+#: **BRIEF 486 (counts): A CAP IS WHERE COMPETITION BEGINS** (decisions 83 and
+#: 187). `ACTIVE_CAP` and `META_CAP` refused the night's cited newcomer on the
+#: count. Now, at either cap, the newcomer (`NEW_GOAL_CHARGE`, a goal of
+#: tonight's evidence) competes with the weakest goal it would join by its
+#: own charge (`goal_charge`: its freshness, halving every `PAUSE_AFTER_D`
+#: untouched -- the ladder's own measure); a stronger newcomer is minted and
+#: the weakest is PAUSED (let fade, never deleted) with `displaced_by`; one
+#: no stronger is held as before (`new_over_cap`, `meta_refused`).
+NEW_GOAL_CHARGE = 1.0
+DISPLACED_BY_FIELD = "displaced_by"
 ABOUT_FIELD = "about"
 ABOUT_SELF = "self"
 ABOUTS: tuple[str, ...] = ("him", "world", ABOUT_SELF)
@@ -1580,7 +1590,8 @@ def nightly_messages(state: Mapping[str, Any], digest: Any,
         "REFUSED. Your own day summary and intentions are not sources.",
         #: BRIEF 451 (3): the meta cap.
         "Every `new` goal carries `about`: `him`, `world` or `self`. At most "
-        f"{META_CAP} active goal may be about yourself; a second is refused.",
+        f"{META_CAP} active goal may be about yourself; a second replaces it only"
+        " when the first has gone untouched.",
         "`focus`: the single goal most alive right now, by id.",
         #: BRIEF 441: what the indented lines and the marker are; the step is
         #: the model's to decide.
@@ -2026,6 +2037,30 @@ def matched_turn(item: Mapping[str, Any],
     return str(best["token"]) if best is not None else None
 
 
+def goal_charge(goal: Mapping[str, Any], now: float) -> float:
+    """BRIEF 486: a goal's own charge in the competition at a cap: its
+    freshness, 1.0 touched now, halving every `PAUSE_AFTER_D` (times its
+    horizon's multiplier) untouched. PURE."""
+    return 0.5 ** (days_untouched(goal, now) / (PAUSE_AFTER_D * _mult(goal)))
+
+
+def make_room(state: dict[str, Any], pool: Sequence[dict[str, Any]], *, title: str,
+              now: float) -> dict[str, Any] | None:
+    """BRIEF 486: at a cap, pause the weakest of `pool` when the newcomer is
+    stronger (`NEW_GOAL_CHARGE` over its `goal_charge`); the goal paused, or
+    None when the newcomer is no stronger (it is held). Ties go to the goal
+    touched longest ago."""
+    if not pool:
+        return None
+    weakest = min(pool, key=lambda g: (goal_charge(g, now), -days_untouched(g, now)))
+    if NEW_GOAL_CHARGE <= goal_charge(weakest, now):
+        return None
+    weakest["status"] = PAUSED
+    weakest[DISPLACED_BY_FIELD] = {"title": truncate(title, TITLE_CHARS), "at": iso(now),
+                                   "charge": round(goal_charge(weakest, now), 4)}
+    return weakest
+
+
 def _take_new(state: dict[str, Any], offered: Any,
               sources: Mapping[str, Mapping[str, Any]], *, allowed: int,
               counts: dict[str, int], refused: list[dict[str, Any]],
@@ -2062,11 +2097,14 @@ def _take_new(state: dict[str, Any], offered: Any,
         #: they stand now, a goal minted a moment ago included.
         about = str(item.get(ABOUT_FIELD) or "").strip().lower()
         about = about if about in ABOUTS else ""
-        if about_self({"title": item.get("title"), ABOUT_FIELD: about}) and sum(
-                1 for g in active_goals(state)
-                if not is_enrichment(g) and about_self(g)) >= META_CAP:
-            refused.append(_refused(item, REFUSED_META))
-            continue
+        selves = [g for g in active_goals(state) if not is_enrichment(g) and about_self(g)]
+        if about_self({"title": item.get("title"), ABOUT_FIELD: about}) and \
+                len(selves) >= META_CAP:
+            #: BRIEF 486: the newcomer competes with the weakest self goal.
+            if make_room(state, selves, title=str(item.get("title") or ""), now=now) is None:
+                refused.append(_refused(item, REFUSED_META))
+                continue
+            counts["displaced"] = counts.get("displaced", 0) + 1
         #: s12's `apply_model`: "new goals (respect the active cap)". The
         #: cap is re-read each time round rather than once before the loop,
         #: so a `NEW_MAX` above 1 would still stop at the cap.
@@ -2077,8 +2115,12 @@ def _take_new(state: dict[str, Any], offered: Any,
         if len(active_goals(state)) >= ACTIVE_CAP and counts["minted"]:
             counts["uncited_archived"] += retire_uncited(state, now=now)
         if len(active_goals(state)) >= ACTIVE_CAP:
-            counts["new_over_cap"] = counts.get("new_over_cap", 0) + 1
-            continue
+            #: BRIEF 486: the newcomer competes with the weakest active goal.
+            pool = [g for g in active_goals(state) if not is_enrichment(g)]
+            if make_room(state, pool, title=str(item.get("title") or ""), now=now) is None:
+                counts["new_over_cap"] = counts.get("new_over_cap", 0) + 1
+                continue
+            counts["displaced"] = counts.get("displaced", 0) + 1
         made = mint(state, now=now,
                     title=str(item.get("title") or ""),
                     kind=str(item.get("kind") or ""),
@@ -3230,6 +3272,10 @@ __all__ = [
     "HIS_SOURCES",
     "INTERESTS_STATE",
     "META_CAP",
+    "DISPLACED_BY_FIELD",
+    "NEW_GOAL_CHARGE",
+    "goal_charge",
+    "make_room",
     "NEW_MAX",
     "NEW_MAX_WITH_HIS_TURNS",
     "REFUSED_EVENT",

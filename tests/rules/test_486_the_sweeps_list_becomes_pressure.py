@@ -239,3 +239,65 @@ def test_S6_A_SUSTAINED_DEGRADE_AFTER_A_RECOVERY_IS_FELT_BEFORE_THE_OLD_FOUR_HOU
     beats = [(now, b) for now, _, bs in late for b in bs]
     assert len(beats) == 1 and beats[0][1]["kind"] == "degraded", beats
     assert beats[0][0] < recovery_ts + 14400.0, (beats[0][0] - recovery_ts)
+
+
+# ------------------------------------------- counts: goals ACTIVE_CAP 5, META_CAP 1
+
+DAY = 86400.0
+_SOURCES = {"i1": {"kind": "interest", "ref": "barn owls", "text": "barn owls"}}
+
+
+def _goal(state, title: str, *, at: float, about: str = "him") -> dict[str, Any]:
+    from mind import goals
+    made = goals.mint(state, title=title, now=at, next_step="check it tomorrow")
+    assert made is not None
+    made[goals.CITES_FIELD] = ["i1"]
+    made[goals.ABOUT_FIELD] = about
+    return made
+
+
+def _offer_goal(state, title: str, *, now: float, about: str = "him") -> dict[str, int]:
+    from mind import goals
+    counts = {"minted": 0, "matched": 0, "uncited_archived": 0, "meta_refused": 0}
+    refused: list[dict[str, Any]] = []
+    goals._take_new(state, [{"title": title, "cites": ["i1"], "about": about}],
+                    _SOURCES, allowed=1, counts=counts, refused=refused, now=now)
+    counts["refused_rows"] = len(refused)
+    return counts
+
+
+def test_C1_A_FULL_SET_OF_GOALS_TAKES_A_STRONGER_NEWCOMER_AND_LETS_THE_STALEST_GO(store):
+    from mind import goals
+    now = seeded_now(store)
+    state = goals.empty_state()
+    for n in range(goals.ACTIVE_CAP):
+        _goal(state, f"Watch the owls on night {n}", at=now - (n + 1) * DAY)
+    out = _offer_goal(state, "Learn which owl is calling", now=now)
+    assert out["minted"] == 1 and not out.get("new_over_cap"), out
+    stalest = goals.find(state, goals.goal_id(f"Watch the owls on night {goals.ACTIVE_CAP - 1}"))
+    assert stalest["status"] == goals.PAUSED and stalest.get(goals.DISPLACED_BY_FIELD), stalest
+    assert len(goals.active_goals(state)) == goals.ACTIVE_CAP
+
+
+def test_C1_A_FULL_SET_OF_FRESH_GOALS_HOLDS_A_NEWCOMER_THAT_IS_NO_STRONGER(store):
+    from mind import goals
+    now = seeded_now(store)
+    state = goals.empty_state()
+    for n in range(goals.ACTIVE_CAP):
+        _goal(state, f"Watch the owls on night {n}", at=now)
+    out = _offer_goal(state, "Learn which owl is calling", now=now)
+    assert out["minted"] == 0 and out.get("new_over_cap") == 1, out
+
+
+def test_C1_A_SECOND_SELF_GOAL_COMPETES_WITH_THE_FIRST(store):
+    from mind import goals
+    now = seeded_now(store)
+    state = goals.empty_state()
+    old = _goal(state, "Get steadier at answering briefly", at=now - 3 * DAY, about="self")
+    out = _offer_goal(state, "Notice more about how I feel", now=now, about="self")
+    assert out["minted"] == 1 and out["meta_refused"] == 0, out
+    assert goals.find(state, old["id"])["status"] == goals.PAUSED
+    assert sum(1 for g in goals.active_goals(state) if goals.about_self(g)) == goals.META_CAP
+    #: and a third, no stronger than the fresh one it would displace, is held
+    held = _offer_goal(state, "Understand my own patience", now=now, about="self")
+    assert held["minted"] == 0 and held["refused_rows"] == 1, held

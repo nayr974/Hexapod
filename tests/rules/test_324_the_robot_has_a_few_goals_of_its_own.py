@@ -470,9 +470,9 @@ def test_a_SIXTH_active_goal_PAUSES_THE_STALEST(store):
     assert sum(1 for g in state["goals"] if g["status"] == "active") == goals.ACTIVE_CAP == 5
     assert all(by_id[f"goal number {n}"]["status"] == "active" for n in range(1, 6))
 
-    #: AND THE MODEL PATH REFUSES TO MINT A SIXTH IN THE FIRST PLACE, counted
-    #: rather than silent: the night must not spend its one new goal on a row
-    #: the ladder demotes the same second.
+    #: AND THE MODEL PATH'S SIXTH COMPETES (BRIEF 486; was refused on the
+    #: count): the night's cited newcomer is stronger than the stalest active
+    #: goal, which is paused with `displaced_by`, and the active set stays five.
     assert len([g for g in state["goals"] if g["status"] == "active"]) == 5
     goals.save(store, state, now=BASE)
     cite = seed_interest(store)
@@ -480,8 +480,15 @@ def test_a_SIXTH_active_goal_PAUSES_THE_STALEST(store):
                                                      "next_step": "check it tomorrow",
                                                      "cites": [cite]}]}),
                                    events=["something happened"]), TARGET)
-    assert out["minted"] == 0 and out["new_over_cap"] == 1, out
-    assert goals.find(goals.load(store), "a seventh thing") is None
+    assert out["minted"] == 1 and out["new_over_cap"] == 0 and out["displaced"] == 1, out
+    after = goals.load(store)
+    assert goals.find(after, "a seventh thing")["status"] == "active"
+    #: the stalest active one (goal 1, 5 days) was the one displaced; these
+    #: fixture goals cite nothing, so 471's rule then retires them to the archive
+    gone = [g for g in [*after["goals"], *after["archived"]]
+            if g.get(goals.DISPLACED_BY_FIELD)]
+    assert [g["id"] for g in gone] == ["goal number 1"], gone
+    assert gone[0][goals.DISPLACED_BY_FIELD]["title"] == "A seventh thing"
 
 
 def test_a_PLUS_0_5_delta_lands_as_PLUS_0_3_and_a_NEGATIVE_one_leaves_last_progressed(store):
