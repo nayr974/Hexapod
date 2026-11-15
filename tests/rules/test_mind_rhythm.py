@@ -64,9 +64,7 @@ def test_constants():
     assert rhythm.HEARD_UTTERANCES == 60
     assert rhythm.DEV_PERSIST_S == 600
     assert rhythm.OCCURRENCE_DEDUPE == 400
-    assert (rhythm.MINT_MIN_DATES, rhythm.MINT_MIN_SPAN_DAYS, rhythm.MINT_BUDGET_PER_DAY) == (
-        2, 2, 2,
-    )
+    assert (rhythm.MINT_MIN_DATES, rhythm.MINT_MIN_SPAN_DAYS) == (2, 2)
     assert rhythm.MINT_SALIENCE == 0.5
     assert rhythm.CATCHUP_DAYS == 3
     assert rhythm.ROTATE_KEEP_LINES == 20000
@@ -473,8 +471,10 @@ def test_the_mint_is_off_by_default(store):
     assert out["minted"] == []
 
 
-def test_the_mint_needs_two_dates_spanning_two_days_and_spends_a_budget_of_two(store):
-    """[rule 159] ">= 2 distinct dates spanning >= 2 days ... budget 2 per day"."""
+def test_the_mint_needs_two_dates_spanning_two_days_and_mints_two_of_three(store):
+    """[rule 159] ">= 2 distinct dates spanning >= 2 days ... budget 2 per day".
+    BRIEF 484 (4): the budget is pressure; three two-date patterns still mint
+    two and the third is held by `mint_pressure`."""
     from datetime import date
 
     store.set("knobs", rhythm.MINT_KNOB, {"value": True}, writer="test")
@@ -488,7 +488,8 @@ def test_the_mint_needs_two_dates_spanning_two_days_and_spends_a_budget_of_two(s
             )
     out = rhythm.nightly(store, None, date(2026, 9, 10))
     assert out["mint_enabled"] is True
-    assert len(out["minted"]) == rhythm.MINT_BUDGET_PER_DAY
+    assert len(out["minted"]) == 2
+    assert [h["held_by"] for h in out["held"]] == ["mint_pressure"]
 
 
 def test_every_deviation_kind_has_mint_prose(store):

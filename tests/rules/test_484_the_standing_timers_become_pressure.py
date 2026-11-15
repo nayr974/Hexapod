@@ -22,9 +22,9 @@ from brain.social import moment as moment_mod
 from brain.social import rows
 from brain.store import Store
 from mind.candidates import Candidate
-from mind.common import DEFAULT_TZ, epoch, iso
+from mind.common import DEFAULT_TZ, epoch, iso, local_date, read_state, stamps_pressure
 
-from mind import goals, mood
+from mind import goals, mood, rhythm
 
 ROOT = Path(__file__).resolve().parents[2]
 HOUR = 3600.0
@@ -277,3 +277,47 @@ def test_3_NO_STEP_IS_REFUSED_BY_THE_ROBOT_DAY():
     assert text.count("stepped_today(") == 2, text.count("stepped_today(")
     assert text.count("asked_today(") == 1
     assert "already taken today" not in text
+
+
+# ------------------------------------------- (4) rhythm's mint budget 2 a day
+
+
+def _deviation(store, kind: str, *dates: str) -> None:
+    for day in dates:
+        store.append("ledger", {"source": rhythm.LEDGER_SOURCE,
+                                "json": {"event": "deviation", "kind": kind,
+                                         "cell": "wkdy:9", "date": day}},
+                     writer="test")
+
+
+def test_4_PAST_TWO_MINTS_A_PATTERN_SEEN_ON_THREE_DATES_IS_MINTED_AND_A_TWO_DATE_ONE_HELD(
+        store):
+    days = [local_date(AFTERNOON - k * 86400.0, DEFAULT_TZ) for k in (9, 5, 2)]
+    store.set("knobs", rhythm.MINT_KNOB, {"value": True}, writer="test")
+    for kind in ("absence_unexpected", "music_absent", "music_unusual"):
+        _deviation(store, kind, days[0], days[1])
+    _deviation(store, "presence_unexpected", *days)
+    target = _dt.date.fromisoformat(local_date(AFTERNOON, DEFAULT_TZ))
+    out = rhythm.nightly(store, None, target, now=AFTERNOON)
+    assert len(out["minted"]) == 3, out
+    assert any("presence_unexpected" in arm for arm in out["minted"]), out
+    held = out["held"]
+    assert [h["kind"] for h in held] == ["music_unusual"], held
+    assert held[0]["held_by"] == "mint_pressure" and held[0]["pressure"] >= held[0]["want"]
+
+
+def test_4_THE_MINT_PRESSURE_DECAYS_AND_IS_KEPT_ON_THE_BASELINE(store):
+    days = [local_date(AFTERNOON - k * 86400.0, DEFAULT_TZ) for k in (9, 5)]
+    store.set("knobs", rhythm.MINT_KNOB, {"value": True}, writer="test")
+    _deviation(store, "absence_unexpected", *days)
+    target = _dt.date.fromisoformat(local_date(AFTERNOON, DEFAULT_TZ))
+    rhythm.nightly(store, None, target, now=AFTERNOON)
+    stamps = read_state(store, rhythm.BASELINE_STATE)[rhythm.MINT_STAMPS]
+    kw = {"weight": rhythm.MINT_W, "half_life": rhythm.MINT_HL_S}
+    soon = stamps_pressure(stamps, now=AFTERNOON + HOUR, **kw)
+    late = stamps_pressure(stamps, now=AFTERNOON + 20 * HOUR, **kw)
+    assert soon > late > 0.0
+
+
+def test_4_NO_MINT_IS_REFUSED_BY_A_DAILY_BUDGET():
+    assert "MINT_BUDGET_PER_DAY" not in _source("mind/src/mind/rhythm.py")

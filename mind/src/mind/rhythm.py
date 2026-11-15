@@ -28,6 +28,7 @@ State: `mind.rhythm_baseline` and `mind.rhythm_now`. The occurrence ledger is
 from __future__ import annotations
 
 import datetime as _dt
+import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date as _date
@@ -45,6 +46,8 @@ from .common import (
     local_dt,
     read_room,
     read_state,
+    stamps_add,
+    stamps_pressure,
     write_state,
 )
 
@@ -89,7 +92,18 @@ OCCURRENCE_DEDUPE = 400
 #: reachable" (2026-06-17).
 MINT_MIN_DATES = 2
 MINT_MIN_SPAN_DAYS = 2
-MINT_BUDGET_PER_DAY = 2
+#: **BRIEF 484 (4): NO BUDGET OF 2 A DAY; EACH MINT IS PRESSURE ON THE NEXT**
+#: (decisions 83 and 187). A mint leaves `MINT_W` halving every `MINT_HL_S`
+#: (`mint_stamps` on the baseline row, which this pass alone writes); a
+#: pattern's want is `MINT_WANT_PER_DATE` per distinct date it recurred on,
+#: and it is minted only while that clears the pressure. WORKING VALUES: last
+#: night's two leave 0.5, so a night of two-date patterns still mints two (the
+#: third meets 2.5 against 2.0), and a pattern seen on three dates or more
+#: gets through. Nobody takes a mint up, so it has no answered half-life.
+MINT_W = 1.0
+MINT_HL_S = 12 * 3600.0
+MINT_WANT_PER_DATE = 1.0
+MINT_STAMPS = "mint_stamps"
 MINT_SALIENCE = 0.5
 #: Rule 160: the nightly catch-up bound.
 CATCHUP_DAYS = 3
@@ -554,11 +568,16 @@ def occurrence_is_new(rows: Sequence[Mapping[str, Any]], kind: str, cell: str, d
     return True
 
 
-def mintable(rows: Sequence[Mapping[str, Any]], kind: str, cell: str) -> bool:
-    """Rule 159: two distinct dates spanning at least two days, for one (kind, cell)."""
-    dates = sorted(
+def _dates(rows: Sequence[Mapping[str, Any]], kind: str, cell: str) -> list[str]:
+    """The distinct dates one (kind, cell) occurred on, in order."""
+    return sorted(
         {str(r.get("date")) for r in rows if r.get("kind") == kind and r.get("cell") == cell}
     )
+
+
+def mintable(rows: Sequence[Mapping[str, Any]], kind: str, cell: str) -> bool:
+    """Rule 159: two distinct dates spanning at least two days, for one (kind, cell)."""
+    dates = _dates(rows, kind, cell)
     if len(dates) < MINT_MIN_DATES:
         return False
     from datetime import date as _date
@@ -783,7 +802,7 @@ def _mint_enabled(store: StoreLike) -> bool:
 
 
 def nightly(store: StoreLike, digest: Any, target_date: _date, *,
-            tz: str = DEFAULT_TZ) -> dict[str, Any]:
+            tz: str = DEFAULT_TZ, now: float | None = None) -> dict[str, Any]:
     """Rule 160's fold and rule 159's mint, as one nightly pass.
 
     Model-free. The fold is deterministic arithmetic over the day's samples and
@@ -816,15 +835,23 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
         write_state(store, BASELINE_STATE, baseline, writer=WRITER)
 
     minted: list[str] = []
+    held: list[dict[str, Any]] = []
     if _mint_enabled(store):
         from .curiosity import add as add_curiosity
 
+        now = time.time() if now is None else float(now)
+        stamps = list(baseline.get(MINT_STAMPS) or [])
         history = read_occurrences(store)
         pairs = sorted({(str(r.get("kind")), str(r.get("cell"))) for r in history})
         for kind, cell in pairs:
-            if len(minted) >= MINT_BUDGET_PER_DAY:
-                break  # rule 159: "budget 2 per day"
             if kind not in MINT_QUESTIONS or not mintable(history, kind, cell):
+                continue
+            #: BRIEF 484 (4): the pattern's want against what was minted lately.
+            want = MINT_WANT_PER_DATE * len(_dates(history, kind, cell))
+            bar = stamps_pressure(stamps, now=now, weight=MINT_W, half_life=MINT_HL_S)
+            if want <= bar:
+                held.append({"kind": kind, "cell": cell, "want": round(want, 4),
+                             "held_by": "mint_pressure", "pressure": round(bar, 4)})
                 continue
             arm = f"rhythm-{kind}-{cell}"
             out = add_curiosity(
@@ -837,9 +864,15 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
             # not minted, and must not spend the budget.
             if out.get("action") == "added":
                 minted.append(arm)
+                stamps = stamps_add(stamps, now, now=now, weight=MINT_W,
+                                    half_life=MINT_HL_S)
+        if minted:
+            baseline = dict(read_state(store, BASELINE_STATE) or baseline)
+            baseline[MINT_STAMPS] = stamps
+            write_state(store, BASELINE_STATE, baseline, writer=WRITER)
 
     return {"ok": True, "date": day, "folded": folded, "minted": minted,
-            "mint_enabled": _mint_enabled(store)}
+            "held": held, "mint_enabled": _mint_enabled(store)}
 
 
 def register_faculties() -> None:

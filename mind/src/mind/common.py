@@ -177,6 +177,38 @@ def pressure(at: float | None, *, now: float, weight: float, half_life: float,
     return float(weight) * half_life_scale(half_life, now - at)
 
 
+def stamps_pressure(stamps: Any, *, now: float, weight: float, half_life: float,
+                    answered_half_life: float | None = None) -> float:
+    """BRIEF 484: the sum of `pressure` over `[{at, answered_at?}, ...]`.
+
+    For a faculty whose acts are a list (a mint, a surfaced sighting) rather
+    than one stamp. An unreadable list or entry is no pressure.
+    """
+    total = 0.0
+    for stamp in stamps if isinstance(stamps, list) else ():
+        if not isinstance(stamp, Mapping):
+            continue
+        at, answered = stamp.get("at"), stamp.get("answered_at")
+        if not isinstance(at, (int, float)) or isinstance(at, bool):
+            continue
+        total += pressure(float(at), now=now, weight=weight, half_life=half_life,
+                          answered_at=(float(answered) if isinstance(answered, (int, float))
+                                       and not isinstance(answered, bool) else None),
+                          answered_half_life=answered_half_life)
+    return total
+
+
+def stamps_add(stamps: Any, at: float, *, now: float, weight: float, half_life: float,
+               floor: float = 0.05, **extra: Any) -> list[dict[str, Any]]:
+    """BRIEF 484: `stamps` with one more act at `at`, dropping any whose part
+    of the pressure is under `floor` (so the list stays short by decay, never
+    by a count)."""
+    kept = [dict(s) for s in (stamps if isinstance(stamps, list) else ())
+            if isinstance(s, Mapping) and stamps_pressure(
+                [s], now=now, weight=weight, half_life=half_life) >= floor]
+    return [*kept, {"at": round(float(at), 3), **extra}]
+
+
 # ------------------------------------------------------------------ strings
 
 _NON_ALNUM = re.compile(r"[^a-z0-9]+")
