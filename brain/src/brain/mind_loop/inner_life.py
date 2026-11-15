@@ -37,6 +37,7 @@ and the reason is in `choose_trigger`'s docstring.
 
 from __future__ import annotations
 
+import asyncio
 import json as _json
 import logging
 import math
@@ -3435,8 +3436,11 @@ class InnerLife:
         """
         now = self.now()
         store = self.store
-        readings = take_readings(store, now, expectation=self._expectation())
-        cursor = read_state(store, STATE) or {}
+        #: BRIEF 490 (1): the readings' scans (`_newest_arrival`,
+        #: `since_his_turn_s`, `_newest_object_id`) and the cursor, off the loop.
+        readings = await asyncio.to_thread(
+            take_readings, store, now, expectation=self._expectation())
+        cursor = await asyncio.to_thread(read_state, store, STATE) or {}
         before = cursor
         tz = mind_tz(self.mind)
         cursor, changed = arm(readings, cursor, now=now, tz=tz)

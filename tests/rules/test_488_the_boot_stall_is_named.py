@@ -97,7 +97,7 @@ async def test_before_ready_a_hold_is_a_boot_trace_not_a_warning(caplog):
 async def test_the_brain_arms_the_watch_from_its_knob():
     from brain.app import Brain, Config
 
-    assert Config.from_env({}).loop_lag_ms == 500.0
+    assert Config.from_env({}).loop_lag_ms == 200.0  # brief 490 (1)
     assert Config.from_env({"BRAIN_LOOP_LAG_MS": "0"}).loop_lag_ms == 0.0
     brain = Brain(Config(tier_a_url=OFFLINE_TIER_A, loop_lag_ms=250.0))
     watch = brain._start_loop_watch()

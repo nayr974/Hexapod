@@ -21,8 +21,8 @@ name of the task the loop is stepping. When the loop comes back, the
 heartbeat sees its own lateness and writes ONE line: how long, which task,
 the innermost frame of this repository's code, and the stack it sampled.
 Two timer callbacks and two thread wake-ups a tick; nothing on any path a
-turn takes. `BRAIN_LOOP_LAG_MS` sets the threshold (default 500 ms, past
-the relay's 400 ms horizon); 0 turns it off.
+turn takes. `BRAIN_LOOP_LAG_MS` sets the threshold (default 200 ms since
+brief 490 (1); 0 turns it off).
 
 WARNING once the brain is ready, INFO before: the boot's own startup work
 (the alignment's `/tokenize` POSTs, the store open) is on the loop by design
@@ -44,9 +44,14 @@ from typing import Any
 
 log = logging.getLogger(__name__)
 
-#: The default threshold, ms. Past the gaze relay's 400 ms horizon, so a stall
-#: that makes it stale is a stall this names.
-LOOP_LAG_MS = 500.0
+#: The default threshold, ms. BRIEF 490 (1): 200, down from 488's 500 (the
+#: gaze relay's 400 ms horizon, a bound for the head and not for his turn).
+#: `docs/rules/turn-latency-invariants.md` invariant 16 counts a synchronous
+#: call on the loop at p50 130 ms as a latency fault on every turn, and the
+#: speaker's cushion at a reply's start is 0.0 ms on 29 of 29, so a hold of a
+#: few hundred ms is a gap he hears. 200 is two `TICK_S`: the lowest hold the
+#: sampler is still awake inside to name its callee.
+LOOP_LAG_MS = 200.0
 #: Heartbeat and sampler cadence, s.
 TICK_S = 0.1
 #: At most one line per this many seconds; the rest are counted.

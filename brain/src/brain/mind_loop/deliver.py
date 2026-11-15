@@ -1057,13 +1057,18 @@ async def await_terminal(
     module is not a client of `reachy-iv`; the `runs` table is the durable
     record of the same event (contract, the `runs` row) and polling it needs no
     engine hook.
+
+    BRIEF 490 (1): both reads go through `asyncio.to_thread`. The poll runs
+    every `poll_s` for up to the whole wake or delivery timeout, beside the
+    turn it is waiting on, so a read held by the store's lock held the loop.
     """
     started = time.monotonic()
     deadline = started + timeout_s
     state = "PENDING"
     while time.monotonic() < deadline:
         try:
-            rows = store.query("runs", where={"run_id": run_id}, order="id desc", limit=1)
+            rows = await asyncio.to_thread(
+                store.query, "runs", where={"run_id": run_id}, order="id desc", limit=1)
         except Exception:  # noqa: BLE001
             rows = []
         if rows:
@@ -1073,7 +1078,8 @@ async def await_terminal(
         await asyncio.sleep(poll_s)
     text = ""
     try:
-        said = store.query(
+        said = await asyncio.to_thread(
+            store.query,
             "turns", where={"run_id": run_id, "role": "assistant"}, order="id desc", limit=1
         )
         text = str((said[0] if said else {}).get("text") or "")

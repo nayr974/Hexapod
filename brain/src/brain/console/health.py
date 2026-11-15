@@ -369,7 +369,13 @@ class HealthMonitor:
         if self.brain is not None:
             with contextlib.suppress(Exception):
                 brain_health = self.brain.health()
-        store = self._store_health()
+        #: BRIEF 490 (1): the console's own store reads off the loop -- the
+        #: store block (`state.session_id`, `schema_version`, a PRAGMA) and
+        #: perception's (the camera outage pair, the newest `tick_summary`).
+        #: `brain.health()` above stays on the loop: it is the running brain's
+        #: in-memory snapshot and is read on the loop that mutates it.
+        store = await asyncio.to_thread(self._store_health)
+        perception = await asyncio.to_thread(self._perception_health)
         obj = {
             "ts": _utcnow(),
             "status": brain_health.get("status", "unknown"),
@@ -406,7 +412,7 @@ class HealthMonitor:
             "decode_pacing": brain_health.get("decode_pacing"),
             "recall": brain_health.get(HEALTH_RECALL),
             "voice": brain_health.get("voice"),
-            "perception": self._perception_health(),
+            "perception": perception,
             # Task 34: what the Pi pulled. `brain/console/pulls.py` has the
             # whole argument; the short version is that the listener runs
             # `access_log=False`, so without this there is no row anywhere

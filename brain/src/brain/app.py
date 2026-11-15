@@ -1156,8 +1156,9 @@ class Config:
     prefix_warm_max_tokens: int = 8
     prefix_warm_max_passes: int = 3
     #: BRIEF 488 (2): the event-loop hold, ms, that `loop_watch.LoopLagWatch`
-    #: names with its callee. `BRAIN_LOOP_LAG_MS`; 0 turns it off.
-    loop_lag_ms: float = 500.0
+    #: names with its callee. `BRAIN_LOOP_LAG_MS`; 0 turns it off. BRIEF 490
+    #: (1): 200, `loop_watch.LOOP_LAG_MS`'s reason.
+    loop_lag_ms: float = 200.0
     #: TASK 46 ITEM 3: seconds between PERIODIC warms while a voice session is
     #: open, and equally the minimum gap since a warm of any kind.
     #: `BRAIN_PREFIX_WARM_PERIOD_S`; 0 turns the loop off and leaves every
@@ -1591,7 +1592,7 @@ class Config:
             prefix_warm=_flag(get("BRAIN_PREFIX_WARM"), True),
             prefix_warm_max_tokens=int(get("BRAIN_PREFIX_WARM_MAX_TOKENS", "8")),
             prefix_warm_max_passes=max(1, min(3, int(get("BRAIN_PREFIX_WARM_MAX_PASSES", "3")))),
-            loop_lag_ms=max(0.0, float(get("BRAIN_LOOP_LAG_MS", "500"))),
+            loop_lag_ms=max(0.0, float(get("BRAIN_LOOP_LAG_MS", "200"))),
             prefix_warm_period_s=max(
                 0.0, float(get("BRAIN_PREFIX_WARM_PERIOD_S",
                                str(PREFIX_WARM_PERIOD_S)))
@@ -5662,7 +5663,11 @@ class Brain:
                 #: before 412 the whole prelude was compared and every reseal
                 #: on gx10-1 (2026-11-08, ten in 3.5 h) found it changed.
                 sealed = self.prelude
-                prelude = prelude_for_store(
+                #: BRIEF 490 (1): the prelude's store reads (the day boundary,
+                #: the session id, the curiosity scan) off the loop, as the
+                #: alignment below already is.
+                prelude = await asyncio.to_thread(
+                    prelude_for_store,
                     self.store, self.config.memory_dir,
                     count_tokens=self.assembler.count_tokens,
                     on_my_mind_wording=getattr(sealed, "on_my_mind_wording", None) or None)

@@ -1399,15 +1399,18 @@ class MindLoop:
             return {"skipped": "asleep"}
         now = self.now()
         async with self._lock:
+            #: BRIEF 490 (1): `reflective_open` was an ARGUMENT here, so it was
+            #: evaluated on the loop before the thread started (its
+            #: `last_turn_at` is a `turns` query); now it is read in the thread.
             picked = await asyncio.to_thread(
-                deliver.pick,
-                self.store,
-                now,
-                session_id=self.config.session_id,
-                reflective_open=residents.reflective_open(
-                    self.store, self.config.session_id, now
-                ),
-            )
+                lambda: deliver.pick(
+                    self.store,
+                    now,
+                    session_id=self.config.session_id,
+                    reflective_open=residents.reflective_open(
+                        self.store, self.config.session_id, now
+                    ),
+                ))
             if picked is None:
                 return {"skipped": "nothing to deliver"}
             turn = deliver.deliver_turn(picked, session_id=self.config.session_id)

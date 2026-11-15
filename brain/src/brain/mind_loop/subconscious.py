@@ -1124,10 +1124,38 @@ class Subconscious:
 
     # -- the rows --------------------------------------------------------
 
-    def read_rows(self, now: float) -> list[Event]:
+    def fetch_rows(self) -> tuple[dict[str, Any], Any, Any] | None:
+        """BRIEF 490 (1): `read_rows`' store reads alone, so `run` can take
+        them on a worker thread: the cursor row and the two scans past it.
+        None when the cursor has never been written (`read_rows` adopts, once,
+        on a first start); a failed scan is no rows, the next tick's."""
+        state = dict(read_state(self.store, CURSOR_STATE) or {})
+        cursor = dict(state.get("cursor") or {})
+        if "ledger" not in cursor:
+            return None
+        try:
+            ledger = self.store.query("ledger", where={"id": {">": as_int(cursor["ledger"])}},
+                                      order="id asc", limit=LEDGER_SCAN)
+            turns = self.store.query("turns", where={"id": {">": as_int(cursor.get("turns"))}},
+                                     order="id asc", limit=LEDGER_SCAN)
+        except Exception:  # noqa: BLE001 - a missed read is the next one's
+            log.warning("subconscious: the rows could not be read", exc_info=True)
+            return state, [], []
+        return state, ledger, turns
+
+    def read_rows(self, now: float,
+                  fetched: tuple[dict[str, Any], Any, Any] | None = None) -> list[Event]:
         """The starting rows since the cursor, oldest first. A cursor that has
         never been written ADOPTS the newest ids and starts nothing, so a
-        first start does not think about the whole ledger."""
+        first start does not think about the whole ledger.
+
+        `fetched` is `fetch_rows`' answer, read off the loop; without one the
+        reads are taken here, as before 490."""
+        if fetched is not None:
+            state, ledger, turns = fetched
+            state = dict(state)
+            cursor = dict(state.get("cursor") or {})
+            return self._events(now, state, cursor, ledger, turns)
         state = dict(read_state(self.store, CURSOR_STATE) or {})
         cursor = dict(state.get("cursor") or {})
         try:
@@ -1146,6 +1174,11 @@ class Subconscious:
         except Exception:  # noqa: BLE001 - a missed read is the next one's
             log.warning("subconscious: the rows could not be read", exc_info=True)
             return []
+        return self._events(now, state, cursor, ledger, turns)
+
+    def _events(self, now: float, state: dict[str, Any], cursor: dict[str, Any],
+                ledger: Any, turns: Any) -> list[Event]:
+        """The rows read past the cursor, as events; the cursor moved past them."""
         events: list[Event] = []
         a_looks = 0
         for row in ledger or ():
@@ -1412,7 +1445,10 @@ class Subconscious:
         #: BRIEF 458 (5): the let-pass checks whose window has closed, judged
         #: by the agenda cooling's own watcher over the attention row.
         self.settle_attention(now)
-        events = self.read_rows(now)
+        #: BRIEF 490 (1): the two scans past the cursor, every `WATCH_S`, off
+        #: the loop; classifying and moving the cursor stay on it.
+        fetched = await asyncio.to_thread(self.fetch_rows)
+        events = self.read_rows(now, fetched)
         waiting = self.offer(events, now) if events else len(self.waiting)
         started = self.maybe_start(now)
         return {"events": len(events), "waiting": waiting, "started": started}

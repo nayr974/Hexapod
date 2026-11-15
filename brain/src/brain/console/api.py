@@ -1096,7 +1096,8 @@ def build_router(api: ConsoleAPI) -> APIRouter:
             )
         params = request.query_params
         limit = _limit(params.get("limit"))
-        rows = _query(api, table, _where(params.get("where")), params.get("order"), limit)
+        rows = await asyncio.to_thread(
+            _query, api, table, _where(params.get("where")), params.get("order"), limit)
         return _page(rows, limit, table=table, rows=rows)
 
     @router.get("/state/{table}/{key}", summary="one keyed row")
@@ -1107,7 +1108,7 @@ def build_router(api: ConsoleAPI) -> APIRouter:
                 404, f"{table!r} is not a readable store table", {"tables": list(READABLE_TABLES)}
             )
         try:
-            row = api.store.get(table, key)
+            row = await asyncio.to_thread(api.store.get, table, key)
         except (UnknownTableError, TableKindError) as exc:
             raise ConsoleError(404, str(exc), {"table": table, "key": key}) from None
         if row is None:
@@ -1318,10 +1319,14 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         if params.get("run_id"):
             where["run_id"] = params["run_id"]
         limit = _limit(params.get("limit"))
-        rows = _query(api, "runs", where, params.get("order") or "id desc", limit)
+        order = params.get("order") or "id desc"
         #: TASK 112 B.3: `trigger` and `was_silent`, derived from the turns
         #: rows that already carry them. ONE query for the whole page.
-        rows = domain_views.run_derivations(api.store, rows)
+        #: BRIEF 490 (1): both reads off the loop, like every `/mind/*` route
+        #: (a lambda and not a nested def, so task 188's pin still sees the
+        #: `runs` read inside the handler that resolved its scope).
+        rows = await asyncio.to_thread(lambda: domain_views.run_derivations(
+            api.store, _query(api, "runs", where, order, limit)))
         return _page(rows, limit, session=scope, runs=rows)
 
     @router.get("/turns", summary="the transcript")
@@ -1339,7 +1344,7 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         if params.get("since"):
             where["ts"] = {">=": params["since"]}
         limit = _limit(params.get("limit"))
-        rows = _query(api, "turns", where, params.get("order") or "id desc", limit)
+        order = params.get("order") or "id desc"
         #: TASK 303: EVERY USER ROW CARRIES THE BOUND NAME. The chat panel
         #: rendered `turns.speaker` -- the raw diarizer tag -- and fell back
         #: to "you" on a NULL, so a turn the brain had NAMED showed as
@@ -1347,7 +1352,11 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         #: The resolution is `binder.label_for`, the same one the model's
         #: user line uses, applied here and in the live `turn` event through
         #: one function.
-        rows = [with_speaker_label(api.store, row) for row in rows]
+        #: BRIEF 490 (1): the page and its labels are read off the loop (a
+        #: lambda for the reason `/runs` gives).
+        rows = await asyncio.to_thread(lambda: [
+            with_speaker_label(api.store, row)
+            for row in _query(api, "turns", where, order, limit)])
         return _page(rows, limit, session=scope, turns=rows)
 
     @router.get("/jobs", summary="jobs with schedule, last run, after-guard state")
@@ -1361,7 +1370,9 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         """
         api.authorize(request)
         stamps = _flag(request.query_params.get("stamps"), name="stamps")
-        rows, stamps_hidden = _job_rows(api, stamps=stamps)
+        #: BRIEF 490 (1): the paged scan is read off the loop; the scheduler's
+        #: live view below is in-memory and stays on it.
+        rows, stamps_hidden = await asyncio.to_thread(_job_rows, api, stamps=stamps)
         scheduler = api.scheduler
         specs: dict[str, Any] = {}
         if scheduler is not None:
@@ -1413,7 +1424,8 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         if params.get("since"):
             where["ts"] = {">=": params["since"]}
         limit = _limit(params.get("limit"))
-        rows = _query(api, "ledger", where, params.get("order") or "id desc", limit)
+        rows = await asyncio.to_thread(
+            _query, api, "ledger", where, params.get("order") or "id desc", limit)
         return _page(rows, limit, ledger=rows)
 
     # ------------------------------------------------- the mind's history views
@@ -1579,7 +1591,7 @@ def build_router(api: ConsoleAPI) -> APIRouter:
     @router.get("/knobs", summary="every declared knob with its bounds")
     async def knob_list(request: Request) -> dict[str, Any]:
         api.authorize(request)
-        rows = _query(api, "knobs", {}, "key asc", MAX_LIMIT)
+        rows = await asyncio.to_thread(_query, api, "knobs", {}, "key asc", MAX_LIMIT)
         #: TASK 244: READ ONCE FOR THE WHOLE LIST, so every row in one answer
         #: is overlaid from the same reading of the running config -- two
         #: reads could straddle an applier and publish two gate modes from
@@ -1603,7 +1615,7 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         body = await _json_body(request)
         if "value" not in body:
             raise ConsoleError(422, "the body must be {\"value\": ...}", {"name": name})
-        row = api.store.get("knobs", name)
+        row = await asyncio.to_thread(api.store.get, "knobs", name)
         if row is None:
             raise ConsoleError(
                 404,
@@ -1784,7 +1796,7 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         written: dict[str, Any] = {}
         for field, value in body.items():
             name = voicemod.SETTINGS_KNOBS[field]
-            row = api.store.get("knobs", name)
+            row = await asyncio.to_thread(api.store.get, "knobs", name)
             if row is None:
                 raise ConsoleError(404, f"there is no knob {name!r}", {"name": name})
             typed = knobmod.validate(name, row, value)
@@ -1810,7 +1822,7 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         api.authorize(request)
         from ..turn import fixups
 
-        row = api.store.get("state", "stt_substitutions")
+        row = await asyncio.to_thread(api.store.get, "state", "stt_substitutions")
         stored = ((row or {}).get("json") or {}).get("rules") if row else None
         return {
             "builtin": [[h, w] for h, w in fixups.FIXUPS.items()],
@@ -1896,7 +1908,8 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         session = body.get("session") or api.session_id
         seq_floor = 0
         with contextlib.suppress(Exception):
-            rows = api.store.query(
+            rows = await asyncio.to_thread(
+                api.store.query,
                 "turns", where={"session_id": session}, order="turn_seq desc", limit=1
             )
             seq_floor = int((rows[0].get("turn_seq") if rows else 0) or 0)
@@ -1910,7 +1923,8 @@ def build_router(api: ConsoleAPI) -> APIRouter:
             # different turns. The relabel is about the utterance the console
             # is looking at, which is the newest one carrying this tag.
             with contextlib.suppress(Exception):
-                seen = api.store.query(
+                seen = await asyncio.to_thread(
+                    api.store.query,
                     "turns",
                     where={"session_id": session, "speaker": speaker_id},
                     order="turn_seq desc",
@@ -1991,7 +2005,7 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         session_id = body.get("session_id") or None
         previous = None
         with contextlib.suppress(Exception):
-            previous = api.store.current_session_id()
+            previous = await asyncio.to_thread(api.store.current_session_id)
         try:
             result = api.store.day_boundary(writer=WRITER, session_id=session_id)
         except Exception as exc:
@@ -2032,7 +2046,8 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         body = await _json_body(request)
         from . import danger
 
-        current = danger.plan(api.store._conn, api.mint_crops_dir)
+        #: BRIEF 490 (1): a COUNT(*) over every table, `ledger` included.
+        current = await asyncio.to_thread(danger.plan, api.store._conn, api.mint_crops_dir)
         if body.get("dry_run") is True:
             return {"dry_run": True, **current,
                     "backup_dir": str(api.wipe_backup_dir),
@@ -2190,7 +2205,8 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         api.authorize(request)
         pid = (request.query_params.get("pid") or "").strip()
         which = (request.query_params.get("which") or "face").strip()
-        crop = api.read_mint_crop(pid, which)
+        #: BRIEF 490 (1): `_named_pid` is an `entities` query; the files too.
+        crop = await asyncio.to_thread(api.read_mint_crop, pid, which)
         meta = crop["meta"]
         headers = {
             "Cache-Control": "no-store",
@@ -2221,8 +2237,8 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         """
         api.authorize(request)
         params = request.query_params
-        return perception_views.room(
-            api.store,
+        return await asyncio.to_thread(
+            perception_views.room, api.store,
             hours=_int_param(params.get("hours"), perception_views.DEFAULT_HOURS,
                              1, perception_views.MAX_HOURS),
         )
@@ -2248,14 +2264,14 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         key = (params.get("key") or "").strip()
         hours = params.get("hours")
         if not key:
-            rows = perception_views.people(api.store)
+            rows = await asyncio.to_thread(perception_views.people, api.store)
             #: 269 STEP 4: this index is unbounded -- `perception_views.
             #: people` returns every row -- so the page IS the population
             #: and `total` equals `returned` rather than being unknown.
             return {"view": "people", "count": len(rows),
                     "returned": len(rows), "total": len(rows), "people": rows}
-        return perception_views.person(
-            api.store, key,
+        return await asyncio.to_thread(
+            perception_views.person, api.store, key,
             hours=None if hours in (None, "") else _int_param(
                 hours, perception_views.DEFAULT_HOURS, 1, perception_views.MAX_HOURS),
         )
@@ -2276,8 +2292,8 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         the rows.
         """
         api.authorize(request)
-        return perception_views.faults(
-            api.store,
+        return await asyncio.to_thread(
+            perception_views.faults, api.store,
             hours=_int_param(request.query_params.get("hours"),
                              perception_views.DEFAULT_HOURS, 1,
                              perception_views.MAX_HOURS),
@@ -2305,7 +2321,7 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         already reads, so a row here and a row there are the same row.
         """
         api.authorize(request)
-        rows = perception_views.people(api.store)
+        rows = await asyncio.to_thread(perception_views.people, api.store)
         named, unnamed = [], []
         for row in rows:
             if row.get("name"):
@@ -2369,7 +2385,7 @@ def build_router(api: ConsoleAPI) -> APIRouter:
                                {"rule": refusal.rule, "insistable": True,
                                 "insist_with": {"insist": True}})
         anon = enrolmod.entity_key(pid)
-        row = api.store.get("entities", anon)
+        row = await asyncio.to_thread(api.store.get, "entities", anon)
         if row is None or row.get("kind") != "person":
             raise ConsoleError(404, "no anonymous person has this pid", {"key": anon})
         if str(row.get("label") or "").strip() or str(row.get("merged_into") or "").strip():
@@ -2389,7 +2405,9 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         # case, so "ryan" beside "Ryan" would be a second row and a second face
         # under one name, which is the same fault by another spelling.
         wanted = name.casefold()
-        for other in api.store.query("entities", where={"kind": "person"}, limit=5000):
+        people = await asyncio.to_thread(
+            api.store.query, "entities", where={"kind": "person"}, limit=5000)
+        for other in people:
             label = str(other.get("label") or "").strip()
             held = str(other.get("face_person_id") or "").strip()
             if label and label.casefold() == wanted and held and held != pid:
@@ -2508,7 +2526,7 @@ def build_router(api: ConsoleAPI) -> APIRouter:
             # Not counted as a pull: a request with no `ref` is not the robot
             # asking about an object, and `_try_object_look` never sends one.
             raise ConsoleError(400, "missing ?ref=<object>", None)
-        answer = perception_views.object_bearing(api.store, ref)
+        answer = await asyncio.to_thread(perception_views.object_bearing, api.store, ref)
         api.pulls.record(OBJECT_BEARING, found=bool(answer.get("found")), ref=ref)
         return answer
 
@@ -2533,8 +2551,8 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         """
         api.authorize(request)
         raw = (request.query_params.get("long") or "0").strip().lower()
-        answer = perception_views.refresh_target(
-            api.store, long_=raw in ("1", "true", "yes"))
+        answer = await asyncio.to_thread(
+            perception_views.refresh_target, api.store, long_=raw in ("1", "true", "yes"))
         # `found` is always true here, so `mode` is what distinguishes an idle
         # glance that had something overdue from one that swept a cold sector.
         api.pulls.record(REFRESH_TARGET, found=bool(answer.get("found")),
@@ -2692,7 +2710,7 @@ async def _robot_action(
         from . import danger
 
         if body.get("force") is not True:
-            live = _runs_in_flight(api.store, 900)
+            live = await asyncio.to_thread(_runs_in_flight, api.store, 900)
             if live:
                 raise ConsoleError(409, "a run is in flight; wait, or send force",
                                    {"runs": live[:10], "force_with": {"force": True}})
@@ -2802,7 +2820,7 @@ async def _robot_action(
 
         if "level" not in body:
             raise ConsoleError(422, 'volume takes {"level": 0..100}', {"action": action})
-        row = api.store.get("knobs", "robot.volume") or {
+        row = await asyncio.to_thread(api.store.get, "knobs", "robot.volume") or {
             "type": "int", "min": 0, "max": 100, "key": "robot.volume"
         }
         level = knobmod.validate("robot.volume", row, body["level"])
