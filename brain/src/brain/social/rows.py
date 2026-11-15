@@ -1488,9 +1488,17 @@ DEFER_MAX_ASKS = 3
 #: (design 3.4: "antennas at rung 1 if the episode lasts >= 2 s").
 EPISODE_RUNG1_S = 2.0
 
-#: Per-person cooldown after an act, so a person who keeps glancing is not
-#: answered on every glance. Not a daily cap (D2's ruling); a refractory.
+#: Per-person, after an act, so a person who keeps glancing is not answered on
+#: every glance. Not a daily cap (D2's ruling). **BRIEF 484 (12): PRESSURE,
+#: NOT A 30 s REFRACTORY** (decisions 83 and 187): the last act on a person
+#: leaves `ACT_W` halving every `ACT_COOLDOWN_S` (the old refractory, kept as
+#: the half-life so the persisted `cooldowns` keep their meaning: `at + 30`).
+#: An opening is answered while its want clears it: 1 for a glance, plus one
+#: per `EPISODE_RUNG1_S` the attentive episode has lasted, so a glance waits
+#: the old 30 s and a look he holds two seconds clears it at any time. Nobody
+#: takes a wordless answer up, so it has no answered half-life.
 ACT_COOLDOWN_S = 30.0
+ACT_W = 2.0
 
 
 __all__ = [
@@ -1589,6 +1597,7 @@ __all__ = [
     "ACT_COMPOSED",
     "ACTIVITY_CADENCE_S",
     "ACT_COOLDOWN_S",
+    "ACT_W",
     "ACT_EMOTION",
     "ACT_GLANCE",
     "ACT_KEYS",

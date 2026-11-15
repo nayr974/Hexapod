@@ -84,7 +84,7 @@ ENDED_RUNS_CAP = 32
 
 
 def answerable(*, kind: str, speaking: bool, resting: bool,
-               cooldown_left_s: float) -> bool:
+               pressure: float = 0.0, want: float = 1.0) -> bool:
     """Whether an opening of `kind` may be answered at all.
 
     THREE REFUSALS, each a different question, and NONE of them about the kind:
@@ -93,8 +93,9 @@ def answerable(*, kind: str, speaking: bool, resting: bool,
         voice (plan C2: "no act while `speaking` or `resting`");
       * `resting` -- read from the same in-process scalar C1 reads, never from
         the `body.rest` row (deviation 2);
-      * the per-person cooldown, so a person who glances up repeatedly is not
-        answered on every glance. A refractory, not a daily cap (D2's ruling).
+      * the per-person PRESSURE of the last act (BRIEF 484 (12); was a 30 s
+        refractory), so a person who glances up repeatedly is not answered on
+        every glance unless the look is held: `want` must clear `pressure`.
 
     THE VOCABULARY LIVES IN `rung_for` AND NOWHERE ELSE. This function had a
     fourth refusal -- a kind check -- and the audit scored its removal as a HOLE:
@@ -107,7 +108,14 @@ def answerable(*, kind: str, speaking: bool, resting: bool,
     del kind                               # the vocabulary is `rung_for`'s
     if speaking or resting:
         return False
-    return cooldown_left_s <= 0.0
+    return float(want) > float(pressure)
+
+
+def answer_want(episode_s: float | None) -> float:
+    """BRIEF 484 (12): an opening's want: 1, plus one per `EPISODE_RUNG1_S`
+    the attentive episode has lasted (None, "the row did not say", is 0)."""
+    held = max(0.0, float(episode_s)) if isinstance(episode_s, (int, float)) else 0.0
+    return 1.0 + held / rows.EPISODE_RUNG1_S
 
 
 def rung_for(*, kind: str, episode_s: float | None, policy_kind: str | None,
@@ -613,9 +621,9 @@ class Answerer:
         #: could not have refused at any depth at all.
         #: BRIEF 459: `quiet()`, from the first heavy blink and latched.
         resting = self._moment.quiet()
-        left = self._cooldown_left(who)
         if not answerable(kind=kind, speaking=speaking, resting=resting,
-                          cooldown_left_s=left):
+                          pressure=self._act_pressure(who),
+                          want=answer_want(episode_s)):
             self.declined += 1
             #: BRIEF 453 x 459: a quiet refusal is counted under its own name.
             if resting and not speaking:
@@ -680,14 +688,14 @@ class Answerer:
         For a scene event that armed the inner life BELOW `IMMEDIATE_BAND`: the
         speech band's reaction is the inner life's (382), and what it does not
         take gets a wordless look. Answer's doors, in answer's order -- speaking
-        or asleep, the per-who refractory, the boot hold -- and the glance is
+        or asleep, the per-who pressure (484), the boot hold -- and the glance is
         skipped where it is invisible (the head already following). Nothing here
         touches the inner life's cursor, so the scene pressure does not move.
         """
-        left = self._cooldown_left(who)
         #: BRIEF 459: `quiet()` -- no wordless bid once the eyes blink.
         if not answerable(kind=rows.WHY_SCENE_ARM, speaking=speaking,
-                          resting=self._moment.quiet(), cooldown_left_s=left):
+                          resting=self._moment.quiet(),
+                          pressure=self._act_pressure(who)):
             self.declined += 1
             return None
         if self.boot_hold_left() > 0.0:
@@ -1492,13 +1500,19 @@ class Answerer:
             return int(len(robots(self._session_id) or ()))
         return 1 if self._hub is not None else 0
 
-    def _cooldown_left(self, who: Any) -> float:
+    def _act_pressure(self, who: Any) -> float:
+        """BRIEF 484 (12): the last act on `who`'s pressure now (0.0 with none).
+        The moment keeps `at + ACT_COOLDOWN_S` (`_cooldowns`), so `at` is read
+        back from it and the persisted shape is unchanged."""
         if not isinstance(who, str):
             return 0.0
         until = getattr(self._moment, "_cooldowns", {}).get(who)
         if until is None:
             return 0.0
-        return max(0.0, until - self._clock())
+        from mind.common import pressure
+
+        return pressure(float(until) - rows.ACT_COOLDOWN_S, now=self._clock(),
+                        weight=rows.ACT_W, half_life=rows.ACT_COOLDOWN_S)
 
     def _append(self, row: dict[str, Any]) -> None:
         try:
@@ -1565,6 +1579,7 @@ __all__ = [
     "Answerer",
     "WRITER",
     "act_row",
+    "answer_want",
     "answerable",
     "outcome_row",
     "rung_for",

@@ -555,3 +555,67 @@ def test_11_NO_REMARK_OR_INTERPRETATION_IS_REFUSED_BY_A_COUNT():
     assert '"capped"' not in text and '"too_soon"' not in text
     rows_text = _source("brain/src/brain/social/rows.py")
     assert not re.search(r"^(L4_CAPS|RUNG4_REFRACTORY_S)\b", rows_text, re.M)
+
+
+# --------- (12) WITHDRAW 1800, MUSIC_GAP 1800, ACT_COOLDOWN 30 (REGREET 300 kept)
+
+
+def test_12_A_DISMISSALS_WITHDRAWAL_ENDS_SOON_AFTER_HE_SPEAKS_AGAIN_AND_LASTS_IF_HE_DOES_NOT(
+        store):
+    from brain.social import addressing
+
+    base = time.time()
+    gate, now = _gate(store, base - 300.0)
+    moment = gate._moment  # noqa: SLF001
+    moment.withdraw("id:Ryan", for_s=addressing.WITHDRAW_S)
+    now[0] = base
+    assert moment.withdrawn_from("id:Ryan") is True
+    #: Left alone it is the old half hour's pressure, decaying.
+    assert moment.withdraw_pressure("id:Ryan") > 1.0
+    store.append("turns", {"session_id": "reachy", "role": "user", "text": "ok, hi again",
+                           "source": "voice", "run_id": "run-484-12"},
+                 writer="brain.turn.engine")
+    now[0] = base + 130.0
+    #: Inside the old 30 minutes, his next turn has let it go.
+    assert moment.withdrawn_from("id:Ryan") is False
+
+
+def test_12_A_HELD_LOOK_IS_ANSWERED_INSIDE_THE_OLD_30S_AND_A_GLANCE_IS_HELD():
+    from brain.social import bid
+    from brain.social import rows as social_rows
+
+    fresh = 2.0 * 0.5 ** (5.0 / social_rows.ACT_COOLDOWN_S)   # an act 5 s ago
+    glance = bid.answer_want(None)
+    held_look = bid.answer_want(2 * social_rows.EPISODE_RUNG1_S)
+    assert bid.answerable(kind="glance", speaking=False, resting=False,
+                          pressure=fresh, want=glance) is False
+    assert bid.answerable(kind="glance", speaking=False, resting=False,
+                          pressure=fresh, want=held_look) is True
+    #: The rules stay rules: speaking refuses whatever the want.
+    assert bid.answerable(kind="glance", speaking=True, resting=False,
+                          pressure=0.0, want=held_look) is False
+
+
+def test_12_THE_LAST_SCROBBLES_PRESSURE_DECIDES_A_MUSIC_START():
+    from mind.common import pressure
+
+    from mind import intentions
+
+    at = AFTERNOON
+    kw = {"weight": intentions.MUSIC_W, "half_life": intentions.MUSIC_HL_S}
+    assert pressure(at, now=at + 600.0, **kw) >= intentions.MUSIC_WANT
+    assert pressure(at, now=at + intentions.MUSIC_HL_S + 1.0, **kw) < intentions.MUSIC_WANT
+
+
+def test_12_NONE_OF_THE_FOUR_IS_A_WINDOW_THAT_REFUSES_SAVE_THE_KEPT_REGREET():
+    assert "MUSIC_GAP_S" not in _source("mind/src/mind/intentions.py")
+    bid_text = _source("brain/src/brain/social/bid.py")
+    assert "cooldown_left_s" not in bid_text
+    moment_text = _source("brain/src/brain/social/moment.py")
+    assert "if self._clock() >= until:" not in moment_text
+    #: KEPT, and why: it is perception's confirmed-enter re-greet window
+    #: (`perception.people.REGREET_AFTER_SECONDS`), mirrored and held equal by
+    #: test 452 -- the definition of an arrival, a measurement.
+    from brain.social import rows as social_rows
+
+    assert social_rows.ARRIVAL_REGREET_S == 300.0

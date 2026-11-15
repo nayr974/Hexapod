@@ -81,6 +81,7 @@ from .common import (
     as_int,
     epoch,
     local_date,
+    pressure,
     read_state,
     slug,
     truncate,
@@ -274,9 +275,15 @@ CLOCK_RE = _re.compile(
 #: How long an arming stays offerable on the agenda. Past it the opening has
 #: gone and the intention waits for the next one.
 ARMED_SHELF_S = 1800.0
-#: A scrobble is MUSIC STARTING only after this much silence; a track change
-#: inside a session is not an opening.
-MUSIC_GAP_S = 1800.0
+#: A scrobble is MUSIC STARTING only once the last scrobble's pressure is
+#: under `MUSIC_WANT`; a track change inside a session is not an opening.
+#: **BRIEF 484 (12): PRESSURE, NOT A 1800 s GAP** (decisions 83 and 187): the
+#: last scrobble leaves `MUSIC_W` halving every `MUSIC_HL_S` (the old gap), so
+#: after one track the next start waits the old 30 minutes. Nobody takes a
+#: scrobble up, so it has no answered half-life. Working values.
+MUSIC_W = 2.0
+MUSIC_HL_S = 1800.0
+MUSIC_WANT = 1.0
 #: Ledger rows the matcher scans per call; the cursor resumes after the last.
 ARM_BATCH = 500
 #: The ledger rows the five openings are read from (brief 445 (3)). Spelled
@@ -456,7 +463,8 @@ def arm(store: StoreLike, *, now: float) -> list[str]:
             at = epoch(entry.get("ts")) or now
             last = as_float(state.get(MUSIC_SEEN))
             state[MUSIC_SEEN] = at
-            if last and at - last < MUSIC_GAP_S:
+            if last and pressure(last, now=at, weight=MUSIC_W,
+                                 half_life=MUSIC_HL_S) >= MUSIC_WANT:
                 continue
         if opening is None:
             continue

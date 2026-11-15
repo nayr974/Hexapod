@@ -1288,8 +1288,11 @@ class Moment:
         self.migrations_moved = 0
         self.migrations_empty = 0
         self.migrations_stale = 0
-        #: who -> the monotonic instant the withdrawal expires
+        #: who -> the dismissal's monotonic instant plus its half-life (BRIEF
+        #: 484: the pressure's; the persisted remaining seconds are unchanged)
         self._withdrawn: dict[str, float] = {}
+        #: who -> that withdrawal's half-life, when this process was given it.
+        self._withdraw_hl: dict[str, float] = {}
         self._episodes: dict[str, Any] = {}
         self._cooldowns: dict[str, float] = {}
         self._boredom_at: float | None = None
@@ -1868,15 +1871,56 @@ class Moment:
         return live
 
     def withdraw(self, who: str, *, for_s: float) -> None:
-        """Hold `who` at arm's length until the cooldown ends (design 3.3)."""
-        self._withdrawn[who] = self._clock() + max(0.0, float(for_s))
+        """Hold `who` at arm's length (design 3.3). BRIEF 484 (12): `for_s` is
+        the HALF-LIFE of the withdrawal's pressure, no longer a deadline.
 
-    def withdrawn_from(self, who: str) -> bool:
+        `_withdrawn[who]` stays `at + for_s` (so the persisted remaining seconds
+        and a restart's correction are unchanged) and `at` is read back from it
+        with the half-life this process was given (`addressing.WITHDRAW_S` for
+        one it was not: the only production value)."""
+        half = max(0.0, float(for_s))
+        self._withdrawn[who] = self._clock() + half
+        self._withdraw_hl[who] = half
+
+    def withdraw_pressure(self, who: str) -> float:
+        """BRIEF 484 (12): the withdrawal's pressure on `who` now, 0.0 with none.
+
+        `WITHDRAW_W` at the dismissal, halving every half-life (the old 30
+        minutes), and from his next voice turn after it (`since_his_turn_s`,
+        the one reader of a turn of his) every `WITHDRAW_ANSWERED_HL_S`: he
+        took the robot up again, so it comes back within a minute or two.
+        """
         until = self._withdrawn.get(who)
         if until is None:
+            return 0.0
+        from mind.common import pressure
+
+        from . import addressing
+
+        half = self._withdraw_hl.get(who, addressing.WITHDRAW_S)
+        now = self._clock()
+        at = until - half
+        answered = None
+        try:
+            from ..mind_loop.inner_life import since_his_turn_s
+
+            since = since_his_turn_s(self._store, now=self._wall())
+            if since is not None and now - since > at + WITHDRAW_TURN_GRACE_S:
+                answered = now - since
+        except Exception:  # noqa: BLE001 - a reading never costs the withdrawal
+            log.warning("moment: his turn could not be read for the withdrawal",
+                        exc_info=True)
+        return pressure(at, now=now, weight=WITHDRAW_W, half_life=half,
+                        answered_at=answered, answered_half_life=WITHDRAW_ANSWERED_HL_S)
+
+    def withdrawn_from(self, who: str) -> bool:
+        """BRIEF 484 (12): withdrawn while the pressure is at or over
+        `WITHDRAW_WANT` (was: until the 30 minutes ended)."""
+        if who not in self._withdrawn:
             return False
-        if self._clock() >= until:
+        if self.withdraw_pressure(who) < WITHDRAW_WANT:
             self._withdrawn.pop(who, None)
+            self._withdraw_hl.pop(who, None)
             return False
         return True
 
@@ -5274,6 +5318,18 @@ def gate_rng(seed: int | None = None) -> random.Random:
 #: It is not academic: rungs 4 and 5 are SPEECH and task 138 builds them, so a
 #: ladder priced 50 % high would have made the robot speak less than the man asked
 #: for, under a word that was specifically "Warm".
+#: **BRIEF 484 (12): A DISMISSAL'S WITHDRAWAL IS PRESSURE, NOT 30 MINUTES**
+#: (decisions 83 and 187; RYAN-DECISIONS 94 and 98 set the 30 minutes, which
+#: is now the half-life, `addressing.WITHDRAW_S`). `WITHDRAW_W` at the
+#: dismissal against `WITHDRAW_WANT`: left alone it lasts the old 30 minutes;
+#: once he speaks to the robot again (a voice turn more than
+#: `WITHDRAW_TURN_GRACE_S` after it) what is left halves every
+#: `WITHDRAW_ANSWERED_HL_S`. Working values.
+WITHDRAW_W = 2.0
+WITHDRAW_WANT = 1.0
+WITHDRAW_ANSWERED_HL_S = 60.0
+WITHDRAW_TURN_GRACE_S = 10.0
+
 #: **BRIEF 484: THE ORIGINS WHOSE OWN LAST ACT RAISES THEIR BAR**, `origin ->
 #: (module, reader(store, *, now) -> float, the term's name on the decision)`.
 #: Each was a refusal 483's survey found (decisions 83 and 187).

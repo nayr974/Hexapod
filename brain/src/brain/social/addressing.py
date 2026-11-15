@@ -228,6 +228,9 @@ SPEAKER_REPORT_BOUND_S = 5.0
 #: LANDS IN THE SAME CHANGE.** Thirty minutes of withdrawn bids on a phrase
 #: nobody aimed at the robot is the failure RYAN-DECISIONS 98 names, and it is
 #: now twice as long as when he first worried about it.
+#: BRIEF 484 (12): now the HALF-LIFE of the withdrawal's pressure
+#: (`moment.WITHDRAW_W`), never a deadline: alone it lasts these 30 minutes,
+#: and his next turn to the robot brings it back sooner.
 WITHDRAW_S = 1800.0
 
 #: The roster words this module treats as "cannot tell" rather than as a count.
