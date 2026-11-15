@@ -266,6 +266,9 @@ RECENT_MAX = 64
 #: room is re-read (the scene, the roster and the run itself are all being
 #: taken up again). A rule refusal (`booting`), so it banks no pressure and
 #: epsilon cannot override it.
+#: BRIEF 486: KEPT (class c): it protects the BOOT -- the scene, the roster
+#: and the run are being re-read, and a want-less act priced off a half-read
+#: room is the burst 387 named.
 BOOT_HOLD_S = 60.0
 BOOT_REFUSAL = "booting"
 

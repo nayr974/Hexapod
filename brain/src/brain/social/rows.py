@@ -264,6 +264,8 @@ ENDED_QUIET_S = 25.0
 #: and the next two inside this window are suppressed -- the gate fires on its
 #: own cadence and three openings in a minute would be the detector counting the
 #: gate rather than the room.
+#: BRIEF 486: KEPT: a debounce of the detector (the gate's own cadence is not
+#: the room), not a refusal of an act.
 AMBIENT_QUIET_S = 300.0
 AMBIENT_SUPPRESS_N = 2
 

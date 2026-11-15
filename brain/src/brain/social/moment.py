@@ -685,6 +685,8 @@ VIEW_NEAR_DEG = (BUCKET_RANGE_DEG / N_BUCKETS) / 2.0
 #: this population rather than trimming it, and the exact value matters far
 #: less than its existence. It is written from the measured series anyway,
 #: because a number chosen by analogy is the thing the rule forbids.
+#: BRIEF 486: KEPT (class c): the MEASURED definition of "new" (results 277's
+#: series), not a refusal: a label away this long is a new sight.
 VIEW_NEW_AFTER_S = 10578.2
 
 

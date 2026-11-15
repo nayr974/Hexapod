@@ -93,6 +93,10 @@ _BACKCHANNEL = re.compile(
 )
 
 #: `IV:78-82`: the idle push.
+#: BRIEF 486: KEPT. `IDLE_DELIVER_AFTER_S` and `REFLECTIVE_OPEN_SILENCE_S`
+#: define the lull (what an opening is), and refuse nothing; the push
+#: cooldown and the storm guard (class c) protect the ENGINE from deliver
+#: turns spent on one stuck ask ("24 wasted deliver turns/hr").
 IDLE_DELIVER_AFTER_S = 25.0
 IDLE_DELIVER_COOLDOWN_S = 30.0
 REFLECTIVE_OPEN_SILENCE_S = 120.0

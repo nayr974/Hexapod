@@ -280,6 +280,9 @@ SCENE_RESET_EVENT = "mind.inner_life.scene_reset"
 #: A turn of his inside this long holds the tick's scene pass to a later tick;
 #: it is the scene's own 45 s (`SCENE_ARM_HL_S`), so a held arming still has
 #: two of the 60 s ticks inside its 180 s window (`SCENE_ARMED_MAX_AGE_S`).
+#: BRIEF 486: KEPT (class c): it protects the ENGINE during his turn (a
+#: scene pass is a Tier A pass; it is moved to a later tick, not refused, and
+#: the arming keeps its 180 s window).
 SCENE_HIS_TURN_HOLD_S = SCENE_ARM_HL_S
 SCENE_ARMED = "armed"
 SCENE_FAINT = "faint"
