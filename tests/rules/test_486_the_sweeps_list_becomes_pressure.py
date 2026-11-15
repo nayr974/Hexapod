@@ -155,3 +155,18 @@ def test_S3_THE_DAY_LONG_REFRACTORY_HALVES_IN_HOURS(store):
     assert row["id"] not in _offered(store, now=now + 6 * HOUR)
     #: thirteen hours on, inside the old 86400 s: the pressure is under its want
     assert row["id"] in _offered(store, now=now + 13 * HOUR)
+
+
+# ------------------------------------------------- seconds: FEEL_REFRACT_S 45
+
+
+def test_S4_INSIDE_THE_OLD_45_S_A_STRONG_FEEL_IS_FELT_AND_A_PLAIN_ONE_HELD(store):
+    from mind import route
+    now = seeded_now(store)
+    state = dict(route.cold_start(now - 3600.0), last_feel_at=now - 10.0)
+    ctx = route.Context(now=now)
+    strong = route.resolve(state, route.Bid(drive="play", salience=12.0, suggest="feel"), ctx)
+    assert strong["tier"] == "feel", strong
+    plain = route.resolve(state, route.Bid(drive="play", salience=5.0, suggest="feel"), ctx)
+    assert (plain["tier"], plain["why"]) == ("hold", "feel_pressure"), plain
+    assert plain["gates"]["feel_pressure"] > plain["gates"]["feel_want"] == 1.0, plain

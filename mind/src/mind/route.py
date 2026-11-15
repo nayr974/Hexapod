@@ -92,6 +92,7 @@ from .gate import (  # noqa: E402  (after the constants it replaces)
     Gains,
     clamp_gains,
     dampers,
+    feel_want,
     gates,
     mood_gain,
     need_gain,
@@ -315,6 +316,7 @@ def resolve(state: Mapping[str, Any], bid: Bid, ctx: Context) -> dict[str, Any]:
         live_call=ctx.live_call,
         private_moment=ctx.private_moment,
         last_feel_at=_as_epoch(state.get("last_feel_at")),
+        feel_want=feel_want(bid.salience),
         tz=ctx.tz,
     )
 
@@ -340,8 +342,9 @@ def resolve(state: Mapping[str, Any], bid: Bid, ctx: Context) -> dict[str, Any]:
         else:
             why = damp.why or "note"
     elif bid.suggest == "feel":
+        #: BRIEF 486: the last feel's pressure over this feel's want.
         if gate.feel_refractory:
-            tier, why = "hold", "feel_refractory"
+            tier, why = "hold", "feel_pressure"
 
     return {
         "tier": tier,
@@ -361,6 +364,8 @@ def resolve(state: Mapping[str, Any], bid: Bid, ctx: Context) -> dict[str, Any]:
             "live_call": gate.live_call,
             "private_moment": gate.private_moment,
             "feel_refractory": gate.feel_refractory,
+            "feel_pressure": round(gate.feel_pressure, 4),
+            "feel_want": round(gate.feel_want, 4),
         },
         "ready": ready,
     }

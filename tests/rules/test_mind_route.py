@@ -55,7 +55,7 @@ def test_constants():
     assert (gate.W_TOLD_SILENT, gate.TOLD_SILENT_HL_S, gate.TOLD_SILENT_FLOOR) == (26, 600, 0.1)
     assert (gate.W_CONVERSING, gate.CONVERSING_WINDOW_S) == (20, 10)
     assert (gate.W_RESTING, gate.REST_FRESH_S) == (22, 90)
-    assert gate.FEEL_REFRACT_S == 45
+    assert (gate.FEEL_W, gate.FEEL_HL_S) == (2.0, 45)   # BRIEF 486: was the 45 s refractory
     assert (gate.DEEP_NIGHT_START, gate.DEEP_NIGHT_END) == (2, 6)
     assert (gate.NEED_GATE_FLOOR, gate.G_NEED) == (0.30, 0.45)
     assert gate.G_MOOD == 0.50
@@ -195,12 +195,14 @@ def test_a_note_escalates_when_the_pressure_is_there():
 
 
 def test_feel_is_held_inside_the_refractory():
-    """[rules 136, 141] a feel inside 45 s is held, not felt."""
+    """[rules 136, 141] a feel inside 45 s is held, not felt; BRIEF 486: by
+    the last feel's pressure against its salience, so a plain one (5) waits
+    about the old 45 s."""
     state = dict(COLD, last_feel_at=NOON - 10)
-    out = route.resolve(state, Bid(drive="play", suggest="feel"), ctx())
-    assert (out["tier"], out["why"]) == ("hold", "feel_refractory")
+    out = route.resolve(state, Bid(drive="play", salience=5.0, suggest="feel"), ctx())
+    assert (out["tier"], out["why"]) == ("hold", "feel_pressure")
     free = route.resolve(dict(COLD, last_feel_at=NOON - 100),
-                         Bid(drive="play", suggest="feel"), ctx())
+                         Bid(drive="play", salience=5.0, suggest="feel"), ctx())
     assert free["tier"] == "feel"
 
 

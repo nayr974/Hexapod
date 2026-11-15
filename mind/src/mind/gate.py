@@ -41,6 +41,7 @@ from .common import (
     half_life_scale,
     local_hour,
 )
+from .common import pressure as _pressure
 
 #: Rule 128, `inner_voice_route.py:33, 44`: "> theta, so a bare bid fires".
 ESCALATE_PRESSURE = 14.0
@@ -68,7 +69,16 @@ REST_FRESH_S = 90.0
 #: Rule 136, `inner_voice_route.py:34`: the feel refractory and the deep-night
 #: window. "the daily act cap was REMOVED per Ryan (2026-06-13: 'I don't want a
 #: cap on acting')".
-FEEL_REFRACT_S = 45.0
+#: BRIEF 486 (seconds): THE 45 s IS PRESSURE (was `FEEL_REFRACT_S`, a feel
+#: inside it held whatever its salience). The last feel leaves `FEEL_W`
+#: halving every `FEEL_HL_S` (the old 45 s, a working value) against the
+#: feel's want (`feel_want`: its salience over `FEEL_WANT_DIV`, floored at
+#: `FEEL_WANT_MIN`): a feel at salience 5 waits about the old 45 s, one at
+#: salience 10 or more is felt at any time.
+FEEL_W = 2.0
+FEEL_HL_S = 45.0
+FEEL_WANT_DIV = 5.0
+FEEL_WANT_MIN = 0.4
 DEEP_NIGHT_START, DEEP_NIGHT_END = 2, 6
 #: Rule 137, `inner_voice_route.py:69-70`: the need gate and its gain. The spec
 #: started at 0.4 "A/B-vs-null"; the code ships 0.45 with "A/B'd".
@@ -284,6 +294,9 @@ class Gates:
     live_call: bool = False
     private_moment: bool = False
     feel_refractory: bool = False
+    #: BRIEF 486: the last feel's pressure and the want it was read against.
+    feel_pressure: float = 0.0
+    feel_want: float = 1.0
 
     @property
     def blocked(self) -> str | None:
@@ -303,19 +316,27 @@ def gates(
     live_call: bool = False,
     private_moment: bool = False,
     last_feel_at: float | None = None,
+    feel_want: float = 1.0,
     deep_night_start: int = DEEP_NIGHT_START,
     deep_night_end: int = DEEP_NIGHT_END,
     tz: str = DEFAULT_TZ,
 ) -> Gates:
     hour = local_hour(now, tz)
     deep = (deep_night_start <= hour < deep_night_end) and not addressed_strong
-    feel_gated = last_feel_at is not None and (now - last_feel_at) < FEEL_REFRACT_S
+    felt = _pressure(last_feel_at, now=now, weight=FEEL_W, half_life=FEEL_HL_S)
     return Gates(
         deep_night=deep,
         live_call=bool(live_call),
         private_moment=bool(private_moment) and not addressed_strong,
-        feel_refractory=feel_gated,
+        feel_refractory=felt > float(feel_want),
+        feel_pressure=felt,
+        feel_want=float(feel_want),
     )
+
+
+def feel_want(salience: float) -> float:
+    """BRIEF 486: a feel's want against the last feel's pressure. PURE."""
+    return max(FEEL_WANT_MIN, as_float(salience) / FEEL_WANT_DIV)
 
 # ------------------------------------------------------- the formula itself
 #
