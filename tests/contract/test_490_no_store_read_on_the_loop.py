@@ -38,10 +38,10 @@ from .test_console_api import CONTRACT_ROUTES, auth
 
 #: Each slowed read sleeps this long on its caller's thread.
 SLOW_S = 0.25
-#: The ticker's period, and the worst gap a route may cost it. Well under
-#: `SLOW_S`, well over a scheduler's jitter on a loaded CI box.
+#: The ticker's period, and the worst gap a route may cost it: under `SLOW_S`,
+#: so one read on the loop fails it, and over the 122 ms a full-suite run saw.
 TICK_S = 0.005
-BOUND_S = 0.12
+BOUND_S = 0.2
 
 SLOW_METHODS = frozenset({"query", "get", "current_session_id", "pragma"})
 
