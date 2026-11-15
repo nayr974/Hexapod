@@ -550,7 +550,7 @@ def connect(store: StoreLike, *, thought: str, strength: float, event_row: Any,
         #: BRIEF 458 (4): HANDED TO 449's PURSUIT as an opportunity (the spike
         #: is the opportunity's own), so the question's route runs.
         handed = pursuit.connected(store, key, label=str(about or "").strip(),
-                                   event_id=event, now=now)
+                                   event_id=event, now=now, strength=strength)
         out["pursuit"] = handed
         landed = bool(handed.get("ok"))
     elif kind == TOUCH_GOAL:

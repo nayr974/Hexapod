@@ -51,6 +51,8 @@ ARM_CAP = 3
 #: 2026-10-02, three thoughts per thirty days. Turnover at the cap now: 3 arms
 #: per 2 days, about 45 per 30 days.
 ARM_TTL_S = 172800.0
+#: BRIEF 484: no longer a window that refuses; `mind.pursuit` reads it as the
+#: half-life of the last opportunity's pressure.
 OPPORTUNITY_REFRACTORY_S = 10800.0
 #: Code default False for `iv_reverie_enabled` (2026-06-30); arch.md s3.9's
 #: "have since earned arm-and-fire voice paths" is the live value the port

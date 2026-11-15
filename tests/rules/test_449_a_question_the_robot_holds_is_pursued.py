@@ -127,7 +127,8 @@ def test_A_TRIGGER_CLASS_MATCHING_A_VIEW_OBJECT_LABEL_WRITES_ONE_OPPORTUNITY(sto
     assert row["opportunity"]["label"] == LABEL
     assert row["salience"] == curiosity.SPIKE_SALIENCE
 
-    #: AND NO SECOND INSIDE THE REFRACTORY, however often the label comes back.
+    #: AND NO SECOND WHILE THE FIRST'S PRESSURE HOLDS (484: the refractory is
+    #: its half-life), however often the label comes back.
     _, again = _object_enter(store)
     p.tick(store, now=again + curiosity.TRIGGER_REFRACTORY_S - 1.0, tz=TZ)
     assert len(_opportunities(store)) == 1

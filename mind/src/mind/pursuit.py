@@ -12,10 +12,13 @@ called from the mind loop's poll (`brain/mind_loop/loop.py:tick_residents`):
   `view.object` ledger rows logged since the last poll, never mere presence
   (22 of 25 view arms are fixtures that never leave); a person against the
   social scene's `people[].who` with `id:` stripped, and against
-  `trigger.person`; an activity against the scene's `activity`. A match writes ONE
-  `curiosity.opportunity` row per refractory (`curiosity.TRIGGER_REFRACTORY_S`,
-  or the row's own when longer), spikes the row (`curiosity.spike`: salience
-  0.95, two spikes promote an ephemeral row) and stamps the opportunity on it.
+  `trigger.person`; an activity against the scene's `activity`. A match writes a
+  `curiosity.opportunity` row when its want clears the last one's PRESSURE
+  (BRIEF 484 (2, 6, 10): `opportunity_held`; the row's refractory,
+  `curiosity.TRIGGER_REFRACTORY_S` or its own when longer, capped at
+  `OPPORTUNITY_HL_MAX_S`, is now that pressure's half-life), spikes the row
+  (`curiosity.spike`: salience 0.95, two spikes promote an ephemeral row) and
+  stamps the opportunity on it.
 * **THE ROUTE.** `look`: the row's candidate becomes a look while the
   opportunity is live (`curiosity.candidates` marks it; the social decider
   still decides it), the act does not habituate the row, and one inner-life
@@ -45,6 +48,7 @@ from .common import (
     as_int,
     epoch,
     iso,
+    pressure,
     read_state,
     slug,
     write_state,
@@ -87,6 +91,24 @@ ROUTE_SEARCH = "search"
 ROUTE_LOOK = "look"
 ROUTE_OBSERVE = "observe"
 ROUTE_ASKED = "asked"
+
+#: **BRIEF 484 (2, 6, 10): THE OPPORTUNITY REFRACTORY IS PRESSURE** (decisions
+#: 83 and 187). The last opportunity on a row leaves `W_OPPORTUNITY`, halving
+#: every `half_life_s(row)` (the old refractory: 3600 s, reverie and loom
+#: 10800 s, preoccupation 21600 s capped at `OPPORTUNITY_HL_MAX_S` -- hours)
+#: and `ANSWERED_HL_FACTOR` times that once its look was taken (`looked_at`).
+#: A match is HELD (counted `held`) while its want -- `MATCH_WANT`, times
+#: `1 + strength / CONNECT_STRENGTH_UNIT` for the model's connect -- is under
+#: it. WORKING VALUES: a word match waits one half-life, as the refractory
+#: did; a connect of strength 6 about a third of one; a connect at the
+#: strength ceiling (`attention.STRENGTH_MAX`, 10) clears at any time.
+W_OPPORTUNITY = 2.0
+MATCH_WANT = 1.0
+OPPORTUNITY_HL_MAX_S = 3 * 3600.0
+ANSWERED_HL_FACTOR = 0.25
+CONNECT_STRENGTH_UNIT = 10.0
+#: The pressure's name where a hold is counted or returned.
+HELD_BY = "opportunity_pressure"
 
 #: BRIEF 449 (5): the agenda origin and its value live in `agenda`
 #: (`VALUE_BY_ORIGIN["curiosity"]` 9.0, ritual's); this is its spelling here.
@@ -156,7 +178,10 @@ def person_matches(cls: str, who: str) -> bool:
 
 
 def refractory_s(row: Mapping[str, Any]) -> float:
-    """`TRIGGER_REFRACTORY_S`, or the row's own trigger refractory when longer."""
+    """`TRIGGER_REFRACTORY_S`, or the row's own trigger refractory when longer.
+
+    BRIEF 484: no longer a window anything refuses inside; `half_life_s`
+    reads it as the opportunity pressure's half-life."""
     from .curiosity import TRIGGER_REFRACTORY_S
 
     own = 0.0
@@ -165,6 +190,42 @@ def refractory_s(row: Mapping[str, Any]) -> float:
         if isinstance(trig, Mapping):
             own = max(own, as_float(trig.get("refractory_s")))
     return max(TRIGGER_REFRACTORY_S, own)
+
+
+def half_life_s(row: Mapping[str, Any]) -> float:
+    """BRIEF 484: the opportunity pressure's half-life on this row, in hours."""
+    return min(refractory_s(row), OPPORTUNITY_HL_MAX_S)
+
+
+def opportunity_pressure(row: Mapping[str, Any], *, now: float) -> float:
+    """BRIEF 484: what the row's last opportunity leaves on the next, at `now`."""
+    last = row.get(OPPORTUNITY_FIELD)
+    if not isinstance(last, Mapping) or not as_float(last.get("at")):
+        return 0.0
+    half = half_life_s(row)
+    looked = last.get("looked_at")
+    return pressure(as_float(last.get("at")), now=float(now), weight=W_OPPORTUNITY,
+                    half_life=half,
+                    answered_at=as_float(looked) if looked is not None else None,
+                    answered_half_life=half * ANSWERED_HL_FACTOR)
+
+
+def opportunity_want(*, strength: float = 0.0) -> float:
+    """BRIEF 484: a match's want: `MATCH_WANT`, raised by a connect's strength.
+
+    Not the row's salience: an ephemeral glance's salience halves faster
+    (2700 s) than the pressure does, so a salience want would never clear and
+    the glance would never be promoted."""
+    return MATCH_WANT * (1.0 + max(0.0, float(strength)) / CONNECT_STRENGTH_UNIT)
+
+
+def opportunity_held(row: Mapping[str, Any], *, now: float,
+                     strength: float = 0.0) -> float | None:
+    """BRIEF 484: the pressure that holds this match, or None when its want clears it."""
+    held = opportunity_pressure(row, now=now)
+    if held <= 0.0 or opportunity_want(strength=strength) > held:
+        return None
+    return held
 
 
 def live_opportunity(row: Mapping[str, Any] | None, *, now: float) -> dict[str, Any] | None:
@@ -282,7 +343,8 @@ def tick(store: StoreLike, *, now: float, offer: bool = True,
          tz: str = DEFAULT_TZ, quiet: bool = False) -> dict[str, Any]:
     """BRIEF 449 (1), the mind loop's call. Never raises.
 
-    Returns counts: `opportunities` written, `refractory` matches held back,
+    Returns counts: `opportunities` written, `held` matches whose want was
+    under the last opportunity's pressure (BRIEF 484; was `refractory`),
     `offered` asked-route items put on the agenda at once, `quiet` matches
     held because the robot was quiet.
 
@@ -297,7 +359,7 @@ def tick(store: StoreLike, *, now: float, offer: bool = True,
     state = dict(read_state(store, STATE) or {})
     events = events_since(store, state)
     people, activity = scene_now(store, now=now)
-    counts = {"opportunities": 0, "refractory": 0, "offered": 0, "quiet": 0}
+    counts = {"opportunities": 0, "held": 0, "offered": 0, "quiet": 0}
     for key, row in curiosity.open_rows(store):
         hit = match(row, events=events, people=people, activity=activity)
         if hit is None:
@@ -305,10 +367,8 @@ def tick(store: StoreLike, *, now: float, offer: bool = True,
         if quiet:
             counts["quiet"] += 1
             continue
-        last = row.get(OPPORTUNITY_FIELD)
-        last_at = as_float(last.get("at")) if isinstance(last, Mapping) else 0.0
-        if last_at and float(now) - last_at < refractory_s(row):
-            counts["refractory"] += 1
+        if opportunity_held(row, now=now) is not None:
+            counts["held"] += 1
             continue
         route = route_of(key, row)
         if not _opportunity(store, key, label=hit[2], event_id=hit[1], route=route,
@@ -359,14 +419,16 @@ VIA_CONNECT = "connect"
 
 
 def connected(store: StoreLike, key: str, *, label: str, event_id: Any, now: float,
-              offer: bool = True, tz: str = DEFAULT_TZ) -> dict[str, Any]:
+              offer: bool = True, tz: str = DEFAULT_TZ,
+              strength: float = 0.0) -> dict[str, Any]:
     """BRIEF 458 (4): a `connect` touched this open curiosity -- AN OPPORTUNITY.
 
     The same opportunity `tick` writes for a word match (the ledger row, the
     spike, the stamp), marked `via: connect`, so the row's route runs exactly as
     after a word match: a look while it is live (at `label`, the thing the
     thought was about; a roster key is a person arm), the asked route's one
-    item at once. Inside the row's refractory no second opportunity is written
+    item at once. While the connect's want (BRIEF 484: `strength` raises it)
+    is under the last opportunity's pressure no second opportunity is written
     and the curiosity is only spiked (the connect still lands). Quiet needs no
     check here: no subconscious pass runs quiet (459). Never raises."""
     from . import curiosity
@@ -375,11 +437,11 @@ def connected(store: StoreLike, key: str, *, label: str, event_id: Any, now: flo
         row = dict(curiosity.open_rows(store)).get(key)
         if row is None:
             return {"ok": False, "opportunity": False, "why": "not open"}
-        last = row.get(OPPORTUNITY_FIELD)
-        last_at = as_float(last.get("at")) if isinstance(last, Mapping) else 0.0
-        if last_at and float(now) - last_at < refractory_s(row):
+        held = opportunity_held(row, now=now, strength=strength)
+        if held is not None:
             return {"ok": bool(curiosity.spike(store, key, now=now).get("ok")),
-                    "opportunity": False, "why": "refractory"}
+                    "opportunity": False, "why": HELD_BY,
+                    "pressure": round(held, 4)}
         thing = str(label or "").strip()
         arm = ARM_PERSON if thing.startswith(ROSTER_ID_PREFIX) else ARM_OBJECT
         route = route_of(key, row)
@@ -489,7 +551,17 @@ def _offer_asked(store: StoreLike, key: str, *, now: float, tz: str) -> int:
 
 
 __all__ = [
+    "ANSWERED_HL_FACTOR",
+    "CONNECT_STRENGTH_UNIT",
+    "HELD_BY",
+    "MATCH_WANT",
+    "OPPORTUNITY_HL_MAX_S",
+    "W_OPPORTUNITY",
     "VIA_CONNECT",
+    "half_life_s",
+    "opportunity_held",
+    "opportunity_pressure",
+    "opportunity_want",
     "connected",
     "OPPORTUNITY_EVENT",
     "OPPORTUNITY_FIELD",

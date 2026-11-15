@@ -22,7 +22,7 @@ from brain.social import moment as moment_mod
 from brain.social import rows
 from brain.store import Store
 from mind.candidates import Candidate
-from mind.common import DEFAULT_TZ, epoch
+from mind.common import DEFAULT_TZ, epoch, iso
 
 from mind import goals, mood
 
@@ -117,3 +117,89 @@ def test_1_NO_COOLDOWN_REFUSES_THE_OFFER():
     text = _source("mind/src/mind/goals.py")
     assert "PROACTIVE_COOLDOWN_S" not in text
     assert moment_mod.ORIGIN_BARS[goals.ORIGIN][2] == goals.RAISED_BAR
+
+
+# ------------- (2, 6, 10a) the opportunity refractories (preoccupation 6 h,
+# ------------- reverie and loom 3 h, curiosity's 3600 s) -> pressure
+
+
+WHO = "id:Ryan"
+
+
+def _scene(store, at: float) -> None:
+    store.set("state", "social.scene", {"json": {"ts": iso(at), "people": [{"who": WHO}],
+                                                 "activity": ""}},
+              writer="brain.social.scene")
+
+
+def _preoccupation_arm(store) -> tuple[str, float]:
+    """A preoccupation's arm through its real minter, and its first opportunity."""
+    from mind import preoccupation, pursuit, residents
+
+    key = residents.arm_curiosity(
+        store, now=time.time(), faculty="preoccupation",
+        kind=residents.KIND_PREOCCUPATION, arm_id="preoccupation-484",
+        question="Will he make the deadline?", watch_terms=["deadline"],
+        refractory_s=preoccupation.OPPORTUNITY_REFRACTORY_S, person="Ryan")
+    born = float(store.get("state", key)["json"]["last_touched_ts"])
+    pursuit.tick(store, now=born, tz="UTC")             # the cursor starts here
+    _scene(store, born + 1.0)
+    pursuit.tick(store, now=born + 1.0, tz="UTC")
+    assert len(_opportunities(store)) == 1
+    return key, born + 1.0
+
+
+def _opportunities(store) -> list[dict]:
+    return [r["json"] for r in store.query("ledger", where={"source": "memory"}, order="id")
+            if isinstance(r.get("json"), dict)
+            and r["json"].get("event") == "curiosity.opportunity"]
+
+
+def test_2_INSIDE_THE_OLD_6H_HOLD_A_STRONG_CONNECT_IS_AN_OPPORTUNITY_AND_A_WORD_MATCH_IS_HELD(
+        store):
+    from mind import pursuit
+
+    key, first = _preoccupation_arm(store)
+    _scene(store, first + HOUR)
+    counts = pursuit.tick(store, now=first + HOUR, tz="UTC")
+    assert counts["held"] == 1 and counts["opportunities"] == 0, counts
+    strong = pursuit.connected(store, key, label="deadline", event_id=None,
+                               now=first + HOUR + 1.0, strength=10.0)
+    assert strong["opportunity"] is True, strong
+    weak = pursuit.connected(store, key, label="deadline", event_id=None,
+                             now=first + HOUR + 2.0, strength=2.0)
+    assert weak["opportunity"] is False and weak["why"] == pursuit.HELD_BY, weak
+    assert weak["pressure"] > 0.0, weak
+    assert len(_opportunities(store)) == 2
+
+
+def test_2_THE_OPPORTUNITY_PRESSURE_IS_HOURS_DECAYS_AND_FALLS_FASTER_ONCE_LOOKED(store):
+    from mind import pursuit
+
+    key, first = _preoccupation_arm(store)
+    row = dict(store.get("state", key)["json"])
+    assert pursuit.half_life_s(row) == pursuit.OPPORTUNITY_HL_MAX_S <= 3 * HOUR
+    soon = pursuit.opportunity_pressure(row, now=first + HOUR)
+    late = pursuit.opportunity_pressure(row, now=first + 2 * HOUR)
+    assert soon > late > 0.0
+    #: Inside the old 6 h hold a word match is an opportunity again once the
+    #: pressure is under its want (one half-life, 3 h).
+    _scene(store, first + 3 * HOUR + 60.0)
+    counts = pursuit.tick(store, now=first + 3 * HOUR + 60.0, tz="UTC")
+    assert counts["opportunities"] == 1, counts
+    looked = {**row, "opportunity": {**row["opportunity"], "looked_at": first + 60.0}}
+    assert pursuit.opportunity_pressure(looked, now=first + 2 * HOUR) < late
+
+
+def test_6_REVERIE_AND_LOOM_HALF_LIVES_ARE_THEIR_OLD_3H():
+    from mind import loom, pursuit, reverie
+
+    for faculty in (loom, reverie):
+        row = {"trigger": {"refractory_s": faculty.OPPORTUNITY_REFRACTORY_S}}
+        assert pursuit.half_life_s(row) == 3 * HOUR
+
+
+def test_2_6_10_NO_OPPORTUNITY_IS_REFUSED_BY_A_WINDOW():
+    text = _source("mind/src/mind/pursuit.py")
+    assert "< refractory_s(row)" not in text
+    assert '"refractory"' not in text

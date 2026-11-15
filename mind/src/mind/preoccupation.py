@@ -66,6 +66,9 @@ OFFSET_S = 450.0
 ENABLED_DEFAULT = True
 #: `preoccupation.py:22-28`, `inner_voice.py:897-900`.
 MAX_ALIVE = 2
+#: BRIEF 484: no longer a window that refuses; `mind.pursuit` reads it as the
+#: half-life of the last opportunity's pressure, capped at
+#: `pursuit.OPPORTUNITY_HL_MAX_S` (3 h): hours, not a 6 h hold.
 OPPORTUNITY_REFRACTORY_S = 21600.0
 ARM_TTL_S = 172800.0
 CONCERN_CHARS = 160

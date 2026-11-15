@@ -71,6 +71,8 @@ LEDGER_SOURCE = "loom"
 REFRACTORY_S = 900.0
 OFFSET_S = 0.0
 ARM_CAP = 4
+#: BRIEF 484: no longer a window that refuses; `mind.pursuit` reads it as the
+#: half-life of the last opportunity's pressure.
 OPPORTUNITY_REFRACTORY_S = 10800.0
 WRITEBACK_DEFAULT = True
 ENABLED_DEFAULT = True
