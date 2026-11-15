@@ -1103,6 +1103,12 @@ def note_for_key(store: StoreLike, key: str, *, limit: int = NOTE_CHARS) -> str:
 
     if name == correspond.STORE_KEY:
         return truncate(correspond.note_text(store), int(limit))
+    #: BRIEF 492: A GOAL'S FINDING is the second, matched by its own prefix
+    #: and read by the module that wrote it.
+    from . import goals
+
+    if name.startswith(goals.FINDING_KEY_PREFIX):
+        return truncate(goals.finding_note(store, name), int(limit))
     if not name.startswith(CURIOSITY_PREFIX):
         return ""
     row = _raw(store, name)

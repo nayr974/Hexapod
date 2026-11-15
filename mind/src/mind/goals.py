@@ -2979,7 +2979,10 @@ def daily_step_goal(state: Mapping[str, Any], now: float, *,
             if step_askable(goal, now, tz):
                 return goal
             continue
-        if doable(goal) and step_held(goal, now) is None:
+        #: BRIEF 492: a step that looks it up is carried out by the reading
+        #: pass, whoever it is to tell after (`looks_up`).
+        if (doable(goal) or looks_up(goal.get("next_step"))) \
+                and step_held(goal, now) is None:
             return goal
     return None
 
@@ -3195,6 +3198,293 @@ def record_reading(store: StoreLike, goal_id: str, got: Mapping[str, Any] | None
     return {**out, "read": found}
 
 
+# ------------------------------------- BRIEF 492: a step that looks it up
+
+#: **BRIEF 492: A GOAL'S STEP IS CARRIED OUT, AND WHAT IT FOUND REACHES HIM.**
+#: On 2026-11-15 01:06:30Z the step faculty gave the MTG goal "I will look up
+#: the official rules for the Star Trek MTG starter set online so I can explain
+#: the gameplay mechanics to him...". Nothing could carry it out: the day's
+#: step (451) is a Tier B call that only imagines doing it (23:25:41Z's step
+#: "read" a rulebook it does not have), no finding had anywhere to be kept, the
+#: step never became done, and nothing was ever offered to him; the nightly
+#: pass then replaced the step at 08:47Z. Now a step of a goal of the nightly
+#: pass that says LOOK IT UP (`looks_up`: a web word, no hands) is the inner
+#: life's EXISTING reading pass on it (`InnerLife.mull(topic=)`, 372's route,
+#: under its own `research_budget`): what it found, each sourced line, is kept
+#: on the goal (`FINDINGS_FIELD`, with its source); the step is DONE
+#: (`STEPS_DONE_FIELD`); ONE Tier B pass shown the finding FENCED writes the
+#: next step from it, or says the goal is done and what it came to, and the
+#: goal is closed with that; and the finding is ONE agenda item of origin
+#: `goal` (its words resolved at the act site through `finding_note`), raised
+#: by the one decider under the gate's pressure like any other -- the inner
+#: life speaks nothing and proposes no act. A lookup that reaches nothing
+#: leaves the step standing with its reason (`LOOKUP_FAILED_FIELD`).
+FINDINGS_FIELD = "findings"
+STEPS_DONE_FIELD = "steps_done"
+LOOKUP_FAILED_FIELD = "lookup_failed"
+CAME_TO_FIELD = "came_to"
+FINDINGS_KEEP = 4
+FINDING_CHARS = READ_TEXT_CHARS
+LOOKED_UP_PREFIX = "looked it up: "
+EVENT_LOOKUP = "goals.lookup"
+EVENT_CLOSED = "goals.closed"
+#: The agenda item's `store_key`: `<prefix><goal id>#<finding n>`, resolved
+#: into the finding's words by `residents.note_for_key` (through
+#: `finding_note`), the one resolver, as 456's night note is.
+FINDING_KEY_PREFIX = "mind.goals.finding:"
+FINDING_BY = "finding"
+NEXT_FROM_FINDING_SYSTEM = (
+    "You are a small robot with a life of your own. You are working toward "
+    "something, and you have just taken a step on it: you looked something up. "
+    "What you found is below. Say whether the goal is now DONE -- what you set "
+    "out to do is done -- and if it is, what it came to, in one sentence. If it "
+    "is not, name the ONE next step, from what you found: "
+    + NEXT_STEP_RULE.split(": ", 1)[1]
+    + " Telling him what you found is a fine next step. Answer with one short "
+    "private thought, `done`, and either `came_to` or `next_step`."
+)
+NEXT_FROM_FINDING_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["thought", "done", "next_step", "came_to"],
+    "properties": {"thought": {"type": "string"}, "done": {"type": "boolean"},
+                   "next_step": {"type": "string"}, "came_to": {"type": "string"}},
+}
+
+
+def looks_up(step: object) -> bool:
+    """BRIEF 492: is this step one the robot carries out by looking it up on
+    the web? A web word (`_WEB_RE`), nothing that needs hands, and a step the
+    inverted rule keeps. Pure."""
+    text = " ".join(str(step or "").split())
+    return bool(text) and bool(_WEB_RE.search(text)) and bool(_activate_next_step(text))
+
+
+def lookup_step(store: StoreLike, goal_id: str) -> dict[str, Any] | None:
+    """BRIEF 492: the goal's step, when it looks something up: what the reading
+    pass is handed (`reading_step`'s shape). None for any other step, and for
+    an enrichment goal, which reads by its plan (372)."""
+    goal = find(load(store), goal_id)
+    if goal is None or is_enrichment(goal) \
+            or str(goal.get("status") or ACTIVE) != ACTIVE:
+        return None
+    step = " ".join(str(goal.get("next_step") or "").split())
+    if not looks_up(step):
+        return None
+    title = str(goal.get("title") or "")
+    return {"goal_id": str(goal["id"]), "step": step, "question": title,
+            "topic": f"{title} -- for this step of it: {step}",
+            "why": f"goal {goal['id']}: looking it up"}
+
+
+def finding_key(goal_id: str, n: int) -> str:
+    return f"{FINDING_KEY_PREFIX}{goal_id}#{int(n)}"
+
+
+def goal_of_key(key: object) -> str:
+    """BRIEF 492: the goal id a finding's agenda `store_key` names, or ""."""
+    name = str(key or "")
+    if not name.startswith(FINDING_KEY_PREFIX):
+        return ""
+    return name[len(FINDING_KEY_PREFIX):].rpartition("#")[0]
+
+
+def _finding_text(found: Sequence[Mapping[str, Any]]) -> str:
+    return truncate("; ".join(f"{_one_line(f.get('text'), READ_TEXT_CHARS)} "
+                              f"(source: {_one_line(f.get('source'), READ_SOURCE_CHARS)})"
+                              for f in found), FINDING_CHARS)
+
+
+def finding_note(store: StoreLike, key: object) -> str:
+    """BRIEF 492: the words of the finding a `store_key` names -- what the act
+    site says it meant to say -- or "" for any miss. Open or closed goals."""
+    name = str(key or "")
+    ident = goal_of_key(name)
+    if not ident:
+        return ""
+    try:
+        n = int(name.rpartition("#")[2])
+    except ValueError:
+        return ""
+    state = load(store)
+    rows = [g for g in [*(state.get("goals") or ()), *(state.get("archived") or ())]
+            if isinstance(g, Mapping) and str(g.get("id") or "") == ident]
+    for goal in rows:
+        for f in (goal.get(FINDINGS_FIELD) or ()):
+            if isinstance(f, Mapping) and f.get("n") == n:
+                return truncate(f"What I found out for {goal.get('title')}: "
+                                f"{f.get('text')}", NOTE_CHARS + FINDING_CHARS)
+    return ""
+
+
+def _offer_finding(store: StoreLike, goal: Mapping[str, Any], finding: Mapping[str, Any],
+                   *, now: float) -> str | None:
+    """BRIEF 492: the finding as ONE agenda item for him: origin `goal`, the
+    goal's best moment, its words by `store_key` (`finding_note`). The one
+    decider raises it under the gate's pressure; nothing here speaks."""
+    title = str(goal.get("title") or "")
+    item = agenda.Item(subject=f"found {finding['n']} {title}", origin=ORIGIN,
+                       best_moment=BEST_MOMENT,
+                       why=truncate(f"you looked something up for {title} and "
+                                    f"want to tell him what you found", NOTE_CHARS),
+                       store_key=finding_key(str(goal["id"]), int(finding["n"])),
+                       topic_key=cooling.topic_key(title))
+    try:
+        ref, _created = agenda.offer(store, item, now=now)
+    except Exception:  # noqa: BLE001 - the finding is kept whether or not offered
+        log.warning("goals: the finding's offer was not written", exc_info=True)
+        ref = None
+    return ref
+
+
+def record_lookup(store: StoreLike, goal_id: str, got: Mapping[str, Any] | None,
+                  *, now: float, by: str = "") -> dict[str, Any]:
+    """BRIEF 492: a look-it-up step's result.
+
+    Something found (each sourced line of the reading pass, `findings_of`): the
+    finding on the goal with its sources, the step DONE, the goal stepless until
+    the next-step pass (`prepare_next_from_finding`) writes it from the finding,
+    a `took a step` entry on its log, the step's pressure stamped (484), and ONE
+    agenda offer. Nothing found: the step STANDS, with its reason on the goal."""
+    held = got if isinstance(got, Mapping) else {}
+    found = findings_of(held)
+    state = load(store)
+    goal = find(state, goal_id)
+    if goal is None or is_enrichment(goal) or str(goal.get("status") or ACTIVE) != ACTIVE:
+        return {"advanced": False, "goal": goal_id, "refused": "no active goal answers"}
+    step = " ".join(str(goal.get("next_step") or "").split())
+    if not found:
+        why = str(held.get("admission") or held.get("skipped") or held.get("declined")
+                  or held.get("refused") or "nothing sourced came back")
+        goal[LOOKUP_FAILED_FIELD] = {"at": iso(now), "step": truncate(step, STEP_CHARS),
+                                     "why": truncate(why, NOTE_CHARS)}
+        save(store, state, now=now)
+        _row(store, EVENT_LOOKUP, {"at": round(float(now), 3), "goal": goal_id,
+                                   "by": str(by or ""), "found": 0, "why": why,
+                                   "state": held.get("state")})
+        return {"advanced": False, "goal": goal_id, "read": [],
+                "refused": f"the lookup reached nothing ({why})"}
+    text = _finding_text(found)
+    n = int(goal.get("findings_n") or 0) + 1
+    sources = [f["source"] for f in found]
+    finding = {"n": n, "at": iso(now), "step": truncate(step, STEP_CHARS), "text": text,
+               SOURCES_FIELD: sources, READ_FIELD: [dict(f) for f in found],
+               "by": str(by or ""), "run_id": held.get("run_id")}
+    goal["findings_n"] = n
+    goal[FINDINGS_FIELD] = [*(goal.get(FINDINGS_FIELD) or []), finding][-FINDINGS_KEEP:]
+    goal[STEPS_DONE_FIELD] = [*(goal.get(STEPS_DONE_FIELD) or []),
+                              {"at": iso(now), "step": truncate(step, STEP_CHARS),
+                               "finding": n}][-FINDINGS_KEEP:]
+    goal["log"] = [*(goal.get("log") or []),
+                   _entry(float(now), STEPPED_PREFIX, LOOKED_UP_PREFIX + text, None)
+                   ][-LOG_KEEP:]
+    goal.pop(LOOKUP_FAILED_FIELD, None)
+    goal["next_step"] = ""
+    goal[STEP_DAY_FIELD] = reach_out.robot_day(now)
+    goal[STEP_TODAY_FIELD] = truncate(LOOKED_UP_PREFIX + text, NOTE_CHARS)
+    goal[STEP_AT_FIELD] = iso(now)
+    goal["last_progressed"] = iso(now)
+    state[DAILY_COUNT] = int(state.get(DAILY_COUNT) or 0) + 1
+    save(store, state, now=now)
+    ref = _offer_finding(store, goal, finding, now=now)
+    if ref:
+        state = load(store)
+        live = find(state, goal_id)
+        for f in (live or {}).get(FINDINGS_FIELD) or ():
+            if f.get("n") == n:
+                f["offered"], f["offered_at"] = ref, iso(now)
+        save(store, state, now=now)
+    _row(store, EVENT_LOOKUP, {"at": round(float(now), 3), "goal": goal_id,
+                               "by": str(by or ""), "found": len(found), "n": n,
+                               "step": truncate(step, STEP_CHARS), "finding": text,
+                               "sources": sources, "agenda": ref,
+                               "run_id": held.get("run_id")})
+    return {"advanced": True, "goal": goal_id, "daily": True, "lookup": True,
+            "finding": n, "read": found, "agenda": ref,
+            "step": truncate(f"found: {text}", STEP_CHARS)}
+
+
+def prepare_next_from_finding(store: StoreLike, now: float, *, goal_id: str,
+                              by: str = "") -> StepPass | None:
+    """BRIEF 492: the pass that writes the next step FROM the finding, or says
+    the goal is done. The finding reaches it FENCED (`fenced_reading`). None
+    when the goal has a step again or no finding."""
+    del now
+    goal = find(load(store), goal_id)
+    if goal is None or is_enrichment(goal) or str(goal.get("status") or ACTIVE) != ACTIVE \
+            or str(goal.get("next_step") or "").strip():
+        return None
+    findings = [f for f in (goal.get(FINDINGS_FIELD) or ()) if isinstance(f, Mapping)]
+    if not findings:
+        return None
+    last = findings[-1]
+    lines = [f"What you are working toward: {goal.get('title')}"]
+    if goal.get("motivation"):
+        lines.append(f"Why: {goal.get('motivation')}")
+    for done in (goal.get(STEPS_DONE_FIELD) or ()):
+        lines.append(f"A step you have done: {done.get('step')}")
+    lines.append("What you found for the step you just took:\n"
+                 + fenced_reading(last.get(READ_FIELD) or ()))
+    lines.append("Is the goal done? If not, name the one next step from what you found.")
+    return StepPass(system=NEXT_FROM_FINDING_SYSTEM, user="\n".join(lines),
+                    goal_id=str(goal["id"]), by=by,
+                    schema=dict(NEXT_FROM_FINDING_SCHEMA), writes_step=True)
+
+
+def record_next_from_finding(store: StoreLike, goal_id: str, reply: Mapping[str, Any],
+                             *, now: float, by: str = "") -> dict[str, Any]:
+    """BRIEF 492: the next step written from the finding, or the goal closed
+    with what it came to. A step that names nothing leaves the goal stepless,
+    and the step faculty asks again under its own pressure (480, 484)."""
+    state = load(store)
+    goal = find(state, goal_id)
+    if goal is None or is_enrichment(goal) or str(goal.get("status") or ACTIVE) != ACTIVE:
+        return {"step_written": False, "closed": False, "goal": goal_id,
+                "refused": "no active goal answers"}
+    came_to = truncate(" ".join(str(reply.get("came_to") or "").split()), NOTE_CHARS)
+    goal[STEP_ASKED_AT_FIELD] = iso(now)
+    if reply.get("done") is True and came_to:
+        #: Every step done: closed, with what it came to. The finding on the
+        #: goal is its artefact (a row), so a project closes too (324).
+        goal["status"] = DONE
+        goal["progress"] = 1.0
+        goal["progress_note"] = came_to
+        goal[CAME_TO_FIELD] = came_to
+        goal["completed_ts"] = round(float(now), 3)
+        archive_closed(state, now=now)
+        save(store, state, now=now)
+        _row(store, EVENT_CLOSED, {"at": round(float(now), 3), "goal": goal_id,
+                                   "by": str(by or FINDING_BY), "came_to": came_to,
+                                   "steps_done": len(goal.get(STEPS_DONE_FIELD) or ()),
+                                   "findings": len(goal.get(FINDINGS_FIELD) or ())})
+        return {"step_written": False, "closed": True, "goal": goal_id,
+                "came_to": came_to}
+    words = truncate(" ".join(str(reply.get("next_step") or "").split()), STEP_CHARS)
+    step = _activate_next_step(words)
+    if step:
+        goal["next_step"] = step
+    save(store, state, now=now)
+    refused = "" if step else ("the step needs hands" if needs_hands(words)
+                               else "the step names nothing to do")
+    _row(store, EVENT_STEP_WRITTEN, {"at": round(float(now), 3), "goal": goal_id,
+                                     "day": reach_out.robot_day(now), "by": FINDING_BY,
+                                     "step": step, "refused": refused,
+                                     "answer": "" if step else words,
+                                     "thought": bool(str(reply.get("thought") or "").strip())})
+    out = {"step_written": bool(step), "closed": False, "goal": goal_id, "next_step": step}
+    return {**out, "refused": refused} if refused else out
+
+
+def apply_next_from_finding(store: StoreLike, now: float, reply: Mapping[str, Any] | None,
+                            pass_: StepPass) -> dict[str, Any]:
+    """The next-step pass's answer, recorded. No answer: the goal stays
+    stepless and the step faculty asks again (480)."""
+    if not isinstance(reply, Mapping):
+        return {"step_written": False, "closed": False, "goal": pass_.goal_id,
+                "refused": "no answer"}
+    return record_next_from_finding(store, pass_.goal_id, reply, now=now, by=pass_.by)
+
+
 #: BRIEF 471 (3): THE GOALS STEP TAKES ITS TURN AFTER THE NIGHT'S OTHER TIER A
 #: CALLS. 462 B's `goals.nightly` was issued while `becoming.comprehend`,
 #: `curiosity.integrate`, `people.curate` and `episodic.curate` held the engine
@@ -3242,6 +3532,21 @@ def registered() -> bool:
 
 __all__ = [
     "AFTER",
+    "CAME_TO_FIELD",
+    "EVENT_CLOSED",
+    "EVENT_LOOKUP",
+    "FINDINGS_FIELD",
+    "FINDING_KEY_PREFIX",
+    "LOOKUP_FAILED_FIELD",
+    "STEPS_DONE_FIELD",
+    "apply_next_from_finding",
+    "finding_note",
+    "goal_of_key",
+    "looks_up",
+    "lookup_step",
+    "prepare_next_from_finding",
+    "record_lookup",
+    "record_next_from_finding",
     "MINTED_AT_FIELD",
     "RETIRED_FIELD",
     "RETIRED_UNCITED",

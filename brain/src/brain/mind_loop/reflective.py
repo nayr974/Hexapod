@@ -935,13 +935,28 @@ class ReflectiveJobs:
             phase=GOAL_STEP_PHASE, enabled=self.config.relief,
             budget_s=float(goals_engine.STEP_TIMEOUT_S))
 
-    async def run_goal_daily_step(self, goal_id: str, *, by: str = "") -> dict[str, Any]:
+    async def run_goal_daily_step(self, goal_id: str, *, by: str = "",
+                                  read: Callable[..., Any] | None = None
+                                  ) -> dict[str, Any]:
         """BRIEF 451 (4): the day's ONE step on a goal of the nightly pass,
         through the same harness and under the same name, refractory and
         budget as 370's step (`goal_step_due` is its gate too; 483: no
         refractory). Only an answer
         that RAN reaches `goals.apply_daily_step`, which refuses a second
-        step in one robot-day."""
+        step in one robot-day.
+
+        BRIEF 492: a step that LOOKS IT UP is carried out, not imagined: the
+        inner life's reading pass (`read`, else the loop's `inner_life.mull`)
+        on it, `_reading_step`'s route, recorded by `goals.record_lookup`;
+        then ONE Tier B pass writes the next step from the finding, or closes
+        the goal with what it came to (`_next_from_finding`)."""
+        lookup = await asyncio.to_thread(goals_engine.lookup_step, self.store, goal_id)
+        if lookup is not None:
+            out = await self._reading_step(lookup, by=by, read=read,
+                                           record=goals_engine.record_lookup)
+            if out.get("advanced"):
+                out["next"] = await self._next_from_finding(goal_id, by=by)
+            return out
         return await self.run_asked(
             goals_engine.STEP_NAME,
             lambda store, now: goals_engine.prepare_daily_step(store, now,
@@ -950,8 +965,22 @@ class ReflectiveJobs:
             phase=GOAL_STEP_PHASE, enabled=self.config.relief,
             budget_s=float(goals_engine.STEP_TIMEOUT_S))
 
+    async def _next_from_finding(self, goal_id: str, *, by: str) -> dict[str, Any]:
+        """BRIEF 492: the next step written from the finding (or the goal
+        closed), one Tier B pass in the step faculty's harness. Unreachable:
+        the goal stays stepless and the step faculty asks again (480)."""
+        return await self.run_asked(
+            goals_engine.STEP_NAME,
+            lambda store, now: goals_engine.prepare_next_from_finding(
+                store, now, goal_id=goal_id, by=by),
+            goals_engine.apply_next_from_finding,
+            phase=GOAL_STEP_PHASE, enabled=self.config.relief,
+            budget_s=float(goals_engine.STEP_TIMEOUT_S))
+
     async def _reading_step(self, reading: Mapping[str, Any], *, by: str,
-                            read: Callable[..., Any] | None) -> dict[str, Any]:
+                            read: Callable[..., Any] | None,
+                            record: Callable[..., dict[str, Any]] | None = None
+                            ) -> dict[str, Any]:
         """BRIEF 372: one READING step, counted under the step's own name.
 
         The words `goal_step_due` says (the knob, the retry floor), then
@@ -968,7 +997,8 @@ class ReflectiveJobs:
         box: dict[str, str] = {}
 
         async def once() -> tuple[str, dict[str, Any]]:
-            outcome, row = await self._reading_once(reading, goal_id, by=by, read=read)
+            outcome, row = await self._reading_once(reading, goal_id, by=by, read=read,
+                                                    record=record)
             box["outcome"] = outcome
             return outcome, row
 
@@ -980,7 +1010,8 @@ class ReflectiveJobs:
         return out
 
     async def _reading_once(self, reading: Mapping[str, Any], goal_id: str, *,
-                            by: str, read: Callable[..., Any] | None
+                            by: str, read: Callable[..., Any] | None,
+                            record: Callable[..., dict[str, Any]] | None = None
                             ) -> tuple[str, dict[str, Any]]:
         name = goals_engine.STEP_NAME
         if not self.config.relief:
@@ -1009,7 +1040,7 @@ class ReflectiveJobs:
             log.info("%s: the reading pass failed (%s: %s)", name,
                      type(exc).__name__, exc)
             got = {"skipped": f"{type(exc).__name__}: {exc}"}
-        out = await asyncio.to_thread(goals_engine.record_reading, self.store,
+        out = await asyncio.to_thread(record or goals_engine.record_reading, self.store,
                                       goal_id, got, now=now, by=by)
         if not out.get("advanced"):
             mind_residents.stamp_attempt(self.store, name, now,

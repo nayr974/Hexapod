@@ -1122,6 +1122,13 @@ def _spoken_turn_id(store: Any, run_id: str) -> int | None:
     return int(turn) if isinstance(turn, int) and not isinstance(turn, bool) else None
 
 
+def _goal_of_store_key(key: object) -> str:
+    """BRIEF 492: the goal a finding's agenda item names by its key, or ""."""
+    from mind import goals
+
+    return goals.goal_of_key(key)
+
+
 def _stamp_goal_raise(store: Any, decision: Mapping[str, Any], *,
                       at: float, said: str = "",
                       run_id: str = "") -> Mapping[str, Any] | None:
@@ -1142,12 +1149,14 @@ def _stamp_goal_raise(store: Any, decision: Mapping[str, Any], *,
     than swallowed, because an unstamped raise means the anti-nag window did not
     close and the same goal is offerable at the next `collect`.
     """
-    ident = str(decision.get("subject") or "").strip()
+    from mind import goals
+
+    #: BRIEF 492: a finding's item names its goal by its `store_key`.
+    ident = (goals.goal_of_key(decision.get("store_key"))
+             or str(decision.get("subject") or "")).strip()
     if not ident:
         return None
     try:
-        from mind import goals
-
         row = goals.raised(store, ident, now=float(at),
                            note=str(decision.get("why") or "gate"),
                            said=str(said or ""),
@@ -1358,7 +1367,8 @@ def _mark_raised(store: Any, decision: Mapping[str, Any], *, at: float,
                                curiosity=str(item.store_key or ""),
                                #: BRIEF 441: the goal this raise names by its
                                #: id, so his reply reaches its log.
-                               goal=(str(item.subject or "")
+                               goal=((_goal_of_store_key(item.store_key)
+                                      or str(item.subject or ""))
                                      if str(item.origin or "") == GOAL_ORIGIN else ""))
         saved = bool(agenda.save(store, state))
         if saved:

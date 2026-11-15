@@ -278,7 +278,8 @@ def test_the_writers_found_are_the_ones_expected_and_the_walk_can_fail():
         "loom|reverie": 1, "ritual": 1, "expectation": 2,
         #: BRIEF 370: the second `goal` site is the finished enrichment
         #: goal's one offer (`goals._offer_finished`), beside the focus offer.
-        "goal": 2,
+        #: BRIEF 492: the third is a goal's finding (`goals._offer_finding`).
+        "goal": 3,
         "relief": 1, "deliberation": 1, "reaction": 1, "curiosity": 1,
         "connect": 1, "night": 1}, found
 
