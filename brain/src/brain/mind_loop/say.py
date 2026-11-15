@@ -556,21 +556,16 @@ TRIGGER_REACTION = "reaction"
 IMMEDIATE_REFUSED_PRESSURE = "pressure"
 
 
-def immediate_pressure(store: Any, *, now: float, weight: float | None = None,
-                       half_life: float | None = None) -> float:
+def immediate_pressure(store: Any, *, now: float, weight: float,
+                       half_life: float) -> float:
     """BRIEF 485 (1): what the last immediate reaction leaves on the next, now.
 
     `mind.common.pressure` on the agenda's own record (`agenda.IMMEDIATE_KEY`
-    `last_at`), continuous, no day boundary. The terms default to the inner
-    life's (`IMMEDIATE_W`, `IMMEDIATE_HL_S`); the writer passes the ones the
-    judgment carried. Never raises (0.0 on an unreadable record)."""
+    `last_at`), continuous, no day boundary. The terms are the inner life's
+    (`IMMEDIATE_W`, `IMMEDIATE_HL_S`), handed in on the judgment because this
+    faculty imports nothing that can speak. Never raises (0.0 unreadable)."""
     from mind.common import pressure
 
-    if weight is None or half_life is None:
-        from .inner_life import IMMEDIATE_HL_S, IMMEDIATE_W
-
-        weight = IMMEDIATE_W if weight is None else weight
-        half_life = IMMEDIATE_HL_S if half_life is None else half_life
     try:
         _count, last_at = agenda_engine.immediate_today(
             agenda_engine.load(store, now=now), now=now)

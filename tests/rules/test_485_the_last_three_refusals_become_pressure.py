@@ -87,8 +87,9 @@ def test_1_THE_IMMEDIATE_PRESSURE_DECAYS_AND_NO_COUNT_REFUSES(store, monkeypatch
     now = seeded_now(store)
     monkeypatch.setattr(store_mod, "utcnow", lambda: iso(now))
     _offer(store, at=now, n=0, novelty=0.8, salience=0.7)
-    soon = say_task.immediate_pressure(store, now=now + 10.0)
-    late = say_task.immediate_pressure(store, now=now + 90.0)
+    terms = {"weight": il.IMMEDIATE_W, "half_life": il.IMMEDIATE_HL_S}
+    soon = say_task.immediate_pressure(store, now=now + 10.0, **terms)
+    late = say_task.immediate_pressure(store, now=now + 90.0, **terms)
     assert il.IMMEDIATE_W > soon > late > 0.0, (soon, late)
     #: a plain want at the band waits about the old minute, not a fixed one
     assert il.IMMEDIATE_HL_S == 60.0
