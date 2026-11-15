@@ -99,6 +99,16 @@ EVIDENCE_DAYS = 90
 LOG_MAX = 40
 TAIL_PRUNE = 20
 ACTIVE_CAP = 12
+#: **BRIEF 486 (counts): THE ACTIVE CAP IS WHERE COMPETITION BEGINS.** A
+#: proposed or authored ritual was refused at `ACTIVE_CAP` active (candidate
+#: + confirmed). Now the newcomer (`NEW_RITUAL_CHARGE`, an occasion just
+#: seen) competes with the weakest active ritual by its own charge
+#: (`ritual_charge`: the recency of its last occasion, halving every
+#: `RETIRE_BASE_DAYS`; a row with no stamp is not evidence of age and reads
+#: 1.0); a stronger newcomer enters and the weakest is RETIRED (the
+#: lifecycle's own fade, kept in the tail) with `displaced_by`.
+NEW_RITUAL_CHARGE = 1.0
+DISPLACED_BY_FIELD = "displaced_by"
 #: s3, `reachy_common.py:113`: "after a ritual social beat, hold cadence-raises
 #: /share-hints ~30 min".
 #: BRIEF 486 (seconds): the 30 min (was `SOCIAL_BEAT_SPACING_S` 1800, "no
@@ -267,6 +277,38 @@ def active(state: Mapping[str, Any]) -> list[dict[str, Any]]:
     """s5's active cap counts candidate + confirmed."""
     return [r for r in (state.get("rituals") or ()) if r.get("status") in
             ("candidate", "confirmed")]
+
+
+def ritual_charge(row: Mapping[str, Any], now: float, tz: str = DEFAULT_TZ) -> float:
+    """BRIEF 486: a ritual's own charge in the competition at the cap. PURE."""
+    at = as_float(row.get("last_occasion_at"))
+    if not at:
+        day = str(row.get("first_seen") or row.get("created") or "")
+        try:
+            at = ref_epoch(_date.fromisoformat(day[:10]), tz=tz)
+        except ValueError:
+            return NEW_RITUAL_CHARGE
+    return 0.5 ** (max(0.0, now - at) / (RETIRE_BASE_DAYS * 86400.0))
+
+
+def make_room(state: dict[str, Any], *, title: str, now: float,
+              tz: str = DEFAULT_TZ) -> dict[str, Any] | None:
+    """BRIEF 486: at the active cap, retire the weakest active ritual when a
+    newcomer (`NEW_RITUAL_CHARGE`) is stronger; the row retired, or None (the
+    newcomer is held). A candidate goes before a confirmed one at a tie."""
+    rows = active(state)
+    if not rows:
+        return None
+    weakest = min(rows, key=lambda r: (ritual_charge(r, now, tz),
+                                       r.get("status") == "confirmed"))
+    charge = ritual_charge(weakest, now, tz)
+    if NEW_RITUAL_CHARGE <= charge:
+        return None
+    weakest["status"] = "retired"
+    weakest[DISPLACED_BY_FIELD] = {"title": str(title)[:120], "at": now,
+                                   "charge": round(charge, 4)}
+    log_event(state, "retired", id=weakest.get("id"), why="displaced", at=now)
+    return weakest
 
 
 def find(state: Mapping[str, Any], ritual_id: str) -> dict[str, Any] | None:
@@ -1005,7 +1047,8 @@ def propose(store: StoreLike, *, title: str, prompt: str, kind: str, person: str
         trig = row.get("trigger") or {}
         if (trig.get("kind"), slug(trig.get("person")), slug(row.get("prompt"))) == key:
             return None
-    if len(active(state)) >= ACTIVE_CAP:
+    if len(active(state)) >= ACTIVE_CAP and \
+            make_room(state, title=title, now=now, tz=tz) is None:
         return None
     row = new_ritual(title=title, prompt=prompt, origin="resident", status="candidate",
                      first_seen=today, created=today,
@@ -1164,7 +1207,9 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
             for candidate in candidates:
                 if candidate["person"] not in wanted:
                     continue
-                if len(active(state)) >= ACTIVE_CAP:
+                if len(active(state)) >= ACTIVE_CAP and make_room(
+                        state, title=f"Arrival: {candidate['person']}", now=now,
+                        tz=tz) is None:
                     break
                 row = new_ritual(
                     id=f"arrival-{candidate['person']}",
@@ -1228,6 +1273,10 @@ def register_faculties() -> None:
 
 __all__ = [
     "ACTIVE_CAP",
+    "DISPLACED_BY_FIELD",
+    "NEW_RITUAL_CHARGE",
+    "make_room",
+    "ritual_charge",
     "CONFIRM_OCCASIONS",
     "CONFIRM_SPAN_DAYS",
     "EVIDENCE_DAYS",

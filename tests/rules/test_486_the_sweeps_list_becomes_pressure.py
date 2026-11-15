@@ -301,3 +301,43 @@ def test_C1_A_SECOND_SELF_GOAL_COMPETES_WITH_THE_FIRST(store):
     #: and a third, no stronger than the fresh one it would displace, is held
     held = _offer_goal(state, "Understand my own patience", now=now, about="self")
     assert held["minted"] == 0 and held["refused_rows"] == 1, held
+
+
+# ------------------------------------------------------- counts: rituals ACTIVE_CAP 12
+
+
+def test_C2_A_FULL_SET_OF_RITUALS_TAKES_A_STRONGER_NEWCOMER_AND_RETIRES_THE_WEAKEST(store):
+    from mind import rituals
+    now = seeded_now(store)
+    state = rituals.load(store)
+    for row in state["rituals"]:
+        row["status"] = "retired"          # the two seeds out of the way
+    rituals.save(store, state)
+    for i in range(rituals.ACTIVE_CAP):
+        assert rituals.propose(store, title=f"t{i}", prompt=f"p{i}", person="sam",
+                               kind="first_presence_in_window",
+                               now=now - (10 + i) * DAY) is not None
+    #: a fresh newcomer against a full set of ten-day-old candidates enters
+    state = rituals.load(store)
+    assert len(rituals.active(state)) == rituals.ACTIVE_CAP
+    got = rituals.propose(store, title="Tea", prompt="Offer tea.", person="sam",
+                          kind="first_presence_in_window", now=now)
+    assert got is not None and got["status"] == "candidate", got
+    state = rituals.load(store)
+    assert len(rituals.active(state)) == rituals.ACTIVE_CAP
+    weakest = rituals.find(state, "t11")
+    assert weakest["status"] == "retired" and weakest.get(rituals.DISPLACED_BY_FIELD), weakest
+    #: the remaining ten-day-old rows are still weaker, so a second one enters too
+    assert rituals.propose(store, title="Cake", prompt="Offer cake.", person="sam",
+                           kind="first_presence_in_window", now=now) is not None
+
+
+def test_C2_A_FULL_SET_OF_FRESH_RITUALS_HOLDS_A_NEWCOMER(store):
+    from mind import rituals
+    now = seeded_now(store)
+    for i in range(rituals.ACTIVE_CAP):
+        rituals.propose(store, title=f"t{i}", prompt=f"p{i}", person="sam",
+                        kind="first_presence_in_window", now=now)
+    assert len(rituals.active(rituals.load(store))) == rituals.ACTIVE_CAP
+    assert rituals.propose(store, title="Tea", prompt="Offer tea.", person="sam",
+                           kind="first_presence_in_window", now=now) is None
