@@ -1221,8 +1221,8 @@ def mark_raised(state: dict[str, Any], ident: str, *, now: float,
     stamps = dict(state.get(RAISED_AT_KEY) or {})
     stamps[ident] = round(float(now), 3)
     state[RAISED_AT_KEY] = stamps
-    #: BRIEF 368: THE DAY IS THE FAMILY'S TOO, so a second wording of one
-    #: subject is not raised the same day by another writer.
+    #: BRIEF 368: THE RAISE IS THE FAMILY'S TOO (485: its `spent_ts` is a
+    #: raise pressure on every wording of the subject, by any writer).
     family = family_of_row(state, ident)
     if family:
         spend_family_day(state, family, now=now, tz=tz)
