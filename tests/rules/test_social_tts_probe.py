@@ -458,9 +458,10 @@ def test_A_BURST_OF_ADMITTED_RUNG4_CANDIDATES_YIELDS_AT_MOST_ONE_REMARK(store):
     and every rung-4 words candidate in production carries NO TARGET -- all 799
     `social.act` rows at rung 4 in the live store have `who IS NULL`. So the only
     backstop was the hourly cap, which is a rate with no spacing inside it and
-    counts admitted rows only. The spacing now lives in `l4.pre_checks`, derived
-    from `rows.RUNG4_REFRACTORY_S` -- the same constant `L4_CAPS`'s six is derived
-    from -- and scoped to the words job, so rungs 0 to 3 are untouched.
+    counts admitted rows only. The spacing lived in `l4.pre_checks` from 143;
+    BRIEF 484 (11) made it the words job's own PRESSURE (`rows.L4_W`, halving
+    every `rows.L4_HL_S`, the old 600 s), still scoped to the words job, so
+    rungs 0 to 3 are untouched.
 
     Driven with `who=None`, which is the production shape and the one the
     per-person rules cannot see.
@@ -471,76 +472,52 @@ def test_A_BURST_OF_ADMITTED_RUNG4_CANDIDATES_YIELDS_AT_MOST_ONE_REMARK(store):
 
     spoke = [one for one in out if one["admitted"] is True and one["reason"] == ""]
     assert len(spoke) == 1, "a burst spoke more than once"
-    assert [one["reason"] for one in out[1:]] == ["too_soon"] * 6
-    #: ONE TURN SUBMITTED, not seven: the refusal is in front of the submitter, so
-    #: the six that were too soon cost no Tier A call and no turn on his session.
+    assert [one["reason"] for one in out[1:]] == ["pressure"] * 6
+    #: ONE TURN SUBMITTED, not seven: the hold is in front of the submitter, so
+    #: the six held cost no Tier A call and no turn on his session.
     assert len(engine.turns) == 1
 
-    #: AND THE SPACING IS THE 600 s, NOT A NUMBER OF ITS OWN: one second short of
-    #: the refractory is still refused and one second past it is admitted.
+    #: AND A PLAIN WANT WAITS THE HALF-LIFE, NOT A NUMBER OF ITS OWN: one second
+    #: short of it is still held and one second past it is admitted.
     short = run(l4.words(
         engine, store, enabled=True, rest_factor=1.0, hold=None,
         tts_ok=lambda: True, session_id=SESSION, who=None, why="agenda",
-        now=base + social_rows.RUNG4_REFRACTORY_S - 1.0))
-    assert short["reason"] == "too_soon"
+        now=base + social_rows.L4_HL_S - 1.0))
+    assert short["reason"] == "pressure"
     past = run(l4.words(
         engine, store, enabled=True, rest_factor=1.0, hold=None,
         tts_ok=lambda: True, session_id=SESSION, who=None, why="agenda",
-        now=base + social_rows.RUNG4_REFRACTORY_S + 1.0))
+        now=base + social_rows.L4_HL_S + 1.0))
     assert past["admitted"] is True and past["reason"] == ""
 
 
-def test_SIX_AN_HOUR_IS_THE_ARITHMETIC_MAXIMUM_and_the_two_numbers_are_one(store):
-    """The hourly cap and the spacing are the SAME quantity read two ways.
-
-    `rows.py` prices the budget as "the rung-4 refractory's rate, which is 600 s
-    between remarks, so six an hour", and `L4_CAPS[words]` is
-    `L4_WINDOW_S // RUNG4_REFRACTORY_S`. So six is not a cap beside an interval;
-    it is the interval's rate, and an hour of perfectly spaced remarks reaches it
-    exactly. Driven as the sequence rather than asserted as arithmetic: six
-    admitted at 600 s apart, and the seventh inside the same hour refused.
-    """
-    assert l4.spacing_for(social_rows.L4_WORDS) == social_rows.RUNG4_REFRACTORY_S
-    assert social_rows.L4_CAPS[social_rows.L4_WORDS] == int(
-        social_rows.L4_WINDOW_S // social_rows.RUNG4_REFRACTORY_S) == 6
-    #: The interpretation job has a cap and NO spacing: design 3.8 states its 6/h
-    #: outright and it is not an interval.
-    assert l4.spacing_for(social_rows.L4_INTERPRET) == 0.0
-
+def test_REMARKS_A_HALF_LIFE_APART_WEIGH_ON_EACH_OTHER_and_no_hour_caps_them(store):
+    """BRIEF 484 (11): no six an hour. Each admitted remark weighs on the next,
+    summed, so remarks a half-life apart go two, then one is held, then one goes."""
+    assert not hasattr(social_rows, "L4_CAPS")
     engine = _SubmitEngine(store)
     base = 1_791_000_000.0
-    out = _burst(store, engine, count=6, apart_s=social_rows.RUNG4_REFRACTORY_S,
-                 base=base)
-    assert [one["reason"] for one in out] == [""] * 6
-    assert len(engine.turns) == 6
-
-    seventh = run(l4.words(
-        engine, store, enabled=True, rest_factor=1.0, hold=None,
-        tts_ok=lambda: True, session_id=SESSION, who=None, why="agenda",
-        now=base + 6 * social_rows.RUNG4_REFRACTORY_S))
-    #: `capped`, not `too_soon`: at 600 s past the sixth the spacing is met and the
-    #: hour is not, which is the one window where the two differ and so the one
-    #: that proves they are both there.
-    assert seventh["reason"] == "capped"
+    out = _burst(store, engine, count=4, apart_s=social_rows.L4_HL_S + 1.0, base=base)
+    assert [one["reason"] for one in out] == ["", "", "pressure", ""]
+    assert len(engine.turns) == 3
 
 
 def test_A_NEVER_SPOKEN_ROBOT_IS_NOT_A_ROBOT_THAT_JUST_SPOKE(store):
-    """`since_last_admitted` returns None, never 0, when there is no admitted row.
+    """`since_last_admitted` returns None, never 0, when there is no admitted row,
+    and a store that never carried one weighs nothing.
 
     A zero would read as "it spoke this instant" and refuse the robot's FIRST
-    remark for ten minutes after every brain restart -- the convincing-zero fault
-    in a spacing. Driven on the store that has never carried one.
+    remark after every brain restart -- the convincing-zero fault.
     """
     assert l4.since_last_admitted(store, social_rows.L4_WORDS) is None
     gate = l4.pre_checks(store, social_rows.L4_WORDS, enabled=True,
                          engine=object(), now=1_791_000_000.0)
-    assert gate["open"] is True and gate["checks"]["too_soon"] is True
-    assert gate["since_s"] is None
+    assert gate["open"] is True and gate["checks"]["pressure"] is True
+    assert gate["pressure"] == 0.0
 
-    #: AND AN UNREADABLE LEDGER FAILS CLOSED, the direction the cap's own
-    #: unreadable branch takes: "it just spoke" costs one remark, while "it has
-    #: never spoken" would uncap the robot for as long as the store stayed
-    #: unreadable.
+    #: AND AN UNREADABLE LEDGER FAILS CLOSED: "it just spoke" costs one remark,
+    #: while "it has never spoken" would uncap the robot for as long as the
+    #: store stayed unreadable.
     class _Broken:
         class _Conn:
             def execute(self, *a, **k):
@@ -549,25 +526,17 @@ def test_A_NEVER_SPOKEN_ROBOT_IS_NOT_A_ROBOT_THAT_JUST_SPOKE(store):
         _conn = _Conn()
 
     assert l4.since_last_admitted(_Broken(), social_rows.L4_WORDS) == 0.0
+    assert l4.pressure_of(_Broken(), social_rows.L4_WORDS) == l4.L4_UNREADABLE
 
 
-def test_THE_SPACING_IS_SCOPED_TO_THE_WORDS_JOB_and_leaves_the_others_alone(store):
-    """Rungs 0 to 3 and the interpretation job are untouched.
+def test_THE_WORDS_PRESSURE_IS_THE_WORDS_JOBS_and_leaves_the_others_alone(store):
+    """Rungs 0 to 3 and the interpretation job are untouched by the words job's
+    pressure: it is in `l4.pre_checks`, priced per job, which only the L4 jobs
+    pass through."""
+    assert social_rows.L4_THOUGHT not in social_rows.L4_W
 
-    The spacing could have gone in `Gate._refuse` by dropping its
-    `isinstance(who, str)` guard, and that would have changed rung 2 as well --
-    595 who-less `social.act` rows at rung 2 in the live store, every one a glance
-    or a tick Ryan already gets. It is in `l4.pre_checks` instead, which only the
-    words job passes through.
-    """
-    engine_json = type("E", (), {"complete_json": None})
-    assert l4.spacing_for(social_rows.L4_INTERPRET) == 0.0
-    assert l4.spacing_for(social_rows.L4_THOUGHT) == 0.0
-    del engine_json
-
-    #: The interpretation job admitted twice 60 s apart, which the words job now
-    #: refuses -- the discriminating pair, because it is where a spacing applied to
-    #: every job and a spacing applied to this one give different answers.
+    #: The interpretation job admitted twice 60 s apart, which the words job
+    #: refuses -- the discriminating pair.
     class _Engine:
         def __init__(self) -> None:
             self.calls = 0
@@ -586,3 +555,6 @@ def test_THE_SPACING_IS_SCOPED_TO_THE_WORDS_JOB_and_leaves_the_others_alone(stor
                                now=base + index * 60.0))
         assert out["admitted"] is True, out["reason"]
     assert engine.calls == 2
+    words = _SubmitEngine(store)
+    said = _burst(store, words, count=2, apart_s=60.0, base=base)
+    assert [one["reason"] for one in said] == ["", "pressure"]

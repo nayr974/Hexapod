@@ -97,6 +97,18 @@ REFUSALS: tuple[str, ...] = ("not_chosen", "speech_off", "no_answerer", "no_rung
                              REFUSAL_RITUAL_UNCLAIMED, REFUSAL_RITUAL_CONDITION)
 
 
+def words_want(decision: Mapping[str, Any]) -> float:
+    """BRIEF 484 (11): how far the gate's act cleared its floor, at least 1.
+
+    `act_p / floor` off the decision; 1.0 when either is missing or the floor
+    is not positive (an obligation's rung, a hand-built decision)."""
+    act_p, floor = decision.get("act_p"), decision.get("floor")
+    if not isinstance(act_p, (int, float)) or not isinstance(floor, (int, float)) \
+            or isinstance(act_p, bool) or isinstance(floor, bool) or float(floor) <= 0.0:
+        return 1.0
+    return max(1.0, float(act_p) / float(floor))
+
+
 async def perform(decision: Mapping[str, Any], *, store: Any, engine: Any = None,
                   answerer: Any = None, speech_enabled: bool = False,
                   rest_factor: float = 1.0,
@@ -612,7 +624,11 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
                               #: BRIEF 392: the measured cause ("Ryan has been
                               #: away 7 hours ..."), "" for every other origin.
                               cause=ritual_cause,
-                              in_conversation=in_conversation, now=at)
+                              in_conversation=in_conversation,
+                              #: BRIEF 484 (11): the want the words job weighs
+                              #: against its own pressure.
+                              want=words_want(decision),
+                              now=at)
         #: `delivered` IS THE RUN'S OWN OUTCOME, not the submission's: `l4.words` reports
         #: `reason=""` only when the reply was words, and `stay_silent`, `instead`,
         #: `capped` or one of E2's five refusals otherwise. An act row that read

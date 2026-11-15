@@ -1416,10 +1416,9 @@ async def test_the_INTERPRET_KNOB_OFF_registers_NO_interpret_job(store):
 
 
 async def test_the_INTERPRET_KNOB_ON_adds_ONE_job_at_a_cadence_UNDER_its_cap(store):
-    """The cadence is 300 s against an hourly cap of 6, which is DELIBERATE: the cap
-    is the backstop measured by query, and a cadence at exactly the cap would make
-    the schedule the limit instead. Twelve fires and six refusals is a row census
-    that says how often the backstop decided -- the measure the arming wants."""
+    """The cadence is 300 s against the job's pressure (484; was an hourly cap of
+    6), which is DELIBERATE: the pressure is read by query, and a cadence the
+    pressure never held would make the schedule the limit instead."""
     from brain.mind_loop.loop import INTERPRET_JOB, INTERPRET_S
     from brain.social import rows as social_rows
 
@@ -1433,8 +1432,12 @@ async def test_the_INTERPRET_KNOB_ON_adds_ONE_job_at_a_cadence_UNDER_its_cap(sto
     spec = next(s for s, _h in scheduler.added if s.name == INTERPRET_JOB)
     assert spec.every_s == INTERPRET_S == 300
     assert spec.quiet is True
-    fires_an_hour = 3600 // INTERPRET_S
-    assert fires_an_hour > social_rows.L4_CAPS[social_rows.L4_INTERPRET]
+    #: BRIEF 484 (11): no cap; at this cadence the job's own pressure (the
+    #: steady sum of its calls, `w r / (1 - r)`) is over a plain want, so the
+    #: pressure and not the schedule is what holds some fires.
+    r = 0.5 ** (INTERPRET_S / social_rows.L4_HL_S)
+    weight = social_rows.L4_W[social_rows.L4_INTERPRET]
+    assert weight * r / (1.0 - r) > 1.0
 
 
 async def test_the_SPEECH_AND_INTERPRET_KNOBS_are_INDEPENDENT(store):

@@ -492,3 +492,66 @@ def test_10_NO_OFFER_OR_OBJECT_IS_REFUSED_BY_A_WINDOW():
     assert not re.search(r"\bOFFER_WINDOW_S\s*=",
                          _source("brain/src/brain/mind_loop/inner_life.py"))
     assert not re.search(r"\bOBJECT_COOLDOWN_S\s*=", _source("mind/src/mind/mood.py"))
+
+
+# ------------------------- (11) L4_CAPS 6 an hour and the 600 s rung-4 spacing
+
+
+def _words(store, engine, at: float, **kw):
+    import asyncio
+
+    from brain.social import l4
+
+    return asyncio.run(l4.words(engine, store, enabled=True, rest_factor=1.0, hold=None,
+                                tts_ok=lambda: True, session_id="reachy", who=None,
+                                why="agenda", now=at, **kw))
+
+
+def test_11_INSIDE_THE_OLD_SPACING_A_STRONG_REMARK_GOES_AND_A_PLAIN_ONE_IS_HELD_BY_NAME(store):
+    from brain.social import perform
+    from brain.social import rows as social_rows
+
+    from .test_social_tts_probe import _SubmitEngine
+
+    engine = _SubmitEngine(store)
+    at = AFTERNOON
+    assert _words(store, engine, at)["reason"] == ""
+    weak = _words(store, engine, at + 100.0)
+    assert weak["admitted"] is False and weak["reason"] == "pressure", weak
+    row = [r["json"] for r in store.query("ledger", where={"source": social_rows.SOURCE},
+                                          order="id desc", limit=1)][0]
+    assert row["reason"] == "pressure" and row["pressure"] >= row["strength"] == 1.0
+    #: The gate's act cleared its floor three times over: that want clears it.
+    want = perform.words_want({"act_p": 33.0, "floor": 11.0})
+    assert want == pytest.approx(3.0)
+    strong = _words(store, engine, at + 101.0, want=want)
+    assert strong["admitted"] is True and strong["reason"] == "", strong
+    assert len(engine.turns) == 2
+
+
+def test_11_THE_WORDS_PRESSURE_DECAYS_AND_FALLS_FASTER_ONCE_HE_TOOK_THE_LINE_UP(store):
+    from brain.social import l4
+    from brain.social import rows as social_rows
+
+    from mind import reach_out
+
+    from .test_social_tts_probe import _SubmitEngine
+
+    engine = _SubmitEngine(store)
+    at = AFTERNOON
+    _words(store, engine, at)
+    soon = l4.pressure_of(store, social_rows.L4_WORDS, now=at + 60.0)
+    late = l4.pressure_of(store, social_rows.L4_WORDS, now=at + 900.0)
+    assert soon > late > 0.0
+    store.set("state", reach_out.STATE, {"json": {
+        "day": reach_out.robot_day(at), "used": 1,
+        "lines": [{"at": at, "ref": "r", "caller": "becoming", "answered_at": at + 20.0}]}},
+        writer=reach_out.WRITER)
+    assert l4.pressure_of(store, social_rows.L4_WORDS, now=at + 900.0) < late
+
+
+def test_11_NO_REMARK_OR_INTERPRETATION_IS_REFUSED_BY_A_COUNT():
+    text = _source("brain/src/brain/social/l4.py")
+    assert '"capped"' not in text and '"too_soon"' not in text
+    rows_text = _source("brain/src/brain/social/rows.py")
+    assert not re.search(r"^(L4_CAPS|RUNG4_REFRACTORY_S)\b", rows_text, re.M)

@@ -3678,9 +3678,8 @@ class Brain:
         `social/submit.py`'s `pre_checks` calls this LAST and only when every
         cheaper door is open, deliberately ("one request on the voice box, and
         only when the remark would otherwise go"); nothing calls it per tick, and
-        the 600 s rung-4 refractory bounds it to six calls an hour at the very
-        most (`social/rows.py`'s `RUNG4_REFRACTORY_S`, from which `L4_CAPS`'s six
-        is derived).
+        the words job's own pressure (`social/rows.py`'s `L4_W`, `L4_HL_S`; BRIEF
+        484, was the 600 s refractory and its six an hour) spaces the remarks.
 
         THE DEFINITION IS NOT HERE. It is `gateway_voice.answering`, which is the
         one definition of "answering" that `tools/quiet_gate.py`'s clause 4 also

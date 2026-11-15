@@ -1,4 +1,5 @@
-"""TASK 138 E3: L4's two built jobs, their hourly caps, and what they refuse.
+"""TASK 138 E3: L4's two built jobs, their pressure (484; were hourly caps), and
+what they refuse.
 
 THE CAPS ARE DRIVEN AS SEQUENCES, not as predicates (the brief's own requirement,
 and task 46's lesson: five guards each caught by their own mutant while the warm
@@ -60,21 +61,22 @@ SCENE = {
 # ------------------------------------------------------------------- the cap
 
 
-def test_the_WORDS_CAP_is_DERIVED_from_the_rung4_refractory_not_typed():
-    """"the rung-4 refractory's rate" is a RATE: the window over the refractory.
-    Typing 6 beside a 600 would be two numbers to keep in step, and the first edit
-    to one would leave the other saying the old thing."""
-    assert social_rows.L4_CAPS[social_rows.L4_WORDS] == int(
-        social_rows.L4_WINDOW_S // social_rows.RUNG4_REFRACTORY_S) == 6
-    assert social_rows.L4_CAPS[social_rows.L4_INTERPRET] == 6
-    #: The third job is NAMED and not capped here, because loom and reverie are the
-    #: stream of thought and this task touches neither.
+def test_the_JOBS_PRESSURES_are_DECLARED_ONCE_and_no_cap_is():
+    """BRIEF 484 (11): the hourly caps and the 600 s spacing are pressure. One
+    weight per job and one half-life (the old refractory), no count."""
+    assert set(social_rows.L4_W) == {social_rows.L4_WORDS, social_rows.L4_INTERPRET}
+    assert social_rows.L4_HL_S == 600.0
+    assert not hasattr(social_rows, "L4_CAPS")
+    assert not hasattr(social_rows, "RUNG4_REFRACTORY_S")
+    #: The third job is NAMED and not priced here, because loom and reverie are
+    #: the stream of thought and this task touches neither.
     assert social_rows.L4_THOUGHT in social_rows.L4_JOBS
-    assert social_rows.L4_THOUGHT not in social_rows.L4_CAPS
+    assert social_rows.L4_THOUGHT not in social_rows.L4_W
 
 
-def test_SIX_CALLS_AN_HOUR_ADMITTED_AND_THE_SEVENTH_REFUSED(store):
-    """The sequence, through the entry point, with every row written by the job."""
+def test_a_BURST_of_interpretations_is_HELD_by_their_own_pressure(store):
+    """The sequence, through the entry point, with every row written by the job:
+    a minute apart, three go and the fourth meets their weight."""
     engine = _Engine()
     now = 1_791_000_000.0
     seen = []
@@ -82,74 +84,67 @@ def test_SIX_CALLS_AN_HOUR_ADMITTED_AND_THE_SEVENTH_REFUSED(store):
         out = run(l4.interpret(engine, store, enabled=True, scene=SCENE,
                                now=now + index * 60.0))
         seen.append((out["admitted"], out["reason"]))
-    assert seen[:6] == [(True, "")] * 6
-    assert seen[6] == (False, "capped")
-    #: The seventh made NO CALL, which is what a cap is for.
-    assert engine.calls == 6
-    #: And the refusal is on the record with the numbers that produced it.
+    assert seen[:3] == [(True, "")] * 3
+    assert seen[3:] == [(False, "pressure")] * 4
+    #: The held made NO CALL.
+    assert engine.calls == 3
+    #: And the hold is on the record with the numbers that produced it.
     last = store.query("ledger", where={"source": social_rows.SOURCE},
                        order="id desc", limit=1)[0]["json"]
-    assert last["reason"] == "capped" and last["used"] == 6 and last["cap"] == 6
+    assert last["reason"] == "pressure" and last["used"] == 3
+    assert last["pressure"] >= last["strength"] == 1.0
 
 
-def test_THE_HOUR_CROSSED_and_the_seventh_is_admitted(store):
-    """The window is a rolling hour off each row's own `ts`, so the first call
-    leaving it frees a slot -- not a clock-aligned bucket that would let twelve
-    through at :59 and :01."""
+def test_THE_PRESSURE_DECAYS_and_a_later_call_is_admitted(store):
+    """Continuous off each row's own `ts`: no window, no bucket."""
     engine = _Engine()
     now = 1_791_000_000.0
-    for index in range(6):
+    for index in range(3):
         run(l4.interpret(engine, store, enabled=True, scene=SCENE,
                          now=now + index * 60.0))
     assert run(l4.interpret(engine, store, enabled=True, scene=SCENE,
-                            now=now + 350.0))["reason"] == "capped"
-    #: An hour after the FIRST call, that one has left the window.
-    out = run(l4.interpret(engine, store, enabled=True, scene=SCENE,
-                           now=now + social_rows.L4_WINDOW_S + 1.0))
+                            now=now + 180.0))["reason"] == "pressure"
+    soon = l4.pressure_of(store, social_rows.L4_INTERPRET, now=now + 200.0)
+    later = l4.pressure_of(store, social_rows.L4_INTERPRET, now=now + 600.0)
+    assert soon > later > 0.0
+    out = run(l4.interpret(engine, store, enabled=True, scene=SCENE, now=now + 600.0))
     assert out["admitted"] is True and out["reason"] == ""
-    assert engine.calls == 7
+    assert engine.calls == 4
 
 
-def test_a_RESTART_between_the_fifth_and_sixth_reloads_FIVE_from_rows(store):
-    """**The whole reason the cap is a query.** A counter in this process would be
-    forgotten here and the robot would get a fresh six every restart; the rows are
-    the record, so the count survives. Driven by throwing the module's state away --
-    there is none to throw, which is the point, so the assertion is that a brand-new
-    read of the same store sees five."""
+def test_a_RESTART_reloads_the_pressure_from_rows(store):
+    """**The whole reason it is a query.** A second Store handle on the same file
+    reads the same pressure, so a restart is not a fresh start."""
     engine = _Engine()
     now = 1_791_000_000.0
-    for index in range(5):
+    for index in range(3):
         run(l4.interpret(engine, store, enabled=True, scene=SCENE,
                          now=now + index * 60.0))
-    assert l4.used_this_hour(store, social_rows.L4_INTERPRET, now=now + 300.0) == 5
-    #: A second Store handle on the same file is the closest thing to a restart a
-    #: test can take, and it reads the same five.
+    held = l4.pressure_of(store, social_rows.L4_INTERPRET, now=now + 180.0)
     with Store.open(store.path) as reopened:
-        assert l4.used_this_hour(reopened, social_rows.L4_INTERPRET,
-                                 now=now + 300.0) == 5
-        out = run(l4.interpret(reopened, store, enabled=True, scene=SCENE,
-                               now=now + 360.0))
-    assert out["admitted"] is True
-    assert run(l4.interpret(engine, store, enabled=True, scene=SCENE,
-                            now=now + 420.0))["reason"] == "capped"
+        assert l4.pressure_of(reopened, social_rows.L4_INTERPRET,
+                              now=now + 180.0) == pytest.approx(held)
+        out = run(l4.interpret(engine, reopened, enabled=True, scene=SCENE,
+                               now=now + 180.0))
+    assert out["reason"] == "pressure"
 
 
-def test_a_REFUSED_call_does_NOT_count_against_the_cap(store):
+def test_a_REFUSED_call_does_NOT_count_or_weigh(store):
     """The row records the refusal, and counting it would make the record change the
-    behaviour it records -- a capped hour would cap itself harder the more often it
+    behaviour it records -- a held call would hold itself harder the more often it
     was asked."""
     engine = _Engine()
     now = 1_791_000_000.0
     for _ in range(4):
         run(l4.interpret(engine, store, enabled=False, scene=SCENE, now=now))
     assert l4.used_this_hour(store, social_rows.L4_INTERPRET, now=now) == 0
+    assert l4.pressure_of(store, social_rows.L4_INTERPRET, now=now) == 0.0
     assert store.query("ledger", where={"source": social_rows.SOURCE}) != []
 
 
 def test_an_UNREADABLE_LEDGER_fails_CLOSED(store):
-    """An unreadable hour is not an empty one: returning 0 would uncap the robot for
-    as long as the ledger stayed unreadable, and the cost the other way is one
-    deliberation."""
+    """An unreadable ledger is not an empty one: reading it as no pressure would
+    uncap the robot for as long as it stayed unreadable."""
 
     class _Broken:
         class _Conn:
@@ -160,22 +155,25 @@ def test_an_UNREADABLE_LEDGER_fails_CLOSED(store):
         def append(self, *a, **k):
             return 1
 
-    assert l4.used_this_hour(_Broken(), social_rows.L4_INTERPRET) == 6
+        def get(self, *a, **k):
+            raise RuntimeError("the store is gone")
+
+    assert l4.pressure_of(_Broken(), social_rows.L4_INTERPRET) == l4.L4_UNREADABLE
     gate = l4.pre_checks(_Broken(), social_rows.L4_INTERPRET, enabled=True,
                          engine=_Engine())
-    assert gate["open"] is False and gate["refusal"] == "capped"
+    assert gate["open"] is False and gate["refusal"] == "pressure"
 
 
-def test_the_TWO_JOBS_CAPS_ARE_INDEPENDENT(store):
-    """One job exhausting its hour must not silence the other: they are different
-    consumers on different tiers and the cap is per job."""
+def test_the_TWO_JOBS_PRESSURES_ARE_INDEPENDENT(store):
+    """One job's calls must not silence the other: they are different consumers
+    on different tiers and the pressure is per job."""
     engine = _Engine()
     now = 1_791_000_000.0
-    for index in range(6):
+    for index in range(3):
         run(l4.interpret(engine, store, enabled=True, scene=SCENE,
                          now=now + index * 60.0))
-    assert l4.used_this_hour(store, social_rows.L4_INTERPRET, now=now) == 6
-    assert l4.used_this_hour(store, social_rows.L4_WORDS, now=now) == 0
+    assert l4.pressure_of(store, social_rows.L4_INTERPRET, now=now + 180.0) > 1.0
+    assert l4.pressure_of(store, social_rows.L4_WORDS, now=now + 180.0) == 0.0
 
 
 # ----------------------------------------------------- the interpretation job
@@ -477,28 +475,14 @@ def test_the_SUBMITTERS_OWN_REFUSAL_is_carried_through_with_ITS_name(store):
     assert engine.turns == []
 
 
-def test_the_WORDS_CAP_refuses_BEFORE_the_submitter_is_asked(store):
-    """The cap is L4's and runs first: a capped hour must not consume a turn slot or
-    a TTS probe to find out it is capped.
-
-    **THE SIX CALLS ARE SPACED BY `RUNG4_REFRACTORY_S`, FROM TASK 143 ITEM 1**, and
-    they used to be 60 s apart. The spacing is not decoration: six remarks an hour
-    is the rate the cap expresses and 600 s is the interval it is derived FROM, so
-    an hour in which six were admitted is an hour of six spaced calls. At 60 s
-    apart the second is now refused `too_soon` and the cap is never reached --
-    which is the behaviour this file asserted, and the reason the robot could have
-    said seven things in twenty seconds.
-    """
+def test_the_WORDS_PRESSURE_refuses_BEFORE_the_submitter_is_asked(store):
+    """The pressure is L4's and runs first: a held remark must not consume a turn
+    slot or a TTS probe to find out it is held (BRIEF 484 (11); was the cap)."""
     engine = _SubmitEngine(store, "words")
     now = 1_791_000_000.0
-    for index in range(6):
-        run(l4.words(engine, store, **words_kwargs(
-            store, now=now + index * social_rows.RUNG4_REFRACTORY_S)))
+    first = run(l4.words(engine, store, **words_kwargs(store, now=now)))
+    assert first["admitted"] is True
     before = len(engine.turns)
-    #: 100 s after the sixth: inside the hour (so `capped`) and inside the spacing
-    #: (so `too_soon`), and the ORDER is what this asserts -- `capped` is checked
-    #: first, because a capped hour must not pay for a spacing read.
-    out = run(l4.words(engine, store, **words_kwargs(
-        store, now=now + 5 * social_rows.RUNG4_REFRACTORY_S + 100.0)))
-    assert out["reason"] == "capped"
-    assert len(engine.turns) == before, "the capped call still submitted a turn"
+    out = run(l4.words(engine, store, **words_kwargs(store, now=now + 100.0)))
+    assert out["reason"] == "pressure"
+    assert len(engine.turns) == before, "the held call still submitted a turn"

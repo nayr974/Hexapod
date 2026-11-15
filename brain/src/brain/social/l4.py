@@ -82,10 +82,9 @@ INTERPRET_SYSTEM = (
 )
 
 #: Every refusal these jobs can return, in the order they are checked.
-#: `too_soon` is TASK 143 ITEM 1's: the words job's own 600 s spacing, derived
-#: from `rows.RUNG4_REFRACTORY_S` (see `spacing_for`). It sits where it is
-#: checked, between `capped` and the read refusals.
-REFUSALS: tuple[str, ...] = ("knob_off", "no_engine", "capped", "too_soon",
+#: BRIEF 484 (11): `pressure` (the job's own, `pressure_of`) where `capped`
+#: (the hourly cap) and `too_soon` (TASK 143 ITEM 1's 600 s spacing) were.
+REFUSALS: tuple[str, ...] = ("knob_off", "no_engine", "pressure",
                              "nothing_to_read",
                              "call_failed", "unparseable", "aborted")
 
@@ -96,6 +95,8 @@ REFUSALS: tuple[str, ...] = ("knob_off", "no_engine", "capped", "too_soon",
 def used_this_hour(store: Any, job: str, *, now: float | None = None,
                    window_s: float = rows.L4_WINDOW_S) -> int:
     """How many calls this job has made inside the window, BY QUERY over its rows.
+
+    BRIEF 484 (11): a fact on the row (`used`), never a refusal.
 
     Counts `social.l4` rows with `admitted` true for this job. **Admitted only**: a
     refusal is not a model call, so a capped hour would otherwise cap itself harder
@@ -127,11 +128,10 @@ def used_this_hour(store: Any, job: str, *, now: float | None = None,
             "AND json_extract(json, '$.event') = ? ORDER BY id DESC LIMIT 500",
             (rows.SOURCE, rows.L4)).fetchall()
     except Exception:  # noqa: BLE001 - a reading never costs a decision
-        log.warning("l4: the cap could not be read", exc_info=True)
-        #: FAIL CLOSED: an unreadable hour is not an empty one. Returning the cap
-        #: refuses the call, which costs one deliberation; returning 0 would let an
-        #: unreadable ledger uncap the robot for as long as it stayed unreadable.
-        return int(rows.L4_CAPS.get(job, 0))
+        log.warning("l4: the hour's count could not be read", exc_info=True)
+        #: BRIEF 484 (11): a FACT now, never a refusal (`pressure_of` decides,
+        #: and fails closed on its own read).
+        return 0
     import json as _json
 
     count = 0
@@ -156,20 +156,91 @@ def used_this_hour(store: Any, job: str, *, now: float | None = None,
     return count
 
 
-def cap_for(job: str) -> int:
-    return int(rows.L4_CAPS.get(job, 0))
+def _admitted(store: Any, job: str) -> list[float]:
+    """The payload stamps of this job's admitted rows, newest first (500 read).
+    Raises on a store fault (the caller fails closed)."""
+    import json as _json
+
+    found = store._conn.execute(
+        "SELECT json FROM ledger WHERE source = ? "
+        "AND json_extract(json, '$.event') = ? ORDER BY id DESC LIMIT 500",
+        (rows.SOURCE, rows.L4)).fetchall()
+    out: list[float] = []
+    for (payload,) in found:
+        try:
+            body = _json.loads(payload) if isinstance(payload, str) else payload
+        except (TypeError, ValueError):
+            continue
+        if not isinstance(body, Mapping):
+            continue
+        if body.get("job") != job or body.get("admitted") is not True:
+            continue
+        stamp = body.get("ts")
+        if isinstance(stamp, (int, float)) and not isinstance(stamp, bool):
+            out.append(float(stamp))
+    return out
 
 
-def spacing_for(job: str) -> float:
-    """Seconds this job must leave between two ADMITTED calls, 0 for no spacing.
+def _answered_lines(store: Any) -> list[tuple[float, float]]:
+    """`(at, answered_at)` of the unprompted lines he took up (`reach_out`)."""
+    from mind import reach_out
 
-    **DERIVED FROM THE SAME CONSTANT THE CAP IS**, never typed beside it:
-    `rows.L4_CAPS[L4_WORDS]` is `L4_WINDOW_S // RUNG4_REFRACTORY_S`, so the words
-    job's cap IS a rate and `RUNG4_REFRACTORY_S` is the interval that rate is made
-    of. Only the words job has one: the interpretation job's cap is stated outright
-    as 6/h in design 3.8 and is not an interval.
+    try:
+        row = store.get("state", reach_out.STATE)
+    except Exception:  # noqa: BLE001 - no take-up read is no take-up
+        return []
+    held = ((row or {}).get("json") or {}).get("lines") if isinstance(row, Mapping) else None
+    out: list[tuple[float, float]] = []
+    for line in held if isinstance(held, list) else ():
+        if not isinstance(line, Mapping):
+            continue
+        at, answered = line.get("at"), line.get("answered_at")
+        if isinstance(at, (int, float)) and isinstance(answered, (int, float)):
+            out.append((float(at), float(answered)))
+    return out
+
+
+#: A words row and its `reach_out` line are written a moment apart by the one
+#: `perform._words`; a line within this of the row is that row's line.
+LINE_MATCH_S = 5.0
+
+
+def pressure_of(store: Any, job: str, *, now: float | None = None) -> float:
+    """BRIEF 484 (11): what this job's admitted calls weigh on its next, at `now`.
+
+    `rows.L4_W[job]` per admitted row, halving every `rows.L4_HL_S` from the
+    row's own `ts` (`used_this_hour`'s clock domain), and for a words row whose
+    line he took up, from that take-up at `rows.L4_ANSWERED_HL_S`. FAILS
+    CLOSED: an unreadable ledger is a heavy pressure (`L4_UNREADABLE`), not an
+    empty one, so an unreadable store does not uncap the robot.
     """
-    return rows.RUNG4_REFRACTORY_S if job == rows.L4_WORDS else 0.0
+    from mind.common import pressure
+
+    at = time.time() if now is None else float(now)
+    weight = float(rows.L4_W.get(job, 0.0))
+    if weight <= 0.0:
+        return 0.0
+    try:
+        stamps = _admitted(store, job)
+    except Exception:  # noqa: BLE001 - a reading never costs a decision
+        log.warning("l4: the pressure could not be read", exc_info=True)
+        return L4_UNREADABLE
+    lines = _answered_lines(store) if job == rows.L4_WORDS else []
+    total = 0.0
+    for stamp in stamps:
+        answered = next((ans for line_at, ans in lines
+                         if abs(line_at - stamp) <= LINE_MATCH_S), None)
+        part = pressure(stamp, now=at, weight=weight, half_life=rows.L4_HL_S,
+                        answered_at=answered, answered_half_life=rows.L4_ANSWERED_HL_S)
+        if part < 1e-3:
+            break  # newest first: every older row weighs less still
+        total += part
+    return total
+
+
+#: BRIEF 484 (11): what `pressure_of` reads when the ledger cannot be read. No
+#: want the gate produces clears it, and it is a finite number on the row.
+L4_UNREADABLE = 1000.0
 
 
 def since_last_admitted(store: Any, job: str, *, now: float | None = None) -> float | None:
@@ -232,33 +303,28 @@ def since_last_admitted(store: Any, job: str, *, now: float | None = None) -> fl
 
 
 def pre_checks(store: Any, job: str, *, enabled: bool, engine: Any,
-               now: float | None = None) -> dict[str, Any]:
-    """The cap and its companions, as a dict with the FIRST refusal named.
+               now: float | None = None, want: float = 1.0) -> dict[str, Any]:
+    """The doors and the job's pressure, as a dict with the FIRST refusal named.
 
     Same shape as E2's `submit.pre_checks` deliberately: all of them returned rather
-    than short-circuited, so a census can say which door was shut, and "it did not
-    deliberate" is not a measurement while "`capped` 14 times today" is.
+    than short-circuited, so a census can say which door was shut.
+
+    BRIEF 484 (11): no hourly cap and no 600 s spacing. The call goes while
+    `want` clears `pressure_of(job)`; the burst TASK 143 ITEM 1 measured (seven
+    rung-4 attempts in twenty seconds) meets the first call's whole weight,
+    which a plain want does not clear.
     """
     used = used_this_hour(store, job, now=now)
-    cap = cap_for(job)
-    #: TASK 143 ITEM 1: THE SPACING, after the cap and for the cap's own reason.
-    #: The hourly cap is a RATE and says nothing about the gap between two calls;
-    #: `since_last_admitted`'s docstring carries the measurement that made this
-    #: necessary (seven rung-4 attempts in twenty seconds, and the per-person
-    #: refractory structurally unable to fire on a candidate with no target).
-    #: `None` means never admitted, which is OPEN; a job with no spacing is OPEN.
-    spacing = spacing_for(job)
-    since = None if spacing <= 0.0 else since_last_admitted(store, job, now=now)
+    held = pressure_of(store, job, now=now)
     checks: dict[str, bool] = {
         "knob_off": bool(enabled),
         "no_engine": engine is not None,
-        "capped": used < cap,
         #: True means OPEN, like every other check in this dict.
-        "too_soon": since is None or float(since) >= spacing,
+        "pressure": float(want) > held,
     }
     first = next((name for name, open_ in checks.items() if not open_), None)
     return {"open": first is None, "refusal": first, "checks": checks,
-            "used": used, "cap": cap, "spacing_s": spacing, "since_s": since}
+            "used": used, "pressure": round(held, 4), "strength": round(float(want), 4)}
 
 
 # ------------------------------------------------------- the interpretation job
@@ -794,6 +860,9 @@ async def words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
                 #: BRIEF 392: a ritual's measured cause, from `rituals.claim`.
                 cause: str = "",
                 in_conversation: bool = False,
+                #: BRIEF 484 (11): how far the gate's act cleared its floor
+                #: (`perform`), weighed against the words job's pressure.
+                want: float = 1.0,
                 now: float | None = None) -> dict[str, Any]:
     """One remark, or the reason there was none. ONE Tier A call. Never raises.
 
@@ -810,7 +879,8 @@ async def words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
     and the row is what a census reads.
     """
     at = time.time() if now is None else float(now)
-    gate = pre_checks(store, rows.L4_WORDS, enabled=enabled, engine=engine, now=at)
+    gate = pre_checks(store, rows.L4_WORDS, enabled=enabled, engine=engine, now=at,
+                      want=want)
     if not gate["open"]:
         return _record(store, rows.L4_WORDS, gate, ts=at, admitted=False,
                        reason=gate["refusal"], who=who)
@@ -964,7 +1034,10 @@ def _record(store: Any, job: str, gate: Mapping[str, Any], *, admitted: bool,
         "job": job,
         "admitted": bool(admitted),
         "reason": reason or "",
-        "cap": int(gate.get("cap", 0)),
+        #: BRIEF 484 (11): the job's pressure and the want's strength it was
+        #: weighed against, where the cap was; `used` stays, a fact.
+        "pressure": float(gate.get("pressure", 0.0)),
+        "strength": float(gate.get("strength", 0.0)),
         "used": int(gate.get("used", 0)),
         "kind": kind,
         "rung": rung,
@@ -1035,7 +1108,6 @@ __all__ = [
     "WORDS_FRAME",
     "WORDS_TIMEOUT_S",
     "WRITER",
-    "cap_for",
     "interpret",
     "interpret_request",
     "parse_interpretation",
@@ -1043,7 +1115,7 @@ __all__ = [
     "pre_checks",
     "scene_brief",
     "since_last_admitted",
-    "spacing_for",
+    "pressure_of",
     "used_this_hour",
     "want_reason",
     "RAISED_TODAY_FRAME",

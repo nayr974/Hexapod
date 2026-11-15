@@ -1136,10 +1136,9 @@ SUBMIT_ROW_KEYS = frozenset({
 # ---- E3: L4's three jobs ---------------------------------------------------
 
 #: `social.l4`: one row per ATTEMPT by any of design 3.8's three deliberation
-#: jobs, admitted or refused. The row is also the CAP'S OWN RECORD: the hourly cap
-#: is derived by counting these rows over the hour, never from a counter this
-#: process holds, so a restart mid-hour reloads the hour instead of starting it
-#: again (design 3.5's rule for the refractory, applied to a rate).
+#: jobs, admitted or refused. The row is also the PRESSURE'S OWN RECORD (484;
+#: was the cap's): it is derived from these rows, never from a counter this
+#: process holds, so a restart reloads it instead of starting again.
 L4 = "social.l4"
 L4_WORDS = "words"
 L4_INTERPRET = "interpret"
@@ -1149,21 +1148,25 @@ L4_THOUGHT = "thought"
 #: somebody else's rather than missing.
 L4_JOBS: tuple[str, ...] = (L4_WORDS, L4_INTERPRET, L4_THOUGHT)
 
-#: THE HOURLY CAPS, design 3.8's own numbers. Words: "the rung-4 refractory's
-#: rate", which is 600 s between remarks, so six an hour. Interpretation: 6/h,
-#: stated outright. Both are backstops on MODEL CALLS and are NOT a daily budget on
-#: acting -- RYAN-DECISIONS 26.5 and his 2026-06-13 "I don't want a cap on acting"
-#: rule that out, and a cap hit is written as a row with its reason so the first
-#: week can read how often the backstop, rather than the gate, decided.
+#: THE HOURLY WINDOW the `used` count on each row is a fact over (design 3.8
+#: numbered its caps by it). BRIEF 484 (11): no count over it refuses.
 L4_WINDOW_S = 3600.0
-#: The rung-4 refractory the words cap is DERIVED from, arithmetically and not by
-#: coincidence: "the rung-4 refractory's rate" is a rate, so it is the window over
-#: the refractory. Typing 6 beside a 600 would be two numbers to keep in step, and
-#: the first edit to one would leave the other saying the old thing.
-RUNG4_REFRACTORY_S = 600.0
-L4_CAPS: dict[str, int] = {
-    L4_WORDS: int(L4_WINDOW_S // RUNG4_REFRACTORY_S),
-    L4_INTERPRET: 6,
+#: **BRIEF 484 (11): THE HOURLY CAPS AND THE 600 s SPACING ARE PRESSURE**
+#: (decisions 83 and 187; were `L4_CAPS` words 6/h, derived from
+#: `RUNG4_REFRACTORY_S` 600 s, which was also the words spacing, and interpret
+#: 6/h). Each admitted call leaves `L4_W[job]` on the next call of its job,
+#: halving every `L4_HL_S` (the old refractory), a words call from his take-up
+#: of its line on at `L4_ANSWERED_HL_S`. A call goes while its want clears the
+#: sum (`l4.pressure_of`): a remark's want is how far the gate's act cleared
+#: its floor (`act_p / floor`, at least 1), an interpretation's 1. WORKING
+#: VALUES: one remark holds a plain want for one half-life, as the spacing
+#: did, and a want twice its floor clears it at any time; interpretations
+#: settle about ten an hour with a burst of three.
+L4_HL_S = 600.0
+L4_ANSWERED_HL_S = 300.0
+L4_W: dict[str, float] = {
+    L4_WORDS: 2.0,
+    L4_INTERPRET: 0.5,
 }
 
 #: What an interpretation may conclude: a CLOSED vocabulary, because a
@@ -1187,7 +1190,10 @@ L4_ROW_KEYS = frozenset({
     #: against -- not `ledger.ts`, which the store writes when the row lands. In
     #: production the two agree; under any injected clock they do not, which is how
     #: a cap read off the column turned out to be untestable (task 138).
-    "event", "ts", "job", "admitted", "reason", "cap", "used", "kind", "rung",
+    #: BRIEF 484 (11): `pressure` and `strength` (the job's pressure and the
+    #: want weighed against it) where `cap` was.
+    "event", "ts", "job", "admitted", "reason", "pressure", "strength", "used",
+    "kind", "rung",
     "note_chars", "call_ms", "tier", "run_id", "opening", "who",
     #: TASK 213: the want's LENGTH and its shelf, never the want. `None` on a job
     #: that has no want (`interpret`, `thought`); `0` on a words row whose
@@ -1599,14 +1605,15 @@ __all__ = [
     "INTERPRET_NOTE_CHARS",
     "INTERPRET_UNCLEAR",
     "L4",
-    "L4_CAPS",
+    "L4_ANSWERED_HL_S",
+    "L4_HL_S",
+    "L4_W",
     "L4_INTERPRET",
     "L4_JOBS",
     "L4_ROW_KEYS",
     "L4_THOUGHT",
     "L4_WINDOW_S",
     "L4_WORDS",
-    "RUNG4_REFRACTORY_S",
     "ACT_MULL",
     "BUILT_RUNGS",
     "RUNG_MULL",
