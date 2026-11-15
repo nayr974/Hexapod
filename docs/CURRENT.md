@@ -1952,6 +1952,10 @@ rows carry the run clock as `ts` and the day as `day_at`; `brain_env_set` takes 
 the addressing claim is released by speech end, his answer or `person.leave`, else fades 0.5^(age/180 s) (explore
 0.25 waits ~360 s); `mint_crops` fault count runs in a fresh interpreter (cause: glibc mmap threshold set by an
 earlier test). 492's DONE follows its first live lookup.
+492 MID-TASK (2026-11-15 23:38Z): live since 17:20:55Z and the look-it-up step never ran: 6,896 `mull` rows saying
+"nothing to work on" for the anti-static goal, 18:37:39-23:36Z (~1/s, in step with `mind_presence`), zero
+`goals.*` rows. gx10-2 is fixing it inside 492: the lookup path, and pressure on the want that does nothing.
+The 6,896 rows stay (no row is deleted).
 Next: 492's DONE; his eyes on the head at rest, the camera thoughts, how forthcoming the robot now is, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
