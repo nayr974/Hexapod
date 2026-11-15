@@ -369,3 +369,33 @@ def test_C3_A_THIRD_SELF_INTEREST_STRONGER_THAN_THE_WEAKEST_TAKES_ITS_PLACE(stor
                            now=now) == interests.REINFORCED
     assert interests.touch(state, "how my own code is tested", source=interests.SOURCE_MUSIC,
                            ref="r", now=now) == interests.META_REFUSED
+
+
+# ----------------------------------------------- counts: loom/reverie ARM_CAP 4/3
+
+
+@pytest.mark.parametrize("faculty", ["loom", "reverie"])
+def test_C4_A_FULL_SET_OF_ARMS_TAKES_A_NEWCOMER_AND_LETS_THE_WEAKEST_GO(store, faculty):
+    from mind import loom, residents, reverie
+    spec = loom.LOOM if faculty == "loom" else reverie.REVERIE
+    now = seeded_now(store)
+    ids = [f"m{residents.admit_moment(store, f'the kettle boiled twice ({i})', now=now - 60 * (5 - i), source='felt_unnamed')}"  # noqa: E501
+           for i in range(5)]
+    keys = [residents.arm_curiosity(store, now=now, faculty=faculty, kind=faculty,
+                                    arm_id=f"{spec.prefix}{i}", question=f"q{i}",
+                                    watch_terms=["kettle"],
+                                    refractory_s=spec.opportunity_refractory_s)
+            for i in range(spec.arm_cap)]
+    #: a full set of fresh arms: no newcomer is stronger, and no call is made
+    assert loom.prepare(store, now, spec) is None
+    #: one arm has faded under a newcomer's salience: the pass runs ...
+    faded = dict(store.get("state", keys[1])["json"], salience=0.2)
+    store.set("state", keys[1], {"json": faded}, writer="test")
+    pass_ = loom.prepare(store, now, spec)
+    assert pass_ is not None and pass_.displace == keys[1], pass_
+    out = loom.apply(store, now, {"realization": "he waits for the kettle",
+                                  "beat_ids": ids, "watch_terms": ["kettle"]}, pass_)
+    #: ... the newcomer is armed and the weakest is let go, the set still full
+    assert out["armed"] and out.get("displaced") == keys[1], out
+    assert store.get("state", keys[1])["json"]["status"] == "archived"
+    assert len(residents.live_arms(store, spec.prefix, now)) == spec.arm_cap

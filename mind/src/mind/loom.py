@@ -47,6 +47,7 @@ from .common import (
     DEFAULT_TZ,
     StoreLike,
     append_ledger,
+    as_float,
     iso,
     read_state,
     truncate,
@@ -71,6 +72,14 @@ LEDGER_SOURCE = "loom"
 REFRACTORY_S = 900.0
 OFFSET_S = 0.0
 ARM_CAP = 4
+#: **BRIEF 486 (counts): THE ARM CAP IS WHERE COMPETITION BEGINS** (loom's 4,
+#: reverie's 3). A full set refused the pass outright. Now, at the cap, the
+#: pass runs when the weakest live arm by its own salience is under a
+#: newcomer's (`residents.ARM_SALIENCE`), and the arm it writes lets that
+#: weakest one go (archived, `displaced`); while every live arm is as strong
+#: as a newcomer the call is still not made -- a newcomer could not win, and
+#: the model call is the cost the 2026-07-03 cap was for.
+DISPLACED_WHY = "displaced"
 #: BRIEF 484: no longer a window that refuses; `mind.pursuit` reads it as the
 #: half-life of the last opportunity's pressure.
 OPPORTUNITY_REFRACTORY_S = 10800.0
@@ -186,6 +195,8 @@ class Pass:
     #: checked -- carried from `prepare` to the row so the pass that was LET
     #: THROUGH by an expiry says so (task 178 step 2).
     expired: int = 0
+    #: BRIEF 486: the live arm a newcomer would displace at the cap, or "".
+    displace: str = ""
     max_tokens: int = MAX_TOKENS
     timeout_s: float = TIMEOUT_S
     tier: str = TIER
@@ -204,8 +215,15 @@ def prepare(store: StoreLike, now: float, spec: Spec = LOOM, *, session_id: str 
     `REFLECTIVE_CAP` would abandon on write is a call nobody needed
     (`curiosity.py:576-591`, and the 2026-07-03 reason for the cap).
     """
-    if len(residents.live_arms(store, spec.prefix, now)) >= spec.arm_cap:
-        return None
+    live_now = residents.live_arms(store, spec.prefix, now)
+    displace = ""
+    if len(live_now) >= spec.arm_cap:
+        #: BRIEF 486: the weakest live arm, against a newcomer's salience.
+        key, row = min(live_now, key=lambda kv: (as_float(kv[1].get("salience")),
+                                                 str(kv[1].get("created") or "")))
+        if as_float(row.get("salience")) >= residents.ARM_SALIENCE:
+            return None
+        displace = key
     #: Counted HERE, at the cap check, and not in `apply`: this is the instant
     #: the expiry mattered, and a count taken later would be taken after the
     #: new arm was written.
@@ -233,6 +251,7 @@ def prepare(store: StoreLike, now: float, spec: Spec = LOOM, *, session_id: str 
         user=render(beats) + (f"\n\n{raised}" if raised else ""),
         beats=beats,
         expired=expired,
+        displace=displace,
         max_tokens=spec.max_tokens,
         timeout_s=spec.timeout_s,
         tier=spec.tier,
@@ -336,12 +355,18 @@ def apply(
         expires_in_s=spec.arm_ttl_s,
         beat_ids=[b.id for b in beats],
     )
+    displaced = {}
+    if pass_.displace and key:
+        residents.drop_curiosity(store, pass_.displace, now, DISPLACED_WHY,
+                                 fields={"displaced_by": key})
+        displaced = {"displaced": pass_.displace}
     return _record(
         store,
         now,
         spec,
         {
             "armed": key,
+            **displaced,
             "arm_id": arm_id,
             "realization": realization,
             "watch_terms": watch,
