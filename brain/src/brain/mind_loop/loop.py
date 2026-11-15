@@ -500,9 +500,9 @@ class MindConfig:
     #: through the camera tool's own describe. Off, `_glance` calls nothing at
     #: all and every pass row says `skipped: off`. BRIEF 484 (7): there is no
     #: gap and no cap; `BRAIN_MIND_EYES_MIN_GAP_S` is the half-life of the
-    #: looks' pressure (`inner_life.EYES_HL_S`), and `BRAIN_MIND_EYES_CAP_PER_DAY`
-    #: is read by nothing. A value that will not parse, or is negative, is the
-    #: default with a warning.
+    #: looks' pressure (`inner_life.EYES_HL_S`); the day's cap env is gone
+    #: (485). A value that will not parse, or is negative, is the default with
+    #: a warning.
     eyes: bool = True
     eyes_min_gap_s: float = 1800.0
 
