@@ -43,7 +43,6 @@ from tests.rules.test_342_the_inner_life_has_eyes import (
     FIRST,
     SAME_ROOM,
     Bench,
-    local_midnight,
 )
 
 
@@ -307,25 +306,26 @@ async def test_a_second_arrival_into_an_unchanged_room_is_habituated(store):
 
 
 @pytest.mark.asyncio
-async def test_the_thirteenth_look_is_refused_on_an_arrival_and_says_cap(store):
-    """Refused is NOT blind and NOT "no look wanted" (`gate`): the row says cap."""
+async def test_an_arrival_after_two_fresh_looks_is_held_and_says_pressure(store):
+    """Held is NOT blind: the row says pressure (BRIEF 484 (7); was the cap)."""
     bench = Bench(store)
     await tick(bench)
     row = arrive(store)
     bench.now = epoch(row["ts"])
-    last = max(local_midnight(bench.now), bench.now - 1.0)
     write_state(store, il.EYES_STATE,
-                {"looks_today": 12, "last_look_at": iso(last), "last_gist": "x"},
+                {"looks_today": 12, "last_look_at": iso(bench.now - 1.0), "last_gist": "x",
+                 il.EYES_LOOKS: [{"at": bench.now - 2.0}, {"at": bench.now - 1.0}]},
                 writer="test")
     await bench.faculty.mull()
 
     assert bench.pi.calls == 0 and bench.tier_b.sent == []
     (pass_row,) = [r for r in bench.rows() if "run_id" in r]
     assert pass_row["trigger"] == "arrival"
-    assert pass_row["eyes"] == {"looked": False, "habituated": False,
-                                "blind": False, "gist": None,
-                                "skipped": il.EYES_SKIP_CAP}
-    assert bench.faculty.eyes_counts["refused"] == 1
+    eyes = dict(pass_row["eyes"])
+    assert eyes.pop("pressure") > il.EYES_EVENT_WANT
+    assert eyes == {"looked": False, "habituated": False, "blind": False, "gist": None,
+                    "skipped": il.EYES_SKIP_PRESSURE}
+    assert bench.faculty.eyes_counts["held"] == 1
     assert bench.faculty.eyes_counts["blind"] == 0
 
 

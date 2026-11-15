@@ -14,6 +14,7 @@ from the clock (`_local`) or from the row a test seeds, never a date literal.
 from __future__ import annotations
 
 import datetime as _dt
+import re
 import time
 from pathlib import Path
 
@@ -360,3 +361,47 @@ def test_5_NO_SIGHTING_IS_REFUSED_BY_A_DAYS_COUNT():
     text = _source("mind/src/mind/seen_activity.py")
     assert "EVENTS_PER_DAY =" not in text and "MINTS_PER_DAY =" not in text
     assert ">= EVENTS_PER_DAY" not in text and "< MINTS_PER_DAY" not in text
+
+
+# ------------------------------------- (7) EYES 12 a day and the 1800 s gap
+
+
+@pytest.mark.asyncio
+async def test_7_PAST_TWELVE_LOOKS_A_SCENE_STILL_LOOKS_AND_A_QUIET_PASS_IS_HELD_BY_PRESSURE(
+        store):
+    from brain.mind_loop import inner_life as il
+    from mind.common import write_state
+
+    from .test_342_the_inner_life_has_eyes import Bench, local_midnight, scene
+
+    bench = Bench(store)
+    last = max(local_midnight(bench.now), bench.now - 60.0)
+    write_state(store, il.EYES_STATE, {"looks_today": 12, "last_look_at": iso(last),
+                                       "last_gist": "x"}, writer="test")
+    await bench.run(il.quiet_trigger(0.9))
+    (weak,) = bench.rows()
+    assert weak["eyes"]["looked"] is False, weak
+    assert weak["eyes"]["skipped"] == "pressure" and weak["eyes"]["pressure"] > 1.0, weak
+    await bench.run(scene())
+    strong = bench.rows()[-1]
+    assert strong["eyes"]["looked"] is True and bench.pi.calls == 1, strong
+
+
+def test_7_THE_LOOKS_PRESSURE_DECAYS_AND_A_NEW_LOOK_FALLS_FASTER():
+    from brain.mind_loop import inner_life as il
+
+    at = AFTERNOON
+    ignored = {il.EYES_LOOKS: [{"at": at}]}
+    new = {il.EYES_LOOKS: [{"at": at, "answered_at": at}]}
+    soon = il.eyes_pressure(ignored, now=at + 600.0)
+    late = il.eyes_pressure(ignored, now=at + 3600.0)
+    assert soon > late > 0.0
+    assert il.eyes_pressure(new, now=at + 3600.0) < late
+    #: A row from before 484 is one look at `last_look_at`.
+    assert il.eyes_pressure({"last_look_at": iso(at)}, now=at + 600.0) == pytest.approx(soon)
+
+
+def test_7_NO_LOOK_IS_REFUSED_BY_A_GAP_OR_A_DAYS_COUNT():
+    text = _source("brain/src/brain/mind_loop/inner_life.py")
+    assert not re.search(r"\bEYES_(CAP_PER_DAY|MIN_GAP_S)\b", text)
+    assert "now - last_at >= gap" not in text

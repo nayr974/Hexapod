@@ -2964,21 +2964,36 @@ def _detail_target(store: Any, named: str, *, now: float
 EYES_STATE = "mind.inner_life.eyes"
 EYES_TIER = "b"
 EYES_HEADER = "What you see now:"
-#: The triggers that look whatever the gap. `TRIGGER_SCENE` is 342's event;
+#: The triggers that want to look more (`EYES_EVENT_WANT`; before 484, that
+#: looked whatever the gap). `TRIGGER_SCENE` is 342's event;
 #: nothing armed it from RYAN-DECISIONS 75 until BRIEF 380 returned it on SEV
 #: novelty, and it was named here so the look follows with no second edit --
 #: a scene pass looks, under the same cap and habituation. `TRIGGER_ARRIVAL`
 #: (brief 352) arms too: somebody came in, so the pass looks whatever the gap,
 #: under the same cap and the same habituation.
 EYES_EVENT_TRIGGERS = (TRIGGER_SCENE, TRIGGER_ARRIVAL)
-EYES_MIN_GAP_S = 1800.0
-EYES_CAP_PER_DAY = 12
-#: Why a pass did NOT look. Four reasons and none of them is "blind": a pass
+#: **BRIEF 484 (7): NO 1800 s GAP AND NO 12 A DAY; EACH LOOK IS PRESSURE ON
+#: THE NEXT** (decisions 83 and 187). A look leaves `EYES_W`, halving every
+#: `EYES_HL_S` (`BRAIN_MIND_EYES_MIN_GAP_S`, the old gap's knob, is now this
+#: half-life), and from the look on at `EYES_NEW_HL_FACTOR` of it when the
+#: look saw something NEW (its use was taken up; a habituated or blind look
+#: is the ignored one). The looks are kept as `looks: [{at, answered_at?}]` on
+#: the eyes row and summed. A pass looks while its want clears the sum:
+#: `EYES_EVENT_WANT` for a scene or an arrival, `EYES_WANT` otherwise.
+#: WORKING VALUES: a quiet pass after one look waits one half-life (the old
+#: gap), a steady day of quiet passes looks about every 48 min, an event
+#: about every 22 min; a fresh event clears a single look at any time.
+EYES_HL_S = 1800.0
+EYES_W = 2.0
+EYES_WANT = 1.0
+EYES_EVENT_WANT = 3.0
+EYES_NEW_HL_FACTOR = 0.5
+EYES_LOOKS = "looks"
+#: Why a pass did NOT look. Three reasons and none of them is "blind": a pass
 #: that did not ask the camera cannot have found it dark.
 EYES_SKIP_OFF = "off"            # BRAIN_MIND_EYES=0: nothing is called at all
 EYES_SKIP_UNWIRED = "unwired"    # the loop was built with no camera config
-EYES_SKIP_GATE = "gate"          # not an event trigger, and inside the gap
-EYES_SKIP_CAP = "cap"            # wanted to look; the day's cap refused it
+EYES_SKIP_PRESSURE = "pressure"  # BRIEF 484: its want did not clear the looks'
 
 
 def camera_describe(tools_config: Any, gateway: Any, *,
@@ -3055,8 +3070,23 @@ def eyes_looks_today(state: dict[str, Any], *, now: float, tz_name: str) -> int:
     return int(count) if isinstance(count, int) and not isinstance(count, bool) else 0
 
 
+def eyes_pressure(state: Mapping[str, Any], *, now: float,
+                  half_life: float = EYES_HL_S) -> float:
+    """BRIEF 484 (7): the looks' pressure at `now`. A row from before 484
+    (`last_look_at` only) is one look then."""
+    from mind.common import epoch, stamps_pressure
+
+    looks = state.get(EYES_LOOKS)
+    if not isinstance(looks, list):
+        last = epoch(state.get("last_look_at"))
+        looks = [] if last is None else [{"at": last}]
+    return stamps_pressure(looks, now=now, weight=EYES_W, half_life=half_life,
+                           answered_half_life=half_life * EYES_NEW_HL_FACTOR)
+
+
 def _eyes_entry(*, looked: bool, habituated: bool = False, blind: bool = False,
-              gist: str | None = None, skipped: str | None = None) -> dict[str, Any]:
+                gist: str | None = None, skipped: str | None = None,
+                pressure: float | None = None) -> dict[str, Any]:
     """The pass row's `eyes`. Four keys always, plus `skipped` when it did not
     look -- so a census separates did-not-look (and why), habituated, blind
     and new without reading anything else."""
@@ -3064,6 +3094,9 @@ def _eyes_entry(*, looked: bool, habituated: bool = False, blind: bool = False,
                            "blind": blind, "gist": gist}
     if skipped is not None:
         row["skipped"] = skipped
+    if pressure is not None:
+        #: BRIEF 484 (7): the looks' pressure that held it.
+        row["pressure"] = round(float(pressure), 4)
     return row
 
 
@@ -3080,15 +3113,18 @@ def eyes_health(mind: Any) -> dict[str, Any]:
     counts = dict(getattr(faculty, "eyes_counts", None) or {})
     return {
         "enabled": bool(getattr(cfg, "eyes", True)),
-        "min_gap_s": float(getattr(cfg, "eyes_min_gap_s", EYES_MIN_GAP_S)),
-        "cap_per_day": int(getattr(cfg, "eyes_cap_per_day", EYES_CAP_PER_DAY)),
+        #: BRIEF 484 (7): the half-life and the pressure now, where the gap
+        #: and the cap were.
+        "half_life_s": float(getattr(cfg, "eyes_min_gap_s", EYES_HL_S)),
+        "pressure": round(eyes_pressure(state, now=time.time(), half_life=float(
+            getattr(cfg, "eyes_min_gap_s", EYES_HL_S))), 4),
         "looks_today": state.get("looks_today", 0),
         "last_look_at": state.get("last_look_at"),
         "last_gist": state.get("last_gist"),
         "looks": int(counts.get("looks", 0)),
         "habituated": int(counts.get("habituated", 0)),
         "blind": int(counts.get("blind", 0)),
-        "refused": int(counts.get("refused", 0)),
+        "held": int(counts.get("held", 0)),
     }
 
 
@@ -3223,10 +3259,11 @@ class InnerLife:
         #: BRIEF 342: process counters for `/health.mind.inner_life.eyes`.
         #: `looks` is every describe call made (blind ones included);
         #: `habituated` and `blind` are subsets of it, so a NEW look is
-        #: `looks - habituated - blind`. `refused` is the cap saying no, which
-        #: made no call and is therefore NOT in `looks` and NOT blind.
+        #: `looks - habituated - blind`. `held` (BRIEF 484; was `refused`, the
+        #: cap) is an event pass the looks' pressure held, which made no call
+        #: and is therefore NOT in `looks` and NOT blind.
         self.eyes_counts: dict[str, int] = {
-            "looks": 0, "habituated": 0, "blind": 0, "refused": 0}
+            "looks": 0, "habituated": 0, "blind": 0, "held": 0}
         #: BRIEF 352: passes taken, by trigger, for
         #: `/health.mind.inner_life.triggers`. Keyed by `TRIGGERS` so every
         #: fireable trigger reads 0 rather than absent.
@@ -3602,26 +3639,26 @@ class InnerLife:
         describe = self._describe()
         if describe is None:
             return None, _eyes_entry(looked=False, skipped=EYES_SKIP_UNWIRED)
-        from mind.common import epoch
+        from mind.common import epoch, stamps_add
 
         tz_name = str(getattr(cfg, "tz", "") or DEFAULT_TZ)
-        gap = float(getattr(cfg, "eyes_min_gap_s", EYES_MIN_GAP_S))
-        cap = int(getattr(cfg, "eyes_cap_per_day", EYES_CAP_PER_DAY))
+        half = float(getattr(cfg, "eyes_min_gap_s", EYES_HL_S))
         try:
             state = read_state(self.store, EYES_STATE) or {}
         except Exception:  # noqa: BLE001 - an unreadable row is no row
             log.warning("inner_life: the eyes state could not be read", exc_info=True)
             state = {}
         last_at = epoch(state.get("last_look_at"))
-        wanted = (trigger.kind in EYES_EVENT_TRIGGERS or last_at is None
-                  or now - last_at >= gap)
-        if not wanted:
-            return None, _eyes_entry(looked=False, skipped=EYES_SKIP_GATE)
+        #: BRIEF 484 (7): the want against the looks' pressure, never a gap or a cap.
+        event = trigger.kind in EYES_EVENT_TRIGGERS
+        held = eyes_pressure(state, now=now, half_life=half)
+        if (EYES_EVENT_WANT if event else EYES_WANT) <= held:
+            if event:
+                self.eyes_counts["held"] += 1
+                log.info("inner_life: look held by the looks' pressure %.2f", held)
+            return None, _eyes_entry(looked=False, skipped=EYES_SKIP_PRESSURE,
+                                     pressure=held)
         today = eyes_looks_today(state, now=now, tz_name=tz_name)
-        if today >= cap:
-            self.eyes_counts["refused"] += 1
-            log.info("inner_life: look refused, %d of %d today", today, cap)
-            return None, _eyes_entry(looked=False, skipped=EYES_SKIP_CAP)
         try:
             result = await describe()
         except Exception as exc:  # noqa: BLE001 - fail-soft, as the tool's own
@@ -3629,8 +3666,13 @@ class InnerLife:
             result = {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
         self.eyes_counts["looks"] += 1
         last_gist = state.get("last_gist")
+        looks = state.get(EYES_LOOKS)
+        if not isinstance(looks, list):
+            looks = [] if last_at is None else [{"at": last_at}]
         new_state = {"looks_today": today + 1, "last_look_at": iso(now),
-                     "last_gist": last_gist}
+                     "last_gist": last_gist,
+                     EYES_LOOKS: stamps_add(looks, now, now=now, weight=EYES_W,
+                                            half_life=half)}
         description = str((result or {}).get("description") or "").strip()
         if not (isinstance(result, dict) and result.get("ok") and description):
             self.eyes_counts["blind"] += 1
@@ -3648,6 +3690,9 @@ class InnerLife:
                 row = _eyes_entry(looked=True, habituated=True, gist=gist)
             else:
                 new_state["last_gist"] = gist
+                #: BRIEF 484 (7): a look that saw something new was of use:
+                #: its pressure falls at the faster half-life.
+                new_state[EYES_LOOKS][-1]["answered_at"] = round(float(now), 3)
                 block = f"{EYES_HEADER}\n{description}"
                 row = _eyes_entry(looked=True, gist=gist)
         try:

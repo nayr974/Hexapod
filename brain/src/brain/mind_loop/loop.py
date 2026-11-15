@@ -498,13 +498,13 @@ class MindConfig:
     #: decision 131; decision 83: triggers and pressure, no doors). The inner
     #: life's pass may carry one Tier B description of the current frame,
     #: through the camera tool's own describe. Off, `_glance` calls nothing at
-    #: all and every pass row says `skipped: off`. The gap and the cap are the
-    #: event gate's two numbers (`BRAIN_MIND_EYES_MIN_GAP_S`,
-    #: `BRAIN_MIND_EYES_CAP_PER_DAY`); a value that will not parse, or is
-    #: negative, is the default with a warning.
+    #: all and every pass row says `skipped: off`. BRIEF 484 (7): there is no
+    #: gap and no cap; `BRAIN_MIND_EYES_MIN_GAP_S` is the half-life of the
+    #: looks' pressure (`inner_life.EYES_HL_S`), and `BRAIN_MIND_EYES_CAP_PER_DAY`
+    #: is read by nothing. A value that will not parse, or is negative, is the
+    #: default with a warning.
     eyes: bool = True
     eyes_min_gap_s: float = 1800.0
-    eyes_cap_per_day: int = 12
 
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None) -> MindConfig:
@@ -557,8 +557,6 @@ class MindConfig:
             eyes=flag("BRAIN_MIND_EYES", cls.eyes),
             eyes_min_gap_s=float(_bounded_number(
                 get, "BRAIN_MIND_EYES_MIN_GAP_S", cls.eyes_min_gap_s, 0.0, float)),
-            eyes_cap_per_day=int(_bounded_number(
-                get, "BRAIN_MIND_EYES_CAP_PER_DAY", cls.eyes_cap_per_day, 0, int)),
         )
 
 

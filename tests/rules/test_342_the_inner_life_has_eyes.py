@@ -287,7 +287,7 @@ async def test_a_quiet_pass_inside_the_gap_does_not_look_at_all(store):
     frame = bench.frame()
     assert il.EYES_HEADER not in frame and "no picture" not in frame
     (row,) = bench.rows()
-    assert row["eyes"]["looked"] is False and row["eyes"]["skipped"] == il.EYES_SKIP_GATE
+    assert row["eyes"]["looked"] is False and row["eyes"]["skipped"] == il.EYES_SKIP_PRESSURE
     assert row["eyes"]["blind"] is False
     assert bench.eyes() == before
 
@@ -304,21 +304,22 @@ async def test_a_quiet_pass_past_the_gap_looks(store):
 
 
 @pytest.mark.asyncio
-async def test_the_thirteenth_look_in_a_day_is_refused_and_counted(store):
+async def test_a_scene_after_two_fresh_looks_is_held_by_their_pressure_and_counted(store):
+    """BRIEF 484 (7): no cap of 12; two looks a second ago weigh more than a
+    scene's want, so it is held, named, and counted as `held`."""
     bench = Bench(store)
-    #: Same local day as `now`, by the code's own zone: at most one second
-    #: earlier and never before that day's midnight.
-    last = max(local_midnight(bench.now), bench.now - 1.0)
-    seeded = {"looks_today": 12, "last_look_at": iso(last), "last_gist": "x"}
+    seeded = {"looks_today": 12, "last_look_at": iso(bench.now - 1.0), "last_gist": "x",
+              il.EYES_LOOKS: [{"at": bench.now - 2.0}, {"at": bench.now - 1.0}]}
     write_state(store, il.EYES_STATE, seeded, writer="test")
     await bench.run(scene())
 
     assert bench.pi.calls == 0 and bench.tier_b.sent == []
     assert il.EYES_HEADER not in bench.frame()
     (row,) = bench.rows()
-    assert row["eyes"] == {"looked": False, "habituated": False, "blind": False,
-                           "gist": None, "skipped": il.EYES_SKIP_CAP}
-    assert bench.faculty.eyes_counts["refused"] == 1
+    eyes = row["eyes"]
+    assert eyes["looked"] is False and eyes["skipped"] == il.EYES_SKIP_PRESSURE
+    assert eyes["pressure"] > il.EYES_EVENT_WANT
+    assert bench.faculty.eyes_counts["held"] == 1
     assert bench.faculty.eyes_counts["blind"] == 0
     assert bench.eyes() == seeded
 
@@ -354,7 +355,7 @@ async def test_the_same_scene_twice_is_habituated_the_second_time(store):
     assert rows[-1]["eyes"] == {"looked": True, "habituated": True,
                                 "blind": False, "gist": il.eyes_gist(FIRST)}
     assert bench.faculty.eyes_counts == {"looks": 2, "habituated": 1,
-                                         "blind": 0, "refused": 0}
+                                         "blind": 0, "held": 0}
     same_day = local_midnight(bench.now) == local_midnight(first_at)
     assert bench.eyes()["looks_today"] == (2 if same_day else 1)
 
@@ -410,7 +411,7 @@ async def test_the_knob_off_renders_nothing_and_calls_nothing(store):
     assert row["eyes"]["looked"] is False and row["eyes"]["skipped"] == il.EYES_SKIP_OFF
     assert read_state(store, il.EYES_STATE) is None
     assert bench.faculty.eyes_counts == {"looks": 0, "habituated": 0,
-                                         "blind": 0, "refused": 0}
+                                         "blind": 0, "held": 0}
 
 
 def test_the_knob_is_on_by_default_and_reads_the_allowlist():
@@ -419,10 +420,11 @@ def test_the_knob_is_on_by_default_and_reads_the_allowlist():
     assert MindConfig.from_env({"BRAIN_MIND_EYES": "off"}).eyes is False
     assert MindConfig.from_env({"BRAIN_MIND_EYES": "nope"}).eyes is False
     cfg = MindConfig.from_env({})
-    assert (cfg.eyes_min_gap_s, cfg.eyes_cap_per_day) == (1800.0, 12)
-    cfg = MindConfig.from_env({"BRAIN_MIND_EYES_MIN_GAP_S": "600",
-                               "BRAIN_MIND_EYES_CAP_PER_DAY": "3"})
-    assert (cfg.eyes_min_gap_s, cfg.eyes_cap_per_day) == (600.0, 3)
+    #: BRIEF 484 (7): the gap's knob is the pressure's half-life; no cap.
+    assert cfg.eyes_min_gap_s == 1800.0 == il.EYES_HL_S
+    cfg = MindConfig.from_env({"BRAIN_MIND_EYES_MIN_GAP_S": "600"})
+    assert cfg.eyes_min_gap_s == 600.0
+    assert not hasattr(cfg, "eyes_cap_per_day")
 
 
 @pytest.mark.asyncio
@@ -434,8 +436,11 @@ async def test_health_carries_the_knob_the_state_and_the_counters(store):
     assert eyes["looks_today"] == 1
     assert epoch(eyes["last_look_at"]) == pytest.approx(bench.now)
     assert eyes["last_gist"] == il.eyes_gist(FIRST)
-    assert (eyes["looks"], eyes["habituated"], eyes["blind"], eyes["refused"]) \
+    assert (eyes["looks"], eyes["habituated"], eyes["blind"], eyes["held"]) \
         == (1, 0, 0, 0)
+    #: BRIEF 484 (7): the half-life and the pressure where the gap and cap were.
+    assert eyes["half_life_s"] == il.EYES_HL_S and eyes["pressure"] > 0.0
+    assert "cap_per_day" not in eyes and "min_gap_s" not in eyes
 
 
 def test_the_brain_wires_its_tools_config_into_the_loop():
