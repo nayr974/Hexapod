@@ -1151,6 +1151,9 @@ class Config:
     prefix_warm: bool = True
     prefix_warm_max_tokens: int = 8
     prefix_warm_max_passes: int = 3
+    #: BRIEF 488 (2): the event-loop hold, ms, that `loop_watch.LoopLagWatch`
+    #: names with its callee. `BRAIN_LOOP_LAG_MS`; 0 turns it off.
+    loop_lag_ms: float = 500.0
     #: TASK 46 ITEM 3: seconds between PERIODIC warms while a voice session is
     #: open, and equally the minimum gap since a warm of any kind.
     #: `BRAIN_PREFIX_WARM_PERIOD_S`; 0 turns the loop off and leaves every
@@ -1584,6 +1587,7 @@ class Config:
             prefix_warm=_flag(get("BRAIN_PREFIX_WARM"), True),
             prefix_warm_max_tokens=int(get("BRAIN_PREFIX_WARM_MAX_TOKENS", "8")),
             prefix_warm_max_passes=max(1, min(3, int(get("BRAIN_PREFIX_WARM_MAX_PASSES", "3")))),
+            loop_lag_ms=max(0.0, float(get("BRAIN_LOOP_LAG_MS", "500"))),
             prefix_warm_period_s=max(
                 0.0, float(get("BRAIN_PREFIX_WARM_PERIOD_S",
                                str(PREFIX_WARM_PERIOD_S)))
@@ -1991,6 +1995,8 @@ class Brain:
         #: TASK 46 ITEM 3: the periodic prefix warm's loop. `None` before
         #: `start()`, and `health()` must answer either way.
         self.periodic_warm: Any = None
+        #: BRIEF 488 (2): the event loop's own report of what held it.
+        self.loop_watch: Any = None
         #: 252: the re-attempt loop for the boot probes a dead engine
         #: defeats. Built beside `periodic_warm` because it waits on the
         #: same thing and runs on the same cadence.
@@ -2420,6 +2426,8 @@ class Brain:
         # `/health.engine.boot_tracebacks` is read over.
         self._boot_started_at = _dt.datetime.now(_dt.UTC)
         cfg = self.config
+        # BRIEF 488 (2): FIRST, so the boot itself is on the trace.
+        self._start_loop_watch()
         self.store = Store.open(pathlib.Path(cfg.store_path).expanduser())
         log.info(
             "store: %s (schema version %s)", self.store.path, self.store.schema_version
@@ -8183,11 +8191,29 @@ class Brain:
         self._shutdown_step = "stop"
         await self.stop()
 
+    def _start_loop_watch(self) -> Any:
+        """BRIEF 488 (2): arm `LoopLagWatch` on the running loop, or nothing.
+
+        Two boots running held the loop about 2.6 s in their second minute
+        (04:19:05.954-08.921Z and 05:25:09.117-12.352Z, 2026-11-15) and the
+        log could not say what. This names the callee on the next boot.
+        """
+        from .loop_watch import LoopLagWatch
+
+        if self.loop_watch is None:
+            self.loop_watch = LoopLagWatch(threshold_ms=self.config.loop_lag_ms,
+                                           ready=lambda: bool(self.ready))
+        self.loop_watch.start()
+        return self.loop_watch
+
     async def stop(self) -> None:
         """Abort every run, close the pools, the socket and the store. Idempotent."""
         if self._stopped:
             return
         self._stopped = True
+        if self.loop_watch is not None:
+            with contextlib.suppress(Exception):
+                self.loop_watch.stop()
         self._shutdown_step = "stop.realign"
         if self._realign_task is not None and not self._realign_task.done():
             # It may be asleep on the throttle, and it would otherwise outlive
