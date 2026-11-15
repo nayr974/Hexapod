@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI
+from fastapi.responses import StreamingResponse
 
 REPO = Path(__file__).resolve().parents[2]
 TTS = REPO / "deploy" / "tts-qwen3-vc"
@@ -58,6 +59,8 @@ def load_server(monkeypatch, root: Path, key: str) -> Any:
     upstream = types.ModuleType("openai_server")
     upstream.app = FastAPI()
     upstream._stream_chunks = None
+    # Upstream imports it at module level and `create_speech` looks it up there.
+    upstream.StreamingResponse = StreamingResponse
     monkeypatch.setitem(sys.modules, "openai_server", upstream)
     monkeypatch.setitem(sys.modules, "voice_store", load_voice_store())
     monkeypatch.setenv("TTS_API_KEY", key)

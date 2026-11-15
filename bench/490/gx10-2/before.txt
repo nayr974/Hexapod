@@ -1,0 +1,14 @@
+# 2026-11-15 12:43:06Z-12:44:57Z gx10-2, live tts-qwen3-vc (image local-u026, active since 2026-11-12 06:34:45 MST), pre-fix; command in tts_barge_bench.py's docstring
+key TTS_API_KEY: found in /home/ryan/.config/hexapod/speech-box.env
+health {'status': 'ok', 'model_loaded': True}
+cold 0: first_byte_ms=558 bytes=103680 total_ms=1901
+cold 1: first_byte_ms=577 bytes=103680 total_ms=1914
+cold 2: first_byte_ms=577 bytes=103680 total_ms=1880
+round 0 barge 0: first_byte_ms=580 cancelled at +250 ms t=0.8s
+round 0 barge 1: first_byte_ms=6009 cancelled at +250 ms t=10.6s
+round 0 barge 2: first_byte_ms=5991 cancelled at +250 ms t=20.3s
+round 0 AFTER 3 CANCELS (31.1s in round): first_byte_ms=8188 total_ms=9489
+round 1 barge 0: first_byte_ms=567 cancelled at +250 ms t=0.8s
+round 1 barge 1: first_byte_ms=6035 cancelled at +250 ms t=10.6s
+round 1 barge 2: first_byte_ms=6102 cancelled at +250 ms t=20.5s
+round 1 AFTER 3 CANCELS (31.3s in round): first_byte_ms=8267 total_ms=9581

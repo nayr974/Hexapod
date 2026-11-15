@@ -63,6 +63,21 @@ before this stamp on a turn that was asked carries those milliseconds, and
 the knob (`BRAIN_DECIDE_ADDRESSED`) is unchanged -- whichever way decision
 129 goes, this leg is already off the path.
 
+**2026-11-15 (490 (2), gx10-2): A BARGED CLAUSE KEPT THE TTS ENGINE.** The
+brain's `tts_cancel` closes its HTTP response to `tts-qwen3-vc`; the service's
+producer thread (`deploy/tts-qwen3-vc/run_server.py`) never heard it and held
+`_model_lock` until the cancelled clause was synthesised to its end, so every
+request behind it -- the next barged clause, then the reply -- queued. Symptom:
+a reply's TTS first byte in seconds right after a run of barges, Tier A idle
+(476's hour: 3097 ms, 1.3 s after the third cancel in 12 s); the service log's
+`tts.lock_acquired ... since_accept_ms=` in the thousands. Bench (brain's own
+`Qwen3TtsEngine`, 222-char clauses cancelled 250 ms after first byte): cold
+558-577 ms, the start after three cancels 8188 and 8267 ms, its lock wait
+7588 and 7628 ms. Fix: a stop set when the response stream is closed or
+cancelled, the hang-up heard on `receive` at once, the lock taken in 20 ms
+slices and given up, the generation closed between chunks. Service code: live
+only at that unit's next start from the updated tree.
+
 ## Invariants
 
 1. **The brain's block pin equals the engine's attention block.**

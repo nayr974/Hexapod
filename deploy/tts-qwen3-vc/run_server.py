@@ -385,8 +385,10 @@ async def get_seed_sample(voice_name: str, seed: int):
 # response type and the headers are untouched.
 #
 # NOT LOGGED: the text. It is Ryan's conversation. Only its length in characters.
-# NOT CHANGED: the lock, any default, the engine call's arguments, the queue and
-# thread structure, or any dependency.
+# NOT CHANGED: any default, the engine call's arguments, the queue and thread
+# structure, or any dependency. CHANGED by 490 (2): the lock is taken in slices
+# and given up, and the generation stopped between chunks, once the client has
+# gone (see the 490 block at the end of this file).
 
 _TIMING = logging.getLogger('tts.timing')
 
@@ -411,6 +413,10 @@ async def _stream_chunks_timed(voice_cfg, text, voice_name, speed, instruct=None
 
     q: queue.Queue = queue.Queue()
     _DONE = object()
+    # 490 (2): set when this generator is closed or cancelled -- the client hung
+    # up (the brain's `tts_cancel`). The producer checks it while it waits for
+    # the lock and between chunks, so a barged clause stops holding the engine.
+    stop = threading.Event()
 
     def producer():
         process = None
@@ -439,59 +445,85 @@ async def _stream_chunks_timed(voice_cfg, text, voice_name, speed, instruct=None
             threading.Thread(target=ffmpeg_reader, daemon=True).start()
 
         t_wait = time.perf_counter()
+        locked = False
         try:
             # The lock wait is measured on both sides of this line, so it is a
             # number rather than the inference results 71 had to make.
-            with openai_server._model_lock:
-                _TIMING.info('tts.lock_acquired rid=%s at=%s lock_wait_ms=%s since_accept_ms=%s',
-                             rid, _stamp(), _ms(t_wait), _ms(t0))
-                openai_server._seed_rng(
-                    voice_cfg.get('seed', openai_server._voice_seed(voice_name)))
-                segments = openai_server._split_text_for_generation(
-                    text, openai_server._max_chars_per_segment())
-                for seg in segments:
-                    for chunk, _sr, _timing in openai_server.tts_model.generate_voice_clone_streaming(
-                        text=seg,
-                        language=voice_cfg.get('language', 'Auto'),
-                        ref_audio=voice_cfg.get('ref_audio'),
-                        ref_text=voice_cfg.get('ref_text', ''),
-                        chunk_size=voice_cfg.get('chunk_size', 12),
-                        instruct=openai_server._merge_instruct(voice_cfg, instruct),
-                        voice_clone_prompt=openai_server._load_voice_clone_prompt(
-                            voice_cfg, voice_name, openai_server.tts_model),
-                        non_streaming_mode=True,
-                        temperature=voice_cfg.get('temperature', 0.8),
-                        top_k=voice_cfg.get('top_k', 50),
-                        top_p=voice_cfg.get('top_p', 0.9),
-                    ):
-                        t = _timing or {}
-                        raw = openai_server._to_pcm16(chunk)
-                        # pcm_bytes and audio_ms are the instrument's own, not the
-                        # engine's: task 72 A.3 found one request's 39 steps yielding
-                        # 4.680 s, i.e. 960 ms per 8-step chunk, where the brief and
-                        # the task 70 ledger both say 640 ms. Steps alone cannot
-                        # settle that, and Part B's cadence is defined as wall time
-                        # per chunk against THE AUDIO IN IT, so the audio has to be
-                        # counted here rather than inferred from a step rate.
-                        _TIMING.info(
-                            'tts.chunk rid=%s at=%s idx=%s steps=%s prefill_ms=%s '
-                            'decode_ms=%s pcm_bytes=%s audio_ms=%s is_final=%s '
-                            'since_accept_ms=%s',
-                            rid, _stamp(), t.get('chunk_index'), t.get('chunk_steps'),
-                            round(float(t.get('prefill_ms') or 0.0), 3),
-                            round(float(t.get('decode_ms') or 0.0), 3),
-                            len(raw), round(len(raw) / 2 / openai_server.SAMPLE_RATE * 1000, 1),
-                            t.get('is_final'), _ms(t0))
-                        if process:
-                            process.stdin.write(raw)
-                            process.stdin.flush()
-                        else:
-                            q.put(raw)
+            # 490 (2): taken in short slices so a request cancelled while it
+            # queues never takes the engine at all.
+            while not openai_server._model_lock.acquire(timeout=_LOCK_SLICE_S):
+                if stop.is_set():
+                    _TIMING.info('tts.cancelled rid=%s at=%s where=lock_wait since_accept_ms=%s',
+                                 rid, _stamp(), _ms(t0))
+                    return
+            locked = True
+            if stop.is_set():
+                _TIMING.info('tts.cancelled rid=%s at=%s where=lock_wait since_accept_ms=%s',
+                             rid, _stamp(), _ms(t0))
+                return
+            _TIMING.info('tts.lock_acquired rid=%s at=%s lock_wait_ms=%s since_accept_ms=%s',
+                         rid, _stamp(), _ms(t_wait), _ms(t0))
+            openai_server._seed_rng(
+                voice_cfg.get('seed', openai_server._voice_seed(voice_name)))
+            segments = openai_server._split_text_for_generation(
+                text, openai_server._max_chars_per_segment())
+            for seg in segments:
+                if stop.is_set():
+                    break
+                engine = openai_server.tts_model.generate_voice_clone_streaming(
+                    text=seg,
+                    language=voice_cfg.get('language', 'Auto'),
+                    ref_audio=voice_cfg.get('ref_audio'),
+                    ref_text=voice_cfg.get('ref_text', ''),
+                    chunk_size=voice_cfg.get('chunk_size', 12),
+                    instruct=openai_server._merge_instruct(voice_cfg, instruct),
+                    voice_clone_prompt=openai_server._load_voice_clone_prompt(
+                        voice_cfg, voice_name, openai_server.tts_model),
+                    non_streaming_mode=True,
+                    temperature=voice_cfg.get('temperature', 0.8),
+                    top_k=voice_cfg.get('top_k', 50),
+                    top_p=voice_cfg.get('top_p', 0.9),
+                )
+                for chunk, _sr, _timing in engine:
+                    t = _timing or {}
+                    raw = openai_server._to_pcm16(chunk)
+                    # pcm_bytes and audio_ms are the instrument's own, not the
+                    # engine's: task 72 A.3 found one request's 39 steps yielding
+                    # 4.680 s, i.e. 960 ms per 8-step chunk, where the brief and
+                    # the task 70 ledger both say 640 ms. Steps alone cannot
+                    # settle that, and Part B's cadence is defined as wall time
+                    # per chunk against THE AUDIO IN IT, so the audio has to be
+                    # counted here rather than inferred from a step rate.
+                    _TIMING.info(
+                        'tts.chunk rid=%s at=%s idx=%s steps=%s prefill_ms=%s '
+                        'decode_ms=%s pcm_bytes=%s audio_ms=%s is_final=%s '
+                        'since_accept_ms=%s',
+                        rid, _stamp(), t.get('chunk_index'), t.get('chunk_steps'),
+                        round(float(t.get('prefill_ms') or 0.0), 3),
+                        round(float(t.get('decode_ms') or 0.0), 3),
+                        len(raw), round(len(raw) / 2 / openai_server.SAMPLE_RATE * 1000, 1),
+                        t.get('is_final'), _ms(t0))
+                    if process:
+                        process.stdin.write(raw)
+                        process.stdin.flush()
+                    else:
+                        q.put(raw)
+                    if stop.is_set():
+                        # Every generation re-prefills its static caches
+                        # (talker_graph.prefill_kv), so stopping here
+                        # leaves nothing for the next request to inherit.
+                        engine.close()
+                        _TIMING.info('tts.cancelled rid=%s at=%s where=chunk idx=%s '
+                                     'since_accept_ms=%s', rid, _stamp(),
+                                     t.get('chunk_index'), _ms(t0))
+                        break
         except Exception as exc:
             _TIMING.info('tts.error rid=%s at=%s type=%s since_accept_ms=%s',
                          rid, _stamp(), type(exc).__name__, _ms(t0))
             q.put(exc)
         finally:
+            if locked:
+                openai_server._model_lock.release()
             _TIMING.info('tts.finished rid=%s at=%s since_accept_ms=%s', rid, _stamp(), _ms(t0))
             if process:
                 try:
@@ -505,18 +537,75 @@ async def _stream_chunks_timed(voice_cfg, text, voice_name, speed, instruct=None
     thread.start()
 
     loop = asyncio.get_event_loop()
-    while True:
-        item = await loop.run_in_executor(None, q.get)
-        if item is _DONE:
-            break
-        if isinstance(item, Exception):
-            raise item
-        yield item
+    try:
+        while True:
+            item = await loop.run_in_executor(None, q.get)
+            if item is _DONE:
+                break
+            if isinstance(item, Exception):
+                raise item
+            yield item
+    finally:
+        # Closed at a `yield` (aclose) or cancelled at the `await`: either way
+        # nobody reads this stream any more. The producer's own `finally` still
+        # puts _DONE, so an executor thread parked on q.get is released.
+        stop.set()
 
+
+#: 490 (2): how often a queued request looks up from the lock to see whether
+#: its client has gone. Short against a first byte (~560 ms cold).
+_LOCK_SLICE_S = 0.02
 
 # `audio_stream()` looks this name up as a module global at call time
 # (openai_server.py:522), so rebinding it is the whole installation.
 openai_server._stream_chunks = _stream_chunks_timed
+
+
+# ---------------------------------------------------------------- 490 (2)
+#
+# A BARGED CLAUSE KEPT THE ENGINE. The brain's `tts_cancel` closes its HTTP
+# response; nothing here heard it. The producer thread held `_model_lock` until
+# the cancelled clause was fully synthesised, and every request behind it --
+# the next barged clause, then the reply -- waited its turn. Bench 490 (2),
+# 2026-11-15 on this box: cold first byte 558-577 ms; after three cancels in
+# ~20 s of long clauses, 8188 and 8267 ms, the service's own log showing
+# `lock_acquired ... since_accept_ms=7588` behind the cancelled requests.
+#
+# The stop is the `stop` event above. This response class makes sure the
+# generator is actually told: starlette 1.6 under an ASGI 2.4 server only
+# notices a hang-up when the next `send` fails, and then leaves the body
+# iterator for the garbage collector. Here the hang-up is heard on `receive`
+# the moment it arrives, the stream is cancelled, and the iterator is closed.
+# `create_speech` looks `StreamingResponse` up as a module global
+# (openai_server.py:525), so rebinding it is the whole installation.
+
+from fastapi.responses import StreamingResponse as _StarletteStreamingResponse  # noqa: E402
+
+
+class _HangupStreamingResponse(_StarletteStreamingResponse):
+    async def __call__(self, scope, receive, send):
+        if scope.get('type') != 'http':
+            return await super().__call__(scope, receive, send)
+        stream = asyncio.ensure_future(self.stream_response(send))
+        watch = asyncio.ensure_future(self.listen_for_disconnect(receive))
+        try:
+            await asyncio.wait({stream, watch}, return_when=asyncio.FIRST_COMPLETED)
+        finally:
+            for task in (stream, watch):
+                task.cancel()
+            await asyncio.gather(stream, watch, return_exceptions=True)
+            aclose = getattr(self.body_iterator, 'aclose', None)
+            if aclose is not None:
+                await aclose()
+        if not stream.cancelled() and stream.exception() is not None:
+            if isinstance(stream.exception(), OSError):
+                return  # the client went away mid-send: nothing to answer
+            raise stream.exception()
+        if self.background is not None and not stream.cancelled():
+            await self.background()
+
+
+openai_server.StreamingResponse = _HangupStreamingResponse
 
 
 if __name__ == '__main__':
