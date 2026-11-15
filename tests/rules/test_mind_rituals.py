@@ -93,7 +93,8 @@ def test_the_constants():
     assert rituals.HONOR_STARVATION_SKIPS == 7
     assert (rituals.EVIDENCE_DAYS, rituals.LOG_MAX, rituals.TAIL_PRUNE,
             rituals.ACTIVE_CAP) == (90, 40, 20, 12)
-    assert (rituals.SPACING_W, rituals.SPACING_HL_S) == (2.0, 1800)   # BRIEF 486: was the 1800 s window
+    #: BRIEF 486: was the 1800 s window
+    assert (rituals.SPACING_W, rituals.SPACING_HL_S) == (2.0, 1800)
     assert rituals.RECONCILE_AFTER_S == 360        # 2 x WAKE_TIMEOUT
     assert rituals.ABSENCE_CADENCE_FRACTION == 0.7
     assert (rituals.DEFAULT_WARMTH, rituals.DEFAULT_PRIORITY) == (0.6, 40)
