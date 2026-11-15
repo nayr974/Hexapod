@@ -52,6 +52,7 @@ from .common import (
     as_int,
     iso,
     local_date,
+    pressure,
     read_state,
     slug,
     write_state,
@@ -537,7 +538,7 @@ class Item:
         if not self.subject:
             raise ValueError("an item with no subject cannot be raised or de-duplicated")
         if ":" in self.origin:
-            #: `ident()` is `origin:subject` and `once_per_day_per_person` reads
+            #: `ident()` is `origin:subject` and `person_pressure` reads
             #: that prefix, so a colon in an origin would make one faculty's mark
             #: look like another's. `slug` strips colons from the subject, which is
             #: why only this half needs the check.
@@ -582,7 +583,7 @@ class Item:
         subject. `-` stands for an untargeted item, which is a real and different
         want from the same subject aimed at somebody.
 
-        Nothing ever PARSES this back apart -- `once_per_day_per_person` matches the
+        Nothing ever PARSES this back apart -- `person_pressure` matches the
         `origin:` prefix and then reads the row's own `target` field -- which is why
         a target containing a colon (`id:Ryan` does) costs nothing here.
         """
@@ -1071,6 +1072,11 @@ def sweep(state: dict[str, Any], *, now: float, tz: str = DEFAULT_TZ) -> list[st
     raised = {k: v for k, v in (state.get("raised") or {}).items()
               if k in live_ids or v == today}
     state["raised"] = raised
+    #: BRIEF 485 (3): the raise stamps are kept while live or while their
+    #: pressure can still hold a want (`RAISE_KEPT_S`), by the same reasoning.
+    state[RAISED_AT_KEY] = {k: v for k, v in (state.get(RAISED_AT_KEY) or {}).items()
+                            if isinstance(v, (int, float)) and not isinstance(v, bool)
+                            and (k in live_ids or now - float(v) < RAISE_KEPT_S)}
     #: TASK 310: the cooling table is bounded the same way -- by what is still
     #: live or still being watched, never by the life of the process.
     cooling.prune(state, [str(r.get("topic_key") or "") for r in kept])
@@ -1078,6 +1084,85 @@ def sweep(state: dict[str, Any], *, now: float, tz: str = DEFAULT_TZ) -> list[st
 
 
 # --------------------------------------------------- the two habituation rules
+
+#: **BRIEF 485 (3): THE ONCE-A-DAY FAMILY IS PRESSURE** (decisions 83 and 187;
+#: 484's shape, `mind.common.pressure`). Three rules refused on the calendar
+#: day: an item raised today (`spent_today` in `due_refusal`), its family raised
+#: today (`family_blocked`'s "today"), and an origin's one raise for a person
+#: today (`once_per_day_per_person`, pursuit's). Each is now the pressure the
+#: last raise leaves -- `RAISE_W` halving every `RAISE_HL_S` (12 h, as 484's
+#: goal step; working values), continuous across midnight -- against the
+#: item's want (`item_want`: its value, cooled, over its origin's own, so a
+#: plain item waits the half-life and one its faculty values at twice its
+#: origin clears at any time). The day map (`raised`) is still written, a
+#: record its readers keep; no refusal reads it. A reaction is still said once
+#: (an identity, not a day: `was_raised`). The cooling steps and the 14-day
+#: take-up are 368's and 310's, not this family.
+RAISED_AT_KEY = "raised_at"
+RAISE_W = 2.0
+RAISE_HL_S = 12 * 3600.0
+#: Four half-lives: what is left (0.125) holds no item at its origin's value.
+RAISE_KEPT_S = 4 * RAISE_HL_S
+RAISE_HELD_BY = "raise_pressure"
+
+
+def raised_at(state: Mapping[str, Any], ident: str) -> float | None:
+    """BRIEF 485 (3): the epoch second this item was last raised, or None."""
+    value = (state.get(RAISED_AT_KEY) or {}).get(ident)
+    return float(value) if isinstance(value, (int, float)) \
+        and not isinstance(value, bool) else None
+
+
+def was_raised(state: Mapping[str, Any], ident: str) -> bool:
+    """BRIEF 485 (3): has this item been raised (said or declined) at all while
+    its mark is kept? A reaction's said-once, which is no day."""
+    return raised_at(state, ident) is not None or bool(raised_day(state, ident))
+
+
+def item_want(state: Mapping[str, Any], row: Mapping[str, Any], *, now: float) -> float:
+    """BRIEF 485 (3): the item's want against its raise pressure: its value,
+    cooled (310), over its origin's own value (`VALUE_BY_ORIGIN`). 1.0 for a
+    plain item; a faculty's `value_asked` above its origin's is a stronger one."""
+    item = from_row(row)
+    if item is None:
+        return 0.0
+    base = VALUE_BY_ORIGIN.get(item.origin, DEFAULT_VALUE) or DEFAULT_VALUE
+    return float(item.value) * cooling_factor(state, row, now=now) / float(base)
+
+
+def raise_pressure(state: Mapping[str, Any], row: Mapping[str, Any], *, now: float) -> float:
+    """BRIEF 485 (3): the larger of the item's own last raise and its family's
+    (`spent_ts`, any wording by any writer), as `mind.common.pressure`. PURE."""
+    item = from_row(row)
+    ident = str(row.get("id") or (item.ident() if item else ""))
+    own = pressure(raised_at(state, ident), now=now, weight=RAISE_W, half_life=RAISE_HL_S)
+    family = str(row.get(FAMILY_FIELD) or "")
+    fam = family_row(state, family) if family else {}
+    spent = fam.get("spent_ts")
+    if not isinstance(spent, (int, float)) or isinstance(spent, bool):
+        spent = None
+    return max(own, pressure(spent, now=now, weight=RAISE_W, half_life=RAISE_HL_S))
+
+
+def person_pressure(state: Mapping[str, Any], *, origin: str, target: str | None,
+                    now: float) -> float:
+    """BRIEF 485 (3): what this faculty's last raise for this person leaves on
+    its next (was `once_per_day_per_person`). Per (origin, target), not per
+    item -- design 3.5's double-greet -- so a different item of the origin for
+    the same person is pressed too. `target` None: any of the origin's. PURE."""
+    prefix = f"{origin}:"
+    rows = {str(r.get("id")): r for r in state.get("items") or ()}
+    out = 0.0
+    for ident, at in (state.get(RAISED_AT_KEY) or {}).items():
+        if not str(ident).startswith(prefix):
+            continue
+        if target is not None and (rows.get(str(ident)) or {}).get("target") != target:
+            continue
+        if isinstance(at, (int, float)) and not isinstance(at, bool):
+            out = max(out, pressure(float(at), now=now, weight=RAISE_W,
+                                    half_life=RAISE_HL_S))
+    return out
+
 
 
 def raised_day(state: Mapping[str, Any], ident: str) -> str:
@@ -1132,35 +1217,16 @@ def mark_raised(state: dict[str, Any], ident: str, *, now: float,
     raised = dict(state.get("raised") or {})
     raised[ident] = local_date(now, tz)
     state["raised"] = raised
+    #: BRIEF 485 (3): and the instant, which the raise pressure is read from.
+    stamps = dict(state.get(RAISED_AT_KEY) or {})
+    stamps[ident] = round(float(now), 3)
+    state[RAISED_AT_KEY] = stamps
     #: BRIEF 368: THE DAY IS THE FAMILY'S TOO, so a second wording of one
     #: subject is not raised the same day by another writer.
     family = family_of_row(state, ident)
     if family:
         spend_family_day(state, family, now=now, tz=tz)
     return state
-
-
-def once_per_day_per_person(state: Mapping[str, Any], *, origin: str, target: str | None,
-                            now: float, tz: str = DEFAULT_TZ) -> bool:
-    """True when this faculty has ALREADY had its one raise for this person today.
-
-    Design 3.5's habituation: "a first-sight ritual once per day per person (the
-    ritual daily cooldown)". It is per (origin, target) rather than per item,
-    because two different first-sight rituals for one person on one day is the
-    double-greet the rule exists to stop -- the same thing `rituals.spool_blocked`
-    guards at the other end.
-    """
-    today = local_date(now, tz)
-    prefix = f"{origin}:"
-    for ident, day in (state.get("raised") or {}).items():
-        if not str(ident).startswith(prefix) or day != today:
-            continue
-        if target is None:
-            return True
-        for row in state.get("items") or ():
-            if str(row.get("id")) == ident and row.get("target") == target:
-                return True
-    return False
 
 
 # -------------------------------------------------------------- the best moment
@@ -1216,13 +1282,16 @@ def cooling_factor(state: Mapping[str, Any], row: Mapping[str, Any], *,
 
 #: BRIEF 375: THE REFUSAL REASONS `due` APPLIES, one spelling each, which
 #: `mind_say` counts on `/health.mind.say.passed_over`. A family's reason is
-#: `FAMILY_PREFIX` plus `family_blocked`'s word (`today`, `cooling`,
+#: `FAMILY_PREFIX` plus `family_blocked`'s word (`cooling`,
 #: `taken_up`).
 DUE_SUPERSEDED = "superseded"
 DUE_EXPIRED = "expired"
 DUE_MOMENT = "moment"
 DUE_ABSENT = "absent"
-DUE_RAISED_TODAY = "raised today"
+#: BRIEF 485 (3): was "raised today" (and the family's "today"): the last
+#: raise's pressure is over the item's want. A reaction said is "said".
+DUE_RAISE_PRESSURE = "raise pressure"
+DUE_SAID = "said"
 DUE_FAMILY_PREFIX = "family "
 #: And the two `raisable_now` adds: a want the cooling scales below one, and a
 #: `topic` item whose topic is not worked now.
@@ -1259,11 +1328,15 @@ def due_refusal(state: Mapping[str, Any], row: Mapping[str, Any], *, now: float,
     ident = str(row.get("id") or item.ident())
     #: BRIEF 382: AN IMMEDIATE REACTION IS AN OBLIGATION AND STILL SAID ONCE.
     #: A promise re-offered is the promise; a reaction re-said is nagging.
-    if (not item.obligation or is_reaction(item)) and \
-            spent_today(state, ident, now=now, tz=tz):
-        return DUE_RAISED_TODAY
-    #: BRIEF 368: THE FAMILY'S REFUSAL -- raised today, cooling after a
-    #: raise he did not take up, or done for 14 days after one he did.
+    if is_reaction(item) and was_raised(state, ident):
+        return DUE_SAID
+    #: BRIEF 485 (3): THE LAST RAISE'S PRESSURE, the item's or its family's,
+    #: against the item's want; continuous, no day. An obligation pays none.
+    if not item.obligation and \
+            raise_pressure(state, row, now=now) > item_want(state, row, now=now):
+        return DUE_RAISE_PRESSURE
+    #: BRIEF 368: THE FAMILY'S REFUSAL -- cooling after a raise he did not
+    #: take up, or done for 14 days after one he did.
     if not item.obligation:
         held = family_blocked(state, row, now=now, tz=tz)
         if held:
@@ -1278,9 +1351,9 @@ def due(state: Mapping[str, Any], *, now: float, moment: str | None,
     Four refusals, and each is a rule from design 3.5 rather than a filter chosen
     here: expired (the shelf life), the wrong moment (best-moment matching), its
     person is not here (an item about somebody is not raised to the room), and
-    raised already today (the same-day decline). An OBLIGATION skips the
-    same-day rule -- a promise re-offered is not nagging, it is the promise --
-    but not the others. The test is `due_refusal`'s (BRIEF 375).
+    the last raise's pressure over its want (BRIEF 485 (3); was the same-day
+    decline). An OBLIGATION pays no raise pressure -- a promise re-offered is
+    not nagging, it is the promise -- but not the others. The test is `due_refusal`'s (BRIEF 375).
     """
     out: list[tuple[float, dict[str, Any]]] = []
     for row in state.get("items") or ():
@@ -1582,9 +1655,11 @@ def family_of_row(state: Mapping[str, Any], ident: str) -> str:
 
 def spend_family_day(state: dict[str, Any], family: str, *, now: float,
                      tz: str = DEFAULT_TZ) -> dict[str, Any]:
-    """THE ONCE-PER-DAY RULE ON THE FAMILY: it had its turn today."""
+    """THE FAMILY'S TURN: the day (a record) and, BRIEF 485 (3), the instant
+    its raise pressure is read from (`spent_ts`)."""
     row = family_row(state, family)
     row["day"] = local_date(now, tz)
+    row["spent_ts"] = round(float(now), 3)
     row.setdefault("step", 0)
     row.setdefault("state", FAMILY_RAISED)
     _put_family(state, family, row)
@@ -1662,9 +1737,10 @@ def family_blocked(state: Mapping[str, Any], row: Mapping[str, Any], *,
                    now: float, tz: str = DEFAULT_TZ) -> str:
     """Why this item's family keeps it down now, or "" when it does not.
 
-    `today` (raised today), `cooling` (a step after a raise not taken up) or
-    `taken_up` (14 days after one that was). A family re-opened by new work,
-    or whose time has run out, is due again.
+    `cooling` (a step after a raise not taken up) or `taken_up` (14 days
+    after one that was). A family re-opened by new work, or whose time has
+    run out, is due again. BRIEF 485 (3): its raise today is no longer a
+    refusal here; it is `raise_pressure` in `due_refusal`.
     """
     family = str(row.get(FAMILY_FIELD) or "")
     #: BRIEF 380: a reaction is exempt from the family hold, as from 310.
@@ -1673,8 +1749,7 @@ def family_blocked(state: Mapping[str, Any], row: Mapping[str, Any], *,
     fam = family_row(state, family)
     if not fam:
         return ""
-    if fam.get("day") == local_date(now, tz):
-        return "today"
+    del tz
     if fam.get("state") in (FAMILY_COOLING, FAMILY_TAKEN_UP) and \
             float(now) < as_float(fam.get("until")):
         return str(fam.get("state"))
@@ -1956,7 +2031,7 @@ EVENT_CREATED = "agenda.created"
 EVENT_RAISED = "agenda.raised"
 #: TASK 213: the decline, named for what it is. `Decider._drop` spends the item's
 #: turn for the day (`mark_raised` is the right primitive for that: its map is a
-#: spent-today marker and `once_per_day_per_person` reads it as one) and that is
+#: spent marker and `person_pressure` reads its stamp, 485) and that is
 #: a real event worth a row -- it was only ever the NAME that was wrong.
 EVENT_DECLINED = "agenda.declined"
 EVENT_EXPIRED = "agenda.expired"
@@ -2245,8 +2320,19 @@ __all__ = [
     "mark_raised",
     "moment_matches",
     "offer",
-    "once_per_day_per_person",
     "raised_day",
+    "DUE_RAISE_PRESSURE",
+    "DUE_SAID",
+    "RAISED_AT_KEY",
+    "RAISE_HELD_BY",
+    "RAISE_HL_S",
+    "RAISE_KEPT_S",
+    "RAISE_W",
+    "item_want",
+    "person_pressure",
+    "raise_pressure",
+    "raised_at",
+    "was_raised",
     "save",
     "sweep",
     "to_candidate",

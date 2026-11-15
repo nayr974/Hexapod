@@ -72,7 +72,7 @@ def test_an_unknown_best_moment_is_REFUSED_at_construction():
 
 
 def test_an_origin_with_a_COLON_is_refused_because_the_id_is_prefixed_by_it():
-    """`ident()` is `origin:subject` and `once_per_day_per_person` reads that
+    """`ident()` is `origin:subject` and `person_pressure` reads that
     prefix, so a colon in the origin would make one faculty's mark look like
     another's. `slug` strips colons from the subject, so only this half can break
     it -- and the test says which half and why."""
@@ -294,25 +294,26 @@ def test_ONCE_PER_DAY_PER_PERSON_is_per_origin_and_target_not_per_item():
     on one day is the double-greet the rule exists to stop -- which is the same
     thing `rituals.spool_blocked` guards at the other end. Asserted by raising one
     item and asking about a SECOND, which is the case a per-item rule would allow.
+    BRIEF 485 (3): the day is a pressure (`person_pressure`), read here.
     """
     state = agenda.empty_state()
     agenda.add(state, item(subject="greet", origin="ritual", target="id:Ryan"), now=BASE)
     agenda.add(state, item(subject="welcome", origin="ritual", target="id:Ryan"), now=BASE)
     agenda.add(state, item(subject="greet", origin="ritual", target="id:Sam"), now=BASE)
-    assert agenda.once_per_day_per_person(
-        state, origin="ritual", target="id:Ryan", now=BASE, tz=TZ) is False
+    assert agenda.person_pressure(
+        state, origin="ritual", target="id:Ryan", now=BASE) == 0.0
     agenda.mark_raised(state, "ritual:id:Ryan:greet", now=BASE, tz=TZ)
-    assert agenda.once_per_day_per_person(
-        state, origin="ritual", target="id:Ryan", now=BASE, tz=TZ) is True
+    assert agenda.person_pressure(
+        state, origin="ritual", target="id:Ryan", now=BASE) == agenda.RAISE_W
     #: Another person's greeting is untouched by Ryan's.
-    assert agenda.once_per_day_per_person(
-        state, origin="ritual", target="id:Sam", now=BASE, tz=TZ) is False
+    assert agenda.person_pressure(
+        state, origin="ritual", target="id:Sam", now=BASE) == 0.0
     #: And another faculty's want is untouched too.
-    assert agenda.once_per_day_per_person(
-        state, origin="loom", target="id:Ryan", now=BASE, tz=TZ) is False
-    #: Tomorrow it is available again.
-    assert agenda.once_per_day_per_person(
-        state, origin="ritual", target="id:Ryan", now=BASE + DAY, tz=TZ) is False
+    assert agenda.person_pressure(
+        state, origin="loom", target="id:Ryan", now=BASE) == 0.0
+    #: A day later what is left holds no plain want.
+    assert agenda.person_pressure(
+        state, origin="ritual", target="id:Ryan", now=BASE + DAY) < 1.0
 
 
 # ------------------------------------------------------------ the best moment

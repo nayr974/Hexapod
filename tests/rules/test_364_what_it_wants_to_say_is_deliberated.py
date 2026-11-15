@@ -321,7 +321,7 @@ async def test_A_DUPLICATE_OF_A_RAISED_TODAY_ITEM_IS_DROPPED_AND_COUNTED(store):
 
     out = await task.tick()
 
-    assert out["outcome"] == "duplicate" and out["duplicate_of"] == "raised today", out
+    assert out["outcome"] == "duplicate" and out["duplicate_of"] == agenda.DUE_RAISE_PRESSURE, out
     assert items(store) == []
     assert task.health()["duplicate"] == 1 and task.health()["items"] == 0
     assert not [e for e in events(store) if e == agenda.EVENT_CREATED]

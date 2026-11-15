@@ -329,9 +329,15 @@ def test_A_CONSUMED_DROP_RETIRES_THE_ITEM_THROUGH_THE_AGENDAS_OWN_SAME_DAY_RULE(
 
     assert out["reason"] == perform_mod.REFUSAL_WORTH_DROP
     assert engine.turns == []
-    after = agenda.due(agenda.load(store), now=BASE_WALL, moment=agenda.MOMENT_ANY,
-                       present=["id:Ryan"])
-    assert after == [], "the item is retired for the day"
+    #: BRIEF 485 (3): the drop spends the item's turn as a RAISE PRESSURE, not
+    #: a day: retired while its want is under it. This item asks 40, over
+    #: four times its origin's, so it would clear; at its origin's own value
+    #: it is retired.
+    spent = agenda.load(store)
+    assert agenda.raise_pressure(spent, spent["items"][0], now=BASE_WALL) == agenda.RAISE_W
+    spent["items"] = [{**r, "value": None} for r in spent["items"]]
+    after = agenda.due(spent, now=BASE_WALL, moment=agenda.MOMENT_ANY, present=["id:Ryan"])
+    assert after == [], "the item is retired while the pressure holds"
     #: And it is the SAME-DAY rule and not a deletion: the item is still there.
     assert len(agenda.load(store)["items"]) == 1
     assert agenda.spent_today(agenda.load(store),

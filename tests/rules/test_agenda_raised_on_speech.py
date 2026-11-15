@@ -4,7 +4,7 @@ double-greet guard can fire at all.
 **THE DEFECT, which is a missing caller and not a wrong value.**
 `agenda.mark_raised` had exactly one caller — `Decider._drop`, on the DECLINE
 path — so nothing anywhere marked an item raised when the robot actually said
-it. `agenda.once_per_day_per_person` reads that map as design 3.5's
+it. `agenda.person_pressure` (was `once_per_day_per_person`) reads that map as design 3.5's
 habituation, the double-greet guard, and it was therefore **inert in both
 directions at once**: empty in the store (no `WORTH_DROP` decision has ever
 carried an agenda_id), and structurally unable to see a success even when one
@@ -54,7 +54,7 @@ SUBJECT = "the dripping kitchen tap he keeps forgetting"
 #: is correctly refused `ritual_unclaimed` and six arms here went red on a
 #: faculty they are not about. `loom` is the origin this repo's other `perform`
 #: fixtures already use and it carries no faculty-side transaction, so every
-#: assertion below is about what it was always about: `once_per_day_per_person`
+#: assertion below is about what it was always about: `person_pressure`
 #: matches by the `origin:` prefix and does not care which word it is.
 ORIGIN = "loom"
 WHO = "id:Ryan"
@@ -131,9 +131,10 @@ def _perform(store: Any, decision: dict[str, Any], *, said: str = "About that ta
 
 
 def _guard(store: Any) -> bool:
-    """`once_per_day_per_person` for this faculty and this person, at `AT`."""
-    return agenda.once_per_day_per_person(
-        agenda.load(store), origin=ORIGIN, target=WHO, now=AT)
+    """The faculty's raise for this person is pressing, at `AT` (BRIEF 485 (3):
+    `person_pressure`, was `once_per_day_per_person`)."""
+    return agenda.person_pressure(
+        agenda.load(store), origin=ORIGIN, target=WHO, now=AT) > 0.0
 
 
 def _lifecycle(store: Any, event: str) -> list[dict[str, Any]]:
@@ -155,7 +156,7 @@ def test_A_PERFORMED_REMARK_SPENDS_THE_ITEMS_DAY_FOR_THAT_PERSON(store):
     The assertion is on the GUARD'S ANSWER, not on the map's contents: the map
     is an implementation of habituation and the guard is the behaviour, and a
     test that read the dict would pass on a write under a key
-    `once_per_day_per_person` cannot match — which is the reader-and-writer
+    `person_pressure` cannot match — which is the reader-and-writer
     spelling fault this repo has paid for repeatedly.
     """
     ident = _seed(store)
@@ -166,7 +167,7 @@ def test_A_PERFORMED_REMARK_SPENDS_THE_ITEMS_DAY_FOR_THAT_PERSON(store):
 
     assert _guard(store) is True, (
         "the robot said the thing and the item's day was not spent: "
-        "`once_per_day_per_person` still answers False, so the same want is "
+        "`person_pressure` still answers 0, so the same want is "
         "eligible again today and the double-greet guard cannot fire")
 
 
@@ -180,8 +181,8 @@ def test_the_guard_is_PER_PERSON_and_not_a_global_latch(store):
     _perform(store, _decision(ident))
 
     assert _guard(store) is True
-    assert agenda.once_per_day_per_person(
-        agenda.load(store), origin=ORIGIN, target="id:Someone_Else", now=AT) is False
+    assert agenda.person_pressure(
+        agenda.load(store), origin=ORIGIN, target="id:Someone_Else", now=AT) == 0.0
 
 
 def test_a_remark_that_CHOSE_SILENCE_does_not_spend_the_day(store):
@@ -205,7 +206,7 @@ def test_a_remark_that_CHOSE_SILENCE_does_not_spend_the_day(store):
 def test_a_decision_with_no_agenda_id_marks_nothing(store):
     """A curiosity or rhythm candidate has no day to spend and no row to mark.
     Inventing a key here would put an ident in the habituation map that no
-    faculty owns, and `once_per_day_per_person` matches by `origin:` prefix, so
+    faculty owns, and `person_pressure` matches by `origin:` prefix, so
     a junk key could silence a real faculty.
     """
     _seed(store)

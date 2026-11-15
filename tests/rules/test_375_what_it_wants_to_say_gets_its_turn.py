@@ -59,7 +59,8 @@ def _raw(state: dict[str, Any], now: float) -> None:
 
 
 def _held_today(state: dict[str, Any], now: float) -> None:
-    """An intention whose family was raised today (368's step-one hold)."""
+    """An intention whose family was just raised (368's step-one hold; 485:
+    the family's raise pressure)."""
     agenda.add(state, agenda.Item(subject="the bread he was baking", origin="intention",
                                   target=ME, family="curiosity.bread"),
                now=now - 600.0)
@@ -163,7 +164,7 @@ async def test_HEALTH_NOT_ASKED_SEPARATES_THE_SET_ASIDE_FROM_THE_DUE(store):
     assert (await task.tick())["outcome"] == "nothing"
     health = task.health()
     assert health["not_asked"]["item due"] == 0
-    assert health["passed_over"] == {"superseded": 1, "family today": 1,
+    assert health["passed_over"] == {"superseded": 1, agenda.DUE_RAISE_PRESSURE: 1,
                                      "family cooling": 1, "cooled": 1,
                                      "unworked topic": 1}, health
 

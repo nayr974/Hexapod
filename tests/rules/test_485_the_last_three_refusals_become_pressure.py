@@ -154,3 +154,87 @@ def test_2_THE_ARRIVAL_PRESSURE_DECAYS_AND_NO_WINDOW_REFUSES(store):
     assert il.arrival_pressure(seen, "anon:other", now=t + 600.0) == 0.0
     assert il.ARRIVAL_HL_S == 3600.0 and il.ARRIVAL_ID_WANT > il.ARRIVAL_WANT
     assert "ARRIVAL_ONCE_S =" not in _source("brain/src/brain/mind_loop/inner_life.py")
+
+
+# ------------------------------- (3) the agenda's once-a-day family -> pressure
+
+
+def _late_evening(store) -> float:
+    """23:30 local on the day of a row this file seeds: an hour later is the
+    next calendar day, where the old same-day rule let everything through."""
+    return seeded_now(store) + 11.5 * HOUR
+
+
+def _row(state, ident: str) -> dict[str, Any]:
+    return next(dict(r) for r in state["items"] if r["id"] == ident)
+
+
+def test_3_AN_HOUR_AFTER_A_RAISE_A_STRONG_ITEM_IS_DUE_AND_A_PLAIN_ONE_IS_HELD(store):
+    raised_at = _late_evening(store)
+    state = agenda.empty_state()
+    plain = agenda.Item(subject="the bread he was baking", origin="becoming")
+    strong = agenda.Item(subject="the bread he was baking, again", origin="becoming",
+                         value_asked=3.0 * agenda.VALUE_BY_ORIGIN["becoming"])
+    for item in (plain, strong):
+        agenda.add(state, item, now=raised_at - 600.0)
+        agenda.mark_raised(state, item.ident(), now=raised_at)
+    at = raised_at + HOUR
+    #: past midnight: the old rule had reset, and the plain one is still held
+    held = agenda.due_refusal(state, _row(state, plain.ident()), now=at, moment=agenda.MOMENT_ANY)
+    assert held == agenda.DUE_RAISE_PRESSURE == "raise pressure", held
+    assert agenda.raise_pressure(state, _row(state, plain.ident()), now=at) > \
+        agenda.item_want(state, _row(state, plain.ident()), now=at) == 1.0
+    assert agenda.due_refusal(state, _row(state, strong.ident()), now=at, moment=agenda.MOMENT_ANY) == ""
+    #: the pressure decays: half a day later the plain one is due again
+    assert agenda.due_refusal(state, _row(state, plain.ident()), now=raised_at + 13 * HOUR,
+                              moment=agenda.MOMENT_ANY) == ""
+
+
+def test_3_A_FAMILYS_RAISE_IS_PRESSURE_ON_ITS_OTHER_WORDINGS(store):
+    raised_at = _late_evening(store)
+    state = agenda.empty_state()
+    said = agenda.Item(subject="the tide tables", origin="becoming", family="curiosity.tide")
+    other = agenda.Item(subject="when the tide turns", origin="intention",
+                        family="curiosity.tide")
+    loud = agenda.Item(subject="the tide is the highest of the year", origin="intention",
+                       family="curiosity.tide",
+                       value_asked=3.0 * agenda.VALUE_BY_ORIGIN["intention"])
+    for item in (said, other, loud):
+        agenda.add(state, item, now=raised_at - 600.0)
+    agenda.stamp_families(store, state)
+    agenda.mark_raised(state, said.ident(), now=raised_at)
+    at = raised_at + HOUR
+    assert agenda.family_blocked(state, _row(state, other.ident()), now=at) == ""
+    assert agenda.due_refusal(state, _row(state, other.ident()), now=at, moment=agenda.MOMENT_ANY) \
+        == agenda.DUE_RAISE_PRESSURE
+    assert agenda.due_refusal(state, _row(state, loud.ident()), now=at, moment=agenda.MOMENT_ANY) == ""
+    near = agenda.raise_pressure(state, _row(state, other.ident()), now=at)
+    far = agenda.raise_pressure(state, _row(state, other.ident()), now=at + 6 * HOUR)
+    assert agenda.RAISE_W > near > far > 0.0, (near, far)
+
+
+def test_3_THE_ORIGINS_ONE_RAISE_FOR_HIM_IS_PRESSURE_IN_PURSUIT(store):
+    from mind import curiosity, pursuit
+
+    raised_at = _late_evening(store)
+    loud = curiosity.add(store, "what time does the ferry to the island leave",
+                         resolve_via="ask him", salience=0.95, now=raised_at - 60.0)
+    (item,) = pursuit.agenda_items(store, now=raised_at)
+    state = agenda.load(store, now=raised_at)
+    agenda.add(state, item, now=raised_at)
+    agenda.mark_raised(state, item.ident(), now=raised_at)
+    agenda.save(store, state)
+    at = raised_at + HOUR
+    pressed = agenda.person_pressure(agenda.load(store, now=at), origin=pursuit.ORIGIN,
+                                     target=item.target, now=at)
+    assert 1.0 < pressed < agenda.RAISE_W, pressed
+    #: a loud question clears an hour-old raise ...
+    assert [i.store_key for i in pursuit.agenda_items(store, now=at)] == [loud["key"]]
+    #: ... and a quiet one does not
+    row = dict(store.get("state", loud["key"])["json"])
+    row["salience"] = 0.1
+    store.set("state", loud["key"], {"json": row}, writer="test")
+    assert pursuit.agenda_items(store, now=at) == []
+    assert pursuit.agenda_items(store, now=raised_at + 14 * HOUR) != []
+    assert "once_per_day_per_person" not in _source("mind/src/mind/pursuit.py")
+    assert not hasattr(agenda, "once_per_day_per_person")

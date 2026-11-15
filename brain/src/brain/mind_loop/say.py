@@ -518,8 +518,10 @@ def duplicate_of(store: Any, item: agenda_engine.Item, now: float, *,
     """Why this want is already the agenda's, or None. The AGENDA'S rules:
 
       * `identity`: the same `Item.ident()` is on the agenda now;
-      * `raised today`: `agenda.spent_today` for that ident (the same-day
-        rule, which outlives a swept item for the day);
+      * `raise pressure` (BRIEF 485 (3); was `raised today`): the item's last
+        raise presses harder than its want (`agenda.raise_pressure` against
+        `agenda.item_want`, the mark outliving a swept item); a reaction once
+        raised is `said`;
       * `topic`: an item for the same person (or for anyone) whose
         `agenda.key_for` -- the cooling's topic identity, word order not
         part of it -- equals this one's, on the agenda or spent today.
@@ -532,8 +534,14 @@ def duplicate_of(store: Any, item: agenda_engine.Item, now: float, *,
     rows = list(state.get("items") or ())
     if any(str(r.get("id")) == ident for r in rows):
         return "identity"
-    if agenda_engine.spent_today(state, ident, now=now, tz=tz):
-        return "raised today"
+    if agenda_engine.is_reaction(item):
+        if agenda_engine.was_raised(state, ident):
+            return agenda_engine.DUE_SAID
+    else:
+        row = {**item.as_row(now=now), "id": ident}
+        if not item.obligation and agenda_engine.raise_pressure(state, row, now=now) > \
+                agenda_engine.item_want(state, row, now=now):
+            return agenda_engine.DUE_RAISE_PRESSURE
     key = agenda_engine.key_for(item)
     if not key:
         return None

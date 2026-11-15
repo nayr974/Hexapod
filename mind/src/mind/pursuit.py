@@ -522,7 +522,10 @@ def asked_rows(store: StoreLike, *, now: float) -> list[tuple[str, dict[str, Any
 
 def agenda_items(store: StoreLike, *, now: float, tz: str = DEFAULT_TZ) -> list[agenda.Item]:
     """BRIEF 449 (5): ONE item of origin `curiosity`, value 9, for the loudest
-    asked-route question; none once this origin has had its raise today.
+    asked-route question; none while this origin's last raise for him presses
+    harder than the question wants (BRIEF 485 (3): `agenda.person_pressure`
+    against `1 + effective_salience`, was once a day: a question at full
+    salience clears an hour-old raise, a quiet one waits the half-life or more).
 
     The curiosity is the item's `store_key` (so 440's asked path closes it with
     `resolve(via="asked", source="turn:N")`) and its `family` (so 368's hold
@@ -534,9 +537,12 @@ def agenda_items(store: StoreLike, *, now: float, tz: str = DEFAULT_TZ) -> list[
         return []
     target, _why = people.roster_key_for(store, HIM)
     state = agenda.load(store, now=now)
-    if agenda.once_per_day_per_person(state, origin=ORIGIN, target=target, now=now, tz=tz):
+    key, row = rows[0]
+    from . import curiosity
+
+    want = 1.0 + curiosity.effective_salience(row, now)
+    if agenda.person_pressure(state, origin=ORIGIN, target=target, now=now) > want:
         return []
-    key, _row = rows[0]
     return [agenda.Item(subject=key, origin=ORIGIN, target=target,
                         best_moment=agenda.MOMENT_ANY, why=ORIGIN, store_key=key,
                         family=key)]
