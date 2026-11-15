@@ -1918,7 +1918,14 @@ Still refuses alone: the (c) items, curiosity's salience floor, a full arm set a
 Findings: the warm prompt is 25617 tokens with 24000 cached (1617 uncached per turn); the gaze relay is stale
 at boot twice running; `return_after_absence` 48 h, GREET_GRACE 30 s, AMBIENT_QUIET 300 s are not in the table.
 Brief 487 written (those three findings).
-Next: 487; his eyes on the head at rest, the camera thoughts, and how forthcoming the robot now is.
+487 LANDED (2026-11-15 06:06Z; 438b3ccf on origin 06:01:47Z LIGHT, published 06:02:04Z W0 E0 through 190 s; 5 tests
+failed first). (1) No static miss on his turns: `reachy` warms 22400/22417 (17 uncached), stable prefix 20800;
+the 1617 was `reachy-iv`'s reseal, whose third block is NOT cached even on repeat (pass 2 05:25:34Z 24000/25617,
+marked "stable"). (2) The relay's once-per-life stale line now waits out the 1.5 s dwell; the 544/789 ms ages
+are inferred to be a ~2.5 s event-loop stall, not found. (3) AMBIENT_QUIET 300 s -> pressure 2.0 at 300 s (want
+1.0, 1.5 for a named speaker); GREET_GRACE and return_after_absence are not refusals.
+Brief 488 written (the inner voice's third block; the boot stall). After it: the slow TTS start after barges.
+Next: 488; his eyes on the head at rest, the camera thoughts, and how forthcoming the robot now is.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -2335,7 +2342,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 487 (the warm covers the prefix; the gaze relay's boot; three unnamed items) -> then briefs from it and his reports. THE PLANNING
+party once 347 is done. Order: 488 (the inner voice's third block is cached; the boot stall is found) -> then briefs from it and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2358,7 +2365,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 487 (`docs/tasks/487-the-warm-covers-the-prefix.md`): NOW. 476-486 LANDED (486: 4374db01).
+2a. 488 (`docs/tasks/488-the-inner-voices-third-block.md`): NOW. 476-487 LANDED (487: 438b3ccf).
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
