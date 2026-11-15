@@ -467,3 +467,25 @@ def test_D1_A_TAKEN_UP_FAMILY_IS_PRESSURE_NOT_FOURTEEN_DAYS(store):
     assert agenda.family_blocked(state, p_row, now=raised + 1 * DAY) == agenda.FAMILY_TAKEN_UP
     #: four days on, inside the old fourteen, the pressure is under a plain want
     assert agenda.family_blocked(state, p_row, now=raised + 4 * DAY) == ""
+
+
+# ------------------------------------------------------ days: a ritual fired today
+
+
+def test_D2_A_BEAT_FIRED_THIS_MORNING_IS_PRESSURE_NOT_THE_CALENDAR_DAY(store):
+    from mind import rituals
+    morning = _morning(store) - 0.5 * HOUR                       # 08:00 local
+    claimed = rituals.claim(store, now=morning, present=["ryan"])
+    assert claimed is not None and claimed["id"] == "morning-greeting", claimed
+    rituals.honor(store, claimed["fire_id"], now=morning + 60.0, spoken="Good morning.")
+    later = morning + 2 * HOUR
+    #: two hours on, the plain beat is held by its own firing, the pressure over its want
+    assert rituals.claim(store, now=later, present=["ryan"]) is None
+    row = rituals.find(rituals.load(store), "morning-greeting")
+    assert rituals.fired_pressure(row, later) > rituals.ritual_want(row) == 1.0
+    #: a beat its faculty ranks three times the default is claimed again
+    state = rituals.load(store)
+    rituals.find(state, "morning-greeting")["priority"] = 3 * rituals.DEFAULT_PRIORITY
+    rituals.save(store, state)
+    again = rituals.claim(store, now=later + 60.0, present=["ryan"])
+    assert again is not None and again["id"] == "morning-greeting", again

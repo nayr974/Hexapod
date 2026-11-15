@@ -121,6 +121,15 @@ DISPLACED_BY_FIELD = "displaced_by"
 #: written on the state as `SPACING_HELD_KEY` with the pressure and the want.
 SPACING_W = 2.0
 SPACING_HL_S = 1800.0
+#: **BRIEF 486 (days): A BEAT FIRED TODAY IS PRESSURE.** A first-presence
+#: beat already fired on this calendar day was not selectable until midnight,
+#: whatever it was. Now its own `last_fired` leaves `FIRED_W` halving every
+#: `FIRED_HL_S` (12 h, the brief's day-long rule; a working value;
+#: `fired_pressure`) against `ritual_want`: a default beat waits about 12 h
+#: (tomorrow's morning greeting is free, this afternoon's is not), one ranked
+#: at twice the default is selectable again at once; no midnight reset.
+FIRED_W = 2.0
+FIRED_HL_S = 12 * 3600.0
 SPACING_HELD_KEY = "held"
 SPACING_HELD_BY = "spacing_pressure"
 #: s3, `reachy_common.py:114`: `2 × WAKE_TIMEOUT`. "a pending ritual fire older
@@ -569,8 +578,8 @@ def selectable(state: Mapping[str, Any], *, person: str, now: float, today: str,
         if kind == "first_presence_in_window":
             if not _in_window(trigger, now, tz):
                 continue
-            fired = row.get("last_fired")
-            if fired and local_date(as_float(fired), tz) == today:
+            #: BRIEF 486: its own firing's pressure, not the calendar day.
+            if fired_pressure(row, now) > ritual_want(row):
                 continue
             out.append(row)
         elif kind == "return_after_absence":
@@ -968,6 +977,13 @@ def ritual_want(row: Mapping[str, Any]) -> float:
     return max(0.0, as_float(row.get("priority"), DEFAULT_PRIORITY)) / float(DEFAULT_PRIORITY)
 
 
+def fired_pressure(row: Mapping[str, Any], now: float) -> float:
+    """BRIEF 486: what this beat's own last firing leaves on firing it again
+    (was "not fired on this calendar day"). PURE."""
+    fired = as_float(row.get("last_fired"))
+    return pressure(fired or None, now=now, weight=FIRED_W, half_life=FIRED_HL_S)
+
+
 def spacing_pressure(state: Mapping[str, Any], now: float) -> float:
     """BRIEF 486: what the newest beat fired (any ritual) leaves on the next
     claim (was s5's "no claim if any ritual fired within 1800 s"). PURE."""
@@ -1284,6 +1300,9 @@ __all__ = [
     "LOG_MAX",
     "RECONCILE_AFTER_S",
     "SEEDS",
+    "FIRED_HL_S",
+    "FIRED_W",
+    "fired_pressure",
     "SPACING_HELD_BY",
     "SPACING_HELD_KEY",
     "SPACING_HL_S",
