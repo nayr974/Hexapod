@@ -107,10 +107,10 @@ def runs_in_flight(store: Any, *, session_id: str = "reachy",
     at = time.time() if now is None else float(now)
     cutoff = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(at - float(window_s)))
     try:
-        found = store._conn.execute(
+        found = store.read_sql(
             "SELECT run_id, state FROM runs r WHERE ts >= ? AND session_id = ? AND id = "
             "(SELECT MAX(id) FROM runs WHERE run_id = r.run_id)",
-            (cutoff, session_id)).fetchall()
+            (cutoff, session_id))
     except Exception:  # noqa: BLE001 - a reading never costs a decision
         log.warning("submit: runs read failed", exc_info=True)
         #: FAIL CLOSED: a read that failed is not evidence the session is quiet,

@@ -124,10 +124,10 @@ def used_this_hour(store: Any, job: str, *, now: float | None = None,
         #: the column could not be tested at all. 135's rule, in a new place: age by
         #: the stamp of the row that carries it, and let the writer stamp it from the
         #: clock its reader uses.
-        found = store._conn.execute(
+        found = store.read_sql(
             "SELECT json FROM ledger WHERE source = ? "
             "AND json_extract(json, '$.event') = ? ORDER BY id DESC LIMIT 500",
-            (rows.SOURCE, rows.L4)).fetchall()
+            (rows.SOURCE, rows.L4))
     except Exception:  # noqa: BLE001 - a reading never costs a decision
         log.warning("l4: the hour's count could not be read", exc_info=True)
         #: BRIEF 484 (11): a FACT now, never a refusal (`pressure_of` decides,
@@ -162,10 +162,10 @@ def _admitted(store: Any, job: str) -> list[float]:
     Raises on a store fault (the caller fails closed)."""
     import json as _json
 
-    found = store._conn.execute(
+    found = store.read_sql(
         "SELECT json FROM ledger WHERE source = ? "
         "AND json_extract(json, '$.event') = ? ORDER BY id DESC LIMIT 500",
-        (rows.SOURCE, rows.L4)).fetchall()
+        (rows.SOURCE, rows.L4))
     out: list[float] = []
     for (payload,) in found:
         try:
@@ -274,10 +274,10 @@ def since_last_admitted(store: Any, job: str, *, now: float | None = None) -> fl
     """
     at = time.time() if now is None else float(now)
     try:
-        found = store._conn.execute(
+        found = store.read_sql(
             "SELECT json FROM ledger WHERE source = ? "
             "AND json_extract(json, '$.event') = ? ORDER BY id DESC LIMIT 500",
-            (rows.SOURCE, rows.L4)).fetchall()
+            (rows.SOURCE, rows.L4))
     except Exception:  # noqa: BLE001 - a reading never costs a decision
         log.warning("l4: the spacing could not be read", exc_info=True)
         #: FAIL CLOSED, as the cap's unreadable branch does: an unreadable ledger

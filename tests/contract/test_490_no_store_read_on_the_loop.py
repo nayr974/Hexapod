@@ -43,7 +43,9 @@ SLOW_S = 0.25
 TICK_S = 0.005
 BOUND_S = 0.2
 
-SLOW_METHODS = frozenset({"query", "get", "current_session_id", "pragma"})
+SLOW_METHODS = frozenset({"query", "get", "current_session_id", "pragma",
+                          #: BRIEF 491: the raw reads, on a read connection.
+                          "read_sql", "reading"})
 
 
 class SlowConn:

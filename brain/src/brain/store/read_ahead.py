@@ -28,7 +28,7 @@ the store's lock): a read served in those microseconds answers as a read
 taken just before the write would have, which no tick can tell from its own
 scheduling.
 
-A read that is not a `get` or a `query` (a raw `_conn.execute`) goes through
+A read that is not a `get` or a `query` (raw SQL, `store.read_sql`) goes through
 `read_via(store, fn, *args, tables=...)`: recorded and taken ahead the same
 way, as `fn(store, *args)`, and answered only while no write to `tables`
 has been seen since.

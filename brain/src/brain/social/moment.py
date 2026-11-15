@@ -4867,10 +4867,10 @@ class MomentTask:
         level the whole way, which it does not if they are applied backwards).
 
         The read is the indexed one (`ledger_source_event_id` on `(source,
-        json_extract(json,'$.event'), id DESC)`, migration 0016) through the
-        connection, as `l4.used_this_hour` does, because `query`'s `where` cannot
-        reach inside the json and a scan of every perception row would grow with
-        the day.
+        json_extract(json,'$.event'), id DESC)`, migration 0016) as raw SQL on
+        a read connection (`store.read_sql`, brief 491), as `l4.used_this_hour`
+        does, because `query`'s `where` cannot reach inside the json and a scan
+        of every perception row would grow with the day.
 
         **AND ON A ROW CARRYING `retired_from` THE DIRECTION IS NOT IN THE ROW,
         SO THIS LOOP MOVES NOTHING** (gx10-1's measurement, 2026-10-13: 0 of 7
@@ -5096,11 +5096,11 @@ REACTIONS_KEPT = 32
 def _migration_rows(store: Any, event: str, seen: int) -> list[Any]:
     """`MomentTask._apply_migrations`' read: the `person.key_migrated` rows past
     `seen`, oldest first (its docstring says why through the connection)."""
-    return store._conn.execute(
+    return store.read_sql(
         "SELECT id, json FROM ledger WHERE source = ? "
         "AND json_extract(json, '$.event') = ? AND id > ? "
         "ORDER BY id ASC LIMIT ?",
-        (rows.PERCEPTION_SOURCE, event, seen, MIGRATION_BATCH)).fetchall()
+        (rows.PERCEPTION_SOURCE, event, seen, MIGRATION_BATCH))
 
 
 def reaction_tally(row: Mapping[str, Any], *, now: float) -> dict[str, Any]:

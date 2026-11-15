@@ -39,7 +39,9 @@ SLOW_S = 0.25
 TICK_S = 0.005
 BOUND_S = 0.2
 
-SLOW_METHODS = frozenset({"query", "get", "current_session_id", "pragma"})
+SLOW_METHODS = frozenset({"query", "get", "current_session_id", "pragma",
+                          #: BRIEF 491: the raw reads, on a read connection.
+                          "read_sql", "reading"})
 
 
 class SlowConn:
@@ -288,7 +290,7 @@ async def test_the_inner_life_reads_his_turn_off_the_loop_for_a_scene_pass(
     async with Ticker() as ticker:
         await life.run()
     assert passes == [trigger], passes
-    assert "_conn.execute" in slow.reads, slow.reads
+    assert "read_sql" in slow.reads, slow.reads  # since_his_turn_s, raw SQL (491)
     assert ticker.worst < BOUND_S, f"the loop was held {ticker.worst * 1000:.0f} ms"
 
 

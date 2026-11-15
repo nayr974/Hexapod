@@ -2047,7 +2047,9 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         from . import danger
 
         #: BRIEF 490 (1): a COUNT(*) over every table, `ledger` included.
-        current = await asyncio.to_thread(danger.plan, api.store._conn, api.mint_crops_dir)
+        #: BRIEF 491: on a read connection, so the scan holds nothing the
+        #: writer needs.
+        current = await asyncio.to_thread(_wipe_plan, api.store, api.mint_crops_dir)
         if body.get("dry_run") is True:
             return {"dry_run": True, **current,
                     "backup_dir": str(api.wipe_backup_dir),
@@ -2625,6 +2627,14 @@ def _perception_unavailable(what: str, detail: dict[str, Any] | None) -> Console
     )
 
 
+def _wipe_plan(store: Any, mint_dir: Any) -> dict[str, Any]:
+    """`danger.plan` on one of the store's read connections (brief 491)."""
+    from . import danger
+
+    with store.reading() as conn:
+        return danger.plan(conn, mint_dir)
+
+
 def _runs_in_flight(store: Any, window_s: int,
                     session_id: str | None = None) -> list[str]:
     """Run ids whose LATEST state in the window is not terminal.
@@ -2653,7 +2663,7 @@ def _runs_in_flight(store: Any, window_s: int,
     if session_id is not None:
         sql += " AND r.session_id = ?"
         params.append(session_id)
-    rows = store._conn.execute(sql, params).fetchall()
+    rows = store.read_sql(sql, params)
     terminal = {"final", "silent", "aborted", "error"}
     return [str(r[0]) for r in rows if str(r[1]).lower() not in terminal]
 

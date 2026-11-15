@@ -29,6 +29,7 @@ THE SEVEN THINGS THESE PIN:
 
 from __future__ import annotations
 
+import contextlib
 import datetime as _dt
 import inspect
 import json
@@ -2120,12 +2121,22 @@ def test_the_health_read_of_the_counter_uses_the_ledgers_expression_index(tmp_pa
                       "json": {"event": OBJECTS_REHYDRATED, "rows": 0}},
                      writer="perception")          # the decoy, newer id
 
-        recorder = _Recorder(store._conn)
-        store._conn = recorder
+        #: BRIEF 491: reads run on the store's read connections, so the
+        #: recorder wraps the one `reading()` hands out, not the writer.
+        recorder = _Recorder(None)
+        real_reading = store.reading
+
+        @contextlib.contextmanager
+        def recording():
+            with real_reading() as conn:
+                recorder._conn = conn
+                yield recorder
+
+        store.reading = recording
         try:
             block = HealthMonitor(store=store, units=(), engines=())._object_counters()
         finally:
-            store._conn = recorder._conn
+            del store.reading
 
         # the answer, which was never the problem and is asserted anyway
         assert block[OBJECT_RE_MINTS] == 1, (

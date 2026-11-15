@@ -47,17 +47,24 @@ def _seed(store: Store, objects: int = 300, persons: int = 20) -> None:
 def _entity_reads(store: Store, read) -> list[str]:
     """Every SELECT on `entities` the call sends, with its values expanded."""
     seen: list[str] = []
-    conn = store._conn
+    #: BRIEF 491: reads run on the store's read connections. A sequential
+    #: reader on one thread is handed the same idle one each time, so warming
+    #: it here and tracing it (beside the writer) sees every read the call sends.
+    with store.reading() as reader:
+        pass
+    conns = (store._conn, reader)
 
     def trace(sql: str) -> None:
         if sql.lstrip().upper().startswith("SELECT") and '"entities"' in sql:
             seen.append(sql)
 
-    conn.set_trace_callback(trace)
+    for conn in conns:
+        conn.set_trace_callback(trace)
     try:
         read()
     finally:
-        conn.set_trace_callback(None)
+        for conn in conns:
+            conn.set_trace_callback(None)
     return seen
 
 

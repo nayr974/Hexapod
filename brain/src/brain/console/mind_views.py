@@ -1005,10 +1005,10 @@ def _inner_life_rows(store: Any, run_ids: list[str]) -> dict[str, dict[str, Any]
 
     out: dict[str, dict[str, Any]] = {}
     try:
-        found = store._conn.execute(
+        found = store.read_sql(
             _inner_life_rows_sql(len(run_ids)),
             (LEDGER_SOURCE, LEDGER_EVENT, *run_ids),
-        ).fetchall()
+        )
     except Exception:  # noqa: BLE001
         log.warning("console: the inner life's ledger rows could not be read",
                     exc_info=True)

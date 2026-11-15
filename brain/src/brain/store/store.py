@@ -14,6 +14,7 @@ methods over the unix socket in `brain.store.server`, which is asyncio.
 
 from __future__ import annotations
 
+import contextlib
 import datetime as _dt
 import json
 import logging
@@ -21,7 +22,8 @@ import os
 import re
 import sqlite3
 import threading
-from collections.abc import Callable, Iterable, Sequence
+import urllib.parse
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -119,6 +121,10 @@ _OPS = {
     "match": "MATCH",
 }
 
+#: BRIEF 491: idle read connections kept for the next reader. A burst wider
+#: than this opens more and closes the extras as they come back.
+READ_POOL_IDLE = 8
+
 _ORDER_TERM = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)(?:\s+(asc|desc))?$", re.IGNORECASE)
 
 
@@ -145,15 +151,43 @@ class Store:
 
     Use `Store.open`; the constructor takes an already-configured connection and
     exists so tests and the socket server can hand one in.
+
+    BRIEF 491: TWO KINDS OF CONNECTION. `_conn` is the WRITER, and `_lock`
+    guards it alone. `get` and `query` (and `reading()`, for raw SQL) take a
+    READ connection from a small pool: opened `mode=ro` with `query_only` on,
+    against the same file, so in WAL a reader never waits on the writer nor
+    the writer on a reader, and a worker thread's scan no longer holds the
+    lock a loop-side `set` needs. One read connection serves one thread at a
+    time (checked out, used, given back); the pool grows to the widest
+    concurrent burst and keeps `READ_POOL_IDLE` of them idle.
+
+    A read sees every write committed before it starts: the writer is in
+    autocommit, so `set`/`append` have committed when they return, and a read
+    connection holds no transaction between reads (autocommit too, and every
+    statement here is run to its end or its cursor closed before the
+    connection goes back), so each read is a fresh WAL snapshot.
+
+    The pool exists only when `Store.open` opened a FILE in WAL (`read_uri`).
+    An in-memory database is one database per connection, and a store handed
+    a connection or opened read-only has no second connection to give; those
+    read on the writer under the lock, as before.
     """
 
-    def __init__(self, conn: sqlite3.Connection, path: Path) -> None:
+    def __init__(
+        self, conn: sqlite3.Connection, path: Path, *, read_uri: str | None = None
+    ) -> None:
         self._conn = conn
         self._path = path
         self._lock = threading.RLock()
         self._tables: dict[str, _Table] = {}
         self._hooks: list[tuple[str, ViewHook, frozenset[str] | None]] = []
         self._closed = False
+        #: BRIEF 491: the read pool. `_read_lock` guards the two collections
+        #: only, never a statement.
+        self._read_uri = read_uri
+        self._read_lock = threading.Lock()
+        self._read_idle: list[sqlite3.Connection] = []
+        self._read_open: set[sqlite3.Connection] = set()
 
     # ------------------------------------------------------------- lifecycle
 
@@ -173,7 +207,7 @@ class Store:
         conn = sqlite3.connect(str(file), isolation_level=None, check_same_thread=False)
         try:
             conn.row_factory = sqlite3.Row
-            conn.execute("PRAGMA journal_mode = WAL")
+            mode = conn.execute("PRAGMA journal_mode = WAL").fetchone()[0]
             conn.execute("PRAGMA foreign_keys = ON")
             conn.execute("PRAGMA synchronous = NORMAL")
             conn.execute("PRAGMA busy_timeout = 5000")
@@ -184,7 +218,13 @@ class Store:
         except BaseException:
             conn.close()
             raise
-        store = cls(conn, file)
+        # BRIEF 491: reads get connections of their own only where SQLite
+        # can share the file between them without blocking: a file in WAL.
+        # `:memory:` (and an empty name, a temp db) is private to `conn`.
+        read_uri = None
+        if str(mode).lower() == "wal" and str(path) not in ("", ":memory:"):
+            read_uri = "file:" + urllib.parse.quote(str(file.resolve())) + "?mode=ro"
+        store = cls(conn, file, read_uri=read_uri)
         store._load_views()
         store._reflect()
         return store
@@ -246,11 +286,88 @@ class Store:
         return store
 
     def close(self) -> None:
-        """Close the connection. Idempotent."""
+        """Close every read connection, then the writer. Idempotent.
+
+        THE WRITER CLOSES LAST so that it is the file's last connection: that
+        close is what checkpoints the WAL into the database file and removes
+        it, and a read-only connection closing last cannot (so a store closed
+        readers-second would leave its last writes in `-wal`, and the file's
+        own bytes would not hold them). A read connection checked out at the
+        moment of the close is closed as it comes back (`reading()`), so none
+        outlives the store."""
         with self._lock:
-            if not self._closed:
-                self._conn.close()
+            with self._read_lock:
+                first = not self._closed
                 self._closed = True
+                idle, self._read_idle = self._read_idle, []
+                for conn in idle:
+                    self._read_open.discard(conn)
+            for conn in idle:
+                conn.close()
+            if first:
+                self._conn.close()
+
+    # ------------------------------------------------------- the read pool
+
+    @property
+    def read_connections(self) -> int:
+        """BRIEF 491: read connections open now (idle or in use)."""
+        with self._read_lock:
+            return len(self._read_open)
+
+    def _open_reader(self) -> sqlite3.Connection:
+        assert self._read_uri is not None
+        conn = sqlite3.connect(self._read_uri, uri=True, isolation_level=None,
+                               check_same_thread=False)
+        try:
+            conn.row_factory = sqlite3.Row
+            conn.execute("PRAGMA busy_timeout = 5000")
+            # `mode=ro` already refuses a write; this refuses it again on a
+            # connection whose open mode a future edit might change.
+            conn.execute("PRAGMA query_only = ON")
+            conn.enable_load_extension(True)
+            sqlite_vec.load(conn)
+            conn.enable_load_extension(False)
+        except BaseException:
+            conn.close()
+            raise
+        return conn
+
+    @contextlib.contextmanager
+    def reading(self) -> Iterator[sqlite3.Connection]:
+        """A read-only connection for this thread until the block ends.
+
+        For a read the typed API has no method for (raw SQL). Run every
+        statement to its end (`fetchall`) or close its cursor inside the
+        block: a statement left open holds its snapshot, and the next read on
+        that connection would not see a write made since. A store with no read
+        pool (in-memory, handed a connection, opened read-only) yields its
+        one connection under the lock, which is what every read did before."""
+        if self._read_uri is None:
+            with self._lock:
+                if self._closed:
+                    raise sqlite3.ProgrammingError("Cannot operate on a closed database.")
+                yield self._conn
+            return
+        with self._read_lock:
+            if self._closed:
+                raise sqlite3.ProgrammingError("Cannot operate on a closed database.")
+            conn = self._read_idle.pop() if self._read_idle else None
+        if conn is None:
+            conn = self._open_reader()
+            with self._read_lock:
+                self._read_open.add(conn)
+        try:
+            yield conn
+        finally:
+            with self._read_lock:
+                keep = not self._closed and len(self._read_idle) < READ_POOL_IDLE
+                if keep:
+                    self._read_idle.append(conn)
+                else:
+                    self._read_open.discard(conn)
+            if not keep:
+                conn.close()
 
     def __enter__(self) -> Store:
         return self
@@ -289,15 +406,28 @@ class Store:
             row = self._conn.execute(f"PRAGMA {name}").fetchone()
         return None if row is None else row[0]
 
+    def read_sql(self, sql: str, params: Sequence[Any] = ()) -> list[sqlite3.Row]:
+        """BRIEF 491: every row of one raw read-only SELECT, on a read connection.
+
+        For the readers that wrote SQL against `_conn` because the typed API
+        has no shape for theirs (an expression filter, a correlated subquery,
+        a count). The statement is run to its end, so nothing is held open."""
+        with self.reading() as conn:
+            return conn.execute(sql, params).fetchall()
+
     # ------------------------------------------------------------ the four
 
     def get(self, table: str, key: str) -> Row | None:
         """One row of a keyed table, or None."""
         info = self._require(table, "keyed", "get")
-        with self._lock:
-            row = self._conn.execute(
+        with self.reading() as conn:
+            cur = conn.execute(
                 f"SELECT {info.select} FROM {_q(table)} WHERE {_q('key')} = ?", (key,)
-            ).fetchone()
+            )
+            try:
+                row = cur.fetchone()
+            finally:
+                cur.close()  # the statement ends here, and its snapshot with it
         return None if row is None else self._decode(info, row)
 
     def set(self, table: str, key: str, value: dict, *, writer: str) -> None:
@@ -435,8 +565,8 @@ class Store:
         if limit is not None and not k_governs:
             sql += " LIMIT ?"
             params.append(int(limit))
-        with self._lock:
-            rows = self._conn.execute(sql, params).fetchall()
+        with self.reading() as conn:
+            rows = conn.execute(sql, params).fetchall()
         return [self._decode(info, r) for r in rows]
 
     # ------------------------------------------------------- rendered views

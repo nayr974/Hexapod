@@ -2155,13 +2155,13 @@ def _newest_arrival(store: Any) -> tuple[str, str]:
     compares.
     """
     try:
-        found = store._conn.execute(
+        found = next(iter(store.read_sql(
             "SELECT ts, json_extract(json, '$.kind') FROM ledger WHERE source = ? "
             "AND json_extract(json, '$.event') = ? "
             "AND json_extract(json, '$.kind') LIKE 'arrival:%' "
             "ORDER BY id DESC LIMIT 1",
             ("perception", "wake"),
-        ).fetchone()
+        )), None)
     except Exception:  # noqa: BLE001 - an unreadable ledger is not a trigger
         log.warning("inner_life: the arrival wake could not be read", exc_info=True)
         return "", ""
@@ -2283,11 +2283,11 @@ def since_his_turn_s(store: Any, *, now: float) -> float | None:
 
     marks = ",".join("?" for _ in HIS_TURN_SOURCES)
     try:
-        found = store._conn.execute(
+        found = next(iter(store.read_sql(
             f"SELECT ts FROM turns WHERE role = ? AND source IN ({marks}) "
             "ORDER BY id DESC LIMIT 1",
             (TURN_ROLE_HIS, *HIS_TURN_SOURCES),
-        ).fetchone()
+        )), None)
     except Exception:  # noqa: BLE001 - a reading never costs a tick
         log.warning("inner_life: his last turn could not be read", exc_info=True)
         return None
@@ -2344,11 +2344,11 @@ def _newest_object_id(store: Any) -> int | None:
     two writers can format differently; the cursor compares like with like.
     """
     try:
-        found = store._conn.execute(
+        found = next(iter(store.read_sql(
             "SELECT id FROM ledger WHERE source = ? "
             "AND json_extract(json, '$.event') = ? ORDER BY id DESC LIMIT 1",
             ("perception", "object.enter"),
-        ).fetchone()
+        )), None)
     except Exception:  # noqa: BLE001 - an unreadable ledger is not a trigger
         return None
     if not found:
@@ -2424,7 +2424,7 @@ def _rows_since(store: Any, cutoff: float, *, limit: int = 500,
     wins and the only cost is a row read and discarded.
     """
     sql, params = _rows_since_sql(cutoff, limit=limit, needs_run_id=needs_run_id)
-    found = store._conn.execute(sql, params).fetchall()
+    found = store.read_sql(sql, params)
     out: list[dict[str, Any]] = []
     for (raw,) in found:
         payload = raw
@@ -4618,12 +4618,12 @@ def reaction_runs(store: Any) -> set[str]:
     from ..social import rows as social_rows
 
     try:
-        found = store._conn.execute(
+        found = store.read_sql(
             "SELECT json_extract(json, '$.run_id'), json_extract(json, '$.agenda_id') "
             "FROM ledger WHERE source = ? AND json_extract(json, '$.event') = ? "
             "ORDER BY id DESC LIMIT ?",
             (social_rows.SOURCE, social_rows.SUBMIT, REACTION_SUBMITS_SCAN),
-        ).fetchall()
+        )
     except Exception:  # noqa: BLE001 - a reading never costs the pass
         log.warning("inner_life: the reaction submits could not be read", exc_info=True)
         return set()
