@@ -1427,33 +1427,40 @@ def build_router(api: ConsoleAPI) -> APIRouter:
     # migration, no new writer. Each does its aggregation HERE rather than in
     # the browser, because the alternative is shipping thirty days of ledger
     # rows to the client to draw one point per day.
+    #
+    # BRIEF 488 (3): OFF THE LOOP, like every other `/mind/*` route. Each is a
+    # synchronous store read, and the loop watch's first live boot (gx10-1,
+    # 2026-11-15) caught `/mind/speech`'s poll holding the brain's event loop
+    # 2376 ms at 06:49:12Z and 1560 ms at 06:51:11Z in `store.query`.
 
     @router.get("/mind/affect", summary="mood, soma and drives over time")
     async def mind_affect(request: Request) -> dict[str, Any]:
         api.authorize(request)
         days = _int_param(request.query_params.get("days"), 30, 1, 365)
-        return mind_views.affect(api.store, days=days)
+        return await asyncio.to_thread(mind_views.affect, api.store, days=days)
 
     @router.get("/mind/route", summary="what the robot decided to do, and why")
     async def mind_route(request: Request) -> dict[str, Any]:
         api.authorize(request)
         params = request.query_params
-        return mind_views.route(
+        return await asyncio.to_thread(
+            mind_views.route,
             api.store, since=params.get("since"), limit=_limit(params.get("limit"))
         )
 
     @router.get("/mind/night", summary="one night: the window, the digest, the day")
     async def mind_night(request: Request) -> dict[str, Any]:
         api.authorize(request)
-        return mind_views.night(api.store, date=request.query_params.get("date"))
+        return await asyncio.to_thread(
+            mind_views.night, api.store, date=request.query_params.get("date"))
 
     @router.get("/mind/speech", summary="a day's replies and what became of their audio")
     async def mind_speech(request: Request) -> dict[str, Any]:
         api.authorize(request)
         params = request.query_params
         scope = _session_scope(params, api.session_id, api.proposer_session)
-        out = mind_views.speech(
-            api.store, date=params.get("date"),
+        out = await asyncio.to_thread(
+            mind_views.speech, api.store, date=params.get("date"),
             session=None if scope == SESSION_ALL else scope)
         #: The scope is THIS layer's vocabulary, so this layer names it:
         #: `mind_views` never spells `all` and takes `None` for it.
@@ -1487,8 +1494,8 @@ def build_router(api: ConsoleAPI) -> APIRouter:
                 {"session": SESSION_ALL,
                  "allowed": [SESSION_INNER_LIFE, SESSION_CONVERSATION, "<a session id>"]},
             )
-        return mind_views.inner_life(
-            api.store, session=scope,
+        return await asyncio.to_thread(
+            mind_views.inner_life, api.store, session=scope,
             #: The view's own default, not `DEFAULT_LIMIT`: the unit here is a
             #: TURN of the inner life and the chat merges about forty of his,
             #: so a hundred would be two and a half times as much of the

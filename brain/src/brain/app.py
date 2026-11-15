@@ -323,6 +323,10 @@ REALIGN_MAX_PASSES = 3
 #: BRIEF 407: how many late families `/health.boot_seal` keeps, newest last.
 LATE_FAMILIES_KEPT = 20
 
+#: BRIEF 488 (3): `Brain._align`'s "read the specs yourself" default. Not
+#: `None`, which is a real reading: an empty registry's `warm_tool_specs()`.
+_SPECS_UNREAD: Any = object()
+
 
 # ---------------------------------------------------------------------------
 # Task 36 Part K: the engine is the record.
@@ -2752,7 +2756,10 @@ class Brain:
         # Task 11 Part D.2: the prelude joins the stable prefix *before* it is
         # aligned, so the padding lands after it and the whole thing caches.
         self._render_prelude()
-        self._align()
+        # BRIEF 488 (3): the seal's POSTs run on a worker thread, not on the
+        # loop the watch and the probes share (2062 ms held at 2026-11-15
+        # 06:47:24Z). A family that lands in that gap is handed back below.
+        missed = await self._align_at_boot()
         self._note_boot_seal()
         self._arm_mind_reseal()
         # AFTER the alignment, never before: the four core families above are
@@ -2763,6 +2770,12 @@ class Brain:
         # prefix, and `_on_tools_changed` is what follows it.
         with contextlib.suppress(Exception):
             self.tools.subscribe(self._on_tools_changed)
+        # BRIEF 488 (3): the families that registered while the seal counted
+        # on its thread, replayed now the realign watcher is armed. While the
+        # seal held the loop none could land there; now one can, and it is
+        # counted against `aligned_tool_specs` like any late family.
+        for family in missed:
+            self._on_tools_changed(family)
         self._start_views()
 
         self.hub = Hub()
@@ -5140,8 +5153,8 @@ class Brain:
     def _align_now(self, specs: list[dict[str, Any]] | None) -> Any:
         """One alignment against Tier A, with `specs` on the count. Blocking.
 
-        Called on the startup path (where blocking is correct) and from a
-        worker thread by `realign_and_rewarm` (where it must not be on the
+        Called from a worker thread on the startup path (`_align_at_boot`,
+        brief 488 (3)) and by `realign_and_rewarm` (where it must not be on the
         event loop: `tokenizer.tier_a_counter` uses a synchronous client and
         one alignment is up to ten POSTs).
         """
@@ -5171,8 +5184,37 @@ class Brain:
             len(self.aligned_tool_specs or ()),
         )
 
-    def _align(self) -> None:
+    async def _align_at_boot(self) -> list[str]:
+        """BRIEF 488 (3): `start()`'s seal, off the event loop.
+
+        The specs are read HERE, on the loop that owns the registry, and the
+        alignment (up to ten synchronous `/tokenize` POSTs) runs in a worker
+        thread -- `boot_probes._attempt`'s and `_realign_locked`'s idiom. The
+        loop watch named the old shape on its first live boot (gx10-1,
+        2026-11-15T06:47:24Z, 2062 ms in `tokenizer._post` from
+        `align._search`).
+
+        Returns the families that changed the registry while the thread
+        counted, in order: `_on_tools_changed` is not yet subscribed then, so
+        `start()` replays them once it is.
+        """
+        specs = self.warm_tool_specs()
+        missed: list[str] = []
+        unsubscribe = None
+        with contextlib.suppress(Exception):
+            unsubscribe = self.tools.subscribe(missed.append)
+        try:
+            await asyncio.to_thread(self._align, specs)
+        finally:
+            if unsubscribe is not None:
+                unsubscribe()
+        return missed
+
+    def _align(self, specs: Any = _SPECS_UNREAD) -> None:
         """Task 08 Part D.3: pad once at startup and log before and after.
+
+        `specs` is what to count; unread, it is `warm_tool_specs()` now.
+        `_align_at_boot` reads it on the loop and calls this on a thread.
 
         The count carries the registry's `tools` since task 12's closing
         additions -- which is why `start()` builds the registry above this
@@ -5185,7 +5227,8 @@ class Brain:
         if not self.config.align:
             log.info("context: prefix alignment disabled; %d tokens (approx)", before)
             return
-        specs = self.warm_tool_specs()
+        if specs is _SPECS_UNREAD:
+            specs = self.warm_tool_specs()
         log.info(
             "context: aligning the stable prefix (%d tokens by word budget, "
             "%d tool(s) on the count)", before, len(specs or ()),

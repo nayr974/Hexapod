@@ -864,7 +864,7 @@ def test_every_family_this_process_registers_is_inside_the_startup_seal():
     """
     source = inspect.getsource(Brain.start)
     rest = source.index('self.tools.register_family("rest"')
-    align = source.index("self._align()")
+    align = source.index("await self._align_at_boot()")  # 488 (3): off the loop
     subscribe = source.index("self.tools.subscribe(self._on_tools_changed)")
     gates = source.index("self.gates = GateStack(")
     assert gates < rest < align, (

@@ -65,6 +65,8 @@ rebuild.
 
 from __future__ import annotations
 
+import functools
+import ssl
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -73,6 +75,21 @@ import httpx
 from .align import refuse_without_user_turn, seal_user_turn
 
 TOKENIZE_TIMEOUT_S = 120.0
+
+
+@functools.lru_cache(maxsize=1)
+def _ssl_context() -> ssl.SSLContext:
+    """BRIEF 488 (3): the one SSL context every counter's client verifies with.
+
+    `httpx.Client()` builds a fresh context (`ssl.create_default_context` plus
+    the CA bundle) on every construction, and `_post` builds a client per
+    POST -- up to ten an alignment. The loop watch's first live boot (gx10-1,
+    2026-11-15T06:47:24Z, 2062 ms held) sampled the loop inside exactly that
+    call. The context is httpx's own default (`create_ssl_context()`, same
+    verification, same `trust_env`), built once for the process and shared:
+    an `SSLContext` is safe to share across threads.
+    """
+    return httpx.create_ssl_context()
 
 
 def tier_a_counter(base_url: str, model: str, *, api_key: str | None = None,
@@ -157,7 +174,7 @@ def tier_a_counter(base_url: str, model: str, *, api_key: str | None = None,
         if "messages" in body:
             # BRIEF 417: refused in the brain, never sent (one WARNING).
             refuse_without_user_turn(body["messages"], caller=caller)
-        with httpx.Client(timeout=timeout) as client:
+        with httpx.Client(timeout=timeout, verify=_ssl_context()) as client:
             return client.post(url, json=body, headers=headers)
 
     def _calibrate() -> int:

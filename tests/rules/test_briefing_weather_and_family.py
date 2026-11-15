@@ -830,7 +830,8 @@ async def test_THE_BOOT_CALL_IS_IN_START_ABOVE_THE_SEAL_AND_NOT_IN_THE_LIFESPAN(
         return isinstance(f, ast.Name) and f.id == "apply_briefing_family"
 
     def is_align(f) -> bool:
-        return (isinstance(f, ast.Attribute) and f.attr == "_align"
+        #: 488 (3): the seal is `await self._align_at_boot()`, off the loop.
+        return (isinstance(f, ast.Attribute) and f.attr == "_align_at_boot"
                 and isinstance(f.value, ast.Name) and f.value.id == "self")
 
     def is_subscribe(f) -> bool:

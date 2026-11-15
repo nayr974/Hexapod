@@ -206,7 +206,7 @@ def test_start_builds_and_probes_the_integrations_above_the_seal():
     assert source.count("self.integrations = self._build_integrations()") == 1
     build = source.index("self.integrations = self._build_integrations()")
     probe = source.index("await self._probe_integrations_at_boot()")
-    align = source.index("self._align()")
+    align = source.index("await self._align_at_boot()")  # 488 (3): off the loop
     note = source.index("self._note_boot_seal()")
     subscribe = source.index("self.tools.subscribe(self._on_tools_changed)")
     briefing = source.index("apply_briefing_family(self.tools")
