@@ -1902,7 +1902,23 @@ SECONDS: CONDITION_RECHECK 3600, SOCIAL_BEAT 1800, return_after_absence 48 h, in
 COUNTS: goals META 1/ACTIVE 5, rituals 12, interests META 2, loom/reverie ARM 4/3, RESPOOL 2, curiosity ADD 3;
 DAYS: family cooling 1-14 d, TAKEN_UP 14 d, ritual fired-today, EPSILON per person-day, filed_by_met.
 Brief 486 written (each is pressure, a capacity that competes, or kept for the engine/boot/a measurement).
-Next: 486; his eyes on the head at rest, the camera thoughts, and how forthcoming the robot now is.
+486 LANDED (2026-11-15 05:28Z; 4374db01 on origin 05:23:39Z LIGHT, published 05:23:59Z E0 W1 (gaze relay stale 789 ms);
+21 tests failed first):
+(a) PRESSURE, weight 2.0: CONDITION_RECHECK 1 h;
+SOCIAL_BEAT 30 min;
+intentions their own refractory, at most 12 h;
+FEEL_REFRACT 45 s;
+curiosity 90/1200 s;
+REBOUND 4 h;
+family cooling weight 2-32 and TAKEN_UP 32 at 12 h;
+ritual fired-today, EPSILON and filed_by_met at 12 h;
+(b) THE WEAKEST GOES: goals ACTIVE 5/META 1 (paused), rituals 12 (retired), interests META 2 (faded), loom/reverie ARM 4/3, curiosity ADD 3;
+(c) KEPT: BOOT_HOLD 60 s (boot), SCENE_HIS_TURN 45 s, idle push 30/300 s and RESPOOL 2 (engine), VIEW_NEW 10578 s (the measured "new").
+Still refuses alone: the (c) items, curiosity's salience floor, a full arm set as strong as the newcomer.
+Findings: the warm prompt is 25617 tokens with 24000 cached (1617 uncached per turn); the gaze relay is stale
+at boot twice running; `return_after_absence` 48 h, GREET_GRACE 30 s, AMBIENT_QUIET 300 s are not in the table.
+Brief 487 written (those three findings).
+Next: 487; his eyes on the head at rest, the camera thoughts, and how forthcoming the robot now is.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -2319,7 +2335,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 486 (the sweep's list becomes pressure) -> then briefs from it and his reports. THE PLANNING
+party once 347 is done. Order: 487 (the warm covers the prefix; the gaze relay's boot; three unnamed items) -> then briefs from it and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2342,7 +2358,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 486 (`docs/tasks/486-the-sweeps-list-becomes-pressure.md`): NOW. 476-485 LANDED (485: c163435e).
+2a. 487 (`docs/tasks/487-the-warm-covers-the-prefix.md`): NOW. 476-486 LANDED (486: 4374db01).
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
