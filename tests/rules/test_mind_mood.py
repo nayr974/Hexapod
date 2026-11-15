@@ -470,7 +470,8 @@ def test_music_track_change_nudge():
 
 
 def test_object_appraisal_seeds_then_cools_down():
-    """[rules 49, 52] first sight seeds, a liked class fires once, then waits an hour."""
+    """[rules 49, 52] first sight seeds, a liked class fires once, then waits
+    under its pressure (BRIEF 484 (10); was an hour)."""
     state = mood.fresh_state(AT, alone=False)
     charge = {"teapot": 0.8}.get
     seed = _inputs(objects=("teapot",), charge=lambda k: charge(k) or 0.0)
@@ -482,9 +483,10 @@ def test_object_appraisal_seeds_then_cools_down():
     assert fired.intensity == pytest.approx(0.4)
 
     state["last_objects"] = []
-    assert mood.object_appraisal(state, seed, AT + 120, vb=0.28, ab=0.42) is None  # cooldown
+    assert mood.object_appraisal(state, seed, AT + 120, vb=0.28, ab=0.42) is None  # pressure (484)
+    assert state["object_held"]["held_by"] == mood.OBJECT_BAR
     state["last_objects"] = []
-    again = mood.object_appraisal(state, seed, AT + mood.OBJECT_COOLDOWN_S + 120, vb=0.28, ab=0.42)
+    again = mood.object_appraisal(state, seed, AT + mood.OBJECT_HL_S + 120, vb=0.28, ab=0.42)
     assert again is not None
 
     weak = _inputs(objects=("bowl",), charge=lambda k: 0.29)

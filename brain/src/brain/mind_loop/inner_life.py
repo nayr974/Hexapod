@@ -425,8 +425,9 @@ POLL_S = 60
 #:     logged once an hour (`arrival.unborne`) and arms nothing.
 #: (2) ONCE PER ARRIVAL: a key that produced an inner turn inside
 #:     `ARRIVAL_ONCE_S` arms nothing again (`/health...arrivals_suppressed`).
-#: (3) NOT CHEWED TWICE: a topic offered to a pass inside `OFFER_WINDOW_S` is
-#:     not offered to the next unless its strength rose; the offer rotates.
+#: (3) NOT CHEWED TWICE: a topic just offered to a pass is not offered to the
+#:     next unless its strength clears the offer's pressure (484, `OFFER_W`);
+#:     the offer rotates.
 ARRIVAL_ONCE_S = 3600.0
 ARRIVAL_ARMED = "armed"
 ARRIVAL_UNBORNE = "unborne"
@@ -436,9 +437,19 @@ ARRIVAL_SUPPRESSED = "suppressed"
 ARRIVAL_VERDICT_KEY = "arrival_verdict"
 ARRIVAL_TURNS_KEY = "arrival_turns"
 ARRIVAL_UNBORNE_KEY = "arrival_unborne"
-#: (3)'s window, and the row the offers are kept on (its own row, so a pass's
-#: offer never races the trigger cursor's read-modify-write).
-OFFER_WINDOW_S = 3600.0
+#: (3)'s pressure, and the row the offers are kept on (its own row, so a
+#: pass's offer never races the trigger cursor's read-modify-write).
+#: **BRIEF 484 (10): NOT AN HOUR'S WINDOW; THE LAST OFFER IS PRESSURE**
+#: (decisions 83 and 187; was `OFFER_WINDOW_S` 3600 s, inside which a topic
+#: was passed over unless its strength rose). A topic is passed over while its
+#: strength is at or under `was * OFFER_W * 0.5^(age / OFFER_HL_S)`: at the
+#: same strength it waits the old hour, at twice the strength it clears at any
+#: time, and the offer still rotates. Nobody takes an offer up, so it has no
+#: answered half-life. Entries are let go once their bar is under `OFFER_PRUNE`
+#: of the strength they were offered at.
+OFFER_W = 2.0
+OFFER_HL_S = 3600.0
+OFFER_PRUNE = 0.05
 OFFERS_STATE = "mind.inner_life.offers"
 
 #: **THE DOOR THAT WAS HERE IS NOW A DAMPER IN THE GATE** (task 202 step 2,
@@ -1210,31 +1221,37 @@ def arrival_turned(cursor: dict[str, Any], key: str, *, now: float) -> dict[str,
     return {**cursor, "seen": seen}
 
 
-def offered_recently(offers: Any, key: str, strength: float, *, now: float) -> bool:
-    """BRIEF 413 (3): was `key` offered to a pass inside `OFFER_WINDOW_S` at a
-    strength it has not risen above? PURE. Anything unreadable is "no"."""
-    entry = (offers or {}).get(key) if isinstance(offers, dict) else None
+def offer_bar(entry: Any, *, now: float) -> float:
+    """BRIEF 484 (10): the strength a topic must clear after this offer. PURE."""
+    from mind.common import pressure
+
     if not isinstance(entry, dict):
-        return False
-    at = entry.get("at")
+        return 0.0
+    at, was = entry.get("at"), entry.get("strength")
     if not isinstance(at, (int, float)) or isinstance(at, bool) \
-            or float(now) - float(at) >= OFFER_WINDOW_S:
-        return False
-    was = entry.get("strength")
-    if isinstance(was, (int, float)) and not isinstance(was, bool) \
-            and float(strength) > float(was):
-        return False
-    return True
+            or not isinstance(was, (int, float)) or isinstance(was, bool):
+        return 0.0
+    return float(was) * pressure(float(at), now=float(now), weight=OFFER_W,
+                                 half_life=OFFER_HL_S)
+
+
+def offered_recently(offers: Any, key: str, strength: float, *, now: float) -> bool:
+    """BRIEF 413 (3): is `key`'s strength still under its last offer's bar?
+    PURE. Anything unreadable is "no". BRIEF 484 (10): a bar that decays
+    (`offer_bar`), not a window."""
+    entry = (offers or {}).get(key) if isinstance(offers, dict) else None
+    bar = offer_bar(entry, now=now)
+    return bar > 0.0 and float(strength) <= bar
 
 
 def offer_noted(offers: Any, work: dict[str, Any], *, now: float) -> dict[str, Any]:
     """BRIEF 413 (3): the offers map with `work` offered at `now`. PURE. Entries
-    past the window are let go."""
+    whose bar has decayed under `OFFER_PRUNE` of their strength are let go."""
     out: dict[str, Any] = {}
     for key, entry in (offers.items() if isinstance(offers, dict) else ()):
-        at = entry.get("at") if isinstance(entry, dict) else None
-        if isinstance(at, (int, float)) and not isinstance(at, bool) \
-                and float(now) - float(at) < OFFER_WINDOW_S:
+        was = entry.get("strength") if isinstance(entry, dict) else None
+        if isinstance(was, (int, float)) and not isinstance(was, bool) and was > 0 \
+                and offer_bar(entry, now=now) >= OFFER_PRUNE * float(was):
             out[key] = entry
     out[str(work.get("key"))] = {"at": round(float(now), 3),
                                  "strength": float(work.get("strength") or 0.0)}
@@ -3228,7 +3245,7 @@ def arrival_health(mind: Any) -> dict[str, Any]:
     return {"arrivals_suppressed": int(counts.get(ARRIVAL_SUPPRESSED, 0) or 0),
             "arrivals_unborne": int(counts.get(ARRIVAL_UNBORNE, 0) or 0),
             "offers_held": int(getattr(faculty, "offers_held", 0) or 0),
-            "arrival_once_s": ARRIVAL_ONCE_S, "offer_window_s": OFFER_WINDOW_S,
+            "arrival_once_s": ARRIVAL_ONCE_S, "offer_half_life_s": OFFER_HL_S,
             "last_arrival": ({k: last.get(k) for k in
                               ("verdict", "key", "ts", "in_frame", "identified")}
                              if isinstance(last, dict) else None)}
@@ -3731,7 +3748,7 @@ class InnerLife:
                 new_state["last_gist"] = gist
                 #: BRIEF 484 (7): a look that saw something new was of use:
                 #: its pressure falls at the faster half-life.
-                new_state[EYES_LOOKS][-1]["answered_at"] = round(float(now), 3)
+                new_state[EYES_LOOKS][-1]["answered_at"] = float(now)
                 block = f"{EYES_HEADER}\n{description}"
                 row = _eyes_entry(looked=True, gist=gist)
         try:
@@ -4027,9 +4044,9 @@ class InnerLife:
     def _topic_to_work(self, now: float) -> dict[str, str] | None:
         """369: `mind.topics.next_to_work`, never raising into the pass.
 
-        BRIEF 413 (3): a topic offered to a pass inside `OFFER_WINDOW_S` is
-        passed over unless its strength rose since, so the offer ROTATES
-        through the live set; with every one of them offered inside the hour
+        BRIEF 413 (3): a topic just offered to a pass is passed over unless
+        its strength clears that offer's bar (484: `offer_bar`), so the offer
+        ROTATES through the live set; with every one of them under its bar
         there is no topic line at all. Counted on `offers_held`.
         """
         from mind import topics
@@ -4050,8 +4067,8 @@ class InnerLife:
             return None
         if held:
             self.offers_held += len(held)
-            log.info("inner_life: %d topic(s) offered inside %.0fs held back (%s)",
-                     len(held), OFFER_WINDOW_S, ", ".join(held))
+            log.info("inner_life: %d topic(s) held by the offer pressure (%s)",
+                     len(held), ", ".join(held))
         return got
 
     def _his_turn_in_the_conversation(self, now: float) -> bool:

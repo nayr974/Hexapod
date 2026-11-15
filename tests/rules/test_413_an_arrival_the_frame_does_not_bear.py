@@ -317,7 +317,12 @@ async def test_a_preoccupation_whose_strength_rose_is_offered_again(store):
     key = doze_topic(store, t, salience=0.5)
     await bench.faculty.mull("act")
     doze_topic(store, t + 300.0, salience=0.7)          # reinforced
+    #: BRIEF 484 (10): the rise must clear the offer's decaying bar, so a
+    #: 40% rise is offered again inside the hour, though not at once.
     bench.now = t + 600.0
+    await bench.faculty.mull("act")
+    assert not offered(bench, -1, key)
+    bench.now = t + 0.6 * 3600.0
     await bench.faculty.mull("act")
     assert offered(bench, -1, key)
 

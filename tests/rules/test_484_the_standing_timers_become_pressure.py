@@ -448,3 +448,47 @@ def test_8_NO_SCENE_IS_REFUSED_BY_A_GAP_OR_A_DAYS_COUNT():
     assert not re.search(r"\bSCENE_(CAP_PER_DAY|MIN_GAP_S)\s*=", text)
     assert ">= SCENE_CAP_PER_DAY" not in text
     assert "IMMEDIATE_REFUSED_CAP" not in _source("brain/src/brain/mind_loop/say.py")
+
+
+# ----------------- (10b, 10c) the topic offer's hour, mood's object hour
+
+
+def test_10_A_TOPIC_JUST_OFFERED_IS_HELD_UNLESS_ITS_STRENGTH_CLEARS_THE_DECAYING_BAR():
+    from brain.mind_loop import inner_life as il
+
+    at = AFTERNOON
+    offers = il.offer_noted({}, {"key": "k", "strength": 0.5}, now=at)
+    #: Inside the old hour: a slight rise is held by the bar, named by it ...
+    assert il.offered_recently(offers, "k", 0.55, now=at + 60.0) is True
+    assert il.offer_bar(offers["k"], now=at + 60.0) > 0.55
+    #: ... twice the strength clears it at any time ...
+    assert il.offered_recently(offers, "k", 1.01, now=at + 1.0) is False
+    #: ... and it decays: the same strength is offered again after the half-life.
+    assert il.offer_bar(offers["k"], now=at + 600.0) > il.offer_bar(offers["k"], now=at + 1800.0)
+    assert il.offered_recently(offers, "k", 0.5, now=at + il.OFFER_HL_S + 1.0) is False
+
+
+def test_10_A_STRONG_OBJECT_REACTS_INSIDE_THE_OLD_HOUR_AND_A_WEAK_ONE_IS_HELD_BY_NAME():
+    at = AFTERNOON
+    charges = {"teapot": 1.0, "bowl": 0.5}
+    inputs = mood.MoodInputs(present=(), objects=("teapot", "bowl"),
+                             charge=lambda k: charges.get(k, 0.0))
+    state = mood.fresh_state(at, alone=False)
+    state["last_objects"] = []
+    state["object_seen_at"] = {"teapot": at - 60.0, "bowl": at - 60.0}
+    fired = mood.object_appraisal(state, inputs, at, vb=0.28, ab=0.42)
+    assert fired is not None and fired.nuance == "teapot", fired
+    bowl = mood.MoodInputs(present=(), objects=("bowl",),
+                           charge=lambda k: charges.get(k, 0.0))
+    state["last_objects"] = []
+    state["object_seen_at"] = {**state["object_seen_at"], "bowl": at}
+    assert mood.object_appraisal(state, bowl, at + 1.0, vb=0.28, ab=0.42) is None
+    held = state["object_held"]
+    assert held["class"] == "bowl" and held["held_by"] == mood.OBJECT_BAR, held
+    assert held["pressure"] >= held["want"] == 0.5
+
+
+def test_10_NO_OFFER_OR_OBJECT_IS_REFUSED_BY_A_WINDOW():
+    assert not re.search(r"\bOFFER_WINDOW_S\s*=",
+                         _source("brain/src/brain/mind_loop/inner_life.py"))
+    assert not re.search(r"\bOBJECT_COOLDOWN_S\s*=", _source("mind/src/mind/mood.py"))

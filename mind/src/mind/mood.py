@@ -45,6 +45,7 @@ from .common import (
     epoch,
     local_date,
     local_hour,
+    pressure,
     ramp,
     read_room,
     read_state,
@@ -228,7 +229,17 @@ MUSIC_MIN_CHARGE, MUSIC_V_GAIN, MUSIC_A_GAIN = 0.12, 0.40, 0.12
 #: Rule 52, `mood.py:142-144`: "don't re-react to the same class more than
 #: ~1x/hour"; "first observation just sets a baseline (no startup burst)".
 OBJECT_MIN_CHARGE = 0.30
-OBJECT_COOLDOWN_S = 3600.0
+#: **BRIEF 484 (10): NOT ONCE AN HOUR PER CLASS; THE LAST REACTION IS PRESSURE**
+#: (decisions 83 and 187; was `OBJECT_COOLDOWN_S` 3600 s). A class's last
+#: reaction (`object_seen_at`) leaves `OBJECT_W` halving every `OBJECT_HL_S`;
+#: a sighting reacts while its `|charge|` (its want) clears it, else the hold
+#: is named on the state row (`object_held`). WORKING VALUES: a class of
+#: charge 0.5 waits the old hour, 0.8 about 20 min, a charge of 1.0 clears it
+#: at any time. Nobody takes a mood reaction up, so it has no answered
+#: half-life.
+OBJECT_W = 1.0
+OBJECT_HL_S = 3600.0
+OBJECT_BAR = "object_pressure"
 OBJECT_AFFECTIONATE_AT = 0.6
 OBJECT_INTENSITY_K = 0.5
 OBJECT_INTENSITY_LO, OBJECT_INTENSITY_HI = 0.12, 0.5
@@ -1090,7 +1101,8 @@ def music_change(
 def object_appraisal(
     state: dict[str, Any], inputs: MoodInputs, now: float, *, vb: float, ab: float
 ) -> Episode | None:
-    """Rule 52: novelty in the room, once an hour per class, seeded on first sight."""
+    """Rule 52: novelty in the room, seeded on first sight; BRIEF 484 (10): a
+    class's last reaction is pressure on the next (was once an hour)."""
     objects = inputs.objects
     if objects is None:
         return None
@@ -1098,7 +1110,8 @@ def object_appraisal(
     state["last_objects"] = list(objects)
     seen_at = dict(state.get("object_seen_at") or {})
     for cls, at in list(seen_at.items()):
-        if now - as_float(at) > 2 * OBJECT_COOLDOWN_S:
+        if pressure(as_float(at), now=now, weight=OBJECT_W,
+                    half_life=OBJECT_HL_S) < 0.05:
             seen_at.pop(cls, None)
     state["object_seen_at"] = seen_at
     if last is None:  # first observation only seeds: no startup burst
@@ -1110,7 +1123,12 @@ def object_appraisal(
         charge = as_float(inputs.charge(cls))
         if abs(charge) < OBJECT_MIN_CHARGE:
             continue
-        if now - as_float(seen_at.get(cls), 0.0) < OBJECT_COOLDOWN_S:
+        held = (pressure(as_float(seen_at[cls]), now=now, weight=OBJECT_W,
+                         half_life=OBJECT_HL_S) if cls in seen_at else 0.0)
+        if abs(charge) <= held:
+            state["object_held"] = {"class": cls, "at": now, "held_by": OBJECT_BAR,
+                                    "pressure": round(held, 4),
+                                    "want": round(abs(charge), 4)}
             continue
         if charge > 0:
             tag = "affectionate" if charge >= OBJECT_AFFECTIONATE_AT else "happy"
