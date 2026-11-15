@@ -493,8 +493,9 @@ async def test_THE_FOUR_STATES_STAY_FOUR_WITH_MUSIC_OFF(store):
     assert b["relief"]["declined"] == reflective.UNREACHABLE and len(sent) == 1
 
     #: (c) ASKED, CHOSE make -- and (d) its doer DECLINED. BRIEF 370: make
-    #: is a goal; with one open whose step is inside its own refractory at
-    #: the landing, the doer declines (354's remember arm, superseded).
+    #: is a goal; with one open whose step is inside its retry floor at the
+    #: landing (483: the step has no refractory; an unreachable step's floor
+    #: holds it), the doer declines (354's remember arm, superseded).
     made = goals.create_enrichment(store, choice="make", title="a poem", why="",
                                    plan=PLAN, now=now)
     assert made is not None
@@ -503,7 +504,7 @@ async def test_THE_FOUR_STATES_STAY_FOUR_WITH_MUSIC_OFF(store):
     task.mind.reflective.gateway = relief_bench.gateway(transport)
     later = now + reflective.RETRY_S + 1.0
     await tick(task, store, later)
-    mind_residents.stamp(store, goals.STEP_NAME, later + 1.0)
+    mind_residents.stamp_attempt(store, goals.STEP_NAME, later + 1.0, error="test.354")
     d = await tick(task, store, later + TICK_S)
     assert d["relief"]["choice"] == "make" and d["relief"]["declined"]
     #: (e) ASKED, CHOSE converse, ACTED -- past the relief refractory

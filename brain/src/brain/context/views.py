@@ -53,6 +53,7 @@ import logging
 import os
 import pathlib
 import tempfile
+import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
 from types import MappingProxyType
@@ -502,6 +503,10 @@ class RenderedViews:
     renders: int = dataclasses.field(default=0, init=False)
     failures: int = dataclasses.field(default=0, init=False)
     _last: float = dataclasses.field(default=0.0, init=False)
+    #: BRIEF 483: a render holds this; `stop()` waits on it, so the store is
+    #: never closed under a render in flight. Reentrant: a render never writes.
+    _render_lock: Any = dataclasses.field(default_factory=threading.RLock, init=False)
+    stopped: bool = dataclasses.field(default=False, init=False)
 
     @classmethod
     def for_store(cls, store: Any, directory: str | os.PathLike[str] | None = None,
@@ -533,6 +538,8 @@ class RenderedViews:
         relies on its caller's exception handler is a hook that behaves
         differently on a timer. It handles its own.
         """
+        if self.stopped:
+            return
         now = self.clock()
         if self.debounce_s and (now - self._last) < self.debounce_s:
             return
@@ -543,8 +550,30 @@ class RenderedViews:
             self.failures += 1
             self.log.exception("views: render failed after a write to %s", table)
 
+    def stop(self, timeout_s: float = 2.0) -> bool:
+        """BRIEF 483: no render after this returns. Called before the store
+        closes (`Brain.stop`'s `stop.views`): a render in flight on another
+        thread is waited for (bounded, a render is milliseconds), and every
+        later hook or timer call renders nothing. True when no render was
+        left running. Idempotent."""
+        self.stopped = True
+        got = self._render_lock.acquire(timeout=max(0.0, float(timeout_s)))
+        if got:
+            self._render_lock.release()
+        else:
+            self.log.warning("views: a render was still running after %.1f s at stop",
+                             timeout_s)
+        return got
+
     def render_all(self, *, now: float | None = None) -> dict[str, pathlib.Path]:
-        """Write every file. Returns the paths, for the log and the tests."""
+        """Write every file. Returns the paths, for the log and the tests.
+        BRIEF 483: nothing once `stop()` has been called."""
+        with self._render_lock:
+            if self.stopped:
+                return {}
+            return self._render_all(now=now)
+
+    def _render_all(self, *, now: float | None = None) -> dict[str, pathlib.Path]:
         stamp = self.clock() if now is None else now
         _atomic_write(self.room_path,
                       render_room_view(self._state("room_now"),

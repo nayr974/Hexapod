@@ -2136,9 +2136,12 @@ COMPLETION_RELIEF = 0.6
 STEP_NAME = "goal_step"
 STEP_TIER = "b"
 STEP_PRIORITY = 1
-#: One step per ten minutes at most, relief's own refractory: a goal takes
-#: several passes, across minutes or hours.
-STEP_REFRACTORY_S = 600.0
+#: BRIEF 483: NO REFRACTORY. The 600 s floor between any two steps is gone
+#: (decision 187, "no hard limits just pressure gates"): two goals may each be
+#: stepped inside a minute. What keeps one goal from being stepped again at the
+#: very next mull is the mull's own record (`inner_life.last_step_goal`: the
+#: newest mull that ran, if it stepped this goal, moves the mull to its next
+#: want) and the gate's pressure (the spent want's `HELD_RECOVER_S` recovery).
 STEP_TIMEOUT_S = 45.0
 STEP_MAX_TOKENS = 700
 DRAFT_CHARS = 1200
@@ -2631,7 +2634,7 @@ def apply_step(store: StoreLike, now: float, reply: Mapping[str, Any] | None,
 #: raises. An active goal with a doable next step now gets ONE step per
 #: robot-day (04:00 to 04:00 local, `reach_out.robot_day`): a Tier B call in
 #: the step faculty's own shape (`StepPass`, the reflective lane, 370's
-#: refractory), its result appended to the goal's `log` in 441's entry shape
+#: harness), its result appended to the goal's `log` in 441's entry shape
 #: `{at, note: "took a step: <what was done>", turn}`, where the nightly pass
 #: reads it beside its own notes. A goal whose `heard` list holds his answer
 #: takes the answer as the step's input, and `turn` names that turn.
@@ -2655,19 +2658,19 @@ DAILY_STEP_SYSTEM = (
 
 
 #: **BRIEF 480 (2): A GOAL WITH NO STEP GETS ONE FROM THIS FACULTY.** The same
-#: idle tick, harness, name, refractory and budget as the day's step: the goal
+#: idle tick, harness, name and budget as the day's step: the goal
 #: with no step (`needs_step`, the focus first) is asked for its first step,
 #: one thing the robot can do itself and the occasion that makes it timely
 #: (`NEXT_STEP_RULE`), through the inverted rule. Writing the step is not
 #: taking one (no `log` entry, no `step_day`); the next due tick may take it.
 #: ONE ASK A ROBOT-DAY per goal (`STEP_ASKED_DAY_FIELD`), so an answer that
-#: names nothing is not asked for again every refractory.
+#: names nothing is not asked for again at every mull.
 STEP_ASKED_DAY_FIELD = "step_asked_day"
 #: BRIEF 482 (5): the robot-day a step that needed hands was asked to be
 #: rewritten. A stored step the check refuses is rewritten at the next mull
 #: even on a day the goal was already asked (it was asked under the old
 #: prompt); once a day, so an answer that needs hands again is not re-asked
-#: every refractory -- it is cleared and the goal waits for tomorrow's ask.
+#: at every mull -- it is cleared and the goal waits for tomorrow's ask.
 STEP_REWRITE_DAY_FIELD = "step_rewrite_day"
 EVENT_STEP_WRITTEN = "goals.step_written"
 WRITE_STEP_SYSTEM = (
@@ -3142,7 +3145,6 @@ __all__ = [
     "PLAN_MIN",
     "STALE_ENV",
     "STEP_NAME",
-    "STEP_REFRACTORY_S",
     "STEP_RELIEF_TOTAL",
     "STEP_TIMEOUT_S",
     "StepPass",

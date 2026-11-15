@@ -132,8 +132,11 @@ ON_DEMAND: tuple[str, ...] = (RELIEF_JOB,)
 #: neither seeded nor re-armed -- the picker asks it.
 RELIEF_PHASE: tuple[float, float] = (relief_engine.REFRACTORY_S, relief_engine.OFFSET_S)
 #: BRIEF 370: the goal step is asked, never armed -- by a relief answer that
-#: goes back to the open goal, or by the mull's idle tick -- one per refractory.
-GOAL_STEP_PHASE: tuple[float, float] = (goals_engine.STEP_REFRACTORY_S, 0.0)
+#: goes back to the open goal, or by the mull's idle tick. BRIEF 483: with NO
+#: refractory (the 600 s one is gone): `_pass_once` reads a zero refractory as
+#: always due, and `goal_step_due` keeps only the knob and the retry floor
+#: after an unreachable tier.
+GOAL_STEP_PHASE: tuple[float, float] = (0.0, 0.0)
 
 #: `jobs.yaml:169-173`: `predict` runs `*/5`, all day, misfire skip.
 PREDICT_S = 300
@@ -871,10 +874,20 @@ class ReflectiveJobs:
 
     def goal_step_due(self, now: float) -> tuple[bool, str, float]:
         """BRIEF 370: may one step of the open goal be taken now? Relief's
-        knob, the step's own refractory, and the retry floor after an
-        unreachable tier -- `asked_due`'s three words."""
-        return self.asked_due(goals_engine.STEP_NAME, GOAL_STEP_PHASE, now,
-                              enabled=self.config.relief)
+        knob and the retry floor after an unreachable tier.
+
+        BRIEF 483: NO REFRACTORY. Not `asked_due`, whose retry floor is
+        `min(refractory, RETRY_S)` and would vanish with it: an unreachable
+        tier still waits `RETRY_S`, a step that ran does not wait at all."""
+        if not self.config.relief:
+            return False, KNOB_OFF, 0.0
+        state = mind_residents.load_reflective(self.store)
+        attempt = mind_residents.last_attempt(state, goals_engine.STEP_NAME)
+        if attempt is not None:
+            left = attempt + RETRY_S - now
+            if left > 0:
+                return False, UNREACHABLE, left
+        return True, "", 0.0
 
     async def run_goal_step(self, goal_id: str, *, by: str = "",
                             read: Callable[..., Any] | None = None) -> dict[str, Any]:
@@ -901,7 +914,8 @@ class ReflectiveJobs:
     async def run_goal_daily_step(self, goal_id: str, *, by: str = "") -> dict[str, Any]:
         """BRIEF 451 (4): the day's ONE step on a goal of the nightly pass,
         through the same harness and under the same name, refractory and
-        budget as 370's step (`goal_step_due` is its gate too). Only an answer
+        budget as 370's step (`goal_step_due` is its gate too; 483: no
+        refractory). Only an answer
         that RAN reaches `goals.apply_daily_step`, which refuses a second
         step in one robot-day."""
         return await self.run_asked(
@@ -916,10 +930,10 @@ class ReflectiveJobs:
                             read: Callable[..., Any] | None) -> dict[str, Any]:
         """BRIEF 372: one READING step, counted under the step's own name.
 
-        The same three words `goal_step_due` says (the knob, the step's
-        refractory, the retry floor), then the speech hold, then ONE reading
-        pass under that pass's own `research_budget` and timeout -- no new
-        destination and no new tool. Something read: the step is recorded
+        The words `goal_step_due` says (the knob, the retry floor), then
+        the speech hold, then ONE reading pass under that pass's own
+        `research_budget` and timeout -- no new destination and no new tool.
+        Something read: the step is recorded
         (`goals.record_reading`) and the refractory stamped, `RAN`. Nothing
         read (a refused engine, nothing sourced, a budget spent): the goal
         does not advance, nothing is counted on it, and the ATTEMPT is

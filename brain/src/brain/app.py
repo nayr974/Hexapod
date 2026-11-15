@@ -8184,6 +8184,14 @@ class Brain:
         if self.store_server is not None:
             with contextlib.suppress(Exception):
                 await self.store_server.stop()
+        self._shutdown_step = "stop.views"
+        if self.views is not None:
+            #: BRIEF 483: the views stop BEFORE the store. A write's hook can
+            #: be rendering on another thread; closing the db under it was
+            #: "views: STORY.md could not be rendered" (gx10-1, 2026-11-15
+            #: 00:51:09Z). `stop` waits for that render and makes the rest inert.
+            with contextlib.suppress(Exception):
+                self.views.stop()
         self._shutdown_step = "stop.store"
         if self.store is not None:
             self.store.close()

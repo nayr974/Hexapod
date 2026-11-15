@@ -499,7 +499,7 @@ def test_THE_IDLE_TICK_TAKES_THE_DAYS_ONE_STEP_through_the_reflective_harness(st
     first = asyncio.run(faculty.mull("act", now=clock["t"]))
     assert first.get("goal_step", {}).get("advanced") is True, first
     assert len(sent) == 1 and STEP in json_text(sent[0])
-    clock["t"] += goals.STEP_REFRACTORY_S + 120.0
+    clock["t"] += 720.0   # past the 600 s refractory 483 removed: the day holds it
     second = asyncio.run(faculty.mull("act", now=clock["t"]))
     assert not second.get("goal_step"), second
     assert len(sent) == 1

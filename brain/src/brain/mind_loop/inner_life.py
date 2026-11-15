@@ -1562,6 +1562,32 @@ def recent_mull_lefts(store: Any, now: float) -> list[str]:
     return out
 
 
+def last_step_goal(store: Any) -> str:
+    """BRIEF 483: the goal the newest mull that RAN stepped, or "".
+
+    With the step faculty's 600 s refractory gone, this is what keeps a goal
+    from being stepped again by the very next mull: the mull's own record, not
+    a timer. A mull that ran about anything else (a topic, a quiet pass, a
+    step on another goal) frees it. Mulls that did not run are passed over.
+    Never raises."""
+    try:
+        got = store.query("ledger", where={"source": LEDGER_SOURCE}, order="id desc",
+                          limit=MULL_RECENT_SCAN)
+    except Exception:  # noqa: BLE001 - an unread past holds nothing back
+        log.warning("inner_life: the last mull could not be read", exc_info=True)
+        return ""
+    for row in got or ():
+        body = row.get("json") if isinstance(row, Mapping) else None
+        if not isinstance(body, Mapping) or body.get("event") != MULL_EVENT:
+            continue
+        if not body.get("ran"):
+            continue
+        if body.get("left") == MULL_LEFT_STEP:
+            return str(body.get("goal") or "")
+        return ""
+    return ""
+
+
 def recent_mulls_block(recent: Any) -> str:
     """The frame's block of what recent mulls left; "" when none. Pure."""
     lines = [f"- {str(r)[:300]}" for r in (recent or ()) if str(r or "").strip()]
@@ -3664,6 +3690,8 @@ class InnerLife:
             #: BRIEF 482 (2): what the recent mulls left, read ONCE: the frame
             #: shows it and the pass drops a line that says it again.
             self._mull_recent = recent_mull_lefts(self.store, at)
+            #: BRIEF 483: the goal the last mull that ran stepped; not this one.
+            self._mull_last_step = last_step_goal(self.store)
         self._mulling = True
         try:
             wants = [str(w) for w in (wants or ())]
@@ -3676,6 +3704,7 @@ class InnerLife:
         finally:
             if outer:
                 self._mulling = False
+                self._mull_last_step = ""
         if outer:
             recent, self._mull_recent = getattr(self, "_mull_recent", []), []
             step = got.get("goal_step")
@@ -3709,6 +3738,9 @@ class InnerLife:
                 break
         jobs = getattr(self.mind, "reflective", None)
         if not ident or jobs is None or not hasattr(jobs, "run_goal_daily_step"):
+            return None, ""
+        if ident == getattr(self, "_mull_last_step", ""):
+            #: BRIEF 483: stepped by the last mull that ran; the next want.
             return None, ""
         try:
             due, _why, _left = jobs.goal_step_due(now)
@@ -3795,8 +3827,9 @@ class InnerLife:
             #: step of the open enrichment goal (Tier B, the step faculty) or
             #: 369's topic pass. THE PRECEDENCE, pinned: when both are there
             #: they ALTERNATE (`goals.IDLE_MEMBER` says which went last), so
-            #: neither starves the other; a goal step that is not due (its
-            #: refractory, the retry floor) gives the tick to the topic; and
+            #: neither starves the other; a goal step that is not due (483: the
+            #: retry floor, or the last mull that ran stepped it) gives the
+            #: tick to the topic; and
             #: with no topic under the bar the goal takes every due tick.
             stepped = await self._idle_goal_step(at, work)
             if stepped is not None:
@@ -3866,6 +3899,11 @@ class InnerLife:
                 goals_engine.note_idle(self.store, goals_engine.IDLE_TOPIC, now=now)
                 return None
             due, _why, _left = jobs.goal_step_due(now)
+            if str(goal.get("id") or "") == getattr(self, "_mull_last_step", ""):
+                #: BRIEF 483: the last mull that ran stepped this goal, and
+                #: there is no refractory to stop a second step; the mull's
+                #: record does, and the tick goes to the topic or quiet pass.
+                due = False
             if not due:
                 if work:
                     goals_engine.note_idle(self.store, goals_engine.IDLE_TOPIC, now=now)
@@ -3891,7 +3929,8 @@ class InnerLife:
         if not hasattr(jobs, "run_goal_daily_step"):
             return None
         goal = goals_engine.daily_step_goal(state, now)
-        if goal is None:
+        if goal is None or str(goal.get("id") or "") == getattr(
+                self, "_mull_last_step", ""):
             return None
         due, _why, _left = jobs.goal_step_due(now)
         if not due:
