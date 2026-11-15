@@ -206,7 +206,7 @@ def stamps_add(stamps: Any, at: float, *, now: float, weight: float, half_life: 
     kept = [dict(s) for s in (stamps if isinstance(stamps, list) else ())
             if isinstance(s, Mapping) and stamps_pressure(
                 [s], now=now, weight=weight, half_life=half_life) >= floor]
-    return [*kept, {"at": round(float(at), 3), **extra}]
+    return [*kept, {"at": float(at), **extra}]
 
 
 # ------------------------------------------------------------------ strings
