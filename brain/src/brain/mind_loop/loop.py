@@ -692,6 +692,13 @@ class MindLoop:
         #: wake unspoken. A callable for `addressing_arrival`'s reason. None
         #: is the pre-357 robot: every arrival into any room is greeted.
         addressing_in_conversation: Any = None,
+        #: **BRIEF 489: `(wake) -> dict | None`, HE LEFT, RELEASE THE MUTE.**
+        #: Called once for each consumed `person.leave` row that names him
+        #: (`presence.his_leave`), at the point the cursor moves past it, so a
+        #: row is acted on once and a mute set after it waits for the next.
+        #: `app.py` passes `Brain._leave_unmute`, over the console's own
+        #: `MuteSwitch`. None: the pre-489 robot, a leave releases nothing.
+        leave_unmute: Any = None,
         #: **318's FOUR SEAMS, declared for `knob_jobs`' own reason**: a
         #: `getattr(self, "gaze_set", None)` would read None for ever if one
         #: were renamed, which is the reader-with-no-writer fault wearing a
@@ -756,6 +763,7 @@ class MindLoop:
         self.arrival_wake = arrival_wake
         self.addressing_arrival = addressing_arrival
         self.addressing_in_conversation = addressing_in_conversation
+        self.leave_unmute = leave_unmute
         self.gaze_set = gaze_set
         self.gaze_read = gaze_read
         self.conversation_open = conversation_open
@@ -1451,6 +1459,22 @@ class MindLoop:
 
     # ------------------------------------------------------ presence wakes
 
+    def _leave_unmute(self, wake: Any) -> Any:
+        """BRIEF 489: hand his consumed `person.leave` to the mute's release.
+
+        Never raises: a release that failed is logged and the cursor still
+        moves, because re-reading the same leave later would release a mute
+        set after he had already gone.
+        """
+        if self.leave_unmute is None or not presence.his_leave(self.store, wake):
+            return None
+        try:
+            return self.leave_unmute(wake)
+        except Exception:  # noqa: BLE001 - a release never costs the consumer
+            log.warning("presence: the mute release on leave row %s raised",
+                        wake.row_id, exc_info=True)
+            return None
+
     async def tick_presence(self) -> dict[str, Any]:
         """Task 31 Part B.6: perception's wakes, off the ledger, as turns.
 
@@ -1629,6 +1653,9 @@ class MindLoop:
                 #: sighting, stamped on `mind.people` as it is consumed.
                 if await asyncio.to_thread(presence.note_sighting, self.store, wake):
                     self.counters.presence_sightings += 1
+                #: BRIEF 489: his leave, as the cursor passes it, releases a
+                #: console mute that is on. Perception's hold is the dwell.
+                await asyncio.to_thread(self._leave_unmute, wake)
                 last, consumed = wake.row_id, consumed + 1
                 continue
             age = now - wake.at

@@ -993,6 +993,38 @@ def record(
 SIGHTING_EVENTS = (PERSON_ENTER, PERSON_LEAVE)
 
 
+def sighted_name(store: Any, payload: Mapping[str, Any]) -> str | None:
+    """The person a room event names: its `identity`, else its roster key
+    resolved through `mind.people.record_key_for` (the `entities` table, never
+    the key's suffix). None for an unnamed key. Raises what the store raises."""
+    from mind import people as mind_people
+
+    name = payload.get("identity")
+    if not name:
+        name = mind_people.record_key_for(store, payload.get("key"))
+    return str(name) if name else None
+
+
+def his_leave(store: Any, wake: Wake) -> bool:
+    """BRIEF 489: is this consumed row a `person.leave` that names HIM?
+
+    Him is `mind.people.PRIMARY`, matched case-blind (perception writes the
+    gallery label, `Ryan`). A stranger's leave, an unnamed `anon:` leave and
+    every other event are not his. Never raises: unknown is not a departure.
+    """
+    if wake.event != PERSON_LEAVE:
+        return False
+    try:
+        from mind import people as mind_people
+
+        name = sighted_name(store, wake.payload or {})
+    except Exception:  # noqa: BLE001 - unknown is not a departure
+        log.warning("presence: the leaver on row %s could not be named",
+                    wake.row_id, exc_info=True)
+        return False
+    return bool(name) and str(name).strip().lower() == mind_people.PRIMARY
+
+
 def note_sighting(store: Any, wake: Wake) -> str | None:
     """Stamp `mind.people.<name>.last_seen` from a consumed room event. Never raises.
 
@@ -1009,9 +1041,7 @@ def note_sighting(store: Any, wake: Wake) -> str | None:
     try:
         from mind import people as mind_people
 
-        name = payload.get("identity")
-        if not name:
-            name = mind_people.record_key_for(store, payload.get("key"))
+        name = sighted_name(store, payload)
         if not name:
             return None
         at = epoch(payload.get("at")) or float(wake.at or 0.0)
@@ -1266,6 +1296,7 @@ __all__ = [
     "clear_pending",
     "cursor",
     "dwell_pid",
+    "his_leave",
     "last_id",
     "listener_of",
     "STAGE_CONFIRM",
@@ -1279,6 +1310,7 @@ __all__ = [
     "read_undelivered",
     "record",
     "save_cursor",
+    "sighted_name",
     "turn_for",
     "vocabulary",
 ]

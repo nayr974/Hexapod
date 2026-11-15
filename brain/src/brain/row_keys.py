@@ -178,6 +178,7 @@ __all__ = [
     "BODY_POSE_WRITES",
     "BODY_TOUCH_EVENT",
     "BODY_GESTURE_EVENT",
+    "BODY_MUTE_RELEASED_EVENT",
     "BODY_EMOTION_EVENT",
     "BODY_REST_EVENT",
     "CAMERA_HEAL_DECIDED_EVENT",
@@ -3336,6 +3337,12 @@ BODY_DOA_EVENT = "body.doa"
 #: gesture work" must not have to re-run the detector over the edges to find
 #: out, and a tap the warm-up suppressed leaves no other trace at all.
 BODY_GESTURE_EVENT = "body.gesture"
+#: BRIEF 489. One row per console mute RELEASED BECAUSE HE LEFT: written by
+#: `body/mute.py:MuteSwitch.release_on_leave`, through the same `set` the
+#: console's own unmute takes, and naming the `person.leave` row that caused
+#: it (`cause`: `event`, `row_id`, `at`, `key`, `identity`). A leave with the
+#: mute off writes nothing, so a count of these is a count of releases.
+BODY_MUTE_RELEASED_EVENT = "body.mute_released"
 #: TASK 40 PART F. One row per RUN that carried an `[EMOTION:x]` tag: how many
 #: frames went out, which tags, how many the prompt's near-miss table had to
 #: map, and how many were dropped for being outside the eleven. It carries
@@ -3656,7 +3663,8 @@ GAZE_HOLD_WRITES: frozenset[str] = frozenset({
 
 BODY_EVENTS: frozenset[str] = frozenset({
     BODY_POSE_EVENT, BODY_TOUCH_EVENT, BODY_IMU_EVENT, BODY_GESTURE_EVENT,
-    BODY_EMOTION_EVENT, BODY_REST_EVENT, BODY_SFX_EVENT, BODY_SPEAKER_EVENT,
+    BODY_MUTE_RELEASED_EVENT, BODY_EMOTION_EVENT, BODY_REST_EVENT, BODY_SFX_EVENT,
+    BODY_SPEAKER_EVENT,
     BODY_SFX_SUPPRESSED_EVENT, BODY_DOA_EVENT,
     CAMERA_HEAL_DECIDED_EVENT, CAMERA_HEAL_OUTCOME_EVENT,
     DAEMON_STOPPED_APP_EVENT,

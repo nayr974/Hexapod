@@ -2366,6 +2366,19 @@ class Brain:
                         exc_info=True)
             return None
 
+    def _leave_unmute(self, wake: Any) -> dict[str, Any] | None:
+        """BRIEF 489 (decision 188): his `person.leave` releases the console mute.
+
+        Late-bound over `self.mute`, the ONE `MuteSwitch` the double tap holds
+        and the switch the console's button reaches the same state through;
+        `release_on_leave` is a `set(False)`, so the console, the body and the
+        knob mirror see one state. None before `start()` builds the switch.
+        """
+        mute = self.mute
+        if mute is None:
+            return None
+        return mute.release_on_leave(wake.payload or {}, row_id=wake.row_id, ts=wake.at)
+
     def _gaze_room_hold(self, who: str, since: float, at: float) -> str | None:
         """BRIEF 386: does the room still hold `who` while his face is lost?
 
@@ -4822,6 +4835,8 @@ class Brain:
                 addressing_arrival=self._addressing_arrival,
                 #: 357: an arrival into a conversation is not greeted.
                 addressing_in_conversation=self._addressing_in_conversation,
+                #: 489: his `person.leave` releases the console mute.
+                leave_unmute=self._leave_unmute,
                 #: **318's SEAMS (personality.md 4.4).** Each is a bound
                 #: method or a lambda over an object this brain already holds,
                 #: and each is LATE-BOUND for `_arrival_rest_wake`'s reason:

@@ -50,9 +50,22 @@ __all__ = [
     "MUTE_STATE_KEY",
     "MUTE_STATE_TABLE",
     "MUTE_SOURCES",
+    "SOURCE_LEAVE",
     "MuteSwitch",
     "muted_from_row",
 ]
+
+def _epoch(value: Any) -> float | None:
+    """A store `updated_at` (UTC ISO 8601, `Z`) as epoch seconds, or None."""
+    if not isinstance(value, str) or not value:
+        return None
+    import datetime as _dt
+
+    try:
+        return _dt.datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return None
+
 
 def muted_from_row(row: Any) -> bool | None:
     """**THE ONE SPELLING** of "what does this `state` row say about the mute".
@@ -96,7 +109,10 @@ MUTE_KNOB = "robot.mute"
 #: the day back needs both.
 SOURCE_CONSOLE = "console"
 SOURCE_GESTURE = "gesture"
-MUTE_SOURCES: tuple[str, ...] = (SOURCE_CONSOLE, SOURCE_GESTURE)
+#: BRIEF 489 (decision 188): the third asker, and the only one that only ever
+#: UNMUTES -- his leaving, as perception's `person.leave` says it.
+SOURCE_LEAVE = "leave"
+MUTE_SOURCES: tuple[str, ...] = (SOURCE_CONSOLE, SOURCE_GESTURE, SOURCE_LEAVE)
 
 
 class MuteSwitch:
@@ -200,6 +216,7 @@ class MuteSwitch:
         *,
         source: str,
         session: str | None = None,
+        cause: Mapping[str, Any] | None = None,
     ) -> dict[str, Any]:
         """**The one write.** Row, knob mirror, frame, ledger -- in that order.
 
@@ -207,6 +224,9 @@ class MuteSwitch:
         out, so a body that reconnects a millisecond later converges to the new
         value rather than the old one. The knob mirror sits between them and is
         suppressed, because it is the console's view and not the state.
+
+        `cause` (brief 489) rides on the ledger line and the result when an
+        asker has one to name -- the `person.leave` row behind a release.
         """
         from . import frames  # local: `console/api.py` does the same, and the
         # body package must not be imported at brain import time.
@@ -226,13 +246,81 @@ class MuteSwitch:
         frame = frames.mute(muted)
         clients = self.broadcast(frame, session)
         action = "mute" if muted else "unmute"
+        line: dict[str, Any] = {"action": action, "muted": muted,
+                                "clients": clients, "source": source}
+        if cause is not None:
+            line["cause"] = dict(cause)
         if self.ledger is not None:
-            self.ledger(action, {"action": action, "muted": muted,
-                                 "clients": clients, "source": source})
+            self.ledger(action, dict(line))
         log.info("mute: %s by %s (%d client%s took the frame)",
                  action, source, clients, "" if clients == 1 else "s")
-        return {"action": action, "muted": muted, "frame": frame,
-                "clients": clients, "source": source}
+        return {**line, "frame": frame}
+
+    def release_on_leave(
+        self,
+        leave: Mapping[str, Any],
+        *,
+        row_id: int,
+        ts: float | None,
+        session: str | None = None,
+    ) -> dict[str, Any] | None:
+        """**BRIEF 489: HE LEFT, SO THE CONSOLE MUTE COMES OFF.** Decision 188.
+
+        `leave` is perception's `person.leave` row (`perception/room.py:
+        _ledger_event`) as the brain's presence consumer read it, `row_id` its
+        ledger id and `ts` its store-stamped instant. The caller has already
+        decided the row names him; this decides only about the mute.
+
+          * The mute OFF: nothing is written -- no row, no frame, no line.
+          * The mute ON, set BEFORE the leave was written: released by `set`,
+            the very call the console's own unmute makes (`console/api.py:
+            _robot_action`), so `state.mute`, the knob mirror, the body frame
+            and the console's badge all move together. Exactly ONE ledger row,
+            `body.mute_released`, naming the leave (`cause`).
+          * The mute ON but set AFTER the leave's row (`state.mute.updated_at`
+            later than `ts`): he was already gone when it was set, so it waits
+            for the NEXT leave. A store with no `updated_at` (a double) skips
+            the comparison.
+
+        The dwell is perception's, not ours: `person.leave` is only written
+        once `perception/people.py:_maybe_leave` has held the departure for
+        `PERSON_LEAVE_HOLD_S`, and a re-sighting inside it cancels the hold, so
+        a retracted leave is a row that never exists. Nothing here re-mutes on
+        his return, and this is the CONSOLE's mute only: the robot's own hold
+        on its microphone while it speaks is not this state and is not touched.
+
+        Returns `set`'s result, or None when nothing was released. Raises
+        nothing a caller must handle beyond the store's own errors.
+        """
+        try:
+            row = self.store.get(MUTE_STATE_TABLE, MUTE_STATE_KEY)
+        except Exception:  # noqa: BLE001 - unknown is not muted: release nothing
+            log.warning("mute: state.mute could not be read; the leave releases nothing",
+                        exc_info=True)
+            return None
+        if not muted_from_row(row):
+            return None
+        set_at = _epoch(row.get("updated_at")) if isinstance(row, Mapping) else None
+        if set_at is not None and ts is not None and set_at > float(ts):
+            log.info("mute: set after the leave on ledger row %s; held for the next leave",
+                     row_id)
+            return None
+        from ..row_keys import BODY_MUTE_RELEASED_EVENT, EVENT
+        from .telemetry import LEDGER_SOURCE
+
+        def ledger(_action: str, line: dict[str, Any]) -> None:
+            self.store.append(
+                "ledger",
+                {"source": LEDGER_SOURCE, "json": {EVENT: BODY_MUTE_RELEASED_EVENT, **line}},
+                writer=self.writer,
+            )
+
+        cause = {"event": leave.get("event"), "row_id": int(row_id),
+                 "at": leave.get("at"), "key": leave.get("key"),
+                 "identity": leave.get("identity")}
+        return MuteSwitch(self.store, broadcast=self.broadcast, writer=self.writer,
+                          ledger=ledger).set(False, source=SOURCE_LEAVE,
+                                             session=session, cause=cause)
 
     def toggle(self, *, source: str, session: str | None = None) -> dict[str, Any]:
         """Read, invert, write. What the double tap does.
