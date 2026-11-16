@@ -148,6 +148,8 @@ PRELUDE_TEXT_KEY = "_prelude.text"
 #: beside the rows by `LiveBlockSource.self_block` when the assembler names
 #: it. Absent (a caller that did not say) renders the goal line as before.
 TURN_TEXT_KEY = "_turn.text"
+#: BRIEF 508: the frame `mind.goals.goal_line` writes before the title.
+GOAL_LINE_FRAME = "Working toward:"
 #: TASK 170 STEP 2: the summarise job's row, read through
 #: `integrations.briefing.summary_state` so the sentence, the tool and the
 #: family's registration cannot disagree about "is there a briefing".
@@ -639,15 +641,20 @@ def _goal(ctx: Ctx) -> str:
     #: line (and, until 500, in the sealed `## On my mind`), replies to a
     #: curiosity about his forehead and to a musing about boredom both turned
     #: to his sleeves. A turn whose words share none with the goal's title and
-    #: subject (`mind.subject.turn_on`) is rendered without it; an inner-life
+    #: subject (`mind.subject.turn_on`; BRIEF 508: the one matcher's turn
+    #: mode, with the lexicon of the two rows this block already holds) is
+    #: rendered without it; an inner-life
     #: pass (the robot's own work on its goals) and a caller that named no
     #: turn keep it.
     turn = ctx.raw(TURN_TEXT_KEY)
     if isinstance(turn, str) and not ctx.inner and row is not None:
         focus = _goals.focus_goal(row) or {}
+        #: BRIEF 508: without a focus goal the line's own frame ("Working
+        #: toward:") is no part of its subject.
         names = ([str(focus.get("title") or ""), str(focus.get("subject") or "")]
-                 if focus else [line])
-        if not _subject.turn_on(turn, *names):
+                 if focus else [line.removeprefix(GOAL_LINE_FRAME)])
+        lex = _subject.lexicon_from(row, ctx.row(INTERESTS_KEY))
+        if not _subject.turn_on(turn, *names, lexicon=lex):
             return ""
     #: BRIEF 465 (1): the hint invites a word to him; a pass speaks to nobody.
     hint = (False if ctx.inner else

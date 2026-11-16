@@ -224,7 +224,9 @@ def test_A_GOAL_CITING_HIS_TURN_is_minted_past_a_flood_of_overheard_rows_and_ret
     goals.save(store, state, now=old_at)
     assert all(g is not None and not g.get(goals.CITES_FIELD) for g in old)
 
-    second = "Bring him a short history of the Star Trek card sets"
+    #: BRIEF 508: not "of the Star Trek card sets" -- the one matcher puts
+    #: that on TITLE's subject (card, star, trek), a `duplicate`.
+    second = "Bring him a short history of the Klingon language"
     reply = _new(f"t{turn['id']}")
     reply["new"].append({**_new(f"t{turn['id']}", title=second)["new"][0]})
     gateway = Gateway(reply)

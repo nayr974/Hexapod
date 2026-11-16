@@ -11,8 +11,9 @@ what another door had just said, so each one said it again.
 THE MEASURE is the words a line says (`words`): content words of four letters
 or more, a light stem (`sleeve`, `sleeves`, `sleeving` are one word), the
 bracket tags (`[EMOTION:..]`) and his name out. Two texts are on one subject
-when they share `MIN_SHARED` of them (`on_subject`); two questions for him
-are one when they share `QUESTION_MIN_SHARED` (`same_question`).
+when THE ONE MATCHER joins them (BRIEF 504: `match`); a turn of his is on a
+subject by its one turn mode (BRIEF 508: `turn_on`); two questions for him
+are one by it too (`same_question`).
 
 THE RECORD is the conversation itself: every robot line in the live session
 (`turns`, role `assistant`) and his turns there (`HIS_SOURCES`), read by
@@ -61,15 +62,6 @@ LOOKBACK_S = SUBJECT_HL_S * math.log2(W_SUBJECT / SUBJECT_PRUNE)
 #: How many of the newest live-session turns one read takes (overheard rows
 #: excluded by the query).
 SCAN = 400
-#: A line and an offer are on one subject when they share this many content
-#: words. ONE: step 0's sleeve lines share one word with the sleeve offers
-#: ("How's the sleeve marathon going?"), and a stray match costs a pressure,
-#: never a refusal. Replayed on step 0's turns, no offer on his other
-#: subjects (Roon, VG, the houseplant) met a sleeve line.
-MIN_SHARED = 1
-#: Two QUESTIONS are one question when they share this many (brief 500 (2),
-#: `goals.ask_mates`): 497's `ASK_MIN_SHARED`.
-QUESTION_MIN_SHARED = 2
 #: The term's name on the gate's decision (`held_by`, `subject_by`).
 SUBJECT_BAR = "subject"
 
@@ -166,13 +158,6 @@ def assents(text: object) -> bool:
     return not words(_ROBOT_NAME_RE.sub(" ", raw))
 
 
-def on_subject(a: Iterable[str], b: Iterable[str], *, least: int | None = None) -> bool:
-    """Two word sets on one subject: `least` (default `MIN_SHARED`) shared
-    words, and at least one. Pure."""
-    need = max(1, MIN_SHARED if least is None else int(least))
-    return len(shared(a, b)) >= need
-
-
 def same_question(a: object, b: object, lexicon: Lexicon | None = None) -> Match:
     """BRIEF 500 (2) -> 504: two questions for him on one subject: `match`
     over what each asks, its timing clause (", when the conversation turns to
@@ -180,15 +165,6 @@ def same_question(a: object, b: object, lexicon: Lexicon | None = None) -> Match
     not one. The match (falsy: two questions). Pure."""
     return match(_TIMING_RE.sub("", str(a or "")), _TIMING_RE.sub("", str(b or "")),
                  lexicon)
-
-
-def turn_on(turn: object, *subjects: object) -> bool:
-    """BRIEF 500 (3): is a turn on the subject named by `subjects` (a goal's
-    title and its `subject`)? One shared content word (`MIN_SHARED`). Pure."""
-    mine = words(turn)
-    if not mine or not subjects:
-        return False
-    return on_subject(mine, frozenset().union(*(words(s) for s in subjects)))
 
 
 # ------------------------------------------ BRIEF 504: ONE SUBJECT MATCHER
@@ -221,6 +197,9 @@ VIA_SAME = "same"
 VIA_SHARED = "shared"
 VIA_DISTINCT = "distinctive"
 VIA_ALIAS = "alias"
+#: BRIEF 508: the turn mode's one extra rule -- every word of the shorter
+#: text is in the longer (`turn_on_words`).
+VIA_WITHIN = "within"
 #: The state rows the store's lexicon is read from.
 GOALS_STATE = "mind.goals"
 INTERESTS_STATE = "mind.interests"
@@ -401,6 +380,46 @@ def match(a: object, b: object, lexicon: Lexicon | None = None) -> Match:
     return match_words(words(a), words(b), lexicon)
 
 
+# ------------------------------------- BRIEF 508: A TURN AGAINST A SUBJECT
+
+#: **BRIEF 508: THE MATCHER'S ONE TURN MODE.** A turn of his (a long text)
+#: against a subject (a short one: a goal's title and `subject`, a held item,
+#: a line's words), or the other way round: `match_words`, or EVERY word of
+#: the shorter is in the longer (`VIA_WITHIN`: "I was playing music through
+#: Roon" is on "Roon", and "which plants are these?" on "Learn the names of
+#: the plants", in a store where neither word is distinctive). 500's
+#: pressure read his turns half this way (its `_his_on`: the subject inside
+#: the turn); now it, 500 (3)'s goal line and 502's held tail (`turn_on`)
+#: and 506's `own_line.carried` share it. Was, for `turn_on`: one shared
+#: content word.
+
+
+def turn_on_words(said: Iterable[str], about: Iterable[str],
+                  lexicon: Lexicon | None = None) -> Match:
+    """BRIEF 508: is a turn (its `words`) on a subject (its `words`)? The
+    words matched, or an empty `Match`. Pure."""
+    mine, subject = frozenset(said), frozenset(about)
+    if not mine or not subject:
+        return Match()
+    found = match_words(mine, subject, lexicon)
+    if found:
+        return found
+    small, large = (subject, mine) if len(subject) <= len(mine) else (mine, subject)
+    if small <= large:
+        return Match(tuple(sorted(small)), VIA_WITHIN)
+    return Match()
+
+
+def turn_on(turn: object, *subjects: object, lexicon: Lexicon | None = None) -> Match:
+    """BRIEF 500 (3) -> 508: is a turn on the subject named by `subjects` (a
+    goal's title and its `subject`, a held item)? `turn_on_words` over their
+    `words` with the store's `lexicon`. Pure."""
+    if not subjects:
+        return Match()
+    return turn_on_words(words(turn), frozenset().union(*(words(s) for s in subjects)),
+                         lexicon)
+
+
 # ---------------------------------------------------------------- the lines
 
 
@@ -482,10 +501,10 @@ def pressure_on(lines: Sequence[Mapping[str, Any]], offer: Iterable[str], *,
         if not found:
             continue
         subject = frozenset(found.words)
-        if _his_on(line.get("his_before") or (), subject, lexicon):
+        if turn_on_words(line.get("his_before") or (), subject, lexicon):
             continue
         later = (line.get("later") or [])[int(line.get("later_from") or 0):]
-        if any(_his_on(said, subject, lexicon) for at, said in later if at <= now):
+        if any(turn_on_words(said, subject, lexicon) for at, said in later if at <= now):
             continue
         answered = line.get("answered_at")
         part = common_pressure(float(line["at"]), now=now, weight=W_SUBJECT,
@@ -498,14 +517,6 @@ def pressure_on(lines: Sequence[Mapping[str, Any]], offer: Iterable[str], *,
         total += part
         named |= subject
     return total, sorted(named)
-
-
-def _his_on(said: Iterable[str], subject: frozenset[str],
-            lexicon: Lexicon | None) -> bool:
-    """BRIEF 504: is a turn of his on a line's subject (the words matched)?
-    It says all of them, or the matcher joins it to them. Pure."""
-    mine = frozenset(said)
-    return bool(mine) and (subject <= mine or bool(match_words(mine, subject, lexicon)))
 
 
 def read_turns(store: Any, *, now: float, session: str) -> list[dict[str, Any]]:
@@ -543,8 +554,9 @@ def newest_turn_id(store: Any, *, session: str = "") -> int | None:
 
 __all__ = ["DISTINCT_MAX", "EMPTY", "HIS_SOURCES", "LOOKBACK_S", "Lexicon",
            "MATCH_MIN_SHARED", "Match", "VIA_ALIAS", "VIA_DISTINCT", "VIA_SAME",
-           "VIA_SHARED", "as_lexicon", "assents", "lexicon", "lexicon_from", "match", "match_words",
-           "MIN_SHARED", "QUESTION_MIN_SHARED", "SCAN",
-           "SUBJECT_ANSWERED_HL_S", "SUBJECT_BAR", "SUBJECT_HL_S", "SUBJECT_PRUNE",
-           "W_SUBJECT", "lines_of", "newest_turn_id", "on_subject", "pressure_on",
-           "read_turns", "same_question", "shared", "stem", "turn_on", "words"]
+           "VIA_SHARED", "VIA_WITHIN", "as_lexicon", "assents", "lexicon", "lexicon_from",
+           "match", "match_words",
+           "SCAN", "SUBJECT_ANSWERED_HL_S", "SUBJECT_BAR", "SUBJECT_HL_S", "SUBJECT_PRUNE",
+           "W_SUBJECT", "lines_of", "newest_turn_id", "pressure_on",
+           "read_turns", "same_question", "shared", "stem", "turn_on", "turn_on_words",
+           "words"]

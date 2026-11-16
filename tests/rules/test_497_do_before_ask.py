@@ -182,7 +182,9 @@ def test_a_second_goal_with_the_same_question_as_a_live_goals_step_is_refused(st
     wall = seeded_wall(store)
     _goal(store, wall, MTG, SLEEVE_Q)
 
-    first = _propose(store, wall, "Help Ryan finish his Star Trek decks",
+    #: BRIEF 508: not "his Star Trek decks" -- the one matcher puts that on
+    #: the MTG goal's subject (star, trek), a `duplicate` before it is asked.
+    first = _propose(store, wall, "Help Ryan finish his decks",
                      "Ask Ryan whether he has settled on one specific sleeve brand yet.")
     second = _propose(store, wall + 1.0, DAY_GOAL, LOOK)
 

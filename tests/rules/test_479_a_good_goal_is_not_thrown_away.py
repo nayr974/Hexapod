@@ -124,10 +124,12 @@ def test_an_UNCITED_goal_his_turn_CARRIES_is_minted_cited_by_MATCH_with_that_tur
     #: One with no `cites` member, one citing a turn it was never shown.
     #: BRIEF 495: the second is its own goal, not a rewording of the first
     #: ("Name the Slay the Spire 2 character with that melody" is now refused
-    #: as a duplicate by content, `goals.duplicates`).
+    #: as a duplicate by content, `goals.duplicates`). BRIEF 508: by the one
+    #: matcher "Learn which Slay the Spire 2 character plays that tune" is
+    #: MELODY's subject too (slay, spire, character), so the second shares one
+    #: word with it and two with his turn.
     gateway = Gateway({"update": [], "new": [
-        _new(MELODY), _new("Learn which Slay the Spire 2 character plays that tune",
-                           cites=["t999999"])]})
+        _new(MELODY), _new("Learn who plays that melody", cites=["t999999"])]})
     out = _night(store, gateway, day)
     assert gateway.calls == 1, "a carried goal is not sent back"
     assert out["minted"] == 2 and out["refused"] == 0, out

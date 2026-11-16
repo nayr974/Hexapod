@@ -2132,9 +2132,6 @@ DROPPED_FIELD = "dropped"
 #: archives, and the `goals.pass` / `last_pass` count of them.
 DROPPED_ARCHIVED = "archived"
 UPDATES_ARCHIVED = "updates_archived"
-#: BRIEF 479 (2): his own name is never in his own turns, so it is not one of
-#: the words a goal about him must find there.
-_HIS_NAME_RE = re.compile(r"\bryan(?:'s|s)?\b", re.I)
 #: BRIEF 478: the model's own answer on a pass that minted nothing (and the
 #: resend's), on `goals.pass` and `last_pass`, bounded.
 ANSWER_FIELD = "answer"
@@ -2261,21 +2258,26 @@ def open_titles(state: Mapping[str, Any]) -> list[str]:
             and str(g.get("status") or ACTIVE) in OPEN_STATUSES]
 
 
-def duplicates(title: object, titles: Sequence[str]) -> bool:
-    """BRIEF 495 (1): is this newcomer a live goal again, BY CONTENT? Its
-    content words against each title's, `ECHO_BAR` of the larger set shared
-    (`_echoes`' measure made symmetric), so a rewording is the same goal and
-    a goal that only shares a word or two is not."""
-    from . import topics
+def duplicates(title: object, titles: Sequence[str], lexicon: Any = None, *,
+               repeats: Sequence[str] = ()) -> Any:
+    """BRIEF 495 (1) -> 508: is this newcomer a live goal again, BY CONTENT?
+    THE ONE MATCHER (`subject.match` with the store's `lexicon`) against each
+    live title; the first match (its words go on the refused row), or an
+    empty one. Was a 0.6 share of the larger word set. Pure.
 
-    have = topics.words(title)
-    if not have:
-        return False
+    `repeats` (495 (3): a follow-on's closed goal, `not_like`) refuses only
+    the closed title said again (`VIA_SAME`): a follow-on is ON its closed
+    goal's subject by construction, and 495 refuses it only for repeating
+    the title, never the goal reopened."""
     for other in titles:
-        want = topics.words(other)
-        if want and len(want & have) / max(len(want), len(have)) >= ECHO_BAR:
-            return True
-    return False
+        found = subject.match(title, other, lexicon)
+        if found:
+            return found
+    for other in repeats:
+        found = subject.match(title, other, lexicon)
+        if found and found.via == subject.VIA_SAME:
+            return found
+    return subject.Match()
 
 
 def _take_new(state: dict[str, Any], offered: Any,
@@ -2331,23 +2333,30 @@ def _take_new(state: dict[str, Any], offered: Any,
                 refused.append(_refused(item, REFUSED_WORKINGS))
                 continue
             cites, by = [token], CITED_BY_MATCH
-        if duplicates(item.get("title"), [*open_titles(state), *not_like]):
+        #: BRIEF 508: each by THE ONE MATCHER, the words it matched on the row.
+        found = duplicates(item.get("title"), open_titles(state), lexicon,
+                           repeats=not_like)
+        if found:
             #: BRIEF 495 (1): a live goal again is no new goal.
-            refused.append(_refused(item, REFUSED_DUPLICATE))
+            refused.append({**_refused(item, REFUSED_DUPLICATE), **found.record()})
             continue
-        if same_ask(item.get("title"), live_steps(state)):
+        found = same_ask(item.get("title"), live_steps(state), lexicon)
+        if found:
             #: BRIEF 497 (2): a goal whose whole purpose is a live goal's step.
-            refused.append(_refused(item, REFUSED_STEP_OF_GOAL))
+            refused.append({**_refused(item, REFUSED_STEP_OF_GOAL), **found.record()})
             continue
         asked = [*waiting_asks(None, state), *waiting]
-        if asks_him(item.get("next_step")) and same_ask(item.get("next_step"), asked):
+        found = (same_ask(item.get("next_step"), asked, lexicon)
+                 if asks_him(item.get("next_step")) else subject.Match())
+        if found:
             #: BRIEF 497 (2): the same question is not held by two goals.
-            refused.append(_refused(item, REFUSED_ASKED))
+            refused.append({**_refused(item, REFUSED_ASKED), **found.record()})
             continue
         #: BRIEF 498 (2): each step of the right kind for its object.
         first, own, _why = do_before_ask(_rekind(item.get("next_step"))[0],
                                          _rekind(item.get(OWN_STEP_FIELD))[0],
-                                         item.get(ONLY_HE_KNOWS_FIELD), asked)
+                                         item.get(ONLY_HE_KNOWS_FIELD), asked,
+                                         lexicon=lexicon)
         if require_step and not first:
             refused.append(_refused(item, REFUSED_NO_STEP))
             continue
@@ -3205,7 +3214,8 @@ def record_first_step(store: StoreLike, goal_id: str, text: object, *, now: floa
     mine, mine_was = _rekind(mine)
     #: BRIEF 497 (1), (2): do before ask, and never a question already waiting.
     step, held_own, deferred_why = do_before_ask(
-        words, mine, only_he_knows, waiting_asks(store, state, but=str(goal["id"])))
+        words, mine, only_he_knows, waiting_asks(store, state, but=str(goal["id"])),
+        lexicon=store_lexicon(store, state))
     day = reach_out.robot_day(now, tz)
     goal[STEP_ASKED_DAY_FIELD] = day
     goal[STEP_ASKED_AT_FIELD] = iso(now)
@@ -4190,7 +4200,7 @@ def record_next_from_finding(store: StoreLike, goal_id: str, reply: Mapping[str,
         #: BRIEF 497 (1), (2): do before ask, never a question already waiting.
         step, held_own, deferred_why = do_before_ask(
             words, mine, reply.get(ONLY_HE_KNOWS_FIELD),
-            waiting_asks(store, state, but=goal_id))
+            waiting_asks(store, state, but=goal_id), lexicon=store_lexicon(store, state))
         if step:
             goal["next_step"] = step
             _set_own(goal, held_own)
@@ -4639,8 +4649,9 @@ def apply_propose(store: StoreLike, now: float, reply: Mapping[str, Any] | None,
 #: is one already waiting (a live goal's question step, or a question on the
 #: asked route of the agenda), is refused (`REFUSED_STEP_OF_GOAL`,
 #: `REFUSED_ASKED`); a step writer's question that is already waiting is not
-#: written (`ASKED_ALREADY`). The measure is 479's cite match (`same_ask`:
-#: half the newcomer's stemmed content words, at least two, in the other).
+#: written (`ASKED_ALREADY`). The measure is THE ONE MATCHER (BRIEF 508:
+#: `same_ask` is `subject.same_question` with the store's lexicon; was half
+#: the newcomer's stemmed content words, at least two, in the other).
 OWN_STEP_FIELD = "own_step"
 ONLY_HE_KNOWS_FIELD = "only_he_knows"
 OWN_WEB = "web"
@@ -4653,8 +4664,6 @@ REFUSED_ASKED = "asked"
 REFUSED_STEP_OF_GOAL = "step_of_goal"
 ASKED_ALREADY = "the question is already waiting for him"
 DEFERRED_FOR_OWN = "an own-hand step moves the goal first"
-ASK_BAR = 0.5
-ASK_MIN_SHARED = 2
 #: What the reading pass is told to do for each kind; the web's is 492's
 #: topic as it was.
 OWN_HOW: dict[str, str] = {
@@ -4674,8 +4683,6 @@ _RECALL_RE = re.compile(r"\b(recall\w*|my memory|your memory|memories|"
                         r"remind myself)\b", re.I)
 _WATCH_RE = re.compile(r"\b(watch\w*|observ\w*|camera|glanc\w*|keep an eye|"
                        r"look (?:at|over at) the desk)\b", re.I)
-#: The framing every question for him shares, out of the measure.
-_ASK_FRAME = "ask asking ryan him when next tell"
 
 
 def asks_him(step: object) -> bool:
@@ -4785,25 +4792,16 @@ def own_kind(step: object) -> str:
     return OWN_WATCH if _WATCH_RE.search(text) else ""
 
 
-def _ask_stems(text: object) -> set[str]:
-    from . import interests
-
-    frame = interests._stems(_ASK_FRAME)
-    return interests._stems(_HIS_NAME_RE.sub(" ", str(text or ""))) - frame
-
-
-def same_ask(text: object, others: Sequence[object]) -> bool:
-    """BRIEF 497 (2): does `text` say again what one of `others` says? 479's
-    cite match: at least `ASK_BAR` of its stemmed content words (and at least
-    `ASK_MIN_SHARED`) in the other, the framing of a question left out. Pure."""
-    have = _ask_stems(text)
-    if len(have) < ASK_MIN_SHARED:
-        return False
+def same_ask(text: object, others: Sequence[object], lexicon: Any = None) -> Any:
+    """BRIEF 497 (2) -> 508: does `text` say again what one of `others` says?
+    THE ONE MATCHER over what each asks (`subject.same_question`: the timing
+    clause out; the framing -- ask, him, his name -- is no content word),
+    with the store's `lexicon`. The first match, or an empty one. Pure."""
     for other in others:
-        shared = have & _ask_stems(other)
-        if len(shared) >= ASK_MIN_SHARED and len(shared) / len(have) >= ASK_BAR:
-            return True
-    return False
+        found = subject.same_question(text, other, lexicon)
+        if found:
+            return found
+    return subject.Match()
 
 
 def needs_own_step(goal: Mapping[str, Any]) -> bool:
@@ -4865,7 +4863,8 @@ def live_steps(state: Mapping[str, Any]) -> list[str]:
 
 
 def do_before_ask(step: object, own: object, only_he_knows: object,
-                  waiting: Sequence[str] = ()) -> tuple[str, str, str]:
+                  waiting: Sequence[str] = (), *,
+                  lexicon: Any = None) -> tuple[str, str, str]:
     """BRIEF 497 (1), (2): `(next_step, own_step, why the question was not
     written)` from a step writer's answer. Pure.
 
@@ -4880,7 +4879,7 @@ def do_before_ask(step: object, own: object, only_he_knows: object,
         return mine, "", ""
     if not asks_him(next_):
         return next_, "", ""
-    if same_ask(next_, waiting):
+    if same_ask(next_, waiting, lexicon):
         return mine, "", ASKED_ALREADY
     if mine and only_he_knows is not True:
         return mine, "", DEFERRED_FOR_OWN

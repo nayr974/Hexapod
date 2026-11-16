@@ -2185,15 +2185,30 @@ def on_my_mind_grouped(payload: Mapping[str, Any] | None, now: float, *,
         return []
 
 
-def render_on_my_mind_on_turn(held: Sequence[tuple[str, str]] | None,
-                              turn: str | None) -> str:
-    """BRIEF 502 (1): the held items a turn of his is ON (one shared content
-    word with the item, `mind.subject.turn_on`), as a small tail section; ""
-    when his turn is on none of them, so a reply on another subject is built
-    without them. Pure."""
+def on_my_mind_on_turn_matched(held: Sequence[tuple[str, str]] | None,
+                               turn: str | None, *,
+                               lexicon: Any = None) -> list[dict[str, Any]]:
+    """BRIEF 508: `{key, words, via}` of each held item a turn of his is ON,
+    by THE ONE MATCHER's turn mode (`mind.subject.turn_on` with the store's
+    `lexicon`), in held order. Was: one shared content word. Pure."""
     if not held or not turn:
-        return ""
-    items = [text for _, text in held if text and _subject.turn_on(turn, text)]
+        return []
+    out: list[dict[str, Any]] = []
+    for key, text in held:
+        found = _subject.turn_on(turn, text, lexicon=lexicon) if text else None
+        if found:
+            out.append({"key": key, **found.record()})
+    return out
+
+
+def render_on_my_mind_on_turn(held: Sequence[tuple[str, str]] | None,
+                              turn: str | None, *, lexicon: Any = None) -> str:
+    """BRIEF 502 (1) -> 508: the held items a turn of his is ON
+    (`on_my_mind_on_turn_matched`), as a small tail section; "" when his turn
+    is on none of them, so a reply on another subject is built without them.
+    Pure."""
+    on = {row["key"] for row in on_my_mind_on_turn_matched(held, turn, lexicon=lexicon)}
+    items = [text for key, text in (held or ()) if key in on]
     if not items:
         return ""
     return "\n".join([ON_MY_MIND_ON_TURN_HEADER,

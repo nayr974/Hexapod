@@ -746,6 +746,13 @@ class LiveBlockSource:
         ids = row.get("ids") if isinstance(row, Mapping) else None
         return tuple(ids) if isinstance(ids, list) else ()
 
+    def subject_lexicon(self) -> Any:
+        """BRIEF 508: the store's lexicon for the one matcher
+        (`mind.subject.lexicon`: two state reads). Never raises."""
+        from mind import subject
+
+        return subject.lexicon(self.store)
+
     def own_line(self, session_id: str) -> str:
         """BRIEF 506 (1): the tail section for the robot's own unprompted line,
         when the turn being built is one of his that it still answers
@@ -1512,8 +1519,13 @@ class ContextAssembler:
                 slots.insert([s.name for s in slots].index("recall"),
                              TailBlock(THOUGHT_SLOT, thought))
             #: BRIEF 502 (1): a held item, only when his turn is on it.
-            held_on_turn = "" if inner_life else render_on_my_mind_on_turn(
-                self.on_my_mind_held, user_text)
+            #: BRIEF 508: by the one matcher, with the store's lexicon.
+            held_on_turn = ""
+            if not inner_life and self.on_my_mind_held and user_text:
+                lex = (self.live.subject_lexicon() if self.live is not None
+                       and hasattr(self.live, "subject_lexicon") else None)
+                held_on_turn = render_on_my_mind_on_turn(
+                    self.on_my_mind_held, user_text, lexicon=lex)
             if held_on_turn:
                 slots.insert([s.name for s in slots].index("recall"),
                              TailBlock(ON_MY_MIND_TURN_SLOT, held_on_turn))

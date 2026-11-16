@@ -28,7 +28,8 @@ CHANGES THE SUBJECT OR THE CONVERSATION ENDS** (`carried`), with no timer:
 
 * he changed the subject: a turn of his that carries a subject
   (`SUBJECT_TURN_WORDS` content words, `mind.subject.words`) which THE ONE
-  MATCHER (`subject.match_words`, the store's lexicon) does not join to the
+  MATCHER's turn mode (`subject.turn_on_words`, the store's lexicon; BRIEF
+  508) does not join to the
   line's. "Yeah", "go on", "why?", "what?" carry none and continue;
 * the conversation ended: a gap of `addressing.AMBIENT_GAP_MIN_S` between the
   line and the turns after it (the measured split between his replies and
@@ -212,7 +213,8 @@ def carried(row: Mapping[str, Any] | None, turns: Sequence[Mapping[str, Any]], *
         if turn.get("role") != rk.TURN_ROLE_HIS:
             continue
         mine = subject.words(turn.get("text"))
-        if len(mine) >= SUBJECT_TURN_WORDS and not subject.match_words(mine, about, lexicon):
+        #: BRIEF 508: the matcher's turn mode, his turn against the line.
+        if len(mine) >= SUBJECT_TURN_WORDS and not subject.turn_on_words(mine, about, lexicon):
             return False, "subject"
     return True, ""
 
