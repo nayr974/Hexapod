@@ -134,7 +134,8 @@ async def test_recent_act_term_over_a_slow_store_does_not_hold_the_loop(store) -
 def test_the_read_ahead_patches_an_answer_with_the_ticks_own_rows(store) -> None:
     """The tick's own `social` rows mid-tick: an id-descending, limited read of
     `social` is answered from the prefetch plus those rows (read by id), and
-    is the answer a live read gives. Someone else's `social` row is read live."""
+    is the answer a live read gives. BRIEF 498: someone else's `social` row
+    leaves the answer stale, served and refreshed at the next prefetch."""
     from brain.store.read_ahead import ReadAhead
 
     for n in range(5):
@@ -156,8 +157,16 @@ def test_the_read_ahead_patches_an_answer_with_the_ticks_own_rows(store) -> None
     ahead.prefetch()
     _ledger(store, "social", {"n": 6})                       # someone else's
     with ahead.serving():
-        assert recent() == [6, 5, 4]
-    assert ahead.live == 2, ahead.describe()
+        #: BRIEF 498: stale by it, served; the next prefetch brings it.
+        assert recent() == [5, 4, 3]
+    assert ahead.live == 1 and ahead.stale == 1, ahead.describe()
+    ahead.prefetch()
+    with ahead.serving():
+        ahead.append("ledger", {"source": "social", "json": {"n": 7}}, writer="test")
+        _ledger(store, "social", {"n": 8})                   # someone else's again
+        #: Its own row on top of the prefetch; someone else's comes behind.
+        assert recent() == [7, 6, 5]
+    assert ahead.live == 1, ahead.describe()
 
 
 # ------------------------------------------------------------- (2) quick

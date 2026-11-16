@@ -1529,7 +1529,9 @@ def held_wants(store: Any, now: float, *, session: str | None = None,
         if focus is not None and goals_engine.needs_step(focus):
             found.append(f"{HELD_GOAL_STEPLESS}:{focus.get('id')}")
         due = goals_engine.daily_step_goal(state, now)
-        if due is not None and not goals_engine.needs_step(due):
+        if due is not None and (not goals_engine.needs_step(due)
+                                or goals_engine.needs_renewal(due)):
+            #: BRIEF 498 (3): a step a finding spent is renewed as a step.
             found.append(f"{HELD_GOAL_STEP}:{due.get('id')}")
         elif due is not None and goals_engine.hands_step(due):
             #: BRIEF 482 (5): a goal whose step needs hands is held as
@@ -1585,6 +1587,19 @@ def held_wants(store: Any, now: float, *, session: str | None = None,
                              half_life=GOAL_NEW_HL_S)
         out.append((key, round(max(0.0, VALUE_PER_HELD * frac - held), 4)))
     return out
+
+
+def renewal_due(store: Any, ident: str) -> bool:
+    """BRIEF 498 (3): is goal `ident`'s step one its newest finding spent, with
+    nothing in its place (`goals.needs_renewal`)? Never raises."""
+    from mind import goals as goals_engine
+
+    try:
+        goal = goals_engine.find(goals_engine.load(store), ident)
+        return goal is not None and goals_engine.needs_renewal(goal)
+    except Exception:  # noqa: BLE001 - an unreadable row renews nothing
+        log.warning("inner_life: the goal's renewal could not be read", exc_info=True)
+        return False
 
 
 def stamp_nothing(store: Any, ident: str, *, now: float) -> None:
@@ -4113,8 +4128,10 @@ class InnerLife:
         jobs = getattr(self.mind, "reflective", None)
         if not ident or jobs is None or not hasattr(jobs, "run_goal_daily_step"):
             return None, ""
-        if ident == getattr(self, "_mull_last_step", ""):
+        if ident == getattr(self, "_mull_last_step", "") and not renewal_due(self.store, ident):
             #: BRIEF 483: stepped by the last mull that ran; the next want.
+            #: BRIEF 498 (3): except a step that mull's finding spent, whose
+            #: next is given at the following mull.
             return None, ""
         try:
             due, why_not, _left = jobs.goal_step_due(now)

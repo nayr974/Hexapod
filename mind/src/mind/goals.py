@@ -2201,7 +2201,9 @@ def _take_new(state: dict[str, Any], offered: Any,
             #: BRIEF 497 (2): the same question is not held by two goals.
             refused.append(_refused(item, REFUSED_ASKED))
             continue
-        first, own, _why = do_before_ask(item.get("next_step"), item.get(OWN_STEP_FIELD),
+        #: BRIEF 498 (2): each step of the right kind for its object.
+        first, own, _why = do_before_ask(_rekind(item.get("next_step"))[0],
+                                         _rekind(item.get(OWN_STEP_FIELD))[0],
                                          item.get(ONLY_HE_KNOWS_FIELD), asked)
         if require_step and not first:
             refused.append(_refused(item, REFUSED_NO_STEP))
@@ -2772,6 +2774,9 @@ class StepPass:
     #: BRIEF 497 (1): the pass writes a question goal its own-hand step
     #: (`own_step` off the answer), the question left standing.
     writes_own: bool = False
+    #: BRIEF 498 (3): the pass renews a spent step from its finding
+    #: (`apply_daily_step` hands the answer to `record_next_from_finding`).
+    from_finding: bool = False
 
 
 def prepare_step(store: StoreLike, now: float, *, goal_id: str = "",
@@ -3050,6 +3055,9 @@ def record_first_step(store: StoreLike, goal_id: str, text: object, *, now: floa
     if goal is None or not needs_step(goal):
         return {"advanced": False, "step_written": False, "goal": goal_id,
                 "refused": "no stepless active goal answers"}
+    #: BRIEF 498 (2): each answer of the right kind for its object.
+    words, words_was = _rekind(words)
+    mine, mine_was = _rekind(mine)
     #: BRIEF 497 (1), (2): do before ask, and never a question already waiting.
     step, held_own, deferred_why = do_before_ask(
         words, mine, only_he_knows, waiting_asks(store, state, but=str(goal["id"])))
@@ -3079,7 +3087,11 @@ def record_first_step(store: StoreLike, goal_id: str, text: object, *, now: floa
                                      #: and the question NOT written, with why.
                                      OWN_STEP_FIELD: held_own,
                                      "deferred": words if deferred_why else "",
-                                     "deferred_why": deferred_why})
+                                     "deferred_why": deferred_why,
+                                     #: BRIEF 498 (2): the kind stored, and the
+                                     #: kind its object overruled.
+                                     **_kind_fields(step, words, words_was, mine,
+                                                    mine_was)})
     out = {"advanced": False, "step_written": bool(step), "goal": goal["id"],
            "step": step, "day": day}
     if held_own:
@@ -3093,16 +3105,20 @@ def _record_own_step(store: StoreLike, state: dict[str, Any], goal: dict[str, An
     """BRIEF 497 (1): a question goal's own-hand step, written beside the
     question. Kept only when it is an own-hand kind (`own_kind`): a step the
     robot cannot carry out is refused, and the ask's pressure is stamped either
-    way (`STEP_ASKED_AT_FIELD`), so a refused answer is not asked again at the
-    next mull. One `goals.step_written` row with `slot: own`."""
+    way (BRIEF 498 (3): its own, `OWN_ASKED_AT_FIELD`), so a refused answer is
+    not asked again at the next mull. One `goals.step_written` row with
+    `slot: own`."""
     if goal is None or not needs_own_step(goal):
         return {"advanced": False, "step_written": False, "goal": goal_id,
                 "refused": "no question goal waiting for its own step answers"}
+    #: BRIEF 498 (2): of the right kind for its object, before it is stored.
+    words, was = _rekind(words)
     kind = own_kind(words)
     mine = _activate_next_step(words) if kind else ""
     day = reach_out.robot_day(now, tz)
     goal[STEP_ASKED_DAY_FIELD] = day
-    goal[STEP_ASKED_AT_FIELD] = iso(now)
+    #: BRIEF 498 (3): the own step's ask is priced on its own stamp.
+    goal[OWN_ASKED_AT_FIELD] = iso(now)
     _set_own(goal, mine)
     save(store, state, now=now)
     refused = "" if mine else ("the step needs hands" if needs_hands(words) else
@@ -3111,7 +3127,8 @@ def _record_own_step(store: StoreLike, state: dict[str, Any], goal: dict[str, An
                                      "day": day, "by": str(by or ""), "slot": SLOT_OWN,
                                      "step": mine, "kind": kind, "refused": refused,
                                      "answer": "" if mine else words,
-                                     "thought": bool(str(thought or "").strip())})
+                                     "thought": bool(str(thought or "").strip()),
+                                     "rekinded_from": was if mine else ""})
     out = {"advanced": False, "step_written": bool(mine), "goal": goal["id"],
            "step": mine, "slot": SLOT_OWN, "day": day}
     return {**out, "refused": refused} if refused else out
@@ -3162,14 +3179,21 @@ def daily_step_goal(state: Mapping[str, Any], now: float, *,
     rows.sort(key=lambda g: (str(g.get("id") or "") != focus,
                              -(epoch(g.get("last_progressed")) or 0.0)))
     for goal in rows:
+        if needs_renewal(goal):
+            #: BRIEF 498 (3): the step a finding spent is renewed from it,
+            #: under the own ask's pressure.
+            if own_askable(goal, now):
+                return goal
+            continue
         if needs_step(goal):
             if step_askable(goal, now, tz):
                 return goal
             continue
         if needs_own_step(goal):
             #: BRIEF 497 (1): a question goal with no own-hand step is asked
-            #: for one, under the same ask pressure as a first step.
-            if step_askable(goal, now, tz):
+            #: for one; BRIEF 498 (3): under its own ask's pressure, not the
+            #: first step's.
+            if own_askable(goal, now):
                 return goal
             continue
         #: BRIEF 492: a step that looks it up is carried out by the reading
@@ -3188,13 +3212,23 @@ def prepare_daily_step(store: StoreLike, now: float, *, goal_id: str = "",
     None when no goal is due (none doable, or each already stepped today)."""
     state = load(store)
     goal = find(state, goal_id) if goal_id else daily_step_goal(state, now, tz=tz)
+    if goal is not None and needs_renewal(goal):
+        #: BRIEF 498 (3): the next step, written from the finding that spent
+        #: the last one.
+        if not own_askable(goal, now):
+            return None
+        renew = prepare_next_from_finding(store, now, goal_id=str(goal["id"]), by=by)
+        if renew is not None:
+            renew.from_finding = True
+            return renew
     if goal is not None and needs_step(goal):
         #: BRIEF 480 (2): a stepless goal is asked for its first step.
         return _write_step_pass(store, goal, by=by) if step_askable(goal, now, tz) else None
     if goal is not None and needs_own_step(goal):
-        #: BRIEF 497 (1): a question goal is asked for its own-hand step.
+        #: BRIEF 497 (1): a question goal is asked for its own-hand step;
+        #: BRIEF 498 (3): under its own ask's pressure.
         return (_write_step_pass(store, goal, by=by, own=True)
-                if step_askable(goal, now, tz) else None)
+                if own_askable(goal, now) else None)
     if goal is None or is_enrichment(goal) or str(goal.get("status") or ACTIVE) != ACTIVE \
             or not doable(goal) or step_held(goal, now) is not None:
         return None
@@ -3267,6 +3301,9 @@ def apply_daily_step(store: StoreLike, now: float, reply: Mapping[str, Any] | No
     """The day's step's answer, recorded. A reply with no text is not a step."""
     if not isinstance(reply, Mapping):
         return {"advanced": False, "refused": "no answer", "goal": pass_.goal_id}
+    if getattr(pass_, "from_finding", False):
+        #: BRIEF 498 (3): a renewal from the finding.
+        return record_next_from_finding(store, pass_.goal_id, reply, now=now, by=pass_.by)
     if getattr(pass_, "writes_step", False):
         return record_first_step(store, pass_.goal_id, str(reply.get("next_step") or ""),
                                  now=now, tz=tz, by=pass_.by,
@@ -3647,6 +3684,9 @@ def record_lookup(store: StoreLike, goal_id: str, got: Mapping[str, Any] | None,
                    _entry(float(now), STEPPED_PREFIX, LOOKED_UP_PREFIX + text, None)
                    ][-LOG_KEEP:]
     goal.pop(LOOKUP_FAILED_FIELD, None)
+    #: BRIEF 498 (3): the step is spent; its next is asked at the following
+    #: mull (`needs_renewal`), not held by an earlier own ask.
+    goal.pop(OWN_ASKED_AT_FIELD, None)
     if slot == SLOT_OWN:
         #: BRIEF 497 (1): the own step is done; the question still waits.
         goal.pop(OWN_STEP_FIELD, None)
@@ -3765,13 +3805,21 @@ def record_next_from_finding(store: StoreLike, goal_id: str, reply: Mapping[str,
                 "came_to": came_to}
     words = truncate(" ".join(str(reply.get("next_step") or "").split()), STEP_CHARS)
     mine = truncate(" ".join(str(reply.get(OWN_STEP_FIELD) or "").split()), STEP_CHARS)
+    #: BRIEF 498 (2): each answer of the right kind for its object.
+    words, words_was = _rekind(words)
+    mine, mine_was = _rekind(mine)
     findings = [f for f in (goal.get(FINDINGS_FIELD) or ()) if isinstance(f, Mapping)]
     slot = str(findings[-1].get("slot") or SLOT_NEXT) if findings else SLOT_NEXT
     deferred_why = held_own = ""
+    #: BRIEF 498 (3): a renewal answered, written or not; a refused one is
+    #: asked again under the own ask's pressure (`own_askable`).
+    goal[OWN_ASKED_AT_FIELD] = iso(now)
     if slot == SLOT_OWN and asks_him(goal.get("next_step")):
         #: BRIEF 497 (1): the next OWN step, the question left standing; a
-        #: step it cannot carry out itself is not one.
-        step = _activate_next_step(words) if own_kind(words) else ""
+        #: step it cannot carry out itself is not one. BRIEF 498 (3): the
+        #: own step may come in either field of the answer.
+        pick = next((w for w in (words, mine) if own_kind(w)), "")
+        step = _activate_next_step(pick) if pick else ""
         _set_own(goal, step)
     else:
         #: BRIEF 497 (1), (2): do before ask, never a question already waiting.
@@ -3793,7 +3841,9 @@ def record_next_from_finding(store: StoreLike, goal_id: str, reply: Mapping[str,
                                      "thought": bool(str(reply.get("thought") or "").strip()),
                                      "slot": slot, OWN_STEP_FIELD: held_own,
                                      "deferred": words if deferred_why else "",
-                                     "deferred_why": deferred_why})
+                                     "deferred_why": deferred_why,
+                                     **_kind_fields(step, words, words_was, mine,
+                                                    mine_was)})
     out = {"step_written": bool(step), "closed": False, "goal": goal_id, "next_step": step}
     return {**out, "refused": refused} if refused else out
 
@@ -4270,6 +4320,88 @@ def asks_him(step: object) -> bool:
         _ASK_VERB_RE.search(text) or "?" in text)
 
 
+#: **BRIEF 498 (2): A STEP'S KIND IS CHECKED AGAINST ITS OBJECT.** Live
+#: 05:18Z 2026-11-16: the VG goal's own step was "look something up on the web
+#: to find the log entry for 2026-11-01" (`slot: own`, `kind: web`) -- an
+#: internal record, which no web search holds. What he said or what the robot
+#: did is `recall`; what is on the desk is `watch`; what the world knows is
+#: `web`. Every step writer puts its answer through `right_kind` before the
+#: step is stored, and a step whose kind its object contradicts is rewritten
+#: to the right kind (`rekinded_from` on its `goals.step_written` row). Only
+#: the two named objects move a step: anything else is the world's, and its
+#: kind is the one the step chose.
+_RECORD_OBJECT_RE = re.compile(
+    r"\b(logs?|logged|log entr(?:y|ies)|journal|diary|ledger|transcripts?|"
+    r"conversations?|our (?:talk|chat)s?|"
+    r"what (?:he|ryan) (?:said|says|told|mentioned|meant|wrote|asked)|"
+    r"(?:he|ryan) (?:said|told me|mentioned)|"
+    r"what i (?:did|said|noted|wrote|found)|"
+    r"my (?:notes?|records?|memory|memories|logs?)|his (?:words|turns?|messages?))\b", re.I)
+_DESK_OBJECT_RE = re.compile(
+    r"\b(?:on|at|across|over) (?:the|his) desk\b|\bin front of (?:him|the camera)\b|"
+    r"\bon the table\b", re.I)
+_OCCASION_RE = re.compile(
+    r"\b(?:when|whenever|before|after|once|while|until|next time|as soon as)\b[^,.;:]*", re.I)
+#: The words that say HOW a step is done, taken out before it is said again
+#: in the right kind's words.
+_HOW_PHRASE_RE = re.compile(
+    r"\b(?:look(?:ing)?\s+(?:\w+\s+)?up(?:\s+(?:on\s+the\s+web|online|on\s+the\s+internet))?"
+    r"|search(?:ing)?\s+(?:the\s+web|online|the\s+internet)(?:\s+for)?|search(?:ing)?\s+for"
+    r"|on\s+the\s+web|online|on\s+the\s+internet|the\s+web|web\s+search"
+    r"|recall(?:ing)?(?:\s+from\s+(?:my|your)\s+memory)?"
+    r"|watch(?:ing)?\s+the\s+desk(?:\s+through\s+(?:my|the|your)\s+camera)?"
+    r"|through\s+(?:my|the|your)\s+camera)\b", re.I)
+_KIND_OPENING: dict[str, str] = {
+    OWN_RECALL: "Recall from my memory: ",
+    OWN_WATCH: "Watch the desk through my camera: ",
+    OWN_WEB: "Look up on the web: ",
+}
+
+
+def object_kind(step: object) -> str:
+    """BRIEF 498 (2): the kind this step's OBJECT asks for: `recall` for what he
+    said or what the robot did (a log, a conversation, his words), `watch` for
+    what is on the desk, "" for anything else (the world's). Pure."""
+    #: The occasion ("when he next sits at the desk") is not the object.
+    text = _OCCASION_RE.sub(" ", " ".join(str(step or "").split()))
+    if _RECORD_OBJECT_RE.search(text):
+        return OWN_RECALL
+    if _DESK_OBJECT_RE.search(text):
+        return OWN_WATCH
+    return ""
+
+
+def right_kind(step: object) -> tuple[str, str, str]:
+    """BRIEF 498 (2): `(step, kind, rekinded_from)`: an own-hand step whose kind
+    its object contradicts, said again in the right kind's words; any other
+    step as it is, with its own kind (`own_kind`, "" for none) and "". Pure."""
+    text = " ".join(str(step or "").split())
+    kind = own_kind(text)
+    want = object_kind(text)
+    if not kind or not want or want == kind:
+        return text, kind, ""
+    rest = _HOW_PHRASE_RE.sub(" ", text)
+    rest = re.sub(r"^[\s,:;.-]*(?:(?:to|for|and|so|then)\s+)?", "", " ".join(rest.split()))
+    again = truncate(_KIND_OPENING[want] + rest, STEP_CHARS)
+    if own_kind(again) != want:
+        return text, kind, ""
+    return again, want, kind
+
+
+def _rekind(text: object) -> tuple[str, str]:
+    """`(step, rekinded_from)` for a writer's answer (`right_kind`)."""
+    again, _kind, was = right_kind(text)
+    return (again, was) if was else (str(text or "") if isinstance(text, str) else "", "")
+
+
+def _kind_fields(step: str, words: str, words_was: str, mine: str,
+                 mine_was: str) -> dict[str, str]:
+    """BRIEF 498 (2): a `goals.step_written` row's `kind` (of the step stored)
+    and `rekinded_from` (the kind its object overruled, or "")."""
+    was = words_was if step and step == words else mine_was if step and step == mine else ""
+    return {"kind": own_kind(step), "rekinded_from": was}
+
+
 def own_kind(step: object) -> str:
     """BRIEF 497: the own-hand kind of this step (`OWN_KINDS`) -- one the robot
     carries out itself through the reading pass -- or "". A step the inverted
@@ -4394,6 +4526,52 @@ def _set_own(goal: dict[str, Any], own: str) -> None:
         goal[OWN_STEP_FIELD] = own
     else:
         goal.pop(OWN_STEP_FIELD, None)
+
+
+# ------------------------------- BRIEF 498 (3): an own-hand step is renewed
+
+#: **BRIEF 498 (3): A GOAL WHOSE OWN-HAND STEP IS DONE OR EMPTY IS GIVEN ITS
+#: NEXT AT THE FOLLOWING MULL.** Live 05:18Z 2026-11-16: MTG's own step was
+#: used up by its finding and got no next; Roon, a question goal, never got an
+#: own step at all. Both were held by the FIRST step's ask pressure
+#: (`STEP_ASKED_AT_FIELD`, 12 h half-life): the nightly pass had just written
+#: their question, and the pass after a finding stamps the same field. Now an
+#: own-hand ask -- a question goal's own step (`needs_own_step`), and the next
+#: step after a finding spent the last one (`needs_renewal`) -- is priced on
+#: its own stamp (`OWN_ASKED_AT_FIELD`, `OWN_ASK_HL_S`), which a spent step
+#: clears (`record_lookup`), so the following mull asks. Where there is a
+#: finding, the next is written FROM it (`prepare_next_from_finding`, through
+#: `prepare_daily_step` / `apply_daily_step`), and so on until the goal closes.
+#: A refused answer stamps the field, so the same ask is not repeated every
+#: mull (497's hot-loop bound): with `STEP_W` against `STEP_WANT` it clears
+#: after one half-life.
+OWN_ASKED_AT_FIELD = "own_step_asked_at"
+OWN_ASK_HL_S = 1800.0
+
+
+def own_askable(goal: Mapping[str, Any], now: float) -> bool:
+    """BRIEF 498 (3): may an own-hand step be asked for this goal now? Its own
+    ask's pressure clears its want (no stamp: yes)."""
+    at = epoch(goal.get(OWN_ASKED_AT_FIELD))
+    if at is None:
+        return True
+    return step_want(goal) > pressure(at, now=now, weight=STEP_W, half_life=OWN_ASK_HL_S)
+
+
+def needs_renewal(goal: Mapping[str, Any]) -> bool:
+    """BRIEF 498 (3): an active goal of the nightly pass whose newest finding
+    spent the step it was for, and nothing stands in that step's place: its
+    own step (while its question waits unanswered), or its step. Pure."""
+    if is_enrichment(goal) or str(goal.get("status") or ACTIVE) != ACTIVE:
+        return False
+    findings = [f for f in (goal.get(FINDINGS_FIELD) or ()) if isinstance(f, Mapping)]
+    if not findings:
+        return False
+    step = " ".join(str(goal.get("next_step") or "").split())
+    if findings[-1].get("slot") == SLOT_OWN:
+        return (asks_him(step) and not str(goal.get(OWN_STEP_FIELD) or "").strip()
+                and unused_answer(goal) is None)
+    return not step and not hands_step(goal)
 
 
 #: BRIEF 471 (3): THE GOALS STEP TAKES ITS TURN AFTER THE NIGHT'S OTHER TIER A

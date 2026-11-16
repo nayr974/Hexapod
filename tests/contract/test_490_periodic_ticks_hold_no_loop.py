@@ -16,8 +16,10 @@ ticker for `SLOW_S` or more (the moment's arm with the tick run inline, as
 `MomentTask.run` did).
 
 The read-ahead the moment's tick is served from (`store/read_ahead.py`) has
-its own arms at the end: an answer is served only when no write since could
-have changed it, so the tick reads what it would have read.
+its own arms at the end: an answer is served when no write since could have
+changed it, so the tick reads what it would have read; BRIEF 498: a stale one
+is served too and refreshed at the next prefetch, and only the tick's own
+writes are read live.
 """
 
 from __future__ import annotations
@@ -344,7 +346,7 @@ def test_the_social_constructors_read_off_the_loop_at_boot() -> None:
 X, Y, Z = "social", "gateway", "perception"
 
 
-def test_the_read_ahead_serves_only_an_answer_no_write_could_have_changed(store) -> None:
+def test_the_read_ahead_serves_what_it_fetched_and_refreshes_a_stale_answer(store) -> None:
     from brain.store.read_ahead import ReadAhead
 
     store.set("state", "a", {"json": 1}, writer="test")
@@ -367,14 +369,19 @@ def test_the_read_ahead_serves_only_an_answer_no_write_could_have_changed(store)
     store.set("state", "a", {"json": 2}, writer="test")          # someone else's write
     store.append("ledger", {"source": X, "json": {"n": 2}}, writer="test")
     with ahead.serving():
-        assert tick() == (2, [1, 2])        # both live: the answers would differ
-    assert ahead.served == 2 and ahead.live == 4
+        #: BRIEF 498: both STALE, served (never re-read on the loop) ...
+        assert tick() == (1, [1])
+    assert ahead.served == 4 and ahead.live == 2 and ahead.stale == 2
+    ahead.prefetch()
+    with ahead.serving():
+        assert tick() == (2, [1, 2])        # ... and refreshed behind
+    assert ahead.served == 6 and ahead.stale == 2
 
     ahead.prefetch()
     store.set("state", "b", {"json": 0}, writer="test")          # another key
     with ahead.serving():
         assert tick()[0] == 2
-    assert ahead.served == 4, "a write to another key unseated an answer"
+    assert ahead.served == 8 and ahead.stale == 2, "a write to another key unseated an answer"
 
 
 def test_the_read_ahead_reads_past_the_ticks_own_rows_of_another_source(store) -> None:
@@ -408,8 +415,13 @@ def test_the_read_ahead_reads_past_the_ticks_own_rows_of_another_source(store) -
     ahead.prefetch()
     store.append("ledger", {"source": X, "json": {"n": 3}}, writer="test")
     with ahead.serving():
+        #: BRIEF 498: stale by someone else's row of the same source: served
+        #: (it is not the 496 answer, `stale` says so), and refreshed behind.
+        assert scan(X) == [1]
+    assert ahead.served == 3 and ahead.stale == 1, ahead.describe()
+    ahead.prefetch()
+    with ahead.serving():
         assert scan(X) == [1, 3]
-    assert ahead.served == 2, "someone else's row of the same source was read past"
 
 
 def test_the_read_ahead_is_the_store_off_its_serving_thread(store) -> None:
@@ -424,7 +436,11 @@ def test_the_read_ahead_is_the_store_off_its_serving_thread(store) -> None:
     assert ahead.served == 0 and ahead.path == store.path
 
 
-def test_a_raw_read_through_the_read_ahead_is_live_after_a_write_to_its_table(store) -> None:
+def test_a_raw_read_through_the_read_ahead_is_refreshed_after_a_write_to_its_table(
+        store) -> None:
+    """BRIEF 498: someone else's write to its table makes the answer stale; it
+    is served (never re-read on the loop) and the next prefetch refreshes it.
+    The tick's own write to the table is read live."""
     from brain.store.read_ahead import ReadAhead, read_via
 
     def newest(handle: Any, source: str) -> int:
@@ -442,5 +458,11 @@ def test_a_raw_read_through_the_read_ahead_is_live_after_a_write_to_its_table(st
     ahead.prefetch()
     second = store.append("ledger", {"source": X, "json": {}}, writer="test")
     with ahead.serving():
-        assert read_via(ahead, newest, X, tables=("ledger",)) == second
-    assert ahead.served == 1 and read_via(store, newest, X, tables=("ledger",)) == second
+        assert read_via(ahead, newest, X, tables=("ledger",)) == first     # stale
+    assert ahead.served == 2 and ahead.stale == 1
+    ahead.prefetch()
+    with ahead.serving():
+        assert read_via(ahead, newest, X, tables=("ledger",)) == second    # refreshed
+        third = ahead.append("ledger", {"source": X, "json": {}}, writer="test")
+        assert read_via(ahead, newest, X, tables=("ledger",)) == third     # its own: live
+    assert ahead.served == 3 and read_via(store, newest, X, tables=("ledger",)) == third

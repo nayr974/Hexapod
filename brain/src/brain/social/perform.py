@@ -26,6 +26,7 @@ the run's own outcome, and the words job's run id as the join between the two ro
 
 from __future__ import annotations
 
+import asyncio
 import datetime as _dt
 import logging
 import time
@@ -528,7 +529,9 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
     ritual_cause = ""
     if str(decision.get("origin") or "") == RITUAL_ORIGIN:
         ritual_id = _ritual_of(store, decision)
-        names = _record_names(store, present)
+        #: BRIEF 498: an `entities` query per present key, on a worker thread
+        #: (live: `people.record_key_for` held the loop over 200 ms).
+        names = await asyncio.to_thread(_record_names, store, present)
         try:
             from mind import rituals as mind_rituals
         except Exception:  # noqa: BLE001 - an unbuilt faculty is a refusal, not a crash

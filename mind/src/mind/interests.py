@@ -241,12 +241,22 @@ def load(store: StoreLike) -> dict[str, Any]:
 
 
 def save(store: StoreLike, state: dict[str, Any], *, now: float) -> bool:
-    """Re-render the line, write. The ONE write path."""
+    """Re-render the line, write. The ONE write path. BRIEF 498 (4): two
+    entries on one subject are merged first (`merge_duplicates`)."""
+    merged = merge_duplicates(state, now)
     state["line"] = render_line(state)
     state["ts"] = now
     state["at"] = iso(now)
     state["version"] = 1
-    return write_state(store, STATE, state, writer=WRITER)
+    wrote = write_state(store, STATE, state, writer=WRITER)
+    if merged:
+        try:
+            append_ledger(store, LEDGER_SOURCE, {"event": MERGED_EVENT,
+                                                 "at": round(float(now), 3), "ts": iso(now),
+                                                 "merged": merged}, writer=WRITER)
+        except Exception:  # noqa: BLE001 - the row is the account, not the merge
+            log.warning("interests: the merge was not recorded", exc_info=True)
+    return wrote
 
 
 def entries(state: Mapping[str, Any], *, status: str | None = ACTIVE) -> list[dict[str, Any]]:
@@ -265,11 +275,158 @@ def _same(a: str, b: str) -> bool:
 
 
 def find(state: Mapping[str, Any], topic: str) -> dict[str, Any] | None:
-    """The entry this topic belongs to, active or faded, or None."""
+    """The entry this topic belongs to, active or faded, or None. BRIEF 498
+    (4): a merged entry answers with the one it was merged into."""
     for entry in entries(state, status=None):
         if _same(str(entry.get("topic") or ""), topic):
-            return entry
+            return _merged_target(state, entry)
     return None
+
+
+def _merged_target(state: Mapping[str, Any], entry: dict[str, Any]) -> dict[str, Any]:
+    """BRIEF 498 (4): the entry `entry` was merged into (followed to the end),
+    or `entry` itself."""
+    seen: set[int] = set()
+    while entry.get(MERGED_INTO_FIELD) and id(entry) not in seen:
+        seen.add(id(entry))
+        into = slug(str(entry.get(MERGED_INTO_FIELD) or ""))
+        nxt = next((e for e in entries(state, status=None)
+                    if slug(str(e.get("topic") or "")) == into and e is not entry), None)
+        if nxt is None:
+            break
+        entry = nxt
+    return entry
+
+
+# ------------------------------------------- BRIEF 498 (4): one subject, one entry
+
+#: **BRIEF 498 (4): AN INTEREST IS A SUBJECT, MATCHED BY CONTENT WORDS, AND NOT
+#: DOUBLED.** Live 05:18Z 2026-11-16: two VG interests said the same thing,
+#: and one interest was a goal's title ("Engage with the unboxed Star Trek MTG
+#: starter set", fed from the goal's finding when the goal named no subject).
+#: Now (a) a newcomer is matched against the live entries by content words as
+#: 479 matches cites (`content_match`: at least `MATCH_MIN_SHARED` of its
+#: stemmed content words, and at least `MATCH_BAR` of them, in the entry; his
+#: name is not a content word, an acronym like VG is) and feeds the match;
+#: (b) what is minted is a SUBJECT (`is_subject`), never a goal's title nor a
+#: task (`minted_refusal`); (c) two live entries on one subject are merged on
+#: every write (`merge_duplicates`): the weaker is retired INTO the stronger
+#: (faded, `merged_into`, its evidence and charge carried over), and no entry
+#: is ever deleted. The live VG pair share only "abbreviation" and "VG", which
+#: no content-word bar a different pair would pass, so they are named
+#: (`KNOWN_SAME`), verbatim.
+MATCH_BAR = 0.5
+MATCH_MIN_SHARED = 2
+MERGED_INTO_FIELD = "merged_into"
+MERGED_AT_FIELD = "merged_at"
+MERGED_EVENT = "interests.merged"
+KNOWN_SAME: tuple[tuple[str, str], ...] = (
+    ('Is Ryan\'s "VG" abbreviation used for the same person on 2026-10-31 and 2026-11-1',
+     "Ryan's abbreviation VG identity consistency across two dates"),
+)
+REFUSED_GOAL_TITLE = "a goal's title is not an interest"
+REFUSED_TASK = "a task is not an interest"
+REFUSED_NOT_SUBJECT = "not a subject"
+_ACRONYM_RE = re.compile(r"\b[A-Z][A-Z0-9]{1,5}\b")
+_HIS_NAME_RE = re.compile(r"\bryan(?:'s|s)?\b", re.I)
+#: A task opens on what to do; a subject names a thing.
+_TASK_RE = re.compile(
+    r"^\s*(?:to\s+)?(?:engage|explore|find|identify|learn|look|ask|check|work\s+out|"
+    r"figure|research|help|get|make|try|read|watch|recall|tell|discover|determine|"
+    r"understand|track|follow|keep|build|start|finish|plan|practi[cs]e|study|"
+    r"investigate|confirm|verify|compare|choose|pick|decide|organi[sz]e|sort)\b", re.I)
+
+
+def content_words(text: object) -> set[str]:
+    """BRIEF 498 (4): the stemmed content words a match reads: `_stems` with
+    his name left out and acronyms (VG, MTG) kept."""
+    words = str(text or "")
+    out = _stems(_HIS_NAME_RE.sub(" ", words))
+    out |= {a.lower() for a in _ACRONYM_RE.findall(words)}
+    return out
+
+
+def content_match(newcomer: object, entry: object) -> bool:
+    """BRIEF 498 (4): 479's cite match: at least `MATCH_MIN_SHARED` of the
+    newcomer's content words, and at least `MATCH_BAR` of them, are the
+    entry's. Pure."""
+    have = content_words(newcomer)
+    if len(have) < MATCH_MIN_SHARED:
+        return False
+    shared = have & content_words(entry)
+    return len(shared) >= MATCH_MIN_SHARED and len(shared) / len(have) >= MATCH_BAR
+
+
+def same_subject(a: object, b: object) -> bool:
+    """BRIEF 498 (4): do two entries name one subject? The same topic
+    (`_same`), the content match either way, or a pair named in
+    `KNOWN_SAME`. Pure."""
+    x, y = " ".join(str(a or "").split()), " ".join(str(b or "").split())
+    if not x or not y:
+        return False
+    pair = {slug(x), slug(y)}
+    if any(pair == {slug(p), slug(q)} for p, q in KNOWN_SAME):
+        return True
+    return _same(x, y) or content_match(x, y) or content_match(y, x)
+
+
+def merge_duplicates(state: dict[str, Any], now: float) -> list[dict[str, str]]:
+    """BRIEF 498 (4): retire the weaker of every two live entries on one
+    subject INTO the stronger: the weaker faded in place with `merged_into`,
+    its evidence and its (decayed) charge carried onto the stronger. Never
+    deletes. Returns `[{merged, into}]`."""
+    done: list[dict[str, str]] = []
+    while True:
+        live = [e for e in entries(state) if not e.get(MERGED_INTO_FIELD)]
+        pair = next(((a, b) for i, a in enumerate(live) for b in live[i + 1:]
+                     if same_subject(a.get("topic"), b.get("topic"))), None)
+        if pair is None:
+            return done
+        strong, weak = sorted(pair, key=lambda e: (-abs(decayed_charge(e, now)),
+                                                   str(e.get("created") or e.get("last")
+                                                       or "")))
+        _commit_decay(strong, now)
+        _commit_decay(weak, now)
+        strong["charge"] = round(clamp(as_float(strong.get("charge"))
+                                       + as_float(weak.get("charge")),
+                                       -CHARGE_MAX, CHARGE_MAX), 6)
+        merged = [*(strong.get("evidence") or [])]
+        merged.extend(r for r in (weak.get("evidence") or []) if r not in merged)
+        strong["evidence"] = merged[-EVIDENCE_KEEP:]
+        weak["status"] = FADED
+        weak["faded_at"] = iso(now)
+        weak[MERGED_INTO_FIELD] = str(strong.get("topic") or "")
+        weak[MERGED_AT_FIELD] = iso(now)
+        done.append({"merged": str(weak.get("topic") or ""),
+                     "into": str(strong.get("topic") or "")})
+
+
+def _goal_titles(store: StoreLike) -> list[str]:
+    try:
+        from . import goals
+
+        state = goals.load(store)
+    except Exception:  # noqa: BLE001 - no goals row, no titles
+        return []
+    return [str(g.get("title") or "") for member in ("goals", "archived")
+            for g in (state.get(member) or ()) if isinstance(g, Mapping)]
+
+
+def minted_refusal(topic: object, store: StoreLike | None = None, *,
+                   titles: Sequence[str] = ()) -> str:
+    """BRIEF 498 (4): why `topic` may not be minted as an interest, or "": a
+    goal's title (the store's goals, or `titles`), a task, or anything that is
+    not a subject (`is_subject`)."""
+    text = " ".join(str(topic or "").split())
+    every = [*titles, *(_goal_titles(store) if store is not None else [])]
+    if any(slug(text) == slug(t) or (content_match(text, t) and content_match(t, text))
+           for t in every if str(t).strip()):
+        return REFUSED_GOAL_TITLE
+    if _TASK_RE.match(text):
+        return REFUSED_TASK
+    if not is_subject(text):
+        return REFUSED_NOT_SUBJECT
+    return ""
 
 
 # ------------------------------------------------------------------ the decay
@@ -392,10 +549,16 @@ def subject_entry(state: Mapping[str, Any], text: object) -> dict[str, Any] | No
     have = _stems(words)
     best: dict[str, Any] | None = None
     for entry in entries(state, status=None):
-        want = _stems(entry.get("topic"))
-        if not want or len(want & have) / len(want) < THEME_CARRIED:
+        if entry.get(MERGED_INTO_FIELD):
             continue
-        if best is None or abs(as_float(entry.get("charge"))) > abs(as_float(best.get("charge"))):
+        want = _stems(entry.get("topic"))
+        carried = bool(want) and len(want & have) / len(want) >= THEME_CARRIED
+        #: BRIEF 498 (4): or the newcomer's words are mostly the entry's.
+        if not carried and not content_match(words, entry.get("topic")):
+            continue
+        key = (str(entry.get("status") or ACTIVE) == ACTIVE, abs(as_float(entry.get("charge"))))
+        if best is None or key > (str(best.get("status") or ACTIVE) == ACTIVE,
+                                  abs(as_float(best.get("charge")))):
             best = entry
     return best
 
@@ -407,7 +570,12 @@ def feed(store: StoreLike, subject: object, *, ref: object, now: float,
     does. `subject` is the goal's subject (its own, or the interest it
     cites); `about` (its title) is read when the subject names no entry. The
     one writer is still `touch`; the cap is `enforce_cap`'s. One
-    `interests.fed` row. Never raises."""
+    `interests.fed` row. Never raises.
+
+    BRIEF 498 (4): the entries are matched by content words too
+    (`subject_entry`), and a topic no entry holds is minted only when it is
+    a subject, not a goal's title nor a task (`minted_refusal`): else the row
+    says `refused` and why."""
     topic = truncate(" ".join(str(subject or "").split()), TOPIC_CHARS)
     try:
         state = load(store)
@@ -418,6 +586,17 @@ def feed(store: StoreLike, subject: object, *, ref: object, now: float,
             topic = str(entry.get("topic") or topic)
         if not topic:
             return {"result": REFUSED, "topic": ""}
+        why = "" if entry is not None else minted_refusal(
+            topic, store, titles=[str(about or "")] if goal else ())
+        if why:
+            #: BRIEF 498 (4): nothing to feed, and this is no subject to mint.
+            out = {"result": REFUSED, "topic": topic, "why": why}
+            append_ledger(store, LEDGER_SOURCE, {"event": FED_EVENT,
+                                                 "at": round(float(now), 3), "ts": iso(now),
+                                                 "goal": str(goal or ""),
+                                                 "ref": str(ref or ""), **out},
+                          writer=WRITER)
+            return out
         result = touch(state, topic, source=SOURCE_FINDING, ref=ref, now=now)
         enforce_cap(state, now)
         save(store, state, now=now)

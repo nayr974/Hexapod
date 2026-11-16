@@ -46,6 +46,27 @@ with a `limit` and no other filter is answered from the prefetch plus those
 rows, read back by id (a primary-key read of a handful of rows): the newest
 `limit` of both, which is what a live read returns. Anything else is live.
 
+BRIEF 498: THE LOOP ONLY EVER READS AN ANSWER ALREADY FETCHED. After 496 the
+moment's `_recent_act_term` was still read live on the loop, 214-653 ms
+fourteen times in an hour, for two reasons: a call the last tick did not make
+(a decide that did not reach the rung) was not taken ahead at all, and an
+answer someone else's write had unseated was read again on the loop. Now:
+
+* every call a tick made is KEPT (`KEEP_TICKS` ticks after the last one that
+  made it, at most `MAX_CALLS`) and taken again at every prefetch, so a call
+  made only now and then is still answered from the worker thread;
+* an answer a write has made stale since it was fetched is SERVED ANYWAY and
+  refreshed behind, at the next prefetch (which runs before every tick):
+  never waited for on the loop. It is at most one prefetch old, which is what
+  a read on a worker thread just before the tick would have been;
+* the one exception is the tick's OWN writes (its `append`s through this
+  front, its `set`s and `set_speech_outcome`s): a read of what the tick
+  itself wrote is read live (or, for 496's id-descending ledger read, the
+  answer plus the tick's own rows), so a tick always reads its own writes.
+
+A call never made before has no answer to serve and is read live once; it is
+taken ahead from then on.
+
 Outside `serving()`, and on any other thread, this is the store: every
 attribute passes through untouched.
 """
@@ -64,8 +85,12 @@ log = logging.getLogger(__name__)
 
 HOOK_NAME = "read-ahead"
 #: The most distinct calls one tick's record keeps; a tick that makes more
-#: reads the rest live, as before.
+#: reads the rest live, as before. BRIEF 498: also the most calls kept across
+#: ticks; past it the least recently made goes first.
 MAX_CALLS = 256
+#: BRIEF 498: a call is taken ahead for this many ticks after the last tick
+#: that made it (the moment ticks on its queue, a few times a second at most).
+KEEP_TICKS = 2000
 
 #: BRIEF 496: the append-only tables whose `query` answers are kept per
 #: `source`: written only by `append`, so the append hook sees every write.
@@ -94,8 +119,12 @@ class ReadAhead:
         #: Write generations: `table` counts every write to the table,
         #: `(table, key)` the writes to one key (`key` None for an unkeyed one).
         self._gen: dict[Any, int] = {}
-        #: The calls the last served tick made, in order: key -> (method, args, kwargs).
+        #: The calls the recent served ticks made: key -> (method, args, kwargs).
+        #: BRIEF 498: kept across ticks (`KEEP_TICKS`, `MAX_CALLS`).
         self._calls: dict[str, tuple[str, tuple[Any, ...], dict[str, Any]]] = {}
+        #: BRIEF 498: key -> the tick that last made the call.
+        self._made: dict[str, int] = {}
+        self._ticks = 0
         self._recording: dict[str, tuple[str, tuple[Any, ...], dict[str, Any]]] = {}
         #: key -> (generations it depends on, as taken BEFORE the read; the answer).
         self._ahead: dict[str, tuple[tuple[int, ...], Any]] = {}
@@ -109,6 +138,8 @@ class ReadAhead:
         self.prefetched = 0
         #: BRIEF 496: answers served from the prefetch plus the tick's own rows.
         self.patched = 0
+        #: BRIEF 498: stale answers served, refreshed at the next prefetch.
+        self.stale = 0
         store.register_view_hook(name, self._written)
         register = getattr(store, "register_append_hook", None)
         #: A store that cannot say which source an append wrote (a double)
@@ -179,6 +210,28 @@ class ReadAhead:
                 return (self._gen.get((table, key), 0), self._gen.get((table, None), 0))
             return (self._gen.get(table, 0),)
 
+    def _touched(self, method: str, args: tuple[Any, ...], kwargs: dict[str, Any]) -> bool:
+        """BRIEF 498: did the serving tick's OWN writes reach what this reads?
+        Then it is read live (read your own writes); anything else stale is
+        served and refreshed behind."""
+        call = _bind(args, kwargs) if method == "query" else {}
+        with self._lock:
+            own = dict(self._own)
+        if method == "read":
+            return any(own.get(t, 0) or own.get(("set", t), 0) for t in kwargs["tables"])
+        table = args[0] if args else kwargs.get("table")
+        if method == "get":
+            key = args[1] if len(args) > 1 else kwargs.get("key")
+            return bool(own.get(("set", table, key), 0) or own.get(table, 0))
+        if own.get(("set", table), 0):
+            return True
+        if not own.get(table, 0):
+            return False
+        sources = self._sources(args, kwargs) if call else None
+        if sources is None:
+            return True
+        return any(own.get((table, s), 0) for s in sources)
+
     def _patched(self, method: str, args: tuple[Any, ...], kwargs: dict[str, Any],
                  deps: tuple[Any, ...], answer: Any) -> Any:
         """BRIEF 496: an answer taken at `deps`, brought up to now with the
@@ -199,11 +252,12 @@ class ReadAhead:
             ids = [i for s in sources for i in self._own_ids.get((table, s), ())]
         if now is None or len(now) != len(deps):
             return _MISSING
-        #: Every write to these sources since the prefetch is one of the
-        #: tick's own, and every one of those has its id (a failed append
-        #: over-counts, and an over-count never matches).
-        since = [n - d for n, d in zip(now[1:], deps[1:], strict=True)]
-        if since != counts or len(ids) != sum(counts):
+        #: Every one of the tick's own rows has its id (a failed append
+        #: over-counts, and an over-count never matches). BRIEF 498: a row of
+        #: someone else's since the prefetch no longer sends the read live:
+        #: the answer is the prefetch's, stale by that row and refreshed at
+        #: the next prefetch, with the tick's own rows on top.
+        if not sum(counts) or len(ids) != sum(counts):
             return _MISSING
         merged = {int(r["id"]): r for r in copy.deepcopy(answer)}
         for row in self._store.query(table, where={"id": ids}):
@@ -212,8 +266,9 @@ class ReadAhead:
 
     # -- the two halves -------------------------------------------------------
     def prefetch(self) -> int:
-        """Take the last tick's reads again. On a worker thread. Never raises:
-        a read that fails here is read live in the tick, and fails there."""
+        """Take the recent ticks' reads again (BRIEF 498: every call kept, not
+        only the last tick's). On a worker thread. Never raises: a read that
+        fails here is read live in the tick, and fails there."""
         ahead: dict[str, tuple[tuple[int, ...], Any]] = {}
         for key, (method, args, kwargs) in list(self._calls.items()):
             deps = self._depends(method, args, kwargs)
@@ -239,9 +294,26 @@ class ReadAhead:
             yield
         finally:
             self._serving = None
-            self._calls = self._recording
+            self._keep(self._recording)
             self._recording = {}
-            self._ahead = {}
+
+    def _keep(self, made: dict[str, tuple[str, tuple[Any, ...], dict[str, Any]]]) -> None:
+        """BRIEF 498: fold one tick's calls into the kept set, dropping those
+        no tick has made for `KEEP_TICKS`, then the least recently made past
+        `MAX_CALLS`. The answers stay until the next prefetch replaces them."""
+        self._ticks += 1
+        for key, call in made.items():
+            self._calls[key] = call
+            self._made[key] = self._ticks
+        gone = [k for k, t in self._made.items() if self._ticks - t >= KEEP_TICKS]
+        over = len(self._made) - len(gone) - MAX_CALLS
+        if over > 0:
+            kept = sorted((k for k in self._made if k not in set(gone)),
+                          key=self._made.__getitem__)
+            gone.extend(kept[:over])
+        for key in gone:
+            self._calls.pop(key, None)
+            self._made.pop(key, None)
 
     def _call(self, method: str, args: tuple[Any, ...], kwargs: dict[str, Any]) -> Any:
         if method == "read":
@@ -269,6 +341,12 @@ class ReadAhead:
                 self.served += 1
                 self.patched += 1
                 return patched
+            if not self._touched(method, args, kwargs):
+                #: BRIEF 498: stale by someone else's write: served, never
+                #: waited for on the loop; the next prefetch takes it again.
+                self.served += 1
+                self.stale += 1
+                return copy.deepcopy(answer)
             self._ahead.pop(key, None)
         self.live += 1
         return self._call(method, args, kwargs)
@@ -300,9 +378,27 @@ class ReadAhead:
                 self._own_ids.setdefault((table, src), []).append(int(rowid))
         return rowid
 
+    def set(self, table: str, key: str, value: Any, *, writer: str) -> Any:
+        """BRIEF 498: the store's `set`; on the serving thread it is counted
+        first as the tick's own, so a read of it is live (`_touched`)."""
+        self._mine(("set", table), ("set", table, key))
+        return self._store.set(table, key, value, writer=writer)
+
+    def set_speech_outcome(self, *args: Any, **kwargs: Any) -> Any:
+        """BRIEF 498: as `set`, for the `turns` row it writes."""
+        self._mine(("set", "turns"))
+        return self._store.set_speech_outcome(*args, **kwargs)
+
+    def _mine(self, *keys: Any) -> None:
+        if self._serving != threading.get_ident():
+            return
+        with self._lock:
+            for k in keys:
+                self._own[k] = self._own.get(k, 0) + 1
+
     def describe(self) -> dict[str, int]:
         return {"served": self.served, "live": self.live, "prefetched": self.prefetched,
-                "patched": self.patched}
+                "patched": self.patched, "stale": self.stale}
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self._store, name)
