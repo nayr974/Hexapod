@@ -664,9 +664,10 @@ Everything here obeys one law: **modulate, never command.**
 ## 6. Wanting: the forward-pointing ledgers
 
 Deterministic ledgers give the robot things to want, wonder, commit to and
-repeat. Each does its lifecycle in plain code, spends at most one model call in
-the nightly pass, surfaces through the self block and the agenda, and is
-written by tools the model calls as itself.
+repeat. Each does its lifecycle in plain code, is worked on by the nightly pass
+and by the idle mind by day (how often is a pressure, never a count), surfaces
+through the self block and the agenda, and is written by tools the model calls
+as itself.
 
 **6.1 Goals.** A few self-set goals with horizons and kinds (project,
 practice, relational), minted by the nightly pass or by the idle mind by day, each
@@ -841,7 +842,8 @@ are the same loop.
 `person.enter` row, the scene's arrival opening, a mood nudge. Rituals may
 have an item due (the morning greeting, confirmed over days); the agenda may
 hold an ask the nightly pass armed for his arrival, still subject to its own
-guards (identity confirmed, the subject not in the room, once a day). The
+guards (identity confirmed, the subject not in the room, and a pressure against
+asking again that fades over the day). The
 moment answers his first look with a glance, reads the opening, and if the
 greeting's benefit clears its cost it is one sentence, coloured by the stance
 line, carrying the armed question or not. The exchange resets the connection

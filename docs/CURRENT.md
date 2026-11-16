@@ -2068,6 +2068,9 @@ true->false (14 shared only "robot", 6 only "card"/"brand"). 509's code is live 
 bound. `own_line` ends on `mind.inner_life.armed` trigger=conversation_ended (the 300 s gap is gone). Gaps: no
 lyrics source; only the reply history is changed. FINDING: ROON HAS NOT SCROBBLED SINCE 11-08 and the music
 state reads stopped, though a song was playing on 11-16. Brief 510 written.
+509 follow-up: first FINAL reply after the restart (run 22789, 23:24:21Z) 22400/26517 cached, 84.5% (before:
+96-98%); a one-time re-prefill of newly rendered "heard in the room" lines is gx10-2's reading, the next
+turns to confirm. Section 6's intro and section 10's "once a day" are rewritten (no stale prose is known).
 Next: 510; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
