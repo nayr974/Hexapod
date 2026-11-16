@@ -1995,7 +1995,18 @@ doubles; not live-tested): on an admitted voice turn "mute yourself" / "mute you
 acknowledgement, and when its audio has played `MuteSwitch.mute_by_voice` sets the mute (row `body.mute_by_voice`).
 Gaps: a request folded into an already-queued turn, or a refused reply, never mutes. bcf7615c: `test_495`
 same_subject_twice was a clock fuse across the 04:00 robot-day turn, fixed. 499 and 500 still to come.
-Next: 499, then 500; his eyes on the head at rest, the camera thoughts, how forthcoming the robot now is, and
+499 INTERIM (cfc2e2e2 on origin 06:53:28Z, published 06:53:43Z; `bench/499/step0.md`): none of the 4 findings
+was spoken: each valued 6.0 against rung 4's floor 8.0, and his arrival never offered them. Now 9.0 for a
+finding on a goal he raised (5 of 6; the robot's own VG goal stays 6.0); `interests.merged` 08:46:24Z folded the
+VG pair. The DONE waits on the first live tell. The planning session refused "a tell does not stamp
+`last_proactive_at`" (decision 189); 500's amendment restored it.
+500 LANDED (2026-11-16 12:09Z; 4a280481 + e0ee4c31 on origin 12:04:32Z, published 12:04:53Z W0 E0). Step 0
+(`bench/500/step0.md`): 17 sleeve lines since 11-15: 4 arrival replies and 4 steered replies (from the sealed
+On my mind and the goal step in the prompt), 5 on his own subject, 4 unprompted. Built: subject pressure in
+`Gate.decide` 12.0, half-life 4 h ignored / 30 min taken up, cleared when he raises it; one question across
+goals (`asked_by`); the goal line only on a turn on its subject; a told finding stamps and adds said and
+subject pressure. Not covered: sleeve preoccupations and curiosities in On my mind reach every reply. Brief 502.
+Next: 502, 499's DONE; his eyes on the head at rest, the camera thoughts, how forthcoming the robot now is, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2413,7 +2424,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 499 (what the robot found reaches him; any two interests on one subject merge) -> 500 (decision 189: a subject just raised is harder to raise again; `docs/tasks/500-a-subject-just-raised-is-harder-to-raise-again.md`) -> then briefs from it and his reports. THE PLANNING
+party once 347 is done. Order: 502 (On my mind does not steer a reply; 501's two gaps) -> then briefs from it and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2436,7 +2447,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 499 (`docs/tasks/499-what-it-found-reaches-him.md`): NOW. 476-498 LANDED (498: 76cf14c0).
+2a. 502 (`docs/tasks/502-on-my-mind-does-not-steer-a-reply.md`): NOW. 499's DONE waits on the first live tell. 476-501 LANDED (500: e0ee4c31).
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
