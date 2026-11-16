@@ -272,6 +272,9 @@ def test_THE_DECLARED_SITES_ARE_THE_ONES_IN_THE_TREE():
         #: withdrawal but a SAMPLE -- and 255 step 3's floors are read off
         #: the samples.
         "turn.gate.addressed",
+        #: BRIEF 501: "mute yourself" -- its read at the gate and its set at
+        #: the acknowledgement's end. A raise costs a mute he asked for.
+        "turn.gate.mute",
         #: 211 step 2c: the mind's and the nightly's attach in `_lifespan`,
         #: which were `contextlib.suppress` and left no row at all.
         "mind.attach", "nightly.attach",

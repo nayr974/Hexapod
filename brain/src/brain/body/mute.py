@@ -51,6 +51,7 @@ __all__ = [
     "MUTE_STATE_TABLE",
     "MUTE_SOURCES",
     "SOURCE_LEAVE",
+    "SOURCE_VOICE",
     "MuteSwitch",
     "muted_from_row",
 ]
@@ -112,7 +113,11 @@ SOURCE_GESTURE = "gesture"
 #: BRIEF 489 (decision 188): the third asker, and the only one that only ever
 #: UNMUTES -- his leaving, as perception's `person.leave` says it.
 SOURCE_LEAVE = "leave"
-MUTE_SOURCES: tuple[str, ...] = (SOURCE_CONSOLE, SOURCE_GESTURE, SOURCE_LEAVE)
+#: BRIEF 501 (decision 190): the fourth asker, and the only one that only ever
+#: MUTES -- his "mute yourself", after the robot's acknowledgement has played.
+SOURCE_VOICE = "voice"
+MUTE_SOURCES: tuple[str, ...] = (SOURCE_CONSOLE, SOURCE_GESTURE, SOURCE_LEAVE,
+                                 SOURCE_VOICE)
 
 
 class MuteSwitch:
@@ -321,6 +326,37 @@ class MuteSwitch:
         return MuteSwitch(self.store, broadcast=self.broadcast, writer=self.writer,
                           ledger=ledger).set(False, source=SOURCE_LEAVE,
                                              session=session, cause=cause)
+
+    def mute_by_voice(
+        self,
+        cause: Mapping[str, Any],
+        *,
+        session: str | None = None,
+    ) -> dict[str, Any]:
+        """**BRIEF 501: HE SAID "MUTE YOURSELF", SO THE CONSOLE MUTE GOES ON.**
+
+        Decision 190. `cause` names the turn that asked (`run_id`, `who`,
+        `phrase_index`, `chars`, `at`), and the gate calls this only once the
+        Pi's speaker report for that turn's run has landed, so the
+        acknowledgement has been heard first. It is `set(True)` -- the very
+        call the console's own mute makes -- so `state.mute`, the knob mirror,
+        the body frame and the console's badge move together, and exactly ONE
+        ledger row, `body.mute_by_voice`, carries the cause. Nothing here can
+        hear "unmute": the console or his leaving (489) takes it off.
+        """
+        from ..row_keys import BODY_MUTE_BY_VOICE_EVENT, EVENT
+        from .telemetry import LEDGER_SOURCE
+
+        def ledger(_action: str, line: dict[str, Any]) -> None:
+            self.store.append(
+                "ledger",
+                {"source": LEDGER_SOURCE, "json": {EVENT: BODY_MUTE_BY_VOICE_EVENT, **line}},
+                writer=self.writer,
+            )
+
+        return MuteSwitch(self.store, broadcast=self.broadcast, writer=self.writer,
+                          ledger=ledger).set(True, source=SOURCE_VOICE,
+                                             session=session, cause=dict(cause))
 
     def toggle(self, *, source: str, session: str | None = None) -> dict[str, Any]:
         """Read, invert, write. What the double tap does.

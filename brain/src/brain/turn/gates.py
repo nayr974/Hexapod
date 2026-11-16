@@ -110,6 +110,7 @@ from ..row_keys import (
     SWALLOWED_SITE_GATE_ADDRESSING,
     SWALLOWED_SITE_GATE_DISMISSAL,
     SWALLOWED_SITE_GATE_FLOOR,
+    SWALLOWED_SITE_GATE_MUTE,
     SWALLOWED_SITE_GATE_PRESENCE,
     SWALLOWED_SITE_GATE_REST,
 )
@@ -192,6 +193,11 @@ REST_STIR = 0.15
 HYST_BAND = 0.06
 #: `rest.py:43`: broadcast on a depth change of at least this.
 FRAME_DEPTH_STEP = 0.05
+
+#: BRIEF 501: how many "mute yourself" requests may wait for their run's
+#: speaker report at once. One is the live case; the bound only keeps a run
+#: that never reports (coalesced away, refused) from accumulating.
+MUTE_PENDING_MAX = 8
 #: **BRIEF 459: THE DEPTH AT WHICH THE ROBOT IS QUIET.** The eyes' heavy-blink
 #: stage starts here (`body/shell/eyes.py:HEAVY_BLINK_DEPTH`, the body's own
 #: constant), and from the first heavy blink the robot bids for nothing
@@ -2162,6 +2168,16 @@ class GateStack:
         #: question was put and this box cannot answer it" is what makes the
         #: absence countable rather than silent.
         self.ask_addressed: Callable[[str], Any] | None = None
+        #: BRIEF 501: set by `Brain` through `bind` -- set the console mute on
+        #: by his voice, `(cause) -> result` (`Brain._voice_mute`, over
+        #: `MuteSwitch.mute_by_voice`). None on a stack built without a brain:
+        #: the request is still recognised and acknowledged, and nothing mutes.
+        self.mute_by_voice: Callable[[Mapping[str, Any]], Any] | None = None
+        #: BRIEF 501: run id -> the cause of a "mute yourself" his admitted
+        #: turn carried, waiting for that run's speaker report. Bounded by
+        #: count (`MUTE_PENDING_MAX`), never by a clock: a run that never
+        #: reports (coalesced away, refused) is simply evicted.
+        self._mute_pending: dict[str, dict[str, Any]] = {}
         #: BRIEF 359's counters, process-local like every `/health` counter.
         self._addressing_counts: dict[str, int] = {
             "bid_no_window": 0, "reply_refused_no_who": 0}
@@ -2204,6 +2220,7 @@ class GateStack:
         withdraw: Callable[[str, float], Any] | None = None,
         ask_dismissal: Callable[[str], Any] | None = None,
         ask_addressed: Callable[[str], Any] | None = None,
+        mute_by_voice: Callable[[Mapping[str, Any]], Any] | None = None,
     ) -> None:
         """Wire the engine's and the brain's own state in.
 
@@ -2219,6 +2236,8 @@ class GateStack:
             self.ask_dismissal = ask_dismissal
         if ask_addressed is not None:
             self.ask_addressed = ask_addressed
+        if mute_by_voice is not None:
+            self.mute_by_voice = mute_by_voice
 
     # -- the decision -----------------------------------------------------
 
@@ -2408,6 +2427,14 @@ class GateStack:
         self._start_addressed_shadow(turn, wall=wall, ruling=ruling)
         if stands is not None:
             return stands
+        #: BRIEF 501: past the addressing gate, so only a voice turn of his
+        #: the robot is answering -- never overheard speech (dropped above,
+        #: or `ruling.drop` in shadow) and never the robot's own (not voice,
+        #: returned at the top) -- can ask for the mute.
+        #: A fail-open verdict judged nothing, so it cannot carry the request.
+        if (self.config.addressing_mode != MODE_OFF and not ruling.drop
+                and ruling.verdict != "addressing:fail-open"):
+            self._note_mute_request(turn, wall)
 
         return self._early_wake(turn, trace, frames_out, name=wake_on_name)
 
@@ -3459,6 +3486,57 @@ class GateStack:
                 self._swallowed(SWALLOWED_SITE_GATE_ADDRESSING, exc)
             return None
 
+    def _note_mute_request(self, turn: Turn, wall: float) -> None:
+        """BRIEF 501: his admitted turn said "mute yourself"; hold the mute.
+
+        The turn is given one line asking for a short acknowledgement, and the
+        cause waits under the turn's run id for that run's speaker report
+        (`note_speaker_drained`), so the mute goes on when the acknowledgement
+        has been heard and never before. "Be quiet" is not touched: the two
+        lists are separate. Never raises: a request that cannot be read is a
+        sentence answered as any other.
+        """
+        try:
+            mod = _addressing_mod()
+            index = mod.mute_request_in(turn.text or "")
+            if index is None or not turn.run_id:
+                return
+            line = mod.MUTE_REQUEST_ACK_LINE
+            turn.system_context = (f"{turn.system_context}\n{line}"
+                                   if turn.system_context else line)
+            self._mute_pending[str(turn.run_id)] = {
+                "event": "turn",
+                "run_id": str(turn.run_id),
+                "who": (turn.speaker or "").strip() or None,
+                "phrase_index": int(index),
+                "chars": len(turn.text or ""),
+                "at": _addressing_stamp(wall),
+            }
+            while len(self._mute_pending) > MUTE_PENDING_MAX:
+                self._mute_pending.pop(next(iter(self._mute_pending)))
+            log.info("mute: %s asked for the mute on run %s; set after its "
+                     "acknowledgement plays", turn.speaker, turn.run_id)
+        except Exception as exc:  # noqa: BLE001 - a request never costs a turn
+            log.warning("mute: the request was not read", exc_info=True)
+            if self._swallowed is not None:
+                self._swallowed(SWALLOWED_SITE_GATE_MUTE, exc)
+
+    def _mute_after_speech(self, run_id: str | None) -> Any:
+        """BRIEF 501: the acknowledgement's audio ended; set the mute. Once."""
+        if not run_id:
+            return None
+        cause = self._mute_pending.pop(str(run_id), None)
+        if cause is None or self.mute_by_voice is None:
+            return None
+        try:
+            return self.mute_by_voice(cause)
+        except Exception as exc:  # noqa: BLE001 - a telemetry frame is never lost
+            log.warning("mute: the voice mute for run %s was not set", run_id,
+                        exc_info=True)
+            if self._swallowed is not None:
+                self._swallowed(SWALLOWED_SITE_GATE_MUTE, exc)
+            return None
+
     def note_speaker_drained(self, run_id: str | None) -> str | None:
         """260 AMENDMENT: the Pi's speaker report landed. Re-stamp the base.
 
@@ -3481,7 +3559,11 @@ class GateStack:
 
         Never raises, for the reason every gate here does not: a window base
         is not worth a dropped telemetry frame.
+
+        BRIEF 501: this is also the instant a "mute yourself" his turn asked
+        for is set -- the room's end of the acknowledgement, keyed by run.
         """
+        self._mute_after_speech(run_id)
         if self.config.addressing_mode == MODE_OFF:
             return None
         try:

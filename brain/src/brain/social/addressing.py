@@ -64,6 +64,9 @@ __all__ = [
     "arrival_in_conversation",
     "closed",
     "dismissal_candidate_in",
+    "MUTE_REQUEST_PHRASES",
+    "MUTE_REQUEST_ACK_LINE",
+    "mute_request_in",
     "name_token",
     "step_arrival",
     "step_robot_spoke",
@@ -607,6 +610,56 @@ def dismissal_candidate_in(text: str) -> int | None:
         if _phrase_matches(phrase, hit):
             return i
     return None
+
+
+#: **BRIEF 501 (DECISION 190): "MUTE YOURSELF" -- A SEPARATE LIST, NOT AN EIGHTH
+#: DISMISSAL PHRASE.** Ryan: "In addition to the "be quiet" feature where it
+#: goes back to overhearing things, add a "mute yourself" command that turns
+#: on the actual microphone mute". "Be quiet" stays exactly as it is, so these
+#: are NOT in `mind.route.TOLD_SILENT_PHRASES` (a hit there would also
+#: withdraw and close the conversation); they are read on the same route --
+#: the gate, after the addressing gate admitted his voice turn -- by
+#: `mute_request_in` below. The same plain shape the dismissal list allows:
+#: word-bounded, case-insensitive, one alternation per entry. The INDEX rides
+#: on the `body.mute_by_voice` row's `cause`, as the dismissal row's does.
+MUTE_REQUEST_PHRASES: tuple[str, ...] = (
+    "mute yourself",
+    "mute your mic(?:rophone)?",
+    "mute the mic(?:rophone)?",
+)
+
+#: The line his turn carries into the reply so the robot says ONE short
+#: acknowledgement; the mute itself goes on when that audio has ended
+#: (`GateStack.note_speaker_drained`). No negation in it, so it is never a
+#: directive the echo guard would refuse a restatement of.
+MUTE_REQUEST_ACK_LINE = (
+    "He has asked you to mute your microphone. Answer with one short "
+    "acknowledgement of a few words, such as \"Muting my microphone.\" "
+    "The microphone mutes as soon as you finish speaking."
+)
+
+
+def mute_request_in(text: str) -> int | None:
+    """Which mute phrase this utterance carries, as its INDEX, or None.
+
+    BRIEF 501. A phrase preceded by a negation in the two words before it
+    ("don't mute yourself", "do not mute the mic") is not a request; neither is
+    "unmute yourself", which the word boundary already refuses. Pure: the gate
+    decides whether the turn was his and the robot's to answer.
+    """
+    import re
+
+    body = text or ""
+    for i, phrase in enumerate(MUTE_REQUEST_PHRASES):
+        for found in re.finditer(r"\b(?:" + phrase + r")\b", body, re.IGNORECASE):
+            before = body[: found.start()].lower().split()[-2:]
+            if any(w in _MUTE_NEGATIONS for w in before):
+                continue
+            return i
+    return None
+
+
+_MUTE_NEGATIONS = frozenset({"don't", "dont", "don\u2019t", "not", "never", "no"})
 
 
 def _phrase_matches(phrase: str, hit: str) -> bool:

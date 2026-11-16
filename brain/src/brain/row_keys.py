@@ -179,6 +179,7 @@ __all__ = [
     "BODY_TOUCH_EVENT",
     "BODY_GESTURE_EVENT",
     "BODY_MUTE_RELEASED_EVENT",
+    "BODY_MUTE_BY_VOICE_EVENT",
     "BODY_EMOTION_EVENT",
     "BODY_REST_EVENT",
     "CAMERA_HEAL_DECIDED_EVENT",
@@ -581,6 +582,7 @@ __all__ = [
     "SWALLOWED_SITE_HISTORY_ROW",
     "SWALLOWED_SITE_GATE_ADDRESSING",
     "SWALLOWED_SITE_GATE_DISMISSAL",
+    "SWALLOWED_SITE_GATE_MUTE",
     "SWALLOWED_SITE_GATE_ADDRESSED",
     "SWALLOWED_SITES",
     "SWALLOWED_EXC_TYPE",
@@ -3343,6 +3345,13 @@ BODY_GESTURE_EVENT = "body.gesture"
 #: it (`cause`: `event`, `row_id`, `at`, `key`, `identity`). A leave with the
 #: mute off writes nothing, so a count of these is a count of releases.
 BODY_MUTE_RELEASED_EVENT = "body.mute_released"
+#: BRIEF 501. One row per console mute SET BECAUSE HE SAID "MUTE YOURSELF":
+#: written by `body/mute.py:MuteSwitch.mute_by_voice`, through the same `set`
+#: the console's own mute takes, once the Pi's speaker report for the
+#: acknowledgement's run has landed. Keys: `action` (`mute`), `muted`,
+#: `clients`, `source` (`voice`) and `cause` (`event` `turn`, `run_id`,
+#: `who`, `phrase_index`, `chars`, `at`) naming the turn that asked.
+BODY_MUTE_BY_VOICE_EVENT = "body.mute_by_voice"
 #: TASK 40 PART F. One row per RUN that carried an `[EMOTION:x]` tag: how many
 #: frames went out, which tags, how many the prompt's near-miss table had to
 #: map, and how many were dropped for being outside the eleven. It carries
@@ -3663,7 +3672,8 @@ GAZE_HOLD_WRITES: frozenset[str] = frozenset({
 
 BODY_EVENTS: frozenset[str] = frozenset({
     BODY_POSE_EVENT, BODY_TOUCH_EVENT, BODY_IMU_EVENT, BODY_GESTURE_EVENT,
-    BODY_MUTE_RELEASED_EVENT, BODY_EMOTION_EVENT, BODY_REST_EVENT, BODY_SFX_EVENT,
+    BODY_MUTE_RELEASED_EVENT, BODY_MUTE_BY_VOICE_EVENT,
+    BODY_EMOTION_EVENT, BODY_REST_EVENT, BODY_SFX_EVENT,
     BODY_SPEAKER_EVENT,
     BODY_SFX_SUPPRESSED_EVENT, BODY_DOA_EVENT,
     CAMERA_HEAL_DECIDED_EVENT, CAMERA_HEAL_OUTCOME_EVENT,
@@ -4174,6 +4184,11 @@ SWALLOWED_SITE_GATE_DISMISSAL = "turn.gate.dismissal"
 #: construction: this one fires at the turn rate.
 SWALLOWED_SITE_GATE_ADDRESSED = "turn.gate.addressed"
 
+#: BRIEF 501: "mute yourself" -- the request's read at the gate and the mute
+#: set at the acknowledgement's end. Its own slug: what an exception here
+#: costs is a mute he asked for, which is neither a withdrawal nor a sample.
+SWALLOWED_SITE_GATE_MUTE = "turn.gate.mute"
+
 #: Every slug declared, so a reader can assert it knows all of them.
 #: 211 step 2c: the two attaches in `_lifespan`. A mind or a nightly whose
 #: jobs fail to register starts a brain that looks healthy and simply never
@@ -4217,7 +4232,7 @@ SWALLOWED_SITES: frozenset[str] = frozenset({
     SWALLOWED_SITE_AMBIENT_HOLD, SWALLOWED_SITE_HISTORY_BOUNDARY,
     SWALLOWED_SITE_GATE_PRESENCE, SWALLOWED_SITE_GATE_REST, SWALLOWED_SITE_GATE_FLOOR,
     SWALLOWED_SITE_GATE_ADDRESSING, SWALLOWED_SITE_GATE_DISMISSAL,
-    SWALLOWED_SITE_GATE_ADDRESSED,
+    SWALLOWED_SITE_GATE_ADDRESSED, SWALLOWED_SITE_GATE_MUTE,
 })
 
 #: `json.exc_type`: the exception CLASS NAME, `type(exc).__name__`, and

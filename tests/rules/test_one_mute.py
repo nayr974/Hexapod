@@ -105,7 +105,7 @@ def test_an_unreadable_store_reports_unmuted_and_says_so(switch, caplog):
 def test_the_source_vocabulary_is_closed(switch):
     with pytest.raises(ValueError, match="mute source"):
         switch.set(True, source="somebody")
-    assert mutemod.MUTE_SOURCES == ("console", "gesture", "leave")  # 489: his leaving
+    assert mutemod.MUTE_SOURCES == ("console", "gesture", "leave", "voice")  # 489, 501
 
 
 def test_the_ledger_line_names_who_asked(switch):

@@ -2382,6 +2382,20 @@ class Brain:
             return None
         return mute.release_on_leave(wake.payload or {}, row_id=wake.row_id, ts=wake.at)
 
+    def _voice_mute(self, cause: Any) -> dict[str, Any] | None:
+        """BRIEF 501 (decision 190): his "mute yourself" sets the console mute.
+
+        Called by the gate stack once the acknowledgement's run has played
+        (`GateStack.note_speaker_drained`). Late-bound over `self.mute`, the
+        ONE `MuteSwitch` the double tap and the leave hold;
+        `mute_by_voice` is a `set(True)`, so the console, the body and the
+        knob mirror see one state. None before `start()` builds the switch.
+        """
+        mute = self.mute
+        if mute is None:
+            return None
+        return mute.mute_by_voice(cause or {})
+
     def _gaze_room_hold(self, who: str, since: float, at: float) -> str | None:
         """BRIEF 386: does the room still hold `who` while his face is lost?
 
@@ -2653,9 +2667,12 @@ class Brain:
         #: same reasons. It is the SHADOW ask -- nothing consumes its answer
         #: -- and binding it costs nothing on a box whose knob is off,
         #: because `_addressed_shadow` checks the config before it is called.
+        #: BRIEF 501: his "mute yourself", late-bound over `self.mute` (built
+        #: in `start()`), for `_leave_unmute`'s reason.
         self.gates.bind(withdraw=self._social_withdraw,
                         ask_dismissal=self._ask_dismissal,
-                        ask_addressed=self._ask_addressed)
+                        ask_addressed=self._ask_addressed,
+                        mute_by_voice=self._voice_mute)
         # TASK 70 PART A.3, why the gate stack and the `rest` family are built
         # ABOVE `_render_prelude`/`_align` and not below them: `rest` is a tool
         # like any other, so registering it after the alignment left the boot
