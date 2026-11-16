@@ -1290,6 +1290,157 @@ def stop_without_close_wait(api: Any, *, wait_s: float = CLOSE_WAIT_S) -> bool:
     return True
 
 
+#: ======================================================================
+#: BRIEF 510: THE LINK SAYS WHAT IT IS, AND THE ZONE IS LISTENED TO
+#:
+#: STEP 0 (gx10-1, 2026-11-16): from the last scrobble (2026-11-08T17:30Z)
+#: the link never dropped for long and was never refused -- every boot
+#: connected, every tick read the Office zone `stopped` -- and "Fix You"
+#: played between the 20:10Z and 20:20Z ticks. The scrobbler SAMPLED the
+#: client's cached zone every ten minutes and never listened to the zone
+#: subscription the client already holds, so a track shorter than the gap
+#: was never seen. So: the zone's changes are listened to (`listen`), the
+#: tick ASKS the core (`ask_zones`, the core's own `get_zones`, not the
+#: cache), and the link reads one of three states, on `/health`.
+#: ======================================================================
+
+LINK_LINKED = "linked"
+LINK_UNLINKED = "unlinked"
+LINK_UNAUTHORISED = "unauthorised"
+LINK_STATES = (LINK_LINKED, LINK_UNLINKED, LINK_UNAUTHORISED)
+
+#: How long a connect waits for the core to REGISTER the extension. The
+#: library's `blocking_init` waits for ever, so a core that answers and never
+#: registers us (the extension disabled, its authorisation revoked) held the
+#: scrobble's thread for ever and, since `_api` stayed None, built one more
+#: blocked client per tick. Ten seconds: a registered extension's handshake
+#: is one round trip on the LAN; this bounds a read, not an outage.
+REGISTER_WAIT_S = 10.0
+
+#: Ryan's one sentence, carried on the reading so `/health` says where.
+ENABLE_WHERE = "Roon, Settings, Extensions: enable \"Hexapod\""
+NO_TOKEN_WHY = ("no token file: the extension has never been enabled (" +
+                ENABLE_WHERE + ")")
+UNREGISTERED_WHY = ("the core answers and has not registered the extension (" +
+                    ENABLE_WHERE + ")")
+SILENT_WHY = "the socket was open and the core did not answer a zone read"
+CLOSED_WHY = "the socket to the core is closed; the client is reconnecting"
+NOT_CONNECTED_WHY = "the core has not answered the extension's socket"
+NOT_READ_WHY = "not read since this brain started"
+
+
+class LinkError(RuntimeError):
+    """The link is not linked, and which of the other two it is."""
+
+    def __init__(self, state: str, why: str, *, silent: bool = False) -> None:
+        super().__init__(f"{state}: {why}")
+        self.state, self.why, self.silent = state, why, silent
+
+
+def zone_row(zone: Mapping[str, Any]) -> dict[str, str]:
+    """One `roonapi` zone in the `{zone, state, title, artist}` shape."""
+    now = (zone.get("now_playing") or {}).get("three_line") or {}
+    return {
+        "zone": str(zone.get("display_name") or ""),
+        "state": str(zone.get("state") or ""),
+        "title": str(now.get("line1") or ""),
+        "artist": str(now.get("line2") or ""),
+    }
+
+
+def _reading(row: Mapping[str, str], zone: str) -> dict[str, Any]:
+    return {"state": row["state"], "title": row["title"], "artist": row["artist"],
+            "album": "", "zone": zone}
+
+
+class MusicLink:
+    """What the scrobbler's source last learned of the link, and who listens.
+
+    One transition is one log line: lost once, regained once, and a link that
+    stays down for a day says nothing more. Thread-safe: the zone events
+    arrive on the client's socket thread.
+    """
+
+    def __init__(self, zone: str, *, clock: Any = None) -> None:
+        self.zone = zone or ZONE_DEFAULT
+        self._clock = clock or time.time
+        self._lock = threading.Lock()
+        self.state: str | None = None
+        self.why = ""
+        self.since: float | None = None
+        self._lost_at: float | None = None
+        self._listeners: list[Any] = []
+        self._watched: Any = None
+        self.events = 0
+
+    def note(self, state: str, why: str = "") -> None:
+        at = self._clock()
+        with self._lock:
+            before = self.state
+            if state == before and why == self.why:
+                return
+            self.state, self.why = state, why
+            if state != before:
+                self.since = at
+            lost_at = self._lost_at
+            if state != LINK_LINKED and before == LINK_LINKED:
+                self._lost_at = at
+            elif state == LINK_LINKED:
+                self._lost_at = None
+        if state == before:
+            return
+        if state != LINK_LINKED and before == LINK_LINKED:
+            log.warning("roon: lost the core (%s: %s)", state, why)
+        elif state == LINK_LINKED and lost_at is not None:
+            log.info("roon: regained the core after %.0f s", at - lost_at)
+        elif state != LINK_LINKED and before is None:
+            log.warning("roon: the music link reads %s (%s)", state, why)
+
+    def reading(self) -> dict[str, Any]:
+        with self._lock:
+            return {"state": self.state or LINK_UNLINKED,
+                    "why": self.why if self.state else NOT_READ_WHY,
+                    "since": self.since, "events": self.events}
+
+    def listen(self, fn: Any) -> None:
+        with self._lock:
+            if fn not in self._listeners:
+                self._listeners.append(fn)
+
+    def watch(self, adapter: Any) -> None:
+        """Hear `adapter`'s zone changes. Idempotent per adapter."""
+        with self._lock:
+            if adapter is self._watched:
+                return
+            self._watched = adapter
+        hook = getattr(adapter, "listen", None)
+        if callable(hook):
+            hook(self._changed)
+
+    def _changed(self, adapter: Any) -> None:
+        if adapter is not self._watched:
+            return  # a client this source has already given up
+        cached = getattr(adapter, "cached_now_playing", None)
+        if not callable(cached):
+            return
+        try:
+            reading = cached(self.zone)
+        except Exception:  # noqa: BLE001 - an event never kills the socket thread
+            log.debug("roon: a zone event could not be read", exc_info=True)
+            return
+        if reading is None:
+            return
+        with self._lock:
+            self.events += 1
+            listeners = list(self._listeners)
+        self.note(LINK_LINKED)
+        for fn in listeners:
+            try:
+                fn(reading)
+            except Exception:  # noqa: BLE001 - one listener is not the link
+                log.warning("roon: a zone listener failed", exc_info=True)
+
+
 class RoonAdapter:
     """THE ONE SEAM over `roonapi`, so every test fakes this and not a library.
 
@@ -1305,9 +1456,26 @@ class RoonAdapter:
     """
 
     def __init__(self, host: str, port: int, token: str | None,
-                 *, api: Any = None) -> None:
+                 *, api: Any = None, api_class: Any = None,
+                 register_wait_s: float | None = None) -> None:
         self.host, self.port, self._token = host, port, token
         self._api = api
+        #: BRIEF 510: the class to build (the library's by default, resolved
+        #: at connect), the registration wait, and the one construction in
+        #: flight. `_pending` is the instance whose `__init__` is still
+        #: blocked on the core registering us; it is never built twice.
+        self._api_class = api_class
+        self._register_wait_s = register_wait_s
+        self._connect_lock = threading.Lock()
+        self._pending: Any = None
+        self._pending_done: threading.Event | None = None
+        self._pending_error: BaseException | None = None
+        #: The core did not answer the last zone read on an open socket.
+        self._silent = False
+        #: Zone-change listeners (`MusicLink.watch`), called with this adapter.
+        self._listeners: list[Any] = []
+        #: Times the subscription's cache was seen behind the core's answer.
+        self.stale_reads = 0
         #: 292: whether `close()` may stop this client. An injected `api` is
         #: the caller's, and reaching into it would be a repair acting
         #: outside its own object.
@@ -1330,21 +1498,172 @@ class RoonAdapter:
         leave the first connection on the unpatched class until its first
         reconnect, which is a fix that works only once it has already failed.
         """
-        if self._api is None:
-            from roonapi import RoonApi
+        if self._api is not None:
+            return self._api
+        with self._connect_lock:
+            if self._api is not None:
+                return self._api
+            if self._pending is None:
+                cls = self._api_class
+                if cls is None:
+                    from roonapi import RoonApi as cls  # type: ignore[no-redef]
 
-            install_keepalive_fix()
-            self._api = RoonApi(EXTENSION_INFO, self._token, self.host,
-                                self.port, blocking_init=True)
-            self._owned = True
-            #: 292: the detector's proof that its subject exists. A client
-            #: that connected is the only thing that can flap, so the count
-            #: of them is what turns "no storm" from an assumption into a
-            #: reading. Counted HERE and not at `RoonAdapter.__init__`:
-            #: building an adapter opens no socket.
-            with contextlib.suppress(Exception):
-                SOCKET_WATCH.note_client()
+                install_keepalive_fix()
+                #: BRIEF 510: THE INSTANCE BEFORE ITS `__init__`, so that while
+                #: the library blocks waiting for the core to register us its
+                #: socket can be read (`link`) and stopped (`close`). Built on
+                #: its own thread, once: a second call waits on the same one.
+                api = cls.__new__(cls)
+                done = threading.Event()
+                self._pending, self._pending_done = api, done
+                self._pending_error = None
+                threading.Thread(target=self._construct, args=(cls, api, done),
+                                 name="roon-connect", daemon=True).start()
+            api, done = self._pending, self._pending_done
+        wait = (self._register_wait_s if self._register_wait_s is not None
+                else REGISTER_WAIT_S)
+        if done is None or not done.wait(float(wait)):
+            state, why = self._pending_link(api)
+            raise LinkError(state, why)
+        with self._connect_lock:
+            if self._pending is api:
+                self._pending, self._pending_done = None, None
+                error, self._pending_error = self._pending_error, None
+                if error is not None:
+                    raise error
+                self._api = api
+                self._owned = True
+                #: 292: the detector's proof that its subject exists. A
+                #: client that connected is the only thing that can flap.
+                #: Counted HERE and not at `RoonAdapter.__init__`: building
+                #: an adapter opens no socket.
+                with contextlib.suppress(Exception):
+                    SOCKET_WATCH.note_client()
+                #: BRIEF 510: HEAR THE ZONE. The callback list is the
+                #: library's CLASS attribute (`RoonApi._state_callbacks`), so
+                #: it outlives this client; `_on_state` answers nothing once
+                #: this adapter is closed.
+                register = getattr(api, "register_state_callback", None)
+                if callable(register):
+                    with contextlib.suppress(Exception):
+                        register(self._on_state, event_filter="zones_changed")
+        if self._api is None:
+            raise LinkError(LINK_UNLINKED, "the client was closed while it connected")
         return self._api
+
+    def _construct(self, cls: Any, api: Any, done: threading.Event) -> None:
+        try:
+            cls.__init__(api, EXTENSION_INFO, self._token, self.host, self.port,
+                         blocking_init=True)
+        except BaseException as exc:  # noqa: BLE001 - handed to the caller
+            self._pending_error = exc
+        finally:
+            done.set()
+
+    @staticmethod
+    def _pending_link(api: Any) -> tuple[str, str]:
+        """A construction still blocked: refused, or not answering."""
+        sock = getattr(api, "_roonsocket", None)
+        if sock is not None and getattr(sock, "connected", False):
+            return LINK_UNAUTHORISED, UNREGISTERED_WHY
+        return LINK_UNLINKED, NOT_CONNECTED_WHY
+
+    # ----------------------------------------------------- 510: the link
+
+    def link(self) -> dict[str, str]:
+        """`{state, why}`: linked, unlinked or unauthorised. No network."""
+        if not self._token:
+            return {"state": LINK_UNAUTHORISED, "why": NO_TOKEN_WHY}
+        api = self._api
+        if api is None:
+            pending = self._pending
+            if pending is None:
+                return {"state": LINK_UNLINKED, "why": "no client has connected yet"}
+            state, why = self._pending_link(pending)
+            return {"state": state, "why": why}
+        if self._silent:
+            return {"state": LINK_UNLINKED, "why": SILENT_WHY}
+        sock = getattr(api, "_roonsocket", None)
+        connected = getattr(sock, "connected", True) if sock is not None else True
+        if not connected:
+            return {"state": LINK_UNLINKED, "why": CLOSED_WHY}
+        if not getattr(api, "ready", True):
+            #: Connected and not registered: after a reconnect the core
+            #: refused the extension again.
+            return {"state": LINK_UNAUTHORISED, "why": UNREGISTERED_WHY}
+        return {"state": LINK_LINKED, "why": ""}
+
+    def listen(self, fn: Any) -> None:
+        if fn not in self._listeners:
+            self._listeners.append(fn)
+
+    def _on_state(self, event: str, changed_ids: Any = None) -> None:
+        """The library's zone callback, on its socket thread."""
+        del event, changed_ids
+        if self._api is None:
+            return
+        for fn in list(self._listeners):
+            try:
+                fn(self)
+            except Exception:  # noqa: BLE001 - never the socket thread's death
+                log.warning("roon: a zone listener failed", exc_info=True)
+
+    def ask_zones(self) -> list[dict[str, str]]:
+        """THE CORE'S OWN ZONE STATE, ASKED. Raises `LinkError` when unlinked.
+
+        `RoonApi._get_zones` is the library's `transport/get_zones` request;
+        it returns None when the core does not answer, which on an open
+        socket is the silence a cached read would never notice. A client
+        without it (a double of `RoonApi` built before 510) is read from
+        its cache.
+        """
+        api = self.connect()
+        state = self.link()
+        if state["state"] != LINK_LINKED:
+            raise LinkError(state["state"], state["why"])
+        ask = getattr(api, "_get_zones", None)
+        if not callable(ask):
+            return self.zones()
+        fresh = ask()
+        if not fresh:
+            self._silent = True
+            raise LinkError(LINK_UNLINKED, SILENT_WHY, silent=True)
+        self._silent = False
+        rows = [zone_row(z) for z in fresh.values()]
+        cached = {r["zone"]: r for r in self.zones()}
+        for row in rows:
+            seen = cached.get(row["zone"])
+            if row["state"] == "playing" and (
+                    seen is None or seen["state"] != "playing"
+                    or seen["title"] != row["title"]):
+                #: The core plays and the subscription says otherwise: the
+                #: event path is behind. Counted; the source rebuilds.
+                self.stale_reads += 1
+        return rows
+
+    def ask_now_playing(self, zone: str) -> dict[str, Any] | None:
+        """`now_playing`, from the core's answer rather than the cache."""
+        for row in self.ask_zones():
+            if row["zone"] == zone:
+                return _reading(row, zone)
+        return None
+
+    def cached_now_playing(self, zone: str) -> dict[str, Any] | None:
+        """The subscription's view of `zone`, for a zone event. No network,
+        and no latch: this is not the look `now_playing` is."""
+        api = self._api
+        if api is None:
+            return None
+        rows = [zone_row(z) for z in list((api.zones or {}).values())]
+        if zone == ZONE_ANY:
+            rows = [r for r in rows if r["state"] == "playing"][:1]
+            if not rows:
+                return None
+            return _reading(rows[0], rows[0]["zone"])
+        for row in rows:
+            if row["zone"] == zone:
+                return _reading(row, zone)
+        return None
 
     def close(self) -> bool:
         """Stop this adapter's client and drop it. Task 292. Idempotent.
@@ -1366,7 +1685,14 @@ class RoonAdapter:
         api, self._api = self._api, None
         owned, self._owned = getattr(self, "_owned", False), False
         if api is None:
-            return False
+            #: BRIEF 510: a construction still blocked on registration is
+            #: ours too, and stopping it is what ends its wait.
+            with self._connect_lock:
+                pending, self._pending = self._pending, None
+                self._pending_done = None
+            if pending is None:
+                return False
+            api, owned = pending, True
         if not owned:
             #: An injected client belongs to its injector (a test, the pairing
             #: script). Dropping the reference is this adapter's whole claim
@@ -1396,16 +1722,7 @@ class RoonAdapter:
 
     def zones(self) -> list[dict[str, Any]]:
         api = self.connect()
-        out = []
-        for zone in (api.zones or {}).values():
-            now = (zone.get("now_playing") or {}).get("three_line") or {}
-            out.append({
-                "zone": str(zone.get("display_name") or ""),
-                "state": str(zone.get("state") or ""),
-                "title": str(now.get("line1") or ""),
-                "artist": str(now.get("line2") or ""),
-            })
-        return out
+        return [zone_row(zone) for zone in list((api.zones or {}).values())]
 
     def zone_names(self) -> list[str]:
         return [z["zone"] for z in self.zones() if z["zone"]]
@@ -2513,6 +2830,15 @@ class RoonClients:
             self.built += 1
             return adapter
 
+    def drop(self, host: str, port: int) -> bool:
+        """BRIEF 510: close one core's client so the next `get` builds anew."""
+        key = (str(host), int(port))
+        with self._lock:
+            live = self._live.get(key)
+            if live is None:
+                return False
+            return self._close(key, live)
+
     def close_all(self) -> int:
         """Stop every client. The shutdown path and the storm repair share it."""
         with self._lock:
@@ -2617,7 +2943,8 @@ class RoonClients:
 CLIENTS = RoonClients()
 
 
-def now_playing_source(env: IntegrationEnv | None, *, adapter: Any = None) -> Any:
+def now_playing_source(env: IntegrationEnv | None, *, adapter: Any = None,
+                       clients: Any = None) -> Any:
     """The scrobbler's `source`, LATE-BINDING on the paired state, or None.
 
     **THE TOKEN IS READ ON EVERY CALL AND NOT ONCE AT BUILD**, for the reason
@@ -2629,6 +2956,13 @@ def now_playing_source(env: IntegrationEnv | None, *, adapter: Any = None) -> An
     which is the state-row-outlives-its-cause fault at a seam that cannot
     report it.
 
+    BRIEF 510: the source carries its link (`source.link()`, one of
+    `LINK_STATES` with its reason) and its listeners (`source.listen(fn)`,
+    `fn(reading)` on every change of the zone, from the client's socket
+    thread). A tick that finds the core silent on an open socket drops the
+    client, so the next tick builds a new one: the reconnect is ours, and it
+    is said once each way (`MusicLink.note`).
+
     Returns None when `ROON_CORE` is absent, which is the one state that
     cannot change under a running brain without an env edit and a restart.
     """
@@ -2638,21 +2972,45 @@ def now_playing_source(env: IntegrationEnv | None, *, adapter: Any = None) -> An
     host, port = split_core(str(core))
     path = token_path(env)
     zone_key = (env.get(MUSIC_ZONE_KEY) if env is not None else None) or ZONE_DEFAULT
+    link = MusicLink(zone_key)
 
     async def source(zone: str) -> dict[str, Any] | None:
         token = read_token(path)
         if not token:
             #: UNPAIRED. `RoonNowPlaying` turns a None into `{"ok": false}`
             #: with its own reason, which the scrobbler records as a skip --
-            #: never as a failure and never as silence.
+            #: never as a failure and never as silence. 510: and as
+            #: `unauthorised`, which is what it is.
+            link.note(LINK_UNAUTHORISED, NO_TOKEN_WHY)
             return None
         #: 292: THE HOLDER, NOT A NEW ADAPTER. This line read `adapter or
         #: RoonAdapter(host, port, token)` and ran every ten minutes
         #: (`SCROBBLE_CRON`, `*/10`), so the scrobbler alone built one client
         #: an interval and closed none of them.
-        built = adapter if adapter is not None else CLIENTS.get(host, port, token)
-        return await adapter_now_playing(built, zone_key)(zone)
+        held = clients if clients is not None else CLIENTS
+        built = adapter if adapter is not None else held.get(host, port, token)
+        link.watch(built)
+        try:
+            reading = await adapter_now_playing(built, zone_key)(zone)
+        except LinkError as exc:
+            link.note(exc.state, exc.why)
+            if exc.silent and adapter is None:
+                #: The socket is open and the core is not answering: the
+                #: client believes itself connected and is not. Close it;
+                #: the next tick builds a new one.
+                held.drop(host, port)
+            raise
+        link.note(LINK_LINKED)
+        if getattr(built, "stale_reads", 0) and adapter is None:
+            #: The core answered playing where the subscription did not: the
+            #: zone events have stopped. A new client re-subscribes.
+            log.warning("roon: the zone subscription was behind the core; "
+                        "rebuilding the client")
+            held.drop(host, port)
+        return reading
 
+    source.link = link.reading  # type: ignore[attr-defined]
+    source.listen = link.listen  # type: ignore[attr-defined]
     return source
 
 
@@ -2663,15 +3021,27 @@ def adapter_now_playing(adapter: Any, zone_key: str) -> Any:
     `{state, title, artist, album, zone}` or None that `RoonNowPlaying`
     already unwraps, so `briefing_music` is untouched -- which is step 1's
     census finding and the reason the seam was worth having.
+
+    BRIEF 510: an adapter that can ASK the core (`ask_zones`,
+    `ask_now_playing`) is asked; one that cannot (a double of our adapter) is
+    read as before.
     """
 
     async def source(zone: str) -> dict[str, Any] | None:
         want = zone or zone_key
+        ask_zones = getattr(adapter, "ask_zones", None)
+        ask_one = getattr(adapter, "ask_now_playing", None)
         if want == ZONE_ANY:
-            playing = [z for z in adapter.zones() if z.get("state") == "playing"]
+            rows = await asyncio.to_thread(
+                ask_zones if callable(ask_zones) else adapter.zones)
+            playing = [z for z in rows if z.get("state") == "playing"]
             if not playing:
                 return None
+            if callable(ask_zones):
+                return _reading(playing[0], playing[0]["zone"])
             want = playing[0]["zone"]
+        if callable(ask_one):
+            return await asyncio.to_thread(ask_one, want)
         return await asyncio.to_thread(adapter.now_playing, want)
 
     return source
@@ -3348,6 +3718,14 @@ def _volume_cap(env: IntegrationEnv | None) -> int:
 
 
 __all__ = [
+    "LINK_LINKED",
+    "LINK_STATES",
+    "LINK_UNAUTHORISED",
+    "LINK_UNLINKED",
+    "LinkError",
+    "MusicLink",
+    "REGISTER_WAIT_S",
+    "zone_row",
     "BROWSE_ABANDONED",
     "CLIENTS",
     "RECONNECT_PERIOD_S",

@@ -1957,6 +1957,10 @@ class MindLoop:
             #: from.
             "drives": self._drives_health(),
             "reflective": self._reflective_health(),
+            #: BRIEF 510: the scrobbler, and its link to Roon as `link`:
+            #: linked, unlinked or unauthorised. A NESTED key, so no
+            #: `HEALTH_WRITES` entry. None before `attach` registered it.
+            "music": self._music_health(),
             #: BRIEF 364: what the robot was asked it wants to say, and what
             #: it answered -- the four states apart, and the last ask's age.
             #: A NESTED key, so no `HEALTH_WRITES` entry.
@@ -2223,6 +2227,17 @@ class MindLoop:
                 target = nxt
             target.pop(path[-1], None)
         return block
+
+    def _music_health(self) -> dict[str, Any] | None:
+        """BRIEF 510: `MusicJobs.health()`, so an eight-day silence is seen."""
+        jobs = getattr(self, "music", None)
+        if jobs is None:
+            return None
+        try:
+            return jobs.health()
+        except Exception:  # noqa: BLE001 - a health reader never kills /health
+            log.warning("mind: the music health could not be read", exc_info=True)
+            return {"error": "unreadable"}
 
     def _reflective_health(self) -> dict[str, Any] | None:
         """`/health.mind.reflective`, or `None` before the jobs are attached.

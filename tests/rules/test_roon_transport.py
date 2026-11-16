@@ -64,6 +64,27 @@ class FakeAdapter:
     def zone_names(self):
         return [z["zone"] for z in self.zones()]
 
+    #: BRIEF 510: the link and the asked read, mirrored for the guard below.
+    def link(self):
+        return {"state": roon.LINK_LINKED, "why": ""}
+
+    def listen(self, fn):
+        self.calls.append(("listen",))
+
+    def ask_zones(self):
+        self._maybe_fail("zones")
+        return list(self._zones)
+
+    def ask_now_playing(self, zone):
+        return self.now_playing(zone)
+
+    def cached_now_playing(self, zone):
+        for row in self._zones:
+            if row["zone"] == zone:
+                return {"state": row["state"], "title": row["title"],
+                        "artist": row["artist"], "album": "", "zone": zone}
+        return None
+
     def now_playing(self, zone):
         self.calls.append(("now_playing", zone))
         for row in self._zones:

@@ -272,8 +272,13 @@ def test_connect_INSTALLS_BEFORE_IT_CONSTRUCTS_THE_CLIENT():
     core this box does not have.
     """
     src = inspect.getsource(roon.RoonAdapter.connect)
-    assert src.index("install_keepalive_fix()") < src.index("RoonApi("), (
+    #: BRIEF 510: the client is built as `cls.__new__(cls)` and initialised on
+    #: its own thread (`_construct`), so the construction's first token is
+    #: the `__new__`, and the thread is started after it.
+    assert src.index("install_keepalive_fix()") < src.index(".__new__("), (
         "the keepalive fix is installed after the client is built")
+    assert src.index(".__new__(") < src.index("self._construct"), (
+        "the client is initialised before the fix is installed")
 
 
 def test_THE_MEASURED_VERSIONS_ARE_DECLARED_AND_STILL_WHAT_IS_INSTALLED():

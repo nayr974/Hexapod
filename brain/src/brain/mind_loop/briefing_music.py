@@ -55,6 +55,7 @@ is asserted on.
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import logging
 from collections.abc import Mapping
@@ -129,6 +130,16 @@ class MusicJobs:
             else getattr(mind, "roon_now_playing", None),
         )
         self.counters: dict[str, int] = {}
+        #: BRIEF 510: the source's link and its zone events. `_source` keeps
+        #: the object whose `link()` and `listen()` 510's source carries; a
+        #: stub or a test's core has neither, and reads as before.
+        self._source = self.reader._source
+        #: The loop the zone events are handed to, captured at the first
+        #: tick (the client, and so its events, exist only after one).
+        self._loop: Any = None
+        listen = getattr(self._source, "listen", None)
+        if callable(listen):
+            listen(self._on_track)
 
     # ------------------------------------------------------------ helpers
 
@@ -168,12 +179,59 @@ class MusicJobs:
                      f" ({detail})" if detail else "")
         return {"job": SCROBBLE_JOB, "status": "skipped", **outcome}
 
+    def link(self) -> dict[str, Any] | None:
+        """BRIEF 510: `{state, why, since}` off the source, or None if it has
+        no link (the stub, a test's core)."""
+        reader = getattr(self._source, "link", None)
+        if not callable(reader):
+            return None
+        try:
+            return dict(reader())
+        except Exception:  # noqa: BLE001 - a reader never kills a tick
+            log.warning("music: the link could not be read", exc_info=True)
+            return None
+
+    # ------------------------------------------------------- 510: the events
+
+    def _on_track(self, reading: Mapping[str, Any]) -> None:
+        """A zone change, on the Roon client's socket thread. Handed to the
+        loop: the store is written there, as every tick writes it."""
+        loop = self._loop
+        if loop is None or loop.is_closed():
+            return
+        with contextlib.suppress(RuntimeError):
+            loop.call_soon_threadsafe(self.record_change, dict(reading))
+
+    def record_change(self, reading: Mapping[str, Any]) -> dict[str, Any]:
+        """One zone change: s22's rule, applied the moment it happens.
+
+        The same `music.scrobble` the tick calls, so a track is one row
+        whichever saw it first, and a stop is the `last_check` that ends
+        `music.playing` (brief 509's label) at once rather than at the next
+        tick. Never raises.
+        """
+        if not self.config.scrobble:
+            return {"status": "off"}
+        try:
+            outcome = music_engine.scrobble(self.store, reading, self.now(),
+                                            writer=WRITER)
+        except Exception:  # noqa: BLE001 - an event never kills the loop
+            log.warning("music: a zone change could not be recorded", exc_info=True)
+            return {"status": "error"}
+        self._bump("event:scrobbled" if outcome.get("logged") else "event:no change")
+        if outcome.get("logged"):
+            row = outcome.get("row") or {}
+            log.info("music scrobble: %s — %s", row.get("title"), row.get("artist"))
+        return outcome
+
     # -------------------------------------------------------------- the job
 
     async def tick_scrobble(self) -> dict[str, Any]:
         """One fire: consult, read, record. Never raises out of the handler."""
         if not self.config.scrobble:
             return {"job": SCROBBLE_JOB, "status": "off"}
+        with contextlib.suppress(RuntimeError):
+            self._loop = asyncio.get_running_loop()
         status = self.roon_status()
         if not status:
             return self._skip("unreachable", "roon has not been probed")
@@ -184,6 +242,12 @@ class MusicJobs:
             return self._skip("unreachable", str(status.get("detail") or ""))
         reading = await self.reader()
         if not reading.get("ok"):
+            #: BRIEF 510: the link says which failure it was -- unlinked or
+            #: unauthorised -- where it knows; "no transport" otherwise.
+            link = self.link() or {}
+            state = str(link.get("state") or "")
+            if state and state != roon_module.LINK_LINKED:
+                return self._skip(state, str(link.get("why") or reading.get("reason") or ""))
             return self._skip("no transport", str(reading.get("reason") or ""))
         outcome = music_engine.scrobble(
             self.store, reading.get("track"), self.now(), writer=WRITER
@@ -203,7 +267,15 @@ class MusicJobs:
 
     def health(self) -> dict[str, Any]:
         row = music_engine.state_row(self.store)
+        link = self.link()
         return {
+            #: BRIEF 510: `linked`, `unlinked` or `unauthorised`, and why.
+            #: With no Roon core configured there is no link to have.
+            "link": (link or {}).get("state") or roon_module.LINK_UNLINKED,
+            "link_why": ((link or {}).get("why") if link
+                         else "no Roon core is configured (ROON_CORE)"),
+            "link_since": (link or {}).get("since"),
+            "events": (link or {}).get("events", 0),
             "enabled": self.config.scrobble,
             "zone": self.config.zone,
             "stubbed": self.reader.stubbed,
