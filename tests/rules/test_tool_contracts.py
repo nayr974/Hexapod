@@ -1132,6 +1132,11 @@ LIBRARY_SEAM: dict[str, str] = {
             "the client it owns; 292's arms drive `close` over a hand-written "
             "stop, so what is unverified is one call on the teardown path and "
             "not a tool's contract. Named here so it is a declared gap.",
+    "ready": "test_510_the_robot_knows_when_music_is_playing.py (the bounded "
+             "registration wait, over the double whose names are checked "
+             "against the installed RoonApi)",
+    "register_state_callback": "test_510_the_robot_knows_when_music_is_playing.py "
+                               "(a zone change is heard as it happens)",
 }
 
 
