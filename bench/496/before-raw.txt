@@ -1,0 +1,37 @@
+python 3.12.3 sqlite 3.45.1
+db bytes 4850761728 wal bytes 4824552
+utc 2026-11-16T02:56:29Z
+ledger max id 6373831
+sqlite_stat1 False ledger_recall_fts False
+schema_version ('23',)
+session reachy texts 20
+-- plan before
+    (6, 0, 0, 'SCAN ledger_fts VIRTUAL TABLE INDEX 32:M2')
+-- plan turns
+    (6, 0, 0, 'SCAN turns_fts VIRTUAL TABLE INDEX 32:M1')
+-- plan recent_act
+    (7, 0, 0, 'SEARCH ledger USING INDEX ledger_source_event_id (source=?)')
+    (27, 0, 0, 'USE TEMP B-TREE FOR ORDER BY')
+q00 words=15 before=2336.8ms ids=[1729941, 1730048] turns=17.6ms matches=2629581
+q01 words=10 before=130.6ms ids=[4821388, 4086931] turns=16.1ms matches=119081
+q02 words=4 before=42.6ms ids=[4349979, 4086931] turns=5.6ms matches=43131
+q03 words=8 before=279.3ms ids=[6175248, 6306156] turns=7.9ms matches=285747
+q04 words=5 before=1907.9ms ids=[6264981, 2003319] turns=11.2ms matches=2616227
+q05 words=5 before=143.6ms ids=[6252474, 6175249] turns=5.8ms matches=142302
+q06 words=5 before=1.8ms ids=[6252479, 6275936] turns=0.8ms matches=478
+q07 words=5 before=1926.8ms ids=[292467, 694345] turns=8.6ms matches=2534349
+q08 words=5 before=3059.0ms ids=[1901750, 1776218] turns=12.0ms matches=3718301
+q09 words=4 before=13.4ms ids=[6294968, 6294090] turns=6.7ms matches=9436
+q10 words=5 before=8.5ms ids=[6294090, 2594605] turns=2.1ms matches=4692
+q11 words=9 before=61.5ms ids=[6294974, 6067396] turns=11.0ms matches=53621
+q12 words=5 before=53.8ms ids=[1810698, 2100145] turns=9.1ms matches=46480
+q13 words=4 before=10.2ms ids=[6294090, 2594605] turns=3.8ms matches=7623
+q14 words=9 before=83.1ms ids=[15325, 4821388] turns=5.3ms matches=61511
+q15 words=2 before=9.0ms ids=[6128790, 1811197] turns=1.3ms matches=5035
+q16 words=32 before=608.8ms ids=[4021786, 1786094] turns=33.0ms matches=470152
+q17 words=10 before=910.0ms ids=[15325, 4575299] turns=14.6ms matches=1049255
+q18 words=4 before=10.1ms ids=[6264977, 1786335] turns=1.1ms matches=5012
+q19 words=4 before=9.3ms ids=[5203001, 2008541] turns=1.6ms matches=5239
+  before: n=20 p50=72.3 ms max=3059.0 ms min=1.8 ms
+   turns: n=20 p50=7.3 ms max=33.0 ms min=0.8 ms
+     act: n=5 p50=12.2 ms max=12.3 ms min=11.6 ms

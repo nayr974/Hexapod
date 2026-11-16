@@ -68,6 +68,8 @@ _MATCH_COLUMNS = {
     "turns_fts": ("rank",),
     # Task 11 Part C, migration 0004: recall's second FTS5 leg.
     "ledger_fts": ("rank",),
+    # BRIEF 496, migration 0024: the ledger leg's index of recallable rows.
+    "ledger_recall_fts": ("rank",),
 }
 #: vec0's k-nearest constraint reads like a column but is not one.
 _PSEUDO_COLUMNS = {"embeddings": ("k",)}
@@ -181,6 +183,8 @@ class Store:
         self._lock = threading.RLock()
         self._tables: dict[str, _Table] = {}
         self._hooks: list[tuple[str, ViewHook, frozenset[str] | None]] = []
+        #: BRIEF 496: told the `source` of every append (`register_append_hook`).
+        self._append_hooks: list[tuple[str, Callable[[str, Any], None]]] = []
         self._closed = False
         #: BRIEF 491: the read pool. `_read_lock` guards the two collections
         #: only, never a statement.
@@ -477,6 +481,11 @@ class Store:
             rowid = cur.lastrowid
             if rowid is None:  # virtual tables do not always set it
                 rowid = self._conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+        for name, hook in self._append_hooks:
+            try:
+                hook(table, payload.get("source"))
+            except Exception:
+                log.exception("append hook %r failed after a write to %s", name, table)
         self._fire_view_hooks(table, None)
         return int(rowid)
 
@@ -587,6 +596,17 @@ class Store:
         attach to.
         """
         self._hooks.append((name, hook, None if tables is None else frozenset(tables)))
+
+    def register_append_hook(self, name: str, hook: Callable[[str, Any], None]) -> None:
+        """BRIEF 496: `hook(table, source)` after every committed `append`.
+
+        The `source` the row was written with (None for a table without one),
+        before the view hooks fire. For a reader that keeps answers per source
+        (`store.read_ahead.ReadAhead`): a ledger row of one source cannot change
+        a read filtered to another, and a view hook's `(table, None)` cannot say
+        which source was written. Same rules as a view hook: it runs after the
+        commit, outside the lock, and a raise is logged and swallowed."""
+        self._append_hooks.append((name, hook))
 
     @property
     def view_hooks(self) -> tuple[str, ...]:

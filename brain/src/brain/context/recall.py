@@ -23,8 +23,9 @@ The shape of one call
    or above `MIN_SCORE` (0.35, the rule's `min_score`). The `embeddings` row
    carries its own `text`, `source_table` and `source_id` (store contract rule
    6), so this leg needs no second read.
-4. **Lexical legs.** `turns_fts` top `k_fts` by bm25 `rank`, then `ledger_fts`
-   top `k_fts` over the sources a person could have caused. A row already
+4. **Lexical legs.** `turns_fts` top `k_fts` by bm25 `rank`, then the ledger's
+   top `k_fts` over the sources a person could have caused (`ledger_recall_fts`
+   since brief 496: an index of only those rows, so the MATCH is the filter). A row already
    found by the vector leg is not listed twice; it is marked as found by both
    and scored slightly higher, because two independent legs agreeing is the
    only corroboration this design has.
@@ -67,8 +68,10 @@ produces it. See `bench/11/partC/ASSEMBLY-NOTE.md`.
 
 from __future__ import annotations
 
+import asyncio
 import dataclasses
 import datetime as _dt
+import functools
 import json
 import logging
 import re
@@ -148,6 +151,37 @@ BLOCK_TOKENS = 160
 #: are the robot's inner accounting, and whether any of it should be recallable
 #: is 6.4's call to make when it writes the first row.
 LEDGER_SOURCES = ("perception", "integration", "scheduler", "memory")
+
+#: BRIEF 496: the events in those sources recall never wants -- the trackers',
+#: the stages' and the curiosity ledger's own accounting, 2.23M of the 2.39M
+#: rows in the four sources on gx10-1's store (bench/496/before-raw.txt).
+#: Migration 0024 copies this list into `ledger_recall_never`, whose triggers
+#: keep `ledger_recall_fts` (the index the ledger leg searches) to the rows
+#: recall can return; a test holds the two equal. No row is deleted: the rows
+#: stay in `ledger` and in `ledger_fts`, and only this leg stops searching
+#: them. Changing the list is a migration that refills the index.
+LEDGER_NEVER_EVENTS = (
+    # perception: the trackers' and the stages' own accounting
+    "object.re_mint", "object.enter", "object.leave", "objects.rehydrated",
+    "sev_call", "sev_dropped", "sev_held", "sev_silent", "sev_aborted",
+    "sev_recovered", "sev_paused", "sev_resumed",
+    "faces.embed_divergence", "faces.zero_face",
+    "tick_summary", "tick_started", "tick_stopped",
+    "gist_call", "gist_skipped", "swallowed_exception", "wake_delivered",
+    "camera_fault", "camera_recovered", "camera_recovery", "head_fetch_recovered",
+    "retired_write_summary", "person.attentive_flip", "person.identity_edge",
+    "person.key_migrated", "person.bank_append", "stage.blind",
+    "store_upgraded", "store_socket_verify",
+    "app_restart_suppressed", "app_restart_requested",
+    # memory: the curiosity ledger's upkeep and the recall tool's own call log
+    "curiosity.decay", "curiosity.drop", "curiosity.opportunity",
+    "curiosity.refused", "curiosity.rearmed", "recall_memory",
+    # integration
+    "scrobble_skipped",
+)
+
+#: BRIEF 496: migration 0024's index of exactly the rows the leg may return.
+LEDGER_RECALL_FTS = "ledger_recall_fts"
 
 #: The block's own delimiters. `render_recall_block` strips them out of every
 #: snippet so retrieved text cannot close the block early.
@@ -392,11 +426,18 @@ async def recall_for_turn(
 ) -> RecallResult:
     """`recall`, with the embed taken off the event loop through the gateway.
 
-    The additive hook the turn path calls. It is `async` for one reason: the
-    embed is CPU work and `ModelGateway.embed` runs it on a worker thread, so
-    the body's websocket keeps being served for the ~3 ms it takes. The store
-    legs are synchronous by the store contract's design (rule 5) and are single
-    statements, so they stay on the loop.
+    The additive hook the turn path calls. The embed is CPU work and
+    `ModelGateway.embed` runs it on a worker thread, so the body's websocket
+    keeps being served for the ~3 ms it takes.
+
+    BRIEF 496: AND THE LEGS RUN ON A WORKER THREAD TOO. They used to stay on
+    the loop ("single statements"), and with him awake `_ledger_fts_leg` held
+    it 275-1800 ms on six turns running (`brain.loop_watch`, 2026-11-16): the
+    audio, the gaze relay and barge handling all waited on a search. `recall`
+    now runs whole in `asyncio.to_thread`, each read on one of the store's
+    read connections (491), and the turn awaits it where it needs the block,
+    under the same budget: what is left of `deadline_s` after the embed,
+    checked between legs exactly as before.
 
     Never raises: a gateway that is missing, that has no embedder, or that
     exceeds the deadline leaves `embed` unset and the lexical legs run alone.
@@ -424,10 +465,10 @@ async def recall_for_turn(
     # is what is left of the caller's -- and the reported `embed_ms` is this
     # one, not the zero the inner call would measure for a vector it was handed.
     remaining = None if deadline_s is None else max(0.0, deadline_s - embed_ms / 1e3)
-    result = recall(
-        store, text, embed=(lambda _t: vector) if vector is not None else None,
+    result = await asyncio.to_thread(functools.partial(
+        recall, store, text, embed=(lambda _t: vector) if vector is not None else None,
         deadline_s=remaining, **kwargs
-    )
+    ))
     return dataclasses.replace(result, embed_ms=round(embed_ms, 3))
 
 
@@ -741,14 +782,32 @@ def _ledger_session(raw: Any) -> str | None:
 
 
 def _ledger_fts_leg(store: Any, text: str, k: int) -> list[Hit]:
+    """The ledger's top `k` by bm25 over the rows recall can return.
+
+    BRIEF 496: on `ledger_recall_fts` (migration 0024), which indexes only
+    `LEDGER_SOURCES` rows whose event is not in `LEDGER_NEVER_EVENTS`, so the
+    MATCH is the whole filter. Before it the leg matched `ledger_fts` -- every
+    ledger row -- and `source IN (...)` was checked per match, after bm25 and
+    a lookup in `ledger` for each: 3.7M matches and 3.1 s for one sentence on
+    gx10-1's store. A store without the index (opened read-only on an older
+    file, a double) is searched the old way, which returns what it always did.
+    """
     if k <= 0:
         return []
-    rows = store.query(
-        "ledger_fts",
-        where={"ledger_fts": _match_query(text), "source": list(LEDGER_SOURCES)},
-        order="rank",
-        limit=k,
-    )
+    if LEDGER_RECALL_FTS in (getattr(store, "tables", None) or ()):
+        rows = store.query(
+            LEDGER_RECALL_FTS,
+            where={LEDGER_RECALL_FTS: _match_query(text)},
+            order="rank",
+            limit=k,
+        )
+    else:
+        rows = store.query(
+            "ledger_fts",
+            where={"ledger_fts": _match_query(text), "source": list(LEDGER_SOURCES)},
+            order="rank",
+            limit=k,
+        )
     hits: list[Hit] = []
     for i, row in enumerate(rows):
         hits.append(
@@ -945,6 +1004,8 @@ __all__ = [
     "DEADLINE_S",
     "K_FTS",
     "K_VEC",
+    "LEDGER_NEVER_EVENTS",
+    "LEDGER_RECALL_FTS",
     "LEDGER_SOURCES",
     "MIN_QUERY_CHARS",
     "MIN_SCORE",

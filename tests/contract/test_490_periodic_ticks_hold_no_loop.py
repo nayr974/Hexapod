@@ -396,11 +396,20 @@ def test_the_read_ahead_reads_past_the_ticks_own_rows_of_another_source(store) -
         assert scan(Y) == [9]             # live: its own row is a Y
     assert ahead.served == 1, ahead.describe()
 
+    #: BRIEF 496: someone else's row of ANOTHER source is read past too -- the
+    #: store says which source each append wrote, and a Z row cannot be in a
+    #: read of X. (Before 496 every other writer's row unseated it, which is
+    #: what kept `_recent_act_term` live while perception wrote.)
     ahead.prefetch()
     store.append("ledger", {"source": Z, "json": {"n": 0}}, writer="test")
     with ahead.serving():
         assert scan(X) == [1]
-    assert ahead.served == 1, "someone else's row was read past"
+    assert ahead.served == 2, ahead.describe()
+    ahead.prefetch()
+    store.append("ledger", {"source": X, "json": {"n": 3}}, writer="test")
+    with ahead.serving():
+        assert scan(X) == [1, 3]
+    assert ahead.served == 2, "someone else's row of the same source was read past"
 
 
 def test_the_read_ahead_is_the_store_off_its_serving_thread(store) -> None:

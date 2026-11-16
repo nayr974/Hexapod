@@ -33,6 +33,19 @@ A read that is not a `get` or a `query` (raw SQL, `store.read_sql`) goes through
 way, as `fn(store, *args)`, and answered only while no write to `tables`
 has been seen since.
 
+BRIEF 496: A LEDGER READ IS UNSEATED ONLY BY ITS OWN SOURCES. Perception
+writes the ledger many times a second, so "any write to its table" unseated
+every ledger answer the prefetch took, and the moment's `_recent_act_term`
+(the last 40 `social` rows) was read live on the loop, 243-422 ms four times
+with him awake. Where the store says which source each append wrote
+(`Store.register_append_hook`), a query of `ledger` filtered by `source`
+depends on writes to those sources only -- a row of another source cannot be
+in its answer, whatever else it filters or orders by. And when the only
+writes to them since were the tick's OWN appends, an `order="id desc"` read
+with a `limit` and no other filter is answered from the prefetch plus those
+rows, read back by id (a primary-key read of a handful of rows): the newest
+`limit` of both, which is what a live read returns. Anything else is live.
+
 Outside `serving()`, and on any other thread, this is the store: every
 attribute passes through untouched.
 """
@@ -54,7 +67,18 @@ HOOK_NAME = "read-ahead"
 #: reads the rest live, as before.
 MAX_CALLS = 256
 
+#: BRIEF 496: the append-only tables whose `query` answers are kept per
+#: `source`: written only by `append`, so the append hook sees every write.
+SOURCE_SCOPED = frozenset({"ledger"})
+
 _MISSING = object()
+
+
+def _bind(args: tuple[Any, ...], kwargs: dict[str, Any]) -> dict[str, Any]:
+    """`Store.query`'s arguments by name: table, where, order, limit."""
+    bound = dict(zip(("table", "where", "order", "limit"), args, strict=False))
+    bound.update(kwargs)
+    return bound
 
 
 def _call_key(method: str, args: tuple[Any, ...], kwargs: dict[str, Any]) -> str:
@@ -78,16 +102,31 @@ class ReadAhead:
         self._serving: int | None = None
         #: The serving tick's own appends: `table` and `(table, source)` counts.
         self._own: dict[Any, int] = {}
+        #: BRIEF 496: the ids of those appends, by `(table, source)`.
+        self._own_ids: dict[Any, list[int]] = {}
         self.served = 0
         self.live = 0
         self.prefetched = 0
+        #: BRIEF 496: answers served from the prefetch plus the tick's own rows.
+        self.patched = 0
         store.register_view_hook(name, self._written)
+        register = getattr(store, "register_append_hook", None)
+        #: A store that cannot say which source an append wrote (a double)
+        #: keeps every query on its table's generation, as before 496.
+        self._scoped = callable(register)
+        if self._scoped:
+            register(name, self._appended)
 
     # -- the write generations ------------------------------------------------
     def _written(self, table: str, key: str | None) -> None:
         with self._lock:
             self._gen[table] = self._gen.get(table, 0) + 1
             self._gen[(table, key)] = self._gen.get((table, key), 0) + 1
+
+    def _appended(self, table: str, source: Any) -> None:
+        with self._lock:
+            key = (table, "source", source)
+            self._gen[key] = self._gen.get(key, 0) + 1
 
     @staticmethod
     def _sources(args: tuple[Any, ...], kwargs: dict[str, Any]) -> tuple[Any, ...] | None:
@@ -108,7 +147,7 @@ class ReadAhead:
         now = self._depends(method, args, kwargs)
         if now == deps:
             return True
-        if method != "query" or now is None:
+        if method != "query" or now is None or now[:1] == ("source",):
             return False
         sources = self._sources(args, kwargs)
         if sources is None:
@@ -128,11 +167,48 @@ class ReadAhead:
         table = args[0] if args else kwargs.get("table")
         if not isinstance(table, str):
             return None
+        if method == "query" and self._scoped and table in SOURCE_SCOPED:
+            sources = self._sources(args, kwargs)
+            if sources is not None:
+                with self._lock:
+                    return ("source", *(self._gen.get((table, "source", s), 0)
+                                        for s in sources))
         with self._lock:
             if method == "get":
                 key = args[1] if len(args) > 1 else kwargs.get("key")
                 return (self._gen.get((table, key), 0), self._gen.get((table, None), 0))
             return (self._gen.get(table, 0),)
+
+    def _patched(self, method: str, args: tuple[Any, ...], kwargs: dict[str, Any],
+                 deps: tuple[Any, ...], answer: Any) -> Any:
+        """BRIEF 496: an answer taken at `deps`, brought up to now with the
+        tick's own rows, or `_MISSING` when that cannot be done exactly."""
+        if method != "query" or deps[:1] != ("source",):
+            return _MISSING
+        call = _bind(args, kwargs)
+        where, limit = call.get("where"), call.get("limit")
+        order = str(call.get("order") or "").lower().split()
+        if (not isinstance(where, dict) or set(where) != {"source"}
+                or not isinstance(limit, int) or order != ["id", "desc"]):
+            return _MISSING
+        sources = self._sources(args, kwargs) or ()
+        now = self._depends(method, args, kwargs)
+        table = call["table"]
+        with self._lock:
+            counts = [self._own.get((table, s), 0) for s in sources]
+            ids = [i for s in sources for i in self._own_ids.get((table, s), ())]
+        if now is None or len(now) != len(deps):
+            return _MISSING
+        #: Every write to these sources since the prefetch is one of the
+        #: tick's own, and every one of those has its id (a failed append
+        #: over-counts, and an over-count never matches).
+        since = [n - d for n, d in zip(now[1:], deps[1:], strict=True)]
+        if since != counts or len(ids) != sum(counts):
+            return _MISSING
+        merged = {int(r["id"]): r for r in copy.deepcopy(answer)}
+        for row in self._store.query(table, where={"id": ids}):
+            merged[int(row["id"])] = row
+        return [merged[i] for i in sorted(merged, reverse=True)][:limit]
 
     # -- the two halves -------------------------------------------------------
     def prefetch(self) -> int:
@@ -158,6 +234,7 @@ class ReadAhead:
         self._recording = {}
         with self._lock:
             self._own = {}
+            self._own_ids = {}
         try:
             yield
         finally:
@@ -187,6 +264,11 @@ class ReadAhead:
                 #: A copy each time: a live read hands back fresh rows, and a
                 #: caller that edits one must not edit the next caller's.
                 return copy.deepcopy(answer)
+            patched = self._patched(method, args, kwargs, deps, answer)
+            if patched is not _MISSING:
+                self.served += 1
+                self.patched += 1
+                return patched
             self._ahead.pop(key, None)
         self.live += 1
         return self._call(method, args, kwargs)
@@ -206,15 +288,21 @@ class ReadAhead:
         source, so `_still` can tell the tick's own rows from anyone else's.
         Counted BEFORE the write: one that then fails over-counts, and an
         over-count never matches, so it can only make a read live."""
-        if self._serving == threading.get_ident():
-            src = value.get("source") if isinstance(value, dict) else None
+        mine = self._serving == threading.get_ident()
+        src = value.get("source") if isinstance(value, dict) else None
+        if mine:
             with self._lock:
                 self._own[table] = self._own.get(table, 0) + 1
                 self._own[(table, src)] = self._own.get((table, src), 0) + 1
-        return self._store.append(table, value, writer=writer)
+        rowid = self._store.append(table, value, writer=writer)
+        if mine:
+            with self._lock:
+                self._own_ids.setdefault((table, src), []).append(int(rowid))
+        return rowid
 
     def describe(self) -> dict[str, int]:
-        return {"served": self.served, "live": self.live, "prefetched": self.prefetched}
+        return {"served": self.served, "live": self.live, "prefetched": self.prefetched,
+                "patched": self.patched}
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self._store, name)

@@ -220,7 +220,7 @@ def test_THE_MIGRATION_KEEPS_EVERY_ROW_AND_ID_AND_FTS_and_admits_inner_life(tmp_
     Store.open(path).close()
 
     after = _snapshot(path)
-    assert after["version"] == 23
+    assert after["version"] >= 23  # 496: 0024 follows it
     assert len(after["rows"]) == len(before["rows"])
     assert [r[0] for r in after["rows"]] == [r[0] for r in before["rows"]]
     assert after["rows"] == before["rows"], "a column's value changed"
