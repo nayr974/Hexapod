@@ -1979,7 +1979,13 @@ two goal-less mull findings fed no interest. 496: migration 0024 (a recall-only 
 to 3.7M matches a turn); migration 0024 adds `ledger_recall_fts` (42 machine kinds excluded), 4670 ms at boot.
 The leg over the same 20 live turns, read-only: p50 71.6 -> 8.2 ms, max 3099 -> 98.7 ms
 (`bench/496/ledger_fts_bench.py`). `recall_for_turn` runs in `to_thread`; 0 loop holds in 10 min awake.
-Next: 497; his eyes on the head at rest, the camera thoughts, how forthcoming the robot now is, and
+497 LANDED (2026-11-16 05:19Z; fe99ae2f on origin 04:17:45Z, published 04:17:58Z W0 E0). The hour to 05:18Z: 16 mulls,
+4 own-hand steps written (3 web, 1 recall), 2 LOOKUPS RAN (MTG's anti-static/dust research found 1; the VG
+goal's found 2). Goals: MTG (own step spent), Roon (no own step yet), matte sleeve (own: recall past brands),
+VG, new (own: a "web" lookup of an internal log, the wrong kind). Interests: MTG 0.279, six at 0.15 (three
+new; two VG ones duplicate; one is a goal's title). Holds: 17, 14 of them `_recent_act_term` through
+`ReadAhead` on the loop (214-653 ms). Brief 498 written.
+Next: 498; his eyes on the head at rest, the camera thoughts, how forthcoming the robot now is, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2397,7 +2403,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 497 (a goal's step is the robot's own before it is a question) -> then briefs from it and his reports. THE PLANNING
+party once 347 is done. Order: 498 (the read-ahead leaves the loop; own-hand steps of the right kind, renewed; interests not doubled) -> then briefs from it and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2420,7 +2426,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 497 (`docs/tasks/497-do-before-ask.md`): NOW. 476-496 LANDED (496: 37f5d54c).
+2a. 498 (`docs/tasks/498-the-read-ahead-leaves-the-loop.md`): NOW. 476-497 LANDED (497: fe99ae2f).
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
