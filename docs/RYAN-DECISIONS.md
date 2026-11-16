@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 191. The hook was fine; his "yeah" is engaging and the subject continues (his own session, 2026-11-16 20:34Z)
+
+**What.** The planning session read the first finding told live (a one-line hook, then a reply to "Yeah." that went to a song) as two defects and queued brief 506. **His words:** "The hook was perfectly fine. It just happened to speak up while I was in a conversation. I don't think we should adjust anything yet without more data." then, minutes later: "actually, you're right. When I replied yeah it should have counted as engaging and the subject continue" **Effect.** 506 rewritten: the hook's wording and timing are untouched; a short assent after an unprompted line is a take-up and the reply continues the subject. No other change to how it speaks up is briefed from a single instance.
+
 ### 190. "Mute yourself" turns on the real microphone mute (his own session, 2026-11-16 07:47Z)
 
 **What.** "Be quiet" sends the robot back to overhearing; there was no spoken way to mute the microphone. **His words:** "Let's add a small feature: In addition to the "be quiet" feature where it goes back to overhearing things, add a "mute yourself" command that turns on the actual microphone mute" **Effect.** Brief 501: the phrase sets the console mute after one short acknowledgement; it comes off by the console or his leaving (489).

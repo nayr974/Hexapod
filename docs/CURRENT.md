@@ -2038,7 +2038,11 @@ episode_said 6.0). `goals.finding_restored` for VG 18:09:36Z. He said "Yeah." an
 asked "What's behind the sticker, Reachy?" and got it at 28150, then engaged. The told line is only a hook.
 Why the reply to "Yeah." went to a song is NOT YET READ (gx10-2 withdrew "the finding is not in the next
 reply's context" as a guess; 28150 had it within reach). Brief 506 written; its step 0 reads that reply first.
-Next: 506; his eyes on the head at rest, the camera thoughts, how forthcoming the robot now is, and
+506 REWRITTEN (2026-11-16 20:34Z, decision 191): the hook was fine (it spoke up while he was in a conversation) and
+is NOT touched; his "yeah" is a take-up and the subject continues. gx10-2 was told to stop 506 and then to
+resume it as rewritten. Brief 507 written (audit rows, docs only). Nothing else about how it speaks up is
+adjusted from one instance.
+Next: 506, then 507; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2456,7 +2460,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 506 (a finding is told with its substance; the robot remembers what it just brought up) -> then briefs from it and his reports. THE PLANNING
+party once 347 is done. Order: 506 (his "yeah" is a take-up and the subject continues) -> 507 (the audit rows brought current; docs only) -> then briefs from it and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2479,7 +2483,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 506 (`docs/tasks/506-a-finding-is-told-with-its-substance.md`): NOW. 476-505 LANDED (505: 2f2103b9).
+2a. 506 (`docs/tasks/506-a-finding-is-told-with-its-substance.md`, rewritten on decision 191): NOW; then 507 (`docs/tasks/507-the-audit-rows-are-brought-current.md`). 476-505 LANDED (505: 2f2103b9).
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
