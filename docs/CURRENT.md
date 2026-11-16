@@ -2006,7 +2006,14 @@ On my mind and the goal step in the prompt), 5 on his own subject, 4 unprompted.
 `Gate.decide` 12.0, half-life 4 h ignored / 30 min taken up, cleared when he raises it; one question across
 goals (`asked_by`); the goal line only on a turn on its subject; a told finding stamps and adds said and
 subject pressure. Not covered: sleeve preoccupations and curiosities in On my mind reach every reply. Brief 502.
-Next: 502, 499's DONE; his eyes on the head at rest, the camera thoughts, how forthcoming the robot now is, and
+502 LANDED (2026-11-16 15:59Z; 378c8e2a on origin 12:53:48Z, published 12:54:09Z W0 E0). 12:54-15:57Z (awake from
+~15:45Z): 0 re-seals in 3.07 h (baseline 0.45/h), 0 holds, 3 turns at 70400/71723 cached. On my mind is held
+under subject pressure (>= 3.0) and given only on his on-subject turns via the tail; one subject one place;
+framed as background; 501's folded and refused cases mute. Gaps: the seal lags inside a conversation (404's
+guards); a mute request dropped at the 30 s age cap; loose one-word grouping. DEFECT live since 11-15 23:34Z:
+`read_ahead._read` deepcopies a `sqlite3.Row` ("cannot pickle"), ~1 error/s after the first `person.key_migrated`
+of each boot, and KEY MIGRATIONS NEVER APPLY. Brief 503 written.
+Next: 503, 499's DONE; his eyes on the head at rest, the camera thoughts, how forthcoming the robot now is, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2424,7 +2431,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 502 (On my mind does not steer a reply; 501's two gaps) -> then briefs from it and his reports. THE PLANNING
+party once 347 is done. Order: 503 (person-key migrations apply again; no read-ahead copies a row object) -> then briefs from it and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2447,7 +2454,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 502 (`docs/tasks/502-on-my-mind-does-not-steer-a-reply.md`): NOW. 499's DONE waits on the first live tell. 476-501 LANDED (500: e0ee4c31).
+2a. 503 (`docs/tasks/503-key-migrations-apply-again.md`): NOW. 499's DONE waits on the first live tell. 476-502 LANDED (502: 378c8e2a).
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
