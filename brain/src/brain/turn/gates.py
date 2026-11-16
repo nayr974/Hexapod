@@ -2262,7 +2262,15 @@ class GateStack:
             # failure here cannot cost the turn the `kind='gate'` row it has
             # always had, and outside every decision path, so nothing below
             # can change what was decided.
-            self._record_null_run(turn, decision, trace, seen, ms)
+            #:
+            #: BRIEF 494: AWAITED, AND ITS STORE WORK OFF THE LOOP. The
+            #: `turn_marks` lookup (`why.find_turn_marks_id`, a ledger query)
+            #: held the loop 209-283 ms about every seven minutes on gx10-1
+            #: (loop watch, 2026-11-16 from 00:08Z). It and the row's write
+            #: run in `asyncio.to_thread` (488-491's idiom); awaited HERE, so
+            #: the row still precedes `decide`'s return and every read after
+            #: it in the same handler, as it did on the loop.
+            await self._record_null_run(turn, decision, trace, seen, ms)
         return decision
 
     async def _decide(
@@ -4005,7 +4013,7 @@ class GateStack:
             log.debug("room snapshot could not be summarised for the record", exc_info=True)
             return RoomSeen(fresh_s=fresh_s)
 
-    def _record_null_run(
+    async def _record_null_run(
         self,
         turn: Turn,
         decision: GateDecision,
@@ -4026,6 +4034,10 @@ class GateStack:
         the one submitter that already owns the turn's end (`why.py`, "THE
         JOIN"). The turn is stamped either way, so that submitter has the
         gate's decision without asking the store for it.
+
+        BRIEF 494: the stamp is on the loop (it is the turn's own field); the
+        lookup and the write are one `asyncio.to_thread` (`_write_null_run`),
+        the lookup first, as before.
         """
         outcome = GateOutcome(
             gate=decision.which,
@@ -4038,6 +4050,10 @@ class GateStack:
             turn.gate_outcome = outcome
         if self.store is None or getattr(turn, "records_null_run", False):
             return
+        await asyncio.to_thread(self._write_null_run, self.store, turn, outcome)
+
+    def _write_null_run(self, store: Any, turn: Turn, outcome: GateOutcome) -> None:
+        """BRIEF 494: the `turn_marks` lookup, then the row. On a worker thread."""
         row = build_null_run_row(
             outcome,
             session_id=turn.session_id,
@@ -4047,10 +4063,10 @@ class GateStack:
             client_msg_id=turn.client_msg_id,
             transcript=turn.text,
             turn_marks_id=find_turn_marks_id(
-                self.store, session_id=turn.session_id, transcript=turn.text
+                store, session_id=turn.session_id, transcript=turn.text
             ),
         )
-        write_row(self.store, row, writer=self.writer)
+        write_row(store, row, writer=self.writer)
 
 
 __all__ = [

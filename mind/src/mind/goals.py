@@ -2490,10 +2490,9 @@ def record_step(store: StoreLike, goal_id: str, text: str, *, now: float,
         #: its source and where it came from, as data beside the step.
         entry[READ_FIELD] = [dict(f) for f in read]
         sources = list(goal.get(SOURCES_FIELD) or [])
-        for f in read:
-            if f.get("source") and f["source"] not in sources:
-                sources.append(f["source"])
-        goal[SOURCES_FIELD] = sources
+        #: BRIEF 494: the pages, never a " + "-joined slot.
+        goal[SOURCES_FIELD] = split_sources(
+            [*sources, *(f.get(SOURCES_FIELD) or f.get("source") for f in read)])
     steps.append(entry)
     goal["steps"] = steps
     goal["last_progressed"] = iso(now)
@@ -2552,7 +2551,7 @@ def _complete(store: StoreLike, goal: Mapping[str, Any], text: str, *,
             "thought": goal.get("thought"), "goal_id": goal["id"],
             "choice": goal.get(ENRICH_FIELD),
             "steps": len(goal.get("steps") or ())}
-    sources = list(goal.get(SOURCES_FIELD) or [])
+    sources = split_sources(goal.get(SOURCES_FIELD) or [])
     if sources:
         #: BRIEF 372: a conclusion carries where it was learned, and what was
         #: read beside it as data (never inside `text`, which is the piece).
@@ -3168,6 +3167,52 @@ def reading_step(store: StoreLike, goal_id: str = "") -> dict[str, Any] | None:
             "why": f"goal {goal['id']}: step {k + 1} of {len(plan)}, reading"}
 
 
+#: BRIEF 494: ONE SOURCE SLOT, SEVERAL PAGES. The reading pass's DETAIL and
+#: RESOLVE grammar keeps the model's source slot whole
+#: (`deliver.parse_self_effect`), and the model writes two pages into it
+#: joined by " + " (the live `goals.lookup` row of 2026-11-16T01:33:33Z). A
+#: slot holding URLs is split into its URLs; a slot holding none (`turn 12`,
+#: a tool's name) is split on the join alone.
+_URL_IN_SOURCE = re.compile(r"https?://[^\s<>\"']+", re.IGNORECASE)
+_SOURCE_JOIN = re.compile(r"\s+\+\s+")
+_URL_TRAIL = ".,;:)]}"
+
+
+def split_sources(value: object) -> list[str]:
+    """BRIEF 494: a source slot -- or a list of them, joined or not -- as a
+    flat, de-duplicated list, first-seen order. Pure."""
+    items = value if isinstance(value, (list, tuple)) else [value]
+    out: list[str] = []
+    for item in items:
+        text = " ".join(str(item or "").split()) if item is not None else ""
+        if not text:
+            continue
+        urls = [u.rstrip(_URL_TRAIL) for u in _URL_IN_SOURCE.findall(text)]
+        parts = urls if urls else [p.strip() for p in _SOURCE_JOIN.split(text)]
+        for part in parts:
+            if part and part not in out:
+                out.append(part)
+    return out
+
+
+def finding_sources(finding: Mapping[str, Any] | None) -> list[str]:
+    """BRIEF 494: a finding's sources as a list of URLs, one per element --
+    also for a row stored before 494, whose elements are joined by " + " (no
+    live row is rewritten; the reader splits)."""
+    if not isinstance(finding, Mapping):
+        return []
+    held = finding.get(SOURCES_FIELD)
+    if not held:
+        held = [f.get("source") for f in (finding.get(READ_FIELD) or ())
+                if isinstance(f, Mapping)]
+    return split_sources(held)
+
+
+def _unjoined(text: str) -> str:
+    """A pre-494 finding's words, its " + "-joined pages read as a list."""
+    return re.sub(r"(https?://\S+)\s+\+\s+(?=https?://)", r"\1, ", str(text or ""))
+
+
 def findings_of(got: Mapping[str, Any] | None) -> list[dict[str, Any]]:
     """What one reading pass found: its sourced DETAIL and RESOLVE lines (the
     pass's grammar already refuses either without a source), bounded, each
@@ -3182,9 +3227,11 @@ def findings_of(got: Mapping[str, Any] | None) -> list[dict[str, Any]]:
         text = str(f.get("text") or "").strip() or str(got.get("gist") or "").strip()
         if not source or not text:
             continue
+        #: BRIEF 494: the slot's pages as a list beside the slot's words.
         out.append({"from": READ_FROM, "kind": str(f.get("kind") or ""),
                     "text": truncate(text, READ_TEXT_CHARS),
-                    "source": truncate(source, READ_SOURCE_CHARS)})
+                    "source": truncate(source, READ_SOURCE_CHARS),
+                    SOURCES_FIELD: split_sources(source)})
     return out[:READ_FOUND_MAX]
 
 
@@ -3309,8 +3356,11 @@ def goal_of_key(key: object) -> str:
 
 
 def _finding_text(found: Sequence[Mapping[str, Any]]) -> str:
+    def pages(f: Mapping[str, Any]) -> str:
+        return ", ".join(split_sources(f.get(SOURCES_FIELD) or f.get("source")))
+
     return truncate("; ".join(f"{_one_line(f.get('text'), READ_TEXT_CHARS)} "
-                              f"(source: {_one_line(f.get('source'), READ_SOURCE_CHARS)})"
+                              f"(source: {_one_line(pages(f), READ_SOURCE_CHARS)})"
                               for f in found), FINDING_CHARS)
 
 
@@ -3331,8 +3381,9 @@ def finding_note(store: StoreLike, key: object) -> str:
     for goal in rows:
         for f in (goal.get(FINDINGS_FIELD) or ()):
             if isinstance(f, Mapping) and f.get("n") == n:
+                #: BRIEF 494: a pre-494 row's joined pages read as a list.
                 return truncate(f"What I found out for {goal.get('title')}: "
-                                f"{f.get('text')}", NOTE_CHARS + FINDING_CHARS)
+                                f"{_unjoined(f.get('text'))}", NOTE_CHARS + FINDING_CHARS)
     return ""
 
 
@@ -3385,7 +3436,8 @@ def record_lookup(store: StoreLike, goal_id: str, got: Mapping[str, Any] | None,
                 "refused": f"the lookup reached nothing ({why})"}
     text = _finding_text(found)
     n = int(goal.get("findings_n") or 0) + 1
-    sources = [f["source"] for f in found]
+    #: BRIEF 494: a flat, de-duplicated list of URLs, one per element.
+    sources = split_sources([f.get(SOURCES_FIELD) or f["source"] for f in found])
     finding = {"n": n, "at": iso(now), "step": truncate(step, STEP_CHARS), "text": text,
                SOURCES_FIELD: sources, READ_FIELD: [dict(f) for f in found],
                "by": str(by or ""), "run_id": held.get("run_id")}
@@ -3560,6 +3612,7 @@ __all__ = [
     "STEPS_DONE_FIELD",
     "apply_next_from_finding",
     "finding_note",
+    "finding_sources",
     "goal_of_key",
     "looks_up",
     "lookup_step",
@@ -3642,6 +3695,7 @@ __all__ = [
     "reading_step",
     "record_reading",
     "self_sources",
+    "split_sources",
     "count_plan_refused",
     "create_enrichment",
     "enrichment_health",
