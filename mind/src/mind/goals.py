@@ -3792,7 +3792,8 @@ def told(store: StoreLike, key: object, *, now: float, said: object = "",
          turn: object = None, agenda_id: str = "") -> dict[str, Any] | None:
     """BRIEF 499: the finding `key` names was TOLD him. Marks it told on its
     goal, open or archived (`TOLD_FIELD`, what was said, the spoken turn),
-    appends the raise to the goal's log, and writes one `goals.told` row.
+    appends the raise to the goal's log, stamps `last_proactive_at` (BRIEF
+    500: a tell is a raise), and writes one `goals.told` row.
     Returns the finding as it now stands, or None when no finding answers (or
     it was told already)."""
     ident = goal_of_key(key).strip()
@@ -3819,6 +3820,10 @@ def told(store: StoreLike, key: object, *, now: float, said: object = "",
                 _append_entry(goal, _entry(float(now), RAISED_PREFIX, words,
                                            _valid_turn(turn)))
             goal["last_raised_at"] = iso(now)
+            #: BRIEF 500 (planning's ruling on 499, decision 189): a told
+            #: finding IS the robot bringing its goal up, so it stamps the
+            #: raise like any other and the next goal offer pays `goal_raised`.
+            state["last_proactive_at"] = iso(now)
             save(store, state, now=now)
             _row(store, EVENT_TOLD, {"at": round(float(now), 3), "goal": ident, "n": n,
                                      "agenda": str(agenda_id or ""),

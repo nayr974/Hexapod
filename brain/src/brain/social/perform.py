@@ -703,8 +703,9 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
                 #: BRIEF 499: A FINDING IS TOLD ONCE. Marked told on its goal
                 #: (open or closed) with what was said, and its item leaves
                 #: the agenda -- after `_mark_raised`, which resolves the item.
-                #: It is news for him, not a raise of the goal, so the focus
-                #: goal's `last_proactive_at` is not stamped by it.
+                #: BRIEF 500 (planning's ruling, decision 189): telling it IS
+                #: bringing the goal up, so `goals.told` stamps
+                #: `last_proactive_at` and the next goal offer pays for it.
                 _tell_finding(store, decision, at=row_at, said=spoken,
                               run_id=str(said.get("run_id") or ""))
             else:

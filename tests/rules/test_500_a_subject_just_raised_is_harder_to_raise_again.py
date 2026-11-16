@@ -310,3 +310,51 @@ def test_an_inner_pass_and_a_turnless_caller_keep_the_goal_line(store):
     plain = sb.compose({"mind.goals": goals.load(store)}, now=at)
     assert any(ln.startswith("Working toward:") for ln in inner), inner
     assert any(ln.startswith("Working toward:") for ln in plain), plain
+
+
+# ------------------------------------------- (4) a told finding weighs on the next
+
+
+def test_a_told_finding_stamps_the_raise_and_weighs_on_the_next_finding(tmp_path):
+    """Planning's ruling on 499's choice (decision 189): telling a finding is
+    the robot bringing its goal up. The tell stamps `last_proactive_at`, and
+    the next finding on the same subject is weighed by all three terms --
+    `said` (the spoken initiative), `goal_raised` (the stamp) and `subject`
+    (the told line is an assistant turn on the sleeves) -- and held. RED on
+    the 499 tree: `goals.told` left `last_proactive_at` unstamped, so the
+    next finding carried no `goal_raised` bar."""
+    from tests.rules.test_492_a_goal_step_is_carried_out import SOURCE, seeded_wall
+    from tests.rules.test_499_what_it_found_reaches_him import (
+        _decision,
+        _found,
+        _tell,
+    )
+    from tests.rules.test_499_what_it_found_reaches_him import _goal as _goal_499
+
+    with Store.open(tmp_path / "told.db") as store:
+        wall = seeded_wall(store)
+        goal = _goal_499(store, wall)
+        _found(store, wall, goal)
+        _tell(store, wall + 60.0, _decision(store, wall + 60.0))
+
+        state = goals.load(store)
+        assert epoch(state.get("last_proactive_at")) == pytest.approx(wall + 60.0, abs=1.0), \
+            state.get("last_proactive_at")
+
+        later = wall + 60.0 + moment_mod.HIS_TURN_FADE_S + 60.0
+        out = goals.record_lookup(store, goal["id"], {"run_id": "r-500", "found": [
+            {"kind": "DETAIL", "key": "k2", "text": "Anti-static matte sleeves exist; "
+             "a dry wipe of each card before sleeving keeps the dust off.",
+             "source": SOURCE}]}, now=later)
+        assert out["agenda"], out
+        rows_ = [r for r in agenda.load(store, now=later)["items"]
+                 if str(r.get("store_key") or "").startswith(goals.FINDING_KEY_PREFIX)]
+        (row,) = rows_
+        candidate = agenda.to_candidate(row, now=later)
+        gate, _now = _gate(store, later)
+        decided = gate.decide(candidate, episode="e-500-told", present=["id:Ryan"])
+
+    assert decided["said"] > 0.0, decided
+    assert decided["bar_by"] == goals.RAISED_BAR and decided["bar"] > 0.0, decided
+    assert decided["subject_pressure"] > 0.0 and "sleev" in decided["subject_words"], decided
+    assert decided["act"] is False and decided["why"] == "cost", decided
