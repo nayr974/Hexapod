@@ -2035,8 +2035,9 @@ Card. MTG set~Magic is NOT joined (no alias held). Not moved: `subject.turn_on`,
 28146: "Ryan, I just figured out what's behind that "Original Master Recording" sticker on MoFi jackets." Rung
 4, want 9.0, floor 8.0001, margin 0.9999; passed over: the houseplant finding (want 9.0, floor 14.0001 with
 episode_said 6.0). `goals.finding_restored` for VG 18:09:36Z. He said "Yeah." and the reply went off-topic; he
-asked "What's behind the sticker, Reachy?" and got it at 28150, then engaged. Defect: the told line is only a
-hook and the finding is not in the next reply's context. Brief 506 written.
+asked "What's behind the sticker, Reachy?" and got it at 28150, then engaged. The told line is only a hook.
+Why the reply to "Yeah." went to a song is NOT YET READ (gx10-2 withdrew "the finding is not in the next
+reply's context" as a guess; 28150 had it within reach). Brief 506 written; its step 0 reads that reply first.
 Next: 506; his eyes on the head at rest, the camera thoughts, how forthcoming the robot now is, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
