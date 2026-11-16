@@ -312,18 +312,20 @@ def _merged_target(state: Mapping[str, Any], entry: dict[str, Any]) -> dict[str,
 #: task (`minted_refusal`); (c) two live entries on one subject are merged on
 #: every write (`merge_duplicates`): the weaker is retired INTO the stronger
 #: (faded, `merged_into`, its evidence and charge carried over), and no entry
-#: is ever deleted. The live VG pair share only "abbreviation" and "VG", which
-#: no content-word bar a different pair would pass, so they are named
-#: (`KNOWN_SAME`), verbatim.
+#: is ever deleted.
+#:
+#: **BRIEF 499: THE MERGE IS GENERAL.** 498 named the live VG pair
+#: (`KNOWN_SAME`) because they share only "abbreviation" and "VG". The rule
+#: that covers them, and any pair like them, is the content words' own: two
+#: entries that share at least `MATCH_MIN_SHARED` content words, one of them an
+#: acronym both spell (VG, MTG: a name the subject goes by), are one subject
+#: (`named_match`). One shared acronym alone is not ("MTG deck building" and
+#: "MTG tournament prices" stay two). No pair is named.
 MATCH_BAR = 0.5
 MATCH_MIN_SHARED = 2
 MERGED_INTO_FIELD = "merged_into"
 MERGED_AT_FIELD = "merged_at"
 MERGED_EVENT = "interests.merged"
-KNOWN_SAME: tuple[tuple[str, str], ...] = (
-    ('Is Ryan\'s "VG" abbreviation used for the same person on 2026-10-31 and 2026-11-1',
-     "Ryan's abbreviation VG identity consistency across two dates"),
-)
 REFUSED_GOAL_TITLE = "a goal's title is not an interest"
 REFUSED_TASK = "a task is not an interest"
 REFUSED_NOT_SUBJECT = "not a subject"
@@ -341,9 +343,7 @@ def content_words(text: object) -> set[str]:
     """BRIEF 498 (4): the stemmed content words a match reads: `_stems` with
     his name left out and acronyms (VG, MTG) kept."""
     words = str(text or "")
-    out = _stems(_HIS_NAME_RE.sub(" ", words))
-    out |= {a.lower() for a in _ACRONYM_RE.findall(words)}
-    return out
+    return _stems(_HIS_NAME_RE.sub(" ", words)) | acronyms(words)
 
 
 def content_match(newcomer: object, entry: object) -> bool:
@@ -357,17 +357,26 @@ def content_match(newcomer: object, entry: object) -> bool:
     return len(shared) >= MATCH_MIN_SHARED and len(shared) / len(have) >= MATCH_BAR
 
 
+def acronyms(text: object) -> set[str]:
+    """BRIEF 499: the acronyms a text spells (VG, MTG), lowered. Pure."""
+    return {a.lower() for a in _ACRONYM_RE.findall(str(text or ""))}
+
+
+def named_match(a: object, b: object) -> bool:
+    """BRIEF 499: two texts on one named subject: at least `MATCH_MIN_SHARED`
+    shared content words, one of them an acronym both spell. Pure."""
+    shared = content_words(a) & content_words(b)
+    return len(shared) >= MATCH_MIN_SHARED and bool(shared & acronyms(a) & acronyms(b))
+
+
 def same_subject(a: object, b: object) -> bool:
-    """BRIEF 498 (4): do two entries name one subject? The same topic
-    (`_same`), the content match either way, or a pair named in
-    `KNOWN_SAME`. Pure."""
+    """BRIEF 498 (4) -> 499: do two entries name one subject? The same topic
+    (`_same`), the content match either way, or the named match
+    (`named_match`). By their content words alone, whatever their names. Pure."""
     x, y = " ".join(str(a or "").split()), " ".join(str(b or "").split())
     if not x or not y:
         return False
-    pair = {slug(x), slug(y)}
-    if any(pair == {slug(p), slug(q)} for p, q in KNOWN_SAME):
-        return True
-    return _same(x, y) or content_match(x, y) or content_match(y, x)
+    return _same(x, y) or content_match(x, y) or content_match(y, x) or named_match(x, y)
 
 
 def merge_duplicates(state: dict[str, Any], now: float) -> list[dict[str, str]]:
@@ -553,8 +562,10 @@ def subject_entry(state: Mapping[str, Any], text: object) -> dict[str, Any] | No
             continue
         want = _stems(entry.get("topic"))
         carried = bool(want) and len(want & have) / len(want) >= THEME_CARRIED
-        #: BRIEF 498 (4): or the newcomer's words are mostly the entry's.
-        if not carried and not content_match(words, entry.get("topic")):
+        #: BRIEF 498 (4): or the newcomer's words are mostly the entry's;
+        #: BRIEF 499: or the two are one subject by the merge's own rule.
+        if not carried and not content_match(words, entry.get("topic")) \
+                and not named_match(words, entry.get("topic")):
             continue
         key = (str(entry.get("status") or ACTIVE) == ACTIVE, abs(as_float(entry.get("charge"))))
         if best is None or key > (str(best.get("status") or ACTIVE) == ACTIVE,

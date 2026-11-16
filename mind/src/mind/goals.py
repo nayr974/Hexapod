@@ -1132,12 +1132,22 @@ def agenda_items(store: StoreLike, *, now: float,
     ONE ITEM AT MOST, the FOCUS goal. Offering all five would put the agenda's
     cap and the gate's choice in competition with the focus pick, and the focus
     pick is the faculty's own answer to "which one is alive right now".
+    BRIEF 499: beside it, each untold finding whose item is live, re-offered
+    at its price now (`untold_finding_items`) -- a finding is news for him,
+    not a raise of its goal, and is offered whatever the mood.
 
     `agenda_items` OFFERS and never claims: nothing here stamps
     `last_proactive_at`, which is the line `rituals.agenda_items` draws in its
     own docstring and the reason this function is safe to call every `collect`.
     """
     del tz  # no local date is read
+    #: BRIEF 499: and every untold finding whose item is live, at its price
+    #: now -- after the focus item, which is the one `_bright` gates.
+    return [*_focus_items(store), *untold_finding_items(store, now=now)]
+
+
+def _focus_items(store: StoreLike) -> list[agenda.Item]:
+    """`agenda_items`' focus goal half (324), unchanged."""
     state = load(store)
     #: BRIEF 370: NOTHING IS OFFERED FOR AN UNFINISHED ENRICHMENT GOAL. The
     #: focus here is picked among the others; a finished one offers itself
@@ -3520,6 +3530,27 @@ EVENT_CLOSED = "goals.closed"
 #: `finding_note`), the one resolver, as 456's night note is.
 FINDING_KEY_PREFIX = "mind.goals.finding:"
 FINDING_BY = "finding"
+#: **BRIEF 499: WHAT IT FOUND REACHES HIM.** Step 0 (gx10-1's store from
+#: 2026-11-16T01:33:33Z): four findings, each ONE item at the goal's 6.0 asking
+#: for an attentive episode, and none ever spoken. At his arrivals nobody was
+#: yet attending, so the moment was `any` and no finding was due; at the
+#: attentive openings the gate refused each `cost` (6.0 against rung 4's 8.0)
+#: or `no_drive` (his turn's and the post-unmute damper). So a finding for a
+#: goal grown from HIS turn (`from_his_turn`) carries HIS want,
+#: `FINDING_HIS_VALUE`: nine, a ritual's and a curiosity's -- it clears rung
+#: 4's 8.0 on its own value when he is present, below an intention's 12 (a
+#: promise) -- and every finding suits ANY opening (`FINDING_MOMENT`), so his
+#: arrival and a lull after his turn offer it. A finding of the robot's own
+#: goal keeps the goal's price. Told, it is marked told (`told`, `TOLD_FIELD`,
+#: one `goals.told` row) and its item leaves the agenda; nothing offers a told
+#: finding again. No timer and no count (decisions 83, 187): the gate's own
+#: pressures price every line.
+FINDING_HIS_VALUE = 9.0
+FINDING_MOMENT = agenda.MOMENT_ANY
+TOLD_FIELD = "told"
+TOLD_SAID_FIELD = "told_said"
+TOLD_TURN_FIELD = "told_turn"
+EVENT_TOLD = "goals.told"
 NEXT_FROM_FINDING_SYSTEM = (
     "You are a small robot with a life of your own. You are working toward "
     "something, and you have just taken a step on it: you looked something up. "
@@ -3617,18 +3648,110 @@ def finding_note(store: StoreLike, key: object) -> str:
     return ""
 
 
-def _offer_finding(store: StoreLike, goal: Mapping[str, Any], finding: Mapping[str, Any],
-                   *, now: float) -> str | None:
-    """BRIEF 492: the finding as ONE agenda item for him: origin `goal`, the
-    goal's best moment, its words by `store_key` (`finding_note`). The one
-    decider raises it under the gate's pressure; nothing here speaks."""
+def from_his_turn(goal: Mapping[str, Any]) -> bool:
+    """BRIEF 499: did this goal grow from a turn of his? Its `from` names one
+    (`CITE_TURN`), or, on a row written before `from`, its `cites` carry a turn
+    token (`t<turns.id>`). Pure."""
+    if any(isinstance(src, Mapping) and src.get("kind") == CITE_TURN
+           for src in (goal.get(FROM_FIELD) or ())):
+        return True
+    prefix = CITE_PREFIX[CITE_TURN]
+    return any(isinstance(c, str) and c.startswith(prefix) and c[len(prefix):].isdigit()
+               for c in (goal.get("cites") or ()))
+
+
+def finding_item(goal: Mapping[str, Any], finding: Mapping[str, Any]) -> agenda.Item:
+    """BRIEF 492 -> 499: the finding as ONE agenda item for him, priced HERE
+    and nowhere else: origin `goal`, any opening (`FINDING_MOMENT`), his want
+    (`FINDING_HIS_VALUE`) when the goal grew from his turn and the goal's own
+    price otherwise, its words by `store_key` (`finding_note`). Pure."""
     title = str(goal.get("title") or "")
-    item = agenda.Item(subject=f"found {finding['n']} {title}", origin=ORIGIN,
-                       best_moment=BEST_MOMENT,
+    return agenda.Item(subject=f"found {finding['n']} {title}", origin=ORIGIN,
+                       best_moment=FINDING_MOMENT,
+                       value_asked=FINDING_HIS_VALUE if from_his_turn(goal) else None,
                        why=truncate(f"you looked something up for {title} and "
                                     f"want to tell him what you found", NOTE_CHARS),
                        store_key=finding_key(str(goal["id"]), int(finding["n"])),
                        topic_key=cooling.topic_key(title))
+
+
+def _every_goal(state: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Open and archived goals, the open first."""
+    return [g for g in [*(state.get("goals") or ()), *(state.get("archived") or ())]
+            if isinstance(g, dict)]
+
+
+def untold_finding_items(store: StoreLike, *, now: float) -> list[agenda.Item]:
+    """BRIEF 499: every untold finding whose item is still on the agenda, at
+    its price now (`finding_item`). The agenda's upsert keeps the item's id and
+    `created_ts`, so this reprices a live item and never revives a spent or
+    expired one. Never raises."""
+    try:
+        live = {str(r.get("store_key") or "") for r in
+                (agenda.load(store, now=now).get("items") or ())}
+        state = load(store)
+    except Exception:  # noqa: BLE001 - an unread agenda offers nothing again
+        log.warning("goals: the findings' items could not be read", exc_info=True)
+        return []
+    out: list[agenda.Item] = []
+    for goal in _every_goal(state):
+        for f in (goal.get(FINDINGS_FIELD) or ()):
+            if not isinstance(f, Mapping) or f.get(TOLD_FIELD) or not isinstance(f.get("n"), int):
+                continue
+            if finding_key(str(goal.get("id") or ""), int(f["n"])) in live:
+                out.append(finding_item(goal, f))
+    return out
+
+
+def told(store: StoreLike, key: object, *, now: float, said: object = "",
+         turn: object = None, agenda_id: str = "") -> dict[str, Any] | None:
+    """BRIEF 499: the finding `key` names was TOLD him. Marks it told on its
+    goal, open or archived (`TOLD_FIELD`, what was said, the spoken turn),
+    appends the raise to the goal's log, and writes one `goals.told` row.
+    Returns the finding as it now stands, or None when no finding answers (or
+    it was told already)."""
+    ident = goal_of_key(key).strip()
+    try:
+        n = int(str(key or "").rpartition("#")[2])
+    except ValueError:
+        return None
+    if not ident:
+        return None
+    words = " ".join(str(said or "").split()) if isinstance(said, str) else ""
+    state = load(store)
+    for goal in _every_goal(state):
+        if str(goal.get("id") or "").strip() != ident:
+            continue
+        for f in (goal.get(FINDINGS_FIELD) or ()):
+            if not isinstance(f, dict) or f.get("n") != n:
+                continue
+            if f.get(TOLD_FIELD):
+                return None
+            f[TOLD_FIELD] = iso(now)
+            f[TOLD_SAID_FIELD] = truncate(words, NOTE_CHARS)
+            f[TOLD_TURN_FIELD] = _valid_turn(turn)
+            if words:
+                _append_entry(goal, _entry(float(now), RAISED_PREFIX, words,
+                                           _valid_turn(turn)))
+            goal["last_raised_at"] = iso(now)
+            save(store, state, now=now)
+            _row(store, EVENT_TOLD, {"at": round(float(now), 3), "goal": ident, "n": n,
+                                     "agenda": str(agenda_id or ""),
+                                     "said": truncate(words, NOTE_CHARS),
+                                     "turn": _valid_turn(turn),
+                                     "status": str(goal.get("status") or ACTIVE)})
+            return dict(f)
+    return None
+
+
+def _offer_finding(store: StoreLike, goal: Mapping[str, Any], finding: Mapping[str, Any],
+                   *, now: float) -> str | None:
+    """BRIEF 492: the finding as ONE agenda item for him (`finding_item`). The
+    one decider raises it under the gate's pressure; nothing here speaks.
+    BRIEF 499: a told finding is never offered."""
+    if finding.get(TOLD_FIELD):
+        return None
+    item = finding_item(goal, finding)
     try:
         ref, _created = agenda.offer(store, item, now=now)
     except Exception:  # noqa: BLE001 - the finding is kept whether or not offered

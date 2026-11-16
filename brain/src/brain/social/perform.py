@@ -699,10 +699,19 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
         #: want and must not spend its day". A silent run leaves the goal
         #: offerable at the next `collect`, which is right: it was not raised.
         if spoke and str(decision.get("origin") or "") == GOAL_ORIGIN:
-            #: BRIEF 441: with what was said and the run that said it, so the
-            #: raise lands on the goal's log with the spoken turn's id.
-            _stamp_goal_raise(store, decision, at=row_at, said=spoken,
+            if _goal_of_store_key(decision.get("store_key")):
+                #: BRIEF 499: A FINDING IS TOLD ONCE. Marked told on its goal
+                #: (open or closed) with what was said, and its item leaves
+                #: the agenda -- after `_mark_raised`, which resolves the item.
+                #: It is news for him, not a raise of the goal, so the focus
+                #: goal's `last_proactive_at` is not stamped by it.
+                _tell_finding(store, decision, at=row_at, said=spoken,
                               run_id=str(said.get("run_id") or ""))
+            else:
+                #: BRIEF 441: with what was said and the run that said it, so
+                #: the raise lands on the goal's log with the spoken turn's id.
+                _stamp_goal_raise(store, decision, at=row_at, said=spoken,
+                                  run_id=str(said.get("run_id") or ""))
         #: **TASK 315: A CLOSED INTENTION'S ITEM LEAVES THE AGENDA, AND IT LEAVES
         #: HERE RATHER THAN AT THE FIRE.**
         #:
@@ -1132,6 +1141,26 @@ def _goal_of_store_key(key: object) -> str:
     return goals.goal_of_key(key)
 
 
+def _tell_finding(store: Any, decision: Mapping[str, Any], *, at: float,
+                  said: str = "", run_id: str = "") -> Mapping[str, Any] | None:
+    """BRIEF 499: the finding the decision named was spoken: `goals.told`
+    marks it told, then its item is dropped (`_drop_item`). Never raises."""
+    from mind import goals
+
+    try:
+        row = goals.told(store, decision.get("store_key"), now=float(at),
+                         said=str(said or ""),
+                         turn=_spoken_turn_id(store, str(run_id or "")),
+                         agenda_id=_agenda_ref(str(decision.get("agenda_id") or "")))
+    except Exception:  # noqa: BLE001 - a missing mark never costs the act
+        log.warning("perform: the finding could not be marked told", exc_info=True)
+        row = None
+    if row is None:
+        log.warning("perform: no finding answered to the told key")
+    _drop_item(store, decision)
+    return row
+
+
 def _stamp_goal_raise(store: Any, decision: Mapping[str, Any], *,
                       at: float, said: str = "",
                       run_id: str = "") -> Mapping[str, Any] | None:
@@ -1290,8 +1319,9 @@ def _drop_item(store: Any, decision: Mapping[str, Any]) -> bool:
     """TASK 315: take the raised item off the agenda. Never raises.
 
     Only for a want whose faculty has closed its own row -- today that is a
-    `once` intention that has fired. `agenda.drop`'s docstring carries the
-    reason the agenda needed a retraction at all; this is its one caller.
+    `once` intention that has fired, a claimed beat, and (BRIEF 499) a
+    finding told. `agenda.drop`'s docstring carries the reason the agenda
+    needed a retraction at all; this is its one caller.
     """
     ident = str(decision.get("agenda_id") or "")
     if not ident:
