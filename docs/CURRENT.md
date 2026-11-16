@@ -1956,7 +1956,14 @@ earlier test). 492's DONE follows its first live lookup.
 "nothing to work on" for the anti-static goal, 18:37:39-23:36Z (~1/s, in step with `mind_presence`), zero
 `goals.*` rows. gx10-2 is fixing it inside 492: the lookup path, and pressure on the want that does nothing.
 The 6,896 rows stay (no row is deleted).
-Next: 492's DONE; his eyes on the head at rest, the camera thoughts, how forthcoming the robot now is, and
+492 LANDED (2026-11-16 01:36Z; 3ddf37ef + e5001b61 00:08:13Z LIGHT, published 00:08:26Z E0). Step 0: the MTG look-up
+step never ran; the nightly replaced it 08:47Z ("Ask Ryan if he has settled on a sleeve brand...", still its
+step). Causes of the spin: a 48-char id ending in a space failed `goals.find`, and a no-op held step never
+spent its want; fixed, plus a 600 s half-life pressure. FIRST LIVE LOOKUP 01:33:33Z, the anti-static goal:
+`goals.lookup` found 2 (mythicshuffle, tabletopmeta) "The cling is two things compounding..."; an agenda item
+(value 6, attentive_episode) not yet raised; `goals.closed` "static is a material tradeoff...". Findings: sources
+joined with " + "; `gates._record_null_run` holds the loop 209-283 ms every ~7 min. Briefs 494 and 495 written.
+Next: 494, then 495; his eyes on the head at rest, the camera thoughts, how forthcoming the robot now is, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2374,7 +2381,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 492 (a goal's step is carried out; DONE after its first live lookup) -> then briefs from it and his reports. THE PLANNING
+party once 347 is done. Order: 494 (sources are a list; the null-run record leaves the loop) -> 495 (a goal can begin the day it is wanted; an interest grows from what it finds) -> then briefs from it and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2397,7 +2404,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 492 (`docs/tasks/492-a-goal-step-is-carried-out.md`): NOW, its DONE waits on the first live lookup. 476-491 and 493 LANDED (493: 87d2debb).
+2a. 494 (`docs/tasks/494-sources-are-a-list.md`): NOW; then 495 (`docs/tasks/495-a-goal-can-begin-the-day-it-is-wanted.md`). 476-493 LANDED (492: e5001b61).
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
