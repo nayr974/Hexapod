@@ -220,7 +220,10 @@ def test_A_SECOND_SELF_REFERENTIAL_GOAL_IS_REFUSED(store):
     token = f"t{turn['id']}"
     day = _day_of_turn(turn)
     gateway = Gateway(
-        _reply(_new("Get steadier at answering briefly", token, about="self")),
+        #: BRIEF 497 (2): its own step, not the feeder-bird one: a newcomer
+        #: whose purpose is a live goal's step is now refused.
+        _reply(_new("Get steadier at answering briefly", token, about="self",
+                    step="Draft three one-line answers to try when he next asks")),
         _reply(_new("Understand my own voice better", token, about="him"),
                _new("Notice more about how I feel", token, about="self"),
                _new(TITLE, token, about="him")))
@@ -275,7 +278,10 @@ def test_A_GOAL_WITH_NO_DOABLE_STEP_TAKES_NONE(store):
     taken alone; the fallback step names nothing to do."""
     at = epoch(_turn(store)["ts"])
     _goal(store, at=at, step="Ask Ryan which birds he has seen, when he is in the room")
-    assert goals.prepare_daily_step(store, at) is None
+    #: BRIEF 497 (1): no step is taken on the question; the faculty is asked
+    #: for an own-hand step to hold beside it instead.
+    own = goals.prepare_daily_step(store, at)
+    assert own is not None and own.writes_own and "The step to take now" not in own.user
     #: BRIEF 480 (2): a goal born with no step is not stepped: it is asked
     #: for its first step instead.
     _goal(store, at=at, title="A goal born with no step", step="")
@@ -301,8 +307,10 @@ def test_HIS_ANSWER_ON_THE_HEARD_LIST_IS_THE_STEPS_INPUT(store):
     assert got["advanced"] is True and got["from_answer"] is True, got
     entry = goals.load(store)["goals"][0]["log"][-1]
     assert entry["turn"] == answer["id"]
-    #: The same answer is not a second day's input.
-    assert goals.prepare_daily_step(store, at + DAY_S) is None
+    #: The same answer is not a second day's input (BRIEF 497 (1): the
+    #: question goal is asked for an own-hand step instead).
+    again = goals.prepare_daily_step(store, at + DAY_S)
+    assert again is None or (again.writes_own and "FROM HIS ANSWER" not in again.user)
 
 
 # ------------------------------------------------- (5) NEW_MAX

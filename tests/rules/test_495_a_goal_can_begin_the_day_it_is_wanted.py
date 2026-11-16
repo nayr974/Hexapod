@@ -181,7 +181,10 @@ def test_a_full_set_takes_a_stronger_newcomer_and_pauses_its_weakest(store):
                                "Make him a short poem about rain",
                                "Try a new greeting for the morning",
                                "Bring him a fact about migrating birds"], 1):
-        g = goals.mint(state, title=title, now=wall - n * DAY, next_step=STEP)
+        #: BRIEF 497 (2): each its own step; the newcomer whose whole purpose
+        #: is a live goal's step (the MTG lookup) would now be refused.
+        g = goals.mint(state, title=title, now=wall - n * DAY,
+                       next_step=f"Look up {title.lower()} online when he next sits down")
         g["cites"] = ["t1"]
         olds.append(g)
     goals.save(store, state, now=wall)

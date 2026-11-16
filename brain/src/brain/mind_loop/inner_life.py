@@ -1610,6 +1610,58 @@ def step_found_nothing(got: Mapping[str, Any]) -> bool:
             and NOTHING_TO_DO in (got.get("outcome"), got.get("skipped")))
 
 
+def step_unreachable(outcome: object) -> bool:
+    """BRIEF 497: did the step faculty's pass reach nothing (`UNREACHABLE`: a
+    dead tier, a lookup that found nothing, or its retry floor)? Pure."""
+    from .reflective import UNREACHABLE
+
+    return str(outcome or "") == UNREACHABLE
+
+
+#: **BRIEF 497 (3): EVERY FINDING FEEDS.** A mull with no goal behind it that
+#: left a finding (a sourced DETAIL or RESOLVE that landed) feeds the interest
+#: its subject belongs to, or mints a weak one, exactly as 495's
+#: `goals.feed_interest` does for a goal's finding (`interests.feed`,
+#: `SOURCE_FINDING`): the subject is the topic the mull was given, else the
+#: question of the curiosity or topic row the finding names, read against the
+#: finding's own words; the evidence is the mull's run.
+FINDING_REF_PREFIX = "mind.inner_life.mull:"
+
+
+def feed_finding(store: Any, got: Mapping[str, Any], *, topic: str = "",
+                 now: float) -> dict[str, Any]:
+    """BRIEF 497 (3): a goal-less mull's first sourced finding feeds its
+    subject's interest. `{}` when there is none. Never raises."""
+    from mind import interests as interests_engine
+
+    try:
+        found = [f for f in (got.get("found") or ())
+                 if isinstance(f, Mapping) and str(f.get("text") or "").strip()
+                 and str(f.get("source") or "").strip()]
+        if not found:
+            return {}
+        first = found[0]
+        text = " ".join(str(first.get("text") or "").split())
+        key = str(first.get("key") or "").strip()
+        question = ""
+        if key:
+            held = store.get("state", key)
+            body = (held or {}).get("json") if isinstance(held, Mapping) else None
+            if isinstance(body, Mapping):
+                question = " ".join(str(body.get("question") or body.get("text")
+                                        or "").split())
+        subject = " ".join(str(topic or "").split()) or question
+        ref = f"{FINDING_REF_PREFIX}{got.get('run_id') or key or round(float(now), 3)}"
+        #: `feed` reads the subject against the entries, then the finding's
+        #: words, and mints a weak one named by the subject when neither names
+        #: an entry.
+        return interests_engine.feed(store, subject or text, ref=ref, now=now,
+                                     about=text)
+    except Exception:  # noqa: BLE001 - feeding never costs the mull
+        log.warning("inner_life: the finding did not feed an interest", exc_info=True)
+        return {}
+
+
 def note_proposed(store: Any, want: str, *, now: float, spent: bool) -> None:
     """BRIEF 495: a day proposal was attempted on `want` (its `goals.day_want`
     spelling): the attempt's pressure is stamped, and with `spent` (an answer
@@ -4039,6 +4091,9 @@ class InnerLife:
                 log.warning("inner_life: the mull row was not written", exc_info=True)
             if row["left"] == MULL_LEFT_QUESTION and question_for_him(row["detail"]):
                 offer_question(self.store, row["detail"], now=at)
+            if row["left"] == MULL_LEFT_FINDING and not goal:
+                #: BRIEF 497 (3): a finding with no goal behind it feeds too.
+                feed_finding(self.store, got, topic=str(topic or ""), now=at)
             if row["ran"]:
                 spend_held(self.store, wants, now=at)
         return got
@@ -4062,13 +4117,25 @@ class InnerLife:
             #: BRIEF 483: stepped by the last mull that ran; the next want.
             return None, ""
         try:
-            due, _why, _left = jobs.goal_step_due(now)
+            due, why_not, _left = jobs.goal_step_due(now)
             if not due:
+                if step_unreachable(why_not):
+                    #: BRIEF 497: a held step behind its retry floor (after an
+                    #: unreachable tier or an empty lookup) carries the
+                    #: no-op's pressure too, so the want does not price a
+                    #: mull every second until the floor lifts.
+                    stamp_nothing(self.store, ident, now=now)
                 return None, ""
             got = await jobs.run_goal_daily_step(ident, by="mull")
         except Exception:  # noqa: BLE001 - a missed step is the old pass
             log.warning("inner_life: the held goal's step raised", exc_info=True)
             return None, ""
+        if step_unreachable(got.get("outcome")):
+            #: BRIEF 497: a step that reached nothing (an unreachable tier, a
+            #: lookup that found nothing) is not spent by the mull's row, so
+            #: it weighs on the want as a no-op does (492 (2); 495's attempt
+            #: stamp). The speech hold is not one: it leaves the drive (481).
+            stamp_nothing(self.store, ident, now=now)
         if step_found_nothing(got):
             #: BRIEF 492 (2): the want pointed at nothing. It carries that
             #: no-op's pressure, and the mull is the ordinary pass, which

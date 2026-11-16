@@ -298,7 +298,9 @@ _ACTION_VERB_RE = re.compile(
     r"label|tag|renam|move|mov|cop|install|configur|enabl|disabl|restart|swap|replac|adjust|tun|"
     r"verif|confirm|inspect|examin|scan|search|explor|visit|attend|join|meet|met|greet|thank|"
     r"remind|watch|listen|notic|observ|captur|identif|learn|practic|rehears|surfac|rais|mention|"
-    r"compos|trace|gauge|weigh|revis)\w*\b",
+    r"compos|trace|gauge|weigh|revis|"
+    #: BRIEF 497 (1): recalling what he said is a thing it does (`own_kind`).
+    r"recall)\w*\b",
     re.I,
 )
 _CUE_RE = re.compile(
@@ -343,6 +345,10 @@ ID_CHARS = 48
 CAN_DO = ("ask him one question at a good moment, look something up on the web, "
           "watch the desk through your camera, recall what he said, tell him a "
           "finding")
+#: BRIEF 497 (1): the things it can do ITSELF, each carried out today by the
+#: inner life's reading pass (`own_kind`, `lookup_step`).
+OWN_CAN_DO = ("look something up on the web, recall what he said, watch the desk "
+              "through your camera")
 CANNOT_DO = ("you cannot handle anything or read anything in the room (a book, "
              "a rulebook, a card, a box, a page): you have no hands, and your "
              "camera sees the desk, not the print")
@@ -1247,6 +1253,10 @@ NIGHTLY_SCHEMA: dict[str, Any] = {
                     "cites": {"type": "array", "items": {"type": "string"},
                               "minItems": 1},
                     "about": {"type": "string"},
+                    #: BRIEF 497 (1): the own-hand step beside a question, and
+                    #: whether the goal turns on what only he knows.
+                    "own_step": {"type": "string"},
+                    "only_he_knows": {"type": "boolean"},
                 },
                 #: BRIEF 480 (1): `next_step` REQUIRED and never empty, so a new
                 #: goal comes with its first step (479's MTG goal came with none).
@@ -1544,7 +1554,14 @@ NEXT_STEP_RULE = (
     "Every `new` goal carries `next_step`: ONE thing you can do yourself with "
     f"what you have ({CAN_DO}) and the occasion that "
     "would make it timely (when he next sits at the desk, when he mentions it "
-    f"again) -- never a clock time. And never a step with hands: {CANNOT_DO}.")
+    f"again) -- never a clock time. And never a step with hands: {CANNOT_DO}."
+    #: BRIEF 497 (1), (2): DO BEFORE ASK, and ONE ASK.
+    f" DO BEFORE YOU ASK: when something you can do yourself ({OWN_CAN_DO}) "
+    "would move the goal, that is the step. A question for him is the step only "
+    "when the goal turns on something only he knows (his own taste, plan or "
+    "memory): then say so (`only_he_knows` true) and give `own_step` too, one "
+    "thing you can do yourself meanwhile. Never ask him what one of your goals "
+    "already asks him.")
 
 
 def nightly_messages(state: Mapping[str, Any], digest: Any,
@@ -1809,8 +1826,10 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
                  if isinstance(g, Mapping) and not is_enrichment(g)}
         #: BRIEF 451 (5): the night's allowance, 2 with his turns present.
         allowed = new_max(sources)
+        #: BRIEF 497 (2): the questions waiting on the agenda's asked route.
+        waiting = waiting_asks(store, {})
         uncited = _take_new(state, payload.get("new"), sources, allowed=allowed,
-                            counts=counts, refused=refused, now=now)
+                            counts=counts, refused=refused, now=now, waiting=waiting)
         if uncited and counts["minted"] < allowed:
             #: BRIEF 478 (2): AN UNCITED GOAL IS SENT BACK ONCE, WITH THAT SAID.
             #: 11-13's pass refused two goals for citing nothing while ten of
@@ -1826,7 +1845,8 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
             else:
                 resend_answer = again
                 still = _take_new(state, again.get("new"), sources, allowed=allowed,
-                                  counts=counts, refused=refused, now=now)
+                                  counts=counts, refused=refused, now=now,
+                                  waiting=waiting)
                 refused.extend(still)
         else:
             refused.extend(uncited)
@@ -1958,7 +1978,9 @@ def first_steps(store: StoreLike, digest: Any, ids: Sequence[str], *, now: float
             reply = None
         got = record_first_step(store, ident, (reply or {}).get("next_step"), now=now,
                                 tz=tz, by=FIRST_STEP_BY,
-                                thought=str((reply or {}).get("thought") or ""))
+                                thought=str((reply or {}).get("thought") or ""),
+                                own=str((reply or {}).get(OWN_STEP_FIELD) or ""),
+                                only_he_knows=(reply or {}).get(ONLY_HE_KNOWS_FIELD))
         out[FIRST_STEPS if got.get("step_written") else FIRST_STEPS_REFUSED] += 1
     return out
 
@@ -2123,7 +2145,8 @@ def _take_new(state: dict[str, Any], offered: Any,
               sources: Mapping[str, Mapping[str, Any]], *, allowed: int,
               counts: dict[str, int], refused: list[dict[str, Any]],
               now: float, require_step: bool = False,
-              not_like: Sequence[str] = ()) -> list[dict[str, Any]]:
+              not_like: Sequence[str] = (),
+              waiting: Sequence[str] = ()) -> list[dict[str, Any]]:
     """Mint what an answer's `new` may mint; return the UNCITED ones refused.
 
     A meta-refused goal goes straight onto `refused` (a resend would not
@@ -2135,6 +2158,13 @@ def _take_new(state: dict[str, Any], offered: Any,
     or one of `not_like`: a follow-on's closed goal) is refused `duplicate`;
     with `require_step` (the day's door) one with no step the robot can take
     is refused `no_step` (the night's gets its step from `first_steps`).
+
+    BRIEF 497 (2): ONE ASK. A newcomer whose title is a live goal's step
+    (`same_ask` on `live_steps`) is refused `step_of_goal`; one whose step is
+    a question already waiting (a live goal's question step, or `waiting`: the
+    agenda's asked questions) is refused `asked`. (1): its steps go through
+    `do_before_ask`, so a question is its step only when it turns on what only
+    he knows, with its own-hand step held beside it.
     """
     uncited: list[dict[str, Any]] = []
     for row in (offered if isinstance(offered, list) else []):
@@ -2162,7 +2192,18 @@ def _take_new(state: dict[str, Any], offered: Any,
             #: BRIEF 495 (1): a live goal again is no new goal.
             refused.append(_refused(item, REFUSED_DUPLICATE))
             continue
-        if require_step and not _activate_next_step(item.get("next_step")):
+        if same_ask(item.get("title"), live_steps(state)):
+            #: BRIEF 497 (2): a goal whose whole purpose is a live goal's step.
+            refused.append(_refused(item, REFUSED_STEP_OF_GOAL))
+            continue
+        asked = [*waiting_asks(None, state), *waiting]
+        if asks_him(item.get("next_step")) and same_ask(item.get("next_step"), asked):
+            #: BRIEF 497 (2): the same question is not held by two goals.
+            refused.append(_refused(item, REFUSED_ASKED))
+            continue
+        first, own, _why = do_before_ask(item.get("next_step"), item.get(OWN_STEP_FIELD),
+                                         item.get(ONLY_HE_KNOWS_FIELD), asked)
+        if require_step and not first:
             refused.append(_refused(item, REFUSED_NO_STEP))
             continue
         #: BRIEF 451 (3): the meta cap, counted over the ACTIVE goals as
@@ -2198,9 +2239,11 @@ def _take_new(state: dict[str, Any], offered: Any,
                     kind=str(item.get("kind") or ""),
                     horizon=str(item.get("horizon") or "near"),
                     motivation=str(item.get("motivation") or ""),
-                    next_step=item.get("next_step"),
+                    next_step=first or item.get("next_step"),
                     origin="pass")
         if made is not None:
+            #: BRIEF 497 (1): the own-hand step beside its question.
+            _set_own(made, own)
             #: BRIEF 471 (4): the run's own clock, which the night's note
             #: reads to name a goal minted since he left (`created` is the
             #: target day's noon, the anchor the ladder reads).
@@ -2726,6 +2769,9 @@ class StepPass:
     #: BRIEF 480 (2): the pass writes a stepless goal its first step
     #: (`apply_daily_step` reads `next_step` off the answer) instead of taking one.
     writes_step: bool = False
+    #: BRIEF 497 (1): the pass writes a question goal its own-hand step
+    #: (`own_step` off the answer), the question left standing.
+    writes_own: bool = False
 
 
 def prepare_step(store: StoreLike, now: float, *, goal_id: str = "",
@@ -2861,9 +2907,20 @@ WRITE_STEP_SYSTEM = (
 WRITE_STEP_SCHEMA: dict[str, Any] = {
     "type": "object",
     "additionalProperties": False,
-    "required": ["thought", "next_step"],
+    "required": ["thought", "next_step", "own_step", "only_he_knows"],
     "properties": {"thought": {"type": "string"},
-                   "next_step": {"type": "string", "minLength": 1}},
+                   "next_step": {"type": "string", "minLength": 1},
+                   #: BRIEF 497 (1): do before ask.
+                   "own_step": {"type": "string"},
+                   "only_he_knows": {"type": "boolean"}},
+}
+#: BRIEF 497 (1): the ask for a question goal's own-hand step alone.
+OWN_STEP_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["thought", "own_step"],
+    "properties": {"thought": {"type": "string"},
+                   "own_step": {"type": "string", "minLength": 1}},
 }
 
 
@@ -2938,7 +2995,8 @@ def _cited_words(store: StoreLike, goal: Mapping[str, Any]) -> list[str]:
     return out
 
 
-def _write_step_pass(store: StoreLike, goal: Mapping[str, Any], *, by: str) -> StepPass:
+def _write_step_pass(store: StoreLike, goal: Mapping[str, Any], *, by: str,
+                     own: bool = False) -> StepPass:
     lines = [f"What you are working toward: {goal.get('title')}"]
     if goal.get("motivation"):
         lines.append(f"Why: {goal.get('motivation')}")
@@ -2947,6 +3005,17 @@ def _write_step_pass(store: StoreLike, goal: Mapping[str, Any], *, by: str) -> S
     for entry in [*_nightly_notes(goal), *_spoken_entries(goal)]:
         lines.append(f"Earlier ({entry.get('at')}): {entry.get('note')}")
     stuck = hands_step(goal)
+    if own:
+        #: BRIEF 497 (1): its step is a question that waits for him; the pass
+        #: names one thing to do itself meanwhile.
+        lines.append(f"Its step is a question for him, which waits for him: "
+                     f"{goal.get('next_step')}")
+        lines.append(f"Name ONE thing you can do yourself meanwhile that moves this "
+                     f"goal ({OWN_CAN_DO}), with the occasion that makes it timely, "
+                     f"as `own_step`. Never a step with hands: {CANNOT_DO}.")
+        return StepPass(system=WRITE_STEP_SYSTEM, user="\n".join(lines),
+                        goal_id=str(goal["id"]), by=by, schema=dict(OWN_STEP_SCHEMA),
+                        writes_step=True, writes_own=True)
     if stuck:
         #: BRIEF 482 (5): the step it has is one it cannot take.
         lines.append(f"Its step was: {stuck}")
@@ -2961,7 +3030,9 @@ def _write_step_pass(store: StoreLike, goal: Mapping[str, Any], *, by: str) -> S
 
 def record_first_step(store: StoreLike, goal_id: str, text: object, *, now: float,
                       tz: str = DEFAULT_TZ, by: str = "",
-                      thought: str = "") -> dict[str, Any]:
+                      thought: str = "", own: object = "",
+                      only_he_knows: object = None,
+                      own_only: bool = False) -> dict[str, Any]:
     """BRIEF 480 (2): a stepless goal's first step, through the inverted rule.
 
     Kept: `next_step` is written and the goal line re-rendered by `save`. An
@@ -2969,12 +3040,19 @@ def record_first_step(store: StoreLike, goal_id: str, text: object, *, now: floa
     stepless until tomorrow's ask. One `goals.step_written` row either way."""
     words = truncate(" ".join(str(text or "").split()), STEP_CHARS) \
         if isinstance(text, str) else ""
+    mine = truncate(" ".join(str(own or "").split()), STEP_CHARS) \
+        if isinstance(own, str) else ""
     state = load(store)
     goal = find(state, goal_id)
+    if own_only:
+        return _record_own_step(store, state, goal, goal_id, mine or words, now=now,
+                                tz=tz, by=by, thought=thought)
     if goal is None or not needs_step(goal):
         return {"advanced": False, "step_written": False, "goal": goal_id,
                 "refused": "no stepless active goal answers"}
-    step = _activate_next_step(words)
+    #: BRIEF 497 (1), (2): do before ask, and never a question already waiting.
+    step, held_own, deferred_why = do_before_ask(
+        words, mine, only_he_knows, waiting_asks(store, state, but=str(goal["id"])))
     day = reach_out.robot_day(now, tz)
     goal[STEP_ASKED_DAY_FIELD] = day
     goal[STEP_ASKED_AT_FIELD] = iso(now)
@@ -2986,18 +3064,56 @@ def record_first_step(store: StoreLike, goal_id: str, text: object, *, now: floa
         goal[STEP_REWRITE_AT_FIELD] = iso(now)
     if step:
         goal["next_step"] = step
+        _set_own(goal, held_own)
     elif stuck:
         goal["next_step"] = ""
     save(store, state, now=now)
-    refused = "" if step else ("the step needs hands" if needs_hands(words)
-                               else "the step names nothing to do")
+    refused = "" if step else (deferred_why or ("the step needs hands" if needs_hands(words)
+                                                else "the step names nothing to do"))
     _row(store, EVENT_STEP_WRITTEN, {"at": round(float(now), 3), "goal": goal["id"],
                                      "day": day, "by": str(by or ""), "step": step,
                                      "refused": refused,
                                      "answer": "" if step else words,
-                                     "thought": bool(str(thought or "").strip())})
+                                     "thought": bool(str(thought or "").strip()),
+                                     #: BRIEF 497: the own step beside a question,
+                                     #: and the question NOT written, with why.
+                                     OWN_STEP_FIELD: held_own,
+                                     "deferred": words if deferred_why else "",
+                                     "deferred_why": deferred_why})
     out = {"advanced": False, "step_written": bool(step), "goal": goal["id"],
            "step": step, "day": day}
+    if held_own:
+        out[OWN_STEP_FIELD] = held_own
+    return {**out, "refused": refused} if refused else out
+
+
+def _record_own_step(store: StoreLike, state: dict[str, Any], goal: dict[str, Any] | None,
+                     goal_id: str, words: str, *, now: float, tz: str, by: str,
+                     thought: str) -> dict[str, Any]:
+    """BRIEF 497 (1): a question goal's own-hand step, written beside the
+    question. Kept only when it is an own-hand kind (`own_kind`): a step the
+    robot cannot carry out is refused, and the ask's pressure is stamped either
+    way (`STEP_ASKED_AT_FIELD`), so a refused answer is not asked again at the
+    next mull. One `goals.step_written` row with `slot: own`."""
+    if goal is None or not needs_own_step(goal):
+        return {"advanced": False, "step_written": False, "goal": goal_id,
+                "refused": "no question goal waiting for its own step answers"}
+    kind = own_kind(words)
+    mine = _activate_next_step(words) if kind else ""
+    day = reach_out.robot_day(now, tz)
+    goal[STEP_ASKED_DAY_FIELD] = day
+    goal[STEP_ASKED_AT_FIELD] = iso(now)
+    _set_own(goal, mine)
+    save(store, state, now=now)
+    refused = "" if mine else ("the step needs hands" if needs_hands(words) else
+                               "the step is not one you can carry out yourself")
+    _row(store, EVENT_STEP_WRITTEN, {"at": round(float(now), 3), "goal": goal["id"],
+                                     "day": day, "by": str(by or ""), "slot": SLOT_OWN,
+                                     "step": mine, "kind": kind, "refused": refused,
+                                     "answer": "" if mine else words,
+                                     "thought": bool(str(thought or "").strip())})
+    out = {"advanced": False, "step_written": bool(mine), "goal": goal["id"],
+           "step": mine, "slot": SLOT_OWN, "day": day}
     return {**out, "refused": refused} if refused else out
 
 
@@ -3050,9 +3166,17 @@ def daily_step_goal(state: Mapping[str, Any], now: float, *,
             if step_askable(goal, now, tz):
                 return goal
             continue
+        if needs_own_step(goal):
+            #: BRIEF 497 (1): a question goal with no own-hand step is asked
+            #: for one, under the same ask pressure as a first step.
+            if step_askable(goal, now, tz):
+                return goal
+            continue
         #: BRIEF 492: a step that looks it up is carried out by the reading
-        #: pass, whoever it is to tell after (`looks_up`).
-        if (doable(goal) or looks_up(goal.get("next_step"))) \
+        #: pass, whoever it is to tell after (`looks_up`). BRIEF 497: so is
+        #: any own-hand step (recall, watch), and the own step a question
+        #: goal holds while its question waits (`own_work`).
+        if (doable(goal) or own_work(goal)[0]) \
                 and step_held(goal, now) is None:
             return goal
     return None
@@ -3067,6 +3191,10 @@ def prepare_daily_step(store: StoreLike, now: float, *, goal_id: str = "",
     if goal is not None and needs_step(goal):
         #: BRIEF 480 (2): a stepless goal is asked for its first step.
         return _write_step_pass(store, goal, by=by) if step_askable(goal, now, tz) else None
+    if goal is not None and needs_own_step(goal):
+        #: BRIEF 497 (1): a question goal is asked for its own-hand step.
+        return (_write_step_pass(store, goal, by=by, own=True)
+                if step_askable(goal, now, tz) else None)
     if goal is None or is_enrichment(goal) or str(goal.get("status") or ACTIVE) != ACTIVE \
             or not doable(goal) or step_held(goal, now) is not None:
         return None
@@ -3142,7 +3270,10 @@ def apply_daily_step(store: StoreLike, now: float, reply: Mapping[str, Any] | No
     if getattr(pass_, "writes_step", False):
         return record_first_step(store, pass_.goal_id, str(reply.get("next_step") or ""),
                                  now=now, tz=tz, by=pass_.by,
-                                 thought=str(reply.get("thought") or ""))
+                                 thought=str(reply.get("thought") or ""),
+                                 own=str(reply.get(OWN_STEP_FIELD) or ""),
+                                 only_he_knows=reply.get(ONLY_HE_KNOWS_FIELD),
+                                 own_only=bool(getattr(pass_, "writes_own", False)))
     return record_daily_step(store, pass_.goal_id, str(reply.get("text") or ""),
                              now=now, tz=tz, by=pass_.by,
                              thought=str(reply.get("thought") or ""))
@@ -3367,10 +3498,13 @@ NEXT_FROM_FINDING_SYSTEM = (
 NEXT_FROM_FINDING_SCHEMA: dict[str, Any] = {
     "type": "object",
     "additionalProperties": False,
-    "required": ["thought", "done", "next_step", "came_to", "further"],
+    "required": ["thought", "done", "next_step", "came_to", "further", "own_step",
+                 "only_he_knows"],
     "properties": {"thought": {"type": "string"}, "done": {"type": "boolean"},
                    "next_step": {"type": "string"}, "came_to": {"type": "string"},
-                   "further": {"type": "string"}},
+                   "further": {"type": "string"},
+                   #: BRIEF 497 (1): do before ask.
+                   "own_step": {"type": "string"}, "only_he_knows": {"type": "boolean"}},
 }
 
 
@@ -3390,13 +3524,16 @@ def lookup_step(store: StoreLike, goal_id: str) -> dict[str, Any] | None:
     if goal is None or is_enrichment(goal) \
             or str(goal.get("status") or ACTIVE) != ACTIVE:
         return None
-    step = " ".join(str(goal.get("next_step") or "").split())
-    if not looks_up(step):
+    #: BRIEF 497 (1): any own-hand step -- the goal's step, or the own step
+    #: it holds while its question waits -- by the reading pass's own tools.
+    slot, step, kind = own_work(goal)
+    if not slot:
         return None
     title = str(goal.get("title") or "")
     return {"goal_id": str(goal["id"]), "step": step, "question": title,
-            "topic": f"{title} -- for this step of it: {step}",
-            "why": f"goal {goal['id']}: looking it up"}
+            "topic": f"{title} -- for this step of it: {step}" + OWN_HOW.get(kind, ""),
+            "why": f"goal {goal['id']}: {OWN_WHY.get(kind, 'looking it up')}",
+            "slot": slot, "kind": kind}
 
 
 def finding_key(goal_id: str, n: int) -> str:
@@ -3478,12 +3615,15 @@ def record_lookup(store: StoreLike, goal_id: str, got: Mapping[str, Any] | None,
     goal = find(state, goal_id)
     if goal is None or is_enrichment(goal) or str(goal.get("status") or ACTIVE) != ACTIVE:
         return {"advanced": False, "goal": goal_id, "refused": "no active goal answers"}
-    step = " ".join(str(goal.get("next_step") or "").split())
+    #: BRIEF 497 (1): the step the reading pass carried out, and its slot.
+    slot, step, kind = own_work(goal)
+    if not slot:
+        slot, step, kind = SLOT_NEXT, " ".join(str(goal.get("next_step") or "").split()), ""
     if not found:
         why = str(held.get("admission") or held.get("skipped") or held.get("declined")
                   or held.get("refused") or "nothing sourced came back")
         goal[LOOKUP_FAILED_FIELD] = {"at": iso(now), "step": truncate(step, STEP_CHARS),
-                                     "why": truncate(why, NOTE_CHARS)}
+                                     "why": truncate(why, NOTE_CHARS), "slot": slot}
         save(store, state, now=now)
         _row(store, EVENT_LOOKUP, {"at": round(float(now), 3), "goal": goal_id,
                                    "by": str(by or ""), "found": 0, "why": why,
@@ -3496,7 +3636,8 @@ def record_lookup(store: StoreLike, goal_id: str, got: Mapping[str, Any] | None,
     sources = split_sources([f.get(SOURCES_FIELD) or f["source"] for f in found])
     finding = {"n": n, "at": iso(now), "step": truncate(step, STEP_CHARS), "text": text,
                SOURCES_FIELD: sources, READ_FIELD: [dict(f) for f in found],
-               "by": str(by or ""), "run_id": held.get("run_id")}
+               "by": str(by or ""), "run_id": held.get("run_id"),
+               "slot": slot, "kind": kind}
     goal["findings_n"] = n
     goal[FINDINGS_FIELD] = [*(goal.get(FINDINGS_FIELD) or []), finding][-FINDINGS_KEEP:]
     goal[STEPS_DONE_FIELD] = [*(goal.get(STEPS_DONE_FIELD) or []),
@@ -3506,7 +3647,11 @@ def record_lookup(store: StoreLike, goal_id: str, got: Mapping[str, Any] | None,
                    _entry(float(now), STEPPED_PREFIX, LOOKED_UP_PREFIX + text, None)
                    ][-LOG_KEEP:]
     goal.pop(LOOKUP_FAILED_FIELD, None)
-    goal["next_step"] = ""
+    if slot == SLOT_OWN:
+        #: BRIEF 497 (1): the own step is done; the question still waits.
+        goal.pop(OWN_STEP_FIELD, None)
+    else:
+        goal["next_step"] = ""
     goal[STEP_DAY_FIELD] = reach_out.robot_day(now)
     goal[STEP_TODAY_FIELD] = truncate(LOOKED_UP_PREFIX + text, NOTE_CHARS)
     goal[STEP_AT_FIELD] = iso(now)
@@ -3534,7 +3679,8 @@ def record_lookup(store: StoreLike, goal_id: str, got: Mapping[str, Any] | None,
                                "step": truncate(step, STEP_CHARS), "finding": text,
                                "sources": sources, "agenda": ref,
                                "interest": fed.get("topic") or "",
-                               "run_id": held.get("run_id")})
+                               "run_id": held.get("run_id"), "slot": slot,
+                               "kind": kind})
     return {"advanced": True, "goal": goal_id, "daily": True, "lookup": True,
             "finding": n, "read": found, "agenda": ref,
             "step": truncate(f"found: {text}", STEP_CHARS)}
@@ -3547,13 +3693,19 @@ def prepare_next_from_finding(store: StoreLike, now: float, *, goal_id: str,
     when the goal has a step again or no finding."""
     del now
     goal = find(load(store), goal_id)
-    if goal is None or is_enrichment(goal) or str(goal.get("status") or ACTIVE) != ACTIVE \
-            or str(goal.get("next_step") or "").strip():
+    if goal is None or is_enrichment(goal) or str(goal.get("status") or ACTIVE) != ACTIVE:
         return None
     findings = [f for f in (goal.get(FINDINGS_FIELD) or ()) if isinstance(f, Mapping)]
     if not findings:
         return None
     last = findings[-1]
+    #: BRIEF 497 (1): after an own step, the question still stands; the pass
+    #: names the next thing to do meanwhile (or says the goal is done).
+    own = last.get("slot") == SLOT_OWN
+    if own and str(goal.get(OWN_STEP_FIELD) or "").strip():
+        return None
+    if not own and str(goal.get("next_step") or "").strip():
+        return None
     lines = [f"What you are working toward: {goal.get('title')}"]
     if goal.get("motivation"):
         lines.append(f"Why: {goal.get('motivation')}")
@@ -3561,7 +3713,13 @@ def prepare_next_from_finding(store: StoreLike, now: float, *, goal_id: str,
         lines.append(f"A step you have done: {done.get('step')}")
     lines.append("What you found for the step you just took:\n"
                  + fenced_reading(last.get(READ_FIELD) or ()))
-    lines.append("Is the goal done? If not, name the one next step from what you found.")
+    if own:
+        lines.append(f"Your question for him still waits for him: {goal.get('next_step')}")
+        lines.append("Is the goal done? If not, name as `next_step` the one next thing "
+                     f"you can do yourself meanwhile ({OWN_CAN_DO}), from what you found.")
+    else:
+        lines.append("Is the goal done? If not, name the one next step from what you "
+                     "found.")
     return StepPass(system=NEXT_FROM_FINDING_SYSTEM, user="\n".join(lines),
                     goal_id=str(goal["id"]), by=by,
                     schema=dict(NEXT_FROM_FINDING_SCHEMA), writes_step=True)
@@ -3606,17 +3764,36 @@ def record_next_from_finding(store: StoreLike, goal_id: str, reply: Mapping[str,
         return {"step_written": False, "closed": True, "goal": goal_id,
                 "came_to": came_to}
     words = truncate(" ".join(str(reply.get("next_step") or "").split()), STEP_CHARS)
-    step = _activate_next_step(words)
-    if step:
-        goal["next_step"] = step
+    mine = truncate(" ".join(str(reply.get(OWN_STEP_FIELD) or "").split()), STEP_CHARS)
+    findings = [f for f in (goal.get(FINDINGS_FIELD) or ()) if isinstance(f, Mapping)]
+    slot = str(findings[-1].get("slot") or SLOT_NEXT) if findings else SLOT_NEXT
+    deferred_why = held_own = ""
+    if slot == SLOT_OWN and asks_him(goal.get("next_step")):
+        #: BRIEF 497 (1): the next OWN step, the question left standing; a
+        #: step it cannot carry out itself is not one.
+        step = _activate_next_step(words) if own_kind(words) else ""
+        _set_own(goal, step)
+    else:
+        #: BRIEF 497 (1), (2): do before ask, never a question already waiting.
+        step, held_own, deferred_why = do_before_ask(
+            words, mine, reply.get(ONLY_HE_KNOWS_FIELD),
+            waiting_asks(store, state, but=goal_id))
+        if step:
+            goal["next_step"] = step
+            _set_own(goal, held_own)
     save(store, state, now=now)
-    refused = "" if step else ("the step needs hands" if needs_hands(words)
-                               else "the step names nothing to do")
+    refused = "" if step else (deferred_why or (
+        "the step needs hands" if needs_hands(words) else
+        "the step is not one you can carry out yourself" if slot == SLOT_OWN else
+        "the step names nothing to do"))
     _row(store, EVENT_STEP_WRITTEN, {"at": round(float(now), 3), "goal": goal_id,
                                      "day": reach_out.robot_day(now), "by": FINDING_BY,
                                      "step": step, "refused": refused,
                                      "answer": "" if step else words,
-                                     "thought": bool(str(reply.get("thought") or "").strip())})
+                                     "thought": bool(str(reply.get("thought") or "").strip()),
+                                     "slot": slot, OWN_STEP_FIELD: held_own,
+                                     "deferred": words if deferred_why else "",
+                                     "deferred_why": deferred_why})
     out = {"step_written": bool(step), "closed": False, "goal": goal_id, "next_step": step}
     return {**out, "refused": refused} if refused else out
 
@@ -3978,7 +4155,8 @@ def apply_propose(store: StoreLike, now: float, reply: Mapping[str, Any] | None,
     refused: list[dict[str, Any]] = []
     refused.extend(_take_new(state, offered, pass_.sources, allowed=1, counts=counts,
                              refused=refused, now=now, require_step=True,
-                             not_like=pass_.not_like))
+                             not_like=pass_.not_like,
+                             waiting=waiting_asks(store, {})))
     minted = [find(state, i) for i in minted_ids(state, before)]
     made = minted[0] if minted else None
     if made is not None:
@@ -4015,6 +4193,207 @@ def apply_propose(store: StoreLike, now: float, reply: Mapping[str, Any] | None,
                            "next_step": str((made or {}).get("next_step") or ""),
                            "displaced": int(counts.get("displaced", 0))}
     return {**out, "refused": why} if why else out
+
+
+# ------------------------------- BRIEF 497: do before ask, and one ask
+
+#: **BRIEF 497: A GOAL'S STEP IS SOMETHING THE ROBOT DOES ITSELF BEFORE IT IS
+#: A QUESTION FOR HIM.** The live hour 02:27-03:27Z 2026-11-16: three live goals
+#: and every step a question for him, two of them the same sleeve question, no
+#: lookup run. Now:
+#:
+#: (1) DO BEFORE ASK. Every step writer (the nightly first step and the mull's
+#: rewrite, `record_first_step`; 492's `record_next_from_finding`; the nightly
+#: and day doors, `_take_new`) puts its answer through `do_before_ask`: a
+#: question for him is the step only when the answer says the goal turns on
+#: what only he knows (`only_he_knows`); otherwise its own-hand step
+#: (`own_step`) is the step and the question is not written. A goal whose step
+#: IS such a question also holds an own-hand step on `OWN_STEP_FIELD`, which
+#: the mull works on while the question waits (`own_work`); a question goal
+#: with none is due for one (`needs_own_step`), under the step faculty's own
+#: ask pressure (`step_askable`), so a live goal gets one at its next pass and
+#: no row is rewritten by a migration.
+#: THE OWN-HAND KINDS ARE THE ONES CARRIED OUT TODAY (`own_kind`), each by the
+#: inner life's reading pass (`lookup_step` -> the mull's research turn, with
+#: its read-only `web_search`/`web_fetch`, `recall_memory` and `camera`),
+#: recorded by `record_lookup` as a sourced finding: look it up on the web
+#: (`OWN_WEB`), recall what he said (`OWN_RECALL`), watch the desk through the
+#: camera (`OWN_WATCH`). A step of any other shape is not an own step.
+#: (2) ONE ASK. A newcomer whose title is a live goal's step, or whose question
+#: is one already waiting (a live goal's question step, or a question on the
+#: asked route of the agenda), is refused (`REFUSED_STEP_OF_GOAL`,
+#: `REFUSED_ASKED`); a step writer's question that is already waiting is not
+#: written (`ASKED_ALREADY`). The measure is 479's cite match (`same_ask`:
+#: half the newcomer's stemmed content words, at least two, in the other).
+OWN_STEP_FIELD = "own_step"
+ONLY_HE_KNOWS_FIELD = "only_he_knows"
+OWN_WEB = "web"
+OWN_RECALL = "recall"
+OWN_WATCH = "watch"
+OWN_KINDS: tuple[str, ...] = (OWN_WEB, OWN_RECALL, OWN_WATCH)
+SLOT_NEXT = "next"
+SLOT_OWN = "own"
+REFUSED_ASKED = "asked"
+REFUSED_STEP_OF_GOAL = "step_of_goal"
+ASKED_ALREADY = "the question is already waiting for him"
+DEFERRED_FOR_OWN = "an own-hand step moves the goal first"
+ASK_BAR = 0.5
+ASK_MIN_SHARED = 2
+#: What the reading pass is told to do for each kind; the web's is 492's
+#: topic as it was.
+OWN_HOW: dict[str, str] = {
+    OWN_WEB: "",
+    OWN_RECALL: (" Search your memory (recall_memory) for what he said about it, and "
+                 "write what you find as a DETAIL, its source the turn or memory it "
+                 "came from."),
+    OWN_WATCH: (" Look at the desk through your camera, and write what you see as a "
+                "DETAIL, its source the view."),
+}
+OWN_WHY: dict[str, str] = {OWN_WEB: "looking it up", OWN_RECALL: "recalling what he said",
+                           OWN_WATCH: "watching the desk"}
+_ASK_VERB_RE = re.compile(r"\b(ask|asking|asked|check(?:ing)?\s+with|find\s+out\s+from|"
+                          r"quiz\w*)\b", re.I)
+_RECALL_RE = re.compile(r"\b(recall\w*|my memory|your memory|memories|"
+                        r"what (?:he|ryan) (?:said|told|mentioned|has said)|"
+                        r"remind myself)\b", re.I)
+_WATCH_RE = re.compile(r"\b(watch\w*|observ\w*|camera|glanc\w*|keep an eye|"
+                       r"look (?:at|over at) the desk)\b", re.I)
+#: The framing every question for him shares, out of the measure.
+_ASK_FRAME = "ask asking ryan him when next tell"
+
+
+def asks_him(step: object) -> bool:
+    """BRIEF 497: is this step a QUESTION for him (an asking verb, or a `?`,
+    and him named)? Telling him a finding is not one. Pure."""
+    text = " ".join(str(step or "").split())
+    return bool(text) and bool(_TELL_HIM_RE.search(text)) and bool(
+        _ASK_VERB_RE.search(text) or "?" in text)
+
+
+def own_kind(step: object) -> str:
+    """BRIEF 497: the own-hand kind of this step (`OWN_KINDS`) -- one the robot
+    carries out itself through the reading pass -- or "". A step the inverted
+    rule keeps; a web step is 492's `looks_up` (whoever it is to tell after);
+    recall and watch never while it asks him. Pure."""
+    text = " ".join(str(step or "").split())
+    if not text or not _activate_next_step(text):
+        return ""
+    if _RECALL_RE.search(text) and not asks_him(text):
+        return OWN_RECALL
+    if looks_up(text):
+        return OWN_WEB
+    if asks_him(text):
+        return ""
+    return OWN_WATCH if _WATCH_RE.search(text) else ""
+
+
+def _ask_stems(text: object) -> set[str]:
+    from . import interests
+
+    frame = interests._stems(_ASK_FRAME)
+    return interests._stems(_HIS_NAME_RE.sub(" ", str(text or ""))) - frame
+
+
+def same_ask(text: object, others: Sequence[object]) -> bool:
+    """BRIEF 497 (2): does `text` say again what one of `others` says? 479's
+    cite match: at least `ASK_BAR` of its stemmed content words (and at least
+    `ASK_MIN_SHARED`) in the other, the framing of a question left out. Pure."""
+    have = _ask_stems(text)
+    if len(have) < ASK_MIN_SHARED:
+        return False
+    for other in others:
+        shared = have & _ask_stems(other)
+        if len(shared) >= ASK_MIN_SHARED and len(shared) / len(have) >= ASK_BAR:
+            return True
+    return False
+
+
+def needs_own_step(goal: Mapping[str, Any]) -> bool:
+    """BRIEF 497 (1): an active goal of the nightly pass whose step is a
+    question for him, not yet answered, with no own-hand step beside it."""
+    step = " ".join(str(goal.get("next_step") or "").split())
+    return (not is_enrichment(goal) and str(goal.get("status") or ACTIVE) == ACTIVE
+            and bool(_activate_next_step(step)) and asks_him(step)
+            and not own_kind(step) and not own_kind(goal.get(OWN_STEP_FIELD))
+            and unused_answer(goal) is None)
+
+
+def own_work(goal: Mapping[str, Any]) -> tuple[str, str, str]:
+    """BRIEF 497 (1): `(slot, step, kind)` of the step the reading pass carries
+    out for this goal: its step when that is own-hand (`SLOT_NEXT`), else its
+    own step while its question waits unanswered (`SLOT_OWN`); ("", "", "")."""
+    step = " ".join(str(goal.get("next_step") or "").split())
+    kind = own_kind(step)
+    if kind:
+        return SLOT_NEXT, step, kind
+    own = " ".join(str(goal.get(OWN_STEP_FIELD) or "").split())
+    kind = own_kind(own)
+    if kind and asks_him(step) and unused_answer(goal) is None:
+        return SLOT_OWN, own, kind
+    return "", "", ""
+
+
+def waiting_asks(store: StoreLike | None, state: Mapping[str, Any], *,
+                 but: str = "") -> list[str]:
+    """BRIEF 497 (2): the questions already waiting for him: each live goal's
+    question step (less goal `but`), and the open questions on the agenda's
+    asked route (`pursuit.route_of`). Never raises."""
+    out = [str(g.get("next_step") or "") for g in (state.get("goals") or ())
+           if isinstance(g, Mapping) and not is_enrichment(g)
+           and str(g.get("status") or ACTIVE) in OPEN_STATUSES
+           and str(g.get("id") or "").strip() != str(but or "").strip()
+           and asks_him(g.get("next_step"))]
+    if store is None:
+        return out
+    try:
+        from . import curiosity, pursuit
+
+        out.extend(str(r.get("question") or "") for k, r in curiosity.open_rows(store)
+                   if pursuit.route_of(k, r) == pursuit.ROUTE_ASKED)
+    except Exception:  # noqa: BLE001 - an unreadable row waits for nothing
+        log.warning("goals: the waiting questions could not be read", exc_info=True)
+    return out
+
+
+def live_steps(state: Mapping[str, Any]) -> list[str]:
+    """BRIEF 497 (2): every live goal's steps (its step and its own step)."""
+    out: list[str] = []
+    for g in (state.get("goals") or ()):
+        if isinstance(g, Mapping) and not is_enrichment(g) \
+                and str(g.get("status") or ACTIVE) in OPEN_STATUSES:
+            out.extend(s for s in (str(g.get("next_step") or ""),
+                                   str(g.get(OWN_STEP_FIELD) or "")) if s.strip())
+    return out
+
+
+def do_before_ask(step: object, own: object, only_he_knows: object,
+                  waiting: Sequence[str] = ()) -> tuple[str, str, str]:
+    """BRIEF 497 (1), (2): `(next_step, own_step, why the question was not
+    written)` from a step writer's answer. Pure.
+
+    A step that is no question for him is the step (an own step rides only
+    beside a question). A question already waiting is not written: the own
+    step is the step. A question the answer does not say only he can answer
+    is not written either, when an own step moves the goal. Otherwise the
+    question is the step and the own step is held beside it."""
+    next_ = _activate_next_step(step)
+    mine = _activate_next_step(own) if own_kind(own) else ""
+    if not next_:
+        return mine, "", ""
+    if not asks_him(next_):
+        return next_, "", ""
+    if same_ask(next_, waiting):
+        return mine, "", ASKED_ALREADY
+    if mine and only_he_knows is not True:
+        return mine, "", DEFERRED_FOR_OWN
+    return next_, mine, ""
+
+
+def _set_own(goal: dict[str, Any], own: str) -> None:
+    if own:
+        goal[OWN_STEP_FIELD] = own
+    else:
+        goal.pop(OWN_STEP_FIELD, None)
 
 
 #: BRIEF 471 (3): THE GOALS STEP TAKES ITS TURN AFTER THE NIGHT'S OTHER TIER A
