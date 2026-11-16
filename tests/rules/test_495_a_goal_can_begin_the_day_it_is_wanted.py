@@ -66,6 +66,22 @@ EVENT_PROPOSED = getattr(goals, "EVENT_PROPOSED", "goals.proposed")
 FED_EVENT = getattr(interests, "FED_EVENT", "interests.fed")
 
 
+@pytest.fixture(autouse=True)
+def _robot_day_holds_the_test(monkeypatch):
+    """The arms work from the real clock and read up to five hours on; the
+    robot-day turns at 04:00 local, so a run between 00:00 and 04:00 Pacific
+    put his turn on yesterday. Turn the day twelve hours from now instead."""
+    import time
+
+    from mind.common import DEFAULT_TZ, local_dt
+
+    from mind import daynotes, reach_out
+
+    hour = (local_dt(time.time(), DEFAULT_TZ).hour + 12) % 24
+    monkeypatch.setattr(daynotes, "NOTE_DAY_START_HOUR", hour)
+    monkeypatch.setattr(reach_out, "NOTE_DAY_START_HOUR", hour)
+
+
 @pytest.fixture()
 def store(tmp_path):
     """A real `Store` on tmp_path. Never the live one."""
