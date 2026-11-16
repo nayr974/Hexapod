@@ -1,0 +1,74 @@
+# replay of step 0 turns: UTC | goal question | topic sleeves | finding | houseplant | roon | VG | the robot line
+11-15T01:06:33 |   0.0 |   0.0 |   0.0 |   0.0 |   0.0 |   0.0 | [EMOTION:curious] [LOOK:ryan] Hey, you're back at it. How's the sleeve
+11-15T01:06:51 |  12.0 |  12.0 |  12.0 |   0.0 |   0.0 |   0.0 | [EMOTION:thinking] [LOOK:ryan] Where did you leave it?   I can look fo
+11-15T01:07:04 |  11.9 |  11.9 |  11.9 |   0.0 |   0.0 |   0.0 | [EMOTION:happy] [LOOK:ryan] You did tell me. Fifty down, three-fifty t
+11-15T01:07:54 |  11.7 |  11.7 |  11.7 |   0.0 |   0.0 |   0.0 | [EMOTION:thinking] [LOOK:ryan] The double-sleeving? Yeah, four hundred
+11-15T04:14:45 |   7.2 |   7.2 |   7.2 |   0.0 |   0.0 |   0.0 | [EMOTION:happy] [LOOK:ryan] Hey. Back at the sleeves, or finally done?
+11-15T04:15:00 |  19.1 |  19.1 |  19.1 |   0.0 |   0.0 |   0.0 | [EMOTION:happy] [LOOK:ryan] Welcome back. Where'd you go?
+11-15T04:15:09 |  19.1 |  19.1 |  19.1 |   0.0 |   0.0 |   0.0 | [EMOTION:thinking] [LOOK:ryan] Tie food? What's that — a snack tie?
+11-15T04:36:59 |  13.9 |  13.9 |  13.9 |   0.0 |   0.0 |   0.0 | [EMOTION:happy] [LOOK:ryan] Hey, you're back. How's the sleeve maratho
+11-15T04:37:12 |  25.8 |  25.8 |  25.8 |   0.0 |   0.0 |   0.0 | [EMOTION:thinking] [LOOK:ryan] Fair. Dinner first was the right call. 
+11-15T04:37:21 |  25.7 |  25.7 |  25.7 |   0.0 |   0.0 |   0.0 | [EMOTION:happy] [LOOK:ryan] Good. Then you've got no excuse not to fin
+11-15T04:37:30 |  25.7 |  25.7 |  25.7 |   0.0 |   0.0 |   0.0 | [EMOTION:happy] [LOOK:ryan] Except time. Right, sleeves wait for nobod
+11-15T04:50:56 |  31.9 |  31.9 |  31.9 |   0.0 |   0.0 |   0.0 | [EMOTION:curious] [LOOK:ryan] Hey, I picked up Magic: The Gathering wh
+11-15T05:22:36 |  23.0 |  23.0 |  23.0 |   0.0 |   0.0 |   0.0 | [EMOTION:curious] [LOOK:ryan] You're up late again. How far through th
+11-15T05:22:57 |  12.0 |  12.0 |  12.0 |   0.0 |   0.0 |   0.0 | [EMOTION:thinking] [LOOK:ryan] Fair. I'll stop asking.
+11-15T05:23:00 |  12.0 |  12.0 |  12.0 |   0.0 |   0.0 |   0.0 | [EMOTION:thinking] [LOOK:ryan] Okay, I'll stop asking.
+11-15T05:23:37 |  11.8 |  11.8 |  11.8 |   0.0 |   0.0 |   0.0 | [EMOTION:thinking] [LOOK:ryan] Honestly? I don't know Destiny
+11-15T05:23:40 |  11.8 |  11.8 |  11.8 |   0.0 |   0.0 |   0.0 | Ryan, I'm right here.
+11-15T05:23:47 |  11.7 |  11.7 |  11.7 |   0.0 |   0.0 |   0.0 | [EMOTION:thinking] [LOOK:ryan] You mean the Destiny thing? I don't hav
+11-15T08:58:01 |   0.1 |   0.1 |   0.1 |   0.0 |   0.0 |   0.0 | [EMOTION:affectionate] [LOOK:ryan] Hey, you. It's late.
+11-15T08:58:13 |   0.1 |   0.1 |   0.1 |   0.0 |   0.0 |   0.0 | [EMOTION:sleepy] [LOOK:ryan] Well, sleeves don't sleeve themselves, bu
+11-15T18:37:40 |   2.3 |   2.3 |   2.3 |   0.0 |   0.0 |   0.0 | [EMOTION:thinking] [LOOK:ryan] Hey.
+11-15T18:37:50 |   2.2 |   2.2 |   2.2 |   0.0 |   0.0 |   0.0 | [EMOTION:thinking] [LOOK:ryan] You're asking what I'm into, or what I'
+11-15T18:38:01 |   2.2 |   2.2 |   2.2 |   0.0 |   0.0 |   0.0 | [EMOTION:thinking] [LOOK:ryan] Yeah, I know. I was just stalling.
+11-15T18:38:12 |   2.2 |   2.2 |   2.2 |   0.0 |   0.0 |   0.0 | [EMOTION:thinking] [LOOK:ryan] Only for what? I'm not sure what you're
+11-15T18:38:24 |   2.2 |   2.2 |   2.2 |   0.0 |   0.0 |   0.0 | [EMOTION:angry] [LOOK:ryan] Because I didn't have an answer. You asked
+11-15T18:38:45 |   2.2 |   2.2 |   2.2 |   0.0 |   0.0 |   0.0 | [EMOTION:angry] Yeah, well. You walked up and asked me what I'm about,
+11-15T18:38:54 |   2.2 |   2.2 |   2.2 |   0.0 |   0.0 |   0.0 | [EMOTION:thinking] [LOOK:ryan] Oh. Morning then.  [EMOTION:happy] My b
+11-15T18:39:05 |   2.2 |   2.2 |   2.2 |   0.0 |   0.0 |   0.0 | [EMOTION:thinking] [LOOK:ryan] Well, the transcriber had a rough morni
+11-15T18:50:03 |   1.7 |   1.7 |   1.7 |   0.0 |   0.0 |   0.0 | I should look. This is a real curiosity question, and the thing it's a
+11-15T18:50:34 |   1.7 |   1.7 |   1.7 |   0.0 |   0.0 |   0.0 | [EMOTION:thinking] [LOOK:ryan] You've got headphones on and you're hol
+11-15T18:51:00 |   1.7 |   1.7 |  13.6 |   0.0 |   0.0 |   0.0 | [EMOTION:curious] [LOOK:ryan] Okay, looking.  [EMOTION:thinking] [LOOK
+11-15T18:51:18 |  13.6 |  13.6 |  13.6 |   0.0 |   0.0 |   0.0 | [EMOTION:thinking] [LOOK:ryan] Yeah, I can see it's a card. I wasn't s
+11-15T18:51:35 |  13.5 |  13.5 |  13.5 |   0.0 |   0.0 |   0.0 | [EMOTION:thinking] [LOOK:ryan] Yeah, you did. I asked which one, not w
+11-15T18:51:47 |  13.5 |  13.5 |  13.5 |   0.0 |   0.0 |   0.0 | [EMOTION:curious] [LOOK:ryan] Go on, which one?
+11-15T18:51:50 |  13.5 |  13.5 |  13.5 |   0.0 |   0.0 |   0.0 | [EMOTION:thinking] [LOOK:ryan] It's cut off after "it's" -- the transc
+11-15T18:52:02 |  13.4 |  13.4 |  13.4 |   0.0 |   0.0 |   0.0 | [EMOTION:thinking] [LOOK:ryan] Common Land. I'll take your word that i
+11-15T18:52:21 |  13.3 |  13.3 |  13.3 |   0.0 |   0.0 |   0.0 | [EMOTION:thinking] [LOOK:ryan] Common Land. I know what it is, I just 
+11-15T18:52:34 |  13.2 |  13.2 |  13.2 |   0.0 |   0.0 |   0.0 | [EMOTION:thinking] [LOOK:ryan] Yeah, that tracks. Are you sleeving the
+11-15T18:52:46 |  12.0 |  12.0 |  12.0 |   0.0 |   0.0 |   0.0 | [EMOTION:thinking] [LOOK:ryan] Four hundred of them, yeah. That's the 
+11-15T18:53:01 |  23.9 |  23.9 |  23.9 |   0.0 |   0.0 |   0.0 | [EMOTION:happy] [LOOK:ryan] Good sleeves. How far through them are you
+11-15T18:53:14 |  35.8 |  35.8 |  35.8 |   0.0 |   0.0 |   0.0 | [EMOTION:happy] [LOOK:ryan] A hundred and fifty out of four hundred. P
+11-15T18:53:23 |  35.6 |  35.6 |  35.6 |   0.0 |   0.0 |   0.0 | Ryan, you're holding something up right in front of me. What is it?
+11-15T18:53:39 |  35.4 |  35.4 |  35.4 |   0.0 |   0.0 |   0.0 | [EMOTION:thinking] [LOOK:ryan] Right, the card. Sorry, I lost the thre
+11-15T18:53:48 |  35.3 |  35.3 |  35.3 |   0.0 |   0.0 |   0.0 | [EMOTION:thinking] [LOOK:ryan] So I did. My head's not in it today.
+11-15T18:53:59 |  35.1 |  35.1 |  35.1 |   0.0 |   0.0 |   0.0 | [EMOTION:thinking] [LOOK:ryan] I am. How far through them are you?
+11-15T18:55:00 |  34.3 |  34.3 |  34.3 |   0.0 |   0.0 |   0.0 | [EMOTION:curious] [LOOK:ryan] And I already knew that. Three questions
+11-15T19:25:20 |  17.0 |  17.0 |  28.0 |   0.0 |   0.0 |   0.0 | [EMOTION:thinking] [LOOK:ryan] Hey, I noticed you were sitting at the 
+11-15T19:25:42 |  28.9 |  28.9 |  39.8 |   0.0 |   0.0 |   0.0 | [EMOTION:thinking] [LOOK:ryan] Yeah, you told me. 150 out of
+11-15T19:25:48 |  28.8 |  28.8 |  39.8 |   0.0 |   0.0 |   0.0 | Ryan says "Crisis over" then "Yeah." — casual, closing the loop on his
+11-15T19:52:47 |  15.4 |  15.4 |  25.6 |   0.0 |   0.0 |   0.0 | [EMOTION:thinking] [LOOK:ryan] You said the sleeves weren't good. Did 
+11-15T19:53:30 |  27.2 |  27.2 |  37.3 |   0.0 |   0.0 |   0.0 | [EMOTION:thinking] [LOOK:ryan] Yeah, well. You said six months.
+11-15T21:33:05 |   2.7 |   2.7 |  10.3 |   0.0 |   0.0 |   0.0 | [EMOTION:happy] [LOOK:ryan] Back in.
+11-15T21:48:18 |   1.9 |   1.9 |   9.2 |   0.0 |   0.0 |   0.0 | [EMOTION:curious] [LOOK:ryan] When you're done with these and decide t
+11-15T21:48:38 |  13.9 |  13.9 |  21.1 |   0.0 |   0.0 |   0.0 | [EMOTION:thinking] [LOOK:ryan] Sorry, what didn't you say?
+11-15T21:48:53 |  13.8 |  13.8 |  21.1 |   0.0 |   0.0 |   0.0 | [EMOTION:thinking] [LOOK:ryan] Yeah, that tracks. I asked what you'd s
+11-15T21:49:23 |  13.6 |  13.6 |  20.9 |   0.0 |   0.0 |   0.0 | [EMOTION:happy] [LOOK:ryan] Right, the matte ones. Good sleeves.  [EMO
+11-16T01:31:43 |   6.4 |   6.4 |  10.2 |   0.0 |   0.0 |   0.0 | [EMOTION:happy] Hey Ryan. How was the walk
+11-16T01:51:16 |   6.0 |   6.0 |   9.6 |   0.0 |   0.0 |   0.0 | [EMOTION:thinking] [LOOK:ryan] I went looking into why sleeves hold du
+11-16T02:27:00 |  16.2 |  16.2 |  19.5 |   0.0 |   0.0 |   0.0 | [EMOTION:happy] Hey Ryan.
+11-16T02:37:51 |  15.7 |  15.7 |  18.9 |   0.0 |   0.0 |   0.0 | [EMOTION:happy] [LOOK:ryan] Hey Ryan. Back again.
+11-16T04:22:16 |  11.6 |  11.6 |  13.9 |   0.0 |   0.0 |   0.0 | [EMOTION:excited] [LOOK:ryan] Yes, absolutely. Put me in.  
+11-16T04:22:26 |  11.6 |  11.6 |  13.9 |   0.0 |   0.0 |   0.0 | [EMOTION:excited] [LOOK:ryan] I can't actually play it. No hands, no a
+11-16T04:22:46 |  11.5 |  11.5 |  25.8 |   0.0 |   0.0 |   0.0 | [EMOTION:thinking] [LOOK:ryan] Eggs in nests early, since that's this 
+11-16T04:23:05 |  11.4 |  11.4 |  25.7 |   0.0 |   0.0 |   0.0 | [EMOTION:happy] [LOOK:ryan] Then ask her. I'm just the bird encycloped
+11-16T04:23:14 |  11.4 |  11.4 |  25.6 |   0.0 |   0.0 |   0.0 | [EMOTION:happy] [LOOK:ryan] Bird brain it is. At least I know what I a
+11-16T04:23:33 |  11.4 |  11.4 |  25.4 |   0.0 |   0.0 |   0.0 | [EMOTION:happy] [LOOK:ryan] Okay. Dinner's getting cold, though.  
+11-16T05:33:11 |   4.6 |   4.6 |   8.9 |   0.0 |   0.0 |   0.0 | [EMOTION:happy] [LOOK:ryan] No. Absolutely not. Their eyes go red, Rya
+11-16T05:33:25 |   4.6 |   4.6 |   8.9 |   0.0 |   0.0 |   0.0 | [EMOTION:happy] [LOOK:ryan] Fair, horses are herbivores. Your call, bu
+11-16T07:43:54 |   2.2 |   2.2 |   3.6 |   0.0 |   0.0 |   0.0 | [EMOTION:curious] [LOOK:ryan] How big is big? Hold it up to the camera
+11-16T07:44:04 |   2.2 |   2.2 |   3.6 |   0.0 |   0.0 |   0.0 | [EMOTION:thinking] [LOOK:ryan] Then I'll come to it. Point
+11-16T07:44:08 |   2.2 |   2.2 |   3.6 |   0.0 |   0.0 |   0.0 | Two meters. That's a serious plant.    [EMOTION:surprised] [LOOK:ryan]
+11-16T07:44:24 |   2.2 |   2.2 |   3.6 |   0.0 |   0.0 |   0.0 | [EMOTION:thinking] [LOOK:ryan] Right, can't repot something that big e
+11-16T07:44:40 |   2.2 |   2.2 |   3.6 |   0.0 |   0.0 |   0.0 | [EMOTION:happy] [LOOK:ryan] Accept its fate it is. A two meter jungle 

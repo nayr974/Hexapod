@@ -148,7 +148,9 @@ def test_a_speaking_turn_carries_the_planted_lines(store, monkeypatch):
     plant_speaking_lines(store, monkeypatch)
     asm = assembler(store)
     asm.align(stub_tokens)
-    ctx = asm.build("Good morning.", speaker="Ryan", session_id="bench-465")
+    #: BRIEF 500 (3): the goal's line reaches a turn on its subject only, so
+    #: the speaking turn is on its songs.
+    ctx = asm.build("Good morning, any new songs?", speaker="Ryan", session_id="bench-465")
     tail = ctx.messages[-1]["content"]
     for text in SPEAKING_TEXTS:
         assert text in tail, text

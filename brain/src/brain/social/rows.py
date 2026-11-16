@@ -404,7 +404,10 @@ INITIATE_KEYS = frozenset({"event", "ts", "occasion", "opening", "who",
                            "welcome",
                            #: BRIEF 481 (4): the mull's verdict and its terms;
                            #: None when the mull was not offered.
-                           "mull"})
+                           "mull",
+                           #: BRIEF 500: the refusals each pressure term held
+                           #: (`said`, an origin's bar, `subject`); {} when none.
+                           "held_by"})
 
 #: BRIEF 453: THE KEYS `refused` MAY CARRY, one per reason `Gate._refuse` can
 #: return, held equal to it by test. Until 453 every live row's `refused` was

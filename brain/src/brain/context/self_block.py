@@ -97,6 +97,7 @@ from mind import correspond as _correspond
 from mind import goals as _goals
 from mind import reach_out as _reach_out
 from mind import route as _route
+from mind import subject as _subject
 
 from ..row_keys import MOOD_STATE_KEY
 from ..social import last_bid as _last_bid
@@ -143,6 +144,10 @@ INTERESTS_KEY = "mind.interests"
 #: with an underscore). The goal line has ONE owner: when the prelude's
 #: `## On my mind` already carries this exact line, the Self line is dropped.
 PRELUDE_TEXT_KEY = "_prelude.text"
+#: BRIEF 500 (3): the turn this block is rendered for (its user text), put
+#: beside the rows by `LiveBlockSource.self_block` when the assembler names
+#: it. Absent (a caller that did not say) renders the goal line as before.
+TURN_TEXT_KEY = "_turn.text"
 #: TASK 170 STEP 2: the summarise job's row, read through
 #: `integrations.briefing.summary_state` so the sentence, the tool and the
 #: family's registration cannot disagree about "is there a briefing".
@@ -629,6 +634,21 @@ def _goal(ctx: Ctx) -> str:
     #: it until the next re-seal does.
     if not line:
         return ""
+    #: **BRIEF 500 (3): THE GOAL'S TEXT REACHES A REPLY ONLY WHEN THE TURN IS
+    #: ON ITS SUBJECT.** Step 0: with the focus goal's sleeve question on this
+    #: line (and, until 500, in the sealed `## On my mind`), replies to a
+    #: curiosity about his forehead and to a musing about boredom both turned
+    #: to his sleeves. A turn whose words share none with the goal's title and
+    #: subject (`mind.subject.turn_on`) is rendered without it; an inner-life
+    #: pass (the robot's own work on its goals) and a caller that named no
+    #: turn keep it.
+    turn = ctx.raw(TURN_TEXT_KEY)
+    if isinstance(turn, str) and not ctx.inner and row is not None:
+        focus = _goals.focus_goal(row) or {}
+        names = ([str(focus.get("title") or ""), str(focus.get("subject") or "")]
+                 if focus else [line])
+        if not _subject.turn_on(turn, *names):
+            return ""
     #: BRIEF 465 (1): the hint invites a word to him; a pass speaks to nobody.
     hint = (False if ctx.inner else
             _reach_out.hint(ctx.state, now=ctx.now, room_fresh_s=ROOM_FRESH_S, tz=ctx.tz))

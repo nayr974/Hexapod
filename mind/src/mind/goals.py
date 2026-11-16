@@ -54,7 +54,7 @@ from dataclasses import dataclass, field
 from datetime import date as _date
 from typing import Any
 
-from . import agenda, cooling, reach_out, relief
+from . import agenda, cooling, reach_out, relief, subject
 from .common import (
     DEFAULT_TZ,
     StoreLike,
@@ -1010,6 +1010,12 @@ def heard(store: StoreLike, ident: str, text: object, *, turn: object,
                 and str(entry.get("note") or "").startswith(HEARD_PREFIX):
             return dict(goal)
     _append_entry(goal, _entry(float(at), HEARD_PREFIX, words, turn_id))
+    #: BRIEF 500 (2): his answer settles the question for every goal it was
+    #: asked for -- the same entry, the same turn, on each.
+    for mate in _asked_together(state, goal):
+        if not any(e.get("turn") == turn_id and str(e.get("note") or "").startswith(HEARD_PREFIX)
+                   for e in _spoken_entries(mate)):
+            _append_entry(mate, _entry(float(at), HEARD_PREFIX, words, turn_id))
     save(store, state, now=float(at))
     log.info("goals: goal %s heard his turn %s", goal.get("id"), turn_id)
     return dict(goal)
@@ -1089,8 +1095,83 @@ def raised(store: StoreLike, ident: str, *, now: float | None = None,
     goal["last_raised_at"] = iso(now)
     if words:
         _append_entry(goal, _entry(float(now), RAISED_PREFIX, words, _valid_turn(turn)))
+    #: BRIEF 500 (2): ONE SUBJECT, ONE VOICE. Every other live goal holding
+    #: this question is marked asked by this raise (`mark_asked`), so it does
+    #: not bring the same question again in its own voice.
+    for mate in ask_mates(state, goal, said=words):
+        mark_asked(mate, by=goal, at=float(now), said=words, turn=_valid_turn(turn))
     save(store, state, now=now)
     return dict(goal)
+
+
+#: **BRIEF 500 (2): ONE SUBJECT, ONE VOICE.** Step 0: three live goals turned
+#: on his sleeves (the MTG set's, the anti-static one, the matte brand), two
+#: with the same question for him. A question raised for one goal is MARKED
+#: ASKED on every other live goal that holds it (`ask_mates`: its step is a
+#: question for him on the same subject as the one asked or the words said,
+#: `subject.same_question`): `asked_by` names the goal that asked, `asked_step`
+#: the step it held, and the raise is on its `heard` list. Such a goal's
+#: question is not offered again while its step is the one asked
+#: (`asked_elsewhere`), and his answer, heard on any of them, is heard on all
+#: of them (`heard`), so it settles the question for every goal at once.
+ASKED_BY_FIELD = "asked_by"
+ASKED_STEP_FIELD = "asked_step"
+
+
+def ask_mates(state: Mapping[str, Any], goal: Mapping[str, Any], *,
+              said: object = "") -> list[dict[str, Any]]:
+    """BRIEF 500 (2): the OTHER live goals whose step is a question for him on
+    the subject of `goal`'s question or of the words `said`. Pure."""
+    ident = str(goal.get("id") or "").strip()
+    asked = [t for t in (str(goal.get("next_step") or "") if asks_him(goal.get("next_step"))
+                         else "", str(said or "")) if t.strip()]
+    if not asked:
+        return []
+    out = []
+    for g in (state.get("goals") or ()):
+        if not isinstance(g, dict) or str(g.get("id") or "").strip() == ident:
+            continue
+        if is_enrichment(g) or str(g.get("status") or ACTIVE) not in OPEN_STATUSES:
+            continue
+        step = str(g.get("next_step") or "")
+        if asks_him(step) and any(subject.same_question(step, t) for t in asked):
+            out.append(g)
+    return out
+
+
+def mark_asked(goal: dict[str, Any], *, by: Mapping[str, Any], at: float,
+               said: str = "", turn: int | None = None) -> None:
+    """BRIEF 500 (2): `goal`'s question was asked by goal `by`'s raise."""
+    goal[ASKED_BY_FIELD] = str(by.get("id") or "").strip()
+    goal[ASKED_STEP_FIELD] = " ".join(str(goal.get("next_step") or "").split())
+    goal["last_raised_at"] = iso(at)
+    if said:
+        _append_entry(goal, _entry(at, RAISED_PREFIX, said, turn))
+
+
+def asked_elsewhere(state: Mapping[str, Any], goal: Mapping[str, Any]) -> bool:
+    """BRIEF 500 (2): was this goal's question asked by ANOTHER live goal, and
+    is its step still the one asked? Then it is not raised in its own voice.
+    Pure."""
+    by = str(goal.get(ASKED_BY_FIELD) or "").strip()
+    if not by or by == str(goal.get("id") or "").strip():
+        return False
+    other = find(state, by)
+    if other is None or str(other.get("status") or ACTIVE) not in OPEN_STATUSES:
+        return False
+    return " ".join(str(goal.get("next_step") or "").split()) == str(
+        goal.get(ASKED_STEP_FIELD) or "")
+
+
+def _asked_together(state: Mapping[str, Any], goal: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """BRIEF 500 (2): the other open goals one raise asked with `goal`: the
+    goal that asked (`asked_by`) and every goal it marked. Pure."""
+    ident = str(goal.get("id") or "").strip()
+    asker = str(goal.get(ASKED_BY_FIELD) or "").strip() or ident
+    return [g for g in (state.get("goals") or ())
+            if isinstance(g, dict) and str(g.get("id") or "").strip() != ident
+            and (str(g.get("id") or "").strip() == asker
+                 or str(g.get(ASKED_BY_FIELD) or "").strip() == asker)]
 
 
 def _hook(hook: Any, what: str, *args: Any) -> None:
@@ -1159,6 +1240,10 @@ def _focus_items(store: StoreLike) -> list[agenda.Item]:
         return []
     ident = str(goal.get("id") or "")
     if not ident:
+        return []
+    #: BRIEF 500 (2): a question another goal already asked him is not
+    #: brought again in this goal's voice; his answer settles it for both.
+    if asked_elsewhere(state, goal):
         return []
     return [agenda.Item(
         #: THE ID, which is already a slug, so it survives `as_row`'s own
@@ -4873,6 +4958,9 @@ __all__ = [
     "active_goals",
     "agenda_items",
     "apply_update",
+    "ask_mates",
+    "asked_elsewhere",
+    "mark_asked",
     "archive_closed",
     "decay_goals",
     "empty_state",

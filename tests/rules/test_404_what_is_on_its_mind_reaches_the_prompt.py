@@ -120,8 +120,9 @@ def test_the_section_carries_both_concerns_three_curiosities_the_goal_and_the_in
     for question in ("blinds half closed", "kettle boiled over", "figurine on the desk"):
         assert question in section, question
     assert "new mug on the windowsill" not in section, "durable before ephemeral, three kept"
-    assert section.count("Working toward: Learn the names of the plants "
-                         "(next: Ask Ryan which plant sits by the window.)") == 1
+    #: BRIEF 500 (3): the focus goal is no longer sealed here; the Self block
+    #: gives it to a turn on its subject (test_500).
+    assert "Working toward: Learn the names of the plants" not in section
     assert "when I notice ryan arriving with Ryan, ask how the interview went" in section
     assert section.count(ON_MY_MIND_INSTRUCTION) == 1, "one standing instruction"
 
@@ -232,7 +233,8 @@ def test_a_faded_preoccupation_is_not_carried(store):
 
 
 def test_the_goal_is_shown_once_across_self_and_the_prelude(store):
-    """The Self block drops its goal line when the seal already carries it."""
+    """BRIEF 500 (3): one owner, the Self block: the seal never carries the
+    goal, and a turn on its subject gets it once (a turn off it, not at all)."""
     now = _now()
     the_mind(store, now=now)
     line = goals.load(store)["goal_line"]
@@ -241,10 +243,12 @@ def test_the_goal_is_shown_once_across_self_and_the_prelude(store):
 
     assembler = ContextAssembler(PROMPTS, live=live)
     assembler.set_prelude(prelude_for_store(store, None).text)
-    built = assembler.build("hello", now=now)
+    built = assembler.build("which plants are these?", now=now)
     prompt = "\n".join(m["content"] for m in built.messages)
-    assert prompt.count(line) == 1, "one owner: the seal's line, Self's dropped"
-    assert line in assembler.prefix
+    assert prompt.count(line) == 1, "one owner: Self's line, on his subject"
+    assert line not in assembler.prefix
+    off = assembler.build("hello", now=now)
+    assert line not in "\n".join(m["content"] for m in off.messages)
 
 
 # ==========================================================================

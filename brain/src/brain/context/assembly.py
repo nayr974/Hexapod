@@ -745,9 +745,15 @@ class LiveBlockSource:
         ids = row.get("ids") if isinstance(row, Mapping) else None
         return tuple(ids) if isinstance(ids, list) else ()
 
-    def self_block(self, now: float, prelude: str = "", inner: bool = False) -> str:
+    def self_block(self, now: float, prelude: str = "", inner: bool = False,
+                   turn: str | None = None) -> str:
         rows = {key: self._state(key) for key, _ in SELF_LINES}
         rows.update({key: self._state(key) for key in SELF_EXTRA_KEYS})
+        #: BRIEF 500 (3): the turn's own words, so the goal line is given to a
+        #: turn on its subject only (`self_block._goal`).
+        if turn is not None:
+            from .self_block import TURN_TEXT_KEY
+            rows[TURN_TEXT_KEY] = str(turn)
         #: BRIEF 404: what the sealed prelude carries, so the goal line has one
         #: owner (`self_block._goal`).
         if prelude:
@@ -950,7 +956,8 @@ class ContextAssembler:
         return {"elastic_trimmed": head.elastic_trimmed if head is not None else 0,
                 "elastic_span": self.elastic.name if self.elastic is not None else None}
 
-    def _live_self_block(self, stamp: float, inner: bool = False) -> str:
+    def _live_self_block(self, stamp: float, inner: bool = False,
+                         turn: str | None = None) -> str:
         """The live Self block, told what the sealed prelude carries (404).
 
         A live source without the `prelude` keyword (a test double, an older
@@ -968,6 +975,9 @@ class ContextAssembler:
         #: BRIEF 465 (1): asked only of a source that takes it.
         if inner and "inner" in params:
             kwargs["inner"] = True
+        #: BRIEF 500 (3): the turn's words, asked only of a source that takes them.
+        if turn is not None and "turn" in params:
+            kwargs["turn"] = turn
         return method(stamp, **kwargs)
 
     # -- the stable prefix -------------------------------------------------
@@ -1406,7 +1416,8 @@ class ContextAssembler:
                 else:
                     room = self.live.room(stamp)
             if self_block is None:
-                self_block = (self._live_self_block(stamp, inner=inner_life)
+                self_block = (self._live_self_block(stamp, inner=inner_life,
+                                                    turn=user_text)
                               if self.live is not None else "")
             slots = [
                 TailBlock("now", render_now(stamp, self.tz), protected=True),

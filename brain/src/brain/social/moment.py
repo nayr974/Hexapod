@@ -1004,6 +1004,7 @@ def initiate_row(*, ts: str, occasion: str, opening: str | None, who: str | None
                  declined_since_last: Mapping[str, Any] | None = None,
                  welcome: Sequence[float] | None = None,
                  mull: Mapping[str, Any] | None = None,
+                 held_by: Mapping[str, int] | None = None,
                  ) -> dict[str, Any]:
     """`social.initiate`: one row per occasion, so a non-act leaves a trace (task 139.6).
 
@@ -1059,6 +1060,9 @@ def initiate_row(*, ts: str, occasion: str, opening: str | None, who: str | None
         #: offered, else `mull_verdict`: the term that held it (`why`, or
         #: "act") and the numbers that term compared.
         "mull": (None if mull is None else dict(mull)),
+        #: BRIEF 500: the refusals a pressure term HELD (the gate's `held_by`:
+        #: `said`, an origin's bar, `subject`), counted by the term's name.
+        "held_by": {str(k): int(v) for k, v in sorted((held_by or {}).items())},
     }
 
 
@@ -3254,6 +3258,8 @@ class MomentTask:
             skipped = 0
             decided_here = 0
             refused_here: dict[str, int] = {}
+            #: BRIEF 500: the refusals each pressure term held, by its name.
+            held_here: dict[str, int] = {}
             #: BRIEF 453: every gate decision of this occasion, act or refusal.
             seen: list[dict[str, Any]] = []
             #: **THIS TICK'S OWN COUNTS** (fixed 2026-10-05). `self.drained` is a
@@ -3298,6 +3304,9 @@ class MomentTask:
                 if not gated.get("act"):
                     why = str(gated.get("why") or "")
                     refused_here[why] = refused_here.get(why, 0) + 1
+                    term = str(gated.get("held_by") or "")
+                    if term:
+                        held_here[term] = held_here.get(term, 0) + 1
             mull = mull_verdict(mull_seen, mull_wants)
             if mull_own:
                 #: BRIEF 481: THE MULL'S OWN OCCASION WRITES ON A CHANGE ONLY --
@@ -3320,6 +3329,7 @@ class MomentTask:
                          if v - drained_before.get(k, 0) > 0},
                 drained_total=dict(self.drained),
                 decided=decided_here, refused=refused_here, held=self.held,
+                held_by=held_here,
                 #: TASK 171: read HERE, at the occasion, and not in
                 #: `initiate_row` -- the row records what the decision saw.
                 rest_factor=self._moment.rest_factor(),
@@ -5385,6 +5395,10 @@ ORIGIN_BARS: dict[str, tuple[str, str, str]] = {
     "goal": ("mind.goals", "raised_pressure_of", "goal_raised"),
 }
 
+#: BRIEF 500: `held_by` when the subject's pressure held the bid
+#: (`mind.subject.SUBJECT_BAR`, held equal by test).
+SUBJECT_HELD_BY = "subject"
+
 RUNG_COST = {rows.RUNG_GLANCE: 0.0, rows.RUNG_EMOTION: 1.0,
              rows.RUNG_COMPOSED: 3.0, rows.RUNG_VALENCE: 5.0, 4: 8.0, 5: 14.0,
              #: **THE MULL, 11.0** (202; the planning session's figure, from
@@ -5545,6 +5559,12 @@ class Gate:
         self._said_cache: tuple[float, float] | None = None
         #: BRIEF 484: each origin's own pressure (`ORIGIN_BARS`), memoised per tick.
         self._origin_bar_cache: dict[str, tuple[float, float]] = {}
+        #: BRIEF 500: the conversation's lines (`mind.subject.lines_of`), kept
+        #: until a newer turn lands (`(newest turn id, lines)`), the newest id
+        #: read once per instant, and each offer's words by its key per instant.
+        self._subject_lines: tuple[int | None, list[dict[str, Any]]] | None = None
+        self._subject_newest: tuple[float, int | None] | None = None
+        self._offer_words_cache: dict[str, tuple[float, frozenset[str]]] = {}
         self.draws = 0
         self.refused: dict[str, int] = {}
 
@@ -5654,6 +5674,18 @@ class Gate:
         #: it when it is what refused the bid. A strong want still clears it.
         bar, bar_by = self._origin_bar(candidate)
         floor += bar
+        #: **BRIEF 500 (1): WHAT IT HAS JUST SAID ON THIS SUBJECT RAISES THE
+        #: BAR FOR ANYTHING ELSE ON IT**, whatever offers it (decision 189:
+        #: "fixated on one topic (magic card sleeves) and kept bringing it up").
+        #: `mind.subject.pressure_on` over the conversation's own lines: one on
+        #: the offer's subject adds `W_SUBJECT`, decaying slowly while he did
+        #: not take it up and faster once he did, and nothing once he raised
+        #: it himself. A SPOKEN rung's floor, as `said`; an offer on another
+        #: subject pays none. Named `held_by` "subject" when it held the bid.
+        subject_p, subject_words = (self._subject_pressure(candidate)
+                                    if rung in (rows.RUNG_WORDS, rows.RUNG_OPEN)
+                                    else (0.0, []))
+        floor += subject_p
         #: BRIEF 387: AND NONE IN THE FIRST MINUTE AFTER BOOT. A rule, not a
         #: price: refused as `booting`, ahead of the economics, so it banks no
         #: pressure and epsilon cannot override it. A want pays none.
@@ -5689,6 +5721,11 @@ class Gate:
         if (not held_by and refusal in ("cost", "posterior") and bar > 0.0
                 and act_p > bare and benefit > bare * (1.0 - welcome)):
             held_by = bar_by
+        #: BRIEF 500: and the subject's, by the same test.
+        bare = floor - subject_p
+        if (not held_by and refusal in ("cost", "posterior") and subject_p > 0.0
+                and act_p > bare and benefit > bare * (1.0 - welcome)):
+            held_by = SUBJECT_HELD_BY
         decision = {
             "who": who, "rung": rung, "value": round(value, 4),
             "dampers": round(damper_total, 4), "damper_why": damper_why,
@@ -5726,6 +5763,9 @@ class Gate:
             "recent_added": round(recent_added, 4),
             #: BRIEF 484: the origin's own pressure (in `floor`) and its name.
             "bar": round(bar, 4), "bar_by": bar_by if bar > 0.0 else "",
+            #: BRIEF 500: the subject's pressure (in `floor`) and the words the
+            #: offer shares with what was said.
+            "subject_pressure": round(subject_p, 4), "subject_words": subject_words,
         }
         #: EPSILON OVERRIDES THE ECONOMIC REFUSALS AND ONLY THOSE. `posterior` and
         #: `cost` are both "the robot judged it not worth doing", which is exactly
@@ -5900,6 +5940,86 @@ class Gate:
         value = max(0.0, value)
         self._origin_bar_cache[origin] = (wall, value)
         return value, name
+
+    def _subject_pressure(self, candidate: Any) -> tuple[float, list[str]]:
+        """BRIEF 500 (1): `(pressure, shared words)` of what the conversation
+        has said on this offer's subject (`mind.subject.pressure_on`). Read on
+        the WALL clock (the turns are stamped in it). The lines are re-read
+        only when a newer turn has landed. Never raises."""
+        from mind import subject
+
+        offer = self._offer_words(candidate)
+        if not offer:
+            return 0.0, []
+        wall = self._wall()
+        try:
+            lines = self._conversation_lines(wall)
+            return subject.pressure_on(lines, offer, now=wall)
+        except Exception:  # noqa: BLE001 - a reading never costs a decision
+            log.warning("gate: the subject pressure could not be read", exc_info=True)
+            return 0.0, []
+
+    def _conversation_lines(self, wall: float) -> list[dict[str, Any]]:
+        """The live session's lines, cached on its newest turn id. Raises."""
+        from mind import interests, subject
+
+        session = interests.live_session()
+        cached = self._subject_newest
+        if cached is not None and cached[0] == wall:
+            newest = cached[1]
+        else:
+            newest = subject.newest_turn_id(self._store, session=session)
+            self._subject_newest = (wall, newest)
+        held = self._subject_lines
+        if held is not None and held[0] == newest:
+            return held[1]
+        lines = subject.lines_of(subject.read_turns(self._store, now=wall, session=session))
+        self._subject_lines = (newest, lines)
+        return lines
+
+    def _offer_words(self, candidate: Any) -> frozenset[str]:
+        """BRIEF 500: the content words of what an offer would raise: its
+        subject, the note its row resolves to (`residents.note_for_key`),
+        the event it is bound to and, for a goal, the goal's title, subject
+        and step. Memoised per instant by the offer's key. Never raises."""
+        from mind.candidates import pressure_key
+
+        from mind import subject
+
+        meta = getattr(candidate, "meta", None) or {}
+        #: The offer's own identity (its agenda row, its store key, its
+        #: subject); `pressure_key` is per origin and would merge two items.
+        key = "|".join([*(str(meta.get(k) or "") for k in ("agenda_id", "store_key",
+                                                            "subject", "event_text")),
+                        pressure_key(candidate)])
+        wall = self._wall()
+        cached = self._offer_words_cache.get(key)
+        if cached is not None and cached[0] == wall:
+            return cached[1]
+        texts = [str(meta.get("subject") or ""), str(meta.get("event_text") or "")]
+        try:
+            store_key = str(meta.get("store_key") or "")
+            if store_key:
+                from mind import residents
+
+                texts.append(residents.note_for_key(self._store, store_key))
+            if str(meta.get("origin") or "") == "goal":
+                from mind import goals
+
+                state = goals.load(self._store)
+                goal = (goals.find(state, goals.goal_of_key(store_key))
+                        if goals.goal_of_key(store_key)
+                        else goals.find(state, meta.get("subject")))
+                if goal is not None:
+                    texts += [str(goal.get(f) or "") for f in ("title", "subject",
+                                                                "next_step")]
+        except Exception:  # noqa: BLE001 - an unread note is fewer words, not a crash
+            log.warning("gate: an offer's words could not be read", exc_info=True)
+        found = frozenset().union(*(subject.words(t) for t in texts if t))
+        if len(self._offer_words_cache) > 256:
+            self._offer_words_cache.clear()
+        self._offer_words_cache[key] = (wall, found)
+        return found
 
     def _his_turn_damper(self, now: float) -> float:
         """`W_HIS_TURN`, fading linearly to nothing by `HIS_TURN_FADE_S`. 202.

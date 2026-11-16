@@ -2061,7 +2061,13 @@ def on_my_mind_items(payload: Mapping[str, Any] | None, now: float, *,
                                                wording=wording)
     curiosities = on_my_mind_curiosities(payload.get("curiosities"), now,
                                          avoid=preoccupations, wording=wording)
-    goal = on_my_mind_goal(payload.get(GOALS_STATE_KEY))
+    #: **BRIEF 500 (3): THE FOCUS GOAL IS NOT SEALED HERE ANY MORE.** The
+    #: sealed section reaches every turn, so its goal line (with the goal's
+    #: next question for him) rode into replies on every other subject --
+    #: step 0's sleeve question, in answers about his forehead and about
+    #: boredom. The goal is the Self block's line alone (`self_block._goal`),
+    #: given to a turn on its subject. `on_my_mind_goal` stays the reader.
+    goal = ""
     intentions = on_my_mind_intentions(payload.get(INTENTIONS_STATE_KEY), now)
     return preoccupations, curiosities, goal, intentions
 
