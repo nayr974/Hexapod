@@ -3809,6 +3809,38 @@ def finding_note(store: StoreLike, key: object) -> str:
     return ""
 
 
+def finding_substance(store: StoreLike, key: object) -> dict[str, Any] | None:
+    """BRIEF 506 (1): what a finding's `store_key` found, WHOLE: the goal's
+    title, the finding's own words with the older untold ones it carries
+    (`_untold_before`, read before `told` marks them), and every page it was
+    read from (`SOURCES_FIELD`). What the turns after a told hook are built
+    with, where `finding_note` is the bounded note the act frame quotes.
+    None for any miss. Open or closed goals."""
+    name = str(key or "")
+    ident = goal_of_key(name).strip()
+    if not ident:
+        return None
+    try:
+        n = int(name.rpartition("#")[2])
+    except ValueError:
+        return None
+    for goal in _every_goal(load(store)):
+        if str(goal.get("id") or "").strip() != ident:
+            continue
+        for f in (goal.get(FINDINGS_FIELD) or ()):
+            if not isinstance(f, Mapping) or f.get("n") != n:
+                continue
+            found = [f, *reversed(_untold_before(goal, n))]
+            texts = [t for t in (" ".join(_unjoined(o.get("text")).split()) for o in found)
+                     if t]
+            pages = split_sources([o.get(SOURCES_FIELD) or o.get("source") for o in found])
+            if not texts:
+                return None
+            return {"title": str(goal.get("title") or ""), "texts": texts,
+                    "sources": pages, "goal": ident, "n": n}
+    return None
+
+
 def from_his_turn(goal: Mapping[str, Any]) -> bool:
     """BRIEF 499: did this goal grow from a turn of his? Its `from` names one
     (`CITE_TURN`), or, on a row written before `from`, its `cites` carry a turn

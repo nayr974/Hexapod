@@ -391,6 +391,11 @@ class TakeUpWatch:
             return False
         if done:
             self.taken_up += 1
+        #: BRIEF 506 (2): the robot's own unprompted line is taken up by his
+        #: first turn after it whatever this row holds by then.
+        from . import own_line
+
+        own_line.take_up_run(self._store, run_id, session_id=self._session_id)
         return done
 
 

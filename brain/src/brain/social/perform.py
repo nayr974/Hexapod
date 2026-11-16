@@ -698,6 +698,22 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
         #: that was admitted and then answered STAY_SILENT did not raise the
         #: want and must not spend its day". A silent run leaves the goal
         #: offerable at the next `collect`, which is right: it was not raised.
+        #: **BRIEF 506 (1): THE LINE IS KEPT FOR THE TURNS THAT ANSWER IT**,
+        #: with a finding's whole substance read BEFORE `_tell_finding` marks
+        #: it (and the older untold ones it carries) told. The words spoken
+        #: are `spoken`, untouched: the hook is worded as it was.
+        if spoke:
+            from . import own_line
+
+            own_line.record(
+                store, at=float(row_at), said=spoken, session_id=session_id,
+                run_id=str(said.get("run_id") or ""),
+                origin=str(decision.get("origin") or ""),
+                agenda_id=str(decision.get("agenda_id") or ""),
+                agenda_ref=_agenda_ref(str(decision.get("agenda_id") or "")),
+                want=want, finding=(own_line.finding_of(store, decision.get("store_key"))
+                                    if _goal_of_store_key(decision.get("store_key"))
+                                    else None))
         if spoke and str(decision.get("origin") or "") == GOAL_ORIGIN:
             if _goal_of_store_key(decision.get("store_key")):
                 #: BRIEF 499: A FINDING IS TOLD ONCE. Marked told on its goal

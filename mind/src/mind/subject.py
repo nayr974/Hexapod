@@ -144,6 +144,28 @@ def shared(a: Iterable[str], b: Iterable[str]) -> frozenset[str]:
     return frozenset(a) & frozenset(b)
 
 
+#: **BRIEF 506 (2): A SHORT ASSENT IS A TAKE-UP.** Decision 191 (Ryan: "When I
+#: replied yeah it should have counted as engaging and the subject continue").
+#: A turn of his that names nothing (no content word, `words`; his name and
+#: the robot's are not words) and does not refuse -- "yeah", "mm-hm", "go on",
+#: "why?", "what?", "okay" -- is him taking up the line before it: its
+#: subject is the line's (`lines_of`), so the robot's answer to it is a reply
+#: on the subject he took up and not a second raise.
+_ROBOT_NAME_RE = re.compile(r"\breachy\b", re.I)
+_REFUSE_RE = re.compile(r"\b(?:no|nope|nah|not|stop|enough|later|never|shut|quiet|"
+                        r"don'?t|leave)\b", re.I)
+
+
+def assents(text: object) -> bool:
+    """BRIEF 506 (2): is `text` a short assent -- something said, naming
+    nothing (`words` empty once the robot's name is out), refusing nothing?
+    Pure."""
+    raw = " ".join(str(text or "").split())
+    if not raw or _REFUSE_RE.search(raw):
+        return False
+    return not words(_ROBOT_NAME_RE.sub(" ", raw))
+
+
 def on_subject(a: Iterable[str], b: Iterable[str], *, least: int | None = None) -> bool:
     """Two word sets on one subject: `least` (default `MIN_SHARED`) shared
     words, and at least one. Pure."""
@@ -416,7 +438,12 @@ def lines_of(turns: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
             continue
         if role != ROLE_HIS or source not in HIS_SOURCES:
             continue
+        his_open_before = his_open
+        #: BRIEF 506 (2): a short assent says the line's subject back (and a
+        #: second one keeps the first's), so what answers it is a reply.
         his_open = said
+        if assents(turn.get("text")):
+            his_open = pending["words"] if pending is not None else his_open_before
         if pending is not None:
             #: His take-up: not one of the turns that can clear it.
             pending["answered_at"] = at
@@ -516,7 +543,7 @@ def newest_turn_id(store: Any, *, session: str = "") -> int | None:
 
 __all__ = ["DISTINCT_MAX", "EMPTY", "HIS_SOURCES", "LOOKBACK_S", "Lexicon",
            "MATCH_MIN_SHARED", "Match", "VIA_ALIAS", "VIA_DISTINCT", "VIA_SAME",
-           "VIA_SHARED", "as_lexicon", "lexicon", "lexicon_from", "match", "match_words",
+           "VIA_SHARED", "as_lexicon", "assents", "lexicon", "lexicon_from", "match", "match_words",
            "MIN_SHARED", "QUESTION_MIN_SHARED", "SCAN",
            "SUBJECT_ANSWERED_HL_S", "SUBJECT_BAR", "SUBJECT_HL_S", "SUBJECT_PRUNE",
            "W_SUBJECT", "lines_of", "newest_turn_id", "on_subject", "pressure_on",

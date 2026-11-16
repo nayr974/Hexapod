@@ -746,6 +746,14 @@ class LiveBlockSource:
         ids = row.get("ids") if isinstance(row, Mapping) else None
         return tuple(ids) if isinstance(ids, list) else ()
 
+    def own_line(self, session_id: str) -> str:
+        """BRIEF 506 (1): the tail section for the robot's own unprompted line,
+        when the turn being built is one of his that it still answers
+        (`brain.social.own_line.block`), else "". Read-only; never raises."""
+        from ..social import own_line as _own_line
+
+        return _own_line.block(self.store, session_id=session_id)
+
     def self_block(self, now: float, prelude: str = "", inner: bool = False,
                    turn: str | None = None) -> str:
         rows = {key: self._state(key) for key, _ in SELF_LINES}
@@ -813,6 +821,12 @@ NOTICED_SLOT = "noticed"
 #: on their subject lately and he had not raised it), given to a turn of his
 #: ON that subject only. No slot at all otherwise (110 B.2's rule).
 ON_MY_MIND_TURN_SLOT = "on_my_mind_turn"
+#: BRIEF 506 (1): the robot's own unprompted line (and a finding's whole
+#: substance), given to every turn of his after it until he changes the
+#: subject or the conversation ends (`brain.social.own_line`). Just above his
+#: words, protected, and the budget widens by its size, so nothing else in
+#: the tail gives ground for it. No slot at all otherwise (110 B.2's rule).
+OWN_LINE_SLOT = "own_line"
 #: BRIEF 465 (1): the inner life's private observation and frame, the LAST
 #: block of its pass's user message (never the system position).
 INNER_FRAME_SLOT = "inner_frame"
@@ -1520,6 +1534,19 @@ class ContextAssembler:
                     slots.insert([s.name for s in slots].index("recall"),
                                  TailBlock(NOTICED_SLOT, NOTICED_PREFIX + picked["text"]))
             budget = self.tail_budget
+            #: BRIEF 506 (1): the line his turn answers, just above his words
+            #: and after 110 B.2's recap, protected and paid for by widening
+            #: the budget by its size (465's rule for a block that must arrive
+            #: whole). Step 0: the 355 line that carried the finding was cut by
+            #: the Self block's cap, and the reply answered overheard lyrics.
+            own = ""
+            if (not inner_life and session_id and self.live is not None
+                    and hasattr(self.live, "own_line")):
+                own = self.live.own_line(session_id)
+            if own:
+                slots.insert([s.name for s in slots].index("user"),
+                             TailBlock(OWN_LINE_SLOT, own, protected=True))
+                budget += self.count_tokens(own)
             if inner_life:
                 #: BRIEF 465 (1): THE FRAME IS LAST AND WHOLE. The directive
                 #: leaves the system position for its own slot at the end of

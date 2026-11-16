@@ -1,0 +1,323 @@
+"""BRIEF 506: the robot's own unprompted line, carried for the turns that answer it.
+
+Decision 191 (Ryan, 2026-11-16, on the first finding told live: "When I
+replied yeah it should have counted as engaging and the subject continue").
+THE HOOK STAYS: nothing here words a line or decides when one is spoken.
+
+STEP 0 (gx10-1, read-only): at 20:12:05Z the robot said "Ryan, I just figured
+out what's behind that "Original Master Recording" sticker on MoFi jackets."
+(turn 28146); he said "Yeah." (28147) and the reply was "Fair. That song's
+just a list of ways to be worn out." The reply's prompt (`turn_request` of
+r0e255b8bf936: `history_row_ids` ... 28141-28146) ended on four OVERHEARD
+lyric lines under his label, the `[spoke first, unprompted]` marker and the
+hook, and held the finding NOWHERE: the tell's directive is that turn's own,
+and 355's `Just now` line (`self_block._just_now`), which carries the want,
+is 117 tokens alone and the Self block's 130-token cap (`blocks.
+SELF_BUDGET_TOKENS`, whole lines from the end) drops it -- the user message
+was 894 chars, where the line alone is ~500. So the model answered the song.
+
+**ONE ROW, `state.social.own_line`**, written by `perform._words` when an
+unprompted line is SPOKEN (`record`): the line, the spoken turn's id and
+instant, and for a finding its whole substance (`goals.finding_substance`:
+every word and every page). Each new unprompted line replaces it.
+
+**IT IS GIVEN TO EVERY TURN OF HIS AFTER THE LINE** as its own tail slot just
+above his words (`assembly.OWN_LINE_SLOT`, `render`), below the alignment
+boundary, so the warmed prefix is never re-sealed for it -- **UNTIL HE
+CHANGES THE SUBJECT OR THE CONVERSATION ENDS** (`carried`), with no timer:
+
+* he changed the subject: a turn of his that carries a subject
+  (`SUBJECT_TURN_WORDS` content words, `mind.subject.words`) which THE ONE
+  MATCHER (`subject.match_words`, the store's lexicon) does not join to the
+  line's. "Yeah", "go on", "why?", "what?" carry none and continue;
+* the conversation ended: a gap of `addressing.AMBIENT_GAP_MIN_S` between the
+  line and the turns after it (the measured split between his replies and
+  room speech; `deliver.CONVERSATION_GAP_S` is the same 300 s).
+
+Only a turn of HIS is read against it: the newest user row after the line
+must be on his channels (`row_keys.HIS_TURN_SOURCES`), so the robot's own next
+unprompted turn, an inner pass or overheard room speech is built without it.
+
+**HIS FIRST TURN AFTER THE LINE, A SHORT ASSENT OR ON ITS SUBJECT, IS THE
+LINE'S TAKE-UP** (`take_up_run`, from `last_bid.TakeUpWatch`): 477's line is
+stamped answered (`reach_out.answered`, by the line's agenda ref), whatever
+`state.social.last_bid` holds by then -- a glance answering his look replaces
+that row, and the take-up was lost with it -- and one
+`social.own_line.taken_up` row is written. 500's record is the conversation
+itself (`mind.subject.lines_of`, where a short assent takes the line's subject
+up, `subject.assents`).
+
+Never raises: a store fault is a turn built without the line.
+"""
+
+from __future__ import annotations
+
+import datetime as _dt
+import logging
+from collections.abc import Mapping, Sequence
+from typing import Any
+
+log = logging.getLogger("brain.social.own_line")
+
+WRITER = "brain.social.own_line"
+STATE_KEY = "social.own_line"
+EVENT_TAKEN_UP = "social.own_line.taken_up"
+#: A turn of his carries a subject when it has this many content words
+#: (`goals.TURN_SUBJECT_WORDS`' figure): "yeah", "go on", "is that right"
+#: carry none, and continue the line.
+SUBJECT_TURN_WORDS = 3
+#: How many turns after the line one read takes; a conversation on the line
+#: that runs longer is read by its newest turns.
+SCAN = 60
+#: `turns.source` of room speech not addressed to it (`turn.turn_route`).
+OVERHEARD = "overheard"
+#: The tail section's words, in the robot's own voice like the rest of it.
+HEADER = "## What I just said to him, unprompted"
+SAID_LINE = "I spoke first, without being asked, and said: “{said}”"
+ANSWERS = ("His turn below answers that line unless he has moved on. A short reply "
+           "(\"yeah\", \"go on\", \"why?\", \"what?\") is him taking it up: I go on "
+           "from my line{finding}, and do not change the subject.")
+FINDING_WITH = ", with what I found"
+FINDING_LINE = "What I found, which my line was about ({title}): {text}"
+SOURCES_LINE = "Where I read it: {sources}"
+MEANT_LINE = "What I meant to say with it: {want}"
+
+
+def _gap_s() -> float:
+    from .addressing import AMBIENT_GAP_MIN_S
+
+    return float(AMBIENT_GAP_MIN_S)
+
+
+def _epoch(value: Any) -> float | None:
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return float(value)
+    text = str(value or "").strip()
+    if not text:
+        return None
+    try:
+        return _dt.datetime.fromisoformat(text.replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return None
+
+
+def _one(text: Any) -> str:
+    return " ".join(str(text or "").split())
+
+
+def finding_of(store: Any, store_key: Any) -> dict[str, Any] | None:
+    """The finding a decision's `store_key` names, whole, or None. Read
+    BEFORE `goals.told` so the older untold ones it carries are in it."""
+    if not str(store_key or ""):
+        return None
+    try:
+        from mind import goals
+
+        return goals.finding_substance(store, store_key)
+    except Exception:  # noqa: BLE001 - a finding unread is a line carried alone
+        log.warning("own_line: the finding could not be read", exc_info=True)
+        return None
+
+
+def _spoken(store: Any, run_id: str) -> tuple[int | None, float | None]:
+    """The spoken assistant turn's id and instant (`perform._spoken_turn_id`'s read)."""
+    if not run_id:
+        return None, None
+    try:
+        got = store.query("turns", where={"run_id": run_id, "role": "assistant"},
+                          order="id desc", limit=1)
+    except Exception:  # noqa: BLE001 - an unnamed turn is bounded by the clock
+        return None, None
+    if not got:
+        return None, None
+    ident = got[0].get("id")
+    return (int(ident) if isinstance(ident, int) and not isinstance(ident, bool) else None,
+            _epoch(got[0].get("ts")))
+
+
+def record(store: Any, *, at: float, said: str, session_id: str, run_id: str = "",
+           origin: str = "", agenda_id: str = "", agenda_ref: str = "",
+           want: str = "", finding: Mapping[str, Any] | None = None) -> dict[str, Any] | None:
+    """An unprompted line was SPOKEN: keep it for the turns that answer it.
+    Returns the row written, or None (nothing said, no session, a store
+    fault). Never raises."""
+    line = _one(said)
+    if not line or not str(session_id or ""):
+        return None
+    turn_id, spoken_at = _spoken(store, str(run_id or ""))
+    row = {"at": round(float(spoken_at if spoken_at is not None else at), 3),
+           "said": line, "session_id": str(session_id), "run_id": str(run_id or ""),
+           "turn_id": turn_id, "origin": str(origin or ""),
+           "agenda_id": str(agenda_id or ""), "agenda_ref": str(agenda_ref or ""),
+           "want": _one(want), "finding": dict(finding) if finding else None,
+           "taken_up_at": None, "taken_up_run": None}
+    try:
+        store.set("state", STATE_KEY, {"json": row}, writer=WRITER)
+    except Exception:  # noqa: BLE001 - the line never costs the act
+        log.warning("own_line: the row was not written", exc_info=True)
+        return None
+    return row
+
+
+def read(store: Any) -> dict[str, Any] | None:
+    try:
+        got = store.get("state", STATE_KEY)
+    except Exception:  # noqa: BLE001 - an unreadable row is no row
+        return None
+    value = got.get("json") if isinstance(got, Mapping) else None
+    return dict(value) if isinstance(value, Mapping) and value.get("said") else None
+
+
+def subject_words(row: Mapping[str, Any]) -> frozenset[str]:
+    """What the line is about: its words, the finding's, and the goal's title."""
+    from mind import subject
+
+    finding = row.get("finding") if isinstance(row.get("finding"), Mapping) else {}
+    texts = [row.get("said"), row.get("want"), finding.get("title"),
+             *(finding.get("texts") or ())]
+    return frozenset().union(*(subject.words(t) for t in texts))
+
+
+def carried(row: Mapping[str, Any] | None, turns: Sequence[Mapping[str, Any]], *,
+            lexicon: Any = None) -> tuple[bool, str]:
+    """`(carried, why)`: is the line given to the turn being built? `turns`
+    are the session's rows after the line, oldest first (`role`, `source`,
+    `text`, `ts`). Pure.
+
+    Not carried: no line; no turn of his after it, or the newest user row not
+    his (`his_turn`); a gap of `AMBIENT_GAP_MIN_S` (`conversation`); a turn of
+    his with a subject the matcher does not join to the line's (`subject`)."""
+    from mind import subject
+
+    from .. import row_keys as rk
+
+    if not row or not _one(row.get("said")):
+        return False, "no_line"
+    #: The turn being built is the newest user row that is not room speech.
+    users = [t for t in turns if t.get("role") == rk.TURN_ROLE_HIS
+             and t.get("source") != OVERHEARD]
+    if not users or users[-1].get("source") not in rk.HIS_TURN_SOURCES:
+        return False, "his_turn"
+    about = subject_words(row)
+    gap = _gap_s()
+    last = _epoch(row.get("at"))
+    for turn in turns:
+        at = _epoch(turn.get("ts"))
+        if turn.get("source") not in (*rk.HIS_TURN_SOURCES, None, ""):
+            continue
+        if at is not None and last is not None and at - last >= gap:
+            return False, "conversation"
+        if at is not None:
+            last = at
+        if turn.get("role") != rk.TURN_ROLE_HIS:
+            continue
+        mine = subject.words(turn.get("text"))
+        if len(mine) >= SUBJECT_TURN_WORDS and not subject.match_words(mine, about, lexicon):
+            return False, "subject"
+    return True, ""
+
+
+def render(row: Mapping[str, Any]) -> str:
+    """The tail section for a carried line. Pure."""
+    from mind import goals
+
+    finding = row.get("finding") if isinstance(row.get("finding"), Mapping) else None
+    lines = [HEADER, SAID_LINE.format(said=_one(row.get("said"))),
+             ANSWERS.format(finding=FINDING_WITH if finding else "")]
+    if finding:
+        texts = "; and before that: ".join(_one(t) for t in finding.get("texts") or () if t)
+        lines.append(FINDING_LINE.format(title=_one(finding.get("title")) or "a goal",
+                                         text=texts))
+        #: A page the finding's words already name (`_finding_text`'s
+        #: "(source: ...)") is not named twice; a cut one is.
+        pages = [p for p in goals.split_sources(finding.get("sources") or ())
+                 if p not in texts]
+        if pages:
+            lines.append(SOURCES_LINE.format(sources=", ".join(pages)))
+    elif _one(row.get("want")):
+        lines.append(MEANT_LINE.format(want=_one(row.get("want"))))
+    return "\n".join(lines)
+
+
+def _after(store: Any, row: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """The session's turns after the line, oldest first. Raises on a fault."""
+    session = str(row.get("session_id") or "")
+    turn_id = row.get("turn_id")
+    if isinstance(turn_id, int) and not isinstance(turn_id, bool):
+        got = store.query("turns", where={"session_id": session, "id": {">": turn_id}},
+                          order="id desc", limit=SCAN)
+    else:
+        since = _dt.datetime.fromtimestamp(float(row.get("at") or 0.0), _dt.UTC)
+        stamp = since.isoformat(timespec="milliseconds").replace("+00:00", "Z")
+        got = store.query("turns", where={"session_id": session, "ts": {">": stamp}},
+                          order="id desc", limit=SCAN)
+    return [dict(r) for r in reversed(got)]
+
+
+def block(store: Any, *, session_id: str) -> str:
+    """The tail section for the turn being built in `session_id`, or "".
+    Never raises."""
+    try:
+        row = read(store)
+        if not row or str(row.get("session_id") or "") != str(session_id or ""):
+            return ""
+        from mind import subject
+
+        live, _why = carried(row, _after(store, row), lexicon=subject.lexicon(store))
+        return render(row) if live else ""
+    except Exception:  # noqa: BLE001 - a turn is never lost to the line
+        log.warning("own_line: the line could not be read for the turn", exc_info=True)
+        return ""
+
+
+def take_up_run(store: Any, run_id: str, *, session_id: str) -> bool:
+    """A reply is terminal: if its turn is his FIRST after the line and the
+    line is still carried at it (a short assent, or a turn on its subject),
+    the line is taken up. Returns whether it was. Never raises."""
+    from .. import row_keys as rk
+
+    try:
+        row = read(store)
+        if (not row or row.get("taken_up_at") is not None or not run_id
+                or str(row.get("session_id") or "") != str(session_id or "")):
+            return False
+        turns = _after(store, row)
+        his = [t for t in turns if t.get("role") == rk.TURN_ROLE_HIS
+               and t.get("source") in rk.HIS_TURN_SOURCES]
+        if not his or str(his[0].get("run_id") or "") != str(run_id):
+            return False
+        first = his[0]
+        upto = [t for t in turns if int(t.get("id") or 0) <= int(first.get("id") or 0)]
+        from mind import subject
+
+        live, _why = carried(row, upto, lexicon=subject.lexicon(store))
+        if not live:
+            return False
+        at = _epoch(first.get("ts"))
+        if at is None:
+            return False
+        row.update(taken_up_at=round(at, 3), taken_up_run=str(run_id))
+        store.set("state", STATE_KEY, {"json": row}, writer=WRITER)
+        answered = False
+        if row.get("agenda_ref"):
+            from mind import reach_out
+
+            answered = reach_out.answered(store, ref=str(row["agenda_ref"]), at=at)
+        from . import rows
+
+        store.append("ledger", {"source": rows.SOURCE, "json": {
+            "event": EVENT_TAKEN_UP, "at": round(at, 3), "turn": first.get("id"),
+            "run_id": str(run_id), "line_turn": row.get("turn_id"),
+            "agenda": str(row.get("agenda_ref") or ""),
+            "assent": subject.assents(first.get("text")),
+            "finding": bool(row.get("finding")), "said_answered": answered}},
+            writer=WRITER)
+        return True
+    except Exception:  # noqa: BLE001 - the take-up never costs the turn
+        log.warning("own_line: the take-up was not written", exc_info=True)
+        return False
+
+
+__all__ = ["EVENT_TAKEN_UP", "HEADER", "SCAN", "STATE_KEY", "SUBJECT_TURN_WORDS",
+           "WRITER", "block", "carried", "finding_of", "read", "record", "render",
+           "subject_words", "take_up_run"]
