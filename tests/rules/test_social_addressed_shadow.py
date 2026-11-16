@@ -106,6 +106,10 @@ async def drive(stack, text, **kw):
         #: hold a finished task when `gather` returns -- hence the second
         #: pass rather than one `gather` and a hope.
         await asyncio.gather(*pending, return_exceptions=True)
+        #: A gather over tasks already done returns without yielding, so the
+        #: done callbacks never get their turn; one yield lets them run (the
+        #: same race 335's own `settle` met, 37f5d54c).
+        await asyncio.sleep(0)
     raise AssertionError(f"shadow asks never drained: {stack.addressed_asks}")
 
 
