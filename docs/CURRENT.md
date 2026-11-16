@@ -2055,7 +2055,13 @@ and pages until a >= 3-word off-subject turn or a 300 s gap; `subject.assents` c
 take-up (row `social.own_line.taken_up`). No tell yet since. THE STALE PROSE IS REWRITTEN (2.2, 3.2-3.5, 4.3,
 4.5, 6.1, 6.3); still stale outside the nine: section 6's intro ("at most one model call in the nightly pass"),
 section 10's "once a day". Brief 509 written (overheard is not his words; `own_line` holds no clock).
-Next: 508, then 509; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+508 LANDED (2026-11-16 22:24Z; 3ae5ff396 on origin with 509's 74e17553e at 22:13:18Z, one gate; published 22:13:45Z
+W0 E0, ten minutes clean). `turn_on`, duplicates and `same_ask` call `subject.match` (rows carry words/via); a
+turn mode joins on match or full containment of the shorter text; against a follow-on's closed goal only the
+same title is refused (accepted). Read-only at 21:38Z (6 goals, 200 turns): duplicates 0 of 15 change;
+`same_ask` 4 of 78 false->true (a goal's question against its own own-hand step); `turn_on` 20 of 1200
+true->false (14 shared only "robot", 6 only "card"/"brand"). 509's code is live in the same publish; its DONE owed.
+Next: 509's DONE; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2473,7 +2479,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 508 (the last callers use the one subject matcher) -> 509 (overheard is not shown as his words; `own_line` ends with the conversation) -> then briefs from it and his reports. THE PLANNING
+party once 347 is done. Order: 509 (overheard is not shown as his words; `own_line` ends with the conversation) -> then briefs from it and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2496,7 +2502,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 508 (`docs/tasks/508-the-last-callers-use-the-one-matcher.md`): NOW; then 509 (`docs/tasks/509-overheard-is-not-his-words.md`). 476-507 LANDED (506: d508bb53a).
+2a. 509 (`docs/tasks/509-overheard-is-not-his-words.md`): LIVE (74e17553e), its DONE owed. 476-508 LANDED (508: 3ae5ff396).
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
