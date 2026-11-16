@@ -122,8 +122,11 @@ def test_an_UNCITED_goal_his_turn_CARRIES_is_minted_cited_by_MATCH_with_that_tur
     _his_turn(store, "Okay, goodnight.")
     day = _robot_day(epoch(turn["ts"]))
     #: One with no `cites` member, one citing a turn it was never shown.
+    #: BRIEF 495: the second is its own goal, not a rewording of the first
+    #: ("Name the Slay the Spire 2 character with that melody" is now refused
+    #: as a duplicate by content, `goals.duplicates`).
     gateway = Gateway({"update": [], "new": [
-        _new(MELODY), _new("Name the Slay the Spire 2 character with that melody",
+        _new(MELODY), _new("Learn which Slay the Spire 2 character plays that tune",
                            cites=["t999999"])]})
     out = _night(store, gateway, day)
     assert gateway.calls == 1, "a carried goal is not sent back"

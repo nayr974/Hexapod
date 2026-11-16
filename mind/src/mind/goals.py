@@ -172,8 +172,12 @@ CITE_TURN = "turn"
 CITE_INTEREST = "interest"
 CITE_TOPIC = "topic"
 CITE_RESOLVED = "resolved"
+#: BRIEF 495 (3): a finding of a closed goal (`f<n>`), which a follow-on goal
+#: cites; its ref is the finding's `store_key` (`finding_key`).
+CITE_FINDING = "finding"
 #: The token's letter per kind. `t` is 443's own (`residents._turn_beat`).
-CITE_PREFIX = {CITE_TURN: "t", CITE_INTEREST: "i", CITE_TOPIC: "p", CITE_RESOLVED: "c"}
+CITE_PREFIX = {CITE_TURN: "t", CITE_INTEREST: "i", CITE_TOPIC: "p", CITE_RESOLVED: "c",
+               CITE_FINDING: "f"}
 #: WHOSE TURN IS HIS (CLAUDE.md, EVIDENCE): `source IN ('voice','web')`.
 #: `mind/` cannot import `brain/`, so this is a deliberate duplicate of
 #: `brain.row_keys.HIS_TURN_SOURCES`, held equal by test 451 (the
@@ -807,7 +811,12 @@ def mint(state: dict[str, Any], *, title: str, now: float, horizon: str = "near"
         return None
     base = goal_id(title)
     ident, n = base, 2
-    while find(state, ident) is not None:
+    #: BRIEF 495 (3): an archived goal's id is taken too, so a follow-on goal
+    #: is never the closed one reopened under its id (its finding's key names
+    #: the closed goal alone).
+    taken = {str(g.get("id") or "").strip() for g in (state.get("archived") or ())
+             if isinstance(g, Mapping)}
+    while find(state, ident) is not None or ident in taken:
         ident, n = f"{base}-{n}", n + 1
     goal = {
         "id": ident,
@@ -1869,6 +1878,7 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     counts["refused"] = sum(1 for r in refused if r.get("why") == REFUSED_UNCITED)
     counts["meta_refused"] = sum(1 for r in refused if r.get("why") == REFUSED_META)
     counts["workings_refused"] = sum(1 for r in refused if r.get("why") == REFUSED_WORKINGS)
+    counts["duplicate_refused"] = sum(1 for r in refused if r.get("why") == REFUSED_DUPLICATE)
     answers: dict[str, Any] = {}
     if dropped:
         answers[DROPPED_FIELD] = dropped
@@ -1964,6 +1974,10 @@ REFUSED_META = "meta"
 #: BRIEF 479 (2): an uncited goal his turns carry that is about the robot's
 #: own memory, search or tools (`interests.is_workings`).
 REFUSED_WORKINGS = "workings"
+#: BRIEF 495 (1): a newcomer that repeats a live goal by content, and (the
+#: day's door) one with no step the robot can take.
+REFUSED_DUPLICATE = "duplicate"
+REFUSED_NO_STEP = "no_step"
 #: BRIEF 479 (2): how a minted goal got its `cites`: the model's own tokens,
 #: or the code's match of the goal's words to one of his turns.
 CITED_BY_FIELD = "cited_by"
@@ -2080,15 +2094,47 @@ def make_room(state: dict[str, Any], pool: Sequence[dict[str, Any]], *, title: s
     return weakest
 
 
+def open_titles(state: Mapping[str, Any]) -> list[str]:
+    """BRIEF 495 (1): the titles of the live (active or paused) goals, less
+    the enrichment goals: what a newcomer may not repeat."""
+    return [str(g.get("title") or "") for g in (state.get("goals") or ())
+            if isinstance(g, Mapping) and not is_enrichment(g)
+            and str(g.get("status") or ACTIVE) in OPEN_STATUSES]
+
+
+def duplicates(title: object, titles: Sequence[str]) -> bool:
+    """BRIEF 495 (1): is this newcomer a live goal again, BY CONTENT? Its
+    content words against each title's, `ECHO_BAR` of the larger set shared
+    (`_echoes`' measure made symmetric), so a rewording is the same goal and
+    a goal that only shares a word or two is not."""
+    from . import topics
+
+    have = topics.words(title)
+    if not have:
+        return False
+    for other in titles:
+        want = topics.words(other)
+        if want and len(want & have) / max(len(want), len(have)) >= ECHO_BAR:
+            return True
+    return False
+
+
 def _take_new(state: dict[str, Any], offered: Any,
               sources: Mapping[str, Mapping[str, Any]], *, allowed: int,
               counts: dict[str, int], refused: list[dict[str, Any]],
-              now: float) -> list[dict[str, Any]]:
+              now: float, require_step: bool = False,
+              not_like: Sequence[str] = ()) -> list[dict[str, Any]]:
     """Mint what an answer's `new` may mint; return the UNCITED ones refused.
 
     A meta-refused goal goes straight onto `refused` (a resend would not
     change who it is about); an uncited one is returned, for the caller to
     send back once or refuse.
+
+    BRIEF 495 (1): THE ONE SET OF RULES, the nightly pass's and the day's
+    door alike: a newcomer that repeats a live goal by content (`duplicates`,
+    or one of `not_like`: a follow-on's closed goal) is refused `duplicate`;
+    with `require_step` (the day's door) one with no step the robot can take
+    is refused `no_step` (the night's gets its step from `first_steps`).
     """
     uncited: list[dict[str, Any]] = []
     for row in (offered if isinstance(offered, list) else []):
@@ -2112,6 +2158,13 @@ def _take_new(state: dict[str, Any], offered: Any,
                 refused.append(_refused(item, REFUSED_WORKINGS))
                 continue
             cites, by = [token], CITED_BY_MATCH
+        if duplicates(item.get("title"), [*open_titles(state), *not_like]):
+            #: BRIEF 495 (1): a live goal again is no new goal.
+            refused.append(_refused(item, REFUSED_DUPLICATE))
+            continue
+        if require_step and not _activate_next_step(item.get("next_step")):
+            refused.append(_refused(item, REFUSED_NO_STEP))
+            continue
         #: BRIEF 451 (3): the meta cap, counted over the ACTIVE goals as
         #: they stand now, a goal minted a moment ago included.
         about = str(item.get(ABOUT_FIELD) or "").strip().lower()
@@ -3307,14 +3360,17 @@ NEXT_FROM_FINDING_SYSTEM = (
     "is not, name the ONE next step, from what you found: "
     + NEXT_STEP_RULE.split(": ", 1)[1]
     + " Telling him what you found is a fine next step. Answer with one short "
-    "private thought, `done`, and either `came_to` or `next_step`."
+    "private thought, `done`, and either `came_to` or `next_step`. When it is "
+    "done and what you found raised a further question worth finding out, say "
+    "it in `further` (else leave it empty)."
 )
 NEXT_FROM_FINDING_SCHEMA: dict[str, Any] = {
     "type": "object",
     "additionalProperties": False,
-    "required": ["thought", "done", "next_step", "came_to"],
+    "required": ["thought", "done", "next_step", "came_to", "further"],
     "properties": {"thought": {"type": "string"}, "done": {"type": "boolean"},
-                   "next_step": {"type": "string"}, "came_to": {"type": "string"}},
+                   "next_step": {"type": "string"}, "came_to": {"type": "string"},
+                   "further": {"type": "string"}},
 }
 
 
@@ -3458,17 +3514,26 @@ def record_lookup(store: StoreLike, goal_id: str, got: Mapping[str, Any] | None,
     state[DAILY_COUNT] = int(state.get(DAILY_COUNT) or 0) + 1
     save(store, state, now=now)
     ref = _offer_finding(store, goal, finding, now=now)
-    if ref:
+    #: BRIEF 495 (2): AN INTEREST GROWS FROM WHAT IT FINDS.
+    fed = feed_interest(store, goal, finding_key(str(goal["id"]), n), now=now)
+    if ref or fed.get("topic"):
         state = load(store)
         live = find(state, goal_id)
+        if live is not None and fed.get("topic"):
+            live[INTEREST_FIELD] = str(fed["topic"])
         for f in (live or {}).get(FINDINGS_FIELD) or ():
             if f.get("n") == n:
-                f["offered"], f["offered_at"] = ref, iso(now)
+                if ref:
+                    f["offered"], f["offered_at"] = ref, iso(now)
+                if fed.get("topic"):
+                    f[INTEREST_FIELD] = {"topic": fed["topic"], "result": fed.get("result"),
+                                         "charge": fed.get("charge")}
         save(store, state, now=now)
     _row(store, EVENT_LOOKUP, {"at": round(float(now), 3), "goal": goal_id,
                                "by": str(by or ""), "found": len(found), "n": n,
                                "step": truncate(step, STEP_CHARS), "finding": text,
                                "sources": sources, "agenda": ref,
+                               "interest": fed.get("topic") or "",
                                "run_id": held.get("run_id")})
     return {"advanced": True, "goal": goal_id, "daily": True, "lookup": True,
             "finding": n, "read": found, "agenda": ref,
@@ -3522,12 +3587,22 @@ def record_next_from_finding(store: StoreLike, goal_id: str, reply: Mapping[str,
         goal["progress_note"] = came_to
         goal[CAME_TO_FIELD] = came_to
         goal["completed_ts"] = round(float(now), 3)
+        #: BRIEF 495 (3): the further question the finding raised, if any; the
+        #: mull may open a follow-on goal from it (`follow_wanted`).
+        further = truncate(" ".join(str(reply.get(FURTHER_FIELD) or "").split()),
+                           NOTE_CHARS)
+        if further:
+            goal[FURTHER_FIELD] = further
         archive_closed(state, now=now)
         save(store, state, now=now)
         _row(store, EVENT_CLOSED, {"at": round(float(now), 3), "goal": goal_id,
                                    "by": str(by or FINDING_BY), "came_to": came_to,
                                    "steps_done": len(goal.get(STEPS_DONE_FIELD) or ()),
-                                   "findings": len(goal.get(FINDINGS_FIELD) or ())})
+                                   "findings": len(goal.get(FINDINGS_FIELD) or ()),
+                                   #: BRIEF 495 (2), (3): the interest it leaves
+                                   #: standing, and the further question.
+                                   "interest": str(goal.get(INTEREST_FIELD) or ""),
+                                   FURTHER_FIELD: further})
         return {"step_written": False, "closed": True, "goal": goal_id,
                 "came_to": came_to}
     words = truncate(" ".join(str(reply.get("next_step") or "").split()), STEP_CHARS)
@@ -3554,6 +3629,392 @@ def apply_next_from_finding(store: StoreLike, now: float, reply: Mapping[str, An
         return {"step_written": False, "closed": False, "goal": pass_.goal_id,
                 "refused": "no answer"}
     return record_next_from_finding(store, pass_.goal_id, reply, now=now, by=pass_.by)
+
+
+# ------------------------------- BRIEF 495: a goal can begin the day it is wanted
+
+#: **BRIEF 495, on decision 170 ("I'd hope for a richer variety of goals and
+#: interests that it actively pursues").** Until 495 a goal was minted only by
+#: the nightly pass (one or two a night) and an interest only by the nightly
+#: arithmetic. Now:
+#:
+#: (1) A GOAL BY DAY. An awake mull whose held want is a subject he raised in a
+#: turn today (`WANT_TURN`), an interest whose charge has risen
+#: (`WANT_INTEREST`), or a closed goal's further question (`WANT_FOLLOW`) may
+#: propose ONE goal then and there (`prepare_propose` / `apply_propose`, one
+#: Tier B call in the step faculty's harness), under the nightly pass's own
+#: rules -- `_take_new`, the one code: it cites what it grew from by token
+#: (`mint_sources`: his turns of the day by id), it comes with a first step the
+#: robot can take (`require_step`), a duplicate of a live goal is refused by
+#: content (`duplicates`), and it enters by 486's competition (`make_room`: no
+#: count refuses, the weakest pauses). The nightly pass stays.
+#: (2) AN INTEREST GROWS. A finding stored against a goal (`record_lookup`)
+#: raises the charge of the interest its subject belongs to, or mints a weak one
+#: (`feed_interest` -> `interests.feed`, `SOURCE_FINDING`); a closed goal leaves
+#: it standing; an unfed one decays as it always did.
+#: (3) WHAT A CLOSED GOAL LEAVES. A goal closed with a further question
+#: (`FURTHER_FIELD`, the closing pass's) is a want for a FOLLOW-ON goal citing
+#: the finding (`f1`, `CITE_FINDING`), never the closed goal reopened: the
+#: newcomer has its own id (`mint` skips archived ids) and may not repeat the
+#: closed title (`not_like`).
+#:
+#: NOTHING HERE SPEAKS and the mull proposes no act: a goal is a row; what he
+#: hears still comes through the agenda and the one decider.
+INTEREST_FIELD = "interest"
+FURTHER_FIELD = "further"
+SUBJECT_FIELD = "subject"
+DOOR_FIELD = "door"
+DOOR_DAY = "day"
+DOOR_FOLLOW = "follow"
+FOLLOWS_FIELD = "follows"
+FOLLOWED_BY_FIELD = "followed_by"
+PROPOSE_NAME = "goal_propose"
+EVENT_PROPOSED = "goals.proposed"
+#: The want's own spelling after the mull's kind: `t:<turn id>`,
+#: `i:<interest slug>`, `f:<closed goal id>`.
+WANT_TURN = "t"
+WANT_INTEREST = "i"
+WANT_FOLLOW = "f"
+#: A turn of his carries a subject when it has this many content words
+#: (`topics.words`): "yeah", "ok then" carry none.
+TURN_SUBJECT_WORDS = 3
+#: How many of his newest turns per source the want reads (each tick: small).
+WANT_TURN_SCAN = 5
+PROPOSE_MAX_TOKENS = 700
+PROPOSE_TIMEOUT_S = STEP_TIMEOUT_S
+
+
+def parse_want(want: object) -> tuple[str, str]:
+    """`("t"|"i"|"f", ref)` of a day want's spelling, or ("", "")."""
+    what, _sep, ref = str(want or "").partition(":")
+    if what not in (WANT_TURN, WANT_INTEREST, WANT_FOLLOW) or not ref.strip():
+        return "", ""
+    return what, ref.strip()
+
+
+def goal_subject(goal: Mapping[str, Any]) -> str:
+    """BRIEF 495 (2): what a goal is about, as an interest would name it: its
+    own `subject`, else the interest it cites, else ""."""
+    own = " ".join(str(goal.get(SUBJECT_FIELD) or "").split())
+    if own:
+        return own
+    for src in (goal.get(FROM_FIELD) or ()):
+        if isinstance(src, Mapping) and src.get("kind") == CITE_INTEREST:
+            return " ".join(str(src.get("ref") or "").split())
+    return ""
+
+
+def feed_interest(store: StoreLike, goal: Mapping[str, Any], ref: str, *,
+                  now: float) -> dict[str, Any]:
+    """BRIEF 495 (2): the finding `ref` feeds the interest of the goal's
+    subject (its subject, else its title read against the entries, else a
+    weak new one named by the title). Never raises."""
+    from . import interests
+
+    title = " ".join(str(goal.get("title") or "").split())
+    subject = goal_subject(goal)
+    #: A goal that names its subject feeds THAT (raised, or minted weak); one
+    #: that does not is read by its title against the entries.
+    return interests.feed(store, subject or title, ref=ref, now=now,
+                          about="" if subject else title, goal=str(goal.get("id") or ""))
+
+
+def _today_bounds(now: float, tz: str) -> tuple[float, float]:
+    from . import daynotes
+
+    return daynotes.note_day_bounds(reach_out.robot_day(now, tz), tz)
+
+
+def his_subject_turn(store: StoreLike, now: float, *, after: int = 0,
+                     tz: str = DEFAULT_TZ, session: str = "") -> dict[str, Any] | None:
+    """BRIEF 495 (1): the newest turn of his of this robot-day, newer than turn
+    `after`, that carries a subject (`TURN_SUBJECT_WORDS`): `{id, text}`, or
+    None. HIS: `role=user`, `HIS_SOURCES`, the live session handed in."""
+    from . import topics
+
+    live = str(session or "").strip()
+    if not live:
+        return None
+    start, end = _today_bounds(now, tz)
+    best: dict[str, Any] | None = None
+    for source in HIS_SOURCES:
+        try:
+            rows = store.query("turns", where={"role": "user", "session_id": live,
+                                               "source": source},
+                               order="id desc", limit=WANT_TURN_SCAN)
+        except Exception:  # noqa: BLE001 - an unreadable table holds no want
+            return None
+        for row in rows:
+            ident = _valid_turn(row.get("id"))
+            at = epoch(row.get("ts"))
+            text = " ".join(str(row.get("text") or "").split())
+            if ident is None or ident <= after or at is None or not start <= at < end:
+                continue
+            if len(topics.words(text)) < TURN_SUBJECT_WORDS:
+                continue
+            if best is None or ident > best["id"]:
+                best = {"id": ident, "text": truncate(text, HIS_TURN_CHARS)}
+            break
+    return best
+
+
+def _carried(topic: str, state: Mapping[str, Any]) -> bool:
+    """Is an open goal already about this interest's subject?"""
+    from . import interests
+
+    for goal in (state.get("goals") or ()):
+        if not isinstance(goal, Mapping) or is_enrichment(goal) \
+                or str(goal.get("status") or ACTIVE) not in OPEN_STATUSES:
+            continue
+        subject = goal_subject(goal)
+        if subject and interests._same(subject, topic):
+            return True
+        if interests.carried_by(topic, [{"id": 0, "text": goal.get("title")}]) is not None:
+            return True
+    return False
+
+
+def risen_interest(store: StoreLike, *, tried: Mapping[str, Any],
+                   state: Mapping[str, Any] | None = None) -> dict[str, Any] | None:
+    """BRIEF 495 (1): the strongest active interest whose charge has RISEN
+    (`interests.RISEN_AT_FIELD`) since the mull last proposed from it
+    (`tried`: slug -> wall s), that no open goal is already about. None."""
+    from . import interests
+
+    goals_state = load(store) if state is None else state
+    best: dict[str, Any] | None = None
+    for entry in interests.top(interests.load(store), interests.CAP):
+        topic = str(entry.get("topic") or "").strip()
+        risen = epoch(entry.get(interests.RISEN_AT_FIELD))
+        last = tried.get(slug(topic)) if isinstance(tried, Mapping) else None
+        if not topic or risen is None or interests.is_workings(topic):
+            continue
+        if isinstance(last, (int, float)) and risen <= float(last):
+            continue
+        if _carried(topic, goals_state):
+            continue
+        best = entry
+        break
+    return best
+
+
+def follow_wanted(state: Mapping[str, Any], *, tried: Sequence[str] = ()
+                  ) -> dict[str, Any] | None:
+    """BRIEF 495 (3): the newest closed goal that left a further question and
+    has no follow-on yet (nor a try at one, `tried`). None."""
+    for goal in reversed(list(state.get("archived") or ())):
+        if not isinstance(goal, Mapping) or str(goal.get("status")) != DONE:
+            continue
+        ident = str(goal.get("id") or "").strip()
+        if ident and str(goal.get(FURTHER_FIELD) or "").strip() \
+                and not goal.get(FOLLOWED_BY_FIELD) and ident not in tried \
+                and goal.get(FINDINGS_FIELD):
+            return dict(goal)
+    return None
+
+
+def day_want(store: StoreLike, now: float, *, tried: Mapping[str, Any],
+             tz: str = DEFAULT_TZ, session: str = "") -> str:
+    """BRIEF 495 (1), (3): the ONE day want held now, spelled for `parse_want`,
+    or "". A follow-on first, then his newest subject-carrying turn of the day
+    the mull has not proposed from (`tried['turn']`), then a risen interest.
+    `tried` is the mull's record of what it has proposed from: every
+    outcome of a proposal spends its subject there, so a want that was
+    refused, a duplicate or nothing is not held again. Never raises."""
+    try:
+        state = load(store)
+        follows = tried.get("follow") if isinstance(tried.get("follow"), list) else []
+        closed = follow_wanted(state, tried=[str(t) for t in follows])
+        if closed is not None:
+            return f"{WANT_FOLLOW}:{closed['id']}"
+        turn = his_subject_turn(store, now, after=int(as_float(tried.get("turn"))),
+                                tz=tz, session=session)
+        if turn is not None:
+            return f"{WANT_TURN}:{turn['id']}"
+        interests_tried = tried.get("interest") if isinstance(tried.get("interest"),
+                                                              Mapping) else {}
+        entry = risen_interest(store, tried=interests_tried, state=state)
+        if entry is not None:
+            return f"{WANT_INTEREST}:{slug(str(entry.get('topic') or ''))}"
+    except Exception:  # noqa: BLE001 - an unreadable row holds no want
+        log.warning("goals: the day's want could not be read", exc_info=True)
+    return ""
+
+
+PROPOSE_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "required": ["thought", "new"],
+    "properties": {
+        "thought": {"type": "string"},
+        "new": {"type": "array", "maxItems": 1,
+                "items": {**json.loads(json.dumps(
+                    NIGHTLY_SCHEMA["properties"]["new"]["items"])),
+                          "required": ["title", "cites", "next_step", "subject"]}},
+    },
+}
+PROPOSE_SCHEMA["properties"]["new"]["items"]["properties"][SUBJECT_FIELD] = {"type": "string"}
+
+
+@dataclass
+class ProposePass:
+    """BRIEF 495 (1): one day proposal's request, in the reflective harness's
+    shape (`StepPass`'s fields), with what its answer is checked against."""
+
+    system: str
+    user: str
+    want: str
+    sources: dict[str, dict[str, Any]]
+    by: str = ""
+    goal_id: str = ""
+    not_like: tuple[str, ...] = ()
+    follows: str = ""
+    schema: dict[str, Any] = field(default_factory=lambda: dict(PROPOSE_SCHEMA))
+    max_tokens: int = PROPOSE_MAX_TOKENS
+    timeout_s: float = PROPOSE_TIMEOUT_S
+    tier: str = STEP_TIER
+    priority: int = STEP_PRIORITY
+
+
+def _propose_system() -> str:
+    from .becoming import persona_note
+
+    return "\n".join([
+        persona_note(),
+        "You are awake and turning something over. You MAY take up ONE new goal "
+        "of your own from it -- something to find out, to make, to bring him, or "
+        "to try -- or none: `new` empty is a fine answer. Return bare JSON.",
+        NEXT_STEP_RULE,
+        "The goal carries `cites`: the bracketed tokens it grew from (`t<id>` a "
+        "thing Ryan said, `i<n>` an interest, `p<n>` a topic, `c<n>` something "
+        "found out, `f<n>` what a finished goal found). One citing none of the "
+        "listed tokens is REFUSED.",
+        "It carries `subject`: the thing in the world it is about, a short noun "
+        "phrase (`a record`, `Star Trek MTG`).",
+        "It carries `about`: `him`, `world` or `self`. Never a goal about your own "
+        "memory, search, tools, prompts or how you work.",
+        "Never a goal you already have (listed below): the same goal again is "
+        "REFUSED.",
+    ])
+
+
+def prepare_propose(store: StoreLike, now: float, *, want: str, session: str = "",
+                    tz: str = DEFAULT_TZ, by: str = "") -> ProposePass | None:
+    """BRIEF 495 (1), (3): the day proposal for this want, or None (nothing to
+    propose from: the want's subject is gone, or nothing is citable)."""
+    what, ref = parse_want(want)
+    if not what:
+        return None
+    day = _date.fromisoformat(reach_out.robot_day(now, tz))
+    sources = mint_sources(store, day, tz=tz, session=session)
+    state = load(store)
+    head: list[str] = []
+    not_like: tuple[str, ...] = ()
+    follows = ""
+    if what == WANT_TURN:
+        token = f"{CITE_PREFIX[CITE_TURN]}{ref}"
+        if token not in sources:
+            return None
+        head = [f"What Ryan just said, which you are turning over: [{token}] "
+                f"{sources[token]['text']}"]
+    elif what == WANT_INTEREST:
+        token = next((t for t, s in sources.items() if s.get("kind") == CITE_INTEREST
+                      and slug(str(s.get("ref") or "")) == ref), "")
+        if not token:
+            return None
+        head = [f"An interest of yours whose pull has grown: [{token}] "
+                f"{sources[token]['text']}"]
+    else:
+        closed = next((g for g in (state.get("archived") or ())
+                       if isinstance(g, Mapping) and str(g.get("id") or "").strip() == ref),
+                      None)
+        found = [f for f in ((closed or {}).get(FINDINGS_FIELD) or ())
+                 if isinstance(f, Mapping)]
+        if closed is None or not found or not str(closed.get(FURTHER_FIELD) or "").strip():
+            return None
+        last = found[-1]
+        token = f"{CITE_PREFIX[CITE_FINDING]}1"
+        sources[token] = {"kind": CITE_FINDING,
+                          "ref": finding_key(str(closed["id"]).strip(), int(last["n"])),
+                          "text": truncate(f"for {closed.get('title')}: "
+                                           f"{last.get('text')}", SOURCE_CHARS)}
+        not_like = (str(closed.get("title") or ""),)
+        follows = str(closed["id"]).strip()
+        head = [f"A goal you finished: {closed.get('title')}",
+                f"It came to: {closed.get(CAME_TO_FIELD) or closed.get('progress_note')}",
+                f"What you found: [{token}] {sources[token]['text']}",
+                f"The further question it left: {closed.get(FURTHER_FIELD)}",
+                "A new goal from that question is a new goal: never this one again."]
+    if not sources:
+        return None
+    schema = json.loads(json.dumps(PROPOSE_SCHEMA))
+    schema["properties"]["new"]["items"]["properties"][CITES_FIELD]["items"] = {
+        "type": "string", "enum": sorted(sources)}
+    user = "\n".join([
+        *head,
+        "What Ryan said today (his words, each with its turn id):",
+        *(_source_lines(sources, CITE_TURN) or ["(nothing yet today)"]),
+        "Interests:", *_source_lines(sources, CITE_INTEREST),
+        "Topics I have worked on:", *_source_lines(sources, CITE_TOPIC),
+        "Things I found out:", *_source_lines(sources, CITE_RESOLVED),
+        *_source_lines(sources, CITE_FINDING),
+        "My current goals:", current_goals_str(state),
+    ])
+    return ProposePass(system=_propose_system(), user=user, want=str(want), by=by,
+                       sources=sources, not_like=not_like, follows=follows,
+                       schema=schema)
+
+
+def apply_propose(store: StoreLike, now: float, reply: Mapping[str, Any] | None,
+                  pass_: ProposePass) -> dict[str, Any]:
+    """BRIEF 495 (1), (3): the day proposal's answer through the nightly
+    pass's rules (`_take_new`, at most one), and one `goals.proposed` row
+    whatever came of it. No answer, `new` empty, uncited, a duplicate or no
+    step: nothing minted, the reason on the row."""
+    offered = reply.get("new") if isinstance(reply, Mapping) else None
+    state = load(store)
+    before = {str(g.get("id") or "") for g in (state.get("goals") or ())
+              if isinstance(g, Mapping)}
+    counts: dict[str, int] = {"minted": 0, "uncited_archived": 0, "matched": 0}
+    refused: list[dict[str, Any]] = []
+    refused.extend(_take_new(state, offered, pass_.sources, allowed=1, counts=counts,
+                             refused=refused, now=now, require_step=True,
+                             not_like=pass_.not_like))
+    minted = [find(state, i) for i in minted_ids(state, before)]
+    made = minted[0] if minted else None
+    if made is not None:
+        first = next((r for r in (offered or ()) if isinstance(r, Mapping)), {})
+        subject = truncate(" ".join(str(first.get(SUBJECT_FIELD) or "").split()), 80)
+        if subject:
+            made[SUBJECT_FIELD] = subject
+        made[DOOR_FIELD] = DOOR_FOLLOW if pass_.follows else DOOR_DAY
+        if pass_.follows:
+            made[FOLLOWS_FIELD] = pass_.follows
+            for g in (state.get("archived") or ()):
+                if isinstance(g, dict) and str(g.get("id") or "").strip() == pass_.follows:
+                    g[FOLLOWED_BY_FIELD] = str(made["id"])
+        if not state.get("focus_id"):
+            state["focus_id"] = str(made["id"])
+    archive_closed(state, now=now)
+    save(store, state, now=now)
+    why = ("" if made is not None else
+           str(refused[0].get("why")) if refused else
+           ("no answer" if not isinstance(reply, Mapping) else "proposed nothing"))
+    _row(store, EVENT_PROPOSED, {
+        "at": round(float(now), 3), "ts": iso(now), "want": pass_.want,
+        "by": str(pass_.by or ""), "minted": str((made or {}).get("id") or ""),
+        "title": str((made or {}).get("title") or ""),
+        "next_step": str((made or {}).get("next_step") or ""),
+        "cites": list((made or {}).get(CITES_FIELD) or ()),
+        "follows": pass_.follows, "displaced": int(counts.get("displaced", 0)),
+        "why": why, REFUSED_GOALS_FIELD: refused,
+        "thought": bool(str((reply or {}).get("thought") or "").strip())
+        if isinstance(reply, Mapping) else False})
+    out: dict[str, Any] = {"proposed": True, "want": pass_.want,
+                           "minted": str((made or {}).get("id") or ""),
+                           "title": str((made or {}).get("title") or ""),
+                           "next_step": str((made or {}).get("next_step") or ""),
+                           "displaced": int(counts.get("displaced", 0))}
+    return {**out, "refused": why} if why else out
 
 
 #: BRIEF 471 (3): THE GOALS STEP TAKES ITS TURN AFTER THE NIGHT'S OTHER TIER A

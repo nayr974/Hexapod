@@ -51,6 +51,7 @@ from mind.agenda import IMMEDIATE_CONVERSATION, IMMEDIATE_STRONG
 from mind.common import (
     DEFAULT_TZ,
     append_ledger,
+    as_float,
     iso,
     local_date,
     pressure,
@@ -1483,19 +1484,45 @@ HELD_GOAL_STEP = "goal_step"
 HELD_INTEREST = "interest"
 #: An interest is unresolved when an open curiosity carries its words.
 HELD_INTEREST_OVERLAP = 0.5
+#: **BRIEF 495 (1), (3): A GOAL MAY BEGIN BY DAY.** The fourth held want:
+#: `goal_new:<goals.day_want>` -- a subject he raised in a turn today
+#: (`t:<turn id>`), an interest whose charge has risen (`i:<slug>`), or a
+#: closed goal's further question (`f:<goal id>`). A mull it raises proposes
+#: ONE goal under the nightly pass's rules (`_held_goal_propose`).
+#:
+#: IT DRAINS ON EVERY OUTCOME (492's lesson: a held want that never drained
+#: re-fired once a second). Two terms: (a) its subject is SPENT on the
+#: cursor (`GOAL_NEW_TRIED_KEY`) by any proposal that reached an answer or
+#: found nothing to propose from -- minted, refused, a duplicate, empty -- so
+#: that turn, that rise of that interest, that closed goal is not held again;
+#: (b) any attempt at all (an unreachable tier, the speech hold, no step
+#: faculty) stamps `GOAL_NEW_AT_KEY`, and the want is less
+#: `pressure(stamp, weight=VALUE_PER_HELD, half_life=GOAL_NEW_HL_S)` (484's
+#: shape; no timer): near zero the instant after, back over the mull's 11.0
+#: on its own only after ~3.6 half-lives.
+HELD_GOAL_NEW = "goal_new"
+GOAL_NEW_TRIED_KEY = "goal_new_tried"
+GOAL_NEW_AT_KEY = "goal_new_at"
+GOAL_NEW_HL_S = 900.0
+#: How many spent interests and closed goals the cursor remembers.
+GOAL_NEW_TRIED_KEEP = 64
 
 
-def held_wants(store: Any, now: float) -> list[tuple[str, float]]:
+def held_wants(store: Any, now: float, *, session: str | None = None,
+               tz: str | None = None) -> list[tuple[str, float]]:
     """BRIEF 481 (2): `[(want key, value)]` of what is held now. Never raises.
 
-    Keys are `goal_stepless:<goal id>`, `goal_step:<goal id>` and
-    `interest:<curiosity key>`; a value is `VALUE_PER_HELD` recovered from the
-    last mull that ran about that key."""
+    Keys are `goal_stepless:<goal id>`, `goal_step:<goal id>`,
+    `interest:<curiosity key>` and (495) `goal_new:<day want>`; a value is
+    `VALUE_PER_HELD` recovered from the last mull that ran about that key.
+    `session` is the live session (default `interests.live_session`, the
+    brain's own env), whose turns of his today a day want reads."""
     from mind import curiosity
     from mind import goals as goals_engine
     from mind import interests as interests_engine
 
     found: list[str] = []
+    cursor = read_state(store, STATE) or {}
     try:
         state = goals_engine.load(store)
         focus = goals_engine.focus_goal(state)
@@ -1531,7 +1558,14 @@ def held_wants(store: Any, now: float) -> list[tuple[str, float]]:
     except Exception:  # noqa: BLE001
         log.warning("inner_life: the interests could not be read for held wants",
                     exc_info=True)
-    cursor = read_state(store, STATE) or {}
+    tried = cursor.get(GOAL_NEW_TRIED_KEY) if isinstance(
+        cursor.get(GOAL_NEW_TRIED_KEY), dict) else {}
+    live = interests_engine.live_session() if session is None else str(session)
+    day = goals_engine.day_want(store, now, tried=tried, tz=str(tz or "") or DEFAULT_TZ,
+                                session=live)
+    if day:
+        found.append(f"{HELD_GOAL_NEW}:{day}")
+    proposed = cursor.get(GOAL_NEW_AT_KEY)
     spent = cursor.get(HELD_SPENT_KEY) or {}
     nothing = cursor.get(HELD_NOTHING_KEY) or {}
     out: list[tuple[str, float]] = []
@@ -1544,6 +1578,11 @@ def held_wants(store: Any, now: float) -> list[tuple[str, float]]:
         held = pressure(float(idle) if isinstance(idle, (int, float)) else None,
                         now=float(now), weight=VALUE_PER_HELD,
                         half_life=HELD_NOTHING_HL_S)
+        if key.startswith(f"{HELD_GOAL_NEW}:"):
+            #: BRIEF 495: less what the last proposal attempt left on it.
+            held += pressure(float(proposed) if isinstance(proposed, (int, float))
+                             else None, now=float(now), weight=VALUE_PER_HELD,
+                             half_life=GOAL_NEW_HL_S)
         out.append((key, round(max(0.0, VALUE_PER_HELD * frac - held), 4)))
     return out
 
@@ -1571,10 +1610,39 @@ def step_found_nothing(got: Mapping[str, Any]) -> bool:
             and NOTHING_TO_DO in (got.get("outcome"), got.get("skipped")))
 
 
+def note_proposed(store: Any, want: str, *, now: float, spent: bool) -> None:
+    """BRIEF 495: a day proposal was attempted on `want` (its `goals.day_want`
+    spelling): the attempt's pressure is stamped, and with `spent` (an answer
+    came, or there was nothing to propose from) its subject is spent on the
+    cursor so it is not held again. Never raises."""
+    from mind import goals as goals_engine
+
+    try:
+        cursor = dict(read_state(store, STATE) or {})
+        cursor[GOAL_NEW_AT_KEY] = float(now)
+        if spent:
+            tried = dict(cursor.get(GOAL_NEW_TRIED_KEY) or {})
+            what, ref = goals_engine.parse_want(want)
+            if what == goals_engine.WANT_TURN and ref.isdigit():
+                tried["turn"] = max(int(as_float(tried.get("turn"))), int(ref))
+            elif what == goals_engine.WANT_INTEREST:
+                kept = dict(tried.get("interest") or {})
+                kept[ref] = float(now)
+                tried["interest"] = dict(sorted(kept.items(), key=lambda kv: kv[1])
+                                         [-GOAL_NEW_TRIED_KEEP:])
+            elif what == goals_engine.WANT_FOLLOW:
+                tried["follow"] = [*[str(t) for t in (tried.get("follow") or ())
+                                     if str(t) != ref], ref][-GOAL_NEW_TRIED_KEEP:]
+            cursor[GOAL_NEW_TRIED_KEY] = tried
+        write_state(store, STATE, cursor, writer=WRITER)
+    except Exception:  # noqa: BLE001 - accounting never costs a pass
+        log.warning("inner_life: the proposal was not noted", exc_info=True)
+
+
 def spend_held(store: Any, keys: Any, *, now: float) -> None:
     """BRIEF 481 (1): a mull that RAN spends the held wants that raised it."""
     keys = [str(k) for k in (keys or ()) if str(k).split(":", 1)[0] in
-            (HELD_GOAL_STEPLESS, HELD_GOAL_STEP, HELD_INTEREST)]
+            (HELD_GOAL_STEPLESS, HELD_GOAL_STEP, HELD_INTEREST, HELD_GOAL_NEW)]
     if not keys:
         return
     try:
@@ -1614,8 +1682,10 @@ MULL_LEFT_FINDING = "finding"
 MULL_LEFT_QUESTION = "question"
 MULL_LEFT_NOTE = "note"
 MULL_LEFT_NOTHING = "nothing"
+#: BRIEF 495: a goal the mull proposed and the rules took (its title and step).
+MULL_LEFT_GOAL = "goal"
 MULL_LEFTS = (MULL_LEFT_STEP, MULL_LEFT_FINDING, MULL_LEFT_QUESTION, MULL_LEFT_NOTE,
-              MULL_LEFT_NOTHING)
+              MULL_LEFT_NOTHING, MULL_LEFT_GOAL)
 #: BRIEF 482 (1): `held_by` names what held a mull that did not run ("" when
 #: nothing did): `SpeechHold.holder`'s words, never the bare "held".
 #: Spelled as `reflective.HELD_BY` is (held equal by test): the reflective
@@ -1773,6 +1843,14 @@ def mull_left(got: Mapping[str, Any], recent: Any = ()) -> tuple[bool, str, str]
     BRIEF 482: a step row carries its step or leaves nothing (4); a held step
     names its holder (1); the label is what was left (3); a detail that says
     again what a recent mull left is nothing (2)."""
+    new = got.get("goal_new") if isinstance(got.get("goal_new"), Mapping) else None
+    if new is not None:
+        #: BRIEF 495: a day proposal; it ran when its answer came back.
+        if new.get("minted"):
+            return True, MULL_LEFT_GOAL, (f"{new.get('title')} -- first step: "
+                                          f"{new.get('next_step')}")
+        return (str(new.get("outcome") or "") == "ran", MULL_LEFT_NOTHING,
+                str(new.get("refused") or new.get("why_not") or new.get("outcome") or ""))
     step = got.get("goal_step") if isinstance(got.get("goal_step"), Mapping) else None
     if step is not None:
         wrote = " ".join(str(step.get("step") or step.get("text") or "").split())
@@ -3937,6 +4015,9 @@ class InnerLife:
             goal = ""
             if outer and not str(topic or "").strip():
                 got, goal = await self._held_goal_step(at, wants)
+                if got is None:
+                    #: BRIEF 495: a day want proposes a goal.
+                    got, goal = await self._held_goal_propose(at, wants)
             if got is None:
                 got = await self._mull(why, now=at, topic=topic)
         finally:
@@ -3998,6 +4079,42 @@ class InnerLife:
         return {"trigger": "goal", "goal_step": dict(got),
                 "advanced": bool(got.get("advanced") or got.get("step_written")),
                 "discharged": False, "run_id": None}, ident
+
+    async def _held_goal_propose(self, now: float, wants: list[str]
+                                 ) -> tuple[dict[str, Any] | None, str]:
+        """BRIEF 495 (1), (3): a day want raised this mull, so ONE goal is
+        proposed from it (`ReflectiveJobs.run_goal_propose`, the nightly
+        pass's rules). `(None, "")` when no day want is held, and the mull is
+        the ordinary pass; also when the proposal did not run (no faculty, an
+        unreachable tier, the hold), which still stamps its pressure. Never
+        raises. Nothing here speaks: a goal is a row."""
+        want = next((k.partition(":")[2] for k in wants
+                     if k.partition(":")[0] == HELD_GOAL_NEW and k.partition(":")[2]), "")
+        if not want:
+            return None, ""
+        jobs = getattr(self.mind, "reflective", None)
+        if jobs is None or not hasattr(jobs, "run_goal_propose"):
+            note_proposed(self.store, want, now=now, spent=True)
+            return None, ""
+        from .reflective import HELD as HELD_OUTCOME
+        from .reflective import RAISED, RAN, UNREACHABLE
+
+        config = getattr(self.mind, "config", None)
+        try:
+            got = await jobs.run_goal_propose(
+                want, by="mull", session=str(getattr(config, "session_id", "") or ""),
+                tz=mind_tz(self.mind))
+        except Exception:  # noqa: BLE001 - a missed proposal is the old pass
+            log.warning("inner_life: the day proposal raised", exc_info=True)
+            got = {"outcome": UNREACHABLE}
+        outcome = str(got.get("outcome") or "")
+        note_proposed(self.store, want, now=now,
+                      spent=outcome not in (UNREACHABLE, HELD_OUTCOME, RAISED))
+        if outcome != RAN:
+            return None, ""
+        return {"trigger": "goal_new", "goal_new": dict(got),
+                "advanced": bool(got.get("minted")), "discharged": False,
+                "run_id": None}, str(got.get("minted") or "")
 
     async def _mull(self, why: str = "", *, now: float | None = None,
                     topic: str = "") -> dict[str, Any]:

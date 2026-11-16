@@ -965,6 +965,22 @@ class ReflectiveJobs:
             phase=GOAL_STEP_PHASE, enabled=self.config.relief,
             budget_s=float(goals_engine.STEP_TIMEOUT_S))
 
+    async def run_goal_propose(self, want: str, *, by: str = "", session: str = "",
+                               tz: str = "") -> dict[str, Any]:
+        """BRIEF 495 (1), (3): ONE day proposal of a goal from a held want
+        (`goals.prepare_propose` / `goals.apply_propose`: the nightly pass's
+        rules), one Tier B pass in the step faculty's harness, under its own
+        name (`goals.PROPOSE_NAME`) and relief's knob. Nothing to propose from
+        is `NOTHING_TO_DO`; an unreachable tier mints nothing."""
+        zone = str(tz or "") or goals_engine.DEFAULT_TZ
+        return await self.run_asked(
+            goals_engine.PROPOSE_NAME,
+            lambda store, now: goals_engine.prepare_propose(
+                store, now, want=want, session=session, tz=zone, by=by),
+            goals_engine.apply_propose,
+            phase=GOAL_STEP_PHASE, enabled=self.config.relief,
+            budget_s=float(goals_engine.PROPOSE_TIMEOUT_S))
+
     async def _next_from_finding(self, goal_id: str, *, by: str) -> dict[str, Any]:
         """BRIEF 492: the next step written from the finding (or the goal
         closed), one Tier B pass in the step faculty's harness. Unreachable:

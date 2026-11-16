@@ -125,6 +125,10 @@ SOURCE_TOPIC = "topic"
 SOURCE_CURIOSITY = "curiosity"
 SOURCE_MUSIC = "music"
 SOURCE_THEME = "theme"
+#: BRIEF 495 (2): a finding stored against a goal (`goals.record_lookup`):
+#: the interest its subject belongs to is raised, or a weak one is minted at
+#: 478's theme increment. The ref is the finding's `store_key`.
+SOURCE_FINDING = "finding"
 #: Brief 450 (2): "each source adds a fixed increment named in a constant".
 #: Each is inside s13's own bound ("adjust delta clamped +-0.2"). A worked
 #: topic is the strongest because it is three nights of the robot's own work.
@@ -133,7 +137,13 @@ INCREMENTS: dict[str, float] = {
     SOURCE_CURIOSITY: 0.15,
     SOURCE_MUSIC: 0.1,
     SOURCE_THEME: 0.15,
+    SOURCE_FINDING: 0.15,
 }
+#: BRIEF 495 (1): when a touch last RAISED the entry's charge. The mull reads
+#: it as an interest whose charge has risen (`goals.risen_interest`).
+RISEN_AT_FIELD = "risen_at"
+#: BRIEF 495 (2): the ledger row a finding's feeding writes.
+FED_EVENT = "interests.fed"
 
 #: Brief 450 (2): "a topic worked on three or more nights".
 TOPIC_NIGHTS = 3
@@ -363,8 +373,64 @@ def touch(state: dict[str, Any], topic: object, *, source: str, ref: object,
     entry["charge"] = round(clamp(as_float(entry.get("charge")) + INCREMENTS[source],
                                   -CHARGE_MAX, CHARGE_MAX), 6)
     entry["last"] = iso(now)
+    entry[RISEN_AT_FIELD] = iso(now)
     entry["evidence"] = [*(entry.get("evidence") or []), ref][-EVIDENCE_KEEP:]
     return result
+
+
+def subject_entry(state: Mapping[str, Any], text: object) -> dict[str, Any] | None:
+    """BRIEF 495 (2): the entry (active or faded) whose subject `text` is
+    about: the same topic (`find`), else the strongest entry at least
+    `THEME_CARRIED` of whose content words `text` carries. None when no entry
+    is its subject. PURE."""
+    words = " ".join(str(text or "").split())
+    if not words:
+        return None
+    same = find(state, words)
+    if same is not None:
+        return same
+    have = _stems(words)
+    best: dict[str, Any] | None = None
+    for entry in entries(state, status=None):
+        want = _stems(entry.get("topic"))
+        if not want or len(want & have) / len(want) < THEME_CARRIED:
+            continue
+        if best is None or abs(as_float(entry.get("charge"))) > abs(as_float(best.get("charge"))):
+            best = entry
+    return best
+
+
+def feed(store: StoreLike, subject: object, *, ref: object, now: float,
+         about: object = "", goal: str = "") -> dict[str, Any]:
+    """BRIEF 495 (2): a finding raises the charge of the interest its subject
+    belongs to, or mints a weak one (`INCREMENTS[SOURCE_FINDING]`) when none
+    does. `subject` is the goal's subject (its own, or the interest it
+    cites); `about` (its title) is read when the subject names no entry. The
+    one writer is still `touch`; the cap is `enforce_cap`'s. One
+    `interests.fed` row. Never raises."""
+    topic = truncate(" ".join(str(subject or "").split()), TOPIC_CHARS)
+    try:
+        state = load(store)
+        entry = subject_entry(state, topic) if topic else None
+        if entry is None and str(about or "").strip():
+            entry = subject_entry(state, about)
+        if entry is not None:
+            topic = str(entry.get("topic") or topic)
+        if not topic:
+            return {"result": REFUSED, "topic": ""}
+        result = touch(state, topic, source=SOURCE_FINDING, ref=ref, now=now)
+        enforce_cap(state, now)
+        save(store, state, now=now)
+        fed = find(state, topic) or {}
+        out = {"result": result, "topic": str(fed.get("topic") or topic),
+               "charge": round(as_float(fed.get("charge")), 4)}
+        append_ledger(store, LEDGER_SOURCE, {"event": FED_EVENT, "at": round(float(now), 3),
+                                             "ts": iso(now), "goal": str(goal or ""),
+                                             "ref": str(ref or ""), **out}, writer=WRITER)
+        return out
+    except Exception:  # noqa: BLE001 - feeding an interest never costs the finding
+        log.warning("interests: the finding did not feed an interest", exc_info=True)
+        return {"result": REFUSED, "topic": topic}
 
 
 def enforce_cap(state: dict[str, Any], now: float) -> int:
@@ -801,6 +867,7 @@ __all__ = [
     "ACTIVE", "ADDED", "CAP", "CORE_AT", "CORE_HALF_LIFE_D", "FADED", "FADE_UNDER",
     "HALF_LIFE_D", "HEALTH_KEYS", "HIS_SOURCES", "INCREMENTS", "ITEMS_MEMBER",
     "LINE_PREFIX", "META_CAP", "DISPLACED_BY_FIELD", "META_REFUSED", "PASS_EVENT", "REINFORCED",
+    "FED_EVENT", "RISEN_AT_FIELD", "SOURCE_FINDING", "feed", "subject_entry",
     "RELIEF_EVENT", "REVIVED", "SEEN", "SELF_TOP", "SOURCED_ROUTES", "SOURCE_CURIOSITY",
     "SOURCE_MUSIC", "SOURCE_THEME", "SOURCE_TOPIC", "STATE",
     "TOPIC_NIGHTS", "best_carrier", "carried_by", "curiosity_evidence", "decay_entries",
