@@ -133,6 +133,9 @@ async def settle(stack: GateStack) -> None:
         if not pending:
             return
         await asyncio.gather(*pending, return_exceptions=True)
+        #: gather on tasks already done returns without a loop turn, so the
+        #: done callbacks queued by `call_soon` get one here.
+        await asyncio.sleep(0)
     raise AssertionError(f"shadow asks never drained: {stack.addressed_asks}")
 
 
