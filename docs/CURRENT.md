@@ -1990,7 +1990,12 @@ new; two VG ones duplicate; one is a goal's title). Holds: 17, 14 of them `_rece
 pair and the goal-title interest wait for the next feed or nightly pass; renewal of the matte-sleeve and Roon
 goals' own steps waits for the next mull (not yet seen). Note: the merge covers only the two hand-named VG
 topics; renewal is limited by a 30-minute pressure. Brief 499 written (a finding reaches him; the merge is general).
-Next: 499; his eyes on the head at rest, the camera thoughts, how forthcoming the robot now is, and
+501 LANDED (2026-11-16 08:52Z; a676e570 + bcf7615c on origin 08:47:55Z LIGHT, published 08:48:13Z W0 E0; 22 tests on
+doubles; not live-tested): on an admitted voice turn "mute yourself" / "mute your/the mic" gets one short
+acknowledgement, and when its audio has played `MuteSwitch.mute_by_voice` sets the mute (row `body.mute_by_voice`).
+Gaps: a request folded into an already-queued turn, or a refused reply, never mutes. bcf7615c: `test_495`
+same_subject_twice was a clock fuse across the 04:00 robot-day turn, fixed. 499 and 500 still to come.
+Next: 499, then 500; his eyes on the head at rest, the camera thoughts, how forthcoming the robot now is, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2408,7 +2413,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 499 (what the robot found reaches him; any two interests on one subject merge) -> 500 (decision 189: a subject just raised is harder to raise again; `docs/tasks/500-a-subject-just-raised-is-harder-to-raise-again.md`) -> 501 (decision 190: "mute yourself"; `docs/tasks/501-mute-yourself.md`) -> then briefs from it and his reports. THE PLANNING
+party once 347 is done. Order: 499 (what the robot found reaches him; any two interests on one subject merge) -> 500 (decision 189: a subject just raised is harder to raise again; `docs/tasks/500-a-subject-just-raised-is-harder-to-raise-again.md`) -> then briefs from it and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
