@@ -13,6 +13,14 @@ each section.
 
 ## Answered
 
+### 190. "Mute yourself" turns on the real microphone mute (his own session, 2026-11-16 07:47Z)
+
+**What.** "Be quiet" sends the robot back to overhearing; there was no spoken way to mute the microphone. **His words:** "Let's add a small feature: In addition to the "be quiet" feature where it goes back to overhearing things, add a "mute yourself" command that turns on the actual microphone mute" **Effect.** Brief 501: the phrase sets the console mute after one short acknowledgement; it comes off by the console or his leaving (489).
+
+### 189. The robot fixated on card sleeves; findings not yet told (his own session, 2026-11-16 07:47Z)
+
+**What.** Asked whether the robot had told him anything it looked into. **His words:** "it hasn't really told me what it's looked into yet, but I haven't spent that long talking to it. I do find it got fixated on one topic (magic card sleeves) and kept bringing it up multiple times." **Effect.** Brief 500: pressure by subject, one question across goals that share it; 499 (a finding reaches him) stands.
+
 ### 188. When he leaves, the console mute comes off (his own session, 2026-11-15 08:59Z)
 
 **What.** The console mute is his hand; it stays on after he walks away until he remembers it. **His words:** "when I go away for long enough to trigger a camera-presence event, let's have the robot microphone unmute (the console mute)" **Effect.** Brief 489: the camera's leave event releases a console mute that is on; nothing re-mutes on his return.

@@ -2408,7 +2408,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 499 (what the robot found reaches him; any two interests on one subject merge) -> then briefs from it and his reports. THE PLANNING
+party once 347 is done. Order: 499 (what the robot found reaches him; any two interests on one subject merge) -> 500 (decision 189: a subject just raised is harder to raise again; `docs/tasks/500-a-subject-just-raised-is-harder-to-raise-again.md`) -> 501 (decision 190: "mute yourself"; `docs/tasks/501-mute-yourself.md`) -> then briefs from it and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
