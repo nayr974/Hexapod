@@ -2042,7 +2042,12 @@ reply's context" as a guess; 28150 had it within reach). Brief 506 written; its 
 is NOT touched; his "yeah" is a take-up and the subject continues. gx10-2 was told to stop 506 and then to
 resume it as rewritten. Brief 507 written (audit rows, docs only). Nothing else about how it speaks up is
 adjusted from one instance.
-Next: 506, then 507; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+507 LANDED (2026-11-16 21:24Z; 152c9a000 on origin with 506's d508bb53a at 21:13:37Z, one gate; 506 LIVE at the
+21:13:54Z restart, W0 E0, ten minutes clean; 506's DONE not yet received). Section 14: all 53 entries for
+471-505 carry their hash; a pressure-term table of 36 rows, each number checked against its constant. NINE
+SECTIONS' PROSE IS MARKED STALE (2.2, 3.2-3.5, 4.3, 4.5, 6.1, 6.3): the planning session's to rewrite. Brief 508
+written (the callers 504 left use the one matcher; no behaviour weights change).
+Next: 508, 506's DONE; the stale prose; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2460,7 +2465,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 506 (his "yeah" is a take-up and the subject continues) -> 507 (the audit rows brought current; docs only) -> then briefs from it and his reports. THE PLANNING
+party once 347 is done. Order: 508 (the last callers use the one subject matcher) -> then briefs from it and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2483,7 +2488,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 506 (`docs/tasks/506-a-finding-is-told-with-its-substance.md`, rewritten on decision 191): NOW; then 507 (`docs/tasks/507-the-audit-rows-are-brought-current.md`). 476-505 LANDED (505: 2f2103b9).
+2a. 508 (`docs/tasks/508-the-last-callers-use-the-one-matcher.md`): NOW. 506 LIVE (d508bb53a), its DONE owed. 476-507 LANDED (507: 152c9a000).
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
