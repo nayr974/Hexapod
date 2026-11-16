@@ -2658,6 +2658,18 @@ def _same_moment(a: dict[str, Any], b: dict[str, Any]) -> bool:
 #: strand exactly the levels this drain exists to move.
 MIGRATION_BATCH = 64
 
+#: BRIEF 503: WHERE A STORE WITH NO KEPT CURSOR STARTS ITS DRAIN. From this
+#: instant on gx10-1 (the first "the key migrations could not be read",
+#: 2026-11-15 23:34:54Z, on the first `person.key_migrated` row after that
+#: boot) no migration applied until this build: `read_ahead` could not copy
+#: the `sqlite3.Row` answer. So the first boot with no
+#: `MIGRATION_CURSOR_STATE` row starts after the newest migration row BEFORE
+#: this instant and applies the ones the defect stranded; a store holding no
+#: row before it (a fresh one) adopts its newest row, as the drain always meant
+#: to. Read only while no cursor is kept: once the drain has run, the kept
+#: cursor is where every later boot resumes.
+MIGRATIONS_STRANDED_SINCE = "2026-11-15T23:34:54.000Z"
+
 
 # ------------------------------------------------------- the drive loop
 
@@ -2836,6 +2848,12 @@ class MomentTask:
         #: yet read"; the first read adopts the present rather than walking every
         #: perception row ever written (`presence.newest_id`'s reason).
         self._seen_migration_id = 0
+        #: BRIEF 503: has the drain found where to start (`_migration_start`)?
+        #: Until it has, `_seen_migration_id` means nothing.
+        self._migration_started = False
+        #: BRIEF 503: the cursor last kept in the store, so it is written only
+        #: when it moves.
+        self._kept_migration_id: int | None = None
         #: GX10-1, 2026-10-13: `migrated` IS THE MOVES, and `migration_rows` is
         #: its denominator. See `Moment.__init__`'s note for why it had to stop
         #: being the attempts. `migrations_empty` is carried beside them because
@@ -4930,6 +4948,18 @@ class MomentTask:
         from ..store.read_ahead import read_via
 
         try:
+            if not self._migration_started:
+                #: BRIEF 503: FIRST READ, AND IT NO LONGER ADOPTS THE OLDEST
+                #: BATCH. It took `id > 0 ORDER BY id ASC LIMIT 64` and kept
+                #: that batch's newest id, so every boot walked the store's
+                #: whole history 64 rows a tick. It starts at the kept cursor,
+                #: or (no cursor kept) `MIGRATIONS_STRANDED_SINCE`'s row, or
+                #: the newest row (`presence.newest_id`'s reason).
+                self._seen_migration_id, how = self._migration_start(PERSON_KEY_MIGRATED)
+                self._migration_started = True
+                log.info("moment: key migrations resume after ledger id %d (%s)",
+                         self._seen_migration_id, how)
+                self._keep_migration_cursor()
             #: BRIEF 490 (3): through the tick's read-ahead, so it is taken
             #: off the loop before the tick when nothing has landed since.
             found = read_via(self._store, _migration_rows, PERSON_KEY_MIGRATED,
@@ -4938,12 +4968,7 @@ class MomentTask:
             log.warning("moment: the key migrations could not be read",
                         exc_info=True)
             return 0
-        if self._seen_migration_id == 0:
-            #: FIRST READ ADOPTS THE PRESENT (`presence.newest_id`'s reason): a
-            #: cursor of zero would replay every migration this store has ever
-            #: held and move levels around for people who left hours ago.
-            self._seen_migration_id = max(
-                (int(row_id) for row_id, _payload in found), default=0)
+        if not found:
             return 0
         import json as _json
 
@@ -4951,7 +4976,9 @@ class MomentTask:
         empty_before = self._moment.migrations_empty
         stale_before = self._moment.migrations_stale
         seen = 0
-        for row_id, payload in found:
+        first = int(found[0]["id"])
+        for row in found:
+            row_id, payload = row["id"], row["json"]
             self._seen_migration_id = max(self._seen_migration_id, int(row_id))
             try:
                 body = _json.loads(payload) if isinstance(payload, str) else payload
@@ -4972,7 +4999,42 @@ class MomentTask:
         self.migrations_empty += self._moment.migrations_empty - empty_before
         self.migrations_stale += self._moment.migrations_stale - stale_before
         self.migrated += moved
+        #: BRIEF 503: one line per drain that read rows (a few an hour), the
+        #: line a landing counts: rows read, ids, and the three outcomes.
+        log.info("moment: key migrations applied: %d row(s), ledger ids %d..%d "
+                 "(moved %d, empty %d, stale %d)", len(found), first,
+                 self._seen_migration_id, moved,
+                 self._moment.migrations_empty - empty_before,
+                 self._moment.migrations_stale - stale_before)
+        self._keep_migration_cursor()
         return moved
+
+    def _migration_start(self, event: str) -> tuple[int, str]:
+        """BRIEF 503: where the drain starts, and which rule said so."""
+        kept = self._store.get("state", rows.MIGRATION_CURSOR_STATE)
+        payload = (kept or {}).get("json")
+        if isinstance(payload, dict) and isinstance(payload.get("id"), int):
+            self._kept_migration_id = int(payload["id"])
+            return self._kept_migration_id, "the kept cursor"
+        before = _migration_newest(self._store, event, MIGRATIONS_STRANDED_SINCE)
+        if before is not None:
+            return before, f"no kept cursor: the newest row before {MIGRATIONS_STRANDED_SINCE}"
+        return (_migration_newest(self._store, event, None) or 0,
+                "no kept cursor: the newest row")
+
+    def _keep_migration_cursor(self) -> None:
+        """BRIEF 503: the cursor into `state`, when it has moved. Never raises:
+        a cursor not kept is one a restart starts behind, which is safe."""
+        if self._kept_migration_id == self._seen_migration_id:
+            return
+        try:
+            self._store.set("state", rows.MIGRATION_CURSOR_STATE,
+                            {"json": {"id": int(self._seen_migration_id),
+                                      "ts": _iso(time.time())}}, writer=WRITER)
+            self._kept_migration_id = self._seen_migration_id
+        except Exception:  # noqa: BLE001 - a cursor never costs a tick
+            log.warning("moment: the key migrations' cursor was not kept",
+                        exc_info=True)
 
     def describe(self) -> dict[str, Any]:
         return {"notified": self.notified, "skipped": self.skipped,
@@ -5103,14 +5165,32 @@ REACTION_OUTCOMES: tuple[str, ...] = (REACTION_SPOKEN, REACTION_DROPPED_SHELF,
 REACTIONS_KEPT = 32
 
 
-def _migration_rows(store: Any, event: str, seen: int) -> list[Any]:
+def _migration_rows(store: Any, event: str, seen: int) -> list[dict[str, Any]]:
     """`MomentTask._apply_migrations`' read: the `person.key_migrated` rows past
-    `seen`, oldest first (its docstring says why through the connection)."""
-    return store.read_sql(
+    `seen`, oldest first (its docstring says why through the connection).
+
+    BRIEF 503: PLAIN DICTS, `{"id", "json"}`. `read_sql` hands back
+    `sqlite3.Row`, which the read-ahead's copy cannot take; that is what kept
+    every migration from applying from 2026-11-15 23:34:54Z."""
+    return [{"id": r["id"], "json": r["json"]} for r in store.read_sql(
         "SELECT id, json FROM ledger WHERE source = ? "
         "AND json_extract(json, '$.event') = ? AND id > ? "
         "ORDER BY id ASC LIMIT ?",
-        (rows.PERCEPTION_SOURCE, event, seen, MIGRATION_BATCH))
+        (rows.PERCEPTION_SOURCE, event, seen, MIGRATION_BATCH))]
+
+
+def _migration_newest(store: Any, event: str, before_ts: str | None) -> int | None:
+    """BRIEF 503: the newest `event` row's id (before `before_ts`, a ledger
+    `ts`, when given), or None. Once per process, at the drain's first read."""
+    sql = ("SELECT MAX(id) AS id FROM ledger WHERE source = ? "
+           "AND json_extract(json, '$.event') = ?")
+    params: tuple[Any, ...] = (rows.PERCEPTION_SOURCE, event)
+    if before_ts is not None:
+        sql += " AND ts < ?"
+        params += (before_ts,)
+    found = store.read_sql(sql, params)
+    value = found[0]["id"] if found else None
+    return None if value is None else int(value)
 
 
 def reaction_tally(row: Mapping[str, Any], *, now: float) -> dict[str, Any]:

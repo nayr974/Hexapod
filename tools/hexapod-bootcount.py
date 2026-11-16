@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""First-minute WARNING/ERROR counts in the brain's log, bounded by a PARSED timestamp.
+"""First-minute and ten-minute WARNING/ERROR counts in the brain's log, by a PARSED stamp.
 
 THE COMMAND (gx10-1, after a restart; the stamp is the restart's own, UTC):
 
@@ -8,6 +8,15 @@ THE COMMAND (gx10-1, after a restart; the stamp is the restart's own, UTC):
 and over the route from gx10-2:
 
     ssh ryan@192.168.88.1 'python3 /home/ryan/Repos/Hexapod/tools/hexapod-bootcount.py "<stamp>Z"'
+
+BRIEF 503: AND THE TEN MINUTES AFTER BOOT. A first minute alone read `WARNING
+0 ERROR 0` through a defect that began with the first `person.key_migrated`
+row after each boot and wrote a WARNING a second from then on (2026-11-15
+23:34:54Z onward); so each stamp is also read over `[stamp, stamp + 600 s)`,
+its WARNING and ERROR counts and its distinct lines with their counts, and a
+landing's receipt carries the ten-minute ERROR count. Run before the ten
+minutes have passed it says `not closed` with the last stamp it read, and the
+receipt waits (one sleeping command) and reads again.
 
 Each window ends with one verdict: `clean` (no WARNING, no ERROR) or `NOT
 CLEAN`. BRIEF 390: THERE ARE NO KNOWN LINES (`KNOWN_LINES` is empty). Until 390
@@ -48,6 +57,8 @@ LOG = os.path.join(os.path.expanduser("~"), ".local", "state", "hexapod", "log",
 STAMP = re.compile(r"^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}),(\d{3})")
 LEVEL = re.compile(r"(?:^|\s)(WARNING|ERROR)(?::|\s)")
 WINDOW = dt.timedelta(seconds=60)
+#: BRIEF 503: the receipt's second window.
+TEN_MINUTES = dt.timedelta(seconds=600)
 
 #: BRIEF 390: the lines a restart's step line may call "known". EMPTY, and kept
 #: as a name so that putting a line back here is a diff someone has to defend.
@@ -59,6 +70,16 @@ def verdict(warnings: list[str], errors: list[str]) -> str:
     unknown = [line for line in errors + warnings
                if not any(known in line for known in KNOWN_LINES)]
     return "clean" if not unknown else f"NOT CLEAN ({len(unknown)} line(s), none known)"
+
+
+def distinct(lines: list[str]) -> list[tuple[str, int]]:
+    """BRIEF 503: a window's lines with their stamps cut off, by count, most
+    first: a line a second for ten minutes is one entry with its count."""
+    counts: dict[str, int] = {}
+    for line in lines:
+        text = STAMP.sub("", line).strip()
+        counts[text] = counts.get(text, 0) + 1
+    return sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
 
 
 def parse(line: str) -> dt.datetime | None:
@@ -78,13 +99,14 @@ def boot_stamp(arg: str) -> dt.datetime:
     return when
 
 
-def count(lines: Iterable[str], windows: dict[str, dt.datetime]
+def count(lines: Iterable[str], windows: dict[str, dt.datetime],
+          window: dt.timedelta = WINDOW,
           ) -> tuple[dict[str, int], dict[str, dict[str, list[str]]]]:
     """THE ONE FUNCTION: per window, the lines in it and its WARNING/ERROR lines.
 
     Returns `(seen, hits)`: `seen[name]` the count of lines whose (own or
-    inherited) stamp is in `[start, start + 60 s)`, `hits[name]["WARNING"|"ERROR"]`
-    those lines, right-stripped and cut at 150 characters.
+    inherited) stamp is in `[start, start + window)` (60 s unless given),
+    `hits[name]["WARNING"|"ERROR"]` those lines, right-stripped and cut at 150 characters.
     """
     hits = {k: {"WARNING": [], "ERROR": []} for k in windows}
     seen = {k: 0 for k in windows}
@@ -96,7 +118,7 @@ def count(lines: Iterable[str], windows: dict[str, dt.datetime]
         if last is None:
             continue
         for name, start in windows.items():
-            if start <= last < start + WINDOW:
+            if start <= last < start + window:
                 seen[name] += 1
                 m = LEVEL.search(line)
                 if m:
@@ -116,7 +138,14 @@ def main(argv: list[str] | None = None) -> int:
         print(f"usage: {exc}", file=sys.stderr)
         return 2
     with open(args.log, errors="replace") as fh:
-        seen, hits = count(fh, windows)
+        lines = fh.readlines()
+    seen, hits = count(lines, windows)
+    ten_seen, ten_hits = count(lines, windows, window=TEN_MINUTES)
+    last = None
+    for line in reversed(lines):
+        last = parse(line)
+        if last is not None:
+            break
     for name in windows:
         w, e = hits[name]["WARNING"], hits[name]["ERROR"]
         print(f"{name}: window [{windows[name].time()}, +60s)  lines in window {seen[name]}  "
@@ -124,6 +153,15 @@ def main(argv: list[str] | None = None) -> int:
         for line in e + w:
             print("   ", line)
         print(f"{name}: {verdict(w, e)}")
+        tw, te = ten_hits[name]["WARNING"], ten_hits[name]["ERROR"]
+        closed = last is not None and last >= windows[name] + TEN_MINUTES
+        state = "" if closed else (
+            f"  not closed (log read to {last.isoformat() if last else 'no stamp'})")
+        print(f"{name}: ten minutes [{windows[name].time()}, +600s)  lines in window "
+              f"{ten_seen[name]}  WARNING {len(tw)}  ERROR {len(te)}{state}")
+        for text, n in distinct(te + tw)[:8]:
+            print(f"    {n:5d}x {text}")
+        print(f"{name}: ten minutes {verdict(tw, te)}")
     return 0
 
 

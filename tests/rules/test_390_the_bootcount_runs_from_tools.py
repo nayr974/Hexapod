@@ -45,15 +45,18 @@ def test_the_five_lines_are_counted_and_none_of_them_is_known(tmp_path):
     lines = done.stdout.splitlines()
     assert lines[0].startswith("2026-11-07T12:40:21Z: window [12:40:21, +60s)")
     assert "WARNING 3  ERROR 2" in lines[0]
-    assert lines[-1] == "2026-11-07T12:40:21Z: NOT CLEAN (5 line(s), none known)"
-    assert not any("outside the first minute" in line for line in lines)
+    #: BRIEF 503: the ten-minute window's lines follow; the first minute's
+    #: verdict is its own line still.
+    assert "2026-11-07T12:40:21Z: NOT CLEAN (5 line(s), none known)" in lines
+    first = lines[:next(i for i, line in enumerate(lines) if ": ten minutes [" in line)]
+    assert not any("outside the first minute" in line for line in first)
 
 
 def test_a_clean_boot_reads_clean(tmp_path):
     done = _run(tmp_path, BOOT_CLEAN, "2026-11-08T09:00:00Z")
     assert done.returncode == 0, done.stderr
     assert "WARNING 0  ERROR 0" in done.stdout
-    assert done.stdout.splitlines()[-1] == "2026-11-08T09:00:00Z: clean"
+    assert "2026-11-08T09:00:00Z: clean" in done.stdout.splitlines()
     #: ...and a naive stamp is still refused, as 358 built it.
     naive = _run(tmp_path, BOOT_CLEAN, "2026-11-08 09:00:00")
     assert naive.returncode == 2 and "not UTC-qualified" in naive.stderr

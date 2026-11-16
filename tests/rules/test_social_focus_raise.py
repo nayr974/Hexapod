@@ -687,7 +687,11 @@ def test_A_LEVEL_UNDER_A_RETIRED_KEY_MOVES_TO_THE_SURVIVING_ONE(store):
     #: The cursor adopts the present on its first read, so the row is applied on
     #: the tick after it lands -- which is the `_answer_new_openings` shape and is
     #: why this is driven as two ticks and not one.
-    task._seen_migration_id = 0
+    #: BRIEF 503: this line was `task._seen_migration_id = 0`, which made the
+    #: next read ADOPT the present. A drain now starts once (a store with no
+    #: migration row yet starts at 0 and applies its first row), so the cursor
+    #: is put past the row just written, by the store's own newest id.
+    task._seen_migration_id = max(int(r["id"]) for r in store.query("ledger"))
     _publish(scene_task, store)
     task.tick()
     migration_row(store, key="id:Ryan", retired_from="anon:450ed9")

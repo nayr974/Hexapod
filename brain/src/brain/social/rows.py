@@ -421,6 +421,11 @@ PRESSURE_CEILING_KEYS = frozenset({"event", "ts", "size", "oldest_age_s", "dropp
                                    "stale"})
 
 MOMENT_STATE = "social.moment"
+#: BRIEF 503: the `person.key_migrated` drain's cursor, `{"id": <ledger id>,
+#: "ts"}`, written by `MomentTask` when it moves, so a restart resumes where the
+#: last process stopped instead of adopting the present and stranding the rows
+#: that landed while it was down.
+MIGRATION_CURSOR_STATE = "social.migration_cursor"
 MOMENT_KEYS = frozenset({
     "event", "ts", "openness", "openness_since_s", "focus", "policy",
     "withdrawn", "episodes", "cooldowns", "boredom_s", "held", "pressure",
@@ -1735,6 +1740,7 @@ __all__ = [
     "PRESSURE_CEILING",
     "PRESSURE_CEILING_KEYS",
     "MOMENT_STATE",
+    "MIGRATION_CURSOR_STATE",
     "OPENING",
     "OPENING_ACTIVITY_CHANGE",
     "ARRIVAL_REGREET_S",

@@ -67,6 +67,23 @@ answer someone else's write had unseated was read again on the loop. Now:
 A call never made before has no answer to serve and is read live once; it is
 taken ahead from then on.
 
+BRIEF 503: NO ANSWER IS A ROW OBJECT, AND A FAILURE IS SAID ONCE. Live from
+2026-11-15 23:34:54Z the moment's key-migration drain handed this front a list
+of `sqlite3.Row` (`store.read_sql`'s rows), the serving `deepcopy` raised
+"cannot pickle 'sqlite3.Row' object" about once a second until the next
+restart, and no migration applied. Now:
+
+* every answer is made plain at THIS boundary (`_plain`): a row object --
+  anything that is not a `dict` but has `keys()` and is indexed by them, as
+  `sqlite3.Row` is -- becomes a `dict`, inside a list or tuple too, so no
+  caller can hand the copy an object it cannot take;
+* a call that cannot be taken ahead or served (its read raises on the worker
+  thread, or its answer cannot be copied) is logged ONCE, with its cause, and
+  never fails its caller: a read that raised on the worker is read live as
+  before; an answer that cannot be copied is read DIRECTLY on the prefetch's
+  worker thread from then on and handed over uncopied, once, to the one
+  caller it was read for (a second ask in the same tick is read live).
+
 Outside `serving()`, and on any other thread, this is the store: every
 attribute passes through untouched.
 """
@@ -106,6 +123,23 @@ def _bind(args: tuple[Any, ...], kwargs: dict[str, Any]) -> dict[str, Any]:
     return bound
 
 
+def _is_row(value: Any) -> bool:
+    """A row object that is not a dict: `sqlite3.Row`, or anything shaped so."""
+    return (not isinstance(value, (dict, str, bytes)) and callable(getattr(value, "keys", None))
+            and hasattr(value, "__getitem__"))
+
+
+def _plain(answer: Any) -> Any:
+    """BRIEF 503: an answer with every row object made a `dict` (one level of
+    list or tuple deep, which is every shape a read here returns)."""
+    if _is_row(answer):
+        return {k: answer[k] for k in answer.keys()}
+    if isinstance(answer, (list, tuple)) and any(_is_row(r) for r in answer):
+        plain = [{k: r[k] for k in r.keys()} if _is_row(r) else r for r in answer]
+        return plain if isinstance(answer, list) else tuple(plain)
+    return answer
+
+
 def _call_key(method: str, args: tuple[Any, ...], kwargs: dict[str, Any]) -> str:
     return json.dumps([method, list(args), kwargs], sort_keys=True, default=repr)
 
@@ -140,6 +174,14 @@ class ReadAhead:
         self.patched = 0
         #: BRIEF 498: stale answers served, refreshed at the next prefetch.
         self.stale = 0
+        #: BRIEF 503: the calls whose answer could not be copied, read directly
+        #: on the worker thread instead; key -> that answer, for one caller.
+        self._direct: set[str] = set()
+        self._handed: dict[str, Any] = {}
+        #: BRIEF 503: the readers whose failure has been logged (once each).
+        self._said: set[str] = set()
+        #: BRIEF 503: failures seen, logged or not.
+        self.failed = 0
         store.register_view_hook(name, self._written)
         register = getattr(store, "register_append_hook", None)
         #: A store that cannot say which source an append wrote (a double)
@@ -270,15 +312,24 @@ class ReadAhead:
         only the last tick's). On a worker thread. Never raises: a read that
         fails here is read live in the tick, and fails there."""
         ahead: dict[str, tuple[tuple[int, ...], Any]] = {}
+        handed: dict[str, Any] = {}
         for key, (method, args, kwargs) in list(self._calls.items()):
             deps = self._depends(method, args, kwargs)
             if deps is None:
                 continue
             try:
-                ahead[key] = (deps, self._call(method, args, kwargs))
-            except Exception:  # noqa: BLE001 - the tick's own read will say
+                answer = self._call(method, args, kwargs)
+            except Exception as exc:  # noqa: BLE001 - the tick's own read will say
+                #: BRIEF 503: said once; the tick reads it live, as before.
+                self._failed(method, args, "could not be taken ahead", exc)
                 continue
+            if key in self._direct:
+                #: BRIEF 503: a direct read on this worker thread, for one caller.
+                handed[key] = (deps, answer)
+            else:
+                ahead[key] = (deps, answer)
         self._ahead = ahead
+        self._handed = handed
         self.prefetched += len(ahead)
         return len(ahead)
 
@@ -317,8 +368,36 @@ class ReadAhead:
 
     def _call(self, method: str, args: tuple[Any, ...], kwargs: dict[str, Any]) -> Any:
         if method == "read":
-            return args[0](self._store, *args[1:])
-        return getattr(self._store, method)(*args, **kwargs)
+            return _plain(args[0](self._store, *args[1:]))
+        return _plain(getattr(self._store, method)(*args, **kwargs))
+
+    def _failed(self, method: str, args: tuple[Any, ...], what: str,
+                exc: BaseException) -> None:
+        """BRIEF 503: one line per READER (the function a `read` calls, or the
+        method and table), ever, with its cause; then quiet. Per reader and
+        not per call: a call's key carries its arguments, and a cursor moved
+        on is a new key for the same failure."""
+        self.failed += 1
+        name = getattr(args[0], "__qualname__", repr(args[0])) if method == "read" and args \
+            else f"{method} {args[0] if args else ''}"
+        if name in self._said:
+            return
+        self._said.add(name)
+        log.warning("read-ahead: %s %s (%s: %s); it is read directly from now on",
+                    name, what, type(exc).__name__, exc, exc_info=exc)
+
+    def _serve(self, key: str, method: str, args: tuple[Any, ...], answer: Any) -> Any:
+        """A copy of a taken answer, or `_MISSING` when it cannot be copied
+        (BRIEF 503: said once, and read directly on the worker from then on)."""
+        try:
+            #: A copy each time: a live read hands back fresh rows, and a
+            #: caller that edits one must not edit the next caller's.
+            return copy.deepcopy(answer)
+        except Exception as exc:  # noqa: BLE001 - a copy never costs a read
+            self._failed(method, args, "could not be served", exc)
+            self._direct.add(key)
+            self._ahead.pop(key, None)
+            return _MISSING
 
     def _read(self, method: str, *args: Any, **kwargs: Any) -> Any:
         if self._serving != threading.get_ident():
@@ -328,25 +407,41 @@ class ReadAhead:
             if key not in self._recording:
                 #: Copied: the caller owns its `where` and may change it after.
                 self._recording[key] = (method, copy.deepcopy(args), copy.deepcopy(kwargs))
+        handed = self._handed.pop(key, _MISSING)
+        if handed is not _MISSING:
+            #: BRIEF 503: read directly on the worker for this one caller,
+            #: uncopied; stale by someone else's write is served as 498 serves.
+            deps, answer = handed
+            if self._still(method, args, kwargs, deps) or not self._touched(
+                    method, args, kwargs):
+                self.served += 1
+                return answer
         taken = self._ahead.get(key, _MISSING)
         if taken is not _MISSING:
             deps, answer = taken
-            if self._still(method, args, kwargs, deps):
-                self.served += 1
-                #: A copy each time: a live read hands back fresh rows, and a
-                #: caller that edits one must not edit the next caller's.
-                return copy.deepcopy(answer)
-            patched = self._patched(method, args, kwargs, deps, answer)
-            if patched is not _MISSING:
-                self.served += 1
-                self.patched += 1
-                return patched
-            if not self._touched(method, args, kwargs):
-                #: BRIEF 498: stale by someone else's write: served, never
-                #: waited for on the loop; the next prefetch takes it again.
-                self.served += 1
-                self.stale += 1
-                return copy.deepcopy(answer)
+            try:
+                if self._still(method, args, kwargs, deps):
+                    served = self._serve(key, method, args, answer)
+                    if served is not _MISSING:
+                        self.served += 1
+                        return served
+                else:
+                    patched = self._patched(method, args, kwargs, deps, answer)
+                    if patched is not _MISSING:
+                        self.served += 1
+                        self.patched += 1
+                        return patched
+                    if not self._touched(method, args, kwargs):
+                        #: BRIEF 498: stale by someone else's write: served,
+                        #: never waited for on the loop; the next prefetch
+                        #: takes it again.
+                        served = self._serve(key, method, args, answer)
+                        if served is not _MISSING:
+                            self.served += 1
+                            self.stale += 1
+                            return served
+            except Exception as exc:  # noqa: BLE001 - BRIEF 503: read live
+                self._failed(method, args, "could not be served", exc)
             self._ahead.pop(key, None)
         self.live += 1
         return self._call(method, args, kwargs)
@@ -398,7 +493,7 @@ class ReadAhead:
 
     def describe(self) -> dict[str, int]:
         return {"served": self.served, "live": self.live, "prefetched": self.prefetched,
-                "patched": self.patched, "stale": self.stale}
+                "patched": self.patched, "stale": self.stale, "failed": self.failed}
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self._store, name)

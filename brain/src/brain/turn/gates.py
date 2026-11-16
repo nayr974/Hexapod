@@ -3577,6 +3577,14 @@ class GateStack:
         `app._bind_speaker_base`. Never raises."""
         return self._mute_after_speech(run_id)
 
+    def note_run_dropped(self, run_id: str | None) -> Any:
+        """BRIEF 503 (5): 502's gap. A turn that waited in the queue slot past
+        the 30 s age cap is dropped (`RunEngine._drop_queued`, `queue-age-cap`)
+        and never has a run, so no speaker report ever lands under its id and
+        a "mute yourself" it carried was lost. The mute is set at the drop,
+        with no acknowledgement: none was spoken. Never raises."""
+        return self._mute_after_speech(run_id)
+
     def note_speaker_drained(self, run_id: str | None) -> str | None:
         """260 AMENDMENT: the Pi's speaker report landed. Re-stamp the base.
 
