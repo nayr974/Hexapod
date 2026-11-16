@@ -52,6 +52,7 @@ from mind.seen_activity import is_null_mint as _is_refused_mint
 
 from mind import goals as _goals
 from mind import residents as _residents
+from mind import subject as _subject
 
 from ..room_sight import ROOM_FRESH_S, Sight, room_sight
 from ..row_keys import (
@@ -1769,14 +1770,36 @@ _STOP = frozenset(
 #: (decision 125's line), so an intention here is a reminder, never a cue.
 #: BRIEF 454 (3): a question or a goal here may be brought up under the Self
 #: line's hint (`mind.reach_out.SUFFIX`), once and briefly; otherwise it waits.
+#: **BRIEF 502 (2): BACKGROUND, NOT A THING TO SAY.** Decision 189 ("got
+#: fixated on one topic (magic card sleeves) and kept bringing it up"): 500's
+#: step 0 found four replies steered onto the sleeves by this block. It now
+#: says first that a reply answers what he said, and that one of these comes
+#: in only where it bears on his turn.
 ON_MY_MIND_INSTRUCTION = (
-    "I hold these quietly: they come up when the conversation gives them "
-    "room, never on every turn. An intention here reminds me what I meant "
-    "to do; it is not permission to do it now. A question or goal here I may "
-    "raise once, briefly, when my Self line shows \"a good moment to share/ask "
-    "if it fits\"; otherwise it waits. A question with a live opportunity -- "
-    "the thing it is about just came into view -- may be looked at or asked."
+    "This is background, not something to say: my reply answers what he just "
+    "said, and I bring one of these in only where it bears on his turn. An "
+    "intention here reminds me what I meant to do; it is not permission to do "
+    "it now. A question or goal here I may raise once, briefly, when my Self "
+    "line shows \"a good moment to share/ask if it fits\"; otherwise it waits. "
+    "A question with a live opportunity -- the thing it is about just came "
+    "into view -- may be looked at or asked."
 )
+
+#: **BRIEF 502 (1): WHAT IT HAS LATELY SAID KEEPS AN ITEM OUT OF THE SEAL.**
+#: The payload key `prelude.on_my_mind_rows` puts the conversation's lines
+#: under (`mind.subject.lines_of`, the reading 500's gate prices offers with).
+#: An item whose subject they press on (`mind.subject.pressure_on` at or over
+#: `ON_MY_MIND_HELD_AT`: the robot spoke on it and he has not raised it) is
+#: HELD: left out of the sealed section, which reaches every reply, and kept
+#: on the prelude (`Prelude.on_my_mind_held`) for the tail to give a turn of
+#: his that is on it (`render_on_my_mind_on_turn`). A quarter of a fresh
+#: line's `W_SUBJECT`: about 8 h of a line he ignored, 1 h of one he answered.
+SUBJECT_LINES_KEY = "_subject.lines"
+ON_MY_MIND_HELD_AT = _subject.W_SUBJECT / 4.0
+#: The tail's own section, given a turn of his on a held item's subject.
+ON_MY_MIND_ON_TURN_HEADER = "## On my mind, on what he just said"
+ON_MY_MIND_ON_TURN_INSTRUCTION = (
+    "Background as above: I bring this in only where it bears on what he said.")
 
 
 def on_my_mind_resolutions(rows: Any) -> dict[str, int]:
@@ -1845,9 +1868,52 @@ def _wording(key: str, text: str, wording: Mapping[str, str] | None) -> str:
     return text
 
 
+class _Sieve:
+    """BRIEF 502 (1): subject pressure and one place per subject.
+
+    `admit` is asked of each item in the section's own order, after that
+    list's other tests. An item whose subject the conversation's lines press
+    on (`ON_MY_MIND_HELD_AT`) is HELD (one per subject) and not admitted; an
+    item on the subject of one already admitted -- sharing a content word,
+    `mind.subject.on_subject` -- is not admitted either, so three items on one
+    subject take one place and the next subject gets the next. Pure.
+    """
+
+    def __init__(self, payload: Mapping[str, Any] | None, now: float) -> None:
+        lines = payload.get(SUBJECT_LINES_KEY) if isinstance(payload, Mapping) else None
+        self.lines: list[Mapping[str, Any]] = (
+            [ln for ln in lines if isinstance(ln, Mapping)]
+            if isinstance(lines, Sequence) and not isinstance(lines, str) else [])
+        self.now = now
+        self.taken: list[frozenset[str]] = []
+        self.held: list[tuple[str, str]] = []
+        self._held_words: list[frozenset[str]] = []
+
+    def _pressed(self, words: frozenset[str]) -> bool:
+        if not self.lines or not words:
+            return False
+        pressure, _ = _subject.pressure_on(self.lines, words, now=self.now)
+        return pressure >= ON_MY_MIND_HELD_AT
+
+    def admit(self, key: str, text: str) -> bool:
+        words = _subject.words(text)
+        if self._pressed(words):
+            if not any(_subject.on_subject(words, w) for w in self._held_words):
+                self.held.append((key, text))
+                self._held_words.append(words)
+            return False
+        if words and any(_subject.on_subject(words, w) for w in self.taken):
+            return False
+        if words:
+            self.taken.append(words)
+        return True
+
+
 def _preoccupation_picks(row: Any, now: float, limit: int,
-                         wording: Mapping[str, str] | None) -> list[tuple[str, str, str]]:
-    """(id, the row's text, the text carried), bucket then id."""
+                         wording: Mapping[str, str] | None,
+                         sieve: _Sieve | None = None) -> list[tuple[str, str, str]]:
+    """(id, the row's text, the text carried), bucket then id; with a
+    `sieve` (brief 502), only the items it admits, up to `limit`."""
     concerns = row.get("concerns") if isinstance(row, Mapping) else None
     if not isinstance(concerns, Sequence) or isinstance(concerns, str):
         return []
@@ -1867,7 +1933,15 @@ def _preoccupation_picks(row: Any, now: float, limit: int,
             ident = str(concern.get("id") or "")
             live.append((bucket, ident or text, text, _wording(ident, text, wording)))
     live.sort(key=lambda item: (item[0], item[1]))
-    return [(ident, text, used) for _, ident, text, used in live[:max(0, limit)]]
+    if sieve is None:
+        return [(ident, text, used) for _, ident, text, used in live[:max(0, limit)]]
+    out: list[tuple[str, str, str]] = []
+    for _, ident, text, used in live:
+        if len(out) >= max(0, limit):
+            break
+        if sieve.admit(ident, used):
+            out.append((ident, text, used))
+    return out
 
 
 def on_my_mind_preoccupations(row: Any, now: float,
@@ -1928,8 +2002,10 @@ def on_my_mind_curiosities(rows: Any, now: float, *, avoid: Sequence[str] = (),
 
 
 def _curiosity_picks(rows: Any, now: float, avoid: Sequence[str], limit: int,
-                     wording: Mapping[str, str] | None) -> list[tuple[str, str, str]]:
-    """(key, the row's question, the question carried)."""
+                     wording: Mapping[str, str] | None,
+                     sieve: _Sieve | None = None) -> list[tuple[str, str, str]]:
+    """(key, the row's question, the question carried); with a `sieve`
+    (brief 502), only the items it admits."""
     if not isinstance(rows, Mapping):
         return []
     picked: list[tuple[int, str, str, bool, str]] = []
@@ -1966,6 +2042,8 @@ def _curiosity_picks(rows: Any, now: float, avoid: Sequence[str], limit: int,
         if reflective and musings >= ON_MY_MIND_REFLECTIVE:
             continue
         if _near_dup(used, [*avoid, *(u for _, _, u in out)]):
+            continue
+        if sieve is not None and not sieve.admit(key, used):
             continue
         musings += 1 if reflective else 0
         out.append((key, question, used))
@@ -2035,6 +2113,21 @@ def _on_my_mind_text(preoccupations: Sequence[str], curiosities: Sequence[str],
     return "\n".join(lines)
 
 
+def _sieved(payload: Mapping[str, Any], now: float,
+            wording: Mapping[str, str] | None
+            ) -> tuple[list[tuple[str, str, str]], list[tuple[str, str, str]], _Sieve]:
+    """BRIEF 502 (1): the preoccupations and curiosities the section carries
+    -- through one `_Sieve`, preoccupations first -- and the sieve, whose
+    `held` are the items left out under subject pressure."""
+    sieve = _Sieve(payload, now)
+    preocc = _preoccupation_picks(payload.get(PREOCCUPATION_STATE_KEY), now,
+                                  ON_MY_MIND_PREOCCUPATIONS, wording, sieve)
+    curious = _curiosity_picks(payload.get("curiosities"), now,
+                               [used for _, _, used in preocc], ON_MY_MIND_CURIOSITIES,
+                               wording, sieve)
+    return preocc, curious, sieve
+
+
 def on_my_mind_keyed(payload: Mapping[str, Any] | None, now: float, *,
                      wording: Mapping[str, str] | None = None
                      ) -> list[tuple[str, str, str]]:
@@ -2043,12 +2136,38 @@ def on_my_mind_keyed(payload: Mapping[str, Any] | None, now: float, *,
     re-seal hands the next render as `wording`. Never raises."""
     if not isinstance(payload, Mapping):
         return []
-    preocc = _preoccupation_picks(payload.get(PREOCCUPATION_STATE_KEY), now,
-                                  ON_MY_MIND_PREOCCUPATIONS, wording)
-    curious = _curiosity_picks(payload.get("curiosities"), now,
-                               [used for _, _, used in preocc], ON_MY_MIND_CURIOSITIES,
-                               wording)
+    preocc, curious, _ = _sieved(payload, now, wording)
     return [*preocc, *curious]
+
+
+def on_my_mind_held(payload: Mapping[str, Any] | None, now: float, *,
+                    wording: Mapping[str, str] | None = None
+                    ) -> tuple[tuple[str, str], ...]:
+    """BRIEF 502 (1): `(key, text)` of each item left out of the section
+    because the robot has lately spoken on its subject and he has not raised
+    it, one per subject. The tail's to give a turn of his on it. Never raises."""
+    if not isinstance(payload, Mapping):
+        return ()
+    try:
+        return tuple(_sieved(payload, now, wording)[2].held)
+    except Exception:  # noqa: BLE001 - a held list never costs a prelude
+        return ()
+
+
+def render_on_my_mind_on_turn(held: Sequence[tuple[str, str]] | None,
+                              turn: str | None) -> str:
+    """BRIEF 502 (1): the held items a turn of his is ON (one shared content
+    word with the item, `mind.subject.turn_on`), as a small tail section; ""
+    when his turn is on none of them, so a reply on another subject is built
+    without them. Pure."""
+    if not held or not turn:
+        return ""
+    items = [text for _, text in held if text and _subject.turn_on(turn, text)]
+    if not items:
+        return ""
+    return "\n".join([ON_MY_MIND_ON_TURN_HEADER,
+                      *(f"- {_clip_item(t)}" for t in items),
+                      ON_MY_MIND_ON_TURN_INSTRUCTION])
 
 
 def on_my_mind_items(payload: Mapping[str, Any] | None, now: float, *,
@@ -2057,10 +2176,9 @@ def on_my_mind_items(payload: Mapping[str, Any] | None, now: float, *,
     """The four lists the block is made of, before the budget. Never raises."""
     if not isinstance(payload, Mapping):
         return [], [], "", []
-    preoccupations = on_my_mind_preoccupations(payload.get(PREOCCUPATION_STATE_KEY), now,
-                                               wording=wording)
-    curiosities = on_my_mind_curiosities(payload.get("curiosities"), now,
-                                         avoid=preoccupations, wording=wording)
+    preocc, curious, _ = _sieved(payload, now, wording)
+    preoccupations = [used for _, _, used in preocc]
+    curiosities = [used for _, _, used in curious]
     #: **BRIEF 500 (3): THE FOCUS GOAL IS NOT SEALED HERE ANY MORE.** The
     #: sealed section reaches every turn, so its goal line (with the goal's
     #: next question for him) rode into replies on every other subject --

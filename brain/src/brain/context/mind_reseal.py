@@ -82,6 +82,15 @@ POLL_S = 120.0
 #: progress alone does not ask for one: the Self block carries a goal that
 #: moved since the seal (`self_block._goal`, one owner).
 SIGNAL_KEYS = (PREOCCUPATION_STATE_KEY, INTENTIONS_STATE_KEY)
+#: **BRIEF 502 (3): AND A LINE SAID.** The section now holds out an item the
+#: robot has lately spoken on (`blocks.ON_MY_MIND_HELD_AT`), so a `turns` row
+#: can change its MEMBERSHIP. A turn only raises the flag: the poll renders
+#: the section and re-seals only when its text differs, under every guard
+#: above (never within `QUIET_AFTER_TURN_S` of his last turn, at most once per
+#: `ON_MY_MIND_RESEAL_MIN_S`), so an unchanged membership costs no re-seal.
+SIGNAL_TABLES = ("turns",)
+#: The tables the view hook is scoped to (`Brain._arm_mind_reseal`).
+MIND_RESEAL_TABLES = ("state", *SIGNAL_TABLES)
 
 HELD_NO_WRITE = "no_write"
 HELD_NOT_READY = "not_ready"
@@ -96,6 +105,8 @@ HELD_UNALIGNED = "unaligned"
 
 def is_signal(table: str, key: Any) -> bool:
     """Is this write one that can change `## On my mind`?"""
+    if table in SIGNAL_TABLES:
+        return True
     if table != "state" or not isinstance(key, str):
         return False
     return key in SIGNAL_KEYS or key.startswith(CURIOSITY_KEY_PREFIX)

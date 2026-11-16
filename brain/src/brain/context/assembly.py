@@ -88,6 +88,7 @@ from .blocks import (
     last_thought_on,
     pick_noticed,
     render_now,
+    render_on_my_mind_on_turn,
     render_room,
     render_self,
     render_tail,
@@ -808,6 +809,10 @@ class AssembledContext:
 THOUGHT_SLOT = "thought"
 #: BRIEF 457 (5): the subconscious's one line, beside the thought.
 NOTICED_SLOT = "noticed"
+#: BRIEF 502 (1): the On-my-mind items held out of the seal (the robot spoke
+#: on their subject lately and he had not raised it), given to a turn of his
+#: ON that subject only. No slot at all otherwise (110 B.2's rule).
+ON_MY_MIND_TURN_SLOT = "on_my_mind_turn"
 #: BRIEF 465 (1): the inner life's private observation and frame, the LAST
 #: block of its pass's user message (never the system position).
 INNER_FRAME_SLOT = "inner_frame"
@@ -919,6 +924,12 @@ class ContextAssembler:
         self.elastic: ElasticSpan | None = self._elastic_span()
         self.elastic_drop = 0
         self._prelude = prelude.strip()
+        #: BRIEF 502 (1): `(key, text)` of the On-my-mind items the sealed
+        #: section held out under subject pressure (`Prelude.on_my_mind_held`),
+        #: set wherever the prelude is (boot, 04:00, a re-seal). The tail
+        #: gives a turn on one of their subjects that item; the seal is not
+        #: touched, so the per-turn choice costs no re-seal.
+        self.on_my_mind_held: tuple[tuple[str, str], ...] = ()
         #: `_static_counts`: the bootstrap and prelude pieces with their token
         #: counts, keyed by the prelude and the elastic drop they were taken with.
         self._static_piece_cache: (
@@ -1486,6 +1497,12 @@ class ContextAssembler:
             if thought:
                 slots.insert([s.name for s in slots].index("recall"),
                              TailBlock(THOUGHT_SLOT, thought))
+            #: BRIEF 502 (1): a held item, only when his turn is on it.
+            held_on_turn = "" if inner_life else render_on_my_mind_on_turn(
+                self.on_my_mind_held, user_text)
+            if held_on_turn:
+                slots.insert([s.name for s in slots].index("recall"),
+                             TailBlock(ON_MY_MIND_TURN_SLOT, held_on_turn))
             #: BRIEF 457 (5): "Just noticed: ...", beside the thought and
             #: from its own row. No slot at all when there is nothing to show.
             #: BRIEF 463: a fresh thought (strength 3+, made after this

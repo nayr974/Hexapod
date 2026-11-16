@@ -476,7 +476,8 @@ def test_AN_ASKED_ROUTE_CURIOSITY_IS_ONE_AGENDA_ITEM_OF_VALUE_9_AND_A_SECOND_DAY
 
 def test_THE_ON_MY_MIND_INSTRUCTION_SAYS_A_LIVE_OPPORTUNITY_MAY_BE_LOOKED_AT_OR_ASKED():
     text = blocks.ON_MY_MIND_INSTRUCTION
-    assert text.startswith("I hold these quietly")
+    #: BRIEF 502 (2): it opens on "background" now, not "I hold these quietly".
+    assert text.startswith("This is background")
     assert "opportunity" in text and "looked at or asked" in text
 
 

@@ -482,6 +482,12 @@ class BodyTelemetry:
         #: with no base because the hook is broken are the same row, and this
         #: is what tells them apart.
         self.window_base_errors = 0
+        #: BRIEF 502 (4): asked `(run_id)` on a `speaker_report` whose
+        #: `end_reason` is `refused` -- a reply the body held and never spoke,
+        #: which moves no window and so never reaches `window_base`. Set by
+        #: `app._bind_speaker_base` (`GateStack.note_speaker_refused`, so a
+        #: "mute yourself" on that run still mutes); None calls nothing.
+        self.never_spoken: Callable[..., Any] | None = None
         self.source = source
         self.clock = clock
         #: None until the first pose of this process. The first pose is a
@@ -609,6 +615,26 @@ class BodyTelemetry:
                 f"{type(fn).__name__}. It is asked for the reply window's "
                 "base on every speaker_report.")
         self.window_base = fn
+
+    def set_never_spoken(self, fn: Callable[..., Any] | None) -> None:
+        """BRIEF 502 (4): the refused report's hook. Checked as
+        `set_window_base` checks its own."""
+        if fn is not None and not callable(fn):
+            raise TypeError(
+                "never_spoken must be callable or None; got "
+                f"{type(fn).__name__}. It is asked (run_id) on every refused "
+                "speaker_report.")
+        self.never_spoken = fn
+
+    def _never_spoken(self, run_id: Any) -> None:
+        """BRIEF 502 (4): tell the gate a run was never spoken. NEVER RAISES."""
+        if self.never_spoken is None:
+            return
+        try:
+            self.never_spoken(run_id)
+        except Exception:  # noqa: BLE001 - a hook never costs a speaker row
+            log.warning("body telemetry: the never-spoken hook raised for run %s",
+                        run_id, exc_info=True)
 
     def _window_base(self, run_id: Any) -> str | None:
         """Which base this run's reply window is on, or None. NEVER RAISES.
@@ -824,6 +850,7 @@ class BodyTelemetry:
             # `/health.voice.barges.never_spoken`, and it moves NO reply
             # window: nothing was heard, so there is no window to measure.
             SPEECH_COUNTS.note_refused(data.get("run_id"), data.get("refused_why"))
+            self._never_spoken(data.get("run_id"))
         window_base = None if refused else self._window_base(data.get("run_id"))
         self._append({
             EVENT: BODY_SPEAKER_EVENT,

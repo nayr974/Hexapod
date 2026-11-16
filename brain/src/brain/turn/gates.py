@@ -3537,6 +3537,46 @@ class GateStack:
                 self._swallowed(SWALLOWED_SITE_GATE_MUTE, exc)
             return None
 
+    def note_run_folded(self, from_run_id: str | None,
+                        into_run_id: str | None) -> bool:
+        """BRIEF 502 (4): a turn was folded into another run; its mute follows.
+
+        501's gap: the request waits under its turn's run id, and a turn the
+        engine COALESCED into the one already queued (the queued run id
+        survives, the incoming one never runs) or MERGED into a new run (the
+        in-flight one is aborted) never gets a speaker report under that id,
+        so nothing muted. The engine calls this at the fold
+        (`RunEngine._gate_fold`); the cause moves to the run that will speak
+        the joined turn -- whose text and directives now carry the
+        acknowledgement line -- and is set when THAT run's report lands. A run
+        already waiting on its own request keeps it. Never raises.
+        """
+        try:
+            if not from_run_id or not into_run_id or str(from_run_id) == str(into_run_id):
+                return False
+            cause = self._mute_pending.pop(str(from_run_id), None)
+            if cause is None:
+                return False
+            self._mute_pending.setdefault(
+                str(into_run_id), {**cause, "folded_into": str(into_run_id)})
+            log.info("mute: the request on run %s was folded into run %s; set "
+                     "when that run's report lands", from_run_id, into_run_id)
+            return True
+        except Exception as exc:  # noqa: BLE001 - a fold never costs a turn
+            log.warning("mute: the folded request was not carried", exc_info=True)
+            if self._swallowed is not None:
+                self._swallowed(SWALLOWED_SITE_GATE_MUTE, exc)
+            return False
+
+    def note_speaker_refused(self, run_id: str | None) -> Any:
+        """BRIEF 502 (4): the Pi refused this run's audio (`end_reason:
+        refused`, a reply held and never spoken). No reply window moves --
+        nothing was heard (388) -- but a "mute yourself" his turn asked for
+        on this run is still set, with no acknowledgement, since none could be
+        spoken. Wired from `BodyTelemetry.speaker_report` through
+        `app._bind_speaker_base`. Never raises."""
+        return self._mute_after_speech(run_id)
+
     def note_speaker_drained(self, run_id: str | None) -> str | None:
         """260 AMENDMENT: the Pi's speaker report landed. Re-stamp the base.
 

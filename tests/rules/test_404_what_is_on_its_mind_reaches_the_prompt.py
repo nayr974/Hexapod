@@ -199,7 +199,10 @@ def test_live_shaped_rows_fit_the_ceiling():
                         "person": "ryan"}}]},
     }
     text = render_on_my_mind(payload, now=now, budget=None)
-    assert text.count("\n- ") == 6, text   # 2 concerns, 3 questions, 1 intention
+    #: BRIEF 502 (1): items on one subject take one place. The two concerns
+    #: (doze cycles, rest) and the musing on "rest states" share content
+    #: words, so they are one item; then the two questions and the intention.
+    assert text.count("\n- ") == 4, text
     assert approx_tokens(text) <= ON_MY_MIND_BUDGET_TOKENS, approx_tokens(text)
     assert render_on_my_mind(payload, now=now) == text, "the ceiling cuts nothing live-sized"
 
@@ -409,12 +412,16 @@ async def test_a_reseal_waits_for_an_owed_realign(store):
 def test_an_unrelated_write_raises_no_flag(store):
     reseal = MindReseal(object())
     reseal.signal("state", "body_pose")
-    reseal.signal("turns", None)
+    reseal.signal("ledger", None)
     assert not reseal.dirty
     reseal.signal("state", "curiosity.why-is-it")
     reseal.signal("state", "mind.preoccupation")
     reseal.signal("state", "mind.intentions")
-    assert reseal.dirty and reseal.signals == 3
+    #: BRIEF 502 (3): a line said can change the section's membership (an
+    #: item the robot has lately spoken on is held out), so a turn raises the
+    #: flag too; the poll re-seals only when the section's text differs.
+    reseal.signal("turns", None)
+    assert reseal.dirty and reseal.signals == 4
 
 
 # ==========================================================================

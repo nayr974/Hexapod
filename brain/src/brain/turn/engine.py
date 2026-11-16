@@ -1114,6 +1114,10 @@ class RunEngine:
         same `audible` reading taken at 2.
         """
         supersedes = active.run_id                      # (1) BEFORE the cancel
+        #: BRIEF 502 (4): the in-flight run is about to be aborted and the
+        #: joined turn runs under the incoming id, so what the gate holds
+        #: under the in-flight one (501's "mute yourself") moves with it.
+        self._gate_fold(supersedes, turn.run_id)
         audible = self._reply_audible(session.session_id)   # (2)
         prev = active.turn.text or ""
         fragment = turn.text
@@ -1282,6 +1286,10 @@ class RunEngine:
             # gate trace does too: the promoted run is answering the text
             # that arrived last, under the room the gates saw last.
             session.queued_decision = decision
+            #: BRIEF 502 (4): but the RUN id is the queued one, so whatever
+            #: the gate holds under the incoming turn's id (501's "mute
+            #: yourself") moves to the run that will speak the joined text.
+            self._gate_fold(turn.run_id, session.queued_run_id)
             return session.queued_run_id, Admission.COALESCED
 
         # The slot holds a turn the user has long since talked past. It is
@@ -5383,6 +5391,18 @@ class RunEngine:
         self._emit(session, run, frames.run_state(run.run_id, state.wire, reason), terminal=True)
         if promote:
             await self._promote(session)
+
+    def _gate_fold(self, from_run_id: str | None, into_run_id: str | None) -> None:
+        """BRIEF 502 (4): tell the gate one turn's run was folded into another
+        (`GateStack.note_run_folded`). The stub gates have no such method and
+        this is a no-op for them. Never raises."""
+        hook = getattr(self.gate, "note_run_folded", None)
+        if not callable(hook):
+            return
+        try:
+            hook(from_run_id, into_run_id)
+        except Exception:  # noqa: BLE001 - a fold never costs a turn
+            log.exception("gate fold hook raised; the turn is unaffected")
 
     def _gate_terminal(self, run: Run, state: RunState) -> Iterable[dict[str, Any]]:
         hook = getattr(self.gate, "on_terminal", None)

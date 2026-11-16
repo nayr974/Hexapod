@@ -63,6 +63,7 @@ is a brain that is unready at breakfast.
 
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 import datetime as _dt
 import logging
@@ -77,8 +78,10 @@ from .blocks import (
     GOALS_STATE_KEY,
     INTENTIONS_STATE_KEY,
     PREOCCUPATION_STATE_KEY,
+    SUBJECT_LINES_KEY,
     TokenCounter,
     approx_tokens,
+    on_my_mind_held,
     on_my_mind_items,
     on_my_mind_resolutions,
     on_my_mind_sealed_wording,
@@ -152,6 +155,11 @@ class Prelude:
     #: re-seal renders with it (`render_prelude(on_my_mind_wording=...)`), so
     #: an item its faculty re-worded under the same key stays as sealed.
     on_my_mind_wording: Mapping[str, str] = dataclasses.field(default_factory=dict)
+    #: BRIEF 502 (1): `(key, text)` of each item the section left out because
+    #: the robot has lately spoken on its subject and he has not raised it
+    #: (`blocks.on_my_mind_held`). Handed to the assembler, whose tail gives
+    #: them to a turn of his on that subject only.
+    on_my_mind_held: tuple[tuple[str, str], ...] = ()
 
     @property
     def files(self) -> tuple[pathlib.Path, ...]:
@@ -285,8 +293,11 @@ def render_prelude(
                                                     wording=on_my_mind_wording)
     mind_wording = on_my_mind_sealed_wording(on_my_mind, stamp, mind_block,
                                              wording=on_my_mind_wording)
+    held = on_my_mind_held(on_my_mind, stamp, wording=on_my_mind_wording)
     counts = {"preoccupations": len(preocc), "curiosities": len(curious),
               "goal": 1 if goal else 0, "intentions": len(meant),
+              #: BRIEF 502 (1): the items held out under subject pressure.
+              "held": len(held),
               #: BRIEF 449 (4): pursued resolutions counted apart from the night's.
               **on_my_mind_resolutions((on_my_mind or {}).get("curiosities"))}
     text = "\n".join(head)
@@ -338,7 +349,7 @@ def render_prelude(
     return Prelude(text=text, service_day=service_day, session_id=session_id,
                    sources=tuple(sources), tokens=count_tokens(text),
                    on_my_mind=mind_block, on_my_mind_counts=counts,
-                   on_my_mind_wording=mind_wording)
+                   on_my_mind_wording=mind_wording, on_my_mind_held=held)
 
 
 def default_memory_root(store_path: str | pathlib.Path | None) -> pathlib.Path | None:
@@ -396,10 +407,11 @@ def prelude_for_store(store: Any, memory_root: str | pathlib.Path | None = None,
     if memory_root is None:
         memory_root = default_memory_root(getattr(store, "path", None))
     kw.setdefault("now", now.timestamp() if now is not None else None)
+    stamp = time.time() if kw.get("now") is None else float(kw["now"])
     return render_prelude(memory_root, service_day=day, session_id=session_id,
                           count_tokens=count_tokens,
                           known_people=_known_people_rows(store),
-                          on_my_mind=on_my_mind_rows(store), **kw)
+                          on_my_mind=on_my_mind_rows(store, now=stamp), **kw)
 
 
 def _known_people_rows(store: Any) -> Mapping[str, Any] | None:
@@ -427,7 +439,7 @@ def _known_people_rows(store: Any) -> Mapping[str, Any] | None:
     return people if isinstance(people, Mapping) else None
 
 
-def on_my_mind_rows(store: Any) -> Mapping[str, Any] | None:
+def on_my_mind_rows(store: Any, *, now: float | None = None) -> Mapping[str, Any] | None:
     """BRIEF 404: the four ledgers' rows, as `render_on_my_mind` reads them.
 
     Read through the store as `_known_people_rows` reads `mind.people` -- no
@@ -455,6 +467,20 @@ def on_my_mind_rows(store: Any) -> Mapping[str, Any] | None:
                    if isinstance(r, Mapping) and isinstance(r.get("json"), Mapping)}
     if curiosities:
         out["curiosities"] = curiosities
+    #: BRIEF 502 (1): the conversation's lines, 500's reading
+    #: (`mind.subject.read_turns` on the live session), so an item the robot
+    #: has lately spoken on is held out of the section. Only beside items: a
+    #: mind with nothing on it reads no turns. A read that fails holds nothing.
+    if out:
+        try:
+            from mind import interests, subject
+
+            stamp = time.time() if now is None else float(now)
+            out[SUBJECT_LINES_KEY] = subject.lines_of(subject.read_turns(
+                store, now=stamp, session=interests.live_session()))
+        except Exception:  # noqa: BLE001 - the prelude is never worth a failed start
+            _LOG.debug("prelude: the conversation's lines could not be read",
+                       exc_info=True)
     return out or None
 
 
@@ -539,6 +565,9 @@ async def rebuild_prelude_and_rewarm(
                                      count_tokens=count)
         day = prelude.service_day.isoformat()
         assembler.set_prelude(prelude.text)
+        #: BRIEF 502 (1): the items the section held out, for the tail.
+        with contextlib.suppress(Exception):
+            assembler.on_my_mind_held = prelude.on_my_mind_held
         #: BRIEF 404: the object `/health.prelude` reads, so its On-my-mind
         #: counts are the 04:00 build's and not the boot's.
         if hasattr(app_state, "prelude"):

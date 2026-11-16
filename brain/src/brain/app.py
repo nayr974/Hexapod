@@ -3684,12 +3684,22 @@ class Brain:
         if telemetry is None:
             return
         telemetry.set_window_base(self._addressing_speaker_base)
+        #: BRIEF 502 (4): and the refused report, which moves no window.
+        if hasattr(telemetry, "set_never_spoken"):
+            telemetry.set_never_spoken(self._addressing_never_spoken)
 
     def _addressing_speaker_base(self, run_id: str | None) -> str | None:
         """The Pi's speaker report landed: which base this run is on."""
         if self.gates is None:
             return None
         return self.gates.note_speaker_drained(run_id)
+
+    def _addressing_never_spoken(self, run_id: str | None) -> Any:
+        """BRIEF 502 (4): the Pi refused this run's audio; a mute asked on it
+        is still set (`GateStack.note_speaker_refused`)."""
+        if self.gates is None:
+            return None
+        return self.gates.note_speaker_refused(run_id)
 
     def _addressing_arrival(self, who: str | None) -> str | None:
         """Opener 2: perception saw somebody arrive and the robot is greeting.
@@ -5678,13 +5688,14 @@ class Brain:
         """
         if not self.config.prelude or self.aligned is None or self.store is None:
             return
-        from .context.mind_reseal import MindReseal
+        from .context.mind_reseal import MIND_RESEAL_TABLES, MindReseal
 
         self.mind_reseal = MindReseal(self)
         self.mind_reseal.note_built()
         try:
             self.store.register_view_hook(
-                "on-my-mind-reseal", self.mind_reseal.signal, tables=("state",))
+                "on-my-mind-reseal", self.mind_reseal.signal,
+                tables=MIND_RESEAL_TABLES)
         except Exception:  # noqa: BLE001 - a hook that will not register is not a failed start
             log.exception("on my mind: the re-seal hook could not be registered")
 
@@ -5740,6 +5751,9 @@ class Brain:
                     unchanged = prelude.on_my_mind == sealed.on_my_mind
                 else:
                     unchanged = prelude.text.strip() == self.assembler.prelude
+                #: BRIEF 502 (1): the held items reach the tail whether or
+                #: not the section moved -- a change there costs no re-seal.
+                self.assembler.on_my_mind_held = prelude.on_my_mind_held
                 if unchanged:
                     result["reason"] = "unchanged"
                     return result
@@ -6876,6 +6890,8 @@ class Brain:
                 self.store, self.config.memory_dir,
                 count_tokens=self.assembler.count_tokens)
             self.assembler.set_prelude(self.prelude.text)
+            #: BRIEF 502 (1): the items the section held out, for the tail.
+            self.assembler.on_my_mind_held = self.prelude.on_my_mind_held
         except Exception as exc:  # noqa: BLE001 - never worth a failed start
             log.warning("context: the daily prelude could not be rendered (%s)", exc)
             return
