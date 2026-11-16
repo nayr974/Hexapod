@@ -141,15 +141,17 @@ becomes something the robot says to him.
 A striking scene event reaches the mind, not only the log: the strongest events of the
 last three minutes are in the room the mind reads, and one with novelty and salience
 both high, or one that matches something said in the last hour, is a candidate to
-react to, spoken at once rather than waiting for an opening, no more than one a
-minute and a few a day (Ryan, 2026-11-06, decisions 148 to 150: "there should be a
+react to, spoken at once rather than waiting for an opening; a reaction just spoken
+raises the bar for the next, the raise halving every minute, and no count of the day
+refuses one (Ryan, 2026-11-06, decisions 148 to 150: "there should be a
 treshhold where something causes the robot to immediately speak"; "If I pick up the
 coffee a few minutes later that would be a good time for it to speak up on its own,"
 so the reach back is an hour, not the open flag; 380, 382, 384). What is usual is
 learned, not assumed: an activity seen twice within ten minutes is confirmed, named
 novel the first time and returning after that, and only the novel one is worth a
-word (381). An arming is spent when it is counted, so the cap counts passes made,
-not events seen (384).
+word (381). What paces the scene is pressure, not a cap: an arming raises the bar
+for the next for under a minute, each scene pass that ran adds a smaller raise that
+halves over three hours, and an event novel enough clears both (384).
 **2.3 The social scene.** The brain keeps one live model of the room as a
 state rather than a reading taken per turn: who is here and for how long,
 whether anyone is attending to the robot, whether a conversation is over, and
@@ -256,7 +258,7 @@ back; and when no glance comes the counters say why, the band or nothing wired;
 226, live 2026-10-19 19:44Z, measured at 2.6 glances away per minute of
 following against a band of 1.5 to 4.0), *absorbed* (in its own
 activity, a look still answered one rung lower), *withdrawn* (toward a person
-who asked for quiet, until the cooldown), *resting*. It is written on change
+who asked for quiet, while the dismissal's pressure outweighs the want), *resting*. It is written on change
 and persisted, so the robot's body says what its gate is doing.
 A window of the robot's own opens only on speech or on him: words delivered to an
 occupied room, a greeted arrival, or his addressing it; a glance, a refused act, an
@@ -310,7 +312,9 @@ seconds away, and the robot never glances at the person it is looking away from
 is a candidate phrase the engine is asked about, and a hedge counts as yes**:
 the eight phrases are a CANDIDATE, the decision engine is asked whether the
 sentence is telling the robot to be quiet, and every answer but an outright
-`not_dismissal` withdraws that person's bids for thirty minutes (RYAN-DECISIONS
+`not_dismissal` withdraws that person's bids under a pressure that halves every
+thirty minutes, so a plain want waits that long and a stronger one less, and that
+halves every minute once he next speaks to it (RYAN-DECISIONS
 98, his words: *"I'm worried these words / phrases will get caught out of
 turn"* and *"let's make it not 15 minutes, let's make it 30 minutes"*; 106,
 2026-10-24: *"I think A is fine. I don't want to have to name the robot for
@@ -339,19 +343,19 @@ only, because answering overheard speech waits for the complete stack:
 | opening | written when | answered with |
 |---|---|---|
 | `attentive_episode` | a look held 5 s after 10 s of not attending | a glance unless already following; the antennas if it holds |
-| `ambient_gate` | a gateway gate row ending `:ambient` (the floor's drop: said to the room), the first after five quiet minutes, the next two not | a glance unless already following; WORDLESS at the gate |
+| `ambient_gate` | a gateway gate row ending `:ambient` (the floor's drop: said to the room), when it clears the last such opening's pressure, which halves every five minutes: five quiet minutes for a voice alone, about two when a known person spoke | a glance unless already following; WORDLESS at the gate |
 | `activity_change` | the gist's confirmed activity changes | a glance unless already following; `curious` 0.2 when the room is one named person |
 | `arrival` | a `person.enter`, once per key per 300 s (perception's re-greet) | a glance toward the arrival unless already following |
 | `pause_after_speech` | his turn ended 5 s ago with the robot silent, no onset and no run in flight, once per turn | nothing; WORDLESS at the gate |
 | `quiet_settled` | a present person's focus band crosses into `silent` with no turn in flight, once until it leaves `silent` (an edge, not a clock) | nothing; a FULL occasion, so a goal, a topic or the mull can be spent, and an agenda item may be set to it |
 
 A scene event that arms the inner life below the immediate band gets one glance
-toward its source (`why: scene_arm`), outside the day's scene cap and inside the
-per-person refractory; at or above the band the reaction is spoken (382). A glance
+toward its source (`why: scene_arm`), priced by the pressure of the last act on that
+person and by no count of the day; at or above the band the reaction is spoken (382). A glance
 can be at a thing as well as a person: a scene object's label resolves through the
 `[LOOK:]` tag's own route and its 2.5 s hold, and the head returns after it. A track
 starting while he is present gets one `curious` 0.2 on the antennas (`why:
-music_start`), once per track, outside the speech caps.
+music_start`), once per track, outside the pressures on speech.
 
 **3.4 Motives and the agenda (L2).** A spoken act of the robot's own waits ten
 seconds after its speech ends for his reply, a glance four (Ryan, 2026-10-30,
@@ -381,10 +385,15 @@ thing again is not work, and an idle mind works the topics still under that bar 
 other systems, where the robot can refine and reflect on a topic"; 369). The deliberation is asked directly:
 for a known person who is present or arriving, with no conversation open and nothing
 due for them, the mind asks itself what, if anything, it wants to say to them, and
-writes nothing or one item; it only writes (364). An item raised and not taken up is
-not raised again that day, and its topic, however it is next worded and whichever
-faculty words it, stays down for a day, then two, four, eight, up to fourteen; a
-topic he took up rests fourteen days unless new work re-opens it (368). An item written before topics
+writes nothing or one item; it only writes (364). A raise leaves a pressure on the
+item and on its topic that halves every twelve hours; not taken up, the topic,
+however it is next worded and whichever faculty words it, carries a weight that
+doubles at each such raise (2, 4, 8, 16, 32), and a topic he took up carries the
+heaviest, so it rests longest unless new work re-opens it; a want strong enough
+clears any of these at any time, and no day boundary resets one (368). A finding
+from a goal's own step (6.1) is an item kept until it is told: it suits any opening,
+no shelf life expires it, the list's limit cuts it last, its want halves every seven
+days, and once told it is not offered again. An item written before topics
 existed is never raised: it is kept, marked superseded, and its text joins its topic (373).
 A bid with nothing to say that he does not take up makes the next such bid wait, seven
 minutes, then fifteen, thirty, an hour; his answer, his word to it, or an arrival clears
@@ -407,14 +416,26 @@ act     if benefit > intrude, at the strongest live opening, one draw per episod
 A damper that dominates zeroes the drive and no gain recovers it. (Of the
 dampers listed, quiet hours and recency are weights of the mind ROUTER's copy
 of this formula; the social gate applies rest, told to hush and a live
-conversation, meets night through the gain clamp and sleep, and holds a repeat
-by discharge and one draw per episode; 2026-10-16, gx10-2's census.) The ladder
+conversation, meets night through the gain clamp and sleep, prices a repeat by
+the pressure each act of the episode leaves, and draws welcome once per episode;
+2026-10-16, gx10-2's census.) The ladder
 is ordered by motion on this body: a glance, a perk of the antennas, a short
 non-lexical sound, a small display of emotion, one short remark, a question.
 Escalation climbs one rung per attentive episode on a positive response and
 drops the candidate on a negative one; the lowest rungs are never blamed for
 a rebuff. Night is energy, not a gate: it lowers the gain and brings sleep
-sooner (26.2). There is no daily cap on acting (26.5). Asleep, the robot
+sooner (26.2). There is no daily cap on acting (26.5), and no count or timer
+refuses an act: having just done a thing raises the floor for doing it again, the
+raise halves with time, faster once he takes the line up, and a strong enough want
+clears it. Each unprompted line adds 6.0 to the floor of the spoken rungs, halving
+every thirty minutes and every five from his take-up; each act of an episode leaves
+the same on that episode's later spoken rungs; a wordless act costs its own rung 5.0
+more, fading over a minute. Every line of the robot's on a subject adds 12.0 to
+anything else on that subject, halving every four hours while he ignores it and
+every thirty minutes from his take-up, and nothing at all when he raised the
+subject himself; one matcher (`mind.subject`) decides what is the same subject. At
+an opening every candidate is priced together and the one with the most want left
+after its pressures is performed first. Asleep, the robot
 initiates nothing and makes no bid for attention; only a new person, its
 name, speech or noise end sleep (67). A small exploration probability keeps
 trying a person the robot has stopped bidding to, so it can learn the answer
@@ -536,8 +557,9 @@ closing them (258; Ryan, 2026-10-23: "when fast response time is less critical,
 it can take the time to flesh out and refine its curiosities or thoughts with
 detail"). A pass still yields to his voice.
 
-**4.3 The reflective faculties.** On their own refractories, on the same
-harness: **loom** (realisations about patterns in the lived record), **reverie**
+**4.3 The reflective faculties.** Each paced by its own pressure (a pass that ran
+raises the bar for that faculty's next, the raise halving over the faculty's own
+interval), on the same harness: **loom** (realisations about patterns in the lived record), **reverie**
 (imagined futures and wishes), **replay** (a better way an exchange could have
 gone, leaving a primed prior and a small residue in mood), **preoccupation** (a
 standing concern that stays on its mind and arms a question until a voiced ask
@@ -575,13 +597,17 @@ the layer reads the zone, a stop that is not its own is his, and his hand
 outranks the rule's pressure (Ryan, 2026-10-31; 343).
 
 **4.5 The eyes of the inner life.** A scene interpretation may carry the
-current frame, gated by events and a cap, and habituates: a sustained oddity is
+current frame, gated by events and a pressure, and habituates: a sustained oddity is
 noted once and then held at low salience instead of re-alarming every pass. The
-frame reaches the model as Tier B's description of one downscaled frame, taken
-inside the pass on a scene change, an arrival or a long gap, under a daily cap (as
-built by 342, only the gap fires: nothing arms `scene_change` since decision 75 and
-the inner life has no arrival trigger yet; an arrival look is queued);
-never as video features on the main engine (Ryan, 2026-10-31, decision 131:
+frame reaches the pass as a description of one downscaled frame, taken on a scene
+change, an arrival or a long gap (nothing arms `scene_change` since decision 75):
+each look raises the bar for the next, the raise halving every thirty minutes and
+twice as fast after a look that saw something new, and a scene event or an arrival
+wants three times what the gap does. Outside a conversation the large model (Tier A)
+does the looking and the minute gist, a plain account that says "cannot tell" where
+it cannot, and the pass thinks over that text; a live turn cancels the look at once
+and it is not re-sent. In a conversation, or when that look failed, Tier B looks. It is
+never video features on the main engine (Ryan, 2026-10-31, decision 131:
 "approve the camera frame"; 342).
 
 ---
@@ -643,9 +669,14 @@ the nightly pass, surfaces through the self block and the agenda, and is
 written by tools the model calls as itself.
 
 **6.1 Goals.** A few self-set goals with horizons and kinds (project,
-practice, relational). Every next step is a concrete revisit cue, never a
-holding posture, and a project goal closes only on a real artefact: prose
-cannot complete a project. The focus goal rides the self block; raising a goal
+practice, relational), minted by the nightly pass or by the idle mind by day, each
+citing what it grew from (his turns first) and carrying its first step; room
+refuses no newcomer, the weakest goal is paused. A step is one thing the robot does
+itself (a web lookup, a recall of what he said, a watch of the desk) before it is a
+question for him, never a holding posture, and a project goal closes only on a real
+artefact: prose cannot complete a project. What a step finds is stored with its
+sources, feeds an interest and becomes an agenda item (3.4). The focus goal rides
+the self block of a turn on its subject and of an inner-life pass; raising a goal
 with Ryan is an agenda item that needs a good moment and a bright mood.
 
 **6.2 Curiosity.** The intake queue of real open questions in three budgets
@@ -666,7 +697,9 @@ memory will not hold a plan across a gap. Triggers must be perceivable
 (an arrival, a departure, an object appearing, music starting); actions must be
 doable (look, say, play, search). A due intention is an agenda item with a
 must-by that clears any availability short of a hard door; one carrier per
-opening; the refractory stamped before the act so nothing fires twice. A plan
+opening; the firing stamped before the act so nothing fires twice, the stamp a
+pressure on the next firing that halves over the intention's own interval, twelve
+hours at most, and that an armed intention clears sooner. A plan
 Ryan stated on the record may be asked back in his own words; an unknown actor
 triggers nothing aimed at a person.
 
