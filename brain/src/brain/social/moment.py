@@ -1005,6 +1005,8 @@ def initiate_row(*, ts: str, occasion: str, opening: str | None, who: str | None
                  welcome: Sequence[float] | None = None,
                  mull: Mapping[str, Any] | None = None,
                  held_by: Mapping[str, int] | None = None,
+                 chosen: Mapping[str, Any] | None = None,
+                 passed_over: Mapping[str, Any] | None = None,
                  ) -> dict[str, Any]:
     """`social.initiate`: one row per occasion, so a non-act leaves a trace (task 139.6).
 
@@ -1063,7 +1065,50 @@ def initiate_row(*, ts: str, occasion: str, opening: str | None, who: str | None
         #: BRIEF 500: the refusals a pressure term HELD (the gate's `held_by`:
         #: `said`, an origin's bar, `subject`), counted by the term's name.
         "held_by": {str(k): int(v) for k, v in sorted((held_by or {}).items())},
+        #: BRIEF 505 (4): what the occasion performed first and the best it
+        #: passed over, each `choice_of`'s numbers; None when there was none.
+        "chosen": None if chosen is None else dict(chosen),
+        "passed_over": None if passed_over is None else dict(passed_over),
     }
+
+
+#: BRIEF 505 (4): the decision fields `choice_of` carries beside its offer's.
+CHOICE_FIELDS = ("rung", "value", "want", "floor", "dampers", "damper_why",
+                 "welcome", "why", "held_by", "pressures")
+
+
+def choice_of(candidate: Any, decision: Mapping[str, Any]) -> dict[str, Any]:
+    """BRIEF 505 (4): one candidate as the gate weighed it, for the occasion
+    row: what it was (source, origin, why, subject, store key), its want
+    (`act_p`), the floor and every term of it by name, and the verdict. Pure."""
+    meta = getattr(candidate, "meta", None) or {}
+    out: dict[str, Any] = {
+        "source": str(getattr(candidate, "source", "") or ""),
+        "origin": str(meta.get("origin") or ""),
+        "candidate_why": str(getattr(candidate, "why", "") or "")[:80],
+        "subject": str(meta.get("subject") or "")[:80],
+        "store_key": str(meta.get("store_key") or "")[:120],
+    }
+    for name in CHOICE_FIELDS:
+        value = decision.get(name)
+        out[name] = dict(value) if isinstance(value, Mapping) else value
+    out["margin"] = round(float(decision.get("want") or 0.0)
+                          - float(decision.get("floor") or 0.0), 4)
+    return out
+
+
+def best_first(priced: Sequence[tuple[Any, Mapping[str, Any] | None]]) -> list[Any]:
+    """BRIEF 505 (1): the occasion's candidates, the most want after its
+    pressures first (`want - floor`, the gate's own `price`); ties and an
+    unpriced candidate keep the order they were offered in. Pure."""
+    def margin(pair: tuple[int, tuple[Any, Mapping[str, Any] | None]]) -> tuple[float, int]:
+        index, (_candidate, decision) = pair
+        if not decision:
+            return (math.inf, index)
+        return (-(float(decision.get("want") or 0.0) - float(decision.get("floor") or 0.0)),
+                index)
+
+    return [c for _i, (c, _d) in sorted(enumerate(priced), key=margin)]
 
 
 #: BRIEF 481 (4): the decision fields `mull_verdict` carries, the numbers each
@@ -1071,6 +1116,21 @@ def initiate_row(*, ts: str, occasion: str, opening: str | None, who: str | None
 #: `cost` is `act_p` <= `floor`; `posterior` is `benefit` <= `intrude`.
 MULL_VERDICT_FIELDS = ("why", "value", "pressure", "dampers", "damper_why", "act_p",
                        "floor", "welcome", "benefit", "intrude")
+
+
+def _chosen_and_passed(weighed: Sequence[tuple[Any, Mapping[str, Any]]]
+                       ) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+    """BRIEF 505 (4): `(the first act, the best refusal)` of an occasion, as
+    `choice_of` reads them; None for either the occasion did not have."""
+    acted = [(c, d) for c, d in weighed if d.get("act")]
+    refused = [(c, d) for c, d in weighed if not d.get("act")]
+    chosen = choice_of(*acted[0]) if acted else None
+    passed = None
+    if refused:
+        best = max(refused, key=lambda pair: float(pair[1].get("want") or 0.0)
+                   - float(pair[1].get("floor") or 0.0))
+        passed = choice_of(*best)
+    return chosen, passed
 
 
 def mull_verdict(decision: Mapping[str, Any] | None,
@@ -3297,20 +3357,34 @@ class MomentTask:
             #: BRIEF 481 (4): the gate's decision on the mull at this occasion.
             mull_seen: dict[str, Any] | None = None
             mull_wants: list[str] = []
+            if answered_who is not None:
+                kept = [c for c in offered
+                        if getattr(c, "target", None) != answered_who]
+                skipped = len(offered) - len(kept)
+                offered = kept
+            #: **BRIEF 505 (1): THE BEST THING IT HAS GOES FIRST.** Every
+            #: candidate is priced together (`Gate.price`, nothing committed)
+            #: and decided in order of its want after its pressures, so a
+            #: lesser remark the drain listed first does not act and then
+            #: price the finding out with its said-pressure.
+            offered = best_first([(c, self._price(c, episode=episode, present=present,
+                                                  opening=opening, speaking=speaking))
+                                  for c in offered])
+            #: BRIEF 505 (4): each decided candidate beside its decision.
+            weighed: list[tuple[Any, dict[str, Any]]] = []
             for candidate in offered:
-                if answered_who is not None and getattr(candidate, "target",
-                                                        None) == answered_who:
-                    skipped += 1
-                    continue
                 before = len(seen)
                 decision = self._decide(candidate, episode=episode, present=present,
                                         opening=opening, speaking=speaking, seen=seen)
+                if len(seen) > before:
+                    weighed.append((candidate, seen[-1]))
                 if getattr(candidate, "source", "") == "mull" and len(seen) > before:
                     mull_seen = seen[-1]
                     mull_wants = list((getattr(candidate, "meta", None) or {})
                                       .get("wants") or ())
                 if decision is not None:
                     decisions.append(decision)
+            chosen, passed_over = _chosen_and_passed(weighed)
             #: **BRIEF 453: COUNTED OFF THE GATE'S OWN DECISIONS.** `_decide`
             #: returns None for every refusal (held or dropped), so counting
             #: what it returned gave `refused == {}` on all 4,870 live rows and
@@ -3356,8 +3430,28 @@ class MomentTask:
                 #: reported exactly once and on the first row that follows them.
                 kind=rows.INITIATE_KIND_OCCASION, why=None,
                 declined_since_last=self._take_declined_run(),
-                welcome=welcomes, mull=mull))
+                welcome=welcomes, mull=mull,
+                chosen=chosen, passed_over=passed_over))
         return decisions
+
+    def _price(self, candidate: Any, *, episode: str, present: list[str],
+               opening: dict[str, Any] | None,
+               speaking: bool) -> dict[str, Any] | None:
+        """BRIEF 505 (1): `Gate.price` with `_decide`'s arguments; None when it
+        raised (that candidate keeps its place). Commits nothing."""
+        try:
+            opening_who = (opening or {}).get("who")
+            muted, unmuted_at = self._mute_reading()
+            return self._gate.price(candidate, episode=episode, present=present,
+                                    muted=muted, unmuted_at=unmuted_at,
+                                    speaking=speaking,
+                                    availability_penalty=self._penalty_for(candidate),
+                                    opening_who=(opening_who
+                                                 if isinstance(opening_who, str)
+                                                 else None))
+        except Exception:  # noqa: BLE001 - an unpriced candidate keeps its place
+            log.warning("moment: the gate could not price a candidate", exc_info=True)
+            return None
 
     def _agenda_rows(self) -> list[Mapping[str, Any]]:
         """Every agenda row now, for `resolve_refs`'s lookup.
@@ -5479,6 +5573,26 @@ ORIGIN_BARS: dict[str, tuple[str, str, str]] = {
 #: (`mind.subject.SUBJECT_BAR`, held equal by test).
 SUBJECT_HELD_BY = "subject"
 
+#: **BRIEF 505 (2): WHAT IT HAS ALREADY DONE AT THIS OPENING IS PRESSURE, NOT A
+#: RULE** (decisions 83 and 187). `acted_this_episode` refused every second act
+#: of a (subject, rung) in an episode outright, so at his arrival the first
+#: remark the drain happened to list went and the finding behind it was refused
+#: whatever it was worth (84 of 61 occasions' refusals on 2026-11-16 15:40Z
+#: on). Now each act this episode leaves 477's said-pressure on what follows:
+#: `EPISODE_W` halving every `EPISODE_HL_S` (`mind.common.pressure`, held equal
+#: to `reach_out.W_SAID` and `SAID_HL_S` by test). A SPOKEN act weighs on every
+#: later spoken rung of the episode (the line is said, whoever it was about:
+#: 477's own reach, before the line's row exists for 477 to read); a wordless
+#: act on its own (subject, rung), as the rule did. A strong want clears it; a
+#: weak one is refused `cost` with the term named in `held_by` (`said` on a
+#: spoken rung, `EPISODE_HELD_BY` on a wordless one).
+EPISODE_W = 6.0
+EPISODE_HL_S = 1800.0
+EPISODE_HELD_BY = "acted_this_episode"
+#: The acts the gate remembers (one per act; an opening's episode is decided
+#: inside one tick, so the bound only keeps the process's memory flat).
+EPISODE_ACTS_KEPT = 512
+
 RUNG_COST = {rows.RUNG_GLANCE: 0.0, rows.RUNG_EMOTION: 1.0,
              rows.RUNG_COMPOSED: 3.0, rows.RUNG_VALENCE: 5.0, 4: 8.0, 5: 14.0,
              #: **THE MULL, 11.0** (202; the planning session's figure, from
@@ -5619,7 +5733,9 @@ class Gate:
         #: `acted_this_episode` refusal reads; design 3.6's "ONE draw per (person, rung) per
         #: episode" is the welcome draw, and that now has its own cache below. One name, one
         #: meaning: the old one described the design's draw and implemented the act.
-        self._acted: dict[tuple[str, int, str], bool] = {}
+        #: BRIEF 505 (2): and WHEN, so the act is a pressure on what follows
+        #: (`EPISODE_W` halving every `EPISODE_HL_S`), never a refusal.
+        self._acted: dict[tuple[str, int, str], list[float]] = {}
         #: **THE WELCOME DRAW, cached per `(who, rung, episode)`** (141 commit 1, design
         #: 3.6: "ONE draw per (person, rung) per episode"). A draw per candidate would let
         #: a person's welcome be re-rolled until it said yes, which is the opposite of
@@ -5666,7 +5782,26 @@ class Gate:
         drive, gain, the damper that got the blame, the rung, the refusal -- the
         way `route.resolve` returns its own. A decision nobody can inspect is a
         number nobody can argue with.
+
+        BRIEF 505: `price` and then the commit (epsilon, the act's record, the
+        refusal's count, the banked pressure) -- `price` alone is what the
+        occasion weighs its candidates by before any of them is decided.
         """
+        decision = self.price(candidate, episode=episode, present=present,
+                              muted=muted, unmuted_at=unmuted_at, speaking=speaking,
+                              availability_penalty=availability_penalty,
+                              opening_who=opening_who)
+        return self._commit(candidate, decision)
+
+    def price(self, candidate: Any, *, episode: str, present: list[str],
+              muted: bool = False, unmuted_at: float | None = None,
+              speaking: bool = False,
+              availability_penalty: float = 1.0,
+              opening_who: str | None = None) -> dict[str, Any]:
+        """BRIEF 505 (1): the decision `decide` would make, COMMITTING NOTHING:
+        no act recorded, no refusal counted, no pressure banked, no epsilon
+        spent. The welcome draw is cached as `decide` caches it (one draw per
+        episode either way)."""
         who = getattr(candidate, "target", None)
         rung = int(getattr(candidate, "lowest_rung", 0))
         value = float(getattr(candidate, "value", 0.0))
@@ -5744,8 +5879,16 @@ class Gate:
         #: still clears it and a weak one is refused as `cost` -- and banks its
         #: own pressure below, so it waits rather than being refused for good.
         said = self._said_pressure(now)
-        said_added = said if rung in (rows.RUNG_WORDS, rows.RUNG_OPEN) else 0.0
-        floor += said_added
+        spoken = rung in (rows.RUNG_WORDS, rows.RUNG_OPEN)
+        #: BRIEF 505 (2): AND WHAT IT HAS ALREADY DONE AT THIS OPENING, as the
+        #: same pressure (`EPISODE_W`); was the `acted_this_episode` refusal.
+        subject = (who if isinstance(who, str) and who
+                   else f"origin:{getattr(candidate, 'source', '') or '-'}")
+        episode_said = self._episode_pressure(subject=subject, rung=rung,
+                                              episode=episode, now=now)
+        said_added = (said + episode_said) if spoken else 0.0
+        episode_added = 0.0 if spoken else episode_said
+        floor += said_added + episode_added
         #: BRIEF 481: what the refractory was, as a price (`RECENT_ACT_COST`).
         recent_added = self._recent_act_term(who, rung)
         floor += recent_added
@@ -5784,13 +5927,12 @@ class Gate:
         #: `isinstance(who, str)`, and every untargeted act carries `who IS NULL` -- all 799
         #: remarks and 595 rung-2 acts in the store's life -- so neither rule had ever
         #: applied to any of them. A want about the ROOM still has a subject: the faculty
-        #: that raised it.
-        subject = (who if isinstance(who, str) and who
-                   else f"origin:{getattr(candidate, 'source', '') or '-'}")
+        #: that raised it. BRIEF 505: the subject is read above, for the
+        #: episode's pressure; the refusal it keyed is gone.
         welcome = self._welcome_for(who, rung, episode)
         benefit = act_p * welcome
         intrude = floor * (1.0 - welcome)
-        refusal = self._refuse(who=who, subject=subject, rung=rung, episode=episode,
+        refusal = self._refuse(who=who, rung=rung,
                                now=now, depth=depth, speaking=speaking, act_p=act_p,
                                floor=floor, benefit=benefit, intrude=intrude,
                                booting=booting)
@@ -5809,6 +5951,11 @@ class Gate:
         if (not held_by and refusal in ("cost", "posterior") and subject_p > 0.0
                 and act_p > bare and benefit > bare * (1.0 - welcome)):
             held_by = SUBJECT_HELD_BY
+        #: BRIEF 505 (2): and a wordless rung's own acts this episode.
+        bare = floor - episode_added
+        if (not held_by and refusal in ("cost", "posterior") and episode_added > 0.0
+                and act_p > bare and benefit > bare * (1.0 - welcome)):
+            held_by = EPISODE_HELD_BY
         decision = {
             "who": who, "rung": rung, "value": round(value, 4),
             "dampers": round(damper_total, 4), "damper_why": damper_why,
@@ -5849,17 +5996,51 @@ class Gate:
             #: BRIEF 500: the subject's pressure (in `floor`) and the words the
             #: offer shares with what was said.
             "subject_pressure": round(subject_p, 4), "subject_words": subject_words,
+            #: BRIEF 505 (2): what its acts this episode added (in `said_added`
+            #: on a spoken rung, else on its own), and the subject they key.
+            "episode_said": round(episode_said, 4), "episode_subject": subject,
+            #: BRIEF 505 (4): THE WANT AND EVERY TERM OF THE FLOOR, BY NAME, so
+            #: the occasion's row says why without a guess. `want` is `act_p`
+            #: (value + pressure - dampers, times the gain); the floor is the
+            #: sum of `pressures`.
+            "want": round(act_p, 4),
+            "pressures": {
+                "rung_cost": round(self._cost(rung) * max(0.0, float(availability_penalty)), 4),
+                "empty_bid": round(empty_term, 4),
+                "said": round(said if spoken else 0.0, 4),
+                "episode_said": round(episode_said, 4),
+                "recent_act": round(recent_added, 4),
+                (bar_by or "origin_bar"): round(bar, 4),
+                SUBJECT_HELD_BY: round(subject_p, 4),
+            },
         }
+        return decision
+
+    def _commit(self, candidate: Any, decision: dict[str, Any]) -> dict[str, Any]:
+        """BRIEF 505: `decide`'s writes, on the decision `price` made."""
+        from mind.candidates import pressure_key
+
+        who = decision.get("who")
+        rung = int(decision.get("rung") or 0)
+        episode = str(decision.get("episode") or "")
+        subject = str(decision.get("episode_subject") or "")
+        refusal = None if decision.get("act") else decision.get("why")
+        key = pressure_key(candidate)
+        now = self._clock()
         #: EPSILON OVERRIDES THE ECONOMIC REFUSALS AND ONLY THOSE. `posterior` and
         #: `cost` are both "the robot judged it not worth doing", which is exactly
         #: the judgement exploration exists to re-test; `resting`, `speaking`,
-        #: `refractory`, `acted_this_episode` and `rung_not_built` are RULES, and
-        #: an exploration that overrode one would be exploring the robot's own
-        #: constraints rather than the person's welcome.
+        #: `booting` and `rung_not_built` are RULES, and an exploration that
+        #: overrode one would be exploring the robot's own constraints rather
+        #: than the person's welcome. (BRIEF 505: `acted_this_episode` is a
+        #: price now, so a `cost` it caused is re-tested like any other.)
         if refusal in ("posterior", "cost") and self._epsilon(who):
             decision.update(act=True, why="epsilon", epsilon=True)
         if decision["act"]:
-            self._acted[(subject, rung, episode)] = True
+            #: BRIEF 505 (2): the act's instant, which prices what follows.
+            self._acted.setdefault((subject, rung, episode), []).append(float(now))
+            if len(self._acted) > EPISODE_ACTS_KEPT:
+                self._acted.pop(next(iter(self._acted)))
             self.draws += 1
         else:
             self.refused[decision["why"]] = self.refused.get(decision["why"], 0) + 1
@@ -6279,7 +6460,32 @@ class Gate:
         at = self._clock() if now is None else float(now)
         return empty_bid.boot_hold_left(self._booted_at, at)
 
-    def _refuse(self, *, who: Any, subject: str, rung: int, episode: str, now: float,
+    def _episode_pressure(self, *, subject: str, rung: int, episode: str,
+                          now: float) -> float:
+        """BRIEF 505 (2): what this episode's acts leave on this candidate.
+
+        `EPISODE_W` per act, halving every `EPISODE_HL_S` (`mind.common.
+        pressure`). On a spoken rung every spoken act of the episode counts
+        (a line said is said, whoever it was about); on a wordless rung the
+        acts of its own (subject, rung), as the rule it replaces keyed them.
+        """
+        from mind.common import pressure
+
+        spoken = (rows.RUNG_WORDS, rows.RUNG_OPEN)
+        total = 0.0
+        for (subj, r, ep), stamps in self._acted.items():
+            if ep != episode:
+                continue
+            if rung in spoken:
+                if r not in spoken:
+                    continue
+            elif (subj, r) != (subject, rung):
+                continue
+            total += sum(pressure(at, now=now, weight=EPISODE_W, half_life=EPISODE_HL_S)
+                         for at in stamps)
+        return total
+
+    def _refuse(self, *, who: Any, rung: int, now: float,
                 depth: float, speaking: bool, act_p: float,
                 floor: float, benefit: float, intrude: float,
                 booting: bool = False) -> str | None:
@@ -6305,12 +6511,11 @@ class Gate:
             #: post-unmute damper above, nothing more. A muted robot may remark, and
             #: a test drives exactly that through this gate to the words job.
             return "rung_not_built"
-        #: **BOTH RULES NOW APPLY TO AN UNTARGETED WANT TOO** (142 Part 4): keyed by the
-        #: SUBJECT, which is the person when there is one and the faculty's origin when
-        #: there is not. The guards used to be `isinstance(who, str)`, so fourteen
-        #: curiosities in one tick were fourteen acts.
-        if self._acted.get((subject, rung, episode)):
-            return "acted_this_episode"
+        #: BRIEF 505 (2): `acted_this_episode` WAS HERE, a rule keyed by the
+        #: (subject, rung, episode) -- 142 Part 4's fourteen curiosities in one
+        #: tick. It is the episode's said-pressure on the floor now
+        #: (`_episode_pressure`), so the burst is still one act and a strong
+        #: want is let through.
         #: THE TWO ECONOMIC REFUSALS, IN THIS ORDER, and the order is the whole
         #: distinction a census needs. Adding the cost made `posterior` unreachable
         #: at first -- every cost is >= 0, so `act_p <= cost` fired before

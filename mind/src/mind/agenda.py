@@ -547,6 +547,15 @@ class Item:
     #: {} on every other origin, and both absent from its row.
     ritual_id: str = ""
     condition: Mapping[str, Any] = field(default_factory=dict)
+    #: **BRIEF 505 (3): KEPT UNTIL TOLD.** "" for every item but one that is
+    #: news for him (a goal's finding, `goals.finding_item`), where it names
+    #: what the item is kept for (the goal). Such an item is NOT removed by
+    #: age -- no shelf in `sweep`, `due` or `to_candidate`, and the cap lets
+    #: every other item go first -- and leaves only by being told (dropped at
+    #: the act) or by a newer item kept for the same thing (`add` replaces
+    #: it; the newer carries the older's substance). Its writer decays its
+    #: want instead. NOT IN `ident()`; ABSENT from every other row.
+    until_told: str = ""
     meta: Mapping[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -673,6 +682,9 @@ class Item:
             **({"ritual_id": str(self.ritual_id)[:STORE_KEY_CHARS],
                 "condition": dict(self.condition or {})}
                if self.ritual_id else {}),
+            #: BRIEF 505 (3): ONLY ON AN ITEM KEPT UNTIL TOLD.
+            **({UNTIL_TOLD_FIELD: str(self.until_told)[:STORE_KEY_CHARS]}
+               if self.until_told else {}),
         }
 
 
@@ -716,9 +728,28 @@ def from_row(row: Mapping[str, Any]) -> Item | None:
             ritual_id=str(row.get("ritual_id") or ""),
             condition=dict(row.get("condition") or {})
             if isinstance(row.get("condition"), Mapping) else {},
+            until_told=str(row.get(UNTIL_TOLD_FIELD) or ""),
         )
     except (TypeError, ValueError):
         return None
+
+
+#: BRIEF 505 (3): the row field an item kept until told carries.
+UNTIL_TOLD_FIELD = "until_told"
+
+
+def kept_until_told(row: Mapping[str, Any] | Item | None) -> str:
+    """BRIEF 505 (3): what this item is kept for until told, or ""."""
+    if isinstance(row, Item):
+        return str(row.until_told or "")
+    if isinstance(row, Mapping):
+        return str(row.get(UNTIL_TOLD_FIELD) or "")
+    return ""
+
+
+def aged_out(item: Item, created: float, now: float) -> bool:
+    """Is this item past its shelf? BRIEF 505 (3): never one kept until told."""
+    return not item.until_told and now - created >= item.shelf
 
 
 def is_reaction(row: Mapping[str, Any] | Item | None) -> bool:
@@ -970,6 +1001,11 @@ def add(state: dict[str, Any], item: Item, *, now: float) -> dict[str, Any]:
     """
     row = item.as_row(now=now)
     rows = [dict(r) for r in (state.get("items") or ())]
+    #: BRIEF 505 (3): A NEWER ITEM KEPT FOR THE SAME THING REPLACES THE OLDER
+    #: (a newer finding for the same goal, which carries the older's words).
+    if item.until_told:
+        rows = [r for r in rows if r.get("id") == row["id"]
+                or kept_until_told(r) != item.until_told]
     for index, existing in enumerate(rows):
         if existing.get("id") == row["id"]:
             row["created_ts"] = as_float(existing.get("created_ts"), row["created_ts"])
@@ -1001,7 +1037,17 @@ def add(state: dict[str, Any], item: Item, *, now: float) -> dict[str, Any]:
         if spent is None:
             break
         rows.remove(spent)
-    state["items"] = rows[-CAP:]
+    #: BRIEF 505 (3): AND AN ITEM KEPT UNTIL TOLD GOES LAST. The cut was the
+    #: oldest, whatever it was, and with no row of its own: on 2026-11-16 the
+    #: 24-item list let a finding go that way (no `agenda.expired`), and the
+    #: next collect re-added another under a fresh stamp. The oldest of the
+    #: rest go instead.
+    while len(rows) > CAP:
+        oldest = next((r for r in rows if not kept_until_told(r)), None)
+        if oldest is None:
+            break
+        rows.remove(oldest)
+    state["items"] = rows
     return state
 
 
@@ -1056,7 +1102,7 @@ def sweep(state: dict[str, Any], *, now: float, tz: str = DEFAULT_TZ) -> list[st
         if item is None or not created:
             dropped.append(str(row.get("id") or "?"))
             continue
-        if now - created >= item.shelf:
+        if aged_out(item, created, now):
             #: BRIEF 380: a reaction past its shelf is KEPT (never due again,
             #: `due_refusal`'s expiry) until `REACTION_KEPT_S`.
             if is_reaction(item) and now - created < REACTION_KEPT_S:
@@ -1349,7 +1395,7 @@ def due_refusal(state: Mapping[str, Any], row: Mapping[str, Any], *, now: float,
         return DUE_CONDITION_PRESSURE
     item = from_row(row)
     created = as_float(row.get("created_ts"))
-    if item is None or not created or now - created >= item.shelf:
+    if item is None or not created or aged_out(item, created, now):
         return DUE_EXPIRED
     if not moment_matches(item, moment):
         return DUE_MOMENT
@@ -1527,7 +1573,8 @@ def to_candidate(row: Mapping[str, Any], *, now: float,
     #: BRIEF 373: the second reader refuses a raw item as `due` does.
     if item is None or not created or is_raw(item):
         return None
-    remaining = created + item.shelf - now
+    #: BRIEF 505 (3): an item kept until told has no shelf to run out.
+    remaining = QUEUE_TTL_S if item.until_told else created + item.shelf - now
     if remaining <= 0.0:
         return None
     gain = motive_gain(item, gains)

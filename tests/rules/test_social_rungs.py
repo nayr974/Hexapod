@@ -128,12 +128,14 @@ def test_the_GATE_ASSIGNS_rung_EXACTLY_ONCE_so_there_is_no_escalation():
     #: a method's source comes back with its `def` at column 0 and its body still indented,
     #: and `ast.parse` raises IndentationError. The first version of this test did exactly
     #: that and the failure read like a finding about the gate.
-    src = textwrap.dedent(inspect.getsource(moment_mod.Gate.decide))
+    #: BRIEF 505: the decision is made in `Gate.price` (`decide` is `price`
+    #: and then the commit, which reads the rung off the decision it is given).
+    src = textwrap.dedent(inspect.getsource(moment_mod.Gate.price))
     tree = ast.parse(src)
     assigns = [n for n in ast.walk(tree)
                if isinstance(n, ast.Assign)
                for t in n.targets if isinstance(t, ast.Name) and t.id == "rung"]
-    assert len(assigns) == 1, f"{len(assigns)} assignments to `rung` in Gate.decide"
+    assert len(assigns) == 1, f"{len(assigns)} assignments to `rung` in Gate.price"
     #: AND IT IS THE CANDIDATE'S OWN FIELD, not a computation over it.
     (one,) = assigns
     call = one.value

@@ -407,14 +407,21 @@ INITIATE_KEYS = frozenset({"event", "ts", "occasion", "opening", "who",
                            "mull",
                            #: BRIEF 500: the refusals each pressure term held
                            #: (`said`, an origin's bar, `subject`); {} when none.
-                           "held_by"})
+                           "held_by",
+                           #: BRIEF 505 (4): the candidate the occasion performed
+                           #: first and the best one it passed over, each with its
+                           #: want, floor and every pressure by name; None when
+                           #: there was none (`moment.choice_of`).
+                           "chosen", "passed_over"})
 
 #: BRIEF 453: THE KEYS `refused` MAY CARRY, one per reason `Gate._refuse` can
 #: return, held equal to it by test. Until 453 every live row's `refused` was
 #: `{}` (4,870 of 4,870 over 14 robot-days): `_decide` returned None on a
 #: refusal and the occasion loop counted only what came back.
+#: BRIEF 505 (2): `acted_this_episode` is no longer one -- it is the episode's
+#: said-pressure on the floor, refused as `cost` and named in `held_by`.
 GATE_REFUSALS = ("resting", "speaking", "booting", "rung_not_built",
-                 "acted_this_episode", "no_drive", "posterior", "cost")
+                 "no_drive", "posterior", "cost")
 
 PRESSURE_CEILING = "social.pressure_ceiling"
 PRESSURE_CEILING_KEYS = frozenset({"event", "ts", "size", "oldest_age_s", "dropped",

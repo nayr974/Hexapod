@@ -125,31 +125,48 @@ def test_the_MUTE_MULTIPLIER_zeroes_it_last_and_is_not_a_branch():
 def test_ONE_DRAW_per_person_rung_and_EPISODE(store):
     now = [1000.0]
     _m, g = build(store, clock=lambda: now[0])
-    c = candidate()
+    #: BRIEF 505 (2): an ordinary want (5.0 clears rung 2's 3.0 alone), and
+    #: the second act of the episode is a PRICE now, not the
+    #: `acted_this_episode` rule: refused `cost`, the term named in `held_by`.
+    c = candidate(value=5.0)
     assert g.decide(c, episode="ep1", present=["id:Ryan"])["act"] is True
     second = g.decide(c, episode="ep1", present=["id:Ryan"])
-    assert second["act"] is False and second["why"] == "acted_this_episode"
+    assert second["act"] is False and second["why"] == "cost", second
+    assert second["held_by"] == moment_mod.EPISODE_HELD_BY, second
+    #: and a strong want clears it (decisions 83, 187: no hard limits).
+    assert g.decide(candidate(), episode="ep1", present=["id:Ryan"])["act"] is True
     #: A NEW EPISODE IS A NEW DRAW, and the key is the episode's identity rather
     #: than a time window -- a window would redraw whenever it rolled, which is
     #: the "one draw per episode" rule becoming "one draw per window".
     assert g.decide(c, episode="ep2", present=["id:Ryan"])["act"] is True
     #: AND A DIFFERENT RUNG IS A DIFFERENT DRAW in the same episode: the rule is
     #: per (person, rung, episode), so an escalation is not blocked by rung 0.
-    assert g.decide(candidate(rung=rows.RUNG_VALENCE), episode="ep1",
+    assert g.decide(candidate(value=5.0, rung=rows.RUNG_VALENCE), episode="ep1",
                     present=["id:Ryan"])["act"] is True
 
 
 def test_a_rate_test_over_a_SIMULATED_HOUR_catches_a_redraw_per_tick(store):
     """The plan's own instrument for the one-draw rule: a mutant that redraws per
     tick is invisible at one call and obvious over an hour. 360 ticks at 10 s with
-    one episode must produce ONE draw, not 360."""
+    one episode must produce ONE draw, not 360.
+
+    BRIEF 505 (2): the second act of an episode is a price (the episode's
+    said-pressure, `EPISODE_W` halving every `EPISODE_HL_S`), so a want this
+    strong (20.0 at rung 2) clears the first few at once and then acts again
+    only once the acts before it have decayed: a handful in the hour, never
+    one per tick."""
     now = [1000.0]
     _m, g = build(store, clock=lambda: now[0])
     c = candidate()
+    acted_at = []
     for _ in range(360):
         now[0] += 10.0
-        g.decide(c, episode="the_one_episode", present=["id:Ryan"])
-    assert g.draws == 1, f"{g.draws} draws in one episode over a simulated hour"
+        if g.decide(c, episode="the_one_episode", present=["id:Ryan"])["act"]:
+            acted_at.append(now[0])
+    #: 25.0 of drive clears 3.0, 9.0 and 15.0 at once and 21.0 only once the
+    #: three have decayed: then one act per ~1000 s, never one per tick.
+    assert 1 <= g.draws <= 8, f"{g.draws} draws in one episode over a simulated hour"
+    assert all(b - a > 600.0 for a, b in zip(acted_at[2:], acted_at[3:], strict=False)), acted_at
 
 
 # ------------------------------------------------------- the refusals
@@ -588,20 +605,22 @@ def test_the_SEQUENCE_the_plan_names_opening_rung0_positive_rung1_none_cooldown(
     assert d["act"] is False and d["why"] == "cost" and d["recent_added"] > 0.0
 
     #: past the fade the draw happens, and the SECOND one in that episode
-    #: is refused by the per-episode rule -- so the two refusals are driven in the
-    #: order the robot would meet them.
+    #: pays the episode's own pressure (BRIEF 505 (2): was the per-episode
+    #: rule) -- so the two prices are driven in the order the robot would
+    #: meet them, and a want too weak for both is refused `cost`.
     now[0] += moment_mod.RECENT_ACT_FADE_S[rows.RUNG_EMOTION] + 1.0
-    first = g.decide(candidate(rung=rows.RUNG_EMOTION), episode="ep",
+    first = g.decide(candidate(rung=rows.RUNG_EMOTION, value=3.0), episode="ep",
                      present=["id:Ryan"])
     assert first["act"] is True, first["why"]
-    again = g.decide(candidate(rung=rows.RUNG_EMOTION), episode="ep",
+    again = g.decide(candidate(rung=rows.RUNG_EMOTION, value=3.0), episode="ep",
                      present=["id:Ryan"])
-    assert again["act"] is False and again["why"] == "acted_this_episode"
+    assert again["act"] is False and again["why"] == "cost", again
+    assert again["held_by"] == moment_mod.EPISODE_HELD_BY, again
 
     #: and the cool-down is visible as refusals with their own names, which is
     #: what makes a rate that looks wrong diagnosable rather than mysterious
-    assert g.describe()["refused"]["acted_this_episode"] >= 1
-    assert g.describe()["refused"]["cost"] >= 1
+    assert "acted_this_episode" not in g.describe()["refused"]
+    assert g.describe()["refused"]["cost"] >= 2
     assert "refractory" not in g.describe()["refused"]
 
 

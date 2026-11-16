@@ -243,7 +243,8 @@ def _room(store, wall: float) -> None:
 
 def test_a_refusal_row_names_the_reason(store):
     """Two untargeted curiosities at one opening: the first acts and the
-    second is refused `acted_this_episode`. WHAT REDS THIS (pre-453): the row's
+    second is refused (`acted_this_episode`; since 505 `cost`, held by it).
+    WHAT REDS THIS (pre-453): the row's
     `refused` was `{}` and `decided` counted only the act."""
     wall = seeded_wall(store)
     clocks = _Clocks(wall)
@@ -252,7 +253,10 @@ def test_a_refusal_row_names_the_reason(store):
     _room(store, wall)
     task.tick()
     row = latest_initiate(store)
-    assert row["refused"] == {"acted_this_episode": 1}, row["refused"]
+    #: BRIEF 505 (2): the second is priced out by the first's act this
+    #: episode (`cost`, the term named in `held_by`), no longer a rule.
+    assert row["refused"] == {"cost": 1}, row["refused"]
+    assert row["held_by"] == {moment_mod.EPISODE_HELD_BY: 1}, row["held_by"]
     assert row["decided"] == 2
     assert set(row["refused"]) <= set(rows.GATE_REFUSALS)
     assert set(row) == set(rows.INITIATE_KEYS)

@@ -3683,6 +3683,18 @@ FINDING_BY = "finding"
 FINDING_HIS_VALUE = 9.0
 FINDING_MOMENT = agenda.MOMENT_ANY
 TOLD_FIELD = "told"
+#: **BRIEF 505 (3): A FINDING DOES NOT DIE UNTOLD.** Its item is kept until
+#: told (`agenda.Item.until_told`, the goal's key, `FINDING_GOAL_PREFIX`): no
+#: shelf, last to go at the cap, replaced only by a newer finding for the same
+#: goal, which carries the older untold ones' words (`finding_note`) and marks
+#: them told with it (`told`). Its want decays slowly instead: at its price for
+#: the shelf it used to have (the origin's, a day), then halving every
+#: `FINDING_WANT_HL_S` (`finding_want`). An untold finding with no item on the
+#: agenda -- the 24-item cap cut one on 2026-11-16 with no row -- is offered
+#: again at the next collect, with one `goals.finding_restored` row.
+FINDING_WANT_HL_S = 7 * 86400.0
+FINDING_GOAL_PREFIX = "mind.goals.findings_of:"
+EVENT_FINDING_RESTORED = "goals.finding_restored"
 TOLD_SAID_FIELD = "told_said"
 TOLD_TURN_FIELD = "told_turn"
 EVENT_TOLD = "goals.told"
@@ -3760,9 +3772,19 @@ def _finding_text(found: Sequence[Mapping[str, Any]]) -> str:
                               for f in found), FINDING_CHARS)
 
 
+def _untold_before(goal: Mapping[str, Any], n: int) -> list[Mapping[str, Any]]:
+    """BRIEF 505 (3): the untold findings of `goal` older than `n`, oldest
+    first -- what the newest untold one carries. Pure."""
+    return sorted((f for f in (goal.get(FINDINGS_FIELD) or ())
+                   if isinstance(f, Mapping) and isinstance(f.get("n"), int)
+                   and f["n"] < n and not f.get(TOLD_FIELD)),
+                  key=lambda f: f["n"])
+
+
 def finding_note(store: StoreLike, key: object) -> str:
     """BRIEF 492: the words of the finding a `store_key` names -- what the act
-    site says it meant to say -- or "" for any miss. Open or closed goals."""
+    site says it meant to say -- or "" for any miss. Open or closed goals.
+    BRIEF 505 (3): with the older untold findings of its goal it carries."""
     name = str(key or "")
     ident = goal_of_key(name)
     if not ident:
@@ -3778,8 +3800,12 @@ def finding_note(store: StoreLike, key: object) -> str:
         for f in (goal.get(FINDINGS_FIELD) or ()):
             if isinstance(f, Mapping) and f.get("n") == n:
                 #: BRIEF 494: a pre-494 row's joined pages read as a list.
+                text = _unjoined(f.get("text"))
+                earlier = [_unjoined(o.get("text")) for o in _untold_before(goal, n)]
+                if earlier:
+                    text = f"{text}; and before that: " + "; ".join(earlier)
                 return truncate(f"What I found out for {goal.get('title')}: "
-                                f"{_unjoined(f.get('text'))}", NOTE_CHARS + FINDING_CHARS)
+                                f"{text}", NOTE_CHARS + FINDING_CHARS)
     return ""
 
 
@@ -3795,15 +3821,37 @@ def from_his_turn(goal: Mapping[str, Any]) -> bool:
                for c in (goal.get("cites") or ()))
 
 
-def finding_item(goal: Mapping[str, Any], finding: Mapping[str, Any]) -> agenda.Item:
+def finding_want(goal: Mapping[str, Any], finding: Mapping[str, Any], *,
+                 now: float | None = None) -> float | None:
+    """BRIEF 505 (3): the finding's want now, or None for the origin's price.
+
+    His want (`FINDING_HIS_VALUE`) for a goal grown from his turn, else the
+    goal's own; held for the shelf the item used to die at, then halving every
+    `FINDING_WANT_HL_S` from the finding's own stamp. Pure."""
+    his = from_his_turn(goal)
+    base = FINDING_HIS_VALUE if his else agenda.VALUE_BY_ORIGIN.get(ORIGIN,
+                                                                    agenda.DEFAULT_VALUE)
+    at = epoch(finding.get("at")) if now is not None else None
+    shelf = agenda.SHELF_LIFE_S.get(ORIGIN, agenda.DEFAULT_SHELF_LIFE_S)
+    past = 0.0 if at is None else max(0.0, float(now) - float(at) - shelf)
+    if past <= 0.0:
+        return base if his else None
+    return round(base * 0.5 ** (past / FINDING_WANT_HL_S), 4)
+
+
+def finding_item(goal: Mapping[str, Any], finding: Mapping[str, Any], *,
+                 now: float | None = None) -> agenda.Item:
     """BRIEF 492 -> 499: the finding as ONE agenda item for him, priced HERE
     and nowhere else: origin `goal`, any opening (`FINDING_MOMENT`), his want
     (`FINDING_HIS_VALUE`) when the goal grew from his turn and the goal's own
-    price otherwise, its words by `store_key` (`finding_note`). Pure."""
+    price otherwise, its words by `store_key` (`finding_note`). Pure.
+    BRIEF 505 (3): kept until told (`until_told`, the goal's key), its want
+    decaying slowly past the old shelf (`finding_want`, at `now`)."""
     title = str(goal.get("title") or "")
     return agenda.Item(subject=f"found {finding['n']} {title}", origin=ORIGIN,
                        best_moment=FINDING_MOMENT,
-                       value_asked=FINDING_HIS_VALUE if from_his_turn(goal) else None,
+                       value_asked=finding_want(goal, finding, now=now),
+                       until_told=f"{FINDING_GOAL_PREFIX}{goal.get('id')}",
                        why=truncate(f"you looked something up for {title} and "
                                     f"want to tell him what you found", NOTE_CHARS),
                        store_key=finding_key(str(goal["id"]), int(finding["n"])),
@@ -3817,10 +3865,12 @@ def _every_goal(state: Mapping[str, Any]) -> list[dict[str, Any]]:
 
 
 def untold_finding_items(store: StoreLike, *, now: float) -> list[agenda.Item]:
-    """BRIEF 499: every untold finding whose item is still on the agenda, at
-    its price now (`finding_item`). The agenda's upsert keeps the item's id and
-    `created_ts`, so this reprices a live item and never revives a spent or
-    expired one. Never raises."""
+    """BRIEF 499 -> 505: each goal's newest untold finding, at its want now
+    (`finding_item`). The agenda's upsert keeps a live item's id and
+    `created_ts`, so a live item is repriced; BRIEF 505 (3): one with NO item
+    on the agenda (cut, or dropped before it was kept until told) is offered
+    again -- restored from the stored finding, one `goals.finding_restored`
+    row each. A told finding is never offered. Never raises."""
     try:
         live = {str(r.get("store_key") or "") for r in
                 (agenda.load(store, now=now).get("items") or ())}
@@ -3830,11 +3880,24 @@ def untold_finding_items(store: StoreLike, *, now: float) -> list[agenda.Item]:
         return []
     out: list[agenda.Item] = []
     for goal in _every_goal(state):
-        for f in (goal.get(FINDINGS_FIELD) or ()):
-            if not isinstance(f, Mapping) or f.get(TOLD_FIELD) or not isinstance(f.get("n"), int):
-                continue
-            if finding_key(str(goal.get("id") or ""), int(f["n"])) in live:
-                out.append(finding_item(goal, f))
+        untold = [f for f in (goal.get(FINDINGS_FIELD) or ())
+                  if isinstance(f, Mapping) and not f.get(TOLD_FIELD)
+                  and isinstance(f.get("n"), int)]
+        if not untold:
+            continue
+        #: The newest carries the older ones (`finding_note`, `told`).
+        newest = max(untold, key=lambda f: f["n"])
+        item = finding_item(goal, newest, now=now)
+        key = finding_key(str(goal.get("id") or ""), int(newest["n"]))
+        if key not in live:
+            from .candidates import ref_for
+
+            _row(store, EVENT_FINDING_RESTORED, {
+                "at": round(float(now), 3), "goal": str(goal.get("id") or ""),
+                "n": int(newest["n"]), "found_at": newest.get("at"),
+                "agenda": ref_for(item.ident()), "value": round(float(item.value), 4),
+                "status": str(goal.get("status") or ACTIVE)})
+        out.append(item)
     return out
 
 
@@ -3863,9 +3926,14 @@ def told(store: StoreLike, key: object, *, now: float, said: object = "",
                 continue
             if f.get(TOLD_FIELD):
                 return None
-            f[TOLD_FIELD] = iso(now)
-            f[TOLD_SAID_FIELD] = truncate(words, NOTE_CHARS)
-            f[TOLD_TURN_FIELD] = _valid_turn(turn)
+            #: BRIEF 505 (3): the older untold findings it carried are told
+            #: with it, in the same words.
+            carried = [o for o in (goal.get(FINDINGS_FIELD) or ())
+                       if isinstance(o, dict) and o in _untold_before(goal, n)]
+            for told_one in (f, *carried):
+                told_one[TOLD_FIELD] = iso(now)
+                told_one[TOLD_SAID_FIELD] = truncate(words, NOTE_CHARS)
+                told_one[TOLD_TURN_FIELD] = _valid_turn(turn)
             if words:
                 _append_entry(goal, _entry(float(now), RAISED_PREFIX, words,
                                            _valid_turn(turn)))
@@ -3879,7 +3947,9 @@ def told(store: StoreLike, key: object, *, now: float, said: object = "",
                                      "agenda": str(agenda_id or ""),
                                      "said": truncate(words, NOTE_CHARS),
                                      "turn": _valid_turn(turn),
-                                     "status": str(goal.get("status") or ACTIVE)})
+                                     "status": str(goal.get("status") or ACTIVE),
+                                     #: BRIEF 505 (3): the older ones it carried.
+                                     "carried": [o["n"] for o in carried]})
             return dict(f)
     return None
 

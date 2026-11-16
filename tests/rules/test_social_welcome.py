@@ -218,7 +218,8 @@ def test_a_BURST_of_untargeted_candidates_in_one_tick_yields_ONE_act(store, burs
 
     This drives the burst: fourteen curiosities, no target, one tick, one episode. The
     pre-fix gate acts fourteen times; the fixed gate acts once and refuses thirteen with
-    `acted_this_episode`.
+    `acted_this_episode` -- since BRIEF 505 as `cost`, the episode's said-pressure on the
+    floor (decisions 83, 187), which these wants (8.0 at rung 2) cannot clear.
     """
     now = [1000.0]
     _m, g = build(store, now=now, rng=_Welcome(0.9))
@@ -231,7 +232,8 @@ def test_a_BURST_of_untargeted_candidates_in_one_tick_yields_ONE_act(store, burs
         whys.append(g.decide(c, episode="e1", present=["id:Ryan"])["why"])
 
     assert whys.count("act") == 1, f"{whys.count('act')} acts in one tick: {whys}"
-    assert whys.count("acted_this_episode") == burst - 1, whys
+    #: BRIEF 505 (2): refused by the episode's pressure (`cost`), not a rule.
+    assert whys.count("cost") == burst - 1, whys
     assert whys[0] == "act", "the first one should be the act"
 
 
