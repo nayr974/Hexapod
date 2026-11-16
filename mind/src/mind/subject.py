@@ -38,6 +38,7 @@ import logging
 import math
 import re
 from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
 from typing import Any
 
 from .common import epoch
@@ -78,8 +79,13 @@ HIS_SOURCES: tuple[str, ...] = ("voice", "web")
 ROLE_HIS = "user"
 ROLE_ROBOT = "assistant"
 
+#: BRIEF 504: a step's timing clause, which says when to ask and not what.
+_TIMING_RE = re.compile(r"[,;]\s*(?:and\s+|but\s+|or\s+)?(?:when|once|next time)\b.*$",
+                        re.I | re.S)
 _TAG_RE = re.compile(r"\[[A-Z_]+:[^\]]*\]")
 _WORD_RE = re.compile(r"[a-z][a-z0-9']+")
+#: BRIEF 504: an acronym (VG, MTG), as `interests._ACRONYM_RE` reads one.
+_ACRONYM_RE = re.compile(r"\b[A-Z][A-Z0-9]{1,5}\b")
 _HIS_NAME_RE = re.compile(r"\bryan(?:'s|s)?\b", re.I)
 #: Words that say nothing about WHAT is talked about: the curiosity and
 #: cooling stop lists' kind, and the conversational filler a robot line is
@@ -100,6 +106,12 @@ helps goes give gave show call start stop feel felt seen kept leave left move
 used using bring brought talk talking mention found different identify
 specific prefer prefers explore verify investigate engage learn check confirm
 """.split())
+#: BRIEF 504: short words a line may spell in capitals for emphasis, which are
+#: not acronyms ("THE", "OK").
+_SHORT_STOP = frozenset("""
+an and are but can did for has her him his how its not now off our out she
+the too was who why yes you ok oh no so to is it in on of at by or we me my
+""".split())
 _SUFFIXES = ("ings", "ing", "ies", "es", "ed", "s", "e")
 
 
@@ -113,10 +125,18 @@ def stem(word: str) -> str:
 
 def words(text: object) -> frozenset[str]:
     """The stemmed content words of `text` (four letters or more, the bracket
-    tags, his name and `_STOP` out). Pure."""
-    body = _HIS_NAME_RE.sub(" ", _TAG_RE.sub(" ", str(text or ""))).lower()
-    return frozenset(stem(w) for w in _WORD_RE.findall(body)
-                     if len(w) >= 4 and w not in _STOP)
+    tags, his name and `_STOP` out). Pure.
+
+    BRIEF 504: a possessive is its noun (`robot's` is `robot`), and an
+    acronym the text spells (VG, MTG: a name a subject goes by) is a word
+    however short, lowered, as interests' `content_words` keeps it."""
+    raw = _HIS_NAME_RE.sub(" ", _TAG_RE.sub(" ", str(text or "")))
+    out = {a.lower() for a in _ACRONYM_RE.findall(raw)}
+    for found in _WORD_RE.findall(raw.lower()):
+        w = found.removesuffix("'s").strip("'")
+        if len(w) >= 4 and w not in _STOP:
+            out.add(stem(w))
+    return frozenset(w for w in out if w not in _STOP and w not in _SHORT_STOP)
 
 
 def shared(a: Iterable[str], b: Iterable[str]) -> frozenset[str]:
@@ -131,10 +151,13 @@ def on_subject(a: Iterable[str], b: Iterable[str], *, least: int | None = None) 
     return len(shared(a, b)) >= need
 
 
-def same_question(a: object, b: object) -> bool:
-    """BRIEF 500 (2): two questions for him on one subject
-    (`QUESTION_MIN_SHARED` shared content words). Pure."""
-    return on_subject(words(a), words(b), least=QUESTION_MIN_SHARED)
+def same_question(a: object, b: object, lexicon: Lexicon | None = None) -> Match:
+    """BRIEF 500 (2) -> 504: two questions for him on one subject: `match`
+    over what each asks, its timing clause (", when the conversation turns to
+    ...") left out, so two questions that only wait for the same moment are
+    not one. The match (falsy: two questions). Pure."""
+    return match(_TIMING_RE.sub("", str(a or "")), _TIMING_RE.sub("", str(b or "")),
+                 lexicon)
 
 
 def turn_on(turn: object, *subjects: object) -> bool:
@@ -144,6 +167,216 @@ def turn_on(turn: object, *subjects: object) -> bool:
     if not mine or not subjects:
         return False
     return on_subject(mine, frozenset().union(*(words(s) for s in subjects)))
+
+
+# ------------------------------------------ BRIEF 504: ONE SUBJECT MATCHER
+
+#: **BRIEF 504: ONE FUNCTION SAYS WHETHER TWO TEXTS ARE ON ONE SUBJECT**
+#: (`match`, over word sets `match_words`), and 479's cites
+#: (`goals.matched_turn`), the interest merge and feed (`interests.
+#: same_subject`, `subject_entry`), 500's pressure and `asked_by`
+#: (`pressure_on`, `same_question`) and 502's grouping (`blocks._Sieve`) all
+#: call it. It is stricter than one shared word, in this order:
+#:
+#:   1. the same words (`VIA_SAME`: "Roon" and "roon");
+#:   2. `MATCH_MIN_SHARED` shared content words (`VIA_SHARED`);
+#:   3. ONE shared word that is DISTINCTIVE for this store (`VIA_DISTINCT`,
+#:      `Lexicon.distinctive`): carried by an interest or a recent subject
+#:      (a name the store holds), and by no more than `DISTINCT_MAX` of the
+#:      store's subjects (its live goals, live interests and recent subjects,
+#:      each counted once). "card" on four of them spans subjects; "brand" and
+#:      "robot" no interest names; his name is never a content word;
+#:   4. an ALIAS the store holds (`VIA_ALIAS`): an interest's merged names
+#:      (an entry faded `merged_into` it), one text carrying one of its names
+#:      and the other another. Never guessed from initials.
+#:
+#: Plural, possessive and case do not matter (`words`). It answers with the
+#: words it matched on (`Match.words`), which each caller writes on its row.
+#: No model call: it runs inside the gate.
+MATCH_MIN_SHARED = 2
+DISTINCT_MAX = 2
+VIA_SAME = "same"
+VIA_SHARED = "shared"
+VIA_DISTINCT = "distinctive"
+VIA_ALIAS = "alias"
+#: The state rows the store's lexicon is read from.
+GOALS_STATE = "mind.goals"
+INTERESTS_STATE = "mind.interests"
+_OPEN_GOALS = ("active", "paused")
+
+
+@dataclass(frozen=True)
+class Match:
+    """What `match` found: the words it joined on (empty: two subjects), how
+    (`via`), and for an alias the interest whose names joined them."""
+
+    words: tuple[str, ...] = ()
+    via: str = ""
+    alias: str = ""
+
+    def __bool__(self) -> bool:
+        return bool(self.words)
+
+    def record(self) -> dict[str, Any]:
+        """The match as a row member: `{words, via}` (and `alias`)."""
+        out: dict[str, Any] = {"words": list(self.words), "via": self.via}
+        if self.alias:
+            out["alias"] = self.alias
+        return out
+
+
+@dataclass(frozen=True)
+class Lexicon:
+    """BRIEF 504: what this store says about its words. `carried`: how many of
+    its subjects carry each word; `named`: the words an interest or a recent
+    subject carries; `names`: `(topic, its names' word sets)` for each
+    interest with a merged name. Built by `lexicon_from`; empty, it knows no
+    distinctive word and no alias, so only rules 1 and 2 join."""
+
+    carried: Mapping[str, int] = field(default_factory=dict)
+    named: frozenset[str] = frozenset()
+    names: tuple[tuple[str, tuple[frozenset[str], ...]], ...] = ()
+    subjects: int = 0
+
+    def distinctive(self, word: str) -> bool:
+        return word in self.named and 1 <= int(self.carried.get(word, 0)) <= DISTINCT_MAX
+
+    def record(self) -> dict[str, Any]:
+        """The lexicon as plain data (a bench's or a row's)."""
+        return {"subjects": self.subjects,
+                "distinctive": sorted(w for w in self.named if self.distinctive(w)),
+                "carried": dict(sorted(self.carried.items())),
+                "aliases": {t: [sorted(n) for n in ns] for t, ns in self.names}}
+
+
+EMPTY = Lexicon()
+
+
+def lexicon_from(goals_state: Mapping[str, Any] | None = None,
+                 interests_state: Mapping[str, Any] | None = None) -> Lexicon:
+    """BRIEF 504: the store's lexicon from its `mind.goals` and
+    `mind.interests` rows. Its subjects are each live (active or paused)
+    goal's title with its `subject`, each live interest's topic (not one
+    merged into another) and each recent subject (`themes`, the topics his
+    turns carried in the last days), one count per distinct word set. Pure."""
+    subjects: dict[frozenset[str], bool] = {}
+
+    def _add(text: object, *, named: bool) -> None:
+        got = words(text)
+        if got:
+            subjects[got] = subjects.get(got, False) or named
+
+    goals_state = goals_state if isinstance(goals_state, Mapping) else {}
+    for goal in goals_state.get("goals") or ():
+        if not isinstance(goal, Mapping) or goal.get("enrichment"):
+            continue
+        if str(goal.get("status") or "active") not in _OPEN_GOALS:
+            continue
+        _add(f"{goal.get('title') or ''} {goal.get('subject') or ''}", named=False)
+    interests_state = interests_state if isinstance(interests_state, Mapping) else {}
+    entries = [e for e in (interests_state.get("interests") or ()) if isinstance(e, Mapping)]
+    by_topic = {_key(e.get("topic")): e for e in entries if _key(e.get("topic"))}
+    aliases: dict[str, list[frozenset[str]]] = {}
+    for entry in entries:
+        into = entry.get("merged_into")
+        if into:
+            target = _merged_end(by_topic, entry)
+            mine = words(entry.get("topic"))
+            if target is not None and mine:
+                aliases.setdefault(str(target.get("topic") or ""), []).append(mine)
+            continue
+        if str(entry.get("status") or "active") == "active":
+            _add(entry.get("topic"), named=True)
+    for slot in (interests_state.get("themes") or {}).values():
+        if isinstance(slot, Mapping):
+            _add(slot.get("topic"), named=True)
+    carried: dict[str, int] = {}
+    named: set[str] = set()
+    for got, is_named in subjects.items():
+        for w in got:
+            carried[w] = carried.get(w, 0) + 1
+        if is_named:
+            named |= got
+    names = []
+    for topic, extra in sorted(aliases.items()):
+        own = words(topic)
+        sets = tuple(dict.fromkeys(s for s in (own, *extra) if s))
+        if len(sets) >= 2:
+            names.append((topic, sets))
+    return Lexicon(carried=carried, named=frozenset(named), names=tuple(names),
+                   subjects=len(subjects))
+
+
+def _key(topic: object) -> str:
+    return " ".join(sorted(words(topic))) or " ".join(str(topic or "").lower().split())
+
+
+def _merged_end(by_topic: Mapping[str, Mapping[str, Any]],
+                entry: Mapping[str, Any]) -> Mapping[str, Any] | None:
+    """The entry `entry` was merged into, followed to the end (as
+    `interests._merged_target`), or None when it is not held."""
+    seen: set[int] = set()
+    target: Mapping[str, Any] | None = None
+    while entry.get("merged_into") and id(entry) not in seen:
+        seen.add(id(entry))
+        nxt = by_topic.get(_key(entry.get("merged_into")))
+        if nxt is None or nxt is entry:
+            break
+        target = entry = nxt
+    return target
+
+
+def lexicon(store: Any, *, goals_state: Mapping[str, Any] | None = None,
+            interests_state: Mapping[str, Any] | None = None) -> Lexicon:
+    """BRIEF 504: the store's lexicon, its two rows read (`common.read_state`)
+    unless handed. Never raises: a store that cannot be read knows no
+    distinctive word, and only two shared words join."""
+    from .common import read_state
+
+    try:
+        goals_row = goals_state if goals_state is not None else read_state(store, GOALS_STATE)
+        interests_row = (interests_state if interests_state is not None
+                         else read_state(store, INTERESTS_STATE))
+        return lexicon_from(goals_row, interests_row)
+    except Exception:  # noqa: BLE001 - a lexicon never costs a decision
+        log.warning("subject: the store's lexicon could not be read", exc_info=True)
+        return EMPTY
+
+
+def as_lexicon(value: object) -> Lexicon:
+    """A `Lexicon`, or `EMPTY` for anything else. Pure."""
+    return value if isinstance(value, Lexicon) else EMPTY
+
+
+def match_words(a: Iterable[str], b: Iterable[str],
+                lexicon: Lexicon | None = None) -> Match:
+    """BRIEF 504: are two word sets (`words`) on one subject? The rules
+    above, in order; the words matched, or an empty `Match`. Pure."""
+    x, y = frozenset(a), frozenset(b)
+    if not x or not y:
+        return Match()
+    common = x & y
+    if x == y:
+        return Match(tuple(sorted(common)), VIA_SAME)
+    if len(common) >= MATCH_MIN_SHARED:
+        return Match(tuple(sorted(common)), VIA_SHARED)
+    lex = lexicon if isinstance(lexicon, Lexicon) else EMPTY
+    rare = tuple(sorted(w for w in common if lex.distinctive(w)))
+    if rare:
+        return Match(rare, VIA_DISTINCT)
+    for topic, names in lex.names:
+        in_x = [n for n in names if n <= x]
+        in_y = [n for n in names if n <= y]
+        if in_x and in_y and any(n != m for n in in_x for m in in_y):
+            joined = frozenset().union(*in_x, *in_y)
+            return Match(tuple(sorted(joined)), VIA_ALIAS, topic)
+    return Match()
+
+
+def match(a: object, b: object, lexicon: Lexicon | None = None) -> Match:
+    """BRIEF 504: THE ONE MATCHER. Are two short texts on one subject, and on
+    what words? `match_words` over their `words`. Pure."""
+    return match_words(words(a), words(b), lexicon)
 
 
 # ---------------------------------------------------------------- the lines
@@ -201,14 +434,15 @@ def _at(turn: Mapping[str, Any]) -> float | None:
 
 
 def pressure_on(lines: Sequence[Mapping[str, Any]], offer: Iterable[str], *,
-                now: float) -> tuple[float, list[str]]:
+                now: float, lexicon: Lexicon | None = None) -> tuple[float, list[str]]:
     """BRIEF 500 (1): `(pressure, the shared words)` that what it has said
     leaves on an offer whose content words are `offer`. Pure.
 
-    A line counts when it is on the offer's subject (`on_subject`); its
-    subject is the words both say. It counts for nothing when the turn of his
-    it answered was on that subject (he raised it) or when a turn of his
-    after his take-up is (he raised it again himself). Otherwise
+    A line counts when it is on the offer's subject (BRIEF 504: `match_words`
+    with the store's `lexicon`); its subject is the words matched. It counts
+    for nothing when the turn of his it answered was on that subject (he
+    raised it) or when a turn of his after his take-up is (he raised it again
+    himself), by the same matcher. Otherwise
     `common.pressure` at `W_SUBJECT`: `SUBJECT_HL_S` ignored,
     `SUBJECT_ANSWERED_HL_S` from his take-up.
     """
@@ -217,13 +451,14 @@ def pressure_on(lines: Sequence[Mapping[str, Any]], offer: Iterable[str], *,
         return 0.0, []
     total, named = 0.0, set()
     for line in lines:
-        subject = shared(line.get("words") or (), want)
-        if len(subject) < max(1, MIN_SHARED):
+        found = match_words(line.get("words") or (), want, lexicon)
+        if not found:
             continue
-        if shared(line.get("his_before") or (), subject):
+        subject = frozenset(found.words)
+        if _his_on(line.get("his_before") or (), subject, lexicon):
             continue
         later = (line.get("later") or [])[int(line.get("later_from") or 0):]
-        if any(shared(said, subject) for at, said in later if at <= now):
+        if any(_his_on(said, subject, lexicon) for at, said in later if at <= now):
             continue
         answered = line.get("answered_at")
         part = common_pressure(float(line["at"]), now=now, weight=W_SUBJECT,
@@ -236,6 +471,14 @@ def pressure_on(lines: Sequence[Mapping[str, Any]], offer: Iterable[str], *,
         total += part
         named |= subject
     return total, sorted(named)
+
+
+def _his_on(said: Iterable[str], subject: frozenset[str],
+            lexicon: Lexicon | None) -> bool:
+    """BRIEF 504: is a turn of his on a line's subject (the words matched)?
+    It says all of them, or the matcher joins it to them. Pure."""
+    mine = frozenset(said)
+    return bool(mine) and (subject <= mine or bool(match_words(mine, subject, lexicon)))
 
 
 def read_turns(store: Any, *, now: float, session: str) -> list[dict[str, Any]]:
@@ -271,7 +514,10 @@ def newest_turn_id(store: Any, *, session: str = "") -> int | None:
     return int(value) if value is not None else None
 
 
-__all__ = ["HIS_SOURCES", "LOOKBACK_S", "MIN_SHARED", "QUESTION_MIN_SHARED", "SCAN",
+__all__ = ["DISTINCT_MAX", "EMPTY", "HIS_SOURCES", "LOOKBACK_S", "Lexicon",
+           "MATCH_MIN_SHARED", "Match", "VIA_ALIAS", "VIA_DISTINCT", "VIA_SAME",
+           "VIA_SHARED", "as_lexicon", "lexicon", "lexicon_from", "match", "match_words",
+           "MIN_SHARED", "QUESTION_MIN_SHARED", "SCAN",
            "SUBJECT_ANSWERED_HL_S", "SUBJECT_BAR", "SUBJECT_HL_S", "SUBJECT_PRUNE",
            "W_SUBJECT", "lines_of", "newest_turn_id", "on_subject", "pressure_on",
            "read_turns", "same_question", "shared", "stem", "turn_on", "words"]

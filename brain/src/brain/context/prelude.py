@@ -78,9 +78,11 @@ from .blocks import (
     GOALS_STATE_KEY,
     INTENTIONS_STATE_KEY,
     PREOCCUPATION_STATE_KEY,
+    SUBJECT_LEXICON_KEY,
     SUBJECT_LINES_KEY,
     TokenCounter,
     approx_tokens,
+    on_my_mind_grouped,
     on_my_mind_held,
     on_my_mind_items,
     on_my_mind_resolutions,
@@ -298,6 +300,9 @@ def render_prelude(
               "goal": 1 if goal else 0, "intentions": len(meant),
               #: BRIEF 502 (1): the items held out under subject pressure.
               "held": len(held),
+              #: BRIEF 504: the items grouped onto another's subject, and on
+              #: what words (the one matcher's).
+              "grouped": on_my_mind_grouped(on_my_mind, stamp, wording=on_my_mind_wording),
               #: BRIEF 449 (4): pursued resolutions counted apart from the night's.
               **on_my_mind_resolutions((on_my_mind or {}).get("curiosities"))}
     text = "\n".join(head)
@@ -481,6 +486,13 @@ def on_my_mind_rows(store: Any, *, now: float | None = None) -> Mapping[str, Any
         except Exception:  # noqa: BLE001 - the prelude is never worth a failed start
             _LOG.debug("prelude: the conversation's lines could not be read",
                        exc_info=True)
+        #: BRIEF 504: the store's lexicon, for the one matcher (never raises).
+        try:
+            from mind import subject
+
+            out[SUBJECT_LEXICON_KEY] = subject.lexicon(store)
+        except Exception:  # noqa: BLE001 - the prelude is never worth a failed start
+            _LOG.debug("prelude: the store's lexicon could not be read", exc_info=True)
     return out or None
 
 

@@ -81,6 +81,16 @@ def _his(store, text: str) -> float:
     return _turn(store, "user", text, source="voice")
 
 
+def _names_the_sleeves(store) -> None:
+    """BRIEF 504: the store holds the live interest that names the sleeves
+    (gx10-1, 2026-11-16: "Dragon Shield Sleeves"), so "sleeve" is a word
+    distinctive for this store and joins a line and an offer by itself (the
+    one matcher, `subject.match_words`). Before 504 one shared word did."""
+    write_state(store, "mind.interests", {"interests": [
+        {"topic": "Dragon Shield Sleeves", "status": "active", "charge": 0.2}]},
+        writer="test.500")
+
+
 def _gate(store, wall0: float):
     """The real gate on a real moment (484's); the wall clock moves with `now[0]`."""
     now = [wall0]
@@ -106,6 +116,7 @@ def test_a_second_offer_on_a_subject_just_raised_is_held_and_another_subject_is_
     held as `cost` with `held_by` "subject" and the shared word named; an
     offer on another subject, at the same value, is performed. RED on
     pre-500 code: no term reads what was said by subject, so both acted."""
+    _names_the_sleeves(store)
     said_at = _robot(store, SLEEVE_LINE)
     gate, _now = _gate(store, said_at + 60.0)
 
@@ -155,6 +166,7 @@ def test_an_ignored_subject_stays_down_longer_than_one_he_took_up(tmp_path):
     decided = {}
     for name in ("ignored", "taken_up"):
         with Store.open(tmp_path / f"{name}.db") as handle:
+            _names_the_sleeves(handle)
             at = _robot(handle, SLEEVE_LINE)
             if name == "taken_up":
                 at = _his(handle, "Halfway, maybe a hundred and fifty.")

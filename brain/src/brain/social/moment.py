@@ -5643,6 +5643,9 @@ class Gate:
         #: until a newer turn lands (`(newest turn id, lines)`), the newest id
         #: read once per instant, and each offer's words by its key per instant.
         self._subject_lines: tuple[int | None, list[dict[str, Any]]] | None = None
+        #: BRIEF 504: the store's lexicon (`mind.subject.lexicon`), re-read
+        #: with the lines (when a newer turn has landed).
+        self._subject_lexicon: Any = None
         self._subject_newest: tuple[float, int | None] | None = None
         self._offer_words_cache: dict[str, tuple[float, frozenset[str]]] = {}
         self.draws = 0
@@ -6034,7 +6037,8 @@ class Gate:
         wall = self._wall()
         try:
             lines = self._conversation_lines(wall)
-            return subject.pressure_on(lines, offer, now=wall)
+            return subject.pressure_on(lines, offer, now=wall,
+                                       lexicon=self._subject_lexicon)
         except Exception:  # noqa: BLE001 - a reading never costs a decision
             log.warning("gate: the subject pressure could not be read", exc_info=True)
             return 0.0, []
@@ -6055,6 +6059,8 @@ class Gate:
             return held[1]
         lines = subject.lines_of(subject.read_turns(self._store, now=wall, session=session))
         self._subject_lines = (newest, lines)
+        #: BRIEF 504: the one matcher's lexicon, read when the lines are.
+        self._subject_lexicon = subject.lexicon(self._store)
         return lines
 
     def _offer_words(self, candidate: Any) -> frozenset[str]:

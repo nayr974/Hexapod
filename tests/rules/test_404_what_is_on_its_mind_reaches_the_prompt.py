@@ -200,9 +200,11 @@ def test_live_shaped_rows_fit_the_ceiling():
     }
     text = render_on_my_mind(payload, now=now, budget=None)
     #: BRIEF 502 (1): items on one subject take one place. The two concerns
-    #: (doze cycles, rest) and the musing on "rest states" share content
-    #: words, so they are one item; then the two questions and the intention.
-    assert text.count("\n- ") == 4, text
+    #: (doze cycles, rest) share two content words, so they are one item.
+    #: BRIEF 504: the musing on "rest states" shares ONE ("rest"), which no
+    #: store names, so it is a subject of its own (the one matcher); then the
+    #: two questions and the intention.
+    assert text.count("\n- ") == 5, text
     assert approx_tokens(text) <= ON_MY_MIND_BUDGET_TOKENS, approx_tokens(text)
     assert render_on_my_mind(payload, now=now) == text, "the ceiling cuts nothing live-sized"
 

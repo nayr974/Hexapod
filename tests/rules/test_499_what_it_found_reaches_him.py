@@ -295,7 +295,10 @@ def test_two_interests_on_one_subject_merge_whatever_their_names(store):
     assert weak.get(interests.MERGED_INTO_FIELD) == QX_A, weak
     assert strong["charge"] > 0.3 and f"e:{QX_B}" in strong["evidence"], strong
     (row,) = _ledger(store, interests.MERGED_EVENT)
-    assert row["merged"] == [{"merged": QX_B, "into": QX_A}], row
+    #: BRIEF 504: the record carries the words the one matcher joined them on.
+    assert [{k: m[k] for k in ("merged", "into")} for m in row["merged"]] == [
+        {"merged": QX_B, "into": QX_A}], row
+    assert row["merged"][0]["on"] == ["qx", "shorthand"], row
 
 
 def test_the_merge_names_no_pair():

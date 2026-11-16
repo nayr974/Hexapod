@@ -243,7 +243,9 @@ def load(store: StoreLike) -> dict[str, Any]:
 def save(store: StoreLike, state: dict[str, Any], *, now: float) -> bool:
     """Re-render the line, write. The ONE write path. BRIEF 498 (4): two
     entries on one subject are merged first (`merge_duplicates`)."""
-    merged = merge_duplicates(state, now)
+    from . import subject
+
+    merged = merge_duplicates(state, now, subject.lexicon(store, interests_state=state))
     state["line"] = render_line(state)
     state["ts"] = now
     state["at"] = iso(now)
@@ -325,6 +327,8 @@ MATCH_BAR = 0.5
 MATCH_MIN_SHARED = 2
 MERGED_INTO_FIELD = "merged_into"
 MERGED_AT_FIELD = "merged_at"
+#: BRIEF 504: the words the one matcher joined a merged entry on.
+MERGED_ON_FIELD = "merged_on"
 MERGED_EVENT = "interests.merged"
 REFUSED_GOAL_TITLE = "a goal's title is not an interest"
 REFUSED_TASK = "a task is not an interest"
@@ -369,26 +373,37 @@ def named_match(a: object, b: object) -> bool:
     return len(shared) >= MATCH_MIN_SHARED and bool(shared & acronyms(a) & acronyms(b))
 
 
-def same_subject(a: object, b: object) -> bool:
-    """BRIEF 498 (4) -> 499: do two entries name one subject? The same topic
-    (`_same`), the content match either way, or the named match
-    (`named_match`). By their content words alone, whatever their names. Pure."""
-    x, y = " ".join(str(a or "").split()), " ".join(str(b or "").split())
-    if not x or not y:
-        return False
-    return _same(x, y) or content_match(x, y) or content_match(y, x) or named_match(x, y)
+def same_subject(a: object, b: object, lexicon: Any = None) -> Any:
+    """BRIEF 498 (4) -> 499 -> 504: do two entries name one subject? THE ONE
+    MATCHER (`subject.match`, with the store's `lexicon`: two shared content
+    words, or one distinctive for this store, or a merged name the store
+    holds). The `subject.Match` (falsy: two subjects), whose words the merge
+    writes. Pure."""
+    from . import subject
+
+    return subject.match(" ".join(str(a or "").split()), " ".join(str(b or "").split()),
+                         lexicon)
 
 
-def merge_duplicates(state: dict[str, Any], now: float) -> list[dict[str, str]]:
+def merge_duplicates(state: dict[str, Any], now: float,
+                     lexicon: Any = None) -> list[dict[str, Any]]:
     """BRIEF 498 (4): retire the weaker of every two live entries on one
     subject INTO the stronger: the weaker faded in place with `merged_into`,
     its evidence and its (decayed) charge carried onto the stronger. Never
-    deletes. Returns `[{merged, into}]`."""
-    done: list[dict[str, str]] = []
+    deletes. Returns `[{merged, into, on, via}]`.
+
+    BRIEF 504: one subject is `same_subject`'s answer with the store's
+    `lexicon` (None: this row's own, `subject.lexicon_from`); the words it
+    matched on are the weaker's `merged_on` and the record's `on`."""
+    from . import subject
+
+    lex = lexicon if lexicon is not None else subject.lexicon_from(None, state)
+    done: list[dict[str, Any]] = []
     while True:
         live = [e for e in entries(state) if not e.get(MERGED_INTO_FIELD)]
-        pair = next(((a, b) for i, a in enumerate(live) for b in live[i + 1:]
-                     if same_subject(a.get("topic"), b.get("topic"))), None)
+        pair, found = next((((a, b), m) for i, a in enumerate(live) for b in live[i + 1:]
+                            if (m := same_subject(a.get("topic"), b.get("topic"), lex))),
+                           (None, None))
         if pair is None:
             return done
         strong, weak = sorted(pair, key=lambda e: (-abs(decayed_charge(e, now)),
@@ -406,8 +421,10 @@ def merge_duplicates(state: dict[str, Any], now: float) -> list[dict[str, str]]:
         weak["faded_at"] = iso(now)
         weak[MERGED_INTO_FIELD] = str(strong.get("topic") or "")
         weak[MERGED_AT_FIELD] = iso(now)
+        weak[MERGED_ON_FIELD] = list(found.words)
         done.append({"merged": str(weak.get("topic") or ""),
-                     "into": str(strong.get("topic") or "")})
+                     "into": str(strong.get("topic") or ""),
+                     "on": list(found.words), "via": found.via})
 
 
 def _goal_titles(store: StoreLike) -> list[str]:
@@ -544,7 +561,8 @@ def touch(state: dict[str, Any], topic: object, *, source: str, ref: object,
     return result
 
 
-def subject_entry(state: Mapping[str, Any], text: object) -> dict[str, Any] | None:
+def subject_entry(state: Mapping[str, Any], text: object,
+                  lexicon: Any = None) -> dict[str, Any] | None:
     """BRIEF 495 (2): the entry (active or faded) whose subject `text` is
     about: the same topic (`find`), else the strongest entry at least
     `THEME_CARRIED` of whose content words `text` carries. None when no entry
@@ -562,10 +580,9 @@ def subject_entry(state: Mapping[str, Any], text: object) -> dict[str, Any] | No
             continue
         want = _stems(entry.get("topic"))
         carried = bool(want) and len(want & have) / len(want) >= THEME_CARRIED
-        #: BRIEF 498 (4): or the newcomer's words are mostly the entry's;
-        #: BRIEF 499: or the two are one subject by the merge's own rule.
-        if not carried and not content_match(words, entry.get("topic")) \
-                and not named_match(words, entry.get("topic")):
+        #: BRIEF 498 (4) -> 504: or the two are one subject by the merge's own
+        #: rule, the one matcher (`same_subject`).
+        if not carried and not same_subject(words, entry.get("topic"), lexicon):
             continue
         key = (str(entry.get("status") or ACTIVE) == ACTIVE, abs(as_float(entry.get("charge"))))
         if best is None or key > (str(best.get("status") or ACTIVE) == ACTIVE,
@@ -590,9 +607,12 @@ def feed(store: StoreLike, subject: object, *, ref: object, now: float,
     topic = truncate(" ".join(str(subject or "").split()), TOPIC_CHARS)
     try:
         state = load(store)
-        entry = subject_entry(state, topic) if topic else None
+        from . import subject
+
+        lex = subject.lexicon(store, interests_state=state)
+        entry = subject_entry(state, topic, lex) if topic else None
         if entry is None and str(about or "").strip():
-            entry = subject_entry(state, about)
+            entry = subject_entry(state, about, lex)
         if entry is not None:
             topic = str(entry.get("topic") or topic)
         if not topic:

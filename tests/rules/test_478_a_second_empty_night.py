@@ -244,8 +244,12 @@ def test_A_GOAL_CITING_HIS_TURN_is_minted_past_a_flood_of_overheard_rows_and_ret
 
 def test_AN_UNCITED_GOAL_is_sent_back_ONCE_and_what_is_still_refused_keeps_its_TEXT(store):
     """11-13: `goals.refused` uncited 2 with no text, never sent back. RED on
-    pre-478 code: one call, and the row holds counts only."""
-    turn = _his_turn(store)
+    pre-478 code: one call, and the row holds counts only.
+
+    BRIEF 504: his turn is on another subject. "So on the Star Trek magic the
+    gathering cards" IS the goal's subject by the one matcher (card, star,
+    trek), so the code would cite it itself and nothing is uncited."""
+    turn = _his_turn(store, "The kettle boiled over again this morning.")
     day = _robot_day(epoch(turn["ts"]))
     gateway = Gateway(_new(), _new())
     out = _goals_night(store, gateway, day)

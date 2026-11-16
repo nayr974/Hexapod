@@ -1795,6 +1795,9 @@ ON_MY_MIND_INSTRUCTION = (
 #: his that is on it (`render_on_my_mind_on_turn`). A quarter of a fresh
 #: line's `W_SUBJECT`: about 8 h of a line he ignored, 1 h of one he answered.
 SUBJECT_LINES_KEY = "_subject.lines"
+#: BRIEF 504: the payload key the store's lexicon (`mind.subject.lexicon`)
+#: is put under, for the one matcher's distinctive words and aliases.
+SUBJECT_LEXICON_KEY = "_subject.lexicon"
 ON_MY_MIND_HELD_AT = _subject.W_SUBJECT / 4.0
 #: The tail's own section, given a turn of his on a held item's subject.
 ON_MY_MIND_ON_TURN_HEADER = "## On my mind, on what he just said"
@@ -1874,9 +1877,11 @@ class _Sieve:
     `admit` is asked of each item in the section's own order, after that
     list's other tests. An item whose subject the conversation's lines press
     on (`ON_MY_MIND_HELD_AT`) is HELD (one per subject) and not admitted; an
-    item on the subject of one already admitted -- sharing a content word,
-    `mind.subject.on_subject` -- is not admitted either, so three items on one
-    subject take one place and the next subject gets the next. Pure.
+    item on the subject of one already admitted -- BRIEF 504: by THE ONE
+    MATCHER, `mind.subject.match_words` with the store's lexicon -- is not
+    admitted either, so three items on one subject take one place and the
+    next subject gets the next; each such join is on `grouped` with its
+    words. Pure.
     """
 
     def __init__(self, payload: Mapping[str, Any] | None, now: float) -> None:
@@ -1885,27 +1890,40 @@ class _Sieve:
             [ln for ln in lines if isinstance(ln, Mapping)]
             if isinstance(lines, Sequence) and not isinstance(lines, str) else [])
         self.now = now
-        self.taken: list[frozenset[str]] = []
+        self.lexicon = _subject.as_lexicon(
+            payload.get(SUBJECT_LEXICON_KEY) if isinstance(payload, Mapping) else None)
+        self.taken: list[tuple[str, frozenset[str]]] = []
         self.held: list[tuple[str, str]] = []
         self._held_words: list[frozenset[str]] = []
+        #: BRIEF 504: `{key, with, words, via}` of each item left out because
+        #: it is on the subject of one already carried (or held).
+        self.grouped: list[dict[str, Any]] = []
 
     def _pressed(self, words: frozenset[str]) -> bool:
         if not self.lines or not words:
             return False
-        pressure, _ = _subject.pressure_on(self.lines, words, now=self.now)
+        pressure, _ = _subject.pressure_on(self.lines, words, now=self.now,
+                                           lexicon=self.lexicon)
         return pressure >= ON_MY_MIND_HELD_AT
+
+    def _joins(self, words: frozenset[str], others: Sequence[frozenset[str]]) -> Any:
+        return next((m for w in others
+                     if (m := _subject.match_words(words, w, self.lexicon))), None)
 
     def admit(self, key: str, text: str) -> bool:
         words = _subject.words(text)
         if self._pressed(words):
-            if not any(_subject.on_subject(words, w) for w in self._held_words):
+            if self._joins(words, self._held_words) is None:
                 self.held.append((key, text))
                 self._held_words.append(words)
             return False
-        if words and any(_subject.on_subject(words, w) for w in self.taken):
-            return False
+        for other, theirs in self.taken:
+            found = _subject.match_words(words, theirs, self.lexicon) if words else None
+            if found:
+                self.grouped.append({"key": key, "with": other, **found.record()})
+                return False
         if words:
-            self.taken.append(words)
+            self.taken.append((key, words))
         return True
 
 
@@ -2152,6 +2170,19 @@ def on_my_mind_held(payload: Mapping[str, Any] | None, now: float, *,
         return tuple(_sieved(payload, now, wording)[2].held)
     except Exception:  # noqa: BLE001 - a held list never costs a prelude
         return ()
+
+
+def on_my_mind_grouped(payload: Mapping[str, Any] | None, now: float, *,
+                       wording: Mapping[str, str] | None = None) -> list[dict[str, Any]]:
+    """BRIEF 504: `{key, with, words, via}` of each item the section left out
+    because the one matcher put it on the subject of one it carries. For the
+    prelude's counts. Never raises."""
+    if not isinstance(payload, Mapping):
+        return []
+    try:
+        return list(_sieved(payload, now, wording)[2].grouped)
+    except Exception:  # noqa: BLE001 - a record never costs a prelude
+        return []
 
 
 def render_on_my_mind_on_turn(held: Sequence[tuple[str, str]] | None,

@@ -41,9 +41,10 @@ from brain.social import addressing as addr
 from brain.store import Store
 from brain.turn import Admission, ManualClock, RunEngine, Turn
 from brain.turn.gates import MODE_ENFORCE, MODE_OFF, GateConfig, GateStack
+from mind.common import write_state
 
 from brain import row_keys
-from mind import curiosity
+from mind import curiosity, subject
 from tests.rules.test_404_what_is_on_its_mind_reaches_the_prompt import (
     SESSION,
     _clocked,
@@ -72,7 +73,15 @@ def said(store, role: str, text: str, *, run: str) -> None:
                            "run_id": run}, writer="test")
 
 
+#: BRIEF 504: the live interest that names the sleeves (gx10-1, 2026-11-16),
+#: so "sleeve" is distinctive for the store and joins by itself under the one
+#: matcher (`subject.match_words`); before 504 any one shared word did.
+SLEEVE_INTEREST = {"interests": [{"topic": "Dragon Shield Sleeves", "status": "active",
+                                  "charge": 0.2}]}
+
+
 def the_sleeve_mind(store, *, now: float) -> None:
+    write_state(store, "mind.interests", SLEEVE_INTEREST, writer="test.502")
     concern(store, "po-dust", SLEEVE_DUST, now=now - 600)
     curiosity.add(store, SLEEVE_Q, now=now - 500)
     curiosity.add(store, KETTLE_Q, now=now - 400)
@@ -158,6 +167,7 @@ def test_three_items_on_one_subject_take_one_place():
             "curiosity.c-kettle": {"question": KETTLE_Q, "status": "open"},
             "curiosity.d-figurine": {"question": FIGURINE_Q, "status": "open"},
         },
+        blocks_mod.SUBJECT_LEXICON_KEY: subject.lexicon_from(None, SLEEVE_INTEREST),
     }
     text = render_on_my_mind(payload, now=now, budget=None)
     on_sleeves = [t for t in (SLEEVE_DUST, SLEEVE_Q, SLEEVE_BRAND) if t in text]

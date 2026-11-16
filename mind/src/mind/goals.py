@@ -1098,8 +1098,10 @@ def raised(store: StoreLike, ident: str, *, now: float | None = None,
     #: BRIEF 500 (2): ONE SUBJECT, ONE VOICE. Every other live goal holding
     #: this question is marked asked by this raise (`mark_asked`), so it does
     #: not bring the same question again in its own voice.
-    for mate in ask_mates(state, goal, said=words):
-        mark_asked(mate, by=goal, at=float(now), said=words, turn=_valid_turn(turn))
+    lex = store_lexicon(store, state)
+    for mate, found in ask_mates_matched(state, goal, said=words, lexicon=lex):
+        mark_asked(mate, by=goal, at=float(now), said=words, turn=_valid_turn(turn),
+                   on=found.words)
     save(store, state, now=now)
     return dict(goal)
 
@@ -1116,12 +1118,21 @@ def raised(store: StoreLike, ident: str, *, now: float | None = None,
 #: of them (`heard`), so it settles the question for every goal at once.
 ASKED_BY_FIELD = "asked_by"
 ASKED_STEP_FIELD = "asked_step"
+#: BRIEF 504: the words the one matcher joined the two questions on.
+ASKED_ON_FIELD = "asked_on"
 
 
 def ask_mates(state: Mapping[str, Any], goal: Mapping[str, Any], *,
-              said: object = "") -> list[dict[str, Any]]:
+              said: object = "", lexicon: Any = None) -> list[dict[str, Any]]:
     """BRIEF 500 (2): the OTHER live goals whose step is a question for him on
     the subject of `goal`'s question or of the words `said`. Pure."""
+    return [g for g, _ in ask_mates_matched(state, goal, said=said, lexicon=lexicon)]
+
+
+def ask_mates_matched(state: Mapping[str, Any], goal: Mapping[str, Any], *,
+                      said: object = "", lexicon: Any = None) -> list[tuple[dict[str, Any], Any]]:
+    """BRIEF 504: `ask_mates` with each mate's match (`subject.same_question`,
+    THE ONE MATCHER with the store's `lexicon`). Pure."""
     ident = str(goal.get("id") or "").strip()
     asked = [t for t in (str(goal.get("next_step") or "") if asks_him(goal.get("next_step"))
                          else "", str(said or "")) if t.strip()]
@@ -1134,15 +1145,23 @@ def ask_mates(state: Mapping[str, Any], goal: Mapping[str, Any], *,
         if is_enrichment(g) or str(g.get("status") or ACTIVE) not in OPEN_STATUSES:
             continue
         step = str(g.get("next_step") or "")
-        if asks_him(step) and any(subject.same_question(step, t) for t in asked):
-            out.append(g)
+        if not asks_him(step):
+            continue
+        found = next((m for t in asked if (m := subject.same_question(step, t, lexicon))),
+                     None)
+        if found is not None:
+            out.append((g, found))
     return out
 
 
 def mark_asked(goal: dict[str, Any], *, by: Mapping[str, Any], at: float,
-               said: str = "", turn: int | None = None) -> None:
-    """BRIEF 500 (2): `goal`'s question was asked by goal `by`'s raise."""
+               said: str = "", turn: int | None = None,
+               on: Sequence[str] = ()) -> None:
+    """BRIEF 500 (2): `goal`'s question was asked by goal `by`'s raise. BRIEF
+    504: `on`, the words the matcher joined them on, is `asked_on`."""
     goal[ASKED_BY_FIELD] = str(by.get("id") or "").strip()
+    if on:
+        goal[ASKED_ON_FIELD] = list(on)
     goal[ASKED_STEP_FIELD] = " ".join(str(goal.get("next_step") or "").split())
     goal["last_raised_at"] = iso(at)
     if said:
@@ -1923,8 +1942,11 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
         allowed = new_max(sources)
         #: BRIEF 497 (2): the questions waiting on the agenda's asked route.
         waiting = waiting_asks(store, {})
+        #: BRIEF 504: the store's lexicon, for the cite match.
+        lex = store_lexicon(store, state)
         uncited = _take_new(state, payload.get("new"), sources, allowed=allowed,
-                            counts=counts, refused=refused, now=now, waiting=waiting)
+                            counts=counts, refused=refused, now=now, waiting=waiting,
+                            lexicon=lex)
         if uncited and counts["minted"] < allowed:
             #: BRIEF 478 (2): AN UNCITED GOAL IS SENT BACK ONCE, WITH THAT SAID.
             #: 11-13's pass refused two goals for citing nothing while ten of
@@ -1941,7 +1963,7 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
                 resend_answer = again
                 still = _take_new(state, again.get("new"), sources, allowed=allowed,
                                   counts=counts, refused=refused, now=now,
-                                  waiting=waiting)
+                                  waiting=waiting, lexicon=lex)
                 refused.extend(still)
         else:
             refused.extend(uncited)
@@ -2100,6 +2122,8 @@ REFUSED_NO_STEP = "no_step"
 CITED_BY_FIELD = "cited_by"
 CITED_BY_MODEL = "model"
 CITED_BY_MATCH = "match"
+#: BRIEF 504: the words the one matcher cited a turn on (`cited_match`).
+CITED_ON_FIELD = "cited_on"
 #: BRIEF 479 (3): the `goals.pass` / `last_pass` member that keeps each dropped
 #: update or focus: `[{id, as, progress_delta, progress_note, next_step, status}]`,
 #: `as` one of `update` / `focus`.
@@ -2169,22 +2193,40 @@ def _dropped(item: Mapping[str, Any] | None, what: str) -> dict[str, Any]:
     return out
 
 
+def store_lexicon(store: StoreLike, state: Mapping[str, Any]) -> Any:
+    """BRIEF 504: the store's lexicon for the one matcher, this goals row as
+    it stands (`subject.lexicon`). Never raises."""
+    return subject.lexicon(store, goals_state=state)
+
+
 def matched_turn(item: Mapping[str, Any],
-                 sources: Mapping[str, Mapping[str, Any]] | None) -> str | None:
-    """BRIEF 479 (2): the token of the one turn of his that carries this goal.
+                 sources: Mapping[str, Mapping[str, Any]] | None,
+                 lexicon: Any = None) -> str | None:
+    """BRIEF 479 (2) -> 504: the token of the one turn of his that carries this
+    goal: `cited_match`'s token, or None."""
+    found = cited_match(item, sources, lexicon)
+    return found[0] if found is not None else None
 
-    The goal's own title, matched by interests' carried-by measure
-    (`interests.best_carrier`: half its content words in his turns of the day,
-    the turn holding the most of them) over the turns the pass was shown. None
-    when no turn of his carries it.
-    """
-    from . import interests
 
-    turns = [{"token": token, "text": s.get("text")} for token, s in (sources or {}).items()
-             if s.get("kind") == CITE_TURN]
-    title = _HIS_NAME_RE.sub(" ", str(item.get("title") or ""))
-    best = interests.best_carrier(title, turns) if turns else None
-    return str(best["token"]) if best is not None else None
+def cited_match(item: Mapping[str, Any],
+                sources: Mapping[str, Mapping[str, Any]] | None,
+                lexicon: Any = None) -> tuple[str, Any] | None:
+    """BRIEF 479 (2) -> 504: `(token, match)` of the one turn of his on this
+    goal's subject, or None.
+
+    The goal's title (with its `subject`) against each turn the pass was
+    shown, by THE ONE MATCHER (`subject.match` with the store's `lexicon`);
+    the turn it joins on the most words, the later on a tie. Was interests'
+    carried-by measure (half the title's words in the day's turns)."""
+    title = " ".join(str(item.get(k) or "") for k in ("title", SUBJECT_FIELD))
+    best: tuple[str, Any] | None = None
+    for token, src in (sources or {}).items():
+        if src.get("kind") != CITE_TURN:
+            continue
+        found = subject.match(title, src.get("text"), lexicon)
+        if found and (best is None or len(found.words) >= len(best[1].words)):
+            best = (str(token), found)
+    return best
 
 
 def goal_charge(goal: Mapping[str, Any], now: float) -> float:
@@ -2241,7 +2283,8 @@ def _take_new(state: dict[str, Any], offered: Any,
               counts: dict[str, int], refused: list[dict[str, Any]],
               now: float, require_step: bool = False,
               not_like: Sequence[str] = (),
-              waiting: Sequence[str] = ()) -> list[dict[str, Any]]:
+              waiting: Sequence[str] = (),
+              lexicon: Any = None) -> list[dict[str, Any]]:
     """Mint what an answer's `new` may mint; return the UNCITED ones refused.
 
     A meta-refused goal goes straight onto `refused` (a resend would not
@@ -2270,10 +2313,15 @@ def _take_new(state: dict[str, Any], offered: Any,
         #: spend the night's allowance: the next row is still read.
         cites = cited(item, sources)
         by = CITED_BY_MODEL
+        cited_on: list[str] = []
         if not cites:
             #: BRIEF 479 (2): THE CODE FINDS IT WHEN THE MODEL DOES NOT. 11-13's
             #: two goals were his day's and carried no `cites` member at all.
-            token = matched_turn(item, sources)
+            #: BRIEF 504: by the one matcher, its words kept (`cited_on`).
+            hit = cited_match(item, sources, lexicon)
+            token = hit[0] if hit is not None else None
+            if hit is not None:
+                cited_on = list(hit[1].words)
             if token is None:
                 uncited.append(_refused(item, REFUSED_UNCITED))
                 continue
@@ -2347,6 +2395,8 @@ def _take_new(state: dict[str, Any], offered: Any,
             made[MINTED_AT_FIELD] = iso(run_clock())
             made[CITES_FIELD] = cites
             made[CITED_BY_FIELD] = by
+            if cited_on:
+                made[CITED_ON_FIELD] = cited_on
             counts["matched"] += int(by == CITED_BY_MATCH)
             made[FROM_FIELD] = [{"kind": sources[c]["kind"], "ref": sources[c]["ref"]}
                                 for c in cites]
@@ -4419,7 +4469,8 @@ def apply_propose(store: StoreLike, now: float, reply: Mapping[str, Any] | None,
     refused.extend(_take_new(state, offered, pass_.sources, allowed=1, counts=counts,
                              refused=refused, now=now, require_step=True,
                              not_like=pass_.not_like,
-                             waiting=waiting_asks(store, {})))
+                             waiting=waiting_asks(store, {}),
+                             lexicon=store_lexicon(store, state)))
     minted = [find(state, i) for i in minted_ids(state, before)]
     made = minted[0] if minted else None
     if made is not None:
