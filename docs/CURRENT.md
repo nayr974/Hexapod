@@ -2061,7 +2061,14 @@ turn mode joins on match or full containment of the shorter text; against a foll
 same title is refused (accepted). Read-only at 21:38Z (6 goals, 200 turns): duplicates 0 of 15 change;
 `same_ask` 4 of 78 false->true (a goal's question against its own own-hand step); `turn_on` 20 of 1200
 true->false (14 shared only "robot", 6 only "card"/"brand"). 509's code is live in the same publish; its DONE owed.
-Next: 509's DONE; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+509 DONE (2026-11-16 22:25Z; 74e17553e, live 22:13:45Z, ten minutes clean). Step 0, his last 200 voice turns (11-13
+17:21Z to 11-16 20:14Z): 138 prompts carried non-admitted lines, all source=overheard; 130 HAD THEM UNDER
+"Ryan", 1,894 LINES (the name was put on at render by `SessionHistory._entry`; the rows say speaker_1). Now
+"heard in the room: ...", or "the music (title): ..." when `overheard.during_track` is recorded and no speaker is
+bound. `own_line` ends on `mind.inner_life.armed` trigger=conversation_ended (the 300 s gap is gone). Gaps: no
+lyrics source; only the reply history is changed. FINDING: ROON HAS NOT SCROBBLED SINCE 11-08 and the music
+state reads stopped, though a song was playing on 11-16. Brief 510 written.
+Next: 510; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2479,7 +2486,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 509 (overheard is not shown as his words; `own_line` ends with the conversation) -> then briefs from it and his reports. THE PLANNING
+party once 347 is done. Order: 510 (the robot knows when music is playing again) -> then briefs from it and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2502,7 +2509,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 509 (`docs/tasks/509-overheard-is-not-his-words.md`): LIVE (74e17553e), its DONE owed. 476-508 LANDED (508: 3ae5ff396).
+2a. 510 (`docs/tasks/510-the-robot-knows-when-music-is-playing.md`): NOW. 476-509 LANDED (509: 74e17553e).
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
