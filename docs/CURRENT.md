@@ -2023,7 +2023,15 @@ now `state.social.migration_cursor` (6416350). At 16:45:57Z 6 migration rows app
 06:53Z; refused: cost 249, resting 101, `acted_this_episode` 84, posterior 39, no_drive 4 (counts only in the
 rows). Brief 505 written (best first; `acted_this_episode` becomes pressure; a finding does not expire untold;
 the row carries the numbers); 499's DONE is folded into 505's.
-Next: 504, then 505; his eyes on the head at rest, the camera thoughts, how forthcoming the robot now is, and
+504 LANDED (2026-11-16 18:09Z; 1f51e65c on origin with 505's 2f2103b9 at 17:59:18Z, one gate, LIGHT; published
+17:59:35Z W0 E0; ten minutes clean). The rule: same set; or 2 shared content words; or 1 word distinctive for
+the store (<= 2 subjects carry it); or an alias from a merged interest. At 17:00Z: 7 GOALS, 9 INTERESTS, 16
+subjects; only "card" is carried by more than 2. The old rule joined sleeve brand~tribble on "card" and
+Roon~manga on "conversation, favorit"; now no goal, question or interest pairs join. Goal x interest: sleeve
+brand~Dragon Shield; VG~VG abbreviation; houseplant; manga~Ghost in the Shell; tribble~MTG; tribble~Tribble
+Card. MTG set~Magic is NOT joined (no alias held). Not moved: `subject.turn_on`, 495/497's duplicates/same_ask.
+505's code is live in the same publish; its DONE waits on the first finding told.
+Next: 505's DONE; his eyes on the head at rest, the camera thoughts, how forthcoming the robot now is, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2441,7 +2449,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 504 (one matcher says whether two things are on the same subject) -> 505 (the best thing it has is said first; a finding does not die untold) -> then briefs from it and his reports. THE PLANNING
+party once 347 is done. Order: 505 (the best thing it has is said first; a finding does not die untold) -> then briefs from it and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2464,7 +2472,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 504 (`docs/tasks/504-one-subject-matcher.md`): NOW; then 505 (`docs/tasks/505-the-best-thing-is-said-first.md`, carries 499's DONE). 476-503 LANDED (503: 311ae769).
+2a. 505 (`docs/tasks/505-the-best-thing-is-said-first.md`, carries 499's DONE): LIVE (2f2103b9), its DONE waits on the first finding told. 476-504 LANDED (504: 1f51e65c).
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
