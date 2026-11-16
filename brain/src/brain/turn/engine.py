@@ -1587,6 +1587,9 @@ class RunEngine:
         try:
             seq = self._next_turn_seq(turn.session_id)
             self.bind_speaker_to_face(turn, turn_seq=seq)
+            #: BRIEF 509: before the row, so no history refresh reads the row
+            #: without what it was heard over.
+            self._record_heard_during_track(turn, turn_seq=seq)
             row_id = self.store.append(
                 "turns",
                 {
@@ -1607,6 +1610,40 @@ class RunEngine:
         # `turns` row id alone. Same event, same source, `run_id` null.
         self._record_name_fixup(turn, row_id, run_id=None)
         return row_id
+
+    def _record_heard_during_track(self, turn: Turn, *, turn_seq: int | None) -> None:
+        """BRIEF 509: an overheard line heard while a track plays, recorded.
+
+        The `turns` row cannot say it (a fixed column list, and a column is a
+        whole-table rebuild for a fact most rows never carry -- `_record_name_fixup`'s
+        reasoning), so one `gateway` ledger row names the track, keyed by
+        the session and the row's `turn_seq`, and none is written when the
+        brain's own record (`mind.music.playing`, the scrobbler's newest
+        reading) names no track. `HistorySource.labelled` reads it back, and an
+        overheard line with no speaker identified is rendered as the music.
+        A store read, no probe of Roon (invariant 16). Never raises.
+        """
+        if turn_seq is None:
+            return
+        try:
+            from mind import music as _music
+
+            from ..context.history import HEARD_DURING_EVENT
+
+            track = _music.playing(self.store)
+            if not track:
+                return
+            self.store.append(
+                "ledger",
+                {"source": "gateway", "json": {
+                    "event": HEARD_DURING_EVENT, "session_id": turn.session_id,
+                    "turn_seq": int(turn_seq), "title": track["title"],
+                    "artist": track["artist"]}},
+                writer=self.writer,
+            )
+        except Exception:  # noqa: BLE001 - cross-talk never costs a turn
+            log.warning("overheard: the track it was heard over was not recorded",
+                        exc_info=True)
 
     def _epoch_and_seq_for_speaker(
         self, session_id: str, speaker: str, epoch: str | None = None

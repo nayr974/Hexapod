@@ -21,7 +21,7 @@ finding WHOLE by `goals.finding_substance`) -> `LiveBlockSource.own_line` ->
 `ContextAssembler.build`'s `own_line` tail slot, just above his words;
 `own_line.carried` (he changed the subject: a turn of his with a subject that
 `subject.match_words` does not join to the line's; the conversation ended:
-a gap of `addressing.AMBIENT_GAP_MIN_S`); `last_bid.TakeUpWatch.take_up` ->
+brief 509's `own_line.ended_after`, tested there); `last_bid.TakeUpWatch.take_up` ->
 `own_line.take_up_run` -> `reach_out.answered` (477); `subject.lines_of`'s
 assent (500).
 
@@ -182,24 +182,6 @@ def test_a_turn_on_the_finding_keeps_it(store):
                                   session_id=SESSION)
 
     assert FOUND in _slot(ctx)
-
-
-def test_the_conversation_ending_ends_it(store):
-    """A turn of his after the conversation's own gap (no turn for
-    `AMBIENT_GAP_MIN_S`) is a new conversation and is built without it."""
-    from brain.social import addressing, own_line
-
-    _told(store)
-    row = own_line.read(store)
-    assert row, "no line kept"
-    store.set("state", own_line.STATE_KEY,
-              {"json": {**row, "at": row["at"] - addressing.AMBIENT_GAP_MIN_S - 1.0}},
-              writer="test.506")
-    _his(store, "Yeah.", run="r-yeah")
-
-    ctx = _assembler(store).build("Yeah.", session_id=SESSION)
-
-    assert not _slot(ctx)
 
 
 def test_the_robots_own_next_unprompted_turn_is_not_built_with_it(store):

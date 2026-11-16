@@ -31,9 +31,16 @@ CHANGES THE SUBJECT OR THE CONVERSATION ENDS** (`carried`), with no timer:
   MATCHER's turn mode (`subject.turn_on_words`, the store's lexicon; BRIEF
   508) does not join to the
   line's. "Yeah", "go on", "why?", "what?" carry none and continue;
-* the conversation ended: a gap of `addressing.AMBIENT_GAP_MIN_S` between the
-  line and the turns after it (the measured split between his replies and
-  room speech; `deliver.CONVERSATION_GAP_S` is the same 300 s).
+* the conversation ended: BRIEF 509 (decisions 83, 187: no timers) -- the
+  brain's OWN signal, the inner life's arming row on the scene's `ended`
+  edge (`inner_life.ended_arming_row`: `mind.inner_life.armed`, trigger
+  `conversation_ended`, the row 445's `WHEN_ENDS` opening reads), falling
+  AFTER a turn of his that followed the line and before the turn being
+  built (`ended_after`). The robot speaks up when no conversation is under
+  way, so an edge between its line and his first answer is its own speech
+  settling, not his conversation ending. Until 509 this was a 300 s gap
+  (`addressing.AMBIENT_GAP_MIN_S`), which ended the line inside one
+  conversation and held it across two.
 
 Only a turn of HIS is read against it: the newest user row after the line
 must be on his channels (`row_keys.HIS_TURN_SOURCES`), so the robot's own next
@@ -82,12 +89,6 @@ FINDING_WITH = ", with what I found"
 FINDING_LINE = "What I found, which my line was about ({title}): {text}"
 SOURCES_LINE = "Where I read it: {sources}"
 MEANT_LINE = "What I meant to say with it: {want}"
-
-
-def _gap_s() -> float:
-    from .addressing import AMBIENT_GAP_MIN_S
-
-    return float(AMBIENT_GAP_MIN_S)
 
 
 def _epoch(value: Any) -> float | None:
@@ -180,14 +181,16 @@ def subject_words(row: Mapping[str, Any]) -> frozenset[str]:
 
 
 def carried(row: Mapping[str, Any] | None, turns: Sequence[Mapping[str, Any]], *,
-            lexicon: Any = None) -> tuple[bool, str]:
+            lexicon: Any = None, ended: Sequence[float] = ()) -> tuple[bool, str]:
     """`(carried, why)`: is the line given to the turn being built? `turns`
     are the session's rows after the line, oldest first (`role`, `source`,
-    `text`, `ts`). Pure.
+    `text`, `ts`); `ended` the instants of the conversation-end signal after
+    the line (`ended_after`). Pure, and no clock.
 
     Not carried: no line; no turn of his after it, or the newest user row not
-    his (`his_turn`); a gap of `AMBIENT_GAP_MIN_S` (`conversation`); a turn of
-    his with a subject the matcher does not join to the line's (`subject`)."""
+    his (`his_turn`); a conversation end between his first turn after the
+    line and the turn being built (`conversation`); a turn of his with a
+    subject the matcher does not join to the line's (`subject`)."""
     from mind import subject
 
     from .. import row_keys as rk
@@ -199,17 +202,14 @@ def carried(row: Mapping[str, Any] | None, turns: Sequence[Mapping[str, Any]], *
              and t.get("source") != OVERHEARD]
     if not users or users[-1].get("source") not in rk.HIS_TURN_SOURCES:
         return False, "his_turn"
+    his_at = [a for a in (_epoch(t.get("ts")) for t in users
+                          if t.get("source") in rk.HIS_TURN_SOURCES) if a is not None]
+    if len(his_at) >= 2 and any(his_at[0] < float(e) < his_at[-1] for e in ended):
+        return False, "conversation"
     about = subject_words(row)
-    gap = _gap_s()
-    last = _epoch(row.get("at"))
     for turn in turns:
-        at = _epoch(turn.get("ts"))
         if turn.get("source") not in (*rk.HIS_TURN_SOURCES, None, ""):
             continue
-        if at is not None and last is not None and at - last >= gap:
-            return False, "conversation"
-        if at is not None:
-            last = at
         if turn.get("role") != rk.TURN_ROLE_HIS:
             continue
         mine = subject.words(turn.get("text"))
@@ -256,6 +256,37 @@ def _after(store: Any, row: Mapping[str, Any]) -> list[dict[str, Any]]:
     return [dict(r) for r in reversed(got)]
 
 
+#: BRIEF 509: the conversation-end signal's row, spelled as its writer
+#: spells it (`inner_life.LEDGER_SOURCE`, `ARMED_EVENT`, `TRIGGER_ENDED`;
+#: `mind.intentions` reads the same row as `WHEN_ENDS`).
+ENDED_SOURCE = "route"
+ENDED_EVENT = "mind.inner_life.armed"
+ENDED_TRIGGER = "conversation_ended"
+#: Arming rows one read takes (the event is shared by the other triggers).
+ENDED_SCAN = 200
+
+
+def ended_after(store: Any, row: Mapping[str, Any]) -> list[float]:
+    """The instants the conversation ended after the line, oldest first.
+    Raises on a fault."""
+    since = _dt.datetime.fromtimestamp(float(row.get("at") or 0.0), _dt.UTC)
+    stamp = since.isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    got = store.query("ledger", where={"source": ENDED_SOURCE, "event": ENDED_EVENT,
+                                       "ts": {">": stamp}},
+                      order="id asc", limit=ENDED_SCAN)
+    out: list[float] = []
+    for entry in got:
+        body = entry.get("json")
+        if not isinstance(body, Mapping) or body.get("trigger") != ENDED_TRIGGER:
+            continue
+        at = _epoch(body.get("at"))
+        if at is None:
+            at = _epoch(entry.get("ts"))
+        if at is not None:
+            out.append(at)
+    return out
+
+
 def block(store: Any, *, session_id: str) -> str:
     """The tail section for the turn being built in `session_id`, or "".
     Never raises."""
@@ -265,7 +296,8 @@ def block(store: Any, *, session_id: str) -> str:
             return ""
         from mind import subject
 
-        live, _why = carried(row, _after(store, row), lexicon=subject.lexicon(store))
+        live, _why = carried(row, _after(store, row), lexicon=subject.lexicon(store),
+                             ended=ended_after(store, row))
         return render(row) if live else ""
     except Exception:  # noqa: BLE001 - a turn is never lost to the line
         log.warning("own_line: the line could not be read for the turn", exc_info=True)
@@ -292,7 +324,8 @@ def take_up_run(store: Any, run_id: str, *, session_id: str) -> bool:
         upto = [t for t in turns if int(t.get("id") or 0) <= int(first.get("id") or 0)]
         from mind import subject
 
-        live, _why = carried(row, upto, lexicon=subject.lexicon(store))
+        live, _why = carried(row, upto, lexicon=subject.lexicon(store),
+                             ended=ended_after(store, row))
         if not live:
             return False
         at = _epoch(first.get("ts"))
@@ -320,6 +353,7 @@ def take_up_run(store: Any, run_id: str, *, session_id: str) -> bool:
         return False
 
 
-__all__ = ["EVENT_TAKEN_UP", "HEADER", "SCAN", "STATE_KEY", "SUBJECT_TURN_WORDS",
-           "WRITER", "block", "carried", "finding_of", "read", "record", "render",
-           "subject_words", "take_up_run"]
+__all__ = ["ENDED_EVENT", "ENDED_SOURCE", "ENDED_TRIGGER", "EVENT_TAKEN_UP", "HEADER",
+           "SCAN", "STATE_KEY", "SUBJECT_TURN_WORDS", "WRITER", "block", "carried",
+           "ended_after", "finding_of", "read", "record", "render", "subject_words",
+           "take_up_run"]

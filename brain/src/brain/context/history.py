@@ -282,6 +282,31 @@ SOCIAL_MARKER = "[spoke first, unprompted]"
 #: wrapper went with it.
 PRESENCE_SOURCE = "presence"
 
+#: BRIEF 509: WHAT THE MICROPHONE OVERHEARD IS NOT HIS WORDS. A `turns` row
+#: with `source='overheard'` is room speech the addressing classifier did not
+#: admit as a turn (`RunEngine.overheard`): it carries the diarizer's tag and,
+#: since 394, his binding -- and until 509 `_entry` rendered it under the
+#: binder's NAME like any turn of his, so on 2026-11-16 the reply to his
+#: "Yeah." (r0e255b8bf936) answered four "Fix You" lyric lines (28141-28144)
+#: as if he had said them. Step 0: 130 of his last 200 replies carried such a
+#: line under "Ryan". The row is not rewritten: the render reads its
+#: `source`, and the line is labelled as what it was, which the robot may
+#: think about and does not answer as his.
+OVERHEARD_SOURCE = "overheard"
+HEARD_LABEL = "heard in the room"
+#: An overheard line while a track plays (the writer's record, below) that no
+#: speaker was identified for is the music, not a person.
+MUSIC_LABEL = "the music"
+#: The key `HistorySource.labelled` puts the track under, on its own copy of
+#: an overheard row the writer recorded as heard during it
+#: (`RunEngine._record_heard_during_track`). Not a `turns` column.
+HEARD_DURING_KEY = "heard_during_track"
+#: That record: one `gateway` ledger row per overheard line written while
+#: `mind.music.playing` named a track, keyed by the row's session and
+#: `turn_seq` and written BEFORE the row, so no refresh can see the row
+#: without it.
+HEARD_DURING_EVENT = "overheard.during_track"
+
 #: `compaction.py:_who` returns the robot's own name for an assistant row.
 #: A knob (`BRAIN_HISTORY_ROBOT_LABEL`) because this brain's persona files are
 #: placeholders and the name is not in them yet.
@@ -1476,6 +1501,19 @@ class SessionHistory:
             #: ATTRIBUTION fixed, not its text hidden.
             body = marker if marker is not None else (text or SILENT_MARKER)
             label = self.robot_label
+        elif row.get("source") == OVERHEARD_SOURCE:
+            #: BRIEF 509: NOT ADMITTED, SO NOT HIS WORDS. Heard in the room --
+            #: or, heard while a track played (`HEARD_DURING_KEY`) with no
+            #: speaker identified (no bound name), the music. Never the name.
+            if not text:
+                return None
+            body = text
+            track = row.get(HEARD_DURING_KEY)
+            if isinstance(track, Mapping) and not row.get(SPEAKER_LABEL_KEY):
+                title = _collapse(str(track.get("title") or ""))
+                label = f'{MUSIC_LABEL} ("{title}")' if title else MUSIC_LABEL
+            else:
+                label = HEARD_LABEL
         else:
             if not text:
                 return None
@@ -2342,10 +2380,49 @@ class HistorySource:
         A COPY of the row, never the store's own mapping: the `turns` row keeps
         its raw tag (`schema.sql`), and only the rendering learns the name.
         """
+        heard = self.heard_during(rows)
         out: list[Mapping[str, Any]] = []
         for row in rows:
             name = self.speaker_label(row)
-            out.append({**row, SPEAKER_LABEL_KEY: name} if name else row)
+            extra: dict[str, Any] = {SPEAKER_LABEL_KEY: name} if name else {}
+            track = heard.get((str(row.get("session_id") or ""), row.get("turn_seq")))
+            if track and row.get("source") == OVERHEARD_SOURCE:
+                extra[HEARD_DURING_KEY] = track
+            out.append({**row, **extra} if extra else row)
+        return out
+
+    #: How far before the oldest overheard row its record is looked for: the
+    #: writer appends it just BEFORE the row, so the gap is the append's own.
+    HEARD_LOOKBACK_S = 60.0
+    #: The records one refresh reads, at most.
+    HEARD_SCAN = 500
+
+    def heard_during(self, rows: Sequence[Mapping[str, Any]]
+                     ) -> dict[tuple[str, Any], Mapping[str, Any]]:
+        """BRIEF 509: `(session_id, turn_seq) -> track` for the overheard
+        `rows` the writer recorded as heard while a track played. One query,
+        none when `rows` hold no overheard line. Never raises."""
+        overheard = [r for r in rows if r.get("source") == OVERHEARD_SOURCE]
+        stamps = sorted(str(r.get("ts")) for r in overheard if r.get("ts"))
+        if not stamps:
+            return {}
+        since = _iso_minus(stamps[0], self.HEARD_LOOKBACK_S)
+        where: dict[str, Any] = {"source": "gateway", "event": HEARD_DURING_EVENT}
+        if since:
+            where["ts"] = {">=": since}
+        try:
+            found = self.store.query("ledger", where=where, order="id asc",
+                                     limit=self.HEARD_SCAN)
+        except Exception:  # noqa: BLE001 - an unread record is a line heard in the room
+            self.log.debug("history: overheard-track records unreadable", exc_info=True)
+            return {}
+        out: dict[tuple[str, Any], Mapping[str, Any]] = {}
+        for entry in found:
+            body = entry.get("json")
+            if isinstance(body, Mapping) and body.get("title"):
+                out[(str(body.get("session_id") or ""), body.get("turn_seq"))] = {
+                    "title": str(body.get("title") or ""),
+                    "artist": str(body.get("artist") or "")}
         return out
 
     def boundary_seq(self, unreadable: int = 0) -> int:

@@ -227,6 +227,27 @@ def scrobble(
     return {"logged": True, "reason": "new track", "row": entry}
 
 
+def playing(store: StoreLike) -> dict[str, Any] | None:
+    """BRIEF 509: the track the brain last read as PLAYING, or None.
+
+    `state.mind.music`'s `last_check` is the scrobbler's newest reading of the
+    zone; a reading of `playing` names its track in `last` (a "same track"
+    check keeps `last`, a new one replaces it). Anything else -- stopped, a
+    skip, no reading yet -- is not playing. The reading is as fresh as the
+    scrobbler's tick and no fresher: it is the brain's own record, not a probe.
+    Never raises.
+    """
+    try:
+        row = state_row(store)
+    except Exception:  # noqa: BLE001 - an unread row is no track
+        return None
+    check = row.get("last_check") if isinstance(row.get("last_check"), Mapping) else {}
+    last = row.get("last") if isinstance(row.get("last"), Mapping) else {}
+    if check.get("state") != PLAYING or not last.get("title"):
+        return None
+    return {"title": str(last.get("title") or ""), "artist": str(last.get("artist") or "")}
+
+
 def skipped(
     store: StoreLike,
     reason: str,
@@ -452,6 +473,7 @@ __all__ = [
     "nightly",
     "normalise",
     "played",
+    "playing",
     "register_faculties",
     "scrobble",
     "set_digest_row",
