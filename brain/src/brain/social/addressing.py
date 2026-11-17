@@ -749,6 +749,7 @@ def step_voice(
     in_flight: bool = False,
     dismissal_confirmed: bool = False,
     run_id: str | None = None,
+    question: bool = False,
 ) -> Step:
     """A `voice` turn arrives. The one question this module exists to answer.
 
@@ -771,6 +772,15 @@ def step_voice(
        because a reply inside the window IS the conversation starting.
     5. the roster's word -- the fail-open, admitted and named.
     6. CLOSED with nothing above it -- overheard, and not answered.
+
+    **BRIEF 520 / DECISION 194: `question`** is the caller's reading that a
+    question the robot put to him is pending (`question_floor.read`: no mute,
+    no "be quiet" of his, not another speaker's line, not answered, the
+    subject kept, the conversation not ended). DATA here, like
+    `dismissal_confirmed`. Where clauses 4 to 6 would overhear him -- an
+    OPENING aimed at nobody, a window run out, CLOSED -- the line opens the
+    conversation by `question` and is answered. The name and a confirmed
+    dismissal are read above it and are untouched.
 
     **260 AMENDMENT 2, AND IT IS A MEASURED FAULT AND NOT A CORNER.** Ryan
     said **"Not now, Reachy."** at 20:04Z on 2026-10-23 and the robot
@@ -867,6 +877,10 @@ def step_voice(
         #: overheard, counted, the window left standing; the name and a
         #: confirmed dismissal are read above and are untouched.
         if state.who is None and (left is None or left > 0.0):
+            if question:
+                return _open(state, who=who, now=now,
+                             reason=rows.ADDRESSING_BY_QUESTION, token=None,
+                             chars=chars, roster=word, run_id=run_id)
             return Step(
                 state=dataclasses.replace(state, overheard=state.overheard + 1),
                 transition=None,
@@ -901,8 +915,18 @@ def step_voice(
             roster=roster,
             in_flight=False,
             run_id=run_id,
+            question=question,
         )
+        #: 520: a Step carries one row, and for his answer it is the open
+        #: his turn caused, so the row agrees with the OPEN state it leaves;
+        #: the window's run-out is the clock's and judged no utterance.
+        if after.transition is not None and after.why == rows.ADDRESSING_BY_QUESTION:
+            return after
         return dataclasses.replace(after, transition=shut.transition or after.transition)
+
+    if question:
+        return _open(state, who=who, now=now, reason=rows.ADDRESSING_BY_QUESTION,
+                     token=None, chars=chars, roster=word, run_id=run_id)
 
     if word in ROSTER_CANNOT_TELL:
         #: THE OLD BYPASS'S INTENT, KEPT, WITH ITS CAUSE ON THE ROW. No

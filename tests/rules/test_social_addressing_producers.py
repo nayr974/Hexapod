@@ -360,7 +360,7 @@ def test_A_REMARK_OPENS_THE_REPLY_WINDOW_FROM_THE_DECISION(store):
     stack = stack_for(store)
     task = moment_task(stack)
 
-    task._note_spoke({"target": "id:Ryan", "rung": 4, "act": True}, SAID)
+    task._note_spoke({"who": "id:Ryan", "rung": 4, "act": True}, SAID)
 
     assert stack.addressing.state == social_rows.ADDRESSING_OPENING
     assert stack.addressing.spoke_at == T0
@@ -393,7 +393,7 @@ def test_AN_UNBOUND_PRODUCER_IS_A_NO_OP_AND_NEVER_A_RAISE(store):
     task._moment = _Moment()
 
     task._tick_addressing(present=[], scene={"muted": True})
-    task._note_spoke({"target": "id:Ryan"})
+    task._note_spoke({"who": "id:Ryan"})
 
 
 def test_A_PRODUCER_THAT_RAISES_DOES_NOT_COST_THE_TICK(store):
@@ -410,7 +410,7 @@ def test_A_PRODUCER_THAT_RAISES_DOES_NOT_COST_THE_TICK(store):
     task.bind_addressing(tick=boom, robot_spoke=lambda who: boom())
 
     task._tick_addressing(present=[], scene={"muted": True})
-    task._note_spoke({"target": "id:Ryan"})
+    task._note_spoke({"who": "id:Ryan"})
 
 
 # --------------------------------------------------------------------------
@@ -456,7 +456,7 @@ def test_THE_FALLING_EDGE_OF_THE_ROBOTS_OWN_SPEECH_RE_STAMPS_THE_BASE(store):
     writer = speaking_writer(store)
     brain_with(stack, writer)
 
-    moment_task(stack)._note_spoke({"target": "id:Ryan", "rung": 4, "act": True}, SAID)
+    moment_task(stack)._note_spoke({"who": "id:Ryan", "rung": 4, "act": True}, SAID)
     assert stack.addressing.spoke_at == T0, "the occasion is the provisional base"
 
     writer.note(True, "enqueue", session_id="reachy")
@@ -486,7 +486,7 @@ def test_A_PERFORM_THAT_DECLINES_TO_SPEAK_DOES_NOT_MOVE_THE_STAMP(store):
     writer = speaking_writer(store)
     brain_with(stack, writer)
 
-    moment_task(stack)._note_spoke({"target": "id:Ryan", "rung": 4, "act": True}, SAID)
+    moment_task(stack)._note_spoke({"who": "id:Ryan", "rung": 4, "act": True}, SAID)
     stack.clock.advance(60.0)
 
     writer.note(False, "drained", session_id="reachy")
@@ -504,7 +504,7 @@ def test_A_BARGE_IN_ENDS_THE_SENTENCE_AS_SURELY_AS_RUNNING_OUT_OF_CLAUSES(store)
     writer = speaking_writer(store)
     brain_with(stack, writer)
 
-    moment_task(stack)._note_spoke({"target": "id:Ryan", "rung": 4, "act": True}, SAID)
+    moment_task(stack)._note_spoke({"who": "id:Ryan", "rung": 4, "act": True}, SAID)
     writer.note(True, "enqueue", session_id="reachy")
     stack.clock.advance(2.0)
     writer.note(False, "cancelled", session_id="reachy")

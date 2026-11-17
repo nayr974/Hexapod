@@ -926,13 +926,16 @@ def test_EVERY_REASON_A_TRANSITION_CAN_CARRY_IS_DECLARED():
         #: closes here is the window alone.
         addr.step_tick(opened(spoke_at=T0 - addr.REPLY_WINDOW_S - 1.0),
                        now=T0, best_f=None),
+        #: BRIEF 520: his answer to the robot's pending question.
+        addr.step_voice(closed(), text="my partner", speaker="id:Ryan", names=NAMES,
+                        now=T0 + 1.0, roster="fresh", question=True),
     ):
         assert step.transition is not None
         produced.add(step.transition.reason)
 
     assert produced <= social_rows.ADDRESSING_REASONS
-    #: Eleven of the twelve declared reasons are reachable here; the
-    #: twelfth is opener 4's, which step 3 wires.
+    #: Twelve of the thirteen declared reasons are reachable here; the
+    #: thirteenth is opener 4's, which step 3 wires.
     assert social_rows.ADDRESSING_REASONS - produced == {
         social_rows.ADDRESSING_BY_ADDRESSED
     }

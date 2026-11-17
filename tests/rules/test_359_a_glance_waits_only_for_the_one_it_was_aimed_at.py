@@ -118,7 +118,7 @@ class Rig:
         #: act is one that was said.
         said = {"performed": True, "reason": "", "rung": rung,
                 "words": {"admitted": True, "reason": "", "text": "Hello there."}}
-        self.task._note_spoke({"target": who, "rung": rung, "act": True}, said)
+        self.task._note_spoke({"who": who, "rung": rung, "act": True}, said)
 
     async def say(self, text: str, speaker: str = "speaker_1",
                   speaker_epoch: str = "40926bc0"):

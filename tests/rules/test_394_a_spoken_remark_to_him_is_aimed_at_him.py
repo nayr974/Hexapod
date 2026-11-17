@@ -53,7 +53,7 @@ async def remark(acts: Acts, *, target: str | None, text: str) -> None:
     """A want-less spoken remark through `MomentTask._perform`, the production
     caller, with `perform` returning delivered words."""
     acts.result = _words(text)
-    await acts.rig.task._perform({"target": target, "rung": social_rows.RUNG_WORDS,
+    await acts.rig.task._perform({"who": target, "rung": social_rows.RUNG_WORDS,
                                   "act": True, "why": "topic"})
 
 
@@ -137,7 +137,7 @@ async def test_a_wordless_act_opens_no_window(store, monkeypatch):
     and no who source is counted for a window that was never opened."""
     acts = Acts(store, monkeypatch, present=(RYAN,))
     acts.result = _glance(social_rows.RUNG_COMPOSED)
-    await acts.rig.task._perform({"target": None, "rung": social_rows.RUNG_COMPOSED,
+    await acts.rig.task._perform({"who": None, "rung": social_rows.RUNG_COMPOSED,
                                   "act": True, "why": "topic"})
     assert acts.state == social_rows.ADDRESSING_CLOSED
     assert acts.rig.transitions() == []

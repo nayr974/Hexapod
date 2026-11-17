@@ -2424,8 +2424,12 @@ class GateStack:
         #: taken at the top of `_decide`, before any await, so the late row's
         #: `ts` is the same number it would have carried. The late row is the
         #: same row, written later.
+        #: BRIEF 520: whether a question the robot put to him is pending.
+        #: Its store reads run off the loop (494's idiom), and only when the
+        #: state is not OPEN -- an open conversation admits him already.
+        question = await self._question_floor(turn, room, wall)
         ruling = self._addressing(turn, room, now, wall, details,
-                                  dismissal_confirmed=confirmed)
+                                  dismissal_confirmed=confirmed, question=question)
         stands = self._apply(ruling, self.config.addressing_mode, trace)
         #: AFTER `_apply` AND ABOVE ITS RETURN, so the ask still happens on
         #: every turn that reached this gate -- including the ones the gate
@@ -2954,6 +2958,7 @@ class GateStack:
         details: dict[str, Any] | None = None,
         *,
         dismissal_confirmed: bool = False,
+        question: tuple[bool, str, Mapping[str, Any]] | None = None,
     ) -> Ruling:
         """Is this utterance the robot's to answer? Design 3.2, brief 228.
 
@@ -3015,6 +3020,8 @@ class GateStack:
                 #: (`note_arrival`, `note_robot_spoke`, the speech edges,
                 #: `tick`) pass nothing and their rows keep the null.
                 run_id=turn.run_id,
+                #: BRIEF 520: the pending question, read by `_question_floor`.
+                question=bool(question and question[0]),
             )
             if step.why == _social_rows().ADDRESSING_WHY_NO_WHO:
                 self._addressing_counts["reply_refused_no_who"] += 1
@@ -3032,6 +3039,12 @@ class GateStack:
                 "overheard": step.state.overheard,
                 "window_left_s": step.state.window_left(now),
             }
+            if question is not None:
+                #: 520: the floor's word on the gate row, and the question's
+                #: turn and kind when there was one.
+                detail["question"] = question[1]
+                detail["question_turn"] = question[2].get("question_turn")
+                detail["question_kind"] = question[2].get("kind")
             if details is not None:
                 details["addressing"] = dict(detail)
             if step.admit:
@@ -3048,6 +3061,36 @@ class GateStack:
             if self._swallowed is not None:
                 self._swallowed(SWALLOWED_SITE_GATE_ADDRESSING, exc)
             return Ruling(False, "addressing:fail-open")
+
+    async def _question_floor(
+        self, turn: Turn, room: Mapping[str, Any] | None, wall: float
+    ) -> tuple[bool, str, Mapping[str, Any]] | None:
+        """BRIEF 520: is a question the robot put to him pending for this line?
+
+        `social/question_floor.py` decides; this reads the room's count with
+        the floor gate's own window and runs the store reads in a thread.
+        None when there is nothing to ask: the gate is OFF, the state is
+        already OPEN, or the line is a fragment already being answered.
+        Never raises: a fault is no floor, and the ordinary rules judge.
+        """
+        try:
+            if (self.config.addressing_mode == MODE_OFF or self.store is None
+                    or bool(turn.supersedes_run_id)
+                    or getattr(self.addressing, "open", False)):
+                return None
+            from ..social import question_floor
+
+            n_present = n_present_from(
+                room, wall, fresh_s=self.config.floor_n_present_fresh_s)
+            return await asyncio.to_thread(
+                question_floor.read, self.store, session_id=turn.session_id,
+                text=turn.text or "", speaker=turn.speaker,
+                speaker_epoch=turn.speaker_epoch, n_present=n_present)
+        except Exception as exc:  # noqa: BLE001
+            log.debug("addressing: the question floor was not read", exc_info=True)
+            if self._swallowed is not None:
+                self._swallowed(SWALLOWED_SITE_GATE_ADDRESSING, exc)
+            return None
 
     async def _dismissal_confirmed(self, turn: Turn, wall: float) -> bool:
         """TASK 253: ask the engine whether this sentence silences the robot.

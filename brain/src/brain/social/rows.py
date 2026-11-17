@@ -558,11 +558,18 @@ ADDRESSING_BY_SILENCE = "silence"
 #: which is the whole question 104 was asked to settle.
 ADDRESSING_BY_UNANSWERED = "unanswered"
 
+#: **BRIEF 520 / DECISION 194: HIS ANSWER TO THE ROBOT'S OWN QUESTION.** An
+#: open, from CLOSED or an OPENING the ordinary rules would not admit him
+#: from (aimed at nobody, or past its window): the robot's spoken question is
+#: pending and his line is its answer (`question_floor`).
+ADDRESSING_BY_QUESTION = "question"
+
 ADDRESSING_REASONS: frozenset[str] = frozenset({
     ADDRESSING_BY_NAME, ADDRESSING_BY_ARRIVAL, ADDRESSING_BY_WAKE,
     ADDRESSING_BY_ADDRESSED, ADDRESSING_BY_REPLY, ADDRESSING_BY_REMARK,
     ADDRESSING_BY_DECAY, ADDRESSING_BY_DISMISSAL, ADDRESSING_BY_DEPARTURE,
     ADDRESSING_BY_MUTE, ADDRESSING_BY_SILENCE, ADDRESSING_BY_UNANSWERED,
+    ADDRESSING_BY_QUESTION,
 })
 
 #: **BRIEF 385: A WINDOW OPENS ON SPEECH OR ON HIM, AND NOTHING ELSE.** The
@@ -594,7 +601,7 @@ WINDOW_NONE_REASONS: tuple[str, ...] = (
     WINDOW_NONE_WORDLESS, WINDOW_NONE_EMPTY_ROOM,
 )
 #: **BRIEF 394: HOW A SPOKEN ACT'S WINDOW CHOSE ITS `who`.** In order: the
-#: agenda item's person (the decision's `target`); else the ONE known person
+#: agenda item's person (the decision's `who`, 520); else the ONE known person
 #: (`id:` roster key) on the act's roster; else the known person on that
 #: roster its `[LOOK:<name>]` names; else nobody, `who` null, and decision
 #: 138 refuses a reply as it always has. On the `social.addressing` row as
@@ -1539,6 +1546,7 @@ __all__ = [
     "ADDRESSING_BY_NAME",
     "ADDRESSING_BY_REMARK",
     "ADDRESSING_BY_REPLY",
+    "ADDRESSING_BY_QUESTION",
     "ADDRESSING_BY_SILENCE",
     "ADDRESSING_BY_WAKE",
     "ADDRESSING_CHARS",

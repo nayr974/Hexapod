@@ -87,7 +87,7 @@ class Acts:
 
     async def act(self, *, rung: int, act: bool = True, result: dict) -> None:
         self.result = result
-        await self.rig.task._perform({"target": WHO, "rung": rung, "act": act,
+        await self.rig.task._perform({"who": WHO, "rung": rung, "act": act,
                                       "why": "act" if act else "cost"})
 
     @property

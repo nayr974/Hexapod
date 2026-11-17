@@ -3142,7 +3142,7 @@ class MomentTask:
         self._in_conversation = in_conversation
         #: TASK 316: the same tick's roster, stashed beside it and for the same
         #: reason. These are ROSTER KEYS, which is what the scene's `people`
-        #: carry and what `_note_spoke` already reads off a decision's `target`.
+        #: carry and what `_note_spoke` already reads off a decision's `who` (520).
         self._present_keys = [w for w in present if isinstance(w, str)]
         openings: list[tuple[int, dict[str, Any]]] = []
         answered: set[str] = set()
@@ -4334,8 +4334,9 @@ class MomentTask:
                     result: Mapping[str, Any] | None = None) -> None:
         """Tell the addressing state machine what the robot's act SAID.
 
-        The person is the decision's `target`, which is the roster key the
-        act is aimed at; None for an act aimed at the room, which
+        The person is the decision's `who` (520; it read `target`, which no
+        decision carries), which is the roster key the act is aimed at; None
+        for an act aimed at the room, which
         `step_robot_spoke` takes -- an OPENING with no `who` is the robot
         talking to nobody in particular and the window is still the window.
 
@@ -4350,7 +4351,7 @@ class MomentTask:
 
         **BRIEF 394: A SPOKEN ACT'S WINDOW IS AIMED AT THE PERSON IT WAS FOR.**
         When a window opens, `who` is the item's person (the decision's
-        `target`), else the one known person on the act's roster, else the
+        `who`), else the one known person on the act's roster, else the
         known person there its LOOK names, else None -- `_window_who`. A None
         `who` is still decision 138's opening aimed at nobody.
 
@@ -4359,7 +4360,14 @@ class MomentTask:
         if self._note_robot_spoke is None:
             return
         try:
-            who = decision.get("target")
+            #: **BRIEF 520: `who`, THE DECISION'S OWN KEY.** This read
+            #: `target`, which is the CANDIDATE's attribute and a key no
+            #: decision carries (`_decide` builds `{"who": who, ...}`), so the
+            #: item's person never reached a window: `who_source: item` on 0
+            #: of 31 remark rows on gx10-1 since 394, and at 05:25:17Z on
+            #: 2026-11-17 "Who's Allison?" to `id:Ryan` opened on nobody and
+            #: his answer was ruled `no_who`.
+            who = decision.get("who")
             who = str(who) if isinstance(who, str) and who else None
             none = self._no_window_reason(decision, result)
             if none == rows.WINDOW_NONE_BID:
@@ -4378,7 +4386,7 @@ class MomentTask:
                     result: Mapping[str, Any] | None) -> tuple[str | None, str]:
         """BRIEF 394: the person a spoken act's window is aimed at, and how.
 
-        1. the item's person: the decision's `target`, as it always was;
+        1. the item's person: the decision's `who` (520);
         2. else the ONE known person (`id:` roster key) on `_present_keys`,
            the roster this act was decided on -- at 17:26Z on 2026-11-07 the
            want-less remark had no target, he was the one known face, and
