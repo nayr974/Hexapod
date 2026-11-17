@@ -2280,7 +2280,14 @@ overheard); it may ask him to fill a gap; NO filing by hand or voice, the system
 console review page. The draft (`docs/architecture/topics-design-draft.md`, a separate agent's, being revised
 to the rulings) is committed when revised and briefed landing by landing. Brief 540 written from its code read:
 an answered question is kept nowhere recall reads, and `inferred` files as `observed`.
-Next: 539, 540, 536, 534, 537, then the pages' first landing; HIS WORD on the call; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+539 DONE (2026-11-17 23:04Z; f2129ab5 on origin 23:03:19Z 11-17, tests and audit only, no restart). NO DEFECT: his task
+already wakes a drowsy robot (it goes out as trigger="timer" and 535's `GateStack._early_wake` brings the robot
+up); the only drowsy hold, room_tasks.py:222, holds the robot's OWN task. 538's "waits while drowsy" meant
+that and was worded ambiguously. "His" = the row's asked_by == "ryan" (the tool's default). 6 tests pin it.
+THE TOPICS DESIGN IS COMMITTED (f4a9140d4, `docs/architecture/topics-design-draft.md`, ten landings, none open);
+a second agent on the planning box writes draft code to `draft/topic-pages`, untested, for gx10-2 to test and
+fix landing by landing (his word).
+Next: 540, 536, 534, 537, then the pages' first landing; HIS WORD on the call; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2698,7 +2705,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 539 (a reminder he asked for wakes a drowsy robot) -> 540 (what he answers when the robot asks is kept) -> 536 (the console sets the beeps' level) -> 534 (an error on his turn does not end in silence) -> 537 (test_wait_on passes whatever else runs) -> then briefs from it and his reports. THE PLANNING
+party once 347 is done. Order: 540 (what he answers when the robot asks is kept) -> 536 (the console sets the beeps' level) -> 534 (an error on his turn does not end in silence) -> 537 (test_wait_on passes whatever else runs) -> then briefs from it and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2721,7 +2728,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 539 (`docs/tasks/539-a-reminder-he-asked-for-wakes-a-drowsy-robot.md`): NOW; then 540 (`docs/tasks/540-what-he-answers-is-kept.md`), 536 (`docs/tasks/536-the-console-sets-the-level-of-the-beeps.md`), 534 (`docs/tasks/534-an-error-on-his-turn-does-not-end-in-silence.md`), 537 (`docs/tasks/537-test-wait-on-passes-whatever-else-runs.md`). 476-538 LANDED (538: 554ad1a0); 518, 523, 524, 529 reads, no commit.
+2a. 540 (`docs/tasks/540-what-he-answers-is-kept.md`): NOW; then 536 (`docs/tasks/536-the-console-sets-the-level-of-the-beeps.md`), 534 (`docs/tasks/534-an-error-on-his-turn-does-not-end-in-silence.md`), 537 (`docs/tasks/537-test-wait-on-passes-whatever-else-runs.md`), then topic pages from `draft/topic-pages`. 476-539 LANDED (539: f2129ab5); 518, 523, 524, 529 reads, no commit.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
