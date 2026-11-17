@@ -81,6 +81,9 @@ CONTRACT_PATHS = {
     "/api/mind/route",
     "/api/mind/night",
     "/api/mind/speech",
+    # Topic pages (topics-design-draft 3.8): the read-only review page.
+    "/api/mind/pages",
+    "/api/mind/pages/{page_id}",
     # Task 191: the inner life's passes, collapsed, for the chat.
     "/api/mind/inner_life",
     "/api/perception/objects",
@@ -139,6 +142,9 @@ VIEW_IDS = (
     # perception views (task 33 Part C). The room and the fault line are pages;
     # a person is the World person page, not a view of its own.
     "affect", "route", "nights", "speech",
+    # Topic pages (topics-design-draft 3.8): the read-only review page, under
+    # the Remember group's own section.
+    "pages",
     "room", "faults",
     # Task 257: the SOUL.md page, reached from the Think group's own section
     # (`nav: false`, like the mind's history pages). Ryan asked to see and

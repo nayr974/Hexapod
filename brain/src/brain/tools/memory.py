@@ -929,6 +929,135 @@ def _rearm_near(store: Any, question: str, key: str) -> str | None:
     return near[0]
 
 
+# --------------------------------------------------------------------------
+# topic pages (topics-design-draft 3.7): `about` naming a page
+# --------------------------------------------------------------------------
+
+#: The levels `recall_memory(about=, depth=)` answers with. `rows` is the
+#: ground: the member rows themselves, each by its own existing line.
+PAGE_DEPTH_ROWS = "rows"
+PAGE_FORGOTTEN_NOTE = "nothing is kept about that: it was forgotten on request."
+PAGE_CANDIDATE_MARK = "candidate, not yet kept"
+
+
+def _turn_by_id(store: Any, ref: str) -> Mapping[str, Any] | None:
+    rows = store.query("turns", where={"id": int(ref[1:])}, limit=1)
+    return rows[0] if rows else None
+
+
+def _ledger_by_id(store: Any, ref: str) -> Mapping[str, Any] | None:
+    rows = store.query("ledger", where={"id": int(ref[1:])}, limit=1)
+    return rows[0] if rows else None
+
+
+def page_member_line(store: Any, member: Mapping[str, Any],
+                     today: _dt.date | None = None) -> tuple[str, str]:
+    """One member of a page as `(when, line)`, rendered by its OWN existing
+    line (`fact_line`, `residents.note_for_key`, `goals.finding_note`), its
+    standing first. ("", "") when the row is gone or not in force: a
+    retracted fact is never listed, whatever the page row still holds."""
+    from mind import goals as mind_goals
+    from mind import pages as mind_pages
+    from mind import people as mind_people
+    from mind import residents as mind_residents
+
+    ref = str(member.get("ref") or "")
+    kind = str(member.get("kind") or "")
+    standing = str(member.get("standing") or "")
+    if str(member.get("held") or "") == mind_pages.HELD_CANDIDATE:
+        standing = f"{standing} ({PAGE_CANDIDATE_MARK})"
+    when = str(member.get("at") or "")
+    line = ""
+    if kind == mind_pages.K_FACT:
+        row = store.get("state", ref)
+        payload = row.get("json") if isinstance(row, Mapping) else None
+        if isinstance(payload, Mapping) and payload.get("fact") \
+                and fact_in_force(payload, today):
+            when = str(payload.get("at") or payload.get("last_seen") or when)
+            return when, fact_line(ref, standing, when[:16], str(payload.get("who") or ""),
+                                   str(payload.get("fact")))
+        return "", ""
+    if kind == mind_pages.K_CURIOSITY:
+        question = mind_residents.note_for_key(store, ref)
+        line = f"a question of mine: {question}" if question else ""
+    elif kind == mind_pages.K_GOAL:
+        state = mind_goals.load(store)
+        goal = next((g for g in (*state.get("goals", ()), *state.get("archived", ()))
+                     if isinstance(g, Mapping) and str(g.get("id") or "") == ref), None)
+        if goal is not None:
+            step = " ".join(str(goal.get("next_step") or "").split())
+            line = (f"a goal of mine ({goal.get('status') or 'active'}): "
+                    f"{goal.get('title')}" + (f"; next: {step}" if step else ""))
+        elif member.get("text"):
+            line = f"a goal of mine (closed): {member['text']}"
+    elif kind == mind_pages.K_FINDING:
+        line = mind_goals.finding_note(store, ref) or (
+            f"What I found out: {member['text']}" if member.get("text") else "")
+    elif kind == mind_pages.K_PERSON:
+        key = ref[len(mind_pages.PEOPLE_REF_PREFIX):]
+        record = (mind_people.load(store).get("people") or {}).get(key)
+        if isinstance(record, Mapping):
+            summary = " ".join(str(record.get("summary") or "").split())
+            line = (f"someone I have met (first {record.get('first_met')}, last seen "
+                    f"{record.get('last_seen')})" + (f": {summary}" if summary else ""))
+    elif kind == mind_pages.K_TURN and ref[1:].isdigit():
+        row = _turn_by_id(store, ref)
+        if row is not None and str(row.get("text") or "").strip():
+            when = str(row.get("ts") or when)
+            line = " ".join(str(row.get("text")).split())
+    elif kind == mind_pages.K_MOMENT and ref[1:].isdigit():
+        row = _ledger_by_id(store, ref)
+        payload = row.get("json") if isinstance(row, Mapping) else None
+        if isinstance(payload, Mapping):
+            when = str(row.get("ts") or when)
+            content = payload.get("content")
+            line = " ".join(str(
+                payload.get("moment") or payload.get("text")
+                or (content.get("query") if isinstance(content, Mapping) else "")
+                or "").split())
+    elif member.get("text"):
+        line = str(member["text"])
+    if not line:
+        return "", ""
+    return when, " · ".join(p for p in (standing, when[:16], line) if p)
+
+
+def recall_page_rows(store: Any, page: Mapping[str, Any], *, since: str | None,
+                     budget: int, today: _dt.date | None = None
+                     ) -> tuple[list[str], dict[str, int], int]:
+    """The `rows` level of a page: every member by its own line, the kept
+    rows by kind and then the candidates, newest first inside a kind, inside
+    `budget` tokens. Returns `(lines, counts by kind, how many the budget
+    left out)`."""
+    from mind import pages as mind_pages
+
+    from ..context.blocks import approx_tokens
+
+    order = {k: i for i, k in enumerate(mind_pages.KINDS)}
+    rendered: list[tuple[int, int, str, str, str]] = []
+    for member in mind_pages.members(page):
+        when, line = page_member_line(store, member, today)
+        if not line or not _since_ok(when, since):
+            continue
+        candidate = str(member.get("held") or "") == mind_pages.HELD_CANDIDATE
+        rendered.append((int(candidate), order.get(str(member.get("kind")), len(order)),
+                         when, str(member.get("kind") or ""), line))
+    rendered.sort(key=lambda r: r[2], reverse=True)
+    rendered.sort(key=lambda r: (r[0], r[1]))
+    lines: list[str] = []
+    counts: dict[str, int] = {}
+    spent = cut = 0
+    for _, _, _, kind, line in rendered:
+        cost = approx_tokens(line)
+        if spent + cost > budget:
+            cut += 1
+            continue
+        spent += cost
+        lines.append(line)
+        counts[kind] = counts.get(kind, 0) + 1
+    return lines, counts, cut
+
+
 def _text(arguments: Mapping[str, Any], name: str, *, required: bool = True) -> str:
     value = arguments.get(name)
     if value is None:
@@ -1899,6 +2028,37 @@ def build(config: ToolsConfig) -> list[Tool]:
     # announce rule is a threshold on a measured cost rather than "every tool
     # gets a line": a robot that says "one moment" before filing a fact the
     # person just told it is narrating its own bookkeeping.
+    async def _recall_page(ctx: Any, page: Mapping[str, Any], *, query: str,
+                           since: str | None) -> dict[str, Any]:
+        """TOPIC PAGES (3.7): the answer when `about` names a page. A READ:
+        the page row and its members' own rows, nothing written but the
+        call's own counting row."""
+        if page.get("forgotten"):
+            return {"ok": True, "found": 0, "memories": [], "note": PAGE_FORGOTTEN_NOTE}
+        budget = story_budget(getattr(ctx, "turn_source", None))
+        try:
+            lines, counts, cut = await asyncio.to_thread(
+                recall_page_rows, ctx.store, page, since=since, budget=budget)
+        except Exception as exc:  # noqa: BLE001 - a read never costs the turn
+            log.warning("recall_memory: the page could not be read", exc_info=True)
+            return {"ok": False, "error": repr(exc)}
+        with contextlib.suppress(Exception):
+            await asyncio.to_thread(
+                _append_ledger, ctx.store, source,
+                {**_base(ctx, "recall_memory"), "query_chars": len(query), "kind": "any",
+                 "since": bool(since), "until": False, "about": True, "page": True,
+                 "depth": PAGE_DEPTH_ROWS, "cut": cut, "budget": budget,
+                 "hits": len(lines), "by_kind": counts, "at": _now()})
+        out: dict[str, Any] = {"ok": True, "found": len(lines), "memories": lines,
+                               "page": str(page.get("name") or page.get("id") or ""),
+                               "depth": PAGE_DEPTH_ROWS}
+        if cut:
+            out["note"] = (f"{cut} more not shown (over the {budget}-token budget); "
+                           "narrow it with since")
+        elif not lines:
+            out["note"] = "I keep a page on that and nothing is filed under it yet."
+        return out
+
     async def recall_memory(arguments: Mapping[str, Any], ctx: Any) -> dict[str, Any]:
         """TASK 254: ask a question of your own memory. A READ, and the only one.
 
@@ -1955,17 +2115,28 @@ def build(config: ToolsConfig) -> list[Tool]:
             #: FOR EVERYTHING ELSE**, which no `required` list can say. A
             #: `day` or `week` call with neither a term nor a bound is a
             #: schema error and not a dump of the autobiography.
+            #: TOPIC PAGES (3.7): `about` naming a page is answered from the
+            #: page, and then no query is needed. Only under the default
+            #: kind: a named kind keeps its own leg and `about`'s old meaning.
+            page = None
+            if about and kind == "any":
+                from mind import pages as mind_pages
+
+                page = await asyncio.to_thread(mind_pages.lookup, ctx.store, about)
             if kind in STORY_KINDS and story_recall:
                 if not query and since is None and until is None:
                     raise SchemaError(
                         f"{kind} needs a query, a date range (since and/or "
                         f"until), or both")
-            elif not query:
+            elif not query and page is None:
                 raise SchemaError("query is required")
             if since and until and until < since:
                 raise SchemaError("until is before since")
         except SchemaError as exc:
             return {"ok": False, "error": str(exc)}
+
+        if page is not None:
+            return await _recall_page(ctx, page, query=query, since=since)
 
         #: **BRIEF 403: A DAY OR A WEEK ASKED FOR IS RETURNED WHOLE.** Whole
         #: when the kind is `day` or `week`, when the query names a day, a

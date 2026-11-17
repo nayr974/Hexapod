@@ -58,6 +58,9 @@ ENGINE_MODULES = (
     #: BRIEF 450: the interest engine, in the reserved ORDER 44. Deterministic,
     #: no model call; `deps` orders the run and this tuple only the import.
     "interests",
+    #: TOPIC PAGES (topics-design-draft): the filing leg (ORDER 45, no model)
+    #: and the card writer (ORDER 62), both registered by `pages`.
+    "pages",
     "rituals",
     "episodic",
     "people",
@@ -103,6 +106,8 @@ ORDER: dict[str, int] = {
     "lived": 40,
     "mood_integrate": 42,
     "interests": 44,
+    #: Topic pages: filing by key and by the matcher, no model call.
+    "pages": 45,
     "goals": 46,
     "curiosity": 48,
     "people": 50,
@@ -111,6 +116,8 @@ ORDER: dict[str, int] = {
     "episodic": 56,
     "concepts": 58,
     "self_intentions": 60,
+    #: Topic pages: the card writer, one model call per touched or due page.
+    "page_cards": 62,
     # 03:40 -- the nightly note.
     "correspond": 70,
     # The reflective faculties (Part C), after the memory is written.

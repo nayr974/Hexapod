@@ -1,0 +1,761 @@
+"""Topic pages: one page per subject the robot knows about.
+
+`docs/architecture/topics-design-draft.md` (decision 201). A page is an
+INTEREST ENTRY GIVEN A BODY: the entry (`mind.interests`) stays the index and
+keeps the strength; the page (`state.mind.page.<id>`) holds what is filed
+under it. Nothing here is a second list of subjects, a second matcher or a
+second ledger.
+
+THE TRUTH IS THE LEDGER SERIES. Belonging is an appended row (`page.filed`,
+`page.kept`, `page.unfiled`, source `becoming`); no raw row is touched and
+none is deleted. The page row is a VIEW rebuilt from the series
+(`membership`), so losing a page row loses nothing.
+
+FILING IS THE SYSTEM'S OWN (ruling 3): by key (`collect_keyed`), by the
+writer when it writes (`file_written`), by the one matcher as a candidate
+(`collect_matched`). There is no route by voice or by hand.
+
+STANDING (`told`, `found`, `seen`, `heard`, `thought`) is computed here from
+a row's origin, never by a model. What the microphone only overheard is
+`heard`: never his words, never mints a page, never a known line.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import logging
+import re
+from collections.abc import Iterable, Mapping, Sequence
+from datetime import date as _date
+from typing import Any
+
+from . import interests
+from .common import (
+    DEFAULT_TZ,
+    REFLECTIVE_SOURCES,
+    StoreLike,
+    append_ledger,
+    epoch,
+    iso,
+    read_state,
+    slug,
+    truncate,
+    write_state,
+)
+
+log = logging.getLogger("mind.pages")
+
+WRITER = "mind.pages"
+#: A page's row is `state.mind.page.<id>`.
+STATE_PREFIX = "mind.page."
+#: The interests' own source (`ledger.source` is CHECK-constrained).
+LEDGER_SOURCE = interests.LEDGER_SOURCE
+PASS_EVENT = "pages.pass"
+PASS_STATE = "mind.pages"
+
+EV_FILED = "page.filed"
+#: A candidate the nightly writer kept (3.2 route 3). The design names no
+#: event for it; without one the page row could not be rebuilt from the series.
+EV_KEPT = "page.kept"
+EV_UNFILED = "page.unfiled"
+EV_APART = "page.apart"
+EV_REVISED = "page.revised"
+EV_LINK_PROPOSED = "page.link_proposed"
+EV_LINK_KEPT = "page.link_kept"
+EV_LINK_REFUSED = "page.link_refused"
+MEMBER_EVENTS: tuple[str, ...] = (EV_FILED, EV_KEPT, EV_UNFILED)
+#: Every event of the series, for the console's review page.
+REVIEW_EVENTS: tuple[str, ...] = (*MEMBER_EVENTS, EV_APART, EV_REVISED, EV_LINK_PROPOSED,
+                                  EV_LINK_KEPT, EV_LINK_REFUSED)
+
+VIA_KEY = "key"
+VIA_WRITER = "writer"
+VIA_MATCHED = "matched"
+
+HELD_KEPT = "kept"
+HELD_CANDIDATE = "candidate"
+
+TOLD = "told"
+FOUND = "found"
+SEEN = "seen"
+HEARD = "heard"
+THOUGHT = "thought"
+STANDINGS: tuple[str, ...] = (TOLD, FOUND, SEEN, HEARD, THOUGHT)
+#: Ruling 1: a page is minted from what he tells it, what it sees and what it
+#: looked up; never from overheard speech, never from its own inner life.
+MINTING: frozenset[str] = frozenset({TOLD, FOUND, SEEN})
+#: 3.2: what may stand behind a known line. `heard` and `thought` are listed
+#: apart and never "known".
+KNOWABLE: frozenset[str] = frozenset({TOLD, FOUND, SEEN})
+
+K_FACT = "fact"
+K_CURIOSITY = "curiosity"
+K_GOAL = "goal"
+K_FINDING = "finding"
+K_PERSON = "person"
+K_TURN = "turn"
+K_MOMENT = "moment"
+K_DAY = "day"
+K_NOTE = "note"
+KINDS: tuple[str, ...] = (K_FACT, K_CURIOSITY, K_GOAL, K_FINDING, K_PERSON, K_TURN,
+                          K_MOMENT, K_DAY, K_NOTE)
+
+#: Whose turns are HIS (`brain.row_keys.HIS_TURN_SOURCES`, respelled: `mind`
+#: does not import `brain`; `interests.HIS_SOURCES` is the same pair).
+HIS_SOURCES = interests.HIS_SOURCES
+OVERHEARD_SOURCE = "overheard"
+#: `mind.people.PRIMARY`: he gets no page (3.1), his life is its subjects.
+PRIMARY = "ryan"
+PEOPLE_REF_PREFIX = "mind.people:"
+FACT_PREFIX = "fact."
+#: `brain.tools.memory.slug(who, limit=24)`, respelled (`person_id`).
+PERSON_ID_CHARS = 24
+REFUSED_FORGOTTEN = "forgotten"
+REFUSED_PRIMARY = "he gets no page"
+REFUSED_NOT_MINTING = "this standing mints no page"
+REFUSED_NO_PAGE = "no page"
+WHY_WITHDRAWN = "withdrawn"
+#: A filed row's snapshot of a source row that does not last (a goal keeps
+#: its newest four findings only).
+TEXT_CHARS = 600
+TIMEOUT_S = 120.0
+
+_NOT_SLUG = re.compile(r"[^a-z0-9]+")
+_PAGE_ID = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+
+
+# ------------------------------------------------------------------- names
+
+
+def person_id(name: object) -> str:
+    """A person page's id: the slug `fact.<who>` uses
+    (`brain.tools.memory.slug(who, limit=24)`; a test holds the two equal).
+    "" for no name. Pure."""
+    flat = _NOT_SLUG.sub("-", str(name or "").strip().lower()).strip("-")
+    if not flat:
+        return ""
+    if len(flat) <= PERSON_ID_CHARS:
+        return flat
+    digest = hashlib.sha256(flat.encode("utf-8")).hexdigest()[:8]
+    return f"{flat[: PERSON_ID_CHARS - 9].rstrip('-')}-{digest}"
+
+
+def is_page_id(text: object) -> bool:
+    return isinstance(text, str) and 0 < len(text) <= 64 and bool(_PAGE_ID.match(text))
+
+
+def page_key(pid: str) -> str:
+    return f"{STATE_PREFIX}{pid}"
+
+
+def fact_who(key: object) -> str:
+    """The `<who>` of a `fact.<who>.<kind>.<slug>` key, or ""."""
+    parts = str(key or "").split(".")
+    return parts[1] if len(parts) >= 4 and parts[0] == "fact" else ""
+
+
+# ------------------------------------------------------------------ the row
+
+
+def empty_page(pid: str, *, name: str = "", kind: str = interests.KIND_SUBJECT
+               ) -> dict[str, Any]:
+    """The page row's shape (design section 4), declared in one place."""
+    return {"id": pid, "name": name, "kind": kind, "version": 1,
+            "members": [], "unfiled": {}, "counts": {}, "last_touched": None,
+            "merged_into": "", "forgotten": False}
+
+
+def load_page(store: StoreLike, pid: str) -> dict[str, Any] | None:
+    """The page row as stored (not followed through a merge), or None."""
+    row = read_state(store, page_key(pid))
+    if not isinstance(row, Mapping):
+        return None
+    page = empty_page(pid)
+    page.update(row)
+    return page
+
+
+def save_page(store: StoreLike, page: dict[str, Any], *, now: float) -> bool:
+    page["counts"] = counts_of(page)
+    page["ts"] = now
+    page["at"] = iso(now)
+    return write_state(store, page_key(str(page["id"])), page, writer=WRITER)
+
+
+def all_pages(store: StoreLike) -> list[dict[str, Any]]:
+    """Every page row, ordered by id. Never raises."""
+    try:
+        rows = store.query("state", where={"key": {"like": f"{STATE_PREFIX}%"}}, order="key")
+    except Exception:  # noqa: BLE001 - a read never costs the caller
+        log.warning("pages: the page rows could not be read", exc_info=True)
+        return []
+    out = []
+    for row in rows:
+        payload = row.get("json")
+        key = str(row.get("key") or "")
+        if isinstance(payload, Mapping) and key.startswith(STATE_PREFIX):
+            page = empty_page(key[len(STATE_PREFIX):])
+            page.update(payload)
+            out.append(page)
+    return out
+
+
+def members(page: Mapping[str, Any], *, held: str | None = None) -> list[dict[str, Any]]:
+    return [m for m in (page.get("members") or ()) if isinstance(m, dict)
+            and (held is None or str(m.get("held") or HELD_KEPT) == held)]
+
+
+def member(page: Mapping[str, Any], ref: str) -> dict[str, Any] | None:
+    return next((m for m in members(page) if m.get("ref") == ref), None)
+
+
+def counts_of(page: Mapping[str, Any]) -> dict[str, int]:
+    """Members by kind, with the candidates counted apart."""
+    out: dict[str, int] = {}
+    for m in members(page):
+        if str(m.get("held") or HELD_KEPT) == HELD_CANDIDATE:
+            out["candidates"] = out.get("candidates", 0) + 1
+            continue
+        kind = str(m.get("kind") or "")
+        out[kind] = out.get(kind, 0) + 1
+    return out
+
+
+def forgotten_ids(store: StoreLike) -> set[str]:
+    """The page ids `people.forget` tombstoned (`mind.people.forgotten`)."""
+    from . import people
+
+    try:
+        return {person_id(n) for n in (people.load(store).get("forgotten") or ())} - {""}
+    except Exception:  # noqa: BLE001
+        log.warning("pages: the forgotten list could not be read", exc_info=True)
+        return set()
+
+
+# ------------------------------------------------------------ the standing
+
+
+def run_source(store: StoreLike, run_id: object, cache: dict[str, str] | None = None) -> str:
+    """The `turns.source` of the turn of his a run answered, or "" when the
+    run has no such turn (a robot-started pass) or cannot be read."""
+    rid = str(run_id or "").strip()
+    if not rid:
+        return ""
+    if cache is not None and rid in cache:
+        return cache[rid]
+    found = ""
+    try:
+        rows = store.query("turns", where={"run_id": rid, "role": "user"}, limit=1)
+        found = str((rows[0].get("source") if rows else "") or "")
+    except Exception:  # noqa: BLE001
+        log.warning("pages: a run's turn could not be read", exc_info=True)
+    if cache is not None:
+        cache[rid] = found
+    return found
+
+
+def fact_standing(payload: Mapping[str, Any], turn_source: str = "") -> str:
+    """A fact's standing from its origin. An overheard turn is `heard`
+    whatever provenance the model wrote; a pass that is not a turn of his is
+    `thought`; else `stated` is told and `observed` is seen. Pure."""
+    if turn_source == OVERHEARD_SOURCE:
+        return HEARD
+    if turn_source and turn_source not in HIS_SOURCES:
+        return THOUGHT
+    provenance = str(payload.get("provenance") or "stated").strip().lower()
+    if provenance == "stated":
+        return TOLD
+    if provenance == "observed":
+        return SEEN
+    return THOUGHT
+
+
+def turn_standing(source: object) -> str:
+    """A turn's standing: his (voice, web) is told, overheard is heard,
+    anything else is the robot's own. Pure."""
+    src = str(source or "")
+    if src in HIS_SOURCES:
+        return TOLD
+    return HEARD if src == OVERHEARD_SOURCE else THOUGHT
+
+
+def ledger_standing(source: object) -> str:
+    """A ledger row's standing by its source: a reflective source is thought
+    (the firewall, `common.REFLECTIVE_SOURCES`), perception is seen, and the
+    rest is thought too -- a marked moment is the robot's own note. Pure."""
+    src = str(source or "")
+    if src in REFLECTIVE_SOURCES:
+        return THOUGHT
+    return SEEN if src == "perception" else THOUGHT
+
+
+# -------------------------------------------------------------- the series
+
+
+def series(store: StoreLike, events: Sequence[str] = MEMBER_EVENTS) -> list[dict[str, Any]]:
+    """The `page.*` rows, oldest first, through the `(source, event, id)`
+    index. Raises on a store fault: a pass that cannot read the truth must
+    not rebuild a view from nothing."""
+    rows = store.query("ledger", where={"source": LEDGER_SOURCE, "event": list(events)},
+                       order="id")
+    out = []
+    for row in rows:
+        payload = row.get("json")
+        if isinstance(payload, Mapping) and payload.get("event") in events:
+            out.append({**payload, "_id": row.get("id")})
+    return out
+
+
+def membership(rows: Iterable[Mapping[str, Any]]
+               ) -> tuple[dict[str, dict[str, dict[str, Any]]], dict[str, dict[str, str]]]:
+    """Fold the series into `(members, unfiled)`: `members[page][ref]` is the
+    member as last filed, `unfiled[page][ref]` the reason it was ruled out.
+    An unfiled ref is never a member again (3.3: "never offered to this page
+    again"). Pure."""
+    held: dict[str, dict[str, dict[str, Any]]] = {}
+    out: dict[str, dict[str, str]] = {}
+    for row in rows:
+        pid, ref = str(row.get("page") or ""), str(row.get("ref") or "")
+        if not pid or not ref:
+            continue
+        event = row.get("event")
+        if event == EV_UNFILED:
+            held.get(pid, {}).pop(ref, None)
+            out.setdefault(pid, {})[ref] = str(row.get("why") or "")
+        elif ref in out.get(pid, {}):
+            continue
+        elif event == EV_FILED:
+            if ref not in held.get(pid, {}):
+                held.setdefault(pid, {})[ref] = _member_of(row)
+        elif event == EV_KEPT and ref in held.get(pid, {}):
+            held[pid][ref]["held"] = HELD_KEPT
+    return held, out
+
+
+def _member_of(row: Mapping[str, Any]) -> dict[str, Any]:
+    via = str(row.get("via") or VIA_KEY)
+    out = {"ref": str(row.get("ref") or ""), "kind": str(row.get("kind") or ""),
+           "via": via, "words": [str(w) for w in (row.get("words") or ())],
+           "standing": str(row.get("standing") or THOUGHT),
+           "held": HELD_CANDIDATE if via == VIA_MATCHED else HELD_KEPT,
+           "at": row.get("of") or row.get("ts"), "filed_at": row.get("ts")}
+    if row.get("text"):
+        out["text"] = str(row["text"])
+    return out
+
+
+# ------------------------------------------------------------ the one filer
+
+
+def file(store: StoreLike, page: dict[str, Any], ref: str, *, kind: str, via: str,
+         standing: str, now: float, words: Sequence[str] = (), of: object = None,
+         text: str = "") -> bool:
+    """File one row to one page: ONE `page.filed` ledger row, and the member
+    on the page dict (the caller saves the row). False, and nothing written,
+    when the ref is already a member, was unfiled from this page, or the page
+    is a tombstone. The raw row is never touched."""
+    ref = str(ref or "").strip()
+    if not ref or page.get("forgotten") or member(page, ref) is not None \
+            or ref in (page.get("unfiled") or {}):
+        return False
+    row = {"event": EV_FILED, "page": str(page["id"]), "ref": ref, "kind": kind,
+           "via": via, "words": [str(w) for w in words],
+           "standing": standing if standing in STANDINGS else THOUGHT,
+           "at": round(float(now), 3), "ts": iso(now)}
+    stamp = epoch(of)
+    if stamp is not None:
+        row["of"] = iso(stamp)
+    if text:
+        row["text"] = truncate(" ".join(str(text).split()), TEXT_CHARS)
+    if append_ledger(store, LEDGER_SOURCE, row, writer=WRITER) is None:
+        return False
+    page["members"] = [*members(page), _member_of(row)]
+    page["last_touched"] = iso(now)
+    return True
+
+
+def unfile(store: StoreLike, page: dict[str, Any], ref: str, *, why: str, now: float,
+           to: str = "") -> bool:
+    """Rule a row out of a page: ONE `page.unfiled` row with its reason; the
+    member leaves the view and is never offered to this page again."""
+    ref = str(ref or "").strip()
+    if not ref or ref in (page.get("unfiled") or {}):
+        return False
+    row = {"event": EV_UNFILED, "page": str(page["id"]), "ref": ref,
+           "why": truncate(" ".join(str(why or "").split()), 200),
+           "at": round(float(now), 3), "ts": iso(now)}
+    if to:
+        row["to"] = to
+    if append_ledger(store, LEDGER_SOURCE, row, writer=WRITER) is None:
+        return False
+    page["members"] = [m for m in members(page) if m.get("ref") != ref]
+    page["unfiled"] = {**(page.get("unfiled") or {}), ref: row["why"]}
+    return True
+
+
+# -------------------------------------------------- which page a row goes to
+
+
+def mint_refusal(store: StoreLike | None, name: object, *, kind: str, standing: str,
+                 forgotten: Iterable[str] = ()) -> str:
+    """Why no page may be minted for `name`, or "". Ruling 1 (standing), 3.1
+    (he gets no page; `interests.minted_refusal`: a subject, never a task, a
+    goal's title or the robot's own workings), 3.5 (a forgotten person)."""
+    from . import people
+
+    text = " ".join(str(name or "").split())
+    if standing not in MINTING:
+        return REFUSED_NOT_MINTING
+    if kind == interests.KIND_PERSON:
+        pid = person_id(text)
+        if not pid or pid == PRIMARY:
+            return REFUSED_PRIMARY
+        if pid in set(forgotten):
+            return REFUSED_FORGOTTEN
+        if people.is_stranger_key(text):
+            return "a stranger's handle is not a person"
+    return interests.minted_refusal(text, store)
+
+
+def resolve_entry(state: Mapping[str, Any], *, pid: str = "", subject: object = "",
+                  lexicon: Any = None) -> dict[str, Any] | None:
+    """The interest entry a row belongs to, followed through a merge: by id
+    when `pid` is given (a person's slug), else a person page that goes by
+    the subject's own slug, else the one matcher's entry
+    (`interests.subject_entry`). None when no entry holds it. Pure."""
+    if pid:
+        entry = interests.by_id(state, pid)
+        return interests._merged_target(state, entry) if entry is not None else None
+    words = " ".join(str(subject or "").split())
+    if not words:
+        return None
+    named = interests.by_id(state, person_id(words))
+    if named is not None and interests.kind_of(named) == interests.KIND_PERSON:
+        return interests._merged_target(state, named)
+    return interests.subject_entry(state, words, lexicon)
+
+
+def mint(store: StoreLike, state: dict[str, Any], name: object, *, kind: str, ref: str,
+         now: float, standing: str, forgotten: Iterable[str] = ()) -> dict[str, Any] | None:
+    """Mint the interest entry a filed row needs, at the weak `filed`
+    increment, through the one writer (`interests.touch`). None when refused
+    (`mint_refusal`). The caller saves the interests row."""
+    text = truncate(" ".join(str(name or "").split()), interests.TOPIC_CHARS)
+    if mint_refusal(store, text, kind=kind, standing=standing, forgotten=forgotten):
+        return None
+    ident = person_id(text) if kind == interests.KIND_PERSON else interests.new_id(state, text)
+    got = interests.touch(state, text, source=interests.SOURCE_FILED, ref=ref, now=now,
+                          ident=ident, kind=kind)
+    if got in (interests.REFUSED, interests.META_REFUSED):
+        return None
+    return interests.by_id(state, ident)
+
+
+# ---------------------------------------------------- route 1: by key (3.2)
+
+
+def _filing(*, ref: str, kind: str, standing: str, of: object = None, text: str = "",
+            pid: str = "", subject: str = "", name: str = "",
+            page_kind: str = interests.KIND_SUBJECT, may_mint: bool = False
+            ) -> dict[str, Any]:
+    return {"ref": ref, "kind": kind, "standing": standing, "of": of, "text": text,
+            "pid": pid, "subject": subject, "name": name or subject,
+            "page_kind": page_kind, "may_mint": may_mint}
+
+
+def _fact_rows(store: StoreLike) -> list[tuple[str, dict[str, Any]]]:
+    rows = store.query("state", where={"key": {"like": f"{FACT_PREFIX}%"}}, order="key")
+    return [(str(r.get("key") or ""), r["json"]) for r in rows
+            if isinstance(r.get("json"), dict) and fact_who(r.get("key"))]
+
+
+def collect_keyed(store: StoreLike, state: Mapping[str, Any], *, day: str
+                  ) -> tuple[list[dict[str, Any]], set[str]]:
+    """Route 1: every row that names its page by key. Returns `(filings,
+    withdrawn)`: what to file, and the fact keys no longer in force (which
+    leave every page). Reads only; raises on a store fault."""
+    from . import goals, people, residents
+
+    out: list[dict[str, Any]] = []
+    withdrawn: set[str] = set()
+    sources: dict[str, str] = {}
+    for key, payload in _fact_rows(store):
+        if not payload.get("fact"):
+            continue
+        if not people.tool_fact_in_force(payload, date=day):
+            withdrawn.add(key)
+            continue
+        who = fact_who(key)
+        if who == PRIMARY:
+            continue  # his own facts reach a page by the matcher (route 3)
+        standing = fact_standing(payload, run_source(store, payload.get("run_id"), sources))
+        out.append(_filing(ref=key, kind=K_FACT, standing=standing,
+                           of=payload.get("last_seen") or payload.get("first_seen"),
+                           pid=who, name=str(payload.get("who") or who),
+                           page_kind=interests.KIND_PERSON, may_mint=True))
+    for key, record in (people.load(store).get("people") or {}).items():
+        if not isinstance(record, Mapping) or slug(key) == PRIMARY:
+            continue
+        name = str(record.get("display") or key)
+        out.append(_filing(ref=f"{PEOPLE_REF_PREFIX}{key}", kind=K_PERSON, standing=SEEN,
+                           of=record.get("first_met"), pid=person_id(key), name=name,
+                           page_kind=interests.KIND_PERSON, may_mint=True))
+    for key, row in residents.read_curiosities(store):
+        question = str(row.get("question") or row.get("text") or "").strip()
+        if not question or residents.is_arm(key, row):
+            continue
+        topic = str(row.get("topic") or "").strip()
+        about = str(row.get("about") or "").strip()
+        sourced = bool(str(row.get("resolved_source") or "").strip())
+        base = {"ref": key, "kind": K_CURIOSITY, "standing": FOUND if sourced else THOUGHT,
+                "of": row.get("last_seen") or row.get("created") or row.get("first_seen")}
+        if topic.lower().startswith("person:"):
+            who = topic.split(":", 1)[1].strip()
+            out.append(_filing(**base, pid=person_id(who), name=who,
+                               page_kind=interests.KIND_PERSON))
+        elif about and person_id(about) != PRIMARY:
+            out.append(_filing(**base, pid=person_id(about), name=about,
+                               page_kind=interests.KIND_PERSON))
+            out.append(_filing(**base, subject=about))
+        elif topic:
+            out.append(_filing(**base, subject=topic))
+    goals_state = goals.load(store)
+    for goal in (*goals_state.get("goals", ()), *goals_state.get("archived", ())):
+        if not isinstance(goal, Mapping) or goals.is_enrichment(goal):
+            continue
+        ident = str(goal.get("id") or "").strip()
+        subject = goals.goal_subject(goal) or " ".join(
+            str(goal.get(goals.INTEREST_FIELD) or "").split())
+        if not ident or not subject:
+            continue
+        out.append(_filing(ref=ident, kind=K_GOAL, standing=THOUGHT, of=goal.get("created"),
+                           subject=subject, text=str(goal.get("title") or "")))
+        for finding in goal.get(goals.FINDINGS_FIELD) or ():
+            if isinstance(finding, Mapping) and isinstance(finding.get("n"), int):
+                out.append(_filing(ref=goals.finding_key(ident, finding["n"]), kind=K_FINDING,
+                                   standing=FOUND, of=finding.get("at"), subject=subject,
+                                   text=str(finding.get("text") or ""), may_mint=True))
+    for entry in interests.entries(state, status=None):
+        if entry.get(interests.MERGED_INTO_FIELD):
+            continue
+        for raw in entry.get("evidence") or ():
+            got = evidence_ref(raw)
+            if got is not None:
+                out.append(_filing(ref=got[0], kind=got[1], standing=got[2],
+                                   pid=str(entry.get(interests.ID_FIELD) or "")))
+    return out, withdrawn
+
+
+def evidence_ref(raw: object) -> tuple[str, str, str] | None:
+    """An interest entry's evidence ref as `(page ref, kind, standing)`:
+    `turn:<id>` (a turn of his, `interests.theme_evidence`), `ledger:<id>`
+    (music the robot chose), a finding's key, `<curiosity key>@<day>` or a
+    curiosity key. None for anything else. Pure."""
+    text = str(raw or "").strip()
+    if text.startswith("turn:") and text[5:].isdigit():
+        return f"t{text[5:]}", K_TURN, TOLD
+    if text.startswith("ledger:") and text[7:].isdigit():
+        return f"l{text[7:]}", K_MOMENT, THOUGHT
+    if text.startswith("mind.goals.finding:"):
+        return text, K_FINDING, FOUND
+    if text.startswith("curiosity."):
+        return text.split("@", 1)[0], K_CURIOSITY, THOUGHT
+    return None
+
+
+# ---------------------------------------------------------- the nightly pass
+
+
+def _page_for(pages: dict[str, dict[str, Any]], entry: Mapping[str, Any],
+              held: Mapping[str, Mapping[str, dict[str, Any]]],
+              out: Mapping[str, Mapping[str, str]], store: StoreLike) -> dict[str, Any]:
+    """The page dict for an entry, its members taken from the series (the
+    truth) and every other field kept from the stored row."""
+    pid = str(entry.get(interests.ID_FIELD) or "")
+    if pid in pages:
+        return pages[pid]
+    page = load_page(store, pid) or empty_page(pid)
+    page["name"] = str(entry.get("topic") or "")
+    page["kind"] = interests.kind_of(entry)
+    page["members"] = list(held.get(pid, {}).values())
+    page["unfiled"] = dict(out.get(pid, {}))
+    #: The mark is the forgotten list's, re-read every night: a tombstone
+    #: `people.note` lifted is lifted here too.
+    page["forgotten"] = False
+    pages[pid] = page
+    return page
+
+
+def run_clock() -> float:
+    """The run's own clock: one seam (`interests.run_clock`)."""
+    return interests.run_clock()
+
+
+def nightly(store: StoreLike, digest: Any, target_date: _date, *,
+            tz: str = DEFAULT_TZ, now: float | None = None) -> dict[str, Any]:
+    """The `pages` leg, ORDER 45, NO MODEL CALL: give every interest entry
+    its id and its page, file by key, drop what was withdrawn, and rewrite
+    each page row from the series. A re-run files nothing twice."""
+    from .becoming import ref_epoch
+
+    day = target_date.isoformat()
+    now = max(run_clock() if now is None else float(now), ref_epoch(target_date, tz=tz))
+    state = interests.load(store)
+    interests.assign_ids(state)
+    forgotten = forgotten_ids(store)
+    held, out = membership(series(store))
+    filings, withdrawn = collect_keyed(store, state, day=day)
+    filings += collect_matched(store, state, digest, target_date, tz=tz)
+    counts = {"filed": 0, "candidates": 0, "minted": 0, "unfiled": 0, "refused": 0,
+              "no_page": 0}
+    pages: dict[str, dict[str, Any]] = {}
+    lex = None
+    for item in filings:
+        if lex is None:
+            from . import subject as _subject
+
+            lex = _subject.lexicon(store, interests_state=state)
+        entry = resolve_entry(state, pid=item["pid"], subject=item["subject"], lexicon=lex)
+        if item["pid"] in forgotten:
+            counts["refused"] += 1
+            continue
+        if entry is None and item["may_mint"]:
+            entry = mint(store, state, item["name"], kind=item["page_kind"],
+                         ref=item["ref"], now=now, standing=item["standing"],
+                         forgotten=forgotten)
+            counts["minted"] += 1 if entry is not None else 0
+            lex = None
+        if entry is None:
+            counts["no_page"] += 1
+            continue
+        if (item["page_kind"] == interests.KIND_PERSON and item["kind"] in (K_FACT, K_PERSON)
+                and str(entry.get(interests.ID_FIELD) or "") == item["pid"]):
+            #: A finding can mint the subject "Allison" (`interests.feed`)
+            #: before any fact names her; the entry under her slug is hers.
+            entry[interests.KIND_FIELD] = interests.KIND_PERSON
+        if str(entry.get(interests.ID_FIELD) or "") in forgotten:
+            counts["refused"] += 1
+            continue
+        page = _page_for(pages, entry, held, out, store)
+        via = item.get("via") or VIA_KEY
+        if file(store, page, item["ref"], kind=item["kind"], via=via,
+                standing=item["standing"], now=now, of=item["of"], text=item["text"],
+                words=item.get("words") or ()):
+            counts["candidates" if via == VIA_MATCHED else "filed"] += 1
+    if counts["minted"]:
+        interests.enforce_cap(state, now)
+    interests.save(store, state, now=now)
+    written = 0
+    for entry in interests.entries(state, status=None):
+        page = _page_for(pages, entry, held, out, store)
+        pid = str(page["id"])
+        for ref in [m["ref"] for m in members(page) if m["ref"] in withdrawn]:
+            counts["unfiled"] += 1 if unfile(store, page, ref, why=WHY_WITHDRAWN, now=now) else 0
+        merged = entry.get(interests.MERGED_INTO_FIELD)
+        target = interests._merged_target(state, entry) if merged else entry
+        page["merged_into"] = str(target.get(interests.ID_FIELD) or "") if merged else ""
+        page["status"] = str(entry.get("status") or interests.ACTIVE)
+        page["charge"] = round(interests.decayed_charge(entry, now), 4)
+        if pid in forgotten:
+            #: 3.5: forgetting is durable. Every member is ruled out (appended
+            #: rows; nothing deleted), so a lifted tombstone starts empty.
+            for ref in [m["ref"] for m in members(page)]:
+                unfile(store, page, ref, why=REFUSED_FORGOTTEN, now=now)
+            page = pages[pid] = tombstone(page)
+        written += 1 if save_page(store, page, now=now) else 0
+    #: A merged entry's filings are read by the page it was merged into: the
+    #: next rebuild of that page takes both (3.5). Nothing is rewritten.
+    for entry in interests.entries(state, status=None):
+        if not entry.get(interests.MERGED_INTO_FIELD):
+            continue
+        target = interests._merged_target(state, entry)
+        if target is entry:
+            continue
+        into = pages[str(target.get(interests.ID_FIELD))]
+        mine = pages[str(entry.get(interests.ID_FIELD))]
+        have = {m["ref"] for m in members(into)}
+        carried = [dict(m, via_page=str(mine["id"])) for m in members(mine)
+                   if m["ref"] not in have and m["ref"] not in (into.get("unfiled") or {})]
+        if carried and not into.get("forgotten"):
+            into["members"] = [*members(into), *carried]
+            save_page(store, into, now=now)
+    outcome = {"ok": True, "date": day, **counts, "pages": written,
+               "forgotten": len(forgotten & set(pages))}
+    try:
+        write_state(store, PASS_STATE, {"last_pass": {"at": iso(now), **outcome}},
+                    writer=WRITER)
+        append_ledger(store, LEDGER_SOURCE, {"event": PASS_EVENT, "at": now, "ts": iso(now),
+                                             **outcome}, writer=WRITER)
+    except Exception:  # noqa: BLE001 - the record never costs the pass
+        log.warning("pages: the pass row was not written", exc_info=True)
+    return outcome
+
+
+def tombstone(page: Mapping[str, Any]) -> dict[str, Any]:
+    """3.5: a forgotten person's page row: the id and the mark, no content.
+    The ledger series is left as it is (nothing is deleted)."""
+    stone = empty_page(str(page["id"]), kind=str(page.get("kind") or interests.KIND_PERSON))
+    stone["forgotten"] = True
+    return stone
+
+
+def collect_matched(store: StoreLike, state: Mapping[str, Any], digest: Any,
+                    target_date: _date, *, tz: str = DEFAULT_TZ) -> list[dict[str, Any]]:
+    """Route 3 (landing 2). Landing 1 files by key only."""
+    del store, state, digest, target_date, tz
+    return []
+
+
+# --------------------------------------------------------------- the readers
+
+
+def lookup(store: StoreLike, about: object) -> dict[str, Any] | None:
+    """The page `about` names, followed through a merge: by id (a person's
+    slug, a page id), else by the one matcher over the entries. None when no
+    page answers. A tombstone is returned AS a tombstone (`forgotten`): the
+    caller refuses to render it. Reads two or three state rows; never raises."""
+    words = " ".join(str(about or "").split())
+    if not words or person_id(words) == PRIMARY:
+        return None
+    try:
+        if person_id(words) in forgotten_ids(store):
+            return tombstone(empty_page(person_id(words), kind=interests.KIND_PERSON))
+        state = interests.load(store)
+        entry = interests.by_id(state, words) if is_page_id(words) else None
+        if entry is not None:
+            entry = interests._merged_target(state, entry)
+        else:
+            from . import subject as _subject
+
+            entry = resolve_entry(state, subject=words,
+                                  lexicon=_subject.lexicon(store, interests_state=state))
+        if entry is None:
+            return None
+        return load_page(store, str(entry.get(interests.ID_FIELD) or ""))
+    except Exception:  # noqa: BLE001 - a read never costs the turn
+        log.warning("pages: the page could not be looked up", exc_info=True)
+        return None
+
+
+def register_faculties() -> None:
+    """The `pages` slot, ORDER 45: after `interests` (44), whose row it reads,
+    and before `goals` (46). No model call, so the short cap."""
+    from .faculties import ORDER
+    from .nightly import Faculty, register
+
+    register(Faculty(name="pages", run=nightly, deps=("interests",),
+                     timeout_s=TIMEOUT_S, order=ORDER["pages"]))
+
+
+__all__ = [
+    "EV_APART", "EV_FILED", "EV_KEPT", "EV_REVISED", "EV_UNFILED", "FOUND", "HEARD",
+    "EV_LINK_KEPT", "EV_LINK_PROPOSED", "EV_LINK_REFUSED", "REVIEW_EVENTS",
+    "HELD_CANDIDATE", "HELD_KEPT", "KINDS", "KNOWABLE", "LEDGER_SOURCE", "MINTING",
+    "PASS_EVENT", "PASS_STATE", "SEEN", "STANDINGS", "STATE_PREFIX", "THOUGHT", "TOLD",
+    "VIA_KEY", "VIA_MATCHED", "VIA_WRITER", "all_pages", "collect_keyed", "counts_of",
+    "empty_page", "evidence_ref", "fact_standing", "fact_who", "file", "forgotten_ids",
+    "is_page_id", "ledger_standing", "load_page", "lookup", "member", "members",
+    "membership", "mint", "mint_refusal", "nightly", "page_key", "person_id",
+    "register_faculties", "resolve_entry", "run_source", "save_page", "series",
+    "tombstone", "turn_standing", "unfile",
+]

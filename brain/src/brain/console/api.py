@@ -59,6 +59,7 @@ from . import (
     domain_views,
     mind_views,
     overview_views,
+    pages_views,
     perception_views,
     series_views,
 )
@@ -1466,6 +1467,30 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         api.authorize(request)
         return await asyncio.to_thread(
             mind_views.night, api.store, date=request.query_params.get("date"))
+
+    #: TOPIC PAGES (topics-design-draft 3.8, ruling 4): the review page. TWO
+    #: GET ROUTES AND NO OTHER METHOD: nothing on it files, unfiles, merges,
+    #: splits, renames or rules on a link. `test_console_pages.py` holds that.
+    @router.get("/mind/pages", summary="every topic page: kind, strength, state, rows by kind")
+    async def mind_pages_list(request: Request) -> dict[str, Any]:
+        api.authorize(request)
+        return await asyncio.to_thread(pages_views.pages, api.store)
+
+    @router.get("/mind/pages/{page_id}",
+                summary="one topic page: its rows and why each is there")
+    async def mind_page(request: Request, page_id: str) -> dict[str, Any]:
+        api.authorize(request)
+        from mind import pages as mind_pages
+
+        #: The id is the one new input here: validated at the boundary, and a
+        #: shape that is not a page id is a 400 before the store is touched.
+        if not mind_pages.is_page_id(page_id):
+            raise ConsoleError(400, "not a page id (lowercase words joined by hyphens)",
+                               {"page_id": page_id[:80]})
+        found = await asyncio.to_thread(pages_views.page, api.store, page_id)
+        if found is None:
+            raise ConsoleError(404, "no such page", {"page_id": page_id})
+        return found
 
     @router.get("/mind/speech", summary="a day's replies and what became of their audio")
     async def mind_speech(request: Request) -> dict[str, Any]:

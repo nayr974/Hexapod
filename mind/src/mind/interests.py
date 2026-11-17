@@ -139,6 +139,26 @@ INCREMENTS: dict[str, float] = {
     SOURCE_THEME: 0.15,
     SOURCE_FINDING: 0.15,
 }
+#: TOPIC PAGES (topics-design-draft 3.1): a row filed to a subject with no
+#: entry mints one at the theme increment (weak: it fades in about a week
+#: unless it returns). The ref is the filed row's own name.
+SOURCE_FILED = "filed"
+INCREMENTS[SOURCE_FILED] = INCREMENTS[SOURCE_THEME]
+#: TOPIC PAGES (3.1): every entry carries a stable `id` (its page is
+#: `state.mind.page.<id>`) and a `kind`. A person entry's id is the person's
+#: slug as `fact.<who>` spells it (`pages.person_id`). `names` are the other
+#: words the subject goes by (the nightly card writer's, landing 10).
+ID_FIELD = "id"
+KIND_FIELD = "kind"
+NAMES_FIELD = "names"
+KIND_SUBJECT = "subject"
+KIND_PERSON = "person"
+KINDS: tuple[str, ...] = (KIND_SUBJECT, KIND_PERSON)
+ID_CHARS = 48
+#: TOPIC PAGES (3.5): pairs of entry ids the nightly writer ruled two
+#: subjects (`pages` writes it, with a `page.apart` ledger row); the merge
+#: never joins such a pair again.
+APART_MEMBER = "apart"
 #: BRIEF 495 (1): when a touch last RAISED the entry's charge. The mull reads
 #: it as an interest whose charge has risen (`goals.risen_interest`).
 RISEN_AT_FIELD = "risen_at"
@@ -246,6 +266,7 @@ def save(store: StoreLike, state: dict[str, Any], *, now: float) -> bool:
     from . import subject
 
     merged = merge_duplicates(state, now, subject.lexicon(store, interests_state=state))
+    assign_ids(state)
     state["line"] = render_line(state)
     state["ts"] = now
     state["at"] = iso(now)
@@ -265,6 +286,60 @@ def entries(state: Mapping[str, Any], *, status: str | None = ACTIVE) -> list[di
     """The entries with this status (None: all of them), in row order."""
     return [e for e in (state.get(ITEMS_MEMBER) or []) if isinstance(e, dict)
             and (status is None or str(e.get("status") or ACTIVE) == status)]
+
+
+_NOT_ID = re.compile(r"[^a-z0-9]+")
+
+
+def id_slug(text: object) -> str:
+    """TOPIC PAGES: a key-safe slug (lowercase, hyphenated, bounded). Pure."""
+    return _NOT_ID.sub("-", str(text or "").strip().lower()).strip("-")[:ID_CHARS].strip("-")
+
+
+def by_id(state: Mapping[str, Any], ident: object) -> dict[str, Any] | None:
+    """TOPIC PAGES: the entry (active or faded) with this `id`, or None. The
+    entry itself, NOT followed through a merge (`_merged_target` does that)."""
+    want = str(ident or "").strip()
+    if not want:
+        return None
+    return next((e for e in entries(state, status=None)
+                 if str(e.get(ID_FIELD) or "") == want), None)
+
+
+def new_id(state: Mapping[str, Any], topic: object) -> str:
+    """TOPIC PAGES: an id no entry holds, from the topic's words."""
+    base = id_slug(topic) or "page"
+    ident, n = base, 2
+    while by_id(state, ident) is not None:
+        ident, n = f"{base}-{n}", n + 1
+    return ident
+
+
+def assign_ids(state: dict[str, Any]) -> int:
+    """TOPIC PAGES: give every entry without one a stable `id` and a `kind`.
+    An id once given is never changed. Returns how many were given."""
+    given = 0
+    for entry in entries(state, status=None):
+        if not str(entry.get(ID_FIELD) or "").strip():
+            entry[ID_FIELD] = new_id(state, entry.get("topic"))
+            given += 1
+        if entry.get(KIND_FIELD) not in KINDS:
+            entry[KIND_FIELD] = KIND_SUBJECT
+    return given
+
+
+def kind_of(entry: Mapping[str, Any]) -> str:
+    kind = str(entry.get(KIND_FIELD) or "")
+    return kind if kind in KINDS else KIND_SUBJECT
+
+
+def held_apart(state: Mapping[str, Any], a: Mapping[str, Any], b: Mapping[str, Any]) -> bool:
+    """TOPIC PAGES (3.5): were these two entries ruled two subjects?"""
+    pair = sorted((str(a.get(ID_FIELD) or ""), str(b.get(ID_FIELD) or "")))
+    if not all(pair):
+        return False
+    return any(sorted(str(x) for x in p) == pair
+               for p in (state.get(APART_MEMBER) or ()) if isinstance(p, (list, tuple)))
 
 
 def _same(a: str, b: str) -> bool:
@@ -401,8 +476,11 @@ def merge_duplicates(state: dict[str, Any], now: float,
     done: list[dict[str, Any]] = []
     while True:
         live = [e for e in entries(state) if not e.get(MERGED_INTO_FIELD)]
+        #: TOPIC PAGES: a person and a subject are never one entry (a person
+        #: page's id is the person's slug), nor is a pair held `apart`.
         pair, found = next((((a, b), m) for i, a in enumerate(live) for b in live[i + 1:]
-                            if (m := same_subject(a.get("topic"), b.get("topic"), lex))),
+                            if kind_of(a) == kind_of(b) and not held_apart(state, a, b)
+                            and (m := same_subject(a.get("topic"), b.get("topic"), lex))),
                            (None, None))
         if pair is None:
             return done
@@ -509,7 +587,7 @@ REFUSED = "refused"
 
 
 def touch(state: dict[str, Any], topic: object, *, source: str, ref: object,
-          now: float) -> str:
+          now: float, ident: str = "", kind: str = "") -> str:
     """One piece of evidence for one topic. The ONE way a charge rises.
 
     Returns `added`, `reinforced`, `revived`, `seen` (this ref is already on
@@ -518,12 +596,20 @@ def touch(state: dict[str, Any], topic: object, *, source: str, ref: object,
 
     The cap is NOT applied here; `enforce_cap` is the one enforcer, after the
     night's evidence is in -- `goals.mint`'s division.
+
+    TOPIC PAGES: with `ident` the entry is found BY ITS ID and by nothing
+    else (a person's page is named by the person's slug, never by a fuzzy
+    match on the name), and a new entry takes that id and `kind`.
     """
     topic = truncate(" ".join(str(topic or "").split()), TOPIC_CHARS)
     ref = str(ref or "").strip()
     if not topic or not ref or source not in INCREMENTS:
         return REFUSED
-    entry = find(state, topic)
+    if ident:
+        entry = by_id(state, ident)
+        entry = _merged_target(state, entry) if entry is not None else None
+    else:
+        entry = find(state, topic)
     if entry is not None and ref in (entry.get("evidence") or ()):
         return SEEN
     meta = is_meta(topic)
@@ -544,7 +630,9 @@ def touch(state: dict[str, Any], topic: object, *, source: str, ref: object,
             weakest[DISPLACED_BY_FIELD] = topic
     if entry is None:
         entry = {"topic": topic, "charge": 0.0, "last": iso(now), "evidence": [],
-                 "status": ACTIVE, "meta": meta, "source": source, "created": iso(now)}
+                 "status": ACTIVE, "meta": meta, "source": source, "created": iso(now),
+                 ID_FIELD: ident or new_id(state, topic),
+                 KIND_FIELD: kind if kind in KINDS else KIND_SUBJECT}
         state[ITEMS_MEMBER] = [*(state.get(ITEMS_MEMBER) or []), entry]
         result = ADDED
     else:
@@ -1074,6 +1162,9 @@ def register_faculties() -> None:
 
 
 __all__ = [
+    "APART_MEMBER", "ID_FIELD", "KINDS", "KIND_FIELD", "KIND_PERSON", "KIND_SUBJECT",
+    "NAMES_FIELD", "SOURCE_FILED", "assign_ids", "by_id", "held_apart", "id_slug",
+    "kind_of", "new_id",
     "ACTIVE", "ADDED", "CAP", "CORE_AT", "CORE_HALF_LIFE_D", "FADED", "FADE_UNDER",
     "HALF_LIFE_D", "HEALTH_KEYS", "HIS_SOURCES", "INCREMENTS", "ITEMS_MEMBER",
     "LINE_PREFIX", "META_CAP", "DISPLACED_BY_FIELD", "META_REFUSED", "PASS_EVENT", "REINFORCED",
