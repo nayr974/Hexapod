@@ -2126,7 +2126,11 @@ E0, ten minutes clean, no loop holds; 517's DONE owed). The hold: `perform._word
 perform's check_condition, _ritual_of, _claim_ritual, count_raise x2, supersede_condition, _want_of and
 _raised_counts run in `asyncio.to_thread`; `_fire_intention` and `reach_out.spend` stay on the loop. Engine
 `DEFAULT_THINKING` is False; live unchanged. Brief 518 written (the decision service reads not usable).
-Next: 517's DONE, 518; HIS CALENDAR LINKS; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+517 DONE (2026-11-17 04:39Z; ce81c19c2, live 04:28:14Z 11-17, clean). task_want = start x (1 + hours undone / 12), no
+cap: his (start 12) 24 at 12 h, 36 at a day, 180 at a week, 348 at two weeks; its own half; "later" unchanged.
+`briefing_read` is registered when the news is fresh OR a calendar is configured; CALENDAR_FRESH_S 6 h, a stale
+calendar block opens with its age (`calendar_stale`, `calendar_age_hours`, also on /health).
+Next: 518; HIS CALENDAR LINKS; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2567,7 +2571,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 517: LIVE (ce81c19c2), its DONE owed; then 518 (`docs/tasks/518-why-the-decision-service-reads-not-usable.md`). 476-516 LANDED (516: 2ab305e43).
+2a. 518 (`docs/tasks/518-why-the-decision-service-reads-not-usable.md`): NOW. 476-517 LANDED (517: ce81c19c2).
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
