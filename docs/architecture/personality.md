@@ -704,8 +704,11 @@ refractory.
 **6.3 Intentions.** The "when X happens, do Y" ledger, because the model's own
 memory will not hold a plan across a gap. Triggers must be perceivable
 (an arrival, a departure, an object appearing, music starting); actions must be
-doable (look, say, play, search). A clock is not a trigger and never makes the robot
-speak; a clock makes a TASK due (513, decision 192): an intention with a schedule, once
+doable (look, say, play, search). A clock is not a trigger, with one exception he asked
+for by name: a TIMER (535, decision 198) fires at its time whoever is or is not there,
+waking the robot from a nap and passing "be quiet", announcing itself or doing the act it
+carries, once; during a reply to him it fires when the reply ends. Everything else a clock
+touches is a TASK, which the clock only makes due (513, decision 192): an intention with a schedule, once
 or recurring, set, changed or cancelled by him or by the robot through the `task` tool.
 A due task's want grows steadily the longer it stays undone, with no cap (517); one owed
 to him is done at the first opening where he is present and attending, however late, one
