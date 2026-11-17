@@ -4037,8 +4037,10 @@ async def test_every_burst_carries_the_turns_own_thinking_flag_and_budget(store,
 
     gateway = BurstGateway([("One word, Ryan. ", 8), ("I'll take that as a hello.", 7)])
     progress = SpeechProgress()
+    #: BRIEF 516: off by default now; turned on, every burst agrees on it.
     engine, sink = make_engine(
-        store, gateway, clock, progress=progress, pacing=paced(burst_tokens=8)
+        store, gateway, clock, progress=progress, pacing=paced(burst_tokens=8),
+        thinking=True,
     )
     await engine.submit(Turn(text="The."))
     await settle(engine)

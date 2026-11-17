@@ -1225,12 +1225,13 @@ async def test_every_turn_request_thinks_within_the_measured_budget(store, clock
     """
     from brain.turn.engine import DEFAULT_THINKING_BUDGET
 
-    engine, _ = make_engine(store, ScriptedGateway(text("Hi.")), clock)
+    #: BRIEF 516: the default is off; turned on, it travels on the turn path.
+    engine, _ = make_engine(store, ScriptedGateway(text("Hi.")), clock, thinking=True)
     await engine.submit(Turn(text="hello"))
     await settle(engine)
 
     req = engine.gateway.requests[0]
-    assert req.thinking is True, "reasoning is on for the interactive turn"
+    assert req.thinking is True, "reasoning, turned on, is on the interactive turn"
     assert req.thinking_budget == DEFAULT_THINKING_BUDGET == 21
 
 

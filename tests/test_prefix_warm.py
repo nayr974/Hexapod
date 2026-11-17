@@ -141,7 +141,8 @@ async def test_the_warm_turn_is_one_short_ambient_turn_on_the_prefix():
     assert len(gateway.requests) == 1, "one synthetic turn, not a loop"
     req = gateway.requests[0]
     assert req.tier == "a" and req.priority == WARM_PRIORITY == 1
-    assert req.thinking is brain.config.thinking is True
+    #: BRIEF 516: the default is off, matching the live `BRAIN_THINKING=0`.
+    assert req.thinking is brain.config.thinking is False
     assert req.max_tokens == 8
     assert req.tags == {"consumer": "warm"}
     # the assembler's own messages, so the aligned prefix is what Tier A caches
@@ -1155,8 +1156,8 @@ def test_the_alignment_counts_the_prompt_the_turn_thinks_with(monkeypatch):
     counter built independently of the one the alignment used.
     """
     bodies: list[dict] = []
-    brain = thinking_brain(monkeypatch, bodies)
-    assert brain.config.thinking is True, "reasoning is on by default since task 40"
+    brain = thinking_brain(monkeypatch, bodies, thinking=True)
+    assert brain.config.thinking is True, "the knob turned on (off by default since 516)"
     brain._align()
     aligned_bodies = list(bodies)
 
@@ -1198,8 +1199,11 @@ def test_turning_thinking_off_puts_the_alignment_back_where_it_was(monkeypatch):
     assert sent % BLOCK == 0 and brain.aligned.tokens_after == sent
 
 
-def test_the_knob_defaults_on_and_the_budget_is_the_measured_one():
+def test_the_knob_defaults_off_and_the_budget_is_the_measured_one():
     """`BRAIN_THINKING` / `BRAIN_THINKING_BUDGET`, read like every neighbour.
+
+    BRIEF 516: off when unset (the live child runs `BRAIN_THINKING=0`, and
+    515 found the thinking preamble moves the sealed prefix).
 
     21 is 20 reasoning tokens at the 20.83 tok/s measured on 2026-09-17, which
     is ~0.96 s -- Ryan's "1 s or something to that effect" -- and
@@ -1207,7 +1211,8 @@ def test_the_knob_defaults_on_and_the_budget_is_the_measured_one():
     """
     from brain.turn.engine import DEFAULT_THINKING_BUDGET
 
-    assert Config.from_env({}).thinking is True
+    assert Config.from_env({}).thinking is False
+    assert Config.from_env({"BRAIN_THINKING": "1"}).thinking is True
     assert Config.from_env({}).thinking_budget == DEFAULT_THINKING_BUDGET == 21
     assert Config.from_env({"BRAIN_THINKING": "0"}).thinking is False
     assert Config.from_env({"BRAIN_THINKING": "false"}).thinking is False
@@ -1233,7 +1238,7 @@ def test_the_warm_the_aligner_and_the_turn_send_one_prompt(monkeypatch):
 
     assert {b["chat_template_kwargs"]["enable_thinking"] for b in bodies
             if "messages" in b} == {engine.thinking}
-    assert warm.thinking is engine.thinking is True
+    assert warm.thinking is engine.thinking is False  # BRIEF 516: off by default
     assert engine.thinking_budget == 21
 
 
@@ -1247,7 +1252,7 @@ def test_health_reports_the_thinking_the_process_is_actually_sending(monkeypatch
     values where there is an engine, and the config's only before `start()`.
     """
     bodies: list[dict] = []
-    brain = thinking_brain(monkeypatch, bodies)
+    brain = thinking_brain(monkeypatch, bodies, thinking=True)
     assert brain.health()["thinking"] == {"enabled": True, "budget": 21}
 
     # A process built with the knob turned down reports what IT sends, even

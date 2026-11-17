@@ -256,7 +256,7 @@ STALL_TIMEOUT_S = 120.0
 #: A spoken turn is not a nightly job; this is the interactive budget.
 DEFAULT_MAX_TOKENS = 512
 
-#: **Reasoning is ON for the interactive turn** (`chat_template_kwargs.
+#: **Reasoning was ON for the interactive turn** (`chat_template_kwargs.
 #: enable_thinking`), on Ryan's word of 2026-09-17: *"Let me try with the 21
 #: budget to see how it works."* It is a knob (`BRAIN_THINKING`) and not a
 #: constant, because the whole case for it is a quality reading and quality
@@ -278,7 +278,13 @@ DEFAULT_MAX_TOKENS = 512
 #: content, 8-25 s of silence or no speech at all. The flag only ships with
 #: the budget below, which is why they are one knob's worth of decision and
 #: two fields.
-DEFAULT_THINKING = True
+#:
+#: **BRIEF 516: OFF BY DEFAULT IN CODE.** The live child has run
+#: `BRAIN_THINKING=0` since 515's reading (thinking stays off; the template's
+#: thinking preamble moves the sealed prefix), so the code's default is the
+#: live value: a missing env line cannot turn it on. `BRAIN_THINKING=1` is
+#: the way back to the task-40 reading above.
+DEFAULT_THINKING = False
 
 #: `thinking_token_budget` on every interactive turn. **Twenty-one.**
 #:

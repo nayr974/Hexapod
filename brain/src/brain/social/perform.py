@@ -430,7 +430,11 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
     #: no second spelling in `brain` and no shape test anywhere: whether the
     #: frame refuses is decided by `store_key` being present and `note` being
     #: empty, which is structural.
-    store_key, note, want = _want_of(store, decision)
+    #: BRIEF 516: `perform` runs after the tick, outside the read-ahead's
+    #: `serving()`, so every store read here is a direct read on the loop
+    #: thread. This one, the counts below and the ritual branch's reads go to
+    #: a worker thread.
+    store_key, note, want = await asyncio.to_thread(_want_of, store, decision)
     #: **TASK 310 STEP 5: WHAT IT ALREADY RAISED TODAY, AS TWO COUNTS.**
     #:
     #: Read here and not in `l4` for 219's reason above: this is the site that
@@ -439,24 +443,8 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
     #: near-duplicate arms one topic (results 309 option 5) -- counting raises
     #: by ident would say "once" about a topic raised four times under four
     #: idents, which is the fault this step exists to close.
-    raised_today = 0
-    unanswered = 0
-    if str(decision.get("agenda_id") or ""):
-        try:
-            from mind import agenda as mind_agenda
-            from mind import cooling as mind_cooling
-
-            _state = mind_agenda.load(store)
-            _row = next((r for r in (_state.get("items") or ())
-                         if str(r.get("id")) == str(decision.get("agenda_id"))), None)
-            _item = mind_agenda.from_row(_row) if isinstance(_row, Mapping) else None
-            if _item is not None:
-                _key = mind_agenda.key_for(_item)
-                raised_today = mind_cooling.raised_today(_state, _key, now=float(row_at))
-                unanswered = mind_cooling.unanswered(_state, _key)
-        except Exception:  # noqa: BLE001 - a missing count is a quieter frame, not a crash
-            log.warning("perform: the day's raises could not be read", exc_info=True)
-            raised_today, unanswered = 0, 0
+    raised_today, unanswered = await asyncio.to_thread(
+        _raised_counts, store, decision, at=float(row_at))
     #: **TASK 315: AN INTENTION'S REFRACTORY IS STAMPED HERE, BEFORE THE ACT.**
     #:
     #: Design 6.3, verbatim: "the refractory stamped before the act so nothing
@@ -528,7 +516,7 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
     ritual = None
     ritual_cause = ""
     if str(decision.get("origin") or "") == RITUAL_ORIGIN:
-        ritual_id = _ritual_of(store, decision)
+        ritual_id = await asyncio.to_thread(_ritual_of, store, decision)
         #: BRIEF 498: an `entities` query per present key, on a worker thread
         #: (live: `people.record_key_for` held the loop over 200 ms).
         names = await asyncio.to_thread(_record_names, store, present)
@@ -537,19 +525,23 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
         except Exception:  # noqa: BLE001 - an unbuilt faculty is a refusal, not a crash
             mind_rituals = None
         if ritual_id and mind_rituals is not None:
-            cond = mind_rituals.check_condition(store, ritual_id, present=names,
-                                                now=float(row_at))
+            #: BRIEF 516: live 2026-11-17 02:10:15Z this read (`arrival_events`,
+            #: a ledger query) held the loop 205 ms in `Store._decode`.
+            cond = await asyncio.to_thread(mind_rituals.check_condition, store,
+                                           ritual_id, present=names, now=float(row_at))
             if cond.get("holds") is False:
                 detail = {k: cond.get(k) for k in ("ritual_id", "reason", "person",
                                                    "absence_h", "threshold_h")}
                 detail["agenda_id"] = str(decision.get("agenda_id") or "")
-                mind_rituals.count_raise(store, mind_rituals.REFUSED_CONDITION,
-                                         now=float(row_at), detail=detail)
+                await asyncio.to_thread(mind_rituals.count_raise, store,
+                                        mind_rituals.REFUSED_CONDITION,
+                                        now=float(row_at), detail=detail)
                 if detail["agenda_id"]:
                     from mind import agenda as mind_agenda
 
-                    mind_agenda.supersede_condition(store, detail["agenda_id"],
-                                                    now=float(row_at), detail=detail)
+                    await asyncio.to_thread(mind_agenda.supersede_condition, store,
+                                            detail["agenda_id"], now=float(row_at),
+                                            detail=detail)
                 _release(store, reach, at=row_at)
                 return {"performed": False, "reason": REFUSAL_RITUAL_CONDITION,
                         "rung": rung, "gate_reason": str(decision.get("why") or ""),
@@ -560,18 +552,22 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
             _release(store, reach, at=row_at)
             return {"performed": False, "reason": REFUSAL_RITUAL_UNCLAIMED,
                     "rung": rung, "gate_reason": str(decision.get("why") or "")}
-        ritual = _claim_ritual(store, present=present, at=row_at, ritual_id=ritual_id)
+        #: BRIEF 516: the claim reads `arrival_events` and the entities too.
+        #: Its one caller is this branch, awaited in turn by the moment task.
+        ritual = await asyncio.to_thread(_claim_ritual, store, present=present,
+                                         at=row_at, ritual_id=ritual_id)
         if ritual is None:
             _release(store, reach, at=row_at)
             return {"performed": False, "reason": REFUSAL_RITUAL_UNCLAIMED,
                     "rung": rung, "gate_reason": str(decision.get("why") or "")}
         ritual_cause = str(ritual.get("cause") or "")
         if mind_rituals is not None:
-            mind_rituals.count_raise(store, mind_rituals.RAISED, now=float(row_at), detail={
-                "ritual_id": str(ritual.get("id") or ""),
-                "person": ritual.get("person"), "absence_h": ritual.get("absence_h"),
-                "agenda_id": str(decision.get("agenda_id") or ""),
-                "cause": ritual_cause})
+            await asyncio.to_thread(
+                mind_rituals.count_raise, store, mind_rituals.RAISED, now=float(row_at),
+                detail={"ritual_id": str(ritual.get("id") or ""),
+                        "person": ritual.get("person"), "absence_h": ritual.get("absence_h"),
+                        "agenda_id": str(decision.get("agenda_id") or ""),
+                        "cause": ritual_cause})
     #: TASK 316: the sentence the honour needs, "" until there is one. The
     #: `finally` is what makes `rituals.honor` run on EVERY exit of this path --
     #: spoken, silent, every refusal `l4.words` reports, and an exception -- and
@@ -931,6 +927,31 @@ def _register_outcome(answerer: Any, row: Mapping[str, Any], *,
                     exc_info=True)
         return False
     return True
+
+
+def _raised_counts(store: Any, decision: Mapping[str, Any], *,
+                   at: float) -> tuple[int, int]:
+    """TASK 310 step 5's two counts, `(raised_today, unanswered)`, for the
+    decision's agenda item. Never raises. BRIEF 516: moved out of `_words`
+    unchanged, so it runs on a worker thread."""
+    if not str(decision.get("agenda_id") or ""):
+        return 0, 0
+    try:
+        from mind import agenda as mind_agenda
+        from mind import cooling as mind_cooling
+
+        state = mind_agenda.load(store)
+        row = next((r for r in (state.get("items") or ())
+                    if str(r.get("id")) == str(decision.get("agenda_id"))), None)
+        item = mind_agenda.from_row(row) if isinstance(row, Mapping) else None
+        if item is None:
+            return 0, 0
+        key = mind_agenda.key_for(item)
+        return (mind_cooling.raised_today(state, key, now=float(at)),
+                mind_cooling.unanswered(state, key))
+    except Exception:  # noqa: BLE001 - a missing count is a quieter frame, not a crash
+        log.warning("perform: the day's raises could not be read", exc_info=True)
+        return 0, 0
 
 
 def _want_of(store: Any, decision: Mapping[str, Any]) -> tuple[str, str, str]:
