@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 194. His answer to the robot's own question was taken as overheard (his own session, 2026-11-17 05:28Z)
+
+**What.** A fault he reports. **His words:** "the robot asked a question, but when I answered the answer "She's my partner" was overheard and not responded to" **Effect.** Brief 520, next after 519: a question the robot puts to him leaves the floor open to his answer until he answers, changes the subject or the conversation ends; a mute or "be quiet" of his still holds.
+
 ### 193. The robot voices its thinking; suppress it or bound it to 500 ms (his own session, 2026-11-17 02:14Z)
 
 **What.** A fault he reports. **His words:** "the robot often exhibits <think> block behavior and voices its thoughts out loud. Can we surpress this, or give it a minimal thinking time of some sort (500ms max) ?" **Effect.** Brief 515, ahead of 513: thinking never reaches speech in any form; on a voice reply it is off if the engine allows, else bounded at his 500 ms.
