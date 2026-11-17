@@ -139,6 +139,15 @@ def levels(page: Mapping[str, Any], lines: Mapping[str, str]) -> dict[str, Any]:
                     for k in (page.get("earlier") or ()) if isinstance(k, Mapping)],
         "open": list(page.get("open") or ()),
         "doing": list(page.get("doing") or ()),
+        #: Landing 7: the digests, each line with its path to its rows; a
+        #: stale one says so, and one distilled into a longer span says which.
+        "digests": [{"id": d.get("id"), "from": d.get("from"), "to": d.get("to"),
+                     "stale": bool(d.get("stale")), "merged_into": d.get("merged_into"),
+                     "rows": len(d.get("refs") or ()),
+                     "lines": [{"text": line.get("text"), "rows": rows_of(line.get("refs"))}
+                               for line in (d.get("lines") or ())
+                               if isinstance(line, Mapping)]}
+                    for d in (page.get("digests") or ()) if isinstance(d, Mapping)],
         #: Landing 5: the question each gap armed, its route (a lookup first,
         #: then asked of him) and how many nights it has been armed.
         "asks": [dict(a) for a in (page.get("asks") or {}).values()
