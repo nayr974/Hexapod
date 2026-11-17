@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 202. Topic pages: draft code by a second agent, tested and fixed by gx10-2 (his own session, 2026-11-17 23:33Z)
+
+**What.** How the topic pages are built. **His words:** "When the design agent returns, use another Fable agent to write the draft code to build the feature. The GX10-2 agent will test and fix any issues when it gets to it's brief." **Effect.** A second agent on the planning box wrote all ten landings to origin's `draft/topic-pages`, one commit each (90371636a to 1d6d9f228), compiled and never run. Briefs 541-550 give gx10-2 one landing each to cherry-pick, test, fix and land.
+
 ### 201. Topic pages: his four rulings on the design (his own session, 2026-11-17 22:19Z)
 
 **What.** He asked for a design for grouping what the robot knows by topic ("It can remember facts, but it can't tag or catalogue or aggregate them in the future. Fire off a seperate Fabele agent to spend some time designing a system for this"), then asked for links by vectors ("ok, yes have the design agent add links to the draft"), related information in recall when there is budget, recurring distilling and revising, and levels of detail ("a very minimal summary, or more detail if the robot decides it wants the extra detail"); the draft is `docs/architecture/topics-design-draft.md`. On SQLite he asked whether to move to Obsidian or a faster store and was advised to stay. The design's four questions were put to him. **His words:** "1. Yes. Agree, never overheard. 2. Sure, it can ask me for more information. 3. Filing is not my or the console task. It should be autonomous to the nightly job or whatever system drives this system. 4. No, no export. But I would be interested in a console page where I could review what's there for debugging." **Effect.** (1) A page may exist for a person only heard about, from what he tells it and what it sees, never overheard. (2) A gap only he can fill may be asked of him. (3) No filing by voice or by hand: filing, merging and links are the system's own. (4) No export; a read-only console page for reviewing pages. The draft is revised to these and then briefed landing by landing.
