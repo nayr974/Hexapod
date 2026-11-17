@@ -2099,7 +2099,16 @@ runs since 11-15 (note_curiosity 19, remember_fact 9, deep_think 2, mark_moment 
 rightly read-only; cause decision 70's full list. Built: the stable list plus READ_ONLY_TURN_LINE naming the
 refused tools. Read: an inner-life WONDER line already mints a curiosity (`inner_life.apply_effects` ->
 `route_effects.note_curiosity_outcome`), so the 19 refused calls duplicated a working route; nothing was lost.
-Next: 515, 513, 514; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+515 DONE (2026-11-17 03:50Z; 8a2ea4325 on origin 03:38:22Z 11-17 WITH 513 AND 514, one gate; published 03:38:56Z, W0
+E0, ten minutes clean; 513's and 514's DONEs owed). Step 0, his last 200 voice/web turns (190 assistant rows): 0
+literal `<think>` in any form, here and in all 5,694 stored replies; 2 REPLIES OF UNTAGGED PLANNING SPOKEN IN
+FULL (11-15 19:25:48Z, 15.7 s, "Ryan says "Crisis over"... I should respond briefly..."; 11-17 02:12:53Z, 11.3 s,
+"He's just said this out loud... A short, warm, human reply..."). `BRAIN_THINKING=0` live, all 306 turn_request
+rows thinking false; thinking stays off (thinking-on and a 500 ms bound both move the seal, +38 tokens). Built:
+`think_filter.py`, first in `RunEngine._consume`: drops tag pairs, split/unclosed/lone-close tags, "Thinking:"
+and an untagged planning head before splitter, TTS, turns row and history; row `reply_thinking`. GAP: the
+untagged patterns come from 2 examples. HIS "often" AGAINST 2 IN 200 IS ASKED OF HIM. Brief 516 written.
+Next: 513's and 514's DONEs, 516; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2517,7 +2526,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 515 (the robot never says its thinking aloud) -> 513 (tasks with a time) -> 514 (the briefing reads his calendar) -> then briefs from it and his reports. THE PLANNING
+party once 347 is done. Order: 516 (the social moment's decode leaves the loop; thinking off by default in code) -> then briefs from it and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2540,7 +2549,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 515 (`docs/tasks/515-the-robot-never-says-its-thinking-aloud.md`): NOW; then 513 (`docs/tasks/513-tasks-with-a-time.md`), 514 (`docs/tasks/514-the-briefing-reads-his-calendar.md`). 476-512 LANDED (512: fcfc248e9).
+2a. 513 and 514: LIVE with 515 (8a2ea4325), their DONEs owed; then 516 (`docs/tasks/516-the-social-moments-decode-leaves-the-loop.md`). 476-512, 515 LANDED.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
