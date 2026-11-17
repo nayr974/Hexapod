@@ -99,6 +99,8 @@ CARD_SCHEMA: dict[str, Any] = {
             "properties": {"ref": {"type": "string"}, "reason": {"type": "string"},
                            "belongs_to": {"type": "string"}},
             "required": ["ref", "reason"]}},
+        #: 3.3, 3.5: other words this subject goes by. Not required.
+        "names": {"type": "array", "items": {"type": "string"}},
     },
     "required": ["gist", "gist_from", "summary", "summary_from", "known", "missing",
                  "unsure", "not_about"],
@@ -120,7 +122,9 @@ SYSTEM = (
     f"summary: at most {SUMMARY_WORDS} words. summary_from: the numbers of the "
     "known lines it rests on (1 is your first known line).\n"
     f"gist: one line of at most {GIST_WORDS} words saying what this is, starting "
-    "with its name; never a question. gist_from: the known lines it rests on."
+    "with its name; never a question. gist_from: the known lines it rests on.\n"
+    "names: other words the rows themselves use for this same subject (a "
+    "nickname, a short form), if any. Only words a row uses."
 )
 
 
@@ -884,6 +888,45 @@ def read_reply(page: Mapping[str, Any], reply: Mapping[str, Any],
              "unsure": unsure}, counts)
 
 
+#: 3.5: how many other names one page keeps. A bound on a list of words.
+NAMES_MAX = 4
+NAME_WORDS = 4
+
+
+def accept_names(store: StoreLike | None, state: Mapping[str, Any], page: Mapping[str, Any],
+                 raw: object, shown: Sequence[Mapping[str, Any]],
+                 lexicon: Any = None) -> tuple[list[str], int]:
+    """The writer's `names` for this page, each admitted only when (a) it is
+    a short name and not a sentence, a task, his own name or the robot's
+    workings (`interests.is_subject`); (b) EVERY content word of it is in a
+    knowable row the call was shown, so an alias rests on rows like every
+    other line; (c) it is not the page's own name; and (d) no OTHER page
+    already goes by it -- an alias must never join two pages. Aliases are the
+    risk the design leaves for last (section 7): a name that fails any of
+    these is refused and counted. `(names, refused)`. Pure but for (d)."""
+    from . import subject as _subject
+
+    said = _subject.union(*(_subject.words(r.get("text")) for r in shown
+                            if r.get("standing") in pages.KNOWABLE))
+    own = frozenset(_subject.words(page.get("name")))
+    here = str(page.get("id") or "")
+    kept: list[str] = []
+    refused = 0
+    for item in raw if isinstance(raw, Sequence) and not isinstance(raw, str) else ():
+        name = " ".join(str(item or "").split())
+        mine = frozenset(_subject.words(name))
+        other = pages.resolve_entry(state, subject=name, lexicon=lexicon) if mine else None
+        if (not mine or len(name.split()) > NAME_WORDS or not interests.is_subject(name)
+                or mine == own or not mine <= frozenset(said)
+                or (other is not None and str(other.get(interests.ID_FIELD) or "") != here)):
+            refused += 1
+            continue
+        if name.lower() not in [k.lower() for k in kept] and len(kept) < NAMES_MAX:
+            kept.append(name)
+    del store
+    return kept, refused
+
+
 def keyed_to(page: Mapping[str, Any], m: Mapping[str, Any]) -> bool:
     """Did this row come to this page by a key that NAMES the page (a
     `fact.<who>` row on `<who>`'s page, the person's own record)? Such a row
@@ -988,6 +1031,18 @@ def apply_reply(store: StoreLike, state: dict[str, Any], page: dict[str, Any],
             run["unfiled"] += 1
     card, refused = read_reply(page, reply, shown)
     run.update(refused)
+    #: 3.5: the names the rows use for this subject go on its interest entry
+    #: (`names`), where the one matcher's alias rule reads them.
+    entry = interests.by_id(state, str(page["id"]))
+    if entry is not None and "names" in reply:
+        names, run["names_refused"] = accept_names(store, state, page, reply.get("names"),
+                                                   shown, lexicon)
+        merged = list(dict.fromkeys([*(str(n) for n in (entry.get(interests.NAMES_FIELD)
+                                                         or ())), *names]))[-NAMES_MAX:]
+        if merged != list(entry.get(interests.NAMES_FIELD) or ()):
+            entry[interests.NAMES_FIELD] = merged
+            run["interests_changed"] = True
+        page["names"] = merged
     #: A candidate the writer was shown and did not rule out is KEPT.
     for row in shown:
         m = pages.member(page, str(row["ref"]))
@@ -1381,6 +1436,7 @@ __all__ = [
     "age", "bar", "jump", "want", "history_lines",
     "ASK_ORIGIN", "ROUTE_ASK_HIM", "ROUTE_LOOKUP", "answers", "arm_missing",
     "question_for", "steers",
+    "NAMES_MAX", "accept_names",
     "CARD_FOR_HEADER", "card_for",
     "CARD_SCHEMA", "CONSUMER", "INPUT_TOKENS", "KNOWN_MAX", "NOT_CONFIRMED", "PASS_EVENT",
     "SHORT_KNOWN", "SHORT_TOKENS", "apply_reply", "card_messages", "card_view", "changes",

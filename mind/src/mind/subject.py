@@ -402,6 +402,14 @@ def lexicon_from(goals_state: Mapping[str, Any] | None = None,
             continue
         if str(entry.get("status") or "active") == "active":
             _add(entry.get("topic"), named=True)
+        #: TOPIC PAGES (3.5): the other words a subject goes by, as its
+        #: nightly card writer named them (`names`, each grounded in a row;
+        #: `page_cards.accept_names`), feed the SAME alias rule as a merged
+        #: name: "the stand-up" can reach "his work". One speller.
+        for other in entry.get("names") or ():
+            also = words(other)
+            if also:
+                aliases.setdefault(str(entry.get("topic") or ""), []).append(also)
     for slot in (interests_state.get("themes") or {}).values():
         if isinstance(slot, Mapping):
             _add(slot.get("topic"), named=True)

@@ -1032,6 +1032,18 @@ def forget(store: StoreLike, name: str, *, purge: bool = False) -> bool:
         save_archive(store, archive)
     append_ledger(store, LEDGER_SOURCE, {"event": "forget", "person": key, "purged": purge},
                   writer=WRITER)
+    #: TOPIC PAGES (3.5): forgetting covers the person's page too, whether
+    #: or not there was ever a record (someone only heard about has a page
+    #: and no record). The name is on `forgotten` above; the page row
+    #: becomes a tombstone here, at once.
+    try:
+        import time as _time
+
+        from . import pages
+
+        pages.forget_page(store, key, now=_time.time())
+    except Exception:  # noqa: BLE001 - the forgotten list stands; the nightly clears it
+        log.warning("people: the forgotten person's page was not cleared", exc_info=True)
     return existed
 
 

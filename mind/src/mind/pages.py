@@ -120,6 +120,8 @@ WHY_WITHDRAWN = "withdrawn"
 #: its newest four findings only).
 TEXT_CHARS = 600
 TIMEOUT_S = 120.0
+#: How many of a person record's own facts its page member shows.
+RECORD_FACTS = 6
 
 _NOT_SLUG = re.compile(r"[^a-z0-9]+")
 _PAGE_ID = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
@@ -697,6 +699,10 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     state = interests.load(store)
     interests.assign_ids(state)
     forgotten = forgotten_ids(store)
+    for entry in interests.entries(state, status=None):
+        #: A tombstone `people.note` lifted is lifted on the entry too.
+        if entry.get(interests.FORGOTTEN_FIELD)                 and str(entry.get(interests.ID_FIELD) or "") not in forgotten:
+            entry.pop(interests.FORGOTTEN_FIELD, None)
     held, out = membership(series(store))
     filings, withdrawn = collect_keyed(store, state, day=day)
     counts = {"filed": 0, "candidates": 0, "minted": 0, "unfiled": 0, "refused": 0,
@@ -856,8 +862,16 @@ def member_text(store: StoreLike, m: Mapping[str, Any], *, day: str | None = Non
             if not isinstance(record, Mapping):
                 return "", ""
             summary = " ".join(str(record.get("summary") or "").split())
+            #: 3.4: the page READS the record's facts rather than copying
+            #: them; what the curator wrote there is shown beside the summary.
+            facts = [" ".join(str(f.get("text") or "").split())
+                     for f in (record.get("facts") or ())
+                     if isinstance(f, Mapping) and not f.get("withdrawn")
+                     and str(f.get("source") or "") != "remember_fact"][:RECORD_FACTS]
             return when, (f"someone I have met (first {record.get('first_met')}, last seen "
-                          f"{record.get('last_seen')})" + (f": {summary}" if summary else ""))
+                          f"{record.get('last_seen')})" + (f": {summary}" if summary else "")
+                          + ("; on the record: " + "; ".join(f for f in facts if f)
+                             if any(facts) else ""))
         if kind in (K_TURN, K_MOMENT) and ref[1:].isdigit():
             rows = store.query("turns" if kind == K_TURN else "ledger",
                                where={"id": int(ref[1:])}, limit=1)
@@ -903,6 +917,34 @@ def _note_closed_goals(store: StoreLike, page: dict[str, Any], *, now: float) ->
             seen.append(ref)
             page_cards.jump(page, f"goal {ref} closed", now=now)
     page["closed_goals"] = seen
+
+
+def forget_page(store: StoreLike, name: object, *, now: float) -> bool:
+    """3.5: forgetting a person covers their PAGE, record or no record, and
+    at once: every member is ruled out (appended rows, nothing deleted), the
+    row becomes a tombstone, and the interest entry goes quiet so it leaves
+    the Self line and steers nothing. Called by `people.forget`, which has
+    already put the name on the forgotten list. Never raises."""
+    pid = person_id(name)
+    if not pid:
+        return False
+    try:
+        page = load_page(store, pid)
+        if page is not None and not page.get("forgotten"):
+            for ref in [m["ref"] for m in members(page)]:
+                unfile(store, page, ref, why=REFUSED_FORGOTTEN, now=now, strike=False)
+            save_page(store, tombstone(page), now=now)
+        state = interests.load(store)
+        entry = interests.by_id(state, pid)
+        if entry is not None and str(entry.get("status") or "") != interests.FADED:
+            entry["status"] = interests.FADED
+            entry["faded_at"] = iso(now)
+            entry[interests.FORGOTTEN_FIELD] = True
+            interests.save(store, state, now=now)
+        return page is not None
+    except Exception:  # noqa: BLE001 - the forgotten list already stands
+        log.warning("pages: a forgotten person's page was not cleared", exc_info=True)
+        return False
 
 
 def tombstone(page: Mapping[str, Any]) -> dict[str, Any]:
@@ -1188,6 +1230,7 @@ __all__ = [
     "HELD_CANDIDATE", "HELD_KEPT", "KINDS", "KNOWABLE", "LEDGER_SOURCE", "MINTING",
     "PASS_EVENT", "PASS_STATE", "SEEN", "STANDINGS", "STATE_PREFIX", "THOUGHT", "TOLD",
     "VIA_KEY", "VIA_MATCHED", "VIA_WRITER", "all_pages", "collect_keyed", "counts_of",
+    "forget_page",
     "ANSWER_SUFFIX", "answer_standing", "collect_answers",
     "collect_matched", "day_texts", "file_fact", "file_question", "file_written",
     "match_page", "moment_standing", "page_names", "withdraw",

@@ -4365,6 +4365,12 @@ const PAGE_PARTS = [];
 PAGE_LIST_COLS.push("rev", "card_at", "due");
 // Landing 6: the want to be revised against the bar it must clear.
 PAGE_LIST_COLS.push("want", "bar");
+// Landing 10: the other names a page goes by (the one matcher's aliases).
+PAGE_LIST_PARTS.push(r => {
+  const named = (r.pages || []).filter(p => (p.names || []).length);
+  return el("p", { class: "note dim2" }, "also known as: "
+    + (named.map(p => p.id + " = " + p.names.join(", ")).join(" | ") || "no page has another name"));
+});
 PAGE_LIST_PARTS.push(r => el("div", null,
   el("h3", null, "the last card run"),
   el("pre", { class: "scroll" }, r.last_cards ? j(r.last_cards) : "never run")));

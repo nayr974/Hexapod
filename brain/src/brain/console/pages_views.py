@@ -65,6 +65,8 @@ def _summary(page: Mapping[str, Any]) -> dict[str, Any]:
         "want": mind_cards.want(page, time.time()),
         "bar": mind_cards.bar(page, time.time()),
         "jumps": list(page.get("jumps") or ()),
+        #: Landing 10: the other names the page goes by (the matcher's aliases).
+        "names": [str(n) for n in (page.get("names") or ())],
     }
 
 
