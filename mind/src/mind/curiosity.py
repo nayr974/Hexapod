@@ -322,6 +322,20 @@ def rearm(store: StoreLike, key: str, *, now: float, origin: str, writer: str,
     return True
 
 
+def reroute(store: StoreLike, key: str, via: str, *, now: float) -> bool:
+    """TOPIC PAGES (3.6): an OPEN question's route, changed (a lookup was
+    tried and the gap is still there, so it may be asked of him). The row
+    keeps everything else; `pursuit.route_of` reads the field. False when the
+    row is not open or already on that route."""
+    row = _raw_row(store, key)
+    if row is None or not is_open(row) or str(row.get("resolve_via") or "") == via:
+        return False
+    row["resolve_via"] = truncate(via, 40)
+    row["last_touched_ts"] = now
+    _write_row(store, key, row)
+    return True
+
+
 def retire(store: StoreLike, key: str, *, now: float, by: int, why: str,
            kind: str = "retracted") -> bool:
     """CURIOSITY'S OWN RETIREMENT (brief 408; 396's `_retire_curiosity` body,
@@ -491,7 +505,9 @@ def _refractory_s(store: StoreLike) -> float:
 #: BRIEF 457: the origins whose `add` goes through 443's overlap check -- his
 #: and the robot's live wondering, and the subconscious's `wonder` (a
 #: near-duplicate of an open row re-arms it).
-NEAR_CHECKED_ORIGINS = ("live", "subconscious")
+#: TOPIC PAGES (3.6): a page's missing line (`origin="page"`) is checked too,
+#: so a gap already asked about in other words re-arms that question.
+NEAR_CHECKED_ORIGINS = ("live", "subconscious", "page")
 
 
 def add(

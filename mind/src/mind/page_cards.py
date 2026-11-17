@@ -752,6 +752,20 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     if changed:
         interests.enforce_cap(state, now)
         interests.save(store, state, now=now)
+    #: 3.6: every live carded page's gaps, armed or re-armed. No model call,
+    #: so it runs on a model-free night too.
+    out["questions"] = {"armed": 0, "rearmed": 0, "asked": 0}
+    for page in pages.all_pages(store):
+        if not steers(page) or not (page.get("missing") or page.get("unsure")
+                                    or page.get("asks")):
+            continue
+        try:
+            got = arm_missing(store, page, now=now)
+            pages.save_page(store, page, now=now)
+            for name, n in got.items():
+                out["questions"][name] += n
+        except Exception:  # noqa: BLE001 - a question never costs the cards
+            log.warning("page_cards: a page's gaps were not armed", exc_info=True)
     if stop:
         out["gap"] = stop
     if deferred and not out["written"]:
@@ -785,6 +799,110 @@ def after_reply(store: StoreLike, state: dict[str, Any], page: dict[str, Any],
     del store, state, page, reply, shown, now
 
 
+# ------------------------------------------------- steering (design 3.6)
+
+#: `curiosity.add`'s origin for a question a page's gap armed.
+ASK_ORIGIN = "page"
+#: `pursuit.ROUTE_SEARCH` / `ROUTE_ASKED`, as `curiosity.add`'s `resolve_via`.
+ROUTE_LOOKUP = "search"
+ROUTE_ASK_HIM = "asked"
+
+
+def answers(page: Mapping[str, Any], text: object, lexicon: Any = None) -> Any:
+    """Does a known line of this page ALREADY ANSWER what `text` asks or sets
+    out to look up? THE ONE MATCHER's own pieces (`subject.words`, its turn
+    mode), over what the step says once the subject's own name is left out:
+    every step about Allison names her, and so does every line of her page,
+    so her name says nothing about WHICH thing is asked. A step that says
+    nothing beyond the name ("find out who Allison is") is answered by any
+    known line. The `subject.Match` (falsy: not answered). Pure."""
+    from . import subject as _subject
+
+    known = [k for k in (page.get("known") or ()) if isinstance(k, Mapping)]
+    if not known:
+        return _subject.Match()
+    names = _subject.union(*(_subject.words(n) for n in (
+        page.get("name"), *((page.get("names") or ())))))
+    asked = frozenset(_subject.words(
+        _subject._TIMING_RE.sub("", str(text or "")))) - frozenset(names)
+    said = frozenset(_subject.words(text))
+    if not asked:
+        #: Nothing but the name: "who is she" is what the page is.
+        return _subject.Match(tuple(sorted(said & frozenset(names))), "named") \
+            if said & frozenset(names) else _subject.Match()
+    for line in known:
+        have = frozenset(_subject.words(line.get("text"))) - frozenset(names)
+        found = _subject.turn_on_words(asked, have, lexicon) if have else None
+        if found:
+            return found
+    return _subject.Match()
+
+
+def question_for(page: Mapping[str, Any], line: object) -> str:
+    """The question a gap arms, in the page's own words."""
+    return truncate(f"About {page.get('name')}: {' '.join(str(line or '').split())}", 300)
+
+
+def arm_missing(store: StoreLike, page: dict[str, Any], *, now: float) -> dict[str, int]:
+    """3.6: each missing line (and each unsure one, which counts as missing)
+    becomes ONE question through `curiosity.add(origin="page")`, re-armed
+    each night the gap is still there. A LOOKUP COMES FIRST: the question is
+    armed on the search route; it is put to him (`asked`) only on a later
+    night, once the lookup was tried (the row closed, or its pursuit log
+    holds a step) and the line is still missing. No count: room is the
+    curiosity budgets' own, and what he is asked rides the agenda's pressure.
+    The question is filed to the page; the page's `asks` remembers which
+    question each gap armed. The caller saves the page."""
+    from . import curiosity
+
+    name = str(page.get("name") or "")
+    person = str(page.get("kind") or "") == interests.KIND_PERSON
+    lines = [str(m) for m in (page.get("missing") or ()) if str(m).strip()]
+    lines += [str(u.get("text")) for u in (page.get("unsure") or ())
+              if isinstance(u, Mapping) and str(u.get("text") or "").strip()]
+    was = dict(page.get("asks") or {})
+    asks: dict[str, Any] = {}
+    out = {"armed": 0, "rearmed": 0, "asked": 0}
+    for line in lines:
+        lid = kid(line)
+        before = was.get(lid) if isinstance(was.get(lid), Mapping) else None
+        route = ROUTE_LOOKUP
+        if before is not None:
+            row = read_state_raw(store, str(before.get("key") or ""))
+            if row is not None and str(row.get("status") or "") == "resolved"                     and str(row.get("resolved_source") or "").strip():
+                #: It was ANSWERED. The answer is filed to the page
+                #: (`pages.collect_answers`) and the line is the writer's to
+                #: retire; the answered row is never re-armed over.
+                asks[lid] = {**before, "answered": True}
+                continue
+            tried = row is None or not curiosity.is_open(row) or bool(row.get("log"))
+            if tried or before.get("route") == ROUTE_ASK_HIM:
+                route = ROUTE_ASK_HIM
+        made = curiosity.add(store, question_for(page, line), now=now,
+                             about=name if person else "", resolve_via=route,
+                             origin=ASK_ORIGIN)
+        key = str(made.get("key") or (before or {}).get("key") or "")
+        if not key:
+            continue
+        out["armed" if made.get("action") == "added" else "rearmed"] += 1
+        if route == ROUTE_ASK_HIM:
+            curiosity.reroute(store, key, ROUTE_ASK_HIM, now=now)
+            out["asked"] += 1
+        pages.file(store, page, key, kind=pages.K_CURIOSITY, via=pages.VIA_KEY,
+                   standing=pages.THOUGHT, now=now, dirty=False)
+        asks[lid] = {"key": key, "route": route, "line": line, "at": iso(now),
+                     "n": int((before or {}).get("n") or 0) + 1}
+    page["asks"] = asks
+    return out
+
+
+def steers(page: Mapping[str, Any]) -> bool:
+    """3.5: a quiet page stops steering goals and curiosity; a tombstone and
+    a merged-away page never did."""
+    return (has_card(page) and not page.get("forgotten") and not page.get("merged_into")
+            and str(page.get("status") or interests.ACTIVE) == interests.ACTIVE)
+
+
 def record_pass(store: StoreLike, out: Mapping[str, Any], *, now: float) -> None:
     try:
         row = dict(read_state(store, pages.PASS_STATE) or {})
@@ -797,6 +915,8 @@ def record_pass(store: StoreLike, out: Mapping[str, Any], *, now: float) -> None
 
 
 __all__ = [
+    "ASK_ORIGIN", "ROUTE_ASK_HIM", "ROUTE_LOOKUP", "answers", "arm_missing",
+    "question_for", "steers",
     "CARD_FOR_HEADER", "card_for",
     "CARD_SCHEMA", "CONSUMER", "INPUT_TOKENS", "KNOWN_MAX", "NOT_CONFIRMED", "PASS_EVENT",
     "SHORT_KNOWN", "SHORT_TOKENS", "apply_reply", "card_messages", "card_view", "changes",

@@ -1553,6 +1553,12 @@ def mint_sources(store: StoreLike, target_date: _date, *, tz: str = DEFAULT_TZ,
         topic = truncate(str(entry.get("topic") or "").strip(), SOURCE_CHARS)
         out[f"{CITE_PREFIX[CITE_INTEREST]}{n}"] = {
             "kind": CITE_INTEREST, "text": topic, "ref": topic}
+        #: TOPIC PAGES (3.6): beside the interest, what its page says is
+        #: known and what is missing, so a new goal aims at a gap. A member
+        #: of its own: `text` is what a citation is matched against (479).
+        note = _page_note(store, entry)
+        if note:
+            out[f"{CITE_PREFIX[CITE_INTEREST]}{n}"]["page"] = note
     try:
         from . import topics
 
@@ -1658,8 +1664,31 @@ def _echoes(line: object, titles: Sequence[str]) -> bool:
 
 
 def _source_lines(sources: Mapping[str, Mapping[str, Any]], kind: str) -> list[str]:
-    return [f"- [{token}] {s.get('text')}" for token, s in sources.items()
-            if s.get("kind") == kind]
+    return [f"- [{token}] {s.get('text')}"
+            + (f" (my page on it: {s.get('page')})" if s.get("page") else "")
+            for token, s in sources.items() if s.get("kind") == kind]
+
+
+def _page_note(store: StoreLike, entry: Mapping[str, Any]) -> str:
+    """TOPIC PAGES (3.6): an interest's page in one clause: its summary and
+    what is not known yet. "" with no page, no card, or a quiet entry (a
+    quiet page stops steering goals). Never raises."""
+    try:
+        from . import interests, page_cards, pages
+
+        if str(entry.get("status") or interests.ACTIVE) != interests.ACTIVE:
+            return ""
+        page = pages.load_page(store, str(entry.get(interests.ID_FIELD) or ""))
+        if page is None or page.get("forgotten") or not page_cards.has_card(page):
+            return ""
+        missing = [str(m) for m in (page.get("missing") or ()) if str(m).strip()]
+        parts = [page_cards.summary_of(page) or page_cards.gist_of(page)]
+        if missing:
+            parts.append("not known yet: " + "; ".join(missing))
+        return truncate(" ".join(p for p in parts if p), 2 * SOURCE_CHARS)
+    except Exception:  # noqa: BLE001 - the source line stands without it
+        log.warning("goals: an interest's page could not be read", exc_info=True)
+        return ""
 
 
 #: BRIEF 480 (1): the first step, said once and used by the nightly pass and
@@ -3161,6 +3190,7 @@ def _write_step_pass(store: StoreLike, goal: Mapping[str, Any], *, by: str,
         lines.append(f"Why: {goal.get('motivation')}")
     for words in _cited_words(store, goal):
         lines.append(f"Ryan said: {words}")
+    lines += page_lines(store, goal)
     for entry in [*_nightly_notes(goal), *_spoken_entries(goal)]:
         lines.append(f"Earlier ({entry.get('at')}): {entry.get('note')}")
     stuck = hands_step(goal)
@@ -3215,7 +3245,7 @@ def record_first_step(store: StoreLike, goal_id: str, text: object, *, now: floa
     #: BRIEF 497 (1), (2): do before ask, and never a question already waiting.
     step, held_own, deferred_why = do_before_ask(
         words, mine, only_he_knows, waiting_asks(store, state, but=str(goal["id"])),
-        lexicon=store_lexicon(store, state))
+        lexicon=store_lexicon(store, state), page=goal_page(store, goal))
     day = reach_out.robot_day(now, tz)
     goal[STEP_ASKED_DAY_FIELD] = day
     goal[STEP_ASKED_AT_FIELD] = iso(now)
@@ -3392,6 +3422,7 @@ def prepare_daily_step(store: StoreLike, now: float, *, goal_id: str = "",
         lines.append(f"Why: {goal.get('motivation')}")
     for entry in _nightly_notes(goal):
         lines.append(f"Earlier ({entry.get('at')}): {entry.get('note')}")
+    lines += page_lines(store, goal)
     answer = unused_answer(goal)
     if answer is not None:
         #: His answer is the step's input, verbatim, as the nightly reads it.
@@ -4126,6 +4157,7 @@ def prepare_next_from_finding(store: StoreLike, now: float, *, goal_id: str,
         lines.append(f"Why: {goal.get('motivation')}")
     for done in (goal.get(STEPS_DONE_FIELD) or ()):
         lines.append(f"A step you have done: {done.get('step')}")
+    lines += page_lines(store, goal)
     lines.append("What you found for the step you just took:\n"
                  + fenced_reading(last.get(READ_FIELD) or ()))
     if own:
@@ -4200,7 +4232,8 @@ def record_next_from_finding(store: StoreLike, goal_id: str, reply: Mapping[str,
         #: BRIEF 497 (1), (2): do before ask, never a question already waiting.
         step, held_own, deferred_why = do_before_ask(
             words, mine, reply.get(ONLY_HE_KNOWS_FIELD),
-            waiting_asks(store, state, but=goal_id), lexicon=store_lexicon(store, state))
+            waiting_asks(store, state, but=goal_id), lexicon=store_lexicon(store, state),
+            page=goal_page(store, goal))
         if step:
             goal["next_step"] = step
             _set_own(goal, held_own)
@@ -4792,6 +4825,49 @@ def own_kind(step: object) -> str:
     return OWN_WATCH if _WATCH_RE.search(text) else ""
 
 
+#: **TOPIC PAGES (topics-design-draft 3.6): A GOAL'S STEP IS WRITTEN WITH THE
+#: PAGE IN VIEW.** The step passes are shown the card of the goal's subject
+#: (`page_lines`), and a step that asks or looks up what a known line of that
+#: page already answers is not written (`do_before_ask(page=)`,
+#: `page_cards.answers`: the one matcher over what the step asks, the
+#: subject's own name left out). The refusal is on the step's row.
+KNOWN_ALREADY = "the page already holds the answer"
+
+
+def goal_page(store: StoreLike | None, goal: Mapping[str, Any]) -> dict[str, Any] | None:
+    """The page of a goal's subject (its `subject`, else the interest it
+    cites or feeds), with a written card; None otherwise. Never raises."""
+    if store is None:
+        return None
+    about = goal_subject(goal) or " ".join(str(goal.get(INTEREST_FIELD) or "").split())
+    if not about:
+        return None
+    try:
+        from . import page_cards, pages
+
+        page = pages.lookup(store, about)
+        if page is None or page.get("forgotten") or not page_cards.has_card(page):
+            return None
+        return page
+    except Exception:  # noqa: BLE001 - a step is written without it
+        log.warning("goals: the goal's page could not be read", exc_info=True)
+        return None
+
+
+PAGE_LINES_HEADER = ("What your page on this already holds. Do not ask or look up what "
+                     "it answers; aim the step at what is not known yet:")
+
+
+def page_lines(store: StoreLike | None, goal: Mapping[str, Any]) -> list[str]:
+    """The card of the goal's subject as prompt lines, or []."""
+    page = goal_page(store, goal)
+    if page is None:
+        return []
+    from . import page_cards
+
+    return [PAGE_LINES_HEADER, *(f"  {line}" for line in page_cards.render_card(page))]
+
+
 def same_ask(text: object, others: Sequence[object], lexicon: Any = None) -> Any:
     """BRIEF 497 (2) -> 508: does `text` say again what one of `others` says?
     THE ONE MATCHER over what each asks (`subject.same_question`: the timing
@@ -4864,7 +4940,8 @@ def live_steps(state: Mapping[str, Any]) -> list[str]:
 
 def do_before_ask(step: object, own: object, only_he_knows: object,
                   waiting: Sequence[str] = (), *,
-                  lexicon: Any = None) -> tuple[str, str, str]:
+                  lexicon: Any = None,
+                  page: Mapping[str, Any] | None = None) -> tuple[str, str, str]:
     """BRIEF 497 (1), (2): `(next_step, own_step, why the question was not
     written)` from a step writer's answer. Pure.
 
@@ -4875,6 +4952,14 @@ def do_before_ask(step: object, own: object, only_he_knows: object,
     question is the step and the own step is held beside it."""
     next_ = _activate_next_step(step)
     mine = _activate_next_step(own) if own_kind(own) else ""
+    if page is not None:
+        #: TOPIC PAGES (3.6): what the page already answers is not a step.
+        from . import page_cards
+
+        if mine and page_cards.answers(page, mine, lexicon):
+            mine = ""
+        if next_ and page_cards.answers(page, next_, lexicon):
+            return mine, "", KNOWN_ALREADY
     if not next_:
         return mine, "", ""
     if not asks_him(next_):

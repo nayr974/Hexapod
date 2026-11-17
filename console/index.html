@@ -4409,6 +4409,12 @@ PAGE_PARTS.push(r => {
     box.appendChild(el("p", { class: "dim" }, "Earlier (as of " + num(k.as_of) + "): " + k.text));
     box.appendChild(pagePath(k.rows));
   });
+  // Landing 5: the question each gap armed (a lookup first, then asked of him).
+  if ((L.asks || []).length) {
+    box.appendChild(el("h3", null, "questions the gaps armed"));
+    box.appendChild(table(["line", "route", "n", "answered", "key", "at"], L.asks,
+      (a, col) => el("td", { class: col === "line" ? "wrap" : "mono" }, num(a[col]))));
+  }
   (L.open || []).forEach(o => box.appendChild(el("p", { class: "dim" }, "Open: " + o.text)));
   (L.doing || []).forEach(d => box.appendChild(el("p", { class: "dim" }, "Doing: " + d.text)));
   box.appendChild(el("h3", null, "versions (" + (r.versions || []).length + "), newest first"));
