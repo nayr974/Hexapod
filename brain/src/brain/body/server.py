@@ -251,6 +251,31 @@ class ConvergeState:
                 )
             return v2.build_volume(v2.DEFAULT_VOLUME_LEVEL)
 
+    def sfx_levels_frame(self) -> frames.Frame:
+        """Contract 2.1 step 6 / 4.16 (brief 536). Always a frame, v2 only.
+
+        `state.sfx_levels` is `{"beep", "chirp", "thinking"}` as the console
+        last wrote it. A family missing or unreadable reads as
+        `v2.DEFAULT_SFX_LEVEL` (1.0, today's level), so a store that was never
+        written converges the body to the level it already plays at, and one
+        bad field does not take the other two with it.
+        """
+        held = self._state("sfx_levels")
+        held = held if isinstance(held, dict) else {}
+        values: list[float] = []
+        for name in v2.SFX_LEVEL_FIELDS:
+            got = held.get(name, v2.DEFAULT_SFX_LEVEL)
+            try:
+                v2.build_sfx_levels(got, v2.DEFAULT_SFX_LEVEL, v2.DEFAULT_SFX_LEVEL)
+            except (TypeError, ValueError):
+                log.warning(
+                    "converge: state.sfx_levels.%s is %r, which is not a level "
+                    "0-4; pushing %s", name, got, v2.DEFAULT_SFX_LEVEL,
+                )
+                got = v2.DEFAULT_SFX_LEVEL
+            values.append(got)
+        return v2.build_sfx_levels(*values)
+
     def _mood_frame(self) -> frames.Frame | None:
         """Contract 2.1 step 1, and TASK 43 PART B.4: the row it reads.
 
@@ -406,6 +431,9 @@ def build_app(
             # `ConvergeState.volume_frame` for why this is not inside
             # `frames()`.
             queued.append(converge.volume_frame())
+            # 2.1 step 6, v2 only (brief 536): the beeps' balance against
+            # speech, so a restart on either side keeps his levels.
+            queued.append(converge.sfx_levels_frame())
         for frame in queued:
             if debug_frames:
                 _validate_out(frame)

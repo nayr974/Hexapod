@@ -187,6 +187,48 @@ CATALOGUE: tuple[KnobSpec, ...] = (
             "callback. v1 carried no such frame, which is why it was stored only."
         ),
     ),
+    # --- brief 536 (decision 199): the beeps' level against speech. Each is a
+    # BALANCE, 1.0 is today's level, and `robot.volume` still scales them all.
+    # Pushed as the body v2 `sfx_levels` frame by the knob write itself.
+    _spec(
+        "robot.beep_volume",
+        type="float",
+        value=1.0,
+        min=0.0,
+        max=4.0,
+        description=(
+            "How loud all the robot's beeps are against its speech: every chirp "
+            "and every thinking sound is multiplied by it. 1.0 is today's level, "
+            "0 silences them, 4 is the most; robot.volume still scales "
+            "everything, speech included."
+        ),
+    ),
+    _spec(
+        "robot.chirp_volume",
+        type="float",
+        value=1.0,
+        min=0.0,
+        max=4.0,
+        description=(
+            "How loud the short chirps are against speech: the 'heard you' "
+            "chirp, the tool sound, the greeting, the face-lock and the mute "
+            "sounds. 1.0 is today's level, 0 silences them; it multiplies with "
+            "robot.beep_volume, and robot.volume still scales everything."
+        ),
+    ),
+    _spec(
+        "robot.thinking_volume",
+        type="float",
+        value=1.0,
+        min=0.0,
+        max=4.0,
+        description=(
+            "How loud the thinking sounds are against speech: the blips while "
+            "it works out a reply and the quiet ambient loop. 1.0 is today's "
+            "level, 0 silences them; it multiplies with robot.beep_volume, and "
+            "robot.volume still scales everything."
+        ),
+    ),
     _spec(
         "robot.mute",
         type="bool",
@@ -308,6 +350,80 @@ APPLIERS: dict[str, Applier] = {
     "turn.recall_deadline_s": _engine_attr("recall_deadline_s"),
     "tts.voice": _tts_attr("voice"),
 }
+
+
+#: BRIEF 536: the three filler-sound knobs and the `sfx_levels` field each
+#: one is on the wire (contract 4.16). Outside `APPLIERS` like `robot.volume`,
+#: and for its reason: the WRITE sends the frame (`console/api.py`'s knob
+#: route), and `value` on the list is the BODY's report where there is one.
+SFX_LEVEL_KNOBS: dict[str, str] = {
+    "robot.beep_volume": "beep",
+    "robot.chirp_volume": "chirp",
+    "robot.thinking_volume": "thinking",
+}
+
+#: Why a body's levels are missing, in plain words, keyed by
+#: `BodyTelemetry.sfx_levels()["why"]`. Each reads after "not applied: ".
+SFX_NOT_APPLIED: dict[str, str] = {
+    "no_status": "no body has reported its levels to this brain yet",
+    "predates": "the body predates the sfx_levels frame (it needs body {since}, "
+                "it runs {version}); it ignores the frame and keeps today's level",
+    "not_reported": "the body ({version}) reports no levels; its audio is off",
+}
+
+
+def body_levels(brain: Any) -> dict[str, Any] | None:
+    """`BodyTelemetry.sfx_levels()` off the brain, or None with no telemetry."""
+    telemetry = getattr(brain, "body_telemetry", None)
+    if telemetry is None:
+        return None
+    try:
+        return telemetry.sfx_levels()
+    except Exception:  # pragma: no cover - a reader bug must not 500 the list
+        log.exception("knobs: the body's sfx levels could not be read")
+        return None
+
+
+def not_applied_note(report: Mapping[str, Any] | None) -> str:
+    """The "not applied: ..." words for a report that carries no levels."""
+    why = (report or {}).get("why") or "no_status"
+    words = SFX_NOT_APPLIED.get(why, SFX_NOT_APPLIED["no_status"])
+    return "not applied: " + words.format(
+        since=(report or {}).get("since") or "?",
+        version=(report or {}).get("app_version") or "an unknown version",
+    )
+
+
+def overlay_body(out: dict[str, Any], report: Mapping[str, Any] | None) -> dict[str, Any]:
+    """Brief 536: a filler-sound knob row shows the BODY's own value.
+
+    With a report, `value` is what the body holds, `source` is `"body"`, the
+    row's figure is kept as `stored_value`, and `applied` says whether the two
+    agree. Without one, `value` stays the stored figure, `source` `"stored"`,
+    `applied` False and `note` says why in words -- the knob says it is not
+    applied rather than letting a stored number read as the robot's.
+    """
+    field = SFX_LEVEL_KNOBS.get(out.get("key"))
+    if field is None:
+        return out
+    levels = (report or {}).get("levels")
+    if isinstance(levels, Mapping) and field in levels:
+        stored = out.get("value")
+        out["stored_value"] = stored
+        out["value"] = levels[field]
+        out["source"] = "body"
+        try:
+            out["applied"] = abs(float(levels[field]) - float(stored)) < 1e-9
+        except (TypeError, ValueError):
+            out["applied"] = False
+        out["note"] = ("applied: the body holds this level" if out["applied"] else
+                       f"the body holds {float(levels[field]):g}, not the stored "
+                       f"{stored}; it is re-sent at the next connect")
+        return out
+    out["source"] = "stored"
+    out["applied"] = False
+    out["note"] = not_applied_note(report)
+    return out
 
 
 #: TASK 244: WHICH KNOBS ARE A VIEW OF THE RUNNING CONFIGURATION, and the
@@ -481,7 +597,12 @@ def validate(name: str, row: dict[str, Any], value: Any) -> Any:
     return typed
 
 
-def public(row: dict[str, Any], *, live: Mapping[str, Any] | None = None) -> dict[str, Any]:
+def public(
+    row: dict[str, Any],
+    *,
+    live: Mapping[str, Any] | None = None,
+    body: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
     """One knob row as the API renders it: bounds decoded, flags as booleans.
 
     **TASK 244: `value` IS THE RUNNING VALUE WHERE THERE IS ONE, AND `source`
@@ -509,6 +630,9 @@ def public(row: dict[str, Any], *, live: Mapping[str, Any] | None = None) -> dic
         out["source"] = "live"
         out["stored_value"] = row.get("value")
         out["value"] = running
+    if key in SFX_LEVEL_KNOBS:
+        #: BRIEF 536: `body` is `body_levels(brain)`, the body's own report.
+        overlay_body(out, body)
     return out
 
 
@@ -518,6 +642,7 @@ __all__ = [
     "CATALOGUE_BY_NAME",
     "GATE_MODES",
     "LIVE_FROM_CONFIG",
+    "SFX_LEVEL_KNOBS",
     "live_config",
     "live_values",
     "TYPES",

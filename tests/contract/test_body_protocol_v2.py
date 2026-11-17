@@ -101,6 +101,7 @@ BRAIN_TO_BODY: tuple[tuple[str, str], ...] = (
     ("base_state", "4.13"),
     ("volume", "4.14"),
     ("conversation", "4.15"),
+    ("sfx_levels", "4.16"),
 )
 
 #: Contract section 8: in the family, never on a robot client's queue. The
@@ -652,6 +653,33 @@ def test_producer_conversation() -> None:
     assert v2.build_conversation(1, ts=TS)["conversation"] is None
     assert fails({"type": "conversation", "ts": TS})
     assert fails({"type": "conversation", "ts": TS, "conversation": "false"})
+
+
+def test_producer_sfx_levels() -> None:
+    """4.16, brief 536. Three numbers 0-4; the builder refuses, never clamps."""
+    frame = check(v2.build_sfx_levels(0.5, 1, 4.0, ts=TS), direction="out")
+    assert (frame["beep"], frame["chirp"], frame["thinking"]) == (0.5, 1.0, 4.0)
+    assert isinstance(frame["chirp"], float)
+    for bad in (4.1, -0.1, True, "1", float("nan")):
+        with pytest.raises(ValueError):
+            v2.build_sfx_levels(1.0, bad, 1.0, ts=TS)
+    assert fails({"type": "sfx_levels", "ts": TS, "beep": 1.0, "chirp": 1.0})
+    assert fails({"type": "sfx_levels", "ts": TS, "beep": 1.0, "chirp": 5, "thinking": 1})
+    status = bf.status(app_version="0.8.20", uptime_s=1.0,
+                       sfx_levels={"beep": 1.0, "chirp": 0.5, "thinking": 2.0})
+    check(status, direction="in")
+    assert v2.parse(status).data["sfx_levels"] == {"beep": 1.0, "chirp": 0.5, "thinking": 2.0}
+    assert v2.parse(bf.status(app_version="0.8.19", uptime_s=1.0)).data["sfx_levels"] is None
+
+
+def test_consumer_sfx_levels_is_absolute_state() -> None:
+    """4.16. The brain's real frame through the body's real applier."""
+    s = state()
+    assert s.sfx_levels is None
+    assert bf.apply(s, v2.build_sfx_levels(0.25, 1.0, 3.0, ts=TS)) is True
+    assert s.sfx_levels == {"beep": 0.25, "chirp": 1.0, "thinking": 3.0}
+    assert bf.apply(s, {"type": "sfx_levels", "ts": TS, "beep": -1, "chirp": 0.5}) is True
+    assert s.sfx_levels == {"beep": 0.25, "chirp": 0.5, "thinking": 3.0}
 
 
 def test_producer_volume_default_is_the_console_knobs_own_default() -> None:

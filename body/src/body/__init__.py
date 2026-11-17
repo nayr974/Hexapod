@@ -2,6 +2,17 @@
 
 REWRITE-PLAN.md section 4.
 
+0.8.20 (brief 536, 2026-11-17) -- THE CONSOLE SETS THE LEVEL OF THE BEEPS.
+
+  Decision 199: Ryan wants the beeps lower against the other sound, and the
+  per-family balance (`SfxBanks.set_scales`) had no caller. Contract 4.16's
+  `sfx_levels` frame (`beep`, `chirp`, `thinking`, each 0-4) is recorded by
+  `frames.apply` (a field that is not a number in range leaves that family
+  alone) and handed to `set_scales` by the audio service; the brain re-pushes
+  it at every v2 connect after `volume`. `status.sfx_levels` (3.10) reports the
+  scales the banks hold, absent with no audio, and a change of them is a
+  status "change". An older body ignores the frame (invariant 12).
+
 0.8.19 (brief 475, 2026-11-13) -- A MOOD ARRIVES AND FADES; THE BODY HOLDS NOTHING.
 
   0.8.18 took the motion out of a held mood and left its STATIC pulls held
@@ -282,4 +293,4 @@ RANGES, AND A COMPOSED ACT GIVES UP THE FACING CHANNELS INSTEAD.
     counter, and published 0.32 s for a reply that played in full.
 """
 
-__version__ = "0.8.19"
+__version__ = "0.8.20"

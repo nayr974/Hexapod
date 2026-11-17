@@ -176,6 +176,12 @@ IMU_KIND = "kind"
 #: would leave behind.
 HEAD_SPEED_SINCE = "0.8.8"
 
+#: Brief 536: the first body that takes contract 4.16's `sfx_levels` frame and
+#: reports `status.sfx_levels`. Used only to WORD the console's "not applied":
+#: an older body predates the frame; a newer one without the field has no
+#: audio service. Pinned against `body.__version__` by the brief 536 test.
+SFX_LEVELS_SINCE = "0.8.20"
+
 #: The budget's counters, SELECTED BY NAME off the wire and in the body's own
 #: spelling (`body/src/body/motion/budget.py:detail`). Selected and not copied
 #: wholesale for the privacy rule the budget's own docstring states -- a
@@ -542,6 +548,10 @@ class BodyTelemetry:
         #: that carried no version at all.
         self.status_app_version: str | None = None
         self.status_at: float | None = None
+        #: Brief 536: `status.sfx_levels` of the LAST status frame -- the
+        #: filler-sound scales the body holds -- REPLACED by every frame, so a
+        #: body rolled back to one that sends none reads as none.
+        self.status_sfx_levels: dict[str, float] | None = None
         #: The counters themselves, REPLACED BY EVERY STATUS FRAME including
         #: one that carries no budget. A reading that outlived the frames
         #: that produced it would survive a Pi rolled back to 0.8.7 and show
@@ -1013,6 +1023,8 @@ class BodyTelemetry:
         version = data.get("app_version")
         self.status_app_version = version if isinstance(version, str) else None
         self.status_at = at
+        levels = data.get("sfx_levels")
+        self.status_sfx_levels = dict(levels) if isinstance(levels, dict) else None
         detail = data.get("motion_detail")
         raw = detail.get("head_speed") if isinstance(detail, dict) else None
         reading = head_speed_counters(raw)
@@ -1029,6 +1041,31 @@ class BodyTelemetry:
         self._head_speed = reading
         self.head_speed_at = at
         self.head_speed_frames += 1
+
+    def sfx_levels(self, *, now: float | None = None) -> dict[str, Any]:
+        """Brief 536: what the body says it holds, for the console's knobs.
+
+        `levels` is the last status frame's `sfx_levels` or None, and `why`
+        names the None: `no_status` (no body has reported in this process),
+        `predates` (the body's version is older than `SFX_LEVELS_SINCE`),
+        `not_reported` (a body new enough that sent none -- its audio is off).
+        """
+        at = self.clock() if now is None else float(now)
+        out: dict[str, Any] = {
+            "levels": None if self.status_sfx_levels is None else dict(self.status_sfx_levels),
+            "app_version": self.status_app_version,
+            "last_status_age_s": _age(at, self.status_at),
+            "since": SFX_LEVELS_SINCE,
+            "why": None,
+        }
+        if self.statuses == 0:
+            out["why"] = "no_status"
+        elif self.status_sfx_levels is None:
+            got = _version_tuple(self.status_app_version)
+            since = _version_tuple(SFX_LEVELS_SINCE)
+            out["why"] = ("predates" if got is None or since is None or got < since
+                          else "not_reported")
+        return out
 
     def motion_detail(self, *, now: float | None = None) -> dict[str, Any] | None:
         """`/health.body.motion_detail`. THE READER of the head-speed budget.

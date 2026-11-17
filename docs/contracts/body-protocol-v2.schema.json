@@ -282,7 +282,8 @@
         "motion": { "$ref": "#/$defs/fault_state" },
         "reconnects": { "type": "integer", "minimum": 0, "description": "How many times this process has reconnected to the brain. The counter Part C reads the backoff out of." },
         "camera_detail": { "$ref": "#/$defs/camera_detail" },
-        "motion_detail": { "$ref": "#/$defs/motion_detail" }
+        "motion_detail": { "$ref": "#/$defs/motion_detail" },
+        "sfx_levels": { "$ref": "#/$defs/sfx_level_set", "description": "OPTIONAL, added by brief 536 (body 0.8.20; contract 3.10 and the CHANGE-LOG). The three filler-sound scales the body HOLDS now (`SfxBanks.scales()`), so the console shows what is true and not what was sent. ABSENT, never defaulted, from a body that predates it or has no audio service; the brain then says the console's levels are not applied." }
       },
       "x-emitter-required": ["type", "ts", "app_version", "uptime_s", "brain_reachable", "camera", "audio", "motion", "reconnects"]
     },
@@ -388,7 +389,7 @@
       "properties": {
         "type": {
           "type": "string",
-          "enum": ["hello", "user_message_ack", "assistant_delta", "run_state", "mood", "mute", "beeps", "rest", "session_reset", "gaze", "look_at", "sfx", "emotion", "base_state", "volume", "conversation"]
+          "enum": ["hello", "user_message_ack", "assistant_delta", "run_state", "mood", "mute", "beeps", "rest", "session_reset", "gaze", "look_at", "sfx", "emotion", "base_state", "volume", "conversation", "sfx_levels"]
         }
       },
       "oneOf": [
@@ -407,7 +408,8 @@
         { "$ref": "#/$defs/emotion" },
         { "$ref": "#/$defs/base_state" },
         { "$ref": "#/$defs/volume" },
-        { "$ref": "#/$defs/conversation" }
+        { "$ref": "#/$defs/conversation" },
+        { "$ref": "#/$defs/sfx_levels" }
       ]
     },
 
@@ -683,6 +685,39 @@
         "conversation": { "type": ["boolean", "null"], "description": "Exactly true, false or null; the body reads any other value as refused, which is UNKNOWN." }
       },
       "x-emitter-required": ["type", "ts", "conversation"]
+    },
+
+    "sfx_level": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 4,
+      "description": "One family scale of the body's filler sounds (brief 536). 1.0 is the level the body has always played; 0 silences the family; 4 is `SfxBanks.set_scales`' clamp, because the scale multiplies peaks that are already fractions of full scale and `_to_pcm16` clips."
+    },
+
+    "sfx_level_set": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["beep", "chirp", "thinking"],
+      "properties": {
+        "beep": { "$ref": "#/$defs/sfx_level", "description": "Every filler sound: the chirps and the thinking sounds are each multiplied by it." },
+        "chirp": { "$ref": "#/$defs/sfx_level", "description": "The one-shot chirps: ack, tool, clobber, reject, greeting, face lock and the mute cues." },
+        "thinking": { "$ref": "#/$defs/sfx_level", "description": "The thinking blips, the thinking intro and the ambient loop." }
+      }
+    },
+
+    "sfx_levels": {
+      "description": "Brain to body. ADDED by brief 536 (body 0.8.20; contract section 4.16 and the CHANGE-LOG). The three family scales of the body's filler sounds, as the console knobs robot.beep_volume, robot.chirp_volume and robot.thinking_volume hold them: BALANCE against speech, never a second level -- `volume` (4.14) still scales everything. Absolute state, sent whole on any change and re-pushed on every v2 connect after `volume` (2.1 step 6). The body applies it through `SfxBanks.set_scales`, which re-renders the banks, and reports what it holds on `status.sfx_levels`. An older body ignores it (invariant 12).",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type", "beep", "chirp", "thinking"],
+      "properties": {
+        "type": { "const": "sfx_levels" },
+        "ts": { "$ref": "#/$defs/ts" },
+        "beep": { "$ref": "#/$defs/sfx_level" },
+        "chirp": { "$ref": "#/$defs/sfx_level" },
+        "thinking": { "$ref": "#/$defs/sfx_level" }
+      },
+      "x-emitter-required": ["type", "ts", "beep", "chirp", "thinking"]
     },
 
     "user_message": {

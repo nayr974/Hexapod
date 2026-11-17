@@ -1076,6 +1076,10 @@ class BodyShell:
             health["camera_detail"] = self.camera.health.detail()
         if self.motion is not None:
             health["motion_detail"] = self.motion.health.detail()
+        if self.audio is not None:
+            # Brief 536 (body 0.8.20): the filler-sound scales the banks HOLD,
+            # so the brain's console shows what is true. Absent with no audio.
+            health["sfx_levels"] = self.audio.banks.scales()
         return health
 
     def motion_seam(self) -> dict:

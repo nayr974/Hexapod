@@ -124,7 +124,17 @@ ROBOT_FRAMES: tuple[str, ...] = (
     "base_state",
     "volume",
     "conversation",
+    "sfx_levels",
 )
+
+#: Contract 4.16, brief 536 (body 0.8.20): the three filler-sound family
+#: scales, their closed bounds (`shell/sfx.py:SfxBanks.set_scales`' clamp) and
+#: the value a body plays at until a frame arrives (`DEFAULT_*_VOLUME`).
+#: Written out here for `POSITION_SOURCES`' reason -- the body does not import
+#: the brain -- and asserted equal to `brain.body.v2`'s by the conformance test.
+SFX_LEVEL_FIELDS: tuple[str, ...] = ("beep", "chirp", "thinking")
+SFX_LEVEL_MIN = 0.0
+SFX_LEVEL_MAX = 4.0
 
 #: Contract 4.14, added 2026-09-15. The closed bounds of `volume.level`, and
 #: the value a body uses until a `volume` frame arrives. FULL SCALE is the
@@ -589,6 +599,7 @@ def status(
     reconnects: int = 0,
     camera_detail: dict[str, Any] | None = None,
     motion_detail: dict[str, Any] | None = None,
+    sfx_levels: dict[str, float] | None = None,
     ts: str | None = None,
 ) -> Frame:
     """Contract 3.10. Every 5 s and on change.
@@ -655,6 +666,10 @@ def status(
                 f"missing {missing}"
             )
         frame["motion_detail"] = dict(motion_detail)
+    if sfx_levels is not None:
+        # Brief 536 (body 0.8.20): the scales the banks HOLD, absent -- not
+        # defaulted -- when there is no audio service, `camera_detail`'s rule.
+        frame["sfx_levels"] = {name: float(sfx_levels[name]) for name in SFX_LEVEL_FIELDS}
     return frame
 
 
@@ -709,6 +724,11 @@ class BodyState:
     #: state like the two above. `DEFAULT_VOLUME_LEVEL` is full scale; see the
     #: constant for why that and not the console knob's 70.
     volume: int = DEFAULT_VOLUME_LEVEL
+    #: 2.1 step 6 / 4.16, brief 536 (body 0.8.20). The filler-sound scales the
+    #: brain last sent, `{"beep", "chirp", "thinking"}`, or None before any
+    #: frame -- the banks keep their own construction defaults then. Only the
+    #: valid fields of a frame are recorded; the audio service applies them.
+    sfx_levels: dict[str, float] | None = None
     mood: tuple[str | None, float] | None = None
     rest: tuple[float, bool, str | None, str] | None = None
     #: 4.10
@@ -825,6 +845,23 @@ def apply(state: BodyState, frame: Any) -> bool:
         if isinstance(level, bool) or not isinstance(level, int):
             return True
         state.volume = min(VOLUME_MAX, max(VOLUME_MIN, level))
+        return True
+    if kind == "sfx_levels":
+        # 4.16, brief 536. FAIL-LOUD PER FIELD, `volume`'s rule: a field that
+        # is not a finite number in 0-4 leaves THAT family where it was, so a
+        # malformed frame can neither silence a family nor turn a tick into a
+        # clipped square wave. Valid fields are recorded; the shell's audio
+        # service hands them to `SfxBanks.set_scales`.
+        held = dict(state.sfx_levels or {})
+        for name in SFX_LEVEL_FIELDS:
+            value = frame.get(name)
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                continue
+            number = float(value)
+            if number != number or not SFX_LEVEL_MIN <= number <= SFX_LEVEL_MAX:
+                continue
+            held[name] = number
+        state.sfx_levels = held
         return True
     if kind == "rest":
         depth = frame.get("depth")
@@ -1058,6 +1095,9 @@ __all__ = [
     "POSITION_SOURCES",
     "PROTOCOL",
     "ROBOT_FRAMES",
+    "SFX_LEVEL_FIELDS",
+    "SFX_LEVEL_MAX",
+    "SFX_LEVEL_MIN",
     "SPEAKER_END_REASONS",
     "VOLUME_MAX",
     "VOLUME_MIN",

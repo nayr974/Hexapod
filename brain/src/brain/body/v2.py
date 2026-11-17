@@ -82,17 +82,18 @@ V2_ONLY_ROBOT_FRAMES: tuple[str, ...] = (
     "base_state",
     "volume",
     "conversation",
+    "sfx_levels",
 )
 
 #: Contract 1 and 2.0. The value of `hello.protocol`.
 PROTOCOL = "body/2"
 
-#: Contract 4.0: the sixteen frames a robot client is ever sent, in the
+#: Contract 4.0: the seventeen frames a robot client is ever sent, in the
 #: schema's `outbound` order. Transcribed, not read from the schema -- the
 #: conformance test proves the two are equal, which a test that read the
-#: schema could not do. `volume` (4.14, CHANGE-LOG 2026-09-15) and
-#: `conversation` (4.15, task 363, body 0.8.14) are the two added since the
-#: freeze.
+#: schema could not do. `volume` (4.14, CHANGE-LOG 2026-09-15),
+#: `conversation` (4.15, task 363, body 0.8.14) and `sfx_levels` (4.16, brief
+#: 536, body 0.8.20) are the three added since the freeze.
 ROBOT_FRAMES: tuple[str, ...] = (
     "hello",
     "user_message_ack",
@@ -110,6 +111,7 @@ ROBOT_FRAMES: tuple[str, ...] = (
     "base_state",
     "volume",
     "conversation",
+    "sfx_levels",
 )
 
 #: Contract 4.0 and section 8: in the family, never on a robot client's
@@ -158,7 +160,10 @@ SPEAKER_END_REASONS: tuple[str, ...] = ("drained", "deadline", "cancelled", "ref
 #: and it is the one step a v1 connection does not get -- v1 has no such frame
 #: and `tests/contract/test_body_protocol_v1.py` asserts the deployed app's
 #: push unchanged. `brain/body/frames.py`'s CONVERGE_ORDER stays v1's four.
-CONVERGE_ORDER = ("mood", "mute", "beeps", "rest", "volume")
+#: `sfx_levels` is step 6 (4.16, brief 536, body 0.8.20), v2 only for
+#: `volume`'s reason: the balance of the beeps against speech that the console
+#: set, so a body or brain restart keeps Ryan's levels.
+CONVERGE_ORDER = ("mood", "mute", "beeps", "rest", "volume", "sfx_levels")
 
 #: Contract 4.14, and it is the console knob's default read twice on purpose:
 #: `brain/console/knobs.py` declares `robot.volume` as an int 0-100 defaulting
@@ -171,6 +176,22 @@ DEFAULT_VOLUME_LEVEL = 70
 #: Contract 4.14: the closed bounds, which are the knob's bounds.
 VOLUME_MIN = 0
 VOLUME_MAX = 100
+
+#: Contract 4.16 (brief 536, body 0.8.20): the three family scales of the
+#: body's filler sounds, in the frame's field order. `beep` scales every
+#: filler sound, `chirp` the one-shot chirps (ack, tool, clobber, reject,
+#: greeting, face lock, the mute cues), `thinking` the thinking blips and the
+#: ambient loop -- `body/shell/sfx.py:SfxBanks._render`'s multiplication.
+#: They are BALANCE against speech; `volume` (4.14) still scales everything.
+SFX_LEVEL_FIELDS: tuple[str, ...] = ("beep", "chirp", "thinking")
+
+#: Contract 4.16: the closed bounds, which are `SfxBanks.set_scales`' clamp
+#: and the three console knobs' bounds, and the default, which is today's
+#: level (`body/shell/sfx.py:DEFAULT_*_VOLUME`) so nothing changes until he
+#: moves one. Asserted equal to the knob catalogue by the brief 536 test.
+SFX_LEVEL_MIN = 0.0
+SFX_LEVEL_MAX = 4.0
+DEFAULT_SFX_LEVEL = 1.0
 
 #: Contract 3.2. The body's own abort causes, closed. Each maps to a
 #: `brain.turn.why` cause, which is the whole point: `why.WHY_BODY_ABORT`
@@ -280,7 +301,7 @@ SFX_LOOP_BANKS: tuple[str, ...] = ("thinking", "ambient")
 def reaches_robot_socket(frame_type: str) -> bool:
     """Contract section 8's deletion rule, as a predicate.
 
-    True for the sixteen frames a robot client is sent, false for the six
+    True for the seventeen frames a robot client is sent, false for the six
     that exist in the family and never reach one, and false for anything
     else. It is deliberately a whitelist: a frame invented tomorrow does not
     reach the body until somebody adds it here and to the schema, which is
@@ -479,6 +500,37 @@ def build_volume(level: int, *, ts: str | None = None) -> Frame:
             f"volume level must be {VOLUME_MIN}-{VOLUME_MAX}, not {level}"
         )
     return {"type": "volume", "ts": ts or iso_ms(), "level": level}
+
+
+def build_sfx_levels(
+    beep: float, chirp: float, thinking: float, *, ts: str | None = None
+) -> Frame:
+    """Contract 4.16, brief 536 (body 0.8.20). The three filler-sound scales.
+
+    ONE frame for the three, absolute state like `volume`: a change to any one
+    knob sends all three as the store holds them, so the body never has to
+    merge a partial balance, and the converge push is the same frame.
+
+    RAISES on a value outside 0 to 4 or not a number, `build_volume`'s rule:
+    the console route refuses one with 400 before a frame exists, so anything
+    reaching here bypassed it, and a silent clamp would hide that. A bool is
+    refused (`True` is an `int`), and an int is carried as a float so the wire
+    has one type.
+    """
+    out: Frame = {"type": "sfx_levels", "ts": ts or iso_ms()}
+    for name, value in zip(SFX_LEVEL_FIELDS, (beep, chirp, thinking), strict=True):
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ValueError(
+                f"sfx_levels.{name} must be a number {SFX_LEVEL_MIN}-{SFX_LEVEL_MAX}, "
+                f"not {value!r} ({type(value).__name__})"
+            )
+        number = float(value)
+        if not math.isfinite(number) or not SFX_LEVEL_MIN <= number <= SFX_LEVEL_MAX:
+            raise ValueError(
+                f"sfx_levels.{name} must be {SFX_LEVEL_MIN}-{SFX_LEVEL_MAX}, not {value}"
+            )
+        out[name] = number
+    return out
 
 
 def build_conversation(value: Any, *, ts: str | None = None) -> Frame:
@@ -1027,6 +1079,12 @@ def parse(frame: Any) -> Inbound | None:
             # `None`-not-zero rule as `camera_detail`: "I have no motion
             # system" and "my motion system is fine" are different statements.
             "motion_detail": _motion_detail(frame.get("motion_detail")),
+            # 3.10, added by brief 536 (body 0.8.20): the three filler-sound
+            # scales the body HOLDS (`SfxBanks.scales()`), so the console shows
+            # what is true and not what was sent. `None` when absent (a body
+            # that predates the field, or one with no audio) or malformed --
+            # never defaults, which would read as "the body took 1.0".
+            "sfx_levels": _sfx_levels(frame.get("sfx_levels")),
         }
         return Inbound(kind, data)
     return None  # 2.2: unknown type, no effect, no reply.
@@ -1095,6 +1153,24 @@ def _count_or_none(value: Any) -> int | None:
 
 def _fault(value: Any) -> str:
     return value if value in FAULT_STATES else "unknown"
+
+
+def _sfx_levels(value: Any) -> dict[str, float] | None:
+    """Contract 3.10's optional `sfx_levels` object, or None. All or nothing:
+    a missing, non-numeric or out-of-range scale drops the whole reading,
+    because half a balance read as the body's would be a guess."""
+    if not isinstance(value, dict):
+        return None
+    out: dict[str, float] = {}
+    for name in SFX_LEVEL_FIELDS:
+        got = value.get(name)
+        if isinstance(got, bool) or not isinstance(got, (int, float)):
+            return None
+        number = float(got)
+        if not math.isfinite(number) or not SFX_LEVEL_MIN <= number <= SFX_LEVEL_MAX:
+            return None
+        out[name] = number
+    return out
 
 
 def _camera_detail(value: Any) -> dict[str, Any] | None:
@@ -1193,6 +1269,7 @@ __all__ = [
     "BODY_FRAMES",
     "CONVERGE_ORDER",
     "CAMERA_DETAIL_REQUIRED",
+    "DEFAULT_SFX_LEVEL",
     "DEFAULT_VOLUME_LEVEL",
     "FAULT_STATES",
     "Frame",
@@ -1201,6 +1278,9 @@ __all__ = [
     "LEGACY_ABORT_REASONS",
     "LOOK_KINDS",
     "SFX_BANKS",
+    "SFX_LEVEL_FIELDS",
+    "SFX_LEVEL_MAX",
+    "SFX_LEVEL_MIN",
     "SFX_LOOP_BANKS",
     "MOTION_DETAIL_REQUIRED",
     "NON_ROBOT_FRAMES",
@@ -1230,6 +1310,7 @@ __all__ = [
     "build_run_state",
     "build_session_reset",
     "build_sfx",
+    "build_sfx_levels",
     "build_user_message_ack",
     "build_volume",
     "iso_ms",

@@ -3846,6 +3846,19 @@ class AudioService:
             # already clamped and refused. A second read of `frame["level"]`
             # here would be a second parser of the protocol.
             self.gain.set_level(self.state.volume)
+        elif kind == "sfx_levels":
+            # Contract 4.16, brief 536 (body 0.8.20): the console's balance of
+            # the beeps against speech, read from the STATE for `volume`'s
+            # reason. `set_scales` is the setter that existed with no caller;
+            # a family the frame did not validly carry is passed as None and
+            # stays where it was. The re-render (~30 ms) runs on the link's
+            # receive thread, never the output callback's.
+            levels = self.state.sfx_levels or {}
+            self.banks.set_scales(
+                beep=levels.get("beep"),
+                chirp=levels.get("chirp"),
+                thinking=levels.get("thinking"),
+            )
         elif kind == "run_state":
             self._on_run_state(frame)
         elif kind == "assistant_delta":

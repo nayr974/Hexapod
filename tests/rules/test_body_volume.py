@@ -303,10 +303,11 @@ def test_the_converge_order_names_volume_last(store: Store) -> None:
     }}, writer="test")
     store.set("state", "rest", {"json": {"depth": 0.4, "resting": False}}, writer="test")
     store.set("state", "volume", {"json": 55}, writer="test")
-    push = _converge(store, identity=BrainIdentity(store))
+    push = _converge(store, identity=BrainIdentity(store), expect="sfx_levels")
     assert [f["type"] for f in push] == ["hello", *v2.CONVERGE_ORDER]
-    assert v2.CONVERGE_ORDER[-1] == "volume"
-    assert push[-1]["level"] == 55
+    # Brief 536 put `sfx_levels` after it (2.1 step 6); `volume` stays step 5.
+    assert v2.CONVERGE_ORDER[-2:] == ("volume", "sfx_levels")
+    assert push[-2]["level"] == 55
 
 
 # ==========================================================================

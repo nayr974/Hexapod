@@ -1118,7 +1118,8 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         #: cannot disagree about one knob.
         if table == "knobs":
             return {"table": table, "key": key,
-                    "row": knobmod.public(row, live=knobmod.live_values(api.brain))}
+                    "row": knobmod.public(row, live=knobmod.live_values(api.brain),
+                                          body=knobmod.body_levels(api.brain))}
         return {"table": table, "key": key, "row": row}
 
     # ----------------------------------------------- the overview (task 112 B.1)
@@ -1597,13 +1598,16 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         #: reads could straddle an applier and publish two gate modes from
         #: different instants.
         live = knobmod.live_values(api.brain)
+        #: BRIEF 536: the body's own filler-sound levels, read once too.
+        body_report = knobmod.body_levels(api.brain)
         #: 269 STEP 4: the knob list is the whole declared set, bounded by
         #: `MAX_LIMIT`, so the population IS knowable here and `total` says
         #: so -- with the bound disclosed by name and value, because a
         #: population read off a bounded query is that query's.
         return {"count": len(rows), "returned": len(rows), "total": len(rows),
                 "cap": domain_views.scan_cap("MAX_LIMIT", MAX_LIMIT, len(rows)),
-                "knobs": [knobmod.public(row, live=live) for row in rows],
+                "knobs": [knobmod.public(row, live=live, body=body_report)
+                          for row in rows],
                 #: Named on the envelope so a reader who sees `source:
                 #: stored` on every row can tell "this brain has no gate
                 #: stack" from "none of these knobs mirrors the config".
@@ -1622,6 +1626,8 @@ def build_router(api: ConsoleAPI) -> APIRouter:
                 f"there is no knob {name!r}; the console declares its knobs at start",
                 {"name": name, "known": sorted(knobmod.CATALOGUE_BY_NAME)},
             )
+        if name in knobmod.SFX_LEVEL_KNOBS:
+            return await _sfx_level_write(api, request, name, row, body)
         value = knobmod.validate(name, row, body["value"])
         try:
             api.store.set("knobs", name, {"value": value}, writer=WRITER)
@@ -2703,6 +2709,74 @@ def _substitutions(raw: Any) -> list[list[str]]:
             )
         out.append([str(entry[0]), str(entry[1])])
     return out
+
+
+#: BRIEF 536: the `state` row the three filler-sound knobs are converged from
+#: (`brain/body/server.py:ConvergeState.sfx_levels_frame`).
+SFX_LEVELS_STATE_KEY = "sfx_levels"
+
+
+async def _sfx_level_write(
+    api: ConsoleAPI, request: Request, name: str, row: dict[str, Any], body: dict[str, Any]
+) -> Any:
+    """BRIEF 536 (decision 199): one filler-sound knob, validated, stored, sent.
+
+    REFUSED AS 400 outside the row's bounds (0-4) or not a number: a new input
+    type at the API boundary (CLAUDE.md), and nothing is stored or sent. Then
+    the `volume` route's order and for its reason: the `state.sfx_levels` row
+    first (a body reconnecting a millisecond later converges to it), the knob
+    mirror, then ONE `sfx_levels` frame carrying all three as stored. Whether
+    the body took it is the body's to say: its next `status` carries the
+    levels it holds, and with a body that predates the frame the answer says
+    "not applied" now rather than leave a stored number to read as the robot's.
+    """
+    from ..body import v2 as v2mod
+
+    try:
+        value = knobmod.validate(name, row, body["value"])
+    except ConsoleError as exc:
+        raise ConsoleError(400, exc.message, exc.detail) from None
+    field = knobmod.SFX_LEVEL_KNOBS[name]
+    held_row = await asyncio.to_thread(api.store.get, "state", SFX_LEVELS_STATE_KEY)
+    held = held_row.get("json") if held_row else None
+    levels = {f: v2mod.DEFAULT_SFX_LEVEL for f in v2mod.SFX_LEVEL_FIELDS}
+    if isinstance(held, dict):
+        for f in v2mod.SFX_LEVEL_FIELDS:
+            got = held.get(f)
+            if (isinstance(got, (int, float)) and not isinstance(got, bool)
+                    and v2mod.SFX_LEVEL_MIN <= got <= v2mod.SFX_LEVEL_MAX):
+                levels[f] = float(got)
+    levels[field] = float(value)
+    frame = v2mod.build_sfx_levels(*(levels[f] for f in v2mod.SFX_LEVEL_FIELDS))
+    api.store.set("state", SFX_LEVELS_STATE_KEY, {"json": levels}, writer=WRITER)
+    with contextlib.suppress(Exception):
+        api.store.set("knobs", name, {"value": float(value)}, writer=WRITER)
+    clients = api.broadcast(frame, body.get("session"))
+    report = knobmod.body_levels(api.brain)
+    if report is not None and report.get("levels") is None and report.get("why") != "no_status":
+        note = knobmod.not_applied_note(report)
+        applied_now = False
+    else:
+        note = (f"stored as knobs.{name} and state.sfx_levels and sent as the body v2 "
+                f"`sfx_levels` frame to {clients} bod{'y' if clients == 1 else 'ies'}; "
+                "the knob shows the level the body reports holding on its next status")
+        applied_now = None
+    api.ledger(request, "knob_write", {"name": name, "value": float(value),
+                                       "previous": row.get("value"), "levels": levels,
+                                       "clients": clients, "applied": applied_now})
+    return JSONResponse({
+        "name": name,
+        "value": float(value),
+        "previous": row.get("value"),
+        **knobmod.row_bounds(row),
+        "restart_required": False,
+        "applied": applied_now,
+        "error": None,
+        "frame": frame,
+        "clients": clients,
+        "body": report,
+        "note": note,
+    }, status_code=200)
 
 
 async def _robot_action(

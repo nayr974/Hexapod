@@ -37,6 +37,23 @@ its test and its reason. Every entry here is optional on the wire, absent
 from frames that predate it, and lands in one change with its prose, its
 schema, its conformance test in both directions, and this line.
 
+* **2026-11-17 — the `sfx_levels` frame and `status.sfx_levels` (brief 536,
+  body 0.8.20).** The third additive FRAME since the freeze (4.16):
+  `{"type": "sfx_levels", "ts", "beep", "chirp", "thinking"}`, each a number
+  0 to 4, the console knobs `robot.beep_volume`, `robot.chirp_volume` and
+  `robot.thinking_volume` on the wire. Why (decision 199, Ryan: "I'd like to
+  lower the beeps relative to the volume of other sound"): the body's
+  per-family balance (`SfxBanks.set_scales`, clamped 0-4) had no caller, and
+  4.14 carries a level, not a balance. A NEW frame rather than a widened
+  `volume`: the balance and the level have different owners, bounds and
+  types, and a widened `volume` would make every level change resend the
+  balance. Absolute state: sent whole on any change, re-pushed at every v2
+  connect after `volume` (2.1 step 6). And `status` (3.10) gains the optional
+  `sfx_levels` object, the scales the body HOLDS, so the console shows what is
+  true and not what was sent; it is absent from a body with no audio and from
+  one that predates it, which the brain reads as "not applied". An older body
+  ignores the frame (invariant 12).
+
 * **2026-11-05 — the `conversation` frame (task 363, body 0.8.14).** The
   second additive FRAME since the freeze (4.15): `{"type": "conversation",
   "ts", "conversation": true | false | null}`, the `gaze.conversation` value
@@ -381,6 +398,9 @@ After `hello`, and before the pump starts, in this order:
 3. `beeps` (always)
 4. `rest` (if there is rest state)
 5. `volume` (always, v2 connections only — added 2026-09-15, see the CHANGE-LOG)
+6. `sfx_levels` (always, v2 connections only — added by brief 536, see the
+   CHANGE-LOG): the three filler-sound scales from `state.sfx_levels`, a
+   missing or unreadable family as 1.0
 
 Steps 1 to 4 are unchanged from v1 2.1. `mute`, `beeps`, `rest` and now
 `volume` are **absolute state**, re-pushed on every connect precisely so a body
@@ -696,6 +716,13 @@ what Part C reads the backoff out of without having to parse the journal.
 wire anyway, because it is the field the body's own log and local surface
 read, and a field spelled once cannot disagree with itself.
 
+**`sfx_levels`, optional, added by brief 536 (body 0.8.20; see CHANGE-LOG).**
+`{"beep": 1.0, "chirp": 0.5, "thinking": 1.0}`: the filler-sound scales the
+body's banks HOLD now (`SfxBanks.scales()`), each 0 to 4 -- not what the brain
+last sent. Absent, never defaulted, when the body has no audio service or
+predates the field; the brain's parser takes all three or none. A change of
+them is a status "change" and is reported at once.
+
 **`camera_detail`, optional, added 2026-09-14 (see CHANGE-LOG).**
 
 ```json
@@ -890,14 +917,15 @@ test (section 9), not a promise.
 
 ### 4.0 What is on this socket, and what is not
 
-Sixteen frames reach a robot client:
+Seventeen frames reach a robot client:
 
 `hello`, `user_message_ack`, `assistant_delta`, `run_state`, `mood`, `mute`,
 `beeps`, `rest`, `session_reset`, `gaze`, `look_at`, `sfx`, `emotion`,
-`base_state`, `volume`, `conversation`.
+`base_state`, `volume`, `conversation`, `sfx_levels`.
 
-`volume` was added 2026-09-15 (4.14) and `conversation` 2026-11-05 (4.15,
-both in the CHANGE-LOG); the other fourteen are the freeze's.
+`volume` was added 2026-09-15 (4.14), `conversation` 2026-11-05 (4.15) and
+`sfx_levels` 2026-11-17 (4.16, all in the CHANGE-LOG); the other fourteen are
+the freeze's.
 
 Six frames exist in this protocol family and are **never delivered to a robot
 client**: `user_message`, `tool_call`, `speaker_relabel`, `wake`,
@@ -1353,6 +1381,30 @@ a reconnect, a `hello` or a `null` rests at the idle blue. A missing or
 non-boolean `conversation` is refused and reads UNKNOWN. An older body
 ignores the frame (invariant 12).
 
+### 4.16 `sfx_levels`
+
+```json
+{"type": "sfx_levels", "ts": "…", "beep": 1.0, "chirp": 0.5, "thinking": 1.0}
+```
+
+**Added 2026-11-17 (brief 536, body 0.8.20).** The three family scales of the
+body's filler sounds, the console knobs `robot.beep_volume`,
+`robot.chirp_volume` and `robot.thinking_volume` (floats 0 to 4, default 1.0,
+today's level). `beep` multiplies every filler sound; `chirp` the one-shot
+chirps (ack, tool, clobber, reject, greeting, face lock, the mute cues);
+`thinking` the thinking blips, the thinking intro and the ambient loop. They
+are BALANCE against speech: `volume` (4.14) still scales everything once.
+
+Absolute state: all three are sent whenever one knob changes, and re-pushed on
+every v2 connect after `volume` (2.1 step 6, invariant 10). A value outside
+0-4 is refused by the console route with 400 before a frame exists, and the
+builder raises on one. The body records each field that is a finite number in
+range and leaves a family whose field is not where it was (`volume`'s
+fail-loud rule), then hands them to `SfxBanks.set_scales`, which re-renders the
+banks off the output callback's thread. It reports what it holds on
+`status.sfx_levels` (3.10). An older body ignores the frame (invariant 12) and
+sends no `status.sfx_levels`, and the console says the knob is not applied.
+
 ---
 
 ## 5. Invariants
@@ -1375,8 +1427,9 @@ note says otherwise. 14 to 18 are new in v2.
 8. **Priority preemption.** Unchanged.
 9. **Robot overflow aborts the run** — for the conversation frames only. See
    invariant 18.
-10. **`mute`, `beeps`, `rest` and `volume` are absolute state and are
-    re-pushed on every connect.** Unchanged for the first three; `volume`
+10. **`mute`, `beeps`, `rest`, `volume` and `sfx_levels` are absolute state
+    and are re-pushed on every connect.** Unchanged for the first three;
+    `sfx_levels` joined them 2026-11-17 (4.16, v2 connections only); `volume`
     joined them 2026-09-15 (4.14, CHANGE-LOG) and is pushed on v2 connections
     only, because v1 has no such frame. `gaze` is not (2.1).
 11. **The body will see runs it did not start.** Unchanged.

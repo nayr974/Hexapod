@@ -5547,7 +5547,12 @@ VIEWS.push({ id: "knobs", mode: "settings", label: "Knobs", render(root) {
           k.restart_required ? badge("restart", "warn") : (k.live ? badge("live", "ok") : badge("stored")));
         if (col === "bounds") return el("td", { class: "mono dim" },
           k.choices ? k.choices.join(" | ") : (k.min === null && k.max === null ? "-" : num(k.min) + " .. " + num(k.max)));
-        if (col === "value") return el("td", { class: "mono" }, String(k.value));
+        //: Brief 536: a filler-sound knob's value is the BODY's report
+        //: (`source: body`), and one the body has not taken says so.
+        if (col === "value") return el("td", { class: "mono" }, String(k.value),
+          k.source === "body" ? [" ", badge("body", k.applied ? "ok" : "warn")] : null,
+          k.applied === false && k.source !== "body" ? [" ", badge("not applied", "warn")] : null,
+          k.note ? el("div", { class: "dim2", style: "white-space:normal;max-width:20rem" }, k.note) : null);
         if (col === "new value") { st.input = editorFor(k); return el("td", null, st.input); }
         if (col === "") return el("td", null, el("button", { class: "p", onclick: async ev => {
           const b = ev.target; b.disabled = true;

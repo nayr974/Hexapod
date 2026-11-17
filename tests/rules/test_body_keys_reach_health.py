@@ -322,6 +322,8 @@ def _frames() -> dict[str, dict[str, Any]]:
             app_version="0.8.8", uptime_s=412.6, brain_reachable=True,
             camera="ok", audio="ok", motion="ok", reconnects=2,
             camera_detail=camera.detail(), motion_detail=motion.detail(),
+            # BRIEF 536: the filler-sound scales the banks hold.
+            sfx_levels={"beep": 1.0, "chirp": 0.5, "thinking": 1.0},
         ),
     }
 

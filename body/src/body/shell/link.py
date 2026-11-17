@@ -422,6 +422,10 @@ class StatusReporter(threading.Thread):
             # `motion_detail`, so the next frame carries every fault since
             # the last one.
             bool(motion.get("faults")),
+            # Brief 536: a change of the held filler-sound scales is reported
+            # at once, so the console reads the body's new balance within a
+            # tick of the frame rather than up to a period later.
+            tuple(sorted((health.get("sfx_levels") or {}).items())),
         )
 
     def emit(self) -> dict:
@@ -443,6 +447,7 @@ class StatusReporter(threading.Thread):
             reconnects=int(health["reconnects"]),
             camera_detail=health.get("camera_detail"),
             motion_detail=health.get("motion_detail"),
+            sfx_levels=health.get("sfx_levels"),
         )
         self.emitted += 1
         self.last_frame = frame

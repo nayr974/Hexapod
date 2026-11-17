@@ -354,14 +354,13 @@ class SfxBanks:
         happen on the output callback's thread, and it does not -- no caller of
         this method is on one.
 
-        WHO CALLS IT, said plainly rather than left to be discovered: nothing
-        on the wire does, today. Contract 4.14 carries a LEVEL and no balance,
-        so the console's slider reaches these clips through `shell/audio.py`'s
-        single `Gain` in the output callback, like every other sound. This
-        method is what makes the scales settings rather than constants -- the
-        property the old app's restart requirement denied -- and it is what a
-        balance knob would call if Ryan ever wants the thinking blips quieter
-        relative to the chirps. It is exercised by `test_shell_audio.py`.
+        WHO CALLS IT: since body 0.8.20 (brief 536), contract 4.16's
+        `sfx_levels` frame, through `shell/audio.py`'s `AudioService.handle` --
+        the console's three knobs `robot.beep_volume`, `robot.chirp_volume`
+        and `robot.thinking_volume`, re-pushed at every connect. They are
+        BALANCE between the families and against speech; the level itself is
+        still 4.14's single `Gain` in the output callback, like every other
+        sound. `scales()` is what `status.sfx_levels` reports back.
 
         It is a NO-OP when nothing actually changed, which matters because the
         caller is free to push the same balance repeatedly: re-rendering picks

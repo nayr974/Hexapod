@@ -2577,7 +2577,10 @@ def test_the_prompt_picker_shows_one_session_unless_asked_task_188(client: Any) 
 #:
 #: The set is closed so that a NEW body-side reader fails this test and gets
 #: looked at, rather than being assumed to be one of these three.
-BODY_SIDE_SESSION_READERS = frozenset({"speaker_relabel", "session_reset", "_robot_action"})
+#: Brief 536 adds `_sfx_level_write`: a filler-sound knob's frame goes to the
+#: session the body names, as `_robot_action`'s `volume` does.
+BODY_SIDE_SESSION_READERS = frozenset({"speaker_relabel", "session_reset", "_robot_action",
+                                       "_sfx_level_write"})
 
 #: Functions that read `turns` or `runs` -- the only two session-scoped tables
 #: in the store -- WITHOUT a session in the call. Each is listed with why that
