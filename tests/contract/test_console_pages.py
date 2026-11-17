@@ -148,3 +148,61 @@ def test_a_candidate_shows_as_one_with_the_words_it_matched_on(client, seeded) -
     listed = client.get(PAGES_PREFIX, headers=auth()).json()
     (summary,) = [p for p in listed["pages"] if p["id"] == "allison"]
     assert summary["candidates"] >= 1 and pages.K_TURN not in summary["rows"]
+
+
+# ----------------------- landing 3: every level, its paths, versions, the run
+
+
+def _carded(store) -> float:
+    at = H.wall(store)
+    H.told_fact(store, "Allison", "Allison is his partner", run_id="run-a")
+    H.told_fact(store, "Allison", "Allison works at the clinic", kind="life", run_id="run-b")
+    H.night(store, at, H.Gateway(H.card_reply(
+        known=[("She is his partner", ["Allison is his partner"]),
+               ("She works at a clinic", ["works at the clinic"])],
+        missing=["what she does there"], gist="Allison: his partner",
+        summary="His partner; she works at a clinic.", summary_from=(1, 2))))
+    return at
+
+
+def test_one_page_shows_every_level_and_each_lines_path_to_its_rows(client, seeded) -> None:
+    """3.8: gist, short, card, with each line followed down to the rows it
+    rests on, its standing and "not confirmed"."""
+    _carded(seeded)
+
+    body = client.get(f"{PAGES_PREFIX}/allison", headers=auth()).json()
+
+    levels = body["levels"]
+    assert levels["written"] is True
+    assert levels["gist"]["text"] == "Allison: his partner"
+    assert [f["text"] for f in levels["gist"]["from"]] == ["She is his partner"]
+    assert levels["short"]["known"] == [k["line"] for k in levels["known"]]
+    first = levels["known"][0]
+    assert first["standing"] == pages.TOLD and first["confirmed"] is False
+    assert "not confirmed" in first["line"]
+    (row,) = first["rows"]
+    assert row["ref"].startswith("fact.allison.") and "Allison is his partner" in row["line"]
+    assert levels["missing"] == ["what she does there"]
+    assert body["run"]["calls"] == 1 and body["run"]["lines_uncited"] == 0
+    listed = client.get(PAGES_PREFIX, headers=auth()).json()
+    (summary,) = [p for p in listed["pages"] if p["id"] == "allison"]
+    assert summary["rev"] == 1 and summary["card_at"] and summary["due"] is False
+    assert listed["last_cards"]["written"] == ["allison"]
+
+
+def test_the_versions_and_a_struck_line_show_on_the_page(client, seeded) -> None:
+    _carded(seeded)
+    key = next(m["ref"] for m in pages.members(pages.load_page(seeded, "allison"))
+               if m["ref"].endswith("allison-is-his-partner"))
+    assert H.call(seeded, "forget_fact", {"key": key})["ok"]
+
+    body = client.get(f"{PAGES_PREFIX}/allison", headers=auth()).json()
+
+    (version,) = body["versions"]
+    assert version["why"] == pages.WHY_WITHDRAWN
+    assert version["changes"]["known_removed"] == ["She is his partner"]
+    assert len(version["card"]["known"]) == 2, "the card as it was, whole"
+    gist = body["levels"]["gist"]
+    assert gist["stale"] is True and gist["from"][0]["struck"] is True
+    assert gist["text"] == "Allison: She works at a clinic"
+    assert {"ref": key, "why": pages.WHY_WITHDRAWN} in body["unfiled"]

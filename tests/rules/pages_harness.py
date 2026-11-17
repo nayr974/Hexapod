@@ -99,7 +99,9 @@ def told_fact(store: Any, who: str, fact: str, *, kind: str = "relation",
               provenance: str | None = None) -> str:
     """A fact he told it: a turn of his (`source`) and the `remember_fact`
     call of the run that answered it. Returns the fact's key."""
-    his_turn(store, f"About {who}: {fact}", source=source, run_id=run_id)
+    #: The turn's words name the person and NOT the fact, so a test can
+    #: find the fact's own row by its words among the rows a call is shown.
+    his_turn(store, f"let me tell you something about {who}", source=source, run_id=run_id)
     args = {"who": who, "fact": fact, "kind": kind}
     if provenance:
         args["provenance"] = provenance
@@ -198,3 +200,59 @@ class NoCalls:
         raise AssertionError("a model call was made where none is allowed")
 
     stream_json = complete_json
+
+
+# ------------------------------------------------------- the card (landing 3)
+
+
+def run_cards(store: Any, at: float, gateway: Any = None) -> dict[str, Any]:
+    from mind import page_cards
+
+    day = day_of(at)
+    return page_cards.nightly(store, ctx(day, gateway), day, now=night_now(at))
+
+
+def night(store: Any, at: float, gateway: Any = None) -> dict[str, Any]:
+    """Both legs in the night's order: filing (45), then the cards (62)."""
+    run_pages(store, at)
+    return run_cards(store, at, gateway)
+
+
+def shown_rows(messages: Any) -> dict[str, str]:
+    """`{token: the row's line}` as the card call was shown them."""
+    import re
+
+    body = "\n".join(str(m.get("content") or "") for m in messages if m.get("role") == "user")
+    return dict(re.findall(r"^\[(r\d+)\] (.*)$", body, flags=re.M))
+
+
+def token(messages: Any, needle: str) -> str:
+    """The token of the one shown row whose line holds `needle`."""
+    found = [t for t, line in shown_rows(messages).items() if needle in line]
+    assert len(found) == 1, (needle, shown_rows(messages))
+    return found[0]
+
+
+def card_reply(*, known: Any = (), missing: Any = (), unsure: Any = (), not_about: Any = (),
+               gist: str = "", gist_from: Any = (1,), summary: str = "",
+               summary_from: Any = (1,)) -> Any:
+    """A scripted card. `known` and `unsure` are `(text, [needles])`: each
+    needle is resolved to the token the call was shown for the row holding
+    it (a needle starting `!` is passed through raw, for a token never
+    shown). `not_about` is `(needle, reason, belongs_to)`."""
+
+    def build(messages: Any) -> dict[str, Any]:
+        def toks(needles: Any) -> list[str]:
+            return [n[1:] if n.startswith("!") else token(messages, n) for n in needles]
+
+        return {
+            "gist": gist, "gist_from": list(gist_from),
+            "summary": summary, "summary_from": list(summary_from),
+            "known": [{"text": text, "refs": toks(needles)} for text, needles in known],
+            "missing": list(missing),
+            "unsure": [{"text": text, "refs": toks(needles)} for text, needles in unsure],
+            "not_about": [{"ref": token(messages, needle), "reason": reason,
+                           "belongs_to": belongs} for needle, reason, belongs in not_about],
+        }
+
+    return build

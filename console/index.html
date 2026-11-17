@@ -4359,6 +4359,57 @@ VIEWS.push({ id: "pages", mode: "home", nav: false, label: "Topic pages", render
 const PAGE_LIST_COLS = ["page", "id", "kind", "state", "strength", "rows", "candidates", "unfiled", "last_touched"];
 const PAGE_LIST_PARTS = [];
 const PAGE_PARTS = [];
+// Landing 3: the card. The list gains its version and last rewrite; one page
+// gains every level with each line's path down to its rows, the versions with
+// their change lists, and the page's last nightly run.
+PAGE_LIST_COLS.push("rev", "card_at", "due");
+PAGE_LIST_PARTS.push(r => el("div", null,
+  el("h3", null, "the last card run"),
+  el("pre", { class: "scroll" }, r.last_cards ? j(r.last_cards) : "never run")));
+const pagePath = rows => el("ul", { class: "note" }, (rows || []).map(x =>
+  el("li", { class: x.gone ? "dim2" : "" },
+    el("code", null, x.ref), " ", x.gone ? "(gone, or no longer in force)" : x.line)));
+PAGE_PARTS.push(r => {
+  const L = r.levels || {};
+  const box = el("div");
+  if (!L.written) {
+    box.appendChild(el("p", { class: "note dim2" }, "no card yet: it is written at night"));
+    return box;
+  }
+  const g = L.gist || {}, s = L.summary || {};
+  box.appendChild(el("h3", null, "gist"));
+  box.appendChild(el("p", null, num(g.text), g.stale ? badge("stale: fell back to a known line", "warn") : null));
+  box.appendChild(el("p", { class: "note dim2" }, "rests on: "
+    + ((g.from || []).map(x => x.struck ? "(struck)" : x.text).join(" | ") || "nothing")));
+  box.appendChild(el("h3", null, "short (cut from the card by code)"));
+  box.appendChild(el("pre", { class: "scroll" }, j(L.short || {})));
+  box.appendChild(el("h3", null, "card"));
+  box.appendChild(el("p", null, num(s.text), s.stale ? badge("stale", "warn") : null));
+  box.appendChild(el("p", { class: "note dim2" }, "summary rests on: "
+    + ((s.from || []).map(x => x.struck ? "(struck)" : x.text).join(" | ") || "nothing")));
+  (L.known || []).forEach(k => {
+    box.appendChild(el("p", null, "Known: " + k.line));
+    box.appendChild(pagePath(k.rows));
+  });
+  (L.missing || []).forEach(m => box.appendChild(el("p", { class: "dim" }, "Not known yet: " + m)));
+  (L.unsure || []).forEach(u => {
+    box.appendChild(el("p", null, "Unsure: " + u.text));
+    box.appendChild(pagePath(u.rows));
+  });
+  (L.earlier || []).forEach(k => {
+    box.appendChild(el("p", { class: "dim" }, "Earlier (as of " + num(k.as_of) + "): " + k.text));
+    box.appendChild(pagePath(k.rows));
+  });
+  (L.open || []).forEach(o => box.appendChild(el("p", { class: "dim" }, "Open: " + o.text)));
+  (L.doing || []).forEach(d => box.appendChild(el("p", { class: "dim" }, "Doing: " + d.text)));
+  box.appendChild(el("h3", null, "versions (" + (r.versions || []).length + "), newest first"));
+  box.appendChild(table(["rev", "ts", "why", "changes"], r.versions || [],
+    (v, col) => el("td", { class: col === "changes" ? "wrap mono dim" : "mono" },
+      col === "changes" ? j(v.changes || {}) : num(v[col]))));
+  box.appendChild(el("h3", null, "this page's last nightly run"));
+  box.appendChild(el("pre", { class: "scroll" }, r.run ? j(r.run) : "not written yet"));
+  return box;
+});
 
 VIEWS.push({ id: "room", mode: "home", nav: false, label: "Room", render(root) {
   const cam = card("The camera"), who = card("The room now"), what = card("Objects");
