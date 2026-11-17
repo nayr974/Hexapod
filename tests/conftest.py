@@ -317,6 +317,22 @@ def tier_a_model(tier_a_base: str) -> str:
 
 
 @pytest.fixture(autouse=True)
+def _no_store_read_on_the_loop():
+    """BRIEF 521: a test that made a read through the read-ahead on the loop
+    thread outside `serving()` fails here, even when its caller swallowed the
+    `ReadOnTheLoop` it raised (most of the social layer "never raises")."""
+    from brain.store import read_ahead
+
+    read_ahead.LOOP_READS.clear()
+    yield
+    seen = list(read_ahead.LOOP_READS)
+    read_ahead.LOOP_READS.clear()
+    if seen:
+        pytest.fail("BRIEF 521: a store read on the loop outside the read-ahead's "
+                    "serving():\n" + "\n".join(seen), pytrace=False)
+
+
+@pytest.fixture(autouse=True)
 def _empty_speech_floor():
     """Task 30 Part C: no test inherits another test's speaker.
 

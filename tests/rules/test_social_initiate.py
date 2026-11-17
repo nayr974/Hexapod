@@ -79,9 +79,10 @@ class _Answerer:
         self.initiated.append({"rung": rung, "who": who, "why": why})
         return {"event": rows.ACT, "rung": rung, "who": who}
 
-    def address(self, who):
+    def address(self, who, *, seen=None):
         """BRIEF 473: the addressing look before a spoken-up line. Recorded;
-        this double has no relay, so it reads `none` and claims nothing."""
+        this double has no relay, so it reads `none` and claims nothing.
+        BRIEF 521: `seen` is the bearing read off the loop and handed in."""
         self.addressed_to = [*getattr(self, "addressed_to", []), who]
         return {"look": rows.ADDRESS_LOOK_NONE, "bearing_deg": None}
 

@@ -879,7 +879,7 @@ class MindLoop:
 
     # -------------------------------------------------------- engine ticks
 
-    def _address(self, who: str | None, present: Any = ()) -> dict[str, Any]:
+    async def _address(self, who: str | None, present: Any = ()) -> dict[str, Any]:
         """BRIEF 474: turn to the listener before a line no turn of theirs
         opened, through 473's one entry. Never raises; `look: none` when this
         loop has no answerer."""
@@ -891,7 +891,8 @@ class MindLoop:
                 answerer = self.answerer()
             except Exception:  # noqa: BLE001 - a look never costs the line
                 log.warning("mind: the answerer seam raised", exc_info=True)
-        return perform.address_listener(answerer, who=who, present=tuple(present or ()))
+        return await perform.address_listener(answerer, who=who,
+                                              present=tuple(present or ()))
 
     def _addressed(self, look: dict[str, Any], run_id: Any) -> None:
         """BRIEF 474: the run the claimed line became (473's settle)."""
@@ -1461,7 +1462,7 @@ class MindLoop:
         except Exception:  # noqa: BLE001 - a read never costs the line
             log.warning("deliver: the present read raised", exc_info=True)
             present = []
-        look = self._address(None, present)
+        look = await self._address(None, present)
         run_id, admission = await self.engine.submit(turn)
         self._addressed(look, run_id)
         if run_id is None:
@@ -1780,7 +1781,7 @@ class MindLoop:
             #: the stranger's `anon:<pid>` for the name-ask (`listener_of`).
             #: Held by the relay's claim until this run's speech end; a wake
             #: the engine did not admit releases it at once.
-            look = self._address(presence.listener_of(wake.kind))
+            look = await self._address(presence.listener_of(wake.kind))
             run_id, admission = await self.engine.submit(turn)
             self._addressed(look, run_id)
             verdict = getattr(admission, "value", str(admission))

@@ -213,7 +213,9 @@ async def perform(decision: Mapping[str, Any], *, store: Any, engine: Any = None
     #: same three cases the words job's frame uses (`_want_of`), and handed to
     #: the act's writer so the row carries it and a delivered act keeps it for
     #: the conversation (`last_bid.record`, inside `initiate`).
-    _key, _note, want = _want_of(store, decision)
+    #: BRIEF 521: every read below goes to a worker thread, as 516's did in
+    #: `_words`: `perform` runs outside the read-ahead's `serving()`.
+    _key, _note, want = await asyncio.to_thread(_want_of, store, decision)
     #: BRIEF 367 (1): THE CAUSE, FROM THE DECISION'S OWN FIELDS. `why` is the
     #: CANDIDATE's (the gate's own `why` is the literal "act" on every act it
     #: allows), the cause carries the producer, its source, its words and the
@@ -224,10 +226,17 @@ async def perform(decision: Mapping[str, Any], *, store: Any, engine: Any = None
     #: head to the thing the question is about, not to his face.
     #: BRIEF 458 (2): AND an attention look at a thing (`moment._look_label`)
     #: rides the same `look_at` -- one way to look at a thing, not two.
-    look_at = (_look_label(store, decision, at=float(at if wall is None else wall))
+    look_at = (await asyncio.to_thread(_look_label, store, decision,
+                                       at=float(at if wall is None else wall))
                or str(decision.get("look_label") or "").strip())
     #: BRIEF 467 (1): a wordless occasion's emotion carries the mood's tag.
     emotion = str(decision.get("emotion") or "").strip()
+    from .bid import kept
+
+    #: BRIEF 521: the thing's bearing, resolved on a worker thread.
+    resolve_look = getattr(answerer, "resolve_look", None)
+    if look_at and callable(resolve_look):
+        await asyncio.to_thread(resolve_look, look_at)
     try:
         row = answerer.initiate(rung=rung, who=who,
                                why=_act_why(decision),
@@ -247,16 +256,18 @@ async def perform(decision: Mapping[str, Any], *, store: Any, engine: Any = None
     except Exception:  # noqa: BLE001 - a failed act is a reason, not a crash
         log.warning("perform: the act at rung %s raised", rung, exc_info=True)
         return {"performed": False, "reason": "act_failed", "rung": rung}
+    #: BRIEF 521: the act's want, kept on a worker thread (`bid.kept`).
+    await kept(answerer)
     if row is not None and row.get("delivered") is True:
         spent_at = float(at if wall is None else wall)
-        look = _look_key(store, decision, at=spent_at)
+        look = await asyncio.to_thread(_look_key, store, decision, at=spent_at)
         if look:
             #: BRIEF 449 (2): A LOOK DOES NOT SPEND THE QUESTION IT LOOKS FOR,
             #: and one inner-life pass follows it with the view row as source.
             out = {"performed": True, "reason": "", "rung": rung, "act": row}
             out["look"] = await _look_pass(store, look, muller=muller, at=spent_at)
             return out
-        _habituate(store, decision, at=spent_at)
+        await asyncio.to_thread(_habituate, store, decision, at=spent_at)
     return {"performed": row is not None, "reason": "" if row else "declined",
             "rung": rung, "act": row}
 
@@ -316,13 +327,13 @@ async def _look_pass(store: Any, key: str, *, muller: Any, at: float) -> dict[st
     passed = False
     if faculty is not None and hasattr(faculty, "mull"):
         try:
-            got = await faculty.mull(f"look {key}", now=at,
-                                     topic=pursuit.look_topic(store, key, now=at))
+            topic = await asyncio.to_thread(pursuit.look_topic, store, key, now=at)
+            got = await faculty.mull(f"look {key}", now=at, topic=topic)
             passed = isinstance(got, Mapping) and bool(got.get("run_id"))
         except Exception:  # noqa: BLE001 - a failed pass is a look still counted
             log.warning("perform: the look's pass raised", exc_info=True)
     try:
-        counted = pursuit.looked(store, key, now=at)
+        counted = await asyncio.to_thread(pursuit.looked, store, key, now=at)
     except Exception:  # noqa: BLE001 - the record never costs the act
         log.warning("perform: the look on %s was not counted", key, exc_info=True)
         counted = {}
@@ -476,12 +487,13 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
     if str(decision.get("agenda_id") or ""):
         from mind import reach_out
 
-        reach = reach_out.spend(store, now=float(row_at),
-                                caller=str(decision.get("origin") or "agenda"),
-                                ref=_agenda_ref(str(decision.get("agenda_id") or "")))
+        reach = await asyncio.to_thread(
+            reach_out.spend, store, now=float(row_at),
+            caller=str(decision.get("origin") or "agenda"),
+            ref=_agenda_ref(str(decision.get("agenda_id") or "")))
     intention = None
     if str(decision.get("origin") or "") == INTENTION_ORIGIN:
-        intention = _fire_intention(store, decision, at=row_at)
+        intention = await asyncio.to_thread(_fire_intention, store, decision, at=row_at)
     #: **TASK 316: A RITUAL BEAT IS CLAIMED HERE, BEFORE THE WORDS ARE ASKED
     #: FOR, AND HONOURED ON EVERY EXIT BELOW.**
     #:
@@ -542,14 +554,14 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
                     await asyncio.to_thread(mind_agenda.supersede_condition, store,
                                             detail["agenda_id"], now=float(row_at),
                                             detail=detail)
-                _release(store, reach, at=row_at)
+                await asyncio.to_thread(_release, store, reach, at=row_at)
                 return {"performed": False, "reason": REFUSAL_RITUAL_CONDITION,
                         "rung": rung, "gate_reason": str(decision.get("why") or ""),
                         "condition": detail}
         if not ritual_id:
             #: An item that names no ritual this faculty has cannot be claimed
             #: for some OTHER beat -- that substitution is the 11-07 fault.
-            _release(store, reach, at=row_at)
+            await asyncio.to_thread(_release, store, reach, at=row_at)
             return {"performed": False, "reason": REFUSAL_RITUAL_UNCLAIMED,
                     "rung": rung, "gate_reason": str(decision.get("why") or "")}
         #: BRIEF 516: the claim reads `arrival_events` and the entities too.
@@ -557,7 +569,7 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
         ritual = await asyncio.to_thread(_claim_ritual, store, present=present,
                                          at=row_at, ritual_id=ritual_id)
         if ritual is None:
-            _release(store, reach, at=row_at)
+            await asyncio.to_thread(_release, store, reach, at=row_at)
             return {"performed": False, "reason": REFUSAL_RITUAL_UNCLAIMED,
                     "rung": rung, "gate_reason": str(decision.get("why") or "")}
         ritual_cause = str(ritual.get("cause") or "")
@@ -585,7 +597,7 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
     #: run, so the look is commanded before the first word; held through the
     #: line by the relay's claim and released at the line's speech end, or in
     #: the `finally` below when nothing was spoken.
-    look = address_listener(answerer, who=who, present=present)
+    look = await address_listener(answerer, who=who, present=present)
     try:
         #: **THE ANSWERER IS FORWARDED**, and the first version passed None, which the
         #: brief's own third sequence caught: with no answerer a lower-rung reply reads as
@@ -672,9 +684,10 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
         #: `agenda.raised` series over a guard that still could not fire would read
         #: as evidence the guard was working.
         if spoke:
-            _mark_raised(store, decision, at=row_at, session_id=session_id)
+            await asyncio.to_thread(_mark_raised, store, decision, at=row_at,
+                                    session_id=session_id)
             #: BRIEF 367 (3a): raising an item drawn from a curiosity spends it.
-            _habituate(store, decision, at=float(row_at))
+            await asyncio.to_thread(_habituate, store, decision, at=float(row_at))
         #: **TASK 324: A RAISED GOAL STAMPS `last_proactive_at`, HERE, GATED ON
         #: `spoke`.**
         #:
@@ -701,15 +714,17 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
         if spoke:
             from . import own_line
 
-            own_line.record(
+            finding = (await asyncio.to_thread(own_line.finding_of, store,
+                                               decision.get("store_key"))
+                       if _goal_of_store_key(decision.get("store_key")) else None)
+            await asyncio.to_thread(
+                own_line.record,
                 store, at=float(row_at), said=spoken, session_id=session_id,
                 run_id=str(said.get("run_id") or ""),
                 origin=str(decision.get("origin") or ""),
                 agenda_id=str(decision.get("agenda_id") or ""),
                 agenda_ref=_agenda_ref(str(decision.get("agenda_id") or "")),
-                want=want, finding=(own_line.finding_of(store, decision.get("store_key"))
-                                    if _goal_of_store_key(decision.get("store_key"))
-                                    else None))
+                want=want, finding=finding)
         if spoke and str(decision.get("origin") or "") == GOAL_ORIGIN:
             if _goal_of_store_key(decision.get("store_key")):
                 #: BRIEF 499: A FINDING IS TOLD ONCE. Marked told on its goal
@@ -718,13 +733,13 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
                 #: BRIEF 500 (planning's ruling, decision 189): telling it IS
                 #: bringing the goal up, so `goals.told` stamps
                 #: `last_proactive_at` and the next goal offer pays for it.
-                _tell_finding(store, decision, at=row_at, said=spoken,
-                              run_id=str(said.get("run_id") or ""))
+                await asyncio.to_thread(_tell_finding, store, decision, at=row_at,
+                                        said=spoken, run_id=str(said.get("run_id") or ""))
             else:
                 #: BRIEF 441: with what was said and the run that said it, so
                 #: the raise lands on the goal's log with the spoken turn's id.
-                _stamp_goal_raise(store, decision, at=row_at, said=spoken,
-                                  run_id=str(said.get("run_id") or ""))
+                await asyncio.to_thread(_stamp_goal_raise, store, decision, at=row_at,
+                                        said=spoken, run_id=str(said.get("run_id") or ""))
         #: **TASK 315: A CLOSED INTENTION'S ITEM LEAVES THE AGENDA, AND IT LEAVES
         #: HERE RATHER THAN AT THE FIRE.**
         #:
@@ -744,11 +759,12 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
         #: gone).
         #: BRIEF 513: and a task done or told, whose recurring row stays open.
         if _spent_intention(intention):
-            _drop_item(store, decision)
+            await asyncio.to_thread(_drop_item, store, decision)
         #: BRIEF 445: the fired intention closes with the turn that carried it
         #: (None when the run said nothing), on every exit after the words.
         if intention is not None:
-            _close_intention(store, decision, run_id=str(said.get("run_id") or ""))
+            await asyncio.to_thread(_close_intention, store, decision,
+                                    run_id=str(said.get("run_id") or ""))
         #: **TASK 316: A CLAIMED BEAT'S ITEM LEAVES THE AGENDA TOO**, after
         #: `_mark_raised` and not gated on `spoke`, both for 315's reasons
         #: above: the mark is what arms 310's response check and resolves the
@@ -758,7 +774,7 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
         #: it again at the next `collect` once it is selectable -- the drop is
         #: about this raise, not about the beat.
         if ritual is not None:
-            _drop_item(store, decision)
+            await asyncio.to_thread(_drop_item, store, decision)
         row = rows_act(rung=rung, who=who, why=_act_why(decision),
                        opening=opening, delivered=spoke, decision=decision,
                        openness=openness, run_id=said.get("run_id"), at=row_at,
@@ -773,8 +789,9 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
         #: `stay_silent` or a refused run keeps nothing.
         from . import last_bid
 
-        last_bid.record(store, row, at=row_at,
-                        agenda_id=str(decision.get("agenda_id") or ""), said=spoken)
+        await asyncio.to_thread(last_bid.record, store, row, at=row_at,
+                                agenda_id=str(decision.get("agenda_id") or ""),
+                                said=spoken)
         #: **BRIEF 326: THE RAISE IS REGISTERED FOR AN OUTCOME, HERE, FROM THE
         #: ONE PLACE THIS MODULE WRITES ITS ACT ROW.**
         _register_outcome(answerer, row, run_id=said.get("run_id"))
@@ -783,7 +800,7 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
     finally:
         #: BRIEF 472: a raise that was not spoken spent nothing.
         if not delivered:
-            _release(store, reach, at=row_at)
+            await asyncio.to_thread(_release, store, reach, at=row_at)
             #: BRIEF 473: and a line not spoken holds no look.
             if look["claimed"]:
                 answerer.unaddress()
@@ -793,8 +810,8 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
             #: and everything else is `silent` -- `skip_recent += 1`, no honour
             #: day, no `said` row for the relational judge. The `reverted`
             #: outcome is NOT reachable from here on purpose (see above).
-            _honor_ritual(store, ritual, spoken=spoken,
-                          was_silent=not spoken, at=row_at)
+            await asyncio.to_thread(_honor_ritual, store, ritual, spoken=spoken,
+                                    was_silent=not spoken, at=row_at)
 
 
 async def _mull(decision: Mapping[str, Any], *, rung: int, muller: Any,
@@ -986,8 +1003,8 @@ def _want_of(store: Any, decision: Mapping[str, Any]) -> tuple[str, str, str]:
     return store_key, note, want
 
 
-def address_listener(answerer: Any, *, who: str | None,
-                     present: Sequence[str] = ()) -> dict[str, Any]:
+async def address_listener(answerer: Any, *, who: str | None,
+                           present: Sequence[str] = ()) -> dict[str, Any]:
     """BRIEF 473: the addressing look, through the answerer's relay. Never raises.
 
     **BRIEF 474: THE ONE ENTRY** for every line the robot speaks with no turn
@@ -1011,7 +1028,15 @@ def address_listener(answerer: Any, *, who: str | None,
     if not person or answerer is None:
         return out
     try:
-        got = answerer.address(person)
+        #: BRIEF 521: the stored bearing is read on a worker thread and handed
+        #: in; the claim stays on the loop with the relay. Live 2026-11-17
+        #: `person_last_bearing` under `address` held the loop 801 ms.
+        last_bearing = getattr(answerer, "last_bearing", None)
+        if callable(last_bearing):
+            seen = await asyncio.to_thread(last_bearing, person)
+            got = answerer.address(person, seen=seen)
+        else:
+            got = answerer.address(person)
     except Exception:  # noqa: BLE001 - a look never costs the line
         log.warning("perform: the addressing look raised", exc_info=True)
         return out

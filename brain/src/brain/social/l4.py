@@ -882,8 +882,9 @@ async def words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
     and the row is what a census reads.
     """
     at = time.time() if now is None else float(now)
-    gate = pre_checks(store, rows.L4_WORDS, enabled=enabled, engine=engine, now=at,
-                      want=want)
+    #: BRIEF 521: the doors' reads on a worker thread, as `interpret`'s are.
+    gate = await asyncio.to_thread(pre_checks, store, rows.L4_WORDS, enabled=enabled,
+                                   engine=engine, now=at, want=want)
     if not gate["open"]:
         return _record(store, rows.L4_WORDS, gate, ts=at, admitted=False,
                        reason=gate["refusal"], who=who)
@@ -951,11 +952,15 @@ async def words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
         #: robot still noticed him; it just does not read its reasoning out.
         acted = None
         if answerer is not None:
+            from .bid import kept
+
             acted = answerer.initiate(rung=rows.RUNG_GLANCE, who=who,
                                       why=why or "l4_overlong", valence=valence,
                                       in_conversation=in_conversation,
                                       **_act_want(subject, note, store_key,
                                                   origin, agenda_id))
+            #: BRIEF 521: its want, kept on a worker thread.
+            await kept(answerer)
         return _record(store, rows.L4_WORDS, gate, ts=at, admitted=True,
                        reason=OVERLONG, rung=rows.RUNG_GLANCE if acted else None,
                        note_chars=len(text.strip()),
@@ -978,11 +983,14 @@ async def words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
             #: never re-derived here: `l4` has no scene row and a second
             #: reader of `conversation.state` would be the two-spellings
             #: fault this one keyword exists to avoid.
+            from .bid import kept
+
             acted = answerer.initiate(rung=rung, who=who, why=why or "l4_instead",
                                       valence=valence,
                                       in_conversation=in_conversation,
                                       **_act_want(subject, note, store_key,
                                                   origin, agenda_id))
+            await kept(answerer)
         return _record(store, rows.L4_WORDS, gate, ts=at, admitted=True,
                        reason="instead" if acted else "instead_declined",
                        rung=rung, run_id=run_id, who=who, call_ms=call_ms,

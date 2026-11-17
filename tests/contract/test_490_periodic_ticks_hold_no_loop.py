@@ -212,10 +212,14 @@ async def test_the_moment_tick_is_served_its_reads_off_the_loop(store) -> None:
     slow = SlowStore(store, slow_s=0.0)
     ahead = ReadAhead(slow)
     relay, hub = _Relay(), _Hub()
-    m = moment_mod.Moment(ahead, relay=relay, clock=lambda: wall, wall=lambda: wall)
+    #: BRIEF 521: built on a worker thread, as `app.py` builds them: each
+    #: constructor's reload is a read the read-ahead refuses on the loop.
+    m = await asyncio.to_thread(
+        lambda: moment_mod.Moment(ahead, relay=relay, clock=lambda: wall, wall=lambda: wall))
     ans = bid_mod.Answerer(ahead, m, hub=hub, relay=relay, session_id="reachy",
                            clock=lambda: wall, wall=lambda: wall)
-    task = moment_mod.MomentTask(ahead, m, answerer=ans, clock=lambda: wall)
+    task = await asyncio.to_thread(
+        lambda: moment_mod.MomentTask(ahead, m, answerer=ans, clock=lambda: wall))
     task.bind_loop(asyncio.get_running_loop())
     _scene(store, wall=wall)
     runner = asyncio.create_task(task.run())

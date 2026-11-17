@@ -259,4 +259,4 @@ def test_EVERY_NON_REPLY_ROUTE_TO_SPEECH_TAKES_THE_ONE_ENTRY():
     assert loop_src.count("address_listener(") == 1, "one door in the loop"
     #: the two speaking submits (presence, deliver) each take it; the third
     #: submit is the proposer's hidden, read-only `reachy-iv` turn.
-    assert loop_src.count("look = self._address(") == 2
+    assert loop_src.count("look = await self._address(") == 2

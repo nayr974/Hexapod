@@ -86,15 +86,32 @@ restart, and no migration applied. Now:
 
 Outside `serving()`, and on any other thread, this is the store: every
 attribute passes through untouched.
+
+BRIEF 521: NO READ RUNS ON THE LOOP OUTSIDE `serving()`. A `get`, `query` or
+`read` through this front from the loop thread outside the tick (the moment's
+`perform` runs after it; live 2026-11-17 an 801 ms hold in `store.query` by
+`perform.address_listener` -> `bid.address`, 516's second stack by the same
+door) is the store read on the loop that 490 (3) exists to prevent. Under
+test (`STRICT`, pytest detected) it raises `ReadOnTheLoop` and is recorded
+in `LOOP_READS`, which `tests/conftest.py` fails any test on, so a caller
+that swallows the raise is still caught. Live it never raises: it is said
+once per call site with its stack, and the read is taken on a worker thread
+(the loop still waits for a synchronous caller's answer; the line is what
+gets that caller moved).
 """
 
 from __future__ import annotations
 
+import asyncio
+import concurrent.futures
 import contextlib
 import copy
 import json
 import logging
+import os
+import sys
 import threading
+import traceback
 from collections.abc import Iterator
 from typing import Any
 
@@ -114,6 +131,62 @@ KEEP_TICKS = 2000
 SOURCE_SCOPED = frozenset({"ledger"})
 
 _MISSING = object()
+
+#: BRIEF 521: raise on a loop read outside `serving()`. None: under test
+#: (pytest detected), as `camera_heal.under_test` reads it; a test of the live
+#: behaviour sets it False.
+STRICT: bool | None = None
+#: BRIEF 521: every such read under test, by its stack (`tests/conftest.py`).
+LOOP_READS: list[str] = []
+#: BRIEF 521: the call sites already said, live (once per site, ever).
+_SAID_SITES: set[str] = set()
+_DOOR: concurrent.futures.ThreadPoolExecutor | None = None
+_DOOR_LOCK = threading.Lock()
+
+
+class ReadOnTheLoop(RuntimeError):
+    """BRIEF 521: a store read through the read-ahead, on the loop thread,
+    outside `serving()`. Raised under test only."""
+
+
+def _strict() -> bool:
+    if STRICT is not None:
+        return bool(STRICT)
+    return bool(os.environ.get("PYTEST_CURRENT_TEST")) or "pytest" in sys.modules
+
+
+def _on_loop() -> bool:
+    """Is this thread running an event loop (a coroutine's own thread)?"""
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return False
+    return True
+
+
+def _stack() -> str:
+    """The caller's stack, newest first, without this module's frames, in the
+    loop watch's own `file:line name <- ...` shape."""
+    here = os.path.abspath(__file__)
+    loop_dir = os.path.dirname(os.path.abspath(asyncio.__file__))
+    names: list[str] = []
+    for f in reversed(traceback.extract_stack()[:-1]):
+        path = os.path.abspath(f.filename)
+        if path == here:
+            continue
+        if os.path.dirname(path) == loop_dir or len(names) == 12:
+            break
+        names.append(f"{os.path.basename(path)}:{f.lineno} {f.name}")
+    return " <- ".join(names)
+
+
+def _on_a_thread(fn: Any, *args: Any) -> Any:
+    global _DOOR
+    with _DOOR_LOCK:
+        if _DOOR is None:
+            _DOOR = concurrent.futures.ThreadPoolExecutor(
+                max_workers=2, thread_name_prefix="read-ahead-door")
+    return _DOOR.submit(fn, *args).result()
 
 
 def _bind(args: tuple[Any, ...], kwargs: dict[str, Any]) -> dict[str, Any]:
@@ -401,6 +474,8 @@ class ReadAhead:
 
     def _read(self, method: str, *args: Any, **kwargs: Any) -> Any:
         if self._serving != threading.get_ident():
+            if _on_loop():
+                return self._outside(method, args, kwargs)
             return self._call(method, args, kwargs)
         key = _call_key(method, args, kwargs)
         if len(self._recording) < MAX_CALLS:
@@ -445,6 +520,22 @@ class ReadAhead:
             self._ahead.pop(key, None)
         self.live += 1
         return self._call(method, args, kwargs)
+
+    def _outside(self, method: str, args: tuple[Any, ...], kwargs: dict[str, Any]) -> Any:
+        """BRIEF 521: a read on the loop thread outside `serving()`. Under
+        test: recorded and raised. Live: said once per call site, then read
+        on a worker thread; never raised for the door's sake."""
+        stack = _stack()
+        what = f"{method} {getattr(args[0], '__qualname__', args[0]) if args else ''}"
+        if _strict():
+            LOOP_READS.append(f"{what}: {stack}")
+            raise ReadOnTheLoop(f"read-ahead: {what} on the loop outside serving(): {stack}")
+        site = stack.split(" <- ", 1)[0]
+        if site not in _SAID_SITES:
+            _SAID_SITES.add(site)
+            log.warning("read-ahead: %s on the loop outside serving(), read on a "
+                        "thread; stack: %s", what, stack)
+        return _on_a_thread(self._call, method, args, kwargs)
 
     def get(self, *args: Any, **kwargs: Any) -> Any:
         return self._read("get", *args, **kwargs)

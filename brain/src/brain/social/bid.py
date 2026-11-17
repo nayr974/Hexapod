@@ -64,6 +64,9 @@ from . import rows
 
 log = logging.getLogger("brain.social.bid")
 
+#: BRIEF 521: `Answerer.address` with no bearing handed in reads its own.
+_UNREAD = object()
+
 WRITER = "brain.social.bid"
 
 #: The knob, allowlist form, default off.
@@ -501,6 +504,22 @@ def compose(rung: int, *, valence: float = 0.0,
     return ([], None)
 
 
+async def kept(answerer: Any) -> None:
+    """BRIEF 521: wait for the want `answerer.initiate` kept on a worker
+    thread (`Answerer.keep_bid`, started there when it was called on the
+    loop), so the caller's next write follows it as before. Nothing for any
+    other answerer, or when nothing was kept."""
+    if not isinstance(answerer, Answerer):
+        return
+    pending = getattr(answerer, "_kept", None)
+    answerer._kept = None
+    if pending is not None:
+        try:
+            await pending
+        except Exception:  # noqa: BLE001 - `record` never raises; a lost want is a log
+            log.warning("bid: the act's want was not kept", exc_info=True)
+
+
 def _iso(epoch: float) -> str:
     return (_dt.datetime.fromtimestamp(epoch, _dt.UTC)
             .isoformat(timespec="milliseconds").replace("+00:00", "Z"))
@@ -532,6 +551,10 @@ class Answerer:
         self.declined_by: dict[str, int] = {}
         self._hub = hub
         self._relay = relay
+        #: BRIEF 521: the want `initiate` is keeping on a worker thread.
+        self._kept: Any = None
+        #: BRIEF 521: looks at a thing resolved ahead (`resolve_look`).
+        self._looks: dict[str, Any] = {}
         #: BRIEF 473: the run an addressing claim is held for: None with no
         #: claim, "" while the words run that will speak it is in flight.
         self._address_run: str | None = None
@@ -826,6 +849,10 @@ class Answerer:
                  emotion: str | None = None) -> dict[str, Any] | None:
         """TASK 136 D3: an act the robot STARTS, at rungs 2 and 3. Writes the row.
 
+        BRIEF 521: called on the loop (`perform`, `l4`), the want is kept
+        (`keep_bid`, a store read and write) on a worker thread, which the
+        caller awaits through `kept`; the act itself stays on the loop.
+
         SEPARATE FROM `answer` BECAUSE THE EVIDENCE IS DIFFERENT, not because the
         frames are: an initiation's outcome belongs to a different posterior
         (design 3.4, HRI 8), and pooling them would learn neither. D2's gate is
@@ -865,9 +892,7 @@ class Answerer:
         #: TASK 355: a DELIVERED act's want is kept for the conversation that
         #: answers it. BRIEF 367: and a delivered act's CAUSE when it had no
         #: want. `record` refuses an undelivered row itself.
-        from . import last_bid
-
-        last_bid.record(self._store, row, at=self._wall(), agenda_id=agenda_id)
+        self._keep_bid_off_loop(row, agenda_id=agenda_id)
         self.acts += 1
         if queued > 0:
             self.delivered += 1
@@ -890,6 +915,45 @@ class Answerer:
         if isinstance(who, str):
             self._moment._cooldowns[who] = self._clock() + rows.ACT_COOLDOWN_S
         return row
+
+    def resolve_look(self, look_at: str) -> Any:
+        """BRIEF 521: the glance at a thing (`look.glance_for`, an `entities`
+        read) resolved ahead, on the caller's worker thread, for the next
+        `initiate(look_at=)` to use. Never raises: unresolved, `initiate`
+        reads it itself."""
+        if not look_at:
+            return None
+        try:
+            from ..body.look import glance_for
+
+            policy = glance_for(self._store, look_at, now=self._wall())
+        except Exception:  # noqa: BLE001 - an unresolved thing is read at the act
+            log.warning("bid: the look at %r did not resolve ahead", look_at,
+                        exc_info=True)
+            return None
+        self._looks[look_at] = policy
+        return policy
+
+    def keep_bid(self, row: Mapping[str, Any], *, agenda_id: str = "") -> Any:
+        """TASK 355: a delivered act's want, kept for the conversation
+        (`last_bid.record`)."""
+        from . import last_bid
+
+        return last_bid.record(self._store, row, at=self._wall(), agenda_id=agenda_id)
+
+    def _keep_bid_off_loop(self, row: Mapping[str, Any], *, agenda_id: str) -> None:
+        """BRIEF 521: `keep_bid` inline off the loop; on the loop, started on a
+        worker thread and left in `_kept` for the caller's `kept`."""
+        import asyncio
+        import functools
+
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            self.keep_bid(row, agenda_id=agenda_id)
+            return
+        self._kept = loop.run_in_executor(
+            None, functools.partial(self.keep_bid, dict(row), agenda_id=agenda_id))
 
     def register(self, act: dict[str, Any], *, posterior: str,
                  run_id: Any = None) -> None:
@@ -951,7 +1015,22 @@ class Answerer:
         self._awaiting[rid] = _Awaiting(
             self._clock() + rows.AWAIT_SPEECH_END_S, act, posterior)
 
-    def address(self, who: Any) -> dict[str, Any]:
+    def last_bearing(self, who: Any) -> dict[str, Any] | None:
+        """BRIEF 521: `who`'s newest stored bearing (`person_last_bearing`),
+        the one store read `address` makes, for a caller to take on a worker
+        thread and hand in as `seen`. None with no relay or nobody named.
+        Never raises."""
+        if self._relay is None or not isinstance(who, str) or not who:
+            return None
+        try:
+            from ..console.perception_views import person_last_bearing
+
+            return person_last_bearing(self._store, who, now=self._wall())
+        except Exception:  # noqa: BLE001 - a look never costs the line
+            log.warning("bid: the bearing of %r could not be read", who, exc_info=True)
+            return None
+
+    def address(self, who: Any, *, seen: Any = _UNREAD) -> dict[str, Any]:
         """BRIEF 473: before a line the robot speaks up with, turn to `who`.
 
         Decision 182: at his live face track when the relay has one, else at
@@ -986,9 +1065,12 @@ class Answerer:
                 self._address_run = ""
                 return {"look": rows.ADDRESS_LOOK_LIVE,
                         "bearing_deg": None if yaw is None else round(float(yaw), 1)}
-            from ..console.perception_views import person_last_bearing
+            if seen is _UNREAD:
+                #: BRIEF 521: read here only for a caller off the loop; the
+                #: loop's caller (`perform.address_listener`) hands it in.
+                from ..console.perception_views import person_last_bearing
 
-            seen = person_last_bearing(self._store, who, now=self._wall())
+                seen = person_last_bearing(self._store, who, now=self._wall())
             if seen is None:
                 return none
             if not relay.claim_head(who, reason=CLAIM_ADDRESSING, half_life_s=CEILING_S,
@@ -1495,7 +1577,11 @@ class Answerer:
             from ..body.look import glance_for
 
             try:
-                policy = glance_for(self._store, look_at, now=self._wall())
+                #: BRIEF 521: resolved ahead on a worker thread by a caller on
+                #: the loop (`resolve_look`); read here only when it was not.
+                ahead = self._looks.pop(look_at, _UNREAD)
+                policy = (glance_for(self._store, look_at, now=self._wall())
+                          if ahead is _UNREAD else ahead)
             except Exception:  # noqa: BLE001 - an unresolved thing is a face glance
                 log.warning("bid: the look at %r did not resolve", look_at,
                             exc_info=True)

@@ -1414,6 +1414,9 @@ class Moment:
         self._dwell_subject: str | None = None
         #: Counters for `/health`'s social block, where this part is readable.
         self.views_held = 0
+        #: BRIEF 521: the restless level the last tick read, for `describe`
+        #: (`/health`, on the loop outside the read-ahead): None before one.
+        self._restless_read: float | None = None
         self.curiosities_noted = 0
         self.discharges = 0
         #: TASK 139.2: `source:target:why` -> cost units, and per key the monotonic
@@ -2027,6 +2030,14 @@ class Moment:
             return default
         return max(0.0, min(1.0, float(value)))
 
+    def _restless_published(self) -> float:
+        """BRIEF 521: `describe`'s restless level, the one the last tick read;
+        read from the row only before the first tick."""
+        value = self._restless_read
+        if value is None:
+            value = self._restless_level()
+        return float(value)
+
     def _own_activity(self) -> tuple[str, Policy] | None:
         """318: the activity in force and its BODY SIGNATURE, or None.
 
@@ -2303,6 +2314,7 @@ class Moment:
         #: `state.mind.drives` where `residents.drives_tick` puts it -- this file
         #: never touches `mind/drives.py`.
         restless = self._restless_level()
+        self._restless_read = restless
         edge, why, subject = self._interesting_view()
         if edge and why is not None:
             #: THE BOUND, DERIVED: the longest the relay could hold one goal
@@ -2662,7 +2674,10 @@ class Moment:
                 "views_held": self.views_held,
                 "curiosities_noted": self.curiosities_noted,
                 "discharges": self.discharges,
-                "restless": round(self._restless_level(), 4),
+                #: BRIEF 521: the last tick's reading, not a store read once a
+                #: tick has run: `describe` is `/health`'s, on the loop outside
+                #: the read-ahead.
+                "restless": round(self._restless_published(), 4),
                 #: `period_s` IS THE DRIVE'S ASK, NOT WHAT IS IN FORCE, and the
                 #: two differ exactly while a view holds the head. Both are
                 #: published because a reader cannot derive either from the other:
@@ -2672,7 +2687,7 @@ class Moment:
                 #: test asserted the wrong one of these as a precondition, which
                 #: is the argument for publishing both rather than picking.
                 "period_s": [round(x, 2) for x in explore_period_s(
-                    restless=self._restless_level(),
+                    restless=self._restless_published(),
                     rest_factor=self.rest_factor())],
                 "dwelling": self._dwell_until is not None,
                 "dwell_subject": self._dwell_subject}
@@ -4244,6 +4259,8 @@ class MomentTask:
         speech knob is the only one that gates rungs 4 and 5; with it off `perform`
         records `speech_off` and this path's live effect is rungs 0 to 3.
         """
+        import asyncio
+
         from . import perform as perform_mod
 
         self.performed += 1
@@ -4298,7 +4315,9 @@ class MomentTask:
             present=self._present_keys,
             now=self._moment._wall())
         self._note_spoke(decision, result)
-        self._note_attention(decision, result)
+        #: BRIEF 521: the attention spend reads the store, and this runs after
+        #: the tick, outside the read-ahead's `serving()`: a worker thread.
+        await asyncio.to_thread(self._note_attention, decision, result)
         return result
 
     def _note_attention(self, decision: Mapping[str, Any],

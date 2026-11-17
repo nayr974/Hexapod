@@ -44,6 +44,7 @@ registration, and a voice turn cancels the remark before its first token.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 from collections.abc import Callable
@@ -239,8 +240,11 @@ async def submit(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
     different fact and gets a different row.
     """
     at = time.time() if now is None else float(now)
-    gate = pre_checks(store, enabled=enabled, engine=engine, asleep=asleep,
-                      hold=hold, tts_ok=tts_ok, session_id=session_id, now=at)
+    #: BRIEF 521: the in-flight read (and the voice box's probe) on a worker
+    #: thread; `submit` is awaited on the loop outside the read-ahead.
+    gate = await asyncio.to_thread(pre_checks, store, enabled=enabled, engine=engine,
+                                   asleep=asleep, hold=hold, tts_ok=tts_ok,
+                                   session_id=session_id, now=at)
     #: TASK 171: THE QUANTITY EVERY SOCIAL DECISION DEPENDS ON, AND IT WAS ON
     #: NO ROW. `rest_factor` appeared on 0 of 1,618,285 ledger rows (gx10-1):
     #: it was published only through `Moment.describe()` -> `/health`, which
