@@ -2224,7 +2224,11 @@ row has no run, so `SessionHistory.append_rows` held it pending until the arriva
 joins the history at once and `Brain._on_overheard_row` seals once a block's worth of words waits. 530's guard:
 a non-person turn that gets BUSY is DROPPED, not queued; it lands after 532; asked whether the dropped turn's
 agenda item stays unspent.
-Next: 532; 530's DONE; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+DECISION 197 (2026-11-17 17:00Z): he asks whether inner life comes back in recall and is marked; the robot told him it
+cannot tell what it said from what it thought. Read in the code: recall is scoped to the conversation's session
+(`reachy-iv` excluded) but `Hit.label` is `speaker or role` alone; 509 changed the history render, not recall.
+Brief 533 (a recalled line says whether it was spoken, thought, cut off or overheard), after 532 and 530.
+Next: 532; 530's DONE; 533; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2642,7 +2646,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 532 (what he says after the robot speaks up is his turn) -> then briefs from it and his reports. THE PLANNING
+party once 347 is done. Order: 532 (what he says after the robot speaks up is his turn) -> 533 (a recalled line says what it was) -> then briefs from it and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2665,7 +2669,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 532 (`docs/tasks/532-what-he-says-after-the-robot-speaks-up-is-his-turn.md`): NOW, ahead of everything; then 530's landing. 476-528, 531 LANDED (531: e5c21560); 518, 523, 524, 529 reads, no commit.
+2a. 532 (`docs/tasks/532-what-he-says-after-the-robot-speaks-up-is-his-turn.md`): NOW, ahead of everything; then 530's landing; then 533 (`docs/tasks/533-a-recalled-line-says-what-it-was.md`). 476-528, 531 LANDED (531: e5c21560); 518, 523, 524, 529 reads, no commit.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.

@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 197. Does the inner life come back in the search, and is it marked (his own session, 2026-11-17 17:00Z)
+
+**What.** A question, with the robot's own account pasted (16:56:53 "The fact that I can't tell what I actually said from what I only thought. Every line comes back the same shape, and I've been guessing which ones were real."; 16:57:17 "Retrieval hands back a sentence and no stamp saying whether it crossed the wire."). **His words:** "does inner life ever come back in the search? Or only spoken words? If yes, is it marked distinctly?" **Effect.** Answered from the code: the hidden inner-life session is not searched on a voice turn, but a recalled line carries only a speaker or role, so spoken, cut off, robot-internal and overheard lines of the conversation's session look alike. Brief 533 gives recall the history's markers.
+
 ### 196. Again his answer was overheard after the robot spoke up to him (his own session, 2026-11-17 16:05Z)
 
 **What.** The fault of decision 194, a second time, after 520 was live. **His words:** "again it overheard my answer after speaking up to me", with the console pasted: reachy 16:03:34 "[EMOTION:curious] Hey, while you were out I got into that SACD versus vinyl thing. Also, the briefing has three stories if you want them."; Ryan, overheard, 16:03:53 "Sure, give me the stories."; Ryan, overheard, 16:04:01 "Give me the briefing." **Effect.** Brief 532, ahead of everything: whenever the robot has spoken to him by any route, question or not, his next speech is his turn; every speaking route is enumerated so none is left out as 520 left this one.
