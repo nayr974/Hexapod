@@ -363,3 +363,118 @@ def test_THE_REAL_TREE_IS_GREEN_AND_ITS_POPULATION_IS_NOT_ZERO():
     assert len(rc.audit_rows(doc)) > 0
     assert len(rc.sections_in(doc)) > 0
     assert len(rc.knob_names()) > 0
+
+
+# ------------------------------------------- 528: every audit hash is on origin
+#
+# The planted repository is a real `git init` under tmp_path with a FAKE
+# `refs/remotes/origin/main` written by `update-ref`, so ancestry is asked of
+# real git through the real code path and never of the live repo's history.
+
+def _git(repo, *argv):
+    return subprocess.run(["git", *argv], cwd=repo, capture_output=True,
+                          text=True, check=True).stdout.strip()
+
+
+def _commit(repo, name):
+    (repo / name).write_text(name)
+    _git(repo, "add", name)
+    _git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q",
+         "-m", name)
+    return _git(repo, "rev-parse", "HEAD")
+
+
+@pytest.fixture
+def hashrepo(tmp_path):
+    """main: A -> B (origin/main = B); a branch off it: C, never on origin."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _git(repo, "init", "-q", "-b", "main")
+    a = _commit(repo, "a")
+    b = _commit(repo, "b")
+    _git(repo, "update-ref", "refs/remotes/origin/main", b)
+    _git(repo, "checkout", "-q", "-b", "side")
+    c = _commit(repo, "c")
+    _git(repo, "checkout", "-q", "main")
+    return repo, a, b, c
+
+
+def _audit(*rows):
+    body = "\n".join(f"| {s} | {name} | LIVE | {note} |" for s, name, note in rows)
+    return ("# The record\n\n## 14. The audit\n\nDated 2026-11-17.\n\n"
+            "| section | system | status | note |\n|---|---|---|---|\n"
+            f"{body}\n")
+
+
+def test_528_A_ROW_CITING_A_HASH_NOT_ON_ORIGIN_IS_RED_AND_NAMED(hashrepo):
+    repo, a, b, c = hashrepo
+    doc = _audit(("3.2", "openness", f"landed `{a[:8]}`"),
+                 ("6.3", "intentions", f"landed `{c[:8]}`"))
+    bad, checked = rc.check_audit_hashes_landed(doc, repo)
+    assert checked == 2
+    assert len(bad) == 1, bad
+    assert "section 6.3" in bad[0] and "intentions" in bad[0]
+    assert c[:8] in bad[0] and "not an ancestor of origin/main" in bad[0]
+
+
+def test_528_A_SHORT_AND_A_FULL_HASH_BOTH_RESOLVE(hashrepo):
+    repo, a, b, c = hashrepo
+    doc = _audit(("3.2", "openness", f"landed `{a[:7]}` and {b}"),
+                 ("6.3", "intentions", f"branch {c}"))
+    bad, checked = rc.check_audit_hashes_landed(doc, repo)
+    assert checked == 3
+    assert len(bad) == 1 and c in bad[0] and "section 6.3" in bad[0], bad
+
+
+def test_528_A_HASH_THAT_IS_NO_OBJECT_HERE_IS_RED_NOT_SKIPPED(hashrepo):
+    repo, *_ = hashrepo
+    doc = _audit(("4.2", "research", "landed `deadbee1`"))
+    bad, _ = rc.check_audit_hashes_landed(doc, repo)
+    assert len(bad) == 1 and "section 4.2" in bad[0], bad
+    assert "not an object in this clone" in bad[0]
+
+
+def test_528_TREES_BLOBS_SHAS_AND_A_DECLARED_UNLANDED_HASH_ARE_NOT_CITATIONS(hashrepo):
+    repo, a, b, c = hashrepo
+    tree = _git(repo, "rev-parse", "HEAD^{tree}")
+    doc = _audit(("2.1", "room", f"tree `{tree[:8]}`, sha256 `9e5a8e2ea246bc18`, "
+                                 f"shas (`ac4e9f90…`), loom-1a1ab277666, pid 1093109"),
+                 ("4", "draft", f"the planner's draft (unlanded {c[:8]})"))
+    bad, checked = rc.check_audit_hashes_landed(doc, repo)
+    assert bad == [] and checked == 0
+
+
+def test_528_NO_ORIGIN_MAIN_IS_A_LOUD_REFUSAL(hashrepo):
+    repo, a, *_ = hashrepo
+    _git(repo, "update-ref", "-d", "refs/remotes/origin/main")
+    with pytest.raises(rc.HashCheckRefused, match="origin/main"):
+        rc.check_audit_hashes_landed(_audit(("3.2", "x", f"`{a[:8]}`")), repo)
+
+
+def test_528_A_SHALLOW_CLONE_IS_A_LOUD_REFUSAL(hashrepo, tmp_path):
+    repo, a, *_ = hashrepo
+    shallow = tmp_path / "shallow"
+    _git(tmp_path, "clone", "-q", "--depth", "1", f"file://{repo.as_posix()}",
+         str(shallow))
+    with pytest.raises(rc.HashCheckRefused, match="shallow"):
+        rc.check_audit_hashes_landed(_audit(("3.2", "x", f"`{a[:8]}`")), shallow)
+
+
+def test_528_THE_ENTRY_POINT_FAILS_AND_NAMES_THE_ROW(hashrepo, monkeypatch, capsys):
+    repo, a, b, c = hashrepo
+    (repo / "docs/architecture").mkdir(parents=True)
+    (repo / rc.DOC).write_text(_audit(("14", "the audit", f"landed `{c[:8]}`")),
+                               encoding="utf-8")
+    monkeypatch.setattr(rc, "REPO", repo)
+    monkeypatch.setattr(rc, "knob_names", lambda: set())
+    assert rc.main() == 1
+    err = capsys.readouterr().err
+    assert "section 14" in err and c[:8] in err, err
+
+
+def test_528_THE_PRESENT_SECTION_14_IS_ALL_ON_ORIGIN():
+    repo = pathlib.Path(__file__).resolve().parents[1]
+    doc = (repo / rc.DOC).read_text(encoding="utf-8")
+    bad, checked = rc.check_audit_hashes_landed(doc, repo)
+    assert bad == []
+    assert checked >= 80, checked

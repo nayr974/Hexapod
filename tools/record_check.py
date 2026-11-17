@@ -221,6 +221,61 @@ def sections_in(doc: str) -> set[str]:
 
 def audit_rows(doc: str) -> list[list[str]]:
     """Section 14's table rows, as cell lists. Header and rule lines dropped."""
+    return [cells for _, cells, _ in audit_row_lines(doc)]
+
+
+#: ===================== BRIEF 528: EVERY AUDIT HASH IS ON ORIGIN
+#:
+#: 521's row cited d3662c1d3, a branch commit that never reached origin, and
+#: brief 527 cited a test for it that did not exist. "Landed" is
+#: `git merge-base --is-ancestor <hash> origin/main` (CLAUDE.md, EVIDENCE), so
+#: every commit hash a section 14 ROW cites must be an ancestor of the LOCAL
+#: `refs/remotes/origin/main`. No network call: the check is as fresh as the
+#: last fetch, and a hash landed after it reds (loudly, fixed by fetching).
+#:
+#: WHAT IS A CITED HASH: a standalone run of 7-40 lowercase hex in a row.
+#:   * with a letter a-f: always a candidate; if git has no such object it is
+#:     RED ("not an object in this clone"), never skipped -- in a full clone
+#:     that means it was never pushed or was rewritten.
+#:   * digits only: a candidate only when git resolves it to a commit, because
+#:     the rows are full of PIDs and row ids (the stated limit: an all-digit
+#:     hash that is missing here is not seen).
+#:   * NOT a citation: an object git types as tree or blob; a run preceded by
+#:     `tree`, `blob`, `sha256` or `sha(s)`; a run followed by `…` (a truncated
+#:     content sha); a run glued to `-`/`_` (`loom-1a1ab277666`); and a run
+#:     preceded by the word `unlanded`, which is how a row cites a commit it
+#:     says is NOT on main (a draft branch, a superseded done ref).
+#:
+#: REFUSED, LOUDLY, never passed: no `refs/remotes/origin/main` (fetch, or add
+#: the remote), a shallow clone (ancestry across the boundary is unprovable;
+#: `git fetch --unshallow`), or git itself failing. One `cat-file --batch-check`
+#: resolves every token and one `rev-list` lists origin/main's ancestry, so the
+#: whole section costs two git processes (it runs on Windows before a push).
+ORIGIN_MAIN = "refs/remotes/origin/main"
+HASH_RUN = re.compile(r"(?<![0-9A-Za-z_\-])[0-9a-f]{7,40}(?![0-9A-Za-z_\-])")
+NOT_A_COMMIT_BEFORE = re.compile(r"(?:\btree|\bblob|\bsha256|\bshas?)[\s`]*$")
+UNLANDED_BEFORE = re.compile(r"\bunlanded[\s`]*$")
+
+
+class HashCheckRefused(RuntimeError):
+    """The ancestry of the cited hashes cannot be asked here; never a pass."""
+
+
+def _git(repo: pathlib.Path, argv: list[str], stdin: bytes | None = None) -> str:
+    try:
+        out = subprocess.run(["git", *argv], cwd=repo, input=stdin,
+                             capture_output=True, check=True)
+    except (OSError, subprocess.CalledProcessError) as exc:
+        err = getattr(exc, "stderr", b"") or b""
+        raise HashCheckRefused(
+            f"`git {' '.join(argv)}` failed in {repo} ({type(exc).__name__}: "
+            f"{err.decode('utf-8', 'replace').strip()}); no audit hash was "
+            f"checked") from exc
+    return out.stdout.decode("utf-8", "replace")
+
+
+def audit_row_lines(doc: str) -> list[tuple[int, list[str], str]]:
+    """`(line number, cells, raw line)` for each section 14 table row."""
     lines = doc.splitlines()
     try:
         start = next(i for i, line in enumerate(lines)
@@ -228,15 +283,88 @@ def audit_rows(doc: str) -> list[list[str]]:
     except StopIteration:
         return []
     rows = []
-    for line in lines[start:]:
-        if not line.startswith("|"):
-            continue
-        if set(line) <= set("|- :"):
+    for i in range(start, len(lines)):
+        line = lines[i]
+        if not line.startswith("|") or set(line) <= set("|- :"):
             continue
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
         if len(cells) >= 4 and cells[0].lower() != "section":
-            rows.append(cells)
+            rows.append((i + 1, cells, line))
     return rows
+
+
+def cited_hashes(doc: str) -> list[tuple[str, str]]:
+    """`(row label, token)` for every candidate citation, in document order."""
+    out = []
+    for lineno, cells, line in audit_row_lines(doc):
+        label = (f"{DOC}:{lineno}: section {cells[0].strip('* ')} row "
+                 f"{cells[1][:60]!r}")
+        for m in HASH_RUN.finditer(line):
+            before = line[max(0, m.start() - 16):m.start()]
+            if line[m.end():m.end() + 1] == "…":
+                continue
+            if NOT_A_COMMIT_BEFORE.search(before) or UNLANDED_BEFORE.search(before):
+                continue
+            out.append((label, m.group(0)))
+    return out
+
+
+def check_audit_hashes_landed(doc: str, repo: pathlib.Path | None = None
+                              ) -> tuple[list[str], int]:
+    """`(problems, distinct commits checked)`; raises `HashCheckRefused`."""
+    repo = REPO if repo is None else repo
+    if _git(repo, ["rev-parse", "--is-shallow-repository"]).strip() == "true":
+        raise HashCheckRefused(
+            f"{repo} is a SHALLOW clone: ancestry across its boundary is "
+            f"unprovable, so no audit hash was checked (`git fetch --unshallow`)")
+    try:
+        _git(repo, ["rev-parse", "--verify", "--quiet", ORIGIN_MAIN + "^{commit}"])
+    except HashCheckRefused as exc:
+        raise HashCheckRefused(
+            f"`origin/main` ({ORIGIN_MAIN}) is not a ref in {repo}: fetch origin "
+            f"(or add the remote); no audit hash was checked") from exc
+    cites = cited_hashes(doc)
+    tokens = sorted({tok for _, tok in cites})
+    resolved: dict[str, tuple[str, str]] = {}
+    if tokens:
+        out = _git(repo, ["cat-file", "--batch-check=%(objectname) %(objecttype)"],
+                   stdin="".join(t + "\n" for t in tokens).encode("ascii"))
+        answers = out.splitlines()
+        if len(answers) != len(tokens):
+            raise HashCheckRefused(
+                f"`git cat-file --batch-check` answered {len(answers)} line(s) "
+                f"for {len(tokens)} token(s); no audit hash was checked")
+        for tok, ans in zip(tokens, answers, strict=True):
+            parts = ans.split()
+            if len(parts) == 2 and parts[1] in ("missing", "ambiguous"):
+                resolved[tok] = ("", parts[1])
+            else:
+                resolved[tok] = (parts[0], parts[1])
+    landed = set(_git(repo, ["rev-list", ORIGIN_MAIN]).split())
+    bad: list[str] = []
+    checked: set[str] = set()
+    for label, tok in cites:
+        full, kind = resolved[tok]
+        digits_only = not re.search(r"[a-f]", tok)
+        if kind == "missing":
+            if not digits_only:
+                bad.append(f"{label}: cites `{tok}`, which is not an object in "
+                           f"this clone (never pushed, rewritten, or not "
+                           f"fetched); a row cites only hashes on origin/main, "
+                           f"or marks one `unlanded`")
+            continue
+        if kind == "ambiguous":
+            bad.append(f"{label}: cites `{tok}`, which is AMBIGUOUS here; "
+                       f"cite more of the hash")
+            continue
+        if kind != "commit":
+            continue
+        checked.add(full)
+        if full not in landed:
+            bad.append(f"{label}: cites `{tok}`, which is not an ancestor of "
+                       f"origin/main (a branch commit is not a landing; cite "
+                       f"the hash on origin, or mark it `unlanded`)")
+    return bad, len(checked)
 
 
 # ---------------------------------------------------------------- the checks
@@ -451,12 +579,19 @@ def main() -> int:
         print(f"record-check: {exc}", file=sys.stderr)
         return 1
     rows = audit_rows(doc)
+    #: 528: refused (no origin/main, shallow, git failing) is an ERROR, loud.
+    try:
+        hash_problems, hashes = check_audit_hashes_landed(doc)
+    except HashCheckRefused as exc:
+        print(f"record-check: REFUSED: {exc}", file=sys.stderr)
+        return 1
 
     #: THE POPULATION BEFORE THE VERDICT, and a zero is an error: a checker
     #: that scanned nothing passes every check and says so cheerfully.
     print(f"record-check: {len(briefs)} brief(s) and {len(results)} results "
           f"file(s) numbered {FIRST_ENFORCED}+, {len(rows)} audit row(s), "
-          f"{len(knobs)} mind/social knob(s), "
+          f"{len(knobs)} mind/social knob(s), {hashes} distinct audit commit(s) "
+          f"checked against origin/main, "
           f"{len(sections_in(doc))} section(s) in {DOC}")
     if not rows:
         print("record-check: the audit table is EMPTY -- every row check would "
@@ -470,6 +605,7 @@ def main() -> int:
         + check_cited_sections_exist(doc)
         + check_audit_date_is_not_stale(doc, results)
         + check_no_faculty_is_dropped_silently(doc)
+        + hash_problems
     )
     if problems:
         print(f"record-check: {len(problems)} problem(s)", file=sys.stderr)
