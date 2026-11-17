@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 192. Tasks with a time: reminders the robot schedules, changes and drops; a due one waits for him; the briefing's calendar (his own session, 2026-11-17 02:08Z)
+
+**What.** A new feature and a question. **His words:** "I'd like the robot to be able to schedule one time or recurring reminders for itself or at my request, as well as be able to update or remove them. I envision these like a task to complete. "Give me the briefing every morning" might schedule a task at 7am, but the robot shouldn't give a briefing to an empty room at 7am - it should ready a task that is nagging the robot so that if I walk into the office at 9am it's on it's list to do. The breifing is also missing the calendar integreation RRRobot had, I'm not sure if it wasn't built or just isn't configured with API keys" **Effect.** Brief 513: a clock makes a task due, never makes the robot speak; a due task's want grows until done at an opening (445's "openings, not clocks" is kept and extended). Brief 514: the calendar was NOT BUILT in the new briefing (weather and RSS only; RRRobot read iCal URLs, no API key); it is built as a source kind and the URLs are his to put in.
+
 ### 191. The hook was fine; his "yeah" is engaging and the subject continues (his own session, 2026-11-16 20:34Z)
 
 **What.** The planning session read the first finding told live (a one-line hook, then a reply to "Yeah." that went to a song) as two defects and queued brief 506. **His words:** "The hook was perfectly fine. It just happened to speak up while I was in a conversation. I don't think we should adjust anything yet without more data." then, minutes later: "actually, you're right. When I replied yeah it should have counted as engaging and the subject continue" **Effect.** 506 rewritten: the hook's wording and timing are untouched; a short assent after an unprompted line is a take-up and the reply continues the subject. No other change to how it speaks up is briefed from a single instance.
