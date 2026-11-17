@@ -5818,7 +5818,10 @@ class Brain:
                     prelude_for_store,
                     self.store, self.config.memory_dir,
                     count_tokens=self.assembler.count_tokens,
-                    on_my_mind_wording=getattr(sealed, "on_my_mind_wording", None) or None)
+                    on_my_mind_wording=getattr(sealed, "on_my_mind_wording", None) or None,
+                    #: TOPIC PAGES (3.7): the index is NOT re-sealed during
+                    #: the day; the sealed text rides through as it is.
+                    pages_index=getattr(sealed, "pages_index", None))
                 if sealed is not None:
                     unchanged = prelude.on_my_mind == sealed.on_my_mind
                 else:
@@ -5826,6 +5829,11 @@ class Brain:
                 #: BRIEF 502 (1): the held items reach the tail whether or
                 #: not the section moved -- a change there costs no re-seal.
                 self.assembler.on_my_mind_held = prelude.on_my_mind_held
+                #: TOPIC PAGES (3.7): the in-memory list is refreshed here,
+                #: off the turn, so a page born today reaches a turn on it
+                #: through the tail without moving the seal.
+                self.assembler.pages_on_turn = prelude.pages_on_turn
+                self.assembler.pages_lexicon = prelude.pages_lexicon
                 if unchanged:
                     result["reason"] = "unchanged"
                     return result
@@ -6996,6 +7004,9 @@ class Brain:
             self.assembler.set_prelude(self.prelude.text)
             #: BRIEF 502 (1): the items the section held out, for the tail.
             self.assembler.on_my_mind_held = self.prelude.on_my_mind_held
+            #: TOPIC PAGES (3.7): what a turn on a page is handed, in memory.
+            self.assembler.pages_on_turn = self.prelude.pages_on_turn
+            self.assembler.pages_lexicon = self.prelude.pages_lexicon
         except Exception as exc:  # noqa: BLE001 - never worth a failed start
             log.warning("context: the daily prelude could not be rendered (%s)", exc)
             return

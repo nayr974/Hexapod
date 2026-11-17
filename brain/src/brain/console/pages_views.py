@@ -82,7 +82,17 @@ def pages(store: Any) -> dict[str, Any]:
                  ).get("last_cards")
     except Exception:  # noqa: BLE001
         log.warning("console: the card pass row could not be read", exc_info=True)
+    #: Landing 4: the index section AS IT WOULD BE SEALED NOW (the sealed one
+    #: is the prelude's and moves only at boot and the 04:00 boundary), and
+    #: which pages have a short form to hand a turn.
+    from ..context import blocks as _blocks
+
+    index = _blocks.render_pages_index(rows)
+    on_turn = _blocks.pages_on_turn(rows)
     return {"view": "pages", "pages": [_summary(p) for p in rows], "last_pass": last,
+            "index": {"text": index, "tokens": _blocks.approx_tokens(index) if index else 0,
+                      "budget": _blocks.PAGES_INDEX_BUDGET_TOKENS,
+                      "on_turn": [e["id"] for e in on_turn]},
             #: Landing 3: the card leg's own outcome: calls made, pages
             #: written, failed (with the reason) and not reached.
             "last_cards": cards, "missing": missing}

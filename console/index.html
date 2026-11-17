@@ -4327,6 +4327,15 @@ PAGE_LIST_COLS.push("rev", "card_at", "due");
 PAGE_LIST_PARTS.push(r => el("div", null,
   el("h3", null, "the last card run"),
   el("pre", { class: "scroll" }, r.last_cards ? j(r.last_cards) : "never run")));
+// Landing 4: the prefix index as it would be sealed now, and which pages have
+// a short form for a turn on them.
+PAGE_LIST_PARTS.push(r => {
+  const ix = r.index || {};
+  return el("div", null,
+    el("h3", null, "the index, as it would be sealed now (" + num(ix.tokens) + " of " + num(ix.budget) + " tokens)"),
+    el("pre", { class: "scroll" }, ix.text || "(no active page: no section)"),
+    el("p", { class: "note dim2" }, "handed to a turn on them: " + ((ix.on_turn || []).join(", ") || "none")));
+});
 const pagePath = rows => el("ul", { class: "note" }, (rows || []).map(x =>
   el("li", { class: x.gone ? "dim2" : "" },
     el("code", null, x.ref), " ", x.gone ? "(gone, or no longer in force)" : x.line)));

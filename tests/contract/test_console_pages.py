@@ -221,3 +221,20 @@ def test_every_page_view_list_it_uses_is_declared() -> None:
     declared = set(re.findall(r"(?:^const\s+|\],\s*)(PAGE_[A-Z_]+)\s*=", script, flags=re.M))
     assert used and used <= declared, sorted(used - declared)
     assert "PAGE_LIST_PARTS.forEach(" in script
+
+
+# --------------------------------------------- landing 4: the prefix index
+
+
+def test_the_list_shows_the_index_as_it_would_be_sealed(client, seeded) -> None:
+    from brain.context import blocks
+
+    _carded(seeded)
+
+    body = client.get(PAGES_PREFIX, headers=auth()).json()
+
+    index = body["index"]
+    assert index["text"].startswith(blocks.PAGES_INDEX_HEADER)
+    assert "- Allison: his partner" in index["text"]
+    assert 0 < index["tokens"] <= index["budget"] == blocks.PAGES_INDEX_BUDGET_TOKENS
+    assert index["on_turn"] == ["allison"]
