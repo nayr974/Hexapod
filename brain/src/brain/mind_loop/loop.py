@@ -751,12 +751,21 @@ class MindLoop:
         #: the warm before a Tier A look with the first one after it. None:
         #: no guard reading, and the look is not refused for it.
         warm_last: Any = None,
+        #: **BRIEF 538: `(roster key) -> bool`**, "be quiet": the dismissal's
+        #: withdrawal from that person (`Moment.withdrawn_from`), late-bound
+        #: (`app.py` passes a lambda over `self.social_moment`). The room raise
+        #: of a task the robot set itself keeps to it; one he asked for does
+        #: not. None reads not withdrawn.
+        withdrawn: Any = None,
     ) -> None:
         self.store = store
         self.gateway = gateway
         self.engine = engine
         #: BRIEF 535: set by `timers.register_jobs` at attach.
         self.timer_firer: Any = None
+        #: BRIEF 538: set by `room_tasks.register_jobs` at attach.
+        self.room_task_raiser: Any = None
+        self.withdrawn = withdrawn
         self.config = config or MindConfig()
         #: Built once, by `_verdict_classifier`, and only behind the knob.
         self._taste_classifier: Any = None
@@ -2734,6 +2743,14 @@ class MindLoop:
             registered.extend(timers.register_jobs(scheduler, self))
         except Exception:  # noqa: BLE001 - a missing faculty is not a dead loop
             log.warning("mind: the timers could not be registered", exc_info=True)
+        #: BRIEF 538: a task due while he is in the room is raised then, on
+        #: the timer's turn; no knob: a task he asked for is raised.
+        try:
+            from . import room_tasks
+
+            registered.extend(room_tasks.register_jobs(scheduler, self))
+        except Exception:  # noqa: BLE001 - a missing faculty is not a dead loop
+            log.warning("mind: the room tasks could not be registered", exc_info=True)
         try:
             from . import inner_life
 

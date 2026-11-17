@@ -5011,6 +5011,11 @@ class Brain:
                 #: (the warm loop starts after the mind is built).
                 warm_last=lambda: getattr(getattr(self, "periodic_warm", None),
                                           "last", None),
+                #: BRIEF 538: "be quiet" from him, read off the moment that
+                #: owns the withdrawal; late-bound (the moment is built later).
+                withdrawn=lambda who: bool(
+                    getattr(self, "social_moment", None) is not None
+                    and self.social_moment.withdrawn_from(who)),
             )
             #: TASK 215 step 4: THE SCROBBLER'S SOURCE, AND IT HAD NO WRITER.
             #: `briefing_music.py:129` reads `mind.roon_now_playing` and

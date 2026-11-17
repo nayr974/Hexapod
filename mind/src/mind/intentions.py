@@ -1829,6 +1829,75 @@ def task_line(row: Mapping[str, Any], *, now: float) -> str:
             f"still to do: {row.get('do')}")
 
 
+# ------------------------------------- BRIEF 538: due while he is in the room
+
+#: **BRIEF 538 (decision 200): A TASK OWED TO HIM THAT COMES DUE WHILE HE IS IN
+#: THE ROOM IS RAISED THEN.** Ryan: "I might say "remind me at 2:00" but then if
+#: I don't say anyting to the robot hours may go by without it reminding me".
+#: 513 made a due task wait for an opening, and a man already at his desk makes
+#: none; his being present is the opening. The brain's `mind_loop/room_tasks.py`
+#: reads who is in the room and the pause; this half is the ledger's: WHICH
+#: tasks may be raised that way, and the line they are raised with.
+
+
+def room_raisable(row: Mapping[str, Any] | None) -> bool:
+    """A task the room path may raise: open, DUE, owed to him, not a timer
+    (535 fires those), not waiting on an opening of its own (`when`), and not
+    put off with "later" (an eased task keeps 513's way back: it returns at an
+    opening as its want recovers). PURE."""
+    if not is_task(row) or is_timer(row) or row.get("status") != "open":  # type: ignore[union-attr]
+        return False
+    assert isinstance(row, Mapping)
+    if not isinstance(row.get(DUE_FIELD), Mapping) or not owed_to_him(row):
+        return False
+    if (row.get("trigger") or {}).get("on"):
+        return False
+    return not isinstance(row.get("eased"), Mapping)
+
+
+def room_tasks_due(store: StoreLike) -> list[dict[str, Any]]:
+    """Every task `room_raisable` passes, oldest due first."""
+    rows = [dict(r) for r in load(store).get("intentions") or () if room_raisable(r)]
+    return sorted(rows, key=lambda r: as_float((r.get(DUE_FIELD) or {}).get("since")))
+
+
+def his_task(row: Mapping[str, Any]) -> bool:
+    """He asked for it (`asked_by`), as against one the robot set itself."""
+    return row.get(ASKED_BY_FIELD, "ryan") == "ryan"
+
+
+def room_task_note(row: Mapping[str, Any], *, now: float, quiet: bool = False) -> str:
+    """The directive the room raise's turn carries: what is due, since when, and
+    that the robot speaks up of its own accord now that it has come due with
+    him here. `quiet`: he told it to be quiet, and this is his own task."""
+    due = row.get(DUE_FIELD) or {}
+    since = as_float(due.get("since"), now)
+    tz = str((row.get(SCHEDULE_FIELD) or {}).get("tz") or DEFAULT_TZ)
+    local = _dt.datetime.fromtimestamp(since, _zone(tz))
+    asker = "he asked you to" if his_task(row) else "you meant to"
+    late = float(now) - since
+    lateness = f" ({late_words(late)})" if late >= 120.0 else ""
+    hush = (" He told you to be quiet, but he asked for this, so say it."
+            if quiet and his_task(row) else "")
+    return (f"[task] A task has come due while he is here: {asker} {row.get('do')}, "
+            f"due {clock_words(f'{local:%H:%M}')}{lateness}. Speak up now, of your own "
+            f"accord; he need not be looking at you.{hush} Once, in a short line. If he "
+            "says later or not now, use the task tool's `later`.")
+
+
+def mark_raised_in_room(store: StoreLike, ident: str, *, now: float,
+                        **cite: Any) -> dict[str, Any] | None:
+    """513's stamp (`fired`: the raise is the task DONE), stamped BEFORE the
+    act, the agenda item dropped with it, and one `raised_in_room` row citing
+    the `person.enter` that says he is here (`cite`). None if no row."""
+    row = fired(store, ident, now=now)
+    if row is None:
+        return None
+    _drop_agenda(store, ident, now=now)
+    _task_row(store, "raised_in_room", row, now=now, **cite)
+    return row
+
+
 def spent_by_firing(row: Mapping[str, Any] | None) -> bool:
     """Does the raise that fired this row take its agenda item with it? A
     closed row, and a task done or told (a recurring one stays open)."""

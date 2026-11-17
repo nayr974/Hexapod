@@ -85,6 +85,26 @@ log = logging.getLogger("brain.scheduler")
 #: allows ("res = handler(); if asyncio.iscoroutine(res): await res").
 Handler = Callable[[], Awaitable[Any] | Any]
 
+#: BRIEF 538 (planning's add-on): A JOB ON A TICK OF THIS MANY SECONDS OR LESS
+#: LOGS ITS SUCCESS AT DEBUG. `mind_timers`' one-second "success" line was
+#: about 86k INFO lines a day, a quarter of brain.log, saying nothing. Its
+#: failure, timeout, skip or a run slower than its own tick still logs at INFO
+#: or above (the warnings and errors elsewhere in this module are untouched).
+#: Covers today: `mind_timers`, `mind_room_tasks`, `mind_presence` (1 s) and
+#: `mind_subconscious` (2 s); the next fastest are 10 s spins, left at INFO.
+FAST_JOB_LOG_S = 5
+
+
+def outcome_level(spec: Any, status: str, ms: float) -> int:
+    """The level a run's end line is logged at: DEBUG for a SUCCESS of a job
+    whose `every_s` is at most `FAST_JOB_LOG_S` that finished inside its own
+    tick; INFO for everything else, as before."""
+    every = getattr(spec, "every_s", None)
+    if (status == SUCCESS and every and 0 < every <= FAST_JOB_LOG_S
+            and ms < every * 1000.0):
+        return logging.DEBUG
+    return logging.INFO
+
 
 @dataclass(frozen=True)
 class RunResult:
@@ -376,8 +396,9 @@ class Scheduler:
             exit_code=code,
             ms=ms,
         )
-        log.info("job %s %s in %.0f ms (%s)%s",
-                 spec.name, status, ms, reason, f": {detail}" if detail else "")
+        log.log(outcome_level(spec, status, ms),
+                "job %s %s in %.0f ms (%s)%s",
+                spec.name, status, ms, reason, f": {detail}" if detail else "")
 
         triggered: list[RunResult] = []
         if status == SUCCESS:

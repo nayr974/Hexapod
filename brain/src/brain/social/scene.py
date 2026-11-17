@@ -48,7 +48,7 @@ import asyncio
 import datetime as _dt
 import logging
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any
 
 from ..row_keys import HIS_TURN_SOURCES, ROOM_STATE_KEY, TURN_ROLE_HIS
@@ -200,6 +200,29 @@ def conversation_ended(
     if since_last_turn_end_s is None:
         return False
     return since_last_turn_end_s >= rows.ENDED_QUIET_S
+
+
+def speech_paused(conversation: Mapping[str, Any] | None, *, aged_s: float = 0.0) -> bool:
+    """**THE GAP IN SPEECH**, the reading `pause_after_speech` (`turn_end_quiet`)
+    fires on: nobody speaking (no onset, his or overheard), the robot not
+    speaking and no run in flight, and `PAUSE_AFTER_SPEECH_S` since his last
+    turn ended. `aged_s` is how old the scene row is, so a reader holding a row
+    written a moment ago ages its `since_last_turn_end_s` by the row's own
+    stamp; no turn ended that we know of is no speech going on.
+
+    BRIEF 538: the room raise of a due task waits for this; `pause_openings`
+    is the same reading with its once-per-turn arming. PURE. A row that is not
+    a conversation block is no pause.
+    """
+    if not isinstance(conversation, Mapping):
+        return False
+    if (conversation.get("speaking") or conversation.get("onset_busy")
+            or int(conversation.get("runs_in_flight") or 0) > 0):
+        return False
+    since = conversation.get("since_last_turn_end_s")
+    if not isinstance(since, (int, float)) or isinstance(since, bool):
+        return True
+    return float(since) + max(0.0, float(aged_s)) >= rows.PAUSE_AFTER_SPEECH_S
 
 
 def attentive_opening(
@@ -489,6 +512,7 @@ __all__ = [
     "SceneFeed",
     "attentive_opening",
     "conversation_ended",
+    "speech_paused",
     "register",
 ]
 
@@ -1034,8 +1058,7 @@ class SceneTask:
         if since < rows.PAUSE_AFTER_SPEECH_S:
             self._pause_armed = True
             return []
-        if (not self._pause_armed or conv.get("speaking") or conv.get("onset_busy")
-                or int(conv.get("runs_in_flight") or 0) > 0):
+        if not self._pause_armed or not speech_paused(conv):
             return []
         self._pause_armed = False
         return [opening_row(
