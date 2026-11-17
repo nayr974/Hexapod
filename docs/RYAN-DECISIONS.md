@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 198. Timers: the robot wakes and acts at the time even with nobody around (his own session, 2026-11-17 18:35Z)
+
+**What.** A new feature, beside decision 192's tasks. **His words:** "can we also add a "timer" feature? In this case, the robot will actively wake and do what it was asked even if nobody is around" **Effect.** Brief 535: a timer is the one thing a clock may make the robot do aloud; it fires at its time in an empty room, from a nap and under "be quiet"; a task (192) still waits for him. Choices made for him and told to him: it fires once with no repeat; during a reply to him it fires when the reply ends; one missed across a restart fires at boot saying how late.
+
 ### 197. Does the inner life come back in the search, and is it marked (his own session, 2026-11-17 17:00Z)
 
 **What.** A question, with the robot's own account pasted (16:56:53 "The fact that I can't tell what I actually said from what I only thought. Every line comes back the same shape, and I've been guessing which ones were real."; 16:57:17 "Retrieval hands back a sentence and no stamp saying whether it crossed the wire."). **His words:** "does inner life ever come back in the search? Or only spoken words? If yes, is it marked distinctly?" **Effect.** Answered from the code: the hidden inner-life session is not searched on a voice turn, but a recalled line carries only a speaker or role, so spoken, cut off, robot-internal and overheard lines of the conversation's session look alike. Brief 533 gives recall the history's markers.
