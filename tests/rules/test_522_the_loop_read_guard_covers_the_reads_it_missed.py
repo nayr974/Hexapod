@@ -252,6 +252,8 @@ def test_the_last_bid_health_is_read_off_the_loop_and_published(
 
     async def health():
         loop.append(threading.get_ident())
+        #: BRIEF 526: a coroutine caller awaits the read, then publishes it.
+        await Brain.refresh_social_store_health(fake)
         return Brain.social_health(fake)
 
     got = asyncio.run(health())

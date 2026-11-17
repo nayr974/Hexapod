@@ -82,9 +82,10 @@ def test_the_body_servers_health_route_reads_nothing_on_the_loop(
 
     loop: list[int] = []
 
-    def health():
+    async def health():
         loop.append(threading.get_ident())
-        return brain.health()
+        #: BRIEF 526: the route's production wiring, awaited.
+        return await brain.health_awaited()
 
     app = build_app(engine=None, hub=Hub(),
                     converge=ConvergeState(store, clock=lambda: 1_000.0), health=health)
@@ -113,13 +114,14 @@ def test_the_consoles_health_reads_nothing_on_the_loop(
 
 def test_a_new_caller_of_brain_health_on_the_loop_reads_nothing_there(
         brain, drained, last_bid_threads):
-    """No route, no pre-read: a bare `brain.health()` from a coroutine."""
-    loop: list[int] = []
-
+    """No route, no pre-read: a bare `brain.health()` from a coroutine.
+    BRIEF 526: it reads nothing at all (it publishes the last awaited read's
+    values), rather than waiting on a pool thread's read."""
     async def go():
-        loop.append(threading.get_ident())
         return brain.health()
 
-    asyncio.run(go())
-    _off_the_loop(last_bid_threads, loop[0], drained)
+    got = asyncio.run(go())
+    assert not drained, list(drained)
+    assert last_bid_threads == [], f"a bare health() on the loop read: {last_bid_threads}"
+    assert got["social"]["last_bid"]["at"] is None
 

@@ -185,20 +185,44 @@ def _stack() -> str:
     return " <- ".join(names)
 
 
-def _on_a_thread(fn: Any, *args: Any) -> Any:
+def _door_pool() -> concurrent.futures.ThreadPoolExecutor:
     global _DOOR
     with _DOOR_LOCK:
         if _DOOR is None:
             _DOOR = concurrent.futures.ThreadPoolExecutor(
                 max_workers=2, thread_name_prefix="read-ahead-door")
-    return _DOOR.submit(fn, *args).result()
+    return _DOOR
+
+
+def _on_a_thread(fn: Any, *args: Any) -> Any:
+    return _door_pool().submit(fn, *args).result()
 
 
 def off_the_loop(fn: Any, *args: Any) -> Any:
-    """BRIEF 525: `fn(*args)` on a worker thread when called from the loop
-    thread, else on the caller's own. For a synchronous surface the loop
-    calls (`Brain.social_health`) whose store reads must not run there."""
-    return _on_a_thread(fn, *args) if _on_loop() else fn(*args)
+    """BRIEF 525, 526: `fn(*args)` on the caller's own thread, for a caller
+    that is NOT the loop. Called ON the loop it refuses (526): a synchronous
+    wait on a pool thread holds the loop exactly as long as the read would,
+    so it is the same fault as the read and is caught as one -- raised under
+    test (`ReadOnTheLoop`, recorded in `LOOP_READS`), said once per call site
+    live and then run as before. A coroutine awaits `awaited_off_the_loop`."""
+    if _on_loop():
+        what = f"off_the_loop {getattr(fn, '__qualname__', fn)}"
+        stack = _stack()
+        if _strict():
+            LOOP_READS.append(f"{what}: {stack}")
+            raise ReadOnTheLoop(f"read-ahead: {what} waited on from the loop: {stack}")
+        site = stack.split(" <- ", 1)[0]
+        if site not in _SAID_SITES:
+            _SAID_SITES.add(site)
+            log.warning("read-ahead: %s waited on from the loop; stack: %s", what, stack)
+        return _on_a_thread(fn, *args)
+    return fn(*args)
+
+
+async def awaited_off_the_loop(fn: Any, *args: Any) -> Any:
+    """BRIEF 526: `fn(*args)` on the door's pool, AWAITED: the loop runs
+    other coroutines while the read is in progress."""
+    return await asyncio.get_running_loop().run_in_executor(_door_pool(), fn, *args)
 
 
 def _bind(args: tuple[Any, ...], kwargs: dict[str, Any]) -> dict[str, Any]:

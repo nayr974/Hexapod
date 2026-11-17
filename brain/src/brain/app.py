@@ -1838,6 +1838,21 @@ def _last_bid_cause_health(store: Any) -> dict[str, Any]:
         return {**dict.fromkeys(last_bid.CAUSE_HEALTH_FIELDS), "error": repr(exc)}
 
 
+def _social_store_health(brain: Any) -> dict[str, Any]:
+    """BRIEF 522, 525: the two store reads `social_health` publishes
+    (`last_bid`, `last_bid_cause`), on the calling thread. Never raises."""
+    from .social import last_bid
+
+    try:
+        return {"last_bid": brain._last_bid_health(),
+                "last_bid_cause": _last_bid_cause_health(_social_reads(brain))}
+    except Exception as exc:  # noqa: BLE001 - health never raises
+        return {"last_bid": {**dict.fromkeys(last_bid.HEALTH_FIELDS),
+                             "error": repr(exc)},
+                "last_bid_cause": {**dict.fromkeys(last_bid.CAUSE_HEALTH_FIELDS),
+                                   "error": repr(exc)}}
+
+
 def _bid_economy_health() -> dict[str, Any]:
     """BRIEF 367: `/health.social.bid_economy`, the three knobs as read now."""
     from mind import curiosity
@@ -3378,7 +3393,8 @@ class Brain:
             token=cfg.token,
             debug_frames=cfg.debug_frames,
             default_session_id=cfg.session_id,
-            health=self.health,
+            #: BRIEF 526: awaited, so the loop is free during the store read.
+            health=self.health_awaited,
             lifespan=self._lifespan,
             identity=self.identity,
             telemetry=self.body_telemetry,
@@ -7241,10 +7257,9 @@ class Brain:
         #: TASK 355, OUTSIDE THE EARLY RETURN FOR THE REASONS ABOVE: the row is
         #: durable (`state.social.last_bid`), so "what did it last bid for and
         #: was it taken up" is answerable whatever this process's moment is doing.
-        #: BRIEF 525: the two last-bid blocks are store reads, taken on a
-        #: worker thread HERE whoever called `health()` (the body server's
-        #: `/health`, the console, any later caller): one path, not 522's
-        #: console-only pre-read.
+        #: BRIEF 525, 526: the two last-bid blocks are store reads: read here
+        #: off the loop; on the loop, the values the last awaited read kept
+        #: (`read_social_store_health`), so nothing is read or waited on there.
         reads = self.read_social_store_health()
         last_bid = reads["last_bid"]
         #: BRIEF 367 (4), OUTSIDE THE EARLY RETURN FOR 355's REASON: what caused
@@ -7280,23 +7295,46 @@ class Brain:
             return {**dict.fromkeys(last_bid.HEALTH_FIELDS), "error": repr(exc)}
 
     def read_social_store_health(self) -> dict[str, Any]:
-        """BRIEF 522, 525: the store reads `social_health` publishes
-        (`last_bid`, `last_bid_cause`), on a worker thread when called from the
-        loop (`read_ahead.off_the_loop`), else on the caller's. Never raises."""
+        """BRIEF 522, 525, 526: `social_health`'s last-bid blocks.
+
+        OFF the loop (a warm-up, a thread, a test) they are read here, on the
+        caller's thread, and kept. ON the loop nothing is read and nothing is
+        waited on (526: 525's synchronous wait on a pool thread held the loop
+        exactly as long as the read): the values the last AWAITED read kept
+        (`refresh_social_store_health`, which the body server's `/health` and
+        the console's `HealthMonitor.health` await before `health()`) are
+        published, as old as that read -- for those two callers, the read they
+        awaited just before; for any other caller on the loop, the last such
+        read. Before the first one, each field is None with an `error` saying
+        so. Never raises."""
         from .social import last_bid
-        from .store.read_ahead import off_the_loop
+        from .store.read_ahead import _on_loop
 
-        def read() -> dict[str, Any]:
-            return {"last_bid": self._last_bid_health(),
-                    "last_bid_cause": _last_bid_cause_health(_social_reads(self))}
+        if not _on_loop():
+            self._social_store_reads = _social_store_health(self)
+            return self._social_store_reads
+        kept = getattr(self, "_social_store_reads", None)
+        if kept is not None:
+            return kept
+        why = "not yet read off the loop (no awaited health read since start)"
+        return {"last_bid": {**dict.fromkeys(last_bid.HEALTH_FIELDS), "error": why},
+                "last_bid_cause": {**dict.fromkeys(last_bid.CAUSE_HEALTH_FIELDS),
+                                   "error": why}}
 
-        try:
-            return off_the_loop(read)
-        except Exception as exc:  # noqa: BLE001 - health never raises
-            return {"last_bid": {**dict.fromkeys(last_bid.HEALTH_FIELDS),
-                                 "error": repr(exc)},
-                    "last_bid_cause": {**dict.fromkeys(last_bid.CAUSE_HEALTH_FIELDS),
-                                       "error": repr(exc)}}
+    async def refresh_social_store_health(self) -> None:
+        """BRIEF 526: the last-bid reads, AWAITED on the read-ahead door's
+        pool and kept for the `health()` that follows. Never raises."""
+        from .store.read_ahead import awaited_off_the_loop
+
+        self._social_store_reads = await awaited_off_the_loop(
+            _social_store_health, self)
+
+    async def health_awaited(self) -> dict[str, Any]:
+        """BRIEF 526: `health()` for a coroutine caller (the body server's
+        `/health`): the store reads awaited first, then the in-memory snapshot
+        on the loop."""
+        await self.refresh_social_store_health()
+        return self.health()
 
     def _addressed_shadow_health(self) -> dict[str, Any]:
         """`/health.social.addressed_shadow`: 335's four counters.

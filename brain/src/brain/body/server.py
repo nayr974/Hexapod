@@ -61,6 +61,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import hmac
+import inspect
 import logging
 import time
 from collections.abc import Awaitable, Callable, Mapping
@@ -323,7 +324,7 @@ def build_app(
     token: str | None = None,
     debug_frames: bool = False,
     default_session_id: str = DEFAULT_SESSION_ID,
-    health: Callable[[], dict[str, Any]] | None = None,
+    health: Callable[[], Any] | None = None,
     lifespan: Any = None,
     identity: Any = None,
     telemetry: Any = None,
@@ -363,7 +364,12 @@ def build_app(
 
     @app.get("/health")
     async def health_route() -> dict[str, Any]:
-        return health() if health is not None else {"status": "ok"}
+        if health is None:
+            return {"status": "ok"}
+        #: BRIEF 526: the brain passes `Brain.health_awaited`, a coroutine, so
+        #: its store reads are awaited and the loop is free meanwhile.
+        got = health()
+        return await got if inspect.isawaitable(got) else got
 
     @app.websocket("/robot")
     async def robot(websocket: WebSocket) -> None:
