@@ -86,6 +86,7 @@ from ..row_keys import (
     RECALL_UNSCOPED_REFUSED_SOURCE,
 )
 from .blocks import approx_tokens
+from .history import DEFAULT_ROBOT_LABEL, OWN_NOTE, HistorySource, row_label, said_aloud
 from .stamps import render_stamp
 
 log = logging.getLogger(__name__)
@@ -227,6 +228,12 @@ class Hit:
     speaker: str | None = None
     role: str | None = None
     source: str | None = None
+    #: BRIEF 533: the line's head as `_label_hits` made it -- for a `turns`
+    #: hit, the history's own `row_label` plus what became of a reply's audio;
+    #: for the memory family's ledger rows, the robot's own note. None on a
+    #: hit nobody labelled (a hydrate the deadline skipped), which keeps the
+    #: old head below.
+    heading: str | None = None
 
     @property
     def key(self) -> tuple[str, int]:
@@ -234,6 +241,8 @@ class Hit:
 
     def label(self) -> str:
         """Who or what the snippet is, for the rendered line."""
+        if self.heading:
+            return self.heading
         if self.source_table == "turns":
             return self.speaker or self.role or "turns"
         if self.source_table == "ledger":
@@ -282,6 +291,10 @@ def recall(
     #: caller with no zone gets -- deliberately not the BOX's zone, because
     #: a box that happens to match the robot would hide the bug.
     tz: _dt.tzinfo | None = None,
+    #: BRIEF 533: the robot's name as the history prints it
+    #: (`BRAIN_HISTORY_ROBOT_LABEL`), so a recalled reply is under the same
+    #: name as the history's line for the same row.
+    robot_label: str = DEFAULT_ROBOT_LABEL,
 ) -> RecallResult:
     """Look `query_text` up in the store and render the recall block.
 
@@ -400,7 +413,8 @@ def recall(
     hits = _facts_in_force(store, hits)
     ordered = sorted(hits.values(), key=_rank_key)[: k + 2 * k_fts]
     if ordered and not budget.gone(clock):
-        ordered = _hydrate_turns(store, ordered)
+        ordered = _hydrate_turns(store, ordered, robot_label=robot_label)
+    ordered = _label_ledger(ordered, robot_label=robot_label)
     query_ms = (clock() - query_start) * 1e3
 
     if not ordered and not reason:
@@ -823,37 +837,73 @@ def _ledger_fts_leg(store: Any, text: str, k: int) -> list[Hit]:
     return hits
 
 
-def _hydrate_turns(store: Any, hits: Sequence[Hit]) -> list[Hit]:
-    """One read to put the speaker and the timestamp on the `turns` hits.
+def _hydrate_turns(store: Any, hits: Sequence[Hit], *,
+                   robot_label: str = DEFAULT_ROBOT_LABEL) -> list[Hit]:
+    """One read to put the speaker, the timestamp and the line's head on the `turns` hits.
 
     The vector leg's row carries `text` and `ts` but not who said it, and the
     FTS leg's row carries neither. One `IN` over the primary key fills both for
     every turn hit at once -- the store's "never joins" rule, honoured by
     reading the second table rather than joining to it.
+
+    BRIEF 533: the rows then go through `HistorySource.labelled` (his bound
+    name, an overheard line's track: the history's own resolution, never a
+    second one) and the head is the history's `row_label`. A robot reply adds
+    what became of its audio (`said_aloud`, from `turns.speech_outcome`); a
+    robot-path row shows the history's marker in place of our directive, as
+    the history line does.
     """
     ids = sorted({h.source_id for h in hits if h.source_table == "turns"})
     if not ids:
         return list(hits)
-    by_id = {int(r["id"]): r for r in store.query("turns", where={"id": ids})}
+    rows = list(store.query("turns", where={"id": ids}))
+    try:
+        rows = HistorySource(store, logger=log).labelled(rows)
+    except Exception:  # noqa: BLE001 - garnish: an unresolved name keeps its tag
+        log.debug("recall: the history's labelling failed", exc_info=True)
+    by_id = {int(r["id"]): r for r in rows}
     out: list[Hit] = []
     for hit in hits:
         row = by_id.get(hit.source_id) if hit.source_table == "turns" else None
         if row is None:
             out.append(hit)
             continue
+        head = row_label(row, robot_label=robot_label)
+        text = hit.text or str(row.get("text") or "")
+        heading = head.label
+        if head.kind == "reply":
+            heading = f"{head.label} ({said_aloud(row)})"
+        elif head.marker is not None:
+            text = head.marker
         out.append(
             dataclasses.replace(
                 hit,
-                text=hit.text or str(row.get("text") or ""),
+                text=text,
                 # The turn's own `ts`, not the embedding's: they differ by the
                 # embed, and the block is quoting the turn.
                 ts=row.get("ts") or hit.ts,
                 speaker=row.get("speaker"),
                 role=row.get("role"),
                 source=row.get("source"),
+                heading=heading,
             )
         )
     return out
+
+
+#: BRIEF 533: the `ledger` sources whose recalled rows are the robot's own
+#: accounting, not anything said: the memory family's `mark_moment`,
+#: `note_curiosity` and `remember_fact` (step 0: 68 of 1,383 hits, every one
+#: under `ledger/memory`).
+OWN_NOTE_SOURCES = frozenset({"memory"})
+
+
+def _label_ledger(hits: Sequence[Hit], *, robot_label: str = DEFAULT_ROBOT_LABEL) -> list[Hit]:
+    """BRIEF 533: a memory-family ledger hit reads as the robot's own note."""
+    head = f"{robot_label or DEFAULT_ROBOT_LABEL} ({OWN_NOTE})"
+    return [dataclasses.replace(h, heading=head)
+            if h.source_table == "ledger" and h.source in OWN_NOTE_SOURCES else h
+            for h in hits]
 
 
 def _merge(hits: dict[tuple[str, int], Hit], found: Iterable[Hit]) -> None:

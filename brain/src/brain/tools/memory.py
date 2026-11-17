@@ -426,7 +426,7 @@ def _recall_made(store: Any, query: str, since: str | None,
 
 
 def _recall_turns(store: Any, source: str, query: str, session_id: str,
-                  counts: dict[str, int]) -> list[str]:
+                  counts: dict[str, int], robot_label: str = "") -> list[str]:
     """THIS SESSION's turns, through the automatic leg's own `recall()`.
 
     The same function, the same scoping, the same exclusions -- so the inner
@@ -458,9 +458,11 @@ def _recall_turns(store: Any, source: str, query: str, session_id: str,
     #: of this function passed no `min_chars`, and its test came back with an
     #: empty string. The floor's subject is not this caller's question, which
     #: is the whole of why overriding it is right and not a loosening.
+    #: BRIEF 533: `robot_label` so a conversation line names the robot as the
+    #: history does; `_line` below then gives the automatic block's own line.
     result = recall_mod.recall(
         store, query, session_id=session_id,
-        min_chars=RECALL_MIN_QUERY_CHARS)
+        min_chars=RECALL_MIN_QUERY_CHARS, robot_label=robot_label)
     out = []
     for hit in getattr(result, "hits", ()):
         #: **THIS FAMILY'S OWN LEDGER ROWS ARE NOT CONVERSATION, AND TWO
@@ -1531,6 +1533,7 @@ def build(config: ToolsConfig) -> list[Tool]:
     thirteen rows already in the store stay -- deleting memory is Ryan's call.
     """
     source = config.memory_ledger_source
+    robot_label = str(getattr(config, "robot_label", "") or "")
     #: **BRIEF 317's KNOB, `BRAIN_MIND_STORY_RECALL`, DEFAULT ON.** Read in
     #: `ToolsConfig`'s own `_flag`, which is the ALLOWLIST form (1/true/yes/
     #: on) -- never a denylist, where a typo turns a knob on. OFF is the
@@ -1961,7 +1964,8 @@ def build(config: ToolsConfig) -> list[Tool]:
                 lines += _recall_made(ctx.store, query, since, counts)
             if kind in ("conversation", "any"):
                 lines += _recall_turns(
-                    ctx.store, source, query, ctx.session_id, counts)
+                    ctx.store, source, query, ctx.session_id, counts,
+                    robot_label=robot_label)
             lines = lines[:RECALL_MAX_LINES]
             if not story_recall or kind not in (*STORY_KINDS, "any"):
                 return lines, counts

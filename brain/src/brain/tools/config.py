@@ -400,6 +400,11 @@ class ToolsConfig:
     #: SAME NAME on `MindConfig` so `/health.mind` publishes it from the
     #: running child. `social_moment` states that precedent and the reason.
     story_recall: bool = True
+    #: BRIEF 533: `BRAIN_HISTORY_ROBOT_LABEL`, the robot's name on its own
+    #: lines in the history, so `recall_memory`'s conversation lines name it
+    #: as the history and the turn's recall block do. Empty is the history's
+    #: own default; `resolve` takes the app's `history_robot_label`.
+    robot_label: str = ""
 
     # -- enrolment ---------------------------------------------------------
     enrolment_faces_path: str = DEFAULT_ENROLMENT_FACES_PATH
@@ -488,6 +493,7 @@ class ToolsConfig:
             token=get("BRAIN_TOKEN") or "",
             memory_sessions=memory_sessions(get("BRAIN_SESSION_ID") or DEFAULT_SESSION_ID),
             story_recall=_flag(get("BRAIN_MIND_STORY_RECALL"), True),
+            robot_label=(get("BRAIN_HISTORY_ROBOT_LABEL") or "").strip(),
         )
 
     @classmethod
@@ -513,4 +519,8 @@ class ToolsConfig:
             sessions = memory_sessions(str(session))
             if sessions != resolved.memory_sessions:
                 resolved = dataclasses.replace(resolved, memory_sessions=sessions)
+        # BRIEF 533: the app's history label wins, as `session_id` does.
+        label = str(getattr(config, "history_robot_label", "") or "")
+        if label and label != resolved.robot_label:
+            resolved = dataclasses.replace(resolved, robot_label=label)
         return resolved

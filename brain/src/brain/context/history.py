@@ -322,6 +322,104 @@ def overheard_line_words(row: Mapping[str, Any]) -> int:
 #: placeholders and the name is not in them yet.
 DEFAULT_ROBOT_LABEL = "reachy"
 
+
+#: BRIEF 533: A RECALLED LINE SAYS WHAT IT WAS. Until 533 recall labelled a
+#: `turns` hit `speaker or role` -- `speaker_1`, `user`, `assistant` -- so a
+#: reply spoken in full, one his barge cut off, a line only overheard and his
+#: own turn all came back the same shape (step 0, his last 200 voice turns:
+#: 1,383 hits, 1,057 of his turns under a diarizer tag or `user` and never his
+#: name, 238 robot replies under `assistant` of which 75 were cut, cancelled,
+#: silent or unrecorded, 19 overheard lines under a speaker's tag, 68 of the
+#: robot's own memory notes under `ledger/memory`). The robot said so itself
+#: on 2026-11-17 16:56:53Z ("Every line comes back the same shape").
+#:
+#: `row_label` is THE ONE LABELLING of a `turns` row: `SessionHistory._entry`
+#: and `context.recall` both call it, so a row reads as the same speaker in
+#: the history and in a recalled line, and there is no second speller to
+#: drift. What became of a reply's audio (`said_aloud`) is added by recall
+#: only: the history line is fixed when the row joins the region, before the
+#: gateway's `audio.end` writes `turns.speech_outcome` (`mind_loop/
+#: speech_outcome.py`: a reply reads `silent` or nothing at its terminal and
+#: `spoken` some seconds later), so the history would bake a wrong word into
+#: its cached bytes, where recall reads the row as it stands. No row is
+#: rewritten: the label is made at render from what the row already says.
+SAID_ALOUD = "said aloud"
+SAID_CUT = "cut off before its end"
+SAID_NOT = "never said aloud"
+#: A row older than the column's writer (or one whose mark never arrived):
+#: the row does not say, and the line says that plainly rather than guess.
+SAID_UNKNOWN = "not recorded whether it was said aloud"
+#: `turns.speech_outcome` -> the words. `silent` and `cancelled` are both a
+#: reply nobody heard (`speech_outcome.classify`).
+SAID_BY_OUTCOME: dict[str, str] = {
+    "spoken": SAID_ALOUD,
+    "cut": SAID_CUT,
+    "cancelled": SAID_NOT,
+    "silent": SAID_NOT,
+}
+#: The robot's own note, which was never speech: a `presence` row (the
+#: history leaves it out, 398) and, in recall, the memory family's own ledger
+#: rows (a moment marked, a curiosity, a fact filed).
+OWN_NOTE = "own note, not speech"
+
+
+@dataclasses.dataclass(frozen=True)
+class RowLabel:
+    """BRIEF 533: who a `turns` row's line is under, and what stands for it.
+
+    `label` is the line's head (`Reachy`, `Ryan`, `heard in the room`, `the
+    music ("Fix You")`, `speaker_2`). `marker` is the short robot-path marker
+    the history prints IN PLACE of a directive's text (`ROBOT_ROW_MARKERS`),
+    or None when the row's own words are the line. `kind` names the case for
+    a reader that counts: `reply`, `robot_path`, `note`, `overheard`, `his`.
+    """
+
+    label: str
+    marker: str | None
+    kind: str
+
+
+def row_label(row: Mapping[str, Any], *, robot_label: str = DEFAULT_ROBOT_LABEL) -> RowLabel:
+    """BRIEF 533: THE ONE LABELLING of a `turns` row, for the history and recall.
+
+    The row as `HistorySource.labelled` hands it on (its bound name under
+    `SPEAKER_LABEL_KEY`, an overheard row's track under `HEARD_DURING_KEY`).
+    Never raises, never reads the store.
+    """
+    robot = robot_label or DEFAULT_ROBOT_LABEL
+    source = row.get("source")
+    if row.get("role") == "assistant":
+        return RowLabel(robot, None, "reply")
+    if source == PRESENCE_SOURCE:
+        return RowLabel(f"{robot} ({OWN_NOTE})", None, "note")
+    if source in ROBOT_ROW_MARKERS:
+        #: TASK 137 E2 / 163: the robot's own impulse, under the ROBOT's label,
+        #: with a short marker in place of our own instruction text. `None`
+        #: keeps the row's own words.
+        return RowLabel(robot, ROBOT_ROW_MARKERS[str(source)], "robot_path")
+    if source == OVERHEARD_SOURCE:
+        #: BRIEF 509: NOT ADMITTED, SO NOT HIS WORDS. Heard in the room -- or,
+        #: heard while a track played (`HEARD_DURING_KEY`) with no speaker
+        #: identified (no bound name), the music. Never the name.
+        track = row.get(HEARD_DURING_KEY)
+        if isinstance(track, Mapping) and not row.get(SPEAKER_LABEL_KEY):
+            title = _collapse(str(track.get("title") or ""))
+            return RowLabel(f'{MUSIC_LABEL} ("{title}")' if title else MUSIC_LABEL,
+                            None, "overheard")
+        return RowLabel(HEARD_LABEL, None, "overheard")
+    #: BRIEF 383 (1): HIS NAME, NOT THE DIARIZER'S TAG. `HistorySource.labelled`
+    #: resolves the row's own binding through `binder.label_for`, the ONE
+    #: resolution the live line uses, and leaves it as `speaker_label`. An
+    #: unbound tag keeps its tag; a row nobody resolved keeps today's.
+    return RowLabel(_collapse(str(row.get(SPEAKER_LABEL_KEY) or ""))
+                    or _collapse(str(row.get("speaker") or "")) or USER_LABEL,
+                    None, "his")
+
+
+def said_aloud(row: Mapping[str, Any]) -> str:
+    """BRIEF 533: what became of a robot reply's audio, from `speech_outcome`."""
+    return SAID_BY_OUTCOME.get(str(row.get("speech_outcome") or ""), SAID_UNKNOWN)
+
 #: `BRAIN_HISTORY_LAYOUT`. Two shapes for the same region; task 14 Part E.2.
 #:
 #: * **`spend_down`** -- task 13 Part E's shape, and what Part E measured. The
@@ -1488,7 +1586,10 @@ class SessionHistory:
     def _entry(self, row_id: int, run: str | None, role: str,
                row: Mapping[str, Any]) -> HistoryTurn | None:
         text = _collapse(str(row.get("text") or ""))
-        if role == "assistant":
+        #: BRIEF 533: the label is `row_label`'s, the one labelling recall
+        #: shares; the BODY and the rows left out are the history's own.
+        head = row_label({**row, "role": role}, robot_label=self.robot_label)
+        if head.kind == "reply":
             # BRIEF 400: the reply's tags stay (the model learns its tag habit
             # from its own lines) and any other bracket goes, or the model
             # reads back the `[whisper]` the speaker never said and writes
@@ -1497,8 +1598,7 @@ class SessionHistory:
             # `compaction.py:43-52`: the marker, never the draft. This brain
             # persists `""` for a SILENT run, so empty *is* the silence.
             body = text or SILENT_MARKER
-            label = self.robot_label
-        elif row.get("source") == PRESENCE_SOURCE:
+        elif head.kind == "note":
             #: BRIEF 398 (1), on 383's note: A NOTE IS NOT A LINE OF THE
             #: CONVERSATION AT ALL. 383 rendered it unlabelled, "(my own note,
             #: not speech: ...)" -- still a line of the transcript, which the
@@ -1508,43 +1608,19 @@ class SessionHistory:
             #: carries the reply it led to and nothing of the note. The
             #: `turns` row is untouched.
             return None
-        elif row.get("source") in ROBOT_ROW_MARKERS:
-            #: TASK 137 E2, widened to all four robot paths by task 163: the
-            #: robot's own impulse, under the ROBOT's label and with a short
-            #: marker in place of our own instruction text. Checked BEFORE the
-            #: empty-text return below, so such a row can never fall through to
-            #: the user arm by being empty.
-            marker = ROBOT_ROW_MARKERS[str(row.get("source"))]
-            #: `None` keeps the row's own words -- `presence` only needed its
+        elif head.kind == "robot_path":
+            #: TASK 137 E2, widened to all four robot paths by task 163.
+            #: Checked BEFORE the empty-text return below, so such a row can
+            #: never fall through to the user arm by being empty. `None`
+            #: keeps the row's own words -- `presence` only needed its
             #: ATTRIBUTION fixed, not its text hidden.
-            body = marker if marker is not None else (text or SILENT_MARKER)
-            label = self.robot_label
-        elif row.get("source") == OVERHEARD_SOURCE:
-            #: BRIEF 509: NOT ADMITTED, SO NOT HIS WORDS. Heard in the room --
-            #: or, heard while a track played (`HEARD_DURING_KEY`) with no
-            #: speaker identified (no bound name), the music. Never the name.
-            if not text:
-                return None
-            body = text
-            track = row.get(HEARD_DURING_KEY)
-            if isinstance(track, Mapping) and not row.get(SPEAKER_LABEL_KEY):
-                title = _collapse(str(track.get("title") or ""))
-                label = f'{MUSIC_LABEL} ("{title}")' if title else MUSIC_LABEL
-            else:
-                label = HEARD_LABEL
+            body = head.marker if head.marker is not None else (text or SILENT_MARKER)
         else:
+            #: BRIEF 509 (overheard) and 383 (1) (his name): `row_label`.
             if not text:
                 return None
             body = text
-            #: BRIEF 383 (1): HIS NAME, NOT THE DIARIZER'S TAG. The live line has
-            #: been `Ryan:` since task 40 (`RunEngine._speaker_label`), while
-            #: this line kept `speaker_1:` -- so the model saw two speakers
-            #: where there was one. `HistorySource.refresh` resolves the row's
-            #: own binding through `binder.label_for`, the ONE resolution the
-            #: live line uses, and leaves it on the row as `speaker_label`. An
-            #: unbound tag keeps its tag; a row nobody resolved keeps today's.
-            label = (_collapse(str(row.get(SPEAKER_LABEL_KEY) or ""))
-                     or _collapse(str(row.get("speaker") or "")) or USER_LABEL)
+        label = head.label
         clipped = _clip(body, self.turn_chars)
         line = f"{label}: {clipped}" if label else clipped
         if history_line_stamps():

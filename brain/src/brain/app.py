@@ -3014,7 +3014,10 @@ class Brain:
             #: name into a `tzinfo | None` and cost every turn for six
             #: minutes after the unmute.
             recall=(
-                functools.partial(recall_for_turn, tz=ZoneInfo(self.assembler.tz))
+                #: BRIEF 533: and under the history's robot name, so a
+                #: recalled reply and its history line are the same speaker.
+                functools.partial(recall_for_turn, tz=ZoneInfo(self.assembler.tz),
+                                  robot_label=cfg.history_robot_label)
                 if cfg.recall else None
             ),
             recall_deadline_s=cfg.recall_deadline_s,
