@@ -962,9 +962,10 @@ def _file_question_on_its_page(store: Any, key: str, payload: Mapping[str, Any])
 #: The levels `recall_memory(about=, depth=)` answers with. `rows` is the
 #: ground: the member rows themselves, each by its own existing line.
 PAGE_DEPTH_CARD = "card"
+PAGE_DEPTH_HISTORY = "history"
 PAGE_DEPTH_ROWS = "rows"
 #: The enum the tool boundary checks `depth` against (`_enum`).
-PAGE_DEPTHS = (PAGE_DEPTH_CARD, PAGE_DEPTH_ROWS)
+PAGE_DEPTHS = (PAGE_DEPTH_CARD, PAGE_DEPTH_HISTORY, PAGE_DEPTH_ROWS)
 PAGE_NO_CARD_NOTE = ("the card for this page is not written yet (it is written at "
                      "night); these are its rows.")
 #: How many versions a `since` read lists, newest first.
@@ -1526,7 +1527,8 @@ RECALL_PARAMETERS: Mapping[str, Any] = {
             "type": "string",
             "enum": list(PAGE_DEPTHS),
             "description": ("With about, how much of the page: its card "
-                            "(default) or every row filed under it."),
+                            "(default), its history (what it used to say and "
+                            "how it changed) or every row filed under it."),
         },
         "kind": {
             "type": "string",
@@ -2065,7 +2067,14 @@ def build(config: ToolsConfig) -> list[Tool]:
             #: there now, and the answer says which it is.
             depth, note = PAGE_DEPTH_ROWS, PAGE_NO_CARD_NOTE
         try:
-            if depth == PAGE_DEPTH_CARD:
+            if depth == PAGE_DEPTH_HISTORY:
+                lines, cut = await asyncio.to_thread(
+                    page_cards.history_lines, ctx.store, page, since=since,
+                    budget=min(budget, page_cards.HISTORY_TOKENS))
+                counts = {PAGE_DEPTH_HISTORY: len(lines)}
+                if not lines:
+                    note = "nothing about this page has changed or been set aside yet."
+            elif depth == PAGE_DEPTH_CARD:
                 lines = await asyncio.to_thread(recall_page_card, ctx.store, page,
                                                 since=since)
                 counts, cut = {PAGE_DEPTH_CARD: len(lines)}, 0
@@ -2089,7 +2098,7 @@ def build(config: ToolsConfig) -> list[Tool]:
         if cut:
             notes.append(f"{cut} more not shown (over the {budget}-token budget); "
                          "narrow it with since")
-        elif not lines:
+        elif not lines and depth != PAGE_DEPTH_HISTORY:
             notes.append("I keep a page on that and nothing is filed under it yet.")
         if notes:
             out["note"] = " ".join(notes)

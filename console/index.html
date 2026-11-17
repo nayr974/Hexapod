@@ -4363,6 +4363,8 @@ const PAGE_PARTS = [];
 // gains every level with each line's path down to its rows, the versions with
 // their change lists, and the page's last nightly run.
 PAGE_LIST_COLS.push("rev", "card_at", "due");
+// Landing 6: the want to be revised against the bar it must clear.
+PAGE_LIST_COLS.push("want", "bar");
 PAGE_LIST_PARTS.push(r => el("div", null,
   el("h3", null, "the last card run"),
   el("pre", { class: "scroll" }, r.last_cards ? j(r.last_cards) : "never run")));

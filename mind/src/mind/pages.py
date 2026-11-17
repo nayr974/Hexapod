@@ -690,6 +690,8 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     each page row from the series. A re-run files nothing twice."""
     from .becoming import ref_epoch
 
+    from . import page_cards
+
     day = target_date.isoformat()
     now = max(run_clock() if now is None else float(now), ref_epoch(target_date, tz=tz))
     state = interests.load(store)
@@ -757,6 +759,10 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
         page["merged_into"] = str(target.get(interests.ID_FIELD) or "") if merged else ""
         page["status"] = str(entry.get("status") or interests.ACTIVE)
         page["charge"] = round(interests.decayed_charge(entry, now), 4)
+        #: 3.9 (d): this leg computes each page's want, with no model. A goal
+        #: on the page that has closed since last night raises it.
+        _note_closed_goals(store, page, now=now)
+        page["want"], page["bar"] = page_cards.want(page, now), page_cards.bar(page, now)
         if pid in forgotten:
             #: 3.5: forgetting is durable. Every member is ruled out (appended
             #: rows; nothing deleted), so a lifted tombstone starts empty.
@@ -865,6 +871,28 @@ def member_text(store: StoreLike, m: Mapping[str, Any], *, day: str | None = Non
     except Exception:  # noqa: BLE001 - one row never costs the page
         log.warning("pages: member %s could not be read", ref, exc_info=True)
     return (when, snapshot) if snapshot else ("", "")
+
+
+def _note_closed_goals(store: StoreLike, page: dict[str, Any], *, now: float) -> None:
+    """3.9 (b): "a goal on it closing" raises the page's want, once per goal."""
+    from . import goals, page_cards
+
+    refs = [m["ref"] for m in members(page) if m.get("kind") == K_GOAL]
+    if not refs or not page_cards.has_card(page):
+        return
+    try:
+        state = goals.load(store)
+    except Exception:  # noqa: BLE001
+        return
+    open_ids = {str(g.get("id") or "") for g in state.get("goals", ())
+                if isinstance(g, Mapping)
+                and str(g.get("status") or goals.ACTIVE) in goals.OPEN_STATUSES}
+    seen = [str(x) for x in (page.get("closed_goals") or ())]
+    for ref in refs:
+        if ref not in open_ids and ref not in seen:
+            seen.append(ref)
+            page_cards.jump(page, f"goal {ref} closed", now=now)
+    page["closed_goals"] = seen
 
 
 def tombstone(page: Mapping[str, Any]) -> dict[str, Any]:
