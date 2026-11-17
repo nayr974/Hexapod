@@ -367,12 +367,8 @@ class HealthMonitor:
         units = await self.units_health(force=force)
         brain_health: dict[str, Any] = {}
         if self.brain is not None:
-            #: BRIEF 522: the store reads inside `brain.health()`'s social
-            #: block, taken here off the loop and kept for the call below.
-            reads = getattr(self.brain, "read_social_store_health", None)
-            if reads is not None:
-                with contextlib.suppress(Exception):
-                    await asyncio.to_thread(reads)
+            #: BRIEF 525: `brain.health()` takes its own store reads on a
+            #: thread (`Brain.social_health`), the one path every route shares.
             with contextlib.suppress(Exception):
                 brain_health = self.brain.health()
         #: BRIEF 490 (1): the console's own store reads off the loop -- the

@@ -7241,19 +7241,17 @@ class Brain:
         #: TASK 355, OUTSIDE THE EARLY RETURN FOR THE REASONS ABOVE: the row is
         #: durable (`state.social.last_bid`), so "what did it last bid for and
         #: was it taken up" is answerable whatever this process's moment is doing.
-        #: BRIEF 522: the two last-bid blocks are read off the loop by
-        #: `read_social_store_health` (the console's `asyncio.to_thread`,
-        #: just before this call) and taken here once; with none kept they
-        #: are read here, through the social read-ahead's door.
-        kept = getattr(self, "_social_store_reads", None)
-        self._social_store_reads = None
-        last_bid = kept["last_bid"] if kept else self._last_bid_health()
+        #: BRIEF 525: the two last-bid blocks are store reads, taken on a
+        #: worker thread HERE whoever called `health()` (the body server's
+        #: `/health`, the console, any later caller): one path, not 522's
+        #: console-only pre-read.
+        reads = self.read_social_store_health()
+        last_bid = reads["last_bid"]
         #: BRIEF 367 (4), OUTSIDE THE EARLY RETURN FOR 355's REASON: what caused
         #: the last kept act (a SEPARATE key, because 355 pins `last_bid` to its
         #: five fields), and the two economies' knobs as the running child reads
         #: them -- curiosity habituation and the empty-bid cost.
-        extra = {"last_bid_cause": (kept["last_bid_cause"] if kept else
-                                    _last_bid_cause_health(_social_reads(self))),
+        extra = {"last_bid_cause": reads["last_bid_cause"],
                  "bid_economy": _bid_economy_health(),
                  #: BRIEF 385: windows by what opened them, and acts that
                  #: opened none by why.
@@ -7281,14 +7279,24 @@ class Brain:
         except Exception as exc:  # noqa: BLE001 - health never raises
             return {**dict.fromkeys(last_bid.HEALTH_FIELDS), "error": repr(exc)}
 
-    def read_social_store_health(self) -> None:
-        """BRIEF 522: the store reads `social_health` publishes (`last_bid`,
-        `last_bid_cause`), taken on the CALLER's thread -- the console's
-        `asyncio.to_thread`, right before `health()` -- and kept for the one
-        `health()` that follows, which runs on the loop. Never raises."""
-        self._social_store_reads = {
-            "last_bid": self._last_bid_health(),
-            "last_bid_cause": _last_bid_cause_health(_social_reads(self))}
+    def read_social_store_health(self) -> dict[str, Any]:
+        """BRIEF 522, 525: the store reads `social_health` publishes
+        (`last_bid`, `last_bid_cause`), on a worker thread when called from the
+        loop (`read_ahead.off_the_loop`), else on the caller's. Never raises."""
+        from .social import last_bid
+        from .store.read_ahead import off_the_loop
+
+        def read() -> dict[str, Any]:
+            return {"last_bid": self._last_bid_health(),
+                    "last_bid_cause": _last_bid_cause_health(_social_reads(self))}
+
+        try:
+            return off_the_loop(read)
+        except Exception as exc:  # noqa: BLE001 - health never raises
+            return {"last_bid": {**dict.fromkeys(last_bid.HEALTH_FIELDS),
+                                 "error": repr(exc)},
+                    "last_bid_cause": {**dict.fromkeys(last_bid.CAUSE_HEALTH_FIELDS),
+                                       "error": repr(exc)}}
 
     def _addressed_shadow_health(self) -> dict[str, Any]:
         """`/health.social.addressed_shadow`: 335's four counters.

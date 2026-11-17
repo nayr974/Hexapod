@@ -13,9 +13,10 @@ The boot after 521 logged it once (`_lifespan` -> `MomentTask.describe` ->
 (3) The worth decider reads through the social read-ahead (the app binds it
     there), and its reads on `perform`'s path -- the scene row in `ask`, the
     agenda in a consumed `drop` -- are taken on a worker thread.
-(4) `/health`'s last-bid blocks read through the social read-ahead, so a read
-    of them on the loop meets the door; the console takes them on a thread
-    (`Brain.read_social_store_health`) before `brain.health()`.
+(4) `/health`'s last-bid blocks read through the social read-ahead, and are
+    taken on a thread (`Brain.read_social_store_health`); since 525 inside
+    `social_health` itself, for every caller
+    (`test_525_the_health_read_leaves_the_loop_for_every_caller.py`).
 
 Every assertion is about the thread a read ran on, never a duration.
 """
@@ -236,19 +237,8 @@ def _health_brain(store):
     fake._decision_health = dict
     fake._addressed_shadow_health = dict
     fake._last_bid_health = lambda: Brain._last_bid_health(fake)
+    fake.read_social_store_health = lambda: Brain.read_social_store_health(fake)
     return fake
-
-
-def test_the_last_bid_health_read_on_the_loop_meets_the_door(store, drained):
-    from brain.app import Brain
-
-    fake = _health_brain(store)
-
-    async def on_loop():
-        return Brain.social_health(fake)
-
-    asyncio.run(on_loop())
-    assert drained and any("last_bid" in r or "state" in r for r in drained), list(drained)
 
 
 def test_the_last_bid_health_is_read_off_the_loop_and_published(
@@ -262,7 +252,6 @@ def test_the_last_bid_health_is_read_off_the_loop_and_published(
 
     async def health():
         loop.append(threading.get_ident())
-        await asyncio.to_thread(Brain.read_social_store_health, fake)
         return Brain.social_health(fake)
 
     got = asyncio.run(health())
@@ -271,27 +260,3 @@ def test_the_last_bid_health_is_read_off_the_loop_and_published(
     assert tuple(got["last_bid"]) == last_bid.HEALTH_FIELDS
     assert "error" not in got["last_bid"] and "error" not in got["last_bid_cause"], got
 
-
-def test_the_console_takes_the_social_store_reads_on_a_thread(store):
-    from brain.console.health import HealthMonitor
-
-    seen: list[tuple[str, int]] = []
-
-    class _Brain:
-        def read_social_store_health(self):
-            seen.append(("reads", threading.get_ident()))
-
-        def health(self):
-            seen.append(("health", threading.get_ident()))
-            return {}
-
-    loop: list[int] = []
-
-    async def go():
-        loop.append(threading.get_ident())
-        return await HealthMonitor(brain=_Brain(), units=(), engines=()).health()
-
-    asyncio.run(go())
-    assert [s for s, _ in seen] == ["reads", "health"], seen
-    assert seen[0][1] != loop[0], "the social store reads ran on the loop"
-    assert seen[1][1] == loop[0]

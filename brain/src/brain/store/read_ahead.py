@@ -194,6 +194,13 @@ def _on_a_thread(fn: Any, *args: Any) -> Any:
     return _DOOR.submit(fn, *args).result()
 
 
+def off_the_loop(fn: Any, *args: Any) -> Any:
+    """BRIEF 525: `fn(*args)` on a worker thread when called from the loop
+    thread, else on the caller's own. For a synchronous surface the loop
+    calls (`Brain.social_health`) whose store reads must not run there."""
+    return _on_a_thread(fn, *args) if _on_loop() else fn(*args)
+
+
 def _bind(args: tuple[Any, ...], kwargs: dict[str, Any]) -> dict[str, Any]:
     """`Store.query`'s arguments by name: table, where, order, limit."""
     bound = dict(zip(("table", "where", "order", "limit"), args, strict=False))
