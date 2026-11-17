@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 196. Again his answer was overheard after the robot spoke up to him (his own session, 2026-11-17 16:05Z)
+
+**What.** The fault of decision 194, a second time, after 520 was live. **His words:** "again it overheard my answer after speaking up to me", with the console pasted: reachy 16:03:34 "[EMOTION:curious] Hey, while you were out I got into that SACD versus vinyl thing. Also, the briefing has three stories if you want them."; Ryan, overheard, 16:03:53 "Sure, give me the stories."; Ryan, overheard, 16:04:01 "Give me the briefing." **Effect.** Brief 532, ahead of everything: whenever the robot has spoken to him by any route, question or not, his next speech is his turn; every speaking route is enumerated so none is left out as 520 left this one.
+
 ### 195. Secrets may pass in the chat sessions; his calendar links go to gx10-2 by message (his own session, 2026-11-17 06:26Z)
 
 **What.** He gave the planning session two calendar links (a public Sidney events feed and his personal calendar's private link) and was told the secrets rule kept them out of a peer message. **His words:** "I don't mind secrets in the chat sessions, they are ephemeral" **Effect.** A secret he hands over may be relayed between the sessions' chat messages. Read narrowly (the planning session's reading): the chat only; a secret is still never committed, logged, echoed, repeated in a DONE or put on a command line, and the links are not in this file. The two links were sent to gx10-2 to be written into gx10-1's `integrations.env` by a file edit, with 520's restart. CLAUDE.md is unchanged; whether its SECRETS rule is reworded is his to say.

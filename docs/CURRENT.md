@@ -2211,7 +2211,12 @@ voice/web turns, cached/prompt: before 509 n=50 median 0.982, p10 0.951; since 5
 (worst 0.944); since 512 n=10 median 0.981. The 84.5% of run 22789 was a PRESENCE turn. FINDINGS: (1) presence
 turns since 509 read 0.845, 0.769, 0.924, 0.650 (n=4) against 0.977 (n=20) before: brief 531. (2) 23 OF HIS 195
 TURNS SINCE 11-14 ENDED ABORTED WITH NO FINAL REPLY: brief 530.
-Next: 530, 531; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+DECISION 196 (2026-11-17 16:05Z): AGAIN HIS ANSWER WAS OVERHEARD AFTER THE ROBOT SPOKE UP TO HIM, after 520 was live (the
+robot's line was an offer with no "?"; his "Sure, give me the stories." 19 s later and "Give me the briefing."
+were both overheard). Brief 532, AHEAD OF EVERYTHING. 530: all 23 aborts were his own (13 barges, 10 merges of
+his next fragment), each answered next turn; a guard built for a reproduced defect (a non-person turn inside
+the 12 s window merged into his words) was ruled to land; 530's and 531's DONEs owed.
+Next: 532; 530's and 531's DONEs; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2629,7 +2634,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 530 (why his turns ended aborted) -> 531 (a presence turn's prompt is as cached as it was) -> then briefs from it and his reports. THE PLANNING
+party once 347 is done. Order: 532 (what he says after the robot speaks up is his turn) -> then briefs from it and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2652,7 +2657,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 530 (`docs/tasks/530-why-his-turns-ended-aborted.md`): NOW; then 531 (`docs/tasks/531-a-presence-turns-prompt-is-as-cached-as-it-was.md`). 476-528 LANDED (528: cef55dc4); 518, 523, 524, 529 reads, no commit.
+2a. 532 (`docs/tasks/532-what-he-says-after-the-robot-speaks-up-is-his-turn.md`): NOW, ahead of everything. 530 and 531 landing, their DONEs owed. 476-528 LANDED; 518, 523, 524, 529 reads, no commit.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
