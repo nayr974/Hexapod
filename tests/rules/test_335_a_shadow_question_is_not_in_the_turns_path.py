@@ -183,15 +183,19 @@ def test_THE_RULING_CANNOT_SEE_THE_SHADOWS_ANSWER():
     args = fns["_addressing"].args
     params = [p.arg for p in args.posonlyargs + args.args] + [
         p.arg for p in args.kwonlyargs]
+    #: 520's `question` is argued here: it is the robot's own last spoken
+    #: question, read from the turns rows (`question_floor`), never anything
+    #: the shadow ask produces.
     assert params == ["self", "turn", "room", "now", "wall", "details",
-                      "dismissal_confirmed"], params
+                      "dismissal_confirmed", "question"], params
     calls = [n for n in ast.walk(fns["_decide"])
              if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
              and n.func.attr == "_addressing"]
     assert len(calls) == 1, "one call site, or this census is partial"
     handed = [ast.unparse(a) for a in calls[0].args] + [
         ast.unparse(k.value) for k in calls[0].keywords]
-    assert handed == ["turn", "room", "now", "wall", "details", "confirmed"]
+    assert handed == ["turn", "room", "now", "wall", "details", "confirmed",
+                      "question"]
     #: And nothing the shadow ask produces is in scope at the call: the name
     #: the pre-335 code bound its answer to is gone from `_decide` entirely.
     assert not [n for n in ast.walk(fns["_decide"])
