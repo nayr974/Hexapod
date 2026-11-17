@@ -2159,7 +2159,15 @@ subject (>= 3 words) or the 2nd conversation_ended edge; never under mute, "be q
 CALENDARS: written to `integrations.env` (18 -> 20 entries, 0600), the boot reads "2 calendar(s)"; first fetch
 07:17Z, counts owed in 521's DONE, with whether 29631 reached memory. 521 RULED TO RUN FULL (the classifier's
 verdict; the loop-read check stays in conftest). He confirmed OFFICE is the Roon zone at his desk.
-Next: 521; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+521 DONE (2026-11-17 11:32Z; ee1606b35 on origin, published 11:20:43Z 11-17, W1 E0, the W the guard's own log-once: boot
+`_lifespan` -> `moment._restless_level` reads state on the loop; brief 522). FULL receipt ON GX10-1 by gx10-2
+over SSH (gx10-2 has no brain.env and no engine of its own to stop): tree c978279e, engine-free 09:00:45-
+11:07:08Z, Tier A stopped 11:08:00Z, started 11:10:37Z, serving 11:19:46Z. A first run went red with no outage:
+the window ceiling read only `*/gates/` receipts and missed the post-421 `*/engine-free/` ones (6407 s; now
+9177), and test_490's 200 ms bound flaked at 235 ms; test_490, 494, 496, 498 now assert the loop thread, not a
+duration. CALENDARS: 2 configured, 2 ok, 9 events (07:20:04Z). TURN 29631 ("She's my partner.") REACHED NO
+PROMPT AND NO MEMORY ROW; told to Ryan. Unguarded still: `__getattr__` reads, Decider/_last_bid_health (522).
+Next: 522; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2577,7 +2585,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 521 (no store read on the loop outside the read-ahead) -> then briefs from it and his reports. THE PLANNING
+party once 347 is done. Order: 522 (the loop-read guard covers the reads it missed) -> then briefs from it and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2600,7 +2608,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 521 (`docs/tasks/521-no-store-read-on-the-loop-outside-the-read-ahead.md`): NOW, FULL receipt. 476-520 LANDED (520: 65a8ca40); 518 a read, no commit.
+2a. 522 (`docs/tasks/522-the-loop-read-guard-covers-the-reads-it-missed.md`): NOW. 476-521 LANDED (521: ee1606b35); 518 a read, no commit.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
