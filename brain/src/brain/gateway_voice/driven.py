@@ -586,7 +586,11 @@ class RunObserver:
                 RECORDER.note_run_end(self, self.done, run_id=str(run_id))
             # BRIEF 423: AFTER every write above, so the run's rows are what
             # they were; the line is extra audio, not part of the run.
-            if engine_down(self.done, frame.get("reason"), self.via):
+            # BRIEF 534: and only for a run none of whose text came: a failure
+            # after his reply began adds nothing. (His voice turn that failed
+            # before any text no longer ends `error` -- the engine speaks
+            # `LOST_LINE` as its reply -- so this is the backstop for the rest.)
+            if not self.text and engine_down(self.done, frame.get("reason"), self.via):
                 self._offline_line()
 
     def _offline_line(self) -> None:

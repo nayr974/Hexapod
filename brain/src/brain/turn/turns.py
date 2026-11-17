@@ -475,6 +475,11 @@ class Run:
     directive_refusal: Any = None
     directive_refused_text: str = ""
     directive_attempt: int = 1
+    #: BRIEF 534: set when his voice turn failed before any audio and was
+    #: answered anyway -- `retried:<cause>` after the one retry, or
+    #: `lost_line:<cause>` when `LOST_LINE` was its reply. The FINAL `runs`
+    #: row's `error`; None on every run that did not fail.
+    recovered: str | None = None
 
     @property
     def priority(self) -> int:

@@ -781,7 +781,11 @@ async def test_a_provider_error_is_not_a_tool_result(store, clock):
     failure."""
     gateway = ScriptedGateway([], error=TierUnavailable("tier a is down", tier="a"))
     engine, sink = make_engine(store, gateway, clock, echo_registry())
-    await run_turn(engine)
+    # BRIEF 534: a WEB turn, because his voice turn that fails before any
+    # audio now ends in `LOST_LINE` (`test_534_...`); the rule here is the
+    # loop's, not the recovery's.
+    await engine.submit(Turn(text="do the thing", trigger="web", via="web"))
+    await engine.settle()
     assert [f["state"] for f in sink.of("run_state")] == ["error"]
     assert rows(store, "tool_calls") == []
 
@@ -976,7 +980,9 @@ async def test_a_tool_that_reports_nothing_for_the_watchdogs_window_aborts_the_r
     registry = ToolRegistry([tool("stuck", stuck, timeout_s=30.0)])
     gateway = ScriptedGateway([[call("stuck", "{}", "c1")], text("never")])
     engine, sink = make_engine(store, gateway, clock, registry)
-    run_id, _ = await engine.submit(Turn(text="do it"))
+    # BRIEF 534: a WEB turn; his voice turn stalled before any audio gets
+    # `LOST_LINE` instead of the abort (`test_534_...`).
+    run_id, _ = await engine.submit(Turn(text="do it", trigger="web", via="web"))
     await engine.drain()
 
     clock.advance(119.0)

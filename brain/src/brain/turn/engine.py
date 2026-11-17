@@ -103,6 +103,7 @@ from ..gateway import (
     TurnRequest,
     UsageDelta,
 )
+from ..gateway.errors import TIER_NOT_ANSWERING
 from ..row_keys import (
     DROPPED_EMPTY_REASON,
     TOOL_LOOP_CALLS,
@@ -247,6 +248,18 @@ MERGE_CUTOFF_DIRECTIVE = (
 #: share a string: six of twelve barge aborts promoted the queued turn
 #: instead, and "promoted" and "aged out" read identically without it.
 BARGE_DROP_REASON = "barge-drop-queued"
+#: BRIEF 534: AN ERROR ON HIS TURN DOES NOT END IN SILENCE. A voice turn of
+#: his that fails before any of its words left the brain is tried once more on
+#: the same run (`_stream_his`); a second failure, an engine that is not in a
+#: state to take a retry, or a turn whose tool already ran ends in this line,
+#: spoken as the run's own reply -- its delta, its `turns` row, its speech
+#: outcome, its TTS -- so it is in the one record every speaking route writes.
+LOST_LINE = "Sorry, I lost that. Could you say it again?"
+#: The FINAL terminal's reason when the reply is `LOST_LINE`.
+LOST_LINE_REASON = "lost-line"
+#: The ledger row (`source='gateway'`) naming each attempt's cause and what
+#: came of it: `answered`, `line`, or `nothing` (the retry's audio had begun).
+RECOVERY_EVENT = "turn_recovery"
 #: The priority at or above which a turn is a real user turn and is queued
 #: rather than dropped on a collision (`engine.py:743-748`; the table is
 #: `states.PRIORITY`, where `voice` and `web` are the only 100s).
@@ -502,6 +515,10 @@ def _run_row_error(run: Run, state: RunState) -> str | None:
     level, because `_append_run_row` is also called unbound with a shim."""
     if state is RunState.ERROR:
         return run.error
+    if run.recovered is not None and state in (RunState.FINAL, RunState.SILENT):
+        # BRIEF 534: `retried:<cause>` or `lost_line:<cause>`, so the row of a
+        # turn that was answered after a failure still names the failure.
+        return run.recovered
     if state is RunState.ABORTED:
         return why.abort_cause(run.reason, origin=run.abort_origin,
                                by_trigger=run.aborted_by_trigger)
@@ -2714,7 +2731,7 @@ class RunEngine:
             #: BRIEF 398: this turn's directives join the vote of every
             #: spoken robot turn for `directive_echo.RECENT_S`, on any session.
             self.recent_directives.note(run.turn.directives)
-            state, reason = await self._stream(session, run)
+            state, reason = await self._stream_his(session, run)
             if run.directive_refusal is not None:
                 state, reason = await self._retry_without_directive(
                     session, run, state, reason)
@@ -2765,6 +2782,18 @@ class RunEngine:
             directives=tuple(d for d in turn.directives if d != removed),
         )
         run.directive_attempt = 2
+        self._restart_attempt(run)
+        state, reason = await self._stream(session, run)
+        if run.directive_refusal is not None:
+            self._record_refused_directive(run, run.directive_refusal, retried=False)
+            directive_echo.COUNTS.note_refused()
+            run.directive_refusal = None
+            run.directive_refused_text = ""
+        return state, reason
+
+    def _restart_attempt(self, run: Run) -> None:
+        """The reply's per-attempt state cleared, so the run can be streamed
+        again from the same prompt (BRIEF 398's retry, BRIEF 534's)."""
         run.text = ""
         run.tool_messages = []
         run.pending_tool_calls = []
@@ -2774,13 +2803,141 @@ class RunEngine:
         think = self._thinks.get(run.run_id)
         if think is not None:
             think.restart()
-        state, reason = await self._stream(session, run)
-        if run.directive_refusal is not None:
-            self._record_refused_directive(run, run.directive_refusal, retried=False)
-            directive_echo.COUNTS.note_refused()
-            run.directive_refusal = None
-            run.directive_refused_text = ""
-        return state, reason
+
+    @staticmethod
+    def _recovers(run: Run) -> bool:
+        """BRIEF 534: a VOICE turn of his. `turns.source` is the one definition
+        of whose turn it is; the robot's own paths and the web are not."""
+        return _turn_source(run.turn) == "voice"
+
+    @staticmethod
+    def _no_retry(run: Run) -> str | None:
+        """Why this failed attempt is not tried again, or None.
+
+        `tool_ran`: a retry starts the reply from the top and a tool that
+        changed the world would run twice. `engine_down`: the connect was
+        refused or timed out (`TierUnavailable`, `TIER_NOT_ANSWERING`), so the
+        engine is not in a state to take one."""
+        if run.tool_calls_made:
+            return "tool_ran"
+        if TIER_NOT_ANSWERING in (run.error or ""):
+            return "engine_down"
+        return None
+
+    async def _attempt(self, session: _Session, run: Run) -> tuple[RunState, str]:
+        """`_stream`, with a crash inside it (the prompt build, a consumer)
+        returned as the ERROR `_drive` would have finalized it with."""
+        try:
+            return await self._stream(session, run)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - the drive's own guard, one level down
+            log.exception("run %s crashed in its stream", run.run_id)
+            run.error = f"{type(exc).__name__}: {exc}"
+            return RunState.ERROR, "drive-crash"
+
+    async def _stream_his(self, session: _Session, run: Run) -> tuple[RunState, str]:
+        """BRIEF 534: his voice turn's stream, with one retry and the line.
+
+        BEFORE ANY AUDIO is `run.seq == 0`: no delta of this run has been
+        emitted, so nothing of it reached the voice socket, TTS or him. Any
+        delta (the model's head, a tool's spoken placeholder) means the reply
+        may be in his ears, and a failure then stops where it is: half a reply
+        and then an apology is worse.
+
+        THE RETRY is the same run: same run id, same user row and `turn_seq`
+        (`_drive` wrote them before the first attempt and they are not written
+        again), same slot in the session, so the depth-1 queue still waits
+        behind it and his new speech still merges into it or barges it --
+        `abort` cancels this task wherever it is, and the run ends ABORTED with
+        nothing said. One retry, at once: no clock is added.
+
+        THE LINE is `LOST_LINE` as this run's reply (`_say_lost_line`).
+        """
+        if not self._recovers(run):
+            return await self._stream(session, run)
+        state, reason = await self._attempt(session, run)
+        if state is not RunState.ERROR or run.seq or run.finalized or self._closed:
+            return state, reason
+        causes = [run.error or reason]
+        why_not = self._no_retry(run)
+        if why_not is None:
+            self._restart_attempt(run)
+            run.error = None
+            state, reason = await self._attempt(session, run)
+            if state is not RunState.ERROR:
+                run.recovered = f"retried:{causes[0]}"
+                self._record_recovery(run, causes, retried=True, why_not=None,
+                                      outcome="answered")
+                return state, reason
+            causes.append(run.error or reason)
+            if run.seq or run.finalized or self._closed:
+                self._record_recovery(run, causes, retried=True, why_not=None,
+                                      outcome="nothing")
+                return state, reason
+        return self._say_lost_line(session, run, causes, retried=why_not is None,
+                                   why_not=why_not)
+
+    def _say_lost_line(self, session: _Session, run: Run, causes: list[str], *,
+                       retried: bool, why_not: str | None) -> tuple[RunState, str]:
+        """`LOST_LINE` as the run's reply: one delta through `_emit_delta` (the
+        path `_speak_placeholder` takes), so the voice socket speaks it as it
+        speaks any reply, `_finalize` writes it as the assistant row, and the
+        speech outcome lands on that row. The run ends FINAL with
+        `LOST_LINE_REASON`; the `runs` row's `error` keeps the cause."""
+        self._restart_attempt(run)
+        run.directive_refusal = None
+        run.directive_refused_text = ""
+        if run.ttft_ms is None:
+            run.ttft_ms = int((self.clock.now() - run.started_at) * 1000)
+            run.state = RunState.STREAMING
+            self._append_run_row(run, RunState.STREAMING)
+        run.text = LOST_LINE
+        self._emit_delta(session, run, LOST_LINE)
+        run.recovered = f"lost_line:{causes[-1]}"
+        self._record_recovery(run, causes, retried=retried, why_not=why_not, outcome="line")
+        return RunState.FINAL, LOST_LINE_REASON
+
+    async def _stall_line(self, session: _Session, run: Run) -> None:
+        """BRIEF 534: the stall watchdog on his voice turn before any audio.
+        `abort`'s order -- cancel the drive, close the stream -- then the line
+        instead of ABORTED. No retry: an engine silent for `stall_timeout_s`
+        is not in a state to take one. An abort that lands meanwhile owns the
+        run (it bumped the generation), and this stands down."""
+        generation = session.generation
+        task = session.task
+        if task is not None and task is not asyncio.current_task():
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await task
+        stream = session.stream
+        if stream is not None:
+            with contextlib.suppress(Exception):
+                await stream.aclose()
+        if (run.finalized or session.active is not run or self._closed
+                or session.generation != generation):
+            return
+        run.error = f"stall-timeout: no provider event in {self.stall_timeout_s:.0f} s"
+        state, reason = self._say_lost_line(session, run, [run.error], retried=False,
+                                            why_not="stall")
+        await self._finalize(session, run, state, reason)
+
+    def _record_recovery(self, run: Run, causes: list[str], *, retried: bool,
+                         why_not: str | None, outcome: str) -> None:
+        """One `turn_recovery` row (`RECOVERY_EVENT`). Never raises."""
+        why.write_row(self.store, {
+            "event": RECOVERY_EVENT,
+            "run_id": run.run_id,
+            "session_id": run.session_id,
+            "trigger": run.turn.trigger,
+            "via": run.turn.via,
+            "causes": [str(c)[:300] for c in causes],
+            "retried": retried,
+            "why_not": why_not,
+            "outcome": outcome,
+            "line": LOST_LINE if outcome == "line" else None,
+            "tool_calls": run.tool_calls_made,
+        }, writer=self.writer)
 
     def _record_refused_directive(self, run: Run, refusal: Any, *, retried: bool) -> None:
         """One `speech.refused_directive` row (`directive_echo.ROW_WRITES`)."""
@@ -5763,6 +5920,10 @@ class RunEngine:
         if run.finalized:
             return
         log.warning("run %s: no provider event in %.0f s", run.run_id, self.stall_timeout_s)
+        if self._recovers(run) and not run.seq and session.active is run:
+            # BRIEF 534: his voice turn, nothing of it said yet: the line.
+            self._spawn(self._stall_line(session, run), f"stall-line:{run.run_id}")
+            return
         self._spawn(
             self.abort(session.session_id, run.run_id, reason="stall-timeout"),
             f"stall:{run.run_id}",

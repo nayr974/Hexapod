@@ -194,7 +194,11 @@ STATE_MACHINE_CASES = [
 async def test_state_machine_terminals(store, clock, case):
     gateway = ScriptedGateway(case.script, error=case.error)
     engine, sink = make_engine(store, gateway, clock)
-    run_id, admission = await engine.submit(Turn(text="hello", client_msg_id="m1"))
+    # BRIEF 534: a WEB turn. These are the engine's terminals; his VOICE turn
+    # that fails before any audio is retried and then answered with
+    # `LOST_LINE` (`test_534_an_error_on_his_turn_does_not_end_in_silence.py`).
+    run_id, admission = await engine.submit(
+        Turn(text="hello", client_msg_id="m1", trigger="web", via="web"))
     await settle(engine)
 
     assert admission is Admission.RUN_NOW
@@ -827,7 +831,8 @@ async def test_watchdog_aborts_after_120s_of_provider_silence(store, clock):
     """REWRITE-PLAN 6.1 as corrected over D6: an inactivity timer."""
     gateway = ScriptedGateway([ScriptedGateway.Hang()])
     engine, sink = make_engine(store, gateway, clock)
-    run_id, _ = await engine.submit(Turn(text="hello"))
+    # BRIEF 534: a WEB turn; his voice turn stalled before audio gets the line.
+    run_id, _ = await engine.submit(Turn(text="hello", trigger="web", via="web"))
     await settle(engine)
 
     clock.advance(119.0)
@@ -926,7 +931,8 @@ async def test_a_run_that_stops_thinking_still_trips_the_watchdog(store, clock):
             await asyncio.Event().wait()
 
     engine, sink = make_engine(store, StopsThinking(), clock)
-    run_id, _ = await engine.submit(Turn(text="hello"))
+    # BRIEF 534: a WEB turn; his voice turn stalled before audio gets the line.
+    run_id, _ = await engine.submit(Turn(text="hello", trigger="web", via="web"))
     await settle(engine)
 
     clock.advance(119.0)

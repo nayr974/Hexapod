@@ -414,7 +414,11 @@ async def test_head_hold_flushed_on_error(store, clock):
     engine = RunEngine(
         store=store, gateway=gateway, broadcast=sink, clock=clock, silence=SilenceHold
     )
-    run_id, _ = await engine.submit(Turn(text="say something heartfelt", trigger="voice"))
+    # BRIEF 534: a WEB turn. His VOICE turn that errors with nothing released
+    # (a held head is not released) is retried and then answered with
+    # `LOST_LINE`, which replaces the unheard head; M1 holds for every other run.
+    run_id, _ = await engine.submit(
+        Turn(text="say something heartfelt", trigger="web", via="web"))
     await settle(engine)
 
     assert sink.frames[-1]["state"] == "error"
@@ -582,7 +586,9 @@ async def test_drive_crash_finalizes_error_and_frees_slot(store, clock):
     gateway = Boom([[]])
     sink = Sink()
     engine = RunEngine(store=store, gateway=gateway, broadcast=sink, clock=clock)
-    run_id, _ = await engine.submit(Turn(text="hello", trigger="voice"))
+    # BRIEF 534: a WEB turn. His VOICE turn whose stream crashes before any
+    # audio is retried and then answered with `LOST_LINE` (FINAL, slot freed).
+    run_id, _ = await engine.submit(Turn(text="hello", trigger="web", via="web"))
     await settle(engine)
 
     assert sink.frames[-1]["state"] == "error"
