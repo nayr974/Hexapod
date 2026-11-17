@@ -12,6 +12,7 @@ landing fills is absent until then, never invented.
 from __future__ import annotations
 
 import logging
+import time
 from collections.abc import Mapping
 from typing import Any
 
@@ -57,7 +58,12 @@ def _summary(page: Mapping[str, Any]) -> dict[str, Any]:
         #: Landing 3: the card's version and when it was last rewritten.
         "rev": page.get("rev"),
         "card_at": page.get("card_at"),
-        "due": mind_cards.wants_card(page),
+        "due": mind_cards.wants_card(page, time.time()),
+        #: Landing 6: the want to be revised against the bar it must clear,
+        #: now, and the events that raised it.
+        "want": mind_cards.want(page, time.time()),
+        "bar": mind_cards.bar(page, time.time()),
+        "jumps": list(page.get("jumps") or ()),
     }
 
 

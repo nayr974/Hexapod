@@ -258,3 +258,23 @@ def test_one_page_shows_the_question_each_gap_armed(client, seeded) -> None:
     assert ask["key"] in {m["ref"] for m in body["members"]}
     assert 'table(["line", "route", "n", "answered", "key", "at"], L.asks' in \
         SPA.read_text(encoding="utf-8")
+
+
+# ------------------------------------ landing 6: want against bar, earlier
+
+
+def test_the_list_shows_each_pages_want_against_its_bar(client, seeded) -> None:
+    from mind import page_cards
+
+    _carded(seeded)
+    key = next(m["ref"] for m in pages.members(pages.load_page(seeded, "allison"))
+               if m["ref"].endswith("allison-is-his-partner"))
+    assert H.call(seeded, "forget_fact", {"key": key})["ok"]
+
+    listed = client.get(PAGES_PREFIX, headers=auth()).json()
+
+    (row,) = [p for p in listed["pages"] if p["id"] == "allison"]
+    assert row["bar"] > page_cards.BAR_BASE and row["want"] >= page_cards.JUMP
+    assert [j["why"] for j in row["jumps"]] == ["a cited row left the page"]
+    body = client.get(f"{PAGES_PREFIX}/allison", headers=auth()).json()
+    assert body["levels"]["earlier"] == [] and body["levels"]["unsure"] == []
