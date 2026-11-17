@@ -271,7 +271,10 @@ finishing a sentence it started; open, it stays open through pauses and
 glances away, and closes only when the person has been out of view for a full
 30 seconds, when their attention has dropped after that window, on the mute,
 or on a confirmed dismissal, which also wins over the name said in the same
-breath. Closed, the robot overhears and answers nothing without its name. A
+breath. Closed, the robot overhears and answers nothing without its name, with one
+exception: a question the robot has itself put to him leaves the floor open to his
+answer until he answers, changes the subject or the conversation ends, never over a
+mute or "be quiet" of his and never to another speaker's voice (520, decision 194). A
 lost camera track is "cannot see", never "left" (228, 259, 260; Ryan's rulings
 94, 103). The eyes say which mode the robot is in: while the conversation is closed
 and it only overhears, they rest at a paler, very slightly dimmer shade, half-way from
@@ -286,7 +289,9 @@ body on its own frame whatever the gaze's age, a resting robot included, and mov
 no head (363). A wordless bid, a glance or a sound,
 opens no reply window: after it, speech is admitted by the name, an arrival or an
 already open conversation and by nothing else; only a spoken remark waits for a
-reply, and an opening with no one attached admits nobody (Ryan, 2026-11-01, decision
+reply (a remark the robot raised unprompted records whom it spoke to, so his reply has
+someone to be addressed to, and a spoken question keeps waiting until it is answered; 520),
+and an opening with no one attached admits nobody (Ryan, 2026-11-01, decision
 138, "if no new person is detected ... and speech doesn't include Reachy or Ryan, it
 shouldn't open the gate"; read: a glance's 30 s window admitted another person's words
 and, an hour later, his own; 359). An
@@ -463,6 +468,9 @@ self block, so "what do you want?" after a glance can be answered with the thing
 the robot meant to say; the line sits with the Self block after the history, in the
 uncached tail, so remembering a want costs the prefix cache nothing (Ryan, 2026-10-31:
 the robot had "no context as to why it made a bid or what it wants to talk about"; 355).
+The robot's own unprompted line also holds a protected slot there, with the finding
+behind it and its pages, until he changes the subject or the conversation ends, and a
+bare assent from him ("yeah", "go on", "why?") takes the subject up (506, 509; decision 191).
 
 **3.7 The decision engine: the snap judgement.** A second, small model on the
 speech box answers the closed questions with a calibrated probability per
@@ -696,7 +704,13 @@ refractory.
 **6.3 Intentions.** The "when X happens, do Y" ledger, because the model's own
 memory will not hold a plan across a gap. Triggers must be perceivable
 (an arrival, a departure, an object appearing, music starting); actions must be
-doable (look, say, play, search). A due intention is an agenda item with a
+doable (look, say, play, search). A clock is not a trigger and never makes the robot
+speak; a clock makes a TASK due (513, decision 192): an intention with a schedule, once
+or recurring, set, changed or cancelled by him or by the robot through the `task` tool.
+A due task's want grows steadily the longer it stays undone, with no cap (517); one owed
+to him is done at the first opening where he is present and attending, however late, one
+of the robot's own hand runs unattended at its time, and a missed recurring occurrence
+does not stack. A due intention is an agenda item with a
 must-by that clears any availability short of a hard door; one carrier per
 opening; the firing stamped before the act so nothing fires twice, the stamp a
 pressure on the next firing that halves over the intention's own interval, twelve
@@ -726,7 +740,9 @@ the present never disagree about what time it is (211, 2026-10-16: a recalled
 line rendered its stored UTC stamp beside a local Now line and the inner life
 spent a pass on the gap).
 The transcript reads as a conversation, not as a log: his lines carry his name once he
-is bound to a voice, the robot's own notes to itself say they are not speech, and the
+is bound to a voice, what the microphone only overheard is shown as heard in the room or
+as the music and never under his name (509), the robot's own notes to itself say they
+are not speech, and the
 binding of a voice to him stands while the room holds him present, ten minutes past
 the last sighting, so a closed conversation does not unname him (Ryan, 2026-11-07,
 decision 151: "it should be kept until 'Ryan' expires"; 383). The seal on the prefix
@@ -823,12 +839,16 @@ summarised once into about five stories chosen by what the robot knows of him,
 his people record, his recent threads and the newest digest of his days it has,
 whatever that digest's age, with its date beside it, served read-only to every
 turn; 223 live 2026-10-19 06:11Z and 238 live 2026-10-19 21:03Z; Ryan:
-"the last successful is fine, no matter how old"), **looking things up** (web search and fetch with citations, and a
+"the last successful is fine, no matter how old"; and his calendars, as iCal links he
+supplies, his own apart from a public listing, read from their own cache whatever the
+state of the news, 514, 517), **looking things up** (web search and fetch with citations, and a
 one-shot on the strongest model for a genuinely hard question), **the home**
 (lights, climate, media, done the way he likes), **music** (asked-for play
 through Roon, distinct from the hard-bounded solo player), and the
 **self-controls** (rest on request; mute, timed brain-side because a deaf
-robot cannot hear "unmute"). Utility is not a separate mode: a request rides
+robot cannot hear "unmute"; "mute yourself" by voice, held to his next words when he
+speaks over the acknowledgement, 501, 511), and **tasks** (reminders with a time, 6.3).
+Utility is not a separate mode: a request rides
 the same turn engine as a greeting, and the useful work becomes lived
 material (the track asked for becomes a taste receipt, the person introduced a
 relationship, the thing looked up a resolved curiosity). Serving and becoming
