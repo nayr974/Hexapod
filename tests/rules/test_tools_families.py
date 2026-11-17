@@ -58,6 +58,8 @@ def test_all_five_families_register_and_the_names_come_back():
         #: 254: the memory family's fourth and its first READ.
         "recall_memory",
         "remember_fact",
+        #: 513: tasks with a time.
+        "task",
         "web_fetch",
         "web_search",
     )
@@ -67,7 +69,7 @@ def test_every_tool_renders_a_well_formed_function_definition():
     registry = ToolRegistry()
     register_core_families(registry, store=object(), gateway=object(), config=FakeAppConfig())
     specs = registry.specs()
-    assert len(specs) == 11, "254 added recall_memory, 445 intend, 447 forget_fact"
+    assert len(specs) == 12, "254 added recall_memory, 445 intend, 447 forget_fact, 513 task"
     for spec in specs:
         assert spec["type"] == "function"
         function = spec["function"]
@@ -137,7 +139,7 @@ def test_registering_twice_is_idempotent():
     registry = ToolRegistry()
     register_core_families(registry, store=object(), gateway=object(), config=FakeAppConfig())
     register_core_families(registry, store=object(), gateway=object(), config=FakeAppConfig())
-    assert len(registry) == 11, "254 added recall_memory, 445 intend, 447 forget_fact"
+    assert len(registry) == 12, "254 added recall_memory, 445 intend, 447 forget_fact, 513 task"
 
 
 def test_build_core_families_answers_without_a_registry():
@@ -153,8 +155,10 @@ def test_build_core_families_answers_without_a_registry():
         "forget_fact",
         "mark_moment",
         "note_curiosity",
-        #: 445: last, a write like the three before it.
+        #: 445: a write like the three before it.
         "intend",
+        #: 513: tasks with a time, last.
+        "task",
     ]
 
 

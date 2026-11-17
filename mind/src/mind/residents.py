@@ -1109,6 +1109,11 @@ def note_for_key(store: StoreLike, key: str, *, limit: int = NOTE_CHARS) -> str:
 
     if name.startswith(goals.FINDING_KEY_PREFIX):
         return truncate(goals.finding_note(store, name), int(limit))
+    #: BRIEF 513: A TASK'S ITEM -- due, or what it found -- is the third.
+    from . import intentions
+
+    if name.startswith((intentions.TASK_NOTE_PREFIX, intentions.FOUND_NOTE_PREFIX)):
+        return truncate(intentions.task_note(store, name), int(limit))
     if not name.startswith(CURIOSITY_PREFIX):
         return ""
     row = _raw(store, name)

@@ -600,6 +600,16 @@ PROMISES: dict[str, Promise] = {
         state=("mind.intentions",),
         own_ledger=True,
     ),
+    #: 513: one tool, four actions; the schema-built payload is `schedule`.
+    "task": Promise(
+        clause="'Schedule, change, remove or list a task with a time' -- one "
+               "row in `state.mind.intentions` with a `schedule`, written by "
+               "`intentions.add`, with its own `add` and `schedule` ledger rows.",
+        state=("mind.intentions",),
+        own_ledger=True,
+        extra={"do": "tell him the morning briefing", "repeat": "daily",
+               "time": "morning"},
+    ),
     "web_fetch": Promise(
         clause="One HTTP GET of the page, read-only. The schema says only "
                "`{'type': 'string'}` and the executor refuses anything that "

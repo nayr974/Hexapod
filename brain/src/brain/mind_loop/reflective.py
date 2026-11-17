@@ -981,6 +981,40 @@ class ReflectiveJobs:
             phase=GOAL_STEP_PHASE, enabled=self.config.relief,
             budget_s=float(goals_engine.PROPOSE_TIMEOUT_S))
 
+    async def run_task(self, ident: str, *,
+                       read: Callable[..., Any] | None = None) -> dict[str, Any]:
+        """BRIEF 513 (3): a due task of the robot's own hand (search, look),
+        carried out with nobody there: the inner life's reading pass on it
+        (`intentions.task_reading`), recorded by `intentions.record_task_finding`
+        (done, and what it found told as a finding is). Relief's knob, and it
+        yields to his voice; nothing read leaves it due."""
+        from mind import intentions as intentions_engine
+
+        if not self.config.relief:
+            return {"outcome": KNOB_OFF, "id": ident}
+        now = self.now()
+        reading = await asyncio.to_thread(intentions_engine.task_reading, self.store,
+                                          ident, now=now)
+        if reading is None:
+            return {"outcome": NOTHING_TO_DO, "id": ident}
+        if self.held():
+            self.note_held("mind.task")
+            return {"outcome": HELD, "id": ident, HELD_BY: self.holder()}
+        if read is None:
+            read = getattr(getattr(self.mind, "inner_life", None), "mull", None)
+        if read is None:
+            return {"outcome": UNREACHABLE, "id": ident, "refused": "no reading pass is wired"}
+        try:
+            got = await read(why=str(reading.get("why") or ""),
+                             topic=str(reading.get("topic") or ""), now=now)
+        except Exception as exc:  # noqa: BLE001 - a failed reading leaves it due
+            log.info("task %s: the reading pass failed (%s: %s)", ident,
+                     type(exc).__name__, exc)
+            got = {"skipped": f"{type(exc).__name__}: {exc}"}
+        out = await asyncio.to_thread(intentions_engine.record_task_finding, self.store,
+                                      ident, got, now=self.now(), by="own_hand")
+        return {"outcome": RAN if out.get("advanced") else UNREACHABLE, **out}
+
     async def _next_from_finding(self, goal_id: str, *, by: str) -> dict[str, Any]:
         """BRIEF 492: the next step written from the finding (or the goal
         closed), one Tier B pass in the step faculty's harness. Unreachable:

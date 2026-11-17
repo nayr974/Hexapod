@@ -274,7 +274,9 @@ def test_the_writers_found_are_the_ones_expected_and_the_walk_can_fail():
     #: thing this walk exists to see (CLAUDE.md: "naming a site asserts its
     #: count first").
     assert {o: len(ss) for o, ss in found.items()} == {
-        "becoming": 1, "intention": 1, "topic": 1,
+        #: BRIEF 513: the second and third `intention` sites are a task's
+        #: (`intentions.task_item`): a due one, and what an own-hand one found.
+        "becoming": 1, "intention": 3, "topic": 1,
         "loom|reverie": 1, "ritual": 1, "expectation": 2,
         #: BRIEF 370: the second `goal` site is the finished enrichment
         #: goal's one offer (`goals._offer_finished`), beside the focus offer.

@@ -759,6 +759,9 @@ class MindLoop:
         #: Built once, by `_verdict_classifier`, and only behind the knob.
         self._taste_classifier: Any = None
         self.clock = clock or time.time
+        #: BRIEF 513: the own-hand task runs in flight, by task id, so a spin
+        #: never starts a second reading of one task while the first runs.
+        self._task_runs: dict[str, asyncio.Task[Any]] = {}
         self.asleep = asleep
         self.arrival_wake = arrival_wake
         self.addressing_arrival = addressing_arrival
@@ -1121,6 +1124,14 @@ class MindLoop:
             opened = await asyncio.to_thread(
                 _match_openings, self.store, now, bool(self.config.social_speech),
                 self.config.tz)
+        #: BRIEF 513: a task whose time has come is DUE (never spoken by the
+        #: clock); a due task's item is re-offered at its growing want; a due
+        #: task of its own hand goes to the reading pass, in the background.
+        async with self._lock:
+            tasks = await asyncio.to_thread(
+                _refresh_tasks, self.store, now, bool(self.config.social_speech),
+                self.config.tz)
+        self._run_own_hand(tasks.get("own_hand") or ())
         #: BRIEF 449 (1): a question the robot holds is pursued -- its trigger
         #: classes matched on this poll's edges and the scene, its route run.
         #: BRIEF 449 x 459: held while quiet (this loop's door, `rest.quiet`).
@@ -1143,9 +1154,33 @@ class MindLoop:
             "lane": lane.get("lane"),
             "intents": intents,
             "intentions": opened,
+            "tasks": tasks,
             "pursuit": pursued,
             "push": why,
         }
+
+    def _run_own_hand(self, idents: Any) -> None:
+        """BRIEF 513 (3): each due own-hand task to the reflective jobs'
+        `run_task` (the inner life's reading pass), one run per task at a time,
+        not awaited by the spin (a reading outlasts its wall cap)."""
+        jobs = getattr(self, "reflective", None)
+        run = getattr(jobs, "run_task", None)
+        if run is None:
+            return
+        for raw in idents:
+            ident = str(raw)
+            live = self._task_runs.get(ident)
+            if live is not None and not live.done():
+                continue
+
+            async def one(name: str = ident) -> Any:
+                try:
+                    return await run(name)
+                except Exception:  # noqa: BLE001 - one task never stops the spin
+                    log.warning("mind: the task %s could not be run", name, exc_info=True)
+                    return None
+
+            self._task_runs[ident] = asyncio.ensure_future(one())
 
     # ----------------------------------------------------------- appraise
 
@@ -2780,6 +2815,17 @@ def _match_openings(store: Any, now: float, offer: bool, tz: str) -> dict[str, A
     except Exception:  # noqa: BLE001 - one faculty never stops the residents' spin
         log.warning("mind: the intentions matcher failed", exc_info=True)
         return {"armed": 0, "offered": 0, "error": True}
+
+
+def _refresh_tasks(store: Any, now: float, offer: bool, tz: str) -> dict[str, Any]:
+    """BRIEF 513: `intentions.refresh_tasks`, never raising into the spin."""
+    try:
+        from mind import intentions
+
+        return intentions.refresh_tasks(store, now=now, offer=offer, tz=tz)
+    except Exception:  # noqa: BLE001 - one faculty never stops the residents' spin
+        log.warning("mind: the tasks could not be refreshed", exc_info=True)
+        return {"due": [], "own_hand": [], "error": True}
 
 
 def _pursue(store: Any, now: float, offer: bool, tz: str,

@@ -1236,6 +1236,56 @@ INTEND_PARAMETERS: Mapping[str, Any] = {
     "additionalProperties": False,
 }
 
+#: BRIEF 513 (decision 192): tasks with a time, in the same ledger. A clock
+#: makes a task DUE and never makes the robot speak; a due task waits for him
+#: and nags (`mind.intentions.task_want`). One tool, four actions, so the
+#: model's tool list grows by one.
+TASK_DESCRIPTION = (
+    "Schedule, change, remove or list a task with a time: a reminder or a "
+    "recurring thing to do, at his request ('give me the briefing every "
+    "morning', 'remind me Thursday at three to call the vet', 'make it eight', "
+    "'stop the morning briefing') or for yourself. At its time it becomes "
+    "due -- you do NOT speak then: a task owed to him (say, tell, ask, play) "
+    "waits until he is here and attending; one of your own hand (search, look) "
+    "is done when due. Pass his words for times and days ('morning', 'eight', "
+    "'thursday'); a part of the day takes a default hour. Say back the `said` "
+    "line in your own words. 'Not now' or 'later' about a due task is "
+    "`change` with `later`."
+)
+
+TASK_PARAMETERS: Mapping[str, Any] = {
+    "type": "object",
+    "properties": {
+        "action": {"type": "string", "enum": ["schedule", "change", "remove", "list"]},
+        "do": {"type": "string",
+               "description": "The act, starting with look, say, tell, ask, play or search."},
+        "repeat": {"type": "string", "enum": list(mind_intentions.REPEATS),
+                   "description": "once, daily, weekdays, days (named weekdays), weekly, "
+                                  "every_n_days."},
+        "time": {"type": "string",
+                 "description": "Local time: '07:00', '8am', 'three', or 'morning'."},
+        "date": {"type": "string",
+                 "description": "For once: YYYY-MM-DD, today, tomorrow or a weekday."},
+        "days": {"type": "array", "items": {"type": "string"},
+                 "description": "For days or weekly: weekday names."},
+        "every": {"type": "integer", "description": "For every_n_days: days between."},
+        "when": {"type": "string", "enum": list(mind_intentions.WHENS),
+                 "description": "Optional: an opening it also waits for once due."},
+        "asked_by": {"type": "string", "enum": list(mind_intentions.ASKERS),
+                     "description": "ryan when he asked for it, self when it is yours."},
+        "id": {"type": "string", "description": "The task's id, for change or remove."},
+        "what": {"type": "string",
+                 "description": "Or his words for the task, for change or remove."},
+        "later": {"type": "boolean",
+                  "description": "For change: he said not now; it comes back."},
+    },
+    "required": ["action"],
+    "additionalProperties": False,
+}
+
+#: BRIEF 513: the tool's clock, a seam a test sets (`make test-clock` walks it).
+TASK_CLOCK: list[Any] = [time.time]
+
 #: TASK 254, THE FAMILY'S FIRST READ. Ryan's ask, verbatim: "Can we give the
 #: robot the ability to search it's own memories?"
 #:
@@ -1697,6 +1747,45 @@ def build(config: ToolsConfig) -> list[Tool]:
             return {"ok": False, "error": why or "not kept"}
         return {"ok": True, "id": row["id"], "when": when, "status": row["status"]}
 
+    async def task(arguments: Mapping[str, Any], ctx: Any) -> dict[str, Any]:
+        """BRIEF 513: validated here, written by `mind.intentions`' task calls."""
+        if ctx.store is None:
+            return {"ok": False, "error": "memory unavailable (no store)"}
+        if not _mine(ctx):
+            return {"ok": False, "status": "refused", "error": NOT_MY_SESSION}
+        action = arguments.get("action")
+        unknown = sorted(set(arguments) - set(TASK_PARAMETERS["properties"]))
+        if unknown:
+            return {"ok": False, "error": f"unknown argument(s): {', '.join(unknown)}"}
+        now = float(TASK_CLOCK[0]())
+        source = f"turn:{ctx.run_id}" if ctx.run_id else "turn"
+        store = ctx.store
+        if action == "list":
+            tasks = await asyncio.to_thread(mind_intentions.list_tasks, store, now=now)
+            return {"ok": True, "tasks": tasks, "count": len(tasks)}
+        if action == "schedule":
+            do = arguments.get("do")
+            if not isinstance(do, str):
+                return {"ok": False, "error": "`do` must be a string"}
+            asked_by = str(arguments.get("asked_by") or "ryan")
+            row, said, why = await asyncio.to_thread(
+                mind_intentions.schedule_task, store, do, arguments, now=now, source=source,
+                asked_by=asked_by, when=arguments.get("when"))
+        elif action == "change":
+            row, said, why = await asyncio.to_thread(
+                mind_intentions.change_task, store, arguments, now=now)
+        elif action == "remove":
+            row, said, why = await asyncio.to_thread(
+                mind_intentions.remove_task, store, arguments, now=now)
+        else:
+            return {"ok": False, "error": "`action` is schedule, change, remove or list"}
+        if row is None:
+            return {"ok": False, "error": why or "not kept"}
+        out = {"ok": True, "id": row["id"], "status": row["status"], "said": said}
+        if "is the default.)" in said:
+            out["default"] = said.rsplit("(", 1)[-1].rstrip(".)")
+        return out
+
     async def note_curiosity(arguments: Mapping[str, Any], ctx: Any) -> dict[str, Any]:
         if ctx.store is None:
             return {"ok": False, "error": "memory unavailable (no store)"}
@@ -2062,6 +2151,16 @@ def build(config: ToolsConfig) -> list[Tool]:
             description=INTEND_DESCRIPTION,
             parameters=INTEND_PARAMETERS,
             executor=intend,
+            timeout_s=5.0,
+            family=FAMILY,
+            read_only=False,
+        ),
+        #: BRIEF 513. A write (`state.mind.intentions`), quiet like `intend`.
+        Tool(
+            name="task",
+            description=TASK_DESCRIPTION,
+            parameters=TASK_PARAMETERS,
+            executor=task,
             timeout_s=5.0,
             family=FAMILY,
             read_only=False,

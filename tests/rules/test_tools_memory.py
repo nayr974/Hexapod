@@ -57,12 +57,13 @@ async def test_the_family_is_three_writes_and_ONE_read():
     built = tools()
     assert sorted(built) == [
         "forget_fact", "intend", "mark_moment", "note_curiosity", "recall_memory",
-        "remember_fact"]
+        "remember_fact", "task"]
     for tool in built.values():
         assert tool.family == "memory"
         assert tool.parameters["additionalProperties"] is False
     assert built["recall_memory"].read_only is True
-    for name in ("forget_fact", "intend", "mark_moment", "note_curiosity", "remember_fact"):
+    for name in ("forget_fact", "intend", "mark_moment", "note_curiosity", "remember_fact",
+                 "task"):
         assert built[name].read_only is False, name
 
 

@@ -51,6 +51,7 @@ from mind.reach_out import STATE as REACH_OUT_STATE_KEY
 from mind.seen_activity import is_null_mint as _is_refused_mint
 
 from mind import goals as _goals
+from mind import intentions as _intentions
 from mind import residents as _residents
 from mind import subject as _subject
 
@@ -2099,6 +2100,12 @@ def on_my_mind_intentions(row: Any, now: float) -> list[str]:
     out: list[str] = []
     for item in rows:
         if not isinstance(item, Mapping) or item.get("status") != "open":
+            continue
+        #: BRIEF 513: a task is carried here while it is due, and only then.
+        if _intentions.is_task(item):
+            line = _intentions.task_line(item, now=now)
+            if line:
+                out.append(line)
             continue
         trigger = item.get("trigger") if isinstance(item.get("trigger"), Mapping) else {}
         expires = as_epoch(trigger.get("expires_ts"))

@@ -51,6 +51,8 @@ from mind.goals import ITEMS_MEMBER as GOALS_ITEMS
 from mind.goals import SENTENCE_FIELD as GOAL_SENTENCE_FIELD
 from mind.goals import STATE as GOALS_STATE
 from mind.intentions import SENTENCE_FIELD as INTENTION_SENTENCE_FIELD
+from mind.intentions import is_task as _intentions_is_task
+from mind.intentions import task_view as _intentions_task_view
 from mind.preoccupation import SENTENCE_FIELD as PREOCCUPATION_SENTENCE_FIELD
 from mind.residents import KIND_FROM_FIELD as CURIOSITY_KIND_FROM_FIELD
 from mind.residents import KIND_QUESTION as CURIOSITY_KIND_QUESTION
@@ -128,6 +130,13 @@ MIND_DOMAINS: dict[str, dict[str, Any]] = {
     "intentions": {"key": "mind.intentions", "items": "intentions",
                    "says": (INTENTION_SENTENCE_FIELD,),
                    "what": "what it means to do"},
+    #: BRIEF 513 (6): the tasks with a time, from the same row: each item
+    #: carries what, schedule, next due, due since and origin beside its text
+    #: (`mind.intentions.task_view`, the one shape the tool's list uses too).
+    "tasks": {"key": "mind.intentions", "items": "intentions",
+              "says": (INTENTION_SENTENCE_FIELD,),
+              "only": _intentions_is_task, "view": _intentions_task_view,
+              "what": "tasks with a time: what, schedule, next due, due since, origin"},
     #: `mind.reverie` HAS A WRITER, and the comment that stood here saying it
     #: had no state row was the no-writer claim made from a census (TASK 112
     #: C.6, corrected): `mind/reverie.py` indeed declares a `WRITER` and no
@@ -473,6 +482,10 @@ def mind_domain(store: Any, name: str, *, now: float | None = None,
             pairs = [(str(k), v) for k, v in raw.items()]
         elif isinstance(raw, list):
             pairs = [(None, v) for v in raw]
+        #: BRIEF 513 (6): a domain served from part of a container.
+        only = spec.get("only")
+        if only:
+            pairs = [(k, v) for k, v in pairs if only(v)]
         #: **TASK 324: A SECOND CONTAINER ON THE SAME ROW, declared by the spec
         #: and not by this function.** `goals` is the only domain with one:
         #: `state.mind.goals` carries `goals` (active and paused) and
@@ -505,12 +518,16 @@ def mind_domain(store: Any, name: str, *, now: float | None = None,
         population = len(pairs) if present else None
         if pairs:
             said = spec.get("sentence")
+            view = spec.get("view")
             for item_key, item in pairs[:want]:
-                items.append(_text_shape(
+                shaped = _text_shape(
                     item, now, body, says=says, item_key=item_key,
                     sentence=(said(item, item_key)
                               if said and isinstance(item, Mapping)
-                              and item_key is not None else None)))
+                              and item_key is not None else None))
+                if view and isinstance(item, Mapping):
+                    shaped.update(view(item, now=now))
+                items.append(shaped)
             if len(pairs) > want:
                 truncated = "limit"
         elif body:

@@ -484,6 +484,9 @@ def arm(store: StoreLike, *, now: float) -> list[str]:
         for row in rows:
             if row.get("status") != "open" or row.get("armed"):
                 continue
+            #: BRIEF 513: a task's opening counts only while it is due.
+            if is_task(row) and not isinstance(row.get(DUE_FIELD), Mapping):
+                continue
             if (row.get("trigger") or {}).get("on") != opening or \
                     in_refractory(row, now=now, armed=True):
                 continue
@@ -565,8 +568,9 @@ def closed_with(store: StoreLike, ident: str, *, turn: int | None,
 
 def cap(rows: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
     """s8: every open row, plus the most recent non-open up to 48 in total."""
-    open_rows = [dict(r) for r in rows if r.get("status") == "open"]
-    other = [dict(r) for r in rows if r.get("status") != "open"]
+    #: BRIEF 513 (2): a task's row is never cut, removed or not.
+    open_rows = [dict(r) for r in rows if r.get("status") == "open" or is_task(r)]
+    other = [dict(r) for r in rows if r.get("status") != "open" and not is_task(r)]
     other.sort(key=lambda r: as_float(r.get("created_ts")))
     budget = max(0, KEEP_NON_OPEN - len(open_rows))
     return open_rows + other[-budget:] if budget else open_rows
@@ -652,6 +656,13 @@ def agenda_items(store: StoreLike, *, now: float,
     state = load(store)
     out: list[agenda.Item] = []
     for row in state.get("intentions") or ():
+        #: BRIEF 513: a task offers its one item by `task_item` (due, or found
+        #: and untold); its clock is never an opening of its own.
+        if is_task(row):
+            item = task_item(row, now=now)
+            if item is not None:
+                out.append(item)
+            continue
         if row.get("status") != "open":
             continue
         #: TASK 315: a row inside its refractory is open and NOT available, and
@@ -685,6 +696,10 @@ def fired(store: StoreLike, ident: str, *, now: float, note: str = "") -> dict[s
     for row in state.get("intentions") or ():
         if row.get("id") != ident:
             continue
+        #: BRIEF 513 (4): a task's raise is its DONE, stamped as a firing is;
+        #: a found thing's raise is its telling.
+        if is_task(row):
+            return _fired_task(store, state, row, now=now)
         row["last_fired_ts"] = now
         row["fired_count"] = as_int(row.get("fired_count")) + 1
         row["note"] = truncate(note, NOTE_CHARS)
@@ -700,6 +715,25 @@ def fired(store: StoreLike, ident: str, *, now: float, note: str = "") -> dict[s
     return None
 
 
+def _fired_task(store: StoreLike, state: dict[str, Any], row: dict[str, Any], *,
+                now: float) -> dict[str, Any]:
+    found = row.get("found")
+    if isinstance(found, dict) and not found.get("told"):
+        found["told"] = True
+        found["told_ts"] = float(now)
+        save(store, state)
+        append_ledger(store, LEDGER_SOURCE, {"event": "told", "id": row.get("id"),
+                                             "at": now}, writer=WRITER)
+        return row
+    row["last_fired_ts"] = now
+    row["fired_count"] = as_int(row.get("fired_count")) + 1
+    if isinstance(row.get(DUE_FIELD), Mapping):
+        _mark_done(row, now=now, by="raised")
+    save(store, state)
+    _task_row(store, "done", row, now=now, by=row.get("done_by"), late_s=row.get("late_s"))
+    return row
+
+
 def sweep(store: StoreLike, target_date: _date, *, tz: str = DEFAULT_TZ) -> list[str]:
     """s8: an open intention older than 14 days, or past `expires_ts`, expires.
 
@@ -711,7 +745,8 @@ def sweep(store: StoreLike, target_date: _date, *, tz: str = DEFAULT_TZ) -> list
     state = load(store)
     expired: list[str] = []
     for row in state.get("intentions") or ():
-        if row.get("status") != "open":
+        #: BRIEF 513 (4): a task is not aged out: a one-time one stays due.
+        if row.get("status") != "open" or is_task(row):
             continue
         age_days = _age_days(row.get("created_at"), day, row.get("created_ts"), horizon)
         expires = as_float((row.get("trigger") or {}).get("expires_ts"))
@@ -733,6 +768,765 @@ def _age_days(created_at: Any, day: str, created_ts: Any, horizon: float) -> flo
     except (TypeError, ValueError):
         stamp = as_float(created_ts)
         return (horizon - stamp) / 86400.0 if stamp else 0.0
+
+
+# ---------------------------------------------- BRIEF 513: tasks with a time
+
+#: **BRIEF 513 (decision 192): A CLOCK MAKES A TASK DUE AND NEVER MAKES THE
+#: ROBOT SPEAK.** Ryan: "the robot shouldn't give a briefing to an empty room at
+#: 7am - it should ready a task that is nagging the robot so that if I walk into
+#: the office at 9am it's on it's list to do". 445's rule stands (`refusal`
+#: still turns a clock `when` away); a task is an intention of this ledger that
+#: ALSO carries a `schedule`, and its time only makes it `due`:
+#:
+#: * the row: `task: True`, `schedule` (`once` on a robot-day at a local time,
+#:   or `daily`, `weekdays`, `days` (named weekdays), `weekly`, `every_n_days`
+#:   at a local time), `asked_by` (`ryan` or `self`), `due: {since, day}` while
+#:   undone, `missed` (the robot-days a newer occurrence replaced), `done_ts`,
+#:   `late_s`, `done_by`; `when` stays the opening it waits for, if any.
+#: * due: `refresh_tasks`, each residents spin -- one occurrence held at most;
+#:   a recurring one's next replaces it and the row says missed.
+#: * the want: `task_want`, `TASK_HIS_WANT` (an intention's 12) or
+#:   `TASK_OWN_WANT` at the due instant, DOUBLING every `TASK_GROW_S` the longer
+#:   it is undone (the nag: decay's sign reversed; no counter, no cap), less
+#:   what "not now" left (`EASE_HL_S`).
+#: * owed to him (say, tell, ask, play): one agenda item asking for an
+#:   attentive episode, done at the first one however late; of its own hand
+#:   (search, look): no item -- the reading pass does it when due with nobody
+#:   there (`task_reading`, `record_task_finding`) and what it found is ONE item
+#:   for him, kept until told (499's shape).
+TASK_FIELD = "task"
+SCHEDULE_FIELD = "schedule"
+ASKED_BY_FIELD = "asked_by"
+DUE_FIELD = "due"
+ASKERS = ("ryan", "self")
+REPEATS = ("once", "daily", "weekdays", "days", "weekly", "every_n_days")
+WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+#: "morning" and the like with no time: the stated default, said back.
+PART_OF_DAY: dict[str, str] = {
+    "morning": "07:00", "noon": "12:00", "midday": "12:00", "lunch": "12:00",
+    "afternoon": "15:00", "evening": "18:00", "tonight": "20:00", "night": "20:00",
+}
+NUMBER_WORDS = ("zero", "one", "two", "three", "four", "five", "six", "seven", "eight",
+                "nine", "ten", "eleven", "twelve")
+#: `daynotes.NOTE_DAY_START_HOUR`, spelled here (`daynotes` imports `becoming`,
+#: which imports this) and held equal by a test: days by the robot's day.
+ROBOT_DAY_START_HOUR = 4
+OWN_HAND_ACTS = ("search", "look")
+#: Working values. 12 is an intention he stated (`agenda.VALUE_BY_ORIGIN`);
+#: the robot's own is a goal's 6.
+TASK_HIS_WANT = 12.0
+TASK_OWN_WANT = 6.0
+TASK_GROW_S = 12 * 3600.0
+EASE_HL_S = 3600.0
+#: An own-hand task whose reading reached nothing tries again past this.
+TRY_W = 2.0
+TRY_HL_S = 1800.0
+TRY_WANT = 1.0
+#: A found thing: his want (`goals.FINDING_HIS_VALUE`) or a goal's.
+FOUND_HIS_WANT = 9.0
+FOUND_OWN_WANT = 6.0
+MISSED_KEEP = 7
+TASK_NOTE_PREFIX = "mind.intentions.task:"
+FOUND_NOTE_PREFIX = "mind.intentions.found:"
+#: The scan bound, in robot-days: a schedule never looks further than this.
+HORIZON_DAYS = 400
+#: The briefing's own tool call (`brain/tools/registry._record_tool_call`,
+#: `row_keys.TOOL_CALL_*`), spelled here because `mind` imports no `brain`.
+TOOL_CALL_SOURCE = "gateway"
+TOOL_CALL_EVENT = "tool_call"
+BRIEFING_TOOL = "briefing"
+BRIEFING_RE = _re.compile(r"\bbriefing\b|\bthe news\b", _re.IGNORECASE)
+BRIEFING_SCAN = 200
+FOUND_CHARS = 600
+_TIME_RE = _re.compile(r"^\s*(?P<h>\d{1,2})(?::(?P<m>\d{2}))?\s*(?P<ap>a\.?m\.?|p\.?m\.?)?\s*$",
+                       _re.IGNORECASE)
+
+
+def is_task(row: Mapping[str, Any] | None) -> bool:
+    return isinstance(row, Mapping) and bool(row.get(TASK_FIELD)) \
+        and isinstance(row.get(SCHEDULE_FIELD), Mapping)
+
+
+def _zone(tz: str) -> Any:
+    from zoneinfo import ZoneInfo
+
+    return ZoneInfo(tz or DEFAULT_TZ)
+
+
+def robot_day(now: float, tz: str = DEFAULT_TZ) -> _date:
+    """The robot's day of an instant: 04:00 to 04:00 local."""
+    local = _dt.datetime.fromtimestamp(float(now), _zone(tz))
+    return (local - _dt.timedelta(hours=ROBOT_DAY_START_HOUR)).date()
+
+
+def parse_time(text: Any) -> tuple[str, str]:
+    """`(HH:MM, default_note)` from his words or the model's, or ValueError.
+
+    "07:00", "7", "7am", "7:30 pm", "seven", "eight", or a part of the day
+    ("morning": its stated default). A bare hour 1-6 is afternoon ("at three"
+    is 15:00), 7-11 is morning, 12 noon; the reply says which it took."""
+    said = " ".join(str(text or "").lower().replace("o'clock", "").split())
+    if not said:
+        raise ValueError("a task needs a time: say one, or a part of the day like 'morning'")
+    if said in PART_OF_DAY:
+        value = PART_OF_DAY[said]
+        return value, f"no time was given for '{said}', so {clock_words(value)} is the default"
+    words = said.split(" ")
+    if words[0] in NUMBER_WORDS:
+        words[0] = str(NUMBER_WORDS.index(words[0]))
+        said = " ".join(words)
+    match = _TIME_RE.match(said)
+    if not match:
+        raise ValueError(f"{text!r} is not a time: say HH:MM, '8am', 'three', or 'morning'")
+    hour, minute = int(match.group("h")), int(match.group("m") or 0)
+    ampm = (match.group("ap") or "").replace(".", "").lower()
+    if hour > 23 or minute > 59 or (ampm and not 1 <= hour <= 12):
+        raise ValueError(f"{text!r} is not a time of day")
+    if ampm == "pm" and hour != 12:
+        hour += 12
+    elif ampm == "am" and hour == 12:
+        hour = 0
+    elif not ampm and match.group("m") is None and 1 <= hour <= 6:
+        hour += 12
+    return f"{hour:02d}:{minute:02d}", ""
+
+
+def clock_words(hhmm: str) -> str:
+    hour, minute = (int(p) for p in str(hhmm).split(":"))
+    if hour == 12 and minute == 0:
+        return "noon"
+    half = "am" if hour < 12 else "pm"
+    return f"{(hour % 12) or 12}:{minute:02d} {half}"
+
+
+def _weekday(text: Any) -> str | None:
+    word = slug(text)
+    return next((d for d in WEEKDAYS if word and (word == d or word == d[:3])), None)
+
+
+def occurrence_on(schedule: Mapping[str, Any], day: _date) -> float | None:
+    """The epoch this schedule names on robot-day `day`, or None. PURE."""
+    repeat = schedule.get("repeat")
+    if repeat == "once":
+        if str(schedule.get("date")) != day.isoformat():
+            return None
+    elif repeat == "weekdays":
+        if day.weekday() >= 5:
+            return None
+    elif repeat in ("days", "weekly"):
+        if WEEKDAYS[day.weekday()] not in (schedule.get("days") or ()):
+            return None
+    elif repeat == "every_n_days":
+        try:
+            anchor = _date.fromisoformat(str(schedule.get("anchor")))
+        except ValueError:
+            return None
+        every = max(1, as_int(schedule.get("every")) or 1)
+        if (day - anchor).days < 0 or (day - anchor).days % every:
+            return None
+    elif repeat != "daily":
+        return None
+    hour, minute = (int(p) for p in str(schedule.get("time") or "00:00").split(":"))
+    on = day + _dt.timedelta(days=1) if hour < ROBOT_DAY_START_HOUR else day
+    return _dt.datetime(on.year, on.month, on.day, hour, minute,
+                        tzinfo=_zone(str(schedule.get("tz") or DEFAULT_TZ))).timestamp()
+
+
+def occurrences(schedule: Mapping[str, Any], *, after: float, upto: float) -> list[float]:
+    """Every occurrence in `(after, upto]`, oldest first, at most a horizon. PURE."""
+    tz = str(schedule.get("tz") or DEFAULT_TZ)
+    last = robot_day(upto, tz)
+    day = max(robot_day(after, tz) - _dt.timedelta(days=1),
+              last - _dt.timedelta(days=HORIZON_DAYS))
+    out: list[float] = []
+    while day <= last:
+        at = occurrence_on(schedule, day)
+        if at is not None and after < at <= upto:
+            out.append(at)
+        day += _dt.timedelta(days=1)
+    return out
+
+
+def next_due(schedule: Mapping[str, Any], *, after: float) -> float | None:
+    """The first occurrence after `after`, or None (a `once` already passed). PURE."""
+    tz = str(schedule.get("tz") or DEFAULT_TZ)
+    day = robot_day(after, tz) - _dt.timedelta(days=1)
+    for _ in range(HORIZON_DAYS + 2):
+        at = occurrence_on(schedule, day)
+        if at is not None and at > after:
+            return at
+        day += _dt.timedelta(days=1)
+    return None
+
+
+def when_words(at: float | None, tz: str = DEFAULT_TZ) -> str:
+    if at is None:
+        return ""
+    local = _dt.datetime.fromtimestamp(float(at), _zone(tz))
+    return f"{local:%A} {local.day} {local:%B} at {clock_words(f'{local:%H:%M}')}"
+
+
+def schedule_words(schedule: Mapping[str, Any]) -> str:
+    """The schedule in plain words, as the reply says it back. PURE."""
+    repeat = schedule.get("repeat")
+    clock = clock_words(str(schedule.get("time") or "00:00"))
+    days = [d.capitalize() for d in (schedule.get("days") or ())]
+    if repeat == "once":
+        try:
+            day = _date.fromisoformat(str(schedule.get("date")))
+            return f"once, on {day:%A} {day.day} {day:%B} at {clock}"
+        except ValueError:
+            return f"once at {clock}"
+    if repeat == "weekdays":
+        return f"on weekdays at {clock}"
+    if repeat == "weekly":
+        return f"every {days[0] if days else 'week'} at {clock}"
+    if repeat == "days":
+        named = " and ".join(days) if len(days) < 3 else ", ".join(days[:-1]) + " and " + days[-1]
+        return f"on {named} at {clock}"
+    if repeat == "every_n_days":
+        return f"every {as_int(schedule.get('every')) or 1} days at {clock}"
+    return f"every day at {clock}"
+
+
+def late_words(seconds: float) -> str:
+    late = max(0.0, float(seconds))
+    if late < 120.0:
+        return "on time"
+    if late < 3600.0:
+        return f"{int(late // 60)} minutes late"
+    if late < 86400.0:
+        hours = int(late // 3600)
+        return "an hour late" if hours == 1 else f"{hours} hours late"
+    days = int(late // 86400)
+    return "a day late" if days == 1 else f"{days} days late"
+
+
+def build_schedule(args: Mapping[str, Any], *, now: float, tz: str = DEFAULT_TZ,
+                   base: Mapping[str, Any] | None = None) -> tuple[dict[str, Any], str]:
+    """`(schedule, default_note)` from the tool's arguments over `base`, or ValueError."""
+    old = dict(base or {})
+    repeat = str(args.get("repeat") or old.get("repeat") or "once").strip().lower()
+    if repeat not in REPEATS:
+        raise ValueError(f"`repeat` must be one of {', '.join(REPEATS)}; {repeat!r} is not")
+    note = ""
+    if args.get("time") not in (None, ""):
+        hhmm, note = parse_time(args.get("time"))
+    elif old.get("time"):
+        hhmm = str(old["time"])
+    else:
+        hhmm, note = parse_time("morning")
+    schedule: dict[str, Any] = {"repeat": repeat, "time": hhmm, "tz": tz}
+    today = robot_day(now, tz)
+    if repeat == "once":
+        said = str(args.get("date") or "").strip().lower()
+        if not said and old.get("repeat") == "once" and old.get("date"):
+            said = str(old["date"])
+        day = None
+        if said in ("", "today"):
+            day = today
+        elif said == "tomorrow":
+            day = today + _dt.timedelta(days=1)
+        elif _weekday(said):
+            ahead = (WEEKDAYS.index(_weekday(said) or "") - today.weekday()) % 7
+            day = today + _dt.timedelta(days=ahead)
+        else:
+            try:
+                day = _date.fromisoformat(said)
+            except ValueError as exc:
+                raise ValueError(f"{said!r} is not a day: say YYYY-MM-DD, today, "
+                                 "tomorrow or a weekday") from exc
+        schedule["date"] = day.isoformat()
+        at = occurrence_on(schedule, day)
+        if at is not None and at <= now:
+            if said in ("", "today") or _weekday(said):
+                day += _dt.timedelta(days=1 if said in ("", "today") else 7)
+                schedule["date"] = day.isoformat()
+            else:
+                raise ValueError(f"{when_words(at, tz)} has already passed")
+    elif repeat in ("days", "weekly"):
+        given = args.get("days")
+        names = [given] if isinstance(given, str) else list(given or old.get("days") or ())
+        days = []
+        for name in names:
+            day_name = _weekday(name)
+            if day_name is None:
+                raise ValueError(f"{name!r} is not a weekday")
+            if day_name not in days:
+                days.append(day_name)
+        if not days and repeat == "weekly":
+            days = [WEEKDAYS[today.weekday()]]
+        if not days:
+            raise ValueError("`days` names the weekdays, e.g. ['monday', 'thursday']")
+        schedule["days"] = days[:1] if repeat == "weekly" else \
+            sorted(days, key=WEEKDAYS.index)
+    elif repeat == "every_n_days":
+        every = as_int(args.get("every") or old.get("every"))
+        if every < 1:
+            raise ValueError("`every` is the number of days between, 1 or more")
+        schedule["every"] = every
+        schedule["anchor"] = str(old.get("anchor") or today.isoformat())
+    return schedule, note
+
+
+def _task_refusal(do: Any, when: Any) -> str | None:
+    """`refusal`'s act half, and a `when` that is an opening or nothing."""
+    key = str(when or "").strip()
+    if key and CLOCK_RE.search(key) and key not in WHENS:
+        return ("a clock time is refused as `when`: a task's time goes in `time`, and "
+                "`when` is an opening, one of " + ", ".join(WHENS))
+    text = " ".join(str(do or "").split())
+    #: "remind him to ..." is a task's own way of saying `tell`.
+    if slug(text).split(" ", 1)[0] == "remind":
+        text = "tell" + text[len("remind"):]
+    return refusal(text, key or WHEN_ARRIVES)
+
+
+def task_id(state: Mapping[str, Any], do: str) -> str:
+    """`task <slug of do>`, made unique; it survives the agenda's slug unchanged."""
+    taken = {str(r.get("id")) for r in (state.get("intentions") or ()) if isinstance(r, Mapping)}
+    for n in range(1, 100):
+        head = "task" if n == 1 else f"task {n}"
+        ident = slug(f"{head} {do}")[:ID_CHARS].strip()
+        if ident not in taken:
+            return ident
+    return slug(f"task {len(taken)} {do}")[:ID_CHARS].strip()
+
+
+def owed_to_him(row: Mapping[str, Any]) -> bool:
+    verb = slug(row.get("do")).split(" ", 1)[0]
+    return verb not in OWN_HAND_ACTS
+
+
+def schedule_task(store: StoreLike, do: Any, args: Mapping[str, Any], *, now: float,
+                  source: str, asked_by: str = "ryan", when: Any = None,
+                  tz: str = DEFAULT_TZ) -> tuple[dict[str, Any] | None, str, str | None]:
+    """BRIEF 513 (2): a task, validated and written by `add`. `(row, said, None)`
+    or `(None, "", why)`; `said` is what was set, in plain words."""
+    why = _task_refusal(do, when)
+    if why is not None:
+        return None, "", why
+    try:
+        schedule, note = build_schedule(args, now=now, tz=tz)
+    except ValueError as exc:
+        return None, "", str(exc)
+    text = " ".join(str(do).split())
+    key = str(when or "").strip()
+    trigger: dict[str, Any] = {"kind": "schedule", "classes": [], "verbs": [],
+                               "refractory_s": DEFAULT_REFRACTORY_S}
+    if key:
+        trigger.update({"on": key, "classes": [WHENS[key]]})
+        if key in (WHEN_ARRIVES, WHEN_LEAVES):
+            trigger["person"] = MINT_PERSON
+    row = new_intention(
+        text, date=_local_day(now, tz), now=now, trigger=trigger,
+        fire_mode="once" if schedule["repeat"] == "once" else "recurring", origin="self",
+        stakes="task" if not owed_to_him({"do": text}) else "relational",
+        created_by=source, intention_id_override=task_id(load(store), text))
+    row.update({TASK_FIELD: True, SCHEDULE_FIELD: schedule,
+                ASKED_BY_FIELD: asked_by if asked_by in ASKERS else "ryan",
+                "source": source, "last_occurrence_ts": float(now),
+                "next_due_ts": next_due(schedule, after=now)})
+    if key and load(store).get(CURSOR) is None:
+        _start_cursor(store)
+    row = add(store, row)
+    _task_row(store, "schedule", row, now=now, default=note)
+    return row, task_said(row, note=note), None
+
+
+def task_said(row: Mapping[str, Any], *, note: str = "") -> str:
+    tz = str((row.get(SCHEDULE_FIELD) or {}).get("tz") or DEFAULT_TZ)
+    said = f"{row.get('do')}: {schedule_words(row.get(SCHEDULE_FIELD) or {})}"
+    upcoming = as_float(row.get("next_due_ts"))
+    if row.get("status") != "open":
+        said += f" ({row.get('status')})"
+    elif upcoming:
+        said += f"; next on {when_words(upcoming, tz)}"
+    return f"{said}. ({note}.)" if note else said + "."
+
+
+def _task_row(store: StoreLike, event: str, row: Mapping[str, Any], *, now: float,
+              **extra: Any) -> None:
+    append_ledger(store, LEDGER_SOURCE,
+                  {"event": event, "id": row.get("id"), "do": row.get("do"),
+                   "schedule": dict(row.get(SCHEDULE_FIELD) or {}),
+                   ASKED_BY_FIELD: row.get(ASKED_BY_FIELD), "at": round(float(now), 3),
+                   **{k: v for k, v in extra.items() if v not in (None, "")}},
+                  writer=WRITER)
+
+
+def find_task(state: Mapping[str, Any], *, ident: Any = None, what: Any = None,
+              done_too: bool = False) -> tuple[dict[str, Any] | None, str | None]:
+    """One OPEN task by id, or by his words for it (`what`: the most content
+    words shared with its `do`). `(row, None)` or `(None, why)`. `done_too`:
+    a one-time task just done counts ("not now" puts it back)."""
+    tasks = [r for r in (state.get("intentions") or ())
+             if isinstance(r, dict) and is_task(r) and (
+                 r.get("status") == "open"
+                 or (done_too and r.get("status") == "fired" and r.get("undone_due")))]
+    if ident:
+        row = next((r for r in tasks if str(r.get("id")) == str(ident)), None)
+        return (row, None) if row else (None, f"no open task has the id {ident!r}")
+    words = {w for w in slug(what).split() if len(w) > 2} - {"the", "and", "task", "remind"}
+    if not words:
+        return None, "name the task by its `id`, or by `what` it does"
+    scored = sorted(((len(words & set(slug(r.get("do")).split())), r) for r in tasks),
+                    key=lambda pair: pair[0], reverse=True)
+    if not scored or scored[0][0] == 0:
+        return None, f"no open task matches {what!r}"
+    if len(scored) > 1 and scored[1][0] == scored[0][0]:
+        names = ", ".join(str(r.get("id")) for s, r in scored if s == scored[0][0])
+        return None, f"{what!r} matches more than one task ({names}); give the `id`"
+    return scored[0][1], None
+
+
+def change_task(store: StoreLike, args: Mapping[str, Any], *, now: float,
+                tz: str = DEFAULT_TZ) -> tuple[dict[str, Any] | None, str, str | None]:
+    """BRIEF 513 (2), (4): change a task's time, recurrence or act, or ease it
+    ("not now", `later`: the want eased, and it comes back)."""
+    state = load(store)
+    row, why = find_task(state, ident=args.get("id"), what=args.get("what"),
+                         done_too=bool(args.get("later")))
+    if row is None:
+        return None, "", why
+    note = ""
+    changed: list[str] = []
+    if args.get("do"):
+        why = _task_refusal(args.get("do"), (row.get("trigger") or {}).get("on"))
+        if why is not None:
+            return None, "", why
+        row["do"] = truncate(" ".join(str(args["do"]).split()), DO_CHARS)
+        changed.append("do")
+    if any(args.get(k) not in (None, "", []) for k in ("repeat", "time", "date", "days", "every")):
+        try:
+            schedule, note = build_schedule(args, now=now, tz=tz,
+                                            base=row.get(SCHEDULE_FIELD) or {})
+        except ValueError as exc:
+            return None, "", str(exc)
+        row[SCHEDULE_FIELD] = schedule
+        row["fire_mode"] = "once" if schedule["repeat"] == "once" else "recurring"
+        row["last_occurrence_ts"] = float(now)
+        row["next_due_ts"] = next_due(schedule, after=now)
+        changed.append("schedule")
+    if args.get("later"):
+        #: Undone after a raise he put off: due again from where it was.
+        if not row.get(DUE_FIELD) and row.get("undone_due"):
+            row[DUE_FIELD] = dict(row["undone_due"])
+            row["status"] = "open"
+        if row.get(DUE_FIELD):
+            row["eased"] = {"at": float(now), "by": round(task_want(row, now=now, eased=False), 4)}
+            changed.append("later")
+    if not changed:
+        return None, "", "nothing to change: give `do`, a new time or recurrence, or `later`"
+    save(store, state)
+    _task_row(store, "change", row, now=now, changed=changed, default=note)
+    said = task_said(row, note=note)
+    if "later" in changed:
+        said = f"later, then: {said}"
+    return row, said, None
+
+
+def remove_task(store: StoreLike, args: Mapping[str, Any], *,
+                now: float) -> tuple[dict[str, Any] | None, str, str | None]:
+    """BRIEF 513 (2): CANCELLED, never deleted; its agenda item leaves with it."""
+    state = load(store)
+    row, why = find_task(state, ident=args.get("id"), what=args.get("what"))
+    if row is None:
+        return None, "", why
+    row["status"] = "cancelled"
+    row["cancelled_ts"] = float(now)
+    row.pop(DUE_FIELD, None)
+    row.pop("armed", None)
+    save(store, state)
+    _drop_agenda(store, str(row.get("id")), now=now)
+    _task_row(store, "cancelled", row, now=now)
+    return row, f"removed: {row.get('do')} ({schedule_words(row.get(SCHEDULE_FIELD) or {})}).", None
+
+
+def _drop_agenda(store: StoreLike, ident: str, *, now: float) -> None:
+    try:
+        state = agenda.load(store, now=now)
+        gone = [str(r.get("id")) for r in (state.get("items") or ())
+                if str(r.get("origin")) == "intention" and str(r.get("subject")) == ident]
+        if any([agenda.drop(state, g) for g in gone]):
+            agenda.save(store, state)
+    except Exception:  # noqa: BLE001 - a stale item is dropped by its own refusal
+        log.warning("intentions: a removed task's agenda item could not be dropped",
+                    exc_info=True)
+
+
+def task_view(row: Mapping[str, Any], *, now: float) -> dict[str, Any]:
+    """What a task is, for the tool's list and the console: what, schedule,
+    next due, due since, origin. PURE."""
+    schedule = row.get(SCHEDULE_FIELD) or {}
+    tz = str(schedule.get("tz") or DEFAULT_TZ)
+    due = row.get(DUE_FIELD) if isinstance(row.get(DUE_FIELD), Mapping) else None
+    upcoming = as_float(row.get("next_due_ts")) or None
+    return {
+        "id": row.get("id"), "what": row.get("do"), "status": row.get("status"),
+        "schedule": schedule_words(schedule),
+        "next_due": when_words(upcoming, tz) if row.get("status") == "open" else "",
+        "due_since": when_words(as_float(due.get("since")), tz) if due else "",
+        "late": late_words(now - as_float(due.get("since"))) if due else "",
+        "origin": row.get(ASKED_BY_FIELD) or "self",
+        "missed": list(row.get("missed") or ()),
+        "done_at": when_words(as_float(row.get("done_ts")) or None, tz),
+        "want": round(task_want(row, now=now), 2) if due else None,
+    }
+
+
+def list_tasks(store: StoreLike, *, now: float, open_only: bool = True) -> list[dict[str, Any]]:
+    return [task_view(r, now=now) for r in (load(store).get("intentions") or ())
+            if is_task(r) and (r.get("status") == "open" or not open_only)]
+
+
+def task_want(row: Mapping[str, Any], *, now: float, eased: bool = True) -> float:
+    """BRIEF 513 (3): the nag. The want at the due instant, DOUBLING every
+    `TASK_GROW_S` it stays undone -- decay's shape with its sign reversed, no
+    counter and no cap -- less what "not now" left, halving every `EASE_HL_S`.
+    0.0 when not due. PURE."""
+    due = row.get(DUE_FIELD)
+    if not isinstance(due, Mapping):
+        return 0.0
+    base = TASK_HIS_WANT if row.get(ASKED_BY_FIELD, "ryan") == "ryan" else TASK_OWN_WANT
+    want = base * 2.0 ** (max(0.0, float(now) - as_float(due.get("since"))) / TASK_GROW_S)
+    ease = row.get("eased")
+    if eased and isinstance(ease, Mapping):
+        want -= pressure(as_float(ease.get("at")), now=now, weight=as_float(ease.get("by")),
+                         half_life=EASE_HL_S)
+    return max(0.0, want)
+
+
+def _briefing_given_since(store: StoreLike, since: float) -> bool:
+    """A successful `briefing` tool call after `since` (his asking for it)."""
+    try:
+        rows = store.query("ledger", where={"source": TOOL_CALL_SOURCE}, order="id desc",
+                           limit=BRIEFING_SCAN)
+    except Exception:  # noqa: BLE001 - unread is not given
+        return False
+    for entry in rows:
+        at = epoch(entry.get("ts"))
+        if at is None or at < since:
+            break
+        payload = entry.get("json")
+        if isinstance(payload, str):
+            try:
+                payload = _json.loads(payload)
+            except ValueError:
+                continue
+        if isinstance(payload, Mapping) and payload.get("event") == TOOL_CALL_EVENT \
+                and payload.get("tool") == BRIEFING_TOOL and payload.get("ok") is True:
+            return True
+    return False
+
+
+def _mark_done(row: dict[str, Any], *, now: float, by: str) -> None:
+    due = row.pop(DUE_FIELD, None) or {}
+    row["undone_due"] = dict(due)
+    row["done_ts"] = float(now)
+    row["late_s"] = round(max(0.0, float(now) - as_float(due.get("since"))), 1)
+    row["done_by"] = by
+    row["done_count"] = as_int(row.get("done_count")) + 1
+    row.pop("eased", None)
+    row.pop("armed", None)
+    if row.get("fire_mode") == "once":
+        row["status"] = "fired"
+
+
+def refresh_tasks(store: StoreLike, *, now: float, tz: str = DEFAULT_TZ,
+                  offer: bool = True) -> dict[str, Any]:
+    """BRIEF 513 (3), (4), (5): the residents spin's call. A task whose time has
+    come is DUE (one occurrence held; a newer one replaces it and the row says
+    missed), a due briefing he has already asked for is done by that ask, and
+    every due task's item is offered again at its want now (`agenda.offer`), so
+    the nag grows on the agenda too. Returns `{due, missed, done_by_ask,
+    offered, own_hand}`. Never speaks."""
+    state = load(store)
+    made: list[str] = []
+    missed: list[str] = []
+    asked: list[str] = []
+    since_of: dict[str, float] = {}
+    rows = [r for r in (state.get("intentions") or ()) if isinstance(r, dict)]
+    for row in rows:
+        if not is_task(row) or row.get("status") != "open":
+            continue
+        schedule = row[SCHEDULE_FIELD]
+        zone = str(schedule.get("tz") or tz)
+        hits = occurrences(schedule, after=as_float(row.get("last_occurrence_ts"),
+                                                    as_float(row.get("created_ts"))), upto=now)
+        if hits:
+            latest = hits[-1]
+            gone = [robot_day(h, zone).isoformat() for h in hits[:-1]]
+            if isinstance(row.get(DUE_FIELD), Mapping):
+                gone.insert(0, str(row[DUE_FIELD].get("day")))
+            if gone:
+                row["missed"] = [*(row.get("missed") or ()), *gone][-MISSED_KEEP:]
+                missed.append(str(row.get("id")))
+            row[DUE_FIELD] = {"since": latest, "day": robot_day(latest, zone).isoformat()}
+            row.pop("eased", None)
+            row.pop("undone_due", None)
+            row.pop("tried_ts", None)
+            row["last_occurrence_ts"] = latest
+            row["next_due_ts"] = next_due(schedule, after=latest) \
+                if schedule.get("repeat") != "once" else None
+            made.append(str(row.get("id")))
+            since_of[str(row.get("id"))] = latest
+        due = row.get(DUE_FIELD)
+        if isinstance(due, Mapping) and BRIEFING_RE.search(str(row.get("do") or "")) \
+                and _briefing_given_since(store, as_float(due.get("since"))):
+            _mark_done(row, now=now, by="his_ask")
+            asked.append(str(row.get("id")))
+    if made or asked:
+        save(store, state)
+    for ident in made:
+        row = next(r for r in rows if str(r.get("id")) == ident)
+        _task_row(store, "due", row, now=now, since=since_of[ident],
+                  missed=len(row.get("missed") or ()) if ident in missed else None)
+    for ident in asked:
+        row = next(r for r in rows if str(r.get("id")) == ident)
+        _drop_agenda(store, ident, now=now)
+        _task_row(store, "done", row, now=now, by="his_ask", late_s=row.get("late_s"))
+    offered = 0
+    if offer:
+        for item in agenda_items(store, now=now, tz=tz):
+            if item.store_key.startswith((TASK_NOTE_PREFIX, FOUND_NOTE_PREFIX)):
+                ref, _created = agenda.offer(store, item, now=now)
+                offered += 1 if ref else 0
+    return {"due": made, "missed": missed, "done_by_ask": asked, "offered": offered,
+            "own_hand": own_hand_due(store, now=now)}
+
+
+def own_hand_due(store: StoreLike, *, now: float) -> list[str]:
+    """The due tasks of the robot's own hand its reading pass may run now: a
+    try that reached nothing leaves `TRY_W` halving every `TRY_HL_S`."""
+    out = []
+    for row in load(store).get("intentions") or ():
+        if not is_task(row) or row.get("status") != "open" or owed_to_him(row) \
+                or not isinstance(row.get(DUE_FIELD), Mapping):
+            continue
+        tried = as_float(row.get("tried_ts")) or None
+        if tried and pressure(tried, now=now, weight=TRY_W, half_life=TRY_HL_S) > TRY_WANT:
+            continue
+        out.append(str(row.get("id")))
+    return out
+
+
+def task_reading(store: StoreLike, ident: str, *, now: float) -> dict[str, Any] | None:
+    """What the reading pass is handed for a due own-hand task (`goals.lookup_step`'s
+    `why`/`topic`), or None."""
+    if ident not in own_hand_due(store, now=now):
+        return None
+    row = next(r for r in load(store).get("intentions") or () if str(r.get("id")) == ident)
+    return {"id": ident, "topic": str(row.get("do") or ""),
+            "why": f"task {ident}: a task of yours, due now -- carry it out"}
+
+
+def record_task_finding(store: StoreLike, ident: str, got: Mapping[str, Any] | None, *,
+                        now: float, by: str = "") -> dict[str, Any]:
+    """BRIEF 513 (3): an own-hand task's reading. Something sourced: the task is
+    DONE and what it found is kept on the row (`found`), told as a finding is.
+    Nothing: it stays due, and the try's pressure spaces the next."""
+    from . import goals
+
+    found = goals.findings_of(got if isinstance(got, Mapping) else {})
+    state = load(store)
+    row = next((r for r in state.get("intentions") or ()
+                if isinstance(r, dict) and str(r.get("id")) == ident), None)
+    if row is None or not isinstance(row.get(DUE_FIELD), Mapping):
+        return {"advanced": False, "id": ident, "refused": "no due task answers"}
+    if not found:
+        row["tried_ts"] = float(now)
+        save(store, state)
+        _task_row(store, "tried", row, now=now, by=by)
+        return {"advanced": False, "id": ident, "refused": "the reading reached nothing"}
+    text = truncate("; ".join(f"{f.get('text')} (source: {f.get('source')})" for f in found),
+                    FOUND_CHARS)
+    row["found"] = {"at": float(now), "text": text, "told": False}
+    _mark_done(row, now=now, by=by or "own_hand")
+    save(store, state)
+    _task_row(store, "done", row, now=now, by=row["done_by"], late_s=row.get("late_s"),
+              found=len(found))
+    for item in agenda_items(store, now=now):
+        if item.store_key == FOUND_NOTE_PREFIX + ident:
+            agenda.offer(store, item, now=now)
+    return {"advanced": True, "id": ident, "found": len(found)}
+
+
+def task_item(row: Mapping[str, Any], *, now: float) -> agenda.Item | None:
+    """The one agenda item a task offers now, or None. PURE.
+
+    Due and owed to him: an attentive episode, at its want now (`task_want`),
+    kept until done. Found and untold: any opening, 499's want. A due task of
+    its own hand has no item: the reading pass does it."""
+    ident = str(row.get("id") or "")
+    found = row.get("found")
+    if isinstance(found, Mapping) and not found.get("told"):
+        his = row.get(ASKED_BY_FIELD, "ryan") == "ryan"
+        return agenda.Item(subject=ident, origin="intention",
+                           best_moment=agenda.MOMENT_ANY,
+                           value_asked=FOUND_HIS_WANT if his else FOUND_OWN_WANT,
+                           why=truncate(f"you carried out a task ({row.get('do')}) and want "
+                                        "to tell him what you found", NOTE_CHARS),
+                           store_key=FOUND_NOTE_PREFIX + ident,
+                           until_told=FOUND_NOTE_PREFIX + ident)
+    if row.get("status") != "open" or not isinstance(row.get(DUE_FIELD), Mapping) \
+            or not owed_to_him(row):
+        return None
+    if (row.get("trigger") or {}).get("on") and not armed_live(row, now=now):
+        return None
+    return agenda.Item(subject=ident, origin="intention",
+                       best_moment=agenda.MOMENT_ATTENTIVE,
+                       value_asked=max(0.01, round(task_want(row, now=now), 4)),
+                       why=truncate(f"a task of yours is due: {row.get('do')}", NOTE_CHARS),
+                       store_key=TASK_NOTE_PREFIX + ident,
+                       until_told=TASK_NOTE_PREFIX + ident)
+
+
+def task_note(store: StoreLike, key: str, *, now: float | None = None) -> str:
+    """The words a task's item is raised with (`residents.note_for_key`): what
+    to do, when it was due and how late it is; or what was found."""
+    name = str(key or "")
+    ident = name.split(":", 1)[1] if ":" in name else ""
+    row = next((r for r in load(store).get("intentions") or ()
+                if isinstance(r, Mapping) and str(r.get("id")) == ident), None)
+    if row is None:
+        return ""
+    tz = str((row.get(SCHEDULE_FIELD) or {}).get("tz") or DEFAULT_TZ)
+    if name.startswith(FOUND_NOTE_PREFIX):
+        found = row.get("found") or {}
+        return truncate(f"a task you carried out at {when_words(as_float(found.get('at')), tz)}"
+                        f" ({row.get('do')}); what you found: {found.get('text')}", NOTE_CHARS)
+    due = row.get(DUE_FIELD)
+    if not isinstance(due, Mapping):
+        return ""
+    since = as_float(due.get("since"))
+    at = float(now) if now is not None else _dt.datetime.now(_dt.UTC).timestamp()
+    asker = "he asked you to" if row.get(ASKED_BY_FIELD, "ryan") == "ryan" else "you meant to"
+    return truncate(f"{asker}: {row.get('do')} -- it was due {when_words(since, tz)}, "
+                    f"{late_words(at - since)} now; say so if it is late", NOTE_CHARS)
+
+
+def task_line(row: Mapping[str, Any], *, now: float) -> str:
+    """The robot's own mind block, while a task is due. PURE."""
+    due = row.get(DUE_FIELD)
+    if not is_task(row) or row.get("status") != "open" or not isinstance(due, Mapping):
+        return ""
+    since = as_float(due.get("since"))
+    tz = str((row.get(SCHEDULE_FIELD) or {}).get("tz") or DEFAULT_TZ)
+    local = _dt.datetime.fromtimestamp(since, _zone(tz))
+    return (f"a task due since {clock_words(f'{local:%H:%M}')} ({late_words(now - since)}), "
+            f"still to do: {row.get('do')}")
+
+
+def spent_by_firing(row: Mapping[str, Any] | None) -> bool:
+    """Does the raise that fired this row take its agenda item with it? A
+    closed row, and a task done or told (a recurring one stays open)."""
+    if not isinstance(row, Mapping):
+        return False
+    if row.get("status") != "open":
+        return True
+    return is_task(row) and not isinstance(row.get(DUE_FIELD), Mapping)
 
 
 # ------------------------------------------------------------ speaker gate

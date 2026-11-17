@@ -3408,7 +3408,9 @@ const DOMAINS = [
           " serves counts and ages only."))), o => glRows([
         ovRow(o, "think", "preoccupation", "on its mind", v => v.present ? v.n + (v.n === 1 ? " concern" : " concerns") : "nothing"),
         ovRow(o, "think", "preoccupation", "newest", v => v.present && v.age_s !== null ? agoS(v.age_s) : "\u2014")])))],
-      ["Intentions", mindSection("intentions", "think")]
+      ["Intentions", mindSection("intentions", "think")],
+      //: BRIEF 513 (6): the tasks with a time, from the same row.
+      ["Tasks", mindSection("tasks", "think")]
     ] },
   { id: "act", label: "Act",
     what: "what it did: the conversation, the runs, how fast they were, and what the robot is allowed to do",
@@ -4003,6 +4005,18 @@ function mindDomainPage(name, root, back) {
         return el("td", { class: "mono" },
           it.chars === undefined ? "—" : String(it.chars));
       }));
+    //: BRIEF 513 (6): a task carries what, schedule, next due, due since and
+    //: origin (`mind.intentions.task_view`); its own table, when there are any.
+    const tasks = (d.items || []).filter(it => it.schedule !== undefined);
+    if (tasks.length) {
+      slot.appendChild(table(["what", "schedule", "next due", "due since", "origin", "status"], tasks,
+        (it, c) => {
+          const v = { "what": it.what, "schedule": it.schedule, "next due": it.next_due,
+                      "due since": it.due_since ? it.due_since + " (" + it.late + ")" : "",
+                      "origin": it.origin, "status": it.status }[c];
+          return el("td", { class: c === "what" ? "wrap" : "" }, v ? String(v) : "\u2014");
+        }));
+    }
     const notes = Object.keys(d.absent || {});
     if (notes.length) {
       slot.appendChild(el("ul", { class: "note absent" },

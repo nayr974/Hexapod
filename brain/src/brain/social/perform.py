@@ -746,7 +746,8 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
         #: The cost is one extra agenda load and save on the raise that closes an
         #: intention, which is rare by construction (`once`, and then the row is
         #: gone).
-        if intention is not None and intention.get("status") != "open":
+        #: BRIEF 513: and a task done or told, whose recurring row stays open.
+        if _spent_intention(intention):
             _drop_item(store, decision)
         #: BRIEF 445: the fired intention closes with the turn that carried it
         #: (None when the run said nothing), on every exit after the words.
@@ -1115,6 +1116,19 @@ def _fire_intention(store: Any, decision: Mapping[str, Any], *,
     if row is None:
         log.warning("perform: no intention row answered to the raised subject")
     return row
+
+
+def _spent_intention(row: Mapping[str, Any] | None) -> bool:
+    """BRIEF 513: does the firing take the raised item with it
+    (`intentions.spent_by_firing`)? Never raises."""
+    if row is None:
+        return False
+    try:
+        from mind import intentions
+
+        return intentions.spent_by_firing(row)
+    except Exception:  # noqa: BLE001 - the old test, if the faculty cannot answer
+        return row.get("status") != "open"
 
 
 def _close_intention(store: Any, decision: Mapping[str, Any], *,
