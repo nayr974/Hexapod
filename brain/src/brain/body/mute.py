@@ -358,6 +358,26 @@ class MuteSwitch:
                           ledger=ledger).set(True, source=SOURCE_VOICE,
                                              session=session, cause=dict(cause))
 
+    def mute_taken_back(self, cause: Mapping[str, Any]) -> dict[str, Any]:
+        """**BRIEF 511: HIS BARGING WORDS TOOK THE "MUTE YOURSELF" BACK.**
+
+        Nothing is set and nothing is broadcast: the mute stays as it was.
+        One ledger row, `body.mute_taken_back`, carries the request's cause
+        (the turn that asked, `ack` -- `cut` or `owed` -- `ack_end`,
+        `barged_by`) and `taken_back_by` (the turn whose words took it back,
+        its `phrase_index` into `addressing.MUTE_TAKE_BACK_PHRASES`)."""
+        from ..row_keys import BODY_MUTE_TAKEN_BACK_EVENT, EVENT
+        from .telemetry import LEDGER_SOURCE
+
+        line = {"action": "taken_back", "muted": self.read(),
+                "source": SOURCE_VOICE, "cause": dict(cause)}
+        self.store.append(
+            "ledger",
+            {"source": LEDGER_SOURCE, "json": {EVENT: BODY_MUTE_TAKEN_BACK_EVENT, **line}},
+            writer=self.writer,
+        )
+        return line
+
     def toggle(self, *, source: str, session: str | None = None) -> dict[str, Any]:
         """Read, invert, write. What the double tap does.
 

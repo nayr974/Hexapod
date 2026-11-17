@@ -180,6 +180,7 @@ __all__ = [
     "BODY_GESTURE_EVENT",
     "BODY_MUTE_RELEASED_EVENT",
     "BODY_MUTE_BY_VOICE_EVENT",
+    "BODY_MUTE_TAKEN_BACK_EVENT",
     "BODY_EMOTION_EVENT",
     "BODY_REST_EVENT",
     "CAMERA_HEAL_DECIDED_EVENT",
@@ -3352,6 +3353,17 @@ BODY_MUTE_RELEASED_EVENT = "body.mute_released"
 #: `clients`, `source` (`voice`) and `cause` (`event` `turn`, `run_id`,
 #: `who`, `phrase_index`, `chars`, `at`) naming the turn that asked.
 BODY_MUTE_BY_VOICE_EVENT = "body.mute_by_voice"
+#: BRIEF 511: and its `cause` says how the acknowledgement ended -- `ack`
+#: (`heard`, `cut`, `failed`, `unspoken`) and `ack_end` (the word that ended
+#: it: `drained`, `cancelled`, `barge_in`, `barge-drop-queued`,
+#: `tts_unavailable`, `refused`, `queue-age-cap`, ...), plus `barged_by` (the
+#: run of his words over it) on a cut. One row per "mute yourself" his
+#: BARGING WORDS TOOK BACK ("no, don't"): written by
+#: `body/mute.py:MuteSwitch.mute_taken_back`, nothing set, nothing broadcast.
+#: Keys: `action` (`taken_back`), `muted` (the state, unchanged), `source`
+#: (`voice`), `cause` (the request's, with `ack` `cut` or `owed`,
+#: `barged_by`, and `taken_back_by`: `run_id`, `phrase_index`, `chars`, `at`).
+BODY_MUTE_TAKEN_BACK_EVENT = "body.mute_taken_back"
 #: TASK 40 PART F. One row per RUN that carried an `[EMOTION:x]` tag: how many
 #: frames went out, which tags, how many the prompt's near-miss table had to
 #: map, and how many were dropped for being outside the eleven. It carries
@@ -3672,7 +3684,7 @@ GAZE_HOLD_WRITES: frozenset[str] = frozenset({
 
 BODY_EVENTS: frozenset[str] = frozenset({
     BODY_POSE_EVENT, BODY_TOUCH_EVENT, BODY_IMU_EVENT, BODY_GESTURE_EVENT,
-    BODY_MUTE_RELEASED_EVENT, BODY_MUTE_BY_VOICE_EVENT,
+    BODY_MUTE_RELEASED_EVENT, BODY_MUTE_BY_VOICE_EVENT, BODY_MUTE_TAKEN_BACK_EVENT,
     BODY_EMOTION_EVENT, BODY_REST_EVENT, BODY_SFX_EVENT,
     BODY_SPEAKER_EVENT,
     BODY_SFX_SUPPRESSED_EVENT, BODY_DOA_EVENT,

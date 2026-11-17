@@ -2488,6 +2488,14 @@ class VoiceSession:
                 spoke=False,
                 tts_failures=self._tts_failures,
             )
+            # BRIEF 511: and the reply that will not be spoken is told to the
+            # gate (`SpeakingWriter.note_unspoken` -> `Brain._bind_speech_edges`),
+            # so a "mute yourself" whose acknowledgement this was still mutes.
+            writer = getattr(self, "_speaking_state", None)
+            if writer is not None and hasattr(writer, "note_unspoken"):
+                writer.note_unspoken(why.DROP_TTS_UNAVAILABLE,
+                                     session_id=self.session_id,
+                                     run_id=self._speech_run_id())
             return False
         if self._tts_failures:
             log.info(

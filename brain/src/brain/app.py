@@ -2396,6 +2396,15 @@ class Brain:
             return None
         return mute.mute_by_voice(cause or {})
 
+    def _voice_mute_taken_back(self, cause: Any) -> dict[str, Any] | None:
+        """BRIEF 511: his barging words took a "mute yourself" back; one
+        `body.mute_taken_back` row (`MuteSwitch.mute_taken_back`), nothing set.
+        None before `start()` builds the switch."""
+        mute = self.mute
+        if mute is None:
+            return None
+        return mute.mute_taken_back(cause or {})
+
     def _gaze_room_hold(self, who: str, since: float, at: float) -> str | None:
         """BRIEF 386: does the room still hold `who` while his face is lost?
 
@@ -2672,7 +2681,9 @@ class Brain:
         self.gates.bind(withdraw=self._social_withdraw,
                         ask_dismissal=self._ask_dismissal,
                         ask_addressed=self._ask_addressed,
-                        mute_by_voice=self._voice_mute)
+                        mute_by_voice=self._voice_mute,
+                        #: BRIEF 511: and his barging words taking it back.
+                        mute_taken_back=self._voice_mute_taken_back)
         # TASK 70 PART A.3, why the gate stack and the `rest` family are built
         # ABOVE `_render_prelude`/`_align` and not below them: `rest` is a tool
         # like any other, so registering it after the alignment left the boot
@@ -3605,6 +3616,18 @@ class Brain:
             return
         writer.bind_speech_started(self._addressing_speech_started)
         writer.bind_speech_ended(self._addressing_speech_ended)
+        #: BRIEF 511: and a reply the gateway could not speak at all.
+        if hasattr(writer, "bind_reply_unspoken"):
+            writer.bind_reply_unspoken(self._addressing_reply_unspoken)
+
+    def _addressing_reply_unspoken(self, reason: str,
+                                   run_id: str | None = None) -> Any:
+        """BRIEF 511: the gateway could not speak this run's reply (TTS
+        unreachable); a "mute yourself" on it is set now
+        (`GateStack.note_reply_unspoken`)."""
+        if self.gates is None:
+            return None
+        return self.gates.note_reply_unspoken(run_id, reason)
 
     def _addressing_speech_started(self, reason: str,
                                    run_id: str | None = None) -> str | None:
@@ -3687,12 +3710,23 @@ class Brain:
         #: BRIEF 502 (4): and the refused report, which moves no window.
         if hasattr(telemetry, "set_never_spoken"):
             telemetry.set_never_spoken(self._addressing_never_spoken)
+        #: BRIEF 511: and the cancelled report -- the line cut mid-way, as a
+        #: barge cuts it -- so a mute asked on that run waits for his words.
+        if hasattr(telemetry, "set_speech_cut"):
+            telemetry.set_speech_cut(self._addressing_speech_cut)
 
     def _addressing_speaker_base(self, run_id: str | None) -> str | None:
         """The Pi's speaker report landed: which base this run is on."""
         if self.gates is None:
             return None
         return self.gates.note_speaker_drained(run_id)
+
+    def _addressing_speech_cut(self, run_id: str | None) -> Any:
+        """BRIEF 511: the Pi cut this run's audio mid-line; a mute asked on it
+        is held for his barging words (`GateStack.note_speaker_cut`)."""
+        if self.gates is None:
+            return None
+        return self.gates.note_speaker_cut(run_id)
 
     def _addressing_never_spoken(self, run_id: str | None) -> Any:
         """BRIEF 502 (4): the Pi refused this run's audio; a mute asked on it

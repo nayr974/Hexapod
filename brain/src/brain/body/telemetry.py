@@ -488,6 +488,12 @@ class BodyTelemetry:
         #: `app._bind_speaker_base` (`GateStack.note_speaker_refused`, so a
         #: "mute yourself" on that run still mutes); None calls nothing.
         self.never_spoken: Callable[..., Any] | None = None
+        #: BRIEF 511: asked `(run_id)` on a `speaker_report` whose
+        #: `end_reason` is `cancelled` -- the speaker cleared mid-line, which a
+        #: barge does -- BEFORE `window_base`. Set by `app._bind_speaker_base`
+        #: (`GateStack.note_speaker_cut`, so a "mute yourself" on that run is
+        #: held for his barging words); None calls nothing.
+        self.speech_cut: Callable[..., Any] | None = None
         self.source = source
         self.clock = clock
         #: None until the first pose of this process. The first pose is a
@@ -625,6 +631,26 @@ class BodyTelemetry:
                 f"{type(fn).__name__}. It is asked (run_id) on every refused "
                 "speaker_report.")
         self.never_spoken = fn
+
+    def set_speech_cut(self, fn: Callable[..., Any] | None) -> None:
+        """BRIEF 511: the cancelled report's hook. Checked as
+        `set_window_base` checks its own."""
+        if fn is not None and not callable(fn):
+            raise TypeError(
+                "speech_cut must be callable or None; got "
+                f"{type(fn).__name__}. It is asked (run_id) on every cancelled "
+                "speaker_report.")
+        self.speech_cut = fn
+
+    def _speech_cut(self, run_id: Any) -> None:
+        """BRIEF 511: tell the gate a run's speech was cut. NEVER RAISES."""
+        if self.speech_cut is None:
+            return
+        try:
+            self.speech_cut(run_id)
+        except Exception:  # noqa: BLE001 - a hook never costs a speaker row
+            log.warning("body telemetry: the speech-cut hook raised for run %s",
+                        run_id, exc_info=True)
 
     def _never_spoken(self, run_id: Any) -> None:
         """BRIEF 502 (4): tell the gate a run was never spoken. NEVER RAISES."""
@@ -851,6 +877,10 @@ class BodyTelemetry:
             # window: nothing was heard, so there is no window to measure.
             SPEECH_COUNTS.note_refused(data.get("run_id"), data.get("refused_why"))
             self._never_spoken(data.get("run_id"))
+        elif data.get("end_reason") == "cancelled":
+            # BRIEF 511: cut mid-line; told BEFORE the window base, so the
+            # gate holds a mute asked on this run instead of setting it.
+            self._speech_cut(data.get("run_id"))
         window_base = None if refused else self._window_base(data.get("run_id"))
         self._append({
             EVENT: BODY_SPEAKER_EVENT,

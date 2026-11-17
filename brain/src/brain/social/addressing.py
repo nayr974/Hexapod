@@ -67,6 +67,8 @@ __all__ = [
     "MUTE_REQUEST_PHRASES",
     "MUTE_REQUEST_ACK_LINE",
     "mute_request_in",
+    "MUTE_TAKE_BACK_PHRASES",
+    "mute_take_back_in",
     "name_token",
     "step_arrival",
     "step_robot_spoke",
@@ -660,6 +662,60 @@ def mute_request_in(text: str) -> int | None:
 
 
 _MUTE_NEGATIONS = frozenset({"don't", "dont", "don\u2019t", "not", "never", "no"})
+
+
+#: **BRIEF 511: HIS BARGING WORDS TAKE THE MUTE BACK.** A "mute yourself" whose
+#: acknowledgement he speaks over still mutes (`GateStack` holds the request
+#: apart from the spoken line), unless the words he spoke over it take it
+#: back. Two shapes, both read only on a turn of his that reached the gate
+#: while a request of his was still owed or cut:
+#:
+#: * an OPENING negation -- the words start, after any of `_TAKE_BACK_FILLERS`,
+#:   with one of `_MUTE_NEGATIONS` (501's own set) or "nope"/"nah": "no,
+#:   don't", "wait, never mind", "don't mute yourself", "not yet";
+#: * one of these phrases anywhere, word-bounded and case-insensitive.
+#:
+#: A sentence that is itself a mute request ("mute yourself" again) never
+#: takes it back. "Stop" does not either: it agrees with a mute. The INDEX
+#: rides on the `body.mute_taken_back` row; `len(MUTE_TAKE_BACK_PHRASES)` is
+#: the opening negation.
+MUTE_TAKE_BACK_PHRASES: tuple[str, ...] = (
+    "never ?mind",
+    "forget (?:it|that)",
+    "cancel (?:it|that)",
+    "(?:don'?t|don\u2019t|do not) mute",
+    "keep (?:listening|the mic(?:rophone)? on)",
+    "stay unmuted",
+    "not yet",
+)
+
+_TAKE_BACK_OPENERS = _MUTE_NEGATIONS | {"nope", "nah"}
+_TAKE_BACK_FILLERS = frozenset({
+    "wait", "oh", "um", "uh", "er", "actually", "hang", "hold", "on", "sorry",
+    "reachy", "hey",
+})
+
+
+def mute_take_back_in(text: str) -> int | None:
+    """Does this utterance take a "mute yourself" back? Its INDEX, or None.
+
+    BRIEF 511. Pure: the gate decides whose turn it was and that a request
+    was waiting. `len(MUTE_TAKE_BACK_PHRASES)` means the opening negation.
+    """
+    import re
+
+    body = text or ""
+    if not body.strip() or mute_request_in(body) is not None:
+        return None
+    for i, phrase in enumerate(MUTE_TAKE_BACK_PHRASES):
+        if re.search(r"\b(?:" + phrase + r")\b", body, re.IGNORECASE):
+            return i
+    words = [w.strip(".,!?;:\"()-") for w in body.lower().replace("\u2019", "'").split()]
+    for word in (w for w in words if w):
+        if word in _TAKE_BACK_FILLERS:
+            continue
+        return len(MUTE_TAKE_BACK_PHRASES) if word in _TAKE_BACK_OPENERS else None
+    return None
 
 
 def _phrase_matches(phrase: str, hit: str) -> bool:

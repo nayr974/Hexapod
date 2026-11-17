@@ -2178,6 +2178,15 @@ class GateStack:
         #: count (`MUTE_PENDING_MAX`), never by a clock: a run that never
         #: reports (coalesced away, refused) is simply evicted.
         self._mute_pending: dict[str, dict[str, Any]] = {}
+        #: BRIEF 511: run id -> a request whose acknowledgement HIS BARGE cut
+        #: (`{"cause": ..., "end": <what ended it>}`), held for his barging
+        #: words (`_note_mute_words`): they mute it, or take it back. Bounded
+        #: as `_mute_pending` is, never by a clock -- no timer is added.
+        self._mute_cut: dict[str, dict[str, Any]] = {}
+        #: BRIEF 511: set by `Brain` through `bind` -- write the row for a
+        #: request his barging words took back (`Brain._voice_mute_taken_back`,
+        #: over `MuteSwitch.mute_taken_back`). None: nothing is written.
+        self.mute_taken_back: Callable[[Mapping[str, Any]], Any] | None = None
         #: BRIEF 359's counters, process-local like every `/health` counter.
         self._addressing_counts: dict[str, int] = {
             "bid_no_window": 0, "reply_refused_no_who": 0}
@@ -2221,6 +2230,7 @@ class GateStack:
         ask_dismissal: Callable[[str], Any] | None = None,
         ask_addressed: Callable[[str], Any] | None = None,
         mute_by_voice: Callable[[Mapping[str, Any]], Any] | None = None,
+        mute_taken_back: Callable[[Mapping[str, Any]], Any] | None = None,
     ) -> None:
         """Wire the engine's and the brain's own state in.
 
@@ -2238,6 +2248,8 @@ class GateStack:
             self.ask_addressed = ask_addressed
         if mute_by_voice is not None:
             self.mute_by_voice = mute_by_voice
+        if mute_taken_back is not None:
+            self.mute_taken_back = mute_taken_back
 
     # -- the decision -----------------------------------------------------
 
@@ -2434,6 +2446,9 @@ class GateStack:
         #: A fail-open verdict judged nothing, so it cannot carry the request.
         if (self.config.addressing_mode != MODE_OFF and not ruling.drop
                 and ruling.verdict != "addressing:fail-open"):
+            #: BRIEF 511: his words over a request still owed or cut first --
+            #: they mute it or take it back -- then any request they carry.
+            self._note_mute_words(turn, wall)
             self._note_mute_request(turn, wall)
 
         return self._early_wake(turn, trace, frames_out, name=wake_on_name)
@@ -2888,6 +2903,14 @@ class GateStack:
         half-roused body instead, W untouched.
         """
         out: list[Frame] = []
+        try:
+            #: BRIEF 511: a "mute yourself" whose acknowledgement's run ended
+            #: unheard (its own guard: a failure here costs the rest nothing).
+            self._mute_on_terminal(run, state)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("mute: the run's end was not read for a request", exc_info=True)
+            if self._swallowed is not None:
+                self._swallowed(SWALLOWED_SITE_GATE_MUTE, exc)
         try:
             now = self.clock.now()
             if state is RunState.FINAL:
@@ -3521,21 +3544,176 @@ class GateStack:
             if self._swallowed is not None:
                 self._swallowed(SWALLOWED_SITE_GATE_MUTE, exc)
 
-    def _mute_after_speech(self, run_id: str | None) -> Any:
-        """BRIEF 501: the acknowledgement's audio ended; set the mute. Once."""
+    def _mute_after_speech(self, run_id: str | None, *, ack: str = "heard",
+                           ack_end: str = "drained") -> Any:
+        """BRIEF 501: the acknowledgement's audio ended; set the mute. Once.
+
+        BRIEF 511: `ack` and `ack_end` ride the row's cause -- `heard` and
+        `drained` on the ordinary path, `unspoken` on a refused or dropped
+        run -- so the row says how the acknowledgement ended."""
         if not run_id:
             return None
         cause = self._mute_pending.pop(str(run_id), None)
-        if cause is None or self.mute_by_voice is None:
+        if cause is None:
+            return None
+        return self._mute_set(cause, ack=ack, ack_end=ack_end)
+
+    def _mute_set(self, cause: Mapping[str, Any], *, ack: str, ack_end: str | None,
+                  **extra: Any) -> Any:
+        """Set the mute for one request, its cause carrying how the
+        acknowledgement ended. Never raises."""
+        if self.mute_by_voice is None:
             return None
         try:
-            return self.mute_by_voice(cause)
+            return self.mute_by_voice({**cause, "ack": ack, "ack_end": ack_end, **extra})
         except Exception as exc:  # noqa: BLE001 - a telemetry frame is never lost
-            log.warning("mute: the voice mute for run %s was not set", run_id,
-                        exc_info=True)
+            log.warning("mute: the voice mute for run %s was not set",
+                        cause.get("run_id"), exc_info=True)
             if self._swallowed is not None:
                 self._swallowed(SWALLOWED_SITE_GATE_MUTE, exc)
             return None
+
+    def _mute_hold_cut(self, run_id: str | None, end: str) -> bool:
+        """BRIEF 511: his barge cut this run's acknowledgement. The request is
+        held for his barging words (`_note_mute_words`) instead of being set
+        over them. A run already held keeps its first end. Never raises."""
+        try:
+            if not run_id:
+                return False
+            key = str(run_id)
+            cause = self._mute_pending.pop(key, None)
+            if cause is None:
+                return False
+            self._mute_cut.setdefault(key, {"cause": cause, "end": str(end)})
+            while len(self._mute_cut) > MUTE_PENDING_MAX:
+                self._mute_cut.pop(next(iter(self._mute_cut)))
+            log.info("mute: the acknowledgement on run %s was cut (%s); his "
+                     "barging words decide", run_id, end)
+            return True
+        except Exception as exc:  # noqa: BLE001 - a cut never costs a frame
+            log.warning("mute: the cut request was not held", exc_info=True)
+            if self._swallowed is not None:
+                self._swallowed(SWALLOWED_SITE_GATE_MUTE, exc)
+            return False
+
+    def _mute_now(self, run_id: str | None, *, ack: str, ack_end: str) -> Any:
+        """BRIEF 511: the acknowledgement ended unheard and no barge cut it --
+        set the mute now, whether the request was still owed or held."""
+        if not run_id:
+            return None
+        key = str(run_id)
+        cause = self._mute_pending.pop(key, None)
+        if cause is None:
+            held = self._mute_cut.pop(key, None)
+            cause = None if held is None else held["cause"]
+        if cause is None:
+            return None
+        return self._mute_set(cause, ack=ack, ack_end=ack_end)
+
+    def _note_mute_words(self, turn: Turn, wall: float) -> None:
+        """BRIEF 511: his admitted voice turn while a request of his is owed
+        (its acknowledgement not yet ended) or held (cut by his barge).
+
+        * words that are themselves a mute request: that turn's request
+          stands for the earlier one, which is dropped with no row;
+        * words that take it back (`addressing.mute_take_back_in`): nothing
+          mutes, and one `body.mute_taken_back` row names both turns;
+        * anything else: a held request mutes now (`ack: cut`, `barged_by`
+          this turn); an owed one keeps waiting for its acknowledgement.
+
+        Never raises."""
+        try:
+            if not self._mute_pending and not self._mute_cut:
+                return
+            mine = str(turn.run_id or "")
+            held = [k for k in self._mute_cut if k != mine]
+            owed = [k for k in self._mute_pending if k != mine]
+            if not held and not owed:
+                return
+            mod = _addressing_mod()
+            text = turn.text or ""
+            if mod.mute_request_in(text) is not None:
+                for k in held:
+                    self._mute_cut.pop(k, None)
+                for k in owed:
+                    self._mute_pending.pop(k, None)
+                return
+            index = mod.mute_take_back_in(text)
+            if index is None:
+                for k in held:
+                    entry = self._mute_cut.pop(k)
+                    self._mute_set(entry["cause"], ack="cut", ack_end=entry["end"],
+                                   barged_by=mine or None)
+                return
+            by = {"run_id": mine or None, "phrase_index": int(index),
+                  "chars": len(text), "at": _addressing_stamp(wall)}
+            taken: list[dict[str, Any]] = []
+            for k in held:
+                entry = self._mute_cut.pop(k)
+                taken.append({**entry["cause"], "ack": "cut", "ack_end": entry["end"],
+                              "barged_by": mine or None, "taken_back_by": by})
+            for k in owed:
+                taken.append({**self._mute_pending.pop(k), "ack": "owed",
+                              "ack_end": None, "barged_by": mine or None,
+                              "taken_back_by": by})
+            for cause in taken:
+                log.info("mute: %s took back the mute asked on run %s", turn.speaker,
+                         cause.get("run_id"))
+                if self.mute_taken_back is not None:
+                    self.mute_taken_back(cause)
+        except Exception as exc:  # noqa: BLE001 - his words never cost a turn
+            log.warning("mute: his words over the request were not read", exc_info=True)
+            if self._swallowed is not None:
+                self._swallowed(SWALLOWED_SITE_GATE_MUTE, exc)
+
+    def note_speaker_cut(self, run_id: str | None) -> bool:
+        """BRIEF 511: the Pi's speaker report for this run says `cancelled`:
+        the speaker was cleared mid-line, which a barge does
+        (`body/shell/audio.py:_on_barge_in` -> `_cancel_run` reports BEFORE it
+        sends `chat.abort barge_in`, and his words follow as `chat.send`). The
+        request is held for those words. Wired from
+        `BodyTelemetry.speaker_report` (`set_speech_cut`, bound in
+        `Brain._bind_speaker_base`) and called BEFORE the window-base hook, so
+        `note_speaker_drained` no longer sets the mute over him."""
+        return self._mute_hold_cut(run_id, "cancelled")
+
+    def note_reply_unspoken(self, run_id: str | None, why: str | None = None) -> Any:
+        """BRIEF 511: the gateway could not speak this run's reply at all (the
+        TTS engine unreachable, `VoiceSession._open_tts` -> the speaking
+        writer's `note_unspoken`, bound in `Brain._bind_speech_edges`). The
+        mute is set now, `ack: failed`. Never raises."""
+        try:
+            return self._mute_now(run_id, ack="failed", ack_end=str(why or "unspoken"))
+        except Exception as exc:  # noqa: BLE001
+            log.warning("mute: the unspoken reply was not noted", exc_info=True)
+            if self._swallowed is not None:
+                self._swallowed(SWALLOWED_SITE_GATE_MUTE, exc)
+            return None
+
+    def _mute_on_terminal(self, run: Run, state: RunState) -> None:
+        """BRIEF 511: the acknowledgement's RUN ended. FINAL leaves the request
+        for the speaker report (501). A barge abort (`why.is_body_barge`)
+        holds it for his words; any other end that will not be heard -- an
+        abort for another cause, an error, a silent run -- sets it now. A
+        merge abort has already moved it (`note_run_folded`)."""
+        if state is RunState.FINAL:
+            return
+        key = str(run.run_id or "")
+        if key not in self._mute_pending and key not in self._mute_cut:
+            return
+        reason = str(run.reason or state.wire)
+        if state is RunState.ABORTED:
+            from .why import is_body_barge
+
+            if is_body_barge(run.reason or None):
+                self._mute_hold_cut(key, reason)
+                return
+            if reason == "superseded-merge":
+                return
+            self._mute_now(key, ack="cut", ack_end=reason)
+            return
+        ack = "failed" if state is RunState.ERROR else "unspoken"
+        self._mute_now(key, ack=ack, ack_end=reason)
 
     def note_run_folded(self, from_run_id: str | None,
                         into_run_id: str | None) -> bool:
@@ -3575,15 +3753,20 @@ class GateStack:
         on this run is still set, with no acknowledgement, since none could be
         spoken. Wired from `BodyTelemetry.speaker_report` through
         `app._bind_speaker_base`. Never raises."""
-        return self._mute_after_speech(run_id)
+        return self._mute_after_speech(run_id, ack="unspoken", ack_end="refused")
 
-    def note_run_dropped(self, run_id: str | None) -> Any:
+    def note_run_dropped(self, run_id: str | None, *, barged: bool = False) -> Any:
         """BRIEF 503 (5): 502's gap. A turn that waited in the queue slot past
         the 30 s age cap is dropped (`RunEngine._drop_queued`, `queue-age-cap`)
         and never has a run, so no speaker report ever lands under its id and
         a "mute yourself" it carried was lost. The mute is set at the drop,
-        with no acknowledgement: none was spoken. Never raises."""
-        return self._mute_after_speech(run_id)
+        with no acknowledgement: none was spoken. Never raises.
+
+        BRIEF 511: `barged` is the barge's own drop (`barge-drop-queued`,
+        the case 503 left open): held for his barging words instead."""
+        if barged:
+            return self._mute_hold_cut(run_id, "barge-drop-queued")
+        return self._mute_after_speech(run_id, ack="unspoken", ack_end="queue-age-cap")
 
     def note_speaker_drained(self, run_id: str | None) -> str | None:
         """260 AMENDMENT: the Pi's speaker report landed. Re-stamp the base.

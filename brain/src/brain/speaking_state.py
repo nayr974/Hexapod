@@ -156,6 +156,10 @@ class SpeakingWriter:
         self._started: Any = None
         self.started_fired = 0
         self.started_errors = 0
+        #: BRIEF 511: a reply the gateway could not speak at all.
+        self._unspoken: Any = None
+        self.unspoken_fired = 0
+        self.unspoken_errors = 0
 
     def bind(self, store: Any) -> None:
         """`brain.app` hands the store over at start-up, as it does `RECORDER`."""
@@ -215,6 +219,29 @@ class SpeakingWriter:
         """
         with self._lock:
             self._started = callback
+
+    def bind_reply_unspoken(self, callback: Any) -> None:
+        """BRIEF 511: who to tell when a reply will NOT be spoken at all --
+        the TTS engine unreachable at its start, so no edge rises or falls.
+        The callback takes `(reason, run_id)`, the edges' signature."""
+        with self._lock:
+            self._unspoken = callback
+
+    def note_unspoken(self, reason: str, *, session_id: str | None = None,
+                      run_id: str | None = None) -> None:
+        """BRIEF 511: the voice session could not speak this run's reply.
+        Writes nothing; calls the bound hook outside the lock. Never raises."""
+        with self._lock:
+            callback = self._unspoken
+        if callback is None:
+            return
+        try:
+            callback(reason, run_id)
+            self.unspoken_fired += 1
+        except Exception:  # noqa: BLE001 - the hook never breaks a reply
+            self.unspoken_errors += 1
+            log.warning("speaking state: the unspoken hook raised (session %s, run %s)",
+                        session_id, run_id, exc_info=True)
 
     def note(self, busy: bool, reason: str, *, session_id: str | None = None,
              run_id: str | None = None) -> None:

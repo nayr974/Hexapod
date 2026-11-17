@@ -1372,6 +1372,10 @@ class RunEngine:
             return None
         if reason == "queue-age-cap":
             self._gate_dropped(run_id)
+        elif reason == BARGE_DROP_REASON:
+            #: BRIEF 511: the case 503 left open -- the barge's own drop. The
+            #: gate holds a "mute yourself" it carried for his barging words.
+            self._gate_dropped(run_id, barged=True)
         for state in (RunState.PENDING, RunState.ABORTED):
             self.store.append(
                 "runs",
@@ -5443,15 +5447,21 @@ class RunEngine:
         except Exception:  # noqa: BLE001 - a fold never costs a turn
             log.exception("gate fold hook raised; the turn is unaffected")
 
-    def _gate_dropped(self, run_id: str) -> None:
+    def _gate_dropped(self, run_id: str, *, barged: bool = False) -> None:
         """BRIEF 503 (5): tell the gate a queued turn aged out unspoken
         (`GateStack.note_run_dropped`), so the "mute yourself" it held is
-        still set. The stub gates have no such method. Never raises."""
+        still set. The stub gates have no such method. Never raises.
+
+        BRIEF 511: `barged` for the barge's drop, passed only then, so a
+        one-argument hook still hears the age cap."""
         hook = getattr(self.gate, "note_run_dropped", None)
         if not callable(hook):
             return
         try:
-            hook(run_id)
+            if barged:
+                hook(run_id, barged=True)
+            else:
+                hook(run_id)
         except Exception:  # noqa: BLE001 - a drop never costs a turn
             log.exception("gate drop hook raised; the turn is unaffected")
 
