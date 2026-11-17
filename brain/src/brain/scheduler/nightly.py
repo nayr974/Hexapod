@@ -466,6 +466,8 @@ class NightlyWindow:
 
     async def _page_vectors(self) -> dict[str, Any]:
         """Never raises: the window is worth more than a link proposal."""
+        # DRAFT-UNVERIFIED: assumes `self.gateway` is the brain's gateway object with
+        # the async `embed(texts, tags=)` that `recall.embed_turn` calls.
         try:
             from ..context.page_vectors import embed_pages
 

@@ -1392,6 +1392,8 @@ def arm_missing(store: StoreLike, page: dict[str, Any], *, now: float) -> dict[s
             tried = row is None or not curiosity.is_open(row) or bool(row.get("log"))
             if tried or before.get("route") == ROUTE_ASK_HIM:
                 route = ROUTE_ASK_HIM
+        # DRAFT-UNVERIFIED: a re-arm of an open row is `curiosity.add`'s own spike;
+        # `spike` has a refractory branch this draft did not read to the end.
         made = curiosity.add(store, question_for(page, line), now=now,
                              about=name if person else "", resolve_via=route,
                              origin=ASK_ORIGIN)
