@@ -105,6 +105,9 @@ CONTRACT_ROUTES: tuple[tuple[str, str], ...] = (
     ("GET", "/api/mind/route"),
     ("GET", "/api/mind/night"),
     ("GET", "/api/mind/speech"),
+    # Topic pages (topics-design-draft 3.8): the read-only review page.
+    ("GET", "/api/mind/pages"),
+    ("GET", "/api/mind/pages/{page_id}"),
     # Task 191: the inner life's passes, collapsed, for the chat.
     ("GET", "/api/mind/inner_life"),
     # Write paths

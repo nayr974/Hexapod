@@ -88,6 +88,7 @@ NOT_REACHED = {
     "/api/prompt/{prompt_id}": "503: no prompt build on the console fixture's store",
     "/api/perception/faces.json": "503: the face index is perception's, not here",
     "/api/state/{table}/{key}": "404: one row, and the fixture seeds no `state.mute`",
+    "/api/mind/pages/{page_id}": "400: one topic page, and the unfilled parameter is no page id",
 }
 
 
