@@ -2146,7 +2146,10 @@ vowel-less token of >= 3 letters matches a run of 3-8 consecutive words, every w
 read-only 04:46Z: 3 pairs none -> initials (interest "Magic: The Gathering" ~ interest "... Star Trek MTG
 starter set", likely merged at the next save; goal "find out if ryan is currently playing mtg..." ~ Magic by
 title and by title+subject); 0 changes in the other pairs.
-Next: 520, 521; HIS CALENDAR LINKS; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+DECISION 195 (2026-11-17 06:26Z): secrets may pass in the sessions' chat ("they are ephemeral"); HIS TWO CALENDAR LINKS
+(public: sidney; personal) were sent to gx10-2 to write into gx10-1's `integrations.env` by a file edit, with
+520's restart; never committed, logged or on a command line. 520's DONE reports the fetches by count.
+Next: 520 (with the calendars), 521; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;

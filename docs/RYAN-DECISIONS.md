@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 195. Secrets may pass in the chat sessions; his calendar links go to gx10-2 by message (his own session, 2026-11-17 06:26Z)
+
+**What.** He gave the planning session two calendar links (a public Sidney events feed and his personal calendar's private link) and was told the secrets rule kept them out of a peer message. **His words:** "I don't mind secrets in the chat sessions, they are ephemeral" **Effect.** A secret he hands over may be relayed between the sessions' chat messages. Read narrowly (the planning session's reading): the chat only; a secret is still never committed, logged, echoed, repeated in a DONE or put on a command line, and the links are not in this file. The two links were sent to gx10-2 to be written into gx10-1's `integrations.env` by a file edit, with 520's restart. CLAUDE.md is unchanged; whether its SECRETS rule is reworded is his to say.
+
 ### 194. His answer to the robot's own question was taken as overheard (his own session, 2026-11-17 05:28Z)
 
 **What.** A fault he reports. **His words:** "the robot asked a question, but when I answered the answer "She's my partner" was overheard and not responded to" **Effect.** Brief 520, next after 519: a question the robot puts to him leaves the floor open to his answer until he answers, changes the subject or the conversation ends; a mute or "be quiet" of his still holds.
