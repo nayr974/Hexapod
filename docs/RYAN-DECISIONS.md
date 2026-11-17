@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 200. A task that comes due while he is in the room is acted on then (his own session, 2026-11-17 21:04Z)
+
+**What.** A change to decision 192's tasks. **His words:** "I know I said a reminder shouldn't cause the robot to act in the moment, such as a "morning reminder" being acted on when I first walk in in the morning, but when a scheduled task passes AND I am already in the room I do think the robot should act on it as there's no trigger. I might say "remind me at 2:00" but then if I don't say anyting to the robot hours may go by without it reminding me" **Effect.** Brief 538: his presence is the opening; due while he is in the room, the task is raised then (at the first pause if someone is speaking); with the room empty 513 stands. Choices made for him and told to him: a task he asked for is raised under "be quiet" too; a lost camera track counts as present.
+
 ### 199. The console sets the beeps' level against other sound (his own session, 2026-11-17 19:14Z)
 
 **What.** He asked how to set the volume of the robot's beeps and was told there is only the overall `robot.volume` and the on/off `robot.beeps`, with a per-family balance (beeps, chirps, the thinking sound) in the body that the console cannot reach. **His words:** "please add those to the console, I'd like to lower the beeps relative to the volume of other sound" **Effect.** Brief 536: three console knobs, 0 to 4, default 1.0, pushed to the body and kept across restarts.

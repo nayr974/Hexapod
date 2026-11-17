@@ -2257,7 +2257,9 @@ overheard 19 under speaker_N; memory notes 68. Built: one function, `history.row
 `SessionHistory._entry` and `recall._hydrate_turns`; recall adds said_aloud from speech_outcome; ledger memory
 rows are labelled the robot's own note. Gap: a history line cannot say "cut off" (the outcome lands after the
 row is cached); recall does. `tests/test_wait_on.py` fails when any other pytest runs on the box (brief 537).
-Next: 535, 536, 534, 537; HIS WORD on the call; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+DECISION 200 (2026-11-17 21:04Z): a task that comes due WHILE HE IS IN THE ROOM is raised then, his presence being the
+opening (brief 538, after 535); with the room empty 513 stands.
+Next: 535, 538, 536, 534, 537; HIS WORD on the call; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2675,7 +2677,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 535 (timers) -> 536 (the console sets the beeps' level) -> 534 (an error on his turn does not end in silence) -> 537 (test_wait_on passes whatever else runs) -> then briefs from it and his reports. THE PLANNING
+party once 347 is done. Order: 535 (timers) -> 538 (a task due while he is in the room is done then) -> 536 (the console sets the beeps' level) -> 534 (an error on his turn does not end in silence) -> 537 (test_wait_on passes whatever else runs) -> then briefs from it and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2698,7 +2700,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 535 (`docs/tasks/535-timers.md`): NOW; then 536 (`docs/tasks/536-the-console-sets-the-level-of-the-beeps.md`), 534 (`docs/tasks/534-an-error-on-his-turn-does-not-end-in-silence.md`), 537 (`docs/tasks/537-test-wait-on-passes-whatever-else-runs.md`). 476-533 LANDED (533: ead276bd); 518, 523, 524, 529 reads, no commit.
+2a. 535 (`docs/tasks/535-timers.md`): NOW; then 538 (`docs/tasks/538-a-task-due-while-he-is-in-the-room-is-done-then.md`), 536 (`docs/tasks/536-the-console-sets-the-level-of-the-beeps.md`), 534 (`docs/tasks/534-an-error-on-his-turn-does-not-end-in-silence.md`), 537 (`docs/tasks/537-test-wait-on-passes-whatever-else-runs.md`). 476-533 LANDED (533: ead276bd); 518, 523, 524, 529 reads, no commit.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
