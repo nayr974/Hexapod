@@ -476,6 +476,7 @@ def test_health_carries_the_five_fields(store):
     fake._decision_health = dict
     fake._addressed_shadow_health = dict
     fake._last_bid_health = lambda: Brain._last_bid_health(fake)
+    fake.read_social_store_health = lambda: Brain.read_social_store_health(fake)
     got = Brain.social_health(fake)["last_bid"]
     assert tuple(got) == last_bid.HEALTH_FIELDS == (
         "at", "rung", "who", "want_chars", "taken_up")

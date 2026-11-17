@@ -561,6 +561,7 @@ def test_the_knobs_are_env_readable_and_on_health_social(store, monkeypatch):
     fake._decision_health = dict
     fake._addressed_shadow_health = dict
     fake._last_bid_health = lambda: Brain._last_bid_health(fake)
+    fake.read_social_store_health = lambda: Brain.read_social_store_health(fake)
     got = Brain.social_health(fake)
     assert got["bid_economy"] == {"curiosity_habituation": 0.25,
                                   "curiosity_recovery_s": 86400.0,

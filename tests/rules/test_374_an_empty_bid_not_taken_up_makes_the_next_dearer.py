@@ -263,6 +263,7 @@ def test_the_step_is_on_the_act_row_and_in_health(store, monkeypatch):
     fake._decision_health = dict
     fake._addressed_shadow_health = dict
     fake._last_bid_health = lambda: Brain._last_bid_health(fake)
+    fake.read_social_store_health = lambda: Brain.read_social_store_health(fake)
     got = Brain.social_health(fake)
     assert got["last_bid_cause"]["empty_bid_step"] == wantless[-1]["cause"]["empty_bid_step"]
     run = got["moment"]["empty_bid_run"]
