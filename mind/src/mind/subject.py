@@ -128,7 +128,116 @@ def words(text: object) -> frozenset[str]:
         w = found.removesuffix("'s").strip("'")
         if len(w) >= 4 and w not in _STOP:
             out.add(stem(w))
-    return frozenset(w for w in out if w not in _STOP and w not in _SHORT_STOP)
+    kept = frozenset(w for w in out if w not in _STOP and w not in _SHORT_STOP)
+    initials, phrases = _initials_of(raw, kept)
+    return Words(kept, initials, phrases)
+
+
+# ------------------------------------------ BRIEF 519: INITIALS ARE A NAME
+
+#: **BRIEF 519: A SUBJECT AND ITS INITIALS ARE ONE SUBJECT.** "MTG" and
+#: "Magic: The Gathering" are one subject by RULE, with no table of names. A
+#: text's word set (`Words`) carries two things beside its words:
+#:
+#:   - `initials`: each token it spells that MAY be initials -- letters only,
+#:     `INITIALS_MIN` letters or more (so two-letter chance matches are out),
+#:     not a stop or short word ("THE", "AND"), and spelled in capitals
+#:     ("MTG", a plural `s` dropped: "MTGs") or, in lowercase, with no vowel
+#:     ("mtg"; a lowercase "matte" is a word and never initials);
+#:   - `phrases`: for each run of CONSECUTIVE words in one sentence that
+#:     begins and ends on a content word (`words`) and is `INITIALS_MIN` to
+#:     `INITIALS_MAX` words long, its initials -- the first letter of EVERY
+#:     word in the run, small words inside it counted ("Magic: The
+#:     Gathering" is "mtg", since initialisms keep "the"; "Photos of Sunny
+#:     Afternoons" is "posa", never "psa") -- and the run's content words.
+#:
+#: A token of one text that is the initials of a run of the other (and is not
+#: itself a word of the other) joins them (`VIA_INITIALS`), on the token and
+#: the run's content words. It is the matcher's LAST rule, so a pair any
+#: earlier rule joined answers as before.
+INITIALS_MIN = 3
+INITIALS_MAX = 8
+_TOKEN_RE = re.compile(r"[A-Za-z][A-Za-z0-9']*")
+_SENTENCE_RE = re.compile(r"[.!?;\n]+")
+#: A token in lowercase with a vowel (a, e, i, o, u, y) is a word ("matte"),
+#: never initials.
+_VOWEL_RE = re.compile(r"[aeiouy]", re.I)
+
+
+class Words(frozenset):
+    """BRIEF 519: a text's content words (a frozenset, compared and hashed as
+    one) carrying the initials it spells and the initials of its runs
+    (`_initials_of`). `union` keeps both; a plain set operation drops them,
+    which costs only the initials rule."""
+
+    initials: frozenset[str]
+    phrases: Mapping[str, tuple[str, ...]]
+
+    def __new__(cls, items: Iterable[str] = (), initials: Iterable[str] = (),
+                phrases: Mapping[str, tuple[str, ...]] | None = None) -> Words:
+        self = super().__new__(cls, items)
+        self.initials = frozenset(initials)
+        self.phrases = dict(phrases or {})
+        return self
+
+    def __reduce__(self) -> Any:
+        return (Words, (frozenset(self), self.initials, self.phrases))
+
+
+def _initials_of(raw: str, kept: frozenset[str]) -> tuple[frozenset[str],
+                                                         dict[str, tuple[str, ...]]]:
+    """BRIEF 519: the tokens of `raw` that may be initials, and the initials
+    of its content-word runs (with each run's content words). Pure."""
+    initials: set[str] = set()
+    phrases: dict[str, tuple[str, ...]] = {}
+    for sentence in _SENTENCE_RE.split(raw):
+        tokens = [t.removesuffix("'s").strip("'") for t in _TOKEN_RE.findall(sentence)]
+        tokens = [t for t in tokens if t]
+        heads: list[str | None] = []
+        for token in tokens:
+            low = token.lower()
+            bare = token[:-1] if token.endswith("s") and token[:-1].isupper() else token
+            if (bare.isalpha() and len(bare) >= INITIALS_MIN
+                    and bare.lower() not in _STOP and bare.lower() not in _SHORT_STOP
+                    and (bare.isupper() or not _VOWEL_RE.search(bare))):
+                initials.add(bare.lower())
+            word = low if _ACRONYM_RE.fullmatch(token) else stem(low)
+            heads.append(word if word in kept else None)
+        for i, first in enumerate(heads):
+            if first is None:
+                continue
+            for j in range(i + INITIALS_MIN - 1, min(len(tokens), i + INITIALS_MAX)):
+                if heads[j] is None:
+                    continue
+                letters = "".join(t[0].lower() for t in tokens[i:j + 1])
+                found = sorted({h for h in heads[i:j + 1] if h})
+                phrases.setdefault(letters, tuple(found))
+    return frozenset(initials), phrases
+
+
+def union(*sets: Iterable[str]) -> Words:
+    """BRIEF 519: the union of word sets, keeping each one's initials and
+    runs (`Words`). Pure."""
+    items: set[str] = set()
+    initials: set[str] = set()
+    phrases: dict[str, tuple[str, ...]] = {}
+    for one in sets:
+        items |= set(one)
+        initials |= set(getattr(one, "initials", ()) or ())
+        for letters, found in (getattr(one, "phrases", None) or {}).items():
+            phrases.setdefault(letters, found)
+    return Words(items, initials, phrases)
+
+
+def _by_initials(x: Iterable[str], y: Iterable[str]) -> Match:
+    """BRIEF 519: a token of one set that is the initials of a run of the
+    other's, the token itself no word of the other. Pure."""
+    for one, other in ((x, y), (y, x)):
+        runs = getattr(other, "phrases", None) or {}
+        for token in sorted(getattr(one, "initials", ()) or ()):
+            if token in runs and token not in other:
+                return Match(tuple(sorted({token, *runs[token]})), VIA_INITIALS)
+    return Match()
 
 
 def shared(a: Iterable[str], b: Iterable[str]) -> frozenset[str]:
@@ -186,7 +295,10 @@ def same_question(a: object, b: object, lexicon: Lexicon | None = None) -> Match
 #:      "robot" no interest names; his name is never a content word;
 #:   4. an ALIAS the store holds (`VIA_ALIAS`): an interest's merged names
 #:      (an entry faded `merged_into` it), one text carrying one of its names
-#:      and the other another. Never guessed from initials.
+#:      and the other another;
+#:   5. INITIALS (`VIA_INITIALS`, BRIEF 519): a token of one text that is the
+#:      initials of a run of the other's consecutive words ("MTG" and "Magic:
+#:      The Gathering"), by rule (`Words`), never a table of names.
 #:
 #: Plural, possessive and case do not matter (`words`). It answers with the
 #: words it matched on (`Match.words`), which each caller writes on its row.
@@ -197,6 +309,8 @@ VIA_SAME = "same"
 VIA_SHARED = "shared"
 VIA_DISTINCT = "distinctive"
 VIA_ALIAS = "alias"
+#: BRIEF 519: rule 5, a token and the run of words it is the initials of.
+VIA_INITIALS = "initials"
 #: BRIEF 508: the turn mode's one extra rule -- every word of the shorter
 #: text is in the longer (`turn_on_words`).
 VIA_WITHIN = "within"
@@ -353,9 +467,15 @@ def match_words(a: Iterable[str], b: Iterable[str],
                 lexicon: Lexicon | None = None) -> Match:
     """BRIEF 504: are two word sets (`words`) on one subject? The rules
     above, in order; the words matched, or an empty `Match`. Pure."""
+    if not isinstance(a, frozenset):
+        a = frozenset(a)
+    if not isinstance(b, frozenset):
+        b = frozenset(b)
     x, y = frozenset(a), frozenset(b)
     if not x or not y:
-        return Match()
+        #: BRIEF 519: a text whose only word is a lowercase token ("mtg") is
+        #: still its initials.
+        return _by_initials(a, b) if (x or y) else Match()
     common = x & y
     if x == y:
         return Match(tuple(sorted(common)), VIA_SAME)
@@ -371,7 +491,7 @@ def match_words(a: Iterable[str], b: Iterable[str],
         if in_x and in_y and any(n != m for n in in_x for m in in_y):
             joined = frozenset().union(*in_x, *in_y)
             return Match(tuple(sorted(joined)), VIA_ALIAS, topic)
-    return Match()
+    return _by_initials(a, b)
 
 
 def match(a: object, b: object, lexicon: Lexicon | None = None) -> Match:
@@ -398,10 +518,14 @@ def turn_on_words(said: Iterable[str], about: Iterable[str],
                   lexicon: Lexicon | None = None) -> Match:
     """BRIEF 508: is a turn (its `words`) on a subject (its `words`)? The
     words matched, or an empty `Match`. Pure."""
+    if not isinstance(said, frozenset):
+        said = frozenset(said)
+    if not isinstance(about, frozenset):
+        about = frozenset(about)
     mine, subject = frozenset(said), frozenset(about)
     if not mine or not subject:
-        return Match()
-    found = match_words(mine, subject, lexicon)
+        return _by_initials(said, about) if (mine or subject) else Match()
+    found = match_words(said, about, lexicon)
     if found:
         return found
     small, large = (subject, mine) if len(subject) <= len(mine) else (mine, subject)
@@ -416,8 +540,7 @@ def turn_on(turn: object, *subjects: object, lexicon: Lexicon | None = None) -> 
     `words` with the store's `lexicon`. Pure."""
     if not subjects:
         return Match()
-    return turn_on_words(words(turn), frozenset().union(*(words(s) for s in subjects)),
-                         lexicon)
+    return turn_on_words(words(turn), union(*(words(s) for s in subjects)), lexicon)
 
 
 # ---------------------------------------------------------------- the lines
@@ -492,7 +615,7 @@ def pressure_on(lines: Sequence[Mapping[str, Any]], offer: Iterable[str], *,
     `common.pressure` at `W_SUBJECT`: `SUBJECT_HL_S` ignored,
     `SUBJECT_ANSWERED_HL_S` from his take-up.
     """
-    want = frozenset(offer)
+    want = offer if isinstance(offer, frozenset) else frozenset(offer)
     if not want:
         return 0.0, []
     total, named = 0.0, set()
@@ -554,9 +677,9 @@ def newest_turn_id(store: Any, *, session: str = "") -> int | None:
 
 __all__ = ["DISTINCT_MAX", "EMPTY", "HIS_SOURCES", "LOOKBACK_S", "Lexicon",
            "MATCH_MIN_SHARED", "Match", "VIA_ALIAS", "VIA_DISTINCT", "VIA_SAME",
-           "VIA_SHARED", "VIA_WITHIN", "as_lexicon", "assents", "lexicon", "lexicon_from",
-           "match", "match_words",
+           "INITIALS_MAX", "INITIALS_MIN", "VIA_INITIALS", "VIA_SHARED", "VIA_WITHIN",
+           "Words", "as_lexicon", "assents", "lexicon", "lexicon_from", "match", "match_words",
            "SCAN", "SUBJECT_ANSWERED_HL_S", "SUBJECT_BAR", "SUBJECT_HL_S", "SUBJECT_PRUNE",
            "W_SUBJECT", "lines_of", "newest_turn_id", "pressure_on",
-           "read_turns", "same_question", "shared", "stem", "turn_on", "turn_on_words",
+           "read_turns", "same_question", "shared", "stem", "turn_on", "turn_on_words", "union",
            "words"]

@@ -6282,7 +6282,7 @@ class Gate:
                                                                 "next_step")]
         except Exception:  # noqa: BLE001 - an unread note is fewer words, not a crash
             log.warning("gate: an offer's words could not be read", exc_info=True)
-        found = frozenset().union(*(subject.words(t) for t in texts if t))
+        found = subject.union(*(subject.words(t) for t in texts if t))
         if len(self._offer_words_cache) > 256:
             self._offer_words_cache.clear()
         self._offer_words_cache[key] = (wall, found)

@@ -177,7 +177,7 @@ def subject_words(row: Mapping[str, Any]) -> frozenset[str]:
     finding = row.get("finding") if isinstance(row.get("finding"), Mapping) else {}
     texts = [row.get("said"), row.get("want"), finding.get("title"),
              *(finding.get("texts") or ())]
-    return frozenset().union(*(subject.words(t) for t in texts))
+    return subject.union(*(subject.words(t) for t in texts))
 
 
 def carried(row: Mapping[str, Any] | None, turns: Sequence[Mapping[str, Any]], *,

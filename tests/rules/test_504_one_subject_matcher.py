@@ -118,7 +118,9 @@ def test_the_distinctive_judgement_is_the_stores_not_a_list():
 
 
 def test_an_alias_joins_only_when_the_store_holds_it():
-    assert not subject.match(MAGIC, MTG_SET, _lex())
+    #: BRIEF 519: without the alias the pair now joins by its initials.
+    assert subject.match(MAGIC, MTG_SET, _lex()).via == subject.VIA_INITIALS
+    assert not subject.match("Magic: The Gathering", "VG starter set", _lex())
     found = subject.match(MAGIC, MTG_SET, _lex(ALIASED_ROW))
     assert found and found.via == subject.VIA_ALIAS and found.alias == MAGIC, found
     assert set(found.words) == {"mtg", "magic", "gather"}, found
