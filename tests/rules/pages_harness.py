@@ -19,7 +19,6 @@ import asyncio
 import datetime as _dt
 import time
 from typing import Any
-from zoneinfo import ZoneInfo
 
 from brain.tools import ToolContext
 from brain.tools import memory as memory_tool
@@ -46,9 +45,12 @@ def wall(store: Any) -> float:
 
 
 def day_of(at: float) -> _dt.date:
-    """The local day of a stamp: the night's target date is derived from the
-    row it seeds, never typed."""
-    return _dt.datetime.fromtimestamp(at, ZoneInfo(DEFAULT_TZ)).date()
+    """The ROBOT-DAY of a stamp (04:00 to 04:00 local, `reach_out.robot_day`):
+    the night's target date is derived from the row it seeds, never typed,
+    and a run between midnight and 04:00 still reads its own turns."""
+    from mind import reach_out
+
+    return _dt.date.fromisoformat(reach_out.robot_day(at, DEFAULT_TZ))
 
 
 def night_now(at: float) -> float:
