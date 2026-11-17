@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 199. The console sets the beeps' level against other sound (his own session, 2026-11-17 19:14Z)
+
+**What.** He asked how to set the volume of the robot's beeps and was told there is only the overall `robot.volume` and the on/off `robot.beeps`, with a per-family balance (beeps, chirps, the thinking sound) in the body that the console cannot reach. **His words:** "please add those to the console, I'd like to lower the beeps relative to the volume of other sound" **Effect.** Brief 536: three console knobs, 0 to 4, default 1.0, pushed to the body and kept across restarts.
+
 ### 198. Timers: the robot wakes and acts at the time even with nobody around (his own session, 2026-11-17 18:35Z)
 
 **What.** A new feature, beside decision 192's tasks. **His words:** "can we also add a "timer" feature? In this case, the robot will actively wake and do what it was asked even if nobody is around" **Effect.** Brief 535: a timer is the one thing a clock may make the robot do aloud; it fires at its time in an empty room, from a nap and under "be quiet"; a task (192) still waits for him. Choices made for him and told to him: it fires once with no repeat; during a reply to him it fires when the reply ends; one missed across a restart fires at boot saying how late.
