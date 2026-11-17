@@ -165,6 +165,25 @@ def test_its_WANT_AT_0900_EXCEEDS_its_want_at_0701_and_the_item_is_repriced(stor
     assert late > early, (early, late)
 
 
+def test_THE_WANT_GROWS_STEADILY_NOT_BY_DOUBLING():
+    """BRIEF 517 (planning's ruling on 513): no cap stands, but doubling does
+    not -- a reminder left through a two-week absence would reach 2^28 times
+    its start, a hard override by another name. start x (1 + hours undone / 12)."""
+    since = at(_day(), "07:00")
+    hours = 3600.0
+    for asked_by, start in (("ryan", intentions.TASK_HIS_WANT),
+                            ("self", intentions.TASK_OWN_WANT)):
+        row = {"due": {"since": since}, "asked_by": asked_by}
+        want = lambda h, row=row: intentions.task_want(row, now=since + h * hours)  # noqa: E731
+        assert want(0) == pytest.approx(start)
+        assert want(12) == pytest.approx(2 * start)
+        assert want(24) == pytest.approx(3 * start), "a day undone is three times its start"
+        assert want(14 * 24) == pytest.approx(29 * start), "two weeks is 29 times, not 2^28"
+        assert want(14 * 24) < 2.0 ** 28 * start / 1e6
+        #: unbounded: it keeps growing, no cap
+        assert want(60 * 24) > want(14 * 24)
+
+
 def test_NOT_NOW_eases_the_want_and_it_COMES_BACK(store):
     row = daily(store)
     nine = at(_day(), "09:00")

@@ -1269,16 +1269,38 @@ TOOL_DESCRIPTION = (
     "so say how old it is if it is not from today. When his calendars are "
     "configured the answer also carries `calendar`: today's and tomorrow's "
     "entries grouped by calendar, his own apart from public listings; call it "
-    "too when he asks what is on his calendar."
+    "too when he asks what is on his calendar, even when the news is old. The "
+    "calendar has its own age (`calendar_stale`, `calendar_age_hours`): say so "
+    "when it is stale."
 )
+
+
+#: BRIEF 517: THE CALENDAR'S OWN FRESHNESS, apart from the news summary's.
+#: Two `FETCH_CRON` periods, the same span as `mind.briefing.FRESH_S`, but its
+#: own constant and read off the cache row's own `fetched_at`: a stale or
+#: failed news summary never withholds the calendar, and a stale calendar is
+#: still read, saying how old it is.
+CALENDAR_FRESH_S = 6 * 3600.0
+
+
+def _age_s(stamp: Any, when: Any) -> float | None:
+    import datetime as _dt
+
+    try:
+        then = _dt.datetime.fromisoformat(str(stamp).replace("Z", "+00:00"))
+        return max(0.0, (when - then).total_seconds())
+    except Exception:  # noqa: BLE001 - an unparseable stamp is an old one
+        return None
 
 
 def calendar_state(store: Any, *, now: Any = None) -> dict[str, Any]:
     """BRIEF 514: the cache row's calendar half, `{}` when none is configured.
 
-    ONE READER for the tool and `/health`: `{block, configured, ok, events,
-    fetched_at}` -- `block` the rendered, fenced text for the tool, the rest
-    counts for `/health`, which never carries an event's name.
+    ONE READER for the tool, the family's registration and `/health`:
+    `{block, configured, ok, events, fetched_at, age_s, fresh}` -- `block` the
+    rendered, fenced text for the tool (with a line saying how old it is when
+    it is past `CALENDAR_FRESH_S`, brief 517), the rest counts for `/health`,
+    which never carries an event's name.
     """
     import datetime as _dt
 
@@ -1294,12 +1316,21 @@ def calendar_state(store: Any, *, now: Any = None) -> dict[str, Any]:
     calendars = [c for c in payload.get("calendars") or [] if isinstance(c, Mapping)]
     events = [e for e in payload.get("events") or [] if isinstance(e, Mapping)]
     when = now() if callable(now) else (now or _dt.datetime.now(_dt.UTC))
+    age = _age_s(payload.get("fetched_at"), when)
+    fresh = age is not None and age <= CALENDAR_FRESH_S
+    block = ical.render(events, calendars, now=when, tz=_robot_zone())
+    if not fresh:
+        old = "of unknown age" if age is None else f"{age / 3600.0:.1f} h old"
+        block = (f"These calendar entries are from the last fetch, now {old}: "
+                 f"say so, they may have changed.\n{block}")
     return {
-        "block": ical.render(events, calendars, now=when, tz=_robot_zone()),
+        "block": block,
         "configured": len(calendars),
         "ok": sum(1 for c in calendars if c.get("ok")),
         "events": len(events),
         "fetched_at": payload.get("fetched_at"),
+        "age_s": None if age is None else round(age, 1),
+        "fresh": fresh,
     }
 
 TOOL_PARAMETERS: dict[str, Any] = {"type": "object", "properties": {},
@@ -1375,10 +1406,14 @@ def build_tools(store: Any, *, clock: Any = None) -> list:
         target = getattr(ctx, "store", None) or store
         answer = await _answer(target)
         #: BRIEF 514: the calendar rides on every branch, so a quiet news day
-        #: still answers "what is on my calendar".
-        block = calendar_state(target, now=clock).get("block")
-        if block:
-            answer["calendar"] = block
+        #: still answers "what is on my calendar". BRIEF 517: on its own
+        #: freshness, which the answer states beside the news's.
+        cal = calendar_state(target, now=clock)
+        if cal.get("block"):
+            answer["calendar"] = cal["block"]
+            answer["calendar_stale"] = not cal["fresh"]
+            age = cal.get("age_s")
+            answer["calendar_age_hours"] = None if age is None else round(age / 3600.0, 1)
         return answer
 
     async def _answer(target: Any) -> dict[str, Any]:
@@ -1423,7 +1458,15 @@ def build_tools(store: Any, *, clock: Any = None) -> list:
 
 
 def apply_family(registry: Any, store: Any, *, clock: Any = None) -> bool:
-    """Register `briefing` iff the summary is fresh; withdraw it otherwise.
+    """Register `briefing` iff the summary is fresh OR a calendar is
+    configured (brief 517); withdraw it otherwise.
+
+    **BRIEF 517: ONE STALE SOURCE NEVER WITHHOLDS ANOTHER.** 514 put the
+    calendar inside this tool, and this tool was registered only while the
+    news summary was fresh, so a held or failed summary took "what is on my
+    calendar" away with the news. A configured calendar (the cache row carries
+    `calendars`) keeps the tool; the answer says which half is stale. With no
+    calendar the news-only rule below stands exactly.
 
     **KEYED ON THE SUMMARY, NEVER ON THE PROBE** (the ruling, 2026-10-14): a
     reachable `cbc.ca` says the box can reach the news, not that there is a
@@ -1442,7 +1485,7 @@ def apply_family(registry: Any, store: Any, *, clock: Any = None) -> bool:
         return False
     state = summary_state(store, now=clock)
     try:
-        if state["fresh"]:
+        if state["fresh"] or calendar_state(store, now=clock):
             registry.register_family(FAMILY, build_tools(store, clock=clock))
             return True
         registry.withdraw_family(FAMILY)
@@ -1800,6 +1843,7 @@ def summarize_handler(
 
 __all__ = [
     "CACHE_KEY",
+    "CALENDAR_FRESH_S",
     "HELD_RETRY_S",
     "LAST_RUN_KEY",
     "MAX_HELD_RETRIES",

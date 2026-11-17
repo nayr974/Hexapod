@@ -787,9 +787,9 @@ def _age_days(created_at: Any, day: str, created_ts: Any, horizon: float) -> flo
 #: * due: `refresh_tasks`, each residents spin -- one occurrence held at most;
 #:   a recurring one's next replaces it and the row says missed.
 #: * the want: `task_want`, `TASK_HIS_WANT` (an intention's 12) or
-#:   `TASK_OWN_WANT` at the due instant, DOUBLING every `TASK_GROW_S` the longer
-#:   it is undone (the nag: decay's sign reversed; no counter, no cap), less
-#:   what "not now" left (`EASE_HL_S`).
+#:   `TASK_OWN_WANT` at the due instant, growing IN PROPORTION to the time
+#:   undone, start x (1 + hours undone / 12) (`TASK_GROW_S`; brief 517: no
+#:   counter, no cap, and no doubling), less what "not now" left (`EASE_HL_S`).
 #: * owed to him (say, tell, ask, play): one agenda item asking for an
 #:   attentive episode, done at the first one however late; of its own hand
 #:   (search, look): no item -- the reading pass does it when due with nobody
@@ -817,6 +817,10 @@ OWN_HAND_ACTS = ("search", "look")
 #: the robot's own is a goal's 6.
 TASK_HIS_WANT = 12.0
 TASK_OWN_WANT = 6.0
+#: BRIEF 517 (planning's ruling on 513's doubling): the want gains one start
+#: per `TASK_GROW_S` undone -- 2x at 12 h, 3x at a day, 15x at a week, 29x at
+#: two weeks. Doubling would have been 2^28x at two weeks: a hard override by
+#: another name. A working value beside the two starts.
 TASK_GROW_S = 12 * 3600.0
 EASE_HL_S = 3600.0
 #: An own-hand task whose reading reached nothing tries again past this.
@@ -1282,15 +1286,15 @@ def list_tasks(store: StoreLike, *, now: float, open_only: bool = True) -> list[
 
 
 def task_want(row: Mapping[str, Any], *, now: float, eased: bool = True) -> float:
-    """BRIEF 513 (3): the nag. The want at the due instant, DOUBLING every
-    `TASK_GROW_S` it stays undone -- decay's shape with its sign reversed, no
-    counter and no cap -- less what "not now" left, halving every `EASE_HL_S`.
-    0.0 when not due. PURE."""
+    """BRIEF 513 (3), 517: the nag. The want at the due instant, growing
+    STEADILY while it stays undone -- start x (1 + undone / `TASK_GROW_S`), no
+    counter, no cap, not doubling (517) -- less what "not now" left, halving
+    every `EASE_HL_S`. 0.0 when not due. PURE."""
     due = row.get(DUE_FIELD)
     if not isinstance(due, Mapping):
         return 0.0
     base = TASK_HIS_WANT if row.get(ASKED_BY_FIELD, "ryan") == "ryan" else TASK_OWN_WANT
-    want = base * 2.0 ** (max(0.0, float(now) - as_float(due.get("since"))) / TASK_GROW_S)
+    want = base * (1.0 + max(0.0, float(now) - as_float(due.get("since"))) / TASK_GROW_S)
     ease = row.get("eased")
     if eased and isinstance(ease, Mapping):
         want -= pressure(as_float(ease.get("at")), now=now, weight=as_float(ease.get("by")),

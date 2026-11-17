@@ -318,3 +318,66 @@ async def test_NO_ROW_LOG_LINE_OR_HEALTH_BODY_CARRIES_A_CALENDAR_PATH_OR_QUERY(
     assert cal["configured"] == 4 and cal["ok"] == 2
     assert cal["events"] > 0 and cal["fetched_at"]
     assert "Dentist" not in health
+
+
+# ==========================================================================
+# 4. BRIEF 517: the calendar answers on its own freshness, whatever the news
+# ==========================================================================
+
+
+def seed_summary_at(store, when: _dt.datetime) -> None:
+    store.set("state", briefing_module.SUMMARY_KEY,
+              {"json": {"for_date": service_day(when, TZ).isoformat(),
+                        "at": when.isoformat().replace("+00:00", "Z"),
+                        "no_news": False, "stories": ["A storm crosses the island."],
+                        "text": "A storm."}},
+              writer="brain.integrations")
+
+
+async def test_517_WITH_THE_NEWS_STALE_AND_THE_CALENDAR_FRESH_THE_CALENDAR_IS_READ(store):
+    """514 put the calendar inside `briefing_read`, registered only while the
+    news summary is fresh: a stale news day withdrew the only way to ask what
+    is on his calendar. One stale source never withholds another."""
+    await run_fetch(store, sources_line(f"ical:household={OWN_URL}"))
+    seed_summary_at(store, NOW - _dt.timedelta(hours=9))  # the news is stale
+    assert briefing_module.summary_state(store, now=at())["fresh"] is False
+
+    registry = ToolRegistry()
+    assert briefing_module.apply_family(registry, store, clock=at()) is True
+    assert briefing_module.TOOL_NAME in registry.names()
+    result = await registry.execute(briefing_module.TOOL_NAME, "{}")
+    payload = result.result if isinstance(result.result, dict) else json.loads(result.result)
+    assert "today 9:30 AM: Dentist (Fort St)" in payload["calendar"]
+    assert payload["calendar_stale"] is False
+    assert payload["stale"] is True, "the news still says it is old"
+
+
+async def test_517_with_no_news_row_at_all_the_calendar_is_still_read(store):
+    await run_fetch(store, f"ical:household={OWN_URL}")
+    registry = ToolRegistry()
+    assert briefing_module.apply_family(registry, store, clock=at()) is True
+    payload = await read_tool(store)
+    assert "Dentist" in payload["calendar"] and payload["calendar_stale"] is False
+
+
+async def test_517_WITH_THE_CALENDAR_STALE_IT_SAYS_SO_AND_THE_NEWS_IS_STILL_READ(store):
+    await run_fetch(store, sources_line(f"ical:household={OWN_URL}"))
+    later = NOW + _dt.timedelta(hours=8)
+    seed_summary_at(store, later)  # the news is fresh at `later`
+    registry = ToolRegistry()
+    assert briefing_module.apply_family(registry, store, clock=at(later)) is True
+    tool = briefing_module.build_tools(store, clock=at(later))[0]
+    payload = await tool.executor({}, None)
+    assert payload["ok"] is True and payload["stale"] is False
+    assert payload["stories"] == ["A storm crosses the island."]
+    assert payload["calendar_stale"] is True
+    assert payload["calendar_age_hours"] == 8.0
+    assert "8.0 h old" in payload["calendar"], payload["calendar"]
+
+
+async def test_517_no_calendar_configured_and_the_news_stale_is_still_withdrawn(store):
+    await run_fetch(store, sources_line())
+    seed_summary_at(store, NOW - _dt.timedelta(hours=9))
+    registry = ToolRegistry()
+    assert briefing_module.apply_family(registry, store, clock=at()) is False
+    assert briefing_module.TOOL_NAME not in registry.names()
