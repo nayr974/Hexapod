@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 193. The robot voices its thinking; suppress it or bound it to 500 ms (his own session, 2026-11-17 02:14Z)
+
+**What.** A fault he reports. **His words:** "the robot often exhibits <think> block behavior and voices its thoughts out loud. Can we surpress this, or give it a minimal thinking time of some sort (500ms max) ?" **Effect.** Brief 515, ahead of 513: thinking never reaches speech in any form; on a voice reply it is off if the engine allows, else bounded at his 500 ms.
+
 ### 192. Tasks with a time: reminders the robot schedules, changes and drops; a due one waits for him; the briefing's calendar (his own session, 2026-11-17 02:08Z)
 
 **What.** A new feature and a question. **His words:** "I'd like the robot to be able to schedule one time or recurring reminders for itself or at my request, as well as be able to update or remove them. I envision these like a task to complete. "Give me the briefing every morning" might schedule a task at 7am, but the robot shouldn't give a briefing to an empty room at 7am - it should ready a task that is nagging the robot so that if I walk into the office at 9am it's on it's list to do. The breifing is also missing the calendar integreation RRRobot had, I'm not sure if it wasn't built or just isn't configured with API keys" **Effect.** Brief 513: a clock makes a task due, never makes the robot speak; a due task's want grows until done at an opening (445's "openings, not clocks" is kept and extended). Brief 514: the calendar was NOT BUILT in the new briefing (weather and RSS only; RRRobot read iCal URLs, no API key); it is built as a source kind and the URLs are his to put in. **Confirmed 2026-11-17 02:11Z**, told 513's behaviour and the two choices made for him (a "morning" without a time takes a stated default hour, left to the build; a one-time reminder he was not there for stays due and is delivered late, saying how late). **His words:** "I'm happy with that, your choices stand"
