@@ -2120,7 +2120,13 @@ live until his first request. RULED: THE UNCAPPED DOUBLING EVERY 12 h IS REPLACE
 stdlib reader `integrations/ical.py` (RRULE, EXDATE, RECURRENCE-ID, CANCELLED, TZID), by robot day; httpx's INFO
 line that logged the full URL is rewritten to `ical:<name>`. Side effect: a weather-only config now fetches.
 Gap: no calendar read while the news is stale (517).
-Next: 516, 517; HIS CALENDAR LINKS; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+516 DONE (2026-11-17 04:39Z; 2ab305e43 on origin 04:27:53Z 11-17 WITH 517's ce81c19c2, one gate; published 04:28:14Z, W0
+E0, ten minutes clean, no loop holds; 517's DONE owed). The hold: `perform._words` -> `rituals.check_condition`
+-> `people.arrival_events` (up to 5000 perception rows) read outside `ReadAhead.serving`, on the loop. Now
+perform's check_condition, _ritual_of, _claim_ritual, count_raise x2, supersede_condition, _want_of and
+_raised_counts run in `asyncio.to_thread`; `_fire_intention` and `reach_out.spend` stay on the loop. Engine
+`DEFAULT_THINKING` is False; live unchanged. Brief 518 written (the decision service reads not usable).
+Next: 517's DONE, 518; HIS CALENDAR LINKS; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2538,7 +2544,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 516 (the social moment's decode leaves the loop; thinking off by default in code) -> 517 (a due task's want grows steadily; the calendar answers though the news is stale) -> then briefs from it and his reports. THE PLANNING
+party once 347 is done. Order: 518 (why the decision service reads not usable) -> then briefs from it and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2561,7 +2567,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 516 (`docs/tasks/516-the-social-moments-decode-leaves-the-loop.md`): NOW; then 517 (`docs/tasks/517-a-due-tasks-want-grows-steadily.md`). 476-515 LANDED (513: 1b4f15847, 514: 1d5cb5925, 515: 8a2ea4325).
+2a. 517: LIVE (ce81c19c2), its DONE owed; then 518 (`docs/tasks/518-why-the-decision-service-reads-not-usable.md`). 476-516 LANDED (516: 2ab305e43).
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
