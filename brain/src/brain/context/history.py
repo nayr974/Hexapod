@@ -260,6 +260,8 @@ ROBOT_ROW_MARKERS: dict[str, str | None] = {
     #: BRIEF 429: the inner life's pass on `reachy-iv`. Its text is the pass's
     #: directive, which rendered as a `user:` line until the row had a source.
     "inner_life": "[thought to itself]",
+    #: BRIEF 535: a timer he set, firing. Its text is the firing's directive.
+    "timer": "[a timer he set went off]",
 }
 #: THE MARKER IS SHORT ON PURPOSE. The submitter's directive is about 200
 #: characters and would sit in the history of every remark for the rest of the

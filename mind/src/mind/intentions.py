@@ -820,6 +820,21 @@ def _age_days(created_at: Any, day: str, created_ts: Any, horizon: float) -> flo
 #:   for him, kept until told (499's shape).
 TASK_FIELD = "task"
 SCHEDULE_FIELD = "schedule"
+#: BRIEF 535 (decision 198): a TIMER is a task of this ledger that also
+#: carries `timer: {label, set_ts, in_s, fires}`. Its time does not make it due:
+#: it FIRES it aloud (`brain/mind_loop/timers.py`), whoever is or is not there.
+#: `firing` is the claim stamped before the submit, cleared by what came of it.
+TIMER_FIELD = "timer"
+FIRING_FIELD = "firing"
+KIND_TASK = "task"
+KIND_TIMER = "timer"
+KINDS = (KIND_TASK, KIND_TIMER)
+#: A relative timer runs at most a week; a longer wait is a time and a date.
+TIMER_MAX_MIN = 7 * 24 * 60.0
+LABEL_CHARS = 60
+#: A firing that reached no words (an error, a preempt before the first
+#: clause, a brain that died with it held) is tried again, this many times.
+TIMER_TRIES = 3
 ASKED_BY_FIELD = "asked_by"
 DUE_FIELD = "due"
 ASKERS = ("ryan", "self")
@@ -873,6 +888,11 @@ _TIME_RE = _re.compile(r"^\s*(?P<h>\d{1,2})(?::(?P<m>\d{2}))?\s*(?P<ap>a\.?m\.?|
 def is_task(row: Mapping[str, Any] | None) -> bool:
     return isinstance(row, Mapping) and bool(row.get(TASK_FIELD)) \
         and isinstance(row.get(SCHEDULE_FIELD), Mapping)
+
+
+def is_timer(row: Mapping[str, Any] | None) -> bool:
+    """BRIEF 535: a task whose time FIRES it aloud (`TIMER_FIELD`)."""
+    return is_task(row) and isinstance(row.get(TIMER_FIELD), Mapping)  # type: ignore[union-attr]
 
 
 def _zone(tz: str) -> Any:
@@ -935,6 +955,11 @@ def _weekday(text: Any) -> str | None:
 def occurrence_on(schedule: Mapping[str, Any], day: _date) -> float | None:
     """The epoch this schedule names on robot-day `day`, or None. PURE."""
     repeat = schedule.get("repeat")
+    #: BRIEF 535: a relative timer ("in 25 minutes") carries its instant.
+    if repeat == "once" and schedule.get("at") is not None:
+        at = as_float(schedule.get("at"))
+        tz = str(schedule.get("tz") or DEFAULT_TZ)
+        return at if robot_day(at, tz) == day else None
     if repeat == "once":
         if str(schedule.get("date")) != day.isoformat():
             return None
@@ -1110,15 +1135,16 @@ def _task_refusal(do: Any, when: Any) -> str | None:
     return refusal(text, key or WHEN_ARRIVES)
 
 
-def task_id(state: Mapping[str, Any], do: str) -> str:
-    """`task <slug of do>`, made unique; it survives the agenda's slug unchanged."""
+def task_id(state: Mapping[str, Any], do: str, *, kind: str = KIND_TASK) -> str:
+    """`task <slug of do>` (or `timer <label>`), made unique; it survives the
+    agenda's slug unchanged."""
     taken = {str(r.get("id")) for r in (state.get("intentions") or ()) if isinstance(r, Mapping)}
     for n in range(1, 100):
-        head = "task" if n == 1 else f"task {n}"
+        head = kind if n == 1 else f"{kind} {n}"
         ident = slug(f"{head} {do}")[:ID_CHARS].strip()
         if ident not in taken:
             return ident
-    return slug(f"task {len(taken)} {do}")[:ID_CHARS].strip()
+    return slug(f"{kind} {len(taken)} {do}")[:ID_CHARS].strip()
 
 
 def owed_to_him(row: Mapping[str, Any]) -> bool:
@@ -1195,10 +1221,21 @@ def find_task(state: Mapping[str, Any], *, ident: Any = None, what: Any = None,
     if ident:
         row = next((r for r in tasks if str(r.get("id")) == str(ident)), None)
         return (row, None) if row else (None, f"no open task has the id {ident!r}")
-    words = {w for w in slug(what).split() if len(w) > 2} - {"the", "and", "task", "remind"}
+    words = {w for w in slug(what).split() if len(w) > 2} - {"the", "and", "task", "remind",
+                                                              "timer"}
     if not words:
+        if "timer" in slug(what).split():
+            #: BRIEF 535: "cancel the timer" names the one open timer.
+            timers = [r for r in tasks if is_timer(r)]
+            if len(timers) == 1:
+                return timers[0], None
         return None, "name the task by its `id`, or by `what` it does"
-    scored = sorted(((len(words & set(slug(r.get("do")).split())), r) for r in tasks),
+
+    def _said(r: Mapping[str, Any]) -> set[str]:
+        label = (r.get(TIMER_FIELD) or {}).get("label") if is_timer(r) else ""
+        return set(slug(f"{r.get('do')} {label or ''}").split())
+
+    scored = sorted(((len(words & _said(r)), r) for r in tasks),
                     key=lambda pair: pair[0], reverse=True)
     if not scored or scored[0][0] == 0:
         return None, f"no open task matches {what!r}"
@@ -1225,7 +1262,24 @@ def change_task(store: StoreLike, args: Mapping[str, Any], *, now: float,
             return None, "", why
         row["do"] = truncate(" ".join(str(args["do"]).split()), DO_CHARS)
         changed.append("do")
-    if any(args.get(k) not in (None, "", []) for k in ("repeat", "time", "date", "days", "every")):
+    if is_timer(row) and args.get("in_minutes") not in (None, ""):
+        #: BRIEF 535: "make it ten minutes" -- a timer's time, from now.
+        minutes = args.get("in_minutes")
+        if isinstance(minutes, bool) or not isinstance(minutes, (int, float)) \
+                or not 0.0 < float(minutes) <= TIMER_MAX_MIN:
+            return None, "", (f"`in_minutes` must be more than 0 and at most "
+                              f"{int(TIMER_MAX_MIN)} (a week)")
+        fire = float(now) + float(minutes) * 60.0
+        local = _dt.datetime.fromtimestamp(fire, _zone(tz))
+        row[SCHEDULE_FIELD] = {"repeat": "once", "at": round(fire, 3),
+                               "date": robot_day(fire, tz).isoformat(),
+                               "time": f"{local:%H:%M}", "tz": tz}
+        row["fire_mode"] = "once"
+        row["next_due_ts"] = fire
+        row[TIMER_FIELD] = {**dict(row.get(TIMER_FIELD) or {}), "in_s": float(minutes) * 60.0}
+        changed.append("schedule")
+    elif any(args.get(k) not in (None, "", []) for k in ("repeat", "time", "date", "days",
+                                                         "every")):
         try:
             schedule, note = build_schedule(args, now=now, tz=tz,
                                             base=row.get(SCHEDULE_FIELD) or {})
@@ -1248,7 +1302,7 @@ def change_task(store: StoreLike, args: Mapping[str, Any], *, now: float,
         return None, "", "nothing to change: give `do`, a new time or recurrence, or `later`"
     save(store, state)
     _task_row(store, "change", row, now=now, changed=changed, default=note)
-    said = task_said(row, note=note)
+    said = timer_said(row, now=now, note=note) if is_timer(row) else task_said(row, note=note)
     if "later" in changed:
         said = f"later, then: {said}"
     return row, said, None
@@ -1300,12 +1354,240 @@ def task_view(row: Mapping[str, Any], *, now: float) -> dict[str, Any]:
         "missed": list(row.get("missed") or ()),
         "done_at": when_words(as_float(row.get("done_ts")) or None, tz),
         "want": round(task_want(row, now=now), 2) if due else None,
+        **(_timer_view(row, now=now) if is_timer(row) else {"kind": KIND_TASK}),
     }
 
 
 def list_tasks(store: StoreLike, *, now: float, open_only: bool = True) -> list[dict[str, Any]]:
     return [task_view(r, now=now) for r in (load(store).get("intentions") or ())
             if is_task(r) and (r.get("status") == "open" or not open_only)]
+
+
+# ------------------------------------------------------------ timers (535)
+
+
+def remaining_words(seconds: float) -> str:
+    """How long is left, as he would say it. PURE."""
+    left = max(0.0, float(seconds))
+    if left < 60.0:
+        return "less than a minute"
+    minutes = int(round(left / 60.0))
+    if minutes < 60:
+        return "a minute" if minutes == 1 else f"{minutes} minutes"
+    hours, rest = divmod(minutes, 60)
+    head = "an hour" if hours == 1 else f"{hours} hours"
+    return head if not rest else f"{head} {rest} minute{'s' if rest != 1 else ''}"
+
+
+def schedule_timer(store: StoreLike, args: Mapping[str, Any], *, now: float, source: str,
+                   asked_by: str = "ryan",
+                   tz: str = DEFAULT_TZ) -> tuple[dict[str, Any] | None, str, str | None]:
+    """BRIEF 535 (1): a timer, validated and written by `add`. `in_minutes`
+    (relative, once) or a `time` (absolute, his timezone, optionally a 513
+    recurrence); a `label`; `do`, the act, by default saying the timer is up.
+    `(row, said, None)` or `(None, "", why)`."""
+    if args.get("when") not in (None, ""):
+        return None, "", ("a timer fires at its time, whoever is there; it waits for no "
+                          "opening, so `when` is refused for a timer")
+    label = " ".join(str(args.get("label") or "").split())
+    if len(label) > LABEL_CHARS:
+        return None, "", f"`label` is longer than {LABEL_CHARS} characters"
+    do = " ".join(str(args.get("do") or "").split())
+    if not label:
+        label = truncate(do, LABEL_CHARS) if do else "timer"
+    if not do:
+        do = "say the timer is up" if label == "timer" else f"say the {label} timer is up"
+    why = refusal(do, WHEN_ARRIVES)
+    if why is not None:
+        return None, "", why
+    minutes = args.get("in_minutes")
+    note = ""
+    in_s: float | None = None
+    if minutes not in (None, ""):
+        if isinstance(minutes, bool) or not isinstance(minutes, (int, float)) \
+                or not minutes == minutes:
+            return None, "", "`in_minutes` must be a number of minutes"
+        if not 0.0 < float(minutes) <= TIMER_MAX_MIN:
+            return None, "", (f"`in_minutes` must be more than 0 and at most "
+                              f"{int(TIMER_MAX_MIN)} (a week)")
+        if args.get("time") not in (None, "") or args.get("date") not in (None, "") \
+                or str(args.get("repeat") or "once") != "once":
+            return None, "", ("`in_minutes` is a timer that goes off once; give a `time` "
+                              "(and `repeat`) for one at a time of day")
+        in_s = float(minutes) * 60.0
+        fire = float(now) + in_s
+        local = _dt.datetime.fromtimestamp(fire, _zone(tz))
+        schedule: dict[str, Any] = {"repeat": "once", "at": round(fire, 3),
+                                    "date": robot_day(fire, tz).isoformat(),
+                                    "time": f"{local:%H:%M}", "tz": tz}
+    elif args.get("time") not in (None, ""):
+        try:
+            schedule, note = build_schedule(args, now=now, tz=tz)
+        except ValueError as exc:
+            return None, "", str(exc)
+        nxt = next_due(schedule, after=now)
+        if nxt is None:
+            return None, "", "that time has already passed"
+        fire = nxt
+    else:
+        return None, "", ("a timer needs `in_minutes` ('in 25 minutes') or a `time` "
+                          "('at 3:30')")
+    trigger = {"kind": "schedule", "classes": [], "verbs": [],
+               "refractory_s": DEFAULT_REFRACTORY_S}
+    row = new_intention(
+        do, date=_local_day(now, tz), now=now, trigger=trigger,
+        fire_mode="once" if schedule["repeat"] == "once" else "recurring", origin="self",
+        stakes="relational", created_by=source,
+        intention_id_override=task_id(load(store), label, kind=KIND_TIMER))
+    row.update({TASK_FIELD: True, SCHEDULE_FIELD: schedule,
+                ASKED_BY_FIELD: asked_by if asked_by in ASKERS else "ryan",
+                "source": source, "last_occurrence_ts": float(now), "next_due_ts": fire,
+                TIMER_FIELD: {"label": label, "set_ts": float(now), "in_s": in_s,
+                              "fires": []}})
+    row = add(store, row)
+    _task_row(store, "timer_set", row, now=now, fire_ts=round(fire, 3), default=note)
+    return row, timer_said(row, now=now, note=note), None
+
+
+def timer_said(row: Mapping[str, Any], *, now: float, note: str = "") -> str:
+    """What was set, in plain words, naming it a TIMER (it goes off aloud)."""
+    timer = row.get(TIMER_FIELD) or {}
+    schedule = row.get(SCHEDULE_FIELD) or {}
+    tz = str(schedule.get("tz") or DEFAULT_TZ)
+    upcoming = as_float(row.get("next_due_ts")) or None
+    said = f"a timer, which goes off aloud at its time: {timer.get('label')}"
+    if row.get("status") != "open":
+        said += f" ({row.get('status')})"
+    elif upcoming:
+        said += f", in {remaining_words(upcoming - now)} ({when_words(upcoming, tz)})"
+        if schedule.get("repeat") != "once":
+            said += f", {schedule_words(schedule)}"
+    return f"{said}. ({note}.)" if note else said + "."
+
+
+def _timer_view(row: Mapping[str, Any], *, now: float) -> dict[str, Any]:
+    """BRIEF 535 (1), (5): the timer half of `task_view`: label, time left."""
+    timer = row.get(TIMER_FIELD) or {}
+    upcoming = as_float(row.get("next_due_ts")) or None
+    live = row.get("status") == "open" and upcoming is not None
+    left = max(0.0, upcoming - float(now)) if live and upcoming is not None else None
+    return {"kind": KIND_TIMER, "label": timer.get("label"),
+            "remaining_s": round(left, 1) if left is not None else None,
+            "remaining": remaining_words(left) if left is not None else "",
+            "firing": bool(row.get(FIRING_FIELD)),
+            "fires": list(timer.get("fires") or ())}
+
+
+def timers_due(store: StoreLike, *, now: float) -> list[dict[str, Any]]:
+    """The open timers whose time has come and that nothing has claimed."""
+    return [dict(r) for r in load(store).get("intentions") or ()
+            if is_timer(r) and r.get("status") == "open" and not r.get(FIRING_FIELD)
+            and as_float(r.get("next_due_ts")) and as_float(r.get("next_due_ts")) <= now]
+
+
+def timers_firing(store: StoreLike) -> list[dict[str, Any]]:
+    """The timers a submit has claimed and nothing has settled yet."""
+    return [dict(r) for r in load(store).get("intentions") or ()
+            if is_timer(r) and isinstance(r.get(FIRING_FIELD), Mapping)]
+
+
+def _timer_row(state: Mapping[str, Any], ident: str) -> dict[str, Any] | None:
+    return next((r for r in state.get("intentions") or ()
+                 if isinstance(r, dict) and str(r.get("id")) == ident and is_timer(r)), None)
+
+
+def claim_timer(store: StoreLike, ident: str, *, now: float, run_id: str,
+                boot: str) -> dict[str, Any] | None:
+    """BRIEF 535 (4): THE CLAIM, STAMPED BEFORE THE SUBMIT, so nothing fires it
+    twice: `firing: {due, run_id, claimed, boot, tries}`. None when it is not
+    an open, unclaimed timer whose time has come."""
+    state = load(store)
+    row = _timer_row(state, ident)
+    due = as_float((row or {}).get("next_due_ts"))
+    if row is None or row.get("status") != "open" or row.get(FIRING_FIELD) \
+            or not due or due > now:
+        return None
+    tries = as_int((row.get(TIMER_FIELD) or {}).get("tries")) + 1
+    row[TIMER_FIELD] = {**dict(row.get(TIMER_FIELD) or {}), "tries": tries}
+    row[FIRING_FIELD] = {"due": due, "run_id": run_id, "claimed": float(now),
+                         "boot": boot, "tries": tries}
+    save(store, state)
+    _task_row(store, "timer_claim", row, now=now, run_id=run_id, due=due, tries=tries)
+    return row
+
+
+def release_timer(store: StoreLike, ident: str, *, now: float, why: str) -> dict[str, Any] | None:
+    """A claim that reached no words is let go, to fire again at the next look;
+    after `TIMER_TRIES` it is settled `unspoken` instead (once, and no nag)."""
+    state = load(store)
+    row = _timer_row(state, ident)
+    if row is None or not isinstance(row.get(FIRING_FIELD), Mapping):
+        return None
+    if as_int(row[FIRING_FIELD].get("tries")) >= TIMER_TRIES:
+        return fired_timer(store, ident, now=now, outcome=f"unspoken:{why}")
+    firing = row.pop(FIRING_FIELD)
+    save(store, state)
+    _task_row(store, "timer_released", row, now=now, why=why, run_id=firing.get("run_id"))
+    return row
+
+
+def fired_timer(store: StoreLike, ident: str, *, now: float, outcome: str,
+                fired_ts: float | None = None) -> dict[str, Any] | None:
+    """BRIEF 535 (2), (4): SETTLED. The row records the time asked, the time
+    fired and the difference; a one-time timer is `fired` and ends there (no
+    repeat, no nag), a recurring one moves to its next time, past now, so a
+    missed run of them fires once and does not stack."""
+    state = load(store)
+    row = _timer_row(state, ident)
+    if row is None or not isinstance(row.get(FIRING_FIELD), Mapping):
+        return None
+    firing = row.pop(FIRING_FIELD)
+    due = as_float(firing.get("due"))
+    fired = float(fired_ts if fired_ts is not None else as_float(firing.get("claimed"), now))
+    entry = {"asked": due, "fired": round(fired, 3), "late_s": round(fired - due, 1),
+             "run_id": firing.get("run_id"), "outcome": outcome}
+    timer = dict(row.get(TIMER_FIELD) or {})
+    timer["fires"] = [*(timer.get("fires") or ()), entry][-MISSED_KEEP:]
+    timer.pop("tries", None)
+    row[TIMER_FIELD] = timer
+    row["last_fired_ts"] = fired
+    row["fired_count"] = as_int(row.get("fired_count")) + 1
+    row["last_occurrence_ts"] = max(due, fired)
+    schedule = row.get(SCHEDULE_FIELD) or {}
+    if row.get("status") != "open":
+        row["next_due_ts"] = None  # cancelled while it fired: it stays cancelled
+    elif schedule.get("repeat") == "once":
+        row["status"] = "fired"
+        row["next_due_ts"] = None
+    else:
+        row["next_due_ts"] = next_due(schedule, after=max(due, fired, float(now)))
+    save(store, state)
+    _task_row(store, "timer_fired", row, now=now, asked_ts=due, fired_ts=round(fired, 3),
+              late_s=entry["late_s"], run_id=firing.get("run_id"), outcome=outcome)
+    return row
+
+
+def timer_note(row: Mapping[str, Any], *, now: float) -> str:
+    """The firing turn's directive: what was asked, when, how late, and that
+    it is said aloud now whoever is there."""
+    timer = row.get(TIMER_FIELD) or {}
+    schedule = row.get(SCHEDULE_FIELD) or {}
+    tz = str(schedule.get("tz") or DEFAULT_TZ)
+    firing = row.get(FIRING_FIELD) if isinstance(row.get(FIRING_FIELD), Mapping) else {}
+    due = as_float((firing or {}).get("due"), as_float(row.get("next_due_ts"), now))
+    local = _dt.datetime.fromtimestamp(due, _zone(tz))
+    late = float(now) - due
+    asker = "he set" if row.get(ASKED_BY_FIELD, "ryan") == "ryan" else "you set"
+    when = f"for {clock_words(f'{local:%H:%M}')}"
+    lateness = (f" It is {late_words(late)}: your brain was not running at its time; say "
+                "how late it is." if late >= 120.0 else "")
+    label = str(timer.get("label") or "timer")
+    act = str(row.get("do") or "")
+    what = (f"Say aloud that the {label} timer is up." if act.startswith("say the ")
+            and act.endswith(" timer is up") else f"Do what was asked: {act}.")
+    return (f"[timer] A timer {asker} has gone off: {label}, {when}.{lateness} {what} "
+            "Do it now, aloud, whether or not anyone is in the room and even if you were "
+            "told to be quiet: it was asked for. Once, in a short line; it is not repeated.")
 
 
 def task_want(row: Mapping[str, Any], *, now: float, eased: bool = True) -> float:
@@ -1376,7 +1658,8 @@ def refresh_tasks(store: StoreLike, *, now: float, tz: str = DEFAULT_TZ,
     since_of: dict[str, float] = {}
     rows = [r for r in (state.get("intentions") or ()) if isinstance(r, dict)]
     for row in rows:
-        if not is_task(row) or row.get("status") != "open":
+        #: BRIEF 535: a timer is never DUE; it fires (`timers_due`).
+        if not is_task(row) or row.get("status") != "open" or is_timer(row):
             continue
         schedule = row[SCHEDULE_FIELD]
         zone = str(schedule.get("tz") or tz)

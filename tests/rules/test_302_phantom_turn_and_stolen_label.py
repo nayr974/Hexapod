@@ -470,9 +470,9 @@ def test_the_console_has_exactly_one_user_label_chooser_and_it_is_a_fallback():
                      for line in CONSOLE_HTML.read_text().splitlines())
     sites = re.findall(r'row\.speaker\s*\|\|\s*"[^"]*"', code)
     assert sites == ['row.speaker || "untagged"'], sites
-    #: The branch above it is the robot's own sources, by `turns.source`.
+    #: The branch above it is the robot's own sources, by `turns.source`. BRIEF 535 adds `timer`.
     robot_sources = ('const ROBOT_SOURCES = ["social", "presence", '
-                     '"iv_proposal", "iv_proposal_deliver", "inner_life"];')
+                     '"iv_proposal", "iv_proposal_deliver", "inner_life", "timer"];')
     assert robot_sources in code
     #: AND THE RESOLVED NAME IS READ FIRST NOW. The same slice of source that
     #: carried `assert "label" not in chooser` carries the opposite: the

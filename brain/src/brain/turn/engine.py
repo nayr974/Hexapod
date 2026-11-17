@@ -151,6 +151,7 @@ from .states import (
     ROBOT_TURN_SOURCES,
     SOCIAL_TRIGGER,
     SPOKEN_ROBOT_TRIGGERS,
+    TIMER_TRIGGER,
     Admission,
     RunState,
 )
@@ -487,6 +488,11 @@ class _Session:
     task: asyncio.Task[None] | None = None
     stream: Any = None
     turn_seq: int = 0
+    #: BRIEF 535: timers held while a reply of his (or another timer) speaks,
+    #: oldest first, each with its gate decision. Never merged, coalesced or
+    #: dropped BUSY: `_promote_locked` starts the first the moment the slot
+    #: frees.
+    timers: list[tuple[Turn, GateDecision]] = dataclasses.field(default_factory=list)
 
 
 def _run_row_error(run: Run, state: RunState) -> str | None:
@@ -932,6 +938,10 @@ class RunEngine:
                     return run.run_id, (Admission.PREEMPT if preempted else Admission.RUN_NOW)
 
                 if turn.priority <= active.priority:
+                    if turn.trigger == TIMER_TRIGGER:
+                        #: BRIEF 535: a timer waits for the reply to END.
+                        session.timers.append((turn, decision))
+                        return turn.run_id, Admission.QUEUED
                     # BRIEF 530: VOICE WINS OVER PERCEPTION. A merge folds a
                     # fragment of HIS speech into his turn in flight; a turn
                     # that is not a person's (a presence wake, an inner-life
@@ -5673,12 +5683,21 @@ class RunEngine:
         seen empty between a run's terminal and its successor's start
         (`engine.py:14-15`, "mutated only under a short admission lock").
         """
-        if session.queued is None or self._closed:
+        if (session.queued is None and not session.timers) or self._closed:
             return
         async with self._admit:
             self._promote_locked(session)
 
     def _promote_locked(self, session: _Session) -> None:
+        if session.timers and session.active is None:
+            #: BRIEF 535: a held timer fires the moment the reply ends, ahead
+            #: of the queue; his queued words wait from now, not age out.
+            timer, held = session.timers.pop(0)
+            if session.queued is not None:
+                session.queued.enqueued_at = self.clock.now()
+            run = self._start_run(session, timer, mark_queued(held))
+            session.task = self._spawn(self._drive(session, run), f"drive:{run.run_id}")
+            return
         if session.queued is None:
             return
         if self.clock.now() - session.queued.enqueued_at > self.queue_age_cap_s:

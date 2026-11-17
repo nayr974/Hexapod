@@ -1252,13 +1252,25 @@ TASK_DESCRIPTION = (
     "is done when due. Pass his words for times and days ('morning', 'eight', "
     "'thursday'); a part of the day takes a default hour. Say back the `said` "
     "line in your own words. 'Not now' or 'later' about a due task is "
-    "`change` with `later`."
+    "`change` with `later`. A TIMER is `kind: timer` -- 'set a timer for ten "
+    "minutes', 'in 25 minutes ...', 'at three thirty, do ...': `in_minutes` or a "
+    "`time`, a `label`, and optionally `do`. At its time a timer goes off ALOUD "
+    "and does its act whoever is there, even asleep or told to be quiet; it "
+    "fires once. 'Remind me' is a task, not a timer. Where his words could be "
+    "either, say which you set. 'How long is left' is `list`: `remaining`."
 )
 
 TASK_PARAMETERS: Mapping[str, Any] = {
     "type": "object",
     "properties": {
         "action": {"type": "string", "enum": ["schedule", "change", "remove", "list"]},
+        "kind": {"type": "string", "enum": list(mind_intentions.KINDS),
+                 "description": "task (waits for him; 'remind me') or timer (goes off "
+                                "aloud at its time). For schedule; task by default."},
+        "in_minutes": {"type": "number",
+                       "description": "For a timer: minutes from now, e.g. 25."},
+        "label": {"type": "string",
+                  "description": "For a timer: its name, said when it goes off."},
         "do": {"type": "string",
                "description": "The act, starting with look, say, tell, ask, play or search."},
         "repeat": {"type": "string", "enum": list(mind_intentions.REPEATS),
@@ -1766,7 +1778,28 @@ def build(config: ToolsConfig) -> list[Tool]:
         if action == "list":
             tasks = await asyncio.to_thread(mind_intentions.list_tasks, store, now=now)
             return {"ok": True, "tasks": tasks, "count": len(tasks)}
-        if action == "schedule":
+        kind = arguments.get("kind", mind_intentions.KIND_TASK)
+        if kind not in mind_intentions.KINDS:
+            return {"ok": False, "error": "`kind` is task or timer"}
+        #: BRIEF 535: the timer's own fields, refused here when malformed.
+        minutes = arguments.get("in_minutes")
+        if minutes is not None and (isinstance(minutes, bool)
+                                    or not isinstance(minutes, (int, float))):
+            return {"ok": False, "error": "`in_minutes` must be a number"}
+        if arguments.get("label") is not None and not isinstance(arguments.get("label"), str):
+            return {"ok": False, "error": "`label` must be a string"}
+        if kind == mind_intentions.KIND_TASK and action == "schedule" and (
+                minutes is not None or arguments.get("label") is not None):
+            return {"ok": False, "error": "`in_minutes` and `label` are a timer's: "
+                                          "pass `kind: timer`"}
+        if action == "schedule" and kind == mind_intentions.KIND_TIMER:
+            if arguments.get("do") is not None and not isinstance(arguments.get("do"), str):
+                return {"ok": False, "error": "`do` must be a string"}
+            asked_by = str(arguments.get("asked_by") or "ryan")
+            row, said, why = await asyncio.to_thread(
+                mind_intentions.schedule_timer, store, arguments, now=now, source=source,
+                asked_by=asked_by)
+        elif action == "schedule":
             do = arguments.get("do")
             if not isinstance(do, str):
                 return {"ok": False, "error": "`do` must be a string"}
@@ -1784,7 +1817,9 @@ def build(config: ToolsConfig) -> list[Tool]:
             return {"ok": False, "error": "`action` is schedule, change, remove or list"}
         if row is None:
             return {"ok": False, "error": why or "not kept"}
-        out = {"ok": True, "id": row["id"], "status": row["status"], "said": said}
+        out = {"ok": True, "id": row["id"], "status": row["status"], "said": said,
+               "kind": (mind_intentions.KIND_TIMER if mind_intentions.is_timer(row)
+                        else mind_intentions.KIND_TASK)}
         if "is the default.)" in said:
             out["default"] = said.rsplit("(", 1)[-1].rstrip(".)")
         return out

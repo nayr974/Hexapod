@@ -41,6 +41,7 @@ from brain.context import history as history_mod
 from brain.mind_loop import deliver as deliver_mod
 from brain.mind_loop import inner_life as il_mod
 from brain.mind_loop import presence as presence_mod
+from brain.mind_loop import timers as timers_mod
 from brain.social import submit as submit_mod
 from brain.store import Store
 from brain.turn import engine as engine_mod
@@ -52,6 +53,8 @@ MIGRATION_0021 = (REPO / "brain" / "src" / "brain" / "store" / "migrations"
                   / "0021_turns_source_internal_paths.sql")
 MIGRATION_0023 = (REPO / "brain" / "src" / "brain" / "store" / "migrations"
                   / "0023_turns_source_inner_life.sql")
+MIGRATION_0025 = (REPO / "brain" / "src" / "brain" / "store" / "migrations"
+                  / "0025_turns_source_timer.sql")
 CONSOLE = REPO / "console" / "index.html"
 
 #: The four production builders, each called for real. A hand-built `Turn` would
@@ -85,6 +88,11 @@ def _builders(store: object) -> dict[str, object]:
         #: BRIEF 429: the fifth internal path, the inner life's pass.
         "inner_life": il_mod.InnerLife(loop).turn(il_mod.Trigger(
             il_mod.TRIGGER_ENDED, "the conversation ended", "think about it")),
+        #: BRIEF 535: the sixth, a timer he set firing.
+        "timer": timers_mod.TimerFirer(store, lambda: None, session_id="reachy").turn_for(
+            {"id": "timer pasta", "do": "say the pasta timer is up", "timer": {
+                "label": "pasta"}, "schedule": {"repeat": "once"}, "next_due_ts": 0.0},
+            now=0.0, run_id="t1"),
     }
 
 
@@ -111,6 +119,7 @@ def test_EVERY_PRODUCTION_ROBOT_BUILDER_GETS_ITS_OWN_SOURCE(builders) -> None:
         "iv_proposal": "iv_proposal",
         "iv_proposal_deliver": "iv_proposal_deliver",
         "inner_life": "inner_life",
+        "timer": "timer",
     }, got
 
 
@@ -122,7 +131,7 @@ def test_THE_FOUR_SOURCES_ARE_DISTINCT(builders) -> None:
     stayed green, so the distinctness is asserted on its own.
     """
     got = [engine_mod._turn_source(t) for t in builders.values()]
-    assert len(set(got)) == 5, got
+    assert len(set(got)) == 6, got
     assert None not in got
 
 
@@ -336,13 +345,16 @@ def test_THE_SCHEMA_AND_THE_MIGRATION_DECLARE_THE_SAME_EIGHT_VALUES() -> None:
     seven = {"voice", "web", "overheard", "social",
              "presence", "iv_proposal", "iv_proposal_deliver"}
     #: BRIEF 429: 0023 appends `inner_life`; 0021 stays the seven it shipped.
-    wanted = seven | {"inner_life"}
+    #: BRIEF 535: 0025 appends `timer`; 0023 stays the eight it shipped.
+    eight = seven | {"inner_life"}
+    wanted = eight | {"timer"}
     assert _check_values(SCHEMA.read_text("utf-8")) == wanted
-    assert _check_values(MIGRATION_0023.read_text("utf-8")) == wanted
-    assert _check_order(MIGRATION_0023.read_text("utf-8")) == _check_order(
+    assert _check_values(MIGRATION_0025.read_text("utf-8")) == wanted
+    assert _check_order(MIGRATION_0025.read_text("utf-8")) == _check_order(
         SCHEMA.read_text("utf-8"))
+    assert _check_values(MIGRATION_0023.read_text("utf-8")) == eight
     assert _check_values(MIGRATION_0021.read_text("utf-8")) == seven
-    assert len(wanted) == 8
+    assert len(wanted) == 9
     #: Every robot source the classifier can emit is in the domain, or the
     #: first such turn on the live robot is an IntegrityError.
     assert set(states.ROBOT_TURN_SOURCES.values()) <= wanted
@@ -425,6 +437,8 @@ def test_THE_REBUILD_KEEPS_EVERY_COLUMNS_VALUE(tmp_path) -> None:
 
     conn = sqlite3.connect(path)
     conn.executescript(MIGRATION_0023.read_text("utf-8"))
+    #: BRIEF 535: and 0025, the same rebuild one value wider.
+    conn.executescript(MIGRATION_0025.read_text("utf-8"))
     conn.close()
 
     after = Store.open(path).query("turns", where={"session_id": "reachy"}, order="id")[0]

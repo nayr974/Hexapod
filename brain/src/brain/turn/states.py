@@ -83,6 +83,11 @@ PRIORITY = {
     # partition (`ROBOT_TRIGGERS`): it is the robot's own pass, never a person
     # reaching for it.
     "inner_life": 25,
+    #: BRIEF 535 (decision 198): a timer he set, firing at its time. Above
+    #: every robot-own trigger (it preempts a remark or a greeting), below his
+    #: voice (100): it never cuts his reply -- `RunEngine.submit` holds it until
+    #: his reply ends (`_Session.timers`) -- and his speaking over it is his.
+    "timer": 90,
     "proactive": 20,
     "ritual": 20,
     "iv_proposal_deliver": 15,
@@ -145,6 +150,10 @@ IV_PROPOSAL_DELIVER_TRIGGER = "iv_proposal_deliver"
 #: pass's directive.
 INNER_LIFE_TRIGGER = "inner_life"
 
+#: BRIEF 535: the timer's firing turn (`mind_loop/timers.py`), its own source
+#: (migration 0025) so its directive renders as the robot's, never his.
+TIMER_TRIGGER = "timer"
+
 #: BRIEF 429: the inner life's pass is the FIFTH path and is named here, with
 #: the value `'inner_life'` (migration 0023 widens the CHECK). Until 429 its
 #: row was NULL and the history renderer put the robot's own directive under
@@ -156,6 +165,7 @@ ROBOT_TURN_SOURCES = {
     IV_PROPOSAL_TRIGGER: "iv_proposal",
     IV_PROPOSAL_DELIVER_TRIGGER: "iv_proposal_deliver",
     INNER_LIFE_TRIGGER: "inner_life",
+    TIMER_TRIGGER: "timer",
 }
 
 #: **BRIEF 398: A TURN WHOSE TEXT IS THE BRAIN'S OWN NOTE, NOT A LINE OF THE
@@ -194,7 +204,12 @@ SPOKEN_ROBOT_TRIGGERS: tuple[str, ...] = (
 #: WAKE_TRIGGERS is "a person is reaching for the robot": his voice, the
 #: console, and a person appearing in the room. Everything else in `PRIORITY`
 #: is the ROBOT'S OWN impulse, which is exactly what must not wake it.
-WAKE_TRIGGERS: tuple[str, ...] = ("voice", "web", PRESENCE_TRIGGER)
+#:
+#: BRIEF 535 (decision 198): A TIMER IS HIS REACHING TOO, by the clock he set
+#: ("the robot will actively wake and do what it was asked even if nobody is
+#: around"). It wakes the robot from a nap or doze and is not the robot's own
+#: impulse, so the asleep refusal and every volunteering door pass it by.
+WAKE_TRIGGERS: tuple[str, ...] = ("voice", "web", PRESENCE_TRIGGER, TIMER_TRIGGER)
 ROBOT_TRIGGERS: tuple[str, ...] = (
     "inner_voice",
     IV_PROPOSAL_TRIGGER,

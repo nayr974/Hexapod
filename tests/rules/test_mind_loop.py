@@ -584,11 +584,11 @@ def test_mining_keeps_voice_and_web_and_drops_every_other_source(store):
     allowed = _turns_source_check_values(store)
     assert allowed == {"voice", "web", "overheard", "social",
                        "presence", "iv_proposal", "iv_proposal_deliver",
-                       "inner_life"}, allowed
-    # EIGHT VALUES, NINE STATES: NULL is legal and is its own case (task 163);
-    # brief 429's migration 0023 appended `inner_life`.
+                       "inner_life", "timer"}, allowed
+    # NINE VALUES, TEN STATES: NULL is legal and is its own case (task 163);
+    # brief 429's migration 0023 appended `inner_life`, brief 535's 0025 `timer`.
     states = sorted(allowed) + [None]
-    assert len(states) == 9
+    assert len(states) == 10
 
     residents.mine_utterances(store, NOW)  # first sight: the cursor, no items
     written = {}
@@ -597,7 +597,7 @@ def test_mining_keeps_voice_and_web_and_drops_every_other_source(store):
         text = f"a synthesised line written on the {label} path"
         written[text] = source
         add_turn(store, text, source=source)
-    assert len(written) == 9, "the population is nine distinct rows, not zero"
+    assert len(written) == 10, "the population is ten distinct rows, not zero"
 
     got = residents.mine_utterances(store, NOW)
     kept = {i["text"] for i in got["items"]}
@@ -610,7 +610,7 @@ def test_mining_keeps_voice_and_web_and_drops_every_other_source(store):
     assert {written[t] for t in kept} == set(HIS_TURN_SOURCES)
     assert got["mined"] == 2
     # and the drop side, as a count with its denominator rather than a shape
-    assert len(written) - len(kept) == 7
+    assert len(written) - len(kept) == 8
 
 
 def test_mining_drops_overheard_because_it_is_another_human(store):
@@ -990,7 +990,9 @@ async def test_the_jobs_register_on_a_real_scheduler(store):
     #: arm whose config does not turn it off -- the first knob job that is.
     #: 364: TWENTY-TWO. `mind_say` is registered from its own additive call
     #: site in `attach` and has NO knob (decision 83), so it is in every arm.
-    assert len(registered) == 22
+    #: 535: TWENTY-THREE. `mind_timers`, the timers' firing, with no knob.
+    assert len(registered) == 23
+    assert "mind_timers" in registered
     assert "mind_say" in registered
     assert "mind_music_scrobble" in registered
     names = {j["name"] for j in scheduler.health()["jobs"]}
@@ -1127,7 +1129,8 @@ async def test_the_knob_OFF_registers_exactly_the_jobs_it_always_did(store):
     #: 318: TWENTY-ONE. `mind_activities` is registered from `knob_jobs` and
     #: its knob DEFAULTS ON (RYAN-DECISIONS 26 answer 4), so it is in every
     #: arm whose config does not turn it off -- the first knob job that is.
-    assert len(registered) == 22, "the knob-off arm changed the registration count"
+    #: 535: and `mind_timers`.
+    assert len(registered) == 23, "the knob-off arm changed the registration count"
 
 
 async def test_the_knob_ON_withholds_route_and_appraise_and_NOTHING_ELSE(store):
@@ -1346,7 +1349,8 @@ async def test_the_SPEECH_KNOB_OFF_registers_NO_agenda_job(store):
     #: 318: TWENTY-ONE. `mind_activities` is registered from `knob_jobs` and
     #: its knob DEFAULTS ON (RYAN-DECISIONS 26 answer 4), so it is in every
     #: arm whose config does not turn it off -- the first knob job that is.
-    assert len(registered) == 22, "the knob-off arm changed the registration count"
+    #: 535: and `mind_timers`.
+    assert len(registered) == 23, "the knob-off arm changed the registration count"
     assert registered[:len(JOB_SPECS)] == [spec.name for spec in JOB_SPECS]
 
 
@@ -1369,7 +1373,7 @@ async def test_the_SPEECH_KNOB_ON_adds_the_agenda_job_and_NOTHING_ELSE(store):
     #: 318: TWENTY-TWO, one more than before, because `mind_activities` is in
     #: BOTH arms -- its knob defaults ON. The assertion that matters here is
     #: the DIFFERENCE two lines up, which is unchanged.
-    assert len(on_names) == 23
+    assert len(on_names) == 24  # 535: `mind_timers`
     #: And it reached the SCHEDULER, not merely the returned list: a job that is
     #: registered-but-unscheduled is a different state (`mind_deliver` lives in it),
     #: and the inverse mistake would be a job nothing ever fires.
@@ -1411,7 +1415,9 @@ async def test_the_INTERPRET_KNOB_OFF_registers_NO_interpret_job(store):
     #: arm whose config does not turn it off -- the first knob job that is.
     #: 364: TWENTY-TWO. `mind_say` is registered from its own additive call
     #: site in `attach` and has NO knob (decision 83), so it is in every arm.
-    assert len(registered) == 22
+    #: 535: TWENTY-THREE. `mind_timers`, the timers' firing, with no knob.
+    assert len(registered) == 23
+    assert "mind_timers" in registered
     assert "mind_say" in registered
     assert registered[:len(JOB_SPECS)] == [spec.name for spec in JOB_SPECS]
 
@@ -1462,7 +1468,7 @@ async def test_the_SPEECH_AND_INTERPRET_KNOBS_are_INDEPENDENT(store):
     #: 318: TWENTY-ONE. `mind_activities` is registered from `knob_jobs` and
     #: its knob DEFAULTS ON (RYAN-DECISIONS 26 answer 4), so it is in every
     #: arm whose config does not turn it off -- the first knob job that is.
-    assert len(set(both.attach(_FakeScheduler()))) == 24
+    assert len(set(both.attach(_FakeScheduler()))) == 25  # 535: `mind_timers`
 
 
 async def test_the_INTERPRET_HANDLER_reads_the_SCENE_ROW_and_refuses_an_empty_store(store):

@@ -628,7 +628,7 @@ RYAN_ROLE = TURN_ROLES[0]
 #:     source        TEXT CHECK (source IS NULL OR source IN
 #:                       ('voice', 'web', 'overheard', 'social',
 #:                        'presence', 'iv_proposal', 'iv_proposal_deliver',
-#:                        'inner_life')),
+#:                        'inner_life', 'timer')),
 #: **THIS QUOTE HAS NOW GONE STALE TWICE, AND IT IS THE CITATION THE WHOLE
 #: DESIGN RESTS ON.** It said three values until 2026-10-13, because `social`
 #: arrived in migration 0020 (task 137 E2) and the comment was never swept; it
@@ -643,7 +643,7 @@ RYAN_ROLE = TURN_ROLES[0]
 #: NOT a member of this tuple; see `TURN_SOURCE_UNLABELLED`. Eight values
 #: (brief 429's migration 0023 appended `inner_life`), NINE states.
 TURN_SOURCES = ("voice", "web", "overheard", "social",
-                "presence", "iv_proposal", "iv_proposal_deliver", "inner_life")
+                "presence", "iv_proposal", "iv_proposal_deliver", "inner_life", "timer")
 
 #: THE THREE BUCKETS, SLICED OUT OF THE CHECK ABOVE AND NEVER RETYPED -- the
 #: same convention as `RYAN_ROLE`. "A name two components both spell will be
@@ -675,7 +675,9 @@ OVERHEARD_SOURCES = TURN_SOURCES[2:3]
 #: 163 receipt and handed over the decision, as its docstring says it exists to.
 #: BRIEF 429 widened it to `[3:8]`: `inner_life`, the inner life's pass, is
 #: the robot's own turn.
-ROBOT_SOURCES = TURN_SOURCES[3:8]
+#: BRIEF 535 widened it to `[3:9]`: `timer` (migration 0025), a timer he set
+#: firing -- a turn the ROBOT wrote, whatever he asked of it.
+ROBOT_SOURCES = TURN_SOURCES[3:9]
 
 #: THE NAME FOR THE FOURTH STATE THE COLUMN ADMITS, so that the census line is
 #: NAMED rather than blank. It is not folded into any bucket and not rendered

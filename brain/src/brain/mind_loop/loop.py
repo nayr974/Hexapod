@@ -755,6 +755,8 @@ class MindLoop:
         self.store = store
         self.gateway = gateway
         self.engine = engine
+        #: BRIEF 535: set by `timers.register_jobs` at attach.
+        self.timer_firer: Any = None
         self.config = config or MindConfig()
         #: Built once, by `_verdict_classifier`, and only behind the knob.
         self._taste_classifier: Any = None
@@ -2725,6 +2727,13 @@ class MindLoop:
             registered.extend(say.register_jobs(scheduler, self))
         except Exception:  # noqa: BLE001 - a missing faculty is not a dead loop
             log.warning("mind: mind_say could not be registered", exc_info=True)
+        #: BRIEF 535: the timers' firing, with no knob: a timer he set fires.
+        try:
+            from . import timers
+
+            registered.extend(timers.register_jobs(scheduler, self))
+        except Exception:  # noqa: BLE001 - a missing faculty is not a dead loop
+            log.warning("mind: the timers could not be registered", exc_info=True)
         try:
             from . import inner_life
 

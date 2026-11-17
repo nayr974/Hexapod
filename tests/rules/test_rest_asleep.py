@@ -109,8 +109,9 @@ async def test_THE_TRIGGERS_PARTITION_WITH_NO_REMAINDER():
         "every trigger in PRIORITY is wake-capable or the robot's own, with no "
         "remainder: a new one must be placed by hand"
     )
-    #: The three he named, and nothing else.
-    assert set(WAKE_TRIGGERS) == {"voice", "web", "presence"}
+    #: The three he named, and BRIEF 535's timer (decision 198: "the robot will
+    #: actively wake and do what it was asked even if nobody is around").
+    assert set(WAKE_TRIGGERS) == {"voice", "web", "presence", "timer"}
     #: The social submitter's trigger is the robot's own. This is the one that
     #: spoke at depth 1.0 on 2026-10-14.
     assert "proactive" in ROBOT_TRIGGERS

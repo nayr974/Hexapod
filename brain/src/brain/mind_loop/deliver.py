@@ -167,6 +167,8 @@ ROBOT_GROUNDING: dict[str, tuple[str, str | None]] = {
     #: grounding block (the person's session) rarely meets one; the key is here
     #: so no robot source falls through to "Ryan".
     "inner_life": ("you (thought to yourself)", "(a thought to yourself)"),
+    #: BRIEF 535: a timer he set, going off.
+    "timer": ("you (a timer he set went off)", "(a timer he set went off)"),
 }
 
 PROPOSER_SESSION = "reachy-iv"

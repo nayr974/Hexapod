@@ -2490,7 +2490,8 @@ class GateStack:
         `reason` is the trigger, so the `rest` frame says `presence` and the
         ledger's own rest rows can be joined to the arrival that caused them.
         """
-        if turn.trigger in ("voice", "web", "presence") and self.config.rest_mode != MODE_OFF:
+        #: BRIEF 535: and a timer, which wakes the robot to do what was asked.
+        if turn.trigger in WAKE_TRIGGERS and self.config.rest_mode != MODE_OFF:
             frame = self.wake_now("name" if name else turn.trigger)
             if frame is not None:
                 frames_out.append(frame)
