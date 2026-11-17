@@ -2079,7 +2079,15 @@ stopped). Now `register_state_callback` hears changes live and writes scrobble /
 tick asks the core; a silent link is dropped and rebuilt (lost/regained logged once); registration waits 10 s
 at most. No live scrobble yet (his own listening is the first). THE OFFICE ZONE IS INFERRED: asked of Ryan.
 Brief 511 written (a barged "mute yourself" still mutes).
-Next: 511; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+511 DONE (2026-11-17 01:29Z; b623ce181 on origin 01:18:28Z 11-17, published 01:18:52Z, E0, music linked; the ten
+minutes NOT CLEAN: 2 WARNINGs, `remember_fact`/`note_curiosity` "refused: a read-only turn may not change the
+world", older than 511: 6 on 11-15, 22 on 11-16; brief 512). Finding: with audio playing a barge already
+muted, before his words, so no take-back was possible; the mute was lost on an abort before audio, a
+barge-drop-queued, or TTS unavailable. Built: a cut, barge abort or barge drop HOLDS the request until his
+next admitted voice turn; a take-back (opening no/don't/nope/nah after filler, or never mind/forget it/cancel/
+don't mute/keep listening/not yet) writes `body.mute_taken_back`; any other words mute; other unheard ends mute
+at once; the row's cause carries ack, ack_end, barged_by. Gap: a barge with no words holds until his next turn.
+Next: 512; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2497,7 +2505,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 511 (a barged "mute yourself" still mutes) -> then briefs from it and his reports. THE PLANNING
+party once 347 is done. Order: 512 (a read-only turn is not offered the tools that write) -> then briefs from it and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2520,7 +2528,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 511 (`docs/tasks/511-a-barged-mute-still-mutes.md`): NOW. 476-510 LANDED (510: 67d925e08).
+2a. 512 (`docs/tasks/512-a-read-only-turn-is-not-offered-writing-tools.md`): NOW. 476-511 LANDED (511: b623ce181).
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
