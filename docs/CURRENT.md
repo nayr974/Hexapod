@@ -2139,7 +2139,14 @@ three 0, no social.decision rows since 10-30, decision-d3-flash on gx10-2 active
 Brief 519 written (a subject and its initials are one subject).
 DECISION 194 (2026-11-17 05:28Z): HE REPORTS his answer to the robot's own question ("She's my partner") was taken as
 overheard and not answered; brief 520 (the robot's question leaves the floor open to his answer).
-Next: 519, 520; HIS CALENDAR LINKS; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+519 DONE (2026-11-17 05:29Z; 470616338 on origin 05:17:00Z 11-17, published 05:17:22Z, E0; ten minutes NOT CLEAN: 1
+WARNING, an 801 ms hold in social-moment, `store.query` <- read_ahead.py:404 <- `person_last_bearing` <-
+`bid.address` <- `perform.address_listener`; brief 521). Rule 5, VIA_INITIALS, runs last: a capitalised or
+vowel-less token of >= 3 letters matches a run of 3-8 consecutive words, every word giving a letter. Live,
+read-only 04:46Z: 3 pairs none -> initials (interest "Magic: The Gathering" ~ interest "... Star Trek MTG
+starter set", likely merged at the next save; goal "find out if ryan is currently playing mtg..." ~ Magic by
+title and by title+subject); 0 changes in the other pairs.
+Next: 520, 521; HIS CALENDAR LINKS; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2557,7 +2564,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 519 (a subject and its initials are one subject) -> 520 (his answer to the robot's own question is his turn) -> then briefs from it and his reports. THE PLANNING
+party once 347 is done. Order: 520 (his answer to the robot's own question is his turn) -> 521 (no store read on the loop outside the read-ahead) -> then briefs from it and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2580,7 +2587,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 519 (`docs/tasks/519-a-subject-and-its-initials-are-one-subject.md`): NOW; then 520 (`docs/tasks/520-his-answer-to-the-robots-question-is-his-turn.md`). 476-517 LANDED (517: ce81c19c2); 518 a read, no commit.
+2a. 520 (`docs/tasks/520-his-answer-to-the-robots-question-is-his-turn.md`): NOW; then 521 (`docs/tasks/521-no-store-read-on-the-loop-outside-the-read-ahead.md`). 476-519 LANDED (519: 470616338); 518 a read, no commit.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
