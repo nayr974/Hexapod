@@ -2191,7 +2191,13 @@ No occasion arose without an instance.
 (a pool thread when on the loop); every `brain.health()` caller shares it; 522's console pre-read removed.
 DEFECT IN THE FIX, by its own finding: `brain.health` stays synchronous, so THE LOOP WAITS ON THE THREAD'S READ:
 the guard is quiet and the hold remains (brief 526). The 506 watch ended 13:27Z after 16 h with no goals.told.
-Next: 526; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+526 DONE (2026-11-17 14:11Z; 0ff4c660 on origin 13:59:35Z 11-17, published 13:59:51Z, W0 E0, no new guard line). The body's
+`health_route` awaits `Brain.health_awaited`; the console's `HealthMonitor.health` awaits
+`refresh_social_store_health`; other loop callers read the last awaited values; `off_the_loop` on the loop
+REFUSES. The test is an ordering (a second coroutine runs during a held read). KNOWN AND ACCEPTED: 521's live
+fallback still waits synchronously on its thread, but it logs each call site once, so a hold there is seen and
+its caller moved; it hides nothing. Brief 527 written (the audit for 506-526; docs only).
+Next: 527; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2609,7 +2615,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 526 (the loop does not wait on the health read either) -> then briefs from it and his reports. THE PLANNING
+party once 347 is done. Order: 527 (the audit is current for 506-526; docs only) -> then briefs from it and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2632,7 +2638,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 526 (`docs/tasks/526-the-loop-does-not-wait-on-the-health-read.md`): NOW. 476-525 LANDED (525: 9f0227ba8); 518, 523, 524 reads, no commit.
+2a. 527 (`docs/tasks/527-the-audit-is-current-for-506-526.md`): NOW, docs only. 476-526 LANDED (526: 0ff4c660); 518, 523, 524 reads, no commit.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
