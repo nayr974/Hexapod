@@ -2120,6 +2120,9 @@ class Brain:
         self.history_summary: dict[str, Any] | None = None
         self._history_loop: Any = None
         self._history_owed: str | None = None
+        #: BRIEF 531: overheard words open per session since the last seal
+        #: (`_on_overheard_row`).
+        self._overheard_open: dict[str, int] = {}
         #: Task 14 Part D.10: at most one summary call in flight in this
         #: process, whatever the sessions are doing. `SessionHistory` already
         #: allows one per region; on a robot with a second session open (the
@@ -5982,6 +5985,9 @@ class Brain:
         except Exception:  # noqa: BLE001 - a store hiccup is not a lost turn
             return
         row = rows[0] if rows else None
+        if row and row.get("role") == "user" and row.get("source") == "overheard":
+            self._on_overheard_row(row)
+            return
         # The user row of the same run is written first and is not terminal;
         # the assistant row is what `_finalize` writes, silence included.
         if not row or row.get("role") != "assistant":
@@ -5989,6 +5995,35 @@ class Brain:
         session = str(row.get("session_id") or "")
         if not session:
             return
+        self._overheard_open.pop(session, None)
+        try:
+            self._history_loop.call_soon_threadsafe(self._schedule_per_turn_seal, session)
+        except RuntimeError:  # pragma: no cover - the loop closed under us
+            return
+
+    def _on_overheard_row(self, row: dict[str, Any]) -> None:
+        """BRIEF 531: seal the region once a block of overheard lines is open.
+
+        An overheard row ends no run, so the reply-driven seal above never
+        took it, and while he was away the music's lines piled up open
+        between the last seal and the tail: his arrival prefilled them all
+        (step 0: 0.650 to 0.924 cached, each `cached_tokens` exactly the last
+        seal's prefix). Summed in the region's words and sealed a block at a
+        time -- a seal per line would pad a block per line toward the
+        ceiling -- so the open span a turn meets stays under one block, as
+        the per-turn seal keeps it for his own turns.
+        """
+        session = str(row.get("session_id") or "")
+        assembler = self.assembler
+        if not session or assembler is None:
+            return
+        from .context.history import WORDS_PER_TOKEN, overheard_line_words
+
+        total = self._overheard_open.get(session, 0) + overheard_line_words(row)
+        if total < int(max(1, int(getattr(assembler, "block", 0) or 0)) * WORDS_PER_TOKEN):
+            self._overheard_open[session] = total
+            return
+        self._overheard_open.pop(session, None)
         try:
             self._history_loop.call_soon_threadsafe(self._schedule_per_turn_seal, session)
         except RuntimeError:  # pragma: no cover - the loop closed under us

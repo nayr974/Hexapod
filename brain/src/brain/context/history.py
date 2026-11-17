@@ -307,6 +307,16 @@ HEARD_DURING_KEY = "heard_during_track"
 #: without it.
 HEARD_DURING_EVENT = "overheard.during_track"
 
+
+
+def overheard_line_words(row: Mapping[str, Any]) -> int:
+    """BRIEF 531: about the words one overheard row adds to the region (its
+    label, its text and a stamp), counted without a render. What
+    `Brain._on_turn_row` sums to seal the region once a block of overheard
+    lines is open; a seal per line would add a padded block per line."""
+    return _words(f"{HEARD_LABEL}: {_collapse(str(row.get('text') or ''))}") + 1
+
+
 #: `compaction.py:_who` returns the robot's own name for an assistant row.
 #: A knob (`BRAIN_HISTORY_ROBOT_LABEL`) because this brain's persona files are
 #: placeholders and the name is not in them yet.
@@ -1451,6 +1461,14 @@ class SessionHistory:
                 entry = None
             if entry is not None:
                 self._pending.append(entry)
+            if run is None and role == "user" and row.get("source") == OVERHEARD_SOURCE:
+                #: BRIEF 531: AN OVERHEARD LINE HAS NO REPLY TO WAIT FOR. Held
+                #: pending like a run's user row, it joined the region only
+                #: when the NEXT turn's own row flushed it -- after every seal
+                #: and warm -- so an arrival after an absence prefilled every
+                #: line the music left (step 0: 24000 cached of 36921). It
+                #: joins now, so a seal can take it before he is back.
+                added += self._flush_pending()
             if role == "assistant":
                 # Terminal: the pair is complete and joins the region. This
                 # runs whether or not the entry was kept: a cut promise is
