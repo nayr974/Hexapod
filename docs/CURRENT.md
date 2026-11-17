@@ -2178,7 +2178,15 @@ its own step (goals.py 2343, 2349, 3216, 4201 with `but=<own goal id>`, 1137 ski
 the question deferred and `own_work` runs the step first, as 497 intends. 508's 78 pairs were every pairing of
 13 live step texts, not pairs a caller forms, so its "false -> true" overstated the change. THE ITEM IS CLOSED.
 Brief 524 written (one read of the first live instances of 489-520's features).
-Next: 524; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+524 DONE (2026-11-17 12:32Z; a read, nothing built). First live instances since each publish: (1) 510/509 music: 0,
+NO OCCASION (all 41 ticks read Office stopped). (2) 489: 8 `body.mute_released`, first 11-15 21:04:08Z (11
+console mutes, 106 leaves). (3) 501/511: 0, no occasion (no "mute" in his 45 turns). (4) 506: 1
+`own_line.taken_up`, 11-17 05:07:01Z. (5) 520: 0, no occasion (no spoken robot line or turn of his since
+06:27:57Z). (6) 515: 0 `reply_thinking` over 10 spoken replies, none reads as thinking. (7) 513: 0 tasks, no
+occasion. (8) 514: 2 fetches, 4/4 ok; 0 briefings carried the block (the only briefing, 05:01Z, was before
+configuration). (9) 1 guard line, 12:22:23Z: the body server's `/health` reads state on the loop (brief 525).
+No occasion arose without an instance.
+Next: 525; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2596,7 +2604,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 524 (one read: have the features landed since 11-16 happened live) -> then briefs from it and his reports. THE PLANNING
+party once 347 is done. Order: 525 (the body server's health read leaves the loop) -> then briefs from it and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2619,7 +2627,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 524 (`docs/tasks/524-one-read-of-first-live-instances.md`): NOW, a read. 476-522 LANDED (522: c2db15075); 518 and 523 reads, no commit.
+2a. 525 (`docs/tasks/525-the-body-servers-health-read-leaves-the-loop.md`): NOW. 476-522 LANDED (522: c2db15075); 518, 523, 524 reads, no commit.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
