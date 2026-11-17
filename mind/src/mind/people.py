@@ -35,6 +35,7 @@ added by migration 0008.
 from __future__ import annotations
 
 import datetime as _dt
+import hashlib
 import logging
 import re
 import statistics
@@ -102,8 +103,20 @@ WARMTH_OPINION_KEEP = 0.8
 WARMTH_OPINION_BLEND = 0.2
 
 #: s7, `people.py:65`.
-PROVENANCE_SALIENCE = {"stated": 0.9, "observed": 0.6, "speculated": 0.3}
-PROVENANCES = tuple(PROVENANCE_SALIENCE)
+#:
+#: **BRIEF 540 (2): `inferred` IS A WORD THIS RECORD KNOWS, BELOW `observed`.**
+#: `remember_fact` has always offered `inferred` (`brain/tools/memory.py`'s
+#: `provenance` description) and this table lacked it, so `add_fact` filed every
+#: inferred fact as `observed` -- a step UP in standing by a missing name. It
+#: ranks between `observed` and `speculated` (a working value: a conclusion
+#: drawn, short of one seen). The curator's own enum (`PROVENANCES`) is still
+#: the section's three, so its schema is unchanged.
+PROVENANCE_SALIENCE = {"stated": 0.9, "observed": 0.6, "inferred": 0.45,
+                       "speculated": 0.3}
+PROVENANCES = ("stated", "observed", "speculated")
+#: BRIEF 540 (2): a provenance this table does not know files at the LOWEST
+#: standing, never `observed`: no path raises a fact by a name it lacks.
+UNKNOWN_PROVENANCE = "speculated"
 
 #: s7, `people.py:66-67,456-469,556-566`: the kind half-lives in days. "shared-
 #: interest facts resist culling (M5)" is the taste-overlap exemption below.
@@ -172,6 +185,108 @@ def tool_fact_in_force(payload: Mapping[str, Any], *, date: str) -> bool:
         return False
     valid_until = str(payload.get("valid_until") or "")
     return not (valid_until and valid_until < date)
+
+
+#: **BRIEF 540: THE `fact.<who>.<kind>.<slug>` GRAMMAR HAS ONE SPELLING, HERE.**
+#: It was `brain/tools/memory.py`'s, and `mind` imports no `brain`; the told
+#: fact below is written from `mind.curiosity.resolve`, so the grammar moved to
+#: the package both can import and `memory.py` imports it back (`slug`,
+#: `fact_key`), byte-for-byte what it computed before.
+FACT_SLUG_MAX = 48
+_NOT_KEY_SLUG = re.compile(r"[^a-z0-9]+")
+
+
+def key_slug(text: str, *, limit: int = FACT_SLUG_MAX) -> str:
+    """Lowercase, hyphenated, bounded, and stable for the same input."""
+    flat = _NOT_KEY_SLUG.sub("-", (text or "").strip().lower()).strip("-")
+    if not flat:
+        return "x"
+    if len(flat) <= limit:
+        return flat
+    digest = hashlib.sha256(flat.encode("utf-8")).hexdigest()[:8]
+    head = flat[: limit - 9].rstrip("-")
+    return f"{head}-{digest}"
+
+
+def fact_key(who: str, kind: str, fact: str) -> str:
+    """`fact.<who>.<kind>.<slug>`. The grammar 6.4 will read."""
+    return f"{FACT_KEY_PREFIX}{key_slug(who, limit=24)}.{kind}.{key_slug(fact)}"
+
+
+#: **BRIEF 540 (1): WHAT HE ANSWERS WHEN THE ROBOT ASKS IS KEPT AS WHAT HE TOLD
+#: IT.** `stated` is the existing word for "he said so" (`remember_fact`'s
+#: default and its description); the kind is `remember_fact`'s default too.
+TOLD_PROVENANCE = "stated"
+TOLD_KIND = "state"
+TOLD_WRITER = "mind.people"
+#: The memory family's ledger (`brain/tools/config.py`'s
+#: `DEFAULT_MEMORY_LEDGER_SOURCE`), where `remember_fact`'s row goes and where
+#: the automatic recall block looks for a fact's words (`context/recall.py`
+#: `_facts_in_force` reads `told_fact` beside `remember_fact`).
+TOLD_LEDGER_SOURCE = "memory"
+TOLD_EVENT = "told_fact"
+PERSON_TOPIC_PREFIX = "person:"
+
+
+def told_about(row: Mapping[str, Any]) -> str:
+    """Whom a question's answer is filed under: the person or subject it names
+    (`about`/`topic`, a `person:<name>` stripped), else him (`PRIMARY`)."""
+    for name in ("about", "topic"):
+        value = str(row.get(name) or "").strip()
+        if value.startswith(PERSON_TOPIC_PREFIX):
+            value = value[len(PERSON_TOPIC_PREFIX):].strip()
+        if value:
+            return value
+    return PRIMARY
+
+
+def told_fact(store: StoreLike, row: Mapping[str, Any], answer: str, *, curiosity: str,
+              source: str, now: float) -> str | None:
+    """His answer to a question put to him, written as a `fact.*` row he told it.
+
+    The row `remember_fact` writes (`who, fact, kind, provenance, pin,
+    valid_until, run_id, session_id, last_seen, first_seen, times`), so
+    `recall_memory`, the automatic recall block and `adopt_tool_facts` read it
+    as they read the tool's; plus the turn (`told_in`) and the question
+    (`question`, `curiosity`) it answers. The fact's words are his, with the
+    question, so it is found by what was asked as well as by what he said. A
+    person with no record still gets it under their key (decision 201). The
+    CALLER has judged the turn his (`agenda.resolve_asked`'s `his_sources`,
+    `inner_life.resolve_source`'s `is_his_turn`); this writes, it does not judge.
+    Returns the key, or None when there is nothing to write or it did not land.
+    """
+    words = truncate(" ".join(str(answer or "").split()), 400)
+    if not words or not str(source or "").startswith("turn:"):
+        return None
+    question = truncate(" ".join(str(row.get("question") or "").split()), 200)
+    who = told_about(row)
+    text = f'Asked "{question}", he said: "{words}"' if question else words
+    key = fact_key(who, TOLD_KIND, text)
+    try:
+        existing = store.get("state", key)
+    except Exception:  # noqa: BLE001 - a read that fails must not lose the write
+        existing = None
+    was = existing.get("json") if isinstance(existing, Mapping) else None
+    was = was if isinstance(was, Mapping) else {}
+    payload = {
+        "who": who, "fact": text, "kind": TOLD_KIND, "provenance": TOLD_PROVENANCE,
+        "pin": False, "valid_until": None, "run_id": None, "session_id": None,
+        "last_seen": now, "told_in": truncate(str(source), 500),
+        "question": question, "curiosity": str(curiosity or ""),
+        "first_seen": was.get("first_seen") or now,
+        "times": as_int(was.get("times")) + 1,
+    }
+    try:
+        store.set("state", key, {"json": payload}, writer=TOLD_WRITER)
+    except Exception:  # noqa: BLE001 - one answer never costs its resolver
+        log.warning("people: the told fact %s was not written", key, exc_info=True)
+        return None
+    append_ledger(store, TOLD_LEDGER_SOURCE, {
+        "event": TOLD_EVENT, "family": TOLD_LEDGER_SOURCE, "key": key, "who": who,
+        "fact": text, "kind": TOLD_KIND, "provenance": TOLD_PROVENANCE,
+        "told_in": payload["told_in"], "curiosity": payload["curiosity"]},
+        writer=TOLD_WRITER)
+    return key
 
 CURATE_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -856,7 +971,7 @@ def add_fact(record: dict[str, Any], text: str, *, kind: str, provenance: str,
             return None
     record["_seq"] = as_int(record.get("_seq")) + 1
     kind = kind if kind in FACT_HALFLIFE_D else "event"
-    provenance = provenance if provenance in PROVENANCE_SALIENCE else "observed"
+    provenance = provenance if provenance in PROVENANCE_SALIENCE else UNKNOWN_PROVENANCE
     row = {
         "id": f"{record.get('name')}-{record['_seq']}",
         "text": body,
@@ -1296,6 +1411,7 @@ __all__ = [
     "PRIMARY",
     "PROVENANCE_SALIENCE",
     "STATE",
+    "TOLD_PROVENANCE",
     "add_fact",
     "adopt_tool_facts",
     "apply_curation",
@@ -1306,9 +1422,11 @@ __all__ = [
     "decay_facts",
     "empty_state",
     "enrolled",
+    "fact_key",
     "familiarity_step",
     "forget",
     "is_stranger_key",
+    "key_slug",
     "load",
     "new_record",
     "nightly",
@@ -1321,6 +1439,8 @@ __all__ = [
     "show",
     "status_for",
     "tombstone_strangers",
+    "told_about",
+    "told_fact",
     "tool_fact_in_force",
     "warmth_step",
     "withdraw_fact",

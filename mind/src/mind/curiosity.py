@@ -700,6 +700,9 @@ RESOLVE_ROUTES = ("search", "look", "observe", "asked")
 #: the day's digest, it pursued nothing -- so it is counted apart from them.
 NIGHTLY_VIA = "nightly"
 RESOLVE_VIAS = (*RESOLVE_ROUTES, NIGHTLY_VIA)
+#: BRIEF 540: the asked route, and the citation of his turn it closes with.
+ROUTE_ASKED = "asked"
+TOLD_SOURCE_PREFIX = "turn:"
 
 
 def resolve(
@@ -747,6 +750,19 @@ def resolve(
         row["resolved_source"] = truncate(source, 500)
     row["last_touched_ts"] = now
     _write_row(store, key, row)
+    #: BRIEF 540 (1): HIS ANSWER IS KEPT WHERE RECALL READS. `recall_memory`
+    #: never reads a `curiosity.` row, so an answer left only on it was kept
+    #: nowhere findable unless the model also called `remember_fact`. Both
+    #: callers of the asked route have judged the turn his before they get here
+    #: (`agenda.resolve_asked`: `cooling._reply`'s `his_sources`;
+    #: `inner_life._resolve_curiosity`: `resolve_source`'s `is_his_turn`), so
+    #: an overheard line never reaches this.
+    told = None
+    if via == ROUTE_ASKED and source.startswith(TOLD_SOURCE_PREFIX) and answer:
+        from . import people
+
+        told = people.told_fact(store, row, str(answer), curiosity=key, source=source,
+                                now=now)
 
     if frivolous:
         _stamp_refractory(store, key, question, now)
@@ -758,7 +774,10 @@ def resolve(
     if people is not None and about:
         _warm(people, about, RESOLVE_PERSON_WARM)
     _render(store, now)
-    return {"ok": True, "frivolous": frivolous, "learned": bool(answer)}
+    out = {"ok": True, "frivolous": frivolous, "learned": bool(answer)}
+    if told:
+        out["told"] = told
+    return out
 
 
 def _stamp_refractory(store: StoreLike, key: str, question: str, now: float) -> None:

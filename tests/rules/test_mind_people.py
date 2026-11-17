@@ -132,8 +132,9 @@ def test_the_constants():
     assert (people.WARMTH_BASELINE, people.WARMTH_NOTE_CLAMP,
             people.WARMTH_HALFLIFE_D) == (0.1, 0.2, 45)
     assert (people.WARMTH_OPINION_KEEP, people.WARMTH_OPINION_BLEND) == (0.8, 0.2)
+    #: BRIEF 540: `inferred`, which `remember_fact` offers, ranks below observed.
     assert people.PROVENANCE_SALIENCE == {"stated": 0.9, "observed": 0.6,
-                                          "speculated": 0.3}
+                                          "inferred": 0.45, "speculated": 0.3}
     assert people.FACT_HALFLIFE_D == {"life": 3650, "trait": 365, "pref": 180,
                                       "relation": 180, "state": 21, "event": 90}
     assert people.FACT_ARCHIVE_FLOOR == 0.15

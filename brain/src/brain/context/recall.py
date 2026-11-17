@@ -726,6 +726,9 @@ def _scope_to_session(
 #: BRIEF 447: the memory family's withdrawal rows. They are the filing card of
 #: a fact taken back, never a memory, so the block does not show them.
 FACT_WITHDRAWAL_EVENTS = frozenset({"fact.retracted", "fact.superseded"})
+#: BRIEF 540: the rows that name a `fact.*` key -- the tool's, and his answer to
+#: a question put to him (`mind.people.told_fact`).
+FACT_EVENTS = frozenset({"remember_fact", "told_fact"})
 
 
 def _facts_in_force(
@@ -752,7 +755,7 @@ def _facts_in_force(
         rows = {int(r["id"]): r.get("json") for r in store.query("ledger", where={"id": ids})}
         payloads = {i: (json.loads(v) if isinstance(v, str) else v) for i, v in rows.items()}
         keys = sorted({str(p["key"]) for p in payloads.values()
-                       if isinstance(p, dict) and p.get("event") == "remember_fact"
+                       if isinstance(p, dict) and p.get("event") in FACT_EVENTS
                        and p.get("key")})
         facts = ({str(r["key"]): r.get("json") for r in store.query("state", where={"key": keys})}
                  if keys else {})
@@ -768,7 +771,7 @@ def _facts_in_force(
             event = payload.get("event")
             if event in FACT_WITHDRAWAL_EVENTS:
                 continue
-            fact = facts.get(str(payload.get("key") or "")) if event == "remember_fact" else None
+            fact = facts.get(str(payload.get("key") or "")) if event in FACT_EVENTS else None
             if isinstance(fact, str):
                 fact = json.loads(fact)
             if isinstance(fact, dict) and fact.get("fact"):

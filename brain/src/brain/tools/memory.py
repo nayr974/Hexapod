@@ -83,7 +83,6 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import datetime as _dt
-import hashlib
 import logging
 import re
 import time
@@ -94,10 +93,13 @@ from zoneinfo import ZoneInfo
 from mind.common import DEFAULT_TZ
 from mind.people import (
     FACT_RETRACTED,
+    FACT_SLUG_MAX,
     FACT_SUPERSEDED,
     FACT_WITHDRAWN,
+    key_slug,
     tool_fact_in_force,
 )
+from mind.people import fact_key as people_fact_key
 from mind.residents import KIND_FIELD, KIND_QUESTION
 
 from mind import intentions as mind_intentions
@@ -127,7 +129,7 @@ CURIOSITY_STATUS_OPEN = "open"
 
 #: Long enough to read, short enough to type. Past it the digest keeps two
 #: long facts with the same opening words apart.
-MAX_SLUG = 48
+MAX_SLUG = FACT_SLUG_MAX
 
 #: `memory_write` clips its text at 2,000 characters (`memory_tools.py:167`,
 #: reason not recorded); carried as the cap on every free-text field here, so
@@ -162,20 +164,16 @@ class SchemaError(Exception):
 
 
 def slug(text: str, *, limit: int = MAX_SLUG) -> str:
-    """Lowercase, hyphenated, bounded, and stable for the same input."""
-    flat = _NOT_SLUG.sub("-", (text or "").strip().lower()).strip("-")
-    if not flat:
-        return "x"
-    if len(flat) <= limit:
-        return flat
-    digest = hashlib.sha256(flat.encode("utf-8")).hexdigest()[:8]
-    head = flat[: limit - 9].rstrip("-")
-    return f"{head}-{digest}"
+    """Lowercase, hyphenated, bounded, and stable for the same input.
+
+    BRIEF 540: the one spelling is `mind.people.key_slug`, which a told fact
+    written from `mind` also keys by; this is that function."""
+    return key_slug(text, limit=limit)
 
 
 def fact_key(who: str, kind: str, fact: str) -> str:
-    """`fact.<who>.<kind>.<slug>`. The grammar 6.4 will read."""
-    return f"fact.{slug(who, limit=24)}.{kind}.{slug(fact)}"
+    """`fact.<who>.<kind>.<slug>`. The grammar 6.4 will read (`mind.people`'s)."""
+    return people_fact_key(who, kind, fact)
 
 
 #: BRIEF 447: what `forget_fact`'s `key` and `remember_fact`'s `replaces` must
@@ -347,17 +345,20 @@ def _recall_facts(store: Any, query: str, about: str | None,
             continue
         who = str(payload.get("who") or "")
         names |= _terms(who)
-        rows.append((str(when or ""), who, text, str(row.get("key") or "")))
+        #: BRIEF 540: a fact he told it in answer to a question names its turn.
+        told = str(payload.get("told_in") or "")
+        rows.append((str(when or ""), who, text, str(row.get("key") or ""),
+                     f"he told me ({told})" if told else ""))
     subject = want - names
     scored: list[tuple[int, str, str]] = []
-    for when, who, text, key in rows:
+    for when, who, text, key, told in rows:
         score = 0
         if want:
             held = _terms(text) if subject else _terms(f"{who} {text}")
             score = len((subject or want) & held)
             if not score:
                 continue
-        scored.append((score, when, fact_line(key, when[:16], who, text)))
+        scored.append((score, when, fact_line(key, when[:16], who, told, text)))
     scored.sort(key=lambda item: item[1], reverse=True)
     scored.sort(key=lambda item: item[0], reverse=True)
     counts["fact"] += len(scored)
