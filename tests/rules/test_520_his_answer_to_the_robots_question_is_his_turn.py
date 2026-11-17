@@ -94,7 +94,11 @@ def test_a_question_inside_a_reply_holds_it_open_too():
 
 
 def test_no_question_pending_holds_nothing_open():
-    assert floor(unprompted(REMARK))[:2] == (False, qf.WHY_NO_QUESTION)
+    #: 532 (decision 196): a spoken line that asked nothing opens the floor
+    #: too, for its reply window; past it, nothing is held open.
+    assert floor(unprompted(REMARK))[:2] == (True, qf.WHY_SPOKE)
+    assert floor(unprompted(REMARK), age_s=addr.REPLY_WINDOW_S * 4)[:2] == (
+        False, qf.WHY_WINDOW)
     #: A question he never heard (the line was not spoken) is no question.
     turns = unprompted()
     turns[-1]["speech_outcome"] = "silent"
@@ -209,7 +213,8 @@ async def test_the_same_line_with_no_question_pending_is_overheard_as_before(sto
     rig = Rig(store)
     await the_question_then(rig, said=REMARK, wait=addr.REPLY_WINDOW_S * 4)
     assert his_last(rig) == "overheard"
-    assert gate_rows(store)[-1]["detail"]["addressing"]["question"] == qf.WHY_NO_QUESTION
+    #: 532: the remark's own reply window has run out, so nothing holds.
+    assert gate_rows(store)[-1]["detail"]["addressing"]["question"] == qf.WHY_WINDOW
 
 
 @pytest.mark.asyncio

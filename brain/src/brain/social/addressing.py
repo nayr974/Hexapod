@@ -750,6 +750,7 @@ def step_voice(
     dismissal_confirmed: bool = False,
     run_id: str | None = None,
     question: bool = False,
+    spoke: bool = False,
 ) -> Step:
     """A `voice` turn arrives. The one question this module exists to answer.
 
@@ -782,6 +783,12 @@ def step_voice(
     conversation by `question` and is answered. The name and a confirmed
     dismissal are read above it and are untouched.
 
+    **BRIEF 532 / DECISION 196: `spoke`** is the same reading for a line the
+    robot spoke that asked nothing, inside its reply window
+    (`question_floor`'s `spoke`): it opens where `question` opens, by
+    `spoke`. Whichever route spoke, the floor is read from the one record
+    they all write, so this clause never depends on what that route noted.
+
     **260 AMENDMENT 2, AND IT IS A MEASURED FAULT AND NOT A CORNER.** Ryan
     said **"Not now, Reachy."** at 20:04Z on 2026-10-23 and the robot
     answered. Clauses 2 and 3 were the other way round, so an utterance
@@ -810,6 +817,9 @@ def step_voice(
     word = _roster_word(roster)
     chars = _chars(text)
     who = (speaker or "").strip() or None
+    #: 520 and 532: the floor's open, and the reason its row carries.
+    floor_by = (rows.ADDRESSING_BY_QUESTION if question
+                else rows.ADDRESSING_BY_SPOKE if spoke else None)
 
     if in_flight:
         return dataclasses.replace(
@@ -877,9 +887,9 @@ def step_voice(
         #: overheard, counted, the window left standing; the name and a
         #: confirmed dismissal are read above and are untouched.
         if state.who is None and (left is None or left > 0.0):
-            if question:
+            if floor_by is not None:
                 return _open(state, who=who, now=now,
-                             reason=rows.ADDRESSING_BY_QUESTION, token=None,
+                             reason=floor_by, token=None,
                              chars=chars, roster=word, run_id=run_id)
             return Step(
                 state=dataclasses.replace(state, overheard=state.overheard + 1),
@@ -916,16 +926,17 @@ def step_voice(
             in_flight=False,
             run_id=run_id,
             question=question,
+            spoke=spoke,
         )
         #: 520: a Step carries one row, and for his answer it is the open
         #: his turn caused, so the row agrees with the OPEN state it leaves;
         #: the window's run-out is the clock's and judged no utterance.
-        if after.transition is not None and after.why == rows.ADDRESSING_BY_QUESTION:
+        if after.transition is not None and after.why == floor_by:
             return after
         return dataclasses.replace(after, transition=shut.transition or after.transition)
 
-    if question:
-        return _open(state, who=who, now=now, reason=rows.ADDRESSING_BY_QUESTION,
+    if floor_by is not None:
+        return _open(state, who=who, now=now, reason=floor_by,
                      token=None, chars=chars, roster=word, run_id=run_id)
 
     if word in ROSTER_CANNOT_TELL:

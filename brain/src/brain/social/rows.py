@@ -564,12 +564,18 @@ ADDRESSING_BY_UNANSWERED = "unanswered"
 #: pending and his line is its answer (`question_floor`).
 ADDRESSING_BY_QUESTION = "question"
 
+#: **BRIEF 532 / DECISION 196: HIS REPLY TO ANY LINE THE ROBOT SPOKE.** The
+#: same open as `question` for a line that asked nothing, inside its reply
+#: window (`question_floor`'s `spoke`); a separate word so a reader can tell
+#: an answered question from a reply to a remark.
+ADDRESSING_BY_SPOKE = "spoke"
+
 ADDRESSING_REASONS: frozenset[str] = frozenset({
     ADDRESSING_BY_NAME, ADDRESSING_BY_ARRIVAL, ADDRESSING_BY_WAKE,
     ADDRESSING_BY_ADDRESSED, ADDRESSING_BY_REPLY, ADDRESSING_BY_REMARK,
     ADDRESSING_BY_DECAY, ADDRESSING_BY_DISMISSAL, ADDRESSING_BY_DEPARTURE,
     ADDRESSING_BY_MUTE, ADDRESSING_BY_SILENCE, ADDRESSING_BY_UNANSWERED,
-    ADDRESSING_BY_QUESTION,
+    ADDRESSING_BY_QUESTION, ADDRESSING_BY_SPOKE,
 })
 
 #: **BRIEF 385: A WINDOW OPENS ON SPEECH OR ON HIM, AND NOTHING ELSE.** The
@@ -1547,6 +1553,7 @@ __all__ = [
     "ADDRESSING_BY_REMARK",
     "ADDRESSING_BY_REPLY",
     "ADDRESSING_BY_QUESTION",
+    "ADDRESSING_BY_SPOKE",
     "ADDRESSING_BY_SILENCE",
     "ADDRESSING_BY_WAKE",
     "ADDRESSING_CHARS",

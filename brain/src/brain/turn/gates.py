@@ -2992,6 +2992,9 @@ class GateStack:
                 room, wall, max_age_s=self.config.floor_n_present_fresh_s
             ).why
             before = self.addressing
+            from ..social.question_floor import WHY_SPOKE
+
+            floor_why = question[1] if (question and question[0]) else None
             step = mod.step_voice(
                 before,
                 text=turn.text or "",
@@ -3020,8 +3023,10 @@ class GateStack:
                 #: (`note_arrival`, `note_robot_spoke`, the speech edges,
                 #: `tick`) pass nothing and their rows keep the null.
                 run_id=turn.run_id,
-                #: BRIEF 520: the pending question, read by `_question_floor`.
-                question=bool(question and question[0]),
+                #: BRIEF 520: the pending question, read by `_question_floor`;
+                #: 532: or a line it spoke that asked nothing, in its window.
+                question=floor_why is not None and floor_why != WHY_SPOKE,
+                spoke=floor_why == WHY_SPOKE,
             )
             if step.why == _social_rows().ADDRESSING_WHY_NO_WHO:
                 self._addressing_counts["reply_refused_no_who"] += 1
@@ -3085,7 +3090,7 @@ class GateStack:
             return await asyncio.to_thread(
                 question_floor.read, self.store, session_id=turn.session_id,
                 text=turn.text or "", speaker=turn.speaker,
-                speaker_epoch=turn.speaker_epoch, n_present=n_present)
+                speaker_epoch=turn.speaker_epoch, n_present=n_present, wall=wall)
         except Exception as exc:  # noqa: BLE001
             log.debug("addressing: the question floor was not read", exc_info=True)
             if self._swallowed is not None:

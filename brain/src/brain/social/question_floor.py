@@ -1,4 +1,27 @@
-"""BRIEF 520: a question the robot put to him leaves the floor open to his answer.
+"""BRIEFS 520 AND 532: when the robot has spoken to him, his next line is his turn.
+
+**532 (decision 196) WIDENED 520 FROM A QUESTION TO ANY SPOKEN LINE.** At
+16:03:34Z on 2026-11-17 the robot spoke up on his arrival ("... the briefing
+has three stories if you want them.", turn 29687): no "?", so 520's floor did
+not apply, and the window it opened was aimed at nobody (the roster held only
+the not-yet-resolved `anon:450ed9`), so both of his lines (turns 29688,
+29689) were ruled `addressing:no_who` and stored overheard. The record read
+here is the one every speaking route writes -- the robot's newest `spoken`
+assistant row on his session, whether it was a reply, a remark or own line,
+a briefing offer, a task told, an arrival greeting or the inner voice's
+delivered line -- so no route can open the floor by one bookkeeping and
+leave it shut by another. What differs is only how long "next" lasts:
+
+* a QUESTION (a `?` in its words) holds the floor until one of the closes
+  below, with no clock (520, decision 194);
+* a line that asked nothing holds it for the reply window,
+  `addressing.REPLY_WINDOW_S` from the line's end (the row's `ts` plus its
+  `spoken_ms`): 296's measured edge, inside which every turn of his was a
+  reply and past which none was, and the window 271's `unanswered` close
+  already shuts an open conversation on (decision 104 (b)). Past it the
+  floor is `window` and the ordinary rules judge.
+
+The closes below hold for both.
 
 Decision 194 (Ryan, 2026-11-17: "the robot asked a question, but when I
 answered the answer "She's my partner" was overheard and not responded to").
@@ -52,6 +75,11 @@ from typing import Any
 log = logging.getLogger("brain.social.question_floor")
 
 WHY_QUESTION = "question"
+#: 532: a spoken line of the robot's that asked nothing, inside its window.
+WHY_SPOKE = "spoke"
+#: 532: that line's reply window has run out (a question has none).
+WHY_WINDOW = "window"
+#: No spoken line of the robot's in the rows read (520's word, kept).
 WHY_NO_QUESTION = "no_question"
 WHY_ANSWERED = "answered"
 WHY_SUBJECT = "subject"
@@ -61,7 +89,8 @@ WHY_TOLD_SILENT = "told_silent"
 WHY_OTHER_SPEAKER = "other_speaker"
 WHY_UNREAD = "unread"
 WHYS: frozenset[str] = frozenset({
-    WHY_QUESTION, WHY_NO_QUESTION, WHY_ANSWERED, WHY_SUBJECT, WHY_CONVERSATION,
+    WHY_QUESTION, WHY_SPOKE, WHY_WINDOW, WHY_NO_QUESTION, WHY_ANSWERED, WHY_SUBJECT,
+    WHY_CONVERSATION,
     WHY_MUTED, WHY_TOLD_SILENT, WHY_OTHER_SPEAKER, WHY_UNREAD,
 })
 #: Whether the question was the robot's reply to him or a line it raised.
@@ -102,10 +131,12 @@ def _off_subject(text: Any, about: Any, lexicon: Any) -> bool:
 def floor(turns: Sequence[Mapping[str, Any]], *, text: str, speaker: str | None,
           speaker_epoch: str | None, n_present: int, muted: bool | None = False,
           ended: Sequence[float] = (), about: Any = None,
-          lexicon: Any = None) -> tuple[bool, str, dict[str, Any]]:
+          lexicon: Any = None, age_s: float | None = None,
+          window_s: float | None = None) -> tuple[bool, str, dict[str, Any]]:
     """`(open, why, detail)` for his line `text`. `turns` are the session's
     rows oldest first, ending before this line; `ended` the conversation-end
-    instants after the question. Pure, and no clock."""
+    instants after the robot's line; `age_s` seconds since that line ended
+    (None: not known, no bound). Pure: the caller reads the clock."""
     from mind import subject
 
     from .addressing import dismissal_candidate_in
@@ -116,20 +147,28 @@ def floor(turns: Sequence[Mapping[str, Any]], *, text: str, speaker: str | None,
     at = next((i for i in range(len(turns) - 1, -1, -1)
                if turns[i].get("role") == "assistant"
                and turns[i].get("speech_outcome") == SPOKEN), None)
-    if at is None or not asks(turns[at].get("text")):
+    if at is None:
         return False, WHY_NO_QUESTION, detail
     asked = turns[at]
+    question = asks(asked.get("text"))
     before, after = turns[:at], turns[at + 1:]
     prompt = next((t for t in reversed(before) if t.get("role") == "user"
                    and t.get("run_id") and t.get("run_id") == asked.get("run_id")), None)
     detail = {"question_turn": asked.get("id"),
               "kind": (KIND_UNPROMPTED if prompt is not None
-                       and prompt.get("source") == UNPROMPTED_SOURCE else KIND_REPLY)}
+                       and prompt.get("source") == UNPROMPTED_SOURCE else KIND_REPLY),
+              "asked": question,
+              "route": (prompt.get("source") if prompt is not None else None)}
     last = next((t for t in reversed(before) if _his(t)), None)
     if last is not None and dismissal_candidate_in(str(last.get("text") or "")) is not None:
         return False, WHY_TOLD_SILENT, detail
     if any(_his(t) for t in after):
         return False, WHY_ANSWERED, detail
+    if not question and age_s is not None:
+        from .addressing import REPLY_WINDOW_S
+
+        if age_s >= (REPLY_WINDOW_S if window_s is None else window_s):
+            return False, WHY_WINDOW, detail
     if (last is not None and speaker and last.get("speaker") and n_present > 1
             and speaker_epoch and last.get("speaker_epoch") == speaker_epoch
             and last.get("speaker") != speaker):
@@ -141,14 +180,33 @@ def floor(turns: Sequence[Mapping[str, Any]], *, text: str, speaker: str | None,
              and t.get("speaker") == speaker and not _his(t)]
     if any(_off_subject(t.get("text"), about, lexicon) for t in (*heard, {"text": text})):
         return False, WHY_SUBJECT, detail
-    return True, WHY_QUESTION, detail
+    return True, (WHY_QUESTION if question else WHY_SPOKE), detail
+
+
+def _age(asked: Mapping[str, Any], wall: float | None) -> float | None:
+    """Seconds from the robot's line's end (`ts` + `spoken_ms`) to `wall`;
+    an unreadable stamp is past any window (fail closed for a statement)."""
+    from mind import common
+
+    if wall is None:
+        return None
+    stamp = common.epoch(asked.get("ts"))
+    if stamp is None:
+        return float("inf")
+    try:
+        spoken = max(0.0, float(asked.get("spoken_ms") or 0) / 1000.0)
+    except (TypeError, ValueError):
+        spoken = 0.0
+    return wall - (stamp + spoken)
 
 
 def read(store: Any, *, session_id: str, text: str, speaker: str | None,
-         speaker_epoch: str | None, n_present: int) -> tuple[bool, str, dict[str, Any]]:
+         speaker_epoch: str | None, n_present: int,
+         wall: float | None = None) -> tuple[bool, str, dict[str, Any]]:
     """`floor` over the store: the session's newest rows, the mute, the
-    question's subject (506's own line when the question is that line) and
-    the conversation-end edges after it. Never raises."""
+    line's subject (506's own line when it is that line), the
+    conversation-end edges after it and, for a line that asked nothing, its
+    age at `wall`. Never raises."""
     try:
         from mind import common, subject
 
@@ -164,7 +222,8 @@ def read(store: Any, *, session_id: str, text: str, speaker: str | None,
         ended: list[float] = []
         about = None
         lexicon = None
-        if not muted and asked is not None and asks(asked.get("text")):
+        age_s = _age(asked, wall) if asked is not None else None
+        if not muted and asked is not None:
             stamp = common.epoch(asked.get("ts"))
             if stamp is not None:
                 ended = own_line.ended_after(store, {"at": stamp})
@@ -174,13 +233,14 @@ def read(store: Any, *, session_id: str, text: str, speaker: str | None,
             lexicon = subject.lexicon(store)
         return floor(turns, text=text, speaker=speaker, speaker_epoch=speaker_epoch,
                      n_present=n_present, muted=muted, ended=ended, about=about,
-                     lexicon=lexicon)
+                     lexicon=lexicon, age_s=age_s)
     except Exception:  # noqa: BLE001 - a fault is no floor; the ordinary rules judge
-        log.warning("question_floor: the robot's question was not read", exc_info=True)
+        log.warning("question_floor: the robot's line was not read", exc_info=True)
         return False, WHY_UNREAD, {}
 
 
 __all__ = ["ENDED_EDGES", "KIND_REPLY", "KIND_UNPROMPTED", "SCAN", "WHYS", "WHY_ANSWERED",
            "WHY_CONVERSATION", "WHY_MUTED", "WHY_NO_QUESTION", "WHY_OTHER_SPEAKER",
-           "WHY_QUESTION", "WHY_SUBJECT", "WHY_TOLD_SILENT", "WHY_UNREAD", "asks",
+           "WHY_QUESTION", "WHY_SPOKE", "WHY_SUBJECT", "WHY_TOLD_SILENT", "WHY_UNREAD",
+           "WHY_WINDOW", "asks",
            "floor", "read"]
