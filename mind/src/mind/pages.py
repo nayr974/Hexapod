@@ -464,11 +464,12 @@ def mint(store: StoreLike, state: dict[str, Any], name: object, *, kind: str, re
 
 def _filing(*, ref: str, kind: str, standing: str, of: object = None, text: str = "",
             pid: str = "", subject: str = "", name: str = "",
-            page_kind: str = interests.KIND_SUBJECT, may_mint: bool = False
-            ) -> dict[str, Any]:
+            page_kind: str = interests.KIND_SUBJECT, may_mint: bool = False,
+            via: str = VIA_KEY, words: Sequence[str] = ()) -> dict[str, Any]:
     return {"ref": ref, "kind": kind, "standing": standing, "of": of, "text": text,
             "pid": pid, "subject": subject, "name": name or subject,
-            "page_kind": page_kind, "may_mint": may_mint}
+            "page_kind": page_kind, "may_mint": may_mint, "via": via,
+            "words": [str(w) for w in words]}
 
 
 def _fact_rows(store: StoreLike) -> list[tuple[str, dict[str, Any]]]:
@@ -644,7 +645,6 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     forgotten = forgotten_ids(store)
     held, out = membership(series(store))
     filings, withdrawn = collect_keyed(store, state, day=day)
-    filings += collect_matched(store, state, digest, target_date, tz=tz)
     #: 541: what may mint a page goes first, so a row that cannot mint (a
     #: heard fact, a question) still finds the page a row after it mints in
     #: the same pass, whatever order the keys sort in. Stable otherwise.
@@ -652,39 +652,47 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     counts = {"filed": 0, "candidates": 0, "minted": 0, "unfiled": 0, "refused": 0,
               "no_page": 0}
     pages: dict[str, dict[str, Any]] = {}
-    lex = None
-    for item in filings:
-        if lex is None:
-            from . import subject as _subject
 
-            lex = _subject.lexicon(store, interests_state=state)
-        entry = resolve_entry(state, pid=item["pid"], subject=item["subject"], lexicon=lex)
-        if item["pid"] in forgotten:
-            counts["refused"] += 1
-            continue
-        if entry is None and item["may_mint"]:
-            entry = mint(store, state, item["name"], kind=item["page_kind"],
-                         ref=item["ref"], now=now, standing=item["standing"],
-                         forgotten=forgotten)
-            counts["minted"] += 1 if entry is not None else 0
-            lex = None
-        if entry is None:
-            counts["no_page"] += 1
-            continue
-        if (item["page_kind"] == interests.KIND_PERSON and item["kind"] in (K_FACT, K_PERSON)
-                and str(entry.get(interests.ID_FIELD) or "") == item["pid"]):
-            #: A finding can mint the subject "Allison" (`interests.feed`)
-            #: before any fact names her; the entry under her slug is hers.
-            entry[interests.KIND_FIELD] = interests.KIND_PERSON
-        if str(entry.get(interests.ID_FIELD) or "") in forgotten:
-            counts["refused"] += 1
-            continue
-        page = _page_for(pages, entry, held, out, store)
-        via = item.get("via") or VIA_KEY
-        if file(store, page, item["ref"], kind=item["kind"], via=via,
-                standing=item["standing"], now=now, of=item["of"], text=item["text"],
-                words=item.get("words") or ()):
-            counts["candidates" if via == VIA_MATCHED else "filed"] += 1
+    def apply(items: Sequence[Mapping[str, Any]]) -> None:
+        from . import subject as _subject
+
+        lex = None
+        for item in items:
+            if lex is None:
+                lex = _subject.lexicon(store, interests_state=state)
+            entry = resolve_entry(state, pid=item["pid"], subject=item["subject"],
+                                  lexicon=lex)
+            if item["pid"] in forgotten:
+                counts["refused"] += 1
+                continue
+            if entry is None and item["may_mint"]:
+                entry = mint(store, state, item["name"], kind=item["page_kind"],
+                             ref=item["ref"], now=now, standing=item["standing"],
+                             forgotten=forgotten)
+                counts["minted"] += 1 if entry is not None else 0
+                lex = None
+            if entry is None:
+                counts["no_page"] += 1
+                continue
+            if (item["page_kind"] == interests.KIND_PERSON
+                    and item["kind"] in (K_FACT, K_PERSON)
+                    and str(entry.get(interests.ID_FIELD) or "") == item["pid"]):
+                #: A finding can mint the subject "Allison" (`interests.feed`)
+                #: before any fact names her; the entry under her slug is hers.
+                entry[interests.KIND_FIELD] = interests.KIND_PERSON
+            if str(entry.get(interests.ID_FIELD) or "") in forgotten:
+                counts["refused"] += 1
+                continue
+            page = _page_for(pages, entry, held, out, store)
+            via = item.get("via") or VIA_KEY
+            if file(store, page, item["ref"], kind=item["kind"], via=via,
+                    standing=item["standing"], now=now, of=item["of"], text=item["text"],
+                    words=item.get("words") or ()):
+                counts["candidates" if via == VIA_MATCHED else "filed"] += 1
+
+    apply(filings)
+    #: Route 3 after route 1, so a page minted tonight is matched tonight.
+    apply(collect_matched(store, state, digest, target_date, tz=tz))
     if counts["minted"]:
         interests.enforce_cap(state, now)
     interests.save(store, state, now=now)
@@ -742,11 +750,224 @@ def tombstone(page: Mapping[str, Any]) -> dict[str, Any]:
     return stone
 
 
+# ------------------------------------------- route 3: by the one matcher (3.2)
+
+#: The ledger source and event of a marked moment (`residents.MEMORY_SOURCE`,
+#: `MOMENT_EVENT`): the memory tool's and `residents.admit_moment`'s.
+MOMENT_SCAN = 500
+
+
+def moment_standing(payload: Mapping[str, Any], turn_source: str = "") -> str:
+    """A marked moment's standing. One the microphone's overheard turn
+    prompted is `heard`; every other is `thought`: an inner-life note by the
+    firewall (`REFLECTIVE_SOURCES`), and a moment marked on a turn of his
+    because its words are the robot's, not his. Pure."""
+    if turn_source == OVERHEARD_SOURCE:
+        return HEARD
+    return ledger_standing(payload.get("source") or "memory")
+
+
+def day_texts(store: StoreLike, digest: Any, target_date: _date, *,
+              tz: str = DEFAULT_TZ) -> list[dict[str, Any]]:
+    """The day's rows that have words and no key to a page: his turns and the
+    overheard ones (`source IN voice, web, overheard`, the live session),
+    marked moments and the robot's own notes, the day's episode, and every
+    fact in force (a `fact.ryan.*` row may name another subject). Each
+    `{ref, kind, standing, of, text, own}`; `own` is the page a fact already
+    belongs to by key. Reads only; never raises."""
+    from . import daynotes, episodic, people
+
+    day = target_date.isoformat()
+    out: list[dict[str, Any]] = []
+    session = str(getattr(digest, "session_id", "") or "")
+    for row in interests.his_turns(store, target_date, tz=tz, session_id=session,
+                                   sources=(*HIS_SOURCES, OVERHEARD_SOURCE)):
+        out.append({"ref": f"t{row.get('id')}", "kind": K_TURN,
+                    "standing": turn_standing(row.get("source")), "of": row.get("ts"),
+                    "text": str(row.get("text") or ""), "own": ""})
+    try:
+        start, end = daynotes.note_day_bounds(target_date, tz)
+        sources: dict[str, str] = {}
+        for row in store.query("ledger", where={"source": "memory", "event": "mark_moment"},
+                               order="id desc", limit=MOMENT_SCAN):
+            payload = row.get("json")
+            at = epoch(row.get("ts"))
+            if not isinstance(payload, Mapping) or at is None or not start <= at < end:
+                continue
+            text = str(payload.get("moment") or "").strip()
+            if text:
+                out.append({"ref": f"l{row.get('id')}", "kind": K_MOMENT, "of": row.get("ts"),
+                            "standing": moment_standing(
+                                payload, run_source(store, payload.get("run_id"), sources)),
+                            "text": text, "own": ""})
+        # DRAFT-UNVERIFIED: the episode's text members (`summary`, `beats`) are read
+        # as `episodic.chapter_messages` reads them; no test here builds a real one.
+        episode = episodic.episode_for(episodic.load(store), day)
+        if isinstance(episode, Mapping):
+            text = " ".join([str(episode.get("summary") or ""),
+                             *(str(b) for b in (episode.get("beats") or ()))]).strip()
+            if text:
+                out.append({"ref": f"day:{day}", "kind": K_DAY, "standing": THOUGHT,
+                            "of": None, "text": text, "own": ""})
+        for key, payload in _fact_rows(store):
+            if payload.get("fact") and people.tool_fact_in_force(payload, date=day):
+                out.append({"ref": key, "kind": K_FACT, "of": payload.get("last_seen"),
+                            "standing": fact_standing(
+                                payload, run_source(store, payload.get("run_id"), sources)),
+                            "text": str(payload.get("fact")), "own": fact_who(key)})
+    except Exception:  # noqa: BLE001 - a read never costs the pass
+        log.warning("pages: the day's rows could not all be read", exc_info=True)
+    return out
+
+
+def page_names(entry: Mapping[str, Any]) -> list[str]:
+    """What a page goes by: its topic and its `names` (3.5, aliases)."""
+    names = [str(entry.get("topic") or ""),
+             *(str(n) for n in (entry.get(interests.NAMES_FIELD) or ()))]
+    return [n for n in dict.fromkeys(" ".join(n.split()) for n in names) if n]
+
+
+def match_page(text: object, entry: Mapping[str, Any], lexicon: Any = None) -> Any:
+    """Is a text on this page's subject? THE ONE MATCHER's turn mode
+    (`subject.turn_on`) against each name the page goes by, one name at a
+    time. The `subject.Match` (falsy: not on it). Pure."""
+    from . import subject as _subject
+
+    for name in page_names(entry):
+        found = _subject.turn_on(text, name, lexicon=lexicon)
+        if found:
+            return found
+    return _subject.Match()
+
+
 def collect_matched(store: StoreLike, state: Mapping[str, Any], digest: Any,
                     target_date: _date, *, tz: str = DEFAULT_TZ) -> list[dict[str, Any]]:
-    """Route 3 (landing 2). Landing 1 files by key only."""
-    del store, state, digest, target_date, tz
-    return []
+    """Route 3: the day's rows the one matcher puts on a page, as CANDIDATES
+    (`via: matched`, the words matched on the row). A candidate is listed and
+    counts for nothing until the nightly card writer keeps it; it never mints
+    a page, whatever its standing."""
+    from . import subject as _subject
+
+    texts = day_texts(store, digest, target_date, tz=tz)
+    if not texts:
+        return []
+    lex = _subject.lexicon(store, interests_state=state)
+    live = [e for e in interests.entries(state, status=None)
+            if not e.get(interests.MERGED_INTO_FIELD) and e.get(interests.ID_FIELD)]
+    out: list[dict[str, Any]] = []
+    for row in texts:
+        for entry in live:
+            pid = str(entry[interests.ID_FIELD])
+            if pid == row["own"]:
+                continue
+            found = match_page(row["text"], entry, lex)
+            if found:
+                out.append(_filing(ref=row["ref"], kind=row["kind"], standing=row["standing"],
+                                   of=row["of"], pid=pid, via=VIA_MATCHED,
+                                   words=found.words))
+    return out
+
+
+# ------------------------------------ route 2: by the writer, as it writes
+
+
+def file_written(store: StoreLike, ref: str, *, kind: str, standing: str, now: float,
+                 pid: str = "", subject: str = "", name: str = "",
+                 page_kind: str = interests.KIND_SUBJECT, may_mint: bool = False,
+                 of: object = None, text: str = "") -> str:
+    """Route 2: file a row its writer just wrote, on the writer's own worker
+    thread. Returns the page id, or "" when no page takes it (no page and no
+    mint, a tombstone, already there). Never raises: filing never costs the
+    write, and the nightly catch-up files what this missed."""
+    try:
+        if pid and pid in forgotten_ids(store):
+            return ""
+        state = interests.load(store)
+        lex = None
+        if subject and not pid:
+            from . import subject as _subject
+
+            lex = _subject.lexicon(store, interests_state=state)
+        entry = resolve_entry(state, pid=pid, subject=subject, lexicon=lex)
+        changed = False
+        if entry is None and may_mint:
+            entry = mint(store, state, name or subject, kind=page_kind, ref=ref, now=now,
+                         standing=standing)
+            changed = entry is not None
+        if entry is None:
+            return ""
+        if (page_kind == interests.KIND_PERSON and kind == K_FACT
+                and str(entry.get(interests.ID_FIELD) or "") == pid
+                and interests.kind_of(entry) != interests.KIND_PERSON):
+            entry[interests.KIND_FIELD] = interests.KIND_PERSON
+            changed = True
+        if changed:
+            interests.enforce_cap(state, now)
+            interests.save(store, state, now=now)
+            entry = interests._merged_target(state, entry)
+        ident = str(entry.get(interests.ID_FIELD) or "")
+        if not ident or ident in forgotten_ids(store):
+            return ""
+        page = load_page(store, ident) or empty_page(ident)
+        if page.get("forgotten"):
+            return ""
+        page["name"] = str(entry.get("topic") or "")
+        page["kind"] = interests.kind_of(entry)
+        if not file(store, page, ref, kind=kind, via=VIA_WRITER, standing=standing, now=now,
+                    of=of, text=text):
+            return ""
+        save_page(store, page, now=now)
+        return ident
+    except Exception:  # noqa: BLE001 - filing never costs the write
+        log.warning("pages: a written row was not filed", exc_info=True)
+        return ""
+
+
+def file_fact(store: StoreLike, key: str, payload: Mapping[str, Any], *, now: float,
+              turn_source: str | None = None) -> str:
+    """`remember_fact`'s row, on its person's page the same minute. A fact
+    about him is not filed here (he has no page; the matcher finds the
+    subjects it names at night). `turn_source` is the asking turn's
+    (`ToolContext.turn_source`); unknown, the run's turn is read."""
+    who = fact_who(key)
+    if not who or who == PRIMARY:
+        return ""
+    source = str(turn_source or "") or run_source(store, payload.get("run_id"))
+    return file_written(store, key, kind=K_FACT, standing=fact_standing(payload, source),
+                        now=now, pid=who, name=str(payload.get("who") or who),
+                        page_kind=interests.KIND_PERSON, may_mint=True,
+                        of=payload.get("last_seen"))
+
+
+def file_question(store: StoreLike, key: str, payload: Mapping[str, Any], *,
+                  now: float) -> str:
+    """`note_curiosity`'s row, on the page its own `topic` names
+    (`person:<name>`, or a subject a page already holds). A question is the
+    robot's own (`thought`) and mints nothing."""
+    topic = " ".join(str(payload.get("topic") or "").split())
+    if not topic:
+        return ""
+    if topic.lower().startswith("person:"):
+        who = topic.split(":", 1)[1].strip()
+        return file_written(store, key, kind=K_CURIOSITY, standing=THOUGHT, now=now,
+                            pid=person_id(who), name=who, page_kind=interests.KIND_PERSON)
+    return file_written(store, key, kind=K_CURIOSITY, standing=THOUGHT, now=now,
+                        subject=topic)
+
+
+def withdraw(store: StoreLike, ref: str, *, now: float, why: str = WHY_WITHDRAWN) -> list[str]:
+    """3.5: a withdrawn or replaced row leaves EVERY page at once, in code
+    (one `page.unfiled` row per page that held it). Returns those page ids.
+    Never raises."""
+    left: list[str] = []
+    try:
+        for page in all_pages(store):
+            if member(page, ref) is not None and unfile(store, page, ref, why=why, now=now):
+                save_page(store, page, now=now)
+                left.append(str(page["id"]))
+    except Exception:  # noqa: BLE001 - the withdrawal itself stands
+        log.warning("pages: a withdrawn row was not unfiled", exc_info=True)
+    return left
 
 
 # --------------------------------------------------------------- the readers
@@ -796,6 +1017,8 @@ __all__ = [
     "HELD_CANDIDATE", "HELD_KEPT", "KINDS", "KNOWABLE", "LEDGER_SOURCE", "MINTING",
     "PASS_EVENT", "PASS_STATE", "SEEN", "STANDINGS", "STATE_PREFIX", "THOUGHT", "TOLD",
     "VIA_KEY", "VIA_MATCHED", "VIA_WRITER", "all_pages", "collect_keyed", "counts_of",
+    "collect_matched", "day_texts", "file_fact", "file_question", "file_written",
+    "match_page", "moment_standing", "page_names", "withdraw",
     "empty_page", "evidence_ref", "fact_standing", "fact_who", "file", "forgotten_ids",
     "is_page_id", "ledger_standing", "load_page", "lookup", "member", "members",
     "membership", "mint", "mint_refusal", "nightly", "page_key", "person_id",

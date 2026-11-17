@@ -930,6 +930,33 @@ def _rearm_near(store: Any, question: str, key: str) -> str | None:
 
 
 # --------------------------------------------------------------------------
+# topic pages (topics-design-draft 3.2 route 2): filed by the writer
+# --------------------------------------------------------------------------
+
+
+def _file_fact_on_its_page(store: Any, key: str, payload: Mapping[str, Any],
+                           turn_source: str | None) -> None:
+    """Called on the write's own worker thread, right after the write, so a
+    fact is on its page before the tool returns. `pages.file_written` never
+    raises; this guard is for the import."""
+    try:
+        from mind import pages as mind_pages
+
+        mind_pages.file_fact(store, key, payload, now=time.time(), turn_source=turn_source)
+    except Exception:  # noqa: BLE001 - filing never costs the write
+        log.warning("%s was not filed to a page", key, exc_info=True)
+
+
+def _file_question_on_its_page(store: Any, key: str, payload: Mapping[str, Any]) -> None:
+    try:
+        from mind import pages as mind_pages
+
+        mind_pages.file_question(store, key, payload, now=time.time())
+    except Exception:  # noqa: BLE001
+        log.warning("%s was not filed to a page", key, exc_info=True)
+
+
+# --------------------------------------------------------------------------
 # topic pages (topics-design-draft 3.7): `about` naming a page
 # --------------------------------------------------------------------------
 
@@ -1244,6 +1271,13 @@ def _withdraw(store: Any, source: str, key: str, base: Mapping[str, Any], *,
                              date=_today().isoformat(), status=status)
     except Exception:  # noqa: BLE001 - the mark stands; the nightly also archives the copy
         log.warning("the people copy of %s was not archived", key, exc_info=True)
+    #: TOPIC PAGES (3.5): a withdrawn or replaced fact leaves every page at once.
+    try:
+        from mind import pages as mind_pages
+
+        mind_pages.withdraw(store, key, now=time.time())
+    except Exception:  # noqa: BLE001 - the mark stands; the nightly also unfiles it
+        log.warning("%s was not unfiled from its pages", key, exc_info=True)
 
 
 # --------------------------------------------------------------------------
@@ -1782,6 +1816,9 @@ def build(config: ToolsConfig) -> list[Tool]:
                          and was.get("valid_until") != valid_until)
             stored = _upsert_state(ctx.store, key, dict(payload))
             _append_ledger(ctx.store, source, entry)
+            #: TOPIC PAGES (3.2 route 2): on its page the same minute.
+            _file_fact_on_its_page(ctx.store, key, stored,
+                                   getattr(ctx, "turn_source", None))
             for old in targets:
                 _withdraw(ctx.store, source, old, _base(ctx, FACT_SUPERSEDED_EVENT),
                           status=FACT_SUPERSEDED, superseded_by=key)
@@ -2003,6 +2040,7 @@ def build(config: ToolsConfig) -> list[Tool]:
             stored = _upsert_state(ctx.store, key, dict(payload),
                                    carry=CURIOSITY_CARRIED)
             _append_ledger(ctx.store, source, entry)
+            _file_question_on_its_page(ctx.store, key, stored)
             return stored
 
         try:

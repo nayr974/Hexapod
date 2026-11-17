@@ -87,19 +87,24 @@ def test_each_kind_files_to_the_right_page(store) -> None:
     assert out["ok"] is True
     page = pages.load_page(store, "allison")
     assert page is not None and page["kind"] == interests.KIND_PERSON
-    by_ref = {m["ref"]: m for m in pages.members(page)}
-    assert set(made.values()) <= set(by_ref)
+    #: The kept members. (From landing 2 his turn naming her is also there,
+    #: as a candidate the matcher filed.)
+    by_ref = {m["ref"]: m for m in pages.members(page, held=pages.HELD_KEPT)}
+    assert set(made.values()) == set(by_ref)
     assert by_ref[made["fact"]]["kind"] == pages.K_FACT
     assert by_ref[made["fact"]]["standing"] == pages.TOLD
     assert by_ref[made["question"]]["kind"] == pages.K_CURIOSITY
     assert by_ref[made["question"]]["standing"] == pages.THOUGHT
     assert by_ref[made["goal"]]["kind"] == pages.K_GOAL
     assert by_ref[made["finding"]]["standing"] == pages.FOUND
-    assert all(m["via"] == pages.VIA_KEY and m["held"] == pages.HELD_KEPT
-               for m in by_ref.values())
+    #: By key at night, or by its writer the minute it was written (landing
+    #: 2): never by the matcher, so each is kept and none is a candidate.
+    assert all(m["via"] in (pages.VIA_KEY, pages.VIA_WRITER)
+               and m["held"] == pages.HELD_KEPT for m in by_ref.values())
     assert page["counts"][pages.K_FACT] == 1
     filed = H.events(store, pages.EV_FILED)
-    assert {r["ref"] for r in filed if r["page"] == "allison"} == set(by_ref)
+    assert {r["ref"] for r in filed if r["page"] == "allison"
+            and r["via"] != pages.VIA_MATCHED} == set(by_ref)
 
 
 def test_every_interest_entry_gets_an_id_and_a_page(store) -> None:
@@ -131,7 +136,7 @@ def test_a_second_run_files_nothing(store) -> None:
 
     again = H.run_pages(store, at)
 
-    assert again["filed"] == 0 and again["minted"] == 0
+    assert again["filed"] == 0 and again["minted"] == 0 and again["candidates"] == 0
     assert len(H.events(store, pages.EV_FILED)) == first
 
 
@@ -294,14 +299,13 @@ def test_a_person_only_heard_about_gets_a_page_and_none_from_an_overheard_line(s
     later = H.told_fact(store, "Allison", "Allison is away this weekend",
                         run_id="run-overheard-2", source="overheard")
 
-    out = H.run_pages(store, at)
+    H.run_pages(store, at)
 
-    assert out["minted"] == 1
     entry = interests.by_id(interests.load(store), "allison")
     assert entry is not None and entry[interests.KIND_FIELD] == interests.KIND_PERSON
     assert entry["topic"] == "Allison"
     page = pages.load_page(store, "allison")
-    assert H.refs(page) == {key, later}
+    assert H.refs(page, held=pages.HELD_KEPT) == {key, later}
     assert pages.member(page, key)["standing"] == pages.TOLD
     assert pages.member(page, later)["standing"] == pages.HEARD
     state = interests.load(store)

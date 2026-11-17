@@ -908,9 +908,14 @@ def _stems(text: object) -> set[str]:
 
 
 def his_turns(store: StoreLike, day: _date, *, tz: str = DEFAULT_TZ,
-              session_id: str = "") -> list[dict[str, Any]]:
+              session_id: str = "",
+              sources: Sequence[str] = HIS_SOURCES) -> list[dict[str, Any]]:
     """HIS turns of the robot-day `day` (`daynotes.note_day_bounds`), oldest
-    first: role user, `source IN HIS_SOURCES`, the live session only."""
+    first: role user, `source IN HIS_SOURCES`, the live session only.
+
+    TOPIC PAGES: `sources` widens the read for the one caller that files
+    overheard rows too (`pages.collect_matched`, which marks them `heard`);
+    the default is his and nothing else."""
     from . import daynotes
 
     start, end = daynotes.note_day_bounds(day, tz)
@@ -923,7 +928,7 @@ def his_turns(store: StoreLike, day: _date, *, tz: str = DEFAULT_TZ,
         return []
     out = []
     for row in rows:
-        if str(row.get("source") or "") not in HIS_SOURCES:
+        if str(row.get("source") or "") not in sources:
             continue
         if str(row.get("session_id") or session) != session:
             continue

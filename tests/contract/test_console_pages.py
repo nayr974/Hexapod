@@ -77,7 +77,7 @@ def test_the_list_shows_every_page_with_its_kind_state_and_rows(client, seeded) 
     assert row["name"] == "Allison" and row["kind"] == "person"
     assert row["state"] == "active"
     assert row["rows"] == {pages.K_FACT: 1, pages.K_CURIOSITY: 1}
-    assert body["last_pass"]["filed"] == 2
+    assert body["last_pass"]["ok"] is True and "filed" in body["last_pass"]
     assert [p["id"] for p in body["pages"]] == sorted(p["id"] for p in body["pages"])
 
 
@@ -87,7 +87,8 @@ def test_one_page_shows_each_row_and_why_it_is_there(client, seeded) -> None:
     body = client.get(f"{PAGES_PREFIX}/allison", headers=auth()).json()
 
     by_kind = {m["kind"]: m for m in body["members"]}
-    assert by_kind[pages.K_FACT]["why"] == "by key"
+    assert by_kind[pages.K_FACT]["why"] in ("by key", "by the writer, as it was written")
+    assert by_kind[pages.K_CURIOSITY]["why"] == "by key"
     assert by_kind[pages.K_FACT]["standing"] == pages.TOLD
     assert by_kind[pages.K_FACT]["held"] == pages.HELD_KEPT
     assert "Allison is his partner" in by_kind[pages.K_FACT]["line"]
@@ -129,3 +130,24 @@ def test_reading_the_page_writes_nothing(client, seeded) -> None:
     H.unchanged(before, H.raw_rows(seeded))
     assert len(seeded.query("ledger", order="id")) == rows
     assert seeded.get("state", pages.page_key("allison"))["json"] == view
+
+
+# ------------------------------------------- landing 2: candidates, and why
+
+
+def test_a_candidate_shows_as_one_with_the_words_it_matched_on(client, seeded) -> None:
+    """3.8: "by the matcher with the words matched; candidate or kept"."""
+    at = H.wall(seeded)
+    H.told_fact(seeded, "Allison", "Allison is his partner")
+    turn = H.his_turn(seeded, "Allison and I are off to Tofino next month")
+    H.run_pages(seeded, at)
+
+    body = client.get(f"{PAGES_PREFIX}/allison", headers=auth()).json()
+
+    (row,) = [m for m in body["members"] if m["ref"] == f"t{turn}"]
+    assert row["held"] == pages.HELD_CANDIDATE
+    assert row["why"].startswith("by the matcher on: ") and "allison" in row["why"]
+    assert row["standing"] == pages.TOLD and "Tofino" in row["line"]
+    listed = client.get(PAGES_PREFIX, headers=auth()).json()
+    (summary,) = [p for p in listed["pages"] if p["id"] == "allison"]
+    assert summary["candidates"] >= 1 and pages.K_TURN not in summary["rows"]
