@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
 """A process found by its ENTRY POINT, never by a pattern over a command line.
 
+**`tools/wait_on.sh` NO LONGER CALLS THIS (brief 537)**: a box-wide lookup by
+name is a listing, and `wait_on.sh pid pytest` waited on other worktrees'
+suites through it. `pid` takes a number only. This module stays for its two
+readers in `tests/test_wait_on.py` (`is_entry`, `ancestors`).
+
 Brief 345, and the reason is two processes still stranded on gx10-2 tonight:
 both are `pgrep -f pytest` waiters written by earlier agents, and **`pgrep -f`
 matches the searcher's own command line**, which contains the pattern by

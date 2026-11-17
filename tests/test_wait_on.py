@@ -348,32 +348,72 @@ def test_345_A_WAIT_ON_THIS_PROCESSS_OWN_TREE_IS_REFUSED_NOT_ENTERED():
     assert "ANCESTOR of this process" in got.stderr, got.stderr
 
 
-def test_345_PYTEST_IS_MATCHED_BY_ENTRY_POINT_AND_THIS_RUN_IS_NOT_ITS_OWN_SUBJECT():
-    """**THE CURE gx10-1 MEASURED, DRIVEN FROM INSIDE THE SUBJECT.**
+@pytest.fixture()
+def same_named(tmp_path):
+    """Processes whose argv says `pytest` and which are NOT the subject.
 
-    This arm runs inside a pytest process. A `pgrep -f pytest` issued from here
-    matches at least this process and the pgrep itself -- the CONTROL below
-    asserts exactly that, so the arm is measuring the fault and not the
-    fixture -- and a waiter built on it (`until ! pgrep -f ...; do sleep; done`)
-    can never release. That is the shape of the two processes stranded on this
-    box tonight.
-
-    `wait_on.sh pid pytest` resolves the ENTRY POINT out of `ps -eo pid=,args=`
-    and excludes this process and every ancestor of it BY PID, so from inside
-    the only pytest run on the box it answers DONE -- the honest answer, since
-    the only pytest it could have found was the one asking.
+    Brief 537. Two shapes, each started HERE and each stopped BY ITS OWN PID
+    in teardown (CLAUDE.md, PROCESSES), never by a name: one whose ENTRY POINT
+    is `pytest` (argv[0] is a link named `pytest` to this python, the exact
+    shape another worktree's suite has), and one that only CARRIES the word
+    (`python3 -c ... pytest`). The factory returns a Popen; it does not wait.
     """
-    control = subprocess.run(["pgrep", "-f", "pytest"], capture_output=True, text=True)
-    assert control.returncode == 0 and control.stdout.strip(), (
-        "the control did not match: this arm cannot measure the pgrep fault",
-        control.stdout, control.stderr)
+    made: list[subprocess.Popen] = []
+    link = tmp_path / "pytest"
+    link.symlink_to(sys.executable)
+
+    def start(seconds: float, entry: bool = True) -> subprocess.Popen:
+        code = f"import time; time.sleep({seconds})"
+        argv = [str(link), "-c", code] if entry else [sys.executable, "-c", code, "pytest"]
+        proc = subprocess.Popen(argv)
+        made.append(proc)
+        return proc
+
+    yield start
+    for proc in made:
+        if proc.poll() is None:
+            os.kill(proc.pid, 15)
+        proc.wait(timeout=10)
+
+
+def test_537_A_NAME_IS_REFUSED_NOT_MATCHED_ACROSS_THE_BOX(same_named):
+    """**THE FAULT THREE GATES SHOWED ON 2026-11-17.** `wait_on.sh pid pytest`
+    resolved the NAME across the whole box, so another worktree's suite kept it
+    waiting: "STILL-WAITING after 2s -- running: 74848 .../python3 -m pytest".
+    A wait is on the thing you were GIVEN, by its pid; a name names every
+    process on the box that has it. So a name is REFUSED (exit 2, before the
+    first sleep) -- here with a same-named decoy alive, which before 537 made
+    this exit 3."""
+    decoy = same_named(30)
+    time.sleep(0.3)
+    assert decoy.poll() is None, "the decoy is not running: this arm measures nothing"
 
     got = wait_on("pid", "pytest", "--max", "2", poll=1)
 
-    assert got.returncode == 0, got.stdout
+    assert got.returncode == 2, (got.returncode, got.stdout, got.stderr)
+    assert "REFUSED" in got.stderr and "wants a NUMBER" in got.stderr, got.stderr
+    assert got.stdout == "", got.stdout
+    assert decoy.poll() is None, "the tool touched a process it was not given"
+
+
+def test_537_A_PID_RETURNS_WHEN_IT_EXITS_WHILE_SAME_NAMED_DECOYS_LIVE(same_named):
+    """The proof the brief asks for: the subject is waited on by the PID it was
+    given and the wait ends when THAT pid exits, though two processes whose
+    argv says `pytest` (one by entry point, one by a bare word) stay alive the
+    whole time. The subject itself is pytest-named, so nothing but its pid
+    tells it from the decoys."""
+    decoys = [same_named(30), same_named(30, entry=False)]
+    subject = same_named(2)
+    time.sleep(0.3)
+    assert all(d.poll() is None for d in decoys), "a decoy is not running"
+
+    got = wait_on("pid", str(subject.pid), "--max", "10", poll=1)
+
+    assert got.returncode == 0, (got.stdout, got.stderr)
     line = one_line(got)
-    assert "DONE after 0s" in line, line
-    assert "self and ancestors excluded" in line, line
+    assert line.startswith(f"wait_on pid {subject.pid}: DONE after "), line
+    assert line.endswith(("-- gone", "-- zombie")), line
+    assert all(d.poll() is None for d in decoys), "a decoy exited: the arm proves nothing"
 
 
 def test_345_AN_ENTRY_POINT_IS_A_FIELD_OF_ARGV_AND_NOT_A_SUBSTRING():

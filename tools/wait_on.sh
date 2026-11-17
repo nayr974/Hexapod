@@ -5,7 +5,7 @@
 #   tools/wait_on.sh ref   <take-ref-or-name>  [--max 590]
 #   tools/wait_on.sh unit  <unit-or-glob>      [--max 590]
 #   tools/wait_on.sh file  <path>              [--max 590]
-#   tools/wait_on.sh pid   <pid|entry-point>   [--max 590]
+#   tools/wait_on.sh pid   <pid>               [--max 590]
 #
 # **WHY IT EXISTS, from the measurement and not from the principle.** Decision
 # 117 has said since 2026-10-29 that "a WAIT is one sleeping command or a
@@ -319,25 +319,23 @@ read_file() {
   return 1
 }
 
-#: `pid` TAKES A PID OR AN ENTRY POINT, AND NEITHER IS A PATTERN.
-#: A number is the pid. ANYTHING ELSE is an entry point -- `pytest`, or
-#: `python -m pytest` -- resolved by `tools/wait_on_entry.py`, which reads
-#: `ps -eo pid=,args=` in python and compares argv[0]'s BASENAME and the
-#: `-m <module>` form. That is the whole cure for the two `pgrep -f pytest`
-#: waiters still stranded on this box: `pgrep -f` matches the searcher's own
-#: command line, and this never reads its own argv at all -- it excludes this
-#: process and every ancestor of it by pid.
+#: `pid` TAKES A PID AND NOTHING ELSE (brief 537). Until 537 anything that was
+#: not a number was an ENTRY POINT -- `pytest` -- resolved across the WHOLE BOX
+#: by `tools/wait_on_entry.py`, so a wait on "pytest" waited on every pytest
+#: anybody ran: on 2026-11-17 three gates went red on `wait_on pid pytest:
+#: STILL-WAITING after 2s -- running: 74848 .../python3 -m pytest`, another
+#: worktree's suite. A name names every process on the box that has it, which
+#: is a pattern by another route (CLAUDE.md, PROCESSES: by PID from the thing
+#: itself, never by pattern, never by position in a listing). So a name is
+#: REFUSED at exit 2, before the first sleep: the caller takes the pid from
+#: the thing it started (`$!`, its pidfile, its unit's MainPID), or waits on
+#: the unit it launched with `unit`. No caller in tools/, Makefile or docs
+#: passed a name when this changed.
 read_pid() {
-  local out rc
   case "$NAME" in
     *[!0-9]*)
-      out=$(python3 -I "$REPO/tools/wait_on_entry.py" "$NAME" 2>&1)
-      rc=$?
-      case "$rc" in
-        0) echo "running: $out"; return 1 ;;
-        1) echo "no process has entry point $NAME (self and ancestors excluded)"; return 0 ;;
-        *) echo "$out"; return 2 ;;
-      esac ;;
+      echo "pid wants a NUMBER, got '$NAME': a name matches every process on the box that has it, not the one you started -- take the pid from the thing itself, or wait on its unit"
+      return 2 ;;
   esac
   if [ "$NAME" = "$$" ]; then
     echo "that pid is THIS process ($$): a wait on yourself can never release"
