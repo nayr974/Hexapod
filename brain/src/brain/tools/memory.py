@@ -979,7 +979,10 @@ def recall_page_card(store: Any, page: Mapping[str, Any], *, since: str | None
     on follows, read back from the `page.revised` rows."""
     from mind import page_cards
 
-    lines = page_cards.render_card(page)
+    #: 3.7: "the card, then Related: as a named list (name, reason, gist)".
+    lines = page_cards.render_card(page, related=False)
+    lines += [f"Related: {r.get('name')} ({r.get('why')}): {r.get('gist')}"
+              for r in (page.get("related") or ()) if isinstance(r, Mapping)]
     if since:
         for version in page_cards.versions(store, str(page.get("id")),
                                            since=since)[:PAGE_CHANGES_MAX]:

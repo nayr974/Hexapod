@@ -454,11 +454,25 @@ class NightlyWindow:
         else:
             payload = await asyncio.to_thread(self.pool.run, self.store, target_date=day)
         payload["job"] = job
+        #: TOPIC PAGES (3.4): one vector per rebuilt card and the link
+        #: proposals they give, here in the brain (the pass's children do
+        #: not import it), after the window and off the loop.
+        payload["page_vectors"] = await self._page_vectors()
         self.last = payload
         states = {f["name"]: f["state"] for f in payload.get("faculties", [])}
         log.info("nightly: window for %s done: %s", day, states)
         payload["owed"] = {} if only else await self._run_owed(day)
         return payload
+
+    async def _page_vectors(self) -> dict[str, Any]:
+        """Never raises: the window is worth more than a link proposal."""
+        try:
+            from ..context.page_vectors import embed_pages
+
+            return await embed_pages(self.store, self.gateway)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("nightly: the page vectors were not made (%s)", exc)
+            return {"embedded": 0, "proposed": [], "error": f"{type(exc).__name__}: {exc}"}
 
     async def _run_owed(self, today: _dt.date) -> dict[str, Any]:
         """Offer earlier dates that are still owed. **Task 232 step 2.**

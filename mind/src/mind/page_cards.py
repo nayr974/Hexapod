@@ -381,10 +381,11 @@ def has_card(page: Mapping[str, Any]) -> bool:
     return bool(page.get("card_at"))
 
 
-def render_card(page: Mapping[str, Any]) -> list[str]:
+def render_card(page: Mapping[str, Any], *, related: bool = True) -> list[str]:
     """The `card` level as lines: the gist, the summary, each known line with
     how it is known, what is missing, what is unsure, what is open and being
-    done. Pure; the card's own stored lines, never recomposed."""
+    done, and up to three kept links as "name: reason" (3.4). Pure; the
+    card's own stored lines, never recomposed."""
     lines = [gist_of(page)]
     summary = summary_of(page)
     if summary:
@@ -398,6 +399,9 @@ def render_card(page: Mapping[str, Any]) -> list[str]:
               if isinstance(o, Mapping)]
     lines += [f"Doing: {d.get('text')}" for d in (page.get("doing") or ())
               if isinstance(d, Mapping)]
+    if related:
+        lines += [f"Related: {r.get('name')}: {r.get('why')}"
+                  for r in (page.get("related") or ()) if isinstance(r, Mapping)]
     return [line for line in lines if line]
 
 
@@ -1110,6 +1114,10 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     deferred = False
     for page in due:
         pid = str(page["id"])
+        #: Read again at its turn: an earlier page's write tonight (a link
+        #: kept, a row moved here) may have changed this row since the list
+        #: was made, and writing the older copy back would undo it.
+        page = pages.load_page(store, pid) or page
         if stop or time.monotonic() - started > FACULTY_TIMEOUT_S - LEG_MARGIN_S:
             out["unreached"].append(pid)
             #: It keeps its want and goes first the next night.
@@ -1213,24 +1221,41 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
 def schema_for(page: Mapping[str, Any]) -> dict[str, Any]:
     """The call's schema. One seam: a later part of the design (links, names)
     adds its own member here."""
-    del page
-    return CARD_SCHEMA
+    from . import page_links
+
+    if not page_links.ruling_tokens(page):
+        return CARD_SCHEMA
+    #: 3.4: a page with a proposed link is asked to rule on it.
+    return {**CARD_SCHEMA, "properties": {**CARD_SCHEMA["properties"],
+                                          "links": page_links.LINKS_SCHEMA}}
 
 
 def extra_lines(store: StoreLike, page: Mapping[str, Any]) -> list[str]:
     """What the writer is shown besides the rows: the digests of the older
     spans (3.9 (a)), each line citable by its token."""
-    del store
+    from . import page_links
+
     digests = digest_lines_shown(page)
-    return ["", "Digests of older rows (cite a line by its token):", *digests] \
+    out = ["", "Digests of older rows (cite a line by its token):", *digests] \
         if digests else []
+    #: 3.4: the proposed links, each with the other page's summary.
+    return [*out, *page_links.ruling_lines(store, page)]
 
 
 def after_reply(store: StoreLike, state: dict[str, Any], page: dict[str, Any],
                 reply: Mapping[str, Any], shown: Sequence[Mapping[str, Any]], *,
                 now: float) -> None:
-    """What a later part of the design does with the rest of the reply."""
-    del store, state, page, reply, shown, now
+    """The rest of the reply: the writer's rulings on the proposed links
+    (3.4), and a nudge to the pages this one is linked to (3.9 (b): "a
+    linked page rewritten")."""
+    del state
+    from . import page_links
+
+    by_token: dict[str, Any] = {str(r["token"]): str(r["ref"]) for r in shown}
+    by_token.update(digest_tokens(page))
+    ruled = page_links.rule(store, page, reply, lambda raw: _cited(raw, by_token), now=now)
+    ruled["linked_nudged"] = page_links.nudge_linked(store, page, now=now)
+    page["run"] = {**(page.get("run") or {}), **ruled}
 
 
 # ------------------------------------------------- steering (design 3.6)

@@ -18,6 +18,7 @@ from typing import Any
 
 from mind import interests as mind_interests
 from mind import page_cards as mind_cards
+from mind import page_links as mind_links
 from mind import pages as mind_pages
 
 log = logging.getLogger("brain.console.pages")
@@ -215,6 +216,18 @@ def page(store: Any, pid: str) -> dict[str, Any] | None:
         #: Landing 3: every level with each line's path, the versions with
         #: their change lists, and this page's last nightly run.
         "levels": levels(row, by_ref),
+        #: Landing 8: the links kept (with reason, source and strength now),
+        #: the proposals waiting on the writer, the pairs it refused, and the
+        #: pages this one is held apart from.
+        "links": {
+            "kept": [{**dict(x), "strength_now": round(mind_links.strength(x, time.time()), 4)}
+                     for x in (row.get("links") or ()) if isinstance(x, Mapping)],
+            "proposed": [dict(x) for x in (row.get("proposals") or ())
+                         if isinstance(x, Mapping)],
+            "refused": [str(x) for x in (row.get("refused_links") or ())],
+            "apart": sorted({str(s.get("other") if s.get("page") == pid else s.get("page"))
+                             for s in series if s.get("event") == mind_pages.EV_APART}),
+        },
         "versions": [{"rev": v.get("rev"), "ts": v.get("ts"), "why": v.get("why"),
                       "changes": v.get("changes"), "card": v.get("card")}
                      for v in mind_cards.versions(store, pid)],

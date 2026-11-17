@@ -243,3 +243,40 @@ def test_the_list_shows_each_pages_want_against_its_bar(client, seeded) -> None:
     assert [j["why"] for j in row["jumps"]] == ["a cited row left the page"]
     body = client.get(f"{PAGES_PREFIX}/allison", headers=auth()).json()
     assert body["levels"]["earlier"] == [] and body["levels"]["unsure"] == []
+
+
+# ------------------------------- landing 8: links kept and refused, reasons
+
+
+def test_one_page_shows_its_links_with_their_reasons(client, seeded) -> None:
+    from mind import interests, page_links
+
+    at = H.wall(seeded)
+    H.told_fact(seeded, "Allison", "Allison is his partner", run_id="run-a")
+    seed = H.his_turn(seeded, "the Tofino trip is booked for next month")
+    state = interests.load(seeded)
+    interests.touch(state, "Tofino trip", source=interests.SOURCE_THEME, ref=f"turn:{seed}",
+                    now=at)
+    interests.save(seeded, state, now=at)
+    key = H.told_fact(seeded, "Ryan", "Ryan and Allison are going on the Tofino trip in May",
+                      kind="event", run_id="run-both")
+
+    def reply(messages):
+        if "Page: Allison" in messages[-1]["content"]:
+            return H.card_reply(known=[("She is his partner", ["is his partner"])],
+                                gist="Allison: his partner", summary="His partner.")(messages)
+        return H.card_reply(known=[("The Tofino trip is booked", ["is booked"])],
+                            gist="Tofino trip: next month", summary="A trip.")(messages)
+
+    H.night(seeded, at, H.Gateway(reply, reply))
+    H.run_pages(seeded, at)
+
+    body = client.get(f"{PAGES_PREFIX}/allison", headers=auth()).json()
+
+    (link,) = body["links"]["kept"]
+    assert link["to"] == "tofino-trip" and link["why"] == page_links.SHARED_WHY
+    assert link["source"] == page_links.SOURCE_SHARED and link["refs"] == [key]
+    assert 0 < link["strength_now"] <= page_links.LINK_STRENGTH
+    assert body["links"]["refused"] == [] and body["links"]["proposed"] == []
+    assert body["links"]["apart"] == []
+    assert pages.EV_LINK_KEPT in {s["event"] for s in body["series"]}
