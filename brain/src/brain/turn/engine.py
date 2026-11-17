@@ -489,6 +489,19 @@ class _Session:
     turn_seq: int = 0
 
 
+def _run_row_error(run: Run, state: RunState) -> str | None:
+    """`runs.error`: the error's text on ERROR, and BRIEF 530's cause on
+    ABORTED (`why.abort_cause`: `barge_in`, `superseded:voice`), so the
+    turns-to-runs join reads why his turn ended without the ledger. Module
+    level, because `_append_run_row` is also called unbound with a shim."""
+    if state is RunState.ERROR:
+        return run.error
+    if state is RunState.ABORTED:
+        return why.abort_cause(run.reason, origin=run.abort_origin,
+                               by_trigger=run.aborted_by_trigger)
+    return None
+
+
 class RunEngine:
     """The turn state machine. One instance per brain process."""
 
@@ -919,6 +932,17 @@ class RunEngine:
                     return run.run_id, (Admission.PREEMPT if preempted else Admission.RUN_NOW)
 
                 if turn.priority <= active.priority:
+                    # BRIEF 530: VOICE WINS OVER PERCEPTION. A merge folds a
+                    # fragment of HIS speech into his turn in flight; a turn
+                    # that is not a person's (a presence wake, an inner-life
+                    # pass, the inner voice, a proactive line, a task) must
+                    # never be joined to his words or cancel his reply. Before
+                    # this it took the route like any final and, inside the
+                    # 12 s window, aborted his run `superseded-merge`. It
+                    # yields: the queue, behind his reply.
+                    if (active.turn.trigger in speech_onset.VOICE_TRIGGERS
+                            and turn.trigger not in speech_onset.VOICE_TRIGGERS):
+                        return self._queue_locked(session, turn, decision)
                     # TASK 48 PART B. **THE ROUTE.** Before this task every
                     # equal-priority collision went to the depth-1 queue, and
                     # results 48 Part A named the cost exactly: the first and
@@ -964,7 +988,8 @@ class RunEngine:
             preempted = True
             # `promote=False` (`engine.py:783`): the queued turn must not take
             # the slot in front of the turn that just preempted for it.
-            await self.abort(turn.session_id, victim, reason=PREEMPT_REASON, promote=False)
+            await self.abort(turn.session_id, victim, reason=PREEMPT_REASON, promote=False,
+                             by_trigger=turn.trigger, by_run_id=turn.run_id)
 
         else:
             # `engine.py:791`: lost too many preempt races.
@@ -991,6 +1016,7 @@ class RunEngine:
         await self.abort(
             turn.session_id, victim, reason=MERGE_REASON,
             promote=False, drop_queued=True,
+            by_trigger=turn.trigger, by_run_id=turn.run_id,
         )
         async with self._admit:
             session = self._session(turn.session_id)
@@ -1395,6 +1421,8 @@ class RunEngine:
                     "state": state.stored,
                     "admission_priority": turn.priority,
                     "gate": reason if state is RunState.ABORTED else None,
+                    "error": (why.abort_cause(reason)
+                              if state is RunState.ABORTED else None),
                 },
                 writer=self.writer,
             )
@@ -1482,6 +1510,8 @@ class RunEngine:
         promote: bool = True,
         drop_queued: bool = False,
         origin: str = why.ORIGIN_ENGINE,
+        by_trigger: str | None = None,
+        by_run_id: str | None = None,
     ) -> bool:
         """`chat.abort`. Authoritative, idempotent, and the only reply is the
         terminal `run_state` of the run it ended.
@@ -1542,6 +1572,9 @@ class RunEngine:
         run = session.active
         if run.finalized or (run_id is not None and run_id != run.run_id):
             return False
+        # BRIEF 530: the turn that caused it, for `run_aborted` and `runs`.
+        run.aborted_by_trigger = by_trigger
+        run.aborted_by_run_id = by_run_id
         session.generation += 1
         task = session.task
         if task is not None and task is not asyncio.current_task():
@@ -5553,6 +5586,7 @@ class RunEngine:
         run.finalized = True
         run.state = state
         run.reason = reason
+        run.abort_origin = origin
         run.total_ms = int((self.clock.now() - run.started_at) * 1000)
         self._disarm_watchdog(run)
         if state is not RunState.ABORTED or reason != MERGE_REASON:
@@ -6230,6 +6264,8 @@ class RunEngine:
             # measurement; what reached the room on the NORMAL path is read
             # off `body.speaker` instead (`console/mind_views.py`).
             played_ms_pi=PLAYED.peek(run.run_id),
+            by_trigger=run.aborted_by_trigger,
+            by_run_id=run.aborted_by_run_id,
         )
         why.write_row(self.store, row, writer=self.writer)
 
@@ -6267,7 +6303,7 @@ class RunEngine:
                 "prompt_tokens": run.prompt_tokens,
                 "cached_tokens": run.cached_tokens,
                 "completion_tokens": run.completion_tokens,
-                "error": run.error if state is RunState.ERROR else None,
+                "error": _run_row_error(run, state),
             },
             writer=self.writer,
         )

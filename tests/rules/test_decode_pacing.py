@@ -40,6 +40,7 @@ from brain.gateway_voice.tts import (
 )
 from brain.store import Store
 from brain.turn import (
+    Admission,
     ManualClock,
     PacingConfig,
     RunEngine,
@@ -1733,11 +1734,17 @@ async def test_a_wake_that_merges_into_a_voice_turn_is_not_bounded(store, clock)
     """**CRITICAL, and only visible with the REAL merge window.** A presence
     wake arriving within `MERGE_WINDOW_S` of a live voice turn is priority 30
     against 100, so it routes rather than preempts; `route_final` has no
-    trigger condition, so it MERGES; and `_merge_locked` mutates the INCOMING
-    turn -- which keeps its own `trigger` -- while carrying the active turn's
-    text in and combining directives. The result is `trigger="presence"` WITH
-    a directive whose text is Ryan's question, and the first two clauses of
-    the gate admit it.
+    trigger condition, so it MERGED: `_merge_locked` mutated the INCOMING
+    turn -- which kept its own `trigger` -- while carrying the active turn's
+    text in, and aborted his run `superseded-merge`.
+
+    BRIEF 530 CLOSED THE HAZARD AT ITS SOURCE. A turn that is not a person's
+    never takes the merge route past his run in flight: it goes where it went
+    outside the window, `_queue_locked`, which refuses it (`BUSY`, presence is
+    under `USER_PRIORITY`). His run is not aborted and the wake carries none
+    of his words, so the greeting bound's third clause is no longer the only
+    thing between his question and a bounded answer -- it stays, pinned by
+    `test_the_gate_refuses_a_turn_whose_text_has_two_authors`.
     """
     gateway = BurstGateway(
         [(OPENING, 40), (OPENING, 40), (LONG_REST, 200)], prompt=1000
@@ -1745,32 +1752,29 @@ async def test_a_wake_that_merges_into_a_voice_turn_is_not_bounded(store, clock)
     progress = SpeechProgress()
     engine, sink = _real_merge_engine(store, gateway, clock, progress)
 
-    await engine.submit(Turn(text="what did you do today", client_msg_id="m1"))
+    his_run, _ = await engine.submit(Turn(text="what did you do today", client_msg_id="m1"))
     await settle(engine)
     assert gateway.opened == 1, "run A is held at its first clause"
 
     wake = Turn(text="Ryan just arrived.", trigger="presence", via=None,
                 system_context=ARRIVAL_DIRECTIVE, client_msg_id="presence:1")
-    await engine.submit(wake)
+    _, admission = await engine.submit(wake)
     await settle(engine)
 
-    # The hazard, proved on the turn the engine actually built.
-    assert wake.merged_fragments == 1, "it merged, with the real 12 s window"
-    assert wake.text_joined is True
-    assert wake.trigger == "presence", "the incoming turn keeps its own trigger"
-    assert wake.system_context, "and it carries a directive"
-    assert "what did you do today" in wake.text, "whose text is Ryan's words"
-    assert _gate(engine, wake) is None, "the third clause is what refuses it"
+    assert admission is Admission.BUSY, "it yields to his turn"
+    assert wake.merged_fragments == 0 and wake.text_joined is False
+    assert "what did you do today" not in wake.text
+    assert not [f for f in sink.of("run_state")
+                if f["run_id"] == his_run and f["state"] == "aborted"]
 
     progress.note_first_audio_sent()
     clock.advance(0.25)
     await settle(engine)
 
-    assert gateway.opened == 3, "the merged turn ran its own two requests"
-    assert gateway.completed[2] is True, "and its continuation was NOT cut"
-    row = _pacing_rows(store)[-1]
-    assert row["continuation_bound_chars"] is None
-    assert spoken_len(sink.reply(), head=True) > GREETING_BOUND + LONGEST_SENTENCE
+    await engine.drain()
+    [terminal] = [f for f in sink.of("run_state") if f["run_id"] == his_run]
+    assert terminal["state"] == "final", "his reply ran to its end"
+    assert sink.reply().startswith(OPENING), "and it is his reply that spoke"
 
 
 @asyncio_test

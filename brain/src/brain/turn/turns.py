@@ -229,6 +229,14 @@ class Run:
     cached_tokens: int | None = None
     completion_tokens: int | None = None
     error: str | None = None
+    #: BRIEF 530: the turn that caused this run's ABORTED terminal, when the
+    #: engine knows it (a merge's fragment, a preempting turn). Set by
+    #: `RunEngine.abort`, read by `_record_aborted` and `_append_run_row`.
+    #: `None` for a body barge: the Pi's clobber names no turn.
+    aborted_by_trigger: str | None = None
+    aborted_by_run_id: str | None = None
+    #: `_finalize`'s `origin` (`why.ORIGIN_*`), for the `runs` row's cause.
+    abort_origin: str = "engine"
     #: Task 10 Part D: how many streaming requests this reply took. 0 is the
     #: continuous path (one request, `max_tokens` at the reply cap); 1 or more
     #: is the paced path, and the three token counts above are then the SUM

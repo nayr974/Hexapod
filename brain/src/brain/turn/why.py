@@ -204,6 +204,23 @@ def abort_why(reason: str | None, *, origin: str = ORIGIN_ENGINE) -> str:
     return WHY_UNKNOWN
 
 
+def abort_cause(
+    reason: str | None,
+    *,
+    origin: str = ORIGIN_ENGINE,
+    by_trigger: str | None = None,
+) -> str:
+    """BRIEF 530: the cause as the `runs` ABORTED row's `error` carries it.
+
+    `why`, then `:` and the causing turn's trigger when one is known --
+    `superseded:voice` is his own next fragment, `barge_in` the Pi's barge.
+    The join 529 made (`turns` to `runs.state`) then reads the cause without
+    a LIKE over the ledger. Pure, and never raises.
+    """
+    cause = abort_why(reason, origin=origin)
+    return f"{cause}:{by_trigger}" if by_trigger else cause
+
+
 def is_body_barge(reason: str | None) -> bool:
     """Is this `aborted` terminal **the Pi's barge-in, as it delivers it today**?
 
@@ -348,8 +365,16 @@ def build_aborted_row(
     gate: str | None = None,
     listening: Listening | None = None,
     played_ms_pi: float | None = None,
+    by_trigger: str | None = None,
+    by_run_id: str | None = None,
 ) -> dict[str, Any]:
     """The `json` payload of one `run_aborted` row. Pure.
+
+    BRIEF 530: `by_trigger` and `by_run_id` name the turn that caused the
+    abort when the engine knows it -- a merge's fragment, a preempting turn --
+    so `superseded` says by what, and "his own next fragment" is read off the
+    row instead of inferred from the turn after it. `None` where no turn is
+    the cause (a body barge, the watchdog, a shutdown).
 
     `streamed` is the required field results 29 asked for: 107 of the 193
     aborted runs had already begun streaming, and "the reply died before it
@@ -467,6 +492,9 @@ def build_aborted_row(
         #: `speaker_report`, not the speaking socket's probe, and a field's
         #: home is its writer.
         PLAYED_MS_PI: None if played_ms_pi is None else round(float(played_ms_pi), 1),
+        #: BRIEF 530: the cause's turn, beside `why`.
+        "by_trigger": by_trigger or None,
+        "by_run_id": by_run_id or None,
     }
     # Beside `why`, never inside it: `why` and every field above keep the
     # exact shape and meaning they had this morning, and a reader of the
@@ -676,6 +704,7 @@ __all__ = [
     "WHY_WATCHDOG",
     "GateOutcome",
     "RoomSeen",
+    "abort_cause",
     "abort_why",
     "build_aborted_row",
     "build_dropped_speech_row",
