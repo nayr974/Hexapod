@@ -2216,7 +2216,15 @@ robot's line was an offer with no "?"; his "Sure, give me the stories." 19 s lat
 were both overheard). Brief 532, AHEAD OF EVERYTHING. 530: all 23 aborts were his own (13 barges, 10 merges of
 his next fragment), each answered next turn; a guard built for a reproduced defect (a non-person turn inside
 the 12 s window merged into his words) was ruled to land; 530's and 531's DONEs owed.
-Next: 532; 530's and 531's DONEs; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+531 DONE (2026-11-17 16:20Z; e5c21560 on origin 16:08:43Z 11-17, published 16:09:02Z, W0 E0, AFTER the 16:03Z exchange of
+decision 196, so 531 did not cause it). Step 0: no block moves; in all 4 presence turns cached = exactly the
+last seal's prefix, overheard rows lying unsealed after it (90, 350, 87, 204 + 473 words). Cause: an overheard
+row has no run, so `SessionHistory.append_rows` held it pending until the arrival's row flushed it, and
+`Brain._on_turn_row` seals only on a reply; NOT 509 (an arrival read 0.839 before it). Now an overheard row
+joins the history at once and `Brain._on_overheard_row` seals once a block's worth of words waits. 530's guard:
+a non-person turn that gets BUSY is DROPPED, not queued; it lands after 532; asked whether the dropped turn's
+agenda item stays unspent.
+Next: 532; 530's DONE; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2657,7 +2665,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 532 (`docs/tasks/532-what-he-says-after-the-robot-speaks-up-is-his-turn.md`): NOW, ahead of everything. 530 and 531 landing, their DONEs owed. 476-528 LANDED; 518, 523, 524, 529 reads, no commit.
+2a. 532 (`docs/tasks/532-what-he-says-after-the-robot-speaks-up-is-his-turn.md`): NOW, ahead of everything; then 530's landing. 476-528, 531 LANDED (531: e5c21560); 518, 523, 524, 529 reads, no commit.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
