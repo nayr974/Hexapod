@@ -2071,7 +2071,15 @@ state reads stopped, though a song was playing on 11-16. Brief 510 written.
 509 follow-up: first FINAL reply after the restart (run 22789, 23:24:21Z) 22400/26517 cached, 84.5% (before:
 96-98%); a one-time re-prefill of newly rendered "heard in the room" lines is gx10-2's reading, the next
 turns to confirm. Section 6's intro and section 10's "once a day" are rewritten (no stale prose is known).
-Next: 510; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+510 DONE (2026-11-17 00:17Z; cf2308cdf, 6e16d1891, 67d925e08 on origin 00:05:37Z 11-17, published 00:05:54Z, W0 E0, ten
+minutes clean; `/health.mind.music.link` = linked). Step 0: THE CAUSE WAS CODE, nothing for Ryan to do. The
+websocket connected at every boot and `roon_zones` answered, but the scrobbler sampled the cached zone once
+every 10 min and never used its subscription ("Fix You", 20:11:42-59Z, fell between ticks; every tick read
+stopped). Now `register_state_callback` hears changes live and writes scrobble / `overheard.during_track`; the
+tick asks the core; a silent link is dropped and rebuilt (lost/regained logged once); registration waits 10 s
+at most. No live scrobble yet (his own listening is the first). THE OFFICE ZONE IS INFERRED: asked of Ryan.
+Brief 511 written (a barged "mute yourself" still mutes).
+Next: 511; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2489,7 +2497,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 510 (the robot knows when music is playing again) -> then briefs from it and his reports. THE PLANNING
+party once 347 is done. Order: 511 (a barged "mute yourself" still mutes) -> then briefs from it and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2512,7 +2520,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 510 (`docs/tasks/510-the-robot-knows-when-music-is-playing.md`): NOW. 476-509 LANDED (509: 74e17553e).
+2a. 511 (`docs/tasks/511-a-barged-mute-still-mutes.md`): NOW. 476-510 LANDED (510: 67d925e08).
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
