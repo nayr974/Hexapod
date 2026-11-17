@@ -2293,7 +2293,14 @@ ec38baa02, 10 1d6d9f228; notes 60ccca767), COMPILED, NEVER RUN. Briefs 541-550, 
 test, fix against the design, land. 549 (related lines on a turn) WAITS for the planning session's go after 548
 has run three nights. Found by the draft's author: `people.forget` has no live caller (550); `curiosity.add`
 overwrites a resolved row of the same key (545).
-Next: 540, 536, 534, 537, 541-548, 550; 549 on a go; HIS WORD on the call; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+540 DONE (2026-11-17 23:36Z; bb045fbe on origin 23:25:21Z 11-17, published 23:25:34Z, W0 E0). Step 0, both hold: an
+answer was kept only on the curiosity row, which recall never reads; `inferred` filed as `observed`. LIVE: 7
+QUESTIONS HE ANSWERED BY VOICE, 6 KEPT NOWHERE ELSE; 53 fact rows (38 stated, 13 observed, 2 inferred). Now
+`curiosity.resolve` (via=asked) calls `people.told_fact`: the same fact row `remember_fact` writes, provenance
+stated, with the turn and the question; inferred = 0.45, below observed. The 6 lost answers are not re-created.
+Finding: a subject-only topic files under `fact.<subject>.*`, outside his record's nightly adoption (the pages'
+landing 1 reads those by key).
+Next: 536, 534, 537, 541-548, 550; 549 on a go; HIS WORD on the call; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2711,7 +2718,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 540 (what he answers when the robot asks is kept) -> 536 (the console sets the beeps' level) -> 534 (an error on his turn does not end in silence) -> 537 (test_wait_on passes whatever else runs) -> 541-548, 550 (topic pages, a landing each; 549 waits) -> then briefs from it and his reports. THE PLANNING
+party once 347 is done. Order: 536 (the console sets the beeps' level) -> 534 (an error on his turn does not end in silence) -> 537 (test_wait_on passes whatever else runs) -> 541-548, 550 (topic pages, a landing each; 549 waits) -> then briefs from it and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2734,7 +2741,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 540 (`docs/tasks/540-what-he-answers-is-kept.md`): NOW; then 536 (`docs/tasks/536-the-console-sets-the-level-of-the-beeps.md`), 534 (`docs/tasks/534-an-error-on-his-turn-does-not-end-in-silence.md`), 537 (`docs/tasks/537-test-wait-on-passes-whatever-else-runs.md`), then 541-548 and 550 (`docs/tasks/541-pages-1-pages-by-key.md` onward; 549 waits for a go). 476-539 LANDED (539: f2129ab5); 518, 523, 524, 529 reads, no commit.
+2a. 536 (`docs/tasks/536-the-console-sets-the-level-of-the-beeps.md`): NOW; then 534 (`docs/tasks/534-an-error-on-his-turn-does-not-end-in-silence.md`), 537 (`docs/tasks/537-test-wait-on-passes-whatever-else-runs.md`), then 541-548 and 550 (`docs/tasks/541-pages-1-pages-by-key.md` onward; 549 waits for a go). 476-540 LANDED (540: bb045fbe); 518, 523, 524, 529 reads, no commit.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
