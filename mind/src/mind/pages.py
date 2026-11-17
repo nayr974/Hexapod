@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import logging
 import re
+import time
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import date as _date
 from datetime import timedelta as _timedelta
@@ -166,7 +167,13 @@ def empty_page(pid: str, *, name: str = "", kind: str = interests.KIND_SUBJECT
     """The page row's shape (design section 4), declared in one place."""
     return {"id": pid, "name": name, "kind": kind, "version": 1,
             "members": [], "unfiled": {}, "counts": {}, "last_touched": None,
-            "merged_into": "", "forgotten": False}
+            "merged_into": "", "forgotten": False,
+            #: The card (`page_cards`): written at night, never on a turn.
+            "gist": "", "gist_from": [], "summary": "", "summary_from": [],
+            "known": [], "missing": [], "unsure": [], "earlier": [], "open": [],
+            "doing": [], "short": {}, "stale": {}, "rev": 0, "card_at": None,
+            #: Touched since its card was written: due a write tonight.
+            "dirty": False}
 
 
 def load_page(store: StoreLike, pid: str) -> dict[str, Any] | None:
@@ -356,7 +363,7 @@ def _member_of(row: Mapping[str, Any]) -> dict[str, Any]:
 
 def file(store: StoreLike, page: dict[str, Any], ref: str, *, kind: str, via: str,
          standing: str, now: float, words: Sequence[str] = (), of: object = None,
-         text: str = "") -> bool:
+         text: str = "", moved_from: str = "") -> bool:
     """File one row to one page: ONE `page.filed` ledger row, and the member
     on the page dict (the caller saves the row). False, and nothing written,
     when the ref is already a member, was unfiled from this page, or the page
@@ -375,18 +382,38 @@ def file(store: StoreLike, page: dict[str, Any], ref: str, *, kind: str, via: st
         row["of"] = iso(stamp)
     if text:
         row["text"] = truncate(" ".join(str(text).split()), TEXT_CHARS)
+    if moved_from:
+        #: The nightly writer ruled it out of that page and named this one.
+        row["from"] = moved_from
     if append_ledger(store, LEDGER_SOURCE, row, writer=WRITER) is None:
         return False
     page["members"] = [*members(page), _member_of(row)]
     page["unfiled"] = {k: v for k, v in ruled.items() if k != ref}
     page["last_touched"] = iso(now)
+    page["dirty"] = True
+    return True
+
+
+def keep(store: StoreLike, page: dict[str, Any], ref: str, *, now: float) -> bool:
+    """The nightly writer was shown a candidate and did not rule it out: ONE
+    `page.kept` row, and the member counts from here on."""
+    found = member(page, ref)
+    if found is None or found.get("held") != HELD_CANDIDATE:
+        return False
+    if append_ledger(store, LEDGER_SOURCE, {
+            "event": EV_KEPT, "page": str(page["id"]), "ref": ref,
+            "at": round(float(now), 3), "ts": iso(now)}, writer=WRITER) is None:
+        return False
+    found["held"] = HELD_KEPT
     return True
 
 
 def unfile(store: StoreLike, page: dict[str, Any], ref: str, *, why: str, now: float,
-           to: str = "") -> bool:
+           to: str = "", strike: bool = True) -> bool:
     """Rule a row out of a page: ONE `page.unfiled` row with its reason; the
-    member leaves the view and is never offered to this page again."""
+    member leaves the view and is never offered to this page again. The card
+    lines that cite it are struck at once, in code (`page_cards.strike`), and
+    a card that changed keeps its previous version."""
     ref = str(ref or "").strip()
     if not ref or ref in (page.get("unfiled") or {}):
         return False
@@ -399,6 +426,12 @@ def unfile(store: StoreLike, page: dict[str, Any], ref: str, *, why: str, now: f
         return False
     page["members"] = [m for m in members(page) if m.get("ref") != ref]
     page["unfiled"] = {**(page.get("unfiled") or {}), ref: row["why"]}
+    if strike:
+        from . import page_cards
+
+        old = page_cards.card_view(page) if page_cards.has_card(page) else None
+        if old is not None and page_cards.strike(page, ref):
+            page_cards.record_version(store, page, old, now=now, why=row["why"])
     return True
 
 
@@ -735,13 +768,85 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     outcome = {"ok": True, "date": day, **counts, "pages": written,
                "forgotten": len(forgotten & set(pages))}
     try:
-        write_state(store, PASS_STATE, {"last_pass": {"at": iso(now), **outcome}},
-                    writer=WRITER)
+        row = dict(read_state(store, PASS_STATE) or {})
+        row["last_pass"] = {"at": iso(now), **outcome}
+        write_state(store, PASS_STATE, row, writer=WRITER)
         append_ledger(store, LEDGER_SOURCE, {"event": PASS_EVENT, "at": now, "ts": iso(now),
                                              **outcome}, writer=WRITER)
     except Exception:  # noqa: BLE001 - the record never costs the pass
         log.warning("pages: the pass row was not written", exc_info=True)
     return outcome
+
+
+def member_text(store: StoreLike, m: Mapping[str, Any], *, day: str | None = None
+                ) -> tuple[str, str]:
+    """A member's own row as `(when, text)`: the fact's words, the question,
+    the goal's title, the finding (`goals.finding_note`), the person record,
+    the turn, the moment, the day. ("", "") when the row is gone or, for a
+    fact, not in force on `day` (the robot's day now when not given). THE ONE
+    RESOLVER: the tool's lines, the card writer's input and the review page
+    all read a member through this. Reads only; never raises."""
+    from . import episodic, goals, people, reach_out, residents
+
+    ref, kind = str(m.get("ref") or ""), str(m.get("kind") or "")
+    when = str(m.get("at") or "")
+    snapshot = str(m.get("text") or "")
+    try:
+        if kind == K_FACT:
+            row = store.get("state", ref)
+            payload = (row or {}).get("json")
+            today = day or reach_out.robot_day(time.time())
+            if isinstance(payload, Mapping) and payload.get("fact") \
+                    and people.tool_fact_in_force(payload, date=today):
+                return str(payload.get("last_seen") or when), str(payload["fact"])
+            return "", ""
+        if kind == K_CURIOSITY:
+            question = residents.note_for_key(store, ref)
+            return (when, f"a question of mine: {question}") if question else ("", "")
+        if kind == K_GOAL:
+            goal = goals.find(goals.load(store), ref)
+            if goal is None:
+                archived = goals.load(store).get("archived") or ()
+                goal = next((g for g in archived if isinstance(g, Mapping)
+                             and str(g.get("id") or "") == ref), None)
+            if goal is not None:
+                step = " ".join(str(goal.get("next_step") or "").split())
+                return when, (f"a goal of mine ({goal.get('status') or 'active'}): "
+                              f"{goal.get('title')}" + (f"; next: {step}" if step else ""))
+            return (when, f"a goal of mine (closed): {snapshot}") if snapshot else ("", "")
+        if kind == K_FINDING:
+            note = goals.finding_note(store, ref)
+            return when, note or (f"What I found out: {snapshot}" if snapshot else "")
+        if kind == K_PERSON:
+            record = (people.load(store).get("people") or {}).get(ref[len(PEOPLE_REF_PREFIX):])
+            if not isinstance(record, Mapping):
+                return "", ""
+            summary = " ".join(str(record.get("summary") or "").split())
+            return when, (f"someone I have met (first {record.get('first_met')}, last seen "
+                          f"{record.get('last_seen')})" + (f": {summary}" if summary else ""))
+        if kind in (K_TURN, K_MOMENT) and ref[1:].isdigit():
+            rows = store.query("turns" if kind == K_TURN else "ledger",
+                               where={"id": int(ref[1:])}, limit=1)
+            if not rows:
+                return "", ""
+            when = str(rows[0].get("ts") or when)
+            if kind == K_TURN:
+                return when, " ".join(str(rows[0].get("text") or "").split())
+            payload = rows[0].get("json")
+            content = payload.get("content") if isinstance(payload, Mapping) else None
+            text = (payload.get("moment") or payload.get("text") or (
+                content.get("query") if isinstance(content, Mapping) else "")
+                    ) if isinstance(payload, Mapping) else ""
+            return when, " ".join(str(text or "").split())
+        if kind == K_DAY:
+            episode = episodic.episode_for(episodic.load(store), ref.split(":", 1)[-1])
+            if isinstance(episode, Mapping):
+                return ref.split(":", 1)[-1], " ".join(
+                    [str(episode.get("summary") or ""),
+                     *(str(b) for b in (episode.get("beats") or ()))]).strip()
+    except Exception:  # noqa: BLE001 - one row never costs the page
+        log.warning("pages: member %s could not be read", ref, exc_info=True)
+    return (when, snapshot) if snapshot else ("", "")
 
 
 def tombstone(page: Mapping[str, Any]) -> dict[str, Any]:
@@ -1030,6 +1135,14 @@ def register_faculties() -> None:
 
     register(Faculty(name="pages", run=nightly, deps=("interests",),
                      timeout_s=TIMEOUT_S, order=ORDER["pages"]))
+    #: The card writer, ORDER 62: after `self_intentions` (60), before the
+    #: nightly note (70), so no model call of this design stands in front of
+    #: goals (46). It reads what `pages`, `people` and `episodic` wrote.
+    from . import page_cards
+
+    register(Faculty(name="page_cards", run=page_cards.nightly,
+                     deps=("pages", "people", "episodic"), tier="a", priority=2,
+                     timeout_s=page_cards.FACULTY_TIMEOUT_S, order=ORDER["page_cards"]))
 
 
 __all__ = [
@@ -1040,6 +1153,7 @@ __all__ = [
     "VIA_KEY", "VIA_MATCHED", "VIA_WRITER", "all_pages", "collect_keyed", "counts_of",
     "collect_matched", "day_texts", "file_fact", "file_question", "file_written",
     "match_page", "moment_standing", "page_names", "withdraw",
+    "keep", "member_text",
     "empty_page", "evidence_ref", "fact_standing", "fact_who", "file", "forgotten_ids",
     "is_page_id", "ledger_standing", "load_page", "lookup", "member", "members",
     "membership", "mint", "mint_refusal", "nightly", "page_key", "person_id",

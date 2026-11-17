@@ -1,0 +1,787 @@
+"""Topic pages: the card, its levels and its versions (design 3.3, 3.7).
+
+The `page_cards` leg, ORDER 62. For each page that gained a row, ONE model
+call (`becoming.call_json`, `people.curate`'s shape) is shown the page's rows
+with their standings and writes the card. Everything a reader could be misled
+by is then done IN CODE:
+
+* a known line that cites no row it was shown is refused and counted
+  (`goals.cited`'s rule), and so is one resting only on `heard` or `thought`;
+* each kept line is stamped with its standing and "not confirmed" from its
+  refs (`stamp`), never by the model;
+* the gist and the summary must name the known lines they rest on;
+* `short` is CUT from the card, the card's own lines verbatim (`cut_short`);
+* a row the writer rules `not_about` is unfiled with its reason, filed as a
+  candidate where it says it belongs, and the two pages held `apart`;
+* a card that changed keeps its previous version on the ledger (`page.revised`).
+
+Between nights a withdrawn row strikes the lines that cite it at once, with
+no model call (`strike`, called by `pages.unfile`).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import logging
+import time
+from collections.abc import Mapping, Sequence
+from datetime import date as _date
+from typing import Any
+
+from . import interests, pages
+from .common import DEFAULT_TZ, StoreLike, append_ledger, epoch, iso, read_state, truncate
+from .common import write_state as _write_state
+
+log = logging.getLogger("mind.page_cards")
+
+WRITER = pages.WRITER
+PASS_EVENT = "page_cards.pass"
+CONSUMER = "pages.card"
+
+#: `people.MODEL_TIMEOUT_S` and `MODEL_MAX_TOKENS`: the curator call's own.
+MODEL_TIMEOUT_S = 60.0
+MODEL_MAX_TOKENS = 500
+#: The leg's wall cap (`becoming.FACULTY_TIMEOUT_S`), and how long before it
+#: the leg stops STARTING calls. Not a count of pages: the pages it does not
+#: reach stay due and go first the next night.
+FACULTY_TIMEOUT_S = 900.0
+LEG_MARGIN_S = 120.0
+
+#: 3.3's sizes. Bounds on one card's text, not on behaviour.
+KNOWN_MAX = 8
+MISSING_MAX = 3
+UNSURE_MAX = 3
+LINE_CHARS = 200
+SUMMARY_WORDS = 40
+GIST_WORDS = 15
+#: 3.9 (a): the writer's input bound, in tokens of rows (chars / 4 here:
+#: `mind` has no tokenizer and the bound is a size, not a budget on a turn).
+INPUT_TOKENS = 3000
+#: 3.3's ladder: `short` is at most about 120 tokens, four known lines.
+SHORT_TOKENS = 120
+SHORT_KNOWN = 4
+
+#: Which standing a line shows when its refs carry several: the strongest.
+_STANDING_RANK = {pages.TOLD: 0, pages.FOUND: 1, pages.SEEN: 2, pages.HEARD: 3,
+                  pages.THOUGHT: 4}
+NOT_CONFIRMED = "not confirmed"
+
+CARD_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "additionalProperties": False,
+    "properties": {
+        "gist": {"type": "string"},
+        "gist_from": {"type": "array", "items": {"type": "integer"}},
+        "summary": {"type": "string"},
+        "summary_from": {"type": "array", "items": {"type": "integer"}},
+        "known": {"type": "array", "items": {
+            "type": "object",
+            "properties": {"text": {"type": "string"},
+                           "refs": {"type": "array", "items": {"type": "string"}}},
+            "required": ["text", "refs"]}},
+        "missing": {"type": "array", "items": {"type": "string"}},
+        "unsure": {"type": "array", "items": {
+            "type": "object",
+            "properties": {"text": {"type": "string"},
+                           "refs": {"type": "array", "items": {"type": "string"}}},
+            "required": ["text", "refs"]}},
+        "not_about": {"type": "array", "items": {
+            "type": "object",
+            "properties": {"ref": {"type": "string"}, "reason": {"type": "string"},
+                           "belongs_to": {"type": "string"}},
+            "required": ["ref", "reason"]}},
+    },
+    "required": ["gist", "gist_from", "summary", "summary_from", "known", "missing",
+                 "unsure", "not_about"],
+}
+
+SYSTEM = (
+    "You keep one honest page on one subject, for yourself. You are shown the "
+    "rows filed under it, each with a token like [r3], how it is known (told: "
+    "he said it to me; found: I looked it up; seen: I saw it; heard: only "
+    "overheard; thought: my own thinking) and whether it is a candidate (matched "
+    "by a word, not yet checked).\n"
+    "Write only what the rows say, in the first person.\n"
+    f"known: at most {KNOWN_MAX} short lines, each citing in refs the tokens of "
+    "the rows it rests on. Never rest a line on heard or thought rows alone.\n"
+    f"missing: at most {MISSING_MAX} plain lines of what is not known yet.\n"
+    "unsure: where two rows disagree, one line citing both. Do not choose.\n"
+    "not_about: every row that is not about this subject, by its token, with "
+    "the reason and, if you can say, the subject it belongs to.\n"
+    f"summary: at most {SUMMARY_WORDS} words. summary_from: the numbers of the "
+    "known lines it rests on (1 is your first known line).\n"
+    f"gist: one line of at most {GIST_WORDS} words saying what this is, starting "
+    "with its name; never a question. gist_from: the known lines it rests on."
+)
+
+
+# ------------------------------------------------------------- pure pieces
+
+
+def kid(text: object) -> str:
+    """A known line's id: stable while its words are. Pure."""
+    flat = " ".join(str(text or "").lower().split())
+    return "k" + hashlib.sha256(flat.encode("utf-8")).hexdigest()[:8]
+
+
+def _day(stamp: object) -> str:
+    at = epoch(stamp)
+    return iso(at)[:10] if at is not None else ""
+
+
+def stamp(line: dict[str, Any], page: Mapping[str, Any]) -> dict[str, Any] | None:
+    """Stamp one line from its refs, in code: the refs still on the page, the
+    strongest standing among the knowable ones, `confirmed` (two independent
+    knowable rows: another standing, or another day), and `as_of` (its newest
+    row's day). None when no knowable row is left under it. Pure."""
+    by_ref = {m["ref"]: m for m in pages.members(page)}
+    refs = [r for r in (line.get("refs") or ()) if r in by_ref]
+    knowable = [by_ref[r] for r in refs if by_ref[r].get("standing") in pages.KNOWABLE]
+    if not knowable:
+        return None
+    sources = {(m.get("standing"), _day(m.get("at"))) for m in knowable}
+    days = sorted(d for d in (_day(m.get("at")) for m in knowable) if d)
+    return {"id": line.get("id") or kid(line.get("text")), "text": str(line.get("text") or ""),
+            "refs": refs,
+            "standing": min((str(m.get("standing")) for m in knowable),
+                            key=lambda s: _STANDING_RANK.get(s, 9)),
+            "confirmed": len(sources) >= 2, "as_of": days[-1] if days else ""}
+
+
+def known_line(line: Mapping[str, Any], page: Mapping[str, Any]) -> str:
+    """One known line as every level renders it: its words, how it is known,
+    and "not confirmed" for a single-source line about a person. The `short`
+    form and the card both call this, so they cannot differ. Pure."""
+    marks = [str(line.get("standing") or "")]
+    if str(page.get("kind") or "") == interests.KIND_PERSON and not line.get("confirmed"):
+        marks.append(NOT_CONFIRMED)
+    if line.get("as_of_shown"):
+        marks.append(f"as of {line.get('as_of')}")
+    return f"{line.get('text')} ({', '.join(m for m in marks if m)})"
+
+
+def gist_of(page: Mapping[str, Any]) -> str:
+    """The page's one line. The written gist while it stands; when it is
+    stale (a line it rested on was struck) or was never written, the first
+    surviving known line; with no known line, the name alone. Pure."""
+    name = str(page.get("name") or page.get("id") or "")
+    gist = " ".join(str(page.get("gist") or "").split())
+    if gist and not (page.get("stale") or {}).get("gist"):
+        return gist
+    known = [k for k in (page.get("known") or ()) if isinstance(k, Mapping)]
+    return f"{name}: {known[0].get('text')}" if known else name
+
+
+def summary_of(page: Mapping[str, Any]) -> str:
+    if (page.get("stale") or {}).get("summary"):
+        return ""
+    return " ".join(str(page.get("summary") or "").split())
+
+
+def _tokens(text: str) -> int:
+    return (len(text) + 3) // 4
+
+
+def cut_short(page: Mapping[str, Any]) -> dict[str, Any]:
+    """The `short` level, CUT FROM THE CARD BY CODE: the summary, up to
+    `SHORT_KNOWN` known lines and one missing line, each the card's own line
+    verbatim, each added only while the whole stays inside `SHORT_TOKENS`.
+    Pure."""
+    out: dict[str, Any] = {"summary": "", "known": [], "missing": ""}
+    spent = 0
+    summary = summary_of(page)
+    if summary and _tokens(summary) <= SHORT_TOKENS:
+        out["summary"], spent = summary, _tokens(summary)
+    for line in list(page.get("known") or ())[:SHORT_KNOWN]:
+        text = known_line(line, page)
+        if spent + _tokens(text) > SHORT_TOKENS:
+            break
+        out["known"].append(text)
+        spent += _tokens(text)
+    missing = [str(m) for m in (page.get("missing") or ()) if str(m).strip()]
+    if missing and spent + _tokens(missing[0]) <= SHORT_TOKENS:
+        out["missing"] = missing[0]
+    return out
+
+
+def card_view(page: Mapping[str, Any]) -> dict[str, Any]:
+    """The card's own lines, as a version keeps them and as two cards are
+    compared. Pure."""
+    return {"gist": str(page.get("gist") or ""), "summary": str(page.get("summary") or ""),
+            "known": [{"id": k.get("id"), "text": k.get("text"), "refs": list(k.get("refs") or ()),
+                       "standing": k.get("standing"), "confirmed": bool(k.get("confirmed"))}
+                      for k in (page.get("known") or ()) if isinstance(k, Mapping)],
+            "missing": [str(m) for m in (page.get("missing") or ())],
+            "unsure": [{"text": u.get("text"), "refs": list(u.get("refs") or ())}
+                       for u in (page.get("unsure") or ()) if isinstance(u, Mapping)],
+            "earlier": [{"text": k.get("text"), "refs": list(k.get("refs") or ())}
+                        for k in (page.get("earlier") or ()) if isinstance(k, Mapping)]}
+
+
+def changes(old: Mapping[str, Any], new: Mapping[str, Any]) -> dict[str, Any]:
+    """The change list between two card views, computed in code. Empty when
+    no line changed. Pure."""
+    def texts(view: Mapping[str, Any], member: str) -> list[str]:
+        return [str(x.get("text") if isinstance(x, Mapping) else x)
+                for x in (view.get(member) or ())]
+
+    out: dict[str, Any] = {}
+    for member in ("known", "missing", "unsure", "earlier"):
+        was, now = texts(old, member), texts(new, member)
+        added = [t for t in now if t not in was]
+        removed = [t for t in was if t not in now]
+        if added:
+            out[f"{member}_added"] = added
+        if removed:
+            out[f"{member}_removed"] = removed
+    for member in ("gist", "summary"):
+        if str(old.get(member) or "") != str(new.get(member) or ""):
+            out[member] = {"was": old.get(member) or "", "now": new.get(member) or ""}
+    was_marks = {k.get("id"): (k.get("standing"), k.get("confirmed"), tuple(k.get("refs") or ()))
+                 for k in (old.get("known") or ())}
+    restamped = [k.get("text") for k in (new.get("known") or ())
+                 if k.get("id") in was_marks and was_marks[k.get("id")]
+                 != (k.get("standing"), k.get("confirmed"), tuple(k.get("refs") or ()))]
+    if restamped:
+        out["restamped"] = restamped
+    return out
+
+
+def has_card(page: Mapping[str, Any]) -> bool:
+    return bool(page.get("card_at"))
+
+
+def render_card(page: Mapping[str, Any]) -> list[str]:
+    """The `card` level as lines: the gist, the summary, each known line with
+    how it is known, what is missing, what is unsure, what is open and being
+    done. Pure; the card's own stored lines, never recomposed."""
+    lines = [gist_of(page)]
+    summary = summary_of(page)
+    if summary:
+        lines.append(summary)
+    known = [k for k in (page.get("known") or ()) if isinstance(k, Mapping)]
+    lines += [f"Known: {known_line(k, page)}" for k in known]
+    lines += [f"Not known yet: {m}" for m in (page.get("missing") or ()) if str(m).strip()]
+    lines += [f"Unsure: {u.get('text')}" for u in (page.get("unsure") or ())
+              if isinstance(u, Mapping)]
+    lines += [f"Open: {o.get('text')}" for o in (page.get("open") or ())
+              if isinstance(o, Mapping)]
+    lines += [f"Doing: {d.get('text')}" for d in (page.get("doing") or ())
+              if isinstance(d, Mapping)]
+    return [line for line in lines if line]
+
+
+# ----------------------------------------------------------------- strikes
+
+
+def strike(page: dict[str, Any], ref: str) -> bool:
+    """A row left the page: strike it from every line that cites it, in
+    code, at once. A known line with no knowable row left is retired; one
+    with rows left is re-stamped. A gist or summary resting on a retired line
+    is marked stale (`gist_of` then falls back to a surviving line). `short`
+    is re-cut. Returns whether the card changed. No model call."""
+    if not has_card(page):
+        return False
+    kept: list[dict[str, Any]] = []
+    retired: list[str] = []
+    changed = False
+    for line in page.get("known") or ():
+        if not isinstance(line, Mapping) or ref not in (line.get("refs") or ()):
+            kept.append(dict(line))
+            continue
+        changed = True
+        again = stamp({**line, "refs": [r for r in line["refs"] if r != ref]}, page)
+        if again is None:
+            retired.append(str(line.get("id") or ""))
+        else:
+            kept.append({**line, **again})
+    unsure = [u for u in (page.get("unsure") or ())
+              if isinstance(u, Mapping) and ref not in (u.get("refs") or ())]
+    changed = changed or len(unsure) != len(page.get("unsure") or ())
+    if not changed:
+        return False
+    page["known"], page["unsure"] = kept, unsure
+    stale = dict(page.get("stale") or {})
+    if set(retired) & set(page.get("gist_from") or ()):
+        stale["gist"] = True
+    if set(retired) & set(page.get("summary_from") or ()):
+        stale["summary"] = True
+    page["stale"] = stale
+    page["short"] = cut_short(page)
+    return True
+
+
+def record_version(store: StoreLike, page: dict[str, Any], old: Mapping[str, Any], *,
+                   now: float, why: str) -> bool:
+    """A card that changed keeps its previous version: ONE `page.revised` row
+    holding the card as it was, whole, and the change list. A rewrite that
+    changed no line writes nothing."""
+    diff = changes(old, card_view(page))
+    if not diff:
+        return False
+    rev = int(page.get("rev") or 0)
+    append_ledger(store, pages.LEDGER_SOURCE, {
+        "event": pages.EV_REVISED, "page": str(page["id"]), "rev": rev, "why": why,
+        "card": dict(old), "changes": diff, "at": round(float(now), 3), "ts": iso(now)},
+        writer=WRITER)
+    page["rev"] = rev + 1
+    page["revised_at"] = iso(now)
+    return True
+
+
+def versions(store: StoreLike, pid: str, *, since: str | None = None,
+             limit: int = 2000) -> list[dict[str, Any]]:
+    """The page's `page.revised` rows, newest first, on or after `since`
+    (a `YYYY-MM-DD` date). Never raises."""
+    try:
+        rows = store.query("ledger", where={"source": pages.LEDGER_SOURCE,
+                                            "event": pages.EV_REVISED},
+                           order="id desc", limit=limit)
+    except Exception:  # noqa: BLE001
+        log.warning("page_cards: the versions could not be read", exc_info=True)
+        return []
+    out = []
+    for row in rows:
+        payload = row.get("json")
+        if not isinstance(payload, Mapping) or payload.get("page") != pid:
+            continue
+        ts = str(payload.get("ts") or row.get("ts") or "")
+        if since and ts[:10] < since:
+            continue
+        out.append({**payload, "ledger_id": row.get("id")})
+    return out
+
+
+# ------------------------------------------------------- what the call sees
+
+
+def rows_shown(store: StoreLike, page: Mapping[str, Any], *, day: str
+               ) -> list[dict[str, Any]]:
+    """The page's rows as the writer is shown them: each `{token, ref, kind,
+    standing, held, when, text}`, in filing order, tokens `r1`.. for this
+    call. Inside `INPUT_TOKENS`: when the page holds more, the rows its
+    current known lines cite are kept and the rest are taken newest first
+    (3.9 (a); the older span is the digests', landing 7). A row that is gone
+    or not in force is not shown."""
+    cited = {r for k in (page.get("known") or ()) if isinstance(k, Mapping)
+             for r in (k.get("refs") or ())}
+    rows = []
+    for m in pages.members(page):
+        when, text = pages.member_text(store, m, day=day)
+        if text:
+            rows.append({"ref": m["ref"], "kind": m.get("kind"), "when": when,
+                         "standing": m.get("standing"),
+                         "held": m.get("held") or pages.HELD_KEPT,
+                         "text": truncate(" ".join(text.split()), 400)})
+    budget = INPUT_TOKENS
+    keep: set[str] = set()
+    for row in [r for r in rows if r["ref"] in cited] + sorted(
+            (r for r in rows if r["ref"] not in cited),
+            key=lambda r: str(r["when"]), reverse=True):
+        cost = _tokens(row["text"]) + 8
+        if cost > budget and keep:
+            continue
+        keep.add(row["ref"])
+        budget -= cost
+    shown = [r for r in rows if r["ref"] in keep]
+    for n, row in enumerate(shown, 1):
+        row["token"] = f"r{n}"
+    return shown
+
+
+def card_messages(page: Mapping[str, Any], shown: Sequence[Mapping[str, Any]],
+                  extra: Sequence[str] = ()) -> list[dict[str, str]]:
+    """The one call's prompt. `extra` is what a later part of the design adds
+    (digests, proposed links), already rendered."""
+    body = [f"Page: {page.get('name')} ({page.get('kind')})"]
+    if has_card(page):
+        body += ["", "The card as it stands:", *(f"  {line}" for line in render_card(page))]
+    body += ["", "Rows:"]
+    for row in shown:
+        mark = ", candidate" if row["held"] == pages.HELD_CANDIDATE else ""
+        body.append(f"[{row['token']}] ({row['standing']}, {row['kind']}{mark}"
+                    f"{', ' + str(row['when'])[:10] if row['when'] else ''}) {row['text']}")
+    body += list(extra)
+    return [{"role": "system", "content": SYSTEM},
+            {"role": "user", "content": "\n".join(body)}]
+
+
+# ---------------------------------------------------------- reading a reply
+
+
+def _cited(raw: object, by_token: Mapping[str, str]) -> list[str]:
+    """`goals.cited`'s rule: only a token the call was SHOWN is a citation."""
+    if isinstance(raw, str):
+        raw = raw.replace(",", " ").split()
+    out: list[str] = []
+    for token in raw if isinstance(raw, Sequence) else ():
+        key = str(token or "").strip().strip("[]()`'\"").lower()
+        ref = by_token.get(key)
+        if ref and ref not in out:
+            out.append(ref)
+    return out
+
+
+def _words(text: object, limit: int) -> str:
+    return " ".join(" ".join(str(text or "").split()).split()[:limit])
+
+
+def read_reply(page: Mapping[str, Any], reply: Mapping[str, Any],
+               shown: Sequence[Mapping[str, Any]]) -> tuple[dict[str, Any], dict[str, int]]:
+    """The reply as card fields, every rule applied in code, and the counts
+    of what was refused. Pure; touches nothing."""
+    by_token = {str(r["token"]): str(r["ref"]) for r in shown}
+    counts = {"lines_uncited": 0, "lines_unknowable": 0, "gist_refused": 0,
+              "summary_refused": 0, "unsure_refused": 0}
+    known: list[dict[str, Any]] = []
+    index: dict[int, str] = {}
+    for n, item in enumerate(reply.get("known") or (), 1):
+        if not isinstance(item, Mapping) or not str(item.get("text") or "").strip():
+            continue
+        refs = _cited(item.get("refs"), by_token)
+        if not refs:
+            counts["lines_uncited"] += 1
+            continue
+        text = truncate(" ".join(str(item["text"]).split()), LINE_CHARS)
+        line = stamp({"text": text, "refs": refs}, page)
+        if line is None:
+            counts["lines_unknowable"] += 1
+            continue
+        if len(known) < KNOWN_MAX and line["id"] not in {k["id"] for k in known}:
+            known.append(line)
+            index[n] = line["id"]
+
+    def rests_on(raw: object) -> list[str]:
+        out = []
+        for value in raw if isinstance(raw, Sequence) and not isinstance(raw, str) else ():
+            try:
+                found = index.get(int(value))
+            except (TypeError, ValueError):
+                continue
+            if found and found not in out:
+                out.append(found)
+        return out
+
+    gist, gist_from = _words(reply.get("gist"), GIST_WORDS), rests_on(reply.get("gist_from"))
+    if gist and (not gist_from or gist.endswith("?")):
+        counts["gist_refused"] += 1
+        gist, gist_from = "", []
+    summary = _words(reply.get("summary"), SUMMARY_WORDS)
+    summary_from = rests_on(reply.get("summary_from"))
+    if summary and not summary_from:
+        counts["summary_refused"] += 1
+        summary, summary_from = "", []
+    unsure = []
+    for item in reply.get("unsure") or ():
+        refs = _cited(item.get("refs"), by_token) if isinstance(item, Mapping) else []
+        if len(refs) < 2 or not str(item.get("text") or "").strip():
+            counts["unsure_refused"] += 1
+            continue
+        if len(unsure) < UNSURE_MAX:
+            unsure.append({"text": truncate(" ".join(str(item["text"]).split()), LINE_CHARS),
+                           "refs": refs})
+    missing = [truncate(" ".join(str(m).split()), LINE_CHARS)
+               for m in (reply.get("missing") or ()) if str(m or "").strip()][:MISSING_MAX]
+    return ({"gist": gist, "gist_from": gist_from, "summary": summary,
+             "summary_from": summary_from, "known": known, "missing": missing,
+             "unsure": unsure}, counts)
+
+
+def keyed_to(page: Mapping[str, Any], m: Mapping[str, Any]) -> bool:
+    """Did this row come to this page by a key that NAMES the page (a
+    `fact.<who>` row on `<who>`'s page, the person's own record)? Such a row
+    stands until it is withdrawn (3.5); the writer cannot rule it out."""
+    if m.get("kind") == pages.K_PERSON:
+        return True
+    return m.get("kind") == pages.K_FACT and pages.fact_who(m.get("ref")) == page.get("id")
+
+
+# ------------------------------------------------- applying one page's reply
+
+
+def _apart(store: StoreLike, state: dict[str, Any], a: str, b: str, *, now: float) -> bool:
+    pair = sorted((a, b))
+    held = [sorted(str(x) for x in p) for p in (state.get(interests.APART_MEMBER) or ())
+            if isinstance(p, (list, tuple))]
+    if not all(pair) or pair[0] == pair[1] or pair in held:
+        return False
+    state[interests.APART_MEMBER] = [*held, pair]
+    append_ledger(store, pages.LEDGER_SOURCE, {
+        "event": pages.EV_APART, "page": pair[0], "other": pair[1],
+        "at": round(float(now), 3), "ts": iso(now)}, writer=WRITER)
+    return True
+
+
+def _belongs(store: StoreLike, state: dict[str, Any], page: Mapping[str, Any],
+             m: Mapping[str, Any], belongs: str, *, now: float, forgotten: set[str],
+             lexicon: Any) -> tuple[dict[str, Any] | None, bool]:
+    """The interest entry a ruled-out row is said to belong to: an existing
+    page's, an entry wrongly merged into this page (un-merged: that is the
+    one way a wrong merge is undone, 3.5), or a new one minted under the
+    usual refusal. `(entry, whether the interests row changed)`."""
+    here = str(page.get("id") or "")
+    for entry in interests.entries(state, status=None):
+        if not entry.get(interests.MERGED_INTO_FIELD):
+            continue
+        target = interests._merged_target(state, entry)
+        if str(target.get(interests.ID_FIELD) or "") == here and interests.same_subject(
+                belongs, entry.get("topic"), lexicon):
+            for name in (interests.MERGED_INTO_FIELD, interests.MERGED_AT_FIELD,
+                         interests.MERGED_ON_FIELD):
+                entry.pop(name, None)
+            #: Held apart BEFORE it is revived, so the save's merge cannot
+            #: rejoin the pair it has just been ruled out of.
+            _apart(store, state, here, str(entry.get(interests.ID_FIELD) or ""), now=now)
+            interests.touch(state, entry.get("topic"), source=interests.SOURCE_FILED,
+                            ref=str(m.get("ref")), now=now,
+                            ident=str(entry.get(interests.ID_FIELD) or ""))
+            return entry, True
+    entry = pages.resolve_entry(state, subject=belongs, lexicon=lexicon)
+    if entry is not None:
+        return (None, False) if str(entry.get(interests.ID_FIELD) or "") == here \
+            else (entry, False)
+    made = pages.mint(store, state, belongs, kind=interests.KIND_SUBJECT,
+                      ref=str(m.get("ref")), now=now, standing=str(m.get("standing")),
+                      forgotten=forgotten)
+    return made, made is not None
+
+
+def apply_reply(store: StoreLike, state: dict[str, Any], page: dict[str, Any],
+                reply: Mapping[str, Any], shown: Sequence[Mapping[str, Any]], *,
+                now: float, forgotten: set[str], lexicon: Any = None) -> dict[str, Any]:
+    """One page's reply, applied: rulings first (`not_about`, so the card is
+    read against the rows that stay), then the card, the kept candidates, the
+    version, the page row. Returns the page's run record."""
+    by_token = {str(r["token"]): str(r["ref"]) for r in shown}
+    run: dict[str, Any] = {"at": iso(now), "unfiled": 0, "not_about_refused": 0,
+                           "moved": 0, "kept": 0, "interests_changed": False}
+    old = card_view(page) if has_card(page) else None
+    for item in reply.get("not_about") or ():
+        if not isinstance(item, Mapping):
+            continue
+        ref = next(iter(_cited([item.get("ref")], by_token)), "")
+        m = pages.member(page, ref) if ref else None
+        if m is None or keyed_to(page, m):
+            run["not_about_refused"] += 1
+            continue
+        belongs = " ".join(str(item.get("belongs_to") or "").split())
+        to = ""
+        if belongs:
+            entry, changed = _belongs(store, state, page, m, belongs, now=now,
+                                      forgotten=forgotten, lexicon=lexicon)
+            run["interests_changed"] = run["interests_changed"] or changed
+            ident = str((entry or {}).get(interests.ID_FIELD) or "")
+            if ident and ident not in forgotten:
+                other = pages.load_page(store, ident) or pages.empty_page(ident)
+                other["name"] = str(entry.get("topic") or "")
+                other["kind"] = interests.kind_of(entry)
+                other["merged_into"] = ""
+                if pages.file(store, other, ref, kind=str(m.get("kind")),
+                              via=pages.VIA_MATCHED, standing=str(m.get("standing")),
+                              now=now, of=m.get("at"), text=str(m.get("text") or ""),
+                              moved_from=str(page["id"])):
+                    pages.save_page(store, other, now=now)
+                    run["moved"] += 1
+                to = ident
+                if _apart(store, state, str(page["id"]), ident, now=now):
+                    run["interests_changed"] = True
+        #: `strike=False`: the card is rewritten just below from this reply.
+        if pages.unfile(store, page, ref, why=str(item.get("reason") or "not about this"),
+                        now=now, to=to, strike=False):
+            run["unfiled"] += 1
+    card, refused = read_reply(page, reply, shown)
+    run.update(refused)
+    #: A candidate the writer was shown and did not rule out is KEPT.
+    for row in shown:
+        m = pages.member(page, str(row["ref"]))
+        if m is not None and m.get("held") == pages.HELD_CANDIDATE \
+                and pages.keep(store, page, m["ref"], now=now):
+            run["kept"] += 1
+    #: Re-stamp: a candidate just kept does not change a standing, but a row
+    #: just unfiled may have been cited.
+    card["known"] = [s for s in (stamp(k, page) for k in card["known"]) if s is not None]
+    page.update(card)
+    page["earlier"] = list(page.get("earlier") or ())
+    page["stale"] = {}
+    page["short"] = cut_short(page)
+    page["card_at"] = iso(now)
+    page["dirty"] = False
+    run["known"] = len(card["known"])
+    if old is None:
+        page["rev"] = max(1, int(page.get("rev") or 0))
+    else:
+        run["revised"] = record_version(store, page, old, now=now, why="rewrite")
+    page["run"] = run
+    return run
+
+
+def open_and_doing(store: StoreLike, page: Mapping[str, Any]
+                   ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """What needs no model (3.3): the open questions and goal steps on the
+    page, and its live goals, each by ref. Reads the rows; never raises."""
+    from . import curiosity, goals
+
+    open_: list[dict[str, Any]] = []
+    doing: list[dict[str, Any]] = []
+    try:
+        goals_state = goals.load(store)
+        for m in pages.members(page):
+            if m.get("kind") == pages.K_CURIOSITY:
+                row = read_state_raw(store, str(m["ref"]))
+                if row and curiosity.is_open(row) and str(row.get("question") or "").strip():
+                    open_.append({"ref": m["ref"], "text": str(row["question"]).strip()})
+            elif m.get("kind") == pages.K_GOAL:
+                goal = goals.find(goals_state, m["ref"])
+                if goal is None or str(goal.get("status") or "") not in goals.OPEN_STATUSES:
+                    continue
+                doing.append({"ref": m["ref"], "text": str(goal.get("title") or "")})
+                step = " ".join(str(goal.get("next_step") or "").split())
+                if step:
+                    open_.append({"ref": m["ref"], "text": step})
+    except Exception:  # noqa: BLE001 - the card stands without them
+        log.warning("page_cards: open and doing could not be read", exc_info=True)
+    return open_, doing
+
+
+def read_state_raw(store: StoreLike, key: str) -> dict[str, Any] | None:
+    """A `state` row that is not the mind's own (`curiosity.*`): the bare key."""
+    try:
+        row = store.get("state", key)
+    except Exception:  # noqa: BLE001
+        return None
+    payload = (row or {}).get("json")
+    return payload if isinstance(payload, dict) else None
+
+
+# -------------------------------------------------------------- the leg
+
+
+def wants_card(page: Mapping[str, Any]) -> bool:
+    """Is this page due a write tonight: live (not forgotten, not merged
+    away), holding rows, and never written or touched since its card."""
+    if page.get("forgotten") or page.get("merged_into") or not pages.members(page):
+        return False
+    return not has_card(page) or bool(page.get("dirty"))
+
+
+def due_pages(store: StoreLike, *, now: float) -> list[dict[str, Any]]:
+    """The pages to write tonight, in order: one never written or left
+    unreached first (its oldest card first), then the strongest."""
+    del now
+    due = [p for p in pages.all_pages(store) if wants_card(p)]
+    return sorted(due, key=lambda p: (str(p.get("card_at") or ""),
+                                      -abs(float(p.get("charge") or 0.0)), str(p["id"])))
+
+
+def run_clock() -> float:
+    return interests.run_clock()
+
+
+def nightly(store: StoreLike, digest: Any, target_date: _date, *,
+            tz: str = DEFAULT_TZ, now: float | None = None) -> dict[str, Any]:
+    """The `page_cards` leg, ORDER 62: one model call per due page, inside
+    the leg's deadline. A page it does not reach stays due. If no model ever
+    answered, the outcome says so in the pool's own words (`ok: False` with
+    the gateway's `why`), so the night is stamped deferred and offered again;
+    everything this leg writes is idempotent, so a retry repeats nothing."""
+    from . import subject as _subject
+    from .becoming import call_json, ref_epoch, sized_deadline_s
+    from .nightly import deferrable_why
+
+    day = target_date.isoformat()
+    now = max(run_clock() if now is None else float(now), ref_epoch(target_date, tz=tz))
+    started = time.monotonic()
+    state = interests.load(store)
+    forgotten = pages.forgotten_ids(store)
+    lex = _subject.lexicon(store, interests_state=state)
+    due = due_pages(store, now=now)
+    out: dict[str, Any] = {"ok": True, "date": day, "due": len(due), "calls": 0,
+                           "written": [], "failed": {}, "unreached": []}
+    changed = False
+    stop = ""
+    deferred = False
+    for page in due:
+        pid = str(page["id"])
+        if stop or time.monotonic() - started > FACULTY_TIMEOUT_S - LEG_MARGIN_S:
+            out["unreached"].append(pid)
+            continue
+        shown = rows_shown(store, page, day=day)
+        if not shown:
+            page["dirty"] = False
+            pages.save_page(store, page, now=now)
+            continue
+        messages = card_messages(page, shown, extra_lines(store, page))
+        reply, why = call_json(
+            digest, messages, schema_for(page), schema_name="page_card",
+            deadline_s=sized_deadline_s(messages, MODEL_MAX_TOKENS, floor=MODEL_TIMEOUT_S),
+            max_tokens=MODEL_MAX_TOKENS, consumer=CONSUMER)
+        out["calls"] += 1
+        if reply is None:
+            out["failed"][pid] = why
+            if deferrable_why({"why": why}) or why.startswith("no gateway"):
+                #: Nothing answered: stop starting calls; the rest stay due.
+                stop = why
+                deferred = deferred or bool(deferrable_why({"why": why}))
+            continue
+        run = apply_reply(store, state, page, reply, shown, now=now, forgotten=forgotten,
+                          lexicon=lex)
+        run["calls"] = 1
+        changed = changed or bool(run.pop("interests_changed", False))
+        after_reply(store, state, page, reply, shown, now=now)
+        page["open"], page["doing"] = open_and_doing(store, page)
+        pages.save_page(store, page, now=now)
+        out["written"].append(pid)
+    if changed:
+        interests.enforce_cap(state, now)
+        interests.save(store, state, now=now)
+    if stop:
+        out["gap"] = stop
+    if deferred and not out["written"]:
+        #: The pool's deferred rule reads `ok: False` with the gateway's own
+        #: word (`nightly.failed_outcome`): no model answered, offer the
+        #: date again. A window run with no gateway at all is not that: it
+        #: is a model-free night, and the pages simply stay due.
+        out["ok"] = False
+        out["why"] = stop
+    record_pass(store, out, now=now)
+    return out
+
+
+def schema_for(page: Mapping[str, Any]) -> dict[str, Any]:
+    """The call's schema. One seam: a later part of the design (links, names)
+    adds its own member here."""
+    del page
+    return CARD_SCHEMA
+
+
+def extra_lines(store: StoreLike, page: Mapping[str, Any]) -> list[str]:
+    """What a later part of the design shows the writer besides the rows."""
+    del store, page
+    return []
+
+
+def after_reply(store: StoreLike, state: dict[str, Any], page: dict[str, Any],
+                reply: Mapping[str, Any], shown: Sequence[Mapping[str, Any]], *,
+                now: float) -> None:
+    """What a later part of the design does with the rest of the reply."""
+    del store, state, page, reply, shown, now
+
+
+def record_pass(store: StoreLike, out: Mapping[str, Any], *, now: float) -> None:
+    try:
+        row = dict(read_state(store, pages.PASS_STATE) or {})
+        row["last_cards"] = {"at": iso(now), **out}
+        _write_state(store, pages.PASS_STATE, row, writer=WRITER)
+        append_ledger(store, pages.LEDGER_SOURCE, {"event": PASS_EVENT, "at": now,
+                                                   "ts": iso(now), **out}, writer=WRITER)
+    except Exception:  # noqa: BLE001 - the record never costs the pass
+        log.warning("page_cards: the pass row was not written", exc_info=True)
+
+
+__all__ = [
+    "CARD_SCHEMA", "CONSUMER", "INPUT_TOKENS", "KNOWN_MAX", "NOT_CONFIRMED", "PASS_EVENT",
+    "SHORT_KNOWN", "SHORT_TOKENS", "apply_reply", "card_messages", "card_view", "changes",
+    "cut_short", "due_pages", "gist_of", "has_card", "keyed_to", "kid", "known_line",
+    "nightly", "open_and_doing", "read_reply", "record_version", "render_card",
+    "rows_shown", "stamp", "strike", "summary_of", "versions", "wants_card",
+]

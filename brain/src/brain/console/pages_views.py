@@ -16,6 +16,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from mind import interests as mind_interests
+from mind import page_cards as mind_cards
 from mind import pages as mind_pages
 
 log = logging.getLogger("brain.console.pages")
@@ -53,6 +54,10 @@ def _summary(page: Mapping[str, Any]) -> dict[str, Any]:
         "unfiled": len(page.get("unfiled") or {}),
         "last_touched": page.get("last_touched"),
         "written": page.get("at"),
+        #: Landing 3: the card's version and when it was last rewritten.
+        "rev": page.get("rev"),
+        "card_at": page.get("card_at"),
+        "due": mind_cards.wants_card(page),
     }
 
 
@@ -71,8 +76,55 @@ def pages(store: Any) -> dict[str, Any]:
         log.warning("console: the pages pass row could not be read", exc_info=True)
     if last is None:
         missing.append(mind_pages.PASS_STATE)
+    cards: Any = None
+    try:
+        cards = ((store.get("state", mind_pages.PASS_STATE) or {}).get("json") or {}
+                 ).get("last_cards")
+    except Exception:  # noqa: BLE001
+        log.warning("console: the card pass row could not be read", exc_info=True)
     return {"view": "pages", "pages": [_summary(p) for p in rows], "last_pass": last,
-            "missing": missing}
+            #: Landing 3: the card leg's own outcome: calls made, pages
+            #: written, failed (with the reason) and not reached.
+            "last_cards": cards, "missing": missing}
+
+
+def levels(page: Mapping[str, Any], lines: Mapping[str, str]) -> dict[str, Any]:
+    """Landing 3: the page at every level, with each line's PATH down to the
+    rows it rests on. `lines` is `{ref: the row's own line}`. The gist and the
+    summary name the known lines they rest on; each known line names its rows."""
+    by_id = {k.get("id"): k for k in (page.get("known") or ()) if isinstance(k, Mapping)}
+
+    def rows_of(refs: Any) -> list[dict[str, Any]]:
+        return [{"ref": r, "line": lines.get(r, ""), "gone": not lines.get(r)}
+                for r in (refs or ())]
+
+    def lines_of(ids: Any) -> list[dict[str, Any]]:
+        return [{"id": i, "text": (by_id.get(i) or {}).get("text"),
+                 "struck": i not in by_id} for i in (ids or ())]
+
+    stale = dict(page.get("stale") or {})
+    return {
+        "written": mind_cards.has_card(page),
+        "gist": {"text": mind_cards.gist_of(page), "as_written": page.get("gist"),
+                 "stale": bool(stale.get("gist")), "from": lines_of(page.get("gist_from"))},
+        "short": page.get("short") or {},
+        "summary": {"text": page.get("summary"), "stale": bool(stale.get("summary")),
+                    "from": lines_of(page.get("summary_from"))},
+        "known": [{"id": k.get("id"), "text": k.get("text"),
+                   "line": mind_cards.known_line(k, page), "standing": k.get("standing"),
+                   "confirmed": bool(k.get("confirmed")), "as_of": k.get("as_of"),
+                   "rows": rows_of(k.get("refs"))}
+                  for k in (page.get("known") or ()) if isinstance(k, Mapping)],
+        "missing": list(page.get("missing") or ()),
+        "unsure": [{"text": u.get("text"), "rows": rows_of(u.get("refs"))}
+                   for u in (page.get("unsure") or ()) if isinstance(u, Mapping)],
+        "earlier": [{"text": k.get("text"), "as_of": k.get("as_of"),
+                     "rows": rows_of(k.get("refs"))}
+                    for k in (page.get("earlier") or ()) if isinstance(k, Mapping)],
+        "open": list(page.get("open") or ()),
+        "doing": list(page.get("doing") or ()),
+        "card": mind_cards.render_card(page) if mind_cards.has_card(page) else [],
+    }
 
 
 def _why(member: Mapping[str, Any]) -> str:
@@ -126,10 +178,18 @@ def page(store: Any, pid: str) -> dict[str, Any] | None:
     except Exception:  # noqa: BLE001
         log.warning("console: the page series could not be read", exc_info=True)
         missing.append("ledger page.*")
+    by_ref = {str(m["ref"]): str(m["line"]) for m in members}
     return {
         "view": "page",
         "summary": _summary(row),
         "page": {k: v for k, v in row.items() if k not in ("members", "unfiled")},
+        #: Landing 3: every level with each line's path, the versions with
+        #: their change lists, and this page's last nightly run.
+        "levels": levels(row, by_ref),
+        "versions": [{"rev": v.get("rev"), "ts": v.get("ts"), "why": v.get("why"),
+                      "changes": v.get("changes"), "card": v.get("card")}
+                     for v in mind_cards.versions(store, pid)],
+        "run": row.get("run"),
         "members": members,
         "unfiled": [{"ref": ref, "why": why}
                     for ref, why in sorted((row.get("unfiled") or {}).items())],
@@ -138,4 +198,4 @@ def page(store: Any, pid: str) -> dict[str, Any] | None:
     }
 
 
-__all__ = ["SERIES_LIMIT", "WHY_VIA", "page", "page_state", "pages"]
+__all__ = ["SERIES_LIMIT", "WHY_VIA", "levels", "page", "page_state", "pages"]
