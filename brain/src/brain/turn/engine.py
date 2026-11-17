@@ -154,6 +154,7 @@ from .states import (
     Admission,
     RunState,
 )
+from .think_filter import THINKING_EVENT, THINKING_ROW_MAX_CHARS, ThinkFilter, filtered_trigger
 from .turn_route import (
     MERGE_MAX_CHARS,
     MERGE_WINDOW_S,
@@ -644,6 +645,8 @@ class RunEngine:
         #: and the next turn his face is in view stands it up again.
         self._standing_bindings: dict[tuple[str, str], Any] = {}
         self._holds: dict[str, Any] = {}
+        #: BRIEF 515: per run, the thinking filter (`None` when not spoken).
+        self._thinks: dict[str, ThinkFilter | None] = {}
         #: BRIEF 398: per run, "does the deliverer read this reply first", and
         #: every directive a driven turn carried in the last
         #: `directive_echo.RECENT_S` -- ONE engine serves every session, so
@@ -2719,6 +2722,9 @@ class RunEngine:
         run.tool_iterations = 0
         run.echo = None
         self._holds.pop(run.run_id, None)
+        think = self._thinks.get(run.run_id)
+        if think is not None:
+            think.restart()
         state, reason = await self._stream(session, run)
         if run.directive_refusal is not None:
             self._record_refused_directive(run, run.directive_refusal, retried=False)
@@ -3213,6 +3219,9 @@ class RunEngine:
                         text = self._consume(session, run, delta, add_usage=True)
                         if text:
                             parts.append(text)
+                    held = self._release_think_head(session, run)
+                    if held:
+                        parts.append(held)
                 except GatewayError as exc:
                     run.error = f"{type(exc).__name__}: {exc}"
                     return RunState.ERROR, str(exc)
@@ -3759,6 +3768,13 @@ class RunEngine:
                 ):
                     bounded = True
                     break
+            if not aborted and not bounded:
+                # BRIEF 515: a head the thinking filter still holds is decided
+                # at the request's end, so `text` (the continuation's prefix)
+                # is what was spoken.
+                held = self._release_think_head(session, run)
+                if held:
+                    parts.append(held)
             if pending and not bounded and bound_chars is not None:
                 # End of stream with a tail that never got its sentence mark --
                 # the model stopped mid-sentence, or on a mark that is the last
@@ -3966,18 +3982,14 @@ class RunEngine:
             # the RELEASED text, which is what makes the SILENT persistence
             # rule ("assistant row text ``""``", `engine.py:1439-1443`) fall
             # out of the same code path rather than needing a second one.
-            text = (self._hold_for(run).feed(delta.text)
-                    if self.silence or self._directive_guarded(run) else delta.text)
-            if not text:
-                return ""
-            if run.echo is not None:
-                # D-E2: a continuation that re-says the reply says it once.
-                text = run.echo.feed(text)
-                if not text:
-                    return ""
-            run.text += text
-            self._emit_delta(session, run, text)
-            return text
+            # BRIEF 515: thinking never leaves. The filter is FIRST, so the
+            # head-hold, the echo guard, `run.text` (the `turns` row and the
+            # history) and the frame the clause cutter reads all see the
+            # spoken words only. `None` for a run that is not spoken.
+            think = self._think_for(run)
+            if think is None:
+                return self._consume_spoken(session, run, delta.text)
+            return self._consume_pieces(session, run, think.feed_pieces(delta.text))
         if isinstance(delta, ToolCallDelta):
             # TASK 73 A.1 FIELD 1, AND THE COUNTER IS HERE AND NOT THREE
             # LINES DOWN ON PURPOSE. `iterations 0, calls 0` is the same
@@ -3999,6 +4011,8 @@ class RunEngine:
             # NOW" (`engine.py:1198-1206`, 2026-06-14): the held head is the
             # spoken placeholder in front of the tool, and holding it until the
             # tool returns is the dead air the placeholder exists to prevent.
+            # BRIEF 515: a head the thinking filter still holds goes first.
+            self._flush_think(session, run)
             self._flush_hold(session, run, mid_run=True)
             if run.tool_specs:
                 run.pending_tool_calls.append(delta)
@@ -4036,6 +4050,103 @@ class RunEngine:
             # (`docs/rules/brain-core.md`, "Web-only frames").
             pass
         return ""
+
+    def _consume_spoken(self, session: _Session, run: Run, spoken: str) -> str:
+        """Text the thinking filter released, onto the run (pre-515 `_consume`)."""
+        if not spoken:
+            return ""
+        # Task 11 Part B.4: the head-hold decides what leaves now. It
+        # returns the delta unchanged once classification is over, which is
+        # after the first non-sentinel character of every ordinary reply,
+        # so the streamed text and its order are untouched. `run.text` is
+        # the RELEASED text, which is what makes the SILENT persistence
+        # rule ("assistant row text ``""``", `engine.py:1439-1443`) fall
+        # out of the same code path rather than needing a second one.
+        text = (self._hold_for(run).feed(spoken)
+                if self.silence or self._directive_guarded(run) else spoken)
+        if not text:
+            return ""
+        if run.echo is not None:
+            # D-E2: a continuation that re-says the reply says it once.
+            text = run.echo.feed(text)
+            if not text:
+                return ""
+        run.text += text
+        self._emit_delta(session, run, text)
+        return text
+
+    def _think_for(self, run: Run) -> ThinkFilter | None:
+        """This run's thinking filter (brief 515), made on first use.
+
+        `None` for a run whose reply is not spoken (`think_filter.
+        filtered_trigger`): the inner life's pass and the goal steps are
+        left exactly as they were.
+        """
+        if run.run_id in self._thinks:
+            return self._thinks[run.run_id]
+        think = ThinkFilter() if filtered_trigger(run.turn.trigger) else None
+        self._thinks[run.run_id] = think
+        return think
+
+    def _flush_think(self, session: _Session, run: Run) -> str:
+        """End of a stretch of reply: release a head the filter still holds.
+
+        Idempotent. Called at the terminal, at a tool call and at finalize,
+        each BEFORE the head-hold's own flush, so held speech keeps its order.
+        """
+        think = self._thinks.get(run.run_id)
+        if think is None:
+            return ""
+        return self._consume_pieces(session, run, think.flush_pieces())
+
+    def _release_think_head(self, session: _Session, run: Run) -> str:
+        """A request's stream ended: a head the filter holds is decided now.
+
+        The next request (a burst, the hold path's continuation) continues
+        from the text RELEASED, so a head held across the boundary would be
+        missing from its prefix and the reply would start again.
+        """
+        think = self._thinks.get(run.run_id)
+        if think is None:
+            return ""
+        return self._consume_pieces(session, run, think.release_head())
+
+    def _consume_pieces(self, session: _Session, run: Run, pieces: list[str]) -> str:
+        """Each released piece as its own delta, so the frames are the deltas."""
+        return "".join(self._consume_spoken(session, run, p) for p in pieces)
+
+    def _record_thinking(self, run: Run) -> None:
+        """BRIEF 515: the thinking a reply carried, in its own row field.
+
+        One `ledger` row per run that carried any, none for a clean reply,
+        beside `stripped_cues` and for the same reason (`runs` has no json
+        column): `{"event": "reply_thinking", "run_id", "session_id",
+        "trigger", "forms", "thinking_chars", "thinking"}`. The console reads
+        it there; the `turns` row holds the spoken words only.
+        """
+        think = self._thinks.pop(run.run_id, None)
+        if think is None or not think.found:
+            return
+        thought = think.thinking_text
+        try:
+            self.store.append(
+                "ledger",
+                {
+                    "source": "gateway",
+                    "json": {
+                        "event": THINKING_EVENT,
+                        "run_id": run.run_id,
+                        "session_id": run.session_id,
+                        "trigger": run.turn.trigger,
+                        "forms": list(think.forms),
+                        "thinking_chars": len(thought),
+                        "thinking": thought[:THINKING_ROW_MAX_CHARS],
+                    },
+                },
+                writer=self.writer,
+            )
+        except Exception:  # noqa: BLE001 - an instrument is not a turn
+            log.debug("reply_thinking row failed for %s", run.run_id, exc_info=True)
 
     def _hold_for(self, run: Run) -> Any:
         """This run's head-hold, made on first use (task 11 Part B.4).
@@ -4213,6 +4324,7 @@ class RunEngine:
         # tool call, so this is the live shape and not a hypothetical. Pending
         # calls ARE "the loop will go round again": `_tool_loop` continues on
         # exactly `calls` being non-empty.
+        self._flush_think(session, run)
         declined = self._flush_hold(
             session, run, mid_run=bool(run.pending_tool_calls))
         if declined:
@@ -5428,6 +5540,7 @@ class RunEngine:
         # abort the generation guard drops the frame anyway ("abort is
         # authoritative") and the text survives on `run.text` for the log,
         # which is exactly what M1 asks for.
+        self._flush_think(session, run)
         self._flush_hold(session, run)
         self._holds.pop(run.run_id, None)
         self._guarded.pop(run.run_id, None)
@@ -5444,6 +5557,7 @@ class RunEngine:
             # Rule 6 again, on the reply this time: what the robot said is as
             # recallable as what it was told.
             self._embed_row(run, assistant_turn_id, run.text)
+        self._record_thinking(run)
         self._record_pacing(run)
         self._record_recall(run)
         self._record_aborted(run, state, reason, origin)
