@@ -2342,6 +2342,14 @@ PAGES_INDEX_BUDGET_TOKENS = 300
 #: budget rule (`render_page_on_turn`).
 PAGE_ON_TURN_HEADER = "## What I know about {name}"
 PAGE_MISSING_PREFIX = "Not known yet: "
+#: **TOPIC PAGES (3.7): RELATED INFORMATION, WHEN THERE IS ROOM.** After the
+#: page's own lines the section may carry one line each from its TWO
+#: strongest kept links: the reason the two are linked and the other page's
+#: gist, both already in memory. A linked page whose subject the robot has
+#: lately been raising (brief 500's pressure, read when the prelude is built)
+#: is left out, so this cannot feed a fixation.
+PAGE_RELATED_ON_TURN = 2
+PAGE_RELATED_LINE = "Related, {why}: {gist}"
 
 
 def _page_live(page: Mapping[str, Any]) -> bool:
@@ -2383,9 +2391,24 @@ def render_pages_index(pages: Sequence[Mapping[str, Any]] | None, *,
     return text(shown, len(lines) - len(shown)) if shown else ""
 
 
+def page_related_lines(page: Mapping[str, Any], raised: Sequence[str] = ()) -> tuple[str, ...]:
+    """The related lines a turn on this page may carry: its kept links as
+    the night ordered them (strongest first, `page_links.refresh_related`),
+    less any page the robot has lately been raising, at most
+    `PAGE_RELATED_ON_TURN`. Pure."""
+    out = []
+    for row in page.get("related") or ():
+        if not isinstance(row, Mapping) or str(row.get("to")) in set(raised):
+            continue
+        why, gist = str(row.get("why") or "").strip(), str(row.get("gist") or "").strip()
+        if why and gist:
+            out.append(PAGE_RELATED_LINE.format(why=why, gist=gist))
+    return tuple(out[:PAGE_RELATED_ON_TURN])
+
+
 def pages_on_turn(pages: Sequence[Mapping[str, Any]] | None,
-                  names: Mapping[str, Sequence[str]] | None = None
-                  ) -> tuple[dict[str, Any], ...]:
+                  names: Mapping[str, Sequence[str]] | None = None,
+                  raised: Sequence[str] = ()) -> tuple[dict[str, Any], ...]:
     """What the assembler holds IN MEMORY for the turn, built off the turn
     with the prelude: for each live page (active or quiet: a quiet page is
     still handed to a turn on it) its id, the names it goes by, its gist and
@@ -2406,7 +2429,7 @@ def pages_on_turn(pages: Sequence[Mapping[str, Any]] | None,
                     "short": {"summary": str(short.get("summary") or ""),
                               "known": tuple(str(k) for k in (short.get("known") or ())),
                               "missing": str(short.get("missing") or "")},
-                    "related": tuple(page.get("related_lines") or ())})
+                    "related": page_related_lines(page, raised)})
     return tuple(out)
 
 

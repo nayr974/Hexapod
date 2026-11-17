@@ -303,7 +303,9 @@ def render_prelude(
     if index_block:
         head += ["", index_block]
     turn_pages = pages_on_turn(page_rows, (pages or {}).get("names")
-                               if isinstance(pages, Mapping) else None)
+                               if isinstance(pages, Mapping) else None,
+                               (pages or {}).get("raised") or ()
+                               if isinstance(pages, Mapping) else ())
     page_lexicon = (pages or {}).get("lexicon") if isinstance(pages, Mapping) else None
     #: **BRIEF 404: WHAT IS ON ITS MIND, AFTER THE PEOPLE AND INSIDE THE SEAL,**
     #: for the people block's reason (above): a tail block is re-prefilled on
@@ -469,11 +471,41 @@ def pages_rows(store: Any) -> Mapping[str, Any] | None:
             ident = str(target.get(interests.ID_FIELD) or "")
             if ident:
                 names.setdefault(ident, []).extend(mind_pages.page_names(entry))
-        return {"pages": rows, "names": names,
-                "lexicon": subject.lexicon(store, interests_state=state)}
+        lexicon = subject.lexicon(store, interests_state=state)
+        return {"pages": rows, "names": names, "lexicon": lexicon,
+                "raised": _pages_lately_raised(store, rows, names, lexicon)}
     except Exception:  # noqa: BLE001 - the prelude is never worth a failed start
         _LOG.debug("prelude: the topic pages could not be read", exc_info=True)
         return None
+
+
+def _pages_lately_raised(store: Any, rows: Sequence[Mapping[str, Any]],
+                         names: Mapping[str, Sequence[str]], lexicon: Any) -> list[str]:
+    """TOPIC PAGES (3.7): the pages whose subject the robot has lately been
+    raising: brief 500's own reading (`subject.read_turns`, `lines_of`,
+    `pressure_on`) of the live session, taken here, off the turn. A page
+    under any such pressure is not offered as a RELATED line. Never raises:
+    a read that fails skips nothing."""
+    try:
+        from mind import interests, subject
+
+        stamp = time.time()
+        lines = subject.lines_of(subject.read_turns(
+            store, now=stamp, session=interests.live_session()))
+        if not lines:
+            return []
+        out = []
+        for page in rows:
+            pid = str(page.get("id") or "")
+            words = subject.union(*(subject.words(n) for n in (
+                page.get("name"), *(names.get(pid) or ()))))
+            total, _ = subject.pressure_on(lines, words, now=stamp, lexicon=lexicon)
+            if total > 0.0:
+                out.append(pid)
+        return out
+    except Exception:  # noqa: BLE001 - the prelude is never worth a failed start
+        _LOG.debug("prelude: the raised subjects could not be read", exc_info=True)
+        return []
 
 
 def _known_people_rows(store: Any) -> Mapping[str, Any] | None:
