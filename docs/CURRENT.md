@@ -2108,7 +2108,19 @@ rows thinking false; thinking stays off (thinking-on and a 500 ms bound both mov
 `think_filter.py`, first in `RunEngine._consume`: drops tag pairs, split/unclosed/lone-close tags, "Thinking:"
 and an untagged planning head before splitter, TTS, turns row and history; row `reply_thinking`. GAP: the
 untagged patterns come from 2 examples. HIS "often" AGAINST 2 IN 200 IS ASKED OF HIM. Brief 516 written.
-Next: 513's and 514's DONEs, 516; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+513 DONE (2026-11-17 03:51Z; 26d915f37 + 1b4f15847, live 03:38:56Z). Tasks are `mind.intentions` rows, task true, with a
+schedule (once, daily, weekdays, days, weekly, every_n_days; robot day 04-04); `refresh_tasks` on each residents
+spin sets due and never speaks; an undone recurring occurrence goes to missed. Want 12 his / 6 its own; "later"
+subtracts it, recovering with a 1 h half-life. Owed to him: one agenda item, done when raised; own hand:
+`ReflectiveJobs.run_task`, its finding a 9.0 item. The `task` tool (schedule/change/remove/list) is the only way
+in. A briefing he asks for after a due briefing task counts done_by his_ask. Console: Think -> Tasks. Nothing
+live until his first request. RULED: THE UNCAPPED DOUBLING EVERY 12 h IS REPLACED BY STEADY GROWTH (brief 517).
+514 DONE (1d5cb5925, live, IDLE UNTIL HE CONFIGURES IT: on gx10-1, `~/.config/hexapod/integrations.env`, append
+`,ical:<name>=<url>` or `,ical:public:<name>=<url>` to the BRIEFING_SOURCES line, a comma in a URL as %2C). A
+stdlib reader `integrations/ical.py` (RRULE, EXDATE, RECURRENCE-ID, CANCELLED, TZID), by robot day; httpx's INFO
+line that logged the full URL is rewritten to `ical:<name>`. Side effect: a weather-only config now fetches.
+Gap: no calendar read while the news is stale (517).
+Next: 516, 517; HIS CALENDAR LINKS; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2526,7 +2538,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 516 (the social moment's decode leaves the loop; thinking off by default in code) -> then briefs from it and his reports. THE PLANNING
+party once 347 is done. Order: 516 (the social moment's decode leaves the loop; thinking off by default in code) -> 517 (a due task's want grows steadily; the calendar answers though the news is stale) -> then briefs from it and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2549,7 +2561,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 513 and 514: LIVE with 515 (8a2ea4325), their DONEs owed; then 516 (`docs/tasks/516-the-social-moments-decode-leaves-the-loop.md`). 476-512, 515 LANDED.
+2a. 516 (`docs/tasks/516-the-social-moments-decode-leaves-the-loop.md`): NOW; then 517 (`docs/tasks/517-a-due-tasks-want-grows-steadily.md`). 476-515 LANDED (513: 1b4f15847, 514: 1d5cb5925, 515: 8a2ea4325).
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
