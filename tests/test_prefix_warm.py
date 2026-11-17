@@ -1386,11 +1386,28 @@ def test_the_warm_the_turn_AND_a_read_only_turn_all_hash_to_one_prompt():
     #: whole point of decision 70 and the thing results 172 measured the cost
     #: of. Equality here is the landing's instrument, not a weakening: see the
     #: sensitivity arm below.
-    assert turn_sha(read_only=True) == warm_sha, (
-        "since task 177 a read_only turn is offered the same tools and must "
-        "share the warm's prefix"
-    )
-    assert turn_sha(read_only=True) == turn_sha(read_only=False)
+    #: **BRIEF 512 MOVED THIS FROM A DIGEST TO THE PREFIX ITSELF.** A
+    #: read-only turn's directive now opens on the line naming the tools the
+    #: registry would refuse, and the digest hashes the whole system message,
+    #: directive included -- so the honest assertion is the one the cache
+    #: reads: the same tools, and his system text as the read-only turn's
+    #: LEADING text, the line only past it (the tail).
+    def request(*, read_only: bool):
+        turn = Turn(text=WARM_TEXT, session_id="s-hash", read_only=read_only)
+        run = Run(run_id="r-hash", session_id="s-hash", turn=turn, generation=0,
+                  started_at=0.0)
+        run.tool_specs = engine._tool_specs(run)
+        return engine._request_for(run)
+
+    def system_of(req) -> str:
+        return next(m["content"] for m in req.messages if m.get("role") == "system")
+
+    own, his = request(read_only=True), request(read_only=False)
+    assert own.tools == his.tools, (
+        "since task 177 a read_only turn is offered the same tools")
+    assert system_of(own).startswith(system_of(his)), (
+        "a read_only turn must share the warm's prefix; its line is tail only")
+    assert "camera" in system_of(own)[len(system_of(his)):]
 
     #: **THE SENSITIVITY ARM, because three equalities in a row is exactly the
     #: shape of a digest that cannot see anything.** Withdraw a family and the

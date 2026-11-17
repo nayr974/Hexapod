@@ -1576,3 +1576,62 @@ async def test_THE_ENGINE_HANDS_THE_TURNS_READ_ONLY_FLAG_TO_THE_REGISTRY(store, 
     await engine.submit(Turn(text="(the robot's own prompt)", read_only=True))
     await engine.settle()
     assert [c.read_only for c in seen] == [True], seen
+
+
+# --------------------------------------------------------------------------
+# BRIEF 512: the read-only turn is TOLD, in its tail, what will be refused
+# --------------------------------------------------------------------------
+#
+# 31 refusals on 2026-11-15..17 (remember_fact, note_curiosity, deep_think,
+# mark_moment), every one an inner-life pass on `reachy-iv`. The offer stays
+# the full list (decision 70: the list is the prompt's head), so the fix is a
+# line in the directive naming the tools the registry would refuse.
+
+
+def _all_text(request) -> str:
+    return "\n".join(str(m.get("content") or "") for m in (request.messages or ()))
+
+
+async def test_A_READ_ONLY_TURN_IS_TOLD_WHICH_TOOLS_ARE_REFUSED_AND_ITS_HEAD_IS_HIS(
+    store, clock
+):
+    ran: list = []
+    gateway = ScriptedGateway([text("a thought"), text("an answer")])
+    engine, _ = make_engine(store, gateway, clock, world_registry(ran))
+    await engine.submit(Turn(text="(the robot's own prompt)", read_only=True,
+                             system_context="the frame"))
+    await engine.settle()
+    await run_turn(engine)
+
+    own, his = gateway.requests[0], gateway.requests[1]
+    told = _all_text(own)
+    assert "refused" in told and "change_the_world" in told, told
+    line = next(ln for ln in told.splitlines() if "change_the_world" in ln)
+    assert "look" not in line, line
+    #: PREPENDED: the turn's own directive still ends the section.
+    system = next(m["content"] for m in own.messages if m.get("role") == "system")
+    assert system.rstrip().endswith("the frame"), system
+    #: His turn is told nothing of the kind.
+    assert "change_the_world" not in _all_text(his)
+    #: THE HEAD IS UNCHANGED (decision 70): the same full list on both.
+    assert own.tools == his.tools
+    assert [s["function"]["name"] for s in own.tools] == ["change_the_world", "look"]
+
+
+async def test_HIS_OWN_VOICE_TURN_CAN_REMEMBER_A_FACT(store, clock):
+    """Step 0 found no turn of his marked read-only; this pins that his voice
+    turn is not, so `remember_fact` runs on it."""
+    ran: list = []
+
+    async def remember_fact(args, ctx):
+        ran.append(ctx.read_only)
+        return {"ok": True}
+
+    gateway = ScriptedGateway([[call("remember_fact"), *text("noted")], text("done")])
+    engine, _ = make_engine(store, gateway, clock,
+                            ToolRegistry([tool("remember_fact", remember_fact)]))
+    await engine.submit(Turn(text="my partner is Allison", via="voice"))
+    await engine.settle()
+    assert ran == [False]
+    assert "refused" not in _all_text(gateway.requests[0])
+    assert tool_loop_rows(store)[-1]["refused_read_only"] == 0

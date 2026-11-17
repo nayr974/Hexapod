@@ -115,6 +115,7 @@ from ..row_keys import (
 )
 from ..tools import ToolContext, error_result, parse_arguments
 from ..tools import enrolment as _enrolment
+from ..tools.registry import READ_ONLY_TURN_LINE
 from . import binder as _binder
 from . import directive_echo, why
 from . import enrolment_wake as _enrolment_wake
@@ -4625,6 +4626,7 @@ class RunEngine:
         transcript without any of them knowing about tools.
         """
         user_text, directive = note_in_instruction_position(run.turn)
+        directive = self._with_read_only_line(run, directive)
         if self.assembler is not None:
             #: BRIEF 465 (1): the inner life's pass gets its own tail (no line
             #: for the speaking self, the frame last). Named only when true, so
@@ -4894,6 +4896,31 @@ class RunEngine:
         section 8 carries the two candidates for making absence legible.
         """
         return bool(getattr(getattr(run, "turn", None), "read_only", False))
+
+    def _with_read_only_line(self, run: Run, directive: str) -> str:
+        """BRIEF 512: a read-only turn's directive opens on what is refused.
+
+        The offer is the full list (decision 70), so the model is shown the
+        writing tools; this tells it, in the TAIL, which of them the registry
+        will refuse, so it does not spend a call learning it. The head -- the
+        tool list and the sealed prefix -- is untouched, which is the whole
+        reason it is said here and not by filtering the offer. PREPENDED, so
+        an inner-life frame still ends on its closing sentence (brief 465).
+        An ordinary turn, a registry with no writing tools, or one that cannot
+        say gets the directive unchanged.
+        """
+        if not self._read_only(run) or self.tools is None:
+            return directive
+        try:
+            names = list(self.tools.refused_on_read_only())
+        except Exception:  # noqa: BLE001 - a line is never a lost turn
+            log.debug("read-only line: the registry could not name its writers",
+                      exc_info=True)
+            return directive
+        if not names:
+            return directive
+        line = READ_ONLY_TURN_LINE.format(names=", ".join(names))
+        return f"{line}\n\n{directive}" if (directive or "").strip() else line
 
     def _not_offered(self, run: Run, name: str) -> Any:
         """A result refusing a tool this turn was never offered, or None.

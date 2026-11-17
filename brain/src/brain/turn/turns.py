@@ -89,7 +89,9 @@ class Turn:
     #: `ToolContext.read_only` and `ToolRegistry.execute` refuses a tool
     #: whose own `read_only` is false -- the same guarantee, enforced where
     #: it is actually a wall rather than where it was a hint. Every other
-    #: turn leaves it False.
+    #: turn leaves it False. BRIEF 512: the turn's directive also opens on a
+    #: line naming the tools that wall would refuse
+    #: (`RunEngine._with_read_only_line`), in the tail, so the head is his.
     read_only: bool = False
     #: Task 20 Part B.5. On a delivering turn, the proposer run whose proposal
     #: this turn speaks. It lands on the assistant row (migration 0010) and is

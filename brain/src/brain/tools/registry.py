@@ -148,6 +148,19 @@ NOT_ON_OWN_TURN = (
     "for a turn somebody asked for."
 )
 
+#: **BRIEF 512: THE READ-ONLY TURN IS TOLD, IN ITS TAIL, WHAT WILL BE REFUSED.**
+#: The offer stays the full list (decision 70: the list is the head of the
+#: prompt, and a shorter list is a second prefix family), so the model on a
+#: turn the robot started itself was shown `remember_fact` and
+#: `note_curiosity` and called them: 31 refusals on 2026-11-15..17, every one
+#: an inner-life pass. This line names the tools that would be refused, and it
+#: rides the turn's directive, past the sealed prefix, so the head stays
+#: byte-identical to his. The guard above stays the wall.
+READ_ONLY_TURN_LINE = (
+    "On this turn, which the robot started itself, these tools are refused "
+    "and do nothing if called: {names}. Do not call them."
+)
+
 #: **One second**: the threshold above which a tool is announced before it
 #: runs (task 12, closing addition 3, and the rule it implements).
 #: `docs/rules/archive/tools-rrrobot-2026-09-06.md` line 85 carries it from
@@ -646,6 +659,15 @@ class ToolRegistry:
         if not tools:
             return None
         return [tool.spec() for tool in sorted(tools, key=lambda t: t.name)]
+
+    def refused_on_read_only(self) -> list[str]:
+        """BRIEF 512: the names `execute` would refuse on a read-only turn.
+
+        Derived from each tool's own `read_only`, the same field the wall
+        reads, so the line a read-only turn is told and the refusal it would
+        meet cannot name different tools.
+        """
+        return sorted(t.name for t in self._tools.values() if not t.read_only)
 
     # ------------------------------------------------------------- execution
 

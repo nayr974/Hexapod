@@ -316,9 +316,13 @@ def _run() -> Run:
 
 def _messages(asm: ContextAssembler, run: Run) -> None:
     """Drive the real `_messages_for`, which is what sets the fields."""
-    engine = types.SimpleNamespace(assembler=asm,
-                                  _speaker_label=lambda _run: None)
+    engine = types.SimpleNamespace(assembler=asm, tools=None,
+                                  _speaker_label=lambda _run: None,
+                                  _read_only=RunEngine._read_only)
     engine._note_room_block = types.MethodType(RunEngine._note_room_block, engine)
+    #: BRIEF 512: `_messages_for` asks this whether to name refused tools.
+    engine._with_read_only_line = types.MethodType(
+        RunEngine._with_read_only_line, engine)
     RunEngine._messages_for(engine, run)
 
 
