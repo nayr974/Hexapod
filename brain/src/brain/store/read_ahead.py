@@ -140,6 +140,11 @@ STRICT: bool | None = None
 LOOP_READS: list[str] = []
 #: BRIEF 521: the call sites already said, live (once per site, ever).
 _SAID_SITES: set[str] = set()
+#: BRIEF 522: the store's reads that reach it through `__getattr__`, guarded
+#: there as `get`, `query` and `read` are; a property is read on access.
+GUARDED_READS = frozenset({"read_sql", "reading", "pragma", "current_session_id",
+                           "schema_version"})
+_PROPERTY_READS = frozenset({"schema_version"})
 _DOOR: concurrent.futures.ThreadPoolExecutor | None = None
 _DOOR_LOCK = threading.Lock()
 
@@ -525,7 +530,18 @@ class ReadAhead:
         """BRIEF 521: a read on the loop thread outside `serving()`. Under
         test: recorded and raised. Live: said once per call site, then read
         on a worker thread; never raised for the door's sake."""
-        stack = _stack()
+        self._door(method, args, _stack())
+        return _on_a_thread(self._call, method, args, kwargs)
+
+    def _outside_call(self, method: str, args: tuple[Any, ...], fn: Any,
+                      *call: Any, **kwargs: Any) -> Any:
+        """BRIEF 522: `_outside` for a read `__getattr__` hands out."""
+        self._door(method, args, _stack())
+        return _on_a_thread(lambda: fn(*call, **kwargs))
+
+    @staticmethod
+    def _door(method: str, args: tuple[Any, ...], stack: str) -> None:
+        """BRIEF 521: under test, record and raise; live, say once per site."""
         what = f"{method} {getattr(args[0], '__qualname__', args[0]) if args else ''}"
         if _strict():
             LOOP_READS.append(f"{what}: {stack}")
@@ -535,7 +551,6 @@ class ReadAhead:
             _SAID_SITES.add(site)
             log.warning("read-ahead: %s on the loop outside serving(), read on a "
                         "thread; stack: %s", what, stack)
-        return _on_a_thread(self._call, method, args, kwargs)
 
     def get(self, *args: Any, **kwargs: Any) -> Any:
         return self._read("get", *args, **kwargs)
@@ -587,7 +602,31 @@ class ReadAhead:
                 "patched": self.patched, "stale": self.stale, "failed": self.failed}
 
     def __getattr__(self, name: str) -> Any:
-        return getattr(self._store, name)
+        """The store's attribute. BRIEF 522: a READ the front has no method
+        for (`GUARDED_READS`: `read_sql`, `reading`, `pragma`,
+        `current_session_id`, `schema_version`) passes 521's door too, so on
+        the loop thread outside `serving()` it raises under test and is said
+        and read on a thread live, as `get`, `query` and `read` are."""
+        if name not in GUARDED_READS:
+            return getattr(self._store, name)
+        if name in _PROPERTY_READS:
+            if self._serving != threading.get_ident() and _on_loop():
+                return self._outside_call(name, (), getattr, self._store, name)
+            return getattr(self._store, name)
+        fn = getattr(self._store, name)
+
+        def guarded(*args: Any, **kwargs: Any) -> Any:
+            if self._serving != threading.get_ident() and _on_loop():
+                if name == "reading":
+                    #: A connection for a block run here: the block's
+                    #: statements run on this thread whatever is done, so it
+                    #: is said (or raised) and never moved.
+                    self._door(name, args, _stack())
+                    return fn(*args, **kwargs)
+                return self._outside_call(name, args, fn, *args, **kwargs)
+            return fn(*args, **kwargs)
+
+        return guarded
 
 
 def read_via(store: Any, fn: Any, *args: Any, tables: tuple[str, ...]) -> Any:

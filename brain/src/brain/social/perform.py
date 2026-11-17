@@ -415,7 +415,14 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
         #: happened: one it could not carry out comes back as `raise` with
         #: `consumed` false, so an unhonoured hold runs the call rather than
         #: becoming the drop it was not.
-        consulted = decider.apply(consulted, decision, at=row_at)
+        if consulted.action == decide_mod.WORTH_DROP:
+            #: BRIEF 522: a drop declines the agenda item (`agenda.load`,
+            #: `save`, the lifecycle row), store work taken on a worker thread;
+            #: a hold is the moment's own queue and stays on the loop.
+            consulted = await asyncio.to_thread(decider.apply, consulted, decision,
+                                                at=row_at)
+        else:
+            consulted = decider.apply(consulted, decision, at=row_at)
         if consulted.action in (decide_mod.WORTH_HOLD, decide_mod.WORTH_DROP):
             decider.record(consulted, live_answer=decide_mod.LIVE_NOT_RUN, at=row_at)
             return {"performed": False,

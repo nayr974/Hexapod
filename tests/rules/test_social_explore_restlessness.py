@@ -483,8 +483,10 @@ def test_the_counters_reach_health_through_the_moment_block(store):
     """This part is readable the same commit it is written, which the part before
     it was not. `/health.social.moment` carries all five."""
     now = [1000.0]
-    m = make(store, clock=lambda: now[0], relay=_Relay(yaw_deg=0.0))
+    #: BRIEF 522: before the moment is built -- `describe` publishes the level
+    #: the constructor (or the last tick) read, never a store read of its own.
     drives(store, restless=1.0)
+    m = make(store, clock=lambda: now[0], relay=_Relay(yaw_deg=0.0))
     got = m.describe()
     for key in ("views_held", "curiosities_noted", "discharges", "restless",
                 "period_s"):

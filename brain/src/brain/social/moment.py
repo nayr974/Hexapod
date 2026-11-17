@@ -1415,7 +1415,8 @@ class Moment:
         #: Counters for `/health`'s social block, where this part is readable.
         self.views_held = 0
         #: BRIEF 521: the restless level the last tick read, for `describe`
-        #: (`/health`, on the loop outside the read-ahead): None before one.
+        #: (`/health`, on the loop outside the read-ahead); BRIEF 522: the
+        #: constructor's reading (below) before the first tick.
         self._restless_read: float | None = None
         self.curiosities_noted = 0
         self.discharges = 0
@@ -1465,6 +1466,11 @@ class Moment:
         self.focus_rows = 0
         self.policy_sets = 0
         self.loaded = self._load()
+        #: BRIEF 522: the level read HERE, with the constructor's other reads
+        #: (the app builds the moment on a worker thread), so `describe` before
+        #: the first tick -- the boot's `social moment: attached` line, on the
+        #: loop -- publishes it without a store read.
+        self._restless_read = self._restless_level()
 
     # ---- the readings ------------------------------------------------
 
@@ -2031,12 +2037,11 @@ class Moment:
         return max(0.0, min(1.0, float(value)))
 
     def _restless_published(self) -> float:
-        """BRIEF 521: `describe`'s restless level, the one the last tick read;
-        read from the row only before the first tick."""
+        """BRIEF 521: `describe`'s restless level, the one the last tick read
+        (BRIEF 522: or the constructor, before the first tick); never a store
+        read, since `describe` runs on the loop."""
         value = self._restless_read
-        if value is None:
-            value = self._restless_level()
-        return float(value)
+        return 0.5 if value is None else float(value)
 
     def _own_activity(self) -> tuple[str, Policy] | None:
         """318: the activity in force and its BODY SIGNATURE, or None.

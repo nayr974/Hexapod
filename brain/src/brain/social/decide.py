@@ -55,6 +55,7 @@ deliberately left out.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
@@ -260,7 +261,10 @@ class WorthDecider:
             return None
         floor = self.min_p()
         try:
-            state = self._state(decision)
+            #: BRIEF 522: on a worker thread -- `_conversation` reads the
+            #: scene row, and `ask` runs on the loop in `perform`, outside
+            #: the read-ahead's `serving()`.
+            state = await asyncio.to_thread(self._state, decision)
         except Exception:  # noqa: BLE001 - an unreadable state is a fallback
             log.warning("decide: the worth state could not be built", exc_info=True)
             return Consulted(action=WORTH_RAISE, chosen=None, consumed=False,

@@ -1822,6 +1822,12 @@ def _windows_health(gates: Any) -> dict[str, Any]:
         return {"opened": None, "none": None, "who": None, "error": repr(exc)}
 
 
+def _social_reads(brain: Any) -> Any:
+    """BRIEF 522: the store the social layer's reads go through: the moment's
+    read-ahead when one was built (its loop door sees them), else the store."""
+    return getattr(brain, "social_store", None) or getattr(brain, "store", None)
+
+
 def _last_bid_cause_health(store: Any) -> dict[str, Any]:
     """BRIEF 367: `/health.social.last_bid_cause`. Never raises."""
     from .social import last_bid
@@ -3303,6 +3309,9 @@ class Brain:
             #: tick it is the store. Each constructor's own reload is read on
             #: a worker thread too (`await asyncio.to_thread` below).
             social_store = ReadAhead(self.store)
+            #: BRIEF 522: kept, so the deciders and `/health`'s last-bid reads
+            #: pass the same front and its loop door (`_social_reads`).
+            self.social_store = social_store
             self.social_moment = await asyncio.to_thread(
                 lambda: Moment(social_store, relay=self.gaze_relay, rest=self.gates.rest))
             if cfg.social_answer:
@@ -3790,9 +3799,11 @@ class Brain:
         #: consumer and holds no client of its own -- see `_ask_dismissal`.
         self._decision_client = client
         task.bind_deciders(
-            worth=WorthDecider(client=client, get=get, store=self.store,
+            #: BRIEF 522: over the social read-ahead, so a decider's read on
+            #: the loop outside the tick meets 521's door.
+            worth=WorthDecider(client=client, get=get, store=_social_reads(self),
                                moment=self.social_moment),
-            response=ResponseDecider(client=client, get=get, store=self.store),
+            response=ResponseDecider(client=client, get=get, store=_social_reads(self)),
         )
         log.info("social deciders: bound (client=%s, worth=%s, response=%s)",
                  client is not None,
@@ -7230,12 +7241,19 @@ class Brain:
         #: TASK 355, OUTSIDE THE EARLY RETURN FOR THE REASONS ABOVE: the row is
         #: durable (`state.social.last_bid`), so "what did it last bid for and
         #: was it taken up" is answerable whatever this process's moment is doing.
-        last_bid = self._last_bid_health()
+        #: BRIEF 522: the two last-bid blocks are read off the loop by
+        #: `read_social_store_health` (the console's `asyncio.to_thread`,
+        #: just before this call) and taken here once; with none kept they
+        #: are read here, through the social read-ahead's door.
+        kept = getattr(self, "_social_store_reads", None)
+        self._social_store_reads = None
+        last_bid = kept["last_bid"] if kept else self._last_bid_health()
         #: BRIEF 367 (4), OUTSIDE THE EARLY RETURN FOR 355's REASON: what caused
         #: the last kept act (a SEPARATE key, because 355 pins `last_bid` to its
         #: five fields), and the two economies' knobs as the running child reads
         #: them -- curiosity habituation and the empty-bid cost.
-        extra = {"last_bid_cause": _last_bid_cause_health(getattr(self, "store", None)),
+        extra = {"last_bid_cause": (kept["last_bid_cause"] if kept else
+                                    _last_bid_cause_health(_social_reads(self))),
                  "bid_economy": _bid_economy_health(),
                  #: BRIEF 385: windows by what opened them, and acts that
                  #: opened none by why.
@@ -7259,9 +7277,18 @@ class Brain:
         from .social import last_bid
 
         try:
-            return last_bid.health(self.store)
+            return last_bid.health(_social_reads(self))
         except Exception as exc:  # noqa: BLE001 - health never raises
             return {**dict.fromkeys(last_bid.HEALTH_FIELDS), "error": repr(exc)}
+
+    def read_social_store_health(self) -> None:
+        """BRIEF 522: the store reads `social_health` publishes (`last_bid`,
+        `last_bid_cause`), taken on the CALLER's thread -- the console's
+        `asyncio.to_thread`, right before `health()` -- and kept for the one
+        `health()` that follows, which runs on the loop. Never raises."""
+        self._social_store_reads = {
+            "last_bid": self._last_bid_health(),
+            "last_bid_cause": _last_bid_cause_health(_social_reads(self))}
 
     def _addressed_shadow_health(self) -> dict[str, Any]:
         """`/health.social.addressed_shadow`: 335's four counters.
