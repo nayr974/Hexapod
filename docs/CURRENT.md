@@ -2239,7 +2239,14 @@ line, briefing, task, ritual (_note_spoke/_window_who), arrival (note_arrival), 
 shared record covers it). `[EMOTION:...]` tags are stripped before TTS (`parse_delta`). ASKED OF RYAN, NOTHING
 CHANGED: during his work call (overheard 17:24-17:30Z) the robot spoke at 17:28:40Z "Hey Ryan, are you feeling
 tired?"; he answered "Yeah it is", then "Robot. Be quiet robot." and "Be quiet." (dismissal 17:28:54Z).
-Next: 530's landing and DONE; 533; HIS WORD on the call; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+530 DONE (2026-11-17 18:22Z; 67e40956 + 65bb687d on origin 18:11:04Z 11-17, published 18:11:20Z, W0 E0). All 23 aborts
+were his own (13 Pi barge_in, 10 superseded-merge by his next fragment), 0 timeouts or errors, each answered on
+his next turn. `engine.submit` sends a non-person turn arriving during his voice run to `_queue_locked`, where
+it is dropped BUSY, never merged into his words; `runs.error` holds the ABORTED cause. A DROPPED ITEM STAYS
+UNSPENT (`intentions.unfired` restores a due task or intention, ritual claims reverted, agenda/goals/findings
+stamp only on spoken, reach_out returned). A presence wake dropped BUSY is consumed, not retried (as before).
+FINDING: an ERROR on his turn still ends in silence (brief 534).
+Next: 533, 534; HIS WORD on the call; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2657,7 +2664,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 530's landing (a non-person turn never aborts his) -> 533 (a recalled line says what it was) -> then briefs from it and his reports. THE PLANNING
+party once 347 is done. Order: 533 (a recalled line says what it was) -> 534 (an error on his turn does not end in silence) -> then briefs from it and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2680,7 +2687,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 530 (`docs/tasks/530-why-his-turns-ended-aborted.md`): LANDING NOW with its guard; then 533 (`docs/tasks/533-a-recalled-line-says-what-it-was.md`). 476-528, 531, 532 LANDED (532: 3a5a0081); 518, 523, 524, 529 reads, no commit.
+2a. 533 (`docs/tasks/533-a-recalled-line-says-what-it-was.md`): NOW; then 534 (`docs/tasks/534-an-error-on-his-turn-does-not-end-in-silence.md`). 476-532 LANDED (530: 65bb687d, 532: 3a5a0081); 518, 523, 524, 529 reads, no commit.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
