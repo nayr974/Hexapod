@@ -499,7 +499,10 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
             caller=str(decision.get("origin") or "agenda"),
             ref=_agenda_ref(str(decision.get("agenda_id") or "")))
     intention = None
+    intention_prior = None
     if str(decision.get("origin") or "") == INTENTION_ORIGIN:
+        #: BRIEF 530: the row as it stood, so a refused raise can put it back.
+        intention_prior = await asyncio.to_thread(_intention_row, store, decision)
         intention = await asyncio.to_thread(_fire_intention, store, decision, at=row_at)
     #: **TASK 316: A RITUAL BEAT IS CLAIMED HERE, BEFORE THE WORDS ARE ASKED
     #: FOR, AND HONOURED ON EVERY EXIT BELOW.**
@@ -596,6 +599,11 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
     #: one: it has the 360 s evidence this site does not.
     spoken = ""
     delivered = False
+    #: BRIEF 530: the words were asked for and NO RUN came back (the engine's
+    #: BUSY for a non-person turn past his run, or the social gate shut). That
+    #: never reached speech, so it is not 6.3's "chose silence" cost: what was
+    #: stamped before the words is put back and the item stays offered.
+    refused = False
     #: **BRIEF 473: SPEAKING UP, THE HEAD TURNS TO THE LISTENER FIRST.** Every
     #: line this function asks for is one no turn of his opened -- the agenda's
     #: items, a pursuit line, the night note, the subconscious's connect, a
@@ -654,6 +662,7 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
         #: queued-count-versus-spoken fault in a new place.
         spoke = said.get("admitted") is True and said.get("reason") == ""
         delivered = spoke
+        refused = said.get("admitted") is False
         #: TASK 316: THE SENTENCE, from the one branch of `l4.words` that
         #: reports one. It is read under `spoke` rather than unconditionally
         #: because that is the same predicate the words branch is, and a text
@@ -765,6 +774,10 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
         #: intention, which is rare by construction (`once`, and then the row is
         #: gone).
         #: BRIEF 513: and a task done or told, whose recurring row stays open.
+        if refused and intention_prior is not None:
+            await asyncio.to_thread(_unfire_intention, store, intention_prior,
+                                    at=row_at, why=str(said.get("reason") or "refused"))
+            intention = None
         if _spent_intention(intention):
             await asyncio.to_thread(_drop_item, store, decision)
         #: BRIEF 445: the fired intention closes with the turn that carried it
@@ -780,7 +793,7 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
         #: beat for the rest of its cooldown either way, and the faculty offers
         #: it again at the next `collect` once it is selectable -- the drop is
         #: about this raise, not about the beat.
-        if ritual is not None:
+        if ritual is not None and not refused:
             await asyncio.to_thread(_drop_item, store, decision)
         row = rows_act(rung=rung, who=who, why=_act_why(decision),
                        opening=opening, delivered=spoke, decision=decision,
@@ -817,8 +830,10 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
             #: and everything else is `silent` -- `skip_recent += 1`, no honour
             #: day, no `said` row for the relational judge. The `reverted`
             #: outcome is NOT reachable from here on purpose (see above).
+            #: BRIEF 530: a refused raise REVERTS the claim (`honor`'s third
+            #: outcome: neither spoken nor silent), so no day is skipped.
             await asyncio.to_thread(_honor_ritual, store, ritual, spoken=spoken,
-                                    was_silent=not spoken, at=row_at)
+                                    was_silent=not spoken and not refused, at=row_at)
 
 
 async def _mull(decision: Mapping[str, Any], *, rung: int, muller: Any,
@@ -1169,6 +1184,36 @@ def _fire_intention(store: Any, decision: Mapping[str, Any], *,
     if row is None:
         log.warning("perform: no intention row answered to the raised subject")
     return row
+
+
+def _intention_row(store: Any, decision: Mapping[str, Any]) -> dict[str, Any] | None:
+    """BRIEF 530: a copy of the intention row the raise is about to fire. Never raises."""
+    ident = str(decision.get("subject") or "").strip()
+    if not ident:
+        return None
+    try:
+        import copy
+
+        from mind import intentions
+
+        for row in intentions.load(store).get("intentions") or ():
+            if row.get("id") == ident:
+                return copy.deepcopy(dict(row))
+    except Exception:  # noqa: BLE001 - a missing copy costs only the restore
+        log.warning("perform: the intention's row could not be read", exc_info=True)
+    return None
+
+
+def _unfire_intention(store: Any, prior: Mapping[str, Any], *, at: float,
+                      why: str) -> None:
+    """BRIEF 530: put a refused raise's intention back. Never raises."""
+    try:
+        from mind import intentions
+
+        intentions.unfired(store, prior, now=float(at), why=why)
+    except Exception:  # noqa: BLE001 - a failed restore never costs the act
+        log.warning("perform: the refused intention could not be restored",
+                    exc_info=True)
 
 
 def _spent_intention(row: Mapping[str, Any] | None) -> bool:

@@ -715,6 +715,29 @@ def fired(store: StoreLike, ident: str, *, now: float, note: str = "") -> dict[s
     return None
 
 
+def unfired(store: StoreLike, prior: Mapping[str, Any], *, now: float,
+            why: str = "refused") -> dict[str, Any] | None:
+    """BRIEF 530: put back the row `fired` stamped, when the raise it was
+    stamped for never reached speech (the engine refused it BUSY, or the
+    social gate shut). A refused raise spends nothing: the refractory, a
+    `once` close, a task's done or its finding's told are all undone by
+    restoring the row as it was read just before the fire."""
+    ident = prior.get("id") if isinstance(prior, Mapping) else None
+    if not ident:
+        return None
+    state = load(store)
+    rows = state.get("intentions") or []
+    for i, row in enumerate(rows):
+        if row.get("id") != ident:
+            continue
+        rows[i] = dict(prior)
+        save(store, state)
+        append_ledger(store, LEDGER_SOURCE, {"event": "unfired", "id": ident,
+                                             "why": why, "at": now}, writer=WRITER)
+        return rows[i]
+    return None
+
+
 def _fired_task(store: StoreLike, state: dict[str, Any], row: dict[str, Any], *,
                 now: float) -> dict[str, Any]:
     found = row.get("found")
@@ -1977,6 +2000,7 @@ def register_faculties() -> None:
 
 
 __all__ = [
+    "unfired",
     "arm_on",
     "ARMED_SHELF_S",
     "DOABLE",
