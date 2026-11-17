@@ -17,19 +17,23 @@ loop 209-283 ms about every seven minutes. The lookup and the row's write now
 run in `asyncio.to_thread`, awaited inside `decide`, so the row still precedes
 `decide`'s return.
 
-DOUBLES ONLY: a real `Store` on tmp_path, a slow front on it; never the live one.
+DOUBLES ONLY: a real `Store` on tmp_path, a spy front on it; never the live one.
+
+BRIEF 521 (planning's ruling, 2026-11-17): (2) used to prove "off the loop" by
+a duration (a 0.25 s sleep per `ledger` read under a 200 ms ticker bound), a
+timing fuse on a loaded box; it now asserts that no `ledger` read ran on the
+loop's thread (`read_ahead._on_loop`, 521's seam).
 """
 
 from __future__ import annotations
 
-import asyncio
 import dataclasses
-import time
 from typing import Any
 
 import pytest
 from brain.social import rows
 from brain.store import Store
+from brain.store.read_ahead import _on_loop, _stack
 from brain.turn import ManualClock, Turn
 from brain.turn.gates import MODE_ENFORCE, MODE_OFF, GateConfig, GateStack
 from brain.turn.why import NULL_RUN_EVENT
@@ -46,9 +50,6 @@ TITLE = "Investigate anti-static solutions for MTG matte sleeves"
 STEP = ("Search the web for 'best anti-static sleeves for MTG foils' and share a "
         "concise finding with Ryan when he next mentions the sleeves.")
 
-SLOW_S = 0.25
-TICK_S = 0.005
-BOUND_S = 0.2
 
 
 @pytest.fixture()
@@ -121,19 +122,23 @@ def test_an_old_joined_row_reads_as_a_list(store) -> None:
     assert A in note and B in note and " + " not in note, note
 
 
-def _slow_ledger(real: Any) -> Any:
-    class SlowLedger:
-        """The real store; a `ledger` query sleeps `SLOW_S` on the caller's thread."""
+class LedgerSpy:
+    """The real store; a `ledger` query on the loop's thread records its stack."""
 
-        def __getattr__(self, name: str) -> Any:
-            return getattr(real, name)
+    def __init__(self, real: Any) -> None:
+        self._real = real
+        self.reads = 0
+        self.on_loop: list[str] = []
 
-        def query(self, table: str, *args: Any, **kwargs: Any) -> Any:
-            if table == "ledger":
-                time.sleep(SLOW_S)
-            return real.query(table, *args, **kwargs)
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._real, name)
 
-    return SlowLedger()
+    def query(self, table: str, *args: Any, **kwargs: Any) -> Any:
+        if table == "ledger":
+            self.reads += 1
+            if _on_loop():
+                self.on_loop.append(_stack())
+        return self._real.query(table, *args, **kwargs)
 
 
 @pytest.mark.asyncio
@@ -148,28 +153,14 @@ async def test_the_null_run_record_does_not_hold_the_loop(store) -> None:
                                    addressing_mode=MODE_OFF),
         store=store, gateway=None, clock=ManualClock(1_000.0),
         wall_clock=lambda: wall_at)
-    stack.store = _slow_ledger(store)
+    spy = LedgerSpy(store)
+    stack.store = spy
 
-    worst = 0.0
-    done = asyncio.Event()
-
-    async def ticker() -> None:
-        nonlocal worst
-        last = time.perf_counter()
-        while not done.is_set():
-            await asyncio.sleep(TICK_S)
-            now = time.perf_counter()
-            worst = max(worst, now - last)
-            last = now
-
-    tick = asyncio.create_task(ticker())
-    await asyncio.sleep(TICK_S * 2)
     decision = await stack.decide(Turn(text="hello", speaker="ryan", session_id="reachy"))
-    done.set()
-    await tick
 
     assert not decision.admit and decision.which == "presence:empty-room"
     nulls = [r for r in store.query("ledger", order="id")
              if (r.get("json") or {}).get("event") == NULL_RUN_EVENT]
     assert len(nulls) == 1, "the row is written before decide returns"
-    assert worst < BOUND_S, f"the loop was held {worst * 1000:.0f} ms"
+    assert spy.reads, "decide read no ledger row, so the arm has no subject"
+    assert not spy.on_loop, f"a ledger read ran on the loop thread: {spy.on_loop}"

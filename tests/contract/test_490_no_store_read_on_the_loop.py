@@ -10,14 +10,22 @@ blocks), the perception views and the Pi's two pulls, the crop's named-pid
 check, the wipe's COUNT(*) plan, the restart's in-flight read, and the reads
 inside the write routes.
 
-THE DOUBLE IS THE FIXTURE'S REAL STORE BEHIND A SLOW FRONT: every read --
-`query`, `get`, `current_session_id`, `pragma`, `schema_version` and a raw
-`_conn.execute` -- sleeps `SLOW_S` on the calling thread first. A ticker on
-the test's own loop records its worst gap while the request is served on the
-same loop through `httpx.ASGITransport`. A read on the loop shows as a gap of
-at least `SLOW_S`; a read on a worker thread does not. Seen to fail first: on
-the pre-490 `api.py` and `health.py` every arm below except the ones 488
-already moved held the ticker for `SLOW_S` or more.
+THE DOUBLE IS THE FIXTURE'S REAL STORE BEHIND A SPY: every read -- `query`,
+`get`, `current_session_id`, `pragma`, `schema_version` and a raw
+`_conn.execute` -- records whether the calling thread is running an event
+loop (`read_ahead._on_loop`, 521's own seam), while the request is served on
+the test's loop through `httpx.ASGITransport`. A read on the loop is named
+with its stack; a read on a worker thread is not. Seen to fail first: on the
+pre-490 `api.py` and `health.py` every arm below except the ones 488 already
+moved held a ticker on the loop for the read's whole length.
+
+BRIEF 521 (planning's ruling, 2026-11-17): the arm used to prove "off the
+loop" by a DURATION -- every read slept 0.25 s and a 5 ms ticker had to see
+no gap of 200 ms. On 521's FULL receipt (gx10-1, order seed 927677396) the
+`/api/stt/substitutions` arm, whose read is already on `asyncio.to_thread`,
+failed at 235 ms: a timing fuse on a loaded box. The bound is gone; the arm
+asserts the thread. The thread assertion fails the same arms when
+`asyncio.to_thread` is made to run its function inline on the loop.
 
 The 488 routes and the other already-threaded reads are arms too, so the pin
 covers EVERY console route that reads the store, and
@@ -27,67 +35,63 @@ past it.
 
 from __future__ import annotations
 
-import asyncio
-import time
 from typing import Any
 
 import httpx
 import pytest
+from brain.store.read_ahead import _on_loop, _stack
 
 from .test_console_api import CONTRACT_ROUTES, auth
 
-#: Each slowed read sleeps this long on its caller's thread.
-SLOW_S = 0.25
-#: The ticker's period, and the worst gap a route may cost it: under `SLOW_S`,
-#: so one read on the loop fails it, and over the 122 ms a full-suite run saw.
-TICK_S = 0.005
-BOUND_S = 0.2
-
-SLOW_METHODS = frozenset({"query", "get", "current_session_id", "pragma",
+READ_METHODS = frozenset({"query", "get", "current_session_id", "pragma",
                           #: BRIEF 491: the raw reads, on a read connection.
                           "read_sql", "reading"})
 
 
-class SlowConn:
-    """`store._conn`, whose `execute` sleeps first (`danger.plan`, `_runs_in_flight`)."""
+class SpyConn:
+    """`store._conn`, whose `execute` is a read the spy sees (`danger.plan`,
+    `_runs_in_flight`)."""
 
-    def __init__(self, conn: Any, spy: SlowStore) -> None:
+    def __init__(self, conn: Any, spy: ReadSpy) -> None:
         self._conn = conn
         self._spy = spy
 
     def execute(self, *args: Any, **kwargs: Any) -> Any:
-        self._spy.slow("_conn.execute")
+        self._spy.read("_conn.execute")
         return self._conn.execute(*args, **kwargs)
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self._conn, name)
 
 
-class SlowStore:
-    """The real store; every read sleeps `SLOW_S` on the calling thread first."""
+class ReadSpy:
+    """The real store; every read records its name, and a read on the loop's
+    thread records its stack in `on_loop`."""
 
     def __init__(self, store: Any) -> None:
         self._store = store
         self.reads: list[str] = []
+        self.on_loop: list[str] = []
 
-    def slow(self, name: str) -> None:
+    def read(self, name: str) -> None:
         self.reads.append(name)
-        time.sleep(SLOW_S)
+        if _on_loop():
+            self.on_loop.append(f"{name}: {_stack()}")
 
     @property
     def schema_version(self) -> Any:
-        self.slow("schema_version")
+        self.read("schema_version")
         return self._store.schema_version
 
     def __getattr__(self, name: str) -> Any:
         if name == "_conn":
-            return SlowConn(self._store._conn, self)
+            return SpyConn(self._store._conn, self)
         found = getattr(self._store, name)
-        if name not in SLOW_METHODS:
+        if name not in READ_METHODS:
             return found
 
         def call(*args: Any, **kwargs: Any) -> Any:
-            self.slow(name)
+            self.read(name)
             return found(*args, **kwargs)
 
         return call
@@ -166,37 +170,13 @@ def test_every_contract_route_is_an_arm_or_named() -> None:
     assert not stale, f"an arm or a reason for a route the contract does not have: {stale}"
 
 
-async def _worst_gap_while(request: Any) -> tuple[float, Any]:
-    """Serve `request` on this loop while a ticker records its worst gap."""
-    done = asyncio.Event()
-    worst = 0.0
-
-    async def tick() -> None:
-        nonlocal worst
-        last = time.perf_counter()
-        while not done.is_set():
-            await asyncio.sleep(TICK_S)
-            now = time.perf_counter()
-            worst = max(worst, now - last)
-            last = now
-
-    ticker = asyncio.create_task(tick())
-    await asyncio.sleep(TICK_S * 2)
-    try:
-        response = await request
-    finally:
-        done.set()
-        await ticker
-    return worst, response
-
-
 @pytest.mark.asyncio
 @pytest.mark.parametrize(("method", "path", "url", "body"), ARMS,
                          ids=[f"{m} {u}" for m, _, u, _ in ARMS])
-async def test_a_slow_store_does_not_hold_the_loop(app, tmp_path, method, path,
+async def test_no_store_read_runs_on_the_loop_thread(app, tmp_path, method, path,
                                                     url, body) -> None:
     api = app.state.console
-    spy = SlowStore(api.store)
+    spy = ReadSpy(api.store)
     api.store = spy
     api.monitor.store = spy
     api.mint_crops_dir = tmp_path / "no-mint-crops-here"
@@ -207,13 +187,12 @@ async def test_a_slow_store_does_not_hold_the_loop(app, tmp_path, method, path,
                                    "state": "PENDING"}, writer="test")
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://console") as client:
-        worst, r = await _worst_gap_while(
-            client.request(method, url, headers=auth(), json=body))
+        r = await client.request(method, url, headers=auth(), json=body)
     assert r.status_code < 500, r.text
     assert spy.reads, "the route read nothing, so the arm has no subject"
-    assert worst < BOUND_S, (
-        f"{method} {url}: the loop was held {worst * 1000:.0f} ms across "
-        f"{len(spy.reads)} slowed reads ({sorted(set(spy.reads))})")
+    assert not spy.on_loop, (
+        f"{method} {url}: {len(spy.on_loop)} of {len(spy.reads)} store reads ran on "
+        f"the loop thread: {spy.on_loop}")
 
 
 def test_the_loop_watch_reports_a_hold_a_voice_turn_would_notice() -> None:

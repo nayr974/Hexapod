@@ -2500,6 +2500,67 @@ def test_A_LIGHT_RECEIPT_IS_NOT_IN_THE_DERIVATION(tmp_path):
     assert got.stdout.startswith("DERIVE-UNAVAILABLE 2"), got.stdout
 
 
+def _plant_engine_free_receipt(home, rel, start, end):
+    """A 421 engine-free receipt where `window_receipt.sh` writes it:
+    `<archive>/<rel>/engine-free/receipt.txt` (`421/gates421`, or `gates521`
+    straight under the archive)."""
+    d = home / "bench-archive" / rel / "engine-free"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "receipt.txt").write_text(
+        "mode: FULL\nreason: planted\nspan: 1 path(s)\nphase: engine-free -- planted\n"
+        f"RECEIPT start {start}\nRECEIPT end {end}\n")
+
+
+def test_521_THE_ENGINE_FREE_PHASES_OWN_RECEIPTS_ARE_IN_THE_DERIVATION(tmp_path):
+    """**MEASURED, 521's FULL receipt on gx10-1 (2026-11-17):** the engine-free
+    unit was KILLED at its 6407 s ceiling at 08:41:29Z, inside test-clock's +180
+    offset, every finished gate but one order green; the phase needed ~7700 s.
+    6407 was `_derive_ceiling`'s answer from the newest three FULL receipts it
+    could SEE -- 283b 5125 s, 283 5095 s and 280 5007 s, all from before 421
+    (2026-10-26..29) -- because it globbed only `*/gates/receipt.txt`, and since
+    421 the engine-free phase writes `<unit>/engine-free/receipt.txt`. Nine
+    engine-free receipts (7116-7343 s) were never read, so the ceiling stopped
+    following the pass it bounds: 476's first engine-free unit died on the same
+    6407, and the later ones ran only under a typed 8037 or 8400."""
+    _plant_full_receipt(tmp_path, "283", "g1", "2026-10-29T05:12:24Z", "2026-10-29T06:37:19Z")
+    _plant_full_receipt(tmp_path, "283b", "g2", "2026-10-29T11:03:59Z", "2026-10-29T12:29:24Z")
+    _plant_full_receipt(tmp_path, "280", "g3", "2026-10-26T03:34:28Z", "2026-10-26T04:57:55Z")
+    _plant_engine_free_receipt(tmp_path, "476/gates476b", "2026-11-13T22:56:21Z",
+                               "2026-11-14T00:58:44Z")
+    _plant_engine_free_receipt(tmp_path, "476/gates476c", "2026-11-14T01:03:54Z",
+                               "2026-11-14T03:04:39Z")
+    _plant_engine_free_receipt(tmp_path, "gates476d", "2026-11-14T03:32:15Z",
+                               "2026-11-14T05:33:16Z")
+    #: A window phase beside them is minutes long and stays out (421); it is
+    #: written where a whole receipt was, `<unit>/gates/receipt.txt`.
+    w = tmp_path / "bench-archive" / "gates476d" / "gates"
+    w.mkdir(parents=True)
+    (w / "receipt.txt").write_text("mode: FULL\nphase: window -- planted\n"
+                                   "RECEIPT start 2026-11-14T05:34:13Z\n"
+                                   "RECEIPT end 2026-11-14T05:36:49Z\n")
+    got = _derive(tmp_path)
+    assert got.stdout.startswith("DERIVED "), got.stdout + got.stderr
+    #: 476b's 7343 s is the longest of the newest three; 25% over it, off the round.
+    assert "longest 7343" in got.stdout, got.stdout
+    assert int(got.stdout.split()[1]) == 9177, got.stdout
+
+
+def test_521_A_KILLED_RECEIPT_HAS_NO_END_AND_IS_NOT_A_MEASUREMENT(tmp_path):
+    """The killed 521 receipt has a start and no `RECEIPT end`: its length is
+    the ceiling that killed it, not the pass's, so it is skipped and the three
+    finished ones under it decide."""
+    for n, (s, e) in enumerate([("2026-11-10T05:03:36Z", "2026-11-10T06:59:32Z"),
+                                ("2026-11-10T09:22:08Z", "2026-11-10T11:12:33Z"),
+                                ("2026-11-11T03:33:52Z", "2026-11-11T05:30:53Z")]):
+        _plant_engine_free_receipt(tmp_path, f"t/g{n}", s, e)
+    d = tmp_path / "bench-archive" / "gates521" / "engine-free"
+    d.mkdir(parents=True)
+    (d / "receipt.txt").write_text("mode: FULL\nphase: engine-free\n"
+                                   "RECEIPT start 2026-11-17T06:54:49Z\n")
+    got = _derive(tmp_path)
+    assert "longest 7021" in got.stdout and "over 3 " in got.stdout, got.stdout
+
+
 def test_FEWER_THAN_THREE_REFUSES_RATHER_THAN_GUESSING(tmp_path):
     """An empty archive must not produce a confident number. A derivation with no
     data is the round number this step exists to remove, wearing a figure's clothes.

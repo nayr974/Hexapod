@@ -392,8 +392,16 @@ _derive_ceiling() {
   local -a durs=()
   #: Sorted by START STAMP, not by filename: gates251g sorts before gates253b and ran
   #: after it. The last three are the three most recent FULL receipts in TIME.
+  #:
+  #: 521: AND THE ENGINE-FREE PHASE'S OWN RECEIPTS. Since 421 that phase writes
+  #: `<unit>/engine-free/receipt.txt`, which the `gates/` globs never matched, so
+  #: the newest three this saw were pre-421 whole receipts (283b 5125 s, 283 5095 s,
+  #: 280 5007 s) and it kept answering 6407 while the phase it bounds grew past
+  #: 7300 s: 476's first engine-free unit and 521's were killed on it (521 at
+  #: 08:41:29Z, ~7700 s needed). The ceiling follows the measured pass again.
   while read -r start secs; do durs+=("$secs"); done < <(
-    for r in "$HOME"/bench-archive/*/*/gates/receipt.txt "$HOME"/bench-archive/*/gates/receipt.txt; do
+    for r in "$HOME"/bench-archive/*/*/gates/receipt.txt "$HOME"/bench-archive/*/gates/receipt.txt \
+             "$HOME"/bench-archive/*/*/engine-free/receipt.txt "$HOME"/bench-archive/*/engine-free/receipt.txt; do
       [ -f "$r" ] || continue
       m=$(grep -m1 '^mode:' "$r" 2>/dev/null | awk '{print $2}')
       [ "$m" = FULL ] || continue

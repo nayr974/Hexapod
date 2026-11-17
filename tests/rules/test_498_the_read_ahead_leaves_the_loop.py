@@ -25,9 +25,10 @@ and priced on its own stamp (`OWN_ASKED_AT_FIELD`). (4) `interests.feed` ->
 `subject_entry` (479's content-word match) and `interests.minted_refusal`; the
 merge (`interests.merge_duplicates`, on every `save`).
 
-DOUBLES ONLY: a real `Store` under tmp_path (never the live one), 490's slow
-store and ticker, 492's reading-pass and Tier B doubles. Every instant derives
-from a ledger row this file seeds (no date literal).
+DOUBLES ONLY: a real `Store` under tmp_path (never the live one), 490's
+read spy (the loop thread, BRIEF 521), 492's reading-pass and Tier B
+doubles. Every instant derives from a ledger row this file seeds (no date
+literal).
 """
 
 from __future__ import annotations
@@ -46,12 +47,7 @@ from brain.store import Store
 from mind.common import iso
 
 from mind import goals, interests
-from tests.contract.test_490_periodic_ticks_hold_no_loop import (
-    BOUND_S,
-    SLOW_S,
-    SlowStore,
-    Ticker,
-)
+from tests.contract.test_490_periodic_ticks_hold_no_loop import ReadSpy
 from tests.rules.test_492_a_goal_step_is_carried_out import (
     MTG,
     Gateway,
@@ -93,10 +89,10 @@ def _social(store: Any, payload: dict[str, Any]) -> int:
 
 
 @pytest.mark.asyncio
-async def test_a_slow_store_under_the_read_ahead_does_not_delay_a_concurrent_loop_callback(
+async def test_a_store_read_under_the_read_ahead_runs_off_the_loop_thread(
         store) -> None:
     """The moment's tick as `MomentTask._tick_read_ahead` runs it, over a store
-    whose every read sleeps `SLOW_S`. Tick one reads `_recent_act_term`'s
+    whose every read records its thread. Tick one reads `_recent_act_term`'s
     query (the record); tick two does not (a decide that never reached the
     rung); tick three does again, after someone else's `social` row landed
     between the prefetch and the read. The loop is not held: the answer comes
@@ -112,7 +108,7 @@ async def test_a_slow_store_under_the_read_ahead_does_not_delay_a_concurrent_loo
         ts=moment_mod._iso(wall - 10.0), kind="glance", rung=rows.RUNG_GLANCE,
         who="id:Ryan", why="test", opening=None, delivered=True, clients=1,
         openness="open", f=None))
-    slow = SlowStore(store, slow_s=0.0)
+    slow = ReadSpy(store, armed=False)
     ahead = ReadAhead(slow)
     gate = types.SimpleNamespace(_store=ahead, _wall=lambda: wall)
     plan = {"read": True, "other": False}
@@ -130,12 +126,11 @@ async def test_a_slow_store_under_the_read_ahead_does_not_delay_a_concurrent_loo
     plan["read"] = False
     await moment_mod.MomentTask._tick_read_ahead(task)               # not read
     plan["read"], plan["other"] = True, True
-    slow.slow_s, slow.reads = SLOW_S, []
-    async with Ticker() as ticker:
-        again = await moment_mod.MomentTask._tick_read_ahead(task)
+    slow.arm()
+    again = await moment_mod.MomentTask._tick_read_ahead(task)
     assert first > 0.0 and again == pytest.approx(first)
     assert slow.reads, "the prefetch read on its worker thread"
-    assert ticker.worst < BOUND_S, f"the loop was held {ticker.worst * 1000:.0f} ms"
+    assert not slow.on_loop, f"a store read ran on the loop thread: {slow.on_loop}"
     assert ahead.describe().get("stale", 0) >= 1, ahead.describe()
 
 

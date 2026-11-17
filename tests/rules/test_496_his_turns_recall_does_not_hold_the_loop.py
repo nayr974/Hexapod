@@ -12,8 +12,9 @@ moment's `_recent_act_term` 243-422 ms four times. Two causes, one per arm:
   `ledger` by anyone unseated every ledger answer, and perception writes the
   ledger many times a second, so `_recent_act_term` was read live.
 
-Each arm uses a real `Store` on tmp_path (never the live one), slowed where it
-says so with 490's `SlowStore`, beside 490's `Ticker` on the same loop.
+Each arm uses a real `Store` on tmp_path (never the live one), watched where it
+says so by 490's `ReadSpy`, which names any read run on the loop's thread
+(BRIEF 521: the thread, not a duration, is the assertion).
 """
 
 from __future__ import annotations
@@ -32,12 +33,7 @@ from brain.context import recall as recall_mod
 from brain.store import Store
 from brain.store import migrate as migrate_mod
 
-from tests.contract.test_490_periodic_ticks_hold_no_loop import (
-    BOUND_S,
-    SLOW_S,
-    SlowStore,
-    Ticker,
-)
+from tests.contract.test_490_periodic_ticks_hold_no_loop import ReadSpy
 
 SESSION = "s496"
 TEXT = "do you remember what happened with the kitchen kettle and the breaker"
@@ -83,21 +79,20 @@ def _seed_recall(store: Any) -> dict[str, int]:
 
 
 @pytest.mark.asyncio
-async def test_recall_for_turn_over_a_slow_store_does_not_hold_the_loop(store) -> None:
-    """Every read sleeps `SLOW_S` on its caller's thread; a leg on the loop
-    shows as a gap of at least that. The turn still gets its answer."""
+async def test_recall_for_turn_reads_off_the_loop_thread(store) -> None:
+    """Every read records whether it ran on the loop's thread; no leg may.
+    The turn still gets its answer."""
     _seed_recall(store)
-    slow = SlowStore(store, slow_s=SLOW_S)
-    async with Ticker() as ticker:
-        result = await recall_mod.recall_for_turn(
-            slow, TEXT, deadline_s=None, session_id=SESSION)
+    slow = ReadSpy(store)
+    result = await recall_mod.recall_for_turn(
+        slow, TEXT, deadline_s=None, session_id=SESSION)
     assert len(slow.reads) >= 3, slow.reads
     assert result.hits, result
-    assert ticker.worst < BOUND_S, f"the loop was held {ticker.worst * 1000:.0f} ms"
+    assert not slow.on_loop, f"a store read ran on the loop thread: {slow.on_loop}"
 
 
 @pytest.mark.asyncio
-async def test_recent_act_term_over_a_slow_store_does_not_hold_the_loop(store) -> None:
+async def test_recent_act_term_reads_off_the_loop_thread(store) -> None:
     """The tick as `MomentTask._tick_read_ahead` runs it, over the read-ahead
     `app.py` builds. Between the prefetch and the read, perception writes a
     ledger row of its own (as it does many times a second live): a write to
@@ -113,7 +108,7 @@ async def test_recent_act_term_over_a_slow_store_does_not_hold_the_loop(store) -
         ts=moment_mod._iso(wall - 10.0), kind="glance", rung=rows.RUNG_GLANCE,
         who="id:Ryan", why="test", opening=None, delivered=True, clients=1,
         openness="open", f=None))
-    slow = SlowStore(store, slow_s=0.0)
+    slow = ReadSpy(store, armed=False)
     ahead = ReadAhead(slow)
     gate = types.SimpleNamespace(_store=ahead, _wall=lambda: wall)
 
@@ -123,12 +118,11 @@ async def test_recent_act_term_over_a_slow_store_does_not_hold_the_loop(store) -
 
     task = types.SimpleNamespace(_store=ahead, tick=tick)
     first = await moment_mod.MomentTask._tick_read_ahead(task)     # the record
-    slow.slow_s, slow.reads = SLOW_S, []
-    async with Ticker() as ticker:
-        again = await moment_mod.MomentTask._tick_read_ahead(task)
+    slow.arm()
+    again = await moment_mod.MomentTask._tick_read_ahead(task)
     assert first > 0.0 and again == pytest.approx(first)
     assert slow.reads, "the prefetch read on its worker thread"
-    assert ticker.worst < BOUND_S, f"the loop was held {ticker.worst * 1000:.0f} ms"
+    assert not slow.on_loop, f"a store read ran on the loop thread: {slow.on_loop}"
 
 
 def test_the_read_ahead_patches_an_answer_with_the_ticks_own_rows(store) -> None:
