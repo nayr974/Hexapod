@@ -137,6 +137,10 @@ def levels(page: Mapping[str, Any], lines: Mapping[str, str]) -> dict[str, Any]:
                     for k in (page.get("earlier") or ()) if isinstance(k, Mapping)],
         "open": list(page.get("open") or ()),
         "doing": list(page.get("doing") or ()),
+        #: Landing 5: the question each gap armed, its route (a lookup first,
+        #: then asked of him) and how many nights it has been armed.
+        "asks": [dict(a) for a in (page.get("asks") or {}).values()
+                 if isinstance(a, Mapping)],
         "card": mind_cards.render_card(page) if mind_cards.has_card(page) else [],
     }
 

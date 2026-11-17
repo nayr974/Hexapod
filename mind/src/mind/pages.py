@@ -431,7 +431,7 @@ def _member_of(row: Mapping[str, Any]) -> dict[str, Any]:
 
 def file(store: StoreLike, page: dict[str, Any], ref: str, *, kind: str, via: str,
          standing: str, now: float, words: Sequence[str] = (), of: object = None,
-         text: str = "", moved_from: str = "") -> bool:
+         text: str = "", moved_from: str = "", dirty: bool = True) -> bool:
     """File one row to one page: ONE `page.filed` ledger row, and the member
     on the page dict (the caller saves the row). False, and nothing written,
     when the ref is already a member, was unfiled from this page, or the page
@@ -458,7 +458,8 @@ def file(store: StoreLike, page: dict[str, Any], ref: str, *, kind: str, via: st
     page["members"] = [*members(page), _member_of(row)]
     page["unfiled"] = {k: v for k, v in ruled.items() if k != ref}
     page["last_touched"] = iso(now)
-    page["dirty"] = True
+    #: `dirty=False`: the page's own question about a gap is not news to it.
+    page["dirty"] = bool(page.get("dirty")) or dirty
     return True
 
 
@@ -705,6 +706,63 @@ def evidence_ref(raw: object) -> tuple[str, str, str] | None:
     return None
 
 
+#: 3.6: a resolved question's ANSWER is its own member, beside the question,
+#: with the standing of how it was answered.
+ANSWER_SUFFIX = "#answer"
+
+
+def answer_standing(store: StoreLike, row: Mapping[str, Any]) -> str:
+    """How a resolved question was answered. Asked of him: the standing of
+    the turn it cites (his turn is told, an overheard one is heard, none
+    readable is thought). Searched: found. Looked or observed: seen. The
+    night's own resolution, or no source at all: thought. Never by a model."""
+    via = str(row.get("resolve_via") or "").strip().lower()
+    source = str(row.get("resolved_source") or "").strip()
+    if not source:
+        return THOUGHT
+    if via == "asked":
+        if source.startswith("turn:") and source[5:].isdigit():
+            try:
+                rows = store.query("turns", where={"id": int(source[5:])}, limit=1)
+            except Exception:  # noqa: BLE001
+                rows = []
+            return turn_standing(rows[0].get("source")) if rows else THOUGHT
+        return THOUGHT
+    if via == "search":
+        return FOUND
+    return SEEN if via in ("look", "observe") else THOUGHT
+
+
+def collect_answers(store: StoreLike,
+                    held: Mapping[str, Mapping[str, Mapping[str, Any]]]
+                    ) -> list[dict[str, Any]]:
+    """3.6: "an answer is filed to the page". For every question a page
+    holds that has since been resolved with a source, the answer as a member
+    of that same page. Reads the question rows; never raises."""
+    out: list[dict[str, Any]] = []
+    for pid, by_ref in held.items():
+        for ref, m in by_ref.items():
+            if m.get("kind") != K_CURIOSITY or ref.endswith(ANSWER_SUFFIX) \
+                    or f"{ref}{ANSWER_SUFFIX}" in by_ref:
+                continue
+            try:
+                got = store.get("state", ref)
+            except Exception:  # noqa: BLE001
+                continue
+            row = (got or {}).get("json")
+            if not isinstance(row, Mapping) or str(row.get("status") or "") != "resolved":
+                continue
+            answer = " ".join(str(row.get("answer") or "").split())
+            if not answer or not str(row.get("resolved_source") or "").strip():
+                continue
+            out.append(_filing(ref=f"{ref}{ANSWER_SUFFIX}", kind=K_CURIOSITY,
+                               standing=answer_standing(store, row),
+                               of=row.get("resolved_at"), pid=pid,
+                               text=f"{str(row.get('question') or '').strip()} "
+                                    f"Answer: {answer}"))
+    return out
+
+
 # ---------------------------------------------------------- the nightly pass
 
 
@@ -802,6 +860,8 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
                 counts["candidates" if via == VIA_MATCHED else "filed"] += 1
 
     apply(filings)
+    #: 3.6: the answers to the questions the pages already hold.
+    apply(collect_answers(store, held))
     #: Route 3 after route 1, so a page minted tonight is matched tonight.
     apply(collect_matched(store, state, digest, target_date, tz=tz))
     if counts["minted"]:
@@ -867,6 +927,9 @@ def member_text(store: StoreLike, m: Mapping[str, Any], *, day: str | None = Non
     ref, kind = str(m.get("ref") or ""), str(m.get("kind") or "")
     when = str(m.get("at") or "")
     snapshot = str(m.get("text") or "")
+    if ref.endswith(ANSWER_SUFFIX):
+        #: A question's answer: its words as they were when it was resolved.
+        return (when, snapshot) if snapshot else ("", "")
     try:
         if kind == K_FACT:
             row = store.get("state", ref)
@@ -1338,6 +1401,7 @@ __all__ = [
     "HELD_CANDIDATE", "HELD_KEPT", "KINDS", "KNOWABLE", "LEDGER_SOURCE", "MINTING",
     "PASS_EVENT", "PASS_STATE", "SEEN", "STANDINGS", "STATE_PREFIX", "THOUGHT", "TOLD",
     "VIA_KEY", "VIA_MATCHED", "VIA_WRITER", "all_pages", "collect_keyed", "counts_of",
+    "ANSWER_SUFFIX", "answer_standing", "collect_answers",
     "collect_matched", "day_texts", "file_fact", "file_question", "file_written",
     "match_page", "moment_standing", "page_names", "withdraw",
     "keep", "member_text", "FACT_FORGOTTEN", "forgotten_told", "match_page_without",
