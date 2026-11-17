@@ -271,6 +271,24 @@ def render_card(page: Mapping[str, Any]) -> list[str]:
     return [line for line in lines if line]
 
 
+CARD_FOR_HEADER = "What you already keep on it (your page):"
+
+
+def card_for(store: StoreLike, subject: object, *, header: str = CARD_FOR_HEADER) -> str:
+    """3.6: the card of the page `subject` is on, as text for a pass that is
+    working on that subject (an inner-life mull, a goal's step), or "" when
+    it is on no page, the page is a tombstone, or its card is not written.
+    A READ of two or three state rows; never raises; call it off the loop."""
+    try:
+        page = pages.lookup(store, subject)
+        if page is None or page.get("forgotten") or not has_card(page):
+            return ""
+        return "\n".join([header, *(f"  {line}" for line in render_card(page))])
+    except Exception:  # noqa: BLE001 - a pass is never worth a failed read
+        log.warning("page_cards: the card could not be read for a pass", exc_info=True)
+        return ""
+
+
 # ----------------------------------------------------------------- strikes
 
 
@@ -779,6 +797,7 @@ def record_pass(store: StoreLike, out: Mapping[str, Any], *, now: float) -> None
 
 
 __all__ = [
+    "CARD_FOR_HEADER", "card_for",
     "CARD_SCHEMA", "CONSUMER", "INPUT_TOKENS", "KNOWN_MAX", "NOT_CONFIRMED", "PASS_EVENT",
     "SHORT_KNOWN", "SHORT_TOKENS", "apply_reply", "card_messages", "card_view", "changes",
     "cut_short", "due_pages", "gist_of", "has_card", "keyed_to", "kid", "known_line",

@@ -86,9 +86,11 @@ from .blocks import (
     as_epoch,
     fit_tail,
     last_thought_on,
+    match_page_on_turn,
     pick_noticed,
     render_now,
     render_on_my_mind_on_turn,
+    render_page_on_turn,
     render_room,
     render_self,
     render_tail,
@@ -828,6 +830,9 @@ NOTICED_SLOT = "noticed"
 #: on their subject lately and he had not raised it), given to a turn of his
 #: ON that subject only. No slot at all otherwise (110 B.2's rule).
 ON_MY_MIND_TURN_SLOT = "on_my_mind_turn"
+#: TOPIC PAGES (3.7): the `short` form of the page a turn of his is on. No
+#: slot at all otherwise (110 B.2's rule), and none when it has no room.
+PAGE_ON_TURN_SLOT = "page_on_turn"
 #: BRIEF 506 (1): the robot's own unprompted line (and a finding's whole
 #: substance), given to every turn of his after it until he changes the
 #: subject or the conversation ends (`brain.social.own_line`). Just above his
@@ -951,6 +956,12 @@ class ContextAssembler:
         #: gives a turn on one of their subjects that item; the seal is not
         #: touched, so the per-turn choice costs no re-seal.
         self.on_my_mind_held: tuple[tuple[str, str], ...] = ()
+        #: TOPIC PAGES (3.7): each page's names, gist and `short` form
+        #: (`Prelude.pages_on_turn`) and the lexicon read with them, set
+        #: wherever the prelude is. The turn matches against THIS list: no
+        #: store read, no model call, no embed on the critical path.
+        self.pages_on_turn: tuple[Mapping[str, Any], ...] = ()
+        self.pages_lexicon: Any = None
         #: `_static_counts`: the bootstrap and prelude pieces with their token
         #: counts, keyed by the prelude and the elastic drop they were taken with.
         self._static_piece_cache: (
@@ -1569,6 +1580,26 @@ class ContextAssembler:
                 slots = [s for s in slots if s.name != SYSTEM_CONTEXT_SLOT]
                 slots.append(TailBlock(INNER_FRAME_SLOT, frame_text, protected=True))
                 budget += self.count_tokens(frame_text) if frame_text else 0
+            #: **TOPIC PAGES (3.7): THE PAGE HE IS TALKING ABOUT, UNDER THE
+            #: BUDGET RULE.** Last of the slots to be made and sized BEFORE
+            #: `fit_tail`, into the room the tail has left: the budget (as
+            #: widened above) less every slot already in it, counted as
+            #: `fit_tail` counts. So `fit_tail` never has to cut anything
+            #: for it -- every other slot's fitted text is byte-equal with
+            #: pages on and off -- and a tail already at its budget (a long
+            #: turn of his) gets no page section at all. It sits at the
+            #: recall slot's index, after the live blocks and before recall,
+            #: and never in place of a recall line.
+            if not inner_life and self.pages_on_turn and user_text:
+                on_page = match_page_on_turn(self.pages_on_turn, user_text,
+                                             lexicon=self.pages_lexicon)
+                if on_page is not None:
+                    spent = sum(self.count_tokens(s.text) for s in slots if s.text)
+                    section = render_page_on_turn(on_page, room=budget - spent,
+                                                  count_tokens=self.count_tokens)
+                    if section:
+                        slots.insert([s.name for s in slots].index("recall"),
+                                     TailBlock(PAGE_ON_TURN_SLOT, section))
             fitted, tail_tokens, truncated = fit_tail(
                 slots, budget=budget, count_tokens=self.count_tokens)
             if picked is not None and any(b.name == NOTICED_SLOT for b in fitted):

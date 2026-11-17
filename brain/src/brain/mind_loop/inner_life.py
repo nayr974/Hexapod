@@ -2139,7 +2139,7 @@ def _topic_named(work: dict[str, Any]) -> str:
     return f"{str(work.get('question') or '').strip()} ({work.get('key')})"
 
 
-def topic_trigger(topic: str, why: str = "") -> Trigger:
+def topic_trigger(topic: str, why: str = "", card: str = "") -> Trigger:
     """354: the trigger of a pass the robot chose the subject of.
 
     `TRIGGER_QUIET` and NOT a new kind: this is the quiet pass -- restlessness
@@ -2147,7 +2147,12 @@ def topic_trigger(topic: str, why: str = "") -> Trigger:
     to the frame. A new kind would be a new pass type in every census of
     triggers; the `why` on its row is what says whose choice it was.
     """
-    return Trigger(TRIGGER_QUIET, why or topic, TOPIC_OBSERVATION.format(topic=topic), {})
+    #: TOPIC PAGES (3.6): mulling on a subject it keeps a page on, the pass
+    #: is SHOWN the card (`page_cards.card_for`). Its outputs stay what they
+    #: are; nothing here lets the inner voice act or write.
+    observation = TOPIC_OBSERVATION.format(topic=topic)
+    return Trigger(TRIGGER_QUIET, why or topic,
+                   f"{observation}\n{card}" if card else observation, {})
 
 
 def research_budget(r: Readings) -> bool:
@@ -4253,7 +4258,11 @@ class InnerLife:
         if getattr(self.mind, "engine", None) is None:
             return {"skipped": "no engine", "discharged": False}
         if str(topic or "").strip():
-            return await self._pass(topic_trigger(str(topic).strip(), why), now=at,
+            #: The card is a store read: off the loop, as the readings were.
+            from mind import page_cards
+
+            card = await asyncio.to_thread(page_cards.card_for, store, str(topic).strip())
+            return await self._pass(topic_trigger(str(topic).strip(), why, card), now=at,
                                     research=research_budget(readings),
                                     readings=readings)
         trigger = choose_trigger(readings, cursor, now=at)

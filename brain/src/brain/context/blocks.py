@@ -2322,3 +2322,138 @@ def render_on_my_mind(payload: Mapping[str, Any] | None, *, now: float,
             goal = ""
         text = _on_my_mind_text(preoccupations, curiosities, goal, intentions)
     return text
+
+
+# ------------------------------------------------------------- topic pages
+
+#: **TOPIC PAGES (topics-design-draft 3.7): THE INDEX, IN THE PREFIX.** One
+#: section beside "People I know": each active page's gist (which starts with
+#: its name), ORDERED BY PAGE ID -- a stable key, never a strength (412's
+#: rule: an order that moves with a number re-seals the prefix) -- then one
+#: line counting the rest, under its own ceiling. It tells the robot what it
+#: could ask `recall_memory(about=)` for. Built where the prelude is built
+#: fresh (boot, the 04:00 boundary); an off-turn re-seal carries the sealed
+#: text through unchanged (`render_prelude(pages_index=)`), so a page born at
+#: noon moves no seal: it reaches a turn on it through the tail instead.
+PAGES_INDEX_HEADER = "## What I keep pages on"
+PAGES_INDEX_NOTE = "recall_memory with about= reads any one of them."
+PAGES_INDEX_BUDGET_TOKENS = 300
+#: The tail section a turn ON a page gets: the page's `short` form, under the
+#: budget rule (`render_page_on_turn`).
+PAGE_ON_TURN_HEADER = "## What I know about {name}"
+PAGE_MISSING_PREFIX = "Not known yet: "
+
+
+def _page_live(page: Mapping[str, Any]) -> bool:
+    return bool(isinstance(page, Mapping) and page.get("id") and not page.get("forgotten")
+                and not page.get("merged_into"))
+
+
+def _page_quiet(page: Mapping[str, Any]) -> bool:
+    return str(page.get("status") or "active") == "faded"
+
+
+def render_pages_index(pages: Sequence[Mapping[str, Any]] | None, *,
+                       budget: int | None = PAGES_INDEX_BUDGET_TOKENS,
+                       count_tokens: TokenCounter = approx_tokens) -> str:
+    """The index section, or "" when no page is active (an empty block is
+    absent, not a heading). Lines are added in id order while the whole stays
+    inside `budget`; what is left over, and the quiet pages, are one count."""
+    from mind import page_cards as _cards
+
+    live = sorted((p for p in (pages or ()) if _page_live(p)), key=lambda p: str(p["id"]))
+    active = [p for p in live if not _page_quiet(p)]
+    if not active:
+        return ""
+    quiet = len(live) - len(active)
+
+    def text(shown: Sequence[str], left: int) -> str:
+        more = left + quiet
+        tail = [f"And {more} more that {'is' if more == 1 else 'are'} quiet or not "
+                "listed here."] if more else []
+        return "\n".join([PAGES_INDEX_HEADER, *shown, *tail, PAGES_INDEX_NOTE])
+
+    lines = [f"- {_cards.gist_of(p)}" for p in active]
+    shown: list[str] = []
+    for line in lines:
+        trial = [*shown, line]
+        if budget is not None and count_tokens(text(trial, len(lines) - len(trial))) > budget:
+            break
+        shown = trial
+    return text(shown, len(lines) - len(shown)) if shown else ""
+
+
+def pages_on_turn(pages: Sequence[Mapping[str, Any]] | None,
+                  names: Mapping[str, Sequence[str]] | None = None
+                  ) -> tuple[dict[str, Any], ...]:
+    """What the assembler holds IN MEMORY for the turn, built off the turn
+    with the prelude: for each live page (active or quiet: a quiet page is
+    still handed to a turn on it) its id, the names it goes by, its gist and
+    its `short` form. A page with no card yet has nothing to hand a turn."""
+    from mind import page_cards as _cards
+
+    out = []
+    for page in sorted((p for p in (pages or ()) if _page_live(p)),
+                       key=lambda p: str(p["id"])):
+        short = page.get("short") if isinstance(page.get("short"), Mapping) else {}
+        if not _cards.has_card(page) or not (short.get("summary") or short.get("known")):
+            continue
+        name = str(page.get("name") or page["id"])
+        also = [str(n) for n in ((names or {}).get(str(page["id"])) or ()) if str(n).strip()]
+        out.append({"id": str(page["id"]), "name": name,
+                    "names": tuple(dict.fromkeys([name, *also])),
+                    "gist": _cards.gist_of(page),
+                    "short": {"summary": str(short.get("summary") or ""),
+                              "known": tuple(str(k) for k in (short.get("known") or ())),
+                              "missing": str(short.get("missing") or "")},
+                    "related": tuple(page.get("related_lines") or ())})
+    return tuple(out)
+
+
+def match_page_on_turn(entries: Sequence[Mapping[str, Any]] | None, turn: str | None, *,
+                       lexicon: Any = None) -> dict[str, Any] | None:
+    """The ONE page a turn of his is on, by THE ONE MATCHER's turn mode
+    (`mind.subject.turn_on`) against each name a page goes by; the page
+    matched on the most words, the lower id on a tie. None when his turn is
+    on no page. Pure: an in-memory list, no store read, no model call."""
+    if not entries or not turn:
+        return None
+    best: tuple[int, str, dict[str, Any]] | None = None
+    for entry in entries:
+        for name in entry.get("names") or ():
+            found = _subject.turn_on(turn, name, lexicon=lexicon)
+            if not found:
+                continue
+            key = (-len(found.words), str(entry.get("id")))
+            if best is None or key < (best[0], best[1]):
+                best = (key[0], key[1], {**entry, "matched": found.record()})
+            break
+    return best[2] if best is not None else None
+
+
+def render_page_on_turn(entry: Mapping[str, Any] | None, *, room: int,
+                        count_tokens: TokenCounter = approx_tokens) -> str:
+    """THE BUDGET RULE (3.7). The section is sized BEFORE `fit_tail`, into the
+    `room` the tail has left (its budget less every slot already in it). Into
+    that go, EACH ONLY IF IT FITS WHOLE and in this order: the summary, the
+    known lines one at a time, the missing line, then the related lines. The
+    first that does not fit ends it, so they yield in reverse. Nothing already
+    in the tail is cut for any of it, and with no room for the page's own
+    first line, nothing is added -- never a header alone, never a related
+    line without the page's own. Each line is the card's, verbatim. Pure."""
+    if not isinstance(entry, Mapping) or room <= 0:
+        return ""
+    short = entry.get("short") if isinstance(entry.get("short"), Mapping) else {}
+    own = [str(short.get("summary") or ""),
+           *(f"- {k}" for k in (short.get("known") or ())),
+           (PAGE_MISSING_PREFIX + str(short["missing"])) if short.get("missing") else ""]
+    own = [line for line in own if line.strip()]
+    parts = [*own, *(str(r) for r in (entry.get("related") or ()) if str(r).strip())]
+    lines = [PAGE_ON_TURN_HEADER.format(name=entry.get("name") or entry.get("id"))]
+    added = 0
+    for part in parts:
+        if count_tokens("\n".join([*lines, part])) > room:
+            break
+        lines.append(part)
+        added += 1
+    return "\n".join(lines) if added and own else ""

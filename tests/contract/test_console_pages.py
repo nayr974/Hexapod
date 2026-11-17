@@ -206,3 +206,20 @@ def test_the_versions_and_a_struck_line_show_on_the_page(client, seeded) -> None
     assert gist["stale"] is True and gist["from"][0]["struck"] is True
     assert gist["text"] == "Allison: She works at a clinic"
     assert {"ref": key, "why": pages.WHY_WITHDRAWN} in body["unfiled"]
+
+
+# --------------------------------------------- landing 4: the prefix index
+
+
+def test_the_list_shows_the_index_as_it_would_be_sealed(client, seeded) -> None:
+    from brain.context import blocks
+
+    _carded(seeded)
+
+    body = client.get(PAGES_PREFIX, headers=auth()).json()
+
+    index = body["index"]
+    assert index["text"].startswith(blocks.PAGES_INDEX_HEADER)
+    assert "- Allison: his partner" in index["text"]
+    assert 0 < index["tokens"] <= index["budget"] == blocks.PAGES_INDEX_BUDGET_TOKENS
+    assert index["on_turn"] == ["allison"]

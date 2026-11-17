@@ -87,8 +87,10 @@ from .blocks import (
     on_my_mind_items,
     on_my_mind_resolutions,
     on_my_mind_sealed_wording,
+    pages_on_turn,
     render_known_people,
     render_on_my_mind,
+    render_pages_index,
 )
 
 _LOG = logging.getLogger(__name__)
@@ -162,6 +164,15 @@ class Prelude:
     #: (`blocks.on_my_mind_held`). Handed to the assembler, whose tail gives
     #: them to a turn of his on that subject only.
     on_my_mind_held: tuple[tuple[str, str], ...] = ()
+    #: TOPIC PAGES (3.7): the index section as sealed ("" when no page is
+    #: active). An off-turn re-seal passes it back so the day's seal does not
+    #: move with a page (`render_prelude(pages_index=)`).
+    pages_index: str = ""
+    #: TOPIC PAGES (3.7): what a turn on a page is handed, held in memory by
+    #: the assembler (`blocks.pages_on_turn`), and the store's lexicon as read
+    #: when this prelude was built -- so the turn reads no store for pages.
+    pages_on_turn: tuple[Mapping[str, Any], ...] = ()
+    pages_lexicon: Any = None
 
     @property
     def files(self) -> tuple[pathlib.Path, ...]:
@@ -245,6 +256,8 @@ def render_prelude(
     on_my_mind: Mapping[str, Any] | None = None,
     now: float | None = None,
     on_my_mind_wording: Mapping[str, str] | None = None,
+    pages: Mapping[str, Any] | None = None,
+    pages_index: str | None = None,
 ) -> Prelude:
     """The prelude for one service day. Never raises; a missing tree is fine.
 
@@ -277,6 +290,21 @@ def render_prelude(
     people_block = render_known_people(known_people, count_tokens=count_tokens)
     if people_block:
         head += ["", people_block]
+    #: **TOPIC PAGES (3.7): THE INDEX, BESIDE THE PEOPLE AND ABOVE "ON MY
+    #: MIND".** Above it because that section is re-sealed during the day and
+    #: this one is not: what is sealed before it stays cached when it moves.
+    #: `pages_index` is the SEALED text, passed by an off-turn re-seal only
+    #: (a str, "" included, is used as it is); boot and 04:00 pass None and
+    #: the index is rendered fresh. Its own ceiling
+    #: (`blocks.PAGES_INDEX_BUDGET_TOKENS`), not charged to `total_budget`.
+    page_rows = (pages or {}).get("pages") if isinstance(pages, Mapping) else None
+    index_block = (render_pages_index(page_rows, count_tokens=count_tokens)
+                   if pages_index is None else str(pages_index))
+    if index_block:
+        head += ["", index_block]
+    turn_pages = pages_on_turn(page_rows, (pages or {}).get("names")
+                               if isinstance(pages, Mapping) else None)
+    page_lexicon = (pages or {}).get("lexicon") if isinstance(pages, Mapping) else None
     #: **BRIEF 404: WHAT IS ON ITS MIND, AFTER THE PEOPLE AND INSIDE THE SEAL,**
     #: for the people block's reason (above): a tail block is re-prefilled on
     #: every turn. Its own ceiling (`blocks.ON_MY_MIND_BUDGET_TOKENS`), NOT
@@ -354,7 +382,9 @@ def render_prelude(
     return Prelude(text=text, service_day=service_day, session_id=session_id,
                    sources=tuple(sources), tokens=count_tokens(text),
                    on_my_mind=mind_block, on_my_mind_counts=counts,
-                   on_my_mind_wording=mind_wording, on_my_mind_held=held)
+                   on_my_mind_wording=mind_wording, on_my_mind_held=held,
+                   pages_index=index_block, pages_on_turn=turn_pages,
+                   pages_lexicon=page_lexicon)
 
 
 def default_memory_root(store_path: str | pathlib.Path | None) -> pathlib.Path | None:
@@ -416,7 +446,34 @@ def prelude_for_store(store: Any, memory_root: str | pathlib.Path | None = None,
     return render_prelude(memory_root, service_day=day, session_id=session_id,
                           count_tokens=count_tokens,
                           known_people=_known_people_rows(store),
-                          on_my_mind=on_my_mind_rows(store, now=stamp), **kw)
+                          on_my_mind=on_my_mind_rows(store, now=stamp),
+                          pages=pages_rows(store), **kw)
+
+
+def pages_rows(store: Any) -> Mapping[str, Any] | None:
+    """TOPIC PAGES (3.7): the page rows, the names each goes by and the
+    store's lexicon, read ONCE PER PRELUDE BUILD (boot, 04:00, an off-turn
+    re-seal) and never on a turn. Never raises: a store with no page renders
+    no index and hands the turn nothing."""
+    try:
+        from mind import interests, subject
+        from mind import pages as mind_pages
+
+        rows = mind_pages.all_pages(store)
+        if not rows:
+            return None
+        state = interests.load(store)
+        names: dict[str, list[str]] = {}
+        for entry in interests.entries(state, status=None):
+            target = interests._merged_target(state, entry)
+            ident = str(target.get(interests.ID_FIELD) or "")
+            if ident:
+                names.setdefault(ident, []).extend(mind_pages.page_names(entry))
+        return {"pages": rows, "names": names,
+                "lexicon": subject.lexicon(store, interests_state=state)}
+    except Exception:  # noqa: BLE001 - the prelude is never worth a failed start
+        _LOG.debug("prelude: the topic pages could not be read", exc_info=True)
+        return None
 
 
 def _known_people_rows(store: Any) -> Mapping[str, Any] | None:
@@ -580,6 +637,10 @@ async def rebuild_prelude_and_rewarm(
         #: BRIEF 502 (1): the items the section held out, for the tail.
         with contextlib.suppress(Exception):
             assembler.on_my_mind_held = prelude.on_my_mind_held
+        #: TOPIC PAGES (3.7): what a turn on a page is handed, in memory.
+        with contextlib.suppress(Exception):
+            assembler.pages_on_turn = prelude.pages_on_turn
+            assembler.pages_lexicon = prelude.pages_lexicon
         #: BRIEF 404: the object `/health.prelude` reads, so its On-my-mind
         #: counts are the 04:00 build's and not the boot's.
         if hasattr(app_state, "prelude"):
