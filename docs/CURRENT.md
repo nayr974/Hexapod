@@ -2202,7 +2202,11 @@ hashes added, none wrong; 521's d3662c1d3 was a branch commit, now 2e51e1e0; pre
 constants disagree with code. The audit-hash test 527 cited DOES NOT EXIST (brief 528); a one-off check: 88
 hashes, 0 bad. THE SEVEN STALE SENTENCES IT LISTED ARE REWRITTEN (3.2 twice, 3.6, 6.3, 7.1, 9 twice); no stale
 prose is known.
-Next: 528; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+528 DONE (2026-11-17 15:20Z; cef55dc4 on origin 15:19:43Z 11-17, tools/tests/docs, no restart). `record_check.py` reads
+every 7-40 hex run in section 14's table rows and fails, naming the row, when one is not an ancestor of
+origin/main; no origin/main or a shallow clone is REFUSED, rc 1; 130 commits clean. The word `unlanded` exempts
+a hash (457's draft 1db26ab3, 338's done ref d573a623). Brief 529 written (the cached share since 509).
+Next: 529; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2620,7 +2624,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 528 (the record check proves every audit hash is on origin) -> then briefs from it and his reports. THE PLANNING
+party once 347 is done. Order: 529 (the reply's cached share since 509) -> then briefs from it and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2643,7 +2647,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 528 (`docs/tasks/528-the-record-check-proves-audit-hashes.md`): NOW. 476-527 LANDED (527: b87ba9e7); 518, 523, 524 reads, no commit.
+2a. 529 (`docs/tasks/529-the-replys-cached-share-since-509.md`): NOW. 476-528 LANDED (528: cef55dc4); 518, 523, 524 reads, no commit.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
