@@ -192,6 +192,12 @@ class IntegrationSupervisor:
                             ("present", "fresh", "at", "age_s", "no_news", "reason")}
                 | {"stories": len(row["stories"])},
                 "last_run": briefing_module.last_run_state(self.store) or None,
+                #: BRIEF 514: calendars configured and last fetched, by count;
+                #: never a URL, a name of an event or the rendered block.
+                "calendars": {key: value for key, value in
+                              briefing_module.calendar_state(
+                                  self.store, now=self.clock).items()
+                              if key != "block"} or None,
             }
         except Exception:  # noqa: BLE001 - /health never fails on one section
             self.log.warning("integrations: the briefing health could not be read",

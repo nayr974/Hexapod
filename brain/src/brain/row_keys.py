@@ -597,6 +597,7 @@ __all__ = [
     "BRIEFING_PER_SOURCE_KEYS",
     "BRIEFING_KIND_RSS",
     "BRIEFING_KIND_WEATHER",
+    "BRIEFING_KIND_ICAL",
     "BRIEFING_SOURCE_HOST",
     "BRIEFING_SOURCE_KIND",
     "BRIEFING_SOURCE_OK",
@@ -4898,6 +4899,9 @@ BRIEFING_SOURCE_ELAPSED_S = "elapsed_s"
 #: third shape (`integrations/briefing.py`, `_ENTRY_RE`).
 BRIEFING_KIND_RSS = "rss"
 BRIEFING_KIND_WEATHER = "weather"
+#: BRIEF 514: an iCal calendar; its `host` is its label `ical:<name>`, never
+#: a hostname (the URL is a secret).
+BRIEFING_KIND_ICAL = "ical"
 
 #: THE CLOSED SET, in the order the reader prints it. The writer builds an
 #: entry key by key from these and never by copying its internal per-source

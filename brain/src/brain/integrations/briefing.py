@@ -48,6 +48,7 @@ import httpx
 
 from .. import row_keys as rk
 from ..scheduler.ledger import HANDLER_STATUS_KEY, UNAVAILABLE
+from . import ical
 from .base import PROBE_TIMEOUT_S, Integration, ProbeOutcome, sanitize_error, utc_iso
 from .secrets import IntegrationEnv
 
@@ -61,7 +62,9 @@ UNAVAILABLE_LINE = "The news briefing is unavailable."
 #: `BRIEFING_SOURCES` is a comma-separated list of ENTRIES, each either a
 #: `http(s)://` feed URL or `weather:<site_code>` (task 170 step 3,
 #: `partition_sources` and `WEATHER_PREFIX`). An entry that is neither is
-#: dropped from both lists and COUNTED, by scheme only.
+#: dropped from both lists and COUNTED, by scheme only. BRIEF 514 adds the
+#: third kind, `ical:<name>=<url>` / `ical:public:<name>=<url>` (`ical.py`,
+#: `calendar_sources`); a comma inside a calendar URL is written `%2C`.
 #:
 #: **THIS LINE SAID "a comma-separated list of URLs. Empty this slice." UNTIL
 #: 170, AND BOTH HALVES OUTLIVED THEIR TRUTH.** It stopped being empty at
@@ -313,6 +316,22 @@ def partition_sources(entries: tuple[str, ...]) -> tuple[tuple[str, ...], tuple[
     return tuple(urls), tuple(codes)
 
 
+def calendar_sources(entries: tuple[str, ...]) -> tuple[ical.CalendarSource, ...]:
+    """BRIEF 514: the `ical:[public:]<name>=<url>` entries, in configured order.
+
+    A duplicate name keeps its first entry: the name is the calendar's only
+    identity in every row and log line, so two calendars may not share one.
+    """
+    out: list[ical.CalendarSource] = []
+    seen: set[str] = set()
+    for entry in entries:
+        cal = ical.parse_entry(entry)
+        if cal is not None and cal.name not in seen:
+            seen.add(cal.name)
+            out.append(cal)
+    return tuple(out)
+
+
 def unknown_sources(entries: tuple[str, ...]) -> tuple[str, ...]:
     """Entries `partition_sources` recognises as NEITHER. Counted, not dropped.
 
@@ -324,7 +343,8 @@ def unknown_sources(entries: tuple[str, ...]) -> tuple[str, ...]:
     known = set(urls) | {f"{WEATHER_PREFIX}{c}" for c in codes}
     out: list[str] = []
     for entry in entries:
-        if entry in known or entry.lower().startswith(WEATHER_PREFIX):
+        if (entry in known or entry.lower().startswith(WEATHER_PREFIX)
+                or ical.parse_entry(entry) is not None):
             continue
         scheme, sep, _ = entry.partition(":")
         out.append(f"{scheme}:" if sep else "(no scheme)")
@@ -473,6 +493,13 @@ def _header_notes(headers: Any) -> dict[str, Any]:
     return notes
 
 
+def _robot_zone() -> Any:
+    """His timezone: the robot's own (`store/boundary.py`), never the box's."""
+    from ..store.boundary import robot_zone
+
+    return robot_zone()
+
+
 def _host(url: str) -> str:
     """The scheme and host of a URL, with the path, query and userinfo gone."""
     try:
@@ -587,6 +614,9 @@ def build(
     #: be a third place to keep them in step.
     probe.weather = weather
     probe.unknown = unknown_sources(entries)
+    #: BRIEF 514: the calendars. Their URLs never reach the probe, a row or a
+    #: log line; `CalendarSource`'s repr leaves the URL out.
+    probe.calendars = calendar_sources(entries)
     integration = Integration(
         name=NAME,
         probe=probe,
@@ -595,8 +625,9 @@ def build(
         aclose=probe.aclose,
     )
     integration.status.family = None
-    log.info("integrations: briefing with %d feed(s), %d weather source(s)%s",
-             len(sources), len(weather),
+    log.info("integrations: briefing with %d feed(s), %d weather source(s), "
+             "%d calendar(s)%s",
+             len(sources), len(weather), len(probe.calendars),
              f", {len(probe.unknown)} unrecognised ({', '.join(probe.unknown)})"
              if probe.unknown else "")
     return integration
@@ -953,13 +984,17 @@ def fetch_handler(
     async def _run() -> dict[str, Any]:
         status = integration.status
         assert status is not None
-        if not probe.sources:
+        calendars = tuple(getattr(probe, "calendars", ()) or ())
+        if not (probe.sources or calendars):
             outcome = {"job": "briefing_fetch", "status": "skipped",
                        "reason": "no sources configured"}
             _record(outcome)
             log.info("briefing fetch: skipped, no sources configured")
             return outcome
-        if not status.reachable:
+        #: BRIEF 514: the probe GETs the first FEED; with calendars and no feed
+        #: there is nothing for it to have answered, and the calendars are
+        #: fetched on their own discipline below.
+        if probe.sources and not status.reachable:
             outcome = {
                 "job": "briefing_fetch",
                 "status": "skipped",
@@ -1012,6 +1047,54 @@ def fetch_handler(
             #: makes up to three requests (the listing, one hour back, the
             #: file), so this is the whole source and not one GET.
             row[rk.BRIEFING_SOURCE_ELAPSED_S] = round(elapsed() - began, 3)
+            results.append(row)
+
+        #: BRIEF 514: THE CALENDARS, after the weather and before the feeds, each
+        #: a per-source row under its LABEL (`ical:<name>`) and never its URL.
+        #: A calendar that fails is a row that says so and the briefing goes on.
+        events: list[dict[str, Any]] = []
+        calendar_status: list[dict[str, Any]] = []
+        win_start, win_end = ical.window(now(), _robot_zone())
+        for cal in calendars:
+            row = {"source": cal.label, rk.BRIEFING_SOURCE_HOST: cal.label,
+                   "kind": rk.BRIEFING_KIND_ICAL}
+            found: list[dict[str, Any]] = []
+            for attempt in range(1 + MAX_RETRIES_PER_SOURCE):
+                if attempt and elapsed() > wall_deadline:
+                    row["retry_skipped"] = "wall_cap"
+                    break
+                began = elapsed()
+                try:
+                    with ical.fetching(cal.label):
+                        response = await client.get(cal.url, timeout=FETCH_TIMEOUT_S)
+                    body = response.content[:MAX_SOURCE_BYTES]
+                    row.update(ok=response.status_code < 400,
+                               status=response.status_code, bytes=len(body),
+                               truncated=len(response.content) > len(body))
+                    if row["ok"]:
+                        found = ical.parse_events(
+                            body.decode("utf-8", "replace"), calendar=cal.name,
+                            public=cal.public, start=win_start, end=win_end,
+                            tz=_robot_zone())
+                except Exception as exc:  # noqa: BLE001 - one calendar never costs the briefing
+                    #: THE CLASS NAME ALONE: an httpx message carries the URL.
+                    row.pop("status", None)
+                    row.update(ok=False, error=type(exc).__name__)
+                row[rk.BRIEFING_SOURCE_ELAPSED_S] = round(elapsed() - began, 3)
+                if attempt:
+                    row["retried"] = True
+                retryable = (not row.get("ok")
+                             and (row.get("status") in (429, 500, 502, 503, 504)
+                                  or "error" in row))
+                if not retryable:
+                    break
+            row["items"] = len(found)
+            if not row.get("ok"):
+                log.info("briefing fetch: calendar %s not read (%s)", cal.label,
+                         row.get("status", row.get("error")))
+            events.extend(found)
+            calendar_status.append({"name": cal.name, "public": cal.public,
+                                    "ok": bool(row.get("ok")), "events": len(found)})
             results.append(row)
 
         async def _fetch_once(url: str, host: str, row: dict[str, Any]
@@ -1132,6 +1215,11 @@ def fetch_handler(
             "items": collected[:MAX_ITEMS],
             "ok": sum(1 for r in results if r.get("ok")),
         }
+        if calendars:
+            #: BRIEF 514: present only when a calendar is configured, so a
+            #: briefing without one keeps its row shape exactly.
+            record["events"] = events
+            record["calendars"] = calendar_status
         if store is not None:
             try:
                 store.set("state", CACHE_KEY, {"json": record}, writer=writer)
@@ -1151,6 +1239,10 @@ def fetch_handler(
                                    if r.get("kind") == rk.BRIEFING_KIND_WEATHER
                                    and r.get("ok")),
                  "unrecognised_sources": len(getattr(probe, "unknown", ()) or ()),
+                 #: BRIEF 514: counts only, never a title.
+                 "calendar_sources": len(calendars),
+                 "calendar_ok": sum(1 for c in calendar_status if c["ok"]),
+                 "calendar_events": len(events),
                  #: TASK 182 STEP 2: THE PER-SOURCE HALF. The closed key set,
                  #: the omit-not-null rule and the size bound are all stated
                  #: at `per_source_list` above; this is the one call site.
@@ -1174,8 +1266,41 @@ TOOL_DESCRIPTION = (
     "configured feeds (and the weather first, when a weather source is "
     "configured). Takes no arguments. Only call it when asked about the news, "
     "the headlines or the weather -- the summary's own age is in the answer, "
-    "so say how old it is if it is not from today."
+    "so say how old it is if it is not from today. When his calendars are "
+    "configured the answer also carries `calendar`: today's and tomorrow's "
+    "entries grouped by calendar, his own apart from public listings; call it "
+    "too when he asks what is on his calendar."
 )
+
+
+def calendar_state(store: Any, *, now: Any = None) -> dict[str, Any]:
+    """BRIEF 514: the cache row's calendar half, `{}` when none is configured.
+
+    ONE READER for the tool and `/health`: `{block, configured, ok, events,
+    fetched_at}` -- `block` the rendered, fenced text for the tool, the rest
+    counts for `/health`, which never carries an event's name.
+    """
+    import datetime as _dt
+
+    if store is None:
+        return {}
+    try:
+        row = store.get("state", CACHE_KEY)
+    except Exception:  # noqa: BLE001 - an unreadable cache is no calendar
+        return {}
+    payload = (row or {}).get("json")
+    if not isinstance(payload, Mapping) or "calendars" not in payload:
+        return {}
+    calendars = [c for c in payload.get("calendars") or [] if isinstance(c, Mapping)]
+    events = [e for e in payload.get("events") or [] if isinstance(e, Mapping)]
+    when = now() if callable(now) else (now or _dt.datetime.now(_dt.UTC))
+    return {
+        "block": ical.render(events, calendars, now=when, tz=_robot_zone()),
+        "configured": len(calendars),
+        "ok": sum(1 for c in calendars if c.get("ok")),
+        "events": len(events),
+        "fetched_at": payload.get("fetched_at"),
+    }
 
 TOOL_PARAMETERS: dict[str, Any] = {"type": "object", "properties": {},
                                    "additionalProperties": False}
@@ -1248,6 +1373,15 @@ def build_tools(store: Any, *, clock: Any = None) -> list:
 
     async def _read(arguments: Mapping[str, Any], ctx: Any) -> dict[str, Any]:
         target = getattr(ctx, "store", None) or store
+        answer = await _answer(target)
+        #: BRIEF 514: the calendar rides on every branch, so a quiet news day
+        #: still answers "what is on my calendar".
+        block = calendar_state(target, now=clock).get("block")
+        if block:
+            answer["calendar"] = block
+        return answer
+
+    async def _answer(target: Any) -> dict[str, Any]:
         state = summary_state(target, now=clock)
         #: THE TOOL CHECKS FRESHNESS TOO, and does not trust its own
         #: registration to have been re-evaluated. The family is withdrawn at
@@ -1702,6 +1836,8 @@ __all__ = [
     "TOOL_PARAMETERS",
     "apply_family",
     "build_tools",
+    "calendar_sources",
+    "calendar_state",
     "summary_state",
     "USER_AGENT",
     "UNAVAILABLE_LINE",
