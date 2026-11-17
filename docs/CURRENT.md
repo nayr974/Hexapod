@@ -2268,7 +2268,14 @@ label, an optional do. `mind_timers` (brain/mind_loop/timers.py, 1 s tick) submi
 dead boot or wordless run refires saying how late, at most 3 times. FINDING: the scheduler logs "job mind_timers
 success" at INFO every second (~86k lines a day); folded into 538. Section 6.3's prose carries timers. Nothing
 live until his first request.
-Next: 538, 536, 534, 537; HIS WORD on the call; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+538 DONE (2026-11-17 22:15Z; 554ad1a0 on origin 22:03:39Z 11-17, published 22:03:56Z, W0 E0). In the room = his newest
+person.enter has no later person.leave (a lost track writes no leave) and the task came due after that enter;
+`mind_room_tasks` (1 s) raises it; if someone speaks it waits on `scene.speech_paused`; his task is raised
+under "be quiet", the robot's own waits; path as the timer's (held behind his reply, never BUSY). Jobs on a
+tick of 5 s or less log success at DEBUG. DEFECT: IT ALSO WAITS WHILE THE ROBOT IS DROWSY, which brings back
+what decision 200 was given to end (brief 539, next). A TOPICS DESIGN is being drafted by a separate agent on
+the planning box (`docs/architecture/topics-design-draft.md`, uncommitted, Ryan's choices open).
+Next: 539, 536, 534, 537; HIS WORD on the call; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2686,7 +2693,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 538 (a task due while he is in the room is done then) -> 536 (the console sets the beeps' level) -> 534 (an error on his turn does not end in silence) -> 537 (test_wait_on passes whatever else runs) -> then briefs from it and his reports. THE PLANNING
+party once 347 is done. Order: 539 (a reminder he asked for wakes a drowsy robot) -> 536 (the console sets the beeps' level) -> 534 (an error on his turn does not end in silence) -> 537 (test_wait_on passes whatever else runs) -> then briefs from it and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2709,7 +2716,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 538 (`docs/tasks/538-a-task-due-while-he-is-in-the-room-is-done-then.md`): NOW, with the per-second `mind_timers` log line taken to DEBUG; then 536 (`docs/tasks/536-the-console-sets-the-level-of-the-beeps.md`), 534 (`docs/tasks/534-an-error-on-his-turn-does-not-end-in-silence.md`), 537 (`docs/tasks/537-test-wait-on-passes-whatever-else-runs.md`). 476-535 LANDED (535: a09df8fe); 518, 523, 524, 529 reads, no commit.
+2a. 539 (`docs/tasks/539-a-reminder-he-asked-for-wakes-a-drowsy-robot.md`): NOW; then 536 (`docs/tasks/536-the-console-sets-the-level-of-the-beeps.md`), 534 (`docs/tasks/534-an-error-on-his-turn-does-not-end-in-silence.md`), 537 (`docs/tasks/537-test-wait-on-passes-whatever-else-runs.md`). 476-538 LANDED (538: 554ad1a0); 518, 523, 524, 529 reads, no commit.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.

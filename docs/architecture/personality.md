@@ -711,7 +711,9 @@ carries, once; during a reply to him it fires when the reply ends. Everything el
 touches is a TASK, which the clock only makes due (513, decision 192): an intention with a schedule, once
 or recurring, set, changed or cancelled by him or by the robot through the `task` tool.
 A due task's want grows steadily the longer it stays undone, with no cap (517); one owed
-to him is done at the first opening where he is present and attending, however late, one
+to him is done at the first opening where he is present and attending, however late, and
+one that comes due while he is already in the room is raised then, at the first pause if
+someone is speaking, his own request passing "be quiet" (538, decision 200); one
 of the robot's own hand runs unattended at its time, and a missed recurring occurrence
 does not stack. A due intention is an agenda item with a
 must-by that clears any availability short of a hard door; one carrier per
