@@ -703,6 +703,12 @@ def mark_moved(name: str) -> RowMoved:
     return RowMoved(state_key(name))
 
 
+def clear_moved() -> None:
+    """A writer that re-applied its own change after `RowMoved` (and so must
+    NOT be re-run from its read) takes back `mark_moved`'s flag."""
+    _GUARD.moved = ""
+
+
 def cas_state(store: StoreLike, name: str, payload: Mapping[str, Any], *,
               writer: str) -> bool | None:
     """BRIEF 551: write one `state` row only if it is still its base. True:

@@ -24,7 +24,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import time
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import date as _date
 from typing import Any
 
@@ -499,13 +499,30 @@ def keyed_to(page: Mapping[str, Any], m: Mapping[str, Any]) -> bool:
 # ------------------------------------------------- applying one page's reply
 
 
-def _apart(store: StoreLike, state: dict[str, Any], a: str, b: str, *, now: float) -> bool:
+#: BRIEF 551: the writer's changes to the interests row, each a function of
+#: the row, so `write_card` can put them on the row AS IT IS NOW when it moved
+#: under the save (`interests.save_reapplied`) without re-applying the reply.
+Ops = list[Callable[[dict[str, Any]], Any]]
+
+
+def _hold_apart(state: dict[str, Any], a: str, b: str) -> bool:
+    """The pair on the row's apart list; False when it is no pair or held. Pure."""
     pair = sorted((a, b))
     held = [sorted(str(x) for x in p) for p in (state.get(interests.APART_MEMBER) or ())
             if isinstance(p, (list, tuple))]
     if not all(pair) or pair[0] == pair[1] or pair in held:
         return False
     state[interests.APART_MEMBER] = [*held, pair]
+    return True
+
+
+def _apart(store: StoreLike, state: dict[str, Any], a: str, b: str, *, now: float,
+           ops: Ops | None = None) -> bool:
+    if not _hold_apart(state, a, b):
+        return False
+    if ops is not None:
+        ops.append(lambda st: _hold_apart(st, a, b))
+    pair = sorted((a, b))
     append_ledger(store, pages.LEDGER_SOURCE, {
         "event": pages.EV_APART, "page": pair[0], "other": pair[1],
         "at": round(float(now), 3), "ts": iso(now)}, writer=WRITER)
@@ -514,7 +531,7 @@ def _apart(store: StoreLike, state: dict[str, Any], a: str, b: str, *, now: floa
 
 def _belongs(store: StoreLike, state: dict[str, Any], page: Mapping[str, Any],
              m: Mapping[str, Any], belongs: str, *, now: float, forgotten: set[str],
-             lexicon: Any) -> tuple[dict[str, Any] | None, bool]:
+             lexicon: Any, ops: Ops | None = None) -> tuple[dict[str, Any] | None, bool]:
     """The interest entry a ruled-out row is said to belong to: an existing
     page's, an entry wrongly merged into this page (un-merged: that is the
     one way a wrong merge is undone, 3.5), or a new one minted under the
@@ -526,15 +543,27 @@ def _belongs(store: StoreLike, state: dict[str, Any], page: Mapping[str, Any],
         target = interests._merged_target(state, entry)
         if str(target.get(interests.ID_FIELD) or "") == here and interests.same_subject(
                 belongs, entry.get("topic"), lexicon):
-            for name in (interests.MERGED_INTO_FIELD, interests.MERGED_AT_FIELD,
-                         interests.MERGED_ON_FIELD):
-                entry.pop(name, None)
-            #: Held apart BEFORE it is revived, so the save's merge cannot
-            #: rejoin the pair it has just been ruled out of.
-            _apart(store, state, here, str(entry.get(interests.ID_FIELD) or ""), now=now)
-            interests.touch(state, entry.get("topic"), source=interests.SOURCE_FILED,
-                            ref=str(m.get("ref")), now=now,
-                            ident=str(entry.get(interests.ID_FIELD) or ""))
+            ident, topic, ref = (str(entry.get(interests.ID_FIELD) or ""),
+                                 entry.get("topic"), str(m.get("ref")))
+
+            def unmerge(st: dict[str, Any], e: dict[str, Any] | None = None, *,
+                        ident: str = ident, topic: Any = topic, ref: str = ref) -> None:
+                e = e if e is not None else interests.by_id(st, ident)
+                if e is None:
+                    return
+                for name in (interests.MERGED_INTO_FIELD, interests.MERGED_AT_FIELD,
+                             interests.MERGED_ON_FIELD):
+                    e.pop(name, None)
+                #: Held apart BEFORE it is revived, so the save's merge cannot
+                #: rejoin the pair it has just been ruled out of.
+                _hold_apart(st, here, ident)
+                interests.touch(st, topic, source=interests.SOURCE_FILED, ref=ref, now=now,
+                                ident=ident)
+
+            _apart(store, state, here, ident, now=now)  # the ledger row, once
+            unmerge(state, entry)
+            if ops is not None:
+                ops.append(unmerge)
             return entry, True
     entry = pages.resolve_entry(state, subject=belongs, lexicon=lexicon)
     if entry is not None:
@@ -543,15 +572,27 @@ def _belongs(store: StoreLike, state: dict[str, Any], page: Mapping[str, Any],
     made = pages.mint(store, state, belongs, kind=interests.KIND_SUBJECT,
                       ref=str(m.get("ref")), now=now, standing=str(m.get("standing")),
                       forgotten=forgotten)
+    if made is not None and ops is not None:
+        ident, topic, ref = (str(made.get(interests.ID_FIELD) or ""), made.get("topic"),
+                             str(m.get("ref")))
+
+        def remint(st: dict[str, Any]) -> None:
+            #: The same id the moved row was filed under, not a fresh mint.
+            if interests.by_id(st, ident) is None:
+                interests.touch(st, topic, source=interests.SOURCE_FILED, ref=ref, now=now,
+                                ident=ident, kind=interests.KIND_SUBJECT)
+        ops.append(remint)
     return made, made is not None
 
 
 def apply_reply(store: StoreLike, state: dict[str, Any], page: dict[str, Any],
                 reply: Mapping[str, Any], shown: Sequence[Mapping[str, Any]], *,
-                now: float, forgotten: set[str], lexicon: Any = None) -> dict[str, Any]:
+                now: float, forgotten: set[str], lexicon: Any = None,
+                ops: Ops | None = None) -> dict[str, Any]:
     """One page's reply, applied: rulings first (`not_about`, so the card is
     read against the rows that stay), then the card, the kept candidates, the
-    version, the page row. Returns the page's run record."""
+    version, the page row. Returns the page's run record. BRIEF 551: every
+    change it makes to the interests row is also appended to `ops`."""
     by_token = {str(r["token"]): str(r["ref"]) for r in shown}
     run: dict[str, Any] = {"at": iso(now), "unfiled": 0, "not_about_refused": 0,
                            "moved": 0, "kept": 0, "interests_changed": False}
@@ -568,7 +609,7 @@ def apply_reply(store: StoreLike, state: dict[str, Any], page: dict[str, Any],
         to = ""
         if belongs:
             entry, changed = _belongs(store, state, page, m, belongs, now=now,
-                                      forgotten=forgotten, lexicon=lexicon)
+                                      forgotten=forgotten, lexicon=lexicon, ops=ops)
             run["interests_changed"] = run["interests_changed"] or changed
             ident = str((entry or {}).get(interests.ID_FIELD) or "")
             if ident and ident not in forgotten:
@@ -583,7 +624,7 @@ def apply_reply(store: StoreLike, state: dict[str, Any], page: dict[str, Any],
                     pages.save_page(store, other, now=now)
                     run["moved"] += 1
                 to = ident
-                if _apart(store, state, str(page["id"]), ident, now=now):
+                if _apart(store, state, str(page["id"]), ident, now=now, ops=ops):
                     run["interests_changed"] = True
         #: `strike=False`: the card is rewritten just below from this reply.
         if pages.unfile(store, page, ref, why=str(item.get("reason") or "not about this"),
@@ -770,8 +811,9 @@ def write_card(store: StoreLike, pid: str, reply: Mapping[str, Any],
     page = pages.load_page(store, pid)
     if page is None or page.get("forgotten") or pid in forgotten:
         return None
+    ops: Ops = []
     run = apply_reply(store, state, page, reply, shown, now=now, forgotten=forgotten,
-                      lexicon=lexicon)
+                      lexicon=lexicon, ops=ops)
     run["calls"] = 1
     changed = bool(run.pop("interests_changed", False))
     after_reply(store, state, page, reply, shown, now=now)
@@ -779,8 +821,11 @@ def write_card(store: StoreLike, pid: str, reply: Mapping[str, Any],
     page["dirty"] = any(str(m.get("ref")) not in asked for m in pages.members(page))
     pages.save_page(store, page, now=now)
     if changed:
-        interests.enforce_cap(state, now)
-        interests.save(store, state, now=now)
+        #: BRIEF 551: the page row and the reply's ledger rows have landed, so
+        #: a moved interests row is NOT a re-run of this writer (that would
+        #: apply the reply again to the page it already changed): the reply's
+        #: interests changes (`ops`) are put on the row as it is now.
+        interests.save_reapplied(store, state, ops, now=now)
     return run
 
 

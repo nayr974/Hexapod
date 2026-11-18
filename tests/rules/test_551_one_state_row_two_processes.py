@@ -179,6 +179,87 @@ def test_a_filing_after_the_leg_read_its_series_stays_on_the_row(db) -> None:
     assert "charge" in page
 
 
+# ------------------------------------- the card leg (543): applied once
+
+
+def _card_child(db: str, at: float, read: Any, go: Any, out: str) -> None:
+    """Leg 62 in its own process. `apply_reply` is counted, and the first
+    one is held AFTER it ran (the writer has read the interests row and
+    changed it in memory) until writer B has saved."""
+    from mind import page_cards
+
+    real, count = page_cards.apply_reply, []
+
+    def counted(*a: Any, **kw: Any) -> Any:
+        got = real(*a, **kw)
+        count.append(1)
+        if not read.is_set():
+            read.set()
+            assert go.wait(BOUND_S), "writer B never finished"
+        return got
+
+    page_cards.apply_reply = counted
+    store = Store.open(db)
+    try:
+        reply = H.card_reply(known=[("Work has been busy this week", ["busy this week"])],
+                             gist="his work: busy lately", summary="Busy.",
+                             not_about=[("work out the answer", "a puzzle, not his job",
+                                         "crossword puzzles")])
+        H.run_cards(store, at, H.Gateway(reply))
+    finally:
+        store.close()
+        pathlib.Path(out).write_text(str(len(count)))
+
+
+def test_an_interests_conflict_in_write_card_applies_the_reply_once(tmp_path,
+                                                                    monkeypatch) -> None:
+    """The card writer saves the page row, THEN the interests row. When
+    another process moved the interests row in between, the reply is not
+    applied again (it would find its rulings already made and drop the mint);
+    its interests changes are put on the row as it now is."""
+    monkeypatch.syspath_prepend(str(ROOT))
+    path, out = str(tmp_path / "card-551.db"), str(tmp_path / "applied")
+    with Store.open(path) as store:
+        at = H.wall(store)
+        seed = H.his_turn(store, "my work has been busy this week")
+        state = interests.load(store)
+        interests.touch(state, "his work", source=interests.SOURCE_THEME, ref=f"turn:{seed}",
+                        now=at)
+        interests.save(store, state, now=at)
+        turn = H.his_turn(store, "give me a minute to work out the answer")
+        H.run_pages(store, at)
+        pid = str(interests.find(interests.load(store), "his work")[interests.ID_FIELD])
+    spawn = mp.get_context("spawn")
+    read, go = spawn.Event(), spawn.Event()
+    a = spawn.Process(target=_card_child, args=(path, at, read, go, out))
+    a.start()
+    try:
+        for _ in range(int(BOUND_S * 10)):
+            if read.wait(0.1) or not a.is_alive():
+                break
+        assert read.is_set(), f"the card leg never applied a reply (exit {a.exitcode})"
+        b = spawn.Process(target=_writer, args=(path, "mint_bea", at + 2.0, "", None, None))
+        b.start()
+        b.join(BOUND_S)
+        assert b.exitcode == 0
+    finally:
+        go.set()
+        a.join(BOUND_S)
+    assert a.exitcode == 0
+    assert pathlib.Path(out).read_text() == "1", "the reply was applied more than once"
+    with Store.open(path) as store:
+        state = interests.load(store)
+        minted = interests.find(state, "crossword puzzles")
+        assert minted is not None, "the reply's mint was lost"
+        assert interests.by_id(state, "bea") is not None, "the other process's mint was lost"
+        other = str(minted[interests.ID_FIELD])
+        assert sorted((pid, other)) in state[interests.APART_MEMBER]
+        assert len([r for r in H.events(store, pages.EV_UNFILED)
+                    if r["ref"] == f"t{turn}"]) == 1
+        assert len(H.events(store, pages.EV_APART)) == 1
+        assert pages.member(pages.load_page(store, other), f"t{turn}") is not None
+
+
 # ------------------------------------------------------ giving up, loudly
 
 
@@ -229,17 +310,17 @@ def test_merge_page_keeps_both_sides_changes() -> None:
 # ------------------------------------------- every writer on the guarded path
 
 
-ROW_WRITES = {"save_page", "interests.save"}
+ROW_WRITES = {"save_page", "pages.save_page", "interests.save",
+              "interests.save_reapplied"}
+
+
+def _calls(fn: ast.FunctionDef) -> set[str]:
+    return {ast.unparse(n.func) for n in ast.walk(fn) if isinstance(n, ast.Call)}
 
 
 def _writes_a_row(fn: ast.FunctionDef, module: str) -> bool:
-    for node in ast.walk(fn):
-        if isinstance(node, ast.Call):
-            target = ast.unparse(node.func)
-            if target in ROW_WRITES or target == "pages.save_page" \
-                    or (module == "interests" and target == "save"):
-                return True
-    return False
+    calls = _calls(fn)
+    return bool(calls & ROW_WRITES) or (module == "interests" and "save" in calls)
 
 
 def _guarded(fn: ast.FunctionDef) -> bool:
@@ -249,24 +330,33 @@ def _guarded(fn: ast.FunctionDef) -> bool:
 
 def test_every_writer_of_the_rows_is_a_guarded_writer() -> None:
     """THE CENSUS, from the source: every production function that saves
-    `mind.interests` (`interests.save`) or a page row (`save_page`) is an
-    `interests.one_writer`, so its save is a compare-and-set in a guarded run.
-    The row helpers themselves are the exceptions. MUTATION: drop one
-    decorator, or add a writer without one."""
-    helpers = {("interests", "save"), ("pages", "save_page")}
-    found, bare = set(), []
+    `mind.interests` (`interests.save`, `save_reapplied`) or a page row
+    (`save_page`) is an `interests.one_writer`, so its save is a
+    compare-and-set in a guarded run, or is called ONLY by such writers
+    (`page_cards.apply_reply`, under `write_card`). The row helpers
+    themselves are the exceptions. MUTATION: drop one decorator, or add a
+    writer without one."""
+    helpers = {("interests", "save"), ("interests", "save_reapplied"),
+               ("pages", "save_page")}
+    defs: list[tuple[str, pathlib.Path, ast.FunctionDef]] = []
     for src in sorted((ROOT / "mind/src/mind").glob("*.py")) + \
             sorted((ROOT / "brain/src/brain").rglob("*.py")):
-        module = src.stem
-        for node in ast.walk(ast.parse(src.read_text())):
-            if isinstance(node, ast.FunctionDef) and _writes_a_row(node, module) \
-                    and (module, node.name) not in helpers:
-                found.add(f"{module}.{node.name}")
-                if not _guarded(node):
-                    bare.append(f"{src.relative_to(ROOT)}:{node.lineno} {node.name}")
+        defs += [(src.stem, src, n) for n in ast.walk(ast.parse(src.read_text()))
+                 if isinstance(n, ast.FunctionDef)]
+    found, bare = set(), []
+    for module, src, node in defs:
+        if not _writes_a_row(node, module) or (module, node.name) in helpers:
+            continue
+        found.add(f"{module}.{node.name}")
+        if _guarded(node):
+            continue
+        callers = [c for _, _, c in defs if c is not node and any(
+            name.split(".")[-1] == node.name for name in _calls(c))]
+        if not callers or not all(_guarded(c) for c in callers):
+            bare.append(f"{src.relative_to(ROOT)}:{node.lineno} {node.name}")
     assert not bare, f"a writer of the row is not guarded: {bare}"
-    assert {"interests.feed", "interests.nightly", "pages.nightly",
-            "pages.file_written", "pages.withdraw"} <= found
+    assert {"interests.feed", "interests.nightly", "pages.nightly", "pages.file_written",
+            "pages.withdraw", "page_cards.write_card", "page_cards.settle"} <= found
 
 
 def test_the_guarded_saves_are_compare_and_sets(monkeypatch) -> None:

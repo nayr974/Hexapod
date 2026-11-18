@@ -77,6 +77,7 @@ from .common import (
     as_float,
     cas_state,
     clamp,
+    clear_moved,
     decay,
     epoch,
     iso,
@@ -84,6 +85,7 @@ from .common import (
     mark_moved,
     note_read,
     read_state,
+    rebase,
     run_guarded,
     slug,
     truncate,
@@ -257,6 +259,11 @@ def load(store: StoreLike) -> dict[str, Any]:
     """The row, with every key present. Never raises."""
     row = read_state(store, STATE)
     note_read(STATE, row)  # BRIEF 551: a guarded writer's base (else a no-op)
+    return load_row(row)
+
+
+def load_row(row: object) -> dict[str, Any]:
+    """`load`'s shape, from a payload already read. Pure."""
     state = empty_state()
     if isinstance(row, Mapping):
         state.update(row)
@@ -323,6 +330,33 @@ def save(store: StoreLike, state: dict[str, Any], *, now: float) -> bool:
         except Exception:  # noqa: BLE001 - the row is the account, not the merge
             log.warning("interests: the merge was not recorded", exc_info=True)
     return wrote
+
+
+def save_reapplied(store: StoreLike, state: dict[str, Any],
+                   ops: Sequence[Callable[[dict[str, Any]], Any]], *, now: float) -> bool:
+    """BRIEF 551: save a writer's change WITHOUT RE-RUNNING THE WRITER. For a
+    writer whose other effects (ledger rows, a page row) have already landed
+    by the time it saves this row (`page_cards.write_card`): when the row
+    moved, it is read again as it is now and the writer's own change, held
+    as `ops` (each one a function of the row), is applied to that, then set
+    again, at most `ROW_ATTEMPTS` times. Giving up is an ERROR with the key;
+    the row keeps the other writer's value. Inside a guarded run only."""
+    from .common import ROW_ATTEMPTS
+
+    for _ in range(ROW_ATTEMPTS):
+        enforce_cap(state, now)
+        try:
+            return save(store, state, now=now)
+        except RowMoved:
+            clear_moved()
+        row = read_state(store, STATE)
+        rebase(STATE, row)
+        state = load_row(row)
+        for op in ops:
+            op(state)
+    log.error("interests: state %s moved under its writer on all %d attempts; gave up, the "
+              "row keeps the other writer's value", STATE, ROW_ATTEMPTS)
+    return False
 
 
 def entries(state: Mapping[str, Any], *, status: str | None = ACTIVE) -> list[dict[str, Any]]:
