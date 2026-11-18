@@ -2356,19 +2356,34 @@ def _newest_arrival(store: Any) -> tuple[str, str]:
     Newest by ID, which only goes up; the `ts` returned is the one the edge
     compares.
     """
+    from mind.common import read_via
+
     try:
-        found = next(iter(store.read_sql(
-            "SELECT ts, json_extract(json, '$.kind') FROM ledger WHERE source = ? "
-            "AND json_extract(json, '$.event') = ? "
-            "AND json_extract(json, '$.kind') LIKE 'arrival:%' "
-            "ORDER BY id DESC LIMIT 1",
-            ("perception", "wake"),
-        )), None)
+        #: BRIEF 557: through the read-ahead (taken off the loop in the
+        #: moment's tick), scoped to perception's rows.
+        found = read_via(store, _arrival_wake, tables=("ledger",),
+                         sources=(ARRIVAL_WAKE_SOURCE,))
     except Exception:  # noqa: BLE001 - an unreadable ledger is not a trigger
         log.warning("inner_life: the arrival wake could not be read", exc_info=True)
         return "", ""
+    return (str(found[0]), str(found[1])) if found else ("", "")
+
+
+#: BRIEF 557: the arrival wake's writer (`LedgerWakeSink`).
+ARRIVAL_WAKE_SOURCE = "perception"
+
+
+def _arrival_wake(store: Any) -> tuple[str, str] | None:
+    """`_newest_arrival`'s one query, as plain strings (`read_via`'s rule)."""
+    found = next(iter(store.read_sql(
+        "SELECT ts, json_extract(json, '$.kind') FROM ledger WHERE source = ? "
+        "AND json_extract(json, '$.event') = ? "
+        "AND json_extract(json, '$.kind') LIKE 'arrival:%' "
+        "ORDER BY id DESC LIMIT 1",
+        (ARRIVAL_WAKE_SOURCE, "wake"),
+    )), None)
     if not found or not found[0] or not found[1]:
-        return "", ""
+        return None
     return str(found[0]), str(found[1])
 
 
@@ -2481,22 +2496,35 @@ def since_his_turn_s(store: Any, *, now: float) -> float | None:
     restrictive reading would let an unreadable `turns` table silence the
     inner life for ever, which is a worse failure than a pass too early.
     """
-    from ..row_keys import HIS_TURN_SOURCES, TURN_ROLE_HIS
+    from mind.common import read_via
 
-    marks = ",".join("?" for _ in HIS_TURN_SOURCES)
     try:
-        found = next(iter(store.read_sql(
-            f"SELECT ts FROM turns WHERE role = ? AND source IN ({marks}) "
-            "ORDER BY id DESC LIMIT 1",
-            (TURN_ROLE_HIS, *HIS_TURN_SOURCES),
-        )), None)
+        #: BRIEF 557: through the read-ahead, so the social moment's tick
+        #: (`Gate._his_turn_damper`, 201 ms on the loop 2026-11-18) is served
+        #: it from a read taken on a worker thread.
+        found = read_via(store, his_turn_ts, tables=("turns",))
     except Exception:  # noqa: BLE001 - a reading never costs a tick
         log.warning("inner_life: his last turn could not be read", exc_info=True)
         return None
-    if not found or not found[0]:
+    if not found:
         return None
-    stamp = _epoch(str(found[0]))
+    stamp = _epoch(found)
     return None if stamp is None else max(0.0, now - stamp)
+
+
+def his_turn_ts(store: Any) -> str | None:
+    """BRIEF 557: `since_his_turn_s`'s one query: the stamp of his newest
+    turn, or None. A module-level reader (`read_via`'s rule), held by the
+    social moment (`moment.hold_tick_reads`)."""
+    from ..row_keys import HIS_TURN_SOURCES, TURN_ROLE_HIS
+
+    marks = ",".join("?" for _ in HIS_TURN_SOURCES)
+    found = next(iter(store.read_sql(
+        f"SELECT ts FROM turns WHERE role = ? AND source IN ({marks}) "
+        "ORDER BY id DESC LIMIT 1",
+        (TURN_ROLE_HIS, *HIS_TURN_SOURCES),
+    )), None)
+    return str(found[0]) if found and found[0] else None
 
 
 def _epoch(ts: str) -> float | None:

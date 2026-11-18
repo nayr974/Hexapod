@@ -185,6 +185,9 @@ class Store:
         self._hooks: list[tuple[str, ViewHook, frozenset[str] | None]] = []
         #: BRIEF 496: told the `source` of every append (`register_append_hook`).
         self._append_hooks: list[tuple[str, Callable[[str, Any], None]]] = []
+        #: BRIEF 557: each thread's last append, as written (`last_append`),
+        #: and its sets (`last_set`).
+        self._appended = threading.local()
         self._closed = False
         #: BRIEF 491: the read pool. `_read_lock` guards the two collections
         #: only, never a statement.
@@ -448,7 +451,12 @@ class Store:
         info = self._require(table, "keyed", "set")
         sql, params = self._upsert(info, key, value, writer)
         with self._lock:
-            self._conn.execute(sql, params)
+            cur = self._conn.execute(sql, params)
+            try:
+                written = cur.fetchone()
+            finally:
+                cur.close()
+        self._note_set(info, key, written)
         self._fire_view_hooks(table, key)
 
     def set_if(self, table: str, key: str, value: dict, *, expect: dict | None,
@@ -477,6 +485,7 @@ class Store:
             if column not in info.columns:
                 raise ColumnError(f"{table} has no column {column!r} to compare")
         sql, params = self._upsert(info, key, value, writer)
+        written = None
         with self._lock:
             conn = self._conn
             conn.execute("BEGIN IMMEDIATE")
@@ -494,19 +503,44 @@ class Store:
                 else:
                     same = now is not None and all(now.get(c) == v for c, v in expect.items())
                 if same:
-                    conn.execute(sql, params)
+                    cur = conn.execute(sql, params)
+                    try:
+                        written = cur.fetchone()
+                    finally:
+                        cur.close()
                 conn.execute("COMMIT")
             except BaseException:
                 if conn.in_transaction:
                     conn.execute("ROLLBACK")
                 raise
         if same:
+            self._note_set(info, key, written)
             self._fire_view_hooks(table, key)
         return same
 
+    def _note_set(self, info: _Table, key: str, written: Any) -> None:
+        """BRIEF 557: the row this thread's write to `(table, key)` left, as
+        the statement itself returned it (`RETURNING`), for `last_set`."""
+        sets = getattr(self._appended, "sets", None)
+        if sets is None:
+            sets = self._appended.sets = {}
+        sets[(info.name, key)] = None if written is None else self._decode(info, written)
+
+    def last_set(self, table: str, key: str) -> Row | None:
+        """BRIEF 557: the row this THREAD's last `set` (or landed `set_if`) of
+        `(table, key)` left, exactly as `get` would return it then (the upsert
+        returns it: no read), or None. The read-ahead answers the tick's own
+        read of that key with it, so a tick reads its own write without a
+        read on the loop."""
+        sets = getattr(self._appended, "sets", None)
+        written = None if sets is None else sets.get((table, key))
+        return None if written is None else dict(written)
+
     def _upsert(self, info: _Table, key: str, value: dict, writer: str
                 ) -> tuple[str, list[Any]]:
-        """`set`'s statement and parameters (shared with `set_if`)."""
+        """`set`'s statement and parameters (shared with `set_if`). BRIEF 557:
+        it returns the row it leaves (`RETURNING`, the same columns `get`
+        selects), which `_note_set` keeps for `last_set`."""
         table = info.name
         payload = self._payload(info, value, ("id", "key", "ts", "updated_at", "writer"))
         if table == "knobs":
@@ -520,7 +554,8 @@ class Store:
         sql = (
             f"INSERT INTO {_q(table)} ({', '.join(_q(n) for n in names)}) "
             f"VALUES ({', '.join('?' * len(names))}) "
-            f"ON CONFLICT({_q('key')}) DO UPDATE SET {updates}"
+            f"ON CONFLICT({_q('key')}) DO UPDATE SET {updates} "
+            f"RETURNING {info.select}"
         )
         return sql, params
 
@@ -531,7 +566,8 @@ class Store:
         if table in _VECTOR_COLUMN:
             payload = self._prepare_vector(table, payload)
         names = ["ts", "writer", *payload]
-        params: list[Any] = [utcnow(), writer, *payload.values()]
+        stamp = utcnow()
+        params: list[Any] = [stamp, writer, *payload.values()]
         sql = (
             f"INSERT INTO {_q(table)} ({', '.join(_q(n) for n in names)}) "
             f"VALUES ({', '.join('?' * len(names))})"
@@ -541,6 +577,7 @@ class Store:
             rowid = cur.lastrowid
             if rowid is None:  # virtual tables do not always set it
                 rowid = self._conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+        self._appended.last = (table, int(rowid), stamp, writer, payload)
         for name, hook in self._append_hooks:
             try:
                 hook(table, payload.get("source"))
@@ -548,6 +585,22 @@ class Store:
                 log.exception("append hook %r failed after a write to %s", name, table)
         self._fire_view_hooks(table, None)
         return int(rowid)
+
+    def last_append(self, table: str) -> Row | None:
+        """BRIEF 557: the row this THREAD's last `append` wrote to `table`, as
+        `query` returns it, or None (another table last, no append yet, or a
+        row the store fills a column of itself: a vector table, or a column
+        the value left to its default). Reads nothing: the read-ahead patches
+        the tick's own rows into an answer with it, on the loop."""
+        last = getattr(self._appended, "last", None)
+        if last is None or last[0] != table or table in _VECTOR_COLUMN:
+            return None
+        _table, rowid, stamp, writer, payload = last
+        info = self._table(table)
+        row: dict[str, Any] = {**payload, "id": rowid, "ts": stamp, "writer": writer}
+        if set(row) != set(info.columns):
+            return None
+        return self._decode(info, {c: row[c] for c in info.columns})
 
     #: Migration 0009's four outcomes. The store rejects anything else rather
     #: than letting a typo reach a CHECK constraint as an opaque IntegrityError.

@@ -1251,6 +1251,13 @@ __all__ = [
 # ------------------------------------------------------------- the holder
 
 
+#: BRIEF 557: `_answer_new_openings`' one read, spelled once (`hold_tick_reads`).
+OPENINGS_READ: tuple[tuple[Any, ...], dict[str, Any]] = (
+    ("ledger",), {"where": {"source": rows.SOURCE}, "order": "id desc", "limit": 20})
+#: BRIEF 557: the scrobbles the track-start emote reads (`_scrobbles`).
+SCROBBLES_LIMIT = 5
+
+
 class Moment:
     """C1's variables, their persistence, and the policy they render.
 
@@ -1274,6 +1281,8 @@ class Moment:
         wall: Callable[[], float] = time.time,
     ) -> None:
         self._store = store
+        #: BRIEF 557: the tick's reads, taken ahead from the first prefetch.
+        hold_tick_reads(store)
         self._relay = relay
         #: **TASK 171: AN OBJECT WITHOUT `depth` IS REFUSED HERE, AT BOOT.**
         #: `None` is still accepted and still reads awake (`rest_factor`'s own
@@ -2787,6 +2796,7 @@ class MomentTask:
         circadian: Callable[[], bool] | None = None,
     ) -> None:
         self._store = store
+        hold_tick_reads(store)
         self._moment = moment
         self._answerer = answerer
         #: TASK 139: D2's gate, passed in rather than built here so one process has
@@ -4251,9 +4261,57 @@ class MomentTask:
         ahead = self._store
         if not isinstance(ahead, ReadAhead):
             return self.tick()
-        await asyncio.to_thread(ahead.prefetch)
+        before = getattr(self, "_before_tick", None)
+
+        def ahead_of_tick() -> int:
+            #: BRIEF 557: what the tick will read whose ARGUMENT is only known
+            #: from a read (the drain's cursor) is placed first, here, on the
+            #: worker thread; then the prefetch takes every held and recent call.
+            if callable(before):
+                before()
+            return ahead.prefetch()
+
+        await asyncio.to_thread(ahead_of_tick)
         with ahead.serving():
             return self.tick()
+
+    def _before_tick(self) -> None:
+        """BRIEF 557: on the prefetch's worker thread, before each tick: the
+        key-migration drain's cursor is placed (its start reads, once per
+        process: the kept cursor, else the newest rows) and the read of the
+        rows past it is held, so the first tick after boot reads neither on
+        the loop. Never raises: a start not placed here is placed in the tick
+        as before."""
+        try:
+            if not self._migration_started:
+                self._start_migrations()
+            self._hold_migration_rows()
+        except Exception:  # noqa: BLE001 - the tick's own read will say
+            log.warning("moment: the key migrations' cursor could not be placed "
+                        "ahead of the tick", exc_info=True)
+        try:
+            self._hold_people_reads()
+        except Exception:  # noqa: BLE001 - the tick's own read will say
+            log.warning("moment: the people's reads could not be held ahead of "
+                        "the tick", exc_info=True)
+
+    def _hold_people_reads(self) -> None:
+        """BRIEF 557: the price reads a person's record (`receptivity` ->
+        `people.record_key_for`) by the key the scene carries: held for each
+        person in the scene as it stands, on the worker thread, so the first
+        price at a person is served it. One slot per key (a named key: the
+        roster's others read nothing)."""
+        from mind import people
+
+        from ..store.read_ahead import ReadAhead
+
+        if not isinstance(self._store, ReadAhead):
+            return
+        for person in self._scene().get("people") or ():
+            who = person.get("who") if isinstance(person, dict) else None
+            read = people.record_key_read(who)
+            if read is not None:
+                self._store.hold(f"moment.person.{who}", "query", *read[0], **read[1])
 
     async def _perform(self, decision: dict[str, Any]) -> dict[str, Any]:
         """One decision through E3.1's `perform`, which is the ONE performer.
@@ -4570,8 +4628,7 @@ class MomentTask:
         not write is a race with the writer's clock.
         """
         try:
-            found = self._store.query(
-                "ledger", where={"source": rows.SOURCE}, order="id desc", limit=20)
+            found = self._store.query(*OPENINGS_READ[0], **OPENINGS_READ[1])
         except Exception:  # noqa: BLE001
             log.warning("moment: opening read failed", exc_info=True)
             return [], set()
@@ -4651,7 +4708,7 @@ class MomentTask:
                 else f"{rows.ID_RUNG_PREFIX}{actor}"
         return self._answerer.scene_glance(arming, who=who, speaking=speaking)
 
-    def _scrobbles(self, *, limit: int = 5) -> list[tuple[int, dict[str, Any]]]:
+    def _scrobbles(self, *, limit: int = SCROBBLES_LIMIT) -> list[tuple[int, dict[str, Any]]]:
         """The newest `scrobble` ledger rows (`mind.music.scrobble`), oldest first."""
         from mind import music
 
@@ -5080,16 +5137,20 @@ class MomentTask:
                 #: that batch's newest id, so every boot walked the store's
                 #: whole history 64 rows a tick. It starts at the kept cursor,
                 #: or (no cursor kept) `MIGRATIONS_STRANDED_SINCE`'s row, or
-                #: the newest row (`presence.newest_id`'s reason).
-                self._seen_migration_id, how = self._migration_start(PERSON_KEY_MIGRATED)
-                self._migration_started = True
-                log.info("moment: key migrations resume after ledger id %d (%s)",
-                         self._seen_migration_id, how)
-                self._keep_migration_cursor()
+                #: the newest row (`presence.newest_id`'s reason). BRIEF 557:
+                #: placed ahead of the tick on a worker thread
+                #: (`_before_tick`); here only for a caller that ticks bare.
+                self._start_migrations()
+            #: BRIEF 557: kept here, on the loop, as before (a no-op unless
+            #: the cursor moved since it was last kept).
+            self._keep_migration_cursor()
             #: BRIEF 490 (3): through the tick's read-ahead, so it is taken
             #: off the loop before the tick when nothing has landed since.
+            #: BRIEF 557: scoped to perception's rows, and held past the
+            #: cursor (`_hold_migration_rows`) so it is taken from boot.
             found = read_via(self._store, _migration_rows, PERSON_KEY_MIGRATED,
-                             self._seen_migration_id, tables=("ledger",))
+                             self._seen_migration_id, tables=("ledger",),
+                             sources=(rows.PERCEPTION_SOURCE,))
         except Exception:  # noqa: BLE001 - a reading never costs a tick
             log.warning("moment: the key migrations could not be read",
                         exc_info=True)
@@ -5125,6 +5186,9 @@ class MomentTask:
         self.migrations_empty += self._moment.migrations_empty - empty_before
         self.migrations_stale += self._moment.migrations_stale - stale_before
         self.migrated += moved
+        #: BRIEF 557: the next tick reads past the new cursor: held now, so
+        #: the next prefetch takes it.
+        self._hold_migration_rows()
         #: BRIEF 503: one line per drain that read rows (a few an hour), the
         #: line a landing counts: rows read, ids, and the three outcomes.
         log.info("moment: key migrations applied: %d row(s), ledger ids %d..%d "
@@ -5134,6 +5198,26 @@ class MomentTask:
                  self._moment.migrations_stale - stale_before)
         self._keep_migration_cursor()
         return moved
+
+    def _start_migrations(self) -> None:
+        """BRIEF 503's start of the drain, once per process. BRIEF 557: its
+        reads are taken on the worker thread ahead of the first tick
+        (`_before_tick`); the cursor is kept by the tick."""
+        from ..row_keys import PERSON_KEY_MIGRATED
+
+        self._seen_migration_id, how = self._migration_start(PERSON_KEY_MIGRATED)
+        self._migration_started = True
+        log.info("moment: key migrations resume after ledger id %d (%s)",
+                 self._seen_migration_id, how)
+
+    def _hold_migration_rows(self) -> None:
+        """BRIEF 557: hold the drain's read past the cursor as it stands."""
+        from ..row_keys import PERSON_KEY_MIGRATED
+        from ..store.read_ahead import hold
+
+        hold(self._store, "moment.migrations", "read", _migration_rows,
+             PERSON_KEY_MIGRATED, self._seen_migration_id, tables=("ledger",),
+             sources=(rows.PERCEPTION_SOURCE,))
 
     def _migration_start(self, event: str) -> tuple[int, str]:
         """BRIEF 503: where the drain starts, and which rule said so."""
@@ -5502,6 +5586,84 @@ def wordless_candidates(opening: Mapping[str, Any] | None, *,
     return out
 
 
+def hold_tick_reads(store: Any) -> None:
+    """BRIEF 557: hold the social moment's tick's reads in its read-ahead
+    (`store.read_ahead.ReadAhead.hold`), so they are taken on the prefetch's
+    worker thread from the FIRST tick after boot, and never dropped between
+    the openings that price them. Nothing on a plain store. Idempotent: the
+    moment, its gate and its task each call it at construction.
+
+    Each is spelled as its reader makes it -- the same function, the same
+    constant -- because a held call that differs from the call made by one
+    argument is a different call, read on the loop and (under test) refused
+    by 521's door (`ReadAhead._missed`), which is how a drift here is found.
+    A read whose argument is only known in the tick (a person's key, a
+    cursor) is not here: the drain's cursor is re-held as it moves
+    (`MomentTask._hold_migration_rows`), and the rest are kept from the tick
+    that first made them (498).
+    """
+    from ..store.read_ahead import ReadAhead
+
+    if not isinstance(store, ReadAhead):
+        return
+    from mind import goals, interests, music, residents, subject
+
+    from ..mind_loop.inner_life import ARRIVAL_WAKE_SOURCE, _arrival_wake, his_turn_ts
+
+    #: The gate's price: its dampers' and its run's reads of his turn and the
+    #: arrival wake, the recent-act term, the conversation's lines.
+    store.hold("moment.his_turn", "read", his_turn_ts, tables=("turns",))
+    store.hold("moment.arrival", "read", _arrival_wake, tables=("ledger",),
+               sources=(ARRIVAL_WAKE_SOURCE,))
+    store.hold("moment.recent_acts", "query", *RECENT_ACT_READ[0], **RECENT_ACT_READ[1])
+    store.hold("moment.newest_turn", "read", subject.max_turn_id, tables=("turns",))
+    store.hold("moment.lines", "read", subject.session_turns, interests.live_session(),
+               tables=("turns",))
+    #: The tick's `state` rows, by the key each reader asks for.
+    for key in tick_state_keys():
+        store.hold(f"moment.state.{key}", "get", "state", key)
+    #: The tick's other fixed reads: the openings (`_answer_new_openings`),
+    #: the scrobbles (`_scrobbles`), the room's labels (`seed_label_last_seen`),
+    #: the open curiosities (`residents.read_curiosities`) and his turns of
+    #: the day (`goals.his_subject_turn`, under `inner_life.held_wants`).
+    store.hold("moment.openings", "query", *OPENINGS_READ[0], **OPENINGS_READ[1])
+    store.hold("moment.scrobbles", "query", "ledger",
+               where={"source": music.LEDGER_SOURCE}, order="id desc",
+               limit=SCROBBLES_LIMIT)
+    store.hold("moment.view_seed", "query", "entities", where={"kind": VIEW_SEED_KIND},
+               order="last_seen desc", limit=VIEW_SEED_SCAN + 1)
+    store.hold("moment.curiosities", "query", "state",
+               where={"key": {"like": f"{residents.CURIOSITY_PREFIX}%"}},
+               order="key", limit=None)
+    live = interests.live_session()
+    for source in goals.HIS_SOURCES:
+        store.hold(f"moment.day_turns.{source}", "query", "turns",
+                   where={"role": "user", "session_id": live, "source": source},
+                   order="id desc", limit=goals.WANT_TURN_SCAN)
+
+
+def tick_state_keys() -> tuple[str, ...]:
+    """BRIEF 557: the `state` keys the tick reads, as each reader asks for
+    them (`read_state` prefixes a bare name with `mind.`, a `get` does not)."""
+    from mind.common import state_key
+
+    from mind import agenda, attention, motive_gains, reach_out, rhythm, route, subject
+
+    from ..body.mute import MUTE_STATE_KEY
+    from ..mind_loop import activities, inner_life
+    from ..row_keys import ROOM_STATE_KEY
+    from . import last_bid
+
+    return (rows.SCENE_STATE, ROOM_STATE_KEY, MUTE_STATE_KEY, last_bid.STATE_KEY,
+            reach_out.STATE,
+            *(state_key(n) for n in (
+                "mind.drives", "mind.mood", activities.STATE, route.STATE,
+                inner_life.STATE, agenda.STATE, motive_gains.STATE, rhythm.NOW_STATE,
+                subject.GOALS_STATE, subject.INTERESTS_STATE, attention.STATE)))
+
+
+
+
 def register(store: Any, task: MomentTask) -> None:
     """Attach `task.hook` to `state` writes. One place, so the test asserts
     what production does."""
@@ -5653,6 +5815,10 @@ RUNG_COST = {rows.RUNG_GLANCE: 0.0, rows.RUNG_EMOTION: 1.0,
 RECENT_ACT_FADE_S = {rows.RUNG_GLANCE: 60.0, rows.RUNG_EMOTION: 60.0,
                      rows.RUNG_COMPOSED: 60.0, rows.RUNG_VALENCE: 60.0}
 RECENT_ACT_COST = 5.0
+#: BRIEF 557: `Gate._recent_act_term`'s one read, `(args, kwargs)` of a
+#: `query`, spelled once so `hold_tick_reads` holds exactly this call.
+RECENT_ACT_READ: tuple[tuple[Any, ...], dict[str, Any]] = (
+    ("ledger",), {"where": {"source": rows.SOURCE}, "order": "id desc", "limit": 40})
 
 #: Mute is a STATE and not an exception, with a damper that outlives it: for this
 #: long after an unmute the robot stays quieter than usual, because the unmute is
@@ -5746,6 +5912,7 @@ class Gate:
                  wall: Callable[[], float] = time.time,
                  rng: Any = None, booted_at: float | None = None) -> None:
         self._store = store
+        hold_tick_reads(store)
         self._moment = moment
         self._clock = clock
         self._wall = wall
@@ -6594,8 +6761,7 @@ class Gate:
         if not fade:
             return 0.0
         try:
-            found = self._store.query("ledger", where={"source": rows.SOURCE},
-                                      order="id desc", limit=40)
+            found = self._store.query(*RECENT_ACT_READ[0], **RECENT_ACT_READ[1])
         except Exception:  # noqa: BLE001 - a reading never costs a decision
             log.warning("gate: the recent-act read failed", exc_info=True)
             return 0.0

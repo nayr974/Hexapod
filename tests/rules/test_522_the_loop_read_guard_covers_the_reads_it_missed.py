@@ -143,8 +143,12 @@ def test_a_getattr_read_on_the_loop_outside_serving_raises_under_test(
         with ahead.serving():
             return take(ahead)
 
-    asyncio.run(served())
-    assert not drained, list(drained)
+    #: BRIEF 557: inside `serving()` on the loop it is refused too: a raw read
+    #: there is never taken ahead (the moment's go through `read_via`).
+    with pytest.raises(ra.ReadOnTheLoop):
+        asyncio.run(served())
+    assert drained and name in drained[0], list(drained)
+    drained.clear()
 
 
 def test_live_a_getattr_read_on_the_loop_is_taken_on_a_thread(

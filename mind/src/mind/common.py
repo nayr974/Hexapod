@@ -564,6 +564,22 @@ def read_state(store: StoreLike, name: str) -> dict[str, Any] | None:
     return payload
 
 
+def read_via(store: Any, fn: Callable[..., Any], *args: Any, tables: tuple[str, ...],
+             sources: tuple[str, ...] | None = None) -> Any:
+    """BRIEF 557: `fn(store, *args)`, a raw read (`store.read_sql`) of
+    `tables` -- through the brain's read-ahead when `store` is one, so a
+    tick's raw read is taken ahead off the loop like its `get` and `query`
+    (`brain.store.read_ahead.read_via`, by duck test: the mind imports no
+    brain). `sources` scopes a `ledger` read to those sources. `fn` must be
+    a module-level function (its name is part of the call's key) returning
+    plain values, never a row object."""
+    if getattr(store, "TAKES_READS_AHEAD", False) is True:
+        if sources is None:
+            return store.read(fn, *args, tables=tuple(tables))
+        return store.read(fn, *args, tables=tuple(tables), sources=tuple(sources))
+    return fn(store, *args)
+
+
 #: `state.room_now`, PERCEPTION's row. The same constant with the same name is
 #: `perception/src/perception/row_keys.py:832` and
 #: `brain/src/brain/row_keys.py:1011`. It is REPEATED here and not imported, for

@@ -98,6 +98,33 @@ that swallows the raise is still caught. Live it never raises: it is said
 once per call site with its stack, and the read is taken on a worker thread
 (the loop still waits for a synchronous caller's answer; the line is what
 gets that caller moved).
+
+BRIEF 557: NOTHING IS READ ON THE LOOP INSIDE `serving()` EITHER. Live
+2026-11-18 the loop watch held the moment's tick 201 ms in `read_sql` (his
+turn, under the gate's `_his_turn_damper`) and 1545 ms in a live `query` (the
+gate's `_recent_act_term`). Three ways a tick still read on the loop, each
+closed here:
+
+* a raw read (`read_sql`, `reading`, `pragma`, ...) on the serving thread
+  went straight to the store, recorded nowhere: the moment's raw readers go
+  through `read_via` (a `read`, taken ahead like any other), and a raw read
+  that still reaches `__getattr__` inside `serving()` on the loop is a MISS;
+* a call no recent tick had made (the first tick after boot; the price's
+  reads, made only at an opening, after `KEEP_TICKS` ticks without one) was
+  read live: `hold(slot, ...)` names a call the tick will make, taken at
+  every prefetch from the first and never dropped (a slot re-held replaces
+  its call, for a read whose argument is a cursor);
+* the tick's own rows, patched into 496's answer, were read back by id: the
+  row an append wrote is kept from the write (`Store.last_append`), so the
+  patch reads nothing.
+
+A MISS -- a read on the loop thread inside `serving()` that is not answered
+from the prefetch, for any reason -- passes 521's door (`_missed`): under
+test it raises `ReadOnTheLoop` and is recorded in `LOOP_READS`, so a new
+on-loop read from the tick fails a test; live it is said once per call site
+and read where it stands, as before. `read_via(..., sources=)` scopes a raw
+ledger read to its sources as 496 scoped a `query`: neither someone else's
+row nor the tick's own row of another source makes it the tick's own write.
 """
 
 from __future__ import annotations
@@ -256,6 +283,9 @@ def _call_key(method: str, args: tuple[Any, ...], kwargs: dict[str, Any]) -> str
 class ReadAhead:
     """The store, with one tick's reads taken ahead of it. See the module."""
 
+    #: BRIEF 557: `mind.common.read_via`'s duck test (mind imports no brain).
+    TAKES_READS_AHEAD = True
+
     def __init__(self, store: Any, *, name: str = HOOK_NAME) -> None:
         self._store = store
         self._lock = threading.Lock()
@@ -276,6 +306,14 @@ class ReadAhead:
         self._own: dict[Any, int] = {}
         #: BRIEF 496: the ids of those appends, by `(table, source)`.
         self._own_ids: dict[Any, list[int]] = {}
+        #: BRIEF 557: and the rows themselves, as the store wrote them
+        #: (`Store.last_append`), so the patch reads nothing.
+        self._own_rows: dict[Any, list[dict[str, Any]]] = {}
+        #: BRIEF 557: the rows the tick's own `set`s left (`Store.last_set`),
+        #: by `(table, key)`; None where the store could not say.
+        self._own_sets: dict[tuple[str, str], dict[str, Any] | None] = {}
+        #: BRIEF 557: slot -> the key of the call held in it (`hold`).
+        self._held: dict[str, str] = {}
         self.served = 0
         self.live = 0
         self.prefetched = 0
@@ -344,7 +382,12 @@ class ReadAhead:
     def _depends(self, method: str, args: tuple[Any, ...],
                  kwargs: dict[str, Any]) -> tuple[int, ...] | None:
         if method == "read":
+            sources = kwargs.get("sources")
             with self._lock:
+                if sources and self._scoped:
+                    #: BRIEF 557: a raw ledger read scoped to its sources.
+                    return ("source", *(self._gen.get((t, "source", s), 0)
+                                        for t in kwargs["tables"] for s in sources))
                 return tuple(self._gen.get(t, 0) for t in kwargs["tables"])
         table = args[0] if args else kwargs.get("table")
         if not isinstance(table, str):
@@ -369,19 +412,59 @@ class ReadAhead:
         with self._lock:
             own = dict(self._own)
         if method == "read":
+            sources = kwargs.get("sources")
+            if sources:
+                #: BRIEF 557: only the tick's own rows of those sources.
+                return any(own.get((t, s), 0) for t in kwargs["tables"] for s in sources)
             return any(own.get(t, 0) or own.get(("set", t), 0) for t in kwargs["tables"])
         table = args[0] if args else kwargs.get("table")
         if method == "get":
             key = args[1] if len(args) > 1 else kwargs.get("key")
             return bool(own.get(("set", table, key), 0) or own.get(table, 0))
         if own.get(("set", table), 0):
-            return True
+            prefix = self._key_prefix(call.get("where"))
+            if prefix is None:
+                return True
+            #: BRIEF 557: a `key LIKE 'prefix%'` read is the tick's own only
+            #: when the tick set a key under that prefix.
+            if any(k[0] == "set" and len(k) == 3 and k[1] == table
+                   and str(k[2]).startswith(prefix) for k in own):
+                return True
         if not own.get(table, 0):
             return False
         sources = self._sources(args, kwargs) if call else None
         if sources is None:
             return True
         return any(own.get((table, s), 0) for s in sources)
+
+    @staticmethod
+    def _key_prefix(where: Any) -> str | None:
+        """BRIEF 557: `P` of a `where` that is exactly `{"key": {"like": "P%"}}`
+        with no other wildcard, else None."""
+        if not isinstance(where, dict) or set(where) != {"key"}:
+            return None
+        cond = where["key"]
+        if not isinstance(cond, dict) or set(cond) != {"like"}:
+            return None
+        pattern = cond["like"]
+        if (not isinstance(pattern, str) or not pattern.endswith("%")
+                or any(c in pattern[:-1] for c in "%_")):
+            return None
+        return pattern[:-1]
+
+    def _own_set_row(self, args: tuple[Any, ...], kwargs: dict[str, Any]) -> Any:
+        """BRIEF 557: a `get` of a key the tick itself set: the row its own
+        write left (`Store.last_set`, returned by the upsert itself), or
+        `_MISSING` (the store could not say, a `set_if` did not land, or the
+        tick also appended to the table)."""
+        table = args[0] if args else kwargs.get("table")
+        key = args[1] if len(args) > 1 else kwargs.get("key")
+        with self._lock:
+            written = self._own_sets.get((table, key))
+            appended = self._own.get(table, 0)
+        if not isinstance(written, dict) or appended:
+            return _MISSING
+        return copy.deepcopy(written)
 
     def _patched(self, method: str, args: tuple[Any, ...], kwargs: dict[str, Any],
                  deps: tuple[Any, ...], answer: Any) -> Any:
@@ -401,6 +484,7 @@ class ReadAhead:
         with self._lock:
             counts = [self._own.get((table, s), 0) for s in sources]
             ids = [i for s in sources for i in self._own_ids.get((table, s), ())]
+            kept = [dict(r) for s in sources for r in self._own_rows.get((table, s), ())]
         if now is None or len(now) != len(deps):
             return _MISSING
         #: Every one of the tick's own rows has its id (a failed append
@@ -411,7 +495,16 @@ class ReadAhead:
         if not sum(counts) or len(ids) != sum(counts):
             return _MISSING
         merged = {int(r["id"]): r for r in copy.deepcopy(answer)}
-        for row in self._store.query(table, where={"id": ids}):
+        if len(kept) == len(ids):
+            #: BRIEF 557: the rows as written, kept from the append: no read.
+            mine = copy.deepcopy(kept)
+        else:
+            #: A store that cannot say what it wrote (a double): read back,
+            #: through the door on the loop.
+            if _on_loop():
+                self._missed("query", (table,))
+            mine = self._store.query(table, where={"id": ids})
+        for row in mine:
             merged[int(row["id"])] = row
         return [merged[i] for i in sorted(merged, reverse=True)][:limit]
 
@@ -450,6 +543,8 @@ class ReadAhead:
         with self._lock:
             self._own = {}
             self._own_ids = {}
+            self._own_rows = {}
+            self._own_sets = {}
         try:
             yield
         finally:
@@ -471,9 +566,33 @@ class ReadAhead:
             kept = sorted((k for k in self._made if k not in set(gone)),
                           key=self._made.__getitem__)
             gone.extend(kept[:over])
+        held = set(self._held.values())
         for key in gone:
-            self._calls.pop(key, None)
             self._made.pop(key, None)
+            if key not in held:
+                #: BRIEF 557: a held call is never dropped.
+                self._calls.pop(key, None)
+
+    def hold(self, slot: str, method: str, *args: Any, **kwargs: Any) -> None:
+        """BRIEF 557: hold the call `method(*args, **kwargs)` in `slot`: taken
+        at every prefetch from the next one (so the first tick after boot is
+        served it) and never dropped by `KEEP_TICKS` or `MAX_CALLS`. Holding
+        another call in the same slot replaces the first (a read whose
+        argument is a cursor is re-held as the cursor moves). The call is
+        spelled as its caller makes it: `hold(slot, "read", fn, *args,
+        tables=...)` for a `read_via`."""
+        if method == "read":
+            kwargs = {**kwargs, "tables": tuple(kwargs["tables"])}
+            if kwargs.get("sources") is not None:
+                kwargs["sources"] = tuple(kwargs["sources"])
+        key = _call_key(method, args, kwargs)
+        old = self._held.get(slot)
+        if old == key:
+            return
+        self._held[slot] = key
+        if old is not None and old not in self._made and old not in self._held.values():
+            self._calls.pop(old, None)
+        self._calls[key] = (method, copy.deepcopy(args), copy.deepcopy(kwargs))
 
     def _call(self, method: str, args: tuple[Any, ...], kwargs: dict[str, Any]) -> Any:
         if method == "read":
@@ -527,6 +646,13 @@ class ReadAhead:
                     method, args, kwargs):
                 self.served += 1
                 return answer
+        if method == "get" and self._touched(method, args, kwargs):
+            #: BRIEF 557: a key the tick itself set: the row its write left.
+            own = self._own_set_row(args, kwargs)
+            if own is not _MISSING:
+                self.served += 1
+                self.patched += 1
+                return own
         taken = self._ahead.get(key, _MISSING)
         if taken is not _MISSING:
             deps, answer = taken
@@ -555,7 +681,27 @@ class ReadAhead:
                 self._failed(method, args, "could not be served", exc)
             self._ahead.pop(key, None)
         self.live += 1
+        if _on_loop():
+            #: BRIEF 557: not taken ahead, and this is the loop.
+            self._missed(method, args)
         return self._call(method, args, kwargs)
+
+    @staticmethod
+    def _missed(method: str, args: tuple[Any, ...]) -> None:
+        """BRIEF 557: a read on the loop thread INSIDE `serving()` that the
+        prefetch did not answer. Under test: recorded and raised (521's
+        door). Live: said once per call site; the caller reads it here."""
+        stack = _stack()
+        what = f"{method} {getattr(args[0], '__qualname__', args[0]) if args else ''}"
+        if _strict():
+            LOOP_READS.append(f"{what}: {stack}")
+            raise ReadOnTheLoop(f"read-ahead: {what} on the loop inside serving(), "
+                                f"not taken ahead: {stack}")
+        site = stack.split(" <- ", 1)[0]
+        if site not in _SAID_SITES:
+            _SAID_SITES.add(site)
+            log.warning("read-ahead: %s on the loop inside serving(), not taken ahead; "
+                        "read here; stack: %s", what, stack)
 
     def _outside(self, method: str, args: tuple[Any, ...], kwargs: dict[str, Any]) -> Any:
         """BRIEF 521: a read on the loop thread outside `serving()`. Under
@@ -589,9 +735,13 @@ class ReadAhead:
     def query(self, *args: Any, **kwargs: Any) -> Any:
         return self._read("query", *args, **kwargs)
 
-    def read(self, fn: Any, *args: Any, tables: tuple[str, ...]) -> Any:
-        """`fn(store, *args)`, a read of `tables` the store has no method for."""
-        return self._read("read", fn, *args, tables=tuple(tables))
+    def read(self, fn: Any, *args: Any, tables: tuple[str, ...],
+             sources: tuple[str, ...] | None = None) -> Any:
+        """`fn(store, *args)`, a read of `tables` the store has no method for.
+        BRIEF 557: `sources`, for a read of `ledger` rows of those sources only."""
+        if sources is None:
+            return self._read("read", fn, *args, tables=tuple(tables))
+        return self._read("read", fn, *args, tables=tuple(tables), sources=tuple(sources))
 
     def append(self, table: str, value: Any, *, writer: str) -> Any:
         """The store's `append`; on the serving thread it is counted first, by
@@ -606,20 +756,41 @@ class ReadAhead:
                 self._own[(table, src)] = self._own.get((table, src), 0) + 1
         rowid = self._store.append(table, value, writer=writer)
         if mine:
+            last = getattr(self._store, "last_append", None)
+            row = last(table) if callable(last) else None
             with self._lock:
                 self._own_ids.setdefault((table, src), []).append(int(rowid))
+                if isinstance(row, dict) and row.get("id") == int(rowid):
+                    #: BRIEF 557: the row as written, for the patch.
+                    self._own_rows.setdefault((table, src), []).append(row)
         return rowid
 
     def set(self, table: str, key: str, value: Any, *, writer: str) -> Any:
         """BRIEF 498: the store's `set`; on the serving thread it is counted
-        first as the tick's own, so a read of it is live (`_touched`)."""
+        first as the tick's own, so a read of it is the tick's (`_touched`).
+        BRIEF 557: and what it wrote is kept, for that read."""
         self._mine(("set", table), ("set", table, key))
-        return self._store.set(table, key, value, writer=writer)
+        done = self._store.set(table, key, value, writer=writer)
+        self._wrote(table, key)
+        return done
 
     def set_if(self, table: str, key: str, value: Any, *, expect: Any, writer: str) -> Any:
         """BRIEF 551: the store's compare-and-set, counted as `set` is."""
         self._mine(("set", table), ("set", table, key))
-        return self._store.set_if(table, key, value, expect=expect, writer=writer)
+        landed = self._store.set_if(table, key, value, expect=expect, writer=writer)
+        self._wrote(table, key, landed=bool(landed))
+        return landed
+
+    def _wrote(self, table: str, key: str, *, landed: bool = True) -> None:
+        """BRIEF 557: on the serving thread, keep what a `set` wrote. A
+        `set_if` that did not land keeps nothing: the row moved under it, and
+        its writer's re-read must be a read."""
+        if self._serving != threading.get_ident():
+            return
+        last = getattr(self._store, "last_set", None)
+        written = last(table, key) if landed and callable(last) else None
+        with self._lock:
+            self._own_sets[(table, key)] = written if isinstance(written, dict) else None
 
     def set_speech_outcome(self, *args: Any, **kwargs: Any) -> Any:
         """BRIEF 498: as `set`, for the `turns` row it writes."""
@@ -648,10 +819,18 @@ class ReadAhead:
         if name in _PROPERTY_READS:
             if self._serving != threading.get_ident() and _on_loop():
                 return self._outside_call(name, (), getattr, self._store, name)
+            if _on_loop():
+                #: BRIEF 557: inside `serving()` too: never taken ahead.
+                self._missed(name, ())
             return getattr(self._store, name)
         fn = getattr(self._store, name)
 
         def guarded(*args: Any, **kwargs: Any) -> Any:
+            if self._serving == threading.get_ident() and _on_loop():
+                #: BRIEF 557: a raw read inside `serving()` is never taken
+                #: ahead (`read_via` is); the door says so, then it is read.
+                self._missed(name, args)
+                return fn(*args, **kwargs)
             if self._serving != threading.get_ident() and _on_loop():
                 if name == "reading":
                     #: A connection for a block run here: the block's
@@ -665,8 +844,16 @@ class ReadAhead:
         return guarded
 
 
-def read_via(store: Any, fn: Any, *args: Any, tables: tuple[str, ...]) -> Any:
-    """`fn(store, *args)`, through `store`'s read-ahead when it has one."""
+def read_via(store: Any, fn: Any, *args: Any, tables: tuple[str, ...],
+             sources: tuple[str, ...] | None = None) -> Any:
+    """`fn(store, *args)`, through `store`'s read-ahead when it has one.
+    BRIEF 557: `sources` scopes a `ledger` read to those sources."""
     if isinstance(store, ReadAhead):
-        return store.read(fn, *args, tables=tables)
+        return store.read(fn, *args, tables=tables, sources=sources)
     return fn(store, *args)
+
+
+def hold(store: Any, slot: str, method: str, *args: Any, **kwargs: Any) -> None:
+    """BRIEF 557: `ReadAhead.hold` when `store` is one; nothing otherwise."""
+    if isinstance(store, ReadAhead):
+        store.hold(slot, method, *args, **kwargs)

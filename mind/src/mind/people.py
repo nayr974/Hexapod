@@ -736,11 +736,12 @@ def record_key_for(store: StoreLike, roster_key: Any) -> str | None:
     with no row, a row with no label. A caller that keeps a history under such a key
     would be keeping one person's record under another person's name tomorrow.
     """
-    key = str(roster_key or "")
-    if not key or key.startswith((TRACK_KEY_PREFIX, "anon:")):
+    read = record_key_read(roster_key)
+    if read is None:
         return None
+    key = str(roster_key)
     try:
-        rows = store.query("entities", where={"key": key, "kind": "person"}, limit=1)
+        rows = store.query(*read[0], **read[1])
     except Exception:  # noqa: BLE001 - a reading never costs a decision
         log.warning("people: the entities row for %s could not be read", key,
                     exc_info=True)
@@ -751,6 +752,17 @@ def record_key_for(store: StoreLike, roster_key: Any) -> str | None:
     #: A nameless row has no name, so it has no record: the key's own slug is NOT
     #: a name (`roster_keys_for`'s first refusal, from the other side).
     return slug(label) or None
+
+
+def record_key_read(roster_key: Any) -> tuple[tuple[Any, ...], dict[str, Any]] | None:
+    """BRIEF 557: `record_key_for`'s one `query`, as `(args, kwargs)`, or None
+    for a key it answers without reading. Spelled once, so the social
+    moment's read-ahead can hold exactly this call for a person in the scene
+    (`brain.social.moment.MomentTask._before_tick`)."""
+    key = str(roster_key or "")
+    if not key or key.startswith((TRACK_KEY_PREFIX, "anon:")):
+        return None
+    return ("entities",), {"where": {"key": key, "kind": "person"}, "limit": 1}
 
 
 def roster_key_for(store: StoreLike, name: Any, *,

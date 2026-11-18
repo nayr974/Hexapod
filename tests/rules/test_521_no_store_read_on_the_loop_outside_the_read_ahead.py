@@ -35,7 +35,7 @@ import pytest
 from brain.console import perception_views
 from brain.store import Store
 from brain.store import read_ahead as ra
-from brain.store.read_ahead import ReadAhead
+from brain.store.read_ahead import ReadAhead, ReadOnTheLoop
 
 from tests.rules.test_473_speaking_up_turns_to_the_listener import (  # noqa: F401
     SEEN_YAW,
@@ -134,6 +134,14 @@ def test_a_read_on_the_loop_outside_serving_raises_under_test(store, drained):
         with ahead.serving():
             return ahead.get("entities", "k")
 
+    #: BRIEF 557: inside `serving()` the read is answered from the prefetch;
+    #: one the prefetch did not take is refused there too.
+    with pytest.raises(ReadOnTheLoop):
+        asyncio.run(served())
+    assert drained and "test_521" in drained[0], drained
+    drained.clear()
+    ahead.hold("bench", "get", "entities", "k")
+    ahead.prefetch()
     assert asyncio.run(served())["kind"] == "object"
     assert not drained
 

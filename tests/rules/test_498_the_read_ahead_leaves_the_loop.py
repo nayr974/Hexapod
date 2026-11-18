@@ -121,6 +121,9 @@ async def test_a_store_read_under_the_read_ahead_runs_off_the_loop_thread(
             return None
         return moment_mod.Gate._recent_act_term(gate, "id:Ryan", rows.RUNG_GLANCE)
 
+    #: BRIEF 557: the gate holds its reads at construction (this rig has no
+    #: gate), so even the first tick is served off the loop.
+    moment_mod.hold_tick_reads(ahead)
     task = types.SimpleNamespace(_store=ahead, tick=tick)
     first = await moment_mod.MomentTask._tick_read_ahead(task)       # the record
     plan["read"] = False
@@ -155,8 +158,11 @@ def test_a_stale_answer_is_served_and_refreshed_behind(store) -> None:
     with ahead.serving():
         assert ahead.get("state", "a")["json"] == 2          # refreshed behind
         ahead.set("state", "a", {"json": 3}, writer="test")  # the tick's own
+        patched = ahead.patched
         assert ahead.get("state", "a")["json"] == 3
-    assert ahead.live == live + 1, ahead.describe()
+    #: BRIEF 557: the tick reads its own write from the row the write left
+    #: (`Store.last_set`), not by a read on the loop.
+    assert ahead.live == live and ahead.patched == patched + 1, ahead.describe()
 
 
 def test_the_ritual_raise_resolves_the_roster_off_the_loop() -> None:

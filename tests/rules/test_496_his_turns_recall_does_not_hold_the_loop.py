@@ -116,6 +116,8 @@ async def test_recent_act_term_reads_off_the_loop_thread(store) -> None:
         _ledger(store, "perception", {"event": "person.enter", "identity": "Ryan"})
         return moment_mod.Gate._recent_act_term(gate, "id:Ryan", rows.RUNG_GLANCE)
 
+    #: BRIEF 557: held, as the gate's construction holds it.
+    moment_mod.hold_tick_reads(ahead)
     task = types.SimpleNamespace(_store=ahead, tick=tick)
     first = await moment_mod.MomentTask._tick_read_ahead(task)     # the record
     slow.arm()

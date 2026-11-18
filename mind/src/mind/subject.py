@@ -660,16 +660,14 @@ def read_turns(store: Any, *, now: float, session: str) -> list[dict[str, Any]]:
     """The live session's robot lines and his turns inside `LOOKBACK_S`,
     oldest first, at most `SCAN`. Raises on a store fault (the caller's
     reading never costs a decision)."""
+    from .common import read_via
+
     since = now - LOOKBACK_S
-    marks = ",".join("?" for _ in HIS_SOURCES)
-    rows = store.read_sql(
-        "SELECT id, ts, role, source, text FROM turns WHERE session_id = ? AND "
-        f"(role = ? OR (role = ? AND source IN ({marks}))) "
-        "ORDER BY id DESC LIMIT ?",
-        (session, ROLE_ROBOT, ROLE_HIS, *HIS_SOURCES, SCAN))
     out = []
-    for row in rows:
-        item = {k: row[k] for k in ("id", "ts", "role", "source", "text")}
+    #: BRIEF 557: through the read-ahead (the gate's `_subject_pressure`
+    #: reads it in the social moment's tick, on the loop).
+    for row in read_via(store, session_turns, session, tables=("turns",)):
+        item = dict(row)
         at = epoch(item["ts"])
         if at is None or at < since:
             continue
@@ -679,11 +677,31 @@ def read_turns(store: Any, *, now: float, session: str) -> list[dict[str, Any]]:
     return out
 
 
+def session_turns(store: Any, session: str) -> list[dict[str, Any]]:
+    """BRIEF 557: `read_turns`' one query, as plain dicts (`read_via`'s
+    rule): the session's robot lines and his turns, newest first, `SCAN`."""
+    marks = ",".join("?" for _ in HIS_SOURCES)
+    return [{k: row[k] for k in ("id", "ts", "role", "source", "text")}
+            for row in store.read_sql(
+                "SELECT id, ts, role, source, text FROM turns WHERE session_id = ? AND "
+                f"(role = ? OR (role = ? AND source IN ({marks}))) "
+                "ORDER BY id DESC LIMIT ?",
+                (session, ROLE_ROBOT, ROLE_HIS, *HIS_SOURCES, SCAN))]
+
+
 def newest_turn_id(store: Any, *, session: str = "") -> int | None:
     """The newest turn id of any session, the key a reader's cache is good
     for: `MAX(id)` is the rowid's own end, so no scan; a turn in another
-    session costs one needless re-read. Raises on a store fault."""
+    session costs one needless re-read. Raises on a store fault. BRIEF 557:
+    through the read-ahead (`max_turn_id`)."""
+    from .common import read_via
+
     del session  # any newer turn invalidates; the read below filters by session
+    return read_via(store, max_turn_id, tables=("turns",))
+
+
+def max_turn_id(store: Any) -> int | None:
+    """BRIEF 557: `newest_turn_id`'s one query, a plain int or None."""
     rows = store.read_sql("SELECT MAX(id) FROM turns")
     value = rows[0][0] if rows else None
     return int(value) if value is not None else None
@@ -695,5 +713,6 @@ __all__ = ["DISTINCT_MAX", "EMPTY", "HIS_SOURCES", "LOOKBACK_S", "Lexicon",
            "Words", "as_lexicon", "assents", "lexicon", "lexicon_from", "match", "match_words",
            "SCAN", "SUBJECT_ANSWERED_HL_S", "SUBJECT_BAR", "SUBJECT_HL_S", "SUBJECT_PRUNE",
            "W_SUBJECT", "lines_of", "newest_turn_id", "pressure_on",
-           "read_turns", "same_question", "shared", "stem", "turn_on", "turn_on_words", "union",
+           "max_turn_id", "read_turns", "same_question", "session_turns", "shared", "stem",
+           "turn_on", "turn_on_words", "union",
            "words"]
