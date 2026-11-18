@@ -373,6 +373,33 @@ TOOL_CAP_SPENT = (
     "did not finish rather than promising another try."
 )
 
+#: **BRIEF 554: A TOOL CALL ON A TURN THAT OFFERED NO TOOLS STILL ENDS IN A
+#: REPLY.** gx10-1's `brain.log` carried the `_consume` warning below 19 times
+#: (the latest run `r226f57107ff4`, 2026-11-18T16:05:26Z, `web_fetch`): the
+#: model answered a request with no `tools` field -- the tool loop's final
+#: tools-free turn, or an empty registry -- with a call. The call was dropped
+#: and that pass's terminal was the run's, so the reply was whatever had been
+#: said around the call, and a pass that was only the call ended SILENT.
+#:
+#: Now such a pass earns ONE more tools-free step (`_answer_without_tools`),
+#: its last message this one-line notice; a call there too, or nothing said
+#: at all, ends the turn in `LOOKUP_UNFINISHED_LINE`, spoken as the run's own
+#: delta. Once per run, from the run's own state: nothing counts across turns.
+NO_MORE_LOOKUPS = (
+    "[system] No more lookups are available on this turn. Answer now from "
+    "what you already have."
+)
+#: The plain line a second tools-free call ends in (brief 554).
+LOOKUP_UNFINISHED_LINE = "Sorry, I couldn't finish looking that up."
+#: The FINAL terminal's reason when the reply ends in that line.
+LOOKUP_UNFINISHED_REASON = "lookup-unfinished"
+#: Which tools-free request a dropped call arrived on: the warning's `cause=`
+#: and `Run.tools_free_cause`. The cap's final turn, a turn whose registry
+#: rendered no specs, and 554's one more step.
+TOOLS_FREE_FINAL = "final_tools_free_turn"
+TOOLS_FREE_EMPTY = "empty_registry"
+TOOLS_FREE_LAST_STEP = "no_more_lookups_step"
+
 #: Task 10 Part D: the longest the paced path sleeps in one go while the
 #: unspoken buffer drains. The wait is re-computed from `SpeechProgress` after
 #: every nap, so this is only how coarse the re-check is, and it is also the
@@ -3038,8 +3065,13 @@ class RunEngine:
         if not run.tool_specs:
             # No tools offered: the request carries no `tools` field (the
             # gateway omits a falsy one) and there is no loop to run. This is
-            # the byte-identical pre-slice path.
-            return await self._stream_once(session, run)
+            # the byte-identical pre-slice path -- unless the model calls a
+            # tool anyway, which brief 554 answers with one more step.
+            run.tools_free_cause = TOOLS_FREE_EMPTY
+            mark, dropped = len(self._written(run)), run.tool_deltas_dropped
+            state, reason = await self._stream_once(session, run)
+            return await self._answer_without_tools(
+                session, run, state, reason, mark=mark, dropped=dropped)
         try:
             return await self._tool_loop(session, run)
         finally:
@@ -3052,15 +3084,18 @@ class RunEngine:
         while True:
             with_tools = run.tool_iterations < self.max_tool_iterations
             run.tool_specs = specs if with_tools else None
-            mark = len(self._written(run))
+            run.tools_free_cause = None if with_tools else TOOLS_FREE_FINAL
+            mark, dropped = len(self._written(run)), run.tool_deltas_dropped
             state, reason = await self._stream_once(session, run)
             calls, run.pending_tool_calls = run.pending_tool_calls, []
             if not with_tools:
                 # The cap's final turn: it was offered nothing, so whatever it
                 # said is the reply, and any tool call it invented anyway (Tier
-                # A does invent them, see `_consume`) is dropped.
+                # A does invent them, see `_consume`) is dropped -- and, since
+                # brief 554, answered with one more tools-free step.
                 run.tool_final_no_tools = True
-                return state, reason
+                return await self._answer_without_tools(
+                    session, run, state, reason, mark=mark, dropped=dropped)
             if state is RunState.ERROR or run.finalized or self._closed or not calls:
                 return state, reason
             if reason == "structural-silence":
@@ -3143,6 +3178,71 @@ class RunEngine:
                          max_iterations=self.max_tool_iterations)})
             # A tool that took seconds is not the provider stalling.
             self._arm_watchdog(session, run)
+
+    async def _answer_without_tools(
+        self, session: _Session, run: Run, state: RunState, reason: str, *,
+        mark: int, dropped: int,
+    ) -> tuple[RunState, str]:
+        """BRIEF 554: a tools-free pass that called a tool anyway gets ONE more
+        tools-free step, and a second call ends in the plain line.
+
+        `dropped` is `run.tool_deltas_dropped` before the pass, so "this pass
+        called a tool it was not offered" is read off the counter `_consume`'s
+        `else` branch already keeps. A pass that did not, a pass that went on
+        to answer after its last such call (`Run.tools_free_call_at`), an
+        error, an abort,
+        the whole-turn decline and a run held to its terminal (a remark: no
+        listener is waiting, and its hold has already judged the reply) are
+        returned as they were, byte for byte.
+
+        The step's messages are the pass's own words as an assistant message
+        (no `tool_calls`: nothing was offered, so nothing is owed a result)
+        and `NO_MORE_LOOKUPS`; it is the CONTINUOUS path, with the post-tool
+        echo guard over what was already said. Its answer is the reply. If it
+        calls again, or ends having said nothing on the whole run, the turn
+        ends in `LOOKUP_UNFINISHED_LINE` -- never in silence and never in the
+        call's text, which only ever rides the `tool_call` frame.
+        """
+        if (run.tool_deltas_dropped == dropped or state is RunState.ERROR
+                or run.finalized or self._closed or reason == "structural-silence"
+                or self._holds_to_terminal(run)):
+            return state, reason
+        if self._written(run)[run.tools_free_call_at:].strip():
+            # The pass went on to answer AFTER the call it was not offered:
+            # that answer is the reply, and the pre-554 path stands.
+            return state, reason
+        said = self._written(run)[mark:]
+        if said:
+            run.tool_messages.append({"role": "assistant", "content": said})
+        run.tool_messages.append({"role": "user", "content": NO_MORE_LOOKUPS})
+        run.tool_specs = None
+        run.tools_free_cause = TOOLS_FREE_LAST_STEP
+        dropped = run.tool_deltas_dropped
+        state, reason = await self._stream_continuous(session, run)
+        run.pending_tool_calls = []
+        if state is RunState.ERROR or run.finalized or self._closed:
+            return state, reason
+        if reason == "structural-silence":
+            return state, reason
+        if run.seq and (run.tool_deltas_dropped == dropped
+                        or self._written(run)[run.tools_free_call_at:].strip()):
+            return state, reason
+        return self._say_lookup_unfinished(session, run)
+
+    def _say_lookup_unfinished(self, session: _Session, run: Run) -> tuple[RunState, str]:
+        """`LOOKUP_UNFINISHED_LINE` after whatever the run already said, through
+        `_emit_delta` (the path `_say_lost_line` takes), so the voice socket
+        speaks it and `_finalize` writes it on the assistant row."""
+        if run.ttft_ms is None:
+            run.ttft_ms = int((self.clock.now() - run.started_at) * 1000)
+            run.state = RunState.STREAMING
+            self._append_run_row(run, RunState.STREAMING)
+        line = LOOKUP_UNFINISHED_LINE
+        if run.text and not run.text[-1].isspace():
+            line = " " + line
+        run.text += line
+        self._emit_delta(session, run, line)
+        return RunState.FINAL, LOOKUP_UNFINISHED_REASON
 
     async def _stream_once(self, session: _Session, run: Run) -> tuple[RunState, str]:
         """One request-shaped pass of the reply: the pre-tool engine, unchanged.
@@ -3239,7 +3339,7 @@ class RunEngine:
         stream = self.gateway.stream_turn(request)
         session.stream = stream
         self._arm_watchdog(session, run)
-        if run.tool_iterations:
+        if run.tool_iterations or run.tools_free_cause == TOOLS_FREE_LAST_STEP:
             # TASK 360: the POST-TOOL continuation, and only it, is judged by
             # similarity as well as bytes (`turn/echo.py`). The first-audible-
             # clause budget (turn-latency-invariants 8 and 20) belongs to the
@@ -4236,11 +4336,15 @@ class RunEngine:
                 # does not have yet. Nothing to execute, so it is logged and the
                 # frame stands.
                 run.tool_deltas_dropped += 1
+                run.tools_free_call_at = len(self._written(run))
                 log.warning(
                     "run %s: the model called %r but this request offered no tools "
-                    "(an empty registry, or the tool loop's final tools-free turn)",
+                    "(an empty registry, or the tool loop's final tools-free turn); "
+                    "source=%s cause=%s",
                     run.run_id,
                     delta.name,
+                    _turn_source(run.turn),
+                    run.tools_free_cause or TOOLS_FREE_EMPTY,
                 )
         elif isinstance(delta, UsageDelta):
             if add_usage:

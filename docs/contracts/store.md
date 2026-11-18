@@ -590,7 +590,9 @@ One `ledger` row per turn that was offered tools, `source='gateway'`,
 `iterations`, `calls`, `ms`, `cap_hit`, `final_no_tools`, `max_iterations`.
 `iterations` is the number of times tools ran and the turn re-opened, capped
 at `REWRITE-PLAN.md` 6.1's eight; `final_no_tools` says the cap's last request
-was issued with no `tools` field at all.
+was issued with no `tools` field at all. A tools-free request answered with a
+call anyway (brief 554) is followed by one more tools-free request, and both
+of their calls count in `tool_deltas_dropped`; the row's keys are unchanged.
 
 #### CHANGE-LOG for the `tool_loop` row, and the two gateway rows beside it
 

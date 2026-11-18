@@ -489,9 +489,10 @@ async def test_the_eight_iteration_cap_ends_in_a_turn_without_tools(store, clock
     engine, sink = make_engine(store, gateway, clock, echo_registry(seen))
     await run_turn(engine)
     assert len(seen) == MAX_TOOL_ITERATIONS == 8
-    # Eight requests with tools, then exactly one without.
-    assert len(gateway.requests) == 9
-    assert [bool(r.tools) for r in gateway.requests] == [True] * 8 + [False]
+    # Eight requests with tools, then exactly one without -- and, because
+    # that one calls the tool again, brief 554's one more tools-free step.
+    assert len(gateway.requests) == 10
+    assert [bool(r.tools) for r in gateway.requests] == [True] * 8 + [False, False]
     row = tool_loop_rows(store)[0]
     assert row["iterations"] == 8 and row["calls"] == 8
     assert row["cap_hit"] is True and row["final_no_tools"] is True
@@ -507,7 +508,8 @@ async def test_the_cap_is_a_knob(store, clock):
     )
     await run_turn(engine)
     assert len(seen) == 2
-    assert [bool(r.tools) for r in gateway.requests] == [True, True, False]
+    # The cap's final turn, then brief 554's one more step (it calls again).
+    assert [bool(r.tools) for r in gateway.requests] == [True, True, False, False]
 
 
 async def test_THE_CAPPED_FINAL_PASS_IS_TOLD_THE_BUDGET_IS_GONE(store, clock):
@@ -530,7 +532,9 @@ async def test_THE_CAPPED_FINAL_PASS_IS_TOLD_THE_BUDGET_IS_GONE(store, clock):
                             max_tool_iterations=2)
     await run_turn(engine)
 
-    final = gateway.requests[-1]
+    #: The cap's final turn is the FIRST tools-free request; the one after it
+    #: is brief 554's step, there because this script calls on every pass.
+    final = next(r for r in gateway.requests if not r.tools)
     assert bool(final.tools) is False
     last = final.messages[-1]
     assert last["role"] == "user"

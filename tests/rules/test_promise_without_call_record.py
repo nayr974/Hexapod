@@ -216,21 +216,23 @@ async def test_a_delta_that_was_dropped_for_a_falsy_tool_specs_is_still_counted(
     instrument.
 
     The cap is set to 2 so the third request is the tools-free finish, and the
-    script asks for `look` on every pass. Two calls are kept; the third is
-    dropped, and the row has to say so.
+    script asks for `look` on every pass. Two calls are kept; the third and
+    the fourth (brief 554's one more tools-free step) are dropped, and the
+    row has to say so.
     """
     gateway = ScriptedGateway([[*text("."), call("look")]])
     engine = make_engine(store, gateway, clock, look_registry(), max_tool_iterations=2)
     await run_turn(engine)
-    # Two requests with tools, then exactly one without: the cap's own shape.
-    assert [bool(r.tools) for r in gateway.requests] == [True, True, False]
+    # Two requests with tools, then the cap's tools-free finish, then brief
+    # 554's one more tools-free step (the finish called `look` again).
+    assert [bool(r.tools) for r in gateway.requests] == [True, True, False, False]
     row = loop_row(store)
     assert row["iterations"] == 2 and row["calls"] == 2
     assert row["final_no_tools"] is True
-    # Three deltas arrived. Two were executed; the third landed on a request
-    # that offered nothing and was discarded.
-    assert row[TOOL_DELTAS_SEEN] == 3
-    assert row[TOOL_DELTAS_DROPPED] == 1
+    # Four deltas arrived. Two were executed; the third and fourth landed on
+    # requests that offered nothing and were discarded.
+    assert row[TOOL_DELTAS_SEEN] == 4
+    assert row[TOOL_DELTAS_DROPPED] == 2
 
 
 async def test_a_kept_call_counts_its_own_delta(store, clock):

@@ -378,6 +378,13 @@ class Run:
     #: state these two exist to tell apart. Both ledger-only, `tool_loop` row.
     tool_deltas_seen: int = 0
     tool_deltas_dropped: int = 0
+    #: BRIEF 554: which tools-free request is streaming now --
+    #: `engine.TOOLS_FREE_FINAL`, `TOOLS_FREE_EMPTY`, `TOOLS_FREE_LAST_STEP` --
+    #: or `None` while tools are offered. The `_consume` warning's `cause=`.
+    tools_free_cause: str | None = None
+    #: BRIEF 554: how much the run had written when its last tools-free call
+    #: was dropped. Words after that offset are an answer, and earn no step.
+    tools_free_call_at: int = 0
     #: TASK 73 PART A.1, FIELD 2. The FIRST request of this turn as the wire
     #: ended it, or `aborted:<reason>` when this engine closed the stream
     #: itself. `first_clause_hold` aborts request 1 at the clause boundary,
