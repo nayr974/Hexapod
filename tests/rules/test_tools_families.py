@@ -51,8 +51,6 @@ def test_all_five_families_register_and_the_names_come_back():
         "enrol_face",
         #: 447: the robot takes a fact back.
         "forget_fact",
-        #: 550: his "forget <person>".
-        "forget_person",
         #: 445: the robot's own "when X, do Y".
         "intend",
         "mark_moment",
@@ -71,8 +69,7 @@ def test_every_tool_renders_a_well_formed_function_definition():
     registry = ToolRegistry()
     register_core_families(registry, store=object(), gateway=object(), config=FakeAppConfig())
     specs = registry.specs()
-    assert len(specs) == 13, ("254 added recall_memory, 445 intend, 447 forget_fact, "
-                              "513 task, 550 forget_person")
+    assert len(specs) == 12, "254 added recall_memory, 445 intend, 447 forget_fact, 513 task"
     for spec in specs:
         assert spec["type"] == "function"
         function = spec["function"]
@@ -142,8 +139,7 @@ def test_registering_twice_is_idempotent():
     registry = ToolRegistry()
     register_core_families(registry, store=object(), gateway=object(), config=FakeAppConfig())
     register_core_families(registry, store=object(), gateway=object(), config=FakeAppConfig())
-    assert len(registry) == 13, ("254 added recall_memory, 445 intend, 447 forget_fact, "
-                                 "513 task, 550 forget_person")
+    assert len(registry) == 12, "254 added recall_memory, 445 intend, 447 forget_fact, 513 task"
 
 
 def test_build_core_families_answers_without_a_registry():
@@ -157,8 +153,6 @@ def test_build_core_families_answers_without_a_registry():
         "remember_fact",
         #: 447: beside the write it takes back.
         "forget_fact",
-        #: 550: the whole person, beside the one fact.
-        "forget_person",
         "mark_moment",
         "note_curiosity",
         #: 445: a write like the three before it.

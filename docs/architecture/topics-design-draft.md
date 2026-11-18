@@ -589,8 +589,9 @@ smoke-run once on a dict store. Where the code differs from the text above, and 
   are the page's names, each resting on its rows (`names_from`) and struck with them
   at once, as a known line is; a merged entry's names go to the page it was merged into.
 - **Forgetting** fades the interest entry and marks it, so no later touch revives it.
-  (544) The assembler's in-memory list drops the page at the forget. (550) The live
-  route is `forget_person`, on his own asking turn only; it retracts the person's facts
+  (544) The assembler's in-memory list drops the page at the forget. (550) The route
+  is `forget_person`, on his own asking turn only, built and NOT offered to the model
+  (planning's ruling (b) on 550); it retracts the person's facts
   and `people.forget` tombstones the page and, at once, drops every other page's tie
   to it, clears its vector, archives its open questions and takes its names out of the
   matcher. Nothing is deleted outright but the record's entry in `mind.people`.

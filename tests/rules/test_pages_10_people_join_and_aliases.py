@@ -530,7 +530,37 @@ def test_a_face_enrolment_by_the_gate_joins_her_page(store) -> None:
         interests.by_id(interests.load(store), "allison")]
 
 
-# ----------------------------------------- the live caller: forget_person
+# ------------------- people.forget's caller: forget_person (built, unwired)
+
+
+def forget_person(store, args: dict, **kw) -> dict:
+    """Planning's ruling (b) on 550: the tool is built but NOT offered to the
+    model, so it is called directly (`build_forget_person`), never through
+    the registry."""
+    import asyncio
+
+    from brain.tools.config import ToolsConfig
+
+    tool = memory_tool.build_forget_person(ToolsConfig.from_env({}))
+    return asyncio.run(tool.executor(args, H.tool_ctx(store, **kw)))
+
+
+def test_forget_person_is_not_offered_to_the_model() -> None:
+    """Ruling (b): landed unwired. The model's tool list (every core family,
+    as the registry renders it) has no `forget_person`, and the inventory
+    stays at 12; the tool itself is built."""
+    from brain.tools import ToolRegistry, register_core_families
+    from brain.tools.config import ToolsConfig
+
+    from tests.rules.test_tools_families import FakeAppConfig
+
+    registry = ToolRegistry()
+    register_core_families(registry, store=object(), gateway=object(),
+                           config=FakeAppConfig())
+    names = [spec["function"]["name"] for spec in registry.specs()]
+    assert "forget_person" not in names and len(names) == 12, names
+    assert "forget_person" not in [t.name for t in memory_tool.build(ToolsConfig.from_env({}))]
+    assert memory_tool.build_forget_person(ToolsConfig.from_env({})).name == "forget_person"
 
 
 def _ask(store, text: str, *, source: str = "voice", run_id: str = "run-forget") -> None:
@@ -548,7 +578,7 @@ def test_his_spoken_forget_reaches_people_forget_and_says_what_went(store) -> No
     people.note(store, "Allison", "came by", date=H.day_of(at).isoformat())
     _ask(store, "please forget Allison")
 
-    got = H.call(store, "forget_person", {"who": "Allison"}, run_id="run-forget")
+    got = forget_person(store, {"who": "Allison"}, run_id="run-forget")
 
     assert got["ok"], got
     assert got["forgotten"] == "Allison" and got["record"] is True and got["page"] is True
@@ -571,7 +601,7 @@ def test_forget_what_i_said_about_her_is_the_same_route(store) -> None:
     H.run_pages(store, at)
     _ask(store, "forget what I said about Allison")
 
-    got = H.call(store, "forget_person", {"who": "Allison"}, run_id="run-forget")
+    got = forget_person(store, {"who": "Allison"}, run_id="run-forget")
 
     assert got["ok"] and pages.load_page(store, "allison")["forgotten"] is True
 
@@ -592,7 +622,7 @@ def test_forget_person_is_never_triggered_but_by_his_own_asking_turn(store, text
     H.run_pages(store, at)
     _ask(store, text, source=source)
 
-    got = H.call(store, "forget_person", {"who": "Allison"}, run_id="run-forget",
+    got = forget_person(store, {"who": "Allison"}, run_id="run-forget",
                  turn_source=source)
 
     assert got["ok"] is False and got["status"] == "refused", got
@@ -604,7 +634,7 @@ def test_forget_person_is_never_triggered_but_by_his_own_asking_turn(store, text
 def test_he_is_never_forgotten_by_his_own_tool(store) -> None:
     _ask(store, "forget Ryan")
 
-    got = H.call(store, "forget_person", {"who": "Ryan"}, run_id="run-forget")
+    got = forget_person(store, {"who": "Ryan"}, run_id="run-forget")
 
     assert got["ok"] is False and "ryan" not in (people.load(store).get("forgotten") or [])
 
@@ -615,6 +645,6 @@ def test_the_tool_answers_by_a_name_the_page_goes_by(store) -> None:
     named(store, ["Ally"])
     _ask(store, "forget Ally please")
 
-    got = H.call(store, "forget_person", {"who": "Allison"}, run_id="run-forget")
+    got = forget_person(store, {"who": "Allison"}, run_id="run-forget")
 
     assert got["ok"], got

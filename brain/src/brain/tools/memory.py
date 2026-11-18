@@ -1937,76 +1937,6 @@ def build(config: ToolsConfig) -> list[Tool]:
         return {"ok": True, "forgotten": keys,
                 "note": "forgotten; it will not be recalled again."}
 
-    async def forget_person(arguments: Mapping[str, Any], ctx: Any) -> dict[str, Any]:
-        """BRIEF 550: his "forget <person>" -- `people.forget`'s live caller."""
-        from mind import interests as mind_interests
-        from mind import pages as mind_pages
-        from mind import people as mind_people
-
-        from ..row_keys import HIS_TURN_SOURCES
-
-        if ctx.store is None:
-            return {"ok": False, "error": "memory unavailable (no store)"}
-        if not _mine(ctx):
-            return {"ok": False, "status": "refused", "error": NOT_MY_SESSION}
-        try:
-            _unknown(arguments, FORGET_PERSON_PARAMETERS["properties"])
-            who = _text(arguments, "who")
-            why = _text(arguments, "why", required=False)
-        except SchemaError as exc:
-            return {"ok": False, "error": str(exc)}
-        pid = mind_pages.person_id(who)
-        if not pid or pid == mind_pages.PRIMARY or mind_people.is_stranger_key(who):
-            return {"ok": False, "status": "refused", "error": FORGET_NOT_A_PERSON}
-        if ctx.turn_source not in HIS_TURN_SOURCES:
-            log.info("forget_person: refused, the turn is %r, not his", ctx.turn_source)
-            return {"ok": False, "status": "refused", "error": FORGET_NOT_HIS}
-
-        def work() -> dict[str, Any]:
-            store = ctx.store
-            state = mind_interests.load(store)
-            entry = mind_interests.by_id(state, pid)
-            names = [who, *(mind_pages.page_names(entry) if entry is not None else ())]
-            refused = asked_to_forget(store, str(ctx.run_id or ""), names)
-            if refused:
-                return {"ok": False, "status": "refused", "error": refused}
-            today = _today()
-            facts = []
-            for row in store.query("state", {"key": {"like": f"fact.{pid}.%"}}):
-                payload = row.get("json") if isinstance(row.get("json"), Mapping) else {}
-                key = str(row.get("key") or "")
-                if is_fact_key(key) and payload.get("fact") and fact_in_force(payload, today):
-                    facts.append(key)
-            for key in facts:
-                _withdraw(store, source, key, _base(ctx, FACT_RETRACTED_EVENT),
-                          status=FACT_RETRACTED, why=why or f"forget {who}")
-            report: dict[str, Any] = {}
-            record = mind_people.forget(store, who, now=time.time(), report=report)
-            _append_ledger(store, source, {**_base(ctx, FORGET_PERSON_EVENT), "who": who,
-                                           "person": pid, "why": why, "record": record,
-                                           "page": bool(report.get("page")),
-                                           "facts": facts,
-                                           "questions": list(report.get("questions") or ())})
-            gone = [p for p in (
-                "their record" if record else "",
-                "their page" if report.get("page") else "",
-                f"{len(facts)} fact{'' if len(facts) == 1 else 's'}" if facts else "",
-                (f"{len(report.get('questions') or ())} question"
-                 f"{'' if len(report.get('questions') or ()) == 1 else 's'}")
-                if report.get("questions") else "") if p]
-            said = (f"Forgotten {who}: " + ", ".join(gone) if gone
-                    else f"Forgotten {who}: there was nothing kept about them")
-            return {"ok": True, "forgotten": who, "record": record,
-                    "page": bool(report.get("page")), "facts": facts,
-                    "questions": list(report.get("questions") or ()),
-                    "said": said + ". Nothing about them will be recalled again."}
-
-        try:
-            return await asyncio.to_thread(work)
-        except Exception as exc:  # noqa: BLE001 - a refused write is a fact
-            log.warning("forget_person could not forget %s", pid, exc_info=True)
-            return {"ok": False, "error": f"could not forget them: {type(exc).__name__}: {exc}"}
-
     async def mark_moment(arguments: Mapping[str, Any], ctx: Any) -> dict[str, Any]:
         if ctx.store is None:
             return {"ok": False, "error": "memory unavailable (no store)"}
@@ -2534,16 +2464,6 @@ def build(config: ToolsConfig) -> list[Tool]:
             family=FAMILY,
             read_only=False,
         ),
-        #: BRIEF 550. A write (retracts facts, `people.forget`), quiet.
-        Tool(
-            name="forget_person",
-            description=FORGET_PERSON_DESCRIPTION,
-            parameters=FORGET_PERSON_PARAMETERS,
-            executor=forget_person,
-            timeout_s=5.0,
-            family=FAMILY,
-            read_only=False,
-        ),
         Tool(
             name="mark_moment",
             description=MARK_DESCRIPTION,
@@ -2585,3 +2505,95 @@ def build(config: ToolsConfig) -> list[Tool]:
             read_only=False,
         ),
     ]
+
+
+def build_forget_person(config: ToolsConfig) -> Tool:
+    """BRIEF 550: his "forget <person>", built and tested but NOT OFFERED TO
+    THE MODEL: planning's ruling (b) on 550 lands it unwired, so `build`
+    leaves it out and the tool inventory stays at 12. Its executor is
+    `people.forget`'s one caller; nothing in the registry reaches it until it
+    is wired (then: a `Tool` in `build`, the inventory, the prompt's tool table,
+    the inventory doc and a `test_tool_contracts` Promise row)."""
+    source = config.memory_ledger_source
+    sessions = tuple(config.memory_sessions or ())
+
+    def _mine(ctx: Any) -> bool:
+        return not sessions or str(getattr(ctx, "session_id", "") or "") in sessions
+
+    def _base(ctx: Any, event: str) -> dict[str, Any]:
+        return {"event": event, "family": FAMILY, "run_id": ctx.run_id,
+                "session_id": ctx.session_id}
+
+    async def forget_person(arguments: Mapping[str, Any], ctx: Any) -> dict[str, Any]:
+        """BRIEF 550: his "forget <person>" -- `people.forget`'s one caller (unwired)."""
+        from mind import interests as mind_interests
+        from mind import pages as mind_pages
+        from mind import people as mind_people
+
+        from ..row_keys import HIS_TURN_SOURCES
+
+        if ctx.store is None:
+            return {"ok": False, "error": "memory unavailable (no store)"}
+        if not _mine(ctx):
+            return {"ok": False, "status": "refused", "error": NOT_MY_SESSION}
+        try:
+            _unknown(arguments, FORGET_PERSON_PARAMETERS["properties"])
+            who = _text(arguments, "who")
+            why = _text(arguments, "why", required=False)
+        except SchemaError as exc:
+            return {"ok": False, "error": str(exc)}
+        pid = mind_pages.person_id(who)
+        if not pid or pid == mind_pages.PRIMARY or mind_people.is_stranger_key(who):
+            return {"ok": False, "status": "refused", "error": FORGET_NOT_A_PERSON}
+        if ctx.turn_source not in HIS_TURN_SOURCES:
+            log.info("forget_person: refused, the turn is %r, not his", ctx.turn_source)
+            return {"ok": False, "status": "refused", "error": FORGET_NOT_HIS}
+
+        def work() -> dict[str, Any]:
+            store = ctx.store
+            state = mind_interests.load(store)
+            entry = mind_interests.by_id(state, pid)
+            names = [who, *(mind_pages.page_names(entry) if entry is not None else ())]
+            refused = asked_to_forget(store, str(ctx.run_id or ""), names)
+            if refused:
+                return {"ok": False, "status": "refused", "error": refused}
+            today = _today()
+            facts = []
+            for row in store.query("state", {"key": {"like": f"fact.{pid}.%"}}):
+                payload = row.get("json") if isinstance(row.get("json"), Mapping) else {}
+                key = str(row.get("key") or "")
+                if is_fact_key(key) and payload.get("fact") and fact_in_force(payload, today):
+                    facts.append(key)
+            for key in facts:
+                _withdraw(store, source, key, _base(ctx, FACT_RETRACTED_EVENT),
+                          status=FACT_RETRACTED, why=why or f"forget {who}")
+            report: dict[str, Any] = {}
+            record = mind_people.forget(store, who, now=time.time(), report=report)
+            _append_ledger(store, source, {**_base(ctx, FORGET_PERSON_EVENT), "who": who,
+                                           "person": pid, "why": why, "record": record,
+                                           "page": bool(report.get("page")),
+                                           "facts": facts,
+                                           "questions": list(report.get("questions") or ())})
+            gone = [p for p in (
+                "their record" if record else "",
+                "their page" if report.get("page") else "",
+                f"{len(facts)} fact{'' if len(facts) == 1 else 's'}" if facts else "",
+                (f"{len(report.get('questions') or ())} question"
+                 f"{'' if len(report.get('questions') or ()) == 1 else 's'}")
+                if report.get("questions") else "") if p]
+            said = (f"Forgotten {who}: " + ", ".join(gone) if gone
+                    else f"Forgotten {who}: there was nothing kept about them")
+            return {"ok": True, "forgotten": who, "record": record,
+                    "page": bool(report.get("page")), "facts": facts,
+                    "questions": list(report.get("questions") or ()),
+                    "said": said + ". Nothing about them will be recalled again."}
+
+        try:
+            return await asyncio.to_thread(work)
+        except Exception as exc:  # noqa: BLE001 - a refused write is a fact
+            log.warning("forget_person could not forget %s", pid, exc_info=True)
+            return {"ok": False, "error": f"could not forget them: {type(exc).__name__}: {exc}"}
+
+    return Tool(name="forget_person", description=FORGET_PERSON_DESCRIPTION,
+                parameters=FORGET_PERSON_PARAMETERS, executor=forget_person, timeout_s=5.0,
+                family=FAMILY, read_only=False)
