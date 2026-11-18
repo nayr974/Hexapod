@@ -2420,7 +2420,9 @@ turn after 8-12 tool calls; empty registry 0. So nothing was lost; the fix is pr
 a dropped call ended SILENT. Now `_answer_without_tools` gives one more tools-free step (NO_MORE_LOOKUPS),
 then LOOKUP_UNFINISHED_LINE "Sorry, I couldn't finish looking that up."; once per run; the warning names
 source and cause. Audit entry on row 3.3 (the brief's section 6 was the wrong number).
-Next: 555; 549 on a go; HIS WORD on the call; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+DECISION 204 (2026-11-18 19:12Z): a bid still has no reason when he asks (eyes flashed; "What's up?"; "Not much, I'm just
+sitting here."). Brief 556.
+Next: 555, 556; 549 on a go; HIS WORD on the call; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2861,7 +2863,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 555 (`docs/tasks/555-a-nightly-child-s-failed-model-call-reaches-the-log.md`): NOW, in its gate; then the 11-19 08:45Z night's counts; 549 waits for a go after three nights of 548. 476-554 LANDED (554: b6aa6f09); 518, 523, 524, 529 reads, no commit.
+2a. 555 (`docs/tasks/555-a-nightly-child-s-failed-model-call-reaches-the-log.md`): NOW, in its gate; then 556 (`docs/tasks/556-asked-whats-up-after-a-bid-the-robot-says-what-it-wanted.md`); then the 11-19 08:45Z night's counts; 549 waits for a go after three nights of 548. 476-554 LANDED (554: b6aa6f09); 518, 523, 524, 529 reads, no commit.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.

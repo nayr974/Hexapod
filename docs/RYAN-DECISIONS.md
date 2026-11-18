@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 204. A bid still has no reason when he asks (his own session, 2026-11-18 19:12Z)
+
+**What.** His second report of this, after decision 141 (briefs 355, 367, 374). **His words:** "The robot still doesn't seem to ever have a reason for a bid when I ask it. Most recent example, it flashed it's eyes. I asked \"What's up?\" It answered \"Not much, I'm just sitting here.\"" **Effect.** Brief 556: the instance is read to find which link is broken (what flashed the eyes, whether it had a cause, whether the cause reached his turn), then every attention-drawing act records its cause and his next turn inside the reply window carries it; an act with nothing behind it says its honest plain cause or counts as an empty bid; no invented reasons.
+
 ### 203. No spoken "forget this person" (his own session, 2026-11-18 17:27Z)
 
 **What.** 550 built a tool by which he could tell the robot to forget a person; gx10-2 held it before the gate and the planning session asked him (a) whether the robot should act on a spoken request and (b) whether forget means hidden-but-kept or erased. **His words:** "I don't know that I should be able to tell the robot to forget anything, I don't see the use-case" **Effect.** `forget_person` is not offered to the model and is not wired; no erasing is built; 550's other parts (aliases, the traces a forgotten page left) stand. The older route by which he withdraws a single fact is left as it is: his words do not name it, and it is also how a wrong fact is corrected; it is removed only if he says so.
