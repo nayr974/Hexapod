@@ -2331,7 +2331,10 @@ reading the day's and previous day's episodes. RULED INSIDE 542: the landing's l
 `mind.interests` is closed by `interests.LOCK` (`interests.one_writer`), all five writers on it, pinned by
 test. `resolved_check raised` now carries exc_info. RULED INTO 543: the turn where he told a since-forgotten
 fact stays a candidate; a forgotten fact's turn is no candidate. 543 also raises the SPA gzip cap (26 B left).
-Next: 543-548, 550 (topic pages, a landing each); 549 on a go; HIS WORD on the call; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+542 CORRECTED by gx10-2 (2026-11-18 03:59Z): THE RACE IS NARROWED, NOT CLOSED. `interests.LOCK` is per-process; the
+nightly legs run in spawned children, so a tool-thread write between a child's re-read and its save is still
+lost. 543 shrinks the window (the card leg re-reads after each model call). 551 closes it at the store.
+Next: 543 (landing as built), 551, 544-548, 550; 549 on a go; HIS WORD on the call; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2749,7 +2752,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 543-548, 550 (topic pages, a landing each; 549 waits) -> then briefs from it and his reports. THE PLANNING
+party once 347 is done. Order: 543 -> 551 (a state row written from two processes loses no update) -> 544-548, 550 (topic pages, a landing each; 549 waits) -> then briefs from it and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2772,7 +2775,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 543 (`docs/tasks/543-pages-3-the-card.md`): NOW, from `draft/topic-pages` 125acce59, plus: a forgotten fact's turn is no candidate; the SPA gzip cap is raised; then 544-548 and 550 in order (549 waits for a go). 476-542 LANDED (542: 979df706); 518, 523, 524, 529 reads, no commit.
+2a. 543 (`docs/tasks/543-pages-3-the-card.md`): NOW, landing as built, from `draft/topic-pages` 125acce59, plus: a forgotten fact's turn is no candidate; the SPA gzip cap is raised; then 551 (`docs/tasks/551-one-state-row-two-processes-no-lost-update.md`), then 544-548 and 550 in order (549 waits for a go). 476-542 LANDED (542: 979df706); 518, 523, 524, 529 reads, no commit.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
