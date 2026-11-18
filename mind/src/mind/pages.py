@@ -204,8 +204,14 @@ def save_page(store: StoreLike, page: dict[str, Any], *, now: float) -> bool:
     again, at most `ROW_ATTEMPTS` times, never re-running the writer (whose
     `page.*` ledger rows are already appended). Giving up is an ERROR with
     the row's key, and the row keeps the other writer's value."""
+    from . import page_cards
+
     key = page_key(str(page["id"]))
     for _ in range(ROW_ATTEMPTS):
+        #: BRIEF 547: a digest's rows are the page's rows at every save, so a
+        #: merge that kept this writer's digests over another's withdrawal
+        #: (or a withdrawal from a page with no card) still marks it stale.
+        page_cards.restale(page, now=now)
         page["counts"] = counts_of(page)
         page["ts"] = now
         page["at"] = iso(now)

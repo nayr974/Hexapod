@@ -4375,7 +4375,8 @@ PAGE_PARTS.push(r => {
   // Landing 7: the digests of the older rows, each line with its rows.
   (L.digests || []).forEach(d => {
     box.appendChild(el("p", { class: "dim" }, "Digest " + d.id + " (" + num(d.from) + " to " + num(d.to)
-      + ", " + d.rows + " rows)" + (d.stale ? " STALE" : "") + (d.merged_into ? " now in " + d.merged_into : "")));
+      + ", " + d.rows + " rows)" + (d.stale ? " STALE" : "") + (d.merged_into ? " now in " + d.merged_into : "")
+      + (d.retired ? " retired " + d.retired : "")));
     (d.lines || []).forEach(line => {
       box.appendChild(el("p", null, line.text));
       box.appendChild(pagePath(line.rows));

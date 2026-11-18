@@ -278,3 +278,43 @@ def test_the_list_shows_each_pages_want_against_its_bar(client, seeded) -> None:
     assert [j["why"] for j in row["jumps"]] == ["a cited row left the page"]
     body = client.get(f"{PAGES_PREFIX}/allison", headers=auth()).json()
     assert body["levels"]["earlier"] == [] and body["levels"]["unsure"] == []
+
+
+# ------------------------------------------------ landing 7: the digests
+
+
+def test_one_page_shows_its_digests_each_line_with_its_rows(client, seeded,
+                                                            monkeypatch) -> None:
+    """3.9 (a), on the review page: each digest with its span, its rows, and
+    every line's path to the rows under it; a withdrawn row leaves it stale."""
+    from mind import page_cards
+
+    at = _carded(seeded)
+    for n, thing in enumerate(("gardening", "sailing", "pottery", "chess", "baking")):
+        H.told_fact(seeded, "Allison", f"Allison likes {thing}", kind="pref",
+                    run_id=f"run-l{n}")
+    monkeypatch.setattr(page_cards, "INPUT_TOKENS", 60)
+    monkeypatch.setattr(page_cards, "SPAN_TOKENS", 40)
+
+    def digest(messages):
+        rows = H.shown_rows(messages)
+        liked = [t for t, line in rows.items() if " likes " in line] or list(rows)
+        return {"lines": [{"text": "She likes several pastimes", "refs": liked}]}
+
+    H.night(seeded, at, H.Gateway(digest, H.card_reply(
+        known=[("She is his partner", ["Allison is his partner"])])))
+    (made,) = pages.load_page(seeded, "allison")["digests"]
+    gone = made["lines"][0]["refs"][0]
+    assert len(made["refs"]) > 1, "a digest of one row would be retired, not stale"
+    #: The withdrawal's own path (what `forget_fact` and `_withdraw` call).
+    assert pages.withdraw(seeded, gone, now=H.night_now(at)) == ["allison"]
+
+    body = client.get(f"{PAGES_PREFIX}/allison", headers=auth()).json()
+
+    (shown,) = body["levels"]["digests"]
+    assert shown["id"] == made["id"] and shown["from"] and shown["to"]
+    assert shown["stale"] is True and shown["merged_into"] is None and shown["retired"] is None
+    (line,) = shown["lines"]
+    assert line["text"] == "She likes several pastimes"
+    assert line["rows"] and all(r["ref"] != gone for r in line["rows"])
+    assert "L.digests || []" in SPA.read_text(encoding="utf-8")

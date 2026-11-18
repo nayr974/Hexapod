@@ -144,9 +144,12 @@ def levels(page: Mapping[str, Any], lines: Mapping[str, str]) -> dict[str, Any]:
         "open": list(page.get("open") or ()),
         "doing": list(page.get("doing") or ()),
         #: Landing 7: the digests, each line with its path to its rows; a
-        #: stale one says so, and one distilled into a longer span says which.
+        #: stale one says so, one distilled into a longer span says which, and
+        #: one retired (no row left under it) says when.
         "digests": [{"id": d.get("id"), "from": d.get("from"), "to": d.get("to"),
                      "stale": bool(d.get("stale")), "merged_into": d.get("merged_into"),
+                     #: BRIEF 547: a digest with no row left, retired in code.
+                     "retired": d.get("retired_at"),
                      "rows": len(d.get("refs") or ()),
                      "lines": [{"text": line.get("text"), "rows": rows_of(line.get("refs"))}
                                for line in (d.get("lines") or ())
