@@ -122,6 +122,9 @@ REFUSED_PRIMARY = "he gets no page"
 REFUSED_NOT_MINTING = "this standing mints no page"
 REFUSED_NO_PAGE = "no page"
 WHY_WITHDRAWN = "withdrawn"
+#: 551 (planning's ruling, from 543's finding): a turn filed as a candidate
+#: before the fact it told was forgotten, and tied to the page by nothing else.
+WHY_FORGOTTEN_TOLD = "its only tie to this page is a fact he had forgotten"
 #: 541: the one unfiling that is not a ruling. A row withdrawn (forgotten,
 #: superseded, past its `valid_until`) leaves every page; told again under the
 #: same key it is in force again and is filed again. Every other reason (a
@@ -1217,13 +1220,67 @@ def withdraw(store: StoreLike, ref: str, *, now: float, why: str = WHY_WITHDRAWN
     Never raises."""
     left: list[str] = []
     try:
+        told = _told_by(store, ref)
         for page in all_pages(store):
-            if member(page, ref) is not None and unfile(store, page, ref, why=why, now=now):
+            changed = member(page, ref) is not None and unfile(store, page, ref, why=why,
+                                                               now=now)
+            changed = _unfile_told(store, page, told, now=now) or changed
+            if changed:
                 save_page(store, page, now=now)
                 left.append(str(page["id"]))
     except Exception:  # noqa: BLE001 - the withdrawal itself stands
         log.warning("pages: a withdrawn row was not unfiled", exc_info=True)
     return left
+
+
+def _told_by(store: StoreLike, ref: str) -> dict[str, frozenset[str]]:
+    """551: when `ref` is a FORGOTTEN fact, `{turn ref: the forgotten facts'
+    words}` for the turns of the run it was told in (`forgotten_told`, 543's
+    one reading of it); else nothing. Reads only."""
+    try:
+        row = store.get("state", ref)
+    except Exception:  # noqa: BLE001
+        return {}
+    payload = (row or {}).get("json")
+    if not isinstance(payload, Mapping) or payload.get("status") != FACT_FORGOTTEN:
+        return {}
+    rid = str(payload.get("run_id") or "").strip()
+    if not rid:
+        return {}
+    mine = {f"t{r.get('id')}" for r in store.query(
+        "turns", where={"run_id": rid, "role": "user"}, limit=TOLD_IN_TURNS)}
+    return {k: v for k, v in forgotten_told(store).items() if k in mine}
+
+
+def _unfile_told(store: StoreLike, page: dict[str, Any], told: Mapping[str, frozenset[str]],
+                 *, now: float) -> bool:
+    """551: unfile from `page` each CANDIDATE turn (route 3, `via: matched`)
+    that told a forgotten fact and does not name the page on its own words
+    (`match_page_without`, the rule 543 put on new candidates). One
+    `page.unfiled` row each, with the reason; nothing deleted. Pure of the
+    page row save (the caller saves)."""
+    if not told or page.get("forgotten"):
+        return False
+    gone = [m for m in members(page) if m.get("ref") in told and m.get("kind") == K_TURN
+            and m.get("via") == VIA_MATCHED]
+    if not gone:
+        return False
+    from . import subject as _subject
+
+    state = interests.load(store)
+    entry = interests.by_id(state, str(page.get("id") or "")) or {
+        "topic": page.get("name") or ""}
+    lex = _subject.lexicon(store, interests_state=state)
+    changed = False
+    for m in gone:
+        ref = str(m["ref"])
+        rows = store.query("turns", where={"id": int(ref[1:])}, limit=1) \
+            if ref[1:].isdigit() else []
+        text = str((rows[0] if rows else {}).get("text") or m.get("text") or "")
+        if match_page_without(text, told[ref], entry, lex):
+            continue  # it names the page on its own words: it stays
+        changed = unfile(store, page, ref, why=WHY_FORGOTTEN_TOLD, now=now) or changed
+    return changed
 
 
 # --------------------------------------------------------------- the readers

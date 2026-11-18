@@ -381,3 +381,50 @@ def test_the_guarded_saves_are_compare_and_sets(monkeypatch) -> None:
     from brain.store.read_ahead import ReadAhead
 
     assert "set_if" in vars(ReadAhead), "the read-ahead front does not forward set_if"
+
+
+# ------------- 543's finding: a candidate filed before its fact was forgotten
+
+
+def _tell(store: Any, turn_text: str, fact: str, *, run_id: str) -> tuple[int, str]:
+    turn = H.his_turn(store, turn_text, run_id=run_id)
+    got = H.call(store, "remember_fact", {"who": "Allison", "fact": fact, "kind": "relation"},
+                 run_id=run_id)
+    assert got["ok"], got
+    return turn, str(got["key"])
+
+
+@pytest.fixture()
+def told(tmp_path):
+    with Store.open(tmp_path / "told-551.db") as store:
+        yield store
+
+
+def test_forgetting_a_fact_unfiles_the_candidate_it_alone_put_on_the_page(told) -> None:
+    """Planning's ruling: the telling turn was filed as a candidate while the
+    fact stood; forgetting the fact unfiles it then (one `page.unfiled` row
+    with the reason; nothing deleted), so it leaves the list."""
+    at = H.wall(told)
+    turn, key = _tell(told, "Allison is my partner", "Allison is his partner", run_id="run-a")
+    H.run_pages(told, at)
+    assert pages.member(pages.load_page(told, "allison"), f"t{turn}")["held"] \
+        == pages.HELD_CANDIDATE
+
+    assert H.call(told, "forget_fact", {"key": key})["ok"]
+
+    page = pages.load_page(told, "allison")
+    assert f"t{turn}" not in H.refs(page)
+    assert page["unfiled"][f"t{turn}"] == pages.WHY_FORGOTTEN_TOLD
+    (row,) = [r for r in H.events(told, pages.EV_UNFILED) if r["ref"] == f"t{turn}"]
+    assert row["why"] == pages.WHY_FORGOTTEN_TOLD and row["page"] == "allison"
+
+
+def test_a_candidate_that_names_the_page_on_its_own_words_stays(told) -> None:
+    at = H.wall(told)
+    turn, key = _tell(told, "Allison is my partner", "She is his partner", run_id="run-b")
+    H.run_pages(told, at)
+    assert H.call(told, "forget_fact", {"key": key})["ok"]
+
+    got = pages.member(pages.load_page(told, "allison"), f"t{turn}")
+    assert got is not None and got["held"] == pages.HELD_CANDIDATE
+    assert not [r for r in H.events(told, pages.EV_UNFILED) if r["ref"] == f"t{turn}"]
