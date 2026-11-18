@@ -2307,7 +2307,14 @@ stopped/started via :8000, down 00:04:56-00:05:12Z). A new v2 frame `sfx_levels`
 PUT refused 400 outside 0-4, converge step 6 after volume; an old body is tolerated and the knob says not
 applied. Live: all three read 1.0, "applied: the body holds this level"; left at default for him. Noted: these
 three answer 400 on a bad value, every other knob 422.
-Next: 534, 537, 541-548, 550; 549 on a go; HIS WORD on the call; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+534 DONE (2026-11-18 00:45Z; 652712c5 on origin 00:34:48Z 11-18, published 00:35:03Z, W0 E0). `_drive` calls `_stream_his`
+for his voice turns: a failure before audio (run.seq == 0) is retried once on the same run; a turn whose tool
+ran, a refused connect and a stall get no retry, only the fixed line "Sorry, I lost that. Could you say it
+again?", sent as the run's own delta so TTS speaks it and the rows are written; `runs.error` keeps the cause,
+plus a `turn_recovery` row; a barge or his new speech aborts the retry. 423's offline line now plays only when
+no text arrived (it had played after half a reply). 7 engine-contract tests moved from voice to web turns to
+stay off the retry path. Live: 0 ERROR runs on his 207 turns since 11-14.
+Next: 537, 541-548, 550; 549 on a go; HIS WORD on the call; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2725,7 +2732,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 534 (an error on his turn does not end in silence) -> 537 (test_wait_on passes whatever else runs) -> 541-548, 550 (topic pages, a landing each; 549 waits) -> then briefs from it and his reports. THE PLANNING
+party once 347 is done. Order: 537 (test_wait_on passes whatever else runs) -> 541-548, 550 (topic pages, a landing each; 549 waits) -> then briefs from it and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2748,7 +2755,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 534 (`docs/tasks/534-an-error-on-his-turn-does-not-end-in-silence.md`): NOW; then 537 (`docs/tasks/537-test-wait-on-passes-whatever-else-runs.md`), then 541-548 and 550 (`docs/tasks/541-pages-1-pages-by-key.md` onward; 549 waits for a go). 476-540 LANDED (536: a47785a7, body 0.8.20); 518, 523, 524, 529 reads, no commit.
+2a. 537 (`docs/tasks/537-test-wait-on-passes-whatever-else-runs.md`): NOW; then 541-548 and 550 (`docs/tasks/541-pages-1-pages-by-key.md` onward; 549 waits for a go). 476-540 LANDED (534: 652712c5); 518, 523, 524, 529 reads, no commit.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
