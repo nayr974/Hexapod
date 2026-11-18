@@ -528,7 +528,15 @@ def test_the_card_leg_touches_no_raw_row(store) -> None:
 
     H.run_cards(store, at, H.Gateway(two_lines()))
 
-    H.unchanged(before, H.raw_rows(store))
+    #: BRIEF 545 MOVES THIS PIN, knowingly: the leg now arms its gaps as
+    #: questions (3.6), so it ADDS the page's own `curiosity.<slug>` rows and
+    #: curiosity's render; every row present before is byte-equal.
+    after = H.raw_rows(store)
+    added = set(after["state"]) - set(before["state"])
+    assert added and all(k.startswith("curiosity.") or k == "mind.curiosity"
+                         for k in added), added
+    after["state"] = {k: v for k, v in after["state"].items() if k not in added}
+    H.unchanged(before, after)
 
 
 # ------------------------------- 543: one writer, and never across a call

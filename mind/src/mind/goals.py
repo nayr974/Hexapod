@@ -3046,6 +3046,8 @@ def prepare_step(store: StoreLike, now: float, *, goal_id: str = "",
             #: they are fenced as data too (the source is the topic's own).
             lines.append("What you know on it so far:\n" + fenced_reading(
                 [{"text": topics.with_details(row), "source": key}]))
+    #: BRIEF 545 (3.6 names `prepare_step`): the card of the goal's subject.
+    lines += page_lines(store, goal)
     last = k + 1 >= len(plan)
     lines.append(f"Now do step {k + 1} of {len(plan)}: {plan[k]}."
                  + (" This is the last step: write the finished thing in full."
@@ -4917,7 +4919,8 @@ KNOWN_ALREADY = "the page already holds the answer"
 
 def goal_page(store: StoreLike | None, goal: Mapping[str, Any]) -> dict[str, Any] | None:
     """The page of a goal's subject (its `subject`, else the interest it
-    cites or feeds), with a written card; None otherwise. Never raises."""
+    cites or feeds), with a written card and still steering
+    (`page_cards.steers`); None otherwise. Never raises."""
     if store is None:
         return None
     about = goal_subject(goal) or " ".join(str(goal.get(INTEREST_FIELD) or "").split())
@@ -4927,7 +4930,9 @@ def goal_page(store: StoreLike | None, goal: Mapping[str, Any]) -> dict[str, Any
         from . import page_cards, pages
 
         page = pages.lookup(store, about)
-        if page is None or page.get("forgotten") or not page_cards.has_card(page):
+        #: BRIEF 545 (3.5): a quiet page (its interest faded) stops steering
+        #: goals, as a tombstone and a merged-away page never did.
+        if page is None or not page_cards.steers(page):
             return None
         return page
     except Exception:  # noqa: BLE001 - a step is written without it

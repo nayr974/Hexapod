@@ -238,3 +238,23 @@ def test_the_list_shows_the_index_as_it_would_be_sealed(client, seeded) -> None:
     assert "- Allison: his partner" in index["text"]
     assert 0 < index["tokens"] <= index["budget"] == blocks.PAGES_INDEX_BUDGET_TOKENS
     assert index["on_turn"] == ["allison"]
+
+
+# ------------------------------------------- landing 5: the armed questions
+
+
+def test_one_page_shows_the_question_each_gap_armed(client, seeded) -> None:
+    """545 (3.6, 3.8): the review page shows what the landing built: each
+    missing line's question, its route (a lookup first) and nights armed,
+    and the question is one of the page's rows. Fails with `asks` removed
+    from `pages_views.levels`."""
+    _carded(seeded)
+
+    body = client.get(f"{PAGES_PREFIX}/allison", headers=auth()).json()
+
+    (ask,) = body["levels"]["asks"]
+    assert ask["line"] == "what she does there" and ask["route"] == "search"
+    assert ask["n"] == 1 and ask["key"].startswith("curiosity.about-allison")
+    assert ask["key"] in {m["ref"] for m in body["members"]}
+    assert 'table(["line", "route", "n", "answered", "key", "at"], L.asks' in \
+        SPA.read_text(encoding="utf-8")

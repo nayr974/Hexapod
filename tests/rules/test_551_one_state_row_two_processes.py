@@ -356,7 +356,9 @@ def test_every_writer_of_the_rows_is_a_guarded_writer() -> None:
             bare.append(f"{src.relative_to(ROOT)}:{node.lineno} {node.name}")
     assert not bare, f"a writer of the row is not guarded: {bare}"
     assert {"interests.feed", "interests.nightly", "pages.nightly", "pages.file_written",
-            "pages.withdraw", "page_cards.write_card", "page_cards.settle"} <= found
+            "pages.withdraw", "page_cards.write_card", "page_cards.settle",
+            #: BRIEF 545: the night's gap arming saves the page row.
+            "page_cards.arm_page"} <= found
 
 
 def test_the_guarded_saves_are_compare_and_sets(monkeypatch) -> None:

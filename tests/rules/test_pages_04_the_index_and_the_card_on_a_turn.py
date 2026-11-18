@@ -187,8 +187,11 @@ def test_a_reseal_refreshes_the_turns_list_and_not_the_index(store) -> None:
     assert result and result["ran"] and result["ok"], result
     after = brain.assembler.prefix
     assert after != before and "hallway light" in after, "the re-seal did not run"
-    assert brain.prelude.pages_index == sealed and "Priya" not in after
     start = before.index(blocks.PAGES_INDEX_HEADER)
+    #: BRIEF 545 MOVES THIS PIN: Priya's card arms her gap as a question
+    #: (3.6), which `## On my mind` carries after the re-seal; her name is
+    #: still in no byte up to the end of the sealed index.
+    assert brain.prelude.pages_index == sealed and "Priya" not in after[:start + len(sealed)]
     assert after[:start + len(sealed)] == before[:start + len(sealed)], \
         "a byte up to the end of the index moved at a re-seal"
     assert "priya" in [e["id"] for e in brain.assembler.pages_on_turn]

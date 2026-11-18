@@ -797,14 +797,11 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     #: 3.6: every live carded page's gaps, armed or re-armed. No model call,
     #: so it runs on a model-free night too.
     out["questions"] = {"armed": 0, "rearmed": 0, "asked": 0}
-    for page in pages.all_pages(store):
-        if not steers(page) or not (page.get("missing") or page.get("unsure")
-                                    or page.get("asks")):
+    for listed in pages.all_pages(store):
+        if not arms(listed):
             continue
         try:
-            got = arm_missing(store, page, now=now)
-            pages.save_page(store, page, now=now)
-            for name, n in got.items():
+            for name, n in arm_page(store, str(listed["id"]), now=now).items():
                 out["questions"][name] += n
         except Exception:  # noqa: BLE001 - a question never costs the cards
             log.warning("page_cards: a page's gaps were not armed", exc_info=True)
@@ -904,7 +901,7 @@ def answers(page: Mapping[str, Any], text: object, lexicon: Any = None) -> Any:
     if not known:
         return _subject.Match()
     names = _subject.union(*(_subject.words(n) for n in (
-        page.get("name"), *((page.get("names") or ())))))
+        page.get("name"), *(page.get("names") or ()))))
     asked = frozenset(_subject.words(
         _subject._TIMING_RE.sub("", str(text or "")))) - frozenset(names)
     said = frozenset(_subject.words(text))
@@ -920,9 +917,35 @@ def answers(page: Mapping[str, Any], text: object, lexicon: Any = None) -> Any:
     return _subject.Match()
 
 
-def question_for(page: Mapping[str, Any], line: object) -> str:
-    """The question a gap arms, in the page's own words."""
-    return truncate(f"About {page.get('name')}: {' '.join(str(line or '').split())}", 300)
+def question_for(page: Mapping[str, Any], line: object, *, to_him: bool = False) -> str:
+    """The question a gap arms, in the page's own words. `to_him`: the one
+    put to him after the lookup row closed (BRIEF 545: its own words, so its
+    own row; the closed row is never written over)."""
+    said = " ".join(str(line or "").split())
+    if to_him:
+        return truncate(f"To ask him about {page.get('name')}: {said}", 300)
+    return truncate(f"About {page.get('name')}: {said}", 300)
+
+
+def arms(page: Mapping[str, Any]) -> bool:
+    """Has this page gaps to arm (or questions it armed to follow) tonight?"""
+    return steers(page) and bool(page.get("missing") or page.get("unsure")
+                                 or page.get("asks"))
+
+
+@interests.one_writer
+def arm_page(store: StoreLike, pid: str, *, now: float) -> dict[str, int]:
+    """BRIEF 545: one page's gaps armed (`arm_missing`), the page row read
+    HERE and saved by `pages.save_page` inside this guarded writer (551): a
+    row the brain filed to the page meanwhile is merged onto, never dropped,
+    and the save merges rather than re-running, so no question is armed
+    twice. {} for a page that no longer arms."""
+    page = pages.load_page(store, pid)
+    if page is None or not arms(page):
+        return {}
+    got = arm_missing(store, page, now=now)
+    pages.save_page(store, page, now=now)
+    return got
 
 
 def arm_missing(store: StoreLike, page: dict[str, Any], *, now: float) -> dict[str, int]:
@@ -948,33 +971,58 @@ def arm_missing(store: StoreLike, page: dict[str, Any], *, now: float) -> dict[s
     for line in lines:
         lid = kid(line)
         before = was.get(lid) if isinstance(was.get(lid), Mapping) else None
-        route = ROUTE_LOOKUP
+        route, text = ROUTE_LOOKUP, question_for(page, line)
         if before is not None:
             row = read_state_raw(store, str(before.get("key") or ""))
-            if row is not None and str(row.get("status") or "") == "resolved"                     and str(row.get("resolved_source") or "").strip():
+            if row is not None and str(row.get("status") or "") == curiosity.RESOLVED \
+                    and str(row.get("resolved_source") or "").strip():
                 #: It was ANSWERED. The answer is filed to the page
                 #: (`pages.collect_answers`) and the line is the writer's to
                 #: retire; the answered row is never re-armed over.
                 asks[lid] = {**before, "answered": True}
                 continue
+            if row is not None and not curiosity.is_open(row) \
+                    and before.get("route") == ROUTE_ASK_HIM:
+                #: BRIEF 545: the question PUT TO HIM closed with nothing
+                #: sourced. One lookup and one question per gap: it is not
+                #: asked again (the line stays for the writer to retire).
+                asks[lid] = {**before, "closed": True}
+                continue
             tried = row is None or not curiosity.is_open(row) or bool(row.get("log"))
             if tried or before.get("route") == ROUTE_ASK_HIM:
                 route = ROUTE_ASK_HIM
-        # DRAFT-UNVERIFIED: a re-arm of an open row is `curiosity.add`'s own spike;
-        # `spike` has a refractory branch this draft did not read to the end.
-        made = curiosity.add(store, question_for(page, line), now=now,
-                             about=name if person else "", resolve_via=route,
-                             origin=ASK_ORIGIN)
-        key = str(made.get("key") or (before or {}).get("key") or "")
+                #: Its own words re-arm its own row (the question to him may
+                #: be on a row of its own, below).
+                text = str(before.get("question") or text)
+                if row is not None and not curiosity.is_open(row):
+                    #: BRIEF 545: the lookup row CLOSED with the line still
+                    #: missing. The question to him is its own row; the
+                    #: closed one is never written over (`curiosity.add`).
+                    text = question_for(page, line, to_him=True)
+        #: The draft's DRAFT-UNVERIFIED, resolved (545): a re-arm of the open
+        #: row is `add`'s spike, and `spike`'s refractory branch needs an OPEN
+        #: row marked `resolved_frivolous`, which no writer leaves, so a gap's
+        #: re-arm is never cooled (run with the knob on in the 545 tests).
+        made = curiosity.add(store, text, now=now, about=name if person else "",
+                             resolve_via=route, origin=ASK_ORIGIN)
+        key = str(made.get("key") or "")
         if not key:
+            #: Dropped (every key of its words resolved): nothing is armed.
+            if before is not None:
+                asks[lid] = dict(before)
             continue
-        out["armed" if made.get("action") == "added" else "rearmed"] += 1
-        if route == ROUTE_ASK_HIM:
-            curiosity.reroute(store, key, ROUTE_ASK_HIM, now=now)
-            out["asked"] += 1
+        if made.get("action") == "added":
+            out["armed"] += 1
+            out["asked"] += int(route == ROUTE_ASK_HIM)
+        else:
+            out["rearmed"] += 1
+            if route == ROUTE_ASK_HIM and curiosity.reroute(store, key, ROUTE_ASK_HIM,
+                                                            now=now):
+                out["asked"] += 1
         pages.file(store, page, key, kind=pages.K_CURIOSITY, via=pages.VIA_KEY,
                    standing=pages.THOUGHT, now=now, dirty=False)
-        asks[lid] = {"key": key, "route": route, "line": line, "at": iso(now),
+        asks[lid] = {"key": key, "route": route, "line": line, "question": text,
+                     "at": iso(now),
                      "n": int((before or {}).get("n") or 0) + 1}
     page["asks"] = asks
     return out
@@ -999,7 +1047,8 @@ def record_pass(store: StoreLike, out: Mapping[str, Any], *, now: float) -> None
 
 
 __all__ = [
-    "ASK_ORIGIN", "ROUTE_ASK_HIM", "ROUTE_LOOKUP", "answers", "arm_missing",
+    "ASK_ORIGIN", "ROUTE_ASK_HIM", "ROUTE_LOOKUP", "answers", "arm_missing", "arm_page",
+    "arms",
     "question_for", "steers",
     "CARD_FOR_HEADER", "card_for",
     "CARD_SCHEMA", "CONSUMER", "INPUT_TOKENS", "KNOWN_MAX", "NOT_CONFIRMED", "PASS_EVENT",
