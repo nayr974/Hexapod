@@ -4376,6 +4376,11 @@ PAGE_PARTS.push(r => {
     box.appendChild(el("p", { class: "dim" }, "Earlier (as of " + num(k.as_of) + "): " + k.text));
     box.appendChild(pagePath(k.rows));
   });
+  // Landing 10: the other names it goes by, each with the rows it rests on.
+  (L.names || []).forEach(n => {
+    box.appendChild(el("p", null, "Also called: " + n.name));
+    box.appendChild(pagePath(n.rows));
+  });
   // Landing 7: the digests of the older rows, each line with its rows.
   (L.digests || []).forEach(d => {
     box.appendChild(el("p", { class: "dim" }, "Digest " + d.id + " (" + num(d.from) + " to " + num(d.to)

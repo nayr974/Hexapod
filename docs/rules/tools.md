@@ -14,6 +14,7 @@ Section 0 is printed by `tools/tool_inventory.py --write` and held equal to the 
 | `recall_memory` | Search your own memory on purpose, when the automatic recall has not already given you what you need. | 10 s | voice turn, inner life | - |
 | `remember_fact` | Remember one durable fact about a person -- who they are, what they like, how they are related to someone, something true of them that will still be true tomorrow. | 5 s | voice turn | - |
 | `forget_fact` | Forget a fact you were told that is wrong or no longer true, when he says 'forget that' or 'that's not true any more'. | 5 s | voice turn | - |
+| `forget_person` | Forget a person entirely, only when he asks you to in his own words now: 'forget Allison', 'forget what I said about Allison'. | 5 s | voice turn | - |
 | `mark_moment` | Mark this moment as one worth remembering -- something happened that you want to be able to look back on. | 5 s | voice turn | - |
 | `note_curiosity` | Note a question you actually want the answer to and cannot answer now -- something you would chase up later, not a rhetorical one. | 5 s | voice turn | - |
 | `intend` | Keep a plan of your own for the next good opening: when one of the listed things happens, do one act (look, say, tell, ask, play or search). | 5 s | voice turn | - |

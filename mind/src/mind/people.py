@@ -1175,9 +1175,39 @@ def note(store: StoreLike, name: str, text: str, *, date: str, warmth: float = 0
     return True
 
 
+def forget(store: StoreLike, name: str, *, purge: bool = False, now: float | None = None,
+           report: dict[str, Any] | None = None) -> bool:
+    """s7: the whole person -- record and archive -- and a tombstone; and
+    (TOPIC PAGES 3.5) their page, whether or not there was ever a record
+    (someone only heard about has a page and no record), at once.
+
+    The record half is its own guarded writer (`_forget_record`) and the page
+    half another (`pages.forget_page`), run after it: BRIEF 550, the draft ran
+    the page half inside the record's run, where a moved interests row re-ran
+    the whole forget (a second `forget` ledger row). `now` is the caller's
+    clock (the page's stamps); `report`, when given, is filled with what the
+    page half did. Returns whether there was a record."""
+    import time as _time
+
+    existed = _forget_record(store, name, purge=purge)
+    try:
+        from . import pages
+
+        done = pages.forget_page(store, slug(name),
+                                 now=_time.time() if now is None else float(now))
+    except Exception:  # noqa: BLE001 - the forgotten list stands; the nightly clears it
+        log.warning("people: the forgotten person's page was not cleared", exc_info=True)
+        done = {"page": False, "questions": [], "unlinked": [], "vector": False,
+                "error": True}
+    if report is not None:
+        report.update(done)
+    return existed
+
+
 @row_writer
-def forget(store: StoreLike, name: str, *, purge: bool = False) -> bool:
-    """s7: the whole person -- record and archive -- and a tombstone."""
+def _forget_record(store: StoreLike, name: str, *, purge: bool = False) -> bool:
+    """`forget`'s record half: the record leaves `people`, the name goes on
+    `forgotten`, the archive goes too when `purge`; one `forget` ledger row."""
     key = slug(name)
     state = load(store)
     people = dict(state.get("people") or {})

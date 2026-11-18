@@ -1333,6 +1333,67 @@ FORGET_PARAMETERS: Mapping[str, Any] = {
 FACT_RETRACTED_EVENT = "fact.retracted"
 FACT_SUPERSEDED_EVENT = "fact.superseded"
 
+#: BRIEF 550 (personality.md 7.4, topic pages 3.5 and ruling 1): his "forget
+#: <person>" reaches `people.forget` here, its one live caller. What it does
+#: is the existing mechanism's, and nothing is deleted outright: each of the
+#: person's facts in force is RETRACTED (marked, as `forget_fact` marks one);
+#: `people.forget` takes the record out of `mind.people` and puts the name on
+#: its `forgotten` list (the archive is kept: no purge); the page becomes a
+#: tombstone with its ties, vector and open questions cleared
+#: (`pages.forget_page`). Every ledger row stays.
+FORGET_PERSON_DESCRIPTION = (
+    "Forget a person entirely, only when he asks you to in his own words now: "
+    "'forget Allison', 'forget what I said about Allison'. Everything you keep "
+    "about them goes: what you were told, their page, your questions about "
+    "them. Never for a passing remark, never because someone else said it. "
+    "Say back what was forgotten (the `said` line)."
+)
+
+FORGET_PERSON_PARAMETERS: Mapping[str, Any] = {
+    "type": "object",
+    "properties": {
+        "who": {"type": "string", "description": "The person to forget, by name."},
+        "why": {"type": "string", "description": "Why, in his words. One line."},
+    },
+    "required": ["who"],
+    "additionalProperties": False,
+}
+
+FORGET_PERSON_EVENT = "forget_person"
+#: What a turn of his must say for the tool to act: a form of "forget".
+_FORGET_WORD = re.compile(r"\bforg[eo]t(?:s|ten|ting)?\b")
+_WORD = re.compile(r"[a-z0-9]+")
+FORGET_NOT_ASKED = ("refused: his own words on this turn must ask to forget them by "
+                    "name; nothing was forgotten")
+FORGET_NOT_HIS = ("refused: only his own turn can ask to forget a person; nothing "
+                  "was forgotten")
+FORGET_NOT_A_PERSON = "refused: that is not someone I can forget"
+
+
+def asked_to_forget(store: Any, run_id: str, names: Sequence[str]) -> str:
+    """BRIEF 550: "" when the run's OWN asking turn (its `turns` row, written
+    before any tool runs) is his -- `voice` or `web`, never `overheard`, never
+    a turn the robot started -- and says "forget" and names the person by one
+    of `names`; else the refusal. An overheard line is never the asking turn:
+    it has no run. Reads one indexed query."""
+    from ..row_keys import HIS_TURN_SOURCES
+
+    rows = store.query("turns", where={"run_id": run_id, "role": "user"}, limit=4) \
+        if run_id else []
+    his = [r for r in rows if r.get("source") in HIS_TURN_SOURCES]
+    if not his:
+        return FORGET_NOT_HIS
+    for row in his:
+        text = " ".join(str(row.get("text") or "").lower().split())
+        said = set(_WORD.findall(text))
+        if not _FORGET_WORD.search(text):
+            continue
+        for name in names:
+            words = _WORD.findall(str(name or "").lower())
+            if words and set(words) <= said:
+                return ""
+    return FORGET_NOT_ASKED
+
 MARK_DESCRIPTION = (
     "Mark this moment as one worth remembering -- something happened that you "
     "want to be able to look back on. One line saying what it was, in your own "
@@ -1876,6 +1937,76 @@ def build(config: ToolsConfig) -> list[Tool]:
         return {"ok": True, "forgotten": keys,
                 "note": "forgotten; it will not be recalled again."}
 
+    async def forget_person(arguments: Mapping[str, Any], ctx: Any) -> dict[str, Any]:
+        """BRIEF 550: his "forget <person>" -- `people.forget`'s live caller."""
+        from mind import interests as mind_interests
+        from mind import pages as mind_pages
+        from mind import people as mind_people
+
+        from ..row_keys import HIS_TURN_SOURCES
+
+        if ctx.store is None:
+            return {"ok": False, "error": "memory unavailable (no store)"}
+        if not _mine(ctx):
+            return {"ok": False, "status": "refused", "error": NOT_MY_SESSION}
+        try:
+            _unknown(arguments, FORGET_PERSON_PARAMETERS["properties"])
+            who = _text(arguments, "who")
+            why = _text(arguments, "why", required=False)
+        except SchemaError as exc:
+            return {"ok": False, "error": str(exc)}
+        pid = mind_pages.person_id(who)
+        if not pid or pid == mind_pages.PRIMARY or mind_people.is_stranger_key(who):
+            return {"ok": False, "status": "refused", "error": FORGET_NOT_A_PERSON}
+        if ctx.turn_source not in HIS_TURN_SOURCES:
+            log.info("forget_person: refused, the turn is %r, not his", ctx.turn_source)
+            return {"ok": False, "status": "refused", "error": FORGET_NOT_HIS}
+
+        def work() -> dict[str, Any]:
+            store = ctx.store
+            state = mind_interests.load(store)
+            entry = mind_interests.by_id(state, pid)
+            names = [who, *(mind_pages.page_names(entry) if entry is not None else ())]
+            refused = asked_to_forget(store, str(ctx.run_id or ""), names)
+            if refused:
+                return {"ok": False, "status": "refused", "error": refused}
+            today = _today()
+            facts = []
+            for row in store.query("state", {"key": {"like": f"fact.{pid}.%"}}):
+                payload = row.get("json") if isinstance(row.get("json"), Mapping) else {}
+                key = str(row.get("key") or "")
+                if is_fact_key(key) and payload.get("fact") and fact_in_force(payload, today):
+                    facts.append(key)
+            for key in facts:
+                _withdraw(store, source, key, _base(ctx, FACT_RETRACTED_EVENT),
+                          status=FACT_RETRACTED, why=why or f"forget {who}")
+            report: dict[str, Any] = {}
+            record = mind_people.forget(store, who, now=time.time(), report=report)
+            _append_ledger(store, source, {**_base(ctx, FORGET_PERSON_EVENT), "who": who,
+                                           "person": pid, "why": why, "record": record,
+                                           "page": bool(report.get("page")),
+                                           "facts": facts,
+                                           "questions": list(report.get("questions") or ())})
+            gone = [p for p in (
+                "their record" if record else "",
+                "their page" if report.get("page") else "",
+                f"{len(facts)} fact{'' if len(facts) == 1 else 's'}" if facts else "",
+                (f"{len(report.get('questions') or ())} question"
+                 f"{'' if len(report.get('questions') or ()) == 1 else 's'}")
+                if report.get("questions") else "") if p]
+            said = (f"Forgotten {who}: " + ", ".join(gone) if gone
+                    else f"Forgotten {who}: there was nothing kept about them")
+            return {"ok": True, "forgotten": who, "record": record,
+                    "page": bool(report.get("page")), "facts": facts,
+                    "questions": list(report.get("questions") or ()),
+                    "said": said + ". Nothing about them will be recalled again."}
+
+        try:
+            return await asyncio.to_thread(work)
+        except Exception as exc:  # noqa: BLE001 - a refused write is a fact
+            log.warning("forget_person could not forget %s", pid, exc_info=True)
+            return {"ok": False, "error": f"could not forget them: {type(exc).__name__}: {exc}"}
+
     async def mark_moment(arguments: Mapping[str, Any], ctx: Any) -> dict[str, Any]:
         if ctx.store is None:
             return {"ok": False, "error": "memory unavailable (no store)"}
@@ -2399,6 +2530,16 @@ def build(config: ToolsConfig) -> list[Tool]:
             description=FORGET_DESCRIPTION,
             parameters=FORGET_PARAMETERS,
             executor=forget_fact,
+            timeout_s=5.0,
+            family=FAMILY,
+            read_only=False,
+        ),
+        #: BRIEF 550. A write (retracts facts, `people.forget`), quiet.
+        Tool(
+            name="forget_person",
+            description=FORGET_PERSON_DESCRIPTION,
+            parameters=FORGET_PERSON_PARAMETERS,
+            executor=forget_person,
             timeout_s=5.0,
             family=FAMILY,
             read_only=False,

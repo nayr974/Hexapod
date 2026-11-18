@@ -1157,7 +1157,10 @@ DROP_KINDS = ("expired", "ephemeral untouched 3 h", "durable untouched 30 d",
               #: BRIEF 444: a glance at a label the room already held.
               KNOWN_FIXTURE,
               #: BRIEF 486: a reflective arm let go for a stronger newcomer.
-              "displaced")
+              "displaced",
+              #: BRIEF 550: a question on or about a person he had forgotten
+              #: (`pages.forget_page`; `pages.REFUSED_FORGOTTEN`).
+              "forgotten")
 
 
 def drop_kind(why: str) -> str:

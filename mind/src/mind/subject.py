@@ -393,15 +393,29 @@ def lexicon_from(goals_state: Mapping[str, Any] | None = None,
     by_topic = {_key(e.get("topic")): e for e in entries if _key(e.get("topic"))}
     aliases: dict[str, list[frozenset[str]]] = {}
     for entry in entries:
+        #: BRIEF 550: a forgotten person's entry (`interests.FORGOTTEN_FIELD`,
+        #: spelled here because `subject` imports no engine) lends the
+        #: matcher no alias, whatever is left on it.
+        if entry.get("forgotten"):
+            continue
+        #: TOPIC PAGES (3.5): the other words a subject goes by, as its
+        #: nightly card writer named them (`names`, each grounded in a row;
+        #: `page_cards.accept_names`), feed the SAME alias rule as a merged
+        #: name: "the stand-up" can reach "his work". One speller. BRIEF 550:
+        #: a merged entry's names go to the page it was merged into.
+        others = [w for w in (words(n) for n in (entry.get("names") or ())) if w]
         into = entry.get("merged_into")
         if into:
             target = _merged_end(by_topic, entry)
             mine = words(entry.get("topic"))
-            if target is not None and mine:
-                aliases.setdefault(str(target.get("topic") or ""), []).append(mine)
+            if target is not None:
+                held = aliases.setdefault(str(target.get("topic") or ""), [])
+                held.extend([mine, *others] if mine else others)
             continue
         if str(entry.get("status") or "active") == "active":
             _add(entry.get("topic"), named=True)
+        if others:
+            aliases.setdefault(str(entry.get("topic") or ""), []).extend(others)
     for slot in (interests_state.get("themes") or {}).values():
         if isinstance(slot, Mapping):
             _add(slot.get("topic"), named=True)

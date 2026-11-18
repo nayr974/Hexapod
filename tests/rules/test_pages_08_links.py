@@ -682,6 +682,8 @@ def test_a_forgotten_page_leaves_no_name_on_the_pages_linked_to_it(store) -> Non
 
     trip = pages.load_page(store, "tofino-trip")
     assert trip["links"] == [] and trip["related"] == []
-    assert out["cleared"] == 1
+    #: BRIEF 550: the forget clears the vector itself, at once; the window's
+    #: `clear_forgotten` is the backstop and finds nothing left.
+    assert out["cleared"] == 0
     held = store.get("state", page_vectors.vector_key("allison"))["json"]
     assert held["vector"] is None

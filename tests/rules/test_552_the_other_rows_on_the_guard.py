@@ -370,7 +370,10 @@ WRITERS_OF: dict[str, set[tuple[str, str]]] = {
         "claim_timer", "release_timer", "fired_timer", "refresh_tasks",
         "record_task_finding", "closed_with", "_start_cursor")} | {
         ("inner_life", "_bind_intentions")},
-    PEOPLE: {("people", n) for n in ("note_seen", "note", "withdraw_fact", "forget")} | {
+    #: BRIEF 550: `forget`'s record half is its own guarded writer
+    #: (`_forget_record`); `forget` runs it, then the page half (`pages`).
+    PEOPLE: {("people", n) for n in ("note_seen", "note", "withdraw_fact",
+                                     "_forget_record")} | {
         ("receptivity", "write_counts"), ("receptivity", "discount_people")},
     "mind.goals": {("goals", n) for n in (
         "heard", "noticed", "raised", "count_plan_refused", "create_enrichment",

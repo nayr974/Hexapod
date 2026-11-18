@@ -367,7 +367,10 @@ def test_every_writer_of_the_rows_is_a_guarded_writer() -> None:
             "page_cards.write_digest",
             #: BRIEF 548: a proposed pair, the writer's rulings on it (the
             #: other page's save) and a linked page's nudge.
-            "page_links.propose_pair", "page_links.rule", "page_links.nudge_linked"} <= found
+            "page_links.propose_pair", "page_links.rule", "page_links.nudge_linked",
+            #: BRIEF 550: forgetting a person tombstones the page, drops the
+            #: ties other pages hold to it and marks the entry, at once.
+            "pages.forget_page"} <= found
 
 
 def test_the_guarded_saves_are_compare_and_sets(monkeypatch) -> None:

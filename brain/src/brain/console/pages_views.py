@@ -68,6 +68,8 @@ def _summary(page: Mapping[str, Any]) -> dict[str, Any]:
         #: BRIEF 553: the last card attempt: when, `written` or `failed`, and
         #: each call's reason, error, finish reason and reply length.
         "card_try": page.get("card_try"),
+        #: Landing 10: the other names the page goes by (the matcher's aliases).
+        "names": [str(n) for n in (page.get("names") or ())],
     }
 
 
@@ -164,6 +166,10 @@ def levels(page: Mapping[str, Any], lines: Mapping[str, str]) -> dict[str, Any]:
         "asks": [dict(a) for a in (page.get("asks") or {}).values()
                  if isinstance(a, Mapping)],
         "card": mind_cards.render_card(page) if mind_cards.has_card(page) else [],
+        #: Landing 10: the other names the page goes by (the one matcher's
+        #: aliases), each with the rows it rests on (struck with them).
+        "names": [{"name": str(n), "rows": rows_of((page.get("names_from") or {}).get(n))}
+                  for n in (page.get("names") or ())],
     }
 
 

@@ -31,7 +31,9 @@ log = logging.getLogger("brain.context.page_vectors")
 
 WRITER = "brain.context.page_vectors"
 #: NOT under `mind.page.`: `pages.all_pages` reads that prefix as page rows.
-VECTOR_PREFIX = "mind.page_vector."
+#: BRIEF 550: the one spelling is `mind.pages`'s, which clears a forgotten
+#: page's vector at the forget.
+VECTOR_PREFIX = mind_pages.VECTOR_PREFIX
 CONSUMER = "pages.embed"
 #: The vector's width (`embeddings` is `FLOAT[384]`, bge-small).
 DIMENSIONS = 384
@@ -48,7 +50,7 @@ EMBED_PRIORITY = 2
 
 
 def vector_key(pid: str) -> str:
-    return f"{VECTOR_PREFIX}{pid}"
+    return mind_pages.vector_key(pid)
 
 
 def vector_text(page: Mapping[str, Any]) -> str:
@@ -116,6 +118,12 @@ def _write(store: Any, rows: list[tuple[str, str, str]], made: list[list[float]]
     wrote = 0
     for (pid, text, card_at), vector in zip(rows, made, strict=False):
         if len(vector) != DIMENSIONS:
+            continue
+        #: BRIEF 550: the cards were read before the embed call; a page
+        #: forgotten (or merged away) since gets no vector from its old words.
+        #: A forget landing between this read and the set is cleared at the
+        #: next window (`clear_forgotten`).
+        if not mind_links.live(mind_pages.load_page(store, pid)):
             continue
         store.set("state", vector_key(pid), {"json": {
             "page": pid, "card_at": card_at, "chars": len(text), "at": now,

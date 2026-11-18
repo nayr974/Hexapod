@@ -576,6 +576,15 @@ PROMISES: dict[str, Promise] = {
         ok=False,
         refusal="key is required, or who and fact together",
     ),
+    #: 550: the schema's own payload names him (`who: Ryan`), and he is never
+    #: forgotten by his own tool: refused in its own words, nothing moves.
+    #: The asking-turn guard is `test_pages_10`'s (`forget_person` arms).
+    "forget_person": Promise(
+        clause="'Forget a person entirely' -- a person other than him: the "
+               "primary is refused before anything is read or written.",
+        ok=False,
+        refusal="that is not someone I can forget",
+    ),
     "remember_fact": Promise(
         clause="'one keyed `state` row per fact key' under "
                "`fact.<who>.<kind>.<slug>`, the kind defaulting to `state`.",

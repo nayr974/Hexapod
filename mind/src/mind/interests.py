@@ -167,6 +167,10 @@ ID_CHARS = 48
 #: subjects (`pages` writes it, with a `page.apart` ledger row); the merge
 #: never joins such a pair again.
 APART_MEMBER = "apart"
+#: TOPIC PAGES (3.5): set on a forgotten person's entry by
+#: `pages.forget_page`, cleared by the `pages` leg once the name is off
+#: `mind.people`'s forgotten list. While set, `touch` raises nothing on it.
+FORGOTTEN_FIELD = "forgotten"
 #: BRIEF 495 (1): when a touch last RAISED the entry's charge. The mull reads
 #: it as an interest whose charge has risen (`goals.risen_interest`).
 RISEN_AT_FIELD = "risen_at"
@@ -687,6 +691,10 @@ def touch(state: dict[str, Any], topic: object, *, source: str, ref: object,
         entry = _merged_target(state, entry) if entry is not None else None
     else:
         entry = find(state, topic)
+    if entry is not None and entry.get(FORGOTTEN_FIELD):
+        #: TOPIC PAGES (3.5): a forgotten person's entry is not revived by a
+        #: later touch; only lifting the tombstone clears the mark.
+        return REFUSED
     if entry is not None and ref in (entry.get("evidence") or ()):
         return SEEN
     meta = is_meta(topic)
@@ -1248,7 +1256,8 @@ def register_faculties() -> None:
 
 
 __all__ = [
-    "APART_MEMBER", "ID_FIELD", "KINDS", "KIND_FIELD", "KIND_PERSON", "KIND_SUBJECT",
+    "APART_MEMBER", "FORGOTTEN_FIELD", "ID_FIELD", "KINDS", "KIND_FIELD", "KIND_PERSON",
+    "KIND_SUBJECT",
     "NAMES_FIELD", "SOURCE_FILED", "assign_ids", "by_id", "held_apart", "id_slug",
     "kind_of", "new_id",
     "ACTIVE", "ADDED", "CAP", "CORE_AT", "CORE_HALF_LIFE_D", "FADED", "FADE_UNDER",

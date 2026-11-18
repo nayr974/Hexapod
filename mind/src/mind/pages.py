@@ -39,6 +39,7 @@ from .common import (
     StoreLike,
     append_ledger,
     base_of,
+    cas_row,
     cas_state,
     epoch,
     iso,
@@ -134,6 +135,11 @@ REFILED_AFTER: frozenset[str] = frozenset({WHY_WITHDRAWN})
 #: its newest four findings only).
 TEXT_CHARS = 600
 TIMEOUT_S = 120.0
+#: How many of a person record's own facts its page member shows.
+RECORD_FACTS = 6
+#: BRIEF 548: a page's vector is its own state row, outside `mind.page.`'s
+#: prefix (`brain.context.page_vectors` writes it; it reads this name).
+VECTOR_PREFIX = "mind.page_vector."
 
 _NOT_SLUG = re.compile(r"[^a-z0-9]+")
 _PAGE_ID = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
@@ -160,6 +166,10 @@ def is_page_id(text: object) -> bool:
 
 def page_key(pid: str) -> str:
     return f"{STATE_PREFIX}{pid}"
+
+
+def vector_key(pid: str) -> str:
+    return f"{VECTOR_PREFIX}{pid}"
 
 
 def fact_who(key: object) -> str:
@@ -522,7 +532,26 @@ def unfile(store: StoreLike, page: dict[str, Any], ref: str, *, why: str, now: f
         old = page_cards.card_view(page) if page_cards.has_card(page) else None
         if old is not None and page_cards.strike(page, ref, now=now):
             page_cards.record_version(store, page, old, now=now, why=row["why"])
+        #: BRIEF 550: an alias resting on this row alone goes with it.
+        page_cards.strike_names(page, ref)
     return True
+
+
+def sync_names(state: dict[str, Any], pages_: Iterable[Mapping[str, Any]]) -> bool:
+    """BRIEF 550: each page's `names` (struck at once with their rows) put on
+    its interest entry, where the one matcher reads them. Only a page whose
+    names the card writer set (`names_from`) is read. Returns whether the
+    interests row changed (the caller saves it). Pure."""
+    changed = False
+    for page in pages_:
+        if "names_from" not in page or page.get("forgotten"):
+            continue
+        entry = interests.by_id(state, str(page.get("id") or ""))
+        names = [str(n) for n in (page.get("names") or ())]
+        if entry is not None and list(entry.get(interests.NAMES_FIELD) or ()) != names:
+            entry[interests.NAMES_FIELD] = names
+            changed = True
+    return changed
 
 
 # -------------------------------------------------- which page a row goes to
@@ -834,6 +863,12 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     state = interests.load(store)
     interests.assign_ids(state)
     forgotten = forgotten_ids(store)
+    for entry in interests.entries(state, status=None):
+        #: 3.5: a tombstone `people.note` lifted is lifted on the entry too
+        #: (`forget_page` set the mark; `interests.touch` refuses it while set).
+        if entry.get(interests.FORGOTTEN_FIELD) \
+                and str(entry.get(interests.ID_FIELD) or "") not in forgotten:
+            entry.pop(interests.FORGOTTEN_FIELD, None)
     held, out = membership(series(store))
     filings, withdrawn = collect_keyed(store, state, day=day)
     #: 541: what may mint a page goes first, so a row that cannot mint (a
@@ -911,6 +946,10 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
                 unfile(store, page, ref, why=REFUSED_FORGOTTEN, now=now)
             page = pages[pid] = tombstone(page)
         written += 1 if save_page(store, page, now=now) else 0
+    #: BRIEF 550: an alias struck tonight with its row (a withdrawn row, the
+    #: backstop for `withdraw`) leaves the matcher with it.
+    if sync_names(state, pages.values()):
+        interests.save(store, state, now=now)
     #: A merged entry's filings are read by the page it was merged into: the
     #: next rebuild of that page takes both (3.5). Nothing is rewritten.
     for entry in interests.entries(state, status=None):
@@ -1001,8 +1040,16 @@ def member_text(store: StoreLike, m: Mapping[str, Any], *, day: str | None = Non
             if not isinstance(record, Mapping):
                 return "", ""
             summary = " ".join(str(record.get("summary") or "").split())
+            #: 3.4: the page READS the record's facts rather than copying
+            #: them; what the curator wrote there is shown beside the summary.
+            facts = [" ".join(str(f.get("text") or "").split())
+                     for f in (record.get("facts") or ())
+                     if isinstance(f, Mapping) and not f.get("withdrawn")
+                     and str(f.get("source") or "") != "remember_fact"][:RECORD_FACTS]
             return when, (f"someone I have met (first {record.get('first_met')}, last seen "
-                          f"{record.get('last_seen')})" + (f": {summary}" if summary else ""))
+                          f"{record.get('last_seen')})" + (f": {summary}" if summary else "")
+                          + ("; on the record: " + "; ".join(f for f in facts if f)
+                             if any(facts) else ""))
         if kind in (K_TURN, K_MOMENT) and ref[1:].isdigit():
             rows = store.query("turns" if kind == K_TURN else "ledger",
                                where={"id": int(ref[1:])}, limit=1)
@@ -1047,6 +1094,82 @@ def _note_closed_goals(store: StoreLike, page: dict[str, Any], *, now: float) ->
             seen.append(ref)
             page_cards.jump(page, f"goal {ref} closed", now=now)
     page["closed_goals"] = seen
+
+
+@interests.one_writer
+def forget_page(store: StoreLike, name: object, *, now: float) -> dict[str, Any]:
+    """3.5: forgetting a person covers their PAGE, record or no record, and
+    AT ONCE, leaving no trace a reader can reach. Called by `people.forget`
+    AFTER its own guarded run has put the name on the forgotten list (BRIEF
+    550: inside that run a moved interests row re-ran the whole forget).
+
+    * every member is ruled out (one `page.unfiled` row each; nothing
+      deleted) and the row becomes a tombstone (no card, digest, name or
+      link left on it);
+    * every other page drops its tie to this one (`links`, `proposals`,
+      `refused_links`, and `related`, which carries the name and gist);
+    * the page's vector is cleared from its row;
+    * each open question on the page, or about the person, is archived
+      (`residents.drop_curiosity`, a compare-and-set: one he answered
+      meanwhile keeps its answer);
+    * the interest entry goes quiet and is MARKED (`FORGOTTEN_FIELD`), so it
+      leaves the Self line, steers nothing and no later touch revives it, and
+      its `names` leave the one matcher.
+
+    One guarded writer (`interests.one_writer`): the page rows are saved by
+    `save_page` (merged onto, never re-run), the interests row last, and a
+    re-run from its read finds the tombstone and the closed questions and
+    repeats no ledger row. Returns what it did."""
+    from . import page_links, residents
+
+    pid = person_id(name)
+    out: dict[str, Any] = {"page": False, "questions": [], "unlinked": [], "vector": False}
+    if not pid or pid == PRIMARY:
+        return out
+    page = load_page(store, pid)
+    out["page"] = page is not None
+    asked = [str(m["ref"]) for m in members(page or {}) if m.get("kind") == K_CURIOSITY]
+    if page is not None and not page.get("forgotten"):
+        for ref in [m["ref"] for m in members(page)]:
+            unfile(store, page, ref, why=REFUSED_FORGOTTEN, now=now, strike=False)
+        save_page(store, tombstone(page), now=now)
+    #: The ties other pages hold to this one, dropped now (the nightly's
+    #: `drop_forgotten` is the backstop for a page this missed).
+    others = {str(p["id"]): p for p in all_pages(store) if str(p["id"]) != pid}
+    tied = page_links.drop_forgotten(others, {pid})
+    page_links.refresh_related(others, now=now)
+    for other in sorted(tied):
+        save_page(store, others[other], now=now)
+    out["unlinked"] = sorted(tied)
+    #: Its questions: those filed to it and those that name the person.
+    for key, row in residents.read_curiosities(store):
+        topic = str(row.get("topic") or "")
+        about = topic.split(":", 1)[1] if topic.lower().startswith("person:") \
+            else str(row.get("about") or "")
+        if key in asked or (about.strip() and person_id(about) == pid):
+            if str(row.get("status") or "") not in residents.CURIOSITY_CLOSED:
+                residents.drop_curiosity(store, key, now, REFUSED_FORGOTTEN)
+                out["questions"].append(key)
+
+    def clear(row: dict[str, Any] | None) -> dict[str, Any] | None:
+        if row is None or row.get("vector") is None:
+            return None
+        return {"page": pid, "card_at": None, "at": now, "vector": None,
+                "cleared": REFUSED_FORGOTTEN}
+
+    out["vector"] = cas_row(store, vector_key(pid), clear, writer=WRITER) is not None
+    state = interests.load(store)
+    entry = interests.by_id(state, pid)
+    if entry is not None:
+        before = dict(entry)
+        if str(entry.get("status") or "") != interests.FADED:
+            entry["status"] = interests.FADED
+            entry["faded_at"] = iso(now)
+        entry[interests.FORGOTTEN_FIELD] = True
+        entry.pop(interests.NAMES_FIELD, None)
+        if entry != before:
+            interests.save(store, state, now=now)
+    return out
 
 
 def tombstone(page: Mapping[str, Any]) -> dict[str, Any]:
@@ -1343,14 +1466,22 @@ def withdraw(store: StoreLike, ref: str, *, now: float, why: str = WHY_WITHDRAWN
     left: list[str] = []
     try:
         told = _told_by(store, ref)
-        for page in all_pages(store):
+        held = all_pages(store)
+        for page in held:
             changed = member(page, ref) is not None and unfile(store, page, ref, why=why,
                                                                now=now)
             changed = _unfile_told(store, page, told, now=now) or changed
             if changed:
                 save_page(store, page, now=now)
                 left.append(str(page["id"]))
-    except Exception:  # noqa: BLE001 - the withdrawal itself stands
+        #: BRIEF 550: an alias struck with the row leaves the matcher now.
+        #: Read from the pages as saved, so a re-run (the interests row
+        #: moved) still puts them on the entry.
+        state = interests.load(store)
+        if sync_names(state, held):
+            interests.save(store, state, now=now)
+    except Exception:  # noqa: BLE001 - the withdrawal itself stands (a `RowMoved`
+        #: swallowed here is still re-run: `mark_moved` flagged the run)
         log.warning("pages: a withdrawn row was not unfiled", exc_info=True)
     return left
 
@@ -1460,6 +1591,7 @@ __all__ = [
     "HELD_CANDIDATE", "HELD_KEPT", "KINDS", "KNOWABLE", "LEDGER_SOURCE", "MINTING",
     "PASS_EVENT", "PASS_STATE", "SEEN", "STANDINGS", "STATE_PREFIX", "THOUGHT", "TOLD",
     "VIA_KEY", "VIA_MATCHED", "VIA_WRITER", "all_pages", "collect_keyed", "counts_of",
+    "forget_page",
     "ANSWER_SUFFIX", "answer_standing", "collect_answers",
     "collect_matched", "day_texts", "file_fact", "file_question", "file_written",
     "match_page", "moment_standing", "page_names", "withdraw",

@@ -585,10 +585,15 @@ smoke-run once on a dict store. Where the code differs from the text above, and 
 - **Digests.** One digest call per page per night, a span of half the bound;
   candidates are never digested; a superseded digest is kept, marked `merged_into`.
 - **Aliases** must be grounded: every content word of a name is in a knowable row
-  the call was shown, and no other page goes by it.
+  the call was shown, and no other page goes by it. (550) Each write's grounded names
+  are the page's names, each resting on its rows (`names_from`) and struck with them
+  at once, as a known line is; a merged entry's names go to the page it was merged into.
 - **Forgetting** fades the interest entry and marks it, so no later touch revives it.
-  GAP: the assembler's in-memory list keeps a forgotten page's `short` form until the
-  next prelude build or re-seal.
+  (544) The assembler's in-memory list drops the page at the forget. (550) The live
+  route is `forget_person`, on his own asking turn only; it retracts the person's facts
+  and `people.forget` tombstones the page and, at once, drops every other page's tie
+  to it, clears its vector, archives its open questions and takes its names out of the
+  matcher. Nothing is deleted outright but the record's entry in `mind.people`.
 - **Not built:** a knob for any of it; `/health` keys; reviving a quiet page on a
   turn (that would be a write on the turn path); write-time filing of a marked
   moment (the nightly matcher files it). The day's episode (`DRAFT-UNVERIFIED` in

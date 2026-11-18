@@ -373,3 +373,25 @@ def test_one_page_shows_the_pages_it_is_held_apart_from_by_the_interests_row(
     body = client.get(f"{PAGES_PREFIX}/allison", headers=auth()).json()
 
     assert body["links"]["apart"] == ["tofino-trip"]
+
+
+def test_one_page_shows_the_names_it_goes_by_each_with_its_rows(client, seeded) -> None:
+    """Landing 10 (BRIEF 550): the list and the page carry the names a page
+    goes by (the one matcher's aliases), and the page each name's rows."""
+    at = H.wall(seeded)
+    H.told_fact(seeded, "Allison", "Allison is his partner", run_id="run-a")
+    ally = H.told_fact(seeded, "Allison", "Allison goes by Ally with her friends",
+                       kind="trait", run_id="run-b")
+    build = H.card_reply(known=[("She is his partner", ["is his partner"])],
+                         gist="Allison: his partner", summary="His partner.")
+    H.night(seeded, at, H.Gateway(lambda m: {**build(m), "names": ["Ally"]}))
+
+    listed = client.get(PAGES_PREFIX, headers=auth()).json()
+    body = client.get(f"{PAGES_PREFIX}/allison", headers=auth()).json()
+
+    (row,) = [p for p in listed["pages"] if p["id"] == "allison"]
+    assert row["names"] == ["Ally"] and body["summary"]["names"] == ["Ally"]
+    (named,) = body["levels"]["names"]
+    assert named["name"] == "Ally" and [r["ref"] for r in named["rows"]] == [ally]
+    assert "goes by Ally" in named["rows"][0]["line"]
+    assert "Also called: " in SPA.read_text(encoding="utf-8")
