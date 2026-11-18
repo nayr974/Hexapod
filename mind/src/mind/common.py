@@ -895,6 +895,49 @@ def cas_update(store: StoreLike, name: str,
     return None
 
 
+def cas_row(store: StoreLike, key: str,
+            change: Callable[[dict[str, Any] | None], dict[str, Any] | None], *,
+            writer: str) -> dict[str, Any] | None:
+    """BRIEF 545: one `state` row under its OWN key (not the mind's prefix:
+    a memory tool's `curiosity.<slug>`), read-modify-written as a
+    compare-and-set. `change` is handed a copy of the row as it is now (None:
+    no such row) and returns the row to write, or None to write nothing; it
+    must be a pure function of the row, because a row another writer moved
+    in between is read again and `change` applied to that, at most
+    `ROW_ATTEMPTS` times. One read and one `set_if` per attempt, no
+    thread-local state. Returns the row written, or None (nothing to write,
+    a failed read or write, or the give-up, an ERROR naming the key; the row
+    keeps the other writer's value). Never raises."""
+    set_if = getattr(store, "set_if", None)
+    for attempt in range(1, ROW_ATTEMPTS + 1):
+        try:
+            got = store.get("state", key)
+        except Exception:  # noqa: BLE001
+            log.warning("mind: state %s could not be read", key, exc_info=True)
+            return None
+        now = got.get("json") if isinstance(got, Mapping) else None
+        now = now if isinstance(now, dict) else None
+        body = change(copy.deepcopy(now) if now is not None else None)
+        if body is None:
+            return None
+        body = json.loads(json.dumps(body))
+        try:
+            if set_if is None:
+                store.set("state", key, {"json": body}, writer=writer)
+                return body
+            expect = None if got is None else {"json": got.get("json")}
+            if set_if("state", key, {"json": body}, expect=expect, writer=writer):
+                return body
+        except Exception:  # noqa: BLE001
+            log.warning("mind: state %s could not be written", key, exc_info=True)
+            return None
+        log.info("mind: state %s moved under its writer (attempt %d of %d); re-applying "
+                 "its change", key, attempt, ROW_ATTEMPTS)
+    log.error("mind: state %s moved under its writer on all %d attempts; gave up, the row "
+              "keeps the other writer's value", key, ROW_ATTEMPTS)
+    return None
+
+
 def append_ledger(
     store: StoreLike, source: str, payload: Mapping[str, Any], *, writer: str
 ) -> int | None:

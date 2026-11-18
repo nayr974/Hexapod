@@ -34,6 +34,7 @@ from .common import (
     append_ledger,
     as_float,
     as_int,
+    cas_row,
     decay,
     epoch,
     iso,
@@ -67,6 +68,9 @@ from .residents import (
     drop_curiosity,
     known_fixture,
     read_curiosities,
+)
+from .residents import (
+    WRITER as ROW_WRITER,
 )
 from .residents import (
     _raw as _raw_row,
@@ -122,6 +126,7 @@ RESOLVE_PERSON_WARM = 0.05
 
 OPEN_STATUSES = ("open", "pursuing")
 CLOSED_STATUSES = ("archived", "abandoned", "resolved")
+RESOLVED = "resolved"
 
 #: Words that carry no topic. Kept small on purpose: s11's rule is "open-vocab
 #: ... no fixed taxonomy" (the 2026-06-15 SEV-bind realignment), so this is a
@@ -309,14 +314,20 @@ def rearm(store: StoreLike, key: str, *, now: float, origin: str, writer: str,
 
     One `curiosity.rearmed` ledger row, counts and kinds only.
     """
-    row = _raw_row(store, key)
-    if row is None or not is_open(row):
+    def change(row: dict[str, Any] | None) -> dict[str, Any] | None:
+        if row is None or not is_open(row):
+            return None
+        row["times"] = max(as_int(row.get("times")), 1) + 1
+        row["last_touched_ts"] = now
+        why = str(row.get("why") or "").strip()
+        row["why"] = f"{why}; {origin}" if why else str(origin)
+        return row
+
+    #: BRIEF 545: a compare-and-set, so a resolve in between is never
+    #: written back to open; the ledger row follows the write that landed.
+    row = cas_row(store, key, change, writer=ROW_WRITER)
+    if row is None:
         return False
-    row["times"] = max(as_int(row.get("times")), 1) + 1
-    row["last_touched_ts"] = now
-    why = str(row.get("why") or "").strip()
-    row["why"] = f"{why}; {origin}" if why else str(origin)
-    _write_row(store, key, row)
     append_ledger(store, LEDGER_SOURCE, {
         "event": REARM_EVENT, "family": LEDGER_SOURCE, "key": key, "origin": str(origin),
         "times": row["times"], "score": None if score is None else round(float(score), 4),
@@ -329,13 +340,16 @@ def reroute(store: StoreLike, key: str, via: str, *, now: float) -> bool:
     tried and the gap is still there, so it may be asked of him). The row
     keeps everything else; `pursuit.route_of` reads the field. False when the
     row is not open or already on that route."""
-    row = _raw_row(store, key)
-    if row is None or not is_open(row) or str(row.get("resolve_via") or "") == via:
-        return False
-    row["resolve_via"] = truncate(via, 40)
-    row["last_touched_ts"] = now
-    _write_row(store, key, row)
-    return True
+    def change(row: dict[str, Any] | None) -> dict[str, Any] | None:
+        if row is None or not is_open(row) or str(row.get("resolve_via") or "") == via:
+            return None
+        row["resolve_via"] = truncate(via, 40)
+        row["last_touched_ts"] = now
+        return row
+
+    #: BRIEF 545: a compare-and-set (`common.cas_row`): the night's reroute
+    #: never writes a question the brain resolved meanwhile back to open.
+    return cas_row(store, key, change, writer=ROW_WRITER) is not None
 
 
 def retire(store: StoreLike, key: str, *, now: float, by: int, why: str,
@@ -507,9 +521,12 @@ def _refractory_s(store: StoreLike) -> float:
 #: BRIEF 457: the origins whose `add` goes through 443's overlap check -- his
 #: and the robot's live wondering, and the subconscious's `wonder` (a
 #: near-duplicate of an open row re-arms it).
-#: TOPIC PAGES (3.6): a page's missing line (`origin="page"`) is checked too,
-#: so a gap already asked about in other words re-arms that question.
-NEAR_CHECKED_ORIGINS = ("live", "subconscious", "page")
+#: TOPIC PAGES (3.6) -> BRIEF 545: a page's missing line (`origin="page"`)
+#: is NOT checked. Its question is a frame with the page's name in it
+#: ("About Allison: ..."), so every gap of one page shared two words with the
+#: first and re-armed it (the templated mints' reason below); the same gap is
+#: re-armed by its own key each night.
+NEAR_CHECKED_ORIGINS = ("live", "subconscious")
 
 
 def add(
@@ -561,8 +578,16 @@ def add(
                 spike(store, key, now=now)
                 return {"action": "reinforced", "key": key}
 
-    key = curiosity_key(question)
-    existing = _raw_row(store, key)
+    #: BRIEF 545: A RESOLVED QUESTION IS NEVER WRITTEN OVER, by any caller.
+    #: Its answer and the turn that gave it are the record. The same words
+    #: asked again still come back (s11: "goes straight through" unless the
+    #: refractory holds it), on the next key of theirs (`<slug>-2`, ...),
+    #: beside the resolved row; an archived or abandoned row is re-opened
+    #: fresh by its words, as before.
+    key, existing = _slot_for(store, question)
+    if not key:
+        return {"action": "dropped", "why": "every key of these words is resolved",
+                "key": ""}
     if existing is not None and is_open(existing):
         spike(store, key, now=now)
         return {"action": "reinforced", "key": key}
@@ -602,9 +627,43 @@ def add(
     }
     if cites:
         row["cites"] = [dict(c) for c in cites]
-    _write_row(store, key, row)
+
+    def create(now_row: dict[str, Any] | None) -> dict[str, Any] | None:
+        if now_row is not None and (is_open(now_row)
+                                    or str(now_row.get("status") or "") == RESOLVED):
+            return None
+        return row
+
+    #: BRIEF 545: a compare-and-set against the row as read: one another
+    #: writer opened or resolved meanwhile is not written over.
+    if cas_row(store, key, create, writer=ROW_WRITER) is None:
+        now_row = _raw_row(store, key)
+        if now_row is not None and is_open(now_row):
+            spike(store, key, now=now)
+            return {"action": "reinforced", "key": key}
+        return {"action": "dropped", "why": "its row was resolved as it was written",
+                "key": ""}
     _render(store, now)
     return {"action": "added", "key": key}
+
+
+#: BRIEF 545: how many keys one question's words may hold (its own slug, then
+#: `-2` ...): a question asked and resolved this many times is not added again.
+SLOTS_PER_QUESTION = 16
+
+
+def _slot_for(store: StoreLike, question: str) -> tuple[str, dict[str, Any] | None]:
+    """The row a question's words write to: the first of its keys that is
+    open (reinforced), absent, or archived/abandoned (written fresh), past
+    every RESOLVED one, which is never written over. ("", None) when all
+    `SLOTS_PER_QUESTION` are resolved."""
+    base = curiosity_key(question)
+    for n in range(1, SLOTS_PER_QUESTION + 1):
+        key = base if n == 1 else f"{base}-{n}"
+        row = _raw_row(store, key)
+        if row is None or str(row.get("status") or "") != RESOLVED:
+            return key, row
+    return "", None
 
 
 def _refractory_hit(store: StoreLike, question: str, words: set[str], now: float) -> str:
@@ -642,27 +701,39 @@ def spike(store: StoreLike, key: str, *, now: float | None = None) -> dict[str, 
     same window, which is why the knob is read here too.
     """
     now = time.time() if now is None else now
-    row = _raw_row(store, key)
-    if row is None or not is_open(row):
-        return {"ok": False, "why": "no open curiosity"}
     window = _refractory_s(store)
-    if window > 0:
-        touched = as_float(row.get("last_touched_ts"))
-        if touched and now - touched < window and row.get("resolved_frivolous"):
-            return {"ok": False, "why": "cooled by the refractory window"}
-    spikes = as_int(row.get("spikes")) + 1
-    row["spikes"] = spikes
-    row["salience"] = SPIKE_SALIENCE
-    row["last_touched_ts"] = now
-    row["last_decay_ts"] = now
-    promoted = False
-    if row.get("ephemeral") and spikes >= PROMOTE_SPIKES:
-        row["ephemeral"] = False
-        row["promoted_at"] = iso(now)
-        promoted = True
-    _write_row(store, key, row)
+    why: dict[str, Any] = {"why": "no open curiosity", "promoted": False}
+
+    def change(row: dict[str, Any] | None) -> dict[str, Any] | None:
+        why["why"], why["promoted"] = "no open curiosity", False
+        if row is None or not is_open(row):
+            return None
+        if window > 0:
+            #: BRIEF 545 (the draft's DRAFT-UNVERIFIED, read to the end): this
+            #: needs the knob on AND `resolved_frivolous` on an OPEN row, and
+            #: `resolve` sets that mark in the same write that closes the row,
+            #: so no writer leaves an open row this branch cools.
+            touched = as_float(row.get("last_touched_ts"))
+            if touched and now - touched < window and row.get("resolved_frivolous"):
+                why["why"] = "cooled by the refractory window"
+                return None
+        spikes = as_int(row.get("spikes")) + 1
+        row["spikes"] = spikes
+        row["salience"] = SPIKE_SALIENCE
+        row["last_touched_ts"] = now
+        row["last_decay_ts"] = now
+        if row.get("ephemeral") and spikes >= PROMOTE_SPIKES:
+            row["ephemeral"] = False
+            row["promoted_at"] = iso(now)
+            why["promoted"] = True
+        return row
+
+    #: BRIEF 545: a compare-and-set, so a resolve in between stays resolved.
+    row = cas_row(store, key, change, writer=ROW_WRITER)
+    if row is None:
+        return {"ok": False, "why": why["why"]}
     _render(store, now)
-    return {"ok": True, "spikes": spikes, "promoted": promoted}
+    return {"ok": True, "spikes": as_int(row.get("spikes")), "promoted": why["promoted"]}
 
 
 # ---------------------------------------------------------------- progress
