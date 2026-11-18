@@ -1774,10 +1774,9 @@ def ask(digest: Any, messages: Sequence[Mapping[str, Any]], schema: Mapping[str,
     """BRIEF 553: one schema'd call for page `pid`, ASKED AGAIN ONCE
     (`PARSE_RETRIES`) when the reply does not parse, with the parse error
     named, and only while the leg still starts calls (543's wall: each
-    call's give-up is capped inside it). Every failed call is a WARNING with
-    the page, the error, the reply's length and its finish reason: a spawned
-    child has no handler but logging's last resort, so WARNING is what
-    reaches `brain.log`. Returns `(reply, why, tries)`, one entry a call."""
+    call's give-up is capped inside it). Every failed call is ONE WARNING,
+    `call_json`'s (BRIEF 555), with the page and the call's number on it.
+    Returns `(reply, why, tries)`, one entry a call."""
     from .becoming import call_json, sized_deadline_s
 
     asked = [dict(m) for m in messages]
@@ -1793,13 +1792,11 @@ def ask(digest: Any, messages: Sequence[Mapping[str, Any]], schema: Mapping[str,
             digest, asked, schema, schema_name=schema_name,
             deadline_s=sized_deadline_s(asked, max_tokens, floor=MODEL_TIMEOUT_S,
                                         cap_s=FACULTY_TIMEOUT_S - LEG_MARGIN_S / 2 - elapsed),
-            max_tokens=max_tokens, consumer=consumer, detail=detail)
+            max_tokens=max_tokens, consumer=consumer, detail=detail,
+            about=f"page {pid}, call {n + 1}")
         tries.append({"why": why, **detail})
         if reply is not None:
             break
-        log.warning("page_cards: the %s call for page %s failed (call %d): %s; reply %s "
-                    "chars, finish_reason %s", consumer, pid, n + 1, why,
-                    detail.get("reply_chars"), detail.get("finish_reason"))
         if not detail.get("parse"):
             break
         asked = [*(dict(m) for m in messages),

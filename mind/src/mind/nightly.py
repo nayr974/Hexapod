@@ -1014,13 +1014,34 @@ class GatewayProxy:
         req["priority"] = self.priority
         reply = self._send(req)
         if reply.get("ok"):
-            return dict(reply.get("value") or {})
+            return ModelReply(reply.get("value") or {},
+                              finish_reason=reply.get("finish_reason"))
         if reply.get("held"):
             raise GatewayHeld(str(reply.get("error") or "the robot is speaking"))
         raise GatewayFailed(str(reply.get("error") or "gateway call failed"),
                             kind=str(reply.get("kind") or ""),
                             finish_reason=reply.get("finish_reason"),
                             reply_chars=reply.get("reply_chars"))
+
+
+class ModelReply(dict):
+    """BRIEF 555: a faculty's successful reply, with the engine's
+    `finish_reason` that crossed the pipe beside it (None from a gateway
+    that sent none). A `dict` to every faculty."""
+
+    def __init__(self, value: Mapping[str, Any] = (), *,
+                 finish_reason: str | None = None) -> None:
+        super().__init__(value)
+        self.finish_reason = finish_reason
+
+
+def served_reply(value: Any) -> dict[str, Any]:
+    """BRIEF 555: a parent-side call's success as the pipe carries it: the
+    reply as a plain object, and beside it the finish reason the brain's
+    gateway put on it (`JsonReply.finish_reason`; None for anything else)."""
+    finish = getattr(value, "finish_reason", None)
+    return {"ok": True, "value": dict(value) if isinstance(value, Mapping) else value,
+            "finish_reason": finish if isinstance(finish, str) else None}
 
 
 class GatewayFailed(RuntimeError):
@@ -1161,7 +1182,7 @@ def inline_runner(
         if gateway_call is not None:
             def send(req: dict) -> dict:
                 try:
-                    return {"ok": True, "value": gateway_call(req)}
+                    return served_reply(gateway_call(req))
                 except Exception as exc:  # noqa: BLE001
                     return failure_reply(exc)
 
@@ -1275,7 +1296,7 @@ class NightlyPool:
         if call is None:
             return {"ok": False, "error": "no gateway on this pool"}
         try:
-            return {"ok": True, "value": call(req)}
+            return served_reply(call(req))
         except Exception as exc:  # noqa: BLE001 - the failure is the faculty's
             return failure_reply(exc)
 
@@ -1511,6 +1532,8 @@ __all__ = [
     "OK_KEY",
     "failed_outcome",
     "failure_reply",
+    "ModelReply",
+    "served_reply",
     "inline_runner",
     "PENDING",
     "RUNNING",

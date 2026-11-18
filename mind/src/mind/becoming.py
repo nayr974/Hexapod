@@ -442,6 +442,7 @@ def call_json(
     consumer: str = "becoming",
     stream: bool = False,
     detail: dict[str, Any] | None = None,
+    about: str = "",
 ) -> tuple[dict[str, Any] | None, str]:
     """One nightly model call. Returns `(payload, why)`; never raises.
 
@@ -466,6 +467,15 @@ def call_json(
     and `parse` -- True when the model answered and its reply did not parse
     or was not an object, which is the one failure a caller may retry with
     the error named.
+
+    BRIEF 555: EVERY FAILED CALL IS ONE WARNING, written here so no caller
+    has to: the consumer (and `about`, a caller's own words for what was
+    asked, such as a page and the call's number), the error's kind, the
+    reply's length and its finish reason. WARNING because a spawned nightly
+    child has no handler but logging's last resort (WARNING and above, to
+    the unit's stderr, which is `brain.log`): at INFO a failure there left no
+    trace. On a success, `detail` gets the call's `finish_reason`, carried
+    back over the pool's pipe beside the reply.
     """
     gateway = getattr(ctx, "gateway", None)
     if gateway is None:
@@ -494,21 +504,35 @@ def call_json(
             why = f"{UNREACHABLE_PREFIX}{name}: {exc}"
         else:
             why = f"{name}: {exc}"
+        kind = str(getattr(exc, "kind", "") or name)
+        failed: dict[str, Any] = {
+            "error": kind, "finish_reason": getattr(exc, "finish_reason", None),
+            "reply_chars": getattr(exc, "reply_chars", None), "parse": kind == "BadJson"}
+        raw = getattr(exc, "raw", None)
+        if failed["reply_chars"] is None and isinstance(raw, str):
+            failed["reply_chars"] = len(raw)
         if detail is not None:
-            kind = str(getattr(exc, "kind", "") or name)
-            detail.update(error=kind, finish_reason=getattr(exc, "finish_reason", None),
-                          reply_chars=getattr(exc, "reply_chars", None), parse=kind == "BadJson")
-            raw = getattr(exc, "raw", None)
-            if detail["reply_chars"] is None and isinstance(raw, str):
-                detail["reply_chars"] = len(raw)
-        log.info("becoming: %s call did not complete (%s)", consumer, why)
+            detail.update(failed)
+        _log_failed(consumer, about, why, failed)
         return None, why
     if not isinstance(reply, Mapping):
+        failed = {"error": "not an object", "finish_reason": getattr(reply, "finish_reason", None),
+                  "reply_chars": None, "parse": True}
         if detail is not None:
-            detail.update(error="not an object", finish_reason=None, reply_chars=None,
-                          parse=True)
-        return None, "reply was not an object"
+            detail.update(failed)
+        why = "reply was not an object"
+        _log_failed(consumer, about, why, failed)
+        return None, why
+    if detail is not None:
+        detail["finish_reason"] = getattr(reply, "finish_reason", None)
     return dict(reply), ""
+
+
+def _log_failed(consumer: str, about: str, why: str, failed: Mapping[str, Any]) -> None:
+    """BRIEF 555: the one line a failed nightly call writes (`call_json`)."""
+    log.warning("becoming: the %s call failed%s: %s; error %s, reply %s chars, "
+                "finish_reason %s", consumer, f" ({about})" if about else "", why,
+                failed.get("error"), failed.get("reply_chars"), failed.get("finish_reason"))
 
 
 # ---------------------------------------------------------------- persona

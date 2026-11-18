@@ -235,13 +235,16 @@ def test_the_warning_carries_the_page_its_error_length_and_finish_reason(
         store, loop, caplog) -> None:
     """At WARNING, which is what reaches `brain.log` from a spawned child (no
     handler there but logging's last resort, WARNING and above to the
-    unit's stderr). MUTATION: back to `log.info` and nothing is caught."""
+    unit's stderr). MUTATION: back to `log.info` and nothing is caught.
+    BRIEF 555: the line is `call_json`'s own, the page named on it, and it is
+    the only one (the card leg's duplicate went)."""
     at = two_facts(store)
     engine = Engine((cut_in_a_string, "length"), (good, "stop"))
-    with caplog.at_level(logging.WARNING, logger="mind.page_cards"):
+    with caplog.at_level(logging.WARNING, logger="mind"):
         H.night(store, at, proxy(engine, loop))
-    (record,) = [r for r in caplog.records if r.name == "mind.page_cards"
+    (record,) = [r for r in caplog.records if r.name.startswith("mind.")
                  and r.levelno == logging.WARNING]
+    assert record.name == "mind.becoming", record
     text = record.getMessage()
     assert "allison" in text and "finish_reason length" in text, text
     assert f"{len(cut_in_a_string(engine.sent[0]['messages']))} chars" in text, text
@@ -350,9 +353,8 @@ def test_the_review_page_shows_each_pages_last_card_attempt(store, loop) -> None
 
     (row,) = pages_views.pages(store)["pages"]
     assert row["card_try"]["outcome"] == "written", row
-    #: A reply that parsed carries no finish reason back (`complete_json`
-    #: returns the object); the failed one does.
-    assert [t["finish_reason"] for t in row["card_try"]["tries"]] == ["length", None]
+    #: BRIEF 555: the reply that parsed carries its finish reason back too.
+    assert [t["finish_reason"] for t in row["card_try"]["tries"]] == ["length", "stop"]
     assert pages_views.page(store, "allison")["summary"]["card_try"] == row["card_try"]
 
 

@@ -240,7 +240,20 @@ def gateway_caller(
     ambient registry and the gateway ledger, with the faculty's tier and
     priority on it.
     """
-    from ..gateway import AMBIENT_EXEMPT_TAG, EXEMPT_PAST_PREFILL, CompletionRequest, JsonRequest
+    from ..gateway import (
+        AMBIENT_EXEMPT_TAG,
+        EXEMPT_PAST_PREFILL,
+        CompletionRequest,
+        JsonReply,
+        JsonRequest,
+    )
+
+    def replied(out: Mapping[str, Any]) -> JsonReply:
+        """BRIEF 555: the object, with the engine's finish reason kept on it
+        for the pool's `_serve` to send beside the reply."""
+        reply = JsonReply(out)
+        reply.finish_reason = getattr(out, "finish_reason", None)
+        return reply
 
     async def issue(req: Mapping[str, Any]) -> dict[str, Any]:
         tier = str(req.get("tier") or "a")
@@ -266,7 +279,7 @@ def gateway_caller(
                     schema_name=str(req.get("schema_name") or "response"),
                     max_tokens=req.get("max_tokens"),
                 ))
-                return dict(out)
+                return replied(out)
             log.info("nightly: this gateway has no stream_json; %s falls back to "
                      "complete_json (no past-prefill exemption)", tags["consumer"])
         if req.get("method") in ("complete_json", "stream_json"):
@@ -277,7 +290,7 @@ def gateway_caller(
                 schema_name=str(req.get("schema_name") or "response"),
                 max_tokens=req.get("max_tokens"),
             ))
-            return dict(out)
+            return replied(out)
         completion = await gateway.complete(CompletionRequest(
             tier=tier, priority=priority, deadline_s=req.get("deadline_s"), tags=tags,
             messages=list(req.get("messages") or []),

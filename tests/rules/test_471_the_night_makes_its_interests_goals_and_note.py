@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import datetime as _dt
 import fnmatch
+import logging
 import time
 from dataclasses import replace
 from typing import Any
@@ -302,11 +303,17 @@ def test_A_FIRST_CALL_DEADLINE_is_retried_once(store):
 
 
 def test_A_SECOND_FAILURE_writes_GAP_on_the_pass_so_a_failed_night_never_reads_as_quiet(
-        store):
+        store, caplog):
     turn = _his_turn(store)
     gateway = Gateway(DEADLINE, DEADLINE)
-    out = _goals_night(store, gateway, _day_of(turn))
+    with caplog.at_level(logging.DEBUG, logger="mind"):
+        out = _goals_night(store, gateway, _day_of(turn))
     assert gateway.calls == 2
+    #: BRIEF 555: each failed call is ONE record, `call_json`'s WARNING (what
+    #: a spawned child writes to `brain.log`); the pass's own INFO line went.
+    said = [r for r in caplog.records if "goals.nightly" in r.getMessage()
+            or "nightly call failed" in r.getMessage()]
+    assert [(r.name, r.levelno) for r in said] == [("mind.becoming", logging.WARNING)] * 2
     row = _pass_rows(store, goals.PASS_EVENT)[-1]
     assert "DeadlineExceeded" in row["gap"], row
     assert "DeadlineExceeded" in out["gap"]

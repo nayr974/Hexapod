@@ -1929,7 +1929,7 @@ def _nightly_pass(store: StoreLike, digest: Any, d: Any, target_date: _date, *, 
         #: 90 s deadline with no first token while the curate calls held Tier A;
         #: the step now waits on those (`deps`), and a failure that is still the
         #: gateway's gets one more go before the night is written down as a gap.
-        log.info("goals: the nightly call failed (%s); retrying once", why)
+        #: BRIEF 555: the failure is already `call_json`'s WARNING.
         retried = True
         payload, why = once(("goals.nightly", 2), lambda: call_json(
             digest, messages, schema, schema_name="goals", consumer="goals.nightly"))

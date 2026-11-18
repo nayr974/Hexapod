@@ -66,7 +66,7 @@ Yields `Delta` records in order:
 | `text` | `text` | a content fragment. The gateway emits on every SSE chunk; it does not buffer to sentences. Sentence and clause cutting is the voice gateway's job. |
 | `reasoning` | `text` | only when `thinking` is true; the reasoning parser's channel. |
 | `tool_call` | `id`, `name`, `arguments_json` | complete only; the gateway assembles streamed tool-call fragments and yields once per call. |
-| `usage` | `prompt_tokens`, `cached_tokens`, `completion_tokens` | exactly once, last, from `usage.prompt_tokens_details.cached_tokens`. The server must run with `--enable-prompt-tokens-details` (task 01) or `cached_tokens` is `None`. |
+| `usage` | `prompt_tokens`, `cached_tokens`, `completion_tokens`, `finish_reason` | exactly once, last, from `usage.prompt_tokens_details.cached_tokens`; `finish_reason` (555) is the stream's, `None` when the engine sent none. The server must run with `--enable-prompt-tokens-details` (task 01) or `cached_tokens` is `None`. |
 
 Cancellation: the caller closes the iterator; the gateway aborts the HTTP
 stream. That is how `chat.abort` reaches the engine.
@@ -82,7 +82,10 @@ nightly jobs. Returns `Completion(text, usage, finish_reason)`.
 and the parsed object returned. If the engine returns text that does not
 parse, the gateway raises `BadJson` with the raw text attached, and (from
 467) the engine's `finish_reason`, so `"length"` names a reply `max_tokens`
-cut; it does not retry. Retry policy belongs to the caller.
+cut; it does not retry. Retry policy belongs to the caller. The parsed
+object (from 555) is a `JsonReply`, a `dict` carrying the engine's
+`finish_reason`; `stream_json`, the same call streamed, reads it off the
+`usage` delta, so its `BadJson` and its reply carry it too.
 
 ### `embed`
 

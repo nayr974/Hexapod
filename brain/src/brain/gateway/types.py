@@ -305,6 +305,19 @@ class UsageDelta:
     cached_tokens: int | None
     completion_tokens: int | None
     kind: Literal["usage"] = "usage"
+    #: BRIEF 555: the engine's `finish_reason` for the stream (None when it
+    #: sent none), so `stream_json` can tell a reply its ceiling cut.
+    finish_reason: str | None = None
+
+
+class JsonReply(dict):
+    """BRIEF 555: a schema'd reply's parsed object, with the engine's
+    `finish_reason` on it. A `dict` to every caller (equal to the object,
+    serialisable as it); `finish_reason` is the one thing it adds, so a
+    successful call can say how it ended (`"stop"`, or `"length"` for a
+    reply that parsed although its ceiling was reached)."""
+
+    finish_reason: str | None = None
 
 
 Delta = TextDelta | ReasoningDelta | ToolCallDelta | UsageDelta
