@@ -2349,7 +2349,14 @@ an interests save reruns its writer, a page save merges three ways, the card wri
 `pages.withdraw` unfiles a candidate its forgotten fact alone filed. FINDING, NOW 552: 15 other rows share
 the two-process pattern unguarded (goals, intentions, people, mood, curiosity.* and others). Live: /health
 music events 6, the first since 510.
-Next: 552, 544-548, 550; 549 on a go; HIS WORD on the call; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+544 DONE (2026-11-18 06:32Z; 3ba8acdd on origin 06:21:23Z 11-18, published 06:22:00Z, W0 E0; landed ahead of 552, its
+gate already running). LANDING 4 LIVE: the page index sits in the prelude after People I know (30/140/<=300
+tokens for 1/10/max pages), changing at boot, 04:00 and a forget-owed re-seal; the short form is tail slot
+`page_on_turn`, inside the 500-token tail budget, whole lines only. Prefix proof: 4 turns, identical base
+prefix. Draft faults fixed: a forgotten person stayed in the index and on turns (`pages.forgotten_ids`, a
+forget hook drops the page from the turn at once). SPA gzip cap 99,036 -> 99,184 B. Open: no live
+cached/total reading yet; `render_page_on_turn` reads `related_lines`, written by nothing before 549.
+Next: 552, 545-548, 550; 549 on a go; HIS WORD on the call; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2790,7 +2797,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 552 (`docs/tasks/552-the-other-two-process-state-rows-on-the-guard.md`): NOW; then 544-548 and 550 from `draft/topic-pages` in order, 544 from 602e9007b (549 waits for a go). 476-551 LANDED (551: 25cd58d8); 518, 523, 524, 529 reads, no commit.
+2a. 552 (`docs/tasks/552-the-other-two-process-state-rows-on-the-guard.md`): NOW; then 545-548 and 550 from `draft/topic-pages` in order, 545 from f71a4e23a (549 waits for a go). 476-551 and 544 LANDED (544: 3ba8acdd); 518, 523, 524, 529 reads, no commit.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
