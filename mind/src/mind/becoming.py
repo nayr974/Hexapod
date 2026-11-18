@@ -441,6 +441,7 @@ def call_json(
     max_tokens: int | None = None,
     consumer: str = "becoming",
     stream: bool = False,
+    detail: dict[str, Any] | None = None,
 ) -> tuple[dict[str, Any] | None, str]:
     """One nightly model call. Returns `(payload, why)`; never raises.
 
@@ -458,6 +459,13 @@ def call_json(
     90 s call report `past_prefill: false` at `age_s 87.7` after 50 s of
     decode. A gateway handle without `stream_json` (an older brain, a test's
     stub) falls back to `complete_json` rather than failing the night.
+
+    BRIEF 553: `detail`, when given, is filled on a failure with what the
+    error says of the reply: `error` (the class name, through the pool's
+    pipe too), `finish_reason` and `reply_chars` (a `BadJson`'s; else None)
+    and `parse` -- True when the model answered and its reply did not parse
+    or was not an object, which is the one failure a caller may retry with
+    the error named.
     """
     gateway = getattr(ctx, "gateway", None)
     if gateway is None:
@@ -486,11 +494,21 @@ def call_json(
             why = f"{UNREACHABLE_PREFIX}{name}: {exc}"
         else:
             why = f"{name}: {exc}"
+        if detail is not None:
+            kind = str(getattr(exc, "kind", "") or name)
+            detail.update(error=kind, finish_reason=getattr(exc, "finish_reason", None),
+                          reply_chars=getattr(exc, "reply_chars", None), parse=kind == "BadJson")
+            raw = getattr(exc, "raw", None)
+            if detail["reply_chars"] is None and isinstance(raw, str):
+                detail["reply_chars"] = len(raw)
         log.info("becoming: %s call did not complete (%s)", consumer, why)
         return None, why
-    return (dict(reply) if isinstance(reply, Mapping) else None), (
-        "" if isinstance(reply, Mapping) else "reply was not an object"
-    )
+    if not isinstance(reply, Mapping):
+        if detail is not None:
+            detail.update(error="not an object", finish_reason=None, reply_chars=None,
+                          parse=True)
+        return None, "reply was not an object"
+    return dict(reply), ""
 
 
 # ---------------------------------------------------------------- persona

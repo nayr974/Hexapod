@@ -65,6 +65,9 @@ def _summary(page: Mapping[str, Any]) -> dict[str, Any]:
         "want": mind_cards.want(page, time.time()),
         "bar": mind_cards.bar(page, time.time()),
         "jumps": list(page.get("jumps") or ()),
+        #: BRIEF 553: the last card attempt: when, `written` or `failed`, and
+        #: each call's reason, error, finish reason and reply length.
+        "card_try": page.get("card_try"),
     }
 
 

@@ -361,6 +361,8 @@ def test_every_writer_of_the_rows_is_a_guarded_writer() -> None:
             "page_cards.arm_page",
             #: BRIEF 546: the unreached mark and the night's aging save it too.
             "page_cards.mark_unreached", "page_cards.age_page",
+            #: BRIEF 553: a card call that wrote no card keeps its attempt.
+            "page_cards.card_failed",
             #: BRIEF 547: the digest is applied to the page as it is now.
             "page_cards.write_digest",
             #: BRIEF 548: a proposed pair, the writer's rulings on it (the

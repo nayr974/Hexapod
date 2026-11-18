@@ -22,6 +22,7 @@ no model call (`strike`, called by `pages.unfile`).
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 import time
 from collections.abc import Callable, Mapping, Sequence
@@ -47,9 +48,10 @@ WRITER = pages.WRITER
 PASS_EVENT = "page_cards.pass"
 CONSUMER = "pages.card"
 
-#: `people.MODEL_TIMEOUT_S` and `MODEL_MAX_TOKENS`: the curator call's own.
+#: `people.MODEL_TIMEOUT_S`: the curator call's own floor. BRIEF 553: the
+#: curator's `MODEL_MAX_TOKENS` 500 is gone from here; each call's ceiling is
+#: its reply's own length (`card_ceiling`, `digest_ceiling`, below the sizes).
 MODEL_TIMEOUT_S = 60.0
-MODEL_MAX_TOKENS = 500
 #: The leg's wall cap (`becoming.FACULTY_TIMEOUT_S`), and how long before it
 #: the leg stops STARTING calls. Not a count of pages: the pages it does not
 #: reach stay due and go first the next night.
@@ -69,6 +71,26 @@ INPUT_TOKENS = 3000
 #: 3.3's ladder: `short` is at most about 120 tokens, four known lines.
 SHORT_TOKENS = 120
 SHORT_KNOWN = 4
+
+#: **BRIEF 553: A REPLY'S CEILING IS THE LENGTH ITS OWN BOUNDS ALLOW.** The
+#: first live card pass (2026-11-18) lost 6 of 14 calls to replies that did
+#: not parse, every one in a shape `json.loads` gives a schema'd reply CUT
+#: SHORT, against a 500-token ceiling a card of 3.3's sizes passes twice
+#: over. The ceiling is now MEASURED off the fullest reply the bounds allow
+#: (`fullest_card`: every line at `LINE_CHARS`, the summary and the gist at
+#: their word bounds, every list full), in this module's own tokens
+#: (`_tokens`, chars / 4, the input bound's measure). Two things 3.3 does not
+#: bound are sized here, and say so: the refs a line cites (`REFS_SIZED`)
+#: and how many rows one write rules `not_about` (`NOT_ABOUT_SIZED`); a
+#: reply past them may still be cut, and the retry (`PARSE_RETRIES`) tells
+#: the writer it was. A proposed link adds one ruling's length each.
+REFS_SIZED = 4
+NOT_ABOUT_SIZED = 3
+#: One retry, in the same night and inside the leg's wall, with the parse
+#: error named to the model. Not a count across nights: a page whose second
+#: reply fails too stays due with its want unspent and goes first the next
+#: night (`card_failed_at`), and its own pressure carries it from there.
+PARSE_RETRIES = 1
 
 #: Which standing a line shows when its refs carry several: the strongest.
 _STANDING_RANK = {pages.TOLD: 0, pages.FOUND: 1, pages.SEEN: 2, pages.HEARD: 3,
@@ -1290,7 +1312,9 @@ def due_pages(store: StoreLike, *, now: float) -> list[dict[str, Any]]:
     reach first, then one never written, then the strongest (3.9 (b):
     "strongest first, inside the leg's deadline")."""
     due = [p for p in pages.all_pages(store) if wants_card(p, now)]
-    return sorted(due, key=lambda p: (0 if p.get("unreached_at") else 1,
+    #: BRIEF 553: a page whose card reply failed to parse goes first too.
+    return sorted(due, key=lambda p: (0 if p.get("unreached_at") or p.get("card_failed_at")
+                                      else 1,
                                       0 if not has_card(p) else 1,
                                       -abs(float(p.get("charge") or 0.0)), str(p["id"])))
 
@@ -1313,7 +1337,7 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     the memory tools filed while the model was answering is not dropped by
     this leg's save. The lock is never held across a call."""
     from . import subject as _subject
-    from .becoming import call_json, ref_epoch, sized_deadline_s
+    from .becoming import ref_epoch
     from .nightly import deferrable_why
 
     day = target_date.isoformat()
@@ -1363,13 +1387,12 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
         if plan is not None:
             asked_digest = digest_messages(page, plan["rows"])
             #: BRIEF 547: capped inside the leg's wall like the card's call (543).
-            made, why = call_json(
+            #: BRIEF 553: retried once on a reply that does not parse.
+            made, why, tries = ask(
                 digest, asked_digest, DIGEST_SCHEMA, schema_name="page_digest",
-                deadline_s=sized_deadline_s(
-                    asked_digest, MODEL_MAX_TOKENS, floor=MODEL_TIMEOUT_S,
-                    cap_s=FACULTY_TIMEOUT_S - LEG_MARGIN_S / 2 - elapsed),
-                max_tokens=MODEL_MAX_TOKENS, consumer=DIGEST_CONSUMER)
-            out["calls"] += 1
+                max_tokens=digest_ceiling(), consumer=DIGEST_CONSUMER, pid=pid,
+                started=started)
+            out["calls"] += len(tries)
             if made is None:
                 out["failed"][f"{pid}#digest"] = why
                 if deferrable_why({"why": why}) or why.startswith("no gateway"):
@@ -1397,21 +1420,25 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
         messages = card_messages(page, shown, extra_lines(store, page))
         #: 543: a call's give-up stays inside the leg's wall (a KILL), so a
         #: call started late cannot turn the night's record into a timeout.
-        reply, why = call_json(
+        #: BRIEF 553: a reply that does not parse is asked again once, with
+        #: the parse error named, inside the same wall (`ask`).
+        reply, why, tries = ask(
             digest, messages, schema_for(page), schema_name="page_card",
-            deadline_s=sized_deadline_s(
-                messages, MODEL_MAX_TOKENS, floor=MODEL_TIMEOUT_S,
-                cap_s=FACULTY_TIMEOUT_S - LEG_MARGIN_S / 2 - elapsed),
-            max_tokens=MODEL_MAX_TOKENS, consumer=CONSUMER)
-        out["calls"] += 1
+            max_tokens=card_ceiling(page), consumer=CONSUMER, pid=pid, started=started)
+        out["calls"] += len(tries)
         if reply is None:
             out["failed"][pid] = why
-            if deferrable_why({"why": why}) or why.startswith("no gateway"):
+            gone = deferrable_why({"why": why}) or why.startswith("no gateway")
+            #: The page is as it was; a reply that did not parse twice (or
+            #: once, with no time left to ask again) goes first tomorrow.
+            card_failed(store, pid, tries, now=now, first=bool(tries[-1].get("parse")))
+            if gone:
                 #: Nothing answered: stop starting calls; the rest stay due.
                 stop = why
                 deferred = deferred or bool(deferrable_why({"why": why}))
             continue
-        if write_card(store, pid, reply, shown, asked=asked, now=now, lexicon=lex) is not None:
+        if write_card(store, pid, reply, shown, asked=asked, now=now, lexicon=lex,
+                      tries=tries) is not None:
             out["written"].append(pid)
     #: 3.9 (c): what has not been seen again is lowered, in code, on every
     #: carded page, whether or not it was rewritten tonight.
@@ -1466,6 +1493,34 @@ def mark_unreached(store: StoreLike, pid: str, *, now: float) -> None:
     if page is not None and not page.get("unreached_at"):
         page["unreached_at"] = iso(now)
         pages.save_page(store, page, now=now)
+
+
+def attempt_of(tries: Sequence[Mapping[str, Any]], outcome: str, *, now: float
+               ) -> dict[str, Any]:
+    """BRIEF 553: one night's card attempt as the page row keeps it: when,
+    how it ended (`written` or `failed`) and each call's reason, error class,
+    `finish_reason` and reply length (None where the call had none). Pure."""
+    keep = ("why", "error", "finish_reason", "reply_chars")
+    return {"at": iso(now), "outcome": outcome,
+            "tries": [{k: t.get(k) for k in keep} for t in tries]}
+
+
+@interests.one_writer
+def card_failed(store: StoreLike, pid: str, tries: Sequence[Mapping[str, Any]], *,
+                now: float, first: bool) -> None:
+    """BRIEF 553: a card call that wrote no card. NOTHING OF THE CARD MOVES:
+    not its lines, its version, `card_at`, `dirty` or the jumps, so the want
+    is unspent and the page stays due. The attempt is kept for the review
+    page and, when `first` (the reply did not parse), the page is marked to
+    go first the next night (`card_failed_at`, read by `due_pages`). One
+    writer, the page read here."""
+    page = pages.load_page(store, pid)
+    if page is None or page.get("forgotten"):
+        return
+    page["card_try"] = attempt_of(tries, "failed", now=now)
+    if first:
+        page["card_failed_at"] = iso(now)
+    pages.save_page(store, page, now=now)
 
 
 @interests.one_writer
@@ -1529,7 +1584,8 @@ def write_digest(store: StoreLike, pid: str, reply: Mapping[str, Any] | None,
 @interests.one_writer
 def write_card(store: StoreLike, pid: str, reply: Mapping[str, Any],
                shown: Sequence[Mapping[str, Any]], *, asked: frozenset[str], now: float,
-               lexicon: Any = None) -> dict[str, Any] | None:
+               lexicon: Any = None, tries: Sequence[Mapping[str, Any]] = ()
+               ) -> dict[str, Any] | None:
     """One page's reply, applied to the page and the interests row AS THEY
     ARE NOW (read here, under `interests.LOCK`, never before the call). A
     row filed while the call ran (not in `asked`) was not shown, so the page
@@ -1547,6 +1603,10 @@ def write_card(store: StoreLike, pid: str, reply: Mapping[str, Any],
     after_reply(store, state, page, reply, shown, now=now)
     page["open"], page["doing"] = open_and_doing(store, page)
     page["dirty"] = any(str(m.get("ref")) not in asked for m in pages.members(page))
+    #: BRIEF 553: the last card attempt, for the review page; a written card
+    #: answers a failed night's mark.
+    page["card_try"] = attempt_of(tries, "written", now=now)
+    page.pop("card_failed_at", None)
     pages.save_page(store, page, now=now)
     if changed:
         #: BRIEF 551: the page row and the reply's ledger rows have landed, so
@@ -1555,6 +1615,101 @@ def write_card(store: StoreLike, pid: str, reply: Mapping[str, Any],
         #: interests changes (`ops`) are put on the row as it is now.
         interests.save_reapplied(store, state, ops, now=now)
     return run
+
+
+def _full_line() -> str:
+    return ("word " * LINE_CHARS)[:LINE_CHARS]
+
+
+def _cited_full() -> dict[str, Any]:
+    return {"text": _full_line(), "refs": [f"r{100 + n}" for n in range(REFS_SIZED)]}
+
+
+def _words_full(n: int) -> str:
+    return " ".join(["seven"] * n)
+
+
+def fullest_card(rulings: int = 0) -> dict[str, Any]:
+    """BRIEF 553: the longest card reply 3.3's bounds allow, with `rulings`
+    proposed links ruled on. What the ceiling is measured from. Pure."""
+    every = list(range(1, KNOWN_MAX + 1))
+    card: dict[str, Any] = {
+        "gist": _words_full(GIST_WORDS), "gist_from": every,
+        "summary": _words_full(SUMMARY_WORDS), "summary_from": every,
+        "known": [_cited_full() for _ in range(KNOWN_MAX)],
+        "missing": [_full_line() for _ in range(MISSING_MAX)],
+        "unsure": [_cited_full() for _ in range(UNSURE_MAX)],
+        "not_about": [{"ref": "r100", "reason": _full_line(),
+                       "belongs_to": _words_full(GIST_WORDS)} for _ in range(NOT_ABOUT_SIZED)]}
+    if rulings:
+        card["links"] = [{"to": f"l{100 + n}", "keep": True, "why": _full_line(),
+                          "refs": _cited_full()["refs"]} for n in range(rulings)]
+    return card
+
+
+def card_ceiling(page: Mapping[str, Any] | None = None) -> int:
+    """BRIEF 553: the card call's `max_tokens`, the fullest card's length
+    (`fullest_card`) with this page's proposed links (3.4) ruled on."""
+    from . import page_links
+
+    rulings = len(page_links.ruling_tokens(page)) if page is not None else 0
+    return _tokens(json.dumps(fullest_card(rulings)))
+
+
+def digest_ceiling() -> int:
+    """BRIEF 553: the digest call's `max_tokens`: `DIGEST_LINES_MAX` lines at
+    `LINE_CHARS`, each citing `REFS_SIZED` rows."""
+    return _tokens(json.dumps({"lines": [_cited_full() for _ in range(DIGEST_LINES_MAX)]}))
+
+
+def retry_note(why: str, detail: Mapping[str, Any]) -> str:
+    """BRIEF 553: the parse error named to the model, and, for a reply its
+    ceiling cut, that it was cut and how to fit."""
+    error = why.removeprefix("GatewayFailed: ")
+    cut = (f" It was cut off at the length limit after {detail.get('reply_chars')} "
+           "characters: keep to the bounds above, with fewer and shorter lines."
+           if detail.get("finish_reason") == "length" else "")
+    return (f"Your last reply could not be read as JSON: {error}.{cut} Write the whole "
+            "reply again as one JSON object that matches the schema.")
+
+
+def ask(digest: Any, messages: Sequence[Mapping[str, Any]], schema: Mapping[str, Any], *,
+        schema_name: str, max_tokens: int, consumer: str, pid: str, started: float
+        ) -> tuple[dict[str, Any] | None, str, list[dict[str, Any]]]:
+    """BRIEF 553: one schema'd call for page `pid`, ASKED AGAIN ONCE
+    (`PARSE_RETRIES`) when the reply does not parse, with the parse error
+    named, and only while the leg still starts calls (543's wall: each
+    call's give-up is capped inside it). Every failed call is a WARNING with
+    the page, the error, the reply's length and its finish reason: a spawned
+    child has no handler but logging's last resort, so WARNING is what
+    reaches `brain.log`. Returns `(reply, why, tries)`, one entry a call."""
+    from .becoming import call_json, sized_deadline_s
+
+    asked = [dict(m) for m in messages]
+    tries: list[dict[str, Any]] = []
+    reply: dict[str, Any] | None = None
+    why = ""
+    for n in range(1 + PARSE_RETRIES):
+        elapsed = time.monotonic() - started
+        if n and elapsed > FACULTY_TIMEOUT_S - LEG_MARGIN_S:
+            break
+        detail: dict[str, Any] = {}
+        reply, why = call_json(
+            digest, asked, schema, schema_name=schema_name,
+            deadline_s=sized_deadline_s(asked, max_tokens, floor=MODEL_TIMEOUT_S,
+                                        cap_s=FACULTY_TIMEOUT_S - LEG_MARGIN_S / 2 - elapsed),
+            max_tokens=max_tokens, consumer=consumer, detail=detail)
+        tries.append({"why": why, **detail})
+        if reply is not None:
+            break
+        log.warning("page_cards: the %s call for page %s failed (call %d): %s; reply %s "
+                    "chars, finish_reason %s", consumer, pid, n + 1, why,
+                    detail.get("reply_chars"), detail.get("finish_reason"))
+        if not detail.get("parse"):
+            break
+        asked = [*(dict(m) for m in messages),
+                 {"role": "user", "content": retry_note(why, detail)}]
+    return reply, why, tries
 
 
 def schema_for(page: Mapping[str, Any]) -> dict[str, Any]:
@@ -1782,4 +1937,6 @@ __all__ = [
     "nightly", "open_and_doing", "read_reply", "record_version", "render_card",
     "rows_shown", "settle", "stamp", "strike", "summary_of", "versions", "wants_card",
     "write_card",
+    "NOT_ABOUT_SIZED", "PARSE_RETRIES", "REFS_SIZED", "ask", "attempt_of", "card_ceiling",
+    "card_failed", "digest_ceiling", "fullest_card", "retry_note",
 ]

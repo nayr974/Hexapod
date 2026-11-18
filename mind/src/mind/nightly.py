@@ -1017,11 +1017,39 @@ class GatewayProxy:
             return dict(reply.get("value") or {})
         if reply.get("held"):
             raise GatewayHeld(str(reply.get("error") or "the robot is speaking"))
-        raise GatewayFailed(str(reply.get("error") or "gateway call failed"))
+        raise GatewayFailed(str(reply.get("error") or "gateway call failed"),
+                            kind=str(reply.get("kind") or ""),
+                            finish_reason=reply.get("finish_reason"),
+                            reply_chars=reply.get("reply_chars"))
 
 
 class GatewayFailed(RuntimeError):
-    """The parent's gateway refused or errored on a faculty's call."""
+    """The parent's gateway refused or errored on a faculty's call.
+
+    BRIEF 553: what the parent's exception said of the reply crosses with
+    it (`failure_reply`): `kind` is its class name (`BadJson`), and for a
+    reply that did not parse, the engine's `finish_reason` (`"length"` is a
+    reply its `max_tokens` cut) and the reply's length in characters. The
+    live night of 2026-11-18 lost both at the pipe, so a cut reply could not
+    be told from a malformed one."""
+
+    def __init__(self, message: str = "", *, kind: str = "",
+                 finish_reason: str | None = None, reply_chars: int | None = None) -> None:
+        super().__init__(message)
+        self.kind = kind
+        self.finish_reason = finish_reason
+        self.reply_chars = reply_chars
+
+
+def failure_reply(exc: BaseException) -> dict[str, Any]:
+    """BRIEF 553: a parent-side call's failure as the pipe carries it: the
+    error's words as before, and its class, `finish_reason` and reply length
+    (a `BadJson` carries `raw` and `finish_reason`; anything else, None)."""
+    name = type(exc).__name__
+    raw = getattr(exc, "raw", None)
+    return {"ok": False, "held": name == "AmbientHeld", "error": f"{name}: {exc}",
+            "kind": name, "finish_reason": getattr(exc, "finish_reason", None),
+            "reply_chars": len(raw) if isinstance(raw, str) else None}
 
 
 class GatewayHeld(GatewayFailed):
@@ -1135,9 +1163,7 @@ def inline_runner(
                 try:
                     return {"ok": True, "value": gateway_call(req)}
                 except Exception as exc:  # noqa: BLE001
-                    name = type(exc).__name__
-                    return {"ok": False, "held": name == "AmbientHeld",
-                            "error": f"{name}: {exc}"}
+                    return failure_reply(exc)
 
             proxy = GatewayProxy(send, f.tier, f.priority)
         ctx = replace(digest, tier=f.tier, priority=f.priority, gateway=proxy,
@@ -1251,8 +1277,7 @@ class NightlyPool:
         try:
             return {"ok": True, "value": call(req)}
         except Exception as exc:  # noqa: BLE001 - the failure is the faculty's
-            name = type(exc).__name__
-            return {"ok": False, "held": name == "AmbientHeld", "error": f"{name}: {exc}"}
+            return failure_reply(exc)
 
     def _spawn_one(
         self, f: Faculty, store: StoreLike, digest: Digest, day: date
@@ -1485,6 +1510,7 @@ __all__ = [
     "NightlyPool",
     "OK_KEY",
     "failed_outcome",
+    "failure_reply",
     "inline_runner",
     "PENDING",
     "RUNNING",
