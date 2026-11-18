@@ -24,7 +24,7 @@ from pathlib import Path
 
 from brain.console import domain_views
 
-from mind import becoming, belief, intentions, preoccupation
+from mind import becoming, belief, common, intentions, preoccupation
 
 
 def _writer_built_preoccupation(store, now: float) -> str:
@@ -125,7 +125,8 @@ def test_262c_D1_AN_UNGRADUATED_CONJECTURE_SHOWS_ITS_KEY(seeded):
 def test_262c_D2_A_GRADUATED_CONJECTURE_SHOWS_ITS_VERDICT(seeded):
     """The other branch. The cell is `belief.tally`'s and the verdict string
     is `belief.verdict_text`'s — the writer's own renderer, not a literal
-    typed here — and it is placed through `write_state` with belief's own
+    typed here — and it is placed through `common.write_state` (a seed's write; belief's own
+    writers are guarded since 552) with belief's own
     STATE and WRITER constants. Driving a real graduation needs 48 samples
     whose conditional rate differs from the base by 0.25 across two
     time-of-day buckets; that is a `belief` test's job, and what this arm
@@ -141,7 +142,7 @@ def test_262c_D2_A_GRADUATED_CONJECTURE_SHOWS_ITS_VERDICT(seeded):
     cells[key]["status"] = belief.GRADUATED
     state = belief.load(seeded)
     state["conjectures"] = cells
-    belief.write_state(seeded, belief.STATE, state, writer=belief.WRITER)
+    common.write_state(seeded, belief.STATE, state, writer=belief.WRITER)
 
     items = domain_views.mind_domain(seeded, "belief")["items"]
     shown = {i["text"] for i in items}

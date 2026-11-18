@@ -34,6 +34,8 @@ from .common import (
     half_life_scale,
     iso,
     read_state,
+    row_writer,
+    save_guarded,
     slug,
     truncate,
     write_state,
@@ -679,7 +681,8 @@ def load(store: StoreLike) -> dict[str, Any]:
 
 
 def save(store: StoreLike, state: Mapping[str, Any]) -> None:
-    write_state(store, STATE, state, writer=WRITER)
+    """BRIEF 552: a compare-and-set inside a guarded writer (`row_writer`)."""
+    save_guarded(store, STATE, state, writer=WRITER)
 
 
 def resolve(store: StoreLike, key: str, *, exclude_kinds: Sequence[str] = ()) -> float:
@@ -692,6 +695,7 @@ def resolve(store: StoreLike, key: str, *, exclude_kinds: Sequence[str] = ()) ->
     return resolve_state(load(store), key, exclude_kinds=exclude_kinds)
 
 
+@row_writer
 def note_store(
     store: StoreLike, key: str, kind: str, imp: float, source: str, *, now: float, **kwargs: Any
 ) -> dict[str, Any]:
@@ -750,16 +754,10 @@ def tick(
     if classify is None:
         return summary  # dry run: the model call is Part C's
 
-    #: TASK 300, step 4: "a minted verdict is also an opinion". Imported HERE
-    #: and not at module scope because `becoming` imports this module
-    #: (`nightly_opinions` reads the taste store to promote), so a top-level
-    #: import would be a cycle. Loaded once per tick and saved once, through
-    #: `becoming`'s own writer -- `mind.becoming` owns `state.mind.opinions`
-    #: and a second writer on one key makes the `writer` column unreadable.
-    from . import becoming as becoming_engine
-
-    opinions = becoming_engine.opinions_load(store)
-    minted_opinions = 0
+    #: TASK 300, step 4: the opinions writer is imported in
+    #: `_verdicts_onto_opinions` and not at module scope because `becoming`
+    #: imports this module (`nightly_opinions` reads the taste store to
+    #: promote), so a top-level import would be a cycle.
 
     try:
         rows = store.query(
@@ -772,6 +770,12 @@ def tick(
     candidates = verdict_candidates(objects, state)
     #: TASK 314's routing set: the ROOM, slugged once per tick.
     room = {slug(label) for label in objects if slug(label)}
+    #: BRIEF 552: THE MODEL CALLS FIRST, THEN THE ROWS. Each turn's verdict is
+    #: asked once; the taste row and the opinions row (each also the nightly
+    #: child's) are then changed by guarded writers that re-run from their
+    #: read on a moved row (`_verdicts_onto_taste`, `_verdicts_onto_opinions`),
+    #: pure of the row and these verdicts, so no verdict is asked twice.
+    judged: list[dict[str, Any]] = []
     for row in rows:
         turn_id = row.get("id")
         text = spoken_text(row)
@@ -794,70 +798,30 @@ def tick(
         #: from the other refusals.
         declined_pronoun = bool(verdict.target) and not has_content_word(verdict.target)
         in_room = minted and slug(str(verdict.target)) in room
+        judged.append({"turn_id": turn_id, "text": text, "verdict": verdict,
+                       "minted": minted, "in_room": in_room, "date": _turn_date(row, now),
+                       "declined_pronoun": declined_pronoun})
         if minted:
-            #: **TASK 314: WHICH STORE TAKES IT IS THE ROOM'S QUESTION, AND THE
-            #: DISCRIMINATOR IS `objects` AND NOT `candidates`.** The candidate
-            #: list is the room PLUS the taste store's own labels (rule 123),
-            #: so a label left over from a night the pen was on the desk would
-            #: send a target to `note` while the pen is nowhere in frame. The
-            #: room's own list is the only one that answers "is this a thing
-            #: that is here".
-            if in_room:
-                note(
-                    state,
-                    str(verdict.target),
-                    verdict.kind or "topic",
-                    verdict.polarity * VERDICT_MAG,
-                    "verdict",
-                    now=now,
-                    turn_id=turn_id,
-                    label=str(verdict.target),
-                )
-            else:
-                #: The concept store ALREADY EXISTS for this (rule 116): a
-                #: situation, the robot's own condition or an idea is a "kind
-                #: of moment", its confidence counts NIGHTS and not hits, and
-                #: its key is prefixed so it can never collide with a thing in
-                #: the room. `felt` is the same `VERDICT_MAG` a room object
-                #: gets -- 314 leaves the magnitude alone -- and `moment_id`
-                #: is the turn, which is what dedupes a re-scan.
-                note_concept(
-                    state,
-                    str(verdict.target),
-                    now_date=_turn_date(row, now),
-                    felt=verdict.polarity * VERDICT_MAG,
-                    moment_id=turn_id,
-                    label=str(verdict.target),
-                    gloss=truncate(text, OPINION_SUMMARY_CHARS),
-                )
-                summary["concepts"] += 1
             summary["minted"] += 1
-            #: TASK 300 step 4. The SAME turn id goes on the taste row's
-            #: evidence (above, `turn_id=`) and on the opinion's `ref`, so a
-            #: reader who has one can walk to the other -- which is 5.3's
-            #: "opinions are discrete verdicts pinned to the moment that
-            #: earned them" made checkable rather than asserted.
-            becoming_engine.opinion_add(
-                opinions,
-                str(verdict.target),
-                kind="opinion",
-                subject="reachy",
-                stance=verdict.polarity * VERDICT_MAG,
-                summary=truncate(text, OPINION_SUMMARY_CHARS),
-                source="verdict",
-                date=_turn_date(row, now),
-                ref=turn_id,
-            )
-            minted_opinions += 1
+            summary["concepts"] += 0 if in_room else 1
         else:
             summary["dropped"] += 1
+        cursor = as_int(turn_id, cursor)
+
+    #: Saved even at zero, so each row's `updated_at` says the miner ran.
+    _verdicts_onto_taste(store, judged, now=now)
+    #: TASK 300, step 4: "a minted verdict is also an opinion", saved through
+    #: `becoming`'s own writer -- `mind.becoming` owns `state.mind.opinions`.
+    minted_opinions = _verdicts_onto_opinions(store, judged)
+    for j in judged:
+        verdict = j["verdict"]
         append_ledger(
             store,
             LEDGER_SOURCE,
             {
                 "event": "verdict_shadow",
-                "id": turn_id,
-                "spoken": truncate(text, 160),
+                "id": j["turn_id"],
+                "spoken": truncate(j["text"], 160),
                 "target": verdict.target,
                 "polarity": verdict.polarity,
                 "sincere": verdict.sincere,
@@ -869,26 +833,72 @@ def tick(
                 #: that names no subject -- as `DECLINED_PRONOUN`, so
                 #: "declined: pronoun" and "no verdict" never read alike; the
                 #: phrase itself stays in `target` beside it.
-                "answer": DECLINED_PRONOUN if declined_pronoun else verdict.answer,
-                "minted": minted,
+                "answer": DECLINED_PRONOUN if j["declined_pronoun"] else verdict.answer,
+                "minted": j["minted"],
                 #: TASK 314: `targets` or `concepts`, so a reader counting
                 #: mints can tell which half of 5.3 moved; False for a row
                 #: that minted nothing.
-                "concept": minted and not in_room,
+                "concept": j["minted"] and not j["in_room"],
                 "ts": now,
             },
             writer=WRITER,
         )
-        cursor = as_int(turn_id, cursor)
-
-    save(store, state)
-    #: Saved even at zero, so the row's `updated_at` says the miner ran. The
-    #: taste state above is saved unconditionally for the same reason.
-    becoming_engine.opinions_save(store, opinions)
     write_cursor(store, cursor, now)
     summary["cursor"] = cursor
     summary["opinions"] = minted_opinions
     return summary
+
+
+@row_writer
+def _verdicts_onto_taste(store: StoreLike, judged: Sequence[Mapping[str, Any]], *,
+                         now: float) -> None:
+    """`tick`'s minted verdicts on the taste row (BRIEF 552: one guarded run)."""
+    state = load(store)
+    for j in judged:
+        if not j["minted"]:
+            continue
+        verdict = j["verdict"]
+        #: **TASK 314: WHICH STORE TAKES IT IS THE ROOM'S QUESTION, AND THE
+        #: DISCRIMINATOR IS `objects` AND NOT `candidates`.** The candidate
+        #: list is the room PLUS the taste store's own labels (rule 123), so a
+        #: label left over from a night the pen was on the desk would send a
+        #: target to `note` while the pen is nowhere in frame.
+        if j["in_room"]:
+            note(state, str(verdict.target), verdict.kind or "topic",
+                 verdict.polarity * VERDICT_MAG, "verdict", now=now,
+                 turn_id=j["turn_id"], label=str(verdict.target))
+        else:
+            #: The concept store ALREADY EXISTS for this (rule 116): its
+            #: confidence counts NIGHTS and not hits, its key is prefixed, and
+            #: `moment_id` is the turn, which is what dedupes a re-scan.
+            note_concept(state, str(verdict.target), now_date=j["date"],
+                         felt=verdict.polarity * VERDICT_MAG, moment_id=j["turn_id"],
+                         label=str(verdict.target),
+                         gloss=truncate(j["text"], OPINION_SUMMARY_CHARS))
+    save(store, state)
+
+
+@row_writer
+def _verdicts_onto_opinions(store: StoreLike, judged: Sequence[Mapping[str, Any]]) -> int:
+    """`tick`'s minted verdicts as opinions (BRIEF 552: one guarded run). The
+    SAME turn id goes on the taste row's evidence and on the opinion's `ref`,
+    so a reader who has one can walk to the other."""
+    from . import becoming as becoming_engine
+
+    opinions = becoming_engine.opinions_load(store)
+    minted = 0
+    for j in judged:
+        if not j["minted"]:
+            continue
+        verdict = j["verdict"]
+        becoming_engine.opinion_add(
+            opinions, str(verdict.target), kind="opinion", subject="reachy",
+            stance=verdict.polarity * VERDICT_MAG,
+            summary=truncate(j["text"], OPINION_SUMMARY_CHARS), source="verdict",
+            date=j["date"], ref=j["turn_id"])
+        minted += 1
+    becoming_engine.opinions_save(store, opinions)
+    return minted
 
 
 def _turn_date(row: Mapping[str, Any], now: float) -> str:

@@ -80,6 +80,8 @@ from .common import (
     iso,
     local_date,
     read_state,
+    row_writer,
+    save_guarded,
     slug,
     truncate,
     write_state,
@@ -1259,6 +1261,20 @@ MOOD_SCHEMA: dict[str, Any] = {
 }
 
 
+@row_writer
+def _day_offset_onto(store: StoreLike, payload: Mapping[str, Any], now: float) -> dict[str, Any]:
+    """BRIEF 552: the answer's offsets on `mind.mood`, one guarded run (the
+    brain ticks the row all day; the call was made before this read, so a
+    re-run applies the same answer to the row as it now is)."""
+    state = read_state(store, mood_engine.STATE) or {}
+    mood_engine.apply_day_offset(
+        state, as_float(payload.get("day_offset_v")), as_float(payload.get("day_offset_a")),
+        str(payload.get("why") or ""), now,
+    )
+    save_guarded(store, mood_engine.STATE, state, writer=WRITER)
+    return state
+
+
 def nightly_mood(store: StoreLike, digest: Any, target_date: _date) -> dict[str, Any]:
     """s4.5, mood: one call for the day's offsets, then `mood.apply_day_offset`.
 
@@ -1298,12 +1314,7 @@ def nightly_mood(store: StoreLike, digest: Any, target_date: _date) -> dict[str,
     if payload is None:
         record_gap(store, "mood", why)
         return {"ok": False, "error": why}
-    state = read_state(store, mood_engine.STATE) or {}
-    mood_engine.apply_day_offset(
-        state, as_float(payload.get("day_offset_v")), as_float(payload.get("day_offset_a")),
-        str(payload.get("why") or ""), now,
-    )
-    write_state(store, mood_engine.STATE, state, writer=WRITER)
+    state = _day_offset_onto(store, payload, now)
     stamp_integrated(store, "mood", now)
     ledger(store, "mood_day_offset", {
         "date": target_date.isoformat(),
@@ -1334,16 +1345,23 @@ def nightly_concepts(store: StoreLike, digest: Any, target_date: _date) -> dict[
     """
     del digest
     day = target_date.isoformat()
-    state = taste_engine.load(store)
-    before = len(state.get("targets") or {})
-    taste_engine.decay_and_prune_concepts(state, day, day_index=_day_index)
-    taste_engine.save(store, state)
-    after = len(state.get("targets") or {})
+    before, after = _decay_concepts(store, day)
     gap = "no moments store in this slice: concepts decay, none are minted (rules s16)"
     record_gap(store, "concepts", gap)
     stamp_integrated(store, "concepts", ref_epoch(target_date))
     ledger(store, "concepts", {"date": day, "pruned": before - after, "gap": gap})
     return {"ok": True, "pruned": before - after, "gap": gap}
+
+
+@row_writer
+def _decay_concepts(store: StoreLike, day: str) -> tuple[int, int]:
+    """BRIEF 552: the concepts' decay on `mind.taste`, one guarded run (the
+    brain's verdict miner writes the row too)."""
+    state = taste_engine.load(store)
+    before = len(state.get("targets") or {})
+    taste_engine.decay_and_prune_concepts(state, day, day_index=_day_index)
+    taste_engine.save(store, state)
+    return before, len(state.get("targets") or {})
 
 
 def _day_index(date_str: str) -> float:
@@ -2237,7 +2255,8 @@ def opinions_save(store: StoreLike, state: Mapping[str, Any]) -> bool:
     every later census, and two writers on one key would make that question
     unanswerable (CLAUDE.md, the `writer` column rule).
     """
-    return write_state(store, OPINIONS_STATE, state, writer=WRITER)
+    #: BRIEF 552: a compare-and-set inside a guarded writer (`row_writer`).
+    return save_guarded(store, OPINIONS_STATE, state, writer=WRITER)
 
 
 def opinion_add(state: dict[str, Any], target: str, *, kind: str, subject: str,
@@ -2283,19 +2302,14 @@ def opinion_add(state: dict[str, Any], target: str, *, kind: str, subject: str,
     return row
 
 
-def nightly_opinions(store: StoreLike, digest: Any, target_date: _date, *,
-                     tz: str = DEFAULT_TZ) -> dict[str, Any]:
-    """s14's nightly run: dedup, staleness, archive cap, then the promotion.
-
-    No model call: "job `opinions` 01:45, deterministic, no model"
-    (`opinions.py:295-331`; the job's `model: true` flag is a lie the
-    extraction caught). The A2 exemption reads the interests engine, which this
-    slice does not have, so a stale opinion is archived without the
-    shared-interest reprieve and the gap says so.
-    """
-    del digest
-    day = target_date.isoformat()
-    now = ref_epoch(target_date, tz=tz)
+@row_writer
+def _opinions_pass(store: StoreLike, day: str) -> tuple[list[str], list[str],
+                                                         list[dict[str, Any]], int]:
+    """BRIEF 552: `nightly_opinions`' dedup, staleness, archive cap and the
+    promotion's marks on `mind.opinions`, one guarded run (the brain's verdict
+    miner writes the row too). Returns the archived and promoted keys, the
+    taste notes the promotion owes (put on `mind.taste` by its own guarded
+    run, `_promote_onto_taste`) and the count still active."""
     state = opinions_load(store)
     rows = dict(state.get("opinions") or {})
     archived = list(state.get("archived") or ())
@@ -2316,7 +2330,7 @@ def nightly_opinions(store: StoreLike, digest: Any, target_date: _date, *,
         stale.append(key)
 
     promoted: list[str] = []
-    taste_state = taste_engine.load(store)
+    notes: list[dict[str, Any]] = []
     for key, opinion in rows.items():
         stance = as_float(opinion.get("stance"))
         if opinion.get("subject") != "reachy" or abs(stance) < OPINION_PROMOTE_STANCE:
@@ -2332,24 +2346,52 @@ def nightly_opinions(store: StoreLike, digest: Any, target_date: _date, *,
         if opinion.get("promoted_ref") == ref and abs(
                 as_float(opinion.get("promoted_stance")) - stance) < OPINION_RENOTE_EPSILON:
             continue
-        taste_engine.note(taste_state, str(opinion.get("target")),
-                          str(opinion.get("kind") or "topic"), stance, "opinion",
-                          now=now, turn_id=ref)
+        notes.append({"target": str(opinion.get("target")),
+                      "kind": str(opinion.get("kind") or "topic"), "stance": stance,
+                      "ref": ref})
         opinion["promoted_ref"] = ref
         opinion["promoted_stance"] = stance
         promoted.append(key)
-    if promoted:
-        taste_engine.save(store, taste_state)
 
     state.update(opinions=rows, archived=archived[-OPINION_ARCHIVE_CAP:])
     opinions_save(store, state)
+    return stale, promoted, notes, len(rows)
+
+
+@row_writer
+def _promote_onto_taste(store: StoreLike, notes: Sequence[Mapping[str, Any]], *,
+                        now: float) -> None:
+    """BRIEF 552: the promoted opinions noted on `mind.taste`, one guarded run."""
+    taste_state = taste_engine.load(store)
+    for n in notes:
+        taste_engine.note(taste_state, n["target"], n["kind"], n["stance"], "opinion",
+                          now=now, turn_id=n["ref"])
+    taste_engine.save(store, taste_state)
+
+
+def nightly_opinions(store: StoreLike, digest: Any, target_date: _date, *,
+                     tz: str = DEFAULT_TZ) -> dict[str, Any]:
+    """s14's nightly run: dedup, staleness, archive cap, then the promotion.
+
+    No model call: "job `opinions` 01:45, deterministic, no model"
+    (`opinions.py:295-331`; the job's `model: true` flag is a lie the
+    extraction caught). The A2 exemption reads the interests engine, which this
+    slice does not have, so a stale opinion is archived without the
+    shared-interest reprieve and the gap says so.
+    """
+    del digest
+    day = target_date.isoformat()
+    now = ref_epoch(target_date, tz=tz)
+    stale, promoted, notes, active = _opinions_pass(store, day)
+    if notes:
+        _promote_onto_taste(store, notes, now=now)
     gap = ("no interests engine in this slice (rules s13): the strong-A2"
            " exemption and the USER.md prefs promotion do not run")
     record_gap(store, "opinions", gap)
     ledger(store, "opinions", {"date": day, "archived": stale, "promoted": promoted,
-                               "active": len(rows)})
+                               "active": active})
     return {"ok": True, "date": day, "archived": stale, "promoted": promoted,
-            "active": len(rows), "gap": gap}
+            "active": active, "gap": gap}
 
 
 def _strong_interest_words(store: StoreLike) -> set[str]:

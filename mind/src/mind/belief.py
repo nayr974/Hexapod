@@ -37,7 +37,8 @@ from .common import (
     local_date,
     local_dt,
     read_state,
-    write_state,
+    row_writer,
+    save_guarded,
 )
 
 log = logging.getLogger("mind.belief")
@@ -168,6 +169,7 @@ def cell_key(bucket: str, event: str) -> str:
     return f"{bucket}:{event}"
 
 
+@row_writer
 def tally(store: StoreLike, now: float, *, tz: str = DEFAULT_TZ) -> dict[str, Any]:
     """`beliefs.py:31,79-111`: one tiling window, one update per event.
 
@@ -202,7 +204,7 @@ def tally(store: StoreLike, now: float, *, tz: str = DEFAULT_TZ) -> dict[str, An
     state["conjectures"] = conjectures
     state["marginals"] = marginals
     state["last_tally_at"] = now
-    write_state(store, STATE, state, writer=WRITER)
+    save_guarded(store, STATE, state, writer=WRITER)  # BRIEF 552
     return {
         "bucket": bucket,
         "t0": t0,
@@ -236,6 +238,7 @@ def verdict_text(bucket: str, event: str, s: Mapping[str, float]) -> str:
     )
 
 
+@row_writer
 def review(store: StoreLike, now: float) -> dict[str, Any]:
     """`beliefs.py:32-39,114-151`: graduate, then `:35,134-140`: demote.
 
@@ -274,7 +277,7 @@ def review(store: StoreLike, now: float) -> dict[str, Any]:
             graduated.append(key)
         conjectures[key] = cell
     state["conjectures"] = conjectures
-    write_state(store, STATE, state, writer=WRITER)
+    save_guarded(store, STATE, state, writer=WRITER)  # BRIEF 552
     for key in graduated:
         append_ledger(
             store,
@@ -326,6 +329,7 @@ def tick(store: StoreLike, now: float, *, tz: str = DEFAULT_TZ) -> dict[str, Any
     return out
 
 
+@row_writer
 def decay_once(store: StoreLike, day: str) -> dict[str, Any]:
     """`beliefs.py:36,159-189`: x0.98 on every alpha, beta, occ and tot, once
     per calendar date. "mean-preserving; edges hold, n shrinks, so the store
@@ -340,7 +344,7 @@ def decay_once(store: StoreLike, day: str) -> dict[str, Any]:
         for field_name in ("occ", "tot"):
             marginal[field_name] = round(as_float(marginal.get(field_name)) * DECAY, 6)
     state["last_decay_date"] = day
-    write_state(store, STATE, state, writer=WRITER)
+    save_guarded(store, STATE, state, writer=WRITER)  # BRIEF 552
     return {"decayed": day, "cells": len(state.get("conjectures") or {})}
 
 
@@ -351,7 +355,17 @@ def nightly(store: StoreLike, digest_ctx: Any, day: date) -> dict[str, Any]:
     that catches up two nights later decays once per day it is catching up on
     rather than once for the night it happens to be running.
     """
-    result = decay_once(store, day.isoformat())
+    row = _stamp_nightly(store, day, decay_once(store, day.isoformat()))
+    append_ledger(
+        store, LEDGER_SOURCE, {"event": "reflective_nightly", "family": FAMILY, **row},
+        writer=WRITER,
+    )
+    return row
+
+
+@row_writer
+def _stamp_nightly(store: StoreLike, day: date, result: Mapping[str, Any]) -> dict[str, Any]:
+    """The night's decay and graduations on the row (BRIEF 552: one guarded write)."""
     state = load(store)
     row = {
         "date": day.isoformat(),
@@ -362,11 +376,7 @@ def nightly(store: StoreLike, digest_ctx: Any, day: date) -> dict[str, Any]:
         ],
     }
     state["last_nightly"] = row
-    write_state(store, STATE, state, writer=WRITER)
-    append_ledger(
-        store, LEDGER_SOURCE, {"event": "reflective_nightly", "family": FAMILY, **row},
-        writer=WRITER,
-    )
+    save_guarded(store, STATE, state, writer=WRITER)  # BRIEF 552
     return row
 
 

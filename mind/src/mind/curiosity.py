@@ -38,6 +38,8 @@ from .common import (
     epoch,
     iso,
     read_state,
+    row_writer,
+    save_guarded,
     slug,
     truncate,
     write_state,
@@ -780,6 +782,7 @@ def resolve(
     return out
 
 
+@row_writer
 def _stamp_refractory(store: StoreLike, key: str, question: str, now: float) -> None:
     """#31's slug+tokens entry, cap 40, oldest dropped."""
     state = dict(read_state(store, RENDER_STATE) or {})
@@ -791,7 +794,7 @@ def _stamp_refractory(store: StoreLike, key: str, question: str, now: float) -> 
         ]:
             entries.pop(stale, None)
     state["resolved_refractory"] = entries
-    write_state(store, RENDER_STATE, state, writer=WRITER)
+    save_guarded(store, RENDER_STATE, state, writer=WRITER)  # BRIEF 552
 
 
 # ------------------------------------------------------------------ render
@@ -836,12 +839,13 @@ def resolutions(rows: Sequence[tuple[str, Mapping[str, Any]]], *,
     return out
 
 
+@row_writer
 def _render(store: StoreLike, now: float) -> None:
     """Publish the render, keeping whatever else the row carries."""
     state = dict(read_state(store, RENDER_STATE) or {})
     state.update(render(store, now))
     state["ts"] = now
-    write_state(store, RENDER_STATE, state, writer=WRITER)
+    save_guarded(store, RENDER_STATE, state, writer=WRITER)  # BRIEF 552
 
 
 # ------------------------------------------------- the decay commit (moved)

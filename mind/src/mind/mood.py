@@ -49,9 +49,10 @@ from .common import (
     ramp,
     read_room,
     read_state,
+    row_writer,
+    save_guarded,
     slug,
     truncate,
-    write_state,
 )
 
 log = logging.getLogger("mind.mood")
@@ -802,6 +803,7 @@ def satisfaction_now(held: Mapping[str, Any] | None, now: float) -> float:
                  episode_half_life(held.get("source") or SATISFACTION_SOURCE), dt_min)
 
 
+@row_writer
 def satisfy(store: StoreLike, now: float, *, what: str, goal_id: str, text: str,
             made_ref: Any = None, tag: str = "excited", intensity: float = 0.6,
             sources: Sequence[str] = ()) -> bool:
@@ -831,10 +833,11 @@ def satisfy(store: StoreLike, now: float, *, what: str, goal_id: str, text: str,
         state[SATISFACTION_FIELD]["sources"] = [str(s) for s in sources]
     mark_engaged(state, now)
     state["updated_at"] = now
-    write_state(store, STATE, state, writer=WRITER)
+    save_guarded(store, STATE, state, writer=WRITER)  # BRIEF 552
     return True
 
 
+@row_writer
 def ease_engagement(store: StoreLike, now: float, relief: float) -> float | None:
     """BRIEF 370: ease the stimulation need by `relief`, in the need's own units.
 
@@ -857,7 +860,7 @@ def ease_engagement(store: StoreLike, now: float, relief: float) -> float | None
     moved = max(anchor, min(now, now - minutes * 60.0))
     state["last_engaged_at"] = moved
     state["updated_at"] = now
-    write_state(store, STATE, state, writer=WRITER)
+    save_guarded(store, STATE, state, writer=WRITER)  # BRIEF 552
     return round(level - restless_level(moved, now), 4)
 
 
@@ -893,6 +896,7 @@ def mark_engaged(state: dict[str, Any], now: float) -> dict[str, Any]:
     return state
 
 
+@row_writer
 def discharge_engagement(store: StoreLike, now: float) -> bool:
     """Move the engagement anchor because the robot just did quiet work (202).
 
@@ -920,7 +924,7 @@ def discharge_engagement(store: StoreLike, now: float) -> bool:
         return False
     mark_engaged(state, now)
     state["updated_at"] = now
-    write_state(store, STATE, state, writer=WRITER)
+    save_guarded(store, STATE, state, writer=WRITER)  # BRIEF 552
     return True
 
 
@@ -1376,6 +1380,7 @@ def read_weather(store: StoreLike) -> str | None:
 # --------------------------------------------------------------------- tick
 
 
+@row_writer
 def tick(
     store: StoreLike, now: float, *, inputs: MoodInputs | None = None, tz: str = DEFAULT_TZ
 ) -> dict[str, Any]:
@@ -1543,7 +1548,7 @@ def tick(
     state["updated_at"] = now
     state["version"] = STATE_VERSION
 
-    write_state(store, STATE, state, writer=WRITER)
+    save_guarded(store, STATE, state, writer=WRITER)  # BRIEF 552
     append_ledger(store, LEDGER_SOURCE, history_row(state, now), writer=WRITER)
     return state
 

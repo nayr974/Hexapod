@@ -63,11 +63,13 @@ from .common import (
     clamp,
     epoch,
     iso,
+    once,
     pressure,
     read_state,
+    row_writer,
+    save_guarded,
     slug,
     truncate,
-    write_state,
 )
 
 log = logging.getLogger("mind.goals")
@@ -571,7 +573,10 @@ def save(store: StoreLike, state: dict[str, Any], *, now: float) -> bool:
     state["ts"] = now
     state["at"] = iso(now)
     state["version"] = 1
-    return write_state(store, STATE, state, writer=WRITER)
+    #: BRIEF 552: a compare-and-set inside a guarded writer (`row_writer`): a
+    #: row the other process moved since the writer read it is raised
+    #: (`RowMoved`) and the writer runs again from its read.
+    return save_guarded(store, STATE, state, writer=WRITER)
 
 
 def active_goals(state: Mapping[str, Any]) -> list[dict[str, Any]]:
@@ -980,6 +985,7 @@ def tells_him(step: object) -> bool:
     return bool(_TELL_VERB_RE.search(text) and _TELL_HIM_RE.search(text))
 
 
+@row_writer
 def heard(store: StoreLike, ident: str, text: object, *, turn: object,
           at: float) -> dict[str, Any] | None:
     """BRIEF 441: his reply to a spoken raise, on the goal's `heard` (444). No progress.
@@ -1027,6 +1033,7 @@ def heard(store: StoreLike, ident: str, text: object, *, turn: object,
 NOTICED_PREFIX = "noticed: "
 
 
+@row_writer
 def noticed(store: StoreLike, ident: str, thought: object, *, event_row: object,
             now: float) -> dict[str, Any] | None:
     """BRIEF 458 (4): a `connect` met this goal -- the event onto its `heard`
@@ -1058,6 +1065,7 @@ def noticed(store: StoreLike, ident: str, thought: object, *, event_row: object,
     return dict(goal)
 
 
+@row_writer
 def raised(store: StoreLike, ident: str, *, now: float | None = None,
            note: str = "", said: object = "",
            turn: object = None) -> dict[str, Any] | None:
@@ -1834,25 +1842,17 @@ def retire_uncited(state: dict[str, Any], *, now: float) -> int:
     return n
 
 
-def nightly(store: StoreLike, digest: Any, target_date: _date, *,
-            tz: str = DEFAULT_TZ, session: str | None = None,
-            his_sources: Sequence[str] = HIS_SOURCES) -> dict[str, Any]:
-    """s4.4's `goals` slot, ORDER 46: the rules, then one model call.
+@row_writer
+def _nightly_pass(store: StoreLike, digest: Any, d: Any, target_date: _date, *, day: str,
+                  now: float, tz: str, session: str | None,
+                  his_sources: Sequence[str]) -> dict[str, Any]:
+    """BRIEF 552: `nightly`'s read, rules, model calls and save, ONE guarded run.
+    The brain writes `mind.goals` all day (a step, a heard answer, an idle
+    note), so when the row moved under the pass it runs again on the row as
+    it now is -- and the model is NOT asked again: each call's answer, and
+    the gap row of a failed one, is recorded the first time (`common.once`)."""
+    from .becoming import call_json, record_gap
 
-    THE SKIP IS A STATE, NOT A SILENCE (brief clause 1): "the call SKIPPED AND
-    STAMPED when there are no goals and nothing to mint from". It is stamped in
-    two places on purpose -- the outcome dict, which reaches the `jobs` row and
-    `/health.nightly`, and the row's own `last_pass`, which is what a reader of
-    `state.mind.goals` has. A night that skipped and a night that never ran
-    look identical from the row alone, and that is the zero-means-absent family.
-    """
-    from .becoming import Digest, call_json, record_gap, ref_epoch
-
-    day = target_date.isoformat()
-    now = ref_epoch(target_date, tz=tz)
-    d = Digest.of(store, digest, target_date)
-    #: BRIEF 370: a stale enrichment goal is set aside before the night reads.
-    set_aside_stale(store, now)
     state = load(store)
 
     #: **FIRST, AND BEFORE THE SKIP TEST.** The ladder is deterministic and owes
@@ -1888,12 +1888,12 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
         save(store, state, now=now)
         _row(store, PASS_EVENT, {**_pass_clock(now), "date": day,
                                  "skipped": why, "gap": gap, **decayed})
-        return {**out, "skipped": why, "gap": gap}
+        return {"result": {**out, "skipped": why, "gap": gap}}
 
     messages = nightly_messages(state, d, sources)
     schema = nightly_schema(sources)
-    payload, why = call_json(digest, messages, schema,
-                             schema_name="goals", consumer="goals.nightly")
+    payload, why = once(("goals.nightly", 1), lambda: call_json(
+        digest, messages, schema, schema_name="goals", consumer="goals.nightly"))
     retried = False
     if payload is None and retryable_why(why):
         #: BRIEF 471 (3): ONE RETRY ON A GATEWAY FAILURE. 462 B's call hit its
@@ -1902,8 +1902,8 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
         #: gateway's gets one more go before the night is written down as a gap.
         log.info("goals: the nightly call failed (%s); retrying once", why)
         retried = True
-        payload, why = call_json(digest, messages, schema,
-                                 schema_name="goals", consumer="goals.nightly")
+        payload, why = once(("goals.nightly", 2), lambda: call_json(
+            digest, messages, schema, schema_name="goals", consumer="goals.nightly"))
     out["retried"] = retried
     #: BRIEF 478 (2): the refused goals WITH THEIR TEXT, whether the pass sent
     #: the uncited ones back, and (on a night that minted nothing) the model's
@@ -1930,7 +1930,7 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
         dict(getattr(digest, "gaps", None) or {}).items())), *([why] if payload is None else [])])
     out["gap"] = gap
     if payload is None:
-        record_gap(store, "goals.nightly", why)
+        once(("goals.nightly", "gap"), lambda: record_gap(store, "goals.nightly", why))
     else:
         #: THE KNOWN IDS ARE TAKEN BEFORE ANYTHING IS APPLIED, so an id minted
         #: by THIS call cannot be "updated" by the same call -- an update
@@ -1954,9 +1954,9 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
             #: never told. Only the resend's `new` is read; a goal still
             #: uncited is refused and its text kept on `goals.refused`.
             resent = True
-            again, why_again = call_json(
+            again, why_again = once(("goals.nightly", 3), lambda: call_json(
                 digest, resend_messages(messages, payload, uncited), schema,
-                schema_name="goals", consumer="goals.nightly")
+                schema_name="goals", consumer="goals.nightly"))
             if again is None:
                 refused.extend({**r, "resend": why_again or "no answer"} for r in uncited)
             else:
@@ -2026,6 +2026,37 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     state["last_pass"] = {"at": iso(now), "date": day, "skipped": "", "gap": gap,
                           "retried": retried, "resent": resent, **counts, **answers}
     save(store, state, now=now)
+    return {"state": state, "out": out, "counts": counts, "refused": refused,
+            "resent": resent, "answers": answers, "gap": gap, "retried": retried,
+            "decayed": decayed, "before_ids": before_ids}
+
+
+def nightly(store: StoreLike, digest: Any, target_date: _date, *,
+            tz: str = DEFAULT_TZ, session: str | None = None,
+            his_sources: Sequence[str] = HIS_SOURCES) -> dict[str, Any]:
+    """s4.4's `goals` slot, ORDER 46: the rules, then one model call.
+
+    THE SKIP IS A STATE, NOT A SILENCE (brief clause 1): "the call SKIPPED AND
+    STAMPED when there are no goals and nothing to mint from". It is stamped in
+    two places on purpose -- the outcome dict, which reaches the `jobs` row and
+    `/health.nightly`, and the row's own `last_pass`, which is what a reader of
+    `state.mind.goals` has. A night that skipped and a night that never ran
+    look identical from the row alone, and that is the zero-means-absent family.
+    """
+    from .becoming import Digest, ref_epoch
+
+    day = target_date.isoformat()
+    now = ref_epoch(target_date, tz=tz)
+    d = Digest.of(store, digest, target_date)
+    #: BRIEF 370: a stale enrichment goal is set aside before the night reads.
+    set_aside_stale(store, now)
+    got = _nightly_pass(store, digest, d, target_date, day=day, now=now, tz=tz,
+                        session=session, his_sources=his_sources)
+    if "result" in got:
+        return got["result"]
+    state, out, counts, refused = got["state"], got["out"], got["counts"], got["refused"]
+    resent, answers, gap, retried = got["resent"], got["answers"], got["gap"], got["retried"]
+    decayed, before_ids = got["decayed"], got["before_ids"]
     #: **BRIEF 481 (3): THE STEP HAS A SECOND DOOR.** A goal this pass minted
     #: with no step is given its first step by the step faculty (its prompt,
     #: `_write_step_pass`, and its recorder, `record_first_step`) in this same
@@ -2035,9 +2066,7 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     first = first_steps(store, digest, minted_ids(state, before_ids), now=now, tz=tz)
     counts.update(first)
     if any(first.values()):
-        state = load(store)
-        state["last_pass"] = {**dict(state.get("last_pass") or {}), **first}
-        save(store, state, now=now)
+        state = _stamp_first_steps(store, first, now=now)
     if refused:
         #: BRIEF 451: ONE `goals.refused` row per pass (443's
         #: `curiosity.refused` shape). BRIEF 478 (2): WITH EACH GOAL'S TEXT
@@ -2058,6 +2087,16 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
                              "focus": bool(state.get("focus_id")), **answers})
     return {**out, **counts, "resent": resent, "active": len(active_goals(state)),
             "focus": str(state.get("focus_id") or "")}
+
+
+@row_writer
+def _stamp_first_steps(store: StoreLike, first: Mapping[str, Any], *,
+                       now: float) -> dict[str, Any]:
+    """The night's first-step counts on its `last_pass` (one guarded write)."""
+    state = load(store)
+    state["last_pass"] = {**dict(state.get("last_pass") or {}), **first}
+    save(store, state, now=now)
+    return state
 
 
 #: BRIEF 481 (3): the pass's counts of first steps written and refused.
@@ -2606,6 +2645,7 @@ def _counts(state: dict[str, Any]) -> dict[str, int]:
     return counts
 
 
+@row_writer
 def count_plan_refused(store: StoreLike, *, steps: int, choice: str, now: float,
                        why: str = "") -> None:
     """A plan of the wrong size -- or (BRIEF 372) a research plan with no step
@@ -2619,6 +2659,7 @@ def count_plan_refused(store: StoreLike, *, steps: int, choice: str, now: float,
                                      **({"why": str(why)} if why else {})})
 
 
+@row_writer
 def create_enrichment(store: StoreLike, *, choice: str, title: str, why: str,
                       plan: Sequence[str], now: float, topic_key: str = "",
                       thought: str = "", reads: Sequence[int] = ()
@@ -2661,6 +2702,7 @@ def create_enrichment(store: StoreLike, *, choice: str, title: str, why: str,
     return dict(goal)
 
 
+@row_writer
 def set_aside_stale(store: StoreLike, now: float, *,
                     env: Mapping[str, str] | None = None) -> list[dict[str, Any]]:
     """An open enrichment goal untouched for `BRAIN_MIND_GOAL_STALE_S` is SET
@@ -2700,6 +2742,7 @@ def step_relief(goal: Mapping[str, Any], *, final: bool) -> float:
     return round(STEP_RELIEF_TOTAL / before_last, 4)
 
 
+@row_writer
 def note_idle(store: StoreLike, which: str, *, now: float) -> None:
     """Which idle work the mull just did (`IDLE_GOAL` or `IDLE_TOPIC`)."""
     state = load(store)
@@ -2709,6 +2752,7 @@ def note_idle(store: StoreLike, which: str, *, now: float) -> None:
     save(store, state, now=now)
 
 
+@row_writer
 def record_step(store: StoreLike, goal_id: str, text: str, *, now: float,
                 by: str = "", thought: str = "",
                 read: Sequence[Mapping[str, Any]] = ()) -> dict[str, Any]:
@@ -2759,9 +2803,11 @@ def record_step(store: StoreLike, goal_id: str, text: str, *, now: float,
         from . import topics
 
         try:
-            worked = topics.note_work(store, str(goal["topic_key"]), text,
-                                      kind=topics.KIND_DETAIL, now=now,
-                                      writer=WRITER)
+            #: BRIEF 552: the topic's row is written ONCE, before this save;
+            #: a re-run (the row moved) is handed what it counted.
+            worked = once(("topics.note_work", goal_id), lambda: topics.note_work(
+                store, str(goal["topic_key"]), text, kind=topics.KIND_DETAIL, now=now,
+                writer=WRITER))
         except Exception:  # noqa: BLE001 - the topic's count never costs the step
             log.warning("goals: the step was not counted on its topic", exc_info=True)
     counts = _counts(state)
@@ -3187,6 +3233,7 @@ def _write_step_pass(store: StoreLike, goal: Mapping[str, Any], *, by: str,
                     writes_step=True)
 
 
+@row_writer
 def record_first_step(store: StoreLike, goal_id: str, text: object, *, now: float,
                       tz: str = DEFAULT_TZ, by: str = "",
                       thought: str = "", own: object = "",
@@ -3403,6 +3450,7 @@ def prepare_daily_step(store: StoreLike, now: float, *, goal_id: str = "",
                     goal_id=str(goal["id"]), by=by)
 
 
+@row_writer
 def record_daily_step(store: StoreLike, goal_id: str, text: object, *, now: float,
                       tz: str = DEFAULT_TZ, by: str = "",
                       thought: str = "") -> dict[str, Any]:
@@ -3943,6 +3991,7 @@ def untold_finding_items(store: StoreLike, *, now: float) -> list[agenda.Item]:
     return out
 
 
+@row_writer
 def told(store: StoreLike, key: object, *, now: float, said: object = "",
          turn: object = None, agenda_id: str = "") -> dict[str, Any] | None:
     """BRIEF 499: the finding `key` names was TOLD him. Marks it told on its
@@ -4020,9 +4069,49 @@ def record_lookup(store: StoreLike, goal_id: str, got: Mapping[str, Any] | None,
     finding on the goal with its sources, the step DONE, the goal stepless until
     the next-step pass (`prepare_next_from_finding`) writes it from the finding,
     a `took a step` entry on its log, the step's pressure stamped (484), and ONE
-    agenda offer. Nothing found: the step STANDS, with its reason on the goal."""
+    agenda offer. Nothing found: the step STANDS, with its reason on the goal.
+
+    BRIEF 552: two guarded writes with the offer and the interest between
+    them (`_lookup_onto`, then `_mark_lookup`), each re-run alone from its
+    read when the nightly moved the row, so the offer is made once."""
     held = got if isinstance(got, Mapping) else {}
     found = findings_of(held)
+    done = _lookup_onto(store, goal_id, held, found, now=now, by=by)
+    if "refused" in done:
+        return done
+    if not found:
+        why = done["why"]
+        _row(store, EVENT_LOOKUP, {"at": round(float(now), 3), "goal": goal_id,
+                                   "by": str(by or ""), "found": 0, "why": why,
+                                   "state": held.get("state")})
+        return {"advanced": False, "goal": goal_id, "read": [],
+                "refused": f"the lookup reached nothing ({why})"}
+    goal, finding, n = done["goal"], done["finding"], done["n"]
+    text, sources, slot, step, kind = (finding["text"], finding[SOURCES_FIELD], done["slot"],
+                                       done["step"], done["kind"])
+    ref = _offer_finding(store, goal, finding, now=now)
+    #: BRIEF 495 (2): AN INTEREST GROWS FROM WHAT IT FINDS.
+    fed = feed_interest(store, goal, finding_key(str(goal["id"]), n), now=now)
+    if ref or fed.get("topic"):
+        _mark_lookup(store, goal_id, n, ref, fed, now=now)
+    _row(store, EVENT_LOOKUP, {"at": round(float(now), 3), "goal": goal_id,
+                               "by": str(by or ""), "found": len(found), "n": n,
+                               "step": truncate(step, STEP_CHARS), "finding": text,
+                               "sources": sources, "agenda": ref,
+                               "interest": fed.get("topic") or "",
+                               "run_id": held.get("run_id"), "slot": slot,
+                               "kind": kind})
+    return {"advanced": True, "goal": goal_id, "daily": True, "lookup": True,
+            "finding": n, "read": found, "agenda": ref,
+            "step": truncate(f"found: {text}", STEP_CHARS)}
+
+
+@row_writer
+def _lookup_onto(store: StoreLike, goal_id: str, held: Mapping[str, Any],
+                 found: Sequence[Mapping[str, Any]], *, now: float,
+                 by: str) -> dict[str, Any]:
+    """`record_lookup`'s first write: the finding (or the failure) on the goal.
+    Pure of the row and the reading; nothing outside the row before its save."""
     state = load(store)
     goal = find(state, goal_id)
     if goal is None or is_enrichment(goal) or str(goal.get("status") or ACTIVE) != ACTIVE:
@@ -4037,11 +4126,7 @@ def record_lookup(store: StoreLike, goal_id: str, got: Mapping[str, Any] | None,
         goal[LOOKUP_FAILED_FIELD] = {"at": iso(now), "step": truncate(step, STEP_CHARS),
                                      "why": truncate(why, NOTE_CHARS), "slot": slot}
         save(store, state, now=now)
-        _row(store, EVENT_LOOKUP, {"at": round(float(now), 3), "goal": goal_id,
-                                   "by": str(by or ""), "found": 0, "why": why,
-                                   "state": held.get("state")})
-        return {"advanced": False, "goal": goal_id, "read": [],
-                "refused": f"the lookup reached nothing ({why})"}
+        return {"why": why}
     text = _finding_text(found)
     n = int(goal.get("findings_n") or 0) + 1
     #: BRIEF 494: a flat, de-duplicated list of URLs, one per element.
@@ -4073,32 +4158,26 @@ def record_lookup(store: StoreLike, goal_id: str, got: Mapping[str, Any] | None,
     goal["last_progressed"] = iso(now)
     state[DAILY_COUNT] = int(state.get(DAILY_COUNT) or 0) + 1
     save(store, state, now=now)
-    ref = _offer_finding(store, goal, finding, now=now)
-    #: BRIEF 495 (2): AN INTEREST GROWS FROM WHAT IT FINDS.
-    fed = feed_interest(store, goal, finding_key(str(goal["id"]), n), now=now)
-    if ref or fed.get("topic"):
-        state = load(store)
-        live = find(state, goal_id)
-        if live is not None and fed.get("topic"):
-            live[INTEREST_FIELD] = str(fed["topic"])
-        for f in (live or {}).get(FINDINGS_FIELD) or ():
-            if f.get("n") == n:
-                if ref:
-                    f["offered"], f["offered_at"] = ref, iso(now)
-                if fed.get("topic"):
-                    f[INTEREST_FIELD] = {"topic": fed["topic"], "result": fed.get("result"),
-                                         "charge": fed.get("charge")}
-        save(store, state, now=now)
-    _row(store, EVENT_LOOKUP, {"at": round(float(now), 3), "goal": goal_id,
-                               "by": str(by or ""), "found": len(found), "n": n,
-                               "step": truncate(step, STEP_CHARS), "finding": text,
-                               "sources": sources, "agenda": ref,
-                               "interest": fed.get("topic") or "",
-                               "run_id": held.get("run_id"), "slot": slot,
-                               "kind": kind})
-    return {"advanced": True, "goal": goal_id, "daily": True, "lookup": True,
-            "finding": n, "read": found, "agenda": ref,
-            "step": truncate(f"found: {text}", STEP_CHARS)}
+    return {"goal": goal, "finding": finding, "n": n, "slot": slot, "step": step,
+            "kind": kind}
+
+
+@row_writer
+def _mark_lookup(store: StoreLike, goal_id: str, n: int, ref: Any,
+                 fed: Mapping[str, Any], *, now: float) -> None:
+    """`record_lookup`'s second write: the offer and the interest on the finding."""
+    state = load(store)
+    live = find(state, goal_id)
+    if live is not None and fed.get("topic"):
+        live[INTEREST_FIELD] = str(fed["topic"])
+    for f in (live or {}).get(FINDINGS_FIELD) or ():
+        if f.get("n") == n:
+            if ref:
+                f["offered"], f["offered_at"] = ref, iso(now)
+            if fed.get("topic"):
+                f[INTEREST_FIELD] = {"topic": fed["topic"], "result": fed.get("result"),
+                                     "charge": fed.get("charge")}
+    save(store, state, now=now)
 
 
 def prepare_next_from_finding(store: StoreLike, now: float, *, goal_id: str,
@@ -4140,6 +4219,7 @@ def prepare_next_from_finding(store: StoreLike, now: float, *, goal_id: str,
                     schema=dict(NEXT_FROM_FINDING_SCHEMA), writes_step=True)
 
 
+@row_writer
 def record_next_from_finding(store: StoreLike, goal_id: str, reply: Mapping[str, Any],
                              *, now: float, by: str = "") -> dict[str, Any]:
     """BRIEF 492: the next step written from the finding, or the goal closed
@@ -4566,6 +4646,7 @@ def prepare_propose(store: StoreLike, now: float, *, want: str, session: str = "
                        schema=schema)
 
 
+@row_writer
 def apply_propose(store: StoreLike, now: float, reply: Mapping[str, Any] | None,
                   pass_: ProposePass) -> dict[str, Any]:
     """BRIEF 495 (1), (3): the day proposal's answer through the nightly

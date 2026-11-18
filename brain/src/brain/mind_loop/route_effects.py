@@ -65,6 +65,8 @@ from mind.common import (
     pressure,
     quiet_hours,
     read_state,
+    row_writer,
+    save_guarded,
     truncate,
     write_state,
 )
@@ -309,6 +311,7 @@ def resolve(store: Any, appraisal: Appraisal, ctx: LoopContext) -> dict[str, Any
 # ------------------------------------------------------------- the effects
 
 
+@row_writer
 def apply_emotion(
     store: Any,
     tag: str,
@@ -339,7 +342,7 @@ def apply_emotion(
                                                   clamp(intensity, 0.0, 1.0)),
                          "source": source, "at": now}
         state["episodes"] = episodes
-        return write_state(store, mood_engine.STATE, state, writer=WRITER)
+        return save_guarded(store, mood_engine.STATE, state, writer=WRITER)
     mood_engine.raise_episode(
         state,
         tag,
@@ -348,7 +351,7 @@ def apply_emotion(
         nuance=truncate(nuance, NUANCE_CHARS) or None,
         source=source,
     )
-    return write_state(store, mood_engine.STATE, state, writer=WRITER)
+    return save_guarded(store, mood_engine.STATE, state, writer=WRITER)
 
 
 def feel_intensity(salience: float) -> float:

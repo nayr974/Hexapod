@@ -66,6 +66,8 @@ from .common import (
     epoch,
     local_dt,
     read_state,
+    row_writer,
+    save_guarded,
     truncate,
     write_state,
 )
@@ -176,6 +178,7 @@ def state_row(store: StoreLike) -> dict[str, Any]:
     return read_state(store, MUSIC_STATE) or {}
 
 
+@row_writer
 def scrobble(
     store: StoreLike,
     reading: Mapping[str, Any] | None,
@@ -204,7 +207,7 @@ def scrobble(
             else "same track"
         )
         row.update(last_check={**checked, "status": "no change", "reason": reason})
-        write_state(store, MUSIC_STATE, row, writer=writer)
+        save_guarded(store, MUSIC_STATE, row, writer=writer)
         return {"logged": False, "reason": reason, "row": None}
 
     entry = {
@@ -215,7 +218,6 @@ def scrobble(
     }
     if track["zone"]:
         entry["zone"] = track["zone"]
-    append_ledger(store, LEDGER_SOURCE, {"event": "scrobble", **entry}, writer=writer)
     recent = [e for e in (row.get("recent") or []) if isinstance(e, Mapping)]
     recent.append(entry)
     row.update(
@@ -223,7 +225,10 @@ def scrobble(
         recent=recent[-DIGEST_ROWS:],
         last_check={**checked, "status": "scrobbled", "reason": "new track"},
     )
-    write_state(store, MUSIC_STATE, row, writer=writer)
+    save_guarded(store, MUSIC_STATE, row, writer=writer)
+    #: BRIEF 552: the scrobble's row AFTER the save, so a re-run (the nightly
+    #: moved the row) logs the track once.
+    append_ledger(store, LEDGER_SOURCE, {"event": "scrobble", **entry}, writer=writer)
     return {"logged": True, "reason": "new track", "row": entry}
 
 
@@ -248,6 +253,7 @@ def playing(store: StoreLike) -> dict[str, Any] | None:
     return {"title": str(last.get("title") or ""), "artist": str(last.get("artist") or "")}
 
 
+@row_writer
 def skipped(
     store: StoreLike,
     reason: str,
@@ -272,7 +278,7 @@ def skipped(
     if detail:
         record["detail"] = detail
     row.update(last_check=record, last_skip=record)
-    write_state(store, MUSIC_STATE, row, writer=writer)
+    save_guarded(store, MUSIC_STATE, row, writer=writer)
     return {"logged": False, "status": "skipped", "reason": reason, "detail": detail}
 
 
@@ -374,6 +380,15 @@ def set_digest_row(
 # -------------------------------------------------------------- the faculty
 
 
+
+@row_writer
+def _stamp_day(store: StoreLike, day: Mapping[str, Any]) -> None:
+    """The night's day row on `mind.music` (BRIEF 552: one guarded write; the
+    brain's scrobbler writes the row on the loop all day)."""
+    row = state_row(store)
+    row.update(day=dict(day))
+    save_guarded(store, MUSIC_STATE, row, writer=WRITER)
+
 def nightly(store: StoreLike, digest: Any, target_date: _date) -> dict[str, Any]:
     """The `music` faculty: the day's listening, and the digest's music row.
 
@@ -390,11 +405,9 @@ def nightly(store: StoreLike, digest: Any, target_date: _date) -> dict[str, Any]
     day = target_date.isoformat()
 
     set_digest_row(store, "music", rows, target_date)
-    row = state_row(store)
-    row.update(day={"date": day, "tracks": len(tracks), "artists": artists,
-                    "rows": rows, "first": tracks[0]["at"] if tracks else None,
-                    "last": tracks[-1]["at"] if tracks else None})
-    write_state(store, MUSIC_STATE, row, writer=WRITER)
+    _stamp_day(store, {"date": day, "tracks": len(tracks), "artists": artists,
+                       "rows": rows, "first": tracks[0]["at"] if tracks else None,
+                       "last": tracks[-1]["at"] if tracks else None})
     append_ledger(store, LEDGER_SOURCE, {
         "event": "music_nightly", "date": day,
         "tracks": len(tracks), "artists": len(artists),

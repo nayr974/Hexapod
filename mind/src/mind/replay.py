@@ -37,8 +37,9 @@ from .common import (
     iso,
     local_hour,
     read_state,
+    row_writer,
+    save_guarded,
     truncate,
-    write_state,
 )
 
 log = logging.getLogger("mind.replay")
@@ -194,6 +195,7 @@ def match(priors: list[dict[str, Any]], sig: tuple[str, ...]) -> dict[str, Any] 
     return None if best is None else best[2]
 
 
+@row_writer
 def apply(
     store: StoreLike,
     now: float,
@@ -214,7 +216,7 @@ def apply(
     better = truncate(reply.get("better_way"), BETTER_WAY_CHARS).strip()
     if not better:
         state["cursor"] = pass_.cursor
-        write_state(store, STATE, state, writer=WRITER)
+        save_guarded(store, STATE, state, writer=WRITER)  # BRIEF 552
         return {"faculty": "replay", "skipped": "no better way", "cursor": pass_.cursor}
     felt = max(-1.0, min(1.0, as_float(reply.get("felt"))))
     sig = residents.signature(f"{pass_.user_text} {better}")
@@ -247,7 +249,7 @@ def apply(
         armed = True
     state["priors"] = prune(priors, now)
     state["cursor"] = pass_.cursor
-    write_state(store, STATE, state, writer=WRITER)
+    save_guarded(store, STATE, state, writer=WRITER)  # BRIEF 552
     residue = push_residue(store, now, felt, tz=tz)
     row = {
         "faculty": "replay",
@@ -278,6 +280,7 @@ def prune(priors: list[dict[str, Any]], now: float) -> list[dict[str, Any]]:
     return out
 
 
+@row_writer
 def push_residue(
     store: StoreLike, now: float, felt: float, *, tz: str = DEFAULT_TZ
 ) -> float | None:
@@ -316,7 +319,7 @@ def push_residue(
     mood_engine.nudge(
         state, dv, 0.0, now=now, vb=vb, ab=ab, reason="", source=RESIDUE_SOURCE, tz=tz
     )
-    write_state(store, mood_engine.STATE, state, writer=WRITER)
+    save_guarded(store, mood_engine.STATE, state, writer=WRITER)  # BRIEF 552
     return round(dv, 4)
 
 
@@ -336,6 +339,7 @@ def tick(
     return apply(store, now, ask(pass_), pass_, tz=tz)
 
 
+@row_writer
 def nightly(store: StoreLike, digest_ctx: Any, day: date) -> dict[str, Any]:
     """The night's work is the prune (`replay.py:149-160`), on the target date."""
     import datetime as _dt
@@ -354,7 +358,7 @@ def nightly(store: StoreLike, digest_ctx: Any, day: date) -> dict[str, Any]:
         "armed": sum(1 for p in state["priors"] if p.get("armed")),
     }
     state["last_nightly"] = row
-    write_state(store, STATE, state, writer=WRITER)
+    save_guarded(store, STATE, state, writer=WRITER)  # BRIEF 552
     append_ledger(
         store, LEDGER_SOURCE, {"event": "reflective_nightly", "family": FAMILY, **row},
         writer=WRITER,

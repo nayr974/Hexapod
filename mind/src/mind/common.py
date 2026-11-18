@@ -665,6 +665,14 @@ class RowMoved(Exception):
         self.key = key
 
 
+class RowGaveUp(Exception):
+    """BRIEF 552: a `row_writer` found its row moved on every attempt."""
+
+    def __init__(self, key: str) -> None:
+        super().__init__(f"state {key} moved under its writer on every attempt")
+        self.key = key
+
+
 def _rows() -> dict[str, Any] | None:
     return getattr(_GUARD, "rows", None)
 
@@ -755,6 +763,8 @@ def run_guarded(fn: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
     if guarded():
         return fn(*args, **kwargs)
     moved, raised, out = "", None, None
+    #: BRIEF 552: what `once` recorded lives across the run's attempts.
+    _GUARD.once = {}
     for attempt in range(1, ROW_ATTEMPTS + 1):
         _GUARD.rows, _GUARD.moved = {}, ""
         try:
@@ -765,14 +775,31 @@ def run_guarded(fn: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
             moved = _GUARD.moved or (raised.key if raised is not None else "")
             _GUARD.rows, _GUARD.moved = None, ""
         if not moved:
+            _GUARD.once = None
             return out
         log.info("mind: state %s moved under %s (attempt %d of %d); re-applying",
                  moved, getattr(fn, "__qualname__", fn), attempt, ROW_ATTEMPTS)
     log.error("mind: state %s moved under %s on all %d attempts; gave up, the row keeps "
               "the other writer's value", moved, getattr(fn, "__qualname__", fn), ROW_ATTEMPTS)
+    _GUARD.once = None
     if raised is not None:
         raise raised
     return out
+
+
+def once(key: Any, fn: Callable[[], Any]) -> Any:
+    """BRIEF 552: a side effect inside a guarded run, done ONCE: the first
+    call runs `fn` and records its result under `key`; a re-run of the
+    writer (its row moved) is handed the recorded result and `fn` is not
+    called again (a model call is not re-asked, a ledger row not re-written).
+    Outside a guarded run it is `fn()`. `key` names the call site (and the
+    item, when one site runs per item)."""
+    memo = getattr(_GUARD, "once", None)
+    if memo is None or not guarded():
+        return fn()
+    if key not in memo:
+        memo[key] = fn()
+    return memo[key]
 
 
 # ------------------------------- BRIEF 552: the other rows two processes write
@@ -798,7 +825,20 @@ def row_writer(fn: Callable[..., Any]) -> Callable[..., Any]:
 
     @functools.wraps(fn)
     def held(*args: Any, **kwargs: Any) -> Any:
-        return run_guarded(fn, *args, **kwargs)
+        #: ITS OWN RUN, EVEN WHEN CALLED INSIDE ANOTHER WRITER'S: a writer
+        #: of one row called by a writer of another (a goal's step easing the
+        #: mood) re-runs alone when its row moved, never the caller whose
+        #: own save has already landed. Its give-up leaves as `RowGaveUp`,
+        #: so the caller's run does not read it as the caller's own conflict.
+        saved = (getattr(_GUARD, "rows", None), getattr(_GUARD, "moved", ""),
+                 getattr(_GUARD, "once", None))
+        _GUARD.rows, _GUARD.moved, _GUARD.once = None, "", None
+        try:
+            return run_guarded(fn, *args, **kwargs)
+        except RowMoved as exc:
+            raise RowGaveUp(exc.key) from exc
+        finally:
+            _GUARD.rows, _GUARD.moved, _GUARD.once = saved
     held.__row_writer__ = True  # type: ignore[attr-defined]
     return held
 

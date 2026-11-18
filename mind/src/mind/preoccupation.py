@@ -43,8 +43,9 @@ from .common import (
     as_float,
     iso,
     read_state,
+    row_writer,
+    save_guarded,
     truncate,
-    write_state,
 )
 from .labels import SEEABLE_WATCH_LINE
 
@@ -211,6 +212,7 @@ def alive(store: StoreLike, now: float, limit: int = MAX_ALIVE) -> list[dict[str
     return rows[:limit]
 
 
+@row_writer
 def prune(store: StoreLike, now: float) -> dict[str, Any]:
     """`preoccupation.py:28,111-122`: below 0.25, or `last` older than 7 days.
 
@@ -229,7 +231,7 @@ def prune(store: StoreLike, now: float) -> dict[str, Any]:
             continue
         keep.append(dict(concern))
     state["concerns"] = keep
-    write_state(store, STATE, state, writer=WRITER)
+    save_guarded(store, STATE, state, writer=WRITER)  # BRIEF 552
     for concern in dropped:
         key = f"{residents.CURIOSITY_PREFIX}preoccupation-{concern.get('id')}"
         residents.drop_curiosity(store, key, now, "its concern is no longer alive")
@@ -488,6 +490,7 @@ def apply(
     return _commit(store, now, text, cited, watch)
 
 
+@row_writer
 def _commit(
     store: StoreLike,
     now: float,
@@ -531,7 +534,7 @@ def _commit(
     # first and the rest by decayed strength behind it.
     concerns.sort(key=lambda c: (c.get("id") != hit["id"], -strength_of(c, now)))
     state["concerns"] = concerns[:MAX_ALIVE]
-    write_state(store, STATE, state, writer=WRITER)
+    save_guarded(store, STATE, state, writer=WRITER)  # BRIEF 552
 
     armed = None
     rearmed = None
@@ -591,6 +594,7 @@ def _record(store: StoreLike, now: float, row: Mapping[str, Any]) -> dict[str, A
     return out
 
 
+@row_writer
 def cool(store: StoreLike, now: float, concern_id: str) -> float | None:
     """`preoccupation.py:95-108`: "said out loud, it weighs less".
 
@@ -604,7 +608,7 @@ def cool(store: StoreLike, now: float, concern_id: str) -> float | None:
         value = strength_of(concern, now) * COOL_FACTOR
         concern["strength"] = round(value, 6)
         concern["last"] = now
-        write_state(store, STATE, state, writer=WRITER)
+        save_guarded(store, STATE, state, writer=WRITER)  # BRIEF 552
         return round(value, 4)
     return None
 
@@ -634,6 +638,14 @@ def tick(
     return apply(store, now, ask(pass_), pass_, recheck=recheck)
 
 
+@row_writer
+def _stamp_nightly(store: StoreLike, row: Mapping[str, Any]) -> None:
+    """The night's prune on the row (BRIEF 552: one guarded write)."""
+    state = load(store)
+    state["last_nightly"] = dict(row)
+    save_guarded(store, STATE, state, writer=WRITER)
+
+
 def nightly(store: StoreLike, digest_ctx: Any, day: date) -> dict[str, Any]:
     """`inner_voice.py:841`: the prune runs nightly too, on the target date."""
     import datetime as _dt
@@ -648,9 +660,7 @@ def nightly(store: StoreLike, digest_ctx: Any, day: date) -> dict[str, Any]:
         **counts,
         "alive": [c.get("id") for c in alive(store, end)],
     }
-    state = load(store)
-    state["last_nightly"] = row
-    write_state(store, STATE, state, writer=WRITER)
+    _stamp_nightly(store, row)
     append_ledger(
         store, LEDGER_SOURCE, {"event": "reflective_nightly", "family": FAMILY, **row},
         writer=WRITER,

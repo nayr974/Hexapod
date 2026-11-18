@@ -59,12 +59,14 @@ from .common import (
     as_int,
     local_date,
     local_dt,
+    once,
     pressure,
     quiet_hours,
     read_state,
+    row_writer,
+    save_guarded,
     slug,
     truncate,
-    write_state,
 )
 from .digest import Digest
 from .people import absence_hours, arrival_events, cadence_days
@@ -275,7 +277,8 @@ def load(store: StoreLike, *, date: str | None = None) -> dict[str, Any]:
 
 
 def save(store: StoreLike, state: Mapping[str, Any]) -> bool:
-    return write_state(store, STATE, state, writer=WRITER)
+    """BRIEF 552: a compare-and-set inside a guarded writer (`row_writer`)."""
+    return save_guarded(store, STATE, state, writer=WRITER)
 
 
 def live(row: Mapping[str, Any]) -> bool:
@@ -686,6 +689,7 @@ def agenda_items(store: StoreLike, *, now: float,
     return out
 
 
+@row_writer
 def claim(store: StoreLike, *, now: float, present: Sequence[str] = (),
           tz: str = DEFAULT_TZ, force: bool = False,
           ritual_id: str | None = None) -> dict[str, Any] | None:
@@ -935,6 +939,7 @@ def cause_line(store: StoreLike, row: Mapping[str, Any], *, person: str,
     return ""
 
 
+@row_writer
 def count_raise(store: StoreLike, outcome: str, *, now: float,
                 detail: Mapping[str, Any] | None = None) -> None:
     """Count one ritual raise on `state.mind.rituals.raises`. Never raises.
@@ -1000,6 +1005,7 @@ def spacing_pressure(state: Mapping[str, Any], now: float) -> float:
     return out
 
 
+@row_writer
 def honor(store: StoreLike, fire_id: str, *, now: float, spoken: str = "",
           was_silent: bool = False, proposed: bool = False,
           tz: str = DEFAULT_TZ) -> dict[str, Any]:
@@ -1056,6 +1062,7 @@ def honor(store: StoreLike, fire_id: str, *, now: float, spoken: str = "",
     return {"ok": True, "outcome": outcome, "id": row["id"], "skip_recent": row.get("skip_recent")}
 
 
+@row_writer
 def propose(store: StoreLike, *, title: str, prompt: str, kind: str, person: str,
             now: float, tz: str = DEFAULT_TZ, **trigger: Any) -> dict[str, Any] | None:
     """s5: the resident's propose -- dedup by (kind, person, slug of prompt),
@@ -1078,6 +1085,7 @@ def propose(store: StoreLike, *, title: str, prompt: str, kind: str, person: str
     return row
 
 
+@row_writer
 def reinforce(store: StoreLike, ritual_id: str, *, now: float,
               tz: str = DEFAULT_TZ) -> bool:
     """s5: "appends today's occasion to an existing live ritual only; never
@@ -1182,18 +1190,14 @@ def relational_candidates(state: Mapping[str, Any], *, today: str) -> list[dict[
     return out
 
 
-def nightly(store: StoreLike, digest: Any, target_date: _date, *,
-            tz: str = DEFAULT_TZ) -> dict[str, Any]:
-    """s5's `review`, run inside becoming's pass, grounded on the target date.
-
-    Order, as the rules give it: lifecycle without confirmation (review never
-    confirms), the nightly author's gate, the relational mint's judge, then the
-    faded retire and the render. The digest's `people` are printed only -- s4.3
-    says so of rituals -- so a name in the digest can never mint a beat.
-    """
-    day = target_date.isoformat()
-    now = ref_epoch(target_date, tz=tz)
-    d = Digest.of(store, digest, target_date)
+@row_writer
+def _review_pass(store: StoreLike, digest: Any, *, day: str, now: float,
+                 tz: str) -> tuple[dict[str, Any], list[str], list[str], list[str]]:
+    """BRIEF 552: the review's read, rules, model calls and save, ONE guarded
+    run. The brain claims, counts and honours rituals on this row all day, so
+    when it moved under the review the review runs again on the row as it now
+    is -- with each model answer (and a failed call's gap row) recorded the
+    first time (`common.once`), never asked again."""
     state = load(store, date=day)
     events = arrival_events(store, now=now, days=AUTHOR_ARRIVAL_DAYS)
     cadence = {name: cadence_days(rows) for name, rows in events.items()}
@@ -1212,16 +1216,17 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
                 f" {c['window_start']}-{c['window_end']}, spread {c['spread_min']} min"
                 for c in candidates)},
         ]
-        payload, why = call_json(
+        payload, why = once(("rituals.author",), lambda: call_json(
             digest,
             author,
             AUTHOR_SCHEMA, schema_name="author",
             deadline_s=sized_deadline_s(author, MODEL_MAX_TOKENS, floor=MODEL_TIMEOUT_S),
             max_tokens=MODEL_MAX_TOKENS,
             consumer="rituals.author",
-        )
+        ))
         if payload is None:
-            record_gap(store, "rituals.author", why)
+            once(("rituals.author", "gap"),
+                 lambda: record_gap(store, "rituals.author", why))
         else:
             wanted = {slug(n) for n in (payload.get("author") or ())}
             for candidate in candidates:
@@ -1254,16 +1259,18 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
             {"role": "user", "content": "\n".join(
                 f"{i}: {line}" for i, line in enumerate(candidate["said"]))},
         ]
-        payload, why = call_json(
+        site = ("rituals.relational", candidate["id"])
+        payload, why = once(site, lambda msgs=relational: call_json(
             digest,
-            relational,
+            msgs,
             RELATIONAL_SCHEMA, schema_name="relational",
-            deadline_s=sized_deadline_s(relational, MODEL_MAX_TOKENS, floor=MODEL_TIMEOUT_S),
+            deadline_s=sized_deadline_s(msgs, MODEL_MAX_TOKENS, floor=MODEL_TIMEOUT_S),
             max_tokens=MODEL_MAX_TOKENS,
             consumer="rituals.relational",
-        )
+        ))
         if payload is None:
-            record_gap(store, "rituals.relational", why)
+            once(("rituals.relational", candidate["id"], "gap"),
+                 lambda w=why: record_gap(store, "rituals.relational", w))
             continue
         if payload.get("confirm"):
             row = find(state, candidate["id"])
@@ -1272,6 +1279,22 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
                 minted.append(candidate["id"])
 
     save(store, state)
+    return state, changes, authored, minted
+
+
+def nightly(store: StoreLike, digest: Any, target_date: _date, *,
+            tz: str = DEFAULT_TZ) -> dict[str, Any]:
+    """s5's `review`, run inside becoming's pass, grounded on the target date.
+
+    Order, as the rules give it: lifecycle without confirmation (review never
+    confirms), the nightly author's gate, the relational mint's judge, then the
+    faded retire and the render. The digest's `people` are printed only -- s4.3
+    says so of rituals -- so a name in the digest can never mint a beat.
+    """
+    day = target_date.isoformat()
+    now = ref_epoch(target_date, tz=tz)
+    d = Digest.of(store, digest, target_date)
+    state, changes, authored, minted = _review_pass(store, digest, day=day, now=now, tz=tz)
     stamp_integrated(store, "rituals", now)
     outcome = {
         "ok": True, "date": day, "changes": changes, "authored": authored,

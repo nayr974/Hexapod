@@ -55,8 +55,9 @@ from .common import (
     local_dt,
     read_room,
     read_state,
+    row_writer,
+    save_guarded,
     truncate,
-    write_state,
 )
 
 log = logging.getLogger("mind.predict")
@@ -445,6 +446,7 @@ def surprises(p: Mapping[str, float], occurred: set[str]) -> list[str]:
     return out
 
 
+@row_writer
 def score_due(store: StoreLike, now: float) -> dict[str, Any]:
     """`predict.py:268-322`: score every open row whose horizon has passed."""
     state = read_state(store, STATE) or {}
@@ -452,6 +454,7 @@ def score_due(store: StoreLike, now: float) -> dict[str, Any]:
     history = [h for h in (state.get("history") or []) if isinstance(h, dict)]
     still_open: list[dict[str, Any]] = []
     scored = 0
+    scored_rows: list[dict[str, Any]] = []
     fresh_surprises = list(state.get("surprises") or [])
     for row in open_rows:
         t1 = as_float(row.get("t1"))
@@ -476,18 +479,22 @@ def score_due(store: StoreLike, now: float) -> dict[str, Any]:
         history.append(entry)
         for event in surprises(p, seen):
             fresh_surprises.append({"event": event, "ts": t1, "at": iso(t1), "p": p.get(event)})
+        scored_rows.append(entry)
+        scored += 1
+    state["open"] = still_open
+    state["history"] = history[-HISTORY_WINDOW:]
+    state["surprises"] = fresh_surprises[-SURPRISES_KEPT:]
+    state["skill"] = skill(state["history"])
+    save_guarded(store, STATE, state, writer=WRITER)
+    #: BRIEF 552: each score's row AFTER the save, so a re-run (the row moved)
+    #: writes them once.
+    for entry in scored_rows:
         append_ledger(
             store,
             LEDGER_SOURCE,
             {"event": "predict_scored", "family": FAMILY, **entry, "at": iso(now)},
             writer=WRITER,
         )
-        scored += 1
-    state["open"] = still_open
-    state["history"] = history[-HISTORY_WINDOW:]
-    state["surprises"] = fresh_surprises[-SURPRISES_KEPT:]
-    state["skill"] = skill(state["history"])
-    write_state(store, STATE, state, writer=WRITER)
     return {"scored": scored, "open": len(still_open), "skill": state["skill"]}
 
 
@@ -544,6 +551,7 @@ class Knobs:
     offers: bool = False
 
 
+@row_writer
 def consumable(
     store: StoreLike, now: float, *, knobs: Knobs | None = None, tz: str = DEFAULT_TZ
 ) -> dict[str, Any]:
@@ -595,7 +603,7 @@ def consumable(
             if engagement.get("state") == OFFER_ENGAGEMENT and now - at <= OFFER_FRESH_S:
                 row["offer"] = OFFER_ACTION
     state["consumable"] = row
-    write_state(store, STATE, state, writer=WRITER)
+    save_guarded(store, STATE, state, writer=WRITER)  # BRIEF 552
     append_ledger(
         store,
         LEDGER_SOURCE,
@@ -643,6 +651,7 @@ def prepare(store: StoreLike, now: float, *, tz: str = DEFAULT_TZ) -> Pass | Non
     )
 
 
+@row_writer
 def apply(
     store: StoreLike, now: float, reply: Mapping[str, Any] | None, pass_: Pass
 ) -> dict[str, Any]:
@@ -664,7 +673,7 @@ def apply(
     open_rows = [r for r in (state.get("open") or []) if isinstance(r, dict)]
     open_rows.append(forecast.as_dict())
     state["open"] = open_rows[-KEEP_ROWS:]
-    write_state(store, STATE, state, writer=WRITER)
+    save_guarded(store, STATE, state, writer=WRITER)  # BRIEF 552
     append_ledger(
         store,
         LEDGER_SOURCE,
@@ -704,6 +713,15 @@ def tick(
 # ------------------------------------------------------------- the nightly
 
 
+@row_writer
+def _stamp_nightly(store: StoreLike, day: date, end: float,
+                   result: Mapping[str, Any]) -> None:
+    """The night's pass on its row (BRIEF 552: one guarded write)."""
+    state = read_state(store, STATE) or {}
+    state["last_nightly"] = {"date": day.isoformat(), "at": iso(end), **result}
+    save_guarded(store, STATE, state, writer=WRITER)
+
+
 def nightly(
     store: StoreLike, digest_ctx: Any, day: date, *, tz: str = DEFAULT_TZ
 ) -> dict[str, Any]:
@@ -716,9 +734,7 @@ def nightly(
     """
     end = _end_of(day, tz=tz)
     result = score_due(store, end)
-    state = read_state(store, STATE) or {}
-    state["last_nightly"] = {"date": day.isoformat(), "at": iso(end), **result}
-    write_state(store, STATE, state, writer=WRITER)
+    _stamp_nightly(store, day, end, result)
     row = {
         "date": day.isoformat(),
         "scored": result.get("scored"),
