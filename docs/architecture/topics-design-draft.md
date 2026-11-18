@@ -276,8 +276,9 @@ inner voice gains no new effect.
 - **The nightly goals pass** lists interests as sources a goal may cite. Each line
   gains the page's summary and missing lines, so a new goal aims at a gap.
 - **A missing or unsure line becomes a question** through
-  `curiosity.add(origin="page")`, which already re-arms a near-duplicate; room is the
-  curiosity budgets' own. Lookups come first (6.1's rule); what only he knows may be
+  `curiosity.add(origin="page")`, armed by the gap's own key; a page question is kept
+  out of the near-duplicate check, because the "About <name>:" frame makes every gap of
+  one page look like the first (545). Room is the curiosity budgets' own. Lookups come first (6.1's rule); what only he knows may be
   asked of him (ruling 2), under brief 500's pressure. An answer is filed to the page
   and becomes a known line at the next rebuild, so the missing line goes.
 - **The inner life mulling on a subject** (`InnerLife.mull(topic=)`) is shown the
