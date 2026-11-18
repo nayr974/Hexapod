@@ -2377,7 +2377,16 @@ a bar of 1 + 2x0.5^(age/7 d; 56 d on a quiet page); depth "history" capped at 3,
 "page revision" row. Nine draft faults fixed (revision by pressure never fired: `wants_card` was checked
 without the clock). Curiosity's progress, resolve, decay, habituate, retire and drop_curiosity on `cas_row`.
 SPA cap 99,320 B. RULED INTO 547: `residents.arm_curiosity` is still unguarded.
-Next: 547, 548, 550; 549 on a go; HIS WORD on the call; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+547 DONE (2026-11-18 13:37Z; da48435f, 75d52406, 23ff8707 on origin 13:26:19Z 11-18, published 13:26:37Z, W0 E0).
+LANDING 7 LIVE: leg 62 makes at most one digest call per due page before the card (stale digest lowest layer
+first, else the oldest 1500-token span of uncited rows past 3000, else merge the two oldest); consumer
+`pages.digest`; going stale jumps want once. Nine draft faults fixed. DEPARTURES ACCEPTED: a line's token is
+`d<num>.<line>`; stale digests redone a layer at a time; an emptied digest retired; `digest_due` keeps an
+oversized page due. `residents.arm_curiosity` on `cas_row`. SPA cap 99,469 B. FIRST LIVE PASS (the page's
+counts; filing 08:46:14Z, cards 08:50:49Z): 17 pages; candidates 72, kept 57, refused 5, minted 4, no_page
+279; due 14, calls 14, cards written 8, QUESTIONS ARMED 20. RULED INTO 548: a stale child digest with no rows
+left must not leave its parent waiting; and one line on why 6 of 14 card calls wrote no card.
+Next: 548, 550; 549 on a go; HIS WORD on the call; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2795,7 +2804,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 547, 548, 550 (topic pages, a landing each; 549 waits) -> then briefs from it and his reports. THE PLANNING
+party once 347 is done. Order: 548, 550 (topic pages, a landing each; 549 waits) -> then briefs from it and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2818,7 +2827,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 547 (`docs/tasks/547-pages-7-digests.md`): NOW, from `draft/topic-pages` 3653e061d, plus: `residents.arm_curiosity` on the guard; then 548 and 550 in order (549 waits for a go). 476-552 LANDED (546: f9dd65cc); 518, 523, 524, 529 reads, no commit.
+2a. 548 (`docs/tasks/548-pages-8-links.md`): NOW, from `draft/topic-pages` 6f57a28a3 with 60ccca76's `_page_vectors` part, plus: a stale child digest with no rows left does not strand its parent; one line on the 6 card calls that wrote no card; then 550 (549 waits for a go after three nights of 548). 476-552 LANDED (547: 23ff8707); 518, 523, 524, 529 reads, no commit.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
