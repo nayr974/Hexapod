@@ -552,6 +552,11 @@ class ReadAhead:
             self._keep(self._recording)
             self._recording = {}
 
+    def serving_on_the_loop(self) -> bool:
+        """BRIEF 557: is this thread the loop, inside `serving()`? Where a
+        read the prefetch did not take would be read on the loop."""
+        return self._serving == threading.get_ident() and _on_loop()
+
     def _keep(self, made: dict[str, tuple[str, tuple[Any, ...], dict[str, Any]]]) -> None:
         """BRIEF 498: fold one tick's calls into the kept set, dropping those
         no tick has made for `KEEP_TICKS`, then the least recently made past

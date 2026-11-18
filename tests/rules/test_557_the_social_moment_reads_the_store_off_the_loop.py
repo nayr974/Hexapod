@@ -494,3 +494,65 @@ def test_a_held_call_is_taken_at_the_first_prefetch_and_never_dropped(
     ahead.prefetch()
     assert [k for k in ahead._ahead] == [ra._call_key("get", ("state", "mind.mood"), {})], (
         "re-holding a slot replaces its call")
+
+
+# ------------------------------- (6) 557's follow-up: the view's curiosity
+
+
+def _view_rig(store: Any, wall: float):
+    async def build():
+        slow, ahead, moment, gate, now = await _parts(store, wall)
+        task = await _built(lambda: moment_mod.MomentTask(ahead, moment, gate=gate,
+                                                          clock=lambda: now[0]))
+        return slow, ahead, moment, task
+    return build()
+
+
+async def _view_tick(ahead: ReadAhead, moment: Any, task: Any, **view: Any) -> Any:
+    """`_tick_read_ahead` around `Moment._note_view`, as `Moment.tick` reaches
+    it (`moment.py`, `_interesting_view` -> `_note_view`)."""
+    return await moment_mod.MomentTask._tick_read_ahead(types.SimpleNamespace(
+        _store=ahead, _moment=moment, _before_tick=task._before_tick,
+        tick=lambda: moment._note_view(**view)))
+
+
+@pytest.mark.asyncio
+async def test_a_view_curiosity_is_armed_off_the_loop(store, drained) -> None:
+    """Live 2026-11-18 22:29:17Z, the first line 557's guard wrote: `get state`
+    on the loop inside `serving()` <- `common.cas_row` <- `residents.
+    arm_curiosity` <- `Moment._note_view` <- `Moment.tick`. A view arms its
+    curiosity under a key built from the label, which no prefetch can know.
+    The arm (its label reads and its compare-and-set) runs after the tick on
+    a worker thread; the row is the one a plain arm writes. RED before the
+    follow-up: `ReadOnTheLoop` under test."""
+    from mind import residents
+
+    wall = _his_turn(store)
+    slow, ahead, moment, task = await _view_rig(store, wall)
+    await _view_tick(ahead, moment, task, why="object", subject="kettle")
+    assert not drained, list(drained)
+    assert not slow.on_loop, f"a store read ran on the loop thread: {slow.on_loop}"
+    key = f"{residents.CURIOSITY_PREFIX}view.object.kettle"
+    row = store.get("state", key)
+    assert row is not None and moment.curiosities_noted == 1
+    assert row["json"]["times"] == 1 and "kettle" in row["json"]["question"]
+
+
+@pytest.mark.asyncio
+async def test_the_view_arm_still_compares_and_sets_on_the_row_as_it_is(store, drained) -> None:
+    """The compare-and-set still reads the row for real: a row another writer
+    moved before the arm is re-armed from what it now holds (`times` counts
+    on from it), never from a copy the tick took ahead."""
+    from mind import residents
+
+    wall = _his_turn(store)
+    slow, ahead, moment, task = await _view_rig(store, wall)
+    await _view_tick(ahead, moment, task, why="activity", subject="cooking")
+    key = f"{residents.CURIOSITY_PREFIX}view.activity.cooking"
+    first = store.get("state", key)["json"]
+    store.set("state", key, {"json": {**first, "times": 7}}, writer="other")
+    moment._view_noted = None
+    await _view_tick(ahead, moment, task, why="activity", subject="cooking")
+    assert store.get("state", key)["json"]["times"] == 8
+    assert not drained, list(drained)
+    assert not slow.on_loop, f"a store read ran on the loop thread: {slow.on_loop}"

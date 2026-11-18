@@ -2180,6 +2180,42 @@ class Moment:
         if self._view_noted == token:
             return
         self._view_noted = token
+        wall = self._wall()
+        if self._in_served_tick():
+            #: BRIEF 557 (follow-up): THE ARM IS MADE AFTER THE TICK, OFF THE
+            #: LOOP. Its reads are under keys built from the label (the
+            #: entities rows, `curiosity.view.<why>.<label>`) that no prefetch
+            #: can know, and its compare-and-set (`common.cas_row`) must read
+            #: the row as it is: live 2026-11-18 22:29:17Z it was the one read
+            #: on the loop 557's guard named. `MomentTask._tick_read_ahead`
+            #: runs it on a worker thread as soon as the tick returns, at the
+            #: tick's own instant (`wall`).
+            self._after_tick_calls().append(lambda: self._arm_view(why, subject, wall))
+            return
+        self._arm_view(why, subject, wall)
+
+    def _in_served_tick(self) -> bool:
+        """BRIEF 557: is this the social moment's tick, served on the loop?"""
+        from ..store.read_ahead import ReadAhead
+
+        store = self._store
+        return isinstance(store, ReadAhead) and store.serving_on_the_loop()
+
+    def _after_tick_calls(self) -> list[Callable[[], None]]:
+        calls = getattr(self, "_after_tick", None)
+        if calls is None:
+            calls = self._after_tick = []
+        return calls
+
+    def take_after_tick(self) -> list[Callable[[], None]]:
+        """BRIEF 557: the work this tick left for a worker thread, handed over
+        once (`MomentTask._tick_read_ahead`)."""
+        calls, self._after_tick = self._after_tick_calls(), []
+        return calls
+
+    def _arm_view(self, why: str, subject: str | None, wall: float) -> None:
+        """`_note_view`'s arm: its label reads and the compare-and-set. On a
+        worker thread after a served tick (BRIEF 557), inline otherwise."""
         try:
             from mind.residents import VIEW_ORIGIN
 
@@ -2209,7 +2245,7 @@ class Moment:
             #: (30 days), so a long absence makes the label new again, and the
             #: question names the gap ("... in here since <month> <day>.").
             #: The 3 h window stays the re-arm rule for an OPEN row only.
-            held = residents.label_held_before(self._store, what, self._wall())
+            held = residents.label_held_before(self._store, what, wall)
             if held is not False:
                 row = residents.open_row(
                     self._store, f"{residents.CURIOSITY_PREFIX}{arm_id}")
@@ -2218,7 +2254,7 @@ class Moment:
                 question = str(row.get("question") or question)
             else:
                 question = residents.new_label_question(
-                    what, residents.label_last_seen(self._store, what, self._wall()))
+                    what, residents.label_last_seen(self._store, what, wall))
         try:
             #: **BRIEF 295 STEP 1: THE GLANCE SAYS SO ON ITS OWN ROW.** The
             #: kind comes from `residents.VIEW_KINDS`, which owns the map
@@ -2230,7 +2266,7 @@ class Moment:
             #: three states, and the reading never worse than before 295.
             kind = residents.VIEW_KINDS.get(why, f"view.{why}")
             residents.arm_curiosity(
-                self._store, now=self._wall(), faculty=WRITER, kind=kind,
+                self._store, now=wall, faculty=WRITER, kind=kind,
                 arm_id=arm_id,
                 question=question, watch_terms=[what],
                 #: DERIVED FROM THE CADENCE IT SITS IN: the slowest the head ever
@@ -4273,7 +4309,14 @@ class MomentTask:
 
         await asyncio.to_thread(ahead_of_tick)
         with ahead.serving():
-            return self.tick()
+            decided = self.tick()
+        moment = getattr(self, "_moment", None)
+        after = moment.take_after_tick() if moment is not None else []
+        if after:
+            #: BRIEF 557 (follow-up): what the tick left for a worker thread
+            #: (a view's curiosity arm), before its decisions are performed.
+            await asyncio.to_thread(_run_after_tick, after)
+        return decided
 
     def _before_tick(self) -> None:
         """BRIEF 557: on the prefetch's worker thread, before each tick: the
@@ -5584,6 +5627,16 @@ def wordless_candidates(opening: Mapping[str, Any] | None, *,
                          lowest_rung=rows.RUNG_EMOTION, why=kind,
                          meta={"emotion": str(emotion or "")}))
     return out
+
+
+def _run_after_tick(calls: list[Callable[[], None]]) -> None:
+    """BRIEF 557: each call a served tick left, in order; one that raises
+    costs only itself."""
+    for call in calls:
+        try:
+            call()
+        except Exception:  # noqa: BLE001 - one arm never costs the next
+            log.warning("moment: work left by the tick failed", exc_info=True)
 
 
 def hold_tick_reads(store: Any) -> None:
