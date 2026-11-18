@@ -39,7 +39,7 @@ from __future__ import annotations
 import dataclasses
 import datetime as _dt
 import math
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import datetime
 from types import MappingProxyType
 from typing import Any
@@ -2359,12 +2359,21 @@ def render_pages_index(pages: Sequence[Mapping[str, Any]] | None, *,
     """The index section, or "" when no page is active (an empty block is
     absent, not a heading). Lines are added in id order while the whole stays
     inside `budget`; what is left over, and the quiet pages, are one count."""
+    return pages_index(pages, budget=budget, count_tokens=count_tokens)[0]
+
+
+def pages_index(pages: Sequence[Mapping[str, Any]] | None, *,
+                budget: int | None = PAGES_INDEX_BUDGET_TOKENS,
+                count_tokens: TokenCounter = approx_tokens) -> tuple[str, tuple[str, ...]]:
+    """`render_pages_index`'s text and the ids of the pages it LISTS, in
+    order: what a forgotten person is looked for in (544: a forget re-seals
+    the index only when the sealed one names the person)."""
     from mind import page_cards as _cards
 
     live = sorted((p for p in (pages or ()) if _page_live(p)), key=lambda p: str(p["id"]))
     active = [p for p in live if not _page_quiet(p)]
     if not active:
-        return ""
+        return "", ()
     quiet = len(live) - len(active)
 
     def text(shown: Sequence[str], left: int) -> str:
@@ -2380,7 +2389,18 @@ def render_pages_index(pages: Sequence[Mapping[str, Any]] | None, *,
         if budget is not None and count_tokens(text(trial, len(lines) - len(trial))) > budget:
             break
         shown = trial
-    return text(shown, len(lines) - len(shown)) if shown else ""
+    if not shown:
+        return "", ()
+    return (text(shown, len(lines) - len(shown)),
+            tuple(str(p["id"]) for p in active[:len(shown)]))
+
+
+def forget_on_turn(entries: Sequence[Mapping[str, Any]] | None,
+                   forgotten: Iterable[str]) -> tuple[Mapping[str, Any], ...]:
+    """544: the assembler's in-memory list less every page `people.forget`
+    has tombstoned, at once and not at the next prelude build. Pure."""
+    gone = {str(i) for i in forgotten}
+    return tuple(e for e in (entries or ()) if str(e.get("id")) not in gone)
 
 
 def pages_on_turn(pages: Sequence[Mapping[str, Any]] | None,

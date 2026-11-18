@@ -90,7 +90,9 @@ from .blocks import (
     pages_on_turn,
     render_known_people,
     render_on_my_mind,
-    render_pages_index,
+)
+from .blocks import (
+    pages_index as pages_index_of,
 )
 
 _LOG = logging.getLogger(__name__)
@@ -168,6 +170,9 @@ class Prelude:
     #: active). An off-turn re-seal passes it back so the day's seal does not
     #: move with a page (`render_prelude(pages_index=)`).
     pages_index: str = ""
+    #: 544: the ids of the pages that section LISTS, carried with it through
+    #: an off-turn re-seal; a forgotten person among them owes a fresh index.
+    pages_index_ids: tuple[str, ...] = ()
     #: TOPIC PAGES (3.7): what a turn on a page is handed, held in memory by
     #: the assembler (`blocks.pages_on_turn`), and the store's lexicon as read
     #: when this prelude was built -- so the turn reads no store for pages.
@@ -258,6 +263,7 @@ def render_prelude(
     on_my_mind_wording: Mapping[str, str] | None = None,
     pages: Mapping[str, Any] | None = None,
     pages_index: str | None = None,
+    pages_index_ids: Sequence[str] = (),
 ) -> Prelude:
     """The prelude for one service day. Never raises; a missing tree is fine.
 
@@ -298,8 +304,10 @@ def render_prelude(
     #: the index is rendered fresh. Its own ceiling
     #: (`blocks.PAGES_INDEX_BUDGET_TOKENS`), not charged to `total_budget`.
     page_rows = (pages or {}).get("pages") if isinstance(pages, Mapping) else None
-    index_block = (render_pages_index(page_rows, count_tokens=count_tokens)
-                   if pages_index is None else str(pages_index))
+    if pages_index is None:
+        index_block, index_ids = pages_index_of(page_rows, count_tokens=count_tokens)
+    else:
+        index_block, index_ids = str(pages_index), tuple(str(i) for i in pages_index_ids)
     if index_block:
         head += ["", index_block]
     turn_pages = pages_on_turn(page_rows, (pages or {}).get("names")
@@ -383,7 +391,8 @@ def render_prelude(
                    sources=tuple(sources), tokens=count_tokens(text),
                    on_my_mind=mind_block, on_my_mind_counts=counts,
                    on_my_mind_wording=mind_wording, on_my_mind_held=held,
-                   pages_index=index_block, pages_on_turn=turn_pages,
+                   pages_index=index_block, pages_index_ids=index_ids,
+                   pages_on_turn=turn_pages,
                    pages_lexicon=page_lexicon)
 
 
@@ -462,6 +471,11 @@ def pages_rows(store: Any) -> Mapping[str, Any] | None:
         rows = mind_pages.all_pages(store)
         if not rows:
             return None
+        #: 544: a person `people.forget` tombstoned is never listed or handed
+        #: to a turn, whether or not a later landing has marked the page row
+        #: itself (`pages.lookup` refuses the same set).
+        gone = mind_pages.forgotten_ids(store)
+        rows = [dict(p, forgotten=True) if str(p.get("id")) in gone else p for p in rows]
         state = interests.load(store)
         names: dict[str, list[str]] = {}
         for entry in interests.entries(state, status=None):
@@ -472,7 +486,7 @@ def pages_rows(store: Any) -> Mapping[str, Any] | None:
         return {"pages": rows, "names": names,
                 "lexicon": subject.lexicon(store, interests_state=state)}
     except Exception:  # noqa: BLE001 - the prelude is never worth a failed start
-        _LOG.debug("prelude: the topic pages could not be read", exc_info=True)
+        _LOG.warning("prelude: the topic pages could not be read", exc_info=True)
         return None
 
 

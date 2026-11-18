@@ -2065,6 +2065,10 @@ class Brain:
         #: (`context.mind_reseal.MindReseal`), built in `start()` once the
         #: prefix is aligned and polled from the lifespan.
         self.mind_reseal: Any = None
+        #: 544: a forgotten person is listed in the sealed pages index, so
+        #: the next off-turn re-seal renders the index fresh
+        #: (`_on_people_written`, `reseal_prelude`).
+        self._pages_index_owed = False
         #: BRIEF 404: ONE LOCK OVER EVERY CHANGE TO THE BASE AND EVERY SEAL
         #: MEASURED FROM IT -- the tools realign's align and re-seal, the 04:00
         #: rebuild, the per-turn reseal's `seal_history`, and the On-my-mind
@@ -5758,6 +5762,12 @@ class Brain:
         hook is scoped to `state`; its body is one string test
         (`mind_reseal.is_signal`). The poll is started on the lifespan.
         """
+        if self.config.prelude and self.store is not None:
+            try:
+                self.store.register_view_hook("pages-forget", self._on_people_written,
+                                              tables=("state",))
+            except Exception:  # noqa: BLE001 - a hook that will not register is not a failed start
+                log.exception("pages: the forget hook could not be registered")
         if not self.config.prelude or self.aligned is None or self.store is None:
             return
         from .context.mind_reseal import MIND_RESEAL_TABLES, MindReseal
@@ -5770,6 +5780,43 @@ class Brain:
                 tables=MIND_RESEAL_TABLES)
         except Exception:  # noqa: BLE001 - a hook that will not register is not a failed start
             log.exception("on my mind: the re-seal hook could not be registered")
+
+    def _on_people_written(self, table: str, key: Any = None) -> None:
+        """544: `people.forget` takes the person's page off the turn AT ONCE.
+
+        A view hook on `state`, so it runs on the forgetting writer's thread:
+        for any other key it is one string test. On `mind.people` it reads
+        that row's tombstones (one keyed get), drops their pages from the
+        assembler's in-memory list (`blocks.forget_on_turn`, one tuple
+        assignment), and when the SEALED index lists one of them it owes a
+        fresh index to the next off-turn re-seal, which is the only place the
+        prefix may move during the day. Never raises."""
+        try:
+            from mind import people as _people
+
+            if table != "state" or key != _people.STATE:
+                return
+            assembler = self.assembler
+            held = tuple(getattr(assembler, "pages_on_turn", ()) or ())
+            listed = set(getattr(self.prelude, "pages_index_ids", ()) or ())
+            if not held and not listed:
+                return
+            from mind import pages as _pages
+
+            from .context.blocks import forget_on_turn
+
+            gone = _pages.forgotten_ids(self.store)
+            if not gone:
+                return
+            kept = forget_on_turn(held, gone)
+            if len(kept) != len(held):
+                assembler.pages_on_turn = kept
+            if gone & listed:
+                self._pages_index_owed = True
+                if self.mind_reseal is not None:
+                    self.mind_reseal.dirty = True
+        except Exception:  # noqa: BLE001 - a hook never costs a write
+            log.warning("pages: the forget hook failed", exc_info=True)
 
     async def reseal_prelude(self) -> dict[str, Any]:
         """BRIEF 404 (2): re-render the prelude and re-seal it OFF-TURN.
@@ -5811,6 +5858,7 @@ class Brain:
                 #: before 412 the whole prelude was compared and every reseal
                 #: on gx10-1 (2026-11-08, ten in 3.5 h) found it changed.
                 sealed = self.prelude
+                index_owed = self._pages_index_owed
                 #: BRIEF 490 (1): the prelude's store reads (the day boundary,
                 #: the session id, the curiosity scan) off the loop, as the
                 #: alignment below already is.
@@ -5820,10 +5868,13 @@ class Brain:
                     count_tokens=self.assembler.count_tokens,
                     on_my_mind_wording=getattr(sealed, "on_my_mind_wording", None) or None,
                     #: TOPIC PAGES (3.7): the index is NOT re-sealed during
-                    #: the day; the sealed text rides through as it is.
-                    pages_index=getattr(sealed, "pages_index", None))
+                    #: the day; the sealed text rides through as it is --
+                    #: unless a forget owes a fresh one (544).
+                    pages_index=None if index_owed else getattr(sealed, "pages_index", None),
+                    pages_index_ids=getattr(sealed, "pages_index_ids", ()) or ())
                 if sealed is not None:
-                    unchanged = prelude.on_my_mind == sealed.on_my_mind
+                    unchanged = (prelude.on_my_mind == sealed.on_my_mind
+                                 and prelude.pages_index == getattr(sealed, "pages_index", ""))
                 else:
                     unchanged = prelude.text.strip() == self.assembler.prelude
                 #: BRIEF 502 (1): the held items reach the tail whether or
@@ -5835,6 +5886,7 @@ class Brain:
                 self.assembler.pages_on_turn = prelude.pages_on_turn
                 self.assembler.pages_lexicon = prelude.pages_lexicon
                 if unchanged:
+                    self._pages_index_owed = False
                     result["reason"] = "unchanged"
                     return result
                 diff = on_my_mind_diff(getattr(sealed, "on_my_mind", "") or "",
@@ -5857,6 +5909,9 @@ class Brain:
                 self.assembler.install_prelude(text, head, aligned)
                 self.aligned = aligned
                 self.prelude = prelude
+                if index_owed:
+                    self._pages_index_owed = False
+                    result["pages_index"] = "fresh"
                 result["ran"] = True
                 result.update({"prefix_tokens_before": before,
                                "prefix_tokens_after": aligned.tokens_after,

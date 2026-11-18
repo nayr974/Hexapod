@@ -4,10 +4,13 @@
 the index) and section 5 landing 4. The brain is 404's `sealed_brain` (an
 aligned brain on a real store, the prelude on, tokens counted as words).
 
-DRAFT: written on a box with no pytest; none of these arms has been run.
+Written as a draft on a box with no pytest; run and fixed by 544.
 """
 
 from __future__ import annotations
+
+import asyncio
+import time
 
 import pytest
 from brain.context import blocks
@@ -16,7 +19,7 @@ from brain.context.prelude import prelude_for_store
 from brain.mind_loop import inner_life
 from brain.store import Store
 
-from mind import interests, page_cards, pages
+from mind import curiosity, interests, page_cards, pages
 from tests.rules import pages_harness as H
 from tests.rules.test_404_what_is_on_its_mind_reaches_the_prompt import (
     SESSION,
@@ -161,28 +164,79 @@ def test_the_prefix_is_byte_equal_across_a_day_in_which_pages_changed(store) -> 
         == sealed.text[:start + len(sealed.pages_index)]
 
 
-@pytest.mark.asyncio
-async def test_a_reseal_refreshes_the_turns_list_and_not_the_seal(store) -> None:
-    # DRAFT-UNVERIFIED: drives `brain.mind_reseal.tick()` as 502's arm does; the
-    # tick's own preconditions (the dirty flag, the window) are read from that test.
+def test_a_reseal_refreshes_the_turns_list_and_not_the_index(store) -> None:
+    """The draft's DRAFT-UNVERIFIED arm, run (544). It drives
+    `brain.mind_reseal.tick()` as 404's arms do (`_clocked`: the window past
+    and his last turn quiet), with a new curiosity so the re-seal RUNS and the
+    prefix moves: the `## On my mind` section changes and the index section
+    does not, and the page born after the seal reaches the turn's list. The
+    draft's version could not run (`carded` inside a running loop) and its
+    assertion held whether or not a re-seal ran."""
     from tests.rules.test_404_what_is_on_its_mind_reaches_the_prompt import _clocked
 
     carded(store)
     brain = sealed_brain(store)
     _clocked(brain)
     before = brain.assembler.prefix
+    sealed = brain.prelude.pages_index
     carded(store, "Priya", gist="Priya: a friend from work")
-    store.append("turns", {"session_id": SESSION, "role": "user", "source": "voice",
-                           "text": "The basil by the window looks happier.",
-                           "run_id": "r1"}, writer="test")
-    store.append("turns", {"session_id": SESSION, "role": "assistant",
-                           "text": "It does, the leaves are fuller.", "run_id": "r1"},
-                 writer="test")
+    curiosity.add(store, "Why is the hallway light on at noon?", now=time.time())
 
-    await brain.mind_reseal.tick()
+    result = asyncio.run(brain.mind_reseal.tick())
 
+    assert result and result["ran"] and result["ok"], result
+    after = brain.assembler.prefix
+    assert after != before and "hallway light" in after, "the re-seal did not run"
+    assert brain.prelude.pages_index == sealed and "Priya" not in after
+    start = before.index(blocks.PAGES_INDEX_HEADER)
+    assert after[:start + len(sealed)] == before[:start + len(sealed)], \
+        "a byte up to the end of the index moved at a re-seal"
     assert "priya" in [e["id"] for e in brain.assembler.pages_on_turn]
-    assert brain.assembler.prefix == before or "Priya" not in brain.assembler.prefix
+    assert slot(brain.assembler.build("Is Priya coming too?", session_id=SESSION),
+                PAGE_ON_TURN_SLOT), "a page born after the seal reaches a turn on it"
+
+
+def _seal(brain) -> None:
+    """The per-turn seal after his reply: read the store, then re-pad."""
+    brain.assembler.refresh_history(SESSION)
+    brain.assembler.seal_history(SESSION, brain.prefix_token_counter(brain.aligned_tool_specs))
+
+
+def _say(store, run: str, user: str, reply: str) -> None:
+    store.append("turns", {"session_id": SESSION, "role": "user", "text": user,
+                           "source": "voice", "run_id": run}, writer="test")
+    store.append("turns", {"session_id": SESSION, "role": "assistant", "text": reply,
+                           "run_id": run}, writer="test")
+
+
+def test_consecutive_turns_share_the_sealed_prefix_page_section_or_not(store) -> None:
+    """531's rule for this landing: the index sits in the seal and the short
+    form in the tail, so turns on a page, off it and on it again each carry
+    the previous turn's warm byte for byte, and the base prefix (bootstrap,
+    prelude, index) is the same string on every turn. A page carded between
+    two turns (no re-seal) moves nothing either."""
+    carded(store)
+    brain = sealed_brain(store)
+    base = brain.assembler.prefix
+    systems, warms = [], []
+    turns = [ON_ALLISON, ON_WEATHER, ON_ALLISON, "And what does Allison do?"]
+    for n, text in enumerate(turns):
+        if n == 2:
+            carded(store, "Priya", gist="Priya: a friend from work")
+        ctx = brain.assembler.build(text, session_id=SESSION)
+        assert bool(slot(ctx, PAGE_ON_TURN_SLOT)) == ("Allison" in text), text
+        systems.append(ctx.messages[0]["content"])
+        _say(store, f"r{n}", text, "Mm.")
+        _seal(brain)
+        warms.append(brain.assembler.build("", session_id=SESSION,
+                                           sealed_only=True).messages[0]["content"])
+        assert brain.assembler.prefix == base, f"the base prefix moved at turn {n}"
+    for n in range(1, len(turns)):
+        assert systems[n].startswith(warms[n - 1]), f"turn {n} moved a sealed byte"
+        assert systems[n].startswith(base)
+    end = base.index(blocks.PAGES_INDEX_HEADER) + len(brain.prelude.pages_index)
+    assert len({s[:end] for s in systems}) == 1
+    assert "Priya" not in systems[-1][:end], "a page carded at noon entered the index"
 
 
 # ----------------------------------------------------------- on the turn
@@ -398,3 +452,67 @@ def test_a_person_minted_at_noon_reaches_the_index_only_when_built_fresh(store) 
 
     assert interests.by_id(interests.load(store), "allison") is not None
     assert "- Allison: his partner" in fresh.pages_index
+
+
+# ------------------------------------------- 544: forgetting, at once
+
+
+def test_a_forgotten_person_leaves_the_turn_at_once(store) -> None:
+    """The draft's stated GAP, closed: after `people.forget` the assembler's
+    in-memory short form goes AT ONCE (the forget hook on `state`), not at
+    the next prelude build or re-seal."""
+    from mind import people
+
+    carded(store)
+    carded(store, "Priya", gist="Priya: a friend from work")
+    brain = sealed_brain(store)
+    assert slot(brain.assembler.build(ON_ALLISON, session_id=SESSION), PAGE_ON_TURN_SLOT)
+
+    people.forget(store, "Allison")
+
+    assert [e["id"] for e in brain.assembler.pages_on_turn] == ["priya"]
+    assert slot(brain.assembler.build(ON_ALLISON, session_id=SESSION), PAGE_ON_TURN_SLOT) == ""
+    assert slot(brain.assembler.build("Is Priya coming?", session_id=SESSION),
+                PAGE_ON_TURN_SLOT), "only the forgotten page left the turn"
+
+
+def test_a_forget_owes_the_index_one_reseal_and_moves_nothing_on_a_turn(store) -> None:
+    """The sealed index names her, so the forget owes a fresh index to the
+    next OFF-TURN re-seal (the only place the prefix moves during the day);
+    the turns in between keep the seal byte for byte."""
+    from mind import people
+    from tests.rules.test_404_what_is_on_its_mind_reaches_the_prompt import _clocked
+
+    carded(store)
+    brain = sealed_brain(store)
+    _clocked(brain)
+    before = brain.assembler.prefix
+    assert "- Allison: his partner" in before
+
+    people.forget(store, "Allison")
+
+    assert brain._pages_index_owed and brain.mind_reseal.dirty
+    assert brain.assembler.prefix == before, "the forget moved the seal on the turn path"
+    result = asyncio.run(brain.mind_reseal.tick())
+    assert result and result["ran"] and result.get("pages_index") == "fresh", result
+    assert "Allison: his partner" not in brain.assembler.prefix
+    assert blocks.PAGES_INDEX_HEADER not in brain.assembler.prefix, "no active page, no section"
+    assert not brain._pages_index_owed
+
+
+def test_a_fresh_build_never_lists_or_hands_on_a_forgotten_person(store) -> None:
+    from brain.console import pages_views
+
+    from mind import people
+
+    carded(store)
+    carded(store, "Priya", gist="Priya: a friend from work")
+    people.forget(store, "Allison")
+
+    fresh = prelude_for_store(store, None, count_tokens=words)
+    view = pages_views.pages(store)["index"]
+
+    assert "Allison" not in fresh.pages_index and "Priya" in fresh.pages_index
+    assert fresh.pages_index_ids == ("priya",)
+    assert [e["id"] for e in fresh.pages_on_turn] == ["priya"]
+    assert "Allison" not in view["text"] and view["on_turn"] == ["priya"]
