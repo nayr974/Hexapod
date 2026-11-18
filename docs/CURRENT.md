@@ -2356,7 +2356,14 @@ tokens for 1/10/max pages), changing at boot, 04:00 and a forget-owed re-seal; t
 prefix. Draft faults fixed: a forgotten person stayed in the index and on turns (`pages.forgotten_ids`, a
 forget hook drops the page from the turn at once). SPA gzip cap 99,036 -> 99,184 B. Open: no live
 cached/total reading yet; `render_page_on_turn` reads `related_lines`, written by nothing before 549.
-Next: 552, 545-548, 550; 549 on a go; HIS WORD on the call; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+552 DONE (2026-11-18 07:46Z; 2aa9465c, 4e698174 on origin 07:35:04Z 11-18, published 07:35:19Z, W0 E0; 170 tool calls).
+New in `mind.common`: `save_guarded`, `row_writer`, `once` (a model call inside a rerun happens once),
+`cas_update`. On the guard: intentions, people, goals, mood, taste, opinions, preoccupation, predict, replay,
+belief, music, rituals, mind.curiosity, route_intents_durable, people_archive. Left, pinned by test: topics
+(one writer); curiosity_decay (a whole snapshot). 11 two-process tests lost an update pre-fix. Found and
+fixed: `people.nightly` kept only sightings written during its run (notes and withdrawals were lost);
+`taste.tick` held its read across a model call.
+Next: 545-548, 550; 549 on a go; HIS WORD on the call; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2774,7 +2781,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 552 (the other two-process state rows on 551's guard) -> 544-548, 550 (topic pages, a landing each; 549 waits) -> then briefs from it and his reports. THE PLANNING
+party once 347 is done. Order: 545-548, 550 (topic pages, a landing each; 549 waits) -> then briefs from it and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2797,7 +2804,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 552 (`docs/tasks/552-the-other-two-process-state-rows-on-the-guard.md`): NOW; then 545-548 and 550 from `draft/topic-pages` in order, 545 from f71a4e23a (549 waits for a go). 476-551 and 544 LANDED (544: 3ba8acdd); 518, 523, 524, 529 reads, no commit.
+2a. 545 (`docs/tasks/545-pages-5-steering.md`): NOW, from `draft/topic-pages` f71a4e23a (with 60ccca76's landing-5 code part); then 546-548 and 550 in order (549 waits for a go). 476-552 LANDED (552: 4e698174); 518, 523, 524, 529 reads, no commit.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
