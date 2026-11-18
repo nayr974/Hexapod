@@ -57,12 +57,15 @@ from .common import (
     append_ledger,
     as_float,
     as_int,
+    cas_update,
     clamp,
     epoch,
     half_life_scale,
     local_date,
     local_dt,
     read_state,
+    row_writer,
+    save_guarded,
     slug,
     truncate,
     write_state,
@@ -343,13 +346,20 @@ def new_record(name: str, *, date: str) -> dict[str, Any]:
 
 
 def load(store: StoreLike) -> dict[str, Any]:
-    row = read_state(store, STATE)
+    return load_row(read_state(store, STATE))
+
+
+def load_row(row: object) -> dict[str, Any]:
+    """`load`'s shape, from a payload already read. Pure."""
     return dict(row) if isinstance(row, Mapping) and row.get("people") is not None \
         else empty_state()
 
 
 def save(store: StoreLike, state: Mapping[str, Any]) -> bool:
-    return write_state(store, STATE, state, writer=WRITER)
+    """BRIEF 552: a compare-and-set inside a guarded writer (`row_writer`):
+    the row moved by another process since the writer read it is raised
+    (`RowMoved`), and the writer runs again from its read."""
+    return save_guarded(store, STATE, state, writer=WRITER)
 
 
 def load_archive(store: StoreLike) -> dict[str, Any]:
@@ -359,7 +369,35 @@ def load_archive(store: StoreLike) -> dict[str, Any]:
 
 
 def save_archive(store: StoreLike, archive: Mapping[str, Any]) -> bool:
+    """The archive row whole, unguarded: a seed's write. BRIEF 552: every
+    production writer of the row goes through `archive_onto`."""
     return write_state(store, ARCHIVE_STATE, archive, writer=WRITER)
+
+
+def archive_onto(store: StoreLike, rows: Mapping[str, Sequence[Mapping[str, Any]]], *,
+                 purge: Sequence[str] = ()) -> bool:
+    """BRIEF 552: the archive's change put on the row AS IT IS NOW
+    (`common.cas_update`), never a copy read earlier: the nightly (a spawned
+    child) and the brain's `withdraw_fact` both add to it. Each person's
+    rows are added unless already there (so a writer run again from its read
+    adds them once); `purge` takes a person's archive away (`forget`)."""
+    def op(archive: dict[str, Any]) -> None:
+        held = dict(archive.get("archive") or {})
+        for key in purge:
+            held.pop(key, None)
+        archive["archive"] = held
+        for key, adds in rows.items():
+            have = list(held.get(key) or [])
+            archive_facts(archive, key, [r for r in adds if dict(r) not in have])
+            held = archive["archive"]
+
+    def shape(row: dict[str, Any] | None) -> dict[str, Any]:
+        return dict(row) if isinstance(row, Mapping) and row.get("archive") is not None \
+            else {**(row or {}), "archive": {}}
+
+    if not purge and not any(rows.values()):
+        return True
+    return cas_update(store, ARCHIVE_STATE, [op], writer=WRITER, shape=shape) is not None
 
 
 # ------------------------------------------------------- live sightings (392)
@@ -396,6 +434,7 @@ def _local_minute(ts: float, tz: str) -> str:
     return local_dt(ts, tz).isoformat(timespec="minutes")
 
 
+@row_writer
 def note_seen(store: StoreLike, name: Any, *, at: float, tz: str = DEFAULT_TZ,
               state: dict[str, Any] | None = None) -> dict[str, Any] | None:
     """Stamp one sighting of `name` at `at` on its record. Returns the record.
@@ -795,7 +834,8 @@ def enrolled(store: StoreLike, state: Mapping[str, Any]) -> set[str]:
     return known - {slug(n) for n in (state.get("forgotten") or ())}
 
 
-def tombstone_strangers(store: StoreLike, state: dict[str, Any]) -> list[str]:
+def tombstone_strangers(store: StoreLike, state: dict[str, Any], *,
+                        logged: set[str] | None = None) -> list[str]:
     """BRIEF 402 (2): retire every record minted for a stranger's key.
 
     NOT A DELETE: the record leaves `people` for the `forgotten` list (the
@@ -813,6 +853,11 @@ def tombstone_strangers(store: StoreLike, state: dict[str, Any]) -> list[str]:
             continue
         people.pop(key)
         retired.append(key)
+        #: BRIEF 552: a pass run again on a moved row writes each body once.
+        if logged is not None:
+            if key in logged:
+                continue
+            logged.add(key)
         append_ledger(store, LEDGER_SOURCE, {
             "event": "tombstone", "person": key, "why": "not_an_identity",
             "record": dict(record) if isinstance(record, Mapping) else record,
@@ -1057,6 +1102,7 @@ def adopt_tool_facts(store: StoreLike, record: dict[str, Any], *, date: str) -> 
 # ------------------------------------------------------------ live writes
 
 
+@row_writer
 def withdraw_fact(store: StoreLike, who: str, text: str, *, date: str,
                   status: str) -> int:
     """BRIEF 447: the adopted copy of a fact the robot forgot or corrected,
@@ -1085,15 +1131,14 @@ def withdraw_fact(store: StoreLike, who: str, text: str, *, date: str,
     record["facts"] = [f for f in facts if f not in moved]
     people[key] = record
     state["people"] = people
-    archive = load_archive(store)
-    archive_facts(archive, key, [{**f, "archived_as": status, "archived_on": date}
-                                 for f in moved])
-    save_archive(store, archive)
+    archive_onto(store, {key: [{**f, "archived_as": status, "archived_on": date}
+                               for f in moved]})
     save(store, state)
     return len(moved)
 
 
 
+@row_writer
 def note(store: StoreLike, name: str, text: str, *, date: str, warmth: float = 0.0) -> bool:
     """A live note: the ring of 20, the familiarity bump, the warmth delta.
 
@@ -1130,6 +1175,7 @@ def note(store: StoreLike, name: str, text: str, *, date: str, warmth: float = 0
     return True
 
 
+@row_writer
 def forget(store: StoreLike, name: str, *, purge: bool = False) -> bool:
     """s7: the whole person -- record and archive -- and a tombstone."""
     key = slug(name)
@@ -1140,11 +1186,7 @@ def forget(store: StoreLike, name: str, *, purge: bool = False) -> bool:
     state["forgotten"] = sorted({*(state.get("forgotten") or ()), key})
     save(store, state)
     if purge:
-        archive = load_archive(store)
-        rows = dict(archive.get("archive") or {})
-        rows.pop(key, None)
-        archive["archive"] = rows
-        save_archive(store, archive)
+        archive_onto(store, {}, purge=[key])
     append_ledger(store, LEDGER_SOURCE, {"event": "forget", "person": key, "purged": purge},
                   writer=WRITER)
     return existed
@@ -1266,26 +1308,17 @@ def wants_model(record: Mapping[str, Any], *, date: str) -> bool:
 # ------------------------------------------------------------- the faculty
 
 
-def nightly(store: StoreLike, digest: Any, target_date: _date, *,
-            tz: str = DEFAULT_TZ) -> dict[str, Any]:
-    """s4.5's `relationships`: `people.py run --from-digest`, on the target date.
-
-    The mechanical half always runs -- cadence, familiarity, warmth, fact
-    decay, status -- and the model half is per person and optional: "people_run
-    false if any person's model call failed; run continues mechanically",
-    reason recorded as "degrades to decay-only".
-    """
-    day = target_date.isoformat()
-    now = ref_epoch(target_date)
-    d = Digest.of(store, digest, target_date)
-    state = load(store)
-    archive = load_archive(store)
-    tombstoned_now = tombstone_strangers(store, state)
+def _nightly_pass(store: StoreLike, digest: Any, d: Digest, state: dict[str, Any],
+                  memo: dict[str, Any], *, archive: Mapping[str, Any], day: str,
+                  target_date: _date, tz: str, events: Mapping[str, Any],
+                  taste_words: Sequence[str]) -> dict[str, Any]:
+    """BRIEF 552: the nightly's change to the row it is handed (mutated in
+    place). Runs again on a row that moved; every effect outside the row (a
+    model call, a ledger row, a curiosity row) is done once and held in `memo`."""
+    tombstone_strangers(store, state, logged=memo["tombstoned"])
     people = dict(state.get("people") or {})
     known = enrolled(store, state)
     seen = seen_on(store, target_date, tz=tz) | seen_live_on(state, target_date, tz=tz)
-    events = arrival_events(store, now=now)
-    taste_words = _taste_words(store)
     tombstoned = {slug(n) for n in (state.get("forgotten") or ())}
 
     # Enrollment: a digest name is only admitted if perception knows it. "never
@@ -1300,7 +1333,7 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
 
     healthy = True
     curated: list[str] = []
-    seeds: list[str] = []
+    archived_of: dict[str, list[dict[str, Any]]] = {}
     for key, raw in list(people.items()):
         record = dict(raw)
         record.setdefault("name", key)
@@ -1315,17 +1348,21 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
         archived = decay_facts(record, date=day, taste_words=taste_words)
         note_text = d.note_for(record.get("display") or key)
         if wants_model(record, date=day) and (note_text or d.day_summary or record.get("notes")):
-            curate = curate_messages(
-                record, digest=d, note=note_text,
-                archive_rows=archive_slice(archive, key, [note_text]))
-            payload, why = call_json(
-                digest,
-                curate,
-                CURATE_SCHEMA, schema_name="person",
-                deadline_s=sized_deadline_s(curate, MODEL_MAX_TOKENS, floor=MODEL_TIMEOUT_S),
-                max_tokens=MODEL_MAX_TOKENS,
-                consumer="people.curate",
-            )
+            if key not in memo["curation"]:
+                curate = curate_messages(
+                    record, digest=d, note=note_text,
+                    archive_rows=archive_slice(archive, key, [note_text]))
+                payload, _why = call_json(
+                    digest,
+                    curate,
+                    CURATE_SCHEMA, schema_name="person",
+                    deadline_s=sized_deadline_s(curate, MODEL_MAX_TOKENS,
+                                                floor=MODEL_TIMEOUT_S),
+                    max_tokens=MODEL_MAX_TOKENS,
+                    consumer="people.curate",
+                )
+                memo["curation"][key] = payload
+            payload = memo["curation"][key]
             if payload is None:
                 healthy = False
             else:
@@ -1334,18 +1371,60 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
                 curated.append(key)
                 if added:
                     note_bump(record)
-        archive_facts(archive, key, archived)
+        archived_of[key] = list(archived)
         record["status"] = status_for(record, date=day)
-        seeded = seam_curiosity(store, record, date=day)
-        if seeded:
-            seeds.append(seeded)
+        if key not in memo["seeds"]:
+            memo["seeds"][key] = seam_curiosity(store, record, date=day)
         people[key] = record
 
-    _merge_live_seen(store, people)
     state["people"] = people
     state["version"] = STATE_VERSION
-    save(store, state)
-    save_archive(store, archive)
+    return {"people": people, "seen": seen, "curated": curated, "healthy": healthy,
+            "archived": archived_of,
+            "seeds": [k for k in (memo["seeds"].get(p) for p in people) if k]}
+
+
+def nightly(store: StoreLike, digest: Any, target_date: _date, *,
+            tz: str = DEFAULT_TZ) -> dict[str, Any]:
+    """s4.5's `relationships`: `people.py run --from-digest`, on the target date.
+
+    The mechanical half always runs -- cadence, familiarity, warmth, fact
+    decay, status -- and the model half is per person and optional: "people_run
+    false if any person's model call failed; run continues mechanically",
+    reason recorded as "degrades to decay-only".
+    """
+    day = target_date.isoformat()
+    now = ref_epoch(target_date)
+    d = Digest.of(store, digest, target_date)
+    archive = load_archive(store)
+    events = arrival_events(store, now=now)
+    taste_words = _taste_words(store)
+    #: BRIEF 552: THE PASS IS PUT ON THE ROW AS IT IS AT THE SAVE. The brain
+    #: writes `mind.people` while this child spends minutes in model calls (a
+    #: sighting, a note, a withdrawn fact), so the pass is one op on the row
+    #: (`common.cas_update`): when the row moved, the mechanical half runs
+    #: again on the row as it now is and the model half is NOT re-asked --
+    #: each person's curation answer, the tombstone rows and the curiosity
+    #: seeds are recorded the first time (`memo`) and only re-applied.
+    memo: dict[str, Any] = {"curation": {}, "tombstoned": set(), "seeds": {}}
+    out: dict[str, Any] = {}
+
+    def op(state: dict[str, Any]) -> None:
+        out.clear()
+        out.update(_nightly_pass(store, digest, d, state, memo, archive=archive, day=day,
+                                 target_date=target_date, tz=tz, events=events,
+                                 taste_words=taste_words))
+
+    written = cas_update(store, STATE, [op], writer=WRITER, shape=load_row)
+    if written is None or not out:
+        #: The give-up (an ERROR naming the row, in `cas_update`): nothing of
+        #: the pass is written and the leg fails, to be retried for the date.
+        return {"ok": False, "date": day,
+                "error": f"state {STATE} could not be written (moved on every attempt)"}
+    archive_onto(store, out["archived"])
+    people, seen, curated, seeds = (out["people"], out["seen"], out["curated"],
+                                    out["seeds"])
+    healthy, tombstoned_now = out["healthy"], sorted(memo["tombstoned"])
     gap = "no opinions engine in this slice: the A3 warmth blend and the C1→A3 seam are skipped"
     record_gap(store, "relationships", gap)
     stamp_integrated(store, "relationships", now)

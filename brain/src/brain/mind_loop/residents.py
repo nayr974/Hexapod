@@ -36,6 +36,7 @@ exists is judged by the rule. Task 14's brief asks for exactly this
 
 from __future__ import annotations
 
+import functools
 import json
 import logging
 import re
@@ -47,6 +48,7 @@ from mind.common import (
     append_ledger,
     as_float,
     as_int,
+    cas_update,
     circadian_mult_at,
     epoch,
     iso,
@@ -418,6 +420,11 @@ def _record_intent_call(
     )
 
 
+def _add_durable(durable: dict[str, Any], **kw: Any) -> None:
+    """BRIEF 552: one durable add, as an op on the row (`route.add_durable`)."""
+    route_engine.add_durable(durable, **kw)
+
+
 async def extract_intents(
     store: Any,
     gateway: Any,
@@ -441,7 +448,13 @@ async def extract_intents(
     if not todo:
         return summary
     route_state = route_engine.load(store, now)
-    durable = read_state(store, route_engine.DURABLE_STATE) or {}
+    #: BRIEF 552: the durable entries this spin adds, as ops. The spin awaits
+    #: model calls between its read and its write, and the nightly `intents`
+    #: leg (a spawned child) reconciles the same row, so the adds are put on
+    #: the row as it is at the write (`common.cas_update`: one read and one
+    #: compare-and-set, synchronous and bounded, between awaits), never a
+    #: copy read before the calls.
+    durable_adds: list[dict[str, Any]] = []
     for item in todo:
         item["seen"] = True
         text = str(item.get("text") or "")
@@ -506,19 +519,14 @@ async def extract_intents(
         summary["intents"] += 1
         cue = route_engine.has_deferred_cue(text)
         if cue:
-            route_engine.add_durable(
-                durable,
-                now=now,
-                date=local_date(now, tz),
-                speaker=speaker,
-                text=text,
-                intent=intent,
-                when_hint=cue,
-            )
+            durable_adds.append({"now": now, "date": local_date(now, tz), "speaker": speaker,
+                                 "text": text, "intent": intent, "when_hint": cue})
             summary["durable"] += 1
     write_state(store, route_engine.STATE, route_state, writer=WRITER)
-    if summary["durable"]:
-        write_state(store, route_engine.DURABLE_STATE, durable, writer=WRITER)
+    if durable_adds:
+        cas_update(store, route_engine.DURABLE_STATE,
+                   [functools.partial(_add_durable, **kw) for kw in durable_adds],
+                   writer=WRITER)
     state["items"] = items
     write_state(store, UTTERANCE_STATE, state, writer=WRITER)
     return summary

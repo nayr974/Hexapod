@@ -79,13 +79,15 @@ from .common import (
     append_ledger,
     as_float,
     as_int,
+    cas_update,
     epoch,
     local_date,
     pressure,
     read_state,
+    row_writer,
+    save_guarded,
     slug,
     truncate,
-    write_state,
 )
 from .digest import Digest
 
@@ -191,7 +193,10 @@ def load(store: StoreLike) -> dict[str, Any]:
 
 
 def save(store: StoreLike, state: Mapping[str, Any]) -> bool:
-    return write_state(store, STATE, state, writer=WRITER)
+    """BRIEF 552: a compare-and-set inside a guarded writer (`row_writer`):
+    a row moved by another process since the writer read it is raised
+    (`RowMoved`) and the writer runs again from its read."""
+    return save_guarded(store, STATE, state, writer=WRITER)
 
 
 #: **THE SENTENCE FIELD, BESIDE THE WRITER** (262 amendment). An
@@ -235,6 +240,7 @@ def new_intention(do: str, *, date: str, now: float, trigger: Mapping[str, Any] 
     }
 
 
+@row_writer
 def add(store: StoreLike, intention: Mapping[str, Any]) -> dict[str, Any]:
     """s8: "idempotent by id (replace, keep fired_count)"."""
     state = load(store)
@@ -348,6 +354,7 @@ def intention_for(do: str, when: str, *, now: float, source: str,
     return row
 
 
+@row_writer
 def intend(store: StoreLike, do: Any, when: Any, *, now: float, source: str,
            tz: str = DEFAULT_TZ) -> tuple[dict[str, Any] | None, str | None]:
     """BRIEF 445: the robot's own "when X, do Y", validated and written by `add`.
@@ -370,6 +377,7 @@ def _local_day(now: float, tz: str) -> str:
     return local_date(now, tz)
 
 
+@row_writer
 def _start_cursor(store: StoreLike) -> int:
     try:
         rows = store.query("ledger", order="id desc", limit=1)
@@ -438,6 +446,7 @@ def opening_of(payload: Mapping[str, Any]) -> str | None:
     return None
 
 
+@row_writer
 def arm(store: StoreLike, *, now: float) -> list[str]:
     """BRIEF 445 (3): match the openings logged since the cursor to open intentions.
 
@@ -501,6 +510,7 @@ def arm(store: StoreLike, *, now: float) -> list[str]:
     return armed
 
 
+@row_writer
 def arm_on(store: StoreLike, ident: str, *, on: str, ledger_id: object,
            now: float) -> bool:
     """BRIEF 458 (4): arm ONE open intention on an event a `connect` named, in
@@ -549,6 +559,7 @@ def armed_live(row: Mapping[str, Any], *, now: float) -> bool:
     return isinstance(armed, Mapping) and now - as_float(armed.get("at")) <= ARMED_SHELF_S
 
 
+@row_writer
 def closed_with(store: StoreLike, ident: str, *, turn: int | None,
                 run_id: str = "") -> dict[str, Any] | None:
     """BRIEF 445: the fired intention names the turn that carried it."""
@@ -690,6 +701,7 @@ def agenda_items(store: StoreLike, *, now: float,
     return out
 
 
+@row_writer
 def fired(store: StoreLike, ident: str, *, now: float, note: str = "") -> dict[str, Any] | None:
     """s8: "stamps ts, count, note[:200]; `once` → status `fired`"."""
     state = load(store)
@@ -715,6 +727,7 @@ def fired(store: StoreLike, ident: str, *, now: float, note: str = "") -> dict[s
     return None
 
 
+@row_writer
 def unfired(store: StoreLike, prior: Mapping[str, Any], *, now: float,
             why: str = "refused") -> dict[str, Any] | None:
     """BRIEF 530: put back the row `fired` stamped, when the raise it was
@@ -757,6 +770,7 @@ def _fired_task(store: StoreLike, state: dict[str, Any], row: dict[str, Any], *,
     return row
 
 
+@row_writer
 def sweep(store: StoreLike, target_date: _date, *, tz: str = DEFAULT_TZ) -> list[str]:
     """s8: an open intention older than 14 days, or past `expires_ts`, expires.
 
@@ -1152,6 +1166,7 @@ def owed_to_him(row: Mapping[str, Any]) -> bool:
     return verb not in OWN_HAND_ACTS
 
 
+@row_writer
 def schedule_task(store: StoreLike, do: Any, args: Mapping[str, Any], *, now: float,
                   source: str, asked_by: str = "ryan", when: Any = None,
                   tz: str = DEFAULT_TZ) -> tuple[dict[str, Any] | None, str, str | None]:
@@ -1245,6 +1260,7 @@ def find_task(state: Mapping[str, Any], *, ident: Any = None, what: Any = None,
     return scored[0][1], None
 
 
+@row_writer
 def change_task(store: StoreLike, args: Mapping[str, Any], *, now: float,
                 tz: str = DEFAULT_TZ) -> tuple[dict[str, Any] | None, str, str | None]:
     """BRIEF 513 (2), (4): change a task's time, recurrence or act, or ease it
@@ -1308,6 +1324,7 @@ def change_task(store: StoreLike, args: Mapping[str, Any], *, now: float,
     return row, said, None
 
 
+@row_writer
 def remove_task(store: StoreLike, args: Mapping[str, Any], *,
                 now: float) -> tuple[dict[str, Any] | None, str, str | None]:
     """BRIEF 513 (2): CANCELLED, never deleted; its agenda item leaves with it."""
@@ -1379,6 +1396,7 @@ def remaining_words(seconds: float) -> str:
     return head if not rest else f"{head} {rest} minute{'s' if rest != 1 else ''}"
 
 
+@row_writer
 def schedule_timer(store: StoreLike, args: Mapping[str, Any], *, now: float, source: str,
                    asked_by: str = "ryan",
                    tz: str = DEFAULT_TZ) -> tuple[dict[str, Any] | None, str, str | None]:
@@ -1496,6 +1514,7 @@ def _timer_row(state: Mapping[str, Any], ident: str) -> dict[str, Any] | None:
                  if isinstance(r, dict) and str(r.get("id")) == ident and is_timer(r)), None)
 
 
+@row_writer
 def claim_timer(store: StoreLike, ident: str, *, now: float, run_id: str,
                 boot: str) -> dict[str, Any] | None:
     """BRIEF 535 (4): THE CLAIM, STAMPED BEFORE THE SUBMIT, so nothing fires it
@@ -1516,6 +1535,7 @@ def claim_timer(store: StoreLike, ident: str, *, now: float, run_id: str,
     return row
 
 
+@row_writer
 def release_timer(store: StoreLike, ident: str, *, now: float, why: str) -> dict[str, Any] | None:
     """A claim that reached no words is let go, to fire again at the next look;
     after `TIMER_TRIES` it is settled `unspoken` instead (once, and no nag)."""
@@ -1531,6 +1551,7 @@ def release_timer(store: StoreLike, ident: str, *, now: float, why: str) -> dict
     return row
 
 
+@row_writer
 def fired_timer(store: StoreLike, ident: str, *, now: float, outcome: str,
                 fired_ts: float | None = None) -> dict[str, Any] | None:
     """BRIEF 535 (2), (4): SETTLED. The row records the time asked, the time
@@ -1643,6 +1664,7 @@ def _mark_done(row: dict[str, Any], *, now: float, by: str) -> None:
         row["status"] = "fired"
 
 
+@row_writer
 def refresh_tasks(store: StoreLike, *, now: float, tz: str = DEFAULT_TZ,
                   offer: bool = True) -> dict[str, Any]:
     """BRIEF 513 (3), (4), (5): the residents spin's call. A task whose time has
@@ -1732,6 +1754,7 @@ def task_reading(store: StoreLike, ident: str, *, now: float) -> dict[str, Any] 
             "why": f"task {ident}: a task of yours, due now -- carry it out"}
 
 
+@row_writer
 def record_task_finding(store: StoreLike, ident: str, got: Mapping[str, Any] | None, *,
                         now: float, by: str = "") -> dict[str, Any]:
     """BRIEF 513 (3): an own-hand task's reading. Something sourced: the task is
@@ -2236,6 +2259,57 @@ def promote_durable(store: StoreLike, rows: Sequence[Mapping[str, Any]], *,
     return promoted
 
 
+def _durable_entries(state: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """`durable_rows`' entries, from a payload already read. Pure; mutates
+    nothing it was handed except to give each entry its id and status."""
+    rows = [r for r in (state.get(DURABLE_MEMBER) or ()) if isinstance(r, dict)]
+    for index, entry in enumerate(rows):
+        entry.setdefault("id", f"{slug(entry.get('intent') or entry.get('text'))[:ID_CHARS]}"
+                               or f"durable-{index}")
+        entry.setdefault("status", "open")
+    return rows
+
+
+def _expire_durable(rows: Sequence[dict[str, Any]], *, day: str, now: float) -> list[str]:
+    """s4.5: open items older than 14 days are `expired`. Mutates `rows`."""
+    expired: list[str] = []
+    for row in rows:
+        if row.get("status") != "open":
+            continue
+        stamp = as_float(row.get("ts"))
+        age = (now - stamp) / 86400.0 if stamp else _age_days(row.get("date"), day, None, now)
+        if age > DURABLE_MAX_AGE_DAYS:
+            row["status"] = "expired"
+            row["resolved_on"] = day
+            expired.append(str(row.get("id")))
+    return expired
+
+
+def _reconcile_onto(store: StoreLike, *, day: str, now: float, done: Sequence[str],
+                    due: Sequence[str]) -> dict[str, Any] | None:
+    """BRIEF 552: the reconcile as one op on the durable row as it is now:
+    expire, mark the answer's done and due, keep the last 10 history and the
+    last 20 open. A pure function of the row and the answer, so it is applied
+    again to a row that moved, and the model is never asked twice."""
+    def op(state: dict[str, Any]) -> None:
+        rows = _durable_entries(state)
+        _expire_durable(rows, day=day, now=now)
+        for row in rows:
+            if row.get("status") != "open":
+                continue
+            ident = str(row.get("id"))
+            if ident in done:
+                row["status"] = "resolved"
+                row["resolved_on"] = day
+            elif ident in due:
+                row["due"] = True
+        history = [r for r in rows if r.get("status") != "open"][-DURABLE_HISTORY_KEEP:]
+        still_open = [r for r in rows if r.get("status") == "open"]
+        state[DURABLE_MEMBER] = history + still_open[-DURABLE_OPEN_KEEP:]
+
+    return cas_update(store, DURABLE_STATE, [op], writer=WRITER)
+
+
 def reconcile_durable(store: StoreLike, digest: Any, target_date: _date, *,
                       tz: str = DEFAULT_TZ) -> dict[str, Any]:
     """s4.5's `intents`: becoming's reconcile of the durable intent ledger.
@@ -2254,26 +2328,16 @@ def reconcile_durable(store: StoreLike, digest: Any, target_date: _date, *,
     day = target_date.isoformat()
     now = ref_epoch(target_date, tz=tz)
     d = Digest.of(store, digest, target_date)
-    state, rows = durable_rows(store)
-
-    expired: list[str] = []
-    for row in rows:
-        if row.get("status") != "open":
-            continue
-        stamp = as_float(row.get("ts"))
-        age = (now - stamp) / 86400.0 if stamp else _age_days(row.get("date"), day, None, now)
-        if age > DURABLE_MAX_AGE_DAYS:
-            row["status"] = "expired"
-            row["resolved_on"] = day
-            expired.append(str(row.get("id")))
+    _state, rows = durable_rows(store)
+    expired = _expire_durable(rows, day=day, now=now)
 
     open_rows = [r for r in rows if r.get("status") == "open"]
     done: list[str] = []
     due: list[str] = []
     if not open_rows:
-        kept = [r for r in rows if r.get("status") != "open"][-DURABLE_HISTORY_KEEP:]
-        state[DURABLE_MEMBER] = kept
-        write_state(store, DURABLE_STATE, state, writer=WRITER)
+        #: BRIEF 552: the brain's extraction appends to this row between
+        #: spins; the trim is put on the row as it is now, never over it.
+        _reconcile_onto(store, day=day, now=now, done=(), due=())
         stamp_integrated(store, "intents", now)
         #: TASK 315: `promoted` is on EVERY outcome, including this one. A key
         #: that appears only on some nights is a parser surprise, and an empty
@@ -2307,18 +2371,14 @@ def reconcile_durable(store: StoreLike, digest: Any, target_date: _date, *,
     else:
         done = [str(i) for i in (payload.get("done") or ())]
         due = [str(i) for i in (payload.get("due") or ())]
-        for row in open_rows:
-            ident = str(row.get("id"))
-            if ident in done:
-                row["status"] = "resolved"
-                row["resolved_on"] = day
-            elif ident in due:
-                row["due"] = True
 
-    history = [r for r in rows if r.get("status") != "open"][-DURABLE_HISTORY_KEEP:]
-    still_open = [r for r in rows if r.get("status") == "open"][-DURABLE_OPEN_KEEP:]
-    state[DURABLE_MEMBER] = history + still_open
-    write_state(store, DURABLE_STATE, state, writer=WRITER)
+    #: BRIEF 552: THE MODEL'S ANSWER IS NEVER RE-ASKED. The row was read
+    #: before the call and the brain's extraction may have appended to it
+    #: since, so the reconcile (expiry, the answer's done and due, the trim)
+    #: is put on the row as it is now (`common.cas_update`).
+    written = _reconcile_onto(store, day=day, now=now, done=done, due=due)
+    still_open = [r for r in _durable_entries(written) if r.get("status") == "open"] \
+        if written is not None else [r for r in rows if r.get("status") == "open"]
     #: **TASK 315: THE CROSSING, AFTER THE DURABLE WRITE AND ONLY THE OPEN
     #: ROWS.** After, so the archive is settled before anything is derived from
     #: it; only the open ones, because `resolved` was decided done tonight. A

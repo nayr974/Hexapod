@@ -38,7 +38,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from . import people
-from .common import iso, read_state, write_state
+from .common import iso, read_state, row_writer, save_guarded, write_state
 from .people import STATE as PEOPLE_STATE
 from .people import WRITER as PEOPLE_WRITER
 
@@ -217,6 +217,7 @@ def _counts_for(store: Any, roster_key: Any) -> dict[str, Any]:
     return dict(record.get("receptivity") or {})
 
 
+@row_writer
 def write_counts(store: Any, roster_key: Any, counts: Mapping[str, Any]) -> bool:
     """Put one person's posteriors back, touching NO other field of their record.
 
@@ -241,7 +242,9 @@ def write_counts(store: Any, roster_key: Any, counts: Mapping[str, Any]) -> bool
     if not isinstance(record, dict):
         return False
     record["receptivity"] = {k: dict(v) for k, v in counts.items()}
-    write_state(store, PEOPLE_STATE, state, writer=PEOPLE_WRITER)
+    #: BRIEF 552: `mind.people` is also the brain's (sightings, notes, a
+    #: withdrawn fact): a compare-and-set, re-run from the read if it moved.
+    save_guarded(store, PEOPLE_STATE, state, writer=PEOPLE_WRITER)
     return True
 
 
@@ -431,6 +434,15 @@ def nightly(store: Any, digest: Any, target_date: Any) -> dict[str, Any]:
     """
     del digest, target_date
     now = time.time()
+    discounted = discount_people(store)
+    return {"discounted": discounted, **fold(store, now=now)}
+
+
+@row_writer
+def discount_people(store: Any) -> int:
+    """The nightly's discount of every person's posteriors, one guarded run
+    on `mind.people` (BRIEF 552: re-run from its read if the brain moved the
+    row). Returns how many records were discounted."""
     state = read_state(store, PEOPLE_STATE) or {}
     people = state.get("people")
     discounted = 0
@@ -442,8 +454,8 @@ def nightly(store: Any, digest: Any, target_date: Any) -> dict[str, Any]:
             record["receptivity"] = discount(record["receptivity"])
             discounted += 1
         if discounted:
-            write_state(store, PEOPLE_STATE, state, writer=PEOPLE_WRITER)
-    return {"discounted": discounted, **fold(store, now=now)}
+            save_guarded(store, PEOPLE_STATE, state, writer=PEOPLE_WRITER)
+    return discounted
 
 
 def register_faculties() -> None:

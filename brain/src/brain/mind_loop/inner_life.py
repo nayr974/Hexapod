@@ -43,7 +43,7 @@ import logging
 import math
 import re
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -56,6 +56,7 @@ from mind.common import (
     local_date,
     pressure,
     read_state,
+    row_writer,
     write_state,
 )
 from mind.seen_activity import EVENT_RETURNING as ACTIVITY_RETURNING
@@ -4807,7 +4808,6 @@ def bind_event(store: Any, ev: SceneEvent, *, now: float) -> list[tuple[str, str
     `mind.inner_life.bound` row per note. No firing, no agenda item, no
     status change.
     """
-    from mind import intentions as intentions_engine
     from mind import topics
 
     referent = event_referent(ev.text, ev.actor)
@@ -4824,22 +4824,7 @@ def bind_event(store: Any, ev: SceneEvent, *, now: float) -> list[tuple[str, str
         row[BIND_FIELD] = notes[-BIND_KEPT:]
         return True
 
-    bound: list[tuple[str, str]] = []
-    state = intentions_engine.load(store)
-    changed = False
-    for row in state.get("intentions") or ():
-        if not isinstance(row, dict) or row.get("status") != "open":
-            continue
-        trig = row.get("trigger") if isinstance(row.get("trigger"), dict) else {}
-        said = " ".join([str(row.get(intentions_engine.SENTENCE_FIELD) or ""),
-                         *[str(x) for x in trig.get("verbs") or ()],
-                         *[str(x) for x in trig.get("classes") or ()]])
-        if bind_score(referent, said) <= 0.0 or not noted(row):
-            continue
-        changed = True
-        bound.append(("intention", str(row.get("id") or "")))
-    if changed:
-        intentions_engine.save(store, state)
+    bound = _bind_intentions(store, referent, noted)
     for key, row in topics.live(store, now):
         question = str(row.get("question") or row.get("text") or "")
         if bind_score(referent, question) <= 0.0:
@@ -4858,6 +4843,32 @@ def bind_event(store: Any, ev: SceneEvent, *, now: float) -> list[tuple[str, str
         append_ledger(store, LEDGER_SOURCE,
                       {"event": BOUND_EVENT, "at": now, "kind": kind, "key": key,
                        "ledger_id": ev.ledger_id, "sev_id": ev.id}, writer=WRITER)
+    return bound
+
+
+@row_writer
+def _bind_intentions(store: Any, referent: set[str],
+                     noted: Callable[[dict[str, Any]], bool]) -> list[tuple[str, str]]:
+    """`bind_event`'s note on the open intentions, one guarded run (BRIEF 552:
+    `mind.intentions` is also the nightly's; re-run from its read when it
+    moved). Runs on the loop: no await inside, one read and one
+    compare-and-set, as bounded as the `set` it replaced."""
+    from mind import intentions as intentions_engine
+
+    bound: list[tuple[str, str]] = []
+    state = intentions_engine.load(store)
+    for row in state.get("intentions") or ():
+        if not isinstance(row, dict) or row.get("status") != "open":
+            continue
+        trig = row.get("trigger") if isinstance(row.get("trigger"), dict) else {}
+        said = " ".join([str(row.get(intentions_engine.SENTENCE_FIELD) or ""),
+                         *[str(x) for x in trig.get("verbs") or ()],
+                         *[str(x) for x in trig.get("classes") or ()]])
+        if bind_score(referent, said) <= 0.0 or not noted(row):
+            continue
+        bound.append(("intention", str(row.get("id") or "")))
+    if bound:
+        intentions_engine.save(store, state)
     return bound
 
 

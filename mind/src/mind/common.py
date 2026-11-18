@@ -30,7 +30,7 @@ import logging
 import math
 import re
 import threading
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any, Protocol, runtime_checkable
 from zoneinfo import ZoneInfo
 
@@ -554,9 +554,14 @@ def read_state(store: StoreLike, name: str) -> dict[str, Any] | None:
         log.warning("mind: state %s could not be read", name, exc_info=True)
         return None
     if not row:
+        note_read(name, None)
         return None
     payload = row.get("json")
-    return payload if isinstance(payload, dict) else None
+    payload = payload if isinstance(payload, dict) else None
+    #: BRIEF 552: inside a guarded run (`run_guarded`) the first read of any
+    #: row is its base, whichever helper read it; a no-op outside one.
+    note_read(name, payload)
+    return payload
 
 
 #: `state.room_now`, PERCEPTION's row. The same constant with the same name is
@@ -768,6 +773,86 @@ def run_guarded(fn: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
     if raised is not None:
         raise raised
     return out
+
+
+# ------------------------------- BRIEF 552: the other rows two processes write
+
+
+def save_guarded(store: StoreLike, name: str, payload: Mapping[str, Any], *,
+                 writer: str) -> bool:
+    """BRIEF 552: a guarded row's save. `cas_state`, and a row that moved
+    under its writer is raised (`RowMoved`) so `run_guarded` runs the writer
+    again from its read. Outside a guarded run it is `write_state`."""
+    wrote = cas_state(store, name, payload, writer=writer)
+    if wrote is None:
+        raise mark_moved(name)
+    return wrote
+
+
+def row_writer(fn: Callable[..., Any]) -> Callable[..., Any]:
+    """BRIEF 552: `fn` is one guarded run (`run_guarded`): a writer whose span
+    from its first read of a row to its save holds no side effect (no ledger
+    row, no model call, no other row's write), so running it again from its
+    read repeats nothing. A writer called inside another's run shares it."""
+    import functools
+
+    @functools.wraps(fn)
+    def held(*args: Any, **kwargs: Any) -> Any:
+        return run_guarded(fn, *args, **kwargs)
+    held.__row_writer__ = True  # type: ignore[attr-defined]
+    return held
+
+
+def cas_update(store: StoreLike, name: str,
+               ops: Sequence[Callable[[dict[str, Any]], Any]], *, writer: str,
+               shape: Callable[[dict[str, Any] | None], dict[str, Any]] | None = None
+               ) -> dict[str, Any] | None:
+    """BRIEF 552: put a writer's change on the row AS IT IS NOW, never re-running
+    the writer. For a writer whose side effects (a model call, ledger rows,
+    another row) are already done when it saves: its change is held as `ops`,
+    each a function of the row, applied to the row read now (`shape` makes a
+    missing or partial row whole) and set only if the row is still what was
+    read (`set_if`); a row that moved is read again and the ops applied to
+    that, at most `ROW_ATTEMPTS` times. No thread-local state: one read and
+    one compare-and-set per attempt, each one synchronous call, so it is safe
+    on the event loop between awaits. Returns the row written, or None (the
+    give-up is an ERROR naming the key; the row keeps the other writer's
+    value). Never raises."""
+    key = state_key(name)
+    set_if = getattr(store, "set_if", None)
+    for attempt in range(1, ROW_ATTEMPTS + 1):
+        try:
+            got = store.get("state", key)
+        except Exception:  # noqa: BLE001
+            log.warning("mind: state %s could not be read", name, exc_info=True)
+            return None
+        now = got.get("json") if isinstance(got, Mapping) else None
+        now = now if isinstance(now, dict) else None
+        state = copy.deepcopy(now) if now is not None else {}
+        if shape is not None:
+            state = shape(state if now is not None else None)
+        for op in ops:
+            op(state)
+        body = json.loads(json.dumps(state))
+        try:
+            if set_if is None:
+                store.set("state", key, {"json": body}, writer=writer)
+                landed = True
+            else:
+                expect = None if got is None else {"json": got.get("json")}
+                landed = bool(set_if("state", key, {"json": body}, expect=expect,
+                                     writer=writer))
+        except Exception:  # noqa: BLE001
+            log.warning("mind: state %s could not be written", name, exc_info=True)
+            return None
+        if landed:
+            rebase(name, body)
+            return body
+        log.info("mind: state %s moved under its writer (attempt %d of %d); re-applying "
+                 "its change", key, attempt, ROW_ATTEMPTS)
+    log.error("mind: state %s moved under its writer on all %d attempts; gave up, the row "
+              "keeps the other writer's value", key, ROW_ATTEMPTS)
+    return None
 
 
 def append_ledger(
