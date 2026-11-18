@@ -191,49 +191,101 @@ def jump(page: dict[str, Any], why: str, *, now: float, weight: float = JUMP) ->
 OTHER_ROW_KIND = "event"
 
 
-def _half_life_d(ref: str) -> float:
+def _fact_kind(ref: object) -> str:
+    """The kind segment of a `fact.<who>.<kind>.<slug>` key, or ""."""
+    parts = str(ref).split(".")
+    return parts[2] if len(parts) >= 4 and parts[0] == "fact" else ""
+
+
+def _half_life_d(refs: Sequence[object]) -> float:
+    """BRIEF 546: the half-life a line ages by. ITS KIND OF FACT'S (3.9 (c)):
+    the most durable kind among the FACTS it cites; a turn or a finding cited
+    beside a passing state does not lend the state an event's 90 days. A line
+    citing no fact ages as an `event`. 0.0 for a line citing nothing."""
     from . import people
 
-    parts = str(ref).split(".")
-    kind = parts[2] if len(parts) >= 4 and parts[0] == "fact" else OTHER_ROW_KIND
-    return float(people.FACT_HALFLIFE_D.get(kind, people.FACT_HALFLIFE_D[OTHER_ROW_KIND]))
+    table = people.FACT_HALFLIFE_D
+    kinds = [k for k in (_fact_kind(r) for r in refs) if k]
+    if not refs:
+        return 0.0
+    if not kinds:
+        return float(table[OTHER_ROW_KIND])
+    return max(float(table.get(k, table[OTHER_ROW_KIND])) for k in kinds)
 
 
-def age(page: dict[str, Any], *, now: float) -> bool:
-    """3.9 (c), IN CODE: lower what has not been seen again. A known line
-    carries its newest row's day (`as_of`). Past the half-life of its most
-    durable row's kind it reads "as of <date>"; past twice that it moves from
-    `known` to `earlier` -- kept, read on request (`depth: history`), out of
-    the `short` form. A line that is known again (a rewrite cited a newer
-    row) leaves `earlier`. NOTHING IS DELETED. Returns whether a line moved
-    or changed its reading. No model call."""
+def fact_seen(store: StoreLike, page: Mapping[str, Any]) -> dict[str, str]:
+    """BRIEF 546: `{fact ref: the day it was last seen}` for the page's fact
+    members. A fact he says again keeps its key and moves its `last_seen`
+    (the memory tool's upsert), files nothing new, and so would never be
+    "seen again" by the member's filing date alone. Reads only; never raises."""
+    out: dict[str, str] = {}
+    for m in pages.members(page):
+        if m.get("kind") != pages.K_FACT:
+            continue
+        payload = read_state_raw(store, str(m.get("ref")))
+        seen = epoch((payload or {}).get("last_seen"))
+        if seen is not None:
+            out[str(m["ref"])] = iso(seen)[:10]
+    return out
+
+
+def age(page: dict[str, Any], *, now: float, seen: Mapping[str, str] | None = None) -> bool:
+    """3.9 (c), IN CODE: lower what has not been seen again. A line carries
+    its newest row's day (`as_of`; a restated fact's `last_seen` from `seen`
+    counts). Past the half-life of its kind of fact it reads "as of <date>";
+    past twice that it moves from `known` to `earlier` -- kept, read on
+    request (`depth: history`), out of the `short` form. SEEN AGAIN, IT COMES
+    BACK: an earlier line whose newest row is inside twice the half-life
+    again returns to `known` (BRIEF 546; a rewrite citing it does the same).
+    NOTHING IS DELETED. Returns whether a line moved or changed its reading.
+    No model call."""
     if not has_card(page):
         return False
+    seen = seen or {}
     known: list[dict[str, Any]] = []
-    earlier = [dict(k) for k in (page.get("earlier") or ()) if isinstance(k, Mapping)]
+    earlier: list[dict[str, Any]] = []
     changed = False
-    for line in page.get("known") or ():
-        if not isinstance(line, Mapping):
-            continue
+
+    def read(line: Mapping[str, Any]) -> tuple[dict[str, Any], float, float]:
         line = dict(line)
-        at = epoch(line.get("as_of"))
-        half_life = max((_half_life_d(r) for r in (line.get("refs") or ())), default=0.0)
-        days = (now - at) / 86400.0 if at is not None else 0.0
-        shown = bool(half_life) and days > half_life
-        if bool(half_life) and days > 2 * half_life:
+        days_seen = [d for d in (line.get("as_of"), *(seen.get(str(r)) for r in
+                                                      (line.get("refs") or ()))) if d]
+        newest = max(days_seen, default="")
+        if newest and newest != line.get("as_of"):
+            line["as_of"] = newest
+        at = epoch(newest)
+        return (line, _half_life_d(list(line.get("refs") or ())),
+                (now - at) / 86400.0 if at is not None else 0.0)
+
+    was_known = [k for k in (page.get("known") or ()) if isinstance(k, Mapping)]
+    was_earlier = [k for k in (page.get("earlier") or ()) if isinstance(k, Mapping)]
+    for old in was_known:
+        line, half_life, days = read(old)
+        if half_life and days > 2 * half_life:
             earlier.append({**line, "as_of_shown": True, "moved_at": iso(now)})
             changed = True
             continue
-        if bool(line.get("as_of_shown")) != shown:
-            line["as_of_shown"] = shown
-            changed = True
+        line["as_of_shown"] = bool(half_life) and days > half_life
+        changed = changed or line != dict(old)
         known.append(line)
     back = {k.get("id") for k in known}
-    kept = [k for k in earlier if k.get("id") not in back]
-    changed = changed or len(kept) != len(page.get("earlier") or ())
+    for old in was_earlier:
+        if old.get("id") in back:
+            changed = True
+            continue
+        line, half_life, days = read(old)
+        if half_life and days <= 2 * half_life:
+            line.pop("moved_at", None)
+            line["as_of_shown"] = days > half_life
+            known.append(line)
+            back.add(line.get("id"))
+            changed = True
+            continue
+        changed = changed or line != dict(old)
+        earlier.append(line)
     if not changed:
         return False
-    page["known"], page["earlier"] = known, kept
+    page["known"], page["earlier"] = known, earlier
     live = {k.get("id") for k in known}
     stale = dict(page.get("stale") or {})
     if set(page.get("gist_from") or ()) - live:
@@ -459,7 +511,7 @@ def card_for(store: StoreLike, subject: object, *, header: str = CARD_FOR_HEADER
 # ----------------------------------------------------------------- strikes
 
 
-def strike(page: dict[str, Any], ref: str) -> bool:
+def strike(page: dict[str, Any], ref: str, *, now: float | None = None) -> bool:
     """A row left the page: strike it from every line that cites it, in
     code, at once. A known line with no knowable row left is retired; one
     with rows left is re-stamped. A gist or summary resting on a retired line
@@ -503,7 +555,9 @@ def strike(page: dict[str, Any], ref: str) -> bool:
     page["stale"] = stale
     page["short"] = cut_short(page)
     #: 3.9 (b): a cited row withdrawn or replaced raises the want.
-    jump(page, "a cited row left the page", now=epoch(page.get("card_at")) or 0.0)
+    #: 3.9 (b): a cited row withdrawn or replaced raises the want, stamped
+    #: when it left (BRIEF 546: the draft stamped it with the card's own time).
+    jump(page, "a cited row left the page", now=time.time() if now is None else now)
     return True
 
 
@@ -784,7 +838,8 @@ def _belongs(store: StoreLike, state: dict[str, Any], page: Mapping[str, Any],
 def apply_reply(store: StoreLike, state: dict[str, Any], page: dict[str, Any],
                 reply: Mapping[str, Any], shown: Sequence[Mapping[str, Any]], *,
                 now: float, forgotten: set[str], lexicon: Any = None,
-                ops: Ops | None = None) -> dict[str, Any]:
+                ops: Ops | None = None, seen: Mapping[str, str] | None = None
+                ) -> dict[str, Any]:
     """One page's reply, applied: rulings first (`not_about`, so the card is
     read against the rows that stay), then the card, the kept candidates, the
     version, the page row. Returns the page's run record. BRIEF 551: every
@@ -844,7 +899,7 @@ def apply_reply(store: StoreLike, state: dict[str, Any], page: dict[str, Any],
                        if isinstance(k, Mapping) and k.get("id") not in again]
     page["stale"] = {}
     page["short"] = cut_short(page)
-    age(page, now=now)
+    age(page, now=now, seen=seen)
     #: What brought it here, read BEFORE the rewrite spends it: the want, and
     #: the bar it cleared (a page written because it gained a row may not have).
     run["want"], run["bar"] = want(page, now), bar(page, now)
@@ -960,12 +1015,12 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
         if stop or elapsed > FACULTY_TIMEOUT_S - LEG_MARGIN_S:
             out["unreached"].append(pid)
             #: It keeps its want and goes first the next night.
-            if not page.get("unreached_at"):
-                page["unreached_at"] = iso(now)
-                pages.save_page(store, page, now=now)
+            mark_unreached(store, pid, now=now)
             continue
         page = pages.load_page(store, pid)
-        if page is None or not wants_card(page):
+        #: BRIEF 546: re-checked with the clock, or a page due by its want
+        #: alone (3.9 (b)) is dropped here and never revised.
+        if page is None or not wants_card(page, now):
             continue
         shown = rows_shown(store, page, day=day)
         if not shown:
@@ -994,14 +1049,14 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     #: 3.9 (c): what has not been seen again is lowered, in code, on every
     #: carded page, whether or not it was rewritten tonight.
     out["aged"] = []
-    for page in pages.all_pages(store):
-        if page.get("forgotten") or not has_card(page):
+    for listed in pages.all_pages(store):
+        if listed.get("forgotten") or not has_card(listed):
             continue
-        old = card_view(page)
-        if age(page, now=now):
-            record_version(store, page, old, now=now, why="not seen again")
-            pages.save_page(store, page, now=now)
-            out["aged"].append(str(page["id"]))
+        try:
+            if age_page(store, str(listed["id"]), now=now):
+                out["aged"].append(str(listed["id"]))
+        except Exception:  # noqa: BLE001 - an aging never costs the cards
+            log.warning("page_cards: a page's lines were not aged", exc_info=True)
     #: 3.6: every live carded page's gaps, armed or re-armed. No model call,
     #: so it runs on a model-free night too.
     out["questions"] = {"armed": 0, "rearmed": 0, "asked": 0}
@@ -1036,6 +1091,37 @@ def settle(store: StoreLike, pid: str, *, now: float) -> None:
 
 
 @interests.one_writer
+def mark_unreached(store: StoreLike, pid: str, *, now: float) -> None:
+    """3.9 (b): a due page the leg's deadline did not reach keeps its want
+    and goes first the next night (`due_pages`). One writer (BRIEF 546: the
+    draft saved a page it had not read)."""
+    page = pages.load_page(store, pid)
+    if page is not None and not page.get("unreached_at"):
+        page["unreached_at"] = iso(now)
+        pages.save_page(store, page, now=now)
+
+
+@interests.one_writer
+def age_page(store: StoreLike, pid: str, *, now: float) -> bool:
+    """3.9 (c): one carded page's lines lowered (or brought back) by what has
+    and has not been seen again, in code, the page read HERE (BRIEF 546: the
+    draft saved from the leg's listing, outside any guarded writer). A
+    changed card keeps its previous version. The save merges and never
+    re-runs this writer, so the version row is written once."""
+    page = pages.load_page(store, pid)
+    if page is None or page.get("forgotten") or not has_card(page):
+        return False
+    old = card_view(page)
+    back = len(page.get("earlier") or ())
+    if not age(page, now=now, seen=fact_seen(store, page)):
+        return False
+    why = "seen again" if len(page.get("earlier") or ()) < back else "not seen again"
+    record_version(store, page, old, now=now, why=why)
+    pages.save_page(store, page, now=now)
+    return True
+
+
+@interests.one_writer
 def write_card(store: StoreLike, pid: str, reply: Mapping[str, Any],
                shown: Sequence[Mapping[str, Any]], *, asked: frozenset[str], now: float,
                lexicon: Any = None) -> dict[str, Any] | None:
@@ -1050,7 +1136,7 @@ def write_card(store: StoreLike, pid: str, reply: Mapping[str, Any],
         return None
     ops: Ops = []
     run = apply_reply(store, state, page, reply, shown, now=now, forgotten=forgotten,
-                      lexicon=lexicon, ops=ops)
+                      lexicon=lexicon, ops=ops, seen=fact_seen(store, page))
     run["calls"] = 1
     changed = bool(run.pop("interests_changed", False))
     after_reply(store, state, page, reply, shown, now=now)
@@ -1256,7 +1342,7 @@ def record_pass(store: StoreLike, out: Mapping[str, Any], *, now: float) -> None
 
 __all__ = [
     "BAR_BASE", "BAR_HL_ACTIVE_S", "BAR_HL_QUIET_S", "BAR_RAISE", "JUMP", "WANT_PER_DAY",
-    "age", "bar", "jump", "want", "history_lines",
+    "age", "age_page", "bar", "fact_seen", "jump", "mark_unreached", "want", "history_lines",
     "ASK_ORIGIN", "ROUTE_ASK_HIM", "ROUTE_LOOKUP", "answers", "arm_missing", "arm_page",
     "arms",
     "question_for", "steers",

@@ -4,7 +4,8 @@
 landing 6: pressure and not a calendar, what a revision does, and
 `depth: "history"`. Every interval is `at + n * DAY` from the store's clock.
 
-DRAFT: written on a box with no pytest; none of these arms has been run.
+BRIEF 546: the draft's arms, run and fixed; the arms marked BRIEF 546 are
+this landing's own, each seen to fail on the draft as cherry-picked.
 """
 
 from __future__ import annotations
@@ -50,9 +51,9 @@ def first_due_day(page: dict, at: float) -> int:
 # -------------------------------------------------- pressure, not a calendar
 
 
-def test_the_want_grows_with_time_and_faster_for_a_stronger_page() -> None:
-    weak = {"card_at": "2026-01-01T00:00:00.000Z", "charge": 0.1, "status": "active"}
-    at = page_cards.epoch(weak["card_at"])
+def test_the_want_grows_with_time_and_faster_for_a_stronger_page(store) -> None:
+    at = H.wall(store)
+    weak = {"card_at": page_cards.iso(at), "charge": 0.1, "status": "active"}
     strong = {**weak, "charge": 0.9, "open": [{"ref": "q"}], "doing": [{"ref": "g"}]}
 
     assert page_cards.want(weak, at) == 0.0
@@ -61,9 +62,9 @@ def test_the_want_grows_with_time_and_faster_for_a_stronger_page() -> None:
     assert page_cards.want({"charge": 0.9}, at + 99 * DAY) == 0.0, "never written: no want"
 
 
-def test_a_rewrite_raises_the_bar_and_the_raise_halves() -> None:
-    page = {"card_at": "2026-01-01T00:00:00.000Z", "status": "active"}
-    at = page_cards.epoch(page["card_at"])
+def test_a_rewrite_raises_the_bar_and_the_raise_halves(store) -> None:
+    at = page_cards.epoch(page_cards.iso(H.wall(store)))
+    page = {"card_at": page_cards.iso(at), "status": "active"}
     quiet = {**page, "status": interests.FADED}
 
     assert page_cards.bar(page, at) == page_cards.BAR_BASE + page_cards.BAR_RAISE
@@ -77,7 +78,7 @@ def test_a_rewrite_raises_the_bar_and_the_raise_halves() -> None:
 def test_a_page_is_revised_when_its_want_clears_its_bar_and_not_before(store) -> None:
     """No count and no weekly job: the night before, no call is made for it;
     the night the want clears the bar, one is."""
-    at = carded(store)
+    carded(store)
     page = pages.load_page(store, "allison")
     wrote = page_cards.epoch(page["card_at"])
     due = first_due_day(page, wrote)
@@ -185,7 +186,7 @@ def test_two_disagreeing_rows_yield_one_unsure_line_citing_both(store) -> None:
 
 def test_a_revision_alone_confirms_nothing(store) -> None:
     """Only a second independent row confirms; rewriting the card does not."""
-    at = carded(store)
+    carded(store)
     page = pages.load_page(store, "allison")
     wrote = page_cards.epoch(page["card_at"])
 
@@ -329,3 +330,105 @@ def test_history_stays_inside_its_budget() -> None:
 
     assert lines and cut == 200 - len(lines)
     assert sum((len(x) + 3) // 4 for x in lines) <= 300
+
+
+# ------------------------------------------------- BRIEF 546: the fixes' arms
+
+
+def test_a_withdrawal_jump_is_stamped_when_the_row_left(store) -> None:
+    """BRIEF 546: the draft stamped the jump with the card's own time, so
+    the review page said the event happened when the card was written."""
+    carded(store)
+    page = pages.load_page(store, "allison")
+    assert H.call(store, "forget_fact", {"key": page["known"][0]["refs"][0]})["ok"]
+    left = H.wall(store)
+
+    (jumped,) = pages.load_page(store, "allison")["jumps"]
+
+    assert abs(page_cards.epoch(jumped["at"]) - left) < 5.0
+    assert jumped["at"] != page["card_at"]
+
+
+def test_a_jump_the_brain_appended_survives_the_legs_save() -> None:
+    """BRIEF 546: `merge_page` merges the event list by its items. The leg
+    read the row, the brain then appended a withdrawal's jump, the leg saved
+    a goal's jump: both stand. A rewrite that spent the jumps it read drops
+    those and keeps one appended after its read."""
+    one = {"at": "a", "why": "a cited row left the page", "w": 1.0}
+    two = {"at": "b", "why": "goal g1 closed", "w": 1.0}
+    three = {"at": "c", "why": "a cited row left the page", "w": 1.0}
+    base = {"id": "allison", "jumps": [one]}
+
+    both = pages.merge_page(base, {"id": "allison", "jumps": [one, two]},
+                            {"id": "allison", "jumps": [one, three]})
+    spent = pages.merge_page(base, {"id": "allison", "jumps": []},
+                             {"id": "allison", "jumps": [one, three]})
+
+    assert both["jumps"] == [one, three, two]
+    assert spent["jumps"] == [three]
+
+
+def test_a_line_ages_by_its_facts_kind_not_by_a_turn_beside_it(store) -> None:
+    """3.9 (c): "its kind of fact". A passing state cited with the turn he
+    said it in is still a passing state: past twice 21 days it is earlier.
+    The draft took the most durable of ALL refs, so the turn's 90 days held
+    it in `known` for half a year."""
+    at = H.wall(store)
+    tired = H.told_fact(store, "Allison", TIRED, kind="state", run_id="run-a")
+    H.night(store, at, H.Gateway(H.card_reply(
+        known=[("She is tired this week", [TIRED, "something about Allison"])],
+        gist="Allison: someone he knows", summary="She is tired.")))
+    page = pages.load_page(store, "allison")
+    (line,) = page["known"]
+    assert tired in line["refs"] and any(r.startswith("t") for r in line["refs"])
+    seen = page_cards.epoch(line["as_of"])
+
+    assert page_cards.age(page, now=seen + 44 * DAY) is True
+
+    assert page["known"] == [] and [k["text"] for k in page["earlier"]] == [line["text"]]
+
+
+def test_a_fact_he_says_again_brings_its_earlier_line_back(store) -> None:
+    """3.9 (c): "Seen again, it comes back." He restates the fact: the same
+    key, its `last_seen` moves, and nothing new is filed, so only the row's
+    own stamp can say it was seen again. The night's aging brings the line
+    back to `known`, dated by that day, with no model call. MUTATION:
+    `age_page` without `seen=fact_seen(...)` leaves it in `earlier`."""
+    at = H.wall(store)
+    tired = H.told_fact(store, "Allison", TIRED, kind="state", run_id="run-a")
+    H.night(store, at, H.Gateway(H.card_reply(
+        known=[("She is tired this week", [TIRED])], gist="Allison: someone he knows",
+        summary="She is tired.")))
+    seen = page_cards.epoch(pages.load_page(store, "allison")["known"][0]["as_of"])
+    assert page_cards.age_page(store, "allison", now=seen + 44 * DAY) is True
+    assert pages.load_page(store, "allison")["known"] == []
+
+    row = store.get("state", tired)["json"]
+    store.set("state", tired, {"json": {**row, "last_seen": seen + 43 * DAY}},
+              writer="test.pages")
+    assert page_cards.age_page(store, "allison", now=seen + 44 * DAY) is True
+
+    page = pages.load_page(store, "allison")
+    (line,) = page["known"]
+    assert line["text"] == "She is tired this week" and page["earlier"] == []
+    assert line["as_of"] == page_cards.iso(seen + 43 * DAY)[:10]
+    assert line["as_of_shown"] is False, "seen a day ago: it reads plainly again"
+    (version, *_) = page_cards.versions(store, "allison")
+    assert version["why"] == "seen again" and version["changes"]["earlier_removed"]
+
+
+def test_a_cut_history_names_the_budget_that_cut_it(store) -> None:
+    """BRIEF 546: his turn's read has 6,000 tokens of story budget, the
+    history level at most 3,000 (3.3's ladder). The draft cut at 3,000 and
+    told the model it was over the 6,000-token budget."""
+    carded(store)
+    page = pages.load_page(store, "allison")
+    page["earlier"] = [{"id": f"k{n}", "text": f"an old line number {n} " * 12,
+                        "as_of": page["known"][0]["as_of"], "refs": []} for n in range(200)]
+    pages.save_page(store, page, now=H.wall(store))
+
+    got = H.call(store, "recall_memory", {"about": "Allison", "depth": "history"},
+                 turn_source="voice")
+
+    assert got["ok"] is True and got["memories"]
+    assert f"over the {page_cards.HISTORY_TOKENS}-token budget" in got["note"], got["note"]

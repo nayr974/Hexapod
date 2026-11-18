@@ -226,6 +226,10 @@ def _by_ref(page: Mapping[str, Any] | None) -> dict[str, dict[str, Any]]:
     return {str(m.get("ref")): m for m in members(page or {})}
 
 
+#: BRIEF 546: the page fields `merge_page` merges item by item, not whole.
+LIST_MERGED = ("jumps", "closed_goals")
+
+
 def merge_page(base: Mapping[str, Any] | None, mine: Mapping[str, Any],
                theirs: Mapping[str, Any] | None) -> dict[str, Any]:
     """BRIEF 551: a three-way merge of one page row. `base` is the row this
@@ -242,8 +246,19 @@ def merge_page(base: Mapping[str, Any] | None, mine: Mapping[str, Any],
         return dict(theirs)
     out = dict(theirs)
     for k, v in mine.items():
-        if k not in ("members", "unfiled") and (k not in base or base[k] != v):
+        if k not in ("members", "unfiled", *LIST_MERGED) \
+                and (k not in base or base[k] != v):
             out[k] = v
+    #: BRIEF 546: an event list is merged by its items, so a jump the brain
+    #: appended (a withdrawn row, `pages.withdraw`) while the night's leg added
+    #: its own (a goal closing) keeps both; one this writer spent (a rewrite
+    #: clears the jumps it answered) is dropped.
+    for k in LIST_MERGED:
+        if k not in mine or base.get(k) == mine.get(k):
+            continue
+        was, have = list(base.get(k) or ()), list(mine.get(k) or ())
+        held_list = [x for x in (theirs.get(k) or ()) if x in have or x not in was]
+        out[k] = [*held_list, *(x for x in have if x not in was and x not in held_list)]
     b_unf, m_unf = dict(base.get("unfiled") or {}), dict(mine.get("unfiled") or {})
     unf = dict(theirs.get("unfiled") or {})
     unf.update({r: why for r, why in m_unf.items() if b_unf.get(r) != why})
@@ -499,7 +514,7 @@ def unfile(store: StoreLike, page: dict[str, Any], ref: str, *, why: str, now: f
         from . import page_cards
 
         old = page_cards.card_view(page) if page_cards.has_card(page) else None
-        if old is not None and page_cards.strike(page, ref):
+        if old is not None and page_cards.strike(page, ref, now=now):
             page_cards.record_version(store, page, old, now=now, why=row["why"])
     return True
 
@@ -805,9 +820,8 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     """The `pages` leg, ORDER 45, NO MODEL CALL: give every interest entry
     its id and its page, file by key, drop what was withdrawn, and rewrite
     each page row from the series. A re-run files nothing twice."""
-    from .becoming import ref_epoch
-
     from . import page_cards
+    from .becoming import ref_epoch
 
     day = target_date.isoformat()
     now = max(run_clock() if now is None else float(now), ref_epoch(target_date, tz=tz))

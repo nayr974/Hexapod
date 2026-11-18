@@ -2069,9 +2069,12 @@ def build(config: ToolsConfig) -> list[Tool]:
             depth, note = PAGE_DEPTH_ROWS, PAGE_NO_CARD_NOTE
         try:
             if depth == PAGE_DEPTH_HISTORY:
+                #: 3.3's ladder: the history level is up to about 3,000 tokens,
+                #: and the note below names the budget that cut it (546).
+                budget = min(budget, page_cards.HISTORY_TOKENS)
                 lines, cut = await asyncio.to_thread(
                     page_cards.history_lines, ctx.store, page, since=since,
-                    budget=min(budget, page_cards.HISTORY_TOKENS))
+                    budget=budget)
                 counts = {PAGE_DEPTH_HISTORY: len(lines)}
                 if not lines:
                     note = "nothing about this page has changed or been set aside yet."

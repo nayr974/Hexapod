@@ -358,7 +358,9 @@ def test_every_writer_of_the_rows_is_a_guarded_writer() -> None:
     assert {"interests.feed", "interests.nightly", "pages.nightly", "pages.file_written",
             "pages.withdraw", "page_cards.write_card", "page_cards.settle",
             #: BRIEF 545: the night's gap arming saves the page row.
-            "page_cards.arm_page"} <= found
+            "page_cards.arm_page",
+            #: BRIEF 546: the unreached mark and the night's aging save it too.
+            "page_cards.mark_unreached", "page_cards.age_page"} <= found
 
 
 def test_the_guarded_saves_are_compare_and_sets(monkeypatch) -> None:

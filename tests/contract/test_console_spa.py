@@ -58,7 +58,9 @@ MAX_BYTES = 384 * 1024
 #: measured 99,184 B gzipped (320,836 B raw). Again no slack. RAISED FOR 545
 #: by the same ruling: a page's armed questions (each gap's question, its
 #: route, nights armed) measured 99,281 B gzipped (321,188 B raw). No slack.
-MAX_GZIP_BYTES = 99_281
+#: RAISED FOR 546 by the same ruling: the list's want and bar columns
+#: measured 99,320 B gzipped (321,292 B raw). No slack.
+MAX_GZIP_BYTES = 99_320
 
 #: The toolchain tripwire the size cap was standing in for. Minified and
 #: vendored JavaScript is long-lined: a library pasted inline arrives as one
