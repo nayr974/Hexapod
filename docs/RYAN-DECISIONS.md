@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 203. No spoken "forget this person" (his own session, 2026-11-18 17:27Z)
+
+**What.** 550 built a tool by which he could tell the robot to forget a person; gx10-2 held it before the gate and the planning session asked him (a) whether the robot should act on a spoken request and (b) whether forget means hidden-but-kept or erased. **His words:** "I don't know that I should be able to tell the robot to forget anything, I don't see the use-case" **Effect.** `forget_person` is not offered to the model and is not wired; no erasing is built; 550's other parts (aliases, the traces a forgotten page left) stand. The older route by which he withdraws a single fact is left as it is: his words do not name it, and it is also how a wrong fact is corrected; it is removed only if he says so.
+
 ### 202. Topic pages: draft code by a second agent, tested and fixed by gx10-2 (his own session, 2026-11-17 23:33Z)
 
 **What.** How the topic pages are built. **His words:** "When the design agent returns, use another Fable agent to write the draft code to build the feature. The GX10-2 agent will test and fix any issues when it gets to it's brief." **Effect.** A second agent on the planning box wrote all ten landings to origin's `draft/topic-pages`, one commit each (90371636a to 1d6d9f228), compiled and never run. Briefs 541-550 give gx10-2 one landing each to cherry-pick, test, fix and land.

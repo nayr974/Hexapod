@@ -2406,6 +2406,9 @@ length, finish reason; `card_try` on the review page. The 08:49Z restart lost no
 08:47-08:49; the resumed run reached all 14). First live counts on this code: the 11-19 08:45Z pass. NOW
 BRIEFED: 554 ("the model called 'web_fetch' but this request offered no tools", 19 times since brain.log.14,
 latest 16:05:26Z on his turn); 555 (other `call_json` failures in nightly children never reach brain.log).
+550 HELD by gx10-2 before its gate, RULED (2026-11-18 17:27Z): lands WITHOUT the voice route; DECISION 203 ("I don't see
+the use-case"): `forget_person` is never offered to the model, no purge is built. As built, forget retracts
+her facts, tombstones the page, removes her entry inside `mind.people` (name to `forgotten`), keeps the archive.
 Next: 550, 554, 555; 549 on a go; HIS WORD on the call; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
