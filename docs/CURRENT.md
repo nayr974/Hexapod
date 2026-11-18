@@ -2449,7 +2449,12 @@ Now raw reads go through `read_via`; `ReadAhead.hold` keeps fixed tick reads hel
 test and logs once per site live. 40 on-loop reads in the first whole tick on the base tree. THE W IS 557'S
 OWN GUARD: `cas_row` <- `residents.arm_curiosity` <- `moment._note_view` reads on the loop mid-tick; 557b
 (gx10-2's follow-up, every cas_row/save_guarded/row_writer reachable from the tick) under way.
-Next: 557b; the 11-19 08:45Z window's counts; 549 on a go; HIS WORD on the call; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+557b DONE (2026-11-18 23:45Z; 0e3b62a4 on origin 23:34:01Z 11-18, published 23:34:18Z, W0 E0; loop-watch social-moment
+0, "not taken ahead" 0; the robot asleep, so the view-arm path waits for awake hours). In a served tick
+`_note_view` leaves `_arm_view` on a list that `MomentTask._tick_read_ahead` runs via `asyncio.to_thread`
+when the tick returns; the compare-and-set unchanged. It was the only guarded writer the tick reaches. A
+newly armed view curiosity is read one tick later.
+Next: 558 (a read); the 11-19 08:45Z window's counts; 549 on a go; HIS WORD on the call; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2890,7 +2895,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 557b (the same brief, `docs/tasks/557-the-social-moment-reads-the-store-off-the-loop.md`: the guarded writers reachable from the tick read off the loop): NOW; then, after the 11-19 08:45Z window: the page's pass counts and `grep -c "becoming: the .* call failed"` by consumer; 549 waits for a go after three nights of 548. 476-557 LANDED (557: 8a659296); 518, 523, 524, 529 reads, no commit.
+2a. 558 (`docs/tasks/558-personality-md-claims-checked-against-the-code.md`, a read, no restart): NOW; then, after the 11-19 08:45Z window: the page's pass counts and `grep -c "becoming: the .* call failed"` by consumer; 549 waits for a go after three nights of 548. 476-557 LANDED (557b: 0e3b62a4); 518, 523, 524, 529 reads, no commit.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
