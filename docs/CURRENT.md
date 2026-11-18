@@ -2429,7 +2429,18 @@ finish reason via `UsageDelta`; a success carries it over the pipe (`card_try` s
 the next window's warnings, no brief until they show a cut: ceilings under unbounded schemas (episodic 900,
 people.curate 500, intentions.mint 300, rituals.author 300, goals.first_step 700, comprehend 1600). Noted:
 the clock-shift plugin breaks a test that pickles a date into a spawned child.
-Next: 556; the 11-19 08:45Z window's counts; 549 on a go; HIS WORD on the call; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+556 DONE (2026-11-18 20:49Z; 28297084 on origin 20:38:18Z 11-18, published 20:38:34Z, W1 E0, the W older: 557). HIS
+INSTANCE (turns.id 32146, 19:11:19Z): the act was a rung-2 curiosity bid on his arrival, 3.4 s before; it had
+a cause and no want; the cause line WAS on his turn and read as a cut third-person label ending "you had
+nothing in mind to tell the person here, and if asked you may say exactly that"; the model obeyed. SEVEN
+DAYS: 19 own attention acts inside the reply window; of 14 causes, 7 were labels ("ryan" x6), 3 cut text, 3
+in its own words; 8 of 19 were replaced before he spoke. FIX: a protected tail slot `assembly.BID_CAUSE_SLOT`
+from `last_bid.line`: the act as he saw it, the reason in the robot's own words (a curiosity's own question),
+or "on an idle impulse, with nothing behind it"; "If asked what's up or why, that is your true answer."
+An answer glance no longer replaces an unheard act; scene_glance and music_start keep theirs; `turn_request`
+records `bid_cause`. Kept: last_bid's 600 s take-up window. Finding: inner-life passes send ~71 emotion and
+~2,064 sfx frames a week to `reachy-iv`, which no robot client hears.
+Next: 557; the 11-19 08:45Z window's counts; 549 on a go; HIS WORD on the call; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2870,7 +2881,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 556 (`docs/tasks/556-asked-whats-up-after-a-bid-the-robot-says-what-it-wanted.md`): NOW (his turn is turns.id 32146, 19:11:19Z); then, after the 11-19 08:45Z window: the page's pass counts and `grep -c "becoming: the .* call failed"` with each line's consumer; 549 waits for a go after three nights of 548. 476-555 LANDED (555: a19e8976); 518, 523, 524, 529 reads, no commit.
+2a. 557 (`docs/tasks/557-the-social-moment-reads-the-store-off-the-loop.md`): NOW; then, after the 11-19 08:45Z window: the page's pass counts and `grep -c "becoming: the .* call failed"` by consumer; 549 waits for a go after three nights of 548. 476-556 LANDED (556: 28297084); 518, 523, 524, 529 reads, no commit.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
