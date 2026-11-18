@@ -173,6 +173,11 @@ def levels(page: Mapping[str, Any], lines: Mapping[str, str]) -> dict[str, Any]:
     }
 
 
+#: BRIEF 550: what a forgotten page's series rows keep on the review page:
+#: not the `ref` (a fact's key is the slug of its words), nor any text.
+FORGOTTEN_SERIES_FIELDS = ("event", "page", "other", "at")
+
+
 def _why(member: Mapping[str, Any]) -> str:
     why = WHY_VIA.get(str(member.get("via") or ""), str(member.get("via") or ""))
     words = [str(w) for w in (member.get("words") or ())]
@@ -235,6 +240,12 @@ def page(store: Any, pid: str) -> dict[str, Any] | None:
             payload = led.get("json")
             if isinstance(payload, Mapping) and pid in (payload.get("page"),
                                                         payload.get("other")):
+                if row.get("forgotten"):
+                    #: BRIEF 550: a forgotten page's rows are listed by id and
+                    #: event only: their words (a snapshot, a reason, a card)
+                    #: are what he had forgotten.
+                    payload = {k: payload.get(k) for k in FORGOTTEN_SERIES_FIELDS
+                               if k in payload}
                 series.append({"id": led.get("id"), "ts": led.get("ts"), **payload})
                 if len(series) >= SERIES_LIMIT:
                     break
@@ -262,9 +273,12 @@ def page(store: Any, pid: str) -> dict[str, Any] | None:
             #: page's newest series rows, which a busy page ran past).
             "apart": apart_from(store, pid, missing),
         },
-        "versions": [{"rev": v.get("rev"), "ts": v.get("ts"), "why": v.get("why"),
-                      "changes": v.get("changes"), "card": v.get("card")}
-                     for v in mind_cards.versions(store, pid)],
+        #: BRIEF 550: a forgotten page's earlier cards are not shown (each
+        #: `page.revised` row holds one whole; nothing is deleted).
+        "versions": [] if row.get("forgotten") else [
+            {"rev": v.get("rev"), "ts": v.get("ts"), "why": v.get("why"),
+             "changes": v.get("changes"), "card": v.get("card")}
+            for v in mind_cards.versions(store, pid)],
         "run": row.get("run"),
         "members": members,
         "unfiled": [{"ref": ref, "why": why}

@@ -395,3 +395,29 @@ def test_one_page_shows_the_names_it_goes_by_each_with_its_rows(client, seeded) 
     assert named["name"] == "Ally" and [r["ref"] for r in named["rows"]] == [ally]
     assert "goes by Ally" in named["rows"][0]["line"]
     assert "Also called: " in SPA.read_text(encoding="utf-8")
+
+
+def test_a_forgotten_page_shows_nothing_that_was_on_it(client, seeded) -> None:
+    """BRIEF 550: a tombstone's page view showed its earlier cards (the
+    `page.revised` rows hold each previous card whole) and the series rows'
+    words: what he had forgotten, on the review page. It shows the mark,
+    the ids, and no words of hers."""
+    from mind import people
+
+    at = H.wall(seeded)
+    partner = H.told_fact(seeded, "Allison", "Allison is his partner", run_id="run-a")
+    H.told_fact(seeded, "Allison", "Allison sings in a choir", kind="pref", run_id="run-b")
+    reply = H.card_reply(known=[("She is his partner", ["is his partner"]),
+                                ("She sings in a choir", ["in a choir"])],
+                         gist="Allison: his partner", summary="His partner, a singer.")
+    H.night(seeded, at, H.Gateway(reply))
+    assert H.call(seeded, "forget_fact", {"key": partner})["ok"]
+    before = client.get(f"{PAGES_PREFIX}/allison", headers=auth()).json()
+    assert before["versions"] and "choir" in str(before), "the control: her card shows"
+
+    people.forget(seeded, "Allison", now=at + 5.0)
+
+    body = client.get(f"{PAGES_PREFIX}/allison", headers=auth()).json()
+    assert body["summary"]["state"] == "forgotten"
+    assert body["versions"] == []
+    assert "choir" not in str(body) and "partner" not in str(body), body
