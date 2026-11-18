@@ -446,6 +446,68 @@ class Store:
         `writer` are set on every write.
         """
         info = self._require(table, "keyed", "set")
+        sql, params = self._upsert(info, key, value, writer)
+        with self._lock:
+            self._conn.execute(sql, params)
+        self._fire_view_hooks(table, key)
+
+    def set_if(self, table: str, key: str, value: dict, *, expect: dict | None,
+               writer: str) -> bool:
+        """BRIEF 551: `set`, ONLY IF the row is still what the caller read.
+
+        The compare-and-set that lets two PROCESSES (the brain and a spawned
+        nightly leg, each with its own connection to this file) both
+        read-modify-write one keyed row without either losing the other's
+        update. `expect` maps column names to the DECODED values the caller
+        read (`{"json": payload}` for a `state` row: what `get` returned), or
+        is None for "the row must not exist yet". Returns True when the write
+        landed, False when the row had moved (nothing written: the caller
+        re-reads and re-applies its change).
+
+        THE ONE EXCEPTION TO CONTRACT RULE 5's single statement: the read and
+        the write are one `BEGIN IMMEDIATE` transaction, so no other
+        connection, in this process or another, writes between them. It is
+        opened and closed inside this one synchronous call (never across an
+        await, a model call or any caller code) and holds the write lock for
+        one indexed SELECT and one upsert. The compare is on decoded values,
+        not the stored text, so a row written by another encoder still
+        compares equal to what was read from it."""
+        info = self._require(table, "keyed", "set_if")
+        for column in expect or {}:
+            if column not in info.columns:
+                raise ColumnError(f"{table} has no column {column!r} to compare")
+        sql, params = self._upsert(info, key, value, writer)
+        with self._lock:
+            conn = self._conn
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                cur = conn.execute(
+                    f"SELECT {info.select} FROM {_q(table)} WHERE {_q('key')} = ?", (key,)
+                )
+                try:
+                    row = cur.fetchone()
+                finally:
+                    cur.close()
+                now = None if row is None else self._decode(info, row)
+                if expect is None:
+                    same = now is None
+                else:
+                    same = now is not None and all(now.get(c) == v for c, v in expect.items())
+                if same:
+                    conn.execute(sql, params)
+                conn.execute("COMMIT")
+            except BaseException:
+                if conn.in_transaction:
+                    conn.execute("ROLLBACK")
+                raise
+        if same:
+            self._fire_view_hooks(table, key)
+        return same
+
+    def _upsert(self, info: _Table, key: str, value: dict, writer: str
+                ) -> tuple[str, list[Any]]:
+        """`set`'s statement and parameters (shared with `set_if`)."""
+        table = info.name
         payload = self._payload(info, value, ("id", "key", "ts", "updated_at", "writer"))
         if table == "knobs":
             payload = self._check_knob_bounds(key, payload)
@@ -460,9 +522,7 @@ class Store:
             f"VALUES ({', '.join('?' * len(names))}) "
             f"ON CONFLICT({_q('key')}) DO UPDATE SET {updates}"
         )
-        with self._lock:
-            self._conn.execute(sql, params)
-        self._fire_view_hooks(table, key)
+        return sql, params
 
     def append(self, table: str, value: dict, *, writer: str) -> int:
         """Add one row to an append-only table; return its id."""

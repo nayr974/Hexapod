@@ -616,6 +616,11 @@ class ReadAhead:
         self._mine(("set", table), ("set", table, key))
         return self._store.set(table, key, value, writer=writer)
 
+    def set_if(self, table: str, key: str, value: Any, *, expect: Any, writer: str) -> Any:
+        """BRIEF 551: the store's compare-and-set, counted as `set` is."""
+        self._mine(("set", table), ("set", table, key))
+        return self._store.set_if(table, key, value, expect=expect, writer=writer)
+
     def set_speech_outcome(self, *args: Any, **kwargs: Any) -> Any:
         """BRIEF 498: as `set`, for the `turns` row it writes."""
         self._mine(("set", "turns"))

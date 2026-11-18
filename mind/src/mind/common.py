@@ -23,11 +23,14 @@ Local time. `local_hour` and `quiet_hours` are wall-clock rules ("07..20 only",
 
 from __future__ import annotations
 
+import copy
 import datetime as _dt
+import json
 import logging
 import math
 import re
-from collections.abc import Mapping
+import threading
+from collections.abc import Callable, Mapping
 from typing import Any, Protocol, runtime_checkable
 from zoneinfo import ZoneInfo
 
@@ -621,6 +624,144 @@ def write_state(store: StoreLike, name: str, payload: Mapping[str, Any], *, writ
         log.warning("mind: state %s could not be written", name, exc_info=True)
         return False
     return True
+
+
+# ------------------------------------- BRIEF 551: a row two processes write
+
+#: BRIEF 551: ONE STATE ROW, TWO PROCESSES, NO LOST UPDATE. A row the brain
+#: (a tool's or `asyncio.to_thread`'s worker thread) and a spawned nightly
+#: leg (its own `Store.open` connection to the same file) both load whole,
+#: change and save whole loses one update when the two interleave; a
+#: `threading` lock (542's `interests.LOCK`) cannot see the other process.
+#: So a guarded writer's save is a COMPARE-AND-SET at the store
+#: (`Store.set_if`): it lands only if the row is still what this writer first
+#: read, else nothing is written and the writer re-reads and re-applies.
+#:
+#: The bookkeeping is per thread, per guarded run (`run_guarded`): the first
+#: read of a row in the run is its base (`note_read`; a later re-read by a
+#: helper never moves it), and the writer's own landed save becomes the new
+#: base, so a run that saves one row twice does not trip on itself. Outside a
+#: guarded run nothing is recorded and a save is the plain `write_state`.
+#:
+#: The bound: `ROW_ATTEMPTS` runs in all, back to back (a conflict means the
+#: other writer has already committed, so there is nothing to wait for).
+#: Every one moving under it is pathological, and is logged at ERROR with the
+#: row's key; the row keeps the other writer's value (never overwritten).
+ROW_ATTEMPTS = 4
+
+_GUARD = threading.local()
+
+
+class RowMoved(Exception):
+    """BRIEF 551: a guarded save found its row changed since it was read."""
+
+    def __init__(self, key: str) -> None:
+        super().__init__(f"state {key} moved under its writer")
+        self.key = key
+
+
+def _rows() -> dict[str, Any] | None:
+    return getattr(_GUARD, "rows", None)
+
+
+def guarded() -> bool:
+    """Is this thread inside a guarded run (`run_guarded`)?"""
+    return _rows() is not None
+
+
+def note_read(name: str, payload: Mapping[str, Any] | None) -> None:
+    """A guarded row's reader records what it read: the FIRST read of the row
+    in this run is the base its save must still find. A no-op outside a run."""
+    rows = _rows()
+    key = state_key(name)
+    if rows is not None and key not in rows:
+        rows[key] = copy.deepcopy(dict(payload)) if isinstance(payload, Mapping) else None
+
+
+def base_of(name: str) -> tuple[bool, dict[str, Any] | None]:
+    """`(known, payload)`: the base recorded for this row in this run."""
+    rows = _rows()
+    key = state_key(name)
+    if rows is None or key not in rows:
+        return False, None
+    return True, rows[key]
+
+
+def rebase(name: str, payload: Mapping[str, Any] | None) -> None:
+    """After a conflict merged in: the row as now read is the new base."""
+    rows = _rows()
+    if rows is not None:
+        rows[state_key(name)] = copy.deepcopy(dict(payload)) if isinstance(payload, Mapping) \
+            else None
+
+
+def mark_moved(name: str) -> RowMoved:
+    """Say this run must be re-applied (read by `run_guarded` even when the
+    writer swallows the exception), and return the exception to raise."""
+    if _rows() is not None:
+        _GUARD.moved = state_key(name)
+    return RowMoved(state_key(name))
+
+
+def cas_state(store: StoreLike, name: str, payload: Mapping[str, Any], *,
+              writer: str) -> bool | None:
+    """BRIEF 551: write one `state` row only if it is still its base. True:
+    landed (and now the base); None: the row moved, nothing written; False:
+    the write failed. With no base recorded (outside a guarded run, or no
+    read of this row in it) it is `write_state`. Never raises."""
+    known, base = base_of(name)
+    if not known:
+        return write_state(store, name, payload, writer=writer)
+    key = state_key(name)
+    body = dict(payload)
+    expect = None if base is None else {"json": base}
+    try:
+        set_if = getattr(store, "set_if", None)
+        if set_if is not None:
+            landed = bool(set_if("state", key, {"json": body}, expect=expect, writer=writer))
+        else:
+            #: A store double without the method is one process's dicts (and
+            #: may hand out the very object it stores, which the writer then
+            #: changes in place), so there is nothing to compare: a plain set.
+            store.set("state", key, {"json": body}, writer=writer)
+            landed = True
+    except Exception:  # noqa: BLE001
+        log.warning("mind: state %s could not be written", name, exc_info=True)
+        return False
+    if not landed:
+        return None
+    #: The base is the row AS STORED (JSON's view: a tuple reads back a list).
+    _rows()[key] = json.loads(json.dumps(body))  # type: ignore[index]
+    return True
+
+
+def run_guarded(fn: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
+    """BRIEF 551: run a writer of a guarded row; when a save found the row
+    moved, run it again from its first read (re-read, re-apply), at most
+    `ROW_ATTEMPTS` times. A writer called inside another's run shares that
+    run. Giving up is an ERROR naming the row; a `RowMoved` the writer let
+    out is raised again, else its own result (its failure value) returned."""
+    if guarded():
+        return fn(*args, **kwargs)
+    moved, raised, out = "", None, None
+    for attempt in range(1, ROW_ATTEMPTS + 1):
+        _GUARD.rows, _GUARD.moved = {}, ""
+        try:
+            out, raised = fn(*args, **kwargs), None
+        except RowMoved as exc:
+            out, raised = None, exc
+        finally:
+            moved = _GUARD.moved or (raised.key if raised is not None else "")
+            _GUARD.rows, _GUARD.moved = None, ""
+        if not moved:
+            return out
+        log.info("mind: state %s moved under %s (attempt %d of %d); re-applying",
+                 moved, getattr(fn, "__qualname__", fn), attempt, ROW_ATTEMPTS)
+    log.error("mind: state %s moved under %s on all %d attempts; gave up, the row keeps "
+              "the other writer's value", moved, getattr(fn, "__qualname__", fn), ROW_ATTEMPTS)
+    if raised is not None:
+        raise raised
+    return out
 
 
 def append_ledger(

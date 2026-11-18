@@ -1127,6 +1127,12 @@ from those rows if the row is absent or from another day.
    that change them; a render failure is logged and never blocks a write.
 5. No caller holds a transaction across an `await`. Writes are single
    statements; batches use `executemany` inside one call.
+   The one exception (brief 551) is `set_if(table, key, value, *, expect,
+   writer) -> bool`, `set` only if the row still equals `expect` (decoded
+   column values, or None for "absent"): its SELECT and upsert are one
+   `BEGIN IMMEDIATE` opened and closed inside that one synchronous call, so a
+   second process's write cannot land between them. False means nothing was
+   written and the caller re-reads.
 6. `embeddings` rows are written only by the brain's recall module, after
    the source row exists, and carry its table and id.
 7. **Every write over the socket is checked against the client kind's ACL**

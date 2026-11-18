@@ -71,18 +71,22 @@ from typing import Any
 
 from .common import (
     DEFAULT_TZ,
+    RowMoved,
     StoreLike,
     append_ledger,
     as_float,
+    cas_state,
     clamp,
     decay,
     epoch,
     iso,
     local_date,
+    mark_moved,
+    note_read,
     read_state,
+    run_guarded,
     slug,
     truncate,
-    write_state,
 )
 
 log = logging.getLogger("mind.interests")
@@ -252,6 +256,7 @@ def empty_state() -> dict[str, Any]:
 def load(store: StoreLike) -> dict[str, Any]:
     """The row, with every key present. Never raises."""
     row = read_state(store, STATE)
+    note_read(STATE, row)  # BRIEF 551: a guarded writer's base (else a no-op)
     state = empty_state()
     if isinstance(row, Mapping):
         state.update(row)
@@ -262,26 +267,35 @@ def load(store: StoreLike) -> dict[str, Any]:
     return state
 
 
-#: BRIEF 542: ONE READ-MODIFY-WRITE OF THE ROW AT A TIME. Every writer loads
-#: the whole row, changes it and saves it whole (`save`, no compare-and-set in
-#: the store), so two interleaved lose the first one's update. Each writer
-#: holds this from its load to its save (`one_writer`): `feed` (a goal's
-#: finding, the inner life's), `nightly` (leg `interests`), and
-#: `pages.nightly`, `pages.file_written` and `pages.withdraw` (the filing leg
-#: and the memory tools' worker threads, which also share the page rows),
-#: and 543's `page_cards.write_card` and `settle` (after each model call,
-#: never across one).
-#: All of them run in the brain's process (reach_out's `_LOCK` precedent).
+#: BRIEF 542 -> 551: ONE READ-MODIFY-WRITE OF THE ROW AT A TIME. Every
+#: writer loads the whole row, changes it and saves it whole, so two
+#: interleaved lose the first one's update. The writers, and where each runs:
+#: `feed` (a goal's finding: the brain, an `asyncio.to_thread` worker of the
+#: reflective jobs), `pages.file_written` and `pages.withdraw` (the brain, a
+#: memory tool's `to_thread` worker), `nightly` (leg 44) and `pages.nightly`
+#: (leg 45), and 543's `page_cards.write_card` and `settle` (leg 62, after
+#: each model call, never across one), which run in SPAWNED CHILD PROCESSES (`mind.nightly`; in the
+#: brain on a thread only under the inline fallback).
+#:
+#: 542's guard was this lock alone, which a child process cannot see. 551's
+#: is the store's compare-and-set (`common.run_guarded`, `save` through
+#: `common.cas_state`): a save lands only if the row is what the writer read,
+#: else the writer runs again from its read. THE LOCK STAYS for the brain's
+#: own threads: two of them would otherwise burn re-runs on each other (a
+#: re-run of a filing re-reads the lexicon and the forgotten list); it is
+#: never taken on the event loop, and no writer holds it across a model call.
 #: Re-entrant, so a writer called under another never waits on itself.
 LOCK = threading.RLock()
 
 
 def one_writer(fn: Callable[..., Any]) -> Callable[..., Any]:
-    """BRIEF 542: run `fn` holding `LOCK` (read at call time)."""
+    """BRIEF 542 -> 551: run `fn` holding `LOCK` (read at call time), as one
+    guarded run (`common.run_guarded`): re-run from its read when its save
+    found the row moved by another process, at most `ROW_ATTEMPTS` times."""
     @functools.wraps(fn)
     def held(*args: Any, **kwargs: Any) -> Any:
         with LOCK:
-            return fn(*args, **kwargs)
+            return run_guarded(fn, *args, **kwargs)
     return held
 
 
@@ -296,7 +310,11 @@ def save(store: StoreLike, state: dict[str, Any], *, now: float) -> bool:
     state["ts"] = now
     state["at"] = iso(now)
     state["version"] = 1
-    wrote = write_state(store, STATE, state, writer=WRITER)
+    #: BRIEF 551: a compare-and-set inside a guarded writer; the row having
+    #: moved is raised (`RowMoved`) so the writer is run again from its read.
+    wrote = cas_state(store, STATE, state, writer=WRITER)
+    if wrote is None:
+        raise mark_moved(STATE)
     if merged:
         try:
             append_ledger(store, LEDGER_SOURCE, {"event": MERGED_EVENT,
@@ -752,6 +770,8 @@ def feed(store: StoreLike, subject: object, *, ref: object, now: float,
                                              "ts": iso(now), "goal": str(goal or ""),
                                              "ref": str(ref or ""), **out}, writer=WRITER)
         return out
+    except RowMoved:  # BRIEF 551: `one_writer` runs it again from its read
+        return {"result": REFUSED, "topic": topic}
     except Exception:  # noqa: BLE001 - feeding an interest never costs the finding
         log.warning("interests: the finding did not feed an interest", exc_info=True)
         return {"result": REFUSED, "topic": topic}

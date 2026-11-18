@@ -34,11 +34,17 @@ from . import interests
 from .common import (
     DEFAULT_TZ,
     REFLECTIVE_SOURCES,
+    ROW_ATTEMPTS,
+    RowMoved,
     StoreLike,
     append_ledger,
+    base_of,
+    cas_state,
     epoch,
     iso,
+    note_read,
     read_state,
+    rebase,
     slug,
     truncate,
     write_state,
@@ -179,6 +185,7 @@ def empty_page(pid: str, *, name: str = "", kind: str = interests.KIND_SUBJECT
 def load_page(store: StoreLike, pid: str) -> dict[str, Any] | None:
     """The page row as stored (not followed through a merge), or None."""
     row = read_state(store, page_key(pid))
+    note_read(page_key(pid), row)  # BRIEF 551: a guarded writer's base
     if not isinstance(row, Mapping):
         return None
     page = empty_page(pid)
@@ -187,10 +194,67 @@ def load_page(store: StoreLike, pid: str) -> dict[str, Any] | None:
 
 
 def save_page(store: StoreLike, page: dict[str, Any], *, now: float) -> bool:
-    page["counts"] = counts_of(page)
-    page["ts"] = now
-    page["at"] = iso(now)
-    return write_state(store, page_key(str(page["id"])), page, writer=WRITER)
+    """Write the page row. BRIEF 551: inside a guarded writer
+    (`interests.one_writer`) it is a compare-and-set against the row as this
+    writer read it; when another process (or thread) wrote the row since,
+    this writer's change is MERGED onto that row (`merge_page`) and set
+    again, at most `ROW_ATTEMPTS` times, never re-running the writer (whose
+    `page.*` ledger rows are already appended). Giving up is an ERROR with
+    the row's key, and the row keeps the other writer's value."""
+    key = page_key(str(page["id"]))
+    for _ in range(ROW_ATTEMPTS):
+        page["counts"] = counts_of(page)
+        page["ts"] = now
+        page["at"] = iso(now)
+        wrote = cas_state(store, key, page, writer=WRITER)
+        if wrote is not None:
+            return wrote
+        theirs = read_state(store, key)
+        merged = merge_page(base_of(key)[1], page, theirs)
+        rebase(key, theirs)
+        page.clear()
+        page.update(merged)
+    log.error("pages: state %s moved under its writer on all %d attempts; gave up, the "
+              "row keeps the other writer's value", key, ROW_ATTEMPTS)
+    return False
+
+
+def _by_ref(page: Mapping[str, Any] | None) -> dict[str, dict[str, Any]]:
+    return {str(m.get("ref")): m for m in members(page or {})}
+
+
+def merge_page(base: Mapping[str, Any] | None, mine: Mapping[str, Any],
+               theirs: Mapping[str, Any] | None) -> dict[str, Any]:
+    """BRIEF 551: a three-way merge of one page row. `base` is the row this
+    writer read, `mine` what it would write, `theirs` the row as it is now.
+    Theirs is kept and this writer's CHANGES are put on it: a field it
+    changed is its; a member it filed or changed is added, one it dropped is
+    dropped; an unfiling it made is made. A member the other writer filed is
+    kept unless this one unfiled it. A tombstone (3.5) is never merged into:
+    either side's stands whole. Pure."""
+    if not isinstance(theirs, Mapping) or mine.get("forgotten"):
+        return dict(mine)
+    base = base if isinstance(base, Mapping) else {}
+    if theirs.get("forgotten") and mine.get("forgotten") == base.get("forgotten"):
+        return dict(theirs)
+    out = dict(theirs)
+    for k, v in mine.items():
+        if k not in ("members", "unfiled") and (k not in base or base[k] != v):
+            out[k] = v
+    b_unf, m_unf = dict(base.get("unfiled") or {}), dict(mine.get("unfiled") or {})
+    unf = dict(theirs.get("unfiled") or {})
+    unf.update({r: why for r, why in m_unf.items() if b_unf.get(r) != why})
+    for r in b_unf:
+        if r not in m_unf:
+            unf.pop(r, None)
+    b_m, m_m, held = _by_ref(base), _by_ref(mine), _by_ref(theirs)
+    held.update({r: m for r, m in m_m.items() if b_m.get(r) != m})
+    for r in b_m:
+        if r not in m_m:
+            held.pop(r, None)
+    out["members"] = [m for r, m in held.items() if r not in unf]
+    out["unfiled"] = unf
+    return out
 
 
 def all_pages(store: StoreLike) -> list[dict[str, Any]]:
@@ -205,6 +269,7 @@ def all_pages(store: StoreLike) -> list[dict[str, Any]]:
         payload = row.get("json")
         key = str(row.get("key") or "")
         if isinstance(payload, Mapping) and key.startswith(STATE_PREFIX):
+            note_read(key, payload)  # BRIEF 551: `withdraw`'s base
             page = empty_page(key[len(STATE_PREFIX):])
             page.update(payload)
             out.append(page)
@@ -644,14 +709,22 @@ def _page_for(pages: dict[str, dict[str, Any]], entry: Mapping[str, Any],
               held: Mapping[str, Mapping[str, dict[str, Any]]],
               out: Mapping[str, Mapping[str, str]], store: StoreLike) -> dict[str, Any]:
     """The page dict for an entry, its members taken from the series (the
-    truth) and every other field kept from the stored row."""
+    truth) and every other field kept from the stored row. BRIEF 551: a
+    member the row holds that the series as read knows nothing of (neither
+    held nor ruled out) was filed after the read, by another process's
+    writer (`file_written` on a tool thread), and is kept, not dropped by a
+    view rebuilt from the older read. A carried member (`via_page`) is the
+    pass's own and is rebuilt below, as before."""
     pid = str(entry.get(interests.ID_FIELD) or "")
     if pid in pages:
         return pages[pid]
     page = load_page(store, pid) or empty_page(pid)
     page["name"] = str(entry.get("topic") or "")
     page["kind"] = interests.kind_of(entry)
-    page["members"] = list(held.get(pid, {}).values())
+    mine, ruled = held.get(pid, {}), out.get(pid, {})
+    later = [m for m in members(page) if m.get("ref") not in mine
+             and m.get("ref") not in ruled and not m.get("via_page")]
+    page["members"] = [*mine.values(), *later]
     page["unfiled"] = dict(out.get(pid, {}))
     #: The mark is the forgotten list's, re-read every night: a tombstone
     #: `people.note` lifted is lifted here too.
@@ -1092,6 +1165,8 @@ def file_written(store: StoreLike, ref: str, *, kind: str, standing: str, now: f
             return ""
         save_page(store, page, now=now)
         return ident
+    except RowMoved:  # BRIEF 551: `one_writer` runs it again from its read
+        return ""
     except Exception:  # noqa: BLE001 - filing never costs the write
         log.warning("pages: a written row was not filed", exc_info=True)
         return ""
