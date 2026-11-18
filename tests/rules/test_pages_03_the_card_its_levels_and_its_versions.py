@@ -529,3 +529,114 @@ def test_the_card_leg_touches_no_raw_row(store) -> None:
     H.run_cards(store, at, H.Gateway(two_lines()))
 
     H.unchanged(before, H.raw_rows(store))
+
+
+# ------------------------------- 543: one writer, and never across a call
+
+
+def test_a_fact_told_while_its_card_is_being_written_is_kept(store) -> None:
+    """543 FIX. The draft loaded every due page before its first call and
+    saved each one after its own call, so a fact the memory tools filed at
+    write time during the call (`pages.file_written`, on the tool's worker
+    thread) was dropped by that stale save. Now the page is read again under
+    `interests.LOCK` after the call, and the row filed meanwhile stays, due
+    a rewrite. Fails on the draft's `nightly`."""
+    at = H.wall(store)
+    two_facts(store)
+    H.run_pages(store, at)
+    script = two_lines()
+    told: dict[str, str] = {}
+
+    def during(messages):
+        told["key"] = H.told_fact(store, "Allison", "Allison grew up in Halifax",
+                                  kind="life", run_id="run-c")
+        assert told["key"] in H.refs(pages.load_page(store, "allison"))
+        return script(messages)
+
+    out = H.run_cards(store, at, H.Gateway(during))
+
+    assert out["written"] == ["allison"]
+    page = pages.load_page(store, "allison")
+    assert told["key"] in H.refs(page), "the fact filed during the call was lost"
+    assert page_cards.has_card(page) and page_cards.wants_card(page), (
+        "a row the call was not shown leaves the page due")
+
+
+def test_an_interest_fed_while_a_card_is_written_is_kept(store) -> None:
+    """543 FIX, the interests row's half: a ruling that mints (a row said to
+    belong to "crossword puzzles") saves `mind.interests`; the draft saved
+    the copy it loaded before its first call, dropping a goal finding's feed
+    made during the call. Fails on the draft's `nightly`."""
+    at = H.wall(store)
+    pid, _ = _work_page(store, at)
+    state = interests.load(store)
+    interests.touch(state, "barn owls", source=interests.SOURCE_THEME, ref="turn:1", now=at)
+    interests.save(store, state, now=at)
+    before = float(interests.find(interests.load(store), "barn owls")["charge"])
+    script = H.card_reply(known=[("Work has been busy this week", ["busy this week"])],
+                          gist="his work: busy lately", summary="Busy.",
+                          not_about=[("work out the answer", "a puzzle, not his job",
+                                      "crossword puzzles")])
+
+    def during(messages):
+        interests.feed(store, "barn owls", ref="mind.goals.finding:g1#1", now=at + 1.0)
+        return script(messages)
+
+    H.run_cards(store, at, H.Gateway(during))
+
+    state = interests.load(store)
+    assert interests.find(state, "crossword puzzles") is not None
+    assert float(interests.find(state, "barn owls")["charge"]) > before, (
+        "the feed made during the call was lost")
+
+
+def test_the_lock_is_not_held_across_a_model_call(store) -> None:
+    """The fix must not hold `interests.LOCK` for the call: a fact he tells
+    the robot meanwhile would wait on the night's model (up to the leg's
+    deadline) before its tool returned."""
+    import threading
+
+    at = H.wall(store)
+    two_facts(store)
+    script = two_lines()
+    free: list[bool] = []
+
+    def during(messages):
+        def probe() -> None:
+            got = interests.LOCK.acquire(blocking=False)
+            if got:
+                interests.LOCK.release()
+            free.append(got)
+
+        t = threading.Thread(target=probe)
+        t.start()
+        t.join(5.0)
+        return script(messages)
+
+    H.night(store, at, H.Gateway(during))
+
+    assert free == [True]
+
+
+def test_every_depth_and_the_strike_read_off_the_loop(store) -> None:
+    """The 521 guard (542's arm, extended): `recall_memory(about=, depth=)`
+    at each level, with `since` reading the versions back, and the strike
+    under `forget_fact`, read the store only on their worker threads.
+    MUTATION: call `recall_page_card` directly in `_recall_page` (on the
+    loop): the read is recorded here."""
+    from brain.store import read_ahead as ra
+    from brain.store.read_ahead import ReadAhead
+
+    page = written(store)
+    at = H.wall(store)
+    ra.LOOP_READS.clear()
+    ahead = ReadAhead(store)
+    for args in ({"about": "Allison"}, {"about": "Allison", "depth": "rows"},
+                 {"about": "Allison", "since": H.day_of(at).isoformat()}):
+        assert H.call(ahead, "recall_memory", args)["ok"], args
+    assert H.call(ahead, "forget_fact", {"key": page["known"][0]["refs"][0]})["ok"]
+    seen = list(ra.LOOP_READS)
+    ra.LOOP_READS.clear()
+
+    assert seen == []
+    assert page_cards.versions(store, "allison"), "the strike kept its version"

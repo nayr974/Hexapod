@@ -129,7 +129,12 @@ def test_every_writer_of_the_row_holds_the_lock() -> None:
     """The census: `interests.save` is called by these and nothing else in
     production (`grep -rn "interests.save(\\|save(store, state"`), plus
     `pages.withdraw`, which shares the page rows with the filing writers.
-    Each is `interests.one_writer`-wrapped. MUTATION: drop one decorator."""
+    543 adds the card writer's two (`page_cards.write_card`, which may save
+    the row, and `page_cards.settle`), each holding the lock only after its
+    model call. Each is `interests.one_writer`-wrapped. MUTATION: drop one
+    decorator."""
+    from mind import page_cards
+
     for fn in (interests.feed, interests.nightly, pages.nightly, pages.file_written,
-               pages.withdraw):
+               pages.withdraw, page_cards.write_card, page_cards.settle):
         assert getattr(fn, "__wrapped__", None) is not None, fn.__name__

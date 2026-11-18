@@ -683,7 +683,13 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     the leg's deadline. A page it does not reach stays due. If no model ever
     answered, the outcome says so in the pool's own words (`ok: False` with
     the gateway's `why`), so the night is stamped deferred and offered again;
-    everything this leg writes is idempotent, so a retry repeats nothing."""
+    everything this leg writes is idempotent, so a retry repeats nothing.
+
+    543: NO WRITE RESTS ON A READ MADE BEFORE A CALL. The rows a call is
+    shown are read outside any lock; the page and the interests row are read
+    AGAIN after the call, under `interests.LOCK` (`write_card`), so a fact
+    the memory tools filed while the model was answering is not dropped by
+    this leg's save. The lock is never held across a call."""
     from . import subject as _subject
     from .becoming import call_json, ref_epoch, sized_deadline_s
     from .nightly import deferrable_why
@@ -691,29 +697,33 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     day = target_date.isoformat()
     now = max(run_clock() if now is None else float(now), ref_epoch(target_date, tz=tz))
     started = time.monotonic()
-    state = interests.load(store)
-    forgotten = pages.forgotten_ids(store)
-    lex = _subject.lexicon(store, interests_state=state)
-    due = due_pages(store, now=now)
+    lex = _subject.lexicon(store, interests_state=interests.load(store))
+    due = [str(p["id"]) for p in due_pages(store, now=now)]
     out: dict[str, Any] = {"ok": True, "date": day, "due": len(due), "calls": 0,
                            "written": [], "failed": {}, "unreached": []}
-    changed = False
     stop = ""
     deferred = False
-    for page in due:
-        pid = str(page["id"])
-        if stop or time.monotonic() - started > FACULTY_TIMEOUT_S - LEG_MARGIN_S:
+    for pid in due:
+        elapsed = time.monotonic() - started
+        if stop or elapsed > FACULTY_TIMEOUT_S - LEG_MARGIN_S:
             out["unreached"].append(pid)
+            continue
+        page = pages.load_page(store, pid)
+        if page is None or not wants_card(page):
             continue
         shown = rows_shown(store, page, day=day)
         if not shown:
-            page["dirty"] = False
-            pages.save_page(store, page, now=now)
+            settle(store, pid, now=now)
             continue
+        asked = frozenset(str(m.get("ref")) for m in pages.members(page))
         messages = card_messages(page, shown, extra_lines(store, page))
+        #: 543: a call's give-up stays inside the leg's wall (a KILL), so a
+        #: call started late cannot turn the night's record into a timeout.
         reply, why = call_json(
             digest, messages, schema_for(page), schema_name="page_card",
-            deadline_s=sized_deadline_s(messages, MODEL_MAX_TOKENS, floor=MODEL_TIMEOUT_S),
+            deadline_s=sized_deadline_s(
+                messages, MODEL_MAX_TOKENS, floor=MODEL_TIMEOUT_S,
+                cap_s=FACULTY_TIMEOUT_S - LEG_MARGIN_S / 2 - elapsed),
             max_tokens=MODEL_MAX_TOKENS, consumer=CONSUMER)
         out["calls"] += 1
         if reply is None:
@@ -723,17 +733,8 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
                 stop = why
                 deferred = deferred or bool(deferrable_why({"why": why}))
             continue
-        run = apply_reply(store, state, page, reply, shown, now=now, forgotten=forgotten,
-                          lexicon=lex)
-        run["calls"] = 1
-        changed = changed or bool(run.pop("interests_changed", False))
-        after_reply(store, state, page, reply, shown, now=now)
-        page["open"], page["doing"] = open_and_doing(store, page)
-        pages.save_page(store, page, now=now)
-        out["written"].append(pid)
-    if changed:
-        interests.enforce_cap(state, now)
-        interests.save(store, state, now=now)
+        if write_card(store, pid, reply, shown, asked=asked, now=now, lexicon=lex) is not None:
+            out["written"].append(pid)
     if stop:
         out["gap"] = stop
     if deferred and not out["written"]:
@@ -745,6 +746,42 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
         out["why"] = stop
     record_pass(store, out, now=now)
     return out
+
+
+@interests.one_writer
+def settle(store: StoreLike, pid: str, *, now: float) -> None:
+    """A due page with no row left to show: no longer due. One writer."""
+    page = pages.load_page(store, pid)
+    if page is not None and page.get("dirty"):
+        page["dirty"] = False
+        pages.save_page(store, page, now=now)
+
+
+@interests.one_writer
+def write_card(store: StoreLike, pid: str, reply: Mapping[str, Any],
+               shown: Sequence[Mapping[str, Any]], *, asked: frozenset[str], now: float,
+               lexicon: Any = None) -> dict[str, Any] | None:
+    """One page's reply, applied to the page and the interests row AS THEY
+    ARE NOW (read here, under `interests.LOCK`, never before the call). A
+    row filed while the call ran (not in `asked`) was not shown, so the page
+    stays due. None when the page went (forgotten, or its row is gone)."""
+    state = interests.load(store)
+    forgotten = pages.forgotten_ids(store)
+    page = pages.load_page(store, pid)
+    if page is None or page.get("forgotten") or pid in forgotten:
+        return None
+    run = apply_reply(store, state, page, reply, shown, now=now, forgotten=forgotten,
+                      lexicon=lexicon)
+    run["calls"] = 1
+    changed = bool(run.pop("interests_changed", False))
+    after_reply(store, state, page, reply, shown, now=now)
+    page["open"], page["doing"] = open_and_doing(store, page)
+    page["dirty"] = any(str(m.get("ref")) not in asked for m in pages.members(page))
+    pages.save_page(store, page, now=now)
+    if changed:
+        interests.enforce_cap(state, now)
+        interests.save(store, state, now=now)
+    return run
 
 
 def schema_for(page: Mapping[str, Any]) -> dict[str, Any]:
@@ -783,5 +820,6 @@ __all__ = [
     "SHORT_KNOWN", "SHORT_TOKENS", "apply_reply", "card_messages", "card_view", "changes",
     "cut_short", "due_pages", "gist_of", "has_card", "keyed_to", "kid", "known_line",
     "nightly", "open_and_doing", "read_reply", "record_version", "render_card",
-    "rows_shown", "stamp", "strike", "summary_of", "versions", "wants_card",
+    "rows_shown", "settle", "stamp", "strike", "summary_of", "versions", "wants_card",
+    "write_card",
 ]

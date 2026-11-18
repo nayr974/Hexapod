@@ -268,7 +268,9 @@ def load(store: StoreLike) -> dict[str, Any]:
 #: holds this from its load to its save (`one_writer`): `feed` (a goal's
 #: finding, the inner life's), `nightly` (leg `interests`), and
 #: `pages.nightly`, `pages.file_written` and `pages.withdraw` (the filing leg
-#: and the memory tools' worker threads, which also share the page rows).
+#: and the memory tools' worker threads, which also share the page rows),
+#: and 543's `page_cards.write_card` and `settle` (after each model call,
+#: never across one).
 #: All of them run in the brain's process (reach_out's `_LOCK` precedent).
 #: Re-entrant, so a writer called under another never waits on itself.
 LOCK = threading.RLock()
