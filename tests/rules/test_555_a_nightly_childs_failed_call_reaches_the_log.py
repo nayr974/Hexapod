@@ -135,6 +135,14 @@ def test_a_failed_call_in_a_spawned_child_writes_one_warning_to_the_log(
     #: The child imports `ask` by its module's name; pytest's importlib mode
     #: does not put the repository root on `sys.path`, which spawn copies.
     monkeypatch.syspath_prepend(str(pathlib.Path(__file__).resolve().parents[2]))
+    #: The pool pickles the target date into the child, and pickle finds a
+    #: date's class by its name, `datetime.date`. `make test-clock`'s plugin
+    #: rebinds that name to its shifted subclass in this process, so a real
+    #: date no longer pickles there ("not the same object as datetime.date")
+    #: and the faculty fails before it runs: the instrument, not the calendar
+    #: (nothing here compares a date with a clock). The real class is put back
+    #: for this test alone; without the plugin it is the same object.
+    monkeypatch.setattr(_dt, "date", type(_dt.datetime.fromtimestamp(0).date()))
     path = tmp_path / "nightly-555.db"
     engine = Engine((CUT, "length"))
     with Store.open(path) as store:
