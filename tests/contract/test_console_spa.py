@@ -52,8 +52,11 @@ MAX_BYTES = 384 * 1024
 #: page needs"): the topic pages' card view (every level with each line's
 #: path to its rows, the versions, the nightly run) measured 99,036 B
 #: gzipped (320,327 B raw) against the 98,304 B cap, which main sat at
-#: 98,278 B under. The cap is that measured size, no slack.
-MAX_GZIP_BYTES = 99_036
+#: 98,278 B under. The cap is that measured size, no slack. RAISED FOR 544
+#: by the same ruling: the list's index part (the prefix section as it would
+#: be sealed, its tokens against its ceiling, the pages handed to a turn)
+#: measured 99,184 B gzipped (320,836 B raw). Again no slack.
+MAX_GZIP_BYTES = 99_184
 
 #: The toolchain tripwire the size cap was standing in for. Minified and
 #: vendored JavaScript is long-lined: a library pasted inline arrives as one

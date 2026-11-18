@@ -15,7 +15,9 @@ read is the loop's):
 * `MindLoop.run_deliver` -- `residents.reflective_open` (a `turns` query) was
   an argument to `to_thread`, so it ran on the loop before the thread did;
 * `Brain.reseal_prelude` -- `prelude_for_store` (the day boundary, the session
-  id, the curiosity scan), every 120 s when owed.
+  id, the curiosity scan), every 120 s when owed;
+* `InnerLife._mull(topic=)` -- 544: `page_cards.card_for`, the subject's page
+  card for the pass.
 
 Each arm records, for the read it names, whether the calling thread was
 running an event loop (488's `LoopSpy` idea). Seen to fail first: on the
@@ -144,6 +146,41 @@ async def test_the_inner_life_takes_its_readings_off_the_loop(store, monkeypatch
     with pytest.raises(Stop):
         await inner_life.InnerLife(Mind()).run()
     assert seen == [False], "take_readings ran on the loop"
+
+
+async def test_a_mull_on_a_subject_reads_its_card_off_the_loop(store, monkeypatch) -> None:
+    """544 (topic pages 3.6): a mull the robot chose the subject of is shown
+    that subject's card (`page_cards.card_for`, two or three state rows),
+    read in a thread, and the card is in the pass's observation."""
+    from brain.mind_loop import inner_life
+
+    from mind import page_cards
+
+    seen: list[bool] = []
+    passed: list[Any] = []
+
+    def card_for(_store: Any, subject: str) -> str:
+        seen.append(_on_loop())
+        return f"CARD about {subject}"
+
+    async def _pass(self: Any, trigger: Any, **_k: Any) -> dict[str, Any]:
+        passed.append(trigger)
+        return {"ran": True}
+
+    monkeypatch.setattr(page_cards, "card_for", card_for)
+    monkeypatch.setattr(inner_life.InnerLife, "_pass", _pass)
+
+    class Mind:
+        def __init__(self) -> None:
+            self.store = store
+            self.now = lambda: 1_788_000_000.0
+            self.config = None
+            self.engine = object()
+
+    got = await inner_life.InnerLife(Mind())._mull("restless", topic="Allison")
+    assert got == {"ran": True}, got
+    assert seen == [False], "the card was read on the loop"
+    assert "CARD about Allison" in passed[0].observation
 
 
 async def test_the_delivery_reads_its_reflective_window_off_the_loop(store, monkeypatch) -> None:
