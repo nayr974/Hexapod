@@ -2386,7 +2386,18 @@ oversized page due. `residents.arm_curiosity` on `cas_row`. SPA cap 99,469 B. FI
 counts; filing 08:46:14Z, cards 08:50:49Z): 17 pages; candidates 72, kept 57, refused 5, minted 4, no_page
 279; due 14, calls 14, cards written 8, QUESTIONS ARMED 20. RULED INTO 548: a stale child digest with no rows
 left must not leave its parent waiting; and one line on why 6 of 14 card calls wrote no card.
-Next: 548, 550; 549 on a go; HIS WORD on the call; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+548 DONE (2026-11-18 14:54Z; 62e96a77 on origin 14:42:41Z 11-18, published 14:42:55Z, W0 E0). LANDING 8 LIVE: leg 45
+drop_forgotten -> shared -> refresh_related (RELATED_SHOWN 3); after the window the brain's `_page_vectors`
+embeds cards (64 a batch, oldest first, 30 s) then proposes links (LINK_FLOOR 0.35); leg 62 shows proposals,
+`rule` keeps or refuses, `nudge_linked` (0.25). "Related:" lines only from `recall_memory`. Vectors in
+`mind.page_vector.<id>`. 13 draft faults fixed. DEPARTURES ACCEPTED: PROPOSED_JUMP 3.0 (a full bar, so a
+proposal is ruled the next night); a forgotten page's vector and links cleared. A stale digest that no longer
+renders is retired. THE 08:50Z PASS: 6 of 14 card calls were GatewayFailed BadJson from Tier A (2 unterminated,
+4 malformed), not in brain.log: NOW 553. All 20 armed questions are lookups, 0 to ask him. That pass was a
+resumed run: the 545 restart (08:49:16Z) fell inside the window (08:45-11:45Z). RULED: NO RESTART HOLD for the
+window (decision 157, one restart per landing); what a mid-window restart loses is named in 553's DONE as a
+defect or as nothing. 549's three nights of links count from the night of 11-19 (08:45Z).
+Next: 553, 550; 549 on a go; HIS WORD on the call; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2804,7 +2815,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 548, 550 (topic pages, a landing each; 549 waits) -> then briefs from it and his reports. THE PLANNING
+party once 347 is done. Order: 553 (a card call with bad JSON still ends in a card) -> 550 (topic pages, a landing each; 549 waits) -> then briefs from it and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2827,7 +2838,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 548 (`docs/tasks/548-pages-8-links.md`): NOW, from `draft/topic-pages` 6f57a28a3 with 60ccca76's `_page_vectors` part, plus: a stale child digest with no rows left does not strand its parent; one line on the 6 card calls that wrote no card; then 550 (549 waits for a go after three nights of 548). 476-552 LANDED (547: 23ff8707); 518, 523, 524, 529 reads, no commit.
+2a. 553 (`docs/tasks/553-a-card-call-that-returns-bad-json-still-ends-in-a-card.md`): NOW; then 550 (`docs/tasks/550-pages-10-people-aliases-forget.md`) from `draft/topic-pages` 1d6d9f228 (549 waits for a go after three nights of 548). 476-552 LANDED (548: 62e96a77); 518, 523, 524, 529 reads, no commit.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
