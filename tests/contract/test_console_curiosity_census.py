@@ -278,8 +278,8 @@ def test_a_row_with_an_unreadable_stamp_is_counted_and_not_aged(store):
 
 
 def test_the_writer_column_is_not_the_faculty(store):
-    """Every `curiosity.` row goes through `residents._write`, which calls
-    `store.set` with `writer="mind.residents"` so the key keeps the memory
+    """Every `curiosity.` row goes through `mind.residents`' writers (BRIEF
+    547: `common.cas_row`, a `set_if`) with `writer="mind.residents"` so the key keeps the memory
     tool's grammar (`residents.py:449-455`). So the writer COLUMN reads
     `mind.residents` for a loom arm, a reverie arm and a live curiosity alike,
     and a page that labelled the faculty from it would be wrong on all three."""

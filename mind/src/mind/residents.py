@@ -887,41 +887,53 @@ def arm_curiosity(
     because two spellings of one fact is how this family goes wrong.
     """
     key = f"{CURIOSITY_PREFIX}{arm_id}"
-    existing = _raw(store, key) or {}
-    payload = {
-        "question": truncate(question, 2000),
-        "topic": about,
-        "status": existing.get("status") or "open",
-        #: 277: defaults to the faculty, so every existing caller is
-        #: unchanged; a caller that knows how the question was born says so.
-        "origin": str(origin or faculty),
-        #: 295: the writer's own arm class, read by `is_arm` and the console.
-        KIND_FIELD: str(kind),
-        #: BRIEF 449 (6): the glance minter asks for an ephemeral row so two
-        #: touches can promote it (`curiosity.spike`); a row already promoted
-        #: stays durable when it is re-armed.
-        "ephemeral": bool(ephemeral) and not existing.get("promoted_at"),
-        "salience": ARM_SALIENCE,
-        "trigger": {
-            "verbs": [],
-            "classes": [str(t) for t in watch_terms],
-            "person": person,
-            "refractory_s": float(refractory_s),
-        },
-        "beat_ids": [str(b) for b in beat_ids],
-        "last_seen": iso(now),
-        "last_touched_ts": now,
-        "last_decay_ts": as_float(existing.get("last_decay_ts"), now),
-        "first_seen": existing.get("first_seen") or iso(now),
-        "times": as_int(existing.get("times")) + 1,
-    }
-    if expires_in_s is not None:
-        payload["expires_at"] = iso(now + expires_in_s)
-    #: BRIEF 449: what pursuit and promotion wrote on the row survives a re-arm.
-    for name in ARM_KEPT_FIELDS:
-        if name in existing:
-            payload[name] = existing[name]
-    _write(store, key, payload)
+
+    def change(row: dict[str, Any] | None) -> dict[str, Any]:
+        #: BRIEF 547 (planning's rider): built from the row AS IT IS NOW, so a
+        #: spike, a promotion or a resolve the other process landed between a
+        #: read and this write is the row this re-arm starts from.
+        existing = row or {}
+        payload = {
+            "question": truncate(question, 2000),
+            "topic": about,
+            "status": existing.get("status") or "open",
+            #: 277: defaults to the faculty, so every existing caller is
+            #: unchanged; a caller that knows how the question was born says so.
+            "origin": str(origin or faculty),
+            #: 295: the writer's own arm class, read by `is_arm` and the console.
+            KIND_FIELD: str(kind),
+            #: BRIEF 449 (6): the glance minter asks for an ephemeral row so two
+            #: touches can promote it (`curiosity.spike`); a row already promoted
+            #: stays durable when it is re-armed.
+            "ephemeral": bool(ephemeral) and not existing.get("promoted_at"),
+            "salience": ARM_SALIENCE,
+            "trigger": {
+                "verbs": [],
+                "classes": [str(t) for t in watch_terms],
+                "person": person,
+                "refractory_s": float(refractory_s),
+            },
+            "beat_ids": [str(b) for b in beat_ids],
+            "last_seen": iso(now),
+            "last_touched_ts": now,
+            "last_decay_ts": as_float(existing.get("last_decay_ts"), now),
+            "first_seen": existing.get("first_seen") or iso(now),
+            "times": as_int(existing.get("times")) + 1,
+        }
+        if expires_in_s is not None:
+            payload["expires_at"] = iso(now + expires_in_s)
+        #: BRIEF 449: what pursuit and promotion wrote on the row survives a re-arm.
+        for name in ARM_KEPT_FIELDS:
+            if name in existing:
+                payload[name] = existing[name]
+        return payload
+
+    #: BRIEF 547: a compare-and-set (`common.cas_row`, `set_if`), never the
+    #: plain write; no ledger row for an arm that did not land.
+    landed = cas_row(store, key, change, writer=WRITER)
+    if landed is None:
+        return key
+    payload = landed
     append_ledger(
         store,
         MEMORY_SOURCE,
