@@ -2409,7 +2409,12 @@ latest 16:05:26Z on his turn); 555 (other `call_json` failures in nightly childr
 550 HELD by gx10-2 before its gate, RULED (2026-11-18 17:27Z): lands WITHOUT the voice route; DECISION 203 ("I don't see
 the use-case"): `forget_person` is never offered to the model, no purge is built. As built, forget retracts
 her facts, tombstones the page, removes her entry inside `mind.people` (name to `forgotten`), keeps the archive.
-Next: 550, 554, 555; 549 on a go; HIS WORD on the call; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+550 DONE (2026-11-18 17:39Z; 35c7df93, 0bd9d80b, 6112b8f9 on origin 17:27:55Z 11-18, published 17:28:10Z, W0 E0; 171
+tool calls). LANDING 10 LIVE, TOPIC PAGES 1-8 AND 10 ALL LIVE: a person's other names (NAMES_MAX 4, grounded
+in their rows, struck when the row leaves); a forgotten page's traces go at once. `forget_person` is built and
+NOT offered to the model (inventory 12, pinned by test); `people.forget` has no model-reachable caller. NO
+function restores a forgotten person from the archive: `_forget_record` drops the record without archiving it.
+Next: 554, 555; 549 on a go; HIS WORD on the call; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2827,7 +2832,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 550 -> 554 (a tool call on a tools-free turn still ends in a reply) -> 555 (a nightly child's failed model call reaches the log) (topic pages, a landing each; 549 waits) -> then briefs from it and his reports. THE PLANNING
+party once 347 is done. Order: 554 (a tool call on a tools-free turn still ends in a reply) -> 555 (a nightly child's failed model call reaches the log) (topic pages, a landing each; 549 waits) -> then briefs from it and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2850,7 +2855,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 550 (`docs/tasks/550-pages-10-people-aliases-forget.md`): NOW, from `draft/topic-pages` 1d6d9f228; then 554 (`docs/tasks/554-a-tool-call-on-a-turn-with-no-tools-still-ends-in-a-reply.md`), 555 (`docs/tasks/555-a-nightly-child-s-failed-model-call-reaches-the-log.md`); 549 waits for a go after three nights of 548 (from 11-19 08:45Z). 476-553 LANDED (553: 5abea882); 518, 523, 524, 529 reads, no commit.
+2a. 554 (`docs/tasks/554-a-tool-call-on-a-turn-with-no-tools-still-ends-in-a-reply.md`): NOW, in its gate; then 555 (`docs/tasks/555-a-nightly-child-s-failed-model-call-reaches-the-log.md`); 549 waits for a go after three nights of 548 (from 11-19 08:45Z). 476-553 LANDED (550: 6112b8f9); 518, 523, 524, 529 reads, no commit.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
