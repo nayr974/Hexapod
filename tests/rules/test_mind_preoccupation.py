@@ -511,3 +511,20 @@ def test_resolution_check_schema_is_strict():
     assert s["additionalProperties"] is False
     assert set(s["required"]) == {"resolved", "by_beat_id"}
     assert s["properties"]["resolved"]["type"] == "boolean"
+
+
+def test_a_raising_check_logs_its_cause(caplog) -> None:
+    """542 (planning's ruling): the "resolved_check raised" warning carries
+    the exception, so the next live occurrence shows its cause. Level and
+    wording are unchanged."""
+    def boom(text, beats):
+        raise ValueError("the second read broke")
+
+    with caplog.at_level("WARNING", logger="mind.preoccupation"):
+        why = preoccupation._refused_by_recheck("a concern", (), boom)
+
+    assert why == "check failed"
+    (rec,) = [r for r in caplog.records
+              if r.getMessage() == "resolved_check raised; concern dropped for this pass"]
+    assert rec.levelname == "WARNING"
+    assert rec.exc_info and rec.exc_info[0] is ValueError

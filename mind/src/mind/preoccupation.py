@@ -434,7 +434,7 @@ def _refused_by_recheck(
     try:
         resolved = recheck(text, tuple(beats))
     except Exception:  # noqa: BLE001 - see the docstring: this drops the concern
-        log.warning("resolved_check raised; concern dropped for this pass")
+        log.warning("resolved_check raised; concern dropped for this pass", exc_info=True)
         return "check failed"
     if resolved is None:
         log.warning("resolved_check gave no answer; concern dropped for this pass")
