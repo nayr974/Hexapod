@@ -2440,7 +2440,16 @@ or "on an idle impulse, with nothing behind it"; "If asked what's up or why, tha
 An answer glance no longer replaces an unheard act; scene_glance and music_start keep theirs; `turn_request`
 records `bid_cause`. Kept: last_bid's 600 s take-up window. Finding: inner-life passes send ~71 emotion and
 ~2,064 sfx frames a week to `reachy-iv`, which no robot client hears.
-Next: 557; the 11-19 08:45Z window's counts; 549 on a go; HIS WORD on the call; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+557 DONE (2026-11-18 22:32Z; 8a659296 on origin 22:20:54Z 11-18, published 22:21:12Z, W1 E0). First ten minutes:
+loop-watch lines for task social-moment 0 (was 7 in brain.log). Cause: 490's read-ahead left three holes
+inside serving(): raw reads passed through `__getattr__` to the store; calls no recent tick had made (the
+first tick, opening-only price reads past KEEP_TICKS 2000) were read live; the tick read back its own writes.
+Now raw reads go through `read_via`; `ReadAhead.hold` keeps fixed tick reads held; `Store.last_append` and
+`last_set` answer own writes (set/set_if upsert with RETURNING); an unanswered read on the loop raises under
+test and logs once per site live. 40 on-loop reads in the first whole tick on the base tree. THE W IS 557'S
+OWN GUARD: `cas_row` <- `residents.arm_curiosity` <- `moment._note_view` reads on the loop mid-tick; 557b
+(gx10-2's follow-up, every cas_row/save_guarded/row_writer reachable from the tick) under way.
+Next: 557b; the 11-19 08:45Z window's counts; 549 on a go; HIS WORD on the call; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2881,7 +2890,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 557 (`docs/tasks/557-the-social-moment-reads-the-store-off-the-loop.md`): NOW; then, after the 11-19 08:45Z window: the page's pass counts and `grep -c "becoming: the .* call failed"` by consumer; 549 waits for a go after three nights of 548. 476-556 LANDED (556: 28297084); 518, 523, 524, 529 reads, no commit.
+2a. 557b (the same brief, `docs/tasks/557-the-social-moment-reads-the-store-off-the-loop.md`: the guarded writers reachable from the tick read off the loop): NOW; then, after the 11-19 08:45Z window: the page's pass counts and `grep -c "becoming: the .* call failed"` by consumer; 549 waits for a go after three nights of 548. 476-557 LANDED (557: 8a659296); 518, 523, 524, 529 reads, no commit.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
