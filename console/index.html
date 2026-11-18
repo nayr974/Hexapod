@@ -4317,7 +4317,7 @@ VIEWS.push({ id: "pages", mode: "home", nav: false, label: "Topic pages", render
   load();
 }});
 // Each later landing appends its columns and parts here; the view stays.
-const PAGE_LIST_COLS = ["page", "id", "kind", "state", "strength", "rows", "unfiled", "last_touched"];
+const PAGE_LIST_COLS = ["page", "id", "kind", "state", "strength", "rows", "candidates", "unfiled", "last_touched"];
 const PAGE_PARTS = [];
 
 VIEWS.push({ id: "room", mode: "home", nav: false, label: "Room", render(root) {

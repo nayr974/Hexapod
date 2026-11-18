@@ -150,7 +150,11 @@ def test_a_retracted_fact_is_not_listed(store) -> None:
     assert got["ok"], got
 
     before_pass = H.call(store, "recall_memory", {"about": "Allison"})
-    assert not any("is his partner" in line for line in before_pass["memories"])
+    assert not any(f"[{made['fact']}]" in line for line in before_pass["memories"])
+    #: 542: from landing 2 the turn he told it on is a matched candidate on
+    #: her page; his own words stay listed, marked a candidate, never the fact.
+    assert all("candidate" in line for line in before_pass["memories"]
+               if "is his partner" in line)
 
     H.run_pages(store, at)
 

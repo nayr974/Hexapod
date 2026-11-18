@@ -3,7 +3,9 @@
 `docs/architecture/topics-design-draft.md` 3.2 (routes 2 and 3, the standing
 table) and section 5 landing 2. Fixtures and the store are `pages_harness`'s.
 
-DRAFT: written on a box with no pytest; none of these arms has been run.
+Drafted on the planning box and never run; run and fixed by brief 542, which
+added the arms under "542's arms" (the 521 guard on the writers, 541's rules
+at write time, and the episode's real shape).
 """
 
 from __future__ import annotations
@@ -270,3 +272,108 @@ def test_no_raw_row_is_touched_by_either_route(store) -> None:
     H.run_pages(store, at)
 
     H.unchanged(before, H.raw_rows(store))
+
+
+# ------------------------------------------------------------ 542's arms
+
+
+def test_the_writers_file_off_the_loop(store) -> None:
+    """The 521 guard: under test a read through the read-ahead on the loop
+    thread outside `serving()` raises and is recorded. Each handler's filing
+    (`remember_fact`, `note_curiosity`, and `_withdraw` under `forget_fact`)
+    reads the store, and all of it runs on the write's own worker thread.
+
+    MUTATION: call `_file_fact_on_its_page` after `await asyncio.to_thread(
+    write)` in `remember_fact` (on the loop): the read is recorded here."""
+    from brain.store import read_ahead as ra
+    from brain.store.read_ahead import ReadAhead
+
+    ra.LOOP_READS.clear()
+    ahead = ReadAhead(store)
+    key = H.told_fact(ahead, "Allison", "Allison is his partner")
+    asked = H.call(ahead, "note_curiosity",
+                   {"question": "What does she do for work?", "topic": "person:Allison"})
+    assert asked["ok"], asked
+    page = pages.load_page(store, "allison")
+    assert {key, asked["key"]} <= H.refs(page)
+    assert H.call(ahead, "forget_fact", {"key": key})["ok"]
+    seen = list(ra.LOOP_READS)
+    ra.LOOP_READS.clear()
+
+    assert seen == []
+    assert key not in H.refs(pages.load_page(store, "allison"))
+
+
+def test_a_withdrawn_fact_told_again_is_on_its_page_as_it_is_written(store) -> None:
+    """541's rule at write time: withdrawal is the row's state, not a ruling,
+    so the same words told again are back on the page before any pass.
+
+    MUTATION: `REFILED_AFTER` empty."""
+    key = H.told_fact(store, "Allison", "Allison is his partner")
+    assert H.call(store, "forget_fact", {"key": key})["ok"]
+    assert key not in H.refs(pages.load_page(store, "allison"))
+
+    again = H.told_fact(store, "Allison", "Allison is his partner", run_id="run-again")
+
+    assert again == key
+    page = pages.load_page(store, "allison")
+    assert key in H.refs(page) and key not in (page.get("unfiled") or {})
+
+
+def test_an_answer_keyed_under_a_subject_files_as_a_subject_when_written(store) -> None:
+    """541's rule for brief 540 at write time: `file_fact` on a told answer
+    keyed under a question's subject topic (`people.told_fact`'s row) files
+    to a subject page and mints no person.
+
+    MUTATION: `file_fact` without its `_keys_a_person` branch (the draft)."""
+    at = H.wall(store)
+    asked = H.call(store, "note_curiosity",
+                   {"question": "Where do the barn owls nest?", "topic": "barn owls"})
+    assert asked["ok"], asked
+    row = store.get("state", asked["key"])["json"]
+    turn = H.his_turn(store, "In the old silo past the creek")
+    key = people.told_fact(store, row, "In the old silo past the creek",
+                           curiosity=asked["key"], source=f"turn:{turn}", now=at)
+    assert key and key.startswith("fact.barn-owls.")
+
+    pid = pages.file_fact(store, key, store.get("state", key)["json"], now=at,
+                          turn_source="voice")
+
+    state = interests.load(store)
+    assert pid and interests.kind_of(interests.by_id(state, pid)) == interests.KIND_SUBJECT
+    assert all(interests.kind_of(e) == interests.KIND_SUBJECT
+               for e in interests.entries(state, status=None))
+    assert pages.member(pages.load_page(store, pid), key)["via"] == pages.VIA_WRITER
+
+
+def test_the_days_episode_is_a_candidate_with_its_text(store) -> None:
+    """The draft's DRAFT-UNVERIFIED, resolved: the episode is
+    `mind.episodic`'s `episodes[]` entry, written as `episodic.integrate`
+    writes it, and its text is `episodic.episode_text` (summary, beats and
+    `digest_text`). The pages leg (ORDER 45) runs before `episodic` (56), so
+    the newest episode on its night is the day before's.
+
+    MUTATION: read only the target day's episode (the draft): nothing files."""
+    import datetime as _dt
+
+    from mind import episodic
+
+    at = H.wall(store)
+    H.told_fact(store, "Allison", "Allison is his partner")
+    day = H.day_of(at)
+    before = (day - _dt.timedelta(days=1)).isoformat()
+    state = episodic.load(store)
+    state["episodes"] = [{"date": before, "summary": "A quiet evening at home.",
+                          "beats": ["he made tea"],
+                          "digest_text": "Notable: Allison called about the cabin"}]
+    episodic.save(store, state)
+
+    H.run_pages(store, at)
+
+    got = _member(store, "allison", f"day:{before}")
+    assert got["kind"] == pages.K_DAY and got["held"] == pages.HELD_CANDIDATE
+    assert got["standing"] == pages.THOUGHT and "allison" in got["words"]
+    assert "the cabin" in got["text"]
+    from brain.tools.memory import page_member_line
+
+    assert "the cabin" in page_member_line(store, got)[1]

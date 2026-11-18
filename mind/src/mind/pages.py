@@ -26,6 +26,7 @@ import logging
 import re
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import date as _date
+from datetime import timedelta as _timedelta
 from typing import Any
 
 from . import interests
@@ -800,15 +801,22 @@ def day_texts(store: StoreLike, digest: Any, target_date: _date, *,
                             "standing": moment_standing(
                                 payload, run_source(store, payload.get("run_id"), sources)),
                             "text": text, "own": ""})
-        # DRAFT-UNVERIFIED: the episode's text members (`summary`, `beats`) are read
-        # as `episodic.chapter_messages` reads them; no test here builds a real one.
-        episode = episodic.episode_for(episodic.load(store), day)
-        if isinstance(episode, Mapping):
-            text = " ".join([str(episode.get("summary") or ""),
-                             *(str(b) for b in (episode.get("beats") or ()))]).strip()
+        #: 542: the episode is `mind.episodic`'s `episodes[]` entry for a
+        #: robot-day (`{date, summary, beats, digest_text, ...}`, written by
+        #: `episodic.integrate`), and its text is `episodic.episode_text`, the
+        #: one speller recall's day legs use. This leg runs at ORDER 45 and
+        #: `episodic` at 56, so the day before's episode is the newest one
+        #: written; the target day's is there only on a re-run. A ref already
+        #: on a page files nothing twice.
+        episodes = episodic.load(store)
+        for when in (target_date - _timedelta(days=1), target_date):
+            episode = episodic.episode_for(episodes, when.isoformat())
+            if not isinstance(episode, Mapping):
+                continue
+            text = " ".join(episodic.episode_text(episode).split())
             if text:
-                out.append({"ref": f"day:{day}", "kind": K_DAY, "standing": THOUGHT,
-                            "of": None, "text": text, "own": ""})
+                out.append({"ref": f"day:{when.isoformat()}", "kind": K_DAY,
+                            "standing": THOUGHT, "of": None, "text": text, "own": ""})
         for key, payload in _fact_rows(store):
             if payload.get("fact") and people.tool_fact_in_force(payload, date=day):
                 out.append({"ref": key, "kind": K_FACT, "of": payload.get("last_seen"),
@@ -862,9 +870,13 @@ def collect_matched(store: StoreLike, state: Mapping[str, Any], digest: Any,
                 continue
             found = match_page(row["text"], entry, lex)
             if found:
+                #: 542: a day's episode is rewritten each night and pruned
+                #: after 21 days, so its filing keeps the text it matched
+                #: (as a goal's finding does); every other row is read back.
                 out.append(_filing(ref=row["ref"], kind=row["kind"], standing=row["standing"],
                                    of=row["of"], pid=pid, via=VIA_MATCHED,
-                                   words=found.words))
+                                   words=found.words,
+                                   text=row["text"] if row["kind"] == K_DAY else ""))
     return out
 
 
@@ -892,7 +904,7 @@ def file_written(store: StoreLike, ref: str, *, kind: str, standing: str, now: f
         changed = False
         if entry is None and may_mint:
             entry = mint(store, state, name or subject, kind=page_kind, ref=ref, now=now,
-                         standing=standing)
+                         standing=standing, forgotten=forgotten_ids(store))
             changed = entry is not None
         if entry is None:
             return ""
@@ -930,13 +942,19 @@ def file_fact(store: StoreLike, key: str, payload: Mapping[str, Any], *, now: fl
     subjects it names at night). `turn_source` is the asking turn's
     (`ToolContext.turn_source`); unknown, the run's turn is read."""
     who = fact_who(key)
-    if not who or who == PRIMARY:
+    if not who or who == PRIMARY or not payload.get("fact"):
         return ""
     source = str(turn_source or "") or run_source(store, payload.get("run_id"))
-    return file_written(store, key, kind=K_FACT, standing=fact_standing(payload, source),
+    standing = fact_standing(payload, source)
+    of = payload.get("last_seen") or payload.get("first_seen")
+    if not _keys_a_person(store, payload):
+        #: 542: route 1's rule (541, brief 540): a `<who>` keyed under a
+        #: question's subject topic is a subject, never a person.
+        return file_written(store, key, kind=K_FACT, standing=standing, now=now,
+                            subject=str(payload.get("who") or who), may_mint=True, of=of)
+    return file_written(store, key, kind=K_FACT, standing=standing,
                         now=now, pid=who, name=str(payload.get("who") or who),
-                        page_kind=interests.KIND_PERSON, may_mint=True,
-                        of=payload.get("last_seen"))
+                        page_kind=interests.KIND_PERSON, may_mint=True, of=of)
 
 
 def file_question(store: StoreLike, key: str, payload: Mapping[str, Any], *,
