@@ -116,6 +116,11 @@ ORDER: dict[str, int] = {
     "episodic": 56,
     "concepts": 58,
     "self_intentions": 60,
+    #: Topic pages (543, design 3.9 (d)): the card writer, one model call per
+    #: due page, after everything it reads and before the nightly note, so no
+    #: model call of the design stands in front of goals (46). Registered by
+    #: `pages.register_faculties`.
+    "page_cards": 62,
     # 03:40 -- the nightly note.
     "correspond": 70,
     # The reflective faculties (Part C), after the memory is written.

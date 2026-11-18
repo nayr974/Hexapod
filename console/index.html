@@ -4312,13 +4312,14 @@ VIEWS.push({ id: "pages", mode: "home", nav: false, label: "Topic pages", render
       col === "page" ? el("td", null, el("button", { onclick: () => open(p.id) }, p.name || p.id))
         : td(col === "rows" ? j(p.rows || {}) : p[col])));
     list.appendChild(el("pre", { class: "scroll" }, "last filing pass: " + (r.last_pass ? j(r.last_pass) : "never")));
+    PAGE_LIST_PARTS.forEach(part => { const n = part(r); if (n) list.appendChild(n); });
   };
   [el("button", { onclick: load }, "reload"), list, one].forEach(n => c.appendChild(n));
   load();
 }});
 // Each later landing appends its columns and parts here; the view stays.
 const PAGE_LIST_COLS = ["page", "id", "kind", "state", "strength", "rows", "candidates", "unfiled", "last_touched"];
-const PAGE_PARTS = [];
+const PAGE_PARTS = [], PAGE_LIST_PARTS = [];
 // Landing 3: the card. The list gains its version and last rewrite; one page
 // gains every level with each line's path down to its rows, the versions with
 // their change lists, and the page's last nightly run.

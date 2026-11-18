@@ -48,7 +48,12 @@ TOKEN = "console-token-for-the-tests"
 #: the end of Part B, which left 5,378 B of gzip -- about 330 lines of JS at
 #: this file's own density -- against a Part C surface several times that.
 MAX_BYTES = 384 * 1024
-MAX_GZIP_BYTES = 96 * 1024
+#: RAISED FOR 543 on planning's ruling ("raised in 543 by what the review
+#: page needs"): the topic pages' card view (every level with each line's
+#: path to its rows, the versions, the nightly run) measured 99,036 B
+#: gzipped (320,327 B raw) against the 98,304 B cap, which main sat at
+#: 98,278 B under. The cap is that measured size, no slack.
+MAX_GZIP_BYTES = 99_036
 
 #: The toolchain tripwire the size cap was standing in for. Minified and
 #: vendored JavaScript is long-lined: a library pasted inline arrives as one

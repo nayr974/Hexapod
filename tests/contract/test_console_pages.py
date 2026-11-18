@@ -209,3 +209,15 @@ def test_the_versions_and_a_struck_line_show_on_the_page(client, seeded) -> None
     assert gist["stale"] is True and gist["from"][0]["struck"] is True
     assert gist["text"] == "Allison: She works at a clinic"
     assert {"ref": key, "why": pages.WHY_WITHDRAWN} in body["unfiled"]
+
+
+def test_every_page_view_list_it_uses_is_declared() -> None:
+    """543: the draft pushed onto `PAGE_LIST_PARTS`, which nothing declared,
+    so the SPA's script threw a ReferenceError at load and NO view rendered.
+    Every `PAGE_*` name the script uses is declared by a `const`, and the
+    list's parts are drawn. Fails on the draft's `console/index.html`."""
+    script = SPA.read_text(encoding="utf-8")
+    used = set(re.findall(r"\b(PAGE_[A-Z_]+)\b", script))
+    declared = set(re.findall(r"(?:^const\s+|\],\s*)(PAGE_[A-Z_]+)\s*=", script, flags=re.M))
+    assert used and used <= declared, sorted(used - declared)
+    assert "PAGE_LIST_PARTS.forEach(" in script

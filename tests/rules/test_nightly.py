@@ -576,6 +576,9 @@ RULE_TIMEOUTS: dict[str, tuple[float, str]] = {
     # 541 (topic pages, landing 1). ORDER 45. No rule: filing by key is
     # model-free over the keyed rows, so it takes the same short cap.
     "pages": (120.0, "no rule (541: model-free filing by key)"),
+    # 543 (topic pages, landing 3). ORDER 62, one model call per due page, in
+    # becoming's shape: the rules' 900 s cap, the leg's own deadline inside it.
+    "page_cards": (900.0, "s4.4, becoming.py:307-322 (543: the card writer)"),
     # Task 20 Part B.4. s4.4's `curiosity` slot is one of becoming's children in
     # RUN_ORDER, so it takes the same per-child cap as its peers; s11's own
     # "timeout 90" is the model call's deadline, not the faculty's kill.

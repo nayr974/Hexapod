@@ -798,7 +798,10 @@ def member_text(store: StoreLike, m: Mapping[str, Any], *, day: str | None = Non
             today = day or reach_out.robot_day(time.time())
             if isinstance(payload, Mapping) and payload.get("fact") \
                     and people.tool_fact_in_force(payload, date=today):
-                return str(payload.get("last_seen") or when), str(payload["fact"])
+                #: 541: the row's own stamp (`updated_at`); a told fact's
+                #: `last_seen` is an epoch float, not a time to show.
+                return (str(payload.get("at") or (row or {}).get("updated_at") or when),
+                        str(payload["fact"]))
             return "", ""
         if kind == K_CURIOSITY:
             question = residents.note_for_key(store, ref)
@@ -841,9 +844,8 @@ def member_text(store: StoreLike, m: Mapping[str, Any], *, day: str | None = Non
         if kind == K_DAY:
             episode = episodic.episode_for(episodic.load(store), ref.split(":", 1)[-1])
             if isinstance(episode, Mapping):
-                return ref.split(":", 1)[-1], " ".join(
-                    [str(episode.get("summary") or ""),
-                     *(str(b) for b in (episode.get("beats") or ()))]).strip()
+                #: 542: the one speller of a day's text (`day_texts` files by it).
+                return ref.split(":", 1)[-1], " ".join(episodic.episode_text(episode).split())
     except Exception:  # noqa: BLE001 - one row never costs the page
         log.warning("pages: member %s could not be read", ref, exc_info=True)
     return (when, snapshot) if snapshot else ("", "")
