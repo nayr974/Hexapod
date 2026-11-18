@@ -544,6 +544,17 @@ def strike(page: dict[str, Any], ref: str, *, now: float | None = None) -> bool:
                 earlier.append({**line, **again, "as_of_shown": True})
         elif isinstance(line, Mapping):
             earlier.append(dict(line))
+    for digest in page.get("digests") or ():
+        if isinstance(digest, dict) and ref in (digest.get("refs") or ()):
+            #: 3.9 (a): marked stale in code, distilled again at the next write.
+            digest["refs"] = [r for r in digest["refs"] if r != ref]
+            digest["lines"] = [{**line, "refs": [r for r in (line.get("refs") or ())
+                                                 if r != ref]}
+                               for line in (digest.get("lines") or ())
+                               if isinstance(line, Mapping)]
+            if not digest.get("merged_into"):
+                digest["stale"] = True
+                changed = True
     if not changed:
         return False
     page["known"], page["unsure"], page["earlier"] = kept, unsure, earlier
@@ -602,6 +613,190 @@ def versions(store: StoreLike, pid: str, *, since: str | None = None,
     return out
 
 
+# ------------------------------------------------ digests in layers (3.9 a)
+
+#: **3.9 (a): MORE ROWS THAN ONE CALL CAN HOLD.** The writer's input has a
+#: bound (`INPUT_TOKENS`). Past it, the OLDEST SPAN of rows is distilled once
+#: into a dated digest kept on the page: one call shown that span's rows,
+#: every line citing its rows, an uncited line refused. From then on the
+#: writer is shown the digests, the rows newer than them, and the rows its
+#: known lines cite. When the digests themselves pass the bound, the oldest
+#: are distilled into one of a longer span, the same way. NO ROW IS DROPPED
+#: AT ANY LAYER: a digested row is still a member of the page, still read at
+#: `depth: rows`, and a digest line still names the rows under it. A digest
+#: one of whose rows is withdrawn is marked stale in code (`strike`) and
+#: distilled again at the page's next write.
+DIGEST_CONSUMER = "pages.digest"
+DIGEST_LINES_MAX = 8
+#: One span is half the bound, so what is left after it fits one call.
+SPAN_TOKENS = INPUT_TOKENS // 2
+
+DIGEST_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "additionalProperties": False,
+    "properties": {"lines": {"type": "array", "items": {
+        "type": "object",
+        "properties": {"text": {"type": "string"},
+                       "refs": {"type": "array", "items": {"type": "string"}}},
+        "required": ["text", "refs"]}}},
+    "required": ["lines"],
+}
+
+DIGEST_SYSTEM = (
+    "You keep one honest page on one subject, for yourself. These are older "
+    "rows filed under it, each with a token like [r3]. Distil them into at most "
+    f"{DIGEST_LINES_MAX} short lines in the first person that keep what they say. "
+    "Every line cites in refs the tokens of the rows it rests on. Add nothing "
+    "the rows do not say. Where two rows disagree, keep both in one line."
+)
+
+
+def live_digests(page: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """The digests in force (not distilled into a longer one), oldest first."""
+    found = [d for d in (page.get("digests") or ())
+             if isinstance(d, dict) and not d.get("merged_into")]
+    return sorted(found, key=lambda d: (str(d.get("from") or ""), str(d.get("id") or "")))
+
+
+def digested_refs(page: Mapping[str, Any]) -> set[str]:
+    return {str(r) for d in live_digests(page) for r in (d.get("refs") or ())}
+
+
+def digest_tokens(page: Mapping[str, Any]) -> dict[str, list[str]]:
+    """`{token: the rows under it}` for every live digest line (`d2.1`): a
+    card line that cites a digest line rests on that line's rows. Pure."""
+    out: dict[str, list[str]] = {}
+    for n, digest in enumerate(live_digests(page), 1):
+        for i, line in enumerate(digest.get("lines") or (), 1):
+            if isinstance(line, Mapping) and line.get("refs"):
+                out[f"d{n}.{i}"] = [str(r) for r in line["refs"]]
+    return out
+
+
+def digest_lines_shown(page: Mapping[str, Any]) -> list[str]:
+    """The live digests as the card writer is shown them."""
+    out: list[str] = []
+    for n, digest in enumerate(live_digests(page), 1):
+        for i, line in enumerate(digest.get("lines") or (), 1):
+            if isinstance(line, Mapping) and line.get("refs"):
+                out.append(f"[d{n}.{i}] (digest, {digest.get('from')} to {digest.get('to')}) "
+                           f"{line.get('text')}")
+    return out
+
+
+def all_rows(store: StoreLike, page: Mapping[str, Any], *, day: str) -> list[dict[str, Any]]:
+    """Every member that still renders, in filing order, each `{ref, kind,
+    when, standing, held, text}`. Unbounded: the bound is the caller's."""
+    rows = []
+    for m in pages.members(page):
+        when, text = pages.member_text(store, m, day=day)
+        if text:
+            rows.append({"ref": m["ref"], "kind": m.get("kind"), "when": when,
+                         "standing": m.get("standing"),
+                         "held": m.get("held") or pages.HELD_KEPT,
+                         "text": truncate(" ".join(text.split()), 400)})
+    return rows
+
+
+def _row_cost(row: Mapping[str, Any]) -> int:
+    return _tokens(str(row.get("text") or "")) + 8
+
+
+def digest_span(page: Mapping[str, Any], rows: Sequence[Mapping[str, Any]]
+                ) -> dict[str, Any] | None:
+    """What to distil tonight, or None. In order: a STALE digest (its rows,
+    again); the oldest span of rows no digest holds, when those rows pass the
+    bound; the two oldest digests, when the digests pass it. `{kind, rows,
+    replaces}`: `rows` are what the call is shown, each with the row refs
+    under it (`refs`). Pure."""
+    by_ref = {str(r["ref"]): r for r in rows}
+    live = live_digests(page)
+    stale = next((d for d in live if d.get("stale")), None)
+    if stale is not None:
+        again = [dict(by_ref[r], refs=[r]) for r in (stale.get("refs") or ()) if r in by_ref]
+        return {"kind": "again", "rows": again, "replaces": [str(stale.get("id"))]}
+    cited = {r for k in (page.get("known") or ()) if isinstance(k, Mapping)
+             for r in (k.get("refs") or ())}
+    held = digested_refs(page)
+    free = sorted((r for r in rows if r["ref"] not in held and r["ref"] not in cited
+                   and r.get("held") != pages.HELD_CANDIDATE),
+                  key=lambda r: str(r["when"]))
+    if sum(_row_cost(r) for r in free) > INPUT_TOKENS:
+        span, spent = [], 0
+        for row in free:
+            if span and spent + _row_cost(row) > SPAN_TOKENS:
+                break
+            span.append(dict(row, refs=[row["ref"]]))
+            spent += _row_cost(row)
+        return {"kind": "rows", "rows": span, "replaces": []}
+    lines = digest_lines_shown(page)
+    if len(live) >= 2 and sum(_tokens(x) for x in lines) > INPUT_TOKENS:
+        oldest = live[:2]
+        merged = [{"ref": f"{d.get('id')}#{i}", "kind": "digest", "standing": "",
+                   "held": pages.HELD_KEPT, "when": d.get("to"),
+                   "text": str(line.get("text") or ""), "refs": list(line.get("refs") or ())}
+                  for d in oldest for i, line in enumerate(d.get("lines") or (), 1)
+                  if isinstance(line, Mapping) and line.get("refs")]
+        return {"kind": "digests", "rows": merged,
+                "replaces": [str(d.get("id")) for d in oldest]}
+    return None
+
+
+def digest_messages(page: Mapping[str, Any], span: Sequence[Mapping[str, Any]]
+                    ) -> list[dict[str, str]]:
+    body = [f"Page: {page.get('name')} ({page.get('kind')})", "", "Rows:"]
+    for n, row in enumerate(span, 1):
+        mark = f"{row.get('standing')}, " if row.get("standing") else ""
+        body.append(f"[r{n}] ({mark}{row.get('kind')}, {str(row.get('when') or '')[:10]}) "
+                    f"{row.get('text')}")
+    return [{"role": "system", "content": DIGEST_SYSTEM},
+            {"role": "user", "content": "\n".join(body)}]
+
+
+def apply_digest(page: dict[str, Any], reply: Mapping[str, Any], plan: Mapping[str, Any], *,
+                 now: float) -> dict[str, int]:
+    """One digest reply, applied to the page dict: each line kept only when
+    it cites a row it was shown (the rule at every layer), the digest dated
+    by its rows, and the digests it replaces marked. No row is touched and
+    none leaves the page. Returns `{lines, refused}`."""
+    span = list(plan.get("rows") or ())
+    under = {f"r{n}": [str(r) for r in (row.get("refs") or ())]
+             for n, row in enumerate(span, 1)}
+    lines: list[dict[str, Any]] = []
+    refused = 0
+    for item in reply.get("lines") or ():
+        if not isinstance(item, Mapping) or not str(item.get("text") or "").strip():
+            continue
+        refs = _cited(item.get("refs"), under)
+        if not refs:
+            refused += 1
+            continue
+        if len(lines) < DIGEST_LINES_MAX:
+            lines.append({"text": truncate(" ".join(str(item["text"]).split()), LINE_CHARS),
+                          "refs": refs})
+    if not lines:
+        return {"lines": 0, "refused": refused}
+    days = sorted(d for d in (_day(row.get("when")) for row in span) if d)
+    replaced = set(plan.get("replaces") or ())
+    old = [d for d in (page.get("digests") or ()) if isinstance(d, dict)]
+    spans = [d for d in old if str(d.get("id")) in replaced]
+    seq = int(page.get("digest_seq") or 0) + 1
+    made = {"id": f"g{seq}", "at": iso(now), "lines": lines, "stale": False,
+            "from": min([str(d.get("from")) for d in spans if d.get("from")] + days[:1],
+                        default=""),
+            "to": max([str(d.get("to")) for d in spans if d.get("to")] + days[-1:],
+                      default=""),
+            #: EVERY row of the span, cited by a line or not: none is dropped,
+            #: and none is shown raw to the card writer again.
+            "refs": sorted({r for row in span for r in (row.get("refs") or ())})}
+    for digest in spans:
+        digest["merged_into"] = made["id"]
+        digest["stale"] = False
+    page["digests"] = [*old, made]
+    page["digest_seq"] = seq
+    return {"lines": len(lines), "refused": refused}
+
+
 # ------------------------------------------------------- what the call sees
 
 
@@ -615,14 +810,11 @@ def rows_shown(store: StoreLike, page: Mapping[str, Any], *, day: str
     or not in force is not shown."""
     cited = {r for k in (page.get("known") or ()) if isinstance(k, Mapping)
              for r in (k.get("refs") or ())}
-    rows = []
-    for m in pages.members(page):
-        when, text = pages.member_text(store, m, day=day)
-        if text:
-            rows.append({"ref": m["ref"], "kind": m.get("kind"), "when": when,
-                         "standing": m.get("standing"),
-                         "held": m.get("held") or pages.HELD_KEPT,
-                         "text": truncate(" ".join(text.split()), 400)})
+    #: 3.9 (a): a row a digest holds is shown as its digest line, not raw,
+    #: unless a known line cites it.
+    held = digested_refs(page)
+    rows = [r for r in all_rows(store, page, day=day)
+            if r["ref"] in cited or r["ref"] not in held]
     budget = INPUT_TOKENS
     keep: set[str] = set()
     for row in [r for r in rows if r["ref"] in cited] + sorted(
@@ -659,16 +851,19 @@ def card_messages(page: Mapping[str, Any], shown: Sequence[Mapping[str, Any]],
 # ---------------------------------------------------------- reading a reply
 
 
-def _cited(raw: object, by_token: Mapping[str, str]) -> list[str]:
-    """`goals.cited`'s rule: only a token the call was SHOWN is a citation."""
+def _cited(raw: object, by_token: Mapping[str, Any]) -> list[str]:
+    """`goals.cited`'s rule: only a token the call was SHOWN is a citation.
+    A token stands for one row, or (a digest line's token) for the rows under
+    that line."""
     if isinstance(raw, str):
         raw = raw.replace(",", " ").split()
     out: list[str] = []
     for token in raw if isinstance(raw, Sequence) else ():
         key = str(token or "").strip().strip("[]()`'\"").lower()
-        ref = by_token.get(key)
-        if ref and ref not in out:
-            out.append(ref)
+        found = by_token.get(key)
+        for ref in ([found] if isinstance(found, str) else list(found or ())):
+            if ref and ref not in out:
+                out.append(ref)
     return out
 
 
@@ -680,7 +875,9 @@ def read_reply(page: Mapping[str, Any], reply: Mapping[str, Any],
                shown: Sequence[Mapping[str, Any]]) -> tuple[dict[str, Any], dict[str, int]]:
     """The reply as card fields, every rule applied in code, and the counts
     of what was refused. Pure; touches nothing."""
-    by_token = {str(r["token"]): str(r["ref"]) for r in shown}
+    by_token: dict[str, Any] = {str(r["token"]): str(r["ref"]) for r in shown}
+    #: 3.9 (a): "a card line cites rows or digest lines".
+    by_token.update(digest_tokens(page))
     counts = {"lines_uncited": 0, "lines_unknowable": 0, "gist_refused": 0,
               "summary_refused": 0, "unsure_refused": 0}
     known: list[dict[str, Any]] = []
@@ -1022,8 +1219,34 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
         #: alone (3.9 (b)) is dropped here and never revised.
         if page is None or not wants_card(page, now):
             continue
+        #: 3.9 (a): at most one digest call for this page tonight, before its
+        #: card, so the card is written over the digest and not the raw span.
+        plan = digest_span(page, all_rows(store, page, day=day))
+        if plan is not None and not plan["rows"]:
+            #: A stale digest with no row left under it: nothing to distil.
+            for old in live_digests(page):
+                if str(old.get("id")) in plan["replaces"]:
+                    old["stale"], old["merged_into"] = False, "empty"
+        if plan is not None and plan["rows"]:
+            asked = digest_messages(page, plan["rows"])
+            made, why = call_json(
+                digest, asked, DIGEST_SCHEMA, schema_name="page_digest",
+                deadline_s=sized_deadline_s(asked, MODEL_MAX_TOKENS, floor=MODEL_TIMEOUT_S),
+                max_tokens=MODEL_MAX_TOKENS, consumer=DIGEST_CONSUMER)
+            out["calls"] += 1
+            if made is None:
+                out["failed"][f"{pid}#digest"] = why
+                if deferrable_why({"why": why}) or why.startswith("no gateway"):
+                    stop = why
+                    deferred = deferred or bool(deferrable_why({"why": why}))
+                    out["unreached"].append(pid)
+                    continue
+            else:
+                page["digest_run"] = {"at": iso(now), "kind": plan["kind"],
+                                      **apply_digest(page, made, plan, now=now)}
+                pages.save_page(store, page, now=now)
         shown = rows_shown(store, page, day=day)
-        if not shown:
+        if not shown and not live_digests(page):
             settle(store, pid, now=now)
             continue
         asked = frozenset(str(m.get("ref")) for m in pages.members(page))
@@ -1160,9 +1383,12 @@ def schema_for(page: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def extra_lines(store: StoreLike, page: Mapping[str, Any]) -> list[str]:
-    """What a later part of the design shows the writer besides the rows."""
-    del store, page
-    return []
+    """What the writer is shown besides the rows: the digests of the older
+    spans (3.9 (a)), each line citable by its token."""
+    del store
+    digests = digest_lines_shown(page)
+    return ["", "Digests of older rows (cite a line by its token):", *digests] \
+        if digests else []
 
 
 def after_reply(store: StoreLike, state: dict[str, Any], page: dict[str, Any],
@@ -1341,6 +1567,9 @@ def record_pass(store: StoreLike, out: Mapping[str, Any], *, now: float) -> None
 
 
 __all__ = [
+    "DIGEST_CONSUMER", "DIGEST_SCHEMA", "SPAN_TOKENS", "all_rows", "apply_digest",
+    "digest_lines_shown", "digest_messages", "digest_span", "digest_tokens",
+    "digested_refs", "live_digests",
     "BAR_BASE", "BAR_HL_ACTIVE_S", "BAR_HL_QUIET_S", "BAR_RAISE", "JUMP", "WANT_PER_DAY",
     "age", "age_page", "bar", "fact_seen", "jump", "mark_unreached", "want", "history_lines",
     "ASK_ORIGIN", "ROUTE_ASK_HIM", "ROUTE_LOOKUP", "answers", "arm_missing", "arm_page",
