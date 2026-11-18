@@ -573,6 +573,9 @@ RULE_TIMEOUTS: dict[str, tuple[float, str]] = {
     # No rule: s13's pass is model-free arithmetic over one row and three
     # bounded scans, so it takes `predict`'s short cap.
     "interests": (120.0, "no rule (brief 450: model-free, three bounded scans)"),
+    # 541 (topic pages, landing 1). ORDER 45. No rule: filing by key is
+    # model-free over the keyed rows, so it takes the same short cap.
+    "pages": (120.0, "no rule (541: model-free filing by key)"),
     # Task 20 Part B.4. s4.4's `curiosity` slot is one of becoming's children in
     # RUN_ORDER, so it takes the same per-child cap as its peers; s11's own
     # "timeout 90" is the model call's deadline, not the faculty's kill.

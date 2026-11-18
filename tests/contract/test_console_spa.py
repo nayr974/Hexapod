@@ -83,7 +83,7 @@ CONTRACT_PATHS = {
     "/api/mind/speech",
     # Topic pages (topics-design-draft 3.8): the read-only review page.
     "/api/mind/pages",
-    "/api/mind/pages/{page_id}",
+    "/api/mind/pages/{}",
     # Task 191: the inner life's passes, collapsed, for the chat.
     "/api/mind/inner_life",
     "/api/perception/objects",

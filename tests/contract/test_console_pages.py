@@ -7,7 +7,7 @@ view registers no write route.
 
 The fixture chain (`store`, `app`, `client`, `seeded`) is `conftest.py`'s.
 
-DRAFT: written on a box with no pytest; none of these arms has been run.
+541 ran them (the draft was written on the planning box and never run).
 """
 
 from __future__ import annotations
@@ -36,11 +36,14 @@ def _seed(store) -> float:
 def test_the_review_page_registers_no_write_route(app) -> None:
     """Ruling 3 and 4: nobody files, unfiles, merges or splits by hand. Every
     route under the pages prefix is a read, and there is at least one."""
-    found = [r for r in app.routes if str(getattr(r, "path", "")).startswith(PAGES_PREFIX)]
+    #: Read from the OpenAPI document, as `test_console_api` does: FastAPI
+    #: wraps an included router in one entry, so `app.routes` is not flat.
+    found = {path: {m.upper() for m in ops}
+             for path, ops in app.openapi()["paths"].items()
+             if path.startswith(PAGES_PREFIX)}
     assert found, "the review page has no route at all"
-    for route in found:
-        methods = set(getattr(route, "methods", None) or ())
-        assert methods <= READ_METHODS, f"{route.path} answers {sorted(methods)}"
+    for path, methods in found.items():
+        assert methods <= READ_METHODS, f"{path} answers {sorted(methods)}"
 
 
 def test_the_spa_view_calls_only_the_two_read_routes() -> None:

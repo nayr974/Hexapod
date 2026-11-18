@@ -22,7 +22,6 @@ a row's origin, never by a model. What the microphone only overheard is
 
 from __future__ import annotations
 
-import hashlib
 import logging
 import re
 from collections.abc import Iterable, Mapping, Sequence
@@ -108,13 +107,18 @@ OVERHEARD_SOURCE = "overheard"
 PRIMARY = "ryan"
 PEOPLE_REF_PREFIX = "mind.people:"
 FACT_PREFIX = "fact."
-#: `brain.tools.memory.slug(who, limit=24)`, respelled (`person_id`).
+#: `fact_key`'s bound on `<who>` (`people.fact_key`: `key_slug(who, limit=24)`).
 PERSON_ID_CHARS = 24
 REFUSED_FORGOTTEN = "forgotten"
 REFUSED_PRIMARY = "he gets no page"
 REFUSED_NOT_MINTING = "this standing mints no page"
 REFUSED_NO_PAGE = "no page"
 WHY_WITHDRAWN = "withdrawn"
+#: 541: the one unfiling that is not a ruling. A row withdrawn (forgotten,
+#: superseded, past its `valid_until`) leaves every page; told again under the
+#: same key it is in force again and is filed again. Every other reason (a
+#: tombstone, and landing 3's `not_about`) is final for that page.
+REFILED_AFTER: frozenset[str] = frozenset({WHY_WITHDRAWN})
 #: A filed row's snapshot of a source row that does not last (a goal keeps
 #: its newest four findings only).
 TEXT_CHARS = 600
@@ -128,16 +132,15 @@ _PAGE_ID = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 
 
 def person_id(name: object) -> str:
-    """A person page's id: the slug `fact.<who>` uses
-    (`brain.tools.memory.slug(who, limit=24)`; a test holds the two equal).
-    "" for no name. Pure."""
-    flat = _NOT_SLUG.sub("-", str(name or "").strip().lower()).strip("-")
-    if not flat:
+    """A person page's id: the `<who>` of `fact.<who>`, by the ONE speller
+    (`people.key_slug`, which `brain.tools.memory.slug` is since brief 540).
+    "" for no name (where `key_slug` says "x"). Pure."""
+    from .people import key_slug
+
+    text = str(name or "").strip()
+    if not _NOT_SLUG.sub("", text.lower()):
         return ""
-    if len(flat) <= PERSON_ID_CHARS:
-        return flat
-    digest = hashlib.sha256(flat.encode("utf-8")).hexdigest()[:8]
-    return f"{flat[: PERSON_ID_CHARS - 9].rstrip('-')}-{digest}"
+    return key_slug(text, limit=PERSON_ID_CHARS)
 
 
 def is_page_id(text: object) -> bool:
@@ -322,6 +325,9 @@ def membership(rows: Iterable[Mapping[str, Any]]
         if event == EV_UNFILED:
             held.get(pid, {}).pop(ref, None)
             out.setdefault(pid, {})[ref] = str(row.get("why") or "")
+        elif event == EV_FILED and out.get(pid, {}).get(ref) in REFILED_AFTER:
+            out[pid].pop(ref)
+            held.setdefault(pid, {})[ref] = _member_of(row)
         elif ref in out.get(pid, {}):
             continue
         elif event == EV_FILED:
@@ -355,8 +361,9 @@ def file(store: StoreLike, page: dict[str, Any], ref: str, *, kind: str, via: st
     when the ref is already a member, was unfiled from this page, or the page
     is a tombstone. The raw row is never touched."""
     ref = str(ref or "").strip()
+    ruled = page.get("unfiled") or {}
     if not ref or page.get("forgotten") or member(page, ref) is not None \
-            or ref in (page.get("unfiled") or {}):
+            or (ref in ruled and ruled[ref] not in REFILED_AFTER):
         return False
     row = {"event": EV_FILED, "page": str(page["id"]), "ref": ref, "kind": kind,
            "via": via, "words": [str(w) for w in words],
@@ -370,6 +377,7 @@ def file(store: StoreLike, page: dict[str, Any], ref: str, *, kind: str, via: st
     if append_ledger(store, LEDGER_SOURCE, row, writer=WRITER) is None:
         return False
     page["members"] = [*members(page), _member_of(row)]
+    page["unfiled"] = {k: v for k, v in ruled.items() if k != ref}
     page["last_touched"] = iso(now)
     return True
 
@@ -489,6 +497,15 @@ def collect_keyed(store: StoreLike, state: Mapping[str, Any], *, day: str
         if who == PRIMARY:
             continue  # his own facts reach a page by the matcher (route 3)
         standing = fact_standing(payload, run_source(store, payload.get("run_id"), sources))
+        if not _keys_a_person(store, payload):
+            #: 541: brief 540 keys his answer under the question's `topic`
+            #: when it names no person (`people.told_about`), so that
+            #: `<who>` is a subject: its page is found by the one matcher and
+            #: minted as a subject, never as a person.
+            out.append(_filing(ref=key, kind=K_FACT, standing=standing,
+                               of=payload.get("last_seen") or payload.get("first_seen"),
+                               subject=str(payload.get("who") or who), may_mint=True))
+            continue
         out.append(_filing(ref=key, kind=K_FACT, standing=standing,
                            of=payload.get("last_seen") or payload.get("first_seen"),
                            pid=who, name=str(payload.get("who") or who),
@@ -544,6 +561,28 @@ def collect_keyed(store: StoreLike, state: Mapping[str, Any], *, day: str
                 out.append(_filing(ref=got[0], kind=got[1], standing=got[2],
                                    pid=str(entry.get(interests.ID_FIELD) or "")))
     return out, withdrawn
+
+
+def _keys_a_person(store: StoreLike, payload: Mapping[str, Any]) -> bool:
+    """Is a fact's `<who>` a person? Yes, unless it is brief 540's answer to a
+    question whose row names no person: no `about` and no `person:` topic
+    (`people.told_about`'s order). A question that cannot be read is taken by
+    key, as the design's route 1 says."""
+    asked = str(payload.get("curiosity") or "").strip()
+    if not asked:
+        return True
+    try:
+        row = (store.get("state", asked) or {}).get("json")
+    except Exception:  # noqa: BLE001 - by key when the question cannot be read
+        log.warning("pages: the question behind a told fact could not be read",
+                    exc_info=True)
+        return True
+    if not isinstance(row, Mapping):
+        return True
+    from .people import PERSON_TOPIC_PREFIX
+
+    return bool(str(row.get("about") or "").strip()) or str(
+        row.get("topic") or "").strip().lower().startswith(PERSON_TOPIC_PREFIX)
 
 
 def evidence_ref(raw: object) -> tuple[str, str, str] | None:
@@ -606,6 +645,10 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     held, out = membership(series(store))
     filings, withdrawn = collect_keyed(store, state, day=day)
     filings += collect_matched(store, state, digest, target_date, tz=tz)
+    #: 541: what may mint a page goes first, so a row that cannot mint (a
+    #: heard fact, a question) still finds the page a row after it mints in
+    #: the same pass, whatever order the keys sort in. Stable otherwise.
+    filings.sort(key=lambda f: not (f["may_mint"] and f["standing"] in MINTING))
     counts = {"filed": 0, "candidates": 0, "minted": 0, "unfiled": 0, "refused": 0,
               "no_page": 0}
     pages: dict[str, dict[str, Any]] = {}

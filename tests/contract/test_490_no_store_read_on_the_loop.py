@@ -120,6 +120,10 @@ ARMS: tuple[tuple[str, str, str, Any], ...] = (
     ("GET", "/api/mind/night", "/api/mind/night", None),
     ("GET", "/api/mind/speech", "/api/mind/speech", None),
     ("GET", "/api/mind/inner_life", "/api/mind/inner_life", None),
+    #: Topic pages (541): the review page's two reads. `allison` is a page id
+    #: with no row, so the arm reads the store and answers 404.
+    ("GET", "/api/mind/pages", "/api/mind/pages", None),
+    ("GET", "/api/mind/pages/{page_id}", "/api/mind/pages/allison", None),
     ("PUT", "/api/knobs/{name}", "/api/knobs/gate.floor", {"value": "shadow"}),
     ("POST", "/api/robot/{action}", "/api/robot/volume", {"level": 40}),
     ("POST", "/api/robot/{action}", "/api/robot/app_restart", {}),

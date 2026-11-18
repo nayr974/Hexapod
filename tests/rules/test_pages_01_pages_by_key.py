@@ -5,7 +5,8 @@ and section 5 landing 1. Fixtures and the store are `pages_harness`'s: every
 row is written by its own writer on a real `Store`, every stamp is read from
 the clock.
 
-DRAFT: written on a box with no pytest; none of these arms has been run.
+541 ran them: the draft was written on the planning box and never run. Each
+behaviour arm names the mutation of `mind/pages.py` it was seen to fail on.
 """
 
 from __future__ import annotations
@@ -155,7 +156,71 @@ def test_a_retracted_fact_is_not_listed(store) -> None:
     assert row["why"] == pages.WHY_WITHDRAWN
     H.run_pages(store, at)
     assert made["fact"] not in H.refs(pages.load_page(store, "allison")), (
-        "an unfiled row is never offered to the page again")
+        "a withdrawn row is not filed again while it is withdrawn")
+
+
+def test_a_withdrawn_fact_told_again_is_back_on_its_page(store) -> None:
+    """541's fix: withdrawal is the row's state, not a ruling on the page. Told
+    again in the same words (the same key, rewritten in force by
+    `remember_fact`), the fact files again and reads back.
+
+    MUTATION: `REFILED_AFTER` empty (the draft: every unfiling final)."""
+    at = H.wall(store)
+    made = allison(store, at)
+    H.run_pages(store, at)
+    assert H.call(store, "forget_fact", {"key": made["fact"]})["ok"]
+    H.run_pages(store, at)
+    assert made["fact"] not in H.refs(pages.load_page(store, "allison"))
+
+    again = H.told_fact(store, "Allison", "Allison is his partner", run_id="run-again")
+    assert again == made["fact"]
+    H.run_pages(store, at)
+
+    page = pages.load_page(store, "allison")
+    assert made["fact"] in H.refs(page) and made["fact"] not in page["unfiled"]
+    got = H.call(store, "recall_memory", {"about": "Allison"})
+    assert any("Allison is his partner" in line for line in got["memories"])
+    page["members"] = []
+    store.set("state", pages.page_key("allison"), {"json": {"id": "allison"}},
+              writer="test")
+    H.run_pages(store, at)
+    assert made["fact"] in H.refs(pages.load_page(store, "allison")), (
+        "the series rebuilds the refiled member")
+
+
+def test_his_answer_keyed_under_a_subject_is_not_a_person(store) -> None:
+    """541's fix for brief 540, which landed after the draft: his answer to a
+    question with a `topic` and no `about` is a `fact.<topic>.*` row
+    (`people.told_about`). That `<who>` is a subject, so its page is a subject
+    page, never a person page.
+
+    MUTATION: `_keys_a_person` always True (the draft's rule) makes
+    `barn-owls` a person."""
+    at = H.wall(store)
+    asked = H.call(store, "note_curiosity",
+                   {"question": "Where do the barn owls nest?", "topic": "barn owls"})
+    assert asked["ok"], asked
+    row = store.get("state", asked["key"])["json"]
+    turn = H.his_turn(store, "In the old silo past the creek")
+    key = people.told_fact(store, row, "In the old silo past the creek",
+                           curiosity=asked["key"], source=f"turn:{turn}", now=at)
+    assert key and key.startswith("fact.barn-owls.")
+
+    H.run_pages(store, at)
+
+    state = interests.load(store)
+    assert all(interests.kind_of(e) == interests.KIND_SUBJECT
+               for e in interests.entries(state, status=None))
+    entry = interests.find(state, "barn owls")
+    assert entry is not None
+    page = pages.load_page(store, entry[interests.ID_FIELD])
+    assert key in H.refs(page) and pages.member(page, key)["standing"] == pages.TOLD
+    #: 541: its stamp is the row's (`updated_at`, as `_recall_facts` reads
+    #: it): a told answer's `last_seen` is an epoch float, which the draft
+    #: printed as the line's time.
+    got = H.call(store, "recall_memory", {"about": "barn owls"})
+    (line,) = [m for m in got["memories"] if "old silo" in m]
+    assert str(int(at))[:6] not in line
 
 
 def test_a_merged_entrys_page_is_followed(store) -> None:
@@ -182,7 +247,10 @@ def test_a_merged_entrys_page_is_followed(store) -> None:
     winner = interests.find(interests.load(store), "Magic: The Gathering")[interests.ID_FIELD]
     assert pages.load_page(store, loser)["merged_into"] == winner
     assert pages.lookup(store, loser)["id"] == winner
-    assert f"t{first}" in H.refs(pages.lookup(store, "MTG"))
+    followed = pages.lookup(store, "MTG")
+    assert followed["id"] == winner
+    assert {f"t{first}", f"t{second}"} <= H.refs(followed), (
+        "the merged entry's filings are read by the page it was merged into")
 
 
 def test_a_forgotten_person_is_refused(store) -> None:
@@ -206,12 +274,25 @@ def test_a_forgotten_person_is_refused(store) -> None:
     assert len(H.events(store, pages.EV_FILED)) == filed, "filing to a tombstone"
 
 
-def test_a_person_only_heard_about_gets_a_page(store) -> None:
-    """Ruling 1: Allison has no people record (the camera never saw her) and
-    still has a page, from what he told the robot."""
+def test_a_person_only_heard_about_gets_a_page_and_none_from_an_overheard_line(store) -> None:
+    """THE LANDING'S PROOF (ruling 1: "Yes. Agree, never overheard."). Allison
+    has no people record (the camera never saw her) and still gets a page
+    from what he told the robot. Priya, named only in a line the microphone
+    overheard, gets none: not from the line, and not from a fact the model
+    filed on that line's run. A heard row on Allison's existing page stays
+    `heard`, never his words.
+
+    MUTATION: `fact_standing` ignoring the turn's source (an overheard run's
+    fact read as `stated`, so `told`) mints Priya's page; `MINTING` holding
+    `heard` does the same."""
     at = H.wall(store)
     key = H.told_fact(store, "Allison", "Allison is his partner")
     assert "allison" not in (people.load(store).get("people") or {})
+    H.his_turn(store, "Priya said she would drop the keys off tonight", source="overheard")
+    priya = H.told_fact(store, "Priya", "Priya is dropping the keys off tonight",
+                        run_id="run-overheard", source="overheard")
+    later = H.told_fact(store, "Allison", "Allison is away this weekend",
+                        run_id="run-overheard-2", source="overheard")
 
     out = H.run_pages(store, at)
 
@@ -219,7 +300,15 @@ def test_a_person_only_heard_about_gets_a_page(store) -> None:
     entry = interests.by_id(interests.load(store), "allison")
     assert entry is not None and entry[interests.KIND_FIELD] == interests.KIND_PERSON
     assert entry["topic"] == "Allison"
-    assert H.refs(pages.load_page(store, "allison")) == {key}
+    page = pages.load_page(store, "allison")
+    assert H.refs(page) == {key, later}
+    assert pages.member(page, key)["standing"] == pages.TOLD
+    assert pages.member(page, later)["standing"] == pages.HEARD
+    state = interests.load(store)
+    assert interests.by_id(state, "priya") is None
+    assert interests.find(state, "Priya") is None
+    assert pages.load_page(store, "priya") is None and pages.lookup(store, "Priya") is None
+    assert priya not in {r["ref"] for r in H.events(store, pages.EV_FILED)}
 
 
 def test_he_gets_no_page(store) -> None:
@@ -334,8 +423,17 @@ def test_the_recall_row_keeps_counts_and_never_the_name(store) -> None:
 
 
 def test_a_read_only_pass_may_read_a_page(store) -> None:
-    """`recall_memory` is registered read-only, so a robot-started pass (the
-    inner life) may ask for a page; the writers stay refused there."""
+    """3.7: `recall_memory` is registered read-only, so a robot-started pass
+    (the inner life, a goal step; brief 512 refuses writes there) may ask for
+    a page and is answered from it. MUTATION: the page branch disabled."""
+    at = H.wall(store)
+    allison(store, at)
+    H.run_pages(store, at)
     by_name = H.tools()
     assert by_name["recall_memory"].read_only is True
     assert by_name["remember_fact"].read_only is False
+
+    got = H.call(store, "recall_memory", {"about": "Allison"}, read_only=True,
+                 turn_source=None, run_id="run-inner")
+
+    assert got["ok"] is True and got["page"] == "Allison" and got["found"] >= 4

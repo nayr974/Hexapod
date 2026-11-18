@@ -3508,21 +3508,11 @@ const DOMAINS = [
   { id: "remember", label: "Remember",
     what: "what it keeps: the day it is becoming and the nights that made it, the episodes behind it, the people it knows",
     sections: [
-      //: TOPIC PAGES (topics-design-draft 3.8): the review page. Read only:
-      //: the glance counts, the Pages view under it lists and opens them.
+      //: Topic pages (541, design 3.8): the read-only review page.
       ["Topic pages", {
-        route: "/api/mind/pages",
-        view: "pages",
-        load: () => api("/api/mind/pages"),
-        glance: r => {
-          const ps = (r && r.pages) || [];
-          return glRows([["pages", ps.length],
-                         ["active", ps.filter(p => p.state === "active").length],
-                         ["candidates", ps.reduce((n, p) => n + (p.candidates || 0), 0)]]);
-        },
-        body: r => el("p", { class: "note dim2" },
-          ((r && r.pages) || []).length + " page(s); last filing pass "
-          + ((r && r.last_pass && r.last_pass.at) || "never") + ". Nothing here changes anything.")
+        route: "/api/mind/pages", view: "pages", load: () => api("/api/mind/pages"),
+        glance: r => { const ps = (r && r.pages) || [];
+          return glRows([["pages", ps.length], ["active", ps.filter(p => p.state === "active").length]]); }
       }],
       //: The becoming row, and under it the Nights page: the nightly window
       //: faculty by faculty, the digest, and spoken against attempted.
@@ -4291,73 +4281,43 @@ VIEWS.push({ id: "speech", mode: "home", nav: false, label: "Speech", render(roo
 // the store, like the four mind views above; the brain does the join and the
 // browser draws it.
 
-// TOPIC PAGES (topics-design-draft 3.8). A READ-ONLY review page: it calls
-// two GET routes and draws what they return. It has no control that files,
-// unfiles, merges, splits, renames or rules on a link, and must never gain one.
+// Topic pages (541, design 3.8). READ ONLY: two GET routes, and no control
+// that files, unfiles, merges, splits, renames or rules on a link.
 VIEWS.push({ id: "pages", mode: "home", nav: false, label: "Topic pages", render(root) {
-  const c = card("Topic pages");
+  const c = card("Topic pages"), list = el("div"), one = el("div");
   root.appendChild(c);
-  const list = el("div");
-  const one = el("div");
+  const td = (v, cls) => el("td", { class: cls || "mono" }, num(v));
   const open = async (id) => {
     one.textContent = "";
     let r;
-    try { r = await api("/api/mind/pages/" + encodeURIComponent(id)); }
-    catch (e) { return fail(one, e); }
+    try { r = await api("/api/mind/pages/" + encodeURIComponent(id)); } catch (e) { return fail(one, e); }
     const s = r.summary || {};
     one.appendChild(el("h3", null, (s.name || s.id) + " (" + s.kind + ", " + s.state + ")"));
-    PAGE_PARTS.forEach(part => { const node = part(r); if (node) one.appendChild(node); });
-    one.appendChild(el("h3", null, "rows, and why each is there (" + (r.members || []).length + ")"));
+    PAGE_PARTS.forEach(part => { const n = part(r); if (n) one.appendChild(n); });
+    one.appendChild(el("h3", null, "rows, and why each is there"));
     one.appendChild(table(["kind", "standing", "held", "why", "at", "line", "ref"], r.members || [],
-      (m, col) => {
-        if (col === "line") return el("td", { class: "wrap" + (m.gone ? " dim2" : "") },
-          m.gone ? "(gone, or no longer in force)" : m.line);
-        if (col === "why") return el("td", { class: "wrap dim" }, num(m.why));
-        if (col === "held") return el("td", null, m.held === "candidate" ? badge("candidate", "warn") : "kept");
-        return el("td", { class: "mono" }, num(m[col]));
-      }));
-    one.appendChild(el("h3", null, "ruled out of this page (" + (r.unfiled || []).length + ")"));
-    one.appendChild(table(["ref", "why"], r.unfiled || [],
-      (u, col) => el("td", { class: col === "why" ? "wrap" : "mono" }, num(u[col]))));
-    one.appendChild(el("h3", null, "this page's ledger rows, newest first"));
-    one.appendChild(table(["id", "ts", "event", "ref", "detail"], r.series || [],
-      (x, col) => {
-        if (col !== "detail") return el("td", { class: "mono" }, num(x[col]));
-        const rest = {};
-        Object.keys(x).forEach(k => { if (["id", "ts", "event", "ref", "page", "at"].indexOf(k) < 0) rest[k] = x[k]; });
-        return el("td", { class: "wrap dim2 mono" }, j(rest));
-      }));
-    one.appendChild(el("h3", null, "the page row"));
-    one.appendChild(el("pre", { class: "scroll" }, j(r.page || {})));
+      (m, col) => col === "line" ? td(m.gone ? "(gone, or no longer in force)" : m.line, "wrap" + (m.gone ? " dim2" : ""))
+        : td(m[col], col === "why" ? "wrap dim" : "mono")));
+    one.appendChild(el("h3", null, "ruled out of this page"));
+    one.appendChild(table(["ref", "why"], r.unfiled || [], (u, col) => td(u[col], col === "why" ? "wrap" : "mono")));
+    one.appendChild(el("h3", null, "its ledger rows, newest first"));
+    one.appendChild(table(["id", "ts", "event", "ref", "via", "standing", "why"], r.series || [], (x, col) => td(x[col])));
   };
   const load = async () => {
     list.textContent = "";
     let r;
-    try { r = await api("/api/mind/pages"); }
-    catch (e) { return fail(list, e); }
+    try { r = await api("/api/mind/pages"); } catch (e) { return fail(list, e); }
     const note = missingNote(r); if (note) list.appendChild(note);
-    PAGE_LIST_PARTS.forEach(part => { const node = part(r); if (node) list.appendChild(node); });
-    list.appendChild(table(PAGE_LIST_COLS, r.pages || [],
-      (p, col) => {
-        if (col === "page") return el("td", null, el("button", { onclick: () => open(p.id) }, p.name || p.id));
-        if (col === "rows") return el("td", { class: "mono dim" }, j(p.rows || {}));
-        return el("td", { class: "mono" }, num(p[col]));
-      }));
-    const lp = r.last_pass;
-    list.appendChild(el("h3", null, "the last filing pass"));
-    list.appendChild(el("pre", { class: "scroll" }, lp ? j(lp) : "never run"));
+    list.appendChild(table(PAGE_LIST_COLS, r.pages || [], (p, col) =>
+      col === "page" ? el("td", null, el("button", { onclick: () => open(p.id) }, p.name || p.id))
+        : td(col === "rows" ? j(p.rows || {}) : p[col])));
+    list.appendChild(el("pre", { class: "scroll" }, "last filing pass: " + (r.last_pass ? j(r.last_pass) : "never")));
   };
-  c.appendChild(el("div", { class: "row" },
-    el("span", { class: "dim" }, "read only: nothing here files, unfiles, merges or splits"),
-    el("button", { onclick: load }, "reload")));
-  c.appendChild(list);
-  c.appendChild(one);
+  [el("button", { onclick: load }, "reload"), list, one].forEach(n => c.appendChild(n));
   load();
 }});
-// The list's columns and the extra parts of the list and of one page. Each
-// landing of the design appends to these; the view itself does not change.
-const PAGE_LIST_COLS = ["page", "id", "kind", "state", "strength", "rows", "candidates", "unfiled", "last_touched"];
-const PAGE_LIST_PARTS = [];
+// Each later landing appends its columns and parts here; the view stays.
+const PAGE_LIST_COLS = ["page", "id", "kind", "state", "strength", "rows", "unfiled", "last_touched"];
 const PAGE_PARTS = [];
 
 VIEWS.push({ id: "room", mode: "home", nav: false, label: "Room", render(root) {

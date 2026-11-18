@@ -973,7 +973,8 @@ def page_member_line(store: Any, member: Mapping[str, Any],
         payload = row.get("json") if isinstance(row, Mapping) else None
         if isinstance(payload, Mapping) and payload.get("fact") \
                 and fact_in_force(payload, today):
-            when = str(payload.get("at") or payload.get("last_seen") or when)
+            #: `_recall_facts`' own stamp: `last_seen` is an epoch float.
+            when = str(payload.get("at") or row.get("updated_at") or when)
             return when, fact_line(ref, standing, when[:16], str(payload.get("who") or ""),
                                    str(payload.get("fact")))
         return "", ""
