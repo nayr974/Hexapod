@@ -5029,6 +5029,7 @@ class RunEngine:
                 scene_chars=run.scene_chars,
                 scene_sha=run.scene_sha,
                 noticed=run.noticed,
+                bid_cause=run.bid_cause,
             )
             self.store.append(
                 "ledger", {"source": "gateway", "json": row}, writer=self.writer
@@ -5077,6 +5078,9 @@ class RunEngine:
             #: run sets it, so a later request records what IT carried.
             noticed = getattr(built, "noticed", None)
             run.noticed = dict(noticed) if isinstance(noticed, Mapping) else None
+            #: BRIEF 556: and the bid's cause line, the same way.
+            why = getattr(built, "bid_cause", None)
+            run.bid_cause = dict(why) if isinstance(why, Mapping) else None
         else:
             messages = list(
                 apply_system_context([{"role": "user", "content": user_text}], directive)

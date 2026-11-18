@@ -435,6 +435,9 @@ class Run:
     #: (`AssembledContext.noticed`), or None. Recorded on each request's row
     #: and spent when the reply is persisted.
     noticed: dict[str, Any] | None = None
+    #: BRIEF 556: the bid's cause line this run's prompt carried
+    #: (`AssembledContext.bid_cause`), or None; recorded on each request's row.
+    bid_cause: dict[str, Any] | None = None
     #: The store row's `turn_seq` for this run's user turn, echoed as
     #: `user_message.seq` (contract 4.2).
     user_seq: int | None = None

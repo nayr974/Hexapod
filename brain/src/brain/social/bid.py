@@ -744,6 +744,9 @@ class Answerer:
         if queued > 0:
             self.delivered += 1
             self._count_cause(row)
+            #: BRIEF 556: a look of its own at what he did is kept for his
+            #: next turn like any bid (step 0: never kept before 556).
+            self._keep_bid_off_loop(row, agenda_id="")
         if isinstance(who, str):
             self._moment._cooldowns[who] = self._clock() + rows.ACT_COOLDOWN_S
         return row
@@ -783,6 +786,9 @@ class Answerer:
         if queued > 0:
             self.delivered += 1
             self._count_cause(row)
+            #: BRIEF 556: the eyes it flashed at a track start, kept for his
+            #: next turn with the track as its cause.
+            self._keep_bid_off_loop(row, agenda_id="")
         return row
 
     def boot_hold_left(self, now: float | None = None) -> float:

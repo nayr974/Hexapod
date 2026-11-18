@@ -655,6 +655,13 @@ are the history region's, written by `Brain._record_history_row`.
   scene is split out because `render_room` is never empty (every path, blind
   ones included, returns at least its header and a sentence), so `chars` alone
   separates nothing; the withheld Scene line does.
+* **`turn_request.bid_cause`, added 2026-11-18 (brief 556).** `{at, state,
+  text}` or `null`: the line telling the turn why the robot just moved on its
+  own (`assembly.BID_CAUSE_SLOT`, `brain/social/last_bid.py:line`), as the
+  fitted tail carried it whole -- `at` the kept act's `ts`, `state` its
+  `last_bid` state (`want`, `cause`, `none`), `text` the line, which is the
+  robot's own reason. `null` is "no line"; branch on KEY PRESENCE across
+  the landing restart.
 * **`history_reseed.promises_cut`, added 2026-09-25 (task 104 item 4).** The
   region's count of bare-promise turns task 73 D.1 did not carry, at that seal.
   It is **not** `dropped`, which is the ceiling shedding its oldest entries.

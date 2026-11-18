@@ -210,6 +210,12 @@ def record(store: Any, act: Mapping[str, Any], *, at: float, agenda_id: str = ""
     #: curiosity is never kept; the earlier row stands.
     if not want and _null_cause(store, cause)[0]:
         return None
+    #: BRIEF 556: AN ANSWER TO HIS LOOK NEVER REPLACES A BID OF ITS OWN that
+    #: his turn has not heard yet. Step 0: 2 of the 19 own-initiative acts his
+    #: turn followed inside the reply window over seven days were replaced by
+    #: a `bid.answer` glance, and the turn was told it had answered his look.
+    if state == STATE_ANSWER and _live_initiated(read(store), at=float(at)):
+        return None
     rung = act.get("rung")
     row = {
         "at": round(float(at), 3),
@@ -230,6 +236,13 @@ def record(store: Any, act: Mapping[str, Any], *, at: float, agenda_id: str = ""
         #: BRIEF 367: which state, and the cause as the act row recorded it.
         "state": state,
         "cause": dict(cause) if cause is not None else None,
+        #: BRIEF 556: what the body DID (`bid.compose`'s frame types), the
+        #: act's own `why` token, and the cause in the robot's own words
+        #: (`cause_words`), so the turn's line names the act he saw and a
+        #: reason it can say.
+        "parts": [str(p) for p in (act.get("parts") or ()) if isinstance(p, str)],
+        "act_why": str(act.get("why") or ""),
+        "words": cause_words(store, cause),
     }
     try:
         store.set("state", STATE_KEY, {"json": row}, writer=WRITER)
@@ -237,6 +250,51 @@ def record(store: Any, act: Mapping[str, Any], *, at: float, agenda_id: str = ""
         log.warning("last_bid: the row was not written", exc_info=True)
         return None
     return row
+
+
+#: BRIEF 556: the cause's words are cut here, on a word boundary.
+WORDS_CHARS = 240
+
+
+def cause_words(store: Any, cause: Any) -> str:
+    """BRIEF 556: the cause in words the robot can give as its own reason.
+
+    Step 0 (2026-11-18): a curiosity's `why` is `curiosity._why_text`, which
+    takes the row's `topic` or `about` before its question -- so 7 of the 13
+    curiosity causes his turn followed in seven days read "ryan" or
+    "activity-typing-smartphone", a label and a slug. The curiosity's own
+    `question` is what it was wondering, in its writer's words, so it is read
+    from the row the cause names; any other cause keeps its producer's `why`.
+    Never invented: "" when neither has words. Never raises."""
+    if not isinstance(cause, Mapping):
+        return ""
+    why = " ".join(str(cause.get("why") or "").split())
+    if cause.get("kind") == "curiosity" and str(cause.get("source") or ""):
+        try:
+            got = store.get("state", str(cause["source"]))
+            row = got.get("json") if isinstance(got, Mapping) else None
+            question = row.get("question") if isinstance(row, Mapping) else None
+            if isinstance(question, str) and question.strip():
+                why = " ".join(question.split())
+        except Exception:  # noqa: BLE001 - an unread row keeps the act's own words
+            log.warning("last_bid: the curiosity's question was not read", exc_info=True)
+    return textwrap.shorten(why, WORDS_CHARS, placeholder=" …") if why else ""
+
+
+def _live_initiated(row: Mapping[str, Any] | None, *, at: float) -> bool:
+    """A kept WORDLESS act of the robot's OWN (a want, a cause, or none) that
+    no turn of his has taken up and whose window is still open at `at`. A
+    spoken rung is not one: 506's own-line slot carries its line whatever
+    this row holds."""
+    if not row or row.get("delivered") is not True or row.get("taken_up"):
+        return False
+    if row.get("rung") not in SLOT_RUNGS:
+        return False
+    state = row.get("state") or (STATE_WANT if str(row.get("want") or "").strip() else None)
+    if state not in (STATE_WANT, STATE_CAUSE, STATE_NONE):
+        return False
+    kept_at = _epoch(row.get("at"))
+    return kept_at is not None and 0.0 <= at - kept_at <= window_s()
 
 
 def read(store: Any) -> dict[str, Any] | None:
@@ -339,6 +397,198 @@ def cause_health(store: Any) -> dict[str, Any]:
     return out
 
 
+# ------------------------------------------------ BRIEF 556: the turn's line
+#
+# Decision 204 (Ryan, 2026-11-18): "The robot still doesn't seem to ever have a
+# reason for a bid when I ask it. Most recent example, it flashed it's eyes. I
+# asked "What's up?" It answered "Not much, I'm just sitting here."" STEP 0
+# (gx10-1, read-only): the act was `social.act` 6676588, a rung 2 composed bid
+# (glance, `curious` eyes, the tick) on an arrival opening, 3.4 s before his
+# turn, caused by a curiosity; the row was kept and his run took it up. The
+# Self block's `Just now:` line then told the model it "looked over with a
+# little gesture toward the person here" because a third-person, cut-off
+# sentence "caught your attention", and that it "had nothing in mind to tell
+# the person here, and if asked you may say exactly that" -- which it did. The
+# line was 93 of the Self block's 130 tokens, so a longer mood cut it too.
+#
+# So the line for an act of the robot's OWN (rungs 0 to 3, a want, a cause or
+# none) is its own protected tail slot (`assembly.BID_CAUSE_SLOT`), just above
+# his words, paid for by widening the budget (506's rule): the act as he saw
+# it, the reason in the robot's own words, and that this IS the answer to
+# "what's up?". Spent once by 355's take-up. An answer to his look and a
+# spoken rung keep the Self block's line (`self_block._just_now`).
+
+#: The body's parts in plain words, by `bid.compose`'s frame types. An
+#: emotion frame is the eyes' colour and the antennas (`body.shell.eyes`).
+PART_WORDS: dict[str, str] = {
+    "glance": "looked over",
+    "emotion": "flashed your eyes",
+    "sfx": "made a little sound",
+}
+#: A row with no parts (one kept before 556) is named by its rung.
+RUNG_WORDS: dict[int, str] = {
+    rows.RUNG_GLANCE: "looked over",
+    rows.RUNG_EMOTION: "flashed your eyes",
+    rows.RUNG_COMPOSED: "looked over and flashed your eyes",
+    rows.RUNG_VALENCE: "flashed your eyes",
+}
+#: The rungs whose line is the slot's (the wordless ones).
+SLOT_RUNGS: frozenset[int] = frozenset(RUNG_WORDS)
+#: The states whose line is the slot's: the robot's own acts.
+SLOT_STATES: tuple[str, ...] = (STATE_WANT, STATE_CAUSE, STATE_NONE)
+
+#: A cause by its producer's kind, in the robot's voice; `{words}` is
+#: `cause_words`. A kind this table does not hold is named as itself.
+CAUSE_REASONS: dict[str, str] = {
+    "curiosity": "this was on your mind: “{words}”",
+    "rhythm": "the room felt out of its usual rhythm: {words}",
+    "mull": "you wanted something to think about ({words})",
+    "attention": "of what you had just noticed: “{words}”",
+    "event": "of what you had just seen: “{words}”",
+}
+#: A track start's cause is the track (`Answerer.music_start`).
+MUSIC_REASON = "a new track had come on: {words}"
+#: A producer that gave no words still has a true kind of cause, said plainly.
+PLAIN_REASONS: dict[str, str] = {
+    "rhythm": "the room felt out of its usual rhythm",
+    "mull": "you wanted something to think about",
+}
+#: The opening the act was made at, as plain fact (`rows.OPENING_KINDS`).
+#: `{who}` is the person's name, or "someone".
+OPENING_WORDS: dict[str, str] = {
+    rows.OPENING_ATTENTIVE: "{who} looked your way",
+    rows.OPENING_ARRIVAL: "{who} came into view",
+    rows.OPENING_PAUSE_AFTER_SPEECH: "{who} paused after speaking",
+    rows.OPENING_AMBIENT_GATE: "you heard talk in the room",
+    rows.OPENING_ACTIVITY_CHANGE: "{who} changed what they were doing",
+    rows.OPENING_QUIET_SETTLED: "{who} went quiet",
+    rows.OPENING_NOTICED: "something caught your notice",
+}
+#: Nothing recorded behind it at all: the truth is that there was nothing.
+IDLE_REASON = "on an idle impulse, with nothing behind it"
+#: Said after every line: a fact the model may use, never a script.
+TRUE_ANSWER = "If asked what's up or why, that is your true answer."
+NOTHING_MORE = "You had nothing more to tell than that."
+
+
+def _name(who: Any) -> str:
+    text = str(who or "").strip()
+    return text[3:].strip() if text.startswith("id:") and text[3:].strip() else ""
+
+
+def _act_words(row: Mapping[str, Any]) -> str:
+    """What the body did, as he saw it, with the person it was aimed at."""
+    said = [PART_WORDS[p] for p in (row.get("parts") or ()) if p in PART_WORDS]
+    if not said:
+        said = [RUNG_WORDS.get(row.get("rung"), "moved")]
+    who = row.get("who")
+    name = _name(who)
+    at = f" at {name}" if name else (" at the person here" if isinstance(who, str)
+                                     and who.strip() else "")
+    said[0] += at
+    if len(said) == 1:
+        return said[0]
+    return ", ".join(said[:-1]) + " and " + said[-1]
+
+
+def _ago(age: float) -> str:
+    minutes = int(max(0.0, age) // 60)
+    if minutes < 1:
+        return "a moment ago"
+    return f"{minutes} min ago"
+
+
+def _opening(row: Mapping[str, Any], cause: Mapping[str, Any]) -> str:
+    kind = str(cause.get("opening") or "")
+    frame = OPENING_WORDS.get(kind)
+    return frame.format(who=_name(row.get("who")) or "someone") if frame else ""
+
+
+def reason(row: Mapping[str, Any]) -> str:
+    """BRIEF 556: the reason the kept act was made, in plain words, for a
+    state in `SLOT_STATES`; "" for any other. NEVER INVENTED: a want quotes
+    it, a cause gives its producer's words (`cause_words`) and the opening it
+    was made at, and an act with nothing recorded behind it says exactly
+    that. Pure."""
+    state = row.get("state") or (STATE_WANT if str(row.get("want") or "").strip() else "")
+    cause = row.get("cause") if isinstance(row.get("cause"), Mapping) else {}
+    if state == STATE_WANT:
+        want = " ".join(str(row.get("want") or "").split())
+        return f"because you have been meaning to say: “{want}”." if want else ""
+    if state not in (STATE_CAUSE, STATE_NONE):
+        return ""
+    kind = str(cause.get("kind") or "")
+    words = str(row.get("words") or "").strip() or " ".join(
+        str(cause.get("why") or "").split())
+    moment = _opening(row, cause)
+    if words:
+        frame = (MUSIC_REASON if row.get("act_why") == rows.WHY_MUSIC_START
+                 else CAUSE_REASONS.get(kind, kind.replace("_", " ") + ": {words}"
+                                        if kind else "{words}"))
+        text = "because " + frame.format(words=words) + "."
+        if moment:
+            text += f" It happened just as {moment}."
+        return text + " " + NOTHING_MORE
+    plain = PLAIN_REASONS.get(kind)
+    if plain:
+        return f"because {plain}." + (f" It happened just as {moment}." if moment
+                                       else "") + " " + NOTHING_MORE
+    if moment:
+        return f"because {moment}; there was nothing more behind it."
+    return IDLE_REASON + "."
+
+
+def line(row: Mapping[str, Any] | None, *, now: float, window: float | None = None,
+         agenda: Mapping[str, Any] | None = None) -> str:
+    """BRIEF 556: the one plain line for the turn, or "". Pure.
+
+    Rendered for a DELIVERED wordless act of the robot's own (`SLOT_RUNGS`,
+    `SLOT_STATES`) inside the take-up window and not yet taken up, so the
+    first turn of his after it carries it and the take-up spends it. A topic
+    310 has cooled (`agenda`, the agenda row) is not carried, as 355's line
+    was not."""
+    if not row or row.get("delivered") is not True or row.get("taken_up"):
+        return ""
+    topic = str(row.get("topic_key") or "")
+    if topic and isinstance(agenda, Mapping):
+        from mind import cooling
+
+        if cooling.factor(agenda, topic, now=now) < 1.0:
+            return ""
+    if row.get("rung") not in SLOT_RUNGS:
+        return ""
+    at = _epoch(row.get("at"))
+    span = window_s() if window is None else float(window)
+    if at is None or not 0.0 <= now - at <= span:
+        return ""
+    because = reason(row)
+    if not because:
+        return ""
+    return f"You {_act_words(row)} {_ago(now - at)} {because} {TRUE_ANSWER}"
+
+
+def block(store: Any, *, now: float) -> tuple[str, dict[str, Any] | None]:
+    """BRIEF 556: the slot's text and what `turn_request` records of it
+    (`at`, `state`, `text`), or `("", None)`. Never raises."""
+    try:
+        row = read(store)
+        if row is None:
+            return "", None
+        held = None
+        if str(row.get("topic_key") or ""):
+            from mind import agenda
+
+            held = agenda.load(store)
+        text = line(row, now=now, agenda=held)
+        if not text:
+            return "", None
+        return text, {"at": row.get("ts") or None, "state": row.get("state"),
+                      "text": text}
+    except Exception:  # noqa: BLE001 - a turn is never lost to the line
+        log.warning("last_bid: the line could not be read for the turn", exc_info=True)
+        return "", None
+
+
 class TakeUpWatch:
     """The `turns` view hook that notices a terminal reply. Never raises.
 
@@ -399,8 +649,10 @@ class TakeUpWatch:
         return done
 
 
-__all__ = ["CAUSE_HEALTH_FIELDS", "DEFAULT_WINDOW_S", "HEALTH_FIELDS", "SPOKEN_RUNGS",
+__all__ = ["CAUSE_HEALTH_FIELDS", "CAUSE_REASONS", "DEFAULT_WINDOW_S", "HEALTH_FIELDS",
+           "IDLE_REASON", "OPENING_WORDS", "PART_WORDS", "SLOT_RUNGS", "SLOT_STATES",
+           "SPOKEN_RUNGS", "TRUE_ANSWER", "block", "cause_words", "line", "reason",
            "STATES", "STATE_ANSWER", "STATE_CAUSE", "STATE_KEY", "STATE_NONE",
-           "STATE_WANT", "TakeUpWatch", "WANTLESS_STATES", "WINDOW_ENV", "WRITER",
+           "STATE_WANT", "TakeUpWatch", "WANTLESS_STATES", "WINDOW_ENV", "WORDS_CHARS", "WRITER",
            "cause_health", "health", "read", "record", "state_of", "take_up_run",
            "window_s"]

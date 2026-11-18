@@ -187,7 +187,19 @@ def _self_state(store) -> dict[str, Any]:
 
 
 def _just_now(state, *, now: float) -> list[str]:
-    return [line for line in compose(state, now=now) if line.startswith("Just now")]
+    """The kept act's line as the turn carries it. BRIEF 556 MOVED a WORDLESS
+    act's line out of the Self block into its own tail slot
+    (`last_bid.line`, `assembly.BID_CAUSE_SLOT`); a spoken rung's stays in
+    the Self block. Both are read, so a line in either place is seen and a
+    line in both would be two."""
+    lines = [line for line in compose(state, now=now) if line.startswith("Just now")]
+    slot = last_bid.line(state.get(last_bid.STATE_KEY), now=now,
+                         agenda=state.get(agenda.STATE))
+    return lines + ([slot] if slot else [])
+
+
+#: BRIEF 556: the slot's closing sentence.
+TRUE = " " + last_bid.TRUE_ANSWER
 
 
 # ---------------------------------------------- (1) the act row's want
@@ -296,8 +308,8 @@ def test_the_line_renders_inside_the_window_and_nothing_at_window_plus_one(store
     want = state[last_bid.STATE_KEY]["want"]
 
     (line,) = _just_now(state, now=at + 40.0)
-    assert line == (f"Just now: you glanced toward Ryan 40 s ago because you have "
-                    f"been meaning to say: “{want}”")
+    assert line == (f"You looked over at Ryan a moment ago because you have "
+                    f"been meaning to say: “{want}”." + TRUE)
 
     window = last_bid.window_s()
     assert window == last_bid.DEFAULT_WINDOW_S == 600.0
@@ -389,7 +401,7 @@ def test_his_turn_inside_the_window_renders_the_line_once_whoever_the_diarizer_s
     first = asm.build("what do you want?", now=turn_at, speaker=DIARIZED,
                       session_id=SESSION)
     tail = first.messages[-1]["content"]
-    assert "Just now: you glanced toward Ryan" in tail and f"“{want}”" in tail
+    assert "You looked over at Ryan a moment ago" in tail and f"“{want}”" in tail
 
     #: The reply lands: its terminal takes the want up.
     _reply(store, "I was wondering about the kettle.", run_id="r-his-1")
@@ -404,6 +416,7 @@ def test_his_turn_inside_the_window_renders_the_line_once_whoever_the_diarizer_s
                        session_id=SESSION)
     tail = second.messages[-1]["content"]
     assert "Just now" not in tail and want not in tail
+    assert "You looked over" not in tail
     assert "## Now" in tail and "oh right" in tail
 
 
@@ -440,11 +453,15 @@ def test_a_turn_after_the_window_takes_nothing_up(store):
 # ---------------------------------------------- (4) the context and /health
 
 
-def test_the_line_is_in_the_self_block_in_the_tail_and_the_prefix_is_untouched(store):
-    """THE CACHE QUESTION, MEASURED. The Self block renders into the volatile
-    tail (the user message), below the sealed history; the system message --
-    the cached prefix plus the history region -- is byte-identical with and
-    without the line, and the line is counted in `tail_tokens`."""
+def test_the_line_is_in_the_tail_and_the_prefix_is_untouched(store):
+    """THE CACHE QUESTION, MEASURED. The line renders into the volatile tail
+    (the user message), below the sealed history; the system message -- the
+    cached prefix plus the history region -- is byte-identical with and
+    without the line, and the line is counted in `tail_tokens`. BRIEF 556
+    MOVED a wordless act's line from the Self block to its own protected
+    slot; the cache arms are unchanged."""
+    from brain.context.assembly import BID_CAUSE_SLOT
+
     t0 = time.time()
     ident = _agenda_item(store, at=t0)
     _glance(store, _decision(store, ident, at=t0, rung=rows.RUNG_GLANCE))
@@ -455,10 +472,12 @@ def test_the_line_is_in_the_self_block_in_the_tail_and_the_prefix_is_untouched(s
     with_line = asm.build("what do you want?", now=at + 30.0)
     without = asm.build("what do you want?", now=at + last_bid.window_s() + 30.0)
 
+    slot = next(b.text for b in with_line.slots if b.name == BID_CAUSE_SLOT)
+    assert slot.startswith("You looked over at Ryan")
     self_slot = next(b.text for b in with_line.slots if b.name == "self")
-    assert self_slot.startswith(blocks.SELF_HEADER) and "Just now" in self_slot
-    assert "Just now" in with_line.messages[-1]["content"]
-    assert "Just now" not in with_line.messages[0]["content"]
+    assert "Just now" not in self_slot and slot not in self_slot
+    assert slot in with_line.messages[-1]["content"]
+    assert slot not in with_line.messages[0]["content"]
     assert with_line.messages[0] == without.messages[0]
     assert with_line.tail_tokens > without.tail_tokens
 

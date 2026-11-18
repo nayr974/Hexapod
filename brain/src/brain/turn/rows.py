@@ -368,6 +368,7 @@ __all__ = [
     "build_turn_merged_row",
     "build_turn_request_row",
     "TURN_REQUEST_ROOM_BLOCK",
+    "TURN_REQUEST_BID_CAUSE",
     "TURN_REQUEST_NOTICED",
     "digest",
 ]
@@ -481,6 +482,12 @@ TURN_REQUEST_ROOM_BLOCK = "room_block"
 #: carried none. Text, because the line is the robot's own thought.
 TURN_REQUEST_NOTICED = "noticed"
 
+#: BRIEF 556: the bid's cause line THIS request carried
+#: (`assembly.BID_CAUSE_SLOT`, `last_bid.line`): `{"at", "state", "text"}` --
+#: the kept act's `ts`, its `last_bid` state and the line -- or None when the
+#: tail carried none. Text, because the line is the robot's own reason.
+TURN_REQUEST_BID_CAUSE = "bid_cause"
+
 #: Every key `build_turn_request_row` writes. A reader names one of these or
 #: it names nothing -- `pcm_sec`/`pcm_seconds` and
 #: `present_duration_s`/`present_s` were both a reader and a writer each
@@ -501,6 +508,8 @@ TURN_REQUEST_WRITES = frozenset({
     # BRIEF 463 (5), added 2026-11-12: a window spanning it branches on key
     # presence; None is "no line", a real state.
     TURN_REQUEST_NOTICED,
+    # BRIEF 556, added 2026-11-18: key presence, None is "no line".
+    TURN_REQUEST_BID_CAUSE,
 })
 
 
@@ -630,6 +639,8 @@ def build_turn_request_row(
     scene_sha: str | None = None,
     #: BRIEF 463 (5): the line the fitted tail carried, or None.
     noticed: Mapping[str, Any] | None = None,
+    #: BRIEF 556: the bid's cause line the fitted tail carried, or None.
+    bid_cause: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Enough to rebuild this request's body exactly, and nothing else.
 
@@ -729,6 +740,11 @@ def build_turn_request_row(
             "text": str(noticed.get("text") or ""),
             "strength": noticed.get("strength"),
             "ledger_id": noticed.get("ledger_id"),
+        },
+        TURN_REQUEST_BID_CAUSE: None if not bid_cause else {
+            "at": bid_cause.get("at"),
+            "state": bid_cause.get("state"),
+            "text": str(bid_cause.get("text") or ""),
         },
     }
 

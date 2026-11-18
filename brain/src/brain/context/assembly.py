@@ -763,6 +763,13 @@ class LiveBlockSource:
 
         return _own_line.block(self.store, session_id=session_id)
 
+    def bid_cause(self, now: float) -> tuple[str, dict[str, Any] | None]:
+        """BRIEF 556: the line for the robot's own last wordless act and its
+        record (`brain.social.last_bid.block`), or ("", None). Read-only."""
+        from ..social import last_bid as _last_bid
+
+        return _last_bid.block(self.store, now=now)
+
     def self_block(self, now: float, prelude: str = "", inner: bool = False,
                    turn: str | None = None) -> str:
         rows = {key: self._state(key) for key, _ in SELF_LINES}
@@ -801,6 +808,9 @@ class AssembledContext:
     #: fitted tail kept it (`text`, `strength`, `ledger_id`, `rule`), or None.
     #: The engine records it on the request's row and spends it at the reply.
     noticed: Mapping[str, Any] | None = None
+    #: BRIEF 556: the bid's cause line this prompt CARRIED (`at`, `state`,
+    #: `text`), or None. The engine records it on the request's row.
+    bid_cause: Mapping[str, Any] | None = None
 
     @property
     def slot_names(self) -> tuple[str, ...]:
@@ -839,6 +849,10 @@ PAGE_ON_TURN_SLOT = "page_on_turn"
 #: words, protected, and the budget widens by its size, so nothing else in
 #: the tail gives ground for it. No slot at all otherwise (110 B.2's rule).
 OWN_LINE_SLOT = "own_line"
+#: BRIEF 556: why the robot just moved on its own (`brain.social.last_bid.
+#: line`): one plain line, just above his words, protected, the budget widened
+#: by its size (506's rule), spent by 355's take-up. No slot otherwise.
+BID_CAUSE_SLOT = "bid_cause"
 #: BRIEF 465 (1): the inner life's private observation and frame, the LAST
 #: block of its pass's user message (never the system position).
 INNER_FRAME_SLOT = "inner_frame"
@@ -1436,6 +1450,7 @@ class ContextAssembler:
         #: BRIEF 463 (5): the line the fitted tail carried, for the row.
         noticed: dict[str, Any] | None = None
         picked: dict[str, Any] | None = None
+        bid_cause: dict[str, Any] | None = None
         if sealed_only:
             # TASK 46, the tail item: the prompt ENDS AT THE SEALED BOUNDARY.
             # No live blocks are even rendered -- not trimmed to nothing,
@@ -1570,6 +1585,15 @@ class ContextAssembler:
                 slots.insert([s.name for s in slots].index("user"),
                              TailBlock(OWN_LINE_SLOT, own, protected=True))
                 budget += self.count_tokens(own)
+            #: BRIEF 556: why it just moved, nearest his words of all.
+            if (not inner_life and self.live is not None
+                    and hasattr(self.live, "bid_cause")):
+                why_text, why_row = self.live.bid_cause(stamp)
+                if why_text:
+                    slots.insert([s.name for s in slots].index("user"),
+                                 TailBlock(BID_CAUSE_SLOT, why_text, protected=True))
+                    budget += self.count_tokens(why_text)
+                    bid_cause = why_row
             if inner_life:
                 #: BRIEF 465 (1): THE FRAME IS LAST AND WHOLE. The directive
                 #: leaves the system position for its own slot at the end of
@@ -1607,6 +1631,11 @@ class ContextAssembler:
                            "ledger_id": picked["ledger_id"], "key": picked["key"],
                            "rule": picked["rule"]}
             directive = next((b.text for b in fitted if b.name == SYSTEM_CONTEXT_SLOT), "")
+            #: BRIEF 556: recorded only as the fitted tail CARRIED it, whole.
+            if bid_cause is not None and not any(
+                    b.name == BID_CAUSE_SLOT and b.text == bid_cause.get("text")
+                    for b in fitted):
+                bid_cause = None
         prefix = self.prefix
         history_text = region.region_text() if region is not None else ""
         prefix_tokens = (self.aligned.tokens_after if self.aligned
@@ -1641,7 +1670,7 @@ class ContextAssembler:
             history_tokens=region.tokens if region is not None else 0,
             history_turns=region.turns if region is not None else 0,
             history_blocks=region.blocks if region is not None else 0,
-            noticed=noticed)
+            noticed=noticed, bid_cause=bid_cause)
 
     # -- task 98: what the console shows ------------------------------------
     def _record_prompt(self, *, session_id: str, stamp: float, sealed_only: bool,

@@ -184,8 +184,14 @@ def _self_state(store) -> dict[str, Any]:
 
 
 def _just_now(store, *, now: float) -> list[str]:
-    return [line for line in compose(_self_state(store), now=now)
-            if line.startswith("Just now")]
+    """The kept act's line as the turn carries it: BRIEF 556 MOVED a wordless
+    act of its own to its own tail slot (`last_bid.line`); an answer to his
+    look stays in the Self block. Both are read."""
+    state = _self_state(store)
+    lines = [line for line in compose(state, now=now) if line.startswith("Just now")]
+    slot = last_bid.line(state.get(last_bid.STATE_KEY), now=now,
+                         agenda=state.get(agenda.STATE))
+    return lines + ([slot] if slot else [])
 
 
 def _kept_at(store) -> float:
@@ -268,7 +274,8 @@ def _four_states(store) -> tuple[Rig, dict[str, float]]:
     assert out["performed"] is True, (out, r.task.dropped)
     ats["none"] = _kept_at(store)
 
-    r.advance(120.0)
+    #: BRIEF 556: past the last own act's window, or it would be kept.
+    r.advance(last_bid.window_s() + 1.0)
     assert r.answerer.answer(OPENING | {"who": WHO}) is not None
     ats["answer"] = _kept_at(store)
     return r, ats
@@ -284,10 +291,14 @@ def test_each_state_renders_its_own_line_and_none_invents_a_cause(store, monkeyp
     r.perform(r.decide(_candidate(store, key, now=t0)))
     at = _kept_at(store)
     (line,) = _just_now(store, now=at + 12.0)
-    assert line == ("Just now: you looked over with a little gesture toward Ryan "
-                    "12 s ago because “lamp base” caught your attention; you had "
-                    "nothing in mind to tell Ryan, and if asked you may say "
-                    "exactly that")
+    #: BRIEF 556 MOVED THESE THREE PINS: the act as he saw it, a curiosity in
+    #: its own question (not its label), and the true answer to "what's up?"
+    #: in place of "you may say exactly that [nothing]".
+    true = " " + last_bid.TRUE_ANSWER
+    nothing = " " + last_bid.NOTHING_MORE
+    assert line == ("You looked over at Ryan, flashed your eyes and made a little "
+                    "sound a moment ago because this was on your mind: “A lamp "
+                    "base has appeared where there was none”." + nothing + true)
 
     r.advance(300.0)
     felt = _felt("music_absent", text="quiet, where there's usually music")
@@ -295,23 +306,24 @@ def test_each_state_renders_its_own_line_and_none_invents_a_cause(store, monkeyp
     at = _kept_at(store)
     (line,) = _just_now(store, now=at + 5.0)
     #: THE DRIVE BY ITS NAME, in its producer's own words; untargeted, so nobody named.
-    assert line == ("Just now: you looked over with a little gesture toward the "
-                    "person here 5 s ago because the room felt out of its usual "
-                    "rhythm: quiet, where there's usually music; you had nothing in "
-                    "mind to tell the person here, and if asked you may say exactly "
-                    "that")
+    assert line == ("You looked over, flashed your eyes and made a little sound a "
+                    "moment ago because the room felt out of its usual rhythm: "
+                    "quiet, where there's usually music." + nothing + true)
 
     r.advance(300.0)
     r.perform(r.decide(_felt("music_unusual")))
     at = _kept_at(store)
     (line,) = _just_now(store, now=at + 5.0)
-    assert line == ("Just now: you looked over with a little gesture toward the "
-                    "person here 5 s ago with nothing in particular in mind; you "
-                    "had nothing in mind to tell the person here, and if asked you "
-                    "may say exactly that")
-    assert "music_unusual" not in line and "because" not in line
+    #: BRIEF 556: a producer with no words is said by its true kind, plainly
+    #: -- still never its slug.
+    assert line == ("You looked over, flashed your eyes and made a little sound a "
+                    "moment ago because the room felt out of its usual rhythm." +
+                    nothing + true)
+    assert "music_unusual" not in line
 
-    r.advance(300.0)
+    #: BRIEF 556: an answer never replaces an own act he has not heard, so
+    #: this one comes after the last act's window.
+    r.advance(last_bid.window_s() + 1.0)
     r.answerer.answer(OPENING | {"who": WHO})
     at = _kept_at(store)
     (line,) = _just_now(store, now=at + 3.0)

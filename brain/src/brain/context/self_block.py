@@ -430,6 +430,12 @@ def _just_now(ctx: Ctx) -> str:
         return ""
     #: BRIEF 367 (2): a row with no `state` is a 355 row, which kept only wants.
     state = _text(row.get("state")) or _last_bid.STATE_WANT
+    #: BRIEF 556: A WORDLESS ACT OF ITS OWN IS THE TAIL SLOT'S, never this
+    #: line's (`last_bid.line`, `assembly.BID_CAUSE_SLOT`): here it was 93 of
+    #: the block's 130 tokens and told the model it had nothing to say. An
+    #: answer to his look and a spoken rung keep this line.
+    if row.get("rung") in _last_bid.SLOT_RUNGS and state in _last_bid.SLOT_STATES:
+        return ""
     if state != _last_bid.STATE_WANT:
         return _just_now_wantless(row, state=state, age=age)
     if not want:
