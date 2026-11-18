@@ -542,3 +542,57 @@ Ryan ruled on all four questions on 2026-11-17. His words, and what each fixes:
   ruled on with a reason and reaching a turn a landing late, and by gists saying what
   a thing is, never an open question.
 - The nightly pass grows by one call per touched or due page.
+
+## 8. Draft code notes
+
+Branch `draft/topic-pages`, ten commits, one per landing. Written on a box with no
+pytest: every test is WRITTEN and compiled, none has been run. The mind side was
+smoke-run once on a dict store. Where the code differs from the text above, and why:
+
+- **Ids.** A person page's id is `fact.<who>`'s hyphen slug (`pages.person_id`);
+  `mind.people` keys use spaces, so a record joins through that function, not by an
+  equal string. A subject entry that already sits under a person's slug (a finding
+  can mint "Allison" first) is promoted to a person page; a person and a subject are
+  never merged.
+- **`page.kept`.** A fifth membership event, not in section 4: without it "the
+  writer kept this candidate" could not be rebuilt from the series.
+- **Snapshots.** A `page.filed` row for a finding, a goal or a question's answer
+  carries `text`: a goal keeps only its newest four findings. No raw row is touched.
+- **Standings.** A marked moment is `thought` (the table has no word for "it
+  happened"), so a moment never backs a known line. A resolved question's answer is
+  its own member, `<key>#answer`, with the standing of how it was answered.
+- **Vectors (3.4).** Not in `embeddings`: each page's vector is its own state row,
+  `mind.page_vector.<id>`, compared in plain code. The design's second option, chosen
+  because a filtered vec0 search could not be run here. So no `vector_id` on the page
+  row, and automatic recall is unchanged by construction.
+- **Links** are kept on the page rows and as ledger rows, but are NOT rebuilt from
+  the ledger if a page row is lost (members are).
+- **The index** is rendered fresh at boot and at the 04:00 rebuild only; there is no
+  prelude rebuild "after the nightly pass", so a card written after 04:00 reaches the
+  index a day late. It sits above "On my mind", which re-seals during the day.
+- **The card call** cites rows by per-call tokens (`r1`, `d1.2`, `l1`), not by ref.
+  A night with no gateway is `ok` and leaves pages due; only "no model answered and
+  nothing written" is deferred.
+- **Steering.** "Asks a known thing" is the one matcher's turn mode with the
+  subject's own name left out (else every step about Allison matches every line about
+  her). It is applied where a step is written (`do_before_ask`), not to a nightly
+  `new` goal. "A lookup first" is: search route; `asked` only once the lookup was
+  tried and the line is still missing. Gaps are re-armed every night for every active
+  carded page.
+- **Revision** constants (`WANT_PER_DAY`, `BAR_RAISE`, the half-lives) are working
+  values. A linked page's rewrite nudges by a quarter of an event, once.
+- **Digests.** One digest call per page per night, a span of half the bound;
+  candidates are never digested; a superseded digest is kept, marked `merged_into`.
+- **Aliases** must be grounded: every content word of a name is in a knowable row
+  the call was shown, and no other page goes by it.
+- **Forgetting** fades the interest entry and marks it, so no later touch revives it.
+  GAP: the assembler's in-memory list keeps a forgotten page's `short` form until the
+  next prelude build or re-seal.
+- **Not built:** a knob for any of it; `/health` keys; reviving a quiet page on a
+  turn (that would be a write on the turn path); write-time filing of a marked
+  moment (the nightly matcher files it); the day's episode as a row is read by a
+  guess at its shape (`DRAFT-UNVERIFIED`).
+- **Will move on landing:** the tool inventory and sealed-prefix pins (`recall_memory`
+  gains `depth` and one clause on `about`), every test that compares an interest
+  entry whole (entries gain `id` and `kind`), and `tests/test_import_smoke.py` if it
+  lists modules.
