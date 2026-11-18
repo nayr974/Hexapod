@@ -1063,6 +1063,9 @@ EXPECTED_SITES = {
         "449: a glance is pursued by looking",
     ("mind/src/mind/pursuit.py", "asked_rows", "is_arm"):
         "449: the asked route's item is a question, never an arm",
+    #: BRIEF 541: a topic page files a question of his, never an arm.
+    ("mind/src/mind/pages.py", "collect_keyed", "is_arm"):
+        "541: a page files his questions, never the arms",
 }
 
 #: The per-site read COUNT, because a set alone loses a second read at one
@@ -1099,6 +1102,7 @@ EXPECTED_READS = {
     ("mind/src/mind/curiosity.py", "near_open", "is_glance"): 1,
     ("mind/src/mind/pursuit.py", "route_of", "is_glance"): 1,
     ("mind/src/mind/pursuit.py", "asked_rows", "is_arm"): 1,
+    ("mind/src/mind/pages.py", "collect_keyed", "is_arm"): 1,
 }
 
 #: **AN IMPORT IS NOT A READ AND IS NOT COUNTED, EITHER WAY ROUND.** A plain
