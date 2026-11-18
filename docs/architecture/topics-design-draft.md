@@ -590,8 +590,9 @@ smoke-run once on a dict store. Where the code differs from the text above, and 
   next prelude build or re-seal.
 - **Not built:** a knob for any of it; `/health` keys; reviving a quiet page on a
   turn (that would be a write on the turn path); write-time filing of a marked
-  moment (the nightly matcher files it); the day's episode as a row is read by a
-  guess at its shape (`DRAFT-UNVERIFIED`).
+  moment (the nightly matcher files it). The day's episode (`DRAFT-UNVERIFIED` in
+  the draft) was read and fixed by 542: `episodic.episode_text` of the day before's
+  and the day's `episodes[]` entry, since `pages` (45) runs before `episodic` (56).
 - **Will move on landing:** the tool inventory and sealed-prefix pins (`recall_memory`
   gains `depth` and one clause on `about`), every test that compares an interest
   entry whole (entries gain `id` and `kind`), and `tests/test_import_smoke.py` if it

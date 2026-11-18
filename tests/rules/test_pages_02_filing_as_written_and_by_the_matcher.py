@@ -61,7 +61,8 @@ def test_the_night_does_not_file_it_again(store) -> None:
 
     H.run_pages(store, at)
 
-    assert len([r for r in H.events(store, pages.EV_FILED) if r["ref"] == key]) == 1
+    (row,) = [r for r in H.events(store, pages.EV_FILED) if r["ref"] == key]
+    assert row["via"] == pages.VIA_WRITER, "the night filed it, not its writer"
 
 
 def test_a_question_with_a_topic_is_filed_as_it_is_noted(store) -> None:
@@ -230,7 +231,7 @@ def test_a_second_night_files_no_candidate_twice(store) -> None:
     at = H.wall(store)
     H.told_fact(store, "Allison", "Allison is his partner")
     H.his_turn(store, "Allison and I are off to Tofino next month")
-    H.run_pages(store, at)
+    assert H.run_pages(store, at)["candidates"] >= 1
     first = len(H.events(store, pages.EV_FILED))
 
     again = H.run_pages(store, at)
