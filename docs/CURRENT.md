@@ -2397,7 +2397,16 @@ renders is retired. THE 08:50Z PASS: 6 of 14 card calls were GatewayFailed BadJs
 resumed run: the 545 restart (08:49:16Z) fell inside the window (08:45-11:45Z). RULED: NO RESTART HOLD for the
 window (decision 157, one restart per landing); what a mid-window restart loses is named in 553's DONE as a
 defect or as nothing. 549's three nights of links count from the night of 11-19 (08:45Z).
-Next: 553, 550; 549 on a go; HIS WORD on the call; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+553 DONE (2026-11-18 16:09Z; 5abea882 on origin 15:57:49Z 11-18, published 15:58:18Z, W1 E0, the W older: 554). Cause:
+card and digest calls used MODEL_MAX_TOKENS 500 while the fullest card the bounds allow is 1,233 tokens; all
+three live wordings are what json.loads says of a cut reply. Now `card_ceiling` 1,233 + 73 per proposed link,
+`digest_ceiling` 515; one retry naming the error (PARSE_RETRIES 1), inside the leg's wall; a second failure
+goes to `card_failed` (page unchanged, first next night); a failed call logs at WARNING with page, error,
+length, finish reason; `card_try` on the review page. The 08:49Z restart lost nothing (no page record dated
+08:47-08:49; the resumed run reached all 14). First live counts on this code: the 11-19 08:45Z pass. NOW
+BRIEFED: 554 ("the model called 'web_fetch' but this request offered no tools", 19 times since brain.log.14,
+latest 16:05:26Z on his turn); 555 (other `call_json` failures in nightly children never reach brain.log).
+Next: 550, 554, 555; 549 on a go; HIS WORD on the call; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2815,7 +2824,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 553 (a card call with bad JSON still ends in a card) -> 550 (topic pages, a landing each; 549 waits) -> then briefs from it and his reports. THE PLANNING
+party once 347 is done. Order: 550 -> 554 (a tool call on a tools-free turn still ends in a reply) -> 555 (a nightly child's failed model call reaches the log) (topic pages, a landing each; 549 waits) -> then briefs from it and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -2838,7 +2847,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 553 (`docs/tasks/553-a-card-call-that-returns-bad-json-still-ends-in-a-card.md`): NOW; then 550 (`docs/tasks/550-pages-10-people-aliases-forget.md`) from `draft/topic-pages` 1d6d9f228 (549 waits for a go after three nights of 548). 476-552 LANDED (548: 62e96a77); 518, 523, 524, 529 reads, no commit.
+2a. 550 (`docs/tasks/550-pages-10-people-aliases-forget.md`): NOW, from `draft/topic-pages` 1d6d9f228; then 554 (`docs/tasks/554-a-tool-call-on-a-turn-with-no-tools-still-ends-in-a-reply.md`), 555 (`docs/tasks/555-a-nightly-child-s-failed-model-call-reaches-the-log.md`); 549 waits for a go after three nights of 548 (from 11-19 08:45Z). 476-553 LANDED (553: 5abea882); 518, 523, 524, 529 reads, no commit.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
