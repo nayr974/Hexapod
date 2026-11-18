@@ -49,6 +49,7 @@ from .residents import (
     ACTIVE_CAP,
     ARM_SALIENCE,
     BUDGET_CAPS,
+    CURIOSITY_CLOSED,
     DECAY_STATE,
     DURABLE_ABANDON_S,
     EPHEMERAL_ABANDON_S,
@@ -74,9 +75,6 @@ from .residents import (
 )
 from .residents import (
     _raw as _raw_row,
-)
-from .residents import (
-    _write as _write_row,
 )
 
 log = logging.getLogger("mind.curiosity")
@@ -125,7 +123,7 @@ PROGRESS_EMOTE = ("curious", 0.15)
 RESOLVE_PERSON_WARM = 0.05
 
 OPEN_STATUSES = ("open", "pursuing")
-CLOSED_STATUSES = ("archived", "abandoned", "resolved")
+CLOSED_STATUSES = CURIOSITY_CLOSED
 RESOLVED = "resolved"
 
 #: Words that carry no topic. Kept small on purpose: s11's rule is "open-vocab
@@ -236,15 +234,23 @@ def habituate(store: StoreLike, key: str, *, now: float) -> float | None:
     being thought about, so it must not keep a stale glance from abandonment.
     """
     try:
-        row = _raw_row(store, str(key or ""))
-        if row is None or not is_open(row):
+        knob = habituation()
+        got: dict[str, float] = {}
+
+        def change(row: dict[str, Any] | None) -> dict[str, Any] | None:
+            if row is None or not is_open(row):
+                return None
+            got["new"] = habituation_factor(row, now) * knob
+            row[HABITUATION_FIELD] = round(got["new"], 6)
+            row[HABITUATED_AT_FIELD] = round(float(now), 3)
+            return row
+
+        #: BRIEF 546: a compare-and-set (`common.cas_row`), so a spend never
+        #: writes a row the other process resolved meanwhile back to open.
+        if cas_row(store, str(key or ""), change, writer=ROW_WRITER) is None:
             return None
-        new = habituation_factor(row, now) * habituation()
-        row[HABITUATION_FIELD] = round(new, 6)
-        row[HABITUATED_AT_FIELD] = round(float(now), 3)
-        _write_row(store, key, row)
         _render(store, now)
-        return new
+        return got["new"]
     except Exception:  # noqa: BLE001 - a missed spend never costs the act
         log.warning("curiosity: %s could not be habituated", key, exc_info=True)
         return None
@@ -373,9 +379,15 @@ def retire(store: StoreLike, key: str, *, now: float, by: int, why: str,
     stamp = {"retracted_by": int(by), "retracted_why": why}
     if is_open(row):
         residents.drop_curiosity(store, key, now, kind, fields=stamp)
-    else:
-        store.set("state", key, {"json": {**dict(row), **stamp}}, writer=residents.WRITER)
-    return True
+        return True
+
+    def change(now_row: dict[str, Any] | None) -> dict[str, Any] | None:
+        if now_row is None or now_row.get("retracted_by") is not None:
+            return None
+        return {**now_row, **stamp}
+
+    #: BRIEF 546: the closed row's stamp, a compare-and-set.
+    return cas_row(store, key, change, writer=residents.WRITER) is not None
 
 
 def armed(store: StoreLike, now: float, *, limit: int) -> list[dict[str, str]]:
@@ -755,23 +767,30 @@ def progress(
     range its own contract promised.
     """
     now = time.time() if now is None else now
-    row = _raw_row(store, key)
-    if row is None or not is_open(row):
-        return {"ok": False, "why": "no open curiosity"}
     note = truncate(str(note or "").strip(), 300)
-    if note:
-        ring = list(row.get("log") or [])
-        ring.append({"ts": iso(now), "note": note})
-        row["log"] = ring[-PROGRESS_LOG:]
-        row["status"] = "pursuing"
-    if salience_delta is not None:
-        row["salience"] = round(
-            max(0.0, min(1.0, as_float(row.get("salience"), ARM_SALIENCE) + float(salience_delta))),
-            6,
-        )
-    row["last_touched_ts"] = now
-    row["last_decay_ts"] = now
-    _write_row(store, key, row)
+
+    def change(row: dict[str, Any] | None) -> dict[str, Any] | None:
+        if row is None or not is_open(row):
+            return None
+        if note:
+            ring = list(row.get("log") or [])
+            ring.append({"ts": iso(now), "note": note})
+            row["log"] = ring[-PROGRESS_LOG:]
+            row["status"] = "pursuing"
+        if salience_delta is not None:
+            row["salience"] = round(max(0.0, min(1.0, as_float(
+                row.get("salience"), ARM_SALIENCE) + float(salience_delta))), 6)
+        row["last_touched_ts"] = now
+        row["last_decay_ts"] = now
+        return row
+
+    #: BRIEF 546: a compare-and-set (`common.cas_row`): a step noted while the
+    #: other process resolved the row never writes it back to `pursuing`, and
+    #: a note the other process logged meanwhile is kept. The emote and the
+    #: render follow the write that landed, once.
+    row = cas_row(store, key, change, writer=ROW_WRITER)
+    if row is None:
+        return {"ok": False, "why": "no open curiosity"}
     if note and emote is not None:
         _emote(emote, *PROGRESS_EMOTE)
     _render(store, now)
@@ -820,25 +839,36 @@ def resolve(
     caller's rows are byte-equal to before.
     """
     now = time.time() if now is None else now
-    row = _raw_row(store, key)
-    if row is None:
-        return {"ok": False, "why": "no such curiosity"}
-    question = str(row.get("question") or "")
     via = str(via or "").strip()
     source = str(source or "").strip()
     if via and via not in RESOLVE_VIAS:
         return {"ok": False, "why": f"unknown route {via!r}"}
-    frivolous = not (row.get("log") or []) and not source
-    row["status"] = "resolved"
-    row["answer"] = truncate(str(answer or ""), 600)
-    row["resolved_at"] = iso(now)
-    row["resolved_frivolous"] = frivolous
-    if via:
-        row["resolve_via"] = truncate(via, 40)
-    if source:
-        row["resolved_source"] = truncate(source, 500)
-    row["last_touched_ts"] = now
-    _write_row(store, key, row)
+
+    def change(row: dict[str, Any] | None) -> dict[str, Any] | None:
+        if row is None:
+            return None
+        row["status"] = "resolved"
+        row["answer"] = truncate(str(answer or ""), 600)
+        row["resolved_at"] = iso(now)
+        #: Read from the row AS IT IS NOW: a step the other process logged
+        #: meanwhile is a pursuit, and the resolve is not frivolous.
+        row["resolved_frivolous"] = not (row.get("log") or []) and not source
+        if via:
+            row["resolve_via"] = truncate(via, 40)
+        if source:
+            row["resolved_source"] = truncate(source, 500)
+        row["last_touched_ts"] = now
+        return row
+
+    #: BRIEF 546: a compare-and-set (`common.cas_row`), so a step logged by
+    #: the other process between the read and the write is not lost. Every
+    #: side effect below (his answer kept, the refractory stamp, mood, emote,
+    #: the person) follows the write that landed and runs once.
+    row = cas_row(store, key, change, writer=ROW_WRITER)
+    if row is None:
+        return {"ok": False, "why": "no such curiosity"}
+    question = str(row.get("question") or "")
+    frivolous = bool(row.get("resolved_frivolous"))
     #: BRIEF 540 (1): HIS ANSWER IS KEPT WHERE RECALL READS. `recall_memory`
     #: never reads a `curiosity.` row, so an answer left only on it was kept
     #: nowhere findable unless the model also called `remember_fact`. Both
@@ -953,6 +983,18 @@ def touched_at(row: Mapping[str, Any]) -> float | None:
     return None
 
 
+def _decayed(now: float) -> Any:
+    """BRIEF 546: the decay commit's change to one row, a pure function of
+    the row (`common.cas_row`): None for a row no longer open."""
+    def change(row: dict[str, Any] | None) -> dict[str, Any] | None:
+        if row is None or not is_open(row):
+            return None
+        row["salience"] = round(decayed_salience(row, now), 6)
+        row["last_decay_ts"] = now
+        return row
+    return change
+
+
 def decay_curiosities(store: StoreLike, now: float) -> dict[str, Any]:
     """`curiosity.py:35,41,538-591`: the decay commit and the three budgets.
 
@@ -1023,8 +1065,14 @@ def decay_curiosities(store: StoreLike, now: float) -> dict[str, Any]:
         if stale is not None and not row.get("ephemeral") and stale >= DURABLE_ABANDON_S:
             archive(key, "durable untouched 30 d")
             continue
-        _write_row(store, key, row)
-        live.append((key, row, row["salience"]))
+        #: BRIEF 546: the decay is put on the row AS IT IS NOW (a compare-
+        #: and-set), so a row the other process resolved, or touched, since
+        #: the pass read it is never written back to open or to the older
+        #: touch. A row that closed meanwhile is out of the budgets.
+        landed = cas_row(store, key, _decayed(now), writer=ROW_WRITER)
+        if landed is None:
+            continue
+        live.append((key, landed, landed["salience"]))
 
     #: **295: THE ROW DECIDES, NOT THE KEY**, and STEP 2 adds the fourth
     #: budget. `curiosity_budget` is the one owner of "which budget is this

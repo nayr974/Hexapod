@@ -47,6 +47,7 @@ from .common import (
     append_ledger,
     as_float,
     as_int,
+    cas_row,
     epoch,
     half_life_scale,
     iso,
@@ -1168,6 +1169,11 @@ def drop_kind(why: str) -> str:
     return "other"
 
 
+#: BRIEF 546: the closed statuses (`curiosity.CLOSED_STATUSES` is this tuple):
+#: a row in one of them is never archived over.
+CURIOSITY_CLOSED = ("archived", "abandoned", "resolved")
+
+
 def drop_curiosity(store: StoreLike, key: str, now: float, why: str, *,
                    fields: Mapping[str, Any] | None = None) -> None:
     """Archive one row. `curiosity.py:576-591`: the overflow is abandoned.
@@ -1182,15 +1188,23 @@ def drop_curiosity(store: StoreLike, key: str, now: float, why: str, *,
     `curiosity.<slug>` key is his content, which is why the state table's keys
     are counted by prefix and never listed.
     """
-    row = _raw(store, key)
+    def change(row: dict[str, Any] | None) -> dict[str, Any] | None:
+        #: BRIEF 546: only a row still OPEN is archived: one the other
+        #: process resolved since the caller read it keeps its answer.
+        if row is None or row.get("status") in CURIOSITY_CLOSED:
+            return None
+        row["status"] = "archived"
+        row["archived_at"] = iso(now)
+        row["archived_why"] = why
+        #: BRIEF 396: a caller's own marks on the same write (the retraction's id).
+        row.update(dict(fields or {}))
+        return row
+
+    #: BRIEF 546: a compare-and-set (`common.cas_row`), put on the row as it
+    #: is now; nothing written, no ledger row, when it is no longer open.
+    row = cas_row(store, key, change, writer=WRITER)
     if row is None:
         return
-    row["status"] = "archived"
-    row["archived_at"] = iso(now)
-    row["archived_why"] = why
-    #: BRIEF 396: a caller's own marks on the same write (the retraction's id).
-    row.update(dict(fields or {}))
-    _write(store, key, row)
     #: AFTER the write, so a row that failed to archive leaves no record saying
     #: it did; and never raising, because accounting must not cost the drop.
     try:
