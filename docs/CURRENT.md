@@ -2422,7 +2422,14 @@ then LOOKUP_UNFINISHED_LINE "Sorry, I couldn't finish looking that up."; once pe
 source and cause. Audit entry on row 3.3 (the brief's section 6 was the wrong number).
 DECISION 204 (2026-11-18 19:12Z): a bid still has no reason when he asks (eyes flashed; "What's up?"; "Not much, I'm just
 sitting here."). Brief 556.
-Next: 555, 556; 549 on a go; HIS WORD on the call; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+555 DONE (2026-11-18 19:35Z; 7fbcebf6, a19e8976 on origin 19:24:07Z 11-18, published 19:24:26Z, W1 E0, the W older:
+`web_search failed` (google 403, mojeek 200, ddg 202, then raised; 5 times in brain.log..5.gz)). `call_json`
+logs ONE WARNING per failed call (consumer, about, kind, reply chars, finish_reason); `stream_json` gets the
+finish reason via `UsageDelta`; a success carries it over the pipe (`card_try` shows "stop"). OPEN, read from
+the next window's warnings, no brief until they show a cut: ceilings under unbounded schemas (episodic 900,
+people.curate 500, intentions.mint 300, rituals.author 300, goals.first_step 700, comprehend 1600). Noted:
+the clock-shift plugin breaks a test that pickles a date into a spawned child.
+Next: 556; the 11-19 08:45Z window's counts; 549 on a go; HIS WORD on the call; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2863,7 +2870,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 555 (`docs/tasks/555-a-nightly-child-s-failed-model-call-reaches-the-log.md`): NOW, in its gate; then 556 (`docs/tasks/556-asked-whats-up-after-a-bid-the-robot-says-what-it-wanted.md`); then the 11-19 08:45Z night's counts; 549 waits for a go after three nights of 548. 476-554 LANDED (554: b6aa6f09); 518, 523, 524, 529 reads, no commit.
+2a. 556 (`docs/tasks/556-asked-whats-up-after-a-bid-the-robot-says-what-it-wanted.md`): NOW (his turn is turns.id 32146, 19:11:19Z); then, after the 11-19 08:45Z window: the page's pass counts and `grep -c "becoming: the .* call failed"` with each line's consumer; 549 waits for a go after three nights of 548. 476-555 LANDED (555: a19e8976); 518, 523, 524, 529 reads, no commit.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
