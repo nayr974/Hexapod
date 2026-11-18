@@ -956,6 +956,53 @@ def match_page(text: object, entry: Mapping[str, Any], lexicon: Any = None) -> A
     return _subject.Match()
 
 
+#: `forget_fact`'s mark on a fact row (`brain.tools.memory.FACT_RETRACTED`,
+#: held equal by test): he had it forgotten. A replaced fact is not this.
+FACT_FORGOTTEN = "retracted"
+#: How many of his turns one run answered are read for a forgotten fact.
+TOLD_IN_TURNS = 4
+
+
+def forgotten_told(store: StoreLike) -> dict[str, frozenset[str]]:
+    """543: `{turn ref: the words of the forgotten facts it told}`. A fact's
+    `run_id` is the run that answered the turn he told it in. Reads only;
+    never raises (an unread fact keeps the turn a plain candidate)."""
+    from . import subject as _subject
+
+    out: dict[str, frozenset[str]] = {}
+    try:
+        for _key, payload in _fact_rows(store):
+            rid = str(payload.get("run_id") or "").strip()
+            if payload.get("status") != FACT_FORGOTTEN or not rid:
+                continue
+            gone = frozenset(_subject.words(payload.get("fact")))
+            for row in store.query("turns", where={"run_id": rid, "role": "user"},
+                                   limit=TOLD_IN_TURNS):
+                ref = f"t{row.get('id')}"
+                out[ref] = out.get(ref, frozenset()) | gone
+    except Exception:  # noqa: BLE001 - a read never costs the pass
+        log.warning("pages: the forgotten facts' turns could not be read", exc_info=True)
+    return out
+
+
+def match_page_without(text: object, gone: frozenset[str], entry: Mapping[str, Any],
+                       lexicon: Any = None) -> Any:
+    """`match_page` with the words in `gone` taken out of the text first (its
+    initials and runs that rest on them too): is the text on the page by its
+    OWN words, not a forgotten fact's? Pure."""
+    from . import subject as _subject
+
+    said = _subject.words(text)
+    left = _subject.Words(
+        frozenset(said) - gone, said.initials - gone,
+        {k: v for k, v in said.phrases.items() if k not in gone and not set(v) & gone})
+    for name in page_names(entry):
+        found = _subject.turn_on_words(left, _subject.words(name), lexicon)
+        if found:
+            return found
+    return _subject.Match()
+
+
 def collect_matched(store: StoreLike, state: Mapping[str, Any], digest: Any,
                     target_date: _date, *, tz: str = DEFAULT_TZ) -> list[dict[str, Any]]:
     """Route 3: the day's rows the one matcher puts on a page, as CANDIDATES
@@ -970,6 +1017,10 @@ def collect_matched(store: StoreLike, state: Mapping[str, Any], digest: Any,
     lex = _subject.lexicon(store, interests_state=state)
     live = [e for e in interests.entries(state, status=None)
             if not e.get(interests.MERGED_INTO_FIELD) and e.get(interests.ID_FIELD)]
+    #: 543 (planning's ruling): a turn whose only tie to a page is a fact he
+    #: has since had forgotten is no candidate for it, so the card writer
+    #: cannot bring the fact back through its turn. Nothing is unfiled.
+    told = forgotten_told(store)
     out: list[dict[str, Any]] = []
     for row in texts:
         for entry in live:
@@ -977,6 +1028,8 @@ def collect_matched(store: StoreLike, state: Mapping[str, Any], digest: Any,
             if pid == row["own"]:
                 continue
             found = match_page(row["text"], entry, lex)
+            if found and row["kind"] == K_TURN and row["ref"] in told:
+                found = match_page_without(row["text"], told[row["ref"]], entry, lex)
             if found:
                 #: 542: a day's episode is rewritten each night and pruned
                 #: after 21 days, so its filing keeps the text it matched
@@ -1155,7 +1208,7 @@ __all__ = [
     "VIA_KEY", "VIA_MATCHED", "VIA_WRITER", "all_pages", "collect_keyed", "counts_of",
     "collect_matched", "day_texts", "file_fact", "file_question", "file_written",
     "match_page", "moment_standing", "page_names", "withdraw",
-    "keep", "member_text",
+    "keep", "member_text", "FACT_FORGOTTEN", "forgotten_told", "match_page_without",
     "empty_page", "evidence_ref", "fact_standing", "fact_who", "file", "forgotten_ids",
     "is_page_id", "ledger_standing", "load_page", "lookup", "member", "members",
     "membership", "mint", "mint_refusal", "nightly", "page_key", "person_id",
