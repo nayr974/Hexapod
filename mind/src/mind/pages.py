@@ -927,6 +927,17 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
         if carried and not into.get("forgotten"):
             into["members"] = [*members(into), *carried]
             save_page(store, into, now=now)
+    #: 3.4 source 1: two pages holding the same kept row are linked, with no
+    #: model; then each page's `related` (its kept links, strongest first).
+    from . import page_links
+
+    relinked = page_links.drop_forgotten(pages, forgotten)
+    relinked |= page_links.shared(store, pages, now=now)
+    relinked |= page_links.refresh_related(pages, now=now)
+    for pid in sorted(relinked):
+        if not pages[pid].get("forgotten"):
+            save_page(store, pages[pid], now=now)
+    counts["linked"] = len(relinked)
     outcome = {"ok": True, "date": day, **counts, "pages": written,
                "forgotten": len(forgotten & set(pages))}
     try:

@@ -454,11 +454,36 @@ class NightlyWindow:
         else:
             payload = await asyncio.to_thread(self.pool.run, self.store, target_date=day)
         payload["job"] = job
+        #: TOPIC PAGES (3.4): one vector per rebuilt card and the link
+        #: proposals they give, here in the brain (the pass's children do
+        #: not import it), after the window and off the loop.
+        #: BRIEF 548: on the window's clock, read again now the pool is done
+        #: (the draft read the wall clock inside the job).
+        done = at or (scheduler.time.now() if scheduler is not None
+                      else _dt.datetime.now(_robot_zone()))
+        payload["page_vectors"] = await self._page_vectors(done.timestamp())
         self.last = payload
         states = {f["name"]: f["state"] for f in payload.get("faculties", [])}
         log.info("nightly: window for %s done: %s", day, states)
         payload["owed"] = {} if only else await self._run_owed(day)
         return payload
+
+    async def _page_vectors(self, now: float) -> dict[str, Any]:
+        """Never raises: the window is worth more than a link proposal. `now`
+        is the window's own clock. The draft's DRAFT-UNVERIFIED, read (548):
+        `self.gateway` is the brain's `Gateway` (`build_nightly` hands it
+        `brain.gateway`), whose async `embed(texts, *, query, deadline_s,
+        priority, tags)` is the one `recall.embed_turn` calls; a window run
+        with the gateway off (`BRAIN_NIGHTLY_GATEWAY=0`) embeds nothing and
+        still proposes over the vectors already held."""
+        try:
+            from ..context.page_vectors import embed_pages
+
+            gateway = self.gateway if self.config.gateway else None
+            return await embed_pages(self.store, gateway, now=now)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("nightly: the page vectors were not made (%s)", exc)
+            return {"embedded": 0, "proposed": [], "error": f"{type(exc).__name__}: {exc}"}
 
     async def _run_owed(self, today: _dt.date) -> dict[str, Any]:
         """Offer earlier dates that are still owed. **Task 232 step 2.**

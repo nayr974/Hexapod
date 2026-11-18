@@ -362,7 +362,10 @@ def test_every_writer_of_the_rows_is_a_guarded_writer() -> None:
             #: BRIEF 546: the unreached mark and the night's aging save it too.
             "page_cards.mark_unreached", "page_cards.age_page",
             #: BRIEF 547: the digest is applied to the page as it is now.
-            "page_cards.write_digest"} <= found
+            "page_cards.write_digest",
+            #: BRIEF 548: a proposed pair, the writer's rulings on it (the
+            #: other page's save) and a linked page's nudge.
+            "page_links.propose_pair", "page_links.rule", "page_links.nudge_linked"} <= found
 
 
 def test_the_guarded_saves_are_compare_and_sets(monkeypatch) -> None:

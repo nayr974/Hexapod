@@ -18,6 +18,7 @@ from typing import Any
 
 from mind import interests as mind_interests
 from mind import page_cards as mind_cards
+from mind import page_links as mind_links
 from mind import pages as mind_pages
 
 log = logging.getLogger("brain.console.pages")
@@ -173,6 +174,23 @@ def _why(member: Mapping[str, Any]) -> str:
     return why
 
 
+def apart_from(store: Any, pid: str, missing: list[str]) -> list[str]:
+    """The pages this one is held apart from (3.5), from the interests row's
+    `apart` pairs. A read; a failed read is named in `missing`."""
+    try:
+        state = mind_interests.load(store)
+    except Exception:  # noqa: BLE001
+        log.warning("console: the interests row could not be read", exc_info=True)
+        missing.append("state mind.interests")
+        return []
+    out = set()
+    for pair in state.get(mind_interests.APART_MEMBER) or ():
+        ids = [str(x) for x in pair] if isinstance(pair, (list, tuple)) else []
+        if len(ids) == 2 and pid in ids:
+            out.add(ids[1] if ids[0] == pid else ids[0])
+    return sorted(out)
+
+
 def page(store: Any, pid: str) -> dict[str, Any] | None:
     """One page: its row as stored, each member with why it is there, whether
     it is kept or a candidate, its standing and its own line, every unfiling
@@ -222,6 +240,19 @@ def page(store: Any, pid: str) -> dict[str, Any] | None:
         #: Landing 3: every level with each line's path, the versions with
         #: their change lists, and this page's last nightly run.
         "levels": levels(row, by_ref),
+        #: Landing 8: the links kept (with reason, source and strength now),
+        #: the proposals waiting on the writer, the pairs it refused, and the
+        #: pages this one is held apart from.
+        "links": {
+            "kept": [{**dict(x), "strength_now": round(mind_links.strength(x, time.time()), 4)}
+                     for x in (row.get("links") or ()) if isinstance(x, Mapping)],
+            "proposed": [dict(x) for x in (row.get("proposals") or ())
+                         if isinstance(x, Mapping)],
+            "refused": [str(x) for x in (row.get("refused_links") or ())],
+            #: BRIEF 548: the interests row's own list (the draft read the
+            #: page's newest series rows, which a busy page ran past).
+            "apart": apart_from(store, pid, missing),
+        },
         "versions": [{"rev": v.get("rev"), "ts": v.get("ts"), "why": v.get("why"),
                       "changes": v.get("changes"), "card": v.get("card")}
                      for v in mind_cards.versions(store, pid)],

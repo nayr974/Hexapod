@@ -490,3 +490,53 @@ def test_a_save_that_merged_over_a_withdrawal_still_marks_the_digest(small_bound
     g2, g3 = saved["digests"][1], saved["digests"][2]
     assert g2["stale"] is True and g3["stale"] is True
     assert "t21" not in g2["refs"] and "t21" not in g3["refs"]
+
+
+def test_a_stale_child_with_no_row_left_to_show_is_retired_and_its_parent_redone(
+        store, small_bound) -> None:
+    """BRIEF 548 (planning's rider on 547's edge): a stale digest is redone a
+    layer at a time, lowest first, and a parent waits while a child is
+    stale. A stale child whose rows are still members but none of which
+    renders any more (a gone turn, a fact out of force) had nothing to be
+    distilled from: the draft skipped it and left it stale, so its parent
+    waited for ever. It is retired, with no model call, and the parent is
+    then distilled again from its own layer the same night."""
+    small_bound()
+    page, _ = _layered({"t12"})
+    assert page_cards.restale(page, now=0.0)
+    #: None of these turn refs is a row in this store, so none renders: g1's
+    #: one row left (t11) cannot be shown to a call.
+    assert pages.save_page(store, page, now=1.0)
+    at = H.wall(store)
+    gateway = H.Gateway(digest_reply, card(known=[]))
+
+    H.run_cards(store, at, gateway)
+
+    assert [c["consumer"] for c in gateway.calls] == [page_cards.DIGEST_CONSUMER,
+                                                       page_cards.CONSUMER]
+    asked = H.shown_rows(gateway.calls[0]["messages"])
+    assert sorted(v.rsplit(") ", 1)[-1] for v in asked.values()) == ["g2 line 1", "g2 line 2"], \
+        "g3 redone from its own layer"
+    after = {d["id"]: d for d in pages.load_page(store, "allison")["digests"]}
+    assert after["g1"]["retired_at"] and after["g1"]["stale"] is False
+    assert after["g3"]["merged_into"] and after["g3"]["stale"] is False
+    (live,) = page_cards.live_digests(pages.load_page(store, "allison"))
+    assert live["stale"] is False and set(live["refs"]) == {"t21", "t22"}
+
+
+def test_a_stale_digest_with_nothing_to_show_is_planned_as_a_retirement(small_bound) -> None:
+    """The plan for it is a retirement (no rows, no call), and a plan the
+    page no longer holds is not applied."""
+    small_bound()
+    page, rows = _layered({"t12"})
+    page_cards.restale(page, now=0.0)
+    rows = [r for r in rows if r["ref"] != "t11"]
+
+    plan = page_cards.digest_span(page, rows)
+
+    assert plan == {"kind": "retire", "rows": [], "replaces": ["g1"], "into": "g3"}
+    assert page_cards.retire_planned(page, plan, now=5.0)
+    assert page["digests"][0]["retired_at"] and page["digests"][0]["stale"] is False
+    assert not page_cards.retire_planned(page, plan, now=6.0), "applied once"
+    plan = page_cards.digest_span(page, rows)
+    assert plan["kind"] == "again" and plan["replaces"] == ["g3"]

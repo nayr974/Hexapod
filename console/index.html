@@ -4390,6 +4390,16 @@ PAGE_PARTS.push(r => {
   }
   (L.open || []).forEach(o => box.appendChild(el("p", { class: "dim" }, "Open: " + o.text)));
   (L.doing || []).forEach(d => box.appendChild(el("p", { class: "dim" }, "Doing: " + d.text)));
+  // Landing 8: links kept and refused, with reasons; proposals; apart.
+  const K = r.links || {};
+  box.appendChild(el("h3", null, "links"));
+  box.appendChild(table(["to", "why", "source", "strength_now", "refs"], K.kept || [],
+    (x, col) => el("td", { class: col === "why" ? "wrap" : "mono" },
+      col === "refs" ? j(x.refs || []) : num(x[col]))));
+  box.appendChild(el("p", { class: "note dim2" },
+    "proposed, waiting on the writer: " + ((K.proposed || []).map(p => p.to + " (" + p.score + ")").join(", ") || "none")
+    + " | refused: " + ((K.refused || []).join(", ") || "none")
+    + " | held apart from: " + ((K.apart || []).join(", ") || "none")));
   box.appendChild(el("h3", null, "versions (" + (r.versions || []).length + "), newest first"));
   box.appendChild(table(["rev", "ts", "why", "changes"], r.versions || [],
     (v, col) => el("td", { class: col === "changes" ? "wrap mono dim" : "mono" },

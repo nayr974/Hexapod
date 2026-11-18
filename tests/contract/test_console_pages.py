@@ -318,3 +318,58 @@ def test_one_page_shows_its_digests_each_line_with_its_rows(client, seeded,
     assert line["text"] == "She likes several pastimes"
     assert line["rows"] and all(r["ref"] != gone for r in line["rows"])
     assert "L.digests || []" in SPA.read_text(encoding="utf-8")
+
+
+# ------------------------------- landing 8: links kept and refused, reasons
+
+
+def test_one_page_shows_its_links_with_their_reasons(client, seeded) -> None:
+    from mind import interests, page_links
+
+    at = H.wall(seeded)
+    H.told_fact(seeded, "Allison", "Allison is his partner", run_id="run-a")
+    seed = H.his_turn(seeded, "the Tofino trip is booked for next month")
+    state = interests.load(seeded)
+    interests.touch(state, "Tofino trip", source=interests.SOURCE_THEME, ref=f"turn:{seed}",
+                    now=at)
+    interests.save(seeded, state, now=at)
+    key = H.told_fact(seeded, "Ryan", "Ryan and Allison are going on the Tofino trip in May",
+                      kind="event", run_id="run-both")
+
+    def reply(messages):
+        if "Page: Allison" in messages[-1]["content"]:
+            return H.card_reply(known=[("She is his partner", ["is his partner"])],
+                                gist="Allison: his partner", summary="His partner.")(messages)
+        return H.card_reply(known=[("The Tofino trip is booked", ["is booked"])],
+                            gist="Tofino trip: next month", summary="A trip.")(messages)
+
+    H.night(seeded, at, H.Gateway(reply, reply))
+    H.run_pages(seeded, at)
+
+    body = client.get(f"{PAGES_PREFIX}/allison", headers=auth()).json()
+
+    (link,) = body["links"]["kept"]
+    assert link["to"] == "tofino-trip" and link["why"] == page_links.SHARED_WHY
+    assert link["source"] == page_links.SOURCE_SHARED and link["refs"] == [key]
+    assert 0 < link["strength_now"] <= page_links.LINK_STRENGTH
+    assert body["links"]["refused"] == [] and body["links"]["proposed"] == []
+    assert body["links"]["apart"] == []
+    assert pages.EV_LINK_KEPT in {s["event"] for s in body["series"]}
+
+
+def test_one_page_shows_the_pages_it_is_held_apart_from_by_the_interests_row(
+        client, seeded) -> None:
+    """BRIEF 548: `apart` was read from the page's newest series rows
+    (`SERIES_LIMIT`), so a ruling older than the newest rows fell off it. It
+    is the interests row's own list (`interests.APART_MEMBER`), as the
+    matcher reads it."""
+    from mind import interests
+
+    _carded(seeded)
+    state = interests.load(seeded)
+    state[interests.APART_MEMBER] = [["allison", "tofino-trip"], ["other", "zed"]]
+    interests.save(seeded, state, now=H.wall(seeded))
+
+    body = client.get(f"{PAGES_PREFIX}/allison", headers=auth()).json()
+
+    assert body["links"]["apart"] == ["tofino-trip"]

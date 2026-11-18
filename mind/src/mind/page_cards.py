@@ -436,7 +436,10 @@ def has_card(page: Mapping[str, Any]) -> bool:
 def render_card(page: Mapping[str, Any]) -> list[str]:
     """The `card` level as lines: the gist, the summary, each known line with
     how it is known, what is missing, what is unsure, what is open and being
-    done. Pure; the card's own stored lines, never recomposed."""
+    done. Pure; the card's own stored lines, never recomposed. BRIEF 548: no
+    "Related:" line (the draft's): this is also what a goal's step and an
+    inner-life pass are handed, and the related list comes back on request
+    only (`recall_memory(about=)`, `tools.memory.recall_page_card`)."""
     lines = [gist_of(page)]
     summary = summary_of(page)
     if summary:
@@ -646,6 +649,10 @@ DIGEST_SYSTEM = (
 )
 
 
+#: BRIEF 548: `digest_span`'s plan for a stale digest with nothing to show.
+PLAN_RETIRE = "retire"
+
+
 def _digests(page: Mapping[str, Any]) -> list[dict[str, Any]]:
     return [d for d in (page.get("digests") or ()) if isinstance(d, dict)]
 
@@ -785,6 +792,12 @@ def digest_span(page: Mapping[str, Any], rows: Sequence[Mapping[str, Any]]
         if again:
             return {"kind": "again", "rows": again, "replaces": [str(digest.get("id"))],
                     "into": digest.get("merged_into") or None}
+        #: BRIEF 548 (planning's rider on 547): a stale digest with nothing
+        #: left to show a call (its rows are members no longer rendered, its
+        #: layer below all retired) cannot be distilled again, and its parent
+        #: waits on it: it is RETIRED, in code, with no call.
+        return {"kind": PLAN_RETIRE, "rows": [], "replaces": [str(digest.get("id"))],
+                "into": digest.get("merged_into") or None}
     cited = {r for k in (page.get("known") or ()) if isinstance(k, Mapping)
              for r in (k.get("refs") or ())}
     held = digested_refs(page)
@@ -830,6 +843,23 @@ def plan_holds(page: Mapping[str, Any], plan: Mapping[str, Any]) -> bool:
                 or (digest.get("merged_into") or None) != (plan.get("into") or None):
             return False
     return True
+
+
+def retire_planned(page: dict[str, Any], plan: Mapping[str, Any], *, now: float) -> bool:
+    """BRIEF 548: a retirement plan (`digest_span`'s `retire`) applied to the
+    page dict, when the page still holds it: the digest is retired, kept and
+    never deleted, and is no longer stale, so the digest it was distilled
+    into is redone from the layer that is left. Returns whether it changed."""
+    if plan.get("kind") != PLAN_RETIRE or not plan_holds(page, plan):
+        return False
+    by_id = {str(d.get("id")): d for d in _digests(page)}
+    changed = False
+    for did in plan.get("replaces") or ():
+        digest = by_id.get(str(did))
+        if digest is not None and not digest.get("retired_at"):
+            digest["stale"], digest["retired_at"] = False, iso(now)
+            changed = True
+    return changed
 
 
 def apply_digest(page: dict[str, Any], reply: Mapping[str, Any], plan: Mapping[str, Any], *,
@@ -1310,6 +1340,20 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
         #: 3.9 (a): at most one digest call for this page tonight, before its
         #: card, so the card is written over the digest and not the raw span.
         plan = digest_span(page, all_rows(store, page, day=day))
+        #: BRIEF 548: a stale digest with nothing left to show is retired in
+        #: code (no call), lowest first, until a plan with a call or none.
+        for _ in range(len(page.get("digests") or ()) + 1):
+            if plan is None or plan.get("kind") != PLAN_RETIRE:
+                break
+            write_digest(store, pid, None, plan, now=now, day=day)
+            page = pages.load_page(store, pid)
+            if page is None:
+                break
+            plan = digest_span(page, all_rows(store, page, day=day))
+        if page is None:
+            continue
+        if plan is not None and plan.get("kind") == PLAN_RETIRE:
+            plan = None
         if plan is None and page.get("digest_due"):
             #: Nothing left to distil: no longer due on that count alone.
             write_digest(store, pid, None, None, now=now, day=day)
@@ -1459,7 +1503,12 @@ def write_digest(store: StoreLike, pid: str, reply: Mapping[str, Any] | None,
     if page is None or page.get("forgotten") or page.get("merged_into"):
         return None
     run: dict[str, Any] | None = None
-    if reply is not None and plan is not None:
+    if plan is not None and plan.get("kind") == PLAN_RETIRE:
+        if retire_planned(page, plan, now=now):
+            run = {"at": iso(now), "kind": PLAN_RETIRE,
+                   "retired": [str(d) for d in plan.get("replaces") or ()]}
+            page["digest_run"] = run
+    elif reply is not None and plan is not None:
         run = {"at": iso(now), "kind": plan.get("kind"), "lines": 0, "refused": 0}
         if plan_holds(page, plan):
             run.update(apply_digest(page, reply, plan, now=now))
@@ -1511,24 +1560,41 @@ def write_card(store: StoreLike, pid: str, reply: Mapping[str, Any],
 def schema_for(page: Mapping[str, Any]) -> dict[str, Any]:
     """The call's schema. One seam: a later part of the design (links, names)
     adds its own member here."""
-    del page
-    return CARD_SCHEMA
+    from . import page_links
+
+    if not page_links.ruling_tokens(page):
+        return CARD_SCHEMA
+    #: 3.4: a page with a proposed link is asked to rule on it.
+    return {**CARD_SCHEMA, "properties": {**CARD_SCHEMA["properties"],
+                                          "links": page_links.LINKS_SCHEMA}}
 
 
 def extra_lines(store: StoreLike, page: Mapping[str, Any]) -> list[str]:
     """What the writer is shown besides the rows: the digests of the older
     spans (3.9 (a)), each line citable by its token."""
-    del store
+    from . import page_links
+
     digests = digest_lines_shown(page)
-    return ["", "Digests of older rows (cite a line by its token):", *digests] \
+    out = ["", "Digests of older rows (cite a line by its token):", *digests] \
         if digests else []
+    #: 3.4: the proposed links, each with the other page's summary.
+    return [*out, *page_links.ruling_lines(store, page)]
 
 
 def after_reply(store: StoreLike, state: dict[str, Any], page: dict[str, Any],
                 reply: Mapping[str, Any], shown: Sequence[Mapping[str, Any]], *,
                 now: float) -> None:
-    """What a later part of the design does with the rest of the reply."""
-    del store, state, page, reply, shown, now
+    """The rest of the reply: the writer's rulings on the proposed links
+    (3.4), and a nudge to the pages this one is linked to (3.9 (b): "a
+    linked page rewritten")."""
+    del state
+    from . import page_links
+
+    by_token: dict[str, Any] = {str(r["token"]): str(r["ref"]) for r in shown}
+    by_token.update(digest_tokens(page))
+    ruled = page_links.rule(store, page, reply, lambda raw: _cited(raw, by_token), now=now)
+    ruled["linked_nudged"] = page_links.nudge_linked(store, page, now=now)
+    page["run"] = {**(page.get("run") or {}), **ruled}
 
 
 # ------------------------------------------------- steering (design 3.6)
@@ -1702,7 +1768,8 @@ def record_pass(store: StoreLike, out: Mapping[str, Any], *, now: float) -> None
 __all__ = [
     "DIGEST_CONSUMER", "DIGEST_SCHEMA", "SPAN_TOKENS", "all_rows", "apply_digest",
     "digest_lines_shown", "digest_messages", "digest_span", "digest_tokens",
-    "digested_refs", "live_digests", "children", "plan_holds", "restale", "write_digest",
+    "digested_refs", "live_digests", "children", "PLAN_RETIRE", "plan_holds", "restale",
+    "retire_planned", "write_digest",
     "BAR_BASE", "BAR_HL_ACTIVE_S", "BAR_HL_QUIET_S", "BAR_RAISE", "JUMP", "WANT_PER_DAY",
     "age", "age_page", "bar", "fact_seen", "jump", "mark_unreached", "want", "history_lines",
     "ASK_ORIGIN", "ROUTE_ASK_HIM", "ROUTE_LOOKUP", "answers", "arm_missing", "arm_page",
