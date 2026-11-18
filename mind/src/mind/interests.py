@@ -60,10 +60,12 @@ CHECK-constrained and `interests` is not one of its values.
 
 from __future__ import annotations
 
+import functools
 import logging
 import re
+import threading
 import time
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import date as _date
 from typing import Any
 
@@ -258,6 +260,27 @@ def load(store: StoreLike) -> dict[str, Any]:
     if not isinstance(state.get("themes"), dict):
         state["themes"] = {}
     return state
+
+
+#: BRIEF 542: ONE READ-MODIFY-WRITE OF THE ROW AT A TIME. Every writer loads
+#: the whole row, changes it and saves it whole (`save`, no compare-and-set in
+#: the store), so two interleaved lose the first one's update. Each writer
+#: holds this from its load to its save (`one_writer`): `feed` (a goal's
+#: finding, the inner life's), `nightly` (leg `interests`), and
+#: `pages.nightly`, `pages.file_written` and `pages.withdraw` (the filing leg
+#: and the memory tools' worker threads, which also share the page rows).
+#: All of them run in the brain's process (reach_out's `_LOCK` precedent).
+#: Re-entrant, so a writer called under another never waits on itself.
+LOCK = threading.RLock()
+
+
+def one_writer(fn: Callable[..., Any]) -> Callable[..., Any]:
+    """BRIEF 542: run `fn` holding `LOCK` (read at call time)."""
+    @functools.wraps(fn)
+    def held(*args: Any, **kwargs: Any) -> Any:
+        with LOCK:
+            return fn(*args, **kwargs)
+    return held
 
 
 def save(store: StoreLike, state: dict[str, Any], *, now: float) -> bool:
@@ -679,6 +702,7 @@ def subject_entry(state: Mapping[str, Any], text: object,
     return best
 
 
+@one_writer
 def feed(store: StoreLike, subject: object, *, ref: object, now: float,
          about: object = "", goal: str = "") -> dict[str, Any]:
     """BRIEF 495 (2): a finding raises the charge of the interest its subject
@@ -1084,6 +1108,7 @@ def _gap_of(digest: Any, read_gaps: Sequence[str]) -> str:
     return "; ".join([*parts, *read_gaps])
 
 
+@one_writer
 def nightly(store: StoreLike, digest: Any, target_date: _date, *,
             tz: str = DEFAULT_TZ, now: float | None = None) -> dict[str, Any]:
     """s4.4's `interests` slot, ORDER 44: decay, the four sources, the cap.

@@ -632,6 +632,7 @@ def run_clock() -> float:
     return interests.run_clock()
 
 
+@interests.one_writer
 def nightly(store: StoreLike, digest: Any, target_date: _date, *,
             tz: str = DEFAULT_TZ, now: float | None = None) -> dict[str, Any]:
     """The `pages` leg, ORDER 45, NO MODEL CALL: give every interest entry
@@ -883,6 +884,7 @@ def collect_matched(store: StoreLike, state: Mapping[str, Any], digest: Any,
 # ------------------------------------ route 2: by the writer, as it writes
 
 
+@interests.one_writer
 def file_written(store: StoreLike, ref: str, *, kind: str, standing: str, now: float,
                  pid: str = "", subject: str = "", name: str = "",
                  page_kind: str = interests.KIND_SUBJECT, may_mint: bool = False,
@@ -973,6 +975,7 @@ def file_question(store: StoreLike, key: str, payload: Mapping[str, Any], *,
                         subject=topic)
 
 
+@interests.one_writer
 def withdraw(store: StoreLike, ref: str, *, now: float, why: str = WHY_WITHDRAWN) -> list[str]:
     """3.5: a withdrawn or replaced row leaves EVERY page at once, in code
     (one `page.unfiled` row per page that held it). Returns those page ids.
