@@ -2473,7 +2473,13 @@ the held-apart pairs in find, both `subject_entry` passes, `pages.collect_matche
 THE W IS 557'S GUARD, three more mid-tick reads on the loop, once per site per boot: `residents.note_for_key`
 <- `moment._offer_words`; `receptivity._counts_for` <- `_welcome_params`; `decide.first_utterance_in_window`
 <- `bid._replied_in`. RULED: 557c, the same brief, every site the guard names until a waking day logs none.
-Next: 557c, the 11-19 08:45Z window's counts; 549 on a go; HIS WORD on the call; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+557c DONE (2026-11-19 03:41Z; e63d9da5 on origin 03:30:01Z 11-19, published 03:30:23Z, W0 E0; the quiet hour, so a
+waking day is the proof). The class: calls left to 498's keep, read on the loop the first time. Held ahead:
+fixed rows (mind.people, correspond, intentions, social.reactions, the answerer's reply-window read) and,
+by `ReadAhead.hold_scan`, the curiosity rows and every person entity (1,354 rows, ~6-12 ms + 7-15 ms
+deepcopy per prefetch, on the worker). Still possible by construction, logged once: read_ahead.py:780
+fall-through, :532, :919/:927, moment.py:5163 without `_before_tick`.
+Next: the 11-19 08:45Z window's counts; 549 on a go; HIS WORD on the call; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2914,7 +2920,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 557c (`docs/tasks/557-the-social-moment-reads-the-store-off-the-loop.md`: the three mid-tick reads its guard has named since 557b, and any other it names before the landing): NOW; then, after the 11-19 08:45Z window: the page's pass counts and `grep -c "becoming: the .* call failed"` by consumer; 549 waits for a go after three nights of 548. 476-560 LANDED (560: f70e3b6f); 518, 523, 524, 529, 558 reads.
+2a. THE 11-19 08:45Z WINDOW READ: NOW (one message once it closes: the page's pass counts; `grep -c "becoming: the .* call failed"` by consumer and finish_reason; "not taken ahead" lines since 557c); 549 waits for a go after three nights of 548. 476-560 LANDED (557c: e63d9da5); 518, 523, 524, 529, 558 reads.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
