@@ -4332,29 +4332,6 @@ class MomentTask:
         except Exception:  # noqa: BLE001 - the tick's own read will say
             log.warning("moment: the key migrations' cursor could not be placed "
                         "ahead of the tick", exc_info=True)
-        try:
-            self._hold_people_reads()
-        except Exception:  # noqa: BLE001 - the tick's own read will say
-            log.warning("moment: the people's reads could not be held ahead of "
-                        "the tick", exc_info=True)
-
-    def _hold_people_reads(self) -> None:
-        """BRIEF 557: the price reads a person's record (`receptivity` ->
-        `people.record_key_for`) by the key the scene carries: held for each
-        person in the scene as it stands, on the worker thread, so the first
-        price at a person is served it. One slot per key (a named key: the
-        roster's others read nothing)."""
-        from mind import people
-
-        from ..store.read_ahead import ReadAhead
-
-        if not isinstance(self._store, ReadAhead):
-            return
-        for person in self._scene().get("people") or ():
-            who = person.get("who") if isinstance(person, dict) else None
-            read = people.record_key_read(who)
-            if read is not None:
-                self._store.hold(f"moment.person.{who}", "query", *read[0], **read[1])
 
     async def _perform(self, decision: dict[str, Any]) -> dict[str, Any]:
         """One decision through E3.1's `perform`, which is the ONE performer.
@@ -5650,16 +5627,23 @@ def hold_tick_reads(store: Any) -> None:
     constant -- because a held call that differs from the call made by one
     argument is a different call, read on the loop and (under test) refused
     by 521's door (`ReadAhead._missed`), which is how a drift here is found.
-    A read whose argument is only known in the tick (a person's key, a
-    cursor) is not here: the drain's cursor is re-held as it moves
-    (`MomentTask._hold_migration_rows`), and the rest are kept from the tick
-    that first made them (498).
+    BRIEF 557c: A READ WHOSE ARGUMENT IS ONLY KNOWN IN THE TICK is held too,
+    never left to 498's keep (which answers a call from its second making
+    only, so its first met the loop: live, a curiosity's row under the key a
+    candidate carried, `mind.people` for a named person, his turns in a
+    spoken act's window). A row of a keyed table picked by a key the tick
+    finds is answered from a held SCAN of every row it could be
+    (`ReadAhead.hold_scan`): the curiosity rows (`residents.note_for_key`'s
+    and `read_curiosities`'), every `person` entity (`people.
+    record_key_for`'s, the price's person). The drain's cursor is re-held as
+    it moves (`MomentTask._hold_migration_rows`); the answerer holds its own
+    reply-window read (`bid.Answerer`, by its session).
     """
     from ..store.read_ahead import ReadAhead
 
     if not isinstance(store, ReadAhead):
         return
-    from mind import goals, interests, music, residents, subject
+    from mind import goals, interests, music, people, residents, subject
 
     from ..mind_loop.inner_life import ARRIVAL_WAKE_SOURCE, _arrival_wake, his_turn_ts
 
@@ -5685,9 +5669,14 @@ def hold_tick_reads(store: Any) -> None:
                limit=SCROBBLES_LIMIT)
     store.hold("moment.view_seed", "query", "entities", where={"kind": VIEW_SEED_KIND},
                order="last_seen desc", limit=VIEW_SEED_SCAN + 1)
-    store.hold("moment.curiosities", "query", "state",
-               where={"key": {"like": f"{residents.CURIOSITY_PREFIX}%"}},
-               order="key", limit=None)
+    #: BRIEF 557c: and a scan, so a curiosity's own row (`note_for_key`, under
+    #: the key a candidate carries) is answered from it.
+    store.hold_scan("moment.curiosities", "state",
+                    where={"key": {"like": f"{residents.CURIOSITY_PREFIX}%"}},
+                    order="key")
+    #: BRIEF 557c: every person entity, so the price's person, in the scene
+    #: or not, is resolved from it (`people.record_key_read`).
+    store.hold_scan("moment.people", people.RECORD_TABLE, where=people.RECORD_WHERE)
     live = interests.live_session()
     for source in goals.HIS_SOURCES:
         store.hold(f"moment.day_turns.{source}", "query", "turns",
@@ -5700,7 +5689,18 @@ def tick_state_keys() -> tuple[str, ...]:
     them (`read_state` prefixes a bare name with `mind.`, a `get` does not)."""
     from mind.common import state_key
 
-    from mind import agenda, attention, motive_gains, reach_out, rhythm, route, subject
+    from mind import (
+        agenda,
+        attention,
+        correspond,
+        intentions,
+        motive_gains,
+        people,
+        reach_out,
+        rhythm,
+        route,
+        subject,
+    )
 
     from ..body.mute import MUTE_STATE_KEY
     from ..mind_loop import activities, inner_life
@@ -5712,7 +5712,13 @@ def tick_state_keys() -> tuple[str, ...]:
             *(state_key(n) for n in (
                 "mind.drives", "mind.mood", activities.STATE, route.STATE,
                 inner_life.STATE, agenda.STATE, motive_gains.STATE, rhythm.NOW_STATE,
-                subject.GOALS_STATE, subject.INTERESTS_STATE, attention.STATE)))
+                subject.GOALS_STATE, subject.INTERESTS_STATE, attention.STATE,
+                #: BRIEF 557c: the price's person's record (`receptivity`), and
+                #: the fixed rows `note_for_key` resolves a carried key through.
+                people.STATE, correspond.STATE, intentions.STATE,
+                #: BRIEF 557c: the reactions row, read only when his turn
+                #: defers an immediate reaction (`_note_reactions_deferred`).
+                REACTIONS_STATE)))
 
 
 

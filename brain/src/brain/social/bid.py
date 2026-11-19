@@ -559,6 +559,15 @@ class Answerer:
         #: claim, "" while the words run that will speak it is in flight.
         self._address_run: str | None = None
         self._session_id = session_id
+        if session_id:
+            #: BRIEF 557c: `_utterances`' one read, held in the social moment's
+            #: read-ahead (nothing on a plain store), so the first spoken act
+            #: whose window closes after boot is scored off the loop.
+            from ..store.read_ahead import hold
+            from .decide import response_window_read
+
+            args, kwargs = response_window_read(session_id)
+            hold(store, "answerer.reply_window", "query", *args, **kwargs)
         self._clock = clock
         self._wall = wall
         self.acts = 0

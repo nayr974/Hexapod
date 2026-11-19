@@ -754,15 +754,23 @@ def record_key_for(store: StoreLike, roster_key: Any) -> str | None:
     return slug(label) or None
 
 
+#: BRIEF 557c: the rows `record_key_read` picks one of, by key: every
+#: `person` entity. The social moment's read-ahead holds a scan of exactly
+#: these (`brain.store.read_ahead.ReadAhead.hold_scan`), so a priced person's
+#: row is answered from it whoever the person is.
+RECORD_TABLE = "entities"
+RECORD_WHERE: dict[str, Any] = {"kind": "person"}
+
+
 def record_key_read(roster_key: Any) -> tuple[tuple[Any, ...], dict[str, Any]] | None:
     """BRIEF 557: `record_key_for`'s one `query`, as `(args, kwargs)`, or None
-    for a key it answers without reading. Spelled once, so the social
-    moment's read-ahead can hold exactly this call for a person in the scene
-    (`brain.social.moment.MomentTask._before_tick`)."""
+    for a key it answers without reading. Spelled once: one member of
+    `RECORD_WHERE`'s rows, by key (BRIEF 557c: served from the moment's held
+    scan of them, `brain.social.moment.hold_tick_reads`)."""
     key = str(roster_key or "")
     if not key or key.startswith((TRACK_KEY_PREFIX, "anon:")):
         return None
-    return ("entities",), {"where": {"key": key, "kind": "person"}, "limit": 1}
+    return (RECORD_TABLE,), {"where": {"key": key, **RECORD_WHERE}, "limit": 1}
 
 
 def roster_key_for(store: StoreLike, name: Any, *,

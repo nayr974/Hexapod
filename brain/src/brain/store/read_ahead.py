@@ -125,6 +125,29 @@ on-loop read from the tick fails a test; live it is said once per call site
 and read where it stands, as before. `read_via(..., sources=)` scopes a raw
 ledger read to its sources as 496 scoped a `query`: neither someone else's
 row nor the tick's own row of another source makes it the tick's own write.
+
+BRIEF 557c: A READ WHOSE ARGUMENT IS FIRST KNOWN MID-TICK IS HELD AHEAD TOO.
+After 557 the guard still named three reads made on the loop, once per site
+per boot: calls no earlier tick had made, the first time their argument came
+up (a curiosity's row under the key a candidate carries, `mind.people` when a
+priced person is named, his turns when a spoken act's window closes). 498's
+keep answers a call only from its second making, so every such call met the
+loop once. The price and the score decide in the tick that reads, so none of
+them can wait for a worker; each is HELD AHEAD instead: a fixed call by
+`hold` (at construction), and a call keyed by one member of a keyed table by
+`hold_scan` -- a held read of every row of the table under a filter, from
+whose answer a member read is served exactly (`_from_scan`):
+
+* `get(table, key)` where the scan is `key LIKE 'P%'` and `key` starts with
+  `P` (LIKE is a superset of a case-sensitive prefix, and the key is the
+  table's primary key, so the scan holds the one row a `get` returns, or
+  shows there is none);
+* `query(table, where={"key": k, **rest}, limit=n)`, no `order`, where the
+  scan's `where` is exactly `rest`: the scan's row under `k`, if any.
+
+A member is not served from a scan the tick's own write reached (`_touched`
+on the member's own call), nor is it recorded for 498's keep (the scan
+already takes it). A stale scan is served as 498 serves a stale answer.
 """
 
 from __future__ import annotations
@@ -314,6 +337,10 @@ class ReadAhead:
         self._own_sets: dict[tuple[str, str], dict[str, Any] | None] = {}
         #: BRIEF 557: slot -> the key of the call held in it (`hold`).
         self._held: dict[str, str] = {}
+        #: BRIEF 557c: the held scans (`hold_scan`): call key -> (table, where).
+        self._scans: dict[str, tuple[str, dict[str, Any]]] = {}
+        #: BRIEF 557c: member reads answered from a held scan.
+        self.scanned = 0
         self.served = 0
         self.live = 0
         self.prefetched = 0
@@ -599,6 +626,61 @@ class ReadAhead:
             self._calls.pop(old, None)
         self._calls[key] = (method, copy.deepcopy(args), copy.deepcopy(kwargs))
 
+    def hold_scan(self, slot: str, table: str, *, where: dict[str, Any],
+                  order: str | None = None) -> None:
+        """BRIEF 557c: hold `query(table, where=where, order=order,
+        limit=None)` in `slot`, as `hold` does, and answer from it every
+        member read it contains (`_from_scan`; see the module). `where` is
+        either `{"key": {"like": "P%"}}` or plain equalities."""
+        kwargs: dict[str, Any] = {"where": copy.deepcopy(where), "order": order, "limit": None}
+        self.hold(slot, "query", table, **kwargs)
+        key = self._held[slot]
+        for old in [k for k in self._scans if k not in self._held.values()]:
+            self._scans.pop(old, None)
+        self._scans[key] = (table, kwargs["where"])
+
+    def _from_scan(self, method: str, args: tuple[Any, ...],
+                   kwargs: dict[str, Any]) -> Any:
+        """BRIEF 557c: a member read answered from a held scan's taken answer,
+        or `_MISSING`. Exact: the scan holds every row the read could return."""
+        if not self._scans or method not in ("get", "query"):
+            return _MISSING
+        if method == "get":
+            call = dict(zip(("table", "key"), args, strict=False)) | kwargs
+            table, member, rest, limit = call.get("table"), call.get("key"), None, None
+            if set(call) != {"table", "key"}:
+                return _MISSING
+        else:
+            call = _bind(args, kwargs)
+            table, where = call.get("table"), call.get("where")
+            if (set(call) - {"table", "where", "limit"} or not isinstance(where, dict)
+                    or "key" not in where):
+                return _MISSING
+            limit = call.get("limit")
+            if limit is not None and (not isinstance(limit, int) or isinstance(limit, bool)
+                                      or limit < 0):
+                return _MISSING
+            member = where["key"]
+            rest = {k: v for k, v in where.items() if k != "key"}
+        if not isinstance(table, str) or not isinstance(member, str):
+            return _MISSING
+        for scan_key, (scan_table, scan_where) in self._scans.items():
+            prefix = self._key_prefix(scan_where)
+            if scan_table != table or not (
+                    (not rest and prefix is not None and member.startswith(prefix))
+                    or (rest and prefix is None and scan_where == rest)):
+                continue
+            if scan_key not in self._ahead or self._touched(method, args, kwargs):
+                #: Not taken yet, or the tick's own write reached this member
+                #: (read as 557 reads it: the row its write left, or live).
+                return _MISSING
+            found = [r for r in self._ahead[scan_key][1]
+                     if isinstance(r, dict) and r.get("key") == member]
+            if method == "get":
+                return copy.deepcopy(found[0]) if found else None
+            return copy.deepcopy(found[:1] if limit is None else found[:min(1, limit)])
+        return _MISSING
+
     def _call(self, method: str, args: tuple[Any, ...], kwargs: dict[str, Any]) -> Any:
         if method == "read":
             return _plain(args[0](self._store, *args[1:]))
@@ -638,6 +720,13 @@ class ReadAhead:
                 return self._outside(method, args, kwargs)
             return self._call(method, args, kwargs)
         key = _call_key(method, args, kwargs)
+        if key not in self._ahead and key not in self._handed:
+            #: BRIEF 557c: a member of a held scan, served from it, unrecorded.
+            member = self._from_scan(method, args, kwargs)
+            if member is not _MISSING:
+                self.served += 1
+                self.scanned += 1
+                return member
         if len(self._recording) < MAX_CALLS:
             if key not in self._recording:
                 #: Copied: the caller owns its `where` and may change it after.
@@ -811,7 +900,8 @@ class ReadAhead:
 
     def describe(self) -> dict[str, int]:
         return {"served": self.served, "live": self.live, "prefetched": self.prefetched,
-                "patched": self.patched, "stale": self.stale, "failed": self.failed}
+                "patched": self.patched, "stale": self.stale, "failed": self.failed,
+                "scanned": self.scanned}
 
     def __getattr__(self, name: str) -> Any:
         """The store's attribute. BRIEF 522: a READ the front has no method
@@ -862,3 +952,10 @@ def hold(store: Any, slot: str, method: str, *args: Any, **kwargs: Any) -> None:
     """BRIEF 557: `ReadAhead.hold` when `store` is one; nothing otherwise."""
     if isinstance(store, ReadAhead):
         store.hold(slot, method, *args, **kwargs)
+
+
+def hold_scan(store: Any, slot: str, table: str, *, where: dict[str, Any],
+              order: str | None = None) -> None:
+    """BRIEF 557c: `ReadAhead.hold_scan` when `store` is one; nothing otherwise."""
+    if isinstance(store, ReadAhead):
+        store.hold_scan(slot, table, where=where, order=order)

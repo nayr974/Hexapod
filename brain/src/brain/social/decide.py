@@ -568,6 +568,18 @@ def response_state(*, kind: str, rung: int, utterance: str) -> str:
     ))
 
 
+def response_window_read(session_id: str, lookback: int = RESPONSE_TURN_LOOKBACK,
+                         ) -> tuple[tuple[Any, ...], dict[str, Any]]:
+    """BRIEF 557c: `first_utterance_in_window`'s one `query`, as `(args,
+    kwargs)`. Its window is applied in Python, so the call is fixed by the
+    session alone: the answerer holds exactly this in the social moment's
+    read-ahead at construction (`bid.Answerer`), and a reply window closing
+    for the first time after boot is answered off the loop."""
+    return ("turns",), {"where": {"session_id": session_id, "role": rk.TURN_ROLE_HIS,
+                                  "source": list(rk.HIS_TURN_SOURCES)},
+                        "order": "id desc", "limit": int(lookback)}
+
+
 def first_utterance_in_window(store: Any, *, session_id: str, after_ts: str,
                               window_s: float,
                               lookback: int = RESPONSE_TURN_LOOKBACK) -> tuple[str, int]:
@@ -597,11 +609,8 @@ def first_utterance_in_window(store: Any, *, session_id: str, after_ts: str,
     `source IN (?,?)` through `Store.query`'s own `IN` shape.
     """
     try:
-        rows_found = store.query(
-            "turns",
-            where={"session_id": session_id, "role": rk.TURN_ROLE_HIS,
-                   "source": list(rk.HIS_TURN_SOURCES)},
-            order="id desc", limit=int(lookback))
+        args, kwargs = response_window_read(session_id, lookback)
+        rows_found = store.query(*args, **kwargs)
     except Exception:  # noqa: BLE001 - an unreadable store is a fallback
         log.warning("decide: the response window's turns could not be read",
                     exc_info=True)
