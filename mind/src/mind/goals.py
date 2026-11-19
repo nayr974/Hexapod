@@ -4475,18 +4475,28 @@ def his_subject_turn(store: StoreLike, now: float, *, after: int = 0,
     return best
 
 
-def _carried(topic: str, state: Mapping[str, Any]) -> bool:
-    """Is an open goal already about this interest's subject?"""
+def _carried(topic: str, state: Mapping[str, Any],
+             interests_state: Mapping[str, Any] | None = None) -> bool:
+    """Is an open goal already about this interest's subject?
+
+    BRIEF 560: with the interests row, a goal on the other side of a pair
+    held apart from this interest's entry (`interests.parted`) is not about
+    it. The row is the caller's read; none is made here."""
     from . import interests
 
+    istate = interests_state if isinstance(interests_state, Mapping) else {}
+    entry = interests.find(istate, topic) if istate.get(interests.APART_MEMBER) else None
     for goal in (state.get("goals") or ()):
         if not isinstance(goal, Mapping) or is_enrichment(goal) \
                 or str(goal.get("status") or ACTIVE) not in OPEN_STATUSES:
             continue
         subject = goal_subject(goal)
-        if subject and interests._same(subject, topic):
+        if subject and interests._same(subject, topic) \
+                and not interests.parted(istate, subject, entry):
             return True
-        if interests.carried_by(topic, [{"id": 0, "text": goal.get("title")}]) is not None:
+        title = goal.get("title")
+        if interests.carried_by(topic, [{"id": 0, "text": title}]) is not None \
+                and not interests.parted(istate, title, entry):
             return True
     return False
 
@@ -4500,7 +4510,8 @@ def risen_interest(store: StoreLike, *, tried: Mapping[str, Any],
 
     goals_state = load(store) if state is None else state
     best: dict[str, Any] | None = None
-    for entry in interests.top(interests.load(store), interests.CAP):
+    istate = interests.load(store)
+    for entry in interests.top(istate, interests.CAP):
         topic = str(entry.get("topic") or "").strip()
         risen = epoch(entry.get(interests.RISEN_AT_FIELD))
         last = tried.get(slug(topic)) if isinstance(tried, Mapping) else None
@@ -4508,7 +4519,7 @@ def risen_interest(store: StoreLike, *, tried: Mapping[str, Any],
             continue
         if isinstance(last, (int, float)) and risen <= float(last):
             continue
-        if _carried(topic, goals_state):
+        if _carried(topic, goals_state, istate):
             continue
         best = entry
         break

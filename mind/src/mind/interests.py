@@ -423,6 +423,53 @@ def held_apart(state: Mapping[str, Any], a: Mapping[str, Any], b: Mapping[str, A
                for p in (state.get(APART_MEMBER) or ()) if isinstance(p, (list, tuple)))
 
 
+def parted(state: Mapping[str, Any], text: object, entry: Mapping[str, Any] | None) -> bool:
+    """BRIEF 560: is `text` held apart from `entry`? True when an entry held
+    apart from it (`held_apart`, the very member `merge_duplicates` reads) is
+    the text's own side: the text is its name (the slug of its topic or of
+    one of its `names`), or carries every word of it (`subject.words`) and
+    more of the text's words than `entry`'s; or no entry holds the other
+    side's id and that id is the text's own (`id_slug`), so the text is
+    minted as a stranger's would be. Never when the text is `entry`'s own
+    name. With no pair it is False, and every lookup answers as 559 left it.
+    Reads the row handed in only. Pure."""
+    pairs = state.get(APART_MEMBER) if isinstance(state, Mapping) else None
+    if not pairs or not isinstance(entry, Mapping):
+        return False
+    mine = str(entry.get(ID_FIELD) or "")
+    others = {str(x) for p in pairs if isinstance(p, (list, tuple))
+              and mine in {str(y) for y in p} for x in p} - {mine}
+    if not mine or not others:
+        return False
+    from . import subject
+
+    said = " ".join(str(text or "").split())
+    key = slug(said)
+    if key and key in {slug(n) for n in _names_of(entry)}:
+        return False
+    held = {str(o.get(ID_FIELD) or ""): o for o in entries(state, status=None)}
+    if id_slug(said) in others and id_slug(said) not in held:
+        return True
+    words = subject.words(said)
+    theirs = len(words & subject.words(entry.get("topic")))
+    for ident in others:
+        other = held.get(ident)
+        if other is None:
+            continue
+        if key and key in {slug(n) for n in _names_of(other)}:
+            return True
+        side = subject.words(other.get("topic"))
+        if side and side <= words and len(side) > theirs:
+            return True
+    return False
+
+
+def _names_of(entry: Mapping[str, Any]) -> list[str]:
+    """An entry's topic and the other words it goes by (`names`)."""
+    return [str(entry.get("topic") or ""),
+            *(str(n) for n in (entry.get(NAMES_FIELD) or ()) if isinstance(n, str))]
+
+
 def _same(a: str, b: str, lexicon: Any = None) -> bool:
     """One topic or two? The slug, else THE ONE MATCHER (`same_subject`, with
     `lexicon`; None knows no distinctive word and no alias, so a pair it joins
@@ -441,10 +488,16 @@ def find(state: Mapping[str, Any], topic: str,
          lexicon: Any = None) -> dict[str, Any] | None:
     """The entry this topic belongs to, active or faded, or None. BRIEF 498
     (4): a merged entry answers with the one it was merged into. BRIEF 559:
-    belongs is `_same`, the one matcher, with `lexicon`."""
+    belongs is `_same`, the one matcher, with `lexicon`. BRIEF 560: an
+    entry the text is held apart from (`parted`) is passed over, so "teapot
+    lid" is its own entry, not the "teapot" it was parted from."""
     for entry in entries(state, status=None):
         if _same(str(entry.get("topic") or ""), topic, lexicon):
-            return _merged_target(state, entry)
+            target = _merged_target(state, entry)
+            #: BRIEF 560: never the side of a held-apart pair it is not.
+            if parted(state, topic, entry) or parted(state, topic, target):
+                continue
+            return target
     return None
 
 
@@ -766,6 +819,8 @@ def subject_entry(state: Mapping[str, Any], text: object,
         if entry.get(MERGED_INTO_FIELD):
             continue
         if not subject.turn_on(words, entry.get("topic"), lexicon=lexicon):
+            continue
+        if parted(state, words, entry):  # BRIEF 560: not the side it was parted from
             continue
         key = (str(entry.get("status") or ACTIVE) == ACTIVE, abs(as_float(entry.get("charge"))))
         if best is None or key > (str(best.get("status") or ACTIVE) == ACTIVE,
@@ -1114,8 +1169,13 @@ def theme_evidence(state: dict[str, Any], themes: Sequence[object], day: str,
         turn = carried_by(theme, turns) if key else None
         if turn is None:
             continue
+        #: BRIEF 560: a slot on the side of a held-apart pair the theme is
+        #: not does not take it.
         match = next((k for k, v in memory.items()
-                      if k == key or _same(str(v.get("topic") or ""), theme)), key)
+                      if k == key or (_same(str(v.get("topic") or ""), theme)
+                                      and not parted(state, theme,
+                                                     find(state, str(v.get("topic") or ""))))),
+                     key)
         slot = memory.setdefault(match, {"topic": theme, "days": []})
         days = sorted({str(d) for d in (slot.get("days") or []) if _recent(d)} | {day})
         slot["days"] = days
@@ -1269,6 +1329,7 @@ __all__ = [
     "APART_MEMBER", "FORGOTTEN_FIELD", "ID_FIELD", "KINDS", "KIND_FIELD", "KIND_PERSON",
     "KIND_SUBJECT",
     "NAMES_FIELD", "SOURCE_FILED", "assign_ids", "by_id", "held_apart", "id_slug",
+    "parted",
     "kind_of", "new_id",
     "ACTIVE", "ADDED", "CAP", "CORE_AT", "CORE_HALF_LIFE_D", "FADED", "FADE_UNDER",
     "HALF_LIFE_D", "HEALTH_KEYS", "HIS_SOURCES", "INCREMENTS", "ITEMS_MEMBER",

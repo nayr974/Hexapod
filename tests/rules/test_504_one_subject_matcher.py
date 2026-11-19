@@ -21,7 +21,8 @@ THE WIRING UNDER TEST: `interests.same_subject` -> `merge_duplicates`
 (the gate's `subject_words`); `goals.ask_mates_matched` -> `mark_asked`
 (`asked_on`) and `goals.raised`; `blocks._Sieve` (`grouped`, the prelude's
 counts); `goals.cited_match` -> `_take_new` (`cited_on`); BRIEF 559: `interests.find`
-(so `touch`) and `subject_entry`.
+(so `touch`) and `subject_entry`; BRIEF 560: the same three with a pair held
+apart.
 
 DOUBLES ONLY: plain dicts for the store's rows, a real `Store` under tmp_path
 where a store is read. No model call. Every test here was SEEN TO FAIL on the
@@ -211,6 +212,22 @@ def test_the_four_callers_give_the_same_answer_for_the_same_pair(a, b, same):
     state = {"interests": [{"topic": a, "status": "active", "charge": 0.3}]}
     assert (interests.find(state, b, lex) is not None) is same
     assert (interests.subject_entry(state, b, lex) is not None) is same
+
+
+@pytest.mark.parametrize(("a", "b", "same"), [p for p in PAIRS if p[2]])
+def test_a_pair_held_apart_is_two_to_the_lookups_and_the_merge(a, b, same):
+    """BRIEF 560: the pairs the matcher joins, held apart (`interests.
+    APART_MEMBER`), are two to `find` (so `touch`), `subject_entry` and
+    `merge_duplicates` alike: one list, read by all three."""
+    lex = _lex(ALIASED_ROW)
+    state = {"interests": [
+        {"topic": a, "status": "active", "charge": 0.3, "id": "p-a", "kind": "subject"},
+        {"topic": b, "status": "active", "charge": 0.1, "id": "p-b", "kind": "subject"}],
+        interests.APART_MEMBER: [["p-a", "p-b"]]}
+    assert interests.find(state, b, lex) is state["interests"][1]
+    assert interests.subject_entry(state, b, lex) is state["interests"][1]
+    assert interests.find(state, a, lex) is state["interests"][0]
+    assert interests.merge_duplicates(state, 2_000_000.0, lex) == []
 
 
 # ------------------------------------------------- each row carries the words

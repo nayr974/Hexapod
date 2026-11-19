@@ -1351,6 +1351,10 @@ def collect_matched(store: StoreLike, state: Mapping[str, Any], digest: Any,
             found = match_page(row["text"], entry, lex)
             if found and row["kind"] == K_TURN and row["ref"] in told:
                 found = match_page_without(row["text"], told[row["ref"]], entry, lex)
+            if found and interests.parted(state, row["text"], entry):
+                #: BRIEF 560: a row on the side of a held-apart pair it names
+                #: is no candidate for the other side.
+                continue
             if found:
                 #: 542: a day's episode is rewritten each night and pruned
                 #: after 21 days, so its filing keeps the text it matched
