@@ -439,8 +439,8 @@ more, fading over a minute. Every line of the robot's on a subject adds 12.0 to
 anything else on that subject, halving every four hours while he ignores it and
 every thirty minutes from his take-up, and nothing at all when he raised the
 subject himself; one matcher (`mind.subject`) decides what is the same subject here
-(interests' first lookup, curiosity's re-arm, the fact leg's ranking and On my mind's
-dedup still use their own older measures, which can disagree with it on a pair: 558). At
+and for an interest's lookup (559); curiosity's re-arm, the fact leg's ranking and On my
+mind's dedup still use their own older measures, which can disagree with it on a pair (558). At
 an opening every candidate is priced together and the one with the most want left
 after its pressures is performed first. Asleep, the robot
 initiates nothing and makes no bid for attention; only a new person, its

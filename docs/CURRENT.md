@@ -2461,7 +2461,13 @@ caller); a finding recallable only by its page after a night; "one matcher" has 
 on a pair ("card sleeves"/"card sleeving" mints a second interest until the night merges it). The weekly
 reflection has no reader. PERSONALITY.MD'S PROSE CORRECTED from it (3.x, 6.2, 7.1-7.4, 8, 9). OPEN: audit
 rows 7.2 and 7.4 still read LIVE for the warm cache and eras.
-Next: 559 (the audit rows), the 11-19 08:45Z window's counts; 549 on a go; HIS WORD on the call; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+559 DONE (2026-11-19 01:23Z; 39b0e14a on origin 01:12:28Z 11-19, published 01:12:42Z, W0 E0). `interests._same` is slug,
+else `subject.match`; find, touch, feed and `goals._carried` use it; `subject_entry`'s second test is
+`subject.turn_on`. Dry run on the live row: 0 of 17 entries would be parted; 2 pairs now join ("Magic: The
+Gathering" with the MTG starter-set entry; the two "VG" questions). Audit 7.2 and 7.4 retitled NOT BUILT
+(state word stays LIVE: record_check allows one word). Finding, NOW 560: find and touch never check
+held_apart.
+Next: 560, the 11-19 08:45Z window's counts; 549 on a go; HIS WORD on the call; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2902,7 +2908,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 559 (`docs/tasks/559-interests-find-by-the-one-matcher.md`): NOW; then, after the 11-19 08:45Z window: the page's pass counts and `grep -c "becoming: the .* call failed"` by consumer; 549 waits for a go after three nights of 548. 476-557 LANDED (557b: 0e3b62a4); 518, 523, 524, 529, 558 reads.
+2a. 560 (`docs/tasks/560-subjects-held-apart-are-never-found-as-one.md`): NOW; then, after the 11-19 08:45Z window: the page's pass counts and `grep -c "becoming: the .* call failed"` by consumer; 549 waits for a go after three nights of 548. 476-559 LANDED (559: 39b0e14a); 518, 523, 524, 529, 558 reads.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
