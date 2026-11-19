@@ -2479,7 +2479,13 @@ fixed rows (mind.people, correspond, intentions, social.reactions, the answerer'
 by `ReadAhead.hold_scan`, the curiosity rows and every person entity (1,354 rows, ~6-12 ms + 7-15 ms
 deepcopy per prefetch, on the worker). Still possible by construction, logged once: read_ahead.py:780
 fall-through, :532, :919/:927, moment.py:5163 without `_before_tick`.
-Next: the 11-19 08:45Z window's counts; 549 on a go; HIS WORD on the call; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+THE 11-19 08:45Z WINDOW (read 2026-11-19 08:51Z): 13 OF 16 DUE CARDS UNREACHED. The third card call was GatewayHeld at
+08:46:55Z (he was in a voice turn) and the card pass stopped; the window reported done at 08:48:12Z. Pages
+23; filed 24 of 104 candidates, refused 5, minted 0, linked 6 (no proposed/kept/refused split in the API).
+Cards: due 16, calls 3, written 2, held 1, unreached 13. QUESTIONS: armed 22; by route ASKED 18, search 7
+(0 asked the night before). `call failed` lines: 1, the hold. The ceilings (555's list) were not tested.
+NOW 561. 549's three nights have not started: no night has yet ruled links on a full pass.
+Next: 561; 549 on a go; HIS WORD on the call; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2920,7 +2926,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. THE 11-19 08:45Z WINDOW READ: NOW (one message once it closes: the page's pass counts; `grep -c "becoming: the .* call failed"` by consumer and finish_reason; "not taken ahead" lines since 557c); 549 waits for a go after three nights of 548. 476-560 LANDED (557c: e63d9da5); 518, 523, 524, 529, 558 reads.
+2a. 561 (`docs/tasks/561-a-held-model-call-does-not-end-the-nights-card-pass.md`): NOW; then the next window's counts; 549 waits for a go after three full nights of links. 476-560 LANDED (557c: e63d9da5); 518, 523, 524, 529, 558 reads.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
