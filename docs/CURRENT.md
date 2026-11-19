@@ -2454,7 +2454,14 @@ OWN GUARD: `cas_row` <- `residents.arm_curiosity` <- `moment._note_view` reads o
 `_note_view` leaves `_arm_view` on a list that `MomentTask._tick_read_ahead` runs via `asyncio.to_thread`
 when the tick returns; the compare-and-set unchanged. It was the only guarded writer the tick reaches. A
 newly armed view curiosity is read one tick later.
-Next: 558 (a read); the 11-19 08:45Z window's counts; 549 on a go; HIS WORD on the call; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+558 DONE (2026-11-19 00:16Z; b1bd1a41, `docs/results/558-personality-claims.md`; a read, no restart): BUILT 3, NOT BUILT 5,
+PARTLY 8. NOT BUILT: single-source quarantine; the warm cache; eras (nothing can open one, whatever the
+knob); ask-arming; fact promotion. PARTLY: a record only for a face-enrolled person (`people.note` has no
+caller); a finding recallable only by its page after a night; "one matcher" has four siblings that disagree
+on a pair ("card sleeves"/"card sleeving" mints a second interest until the night merges it). The weekly
+reflection has no reader. PERSONALITY.MD'S PROSE CORRECTED from it (3.x, 6.2, 7.1-7.4, 8, 9). OPEN: audit
+rows 7.2 and 7.4 still read LIVE for the warm cache and eras.
+Next: 559 (the audit rows), the 11-19 08:45Z window's counts; 549 on a go; HIS WORD on the call; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2895,7 +2902,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 558 (`docs/tasks/558-personality-md-claims-checked-against-the-code.md`, a read, no restart): NOW; then, after the 11-19 08:45Z window: the page's pass counts and `grep -c "becoming: the .* call failed"` by consumer; 549 waits for a go after three nights of 548. 476-557 LANDED (557b: 0e3b62a4); 518, 523, 524, 529 reads, no commit.
+2a. 559 (`docs/tasks/559-interests-find-by-the-one-matcher.md`): NOW; then, after the 11-19 08:45Z window: the page's pass counts and `grep -c "becoming: the .* call failed"` by consumer; 549 waits for a go after three nights of 548. 476-557 LANDED (557b: 0e3b62a4); 518, 523, 524, 529, 558 reads.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.

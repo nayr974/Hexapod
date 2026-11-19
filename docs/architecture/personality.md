@@ -438,7 +438,9 @@ the same on that episode's later spoken rungs; a wordless act costs its own rung
 more, fading over a minute. Every line of the robot's on a subject adds 12.0 to
 anything else on that subject, halving every four hours while he ignores it and
 every thirty minutes from his take-up, and nothing at all when he raised the
-subject himself; one matcher (`mind.subject`) decides what is the same subject. At
+subject himself; one matcher (`mind.subject`) decides what is the same subject here
+(interests' first lookup, curiosity's re-arm, the fact leg's ranking and On my mind's
+dedup still use their own older measures, which can disagree with it on a pair: 558). At
 an opening every candidate is priced together and the one with the most want left
 after its pressures is performed first. Asleep, the robot
 initiates nothing and makes no bid for attention; only a new person, its
@@ -695,9 +697,10 @@ the room: never seen since boot, or away longer than the all-time p90 of
 leave-to-return gaps, 10,578 s on n 1,037; the question names the event, and
 reading does not web-search a glance; 277, decision 111, live 2026-10-25), a
 changed activity, rhythm deviations and the nightly pass; they resolve by
-search, by looking, by observing or by asking Ryan, with provenance, and a
-person-fact from a single source lands quarantined until recurrence confirms
-it. Resolved questions graduate into memory, an opinion or an interest (the
+search, by looking, by observing or by asking Ryan, with provenance. A
+person-fact is in force from its first mention (no quarantine is built: 558);
+only a person page's card marks a line "not confirmed" until two days' sources
+carry it. Resolved questions graduate into memory, an opinion or an interest (the
 interest engine is brief 450, decision 170, 2026-11-12) and retire behind a
 refractory.
 
@@ -735,8 +738,8 @@ occasion that earned itself; an intention fires on an event.
 
 **7.1 The three tiers of context.** Live perception (the room, now, freshness
 gated), live self-state (mood, stance, needs, rest, composed per turn from
-`state`; the focus goal, the open question and the relationship line are
-intended lines of it, not yet composed: audit 7.1), and stable identity (the
+`state`, the focus goal among its lines; open questions sit in On my mind, and a
+relationship line is intended, not built: audit 7.1), and stable identity (the
 principles, the standing interests, the life story, the one tier loaded from
 files at start and surfaced topically). Stale perception is withheld and said to be withheld.
 Every clock the context shows is one clock, the robot's zone, named: the Now
@@ -758,9 +761,10 @@ question when the conversation refers to something the automatic recall did
 not carry (`recall_memory`, 254, under the same scoping and exclusions, so a
 remembered thing reads the same however it arrived; Ryan, 2026-10-22: "Can we
 give the robot the ability to search it's own memories?"). The automatic half: a fast leg on the turn's critical path over the corpus and this
-conversation's spoken turns only, and a warm cache between turns that
-distils the most relevant memories into first-person lines, injected with
-decay so a fact cannot resurface turn after turn. The inner life's and any
+conversation's spoken turns only, with a 0.4 s deadline and nothing kept between
+turns (a warm cache that distils memories between turns is intended, not built:
+558). A finding from the robot's own research is not searched by either half; it
+is reached only through its subject's topic page after a night has filed it. The inner life's and any
 work session's text is excluded from conversational recall. The autobiography
 (7.4: day episodes, week chapters, threads) is a further leg of recall on
 request, ranked after facts, moments and conversation, and is not read by the
@@ -773,9 +777,9 @@ the lived record of what Ryan said and planned, in one model call producing a
 neutral digest. Then the faculties integrate from it in a fixed order, each
 stamped, each with its own deadline, a failed one recorded as a gap its
 dependants can see and retried for the same date: lived capture first, then
-mood carry-over, interests, goals, curiosity, ask-arming, relationships,
-fact promotion, rituals, intentions, the autobiography, concept-tastes,
-receptivity, and motive gains (intended; no step exists yet, audit 3.8). One
+mood carry-over, interests, topic pages, goals, curiosity, relationships,
+page cards, rituals, intentions, the autobiography, concept-tastes,
+receptivity, and motive gains (no ask-arming or fact-promotion step exists: 558). One
 comprehension, many integrations. A leg whose model never answered, whether the
 engine was down or the robot was speaking and the call was held, is not a
 failure of the leg: it is stamped deferred and offered its date again at the
@@ -786,10 +790,13 @@ restart). A leg that reached a model and did not do its job is an error, and
 stays one.
 
 **7.4 The autobiography.** Day episodes, narrative threads woven into the
-story, eras clustering the threads into named chapters of the robot's life,
-minted nightly and committed weekly; relationships kept as a warm one-line
-default, a fuller card, typed decaying facts, and an archive that honours
-"forget" completely. The identity file is to be self-authored weekly under a
+story; relationships kept as a warm one-line default, a fuller card and decaying
+facts on the record of a face-enrolled person (a person only named gets fact rows
+and a topic page, never a record, and those fact rows do not decay). Eras, the
+clustering of threads into named chapters of the robot's life, are intended and
+not built: nothing can open one (558). Nothing forgets a person: the function
+exists and is offered to nobody (decision 203). The weekly reflection is written
+and has no reader yet. The identity file is to be self-authored weekly under a
 human-owned floor, a marker-bounded region the pass may realign toward but
 never edit (intended; today the file is a hand's and the guard has no caller,
 audit 7.4). The day episodes and the week chapters are the robot's own
@@ -813,8 +820,9 @@ Emergent systems fail by feeding on themselves. The one-way valves:
   realisation nobody heard does not become a memory of having said it.
 - **Recognition cannot learn.** Live taste recognition applies a gain and
   never moves a charge; only the nightly pass learns.
-- **Provenance and quarantine.** A fact from one mention enters visibly
-  unconfirmed until recurrence promotes it.
+- **Provenance.** Every fact carries how it was learned. A person page's card
+  marks a line from one day's source "not confirmed"; nothing else withholds or
+  promotes a fact (558).
 - **No identity, no fire.** An unknown actor triggers nothing aimed at a
   person; a stranger's receptivity is the shared prior and dies with the visit.
 - **Private sessions.** The inner life's session is excluded from recall, so
@@ -856,7 +864,7 @@ speaks over the acknowledgement, 501, 511), and **tasks** (reminders with a time
 Utility is not a separate mode: a request rides
 the same turn engine as a greeting, and the useful work becomes lived
 material (the track asked for becomes a taste receipt, the person introduced a
-relationship, the thing looked up a resolved curiosity). Serving and becoming
+page of facts, and a relationship record once their face is enrolled, the thing looked up a resolved curiosity). Serving and becoming
 are the same loop.
 
 ---
