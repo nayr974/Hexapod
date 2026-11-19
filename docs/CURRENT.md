@@ -2491,7 +2491,12 @@ rituals.relational, goals.first_step. Links on the list API: proposed 44, kept 4
 "asked" questions sit on 6 pages, at most 3 on one. No night has run on 561 yet. Finding, NOW 562: a
 deferred leg is not offered again inside the window, so a held single-call leg (becoming.comprehend)
 still costs that night's integrators.
-Next: 562; the 11-20 08:45Z card read; 549 on a go; HIS WORD on the call; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+562 DONE (2026-11-19 13:33Z; ef9eeea0 on origin, restart 13:22:23Z 11-19, ten minutes W0 E0). Every nightly model call
+goes through `through_holds` (561's one wait). Were deferred on a hold: becoming.comprehend, becoming.mood,
+intentions.mint, briefing; recorded a gap: episodic curate/merge/chapter, curiosity.integrate,
+intents.reconcile, eras, reflect, goals.nightly, rituals.author. A census pins that only nightly.py and
+through_holds name GatewayHeld. Finding, NOW 563: the daytime briefing caps held retries at 30.
+Next: 563; the 11-20 08:45Z card read; 549 on a go; HIS WORD on the call; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2932,7 +2937,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 562 (`docs/tasks/562-a-held-single-call-leg-is-offered-again-in-the-same-window.md`): NOW; then the 11-20 08:45Z card read (due, written, held, unreached; links proposed/kept/refused); 549 waits for a go after three full nights of links. 476-561 LANDED (561: ca7ca529); 518, 523, 524, 529, 558 reads.
+2a. 563 (`docs/tasks/563-the-daytime-briefing-waits-out-a-hold-without-a-retry-count.md`): NOW; then the 11-20 08:45Z card read (due, written, held, unreached; links proposed/kept/refused); 549 waits for a go after three full nights of links. 476-562 LANDED (562: ef9eeea0); 518, 523, 524, 529, 558 reads.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
