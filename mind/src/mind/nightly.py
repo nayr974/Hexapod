@@ -584,6 +584,29 @@ def failed_outcome(state: str, outcome: Mapping[str, Any] | None) -> str:
     return DEFERRED if deferrable_why(outcome) else FAILED
 
 
+#: BRIEF 564: on a row's `after_guards`, True once a night ended its leg on a
+#: hold. A mark, not a counter: it lets the date be offered past
+#: `RETRY_LOOKBACK_DAYS` (and retired past `ABANDON_LOOKBACK_DAYS`), since a
+#: held night spends no attempt and must not spend the date's lookback either.
+CARRIED_KEY = "carried_by_hold"
+
+
+def held_over(state: str, outcome: Mapping[str, Any] | None) -> bool:
+    """BRIEF 564: did this leg end because the window closed (or no wait was
+    possible) while it waited on a hold? `deferred` with the gateway's own
+    "held". Such a night is the gateway giving his turn the model, not the
+    date's work failing, so `stamp` leaves the attempt count as it was.
+    An unreachable engine is NOT this: it stays an attempt (232's bound)."""
+    return state == DEFERRED and deferrable_why(outcome) == HELD_WHY
+
+
+def held_names(payload: Mapping[str, Any] | None) -> list[str]:
+    """BRIEF 564: the legs of one pool run that a hold carried over."""
+    rows = (payload or {}).get("faculties") or []
+    return [str(f.get("name")) for f in rows if isinstance(f, Mapping)
+            and held_over(str(f.get("state")), f.get("outcome"))]
+
+
 def week_of(day: date) -> date:
     """The Sunday that ends `day`'s week -- the week a weekly faculty is for.
 
@@ -662,7 +685,15 @@ def stamp(store: StoreLike, run: FacultyRun, day: date, *, writer: str,
     #: otherwise erases -- the whole reason the two lost digests looked like
     #: single events rather than a leg that had used up its only chance.
     prior = stamp_row(store, run.name, day, cadence=cadence) or {}
-    detail["attempts"] = attempts_of(prior) + 1
+    #: BRIEF 564: THE ONE PLACE THE ATTEMPT COUNT ADVANCES. Every leg that
+    #: ran and ended (`NightlyPool.run.work`) is stamped here: success, an
+    #: `error` (ok False from a model error or bad output after 553's retry,
+    #: an exception, a dead child), a timeout, an unreachable engine. A leg
+    #: the window's end overtook while held (`held_over`) leaves it as it was.
+    held = held_over(run.state, run.outcome)
+    detail["attempts"] = attempts_of(prior) + (0 if held else 1)
+    if held or carried(prior):
+        detail[CARRIED_KEY] = True
     value: dict[str, Any] = {
         "schedule": f"{window[0]}-{window[1]}",
         "after_guards": detail,
@@ -736,6 +767,41 @@ def attempts_of(row: Mapping[str, Any] | None) -> int:
     if isinstance(guards, Mapping):
         return int(guards.get("attempts") or 0)
     return 0
+
+
+def carried(row: Mapping[str, Any] | None) -> bool:
+    """BRIEF 564: has a hold ever carried this (faculty, date) over a night?"""
+    guards = row.get("after_guards") if isinstance(row, Mapping) else None
+    return isinstance(guards, Mapping) and guards.get(CARRIED_KEY) is True
+
+
+def carried_days(store: StoreLike, faculties: Sequence[Faculty],
+                 before: date) -> dict[date, list[Faculty]]:
+    """BRIEF 564: the dates BEFORE `before` a hold has carried, by leg, for
+    the legs still open (not success, not abandoned). One `jobs` query on
+    the open statuses; a store that cannot answer it gives none (the
+    lookback walks still run)."""
+    by_key = {stamp_name(f.name, before, cadence=f.cadence).rsplit("@", 1)[0]: f
+              for f in faculties}
+    try:
+        rows = store.query("jobs", where={"last_status": [
+            STATUS[DEFERRED], STATUS[FAILED], STATUS[TIMEOUT]]})
+    except Exception:  # noqa: BLE001 - a read must never kill the window
+        log.warning("nightly: the carried-date read failed", exc_info=True)
+        return {}
+    out: dict[date, list[Faculty]] = {}
+    for r in rows or []:
+        prefix, _, when = str(r.get("key") or "").rpartition("@")
+        f = by_key.get(prefix)
+        if f is None or not carried(r):
+            continue
+        try:
+            day = date.fromisoformat(when)
+        except ValueError:
+            continue
+        if day < before and f not in out.setdefault(day, []):
+            out[day].append(f)
+    return {d: fs for d, fs in out.items() if fs}
 
 
 def retryable(store: StoreLike, faculty: str, day: date, *,
@@ -839,10 +905,14 @@ def abandon_exhausted(store: StoreLike, today: date, *, writer: str,
     #: part of the walk, which is how one parameter came to mean two things
     #: inside one function -- a conflation no caller could undo by passing
     #: an argument, because there was only one to pass.
+    #: BRIEF 564: and a date a hold carried past the lookback, oldest first.
+    walk: dict[date, list[Faculty]] = carried_days(
+        store, chosen, today - _dt.timedelta(days=lookback_days))
     for back in range(lookback_days, 0, -1):
-        day = today - _dt.timedelta(days=back)
+        walk[today - _dt.timedelta(days=back)] = list(chosen)
+    for day in sorted(walk):
         retired: list[str] = []
-        for f in chosen:
+        for f in walk[day]:
             row = stamp_row(store, f.name, day, cadence=f.cadence)
             if not row:
                 continue
@@ -893,9 +963,14 @@ def owed_dates(store: StoreLike, today: date, *,
     """
     chosen = faculties if faculties is not None else registry()
     out: dict[str, list[str]] = {}
+    #: BRIEF 564: a date a hold carried stays due past the lookback: a held
+    #: night spends neither an attempt nor a day of it. Oldest first still.
+    walk: dict[date, list[Faculty]] = carried_days(
+        store, chosen, today - _dt.timedelta(days=lookback_days))
     for back in range(lookback_days, 0, -1):
-        day = today - _dt.timedelta(days=back)
-        names = [f.name for f in chosen
+        walk[today - _dt.timedelta(days=back)] = list(chosen)
+    for day in sorted(walk):
+        names = [f.name for f in walk[day]
                  #: **249: THIS PASSED THE LOOKBACK AS THE ATTEMPT CEILING.**
                  #: One name meant two things, so the single argument this
                  #: function had was handed to a parameter that wanted the
@@ -904,9 +979,31 @@ def owed_dates(store: StoreLike, today: date, *,
                  #: have silently moved every leg's attempt ceiling with it.
                  if retryable(store, f.name, day, cadence=f.cadence,
                               max_attempts=max_attempts)]
+        names += _unrun_dependants(store, chosen, day, names)
         if names:
             out[day.isoformat()] = names
     return out
+
+
+def _unrun_dependants(store: StoreLike, chosen: Sequence[Faculty], day: date,
+                      offered: Sequence[str]) -> list[str]:
+    """BRIEF 564: the legs after an offered one that never ran for `day`.
+
+    A leg deferred by a hold leaves the legs that read it unrun and unstamped
+    (the pool's loop ends them as not run), and an unstamped date is not a
+    retry, so the next night offered the held leg alone and its integrators
+    never ran for that date. Offered with it, in registry order; a leg with
+    any stamp for the date is `retryable`'s to judge, not this."""
+    if not offered:
+        return []
+    reach, extra = set(offered), []
+    for f in sorted(chosen, key=lambda g: g.order):
+        if f.name in reach or not any(d in reach for d in f.deps):
+            continue
+        if stamp_row(store, f.name, day, cadence=f.cadence) is None:
+            reach.add(f.name)
+            extra.append(f.name)
+    return extra
 
 
 # ------------------------------------------------- the gateway, from a child
@@ -1575,6 +1672,11 @@ class NightlyPool:
 
 
 __all__ = [
+    "CARRIED_KEY",
+    "carried",
+    "carried_days",
+    "held_names",
+    "held_over",
     "DAY_BOUNDARY_HOUR",
     "DEFAULT_TIMEOUT_S",
     "DONE",

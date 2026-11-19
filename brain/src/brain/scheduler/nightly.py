@@ -548,6 +548,17 @@ class NightlyWindow:
         states = {f["name"]: f["state"] for f in payload.get("faculties", [])}
         log.info("nightly: window for %s done: %s", day, states)
         payload["owed"] = {} if only else await self._run_owed(day)
+        #: BRIEF 564: one INFO line a night with the dates a hold carried
+        #: over (tonight's and the owed ones): no attempt spent, due next night.
+        from mind.nightly import held_names
+
+        carried = dict(payload["owed"].get("carried") or {})
+        if held_names(payload):
+            carried = {day.isoformat(): held_names(payload), **carried}
+        if carried:
+            log.info("nightly: carried over by a hold, due the next night: %s",
+                     "; ".join(f"{d} ({', '.join(names)})"
+                               for d, names in sorted(carried.items())))
         return payload
 
     async def _page_vectors(self, now: float) -> dict[str, Any]:
@@ -588,7 +599,7 @@ class NightlyWindow:
         that reached success in between, so "fan-out is non-atomic, do not
         wholesale re-run" holds unchanged.
         """
-        from mind.nightly import abandon_exhausted, owed_dates
+        from mind.nightly import abandon_exhausted, held_names, owed_dates
 
         out: dict[str, Any] = {}
         try:
@@ -618,6 +629,8 @@ class NightlyWindow:
                 f["name"]: f["state"] for f in payload.get("faculties", [])
                 if f["name"] in set(names)
             }
+            if held_names(payload):
+                out.setdefault("carried", {})[iso_day] = held_names(payload)
         return out
 
     def _hold_wait(self) -> Callable[[float], bool] | None:
