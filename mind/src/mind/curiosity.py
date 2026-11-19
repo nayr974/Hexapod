@@ -1317,6 +1317,7 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     payload, why = call_json(
         digest, integrate_messages(d, live), INTEGRATE_SCHEMA,
         schema_name="curiosity", consumer="curiosity.integrate",
+        wait_held=True,  # BRIEF 562: a hold is waited out, not a gap
     )
     counts = {"resolved": 0, "adjusted": 0, "added": 0, "dropped_ids": 0}
     if payload is None:

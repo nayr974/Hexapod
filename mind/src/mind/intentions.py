@@ -2138,6 +2138,7 @@ def nightly_mint(store: StoreLike, digest: Any, target_date: _date, *,
         deadline_s=sized_deadline_s(mint, MODEL_MAX_TOKENS, floor=MODEL_TIMEOUT_S),
         max_tokens=MODEL_MAX_TOKENS,
         consumer="intentions.mint",
+        wait_held=True,  # BRIEF 562: a hold is waited out, never a deferral
     )
     if payload is None:
         record_gap(store, "self_intentions", why)
@@ -2365,6 +2366,7 @@ def reconcile_durable(store: StoreLike, digest: Any, target_date: _date, *,
         deadline_s=sized_deadline_s(reconcile, MODEL_MAX_TOKENS, floor=MODEL_TIMEOUT_S),
         max_tokens=MODEL_MAX_TOKENS,
         consumer="intents.reconcile",
+        wait_held=True,  # BRIEF 562: a hold is waited out, not a gap
     )
     if payload is None:
         record_gap(store, "intents", why)

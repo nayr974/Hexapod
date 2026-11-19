@@ -1223,6 +1223,7 @@ def _review_pass(store: StoreLike, digest: Any, *, day: str, now: float,
             deadline_s=sized_deadline_s(author, MODEL_MAX_TOKENS, floor=MODEL_TIMEOUT_S),
             max_tokens=MODEL_MAX_TOKENS,
             consumer="rituals.author",
+            wait_held=True,  # BRIEF 562: a hold is waited out, not a gap
         ))
         if payload is None:
             once(("rituals.author", "gap"),

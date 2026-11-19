@@ -54,7 +54,7 @@ import logging
 import pathlib
 import re
 import time
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import date as _date
 from typing import Any
 
@@ -481,49 +481,30 @@ def call_json(
     BRIEF 561: A HOLD IS NOT A FAILED CALL. It is the gateway giving his
     turn the model (6.1's yield rule), so it writes no WARNING (a DEBUG line;
     a pass that loops over many items writes one INFO line with its count).
-    `wait_held=True` (a caller that loops over many items) makes a held call
-    WAIT for the hold to lift, one sleeping wait on the gateway's own signal
-    (`wait_free`), and then ask again, for as long as the window is open; no
-    counter caps it. `detail` counts the holds (`held`) and the seconds
-    waited (`waited_s`), which a caller with its own wall leaves out of it.
+    `wait_held=True` makes a held call WAIT for the hold to lift, one
+    sleeping wait on the gateway's own signal (`wait_free`), and then ask
+    again, for as long as the window is open; no counter caps it. BRIEF 562:
+    EVERY nightly call passes it, the single-call legs as well as the ones
+    that loop (`through_holds` is the wait; a census pins every caller).
+    `detail` counts the holds (`held`) and the seconds waited (`waited_s`),
+    which a caller with its own wall leaves out of it.
     A hold the window outlasts (or a gateway with no signal) returns "held".
     """
     gateway = getattr(ctx, "gateway", None)
     if gateway is None:
         return None, "no gateway: mechanical only"
     method = getattr(gateway, "stream_json", None) if stream else None
-    holds, waited = 0, 0.0
-    while True:
-        try:
-            reply = (method or gateway.complete_json)(
-                list(messages),
-                dict(schema),
-                schema_name=schema_name,
-                max_tokens=max_tokens,
-                deadline_s=deadline_s,
-                consumer=consumer,
-            )
-        except Exception as exc:  # noqa: BLE001 - a held call is not a failure
-            if type(exc).__name__ != "GatewayHeld":
-                failure: Exception | None = exc
-                break
-            holds += 1
-            if detail is not None:
-                detail["held"] = holds
-            log.debug("becoming: the %s call was held%s", consumer,
-                      f" ({about})" if about else "")
-            free, slept = wait_free(ctx) if wait_held else (False, 0.0)
-            waited += slept
-            if detail is not None:
-                detail["waited_s"] = round(waited, 3)
-            if free:
-                continue
-            if detail is not None:
-                detail.update({"error": "GatewayHeld", "finish_reason": None,
-                               "reply_chars": None, "parse": False})
-            return None, "held"
-        failure = None
-        break
+    reply, failure, held = through_holds(
+        ctx, lambda: (method or gateway.complete_json)(
+            list(messages),
+            dict(schema),
+            schema_name=schema_name,
+            max_tokens=max_tokens,
+            deadline_s=deadline_s,
+            consumer=consumer,
+        ), wait_held=wait_held, consumer=consumer, about=about, detail=detail)
+    if held:
+        return None, "held"
     if failure is not None:
         exc = failure
         name = type(exc).__name__
@@ -559,6 +540,54 @@ def call_json(
     if detail is not None:
         detail["finish_reason"] = getattr(reply, "finish_reason", None)
     return dict(reply), ""
+
+
+def through_holds(
+    ctx: Any,
+    ask: Callable[[], Any],
+    *,
+    wait_held: bool = False,
+    consumer: str = "",
+    about: str = "",
+    detail: dict[str, Any] | None = None,
+) -> tuple[Any, Exception | None, bool]:
+    """BRIEF 562: THE ONE WAIT every nightly model call takes a hold through.
+
+    `ask()` is one call on the leg's gateway handle. `(reply, failure, held)`:
+    the reply; or the exception that was not a hold; or `held` True when a
+    hold outlasted the window (or the gateway gives no signal to wait on, or
+    the caller did not ask to wait). A hold (`GatewayHeld`, the gateway
+    giving his turn the model) is never a failure: with `wait_held` it is
+    ONE sleeping wait on the gateway's own signal (`wait_free`), bounded by
+    the window's end, and then the call again; no counter caps it, the
+    window's end does. `detail` counts the holds (`held`) and the seconds
+    waited (`waited_s`). A hold writes a DEBUG line here; the pool writes the
+    leg's one INFO line with the count (561). `call_json` and
+    `briefing.call_text` are the two callers, and a census
+    (`tests/rules/test_562_*`) pins that nothing else names `GatewayHeld`.
+    Never raises."""
+    holds, waited = 0, 0.0
+    while True:
+        try:
+            return ask(), None, False
+        except Exception as exc:  # noqa: BLE001 - a held call is not a failure
+            if type(exc).__name__ != "GatewayHeld":
+                return None, exc, False
+        holds += 1
+        if detail is not None:
+            detail["held"] = holds
+        log.debug("becoming: the %s call was held%s", consumer,
+                  f" ({about})" if about else "")
+        free, slept = wait_free(ctx) if wait_held else (False, 0.0)
+        waited += slept
+        if detail is not None:
+            detail["waited_s"] = round(waited, 3)
+        if free:
+            continue
+        if detail is not None:
+            detail.update({"error": "GatewayHeld", "finish_reason": None,
+                           "reply_chars": None, "parse": False})
+        return None, None, True
 
 
 def wait_free(ctx: Any) -> tuple[bool, float]:
@@ -1276,6 +1305,9 @@ def nightly(store: StoreLike, digest: Any, target_date: _date) -> dict[str, Any]
         max_tokens=COMPREHEND_MAX_TOKENS,
         consumer="becoming.comprehend",
         stream=True,
+        #: BRIEF 562: a held comprehend waits for the hold to lift and is
+        #: asked again, so the integrators after it run in the same window.
+        wait_held=True,
     )
     if payload is None:
         # s4.4: "Comprehension failure: no digest written, exit 1, nothing
@@ -1404,6 +1436,7 @@ def nightly_mood(store: StoreLike, digest: Any, target_date: _date) -> dict[str,
         deadline_s=sized_deadline_s(messages, INTEGRATE_MAX_TOKENS, floor=MODEL_TIMEOUT_S),
         max_tokens=INTEGRATE_MAX_TOKENS,
         consumer="becoming.mood",
+        wait_held=True,  # BRIEF 562: a hold is waited out, never a deferral
     )
     if payload is None:
         record_gap(store, "mood", why)

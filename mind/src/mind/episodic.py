@@ -895,6 +895,8 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
         # of a flat 90 (F.8.5); the size gives it room without lowering the rule.
         deadline_s=sized_deadline_s(curate, MODEL_MAX_TOKENS, floor=MODEL_TIMEOUT_S),
         max_tokens=MODEL_MAX_TOKENS, consumer="episodic.curate",
+        #: BRIEF 562: a held call waits for the hold to lift (no gap).
+        wait_held=True,
     )
     if payload is None:
         record_gap(store, "episodic.curate", why)
@@ -913,7 +915,7 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
             digest, merge, MERGE_SCHEMA, schema_name="merge",
             deadline_s=sized_deadline_s(merge, MODEL_MAX_TOKENS, floor=MODEL_TIMEOUT_S),
             max_tokens=MODEL_MAX_TOKENS,
-            consumer="episodic.merge",
+            consumer="episodic.merge", wait_held=True,
         )
         if payload is None:
             record_gap(store, "episodic.merge", why)
@@ -934,7 +936,7 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
             digest, chapter_call, CHAPTER_SCHEMA, schema_name="chapter",
             deadline_s=sized_deadline_s(chapter_call, MODEL_MAX_TOKENS,
                                         floor=MODEL_TIMEOUT_S),
-            max_tokens=MODEL_MAX_TOKENS, consumer="episodic.chapter",
+            max_tokens=MODEL_MAX_TOKENS, consumer="episodic.chapter", wait_held=True,
         )
         if payload is None:
             record_gap(store, "episodic.chapter", why)

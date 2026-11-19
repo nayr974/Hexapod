@@ -181,6 +181,7 @@ def weekly(store: StoreLike, digest: Any, target_date: _date, *,
     payload, why = call_json(
         digest, messages(era, pending), SCHEMA, schema_name="era",
         deadline_s=MODEL_TIMEOUT_S, consumer="eras.weekly",
+        wait_held=True,  # BRIEF 562: a hold is waited out, not a gap
     )
     if payload is None:
         record_gap(store, "eras", why)

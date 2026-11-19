@@ -634,16 +634,24 @@ def call_text(ctx: Any, messages: Sequence[Mapping[str, Any]],
     down, exactly as `mind/becoming.py`'s `call_json` does. The tier and the
     priority are forced by the pool (`mind/nightly.py`, `GatewayProxy`), so
     this faculty cannot promote itself out of 6.1's yield rule.
+
+    BRIEF 562: a held call waits for the hold to lift and is asked again,
+    through the one wait every nightly call takes (`becoming.through_holds`),
+    bounded by the window's end; "held" is a hold the window outlasted.
     """
+    from .becoming import through_holds
+
     gateway = getattr(ctx, "gateway", None)
     if gateway is None:
         return "", "no gateway"
-    try:
-        text = gateway.complete(list(messages), deadline_s=deadline_s,
-                                consumer="briefing")
-    except Exception as exc:  # noqa: BLE001 - a failed call is an outcome
-        name = type(exc).__name__
-        why = "held" if name == "GatewayHeld" else f"{name}: {exc}"
+    text, exc, held = through_holds(
+        ctx, lambda: gateway.complete(list(messages), deadline_s=deadline_s,
+                                      consumer="briefing"),
+        wait_held=True, consumer="briefing")
+    if held:
+        return "", "held"
+    if exc is not None:  # a failed call is an outcome
+        why = f"{type(exc).__name__}: {exc}"
         log.info("briefing: the summary call did not complete (%s)", why)
         return "", why
     return truncate(text, SUMMARY_CHARS).strip(), ""

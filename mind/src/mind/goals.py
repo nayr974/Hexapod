@@ -1922,7 +1922,8 @@ def _nightly_pass(store: StoreLike, digest: Any, d: Any, target_date: _date, *, 
     messages = nightly_messages(state, d, sources)
     schema = nightly_schema(sources)
     payload, why = once(("goals.nightly", 1), lambda: call_json(
-        digest, messages, schema, schema_name="goals", consumer="goals.nightly"))
+        digest, messages, schema, schema_name="goals", consumer="goals.nightly",
+        wait_held=True))  # BRIEF 562: a hold is waited out, not a gap
     retried = False
     if payload is None and retryable_why(why):
         #: BRIEF 471 (3): ONE RETRY ON A GATEWAY FAILURE. 462 B's call hit its
@@ -1932,7 +1933,8 @@ def _nightly_pass(store: StoreLike, digest: Any, d: Any, target_date: _date, *, 
         #: BRIEF 555: the failure is already `call_json`'s WARNING.
         retried = True
         payload, why = once(("goals.nightly", 2), lambda: call_json(
-            digest, messages, schema, schema_name="goals", consumer="goals.nightly"))
+            digest, messages, schema, schema_name="goals", consumer="goals.nightly",
+            wait_held=True))  # BRIEF 562: a hold is waited out, not a gap
     out["retried"] = retried
     #: BRIEF 478 (2): the refused goals WITH THEIR TEXT, whether the pass sent
     #: the uncited ones back, and (on a night that minted nothing) the model's
@@ -1985,7 +1987,8 @@ def _nightly_pass(store: StoreLike, digest: Any, d: Any, target_date: _date, *, 
             resent = True
             again, why_again = once(("goals.nightly", 3), lambda: call_json(
                 digest, resend_messages(messages, payload, uncited), schema,
-                schema_name="goals", consumer="goals.nightly"))
+                schema_name="goals", consumer="goals.nightly",
+                wait_held=True))  # BRIEF 562: a hold is waited out, not a gap
             if again is None:
                 refused.extend({**r, "resend": why_again or "no answer"} for r in uncited)
             else:

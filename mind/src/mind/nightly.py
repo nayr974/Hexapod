@@ -931,9 +931,10 @@ class GatewayProxy:
     So the call is an RPC: the child sends the request down its pipe, the
     parent issues it on the real gateway with the faculty's `tier` and
     `priority` **forced by the pool**, and the reply comes back. A hold on the
-    parent raises there and arrives here as `GatewayHeld`, which is a faculty's
-    to handle -- most write "held" into their outcome and leave the night's
-    work for the deterministic half.
+    parent raises there and arrives here as `GatewayHeld`. BRIEF 562: every
+    faculty takes it through the one wait (`becoming.through_holds`: one
+    sleeping `wait_free`, bounded by the window's end, then the call again);
+    only a hold the window outlasts writes "held" into its outcome.
     """
 
     def __init__(self, send: Callable[[dict], dict], tier: str, priority: int) -> None:

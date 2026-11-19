@@ -187,6 +187,7 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     payload, why = call_json(
         digest, messages(row.get("portrait") or {}, nudges), SCHEMA,
         schema_name="reflection", deadline_s=MODEL_TIMEOUT_S, consumer="reflect.weekly",
+        wait_held=True,  # BRIEF 562: a hold is waited out, not a gap
     )
     if payload is None:
         record_gap(store, "reflect", why)
