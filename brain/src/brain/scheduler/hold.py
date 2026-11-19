@@ -56,13 +56,14 @@ registry (`_register_ambient`) is untouched, so the remark stays abortable.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 from typing import Any
 
 log = logging.getLogger("brain.scheduler")
 
-__all__ = ["HOLD_MAX_S", "AMBIENT_JOBS", "SpeechHold"]
+__all__ = ["HOLD_MAX_S", "AMBIENT_JOBS", "SpeechHold", "until_released"]
 
 #: The longest a single reply may hold the ambient jobs before the hold is
 #: treated as leaked and released on its own.
@@ -410,3 +411,46 @@ def _iso(ts: float | None) -> str | None:
         .isoformat(timespec="milliseconds")
         .replace("+00:00", "Z")
     )
+
+
+async def until_released(hold: Any, timeout_s: float) -> bool:
+    """BRIEF 563: ONE sleeping wait, on the brain's loop, for a hold to lift.
+
+    The async twin of `scheduler.nightly.hold_waiter` (561), for a caller that
+    is ON the loop (the daytime briefing) rather than in a nightly child's
+    thread: the callback goes on `hold.on_release` and this coroutine sleeps
+    on it until `timeout_s` (the caller's bound). The only re-ask is the
+    hold's own leak bound (`max_s`): a release the valve never fired (an
+    admission that ended with nobody asking) is seen at the next ask.
+
+    True when the hold lifted (or was already open); False when the time ran
+    out first, or there is no hold or it gives no signal to wait on -- the
+    caller then ends as held rather than calling into a valve it cannot
+    watch. No counter: the bound ends it. Never raises."""
+    on_release = getattr(hold, "on_release", None)
+    if hold is None or on_release is None:
+        return False
+    loop = asyncio.get_running_loop()
+    end = loop.time() + max(0.0, float(timeout_s))
+    recheck = float(getattr(hold, "max_s", 0.0) or HOLD_MAX_S)
+    lifted = asyncio.Event()
+
+    def wake(_why: str = "") -> None:
+        lifted.set()
+
+    while True:
+        try:
+            waiting = bool(on_release(wake))
+        except Exception as exc:  # noqa: BLE001 - an unreadable hold is the bound
+            log.info("yield: the hold's release could not be awaited (%s)", exc)
+            return False
+        if not waiting:
+            return True
+        left = end - loop.time()
+        if left <= 0:
+            return False
+        try:
+            await asyncio.wait_for(lifted.wait(), timeout=min(left, recheck))
+            return True
+        except TimeoutError:
+            continue

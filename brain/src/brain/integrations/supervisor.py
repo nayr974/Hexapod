@@ -328,20 +328,18 @@ class IntegrationSupervisor:
         )
         return armed
 
-    def rearm_job(self, name: str):
-        """BRIEF 409: `rearm(delay_s)` for one of this supervisor's jobs.
+    def next_fire_of(self, name: str):
+        """BRIEF 563: `() -> datetime | None`, the scheduler's next fire of one
+        of this supervisor's jobs. Resolved at call time, not at build time,
+        because the jobs are built before `attach` hands the supervisor its
+        scheduler; None when there is none yet."""
 
-        Resolved at call time, not at build time, because the jobs are built
-        before `attach` hands the supervisor its scheduler. Raises when there
-        is no scheduler yet, so the caller records that no retry was armed
-        rather than believing one was."""
-
-        def rearm(delay_s: float) -> Any:
+        def next_fire() -> Any:
             if self.scheduler is None:
-                raise RuntimeError("no scheduler attached")
-            return self.scheduler.schedule_in(name, delay_s)
+                return None
+            return self.scheduler.next_fire(name)
 
-        return rearm
+        return next_fire
 
     def _handler(self, runner: IntegrationRunner):
         """One probe, then re-arm from the backoff. The re-arm is in a
@@ -484,7 +482,9 @@ def build_integrations(
                 kind="internal",
                 handler="briefing_summarize",
                 misfire="coalesce",
-                wall_cap_s=briefing_module.SUMMARIZE_WALL_CAP_S,
+                #: BRIEF 563: a held run waits out the hold inside the run,
+                #: to the next scheduled briefing, so the cap covers that wait.
+                wall_cap_s=briefing_module.SUMMARIZE_HELD_CAP_S,
                 #: KEPT EVEN THOUGH THE TRIGGER IMPLIES IT, for the reason
                 #: `prefix_rewarm` keeps its own: a summary can then never
                 #: precede a fetch however it was armed -- a hand-arm, a
@@ -493,11 +493,11 @@ def build_integrations(
             ),
             briefing_module.summarize_handler(
                 store=store, gateway=gateway, clock=clock, registry=registry,
-                #: BRIEF 409 (1): a HELD summarise re-arms itself on the
-                #: scheduler after the reply, rather than waiting for the next
-                #: fetch three hours on. Late-bound: `supervisor.scheduler` is
-                #: set by `attach`, after this registration.
-                rearm=supervisor.rearm_job("briefing_summarize"),
+                #: BRIEF 563: a HELD summarise waits on the hold's release up
+                #: to the next scheduled briefing, the next `briefing_fetch`
+                #: fire. Late-bound: `supervisor.scheduler` is set by
+                #: `attach`, after this registration.
+                next_briefing=supervisor.next_fire_of("briefing_fetch"),
             ),
         )
     return supervisor

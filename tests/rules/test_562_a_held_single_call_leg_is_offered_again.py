@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import ast
 import datetime as _dt
+import re
 import subprocess
 import time
 from dataclasses import replace
@@ -322,3 +323,83 @@ def test_the_census_still_sees_the_calls_which_an_empty_one_cannot_say() -> None
     for leg in ("becoming.py", "episodic.py", "intentions.py", "goals.py", "eras.py",
                 "reflect.py", "curiosity.py", "rituals.py", "people.py", "page_cards.py"):
         assert any(c.startswith(f"mind/src/mind/{leg}:") for c in calls), leg
+
+
+# ------------------- BRIEF 563: the census widened to the brain and the mind
+
+#: A name that COUNTS HOLDS to end a wait: a cap on held retries or attempts,
+#: or a streak of holds (409's `MAX_HELD_RETRIES` and `held_streak`).
+#: Seconds (`SUMMARY_HELD_RETRY_S`, a delay) are not counts.
+HOLD_COUNT = re.compile(
+    r"(?i)max_?(held|hold)s?_?(retr|attempt|tries)|(held|hold)s?_?(retries|attempts|tries|streak)")
+#: The one wait on each side: the mind's (`becoming.through_holds`, 561/562)
+#: and the brain's daytime briefing (`summarize_handler`, which waits on
+#: `scheduler.hold.until_released`). Only these may count their holds.
+COUNT_OWNERS = {"mind/src/mind/becoming.py": "through_holds",
+                "brain/src/brain/integrations/briefing.py": "summarize_handler"}
+
+
+def brain_and_mind_py() -> list[str]:
+    """The population: tracked `.py` under brain/src and mind/src, from git."""
+    out = subprocess.run(["git", "ls-files", "brain/src/*.py", "mind/src/*.py"], cwd=REPO,
+                         capture_output=True, text=True, check=True)
+    files = [f for f in out.stdout.split() if f]
+    assert len(files) > 200, f"the population reads {len(files)}: git was not asked"
+    return files
+
+
+def _held_key(node: ast.AST) -> bool:
+    """`x["held"]` / `x["holds"]`: a hold tally read in a comparison."""
+    return (isinstance(node, ast.Subscript) and isinstance(node.slice, ast.Constant)
+            and node.slice.value in ("held", "holds"))
+
+
+def hold_counts(source: str, rel: str) -> list[str]:
+    """Every site in `source` that counts holds to end a wait: a HOLD_COUNT
+    name (assigned, read, an attribute or a string key), or a comparison
+    against a hold tally, outside the one wait."""
+    tree = ast.parse(source, filename=rel)
+    owner = _enclosing(tree)
+    allowed = COUNT_OWNERS.get(rel)
+    out: list[str] = []
+    for node in ast.walk(tree):
+        if allowed is not None and owner.get(node) == allowed:
+            continue
+        name = (node.id if isinstance(node, ast.Name) else
+                node.attr if isinstance(node, ast.Attribute) else
+                node.value if isinstance(node, ast.Constant) and isinstance(node.value, str)
+                and len(node.value) < 40 else "")
+        hit = bool(name) and bool(HOLD_COUNT.search(name))
+        if isinstance(node, ast.Compare) and any(
+                isinstance(op, (ast.Lt, ast.LtE, ast.Gt, ast.GtE)) for op in node.ops):
+            #: an ORDERED comparison of a hold tally: a count against a cap
+            #: (`row["held"] == HELD_CANDIDATE` is a row's standing, not a count)
+            hit = hit or any(_held_key(side) for side in (node.left, *node.comparators))
+        if hit:
+            out.append(f"{rel}:{getattr(node, 'lineno', 0)}")
+    return out
+
+
+def test_no_file_outside_the_one_wait_counts_holds() -> None:
+    """BRIEF 563: a hold is one sleeping wait bounded by time, never a count."""
+    found = [site for rel in brain_and_mind_py()
+             for site in hold_counts((REPO / rel).read_text(), rel)]
+    assert found == [], f"a count of holds outside the one wait: {found}"
+
+
+def test_the_hold_count_census_sees_the_shape_it_pins() -> None:
+    """THE LOWER BOUND: 409's own shape, a held-retry cap and its streak, is
+    found; a delay in seconds and the one wait's own tally are not."""
+    pre_563 = (
+        "MAX_HELD_RETRIES = 30\n"
+        "def kept(streak):\n"
+        "    streak['held'] += 1\n"
+        "    if streak['held'] <= MAX_HELD_RETRIES:\n"
+        "        state = {'held_streak': streak['held']}\n")
+    assert len(hold_counts(pre_563, "brain/src/brain/x.py")) >= 3
+    assert hold_counts(pre_563, "brain/src/brain/integrations/briefing.py") != [], \
+        "a module-level cap is outside the one wait even in its file"
+    assert hold_counts("SUMMARY_HELD_RETRY_S = 5.0\n", "brain/src/brain/x.py") == []
+    assert hold_counts("ok = row['held'] == 'candidate'\n", "mind/src/mind/x.py") == []
+    assert hold_counts("def summarize_handler():\n    if h['held'] > 0:\n        pass\n",
+                       "brain/src/brain/integrations/briefing.py") == []

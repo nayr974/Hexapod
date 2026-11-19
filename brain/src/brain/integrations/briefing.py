@@ -271,17 +271,53 @@ OUTCOME_TIMEOUT = "timeout"
 OUTCOME_UNAVAILABLE = "unavailable"
 OUTCOME_KEPT = "kept"
 
-#: BRIEF 409 (1): A HELD RUN IS RETRIED AFTER THE HOLD CLEARS, not at the next
-#: `FETCH_CRON` fire three hours later. The job has no cron of its own (it is
-#: armed by the fetch's trigger), so the retry is a `schedule_in` from inside
-#: the run, the way the integration probes re-arm from their backoff. 60 s is
-#: longer than the median reply and well inside `HOLD_MAX_S` (300 s), so the
-#: retry usually lands after the reply that held it; one still held re-arms
-#: again, a held call costs nothing (it is refused before anything is sent),
-#: and `MAX_HELD_RETRIES` bounds a hold that will not clear to 30 minutes
-#: before the next fetch takes over.
-HELD_RETRY_S = 60.0
-MAX_HELD_RETRIES = 30
+#: BRIEF 563: A HELD RUN WAITS OUT THE HOLD INSIDE THE RUN AND ASKS AGAIN.
+#: 409 answered a hold by re-arming the job 60 s on, up to thirty times, a
+#: loop of calls ended by a counter: a long conversation spent all thirty and
+#: lost the briefing. Now a hold is ONE sleeping wait on the gateway's own
+#: signal (`ModelGateway.ambient_hold`, the scheduler's `SpeechHold`, its
+#: `on_release`; `scheduler.hold.until_released`), then the call again, for
+#: as long as this briefing is of use. No counter caps it; THE BOUND DOES.
+#:
+#: THE BOUND: this job has no schedule of its own (it is armed by
+#: `briefing_fetch`'s trigger), so the bound is the NEXT SCHEDULED BRIEFING,
+#: the next `FETCH_CRON` fire of `briefing_fetch` on the scheduler
+#: (`next_briefing`, wired by the supervisor; `FETCH_CRON.next_after(now)` in
+#: the clock's zone when there is no scheduler). That fetch writes a newer
+#: cache and triggers a summary of its own, so a summary of this cache asked
+#: after it is of no use. The bound ends the wait before that fetch's trigger
+#: can find this run still in flight ("already running").
+#:
+#: The job's wall cap therefore covers the longest gap between two fetch
+#: fires plus the call's own budget (`SUMMARIZE_HELD_CAP_S`), or the scheduler
+#: would cancel a wait the bound still allows.
+
+
+def _cron_max_gap_s(line: str) -> float:
+    """The longest gap between two consecutive fires of `line`, over a week of
+    wall minutes (naive, so a zone's shift is not in it)."""
+    import datetime as _dt
+
+    from ..scheduler.cron import CronSpec
+
+    spec = CronSpec.parse(line)
+    at = spec.next_after(_dt.datetime(2001, 1, 1))
+    end = at + _dt.timedelta(days=8)
+    gap = 0.0
+    while at < end:
+        nxt = spec.next_after(at)
+        gap = max(gap, (nxt - at).total_seconds())
+        at = nxt
+    return gap
+
+
+#: The longest a held run can be of use: the longest gap between two
+#: `FETCH_CRON` fires (three hours for `17 */3`).
+FETCH_GAP_S = _cron_max_gap_s(FETCH_CRON)
+#: The summarise job's wall cap on the scheduler: a whole held wait to the
+#: bound, then one call under `SUMMARIZE_WALL_CAP_S`. `SUMMARIZE_WALL_CAP_S`
+#: stays the un-held run's span, which is what `tools/job_grid.py` counts.
+SUMMARIZE_HELD_CAP_S = FETCH_GAP_S + SUMMARIZE_WALL_CAP_S
 
 
 def split_sources(value: str | None) -> tuple[str, ...]:
@@ -1593,10 +1629,11 @@ def summarize_handler(
     #: the row is written, not at the next probe, so the tool exists for the
     #: turn after the summary lands.
     registry: Any = None,
-    #: BRIEF 409 (1): `rearm(delay_s)` arms THIS job again, `delay_s` from
-    #: now -- the supervisor passes `scheduler.schedule_in` bound to the job's
-    #: name. `None` (every test that does not ask for it) re-arms nothing.
-    rearm: Any = None,
+    #: BRIEF 563: `next_briefing() -> datetime | None`, the next scheduled
+    #: briefing (the supervisor passes the scheduler's next `briefing_fetch`
+    #: fire). It is the bound a held run waits to; None, or no callable, is
+    #: `FETCH_CRON`'s next fire after the run's own clock.
+    next_briefing: Any = None,
 ):
     """`briefing_summarize`: the cache to `state.briefing.summary`. TASK 170.
 
@@ -1627,15 +1664,32 @@ def summarize_handler(
     expires and `apply_family` (which reads only the row) leaves
     `briefing_read` where it was: no withdrawal, no realign.
     """
+    import asyncio as _asyncio
     import datetime as _dt
 
     from mind.briefing import FRESH_S, NO_NEWS, age_s, cache, items, prompt
 
+    from ..scheduler.cron import CronSpec
+    from ..scheduler.hold import until_released
     from ..scheduler.ledger import HELD
 
     now = clock or (lambda: _dt.datetime.now(_dt.UTC))
-    #: Consecutive held runs since the last run that was not held.
-    streak = {"held": 0}
+
+    def _bound(at: _dt.datetime) -> _dt.datetime:
+        """BRIEF 563: the time after which this run's briefing is of no use,
+        the next scheduled briefing (`FETCH_CRON`'s next fire)."""
+        nxt = None
+        if callable(next_briefing):
+            try:
+                nxt = next_briefing()
+            except Exception:  # noqa: BLE001 - the cron below is the same schedule
+                nxt = None
+        if isinstance(nxt, _dt.datetime) and (nxt.tzinfo is None) == (at.tzinfo is None):
+            return nxt
+        return CronSpec.parse(FETCH_CRON).next_after(at)
+
+    #: This run's holds: how many, the seconds waited, and the bound.
+    holds: dict[str, Any] = {"n": 0, "waited_s": 0.0, "bound": None}
 
     def _record(payload: dict[str, Any]) -> None:
         if store is None:
@@ -1668,18 +1722,6 @@ def summarize_handler(
         """A non-result: the row is KEPT, the reason goes to `last_run` and to
         one ledger row, and nothing is written to `state.briefing.summary`."""
         row = summary_state(store, now=now)
-        retry_in: float | None = None
-        if outcome == OUTCOME_HELD:
-            streak["held"] += 1
-            if rearm is not None and streak["held"] <= MAX_HELD_RETRIES:
-                try:
-                    rearm(HELD_RETRY_S)
-                    retry_in = HELD_RETRY_S
-                except Exception:  # noqa: BLE001 - a lost retry costs one fetch period
-                    log.warning("briefing summarize: the held retry could not be armed",
-                                exc_info=True)
-        else:
-            streak["held"] = 0
         state = {
             "at": stamp,
             "job": "briefing_summarize",
@@ -1691,27 +1733,25 @@ def summarize_handler(
             "items": n_items,
             "sources": n_sources,
         }
-        if outcome == OUTCOME_HELD:
-            state["held_streak"] = streak["held"]
-            state["retry_in_s"] = retry_in
+        if holds["n"]:
+            state["holds"] = holds["n"]
+            state["waited_s"] = holds["waited_s"]
+            state["bound"] = holds["bound"]
         _last_run(state)
         ledger_row = {"job": "briefing_summarize", "status": status,
                       "reason": reason, "items": n_items, "stories": 0,
                       "kept_row_at": row["at"], "kept_row_fresh": row["fresh"]}
-        if outcome == OUTCOME_HELD:
-            ledger_row["retry_in_s"] = retry_in
+        if holds["n"]:
+            ledger_row["holds"] = holds["n"]
+            ledger_row["waited_s"] = holds["waited_s"]
         _record(ledger_row)
         if outcome == OUTCOME_HELD:
-            if retry_in is not None:
-                log.info("briefing summarize: held (%s); the summary row is kept "
-                         "(at %s, fresh %s), retry in %.0f s (%d of %d)",
-                         reason, row["at"] or "none", row["fresh"], retry_in,
-                         streak["held"], MAX_HELD_RETRIES)
-            else:
-                log.info("briefing summarize: held (%s); the summary row is kept "
-                         "(at %s, fresh %s), no retry armed (%d held in a row); "
-                         "the next fetch re-arms it", reason, row["at"] or "none",
-                         row["fresh"], streak["held"])
+            #: THE RUN'S ONE LINE FOR ITS HOLDS (563), at INFO, with the count.
+            log.info("briefing summarize: held %d time(s) (%s), waited %.1f s to "
+                     "the bound %s; the summary row is kept (at %s, fresh %s), "
+                     "the next briefing takes it", holds["n"], reason,
+                     holds["waited_s"], holds["bound"], row["at"] or "none",
+                     row["fresh"])
         else:
             log.info("briefing summarize: %s (%s); the summary row is kept "
                      "(at %s, fresh %s)", outcome, reason, row["at"] or "none",
@@ -1725,6 +1765,7 @@ def summarize_handler(
             apply_family(registry, store, clock=clock)
 
     async def _run() -> dict[str, Any]:
+        holds.update(n=0, waited_s=0.0, bound=None)
         at = now()
         stamp = utc_iso(at)
         for_date = at.date().isoformat()
@@ -1751,7 +1792,6 @@ def summarize_handler(
             why = "no items"
             #: THE ONE HONEST `no_news`: the fetch ran, its cache is fresh,
             #: and it found nothing.
-            streak["held"] = 0
             payload = {"at": stamp, "for_date": for_date, "no_news": True,
                        "reason": why, "items": len(rows), "sources": n_sources}
             _write(payload)
@@ -1772,28 +1812,46 @@ def summarize_handler(
         from ..gateway.types import CompletionRequest
 
         messages = prompt(rows, at.date())
-        outcome, why = OUTCOME_SUMMARISED, ""
-        try:
-            completion = await gateway.complete(CompletionRequest(
-                tier="a",
-                priority=SUMMARY_PRIORITY,
-                deadline_s=SUMMARY_DEADLINE_S,
-                tags={"consumer": "briefing_summarize"},
-                messages=list(messages),
-            ))
-            text = str(getattr(completion, "text", "") or "").strip()
-            if not text:
-                outcome, why = OUTCOME_UNAVAILABLE, "empty reply"
-        except BaseException as exc:  # noqa: BLE001 - a failed call is an outcome
-            text = ""
-            outcome, why = classify_failure(exc)
-            log.info("briefing summarize: the call did not complete (%s)", why)
-            if not isinstance(exc, Exception):
-                #: The job's wall cap cancelled it (`_run_capped`). The row is
-                #: kept and the timeout recorded, and the cancel goes on up.
-                _kept(stamp, outcome, why, n_items=len(rows), n_sources=n_sources,
-                      status=UNAVAILABLE)
-                raise
+        bound = _bound(at)
+        holds["bound"] = utc_iso(bound)
+        loop = _asyncio.get_running_loop()
+        until = loop.time() + max(0.0, (bound - at).total_seconds())
+        while True:
+            outcome, why = OUTCOME_SUMMARISED, ""
+            try:
+                completion = await gateway.complete(CompletionRequest(
+                    tier="a",
+                    priority=SUMMARY_PRIORITY,
+                    deadline_s=SUMMARY_DEADLINE_S,
+                    tags={"consumer": "briefing_summarize"},
+                    messages=list(messages),
+                ))
+                text = str(getattr(completion, "text", "") or "").strip()
+                if not text:
+                    outcome, why = OUTCOME_UNAVAILABLE, "empty reply"
+            except BaseException as exc:  # noqa: BLE001 - a failed call is an outcome
+                text = ""
+                outcome, why = classify_failure(exc)
+                if not isinstance(exc, Exception):
+                    #: The job's wall cap cancelled it (`_run_capped`). The row
+                    #: is kept and the timeout recorded, and the cancel goes on up.
+                    _kept(stamp, outcome, why, n_items=len(rows), n_sources=n_sources,
+                          status=UNAVAILABLE)
+                    raise
+                if outcome != OUTCOME_HELD:
+                    log.info("briefing summarize: the call did not complete (%s)", why)
+            if outcome != OUTCOME_HELD:
+                break
+            #: BRIEF 563: THE ONE WAIT. A hold is his turn having the model:
+            #: one sleeping wait on the gateway's own release signal, bounded
+            #: by the next scheduled briefing, then the call again. No counter.
+            holds["n"] += 1
+            t0 = loop.time()
+            free = await until_released(getattr(gateway, "ambient_hold", None),
+                                        until - loop.time())
+            holds["waited_s"] = round(holds["waited_s"] + (loop.time() - t0), 3)
+            if not free or loop.time() >= until:
+                break
 
         if not text:
             status = HELD if outcome == OUTCOME_HELD else UNAVAILABLE
@@ -1805,7 +1863,6 @@ def summarize_handler(
                 return out
             return _unavailable(state, why)
 
-        streak["held"] = 0
         stories = summary_stories(text)
         payload = {
             "at": stamp,
@@ -1829,13 +1886,19 @@ def summarize_handler(
         #: COUNTS, NEVER THE TEXT: `ledger` is never pruned, and eight
         #: summaries a day would put the news cycle in it twice over -- the
         #: fetch job's own reasoning, applied to the summary.
-        _record({"job": "briefing_summarize", "status": "summarised",
-                 "for_date": for_date, "stories": len(stories),
-                 "items": len(rows), "text_chars": len(text),
-                 "sources": n_sources,
-                 "sha": payload["sha"]})
-        log.info("briefing summarize: %d story(ies) for %s from %d headline(s)",
-                 len(stories), for_date, len(rows))
+        done = {"job": "briefing_summarize", "status": "summarised",
+                "for_date": for_date, "stories": len(stories),
+                "items": len(rows), "text_chars": len(text),
+                "sources": n_sources,
+                "sha": payload["sha"]}
+        if holds["n"]:
+            done.update(holds=holds["n"], waited_s=holds["waited_s"])
+        _record(done)
+        #: One line, and with a hold the run's one line for its holds (563).
+        held_note = (f", after {holds['n']} hold(s) and {holds['waited_s']:.1f} s waited"
+                     if holds["n"] else "")
+        log.info("briefing summarize: %d story(ies) for %s from %d headline(s)%s",
+                 len(stories), for_date, len(rows), held_note)
         return payload
 
     return run
@@ -1844,9 +1907,9 @@ def summarize_handler(
 __all__ = [
     "CACHE_KEY",
     "CALENDAR_FRESH_S",
-    "HELD_RETRY_S",
+    "FETCH_GAP_S",
     "LAST_RUN_KEY",
-    "MAX_HELD_RETRIES",
+    "SUMMARIZE_HELD_CAP_S",
     "classify_failure",
     "last_run_state",
     "EC_BASE",

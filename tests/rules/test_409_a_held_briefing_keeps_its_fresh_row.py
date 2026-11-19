@@ -11,7 +11,8 @@ run that never asked the model anything. A hold is not a result.
 The arms, each seen red on the tree before this brief:
 
 1. a held summarise leaves the fresh row and the family exactly as they
-   were, writes ONE ledger row with its reason, and re-arms itself;
+   were and writes ONE ledger row with its reason (brief 563 replaced its
+   re-arm with a wait inside the run, `test_563_*`);
 2. a fetch with no items is the one honest `no_news`;
 3. a timeout keeps the old row with `last_run.reason` `timeout`;
 4. the family count is unchanged across a hold, through the real scheduler
@@ -158,36 +159,27 @@ async def test_409_B_AN_ABORT_FOR_HIS_VOICE_IS_A_HOLD_TOO(store):
     assert briefing_module.last_run_state(store)["reason"] == "aborted_for_voice"
 
 
-async def test_409_C_A_HOLD_IS_RETRIED_AFTER_THE_HOLD_AND_THE_RETRIES_ARE_BOUNDED(store):
-    """Retried at `HELD_RETRY_S`, not at the next fetch three hours on; a
-    timeout is not a hold and re-arms nothing; a result resets the count."""
+async def test_409_C_A_HOLD_WITH_NO_SIGNAL_ENDS_HELD_AND_COUNTS_NO_RETRIES(store):
+    """BRIEF 563 retired 409's re-arm and its `MAX_HELD_RETRIES` count: a hold
+    is one sleeping wait on the gateway's release signal inside the run
+    (`test_563_*`). A gateway with no signal to wait on ends the run held,
+    re-arms nothing and carries no retry count; a timeout is not a hold."""
     registry = ToolRegistry()
     await fresh_summary(store, registry)
-    rearmed: list[float] = []
     gateway = StubGateway(raises=AmbientHeld("speaking", tier="a", priority=1))
     job = briefing_module.summarize_handler(
-        store=store, gateway=gateway, clock=lambda: HELD_AT,
-        registry=registry, rearm=rearmed.append)
+        store=store, gateway=gateway, clock=lambda: HELD_AT, registry=registry)
     await job()
-    assert rearmed == [briefing_module.HELD_RETRY_S]
-    assert briefing_module.last_run_state(store)["retry_in_s"] == briefing_module.HELD_RETRY_S
+    last = briefing_module.last_run_state(store)
+    assert last["outcome"] == "held" and last["holds"] == 1
+    assert "retry_in_s" not in last and "held_streak" not in last
+    assert len(gateway.requests) == 1, "no signal to wait on: asked once"
 
     gateway.raises = TimeoutError("read timed out")
     await job()
-    assert rearmed == [briefing_module.HELD_RETRY_S], "a timeout is not a hold"
-
-    rearmed.clear()
-    gateway.raises = AmbientHeld("speaking", tier="a", priority=1)
-    for _ in range(briefing_module.MAX_HELD_RETRIES + 3):
-        await job()
-    assert len(rearmed) == briefing_module.MAX_HELD_RETRIES
-    assert briefing_module.last_run_state(store)["retry_in_s"] is None
-
-    gateway.raises, gateway.text = None, SUMMARY_TEXT
-    await job()
-    gateway.raises = AmbientHeld("speaking", tier="a", priority=1)
-    await job()
-    assert len(rearmed) == briefing_module.MAX_HELD_RETRIES + 1
+    last = briefing_module.last_run_state(store)
+    assert last["outcome"] == "timeout" and "holds" not in last, "a timeout is not a hold"
+    assert not hasattr(briefing_module, "MAX_HELD_RETRIES")
 
 
 # ==========================================================================
@@ -304,9 +296,9 @@ async def test_409_H_THE_FAMILY_COUNT_IS_UNCHANGED_ACROSS_A_HOLD(store):
     assert all(briefing_module.TOOL_NAME in names for names in seen)
     assert result.status == "held"
     assert store.get("jobs", "briefing_summarize")["last_status"] == "held"
-    #: re-armed on the scheduler's own table, HELD_RETRY_S on
-    assert sched.next_fire("briefing_summarize") == HELD_AT + _dt.timedelta(
-        seconds=briefing_module.HELD_RETRY_S)
+    #: BRIEF 563: nothing re-armed on the scheduler's table; a stub with no
+    #: hold signal ends held, and the next briefing takes it
+    assert sched.next_fire("briefing_summarize") is None
     #: and `/health.integrations.briefing` reads the row fresh beside the hold
     health = supervisor.health()["briefing"]
     assert health["summary"]["fresh"] is True
