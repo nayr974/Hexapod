@@ -2501,7 +2501,12 @@ on `SpeechHold.on_release` (async `until_released`), bounded by the next briefin
 wall cap 10,980 s); MAX_HELD_RETRIES gone; no other count ends a hold wait. Findings: nightly.py's
 RETRY_MAX_ATTEMPTS=3 abandons a date held three nights running (NOW 564); job_grid still counts 180 s for
 the summary, so a receipt could stop the engine mid-wait (noted, no brief: decision 157).
-Next: 564; the 11-20 08:45Z card read; 549 on a go; HIS WORD on the call; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+564 DONE (2026-11-19 15:39Z; a9cb60c4 on origin, restart 15:28:30Z 11-19, ten minutes W0 E0). Only `stamp()` advances a
+date's attempts: +0 for a hold-deferral (`held_over`), +1 otherwise (an unreachable engine still counts:
+232 sized the limit for it; CONFIRMED). A held date carries `carried_by_hold` and outlives
+RETRY_LOOKBACK_DAYS=3 (CONFIRMED). Dependants of a held leg are offered again with it (`_unrun_dependants`).
+No night has yet run on 561-564.
+Next: the 11-20 08:45Z card read; 549 on a go; HIS WORD on the call; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2942,7 +2947,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 564 (`docs/tasks/564-a-night-ended-by-holds-is-not-a-failed-attempt-at-its-date.md`): NOW; then the 11-20 08:45Z card read (due, written, held, unreached; links proposed/kept/refused); 549 waits for a go after three full nights of links. 476-563 LANDED (563: 4c5fad52); 518, 523, 524, 529, 558 reads.
+2a. THE 11-20 08:45Z WINDOW READ: NOW (one message once it closes: cards due, written, held, unreached; links proposed/kept/refused; holds per leg and dates carried over; `call failed` lines by consumer and finish_reason); 549 waits for a go after three full nights of links. 476-564 LANDED (564: a9cb60c4); 518, 523, 524, 529, 558 reads.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
