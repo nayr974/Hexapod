@@ -47,6 +47,8 @@ import datetime as _dt
 import logging
 import os
 import re
+import threading
+import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
@@ -305,6 +307,69 @@ def gateway_caller(
     return call
 
 
+#: BRIEF 561: how long the pool's thread waits for the brain's loop to
+#: register its wake-up on the hold (a hop onto the loop, not the wait).
+HOLD_REGISTER_S = 5.0
+#: BRIEF 561: the backstop re-ask of a hold that never fired its release,
+#: when the hold has no leak bound of its own (`SpeechHold.max_s` is it).
+HOLD_RECHECK_S = 300.0
+
+
+def hold_waiter(gateway: Any, loop: asyncio.AbstractEventLoop
+                ) -> Callable[[float], bool] | None:
+    """BRIEF 561: the pool's wait for the gateway's hold to lift.
+
+    THE GATEWAY HAS ITS OWN SIGNAL: `ModelGateway.ambient_hold` is the
+    scheduler's `SpeechHold`, whose `on_release(callback)` runs the callback
+    once when the valve opens (`release()`, or `held()` seeing his voice
+    admission end). So a held nightly call is ONE SLEEPING WAIT on that,
+    never a polling loop of calls: the callback is registered on the brain's
+    loop (where `held()` is asked) and sets an event this blocking thread
+    sleeps on, until `timeout_s` (the window's end). The only re-ask is the
+    hold's own leak bound (`max_s`, 300 s): a release the valve never fired
+    (an admission that ended with nobody asking) is seen at the next ask.
+
+    `wait(timeout_s) -> True` when the hold lifted (or nothing holds), False
+    when the time ran out first or the hold gives no signal. None when the
+    gateway has no hold at all."""
+    if getattr(gateway, "ambient_hold", None) is None:
+        return None
+
+    def wait(timeout_s: float) -> bool:
+        hold = gateway.ambient_hold
+        on_release = getattr(hold, "on_release", None)
+        if hold is None:
+            return True
+        if on_release is None:
+            return False
+        lifted = threading.Event()
+
+        def wake(_why: str = "") -> None:
+            lifted.set()
+
+        async def register() -> bool:
+            return bool(on_release(wake))
+
+        end = time.monotonic() + max(0.0, float(timeout_s))
+        recheck = float(getattr(hold, "max_s", 0.0) or HOLD_RECHECK_S)
+        while True:
+            try:
+                waiting = asyncio.run_coroutine_threadsafe(register(), loop).result(
+                    timeout=HOLD_REGISTER_S)
+            except Exception as exc:  # noqa: BLE001 - an unreadable hold is a yield
+                log.warning("nightly: the hold's release could not be awaited (%s)", exc)
+                return False
+            if not waiting:
+                return True
+            left = end - time.monotonic()
+            if left <= 0:
+                return False
+            if lifted.wait(min(left, recheck)):
+                return True
+
+    return wait
+
+
 # ------------------------------------------------------------- the window
 
 
@@ -451,6 +516,10 @@ class NightlyWindow:
         )
         day = self.target_date(at=now, job=job)
         self.pool.gateway_call = self._gateway_call()
+        #: BRIEF 561: a held call waits on the gateway's own signal, until
+        #: the end of the window this run stands in (none outside one).
+        self.pool.hold_wait = self._hold_wait()
+        self.pool.window_end = self._window_end(now)
         only = self.config.once_only if job == ONCE_JOB else ()
         if job == ONCE_JOB and self.config.once_date:
             day = _dt.date.fromisoformat(self.config.once_date)
@@ -550,6 +619,37 @@ class NightlyWindow:
                 if f["name"] in set(names)
             }
         return out
+
+    def _hold_wait(self) -> Callable[[float], bool] | None:
+        """BRIEF 561: `hold_waiter` over this window's gateway and loop."""
+        if not self.config.gateway or self.gateway is None:
+            return None
+        loop = self._loop
+        if loop is None:
+            try:
+                loop = asyncio.get_running_loop()
+            except RuntimeError:  # pragma: no cover - only outside the brain
+                return None
+        return hold_waiter(self.gateway, loop)
+
+    def _window_end(self, now: _dt.datetime) -> float | None:
+        """BRIEF 561: the end of the window `now` stands in (epoch seconds),
+        the way `arm_resume` finds it; None outside a window."""
+        from mind.nightly import window_bounds
+
+        if now.tzinfo is None:
+            return None
+        try:
+            start, end = self.config.window
+            zone = str(now.tzinfo)
+            begin, finish = window_bounds(now.date(), start=start, end=end, tz=zone)
+            if now < begin:
+                begin, finish = window_bounds(now.date() - _dt.timedelta(days=1),
+                                              start=start, end=end, tz=zone)
+            return finish.timestamp() if begin <= now < finish else None
+        except Exception:  # noqa: BLE001 - no bound is no wait, never a lost night
+            log.warning("nightly: the window's end could not be read", exc_info=True)
+            return None
 
     def _gateway_call(self) -> Callable[[dict], dict] | None:
         if not self.config.gateway or self.gateway is None:
@@ -725,4 +825,5 @@ __all__ = [
     "StoreFactory",
     "build_nightly",
     "gateway_caller",
+    "hold_waiter",
 ]

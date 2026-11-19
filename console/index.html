@@ -4310,7 +4310,8 @@ VIEWS.push({ id: "pages", mode: "home", nav: false, label: "Topic pages", render
     const note = missingNote(r); if (note) list.appendChild(note);
     list.appendChild(table(PAGE_LIST_COLS, r.pages || [], (p, col) =>
       col === "page" ? el("td", null, el("button", { onclick: () => open(p.id) }, p.name || p.id))
-        : td(col === "rows" ? j(p.rows || {}) : col === "card_try" ? cardTry(p.card_try) : p[col])));
+        : td(col === "rows" ? j(p.rows || {}) : col === "card_try" ? cardTry(p.card_try)
+          : col === "links" ? linkCounts(p.links) : p[col])));
     list.appendChild(el("pre", { class: "scroll" }, "last filing pass: " + (r.last_pass ? j(r.last_pass) : "never")));
     PAGE_LIST_PARTS.forEach(part => { const n = part(r); if (n) list.appendChild(n); });
   };
@@ -4330,6 +4331,10 @@ PAGE_LIST_COLS.push("want", "bar");
 PAGE_LIST_COLS.push("card_try");
 const cardTry = t => t ? t.outcome + " " + t.at + (t.tries || []).filter(x => x.why)
   .map(x => " | " + x.why + " (" + x.reply_chars + " chars, " + x.finish_reason + ")").join("") : "";
+// 561: links proposed/kept/refused, a page's and all pages' (as pairs).
+PAGE_LIST_COLS.push("links");
+const linkCounts = l => l ? l.proposed + "/" + l.kept + "/" + l.refused : "";
+PAGE_LIST_PARTS.push(r => el("p", { class: "note" }, "links proposed/kept/refused, all pages: " + linkCounts(r.links)));
 PAGE_LIST_PARTS.push(r => el("div", null,
   el("h3", null, "the last card run"),
   el("pre", { class: "scroll" }, r.last_cards ? j(r.last_cards) : "never run")));

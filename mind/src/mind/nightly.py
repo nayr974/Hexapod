@@ -912,6 +912,11 @@ def owed_dates(store: StoreLike, today: date, *,
 # ------------------------------------------------- the gateway, from a child
 
 
+#: BRIEF 561: the one request down a child's pipe that is not a model call:
+#: wait for the gateway's hold to lift (`GatewayProxy.wait_free`).
+WAIT_FREE = "wait_free"
+
+
 class GatewayProxy:
     """A faculty's model gateway, from inside its own process.
 
@@ -1008,6 +1013,15 @@ class GatewayProxy:
             "consumer": consumer,
         })
         return str(out.get("text") or "")
+
+    def wait_free(self) -> bool:
+        """BRIEF 561: ONE sleeping wait, in the parent, for the gateway's hold
+        to lift (`SpeechHold.on_release`), bounded by the window's end. True
+        when it lifted; False when the window ended first or the pool has no
+        such signal (the caller then yields). Never a model call."""
+        reply = self._send({"method": WAIT_FREE, "tier": self.tier,
+                            "priority": self.priority})
+        return bool(reply.get("ok") and reply.get("free"))
 
     def _call(self, req: dict[str, Any]) -> dict[str, Any]:
         req["tier"] = self.tier
@@ -1273,6 +1287,14 @@ class NightlyPool:
         #: in-process runner so a fake store and a fake clock need no pickling.
         self._runner = runner or self._spawn_one
         self.last: dict[str, Any] = {}
+        #: BRIEF 561: the gateway's own wait for a hold to lift, parent-side,
+        #: blocking: `hold_wait(timeout_s) -> lifted` (the brain's
+        #: `hold_waiter`). None: no signal, and a held leg yields.
+        self.hold_wait: Callable[[float], bool] | None = None
+        #: BRIEF 561: the open window's end (epoch seconds), set by the
+        #: window that runs this pool; None outside a window, where a wait
+        #: ends at once. The wait's bound: no counter caps it, this does.
+        self.window_end: float | None = None
 
     # -------------------------------------------------------------- pieces
 
@@ -1292,6 +1314,8 @@ class NightlyPool:
         """One faculty's model call, issued by the parent. Tier and priority
         are the pool's, never the request's: a faculty cannot promote itself
         out of the yield rule."""
+        if req.get("method") == WAIT_FREE:
+            return self._wait_free()
         call = self.gateway_call
         if call is None:
             return {"ok": False, "error": "no gateway on this pool"}
@@ -1299,6 +1323,23 @@ class NightlyPool:
             return served_reply(call(req))
         except Exception as exc:  # noqa: BLE001 - the failure is the faculty's
             return failure_reply(exc)
+
+    def _wait_free(self) -> dict[str, Any]:
+        """BRIEF 561: one sleeping wait on the gateway's hold, until the
+        window's end. Never raises."""
+        wait, end = self.hold_wait, self.window_end
+        if wait is None:
+            return {"ok": True, "free": False, "why": "no hold signal on this pool"}
+        left = (end - time.time()) if end is not None else 0.0
+        if left <= 0:
+            return {"ok": True, "free": False, "why": "the window has closed"}
+        t0 = time.monotonic()
+        try:
+            free = bool(wait(left))
+        except Exception as exc:  # noqa: BLE001 - a broken wait is a yield
+            log.warning("nightly: the wait for the gateway's hold failed (%s)", exc)
+            free = False
+        return {"ok": True, "free": free, "waited_s": round(time.monotonic() - t0, 3)}
 
     def _spawn_one(
         self, f: Faculty, store: StoreLike, digest: Digest, day: date
@@ -1318,6 +1359,7 @@ class NightlyPool:
         child.close()
         deadline = time.monotonic() + f.timeout_s
         result: RunnerResult | None = None
+        holds, waited = 0, 0.0
         try:
             while True:
                 left = deadline - time.monotonic()
@@ -1336,7 +1378,17 @@ class NightlyPool:
                     break
                 kind = message[0]
                 if kind == "call":
-                    parent.send(("reply", self._serve(message[1])))
+                    t0 = time.monotonic()
+                    reply = self._serve(message[1])
+                    parent.send(("reply", reply))
+                    if message[1].get("method") == WAIT_FREE:
+                        #: BRIEF 561: a wait for the gateway's hold is not
+                        #: the leg's work: its wall moves by what it took
+                        #: (the wait itself ends at the window's end).
+                        waited += time.monotonic() - t0
+                        deadline += time.monotonic() - t0
+                    elif reply.get("held"):
+                        holds += 1
                     continue
                 _, ok, outcome, digest_out = message
                 result = ((DONE if ok else FAILED), outcome, digest_out, proc.exitcode)
@@ -1344,6 +1396,11 @@ class NightlyPool:
         finally:
             with contextlib.suppress(Exception):
                 parent.close()
+        if holds:
+            #: BRIEF 561: a hold is no failed call (no WARNING); one INFO line
+            #: a leg, here in the brain, where INFO reaches the log.
+            log.info("nightly: %s: %d held call(s), %.1f s waited for the gateway",
+                     f.name, holds, waited)
         if result is None:
             code = _terminate(proc)
             return (TIMEOUT,
@@ -1527,6 +1584,7 @@ __all__ = [
     "FacultyRun",
     "GatewayFailed",
     "GatewayHeld",
+    "WAIT_FREE",
     "GatewayProxy",
     "NightlyPool",
     "OK_KEY",

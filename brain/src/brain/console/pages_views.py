@@ -43,6 +43,41 @@ def page_state(page: Mapping[str, Any]) -> str:
     return "quiet" if str(page.get("status") or "") == mind_interests.FADED else "active"
 
 
+#: BRIEF 561: the three states a page's tie to another can be in, in the
+#: list's order, and the page row's member that holds each.
+LINK_STATES = (("proposed", "proposals"), ("kept", "links"), ("refused", "refused_links"))
+
+
+def _ties(page: Mapping[str, Any]) -> dict[str, set[str]]:
+    """`{state: {other page id}}` for one page row. Pure."""
+    out: dict[str, set[str]] = {}
+    for state, member in LINK_STATES:
+        ids = set()
+        for x in page.get(member) or ():
+            other = x.get("to") if isinstance(x, Mapping) else x
+            if isinstance(other, str) and other:
+                ids.add(other)
+        out[state] = ids
+    return out
+
+
+def link_counts(page: Mapping[str, Any]) -> dict[str, int]:
+    """BRIEF 561: this page's links, counted: proposed, kept and refused."""
+    return {state: len(ids) for state, ids in _ties(page).items()}
+
+
+def link_totals(rows: Any) -> dict[str, int]:
+    """BRIEF 561: the links over every page, counted as PAIRS: a link is on
+    both its pages' rows (`page_links.keep_pair`, `propose_pair`,
+    `refuse_pair`), and is one link."""
+    pairs: dict[str, set[frozenset[str]]] = {state: set() for state, _ in LINK_STATES}
+    for page in rows:
+        pid = str(page.get("id") or "")
+        for state, ids in _ties(page).items():
+            pairs[state].update(frozenset((pid, other)) for other in ids if other != pid)
+    return {state: len(found) for state, found in pairs.items()}
+
+
 def _summary(page: Mapping[str, Any]) -> dict[str, Any]:
     counts = dict(page.get("counts") or {})
     return {
@@ -70,6 +105,8 @@ def _summary(page: Mapping[str, Any]) -> dict[str, Any]:
         "card_try": page.get("card_try"),
         #: Landing 10: the other names the page goes by (the matcher's aliases).
         "names": [str(n) for n in (page.get("names") or ())],
+        #: BRIEF 561: the page's links, counted: proposed, kept and refused.
+        "links": link_counts(page),
     }
 
 
@@ -111,7 +148,9 @@ def pages(store: Any) -> dict[str, Any]:
                       "on_turn": [e["id"] for e in on_turn]},
             #: Landing 3: the card leg's own outcome: calls made, pages
             #: written, failed (with the reason) and not reached.
-            "last_cards": cards, "missing": missing}
+            "last_cards": cards,
+            #: BRIEF 561: every page's links, as pairs: proposed, kept, refused.
+            "links": link_totals(rows), "missing": missing}
 
 
 def levels(page: Mapping[str, Any], lines: Mapping[str, str]) -> dict[str, Any]:
@@ -288,4 +327,5 @@ def page(store: Any, pid: str) -> dict[str, Any] | None:
     }
 
 
-__all__ = ["SERIES_LIMIT", "WHY_VIA", "levels", "page", "page_state", "pages"]
+__all__ = ["LINK_STATES", "SERIES_LIMIT", "WHY_VIA", "levels", "link_counts", "link_totals",
+           "page", "page_state", "pages"]

@@ -1267,6 +1267,9 @@ def _review_pass(store: StoreLike, digest: Any, *, day: str, now: float,
             deadline_s=sized_deadline_s(msgs, MODEL_MAX_TOKENS, floor=MODEL_TIMEOUT_S),
             max_tokens=MODEL_MAX_TOKENS,
             consumer="rituals.relational",
+            #: BRIEF 561: one call a candidate; a held call waits for the
+            #: hold to lift rather than losing that candidate's night.
+            wait_held=True,
         ))
         if payload is None:
             once(("rituals.relational", candidate["id"], "gap"),

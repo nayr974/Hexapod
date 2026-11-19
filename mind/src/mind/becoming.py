@@ -443,6 +443,7 @@ def call_json(
     stream: bool = False,
     detail: dict[str, Any] | None = None,
     about: str = "",
+    wait_held: bool = False,
 ) -> tuple[dict[str, Any] | None, str]:
     """One nightly model call. Returns `(payload, why)`; never raises.
 
@@ -476,25 +477,57 @@ def call_json(
     the unit's stderr, which is `brain.log`): at INFO a failure there left no
     trace. On a success, `detail` gets the call's `finish_reason`, carried
     back over the pool's pipe beside the reply.
+
+    BRIEF 561: A HOLD IS NOT A FAILED CALL. It is the gateway giving his
+    turn the model (6.1's yield rule), so it writes no WARNING (a DEBUG line;
+    a pass that loops over many items writes one INFO line with its count).
+    `wait_held=True` (a caller that loops over many items) makes a held call
+    WAIT for the hold to lift, one sleeping wait on the gateway's own signal
+    (`wait_free`), and then ask again, for as long as the window is open; no
+    counter caps it. `detail` counts the holds (`held`) and the seconds
+    waited (`waited_s`), which a caller with its own wall leaves out of it.
+    A hold the window outlasts (or a gateway with no signal) returns "held".
     """
     gateway = getattr(ctx, "gateway", None)
     if gateway is None:
         return None, "no gateway: mechanical only"
     method = getattr(gateway, "stream_json", None) if stream else None
-    try:
-        reply = (method or gateway.complete_json)(
-            list(messages),
-            dict(schema),
-            schema_name=schema_name,
-            max_tokens=max_tokens,
-            deadline_s=deadline_s,
-            consumer=consumer,
-        )
-    except Exception as exc:  # noqa: BLE001 - a failed call is an outcome
+    holds, waited = 0, 0.0
+    while True:
+        try:
+            reply = (method or gateway.complete_json)(
+                list(messages),
+                dict(schema),
+                schema_name=schema_name,
+                max_tokens=max_tokens,
+                deadline_s=deadline_s,
+                consumer=consumer,
+            )
+        except Exception as exc:  # noqa: BLE001 - a held call is not a failure
+            if type(exc).__name__ != "GatewayHeld":
+                failure: Exception | None = exc
+                break
+            holds += 1
+            if detail is not None:
+                detail["held"] = holds
+            log.debug("becoming: the %s call was held%s", consumer,
+                      f" ({about})" if about else "")
+            free, slept = wait_free(ctx) if wait_held else (False, 0.0)
+            waited += slept
+            if detail is not None:
+                detail["waited_s"] = round(waited, 3)
+            if free:
+                continue
+            if detail is not None:
+                detail.update({"error": "GatewayHeld", "finish_reason": None,
+                               "reply_chars": None, "parse": False})
+            return None, "held"
+        failure = None
+        break
+    if failure is not None:
+        exc = failure
         name = type(exc).__name__
-        if name == "GatewayHeld":
-            why = "held"
-        elif name in UNREACHABLE_EXC:
+        if name in UNREACHABLE_EXC:
             #: TASK 232. THE ENGINE WAS NOT THERE, which is not the same outcome as
             #: a model that answered badly, and the night must not spend its one
             #: dated shot on it. Prefixed rather than given its own return value so
@@ -526,6 +559,25 @@ def call_json(
     if detail is not None:
         detail["finish_reason"] = getattr(reply, "finish_reason", None)
     return dict(reply), ""
+
+
+def wait_free(ctx: Any) -> tuple[bool, float]:
+    """BRIEF 561: ONE sleeping wait for the gateway's hold to lift.
+
+    `(free, seconds waited)`. The gateway's own signal (`SpeechHold.on_release`)
+    is waited on by the pool's parent (`GatewayProxy.wait_free`), bounded by
+    the window's end: False is a window that ended first, or a gateway with no
+    such signal, and the caller then yields. Never raises."""
+    wait = getattr(getattr(ctx, "gateway", None), "wait_free", None)
+    if wait is None:
+        return False, 0.0
+    t0 = time.monotonic()
+    try:
+        free = bool(wait())
+    except Exception:  # noqa: BLE001 - a broken wait is a yield, not a crash
+        log.warning("becoming: the wait for the gateway's hold failed", exc_info=True)
+        free = False
+    return free, time.monotonic() - t0
 
 
 def _log_failed(consumer: str, about: str, why: str, failed: Mapping[str, Any]) -> None:

@@ -71,7 +71,10 @@ MAX_BYTES = 384 * 1024
 #: slack.
 #: RAISED FOR 550 by the same ruling: a page's other names, each with the
 #: rows it rests on, measured 99,847 B gzipped (323,038 B raw). No slack.
-MAX_GZIP_BYTES = 99_847
+#: RAISED FOR 561 by the same ruling: the list's links column and total
+#: (proposed, kept and refused, a page's and every page's) measured 99,970 B
+#: gzipped (323,390 B raw). No slack.
+MAX_GZIP_BYTES = 99_970
 
 #: The toolchain tripwire the size cap was standing in for. Minified and
 #: vendored JavaScript is long-lined: a library pasted inline arrives as one

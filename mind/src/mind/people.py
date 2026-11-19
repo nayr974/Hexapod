@@ -1410,6 +1410,9 @@ def _nightly_pass(store: StoreLike, digest: Any, d: Digest, state: dict[str, Any
                                                 floor=MODEL_TIMEOUT_S),
                     max_tokens=MODEL_MAX_TOKENS,
                     consumer="people.curate",
+                    #: BRIEF 561: one call a person; a held call waits for the
+                    #: hold to lift rather than losing that person's night.
+                    wait_held=True,
                 )
                 memo["curation"][key] = payload
             payload = memo["curation"][key]

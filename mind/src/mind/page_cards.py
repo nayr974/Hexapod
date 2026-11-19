@@ -1433,7 +1433,7 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     this leg's save. The lock is never held across a call."""
     from . import subject as _subject
     from .becoming import ref_epoch
-    from .nightly import deferrable_why
+    from .nightly import HELD_WHY, deferrable_why
 
     day = target_date.isoformat()
     now = max(run_clock() if now is None else float(now), ref_epoch(target_date, tz=tz))
@@ -1441,9 +1441,18 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     lex = _subject.lexicon(store, interests_state=interests.load(store))
     due = [str(p["id"]) for p in due_pages(store, now=now)]
     out: dict[str, Any] = {"ok": True, "date": day, "due": len(due), "calls": 0,
-                           "written": [], "failed": {}, "unreached": []}
+                           "written": [], "failed": {}, "unreached": [], "held": 0}
     stop = ""
     deferred = False
+
+    def waited(tries: Sequence[Mapping[str, Any]]) -> float:
+        """BRIEF 561: count the holds and move the leg's wall past the waits."""
+        nonlocal started
+        out["held"] += sum(int(t.get("held") or 0) for t in tries)
+        slept = sum(float(t.get("waited_s") or 0.0) for t in tries)
+        started += slept
+        return slept
+
     for pid in due:
         elapsed = time.monotonic() - started
         if stop or elapsed > FACULTY_TIMEOUT_S - LEG_MARGIN_S:
@@ -1488,6 +1497,14 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
                 max_tokens=digest_ceiling(), consumer=DIGEST_CONSUMER, pid=pid,
                 started=started)
             out["calls"] += len(tries)
+            waited(tries)
+            if made is None and why == HELD_WHY:
+                #: BRIEF 561: held to the window's end (or no signal): the
+                #: page is as it was, and goes first the next night.
+                out["unreached"].append(pid)
+                mark_unreached(store, pid, now=now)
+                stop, deferred = why, True
+                continue
             if made is None:
                 out["failed"][f"{pid}#digest"] = why
                 if deferrable_why({"why": why}) or why.startswith("no gateway"):
@@ -1521,6 +1538,16 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
             digest, messages, schema_for(page), schema_name="page_card",
             max_tokens=card_ceiling(page), consumer=CONSUMER, pid=pid, started=started)
         out["calls"] += len(tries)
+        waited(tries)
+        if reply is None and why == HELD_WHY:
+            #: BRIEF 561: a hold the window outlasted (or a gateway with no
+            #: signal to wait on) leaves the page DUE AND UNCHANGED (no
+            #: attempt kept: no model saw it) and first the next night, as
+            #: 553 made a failed page; nothing more is started tonight.
+            out["unreached"].append(pid)
+            mark_unreached(store, pid, now=now)
+            stop, deferred = why, True
+            continue
         if reply is None:
             out["failed"][pid] = why
             gone = deferrable_why({"why": why}) or why.startswith("no gateway")
@@ -1557,6 +1584,9 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
                 out["questions"][name] += n
         except Exception:  # noqa: BLE001 - a question never costs the cards
             log.warning("page_cards: a page's gaps were not armed", exc_info=True)
+    #: BRIEF 561: one INFO line a pass with its holds (a hold is no WARNING).
+    log.info("page_cards: %d due, %d written, %d held, %d unreached", out["due"],
+             len(out["written"]), out["held"], len(out["unreached"]))
     if stop:
         out["gap"] = stop
     if deferred and not out["written"]:
@@ -1783,17 +1813,22 @@ def ask(digest: Any, messages: Sequence[Mapping[str, Any]], schema: Mapping[str,
     tries: list[dict[str, Any]] = []
     reply: dict[str, Any] | None = None
     why = ""
+    waited = 0.0
     for n in range(1 + PARSE_RETRIES):
-        elapsed = time.monotonic() - started
+        #: BRIEF 561: a wait for the gateway's hold is not the leg's work.
+        elapsed = time.monotonic() - started - waited
         if n and elapsed > FACULTY_TIMEOUT_S - LEG_MARGIN_S:
             break
         detail: dict[str, Any] = {}
+        #: BRIEF 561: a held call waits for the hold to lift and is asked
+        #: again (`call_json(wait_held=True)`), until the window's end.
         reply, why = call_json(
             digest, asked, schema, schema_name=schema_name,
             deadline_s=sized_deadline_s(asked, max_tokens, floor=MODEL_TIMEOUT_S,
                                         cap_s=FACULTY_TIMEOUT_S - LEG_MARGIN_S / 2 - elapsed),
             max_tokens=max_tokens, consumer=consumer, detail=detail,
-            about=f"page {pid}, call {n + 1}")
+            about=f"page {pid}, call {n + 1}", wait_held=True)
+        waited += float(detail.get("waited_s") or 0.0)
         tries.append({"why": why, **detail})
         if reply is not None:
             break

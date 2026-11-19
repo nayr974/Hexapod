@@ -2157,7 +2157,10 @@ def first_steps(store: StoreLike, digest: Any, ids: Sequence[str], *, now: float
                                              {"role": "user", "content": step.user}],
                                     step.schema, schema_name="goal_first_step",
                                     max_tokens=STEP_MAX_TOKENS,
-                                    consumer="goals.first_step")
+                                    consumer="goals.first_step",
+                                    #: BRIEF 561: one call a goal; a held call
+                                    #: waits for the hold to lift.
+                                    wait_held=True)
         except Exception:  # noqa: BLE001 - the mull is still the way by day
             log.warning("goals: the first step could not be asked", exc_info=True)
             reply = None
