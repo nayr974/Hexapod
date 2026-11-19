@@ -423,20 +423,27 @@ def held_apart(state: Mapping[str, Any], a: Mapping[str, Any], b: Mapping[str, A
                for p in (state.get(APART_MEMBER) or ()) if isinstance(p, (list, tuple)))
 
 
-def _same(a: str, b: str) -> bool:
-    """One topic or two? The slug, else `topics`' own token-set similarity."""
-    from . import topics
+def _same(a: str, b: str, lexicon: Any = None) -> bool:
+    """One topic or two? The slug, else THE ONE MATCHER (`same_subject`, with
+    `lexicon`; None knows no distinctive word and no alias, so a pair it joins
+    the night's `merge_duplicates` joins too).
 
+    BRIEF 559: was the slug, else `topics.score` >= `topics.similarity_bar()`
+    (words over two letters, no stem, containment 0.6), which made "card
+    sleeves" / "card sleeving" two and "tea pot" / "tea pot lid" one (558,
+    claim 6)."""
     if slug(a) == slug(b):
         return True
-    return topics.score(a, b) >= topics.similarity_bar()
+    return bool(same_subject(a, b, lexicon))
 
 
-def find(state: Mapping[str, Any], topic: str) -> dict[str, Any] | None:
+def find(state: Mapping[str, Any], topic: str,
+         lexicon: Any = None) -> dict[str, Any] | None:
     """The entry this topic belongs to, active or faded, or None. BRIEF 498
-    (4): a merged entry answers with the one it was merged into."""
+    (4): a merged entry answers with the one it was merged into. BRIEF 559:
+    belongs is `_same`, the one matcher, with `lexicon`."""
     for entry in entries(state, status=None):
-        if _same(str(entry.get("topic") or ""), topic):
+        if _same(str(entry.get("topic") or ""), topic, lexicon):
             return _merged_target(state, entry)
     return None
 
@@ -737,25 +744,28 @@ def touch(state: dict[str, Any], topic: object, *, source: str, ref: object,
 def subject_entry(state: Mapping[str, Any], text: object,
                   lexicon: Any = None) -> dict[str, Any] | None:
     """BRIEF 495 (2): the entry (active or faded) whose subject `text` is
-    about: the same topic (`find`), else the strongest entry at least
-    `THEME_CARRIED` of whose content words `text` carries. None when no entry
-    is its subject. PURE."""
+    about: the same topic (`find`), else the strongest entry whose topic
+    `text` is on by the one matcher's turn mode (`subject.turn_on`: the
+    merge's own rule, or every word of the shorter is in the longer). None
+    when no entry is its subject. PURE.
+
+    BRIEF 559: both tests are the one matcher's. The second was "at least
+    `THEME_CARRIED` of the entry's `_stems` carried" (words over two letters,
+    half of them), which filed "tea pot lid" on "tea pot" and "Common Land
+    card" on "Tribble card"."""
+    from . import subject
+
     words = " ".join(str(text or "").split())
     if not words:
         return None
-    same = find(state, words)
+    same = find(state, words, lexicon)
     if same is not None:
         return same
-    have = _stems(words)
     best: dict[str, Any] | None = None
     for entry in entries(state, status=None):
         if entry.get(MERGED_INTO_FIELD):
             continue
-        want = _stems(entry.get("topic"))
-        carried = bool(want) and len(want & have) / len(want) >= THEME_CARRIED
-        #: BRIEF 498 (4) -> 504: or the two are one subject by the merge's own
-        #: rule, the one matcher (`same_subject`).
-        if not carried and not same_subject(words, entry.get("topic"), lexicon):
+        if not subject.turn_on(words, entry.get("topic"), lexicon=lexicon):
             continue
         key = (str(entry.get("status") or ACTIVE) == ACTIVE, abs(as_float(entry.get("charge"))))
         if best is None or key > (str(best.get("status") or ACTIVE) == ACTIVE,
@@ -805,7 +815,7 @@ def feed(store: StoreLike, subject: object, *, ref: object, now: float,
         result = touch(state, topic, source=SOURCE_FINDING, ref=ref, now=now)
         enforce_cap(state, now)
         save(store, state, now=now)
-        fed = find(state, topic) or {}
+        fed = find(state, topic, lex) or {}
         out = {"result": result, "topic": str(fed.get("topic") or topic),
                "charge": round(as_float(fed.get("charge")), 4)}
         append_ledger(store, LEDGER_SOURCE, {"event": FED_EVENT, "at": round(float(now), 3),

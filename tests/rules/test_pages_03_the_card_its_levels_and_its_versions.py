@@ -410,7 +410,10 @@ def test_an_apart_pair_is_not_merged(store) -> None:
     state = interests.load(store)
     interests.touch(state, "Magic: The Gathering", source=interests.SOURCE_THEME,
                     ref=f"turn:{first}", now=at)
-    interests.touch(state, "MTG", source=interests.SOURCE_THEME, ref=f"turn:{second}", now=at)
+    #: BRIEF 559: a touch of "MTG" finds "Magic: The Gathering" by the one
+    #: matcher now, so the second entry (one minted before 559) is minted by id.
+    interests.touch(state, "MTG", source=interests.SOURCE_THEME, ref=f"turn:{second}", now=at,
+                    ident=interests.new_id(state, "MTG"))
     ids = [e[interests.ID_FIELD] for e in interests.entries(state)]
     assert page_cards._apart(store, state, ids[0], ids[1], now=at)
 

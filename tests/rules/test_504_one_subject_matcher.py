@@ -20,7 +20,8 @@ THE WIRING UNDER TEST: `interests.same_subject` -> `merge_duplicates`
 (`merged_on`, the ledger's `on`) and `subject_entry`; `subject.pressure_on`
 (the gate's `subject_words`); `goals.ask_mates_matched` -> `mark_asked`
 (`asked_on`) and `goals.raised`; `blocks._Sieve` (`grouped`, the prelude's
-counts); `goals.cited_match` -> `_take_new` (`cited_on`).
+counts); `goals.cited_match` -> `_take_new` (`cited_on`); BRIEF 559: `interests.find`
+(so `touch`) and `subject_entry`.
 
 DOUBLES ONLY: plain dicts for the store's rows, a real `Store` under tmp_path
 where a store is read. No model call. Every test here was SEEN TO FAIL on the
@@ -205,6 +206,11 @@ def test_the_four_callers_give_the_same_answer_for_the_same_pair(a, b, same):
     assert (cite is not None) is same, cite
     if same:
         assert cite[0] == "t7" and cite[1].words == want.words
+
+    # 559: the interest lookup (`find`, so `touch`) and `subject_entry`.
+    state = {"interests": [{"topic": a, "status": "active", "charge": 0.3}]}
+    assert (interests.find(state, b, lex) is not None) is same
+    assert (interests.subject_entry(state, b, lex) is not None) is same
 
 
 # ------------------------------------------------- each row carries the words

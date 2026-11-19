@@ -243,8 +243,11 @@ def test_a_merged_entrys_page_is_followed(store) -> None:
     for turn in (first, again):
         interests.touch(state, "Magic: The Gathering", source=interests.SOURCE_THEME,
                         ref=f"turn:{turn}", now=at)
+    #: BRIEF 559: a touch of "MTG" finds "Magic: The Gathering" by the one
+    #: matcher now, so the second entry (one minted before 559) is minted by id.
     assert interests.touch(state, "MTG", source=interests.SOURCE_THEME,
-                           ref=f"turn:{second}", now=at) == interests.ADDED
+                           ref=f"turn:{second}", now=at,
+                           ident=interests.new_id(state, "MTG")) == interests.ADDED
     interests.save(store, state, now=at)
     merged = [e for e in interests.entries(interests.load(store), status=None)
               if e.get(interests.MERGED_INTO_FIELD)]
