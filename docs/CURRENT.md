@@ -2547,7 +2547,16 @@ window ends; no other leg was ended by its wall in three windows. wingspan-game:
 (3,910, 3,366 chars, 0 links): 58 members against a ceiling sized for 3, and ~3.2 chars/token against
 `_tokens`' 4: 572. The 5 questions: their pages reworded the gaps under new keys; `retire_filled` now
 retires the old rows; the 5 orphans stay.
-Next: 571 -> 572; the 11-21 08:45Z window read; 549 on a go; HIS WORD on rest-while-present and the mute damper; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+572 DONE (2026-11-20 12:22Z; 98dc9549 on origin, restart 12:11:34Z 11-20, ten minutes W0 E0). The card's ceiling = the
+fullest card's JSON length / REPLY_CHARS_PER_TOKEN 3.16 (5 cut cards on 11-20: 19,482 chars / 6,165
+tokens), a `not_about` term per row sent up to NOT_ABOUT_MAX 8 (only `apply_reply` reads it), links as
+before; wingspan-game 1,233 -> 2,095, a 3-row page 1,560. `_tokens` stays 4 for input sizing. Noted: names
+(NAMES_MAX 4) and line refs (REFS_SIZED 4) are unbounded in the prompt.
+571 HELD FOR A RULING, RULED (b): an overheard turn is his reply only when speaker-attributed to him, at
+every reader (as first written, 141 of 336 wordless bids would have flipped to taken on room speech: 9,520
+overheard turns a week against 330 of his); if the label is not tied to him by enrolment, fall back to (a),
+spoken questions and lines only.
+Next: 571; the 11-21 08:45Z window read; 549 on a go; HIS WORD on rest-while-present and the mute damper; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2988,7 +2997,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 571 (`docs/tasks/571-his-reply-counts-as-a-reply-when-it-was-filed-as-overheard.md`): NOW; then 572 (`docs/tasks/572-a-big-pages-card-has-room-to-be-written.md`); then the 11-21 08:45Z window read (Allison's record; questions armed and spoken; cards due, written, held, unreached, failed; links proposed/kept/refused; holds and dates carried over); 549 waits for a go after three full nights of links (none yet). 476-570 LANDED (570: 04738987); 518, 523, 524, 529, 558, 565 reads.
+2a. 571 (`docs/tasks/571-his-reply-counts-as-a-reply-when-it-was-filed-as-overheard.md`, under the (b) ruling): NOW; then the 11-21 08:45Z window read (Allison's record; questions armed and spoken; cards due, written, held, unreached, failed; links proposed/kept/refused; holds and dates carried over); 549 waits for a go after three full nights of links (none yet). 476-570, 572 LANDED (572: 98dc9549); 518, 523, 524, 529, 558, 565 reads.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
