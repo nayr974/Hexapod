@@ -55,13 +55,17 @@ ViewHook = Callable[[str, str | None], None]
 KEYED_TABLES = frozenset(
     {"speaker_bindings", "jobs", "state", "knobs", "entities", "face_prototypes"}
 )
-APPEND_TABLES = frozenset({"turns", "runs", "tool_calls", "ledger", "embeddings"})
+#: BRIEF 566, migration 0026: `finding_vectors` is `embeddings`' twin for the
+#: robot's own findings, kept apart so the turn's vector leg never sees one.
+APPEND_TABLES = frozenset(
+    {"turns", "runs", "tool_calls", "ledger", "embeddings", "finding_vectors"}
+)
 
 #: bge-small. No embedding model is loaded in this slice; the width is fixed
 #: here so a wrong-width vector is rejected at the API and not at the engine.
 EMBEDDING_DIM = 384
 
-_VECTOR_COLUMN = {"embeddings": "embedding"}
+_VECTOR_COLUMN = {"embeddings": "embedding", "finding_vectors": "embedding"}
 #: Selectable only when the query carries a MATCH; SQLite errors on them if not.
 _MATCH_COLUMNS = {
     "embeddings": ("distance",),
@@ -70,9 +74,12 @@ _MATCH_COLUMNS = {
     "ledger_fts": ("rank",),
     # BRIEF 496, migration 0024: the ledger leg's index of recallable rows.
     "ledger_recall_fts": ("rank",),
+    # BRIEF 566, migration 0026: the findings leg's two indexes.
+    "finding_fts": ("rank",),
+    "finding_vectors": ("distance",),
 }
 #: vec0's k-nearest constraint reads like a column but is not one.
-_PSEUDO_COLUMNS = {"embeddings": ("k",)}
+_PSEUDO_COLUMNS = {"embeddings": ("k",), "finding_vectors": ("k",)}
 
 #: TASK 112 B.6. `where` keys that are not columns but SQL EXPRESSIONS over one,
 #: with the expression written here and nowhere else.

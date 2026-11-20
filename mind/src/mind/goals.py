@@ -2488,7 +2488,7 @@ def _take_new(state: dict[str, Any], offered: Any,
     return uncited
 
 
-def _row(store: StoreLike, event: str, payload: Mapping[str, Any]) -> None:
+def _row(store: StoreLike, event: str, payload: Mapping[str, Any]) -> int | None:
     """One ledger row per pass. COUNTS AND FLAGS, never a title -- save two
     BRIEF 478 members: `goals.refused`'s refused goals with their text, and a
     pass's `answer` on a night that minted nothing.
@@ -2497,11 +2497,17 @@ def _row(store: StoreLike, event: str, payload: Mapping[str, Any]) -> None:
     is a series: `focus` is a BOOL, not an id, so the series says whether there
     is a focus without the keys that would make this table a second copy of the
     state row. Never raising -- accounting must not cost a pass.
+
+    BRIEF 566: returns the row's id (None when it did not land): a
+    `goals.lookup` row with its `finding` is the finding `recall_memory`
+    searches, and its writer's caller embeds it by that id.
     """
     try:
-        append_ledger(store, LEDGER_SOURCE, {"event": event, **dict(payload)}, writer=WRITER)
+        return append_ledger(store, LEDGER_SOURCE, {"event": event, **dict(payload)},
+                             writer=WRITER)
     except Exception:  # noqa: BLE001 - the record never costs the pass
         log.warning("goals: the %s row was not written", event, exc_info=True)
+        return None
 
 
 # ---------------------------------------- BRIEF 370: an enrichment is a goal
@@ -4133,15 +4139,17 @@ def record_lookup(store: StoreLike, goal_id: str, got: Mapping[str, Any] | None,
     fed = feed_interest(store, goal, finding_key(str(goal["id"]), n), now=now)
     if ref or fed.get("topic"):
         _mark_lookup(store, goal_id, n, ref, fed, now=now)
-    _row(store, EVENT_LOOKUP, {"at": round(float(now), 3), "goal": goal_id,
-                               "by": str(by or ""), "found": len(found), "n": n,
-                               "step": truncate(step, STEP_CHARS), "finding": text,
-                               "sources": sources, "agenda": ref,
-                               "interest": fed.get("topic") or "",
-                               "run_id": held.get("run_id"), "slot": slot,
-                               "kind": kind})
+    row = _row(store, EVENT_LOOKUP, {"at": round(float(now), 3), "goal": goal_id,
+                                     "by": str(by or ""), "found": len(found), "n": n,
+                                     "step": truncate(step, STEP_CHARS), "finding": text,
+                                     "sources": sources, "agenda": ref,
+                                     "interest": fed.get("topic") or "",
+                                     "run_id": held.get("run_id"), "slot": slot,
+                                     "kind": kind})
+    #: BRIEF 566: `row` is the finding's ledger row, which `recall_memory`
+    #: searches; the brain-side caller embeds it by this id.
     return {"advanced": True, "goal": goal_id, "daily": True, "lookup": True,
-            "finding": n, "read": found, "agenda": ref,
+            "finding": n, "read": found, "agenda": ref, "row": row,
             "step": truncate(f"found: {text}", STEP_CHARS)}
 
 

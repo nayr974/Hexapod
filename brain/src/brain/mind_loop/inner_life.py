@@ -43,7 +43,7 @@ import logging
 import math
 import re
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -3213,6 +3213,14 @@ def _detail_curiosity(store: Any, effect: dict[str, Any], *, now: float) -> bool
         log.warning("inner_life: curiosity %s could not take a detail", key,
                     exc_info=True)
         return False
+    #: BRIEF 566: THE DETAIL IS A FINDING, kept where `recall_memory` searches
+    #: it (`curiosity.finding`, the words and the question, at the detail's
+    #: own stamp). The row below stays what it was: the pass's accounting.
+    from ..context import findings
+
+    findings.record_curiosity_finding(
+        store, key, question=str(payload.get("question") or ""), text=text[:1000],
+        source=source[:500], at=float(now), writer=WRITER)
     append_ledger(
         store, LEDGER_SOURCE,
         #: THE LENGTH OF THE TEXT, NEVER THE TEXT (CLAUDE.md, task 72). The
@@ -3226,6 +3234,31 @@ def _detail_curiosity(store: Any, effect: dict[str, Any], *, now: float) -> bool
         writer=WRITER,
     )
     return True
+
+
+def _finding_mark(store: Any, effects: Sequence[Mapping[str, Any]]) -> int | None:
+    """BRIEF 566: the newest finding row's id before a pass with a DETAIL in
+    it applies its lines, or None (no DETAIL, or no index to search)."""
+    from ..context import findings
+
+    if not any(str(e.get("kind") or "") == "DETAIL" for e in effects):
+        return None
+    try:
+        return findings.newest_curiosity_finding(store) if findings.available(store) else None
+    except Exception:  # noqa: BLE001 - a vector is the backfill's then
+        return None
+
+
+async def _embed_findings(store: Any, gateway: Any, mark: int) -> None:
+    """BRIEF 566: the findings this pass's DETAILs wrote, embedded at their
+    write (off the turn: this is the inner life's pass). Never raises."""
+    from ..context import findings
+
+    try:
+        ids = await asyncio.to_thread(findings.curiosity_findings_after, store, mark)
+        await findings.embed_rows(store, gateway, ids)
+    except Exception:  # noqa: BLE001 - the nightly backfill embeds what this missed
+        log.warning("inner_life: the new findings were not embedded", exc_info=True)
 
 
 _QUOTED_KEY = re.compile(r"curiosity\.[a-z0-9][a-z0-9.\-]*")
@@ -3867,6 +3900,9 @@ class InnerLife:
         malformed = deliver.malformed_effects(
             outcome.text, effect_re=deliver.INNER_LIFE_RE
         )
+        #: BRIEF 566: the mark before the lines are applied, so the findings
+        #: a DETAIL writes are embedded after (`_embed_findings`).
+        mark = await asyncio.to_thread(_finding_mark, self.store, effects)
         counts = await asyncio.to_thread(
             apply_effects, self.store, effects, now=now,
             event=(dict(trigger.cursor) if trigger.kind == TRIGGER_SCENE else None),
@@ -3874,6 +3910,8 @@ class InnerLife:
             session_id=str(getattr(getattr(self.mind, "config", None), "session_id",
                                    "reachy") or "reachy"),
         )
+        if mark is not None and counts.get("DETAIL"):
+            await _embed_findings(self.store, getattr(self.mind, "gateway", None), mark)
         self.scene_counts["reactions"] += int(counts.get("REACT", 0) or 0)
         if repeated:
             counts["dropped"] = int(counts.get("dropped") or 0) + repeated

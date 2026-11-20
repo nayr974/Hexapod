@@ -1097,6 +1097,13 @@ class ReflectiveJobs:
                                          error=str(out.get("refused") or "")[:120])
             return UNREACHABLE, out
         mind_residents.stamp(self.store, name, now)
+        if out.get("row") is not None and self.gateway is not None:
+            #: BRIEF 566: the finding embedded at its write, off the turn
+            #: (this is the reflective lane), so `recall_memory` finds it by
+            #: vector from now; one missed is the nightly backfill's.
+            from ..context import findings
+
+            await findings.embed_rows(self.store, self.gateway, [int(out["row"])])
         return RAN, out
 
     async def run_asked(

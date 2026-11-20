@@ -544,6 +544,11 @@ class NightlyWindow:
         done = at or (scheduler.time.now() if scheduler is not None
                       else _dt.datetime.now(_robot_zone()))
         payload["page_vectors"] = await self._page_vectors(done.timestamp())
+        #: BRIEF 566: the findings' backfill, beside the page vectors and for
+        #: the same reason (the children do not import the brain): the
+        #: questions' DETAILs written as finding rows once, and a vector for
+        #: every finding row with none. Never on a turn.
+        payload["finding_vectors"] = await self._finding_vectors(done.timestamp())
         self.last = payload
         states = {f["name"]: f["state"] for f in payload.get("faculties", [])}
         log.info("nightly: window for %s done: %s", day, states)
@@ -577,6 +582,20 @@ class NightlyWindow:
         except Exception as exc:  # noqa: BLE001
             log.warning("nightly: the page vectors were not made (%s)", exc)
             return {"embedded": 0, "proposed": [], "error": f"{type(exc).__name__}: {exc}"}
+
+    async def _finding_vectors(self, now: float) -> dict[str, Any]:
+        """BRIEF 566: the nightly leg `finding_vectors` (`findings.backfill`),
+        through the brain's `Gateway.embed`, the path `_page_vectors` takes;
+        with the gateway off it still writes the finding rows and embeds
+        nothing. Never raises."""
+        try:
+            from ..context.findings import backfill
+
+            gateway = self.gateway if self.config.gateway else None
+            return await backfill(self.store, gateway, now=now)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("nightly: the finding vectors were not made (%s)", exc)
+            return {"embedded": 0, "error": f"{type(exc).__name__}: {exc}"}
 
     async def _run_owed(self, today: _dt.date) -> dict[str, Any]:
         """Offer earlier dates that are still owed. **Task 232 step 2.**

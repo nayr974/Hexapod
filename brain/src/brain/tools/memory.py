@@ -426,6 +426,61 @@ def _recall_made(store: Any, query: str, since: str | None,
     return out
 
 
+def _recall_findings(store: Any, query: str, vector: Sequence[float] | None,
+                     since: str | None, counts: dict[str, int], *,
+                     carried: Sequence[str] = ()) -> list[str]:
+    """BRIEF 566: the robot's own findings (`brain.context.findings`): what
+    `becoming`'s lookups and the inner life's research on its questions found,
+    by FTS and by vector over their own indexes, the retracted left out, one
+    line each with its day. Their heading is put on by the caller, once, above
+    the first of them that survives the cut. No cap of its own: the tool's
+    ten lines (or a page's token budget) is the bound."""
+    from ..context import findings
+
+    out: list[str] = []
+    for found in findings.search(store, query, vector=vector, k=2 * RECALL_MAX_LINES,
+                                 carried=carried):
+        if not _since_ok(found.day, since):
+            continue
+        out.append(findings.line(found))
+    counts["finding"] = counts.get("finding", 0) + len(out)
+    return out
+
+
+def _with_heading(lines: list[str], found: Sequence[str]) -> list[str]:
+    """BRIEF 566: the findings' heading, once, above the first finding line."""
+    from ..context import findings
+
+    mine = set(found)
+    for i, text in enumerate(lines):
+        if text in mine:
+            return [*lines[:i], findings.HEADING, *lines[i:]]
+    return lines
+
+
+async def _query_vector(ctx: Any, text: str) -> list[float] | None:
+    """BRIEF 566: the query's vector for the findings' vector leg, through
+    the gateway's `embed` (in process, about 3 ms), or None: no gateway, no
+    embedder, no finding index, or past its short deadline -- the FTS leg
+    then answers alone."""
+    from ..context import findings
+
+    embed = getattr(getattr(ctx, "gateway", None), "embed", None)
+    words = str(text or "").strip()
+    if embed is None or not words or not findings.available(ctx.store):
+        return None
+    try:
+        vectors = await embed([words], query=True,
+                              deadline_s=findings.QUERY_EMBED_DEADLINE_S,
+                              priority=findings.PRIORITY_QUERY,
+                              tags={"consumer": findings.CONSUMER_QUERY})
+    except Exception:  # noqa: BLE001 - the FTS leg answers alone
+        log.info("recall_memory: the query was not embedded; findings by words only",
+                 exc_info=True)
+        return None
+    return list(vectors[0]) if vectors else None
+
+
 def _recall_turns(store: Any, source: str, query: str, session_id: str,
                   counts: dict[str, int], robot_label: str = "") -> list[str]:
     """THIS SESSION's turns, through the automatic leg's own `recall()`.
@@ -1705,7 +1760,8 @@ def _wall_clock() -> _dt.datetime:
 #: the two episodic legs away, and a scope line that promised days on a box
 #: that does not search them is worse than no line at all.
 SCOPE_LINE_NO_STORY = ("facts and moments are searched across all time; "
-                       "conversation is this session only")
+                       "conversation is this session only; what you looked up "
+                       "yourself comes under its own heading, with its day")
 SCOPE_LINE = (SCOPE_LINE_NO_STORY
               + "; your own days and weeks are searched across all time and "
                 "come last, keeping at least three lines; a day or week asked "
@@ -2154,6 +2210,33 @@ def build(config: ToolsConfig) -> list[Tool]:
         except Exception as exc:  # noqa: BLE001 - a read never costs the turn
             log.warning("recall_memory: the page could not be read", exc_info=True)
             return {"ok": False, "error": repr(exc)}
+        #: BRIEF 566: the robot's own findings on the subject that the page
+        #: does not keep, after its rows and inside the same budget. One the
+        #: page keeps is the page's line already: returned once, by the page.
+        found: list[str] = []
+        try:
+            from ..context import findings as findings_mod
+            from ..context.blocks import approx_tokens
+
+            words = query or str(page.get("name") or "")
+            vector = await _query_vector(ctx, words)
+            room = budget - sum(approx_tokens(x) for x in lines)
+            candidates = await asyncio.to_thread(
+                _recall_findings, ctx.store, words, vector, since, {},
+                carried=sorted(findings_mod.carried_by(page)))
+            for text in candidates:
+                cost = approx_tokens(text)
+                if cost > room:
+                    cut += 1
+                    continue
+                room -= cost
+                found.append(text)
+        except Exception:  # noqa: BLE001 - the page's answer stands without them
+            log.warning("recall_memory: the findings beside the page were not read",
+                        exc_info=True)
+        if found:
+            counts = {**counts, "finding": len(found)}
+            lines = _with_heading([*lines, *found], found)
         with contextlib.suppress(Exception):
             await asyncio.to_thread(
                 _append_ledger, ctx.store, source,
@@ -2161,7 +2244,8 @@ def build(config: ToolsConfig) -> list[Tool]:
                  "since": bool(since), "until": False, "about": True, "page": True,
                  "depth": depth, "cut": cut, "budget": budget,
                  "hits": len(lines), "by_kind": counts, "at": _now()})
-        out: dict[str, Any] = {"ok": True, "found": len(lines), "memories": lines,
+        out: dict[str, Any] = {"ok": True, "found": len(lines) - int(bool(found)),
+                               "memories": lines,
                                "page": str(page.get("name") or page.get("id") or ""),
                                "depth": depth}
         notes = [note] if note else []
@@ -2286,17 +2370,26 @@ def build(config: ToolsConfig) -> list[Tool]:
                                  "fell_back": False, "cut_stamped": 0}
         #: 406: his turn 6k, every other 2.5k (`story_budget`).
         budget = story_budget(getattr(ctx, "turn_source", None))
+        #: BRIEF 566: the findings leg's query vector, made here on the loop
+        #: (the gateway's embed is async) before the legs go to a thread.
+        vector = await _query_vector(ctx, query) if kind == "any" and query else None
+        found: list[str] = []
 
         def _read() -> tuple[list[str], dict[str, int]]:
             lines: list[str] = []
             counts = {"fact": 0, "moment": 0, "conversation": 0,
-                      "day": 0, "week": 0, "thread": 0, "made": 0}
+                      "day": 0, "week": 0, "thread": 0, "made": 0, "finding": 0}
             if kind in ("fact", "any"):
                 lines += _recall_facts(ctx.store, query, about, since, counts)
             if kind in ("moment", "any"):
                 lines += _recall_moments(ctx.store, source, query, since, counts)
             if kind in ("made", "any"):
                 lines += _recall_made(ctx.store, query, since, counts)
+            #: BRIEF 566: what it looked up itself, ranked with the other
+            #: legs inside the same ten lines; under its own heading.
+            if kind == "any" and query:
+                found[:] = _recall_findings(ctx.store, query, vector, since, counts)
+                lines += found
             if kind in ("conversation", "any"):
                 lines += _recall_turns(
                     ctx.store, source, query, ctx.session_id, counts,
@@ -2406,7 +2499,8 @@ def build(config: ToolsConfig) -> list[Tool]:
             extra["note"] = empty_note(query=query, about=about, kind=kind,
                                        since=story_since, until=story_until,
                                        held=held, first_day=first_day)
-        return {"ok": True, "found": len(lines), "memories": lines, **extra,
+        return {"ok": True, "found": len(lines), "memories": _with_heading(lines, found),
+                **extra,
                 #: SAID IN THE ANSWER AND NOT ONLY IN A DOCSTRING, because the
                 #: model is the reader who would otherwise conclude from an
                 #: empty result that nothing was ever said. 317 adds the two
