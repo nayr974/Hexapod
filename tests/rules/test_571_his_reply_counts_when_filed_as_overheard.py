@@ -16,6 +16,14 @@ take-up goes through it:
 * the bid cause slot's take-up (556, `last_bid`), and the empty-bid run's
   reset, which reads that take-up (`moment.Gate._reset_empty_bid_run`).
 
+PLANNING'S RULING, (a): no voice enrolment ties an overheard turn's speaker
+to him (`turns.speaker` is the diarizer's per-socket index; a
+`speaker_bindings` name is the face in frame), so room speech is his reply
+only to an act that put words to him -- the settle, the asked join, a spoken
+act's outcome, a spoken attention act -- and never to a wordless one: an
+attention glance, a wordless bid, 556's cause line, the empty-bid reset.
+Attributed or not, the speaker label changes nothing.
+
 Every instant is derived from a row the test seeded: `turns.ts` is the store's
 own stamp, so a raise or an act is placed behind it, never typed.
 """
@@ -47,12 +55,23 @@ def store(tmp_path):
         yield handle
 
 
-def _turn(store, text: str, source: str, *, role: str = "user", run_id: str = "") -> dict:
+def _turn(store, text: str, source: str, *, role: str = "user", run_id: str = "",
+          speaker: str = "") -> dict:
+    """One row where a turn goes. `speaker`: "" none; "ryan" the diarizer's
+    `speaker_1` with a `speaker_bindings` row naming Ryan (the attribution
+    the store carries); anything else that tag, unbound."""
     row = {"session_id": SESSION, "role": role, "text": text}
     if source:
         row["source"] = source
     if run_id:
         row["run_id"] = run_id
+    if speaker:
+        row.update(speaker="speaker_1" if speaker == "ryan" else speaker,
+                   speaker_epoch="d8263d36", turn_seq=26210)
+        if speaker == "ryan":
+            store.set("speaker_bindings", "d8263d36:26210:speaker_1",
+                      {"name": "Ryan", "face_id": "p571", "confidence": 0.98,
+                       "bound_by": "face"}, writer="brain.turn.engine")
     turn_id = store.append("turns", row, writer="brain.turn.engine")
     return store.query("turns", where={"id": turn_id}, limit=1)[0]
 
@@ -133,13 +152,18 @@ class _Asked(_Question):
 
 
 class _Attention:
-    """The let-pass settle of an attention act (`attention.settle`)."""
+    """The let-pass settle of an attention act (`attention.settle`), on a
+    spoken rung (`spoken`) or a wordless one."""
 
     window_s = cooling.WINDOW_S
 
+    def __init__(self, spoken: bool) -> None:
+        self.spoken = spoken
+
     def act(self, store, at: float) -> None:
         attention.add(store, "mug", 9.0, now=at, thought="the mug is new")
-        attention.note_act(store, target="mug", now=at, session_id=SESSION)
+        attention.note_act(store, target="mug", now=at, session_id=SESSION,
+                           spoken=self.spoken)
 
     def judge(self, store, at: float) -> bool:
         settled = attention.settle(store, now=max(at, time.time()) + cooling.WINDOW_S + 1.0)
@@ -242,13 +266,22 @@ class _EmptyBidReset:
         return run.get("reset_by") == self.t374._empty_bid().RESET_TAKE_UP
 
 
-READERS = ("question_settle", "asked_answered", "attention_settle", "social_outcome",
-           "receptivity_welcome", "bid_cause_take_up", "empty_bid_reset")
+#: The acts that put words to him: room speech may answer them (ruling (a)).
+SPOKEN = ("question_settle", "asked_answered", "attention_spoken", "social_outcome",
+          "receptivity_welcome")
+#: The wordless ones: only his channels answer them.
+WORDLESS = ("attention_wordless", "bid_cause_take_up", "empty_bid_reset")
+READERS = SPOKEN + WORDLESS
+#: Attributed to him by the store (a binding naming Ryan), unattributed, and
+#: another speaker's tag.
+SPEAKERS = ("ryan", "", "speaker_2")
 
 
 def _reader(name: str, monkeypatch) -> Any:
     return {"question_settle": _Question, "asked_answered": _Asked,
-            "attention_settle": _Attention, "social_outcome": _Outcome,
+            "attention_spoken": lambda: _Attention(True),
+            "attention_wordless": lambda: _Attention(False),
+            "social_outcome": _Outcome,
             "receptivity_welcome": _Receptivity, "bid_cause_take_up": _BidCause,
             "empty_bid_reset": lambda: _EmptyBidReset(monkeypatch)}[name]()
 
@@ -261,18 +294,38 @@ def _inside(reader) -> float:
 # ------------------------------------------- 1: his overheard reply counts
 
 
-@pytest.mark.parametrize("name", READERS)
+@pytest.mark.parametrize("speaker", SPEAKERS)
+@pytest.mark.parametrize("name", SPOKEN)
 def test_an_act_followed_in_its_window_by_his_overheard_turn_settles_as_answered(
-        store, monkeypatch, name) -> None:
-    """THE 11-17 EXCHANGE AT EACH READER. RED on pre-571 code: every reader
-    filtered `voice`/`web`, so his "She's my partner." (overheard) was a
-    silent window: cooled, open, `level`-scored, a negative into the welcome
-    counts, the cause line never taken up and the run never reset."""
+        store, monkeypatch, name, speaker) -> None:
+    """THE 11-17 EXCHANGE AT EACH READER OF WORDS. RED on pre-571 code: every
+    reader filtered `voice`/`web`, so his "She's my partner." (overheard,
+    `speaker_1`, no binding) was a silent window: cooled, open,
+    `level`-scored, a negative into the welcome counts. Under (a) the label
+    is not his identity, so attributed, unattributed and another tag alike
+    answer a spoken act."""
     reader = _reader(name, monkeypatch)
     at = _inside(reader)
     reader.act(store, at)
-    _turn(store, ANSWER, cooling.OVERHEARD_SOURCE)
+    _turn(store, ANSWER, cooling.OVERHEARD_SOURCE, speaker=speaker)
     assert reader.judge(store, at) is True
+
+
+@pytest.mark.parametrize("speaker", SPEAKERS)
+@pytest.mark.parametrize("name", WORDLESS)
+def test_a_wordless_act_is_never_taken_up_by_an_overheard_turn(
+        store, monkeypatch, name, speaker) -> None:
+    """RULING (a): a wordless bid, 556's cause line, the empty-bid reset and
+    an attention glance are not answered by room speech, even one the store
+    binds to Ryan's face: no voice enrolment ties it to him. RED on 2a2ea7773,
+    which took every overheard turn inside the window as his."""
+    reader = _reader(name, monkeypatch)
+    at = _inside(reader)
+    reader.act(store, at)
+    _turn(store, ANSWER, cooling.OVERHEARD_SOURCE, speaker=speaker)
+    assert reader.judge(store, at) is False
+    if name == "bid_cause_take_up":
+        assert last_bid.block(store, now=time.time())[0], "the cause line is unspent"
 
 
 @pytest.mark.parametrize("name", READERS)
@@ -293,7 +346,7 @@ def test_his_voice_reply_still_counts_at_each_reader(store, monkeypatch, name) -
 # ---------------------------------- 2: outside any window it changes nothing
 
 
-WINDOWED = ("question_settle", "asked_answered", "attention_settle", "bid_cause_take_up")
+WINDOWED = ("question_settle", "asked_answered", "attention_spoken")
 
 
 @pytest.mark.parametrize("name", WINDOWED)
@@ -324,7 +377,9 @@ def test_with_no_act_an_overheard_turn_touches_no_ledger(store) -> None:
     turn = _turn(store, ANSWER, cooling.OVERHEARD_SOURCE)
     agenda.collect(store, now=time.time() + cooling.WINDOW_S + 1.0)
     assert attention.settle(store, now=time.time() + cooling.WINDOW_S + 1.0) == []
-    assert last_bid.take_up_heard(store, turn["id"], session_id=SESSION) is False
+    assert turn["source"] == cooling.OVERHEARD_SOURCE
+    _hook(store)
+    assert last_bid.read(store) is None
     events = {(r.get("json") or {}).get("event")
               for r in store.query("ledger", order="id asc")[before:]}
     assert not events & {cooling.EVENT_ANSWERED, cooling.EVENT_COOLED}, events
@@ -348,7 +403,7 @@ def test_the_robots_own_rows_in_the_window_never_count(store, monkeypatch, name,
     assert reader.judge(store, at) is False
 
 
-@pytest.mark.parametrize("name", READERS)
+@pytest.mark.parametrize("name", SPOKEN)
 def test_the_robots_own_line_heard_back_as_room_speech_never_counts(
         store, monkeypatch, name) -> None:
     """Its own voice through the microphone, filed overheard inside the
@@ -392,9 +447,8 @@ TAKE_UP_READERS: dict[str, tuple[str, ...]] = {
     "brain/src/brain/social/decide.py": ("response_window_read",
                                          "first_utterance_in_window"),
     "brain/src/brain/social/bid.py": ("Answerer._utterances", "Answerer._replied_in"),
-    "brain/src/brain/social/last_bid.py": ("take_up_run", "take_up_heard", "_take_up",
-                                           "TakeUpWatch.hook", "TakeUpWatch.take_up",
-                                           "TakeUpWatch.take_up_heard"),
+    "brain/src/brain/social/last_bid.py": ("take_up_run", "_take_up",
+                                           "TakeUpWatch.hook", "TakeUpWatch.take_up"),
     "brain/src/brain/social/moment.py": ("Gate._reset_empty_bid_run",),
     "brain/src/brain/mind_loop/subconscious.py": ("Subconscious.settle_attention",),
 }
@@ -469,7 +523,7 @@ def test_no_take_up_reader_filters_sources_itself(path) -> None:
 
 def test_the_readers_that_read_turns_go_through_the_one_decision() -> None:
     calls = {"is_reply", "first_reply", "reply", "settle", "take_up_run",
-             "take_up_heard", "_take_up", "first_utterance_in_window"}
+             "take_up", "_take_up", "first_utterance_in_window"}
     for path, names in TAKE_UP_READERS.items():
         found = _functions(path)
         for name in names:
@@ -508,3 +562,37 @@ def test_every_reply_or_take_up_function_that_filters_sources_is_named() -> None
                 if hits and (path, name) not in allowed:
                     strays.append((path, name, hits))
     assert strays == [], strays
+
+
+def test_every_call_of_the_decision_says_whether_the_act_was_spoken() -> None:
+    """RULING (a) lives in the one decision, and no caller can forget it:
+    `spoken` has no default on `is_reply` or `first_reply`, every call in the
+    tree passes it, and the wordless take-up passes False."""
+    import inspect
+
+    for fn in (cooling.is_reply, cooling.first_reply):
+        assert inspect.signature(fn).parameters["spoken"].default is inspect.Parameter.empty
+    calls = []
+    for root in ("brain/src", "mind/src"):
+        for p in sorted((ROOT / root).rglob("*.py")):
+            for n in ast.walk(ast.parse(p.read_text("utf-8"))):
+                if isinstance(n, ast.Call) and isinstance(n.func, (ast.Attribute, ast.Name)) \
+                        and (getattr(n.func, "attr", None) or getattr(n.func, "id", None)) \
+                        in ("is_reply", "first_reply"):
+                    calls.append((str(p.relative_to(ROOT)), n))
+    assert calls
+    for path, n in calls:
+        assert "spoken" in {k.arg for k in n.keywords}, (path, n.lineno)
+    (take_up,) = [n for path, n in calls if path.endswith("last_bid.py")]
+    (kw,) = [k for k in take_up.keywords if k.arg == "spoken"]
+    assert isinstance(kw.value, ast.Constant) and kw.value.value is False
+
+
+def test_the_569_repair_still_takes_allisons_overheard_answer() -> None:
+    """29631 ("She's my partner.", overheard) answers 29630, the robot's own
+    spoken question: the people repair's check is a spoken one."""
+    src = (ROOT / "mind/src/mind/people.py").read_text("utf-8")
+    fn = _functions("mind/src/mind/people.py")["reply_to_question"]
+    keys = {k.value for n in ast.walk(fn) if isinstance(n, ast.Dict)
+            for k in n.keys if isinstance(k, ast.Constant)}
+    assert "spoken" in keys and '"spoken": True' in src

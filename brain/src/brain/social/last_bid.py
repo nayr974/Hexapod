@@ -27,10 +27,10 @@ compared the turn's speaker to the bid's `who` would never fire on the live
 shape. So the rule is the one every reader of take-up goes through (BRIEF
 571, `mind.cooling.is_reply`: his channels or room speech on the live
 session, inside the window): the FIRST such turn takes the want up, whoever
-the diarizer said spoke it. His reply filed as overheard counts, inside the
-window only (`take_up_heard`). The robot's own remark (`source = 'social'`)
-and its own speech heard back are not such a turn and cannot take its own
-want up.
+the diarizer said spoke it. Room speech never does here (planning's (a): no
+voice enrolment ties an overheard turn to him, so it answers only words, and
+this row's act is a wordless bid). The robot's own remark (`source =
+'social'`) is not such a turn and cannot take its own want up.
 
 **TAKE-UP SPENDS THE ITEM'S DAY THROUGH `agenda.mark_raised`'S EXISTING PATH**
 (`perform._mark_raised`), so the agenda does not offer the same want again
@@ -332,26 +332,12 @@ def take_up_run(store: Any, run_id: str, *, session_id: str,
                     session_id=session_id, window=window)
 
 
-def take_up_heard(store: Any, turn_id: int, *, session_id: str,
-                  window: float | None = None) -> bool:
-    """BRIEF 571: his reply filed as room speech takes the act up too. Room
-    speech has no run (`RunEngine` writes it with `run_id` null), so it is
-    found by its own id when it is written (`TakeUpWatch.hook`). Inside the
-    window only: outside it, an overheard line has no standing here. Never
-    raises."""
-    try:
-        found = store.query("turns", where={"id": int(turn_id)}, limit=1)
-    except Exception:  # noqa: BLE001 - an unreadable turn takes nothing up
-        log.warning("last_bid: the heard turn could not be read", exc_info=True)
-        return False
-    return _take_up(store, found[0] if found else None, run_id="",
-                    session_id=session_id, window=window)
-
-
 def _take_up(store: Any, turn: Mapping[str, Any] | None, *, run_id: str,
              session_id: str, window: float | None) -> bool:
     """The take-up, once his turn is in hand: `mind.cooling.is_reply` decides
-    whether it replied to the kept act, inside the act's window."""
+    whether it replied to the kept act, inside the act's window. Never by
+    room speech (BRIEF 571, planning's (a)): the kept act is a wordless bid,
+    or a spoken rung whose own reply window is the settle's, not this one."""
     from mind import cooling
 
     row = read(store)
@@ -369,11 +355,8 @@ def _take_up(store: Any, turn: Mapping[str, Any] | None, *, run_id: str,
     span = window_s() if window is None else float(window)
     if bid_at is None or turn_at is None:
         return False
-    own = (cooling.own_lines(store, session=str(session_id),
-                             before_id=int(turn.get("id") or 0))
-           if turn.get("source") == cooling.OVERHEARD_SOURCE else [])
-    if not cooling.is_reply(turn, start=bid_at, end=bid_at + span,
-                            session=str(session_id), own=own):
+    if not cooling.is_reply(turn, start=bid_at, end=bid_at + span, spoken=False,
+                            session=str(session_id)):
         return False
     row.update(taken_up=True, taken_up_at=round(turn_at, 3), taken_up_run=run_id)
     try:
@@ -653,21 +636,9 @@ class TakeUpWatch:
         except Exception:  # noqa: BLE001 - a store hiccup is not a lost turn
             return
         row = found[0] if found else None
-        if not row or str(row.get("session_id") or "") != self._session_id:
+        if not row or row.get("role") != "assistant":
             return
-        #: BRIEF 571: his line filed as room speech has no run and no reply
-        #: of the robot's behind it; it is judged when it is written.
-        from mind import cooling
-
-        if (row.get("role") == cooling.REPLY_ROLE
-                and row.get("source") == cooling.OVERHEARD_SOURCE
-                and isinstance(row.get("id"), int)):
-            try:
-                self._loop.call_soon_threadsafe(self.take_up_heard, row["id"])
-            except RuntimeError:  # pragma: no cover - the loop closed under us
-                return
-            return
-        if row.get("role") != "assistant":
+        if str(row.get("session_id") or "") != self._session_id:
             return
         run_id = str(row.get("run_id") or "")
         if not run_id:
@@ -692,23 +663,11 @@ class TakeUpWatch:
         own_line.take_up_run(self._store, run_id, session_id=self._session_id)
         return done
 
-    def take_up_heard(self, turn_id: int) -> bool:
-        """BRIEF 571: his overheard line inside the kept act's window."""
-        try:
-            done = take_up_heard(self._store, turn_id, session_id=self._session_id)
-        except Exception:  # noqa: BLE001 - never costs the turn
-            log.warning("last_bid: heard take-up failed", exc_info=True)
-            return False
-        if done:
-            self.taken_up += 1
-        return done
-
 
 __all__ = ["CAUSE_HEALTH_FIELDS", "CAUSE_REASONS", "DEFAULT_WINDOW_S", "HEALTH_FIELDS",
            "IDLE_REASON", "OPENING_WORDS", "PART_WORDS", "SLOT_RUNGS", "SLOT_STATES",
            "SPOKEN_RUNGS", "TRUE_ANSWER", "block", "cause_words", "line", "reason",
            "STATES", "STATE_ANSWER", "STATE_CAUSE", "STATE_KEY", "STATE_NONE",
            "STATE_WANT", "TakeUpWatch", "WANTLESS_STATES", "WINDOW_ENV", "WORDS_CHARS", "WRITER",
-           "cause_health", "health", "read", "record", "state_of", "take_up_heard",
-           "take_up_run",
+           "cause_health", "health", "read", "record", "state_of", "take_up_run",
            "window_s"]

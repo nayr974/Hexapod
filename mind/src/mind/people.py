@@ -865,7 +865,10 @@ def reply_to_question(store: StoreLike, question: Mapping[str, Any]) -> Mapping[
         return None
     check = {"raised_ts": at, "due_ts": at + cooling.ASKED_WINDOW_S,
              "session_id": str(question.get("session_id") or ""),
-             "cursor": as_int(question.get("id"))}
+             "cursor": as_int(question.get("id")),
+             #: 571 (a): the robot's own question is words to him, so his
+             #: overheard reply (29631) answers it.
+             "spoken": True}
     try:
         return cooling.reply(store, check)
     except Exception:  # noqa: BLE001 - a read never costs the caller

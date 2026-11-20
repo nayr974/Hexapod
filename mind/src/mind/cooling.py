@@ -328,7 +328,7 @@ def note_raise(store: Any, state: dict[str, Any], *, key: str, ident: str,
                origin: str = "", session_id: str = "", now: float,
                window_s: float = WINDOW_S, tz: str = DEFAULT_TZ,
                family: str = "", curiosity: str = "",
-               goal: str = "") -> dict[str, Any] | None:
+               goal: str = "", spoken: bool = True) -> dict[str, Any] | None:
     """A want was raised IN WORDS: count the day's raise and arm one check.
 
     Returns the pending check, or `None` when there is nothing to watch (no
@@ -356,6 +356,11 @@ def note_raise(store: Any, state: dict[str, Any], *, key: str, ident: str,
         "due_ts": round(float(now) + float(window_s), 3),
         "window_s": round(float(window_s), 1),
         "cursor": _turn_cursor(store),
+        #: BRIEF 571 (a): whether the act put words to him, so room speech
+        #: may answer it (`is_reply`). A raise is words; an attention act is
+        #: words only on a spoken rung (`attention.note_act`). A check armed
+        #: before 571 has no field and is read as not spoken.
+        "spoken": bool(spoken),
     }
     #: BRIEF 368: the subject family the agenda moves when this settles.
     if family:
@@ -405,6 +410,20 @@ SETTLE_SCAN = 200
 #   the robot's own line in view (`heard_back`) is its voice through the mic.
 # * An overheard turn OUTSIDE an act's window gets no new standing: this is the
 #   only place it counts, and only inside a window.
+# * PLANNING'S RULING ON 571, (a): ROOM SPEECH COUNTS ONLY FOR WORDS. Ruling
+#   (b) was to count an overheard turn only when the store attributes it to
+#   him, and to fall back to (a) when no voice enrolment ties the label to
+#   him. None does: `turns.speaker` is the diarizer's positional index,
+#   renumbered on every STT socket (`brain/gateway_voice/stt.py:449`, minted
+#   per connection; `diarization.py:20-40`, "across an utterance boundary
+#   they cannot be relied on"), and `speaker_bindings.name` is the FACE in
+#   front of the camera for one turn (`brain/turn/binder.py`), not his voice.
+#   gx10-1, seven days to 2026-11-20: 6534 overheard rows `speaker_1`, 227
+#   `speaker_2`, 2759 none, across 135 epochs; 4461 carry a binding named
+#   Ryan, and 29631 itself has no binding. So an overheard turn is a reply
+#   only to an act that PUT WORDS TO HIM (`spoken`): a spoken question or
+#   line's own window (the settle, the asked join, the spoken outcome).
+#   Never to a wordless bid, a glance, or 556's cause line.
 
 #: Whose turns are a reply: his channels (`brain.row_keys.HIS_TURN_SOURCES`,
 #: respelled because `mind` does not import `brain`; held equal by test) and
@@ -439,12 +458,15 @@ def heard_back(text: Any, own: Sequence[Any]) -> bool:
     return any(run in " " + " ".join(_words(line)) + " " for line in own)
 
 
-def is_reply(row: Mapping[str, Any], *, start: float, end: float, session: str = "",
-             own: Sequence[Any] = ()) -> bool:
+def is_reply(row: Mapping[str, Any], *, start: float, end: float, spoken: bool,
+             session: str = "", own: Sequence[Any] = ()) -> bool:
     """THE ONE DECISION: is this `turns` row his reply to an act whose reply
-    window is `[start, end]` on `session`? `own` is the robot's own lines in
-    view, for the heard-back test. Pure."""
+    window is `[start, end]` on `session`? `spoken` is whether the act put
+    words to him (ruling (a): room speech answers only words). `own` is the
+    robot's own lines in view, for the heard-back test. Pure."""
     if row.get("role") != REPLY_ROLE or row.get("source") not in REPLY_SOURCES:
+        return False
+    if row.get("source") == OVERHEARD_SOURCE and spoken is not True:
         return False
     if session and str(row.get("session_id") or session) != session:
         return False
@@ -455,11 +477,13 @@ def is_reply(row: Mapping[str, Any], *, start: float, end: float, session: str =
 
 
 def first_reply(rows: Sequence[Mapping[str, Any]], *, start: float, end: float,
-                session: str = "", own: Sequence[Any] = ()) -> Mapping[str, Any] | None:
+                spoken: bool, session: str = "",
+                own: Sequence[Any] = ()) -> Mapping[str, Any] | None:
     """His first reply among `rows` (any `turns` rows, any order), or None.
     The robot's own lines among them join `own`. Earliest by stamp, then id."""
     mine = [*own, *(r.get("text") for r in rows if r.get("role") == ROBOT_ROLE)]
-    got = [r for r in rows if is_reply(r, start=start, end=end, session=session, own=mine)]
+    got = [r for r in rows if is_reply(r, start=start, end=end, spoken=spoken,
+                                       session=session, own=mine)]
     if not got:
         return None
     return min(got, key=lambda r: (epoch(r.get("ts")) or 0.0, as_int(r.get("id"))))
@@ -503,12 +527,14 @@ def reply(store: Any, check: Mapping[str, Any]) -> Mapping[str, Any] | None:
     if any(r.get("source") == OVERHEARD_SOURCE for r in rows) and session:
         own = own_lines(store, session=session, before_id=cursor + 1)
     return first_reply(rows, start=as_float(check.get("raised_ts")),
-                       end=as_float(check.get("due_ts")), session=session, own=own)
+                       end=as_float(check.get("due_ts")),
+                       spoken=check.get("spoken") is True, session=session, own=own)
 
 
 def _answered(store: Any, check: Mapping[str, Any]) -> bool:
     """Did he reply inside this check's window? (`reply`, as a bool.)"""
     return reply(store, check) is not None
+
 
 def _asked(check: Mapping[str, Any], reply: Mapping[str, Any] | None) -> dict[str, Any]:
     """BRIEF 440: the curiosity his reply answered, or {}.

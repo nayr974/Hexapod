@@ -599,7 +599,7 @@ def response_own_read(session_id: str) -> tuple[tuple[Any, ...], dict[str, Any]]
 
 
 def first_utterance_in_window(store: Any, *, session_id: str, after_ts: str,
-                              window_s: float,
+                              window_s: float, spoken: bool = False,
                               lookback: int = RESPONSE_TURN_LOOKBACK) -> tuple[str, int]:
     """The person's first words inside the act's response window, and the DENOMINATOR.
 
@@ -622,7 +622,8 @@ def first_utterance_in_window(store: Any, *, session_id: str, after_ts: str,
     presence greeting and the two proposer turns (task 163). **BRIEF 571: WHO
     REPLIED IS `mind.cooling.first_reply`'s**, the one decision every reader of
     take-up goes through: his channels or room speech inside the window, never
-    the robot's own rows and never its own speech heard back. Ties are broken
+    the robot's own rows and never its own speech heard back. Room speech only
+    when the act was `spoken` (571 (a)): a frame's window is his channels. Ties are broken
     by row id there (`turns.ts` is millisecond text and the read is newest
     first), so the first is the first.
     """
@@ -640,15 +641,15 @@ def first_utterance_in_window(store: Any, *, session_id: str, after_ts: str,
     if start is None:
         return "", seen
     end = start + float(window_s)
-    spoken = [r for r in rows_found if str(r.get("text") or "")]
+    said = [r for r in rows_found if str(r.get("text") or "")]
     own: list[str] = []
-    if any(r.get("source") == cooling.OVERHEARD_SOURCE for r in spoken):
+    if spoken and any(r.get("source") == cooling.OVERHEARD_SOURCE for r in said):
         try:
             args, kwargs = response_own_read(session_id)
             own = [str(r.get("text") or "") for r in store.query(*args, **kwargs)]
         except Exception:  # noqa: BLE001 - an unread line is no echo
             log.warning("decide: the robot's own lines could not be read", exc_info=True)
-    got = cooling.first_reply(spoken, start=start, end=end,
+    got = cooling.first_reply(said, start=start, end=end, spoken=spoken,
                               session=str(session_id or ""), own=own)
     return ("" if got is None else str(got.get("text") or "")), seen
 

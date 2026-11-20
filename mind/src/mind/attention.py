@@ -346,21 +346,25 @@ def target_of(store: StoreLike, *, target: str = "", agenda_id: str = "") -> str
 
 
 def note_act(store: StoreLike, *, now: float, target: str = "", agenda_id: str = "",
-             origin: str = ATTENTION_SOURCE, session_id: str = "") -> str:
+             origin: str = ATTENTION_SOURCE, session_id: str = "",
+             spoken: bool = False) -> str:
     """BRIEF 458 (2) and (5), THE ACT SITE'S ONE CALL: an act performed on an
     attention candidate, or on a connect's agenda item, SPENDS that target to
     zero and arms ONE response check in this row's cooling table
     (`cooling.note_raise`, the agenda's own watcher, window `cooling.WINDOW_S`).
     `settle` judges it: no turn of his inside the window halves the next
-    additions (`cooling.cool`), a turn clears it (`cooling.clear`). Returns the
-    target, or "" when the act was about none."""
+    additions (`cooling.cool`), a turn clears it (`cooling.clear`). `spoken`
+    is whether the act put words to him (BRIEF 571 (a): only then may his
+    overheard turn answer it). Returns the target, or "" when the act was
+    about none."""
     name = target_of(store, target=target, agenda_id=agenda_id)
     if not name:
         return ""
     state = load(store)
     _spent(state, name, now=now)
     cooling.note_raise(store, state, key=name, ident=name, origin=str(origin or ""),
-                       session_id=str(session_id or ""), now=float(now))
+                       session_id=str(session_id or ""), now=float(now),
+                       spoken=bool(spoken))
     save(store, state, now=now)
     return name
 

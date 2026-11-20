@@ -1471,7 +1471,9 @@ class Answerer:
 
             return first_utterance_in_window(
                 self._store, session_id=self._session_id,
-                after_ts=entry.from_ts, window_s=entry.window_s)
+                after_ts=entry.from_ts, window_s=entry.window_s,
+                #: BRIEF 571 (a): room speech answers a spoken act only.
+                spoken=entry.window_from == rows.OUTCOME_FROM_SPEECH_END)
         except Exception:  # noqa: BLE001 - an unreadable store is a blind read
             log.warning("bid: the window's turns could not be read", exc_info=True)
             return "", 0

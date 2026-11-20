@@ -4423,7 +4423,9 @@ class MomentTask:
                 target=str(decision.get("attention_target") or ""),
                 agenda_id=str(decision.get("agenda_id") or "") if origin == "connect" else "",
                 origin=source if source == "attention" else origin,
-                session_id=self._attention_session())
+                session_id=self._attention_session(),
+                #: BRIEF 571 (a): room speech answers only a spoken rung.
+                spoken=int(decision.get("rung") or 0) in (rows.RUNG_WORDS, rows.RUNG_OPEN))
         except Exception:  # noqa: BLE001 - accounting never costs an act
             log.warning("moment: the attention spend failed", exc_info=True)
             return ""
