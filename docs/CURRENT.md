@@ -2556,7 +2556,13 @@ before; wingspan-game 1,233 -> 2,095, a 3-row page 1,560. `_tokens` stays 4 for 
 every reader (as first written, 141 of 336 wordless bids would have flipped to taken on room speech: 9,520
 overheard turns a week against 330 of his); if the label is not tied to him by enrolment, fall back to (a),
 spoken questions and lines only.
-Next: 571; the 11-21 08:45Z window read; 549 on a go; HIS WORD on rest-while-present and the mute damper; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+571 DONE (2026-11-20 13:11Z; e0b3fc2f on origin, restart 13:00:58Z 11-20, ten minutes W0 E0). LANDED AS FALLBACK (a):
+`speaker_N` is a diarizer index with a fresh epoch per STT socket, tied to him only by a face in frame
+(turn/binder.py), so it cannot attribute. `cooling.is_reply` is the one decision and takes `spoken`:
+overheard counts only for spoken acts (raise, attention rung 4-5, spoken outcome); never wordless bids,
+556's cause line or the empty-bid reset. Seven days under (a): wordless bids moved 0, question settles 1
+of 8, spoken outcomes 1 of 13. So the miscount was small: not a cause of the quiet (565).
+Next: the 11-21 08:45Z window read; 549 on a go; HIS WORD on rest-while-present and the mute damper; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2997,7 +3003,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 571 (`docs/tasks/571-his-reply-counts-as-a-reply-when-it-was-filed-as-overheard.md`, under the (b) ruling): NOW; then the 11-21 08:45Z window read (Allison's record; questions armed and spoken; cards due, written, held, unreached, failed; links proposed/kept/refused; holds and dates carried over); 549 waits for a go after three full nights of links (none yet). 476-570, 572 LANDED (572: 98dc9549); 518, 523, 524, 529, 558, 565 reads.
+2a. THE 11-21 08:45Z WINDOW READ: NOW (one message once it closes: Allison's record; questions armed and spoken; cards due, written, held, unreached, failed; links proposed/kept/refused; holds and dates carried over); 549 waits for a go after three full nights of links (none yet). 476-572 LANDED (571: e0b3fc2f); 518, 523, 524, 529, 558, 565 reads.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
