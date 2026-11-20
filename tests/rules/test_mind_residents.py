@@ -222,8 +222,9 @@ def test_staleness_abandons(store, name, ephemeral, age, status):
 
 
 def test_the_three_budgets_are_separate(store):
-    """`curiosity.py:34,47-59,576-591`: durable 8, reflective 10, ephemeral 10,
-    "each sorted by salience, overflow abandoned"."""
+    """`curiosity.py:34,47-59,576-591`: reflective 10, ephemeral 10,
+    "each sorted by salience, overflow abandoned". BRIEF 568: the durable
+    class has no archive cap (his questions stay open, all twelve)."""
     for i in range(12):
         curiosity(store, f"curiosity.d{i}", question=f"d{i}", salience=0.9 - i * 0.01,
                   last_decay_ts=NOW, last_touched_ts=NOW)
@@ -244,8 +245,8 @@ def test_the_three_budgets_are_separate(store):
                if not r.get("ephemeral") and not residents.is_arm(k, r)]
     arms = [k for k, r in open_rows if not r.get("ephemeral") and residents.is_arm(k, r)]
     ephemeral = [k for k, r in open_rows if r.get("ephemeral")]
-    assert (len(durable), len(arms), len(ephemeral)) == (8, 10, 10)
-    assert "curiosity.d0" in durable and "curiosity.d11" not in durable, "sorted by salience"
+    assert (len(durable), len(arms), len(ephemeral)) == (12, 10, 10)
+    assert "curiosity.loom-0" in arms and "curiosity.loom-11" not in arms, "sorted by salience"
 
 
 def test_an_expired_arm_is_dropped(store):

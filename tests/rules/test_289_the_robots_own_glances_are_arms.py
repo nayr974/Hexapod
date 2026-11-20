@@ -165,6 +165,9 @@ def test_his_own_question_is_durable_before_and_after(store):
     `mind.residents` stays durable in both. Green on the pre-fix code, which
     is what makes it a control -- nine of his questions against `ACTIVE_CAP`
     8 and the weakest is dropped, unchanged by this landing.
+
+    BRIEF 568: the durable class has no archive cap any more, so all nine of
+    his questions stay open; they are still durable (no arm among them).
     """
     his = [plain(store, f"what is the thing on the shelf {i}", 0.90 - i * 0.01)
            for i in range(residents.ACTIVE_CAP + 1)]
@@ -172,8 +175,10 @@ def test_his_own_question_is_durable_before_and_after(store):
 
     residents.decay_curiosities(store, NOW + 1.0)
 
-    assert status_of(store, his[-1]) == "archived", "the weakest overflows"
-    assert sorted(open_keys(store)) == sorted(his[:-1])
+    assert status_of(store, his[-1]) == "open", "568: his questions are not capped"
+    assert sorted(open_keys(store)) == sorted(his)
+    assert {residents.curiosity_budget(k, _row(store, k)) for k in his} == {
+        residents.BUDGET_DURABLE}
 
 
 @pytest.mark.parametrize("question", [

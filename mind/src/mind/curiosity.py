@@ -49,9 +49,12 @@ from .residents import (
     ACTIVE_CAP,
     ARM_SALIENCE,
     BUDGET_CAPS,
+    BUDGET_DURABLE,
+    BUDGET_NAMES,
     CURIOSITY_CLOSED,
     DECAY_STATE,
     DURABLE_ABANDON_S,
+    DURABLE_OFFERED_PER_TICK,
     EPHEMERAL_ABANDON_S,
     EPHEMERAL_CAP,
     EPHEMERAL_HALFLIFE_S,
@@ -468,7 +471,9 @@ def candidates(store: StoreLike, now: float,
                   if isinstance(p, Mapping) and p.get("who")]
     target = people[0] if len(people) == 1 and isinstance(people[0], str) else None
     out: list[Any] = []
+    rows_by_key: dict[str, tuple[str, dict[str, Any]]] = {}
     for key, row in open_rows(store):
+        rows_by_key[str(key)] = (key, row)
         salience = effective_salience(row, now)
         if salience < PRESSURE_FLOOR_VALUE:
             continue
@@ -498,7 +503,23 @@ def candidates(store: StoreLike, now: float,
                   **_look_meta(live_opportunity(row, now=now))}))
     #: HIGHEST VALUE FIRST, so a gate that takes the head of the list takes the
     #: loudest question rather than whichever row the store returned first.
-    return sorted(out, key=lambda c: -c.value)
+    ranked = sorted(out, key=lambda c: -c.value)
+    #: **BRIEF 568: WHAT THE GATE IS OFFERED PER TICK, CHOSEN BY WANT.** The
+    #: durable class has no archive cap any more, so this is the bound the 8
+    #: really kept: at most `DURABLE_OFFERED_PER_TICK` of the durable rows (his
+    #: questions, the page's) are priced at each occasion, the most wanted.
+    #: The rest stay ARMED and are offered when their want passes one of
+    #: these -- the one acted on is spent (`habituate`), and the decay moves
+    #: the others. The other classes are bounded by their own caps.
+    kept: list[Any] = []
+    durable = 0
+    for candidate, (key, row) in ((c, rows_by_key[c.why]) for c in ranked):
+        if curiosity_budget(key, row) == BUDGET_DURABLE:
+            if durable >= DURABLE_OFFERED_PER_TICK:
+                continue
+            durable += 1
+        kept.append(candidate)
+    return kept
 
 
 def _look_meta(opportunity: Mapping[str, Any] | None) -> dict[str, str]:
@@ -1000,8 +1021,11 @@ def decay_curiosities(store: StoreLike, now: float) -> dict[str, Any]:
 
     One pass: decay every open row from its own `last_decay_ts` (durable by a
     ten-day half-life toward zero, ephemeral by a 2,700 s one), abandon what
-    the staleness rules abandon, then enforce the three budgets independently,
-    each sorted by salience with the overflow abandoned.
+    the staleness rules abandon, then enforce the capped budgets
+    independently (`BUDGET_CAPS`: ephemeral, glance, reflective), each ranked
+    with the overflow abandoned. BRIEF 568: the durable class -- his
+    questions and the page's -- is not capped; it leaves only by staleness
+    and resolution.
 
     "repeated commits compose EXACTLY, no double-counting" is why the stamp is
     per row and advances here: two decays 100 s apart and one decay 200 s later
@@ -1089,13 +1113,15 @@ def decay_curiosities(store: StoreLike, now: float) -> dict[str, Any]:
     #: property of the loop rather than of four comprehensions agreeing; the
     #: sum is asserted below and again in the test file.
     by_budget: dict[str, list[tuple[str, dict[str, Any], float]]] = {
-        name: [] for name in BUDGET_CAPS
+        name: [] for name in BUDGET_NAMES
     }
     for entry in live:
         #: An unknown budget name is a `KeyError` here and not a silently
         #: unbudgeted row: the partition is total because this dict has no
         #: default, which is the guard, and the test file asserts the sum.
         by_budget[curiosity_budget(entry[0], entry[1])].append(entry)
+    #: BRIEF 568: the durable class is in the partition and has no cap, so
+    #: nothing of his (or a page's) is archived here by rank against a count.
     for name, cap in BUDGET_CAPS.items():
         rows = by_budget[name]
         #: `curiosity_keep_rank` is salience for three of the four budgets and
@@ -1150,7 +1176,7 @@ def decay_curiosities(store: StoreLike, now: float) -> dict[str, Any]:
             #: budget first bites is a read of this series. Counts by budget
             #: NAME, never a key.
             "open_by_budget": {name: len(by_budget[name]) - archived_kinds.get(
-                f"over_cap:{name}", 0) for name in BUDGET_CAPS},
+                f"over_cap:{name}", 0) for name in BUDGET_NAMES},
         }, writer=WRITER)
     except Exception:  # noqa: BLE001 - the record never costs the pass
         log.warning("curiosity: the decay row was not written", exc_info=True)
@@ -1184,6 +1210,7 @@ def _warm(people: Any, about: str, warm: float) -> None:
 
 __all__ = [
     "ACTIVE_CAP",
+    "DURABLE_OFFERED_PER_TICK",
     "EPHEMERAL_CAP",
     "GLANCE_CAP",
     "NEAR_DUP_CONTAINMENT",

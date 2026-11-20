@@ -115,7 +115,7 @@ def test_an_archive_never_lands_on_a_row_resolved_under_it(store) -> None:
     key, at = _open(store)
     curiosity.resolve(store, key, "the cello", now=at + 1.0)
 
-    residents.drop_curiosity(store, key, at + 2.0, "over the durable budget (5)")
+    residents.drop_curiosity(store, key, at + 2.0, "durable untouched 30 d")
 
     assert _row(store, key)["status"] == "resolved"
     drops = [r for r in store.query("ledger", order="id desc", limit=50)

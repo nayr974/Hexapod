@@ -153,10 +153,49 @@ def pages(store: Any) -> dict[str, Any]:
             "links": link_totals(rows), "missing": missing}
 
 
-def levels(page: Mapping[str, Any], lines: Mapping[str, str]) -> dict[str, Any]:
+#: The open statuses of a curiosity row (`mind.curiosity.OPEN_STATUSES`).
+_ASK_OPEN = ("open", "pursuing")
+
+
+def ask_statuses(store: Any, page: Mapping[str, Any]) -> dict[str, str]:
+    """BRIEF 568: `{key: status}` of the curiosity row each of the page's
+    asks armed, read now ("gone" for a row no longer there). A read that
+    fails leaves that key out, and the entry shows its own stored status."""
+    out: dict[str, str] = {}
+    for ask in (page.get("asks") or {}).values():
+        key = str((ask or {}).get("key") or "") if isinstance(ask, Mapping) else ""
+        if not key:
+            continue
+        try:
+            got = store.get("state", key)
+        except Exception:  # noqa: BLE001
+            log.warning("console: an asked question's row could not be read", exc_info=True)
+            continue
+        row = (got or {}).get("json") if isinstance(got, Mapping) else None
+        out[key] = str(row.get("status") or "open") if isinstance(row, Mapping) else "gone"
+    return out
+
+
+def _ask_shown(ask: Mapping[str, Any], statuses: Mapping[str, str] | None) -> dict[str, Any]:
+    """BRIEF 568: one ask as shown, in step with its row: a question whose
+    row is no longer open is never shown on its route (`asked`); its route
+    is the row's status."""
+    out = dict(ask)
+    status = (statuses or {}).get(str(ask.get("key") or "")) or ask.get("status")
+    if status:
+        out["status"] = status
+        if status not in _ASK_OPEN:
+            out["route"] = status
+    return out
+
+
+def levels(page: Mapping[str, Any], lines: Mapping[str, str],
+           statuses: Mapping[str, str] | None = None) -> dict[str, Any]:
     """Landing 3: the page at every level, with each line's PATH down to the
     rows it rests on. `lines` is `{ref: the row's own line}`. The gist and the
-    summary name the known lines they rest on; each known line names its rows."""
+    summary name the known lines they rest on; each known line names its rows.
+    `statuses` (brief 568, `ask_statuses`): each asked question's row status
+    now, so an archived one is not shown as asked."""
     by_id = {k.get("id"): k for k in (page.get("known") or ()) if isinstance(k, Mapping)}
 
     def rows_of(refs: Any) -> list[dict[str, Any]]:
@@ -202,7 +241,7 @@ def levels(page: Mapping[str, Any], lines: Mapping[str, str]) -> dict[str, Any]:
                     for d in (page.get("digests") or ()) if isinstance(d, Mapping)],
         #: Landing 5: the question each gap armed, its route (a lookup first,
         #: then asked of him) and how many nights it has been armed.
-        "asks": [dict(a) for a in (page.get("asks") or {}).values()
+        "asks": [_ask_shown(a, statuses) for a in (page.get("asks") or {}).values()
                  if isinstance(a, Mapping)],
         "card": mind_cards.render_card(page) if mind_cards.has_card(page) else [],
         #: Landing 10: the other names the page goes by (the one matcher's
@@ -298,7 +337,7 @@ def page(store: Any, pid: str) -> dict[str, Any] | None:
         "page": {k: v for k, v in row.items() if k not in ("members", "unfiled")},
         #: Landing 3: every level with each line's path, the versions with
         #: their change lists, and this page's last nightly run.
-        "levels": levels(row, by_ref),
+        "levels": levels(row, by_ref, ask_statuses(store, row)),
         #: Landing 8: the links kept (with reason, source and strength now),
         #: the proposals waiting on the writer, the pairs it refused, and the
         #: pages this one is held apart from.

@@ -41,6 +41,7 @@ from .common import (
     truncate,
 )
 from .common import write_state as _write_state
+from .residents import GAP_FILLED as _GAP_FILLED
 
 log = logging.getLogger("mind.page_cards")
 
@@ -1886,6 +1887,23 @@ ASK_ORIGIN = "page"
 #: `pursuit.ROUTE_SEARCH` / `ROUTE_ASKED`, as `curiosity.add`'s `resolve_via`.
 ROUTE_LOOKUP = "search"
 ROUTE_ASK_HIM = "asked"
+#: BRIEF 568: why a page question whose gap is filled is archived
+#: (`residents.DROP_KINDS` holds it, so its drop row has its own kind).
+GAP_FILLED = _GAP_FILLED
+
+
+def evicted(row: Mapping[str, Any] | None) -> bool:
+    """BRIEF 568: was this row archived ONLY by a budget's count (an
+    `over_cap:*` drop kind, `residents.drop_kind`)? Such a row was never
+    asked, looked up or answered: its gap is still open by its key, and the
+    page's next pass re-arms it on its own route. The durable class has no
+    cap since 568, so on the live store these are the rows the old one
+    archived (results 565 (d): 18 of them), brought back with no migration."""
+    from . import residents
+
+    if not isinstance(row, Mapping) or str(row.get("status") or "") != "archived":
+        return False
+    return residents.drop_kind(str(row.get("archived_why") or "")).startswith("over_cap:")
 
 
 def answers(page: Mapping[str, Any], text: object, lexicon: Any = None) -> Any:
@@ -1955,8 +1973,9 @@ def arm_missing(store: StoreLike, page: dict[str, Any], *, now: float) -> dict[s
     each night the gap is still there. A LOOKUP COMES FIRST: the question is
     armed on the search route; it is put to him (`asked`) only on a later
     night, once the lookup was tried (the row closed, or its pursuit log
-    holds a step) and the line is still missing. No count: room is the
-    curiosity budgets' own, and what he is asked rides the agenda's pressure.
+    holds a step) and the line is still missing. No count: every armed
+    question stays armed (568: no durable cap), competes by its want at the
+    gate, and what he is asked rides the agenda's pressure.
     The question is filed to the page; the page's `asks` remembers which
     question each gap armed. The caller saves the page."""
     from . import curiosity
@@ -1975,27 +1994,42 @@ def arm_missing(store: StoreLike, page: dict[str, Any], *, now: float) -> dict[s
         route, text = ROUTE_LOOKUP, question_for(page, line)
         if before is not None:
             row = read_state_raw(store, str(before.get("key") or ""))
+            #: BRIEF 568: the route the question was armed on (a closed
+            #: entry keeps it under `was_route`; its `route` is its status).
+            prior = str(before.get("was_route") or before.get("route") or "")
             if row is not None and str(row.get("status") or "") == curiosity.RESOLVED \
                     and str(row.get("resolved_source") or "").strip():
                 #: It was ANSWERED. The answer is filed to the page
                 #: (`pages.collect_answers`) and the line is the writer's to
                 #: retire; the answered row is never re-armed over.
-                asks[lid] = {**before, "answered": True}
+                asks[lid] = {**before, "answered": True, "status": curiosity.RESOLVED}
                 continue
-            if row is not None and not curiosity.is_open(row) \
-                    and before.get("route") == ROUTE_ASK_HIM:
+            if evicted(row):
+                #: BRIEF 568: archived by a budget's count alone, so never
+                #: asked and never looked up: re-armed on its OWN route in its
+                #: own words (the same key), whatever an older pass marked.
+                route = prior if prior in (ROUTE_LOOKUP, ROUTE_ASK_HIM) else ROUTE_LOOKUP
+                text = str(before.get("question") or text)
+            elif row is not None and not curiosity.is_open(row) \
+                    and (before.get("closed") or prior == ROUTE_ASK_HIM):
                 #: BRIEF 545: the question PUT TO HIM closed with nothing
                 #: sourced. One lookup and one question per gap: it is not
                 #: asked again (the line stays for the writer to retire).
-                asks[lid] = {**before, "closed": True}
+                #: BRIEF 568: and the page says so, in step with the row: it is
+                #: no longer shown as `asked`, its `route` is the row's status.
+                status = str(row.get("status") or "closed")
+                asks[lid] = {**before, "closed": True, "status": status,
+                             "route": status, "was_route": prior}
                 continue
             tried = row is None or not curiosity.is_open(row) or bool(row.get("log"))
-            if tried or before.get("route") == ROUTE_ASK_HIM:
+            if evicted(row):
+                tried = False
+            if tried or prior == ROUTE_ASK_HIM:
                 route = ROUTE_ASK_HIM
                 #: Its own words re-arm its own row (the question to him may
                 #: be on a row of its own, below).
                 text = str(before.get("question") or text)
-                if row is not None and not curiosity.is_open(row):
+                if row is not None and not curiosity.is_open(row) and not evicted(row):
                     #: BRIEF 545: the lookup row CLOSED with the line still
                     #: missing. The question to him is its own row; the
                     #: closed one is never written over (`curiosity.add`).
@@ -2023,10 +2057,38 @@ def arm_missing(store: StoreLike, page: dict[str, Any], *, now: float) -> dict[s
         pages.file(store, page, key, kind=pages.K_CURIOSITY, via=pages.VIA_KEY,
                    standing=pages.THOUGHT, now=now, dirty=False)
         asks[lid] = {"key": key, "route": route, "line": line, "question": text,
-                     "at": iso(now),
+                     "at": iso(now), "status": "open",
                      "n": int((before or {}).get("n") or 0) + 1}
+    retire_filled(store, was, asks, now=now)
     page["asks"] = asks
     return out
+
+
+def retire_filled(store: StoreLike, was: Mapping[str, Any], asks: Mapping[str, Any], *,
+                  now: float) -> int:
+    """BRIEF 568: a question whose GAP WAS FILLED is retired. The writer no
+    longer lists its line as missing or unsure (it is known now, or was
+    struck), so the open row has nothing left to ask: it is archived as
+    `GAP_FILLED` through `residents.drop_curiosity` (a compare-and-set, with
+    its `curiosity.drop` row). Before 568 such a row stayed open and only the
+    durable cap would ever have taken it. A row another gap still holds, or
+    one already closed, is left alone. Returns how many it retired."""
+    from . import curiosity, residents
+
+    held = {str(a.get("key") or "") for a in asks.values() if isinstance(a, Mapping)}
+    retired = 0
+    for lid, entry in was.items():
+        if lid in asks or not isinstance(entry, Mapping):
+            continue
+        key = str(entry.get("key") or "")
+        if not key or key in held:
+            continue
+        row = read_state_raw(store, key)
+        if row is None or not curiosity.is_open(row):
+            continue
+        residents.drop_curiosity(store, key, now, GAP_FILLED)
+        retired += 1
+    return retired
 
 
 def steers(page: Mapping[str, Any]) -> bool:
@@ -2054,7 +2116,8 @@ __all__ = [
     "retire_planned", "write_digest",
     "BAR_BASE", "BAR_HL_ACTIVE_S", "BAR_HL_QUIET_S", "BAR_RAISE", "JUMP", "WANT_PER_DAY",
     "age", "age_page", "bar", "fact_seen", "jump", "mark_unreached", "want", "history_lines",
-    "ASK_ORIGIN", "ROUTE_ASK_HIM", "ROUTE_LOOKUP", "answers", "arm_missing", "arm_page",
+    "ASK_ORIGIN", "GAP_FILLED", "ROUTE_ASK_HIM", "ROUTE_LOOKUP", "answers", "arm_missing",
+    "arm_page", "evicted", "retire_filled",
     "arms",
     "question_for", "steers",
     "NAMES_MAX", "accept_names", "name_refs", "strike_names",

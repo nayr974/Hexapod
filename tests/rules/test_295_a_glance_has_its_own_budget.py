@@ -224,22 +224,19 @@ def test_a_dropped_collision_is_recorded_as_a_durable_drop(store):
     **RED ON THE PRE-FIX CODE**, where `curiosity.loom-weaving` overflowing
     the durable budget would have been written down as `reflective`.
     """
-    #: BRIEF 445 (7): `curiosity.add` re-arms a near-duplicate now, so the
-    #: eight durable rows are eight different questions, not one numbered.
-    things = ("blue mug", "red scarf", "brass key", "green kettle", "paper map",
-              "silver spoon", "wool hat", "glass jar", "cork board", "tin whistle")
-    for i in range(residents.ACTIVE_CAP):
-        write_question(store, f"where did the {things[i]} go", salience=0.90 - i * 0.01)
+    #: BRIEF 568: the durable class has no cap, so the collision is dropped
+    #: by the staleness rule (30 days untouched) rather than by an overflow;
+    #: the subject -- the `budget` field read off the row -- is unchanged.
     weakest = write_question(store, "loom weaving", salience=0.10)
 
-    residents.decay_curiosities(store, NOW + 1.0)
+    residents.decay_curiosities(store, NOW + residents.DURABLE_ABANDON_S + 1.0)
 
-    assert status_of(store, weakest) == "archived", "the weakest durable row overflows"
+    assert status_of(store, weakest) == "archived", "the stale durable row goes"
     drops = [r["json"] for r in store.query("ledger", where={"source": residents.MEMORY_SOURCE})
              if r["json"].get("event") == "curiosity.drop"]
     assert len(drops) == 1, drops
     assert drops[0]["budget"] == "durable"
-    assert drops[0]["kind"] == "over_cap:durable"
+    assert drops[0]["kind"] == "durable untouched 30 d"
     assert "key" not in drops[0] and "weaving" not in str(drops[0])
 
 
@@ -587,13 +584,13 @@ def test_the_four_budgets_are_a_partition_and_the_caps_are_the_constants():
     is total over them. A fifth budget, or a second spelling of one, is one
     red assertion here.
     """
-    assert set(residents.BUDGET_CAPS) == {"ephemeral", "glance",
-                                          "reflective", "durable"}
+    assert set(residents.BUDGET_NAMES) == {"ephemeral", "glance",
+                                           "reflective", "durable"}
+    #: BRIEF 568: the durable class is in the partition and has no cap.
     assert residents.BUDGET_CAPS == {
         residents.BUDGET_EPHEMERAL: residents.EPHEMERAL_CAP,
         residents.BUDGET_GLANCE: residents.GLANCE_CAP,
         residents.BUDGET_REFLECTIVE: residents.REFLECTIVE_CAP,
-        residents.BUDGET_DURABLE: residents.ACTIVE_CAP,
     }
     #: The two halves of the arm class partition it, both ways round, so
     #: `is_glance` can never be true of something `is_arm` is false of.
@@ -1035,6 +1032,8 @@ EXPECTED_SITES = {
         "the partition: every open row classified once, into one of four",
     ("mind/src/mind/curiosity.py", "decay_curiosities", "curiosity_keep_rank"):
         "the overflow order: salience for three budgets, age for the glance",
+    ("mind/src/mind/curiosity.py", "candidates", "curiosity_budget"):
+        "BRIEF 568: the durable class's per-tick offer to the gate, by want",
     ("brain/src/brain/console/domain_views.py", "_spec_of", "curiosity_kind"):
         "which census bucket and which item kind the console shows",
     #: BRIEF 369: a glance is not a topic, through the owner.
@@ -1092,6 +1091,7 @@ EXPECTED_READS = {
     ("mind/src/mind/curiosity.py", "decay_curiosities", "curiosity_kind"): 1,
     ("mind/src/mind/curiosity.py", "decay_curiosities", "curiosity_budget"): 1,
     ("mind/src/mind/curiosity.py", "decay_curiosities", "curiosity_keep_rank"): 1,
+    ("mind/src/mind/curiosity.py", "candidates", "curiosity_budget"): 1,
     ("brain/src/brain/console/domain_views.py", "_spec_of", "curiosity_kind"): 1,
     ("mind/src/mind/topics.py", "is_topic", "is_glance"): 1,
     ("brain/src/brain/context/blocks.py", "_arm_kind", "curiosity_budget"): 1,

@@ -404,7 +404,8 @@ def test_C4_A_FULL_SET_OF_ARMS_TAKES_A_NEWCOMER_AND_LETS_THE_WEAKEST_GO(store, f
 # ------------------------------------------------------ counts: curiosity ADD_MAX 3
 
 
-def test_C5_EVERY_NEW_QUESTION_OF_THE_NIGHT_COMPETES_AND_THE_WEAKEST_GO(store, monkeypatch):
+def test_C5_EVERY_NEW_QUESTION_OF_THE_NIGHT_COMPETES_AND_NONE_GOES_ON_A_COUNT(
+        store, monkeypatch):
     from mind import becoming, curiosity, residents
     day = _dt.datetime.fromtimestamp(seeded_now(store), ZoneInfo(DEFAULT_TZ)).date()
     ref = becoming.ref_epoch(day, tz=DEFAULT_TZ)
@@ -422,8 +423,9 @@ def test_C5_EVERY_NEW_QUESTION_OF_THE_NIGHT_COMPETES_AND_THE_WEAKEST_GO(store, m
     assert out["added"] == len(new) > curiosity.ADD_MAX, out
     open_q = {str(r.get("question")) for _k, r in curiosity.open_rows(store)}
     assert set(new) <= open_q, open_q
-    #: the full durable budget let its weakest go, not the newcomers
-    assert len(open_q) == residents.ACTIVE_CAP
+    #: BRIEF 568: and none of the older ones goes either -- the durable class
+    #: has no cap; they compete by want at the gate, the weakest leave by decay
+    assert len(open_q) == len(old) + len(new)
 
 
 # ------------------------------- days: the family cooling 1-14 d, TAKEN_UP 14 d

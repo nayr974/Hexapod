@@ -397,11 +397,25 @@ def admit_moment(
 #: the overflow abandoned. Ephemeral went 6 -> 10 on 2026-06-14; the reflective
 #: cap arrived 2026-07-03 ("26 arms went straight to archived, the second loop
 #: rendered none yet").
+#:
+#: **BRIEF 568: THE 8 NO LONGER ARCHIVES ANYTHING.** It was the durable cap,
+#: and on the 11-19 night it archived all 18 page questions three minutes
+#: after they were armed (results 565 (d)): a count threw away what he ruled
+#: the robot may ask (202), and the project has no caps, only pressure (83,
+#: 187). What it really bounded was how many of his questions the gate prices
+#: per tick (`curiosity.candidates` offers one candidate per open row, and the
+#: gate prices and decides each at every occasion). That is what it is now:
+#: `DURABLE_OFFERED_PER_TICK`, the durable class's most WANTED rows offered to
+#: the gate each tick, every other one still armed and competing next tick as
+#: the decay and the habituation of the one acted on move the wants. The
+#: prelude's section was never what it protected: it carries
+#: `blocks.ON_MY_MIND_CURIOSITIES` under its own token ceiling, unchanged.
 ACTIVE_CAP = 8
+DURABLE_OFFERED_PER_TICK = ACTIVE_CAP
 REFLECTIVE_CAP = 10
 EPHEMERAL_CAP = 10
 #: **BRIEF 295 STEP 2: A GLANCE HAS ITS OWN BUDGET, AND THIS IS WHERE ITS SIZE
-#: COMES FROM.** 289 moved the glances out of the durable budget, where they
+#: COMES FROM.** 289 moved the glances out of the durable class, where they
 #: crowded the questions Ryan asks, into the reflective one -- and the
 #: reflective one was designed in 2026-07-03 for three faculties whose own
 #: caps come to 9 in 10 slots, so a glance that outranked a faculty arm evicted
@@ -455,11 +469,18 @@ BUDGET_EPHEMERAL = "ephemeral"
 BUDGET_GLANCE = "glance"
 BUDGET_REFLECTIVE = "reflective"
 BUDGET_DURABLE = "durable"
+#: Every class a row can be in (`curiosity_budget`'s answers), the partition
+#: the decay pass and its `open_by_budget` count read.
+BUDGET_NAMES = (BUDGET_EPHEMERAL, BUDGET_GLANCE, BUDGET_REFLECTIVE, BUDGET_DURABLE)
+#: **BRIEF 568: THE DURABLE CLASS HAS NO CAP HERE.** Only the classes whose
+#: overflow is the robot's own passing noise are trimmed by count; his
+#: questions (and the page's) stay armed and leave by the decay's staleness
+#: rules and by resolution. Its per-tick bound is on what is OFFERED
+#: (`DURABLE_OFFERED_PER_TICK`), never an archive.
 BUDGET_CAPS = {
     BUDGET_EPHEMERAL: EPHEMERAL_CAP,
     BUDGET_GLANCE: GLANCE_CAP,
     BUDGET_REFLECTIVE: REFLECTIVE_CAP,
-    BUDGET_DURABLE: ACTIVE_CAP,
 }
 #: `curiosity.py:35,41,538-567`: "repeated commits compose EXACTLY, no
 #: double-counting" -- the half-life is in days and `last_decay_ts` advances on
@@ -496,11 +517,11 @@ CURIOSITY_PREFIX = "curiosity."
 #: **BRIEF 289 ADDS `view.`, AND IT IS NOT A MIND PREFIX.** Results 284's 5.1
 #: part found that `is_arm` did not know the glance arms, so every
 #: `curiosity.view.object.<label>` and `curiosity.view.activity.<activity>`
-#: row fell into `decay_curiosities`' DURABLE budget (`ACTIVE_CAP`, 8) beside
+#: row fell into `decay_curiosities`' DURABLE class (`ACTIVE_CAP`, 8) beside
 #: the questions Ryan asks -- a glance crowding out his question. The
 #: planning session ruled in 289: a curiosity the robot raised from its own
 #: glance is an ARM, the same class as the other things it notices and lets
-#: go of, and the durable budget is for what it is asked and what it keeps on
+#: go of, and the durable class is for what it is asked and what it keeps on
 #: purpose.
 #:
 #: The arm site is `brain/social/moment.py`'s `_note_view`, which builds
@@ -739,7 +760,7 @@ def curiosity_budget(key: str, row: Mapping[str, Any] | None) -> str:
     The order matters and is the order of the branches: ephemeral first
     because `ephemeral` is a property of the row rather than of its class,
     then glance, then the faculty arms, then everything else -- the questions
-    Ryan asks, which is what the durable budget is for.
+    Ryan asks, which is what the durable class is for.
     """
     #: BRIEF 449 (6): A GLANCE STAYS IN ITS OWN BUDGET when it is ephemeral --
     #: the minter asks for `ephemeral` so two opportunities promote it, and the
@@ -981,7 +1002,7 @@ KNOWN_FIXTURE = "known fixture"
 #: question 2026-11-12 03:27Z ("'never held' is a long time, does that
 #: decay?"): 444 read the whole table with no lower bound, so a candle put away
 #: in September and lit again in March was not new. The span is the one the
-#: durable budget already uses for "untouched" (`DURABLE_ABANDON_S`, 30 days),
+#: durable class already uses for "untouched" (`DURABLE_ABANDON_S`, 30 days),
 #: A WORKING VALUE until a measured distribution of long absences says
 #: otherwise (448's DONE reads the long-gap distribution on gx10-1).
 VIEW_FORGOTTEN_S = DURABLE_ABANDON_S
@@ -1146,6 +1167,11 @@ def note_for_key(store: StoreLike, key: str, *, limit: int = NOTE_CHARS) -> str:
     return truncate(question.strip(), int(limit))
 
 
+#: BRIEF 568: the archive reason for a page question whose gap the page's
+#: writer filled (`page_cards.arm_missing`): nothing is left to ask.
+GAP_FILLED = "gap filled"
+
+
 #: The archive reasons this writer produces, as KINDS. A `why` outside the set
 #: is recorded as `other` and counted, never passed through: the reasons are
 #: ours (they are literals at the call sites in `curiosity.decay_curiosities`),
@@ -1160,7 +1186,9 @@ DROP_KINDS = ("expired", "ephemeral untouched 3 h", "durable untouched 30 d",
               "displaced",
               #: BRIEF 550: a question on or about a person he had forgotten
               #: (`pages.forget_page`; `pages.REFUSED_FORGOTTEN`).
-              "forgotten")
+              "forgotten",
+              #: BRIEF 568: a page question whose gap the page filled.
+              GAP_FILLED)
 
 
 def drop_kind(why: str) -> str:
@@ -1178,7 +1206,10 @@ def drop_kind(why: str) -> str:
     #: `budget` field, and not by reading this function. A budget whose
     #: overflow is recorded as `other` is a cap nobody can see being reached,
     #: which is the 2026-10-15 fault task 190 was written for.
-    for name in BUDGET_CAPS:
+    #: BRIEF 568: every class, not only the capped ones, so a row archived by
+    #: a cap that no longer exists (the durable one, before 568) still reads
+    #: as the overflow it was -- `page_cards.arm_missing` re-arms by this.
+    for name in BUDGET_NAMES:
         if why.startswith(f"over the {name} budget"):
             return f"over_cap:{name}"
     return "other"
@@ -1858,6 +1889,9 @@ __all__ = [
     "ARM_SALIENCE",
     "BUDGET_CAPS",
     "BUDGET_DURABLE",
+    "BUDGET_NAMES",
+    "GAP_FILLED",
+    "DURABLE_OFFERED_PER_TICK",
     "BUDGET_EPHEMERAL",
     "BUDGET_GLANCE",
     "BUDGET_REFLECTIVE",
