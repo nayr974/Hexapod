@@ -2509,7 +2509,15 @@ No night has yet run on 561-564.
 DECISION 205 (2026-11-20 00:38Z): he wants the search of its own findings (566) and a record for a named person (567);
 the single-fact withdraw stays, at the robot's choice; HE STILL SEES ONLY "a couple behaviors per day": 565
 reads what holds it quiet before anything is changed.
-Next: 565 -> 566 -> 567; the 11-20 08:45Z card read; 549 on a go; HIS WORD on the call; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+565 READ (2026-11-20 01:12Z; be3e5f5f, `docs/results/565-quiet-day.md`). 11-17..19: 22.99 h present, the robot awake for
+8.94 h of it; 46 unprompted acts (8 spoken, 26 sound, 8 wordless, 4 look), 21 taken up. THE QUIET: (1) it
+rested, was quiet or dim for 14.04 h of his presence (at most 6.18 h within an hour of his own ask; median
+wake level 0.03); 279 openings fell there, about 45 acts. (2) dampers zero the want: 77 occasions would
+have cleared (his_turn 43, muted/post_unmute 23, told_silent 11). (3) all 18 page questions archived 3 min
+after arming, "over the durable budget (8)"; 0 spoken: NOW 568 after 566. Also: the mull was the best
+refused want at 309 of 349 want-but-nothing occasions; price alone releases ~17; the words job dropped 5
+decided lines. (1) AND (2) ARE HIS TO RULE: put to him, nothing changed.
+Next: 566 -> 568 -> 567; the 11-20 08:45Z card read; 549 on a go; HIS WORD on rest-while-present and the mute damper; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2950,7 +2958,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 565 (`docs/tasks/565-what-held-the-robot-quiet-over-a-waking-day.md`, a read on his report): NOW; then 566 (`docs/tasks/566-the-robot-can-search-its-own-findings.md`), 567 (`docs/tasks/567-a-person-he-names-gets-a-record.md`); the 11-20 08:45Z window read is taken when it closes, inside this work (cards due, written, held, unreached; links proposed/kept/refused; holds per leg and dates carried over; `call failed` lines by consumer and finish_reason); 549 waits for a go after three full nights of links. 476-564 LANDED (564: a9cb60c4); 518, 523, 524, 529, 558 reads.
+2a. 566 (`docs/tasks/566-the-robot-can-search-its-own-findings.md`): NOW; then 568 (`docs/tasks/568-a-page-question-is-not-evicted-by-the-curiosity-budget.md`), 567 (`docs/tasks/567-a-person-he-names-gets-a-record.md`); the 11-20 08:45Z window read is taken when it closes, inside this work (cards due, written, held, unreached; links proposed/kept/refused; holds per leg and dates carried over; `call failed` lines by consumer and finish_reason); 549 waits for a go after three full nights of links. 476-564 LANDED (564: a9cb60c4); 518, 523, 524, 529, 558, 565 reads.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
