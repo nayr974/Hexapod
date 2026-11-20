@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 205. Build the search of its own findings and a record for a named person; it may forget a fact if it chooses; still quiet by day (his own session, 2026-11-20 00:38Z)
+
+**What.** Asked whether he wanted two things 558 found unbuilt, whether the single-fact withdraw route should go after 203, and reporting on the day. **His words:** "The robot still doesn't seem to do much during the day. It's better but I only see a couple behaviors per day so far. Yes I would like the two things that ren't built, the robot can search its own findings - but what's the context of this, why is this not built? And yes, a record for a named person like Allison. But agian, why isn't this covered by what we've built. The robot can forget a fact if it chooses." **Effect.** Brief 566 (`recall_memory` searches its findings) and 567 (a named person gets a people record without a face). The single-fact withdraw route stays, used at the robot's own choice; 203 stands (no forget-a-person, no purge). His report of a quiet day is read first (565) before anything is changed.
+
 ### 204. A bid still has no reason when he asks (his own session, 2026-11-18 19:12Z)
 
 **What.** His second report of this, after decision 141 (briefs 355, 367, 374). **His words:** "The robot still doesn't seem to ever have a reason for a bid when I ask it. Most recent example, it flashed it's eyes. I asked \"What's up?\" It answered \"Not much, I'm just sitting here.\"" **Effect.** Brief 556: the instance is read to find which link is broken (what flashed the eyes, whether it had a cause, whether the cause reached his turn), then every attention-drawing act records its cause and his next turn inside the reply window carries it; an act with nothing behind it says its honest plain cause or counts as an empty bid; no invented reasons.

@@ -2506,7 +2506,10 @@ date's attempts: +0 for a hold-deferral (`held_over`), +1 otherwise (an unreacha
 232 sized the limit for it; CONFIRMED). A held date carries `carried_by_hold` and outlives
 RETRY_LOOKBACK_DAYS=3 (CONFIRMED). Dependants of a held leg are offered again with it (`_unrun_dependants`).
 No night has yet run on 561-564.
-Next: the 11-20 08:45Z card read; 549 on a go; HIS WORD on the call; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+DECISION 205 (2026-11-20 00:38Z): he wants the search of its own findings (566) and a record for a named person (567);
+the single-fact withdraw stays, at the robot's choice; HE STILL SEES ONLY "a couple behaviors per day": 565
+reads what holds it quiet before anything is changed.
+Next: 565 -> 566 -> 567; the 11-20 08:45Z card read; 549 on a go; HIS WORD on the call; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2947,7 +2950,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. THE 11-20 08:45Z WINDOW READ: NOW (one message once it closes: cards due, written, held, unreached; links proposed/kept/refused; holds per leg and dates carried over; `call failed` lines by consumer and finish_reason); 549 waits for a go after three full nights of links. 476-564 LANDED (564: a9cb60c4); 518, 523, 524, 529, 558 reads.
+2a. 565 (`docs/tasks/565-what-held-the-robot-quiet-over-a-waking-day.md`, a read on his report): NOW; then 566 (`docs/tasks/566-the-robot-can-search-its-own-findings.md`), 567 (`docs/tasks/567-a-person-he-names-gets-a-record.md`); the 11-20 08:45Z window read is taken when it closes, inside this work (cards due, written, held, unreached; links proposed/kept/refused; holds per leg and dates carried over; `call failed` lines by consumer and finish_reason); 549 waits for a go after three full nights of links. 476-564 LANDED (564: a9cb60c4); 518, 523, 524, 529, 558 reads.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
