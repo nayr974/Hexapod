@@ -690,9 +690,11 @@ sources, feeds an interest and becomes an agenda item (3.4). The focus goal ride
 the self block of a turn on its subject and of an inner-life pass; raising a goal
 with Ryan is an agenda item that needs a good moment and a bright mood.
 
-**6.2 Curiosity.** The intake queue of real open questions in three budgets
+**6.2 Curiosity.** The intake queue of real open questions in three kinds
 (durable, ephemeral, reflective) so a fleeting wondering cannot evict a
-standing one. Questions come from the inner life, the scene (an object NEW to
+standing one. A durable question is never archived for being one too many (568):
+all stay armed, and the eight with the most want are the ones priced at the gate
+each tick. Questions come from the inner life, the scene (an object NEW to
 the room: never seen since boot, or away longer than the all-time p90 of
 leave-to-return gaps, 10,578 s on n 1,037; the question names the event, and
 reading does not web-search a glance; 277, decision 111, live 2026-10-25), a

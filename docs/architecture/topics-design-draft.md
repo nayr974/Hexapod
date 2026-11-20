@@ -278,7 +278,7 @@ inner voice gains no new effect.
 - **A missing or unsure line becomes a question** through
   `curiosity.add(origin="page")`, armed by the gap's own key; a page question is kept
   out of the near-duplicate check, because the "About <name>:" frame makes every gap of
-  one page look like the first (545). Room is the curiosity budgets' own. Lookups come first (6.1's rule); what only he knows may be
+  one page look like the first (545). No count archives a page's question (568): all stay armed and the gate prices the eight with the most want each tick. Lookups come first (6.1's rule); what only he knows may be
   asked of him (ruling 2), under brief 500's pressure. An answer is filed to the page
   and becomes a known line at the next rebuild, so the missing line goes.
 - **The inner life mulling on a subject** (`InnerLife.mull(topic=)`) is shown the
