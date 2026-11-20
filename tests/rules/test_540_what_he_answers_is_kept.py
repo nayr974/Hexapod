@@ -20,7 +20,6 @@ import time
 import pytest
 from brain.mind_loop import inner_life as il
 from brain.mind_loop import route_effects
-from brain.row_keys import HIS_TURN_SOURCES
 from brain.social import perform
 from brain.store import Store
 from brain.tools import ToolContext
@@ -97,7 +96,7 @@ async def test_HIS_ANSWER_TO_A_RAISED_QUESTION_IS_RECALLED_AS_A_FACT_HE_TOLD_IT(
     _raise(store, key, at=raised)
     turn = _turn(store, ANSWER, "voice")
 
-    agenda.collect(store, now=raised + cooling.WINDOW_S + 1.0, his_sources=HIS_TURN_SOURCES)
+    agenda.collect(store, now=raised + cooling.WINDOW_S + 1.0)
 
     assert store.get("state", key)["json"]["status"] == "resolved"
     facts = _facts(store)
@@ -143,13 +142,15 @@ async def test_A_PERSON_WITH_NO_RECORD_GETS_THE_FACT_UNDER_THEIR_KEY(store):
     assert WHO_ANSWER in line and WHO_QUESTION in line, line
 
 
-def test_AN_OVERHEARD_ANSWER_RESOLVES_NOTHING_AND_WRITES_NO_FACT(store):
+def test_AN_OVERHEARD_LINE_WITH_NO_RAISE_RESOLVES_NOTHING_AND_WRITES_NO_FACT(store):
+    """BRIEF 571: his reply filed as overheard INSIDE a raise's window answers
+    it (`test_571_*`); an overheard line with no raise behind it has no window
+    to be inside, and the inner life's RESOLVE citing it is still refused."""
     raised = time.time() - 20.0
     key = _question(store, at=raised - 600.0)
-    _raise(store, key, at=raised)
     heard = _turn(store, ANSWER, "overheard")
 
-    agenda.collect(store, now=raised + cooling.WINDOW_S + 1.0, his_sources=HIS_TURN_SOURCES)
+    agenda.collect(store, now=raised + cooling.WINDOW_S + 1.0)
     counts = _apply(store, f"RESOLVE {key} | turn {heard['id']}",
                     now=epoch(heard["ts"]) + 120.0)
 

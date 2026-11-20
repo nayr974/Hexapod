@@ -15,7 +15,6 @@ from __future__ import annotations
 import time
 
 import pytest
-from brain.row_keys import HIS_TURN_SOURCES
 from brain.social import perform
 from brain.store import Store
 from mind.common import epoch, iso
@@ -79,8 +78,7 @@ def _raise(store, goal: dict, *, at: float) -> dict:
 
 
 def _collect(store, raised: float) -> None:
-    agenda.collect(store, now=raised + cooling.WINDOW_S + 1.0,
-                   his_sources=HIS_TURN_SOURCES)
+    agenda.collect(store, now=raised + cooling.WINDOW_S + 1.0)
 
 
 def test_A_SPOKEN_GOAL_RAISE_APPENDS_ITS_LOG_ENTRY_with_the_spoken_turns_id(store):

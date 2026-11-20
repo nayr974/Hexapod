@@ -38,7 +38,6 @@ from mind import agenda, residents, topics
 
 TZ = "America/Vancouver"
 DAY = 86400.0
-HIS = ("voice", "web")
 
 
 def _noon(at: float) -> float:
@@ -186,8 +185,7 @@ def test_a_PRE_369_raw_item_yields_no_candidate_one_superseded_row_and_stays(sto
     assert row[agenda.SUPERSEDED_WORK_FIELD] == topics.STATE_REDERIVED
     assert [r["agenda_ref"] for r in _ledger(store, agenda.EVENT_SUPERSEDED)] == [
         ref_for(item.ident())]
-    assert agenda.collect(store, now=NOW + 600.0, writers=(), tz=TZ,
-                          his_sources=HIS)["items"] == 1
+    assert agenda.collect(store, now=NOW + 600.0, writers=(), tz=TZ)["items"] == 1
     assert len(_ledger(store, agenda.EVENT_SUPERSEDED)) == 1
 
 
@@ -223,7 +221,7 @@ def test_a_TOPIC_item_on_the_same_subject_is_due_and_OTHER_origins_are_unchanged
               for o in ("intention", "goal", "relief", "deliberation")]
     _seed(store, [_raw_item("reverie", key).as_row(now=seeded),
                   *(i.as_row(now=seeded) for i in others)])
-    agenda.collect(store, now=seeded + 60.0, writers=(topics,), tz=TZ, his_sources=HIS)
+    agenda.collect(store, now=seeded + 60.0, writers=(topics,), tz=TZ)
     due = {r["origin"] for r in _due(store, seeded + 120.0)}
     assert due == {topics.ORIGIN, "intention", "goal", "relief", "deliberation"}
     by_origin = {r["origin"]: r for r in _stored(store)}
@@ -249,7 +247,7 @@ def test_COLLECT_and_OFFER_refuse_a_raw_origin_item(store):
     key = _arm(store, "loom-373w", "Whether the kettle's click and the fridge hum "
                "share a key.", at=NOW - 60.0, faculty="loom")
     row = agenda.collect(store, now=NOW, writers=(_RawWriter(_raw_item("loom", key)),),
-                         tz=TZ, his_sources=HIS)
+                         tz=TZ)
     assert row["added"] == 0 and row["items"] == 0
     assert _stored(store) == []
     ref, created = agenda.offer(store, _raw_item("reverie", key), now=NOW)

@@ -564,10 +564,13 @@ class Answerer:
             #: read-ahead (nothing on a plain store), so the first spoken act
             #: whose window closes after boot is scored off the loop.
             from ..store.read_ahead import hold
-            from .decide import response_window_read
+            from .decide import response_own_read, response_window_read
 
             args, kwargs = response_window_read(session_id)
             hold(store, "answerer.reply_window", "query", *args, **kwargs)
+            #: BRIEF 571: and the robot's own lines, for the heard-back test.
+            args, kwargs = response_own_read(session_id)
+            hold(store, "answerer.own_lines", "query", *args, **kwargs)
         self._clock = clock
         self._wall = wall
         self.acts = 0

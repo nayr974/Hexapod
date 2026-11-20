@@ -381,50 +381,134 @@ def note_raise(store: Any, state: dict[str, Any], *, key: str, ident: str,
 #: be more than this, and the cursor already bounds the read from below.
 SETTLE_SCAN = 200
 
+# ------------------------------------------- BRIEF 571: "he replied to this act"
+#
+# On 11-17 the robot asked "Who's Allison?" and he answered "She's my partner."
+# sixteen seconds later; the turn was filed `overheard`, the question's settle
+# read only `voice`/`web`, and the raise was cooled as unanswered. Every reader
+# that decided whether he took up something the robot did had the same blind
+# spot wherever it filtered by source. So ONE predicate decides it, here (569
+# already reused this module's join for the people repair), and every reader of
+# take-up goes through it: the question settle (`settle`, and through it
+# `agenda.resolve_asked` and `goal_heard`; `attention.settle`), the social
+# outcome's reply branch and the receptivity counts it feeds
+# (`brain.social.decide.first_utterance_in_window`), and the bid cause slot's
+# take-up, which the empty-bid run's reset reads (`brain.social.last_bid`).
+#
+# * HIS REPLY is a turn of `role='user'` whose source is one of his channels or
+#   room speech (`REPLY_SOURCES`), on the act's session, inside the act's own
+#   reply window. The window is the reader's, as it always was.
+# * NEVER THE ROBOT'S OWN ROWS: `social`, `inner_life`, `presence` and an
+#   unlabelled row are its own impulses and wakes, and an assistant row is its
+#   own speech.
+# * NOR ITS OWN SPEECH HEARD BACK: a room-speech turn whose words are a run of
+#   the robot's own line in view (`heard_back`) is its voice through the mic.
+# * An overheard turn OUTSIDE an act's window gets no new standing: this is the
+#   only place it counts, and only inside a window.
 
-def _answered(store: Any, check: Mapping[str, Any], *,
-              his_sources: Sequence[str]) -> bool:
-    """Did a turn of HIS land inside this check's window? (`_reply`, as a bool.)"""
-    return _reply(store, check, his_sources=his_sources) is not None
+#: Whose turns are a reply: his channels (`brain.row_keys.HIS_TURN_SOURCES`,
+#: respelled because `mind` does not import `brain`; held equal by test) and
+#: room speech (`pages.OVERHEARD_SOURCE`).
+HIS_CHANNELS: tuple[str, ...] = ("voice", "web")
+OVERHEARD_SOURCE = "overheard"
+REPLY_SOURCES: tuple[str, ...] = (*HIS_CHANNELS, OVERHEARD_SOURCE)
+REPLY_ROLE = "user"
+ROBOT_ROLE = "assistant"
+#: A room-speech turn is the robot's own line heard back when it is at least
+#: this many words and they run, in order, inside one of its own lines in view.
+#: Shorter, and a reply that repeats a word of the question ("Allison?") would
+#: be taken for an echo.
+HEARD_BACK_WORDS = 3
+#: How many of the robot's own lines before a candidate are read for the echo
+#: test by a reader that has not already got them in its rows.
+OWN_LINES = 4
+
+_TAG = re.compile(r"\[[A-Z_]+(?::[^\]]*)?\]")
 
 
-def _reply(store: Any, check: Mapping[str, Any], *,
-           his_sources: Sequence[str]) -> Mapping[str, Any] | None:
-    """His first turn inside this check's window, or None.
+def _words(text: Any) -> list[str]:
+    return _WORD.findall(_TAG.sub(" ", str(text or "")).lower())
 
-    **THE POPULATION IS THE RULE'S, NOT THIS MODULE'S CHOICE** (CLAUDE.md,
-    EVIDENCE): `role='user'` AND `source IN ('voice','web')`, on the raise's own
-    session.  `role='user'` alone is not "Ryan said this" -- migration 0020
-    gives the social layer `role='user'` rows with `source='social'`, the
-    robot's own impulses, and two readers have already reset his quiet timer on
-    the robot talking to itself.  The pair is handed in rather than spelled
-    here, so this is not a fourth spelling of it.
+
+def heard_back(text: Any, own: Sequence[Any]) -> bool:
+    """Are these words a run of one of the robot's own lines? Pure."""
+    mine = _words(text)
+    if len(mine) < HEARD_BACK_WORDS:
+        return False
+    run = " " + " ".join(mine) + " "
+    return any(run in " " + " ".join(_words(line)) + " " for line in own)
+
+
+def is_reply(row: Mapping[str, Any], *, start: float, end: float, session: str = "",
+             own: Sequence[Any] = ()) -> bool:
+    """THE ONE DECISION: is this `turns` row his reply to an act whose reply
+    window is `[start, end]` on `session`? `own` is the robot's own lines in
+    view, for the heard-back test. Pure."""
+    if row.get("role") != REPLY_ROLE or row.get("source") not in REPLY_SOURCES:
+        return False
+    if session and str(row.get("session_id") or session) != session:
+        return False
+    at = epoch(row.get("ts"))
+    if at is None or at < float(start) or at > float(end):
+        return False
+    return not (row.get("source") == OVERHEARD_SOURCE and heard_back(row.get("text"), own))
+
+
+def first_reply(rows: Sequence[Mapping[str, Any]], *, start: float, end: float,
+                session: str = "", own: Sequence[Any] = ()) -> Mapping[str, Any] | None:
+    """His first reply among `rows` (any `turns` rows, any order), or None.
+    The robot's own lines among them join `own`. Earliest by stamp, then id."""
+    mine = [*own, *(r.get("text") for r in rows if r.get("role") == ROBOT_ROLE)]
+    got = [r for r in rows if is_reply(r, start=start, end=end, session=session, own=mine)]
+    if not got:
+        return None
+    return min(got, key=lambda r: (epoch(r.get("ts")) or 0.0, as_int(r.get("id"))))
+
+
+def own_lines(store: Any, *, session: str, before_id: int) -> list[str]:
+    """The robot's own last lines on `session` before turn `before_id`, for a
+    reader whose rows do not carry them. Never raises: unread is none."""
+    try:
+        rows = store.query("turns", where={"session_id": session, "role": ROBOT_ROLE,
+                                           "id": {"<": int(before_id)}},
+                           order="id desc", limit=OWN_LINES)
+    except Exception:  # noqa: BLE001 - an unread line is no echo
+        log.warning("cooling: the robot's own lines could not be read", exc_info=True)
+        return []
+    return [str(r.get("text") or "") for r in rows]
+
+
+def reply(store: Any, check: Mapping[str, Any]) -> Mapping[str, Any] | None:
+    """His first reply inside this check's window (`raised_ts` to `due_ts`, on
+    the raise's session, after its turn `cursor`), by `is_reply`, or None.
+
+    **THE POPULATION IS `is_reply`'s, NOT THE CALLER'S** (571). Until 571 the
+    pair was handed in (`his_sources`) and was `('voice','web')`, so his answer
+    filed as overheard was read as silence and the raise cooled.
 
     **THE DECISION ENGINE'S "DID THAT REPLY LAND" IS NOT CONSULTED**, by brief
-    310 step 3: a reply is a reply.  Whether he answered the SUBJECT rather than
-    merely speaking is the later refinement, and it is named in results as such.
+    310 step 3: a reply is a reply.
     """
-    raised = as_float(check.get("raised_ts"))
-    due = as_float(check.get("due_ts"))
     session = str(check.get("session_id") or "")
+    cursor = as_int(check.get("cursor"))
     try:
-        rows = store.query("turns", where={"role": "user",
-                                           "id": {">": as_int(check.get("cursor"))}},
+        rows = store.query("turns", where={"id": {">": cursor}},
                            order="id asc", limit=SETTLE_SCAN)
     except Exception:  # noqa: BLE001 - a failed read is not an answer
         log.warning("cooling: the window could not be read", exc_info=True)
         return None
-    for row in rows:
-        if row.get("source") not in tuple(his_sources):
-            continue
-        if session and str(row.get("session_id") or "") != session:
-            continue
-        at = epoch(row.get("ts"))
-        if at is None or at < raised or at > due:
-            continue
-        return row
-    return None
+    if session:
+        rows = [r for r in rows if str(r.get("session_id") or "") == session]
+    own: list[str] = []
+    if any(r.get("source") == OVERHEARD_SOURCE for r in rows) and session:
+        own = own_lines(store, session=session, before_id=cursor + 1)
+    return first_reply(rows, start=as_float(check.get("raised_ts")),
+                       end=as_float(check.get("due_ts")), session=session, own=own)
 
+
+def _answered(store: Any, check: Mapping[str, Any]) -> bool:
+    """Did he reply inside this check's window? (`reply`, as a bool.)"""
+    return reply(store, check) is not None
 
 def _asked(check: Mapping[str, Any], reply: Mapping[str, Any] | None) -> dict[str, Any]:
     """BRIEF 440: the curiosity his reply answered, or {}.
@@ -480,22 +564,15 @@ def log_cooling(store: Any, event: str, *, source: str, key: str, factor: float,
 
 
 def settle(store: Any, state: dict[str, Any], *, now: float,
-           his_sources: Sequence[str], ledger_source: str = LEDGER_SOURCE
-           ) -> list[dict[str, Any]]:
+           ledger_source: str = LEDGER_SOURCE) -> list[dict[str, Any]]:
     """Every check whose window has closed, judged. Returns what it settled.
 
     A check whose window is still open STAYS PENDING, so a collect that runs
-    inside the window neither cools nor clears.  With no `his_sources` handed
-    in nothing is settled at all and the checks stay on the list -- a wiring
-    fault then shows as `pending` growing in the `agenda_collect` row rather
-    than as a cooling that quietly never fires.
+    inside the window neither cools nor clears.  Whose turn answers is
+    `reply`'s (571), never handed in.
     """
     pending = _pending(state)
     if not pending:
-        return []
-    if not tuple(his_sources):
-        log.warning("cooling: %d checks are pending and no source vocabulary was "
-                    "handed in; nothing was settled", len(pending))
         return []
     keep: list[dict[str, Any]] = []
     settled: list[dict[str, Any]] = []
@@ -507,9 +584,9 @@ def settle(store: Any, state: dict[str, Any], *, now: float,
         if not key:
             continue
         window = as_float(check.get("window_s"), WINDOW_S)
-        reply = _reply(store, check, his_sources=his_sources)
-        asked = _asked(check, reply)
-        if reply is not None:
+        got = reply(store, check)
+        asked = _asked(check, got)
+        if got is not None:
             row = clear(state, key, now=now)
             event = EVENT_ANSWERED
         else:
@@ -549,10 +626,15 @@ __all__ = [
     "EVENT_COOLED",
     "FLOOR",
     "HALFLIFE_S",
+    "HEARD_BACK_WORDS",
+    "HIS_CHANNELS",
     "KEY_CHARS",
     "NEAR_DUPLICATE",
     "PENDING_CAP",
     "PENDING_KEY",
+    "REPLY_ROLE",
+    "REPLY_SOURCES",
+    "ROBOT_ROLE",
     "STATE_KEY",
     "STEP",
     "STOP",
@@ -562,11 +644,16 @@ __all__ = [
     "containment",
     "cool",
     "factor",
+    "first_reply",
+    "heard_back",
+    "is_reply",
     "log_cooling",
     "near_duplicate",
     "note_raise",
+    "own_lines",
     "prune",
     "raised_today",
+    "reply",
     "settle",
     "tokens",
     "topic_key",

@@ -365,14 +365,13 @@ def note_act(store: StoreLike, *, now: float, target: str = "", agenda_id: str =
     return name
 
 
-def settle(store: StoreLike, *, now: float, his_sources: Sequence[str],
+def settle(store: StoreLike, *, now: float,
            ledger_source: str = LEDGER_SOURCE) -> list[dict[str, Any]]:
     """Every let-pass check whose window has closed, judged by `cooling.settle`
     over this row's own table -- one mechanism, no second copy. Returns what
     settled; saves only when something did."""
     state = load(store)
-    settled = cooling.settle(store, state, now=now, his_sources=his_sources,
-                             ledger_source=ledger_source)
+    settled = cooling.settle(store, state, now=now, ledger_source=ledger_source)
     if settled:
         save(store, state, now=now)
     return settled

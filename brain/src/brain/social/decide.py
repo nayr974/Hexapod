@@ -574,10 +574,28 @@ def response_window_read(session_id: str, lookback: int = RESPONSE_TURN_LOOKBACK
     kwargs)`. Its window is applied in Python, so the call is fixed by the
     session alone: the answerer holds exactly this in the social moment's
     read-ahead at construction (`bid.Answerer`), and a reply window closing
-    for the first time after boot is answered off the loop."""
-    return ("turns",), {"where": {"session_id": session_id, "role": rk.TURN_ROLE_HIS,
-                                  "source": list(rk.HIS_TURN_SOURCES)},
+    for the first time after boot is answered off the loop.
+
+    BRIEF 571: THE REPLY POPULATION, `mind.cooling`'s, NOT A PAIR OF ITS OWN.
+    Until 571 this read `source IN ('voice','web')` and his reply filed as
+    overheard was a silent window. The filter stays IN SQL, for the lookback's
+    reason (`first_utterance_in_window`): the robot's own rows must not eat the
+    bound; who replied is still `cooling.first_reply`'s, on these rows."""
+    from mind import cooling
+
+    return ("turns",), {"where": {"session_id": session_id, "role": cooling.REPLY_ROLE,
+                                  "source": list(cooling.REPLY_SOURCES)},
                         "order": "id desc", "limit": int(lookback)}
+
+
+def response_own_read(session_id: str) -> tuple[tuple[Any, ...], dict[str, Any]]:
+    """BRIEF 571: the robot's own last lines on the session, for the
+    heard-back test (`cooling.heard_back`): read only when room speech is in
+    the window, and held ahead beside the window's read (`bid.Answerer`)."""
+    from mind import cooling
+
+    return ("turns",), {"where": {"session_id": session_id, "role": cooling.ROBOT_ROLE},
+                        "order": "id desc", "limit": cooling.OWN_LINES}
 
 
 def first_utterance_in_window(store: Any, *, session_id: str, after_ts: str,
@@ -601,13 +619,15 @@ def first_utterance_in_window(store: Any, *, session_id: str, after_ts: str,
     place in the tree where a `role='user'` row becomes the sentence "What the
     person then said: ..." in front of the engine, and `role='user'` is NOT his:
     the social layer's own remark is such a row (migration 0020) and so are the
-    presence greeting and the two proposer turns (task 163). An autonomous
-    utterance inside the act's response window would have been read back as the
-    person engaging with what the robot said -- the robot's own words quoted to
-    it as somebody's answer, which is `attribute_turn`'s fault one module over.
-    `row_keys.HIS_TURN_SOURCES` is the one spelling; the list reaches SQL as
-    `source IN (?,?)` through `Store.query`'s own `IN` shape.
+    presence greeting and the two proposer turns (task 163). **BRIEF 571: WHO
+    REPLIED IS `mind.cooling.first_reply`'s**, the one decision every reader of
+    take-up goes through: his channels or room speech inside the window, never
+    the robot's own rows and never its own speech heard back. Ties are broken
+    by row id there (`turns.ts` is millisecond text and the read is newest
+    first), so the first is the first.
     """
+    from mind import cooling
+
     try:
         args, kwargs = response_window_read(session_id, lookback)
         rows_found = store.query(*args, **kwargs)
@@ -615,26 +635,22 @@ def first_utterance_in_window(store: Any, *, session_id: str, after_ts: str,
         log.warning("decide: the response window's turns could not be read",
                     exc_info=True)
         return "", 0
+    seen = len(rows_found)
     start = _epoch(after_ts)
     if start is None:
-        return "", len(rows_found)
-    #: **THE TIE IS BROKEN BY ROW ID, NOT LEFT TO THE QUERY'S ORDER.** `turns.ts`
-    #: is written by the store at millisecond precision, so two utterances inside
-    #: one window can share a stamp -- and the read above is NEWEST FIRST (it has
-    #: to be, to bound a long session), so a stamp comparison alone would return
-    #: the LAST of a tie while calling it the first. The id is the write order.
-    best: tuple[tuple[float, int], str] | None = None
-    for row in rows_found:
-        at = _epoch(str(row.get("ts") or ""))
-        text = str(row.get("text") or "")
-        if at is None or not text:
-            continue
-        if not start <= at <= start + float(window_s):
-            continue
-        key = (at, int(row.get("id") or 0))
-        if best is None or key < best[0]:
-            best = (key, text)
-    return ("" if best is None else best[1]), len(rows_found)
+        return "", seen
+    end = start + float(window_s)
+    spoken = [r for r in rows_found if str(r.get("text") or "")]
+    own: list[str] = []
+    if any(r.get("source") == cooling.OVERHEARD_SOURCE for r in spoken):
+        try:
+            args, kwargs = response_own_read(session_id)
+            own = [str(r.get("text") or "") for r in store.query(*args, **kwargs)]
+        except Exception:  # noqa: BLE001 - an unread line is no echo
+            log.warning("decide: the robot's own lines could not be read", exc_info=True)
+    got = cooling.first_reply(spoken, start=start, end=end,
+                              session=str(session_id or ""), own=own)
+    return ("" if got is None else str(got.get("text") or "")), seen
 
 
 class ResponseDecider:

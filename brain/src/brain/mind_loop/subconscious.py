@@ -1921,11 +1921,12 @@ class Subconscious:
     # -- attention (458) -------------------------------------------------
 
     def settle_attention(self, now: float) -> int:
-        """BRIEF 458 (5): `mind.attention.settle` over his turns. Never raises."""
+        """BRIEF 458 (5): `mind.attention.settle` over his replies (571: whose
+        turn answers is `mind.cooling.reply`'s). Never raises."""
         try:
             from mind import attention
 
-            return len(attention.settle(self.store, now=now, his_sources=HIS_SOURCES))
+            return len(attention.settle(self.store, now=now))
         except Exception:  # noqa: BLE001 - a missed settle is the next run's
             log.warning("subconscious: the attention checks could not settle",
                         exc_info=True)

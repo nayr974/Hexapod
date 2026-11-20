@@ -42,7 +42,6 @@ from mind import agenda, cooling, loom, residents, reverie, topics
 TZ = "America/Vancouver"
 DAY = 86400.0
 SESSION = "reachy"
-HIS = ("voice", "web")
 QUESTION = ("Atlas Sound put out Octoberland, Bradford Cox's first single under "
             "that name in fifteen years, and it is not in his library.")
 
@@ -76,7 +75,7 @@ def _topic(store, *, at: float, question: str = QUESTION, arm: str = "loom-368a"
 
 
 def _collect(store, at: float) -> dict[str, Any]:
-    return agenda.collect(store, now=at, writers=[topics], tz=TZ, his_sources=HIS)
+    return agenda.collect(store, now=at, writers=[topics], tz=TZ)
 
 
 def _due(store, at: float) -> list[dict[str, Any]]:

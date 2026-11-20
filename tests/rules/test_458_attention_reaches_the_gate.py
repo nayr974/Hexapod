@@ -649,10 +649,8 @@ def test_an_UNANSWERED_act_halves_the_next_addition_by_the_agendas_own_watcher(s
     attention.add(store, MUG, 9.0, now=at, thought=THOUGHT)
     attention.note_act(store, target=MUG, now=at, session_id=SESSION)
 
-    inside = attention.settle(store, now=at + cooling.WINDOW_S - 1.0,
-                              his_sources=("voice", "web"))
-    settled = attention.settle(store, now=at + cooling.WINDOW_S + 1.0,
-                               his_sources=("voice", "web"))
+    inside = attention.settle(store, now=at + cooling.WINDOW_S - 1.0)
+    settled = attention.settle(store, now=at + cooling.WINDOW_S + 1.0)
     got = attention.add(store, MUG, 8.0, now=at + cooling.WINDOW_S + 1.0)
 
     assert inside == [] and [s["event"] for s in settled] == [cooling.EVENT_COOLED]
@@ -668,8 +666,7 @@ def test_a_turn_of_his_inside_the_window_leaves_the_next_addition_whole(store):
     (turn,) = store.query("turns", order="id desc", limit=1)
     then = float(epoch(turn["ts"]))
 
-    settled = attention.settle(store, now=max(then, at) + cooling.WINDOW_S + 1.0,
-                               his_sources=("voice", "web"))
+    settled = attention.settle(store, now=max(then, at) + cooling.WINDOW_S + 1.0)
 
     assert [s["event"] for s in settled] == [cooling.EVENT_ANSWERED]
     assert attention.add(store, MUG, 8.0, now=then + 1.0)["added"] == pytest.approx(8.0)

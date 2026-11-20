@@ -256,7 +256,7 @@ def told_fact(store: StoreLike, row: Mapping[str, Any], answer: str, *, curiosit
     (`question`, `curiosity`) it answers. The fact's words are his, with the
     question, so it is found by what was asked as well as by what he said. A
     person with no record still gets it under their key (decision 201). The
-    CALLER has judged the turn his (`agenda.resolve_asked`'s `his_sources`,
+    CALLER has judged the turn his (`agenda.resolve_asked`'s `cooling.reply`,
     `inner_life.resolve_source`'s `is_his_turn`); this writes, it does not judge.
     Returns the key, or None when there is nothing to write or it did not land.
     """
@@ -839,19 +839,13 @@ def cut_relation(words: str) -> str:
 #: a person when it is the reply to the robot's own question naming them,
 #: whatever its source tag (an `overheard` row too: "She's my partner." came
 #: in as one), decided by the reply attribution that already exists:
-#: `cooling._reply` (his first turn after the raise, inside its window, on
+#: `cooling.reply` (his first turn after the raise, inside its window, on
 #: the raise's session) with the asked route's window, `cooling.
 #: ASKED_WINDOW_S` -- the same join `agenda.resolve_asked` closes a question
-#: by. No window of this module's own. The population is his channels and
-#: room speech (`pages.OVERHEARD_SOURCE`); the robot's own `social` and
-#: `inner_life` rows are never a reply.
+#: by. No window of this module's own. The population is `cooling.
+#: is_reply`'s (571: his channels and room speech; the robot's own `social`
+#: and `inner_life` rows, and its own speech heard back, are never a reply).
 _QUESTION = re.compile(r"[^.!?\n]*\?")
-
-
-def reply_sources() -> tuple[str, ...]:
-    from . import interests, pages
-
-    return (*interests.HIS_SOURCES, pages.OVERHEARD_SOURCE)
 
 
 def questions_in(text: Any) -> list[str]:
@@ -862,7 +856,7 @@ def questions_in(text: Any) -> list[str]:
 
 def reply_to_question(store: StoreLike, question: Mapping[str, Any]) -> Mapping[str, Any] | None:
     """His reply to the robot's turn `question` (an assistant `turns` row), by
-    the existing attribution (`cooling._reply` inside `cooling.
+    the existing attribution (`cooling.reply` inside `cooling.
     ASKED_WINDOW_S`), or None. Reads only; never raises."""
     from . import cooling
 
@@ -873,7 +867,7 @@ def reply_to_question(store: StoreLike, question: Mapping[str, Any]) -> Mapping[
              "session_id": str(question.get("session_id") or ""),
              "cursor": as_int(question.get("id"))}
     try:
-        return cooling._reply(store, check, his_sources=reply_sources())
+        return cooling.reply(store, check)
     except Exception:  # noqa: BLE001 - a read never costs the caller
         log.warning("people: the reply to turn %s could not be read",
                     question.get("id"), exc_info=True)

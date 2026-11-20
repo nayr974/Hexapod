@@ -2464,8 +2464,6 @@ class MindLoop:
             topics,
         )
 
-        from ..row_keys import HIS_TURN_SOURCES
-
         now = self.now()
         #: **TASK 311: THE SIXTH WRITER, AND THE KNOB IS SPENT BY LEAVING IT
         #: OUT.** `personality.md` 2.4: rhythm's deviations and prediction's
@@ -2506,14 +2504,8 @@ class MindLoop:
         return await asyncio.to_thread(
             agenda.collect, self.store, now=now,
             writers=writers,
-            #: TASK 310 step 3: **WHOSE TURN COUNTS AS AN ANSWER, HANDED DOWN.**
-            #: `agenda.collect` runs the cooling's response watcher, which asks
-            #: whether a turn of HIS landed in the window after a raise.
-            #: `mind/` cannot import `brain/`, so the pair that answers "whose
-            #: turn is his" travels from the module that owns it rather than
-            #: becoming a fourth spelling of `("voice", "web")` -- the drift
-            #: `row_keys.HIS_TURN_SOURCES`' own comment records twice.
-            his_sources=HIS_TURN_SOURCES,
+            #: TASK 310 step 3 -> BRIEF 571: whose turn answers a raise is
+            #: `mind.cooling.reply`'s one rule, no longer a pair handed down.
         )
 
     @property

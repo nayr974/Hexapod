@@ -894,9 +894,9 @@ def resolve(
     #: never reads a `curiosity.` row, so an answer left only on it was kept
     #: nowhere findable unless the model also called `remember_fact`. Both
     #: callers of the asked route have judged the turn his before they get here
-    #: (`agenda.resolve_asked`: `cooling._reply`'s `his_sources`;
-    #: `inner_life._resolve_curiosity`: `resolve_source`'s `is_his_turn`), so
-    #: an overheard line never reaches this.
+    #: (`agenda.resolve_asked`: `cooling.reply`, his reply inside the window;
+    #: `inner_life._resolve_curiosity`: `resolve_source`'s `is_his_turn`); an
+    #: overheard line reaches this only as his reply inside a raise's window.
     told = None
     if via == ROUTE_ASKED and source.startswith(TOLD_SOURCE_PREFIX) and answer:
         from . import people

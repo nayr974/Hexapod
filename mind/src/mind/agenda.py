@@ -1931,7 +1931,8 @@ def resolve_asked(store: Any, settled: Sequence[Mapping[str, Any]], *,
     """BRIEF 440: A QUESTION HE ANSWERS CLOSES. Returns how many closed.
 
     A settled check whose raise named a curiosity by its key, answered by his
-    `voice`/`web` turn inside `cooling.ASKED_WINDOW_S`, resolves that row with
+    reply (`cooling.reply`: his channels or room speech, BRIEF 571) inside
+    `cooling.ASKED_WINDOW_S`, resolves that row with
     his words as the answer, `resolve_via: asked` and the turn as provenance
     (`turn:<id>`); not frivolous, because he answered. A row already closed is
     left alone, and so is an ARM (`residents.is_arm`): a loom or reverie topic
@@ -2201,7 +2202,7 @@ def log_lifecycle(store: Any, event: str, *, ident: str, origin: str = "",
 
 
 def collect(store: Any, *, now: float, writers: Sequence[Any] = (),
-            tz: str = DEFAULT_TZ, his_sources: Sequence[str] = ()) -> dict[str, Any]:
+            tz: str = DEFAULT_TZ) -> dict[str, Any]:
     """Ask every faculty for its items, sweep, and save. Returns a count row.
 
     The faculties are PASSED IN rather than imported, so this module does not
@@ -2222,14 +2223,10 @@ def collect(store: Any, *, now: float, writers: Sequence[Any] = (),
     #: off the rows' own stamps, so the lag changes no outcome -- only when the
     #: ledger row is written.
     #:
-    #: `his_sources` is handed IN (`brain/mind_loop/loop.py` passes
-    #: `row_keys.HIS_TURN_SOURCES`) because `mind/` cannot import `brain/` and
-    #: a copy of that pair here would be its fourth spelling. With none, the
-    #: checks stay pending and `cooling.settle` says so in the log -- visible
-    #: as `pending` growing in the row below, never as a cooling that quietly
-    #: never fires.
-    settled = cooling.settle(store, state, now=now, his_sources=his_sources,
-                             ledger_source=LEDGER_SOURCE)
+    #: BRIEF 571: whose turn answers a raise is `cooling.reply`'s one rule
+    #: (his channels and room speech inside the window, never the robot's own
+    #: rows), not a pair handed in from `brain/`.
+    settled = cooling.settle(store, state, now=now, ledger_source=LEDGER_SOURCE)
     #: THE IDENTS BEFORE THE SWEEP, so `created` means created and not
     #: re-offered: `add` is a keyed UPSERT, and a faculty that offers the same
     #: want every tick would otherwise write a creation row every ten minutes.

@@ -40,7 +40,6 @@ import time
 from typing import Any
 
 import pytest
-from brain.row_keys import HIS_TURN_SOURCES
 from brain.social import l4
 from brain.social import moment as moment_mod
 from brain.store import Store
@@ -267,8 +266,7 @@ def _raise_and_settle(store, state, item, *, at: float) -> dict[str, Any]:
     cooling.note_raise(store, state, key=agenda.key_for(item),
                        ident=item.ident(), origin=item.origin,
                        session_id=SESSION, now=at)
-    cooling.settle(store, state, now=at + cooling.WINDOW_S + 1.0,
-                   his_sources=HIS_TURN_SOURCES)
+    cooling.settle(store, state, now=at + cooling.WINDOW_S + 1.0)
     return state
 
 
@@ -340,7 +338,7 @@ def _raise_over_a_turn(store, state, item, *, source: str = "voice",
                        origin=item.origin, session_id=SESSION, now=at)
     a_turn(store, source=source, session=session)
     closed = at + cooling.WINDOW_S + 1.0
-    cooling.settle(store, state, now=closed, his_sources=HIS_TURN_SOURCES)
+    cooling.settle(store, state, now=closed)
     return closed
 
 
@@ -403,7 +401,7 @@ def test_a_turn_of_his_outside_the_window_is_not_an_answer(store):
                        origin="loom", session_id=SESSION, now=at)
     a_turn(store)
 
-    cooling.settle(store, state, now=time.time(), his_sources=HIS_TURN_SOURCES)
+    cooling.settle(store, state, now=time.time())
 
     assert cooling.factor(state, agenda.key_for(item),
                           now=time.time()) == pytest.approx(0.5, rel=1e-3)
@@ -534,19 +532,18 @@ def test_the_watcher_runs_inside_the_collect_and_the_row_says_so(store):
             del now, tz
             return [loom_item(ONE)]
 
-    agenda.collect(store, now=AT, writers=[_OneItem()], his_sources=HIS_TURN_SOURCES)
+    agenda.collect(store, now=AT, writers=[_OneItem()])
     state = agenda.load(store)
     item = loom_item(ONE)
     cooling.note_raise(store, state, key=agenda.key_for(item), ident=item.ident(),
                        origin="loom", session_id=SESSION, now=AT)
     agenda.save(store, state)
 
-    inside = agenda.collect(store, now=AT + 10.0, writers=[_OneItem()],
-                            his_sources=HIS_TURN_SOURCES)
+    inside = agenda.collect(store, now=AT + 10.0, writers=[_OneItem()])
     assert (inside["cooled"], inside["answered"], inside["pending"]) == (0, 0, 1)
 
     after = agenda.collect(store, now=AT + cooling.WINDOW_S + 10.0,
-                           writers=[_OneItem()], his_sources=HIS_TURN_SOURCES)
+                           writers=[_OneItem()])
     assert (after["cooled"], after["answered"], after["pending"]) == (1, 0, 0)
 
     rows = [r["json"] for r in store.query("ledger", where={"source": "social"})
@@ -558,9 +555,10 @@ def test_the_watcher_runs_inside_the_collect_and_the_row_says_so(store):
     assert "question" not in rows[0] and "subject" not in rows[0]
 
 
-def test_with_no_source_vocabulary_nothing_is_settled_and_the_count_says_so(store):
-    """A wiring fault shows as `pending` growing, never as a cooling that quietly
-    never fires."""
+def test_the_population_is_the_coolings_own_and_a_closed_window_settles(store):
+    """BRIEF 571: whose turn answers is `cooling.reply`'s, never handed in, so
+    the pre-571 wiring fault (no vocabulary handed down, nothing settled) has
+    no shape left: a closed window with no reply in it cools."""
     item = loom_item(ONE)
     state = agenda.empty_state()
     agenda.add(state, item, now=AT)
@@ -570,8 +568,8 @@ def test_with_no_source_vocabulary_nothing_is_settled_and_the_count_says_so(stor
 
     row = agenda.collect(store, now=AT + 2 * cooling.WINDOW_S, writers=[])
 
-    assert row["pending"] == 1
-    assert (row["cooled"], row["answered"]) == (0, 0)
+    assert row["pending"] == 0
+    assert (row["cooled"], row["answered"]) == (1, 0)
 
 
 # ------------------------------------------- s5: what the frame carries (step 5)

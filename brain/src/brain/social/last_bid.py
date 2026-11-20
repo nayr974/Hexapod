@@ -24,11 +24,13 @@ turn that answers it.
 "speaker_1"` (a diarizer tag) while the arrival wake for the same moment said
 `arrival:Ryan`, and the bid's own `who` is a roster key (`id:Ryan`). A rule that
 compared the turn's speaker to the bid's `who` would never fire on the live
-shape. So the rule is the population every other reader of "a turn of his"
-already uses (`row_keys.HIS_TURN_SOURCES` on the live session's `role='user'`
-rows): the FIRST such turn whose arrival is inside the window takes the want
-up, whoever the diarizer said spoke it. The robot's own remark (`source =
-'social'`) is not such a turn and cannot take its own want up.
+shape. So the rule is the one every reader of take-up goes through (BRIEF
+571, `mind.cooling.is_reply`: his channels or room speech on the live
+session, inside the window): the FIRST such turn takes the want up, whoever
+the diarizer said spoke it. His reply filed as overheard counts, inside the
+window only (`take_up_heard`). The robot's own remark (`source = 'social'`)
+and its own speech heard back are not such a turn and cannot take its own
+want up.
 
 **TAKE-UP SPENDS THE ITEM'S DAY THROUGH `agenda.mark_raised`'S EXISTING PATH**
 (`perform._mark_raised`), so the agenda does not offer the same want again
@@ -308,14 +310,49 @@ def read(store: Any) -> dict[str, Any] | None:
 
 def take_up_run(store: Any, run_id: str, *, session_id: str,
                 window: float | None = None) -> bool:
-    """A reply is terminal: if its turn was the first of his inside the window,
-    the want is taken up. Returns whether it was. Never raises.
+    """A reply is terminal: if its turn was his reply inside the window, the
+    want is taken up. Returns whether it was. Never raises.
 
     The turn is found by its run id on the `turns` table and judged by
-    `source IN HIS_TURN_SOURCES` on `session_id` -- never by `speaker`, which on
-    the live shape is a diarizer tag (`speaker_1`) the bid's `who` cannot equal.
+    `mind.cooling.is_reply` on `session_id` (BRIEF 571) -- never by `speaker`,
+    which on the live shape is a diarizer tag (`speaker_1`) the bid's `who`
+    cannot equal.
     """
     from .. import row_keys as rk
+
+    if not run_id:
+        return False
+    try:
+        found = store.query("turns", where={"run_id": str(run_id),
+                                            "role": rk.TURN_ROLE_HIS}, limit=1)
+    except Exception:  # noqa: BLE001 - an unreadable turn takes nothing up
+        log.warning("last_bid: the reply's turn could not be read", exc_info=True)
+        return False
+    return _take_up(store, found[0] if found else None, run_id=str(run_id),
+                    session_id=session_id, window=window)
+
+
+def take_up_heard(store: Any, turn_id: int, *, session_id: str,
+                  window: float | None = None) -> bool:
+    """BRIEF 571: his reply filed as room speech takes the act up too. Room
+    speech has no run (`RunEngine` writes it with `run_id` null), so it is
+    found by its own id when it is written (`TakeUpWatch.hook`). Inside the
+    window only: outside it, an overheard line has no standing here. Never
+    raises."""
+    try:
+        found = store.query("turns", where={"id": int(turn_id)}, limit=1)
+    except Exception:  # noqa: BLE001 - an unreadable turn takes nothing up
+        log.warning("last_bid: the heard turn could not be read", exc_info=True)
+        return False
+    return _take_up(store, found[0] if found else None, run_id="",
+                    session_id=session_id, window=window)
+
+
+def _take_up(store: Any, turn: Mapping[str, Any] | None, *, run_id: str,
+             session_id: str, window: float | None) -> bool:
+    """The take-up, once his turn is in hand: `mind.cooling.is_reply` decides
+    whether it replied to the kept act, inside the act's window."""
+    from mind import cooling
 
     row = read(store)
     if not row or row.get("taken_up") or row.get("delivered") is not True:
@@ -325,25 +362,20 @@ def take_up_run(store: Any, run_id: str, *, session_id: str,
     #: which kept only wants.
     has_line = (str(row.get("want") or "").strip()
                 or row.get("state") in (STATE_CAUSE, STATE_NONE, STATE_ANSWER))
-    if not has_line or not run_id or not session_id:
-        return False
-    try:
-        found = store.query("turns", where={"run_id": str(run_id),
-                                            "role": rk.TURN_ROLE_HIS}, limit=1)
-    except Exception:  # noqa: BLE001 - an unreadable turn takes nothing up
-        log.warning("last_bid: the reply's turn could not be read", exc_info=True)
-        return False
-    turn = found[0] if found else None
-    if not turn or turn.get("source") not in rk.HIS_TURN_SOURCES:
-        return False
-    if str(turn.get("session_id") or "") != str(session_id):
+    if not has_line or not turn or not session_id:
         return False
     bid_at = _epoch(row.get("at"))
     turn_at = _epoch(turn.get("ts"))
     span = window_s() if window is None else float(window)
-    if bid_at is None or turn_at is None or not bid_at <= turn_at <= bid_at + span:
+    if bid_at is None or turn_at is None:
         return False
-    row.update(taken_up=True, taken_up_at=round(turn_at, 3), taken_up_run=str(run_id))
+    own = (cooling.own_lines(store, session=str(session_id),
+                             before_id=int(turn.get("id") or 0))
+           if turn.get("source") == cooling.OVERHEARD_SOURCE else [])
+    if not cooling.is_reply(turn, start=bid_at, end=bid_at + span,
+                            session=str(session_id), own=own):
+        return False
+    row.update(taken_up=True, taken_up_at=round(turn_at, 3), taken_up_run=run_id)
     try:
         store.set("state", STATE_KEY, {"json": row}, writer=WRITER)
     except Exception:  # noqa: BLE001 - a lost stamp shows the line once more
@@ -621,9 +653,21 @@ class TakeUpWatch:
         except Exception:  # noqa: BLE001 - a store hiccup is not a lost turn
             return
         row = found[0] if found else None
-        if not row or row.get("role") != "assistant":
+        if not row or str(row.get("session_id") or "") != self._session_id:
             return
-        if str(row.get("session_id") or "") != self._session_id:
+        #: BRIEF 571: his line filed as room speech has no run and no reply
+        #: of the robot's behind it; it is judged when it is written.
+        from mind import cooling
+
+        if (row.get("role") == cooling.REPLY_ROLE
+                and row.get("source") == cooling.OVERHEARD_SOURCE
+                and isinstance(row.get("id"), int)):
+            try:
+                self._loop.call_soon_threadsafe(self.take_up_heard, row["id"])
+            except RuntimeError:  # pragma: no cover - the loop closed under us
+                return
+            return
+        if row.get("role") != "assistant":
             return
         run_id = str(row.get("run_id") or "")
         if not run_id:
@@ -648,11 +692,23 @@ class TakeUpWatch:
         own_line.take_up_run(self._store, run_id, session_id=self._session_id)
         return done
 
+    def take_up_heard(self, turn_id: int) -> bool:
+        """BRIEF 571: his overheard line inside the kept act's window."""
+        try:
+            done = take_up_heard(self._store, turn_id, session_id=self._session_id)
+        except Exception:  # noqa: BLE001 - never costs the turn
+            log.warning("last_bid: heard take-up failed", exc_info=True)
+            return False
+        if done:
+            self.taken_up += 1
+        return done
+
 
 __all__ = ["CAUSE_HEALTH_FIELDS", "CAUSE_REASONS", "DEFAULT_WINDOW_S", "HEALTH_FIELDS",
            "IDLE_REASON", "OPENING_WORDS", "PART_WORDS", "SLOT_RUNGS", "SLOT_STATES",
            "SPOKEN_RUNGS", "TRUE_ANSWER", "block", "cause_words", "line", "reason",
            "STATES", "STATE_ANSWER", "STATE_CAUSE", "STATE_KEY", "STATE_NONE",
            "STATE_WANT", "TakeUpWatch", "WANTLESS_STATES", "WINDOW_ENV", "WORDS_CHARS", "WRITER",
-           "cause_health", "health", "read", "record", "state_of", "take_up_run",
+           "cause_health", "health", "read", "record", "state_of", "take_up_heard",
+           "take_up_run",
            "window_s"]

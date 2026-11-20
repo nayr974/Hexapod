@@ -363,7 +363,10 @@ def test_NEITHER_CORRECTED_READER_SPELLS_THE_PAIR_ITSELF():
             assert set(values) != {"voice", "web"}, (
                 f"{path} spells the pair itself; `row_keys.HIS_TURN_SOURCES` "
                 f"is its one owner")
-        assert "HIS_TURN_SOURCES" in (REPO / path).read_text("utf-8"), path
+        #: BRIEF 571: the response window's reader takes the REPLY population
+        #: from its one owner, `mind.cooling`, which `row_keys`' pair is part of.
+        owner = "cooling.REPLY_SOURCES" if path.endswith("decide.py") else "HIS_TURN_SOURCES"
+        assert owner in (REPO / path).read_text("utf-8"), path
 
 
 # --------------------------------- step 2: the inner life's ended trigger

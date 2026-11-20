@@ -19,7 +19,6 @@ import time
 import pytest
 from brain.mind_loop import inner_life as il
 from brain.mind_loop import route_effects
-from brain.row_keys import HIS_TURN_SOURCES
 from brain.social import perform
 from brain.store import Store
 from mind.common import epoch
@@ -80,7 +79,7 @@ def test_A_RAISE_OF_A_CURIOSITY_ANSWERED_20_S_LATER_RESOLVES_IT_asked_with_the_t
     gap = epoch(turn["ts"]) - raised
     assert 15.0 <= gap <= 30.0, gap
 
-    agenda.collect(store, now=raised + cooling.WINDOW_S + 1.0, his_sources=HIS_TURN_SOURCES)
+    agenda.collect(store, now=raised + cooling.WINDOW_S + 1.0)
 
     row = _raw(store, key)
     assert row["status"] == "resolved", row
@@ -98,7 +97,7 @@ def test_THE_SAME_RAISE_WITH_NO_REPLY_LEAVES_IT_OPEN_and_its_check_named_it(stor
     pending = agenda.load(store).get(cooling.PENDING_KEY) or []
     assert [p.get("curiosity") for p in pending] == [key], pending
 
-    agenda.collect(store, now=raised + cooling.WINDOW_S + 1.0, his_sources=HIS_TURN_SOURCES)
+    agenda.collect(store, now=raised + cooling.WINDOW_S + 1.0)
 
     row = _raw(store, key)
     assert row["status"] == "open", row
@@ -113,7 +112,7 @@ def test_A_REPLY_PAST_THE_MINUTE_ANSWERS_THE_RAISE_BUT_DOES_NOT_CLOSE_THE_QUESTI
     turn = _his_turn(store, "mm, go on")
     assert epoch(turn["ts"]) - raised > cooling.ASKED_WINDOW_S
 
-    agenda.collect(store, now=raised + cooling.WINDOW_S + 1.0, his_sources=HIS_TURN_SOURCES)
+    agenda.collect(store, now=raised + cooling.WINDOW_S + 1.0)
 
     assert _raw(store, key)["status"] == "open"
     row = _collect_row(store)
