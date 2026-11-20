@@ -2517,7 +2517,11 @@ have cleared (his_turn 43, muted/post_unmute 23, told_silent 11). (3) all 18 pag
 after arming, "over the durable budget (8)"; 0 spoken: NOW 568 after 566. Also: the mull was the best
 refused want at 309 of 349 want-but-nothing occasions; price alone releases ~17; the words job dropped 5
 decided lines. (1) AND (2) ARE HIS TO RULE: put to him, nothing changed.
-Next: 566 -> 568 -> 567; the 11-20 08:45Z card read; 549 on a go; HIS WORD on rest-while-present and the mute damper; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+566 DONE (2026-11-20 02:29Z; 61c0ca0f on origin, restart 02:18:27Z 11-20, ten minutes W0 E0; migration 26, finding_fts 40).
+`recall_memory` searches findings (goals.lookup and the new curiosity.finding rows) by FTS and vector under
+"Things I looked up or worked out myself", with the day; prelude unchanged; nightly backfill leg
+`finding_vectors`. 7.2 prose corrected.
+Next: 568 -> 567; the 11-20 08:45Z card read; 549 on a go; HIS WORD on rest-while-present and the mute damper; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2958,7 +2962,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 566 (`docs/tasks/566-the-robot-can-search-its-own-findings.md`): NOW; then 568 (`docs/tasks/568-a-page-question-is-not-evicted-by-the-curiosity-budget.md`), 567 (`docs/tasks/567-a-person-he-names-gets-a-record.md`); the 11-20 08:45Z window read is taken when it closes, inside this work (cards due, written, held, unreached; links proposed/kept/refused; holds per leg and dates carried over; `call failed` lines by consumer and finish_reason); 549 waits for a go after three full nights of links. 476-564 LANDED (564: a9cb60c4); 518, 523, 524, 529, 558, 565 reads.
+2a. 568 (`docs/tasks/568-a-page-question-is-not-evicted-by-the-curiosity-budget.md`): NOW; then 567 (`docs/tasks/567-a-person-he-names-gets-a-record.md`); the 11-20 08:45Z window read is taken when it closes, inside this work (cards due, written, held, unreached; links proposed/kept/refused; holds per leg and dates carried over; `call failed` lines by consumer and finish_reason); 549 waits for a go after three full nights of links. 476-566 LANDED (566: 61c0ca0f); 518, 523, 524, 529, 558, 565 reads.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.

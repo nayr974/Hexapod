@@ -763,8 +763,10 @@ remembered thing reads the same however it arrived; Ryan, 2026-10-22: "Can we
 give the robot the ability to search it's own memories?"). The automatic half: a fast leg on the turn's critical path over the corpus and this
 conversation's spoken turns only, with a 0.4 s deadline and nothing kept between
 turns (a warm cache that distils memories between turns is intended, not built:
-558). A finding from the robot's own research is not searched by either half; it
-is reached only through its subject's topic page after a night has filed it. The inner life's and any
+558). A finding from the robot's own research is searched by the tool half (566, his
+word, decision 205), returned under its own heading as something it looked up or worked
+out itself, with the day; the automatic half leaves findings out (inner accounting), so
+there one is reached only through its subject's topic page. The inner life's and any
 work session's text is excluded from conversational recall. The autobiography
 (7.4: day episodes, week chapters, threads) is a further leg of recall on
 request, ranked after facts, moments and conversation, and is not read by the
