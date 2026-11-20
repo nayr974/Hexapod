@@ -24,6 +24,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import math
 import time
 from collections.abc import Callable, Mapping, Sequence
 from datetime import date as _date
@@ -98,11 +99,11 @@ SHORT_KNOWN = 4
 #: their word bounds, every list full), in this module's own tokens
 #: (`_tokens`, chars / 4, the input bound's measure). Two things 3.3 does not
 #: bound are sized here, and say so: the refs a line cites (`REFS_SIZED`)
-#: and how many rows one write rules `not_about` (`NOT_ABOUT_SIZED`); a
-#: reply past them may still be cut, and the retry (`PARSE_RETRIES`) tells
-#: the writer it was. A proposed link adds one ruling's length each.
+#: and how many rows one write rules `not_about` (BRIEF 572: the rows the
+#: call is sent, up to `NOT_ABOUT_MAX`, below); a reply past them may still
+#: be cut, and the retry (`PARSE_RETRIES`) tells the writer it was. A
+#: proposed link adds one ruling's length each.
 REFS_SIZED = 4
-NOT_ABOUT_SIZED = 3
 #: One retry, in the same night and inside the leg's wall, with the parse
 #: error named to the model. Not a count across nights: a page whose second
 #: reply fails too stays due with its want unspent and goes first the next
@@ -145,6 +146,53 @@ CARD_SCHEMA: dict[str, Any] = {
                  "unsure", "not_about"],
 }
 
+#: **BRIEF 572: THE CEILING FOLLOWS WHAT THE CALL IS ASKED TO WRITE.** The
+#: wingspan-game card (58 members) ended `finish_reason: length` twice on the
+#: 11-20 window, at 3,910 and 3,366 characters, against a ceiling sized with
+#: `not_about` for three rows and counted at four characters a token. The
+#: ceiling is now the fixed parts (3.3's bounds, as 553 sized them), plus one
+#: item of each field below that GROWS WITH THE ROWS SENT, per row sent up to
+#: that field's cap, plus one ruling per proposed link (570), all counted at
+#: `REPLY_CHARS_PER_TOKEN`.
+#:
+#: MEASURED, not assumed: the five card calls the gateway cut on that window
+#: (11-20 08:49Z to 08:57Z) each spent `completion_tokens` 1,233 (the ceiling,
+#: gx10-1's `ledger`, `source='model_gateway'`, `tags.consumer='pages.card'`)
+#: on 4,113, 3,869, 3,910, 3,366 and 4,224 characters (555's WARNING in
+#: `brain.log`): 19,482 characters over 6,165 tokens, 3.16 a token (per call
+#: 2.73 to 3.43). That is the model's JSON as it writes it, whitespace and
+#: all, which is why it sits under the four a token of prose; the input's
+#: own measure (`_tokens`, `INPUT_TOKENS`) is a size and is not this.
+REPLY_CHARS_PER_TOKEN = 3.16
+#: `not_about`: one ruling a row, the row's token, the reason at `LINE_CHARS`
+#: and the subject it belongs to at `GIST_WORDS`, the sizes 553 gave it.
+#: BRIEF 572: what reads a ruling is `apply_reply` (it unfiles the row, files
+#: it where it belongs and holds the two pages apart); no card line, level
+#: or turn ever shows one. So a write rules on at most `NOT_ABOUT_MAX` rows,
+#: the clearest first, and the rest wait for the page's next write: the card
+#: the model may write stops growing with the page there. Working value: a
+#: card's own list size (`KNOWN_MAX`).
+NOT_ABOUT_MAX = 8
+NOT_ABOUT_ITEM: dict[str, str] = {
+    "ref": "r100", "reason": ("word " * LINE_CHARS)[:LINE_CHARS],
+    "belongs_to": " ".join(["seven"] * GIST_WORDS)}
+#: Every schema field that grows with the rows sent: `{field: (its fullest
+#: item, the most a write may hold)}`. `fullest_card` puts one item per row
+#: sent, up to the cap; a test fails for an array in the schema that is in
+#: neither this nor `FIXED_FIELDS`.
+PER_ROW_FIELDS: dict[str, tuple[Mapping[str, Any], int]] = {
+    "not_about": (NOT_ABOUT_ITEM, NOT_ABOUT_MAX),
+}
+#: Every other array in the card's schema (and a link ruling's), with what
+#: bounds it however many rows are sent. `names` is kept to `NAMES_MAX` in
+#: code (`accept_names`) and is not in the fullest card, as before 572.
+FIXED_FIELDS: dict[str, str] = {
+    "gist_from": "KNOWN_MAX", "summary_from": "KNOWN_MAX", "known": "KNOWN_MAX",
+    "known.refs": "REFS_SIZED", "missing": "MISSING_MAX", "unsure": "UNSURE_MAX",
+    "unsure.refs": "REFS_SIZED", "names": "NAMES_MAX", "links": "a proposed link each",
+    "links.refs": "REFS_SIZED",
+}
+
 SYSTEM = (
     "You keep one honest page on one subject, for yourself. You are shown the "
     "rows filed under it, each with a token like [r3], how it is known (told: "
@@ -156,8 +204,9 @@ SYSTEM = (
     "the rows it rests on. Never rest a line on heard or thought rows alone.\n"
     f"missing: at most {MISSING_MAX} plain lines of what is not known yet.\n"
     "unsure: where two rows disagree, one line citing both. Do not choose.\n"
-    "not_about: every row that is not about this subject, by its token, with "
-    "the reason and, if you can say, the subject it belongs to.\n"
+    f"not_about: the rows that are not about this subject, at most {NOT_ABOUT_MAX}, "
+    "the clearest first, each by its token, with the reason and, if you can "
+    "say, the subject it belongs to. The rest wait for the next write.\n"
     f"summary: at most {SUMMARY_WORDS} words. summary_from: the numbers of the "
     "known lines it rests on (1 is your first known line).\n"
     f"gist: one line of at most {GIST_WORDS} words saying what this is, starting "
@@ -1265,7 +1314,8 @@ def apply_reply(store: StoreLike, state: dict[str, Any], page: dict[str, Any],
     run: dict[str, Any] = {"at": iso(now), "unfiled": 0, "not_about_refused": 0,
                            "moved": 0, "kept": 0, "interests_changed": False}
     old = card_view(page) if has_card(page) else None
-    for item in reply.get("not_about") or ():
+    #: BRIEF 572: at most `NOT_ABOUT_MAX` rulings a write; the rest wait.
+    for item in list(reply.get("not_about") or ())[:NOT_ABOUT_MAX]:
         if not isinstance(item, Mapping):
             continue
         ref = next(iter(_cited([item.get("ref")], by_token)), "")
@@ -1590,7 +1640,8 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
         #: the parse error named, inside the same wall (`ask`).
         reply, why, tries = ask(
             digest, messages, schema_for(page), schema_name="page_card",
-            max_tokens=card_ceiling(page), consumer=CONSUMER, pid=pid, started=started)
+            max_tokens=card_ceiling(page, sent=len(shown)), consumer=CONSUMER, pid=pid,
+            started=started)
         out["calls"] += len(tries)
         waited(tries)
         if reply is None and why == HELD_WHY:
@@ -1817,37 +1868,47 @@ def _words_full(n: int) -> str:
     return " ".join(["seven"] * n)
 
 
-def fullest_card(rulings: int = 0) -> dict[str, Any]:
+def fullest_card(rulings: int = 0, *, sent: int = 0) -> dict[str, Any]:
     """BRIEF 553: the longest card reply 3.3's bounds allow, with `rulings`
-    proposed links ruled on. What the ceiling is measured from. Pure."""
+    proposed links ruled on. What the ceiling is measured from. Pure.
+    BRIEF 572: with each field that grows with the rows (`PER_ROW_FIELDS`)
+    holding one item per row `sent`, up to its cap."""
     every = list(range(1, KNOWN_MAX + 1))
     card: dict[str, Any] = {
         "gist": _words_full(GIST_WORDS), "gist_from": every,
         "summary": _words_full(SUMMARY_WORDS), "summary_from": every,
         "known": [_cited_full() for _ in range(KNOWN_MAX)],
         "missing": [_full_line() for _ in range(MISSING_MAX)],
-        "unsure": [_cited_full() for _ in range(UNSURE_MAX)],
-        "not_about": [{"ref": "r100", "reason": _full_line(),
-                       "belongs_to": _words_full(GIST_WORDS)} for _ in range(NOT_ABOUT_SIZED)]}
+        "unsure": [_cited_full() for _ in range(UNSURE_MAX)]}
+    for field, (item, cap) in PER_ROW_FIELDS.items():
+        card[field] = [dict(item) for _ in range(min(max(0, int(sent)), cap))]
     if rulings:
         card["links"] = [{"to": f"l{100 + n}", "keep": True, "why": _full_line(),
                           "refs": _cited_full()["refs"]} for n in range(rulings)]
     return card
 
 
-def card_ceiling(page: Mapping[str, Any] | None = None) -> int:
+def reply_tokens(text: str) -> int:
+    """BRIEF 572: a reply's length in the model's own tokens, at the ratio
+    measured off its cut replies (`REPLY_CHARS_PER_TOKEN`), rounded up."""
+    return math.ceil(len(text) / REPLY_CHARS_PER_TOKEN)
+
+
+def card_ceiling(page: Mapping[str, Any] | None = None, *, sent: int = 0) -> int:
     """BRIEF 553: the card call's `max_tokens`, the fullest card's length
-    (`fullest_card`) with this page's proposed links (3.4) ruled on."""
+    (`fullest_card`) with this page's proposed links (3.4) ruled on. BRIEF
+    572: and with a ruling for each of the `sent` rows the call is shown, up
+    to `NOT_ABOUT_MAX`, in the model's tokens (`reply_tokens`)."""
     from . import page_links
 
     rulings = len(page_links.ruling_tokens(page)) if page is not None else 0
-    return _tokens(json.dumps(fullest_card(rulings)))
+    return reply_tokens(json.dumps(fullest_card(rulings, sent=sent)))
 
 
 def digest_ceiling() -> int:
     """BRIEF 553: the digest call's `max_tokens`: `DIGEST_LINES_MAX` lines at
-    `LINE_CHARS`, each citing `REFS_SIZED` rows."""
-    return _tokens(json.dumps({"lines": [_cited_full() for _ in range(DIGEST_LINES_MAX)]}))
+    `LINE_CHARS`, each citing `REFS_SIZED` rows (572: in the model's tokens)."""
+    return reply_tokens(json.dumps({"lines": [_cited_full() for _ in range(DIGEST_LINES_MAX)]}))
 
 
 def retry_note(why: str, detail: Mapping[str, Any]) -> str:
@@ -2196,6 +2257,8 @@ __all__ = [
     "nightly", "open_and_doing", "read_reply", "record_version", "render_card",
     "rows_shown", "settle", "stamp", "strike", "summary_of", "versions", "wants_card",
     "write_card",
-    "NOT_ABOUT_SIZED", "PARSE_RETRIES", "REFS_SIZED", "ask", "attempt_of", "card_ceiling",
+    "PARSE_RETRIES", "REFS_SIZED", "ask", "attempt_of", "card_ceiling",
     "card_failed", "digest_ceiling", "fullest_card", "retry_note",
+    "FIXED_FIELDS", "NOT_ABOUT_ITEM", "NOT_ABOUT_MAX", "PER_ROW_FIELDS",
+    "REPLY_CHARS_PER_TOKEN", "reply_tokens",
 ]
