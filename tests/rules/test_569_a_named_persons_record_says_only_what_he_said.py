@@ -305,3 +305,44 @@ def test_the_repair_runs_at_the_boot_through_the_guard_with_no_model_call() -> N
     calls = {ast.unparse(c.func) for c in ast.walk(tree) if isinstance(c, ast.Call)}
     assert "cas_update" in calls
     assert not calls & {"call_json", "save", "save_guarded", "store.set", "write_state"}
+
+
+# ------------------------------- 569 (b): his reply to the robot's question
+
+
+def _robots_question(store, text="Ryan, quick question. Who's Allison? She keeps "
+                     "showing up in what you've mentioned."):
+    return int(store.append("turns", {"session_id": H.SESSION, "role": "assistant",
+                                      "text": f"[EMOTION:curious] {text}"},
+                            writer=H.WRITER))
+
+
+@pytest.mark.parametrize("path", ["repair", "nightly"])
+def test_an_overheard_reply_to_the_robots_question_is_his_words(store, path) -> None:
+    """THE 11-17 EXCHANGE: the robot asked "Who's Allison?" (29630) and his
+    reply came in tagged overheard (29631), "She's my partner." By the reply
+    attribution that exists (`cooling._reply` in the asked window), whatever
+    its source tag, that is his words about her: relation "my partner",
+    sourced to his words, both turns cited, and no question armed."""
+    at = H.wall(store)
+    question = _robots_question(store)
+    reply = H.his_turn(store, "She's my partner.", source="overheard")
+    if path == "repair":
+        _live_allison(store, at, "fact.allison.relation.none")
+        got = people.repair(store, now=at)
+        assert got["asked"] == []
+    else:
+        night(store, at, [said(relation="my partner", quote="She's my partner.",
+                               turn=reply)])
+    held = record(store)
+    assert held["relation"] == "my partner", held
+    assert held[people.RELATION_SOURCE_FIELD] == {
+        "quote": "She's my partner.", "turn": f"turn:{reply}",
+        "question": f"turn:{question}"}
+    assert relation_asks(store) == []
+    #: the quote-in-turn check still holds on the reply turn
+    turns = {str(reply): "She's my partner."}
+    asked = {str(reply): {"id": question, "question": "Who's Allison?"}}
+    bad = {"relation": "my partner", "relation_quote": "my partner Allison",
+           "relation_turn": f"t{reply}"}
+    assert people.relation_from(bad, turns, ["Allison"], asked) is None

@@ -608,7 +608,9 @@ def _names_said(quote: str, names: Sequence[Any]) -> bool:
 
 
 def relation_from(row: Mapping[str, Any], turns: Mapping[str, str],
-                  names: Sequence[Any]) -> tuple[str, dict[str, Any]] | None:
+                  names: Sequence[Any],
+                  asked: Mapping[str, Mapping[str, Any]] | None = None,
+                  ) -> tuple[str, dict[str, Any]] | None:
     """BRIEF 569: the relation the call gave, ONLY IF HIS WORDS STATE IT:
     `relation_quote` is in the turn of his `relation_turn` cites (one of
     `turns`, `{id: text}`, the turns it was shown), the relation's own words
@@ -622,10 +624,18 @@ def relation_from(row: Mapping[str, Any], turns: Mapping[str, str],
     if not quote_in(quote, turns[tid]):
         return None
     own = set(slug(relation).split()) - _RELATION_FILLER
-    if not own or not own <= set(slug(quote).split()) or not _names_said(quote, names):
+    if not own or not own <= set(slug(quote).split()):
         return None
-    return (truncate(relation, RELATION_CHARS),
-            {"quote": truncate(quote, 300), "turn": f"{TURN_REF_PREFIX}{tid}"})
+    source = {"quote": truncate(quote, 300), "turn": f"{TURN_REF_PREFIX}{tid}"}
+    if not _names_said(quote, names):
+        #: 569 (b): the cited turn is his reply to the robot's own question
+        #: naming them (`asked`, `reply_to_question`): the name is the
+        #: question's, and the source cites both turns.
+        question = (asked or {}).get(tid) or {}
+        if not _names_said(str(question.get("question") or ""), names):
+            return None
+        source["question"] = f"{TURN_REF_PREFIX}{as_int(question.get('id'))}"
+    return truncate(relation, RELATION_CHARS), source
 
 
 def his_fact(fact: Mapping[str, Any], turns: Mapping[str, str]) -> dict[str, Any] | None:
@@ -825,6 +835,101 @@ def cut_relation(words: str) -> str:
     return got.group(0) if got else ""
 
 
+#: 569 (b): THE ROBOT'S OWN QUESTION AND HIS REPLY. A turn is his words about
+#: a person when it is the reply to the robot's own question naming them,
+#: whatever its source tag (an `overheard` row too: "She's my partner." came
+#: in as one), decided by the reply attribution that already exists:
+#: `cooling._reply` (his first turn after the raise, inside its window, on
+#: the raise's session) with the asked route's window, `cooling.
+#: ASKED_WINDOW_S` -- the same join `agenda.resolve_asked` closes a question
+#: by. No window of this module's own. The population is his channels and
+#: room speech (`pages.OVERHEARD_SOURCE`); the robot's own `social` and
+#: `inner_life` rows are never a reply.
+_QUESTION = re.compile(r"[^.!?\n]*\?")
+
+
+def reply_sources() -> tuple[str, ...]:
+    from . import interests, pages
+
+    return (*interests.HIS_SOURCES, pages.OVERHEARD_SOURCE)
+
+
+def questions_in(text: Any) -> list[str]:
+    """The question sentences of a turn of the robot's, tags aside."""
+    flat = re.sub(r"\[[A-Z_]+:[^\]]*\]", " ", str(text or ""))
+    return [" ".join(q.split()) for q in _QUESTION.findall(flat) if q.strip()]
+
+
+def reply_to_question(store: StoreLike, question: Mapping[str, Any]) -> Mapping[str, Any] | None:
+    """His reply to the robot's turn `question` (an assistant `turns` row), by
+    the existing attribution (`cooling._reply` inside `cooling.
+    ASKED_WINDOW_S`), or None. Reads only; never raises."""
+    from . import cooling
+
+    at = epoch(question.get("ts"))
+    if at is None:
+        return None
+    check = {"raised_ts": at, "due_ts": at + cooling.ASKED_WINDOW_S,
+             "session_id": str(question.get("session_id") or ""),
+             "cursor": as_int(question.get("id"))}
+    try:
+        return cooling._reply(store, check, his_sources=reply_sources())
+    except Exception:  # noqa: BLE001 - a read never costs the caller
+        log.warning("people: the reply to turn %s could not be read",
+                    question.get("id"), exc_info=True)
+        return None
+
+
+def asked_replies(store: StoreLike, questions: Sequence[Mapping[str, Any]]
+                  ) -> dict[str, dict[str, Any]]:
+    """`{reply id: {id, question, reply}}`: for each robot turn that asks a
+    question, his attributed reply, with the question's sentences and id."""
+    out: dict[str, dict[str, Any]] = {}
+    for row in questions:
+        asks = questions_in(row.get("text"))
+        if str(row.get("role") or "") != "assistant" or not asks:
+            continue
+        reply = reply_to_question(store, row)
+        if reply is not None and str(reply.get("text") or "").strip():
+            out.setdefault(str(as_int(reply.get("id"))), {
+                "id": as_int(row.get("id")), "question": " ".join(asks),
+                "reply": dict(reply)})
+    return out
+
+
+def answered_relation(store: StoreLike, key: str, record: Mapping[str, Any], *,
+                      session_id: str = "") -> tuple[str, dict[str, Any], int] | None:
+    """569 (b): his reply to the robot's own question naming this person,
+    when it states a relation (`cut_relation`). `(relation, {quote, turn,
+    question}, reply id)` for the newest, or None. Reads only."""
+    from . import interests
+
+    names = names_of(key, record)
+    session = session_id or interests.live_session()
+    rows: list[Mapping[str, Any]] = []
+    for name in dict.fromkeys(names):
+        try:
+            rows += store.query("turns", where={"role": "assistant", "session_id": session,
+                                                "text": {"like": f"%{name}%"}},
+                                order="id desc", limit=200)
+        except Exception:  # noqa: BLE001 - a read never costs the repair
+            log.warning("people: the questions about %s could not be read", key,
+                        exc_info=True)
+    rows = [r for r in rows if _names_said(" ".join(questions_in(r.get("text"))), names)]
+    replies = asked_replies(store, rows)
+    for tid in sorted(replies, key=lambda t: -int(t)):
+        reply = replies[tid]
+        words = " ".join(str(reply["reply"].get("text") or "").split())
+        relation = cut_relation(words)
+        if not relation:
+            continue
+        got = relation_from({"relation": relation, "relation_quote": words,
+                             "relation_turn": f"t{tid}"}, {tid: words}, names, replies)
+        if got is not None:
+            return relation.lower(), got[1], int(tid)
+    return None
+
+
 def stated_relation(store: StoreLike, key: str, record: Mapping[str, Any], *,
                     session_id: str = "") -> tuple[str, dict[str, Any]] | None:
     """BRIEF 569: his words in the store that state who this person is to him
@@ -846,16 +951,21 @@ def stated_relation(store: StoreLike, key: str, record: Mapping[str, Any], *,
                                 order="id desc", limit=200)
         except Exception:  # noqa: BLE001 - a read never costs the repair
             log.warning("people: his turns about %s could not be read", key, exc_info=True)
+    #: 569 (b): his reply to the robot's question naming them counts too;
+    #: the newer of the two wins.
+    answered = answered_relation(store, key, record, session_id=session)
     for row in sorted(rows, key=lambda r: -as_int(r.get("id"))):
         if str(row.get("source") or "") not in interests.HIS_SOURCES:
             continue
+        if answered is not None and answered[2] > as_int(row.get("id")):
+            break
         text = " ".join(str(row.get("text") or "").split())
         got = pattern.search(text)
         if got:
             relation = f"my {got.group('a') or got.group('b')}".lower()
             return relation, {"quote": truncate(got.group(0), 300),
                               "turn": f"{TURN_REF_PREFIX}{as_int(row.get('id'))}"}
-    return None
+    return (answered[0], answered[1]) if answered is not None else None
 
 
 def load(store: StoreLike) -> dict[str, Any]:
@@ -2053,6 +2163,31 @@ def named_sources(store: StoreLike, state: Mapping[str, Any], digest: Any,
                      "text": truncate(" ".join(str(t.get("text") or "").split()),
                                       NAMED_TURN_CHARS)}
                     for t in turns[-NAMED_TURNS:]]
+    #: 569 (b): his replies to the robot's own questions of the day, by the
+    #: existing attribution, whatever their source tag; each carries the
+    #: question it answers, where the name comes from.
+    out["asked"] = {}
+    try:
+        from . import daynotes
+
+        start, end = daynotes.note_day_bounds(target_date, tz)
+        mine = store.query("turns", where={"role": "assistant",
+                                           "session_id": session or interests.live_session()},
+                           order="id desc", limit=interests.TURN_SCAN)
+        mine = [r for r in mine if (epoch(r.get("ts")) or 0.0) >= start
+                and (epoch(r.get("ts")) or end) < end]
+        replies = asked_replies(store, mine)
+    except Exception:  # noqa: BLE001 - a read never costs the pass
+        log.warning("people: the robot's questions could not be read", exc_info=True)
+        replies = {}
+    have = {t["ref"] for t in out["turns"]}
+    for tid in sorted(replies, key=int)[-NAMED_TURNS:]:
+        reply = replies[tid]
+        out["asked"][tid] = {"id": reply["id"],
+                             "question": truncate(reply["question"], NAMED_TURN_CHARS)}
+        if f"t{tid}" not in have:
+            out["turns"].append({"ref": f"t{tid}", "text": truncate(
+                " ".join(str(reply["reply"].get("text") or "").split()), NAMED_TURN_CHARS)})
     try:
         rows = store.query("state", where={"key": {"like": f"{FACT_KEY_PREFIX}%"}},
                            order="key")
@@ -2104,7 +2239,14 @@ def named_messages(sources: Mapping[str, Any]) -> list[dict[str, str]]:
     """The one call's prompt. The judgement asked for is the brief's: is this
     someone in HIS life, as he spoke of them, or a name in passing."""
     body = ["His words today:"]
-    body += [f"[{t['ref']}] {t['text']}" for t in sources.get("turns") or ()] or ["(none)"]
+    asked = sources.get("asked") or {}
+
+    def line(t: Mapping[str, Any]) -> str:
+        q = asked.get(str(t["ref"])[1:])
+        head = f'(answering my question "{q["question"]}") ' if q else ""
+        return f"[{t['ref']}] {head}{t['text']}"
+
+    body += [line(t) for t in sources.get("turns") or ()] or ["(none)"]
     body += ["", "Facts already kept about people with no record:"]
     facts = sources.get("facts") or {}
     body += [f"- {v['name']}: {f}" for v in facts.values() for f in v["facts"]] or ["(none)"]
@@ -2130,7 +2272,9 @@ def named_messages(sources: Mapping[str, Any]) -> list[dict[str, str]]:
         " when he never said it, give relation, relation_quote and"
         " relation_turn as empty strings. Each fact likewise: only one he"
         " stated, provenance stated, with his exact words as quote and the"
-        " line's [ref] as turn."
+        " line's [ref] as turn. A line marked (answering my question ...) is his"
+        " reply to my question; the person my question names is the one his"
+        " reply is about."
     )
     return [{"role": "system", "content": system},
             {"role": "user", "content": "\n".join(body)}]
@@ -2159,6 +2303,7 @@ def _named_call(store: StoreLike, digest: Any, state: Mapping[str, Any],
     if not (sources["turns"] or sources["facts"] or sources["pages"]):
         return out
     texts = [t["text"] for t in sources["turns"]]
+    texts += [q["question"] for q in (sources.get("asked") or {}).values()]
     texts += [f"{v['name']} {' '.join(v['facts'])}" for v in sources["facts"].values()]
     texts += [f"{v['name']} {' '.join(v['names'])} {v['gist']}"
               for v in sources["pages"].values()]
@@ -2209,7 +2354,8 @@ def admit(people: dict[str, Any], name: str, *, day: str, lexicon: Any = None,
 def apply_named(people: dict[str, Any], payload: Mapping[str, Any] | None, *, day: str,
                 words: set[str], lexicon: Any = None,
                 forgotten: set[str] | frozenset[str] = frozenset(),
-                turns: Mapping[str, str] | None = None) -> dict[str, Any]:
+                turns: Mapping[str, str] | None = None,
+                asked: Mapping[str, Mapping[str, Any]] | None = None) -> dict[str, Any]:
     """BRIEF 567: the call's answer on the row handed in (mutated). Each person
     it says is in his life, by a name the rows it was shown carry, is found
     (`same_person`) or minted faceless; their aliases, relation (his words,
@@ -2248,7 +2394,8 @@ def apply_named(people: dict[str, Any], payload: Mapping[str, Any] | None, *, da
             out["minted"].append(key)
             other = key
         add_names(record, aliases if slug(record.get("name")) == key else [name, *aliases])
-        said = relation_from(row, turns, [name, *aliases, *names_of(other, record)])
+        said = relation_from(row, turns, [name, *aliases, *names_of(other, record)],
+                             asked)
         if said is not None:
             set_relation(record, *said, day=day, why="he said another")
         added = 0
@@ -2310,7 +2457,8 @@ def _nightly_pass(store: StoreLike, digest: Any, d: Digest, state: dict[str, Any
     named = apply_named(people, named_call.get("payload"), day=day,
                         words=set(named_call.get("words") or ()),
                         lexicon=lexicon, forgotten=tombstoned,
-                        turns=named_turns(named_call.get("sources")))
+                        turns=named_turns(named_call.get("sources")),
+                        asked=(named_call.get("sources") or {}).get("asked"))
     asks += named["asks"]
     relation_asks: list[str] = []
 
