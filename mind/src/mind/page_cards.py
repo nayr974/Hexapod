@@ -53,11 +53,27 @@ CONSUMER = "pages.card"
 #: curator's `MODEL_MAX_TOKENS` 500 is gone from here; each call's ceiling is
 #: its reply's own length (`card_ceiling`, `digest_ceiling`, below the sizes).
 MODEL_TIMEOUT_S = 60.0
-#: The leg's wall cap (`becoming.FACULTY_TIMEOUT_S`), and how long before it
-#: the leg stops STARTING calls. Not a count of pages: the pages it does not
-#: reach stay due and go first the next night.
+#: The pool's kill for ONE PASS of the leg (`becoming.FACULTY_TIMEOUT_S`),
+#: and how long before it the pass stops STARTING calls (`turn_s`).
+#: **BRIEF 570: THE TURN ENDS A PASS, NOT THE LEG.** On the 11-20 window the
+#: 780 s wall ended the leg with 10 of 22 cards unreached and two hours forty
+#: of the window unused. Inside a window a pass that runs out its turn with
+#: pages still due YIELDS (`nightly.YIELD_KEY`) and the pool offers it again
+#: after the other legs (`NightlyPool.run`), until nothing is due; the bound
+#: is the window's end (`Digest.window_end`), past which no call is started
+#: and the pages left stay due and go first the next night. Outside a window
+#: (a hand run) there is no re-offer, and one turn is the run, as before.
 FACULTY_TIMEOUT_S = 900.0
 LEG_MARGIN_S = 120.0
+
+
+def turn_s() -> float:
+    """BRIEF 570: one pass's turn, read when asked (the two knobs above)."""
+    return FACULTY_TIMEOUT_S - LEG_MARGIN_S
+
+
+#: The leg's name on the pool, where its last pass's outcome is handed back.
+FACULTY = "page_cards"
 
 #: 3.3's sizes. Bounds on one card's text, not on behaviour.
 KNOWN_MAX = 8
@@ -1419,6 +1435,26 @@ def run_clock() -> float:
     return interests.run_clock()
 
 
+def turn_clock() -> float:
+    """BRIEF 570: the clock a pass's turn is measured on. One seam."""
+    return time.monotonic()
+
+
+def window_clock() -> float:
+    """BRIEF 570: the clock the window's end is read against (epoch). One seam."""
+    return time.time()
+
+
+def _prior_pass(digest: Any) -> dict[str, Any]:
+    """BRIEF 570: this leg's own last pass in THIS window, when it yielded
+    (the pool hands it back on `upstream`), else {}."""
+    upstream = getattr(digest, "upstream", None) or {}
+    prior = upstream.get(FACULTY) if isinstance(upstream, Mapping) else None
+    from .nightly import YIELD_KEY
+
+    return dict(prior) if isinstance(prior, Mapping) and prior.get(YIELD_KEY) else {}
+
+
 def nightly(store: StoreLike, digest: Any, target_date: _date, *,
             tz: str = DEFAULT_TZ, now: float | None = None) -> dict[str, Any]:
     """The `page_cards` leg, ORDER 62: one model call per due page, inside
@@ -1434,17 +1470,31 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     this leg's save. The lock is never held across a call."""
     from . import subject as _subject
     from .becoming import ref_epoch
-    from .nightly import HELD_WHY, deferrable_why
+    from .nightly import HELD_WHY, YIELD_KEY, deferrable_why
 
     day = target_date.isoformat()
     now = max(run_clock() if now is None else float(now), ref_epoch(target_date, tz=tz))
-    started = time.monotonic()
+    started = turn_clock()
     lex = _subject.lexicon(store, interests_state=interests.load(store))
-    due = [str(p["id"]) for p in due_pages(store, now=now)]
-    out: dict[str, Any] = {"ok": True, "date": day, "due": len(due), "calls": 0,
-                           "written": [], "failed": {}, "unreached": [], "held": 0}
+    #: BRIEF 570: the window's end bounds the leg; a pass after a yield
+    #: carries the window's tally on and does not ask a page that already
+    #: failed tonight again (553: a failed page goes first the NEXT night).
+    window_end = getattr(digest, "window_end", None)
+    prior = _prior_pass(digest)
+    tried = {str(k).split("#", 1)[0] for k in (prior.get("failed") or {})}
+    due = [str(p["id"]) for p in due_pages(store, now=now) if str(p["id"]) not in tried]
+    out: dict[str, Any] = {"ok": True, "date": day, "due": int(prior.get("due") or len(due)),
+                           "calls": int(prior.get("calls") or 0),
+                           "written": list(prior.get("written") or ()),
+                           "failed": dict(prior.get("failed") or {}), "unreached": [],
+                           "held": int(prior.get("held") or 0),
+                           "passes": int(prior.get("passes") or 0) + 1}
     stop = ""
     deferred = False
+    turned = False
+
+    def closed() -> bool:
+        return window_end is not None and window_clock() >= float(window_end)
 
     def waited(tries: Sequence[Mapping[str, Any]]) -> float:
         """BRIEF 561: count the holds and move the leg's wall past the waits."""
@@ -1455,8 +1505,10 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
         return slept
 
     for pid in due:
-        elapsed = time.monotonic() - started
-        if stop or elapsed > FACULTY_TIMEOUT_S - LEG_MARGIN_S:
+        elapsed = turn_clock() - started
+        if not stop and elapsed > turn_s():
+            turned = True
+        if stop or turned or closed():
             out["unreached"].append(pid)
             #: It keeps its want and goes first the next night.
             mark_unreached(store, pid, now=now)
@@ -1520,8 +1572,9 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
             page = pages.load_page(store, pid)
             if page is None or not wants_card(page, now):
                 continue
-            elapsed = time.monotonic() - started
-            if elapsed > FACULTY_TIMEOUT_S - LEG_MARGIN_S:
+            elapsed = turn_clock() - started
+            if elapsed > turn_s() or closed():
+                turned = turned or elapsed > turn_s()
                 out["unreached"].append(pid)
                 mark_unreached(store, pid, now=now)
                 continue
@@ -1563,6 +1616,15 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
         if write_card(store, pid, reply, shown, asked=asked, now=now, lexicon=lex,
                       tries=tries) is not None:
             out["written"].append(pid)
+    #: BRIEF 570: the turn ran out with pages due and the window still open:
+    #: yield, and the pool offers this leg again after the others. The pass
+    #: that ends the leg (nothing due, or the window closed) does the rest.
+    if turned and not stop and out["unreached"] and window_end is not None and not closed():
+        out[YIELD_KEY] = True
+        log.info("page_cards: pass %d: %d written so far, %d still due; yielding",
+                 out["passes"], len(out["written"]), len(out["unreached"]))
+        record_pass(store, out, now=now)
+        return out
     #: 3.9 (c): what has not been seen again is lowered, in code, on every
     #: carded page, whether or not it was rewritten tonight.
     out["aged"] = []
@@ -1817,8 +1879,8 @@ def ask(digest: Any, messages: Sequence[Mapping[str, Any]], schema: Mapping[str,
     waited = 0.0
     for n in range(1 + PARSE_RETRIES):
         #: BRIEF 561: a wait for the gateway's hold is not the leg's work.
-        elapsed = time.monotonic() - started - waited
-        if n and elapsed > FACULTY_TIMEOUT_S - LEG_MARGIN_S:
+        elapsed = turn_clock() - started - waited
+        if n and elapsed > turn_s():
             break
         detail: dict[str, Any] = {}
         #: BRIEF 561: a held call waits for the hold to lift and is asked
@@ -2072,7 +2134,8 @@ def retire_filled(store: StoreLike, was: Mapping[str, Any], asks: Mapping[str, A
     `GAP_FILLED` through `residents.drop_curiosity` (a compare-and-set, with
     its `curiosity.drop` row). Before 568 such a row stayed open and only the
     durable cap would ever have taken it. A row another gap still holds, or
-    one already closed, is left alone. Returns how many it retired."""
+    one already closed (save one the old budget archived, 570), is left
+    alone. Returns how many it retired."""
     from . import curiosity, residents
 
     held = {str(a.get("key") or "") for a in asks.values() if isinstance(a, Mapping)}
@@ -2084,9 +2147,13 @@ def retire_filled(store: StoreLike, was: Mapping[str, Any], asks: Mapping[str, A
         if not key or key in held:
             continue
         row = read_state_raw(store, key)
-        if row is None or not curiosity.is_open(row):
+        #: BRIEF 570: a row the old budget archived (`evicted`) whose line the
+        #: writer no longer lists (reworded, filled or struck) is retired too:
+        #: before, it was skipped as not open, fell out of `asks`, and kept a
+        #: budget's reason that archives nothing (5 of the 18 on 11-20).
+        if row is None or not (curiosity.is_open(row) or evicted(row)):
             continue
-        residents.drop_curiosity(store, key, now, GAP_FILLED)
+        residents.drop_curiosity(store, key, now, GAP_FILLED, over_cap=True)
         retired += 1
     return retired
 
@@ -2115,6 +2182,7 @@ __all__ = [
     "digested_refs", "live_digests", "children", "PLAN_RETIRE", "plan_holds", "restale",
     "retire_planned", "write_digest",
     "BAR_BASE", "BAR_HL_ACTIVE_S", "BAR_HL_QUIET_S", "BAR_RAISE", "JUMP", "WANT_PER_DAY",
+    "FACULTY", "turn_s", "turn_clock", "window_clock",
     "age", "age_page", "bar", "fact_seen", "jump", "mark_unreached", "want", "history_lines",
     "ASK_ORIGIN", "GAP_FILLED", "ROUTE_ASK_HIM", "ROUTE_LOOKUP", "answers", "arm_missing",
     "arm_page", "evicted", "retire_filled",

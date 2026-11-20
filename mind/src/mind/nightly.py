@@ -129,6 +129,14 @@ SKIPPED = "skipped"
 DEFERRED = "deferred"
 ABANDONED = "abandoned"
 
+#: BRIEF 570: an outcome carrying this (truthy) is a leg that YIELDED after a
+#: turn with work still due: it is not stamped, and while the window is open
+#: the pool offers it again after every other pending leg has had its turn,
+#: handing it its own last outcome on `Digest.upstream[<its name>]`. No count
+#: caps the re-offers; the window's end does (the leg yields only while the
+#: window is open, so the last pass is always a whole one).
+YIELD_KEY = "yielded"
+
 
 # ------------------------------------------------------------- the context
 
@@ -171,6 +179,10 @@ class Digest:
     #: so a faculty that reads his turns never spells or env-reads it. "" is
     #: a window that was handed none, and such a faculty reads no turns.
     session_id: str = ""
+    #: BRIEF 570: the open window's end (epoch seconds, `NightlyPool.window_end`),
+    #: None outside a window. A leg with more than one turn of work stops
+    #: starting it here, and yields (`YIELD_KEY`) only while it is open.
+    window_end: float | None = None
 
     def get(self, key: str, default: Any = None) -> Any:
         """Read one digest field. `digest.get("events", [])`."""
@@ -1194,7 +1206,8 @@ class GatewayHeld(GatewayFailed):
 
 def _child(conn: Any, factory: Callable[[], StoreLike], f: Faculty,
            digest_data: dict, gaps: dict, upstream: dict,
-           day: date, session_id: str = "") -> None:  # pragma: no cover - runs in the spawned child
+           day: date, session_id: str = "",
+           window_end: float | None = None) -> None:  # pragma: no cover - runs in the spawned child
     """The spawned process' whole life: open a store, run one faculty, send.
 
     Nothing is raised out of here: the pipe carries `("done", ok, ...)` and
@@ -1218,6 +1231,7 @@ def _child(conn: Any, factory: Callable[[], StoreLike], f: Faculty,
             upstream=dict(upstream or {}),
             gaps=dict(gaps or {}),
             session_id=str(session_id or ""),
+            window_end=window_end,
         )
         result = f.run(store, digest, day)
         outcome = dict(result) if isinstance(result, Mapping) else {"result": result}
@@ -1449,7 +1463,7 @@ class NightlyPool:
         proc = ctx.Process(
             target=_child,
             args=(child, self.store_factory, f, digest.data, digest.gaps,
-                  digest.upstream, day, digest.session_id),
+                  digest.upstream, day, digest.session_id, digest.window_end),
             name=f"nightly:{f.name}",
             daemon=False,
         )
@@ -1550,6 +1564,9 @@ class NightlyPool:
         pending = [f.name for f in chosen]
         in_flight: dict[str, Any] = {}
         lock = threading.Lock()
+        #: BRIEF 570: the legs that yielded and go to the back of `pending`.
+        again: set[str] = set()
+        passes: dict[str, int] = {}
 
         def terminal(name: str) -> bool:
             return runs[name].state in (DONE, FAILED, TIMEOUT, SKIPPED)
@@ -1577,6 +1594,15 @@ class NightlyPool:
                 if digest_out:
                     ctx.data = dict(digest_out)
                 ctx.upstream[f.name] = run.outcome
+                passes[f.name] = passes.get(f.name, 0) + 1
+                if state == DONE and run.outcome.get(YIELD_KEY) and self.window_end is not None:
+                    #: BRIEF 570: a turn ended with work due and the window
+                    #: open: not stamped, offered again after the others.
+                    run.state = PENDING
+                    again.add(f.name)
+                    log.info("nightly: %s yields after pass %d with work due; offered "
+                             "again after the other legs", f.name, passes[f.name])
+                    return
             stamp(store, run, target_date, writer=self.writer,
                   deps=f.deps, timeout_s=f.timeout_s, window=self.window,
                   cadence=f.cadence)
@@ -1602,7 +1628,8 @@ class NightlyPool:
                     pending.remove(name)
                     progressed = True
                     continue
-                if resume and stamped(store, name, target_date, cadence=f.cadence):
+                if resume and name not in passes and stamped(store, name, target_date,
+                                                             cadence=f.cadence):
                     prior = stamp_row(store, name, target_date, cadence=f.cadence) or {}
                     detail = prior.get("after_guards") or {}
                     run.state = SKIPPED
@@ -1619,7 +1646,8 @@ class NightlyPool:
                     continue
                 snapshot = replace(
                     ctx, gaps=self._gaps(f, runs), tier=f.tier, priority=f.priority,
-                    upstream=dict(ctx.upstream), data=dict(ctx.data))
+                    upstream=dict(ctx.upstream), data=dict(ctx.data),
+                    window_end=self.window_end)
                 run.started = now()
                 run.state = RUNNING
                 thread = threading.Thread(
@@ -1633,6 +1661,11 @@ class NightlyPool:
                     thread.join()
                     del in_flight[name]
                     progressed = True
+                    if name in again:
+                        #: BRIEF 570: at the BACK, so every leg still pending
+                        #: is started before its next pass.
+                        again.discard(name)
+                        pending.append(name)
             if not progressed:
                 if not in_flight:  # pragma: no cover - a dependency cycle
                     for name in pending:
@@ -1688,6 +1721,7 @@ __all__ = [
     "GatewayFailed",
     "GatewayHeld",
     "WAIT_FREE",
+    "YIELD_KEY",
     "GatewayProxy",
     "NightlyPool",
     "OK_KEY",

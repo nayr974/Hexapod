@@ -1221,7 +1221,8 @@ CURIOSITY_CLOSED = ("archived", "abandoned", "resolved")
 
 
 def drop_curiosity(store: StoreLike, key: str, now: float, why: str, *,
-                   fields: Mapping[str, Any] | None = None) -> None:
+                   fields: Mapping[str, Any] | None = None,
+                   over_cap: bool = False) -> None:
     """Archive one row. `curiosity.py:576-591`: the overflow is abandoned.
 
     **AND IT LEAVES A LEDGER ROW (brief 195 step 2).** Until now this wrote
@@ -1237,7 +1238,12 @@ def drop_curiosity(store: StoreLike, key: str, now: float, why: str, *,
     def change(row: dict[str, Any] | None) -> dict[str, Any] | None:
         #: BRIEF 546: only a row still OPEN is archived: one the other
         #: process resolved since the caller read it keeps its answer.
-        if row is None or row.get("status") in CURIOSITY_CLOSED:
+        #: BRIEF 570: `over_cap` also takes a row archived ONLY by a budget's
+        #: count (`over_cap:*`), so it is put down for what it is now and not
+        #: left on a reason that no longer archives anything.
+        if row is None or (row.get("status") in CURIOSITY_CLOSED and not (
+                over_cap and row.get("status") == "archived"
+                and drop_kind(str(row.get("archived_why") or "")).startswith("over_cap:"))):
             return None
         row["status"] = "archived"
         row["archived_at"] = iso(now)
