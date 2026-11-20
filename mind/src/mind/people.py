@@ -35,6 +35,7 @@ added by migration 0008.
 
 from __future__ import annotations
 
+import copy
 import datetime as _dt
 import hashlib
 import logging
@@ -355,6 +356,45 @@ NAMED_MAX_TOKENS = 800
 ALIASES_KEEP = 6
 RELATION_CHARS = 120
 
+#: **BRIEF 569: A NAMED PERSON'S RECORD SAYS ONLY WHAT HE SAID.** 567's first
+#: night gave Allison, his partner, the relation "colleague" from talk about a
+#: spreadsheet, and three facts the model marked speculated. A relation goes
+#: on a record only with HIS words that state it: the call must quote them and
+#: cite the turn (`NAMED_SCHEMA` requires both), and the code drops a relation
+#: whose quote is not in the cited turn of his, whose words are not in the
+#: quote, or whose quote does not name the person (`relation_from`). The quote
+#: and its turn are kept as the relation's source (`RELATION_SOURCE_FIELD`).
+#: With no such words the relation is left empty and ONE question is put to
+#: him by the existing ask route (`curiosity.add`, `resolve_via` asked), armed
+#: once per person by key (`RELATION_ASKED_FIELD`); his answer is written as
+#: the relation with his words as its source (`answer_relation`, from
+#: `curiosity.resolve`) and the question is resolved. A relation he states
+#: later replaces the earlier, which is kept (`RELATION_SUPERSEDED_FIELD`).
+#: A fact on a record passes the same test (`his_fact`, `cited_row`): stated
+#: by him and cited, or it is not on the record; a speculated `fact.*` row
+#: stays where it lives with its standing and is never copied on.
+RELATION_SOURCE_FIELD = "relation_source"
+RELATION_SUPERSEDED_FIELD = "relation_superseded"
+RELATION_ASKED_FIELD = "relation_asked"
+FACT_KEYS_SUPERSEDED_FIELD = "fact_keys_superseded"
+#: The curiosity row's `triggers` key naming whose relation it asks.
+RELATION_OF = "relation_of"
+HIS_PROVENANCE = "stated"
+TURN_REF_PREFIX = "turn:"
+#: The words a relation is said in ("my partner Allison", "Allison is my
+#: sister"): what the boot repair reads his turns for and what an answer is
+#: cut to. A word not here is never guessed; the answer is kept whole.
+RELATION_WORDS = (
+    "partner", "girlfriend", "boyfriend", "wife", "husband", "fiancee", "fiance",
+    "spouse", "mother", "mom", "mum", "father", "dad", "sister", "brother", "daughter",
+    "son", "aunt", "uncle", "cousin", "niece", "nephew", "grandmother", "grandma",
+    "grandfather", "grandpa", "friend", "best friend", "roommate", "housemate",
+    "colleague", "coworker", "co-worker", "boss", "manager", "neighbour", "neighbor",
+    "ex", "stepdaughter", "stepson", "stepmother", "stepfather", "kid", "child",
+)
+_RELATION_FILLER = frozenset({"my", "his", "her", "their", "the", "a", "an", "of", "is",
+                              "s", "he", "she", "they", "our"})
+
 NAMED_SCHEMA: dict[str, Any] = {
     "type": "object",
     "additionalProperties": False,
@@ -367,6 +407,11 @@ NAMED_SCHEMA: dict[str, Any] = {
                     "name": {"type": "string"},
                     "aliases": {"type": "array", "items": {"type": "string"}},
                     "relation": {"type": "string"},
+                    #: BRIEF 569: his words that state the relation, and the
+                    #: ref of the turn they are in ("" and "" when he never
+                    #: said it).
+                    "relation_quote": {"type": "string"},
+                    "relation_turn": {"type": "string"},
                     "in_his_life": {"type": "boolean"},
                     "facts": {
                         "type": "array",
@@ -377,12 +422,15 @@ NAMED_SCHEMA: dict[str, Any] = {
                                 "kind": {"type": "string", "enum": list(FACT_KINDS)},
                                 "provenance": {"type": "string",
                                                "enum": list(PROVENANCES)},
+                                "quote": {"type": "string"},
+                                "turn": {"type": "string"},
                             },
-                            "required": ["text", "kind", "provenance"],
+                            "required": ["text", "kind", "provenance", "quote", "turn"],
                         },
                     },
                 },
-                "required": ["name", "aliases", "relation", "in_his_life", "facts"],
+                "required": ["name", "aliases", "relation", "relation_quote",
+                             "relation_turn", "in_his_life", "facts"],
             },
         },
     },
@@ -531,6 +579,283 @@ def join_face(record: dict[str, Any], *, date: str) -> bool:
         return False
     record["face_joined"] = date
     return True
+
+
+# ------------------------------- BRIEF 569: only what he said goes on it
+
+
+def _turn_id(ref: Any) -> str:
+    """The turn's id from a ref as the call was shown it (`t123`, `[t123]`) or
+    as a source is kept (`turn:123`); "" when it names no turn."""
+    text = str(ref or "").strip().strip("[]").strip()
+    for head in (TURN_REF_PREFIX, "t"):
+        if text.startswith(head):
+            text = text[len(head):]
+            break
+    return text if text.isdigit() else ""
+
+
+def quote_in(quote: Any, text: Any) -> bool:
+    """Are `quote`'s words, in order, words of `text`? Case and punctuation
+    aside (`slug`), whole words only. Pure."""
+    want = slug(quote)
+    return bool(want) and f" {want} " in f" {slug(text)} "
+
+
+def _names_said(quote: str, names: Sequence[Any]) -> bool:
+    said = set(slug(quote).split())
+    return any(set(slug(n).split()) and set(slug(n).split()) <= said for n in names)
+
+
+def relation_from(row: Mapping[str, Any], turns: Mapping[str, str],
+                  names: Sequence[Any]) -> tuple[str, dict[str, Any]] | None:
+    """BRIEF 569: the relation the call gave, ONLY IF HIS WORDS STATE IT:
+    `relation_quote` is in the turn of his `relation_turn` cites (one of
+    `turns`, `{id: text}`, the turns it was shown), the relation's own words
+    are in the quote, and the quote names the person (`names`). Else None:
+    the code drops it, whatever the call said. `(relation, source)`. Pure."""
+    relation = " ".join(str(row.get("relation") or "").split())
+    quote = " ".join(str(row.get("relation_quote") or "").split())
+    tid = _turn_id(row.get("relation_turn"))
+    if not (relation and quote and tid) or tid not in turns:
+        return None
+    if not quote_in(quote, turns[tid]):
+        return None
+    own = set(slug(relation).split()) - _RELATION_FILLER
+    if not own or not own <= set(slug(quote).split()) or not _names_said(quote, names):
+        return None
+    return (truncate(relation, RELATION_CHARS),
+            {"quote": truncate(quote, 300), "turn": f"{TURN_REF_PREFIX}{tid}"})
+
+
+def his_fact(fact: Mapping[str, Any], turns: Mapping[str, str]) -> dict[str, Any] | None:
+    """BRIEF 569: a fact the call gave, only if HE stated it (`stated`) and its
+    `quote` is in the turn of his it cites. `{quote, turn}` or None. Pure."""
+    if str(fact.get("provenance") or "") != HIS_PROVENANCE:
+        return None
+    quote = " ".join(str(fact.get("quote") or "").split())
+    tid = _turn_id(fact.get("turn"))
+    if not (quote and tid) or tid not in turns or not quote_in(quote, turns[tid]):
+        return None
+    return {"quote": truncate(quote, 300), "turn": f"{TURN_REF_PREFIX}{tid}"}
+
+
+def cited_row(payload: Mapping[str, Any]) -> bool:
+    """BRIEF 569: a `fact.*` row a person's record may hold: stated by him
+    (`remember_fact`'s default provenance is `stated`) and cited, by the turn
+    it was told in (`told_in`, `told_fact`'s) or the run of the turn that
+    wrote it (`run_id`, `remember_fact`'s). A speculated or inferred row stays
+    a row with its standing. Pure."""
+    if str(payload.get("provenance") or HIS_PROVENANCE) != HIS_PROVENANCE:
+        return False
+    return (str(payload.get("told_in") or "").startswith(TURN_REF_PREFIX)
+            or bool(str(payload.get("run_id") or "").strip()))
+
+
+def has_source(record: Mapping[str, Any]) -> bool:
+    """Does the record's relation carry his words and their turn?"""
+    src = record.get(RELATION_SOURCE_FIELD)
+    return (isinstance(src, Mapping) and bool(str(src.get("quote") or "").strip())
+            and str(src.get("turn") or "").startswith(TURN_REF_PREFIX))
+
+
+def _derived_summary(record: Mapping[str, Any], relation: str) -> str:
+    return truncate(f"{record.get('display') or record.get('name')}: {relation}",
+                    SUMMARY_CHARS)
+
+
+def supersede_relation(record: dict[str, Any], *, day: str, why: str) -> bool:
+    """The record's relation moved to `RELATION_SUPERSEDED_FIELD` (kept, with
+    its source and the day), the relation left empty, and a summary made only
+    of it emptied with it. Returns whether there was one."""
+    old = str(record.get(RELATION_FIELD) or "")
+    if not old.strip():
+        return False
+    entry = {"relation": old, "source": record.get(RELATION_SOURCE_FIELD),
+             "superseded_on": day, "why": why}
+    record[RELATION_SUPERSEDED_FIELD] = [*(record.get(RELATION_SUPERSEDED_FIELD) or ()),
+                                         entry]
+    if str(record.get("summary") or "") == _derived_summary(record, old):
+        record["summary"] = ""
+    record[RELATION_FIELD] = ""
+    record.pop(RELATION_SOURCE_FIELD, None)
+    return True
+
+
+def set_relation(record: dict[str, Any], relation: str, source: Mapping[str, Any], *,
+                 day: str, why: str) -> bool:
+    """BRIEF 569: the relation in his words, with them as its source. A
+    different one already there is superseded (kept), never written over; the
+    same words only take the source. Returns whether the record changed."""
+    relation = truncate(" ".join(str(relation or "").split()), RELATION_CHARS)
+    if not relation:
+        return False
+    if slug(record.get(RELATION_FIELD)) == slug(relation):
+        if has_source(record):
+            return False
+        record[RELATION_SOURCE_FIELD] = dict(source)
+        return True
+    supersede_relation(record, day=day, why=why)
+    record[RELATION_FIELD] = relation
+    record[RELATION_SOURCE_FIELD] = dict(source)
+    if not record.get("summary") and is_faceless(record):
+        record["summary"] = _derived_summary(record, relation)
+    return True
+
+
+def _unsourced_fact(fact: Mapping[str, Any]) -> bool:
+    """A fact the named leg or the fact rows put on a record that fails the
+    test: the leg's without his quote and turn, a row's not stated by him.
+    The curator's are not this test's."""
+    source = str(fact.get("source") or "")
+    stated = str(fact.get("provenance") or "") == HIS_PROVENANCE
+    if source == NAMED_SOURCE:
+        return not (stated and str(fact.get("quote") or "").strip()
+                    and str(fact.get("turn") or "").startswith(TURN_REF_PREFIX))
+    if source == "remember_fact":
+        return not stated
+    return False
+
+
+def repair_record(record: dict[str, Any], *, day: str,
+                  uncited: set[str] | frozenset[str] = frozenset()) -> dict[str, Any]:
+    """BRIEF 569: THE REPAIR of a record another build wrote. A relation with
+    no words of his as its source is superseded (kept on the record); a fact
+    that fails the test leaves `facts` marked `superseded` and is returned
+    for the archive (moved, never deleted); a `fact_keys` pointer to a row
+    that is not his and cited (`uncited`, read by the caller) moves to
+    `FACT_KEYS_SUPERSEDED_FIELD`; the row itself stays as it is. He
+    (`PRIMARY`) is not repaired. Mutates; saves nothing.
+    `{relation, facts, fact_keys}`."""
+    out: dict[str, Any] = {"relation": "", "facts": [], "fact_keys": []}
+    if slug(record.get("name")) == PRIMARY:
+        return out
+    if str(record.get(RELATION_FIELD) or "").strip() and not has_source(record):
+        out["relation"] = str(record[RELATION_FIELD])
+        supersede_relation(record, day=day, why="no words of his were cited for it")
+    facts = list(record.get("facts") or ())
+    keep = [f for f in facts if not _unsourced_fact(f)]
+    if len(keep) != len(facts):
+        out["facts"] = [{**f, "withdrawn": FACT_SUPERSEDED, "archived_as": FACT_SUPERSEDED,
+                         "archived_on": day} for f in facts if _unsourced_fact(f)]
+        record["facts"] = keep
+    keys = [str(k) for k in (record.get(FACT_KEYS_FIELD) or ())]
+    gone = [k for k in keys if k in uncited]
+    if gone:
+        record[FACT_KEYS_FIELD] = [k for k in keys if k not in gone]
+        _supersede_keys(record, gone, day=day)
+        out["fact_keys"] = gone
+    return out
+
+
+def _supersede_keys(record: dict[str, Any], keys: Sequence[str], *, day: str) -> None:
+    held = list(record.get(FACT_KEYS_SUPERSEDED_FIELD) or ())
+    have = {str(e.get("key")) for e in held if isinstance(e, Mapping)}
+    held += [{"key": k, "superseded_on": day} for k in keys if k not in have]
+    record[FACT_KEYS_SUPERSEDED_FIELD] = held
+
+
+def wants_relation_ask(record: Mapping[str, Any]) -> bool:
+    """Is the record one whose relation he is to be asked: someone he named
+    (faceless) or whose relation was taken back, with none now, never asked."""
+    if slug(record.get("name")) == PRIMARY or str(record.get(RELATION_FIELD) or "").strip():
+        return False
+    if record.get(RELATION_ASKED_FIELD):
+        return False
+    return is_faceless(record) or bool(record.get(RELATION_SUPERSEDED_FIELD))
+
+
+def mark_relation_ask(record: dict[str, Any], *, day: str) -> bool:
+    """ONCE PER PERSON, BY KEY: the mark goes on the record inside the
+    guarded pass, so a pass run again on a moved row, or a later night, never
+    asks again. The caller puts the question after the row has landed."""
+    if not wants_relation_ask(record):
+        return False
+    record[RELATION_ASKED_FIELD] = {"on": day}
+    return True
+
+
+def relation_question(name: str) -> str:
+    """The question, in the robot's own words."""
+    return f"Who is {name} to you? I'd rather ask you than guess."
+
+
+def arm_relation_asks(store: StoreLike, people: Mapping[str, Any], keys: Sequence[str], *,
+                      now: float) -> list[str]:
+    """The relation questions, by the existing ask route (`curiosity.add`,
+    `resolve_via` asked); the row names whose relation it asks
+    (`triggers[RELATION_OF]`), which is how his answer finds the record.
+    Returns the curiosity keys made. Never raises."""
+    from . import curiosity
+
+    made: list[str] = []
+    for key in dict.fromkeys(keys):
+        record = people.get(key) or {}
+        name = str(record.get("display") or key)
+        try:
+            got = curiosity.add(store, relation_question(name), now=now, about=name,
+                                resolve_via=ASK_ROUTE, origin=NAMED_ORIGIN,
+                                triggers={RELATION_OF: key})
+        except Exception:  # noqa: BLE001 - the record stands; the question is lost
+            log.warning("people: the relation question about %s was not asked", key,
+                        exc_info=True)
+            continue
+        if got.get("key"):
+            made.append(str(got["key"]))
+    return made
+
+
+def _relation_re(names: Sequence[str]) -> re.Pattern[str] | None:
+    names = [n for n in dict.fromkeys(" ".join(str(n).split()) for n in names) if slug(n)]
+    if not names:
+        return None
+    who = "|".join(re.escape(n) for n in sorted(names, key=len, reverse=True))
+    rel = "|".join(re.escape(w) for w in sorted(RELATION_WORDS, key=len, reverse=True))
+    return re.compile(
+        rf"\bmy\s+(?P<a>{rel})\s*,?\s+(?:{who})\b"
+        rf"|\b(?:{who})\s*(?:,\s*|\s+is\s+|['’]s\s+)my\s+(?P<b>{rel})\b",
+        re.IGNORECASE)
+
+
+def cut_relation(words: str) -> str:
+    """His words for a relation inside an answer ("She's my partner." ->
+    "my partner"), or "" when they hold none of `RELATION_WORDS`."""
+    rel = "|".join(re.escape(w) for w in sorted(RELATION_WORDS, key=len, reverse=True))
+    got = re.search(rf"\bmy\s+(?:{rel})\b", words, re.IGNORECASE)
+    return got.group(0) if got else ""
+
+
+def stated_relation(store: StoreLike, key: str, record: Mapping[str, Any], *,
+                    session_id: str = "") -> tuple[str, dict[str, Any]] | None:
+    """BRIEF 569: his words in the store that state who this person is to him
+    ("my partner Allison", "Allison is my sister"): the newest of HIS turns
+    (`interests.HIS_SOURCES`, the live session) naming them in one of those
+    shapes. `(relation, {quote, turn})` or None. Reads only; never raises."""
+    from . import interests
+
+    names = names_of(key, record)
+    pattern = _relation_re(names)
+    if pattern is None:
+        return None
+    session = session_id or interests.live_session()
+    rows: list[Mapping[str, Any]] = []
+    for name in dict.fromkeys(names):
+        try:
+            rows += store.query("turns", where={"role": "user", "session_id": session,
+                                                "text": {"like": f"%{name}%"}},
+                                order="id desc", limit=200)
+        except Exception:  # noqa: BLE001 - a read never costs the repair
+            log.warning("people: his turns about %s could not be read", key, exc_info=True)
+    for row in sorted(rows, key=lambda r: -as_int(r.get("id"))):
+        if str(row.get("source") or "") not in interests.HIS_SOURCES:
+            continue
+        text = " ".join(str(row.get("text") or "").split())
+        got = pattern.search(text)
+        if got:
+            relation = f"my {got.group('a') or got.group('b')}".lower()
+            return relation, {"quote": truncate(got.group(0), 300),
+                              "turn": f"{TURN_REF_PREFIX}{as_int(row.get('id'))}"}
+    return None
 
 
 def load(store: StoreLike) -> dict[str, Any]:
@@ -1297,11 +1622,18 @@ def adopt_tool_facts(store: StoreLike, record: dict[str, Any], *, date: str) -> 
         return 0
     added = 0
     pointed: set[str] = set()
+    refused: list[str] = []
+    #: BRIEF 569: on a person's record (not his own), only a row he stated
+    #: and that is cited; a speculated or inferred row stays a row.
+    someone = slug(name) != PRIMARY
     for row in rows:
         payload = row.get("json")
         if not isinstance(payload, Mapping):
             continue
         if str(row.get("key") or "") in pointed:
+            continue
+        if someone and not cited_row(payload):
+            refused.append(str(row.get("key") or ""))
             continue
         if not tool_fact_in_force(payload, date=date):
             status = str(payload.get("status") or "")
@@ -1322,11 +1654,141 @@ def adopt_tool_facts(store: StoreLike, record: dict[str, Any], *, date: str) -> 
     #: BRIEF 567: the record POINTS to the rows it holds (they stay as they
     #: are; nothing is deleted), for a faceless record and an enrolled one.
     if pointed or FACT_KEYS_FIELD in record:
+        was = {str(k) for k in (record.get(FACT_KEYS_FIELD) or ())}
+        gone = sorted(was & set(refused))
+        if gone:
+            _supersede_keys(record, gone, day=date)
         record[FACT_KEYS_FIELD] = sorted(k for k in pointed if k)
     return added
 
 
 # ------------------------------------------------------------ live writes
+
+
+#: BRIEF 569: the ledger rows of the two writers below.
+RELATION_TOLD_EVENT = "relation_told"
+REPAIRED_EVENT = "repaired"
+
+
+def answer_relation(store: StoreLike, key: str, answer: str, *, source: str,
+                    curiosity: str = "", now: float, tz: str = DEFAULT_TZ) -> bool:
+    """BRIEF 569: HIS ANSWER TO "WHO IS X TO YOU?" IS THE RELATION, with his
+    words as its source (the turn, and the question it answers). Called by
+    `curiosity.resolve` on the asked route, whose callers have judged the turn
+    his. The relation is his words for it ("my partner") when they hold one of
+    `RELATION_WORDS`, else his answer whole; one already there is superseded.
+    The change is put on the row as it is now (`cas_update`). Returns whether
+    it landed on a record."""
+    words = truncate(" ".join(str(answer or "").split()), 300)
+    if not words or not str(source or "").startswith(TURN_REF_PREFIX):
+        return False
+    relation = cut_relation(words) or words
+    told = {"quote": words, "turn": truncate(str(source), 100), "asked": str(curiosity)}
+    day = local_date(now, tz)
+    done: dict[str, Any] = {}
+
+    def op(state: dict[str, Any]) -> None:
+        done.clear()
+        people = dict(state.get("people") or {})
+        target = resolve_key(people, key) or slug(key)
+        record = people.get(target)
+        if not isinstance(record, Mapping):
+            return
+        record = dict(record)
+        set_relation(record, relation, told, day=day, why="he answered who they are")
+        record[RELATION_ASKED_FIELD] = {**dict(record.get(RELATION_ASKED_FIELD) or {}),
+                                        "answered": told["turn"]}
+        people[target] = record
+        state["people"] = people
+        done["person"] = target
+
+    if cas_update(store, STATE, [op], writer=WRITER, shape=load_row) is None \
+            or not done.get("person"):
+        return False
+    append_ledger(store, LEDGER_SOURCE, {
+        "event": RELATION_TOLD_EVENT, "date": day, "person": done["person"],
+        "relation": truncate(relation, RELATION_CHARS), "source": told["turn"],
+        "curiosity": told["asked"]}, writer=WRITER)
+    return True
+
+
+def repair(store: StoreLike, *, now: float, tz: str = DEFAULT_TZ) -> dict[str, Any]:
+    """BRIEF 569: THE LANDING'S OWN PASS over the records another build wrote,
+    run at the brain's boot (`brain.mind_loop.loop.MindLoop.attach`) and, the
+    same per record, in every people nightly (`_nightly_pass`). Every record
+    but his: a relation with no words of his as its source is superseded
+    (kept), then set again from his words if the store holds them
+    (`stated_relation`); a fact that fails the test moves to the archive
+    marked `superseded`; a pointer to a `fact.*` row not stated and cited
+    moves to `FACT_KEYS_SUPERSEDED_FIELD` (the row stays); a record left with
+    no relation is asked about once (`arm_relation_asks`). Nothing is
+    deleted. Reads first and writes nothing when no record changes; the
+    change is put on the row as it is now (`cas_update`, the 552 guard). No
+    model call. Never raises. `{repaired, asked, relations}`."""
+    out: dict[str, Any] = {"repaired": [], "asked": [], "relations": {}}
+    try:
+        state = load(store)
+        held = {str(k): r for k, r in (state.get("people") or {}).items()
+                if isinstance(r, Mapping) and slug(k) != PRIMARY}
+        if not held:
+            return out
+        uncited: set[str] = set()
+        for record in held.values():
+            for fkey in record.get(FACT_KEYS_FIELD) or ():
+                got = store.get("state", str(fkey))
+                payload = got.get("json") if isinstance(got, Mapping) else None
+                if not isinstance(payload, Mapping) or not cited_row(payload):
+                    uncited.add(str(fkey))
+        stated = {k: stated_relation(store, k, r) for k, r in held.items()
+                  if not has_source(r)}
+    except Exception:  # noqa: BLE001 - a boot never costs the brain
+        log.warning("people: the repair could not read the records", exc_info=True)
+        return out
+    day = local_date(now, tz)
+    run: dict[str, Any] = {}
+
+    def op(row: dict[str, Any]) -> None:
+        run.clear()
+        run.update({"archived": {}, "asks": [], "repaired": [], "relations": {}})
+        people = dict(row.get("people") or {})
+        for key in held:
+            raw = people.get(key)
+            if not isinstance(raw, Mapping):
+                continue
+            record = copy.deepcopy(dict(raw))
+            got = repair_record(record, day=day, uncited=uncited)
+            said = stated.get(key)
+            if said is not None:
+                set_relation(record, *said, day=day, why="his words in the store")
+            if mark_relation_ask(record, day=day):
+                run["asks"].append(key)
+            if record != raw:
+                run["repaired"].append(key)
+                run["relations"][key] = {"was": got["relation"],
+                                         "now": record.get(RELATION_FIELD) or ""}
+                if got["facts"]:
+                    run["archived"][key] = got["facts"]
+                people[key] = record
+        row["people"] = people
+
+    probe = copy.deepcopy(state)
+    op(probe)
+    if not run["repaired"]:
+        return out
+    try:
+        if cas_update(store, STATE, [op], writer=WRITER, shape=load_row) is None:
+            return out
+        archive_onto(store, run["archived"])
+        landed = load(store).get("people") or {}
+        out["asked"] = arm_relation_asks(store, landed, run["asks"], now=now)
+        out["repaired"], out["relations"] = list(run["repaired"]), dict(run["relations"])
+        append_ledger(store, LEDGER_SOURCE, {
+            "event": REPAIRED_EVENT, "date": day, **out,
+            "facts": {k: [f.get("text") for f in v] for k, v in run["archived"].items()}},
+            writer=WRITER)
+    except Exception:  # noqa: BLE001 - a boot never costs the brain
+        log.warning("people: the repair did not complete", exc_info=True)
+    return out
 
 
 @row_writer
@@ -1662,9 +2124,27 @@ def named_messages(sources: Mapping[str, Any]) -> list[dict[str, str]]:
         " other names he uses for them, how they relate to him in his own words"
         " (\"my partner\"), and only lasting things he said about them (not a"
         " passing mood). Use only names that appear above. Never list Ryan."
+        " A relation is given ONLY when his words above state it: copy those"
+        " words exactly as relation_quote and the [ref] of that line as"
+        " relation_turn. Never guess a relation from what they talked about;"
+        " when he never said it, give relation, relation_quote and"
+        " relation_turn as empty strings. Each fact likewise: only one he"
+        " stated, provenance stated, with his exact words as quote and the"
+        " line's [ref] as turn."
     )
     return [{"role": "system", "content": system},
             {"role": "user", "content": "\n".join(body)}]
+
+
+def named_turns(sources: Any) -> dict[str, str]:
+    """BRIEF 569: the turns the call was shown, `{id: text}` as shown, the
+    only words a relation or fact on a record may be quoted from."""
+    out: dict[str, str] = {}
+    for turn in (sources or {}).get("turns") or () if isinstance(sources, Mapping) else ():
+        tid = _turn_id(turn.get("ref")) if isinstance(turn, Mapping) else ""
+        if tid:
+            out[tid] = str(turn.get("text") or "")
+    return out
 
 
 def _named_call(store: StoreLike, digest: Any, state: Mapping[str, Any],
@@ -1728,13 +2208,20 @@ def admit(people: dict[str, Any], name: str, *, day: str, lexicon: Any = None,
 
 def apply_named(people: dict[str, Any], payload: Mapping[str, Any] | None, *, day: str,
                 words: set[str], lexicon: Any = None,
-                forgotten: set[str] | frozenset[str] = frozenset()) -> dict[str, Any]:
+                forgotten: set[str] | frozenset[str] = frozenset(),
+                turns: Mapping[str, str] | None = None) -> dict[str, Any]:
     """BRIEF 567: the call's answer on the row handed in (mutated). Each person
     it says is in his life, by a name the rows it was shown carry, is found
     (`same_person`) or minted faceless; their aliases, relation (his words,
-    kept once set) and facts (`add_fact`, under the existing decay) go on the
+    quoted) and facts (`add_fact`, under the existing decay) go on the
     record. A doubtful match is minted apart and asked about once. Saves
-    nothing. `{minted, added, apart, asks}`."""
+    nothing. `{minted, added, apart, asks}`.
+
+    BRIEF 569: the relation and each fact go on only with his words, quoted
+    from the turn of his they cite (`turns`, `{id: text}`, the turns the call
+    was shown): `relation_from` and `his_fact` refuse the rest. A relation he
+    states that differs from the record's supersedes it (`set_relation`)."""
+    turns = dict(turns or {})
     out: dict[str, Any] = {"minted": [], "added": {}, "apart": [], "asks": []}
     for row in (payload or {}).get("people") or ():
         if not isinstance(row, Mapping) or row.get("in_his_life") is not True:
@@ -1761,18 +2248,18 @@ def apply_named(people: dict[str, Any], payload: Mapping[str, Any] | None, *, da
             out["minted"].append(key)
             other = key
         add_names(record, aliases if slug(record.get("name")) == key else [name, *aliases])
-        relation = " ".join(str(row.get("relation") or "").split())
-        if relation and not record.get(RELATION_FIELD):
-            record[RELATION_FIELD] = truncate(relation, RELATION_CHARS)
-        if not record.get("summary") and record.get(RELATION_FIELD) and is_faceless(record):
-            record["summary"] = truncate(f"{record.get('display')}: "
-                                         f"{record[RELATION_FIELD]}", SUMMARY_CHARS)
+        said = relation_from(row, turns, [name, *aliases, *names_of(other, record)])
+        if said is not None:
+            set_relation(record, *said, day=day, why="he said another")
         added = 0
         for fact in row.get("facts") or ():
-            if isinstance(fact, Mapping) and add_fact(
-                    record, fact.get("text"), kind=str(fact.get("kind") or "event"),
-                    provenance=str(fact.get("provenance") or "stated"), date=day,
-                    source=NAMED_SOURCE):
+            cite = his_fact(fact, turns) if isinstance(fact, Mapping) else None
+            if cite is None:
+                continue
+            made = add_fact(record, fact.get("text"), kind=str(fact.get("kind") or "event"),
+                            provenance=HIS_PROVENANCE, date=day, source=NAMED_SOURCE)
+            if made is not None:
+                made.update(cite)
                 added += 1
         if added:
             note_bump(record)
@@ -1819,10 +2306,13 @@ def _nightly_pass(store: StoreLike, digest: Any, d: Digest, state: dict[str, Any
     index = alias_index(people)
     seen = {index.get(k, k) for k in seen}
     #: BRIEF 567: the one call's answer, minted onto the row as it is now.
-    named = apply_named(people, (memo.get("named") or {}).get("payload"), day=day,
-                        words=set((memo.get("named") or {}).get("words") or ()),
-                        lexicon=lexicon, forgotten=tombstoned)
+    named_call = memo.get("named") or {}
+    named = apply_named(people, named_call.get("payload"), day=day,
+                        words=set(named_call.get("words") or ()),
+                        lexicon=lexicon, forgotten=tombstoned,
+                        turns=named_turns(named_call.get("sources")))
     asks += named["asks"]
+    relation_asks: list[str] = []
 
     healthy = True
     curated: list[str] = []
@@ -1837,8 +2327,15 @@ def _nightly_pass(store: StoreLike, digest: Any, d: Digest, state: dict[str, Any
         familiarity_step(record, date=day, seen=key in seen)
         warmth_step(record, date=day)
         record["cadence_days"] = cadence_days(events.get(key, ()))
+        #: BRIEF 569: a relation or fact another build put on with no words
+        #: of his is superseded (kept), and a record with no relation is
+        #: marked to be asked, once (the question is put after the save).
+        repaired = repair_record(record, day=day)
         adopt_tool_facts(store, record, date=day)
-        archived = decay_facts(record, date=day, taste_words=taste_words)
+        if mark_relation_ask(record, day=day):
+            relation_asks.append(key)
+        archived = repaired["facts"] + decay_facts(record, date=day,
+                                                   taste_words=taste_words)
         note_text = d.note_for(record.get("display") or key)
         #: BRIEF 567: a faceless record is not curated from the day of who
         #: was in the room; its facts are the named call's and his rows'.
@@ -1884,7 +2381,8 @@ def _nightly_pass(store: StoreLike, digest: Any, d: Digest, state: dict[str, Any
     return {"people": people, "seen": seen, "curated": curated, "healthy": healthy,
             "archived": archived_of,
             "seeds": [k for k in (memo["seeds"].get(p) for p in people) if k],
-            "joined": joined, "named": named, "asks": asks}
+            "joined": joined, "named": named, "asks": asks,
+            "relation_asks": relation_asks}
 
 
 def nightly(store: StoreLike, digest: Any, target_date: _date, *,
@@ -1974,6 +2472,9 @@ def _after_named(store: StoreLike, out: Mapping[str, Any], call: Mapping[str, An
             continue
         if made.get("key"):
             asked.append(str(made["key"]))
+    #: BRIEF 569: who each one is to him, asked once per person by key.
+    asked += arm_relation_asks(store, people, list(out.get("relation_asks") or ()),
+                               now=now)
     named = dict(out.get("named") or {})
     result = {"minted": list(named.get("minted") or ()),
               "added": dict(named.get("added") or {}),
@@ -2044,6 +2545,7 @@ __all__ = [
     "adopt_tool_facts",
     "admit",
     "alias_index",
+    "answer_relation",
     "apply_curation",
     "apply_named",
     "archive_slice",
@@ -2068,6 +2570,9 @@ __all__ = [
     "resolve_key",
     "same_person",
     "register_faculties",
+    "relation_from",
+    "repair",
+    "repair_record",
     "save",
     "seam_curiosity",
     "seen_on",

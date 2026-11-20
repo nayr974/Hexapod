@@ -43,10 +43,29 @@ def store(tmp_path):
         yield handle
 
 
-def allison(*facts, aliases=(), relation="my partner", in_his_life=True, name="Allison"):
+def allison(*facts, aliases=(), relation="my partner", quote="", turn=0, in_his_life=True,
+            name="Allison"):
+    """The call's answer for one person. BRIEF 569: a relation or a fact goes
+    on the record only with his words quoted from the turn it cites, so each
+    carries `quote` and the turn's ref (`t<id>`, as the call is shown it); a
+    fact is `(text, kind)` (no words of his: refused) or `(text, kind, quote,
+    turn)`."""
+    def fact(row):
+        text, kind, said, tid = (*row, "", 0)[:4]
+        return {"text": text, "kind": kind, "provenance": "stated", "quote": said,
+                "turn": f"t{tid}" if tid else ""}
+
     return {"name": name, "aliases": list(aliases), "relation": relation,
-            "in_his_life": in_his_life,
-            "facts": [{"text": t, "kind": k, "provenance": "stated"} for t, k in facts]}
+            "relation_quote": quote, "relation_turn": f"t{turn}" if turn else "",
+            "in_his_life": in_his_life, "facts": [fact(f) for f in facts]}
+
+
+NURSE = "she works at the children's hospital as a nurse"
+
+
+def partner(tid, *facts, **kw):
+    """Allison, his partner, in the words of INTRO (turn `tid`)."""
+    return allison(*facts, quote="My partner Allison", turn=tid, **kw)
 
 
 class Gateway:
@@ -92,8 +111,9 @@ def shown(call) -> str:
 def test_turns_that_introduce_a_partner_by_name_yield_one_record_with_the_relation(
         store) -> None:
     at = H.wall(store)
-    H.his_turn(store, INTRO)
-    gw = Gateway([allison(("Allison works at the children's hospital as a nurse", "life"))])
+    tid = H.his_turn(store, INTRO)
+    gw = Gateway([partner(tid, ("Allison works at the children's hospital as a nurse",
+                                "life", NURSE, tid))])
 
     got = night(store, at, gw)
 
@@ -114,11 +134,12 @@ def test_turns_that_introduce_a_partner_by_name_yield_one_record_with_the_relati
 
 def test_a_second_pass_adds_a_fact_and_makes_no_second_record(store) -> None:
     at = H.wall(store)
-    H.his_turn(store, INTRO)
-    first = allison(("Allison is a nurse", "life"))
+    tid = H.his_turn(store, INTRO)
+    first = partner(tid, ("Allison is a nurse", "life", NURSE, tid))
     night(store, at, Gateway([first]))
-    H.his_turn(store, LATER)
-    second = allison(("Allison was promoted to charge nurse", "event"), aliases=["Ally"])
+    later = H.his_turn(store, LATER)
+    second = allison(("Allison was promoted to charge nurse", "event", LATER, later),
+                     aliases=["Ally"], relation="")
 
     night(store, at, Gateway([second]))
 
@@ -128,8 +149,9 @@ def test_a_second_pass_adds_a_fact_and_makes_no_second_record(store) -> None:
     assert texts == ["Allison is a nurse", "Allison was promoted to charge nurse"]
     assert held["allison"]["aliases"] == ["Ally"]
     #: a name he uses for her is the alias path: "Ally" alone joins her too
-    night(store, at, Gateway([allison(("Ally likes tea", "pref"), name="Ally",
-                                      relation="")]))
+    tea = H.his_turn(store, "Ally likes tea")
+    night(store, at, Gateway([allison(("Ally likes tea", "pref", "Ally likes tea", tea),
+                                      name="Ally", relation="")]))
     held = records(store)
     assert list(held) == ["allison"], held
     assert held["allison"]["relation"] == "my partner"
@@ -138,7 +160,8 @@ def test_a_second_pass_adds_a_fact_and_makes_no_second_record(store) -> None:
 
 def test_the_first_night_mints_her_from_the_fact_rows_and_page_already_kept(store) -> None:
     """Allison's is made the first night from what is already known: the
-    `fact.allison.*` rows stay, and the record points to them."""
+    `fact.allison.*` rows stay, and the record points to them. BRIEF 569:
+    the call's relation, which no words of his shown state, is refused."""
     at = H.wall(store)
     key = H.told_fact(store, "Allison", "Allison is his partner", run_id="run-a")
     H.run_pages(store, at)
@@ -150,14 +173,15 @@ def test_the_first_night_mints_her_from_the_fact_rows_and_page_already_kept(stor
     record = records(store)["allison"]
     assert record["fact_keys"] == [key]
     assert "Allison is his partner" in [f["text"] for f in record["facts"]]
+    assert record["relation"] == ""
     assert store.get("state", key)["json"] == before, "the fact row stays as it was"
     assert "Allison is his partner" in shown(gw.asked()[0])
 
 
 def test_a_later_enrolment_with_that_name_joins_it(store) -> None:
     at = H.wall(store)
-    H.his_turn(store, INTRO)
-    night(store, at, Gateway([allison(("Allison is a nurse", "life"))]))
+    tid = H.his_turn(store, INTRO)
+    night(store, at, Gateway([partner(tid, ("Allison is a nurse", "life", NURSE, tid))]))
     assert people.is_faceless(records(store)["allison"]), "the control: faceless first"
 
     store.set("entities", "id:Allison", {"kind": "person", "label": "Allison",
@@ -205,22 +229,26 @@ def test_a_doubtful_match_is_held_apart_and_asked_of_him_once(store) -> None:
     H.told_fact(store, "Allison", "Allison is his partner", run_id="run-a")
     H.run_pages(store, at)
     night(store, at, Gateway([allison()]))
-    H.his_turn(store, "Allison Smith from work is coming to the barbecue, she is my friend")
+    smith = "Allison Smith from work is coming to the barbecue, she is my friend"
+    tid = H.his_turn(store, smith)
 
-    night(store, at, Gateway([allison(name="Allison Smith", relation="my friend from work")]))
+    night(store, at, Gateway([allison(name="Allison Smith", relation="my friend from work",
+                                      quote=smith, turn=tid)]))
 
     held = records(store)
     assert sorted(held) == ["allison", "allison smith"], held
     assert held["allison smith"]["apart_from"] == ["allison"]
     asked = [(k, r) for k, r in curiosity.open_rows(store)
-             if r.get("origin") == people.NAMED_ORIGIN]
+             if r.get("origin") == people.NAMED_ORIGIN
+             and not (r.get("triggers") or {}).get(people.RELATION_OF)]
     assert len(asked) == 1, asked
     assert asked[0][1]["resolve_via"] == "asked"
     assert "Allison Smith" in asked[0][1]["question"]
     #: asked ONCE: the next pass with the same name asks nothing more
     night(store, at, Gateway([allison(name="Allison Smith", relation="my friend")]))
     assert len([k for k, r in curiosity.open_rows(store)
-                if r.get("origin") == people.NAMED_ORIGIN]) == 1
+                if r.get("origin") == people.NAMED_ORIGIN
+                and not (r.get("triggers") or {}).get(people.RELATION_OF)]) == 1
     assert sorted(records(store)) == ["allison", "allison smith"]
 
 
@@ -249,8 +277,8 @@ def test_the_prelude_people_i_know_carries_the_faceless_person_and_no_presence_c
     from brain.context.prelude import prelude_for_store
 
     at = H.wall(store)
-    H.his_turn(store, INTRO)
-    night(store, at, Gateway([allison(("Allison is a nurse", "life"))]))
+    tid = H.his_turn(store, INTRO)
+    night(store, at, Gateway([partner(tid, ("Allison is a nurse", "life", NURSE, tid))]))
 
     text = prelude_for_store(store).text
     block = text[text.index("## People I know"):].split("\n\n")[0]
@@ -264,8 +292,8 @@ def test_recall_memory_reads_the_faceless_person_and_claims_no_meeting(store) ->
     from mind import pages
 
     at = H.wall(store)
-    H.his_turn(store, INTRO)
-    night(store, at, Gateway([allison(("Allison is a nurse", "life"))]))
+    tid = H.his_turn(store, INTRO)
+    night(store, at, Gateway([partner(tid, ("Allison is a nurse", "life", NURSE, tid))]))
     H.run_pages(store, at)
 
     page = pages.load_page(store, "allison")

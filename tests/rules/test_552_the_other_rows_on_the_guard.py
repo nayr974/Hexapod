@@ -408,6 +408,9 @@ REAPPLIED = {
     ("residents", "extract_intents"): DURABLE,
     ("people", "nightly"): PEOPLE,
     ("people", "archive_onto"): people.ARCHIVE_STATE,
+    #: BRIEF 569: his answer written as a relation, and the boot's repair.
+    ("people", "answer_relation"): PEOPLE,
+    ("people", "repair"): PEOPLE,
 }
 
 #: The guarded rows by key: per module that may name it, the spellings it

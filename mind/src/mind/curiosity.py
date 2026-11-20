@@ -903,6 +903,18 @@ def resolve(
 
         told = people.told_fact(store, row, str(answer), curiosity=key, source=source,
                                 now=now)
+        #: BRIEF 569: "who is X to you?" -- his answer is X's relation, with
+        #: his words as its source; the row it answers is resolved above.
+        triggers = row.get("triggers")
+        whose = str(triggers.get(people.RELATION_OF) or "") \
+            if isinstance(triggers, Mapping) else ""
+        if whose:
+            try:
+                people.answer_relation(store, whose, str(answer), source=source,
+                                       curiosity=key, now=now)
+            except Exception:  # noqa: BLE001 - one answer never costs its resolver
+                log.warning("curiosity: %s's relation was not written", whose,
+                            exc_info=True)
 
     if frivolous:
         _stamp_refractory(store, key, question, now)

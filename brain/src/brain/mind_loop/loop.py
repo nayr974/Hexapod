@@ -2781,7 +2781,35 @@ class MindLoop:
         #: is why "registered" alone could not be the detector.
         self.registered_jobs = list(registered)
         self.superseded_names = sorted(superseded)
+        #: BRIEF 569: the landing's own pass over the people records, once
+        #: per boot, here because attach runs once per boot with the store.
+        self.people_repair = self._start_people_repair()
         return registered
+
+    def _start_people_repair(self) -> Any:
+        """BRIEF 569: `mind.people.repair` -- a relation or fact on a person's
+        record with no words of his cited is superseded (kept), the relation
+        set from his words if the store holds them, else he is asked once.
+        On a worker thread off the event loop when one runs (the faculties'
+        `to_thread` with the store), inline otherwise. Never raises."""
+        from mind import people as people_engine
+
+        def run() -> dict[str, Any]:
+            try:
+                got = people_engine.repair(self.store, now=self.now(), tz=self.config.tz)
+            except Exception:  # noqa: BLE001 - a repair never costs the boot
+                log.warning("mind: the people repair failed", exc_info=True)
+                return {}
+            if got.get("repaired"):
+                log.info("mind: people repaired %s (asked %s)",
+                         ", ".join(got["repaired"]), ", ".join(got["asked"]) or "none")
+            return got
+
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            return run()
+        return loop.create_task(asyncio.to_thread(run), name="people-repair")
 
 
 #: The ten specs (eleven, less task 300's `mind_taste`, which moved to

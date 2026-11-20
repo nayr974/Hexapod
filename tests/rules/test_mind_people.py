@@ -335,7 +335,11 @@ def test_remember_facts_state_rows_are_adopted_into_the_tier(store):
     6.4 will read". This is 6.4 reading it."""
     store.set("state", "fact.sam.pref.likes-his-coffee-black",
               {"json": {"who": "sam", "fact": "likes his coffee black", "kind": "pref",
-                        "provenance": "stated", "pin": False, "valid_until": None}},
+                        "provenance": "stated", "pin": False, "valid_until": None,
+                        #: BRIEF 569: the run of the turn that wrote it, as
+                        #: `remember_fact` writes it -- a row on a person's
+                        #: record is stated by him and cited.
+                        "run_id": "run-sam"}},
               writer="brain.tools.memory")
     record = people.new_record("sam", date=DAY.isoformat())
     assert people.adopt_tool_facts(store, record, date=DAY.isoformat()) == 1
