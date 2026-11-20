@@ -5,7 +5,8 @@ L1 the `show` card, L2 the `facts`, L3 the archive that is never auto-surfaced
 (`people.py:2-9,376-397`). The engine's whole job is that the tiers stay
 honest: a fact decays by its kind, a person's familiarity grows on a day they
 were actually here and decays when they were not, and nothing is recorded for
-someone perception never identified.
+someone perception never identified -- except (BRIEF 567) a person he spoke of
+as someone in his life, whose record has no face and claims no presence.
 
 Extraction bug 1, fixed here
 ----------------------------
@@ -314,6 +315,81 @@ CURATE_SCHEMA: dict[str, Any] = {
 }
 
 
+#: **BRIEF 567: A PERSON HE NAMES GETS A RECORD.** Ryan, decision 205: "And
+#: yes, a record for a named person like Allison." Before it only a face-
+#: enrolled person got a record (558 claim 2): someone known by name only was
+#: `fact.*` rows and a page, never a person. Now the nightly's ONE model call
+#: (`NAMED_CONSUMER`, `call_json(wait_held=True)`) is shown his day's turns,
+#: the person facts and pages that no record holds yet, and the records kept,
+#: and says who among them he spoke of AS SOMEONE IN HIS LIFE; a public
+#: figure, an author, a character or a name in passing is not, and no counter
+#: of mentions stands in for that judgement. Each such person becomes a
+#: record WITHOUT A FACE (`FACELESS_FIELD`), minted inside the nightly's
+#: guarded pass (`_nightly_pass`, the same `cas_update` the enrolled are made
+#: in). Its key is the enrolled one's (`slug` of the name), so a later face
+#: enrolment of that name is the same record (`admit`); the alias path (the
+#: names he uses for them, and the one matcher's alias rule) joins another
+#: name; a name the one matcher joins only by a shared word is held apart
+#: (`APART_FIELD`) and asked of him once (`curiosity.add`, `resolve_via`
+#: asked). A faceless record claims no presence: it has no `last_seen` and no
+#: sighting fields, seeds no "who is X" question from having been around, and
+#: is not curated from the day's digest of who was in the room.
+NAMED_CONSUMER = "people.named"
+NAMED_ORIGIN = "people"
+NAMED_EVENT = "named"
+JOINED_EVENT = "joined_face"
+FACELESS_FIELD = "faceless"
+ALIASES_FIELD = "aliases"
+RELATION_FIELD = "relation"
+FACT_KEYS_FIELD = "fact_keys"
+APART_FIELD = "apart_from"
+NAMED_SOURCE = "named"
+ASK_ROUTE = "asked"
+#: The bounds of what the call is shown: his newest turns of the day, each
+#: cut, and the facts and pages no record holds. A bound on the prompt's
+#: size, never a count of mentions.
+NAMED_TURNS = 60
+NAMED_TURN_CHARS = 300
+NAMED_FACTS_SHOWN = 40
+NAMED_MAX_TOKENS = 800
+ALIASES_KEEP = 6
+RELATION_CHARS = 120
+
+NAMED_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "additionalProperties": False,
+    "properties": {
+        "people": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "name": {"type": "string"},
+                    "aliases": {"type": "array", "items": {"type": "string"}},
+                    "relation": {"type": "string"},
+                    "in_his_life": {"type": "boolean"},
+                    "facts": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "text": {"type": "string"},
+                                "kind": {"type": "string", "enum": list(FACT_KINDS)},
+                                "provenance": {"type": "string",
+                                               "enum": list(PROVENANCES)},
+                            },
+                            "required": ["text", "kind", "provenance"],
+                        },
+                    },
+                },
+                "required": ["name", "aliases", "relation", "in_his_life", "facts"],
+            },
+        },
+    },
+    "required": ["people"],
+}
+
+
 # ------------------------------------------------------------------- rows
 
 
@@ -343,6 +419,118 @@ def new_record(name: str, *, date: str) -> dict[str, Any]:
         "notes": [],
         "_seq": 0,
     }
+
+
+
+def is_faceless(record: Mapping[str, Any] | None) -> bool:
+    """BRIEF 567: a record minted from his words, with no face enrolled yet."""
+    return isinstance(record, Mapping) and bool(record.get(FACELESS_FIELD))
+
+
+def new_faceless(name: str, *, date: str, aliases: Sequence[str] = (),
+                 relation: str = "") -> dict[str, Any]:
+    """BRIEF 567: `new_record` for a person he named, with no face: the same
+    record and key, no sighting (`last_seen` None) and the mark."""
+    record = new_record(name, date=date)
+    record.update({"last_seen": None, FACELESS_FIELD: True, ALIASES_FIELD: [],
+                   RELATION_FIELD: ""})
+    add_names(record, aliases)
+    if relation:
+        record[RELATION_FIELD] = truncate(" ".join(str(relation).split()), RELATION_CHARS)
+    return record
+
+
+def add_names(record: dict[str, Any], names: Sequence[Any]) -> list[str]:
+    """BRIEF 567: the other names he uses for a person, on the record (its own
+    name and a duplicate are not kept). Returns the names added."""
+    have = {slug(record.get("name")), slug(record.get("display"))}
+    kept = [str(a) for a in (record.get(ALIASES_FIELD) or ()) if slug(a)]
+    have |= {slug(a) for a in kept}
+    added: list[str] = []
+    for raw in names or ():
+        name = " ".join(str(raw or "").split())
+        key = slug(name)
+        if not key or key in have or key == PRIMARY or is_stranger_key(name):
+            continue
+        have.add(key)
+        added.append(name)
+    if added or ALIASES_FIELD in record:
+        record[ALIASES_FIELD] = (kept + added)[:ALIASES_KEEP]
+    return added
+
+
+def names_of(key: str, record: Mapping[str, Any]) -> list[str]:
+    """Every name a record goes by: its key, its display, its aliases."""
+    out = [str(key), str(record.get("display") or "")]
+    out += [str(a) for a in (record.get(ALIASES_FIELD) or ()) if isinstance(a, str)]
+    return [n for n in out if slug(n)]
+
+
+def alias_index(people: Mapping[str, Any]) -> dict[str, str]:
+    """BRIEF 567: THE ALIAS PATH. `{slug of a name: record key}` for every
+    record's names; a record's own key wins over another's alias."""
+    out: dict[str, str] = {}
+    for key, record in people.items():
+        if not isinstance(record, Mapping):
+            continue
+        for name in names_of(str(key), record)[1:]:
+            out.setdefault(slug(name), str(key))
+    for key in people:
+        out[slug(key)] = str(key)
+    return out
+
+
+def resolve_key(people: Mapping[str, Any], name: Any) -> str | None:
+    """The record key `name` is, by its own key or by a name the record goes
+    by (the alias path), or None."""
+    key = slug(name)
+    if not key:
+        return None
+    return alias_index(people).get(key)
+
+
+def same_person(people: Mapping[str, Any], names: Sequence[Any], *, lexicon: Any = None,
+                among: Sequence[str] | None = None) -> tuple[str, str]:
+    """BRIEF 567: is the person who goes by `names` one a record already holds?
+
+    `("same", key)` by the key or a name the record goes by (`alias_index`),
+    or by the one matcher's alias rule (`subject.match`, `VIA_ALIAS`: the
+    names his page goes by); `("doubt", key)` when the one matcher joins a
+    name of theirs to one of the record's on any other rule (a shared
+    distinctive word: "Allison Smith" and "Allison"), which is not sure;
+    `("new", "")` otherwise. `among` limits the records a doubt is read
+    against. He (`PRIMARY`) is never a match for anyone else. Pure."""
+    from . import subject
+
+    wanted = [" ".join(str(n or "").split()) for n in names]
+    wanted = [n for n in wanted if slug(n)]
+    index = alias_index(people)
+    for name in wanted:
+        if slug(name) in index:
+            return "same", index[slug(name)]
+    pool = [k for k in (among if among is not None else people) if k in people]
+    doubt = ""
+    for key in sorted(pool):
+        record = people[key]
+        if slug(key) == PRIMARY or not isinstance(record, Mapping):
+            continue
+        for mine in names_of(key, record):
+            for name in wanted:
+                got = subject.match(name, mine, lexicon)
+                if got and got.via == subject.VIA_ALIAS:
+                    return "same", str(key)
+                if got and not doubt:
+                    doubt = str(key)
+    return ("doubt", doubt) if doubt else ("new", "")
+
+
+def join_face(record: dict[str, Any], *, date: str) -> bool:
+    """BRIEF 567: a faceless record whose person is now enrolled: the mark
+    goes and the day is kept. Returns whether it changed."""
+    if not record.pop(FACELESS_FIELD, None):
+        return False
+    record["face_joined"] = date
+    return True
 
 
 def load(store: StoreLike) -> dict[str, Any]:
@@ -452,10 +640,15 @@ def note_seen(store: StoreLike, name: Any, *, at: float, tz: str = DEFAULT_TZ,
         own = state is None
         state = load(store) if own else state
         people = dict(state.get("people") or {})
+        #: BRIEF 567: a name a record goes by (the alias path) is that record.
+        key = resolve_key(people, key) or key
         raw = people.get(key)
         if not isinstance(raw, Mapping):
             return None
         record = dict(raw)
+        #: BRIEF 567: a sighting is perception naming a face, so a record he
+        #: had only named is joined by it here, the same as at the nightly.
+        join_face(record, date=local_date(float(at), tz))
         at = float(at)
         prev = as_float(record.get("last_seen_ts"))
         if prev and at <= prev:
@@ -1091,15 +1284,24 @@ def adopt_tool_facts(store: StoreLike, record: dict[str, Any], *, date: str) -> 
     marked `withdrawn` so `decay_facts` archives it under that word.
     """
     name = str(record.get("name") or "")
+    #: BRIEF 567: the rows under every name the record goes by, by the
+    #: fact grammar's own speller too (`key_slug`, hyphened: `mary-ann`).
+    prefixes = sorted({name, *(key_slug(n, limit=24) for n in names_of(name, record))} - {""})
+    rows: list[Mapping[str, Any]] = []
     try:
-        rows = store.query("state", where={"key": {"like": f"{FACT_KEY_PREFIX}{name}.%"}},
-                           limit=200)
+        for prefix in prefixes:
+            rows += store.query("state",
+                                where={"key": {"like": f"{FACT_KEY_PREFIX}{prefix}.%"}},
+                                limit=200)
     except Exception:  # noqa: BLE001
         return 0
     added = 0
+    pointed: set[str] = set()
     for row in rows:
         payload = row.get("json")
         if not isinstance(payload, Mapping):
+            continue
+        if str(row.get("key") or "") in pointed:
             continue
         if not tool_fact_in_force(payload, date=date):
             status = str(payload.get("status") or "")
@@ -1116,6 +1318,11 @@ def adopt_tool_facts(store: StoreLike, record: dict[str, Any], *, date: str) -> 
             valid_until=payload.get("valid_until"),
         )
         added += 1 if made else 0
+        pointed.add(str(row.get("key") or ""))
+    #: BRIEF 567: the record POINTS to the rows it holds (they stay as they
+    #: are; nothing is deleted), for a faceless record and an enrolled one.
+    if pointed or FACT_KEYS_FIELD in record:
+        record[FACT_KEYS_FIELD] = sorted(k for k in pointed if k)
     return added
 
 
@@ -1355,6 +1562,225 @@ def wants_model(record: Mapping[str, Any], *, date: str) -> bool:
     return _days_between(record.get("last_seen") or date, date) <= SEEN_RECENT_DAYS
 
 
+
+# ------------------------------------------- BRIEF 567: a person he names
+
+
+def named_sources(store: StoreLike, state: Mapping[str, Any], digest: Any,
+                  target_date: _date, *, tz: str = DEFAULT_TZ) -> dict[str, Any]:
+    """What the leg's one call is shown: his turns of the robot-day (the live
+    session, his sources only), the person facts in force that no record holds
+    (`fact.<who>.*`, not his own, by the pages' own test of a person), the
+    person pages that no record holds, and the records kept. Reads only;
+    never raises (a read that fails shows nothing)."""
+    from . import interests, pages
+
+    day = target_date.isoformat()
+    people = dict(state.get("people") or {})
+    held = {key_slug(n, limit=24) for k, r in people.items() if isinstance(r, Mapping)
+            for n in names_of(str(k), r)}
+    forgotten = {slug(n) for n in (state.get("forgotten") or ())}
+    out: dict[str, Any] = {"turns": [], "facts": {}, "pages": {}, "known": []}
+    session = str(getattr(digest, "session_id", "") or "")
+    try:
+        turns = interests.his_turns(store, target_date, tz=tz, session_id=session)
+    except Exception:  # noqa: BLE001 - a read never costs the pass
+        log.warning("people: his turns could not be read", exc_info=True)
+        turns = []
+    out["turns"] = [{"ref": f"t{t.get('id')}",
+                     "text": truncate(" ".join(str(t.get("text") or "").split()),
+                                      NAMED_TURN_CHARS)}
+                    for t in turns[-NAMED_TURNS:]]
+    try:
+        rows = store.query("state", where={"key": {"like": f"{FACT_KEY_PREFIX}%"}},
+                           order="key")
+    except Exception:  # noqa: BLE001
+        log.warning("people: the fact rows could not be read", exc_info=True)
+        rows = []
+    shown = 0
+    for row in rows:
+        key, payload = str(row.get("key") or ""), row.get("json")
+        who = pages.fact_who(key)
+        if not who or who == PRIMARY or who in held or not isinstance(payload, Mapping):
+            continue
+        name = str(payload.get("who") or who)
+        if slug(name) in forgotten or is_stranger_key(name) or shown >= NAMED_FACTS_SHOWN:
+            continue
+        if not payload.get("fact") or not tool_fact_in_force(payload, date=day):
+            continue
+        try:
+            if not pages._keys_a_person(store, payload):
+                continue
+        except Exception:  # noqa: BLE001 - by key when it cannot be read
+            pass
+        entry = out["facts"].setdefault(who, {"name": name, "facts": [], "keys": []})
+        entry["facts"].append(truncate(str(payload["fact"]), 300))
+        entry["keys"].append(key)
+        shown += 1
+    try:
+        istate = interests.load(store)
+        for entry in interests.entries(istate, status=None):
+            if interests.kind_of(entry) != interests.KIND_PERSON or entry.get(
+                    interests.FORGOTTEN_FIELD) or entry.get(interests.MERGED_INTO_FIELD):
+                continue
+            pid = str(entry.get(interests.ID_FIELD) or "")
+            if not pid or pid == PRIMARY or pid in held or pid in out["pages"]:
+                continue
+            page = pages.load_page(store, pid) or {}
+            out["pages"][pid] = {
+                "name": str(entry.get("topic") or pid),
+                "names": [str(n) for n in (entry.get(interests.NAMES_FIELD) or ())],
+                "gist": truncate(" ".join(str(page.get("gist") or "").split()), 300)}
+    except Exception:  # noqa: BLE001 - a read never costs the pass
+        log.warning("people: the person pages could not be read", exc_info=True)
+    out["known"] = sorted(str(r.get("display") or k) for k, r in people.items()
+                          if isinstance(r, Mapping) and slug(k) != PRIMARY)
+    return out
+
+
+def named_messages(sources: Mapping[str, Any]) -> list[dict[str, str]]:
+    """The one call's prompt. The judgement asked for is the brief's: is this
+    someone in HIS life, as he spoke of them, or a name in passing."""
+    body = ["His words today:"]
+    body += [f"[{t['ref']}] {t['text']}" for t in sources.get("turns") or ()] or ["(none)"]
+    body += ["", "Facts already kept about people with no record:"]
+    facts = sources.get("facts") or {}
+    body += [f"- {v['name']}: {f}" for v in facts.values() for f in v["facts"]] or ["(none)"]
+    body += ["", "Pages already kept about people with no record:"]
+    page_rows = sources.get("pages") or {}
+    body += [f"- {v['name']}" + (f" (also {', '.join(v['names'])})" if v["names"] else "")
+             + (f": {v['gist']}" if v["gist"] else "") for v in page_rows.values()] or ["(none)"]
+    body += ["", "People I already keep a record of: "
+             + (", ".join(sources.get("known") or ()) or "(none)")]
+    system = (
+        "You keep the robot's record of the people in Ryan's life. From his"
+        " words and what is already kept, list each person he spoke of as"
+        " someone in his life: family, a partner, a friend, a colleague, a"
+        " neighbour. A public figure, an author, an artist, a character, or a"
+        " name he only mentioned in passing is NOT someone in his life: give"
+        " them in_his_life false. For each person: their name as he says it,"
+        " other names he uses for them, how they relate to him in his own words"
+        " (\"my partner\"), and only lasting things he said about them (not a"
+        " passing mood). Use only names that appear above. Never list Ryan."
+    )
+    return [{"role": "system", "content": system},
+            {"role": "user", "content": "\n".join(body)}]
+
+
+def _named_call(store: StoreLike, digest: Any, state: Mapping[str, Any],
+                target_date: _date, *, tz: str) -> dict[str, Any]:
+    """BRIEF 567: THE LEG'S ONE MODEL CALL, made before the guarded pass (so
+    a moved row never asks twice) and only when there is something to judge.
+    `{payload, why, sources, words}`; `words` is every word it was shown, the
+    grounding a name must have."""
+    sources = named_sources(store, state, digest, target_date, tz=tz)
+    out: dict[str, Any] = {"payload": None, "why": "nothing to judge", "sources": sources,
+                           "words": set()}
+    if not (sources["turns"] or sources["facts"] or sources["pages"]):
+        return out
+    texts = [t["text"] for t in sources["turns"]]
+    texts += [f"{v['name']} {' '.join(v['facts'])}" for v in sources["facts"].values()]
+    texts += [f"{v['name']} {' '.join(v['names'])} {v['gist']}"
+              for v in sources["pages"].values()]
+    texts += list(sources["known"])
+    out["words"] = {w for t in texts for w in slug(t).split()}
+    messages = named_messages(sources)
+    payload, why = call_json(
+        digest, messages, NAMED_SCHEMA, schema_name="people_named",
+        deadline_s=sized_deadline_s(messages, NAMED_MAX_TOKENS, floor=MODEL_TIMEOUT_S),
+        max_tokens=NAMED_MAX_TOKENS, consumer=NAMED_CONSUMER,
+        #: BRIEF 562: every nightly call waits out a hold.
+        wait_held=True)
+    out["payload"], out["why"] = payload, why
+    return out
+
+
+def _ask_text(name: str, other: str) -> str:
+    return f"Is {name} the same person as {other}, or someone else?"
+
+
+def admit(people: dict[str, Any], name: str, *, day: str, lexicon: Any = None,
+          faceless: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    """BRIEF 567: the enrolment gate's step for one enrolled name, on the row
+    handed in (mutated). A faceless record it is (by key or the alias path)
+    JOINS it; a faceless record the one matcher only half-joins is held apart
+    from the new record and asked about; else the record is minted as before.
+    `{key, via, ask}`. Saves nothing. Pure on `people`."""
+    pool = [k for k, r in people.items() if is_faceless(r)]
+    how, other = same_person(people, [name], lexicon=lexicon, among=pool)
+    if how == "same":
+        record = dict(people[other])
+        joined = join_face(record, date=day)
+        people[other] = record
+        via = "name" if slug(other) == slug(name) else "alias"
+        return {"key": other, "via": via if joined else "", "ask": None}
+    key = slug(name)
+    if key in people:
+        return {"key": key, "via": "", "ask": None}
+    record = new_record(name, date=day)
+    ask = None
+    if how == "doubt":
+        record[APART_FIELD] = [other]
+        ask = (key, other)
+    people[key] = record
+    return {"key": key, "via": "", "ask": ask}
+
+
+def apply_named(people: dict[str, Any], payload: Mapping[str, Any] | None, *, day: str,
+                words: set[str], lexicon: Any = None,
+                forgotten: set[str] | frozenset[str] = frozenset()) -> dict[str, Any]:
+    """BRIEF 567: the call's answer on the row handed in (mutated). Each person
+    it says is in his life, by a name the rows it was shown carry, is found
+    (`same_person`) or minted faceless; their aliases, relation (his words,
+    kept once set) and facts (`add_fact`, under the existing decay) go on the
+    record. A doubtful match is minted apart and asked about once. Saves
+    nothing. `{minted, added, apart, asks}`."""
+    out: dict[str, Any] = {"minted": [], "added": {}, "apart": [], "asks": []}
+    for row in (payload or {}).get("people") or ():
+        if not isinstance(row, Mapping) or row.get("in_his_life") is not True:
+            continue
+        name = " ".join(str(row.get("name") or "").split())
+        key = slug(name)
+        if not key or key == PRIMARY or key in forgotten or is_stranger_key(name):
+            continue
+        if not set(key.split()) <= words:
+            continue  # a name the rows it was shown never carry
+        aliases = [a for a in (row.get("aliases") or ()) if isinstance(a, str)
+                   and slug(a) and set(slug(a).split()) <= words]
+        how, other = same_person(people, [name, *aliases], lexicon=lexicon)
+        if how == "same":
+            record = dict(people[other])
+        else:
+            if key in people:
+                continue
+            record = new_faceless(name, date=day)
+            if how == "doubt":
+                record[APART_FIELD] = [other]
+                out["apart"].append(key)
+                out["asks"].append((key, other))
+            out["minted"].append(key)
+            other = key
+        add_names(record, aliases if slug(record.get("name")) == key else [name, *aliases])
+        relation = " ".join(str(row.get("relation") or "").split())
+        if relation and not record.get(RELATION_FIELD):
+            record[RELATION_FIELD] = truncate(relation, RELATION_CHARS)
+        if not record.get("summary") and record.get(RELATION_FIELD) and is_faceless(record):
+            record["summary"] = truncate(f"{record.get('display')}: "
+                                         f"{record[RELATION_FIELD]}", SUMMARY_CHARS)
+        added = 0
+        for fact in row.get("facts") or ():
+            if isinstance(fact, Mapping) and add_fact(
+                    record, fact.get("text"), kind=str(fact.get("kind") or "event"),
+                    provenance=str(fact.get("provenance") or "stated"), date=day,
+                    source=NAMED_SOURCE):
+                added += 1
+        if added:
+            note_bump(record)
+            out["added"][other] = added
+        people[other] = record
+    return out
+
+
 # ------------------------------------------------------------- the faculty
 
 
@@ -1373,13 +1799,30 @@ def _nightly_pass(store: StoreLike, digest: Any, d: Digest, state: dict[str, Any
 
     # Enrollment: a digest name is only admitted if perception knows it. "never
     # infer a visitor" is the digest prompt's rule; this is the store's.
-    for name in d.names:
+    #: BRIEF 567: through `admit`, so an enrolled name a faceless record
+    #: already is (by key or alias) joins it rather than making a second.
+    lexicon = memo.get("lexicon")
+    joined: list[dict[str, Any]] = []
+    asks: list[tuple[str, str]] = []
+    admitted = [name for name in d.names if slug(name) in known]
+    admitted += sorted(seen & known - tombstoned)
+    for name in admitted:
         key = slug(name)
-        if key and key in known and key not in people:
-            people[key] = new_record(name, date=day)
-    for key in seen & known - tombstoned:
-        if key not in people:
-            people[key] = new_record(key, date=day)
+        if not key or key in tombstoned:
+            continue
+        got = admit(people, name, day=day, lexicon=lexicon)
+        if got["via"]:
+            joined.append({"person": got["key"], "via": got["via"], "as": key})
+        if got["ask"]:
+            asks.append(got["ask"])
+    #: The sightings, by record: a name a record goes by is that record.
+    index = alias_index(people)
+    seen = {index.get(k, k) for k in seen}
+    #: BRIEF 567: the one call's answer, minted onto the row as it is now.
+    named = apply_named(people, (memo.get("named") or {}).get("payload"), day=day,
+                        words=set((memo.get("named") or {}).get("words") or ()),
+                        lexicon=lexicon, forgotten=tombstoned)
+    asks += named["asks"]
 
     healthy = True
     curated: list[str] = []
@@ -1397,7 +1840,12 @@ def _nightly_pass(store: StoreLike, digest: Any, d: Digest, state: dict[str, Any
         adopt_tool_facts(store, record, date=day)
         archived = decay_facts(record, date=day, taste_words=taste_words)
         note_text = d.note_for(record.get("display") or key)
-        if wants_model(record, date=day) and (note_text or d.day_summary or record.get("notes")):
+        #: BRIEF 567: a faceless record is not curated from the day of who
+        #: was in the room; its facts are the named call's and his rows'.
+        if is_faceless(record):
+            pass
+        elif wants_model(record, date=day) and (note_text or d.day_summary
+                                                or record.get("notes")):
             if key not in memo["curation"]:
                 curate = curate_messages(
                     record, digest=d, note=note_text,
@@ -1426,7 +1874,8 @@ def _nightly_pass(store: StoreLike, digest: Any, d: Digest, state: dict[str, Any
                     note_bump(record)
         archived_of[key] = list(archived)
         record["status"] = status_for(record, date=day)
-        if key not in memo["seeds"]:
+        #: BRIEF 567: "they have been around" is never said of a faceless one.
+        if key not in memo["seeds"] and not is_faceless(record):
             memo["seeds"][key] = seam_curiosity(store, record, date=day)
         people[key] = record
 
@@ -1434,7 +1883,8 @@ def _nightly_pass(store: StoreLike, digest: Any, d: Digest, state: dict[str, Any
     state["version"] = STATE_VERSION
     return {"people": people, "seen": seen, "curated": curated, "healthy": healthy,
             "archived": archived_of,
-            "seeds": [k for k in (memo["seeds"].get(p) for p in people) if k]}
+            "seeds": [k for k in (memo["seeds"].get(p) for p in people) if k],
+            "joined": joined, "named": named, "asks": asks}
 
 
 def nightly(store: StoreLike, digest: Any, target_date: _date, *,
@@ -1460,6 +1910,12 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     #: each person's curation answer, the tombstone rows and the curiosity
     #: seeds are recorded the first time (`memo`) and only re-applied.
     memo: dict[str, Any] = {"curation": {}, "tombstoned": set(), "seeds": {}}
+    #: BRIEF 567: the one matcher's lexicon and the leg's one call, read and
+    #: asked before the guarded pass, so a moved row re-applies, never re-asks.
+    from . import subject
+
+    memo["lexicon"] = subject.lexicon(store)
+    memo["named"] = _named_call(store, digest, load(store), target_date, tz=tz)
     out: dict[str, Any] = {}
 
     def op(state: dict[str, Any]) -> None:
@@ -1477,6 +1933,7 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     archive_onto(store, out["archived"])
     people, seen, curated, seeds = (out["people"], out["seen"], out["curated"],
                                     out["seeds"])
+    named = _after_named(store, out, memo["named"], day=day, now=now)
     healthy, tombstoned_now = out["healthy"], sorted(memo["tombstoned"])
     gap = "no opinions engine in this slice: the A3 warmth blend and the C1→A3 seam are skipped"
     record_gap(store, "relationships", gap)
@@ -1488,7 +1945,46 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     }, writer=WRITER)
     return {"ok": True, "date": day, "people": len(people), "seen": sorted(seen),
             "curated": curated, "seeds": seeds, "people_run": healthy, "gap": gap,
-            "tombstoned": tombstoned_now}
+            "tombstoned": tombstoned_now, "named": named}
+
+
+def _after_named(store: StoreLike, out: Mapping[str, Any], call: Mapping[str, Any], *,
+                 day: str, now: float) -> dict[str, Any]:
+    """BRIEF 567: after the pass landed, its side effects, once: a ledger row
+    per face joined, the question put to him for each pair held apart (by
+    the existing ask route: `curiosity.add`, `resolve_via` asked), and one
+    `named` row of what the call did."""
+    from . import curiosity
+
+    people = out.get("people") or {}
+    for row in out.get("joined") or ():
+        append_ledger(store, LEDGER_SOURCE, {"event": JOINED_EVENT, "date": day, **row},
+                      writer=WRITER)
+    asked: list[str] = []
+    for key, other in dict.fromkeys(tuple(a) for a in out.get("asks") or ()):
+        mine, theirs = people.get(key) or {}, people.get(other) or {}
+        question = _ask_text(str(mine.get("display") or key),
+                             str(theirs.get("display") or other))
+        try:
+            made = curiosity.add(store, question, now=now,
+                                 about=str(mine.get("display") or key),
+                                 resolve_via=ASK_ROUTE, origin=NAMED_ORIGIN)
+        except Exception:  # noqa: BLE001 - the record stands; the question is lost
+            log.warning("people: the question about %s was not asked", key, exc_info=True)
+            continue
+        if made.get("key"):
+            asked.append(str(made["key"]))
+    named = dict(out.get("named") or {})
+    result = {"minted": list(named.get("minted") or ()),
+              "added": dict(named.get("added") or {}),
+              "apart": list(named.get("apart") or ()), "asked": asked,
+              "joined": [r["person"] for r in out.get("joined") or ()],
+              "called": call.get("why") != "nothing to judge",
+              "why": str(call.get("why") or "")}
+    if result["called"] or result["joined"]:
+        append_ledger(store, LEDGER_SOURCE, {"event": NAMED_EVENT, "date": day, **result},
+                      writer=WRITER)
+    return result
 
 
 def _taste_words(store: StoreLike) -> list[str]:
@@ -1546,7 +2042,10 @@ __all__ = [
     "TOLD_PROVENANCE",
     "add_fact",
     "adopt_tool_facts",
+    "admit",
+    "alias_index",
     "apply_curation",
+    "apply_named",
     "archive_slice",
     "arrival_events",
     "cadence_days",
@@ -1557,13 +2056,17 @@ __all__ = [
     "fact_key",
     "familiarity_step",
     "forget",
+    "is_faceless",
     "is_stranger_key",
     "key_slug",
     "load",
+    "new_faceless",
     "new_record",
     "nightly",
     "note",
     "record_key_for",
+    "resolve_key",
+    "same_person",
     "register_faculties",
     "save",
     "seam_curiosity",

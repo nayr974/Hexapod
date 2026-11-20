@@ -1046,6 +1046,14 @@ def member_text(store: StoreLike, m: Mapping[str, Any], *, day: str | None = Non
                      for f in (record.get("facts") or ())
                      if isinstance(f, Mapping) and not f.get("withdrawn")
                      and str(f.get("source") or "") != "remember_fact"][:RECORD_FACTS]
+            if people.is_faceless(record):
+                #: BRIEF 567: a person he named and no face: nothing of
+                #: having met or seen them, the relation in his words.
+                relation = " ".join(str(record.get(people.RELATION_FIELD) or "").split())
+                return when, (f"someone he has told me about (since {record.get('first_met')})"
+                              + (f', in his words "{relation}"' if relation else "")
+                              + ("; on the record: " + "; ".join(f for f in facts if f)
+                                 if any(facts) else ""))
             return when, (f"someone I have met (first {record.get('first_met')}, last seen "
                           f"{record.get('last_seen')})" + (f": {summary}" if summary else "")
                           + ("; on the record: " + "; ".join(f for f in facts if f)

@@ -1575,6 +1575,9 @@ KNOWN_PEOPLE_BUDGET_TOKENS = 120
 #: still under its token budget, and past that the oldest-seen names are the
 #: ones a near-homophone is least likely to be about.
 KNOWN_PEOPLE_MAX = 24
+#: BRIEF 567: how many of his words for a faceless person's relation ride
+#: beside the name ("my partner"), so the block stays inside its budget.
+KNOWN_RELATION_WORDS = 6
 
 #: **NO STAMP IN THE RECORD TOTALLY ORDERS IT, so the order is spelled out.**
 #: Measured on the live store (gx10-1, 2026-10-25, 12 records): `last_noted`
@@ -1651,7 +1654,13 @@ def render_known_people(people: Mapping[str, Any] | None, *,
         #: is still someone the robot knows, and the slug is derived from the
         #: name it was first told -- 12 of 12 carry `display` on the live store
         #: today, so this is the untested branch and is recorded as one.
-        names.append(name or slug)
+        name = name or slug
+        #: BRIEF 567: a person he named and no face carries how he spoke of
+        #: them, in his words, and nothing about being seen or in the room.
+        relation = record.get("relation") if record.get("faceless") else None
+        if isinstance(relation, str) and " ".join(relation.split()):
+            name = f'{name} ("{" ".join(relation.split()[:KNOWN_RELATION_WORDS])}")'
+        names.append(name)
     #: The budget is a CEILING ON THE BLOCK, paid by dropping names from the
     #: END -- the oldest-seen -- and never by cutting the sentence, which is
     #: the part that does the work. A truncated instruction is worse than a
