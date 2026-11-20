@@ -2535,7 +2535,13 @@ failed` lines. ALLISON'S RECORD IS WRONG: relation "colleague" (she is his partn
 NOW 569. Cards: due 22, calls 16, written 11, failed 1 (wingspan-game BadJson at char 3,365), unreached 10
 by the leg's 780 s wall (~49 s a card): 570. Questions: 37 armed, 4 rearmed; of the 18, 13 open, 5 still
 archived on the old reason. Links: proposed 132, kept 6, refused 15. NOT a full night for 549's count.
-Next: 569 -> 570; the 11-21 08:45Z window read; 549 on a go; HIS WORD on rest-while-present and the mute damper; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+569 DONE (2026-11-20 10:45Z; a1efac35 on origin, restart 10:34:42Z 11-20, ten minutes W0 E0). A relation or fact goes on a
+person's record only with his quoted words; RULED (b): his reply to the robot's own question about the
+person counts whatever its source tag, by `cooling._reply` and ASKED_WINDOW_S (60 s). Allison: "my
+partner", source turn 29631 "She's my partner." (question 29630); "colleague" and the 3 guesses
+superseded; no question armed. Finding, 571: settle read only voice/web, so his overheard replies were
+scored unanswered and the acts cooled.
+Next: 570 -> 571; the 11-21 08:45Z window read; 549 on a go; HIS WORD on rest-while-present and the mute damper; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2976,7 +2982,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 569 (`docs/tasks/569-a-named-persons-record-says-only-what-he-said.md`): NOW; then 570 (`docs/tasks/570-the-card-pass-runs-until-the-windows-end.md`); then the 11-21 08:45Z window read (Allison's record; questions armed and spoken; cards due, written, held, unreached, failed; links proposed/kept/refused; holds and dates carried over); 549 waits for a go after three full nights of links (none yet). 476-568 LANDED (567: 9b128c55); 518, 523, 524, 529, 558, 565 reads.
+2a. 570 (`docs/tasks/570-the-card-pass-runs-until-the-windows-end.md`): NOW; then 571 (`docs/tasks/571-his-reply-counts-as-a-reply-when-it-was-filed-as-overheard.md`); then the 11-21 08:45Z window read (Allison's record; questions armed and spoken; cards due, written, held, unreached, failed; links proposed/kept/refused; holds and dates carried over); 549 waits for a go after three full nights of links (none yet). 476-569 LANDED (569: a1efac35); 518, 523, 524, 529, 558, 565 reads.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
