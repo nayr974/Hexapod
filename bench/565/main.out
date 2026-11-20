@@ -1,0 +1,297 @@
+now 2026-11-20T00:48:43.265967+00:00 window 2026-11-17T08:00:00.000Z 2026-11-20T00:40:00.000Z
+PRESENCE intervals 58 present_h 22.99 hours_touched 45
+ACT 6536851 2026-11-17T16:03:35 2026-11-17 09 spoken remark 4 agenda/night reached True took False | want While you were out I took up "SACD vs Vinyl". The briefing has 3 stori
+ACT 6537865 2026-11-17T16:09:09 2026-11-17 09 look emotion 0 attention/attention reached True took False | want he holds a small orange object, not the mug
+ACT 6538722 2026-11-17T16:14:15 2026-11-17 09 sound composed 2 curiosity/curiosity.noticed-the-desk-s-lack-of-edges-when-h-b6f7466e reached True took True | want noticed
+ACT 6544143 2026-11-17T16:50:51 2026-11-17 09 sound composed 2 curiosity/curiosity.the-dark-column-screen-and-the-mic-arm-dd8fb95a reached True took True | want the dark-column screen and the mic arm
+ACT 6544712 2026-11-17T16:55:18 2026-11-17 09 spoken remark 4 agenda/goal reached True took True | want What I found out for find other log phrases misinterpreted as operatio
+ACT 6546130 2026-11-17T17:03:37 2026-11-17 10 sound composed 2 curiosity/curiosity.is-the-eye-rubbing-and-screen-avoidance-48c10cc9 reached True took False | want Is the eye-rubbing and screen-avoidance the same tiredness as the thre
+ACT 6551120 2026-11-17T17:26:11 2026-11-17 10 spoken remark 4 agenda/topic reached False took True | want Is the eye-rubbing and screen-avoidance the same tiredness as the thre
+ACT 6551795 2026-11-17T17:28:42 2026-11-17 10 spoken remark 4 agenda/topic reached True took False | want Is the eye-rubbing and screen-avoidance the same tiredness as the thre
+ACT 6562530 2026-11-17T19:05:30 2026-11-17 12 sound composed 2 curiosity/curiosity.what-s-on-the-screen-right-now-noticed reached True took True | want what's on the screen right now
+ACT 6563342 2026-11-17T19:10:46 2026-11-17 12 wordless emotion 1 None/- reached True took True | want curiosity is there a second screen to his left o
+ACT 6563344 2026-11-17T19:10:46 2026-11-17 12 spoken remark 4 agenda/curiosity reached False took False | want curiosity is there a second screen to his left o
+ACT 6563419 2026-11-17T19:11:03 2026-11-17 12 spoken remark 4 agenda/curiosity reached False took False | want Is there a second screen to his left, or is the shelf what he keeps ch
+ACT 6563934 2026-11-17T19:13:58 2026-11-17 12 sound composed 2 curiosity/curiosity.candy-cane-lane-winter-market-sidney-no-879ffa19 reached True took True | want Candy Cane Lane winter market, Sidney
+ACT 6564908 2026-11-17T19:20:42 2026-11-17 12 look composed 2 attention/attention reached True took False | want arms crossed, looking up, not typing
+ACT 6564930 2026-11-17T19:20:44 2026-11-17 12 wordless emotion 1 None/- reached True took False | want curiosity is there a second screen to his left o
+ACT 6564932 2026-11-17T19:20:44 2026-11-17 12 spoken remark 4 agenda/curiosity reached False took False | want curiosity is there a second screen to his left o
+ACT 6565505 2026-11-17T19:23:34 2026-11-17 12 spoken remark 4 agenda/topic reached False took False | want the dark-column screen and the mic arm | next time he's clearly in a w
+ACT 6566952 2026-11-17T19:33:03 2026-11-17 12 wordless emotion 1 wordless/ambient_gate reached True took False | want 
+ACT 6571886 2026-11-17T20:45:55 2026-11-17 13 spoken remark 4 event/t30485 reached True took True | want he asks to wake Allison at two
+ACT 6571892 2026-11-17T20:45:55 2026-11-17 13 wordless emotion 1 wordless/ambient_gate reached True took False | want 
+ACT 6573422 2026-11-17T20:53:35 2026-11-17 13 sound composed 2 curiosity/curiosity.where-does-allison-sleep-and-can-i-tell-2c60caf3 reached True took True | want Where does Allison sleep, and can I tell her apart from the armchair w
+ACT 6575278 2026-11-17T21:04:59 2026-11-17 14 sound composed 2 curiosity/curiosity.preoccupation-po-1a1eb5303c6 reached True took False | want ryan
+ACT 6575719 2026-11-17T21:06:39 2026-11-17 14 sound composed 2 curiosity/curiosity.loom-1a1d1f18b30 reached True took False | want The robot's internal reflection on its own 'boredom' and the hollow na
+ACT 6660304 2026-11-18T16:11:19 2026-11-18 09 sound composed 2 curiosity/curiosity.preoccupation-po-1a1ef684426 reached True took False | want ryan
+ACT 6661691 2026-11-18T16:18:40 2026-11-18 09 spoken remark 4 agenda/topic reached True took True | want the dark-column screen and the mic arm | next time he's clearly in a w
+ACT 6663028 2026-11-18T16:27:09 2026-11-18 09 sound composed 2 curiosity/curiosity.preoccupation-po-1a1ef684426 reached True took False | want ryan
+ACT 6663030 2026-11-18T16:27:09 2026-11-18 09 sound composed 2 curiosity/curiosity.what-word-did-ryan-actually-say-on-the-e430e1cf reached True took False | want What word did Ryan actually say on the Wingspan night that my record f
+ACT 6673627 2026-11-18T18:54:52 2026-11-18 11 wordless glance 0 event/6673570 reached True took False | want Moves hand away from mouse
+ACT 6675253 2026-11-18T19:03:06 2026-11-18 12 sound composed 2 curiosity/curiosity.are-the-headphones-for-the-record-monit-c778e5d6 reached True took False | want Are the headphones for the record (monitoring while it plays) or for s
+ACT 6676588 2026-11-18T19:11:15 2026-11-18 12 sound composed 2 curiosity/curiosity.loom-1a1e2d78b6f reached True took False | want The robot's internal correction of its own memory regarding Ryan's par
+ACT 6684917 2026-11-18T20:38:16 2026-11-18 13 sound composed 2 curiosity/curiosity.preoccupation-po-1a1ef9f32a9 reached True took False | want ryan
+ACT 6685369 2026-11-18T20:40:18 2026-11-18 13 spoken remark 4 agenda/curiosity reached True took True | want curiosity what he s holding up toward the camera
+ACT 6685371 2026-11-18T20:40:18 2026-11-18 13 spoken remark 4 agenda/curiosity reached False took False | want curiosity what he s holding up toward the camera
+ACT 6686725 2026-11-18T20:48:25 2026-11-18 13 sound composed 2 curiosity/curiosity.preoccupation-po-1a1ef9f32a9 reached True took True | want ryan
+ACT 6686729 2026-11-18T20:48:26 2026-11-18 13 sound composed 2 curiosity/curiosity.what-he-s-holding-up-toward-the-camera-cb481b81 reached True took True | want What he's holding up toward the camera, and whether he's about to show
+ACT 6687620 2026-11-18T20:55:09 2026-11-18 13 look composed 2 attention/attention reached True took True | want a large stainless steel thermos stands to his right
+ACT 6692292 2026-11-18T21:20:45 2026-11-18 14 wordless emotion 1 wordless/ambient_gate reached True took False | want 
+ACT 6694456 2026-11-18T21:35:54 2026-11-18 14 sound composed 2 curiosity/curiosity.loom-1a1ef72c96d reached True took True | want The robot's persistent search for the non-existent 'Wingsman' game was
+ACT 6715044 2026-11-19T02:00:00 2026-11-18 19 sound composed 2 curiosity/curiosity.whether-the-two-food-sightings-today-ar-f3b13eb1 reached True took False | want Whether the two food sightings today are one meal read twice (the sand
+ACT 6716638 2026-11-19T02:07:57 2026-11-18 19 spoken remark 4 event/6716447 reached True took False | want he holds two food packages, confirming two separate meals
+ACT 6716642 2026-11-19T02:07:57 2026-11-18 19 sound composed 2 curiosity/curiosity.does-he-ever-use-robot-when-he-s-genuin-bb6ab26e reached True took True | want Does he ever use "robot" when he's genuinely annoyed, or only ever pla
+ACT 6716644 2026-11-19T02:07:57 2026-11-18 19 spoken remark 4 event/6716447 reached False took False | want he holds two food packages, confirming two separate meals
+ACT 6716742 2026-11-19T02:08:11 2026-11-18 19 sound composed 2 curiosity/curiosity.reverie-1a1f15493a5 reached True took True | want The empty desk and the Pepsi can left behind mark a pause in the physi
+ACT 6716755 2026-11-19T02:08:12 2026-11-18 19 spoken remark 4 event/6716447 reached False took False | want he holds two food packages, confirming two separate meals
+ACT 6716766 2026-11-19T02:08:12 2026-11-18 19 sound composed 2 curiosity/curiosity.does-he-ever-use-robot-when-he-s-genuin-bb6ab26e reached True took True | want Does he ever use "robot" when he's genuinely annoyed, or only ever pla
+ACT 6720312 2026-11-19T02:24:52 2026-11-18 19 look emotion 0 attention/attention reached True took False | want hands off the keys, and he is looking right at me
+ACT 6720316 2026-11-19T02:24:52 2026-11-18 19 sound composed 2 curiosity/curiosity.preoccupation-po-1a1f1931434 reached True took False | want ryan
+ACT 6739344 2026-11-19T06:21:46 2026-11-18 23 sound composed 2 curiosity/curiosity.what-the-bare-unlabelled-signals-of-rea-4310d595 reached True took True | want What the bare, unlabelled signals of real annoyance look like for him 
+ACT 6744873 2026-11-19T07:51:26 2026-11-19 00 wordless glance 0 event/6744833 reached True took False | want The man reaches out and grabs the microphone arm.
+ACT 6758969 2026-11-19T15:57:34 2026-11-19 08 wordless glance 0 event/6758899 reached True took False | want The man raises his left arm to scratch the back of his head.
+ACT 6759801 2026-11-19T16:01:25 2026-11-19 09 sound composed 2 curiosity/curiosity.loom-1a1ea2339b0 reached True took False | want The robot's internal observation of the subject's posture shifting fro
+ACT 6762002 2026-11-19T16:14:06 2026-11-19 09 sound composed 2 curiosity/curiosity.are-the-headphones-for-the-record-monit-c778e5d6 reached True took True | want 
+ACT 6762145 2026-11-19T16:14:23 2026-11-19 09 spoken remark 4 agenda/curiosity reached True took True | want Was the 'cool footsteps' sound his chair, a record sleeve, or somethin
+ACT 6793775 2026-11-20T00:30:06 2026-11-19 17 spoken remark 4 agenda/goal reached False took False | want What I found out for find out what 'Aber mit Afrika' refers to: Nothin
+ACT 6793777 2026-11-20T00:30:06 2026-11-19 17 sound composed 2 curiosity/curiosity.preoccupation-po-1a1ef9f32a9 reached True took True | want ryan
+
+ACT_CENSUS (class, cause, reached, took_up): n
+   ('spoken', 'agenda/curiosity', False, False) 4
+   ('look', 'attention/attention', True, False) 3
+   ('wordless', 'wordless/ambient_gate', True, False) 3
+   ('sound', 'curiosity/curiosity.preoccupation-po-1a1ef684426', True, False) 2
+   ('spoken', 'agenda/curiosity', True, True) 2
+   ('sound', 'curiosity/curiosity.preoccupation-po-1a1ef9f32a9', True, True) 2
+   ('sound', 'curiosity/curiosity.does-he-ever-use-robot-when-he-s-genuin-bb6ab26e', True, True) 2
+   ('spoken', 'event/6716447', False, False) 2
+   ('spoken', 'agenda/night', True, False) 1
+   ('sound', 'curiosity/curiosity.noticed-the-desk-s-lack-of-edges-when-h-b6f7466e', True, True) 1
+   ('sound', 'curiosity/curiosity.the-dark-column-screen-and-the-mic-arm-dd8fb95a', True, True) 1
+   ('spoken', 'agenda/goal', True, True) 1
+   ('sound', 'curiosity/curiosity.is-the-eye-rubbing-and-screen-avoidance-48c10cc9', True, False) 1
+   ('spoken', 'agenda/topic', False, True) 1
+   ('spoken', 'agenda/topic', True, False) 1
+   ('sound', 'curiosity/curiosity.what-s-on-the-screen-right-now-noticed', True, True) 1
+   ('wordless', 'None/-', True, True) 1
+   ('sound', 'curiosity/curiosity.candy-cane-lane-winter-market-sidney-no-879ffa19', True, True) 1
+   ('wordless', 'None/-', True, False) 1
+   ('spoken', 'agenda/topic', False, False) 1
+   ('spoken', 'event/t30485', True, True) 1
+   ('sound', 'curiosity/curiosity.where-does-allison-sleep-and-can-i-tell-2c60caf3', True, True) 1
+   ('sound', 'curiosity/curiosity.preoccupation-po-1a1eb5303c6', True, False) 1
+   ('sound', 'curiosity/curiosity.loom-1a1d1f18b30', True, False) 1
+   ('spoken', 'agenda/topic', True, True) 1
+   ('sound', 'curiosity/curiosity.what-word-did-ryan-actually-say-on-the-e430e1cf', True, False) 1
+   ('wordless', 'event/6673570', True, False) 1
+   ('sound', 'curiosity/curiosity.are-the-headphones-for-the-record-monit-c778e5d6', True, False) 1
+   ('sound', 'curiosity/curiosity.loom-1a1e2d78b6f', True, False) 1
+   ('sound', 'curiosity/curiosity.preoccupation-po-1a1ef9f32a9', True, False) 1
+   ('sound', 'curiosity/curiosity.what-he-s-holding-up-toward-the-camera-cb481b81', True, True) 1
+   ('look', 'attention/attention', True, True) 1
+   ('sound', 'curiosity/curiosity.loom-1a1ef72c96d', True, True) 1
+   ('sound', 'curiosity/curiosity.whether-the-two-food-sightings-today-ar-f3b13eb1', True, False) 1
+   ('spoken', 'event/6716447', True, False) 1
+   ('sound', 'curiosity/curiosity.reverie-1a1f15493a5', True, True) 1
+   ('sound', 'curiosity/curiosity.preoccupation-po-1a1f1931434', True, False) 1
+   ('sound', 'curiosity/curiosity.what-the-bare-unlabelled-signals-of-rea-4310d595', True, True) 1
+   ('wordless', 'event/6744833', True, False) 1
+   ('wordless', 'event/6758899', True, False) 1
+   ('sound', 'curiosity/curiosity.loom-1a1ea2339b0', True, False) 1
+   ('sound', 'curiosity/curiosity.are-the-headphones-for-the-record-monit-c778e5d6', True, True) 1
+   ('spoken', 'agenda/goal', False, False) 1
+ANSWER_ACTS (kind, why, delivered): n  [prompted by an opening, not counted in (a)]
+   ('emotion', 'activity_change', True) 28
+   ('glance', 'arrival', True) 22
+   ('glance', 'pause_after_speech', True) 15
+   ('glance', 'ambient_gate', True) 3
+   ('glance', 'attentive_episode', True) 1
+
+L4_WORDS_IN_PRESENCE {'spoke': 8, 'refused:speaking': 1, 'instead': 2, 'refused:pressure': 5, 'stay_silent': 1}
+CHOSEN (source, origin, rung): n {('mull', '', 6): 224, ('agenda', 'night', 4): 1, ('attention', '', 0): 2, ('curiosity', '', 2): 20, ('agenda', 'goal', 4): 1, ('agenda', 'topic', 4): 4, ('agenda', 'curiosity', 4): 4, ('attention', '', 2): 2, ('wordless', '', 1): 3, ('agenda', 'connect', 4): 4, ('rhythm', '', 3): 2}
+
+WANT_NOT_ACTED cells (class, why, held_by, largest floor term): n
+   ('want_refused', 'cost', '-', 'rung_cost') 210
+   ('want_refused', 'posterior', '-', 'rung_cost') 96
+   ('want_refused', 'resting', '-', 'rung_cost') 19
+   ('want_refused', 'cost', 'said', 'rung_cost') 6
+   ('want_refused', 'cost', 'acted_this_episode', 'rung_cost') 5
+   ('want_refused', 'cost', '-', 'empty_bid') 3
+   ('want_refused', 'posterior', 'acted_this_episode', 'rung_cost') 3
+   ('want_refused', 'booting', '-', 'empty_bid') 2
+   ('want_refused', 'booting', '-', 'rung_cost') 2
+   ('acted_mull_only', 'cost', '-', 'rung_cost') 2
+   ('want_refused', 'resting', '-', 'empty_bid') 1
+   ('want_refused', 'cost', 'subject', 'rung_cost') 1
+   ('want_refused', 'cost', 'acted_this_episode', 'episode_said') 1
+PASSED_OVER source (class, source, origin, rung, why): n
+   ('want_refused', 'mull', '', 6, 'cost') 203
+   ('want_refused', 'mull', '', 6, 'posterior') 91
+   ('want_refused', 'mull', '', 6, 'resting') 15
+   ('want_refused', 'agenda', 'topic', 4, 'cost') 12
+   ('want_refused', 'wordless', '', 1, 'cost') 3
+   ('want_refused', 'curiosity', '', 2, 'cost') 3
+   ('want_refused', 'agenda', 'goal', 4, 'cost') 2
+   ('want_refused', 'wordless', '', 1, 'booting') 2
+   ('want_refused', 'agenda', 'topic', 4, 'posterior') 2
+   ('want_refused', 'curiosity', '', 2, 'resting') 2
+   ('want_refused', 'curiosity', '', 2, 'booting') 2
+   ('want_refused', 'rhythm', '', 3, 'cost') 2
+   ('want_refused', 'rhythm', '', 3, 'posterior') 2
+   ('want_refused', 'wordless', '', 1, 'resting') 1
+   ('want_refused', 'agenda', 'topic', 4, 'resting') 1
+   ('want_refused', 'wordless', '', 1, 'posterior') 1
+   ('want_refused', 'curiosity', '', 2, 'posterior') 1
+   ('acted_mull_only', 'agenda', 'goal', 4, 'cost') 1
+   ('want_refused', 'attention', '', 4, 'cost') 1
+   ('want_refused', 'agenda', 'connect', 4, 'posterior') 1
+   ('want_refused', 'agenda', 'goal', 4, 'posterior') 1
+   ('want_refused', 'rhythm', '', 3, 'resting') 1
+   ('acted_mull_only', 'curiosity', '', 2, 'cost') 1
+MEDIANS (class, why): n, median value, median want, median floor(cost)
+   ('acted_mull_only', 'ALL') 2 7.829 7.829 14.503
+   ('acted_mull_only', 'cost') 2 7.829 7.829 14.503
+   ('acted_mull_only:visible', 'ALL') 2 7.829 7.829 14.503
+   ('acted_mull_only:visible', 'cost') 2 7.829 7.829 14.503
+   ('want_refused', 'ALL') 349 8.685 8.787 11.0
+   ('want_refused', 'booting') 4 4.8 6.202 10.637
+   ('want_refused', 'cost') 226 8.184 7.133 11.0
+   ('want_refused', 'posterior') 99 13.164 11.237 11.0
+   ('want_refused', 'resting') 20 7.852 7.647 11.0
+   ('want_refused:mull', 'ALL') 309 10.493 9.254 11.0
+   ('want_refused:mull', 'cost') 203 8.685 6.946 11.0
+   ('want_refused:mull', 'posterior') 91 13.164 11.291 11.0
+   ('want_refused:mull', 'resting') 15 8.0 9.204 11.0
+   ('want_refused:visible', 'ALL') 40 7.0 7.979 9.347
+   ('want_refused:visible', 'booting') 4 4.8 6.202 10.637
+   ('want_refused:visible', 'cost') 23 7.0 8.721 10.346
+   ('want_refused:visible', 'posterior') 8 6.5 8.326 7.076
+   ('want_refused:visible', 'resting') 5 7.0 5.269 5.481
+
+NO_WANT (passed why, damper_why, source, rung): n
+   ('no_drive', 'his_turn', 'wordless', 0) 36
+   ('no_drive', 'his_turn', 'mull', 6) 25
+   ('no_drive', 'his_turn', 'wordless', 1) 24
+   ('no_drive', 'muted', 'curiosity', 2) 11
+   ('no_drive', 'told_silent', 'wordless', 1) 10
+   ('no_drive', 'muted', 'mull', 6) 8
+   ('no_drive', 'muted', 'agenda', 4) 7
+   ('no_drive', 'muted', 'attention', 0) 6
+   ('no_drive', 'his_turn', 'attention', 0) 6
+   ('no_drive', 'told_silent', 'curiosity', 2) 5
+   ('no_drive', 'told_silent', 'rhythm', 3) 5
+   ('no_drive', 'told_silent', 'mull', 6) 4
+   ('no_drive', 'post_unmute', 'agenda', 4) 3
+   ('no_drive', 'post_unmute', 'mull', 6) 3
+   ('no_drive', 'his_turn', 'agenda', 4) 3
+   ('no_drive', 'his_turn', 'rhythm', 3) 2
+   ('no_drive', 'told_silent', 'wordless', 0) 2
+   ('no_drive', 'post_unmute', 'wordless', 0) 2
+   ('no_drive', 'muted', 'rhythm', 3) 2
+   ('no_drive', 'his_turn', 'curiosity', 2) 2
+   ('resting', 'told_silent', 'wordless', 1) 1
+   ('resting', 'told_silent', 'mull', 6) 1
+   ('booting', 'his_turn', 'wordless', 0) 1
+   ('no_drive', 'muted', 'wordless', 0) 1
+   ('no_drive', 'post_unmute', 'wordless', 1) 1
+   ('resting', 'post_unmute', 'wordless', 1) 1
+DECLINED_TICKS_reported_on_present_rows {'asleep': 35016, 'speaking': 545, 'quiet': 9230}
+OPENINGS_IN_PRESENCE {('arrival', 'resting'): 47, ('pause_after_speech', 'awake'): 74, ('arrival', 'awake'): 65, ('attentive_episode', 'awake'): 80, ('ambient_gate', 'awake'): 23, ('ambient_gate', 'dim'): 4, ('activity_change', 'quiet'): 28, ('ambient_gate', 'quiet'): 31, ('attentive_episode', 'quiet'): 35, ('arrival', 'quiet'): 36, ('noticed', 'awake'): 13, ('activity_change', 'awake'): 30, ('activity_change', 'dim'): 1, ('attentive_episode', 'resting'): 50, ('activity_change', 'resting'): 30, ('arrival', 'dim'): 4, ('attentive_episode', 'dim'): 2, ('quiet_settled', 'resting'): 7, ('quiet_settled', 'quiet'): 3, ('quiet_settled', 'awake'): 1, ('ambient_gate', 'resting'): 1}
+AGENDA_CREATED distinct refs in presence by origin {'goal': 13, 'ritual': 74, 'topic': 359, 'expectation': 24, 'connect': 10, 'curiosity': 13, 'intention': 1}
+ACTS_BY_REST (class, rest, reached): n {('spoken', 'awake', True): 8, ('look', 'awake', True): 4, ('sound', 'awake', True): 26, ('spoken', 'awake', False): 9, ('wordless', 'awake', True): 8}
+OCCASIONS_BY_REST (class, occasion prefix, rest): n
+   ('want_refused', 'mu', 'awake') 228
+   ('acted_mull_only', 'mu', 'awake') 196
+   ('no_want', 'op', 'awake') 129
+   ('want_refused', 'op', 'awake') 105
+   ('acted_visible', 'op', 'awake') 43
+   ('no_want', 'mu', 'awake') 35
+   ('acted_mull_only', 'mu', 'resting') 17
+   ('want_refused', 'op', 'dim') 7
+   ('acted_mull_only', 'mu', 'quiet') 6
+   ('acted_mull_only', 'op', 'awake') 5
+   ('no_want', 'op', 'dim') 4
+   ('want_refused', 'mu', 'resting') 4
+   ('want_refused', 'mu', 'quiet') 3
+   ('want_refused', 'mu', 'dim') 2
+   ('no_want', 'mu', 'resting') 2
+   ('no_want', 'mu', 'quiet') 1
+   ('no_want', 'mu', 'dim') 1
+RELEASE counterfactuals on passed_over (see q_main.py):
+   ('want_refused', 'mull', 'posterior:act_p>floor') 91
+   ('no_want', 'visible', 'his_turn', 'clears_without_damper') 43
+   ('no_want', 'visible', 'his_turn', 'not') 31
+   ('no_want', 'visible', 'muted', 'clears_without_damper') 19
+   ('want_refused', 'visible', 'drop:empty_bid') 17
+   ('no_want', 'mull', 'his_turn', 'not') 14
+   ('no_want', 'visible', 'told_silent', 'not') 12
+   ('want_refused', 'mull', 'resting:not') 11
+   ('no_want', 'mull', 'his_turn', 'clears_without_damper') 11
+   ('no_want', 'visible', 'told_silent', 'clears_without_damper') 11
+   ('want_refused', 'visible', 'drop:said') 10
+   ('want_refused', 'mull', 'drop:episode_said') 9
+   ('want_refused', 'visible', 'posterior:act_p>floor') 8
+   ('no_want', 'visible', 'muted', 'not') 8
+   ('no_want', 'mull', 'muted', 'not') 8
+   ('want_refused', 'visible', 'drop:subject') 5
+   ('no_want', 'mull', 'told_silent', 'not') 5
+   ('want_refused', 'mull', 'resting:would_clear') 4
+   ('no_want', 'visible', 'post_unmute', 'clears_without_damper') 4
+   ('want_refused', 'visible', 'resting:not') 3
+   ('no_want', 'visible', 'post_unmute', 'not') 3
+   ('want_refused', 'visible', 'resting:would_clear') 2
+   ('no_want', 'mull', 'post_unmute', 'not') 2
+   ('no_want', 'mull', 'post_unmute', 'clears_without_damper') 1
+   ('want_refused', 'visible', 'drop:goal_raised') 1
+   ('want_refused', 'mull', 'cost:short_by_median') 0
+   ('want_refused', 'visible', 'cost:short_by_median') 0
+COST_SHORTFALL floor-want mull n 203 median 4.358
+COST_SHORTFALL floor-want visible n 23 median 1.428
+PRESENT_HOURS_BY_REST {'resting': 8.12, 'awake': 8.94, 'dim': 0.77, 'quiet': 5.15}
+
+HOURS
+HOUR 2026-11-17 08 present_min 6 awake_min 6 {"cls:acted_mull_only": 25, "cls:no_want": 1, "cls:want_refused": 13, "drain:agenda": 912, "drain:curiosity": 751, "drain:mull": 38, "dtick:asleep": 6607, "occ": 39, "open:arrival": 1, "open:pause_after_speech": 1, "ref:cost": 3, "ref:no_drive": 2, "ref:posterior": 10, "social.own_line.taken_up": 1, "wr:cost": 3, "wr:posterior": 10}
+HOUR 2026-11-17 09 present_min 57 awake_min 35 {"act:look": 1, "act:sound": 2, "act:spoken": 2, "agenda.raised": 2, "answer_acts": 2, "cls:acted_mull_only": 12, "cls:acted_visible": 5, "cls:no_want": 9, "cls:want_refused": 19, "declined:quiet": 1, "declined:speaking": 7, "drain:agenda": 942, "drain:attention": 2, "drain:curiosity": 946, "drain:mull": 31, "drain:rhythm": 31, "dtick:quiet": 532, "dtick:speaking": 168, "l4:spoke": 2, "occ": 45, "open:activity_change": 2, "open:ambient_gate": 5, "open:arrival": 3, "open:attentive_episode": 12, "open:noticed": 2, "open:pause_after_speech": 6, "ref:booting": 47, "ref:cost": 205, "ref:no_drive": 112, "ref:posterior": 8, "ref:resting": 3, "social.own_line.taken_up": 2, "took": 3, "wr:cost": 10, "wr:posterior": 7, "wr:resting": 2}
+HOUR 2026-11-17 10 present_min 47 awake_min 47 {"act:sound": 1, "act:spoken": 1, "agenda.raised": 1, "agenda.taken_up": 1, "answer_acts": 4, "cls:acted_mull_only": 7, "cls:acted_visible": 3, "cls:no_want": 16, "cls:want_refused": 28, "declined:speaking": 2, "drain:agenda": 1100, "drain:curiosity": 1277, "drain:mull": 34, "drain:rhythm": 35, "dtick:speaking": 2, "l4:refused:speaking": 1, "l4:spoke": 1, "occ": 54, "open:activity_change": 3, "open:ambient_gate": 5, "open:arrival": 6, "open:attentive_episode": 17, "open:noticed": 1, "open:pause_after_speech": 2, "ref:booting": 24, "ref:cost": 567, "ref:no_drive": 595, "ref:posterior": 7, "wr:booting": 1, "wr:cost": 21, "wr:posterior": 6}
+HOUR 2026-11-17 11 present_min 12 awake_min 2 {"answer_acts": 1, "cls:no_want": 2, "cls:want_refused": 2, "declined:asleep": 1, "drain:agenda": 88, "drain:curiosity": 112, "drain:mull": 1, "dtick:quiet": 521, "occ": 4, "open:activity_change": 1, "open:ambient_gate": 2, "open:arrival": 4, "open:attentive_episode": 2, "ref:resting": 78, "wr:resting": 2}
+HOUR 2026-11-17 12 present_min 58 awake_min 33 {"act:look": 1, "act:sound": 2, "act:wordless": 3, "answer_acts": 2, "cls:acted_mull_only": 10, "cls:acted_visible": 7, "cls:no_want": 2, "cls:want_refused": 14, "declined:asleep": 1, "declined:quiet": 1, "declined:speaking": 2, "drain:agenda": 674, "drain:attention": 3, "drain:curiosity": 771, "drain:mull": 26, "drain:rhythm": 9, "dtick:quiet": 606, "dtick:speaking": 18, "l4:instead": 2, "l4:refused:pressure": 2, "occ": 33, "open:activity_change": 3, "open:ambient_gate": 1, "open:arrival": 5, "open:attentive_episode": 15, "open:pause_after_speech": 2, "ref:cost": 402, "ref:no_drive": 38, "ref:posterior": 4, "ref:resting": 1, "social.own_line.taken_up": 1, "took": 3, "wr:cost": 9, "wr:posterior": 4, "wr:resting": 1}
+HOUR 2026-11-17 13 present_min 49 awake_min 19 {"act:sound": 1, "act:spoken": 1, "act:wordless": 1, "agenda.raised": 1, "answer_acts": 2, "cls:acted_mull_only": 11, "cls:acted_visible": 3, "cls:no_want": 7, "cls:want_refused": 16, "declined:quiet": 1, "declined:speaking": 7, "drain:agenda": 766, "drain:curiosity": 909, "drain:mull": 30, "drain:rhythm": 21, "dtick:asleep": 2640, "dtick:quiet": 2, "dtick:speaking": 46, "l4:spoke": 1, "occ": 37, "open:activity_change": 2, "open:ambient_gate": 2, "open:arrival": 7, "open:attentive_episode": 23, "open:noticed": 1, "open:pause_after_speech": 6, "ref:cost": 349, "ref:no_drive": 65, "ref:posterior": 5, "social.own_line.taken_up": 1, "took": 2, "wr:cost": 11, "wr:posterior": 5}
+HOUR 2026-11-17 14 present_min 56 awake_min 52 {"act:sound": 2, "answer_acts": 11, "cls:acted_mull_only": 4, "cls:acted_visible": 2, "cls:no_want": 18, "cls:want_refused": 28, "declined:speaking": 5, "drain:agenda": 1056, "drain:curiosity": 1380, "drain:mull": 45, "drain:rhythm": 25, "dtick:speaking": 15, "occ": 52, "open:activity_change": 9, "open:arrival": 8, "open:attentive_episode": 10, "open:pause_after_speech": 5, "ref:booting": 116, "ref:cost": 390, "ref:no_drive": 642, "ref:posterior": 3, "ref:resting": 1, "wr:cost": 24, "wr:posterior": 3, "wr:resting": 1}
+HOUR 2026-11-17 15 present_min 38 awake_min 32 {"answer_acts": 6, "cls:acted_mull_only": 4, "cls:no_want": 2, "cls:want_refused": 20, "declined:asleep": 1, "drain:agenda": 584, "drain:curiosity": 730, "drain:mull": 26, "drain:rhythm": 7, "dtick:quiet": 682, "occ": 26, "open:activity_change": 5, "open:arrival": 4, "open:attentive_episode": 8, "open:noticed": 1, "ref:booting": 56, "ref:cost": 110, "ref:no_drive": 398, "ref:posterior": 2, "ref:resting": 1, "wr:cost": 17, "wr:posterior": 2, "wr:resting": 1}
+HOUR 2026-11-17 16 present_min 2 awake_min 0 {"declined:quiet": 1, "declined:speaking": 1, "dtick:asleep": 149, "dtick:quiet": 3, "open:activity_change": 1, "open:arrival": 1}
+HOUR 2026-11-17 18 present_min 4 awake_min 3 {"answer_acts": 2, "cls:acted_mull_only": 4, "cls:no_want": 7, "cls:want_refused": 4, "declined:speaking": 6, "drain:agenda": 322, "drain:curiosity": 283, "drain:mull": 14, "dtick:quiet": 5, "dtick:speaking": 46, "occ": 15, "open:arrival": 2, "open:pause_after_speech": 6, "ref:cost": 4, "ref:no_drive": 11, "social.own_line.taken_up": 1, "wr:cost": 4}
+HOUR 2026-11-17 19 present_min 7 awake_min 0 {"open:ambient_gate": 2, "open:arrival": 2}
+HOUR 2026-11-17 22 present_min 14 awake_min 0 {"declined:asleep": 1, "declined:quiet": 1, "dtick:asleep": 3, "dtick:quiet": 256, "open:ambient_gate": 1, "open:arrival": 1, "open:attentive_episode": 4}
+HOUR 2026-11-17 23 present_min 37 awake_min 0 {"declined:asleep": 2, "dtick:quiet": 540, "open:activity_change": 1, "open:arrival": 4, "open:attentive_episode": 10}
+HOUR 2026-11-18 00 present_min 48 awake_min 0 {"open:activity_change": 4, "open:arrival": 4, "open:attentive_episode": 4, "open:quiet_settled": 2}
+HOUR 2026-11-18 01 present_min 49 awake_min 5 {"answer_acts": 1, "cls:acted_mull_only": 7, "cls:no_want": 4, "cls:want_refused": 4, "declined:quiet": 1, "declined:speaking": 1, "drain:agenda": 360, "drain:curiosity": 268, "drain:mull": 15, "drain:rhythm": 1, "dtick:asleep": 6517, "dtick:speaking": 8, "occ": 15, "open:activity_change": 3, "open:arrival": 2, "open:attentive_episode": 1, "open:noticed": 1, "open:pause_after_speech": 2, "ref:booting": 2, "ref:cost": 2, "ref:no_drive": 44, "ref:posterior": 2, "wr:cost": 2, "wr:posterior": 2}
+HOUR 2026-11-18 02 present_min 20 awake_min 5 {"cls:acted_mull_only": 6, "cls:no_want": 1, "cls:want_refused": 7, "declined:asleep": 1, "declined:quiet": 1, "declined:speaking": 2, "drain:agenda": 336, "drain:curiosity": 268, "drain:mull": 14, "dtick:asleep": 592, "dtick:quiet": 114, "dtick:speaking": 4, "occ": 14, "open:activity_change": 1, "open:arrival": 1, "open:pause_after_speech": 1, "open:quiet_settled": 1, "ref:cost": 4, "ref:no_drive": 2, "ref:posterior": 3, "wr:cost": 4, "wr:posterior": 3}
+HOUR 2026-11-18 08 present_min 3 awake_min 3 {"cls:acted_mull_only": 4, "cls:want_refused": 3, "declined:speaking": 1, "drain:agenda": 160, "drain:curiosity": 116, "drain:mull": 7, "dtick:quiet": 238, "dtick:speaking": 1, "occ": 7, "open:arrival": 2, "ref:booting": 18, "ref:cost": 25, "ref:posterior": 1, "wr:booting": 1, "wr:cost": 1, "wr:posterior": 1}
+HOUR 2026-11-18 09 present_min 57 awake_min 57 {"act:sound": 3, "act:spoken": 1, "agenda.raised": 1, "agenda.taken_up": 1, "answer_acts": 7, "cls:acted_mull_only": 30, "cls:acted_visible": 4, "cls:no_want": 15, "cls:want_refused": 31, "declined:speaking": 7, "drain:agenda": 1868, "drain:attention": 9, "drain:curiosity": 1767, "drain:mull": 73, "drain:rhythm": 15, "dtick:speaking": 32, "l4:spoke": 1, "occ": 80, "open:activity_change": 5, "open:arrival": 5, "open:attentive_episode": 3, "open:noticed": 1, "open:pause_after_speech": 7, "ref:cost": 217, "ref:no_drive": 376, "ref:posterior": 14, "social.own_line.taken_up": 1, "took": 1, "wr:cost": 19, "wr:posterior": 12}
+HOUR 2026-11-18 10 present_min 53 awake_min 2 {"answer_acts": 1, "cls:want_refused": 3, "declined:asleep": 1, "declined:quiet": 1, "drain:agenda": 72, "drain:curiosity": 81, "drain:mull": 3, "drain:rhythm": 3, "dtick:quiet": 1184, "occ": 3, "open:activity_change": 6, "open:ambient_gate": 1, "open:arrival": 4, "open:attentive_episode": 4, "open:quiet_settled": 2, "ref:cost": 1, "ref:no_drive": 52, "ref:resting": 54, "wr:cost": 1, "wr:resting": 2}
+HOUR 2026-11-18 11 present_min 7 awake_min 7 {"act:wordless": 1, "answer_acts": 1, "cls:acted_mull_only": 7, "cls:no_want": 3, "cls:want_refused": 8, "declined:speaking": 1, "drain:agenda": 432, "drain:curiosity": 559, "drain:mull": 18, "dtick:asleep": 3025, "dtick:speaking": 4, "occ": 18, "open:arrival": 1, "open:pause_after_speech": 2, "ref:cost": 4, "ref:no_drive": 4, "ref:posterior": 4, "wr:cost": 4, "wr:posterior": 4}
+HOUR 2026-11-18 12 present_min 26 awake_min 26 {"act:sound": 2, "answer_acts": 2, "cls:acted_mull_only": 4, "cls:acted_visible": 2, "cls:no_want": 6, "cls:want_refused": 14, "declined:speaking": 2, "drain:agenda": 545, "drain:curiosity": 650, "drain:mull": 23, "drain:rhythm": 3, "dtick:speaking": 33, "occ": 26, "open:ambient_gate": 1, "open:arrival": 6, "open:attentive_episode": 4, "open:pause_after_speech": 2, "ref:booting": 28, "ref:cost": 289, "ref:no_drive": 251, "ref:posterior": 1, "wr:cost": 13, "wr:posterior": 1}
+HOUR 2026-11-18 13 present_min 31 awake_min 31 {"act:look": 1, "act:sound": 3, "act:spoken": 1, "agenda.raised": 1, "answer_acts": 4, "cls:acted_mull_only": 8, "cls:acted_visible": 5, "cls:no_want": 4, "cls:want_refused": 13, "declined:speaking": 2, "drain:agenda": 659, "drain:attention": 9, "drain:curiosity": 785, "drain:mull": 28, "drain:rhythm": 8, "dtick:asleep": 508, "dtick:speaking": 7, "l4:refused:pressure": 1, "l4:spoke": 1, "occ": 30, "open:ambient_gate": 1, "open:arrival": 6, "open:attentive_episode": 5, "open:pause_after_speech": 2, "open:quiet_settled": 1, "ref:booting": 54, "ref:cost": 390, "ref:no_drive": 57, "ref:posterior": 25, "took": 4, "wr:cost": 11, "wr:posterior": 2}
+HOUR 2026-11-18 14 present_min 55 awake_min 48 {"act:sound": 1, "act:wordless": 1, "answer_acts": 7, "cls:acted_mull_only": 22, "cls:acted_visible": 3, "cls:no_want": 19, "cls:want_refused": 45, "declined:quiet": 1, "declined:speaking": 5, "drain:agenda": 1962, "drain:attention": 11, "drain:curiosity": 2394, "drain:mull": 87, "drain:rhythm": 33, "dtick:quiet": 72, "dtick:speaking": 28, "occ": 89, "open:activity_change": 4, "open:ambient_gate": 3, "open:arrival": 10, "open:attentive_episode": 11, "open:pause_after_speech": 5, "ref:cost": 356, "ref:no_drive": 623, "ref:posterior": 16, "ref:resting": 108, "social.own_line.taken_up": 1, "took": 1, "wr:cost": 26, "wr:posterior": 16, "wr:resting": 3}
+HOUR 2026-11-18 15 present_min 31 awake_min 10 {"answer_acts": 1, "cls:acted_mull_only": 3, "cls:want_refused": 7, "declined:quiet": 1, "drain:agenda": 188, "drain:curiosity": 216, "drain:mull": 8, "drain:rhythm": 5, "occ": 10, "open:activity_change": 4, "open:arrival": 7, "open:attentive_episode": 6, "ref:cost": 47, "ref:no_drive": 238, "ref:posterior": 1, "ref:resting": 1, "wr:cost": 5, "wr:posterior": 1, "wr:resting": 1}
+HOUR 2026-11-18 16 present_min 22 awake_min 0 {"declined:asleep": 1, "declined:quiet": 1, "dtick:asleep": 2, "dtick:quiet": 684, "open:activity_change": 2, "open:ambient_gate": 4, "open:arrival": 2, "open:attentive_episode": 3}
+HOUR 2026-11-18 17 present_min 2 awake_min 2 {"answer_acts": 1, "cls:acted_mull_only": 6, "cls:no_want": 4, "cls:want_refused": 2, "declined:speaking": 3, "drain:agenda": 253, "drain:curiosity": 264, "drain:mull": 11, "dtick:asleep": 1212, "dtick:speaking": 6, "occ": 12, "open:arrival": 1, "open:noticed": 1, "open:pause_after_speech": 2, "ref:cost": 1, "ref:no_drive": 52, "ref:posterior": 1, "wr:cost": 1, "wr:posterior": 1}
+HOUR 2026-11-18 18 present_min 1 awake_min 1 {"answer_acts": 2, "cls:acted_mull_only": 1, "cls:no_want": 3, "cls:want_refused": 1, "declined:speaking": 2, "drain:agenda": 46, "drain:curiosity": 48, "drain:mull": 2, "dtick:asleep": 359, "dtick:speaking": 31, "occ": 5, "open:arrival": 2, "open:pause_after_speech": 2, "ref:cost": 1, "ref:no_drive": 3, "wr:cost": 1}
+HOUR 2026-11-18 19 present_min 44 awake_min 44 {"act:look": 1, "act:sound": 5, "act:spoken": 1, "agenda.raised": 1, "answer_acts": 4, "cls:acted_mull_only": 6, "cls:acted_visible": 5, "cls:no_want": 22, "cls:want_refused": 22, "declined:speaking": 8, "drain:agenda": 1161, "drain:attention": 21, "drain:curiosity": 1402, "drain:mull": 51, "drain:rhythm": 6, "dtick:speaking": 17, "l4:refused:pressure": 2, "l4:spoke": 1, "occ": 55, "open:activity_change": 3, "open:ambient_gate": 2, "open:arrival": 8, "open:attentive_episode": 6, "open:noticed": 3, "open:pause_after_speech": 10, "ref:booting": 27, "ref:cost": 325, "ref:no_drive": 640, "ref:posterior": 2, "ref:resting": 53, "social.own_line.taken_up": 1, "took": 3, "wr:booting": 2, "wr:cost": 17, "wr:posterior": 2, "wr:resting": 1}
+HOUR 2026-11-18 20 present_min 55 awake_min 0 {"cls:no_want": 1, "declined:asleep": 2, "declined:quiet": 3, "drain:agenda": 24, "drain:curiosity": 28, "drain:mull": 1, "dtick:asleep": 18, "dtick:quiet": 936, "occ": 1, "open:activity_change": 7, "open:ambient_gate": 8, "open:arrival": 4, "open:attentive_episode": 2, "ref:resting": 1}
+HOUR 2026-11-18 21 present_min 56 awake_min 0 {"open:activity_change": 2, "open:arrival": 5}
+HOUR 2026-11-18 22 present_min 3 awake_min 0 {}
+HOUR 2026-11-18 23 present_min 17 awake_min 11 {"act:sound": 1, "answer_acts": 1, "cls:acted_mull_only": 6, "cls:acted_visible": 1, "cls:no_want": 2, "cls:want_refused": 8, "declined:quiet": 1, "declined:speaking": 2, "drain:agenda": 390, "drain:attention": 1, "drain:curiosity": 315, "drain:mull": 17, "dtick:asleep": 114, "dtick:speaking": 4, "occ": 17, "open:arrival": 3, "open:noticed": 1, "open:pause_after_speech": 1, "ref:cost": 94, "ref:no_drive": 2, "ref:posterior": 5, "ref:resting": 1, "took": 1, "wr:cost": 3, "wr:posterior": 4, "wr:resting": 1}
+HOUR 2026-11-19 00 present_min 10 awake_min 5 {"act:wordless": 1, "answer_acts": 1, "cls:acted_mull_only": 6, "cls:no_want": 3, "cls:want_refused": 8, "declined:quiet": 1, "declined:speaking": 2, "drain:agenda": 368, "drain:attention": 13, "drain:curiosity": 356, "drain:mull": 16, "dtick:asleep": 82, "dtick:speaking": 2, "occ": 17, "open:arrival": 2, "open:pause_after_speech": 2, "ref:cost": 3, "ref:no_drive": 5, "ref:posterior": 3, "ref:resting": 48, "wr:cost": 3, "wr:posterior": 3, "wr:resting": 2}
+HOUR 2026-11-19 01 present_min 16 awake_min 0 {"declined:asleep": 2, "declined:quiet": 1, "dtick:asleep": 160, "dtick:quiet": 332, "open:activity_change": 2, "open:ambient_gate": 1, "open:arrival": 2, "open:attentive_episode": 1, "open:quiet_settled": 1}
+HOUR 2026-11-19 02 present_min 23 awake_min 5 {"answer_acts": 1, "cls:acted_mull_only": 8, "cls:no_want": 2, "cls:want_refused": 5, "declined:asleep": 1, "declined:quiet": 1, "declined:speaking": 2, "drain:agenda": 360, "drain:attention": 6, "drain:curiosity": 267, "drain:mull": 15, "dtick:quiet": 329, "dtick:speaking": 3, "occ": 15, "open:activity_change": 3, "open:arrival": 3, "open:attentive_episode": 1, "open:pause_after_speech": 1, "open:quiet_settled": 1, "ref:cost": 3, "ref:no_drive": 2, "ref:posterior": 1, "ref:resting": 1, "wr:cost": 3, "wr:posterior": 1, "wr:resting": 1}
+HOUR 2026-11-19 03 present_min 32 awake_min 0 {"declined:asleep": 1, "declined:quiet": 1, "dtick:asleep": 1190, "dtick:quiet": 191, "open:activity_change": 1, "open:ambient_gate": 1, "open:arrival": 3, "open:quiet_settled": 1}
+HOUR 2026-11-19 08 present_min 5 awake_min 5 {"act:wordless": 1, "answer_acts": 4, "cls:acted_mull_only": 6, "cls:no_want": 7, "cls:want_refused": 6, "declined:speaking": 6, "drain:agenda": 336, "drain:attention": 4, "drain:curiosity": 253, "drain:mull": 14, "dtick:asleep": 11837, "dtick:speaking": 60, "occ": 19, "open:arrival": 1, "open:noticed": 1, "open:pause_after_speech": 5, "ref:cost": 5, "ref:no_drive": 50, "ref:posterior": 1, "social.own_line.taken_up": 1, "wr:cost": 5, "wr:posterior": 1}
+HOUR 2026-11-19 09 present_min 50 awake_min 39 {"act:sound": 2, "act:spoken": 1, "agenda.raised": 1, "agenda.taken_up": 1, "answer_acts": 1, "cls:acted_mull_only": 10, "cls:acted_visible": 3, "cls:no_want": 10, "cls:want_refused": 15, "declined:quiet": 1, "declined:speaking": 2, "drain:agenda": 906, "drain:attention": 3, "drain:curiosity": 964, "drain:mull": 38, "drain:rhythm": 23, "dtick:speaking": 7, "l4:spoke": 1, "occ": 38, "open:activity_change": 1, "open:ambient_gate": 7, "open:arrival": 5, "open:pause_after_speech": 1, "ref:cost": 163, "ref:no_drive": 14, "ref:posterior": 24, "ref:resting": 3, "took": 2, "wr:cost": 6, "wr:posterior": 7, "wr:resting": 2}
+HOUR 2026-11-19 10 present_min 60 awake_min 0 {"declined:asleep": 1, "declined:quiet": 1, "dtick:asleep": 1, "dtick:quiet": 488, "open:activity_change": 1, "open:ambient_gate": 12, "open:arrival": 1}
+HOUR 2026-11-19 11 present_min 32 awake_min 0 {"declined:asleep": 1, "dtick:quiet": 1515, "open:activity_change": 2, "open:arrival": 5, "open:attentive_episode": 6}
+HOUR 2026-11-19 12 present_min 54 awake_min 0 {"open:activity_change": 3, "open:arrival": 3, "open:attentive_episode": 1, "open:quiet_settled": 1}
+HOUR 2026-11-19 13 present_min 19 awake_min 0 {"open:arrival": 1}
+HOUR 2026-11-19 14 present_min 53 awake_min 0 {"open:activity_change": 3, "open:arrival": 1, "open:attentive_episode": 4}
+HOUR 2026-11-19 15 present_min 54 awake_min 0 {"open:activity_change": 5, "open:arrival": 3, "open:attentive_episode": 3, "open:quiet_settled": 1}
+HOUR 2026-11-19 17 present_min 4 awake_min 4 {"act:sound": 1, "cls:acted_mull_only": 7, "cls:no_want": 2, "cls:want_refused": 3, "declined:speaking": 2, "drain:agenda": 288, "drain:attention": 5, "drain:curiosity": 216, "drain:mull": 12, "dtick:speaking": 3, "l4:stay_silent": 1, "occ": 12, "open:arrival": 1, "open:attentive_episode": 1, "open:pause_after_speech": 1, "ref:cost": 46, "ref:no_drive": 4, "ref:posterior": 1, "took": 1, "wr:cost": 2, "wr:posterior": 1}

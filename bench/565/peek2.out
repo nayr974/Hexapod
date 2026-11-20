@@ -1,0 +1,14 @@
+body.sfx 6534632 2026-11-17T15:51:11.789Z brain.body {"event": "body.sfx", "session_id": "reachy", "run_id": "r26a90abc0276", "bank": "ambient", "variant": null, "stop": false, "frame_ts": "2026-11-17T15:51:11.789Z"}
+body.sfx 6534635 2026-11-17T15:51:12.249Z brain.body {"event": "body.sfx", "session_id": "reachy", "run_id": "r26a90abc0276", "bank": "ambient", "variant": null, "stop": true, "frame_ts": "2026-11-17T15:51:12.249Z"}
+   body.sfx ('brain.body', 'None', 'None') 1370
+body.emotion 6534639 2026-11-17T15:51:12.253Z brain.body {"event": "body.emotion", "run_id": "r26a90abc0276", "session_id": "reachy", "sent": 1, "tags": ["happy"], "mapped": 0, "dropped": 0, "capped": 0, "anchored": 1, "immediate": 0, "alpha": 0.533}
+body.emotion 6534754 2026-11-17T15:51:25.045Z brain.body {"event": "body.emotion", "run_id": "ra4104a1c4c78", "session_id": "reachy", "sent": 1, "tags": ["thinking"], "mapped": 0, "dropped": 0, "capped": 0, "anchored": 1, "immediate": 0, "alpha": 0.533}
+   body.emotion ('brain.body', 'None', 'None') 134
+body.gesture 6609510 2026-11-18T01:17:39.465Z brain.body {"event": "body.gesture", "session_id": "reachy", "gesture": "double_tap", "fired": true, "suppressed": "", "gap_s": 0.827, "muted": true}
+   body.gesture ('brain.body', 'None', 'None') 1
+body.speaker 6534699 2026-11-17T15:51:18.892Z brain.body {"event": "body.speaker", "session_id": "reachy", "run_id": "r26a90abc0276", "frame_ts": "2026-11-17T15:51:18.875Z", "buffered_max": 10240, "buffered_end": 0, "underruns": 1, "underruns_speech": 1, "underruns_filler": 0, "filler_dropped_samples": 0, "cleared_samples": 0, "clears": 0, "behind_ms": 603.3, "device_rate": 16000, "end_reason": "drained", "refused_why": null, "samples_out": 63488, "played_s": 3.968, "window_base": "speaker"}
+body.speaker 6534789 2026-11-17T15:51:29.251Z brain.body {"event": "body.speaker", "session_id": "reachy", "run_id": "ra4104a1c4c78", "frame_ts": "2026-11-17T15:51:29.235Z", "buffered_max": 14496, "buffered_end": 160, "underruns": 0, "underruns_speech": 0, "underruns_filler": 0, "filler_dropped_samples": 0, "cleared_samples": 0, "clears": 0, "behind_ms": 904.7, "device_rate": 16000, "end_reason": "drained", "refused_why": null, "samples_out": 40960, "played_s": 2.56, "window_base": "speaker"}
+   body.speaker ('brain.body', 'None', 'None') 124
+body.gaze_hold 6534708 2026-11-17T15:51:20.387Z brain.body.gaze_relay {"event": "body.gaze_hold", "edge": "arm", "episode": 1, "left_s": 814.149, "expired": null, "conversation": true, "glances": 0}
+body.gaze_hold 6535350 2026-11-17T15:53:25.625Z brain.body.gaze_relay {"event": "body.gaze_hold", "edge": "release", "episode": 1, "left_s": 769.206, "expired": false, "conversation": false, "glances": 0}
+   body.gaze_hold ('brain.body.gaze_relay', 'None', 'None') 70

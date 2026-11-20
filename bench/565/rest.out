@@ -1,0 +1,19 @@
+now 2026-11-20T00:46:12.053949+00:00
+SAMPLE 6448610 2026-11-16T20:04:37.453Z {"event": "body.rest", "session_id": "reachy", "reason": "cadence", "w": 0.065, "depth": 1.0, "resting": true, "quiet": true, "sent": true, "tau_s": 1800.0, "mode": "enforce", "tau_mult": 1.0, "wake_ceiling": 1.0}
+SAMPLE 6448764 2026-11-16T20:06:17.459Z {"event": "body.rest", "session_id": "reachy", "reason": "resting", "w": 0.9975, "depth": 0.0, "resting": false, "quiet": false, "sent": false, "tau_s": 1800.0, "mode": "enforce", "tau_mult": 1.0, "wake_ceiling": 1.0}
+SAMPLE 6449865 2026-11-16T20:11:17.492Z {"event": "body.rest", "session_id": "reachy", "reason": "cadence", "w": 0.8944, "depth": 0.0, "resting": false, "quiet": false, "sent": false, "tau_s": 1800.0, "mode": "enforce", "tau_mult": 1.0, "wake_ceiling": 1.0}
+  shape ('quiet', 'depth') 759
+  shape ('resting', 'cadence') 420
+  shape ('awake', 'cadence') 199
+  shape ('dim(depth>0)', 'depth') 113
+  shape ('resting', 'resting') 84
+  shape ('quiet', 'resting') 52
+  shape ('quiet', 'quiet') 42
+  shape ('awake', 'resting') 16
+  shape ('awake', 'quiet') 15
+  shape ('dim(depth>0)', 'cadence') 3
+  shape ('resting', 'depth') 2
+PRESENT_SECONDS_BY (state, reason on the row that entered it) {('resting', 'resting'): 29234, ('awake', 'resting'): 12744, ('dim(depth>0)', 'depth'): 2781, ('quiet', 'quiet'): 10331, ('awake', 'quiet'): 16497, ('quiet', 'resting'): 8215, ('awake', 'cadence'): 2960, ('dim(depth>0)', 'cadence'): 0}
+MEDIAN_W_ON_PRESENT_ROWS {'resting': 0.03, 'awake': 0.713, 'dim(depth>0)': 0.316, 'quiet': 0.218}
+PRESENT_SECONDS_BY_REST_STATE {'resting': 29234, 'awake': 32201, 'dim(depth>0)': 2781, 'quiet': 18546} total_present_s 82762
+brain_started in window, inside presence: 14

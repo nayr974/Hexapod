@@ -1,0 +1,8 @@
+now 2026-11-20T00:47:31.273909+00:00
+cols ['id', 'ts', 'writer', 'session_id', 'turn_seq', 'role', 'text', 'speaker', 'speaker_epoch', 'source', 'run_id', 'speech_outcome', 'spoken_ms', 'chunks', 'source_proposal_run']
+ASK 2026-11-17T17:28:47.873Z Robot. Be quiet robot.
+ASK 2026-11-17T17:28:54.548Z Be quiet.
+ASK 2026-11-18T09:41:25.760Z Go back to sleep for a while.
+ASK 2026-11-19T08:54:35.508Z Shut up here.
+ASK 2026-11-19T16:14:34.942Z Work meetings. But be quiet now, Robot.
+his turns per local day {datetime.date(2026, 11, 17): 52, datetime.date(2026, 11, 18): 40, datetime.date(2026, 11, 19): 13}

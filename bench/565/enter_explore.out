@@ -1,0 +1,32 @@
+now 2026-11-20T00:40:18.903660+00:00
+SAMPLE 3975738 2026-11-01T01:15:15.143Z {"event": "person.enter", "at": "2026-11-01T01:15:15.143Z", "key": "id:Ryan", "identity": null, "pid": "450ed9", "retired_from": "anon:450ed9"}
+('person.enter', 'id:Ryan') 4510
+('person.leave', 'id:Ryan') 1027
+('person.leave', 'anon:474f14') 17
+('person.leave', 'anon:515991') 9
+('person.enter', 'anon:515991') 7
+('person.enter', 'anon:c37abe') 6
+('person.leave', 'anon:0be258') 6
+('person.enter', 'anon:474f14') 6
+('person.leave', 'anon:c37abe') 5
+('person.enter', 'anon:bdfeeb') 4
+('person.enter', 'anon:5bc265') 3
+('person.enter', 'anon:5ef4de') 3
+('person.leave', 'anon:bdfeeb') 3
+('person.leave', 'anon:8ff9b4') 3
+('person.enter', 'anon:0be258') 3
+('person.enter', 'anon:a19f9c') 2
+('person.leave', 'anon:993d04') 2
+('person.enter', 'anon:6a0163') 2
+('person.enter', 'anon:d70a8c') 2
+('person.enter', 'anon:c43760') 2
+('person.enter', 'anon:8f5f06') 2
+('person.leave', 'anon:08a488') 2
+('person.enter', 'anon:2a1da9') 2
+('person.leave', 'anon:945796') 2
+('person.enter', 'anon:00bd9d') 2
+('person.enter', 'anon:c721aa') 2
+('person.enter', 'anon:4bb1f6') 2
+('person.enter', 'anon:8ff9b4') 2
+('person.enter', 'anon:e77e15') 2
+('person.leave', 'anon:e77e15') 2
