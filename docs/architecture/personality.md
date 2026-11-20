@@ -795,8 +795,11 @@ stays one.
 
 **7.4 The autobiography.** Day episodes, narrative threads woven into the
 story; relationships kept as a warm one-line default, a fuller card and decaying
-facts on the record of a face-enrolled person (a person only named gets fact rows
-and a topic page, never a record, and those fact rows do not decay). Eras, the
+facts on a person's record. A record needs no face (567, his word, decision 205: "Should
+not be limited by faces, but the robot should be able to link it to a face later"): a
+person he names as someone in his life gets one from the nightly pass, and a later
+enrolment joins it by name or alias; a doubtful match is held apart and asked once.
+The plain `fact.*` rows do not decay. Eras, the
 clustering of threads into named chapters of the robot's life, are intended and
 not built: nothing can open one (558). Nothing forgets a person: the function
 exists and is offered to nobody (decision 203). The weekly reflection is written
@@ -868,7 +871,7 @@ speaks over the acknowledgement, 501, 511), and **tasks** (reminders with a time
 Utility is not a separate mode: a request rides
 the same turn engine as a greeting, and the useful work becomes lived
 material (the track asked for becomes a taste receipt, the person introduced a
-page of facts, and a relationship record once their face is enrolled, the thing looked up a resolved curiosity). Serving and becoming
+page of facts and a relationship record, the thing looked up a resolved curiosity). Serving and becoming
 are the same loop.
 
 ---

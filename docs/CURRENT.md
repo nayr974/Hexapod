@@ -2525,7 +2525,12 @@ decided lines. (1) AND (2) ARE HIS TO RULE: put to him, nothing changed.
 archives; it is a SCANNED bound (the top 8 durable rows by want are offered each tick, the rest stay armed);
 prelude unchanged (3 items, 412). Questions the old budget archived re-arm on their key at the page's next
 pass; a filled gap retires as "gap filled". Prose 6.2 and design 3.6 corrected.
-Next: 567; the 11-20 08:45Z card read (with the count of questions armed); 549 on a go; HIS WORD on rest-while-present and the mute damper; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+567 DONE (2026-11-20 04:27Z; 9b128c55 on origin, restart 04:16:18Z 11-20, ten minutes W0 E0). A faceless `mind.people`
+record, keyed slug(name), minted by the nightly `people.named` call from his turns, the fact rows and person
+pages; enrolment and `note_seen` join it by key or alias; a doubtful match is held apart and asked once.
+Allison's record: none until the 08:45Z pass. Noted: `record_key_for`/`roster_keys_for` go by the enrolled
+label, so a face enrolled under an alias joins at `note_seen` or the night, not at enrolment. Prose 7.4, 9.
+Next: the 11-20 08:45Z window read (questions armed; Allison's record); 549 on a go; HIS WORD on rest-while-present and the mute damper; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -2966,7 +2971,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 567 (`docs/tasks/567-a-person-he-names-gets-a-record.md`): NOW; the 11-20 08:45Z window read is taken when it closes, inside this work (questions armed; cards due, written, held, unreached; links proposed/kept/refused; holds per leg and dates carried over; `call failed` lines by consumer and finish_reason); 549 waits for a go after three full nights of links. 476-568 LANDED (568: 6e9d4ab8); 518, 523, 524, 529, 558, 565 reads.
+2a. THE 11-20 08:45Z WINDOW READ: NOW (one message once it closes: Allison's record; questions armed; cards due, written, held, unreached; links proposed/kept/refused; holds per leg and dates carried over; `call failed` lines by consumer and finish_reason); 549 waits for a go after three full nights of links. 476-568 LANDED (567: 9b128c55); 518, 523, 524, 529, 558, 565 reads.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
