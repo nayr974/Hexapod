@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 206. The robot does not use the last thing it said as context for his reply (his own session, 2026-11-21 23:04Z)
+
+**What.** His report, with a transcript: the robot greeted him "[EMOTION:happy] Back again. [LOOK:ryan]", he said "Yes, robot.", it answered "[EMOTION:thinking] [LOOK:ryan] Yes to what? You've been saying yes to things I haven't asked." **His words:** "The robot consistantly doesn't seem to use the last thing it said to me as context when replying"; "I feel like this is a prompting problem, that the conversation isn't structured in a way the model is intrepreting as the thing it is replying to". **Effect.** Brief 577: every line the robot speaks aloud to him is an assistant turn in the conversation, last before his reply; a plain fault (his reply not understood), briefed without a further question.
+
 ### 205. Build the search of its own findings and a record for a named person; it may forget a fact if it chooses; still quiet by day (his own session, 2026-11-20 00:38Z)
 
 **What.** Asked whether he wanted two things 558 found unbuilt, whether the single-fact withdraw route should go after 203, and reporting on the day. **His words:** "The robot still doesn't seem to do much during the day. It's better but I only see a couple behaviors per day so far. Yes I would like the two things that ren't built, the robot can search its own findings - but what's the context of this, why is this not built? And yes, a record for a named person like Allison. But agian, why isn't this covered by what we've built. The robot can forget a fact if it chooses." **Effect.** Brief 566 (`recall_memory` searches its findings) and 567 (a named person gets a people record without a face). The single-fact withdraw route stays, used at the robot's own choice; 203 stands (no forget-a-person, no purge). His report of a quiet day is read first (565) before anything is changed. On 567 he added: "Should not be limited by faces, but the robot should be able to link it to a face later"; 567 is written so (a record without a face; a later enrolment joins it).
