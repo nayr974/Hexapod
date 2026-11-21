@@ -2562,7 +2562,14 @@ spoken questions and lines only.
 overheard counts only for spoken acts (raise, attention rung 4-5, spoken outcome); never wordless bids,
 556's cause line or the empty-bid reset. Seven days under (a): wordless bids moved 0, question settles 1
 of 8, spoken outcomes 1 of 13. So the miscount was small: not a cause of the quiet (565).
-Next: the 11-21 08:45Z window read; 549 on a go; HIS WORD on rest-while-present and the mute damper; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+THE 11-21 08:45Z WINDOW (read 2026-11-21 09:13Z): THE FIRST FULL NIGHT (1 of 3 for 549). Every leg done 09:05:41Z, no
+holds, no `call failed`. Cards: due 26, written 33 in 33 calls over 2 passes (a re-offered card is counted
+twice: 573), held 0, unreached 0, failed 0. Allison: "my partner", faceless, 0 facts. Questions: armed 34,
+rearmed 24; of the 18: 8 open, 1 resolved, 9 archived; search route 51 open, 26 archived. Links: proposed
+255, kept 18, refused 105 (11-20: 132, 6, 15; per-night or running not checked). 38 `loop_watch` WARNINGs
+(200-300 ms, mostly gaze_relay `read_document`): NOW 573. NO GO for 549: two more full nights, then the
+kept and refused pairs are read.
+Next: 573; the 11-22 08:45Z window read; 549 on a go; HIS WORD on rest-while-present and the mute damper; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -3003,7 +3010,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. THE 11-21 08:45Z WINDOW READ: NOW (one message once it closes: Allison's record; questions armed and spoken; cards due, written, held, unreached, failed; links proposed/kept/refused; holds and dates carried over); 549 waits for a go after three full nights of links (none yet). 476-572 LANDED (571: e0b3fc2f); 518, 523, 524, 529, 558, 565 reads.
+2a. 573 (`docs/tasks/573-the-gaze-relays-document-read-leaves-the-loop.md`): NOW; then the 11-22 08:45Z window read (distinct cards due, written, held, unreached, failed; links proposed/kept/refused and whether running or per night; page questions spoken to him since 568, and why 9 of the 18 were archived; loop_watch count); 549 waits for a go after three full nights of links (1 of 3: 11-21), when the kept and refused pairs are read. 476-572 LANDED (571: e0b3fc2f); 518, 523, 524, 529, 558, 565 reads.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
