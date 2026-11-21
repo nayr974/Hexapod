@@ -118,6 +118,10 @@ LEDGER_EVENT = "speech_outcome_set"
 #: can never be retrieved into the model's context as a memory.
 LEDGER_SOURCE = "gateway"
 
+#: BRIEF 577: the stamp's cut point, read by `context.history.HistorySource.
+#: said_since_his_turn` so a line his barge-in cut reaches his turn as cut.
+SPOKEN_CHARS_KEY = "spoken_chars"
+
 
 class StoreLike(Protocol):
     def query(self, table: str, where: dict | None = ..., order: str | None = ...,
@@ -189,8 +193,10 @@ class _Audio:
         self.chunks = 0
         #: This run's mark stands (ruling 2). Cleared by a new `audio.start`.
         self.marked = False
-        #: `(outcome, spoken_ms, chunks)` waiting for the turn row (ruling 3).
-        self.pending: tuple[str, int | None, int | None] | None = None
+        #: `(outcome, spoken_ms, chunks, spoken_chars, why, terminal)` waiting
+        #: for the turn row (ruling 3). BRIEF 577: the cut point and the stamp's
+        #: fields travel with it, so a held mark is stamped like any other.
+        self.pending: tuple[str, int | None, int | None, int | None, str, str] | None = None
         #: TASK 81: this RUN's terminal state, or "" while it is still
         #: streaming. Per run and never the observer's current one, for
         #: ruling 1's reason: reply *n* is still draining when run *n+1* is
@@ -415,9 +421,13 @@ class SpeechOutcomeRecorder:
             target = store if store is not None else self._store
             if target is None:
                 return False
-            outcome, spoken_ms, chunks = held
+            outcome, spoken_ms, chunks, spoken_chars, why, terminal = held
             target.set_speech_outcome(int(turn_id), outcome=outcome, spoken_ms=spoken_ms,
                                       chunks=chunks, writer=self._writer)
+            #: BRIEF 577: a held mark is the barge-in's, the one whose cut
+            #: point the next turn's message list needs, so it is stamped too.
+            self._stamp(target, int(turn_id), str(run_id), outcome, spoken_ms, chunks,
+                        why, terminal, spoken_chars=spoken_chars)
             log.debug("speech outcome: held %s for run %s applied to turn %s",
                       outcome, run_id, turn_id)
             return True
@@ -485,18 +495,21 @@ class SpeechOutcomeRecorder:
             # it. A reply a gate dropped never persists a row, and its held mark
             # falls out of `_runs` with the run.
             with self._lock:
-                self._state(run_id).pending = (outcome, spoken_ms, chunks)
+                self._state(run_id).pending = (outcome, spoken_ms, chunks,
+                                               spoken if outcome == "cut" else None,
+                                               why, terminal)
             log.debug("speech outcome: %s held for run %s until its turn is written",
                       outcome, run_id)
             return
         store.set_speech_outcome(
             turn_id, outcome=outcome, spoken_ms=spoken_ms, chunks=chunks, writer=self._writer
         )
-        self._stamp(store, turn_id, run_id, outcome, spoken_ms, chunks, why, terminal)
+        self._stamp(store, turn_id, run_id, outcome, spoken_ms, chunks, why, terminal,
+                    spoken_chars=spoken if outcome == "cut" else None)
 
     def _stamp(self, store: Any, turn_id: int, run_id: str, outcome: str,
                spoken_ms: int | None, chunks: int | None, why: str,
-               terminal: str) -> None:
+               terminal: str, *, spoken_chars: int | None = None) -> None:
         """TASK 75 PART B.2: every write to the column, as a ledger row.
 
         WHY IT EXISTS. `set_speech_outcome` is a bare UPDATE and `turns` has no
@@ -540,6 +553,11 @@ class SpeechOutcomeRecorder:
                 # reading this file.
                 "why": why,
                 "terminal": terminal or None,
+                #: BRIEF 577: on a `cut` reply, how many characters of its
+                #: speech (tags and cues stripped) had their audio handed to
+                #: the socket -- where his barge-in cut it. A count, never
+                #: text; None on every other outcome.
+                SPOKEN_CHARS_KEY: spoken_chars,
             }}, writer=self._writer)
         except Exception:  # noqa: BLE001 - a stamp never breaks a reply
             log.exception("speech outcome: stamping turn %s failed", turn_id)

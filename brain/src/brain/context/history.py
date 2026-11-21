@@ -169,6 +169,7 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 from ..row_keys import (
+    HIS_TURN_SOURCES,
     SWALLOWED_SITE_HISTORY_BOUNDARY,
     TOOL_LOOP_CALLS,
     TOOL_LOOP_EVENT,
@@ -178,7 +179,7 @@ from ..row_keys import (
 )
 from .align import ALIGN_HEAD, AlignedPrefix, PrefixAligner, align_filler
 from .blocks import WORDS_PER_TOKEN
-from .emotion_tags import strip_unknown_brackets
+from .emotion_tags import spoken_len, strip_unknown_brackets
 
 _LOG = logging.getLogger(__name__)
 
@@ -2414,6 +2415,134 @@ class SessionHistory:
         }
 
 
+# =====================================================================
+# BRIEF 577: what the robot last said to him, as its own turn
+# =====================================================================
+
+#: BRIEF 577 (decision 206). His report: "The robot consistantly doesn't seem
+#: to use the last thing it said to me as context when replying"; 11-21 23:01
+#: local, the arrival greeting "[EMOTION:happy] Back again. [LOOK:ryan]", his
+#: "Yes, robot.", and the reply "Yes to what?". Until 577 the request carried
+#: NO assistant message at all: the greeting was one `reachy:` line of the
+#: history region inside the SYSTEM message, and his words came at the end of
+#: a user message that opened with the clock, the room and the Self block.
+#:
+#: `said_since_his_turn` is what the assembler puts in the message list as
+#: assistant turns, in time order, directly before his: every line the robot
+#: said aloud on this session since his previous turn. The region keeps its
+#: line too (append-only, sealed, cached); the message is the same words
+#: again, below the seal.
+#:
+#: WHICH LINES. Every assistant row after his last turn (`HIS_TURN_SOURCES`)
+#: and after his arrival (a `presence` row: what was said before he came in
+#: was said to nobody), back to the day boundary, newest `SAID_MAX` of them:
+#:
+#: * delivered only: `speech_outcome` `cancelled` or `silent` never reached
+#:   the room and is left out; `cut` ends where his barge-in cut it (the
+#:   `speech_outcome_set` stamp's `spoken_chars`) and says so with
+#:   `SAID_CUT_MARK`; no outcome yet (the mark lands seconds after the row) is
+#:   taken as said, as the history takes it;
+#: * a row with nothing speakable once its tags are stripped is a wordless
+#:   act, which is 556's cause slot and never a turn;
+#: * the reply of an inner-life pass or an impulse formed on the robot's own
+#:   session (`UNSPOKEN_RUN_SOURCES`) is not speech;
+#: * the stage tags are the history's: `strip_unknown_brackets`, the rule
+#:   the model's own earlier replies are rendered by (brief 400).
+SAID_MAX = 4
+#: The rows one read takes, newest first. A conversation is dense and his
+#: turns bound the walk long before this.
+SAID_SCAN = 40
+#: How a cut line ends: where the audio stopped, and visibly unfinished.
+SAID_CUT_MARK = "\u2014"
+#: `turns.source` of a run whose reply is never spoken on this session.
+UNSPOKEN_RUN_SOURCES = frozenset({"inner_life", "iv_proposal"})
+#: `speech_outcome` values of a line that never reached the room.
+UNDELIVERED_OUTCOMES = frozenset({"cancelled", "silent"})
+#: The `speech_outcome_set` stamp (`mind_loop.speech_outcome`), spelled here
+#: because that module imports the mind loop; held equal by 577's test.
+SPEECH_OUTCOME_EVENT = "speech_outcome_set"
+SPEECH_OUTCOME_SPOKEN_CHARS = "spoken_chars"
+
+
+def cut_line(text: str, spoken_chars: int | None) -> str:
+    """BRIEF 577: `text` (tags kept) ended where `spoken_chars` of its speech
+    had been said, on a whole word, with `SAID_CUT_MARK`. Unknown is the
+    line whole, marked cut: the row says it was cut and not where."""
+    words = text.split()
+    if not words:
+        return ""
+    if spoken_chars is None or spoken_chars <= 0:
+        return " ".join(words) + SAID_CUT_MARK
+    kept: list[str] = []
+    for word in words:
+        if kept and spoken_len(" ".join(kept)) >= spoken_chars:
+            break
+        kept.append(word)
+    if len(kept) == len(words) and spoken_len(" ".join(kept)) <= spoken_chars:
+        return " ".join(kept)
+    return " ".join(kept) + SAID_CUT_MARK
+
+
+def said_line(row: Mapping[str, Any], spoken_chars: int | None = None) -> str:
+    """BRIEF 577: one assistant row as the words that reached the room, or ""
+    when none did. Pure."""
+    if str(row.get("speech_outcome") or "") in UNDELIVERED_OUTCOMES:
+        return ""
+    text = _collapse(strip_unknown_brackets(_collapse(str(row.get("text") or ""))))
+    if not spoken_len(text):
+        return ""
+    if row.get("speech_outcome") == "cut":
+        return cut_line(text, spoken_chars)
+    return text
+
+
+def said_since(rows: Sequence[Mapping[str, Any]],
+               cut_points: Mapping[int, int] | None = None) -> list[str]:
+    """BRIEF 577: the lines of `rows` (one session's `turns`, NEWEST FIRST) the
+    robot said aloud since his previous turn, OLDEST FIRST. Pure.
+
+    The newest rows that are user rows are the turn in hand (his words, a
+    merge's fragments, overheard speech) and are passed over; a turn of his of
+    ANOTHER run among them means he spoke after the robot's last line, and
+    then nothing is his turn's answer-to. The walk then stops at his previous
+    turn or his arrival.
+    """
+    cuts = cut_points or {}
+    sources = {str(r.get("run_id")): str(r.get("source") or "") for r in rows
+               if r.get("role") == "user" and r.get("run_id")}
+    out: list[str] = []
+    head = True
+    current: str | None = None
+    for row in rows:
+        role = row.get("role")
+        source = str(row.get("source") or "")
+        if role == "user":
+            his = source in HIS_TURN_SOURCES
+            if head:
+                if his:
+                    run = str(row.get("run_id") or "")
+                    if current is None:
+                        current = run
+                    elif run != current:
+                        return []
+                continue
+            if his or source == PRESENCE_SOURCE:
+                break
+            continue
+        if role != "assistant":
+            continue
+        head = False
+        if sources.get(str(row.get("run_id") or "")) in UNSPOKEN_RUN_SOURCES:
+            continue
+        line = said_line(row, cuts.get(int(row.get("id") or 0)))
+        if line:
+            out.append(line)
+            if len(out) >= SAID_MAX:
+                break
+    out.reverse()
+    return out
+
+
 class HistorySource:
     """The `turns` rows and the day boundary the region is built from.
 
@@ -2634,6 +2763,54 @@ class HistorySource:
             return 0
         return history.append_rows(self.labelled(rows),
                                    tool_calls_by_run=self.tool_calls_by_run(rows))
+
+    def said_since_his_turn(self, session_id: str, *, boundary_seq: int = 0) -> list[str]:
+        """BRIEF 577: `said_since` over this session's newest `turns` rows
+        after the day boundary, with a cut line's cut point read off its
+        `speech_outcome_set` stamp. Two indexed reads, the second only when a
+        line was cut. Never raises: an unread line is a turn built without
+        it, which is what every turn got before 577."""
+        if not session_id:
+            return []
+        try:
+            rows = self.store.query(
+                "turns", where={"session_id": session_id, "id": {">": int(boundary_seq)}},
+                order="id desc", limit=SAID_SCAN)
+        except Exception:  # noqa: BLE001 - a store hiccup must not cost a turn
+            self.log.debug("history: turns unreadable for %s", session_id, exc_info=True)
+            return []
+        cut = [r for r in rows if r.get("role") == "assistant"
+               and r.get("speech_outcome") == "cut"]
+        return said_since(rows, self.cut_points(cut) if cut else None)
+
+    def cut_points(self, rows: Sequence[Mapping[str, Any]]) -> dict[int, int]:
+        """BRIEF 577: `turns.id -> spoken_chars` for cut rows, from the
+        newest stamp of each. Never raises."""
+        stamps = sorted(str(r.get("ts")) for r in rows if r.get("ts"))
+        where: dict[str, Any] = {"source": "gateway", "event": SPEECH_OUTCOME_EVENT}
+        if stamps:
+            since = _iso_minus(stamps[0], 1.0)
+            if since:
+                where["ts"] = {">=": since}
+        try:
+            found = self.store.query("ledger", where=where, order="id asc", limit=200)
+        except Exception:  # noqa: BLE001 - an unread cut point is a line marked cut
+            self.log.debug("history: speech outcome stamps unreadable", exc_info=True)
+            return {}
+        wanted = {int(r.get("id") or 0) for r in rows}
+        out: dict[int, int] = {}
+        for entry in found:
+            body = entry.get("json")
+            if not isinstance(body, Mapping) or body.get("outcome") != "cut":
+                continue
+            try:
+                turn_id = int(body.get("turn_id") or 0)
+                chars = body.get(SPEECH_OUTCOME_SPOKEN_CHARS)
+            except (TypeError, ValueError):
+                continue
+            if turn_id in wanted and isinstance(chars, int) and not isinstance(chars, bool):
+                out[turn_id] = chars
+        return out
 
     # -- task 73 D.1 -------------------------------------------------------
     #: How far BEFORE an assistant turn's own `ts` the `tool_loop` row for its

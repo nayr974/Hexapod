@@ -394,7 +394,7 @@ def assembler(store) -> ContextAssembler:
 
 
 def tail_of(ctx) -> str:
-    return ctx.messages[-1]["content"]
+    return ctx.tail_text  # BRIEF 577: the tail may span the context message and his
 
 
 def test_a_thought_newer_than_his_last_reply_is_rendered_ONCE(store):

@@ -414,7 +414,7 @@ def test_his_turn_inside_the_window_renders_the_line_once_whoever_the_diarizer_s
     _his_turn(store, "oh right", run_id="r-his-2")
     second = asm.build("oh right", now=turn_at + 20.0, speaker=DIARIZED,
                        session_id=SESSION)
-    tail = second.messages[-1]["content"]
+    tail = second.tail_text  # BRIEF 577: the tail may span the context message and his
     assert "Just now" not in tail and want not in tail
     assert "You looked over" not in tail
     assert "## Now" in tail and "oh right" in tail

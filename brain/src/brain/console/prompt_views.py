@@ -161,12 +161,15 @@ def payload(entry: Any, *, api: Any = None, now: float | None = None) -> dict[st
     """
     blocks = [_block(entry, b, text=True) for b in entry.blocks]
     messages = []
-    for role, content in entry.messages:
+    keyed = getattr(entry, "keyed_messages", None)
+    for key, role, content in (keyed if keyed is not None
+                               else [(r, r, c) for r, c in entry.messages]):
         messages.append({
             "role": role,
             "chars": len(content),
             "text": content,
-            "blocks": [b for b in blocks if b["role"] == role],
+            #: BRIEF 577: the context message's blocks carry role `context`.
+            "blocks": [b for b in blocks if b["role"] == key],
         })
     body = {
         "view": "prompt",

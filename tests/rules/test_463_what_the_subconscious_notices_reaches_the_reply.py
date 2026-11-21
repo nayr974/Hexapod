@@ -117,7 +117,7 @@ def assembler(store) -> ContextAssembler:
 
 
 def tail_of(ctx) -> str:
-    return ctx.messages[-1]["content"]
+    return ctx.tail_text  # BRIEF 577: the tail may span the context message and his
 
 
 # ------------------------------------------------ (1) fresh thoughts surface
@@ -226,7 +226,8 @@ def requests(store) -> list[dict]:
 
 
 def user_content(req) -> str:
-    return req.messages[-1]["content"]
+    # BRIEF 577: the tail may span the context message and his.
+    return "\n\n".join(m["content"] for m in req.messages[1:] if m["role"] == "user")
 
 
 @pytest.mark.asyncio
