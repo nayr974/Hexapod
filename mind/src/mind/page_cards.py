@@ -25,6 +25,7 @@ import hashlib
 import json
 import logging
 import math
+import re
 import time
 from collections.abc import Callable, Mapping, Sequence
 from datetime import date as _date
@@ -209,7 +210,8 @@ SYSTEM = (
     "by a word, not yet checked).\n"
     "Write only what the rows say, in the first person.\n"
     f"known: at most {KNOWN_MAX} short lines, each citing in refs the tokens of "
-    "the rows it rests on. Never rest a line on heard or thought rows alone.\n"
+    "the rows it rests on, one token an item (\"r3\"). Each cites at least one "
+    "told, found or seen row: never rest a line on heard or thought rows alone.\n"
     f"missing: at most {MISSING_MAX} plain lines of what is not known yet.\n"
     "unsure: where two rows disagree, one line citing both. Do not choose.\n"
     f"not_about: the rows that are not about this subject, at most {NOT_ABOUT_MAX}, "
@@ -220,6 +222,9 @@ SYSTEM = (
     "known lines it rests on (1 is your first known line).\n"
     f"summary: at most {SUMMARY_WORDS} words, never empty. summary_from: the known "
     "lines it rests on.\n"
+    "When no row is told, found or seen, write no known line, leave gist_from and "
+    "summary_from empty, and let the gist and summary say what this is and what is "
+    "not known yet.\n"
     "names: other words the rows themselves use for this same subject (a "
     "nickname, a short form), if any. Only words a row uses."
 )
@@ -1065,19 +1070,32 @@ def card_messages(page: Mapping[str, Any], shown: Sequence[Mapping[str, Any]],
 # ---------------------------------------------------------- reading a reply
 
 
+#: BRIEF 576: a token as the prompt shows it (`[r3]`, `[d7.2]`), found
+#: anywhere inside one ref element.
+_TOKEN_RE = re.compile(r"(?<![a-z0-9.])([rd]\d+(?:\.\d+)?)(?![a-z0-9]|\.\d)")
+
+
+def _ref_items(raw: object) -> list[str]:
+    if isinstance(raw, str):
+        return [raw]
+    return [str(t or "") for t in raw] if isinstance(raw, Sequence) else []
+
+
 def _cited(raw: object, by_token: Mapping[str, Any]) -> list[str]:
     """`goals.cited`'s rule: only a token the call was SHOWN is a citation.
     A token stands for one row, or (a digest line's token) for the rows under
-    that line."""
-    if isinstance(raw, str):
-        raw = raw.replace(",", " ").split()
+    that line. BRIEF 576: EVERY shown token inside an element is read
+    ("r3, r4", "[r3][r4]", "row r3"): the prompt shows tokens bracketed and
+    the checker read one key an element, so a line citing two rows in one
+    string was refused as citing none. A token never shown, a bare number
+    or a line's id still cites nothing."""
     out: list[str] = []
-    for token in raw if isinstance(raw, Sequence) else ():
-        key = str(token or "").strip().strip("[]()`'\"").lower()
-        found = by_token.get(key)
-        for ref in ([found] if isinstance(found, str) else list(found or ())):
-            if ref and ref not in out:
-                out.append(ref)
+    for item in _ref_items(raw):
+        for key in _TOKEN_RE.findall(item.lower()):
+            found = by_token.get(key)
+            for ref in ([found] if isinstance(found, str) else list(found or ())):
+                if ref and ref not in out:
+                    out.append(ref)
     return out
 
 
@@ -1089,48 +1107,116 @@ def read_reply(page: Mapping[str, Any], reply: Mapping[str, Any],
                shown: Sequence[Mapping[str, Any]]) -> tuple[dict[str, Any], dict[str, int]]:
     """The reply as card fields, every rule applied in code, and the counts
     of what was refused. Pure; touches nothing."""
+    card, counts, _ = _read(page, reply, shown)
+    return card, counts
+
+
+def _by_token(page: Mapping[str, Any], shown: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     by_token: dict[str, Any] = {str(r["token"]): str(r["ref"]) for r in shown}
     #: 3.9 (a): "a card line cites rows or digest lines".
     by_token.update(digest_tokens(page))
+    return by_token
+
+
+def _standings(page: Mapping[str, Any], refs: Sequence[str]) -> list[str]:
+    by_ref = {m["ref"]: m for m in pages.members(page)}
+    return [str(by_ref[r].get("standing") or "") for r in refs if r in by_ref]
+
+
+def _line_why(page: Mapping[str, Any], raw: object, refs: Sequence[str],
+              by_token: Mapping[str, Any]) -> str:
+    """BRIEF 576: why one known line was refused, as the retry and the log
+    say it. Pure."""
+    items = [i.strip() for i in _ref_items(raw) if i.strip()]
+    if not items:
+        return "cites no token"
+    if not refs:
+        return f"cites {', '.join(items)}, not a token shown for this page"
+    keys = [k for i in items for k in _TOKEN_RE.findall(i.lower()) if k in by_token]
+    marks = [f"{k} ({'/'.join(sorted(set(_standings(page, _cited([k], by_token))))) or 'gone'})"
+             for k in dict.fromkeys(keys)]
+    return (f"rests only on {', '.join(marks)}: heard and thought rows never hold a known "
+            "line alone")
+
+
+def _from_why(member: str, named: Sequence[int], kept_from: Sequence[str],
+              any_kept: bool) -> str:
+    """BRIEF 576: a gist's or summary's OWN check, given what it names.
+    Sound ("") when it rests on a kept line, or when no line is kept and it
+    names none (it says what this is and what is not known: a page of
+    thoughts alone, like thai-food, has nothing to rest on). Refused when it
+    names only lines that were refused (it carries what the card refused),
+    or names none while lines are kept (3.3: it names what it rests on)."""
+    if kept_from:
+        return ""
+    if named:
+        return (f"the {member} rests on known lines {', '.join(map(str, named))}, none of "
+                "which was kept")
+    if any_kept:
+        return f"the {member} names no known line it rests on"
+    return ""
+
+
+def _read(page: Mapping[str, Any], reply: Mapping[str, Any],
+          shown: Sequence[Mapping[str, Any]]
+          ) -> tuple[dict[str, Any], dict[str, int], dict[str, Any]]:
+    """`read_reply`, with WHY each part was refused (BRIEF 576): `{"lines":
+    [(n, text, why)], "gist": why, "summary": why}`. Pure."""
+    by_token = _by_token(page, shown)
     counts = {"lines_uncited": 0, "lines_unknowable": 0, "gist_refused": 0,
               "summary_refused": 0, "unsure_refused": 0}
+    notes: dict[str, Any] = {"lines": [], "gist": "", "summary": ""}
     known: list[dict[str, Any]] = []
     index: dict[int, str] = {}
     for n, item in enumerate(reply.get("known") or (), 1):
         if not isinstance(item, Mapping) or not str(item.get("text") or "").strip():
             continue
         refs = _cited(item.get("refs"), by_token)
+        text = truncate(" ".join(str(item["text"]).split()), LINE_CHARS)
         if not refs:
             counts["lines_uncited"] += 1
+            notes["lines"].append((n, text, _line_why(page, item.get("refs"), refs, by_token)))
             continue
-        text = truncate(" ".join(str(item["text"]).split()), LINE_CHARS)
         line = stamp({"text": text, "refs": refs}, page)
         if line is None:
             counts["lines_unknowable"] += 1
+            notes["lines"].append((n, text, _line_why(page, item.get("refs"), refs, by_token)))
             continue
         if len(known) < KNOWN_MAX and line["id"] not in {k["id"] for k in known}:
             known.append(line)
             index[n] = line["id"]
 
-    def rests_on(raw: object) -> list[str]:
-        out = []
+    def named(raw: object) -> list[int]:
+        out: list[int] = []
         for value in raw if isinstance(raw, Sequence) and not isinstance(raw, str) else ():
             try:
-                found = index.get(int(value))
+                out.append(int(value))
             except (TypeError, ValueError):
                 continue
+        return out
+
+    def rests_on(raw: object) -> list[str]:
+        out = []
+        for value in named(raw):
+            found = index.get(value)
             if found and found not in out:
                 out.append(found)
         return out
 
     gist, gist_from = _words(reply.get("gist"), GIST_WORDS), rests_on(reply.get("gist_from"))
-    if gist and (not gist_from or gist.endswith("?")):
+    why = _from_why("gist", named(reply.get("gist_from")), gist_from, bool(known))
+    if gist and gist.endswith("?"):
+        why = "the gist is a question"
+    if gist and why:
         counts["gist_refused"] += 1
+        notes["gist"] = why
         gist, gist_from = "", []
     summary = _words(reply.get("summary"), SUMMARY_WORDS)
     summary_from = rests_on(reply.get("summary_from"))
-    if summary and not summary_from:
+    why = _from_why("summary", named(reply.get("summary_from")), summary_from, bool(known))
+    if summary and why:
         counts["summary_refused"] += 1
+        notes["summary"] = why
         summary, summary_from = "", []
     unsure = []
     for item in reply.get("unsure") or ():
@@ -1145,7 +1231,7 @@ def read_reply(page: Mapping[str, Any], reply: Mapping[str, Any],
                for m in (reply.get("missing") or ()) if str(m or "").strip()][:MISSING_MAX]
     return ({"gist": gist, "gist_from": gist_from, "summary": summary,
              "summary_from": summary_from, "known": known, "missing": missing,
-             "unsure": unsure}, counts)
+             "unsure": unsure}, counts, notes)
 
 
 #: BRIEF 575: the error class a refused card's try carries (`ask`, `card_failed`).
@@ -1168,24 +1254,104 @@ def _ruled_out(page: Mapping[str, Any], reply: Mapping[str, Any],
     return out
 
 
+def _left(page: Mapping[str, Any], reply: Mapping[str, Any],
+          shown: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """The page as the reply's own rulings leave it (`_ruled_out`). Pure."""
+    gone = _ruled_out(page, reply, {str(r["token"]): str(r["ref"]) for r in shown})
+    return {**page, "members": [m for m in pages.members(page) if m.get("ref") not in gone]}
+
+
+def _refused_lines(notes: Mapping[str, Any]) -> str:
+    return "; ".join(f"known line {n} ({why})" for n, _, why in notes["lines"])
+
+
 def card_refused(page: Mapping[str, Any], reply: Mapping[str, Any],
                  shown: Sequence[Mapping[str, Any]]) -> str:
     """BRIEF 575: why this reply is NOT A CARD, or "" when it is one. A card
     has a gist and a summary: the reply's own are empty or blank, or each is
     refused in code as `read_reply` reads it over the rows the rulings
-    leave (resting on no known line kept, or a question). Read before
-    anything is applied, so a refused reply changes nothing. Pure."""
+    leave (its own check, `_from_why`, or a question). Read before
+    anything is applied, so a refused reply changes nothing. Pure.
+
+    BRIEF 576: a gist and summary sound by their own check are a card with
+    whatever lines were kept, none included; the why names each refused
+    line and its reason, for 555's WARNING and the kept attempt."""
     for member in ("gist", "summary"):
         if not str(reply.get(member) or "").strip():
             return f"{EMPTY_CARD}: the reply's {member} is empty"
-    gone = _ruled_out(page, reply, {str(r["token"]): str(r["ref"]) for r in shown})
-    left = {**page, "members": [m for m in pages.members(page) if m.get("ref") not in gone]}
-    card, _ = read_reply(left, reply, shown)
+    card, _, notes = _read(_left(page, reply, shown), reply, shown)
     for member in ("gist", "summary"):
         if not card[member].strip():
-            return (f"{EMPTY_CARD}: the reply's {member} was refused (it rests on no "
-                    "known line kept)")
+            lines = _refused_lines(notes)
+            return (f"{EMPTY_CARD}: the reply's {member} was refused "
+                    f"({notes[member] or 'it rests on no known line kept'})"
+                    + (f"; refused: {lines}" if lines else ""))
     return ""
+
+
+#: BRIEF 576: the error class of a reply that is a card but kept no known
+#: line on a page that shows a row able to hold one: asked again (`ask`'s
+#: `again`), and kept as the card when the retry is no better.
+LINES_REFUSED = "LinesRefused"
+
+
+def _knowable_tokens(page: Mapping[str, Any], shown: Sequence[Mapping[str, Any]]) -> list[str]:
+    """The tokens shown whose rows can hold a known line (told, found or
+    seen), rows first, then digest lines. Pure."""
+    by_token = _by_token(page, shown)
+    return [t for t in [str(r["token"]) for r in shown] + list(digest_tokens(page))
+            if any(s in pages.KNOWABLE for s in _standings(page, _cited([t], by_token)))]
+
+
+def lines_wanting(page: Mapping[str, Any], reply: Mapping[str, Any],
+                  shown: Sequence[Mapping[str, Any]]) -> str:
+    """BRIEF 576: why a reply that IS a card should be asked again, or "":
+    it kept no known line while a row shown can hold one. Pure."""
+    left = _left(page, reply, shown)
+    card, _, notes = _read(left, reply, shown)
+    if card["known"]:
+        return ""
+    can = _knowable_tokens(left, shown)
+    if not can:
+        return ""
+    lines = _refused_lines(notes)
+    return (f"{LINES_REFUSED}: no known line was kept, and {', '.join(can)} can hold one"
+            + (f"; refused: {lines}" if lines else ""))
+
+
+def _span(tokens: Sequence[str]) -> str:
+    rows = [t for t in tokens if t.startswith("r")]
+    out = [f"r1 to r{len(rows)}"] if len(rows) > 1 else rows
+    return ", ".join(out + [t for t in tokens if not t.startswith("r")])
+
+
+def refusal_note(page: Mapping[str, Any], reply: Mapping[str, Any],
+                 shown: Sequence[Mapping[str, Any]]) -> str:
+    """BRIEF 576: what the retry is told beyond 553's note: each part of the
+    last reply refused and why, every token shown for this page, and which
+    of them can hold a known line (or that none can, and what the card is
+    then). Pure."""
+    left = _left(page, reply, shown)
+    _, _, notes = _read(left, reply, shown)
+    out = ["What was refused in your last reply:"]
+    out += [f"- known line {n} (\"{text}\"): {why}." for n, text, why in notes["lines"]]
+    out += [f"- {notes[m]}." for m in ("gist", "summary") if notes[m]]
+    if len(out) == 1:
+        out.append("- no known line was written.")
+    tokens = [str(r["token"]) for r in shown] + list(digest_tokens(left))
+    out.append(f"The tokens shown for this page: {_span(tokens) or 'none'}. Cite each in "
+               "refs as its own item, like \"r3\".")
+    can = _knowable_tokens(left, shown)
+    if can:
+        out.append("The rows that can hold a known line (told, found or seen): "
+                   f"{', '.join(can)}. A known line cites at least one of them; gist_from "
+                   "and summary_from number the known lines you keep (1 is the first).")
+    else:
+        out.append("No row shown for this page is told, found or seen, so no known line can "
+                   "be written: write known as [], gist_from and summary_from as [], and let "
+                   "the gist and summary say what this is and what is not known yet, never "
+                   "what a heard or thought row claims as known.")
+    return "\n".join(out)
 
 
 #: 3.5: how many other names one page keeps. A bound on a list of words.
@@ -1723,7 +1889,11 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
         reply, why, tries = ask(
             digest, messages, schema_for(page), schema_name="page_card",
             max_tokens=card_ceiling(page, sent=len(shown)), consumer=CONSUMER, pid=pid,
-            started=started, check=lambda r, page=page, shown=shown: card_refused(page, r, shown))
+            started=started, check=lambda r, page=page, shown=shown: card_refused(page, r, shown),
+            #: BRIEF 576: a card with no line kept is asked again once, told
+            #: each refused line's reason and the tokens valid on the page.
+            again=lambda r, page=page, shown=shown: lines_wanting(page, r, shown),
+            explain=lambda r, page=page, shown=shown: refusal_note(page, r, shown))
         out["calls"] += len(tries)
         waited(tries, pid)
         if reply is None and why == HELD_WHY:
@@ -2035,8 +2205,14 @@ def retry_note(why: str, detail: Mapping[str, Any]) -> str:
         #: BRIEF 575: a reply that parsed and is not a card.
         return (f"Your last reply was not a card: {why.removeprefix(EMPTY_CARD + ': ')}. "
                 "Every page has a gist and a summary, never empty, each resting on "
-                "known lines you write and number in gist_from and summary_from. Write "
+                "the known lines you keep, numbered in gist_from and summary_from (or "
+                "on none, only when no known line can be written). Write "
                 "the whole reply again as one JSON object that matches the schema.")
+    if detail.get("error") == LINES_REFUSED:
+        #: BRIEF 576: a card with no known line kept, on a page that can hold one.
+        return ("Your last reply kept no known line, and this page has rows that can "
+                "hold one. Write the whole reply again as one JSON object that matches "
+                "the schema.")
     error = why.removeprefix("GatewayFailed: ")
     cut = (f" It was cut off at the length limit after {detail.get('reply_chars')} "
            "characters: keep to the bounds above, with fewer and shorter lines."
@@ -2047,7 +2223,9 @@ def retry_note(why: str, detail: Mapping[str, Any]) -> str:
 
 def ask(digest: Any, messages: Sequence[Mapping[str, Any]], schema: Mapping[str, Any], *,
         schema_name: str, max_tokens: int, consumer: str, pid: str, started: float,
-        check: Callable[[Mapping[str, Any]], str] | None = None
+        check: Callable[[Mapping[str, Any]], str] | None = None,
+        again: Callable[[Mapping[str, Any]], str] | None = None,
+        explain: Callable[[Mapping[str, Any]], str] | None = None
         ) -> tuple[dict[str, Any] | None, str, list[dict[str, Any]]]:
     """BRIEF 553: one schema'd call for page `pid`, ASKED AGAIN ONCE
     (`PARSE_RETRIES`) when the reply does not parse, with the parse error
@@ -2059,12 +2237,20 @@ def ask(digest: Any, messages: Sequence[Mapping[str, Any]], schema: Mapping[str,
     BRIEF 575: `check`, when given, reads a reply that parsed and names why
     it is no answer ("" when it is one, `card_refused`); such a reply is a
     failed call like one that did not parse: one WARNING (555's line), asked
-    again once with the reason named, and `(None, why, tries)` after."""
+    again once with the reason named, and `(None, why, tries)` after.
+
+    BRIEF 576: `again`, when given, reads a reply that IS an answer and
+    names why it is worth asking again ("" when not, `lines_wanting`): it is
+    asked again once like a refused one, and KEPT as the answer when the
+    retry is no better (refused, failed or never started). `explain` gives
+    what the retry is told beyond the note, from the reply it follows
+    (`refusal_note`: each refused line with its reason, the valid tokens)."""
     from .becoming import _log_failed, call_json, sized_deadline_s
 
     asked = [dict(m) for m in messages]
     tries: list[dict[str, Any]] = []
     reply: dict[str, Any] | None = None
+    kept: dict[str, Any] | None = None
     why = ""
     waited = 0.0
     for n in range(1 + PARSE_RETRIES):
@@ -2082,19 +2268,32 @@ def ask(digest: Any, messages: Sequence[Mapping[str, Any]], schema: Mapping[str,
             max_tokens=max_tokens, consumer=consumer, detail=detail,
             about=f"page {pid}, call {n + 1}", wait_held=True)
         waited += float(detail.get("waited_s") or 0.0)
+        got = reply
         bad = check(reply) if reply is not None and check is not None else ""
         if bad:
             detail.update({"error": EMPTY_CARD, "reply_chars": len(json.dumps(reply)),
                            "parse": True})
             reply, why = None, bad
             _log_failed(consumer, f"page {pid}, call {n + 1}", why, detail)
+        short = (again(reply) if reply is not None and again is not None
+                 and n < PARSE_RETRIES else "")
+        if short:
+            #: BRIEF 576: an answer, kept, and asked again once with why.
+            detail.update({"error": LINES_REFUSED, "reply_chars": len(json.dumps(reply)),
+                           "parse": True})
+            kept, reply, why = reply, None, short
+            log.warning("page_cards: page %s, call %d: %s; asked again", pid, n + 1, why)
         tries.append({"why": why, **detail})
         if reply is not None:
             break
         if not detail.get("parse"):
             break
-        asked = [*(dict(m) for m in messages),
-                 {"role": "user", "content": retry_note(why, detail)}]
+        note = retry_note(why, detail)
+        if explain is not None and got is not None:
+            note = f"{note}\n{explain(got)}"
+        asked = [*(dict(m) for m in messages), {"role": "user", "content": note}]
+    if reply is None and kept is not None:
+        return kept, "", tries
     return reply, why, tries
 
 
