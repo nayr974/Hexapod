@@ -316,6 +316,9 @@ def test_no_line_kept_on_a_page_with_a_told_row_is_asked_again_then_kept(
     page = pages.load_page(store, "allison")
     assert page["gist"] == "Allison: his partner" and page["summary"]
     assert page["known"] == [] and not page_cards.empty_card(page)
+    #: Ruling (b): built from told rows with no line kept, it is still not fact.
+    assert page[page_cards.CARD_STANDING] == page_cards.NOTHING_KNOWN
+    assert page_cards.gist_of(page) == "Allison: his partner (nothing known)"
     assert [t["error"] for t in page["card_try"]["tries"]] == [
         page_cards.LINES_REFUSED, page_cards.EMPTY_CARD]
     assert any("not a token shown" in r.getMessage() for r in caplog.records)
@@ -358,3 +361,98 @@ def test_a_page_that_still_fails_stays_due_and_logs_each_reason(store, caplog) -
     warned = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING
               and "page allison" in r.getMessage()]
     assert len(warned) == 2 and all("not a token shown" in w for w in warned)
+
+
+# ------------------- planning's ruling (b): hearsay is never fact (569 on pages)
+
+#: The ryan and allison-s-spreadsheet shapes on Allison's page: every row
+#: heard or thought, none told, found or seen.
+RYAN = {0: pages.HEARD, 1: pages.THOUGHT, 2: pages.THOUGHT, 3: pages.THOUGHT}
+SPREADSHEET = {0: pages.HEARD, 1: pages.HEARD, 2: pages.THOUGHT, 3: pages.THOUGHT}
+
+
+def weak_page(store, standings: dict[int, str]) -> float:
+    at = allison(store)
+    page = pages.load_page(store, "allison")
+    for i, m in enumerate(page["members"]):
+        m["standing"] = standings.get(i, pages.THOUGHT)
+    pages.save_page(store, page, now=H.night_now(at))
+    return at
+
+
+HEDGED_GIST = "Allison: he has mentioned her"
+HEDGED_SUMMARY = "I overheard her name; I don't know yet who she is to him."
+
+
+@pytest.mark.parametrize("standings,want", [(RYAN, pages.HEARD), (SPREADSHEET, pages.HEARD),
+                                            ({}, pages.THOUGHT)],
+                         ids=["ryan", "allison-s-spreadsheet", "thoughts-only"])
+def test_a_card_from_heard_or_thought_rows_is_stored_with_that_standing_and_shown_with_it(
+        store, standings, want) -> None:
+    """A card with no known line kept carries, IN CODE, the standing of the
+    rows it was built from (`card_standing`: heard over thought, never told,
+    found or seen), and every level that shows it says so: the index on a
+    turn, the page handed a turn, the card (recall, a pass), the console.
+    MUTATION: drop the mark from `gist_of`/`summary_of` and the turn shows
+    the hearsay as fact; drop `card_standing` from `apply_reply` and the
+    field is gone."""
+    from brain.console import pages_views
+    from brain.context import blocks
+
+    at = weak_page(store, standings)
+    gw = H.Gateway(H.card_reply(gist=HEDGED_GIST, gist_from=(), summary=HEDGED_SUMMARY,
+                                summary_from=()))
+    out = H.run_cards(store, at, gw)
+    assert out["written"] == ["allison"], out
+    page = pages.load_page(store, "allison")
+    assert page["known"] == [] and page[page_cards.CARD_STANDING] == want
+
+    mark = page_cards.standing_mark(page)
+    assert want in mark and "nothing known" in mark
+    index = blocks.render_pages_index([page])
+    assert f"{HEDGED_GIST} ({mark})" in index
+    (handed,) = blocks.pages_on_turn([page])
+    assert handed["gist"].endswith(f"({mark})") and handed["short"]["summary"].endswith(
+        f"({mark})")
+    card = page_cards.card_for(store, "Allison")
+    assert f"{HEDGED_GIST} ({mark})" in card and f"{HEDGED_SUMMARY} ({mark})" in card
+    view = pages_views.levels(page, {})
+    assert view["standing"] == want and view["gist"]["text"].endswith(f"({mark})")
+
+
+def test_a_card_with_a_kept_line_carries_no_hearsay_standing(store) -> None:
+    """A rewrite that keeps a told line drops the mark it had."""
+    at = weak_page(store, RYAN)
+    H.run_cards(store, at, H.Gateway(H.card_reply(gist=HEDGED_GIST, gist_from=(),
+                                                  summary=HEDGED_SUMMARY, summary_from=())))
+    page = pages.load_page(store, "allison")
+    for m in page["members"]:
+        m["standing"] = pages.TOLD
+    page["dirty"] = True
+    pages.save_page(store, page, now=H.night_now(at))
+    H.run_cards(store, at, H.Gateway(H.card_reply(
+        known=[("She is his partner", [PARTNER])], gist="Allison: his partner",
+        summary="Allison is his partner.")))
+    page = pages.load_page(store, "allison")
+    assert page["known"] and not page.get(page_cards.CARD_STANDING)
+    assert page_cards.gist_of(page) == "Allison: his partner"
+
+
+def test_the_prompt_asks_for_hedged_wording_when_no_line_can_be_kept() -> None:
+    assert "he has mentioned" in page_cards.SYSTEM and "I overheard" in page_cards.SYSTEM
+    page, shown = shape({("moment", "thought"): 2, ("turn", "heard"): 1})
+    note = page_cards.refusal_note(page, reply([], gist_from=[1], summary_from=[]), shown)
+    assert "he has mentioned" in note and "I don't know yet" in note
+
+
+@pytest.mark.parametrize("gist_from", [[2], [1, 5]], ids=["no-such-line", "one-of-two"])
+def test_a_gist_naming_a_known_line_that_does_not_exist_is_refused(gist_from) -> None:
+    """A gist naming line 5 of a reply with one line names a kept line where
+    none exists: refused, even beside a line that was kept. MUTATION: drop
+    the existence check in `_from_why` and the second arm keeps the gist."""
+    page, shown = shape({("fact", "told"): 2})
+    bad = reply([("a told line", ["r1"])], gist_from=gist_from, summary_from=[1])
+    _, counts = page_cards.read_reply(page, bad, shown)
+    assert counts["gist_refused"] == 1
+    why = page_cards.card_refused(page, bad, shown)
+    assert "does not exist" in why

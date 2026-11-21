@@ -2142,7 +2142,7 @@ def named_sources(store: StoreLike, state: Mapping[str, Any], digest: Any,
     (`fact.<who>.*`, not his own, by the pages' own test of a person), the
     person pages that no record holds, and the records kept. Reads only;
     never raises (a read that fails shows nothing)."""
-    from . import interests, pages
+    from . import interests, page_cards, pages
 
     day = target_date.isoformat()
     people = dict(state.get("people") or {})
@@ -2224,7 +2224,8 @@ def named_sources(store: StoreLike, state: Mapping[str, Any], digest: Any,
             out["pages"][pid] = {
                 "name": str(entry.get("topic") or pid),
                 "names": [str(n) for n in (entry.get(interests.NAMES_FIELD) or ())],
-                "gist": truncate(" ".join(str(page.get("gist") or "").split()), 300)}
+                #: BRIEF 576 (ruling b): with its standing mark, as every level.
+                "gist": truncate(page_cards.gist_of(page), 300) if page.get("gist") else ""}
     except Exception:  # noqa: BLE001 - a read never costs the pass
         log.warning("people: the person pages could not be read", exc_info=True)
     out["known"] = sorted(str(r.get("display") or k) for k, r in people.items()

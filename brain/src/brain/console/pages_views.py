@@ -209,10 +209,14 @@ def levels(page: Mapping[str, Any], lines: Mapping[str, str],
     stale = dict(page.get("stale") or {})
     return {
         "written": mind_cards.has_card(page),
+        #: BRIEF 576 (ruling b): how a card with no known line is known.
+        "standing": str(page.get(mind_cards.CARD_STANDING) or ""),
+        "mark": mind_cards.standing_mark(page),
         "gist": {"text": mind_cards.gist_of(page), "as_written": page.get("gist"),
                  "stale": bool(stale.get("gist")), "from": lines_of(page.get("gist_from"))},
         "short": page.get("short") or {},
-        "summary": {"text": page.get("summary"), "stale": bool(stale.get("summary")),
+        "summary": {"text": mind_cards.summary_of(page) or page.get("summary"),
+                    "stale": bool(stale.get("summary")),
                     "from": lines_of(page.get("summary_from"))},
         "known": [{"id": k.get("id"), "text": k.get("text"),
                    "line": mind_cards.known_line(k, page), "standing": k.get("standing"),

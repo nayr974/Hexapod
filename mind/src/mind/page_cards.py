@@ -223,8 +223,9 @@ SYSTEM = (
     f"summary: at most {SUMMARY_WORDS} words, never empty. summary_from: the known "
     "lines it rests on.\n"
     "When no row is told, found or seen, write no known line, leave gist_from and "
-    "summary_from empty, and let the gist and summary say what this is and what is "
-    "not known yet.\n"
+    "summary_from empty, and let the gist and summary state nothing as fact: only "
+    "what was heard, thought or is not known, in those terms (\"he has mentioned\", "
+    "\"I overheard\", \"I don't know yet\").\n"
     "names: other words the rows themselves use for this same subject (a "
     "nickname, a short form), if any. Only words a row uses."
 )
@@ -448,14 +449,47 @@ def known_line(line: Mapping[str, Any], page: Mapping[str, Any]) -> str:
     return f"{line.get('text')} ({', '.join(m for m in marks if m)})"
 
 
+#: BRIEF 576, planning's ruling (b), 569's rule on pages: a card with no
+#: known line kept states nothing as fact. It carries, set IN CODE from the
+#: rows it was built from (`card_standing`), how what it says is known --
+#: `heard` when any of them was overheard, else `thought`, else
+#: `NOTHING_KNOWN` -- never told, found or seen; and every level that
+#: shows its gist or summary shows that mark (`standing_mark`).
+CARD_STANDING = "card_standing"
+NOTHING_KNOWN = "unknown"
+
+
+def card_standing(page: Mapping[str, Any], shown: Sequence[Mapping[str, Any]]) -> str:
+    """The standing of a card with no known line, from the page's rows that
+    the call was shown (`heard`, `thought` or `NOTHING_KNOWN`). Pure."""
+    on = {m.get("ref"): str(m.get("standing") or "") for m in pages.members(page)}
+    had = {on[str(r["ref"])] for r in shown if str(r["ref"]) in on}
+    return next((s for s in (pages.HEARD, pages.THOUGHT) if s in had), NOTHING_KNOWN)
+
+
+def standing_mark(page: Mapping[str, Any]) -> str:
+    """"" for a card resting on known lines; else how its gist and summary
+    are known, for every level to show. Pure."""
+    standing = str(page.get(CARD_STANDING) or "")
+    if not standing or any(isinstance(k, Mapping) for k in (page.get("known") or ())):
+        return ""
+    return "nothing known" if standing == NOTHING_KNOWN else f"{standing}, nothing known"
+
+
+def _marked(text: str, page: Mapping[str, Any]) -> str:
+    mark = standing_mark(page)
+    return f"{text} ({mark})" if text and mark else text
+
+
 def gist_of(page: Mapping[str, Any]) -> str:
     """The page's one line. The written gist while it stands; when it is
     stale (a line it rested on was struck) or was never written, the first
-    surviving known line; with no known line, the name alone. Pure."""
+    surviving known line; with no known line, the name alone. BRIEF 576: a
+    gist resting on no known line carries its standing mark. Pure."""
     name = str(page.get("name") or page.get("id") or "")
     gist = " ".join(str(page.get("gist") or "").split())
     if gist and not (page.get("stale") or {}).get("gist"):
-        return gist
+        return _marked(gist, page)
     known = [k for k in (page.get("known") or ()) if isinstance(k, Mapping)]
     return f"{name}: {known[0].get('text')}" if known else name
 
@@ -463,7 +497,7 @@ def gist_of(page: Mapping[str, Any]) -> str:
 def summary_of(page: Mapping[str, Any]) -> str:
     if (page.get("stale") or {}).get("summary"):
         return ""
-    return " ".join(str(page.get("summary") or "").split())
+    return _marked(" ".join(str(page.get("summary") or "").split()), page)
 
 
 def _tokens(text: str) -> int:
@@ -496,6 +530,7 @@ def card_view(page: Mapping[str, Any]) -> dict[str, Any]:
     """The card's own lines, as a version keeps them and as two cards are
     compared. Pure."""
     return {"gist": str(page.get("gist") or ""), "summary": str(page.get("summary") or ""),
+            "standing": str(page.get(CARD_STANDING) or ""),
             "known": [{"id": k.get("id"), "text": k.get("text"), "refs": list(k.get("refs") or ()),
                        "standing": k.get("standing"), "confirmed": bool(k.get("confirmed"))}
                       for k in (page.get("known") or ()) if isinstance(k, Mapping)],
@@ -1140,13 +1175,19 @@ def _line_why(page: Mapping[str, Any], raw: object, refs: Sequence[str],
 
 
 def _from_why(member: str, named: Sequence[int], kept_from: Sequence[str],
-              any_kept: bool) -> str:
+              any_kept: bool, lines: Sequence[int] = ()) -> str:
     """BRIEF 576: a gist's or summary's OWN check, given what it names.
     Sound ("") when it rests on a kept line, or when no line is kept and it
     names none (it says what this is and what is not known: a page of
     thoughts alone, like thai-food, has nothing to rest on). Refused when it
     names only lines that were refused (it carries what the card refused),
-    or names none while lines are kept (3.3: it names what it rests on)."""
+    or names none while lines are kept (3.3: it names what it rests on).
+    Ruling (b): one naming a known line that does not exist in the reply is
+    refused, whatever else it names."""
+    absent = [n for n in named if n not in lines]
+    if absent:
+        return (f"the {member} names known line {', '.join(map(str, absent))}, which does "
+                "not exist")
     if kept_from:
         return ""
     if named:
@@ -1168,9 +1209,11 @@ def _read(page: Mapping[str, Any], reply: Mapping[str, Any],
     notes: dict[str, Any] = {"lines": [], "gist": "", "summary": ""}
     known: list[dict[str, Any]] = []
     index: dict[int, str] = {}
+    written: list[int] = []
     for n, item in enumerate(reply.get("known") or (), 1):
         if not isinstance(item, Mapping) or not str(item.get("text") or "").strip():
             continue
+        written.append(n)
         refs = _cited(item.get("refs"), by_token)
         text = truncate(" ".join(str(item["text"]).split()), LINE_CHARS)
         if not refs:
@@ -1204,7 +1247,7 @@ def _read(page: Mapping[str, Any], reply: Mapping[str, Any],
         return out
 
     gist, gist_from = _words(reply.get("gist"), GIST_WORDS), rests_on(reply.get("gist_from"))
-    why = _from_why("gist", named(reply.get("gist_from")), gist_from, bool(known))
+    why = _from_why("gist", named(reply.get("gist_from")), gist_from, bool(known), written)
     if gist and gist.endswith("?"):
         why = "the gist is a question"
     if gist and why:
@@ -1213,7 +1256,8 @@ def _read(page: Mapping[str, Any], reply: Mapping[str, Any],
         gist, gist_from = "", []
     summary = _words(reply.get("summary"), SUMMARY_WORDS)
     summary_from = rests_on(reply.get("summary_from"))
-    why = _from_why("summary", named(reply.get("summary_from")), summary_from, bool(known))
+    why = _from_why("summary", named(reply.get("summary_from")), summary_from, bool(known),
+                    written)
     if summary and why:
         counts["summary_refused"] += 1
         notes["summary"] = why
@@ -1349,8 +1393,9 @@ def refusal_note(page: Mapping[str, Any], reply: Mapping[str, Any],
     else:
         out.append("No row shown for this page is told, found or seen, so no known line can "
                    "be written: write known as [], gist_from and summary_from as [], and let "
-                   "the gist and summary say what this is and what is not known yet, never "
-                   "what a heard or thought row claims as known.")
+                   "the gist and summary state nothing as fact: only what was heard, thought "
+                   "or is not known, in those terms (\"he has mentioned\", \"I overheard\", "
+                   "\"I don't know yet\").")
     return "\n".join(out)
 
 
@@ -1609,6 +1654,11 @@ def apply_reply(store: StoreLike, state: dict[str, Any], page: dict[str, Any],
     #: just unfiled may have been cited.
     card["known"] = [s for s in (stamp(k, page) for k in card["known"]) if s is not None]
     page.update(card)
+    #: BRIEF 576 (ruling b): no known line kept, so nothing on it is fact.
+    if card["known"]:
+        page.pop(CARD_STANDING, None)
+    else:
+        page[CARD_STANDING] = card_standing(page, shown)
     #: An earlier line known again leaves `earlier`; the rest are kept.
     again = {k["id"] for k in card["known"]}
     page["earlier"] = [dict(k) for k in (page.get("earlier") or ())
