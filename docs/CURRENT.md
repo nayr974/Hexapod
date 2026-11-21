@@ -2579,7 +2579,13 @@ its due terms; a link re-raises a neighbour by 0.25 against a bar of 3.0. From t
 left 23 `page.revised` (10 replies not stored, seemingly dropped at the yield), and 5 of the 23 STORED AN
 EMPTY CARD (wingspan-game, justin, thai-food, robot-s-internal-reflection, the abbreviation page's first):
 NOW 575.
-Next: 575; the 11-22 08:45Z window read; 549 on a go; HIS WORD on rest-while-present and the mute damper; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+575 DONE (2026-11-21 12:49Z; dd696281 on origin, restart 12:38:04Z 11-21, ten minutes clean). An empty gist or summary is a
+failed call (EmptyCard: one retry, then `card_failed`), the old card stays; CARD_SCHEMA puts both first,
+minLength 1. CAUSE: `read_reply` blanks them when no known line survives citation. NOTHING WAS DROPPED AT
+THE YIELD (a first card and an unchanged rewrite write no `page.revised`; that covers the 10). Store: 6 of
+28 carded pages empty (tribble-card, thai-food, wingspan-game, allison-s-spreadsheet, work, ryan), due
+first. Finding, NOW 576: a page whose lines all fail citation now fails every night.
+Next: 576; the 11-22 08:45Z window read; 549 on a go; HIS WORD on rest-while-present and the mute damper; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -3020,7 +3026,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 575 (`docs/tasks/575-an-empty-card-is-never-stored-and-a-reply-is-never-dropped-at-the-yield.md`): NOW; then the 11-22 08:45Z window read (calls against revisions, empty cards; distinct cards due, written, held, unreached, failed; links proposed/kept/refused and whether running or per night; page questions spoken to him since 568, and why 9 of the 18 were archived; loop_watch count); 549 waits for a go after three full nights of links (1 of 3: 11-21), when the kept and refused pairs are read. 476-574 LANDED (574: 3b462dcc); 518, 523, 524, 529, 558, 565 reads.
+2a. 576 (`docs/tasks/576-a-card-whose-lines-all-fail-citation-is-told-why-and-tried-again.md`): NOW; then the 11-22 08:45Z window read (calls against revisions, empty cards; distinct cards due, written, held, unreached, failed; links proposed/kept/refused and whether running or per night; page questions spoken to him since 568, and why 9 of the 18 were archived; loop_watch count); 549 waits for a go after three full nights of links (1 of 3: 11-21), when the kept and refused pairs are read. 476-575 LANDED (575: dd696281); 518, 523, 524, 529, 558, 565 reads.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
