@@ -211,7 +211,8 @@ def test_a_reworded_gap_retires_the_question_the_old_budget_archived(store) -> N
     H.told_fact(store, "Allison", "Allison works at the clinic", kind="life", run_id="run-b")
     known = [("She is his partner", ["Allison is his partner"])]
     H.night(store, at, H.Gateway(H.card_reply(known=known, missing=["Thai dishes."],
-                                              gist="Allison: his partner")))
+                                              gist="Allison: his partner",
+        summary="She is his partner.")))
     (old_key, _), = [(k, r) for k, r in curiosity.open_rows(store)
                      if r.get("origin") == page_cards.ASK_ORIGIN]
     residents.drop_curiosity(store, old_key, at + 10.0, OLD_BUDGET_WHY)
@@ -219,7 +220,8 @@ def test_a_reworded_gap_retires_the_question_the_old_budget_archived(store) -> N
     H.told_fact(store, "Allison", "Allison likes spicy food", kind="life", run_id="run-c")
     H.night(store, at, H.Gateway(H.card_reply(
         known=known, missing=["The specific Thai dishes she likes."],
-        gist="Allison: his partner")))
+        gist="Allison: his partner",
+        summary="She is his partner.")))
 
     old = store.get("state", old_key)["json"]
     assert old["status"] == "archived" and old["archived_why"] == page_cards.GAP_FILLED, old

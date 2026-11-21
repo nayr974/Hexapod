@@ -207,24 +207,29 @@ def test_short_stays_inside_its_size_by_dropping_whole_lines(store) -> None:
 
 
 def test_a_gist_or_summary_citing_no_known_line_is_refused(store) -> None:
+    """BRIEF 575: a gist or summary refused in code leaves the reply no
+    card: it is a failed call (asked once more), and no card is stored."""
     at = H.wall(store)
     two_facts(store)
 
-    H.night(store, at, H.Gateway(two_lines(gist_from=(), summary_from=(7,))))
+    bad = two_lines(gist_from=(), summary_from=(7,))
+    out = H.night(store, at, H.Gateway(bad, bad))
 
     page = pages.load_page(store, "allison")
-    assert page["gist"] == "" and page["summary"] == ""
-    assert page["run"]["gist_refused"] == 1 and page["run"]["summary_refused"] == 1
-    assert page_cards.gist_of(page) == "Allison: She is his partner"
+    assert not page_cards.has_card(page) and page["gist"] == "" and page["summary"] == ""
+    assert "refused" in out["failed"]["allison"] and out["written"] == []
+    assert page["card_try"]["outcome"] == "failed" and page.get("card_failed_at")
 
 
 def test_a_gist_that_is_a_question_is_refused(store) -> None:
     at = H.wall(store)
     two_facts(store)
 
-    H.night(store, at, H.Gateway(two_lines(gist="Allison: who is she really?")))
+    bad = two_lines(gist="Allison: who is she really?")
+    out = H.night(store, at, H.Gateway(bad, bad))
 
     assert pages.load_page(store, "allison")["gist"] == ""
+    assert "allison" in out["failed"] and out["written"] == []
 
 
 def test_striking_a_known_line_marks_the_gist_stale_with_no_model_call(store) -> None:

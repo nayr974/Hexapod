@@ -115,13 +115,21 @@ _STANDING_RANK = {pages.TOLD: 0, pages.FOUND: 1, pages.SEEN: 2, pages.HEARD: 3,
                   pages.THOUGHT: 4}
 NOT_CONFIRMED = "not confirmed"
 
+#: **BRIEF 575: THE GIST AND THE SUMMARY ARE REQUIRED NON-EMPTY, AND COME
+#: FIRST.** 5 of the 11-21 window's 23 `page.revised` rows held a card with
+#: gist and summary of 0 characters: the schema let either be "", and a
+#: reply was stored whatever its gist. Now each is `minLength` 1 (the form
+#: `goals`' schemas already send the engine), the two are the first members
+#: the model writes, and a reply whose gist or summary is empty or blank,
+#: or is refused in code (`read_reply`: resting on no known line kept), is
+#: not a card (`card_refused`): a failed call, never stored.
 CARD_SCHEMA: dict[str, Any] = {
     "type": "object",
     "additionalProperties": False,
     "properties": {
-        "gist": {"type": "string"},
+        "gist": {"type": "string", "minLength": 1},
+        "summary": {"type": "string", "minLength": 1},
         "gist_from": {"type": "array", "items": {"type": "integer"}},
-        "summary": {"type": "string"},
         "summary_from": {"type": "array", "items": {"type": "integer"}},
         "known": {"type": "array", "items": {
             "type": "object",
@@ -142,7 +150,7 @@ CARD_SCHEMA: dict[str, Any] = {
         #: 3.3, 3.5: other words this subject goes by. Not required.
         "names": {"type": "array", "items": {"type": "string"}},
     },
-    "required": ["gist", "gist_from", "summary", "summary_from", "known", "missing",
+    "required": ["gist", "summary", "gist_from", "summary_from", "known", "missing",
                  "unsure", "not_about"],
 }
 
@@ -207,10 +215,11 @@ SYSTEM = (
     f"not_about: the rows that are not about this subject, at most {NOT_ABOUT_MAX}, "
     "the clearest first, each by its token, with the reason and, if you can "
     "say, the subject it belongs to. The rest wait for the next write.\n"
-    f"summary: at most {SUMMARY_WORDS} words. summary_from: the numbers of the "
-    "known lines it rests on (1 is your first known line).\n"
     f"gist: one line of at most {GIST_WORDS} words saying what this is, starting "
-    "with its name; never a question. gist_from: the known lines it rests on.\n"
+    "with its name; never a question, never empty. gist_from: the numbers of the "
+    "known lines it rests on (1 is your first known line).\n"
+    f"summary: at most {SUMMARY_WORDS} words, never empty. summary_from: the known "
+    "lines it rests on.\n"
     "names: other words the rows themselves use for this same subject (a "
     "nickname, a short form), if any. Only words a row uses."
 )
@@ -1139,6 +1148,46 @@ def read_reply(page: Mapping[str, Any], reply: Mapping[str, Any],
              "unsure": unsure}, counts)
 
 
+#: BRIEF 575: the error class a refused card's try carries (`ask`, `card_failed`).
+EMPTY_CARD = "EmptyCard"
+
+
+def _ruled_out(page: Mapping[str, Any], reply: Mapping[str, Any],
+               by_token: Mapping[str, str]) -> set[str]:
+    """The refs `apply_reply`'s rulings would unfile from this page: the
+    first `NOT_ABOUT_MAX` `not_about` items naming a member not keyed to it.
+    Pure."""
+    out: set[str] = set()
+    for item in list(reply.get("not_about") or ())[:NOT_ABOUT_MAX]:
+        if not isinstance(item, Mapping):
+            continue
+        ref = next(iter(_cited([item.get("ref")], by_token)), "")
+        m = pages.member(page, ref) if ref else None
+        if m is not None and not keyed_to(page, m):
+            out.add(ref)
+    return out
+
+
+def card_refused(page: Mapping[str, Any], reply: Mapping[str, Any],
+                 shown: Sequence[Mapping[str, Any]]) -> str:
+    """BRIEF 575: why this reply is NOT A CARD, or "" when it is one. A card
+    has a gist and a summary: the reply's own are empty or blank, or each is
+    refused in code as `read_reply` reads it over the rows the rulings
+    leave (resting on no known line kept, or a question). Read before
+    anything is applied, so a refused reply changes nothing. Pure."""
+    for member in ("gist", "summary"):
+        if not str(reply.get(member) or "").strip():
+            return f"{EMPTY_CARD}: the reply's {member} is empty"
+    gone = _ruled_out(page, reply, {str(r["token"]): str(r["ref"]) for r in shown})
+    left = {**page, "members": [m for m in pages.members(page) if m.get("ref") not in gone]}
+    card, _ = read_reply(left, reply, shown)
+    for member in ("gist", "summary"):
+        if not card[member].strip():
+            return (f"{EMPTY_CARD}: the reply's {member} was refused (it rests on no "
+                    "known line kept)")
+    return ""
+
+
 #: 3.5: how many other names one page keeps. A bound on a list of words.
 NAMES_MAX = 4
 NAME_WORDS = 4
@@ -1309,7 +1358,14 @@ def apply_reply(store: StoreLike, state: dict[str, Any], page: dict[str, Any],
     """One page's reply, applied: rulings first (`not_about`, so the card is
     read against the rows that stay), then the card, the kept candidates, the
     version, the page row. Returns the page's run record. BRIEF 551: every
-    change it makes to the interests row is also appended to `ops`."""
+    change it makes to the interests row is also appended to `ops`.
+
+    BRIEF 575: A REPLY THAT IS NOT A CARD IS REFUSED HERE (`card_refused`),
+    before any ruling or line is applied: the page keeps the card it had,
+    no `page.revised` is written, and the run is `{"refused": why}`."""
+    refused_why = card_refused(page, reply, shown)
+    if refused_why:
+        return {"at": iso(now), "refused": refused_why}
     by_token = {str(r["token"]): str(r["ref"]) for r in shown}
     run: dict[str, Any] = {"at": iso(now), "unfiled": 0, "not_about_refused": 0,
                            "moved": 0, "kept": 0, "interests_changed": False}
@@ -1453,13 +1509,23 @@ def read_state_raw(store: StoreLike, key: str) -> dict[str, Any] | None:
 # -------------------------------------------------------------- the leg
 
 
+def empty_card(page: Mapping[str, Any]) -> bool:
+    """BRIEF 575: a page carded with no gist or no summary (what the 11-21
+    window stored before `card_refused`). Such a card is DUE, and goes with
+    the never-written (`due_pages`), until a whole card is written: so every
+    empty card the store holds is made due by the landing itself, read off
+    the row on every listing, with no row rewritten or deleted. Pure."""
+    return has_card(page) and not (str(page.get("gist") or "").strip()
+                                   and str(page.get("summary") or "").strip())
+
+
 def wants_card(page: Mapping[str, Any], now: float | None = None) -> bool:
     """Is this page due a write tonight: live (not forgotten, not merged
     away), holding rows, and never written, touched since its card (3.3), or
     -- when `now` is given -- its want to be revised clears its bar (3.9)."""
     if page.get("forgotten") or page.get("merged_into") or not pages.members(page):
         return False
-    if not has_card(page) or bool(page.get("dirty")):
+    if not has_card(page) or bool(page.get("dirty")) or empty_card(page):
         return True
     #: BRIEF 547: a page still over the bound after a night's one digest
     #: (or with a lower layer distilled again and the longer one left) is due
@@ -1477,7 +1543,7 @@ def due_pages(store: StoreLike, *, now: float) -> list[dict[str, Any]]:
     #: BRIEF 553: a page whose card reply failed to parse goes first too.
     return sorted(due, key=lambda p: (0 if p.get("unreached_at") or p.get("card_failed_at")
                                       else 1,
-                                      0 if not has_card(p) else 1,
+                                      0 if not has_card(p) or empty_card(p) else 1,
                                       -abs(float(p.get("charge") or 0.0)), str(p["id"])))
 
 
@@ -1652,10 +1718,12 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
         #: call started late cannot turn the night's record into a timeout.
         #: BRIEF 553: a reply that does not parse is asked again once, with
         #: the parse error named, inside the same wall (`ask`).
+        #: BRIEF 575: a reply that is not a card (`card_refused`) is a failed
+        #: call, asked again once like one that did not parse.
         reply, why, tries = ask(
             digest, messages, schema_for(page), schema_name="page_card",
             max_tokens=card_ceiling(page, sent=len(shown)), consumer=CONSUMER, pid=pid,
-            started=started)
+            started=started, check=lambda r, page=page, shown=shown: card_refused(page, r, shown))
         out["calls"] += len(tries)
         waited(tries, pid)
         if reply is None and why == HELD_WHY:
@@ -1678,8 +1746,22 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
                 stop = why
                 deferred = deferred or bool(deferrable_why({"why": why}))
             continue
-        if write_card(store, pid, reply, shown, asked=asked, now=now, lexicon=lex,
-                      tries=tries) is not None and pid not in out["written"]:
+        #: BRIEF 575: the reply in hand is applied here, whatever the clock
+        #: says: the wall is read at the top of the loop, BETWEEN calls, never
+        #: between a reply and its write.
+        run = write_card(store, pid, reply, shown, asked=asked, now=now, lexicon=lex,
+                         tries=tries)
+        if run is not None and run.get("refused"):
+            #: Not a card on the page as it is now (a row left it while the
+            #: call ran): failed, the old card kept, the page still due.
+            why = str(run["refused"])
+            log.warning("page_cards: the card for page %s was refused at its write: %s",
+                        pid, why)
+            out["failed"][pid] = why
+            card_failed(store, pid, [*tries, {"why": why, "error": EMPTY_CARD,
+                                              "finish_reason": None, "reply_chars": None}],
+                        now=now, first=True)
+        elif run is not None and pid not in out["written"]:
             out["written"].append(pid)
     #: BRIEF 570: the turn ran out with pages due and the window still open:
     #: yield, and the pool offers this leg again after the others. The pass
@@ -1858,7 +1940,9 @@ def write_card(store: StoreLike, pid: str, reply: Mapping[str, Any],
     """One page's reply, applied to the page and the interests row AS THEY
     ARE NOW (read here, under `interests.LOCK`, never before the call). A
     row filed while the call ran (not in `asked`) was not shown, so the page
-    stays due. None when the page went (forgotten, or its row is gone)."""
+    stays due. None when the page went (forgotten, or its row is gone).
+    BRIEF 575: `{"refused": why}`, with nothing saved, when the reply is not
+    a card (`apply_reply`)."""
     state = interests.load(store)
     forgotten = pages.forgotten_ids(store)
     page = pages.load_page(store, pid)
@@ -1867,6 +1951,9 @@ def write_card(store: StoreLike, pid: str, reply: Mapping[str, Any],
     ops: Ops = []
     run = apply_reply(store, state, page, reply, shown, now=now, forgotten=forgotten,
                       lexicon=lexicon, ops=ops, seen=fact_seen(store, page))
+    if run.get("refused"):
+        #: BRIEF 575: not a card: nothing is saved (the caller marks it failed).
+        return run
     run["calls"] = 1
     changed = bool(run.pop("interests_changed", False))
     after_reply(store, state, page, reply, shown, now=now)
@@ -1944,6 +2031,12 @@ def digest_ceiling() -> int:
 def retry_note(why: str, detail: Mapping[str, Any]) -> str:
     """BRIEF 553: the parse error named to the model, and, for a reply its
     ceiling cut, that it was cut and how to fit."""
+    if detail.get("error") == EMPTY_CARD:
+        #: BRIEF 575: a reply that parsed and is not a card.
+        return (f"Your last reply was not a card: {why.removeprefix(EMPTY_CARD + ': ')}. "
+                "Every page has a gist and a summary, never empty, each resting on "
+                "known lines you write and number in gist_from and summary_from. Write "
+                "the whole reply again as one JSON object that matches the schema.")
     error = why.removeprefix("GatewayFailed: ")
     cut = (f" It was cut off at the length limit after {detail.get('reply_chars')} "
            "characters: keep to the bounds above, with fewer and shorter lines."
@@ -1953,15 +2046,21 @@ def retry_note(why: str, detail: Mapping[str, Any]) -> str:
 
 
 def ask(digest: Any, messages: Sequence[Mapping[str, Any]], schema: Mapping[str, Any], *,
-        schema_name: str, max_tokens: int, consumer: str, pid: str, started: float
+        schema_name: str, max_tokens: int, consumer: str, pid: str, started: float,
+        check: Callable[[Mapping[str, Any]], str] | None = None
         ) -> tuple[dict[str, Any] | None, str, list[dict[str, Any]]]:
     """BRIEF 553: one schema'd call for page `pid`, ASKED AGAIN ONCE
     (`PARSE_RETRIES`) when the reply does not parse, with the parse error
     named, and only while the leg still starts calls (543's wall: each
     call's give-up is capped inside it). Every failed call is ONE WARNING,
     `call_json`'s (BRIEF 555), with the page and the call's number on it.
-    Returns `(reply, why, tries)`, one entry a call."""
-    from .becoming import call_json, sized_deadline_s
+    Returns `(reply, why, tries)`, one entry a call.
+
+    BRIEF 575: `check`, when given, reads a reply that parsed and names why
+    it is no answer ("" when it is one, `card_refused`); such a reply is a
+    failed call like one that did not parse: one WARNING (555's line), asked
+    again once with the reason named, and `(None, why, tries)` after."""
+    from .becoming import _log_failed, call_json, sized_deadline_s
 
     asked = [dict(m) for m in messages]
     tries: list[dict[str, Any]] = []
@@ -1983,6 +2082,12 @@ def ask(digest: Any, messages: Sequence[Mapping[str, Any]], schema: Mapping[str,
             max_tokens=max_tokens, consumer=consumer, detail=detail,
             about=f"page {pid}, call {n + 1}", wait_held=True)
         waited += float(detail.get("waited_s") or 0.0)
+        bad = check(reply) if reply is not None and check is not None else ""
+        if bad:
+            detail.update({"error": EMPTY_CARD, "reply_chars": len(json.dumps(reply)),
+                           "parse": True})
+            reply, why = None, bad
+            _log_failed(consumer, f"page {pid}, call {n + 1}", why, detail)
         tries.append({"why": why, **detail})
         if reply is not None:
             break
@@ -2291,4 +2396,5 @@ __all__ = [
     "card_failed", "digest_ceiling", "fullest_card", "retry_note",
     "FIXED_FIELDS", "NOT_ABOUT_ITEM", "NOT_ABOUT_MAX", "PER_ROW_FIELDS",
     "REPLY_CHARS_PER_TOKEN", "reply_tokens",
+    "EMPTY_CARD", "card_refused", "empty_card",
 ]

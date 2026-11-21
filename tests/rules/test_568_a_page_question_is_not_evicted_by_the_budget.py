@@ -148,7 +148,8 @@ def test_a_question_whose_gap_was_filled_is_retired(store) -> None:
     out = H.night(store, at, H.Gateway(H.card_reply(
         known=[("She is his partner", ["Allison is his partner"]),
                ("She works at a clinic", ["Allison works at the clinic"])],
-        missing=["what she does there"], gist="Allison: his partner")))
+        missing=["what she does there"], gist="Allison: his partner",
+        summary="She is his partner.")))
     assert out["written"] == ["allison"]
     (key, _), = _page_questions(store)
 
@@ -156,7 +157,8 @@ def test_a_question_whose_gap_was_filled_is_retired(store) -> None:
     H.night(store, at, H.Gateway(H.card_reply(
         known=[("She is his partner", ["Allison is his partner"]),
                ("She is a nurse at the clinic", ["Allison is a nurse at the clinic"])],
-        missing=[], gist="Allison: his partner")))
+        missing=[], gist="Allison: his partner",
+        summary="She is his partner.")))
 
     row = store.get("state", key)["json"]
     assert row["status"] == "archived" and row["archived_why"] == page_cards.GAP_FILLED
@@ -177,7 +179,8 @@ def _asked_of_him(store) -> tuple[str, float]:
     H.told_fact(store, "Allison", "Allison works at the clinic", kind="life", run_id="run-b")
     card = H.card_reply(known=[("She is his partner", ["Allison is his partner"]),
                                ("She works at a clinic", ["Allison works at the clinic"])],
-                        missing=["what she does there"], gist="Allison: his partner")
+                        missing=["what she does there"], gist="Allison: his partner",
+        summary="She is his partner.")
     H.night(store, at, H.Gateway(card))
     (key, _), = _page_questions(store)
     curiosity.progress(store, key, "searched; nothing sourced came back", now=at + 5.0)
@@ -218,7 +221,8 @@ def test_a_lookup_the_old_budget_archived_is_looked_up_again_not_put_to_him(stor
     H.told_fact(store, "Allison", "Allison works at the clinic", kind="life", run_id="run-b")
     H.night(store, at, H.Gateway(H.card_reply(
         known=[("She is his partner", ["Allison is his partner"])],
-        missing=["what she does there"], gist="Allison: his partner")))
+        missing=["what she does there"], gist="Allison: his partner",
+        summary="She is his partner.")))
     (key, _), = _page_questions(store)
     residents.drop_curiosity(store, key, at + 10.0, OLD_BUDGET_WHY)
 
