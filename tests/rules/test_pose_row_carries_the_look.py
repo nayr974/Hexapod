@@ -35,9 +35,11 @@ import asyncio
 import brain.row_keys as bk
 import perception.row_keys as pk
 import pytest
-from brain.body import BodyTelemetry, dispatch
+from brain.body import BodyTelemetry
 from brain.body.telemetry import LEDGER_SOURCE, body_pose_row
 from brain.store import Store
+
+from tests.rules.telemetry_harness import dispatch
 
 NOW = 1_792_200_000.0
 RYAN = "id:Ryan"

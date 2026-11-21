@@ -184,6 +184,7 @@ from dataclasses import asdict, dataclass
 from typing import Any, ClassVar
 
 from .. import row_keys
+from ..store.read_ahead import awaited_on_own_thread, off_the_loop
 from . import gaze_policy, v2
 from .gaze_policy import FOLLOW_ANY, GazePolicyDriver, Policy
 from .server import DEFAULT_SESSION_ID
@@ -448,6 +449,9 @@ REACH_WINDOW_S = 10.0
 #: front of the model as a memory. The `body.` event prefix is the key a later
 #: migration would relabel on.
 LEDGER_SOURCE = "gateway"
+#: BRIEF 573: the name of the relay's own worker thread
+#: (`read_ahead.own_thread`), on which every document read is made.
+READER_THREAD = "gaze-relay"
 WRITER = "brain.body.gaze_relay"
 
 #: What the pair ADDS UP TO, in words, so that the reading is on the surface
@@ -1715,6 +1719,11 @@ class GazeRelay:
         #: behaves exactly as it did before this existed -- `in_force` is False
         #: and `refuse` returns None on every offer, which is the way back.
         self.hold = ConversationHold()
+        #: BRIEF 573: the last document read `run` made off the loop (bytes,
+        #: or the refusal the read made), and the read in flight. None off a
+        #: running relay: `poll` then reads the file itself, through the guard.
+        self._held: bytes | DocumentError | None = None
+        self._reading: asyncio.Future[Any] | None = None
         #: BRIEF 473: the addressing claim in force, or None.
         self.claim: GazeClaim | None = None
         #: The last refusal the HOLD made, as `<reason> (<kind>)`. Kept apart
@@ -1744,8 +1753,30 @@ class GazeRelay:
 
     # ---- the document ------------------------------------------------
 
-    def read_document(self, *, now: float) -> dict[str, Any]:
+    def _read_raw(self) -> bytes | DocumentError:
+        """BRIEF 573: the document's bytes, or the refusal reading them made.
+
+        The one file read the relay makes. Run on the relay's own worker
+        thread by `run` (`read_ahead.awaited_on_own_thread`), through 557's
+        guard (`read_ahead.off_the_loop`): called ON the loop it raises under
+        test and is said once per site live. Live 2026-11-21 08:45-09:06Z the
+        loop watch held the loop 200-300 ms five times in this read
+        (`pathlib.read_bytes <- read_document <- _poll_document <- poll <-
+        run`), on the loop beside the path that speaks. Never raises."""
+        try:
+            return self.path.read_bytes()
+        except FileNotFoundError:
+            return DocumentError("absent", str(self.path))
+        except OSError as exc:
+            return DocumentError("unreadable", f"{type(exc).__name__}: {exc}")
+
+    def read_document(self, *, now: float,
+                      raw: bytes | DocumentError | None = None) -> dict[str, Any]:
         """The document, or `DocumentError` with one word for why not.
+
+        BRIEF 573: `raw` is a read already made off the loop (the value `run`
+        holds); without it the file is read here, through 557's guard, which
+        refuses a read on the loop.
 
         `console/api.py:read_faces_feed`'s shape, its three failures in its
         order, plus the two a framed document has that a face roster does not:
@@ -1754,12 +1785,10 @@ class GazeRelay:
         document does not mean "sort it", it means the thing writing that path
         is not the producer this relay was built against.
         """
-        try:
-            raw = self.path.read_bytes()
-        except FileNotFoundError:
-            raise DocumentError("absent", str(self.path)) from None
-        except OSError as exc:
-            raise DocumentError("unreadable", f"{type(exc).__name__}: {exc}") from None
+        if raw is None:
+            raw = off_the_loop(self._read_raw)
+        if isinstance(raw, DocumentError):
+            raise DocumentError(raw.reason, raw.detail)
         try:
             document = json.loads(raw)
         except ValueError as exc:
@@ -2364,7 +2393,7 @@ class GazeRelay:
     def _poll_document(self, at: float) -> int:
         """The document half of a poll: read, refuse or relay, advance."""
         try:
-            document = self.read_document(now=at)
+            document = self.read_document(now=at, raw=self._held)
         except DocumentError as exc:
             setattr(self.counters, exc.reason, getattr(self.counters, exc.reason) + 1)
             self.last_refusal = exc.reason
@@ -2794,18 +2823,50 @@ class GazeRelay:
     async def run(self) -> None:
         """Poll for ever. Cancellation is the only way out, and it is instant.
 
-        The whole body of the loop is a tmpfs read and a dict walk -- tens of
-        microseconds -- and the wait is an `asyncio.sleep`, so a cancel lands
-        either in the sleep or between two statements. **Nothing here is
-        awaited on a socket, a lock or a thread**, which is what keeps task 36
-        Part A's 0.2 s stop a 0.2 s stop.
+        The body of the loop is a dict walk, and the waits are the document
+        read (BRIEF 573: on the relay's own worker thread, awaited at most one
+        period) and an `asyncio.sleep`, so a cancel lands in one of the two
+        waits or between two statements. **Nothing here is waited on
+        synchronously**: a cancel never joins the worker (a read in flight
+        finishes there and is dropped), which is what keeps task 36 Part A's
+        0.2 s stop a 0.2 s stop.
         """
-        while True:
+        loop = asyncio.get_running_loop()
+        try:
+            while True:
+                began = loop.time()
+                if await self._read_ahead():
+                    try:
+                        self.poll()
+                    except Exception:  # noqa: BLE001 - `poll` already swallows
+                        log.exception("gaze relay: the poll raised; continuing")
+                await asyncio.sleep(max(0.0, self.poll_period_s - (loop.time() - began)))
+        finally:
+            self._held = None
+            self._reading = None
+
+    async def _read_ahead(self) -> bool:
+        """BRIEF 573: the document read OFF the loop, held for the tick.
+
+        The read runs on the relay's own worker thread and is awaited at most
+        one poll period, so the loop runs everything else while it is in
+        progress. A read that is not back in that time is left in flight and
+        the tick acts on the LAST value held (a document whose `ts` ages
+        toward `stale` exactly as a fresh read of an unchanged file would);
+        nothing inside the tick waits on it. False until a first read is
+        held: the tick has nothing to act on."""
+        if self._reading is None:
+            self._reading = asyncio.ensure_future(
+                awaited_on_own_thread(READER_THREAD, self._read_raw))
+        reading = self._reading
+        done, _ = await asyncio.wait({reading}, timeout=self.poll_period_s)
+        if reading in done:
+            self._reading = None
             try:
-                self.poll()
-            except Exception:  # noqa: BLE001 - `poll` already swallows; belt and braces
-                log.exception("gaze relay: the poll raised; continuing")
-            await asyncio.sleep(self.poll_period_s)
+                self._held = reading.result()
+            except Exception as exc:  # noqa: BLE001 - `_read_raw` never raises
+                self._held = DocumentError("unreadable", f"{type(exc).__name__}: {exc}")
+        return self._held is not None
 
     def start(self) -> asyncio.Task[None]:
         """Create the poll task on the running loop. Idempotent."""

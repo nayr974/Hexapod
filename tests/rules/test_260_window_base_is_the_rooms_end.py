@@ -46,7 +46,7 @@ import pathlib
 import body.frames as bf
 import jsonschema
 import pytest
-from brain.body import BodyTelemetry, dispatch
+from brain.body import BodyTelemetry
 from brain.row_keys import (
     BODY_SPEAKER_EVENT,
     BODY_SPEAKER_WINDOW_BASE,
@@ -60,6 +60,8 @@ from brain.speaking_state import SpeakingWriter
 from brain.store import Store
 from brain.turn import ManualClock
 from brain.turn.gates import MODE_ENFORCE, MODE_OFF, GateConfig, GateStack
+
+from tests.rules.telemetry_harness import dispatch
 
 #: The gate's monotonic start, and the wall stamp the seeded roster wears.
 #: Two clocks on purpose: `spoke_at` is CLOCK_MONOTONIC and the row's `ts` is

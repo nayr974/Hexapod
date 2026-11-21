@@ -61,7 +61,7 @@ import brain.row_keys as bk
 import jsonschema
 import perception.row_keys as pk
 import pytest
-from brain.body import BodyTelemetry, dispatch, v2
+from brain.body import BodyTelemetry, v2
 from brain.body.telemetry import LEDGER_SOURCE
 from brain.console import mind_views
 from brain.gateway_voice.marks import build_turn_marks_row
@@ -70,6 +70,8 @@ from brain.store import Store
 from brain.turn import why
 from brain.turn.heard import Listening, Speaking
 from brain.turn.played import MAX_RUNS, PLAYED, PlayedRegistry, played_ms
+
+from tests.rules.telemetry_harness import dispatch
 
 #: The `writer` every seeded row wears. A test's own name, so a row this file
 #: wrote is never mistaken for one a faculty did.

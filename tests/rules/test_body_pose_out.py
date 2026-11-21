@@ -44,12 +44,13 @@ import pytest
 from body.motion import pose_out
 from body.motion.manager import HEAD_PITCH_OFFSET_RAD, MovementManager
 from body.motion.pose_out import PoseReporter
-from brain.body import BodyTelemetry, dispatch, v2
+from brain.body import BodyTelemetry, v2
 from brain.body.telemetry import LEDGER_SOURCE
 from brain.store import Store
 
 from body import frames as bf
 from brain import row_keys as bk
+from tests.rules.telemetry_harness import dispatch
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 SCHEMA = json.loads(

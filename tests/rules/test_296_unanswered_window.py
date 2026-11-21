@@ -42,7 +42,7 @@ from datetime import UTC, datetime
 import body.frames as bf
 import jsonschema
 import pytest
-from brain.body import BodyTelemetry, dispatch
+from brain.body import BodyTelemetry
 from brain.row_keys import (
     SPEAKING_REASON_DRAINED,
     SPEAKING_REASON_ENQUEUE,
@@ -53,6 +53,8 @@ from brain.speaking_state import SpeakingWriter
 from brain.store import Store
 from brain.turn import ManualClock, Turn
 from brain.turn.gates import MODE_ENFORCE, MODE_OFF, GateConfig, GateStack
+
+from tests.rules.telemetry_harness import dispatch
 
 #: `T0` IS THE BASE IN FORCE AT THE CLOSE -- the drained end of the robot's
 #: PREVIOUS reply -- and the rig's clock starts `START_S` before it, where

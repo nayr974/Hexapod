@@ -1533,12 +1533,22 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     prior = _prior_pass(digest)
     tried = {str(k).split("#", 1)[0] for k in (prior.get("failed") or {})}
     due = [str(p["id"]) for p in due_pages(store, now=now) if str(p["id"]) not in tried]
-    out: dict[str, Any] = {"ok": True, "date": day, "due": int(prior.get("due") or len(due)),
+    #: BRIEF 573: the night's DISTINCT pages. On 11-21 two passes reported
+    #: written 33 against due 26: a page written in the first pass and due
+    #: again in the second (written over by a fact filed mid-night) was
+    #: appended again, and `due` was the first pass's count alone. Now `due`
+    #: is every page any pass of the window found due, `written` lists a page
+    #: once, and `night` counts distinct pages due, written, held, unreached
+    #: and failed; `calls` (and `held`, the holds met) stay counts of calls.
+    due_ids = list(dict.fromkeys([*(str(p) for p in prior.get("due_ids") or ()), *due]))
+    out: dict[str, Any] = {"ok": True, "date": day, "due": len(due_ids),
                            "calls": int(prior.get("calls") or 0),
-                           "written": list(prior.get("written") or ()),
+                           "written": list(dict.fromkeys(prior.get("written") or ())),
                            "failed": dict(prior.get("failed") or {}), "unreached": [],
                            "held": int(prior.get("held") or 0),
-                           "passes": int(prior.get("passes") or 0) + 1}
+                           "passes": int(prior.get("passes") or 0) + 1,
+                           "due_ids": due_ids,
+                           "held_ids": list(dict.fromkeys(prior.get("held_ids") or ()))}
     stop = ""
     deferred = False
     turned = False
@@ -1546,10 +1556,14 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     def closed() -> bool:
         return window_end is not None and window_clock() >= float(window_end)
 
-    def waited(tries: Sequence[Mapping[str, Any]]) -> float:
-        """BRIEF 561: count the holds and move the leg's wall past the waits."""
+    def waited(tries: Sequence[Mapping[str, Any]], pid: str) -> float:
+        """BRIEF 561: count the holds and move the leg's wall past the waits.
+        BRIEF 573: and name the page that met one, once for the night."""
         nonlocal started
-        out["held"] += sum(int(t.get("held") or 0) for t in tries)
+        holds = sum(int(t.get("held") or 0) for t in tries)
+        out["held"] += holds
+        if holds and pid not in out["held_ids"]:
+            out["held_ids"].append(pid)
         slept = sum(float(t.get("waited_s") or 0.0) for t in tries)
         started += slept
         return slept
@@ -1600,7 +1614,7 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
                 max_tokens=digest_ceiling(), consumer=DIGEST_CONSUMER, pid=pid,
                 started=started)
             out["calls"] += len(tries)
-            waited(tries)
+            waited(tries, pid)
             if made is None and why == HELD_WHY:
                 #: BRIEF 561: held to the window's end (or no signal): the
                 #: page is as it was, and goes first the next night.
@@ -1643,7 +1657,7 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
             max_tokens=card_ceiling(page, sent=len(shown)), consumer=CONSUMER, pid=pid,
             started=started)
         out["calls"] += len(tries)
-        waited(tries)
+        waited(tries, pid)
         if reply is None and why == HELD_WHY:
             #: BRIEF 561: a hold the window outlasted (or a gateway with no
             #: signal to wait on) leaves the page DUE AND UNCHANGED (no
@@ -1665,11 +1679,12 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
                 deferred = deferred or bool(deferrable_why({"why": why}))
             continue
         if write_card(store, pid, reply, shown, asked=asked, now=now, lexicon=lex,
-                      tries=tries) is not None:
+                      tries=tries) is not None and pid not in out["written"]:
             out["written"].append(pid)
     #: BRIEF 570: the turn ran out with pages due and the window still open:
     #: yield, and the pool offers this leg again after the others. The pass
     #: that ends the leg (nothing due, or the window closed) does the rest.
+    out["night"] = night_counts(out)
     if turned and not stop and out["unreached"] and window_end is not None and not closed():
         out[YIELD_KEY] = True
         log.info("page_cards: pass %d: %d written so far, %d still due; yielding",
@@ -1699,8 +1714,10 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
         except Exception:  # noqa: BLE001 - a question never costs the cards
             log.warning("page_cards: a page's gaps were not armed", exc_info=True)
     #: BRIEF 561: one INFO line a pass with its holds (a hold is no WARNING).
-    log.info("page_cards: %d due, %d written, %d held, %d unreached", out["due"],
-             len(out["written"]), out["held"], len(out["unreached"]))
+    night = out["night"]
+    log.info("page_cards: the night's pages: %d due, %d written, %d held, %d unreached, "
+             "%d failed; %d calls over %d pass(es)", night["due"], night["written"],
+             night["held"], night["unreached"], night["failed"], out["calls"], out["passes"])
     if stop:
         out["gap"] = stop
     if deferred and not out["written"]:
@@ -1712,6 +1729,19 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
         out["why"] = stop
     record_pass(store, out, now=now)
     return out
+
+
+def night_counts(out: Mapping[str, Any]) -> dict[str, int]:
+    """BRIEF 573: the night's distinct pages by what became of them, from a
+    pass's outcome (which carries the window's earlier passes on). A page
+    written tonight is not also unreached (a later pass found it due again
+    and did not reach it: its card of tonight stands); a page failed on its
+    digest and its card is one page failed."""
+    written = set(out.get("written") or ())
+    return {"due": len(set(out.get("due_ids") or ())), "written": len(written),
+            "held": len(set(out.get("held_ids") or ())),
+            "unreached": len(set(out.get("unreached") or ()) - written),
+            "failed": len({str(k).split("#", 1)[0] for k in (out.get("failed") or {})})}
 
 
 @interests.one_writer

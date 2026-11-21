@@ -33,6 +33,7 @@ every restart.
 from __future__ import annotations
 
 import asyncio
+import gc
 import logging
 import os
 import sys
@@ -110,6 +111,14 @@ class LoopLagWatch:
         self.suppressed = 0
         self.worst_ms = 0.0
         self.last: dict[str, Any] | None = None
+        #: BRIEF 573: the longest garbage collection since the last beat
+        #: (ms, generation). On 11-21 24 of the 38 holds were sampled nowhere
+        #: (no stack) or in the idle `select`, all in a 200-303 ms band: a
+        #: collection holds the GIL, so neither the loop nor this sampler
+        #: runs, and the sample lands wherever the loop is after it. The line
+        #: says so when one did.
+        self._gc_began: float | None = None
+        self._gc_worst: tuple[float, int] = (0.0, -1)
 
     # -- the loop side -------------------------------------------------------
     def start(self, loop: asyncio.AbstractEventLoop | None = None) -> bool:
@@ -126,12 +135,16 @@ class LoopLagWatch:
         self._thread = threading.Thread(target=self._watch, name="loop-lag-watch",
                                         daemon=True)
         self._thread.start()
+        if self._gc_seen not in gc.callbacks:
+            gc.callbacks.append(self._gc_seen)
         log.info("loop watch: names any callee that holds the event loop %.0f ms "
                  "or more (BRAIN_LOOP_LAG_MS)", self.threshold_s * 1000)
         return True
 
     def stop(self) -> None:
         self._stop.set()
+        if self._gc_seen in gc.callbacks:
+            gc.callbacks.remove(self._gc_seen)
         if self._handle is not None:
             self._handle.cancel()
             self._handle = None
@@ -139,12 +152,28 @@ class LoopLagWatch:
         if thread is not None:
             thread.join(timeout=1.0)
 
+    def _gc_seen(self, phase: str, info: dict[str, Any]) -> None:
+        """BRIEF 573: `gc.callbacks`. Two clock reads a collection."""
+        if phase == "start":
+            self._gc_began = time.perf_counter()
+            return
+        began, self._gc_began = self._gc_began, None
+        if began is None:
+            return
+        ms = (time.perf_counter() - began) * 1000.0
+        if ms > self._gc_worst[0]:
+            self._gc_worst = (ms, int(info.get("generation", -1)))
+
     def _beat(self) -> None:
         now = self.clock()
         late = now - self._beat_at - self.tick_s
+        gc_worst, self._gc_worst = self._gc_worst, (0.0, -1)
         if late >= self.threshold_s:
             with self._lock:
                 sample, self._sample = self._sample, None
+            if gc_worst[0] >= 1.0:
+                sample = {**(sample or {}), "gc_ms": round(gc_worst[0]),
+                          "gc_gen": gc_worst[1]}
             self._report(late, sample)
         else:
             with self._lock:
@@ -159,7 +188,8 @@ class LoopLagWatch:
         self.worst_ms = max(self.worst_ms, float(ms))
         sample = sample or {}
         self.last = {"ms": ms, "at": time.time(), "task": sample.get("task"),
-                     "callee": sample.get("callee"), "stack": sample.get("stack", [])}
+                     "callee": sample.get("callee"), "stack": sample.get("stack", []),
+                     "gc_ms": sample.get("gc_ms")}
         now = self.clock()
         if now - self._last_report < self.report_min_s:
             self.suppressed += 1
@@ -169,11 +199,13 @@ class LoopLagWatch:
             ready = bool(self.ready())
         except Exception:  # noqa: BLE001
             ready = True
+        gc_said = (f"; a gen {sample.get('gc_gen')} garbage collection held "
+                   f"{sample.get('gc_ms')} ms of it" if sample.get("gc_ms") else "")
         log.log(logging.WARNING if ready else logging.INFO,
                 "loop watch: the event loop was held %d ms (task %s) in %s; "
-                "stack: %s%s",
+                "stack: %s%s%s",
                 ms, sample.get("task") or "none", sample.get("callee") or "unsampled",
-                " <- ".join(reversed(sample.get("stack") or [])) or "unsampled",
+                " <- ".join(reversed(sample.get("stack") or [])) or "unsampled", gc_said,
                 f" ({self.suppressed} more since the last line)" if self.suppressed else "")
         self.suppressed = 0
 

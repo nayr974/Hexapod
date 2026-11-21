@@ -1245,7 +1245,10 @@ async def test_the_loop_polls_at_its_period_and_survives_a_bad_document(tmp_path
 
 def test_the_relay_starts_no_thread_and_blocks_on_nothing():
     """MADE IMPOSSIBLE: the module imports no threading and no executor, so
-    there is nothing for a shutdown to join. Its only await is a sleep."""
+    there is nothing for a shutdown to join. Its awaits are the sleep and,
+    since BRIEF 573, the document read on the relay's own worker thread
+    (`read_ahead.own_thread`), awaited at most one period and never joined:
+    a cancel lands in the wait and the read in flight is dropped."""
     tree = ast.parse(RELAY_PY.read_text("utf-8"))
     imported = set()
     for node in ast.walk(tree):
@@ -1255,7 +1258,9 @@ def test_the_relay_starts_no_thread_and_blocks_on_nothing():
             imported.add(node.module)
     assert not {"threading", "concurrent.futures", "multiprocessing"} & imported
     awaits = {ast.unparse(n.value) for n in ast.walk(tree) if isinstance(n, ast.Await)}
-    assert awaits == {"asyncio.sleep(self.poll_period_s)", "task"}, awaits
+    assert awaits == {"asyncio.sleep(max(0.0, self.poll_period_s - (loop.time() - began)))",
+                      "self._read_ahead()",
+                      "asyncio.wait({reading}, timeout=self.poll_period_s)", "task"}, awaits
 
 
 # ==========================================================================

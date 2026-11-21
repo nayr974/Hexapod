@@ -33,7 +33,7 @@ import brain.row_keys as bk
 import jsonschema
 import perception.row_keys as pk
 import pytest
-from brain.body import BODY_TELEMETRY_FRAMES, BodyTelemetry, dispatch, v2
+from brain.body import BODY_TELEMETRY_FRAMES, BodyTelemetry, v2
 from brain.body.telemetry import (
     HEAD_SPEED_KEYS,
     HEAD_SPEED_SINCE,
@@ -47,6 +47,7 @@ from brain.body.telemetry import (
 from brain.store import Store, StoreClient, StoreServer
 
 from body import frames as body_frames
+from tests.rules.telemetry_harness import dispatch
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 V2_SCHEMA = json.loads(
@@ -510,6 +511,8 @@ def test_a_malformed_record_does_not_kill_the_gateway(tmp_path):
                       "behind_ms": {"ms": 4}, "end_reason": 9})
         ws.send_json(speaker_frame("r00000000ab02"))
         ws.send_json({"type": "chat.telepathy"})
+    #: BRIEF 573: the rows were handed to the telemetry's own writer thread.
+    assert sink.flush()
     rows = _ledger(store, bk.BODY_SPEAKER_EVENT)
     assert [r["run_id"] for r in rows] == ["r00000000ab01", "r00000000ab02"]
     assert rows[0]["underruns"] == 0 and rows[0]["behind_ms"] == 0.0
@@ -608,6 +611,7 @@ def test_a_pose_sent_over_the_real_socket_lands_in_the_store(tmp_path):
         # a round trip that proves the two above were consumed: the socket is
         # still up and still answering, so the receive loop did not raise.
         ws.send_json({"type": "chat.telepathy"})
+    assert sink.flush()   # BRIEF 573: the writes are the telemetry thread's
     assert store.get("state", bk.BODY_POSE_STATE_KEY)["json"][bk.POSE_YAW_DEG] == 3.5
     assert sink.poses == 1 and sink.touches == 1 and sink.errors == 0
 

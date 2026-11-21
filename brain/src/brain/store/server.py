@@ -43,6 +43,7 @@ from typing import Any
 
 from . import errors as _errors
 from .acl import PERCEPTION, ClientAcl
+from .read_ahead import awaited_on_own_thread, off_the_loop
 from .store import Row, Store
 
 log = logging.getLogger(__name__)
@@ -51,6 +52,11 @@ log = logging.getLogger(__name__)
 DEFAULT_SOCKET_PATH = "/run/hexapod/store.sock"
 
 METHODS = ("get", "set", "append", "query")
+
+#: BRIEF 573: the name of the socket's own worker thread
+#: (`read_ahead.own_thread`): every call any client makes is made there, one
+#: at a time, in the order the lines arrived, as it was on the loop.
+SOCKET_THREAD = "store-socket"
 
 #: One line is one request; a store row of turns text is the biggest thing that
 #: crosses, and 8 MiB is far past it. A longer line is a broken client.
@@ -298,7 +304,11 @@ class StoreServer:
                     )
                     await writer.drain()
                     continue
-                reply = self._dispatch(line)
+                #: BRIEF 573: the call is made on the socket's own worker
+                #: thread, in arrival order, and awaited; live 2026-11-21 the
+                #: loop watch held the loop 200-300 ms five times in the
+                #: store's `get` under this line, on the loop.
+                reply = await awaited_on_own_thread(SOCKET_THREAD, self._dispatch_now, line)
                 writer.write(json.dumps(reply).encode("utf-8") + b"\n")
                 await writer.drain()
         except (ConnectionResetError, BrokenPipeError):
@@ -352,6 +362,12 @@ class StoreServer:
             raise
 
     def _dispatch(self, line: bytes) -> dict[str, Any]:
+        """One request line, answered. BRIEF 573: through 557's guard, so a
+        call made ON the loop raises under test and is said once per site
+        live; `_serve` makes it on the socket's own worker thread."""
+        return off_the_loop(self._dispatch_now, line)
+
+    def _dispatch_now(self, line: bytes) -> dict[str, Any]:
         request_id: Any = None
         try:
             request = json.loads(line)

@@ -104,8 +104,11 @@ comment and not a string typed twice.
 
 from __future__ import annotations
 
+import itertools
 import logging
+import threading
 import time
+from collections import OrderedDict
 from collections.abc import Callable
 from typing import Any
 
@@ -132,10 +135,16 @@ from ..row_keys import (
     POSE_WHO_AT,
     POSE_YAW_DEG,
 )
+from ..store.read_ahead import off_the_loop, on_the_loop, submit_off_the_loop
 from ..turn.played import PLAYED
 from .v2 import _count_or_none
 
 log = logging.getLogger(__name__)
+
+#: BRIEF 573: the name of the telemetry's own worker thread
+#: (`read_ahead.own_thread`), on which every store write made from the loop
+#: is made, in order.
+WRITER_THREAD = "body-telemetry"
 
 #: BRIEF 331: `device_ms` above is IMPORTED, never re-implemented. It is the
 #: gateway's one definition of "samples on the device's axis, in
@@ -502,6 +511,17 @@ class BodyTelemetry:
         self.speech_cut: Callable[..., Any] | None = None
         self.source = source
         self.clock = clock
+        #: BRIEF 573: the writes handed off the loop and not yet made, in
+        #: order. A `set` of a key already waiting replaces its value in its
+        #: place (the pose row is overwritten on every frame, so only the last
+        #: one queued is ever worth making); an append is never replaced.
+        self._pending: OrderedDict[Any, tuple[Callable[[], Any], str]] = OrderedDict()
+        self._pending_lock = threading.Lock()
+        self._draining = False
+        self._appends = itertools.count()
+        #: Writes handed off the loop, and `set`s a later one replaced.
+        self.writes_off_loop = 0
+        self.writes_coalesced = 0
         #: None until the first pose of this process. The first pose is a
         #: transition from "unknown" and IS recorded, so the ledger always has
         #: a starting state to read an edge against; after that only real
@@ -1241,23 +1261,76 @@ class BodyTelemetry:
 
     # -- the store, wrapped -------------------------------------------------
 
+    #: BRIEF 573: every frame `server.dispatch` hands this sink arrives ON
+    #: THE LOOP, and the store's `set` waits on the store's lock: live
+    #: 2026-11-21 the loop watch held the loop 200-300 ms in `Store.set` under
+    #: `pose -> _set`. From the loop a write is handed to the telemetry's own
+    #: worker thread and the frame returns; off the loop (a test, a script) it
+    #: is made where it stands, as before. Either way it is made through 557's
+    #: guard (`off_the_loop`), which refuses a store call made on the loop.
+
     def _set(self, table: str, key: str, payload: dict[str, Any]) -> None:
-        try:
+        def write() -> None:
             self.store.set(table, key, {"json": payload}, writer=self.writer)
-        except Exception:  # noqa: BLE001 - the instrument never stops the robot
-            self.errors += 1
-            log.warning("body telemetry: %s.%s could not be written", table, key,
-                        exc_info=True)
+
+        self._write(("set", table, key), write, f"{table}.{key} could not be written")
 
     def _append(self, payload: dict[str, Any]) -> None:
-        try:
+        def write() -> None:
             self.store.append(
                 "ledger", {"source": self.source, "json": payload}, writer=self.writer
             )
-        except Exception:  # noqa: BLE001
+
+        self._write(("append", next(self._appends)), write,
+                    f"the {payload.get(EVENT)} ledger row could not be written")
+
+    def _write(self, slot: Any, write: Callable[[], Any], failed: str) -> None:
+        if not on_the_loop():
+            self._write_now(write, failed)
+            return
+        with self._pending_lock:
+            if slot in self._pending:
+                self.writes_coalesced += 1
+            self._pending[slot] = (write, failed)
+            self.writes_off_loop += 1
+            if self._draining:
+                return
+            self._draining = True
+        try:
+            submit_off_the_loop(WRITER_THREAD, self._drain)
+        except Exception:  # noqa: BLE001 - a pool that will not take it (shutdown)
+            with self._pending_lock:
+                self._draining = False
+            log.warning("body telemetry: the off-loop writer refused; %d write(s) "
+                        "left unwritten", len(self._pending), exc_info=True)
+
+    def _drain(self) -> None:
+        """On the worker: make the waiting writes, oldest first, until none."""
+        while True:
+            with self._pending_lock:
+                if not self._pending:
+                    self._draining = False
+                    return
+                _, (write, failed) = self._pending.popitem(last=False)
+            self._write_now(write, failed)
+
+    def _write_now(self, write: Callable[[], Any], failed: str) -> None:
+        try:
+            off_the_loop(write)
+        except Exception:  # noqa: BLE001 - the instrument never stops the robot
             self.errors += 1
-            log.warning("body telemetry: the %s ledger row could not be written",
-                        payload.get(EVENT), exc_info=True)
+            log.warning("body telemetry: %s", failed, exc_info=True)
+
+    def flush(self, timeout_s: float = 5.0) -> bool:
+        """BRIEF 573: wait (off the loop) until every write handed off has been
+        made. For a test or a teardown; True when nothing is left."""
+        deadline = time.monotonic() + timeout_s
+        while time.monotonic() < deadline:
+            with self._pending_lock:
+                if not self._pending and not self._draining:
+                    return True
+            time.sleep(0.001)
+        return False
 
 
 __all__ = [

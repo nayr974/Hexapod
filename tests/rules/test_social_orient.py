@@ -17,7 +17,7 @@ import random
 
 import brain.row_keys as bk
 import jsonschema
-from brain.body import BodyTelemetry, dispatch
+from brain.body import BodyTelemetry
 from brain.body.gaze_policy import Explore, GazePolicyDriver, Orient
 from brain.body.gaze_relay import GazeRelay
 from brain.body.hub import Hub
@@ -32,6 +32,7 @@ from brain.body.telemetry import LEDGER_SOURCE
 from brain.store import Store
 
 from body import frames as bframes
+from tests.rules.telemetry_harness import dispatch
 from tests.rules.test_body_gaze_relay import Rig
 
 REPO = pathlib.Path(__file__).resolve().parents[2]

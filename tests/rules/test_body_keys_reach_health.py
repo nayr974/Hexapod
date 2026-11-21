@@ -119,12 +119,13 @@ from body.motion.channels import CH_ANT_LEFT, CH_ANT_RIGHT, CH_HEAD_YAW
 from body.motion.health import MotionHealth
 from body.shell.camera import CameraHealth
 from brain.body import v2
-from brain.body.server import dispatch
 from brain.body.telemetry import (
     PLAYBACK_DEVICE_KEYS,
     BodyTelemetry,
     head_speed_counters,
 )
+
+from tests.rules.telemetry_harness import dispatch
 
 #: **A WHOLE-TREE ARM, AND THEREFORE ALWAYS IN `make precheck`'s SET** (brief
 #: 340). This file's population is the TREE and not the span: a change ANYWHERE

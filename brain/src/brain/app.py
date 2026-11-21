@@ -8549,6 +8549,12 @@ class Brain:
             #: cancel lands in a `to_thread` await or in the row write and
             #: `aclose()` always returns, which is this teardown's one rule.
             await self.gates.aclose()
+        self._shutdown_step = "body_telemetry"
+        if self.body_telemetry is not None and hasattr(self.body_telemetry, "flush"):
+            #: BRIEF 573: the pose and edge rows handed to the telemetry's
+            #: worker land before `stop()` closes the store. Bounded (1 s) and
+            #: awaited off the loop; it always returns.
+            await asyncio.to_thread(self.body_telemetry.flush, 1.0)
         self._shutdown_step = "stop"
         await self.stop()
 

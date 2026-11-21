@@ -219,6 +219,10 @@ def _on_loop() -> bool:
     return True
 
 
+#: BRIEF 573: the public name, for a site that chooses its path by it.
+on_the_loop = _on_loop
+
+
 def _stack() -> str:
     """The caller's stack, newest first, without this module's frames, in the
     loop watch's own `file:line name <- ...` shape."""
@@ -273,6 +277,40 @@ async def awaited_off_the_loop(fn: Any, *args: Any) -> Any:
     """BRIEF 526: `fn(*args)` on the door's pool, AWAITED: the loop runs
     other coroutines while the read is in progress."""
     return await asyncio.get_running_loop().run_in_executor(_door_pool(), fn, *args)
+
+
+#: BRIEF 573: one worker thread per named off-the-loop path (`own_thread`).
+_OWN: dict[str, concurrent.futures.ThreadPoolExecutor] = {}
+
+
+def own_thread(name: str) -> concurrent.futures.ThreadPoolExecutor:
+    """BRIEF 573: the ONE worker thread a named path's calls run on, in order.
+
+    For a site that reads or writes on every beat of something (the gaze
+    relay's document at 8 Hz, the store socket's calls, the body's pose row):
+    on the door's two shared workers a slow store read would queue the gaze
+    read behind it, and two workers would reorder one path's writes. One
+    thread per name keeps each path's calls in their order and apart from
+    every other path's. Made on first use, kept for the process."""
+    with _DOOR_LOCK:
+        pool = _OWN.get(name)
+        if pool is None:
+            pool = _OWN[name] = concurrent.futures.ThreadPoolExecutor(
+                max_workers=1, thread_name_prefix=f"off-loop-{name}")
+    return pool
+
+
+def submit_off_the_loop(name: str, fn: Any, *args: Any) -> concurrent.futures.Future[Any]:
+    """BRIEF 573: `fn(*args)` on `own_thread(name)`, not waited for. `fn` is
+    run through `off_the_loop`, so it is 557's guard that runs it: on the
+    worker it is a plain call."""
+    return own_thread(name).submit(off_the_loop, fn, *args)
+
+
+async def awaited_on_own_thread(name: str, fn: Any, *args: Any) -> Any:
+    """BRIEF 573: `fn(*args)` on `own_thread(name)`, AWAITED: the loop runs
+    other coroutines while it is in progress."""
+    return await asyncio.wrap_future(submit_off_the_loop(name, fn, *args))
 
 
 def _bind(args: tuple[Any, ...], kwargs: dict[str, Any]) -> dict[str, Any]:
