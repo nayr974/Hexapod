@@ -2672,7 +2672,13 @@ findings alone filled it, so every curiosity item was cut in the write that adde
 11-20, none raised after 11-20 19:14Z. FIX: the cap counts only items that can age out. Re-arm keeps
 pressure (0.931); dampers unchanged. Hour after: he was not present (0 `person.enter`), 47 created, 0
 raised. The cap itself still stands against decisions 83/187: 589.
-Next: 588 -> 589; HIS REPORT whether it now asks him things; 549 on a go; HIS WORD on rest-while-present and the mute damper; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+588 DONE (2026-11-22 15:26Z; d5eeb853 on origin, restart 15:15:44Z 11-22, ten minutes clean, W0 E0). A link is kept
+only on a stored ref about both pages; the one roll-up kind is `pages.K_DAY`. Of the 51 keeps of 11-22, 18
+stand (17 shared, 1 vector); 19 rested only on a day row, 14 were vector keeps with no stored refs. EXPECT
+at the next nightly pass: 39 of the 69 live kept pairs retracted (`page.link_retracted`, nothing deleted),
+re-proposals forcing card writes the night after. The console's link counts do not show retracted links.
+549: night 1 of 3 is 11-23.
+Next: 589; HIS REPORT whether it now asks him things; 549 on a go; HIS WORD on rest-while-present and the mute damper; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -3113,7 +3119,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 588 (`docs/tasks/588-a-link-between-two-pages-stands-on-a-row-about-both.md`): NOW; then 589 (`docs/tasks/589-the-agenda-has-no-count-that-cuts.md`); 549 waits for a go after three full nights of links counted from the first night after 588 (0 of 3), and a second read of the keeps. 476-585 LANDED (585: 0c73bb40; 577 reverted, 578 folded into 582); 518, 523, 524, 529, 558, 565, 586, 587 reads; the 11-22 window read.
+2a. 589 (`docs/tasks/589-the-agenda-has-no-count-that-cuts.md`): NOW; then the 11-23 08:45Z window read (one message: legs, cards due/written/failed, links retracted/kept/refused/proposed, questions created and raised, loop_watch); 549 waits for a go after three full nights of links counted from the first night after 588 (0 of 3), and a second read of the keeps. 476-588 LANDED (588: d5eeb853; 577 reverted, 578 folded into 582); 518, 523, 524, 529, 558, 565, 586, 587 reads; the 11-22 window read.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
