@@ -3742,6 +3742,7 @@ class InnerLife:
         #: happened, and an arming that failed to persist did not happen.
         noted = _note_arming(store, readings, before, cursor, now=now, tz=tz)
         self._scene_tick(readings, before, cursor, now=now)
+        await self._notice_tick(readings, before, cursor, now=now)
         self._arrival_tick(before, cursor)
         out: dict[str, Any] = {"changed": changed, "armed_row": noted}
         #: **BRIEF 384 (1): AN ARMING IS SPENT, BY THIS TICK.** The read of
@@ -3824,6 +3825,25 @@ class InnerLife:
                                                          now=now))
         except Exception:  # noqa: BLE001 - a bind never costs the tick
             log.warning("inner_life: the scene event could not be bound", exc_info=True)
+
+    async def _notice_tick(self, readings: Readings, before: dict[str, Any],
+                           after: dict[str, Any], *, now: float) -> dict[str, Any] | None:
+        """BRIEF 592: the NEW emitted event `_scene_tick` judged is also a
+        notice. Its novelty, by meaning, against what the robot has seen and
+        said is a want to speak on the agenda (`notice`); the gate alone
+        decides whether it is said. Embedded through the gateway and every
+        store read and write off the loop (`notice.judge`). Never raises."""
+        was = (before.get("seen") or {}).get(SCENE_SEEN_KEY)
+        if readings.scene_event is None or \
+                (after.get("seen") or {}).get(SCENE_SEEN_KEY) == was:
+            return None
+        from . import notice
+
+        return await notice.judge(
+            self.store, getattr(self.mind, "gateway", None),
+            readings.scene_event.arming(at=now), now=now,
+            session_id=str(getattr(getattr(self.mind, "config", None),
+                                   "session_id", "reachy") or "reachy"))
 
     async def _pass(self, trigger: Trigger, *, now: float,
                     research: bool = False,
@@ -4321,6 +4341,7 @@ class InnerLife:
             write_state(store, STATE, cursor, writer=WRITER)
         _note_arming(store, readings, before, cursor, now=at, tz=tz)
         self._scene_tick(readings, before, cursor, now=at)
+        await self._notice_tick(readings, before, cursor, now=at)
         self._arrival_tick(before, cursor)
         if getattr(self.mind, "engine", None) is None:
             return {"skipped": "no engine", "discharged": False}

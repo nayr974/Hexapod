@@ -420,6 +420,8 @@ class NightlyWindow:
         )
         self.last: dict[str, Any] = {}
         self.armed: str | None = None
+        #: BRIEF 592: the live session, whose spoken lines the scene vectors keep.
+        self._session_id = session_id
 
     # ---------------------------------------------------------- the specs
 
@@ -549,6 +551,10 @@ class NightlyWindow:
         #: questions' DETAILs written as finding rows once, and a vector for
         #: every finding row with none. Never on a turn.
         payload["finding_vectors"] = await self._finding_vectors(done.timestamp())
+        #: BRIEF 592: the scene vectors' backfill, the same pattern: a vector
+        #: for every stored scene line and spoken line with none, what a
+        #: notice's novelty is measured against. Never on a turn.
+        payload["scene_vectors"] = await self._scene_vectors()
         self.last = payload
         states = {f["name"]: f["state"] for f in payload.get("faculties", [])}
         log.info("nightly: window for %s done: %s", day, states)
@@ -595,6 +601,21 @@ class NightlyWindow:
             return await backfill(self.store, gateway, now=now)
         except Exception as exc:  # noqa: BLE001
             log.warning("nightly: the finding vectors were not made (%s)", exc)
+            return {"embedded": 0, "error": f"{type(exc).__name__}: {exc}"}
+
+    async def _scene_vectors(self) -> dict[str, Any]:
+        """BRIEF 592: the nightly leg `scene_vectors` (`notice.backfill`),
+        through the brain's `Gateway.embed` as `_finding_vectors`. Never raises."""
+        try:
+            from ..mind_loop.notice import backfill
+
+            gateway = self.gateway if self.config.gateway else None
+            #: The card leg's wall (`page_cards`), the same window end.
+            return await backfill(self.store, gateway,
+                                  session_id=self._session_id or "reachy",
+                                  window_end=self.pool.window_end)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("nightly: the scene vectors were not made (%s)", exc)
             return {"embedded": 0, "error": f"{type(exc).__name__}: {exc}"}
 
     async def _run_owed(self, today: _dt.date) -> dict[str, Any]:

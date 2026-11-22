@@ -211,8 +211,9 @@ def test_tables_the_keyed_and_append_split_is_the_contract_s(store: Store) -> No
         "speaker_bindings", "jobs", "state", "knobs", "entities", "face_prototypes",
     }
     #: BRIEF 566 (migration 0026): `finding_vectors`, `embeddings`' twin.
+    #: BRIEF 592 (migration 0027): `scene_vectors`, the notices' index.
     assert APPEND_TABLES == {"turns", "runs", "tool_calls", "ledger", "embeddings",
-                             "finding_vectors"}
+                             "finding_vectors", "scene_vectors"}
     for table in CONTRACT_TABLES:
         expected = "keyed" if table in KEYED_TABLES else "append"
         assert store.kind(table) == expected, table

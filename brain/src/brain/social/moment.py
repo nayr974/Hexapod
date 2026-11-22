@@ -5475,6 +5475,12 @@ def _want_subject(candidate: Any) -> str:
     meta = getattr(candidate, "meta", None) or {}
     if str(meta.get("origin") or "") == "connect" and str(meta.get("event_text") or ""):
         return str(meta.get("event_text"))
+    #: BRIEF 592: a notice quotes what it saw (`event_text`, verbatim) as a
+    #: remark that needs no answer, tied to what recall found (its `why`).
+    if str(meta.get("origin") or "") == "notice" and str(meta.get("event_text") or ""):
+        from ..mind_loop.notice import remark
+
+        return remark(str(meta.get("event_text")), str(getattr(candidate, "why", "") or ""))
     return str(meta.get("subject") or "")
 
 

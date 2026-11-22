@@ -253,6 +253,10 @@ SHELF_LIFE_S: dict[str, float] = {
     #: re-derives it on each collect. This entry declares the origin and is
     #: consulted only by an item that somehow carried none.
     "night": DAY_S,
+    #: BRIEF 592: TWO MINUTES, A REACTION'S. A notice is a remark on what the
+    #: robot just saw (`brain.mind_loop.notice`, its one writer); said later it
+    #: is about nothing, and an ordinary one simply ages out unsaid.
+    "notice": 120.0,
 }
 DEFAULT_SHELF_LIFE_S = DAY_S
 #: BRIEF 380 (3): the reaction origin, its shelf, and how long a spent one is
@@ -368,6 +372,12 @@ VALUE_BY_ORIGIN: dict[str, float] = {
     #: the robot's account of its own night, raised once, and below anything
     #: he asked for.
     "night": 9.0,
+    #: BRIEF 592: THE TABLE'S TOP, AND A NOTICE NEVER TAKES IT. Its writer
+    #: (`brain.mind_loop.notice`) asks its novelty at an obligation's price
+    #: (`OBLIGATION_VALUE` x novelty), so a thing like nothing it has seen or
+    #: said is worth what a promise is and the tenth sight of the mug is worth
+    #: nothing; this entry declares the origin and is its `item_want` scale.
+    "notice": 12.0,
 }
 DEFAULT_VALUE = 4.0
 #: Design section 7: "an obligation 30" -- "value enough to clear any availability

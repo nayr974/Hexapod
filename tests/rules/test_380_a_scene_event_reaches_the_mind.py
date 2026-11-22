@@ -493,9 +493,10 @@ async def test_the_bind_note_lands_on_the_matching_intention(store):
     notes = rows_now[match["id"]].get(il.BIND_FIELD) or []
     assert [(n["ledger_id"], n["text"]) for n in notes] == [(ledger_id, STRONG_TEXT)]
     assert not rows_now[other["id"]].get(il.BIND_FIELD), "a non-matching intention was bound"
-    #: NOTHING MORE: no agenda item, no status change.
+    #: NOTHING MORE: no agenda item, no status change. (BRIEF 592: the event
+    #: is also a notice, its own `notice` item; the bind adds none.)
     assert rows_now[match["id"]]["status"] == "open"
-    assert agenda.load(store)["items"] == []
+    assert [r for r in agenda.load(store)["items"] if r.get("origin") != "notice"] == []
     #: one ledger row says so, and the same event is never bound twice.
     await faculty.run()
     notes = intentions.load(store)["intentions"]
