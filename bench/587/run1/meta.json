@@ -1,0 +1,57 @@
+{
+ "engine": "http://127.0.0.1:18300",
+ "model": "qwen3.8-flash-next",
+ "block": 1600,
+ "tts": {
+  "url": "http://192.168.88.3:8013",
+  "sample_rate": 24000,
+  "cutter": {
+   "first_max_chars": 120,
+   "later_max_chars": 200,
+   "first_min_words": 8,
+   "first_min_chars": 21
+  },
+  "max_calls": 250,
+  "session": "bench-587"
+ },
+ "tools": [
+  "briefing_read",
+  "camera",
+  "deep_think",
+  "enrol_face",
+  "forget_fact",
+  "intend",
+  "mark_moment",
+  "note_curiosity",
+  "recall_memory",
+  "remember_fact",
+  "rest",
+  "task",
+  "web_fetch",
+  "web_search"
+ ],
+ "sampling": {},
+ "thinking": false,
+ "pacing": "hold",
+ "priority": 1,
+ "session": "bench-587",
+ "argv": [
+  "/tmp/bench587/tools/bench_587.py",
+  "--engine",
+  "http://127.0.0.1:18300",
+  "--out",
+  "/tmp/bench587/out",
+  "--shapes",
+  "583",
+  "--no-render",
+  "--block",
+  "1600",
+  "--first-min-chars",
+  "21",
+  "--tts-max-calls",
+  "250",
+  "--max-minutes",
+  "25"
+ ],
+ "started": "2026-11-22T10:16:23.370365+00:00"
+}
