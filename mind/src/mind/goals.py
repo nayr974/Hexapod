@@ -1399,6 +1399,18 @@ def nightly_schema(sources: Mapping[str, Mapping[str, Any]] | None) -> dict[str,
 PROMPT_EVENTS = 12
 PROMPT_THEMES = 8
 PROMPT_INTENTIONS = 8
+#: BRIEF 590: the goals the nightly and the day's propose prompts show. It
+#: listed every open goal and relied on the active cap (5) to keep that short;
+#: with the cap gone it would grow with the goals (31 open live 2026-11-22,
+#: about 200 by the 45-day abandon at the mint rate). A VIEW, the old count:
+#: the freshest, the rest stored and still governed by the ladder.
+PROMPT_GOALS = 5
+
+
+def _freshness(goal: Mapping[str, Any]) -> float:
+    """BRIEF 590: when the goal was last progressed (else made): the
+    ladder's own measure (`days_untouched`), with no clock read. Pure."""
+    return epoch(goal.get("last_progressed")) or epoch(goal.get("created")) or 0.0
 
 
 def current_goals_str(state: Mapping[str, Any]) -> str:
@@ -1408,7 +1420,9 @@ def current_goals_str(state: Mapping[str, Any]) -> str:
             and not is_enrichment(g)]
     if not rows:
         return "(none yet)"
-    return "\n".join(_goal_lines(g) for g in rows)
+    #: BRIEF 590: the `PROMPT_GOALS` freshest, freshest first.
+    shown = sorted(rows, key=lambda g: -_freshness(g))[:PROMPT_GOALS]
+    return "\n".join(_goal_lines(g) for g in shown)
 
 
 def _is_spoken(entry: object) -> bool:

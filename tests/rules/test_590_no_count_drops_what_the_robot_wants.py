@@ -668,3 +668,22 @@ def test_rituals_a_beat_retires_by_its_lifecycle_and_no_other_does(store):
     assert [c["id"] for c in changes] == [made[0]["id"]]
     active = {r["id"] for r in rituals.active(state)}
     assert {r["id"] for r in made[1:]} <= active and made[0]["id"] not in active
+
+
+# =============================================== 11. the nightly goals prompt
+# `current_goals_str` listed every open goal: a reader that relied on the
+# active cap keeping the list short. Its view is the old count, the freshest.
+
+
+def test_goals_prompt_shows_the_old_count_freshest_and_the_rest_stay_stored(store):
+    """The nightly (and the day's propose) prompt shows `PROMPT_GOALS` (the
+    old cap, 5) goals, the freshest by the ladder's own measure; the other
+    two stay stored and active. RED on pre-fix code: all seven were listed,
+    so the prompt grows with the goals. MUTATION: list every row."""
+    now = seeded_now(store)
+    state = _goals(store, now)
+    text = goals.current_goals_str(state)
+    shown = [t for t in SEVEN_GOALS if t in text]
+    assert shown == list(SEVEN_GOALS[-5:])
+    assert len(goals.active_goals(state)) == len(SEVEN_GOALS)
+    assert goals.PROMPT_GOALS == 5
