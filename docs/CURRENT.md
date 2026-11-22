@@ -2731,6 +2731,14 @@ one speaker underrun was a miscount. It was the reply's last 512-sample block (i
 zeros after the reply), on 276 of 426 drained replies since 11-15 and 37 of 587's 61, not all 61. A partial fill now
 counts only when the same utterance's audio follows it; the offline replay (`bench/591/replay_speaker.py`) reads
 41.1 to 0 on 587's set and 314.6 to 24.0 on all, the 24 being real mid-reply dries.
+592 REWORK RULED (a) LAND (2026-11-22 21:23Z): novelty = clamp((1 - mean cos of nearest 5) / (1 - 0.603)) on recall's
+embedder against all stored scenes and all it has said aloud; DOING line 2x, EVENT 1x; want = novelty x 12,
+under 4 no item, over 8 clears; `scene_vectors` (migration 0027), first night embeds about 100k. Replay
+11-17..22: clears 0 every day; waiting items 13, 29, 19, 9, 13, 0; top 0.61 burger from a polka-dot bag,
+0.50 record onto turntable. Invented: fern, dog, coat, cake clear; cat, fall, hug (0.59-0.62) wait. REACT
+never written in any pass: the model's choice. HE IS TOLD what to expect. 591 LANDED (656ea366), DONE to
+come. AGREED: the worker's landings no longer edit CURRENT.md; I hold CURRENT pushes between its "gating
+NNN" and "landed NNN".
 Next: 591 -> 593 -> 592; the 11-23 08:45Z window read; 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
