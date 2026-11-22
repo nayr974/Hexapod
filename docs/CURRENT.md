@@ -2718,7 +2718,9 @@ THE NOTICED CHIPS (2026-11-22 19:47Z): the console's drawing of the subconscious
 only, last 40; the stream runs while he is present and resets when the room empties. Not his words, not in
 turn rows; the model sees one as the `Just noticed:` slot inside his last message for that request (582).
 HIS REPORT: a batch, then none: 593 pushes them live and keeps earlier ones in view.
-Next: 591 -> 593 -> 592; the 11-23 08:45Z window read; HIS REPORT whether it now asks him things; 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+DECISION 213 (2026-11-22 19:57Z): HIS REPORT, "the robot has spoken up more frequently today, it's been better"; the
+novelty score (592) still wanted, "for a different flavour of interaction".
+Next: 591 -> 593 -> 592; the 11-23 08:45Z window read; 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;

@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 213. His report after 585, 589 and 590: it speaks up more; novelty still wanted (his own session, 2026-11-22 19:57Z)
+
+**What.** The day the agenda's cap and the other counts were removed. **His words:** "the robot has spoken up more frequently today, it's been better. I still think we should pursue the novelty score for a different flavour of interaction". **Effect.** 585, 589 and 590 are confirmed by him as an improvement. 592 (novelty as a want to speak) stays queued as briefed, as a different kind of remark and not as a repair of the quiet.
+
 ### 212. The "noticed" lines in the conversation log stay (his own session, 2026-11-22 19:42Z)
 
 **What.** He saw new "noticed" lines in the conversation log and asked whether it was a feature or a fix; told it was not briefed and might be a side effect of 582 to remove. **His words:** "I'm happy to see it, so don't remove it". **Effect.** The lines stay visible in the log. Their cause is still to be named by the worker; if they are stored or replayed as his own words that is fixed underneath without taking them out of his view.
