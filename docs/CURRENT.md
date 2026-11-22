@@ -2652,7 +2652,15 @@ DECISION 209 (2026-11-22 09:44Z): HIS ASK, where the response time goes between 
 a person's record goes through `people.resolve_key`; a name that could mean two people matches neither and
 logs one WARNING; no migration; the 3 live records share no name. The gate waited about 110 min behind
 gx10-2's nightly full test run.
-Next: 587 -> 585 -> 586; 549 on a go; HIS WORD on rest-while-present and the mute damper; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+587 READ (2026-11-22 12:35Z; 0e606da3 on origin, `docs/results/587-`). His last word to first sound, median (p90) ms:
+endpointing 512 (512, `BRAIN_VOICE_MIN_SILENCE_S=0.5`); STT 43 (84); assembly 92 (850); prefill to first
+token 678 (1503) live before 583, 301 (327) on 583's bench; first token to first chunk 653 (867), bench
+700 (1017), about 40 ms a token, 17 tokens, stage tags included; TTS first byte 587 (608); link and Pi 84
+(107); total 2813 (5183) live before 583. NO voice turn of his since 583: the live column is 61 turns
+before it. After the first chunk the speech waits on the TTS (model 55 chars/s, TTS 15, RTF 1.2), never
+dry but after a tool call. Unstamped: Pi mic to brain, device output delay, engine queue inside TTFT;
+`body.speaker.underruns_speech` is 1 on all 61 replies, unexplained.
+Next: 585 -> 586; 549 on a go; HIS WORD on rest-while-present and the mute damper; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -3093,7 +3101,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 587 (`docs/tasks/587-where-a-replys-time-goes.md`): NOW; then 585 (`docs/tasks/585-an-armed-question-reaches-him.md`), 586 (`docs/tasks/586-the-nights-links-laid-out-to-be-read.md`); 549 waits for a go after three full nights of links (1 of 3: 11-22), when the kept and refused pairs are read (586). 476-584 LANDED (584: 74a4175d; 577 reverted, 578 folded into 582); 518, 523, 524, 529, 558, 565 reads; the 11-22 window read.
+2a. 585 (`docs/tasks/585-an-armed-question-reaches-him.md`): NOW; then 586 (`docs/tasks/586-the-nights-links-laid-out-to-be-read.md`); 549 waits for a go after three full nights of links (1 of 3: 11-22), when the kept and refused pairs are read (586). 476-584 LANDED (584: 74a4175d; 577 reverted, 578 folded into 582); 518, 523, 524, 529, 558, 565, 587 reads; the 11-22 window read.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
