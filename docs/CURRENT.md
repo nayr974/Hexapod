@@ -2660,7 +2660,13 @@ token 678 (1503) live before 583, 301 (327) on 583's bench; first token to first
 before it. After the first chunk the speech waits on the TTS (model 55 chars/s, TTS 15, RTF 1.2), never
 dry but after a tool call. Unstamped: Pi mic to brain, device output delay, engine queue inside TTFT;
 `body.speaker.underruns_speech` is 1 on all 61 replies, unexplained.
-Next: 585 -> 586; 549 on a go; HIS WORD on rest-while-present and the mute damper; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+586 READ (2026-11-22 14:00Z; 1164331c on origin, `docs/results/586-`). The night's 181 proposed are a different set from
+its 51 kept and 109 refused (rulings on 11-19..21 proposals); all 181 still pending. MY READ: refusals
+sound; keeps NOT fit for step 9: about 20 of 30 shared keeps rest only on a `day:` digest row; 13 of 21
+vector keeps cite tokens and store no refs, several are guesses ("likely", Work to SACD vs Vinyl): 588.
+The 549 night count restarts after 588 (0 of 3). Odd page names seen ("someone", "Vg", "speaker_1",
+"Ryan's abbreviation VG identity consistency across two dates"): noted, his eyes on the console view.
+Next: 585 -> 588; 549 on a go; HIS WORD on rest-while-present and the mute damper; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -3101,7 +3107,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 585 (`docs/tasks/585-an-armed-question-reaches-him.md`): NOW; then 586 (`docs/tasks/586-the-nights-links-laid-out-to-be-read.md`); 549 waits for a go after three full nights of links (1 of 3: 11-22), when the kept and refused pairs are read (586). 476-584 LANDED (584: 74a4175d; 577 reverted, 578 folded into 582); 518, 523, 524, 529, 558, 565, 587 reads; the 11-22 window read.
+2a. 585 (`docs/tasks/585-an-armed-question-reaches-him.md`): NOW; then 588 (`docs/tasks/588-a-link-between-two-pages-stands-on-a-row-about-both.md`); 549 waits for a go after three full nights of links counted from the first night after 588 (0 of 3), and a second read of the keeps. 476-584 LANDED (584: 74a4175d; 577 reverted, 578 folded into 582); 518, 523, 524, 529, 558, 565, 586, 587 reads; the 11-22 window read.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
