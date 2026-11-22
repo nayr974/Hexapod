@@ -2613,6 +2613,10 @@ barge-in, delivery. Left: the model copying its tail's assistant lines; the chat
 turns. 577 and 578 are replaced by 582, proven on a bench before it is live.
 DECISION 208 (2026-11-22 01:50Z): today's conversation may be cleared; gx10-2 keeps the 01:08:15Z-to-revert span out of
 the prompt history, rows kept.
+THE REVERT IS LIVE (2026-11-22 02:44Z): 353e738f (the revert plus a gate fix: in-span test paths not on disk are
+skipped), restart 02:43:36Z 11-22. DECISION 208 DONE by the existing day boundary: POST /api/session/reset
+02:44:02Z (boundary_seq 37308 -> 38216), second restart 02:44:14Z; all 765 turns since the 11-21 04:00
+boundary are out of the prompt history (162 since 01:08:15Z); nothing deleted, memory legs untouched.
 Next: 579 -> 582 -> 580; the 11-22 08:45Z window read; 549 on a go; HIS WORD on rest-while-present and the mute damper; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
