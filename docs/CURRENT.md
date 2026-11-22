@@ -2748,7 +2748,12 @@ REAL mid-reply dries (594). Receipt line: `remember_fact` refused in a read-only
 come from the ledger. `nothing` and `said` entries (24 of the last 40) are no longer drawn: PUT TO HIM
 against decision 212, his word awaited.
 592 LANDED (5cdfbfb6, on origin 22:28:51Z), restart and DONE to come.
-Next: the 592 DONE; 594 -> 595; the 11-23 08:45Z window read; 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+592 DONE (2026-11-22 22:40Z; 5cdfbfb6, restart 22:29:06Z 11-22, ten minutes clean, W0 E0; migration 0027 applied). A
+waiting notice is offerable for 120 s (`agenda.py:259`), its want not decaying, then ages out unsaid; the
+decider's note: "A remark that needs no answer, on what you just saw: ... It is like what you saw N days
+ago: ...". The first night embeds about 100k scenes at 140 texts/s, about 12 min; the leg yields to the
+window's end as the card leg does. HIS REPORT wanted on the remarks it now makes about what it sees.
+Next: 594 -> 595; the 11-23 08:45Z window read (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
