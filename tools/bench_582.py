@@ -194,9 +194,11 @@ class Engine:
 
     def chat(self, messages: Sequence[Mapping[str, Any]], *, tools: Any, max_tokens: int,
              continue_final: bool = False, abort_min_chars: int | None = None,
-             kind: str = "turn") -> dict[str, Any]:
+             kind: str = "turn", on_delta: Any = None) -> dict[str, Any]:
         """One streamed request. With `abort_min_chars`, the stream is closed on
-        the delta that completes the first clause (the hold's request 1)."""
+        the delta that completes the first clause (the hold's request 1).
+        `on_delta` (BRIEF 587) is handed each content delta as it arrives, the
+        way the run engine hands it to the voice session."""
         from brain.turn.pacing import cut_at_first_clause
 
         self._count(kind)
@@ -235,6 +237,8 @@ class Engine:
                     if delta.get("content"):
                         out["text"] += delta["content"]
                         out["deltas"] += 1
+                        if on_delta is not None:
+                            on_delta(delta["content"])
                     for call in delta.get("tool_calls") or ():
                         slot = calls.setdefault(int(call.get("index") or 0),
                                                 {"id": "", "name": "", "arguments": ""})
@@ -580,12 +584,14 @@ def spoken(text: str) -> str:
 
 
 def generate(engine: Engine, messages: list[dict[str, Any]], tools: Any, *,
-             min_chars: int, budget: int, hold: bool) -> dict[str, Any]:
-    """The hold path's two requests, then the tool loop on stubs."""
+             min_chars: int, budget: int, hold: bool, on_delta: Any = None
+             ) -> dict[str, Any]:
+    """The hold path's two requests, then the tool loop on stubs. Every
+    content delta of every request also goes to `on_delta` (BRIEF 587)."""
     before = engine.metrics()
     prompt_tokens = len(engine.tokenize(messages, tools=tools))
     r1 = engine.chat(messages, tools=tools, max_tokens=budget,
-                     abort_min_chars=min_chars if hold else None)
+                     abort_min_chars=min_chars if hold else None, on_delta=on_delta)
     after = engine.metrics()
     requests = [r1]
     text = r1["text"]
@@ -593,7 +599,8 @@ def generate(engine: Engine, messages: list[dict[str, Any]], tools: Any, *,
     if r1["aborted"]:
         produced = len(engine.tokenize(prompt=text))
         last = engine.chat([*messages, {"role": "assistant", "content": text}], tools=tools,
-                           max_tokens=max(1, budget - produced), continue_final=True)
+                           max_tokens=max(1, budget - produced), continue_final=True,
+                           on_delta=on_delta)
         requests.append(last)
         text += last["text"]
     executed: list[dict[str, Any]] = []
@@ -614,7 +621,10 @@ def generate(engine: Engine, messages: list[dict[str, Any]], tools: Any, *,
                              "arguments": call["function"]["arguments"], "result": result})
         mark = len(text)
         used = len(engine.tokenize(prompt=text)) if text else 0
-        last = engine.chat([*messages, *convo], tools=tools, max_tokens=max(1, budget - used))
+        if on_delta is not None and text and not text[-1].isspace():
+            on_delta(" ")
+        last = engine.chat([*messages, *convo], tools=tools, max_tokens=max(1, budget - used),
+                           on_delta=on_delta)
         requests.append(last)
         if last["text"] and text and not text[-1].isspace():
             text += " "
@@ -676,7 +686,8 @@ def wire_view(messages: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
 
 
 def run_shape(engine: Engine, args: argparse.Namespace, shape: str, tools: Any,
-              counter: Any, root: pathlib.Path, raw: Any, deadline: float) -> list[dict]:
+              counter: Any, root: pathlib.Path, raw: Any, deadline: float,
+              tts: Any = None) -> list[dict]:
     from brain.turn.pacing import PacingConfig
 
     min_chars = (args.first_min_chars if args.first_min_chars is not None
@@ -705,8 +716,14 @@ def run_shape(engine: Engine, args: argparse.Namespace, shape: str, tools: Any,
                 kind, words = step[0], step[1]
                 his_row(store, run, words)
                 messages, _built = build(asm, shape, words, clock.now)
+                #: BRIEF 587: the reply's speech, cut and synthesised as the
+                #: driven session does, while the model streams it.
+                speech = tts.begin(f"{shape}-r{r_index}.{t_index}", kind) if tts else None
                 result = generate(engine, messages, tools, min_chars=min_chars,
-                                  budget=args.max_tokens, hold=args.pacing == "hold")
+                                  budget=args.max_tokens, hold=args.pacing == "hold",
+                                  on_delta=speech.feed if speech else None)
+                if speech is not None:
+                    speech.terminal()
                 clock.now += 4.0
                 cut_at = cut_point(result["text"]) if kind == "cut" and result["text"] else None
                 reply_rows(store, run, result["text"], result["tool_calls"], cut_at=cut_at)
@@ -714,11 +731,16 @@ def run_shape(engine: Engine, args: argparse.Namespace, shape: str, tools: Any,
                 row = {"shape": shape, "run": r_index, "step": t_index, "kind": kind,
                        "words": words, "barged_at_chars": cut_at, "warm": warm,
                        "roles": [m["role"] for m in messages], **result}
+                if speech is not None:
+                    row["tts"] = speech.wait(result)
                 rows.append(row)
                 raw.write(json.dumps({**row, "messages": wire_view(messages)}) + "\n")
                 raw.flush()
                 flag = " CUT" if result["cut"] else ""
                 flag += " PROMISE-UNKEPT" if result["promise_unkept"] else ""
+                if speech is not None:
+                    flag += (f" tts_fb={row['tts'].get('tts_first_byte_ms')}ms"
+                             f" rtf={row['tts'].get('clause0_rtf')}")
                 print(f"[{shape}] r{r_index}.{t_index} uncached={result['uncached_tokens']} "
                       f"ttft={result['ttft_ms']}ms tok={result['completion_tokens']} "
                       f"{result['finish']}{flag}: {result['spoken'][:70]!r}", flush=True)
@@ -917,7 +939,9 @@ def summarise(rows: list[dict[str, Any]], shape: str, *, replay: bool = False
     }
 
 
-def main(argv: Sequence[str] | None = None) -> int:
+def main(argv: Sequence[str] | None = None, *, tts: Any = None) -> int:
+    """`tts` (BRIEF 587, `tools/bench_587.py`): a speech bench whose `begin`
+    is called per scripted turn; its `summary(rows)` joins the summary."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--engine", default="http://127.0.0.1:18300")
     parser.add_argument("--out", required=True)
@@ -970,6 +994,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         counter = tier_a_counter(engine.url, engine.model, tools=tools or None,
                                  enable_thinking=args.thinking)
         meta = {"engine": engine.url, "model": engine.model, "block": args.block,
+                "tts": tts.meta() if tts is not None else None,
                 "tools": [t.get("function", {}).get("name") for t in tools],
                 "sampling": sampling, "thinking": args.thinking, "pacing": args.pacing,
                 "priority": args.priority, "session": SESSION, "argv": sys.argv,
@@ -992,12 +1017,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             if not args.render_only:
                 for shape in shapes:
                     rows += run_shape(engine, args, shape, tools or None, counter, root,
-                                      raw, deadline)
+                                      raw, deadline, tts=tts)
         blocks = [summarise(rows, s) for s in shapes]
         blocks += [summarise(rows, s, replay=True) for s in shapes
                    if any(r.get("replay") and r["shape"] == s for r in rows)]
         summary = {"shapes": blocks, "calls": engine.calls,
                    "minutes": round((time.time() - started) / 60, 2)}
+        if tts is not None:
+            summary["tts"] = tts.summary(rows)
     (out / "summary.json").write_text(json.dumps(summary, indent=1))
     for block in summary["shapes"]:
         print(f"\n== {block['shape']}: {block['turns']} turns, {len(block['cut'])} cut, "
@@ -1007,6 +1034,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"   {line}")
         print(f"   uncached tokens {block['uncached_tokens']}")
         print(f"   ttft ms         {block['ttft_ms']}")
+    if tts is not None:
+        print("\n== tts\n" + json.dumps(summary["tts"], indent=1))
     print(f"\ncalls {engine.calls}; {summary['minutes']} min; raw under {out}")
     return 0
 
