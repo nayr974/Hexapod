@@ -2726,6 +2726,11 @@ the agenda. First measure lexical (FTS, content-word Jaccard): clears per day 0,
 the smartphone" 0.82, "Extracts a burger from the bag": everyday acts in new words. RULED (b): by meaning
 (vectors against all stored scenes and its own remarks), the thing before the act, want inside 4-12, the
 replay sent again before landing.
+591 BUILT (gx10-2, 2026-11-22, committed on w591; BODY 0.8.21, live at the Pi deploy by the body's route): the
+one speaker underrun was a miscount. It was the reply's last 512-sample block (its final samples, then up to 30 ms of
+zeros after the reply), on 276 of 426 drained replies since 11-15 and 37 of 587's 61, not all 61. A partial fill now
+counts only when the same utterance's audio follows it; the offline replay (`bench/591/replay_speaker.py`) reads
+41.1 to 0 on 587's set and 314.6 to 24.0 on all, the 24 being real mid-reply dries.
 Next: 591 -> 593 -> 592; the 11-23 08:45Z window read; 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.

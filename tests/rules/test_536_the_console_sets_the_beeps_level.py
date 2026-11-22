@@ -294,7 +294,9 @@ def test_the_body_puts_what_its_banks_hold_on_its_status_frame() -> None:
 
 
 def test_an_old_body_is_tolerated_and_the_knob_says_not_applied(store, tmp_path) -> None:
-    assert SFX_LEVELS_SINCE == body.__version__
+    # The body this tree ships carries the frame (591 bumped past it).
+    assert tuple(map(int, body.__version__.split("."))) >= tuple(
+        map(int, SFX_LEVELS_SINCE.split(".")))
     telemetry = BodyTelemetry(None, clock=lambda: 1_000.0)
     hub = Hub()
     robot = hub.register("reachy", "robot")

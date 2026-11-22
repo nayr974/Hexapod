@@ -1590,8 +1590,12 @@ def test_an_underrun_is_only_a_partial_fill() -> None:
     assert buffer_.underruns == 0          # empty is not an underrun
     buffer_.write(silence(100))
     buffer_.pull(512)
-    assert buffer_.underruns == 1          # partial is
+    # BRIEF 591: a partial fill is HELD until audio follows it -- with
+    # nothing after it, it is the utterance's last block, not a dry speaker.
+    assert buffer_.underruns == 0
     buffer_.write(silence(2000))
+    buffer_.pull(512)
+    assert buffer_.underruns == 1          # partial, then more: it ran dry
     buffer_.pull(512)
     assert buffer_.underruns == 1          # full is not
 
@@ -1689,10 +1693,15 @@ def test_the_underrun_line_fires_on_a_partial_fill_and_on_neither_other_fill(cap
         assert _underrun_lines(caplog) == [], "a full fill is not an underrun"
 
         # 3. PARTIAL fill: 4000 - 6*512 = 928 left, so 512 asked and 512 given,
-        #    then 416 asked for 512 -- the one fill that is an underrun.
+        #    then 416 asked for 512 -- the one fill that is an underrun, once
+        #    (brief 591) audio follows it; until then it may be the last block.
         buffer_.pull(512)
         assert buffer_.buffered_samples == 416
         clock.advance(audiomod.UNDERRUN_LOG_PERIOD_S + 1.0)
+        buffer_.pull(512)
+        assert buffer_.underruns == 0
+        assert _underrun_lines(caplog) == [], "a last block is not an underrun"
+        buffer_.write(silence(512))
         buffer_.pull(512)
         assert buffer_.underruns == 1
         lines = _underrun_lines(caplog)
@@ -1716,6 +1725,9 @@ def test_the_underrun_line_carries_a_stamp_the_brains_ledger_can_be_joined_on(ca
     with caplog.at_level(logging.WARNING, logger="body.audio"):
         buffer_.write(silence(100))
         buffer_.pull(512)
+        # BRIEF 591: a partial fill counts once audio FOLLOWS it.
+        buffer_.write(silence(512))
+        buffer_.pull(512)
     line = _underrun_lines(caplog)[0]
     assert "wall=2026-09-24T00:00:00.000Z" in line, line
     assert "mono_s=1000.000000" in line
@@ -1735,6 +1747,9 @@ def test_an_unsynced_pi_clock_says_so_rather_than_printing_a_plausible_lie(caplo
     buffer_ = audiomod.SpeakerBuffer(16000, prefill_ms=0.0, clock=clock)
     with caplog.at_level(logging.WARNING, logger="body.audio"):
         buffer_.write(silence(100))
+        buffer_.pull(512)
+        # BRIEF 591: a partial fill counts once audio FOLLOWS it.
+        buffer_.write(silence(512))
         buffer_.pull(512)
     line = _underrun_lines(caplog)[0]
     assert "wall=unsynced" in line, line
@@ -1757,6 +1772,10 @@ def test_the_rate_limit_actually_limits_and_the_storms_size_survives_it(caplog) 
             buffer_.write(silence(10))
             buffer_.pull(512)
             clock.advance(0.032)          # one block at 16 kHz: 6.4 s in all
+        # BRIEF 591: each partial is counted by the next write's audio; the
+        # 200th by this one.
+        buffer_.write(silence(10))
+        buffer_.pull(512)
         assert buffer_.underruns == 200
         lines = _underrun_lines(caplog)
         assert len(lines) == 2, (
@@ -1803,7 +1822,9 @@ def test_two_replies_in_a_row_and_the_second_record_carries_none_of_the_first() 
     service._on_audio_start({"sample_rate": 24000})
     assert service.speaker.detail()["filler_dropped_samples"] == 2000
     feed_pcm(service, silence(4800))                  # 3200 samples at 16 kHz
-    _play_out(service)                              # drains, ending on a partial
+    _play_out(service)                              # runs dry on a partial
+    feed_pcm(service, silence(480))                 # BRIEF 591: and more follows
+    _play_out(service)
     assert service.speaker.underruns == 1
     service._on_text(json.dumps({"type": "audio.end"}).encode())
     clock.advance(0.4)
@@ -1914,6 +1935,8 @@ def test_a_run_that_never_started_sends_no_record_rather_than_a_lifetime_total()
     service.speaker.write(silence(1400))
     for _ in range(3):
         service.speaker.pull(512)
+    service.speaker.write(silence(600))             # BRIEF 591: audio follows
+    service.speaker.pull(512)
     assert service.speaker.underruns == 1
     service.begin_speech("r7")
     run = service._current_run()
@@ -2229,6 +2252,9 @@ def test_an_underrun_is_counted_against_what_the_device_was_actually_playing() -
     buffer_.write(silence(700))
     buffer_.pull(512)
     buffer_.pull(512)
+    # BRIEF 591: each partial below is counted once audio follows it.
+    buffer_.write(silence(512))
+    buffer_.pull(512)
     assert buffer_.underruns == 1
     assert buffer_.underruns_filler == 1
     assert buffer_.underruns_speech == 0, (
@@ -2240,6 +2266,8 @@ def test_an_underrun_is_counted_against_what_the_device_was_actually_playing() -
     buffer_.write(silence(700), speech=True)
     buffer_.pull(512)
     buffer_.pull(512)
+    buffer_.write(silence(512), speech=True)
+    buffer_.pull(512)
     assert buffer_.underruns == 2
     assert buffer_.underruns_filler == 1
     assert buffer_.underruns_speech == 1
@@ -2247,6 +2275,8 @@ def test_an_underrun_is_counted_against_what_the_device_was_actually_playing() -
     # 3. A MIXED block is a speech underrun: the reply is what was interrupted.
     buffer_.write(silence(100))
     buffer_.write(silence(100), speech=True)
+    buffer_.pull(512)
+    buffer_.write(silence(512), speech=True)
     buffer_.pull(512)
     assert buffer_.underruns == 3
     assert buffer_.underruns_speech == 2
@@ -2274,14 +2304,19 @@ def test_a_replys_record_separates_its_own_starve_from_the_filler_it_waited_behi
 
     # The thinking loop runs out before the reply starts: a filler underrun.
     service.speaker.write(silence(2000))
-    for _ in range(10):
+    for _ in range(4):
+        service.speaker.pull(512)
+    service.speaker.write(silence(512))           # BRIEF 591: audio follows
+    for _ in range(6):
         service.speaker.pull(512)
     assert service.speaker.underruns_filler == 1
 
     service.begin_speech("r-split")
     service._on_audio_start({"sample_rate": 24000})
     feed_pcm(service, silence(4800))              # 3200 samples at 16 kHz
-    _play_out(service)                            # drains, ending on a partial
+    _play_out(service)                            # runs dry on a partial
+    feed_pcm(service, silence(480))               # BRIEF 591: and more follows
+    _play_out(service)
     assert service.speaker.underruns_speech == 1
     service._on_text(json.dumps({"type": "audio.end"}).encode())
     clock.advance(0.2)

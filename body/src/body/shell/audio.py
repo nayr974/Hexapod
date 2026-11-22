@@ -1001,6 +1001,9 @@ class SpeakerBuffer:
     "A fully-empty buffer (`written == 0`) is silence-by-design (pre-first-
     write, post-interrupt, or end-of-utterance tail)" (`io.py:412-418`). A
     counter whose definition was wrong once is carried with its definition.
+    Brief 591 (body 0.8.21) finishes that sentence: the end-of-utterance tail
+    is also the LAST block's partial fill, so a partial fill is held and
+    counted only when the same utterance's audio follows it (see `pull`).
     """
 
     def __init__(self, rate: int = SPEAKER_RATE, *, high_water_s: float = SPEAKER_HIGH_WATER_S,
@@ -1098,6 +1101,9 @@ class SpeakerBuffer:
         self._underrun_logged_mono = float("-inf")
         #: Underruns since the last line that printed. Rides on the next one.
         self._underruns_since_log = 0
+        #: BRIEF 591. The partial fill not yet known to be an underrun:
+        #: `(was_speech, need, wrote, buffered, mono)`, or None. See `pull`.
+        self._dry: tuple[bool, int, int, int, float] | None = None
 
     # -- the producer side --------------------------------------------------
 
@@ -1211,6 +1217,7 @@ class SpeakerBuffer:
             self.filler_clears += 1
             self.first_speech_out = None
             self._stamp_armed = False
+            self._dry = None
             self._cond.notify_all()
 
     def drop_filler(self) -> int:
@@ -1270,12 +1277,16 @@ class SpeakerBuffer:
         with self._cond:
             self.first_speech_out = None
             self._stamp_armed = True
+            # BRIEF 591: a new utterance. The last one's held partial fill was
+            # its last block, never a dry speaker inside it.
+            self._dry = None
 
     def close(self) -> None:
         with self._cond:
             self._closed = True
             self._pending.clear()
             self._buffered = 0
+            self._dry = None
             self._cond.notify_all()
 
     # -- the consumer side, on PortAudio's thread ---------------------------
@@ -1329,23 +1340,46 @@ class SpeakerBuffer:
                     self._pending[0] = (chunk, offset + take, is_speech, is_cue)
                 self._buffered -= take // 2
             written = len(out)
-            if 0 < written < need:
+            # BRIEF 591, body 0.8.21. A partial fill is counted only when the
+            # SAME utterance's audio FOLLOWS it -- the speaker ran dry between
+            # the reply's first and last frame. Until then it is `_dry`, held:
+            # the last block of every reply is a partial fill too (its final
+            # samples, then zeros), and that is the reply ENDING, not a dry
+            # speaker. Counted at once, it put `underruns_speech: 1` on every
+            # reply whose length was not a whole number of blocks (the ledger
+            # since 2026-11-15: 0 on 52 of 55 replies a whole number of blocks
+            # long, at least 1 on 111 of 111 whose last block held more than
+            # the drain floor). A held speech dry is committed by later SPEECH
+            # and a held filler dry by any later audio; `arm_first_speech`,
+            # `clear` and `close` end the utterance and drop it uncounted.
+            if self._dry is not None and written and (took_speech or not self._dry[0]):
+                was_speech, dry_need, dry_wrote, dry_left, dry_mono = self._dry
+                self._dry = None
                 # `io.py:445-452`: only a PARTIAL fill is an underrun.
                 self.underruns += 1
                 # TASK 83, body 0.8.4. On the SAME line as the total, so the
                 # two can never disagree with it: a split maintained anywhere
                 # else is a second writer of one quantity.
-                if took_speech:
+                if was_speech:
                     self.underruns_speech += 1
                 else:
                     self.underruns_filler += 1
                 # TASK 80, body 0.8.3, and it is INSIDE this branch on purpose:
                 # the zero-fill below is a SILENT CALLBACK, not an underrun
-                # (`io.py:412-418`, and the comment one line up), so a line
-                # there would make the pre-first-write silence, the post-barge
-                # silence and every end-of-utterance tail read as a fault.
+                # (`io.py:412-418`), so a line there would make the
+                # pre-first-write silence, the post-barge silence and every
+                # end-of-utterance tail read as a fault. Stamped with the
+                # partial fill's own instant, not this later one.
                 # Rate-limited; `UNDERRUN_LOG_PERIOD_S` carries the budget.
-                self._note_underrun(need // 2, written // 2)
+                self._note_underrun(dry_need, dry_wrote, buffered=dry_left, mono=dry_mono)
+            if 0 < written < need:
+                self._dry = (
+                    took_speech,
+                    need // 2,
+                    written // 2,
+                    self._buffered,
+                    self._clock.mono() if self._clock is not None else time.monotonic(),
+                )
             if written == 0:
                 self._silent_cbs += 1
                 if self._silent_cbs >= self._reprime_after_cbs:
@@ -1362,7 +1396,14 @@ class SpeakerBuffer:
             self.samples_out += frames_n
             return bytes(out)
 
-    def _note_underrun(self, need_samples: int, written_samples: int) -> None:
+    def _note_underrun(
+        self,
+        need_samples: int,
+        written_samples: int,
+        *,
+        buffered: int | None = None,
+        mono: float | None = None,
+    ) -> None:
         """One journal line for a partial fill, at most one per period.
 
         CALLED WITH `self._cond` HELD, from PortAudio's output callback. The
@@ -1401,7 +1442,8 @@ class SpeakerBuffer:
         off. The one allocation on the hot path is the integer compare.
         """
         self._underruns_since_log += 1
-        mono = self._clock.mono() if self._clock is not None else time.monotonic()
+        if mono is None:
+            mono = self._clock.mono() if self._clock is not None else time.monotonic()
         if mono - self._underrun_logged_mono < UNDERRUN_LOG_PERIOD_S:
             return
         suppressed = self._underruns_since_log - 1
@@ -1418,7 +1460,8 @@ class SpeakerBuffer:
             "need=%d wrote=%d buffered=%d (partial fill; a zero fill is a "
             "silent callback and is not counted)",
             wall or "unsynced", mono, self.underruns, suppressed,
-            need_samples, written_samples, self._buffered,
+            need_samples, written_samples,
+            self._buffered if buffered is None else buffered,
         )
 
     def reset_peak(self) -> int:

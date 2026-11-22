@@ -487,7 +487,10 @@ def speaker_report(
                        trap `playback.first_speech_sample` carries, which is
                        why `device_rate` is on this frame too.
       `underruns`      partial fills during this reply. A zero fill is a
-                       silent callback and is not one (`io.py:412-418`).
+                       silent callback and is not one (`io.py:412-418`), and
+                       since body 0.8.21 (brief 591) neither is the reply's
+                       LAST block: a partial fill counts only once the same
+                       utterance's audio follows it.
       `underruns_speech` / `underruns_filler`  the SAME partial fills, split
                        by what the device was being handed when it ran short.
                        body 0.8.4, and the reason is that the undivided number

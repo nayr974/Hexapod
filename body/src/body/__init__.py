@@ -2,6 +2,16 @@
 
 REWRITE-PLAN.md section 4.
 
+0.8.21 (brief 591, 2026-11-22) -- THE LAST BLOCK OF A REPLY IS NOT AN UNDERRUN.
+
+  `SpeakerBuffer.pull` counted every partial fill at once, and a reply's last
+  device block is a partial fill (its final samples, then zeros), so most
+  replies read `underruns_speech: 1` with nothing dry inside them. A partial
+  fill is now held and counted only when the same utterance's audio follows
+  it -- a dry speaker between the reply's first and last frame. A new
+  utterance (`arm_first_speech`), `clear` and `close` drop a held one. The
+  journal line keeps the partial fill's own instant. `bench/591/`.
+
 0.8.20 (brief 536, 2026-11-17) -- THE CONSOLE SETS THE LEVEL OF THE BEEPS.
 
   Decision 199: Ryan wants the beeps lower against the other sound, and the
@@ -293,4 +303,4 @@ RANGES, AND A COMPOSED ACT GIVES UP THE FACING CHANNELS INSTEAD.
     counter, and published 0.32 s for a reply that played in full.
 """
 
-__version__ = "0.8.20"
+__version__ = "0.8.21"

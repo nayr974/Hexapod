@@ -1,0 +1,14 @@
+== all drained: n=426
+   row underruns_speech      {0: 135, 1: 276, 2: 12, 3: 2, 4: 1}
+   replay underruns_speech   {0: 406, 1: 17, 2: 2, 3: 1}  (mean over 8 phases, rounded)
+   replay == row             141/426
+   underruns_speech, summed  row 310, replay 24.0
+   partial fills per reply   mid-reply 0.056, last block 0.878
+   last block's unfilled ms  median 16.0, max 30.0, n=371
+== 587's set: n=60
+   row underruns_speech      {0: 23, 1: 37}
+   replay underruns_speech   {0: 60}  (mean over 8 phases, rounded)
+   replay == row             23/60
+   underruns_speech, summed  row 37, replay 0.0
+   partial fills per reply   mid-reply 0.000, last block 0.867
+   last block's unfilled ms  median 16.0, max 30.0, n=52
