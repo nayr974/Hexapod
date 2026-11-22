@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 209. A breakdown of the response time (his own session, 2026-11-22 09:44Z)
+
+**What.** After 583 brought the reply's start back to the old shape's. **His words:** "let's do a breakdown of where the response time comes from right now, between the text model generation and tts". **Effect.** Brief 587, a read: one voice turn from his last word to sound at the speaker as spans that add up, his live turns and the bench script; ahead of 585.
+
 ### 208. Today's conversation may be cleared so the broken replies are not copied (his own session, 2026-11-22 01:50Z)
 
 **What.** After 577's revert, the cut replies of 11-22 remain in the conversation history the model reads. **His words:** "I'm fine if we want to clear out today's conversation to stop it from copying broken examples". **Effect.** The 11-22 conversation from 01:08:15Z to the revert's restart is kept out of what the model is shown (hidden from the prompt history, the rows kept: nothing deleted); 582's bench decides how a cut line is shown thereafter.
