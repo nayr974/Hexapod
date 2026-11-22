@@ -362,8 +362,9 @@ def merge_duplicates(store: StoreLike, key: str, *, now: float) -> list[str]:
             continue
         if score(mine, words(_question(other_row))) < bar:
             continue
-        other_row[MERGED_INTO_FIELD] = key
-        residents._write(store, other, other_row)
+        #: BRIEF 579: its own copy of the one row (`read_curiosities` hands
+        #: back the social read-ahead's shared snapshot).
+        residents._write(store, other, {**other_row, MERGED_INTO_FIELD: key})
         merged.append(other)
     if merged:
         row = residents._raw(store, key) or row

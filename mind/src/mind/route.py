@@ -576,7 +576,9 @@ def load(store: StoreLike, now: float) -> dict[str, Any]:
     state = read_state(store, STATE)
     if not state:
         state = cold_start(now)
-    return state
+    #: BRIEF 579: the caller's own top level (`discharge` and `tick` set
+    #: keys on it); a read through the social read-ahead is a shared snapshot.
+    return dict(state)
 
 
 def tick(

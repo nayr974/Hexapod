@@ -148,6 +148,26 @@ whose answer a member read is served exactly (`_from_scan`):
 A member is not served from a scan the tick's own write reached (`_touched`
 on the member's own call), nor is it recorded for 498's keep (the scan
 already takes it). A stale scan is served as 498 serves a stale answer.
+
+BRIEF 579: NOTHING HELD IS COPIED ON THE LOOP. Since 573 the loop watch on
+gx10-1 named `_serve`'s `copy.deepcopy` 106 times, worst about 300 ms: the
+read was off the loop and the copy of its answer, made for every caller so
+that no caller's edit reached the next, was on it -- with 557c's scans, every
+person and curiosity row. Now the worker thread that reads also makes the
+value the loop serves (`_frozen`, in `prefetch`): an IMMUTABLE SNAPSHOT,
+`FrozenRow` (a `dict`) and `FrozenRows` (a `list`) all the way down, handed
+to every caller by reference. They are subclasses, not `MappingProxyType`
+and tuples, on purpose: every reader keeps its `isinstance(x, dict)`, its
+`json.dumps`, its `rows == [...]` and its `{**row}`; only a write raises
+(`TypeError`), so a tick cannot change what the next caller or tick reads.
+A caller that must edit what it read takes its own plain copy, `thawed()`,
+off the loop (or copies the one small row it edits). The 557 guard is
+widened to the copy (`_copied_on_the_loop`): a `copy.deepcopy` or
+`thawed` of a served SET of rows (`FrozenRows`, more than one row) on the
+loop thread raises `ReadOnTheLoop` under test and is said once per site
+live, then made. A single row may still be copied on the loop (the tick's own
+written row, 557's patch rows, a caller's one edited row): one row is under
+the watch's threshold, measured in `tests/rules/test_579_...`.
 """
 
 from __future__ import annotations
@@ -227,11 +247,13 @@ def _stack() -> str:
     """The caller's stack, newest first, without this module's frames, in the
     loop watch's own `file:line name <- ...` shape."""
     here = os.path.abspath(__file__)
+    #: BRIEF 579: and without `copy`'s, so a copy's site is its caller.
+    skipped = {here, os.path.abspath(copy.__file__)}
     loop_dir = os.path.dirname(os.path.abspath(asyncio.__file__))
     names: list[str] = []
     for f in reversed(traceback.extract_stack()[:-1]):
         path = os.path.abspath(f.filename)
-        if path == here:
+        if path in skipped:
             continue
         if os.path.dirname(path) == loop_dir or len(names) == 12:
             break
@@ -335,6 +357,121 @@ def _plain(answer: Any) -> Any:
         plain = [{k: r[k] for k in r.keys()} if _is_row(r) else r for r in answer]
         return plain if isinstance(answer, list) else tuple(plain)
     return answer
+
+
+class FrozenRow(dict):
+    """BRIEF 579: a row of a served snapshot: a `dict` to every reader, and
+    every write raises. Made on the worker thread (`_frozen`), shared by
+    reference. `dict(row)` / `{**row}` is a plain top-level copy (its nested
+    values are still frozen); `thawed(row)` is a plain deep one."""
+
+    __slots__ = ()
+
+    def _refuse(self, *_: Any, **__: Any) -> Any:
+        raise TypeError("read-ahead: a served row is a shared snapshot and cannot be "
+                        "changed; take thawed() for a copy of your own (BRIEF 579)")
+
+    __setitem__ = __delitem__ = __ior__ = _refuse
+    clear = pop = popitem = setdefault = update = _refuse
+
+    def __copy__(self) -> dict[str, Any]:
+        return dict(self)
+
+    def __deepcopy__(self, memo: dict[int, Any]) -> dict[str, Any]:
+        #: One row: under the watch's threshold anywhere (BRIEF 579's arm 3).
+        return _thaw(self)
+
+    def __reduce__(self) -> Any:
+        return (dict, (_thaw(self),))
+
+
+class FrozenRows(list):
+    """BRIEF 579: a served set of rows: a `list` to every reader, and every
+    write raises. A copy of it on the loop thread is 557's guard's
+    (`_copied_on_the_loop`)."""
+
+    __slots__ = ()
+
+    def _refuse(self, *_: Any, **__: Any) -> Any:
+        raise TypeError("read-ahead: served rows are a shared snapshot and cannot be "
+                        "changed; take thawed() for a copy of your own (BRIEF 579)")
+
+    __setitem__ = __delitem__ = __iadd__ = __imul__ = _refuse
+    append = extend = insert = pop = remove = clear = sort = reverse = _refuse
+
+    def __copy__(self) -> list[Any]:
+        #: A list of the same frozen rows: references, no row copied.
+        return list(self)
+
+    def __deepcopy__(self, memo: dict[int, Any]) -> list[Any]:
+        _copied_on_the_loop(self, "copy.deepcopy")
+        return _thaw(self)
+
+    def __reduce__(self) -> Any:
+        return (list, (_thaw(self),))
+
+
+def _frozen(value: Any) -> Any:
+    """BRIEF 579: `value` as an immutable snapshot, on the thread that read
+    it: every `dict` a `FrozenRow`, every `list` a `FrozenRows`, every tuple's
+    members frozen, a set a `frozenset`; anything else (str, numbers, None,
+    bytes) is already immutable and is kept. Already frozen: itself."""
+    if isinstance(value, (FrozenRow, FrozenRows)):
+        return value
+    if isinstance(value, dict):
+        return FrozenRow({k: _frozen(v) for k, v in value.items()})
+    if isinstance(value, list):
+        return FrozenRows(_frozen(v) for v in value)
+    if isinstance(value, tuple):
+        return tuple(_frozen(v) for v in value)
+    if isinstance(value, (set, frozenset)):
+        return frozenset(value)
+    if value is None or isinstance(value, (str, bytes, int, float, complex)):
+        return value
+    #: Not a type a store read returns (a `read_via` reader's own object):
+    #: the snapshot's own copy, made here on the worker. One that cannot be
+    #: copied raises, and is BRIEF 503's (`prefetch`: read directly).
+    return copy.deepcopy(value)
+
+
+def _thaw(value: Any) -> Any:
+    """A plain, mutable deep copy of a frozen snapshot (or of plain data)."""
+    if isinstance(value, dict):
+        return {k: _thaw(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_thaw(v) for v in value]
+    if isinstance(value, tuple):
+        return tuple(_thaw(v) for v in value)
+    if isinstance(value, frozenset):
+        return set(value)
+    return value
+
+
+def thawed(value: Any) -> Any:
+    """BRIEF 579: a caller's own plain, mutable deep copy of what it was
+    served, for a caller that edits it. Made OFF the loop: on the loop a set
+    of rows passes 557's guard (`_copied_on_the_loop`); one row is copied."""
+    if isinstance(value, FrozenRows):
+        _copied_on_the_loop(value, "thawed")
+    return _thaw(value)
+
+
+def _copied_on_the_loop(rows: list[Any], how: str) -> None:
+    """BRIEF 579: 557's guard, widened to the copy. A copy of a served set of
+    rows (more than one) on the loop thread is the hold `_serve` was: under
+    test it is recorded in `LOOP_READS` and raises `ReadOnTheLoop`; live it
+    is said once per call site with its stack, and made."""
+    if len(rows) <= 1 or not _on_loop():
+        return
+    stack = _stack()
+    what = f"{how}: a copy of a held set of {len(rows)} rows on the loop"
+    if _strict():
+        LOOP_READS.append(f"{what}: {stack}")
+        raise ReadOnTheLoop(f"read-ahead: {what}: {stack}")
+    site = stack.split(" <- ", 1)[0]
+    if site not in _SAID_SITES:
+        _SAID_SITES.add(site)
+        log.warning("read-ahead: %s, made there; stack: %s", what, stack)
 
 
 def _call_key(method: str, args: tuple[Any, ...], kwargs: dict[str, Any]) -> str:
@@ -529,7 +666,9 @@ class ReadAhead:
             appended = self._own.get(table, 0)
         if not isinstance(written, dict) or appended:
             return _MISSING
-        return copy.deepcopy(written)
+        #: BRIEF 579: one row, the tick's own, frozen here on the loop (a
+        #: single row is under the watch's threshold).
+        return _frozen(written)
 
     def _patched(self, method: str, args: tuple[Any, ...], kwargs: dict[str, Any],
                  deps: tuple[Any, ...], answer: Any) -> Any:
@@ -559,19 +698,21 @@ class ReadAhead:
         #: the next prefetch, with the tick's own rows on top.
         if not sum(counts) or len(ids) != sum(counts):
             return _MISSING
-        merged = {int(r["id"]): r for r in copy.deepcopy(answer)}
+        #: BRIEF 579: the snapshot's rows by reference; the tick's own few
+        #: rows frozen here (each one row).
+        merged = {int(r["id"]): r for r in answer}
         if len(kept) == len(ids):
             #: BRIEF 557: the rows as written, kept from the append: no read.
-            mine = copy.deepcopy(kept)
+            mine = [_frozen(r) for r in kept]
         else:
             #: A store that cannot say what it wrote (a double): read back,
             #: through the door on the loop.
             if _on_loop():
                 self._missed("query", (table,))
-            mine = self._store.query(table, where={"id": ids})
+            mine = [_frozen(r) for r in self._store.query(table, where={"id": ids})]
         for row in mine:
             merged[int(row["id"])] = row
-        return [merged[i] for i in sorted(merged, reverse=True)][:limit]
+        return FrozenRows([merged[i] for i in sorted(merged, reverse=True)][:limit])
 
     # -- the two halves -------------------------------------------------------
     def prefetch(self) -> int:
@@ -590,6 +731,15 @@ class ReadAhead:
                 #: BRIEF 503: said once; the tick reads it live, as before.
                 self._failed(method, args, "could not be taken ahead", exc)
                 continue
+            if key not in self._direct:
+                try:
+                    #: BRIEF 579: the value the loop serves, made HERE, on
+                    #: the worker that read it: an immutable snapshot every
+                    #: caller is handed by reference (`_serve`).
+                    answer = _frozen(answer)
+                except Exception as exc:  # noqa: BLE001 - BRIEF 503: said once
+                    self._failed(method, args, "could not be served", exc)
+                    self._direct.add(key)
             if key in self._direct:
                 #: BRIEF 503: a direct read on this worker thread, for one caller.
                 handed[key] = (deps, answer)
@@ -714,9 +864,10 @@ class ReadAhead:
                 return _MISSING
             found = [r for r in self._ahead[scan_key][1]
                      if isinstance(r, dict) and r.get("key") == member]
+            #: BRIEF 579: the scan's own frozen row, by reference.
             if method == "get":
-                return copy.deepcopy(found[0]) if found else None
-            return copy.deepcopy(found[:1] if limit is None else found[:min(1, limit)])
+                return found[0] if found else None
+            return FrozenRows(found[:1] if limit is None else found[:min(1, limit)])
         return _MISSING
 
     def _call(self, method: str, args: tuple[Any, ...], kwargs: dict[str, Any]) -> Any:
@@ -740,17 +891,13 @@ class ReadAhead:
                     name, what, type(exc).__name__, exc, exc_info=exc)
 
     def _serve(self, key: str, method: str, args: tuple[Any, ...], answer: Any) -> Any:
-        """A copy of a taken answer, or `_MISSING` when it cannot be copied
-        (BRIEF 503: said once, and read directly on the worker from then on)."""
-        try:
-            #: A copy each time: a live read hands back fresh rows, and a
-            #: caller that edits one must not edit the next caller's.
-            return copy.deepcopy(answer)
-        except Exception as exc:  # noqa: BLE001 - a copy never costs a read
-            self._failed(method, args, "could not be served", exc)
-            self._direct.add(key)
-            self._ahead.pop(key, None)
-            return _MISSING
+        """A taken answer, BY REFERENCE. BRIEF 579: until 579 a deep copy was
+        made here, on the loop, for every caller (so that no caller's edit
+        reached the next) -- the loop watch's `_serve (read_ahead.py:748)`.
+        The answer is now the immutable snapshot `prefetch` made on the
+        worker thread, so the next caller cannot be handed anyone's edit; an
+        answer that could not be made one is BRIEF 503's, handed directly."""
+        return answer
 
     def _read(self, method: str, *args: Any, **kwargs: Any) -> Any:
         if self._serving != threading.get_ident():

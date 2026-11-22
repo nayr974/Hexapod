@@ -123,8 +123,11 @@ def test_the_read_ahead_returns_a_dict_for_a_row_object(store):
         with ahead.serving():
             got = read_via(ahead, one_row, tables=("ledger",))
             single = read_via(ahead, bare_row, tables=("ledger",))
-        assert got == [{"a": 1, "b": "b"}] and type(got[0]) is dict
-        assert single == {"a": 2} and type(single) is dict
+        #: BRIEF 579: served as the snapshot's frozen dict (a `dict`
+        #: subclass), never the row object.
+        assert got == [{"a": 1, "b": "b"}] and isinstance(got[0], dict)
+        assert single == {"a": 2} and isinstance(single, dict)
+        assert not isinstance(got[0], sqlite3.Row) and not isinstance(single, sqlite3.Row)
     assert ahead.served >= 2
 
 

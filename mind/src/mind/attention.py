@@ -194,7 +194,9 @@ def load(store: StoreLike) -> dict[str, Any]:
     if not isinstance(state, dict) or not isinstance(state.get("targets"), dict):
         return empty_state()
     if not isinstance(state.get(cooling.STATE_KEY), dict):
-        state[cooling.STATE_KEY] = {}
+        #: BRIEF 579: on the caller's own copy of the one row; what the
+        #: social read-ahead served is a shared snapshot.
+        state = {**state, cooling.STATE_KEY: {}}
     return state
 
 

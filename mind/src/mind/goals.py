@@ -547,9 +547,12 @@ def load(store: StoreLike) -> dict[str, Any]:
         state["archived"] = []
     #: BRIEF 480 (2): a row written before 480 carries the placeholder as a
     #: step; it is read as no step, and the next save writes it so.
-    for goal in (*state["goals"], *state["archived"]):
-        if isinstance(goal, dict) and str(goal.get("next_step") or "").strip() == ACTIVE_FALLBACK:
-            goal["next_step"] = ""
+    #: BRIEF 579: on the caller's own copy of that goal; what the social
+    #: read-ahead served is a shared snapshot.
+    for name in ("goals", "archived"):
+        state[name] = [{**goal, "next_step": ""} if isinstance(goal, dict) and str(
+            goal.get("next_step") or "").strip() == ACTIVE_FALLBACK else goal
+            for goal in state[name]]
     state["goal_line"] = bare_line(state.get("goal_line"))
     return state
 
