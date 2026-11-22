@@ -1465,6 +1465,11 @@ class Config:
     history_layout: str = HISTORY_LAYOUT
     #: BRIEF 582: `BRAIN_CONVERSATION_SHAPE` (`_conversation_shape`).
     conversation_shape: str = DEFAULT_CONVERSATION_SHAPE
+    #: BRIEF 583: `BRAIN_TAIL_PAD`. On (the default), after each reply the
+    #: system message is padded so it and the tail end on a block boundary
+    #: (`ContextAssembler.pad_tail`), and the tail rolls into the seal past
+    #: about one block (`HistorySource.tail_tokens`). Off is 582's shape.
+    tail_pad: bool = True
     #: `BRAIN_HISTORY_SUMMARY_MAX_TOKENS` / `BRAIN_HISTORY_SUMMARY_DEADLINE_S`:
     #: the bounds on the `per_turn` ceiling's background summary call. Unused
     #: under `spend_down`, which makes no model call at all.
@@ -1711,6 +1716,7 @@ class Config:
             history_robot_label=get("BRAIN_HISTORY_ROBOT_LABEL", HISTORY_ROBOT_LABEL),
             history_layout=_history_layout(get("BRAIN_HISTORY_LAYOUT")),
             conversation_shape=_conversation_shape(get("BRAIN_CONVERSATION_SHAPE")),
+            tail_pad=_flag(get("BRAIN_TAIL_PAD"), True),
             history_defer_reseal=_flag(get("BRAIN_HISTORY_DEFER_RESEAL"), False),
             history_summary_max_tokens=max(
                 32, int(get("BRAIN_HISTORY_SUMMARY_MAX_TOKENS",
@@ -2680,7 +2686,9 @@ class Brain:
             #: BRIEF 582: the conversation's end is the message list, held out
             #: of the region until it leaves the tail (`BRAIN_CONVERSATION_SHAPE`).
             history=(HistorySource(self.store, logger=log, swallowed=self._record_swallow,
-                                   tail=cfg.conversation_shape == "messages")
+                                   tail=cfg.conversation_shape == "messages",
+                                   #: BRIEF 583: about one block.
+                                   tail_tokens=self.block_size.tokens if cfg.tail_pad else 0)
                      if cfg.history else None),
             history_max_blocks=cfg.history_max_blocks,
             history_robot_label=cfg.history_robot_label,
@@ -6222,6 +6230,20 @@ class Brain:
         #: (`_defer_warm`).
         warmed = any(isinstance(s, Mapping) and "warm" in s
                      for s in result.get("seals", ()))
+        #: BRIEF 583: first pad the system message so it and the tail through
+        #: this reply end on a block boundary; the warm then holds every byte
+        #: the next request begins with, and his turn's only new work is his
+        #: message. A pad moves the system message, so it is always warmed.
+        if (not self._stopped and self.config.tail_pad and self.assembler is not None
+                and self._holds_tail(session_id)):
+            try:
+                async with self._prefix_lock:
+                    result["pad"] = await asyncio.to_thread(
+                        self.assembler.pad_tail, session_id, self.prefix_token_counter())
+            except Exception as exc:  # noqa: BLE001 - an unpadded tail is 582's shape
+                result["pad"] = {"ran": False, "error": f"{type(exc).__name__}: {exc}"}
+            if result["pad"].get("ran"):
+                warmed = False
         if (not warmed and not self._stopped and self.config.prefix_warm
                 and self._holds_tail(session_id)):
             result["warm"] = await self.warm_prefix(session_id, repeat=True)

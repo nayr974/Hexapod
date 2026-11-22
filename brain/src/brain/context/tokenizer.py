@@ -149,9 +149,13 @@ def tier_a_counter(base_url: str, model: str, *, api_key: str | None = None,
     # same quantity this engine's count has always left out.
     state: dict[str, Any] = {"overhead": None}
 
-    def _body(text: str, *, with_tools: bool = True) -> dict[str, Any]:
-        messages: list[dict[str, str]] = [{"role": "system", "content": text},
-                                          seal_user_turn()]
+    def _body(text: str, *, with_tools: bool = True,
+              after: Sequence[Mapping[str, Any]] = ()) -> dict[str, Any]:
+        #: BRIEF 583: `after` is the conversation's tail, between the system
+        #: message and the seal's user turn, so a count lands the system AND
+        #: the tail on a block boundary (`ContextAssembler.pad_tail`).
+        messages: list[dict[str, Any]] = [{"role": "system", "content": text},
+                                          *(dict(m) for m in after), seal_user_turn()]
         body: dict[str, Any] = {
             "model": model,
             "messages": messages,
@@ -225,14 +229,30 @@ def tier_a_counter(base_url: str, model: str, *, api_key: str | None = None,
             return 0
         return max(0, chat - bare)
 
-    def count(text: str) -> int:
+    def _count(text: str, after: Sequence[Mapping[str, Any]] = ()) -> int:
         if state["overhead"] is None:
             # Calibrate once per counter, before the first count -- the order
             # task 28's fallback ran in, less the refused probe ahead of it.
             state["overhead"] = _calibrate()
-        response = _post(_body(text))
+        response = _post(_body(text, after=after))
         response.raise_for_status()
         return int(response.json()["count"]) - int(state["overhead"])
+
+    def count(text: str) -> int:
+        return _count(text)
+
+    def with_after(after: Sequence[Mapping[str, Any]]):
+        """BRIEF 583: this counter with `after` rendered after the system
+        message: the same calibration, the same tools, the same name."""
+        frozen = [dict(m) for m in after]
+
+        def tail_count(text: str) -> int:
+            return _count(text, frozen)
+
+        tail_count.tokenizer_id = model  # type: ignore[attr-defined]
+        return tail_count
+
+    count.with_after = with_after  # type: ignore[attr-defined]
 
     # BRIEF 405: the tokenizer this counter asks, by the engine's model name.
     # `align.filler_for` measures the filler once per name and reads it back

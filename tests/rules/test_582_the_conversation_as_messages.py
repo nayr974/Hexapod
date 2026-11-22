@@ -652,7 +652,7 @@ def test_the_brain_holds_the_tail_by_default_and_the_spellings_agree(monkeypatch
     from brain.mind_loop import deliver
     from brain.social import addressing
 
-    assert re.search(r"HistorySource\([^)]*\btail=cfg\.conversation_shape == \"messages\"\)",
+    assert re.search(r"HistorySource\([^)]*\btail=cfg\.conversation_shape == \"messages\"[,)]",
                      inspect.getsource(Brain.start)), "the brain's source does not hold the tail"
     monkeypatch.delenv("BRAIN_CONVERSATION_SHAPE", raising=False)
     assert Config.from_env().conversation_shape == "messages", "the new shape is not the default"

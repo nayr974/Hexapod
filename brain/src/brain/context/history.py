@@ -2666,7 +2666,8 @@ def in_hand(lines: Sequence[TailLine]) -> int:
 
 def tail_start(rows: Sequence[Mapping[str, Any]], *, now: float,
                robot_label: str = DEFAULT_ROBOT_LABEL, hold: int = 0,
-               tool_calls: Mapping[str, Sequence[Mapping[str, Any]]] | None = None) -> int:
+               tool_calls: Mapping[str, Sequence[Mapping[str, Any]]] | None = None,
+               max_tokens: int = 0) -> int:
     """BRIEF 582: the first row id of the tail over `rows` (one session's
     labelled `turns`, OLDEST FIRST, the newest `TAIL_SCAN`). Every row from it
     on is held out of the region. Pure.
@@ -2702,6 +2703,12 @@ def tail_start(rows: Sequence[Mapping[str, Any]], *, now: float,
     kept.reverse()
     if len(kept) > TAIL_MAX:
         kept = kept[-TAIL_KEEP:]
+    #: BRIEF 583: and by its size. Past `max_tokens` (about one block) it
+    #: rolls into the seal and keeps its newest half, so the warm that carries
+    #: it after each reply re-reads at most a block or so.
+    if max_tokens > 0 and sum(line_tokens(x) for x in kept) > max_tokens:
+        while kept and sum(line_tokens(x) for x in kept) > max_tokens // 2:
+            kept.pop(0)
     #: Never open on a reply whose question was left out.
     asked = {line.run_id for line in kept if line.role == "user" and line.run_id}
     his_runs = {str(r.get("run_id")) for r in rows if r.get("role") == "user"
@@ -2716,6 +2723,16 @@ def tail_start(rows: Sequence[Mapping[str, Any]], *, now: float,
     note = min((int(r.get("id") or 0) for r in rows if first.run_id
                 and str(r.get("run_id") or "") == first.run_id), default=first.row_id)
     return min(first.row_id, note)
+
+
+def line_tokens(line: TailLine) -> int:
+    """BRIEF 583: about the tokens one tail line costs, by its words (and its
+    calls' results, clipped as `tool_run_messages` clips them)."""
+    words = _words(line.content)
+    for call in line.calls:
+        words += _words(_clip(_json_text(call.get("result") or ""), TAIL_RESULT_CHARS))
+        words += _words(_json_text(call.get("arguments") or {}))
+    return int(math.ceil(words / WORDS_PER_TOKEN)) + 4
 
 
 def tail_messages(lines: Sequence[TailLine]) -> tuple[list[dict[str, Any]], str]:
@@ -2846,12 +2863,14 @@ class HistorySource:
                  limit: int = 400,
                  swallowed: Callable[[str, BaseException], None] | None = None,
                  label_for: Callable[[Any, Any, Any], str | None] | None = None,
-                 tail: bool = False) -> None:
+                 tail: bool = False, tail_tokens: int = 0) -> None:
         self.store = store
         #: BRIEF 577: hold the conversation's end out of the region for the
         #: message list (`hold_tail`, `tail`). The brain's own source sets it
         #: (`Brain.start`); off, the region takes every row, as before 577.
         self.holds_tail = bool(tail)
+        #: BRIEF 583: the tail's size bound in tokens (`tail_start`), 0 none.
+        self.tail_tokens = max(0, int(tail_tokens))
         self.log = logger or _LOG
         self.limit = max(1, int(limit))
         #: Task 123: the brain's swallowed-exception recorder, or None.
@@ -3083,7 +3102,8 @@ class HistorySource:
         start = tail_start(ordered,
                            now=time.time() if now is None else float(now),
                            robot_label=history.robot_label, hold=history.hold_from,
-                           tool_calls=self.tool_calls_of(ordered, since=history.hold_from))
+                           tool_calls=self.tool_calls_of(ordered, since=history.hold_from),
+                           max_tokens=self.tail_tokens)
         history.hold_from = max(history.hold_from, start, history.last_row_id + 1)
         return history.hold_from
 

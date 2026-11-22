@@ -126,11 +126,12 @@ def test_the_bench_runs_both_shapes_end_to_end(tmp_path, monkeypatch, capsys):
     code = bench.main(["--engine", "http://engine.invalid:18300", "--out", str(out),
                        "--runs", "3", "--live-db", str(db),
                        "--window", "2000-01-01T00:00:00", "2999-01-01T00:00:00",
-                       "--render-shapes", "baseline,577,new"])
+                       "--render-shapes", "baseline,577,new",
+                       "--shapes", "baseline,new,583"])
     assert code == 0
     rows = [json.loads(line) for line in (out / "turns.jsonl").read_text().splitlines()]
     shapes = {r["shape"] for r in rows}
-    assert shapes == {"baseline", "new"}
+    assert shapes == {"baseline", "new", "583"}
     per_shape = sum(1 for step in bench.SCRIPT[0] + bench.SCRIPT[1] + bench.SCRIPT[2]
                     if step[0] != "robot")
     assert sum(1 for r in rows if r["shape"] == "new" and not r.get("replay")) == per_shape
@@ -149,12 +150,15 @@ def test_the_bench_runs_both_shapes_end_to_end(tmp_path, monkeypatch, capsys):
         assert body["priority"] == 1
     summary = json.loads((out / "summary.json").read_text())
     assert [s["shape"] for s in summary["shapes"]] == [
-        "baseline", "new", "baseline (live replay)", "new (live replay)"]
+        "baseline", "new", "583", "baseline (live replay)", "new (live replay)",
+        "583 (live replay)"]
     replayed = [r for r in rows if r.get("replay")]
-    assert {r["shape"] for r in replayed} == {"baseline", "new"}
+    assert {r["shape"] for r in replayed} == {"baseline", "new", "583"}
+    padded = [r["warm"].get("pad") for r in rows if r["shape"] == "583" and not r.get("replay")]
+    assert padded and all(p is not None for p in padded), "the 583 shape never padded"
     assert all(r["live_reply"] == "Yes to" for r in replayed), "the live reply was not kept"
     index = [json.loads(x) for x in (out / "render" / "index.jsonl").read_text().splitlines()]
-    assert {e["shape"] for e in index} == {"baseline", "577", "new"}
+    assert {e["shape"] for e in index} >= {"baseline", "577", "new"}
     assert any(e["reply_cut_like"] for e in index)
     assert list((out / "render").glob("new-turn*.prompt.txt"))
     printed = capsys.readouterr().out

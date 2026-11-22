@@ -3,6 +3,8 @@
 
 What it does, and nothing else:
 
+* (BRIEF 583) `583` is 582's shape with the tail pad and the tail's token
+  bound (`BRAIN_TAIL_PAD=1`); `new` stays 582's (`BRAIN_TAIL_PAD=0`);
 * builds every prompt with THE BRAIN'S OWN CODE (`ContextAssembler`,
   `HistorySource`, the per-turn seal) over a TEMPORARY store of its own, on
   session `bench-582`, for two shapes over one script: `baseline` (the pre-577
@@ -420,7 +422,9 @@ def attach(asm: Any, store: Any, shape: str) -> None:
 
     asm.live = LiveBlockSource(store)
     asm.history = (Hold577(store) if shape == "577"
-                   else HistorySource(store, tail=shape == "new"))
+                   else HistorySource(store, tail=shape in ("new", "583"),
+                                      #: BRIEF 583: the tail's bound, about a block.
+                                      tail_tokens=asm.block if shape == "583" else 0))
     asm.histories.clear()
 
 
@@ -545,6 +549,10 @@ def seal_and_warm(engine: Engine, asm: Any, shape: str, counter: Any, now: float
     if region is not None and region.needs_reseal:
         asm.seal_history(SESSION, counter)
         out["sealed"] = True
+    if shape == "583":
+        #: BRIEF 583: `Brain.per_turn_seal` pads the system message so it and
+        #: the tail through this reply end on a block boundary, then warms.
+        out["pad"] = asm.pad_tail(SESSION, counter)
     messages, _ = build(asm, shape, "", now, sealed=True)
     previous = None
     for _ in range(WARM_PASSES):
@@ -809,6 +817,8 @@ def render_live(engine: Engine, args: argparse.Namespace, tools: Any, counter: A
                     region = asm.refresh_history(SESSION, now=clock.now)
                     if region is not None and region.needs_reseal:
                         asm.seal_history(SESSION, counter)
+                    if shape == "583":
+                        asm.pad_tail(SESSION, counter)
                     continue
                 if not his:
                     continue
@@ -897,7 +907,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--engine", default="http://127.0.0.1:18300")
     parser.add_argument("--out", required=True)
     parser.add_argument("--shapes", default="baseline,new",
-                        help="comma list of baseline, new, 577")
+                        help="comma list of baseline, new (582), 583, 577")
     parser.add_argument("--render-shapes", default="baseline,577,new")
     parser.add_argument("--prompts", default=str(pathlib.Path(__file__).resolve().parents[1]
                                                  / "prompts"))

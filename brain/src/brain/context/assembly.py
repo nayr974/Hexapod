@@ -834,6 +834,26 @@ class AssembledContext:
         return self.messages[-1].get("content", "") if len(self.messages) > 1 else ""
 
 
+def _message_text(message: Mapping[str, Any]) -> str:
+    """A message's text for a word count: its content and any calls."""
+    parts = [str(message.get("content") or "")]
+    for call in message.get("tool_calls") or ():
+        fn = call.get("function") or {}
+        parts.append(f"{fn.get('name', '')} {fn.get('arguments', '')}")
+    return " ".join(p for p in parts if p)
+
+
+def tail_fingerprint(system: str, tail: list[dict[str, Any]]) -> str:
+    """BRIEF 583: what a tail pad was measured on: the system message before
+    the pad and the tail's messages, as bytes."""
+    import hashlib
+    import json
+
+    digest = hashlib.sha256(system.encode())
+    digest.update(json.dumps(tail, sort_keys=True, default=str).encode())
+    return digest.hexdigest()
+
+
 #: TASK 110 B.2's knob: how many of the region's last lines to repeat
 #: immediately before the user's new line, inside the UNCACHED tail.
 #:
@@ -959,6 +979,11 @@ class ContextAssembler:
         #: synchronous POSTs and this runs on the event loop.
         self.on_history_reseed = on_history_reseed
         self.histories: dict[str, SessionHistory] = {}
+        #: BRIEF 583: per session, `(fingerprint, filler)` -- the padding that
+        #: lands the system message AND the tail through the last reply on a
+        #: block boundary (`pad_tail`), valid only while both are the bytes it
+        #: was measured on.
+        self.tail_pads: dict[str, tuple[str, str]] = {}
         #: Task 98: the last few assembled contexts, in memory, for the
         #: console's Prompt tab. Nothing is persisted; see `PromptRing`.
         self.prompts = prompts if prompts is not None else PromptRing()
@@ -1279,6 +1304,63 @@ class ContextAssembler:
         else:
             self.history.refresh(region)
         return region
+
+    def pad_tail(self, session_id: str, counter: TokenCounter | None = None
+                 ) -> dict[str, Any]:
+        """BRIEF 583: pad the system message so that it AND the tail through
+        the last reply end on a block boundary. Blocking (`/tokenize`).
+
+        The engine caches whole blocks (invariant 1), and 582's tail sits
+        past the system message's boundary, so every turn of a run re-read the
+        whole tail: +174 tokens, +50 ms on 582's bench. With this pad, the
+        bytes the warm after a reply ends on are a whole number of blocks, and
+        the next turn's only uncached tokens are his message (this turn's
+        context and his words) and the template's few tokens around it -- the
+        floor the block grid allows. The filler is the aligner's own
+        (`align_filler`), at the end of the system message, after the region;
+        it is re-measured after every reply and used only while the system
+        message and the tail are the bytes it was measured on.
+
+        `counter` must count the system message with the tail after it: the
+        process passes `tier_a_counter(...).with_after(tail)`'s maker as
+        `counter.with_after`; a plain counter (a test's) is wrapped by adding
+        the tail's own count. Never raises; returns what it did.
+        """
+        out: dict[str, Any] = {"ran": False, "session": session_id}
+        region = self.histories.get(session_id)
+        source = self.history
+        if (region is None or self.aligned is None or source is None
+                or not getattr(source, "holds_tail", False)
+                or session_id in NO_TAIL_SESSIONS):
+            self.tail_pads.pop(session_id, None)
+            out["reason"] = "no held tail"
+            return out
+        tail_msgs, _owed = tail_messages(source.tail(region))
+        if not tail_msgs:
+            self.tail_pads.pop(session_id, None)
+            out["reason"] = "the tail is empty"
+            return out
+        base = self.prefix + region.region_text()
+        count = counter or self.count_tokens
+        maker = getattr(count, "with_after", None)
+        if callable(maker):
+            measure = maker(tail_msgs)
+        else:
+            extra = sum(count(_message_text(m)) for m in tail_msgs)
+
+            def measure(text: str, _extra: int = extra) -> int:
+                return count(text) + _extra
+        try:
+            aligned = PrefixAligner(measure, block=self.block, logger=self.log).align(base)
+        except Exception as exc:  # noqa: BLE001 - an unpadded tail is 582's shape
+            self.tail_pads.pop(session_id, None)
+            out["error"] = f"{type(exc).__name__}: {exc}"
+            return out
+        self.tail_pads[session_id] = (tail_fingerprint(base, tail_msgs),
+                                      aligned.text[len(base):])
+        out.update(ran=True, tokens=aligned.tokens_after, filler_words=aligned.filler_words,
+                   calls=aligned.calls, tail_messages=len(tail_msgs))
+        return out
 
     def seal_history(self, session_id: str,
                      count_tokens: TokenCounter | None = None) -> HistoryReseed | None:
@@ -1701,6 +1783,10 @@ class ContextAssembler:
         # BRIEF 417: the sealed shape's user turn is the aligner's own
         # (`align.SEAL_USER_TURN`), the one the prefix count also carries.
         if conversation:
+            #: BRIEF 583: the tail's pad, when it was measured on these bytes.
+            pad = self.tail_pads.get(session_id or "")
+            if pad is not None and tail_msgs and pad[0] == tail_fingerprint(prefix, tail_msgs):
+                prefix += pad[1]
             messages = [{"role": "system", "content": prefix}, *(dict(m) for m in tail_msgs)]
             if sealed_only:
                 if messages[-1]["role"] != "user":
