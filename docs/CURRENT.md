@@ -2701,7 +2701,13 @@ stated intents (12), the ephemeral/glance/reflective curiosity budgets (10/9/10)
 a goal's untold findings (4), loom/reverie arms (4/3), rituals (12). Views by want: the gate's per-tick curiosity
 offer per class (the old numbers), `interests.top`, the subconscious's 3 goals (it showed the 3 OLDEST). Not revived:
 26 goals paused and 19 interests faded by the old counts. Views and histories left as they were.
-Next: 590; the 11-23 08:45Z window read; HIS REPORT whether it now asks him things; 549 on a go; HIS WORD on rest-while-present and the mute damper; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+590 DONE (2026-11-22 18:28Z; 868895b1 on origin, restart 18:17:37Z 11-22, ten minutes clean, W0 E0). No count drops a
+held want, concern, commitment, stated intent, interest, active goal, untold finding, loom/reverie arm or
+ritual beat; curiosity budgets are a per-tick offer view; left as views/histories: predict surprises,
+residents' voiced lines. Goal steps are ONE shared pressure (2.0, half-life 2.4 h): about 10 a day whatever
+the number of goals (30 goals: 10, was 60), an answered goal (want 3.0) stepping on top; the goals prompt
+shows the freshest 5.
+Next: 591; the 11-23 08:45Z window read; HIS REPORT whether it now asks him things; 549 on a go; HIS WORD on rest-while-present and the mute damper; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -3142,7 +3148,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 590 (`docs/tasks/590-no-count-drops-what-the-robot-wants.md`): NOW, its restart outside the nightly window so 11-23 is a full night; then the 11-23 08:45Z window read (one message: legs, cards due/written/failed, links retracted/kept/refused/proposed, questions created and raised, loop_watch); 549 waits for a go after three full nights of links counted from the first night after 588 (0 of 3), and a second read of the keeps. 476-589 LANDED (589: 34b8b80a; 577 reverted, 578 folded into 582); 518, 523, 524, 529, 558, 565, 586, 587 reads; the 11-22 window read.
+2a. 591 (`docs/tasks/591-the-speaker-underrun-on-every-reply.md`): NOW, its restart outside the nightly window so 11-23 is a full night; then the 11-23 08:45Z window read (one message: legs, cards due/written/failed, links retracted/kept/refused/proposed, questions created and raised, loop_watch); 549 waits for a go after three full nights of links counted from the first night after 588 (0 of 3), and a second read of the keeps. 476-590 LANDED (590: 868895b1; 577 reverted, 578 folded into 582); 518, 523, 524, 529, 558, 565, 586, 587 reads; the 11-22 window read.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
