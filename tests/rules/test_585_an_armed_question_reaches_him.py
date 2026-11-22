@@ -36,6 +36,8 @@ from tests.rules.test_380_a_scene_event_reaches_the_mind import seeded_now
 WHO = "id:Ryan"
 DAY = 86400.0
 QUESTION = "To ask him about the common land card: which card it is"
+#: The findings that filled the old cap of 24 (BRIEF 589 removed `agenda.CAP`).
+FINDINGS = 24
 
 
 @pytest.fixture()
@@ -58,17 +60,17 @@ def _task(store, wall: float):
 
 
 def _findings_fill_the_agenda(store, at: float) -> None:
-    """The live 11-21/22 agenda: `agenda.CAP` goal findings kept until told,
+    """The live 11-21/22 agenda: `FINDINGS` goal findings kept until told,
     each a quiet want, all older than the question."""
     state = agenda.load(store, now=at)
-    for i in range(agenda.CAP):
+    for i in range(FINDINGS):
         agenda.add(state, agenda.Item(
             subject=f"found {i} about the sleeve brand number {i}", origin="goal",
             value_asked=1.0, until_told=f"mind.goals.findings_of:goal {i}",
             why=f"you looked something up for goal {i}"), now=at - 3600.0 + i)
     assert agenda.save(store, state)
     assert sum(1 for r in agenda.load(store, now=at)["items"]
-               if agenda.kept_until_told(r)) == agenda.CAP
+               if agenda.kept_until_told(r)) == FINDINGS
 
 
 def _past_his_quiet(store) -> float:
@@ -99,7 +101,8 @@ def test_a_the_armed_question_with_the_highest_want_is_the_deciders_chosen_act(s
     question, put to him. RED on pre-585 code: the agenda's cap cut the
     question's item in the write that added it, so the decider was offered
     only its wordless rung-2 bid (the curiosity candidate) and never its
-    asking. MUTATION: count the kept-until-told items against `agenda.CAP`."""
+    asking. MUTATION: count the kept-until-told items against the cap
+    (589: or restore the cap at all)."""
     wall = _past_his_quiet(store)
     _findings_fill_the_agenda(store, wall)
     armed = curiosity.add(store, QUESTION, now=wall - 60.0, resolve_via="asked",
@@ -148,7 +151,7 @@ def test_b_a_question_rearmed_on_consecutive_nights_keeps_the_pressure_it_had_bu
     prices it at no less than before. RED on pre-585 code: with the agenda's
     cap full of findings the question was never on the agenda after either
     night, so the decider had nothing of it to price. MUTATION: count the
-    kept-until-told items against `agenda.CAP`."""
+    kept-until-told items against the cap (589: or restore the cap at all)."""
     key, at = _night_asked(store)
     wall = _past_his_quiet(store)
     _findings_fill_the_agenda(store, wall)
@@ -173,17 +176,16 @@ def test_b_a_question_rearmed_on_consecutive_nights_keeps_the_pressure_it_had_bu
     assert float(second[0]["want"]) >= float(first[0]["want"]) > 0.0, (first, second)
 
 
-def test_the_cap_still_bounds_the_items_that_can_age_out(store):
-    """The cap is the same cap: it still cuts the oldest non-finding past
-    `agenda.CAP`, and still never a finding."""
+def test_no_count_bounds_the_items_that_can_age_out(store):
+    """BRIEF 589 (was `test_the_cap_still_bounds_the_items_that_can_age_out`):
+    the cap is gone. Beside the findings, twenty-seven items that can age out
+    all stand; they leave by their shelves, not by a count."""
     wall = seeded_now(store)
     _findings_fill_the_agenda(store, wall)
     state = agenda.load(store, now=wall)
-    for i in range(agenda.CAP + 3):
+    for i in range(27):
         agenda.add(state, agenda.Item(subject=f"thought {i}", origin="becoming"),
                    now=wall + 1.0 + i)
     others = [r for r in state["items"] if not agenda.kept_until_told(r)]
-    assert len(others) == agenda.CAP
-    assert {r["subject"] for r in others} == {
-        f"thought {i}" for i in range(3, agenda.CAP + 3)}
-    assert sum(1 for r in state["items"] if agenda.kept_until_told(r)) == agenda.CAP
+    assert {r["subject"] for r in others} == {f"thought {i}" for i in range(27)}
+    assert sum(1 for r in state["items"] if agenda.kept_until_told(r)) == FINDINGS

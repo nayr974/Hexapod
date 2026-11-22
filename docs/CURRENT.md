@@ -2678,6 +2678,11 @@ stand (17 shared, 1 vector); 19 rested only on a day row, 14 were vector keeps w
 at the next nightly pass: 39 of the 69 live kept pairs retracted (`page.link_retracted`, nothing deleted),
 re-proposals forcing card writes the night after. The console's link counts do not show retracted links.
 549: night 1 of 3 is 11-23.
+589 BUILT (gx10-2, 2026-11-22, committed on w589; mind and brain, published at gx10-1's next restart after it
+lands): `agenda.add` cuts nothing by count (CAP and `_ageing` gone); an item leaves by its own ageing (`sweep`)
+or by being met (`drop`). The moment is offered every due item, highest want first; the deliberation's prompt
+shows its 6 highest (`agenda.by_want`; it had shown the 6 OLDEST, live 14:33Z six findings at 3.5-5.3). Live
+agenda 58 items, 38 KB; 81 distinct idents created in 2 days, so uncut it stays near that.
 Next: 589; HIS REPORT whether it now asks him things; 549 on a go; HIS WORD on rest-while-present and the mute damper; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.

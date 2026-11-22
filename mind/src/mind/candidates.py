@@ -317,8 +317,9 @@ CAUSE_META: tuple[str, ...] = ("store_key",)
 
 
 #: How many hex characters of the ident's sha256 the held row carries. 16 is 64
-#: bits: with a cap of 5 held entries and an agenda cap in the tens, a collision
-#: is not a practical concern, and `resolve_refs` fails CLOSED on an ambiguous
+#: bits: with a cap of 5 held entries and an agenda of tens of items (no count
+#: cuts it since 589; 58 live on 2026-11-22), a collision is not a practical
+#: concern, and `resolve_refs` fails CLOSED on an ambiguous
 #: ref rather than guessing which want it was.
 REF_CHARS = 16
 

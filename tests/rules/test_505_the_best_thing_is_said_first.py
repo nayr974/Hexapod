@@ -184,22 +184,21 @@ def test_a_finding_older_than_the_old_expiry_is_still_on_the_agenda(store):
     assert 8.0 < candidates[0].value < goals.FINDING_HIS_VALUE, candidates[0]
 
 
-def test_the_cap_cuts_every_other_item_before_a_finding(store):
-    """The agenda at its cap, the finding its oldest item: a new item cuts an
-    older non-finding, never the finding. RED on pre-505 code: the oldest
+def test_no_count_cuts_a_finding_or_any_other_item(store):
+    """BRIEF 589 (was `test_the_cap_cuts_every_other_item_before_a_finding`):
+    the finding, the agenda's oldest item, and twenty-seven others after it
+    all stand; no count cuts either kind. RED on pre-505 code: the oldest
     went, whatever it was, with no row."""
     wall = seeded_wall(store)
     _found(store, wall, _goal(store, wall))
     state = agenda.load(store, now=wall)
-    for i in range(agenda.CAP + 3):
+    for i in range(27):
         agenda.add(state, agenda.Item(subject=f"thought {i}", origin="becoming"),
                    now=wall + 1.0 + i)
     assert agenda.save(store, state)
 
     assert len(_finding_rows(store, wall + 60.0)) == 1
-    #: BRIEF 585: the finding takes no place under the cap, so the cap's
-    #: `agenda.CAP` are the other items and the finding stands beside them.
-    assert len(agenda.load(store, now=wall + 60.0)["items"]) == agenda.CAP + 1
+    assert len(agenda.load(store, now=wall + 60.0)["items"]) == 27 + 1
 
 
 def test_an_untold_finding_with_no_item_is_restored_at_collect(store):

@@ -384,16 +384,20 @@ RUNG_RAISE = 4
 #: own rung (a reminder is rung 4)".
 RUNG_OBLIGATION = 4
 
-#: The agenda, capped. An agenda nobody can finish is a list that makes the
-#: robot's intentions less credible rather than more, and the sweep plus the
-#: per-faculty shelf lives do most of the work; this is the backstop.
-#: BRIEF 585: it bounds the items that can AGE OUT. An item kept until told (a
-#: goal's finding, 505) is not counted against it: it has no shelf, is bounded
-#: by its own goal (`add` keeps one per goal) and leaves only by being told.
-#: Counted, the findings alone filled the 24 from 2026-11-21T02:41Z (25, then
-#: 34) and every other item -- an armed question's included -- was cut in the
-#: write that added it.
-CAP = 24
+#: BRIEF 589: THE AGENDA HAS NO COUNT THAT CUTS (decisions 83 and 187: no hard
+#: counters, timers or caps; pressure only). Until 589 `add` cut the list to a
+#: cap of 24, oldest first; 585 found it cutting every question in the write
+#: that added it (231 `agenda.created` of origin curiosity from 11-20, none
+#: raised after 11-20 19:14Z) and made it count only the items that can age
+#: out; it was the second count in a month to throw away what the robot meant
+#: to say (568 the first). What keeps the list from growing without end is what
+#: already did the work: a want decays, and an item leaves by its own rule --
+#: it ages out (`sweep`: its shelf, its must-by, a spent reaction's day) or it
+#: is met (`drop`: its faculty closed its row). The readers take it by want:
+#: the moment is offered every due item, the highest first (`due`), and the
+#: deliberation's prompt shows its `say.AGENDA_SHOWN` highest (`by_want`) --
+#: a view of the list, never a cut of it.
+
 #: A slug's bound, the same 48 `intentions.ID_CHARS` uses, so an id built from one
 #: faculty's id survives the trip without being re-truncated differently here.
 SUBJECT_CHARS = 48
@@ -793,11 +797,6 @@ def immediate_today(state: Mapping[str, Any], *, now: float,
     return as_int(record.get("count")), last_at
 
 
-def _spent_reaction(row: Mapping[str, Any], now: float) -> bool:
-    return is_reaction(row) and \
-        float(now) - as_float(row.get("created_ts")) >= REACTION_SHELF_S
-
-
 # ------------------------------------------------------------------- the state
 
 
@@ -1032,36 +1031,13 @@ def add(state: dict[str, Any], item: Item, *, now: float) -> dict[str, Any]:
             count, _last = immediate_today(state, now=now)
             state[IMMEDIATE_KEY] = {"day": local_date(now, DEFAULT_TZ),
                                     "count": count + 1, "last_at": round(float(now), 3)}
-    #: The OLDEST goes when the cap is reached, the held queue's rule and for its
-    #: reason: dropping by value would starve a quiet item for ever.
+    #: BRIEF 589: NOTHING IS CUT HERE BY COUNT. The list stays in the order
+    #: its items were made (its readers order it by want); an item leaves by
+    #: its own ageing (`sweep`) or by being met (`drop`), never because others
+    #: arrived after it.
     rows.sort(key=lambda r: as_float(r.get("created_ts")))
-    #: BRIEF 380: A SPENT REACTION GOES FIRST. It is kept for the day as a
-    #: record and can never be raised, so the cap lets it go before any want
-    #: that still could be -- eight a day must never push out an intention.
-    while _ageing(rows) > CAP:
-        spent = next((r for r in rows if _spent_reaction(r, now)), None)
-        if spent is None:
-            break
-        rows.remove(spent)
-    #: BRIEF 505 (3): AND AN ITEM KEPT UNTIL TOLD GOES LAST. The cut was the
-    #: oldest, whatever it was, and with no row of its own: on 2026-11-16 the
-    #: 24-item list let a finding go that way (no `agenda.expired`), and the
-    #: next collect re-added another under a fresh stamp. The oldest of the
-    #: rest go instead. BRIEF 585: and the findings take no place under the
-    #: cap (`_ageing`), so they never leave the rest without one.
-    while _ageing(rows) > CAP:
-        oldest = next((r for r in rows if not kept_until_told(r)), None)
-        if oldest is None:
-            break
-        rows.remove(oldest)
     state["items"] = rows
     return state
-
-
-def _ageing(rows: Sequence[Mapping[str, Any]]) -> int:
-    """BRIEF 585: how many items count against `CAP` -- every one not kept
-    until told."""
-    return sum(1 for r in rows if not kept_until_told(r))
 
 
 def drop(state: dict[str, Any], ident: str) -> bool:
@@ -1444,7 +1420,7 @@ def due(state: Mapping[str, Any], *, now: float, moment: str | None,
     decline). An OBLIGATION pays no raise pressure -- a promise re-offered is
     not nagging, it is the promise -- but not the others. The test is `due_refusal`'s (BRIEF 375).
     """
-    out: list[tuple[float, dict[str, Any]]] = []
+    out: list[dict[str, Any]] = []
     for row in state.get("items") or ():
         if due_refusal(state, row, now=now, moment=moment, present=present, tz=tz):
             continue
@@ -1454,11 +1430,26 @@ def due(state: Mapping[str, Any], *, now: float, moment: str | None,
         #: refuse it on a value it was no longer offering. One multiplier, read
         #: through `cooling_factor`, used here and in `to_candidate` -- the two
         #: readers the module's header names.
-        out.append((float(from_row(row).value) * cooling_factor(state, row, now=now),
-                    dict(row)))
-    #: Value descending, and an OBLIGATION ahead of everything at equal value:
-    #: design 3.5 gives it "value enough to clear any availability short of a hard
-    #: gate", and ordering is where that is honoured when two items tie.
+        out.append(dict(row))
+    return by_want(state, out, now=now)
+
+
+def by_want(state: Mapping[str, Any], rows: Sequence[Mapping[str, Any]], *,
+            now: float) -> list[dict[str, Any]]:
+    """`rows`, the highest want first: `due`'s order, for every reader of the list.
+
+    Value descending, and an OBLIGATION ahead of everything at equal value:
+    design 3.5 gives it "value enough to clear any availability short of a hard
+    gate", and ordering is where that is honoured when two items tie. BRIEF
+    589: the list itself is kept in the order its items were made and is cut
+    by no count, so a reader that shows only some of it takes them from here.
+    """
+    out: list[tuple[float, dict[str, Any]]] = []
+    for row in rows:
+        item = from_row(row)
+        if item is None:
+            continue
+        out.append((float(item.value) * cooling_factor(state, row, now=now), dict(row)))
     out.sort(key=lambda pair: (pair[0], 1.0 if pair[1].get("must_by") else 0.0),
              reverse=True)
     return [row for _value, row in out]
@@ -1606,11 +1597,12 @@ def to_candidate(row: Mapping[str, Any], *, now: float,
         #: cooling above. `due`'s multiplier decides which items are OFFERED and
         #: in what order within one tick; the gain decides what an offered want
         #: is WORTH at the gate. Putting the gain in the order as well would let
-        #: a learned 0.6 push an origin's item below the `CAP`'s cut and out of
-        #: sight, so the origin would stop being raised, stop collecting
-        #: outcomes, and keep the gain that silenced it for ever -- a feedback
-        #: loop with no way back. Bounded at [0.6, 1.4] it cannot reorder
-        #: section 7's spread (reverie at 1.4 is 5.6; intention at 0.6 is 7.2).
+        #: a learned 0.6 push an origin's item down the order and out of
+        #: sight (a view's cut, the prompt's `say.AGENDA_SHOWN`), so the origin
+        #: would stop being raised, stop collecting outcomes, and keep the gain
+        #: that silenced it for ever -- a feedback loop with no way back.
+        #: Bounded at [0.6, 1.4] it cannot reorder section 7's spread
+        #: (reverie at 1.4 is 5.6; intention at 0.6 is 7.2).
         value=float(item.value) * max(0.0, float(cooling_mult)) * gain,
         lowest_rung=RUNG_OBLIGATION if item.obligation else RUNG_RAISE,
         shelf_life_s=min(remaining, QUEUE_TTL_S),
@@ -2361,7 +2353,6 @@ def count(state: Mapping[str, Any]) -> int:
 
 
 __all__ = [
-    "CAP",
     "REACTION_KEPT_S",
     "REACTION_ORIGIN",
     "REACTION_SHELF_S",
@@ -2440,6 +2431,7 @@ __all__ = [
     "moment_matches",
     "offer",
     "raised_day",
+    "by_want",
     "DUE_RAISE_PRESSURE",
     "DUE_SAID",
     "DUE_CONDITION_PRESSURE",

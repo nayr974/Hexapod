@@ -408,12 +408,15 @@ def test_a_reaction_item_is_never_raised_after_120_s_and_is_kept(store):
     dropped = agenda.sweep(state, now=late)
     assert reaction["id"] not in dropped
     assert any(r["id"] == reaction["id"] for r in state["items"])
-    #: and a spent reaction is the first thing the cap lets go, never a live want
-    for n in range(agenda.CAP):
+    #: BRIEF 589: no count lets it go (was: "the first thing the cap lets go");
+    #: twenty-four wants after it push out nothing, and it leaves by its own
+    #: rule, the sweep at `REACTION_KEPT_S`.
+    for n in range(24):
         agenda.add(state, agenda.Item(subject=f"intention number {n}", origin="intention"),
                    now=late + n)
-    assert not any(r["id"] == reaction["id"] for r in state["items"])
-    assert sum(1 for r in state["items"] if r["origin"] == "intention") == agenda.CAP
+    assert any(r["id"] == reaction["id"] for r in state["items"])
+    assert sum(1 for r in state["items"] if r["origin"] == "intention") == 24
+    assert reaction["id"] in agenda.sweep(state, now=now + agenda.REACTION_KEPT_S + 1.0)
 
 
 def test_a_reaction_is_exempt_from_the_cooling_and_the_family_hold(store, monkeypatch):

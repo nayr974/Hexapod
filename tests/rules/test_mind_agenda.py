@@ -219,16 +219,17 @@ def test_two_FACULTIES_may_want_the_same_subject_without_colliding():
                                                        "reverie:-:the window"]
 
 
-def test_the_CAP_drops_the_OLDEST_not_the_cheapest(store):
-    """The held queue's rule and its reason: dropping by value would starve a quiet
-    item for ever, and the shelf lives already remove the stale."""
+def test_no_count_drops_an_item_neither_the_oldest_nor_the_cheapest(store):
+    """BRIEF 589 (was `test_the_CAP_drops_the_OLDEST_not_the_cheapest`): the
+    cap of 24 is gone. Twenty-seven adds keep twenty-seven items, the oldest
+    and the cheapest among them; the shelf lives remove the stale."""
     state = agenda.empty_state()
-    for index in range(agenda.CAP + 3):
+    for index in range(27):
         agenda.add(state, item(subject=f"s{index}", origin="intention",
                                value_asked=12.0 - index * 0.1), now=BASE + index)
-    assert agenda.count(state) == agenda.CAP
+    assert agenda.count(state) == 27
     kept = [r["subject"] for r in state["items"]]
-    assert "s0" not in kept and "s2" not in kept and f"s{agenda.CAP + 2}" in kept
+    assert kept == [f"s{index}" for index in range(27)]
 
 
 # --------------------------------------------------- the two habituation rules

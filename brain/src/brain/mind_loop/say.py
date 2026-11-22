@@ -435,8 +435,15 @@ class SayTask:
                                                     now, tz, today), []),
             "read": safe(lambda: self._ledger_today("route", "mind.inner_life", "gist",
                                                     now, tz, today), []),
-            "agenda": [str(r.get("subject") or "") for r in state.get("items") or ()
-                       if r.get("target") in (None, target)],
+            #: BRIEF 589: BY WANT. The prompt shows `say.AGENDA_SHOWN` of these
+            #: and the list is kept in the order its items were made and cut by
+            #: no count, so the first six in list order were its OLDEST -- live
+            #: 2026-11-22T14:33Z, six goal findings worth 3.5 to 5.3 while
+            #: fourteen items at 9.0 sat further down. The highest wants first
+            #: (`agenda.by_want`, `due`'s order).
+            "agenda": [str(r.get("subject") or "") for r in agenda_engine.by_want(
+                state, [r for r in state.get("items") or ()
+                        if r.get("target") in (None, target)], now=now)],
         }
 
     def _last_close(self, now: float, tz: str) -> str:
