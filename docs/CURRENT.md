@@ -2599,7 +2599,13 @@ again." / "Yes, robot." / "Yes to what?"); his reading, the conversation's struc
 RULED: the tail since the last idle gap as real messages, both speakers in order, nothing twice, context
 before the tail; (a) the shorter cached prefix accepted (16,000 -> 14,400 at block 1600, 25-70 ms a turn).
 HIS WORD: "we want both": 578 makes a run append-only so the cache covers it.
-Next: 577 -> 578; the 11-22 08:45Z window read; 549 on a go; HIS WORD on rest-while-present and the mute damper; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+577 DONE (2026-11-22 01:19Z; 351abd24 on origin, restart 01:08:15Z 11-22, ten minutes W23 E3, none from 577). The tail:
+since the last 300 s idle gap or his arrival, up to 8 messages, never opening on an orphan reply; context
+at the system's end, after the seal and above the tail; nothing twice. Prefix 14,400 -> 12,800 at block
+1600 (578 is to win it back). THE RECEIPT'S FAULTS: `read_ahead.py:748` `_serve` deepcopy on the loop, 106
+loop_watch hits since 573 (579); 6 `mind_*` job timeouts at 01:15-01:16Z, also 11-20 (8), 11-21 (2) (580);
+Roon socket 503s (its core, noted).
+Next: 578 -> 579 -> 580; the 11-22 08:45Z window read; 549 on a go; HIS WORD on rest-while-present and the mute damper; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -3040,7 +3046,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 577 (`docs/tasks/577-what-the-robot-last-said-to-him-is-what-his-reply-answers.md`): NOW; then 578 (`docs/tasks/578-an-active-conversation-is-append-only-so-the-cache-covers-it.md`); then the 11-22 08:45Z window read (one message once it closes: the six empty pages' cards and their standing; calls against revisions, empty cards; distinct cards due, written, held, unreached, failed; links proposed/kept/refused and whether running or per night; page questions spoken to him since 568, and why 9 of the 18 were archived; loop_watch count); 549 waits for a go after three full nights of links (0 of 3: the count starts with the first night after 576), when the kept and refused pairs are read. 476-576 LANDED (576: aaeb8c93); 518, 523, 524, 529, 558, 565 reads.
+2a. 578 (`docs/tasks/578-an-active-conversation-is-append-only-so-the-cache-covers-it.md`): NOW; then 579 (`docs/tasks/579-the-read-aheads-copy-leaves-the-loop.md`), 580 (`docs/tasks/580-the-mind-jobs-that-time-out-at-a-quarter-past.md`); then the 11-22 08:45Z window read (one message once it closes: the six empty pages' cards and their standing; calls against revisions, empty cards; distinct cards due, written, held, unreached, failed; links proposed/kept/refused and whether running or per night; page questions spoken to him since 568, and why 9 of the 18 were archived; loop_watch count); 549 waits for a go after three full nights of links (0 of 3: the count starts with the first night after 576), when the kept and refused pairs are read. 476-577 LANDED (577: 351abd24); 518, 523, 524, 529, 558, 565 reads.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
