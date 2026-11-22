@@ -2617,7 +2617,12 @@ THE REVERT IS LIVE (2026-11-22 02:44Z): 353e738f (the revert plus a gate fix: in
 skipped), restart 02:43:36Z 11-22. DECISION 208 DONE by the existing day boundary: POST /api/session/reset
 02:44:02Z (boundary_seq 37308 -> 38216), second restart 02:44:14Z; all 765 turns since the 11-21 04:00
 boundary are out of the prompt history (162 since 01:08:15Z); nothing deleted, memory legs untouched.
-Next: 579 -> 582 -> 580; the 11-22 08:45Z window read; 549 on a go; HIS WORD on rest-while-present and the mute damper; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+579 DONE (2026-11-22 03:19Z; 485c6a6f on origin, restart 03:08:58Z 11-22, ten minutes W0 E0, 0 loop_watch). The read-ahead
+worker freezes what it reads (FrozenRow/FrozenRows); `_serve` hands it out by reference; four mutating
+callers edit their own copy (route.py:575, attention.py:196, goals.py:549, topics.py:365); the 557 guard
+raises on an on-loop copy of a scan; live, a write fails soft with one WARNING per site. 582's bench runs
+on gx10-1 from a git-archive copy in /tmp with its own store and session (sshd refuses port forwarding).
+Next: 582 -> 580; the 11-22 08:45Z window read; 549 on a go; HIS WORD on rest-while-present and the mute damper; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -3058,7 +3063,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 579 (`docs/tasks/579-the-read-aheads-copy-leaves-the-loop.md`): NOW; then 582 (`docs/tasks/582-the-conversation-as-messages-proven-on-a-bench-before-it-is-live.md`), 580 (`docs/tasks/580-the-mind-jobs-that-time-out-at-a-quarter-past.md`); then the 11-22 08:45Z window read (one message once it closes: the six empty pages' cards and their standing; calls against revisions, empty cards; distinct cards due, written, held, unreached, failed; links proposed/kept/refused and whether running or per night; page questions spoken to him since 568, and why 9 of the 18 were archived; loop_watch count); 549 waits for a go after three full nights of links (0 of 3: the count starts with the first night after 576), when the kept and refused pairs are read. 476-577 LANDED (577: 351abd24); 518, 523, 524, 529, 558, 565 reads.
+2a. 582 (`docs/tasks/582-the-conversation-as-messages-proven-on-a-bench-before-it-is-live.md`): NOW; then 580 (`docs/tasks/580-the-mind-jobs-that-time-out-at-a-quarter-past.md`); then the 11-22 08:45Z window read (one message once it closes: the six empty pages' cards and their standing; calls against revisions, empty cards; distinct cards due, written, held, unreached, failed; links proposed/kept/refused and whether running or per night; page questions spoken to him since 568, and why 9 of the 18 were archived; loop_watch count); 549 waits for a go after three full nights of links (0 of 3: the count starts with the first night after 576), when the kept and refused pairs are read. 476-576, 579 LANDED (579: 485c6a6f; 577 reverted 353e738f); 518, 523, 524, 529, 558, 565 reads.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
