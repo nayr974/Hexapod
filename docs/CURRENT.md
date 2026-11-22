@@ -2648,7 +2648,11 @@ proposed 181, kept 51, refused 109 (the /api totals are standing state). Allison
 QUESTIONS: armed 26, re-armed 33, ASKED 0; no asked or spoken curiosity event since 11-19 (585). FULL NIGHT
 1 OF 3 for 549.
 DECISION 209 (2026-11-22 09:44Z): HIS ASK, where the response time goes between the model and the TTS: 587, a read.
-Next: 584 -> 587 -> 585 -> 586; 549 on a go; HIS WORD on rest-while-present and the mute damper; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+584 DONE (2026-11-22 12:25Z; 74a4175d on origin, restart 12:14:05Z 11-22, ten minutes clean, W0 E0). Every lookup of
+a person's record goes through `people.resolve_key`; a name that could mean two people matches neither and
+logs one WARNING; no migration; the 3 live records share no name. The gate waited about 110 min behind
+gx10-2's nightly full test run.
+Next: 587 -> 585 -> 586; 549 on a go; HIS WORD on rest-while-present and the mute damper; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -3089,7 +3093,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 584 (`docs/tasks/584-a-persons-record-is-found-by-its-key-wherever-it-is-looked-up.md`): NOW; then 587 (`docs/tasks/587-where-a-replys-time-goes.md`), 585 (`docs/tasks/585-an-armed-question-reaches-him.md`), 586 (`docs/tasks/586-the-nights-links-laid-out-to-be-read.md`); 549 waits for a go after three full nights of links (1 of 3: 11-22), when the kept and refused pairs are read (586). 476-583 LANDED (583: 0c0dc7ab; 577 reverted, 578 folded into 582); 518, 523, 524, 529, 558, 565 reads; the 11-22 window read.
+2a. 587 (`docs/tasks/587-where-a-replys-time-goes.md`): NOW; then 585 (`docs/tasks/585-an-armed-question-reaches-him.md`), 586 (`docs/tasks/586-the-nights-links-laid-out-to-be-read.md`); 549 waits for a go after three full nights of links (1 of 3: 11-22), when the kept and refused pairs are read (586). 476-584 LANDED (584: 74a4175d; 577 reverted, 578 folded into 582); 518, 523, 524, 529, 558, 565 reads; the 11-22 window read.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
