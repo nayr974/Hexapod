@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 208. Today's conversation may be cleared so the broken replies are not copied (his own session, 2026-11-22 01:50Z)
+
+**What.** After 577's revert, the cut replies of 11-22 remain in the conversation history the model reads. **His words:** "I'm fine if we want to clear out today's conversation to stop it from copying broken examples". **Effect.** The 11-22 conversation from 01:08:15Z to the revert's restart is kept out of what the model is shown (hidden from the prompt history, the rows kept: nothing deleted); 582's bench decides how a cut line is shown thereafter.
+
 ### 207. Replies cut off since the conversation change (his own session, 2026-11-22 01:44Z)
 
 **What.** His report after 577 went live (01:08:15Z 11-22). **His words:** "since the change the robot seems to be getting cut off while generating replies". **Effect.** Brief 581, ahead of 578: find the cause from his turns since the restart and fix it, or revert 577 by a revert commit if it is not found.

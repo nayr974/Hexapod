@@ -2611,6 +2611,8 @@ before; each ended by the engine itself: finish `stop`, stop [], max_tokens 512,
 stored cut, spoken whole; several were promises to search with no tool call. Struck: ceiling, stop string,
 barge-in, delivery. Left: the model copying its tail's assistant lines; the chat template's assistant
 turns. 577 and 578 are replaced by 582, proven on a bench before it is live.
+DECISION 208 (2026-11-22 01:50Z): today's conversation may be cleared; gx10-2 keeps the 01:08:15Z-to-revert span out of
+the prompt history, rows kept.
 Next: 579 -> 582 -> 580; the 11-22 08:45Z window read; 549 on a go; HIS WORD on rest-while-present and the mute damper; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
