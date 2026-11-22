@@ -3,7 +3,7 @@
 no-row-moved: 582 landed (1616403d); 583 not landed, the bench decides; section 3.3 moves at its landing
 
 Serves `docs/architecture/personality.md` 3.3 and the latency invariants.
-Code: `tools/bench_582.py` (its docstring). Raw: `bench/582/run1/`, `run2/`, `bench/583/`.
+Code: `tools/bench_582.py` (its docstring). Raw: `bench/582/run1/`, `run2/`, `bench/583/`, `bench/583/run2/`.
 
 ## How it was run
 
@@ -85,7 +85,7 @@ and rolls the tail into the seal past about one block. The floor is his
 message, this turn's context and his words: below it the block grid allows
 nothing.
 
-## Run 583 (4afcadeb41, `--shapes baseline,new,583 --render-shapes baseline,new,583`, 24.16 min; `bench/583/summary.json`)
+## Run 583 (SUPERSEDED by run 583-2: its replay never warmed; 4afcadeb41, `--shapes baseline,new,583 --render-shapes baseline,new,583`, 24.16 min; `bench/583/summary.json`)
 
 | shape | turns | cut | not kept | polluted | uncached med (p90, max) | TTFT ms med (p90) |
 |---|---|---|---|---|---|---|
@@ -96,17 +96,23 @@ nothing.
 | replay new | 35 | 0 | 1 | 0 | 804 (2288) | 627.8 (1459.4) |
 | replay 583 | 35 | 0 | 1 | 0 | 1664 (1707) | 912.7 (1076.3) |
 
-583 reaches the floor on the script: 68 uncached, the baseline's figure.
-The two "cuts" are not truncations: new r0.4 "Okay." and 583 r0.7 "Yes."
-were both answered `[EMOTION:..] [LOOK:..]`, stage tags and no words, a
-wordless act (`turns.jsonl` `text`). The bench now counts those apart as
-`wordless`. So the gate holds: 0 cut, 0 not kept on 583.
+Its two "cuts" (new r0.4 "Okay.", 583 r0.7 "Yes.") were stage tags with no
+words, a wordless act, now counted apart. Replay 583's 1664 was the replay
+never warming after a live reply, so each turn met an uncached pad (1660-1710
+on 17 of 35 turns). Fixed in cc78a8f308: a turn sends the pad only once its
+warm completed (`confirm_tail_pad`), and the replay warms as the brain does.
 
-Replay 583's 1664 is a bench artefact. The replay never warmed after the
-live replies, so each turn met a pad the engine had never cached and
-re-read the block it sat in (`uncached` 1660-1710 on 17 of 35 turns, a block or more on 20). Live,
-the per-turn seal warms after the pad. The real case behind it is a turn
-that arrives before that warm completes. The pad is now sent by a turn only
-after its warm has completed (`ContextAssembler.confirm_tail_pad`); before
-that, the turn sends 582's bytes. The replay now seals, pads and warms after
-each live reply, as the brain does. That needs one more run.
+## Run 583-2 (cc78a8f308, same command, `--out /tmp/bench583b/out`, 27.93 min; `bench/583/run2/summary.json`)
+
+| shape | turns | cut | wordless | not kept | polluted | uncached med (p90, max) | TTFT ms med (p90) |
+|---|---|---|---|---|---|---|---|
+| scripted baseline | 61 | 0 | 0 | 1 | 1 | 68 (73, 80) | 306.65 (333.9) |
+| scripted new (582) | 61 | 0 | 0 | 0 | 1 | 264 (621, 1121) | 383.05 (613.3) |
+| scripted **583** | 61 | **0** | 1 | **0** | 7 | **68 (76, 166)** | **300.8 (368.4)** |
+| replay baseline | 35 | 0 | 0 | 2 | 1 | 464 (1312) | 505.3 (824.6) |
+| replay new | 35 | 0 | 0 | 1 | 0 | 196 (1039) | 377.9 (744.7) |
+| replay **583** | 35 | **0** | 0 | **0** | 1 | **69 (230)** | **314.6 (442.0)** |
+
+583 passes: 0 cut, 0 not kept on script and replay; at the floor (68) and
+no slower than the old shape (300.8 vs 306.65 ms); best of the three on replay.
+
