@@ -1646,3 +1646,52 @@ async def test_HIS_OWN_VOICE_TURN_CAN_REMEMBER_A_FACT(store, clock):
     assert ran == [False]
     assert "refused" not in _all_text(gateway.requests[0])
     assert tool_loop_rows(store)[-1]["refused_read_only"] == 0
+
+
+# --------------------------------------------------------------------------
+# BRIEF 595: a refusal on the robot's own turn is the rule working
+# --------------------------------------------------------------------------
+#
+# gx10-1, 2026-11-17..22: 26 read-only refusals (remember_fact 7,
+# note_curiosity 16, deep_think 2, task 1), every one an inner-life pass on
+# `reachy-iv` and none a turn he addressed, so the guard stays. The offer
+# cannot shrink on such a turn: the list is the prompt's head (decision 70,
+# pinned above by 512's arm), so the refusal is not a WARNING instead.
+
+
+async def test_A_READ_ONLY_REFUSAL_OF_remember_fact_LOGS_NO_WARNING_AND_THE_HEAD_IS_HIS(
+    store, clock, caplog
+):
+    ran: list = []
+
+    async def remember_fact(args, ctx):
+        ran.append(ctx.read_only)
+        return {"ok": True}
+
+    registry = ToolRegistry([tool("remember_fact", remember_fact, family="memory")])
+    gateway = ScriptedGateway([
+        [call("remember_fact"), *text("one moment")],
+        text("a thought"),
+        text("an answer"),
+    ])
+    engine, _ = make_engine(store, gateway, clock, registry)
+    caplog.set_level("INFO")
+    await engine.submit(Turn(text="(the robot's own prompt)", read_only=True,
+                             trigger="inner_life"))
+    await engine.settle()
+
+    #: The guard held: nothing was written and the census still counts it.
+    assert ran == [], "a read-only turn wrote a fact"
+    assert tool_loop_rows(store)[-1]["refused_read_only"] == 1
+    #: THE RULE WORKING IS NOT A WARNING. It is still said, at INFO.
+    loud = [r for r in caplog.records
+            if r.levelno >= 30 and "remember_fact" in r.getMessage()]
+    assert loud == [], [r.getMessage() for r in loud]
+    assert any("remember_fact" in r.getMessage() and r.levelname == "INFO"
+               for r in caplog.records)
+
+    #: THE HEAD IS HIS: the read-only turn's list equals his ordinary turn's,
+    #: which is what keeps the sealed prefix one family (decision 70).
+    await run_turn(engine)
+    own, his = gateway.requests[0], gateway.requests[-1]
+    assert own.tools == his.tools

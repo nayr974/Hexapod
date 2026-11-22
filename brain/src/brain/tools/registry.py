@@ -701,7 +701,13 @@ class ToolRegistry:
         #: nothing, and the 2026-09-12 enrolment overwrite is the night that
         #: proves the offer never was the wall.
         if (context or ToolContext()).read_only and not tool.read_only:
-            log.warning("tool %s refused: a read-only turn may not change the world", name)
+            #: BRIEF 595: INFO, NOT WARNING. Every refusal on gx10-1 from
+            #: 11-17 to 11-22 (26) was the robot's own inner-life pass, none a
+            #: turn he addressed: the rule working, not a fault. The offer
+            #: cannot shrink to hide the tool -- the list is the prompt's head
+            #: (decision 70, `turn-latency-invariants.md`) -- so the line is
+            #: quiet instead, and the row below still counts it.
+            log.info("tool %s refused: a read-only turn may not change the world", name)
             refused = error_result(
                 name, NOT_ON_OWN_TURN.format(name=name), refused_read_only=True
             )
