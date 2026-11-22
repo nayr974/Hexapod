@@ -515,3 +515,17 @@ def test_340_THE_ARMS_THIS_TREE_DECLARES_ARE_PINNED_WITH_THEIR_DENOMINATOR():
         f"{len(globbers)} file(s) matched: the probe has stopped measuring the "
         f"thing 340 measured (18 on this tree, 2026-10-30), so the zero above "
         f"would be a fact about the probe")
+
+
+def test_A_TEST_FILE_THE_SPAN_DELETES_IS_NOT_HANDED_TO_PYTEST(tmp_path):
+    """581: a revert deleted `tests/rules/test_577_...py`, the span listed it,
+    and `make test-clock` stopped at pytest's "file or directory not found"
+    with nothing run -- which the gate then read as stale artefacts. A test
+    file in the span that is no longer on disk is not a selection."""
+    root = fixture_repo(tmp_path)
+    (root / "tests/test_unrelated.py").unlink()
+    out = tmp_path / "reached"
+    got = run(root, "--min-tracked", "2", "--paths", "tests/test_unrelated.py",
+              "--reached-out", str(out))
+    assert got.returncode in (0, 4), got.stdout + got.stderr
+    assert "tests/test_unrelated.py" not in out.read_text(), out.read_text()

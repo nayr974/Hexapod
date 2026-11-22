@@ -302,7 +302,9 @@ def select(repo: Path, paths: list[str], *, min_tracked: int = MIN_TRACKED
     code_paths = [p for p in paths if not union_check.is_docs_only(p)]
     docs_paths = [p for p in paths if union_check.is_docs_only(p)]
 
-    in_span = sorted(p for p in paths if is_test_file(p))
+    #: A test file the span DELETES is not on disk and is not a selection: pytest
+    #: refuses the whole run on one missing path (581's revert of 577).
+    in_span = sorted(p for p in paths if is_test_file(p) and (repo / p).is_file())
 
     modules: dict[str, list[str]] = {}
     non_modules: list[str] = []
