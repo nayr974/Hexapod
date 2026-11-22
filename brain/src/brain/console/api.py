@@ -1534,6 +1534,9 @@ def build_router(api: ConsoleAPI) -> APIRouter:
             )
         return await asyncio.to_thread(
             mind_views.inner_life, api.store, session=scope,
+            #: BRIEF 593: the chips are the CONVERSATION's period's, the log
+            #: they are drawn into.
+            conversation=api.session_id,
             #: The view's own default, not `DEFAULT_LIMIT`: the unit here is a
             #: TURN of the inner life and the chat merges about forty of his,
             #: so a hundred would be two and a half times as much of the

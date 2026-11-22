@@ -739,7 +739,8 @@ const stream = {
     es.addEventListener("open", () => this.setState("open"));
     es.addEventListener("error", () => { this.setState(es.readyState === 2 ? "closed" : "retrying"); });
     for (const name of ["hello", "heartbeat", "run_state", "assistant_delta", "turn", "job",
-                        "knob", "health", "integration", "mood", "perception", "frame"]) {
+                        "knob", "health", "integration", "mood", "perception", "frame",
+                        "noticed"]) {
       es.addEventListener(name, m => {
         if (m.lastEventId) this.last = Math.max(this.last, parseInt(m.lastEventId, 10) || 0);
         let data = null;
@@ -1803,6 +1804,16 @@ function transcript(log, opts) {
       return node;
     },
     unpend(node) { t.pending = t.pending.filter(p => p.node !== node); },
+    //: 593: a chip, never a turn row; once per ledger id; `nothing` undrawn.
+    noticed: new Set(),
+    onNoticed(sc) {
+      if (!sc || sc.kind === "nothing") return;
+      if (sc.id != null) { if (t.noticed.has(sc.id)) return; t.noticed.add(sc.id); }
+      put(el("div", { class: "mchip sc", title: sc.filed ? "filed: " + sc.filed : "" },
+        "noticed · " + (sc.kind || "?") + " " + (sc.strength ?? "?")
+          + (sc.touches ? " · " + sc.touches : "") + " · " + (sc.thought || "(nothing)")),
+        atBottom());
+    },
     //: TASK 191: THE PASSES, PULLED AND FOLDED INTO THE ENTRIES THEY BELONG
     //: TO. One fetch, `inner_life` as the scope word so the brain resolves the
     //: name; the answer's own `session` is what the page then knows the name
@@ -1854,13 +1865,10 @@ function transcript(log, opts) {
         for (const entry of ((iv || {}).passes || []))
           items.push([entry.ts, 1, () => t.onPass(entry)]);
         //: BRIEF 457: the subconscious's stream, one quiet line per thought,
-        //: in time order with the rest.
+        //: in time order with the rest. 593: its ledger rows, for this period.
         for (const sc of ((iv || {}).subconscious || []))
-          items.push([new Date((sc.at || 0) * 1000).toISOString(), 2, () => put(el("div",
-            { class: "mchip sc", title: sc.changed || "" },
-            "noticed · " + (sc.kind || "?") + " " + (sc.strength ?? "?")
-              + (sc.touches ? " · " + sc.touches : "") + " · " + (sc.thought || "(nothing)")),
-            atBottom())]);
+          items.push([sc.at ? new Date(sc.at * 1000).toISOString() : sc.ts, 2,
+                      () => t.onNoticed(sc)]);
         //: Oldest first, and a tie broken by his line ahead of a pass: a pass
         //: is a thought ABOUT what was just said, so on an equal stamp it
         //: belongs after it.
@@ -1903,7 +1911,8 @@ function transcript(log, opts) {
       };
       offs.push(stream.on("turn", keep(d => t.onRow(d), d => t.onPassTurn(d))),
                 stream.on("assistant_delta", keep(d => t.onDelta(d))),
-                stream.on("run_state", keep(d => t.onEnd(d))));
+                stream.on("run_state", keep(d => t.onEnd(d))),
+                stream.on("noticed", keep(d => t.onNoticed(d))));
       if (opts.chips) offs.push(stream.on("frame", keep(d => t.onFrame(d))));
       return t;
     },

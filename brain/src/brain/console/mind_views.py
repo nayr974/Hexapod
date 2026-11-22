@@ -1029,8 +1029,19 @@ def _inner_life_rows(store: Any, run_ids: list[str]) -> dict[str, dict[str, Any]
     return out
 
 
+def _shown_since(store: Any, conversation: str | None, limit: int) -> str | None:
+    """BRIEF 593: the `ts` of the oldest of the conversation's newest `limit`
+    turns -- where the log the page draws beside these chips begins."""
+    if not conversation:
+        return None
+    turns = _rows(store, "turns", where={"session_id": conversation},
+                  order="id desc", limit=limit)
+    return turns[-1].get("ts") if turns else None
+
+
 def inner_life(
-    store: Any, *, session: str, limit: int = INNER_LIFE_LIMIT
+    store: Any, *, session: str, limit: int = INNER_LIFE_LIMIT,
+    conversation: str | None = None,
 ) -> dict[str, Any]:
     """The inner life's passes for the conversation view, COLLAPSED.
 
@@ -1130,17 +1141,50 @@ def inner_life(
         #: BRIEF 457 (7): the subconscious's stream, oldest first -- what it
         #: noticed (kind, strength, touches, thought). Its own row, read here
         #: so the inner-life panel shows both minds' thinking.
-        "subconscious": _subconscious_stream(store),
+        "subconscious": _subconscious_stream(store, _shown_since(
+            store, conversation, capped)),
         "missing": missing,
     }
 
 
-def _subconscious_stream(store: Any) -> list[dict[str, Any]]:
-    try:
-        from ..mind_loop.subconscious import stream_view
-    except Exception:  # noqa: BLE001 - the console must not need the mind loop
-        return []
-    return stream_view(store)
+#: BRIEF 593: the cap on one load's chips. gx10-1 wrote 20-90 entries an hour
+#: present, about two thirds of them `nothing`, so this covers a long visit.
+NOTICED_MAX = 400
+#: The faculty's ledger row (`subconscious.py`'s `LEDGER_SOURCE`,
+#: `LEDGER_EVENT`), spelt here so the console needs no mind loop to read it;
+#: `test_593` holds them equal.
+NOTICED_SOURCE = "appraiser"
+NOTICED_EVENT = "subconscious.thought"
+NOTICED_NOTHING = "nothing"
+
+
+def noticed_entry(row: Mapping[str, Any]) -> dict[str, Any] | None:
+    """BRIEF 593: one ledger row as the chip the console draws, or None when
+    the row is not a drawn entry (another event, or kind `nothing`). The ONE
+    shape for the live push (`events.noticed_tap`) and the load below. PURE."""
+    payload = row.get("json")
+    if not isinstance(payload, Mapping) or payload.get("event") != NOTICED_EVENT:
+        return None
+    if payload.get("kind") == NOTICED_NOTHING:
+        return None
+    return {"id": row.get("id"), "ts": row.get("ts"), "at": payload.get("at"),
+            "kind": payload.get("kind"), "strength": payload.get("strength"),
+            "touches": payload.get("touches"), "thought": payload.get("thought"),
+            "filed": payload.get("filed")}
+
+
+def _subconscious_stream(store: Any, since: str | None = None) -> list[dict[str, Any]]:
+    """BRIEF 593: the chips of the period the log shows, oldest first, read
+    from the faculty's own `ledger` rows (one per entry, `Subconscious.apply`)
+    and never from `state`'s stream, which `reset_stream` empties. `since` is
+    the oldest shown turn's `ts`; with none, the newest 40."""
+    where: dict[str, Any] = {"source": NOTICED_SOURCE, "event": NOTICED_EVENT}
+    if since:
+        where["ts"] = {">=": since}
+    rows = _rows(store, "ledger", where=where, order="id desc",
+                 limit=NOTICED_MAX if since else 40)
+    out = [e for e in (noticed_entry(r) for r in rows) if e is not None]
+    return out[::-1]
 
 
 __all__ = ["affect", "inner_life", "night", "route", "speech"]

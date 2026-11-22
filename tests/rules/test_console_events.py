@@ -44,7 +44,7 @@ def test_the_contract_names_the_events_the_module_declares() -> None:
         "integration",
         "mood",
     )
-    assert set(EXTRA_EVENTS) == {"heartbeat", "frame", "hello"}
+    assert set(EXTRA_EVENTS) == {"heartbeat", "frame", "hello", "noticed"}
     assert RING_MAX == 1000 and HEARTBEAT_S == 15.0
 
 

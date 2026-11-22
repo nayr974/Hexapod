@@ -74,7 +74,10 @@ MAX_BYTES = 384 * 1024
 #: RAISED FOR 561 by the same ruling: the list's links column and total
 #: (proposed, kept and refused, a page's and every page's) measured 99,970 B
 #: gzipped (323,390 B raw). No slack.
-MAX_GZIP_BYTES = 99_970
+#: RAISED FOR 593 by the same ruling: the noticed chip drawn live as well as at
+#: a load (`onNoticed`, the `noticed` listener) measured 100,117 B gzipped
+#: (323,841 B raw). No slack.
+MAX_GZIP_BYTES = 100_117
 
 #: The toolchain tripwire the size cap was standing in for. Minified and
 #: vendored JavaScript is long-lined: a library pasted inline arrives as one
@@ -1667,7 +1670,9 @@ def test_the_transcripts_live_events_are_filtered_by_session_task_188() -> None:
     start = text.index("    attach() {")
     block = text[start:text.index("detach()", start)]
     subs = re.findall(r'stream\.on\("(\w+)",\s*(\w+)\(', block)
-    assert {name for name, _ in subs} == {"turn", "assistant_delta", "run_state", "frame"}, subs
+    #: BRIEF 593 adds `noticed`, through the same wrapper.
+    assert {name for name, _ in subs} == {"turn", "assistant_delta", "run_state", "noticed",
+                                          "frame"}, subs
     assert {wrapper for _, wrapper in subs} == {"keep"}, subs
     # And the wrapper decides on the scope rather than on the event's name.
     assert "if (t.keeps(d)) fn(d)" in block
@@ -1816,7 +1821,7 @@ def test_nothing_of_a_pass_streams_into_the_chat_task_191() -> None:
             i += 1
         if commas:
             withinner.append(match.group(1))
-    assert named == ["turn", "assistant_delta", "run_state", "frame"], named
+    assert named == ["turn", "assistant_delta", "run_state", "noticed", "frame"], named
     assert withinner == ["turn"], withinner
     assert "d => t.onPassTurn(d)" in block
     # And the held-events replay makes the SAME two-destination decision, so a

@@ -109,7 +109,8 @@ CONTRACT_EVENTS = (
 #: the body-protocol frames the table has no name for; `hello` opens a stream
 #: and tells the client where the ring starts, which is how a client detects
 #: that its `Last-Event-ID` fell off the back of the ring.
-EXTRA_EVENTS = ("heartbeat", "frame", "hello")
+#: `noticed` (BRIEF 593) is one subconscious entry, as it is written.
+EXTRA_EVENTS = ("heartbeat", "frame", "hello", "noticed")
 
 #: The three frame types the contract's table maps to an event of their own.
 FRAME_EVENTS = {"run_state": "run_state", "assistant_delta": "assistant_delta", "mood": "mood"}
@@ -632,6 +633,32 @@ def store_tap(bus: EventBus, store: Any) -> Callable[[str, str | None], None]:
     return hook
 
 
+def noticed_tap(bus: EventBus, store: Any) -> Callable[[str, Any], None]:
+    """BRIEF 593: a `Store` APPEND hook publishing `noticed`, one per entry.
+
+    The subconscious writes ONE `ledger` row per entry (`Subconscious.apply`);
+    this hook sees that append and publishes the chip, so an open console gets
+    it as it is made, once (an append fires its hooks once). It READS NOTHING:
+    `source` arrives with the call and the row is `store.last_append`, this
+    thread's own write, so the `ledger`'s tens of rows a turn cost one string
+    compare each and no `SELECT`. No session: it reaches every stream.
+    """
+    from .mind_views import NOTICED_SOURCE, noticed_entry
+
+    def hook(table: str, source: Any) -> None:
+        if table != "ledger" or source != NOTICED_SOURCE:
+            return
+        try:
+            row = store.last_append("ledger")
+            entry = noticed_entry(row) if row is not None else None
+            if entry is not None:
+                bus.publish("noticed", entry)
+        except Exception:
+            log.debug("console: the noticed tap failed", exc_info=True)
+
+    return hook
+
+
 __all__ = [
     "CONTRACT_EVENTS",
     "EXTRA_EVENTS",
@@ -644,6 +671,7 @@ __all__ = [
     "Subscriber",
     "event_session",
     "frame_tap",
+    "noticed_tap",
     "parse_last_event_id",
     "sse_stream",
     "store_tap",

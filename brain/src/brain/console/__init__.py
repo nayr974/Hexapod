@@ -45,6 +45,7 @@ from .events import (
     Event,
     EventBus,
     frame_tap,
+    noticed_tap,
     parse_last_event_id,
     sse_stream,
     store_tap,
@@ -170,6 +171,10 @@ def mount_console(
             store_tap(bus, store),
             tables=("turns", "jobs", "knobs", "state"),
         )
+    #: BRIEF 593: `noticed`, from the subconscious's own ledger row, on the
+    #: APPEND hook (it is told the source, so it reads nothing per write).
+    with contextlib.suppress(Exception):
+        store.register_append_hook("console.noticed", noticed_tap(bus, store))
 
     if serve_static:
         directory = static_dir if static_dir is not None else console_dir()
