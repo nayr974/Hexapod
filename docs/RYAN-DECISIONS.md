@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 207. Replies cut off since the conversation change (his own session, 2026-11-22 01:44Z)
+
+**What.** His report after 577 went live (01:08:15Z 11-22). **His words:** "since the change the robot seems to be getting cut off while generating replies". **Effect.** Brief 581, ahead of 578: find the cause from his turns since the restart and fix it, or revert 577 by a revert commit if it is not found.
+
 ### 206. The robot does not use the last thing it said as context for his reply (his own session, 2026-11-21 23:04Z)
 
 **What.** His report, with a transcript: the robot greeted him "[EMOTION:happy] Back again. [LOOK:ryan]", he said "Yes, robot.", it answered "[EMOTION:thinking] [LOOK:ryan] Yes to what? You've been saying yes to things I haven't asked." **His words:** "The robot consistantly doesn't seem to use the last thing it said to me as context when replying"; "I feel like this is a prompting problem, that the conversation isn't structured in a way the model is intrepreting as the thing it is replying to". **Effect.** Brief 577: every line the robot speaks aloud to him is an assistant turn in the conversation, last before his reply; a plain fault (his reply not understood), briefed without a further question. Found: the model was given no conversation at all, the whole history being text inside the system message. Told the fix costs 25-70 ms a turn, he said: "yes, in case you didn't realize before when the code was first written, it IS important that a conversational robot be able to follow a conversation". Following the conversation outranks that latency. Then: "well we want both, during active conversation I was assuming that the kv cache would be hot and new replies would be fast?": brief 578, the conversation append-only so the cache covers it.
