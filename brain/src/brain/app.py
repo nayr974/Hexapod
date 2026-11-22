@@ -2652,7 +2652,10 @@ class Brain:
             # store, scoped to the day boundary, appended to the stable prefix
             # once each run is terminal. `BRAIN_HISTORY=0` hands it `None` and
             # the prompt is the one task 12 sealed.
-            history=(HistorySource(self.store, logger=log, swallowed=self._record_swallow)
+            #: BRIEF 577: `tail=True` -- the conversation's end is the
+            #: message list, held out of the region until it leaves the tail.
+            history=(HistorySource(self.store, logger=log, swallowed=self._record_swallow,
+                                   tail=True)
                      if cfg.history else None),
             history_max_blocks=cfg.history_max_blocks,
             history_robot_label=cfg.history_robot_label,

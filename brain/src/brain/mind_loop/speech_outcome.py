@@ -119,7 +119,7 @@ LEDGER_EVENT = "speech_outcome_set"
 LEDGER_SOURCE = "gateway"
 
 #: BRIEF 577: the stamp's cut point, read by `context.history.HistorySource.
-#: said_since_his_turn` so a line his barge-in cut reaches his turn as cut.
+#: tail` so a line his barge-in cut reaches his turn as cut.
 SPOKEN_CHARS_KEY = "spoken_chars"
 
 

@@ -451,6 +451,8 @@ __all__ = [
     "WARM_UNCACHED",
     "WARM_UNCACHED_CLEAN",
     "SYSTEM_SHA_CHARS",
+    "TURN_CONTEXT_DELIM",
+    "TURN_CONTEXT_HEADER",
     "system_sha",
     "TICK_CONNECTION",
     "TICK_DECODER",
@@ -2690,6 +2692,17 @@ SYSTEM_SHA = "system_sha"
 #: person can compare by eye in two log lines.
 SYSTEM_SHA_CHARS = 16
 
+#: BRIEF 577: the header of the system message's LAST section on a turn whose
+#: message list carries the conversation's tail (`context.history.tail_lines`):
+#: the per-turn context (clock, room, Self, recall, the cause slot ...), out of
+#: his user message so nothing stands between the robot's last line and his
+#: words, and above the tail so it never reads as a line the tail answers. It
+#: is below the seal, like `system_context` before it, and `system_sha` hashes
+#: the message up to it: the fingerprint compares the cached text, and a
+#: section that differs on every turn by construction is not that.
+TURN_CONTEXT_HEADER = "--- this turn (context for my reply, not said aloud) ---"
+TURN_CONTEXT_DELIM = "\n\n" + TURN_CONTEXT_HEADER + "\n"
+
 
 def system_sha(messages: Any, tools: Any = None) -> str | None:
     """The fingerprint of the RENDERED system message in `messages`.
@@ -2735,6 +2748,9 @@ def system_sha(messages: Any, tools: Any = None) -> str | None:
         return None
     if not isinstance(content, str):
         content = json.dumps(content, sort_keys=True, ensure_ascii=False, default=str)
+    elif TURN_CONTEXT_DELIM in content:
+        #: BRIEF 577: the per-turn section is not the prefix's text.
+        content = content.rpartition(TURN_CONTEXT_DELIM)[0]
     digest = hashlib.sha256()
     if tools:
         digest.update(json.dumps(list(tools), sort_keys=True, ensure_ascii=False,

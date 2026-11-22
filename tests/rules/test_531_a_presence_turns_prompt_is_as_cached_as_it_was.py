@@ -70,7 +70,8 @@ class OwnLineLive(LiveBlockSource):
 
 def assembler(store, live) -> ContextAssembler:
     asm = ContextAssembler(PROMPTS, count_tokens=stub_tokens, block=BLOCK, live=live,
-                           history=history_mod.HistorySource(store),
+                           #: BRIEF 577: as the brain builds it, the tail held.
+                           history=history_mod.HistorySource(store, tail=True),
                            history_layout=history_mod.LAYOUT_PER_TURN)
     asm.align(stub_tokens)
     return asm
@@ -196,3 +197,38 @@ def test_a_reply_still_seals_and_restarts_the_overheard_count(store):
     brain._on_turn_row("turns")
     assert scheduled == [SESSION]
     assert brain._overheard_open.get(SESSION, 0) == 0
+
+
+# ---------------------------------------- BRIEF 577: the prefix, before/after
+
+
+def voice_turn_prefix(store, *, tail: bool) -> tuple[int, int]:
+    """His voice turn after two exchanges, each sealed as the brain seals it:
+    the turn's cached prefix and its warm's, with the tail held or not."""
+    asm = ContextAssembler(PROMPTS, count_tokens=stub_tokens, block=BLOCK,
+                           live=OwnLineLive(store),
+                           history=history_mod.HistorySource(store, tail=tail),
+                           history_layout=history_mod.LAYOUT_PER_TURN)
+    asm.align(stub_tokens)
+    seal(asm)
+    warm = asm.build("", session_id=SESSION, sealed_only=True)
+    voice = asm.build("Yeah.", session_id=SESSION)
+    return voice.prefix_tokens, warm.prefix_tokens
+
+
+def test_577_the_voice_turns_cached_prefix_ends_where_the_tail_begins(store, capsys):
+    """577 ruling (a): the tail's lines are held out of the seal, so the
+    cached prefix is the seal WITHOUT them -- shorter by the blocks the last
+    exchanges sealed -- and still the warm's, byte for byte."""
+    say(store, "r1", "what is that sticker on the record", "It means a half-speed master.")
+    say(store, "r2", "who presses them", "A plant in California, mostly.")
+    store.append("turns", {"session_id": SESSION, "role": "user", "text": "Yeah.",
+                           "source": "voice", "run_id": "r3"}, writer="test")
+    before, before_warm = voice_turn_prefix(store, tail=False)
+    after, after_warm = voice_turn_prefix(store, tail=True)
+    with capsys.disabled():
+        print(f"\n577 cached prefix, voice turn: before {before} (warm {before_warm}), "
+              f"after {after} (warm {after_warm}), block {BLOCK}")
+    assert before == before_warm and after == after_warm, "the turn is not its warm"
+    assert after < before and (before - after) % BLOCK == 0, (
+        "the tail's blocks did not leave the seal whole")
