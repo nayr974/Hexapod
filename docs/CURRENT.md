@@ -2720,6 +2720,12 @@ turn rows; the model sees one as the `Just noticed:` slot inside his last messag
 HIS REPORT: a batch, then none: 593 pushes them live and keeps earlier ones in view.
 DECISION 213 (2026-11-22 19:57Z): HIS REPORT, "the robot has spoken up more frequently today, it's been better"; the
 novelty score (592) still wanted, "for a different flavour of interaction".
+592 STOPPED AND RULED (2026-11-22 20:24Z): built (w592, tests green, not pushed). FOUND: 2969 sev_event notices
+11-17..22, 366 armed the scene trigger, 139 passes ran, none wrote a REACT line: nothing seen ever reached
+the agenda. First measure lexical (FTS, content-word Jaccard): clears per day 0, 7, 0, 1, 1, 0; top "Lifts
+the smartphone" 0.82, "Extracts a burger from the bag": everyday acts in new words. RULED (b): by meaning
+(vectors against all stored scenes and its own remarks), the thing before the act, want inside 4-12, the
+replay sent again before landing.
 Next: 591 -> 593 -> 592; the 11-23 08:45Z window read; 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
