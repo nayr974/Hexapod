@@ -2683,7 +2683,12 @@ lands): `agenda.add` cuts nothing by count (CAP and `_ageing` gone); an item lea
 or by being met (`drop`). The moment is offered every due item, highest want first; the deliberation's prompt
 shows its 6 highest (`agenda.by_want`; it had shown the 6 OLDEST, live 14:33Z six findings at 3.5-5.3). Live
 agenda 58 items, 38 KB; 81 distinct idents created in 2 days, so uncut it stays near that.
-Next: 589; HIS REPORT whether it now asks him things; 549 on a go; HIS WORD on rest-while-present and the mute damper; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+589 DONE (2026-11-22 16:12Z; 34b8b80a on origin, restart 16:01:32Z 11-22, ten minutes clean, W0 E0). `agenda.add()`
+cuts nothing (CAP, `_ageing`, `_spent_reaction` gone); an item leaves by sweep or drop; add dedupes by id
+(the 2,900 creates a day were the cap's churn); steady state expected 70-90 items (58 live). The moment is
+offered every due item by want; `mind.say`'s prompt showed the 6 OLDEST, now the 6 highest. Other
+count-based drops listed, none built: 590. personality.md 6 prose corrected.
+Next: 590; the 11-23 08:45Z window read; HIS REPORT whether it now asks him things; 549 on a go; HIS WORD on rest-while-present and the mute damper; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -3124,7 +3129,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 589 (`docs/tasks/589-the-agenda-has-no-count-that-cuts.md`): NOW; then the 11-23 08:45Z window read (one message: legs, cards due/written/failed, links retracted/kept/refused/proposed, questions created and raised, loop_watch); 549 waits for a go after three full nights of links counted from the first night after 588 (0 of 3), and a second read of the keeps. 476-588 LANDED (588: d5eeb853; 577 reverted, 578 folded into 582); 518, 523, 524, 529, 558, 565, 586, 587 reads; the 11-22 window read.
+2a. 590 (`docs/tasks/590-no-count-drops-what-the-robot-wants.md`): NOW, its restart outside the nightly window so 11-23 is a full night; then the 11-23 08:45Z window read (one message: legs, cards due/written/failed, links retracted/kept/refused/proposed, questions created and raised, loop_watch); 549 waits for a go after three full nights of links counted from the first night after 588 (0 of 3), and a second read of the keeps. 476-589 LANDED (589: 34b8b80a; 577 reverted, 578 folded into 582); 518, 523, 524, 529, 558, 565, 586, 587 reads; the 11-22 window read.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.

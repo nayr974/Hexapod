@@ -397,8 +397,10 @@ doubles at each such raise (2, 4, 8, 16, 32), and a topic he took up carries the
 heaviest, so it rests longest unless new work re-opens it; a want strong enough
 clears any of these at any time, and no day boundary resets one (368). A finding
 from a goal's own step (6.1) is an item kept until it is told: it suits any opening,
-no shelf life expires it, the list's limit cuts it last, its want halves every seven
-days, and once told it is not offered again. An item written before topics
+no shelf life expires it, its want halves every seven
+days, and once told it is not offered again. The agenda has no limit of its own (589):
+an item leaves only by ageing out or by being met, and the moment is offered every
+due item, highest want first. An item written before topics
 existed is never raised: it is kept, marked superseded, and its text joins its topic (373).
 A bid with nothing to say that he does not take up makes the next such bid wait, seven
 minutes, then fifteen, thirty, an hour; his answer, his word to it, or an arrival clears
