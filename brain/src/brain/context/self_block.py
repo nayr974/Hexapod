@@ -809,11 +809,12 @@ def _last_seen(ctx: Ctx) -> str:
     people = (ctx.row(PEOPLE_KEY) or {}).get("people")
     if not isinstance(people, Mapping):
         return ""
-    from mind.common import slug
+    from mind.people import resolve_key
 
     parts: list[str] = []
     for name in _present_names(ctx)[:LAST_SEEN_PEOPLE]:
-        record = people.get(slug(name))
+        #: BRIEF 584: the room's name to its record by the one resolution.
+        record = people.get(resolve_key(people, name) or "")
         if not isinstance(record, Mapping):
             continue
         before = as_epoch(record.get("before_visit_ts"))

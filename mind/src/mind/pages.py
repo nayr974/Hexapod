@@ -1564,6 +1564,14 @@ def lookup(store: StoreLike, about: object) -> dict[str, Any] | None:
             return tombstone(empty_page(person_id(words), kind=interests.KIND_PERSON))
         state = interests.load(store)
         entry = interests.by_id(state, words) if is_page_id(words) else None
+        if entry is None:
+            #: BRIEF 584: a person by the one resolution (a record's key or a
+            #: name it goes by: the face's enrolled alias) is their page.
+            from . import people
+
+            record_key = people.resolve_key(people.load(store).get("people") or {}, words)
+            if record_key:
+                entry = interests.by_id(state, person_id(record_key))
         if entry is not None:
             entry = interests._merged_target(state, entry)
         else:

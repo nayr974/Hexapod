@@ -1253,7 +1253,15 @@ def _facts_by_words(store: Any, who: str, words: str) -> list[str]:
     """
     today = _today()
     rows: list[tuple[str, str]] = []
-    for row in store.query("state", {"key": {"like": f"fact.{slug(who, limit=24)}.%"}}):
+    #: BRIEF 584: `who` is a person by the one resolution, so the rows kept
+    #: under any name their record goes by are theirs (`people.fact_prefixes`).
+    from mind import people as mind_people
+
+    heads = mind_people.fact_prefixes(
+        dict(mind_people.load(store).get("people") or {}), who)
+    found = [r for head in heads
+             for r in store.query("state", {"key": {"like": f"fact.{head}.%"}})]
+    for row in found:
         payload = row.get("json") if isinstance(row.get("json"), Mapping) else {}
         key = str(row.get("key") or "")
         if is_fact_key(key) and payload.get("fact") and fact_in_force(payload, today):

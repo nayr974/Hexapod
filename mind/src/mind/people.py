@@ -514,48 +514,104 @@ def names_of(key: str, record: Mapping[str, Any]) -> list[str]:
     return [n for n in out if slug(n)]
 
 
-def alias_index(people: Mapping[str, Any]) -> dict[str, str]:
-    """BRIEF 567: THE ALIAS PATH. `{slug of a name: record key}` for every
-    record's names; a record's own key wins over another's alias."""
-    out: dict[str, str] = {}
+def name_index(people: Mapping[str, Any]) -> dict[str, tuple[str, ...]]:
+    """BRIEF 567's alias path, BRIEF 584's one index: `{slug of a name: the
+    record keys that go by it}`, by each record's key, display and aliases.
+    Two keys under one name is the ambiguity `resolve_key` refuses. Pure."""
+    out: dict[str, set[str]] = {}
     for key, record in people.items():
-        if not isinstance(record, Mapping):
-            continue
-        for name in names_of(str(key), record)[1:]:
-            out.setdefault(slug(name), str(key))
-    for key in people:
-        out[slug(key)] = str(key)
-    return out
+        names = names_of(str(key), record) if isinstance(record, Mapping) else [str(key)]
+        for name in names:
+            if slug(name):
+                out.setdefault(slug(name), set()).add(str(key))
+    return {name: tuple(sorted(keys)) for name, keys in out.items()}
+
+
+#: BRIEF 584: each ambiguous name is warned of once in a process (a live
+#: label is resolved every tick; the warning is a fact, said once).
+_WARNED_AMBIGUOUS: set[tuple[str, tuple[str, ...]]] = set()
 
 
 def resolve_key(people: Mapping[str, Any], name: Any) -> str | None:
-    """The record key `name` is, by its own key or by a name the record goes
-    by (the alias path), or None."""
+    """BRIEF 584: THE ONE RESOLUTION of a person, for every lookup: the record
+    key `name` is, by a record's own key or a name it goes by (its display,
+    its aliases: 567's alias path), or None. A name two records go by
+    resolves to NEITHER, never merged, and one WARNING names both. Never
+    raises."""
     key = slug(name)
-    if not key:
+    if not key or not isinstance(people, Mapping):
         return None
-    return alias_index(people).get(key)
+    keys = name_index(people).get(key) or ()
+    if len(keys) == 1:
+        return keys[0]
+    if keys:
+        seen = (key, keys)
+        if seen not in _WARNED_AMBIGUOUS:
+            _WARNED_AMBIGUOUS.add(seen)
+            log.warning("people: %r is a name of %d records (%s); it resolves to "
+                        "neither", str(name), len(keys), ", ".join(keys))
+    return None
+
+
+def is_ambiguous(people: Mapping[str, Any], name: Any) -> bool:
+    """Do two or more records go by `name`? Pure."""
+    return len(name_index(people).get(slug(name)) or ()) > 1 \
+        if isinstance(people, Mapping) else False
+
+
+def fact_prefixes(people: Mapping[str, Any], name: Any) -> list[str]:
+    """BRIEF 584: the `fact.<who>` heads a person's rows are kept under, by the
+    fact grammar's speller (`key_slug`): every name the record `name`
+    resolves to goes by, else `name` alone. Sorted; [] for an ambiguous name
+    or no name. Pure."""
+    key = person_key(people, name)
+    if key is None:
+        return []
+    record = people.get(key) if isinstance(people, Mapping) else None
+    names = names_of(key, record) if isinstance(record, Mapping) else [str(name)]
+    return sorted({key_slug(n, limit=24) for n in names if slug(n)} - {""})
+
+
+def person_key(people: Mapping[str, Any], name: Any) -> str | None:
+    """BRIEF 584: the key a person `name` names is, for a lookup that also
+    serves someone with no record yet: `resolve_key`'s record, else (no
+    record goes by it) the key a record of theirs would have (`slug`, the
+    one speller); None for an ambiguous name or no name."""
+    got = resolve_key(people, name)
+    if got is not None:
+        return got
+    if not slug(name) or is_ambiguous(people, name):
+        return None
+    return slug(name)
 
 
 def same_person(people: Mapping[str, Any], names: Sequence[Any], *, lexicon: Any = None,
                 among: Sequence[str] | None = None) -> tuple[str, str]:
     """BRIEF 567: is the person who goes by `names` one a record already holds?
 
-    `("same", key)` by the key or a name the record goes by (`alias_index`),
+    `("same", key)` by the key or a name the record goes by (`resolve_key`),
     or by the one matcher's alias rule (`subject.match`, `VIA_ALIAS`: the
     names his page goes by); `("doubt", key)` when the one matcher joins a
     name of theirs to one of the record's on any other rule (a shared
     distinctive word: "Allison Smith" and "Allison"), which is not sure;
     `("new", "")` otherwise. `among` limits the records a doubt is read
-    against. He (`PRIMARY`) is never a match for anyone else. Pure."""
+    against. He (`PRIMARY`) is never a match for anyone else.
+
+    BRIEF 584: `("ambiguous", "")` when a name of theirs is a name two
+    records go by: it resolves to neither, and nothing is joined or minted
+    on it (`resolve_key` warns, once)."""
     from . import subject
 
     wanted = [" ".join(str(n or "").split()) for n in names]
     wanted = [n for n in wanted if slug(n)]
-    index = alias_index(people)
+    if any(is_ambiguous(people, n) for n in wanted):
+        for name in wanted:
+            resolve_key(people, name)
+        return "ambiguous", ""
     for name in wanted:
-        if slug(name) in index:
-            return "same", index[slug(name)]
+        got = resolve_key(people, name)
+        if got is not None:
+            return "same", got
     pool = [k for k in (among if among is not None else people) if k in people]
     doubt = ""
     for key in sorted(pool):
@@ -1072,9 +1128,10 @@ def note_seen(store: StoreLike, name: Any, *, at: float, tz: str = DEFAULT_TZ,
         own = state is None
         state = load(store) if own else state
         people = dict(state.get("people") or {})
-        #: BRIEF 567: a name a record goes by (the alias path) is that record.
-        key = resolve_key(people, key) or key
-        raw = people.get(key)
+        #: BRIEF 567: a name a record goes by (the alias path) is that record;
+        #: BRIEF 584: by the one resolution, and an ambiguous name is neither's.
+        key = person_key(people, key) or ""
+        raw = people.get(key) if key else None
         if not isinstance(raw, Mapping):
             return None
         record = dict(raw)
@@ -1131,11 +1188,14 @@ def display_name(store: StoreLike, key: Any, *,
     the `entities` label is the spelling the household gave. Falls back to the
     record's display, then the key. Never raises.
     """
-    wanted = slug(key)
     try:
+        #: BRIEF 584: the label that is this person by the one resolution
+        #: (a face enrolled under a name the record goes by is theirs).
+        people = dict(load(store).get("people") or {})
+        wanted = person_key(people, key)
         for row in store.query("entities", where={"kind": "person"}, limit=500):
             label = str(row.get("label") or "").strip()
-            if label and slug(label) == wanted:
+            if wanted and label and person_key(people, label) == wanted:
                 return label
     except Exception:  # noqa: BLE001 - a reading never costs a sentence
         pass
@@ -1320,7 +1380,16 @@ def roster_keys_for(store: StoreLike, name: Any, *,
     "picking the first roster key is the invented join" fault with a tidier
     signature.
     """
-    wanted = slug(name)
+    if not slug(name):
+        return []
+    #: BRIEF 584: a label is this person by the one resolution (`person_key`:
+    #: a record's key or a name it goes by, else the speller), so a face
+    #: enrolled under a name his record of them goes by is theirs; a name two
+    #: records go by is neither's.
+    state = state if state is not None else {}
+    held = state if isinstance(state.get("people"), Mapping) else load(store)
+    people = dict(held.get("people") or {})
+    wanted = person_key(people, name)
     if not wanted:
         return []
     found: set[str] = set()
@@ -1338,15 +1407,17 @@ def roster_keys_for(store: StoreLike, name: Any, *,
             #: A nameless row (an `anon:` stranger) has no name to match. Its key's
             #: own slug is NOT a name.
             continue
-        if slug(label) == wanted:
+        if person_key(people, label) == wanted:
             found.add(key)
-    tombstones = {slug(n) for n in ((state or {}).get("forgotten") or ())}
-    if wanted in tombstones:
+    tombstones = {slug(n) for n in (*(state.get("forgotten") or ()),
+                                    *(held.get("forgotten") or ()))}
+    if wanted in tombstones or slug(name) in tombstones:
         return []
     return sorted(found)
 
 
-def record_key_for(store: StoreLike, roster_key: Any) -> str | None:
+def record_key_for(store: StoreLike, roster_key: Any, *,
+                   state: Mapping[str, Any] | None = None) -> str | None:
     """THE OTHER DIRECTION: one roster key (`id:Ryan`) -> this package's record key.
 
     TASK 141 commit 2. `roster_keys_for` goes from a name to the social layer's keys;
@@ -1376,7 +1447,14 @@ def record_key_for(store: StoreLike, roster_key: Any) -> str | None:
     label = str(rows[0].get("label") or "")
     #: A nameless row has no name, so it has no record: the key's own slug is NOT
     #: a name (`roster_keys_for`'s first refusal, from the other side).
-    return slug(label) or None
+    if not slug(label):
+        return None
+    #: BRIEF 584: the label to its record by the one resolution, so a face
+    #: enrolled under a name his record of them goes by is that record; a
+    #: label two records go by is neither's (None). `mind.people` is one of
+    #: the tick's held rows (`brain.social.moment.tick_state_keys`).
+    state = load(store) if state is None else state
+    return person_key(dict(state.get("people") or {}), label)
 
 
 #: BRIEF 557c: the rows `record_key_read` picks one of, by key: every
@@ -1719,6 +1797,7 @@ def adopt_tool_facts(store: StoreLike, record: dict[str, Any], *, date: str) -> 
     #: BRIEF 567: the rows under every name the record goes by, by the
     #: fact grammar's own speller too (`key_slug`, hyphened: `mary-ann`).
     prefixes = sorted({name, *(key_slug(n, limit=24) for n in names_of(name, record))} - {""})
+    #: (BRIEF 584: the same heads `fact_prefixes` gives a lookup by name.)
     rows: list[Mapping[str, Any]] = []
     try:
         for prefix in prefixes:
@@ -1797,8 +1876,8 @@ def answer_relation(store: StoreLike, key: str, answer: str, *, source: str,
     def op(state: dict[str, Any]) -> None:
         done.clear()
         people = dict(state.get("people") or {})
-        target = resolve_key(people, key) or slug(key)
-        record = people.get(target)
+        target = person_key(people, key) or ""
+        record = people.get(target) if target else None
         if not isinstance(record, Mapping):
             return
         record = dict(record)
@@ -1911,12 +1990,15 @@ def withdraw_fact(store: StoreLike, who: str, text: str, *, date: str,
     """
     if status not in FACT_WITHDRAWN:
         raise ValueError(f"status must be one of {FACT_WITHDRAWN}")
-    key, gone = slug(who), slug(text)
-    if not key or not gone:
+    gone = slug(text)
+    if not slug(who) or not gone:
         return 0
     state = load(store)
     people = dict(state.get("people") or {})
-    record = people.get(key)
+    #: BRIEF 584: the record `who` is by the one resolution (a fact row kept
+    #: under a name the record goes by is that record's).
+    key = person_key(people, who) or ""
+    record = people.get(key) if key else None
     if not isinstance(record, Mapping):
         return 0
     record = dict(record)
@@ -1952,8 +2034,13 @@ def note(store: StoreLike, name: str, text: str, *, date: str, warmth: float = 0
                        "minted": False, "why": "not_an_identity"}, writer=WRITER)
         return False
     state = load(store)
-    state["forgotten"] = [n for n in (state.get("forgotten") or ()) if slug(n) != key]
     people = dict(state.get("people") or {})
+    #: BRIEF 584: the record by the one resolution; a name two records go by
+    #: notes neither and mints none.
+    key = person_key(people, name) or ""
+    if not key:
+        return False
+    state["forgotten"] = [n for n in (state.get("forgotten") or ()) if slug(n) != key]
     record = dict(people.get(key) or new_record(name, date=date))
     notes = list(record.get("notes") or [])
     notes.append({"at": date, "text": truncate(text, 400)})
@@ -2004,10 +2091,13 @@ def forget(store: StoreLike, name: str, *, purge: bool = False, now: float | Non
 def _forget_record(store: StoreLike, name: str, *, purge: bool = False) -> bool:
     """`forget`'s record half: the record leaves `people`, the name goes on
     `forgotten`, the archive goes too when `purge`; one `forget` ledger row."""
-    key = slug(name)
     state = load(store)
     people = dict(state.get("people") or {})
-    existed = people.pop(key, None) is not None
+    #: BRIEF 584: the record by the one resolution; a name two records go
+    #: by removes neither (its speller is still put on the list).
+    found = person_key(people, name)
+    key = found or slug(name)
+    existed = found is not None and people.pop(found, None) is not None
     state["people"] = people
     state["forgotten"] = sorted({*(state.get("forgotten") or ()), key})
     save(store, state)
@@ -2331,6 +2421,9 @@ def admit(people: dict[str, Any], name: str, *, day: str, lexicon: Any = None,
     `{key, via, ask}`. Saves nothing. Pure on `people`."""
     pool = [k for k, r in people.items() if is_faceless(r)]
     how, other = same_person(people, [name], lexicon=lexicon, among=pool)
+    if how == "ambiguous":
+        #: BRIEF 584: a name two records go by joins neither and mints none.
+        return {"key": "", "via": "", "ask": None}
     if how == "same":
         record = dict(people[other])
         joined = join_face(record, date=day)
@@ -2379,6 +2472,8 @@ def apply_named(people: dict[str, Any], payload: Mapping[str, Any] | None, *, da
         aliases = [a for a in (row.get("aliases") or ()) if isinstance(a, str)
                    and slug(a) and set(slug(a).split()) <= words]
         how, other = same_person(people, [name, *aliases], lexicon=lexicon)
+        if how == "ambiguous":
+            continue  # BRIEF 584: never merged into either, never a third
         if how == "same":
             record = dict(people[other])
         else:
@@ -2447,9 +2542,15 @@ def _nightly_pass(store: StoreLike, digest: Any, d: Digest, state: dict[str, Any
             joined.append({"person": got["key"], "via": got["via"], "as": key})
         if got["ask"]:
             asks.append(got["ask"])
-    #: The sightings, by record: a name a record goes by is that record.
-    index = alias_index(people)
-    seen = {index.get(k, k) for k in seen}
+    #: The sightings, by record: a name a record goes by is that record
+    #: (BRIEF 584: the one resolution; an ambiguous name is neither's).
+    seen = {k for k in (person_key(people, n) for n in seen) if k}
+    #: and the arrivals the cadence reads, by record the same way.
+    arrivals: dict[str, list[float]] = {}
+    for name, ats in (events or {}).items():
+        who = person_key(people, name)
+        if who:
+            arrivals.setdefault(who, []).extend(ats)
     #: BRIEF 567: the one call's answer, minted onto the row as it is now.
     named_call = memo.get("named") or {}
     named = apply_named(people, named_call.get("payload"), day=day,
@@ -2472,7 +2573,7 @@ def _nightly_pass(store: StoreLike, digest: Any, d: Digest, state: dict[str, Any
             record["last_seen"] = day
         familiarity_step(record, date=day, seen=key in seen)
         warmth_step(record, date=day)
-        record["cadence_days"] = cadence_days(events.get(key, ()))
+        record["cadence_days"] = cadence_days(arrivals.get(key, ()))
         #: BRIEF 569: a relation or fact another build put on with no words
         #: of his is superseded (kept), and a record with no relation is
         #: marked to be asked, once (the question is put after the save).
@@ -2650,7 +2751,8 @@ def _taste_words(store: StoreLike) -> list[str]:
 
 def show(store: StoreLike, name: str) -> dict[str, Any]:
     """L1: the card. L3 is never in it -- "never auto-surfaced" (s7)."""
-    record = (load(store).get("people") or {}).get(slug(name))
+    people = dict(load(store).get("people") or {})
+    record = people.get(person_key(people, name) or "")
     if not isinstance(record, Mapping):
         return {}
     return {
@@ -2690,7 +2792,10 @@ __all__ = [
     "add_fact",
     "adopt_tool_facts",
     "admit",
-    "alias_index",
+    "is_ambiguous",
+    "name_index",
+    "person_key",
+    "fact_prefixes",
     "answer_relation",
     "apply_curation",
     "apply_named",

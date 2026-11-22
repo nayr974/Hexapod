@@ -733,9 +733,11 @@ def claim(store: StoreLike, *, now: float, present: Sequence[str] = (),
     #: Only a person whose record is LIVE-tracked (`last_seen_ts`) is measured
     #: this way; one with no live sighting yet keeps the heartbeat, and the
     #: raise's own `check_condition` refuses an unknown absence regardless.
-    absence = {slug(n): absence_hours(records.get(slug(n))) for n in present
-               if slug(n) and isinstance(records.get(slug(n)), Mapping)
-               and records[slug(n)].get("last_seen_ts") is not None}
+    #: BRIEF 584: a present name to its record by the one resolution.
+    keyed = {slug(n): people.person_key(records, n) for n in present if slug(n)}
+    absence = {n: absence_hours(records.get(k)) for n, k in keyed.items()
+               if k and isinstance(records.get(k), Mapping)
+               and records[k].get("last_seen_ts") is not None}
     claimed = None
     spaced = spacing_pressure(state, now)
     if not blocked:
@@ -876,7 +878,8 @@ def check_condition(store: StoreLike, ritual_id: str, *, present: Sequence[str],
         events = arrival_events(store, now=now)
         best: tuple[float, str, float] | None = None
         for name in names:
-            away = absence_hours(records.get(name))
+            #: BRIEF 584: the record by the one resolution.
+            away = absence_hours(records.get(people.person_key(records, name) or ""))
             if away is None:
                 continue
             threshold = _threshold_h(trigger, cadence_days(events.get(name, ())))
