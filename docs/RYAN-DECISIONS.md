@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 214. Its own thinking may note curiosities and save facts it works out (his own session, 2026-11-22 23:45Z)
+
+**What.** 595 found 26 tool refusals since 11-17, all in the robot's private inner-life passes (note_curiosity 16, remember_fact 7, deep_think 2, task 1), refused because such a pass is read-only. Asked whether private thinking should note curiosities and save facts it works out, perhaps marked as its own inference. **His words:** "yes I do, I think it should be both able to note curiosities and save facts it works out on its own - given that they can be revised later". **Effect.** Brief 597: the two tools are allowed in an inner-life pass; an inferred fact is stored and shown as the robot's own thought, superseded by his later words, revisable and withdrawable. This revises 569 for inferences only: a told fact still needs his quoted words and outranks an inference. deep_think and task stay refused there (the inner voice never proposes action).
+
 ### 213. His report after 585, 589 and 590: it speaks up more; novelty still wanted (his own session, 2026-11-22 19:57Z)
 
 **What.** The day the agenda's cap and the other counts were removed. **His words:** "the robot has spoken up more frequently today, it's been better. I still think we should pursue the novelty score for a different flavour of interaction". **Effect.** 585, 589 and 590 are confirmed by him as an improvement. 592 (novelty as a want to speak) stays queued as briefed, as a different kind of remark and not as a repair of the quiet.
