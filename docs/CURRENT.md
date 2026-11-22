@@ -2628,7 +2628,14 @@ quarter). CAUSE: `MindLoop.tick_taste` held `MindLoop._lock` (loop.py:1005) thro
 them (presence woke up to 45 s late; no work lost). Taste holds the lock only for reads and writes; a
 job's cap counts its own work only; ambient job calls take turns per tier; a timeout names what it waited
 on. Noted: job calls on one tier no longer batch at the engine; one mutation run hung once.
-Next: 582; the 11-22 08:45Z window read; 549 on a go; HIS WORD on rest-while-present and the mute damper; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+582 DONE (2026-11-22 05:57Z; 1616403d on origin, restart 05:46:27Z 11-22, ten minutes clean; `docs/results/582-`). The
+conversation is messages: a tool run shows its call and result, a reply cut mid-sentence stays out of the
+tail, an unprompted line gets a user stand-in; append-only within a run, the per-turn context in his last
+message, warms repeat until stable. BENCH: 61 scripted turns, 0 cut, 0 unkept; replay of his 35 cut-window
+turns: 577's shape 14 cut (reproduces live), new 1, baseline 2. COST: a sub-block tail is prefilled each
+turn, +174 uncached tokens, +50 ms TTFT (412 vs 362 ms): NOW 583. FOR HIM: answer a greeting with "yes";
+ask it to search.
+Next: 583; the 11-22 08:45Z window read; 549 on a go; HIS WORD on rest-while-present and the mute damper; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -3069,7 +3076,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 582 (`docs/tasks/582-the-conversation-as-messages-proven-on-a-bench-before-it-is-live.md`): NOW; then the 11-22 08:45Z window read (one message once it closes: the six empty pages' cards and their standing; calls against revisions, empty cards; distinct cards due, written, held, unreached, failed; links proposed/kept/refused and whether running or per night; page questions spoken to him since 568, and why 9 of the 18 were archived; loop_watch count); 549 waits for a go after three full nights of links (0 of 3: the count starts with the first night after 576), when the kept and refused pairs are read. 476-576, 579, 580 LANDED (580: d2aafb3e; 577 reverted 353e738f); 518, 523, 524, 529, 558, 565 reads.
+2a. 583 (`docs/tasks/583-the-conversations-tail-is-warm-before-he-speaks.md`): NOW; then the 11-22 08:45Z window read (one message once it closes: the six empty pages' cards and their standing; calls against revisions, empty cards; distinct cards due, written, held, unreached, failed; links proposed/kept/refused and whether running or per night; page questions spoken to him since 568, and why 9 of the 18 were archived; loop_watch count); 549 waits for a go after three full nights of links (0 of 3: the count starts with the first night after 576), when the kept and refused pairs are read. 476-582 LANDED (582: 1616403d; 577 reverted, 578 folded into 582); 518, 523, 524, 529, 558, 565 reads.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
