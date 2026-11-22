@@ -2753,7 +2753,15 @@ waiting notice is offerable for 120 s (`agenda.py:259`), its want not decaying, 
 decider's note: "A remark that needs no answer, on what you just saw: ... It is like what you saw N days
 ago: ...". The first night embeds about 100k scenes at 140 texts/s, about 12 min; the leg yields to the
 window's end as the card leg does. HIS REPORT wanted on the remarks it now makes about what it sees.
-Next: 594 -> 595; the 11-23 08:45Z window read (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+594 DONE, NOTHING LANDED (2026-11-22 23:31Z). The 24 mid-reply dries: 21 after a tool call (the line before the tool
+ran out while the tool ran), 3 TTS behind real time, 0 between chunks, 0 the link. RULED: no hold of the
+pre-tool line (task 51 stands; the hold cost 0.75-13.1 s); the tool wait is a pause, not a gap; the recount
+needs a body change (0.8.22) and is not built. The 3 TTS-behind dries overlap `mind.inner_life.mull` on
+Tier B, gx10-2: 596.
+595 LANDED (d4e92647, on origin 23:27:20Z 11-22; DONE to come): all 26 `remember_fact` refusals since 11-17
+were inner-life passes (reachy-iv), none his; the guard stays, its refusal logs at INFO; the per-turn tool
+list was NOT built (decision 70's single tool list and the cached prefix).
+Next: 596; the 11-23 08:45Z window read (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -3194,7 +3202,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 594 (`docs/tasks/594-a-reply-that-runs-dry-in-the-middle.md`): NOW, restarts outside the nightly window so 11-23 is a full night; then 595 (`docs/tasks/595-a-fact-he-tells-it-is-kept-whatever-turn-hears-it.md`); then the 11-23 08:45Z window read (one message: legs, cards due/written/failed, links retracted/kept/refused/proposed, questions created and raised, loop_watch); 549 waits for a go after three full nights of links counted from the first night after 588 (0 of 3), and a second read of the keeps. 476-593 LANDED (592: 5cdfbfb6; 577 reverted, 578 folded into 582); 518, 523, 524, 529, 558, 565, 586, 587 reads; the 11-22 window read.
+2a. 596 (`docs/tasks/596-the-voice-is-not-slowed-by-the-robots-own-thinking.md`): NOW, its restart outside the nightly window so 11-23 is a full night; then the 11-23 08:45Z window read (one message: legs, cards due/written/failed, links retracted/kept/refused/proposed, questions created and raised, loop_watch); 549 waits for a go after three full nights of links counted from the first night after 588 (0 of 3), and a second read of the keeps. 476-595 LANDED (595: d4e92647; 594 nothing landed; 577 reverted, 578 folded into 582); 518, 523, 524, 529, 558, 565, 586, 587 reads; the 11-22 window read.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
