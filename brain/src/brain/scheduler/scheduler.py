@@ -62,6 +62,7 @@ from dataclasses import dataclass
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from .. import job_meter
 from .cron import PREVIOUS_FIRE_WINDOW_DAYS, CronSpec
 from .hold import AMBIENT_JOBS, SpeechHold
 from .jobs import AFTER_LOOKBACK_S, JobsFile, JobSpec
@@ -464,39 +465,85 @@ class Scheduler:
         `Exception`, not `BaseException`: an outside cancel is `run_job`'s to
         handle and is still the caller's to see.
         """
+        #: BRIEF 580: the run's meter, bound BEFORE the handler is called so
+        #: its coroutine's task (and every task it starts) carries it.
+        meter = job_meter.JobMeter(spec.name, self.time.monotonic)
+        token = job_meter.bind(meter)
         try:
-            result = handler()
-        except Exception as error:  # noqa: BLE001 -- the failure is the row
-            log.warning("job %s failed: %s", spec.name, error)
-            return ERROR, f"{type(error).__name__}: {error}", None
-        if not inspect.isawaitable(result):
-            return self._outcome(result)
+            try:
+                result = handler()
+            except Exception as error:  # noqa: BLE001 -- the failure is the row
+                log.warning("job %s failed: %s", spec.name, error)
+                return ERROR, f"{type(error).__name__}: {error}", None
+            if not inspect.isawaitable(result):
+                return self._outcome(result)
+            work = asyncio.ensure_future(result)
+        finally:
+            job_meter.unbind(token)
+        try:
+            return await self._await_capped(spec, work, meter)
+        finally:
+            meter.close()
 
-        work = asyncio.ensure_future(result)
-        cap = asyncio.ensure_future(self.time.sleep(spec.wall_cap_s))
+    async def _await_capped(
+        self, spec: JobSpec, work: asyncio.Future[Any], meter: job_meter.JobMeter
+    ) -> tuple[str, str, int | None]:
+        """BRIEF 580: THE CAP MEASURES THE JOB'S OWN WORK, NOT ITS QUEUE.
+
+        Before 580 this slept `wall_cap_s` once, so the time a job spent
+        queued on another job's lock or behind another job's model call was
+        charged to it: 11-22 01:15Z, `mind_presence`, `mind_rhythm` and
+        `mind_residents` timed out having done nothing, queued on the mind
+        lock `mind_taste` held across its Tier A calls. Now the cap's clock
+        stops while the meter says the job is waiting (`job_meter.waiting`),
+        and runs again when it is not; a job that is still over its cap of
+        its own work is cancelled, and its ONE WARNING says what it was in
+        and what it had waited on. Its work stays due: nothing a cancelled
+        handler had not committed is marked done, and no retry is armed.
+        """
+        cap_s = float(spec.wall_cap_s)
         try:
-            done, _ = await asyncio.wait({work, cap}, return_when=asyncio.FIRST_COMPLETED)
+            while True:
+                meter.changed.clear()
+                waits: set[asyncio.Future[Any]] = {work}
+                changed = asyncio.ensure_future(meter.changed.wait())
+                waits.add(changed)
+                cap: asyncio.Future[Any] | None = None
+                if not meter.waiting:
+                    left = cap_s - meter.worked()
+                    if left <= 1e-9:
+                        changed.cancel()
+                        break
+                    cap = asyncio.ensure_future(self.time.sleep(left))
+                    waits.add(cap)
+                try:
+                    await asyncio.wait(waits, return_when=asyncio.FIRST_COMPLETED)
+                finally:
+                    for task in (changed, cap):
+                        if task is not None and not task.done():
+                            task.cancel()
+                            with contextlib.suppress(asyncio.CancelledError, Exception):
+                                await task
+                if work.done():
+                    error = work.exception()
+                    if error is None:
+                        return self._outcome(work.result())
+                    log.warning("job %s failed: %s", spec.name, error)
+                    return ERROR, f"{type(error).__name__}: {error}", None
         except asyncio.CancelledError:
-            for task in (work, cap):
-                task.cancel()
+            work.cancel()
             with contextlib.suppress(asyncio.CancelledError, Exception):
                 await work
             raise
-        if work in done:
-            cap.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await cap
-            error = work.exception()
-            if error is None:
-                return self._outcome(work.result())
-            log.warning("job %s failed: %s", spec.name, error)
-            return ERROR, f"{type(error).__name__}: {error}", None
 
+        what = meter.describe()
         work.cancel()
         with contextlib.suppress(asyncio.CancelledError, Exception):
             await work
         detail = f"timed out after {spec.wall_cap_s:g}s"
-        log.warning("job %s %s; cancelled", spec.name, detail)
+        if what:
+            detail = f"{detail} of its own work ({what})"
+        log.warning("job %s %s; cancelled, its work stays due", spec.name, detail)
         return ERROR, detail, TIMEOUT_EXIT_CODE
 
     # --------------------------------------------------------------- boot

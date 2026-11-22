@@ -29,6 +29,7 @@ from typing import Any
 
 import httpx
 
+from .. import job_meter
 from ..row_keys import SWALLOWED_SITE_AMBIENT_HOLD, system_sha
 from .embed import EMBED_DIM, Embedder, default_embedder
 from .errors import (
@@ -670,6 +671,10 @@ class ModelGateway:
         self._deferred: dict[str, tuple[str, str, Any]] = {}
         #: Deferred work dropped for a voice turn, by consumer, process-life.
         self.ambient_dropped: dict[str, int] = {}
+        #: BRIEF 580: one turn per tier for the ambient calls scheduler jobs
+        #: make (`_job_turn`), and whose call holds each one, for the WARNING.
+        self._turns: dict[str, asyncio.Lock] = {}
+        self._turn_holders: dict[str, str] = {}
 
     def _reached(self, tier: str, ok: bool) -> None:
         if self.reachability is None:
@@ -1176,7 +1181,52 @@ class ModelGateway:
 
     # ---- the one non-streaming round trip -------------------------------
 
+    @contextlib.asynccontextmanager
+    async def _job_turn(self, req: Any) -> AsyncIterator[None]:
+        """BRIEF 580: A SCHEDULER JOB'S AMBIENT CALL WAITS ITS TURN ON ITS TIER.
+
+        Jobs fired on the same tick (the quarter hour fires `mind_taste`,
+        `mind_mood`, `mind_inner_life`, the music scrobble and the 10 s jobs
+        together) are not all released into one engine at the same instant
+        to race their caps: an ambient call made from inside a job takes its
+        tier's turn, one at a time, in arrival order. The wait for the turn is
+        metered as waiting (`job_meter.waiting`), so it is not charged to the
+        job's cap, and the request's own deadline starts when its turn does.
+        A call that is not a job's (a turn, a social remark, the nightly
+        pool, the summariser) never takes a turn and is unchanged; so is a
+        call on the turn's own path or at the turn's priority.
+        """
+        meter = job_meter.current()
+        if (meter is None or int(req.priority) < AMBIENT_PRIORITY
+                or _is_turn_path(req)):
+            yield
+            return
+        tier = str(req.tier)
+        consumer = str((req.tags or {}).get("consumer") or meter.name)
+        lock = self._turns.get(tier)
+        if lock is None:
+            lock = self._turns[tier] = asyncio.Lock()
+        if lock.locked():
+            behind = self._turn_holders.get(tier) or "another job's call"
+            async with job_meter.waiting(f"tier {tier}'s turn (behind {behind})"):
+                await lock.acquire()
+        else:
+            await lock.acquire()
+        self._turn_holders[tier] = f"{meter.name}: {consumer}"
+        try:
+            with job_meter.doing(f"the tier {tier} call ({consumer})"):
+                yield
+        finally:
+            self._turn_holders.pop(tier, None)
+            lock.release()
+
     async def _post(
+        self, method: str, req: Any, body: dict[str, Any]
+    ) -> tuple[_Call, dict[str, Any]]:
+        async with self._job_turn(req):
+            return await self._post_now(method, req, body)
+
+    async def _post_now(
         self, method: str, req: Any, body: dict[str, Any]
     ) -> tuple[_Call, dict[str, Any]]:
         cfg = self.config.for_tier(req.tier)

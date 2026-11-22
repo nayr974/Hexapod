@@ -61,6 +61,8 @@ import logging
 import time
 from typing import Any
 
+from .. import job_meter
+
 log = logging.getLogger("brain.scheduler")
 
 __all__ = ["HOLD_MAX_S", "AMBIENT_JOBS", "SpeechHold", "until_released"]
@@ -430,6 +432,18 @@ async def until_released(hold: Any, timeout_s: float) -> bool:
     on_release = getattr(hold, "on_release", None)
     if hold is None or on_release is None:
         return False
+    #: BRIEF 580: a job asleep here is waiting on the hold, not working, so
+    #: the scheduler's cap does not run while it sleeps (`job_meter`).
+    try:
+        holder = str(hold.holder() or "") if hasattr(hold, "holder") else ""
+    except Exception:  # noqa: BLE001 - a label never stops the wait
+        holder = ""
+    async with job_meter.waiting(f"the speech hold ({holder or 'held'})"):
+        return await _until_released(hold, on_release, timeout_s)
+
+
+async def _until_released(hold: Any, on_release: Any, timeout_s: float) -> bool:
+    """`until_released`'s body, inside its meter wait."""
     loop = asyncio.get_running_loop()
     end = loop.time() + max(0.0, float(timeout_s))
     recheck = float(getattr(hold, "max_s", 0.0) or HOLD_MAX_S)

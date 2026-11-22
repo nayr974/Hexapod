@@ -742,6 +742,39 @@ def tick(
     session the live brain is writing, and a box with a different session id
     needs no change here.
     """
+    plan = begin(store, session_id=session_id, objects=objects, limit=limit,
+                 query=classify is not None)
+    if classify is None or plan["rows"] is None:
+        return plan["summary"]  # dry run: the model call is Part C's
+    for row, text in lines(plan):
+        try:
+            verdict = classify(text, plan["candidates"])
+        except Exception:  # noqa: BLE001 - rule 125: stop, do not advance
+            failed(plan)
+            break
+        judged(plan, row, text, verdict, primed=primed, now=now)
+    return finish(store, plan, now)
+
+
+#: BRIEF 580: `tick` in its three phases, so a caller that holds a lock for
+#: the store can hold it for `begin` and `finish` ONLY and ask the model in
+#: between without it (`MindLoop.tick_taste`: before 580 the mind lock was held
+#: across every verdict call of the scan, and the quarter's other jobs queued
+#: on it to their caps). `tick` is the three run back to back, unchanged.
+
+
+def begin(
+    store: StoreLike,
+    *,
+    session_id: str,
+    objects: Sequence[str] = (),
+    limit: int = VERDICT_BATCH,
+    query: bool = True,
+) -> dict[str, Any]:
+    """The scan's reads: the taste store, the cursor, the voiced lines past it.
+
+    `plan["rows"]` is None when the lines were not read (a dry run, or a read
+    that failed, which is logged); `finish` is then not called."""
     state = load(store)
     cursor = read_cursor(store)
     summary = {"scanned": 0, "minted": 0, "dropped": 0, "cursor": cursor,
@@ -751,8 +784,10 @@ def tick(
                #: "the miner minted four" and "the miner minted four, all four
                #: concepts" are different readings of the same tick.
                "concepts": 0}
-    if classify is None:
-        return summary  # dry run: the model call is Part C's
+    plan: dict[str, Any] = {"state": state, "cursor": cursor, "summary": summary,
+                            "rows": None, "candidates": [], "room": set(), "judged": []}
+    if not query:
+        return plan
 
     #: TASK 300, step 4: the opinions writer is imported in
     #: `_verdicts_onto_opinions` and not at module scope because `becoming`
@@ -760,60 +795,75 @@ def tick(
     #: promote), so a top-level import would be a cycle.
 
     try:
-        rows = store.query(
+        plan["rows"] = store.query(
             "turns", where=voiced_where(cursor, session_id), order="id asc", limit=limit
         )
     except Exception:  # noqa: BLE001
         log.warning("taste: turns could not be read", exc_info=True)
-        return summary
+        return plan
 
-    candidates = verdict_candidates(objects, state)
+    plan["candidates"] = verdict_candidates(objects, state)
     #: TASK 314's routing set: the ROOM, slugged once per tick.
-    room = {slug(label) for label in objects if slug(label)}
-    #: BRIEF 552: THE MODEL CALLS FIRST, THEN THE ROWS. Each turn's verdict is
-    #: asked once; the taste row and the opinions row (each also the nightly
-    #: child's) are then changed by guarded writers that re-run from their
-    #: read on a moved row (`_verdicts_onto_taste`, `_verdicts_onto_opinions`),
-    #: pure of the row and these verdicts, so no verdict is asked twice.
-    judged: list[dict[str, Any]] = []
-    for row in rows:
-        turn_id = row.get("id")
+    plan["room"] = {slug(label) for label in objects if slug(label)}
+    return plan
+
+
+def lines(plan: dict[str, Any]) -> Any:
+    """The lines to ask about, in id order. A row with no spoken text is
+    passed over here (the cursor moves past it) and never yielded."""
+    for row in plan["rows"] or ():
         text = spoken_text(row)
         if text is None:
-            cursor = as_int(turn_id, cursor)
-            summary["scanned"] += 1
+            plan["cursor"] = as_int(row.get("id"), plan["cursor"])
+            plan["summary"]["scanned"] += 1
             continue
-        try:
-            verdict = classify(text, candidates)
-        except Exception:  # noqa: BLE001 - rule 125: stop, do not advance
-            log.warning("taste: classify failed; the cursor stays at %s", cursor)
-            break
-        summary["classified"] = True
-        summary["scanned"] += 1
-        minted = accept_verdict(verdict, primed=primed)
-        #: TASK 339: WHICH nothing this row is. The test is on the target
-        #: alone, so it is the reason whenever the target names nothing --
-        #: `verdict.target` is None for every answer that does not mint, which
-        #: is why the emptiness of the phrase is asked FIRST and separately
-        #: from the other refusals.
-        declined_pronoun = bool(verdict.target) and not has_content_word(verdict.target)
-        in_room = minted and slug(str(verdict.target)) in room
-        judged.append({"turn_id": turn_id, "text": text, "verdict": verdict,
-                       "minted": minted, "in_room": in_room, "date": _turn_date(row, now),
-                       "declined_pronoun": declined_pronoun})
-        if minted:
-            summary["minted"] += 1
-            summary["concepts"] += 0 if in_room else 1
-        else:
-            summary["dropped"] += 1
-        cursor = as_int(turn_id, cursor)
+        yield row, text
 
+
+def failed(plan: dict[str, Any]) -> None:
+    """Rule 125: a classify that failed stops the scan; the cursor stays."""
+    log.warning("taste: classify failed; the cursor stays at %s", plan["cursor"])
+
+
+def judged(plan: dict[str, Any], row: Mapping[str, Any], text: str, verdict: Verdict,
+           *, primed: Sequence[str] = (), now: float) -> None:
+    """One line's verdict onto the plan; the cursor moves past the line."""
+    summary = plan["summary"]
+    turn_id = row.get("id")
+    summary["classified"] = True
+    summary["scanned"] += 1
+    minted = accept_verdict(verdict, primed=primed)
+    #: TASK 339: WHICH nothing this row is. The test is on the target
+    #: alone, so it is the reason whenever the target names nothing --
+    #: `verdict.target` is None for every answer that does not mint, which
+    #: is why the emptiness of the phrase is asked FIRST and separately
+    #: from the other refusals.
+    declined_pronoun = bool(verdict.target) and not has_content_word(verdict.target)
+    in_room = minted and slug(str(verdict.target)) in plan["room"]
+    plan["judged"].append({"turn_id": turn_id, "text": text, "verdict": verdict,
+                           "minted": minted, "in_room": in_room,
+                           "date": _turn_date(row, now),
+                           "declined_pronoun": declined_pronoun})
+    if minted:
+        summary["minted"] += 1
+        summary["concepts"] += 0 if in_room else 1
+    else:
+        summary["dropped"] += 1
+    plan["cursor"] = as_int(turn_id, plan["cursor"])
+
+
+def finish(store: StoreLike, plan: dict[str, Any], now: float) -> dict[str, Any]:
+    """The scan's writes: the taste row, the opinions, the shadow rows, the
+    cursor. Nothing here asks the model."""
+    summary = plan["summary"]
+    judged_rows = plan["judged"]
+    cursor = plan["cursor"]
     #: Saved even at zero, so each row's `updated_at` says the miner ran.
-    _verdicts_onto_taste(store, judged, now=now)
+    _verdicts_onto_taste(store, judged_rows, now=now)
     #: TASK 300, step 4: "a minted verdict is also an opinion", saved through
     #: `becoming`'s own writer -- `mind.becoming` owns `state.mind.opinions`.
-    minted_opinions = _verdicts_onto_opinions(store, judged)
-    for j in judged:
+    minted_opinions = _verdicts_onto_opinions(store, judged_rows)
+    for j in judged_rows:
         verdict = j["verdict"]
         append_ledger(
             store,

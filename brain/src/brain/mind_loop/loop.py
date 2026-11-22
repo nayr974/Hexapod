@@ -41,6 +41,9 @@ transaction across an await -- so a read-modify-write of `mind.route` in the
 appraise job could interleave with the route job's decay. `self._lock` is held
 across each handler's store phases and released across every model call and
 every awaited turn, so the 10 s jobs are never blocked behind a 10 s model call.
+BRIEF 580: `tick_taste` broke this (its whole verdict scan ran under the lock)
+and the quarter's other jobs timed out queued on it; the lock is now a
+`job_meter.MeteredLock`, so a job queued on it is not charged for the wait.
 
 **The knob.** `BRAIN_MIND_LOOP` gates the whole of this -- the six engine ticks
 as well as the five inner-voice jobs -- because a half-built tree that
@@ -77,6 +80,7 @@ from mind import seen_activity as seen_activity_engine
 from mind import soma as soma_engine
 from mind import taste as taste_engine
 
+from .. import job_meter
 from ..scheduler.hold import SpeechHold
 from ..scheduler.jobs import JobSpec
 from ..turn import gates as gates_mod
@@ -808,7 +812,9 @@ class MindLoop:
         self.registered_jobs: list[str] = []
         self.superseded_names: list[str] = []
         self.counters = Counters()
-        self._lock = asyncio.Lock()
+        #: BRIEF 580: metered, so a job queued on it is waiting on its holder
+        #: and not charged for it (`job_meter.MeteredLock`).
+        self._lock = job_meter.MeteredLock("the mind lock")
         self._prompt: str | None = None
         self._scheduler: Any = None
         #: Part D's hold, now real. `REWRITE-PLAN.md` 6.1 says *the scheduler*
@@ -977,10 +983,11 @@ class MindLoop:
                 "nothing")
             return None
         from ..decision import questions as _q
-        from .taste_verdict import VerdictClassifier, gateway_ask
+        from .taste_verdict import VerdictClassifier, gateway_ask, gateway_ask_async
 
         self._taste_classifier = VerdictClassifier(
-            gateway_ask(self.gateway, loop))
+            gateway_ask(self.gateway, loop),
+            aask=gateway_ask_async(self.gateway, hold_bound=self._taste_hold_bound))
         log.info(
             "mind: taste verdicts ON (BRAIN_MIND_TASTE_VERDICTS) -- "
             "VerdictClassifier built on the model gateway (TASK 314), "
@@ -994,23 +1001,52 @@ class MindLoop:
     async def tick_taste(self) -> dict[str, Any]:
         """The verdict miner. `classify=None` is the dry run (see `MindConfig`).
 
-        TASK 300: the classifier is a model call per spoken line, so the whole
-        miner runs in `asyncio.to_thread`.
+        TASK 314: the classifier is BUILT HERE, on the loop, because its ask
+        is a coroutine on this loop.
 
-        TASK 314: and the classifier is BUILT HERE, on the loop, because its
-        ask hands a coroutine back to this loop from inside that thread. A
-        build inside `_taste_tick` would run where `asyncio.get_running_loop`
-        raises.
+        BRIEF 580: THE MIND LOCK IS HELD FOR THE STORE AND NEVER ACROSS THE
+        MODEL. This held `self._lock` across `taste.tick` in a worker thread,
+        and so across every Tier A verdict call of the scan (up to
+        `VERDICT_BATCH`, each up to `DEADLINE_S`), against this module's own
+        "one lock" rule. On the quarter hours while Ryan was talking (Tier A
+        busy with his turns) the scan ran long and every other mind job queued
+        on the lock to its own cap: 11-22 01:15Z, `mind_presence` x3,
+        `mind_rhythm`, `mind_residents`, and `mind_taste` itself at 60 s. Now
+        the reads (`taste.begin`) and the writes (`taste.finish`) are each
+        under the lock, and the asks between them are on the loop without it
+        (`VerdictClassifier.ajudge`), where the job's cap and its cancel reach
+        them. A cancelled scan writes nothing: the cursor stays and the lines
+        are the next fire's.
         """
+        classifier = self._verdict_classifier(asyncio.get_running_loop())
+        now = self.now()
         async with self._lock:
-            classifier = self._verdict_classifier(asyncio.get_running_loop())
-            return await asyncio.to_thread(self._taste_tick, self.now(),
+            plan, objects = await asyncio.to_thread(self._taste_begin, classifier)
+        if classifier is not None and plan["rows"] is not None:
+            for row, text in taste_engine.lines(plan):
+                try:
+                    verdict = await classifier.ajudge(text, plan["candidates"])
+                except Exception:  # noqa: BLE001 - rule 125: stop, do not advance
+                    taste_engine.failed(plan)
+                    break
+                taste_engine.judged(plan, row, text, verdict, now=now)
+        async with self._lock:
+            return await asyncio.to_thread(self._taste_finish, now, plan, objects,
                                            classifier)
 
-    def _taste_tick(self, now: float, classifier: Any = None) -> dict[str, Any]:
-        """The miner\'s body, on the worker thread. TASK 300.
+    def _taste_hold_bound(self) -> float:
+        """BRIEF 580: how long a held verdict ask may sleep on the hold: until
+        this job's next fire, which takes the same lines up."""
+        sched = self._scheduler
+        nxt = sched.next_fire(TASTE_JOB) if sched is not None else None
+        if nxt is None:
+            return taste_verdict.HOLD_WAIT_S
+        return max(0.0, nxt.timestamp() - time.time())
 
-        `objects` is rule 123\'s room half, read through `turn/gates.read_room`
+    def _taste_begin(self, classifier: Any) -> tuple[dict[str, Any], list[str]]:
+        """The miner's reads, on the worker thread, under the mind lock.
+
+        `objects` is rule 123's room half, read through `turn/gates.read_room`
         -- the one reader CLAUDE.md names -- and never through a second
         spelling of `state.room_now`.
         """
@@ -1023,9 +1059,18 @@ class MindLoop:
         #: loop already passes. The miner therefore scans the session the
         #: brain is actually writing and bench sessions are excluded by the
         #: filter rather than by name.
-        summary = taste_engine.tick(
-            self.store, now, session_id=self.config.session_id,
-            classify=classifier, objects=objects)
+        plan = taste_engine.begin(
+            self.store, session_id=self.config.session_id, objects=objects,
+            query=classifier is not None)
+        return plan, objects
+
+    def _taste_finish(self, now: float, plan: dict[str, Any], objects: list[str],
+                      classifier: Any = None) -> dict[str, Any]:
+        """The miner's writes, on the worker thread, under the mind lock."""
+        if classifier is not None and plan["rows"] is not None:
+            summary = taste_engine.finish(self.store, plan, now)
+        else:
+            summary = plan["summary"]
         summary["objects"] = len(objects)
         if not self.config.taste_verdicts:
             return summary

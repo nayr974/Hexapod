@@ -70,9 +70,11 @@ not one of the five.
      and can never be read as one.
 
 **A SPEECH HOLD IS NOT AN ANSWER.** The gateway refuses an ambient call while
-the robot is speaking (`AmbientHeld`), which arrives here as state 4: the
-cursor stays and the next tick reads the same line. That is `mind.intent`'s
-own rule ("a held call is 'not now', not 'no'") expressed through rule 125.
+the robot is speaking (`AmbientHeld`). BRIEF 580: the loop's ask
+(`gateway_ask_async`) sleeps on the hold's release and asks again; only a hold
+that outlasts the job's next fire arrives here as state 4, the cursor stays
+and the next tick reads the same line. That is `mind.intent`'s own rule ("a
+held call is 'not now', not 'no'") expressed through rule 125.
 
 **NOTHING THE ROBOT SAID LEAVES THIS MODULE IN A LOG LINE.** The spoken line
 goes to the engine as the question's state and nowhere else; the counters
@@ -235,27 +237,65 @@ def gateway_ask(gateway: Any, loop: Any, *, tier: str = TIER,
     """
     def ask(state: str) -> Any:
         async def call() -> Mapping[str, Any]:
-            return await gateway.complete_json(
-                JsonRequest(
-                    tier=tier,
-                    priority=PRIORITY,
-                    deadline_s=deadline_s,
-                    messages=[
-                        {"role": "system", "content": SYSTEM},
-                        {"role": "user", "content": state},
-                    ],
-                    schema=VERDICT_SCHEMA,
-                    schema_name=_q.VERDICT.kind,
-                    max_tokens=MAX_TOKENS,
-                    temperature=0.0,
-                    tags={"consumer": "mind.taste_verdict"},
-                )
-            )
+            return await gateway.complete_json(_request(state, tier, deadline_s))
 
         future = asyncio.run_coroutine_threadsafe(call(), loop)
         return future.result(timeout=deadline_s)
 
     return ask
+
+
+#: BRIEF 580: the longest a verdict ask sleeps on the speech hold when nothing
+#: better is known: the cron's own period, after which the next quarter's fire
+#: takes the same lines up (the cursor did not move past them). The loop passes
+#: the real gap to the next fire (`MindLoop._taste_hold_bound`).
+HOLD_WAIT_S = 900.0
+
+
+def gateway_ask_async(gateway: Any, *, tier: str = TIER, deadline_s: float = DEADLINE_S,
+                      hold_bound: Callable[[], float] | None = None
+                      ) -> Callable[[str], Any]:
+    """BRIEF 580: the verdict ask ON THE LOOP, waiting out a speech hold.
+
+    The same request `gateway_ask` sends, awaited where the mind's job runs
+    rather than bridged from a worker thread, so the job's meter sees the call
+    (its tier's turn, `ModelGateway._job_turn`) and the job's cancel reaches
+    it. A held call (`AmbientHeld`, the gateway giving his turn the model) is
+    ONE SLEEPING WAIT on the hold's own release (`scheduler.hold.
+    until_released`, the brain-loop twin of 561's wait), bounded by the next
+    fire of the job (`hold_bound`), and then the call again; no counter caps
+    it. A hold that outlasts the bound raises the hold, which the classifier
+    turns into rule 125's stop with the cursor kept."""
+    from ..gateway.errors import AmbientHeld
+    from ..scheduler.hold import until_released
+
+    async def ask(state: str) -> Any:
+        while True:
+            try:
+                return await gateway.complete_json(_request(state, tier, deadline_s))
+            except AmbientHeld:
+                bound = float(hold_bound()) if hold_bound is not None else HOLD_WAIT_S
+                if not await until_released(getattr(gateway, "ambient_hold", None), bound):
+                    raise
+
+    return ask
+
+
+def _request(state: str, tier: str, deadline_s: float) -> JsonRequest:
+    return JsonRequest(
+        tier=tier,
+        priority=PRIORITY,
+        deadline_s=deadline_s,
+        messages=[
+            {"role": "system", "content": SYSTEM},
+            {"role": "user", "content": state},
+        ],
+        schema=VERDICT_SCHEMA,
+        schema_name=_q.VERDICT.kind,
+        max_tokens=MAX_TOKENS,
+        temperature=0.0,
+        tags={"consumer": "mind.taste_verdict"},
+    )
 
 
 class VerdictClassifier:
@@ -270,8 +310,12 @@ class VerdictClassifier:
     raises, and anything that is not a mapping, is state 4.
     """
 
-    def __init__(self, ask: Callable[[str], Any]) -> None:
+    def __init__(self, ask: Callable[[str], Any],
+                 aask: Callable[[str], Any] | None = None) -> None:
         self._ask = ask
+        #: BRIEF 580: the ask on the loop (`gateway_ask_async`), which
+        #: `ajudge` awaits; None, and `ajudge` runs `ask` in a worker thread.
+        self._aask = aask
         #: Calls attempted, answers received, and the per-option tally. Four
         #: numbers that discriminate rather than one that cannot fail: a tick
         #: with `asked=12, answered=0` and a tick with `asked=12,
@@ -302,6 +346,27 @@ class VerdictClassifier:
             self.unavailable += 1
             raise VerdictUnavailable(
                 f"the engine did not answer ({type(exc).__name__})") from exc
+        return self._verdict(reply)
+
+    async def ajudge(self, text: str, candidates: Sequence[str]) -> Verdict:
+        """BRIEF 580: `__call__` awaited on the loop, for `MindLoop.tick_taste`.
+
+        Same counters, same four states; a cancel (the job's cap) is not a
+        state at all and leaves this as it found it."""
+        self.asked += 1
+        state = build_state(text, candidates)
+        try:
+            if self._aask is not None:
+                reply = await self._aask(state)
+            else:
+                reply = await asyncio.to_thread(self._ask, state)
+        except Exception as exc:  # noqa: BLE001 - every failure is state 4
+            self.unavailable += 1
+            raise VerdictUnavailable(
+                f"the engine did not answer ({type(exc).__name__})") from exc
+        return self._verdict(reply)
+
+    def _verdict(self, reply: Any) -> Verdict:
         if not isinstance(reply, Mapping):
             self.unavailable += 1
             raise VerdictUnavailable("the engine's reply was not an object")
@@ -362,6 +427,7 @@ __all__ = [
     "VerdictUnavailable",
     "build_state",
     "gateway_ask",
+    "gateway_ask_async",
     "objects_in_room",
     "verdict_of",
 ]
