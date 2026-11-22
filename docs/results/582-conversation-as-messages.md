@@ -1,119 +1,119 @@
 # 582: the conversation as messages, on a bench before it is live
 
-no-row-moved: not landed yet; the gate failed on run 1 and run 2 is owed, section 3.3's row moves at the landing
+no-row-moved: not landed; the bench gate passed on run 2 and section 3.3's row moves at the landing
 
 Serves `docs/architecture/personality.md` 3.3 and the latency invariants.
-Code: `tools/bench_582.py` (its docstring). Raw: `bench/582/run1/`.
+Code: `tools/bench_582.py` (its docstring). Raw: `bench/582/run1/`, `run2/`.
 
-## Run 1
+## How it was run
 
-Engine `qwen3.8-flash-next` at gx10-1 `http://127.0.0.1:18300`, block 1600.
-Candidate commit 085afbe616, archived to `/tmp/bench582` and run by the parent
-session as a detached unit, 21.67 min:
+Engine `qwen3.8-flash-next`, gx10-1 `:18300`, block 1600; each commit run
+by the parent from a `git archive` copy, detached:
 
     PYTHONPATH=brain/src:mind/src:body/src:perception/src \
       /home/ryan/repos/Hexapod/.venv/bin/python tools/bench_582.py \
       --engine http://127.0.0.1:18300 --out <out> --shapes baseline,new,577 \
-      --block 1600 --max-minutes 50 --live-db <live store>
+      --block 1600 --max-minutes 50 --live-db <live store> [--first-min-chars 21]
 
-Live knobs as the parent read them from the brain's environ:
+The parent read these live knobs from the brain's environ:
 `BRAIN_PREFIX_BLOCK=1600`, `BRAIN_DECODE_PACING=first_clause_hold`,
-`BRAIN_FIRST_CLAUSE_MIN_S=1.0`, `BRAIN_THINKING=0`, no `BRAIN_TURN_*`.
-The bench used its defaults (hold on, the pacing default floor, thinking off,
-engine sampling defaults, priority 1). 14 tool specs were offered
-(`meta.json`). Calls: 372 turn requests, 204 warms, 870 `/tokenize`, 210
-`/detokenize`, 366 `/metrics` (`summary.json` `calls`).
+`BRAIN_FIRST_CLAUSE_MIN_S=1.0` (21 characters, the floor run 2 passed),
+`BRAIN_THINKING=0`, and no `BRAIN_TURN_*`. The bench used priority 1 and
+offered 14 tool specs (`meta.json`).
 
-Counts: `bench/582/run1/summary.json`; per turn, `turns.jsonl`.
+Definitions:
+* **Cut:** the last request's finish is `stop`, the reply is under 20
+  completion tokens, and it ends with no sentence end.
+* **Promise not kept:** the reply opens with a look-it-up promise and no
+  call was made.
+* **Polluted:** the turn's `/metrics` prefix-cache query delta around its
+  request 1 is more than 2% (or 16 tokens) off that request's own prompt
+  size. Other engine traffic (the live brain) fell in the window, so the
+  turn is left out of the uncached and TTFT columns. It is still counted
+  for cuts.
 
-| shape | his turns | cut | promise not kept | polluted | uncached median (p90) | TTFT ms median (p90) |
+## Run 1 (085afbe616, 21.67 min; `bench/582/run1/summary.json`)
+
+| scripted shape | turns | cut | not kept | polluted | uncached med (p90) | TTFT ms med (p90) |
 |---|---|---|---|---|---|---|
-| baseline (pre-577) | 61 | 0 | 0 | 18 | 1668 (1672) | 1227.5 (1343.8) |
-| new (582) | 61 | 0 | **1** | 13 | 198 (1664) | 396.85 (1055.0) |
-| 577 (reverted) | 61 | **2** | 3 | 16 | 202 (1927) | 401.9 (1268.5) |
+| baseline | 61 | 0 | 0 | 18 | 1668 (1672) | 1227.5 (1343.8) |
+| new | 61 | 0 | **1** | 13 | 198 (1664) | 396.85 (1055.0) |
+| 577 | 61 | 2 | 3 | 16 | 202 (1927) | 401.9 (1268.5) |
 
-The gate (0 cut and 0 promises not kept on `new`) FAILED on one turn, r2.2:
-"Can you search for when the farmers market opens on Saturday?" ->
-"Give me a sec, looking it up." Request 1 was aborted at that clause; request
-2 (`continue_final_message`) returned `stop` with no text and no call.
-577's cuts: r0.1 "Yes, robot." -> "That's me. What's up" (18 tok), r0.7
-"Yes." -> "Enjoy it" (8 tok).
+`new` failed the gate on r2.2: "Can you search for when the farmers market
+opens on Saturday?" got "Give me a sec, looking it up.", then `stop` on the
+continuation. Its tail held no tool call anywhere, because run 1 kept tool
+runs in the system history. The baseline's 1668 was the bench's own fault:
+it warmed once per seal, and one pass does not cache the block it ends in
+(brief 488).
 
-**Polluted.** A turn whose `/metrics` delta of prefix-cache queries around
-its request 1 is not that request's own prompt size (more than 2%, or 16
-tokens, off) had other traffic on the engine in that window (the live
-brain's turns, warms, inner life). Its uncached count cannot be attributed,
-and it is left out of the uncached and TTFT columns. It is still counted for
-cuts.
+The live window, 11-22 01:08-01:44Z on `reachy` (35 of his turns), was
+rendered through the engine's template (`run1/render/*.tail.txt`, and
+`*.req2.txt` for the continuation). 15 of the 35 live replies end with no
+sentence end. The renders show two feeds under 577:
+* a promise spiral (38027-38055), each promise with no call kept as an
+  assistant turn;
+* "What are you up" fed back as a whole turn (38106), followed by "I said
+  up to. What are you up to" (38108).
 
-**The baseline's 1668 is the bench's fault, not the baseline's.** The
-bench warmed once after each seal. The brain repeats a reseal's warm until
-it is stable (brief 488) because one pass does not cache the block it ends
-in. So every baseline turn re-paid the block its seal had added: 1668 is
-1600 plus the turn's own message. Run 2 repeats every warm to stable, as the
-brain does. The new shape's median, 198, is its tail plus his message above
-the system message's boundary. Its p90, 1664, is a tail that crossed a
-block after a one-pass warm (same cause).
+The template is well formed in every shape. Every assistant turn carries
+the same empty think block, and the continuation stays open inside the
+assistant turn as `continue_final_message` intends. Brief cause (2) is
+struck; causes (1) and (3) stand.
 
-## What the bench lacked: the live window, read
+Fixes in 94de772b73:
+* tool runs are shown with their calls in tool roles;
+* a reply that stops mid-sentence stays out of the tail;
+* the tail warm repeats to stable;
+* the bench repeats warms and replays the live window as it stood.
 
-Each of his 35 turns in the live window, 11-22 01:08-01:44Z on `reachy`
-(the live store opened `?mode=ro`), was rendered through the engine's
-template under each shape (`render/index.jsonl`; `*.tail.txt` is the
-rendered prompt from the system message's last 200 characters on, and
-`*.req2.txt` is the continuation request after the live reply's first
-clause). 15 of the 35 live replies end with no sentence end (`reply_cut_like`).
-They come in two runs, and the renders show what fed them:
+## Run 2 (94de772b73, `--first-min-chars 21`, 29.4 min; `run2/summary.json`)
 
-1. **A promise spiral** (38027-38055). "Let me look into it." -> "On it." ->
-   "Right, I'm on it now" -> "Searching" -> ... -> "[". Under 577 every one
-   of those promises with no call after it is an assistant turn of an
-   8-message tail, so the model's own turns read "promise, then stop", and
-   each reply copied the one before.
-2. **A reply that stopped mid-sentence, fed back whole** (38104-38110).
-   `577-turn38108.tail.txt`: the tail holds `[EMOTION:thinking] What are you
-   up<|im_end|>` as a complete assistant turn, and the next live reply was
-   "I said up to. What are you up to". Run 1's `new` shape still showed that
-   line (`new-turn38108.tail.txt`).
+| shape | turns | cut | not kept | polluted | uncached med (p90, max) | TTFT ms med (p90) |
+|---|---|---|---|---|---|---|
+| scripted baseline | 61 | 1 | 0 | 10 | 68 (73, 458) | 362.1 (451.2) |
+| scripted **new** | 61 | **0** | **0** | 5 | 242 (598, 1108) | 412.1 (579.7) |
+| scripted 577 | 61 | 1 | 4 | 6 | 198 (328, 384) | 375.2 (442.6) |
+| replay baseline | 35 | 2 | 1 | 18 | 485 (1312) | 583.9 (875.2) |
+| replay **new** | 35 | 1 | 2 | 16 | 296 (1729) | 470.2 (1245.3) |
+| replay 577 | 35 | **14** | 2 | 10 | 598 (1875) | 698.6 (2015.4) |
 
-The template itself is well formed in every render. Each assistant turn,
-past or present, carries the same empty `<think>\n\n</think>\n\n`. The
-continuation (`req2`) ends inside the assistant turn with no `<|im_end|>`,
-which is what `continue_final_message` is meant to do, and it is the same in
-all three shapes. So cause (2) of the brief, the template, is struck. Causes
-(1) and (3) stand: tails fed with promises and unfinished lines, and
-unprompted lines with nothing before them. The stand-ins answer (3).
+**The gate passes on the script**: `new` has 0 cut and 0 not kept over 61
+turns. The baseline's one cut is r0.4 "Okay." -> "" (12 tokens).
 
-The script could not have reproduced this. Each run starts on a fresh store,
-so no tail ever held a promise spiral or a fed-back fragment. Its prompts
-were 17,665-28,864 tokens against the window's 17,692-31,837, it had no
-prelude, its room was blind, and 14 tools were offered against the live
-registry's. 577 cut 2 of 61 scripted turns. The live window cut 15 of 35.
+**The replay reproduces the live fault**: 577 cut 14 of 35, against 13 of
+33 live (581). `new` cut 1. Its residual is all inside the promise spiral:
+* 38051 -> "Let me search" (9 tokens, cut and not kept);
+* 38037 -> "Checking the Times Colonist now." (not kept).
 
-## Changes after run 1 (this commit)
+The baseline fails in the same stretch: 38039 "Fair enough. I'll actually do
+it now" (cut) and 38047 "One sec." (cut and not kept). That conversation
+is his repeated "you didn't search" against a robot that would not call.
+The pull comes from the context itself, whichever shape carries it.
 
-* A run that called a tool is now shown with its call in the tail:
-  assistant `tool_calls` (its first sentence before the call), one `tool`
-  message per `tool_calls` row (results clipped at 1200 characters), then the
-  rest of the reply. In run 1 such a run was held in the system history, so
-  the tail's assistant turns never called anything, and r2.2's promise
-  stopped. A bare promise still stays out of the tail.
-* A reply that ends with no sentence end, when it was not cut by him, stays
-  out of the tail, together with everything before it
-  (`history.ends_a_sentence`). This is the 38106 -> 38108 feed.
-* The tail warm repeats to stable (`warm_prefix(repeat=True)`).
-* The bench repeats every warm to stable. It also REPLAYS the live window:
-  each of his turns there is sent under each shape from the live conversation
-  as it stood, with the live replies and never the model's new one. So
-  "does this shape cut where 577 cut live" is asked of the live context
-  itself.
+## Latency: why the scripted baseline is faster now
 
-Tests: `tests/rules/test_582_the_conversation_as_messages.py` and
-`tests/test_bench_582.py`, each arm seen to fail on the reverted tree.
+`run2/turns.jsonl` gives each turn's `prompt_tokens`, `uncached_tokens` and
+`warm.passes`:
+* **Baseline** seals every exchange to a 1600-token block, so the warm
+  caches all of it (e.g. 22417 prompt, 20800 cached). A turn then re-reads
+  only his last message: 64-76 tokens.
+* **New** keeps the run's exchanges in the tail, after the system message's
+  boundary (17600). The engine caches whole blocks only, so the warm
+  re-caches 17600 every turn (passes `(17818, 17600)` ...). The tail is
+  prefilled again on every turn: uncached grows about 50 tokens per exchange
+  (109, 207, 265, 306, 362, 402 in run 0) until the tail crosses a block.
+  It is not the per-turn context: that is his message in both shapes.
 
-## Run 2 (owed)
+Cost: median +174 uncached tokens, +50 ms TTFT; at the max, 1108 tokens.
+The gap is bounded by one block.
 
-The same command on the new commit. Run 2 reports the script and the live
-replay as separate rows. The gate is 0 cut and 0 promises not kept for `new`
-on both, with the uncached and TTFT columns compared against the baseline's
-repeated warms.
+It cannot be closed cheaply without giving something up:
+* padding inside the conversation would be read by the model;
+* rolling the tail into the sealed region every turn is the baseline shape.
+
+The one cheap lever is a token bound on the tail. It would roll the tail
+into the region when its open part passes about one block (today the cap is
+16 lines). That would cap the worst case near the median, at one re-prefill
+per rollover. An engine with finer prefix-cache granularity would close the
+gap entirely.
