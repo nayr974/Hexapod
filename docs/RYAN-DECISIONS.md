@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 212. The "noticed" lines in the conversation log stay (his own session, 2026-11-22 19:42Z)
+
+**What.** He saw new "noticed" lines in the conversation log and asked whether it was a feature or a fix; told it was not briefed and might be a side effect of 582 to remove. **His words:** "I'm happy to see it, so don't remove it". **Effect.** The lines stay visible in the log. Their cause is still to be named by the worker; if they are stored or replayed as his own words that is fixed underneath without taking them out of his view.
+
 ### 211. His answers on the three proposals of 210 (his own session, 2026-11-22 19:38Z)
 
 **What.** Awake while present; remarks on what it notices; silent acts while muted. **His words:** "1. I'm not sure I want this, if I stop interacting with it for a long period of time I want it to rest. 2. This was kind of the intention of a novelty measure in the original RRRobot design for the VLM. Something very novel could break the pressure to speak up about it. 3. Something subtle might be okay, but I'm fairly happy with the nonverbal behavior right now." **Effect.** (1) Rest is not changed: after a long time without interaction it rests; the standing question on rest-while-present is closed. (2) Brief 592: a noticed thing carries a novelty that is its want to speak, and enough of it clears the pressure. (3) Nothing built; the nonverbal behaviour stays; the standing question on silent acts under mute is closed.

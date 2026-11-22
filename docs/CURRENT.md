@@ -2712,6 +2712,8 @@ proposals put to him (awake while present; remarks on what it notices at a natur
 muted), HIS GO awaited, nothing briefed.
 DECISION 211 (2026-11-22 19:38Z): rest stays (it rests after a long time without interaction); nonverbal stays; a
 novelty measure on what it notices is wanted, very novel clearing the pressure: 592.
+DECISION 212 (2026-11-22 19:42Z): the new "noticed" lines in the conversation log STAY in his view (cause not yet
+named; asked of the worker; never stored or replayed as his words).
 Next: 591 -> 592; the 11-23 08:45Z window read; HIS REPORT whether it now asks him things; 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
