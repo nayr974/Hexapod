@@ -384,9 +384,15 @@ RUNG_RAISE = 4
 #: own rung (a reminder is rung 4)".
 RUNG_OBLIGATION = 4
 
-#: The whole agenda, capped. An agenda nobody can finish is a list that makes the
+#: The agenda, capped. An agenda nobody can finish is a list that makes the
 #: robot's intentions less credible rather than more, and the sweep plus the
 #: per-faculty shelf lives do most of the work; this is the backstop.
+#: BRIEF 585: it bounds the items that can AGE OUT. An item kept until told (a
+#: goal's finding, 505) is not counted against it: it has no shelf, is bounded
+#: by its own goal (`add` keeps one per goal) and leaves only by being told.
+#: Counted, the findings alone filled the 24 from 2026-11-21T02:41Z (25, then
+#: 34) and every other item -- an armed question's included -- was cut in the
+#: write that added it.
 CAP = 24
 #: A slug's bound, the same 48 `intentions.ID_CHARS` uses, so an id built from one
 #: faculty's id survives the trip without being re-truncated differently here.
@@ -1032,7 +1038,7 @@ def add(state: dict[str, Any], item: Item, *, now: float) -> dict[str, Any]:
     #: BRIEF 380: A SPENT REACTION GOES FIRST. It is kept for the day as a
     #: record and can never be raised, so the cap lets it go before any want
     #: that still could be -- eight a day must never push out an intention.
-    while len(rows) > CAP:
+    while _ageing(rows) > CAP:
         spent = next((r for r in rows if _spent_reaction(r, now)), None)
         if spent is None:
             break
@@ -1041,14 +1047,21 @@ def add(state: dict[str, Any], item: Item, *, now: float) -> dict[str, Any]:
     #: oldest, whatever it was, and with no row of its own: on 2026-11-16 the
     #: 24-item list let a finding go that way (no `agenda.expired`), and the
     #: next collect re-added another under a fresh stamp. The oldest of the
-    #: rest go instead.
-    while len(rows) > CAP:
+    #: rest go instead. BRIEF 585: and the findings take no place under the
+    #: cap (`_ageing`), so they never leave the rest without one.
+    while _ageing(rows) > CAP:
         oldest = next((r for r in rows if not kept_until_told(r)), None)
         if oldest is None:
             break
         rows.remove(oldest)
     state["items"] = rows
     return state
+
+
+def _ageing(rows: Sequence[Mapping[str, Any]]) -> int:
+    """BRIEF 585: how many items count against `CAP` -- every one not kept
+    until told."""
+    return sum(1 for r in rows if not kept_until_told(r))
 
 
 def drop(state: dict[str, Any], ident: str) -> bool:

@@ -197,7 +197,9 @@ def test_the_cap_cuts_every_other_item_before_a_finding(store):
     assert agenda.save(store, state)
 
     assert len(_finding_rows(store, wall + 60.0)) == 1
-    assert len(agenda.load(store, now=wall + 60.0)["items"]) == agenda.CAP
+    #: BRIEF 585: the finding takes no place under the cap, so the cap's
+    #: `agenda.CAP` are the other items and the finding stands beside them.
+    assert len(agenda.load(store, now=wall + 60.0)["items"]) == agenda.CAP + 1
 
 
 def test_an_untold_finding_with_no_item_is_restored_at_collect(store):
