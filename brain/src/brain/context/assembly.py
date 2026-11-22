@@ -983,7 +983,7 @@ class ContextAssembler:
         #: lands the system message AND the tail through the last reply on a
         #: block boundary (`pad_tail`), valid only while both are the bytes it
         #: was measured on.
-        self.tail_pads: dict[str, tuple[str, str]] = {}
+        self.tail_pads: dict[str, tuple[str, str, bool]] = {}
         #: Task 98: the last few assembled contexts, in memory, for the
         #: console's Prompt tab. Nothing is persisted; see `PromptRing`.
         self.prompts = prompts if prompts is not None else PromptRing()
@@ -1357,10 +1357,19 @@ class ContextAssembler:
             out["error"] = f"{type(exc).__name__}: {exc}"
             return out
         self.tail_pads[session_id] = (tail_fingerprint(base, tail_msgs),
-                                      aligned.text[len(base):])
+                                      aligned.text[len(base):], False)
         out.update(ran=True, tokens=aligned.tokens_after, filler_words=aligned.filler_words,
                    calls=aligned.calls, tail_messages=len(tail_msgs))
         return out
+
+    def confirm_tail_pad(self, session_id: str) -> bool:
+        """BRIEF 583: the warm carrying this session's pad completed, so a
+        turn may now send it. Returns whether there was a pad to confirm."""
+        pad = self.tail_pads.get(session_id)
+        if pad is None:
+            return False
+        self.tail_pads[session_id] = (pad[0], pad[1], True)
+        return True
 
     def seal_history(self, session_id: str,
                      count_tokens: TokenCounter | None = None) -> HistoryReseed | None:
@@ -1784,8 +1793,13 @@ class ContextAssembler:
         # (`align.SEAL_USER_TURN`), the one the prefix count also carries.
         if conversation:
             #: BRIEF 583: the tail's pad, when it was measured on these bytes.
+            #: Only a warm (`sealed_only`) carries a pad its warm has not yet
+            #: cached: a turn built before that warm completed (he spoke over
+            #: it) would re-read the pad's block too, and is better off with
+            #: 582's bytes (`confirm_tail_pad`).
             pad = self.tail_pads.get(session_id or "")
-            if pad is not None and tail_msgs and pad[0] == tail_fingerprint(prefix, tail_msgs):
+            if (pad is not None and tail_msgs and (pad[2] or sealed_only)
+                    and pad[0] == tail_fingerprint(prefix, tail_msgs)):
                 prefix += pad[1]
             messages = [{"role": "system", "content": prefix}, *(dict(m) for m in tail_msgs)]
             if sealed_only:

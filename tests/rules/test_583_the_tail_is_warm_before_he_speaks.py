@@ -89,11 +89,15 @@ def answer(store, run: str, said: str) -> None:
 
 
 def after_reply(asm) -> dict:
-    """`Brain.per_turn_seal`'s order: seal what joined the region, pad, warm."""
+    """`Brain.per_turn_seal`'s order: seal what joined the region, pad, and
+    the warm that carries the pad completing (`confirm_tail_pad`)."""
     region = asm.refresh_history(SESSION)
     if region is not None and region.needs_reseal:
         asm.seal_history(SESSION, stub_tokens)
-    return asm.pad_tail(SESSION, stub_tokens)
+    done = asm.pad_tail(SESSION, stub_tokens)
+    warm(asm)
+    asm.confirm_tail_pad(SESSION)
+    return done
 
 
 def warm(asm):
@@ -166,6 +170,23 @@ def test_a_source_without_the_bound_keeps_582s_tail(store):
     assert len(warm(asm).messages[1:-1]) == 12
 
 
+def test_a_pad_whose_warm_did_not_complete_is_not_sent_by_a_turn(store):
+    """He spoke over the warm: the turn sends 582's bytes, not a pad the
+    engine never cached (which would re-read its whole block)."""
+    asm = assembler(store)
+    his(store, "r1", "what is that sticker")
+    answer(store, "r1", "It means a half-speed master.")
+    asm.refresh_history(SESSION)
+    assert asm.pad_tail(SESSION, stub_tokens)["ran"] is True
+    padded = warm(asm).messages[0]["content"]
+    his(store, "r2", "who presses them")
+    built = asm.build("who presses them", speaker="Ryan", session_id=SESSION)
+    assert len(built.messages[0]["content"]) < len(padded), "an unwarmed pad was sent"
+    assert asm.confirm_tail_pad(SESSION) is True
+    again = asm.build("who presses them", speaker="Ryan", session_id=SESSION)
+    assert again.messages[0]["content"] == padded
+
+
 class _WarmGateway:
     def __init__(self) -> None:
         self.requests: list = []
@@ -197,6 +218,7 @@ async def test_the_per_turn_seal_pads_then_warms_the_padded_bytes(store, monkeyp
     answer(store, "r1", "The kitchen light is off.")
     result = await brain.per_turn_seal(SESSION)
     assert result["pad"]["ran"] is True
+    assert brain.assembler.tail_pads[SESSION][2] is True, "the completed warm did not confirm"
     sent = brain.gateway.requests[-1].messages
     assert sent[-2] == {"role": "assistant", "content": "The kitchen light is off."}
     assert rendered(sent[:-1]) % BLOCK == 0, "the warm is not the padded bytes"

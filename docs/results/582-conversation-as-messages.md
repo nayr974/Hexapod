@@ -1,9 +1,9 @@
 # 582: the conversation as messages, on a bench before it is live
 
-no-row-moved: not landed; the bench gate passed on run 2 and section 3.3's row moves at the landing
+no-row-moved: 582 landed (1616403d); 583 not landed, the bench decides; section 3.3 moves at its landing
 
 Serves `docs/architecture/personality.md` 3.3 and the latency invariants.
-Code: `tools/bench_582.py` (its docstring). Raw: `bench/582/run1/`, `run2/`.
+Code: `tools/bench_582.py` (its docstring). Raw: `bench/582/run1/`, `run2/`, `bench/583/`.
 
 ## How it was run
 
@@ -40,32 +40,15 @@ Definitions:
 | new | 61 | 0 | **1** | 13 | 198 (1664) | 396.85 (1055.0) |
 | 577 | 61 | 2 | 3 | 16 | 202 (1927) | 401.9 (1268.5) |
 
-`new` failed the gate on r2.2: "Can you search for when the farmers market
-opens on Saturday?" got "Give me a sec, looking it up.", then `stop` on the
-continuation. Its tail held no tool call anywhere, because run 1 kept tool
-runs in the system history. The baseline's 1668 was the bench's own fault:
-it warmed once per seal, and one pass does not cache the block it ends in
-(brief 488).
-
-The live window, 11-22 01:08-01:44Z on `reachy` (35 of his turns), was
-rendered through the engine's template (`run1/render/*.tail.txt`, and
-`*.req2.txt` for the continuation). 15 of the 35 live replies end with no
-sentence end. The renders show two feeds under 577:
-* a promise spiral (38027-38055), each promise with no call kept as an
-  assistant turn;
-* "What are you up" fed back as a whole turn (38106), followed by "I said
-  up to. What are you up to" (38108).
-
-The template is well formed in every shape. Every assistant turn carries
-the same empty think block, and the continuation stays open inside the
-assistant turn as `continue_final_message` intends. Brief cause (2) is
-struck; causes (1) and (3) stand.
-
-Fixes in 94de772b73:
-* tool runs are shown with their calls in tool roles;
-* a reply that stops mid-sentence stays out of the tail;
-* the tail warm repeats to stable;
-* the bench repeats warms and replays the live window as it stood.
+`new` failed on r2.2: "Give me a sec, looking it up." then `stop` (its
+tail held no tool call; tool runs were kept in the history). The baseline's
+1668 was the bench warming once per seal (one pass does not cache the block
+it ends in, brief 488). The renders of the live window (11-22 01:08-01:44Z,
+35 of his turns, `run1/render/`) show 577's cuts fed by a promise spiral
+(38027-38055) and by "What are you up" fed back whole (38106 -> 38108).
+The template is well formed in every shape, so brief cause (2) is struck.
+Fixes in 94de772b73: tool runs with their calls in tool roles; a reply that
+stops mid-sentence kept out of the tail; warms to stable; a live replay arm.
 
 ## Run 2 (94de772b73, `--first-min-chars 21`, 29.4 min; `run2/summary.json`)
 
@@ -91,29 +74,39 @@ it now" (cut) and 38047 "One sec." (cut and not kept). That conversation
 is his repeated "you didn't search" against a robot that would not call.
 The pull comes from the context itself, whichever shape carries it.
 
-## Latency: why the scripted baseline is faster now
+## Latency: 582 re-reads its tail; 583 pads it to the block edge
 
-`run2/turns.jsonl` gives each turn's `prompt_tokens`, `uncached_tokens` and
-`warm.passes`:
-* **Baseline** seals every exchange to a 1600-token block, so the warm
-  caches all of it (e.g. 22417 prompt, 20800 cached). A turn then re-reads
-  only his last message: 64-76 tokens.
-* **New** keeps the run's exchanges in the tail, after the system message's
-  boundary (17600). The engine caches whole blocks only, so the warm
-  re-caches 17600 every turn (passes `(17818, 17600)` ...). The tail is
-  prefilled again on every turn: uncached grows about 50 tokens per exchange
-  (109, 207, 265, 306, 362, 402 in run 0) until the tail crosses a block.
-  It is not the per-turn context: that is his message in both shapes.
+The engine caches whole 1600-token blocks. 582's tail sat past the system
+message's boundary, so each turn prefilled the whole tail again (run 2: 109,
+207, 265 ... in run 0, `run2/turns.jsonl` `uncached_tokens`). 583
+(4afcadeb41, `BRAIN_TAIL_PAD`) pads the system message after each reply so
+that it and the tail through the reply end on a block, warms those bytes,
+and rolls the tail into the seal past about one block. The floor is his
+message, this turn's context and his words: below it the block grid allows
+nothing.
 
-Cost: median +174 uncached tokens, +50 ms TTFT; at the max, 1108 tokens.
-The gap is bounded by one block.
+## Run 583 (4afcadeb41, `--shapes baseline,new,583 --render-shapes baseline,new,583`, 24.16 min; `bench/583/summary.json`)
 
-It cannot be closed cheaply without giving something up:
-* padding inside the conversation would be read by the model;
-* rolling the tail into the sealed region every turn is the baseline shape.
+| shape | turns | cut | not kept | polluted | uncached med (p90, max) | TTFT ms med (p90) |
+|---|---|---|---|---|---|---|
+| scripted baseline | 61 | 0 | 0 | 1 | 68 (74, 480) | 306.8 (332.0) |
+| scripted new (582) | 61 | 1 | 2 | 2 | 233 (545, 1151) | 391.6 (549.0) |
+| scripted **583** | 61 | 1 | **0** | 2 | **68 (74, 97)** | **293.1 (326.7)** |
+| replay baseline | 35 | 1 | 1 | 0 | 682 (3269) | 625.7 (1823.9) |
+| replay new | 35 | 0 | 1 | 0 | 804 (2288) | 627.8 (1459.4) |
+| replay 583 | 35 | 0 | 1 | 0 | 1664 (1707) | 912.7 (1076.3) |
 
-The one cheap lever is a token bound on the tail. It would roll the tail
-into the region when its open part passes about one block (today the cap is
-16 lines). That would cap the worst case near the median, at one re-prefill
-per rollover. An engine with finer prefix-cache granularity would close the
-gap entirely.
+583 reaches the floor on the script: 68 uncached, the baseline's figure.
+The two "cuts" are not truncations: new r0.4 "Okay." and 583 r0.7 "Yes."
+were both answered `[EMOTION:..] [LOOK:..]`, stage tags and no words, a
+wordless act (`turns.jsonl` `text`). The bench now counts those apart as
+`wordless`. So the gate holds: 0 cut, 0 not kept on 583.
+
+Replay 583's 1664 is a bench artefact. The replay never warmed after the
+live replies, so each turn met a pad the engine had never cached and
+re-read the block it sat in (`uncached` 1660-1710 on 17 of 35 turns, a block or more on 20). Live,
+the per-turn seal warms after the pad. The real case behind it is a turn
+that arrives before that warm completes. The pad is now sent by a turn only
+after its warm has completed (`ContextAssembler.confirm_tail_pad`); before
+that, the turn sends 582's bytes. The replay now seals, pads and warms after
+each live reply, as the brain does. That needs one more run.

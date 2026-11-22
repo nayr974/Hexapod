@@ -4588,6 +4588,11 @@ class Brain:
             result["tools"] = len(specs) if specs else 0
             await _passes(bool(self._warm_sealed_tail))
             result["ok"] = True
+            #: BRIEF 583: the tail pad this warm carried is cached; a turn may
+            #: send it now (`ContextAssembler.confirm_tail_pad`).
+            confirm = getattr(self.assembler, "confirm_tail_pad", None)
+            if callable(confirm):
+                confirm(session)
         except asyncio.CancelledError:
             raise
         except AmbientHeld as exc:
@@ -6247,6 +6252,9 @@ class Brain:
         if (not warmed and not self._stopped and self.config.prefix_warm
                 and self._holds_tail(session_id)):
             result["warm"] = await self.warm_prefix(session_id, repeat=True)
+        elif result.get("pad", {}).get("ran") and not self.config.prefix_warm:
+            #: No warm will ever carry it: the pad is the turn's to send now.
+            self.assembler.confirm_tail_pad(session_id)
         return result
 
     def _holds_tail(self, session_id: str) -> bool:

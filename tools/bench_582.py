@@ -565,6 +565,8 @@ def seal_and_warm(engine: Engine, asm: Any, shape: str, counter: Any, now: float
         if warm.get("error") or cached is None or cached == previous:
             break
         previous = cached
+    if shape == "583" and out["passes"] and not out["passes"][-1]["error"]:
+        asm.confirm_tail_pad(SESSION)
     return out
 
 
@@ -621,7 +623,11 @@ def generate(engine: Engine, messages: list[dict[str, Any]], tools: Any, *,
     words = spoken(text)
     from brain.context.history import opens_with_promise
 
-    cut = (last.get("finish") == "stop" and completion < CUT_TOKENS
+    #: A reply of stage tags alone ("[EMOTION:happy] [LOOK:ryan]" to his
+    #: "Okay.") is a wordless act the model chose, not a cut: the 583 run's
+    #: two "cuts" were that. Counted apart as `wordless`.
+    wordless = last.get("finish") == "stop" and bool(text.strip()) and not words
+    cut = (last.get("finish") == "stop" and completion < CUT_TOKENS and bool(words)
            and not words.endswith(TERMINAL))
     queries = hits = None
     if before is not None and after is not None:
@@ -629,7 +635,7 @@ def generate(engine: Engine, messages: list[dict[str, Any]], tools: Any, *,
     uncached = None if queries is None else int(queries - hits)
     return {
         "text": text, "spoken": words, "finish": last.get("finish"),
-        "completion_tokens": completion, "cut": bool(cut),
+        "completion_tokens": completion, "cut": bool(cut), "wordless": bool(wordless),
         "promise_unkept": bool(opens_with_promise(text) and not executed),
         "tool_calls": executed, "prompt_tokens": prompt_tokens,
         "uncached_tokens": uncached,
@@ -814,11 +820,18 @@ def render_live(engine: Engine, args: argparse.Namespace, tools: Any, counter: A
                             "event": "speech_outcome_set", "turn_id": new_id,
                             "outcome": "cut", "spoken_chars": cuts[row["id"]]}},
                             writer=WRITER)
-                    region = asm.refresh_history(SESSION, now=clock.now)
-                    if region is not None and region.needs_reseal:
-                        asm.seal_history(SESSION, counter)
-                    if shape == "583":
-                        asm.pad_tail(SESSION, counter)
+                    if shape in replay and time.monotonic() < deadline:
+                        #: As the brain does after a reply: seal, pad, warm. Run
+                        #: 583's replay skipped the warm, so every turn re-read
+                        #: the block its unwarmed pad sat in (1664 uncached).
+                        seal_and_warm(engine, asm, shape, counter, clock.now, tools)
+                    else:
+                        region = asm.refresh_history(SESSION, now=clock.now)
+                        if region is not None and region.needs_reseal:
+                            asm.seal_history(SESSION, counter)
+                        if shape == "583":
+                            asm.pad_tail(SESSION, counter)
+                            asm.confirm_tail_pad(SESSION)
                     continue
                 if not his:
                     continue
@@ -891,6 +904,8 @@ def summarise(rows: list[dict[str, Any]], shape: str, *, replay: bool = False
         "shape": shape + (" (live replay)" if replay else ""), "turns": len(mine),
         "cut": [f"r{r['run']}.{r['step']} {r['words']!r} -> {r['spoken']!r} "
                 f"({r['completion_tokens']} tok)" for r in mine if r["cut"]],
+        "wordless": [f"r{r['run']}.{r['step']} {r['words']!r} -> {r['text']!r}"
+                     for r in mine if r.get("wordless")],
         "promise_unkept": [f"r{r['run']}.{r['step']} {r['spoken']!r}" for r in mine
                            if r["promise_unkept"]],
         "errors": [f"r{r['run']}.{r['step']} {r['error']}" for r in mine if r.get("error")],
@@ -986,6 +1001,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     (out / "summary.json").write_text(json.dumps(summary, indent=1))
     for block in summary["shapes"]:
         print(f"\n== {block['shape']}: {block['turns']} turns, {len(block['cut'])} cut, "
+              f"{len(block['wordless'])} wordless, "
               f"{len(block['promise_unkept'])} promises unkept, {block['polluted']} polluted")
         for line in block["cut"] + block["promise_unkept"] + block["errors"]:
             print(f"   {line}")

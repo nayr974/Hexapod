@@ -82,6 +82,11 @@ class FakeEngine:
                                 "name": "web_search", "arguments": '{"query": "x"}'}}]},
                             "finish_reason": "tool_calls"}]},
                         {"choices": [], "usage": usage}])
+        if last["role"] == "user" and last["content"].endswith("Ryan: Okay."):
+            #: A wordless act: stage tags and nothing said (583's two "cuts").
+            return sse([{"choices": [{"delta": {"content": "[EMOTION:happy] [LOOK:ryan]"},
+                                      "finish_reason": "stop"}]},
+                        {"choices": [], "usage": usage}])
         if body.get("continue_final_message"):
             words = ["and", "that", "is", "the", "whole", "answer", "for", "now."]
         elif last["role"] == "tool":
@@ -139,7 +144,8 @@ def test_the_bench_runs_both_shapes_end_to_end(tmp_path, monkeypatch, capsys):
     searched = [r for r in rows if r["tool_calls"]]
     assert searched and all(c["name"] == "web_search" for r in searched
                             for c in r["tool_calls"])
-    assert all(not r["cut"] for r in rows), "the stand-in's replies all end on a stop"
+    assert all(not r["cut"] for r in rows), "a wordless act was counted as a cut"
+    assert any(r["wordless"] for r in rows), "the tags-only reply was not seen as wordless"
     new = [r for r in rows if r["shape"] == "new"]
     assert any(r["roles"][1:3] == ["user", "assistant"] for r in new), (
         "the new shape sent no conversation messages")
