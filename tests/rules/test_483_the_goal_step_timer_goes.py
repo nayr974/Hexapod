@@ -78,8 +78,11 @@ def _loop(store, clock: dict, *replies: dict, passes: int = 4):
 
 def test_two_goal_steps_for_different_goals_inside_600_s_both_run(store):
     """Two goals of the nightly pass, each with a doable step. The first mull
-    steps one; a mull sixty seconds later steps the OTHER. RED pre-483: the
-    second mull was inside the 600 s refractory and stepped nothing."""
+    steps one; a later mull steps the OTHER. RED pre-483: the second mull was
+    inside the 600 s refractory and stepped nothing. BRIEF 590 (planning's
+    ruling): stepping is one pressure over the set, so a mull sixty seconds
+    later steps nothing, and the mull after the shared pressure clears
+    (`goals.SET_STEP_HL_S`, pressure and not a refractory) steps the other."""
     wall = seeded_wall(store)
     for title, step in ((BIRDS, BIRDS_STEP), (DECKS, DECKS_STEP)):
         state = goals.load(store)
@@ -93,6 +96,9 @@ def test_two_goal_steps_for_different_goals_inside_600_s_both_run(store):
     first = asyncio.run(faculty.mull("act", now=clock["t"]))
     clock["t"] += 60.0
     assert clock["t"] - wall < OLD_REFRACTORY_S
+    held = asyncio.run(faculty.mull("act", now=clock["t"]))
+    assert not held.get("goal_step"), held
+    clock["t"] = wall + goals.SET_STEP_HL_S + 60.0
     second = asyncio.run(faculty.mull("act", now=clock["t"]))
 
     assert first.get("goal_step", {}).get("advanced") is True, first

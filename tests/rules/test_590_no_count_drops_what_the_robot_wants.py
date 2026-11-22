@@ -687,3 +687,61 @@ def test_goals_prompt_shows_the_old_count_freshest_and_the_rest_stay_stored(stor
     assert shown == list(SEVEN_GOALS[-5:])
     assert len(goals.active_goals(state)) == len(SEVEN_GOALS)
     assert goals.PROMPT_GOALS == 5
+
+
+# ============================================ 12. one shared step pressure
+# Planning's ruling on 590: with no active cap the step rate must not
+# multiply with the active goals. Stepping is ONE pressure over the set.
+
+MULL_S = 90.0
+
+
+def _stepping_goals(now: float, n: int) -> dict[str, Any]:
+    state = goals.empty_state()
+    for i in range(n):
+        goal = goals.mint(state, title=f"Read about owl number {i}", now=now,
+                          next_step=f"Read about owl number {i} and note one fact")
+        assert goal is not None
+        goal["last_progressed"] = iso(now - i * 60.0)
+    assert goals.doable(state["goals"][0])
+    return state
+
+
+def _replay_a_day(state: dict[str, Any], start: float) -> list[str]:
+    """A mull every 90 s for a day; each due goal is stepped as
+    `apply_daily_step` stamps it."""
+    stepped = []
+    t = start
+    while t < start + DAY:
+        goal = goals.daily_step_goal(state, t)
+        if goal is not None:
+            live = goals.find(state, goal["id"])
+            live[goals.STEP_AT_FIELD] = iso(t)
+            live["last_progressed"] = iso(t)
+            stepped.append(str(goal["id"]))
+        t += MULL_S
+    return stepped
+
+
+def test_thirty_active_goals_take_no_more_steps_in_a_day_than_five(store):
+    """RED on the per-goal-only gate: each goal was stepped again every
+    12 h by its own pressure, so thirty goals took six times five's steps.
+    MUTATION: drop the shared pressure in `daily_step_goal`."""
+    now = seeded_now(store)
+    five = len(_replay_a_day(_stepping_goals(now, 5), now))
+    thirty = len(_replay_a_day(_stepping_goals(now, 30), now))
+    assert 0 < thirty <= five, (five, thirty)
+
+
+def test_the_highest_step_want_steps_first(store):
+    """His answer waiting raises a goal's step want (`STEP_ANSWER_WANT`); that
+    goal takes the step, though it is neither the focus nor the freshest.
+    RED on pre-fix code: the focus, then the freshest, stepped first.
+    MUTATION: rank by the old order."""
+    now = seeded_now(store)
+    state = _stepping_goals(now, 30)
+    answered = state["goals"][-1]
+    answered["heard"] = [{"at": iso(now - 30.0), "note": goals.HEARD_PREFIX + "owls hoot",
+                          "turn": 7}]
+    assert goals.step_want(answered) > goals.STEP_WANT
+    assert goals.daily_step_goal(state, now)["id"] == answered["id"]

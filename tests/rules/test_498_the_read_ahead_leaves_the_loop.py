@@ -277,7 +277,8 @@ def test_a_goal_with_a_spent_or_empty_own_step_has_a_new_one_after_its_next_mull
     following mull the goal is held again and given its next own step,
     written from the finding. Roon's (`empty`): a question goal whose step was
     just written, with no own step; the following mull gives it one. RED on
-    pre-498 code: the first-step ask's 12 h pressure held both."""
+    pre-498 code: the first-step ask's 12 h pressure held both. BRIEF 590:
+    the next mull is the first past the set's shared step pressure."""
     wall = seeded_wall(store)
     if arm == "spent":
         goal = _goal(store, wall, RECORDS, PRESSING_Q, **{OWN_STEP: LOOK})
@@ -291,7 +292,8 @@ def test_a_goal_with_a_spent_or_empty_own_step_has_a_new_one_after_its_next_mull
     else:
         goal = _goal(store, wall, RECORDS, PRESSING_Q,
                      **{goals.STEP_ASKED_AT_FIELD: iso(wall)})
-    later = wall + 3600.0
+    #: BRIEF 590: past the set's one shared step pressure (was an hour).
+    later = wall + goals.SET_STEP_HL_S + 60.0
 
     held, gateway = _mull(store, later, Web(),
                           {"thought": "", "done": False, "next_step": RECALL,

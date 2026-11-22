@@ -3110,6 +3110,18 @@ STEP_WANT = 1.0
 STEP_ANSWER_WANT = 3.0
 STEP_ASKED_AT_FIELD = "step_asked_at"
 STEP_REWRITE_AT_FIELD = "step_rewrite_at"
+#: **BRIEF 590 (planning's ruling): ONE STEP PRESSURE OVER THE SET.** With no
+#: active cap the per-goal pressure alone let the step rate multiply with the
+#: active goals (a replayed day: 5 goals 10 steps, 30 goals 60). The same
+#: mechanism is kept at the set level: the newest step-kind stamp on ANY goal
+#: (`SET_STEP_FIELDS`) leaves `STEP_W` on the next step, halving every
+#: `SET_STEP_HL_S`, and the goal with the highest `step_want` clears it. The
+#: half-life is what one goal's `STEP_HL_S` came to across the set the
+#: per-goal gate was sized on (the old cap of five): 12 h / 5 = 2.4 h, so a
+#: want of `STEP_WANT` (1.0 against 2.0) is clear after one half-life -- about
+#: ten steps a day, five goals' rate, whatever the count; a waiting answer
+#: (`STEP_ANSWER_WANT` 3.0) clears it at once.
+SET_STEP_HL_S = STEP_HL_S / 5
 #: The term's name where a hold is returned.
 STEP_BAR = "step_pressure"
 DAILY_STEP_SYSTEM = (
@@ -3192,6 +3204,20 @@ def stamp_pressure(goal: Mapping[str, Any], field: str, *, now: float) -> float:
     return pressure(at, now=now, weight=STEP_W, half_life=STEP_HL_S,
                     answered_at=_heard_after(goal, at),
                     answered_half_life=STEP_ANSWERED_HL_S)
+
+
+def set_step_held(state: Mapping[str, Any], want: float, now: float) -> float | None:
+    """BRIEF 590: the shared pressure that holds the set's next step against
+    `want` (the highest step want among the due goals), or None when it is
+    clear. The newest step-kind stamp on any goal, open or archived. Pure."""
+    stamps = [epoch(g.get(f)) for g in _every_goal(state) if not is_enrichment(g)
+              for f in (STEP_AT_FIELD, STEP_ASKED_AT_FIELD, STEP_REWRITE_AT_FIELD,
+                        OWN_ASKED_AT_FIELD)]
+    stamps = [a for a in stamps if a is not None]
+    if not stamps:
+        return None
+    held = pressure(max(stamps), now=now, weight=STEP_W, half_life=SET_STEP_HL_S)
+    return held if held > 0.0 and held >= want else None
 
 
 def step_want(goal: Mapping[str, Any]) -> float:
@@ -3415,8 +3441,20 @@ def daily_step_goal(state: Mapping[str, Any], now: float, *,
     order: its first step is what is due."""
     focus = pick_focus(_without_enrichment(state))
     rows = [g for g in active_goals(state) if not is_enrichment(g)]
-    rows.sort(key=lambda g: (str(g.get("id") or "") != focus,
+    #: BRIEF 590: the highest step want first; the focus, then the most
+    #: recently progressed, among equal wants.
+    rows.sort(key=lambda g: (-step_want(g), str(g.get("id") or "") != focus,
                              -(epoch(g.get("last_progressed")) or 0.0)))
+    due = _own_due_goal(rows, now, tz)
+    #: BRIEF 590: and ONE pressure over the set, cleared by that want.
+    if due is None or set_step_held(state, step_want(due), now) is not None:
+        return None
+    return due
+
+
+def _own_due_goal(rows: Sequence[Mapping[str, Any]], now: float,
+                  tz: str) -> dict[str, Any] | None:
+    """The first of `rows` whose own step gates pass (BRIEFS 480-498)."""
     for goal in rows:
         if needs_renewal(goal):
             #: BRIEF 498 (3): the step a finding spent is renewed from it,
