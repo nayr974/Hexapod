@@ -120,7 +120,7 @@ def test_the_reply_to_yeah_after_a_told_hook_is_built_with_the_finding_and_the_l
     assert SAID in carried, carried
     assert FOUND in carried and SOURCE in carried, carried
     assert OWN_LINE_SLOT not in ctx.truncated, ctx.truncated
-    tail = ctx.tail_text  # BRIEF 577: the tail may span the context message and his
+    tail = ctx.messages[-1]["content"]
     assert tail.index(FOUND) < tail.index("Yeah."), tail
 
 

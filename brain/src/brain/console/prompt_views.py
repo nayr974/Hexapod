@@ -161,16 +161,12 @@ def payload(entry: Any, *, api: Any = None, now: float | None = None) -> dict[st
     """
     blocks = [_block(entry, b, text=True) for b in entry.blocks]
     messages = []
-    sent = list(entry.messages)
-    for index, (role, content) in enumerate(sent):
-        #: BRIEF 577: the conversation's tail sits between the system message
-        #: and his; its messages are no assembler block's span.
-        own = role if index in (0, len(sent) - 1) else None
+    for role, content in entry.messages:
         messages.append({
             "role": role,
             "chars": len(content),
             "text": content,
-            "blocks": [b for b in blocks if b["role"] == own],
+            "blocks": [b for b in blocks if b["role"] == role],
         })
     body = {
         "view": "prompt",

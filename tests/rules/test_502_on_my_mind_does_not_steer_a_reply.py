@@ -127,7 +127,7 @@ def test_a_turn_on_the_sleeves_has_them(store):
 
     ctx = brain.assembler.build("I bought a new box of card sleeves today.",
                                 session_id=SESSION)
-    tail = ctx.tail_text  # BRIEF 577: the tail may span the context message and his
+    tail = ctx.messages[-1]["content"]
     assert SLEEVE_DUST in tail or SLEEVE_Q in tail, "the held item reaches his turn on it"
     assert ON_MY_MIND_INSTRUCTION not in tail, "the tail's item is not a second copy of the seal"
     # And the prefix is the same one the off-subject turn is built on.

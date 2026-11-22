@@ -105,8 +105,7 @@ def test_a_turn_joins_the_history_only_once_its_run_is_terminal(store):
     # Rules section 5, "History snapshot precedes persist": the live turn is in
     # the tail, once, and not in the history as well.
     assert system.count("and the hallway") == 0
-    # BRIEF 577: the tail may span the context message and his.
-    assert built.tail_text.count("and the hallway") == 1
+    assert built.messages[1]["content"].count("and the hallway") == 1
 
 
 def test_the_block_sits_between_the_prelude_and_the_tail(store):
@@ -483,8 +482,7 @@ def test_the_engine_reaches_the_history_with_the_session_id_it_already_has(store
         system_context=run.turn.system_context,
         session_id=run.session_id,
     )
-    # BRIEF 577: the tail may span the context message and his.
-    system, user = built.messages[0]["content"], built.tail_text
+    system, user = built.messages[0]["content"], built.messages[1]["content"]
     assert "what did I just ask you" in system
     assert "you asked about the light" in system
     assert "ryan: and the second one?" in user
