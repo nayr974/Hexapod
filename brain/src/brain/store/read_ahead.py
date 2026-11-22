@@ -158,8 +158,12 @@ value the loop serves (`_frozen`, in `prefetch`): an IMMUTABLE SNAPSHOT,
 `FrozenRow` (a `dict`) and `FrozenRows` (a `list`) all the way down, handed
 to every caller by reference. They are subclasses, not `MappingProxyType`
 and tuples, on purpose: every reader keeps its `isinstance(x, dict)`, its
-`json.dumps`, its `rows == [...]` and its `{**row}`; only a write raises
-(`TypeError`), so a tick cannot change what the next caller or tick reads.
+`json.dumps`, its `rows == [...]` and its `{**row}`; only a write differs,
+so a tick cannot change what the next caller or tick reads: under test it
+raises `TypeError`; live it FAILS SOFT (`_written_into`): said once per call
+site, made on the object that caller holds (its own from then on), and the
+dirtied snapshot is never served again -- the next caller is handed the
+SPARE the worker froze beside it, and with that dirtied too, reads live.
 A caller that must edit what it read takes its own plain copy, `thawed()`,
 off the loop (or copies the one small row it edits). The 557 guard is
 widened to the copy (`_copied_on_the_loop`): a `copy.deepcopy` or
@@ -359,20 +363,67 @@ def _plain(answer: Any) -> Any:
     return answer
 
 
+class _Snapshot:
+    """BRIEF 579 (follow-up): one served answer's mark. Every container
+    frozen from that answer carries it; a live write into any of them sets
+    `dirty`, and the read-ahead stops serving that answer (`_current`)."""
+
+    __slots__ = ("dirty",)
+
+    def __init__(self) -> None:
+        self.dirty = False
+
+
+#: BRIEF 579 (follow-up): the call sites whose live write into a snapshot
+#: has been said (once per site, ever).
+_SAID_WRITES: set[str] = set()
+
+
+def _written_into(frozen: Any, how: str) -> None:
+    """BRIEF 579 (follow-up): a write into a served snapshot. Under test it
+    raises `TypeError` (a caller that edits what it is served is found and
+    given its own copy). LIVE IT FAILS SOFT: the first write per call site
+    is said once, with its stack; the snapshot is marked dirty, so the
+    read-ahead never serves it again (the next caller is served the spare
+    made with it on the worker, or reads live), and the write proceeds on
+    the object this caller holds, which from then on is that caller's own.
+    Nothing in a live tick breaks for it."""
+    if _strict():
+        raise TypeError(f"read-ahead: {how} into a served snapshot, which is shared and "
+                        "cannot be changed; take thawed() for a copy of your own "
+                        "(BRIEF 579)")
+    snap = getattr(frozen, "_snap", None)
+    if snap is not None:
+        snap.dirty = True
+    caller = sys._getframe(2)
+    site = f"{os.path.basename(caller.f_code.co_filename)}:{caller.f_lineno}"
+    if site in _SAID_WRITES:
+        return
+    _SAID_WRITES.add(site)
+    log.warning("read-ahead: %s into a served snapshot at %s; made on this caller's "
+                "copy, the snapshot is not served again; stack: %s", how, site, _stack())
+
+
+def _soft_write(base: type, name: str) -> Any:
+    """A `base.name` that passes `_written_into` first."""
+    write = getattr(base, name)
+
+    def written(self: Any, *args: Any, **kwargs: Any) -> Any:
+        _written_into(self, f"{type(self).__name__}.{name}")
+        return write(self, *args, **kwargs)
+
+    written.__name__ = name
+    return written
+
+
 class FrozenRow(dict):
-    """BRIEF 579: a row of a served snapshot: a `dict` to every reader, and
-    every write raises. Made on the worker thread (`_frozen`), shared by
-    reference. `dict(row)` / `{**row}` is a plain top-level copy (its nested
-    values are still frozen); `thawed(row)` is a plain deep one."""
+    """BRIEF 579: a row of a served snapshot: a `dict` to every reader, made
+    on the worker thread (`_frozen`), shared by reference. A write is
+    `_written_into`'s: raised under test, soft live. `dict(row)` / `{**row}`
+    is a plain top-level copy (its nested values are still frozen);
+    `thawed(row)` is a plain deep one."""
 
-    __slots__ = ()
-
-    def _refuse(self, *_: Any, **__: Any) -> Any:
-        raise TypeError("read-ahead: a served row is a shared snapshot and cannot be "
-                        "changed; take thawed() for a copy of your own (BRIEF 579)")
-
-    __setitem__ = __delitem__ = __ior__ = _refuse
-    clear = pop = popitem = setdefault = update = _refuse
+    __slots__ = ("_snap",)
 
     def __copy__(self) -> dict[str, Any]:
         return dict(self)
@@ -386,18 +437,11 @@ class FrozenRow(dict):
 
 
 class FrozenRows(list):
-    """BRIEF 579: a served set of rows: a `list` to every reader, and every
-    write raises. A copy of it on the loop thread is 557's guard's
+    """BRIEF 579: a served set of rows: a `list` to every reader; a write is
+    `_written_into`'s. A copy of it on the loop thread is 557's guard's
     (`_copied_on_the_loop`)."""
 
-    __slots__ = ()
-
-    def _refuse(self, *_: Any, **__: Any) -> Any:
-        raise TypeError("read-ahead: served rows are a shared snapshot and cannot be "
-                        "changed; take thawed() for a copy of your own (BRIEF 579)")
-
-    __setitem__ = __delitem__ = __iadd__ = __imul__ = _refuse
-    append = extend = insert = pop = remove = clear = sort = reverse = _refuse
+    __slots__ = ("_snap",)
 
     def __copy__(self) -> list[Any]:
         #: A list of the same frozen rows: references, no row copied.
@@ -411,19 +455,33 @@ class FrozenRows(list):
         return (list, (_thaw(self),))
 
 
-def _frozen(value: Any) -> Any:
+for _name in ("__setitem__", "__delitem__", "__ior__", "clear", "pop", "popitem",
+              "setdefault", "update"):
+    setattr(FrozenRow, _name, _soft_write(dict, _name))
+for _name in ("__setitem__", "__delitem__", "__iadd__", "__imul__", "append", "extend",
+              "insert", "pop", "remove", "clear", "sort", "reverse"):
+    setattr(FrozenRows, _name, _soft_write(list, _name))
+del _name
+
+
+def _frozen(value: Any, snap: _Snapshot | None = None) -> Any:
     """BRIEF 579: `value` as an immutable snapshot, on the thread that read
-    it: every `dict` a `FrozenRow`, every `list` a `FrozenRows`, every tuple's
-    members frozen, a set a `frozenset`; anything else (str, numbers, None,
-    bytes) is already immutable and is kept. Already frozen: itself."""
+    it: every `dict` a `FrozenRow`, every `list` a `FrozenRows` (each marked
+    with `snap`), every tuple's members frozen, a set a `frozenset`; anything
+    else (str, numbers, None, bytes) is already immutable and is kept.
+    Already frozen: itself."""
     if isinstance(value, (FrozenRow, FrozenRows)):
         return value
     if isinstance(value, dict):
-        return FrozenRow({k: _frozen(v) for k, v in value.items()})
+        row = FrozenRow({k: _frozen(v, snap) for k, v in value.items()})
+        row._snap = snap
+        return row
     if isinstance(value, list):
-        return FrozenRows(_frozen(v) for v in value)
+        rows = FrozenRows(_frozen(v, snap) for v in value)
+        rows._snap = snap
+        return rows
     if isinstance(value, tuple):
-        return tuple(_frozen(v) for v in value)
+        return tuple(_frozen(v, snap) for v in value)
     if isinstance(value, (set, frozenset)):
         return frozenset(value)
     if value is None or isinstance(value, (str, bytes, int, float, complex)):
@@ -432,6 +490,14 @@ def _frozen(value: Any) -> Any:
     #: the snapshot's own copy, made here on the worker. One that cannot be
     #: copied raises, and is BRIEF 503's (`prefetch`: read directly).
     return copy.deepcopy(value)
+
+
+def _fresh_rows(rows: list[Any]) -> FrozenRows:
+    """A new served list of already-frozen rows (one caller's, by its own
+    call): its own list, the rows by reference."""
+    out = FrozenRows(rows)
+    out._snap = None
+    return out
 
 
 def _thaw(value: Any) -> Any:
@@ -527,6 +593,11 @@ class ReadAhead:
         #: on the worker thread instead; key -> that answer, for one caller.
         self._direct: set[str] = set()
         self._handed: dict[str, Any] = {}
+        #: BRIEF 579 (follow-up): each taken answer's mark, and its spare.
+        self._snaps: dict[str, _Snapshot] = {}
+        self._spares: dict[str, tuple[_Snapshot, Any]] = {}
+        #: BRIEF 579 (follow-up): answers a live write dirtied, not served again.
+        self.dirtied = 0
         #: BRIEF 503: the readers whose failure has been logged (once each).
         self._said: set[str] = set()
         #: BRIEF 503: failures seen, logged or not.
@@ -712,7 +783,7 @@ class ReadAhead:
             mine = [_frozen(r) for r in self._store.query(table, where={"id": ids})]
         for row in mine:
             merged[int(row["id"])] = row
-        return FrozenRows([merged[i] for i in sorted(merged, reverse=True)][:limit])
+        return _fresh_rows([merged[i] for i in sorted(merged, reverse=True)][:limit])
 
     # -- the two halves -------------------------------------------------------
     def prefetch(self) -> int:
@@ -721,6 +792,8 @@ class ReadAhead:
         fails here is read live in the tick, and fails there."""
         ahead: dict[str, tuple[tuple[int, ...], Any]] = {}
         handed: dict[str, Any] = {}
+        snaps: dict[str, _Snapshot] = {}
+        spares: dict[str, tuple[_Snapshot, Any]] = {}
         for key, (method, args, kwargs) in list(self._calls.items()):
             deps = self._depends(method, args, kwargs)
             if deps is None:
@@ -736,7 +809,13 @@ class ReadAhead:
                     #: BRIEF 579: the value the loop serves, made HERE, on
                     #: the worker that read it: an immutable snapshot every
                     #: caller is handed by reference (`_serve`).
-                    answer = _frozen(answer)
+                    #: BRIEF 579 (follow-up): and a SPARE, the same answer
+                    #: frozen again, served in its place if a live write
+                    #: dirties it (`_current`); both made here, off the loop.
+                    raw, snaps[key] = answer, _Snapshot()
+                    answer = _frozen(raw, snaps[key])
+                    spare = _Snapshot()
+                    spares[key] = (spare, _frozen(raw, spare))
                 except Exception as exc:  # noqa: BLE001 - BRIEF 503: said once
                     self._failed(method, args, "could not be served", exc)
                     self._direct.add(key)
@@ -746,6 +825,8 @@ class ReadAhead:
             else:
                 ahead[key] = (deps, answer)
         self._ahead = ahead
+        self._snaps = snaps
+        self._spares = spares
         self._handed = handed
         self.prefetched += len(ahead)
         return len(ahead)
@@ -862,13 +943,34 @@ class ReadAhead:
                 #: Not taken yet, or the tick's own write reached this member
                 #: (read as 557 reads it: the row its write left, or live).
                 return _MISSING
-            found = [r for r in self._ahead[scan_key][1]
-                     if isinstance(r, dict) and r.get("key") == member]
+            taken = self._current(scan_key)
+            if taken is _MISSING:
+                return _MISSING
+            found = [r for r in taken[1] if isinstance(r, dict) and r.get("key") == member]
             #: BRIEF 579: the scan's own frozen row, by reference.
             if method == "get":
                 return found[0] if found else None
-            return FrozenRows(found[:1] if limit is None else found[:min(1, limit)])
+            return _fresh_rows(found[:1] if limit is None else found[:min(1, limit)])
         return _MISSING
+
+    def _current(self, key: str) -> Any:
+        """BRIEF 579 (follow-up): `(deps, answer)` taken for `key`, or
+        `_MISSING`. An answer a live write dirtied (`_written_into`) is never
+        served again: its spare takes its place, once; with no spare left it
+        is dropped and the call is read as one not taken ahead."""
+        taken = self._ahead.get(key, _MISSING)
+        snap = self._snaps.get(key)
+        if taken is _MISSING or snap is None or not snap.dirty:
+            return taken
+        self.dirtied += 1
+        spare = self._spares.pop(key, None)
+        if spare is None:
+            self._ahead.pop(key, None)
+            self._snaps.pop(key, None)
+            return _MISSING
+        self._snaps[key] = spare[0]
+        self._ahead[key] = (taken[0], spare[1])
+        return self._ahead[key]
 
     def _call(self, method: str, args: tuple[Any, ...], kwargs: dict[str, Any]) -> Any:
         if method == "read":
@@ -932,7 +1034,7 @@ class ReadAhead:
                 self.served += 1
                 self.patched += 1
                 return own
-        taken = self._ahead.get(key, _MISSING)
+        taken = self._current(key)
         if taken is not _MISSING:
             deps, answer = taken
             try:
@@ -1086,7 +1188,7 @@ class ReadAhead:
     def describe(self) -> dict[str, int]:
         return {"served": self.served, "live": self.live, "prefetched": self.prefetched,
                 "patched": self.patched, "stale": self.stale, "failed": self.failed,
-                "scanned": self.scanned}
+                "scanned": self.scanned, "dirtied": self.dirtied}
 
     def __getattr__(self, name: str) -> Any:
         """The store's attribute. BRIEF 522: a READ the front has no method

@@ -307,3 +307,46 @@ def test_each_caller_that_mutated_its_served_row_edits_its_own_copy(
             call(ahead, now)
         assert ahead.served, ahead.describe()
         assert {k: ra._thaw(v[1]) for k, v in ahead._ahead.items()} == before
+
+
+# --------------------------------------------- 2c. a write fails soft live
+
+
+@pytest.mark.asyncio
+async def test_a_live_write_into_a_snapshot_is_said_once_and_breaks_nothing(
+        store, drained, monkeypatch, caplog) -> None:
+    """Live (`STRICT` False) a caller that writes into what it was served is
+    not broken: its write is made on the object it holds, the first write
+    per call site is said once, and the snapshot is never served again --
+    the next caller is handed the spare the worker froze with it (equal to
+    the store's rows), and once the spare is dirtied too the call is read
+    live. Under test the same write raises (`test_a_caller_that_mutates_...`).
+    MUTATION: drop the `snap.dirty = True` in `_written_into` and the next
+    caller is served the first caller's edit; raise in it live and the
+    caller breaks."""
+    monkeypatch.setattr(ra, "STRICT", False)
+    monkeypatch.setattr(ra, "_SAID_WRITES", set())
+    monkeypatch.setattr(ra, "_SAID_SITES", set())
+    _seed(store, 50)
+    want = store.query("state", where=SCAN_WHERE, order="key")
+    ahead = _ahead(store)
+    await _prefetched(ahead)
+    with caplog.at_level(logging.WARNING, logger="brain.store.read_ahead"):
+        with ahead.serving():
+            first = _scan(ahead)
+            for row in first[:3]:
+                row["json"]["status"] = "closed"           # one site, three writes
+            first.append({"key": "mine"})                  # a second site
+            assert first[0]["json"]["status"] == "closed" and first[-1] == {"key": "mine"}
+            second = _scan(ahead)
+            member = ahead.get("state", f"{PREFIX}00001")
+            assert second is not first and second == want, "the edit reached the next caller"
+            assert member == want[1] and member is second[1]
+            second.sort(key=lambda r: r["key"], reverse=True)   # the spare, dirtied
+            third = _scan(ahead)
+    said = [r.getMessage() for r in caplog.records
+            if "into a served snapshot" in r.getMessage()]
+    assert len(said) == 3, said
+    assert all("test_579" in m for m in said), said
+    assert third == want and ahead.live == 1 and ahead.dirtied == 2, ahead.describe()
+    assert not drained
