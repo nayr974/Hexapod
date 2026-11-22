@@ -238,7 +238,7 @@ def test_two_unprompted_lines_in_a_row_are_two_turns_in_order(store):
 def test_the_tail_never_opens_on_a_reply_without_its_question(store):
     asm = assembler(store)
     for i in range(history_mod.TAIL_MAX):
-        reply(store, f"r{i}", f"line {i} of his", f"reply {i} of mine")
+        reply(store, f"r{i}", f"line {i} of his", f"reply {i} of mine.")
         seal(asm)
     robot(store, "rb", "social", "The rain stopped.")
     seal(asm)
@@ -283,20 +283,48 @@ def test_a_cut_line_ends_where_it_was_cut_and_he_is_said_to_have_cut_in(store):
     assert history_mod.well_formed(built.messages) == []
 
 
-def test_a_run_that_called_a_tool_stays_in_the_system_history(store):
+def test_a_run_that_called_a_tool_is_shown_with_its_call_and_result(store):
     """581: "Searching", "I'll search", "Doing it" with no call after. A
-    reply shown as its spoken words without its call teaches that."""
+    reply shown as its spoken words without its call teaches that; the
+    bench's first run (r2.2, "Give me a sec, looking it up." then `stop`)
+    showed a tail holding no call at all teaches it too."""
     asm = assembler(store)
     reply(store, "r1", "hello", "Hi.")
     searched(store, "r2", "what's the weather in Vancouver",
              "Searching. It's eight degrees and raining.")
     seal(asm)
     built = turn(asm, store, "Thanks.")
-    assert "It's eight degrees" in system(built), "the tool run left the history"
-    assert all("eight degrees" not in text for _r, text in tail(built))
-    assert all("Hi." != text for _r, text in tail(built)), (
-        "a line older than the tool run is in the tail")
+    sent = built.messages[1:-1]
+    assert [m["role"] for m in sent] == ["user", "assistant", "user", "assistant", "tool",
+                                         "assistant"]
+    call = sent[3]
+    assert call["content"] == "Searching."
+    assert call["tool_calls"][0]["function"]["name"] == "web_search"
+    assert "Vancouver" in call["tool_calls"][0]["function"]["arguments"]
+    assert sent[4]["tool_call_id"] == call["tool_calls"][0]["id"]
+    assert '"ok": true' in sent[4]["content"]
+    assert sent[5] == {"role": "assistant", "content": "It's eight degrees and raining."}
+    assert "eight degrees" not in system(built), "the tool run is in the history AND the tail"
+    assert history_mod.well_formed(built.messages) == []
+    again = asm.build("Thanks.", speaker="Ryan", session_id=SESSION)
+    assert again.messages[:-1] == built.messages[:-1], "the ids moved between two builds"
+
+
+def test_a_reply_that_stopped_mid_sentence_is_not_a_turn_of_the_tail(store):
+    """The live window of 577's cuts (11-22 01:43Z): "What are you up" was
+    fed back as a whole assistant turn, and the next reply stopped the same
+    way ("I said up to. What are you up to"). It stays in the history."""
+    asm = assembler(store)
+    robot(store, "rp", "presence", "[EMOTION:sleepy] Hey Ryan.")
+    reply(store, "r1", "What's up, robot?", "[EMOTION:thinking] Hey. Not much. Been sitting here.")
+    reply(store, "r2", "Yeah.", "[EMOTION:thinking] What are you up")
+    seal(asm)
+    built = turn(asm, store, "What am I up for?")
+    assert all("What are you up" not in text for _r, text in tail(built))
+    assert "What are you up" in system(built)
     assert roles(built) == ["system", "user"]
+    assert history_mod.ends_a_sentence("[EMOTION:happy] Back again. [LOOK:ryan]")
+    assert not history_mod.ends_a_sentence("[EMOTION:sad")
 
 
 def test_a_bare_promise_is_not_an_assistant_turn_of_the_tail(store):
@@ -488,7 +516,7 @@ def test_a_tail_past_its_cap_rolls_over_once_and_not_every_turn(store):
     asm = assembler(store)
     systems = []
     for i in range(history_mod.TAIL_MAX + 4):
-        reply(store, f"r{i}", f"question {i}", f"answer {i}")
+        reply(store, f"r{i}", f"question {i}", f"answer {i}.")
         seal(asm)
         systems.append(system(asm.build("", session_id=SESSION, sealed_only=True)))
     changes = sum(1 for a, b in zip(systems, systems[1:], strict=False) if a != b)
@@ -585,7 +613,10 @@ def test_tail_messages_is_well_formed_over_any_sequence_of_lines():
             role = rnd.choice(("user", "assistant")) if his_turn else "assistant"
             lines.append(history_mod.TailLine(k, f"r{k}", role, f"line {k}", None, role == "user"
                                   and his_turn, source=source,
-                                  cut=role == "assistant" and rnd.random() < 0.3))
+                                  cut=role == "assistant" and rnd.random() < 0.3,
+                                  calls=({"name": "web_search", "arguments": {"q": k},
+                                          "result": {"ok": True}},)
+                                  if role == "assistant" and rnd.random() < 0.3 else ()))
         messages, owed = history_mod.tail_messages(lines)
         built = [{"role": "system", "content": "s"}, *messages]
         if built[-1]["role"] == "user":
@@ -704,7 +735,8 @@ async def test_the_per_turn_seal_warms_the_tail_through_the_reply(store, monkeyp
     before = len(brain.gateway.requests)
     result = await brain.per_turn_seal(SESSION)
     assert result.get("warm", {}).get("ok") is True, result
-    assert len(brain.gateway.requests) == before + 1
+    assert result["warm"]["pass_count"] >= 2, "the tail warm is one pass (brief 488)"
+    assert len(brain.gateway.requests) == before + result["warm"]["pass_count"]
     sent = brain.gateway.requests[-1].messages
     assert sent[-2] == {"role": "assistant", "content": "The hall light is on."}
     assert history_mod.well_formed(sent) == []

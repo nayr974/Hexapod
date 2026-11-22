@@ -1,0 +1,31 @@
+[
+ {
+  "role": "system",
+  "sha": "e629f18826feaf75",
+  "chars": 112879
+ },
+ {
+  "role": "assistant",
+  "content": "[EMOTION:sleepy] Hey Ryan."
+ },
+ {
+  "role": "user",
+  "content": "Ryan: What's up, robot?"
+ },
+ {
+  "role": "assistant",
+  "content": "[EMOTION:thinking] Hey. Not much. Been sitting here."
+ },
+ {
+  "role": "user",
+  "content": "Ryan: Yeah."
+ },
+ {
+  "role": "assistant",
+  "content": "[EMOTION:thinking] What are you up"
+ },
+ {
+  "role": "user",
+  "content": "Ryan: What am I up for?"
+ }
+]

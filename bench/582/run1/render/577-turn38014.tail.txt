@@ -1,0 +1,30 @@
+r there when what which who
+
+
+--- this turn (context for my reply, not said aloud) ---
+## Now
+Saturday, November 21, 2026 · 6:08 PM MST
+
+## Room model (live)
+Blind: no room model has been written yet.<|im_end|>
+<|im_start|>assistant
+<think>
+
+</think>
+
+[EMOTION:thinking] Got it. When you say what, I say happens.<|im_end|>
+<|im_start|>user
+Ryan: What?<|im_end|>
+<|im_start|>assistant
+<think>
+
+</think>
+
+[EMOTION:thinking] Happens.<|im_end|>
+<|im_start|>user
+Ryan: Why?<|im_end|>
+<|im_start|>assistant
+<think>
+
+</think>
+

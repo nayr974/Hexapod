@@ -1,0 +1,23 @@
+[
+ {
+  "role": "system",
+  "sha": "ae4f430f76d10901",
+  "chars": 52740
+ },
+ {
+  "role": "assistant",
+  "content": "[EMOTION:thinking] Got it. When you say what, I say happens."
+ },
+ {
+  "role": "user",
+  "content": "Ryan: What?"
+ },
+ {
+  "role": "assistant",
+  "content": "[EMOTION:thinking] Happens."
+ },
+ {
+  "role": "user",
+  "content": "Ryan: Why?"
+ }
+]

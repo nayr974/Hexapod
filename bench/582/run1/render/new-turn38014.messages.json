@@ -1,0 +1,27 @@
+[
+ {
+  "role": "system",
+  "sha": "959b652665770308",
+  "chars": 52568
+ },
+ {
+  "role": "user",
+  "content": "Ryan: No, we're just playing a game of you following my res my direction. So when I say what you're gonna say happens. Got it?"
+ },
+ {
+  "role": "assistant",
+  "content": "[EMOTION:thinking] Got it. When you say what, I say happens."
+ },
+ {
+  "role": "user",
+  "content": "Ryan: What?"
+ },
+ {
+  "role": "assistant",
+  "content": "[EMOTION:thinking] Happens."
+ },
+ {
+  "role": "user",
+  "content": "## Now\nSaturday, November 21, 2026 \u00b7 6:08 PM MST\n\n## Room model (live)\nBlind: no room model has been written yet.\n\nRyan: Why?"
+ }
+]

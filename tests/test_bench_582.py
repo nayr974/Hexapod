@@ -133,7 +133,7 @@ def test_the_bench_runs_both_shapes_end_to_end(tmp_path, monkeypatch, capsys):
     assert shapes == {"baseline", "new"}
     per_shape = sum(1 for step in bench.SCRIPT[0] + bench.SCRIPT[1] + bench.SCRIPT[2]
                     if step[0] != "robot")
-    assert sum(1 for r in rows if r["shape"] == "new") == per_shape
+    assert sum(1 for r in rows if r["shape"] == "new" and not r.get("replay")) == per_shape
     assert all(r["session"] if "session" in r else True for r in rows)
     searched = [r for r in rows if r["tool_calls"]]
     assert searched and all(c["name"] == "web_search" for r in searched
@@ -143,10 +143,16 @@ def test_the_bench_runs_both_shapes_end_to_end(tmp_path, monkeypatch, capsys):
     assert any(r["roles"][1:3] == ["user", "assistant"] for r in new), (
         "the new shape sent no conversation messages")
     assert all(r["roles"] == ["system", "user"] for r in rows if r["shape"] == "baseline")
+    warms = [p for r in rows if not r.get("replay") for p in r["warm"]["passes"]]
+    assert warms and all(len(r["warm"]["passes"]) <= 3 for r in rows if not r.get("replay"))
     for body in fake.chats:
         assert body["priority"] == 1
     summary = json.loads((out / "summary.json").read_text())
-    assert [s["shape"] for s in summary["shapes"]] == ["baseline", "new"]
+    assert [s["shape"] for s in summary["shapes"]] == [
+        "baseline", "new", "baseline (live replay)", "new (live replay)"]
+    replayed = [r for r in rows if r.get("replay")]
+    assert {r["shape"] for r in replayed} == {"baseline", "new"}
+    assert all(r["live_reply"] == "Yes to" for r in replayed), "the live reply was not kept"
     index = [json.loads(x) for x in (out / "render" / "index.jsonl").read_text().splitlines()]
     assert {e["shape"] for e in index} == {"baseline", "577", "new"}
     assert any(e["reply_cut_like"] for e in index)

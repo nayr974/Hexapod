@@ -18,6 +18,9 @@ What it does, and nothing else:
   the exact prompt of every turn of his in the live window (default 11-22
   01:08-01:44Z, read from the live store opened `?mode=ro`) under each shape,
   and the continuation prompt after the reply's first clause;
+* REPLAYS the live window (`render_live`): each turn of his there is sent
+  under each shape from the live conversation exactly as it stood, so a shape
+  is asked to answer the context 577 cut in, not only the bench's script;
 * writes raw JSONL under `--out` and prints, per shape, the cut replies
   (finish `stop`, under 20 completion tokens, no terminal punctuation), the
   promised tool calls not made, and the uncached prompt tokens and TTFT of
@@ -65,6 +68,7 @@ WRITER = "tools.bench_582"
 CUT_TOKENS = 20
 TERMINAL = tuple(".!?…\"')”’*")
 TURN_GAP_S = 12.0
+WARM_PASSES = 3
 RUN_GAP_S = 900.0
 DEFAULT_WINDOW = ("2026-11-22T01:08:00", "2026-11-22T01:44:59")
 GREETING = "[EMOTION:happy] Back again. [LOOK:ryan]"
@@ -532,18 +536,27 @@ def build(asm: Any, shape: str, words: str, now: float, *, sealed: bool = False)
 
 def seal_and_warm(engine: Engine, asm: Any, shape: str, counter: Any, now: float,
                   tools: Any) -> dict[str, Any]:
-    """`Brain.per_turn_seal`, one pass: seal if a line joined, then warm."""
-    out: dict[str, Any] = {"sealed": False}
+    """`Brain.per_turn_seal`: seal if a line joined, then warm, repeated to a
+    stable `cached_tokens` (at most three passes) as the brain's reseal and
+    tail warms are (`warm_prefix(repeat=True)`, brief 488: one pass does not
+    cache the block it ends in)."""
+    out: dict[str, Any] = {"sealed": False, "passes": []}
     region = asm.refresh_history(SESSION, now=now)
     if region is not None and region.needs_reseal:
         asm.seal_history(SESSION, counter)
         out["sealed"] = True
     messages, _ = build(asm, shape, "", now, sealed=True)
-    warm = engine.chat(messages, tools=tools, max_tokens=8, kind="warm")
-    usage = warm.get("usage") or {}
-    out.update(prompt_tokens=usage.get("prompt_tokens"),
-               cached_tokens=(usage.get("prompt_tokens_details") or {}).get("cached_tokens"),
-               ms=warm.get("ms"), error=warm.get("error"))
+    previous = None
+    for _ in range(WARM_PASSES):
+        warm = engine.chat(messages, tools=tools, max_tokens=8, kind="warm")
+        usage = warm.get("usage") or {}
+        cached = (usage.get("prompt_tokens_details") or {}).get("cached_tokens")
+        out["passes"].append({"prompt_tokens": usage.get("prompt_tokens"),
+                              "cached_tokens": cached, "ms": warm.get("ms"),
+                              "error": warm.get("error")})
+        if warm.get("error") or cached is None or cached == previous:
+            break
+        previous = cached
     return out
 
 
@@ -734,10 +747,18 @@ def render_prompt(engine: Engine, messages: list[dict[str, Any]], tools: Any, *,
 
 
 def render_live(engine: Engine, args: argparse.Namespace, tools: Any, counter: Any,
-                root: pathlib.Path, out: pathlib.Path, shapes: Sequence[str]) -> None:
+                root: pathlib.Path, out: pathlib.Path, shapes: Sequence[str], *,
+                replay: Sequence[str] = (), raw: Any = None, min_chars: int = 0,
+                deadline: float = float("inf")) -> list[dict[str, Any]]:
     """Every turn of his in the live window, as each shape would have sent it,
     through the engine's own template; and the continuation after the reply's
-    first clause, which is the request whose `stop` 581 counted."""
+    first clause, which is the request whose `stop` 581 counted.
+
+    THE REPLAY (shapes in `replay`): at each of those turns the shape's
+    request is also SENT, from the live conversation exactly as it stood (the
+    live rows, the live replies, the live promises and cut lines, never the
+    model's new reply), so "does this shape cut where 577 cut live" is asked
+    of the live context itself and not of the bench's script."""
     from brain.turn.pacing import cut_at_first_clause
 
     live = read_live_window(pathlib.Path(args.live_db).expanduser(), args.window)
@@ -746,7 +767,8 @@ def render_live(engine: Engine, args: argparse.Namespace, tools: Any, counter: A
     turns = live["turns"]
     replies = {t["run_id"]: t for t in turns if t["role"] == "assistant" and t["run_id"]}
     index = []
-    for shape in shapes:
+    rows: list[dict[str, Any]] = []
+    for shape in list(dict.fromkeys([*shapes, *replay])):
         asm = make_assembler(args, counter)
         store = open_temp_store(root, f"render-{shape}")
         clock = Clock(0.0)
@@ -791,13 +813,30 @@ def render_live(engine: Engine, args: argparse.Namespace, tools: Any, counter: A
                 if not his:
                     continue
                 messages, _built = build(asm, shape, row["text"] or "", clock.now)
+                answer = replies.get(row["run_id"])
+                said = (answer or {}).get("text") or ""
+                if shape in replay and time.monotonic() < deadline:
+                    result = generate(engine, messages, tools, min_chars=min_chars,
+                                      budget=args.max_tokens, hold=args.pacing == "hold")
+                    entry = {"shape": shape, "replay": True, "run": "live",
+                             "step": row["id"], "kind": "his", "words": row["text"],
+                             "live_reply": said, "roles": [m["role"] for m in messages],
+                             **result}
+                    rows.append(entry)
+                    if raw is not None:
+                        raw.write(json.dumps({**entry, "messages": wire_view(messages)}) + "\n")
+                        raw.flush()
+                    flag = " CUT" if result["cut"] else ""
+                    flag += " PROMISE-UNKEPT" if result["promise_unkept"] else ""
+                    print(f"[{shape} replay] {row['id']} tok={result['completion_tokens']}"
+                          f"{flag}: {result['spoken'][:70]!r}", flush=True)
+                if shape not in shapes:
+                    continue
                 name = f"{shape}-turn{row['id']}"
                 (out / "render" / f"{name}.messages.json").write_text(
                     json.dumps(wire_view(messages), indent=1))
                 text = render_prompt(engine, messages, tools)
                 (out / "render" / f"{name}.prompt.txt").write_text(text)
-                answer = replies.get(row["run_id"])
-                said = (answer or {}).get("text") or ""
                 head = cut_at_first_clause(said)[0] or said
                 if head:
                     cont = render_prompt(engine, [*messages, {"role": "assistant",
@@ -818,13 +857,15 @@ def render_live(engine: Engine, args: argparse.Namespace, tools: Any, counter: A
         for entry in index:
             fh.write(json.dumps(entry) + "\n")
     print(f"render: {len(index)} prompts under {out / 'render'}")
+    return rows
 
 
 # ------------------------------------------------------------------ the summary
 
 
-def summarise(rows: list[dict[str, Any]], shape: str) -> dict[str, Any]:
-    mine = [r for r in rows if r["shape"] == shape]
+def summarise(rows: list[dict[str, Any]], shape: str, *, replay: bool = False
+              ) -> dict[str, Any]:
+    mine = [r for r in rows if r["shape"] == shape and bool(r.get("replay")) == replay]
     clean = [r for r in mine if not r["polluted"] and r["uncached_tokens"] is not None]
 
     def stats(values: list[float]) -> dict[str, Any]:
@@ -837,7 +878,7 @@ def summarise(rows: list[dict[str, Any]], shape: str) -> dict[str, Any]:
                 "max": values[-1]}
 
     return {
-        "shape": shape, "turns": len(mine),
+        "shape": shape + (" (live replay)" if replay else ""), "turns": len(mine),
         "cut": [f"r{r['run']}.{r['step']} {r['words']!r} -> {r['spoken']!r} "
                 f"({r['completion_tokens']} tok)" for r in mine if r["cut"]],
         "promise_unkept": [f"r{r['run']}.{r['step']} {r['spoken']!r}" for r in mine
@@ -867,6 +908,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                         metavar=("FROM_TS", "TO_TS"))
     parser.add_argument("--no-render", action="store_true")
     parser.add_argument("--render-only", action="store_true")
+    parser.add_argument("--no-replay", action="store_true",
+                        help="render the live window without sending its turns")
     parser.add_argument("--runs", type=int, default=0, help="first N runs only (0: all)")
     parser.add_argument("--max-tokens", type=int, default=512)
     parser.add_argument("--priority", type=int, default=1)
@@ -909,17 +952,27 @@ def main(argv: Sequence[str] | None = None) -> int:
         (out / "meta.json").write_text(json.dumps(meta, indent=1))
         print(f"engine {engine.url} model {engine.model}; {len(tools)} tool specs; "
               f"block {args.block}")
-        if not args.no_render:
-            render_live(engine, args, tools or None, counter, root, out,
-                        [s for s in args.render_shapes.split(",") if s])
+        from brain.turn.pacing import PacingConfig
+
+        min_chars = (args.first_min_chars if args.first_min_chars is not None
+                     else PacingConfig().first_clause_min_chars)
+        shapes = [s for s in args.shapes.split(",") if s]
         rows: list[dict[str, Any]] = []
-        if not args.render_only:
-            with (out / "turns.jsonl").open("w") as raw:
-                for shape in [s for s in args.shapes.split(",") if s]:
+        with (out / "turns.jsonl").open("w") as raw:
+            if not args.no_render:
+                rows += render_live(engine, args, tools or None, counter, root, out,
+                                    [s for s in args.render_shapes.split(",") if s],
+                                    replay=[] if args.no_replay else shapes, raw=raw,
+                                    min_chars=min_chars, deadline=deadline)
+            if not args.render_only:
+                for shape in shapes:
                     rows += run_shape(engine, args, shape, tools or None, counter, root,
                                       raw, deadline)
-        summary = {"shapes": [summarise(rows, s) for s in args.shapes.split(",") if s],
-                   "calls": engine.calls, "minutes": round((time.time() - started) / 60, 2)}
+        blocks = [summarise(rows, s) for s in shapes]
+        blocks += [summarise(rows, s, replay=True) for s in shapes
+                   if any(r.get("replay") and r["shape"] == s for r in rows)]
+        summary = {"shapes": blocks, "calls": engine.calls,
+                   "minutes": round((time.time() - started) / 60, 2)}
     (out / "summary.json").write_text(json.dumps(summary, indent=1))
     for block in summary["shapes"]:
         print(f"\n== {block['shape']}: {block['turns']} turns, {len(block['cut'])} cut, "

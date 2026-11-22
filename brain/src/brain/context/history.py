@@ -161,6 +161,7 @@ from __future__ import annotations
 
 import dataclasses
 import datetime
+import json
 import logging
 import math
 import re
@@ -179,7 +180,7 @@ from ..row_keys import (
 )
 from .align import ALIGN_HEAD, AlignedPrefix, PrefixAligner, align_filler
 from .blocks import WORDS_PER_TOKEN
-from .emotion_tags import spoken_len, strip_unknown_brackets
+from .emotion_tags import spoken_len, strip_tags, strip_unknown_brackets
 
 _LOG = logging.getLogger(__name__)
 
@@ -2464,11 +2465,15 @@ class SessionHistory:
 #: conversation real messages and 13 of 33 replies then ended after 11-16
 #: tokens (581, reverted). 582 keeps the messages and changes what they say:
 #:
-#: * FAITHFUL TO WHAT WAS GENERATED. A run that called a tool, or opened on a
-#:   look-it-up promise, is never an assistant message of the tail: the call
-#:   and its result are not on the row, and the spoken words alone ("Searching")
-#:   teach "say Searching and stop". Such a run and everything before it stay
-#:   in the system history (`tail_start`), which already renders it as a line.
+#: * FAITHFUL TO WHAT WAS GENERATED. A run that called a tool is shown with
+#:   its calls and their results in the template's own roles (`tail_messages`:
+#:   the promise it opened on, the assistant's `tool_calls`, one `tool` message
+#:   per call from `tool_calls`, then the rest of the reply), never as its
+#:   spoken words alone ("Searching"), which teach "say Searching and stop". A
+#:   promise with NO call after it (a bare promise) is never a turn of the
+#:   tail: it and everything before it stay in the system history
+#:   (`tail_start`). The bench's first run (582 results) showed the tail
+#:   holding no call at all teaches the same thing: a promise, then `stop`.
 #: * A CUT LINE ends where his barge-in cut it, with NO mark of its own (the
 #:   model never wrote one), and the next user message opens with `CUT_NOTE`:
 #:   an interruption by him, never a way of speaking.
@@ -2506,6 +2511,9 @@ NO_TAIL_SESSIONS = frozenset({"reachy-iv"})
 #: because that module imports the mind loop; held equal by 582's test.
 SPEECH_OUTCOME_EVENT = "speech_outcome_set"
 SPEECH_OUTCOME_SPOKEN_CHARS = "spoken_chars"
+#: The calls one tail line shows, and the characters of one result it keeps.
+TAIL_CALLS_MAX = 8
+TAIL_RESULT_CHARS = 1200
 #: What opens the user message after a line his barge-in cut.
 CUT_NOTE = ("(he talked over you there, so you stopped; he heard only what you had "
             "said up to that point)")
@@ -2518,6 +2526,19 @@ STAND_IN_BY_SOURCE: dict[str, str] = {
 #: Appended to his user message when the robot's next line was not an answer
 #: to it (his turn's reply was never delivered, then it spoke up on its own).
 STAND_IN_AFTER_HIM = "(you did not answer that; a little later you spoke up on your own)"
+
+
+#: What a finished spoken line ends on, once its tags are stripped.
+SENTENCE_ENDS = tuple(".!?\u2026\"')\u201d\u2019*~")
+
+
+def ends_a_sentence(text: str) -> bool:
+    """BRIEF 582: does `text` (a reply, tags kept) end on a sentence end?
+    The live window of 577's cuts (582 results) shows a reply that stopped
+    mid-sentence ("What are you up") fed back as a whole turn, and the next
+    reply stopping the same way ("I said up to. What are you up to")."""
+    said = strip_tags(text).rstrip()
+    return not said or said.endswith(SENTENCE_ENDS)
 
 
 def cut_line(text: str, spoken_chars: int | None) -> str:
@@ -2566,15 +2587,24 @@ class TailLine:
     source: str = ""
     cut: bool = False
     tool: bool = False
+    #: BRIEF 582: the reply stopped mid-sentence on its own (not his cut):
+    #: no sentence end once its tags are stripped. Like a bare promise it is
+    #: never a turn of the tail (`tail_start`).
+    unfinished: bool = False
+    #: BRIEF 582: the run's executed calls, `{name, arguments, result}`
+    #: (`tool_calls` rows, oldest first); `tool` is then False.
+    calls: tuple[Mapping[str, Any], ...] = ()
 
 
 def tail_lines(rows: Sequence[Mapping[str, Any]], *, robot_label: str = DEFAULT_ROBOT_LABEL,
                cut_points: Mapping[int, int] | None = None,
-               tool_runs: frozenset[str] | set[str] = frozenset()) -> list[TailLine]:
+               tool_calls: Mapping[str, Sequence[Mapping[str, Any]]] | None = None
+               ) -> list[TailLine]:
     """`rows` (one session's labelled `turns`, OLDEST FIRST) as the lines they
     were, oldest first, and nothing for a row that is not a line of the
     conversation. Pure."""
     cuts = cut_points or {}
+    calls_by_run = tool_calls or {}
     sources = {str(r.get("run_id")): str(r.get("source") or "") for r in rows
                if r.get("role") == "user" and r.get("run_id")}
     answered = {str(r.get("run_id")) for r in rows
@@ -2596,11 +2626,12 @@ def tail_lines(rows: Sequence[Mapping[str, Any]], *, robot_label: str = DEFAULT_
             raw = str(row.get("text") or "")
             line = said_line(row, cuts.get(row_id))
             if line:
-                tool = bool(run and run in tool_runs) or opens_with_promise(
-                    strip_unknown_brackets(raw))
+                calls = tuple(calls_by_run.get(run or "", ()))
+                tool = not calls and opens_with_promise(strip_unknown_brackets(raw))
+                cut = row.get("speech_outcome") == "cut"
                 out.append(TailLine(row_id, run, "assistant", line, line_epoch(row), False,
-                                    source=source, cut=row.get("speech_outcome") == "cut",
-                                    tool=tool))
+                                    source=source, cut=cut, tool=tool, calls=calls,
+                                    unfinished=not cut and not ends_a_sentence(line)))
             continue
         if role != "user":
             continue
@@ -2635,14 +2666,15 @@ def in_hand(lines: Sequence[TailLine]) -> int:
 
 def tail_start(rows: Sequence[Mapping[str, Any]], *, now: float,
                robot_label: str = DEFAULT_ROBOT_LABEL, hold: int = 0,
-               tool_runs: frozenset[str] | set[str] = frozenset()) -> int:
+               tool_calls: Mapping[str, Sequence[Mapping[str, Any]]] | None = None) -> int:
     """BRIEF 582: the first row id of the tail over `rows` (one session's
     labelled `turns`, OLDEST FIRST, the newest `TAIL_SCAN`). Every row from it
     on is held out of the region. Pure.
 
     Walking back from the newest line: the idle gap, his arrival, the current
-    `hold` and a tool run each end the tail. It is the tail it was (the hold
-    does not move) until one of those happens or it passes `TAIL_MAX` lines,
+    `hold`, a bare promise and an unfinished reply each end the tail. It is
+    the tail it was (the hold does not move) until one of those happens or it
+    passes `TAIL_MAX` lines,
     when it keeps the newest `TAIL_KEEP`. It never opens on a reply whose
     question it left out. With no line, the turn in hand's first row, or the
     next row id: the next exchange is the tail's.
@@ -2653,14 +2685,14 @@ def tail_start(rows: Sequence[Mapping[str, Any]], *, now: float,
     arrival = max((int(r.get("id") or 0) for r in rows
                    if r.get("role") == "user" and r.get("source") == PRESENCE_SOURCE),
                   default=0)
-    lines = tail_lines(rows, robot_label=robot_label, tool_runs=tool_runs)
+    lines = tail_lines(rows, robot_label=robot_label, tool_calls=tool_calls)
     hand = in_hand(lines)
     body = lines[:len(lines) - hand] if hand else list(lines)
     held = lines[len(body):]
     ref = next((line.at for line in held if line.at is not None), now)
     kept: list[TailLine] = []
     for line in reversed(body):
-        if line.row_id < hold or line.row_id < arrival or line.tool:
+        if line.row_id < hold or line.row_id < arrival or line.tool or line.unfinished:
             break
         if line.at is not None and ref - line.at > TAIL_IDLE_S:
             break
@@ -2686,7 +2718,7 @@ def tail_start(rows: Sequence[Mapping[str, Any]], *, now: float,
     return min(first.row_id, note)
 
 
-def tail_messages(lines: Sequence[TailLine]) -> tuple[list[dict[str, str]], str]:
+def tail_messages(lines: Sequence[TailLine]) -> tuple[list[dict[str, Any]], str]:
     """BRIEF 582: the tail's lines as chat messages, and the note owed to the
     user message that follows them ("" or `CUT_NOTE`). Pure.
 
@@ -2696,7 +2728,7 @@ def tail_messages(lines: Sequence[TailLine]) -> tuple[list[dict[str, str]], str]
     two turns in a row are one user message; an unprompted line gets its
     stand-in; a cut line's note opens the next user message.
     """
-    out: list[dict[str, str]] = []
+    out: list[dict[str, Any]] = []
     pending = ""
     for line in lines:
         if line.role == "user":
@@ -2716,10 +2748,47 @@ def tail_messages(lines: Sequence[TailLine]) -> tuple[list[dict[str, str]], str]
             out.append({"role": "user",
                         "content": f"{pending}\n{stand_in}" if pending else stand_in})
         pending = ""
-        out.append({"role": "assistant", "content": line.content})
+        if line.calls:
+            out.extend(tool_run_messages(line))
+        else:
+            out.append({"role": "assistant", "content": line.content})
         if line.cut:
             pending = CUT_NOTE
     return out, pending
+
+
+def _json_text(value: Any) -> str:
+    if isinstance(value, str):
+        return value
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, default=str)
+
+
+def tool_run_messages(line: TailLine) -> list[dict[str, Any]]:
+    """BRIEF 582: a run that called tools, as the engine sent it: the words
+    said before the call (its first sentence, when more follows) with
+    the `tool_calls`, one `tool` message per result, then the rest of the
+    reply. Ids are the row's own, so the bytes are the same every turn."""
+    text = line.content
+    before, after = "", text
+    #: The row keeps the words, not where the call fell. On the hold path the
+    #: call lands on the continuation, after the first sentence was spoken
+    #: (`RunEngine._stream`), so that sentence goes before the call.
+    match = re.match(r"^(.*?[.!?\u2026])\s+(\S.*)$", text, re.S)
+    if match:
+        before, after = match.group(1), match.group(2)
+    ids = [f"call_{line.row_id}_{i}" for i in range(len(line.calls))]
+    out: list[dict[str, Any]] = [{
+        "role": "assistant", "content": before,
+        "tool_calls": [{"id": ident, "type": "function", "function": {
+            "name": str(call.get("name") or ""),
+            "arguments": _json_text(call.get("arguments") or {})}}
+            for ident, call in zip(ids, line.calls, strict=True)]}]
+    for ident, call in zip(ids, line.calls, strict=True):
+        out.append({"role": "tool", "tool_call_id": ident,
+                    "content": _clip(_json_text(call.get("result") or ""),
+                                     TAIL_RESULT_CHARS)})
+    out.append({"role": "assistant", "content": after})
+    return out
 
 
 def well_formed(messages: Sequence[Mapping[str, Any]]) -> list[str]:
@@ -3014,24 +3083,30 @@ class HistorySource:
         start = tail_start(ordered,
                            now=time.time() if now is None else float(now),
                            robot_label=history.robot_label, hold=history.hold_from,
-                           tool_runs=self.tool_runs(ordered, since=history.hold_from))
+                           tool_calls=self.tool_calls_of(ordered, since=history.hold_from))
         history.hold_from = max(history.hold_from, start, history.last_row_id + 1)
         return history.hold_from
 
-    def tool_runs(self, rows: Sequence[Mapping[str, Any]], *, since: int = 0) -> set[str]:
-        """BRIEF 582: the runs among `rows`' assistant rows from id `since` on
-        that executed a tool (`tool_calls`, indexed on `run_id`). Never
-        raises: an unread table is a run that called none."""
-        out: set[str] = set()
+    def tool_calls_of(self, rows: Sequence[Mapping[str, Any]], *,
+                      since: int = 0) -> dict[str, list[dict[str, Any]]]:
+        """BRIEF 582: `run_id -> its executed calls` (`tool_calls`, indexed on
+        `run_id`, oldest first) for `rows`' assistant rows from id `since` on.
+        Never raises: an unread table is a run that called none."""
+        out: dict[str, list[dict[str, Any]]] = {}
         for row in rows:
             run = row.get("run_id")
             if row.get("role") != "assistant" or not run or int(row.get("id") or 0) < since:
                 continue
             try:
-                if self.store.query("tool_calls", where={"run_id": str(run)}, limit=1):
-                    out.add(str(run))
+                found = self.store.query("tool_calls", where={"run_id": str(run)},
+                                         order="id asc", limit=TAIL_CALLS_MAX)
             except Exception:  # noqa: BLE001 - a store hiccup must not cost a turn
                 self.log.debug("history: tool_calls unreadable for %s", run, exc_info=True)
+                continue
+            if found:
+                out[str(run)] = [{"name": str(c.get("name") or ""),
+                                  "arguments": c.get("arguments"),
+                                  "result": c.get("error") or c.get("result")} for c in found]
         return out
 
     def tail(self, history: SessionHistory) -> list[TailLine]:
@@ -3056,7 +3131,8 @@ class HistorySource:
         rows = [self.labelled([r])[0] if r.get("role") == "user"
                 and str(r.get("source") or "") in HIS_TURN_SOURCES else r for r in rows]
         lines = tail_lines(rows, robot_label=history.robot_label,
-                           cut_points=self.cut_points(cut) if cut else None)
+                           cut_points=self.cut_points(cut) if cut else None,
+                           tool_calls=self.tool_calls_of(rows))
         hand = in_hand(lines)
         return lines[:len(lines) - hand] if hand else lines
 

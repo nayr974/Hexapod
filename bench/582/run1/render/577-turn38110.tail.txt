@@ -1,0 +1,46 @@
+. I'll go counter that now.
+
+
+--- this turn (context for my reply, not said aloud) ---
+## Now
+Saturday, November 21, 2026 · 6:43 PM MST
+
+## Room model (live)
+Blind: no room model has been written yet.<|im_end|>
+<|im_start|>assistant
+<think>
+
+</think>
+
+[EMOTION:sleepy] Hey Ryan.<|im_end|>
+<|im_start|>user
+Ryan: What's up, robot?<|im_end|>
+<|im_start|>assistant
+<think>
+
+</think>
+
+[EMOTION:thinking] Hey. Not much. Been sitting here.<|im_end|>
+<|im_start|>user
+Ryan: Yeah.<|im_end|>
+<|im_start|>assistant
+<think>
+
+</think>
+
+[EMOTION:thinking] What are you up<|im_end|>
+<|im_start|>user
+Ryan: What am I up for?<|im_end|>
+<|im_start|>assistant
+<think>
+
+</think>
+
+[EMOTION:thinking] I said up to. What are you up to<|im_end|>
+<|im_start|>user
+Ryan: Transferring money on my bank. Yeah.<|im_end|>
+<|im_start|>assistant
+<think>
+
+</think>
+

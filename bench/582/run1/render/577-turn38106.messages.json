@@ -1,0 +1,23 @@
+[
+ {
+  "role": "system",
+  "sha": "08c285173eaf7717",
+  "chars": 112879
+ },
+ {
+  "role": "assistant",
+  "content": "[EMOTION:sleepy] Hey Ryan."
+ },
+ {
+  "role": "user",
+  "content": "Ryan: What's up, robot?"
+ },
+ {
+  "role": "assistant",
+  "content": "[EMOTION:thinking] Hey. Not much. Been sitting here."
+ },
+ {
+  "role": "user",
+  "content": "Ryan: Yeah."
+ }
+]

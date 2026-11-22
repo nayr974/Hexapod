@@ -1,0 +1,43 @@
+[
+ {
+  "role": "system",
+  "sha": "a10435f4e27b14ae",
+  "chars": 108510
+ },
+ {
+  "role": "user",
+  "content": "Ryan: You finally got it."
+ },
+ {
+  "role": "assistant",
+  "content": "[EMOTION:happy] Took long enough."
+ },
+ {
+  "role": "user",
+  "content": "Ryan: Anything going on in Sidney today?"
+ },
+ {
+  "role": "assistant",
+  "content": "[EMOTION:curious] Let me look into it."
+ },
+ {
+  "role": "user",
+  "content": "Ryan: Look into it then."
+ },
+ {
+  "role": "assistant",
+  "content": "[EMOTION:thinking] On it."
+ },
+ {
+  "role": "user",
+  "content": "Ryan: You're not on it."
+ },
+ {
+  "role": "assistant",
+  "content": "[EMOTION:thinking] Right, I'm on it now \u2014 giving Sidney a quick look. [EMOTION:thinking] Nothing came back for Sidney BC. Want me to try the Times Colonist instead, or check a specific event?"
+ },
+ {
+  "role": "user",
+  "content": "Ryan: Sure."
+ }
+]

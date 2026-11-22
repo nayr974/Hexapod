@@ -1,0 +1,42 @@
+{
+ "engine": "http://127.0.0.1:18300",
+ "model": "qwen3.8-flash-next",
+ "block": 1600,
+ "tools": [
+  "briefing_read",
+  "camera",
+  "deep_think",
+  "enrol_face",
+  "forget_fact",
+  "intend",
+  "mark_moment",
+  "note_curiosity",
+  "recall_memory",
+  "remember_fact",
+  "rest",
+  "task",
+  "web_fetch",
+  "web_search"
+ ],
+ "sampling": {},
+ "thinking": false,
+ "pacing": "hold",
+ "priority": 1,
+ "session": "bench-582",
+ "argv": [
+  "/tmp/bench582/tools/bench_582.py",
+  "--engine",
+  "http://127.0.0.1:18300",
+  "--out",
+  "/tmp/bench582/out",
+  "--shapes",
+  "baseline,new,577",
+  "--block",
+  "1600",
+  "--max-minutes",
+  "50",
+  "--live-db",
+  "/home/ryan/.local/share/hexapod/hexapod.db"
+ ],
+ "started": "2026-11-22T03:55:50.637097+00:00"
+}

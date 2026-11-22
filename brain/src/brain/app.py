@@ -6216,13 +6216,15 @@ class Brain:
         #: run adds nothing to seal, so the reseal above warms nothing; the
         #: warm here carries the tail through the reply just delivered
         #: (`build(sealed_only=True)` on this shape), so the next turn's
-        #: request is cached up to his new message. One pass; a reply still
-        #: speaking defers it to its last audio chunk (`_defer_warm`).
+        #: request is cached up to his new message. Repeated to stable as a
+        #: reseal's warm is (brief 488): one pass does not cache the block it
+        #: ends in. A reply still speaking defers it to its last audio chunk
+        #: (`_defer_warm`).
         warmed = any(isinstance(s, Mapping) and "warm" in s
                      for s in result.get("seals", ()))
         if (not warmed and not self._stopped and self.config.prefix_warm
                 and self._holds_tail(session_id)):
-            result["warm"] = await self.warm_prefix(session_id)
+            result["warm"] = await self.warm_prefix(session_id, repeat=True)
         return result
 
     def _holds_tail(self, session_id: str) -> bool:

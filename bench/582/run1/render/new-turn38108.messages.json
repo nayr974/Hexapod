@@ -1,0 +1,35 @@
+[
+ {
+  "role": "system",
+  "sha": "4c8b422d4f276e6c",
+  "chars": 109210
+ },
+ {
+  "role": "user",
+  "content": "(he came into the room; nobody had said anything to you yet)"
+ },
+ {
+  "role": "assistant",
+  "content": "[EMOTION:sleepy] Hey Ryan."
+ },
+ {
+  "role": "user",
+  "content": "Ryan: What's up, robot?"
+ },
+ {
+  "role": "assistant",
+  "content": "[EMOTION:thinking] Hey. Not much. Been sitting here."
+ },
+ {
+  "role": "user",
+  "content": "Ryan: Yeah."
+ },
+ {
+  "role": "assistant",
+  "content": "[EMOTION:thinking] What are you up"
+ },
+ {
+  "role": "user",
+  "content": "## Now\nSaturday, November 21, 2026 \u00b7 6:43 PM MST\n\n## Room model (live)\nBlind: no room model has been written yet.\n\nRyan: What am I up for?"
+ }
+]

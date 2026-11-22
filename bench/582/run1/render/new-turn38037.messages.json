@@ -1,0 +1,27 @@
+[
+ {
+  "role": "system",
+  "sha": "40d738f6ba0594ef",
+  "chars": 73185
+ },
+ {
+  "role": "user",
+  "content": "Ryan: Sure."
+ },
+ {
+  "role": "assistant",
+  "content": "[EMOTION:thinking] Yeah, I'm actually doing it now"
+ },
+ {
+  "role": "user",
+  "content": "Ryan: As you don't do it."
+ },
+ {
+  "role": "assistant",
+  "content": "[EMOTION:thinking] I did do it, but nothing useful came back for Sidney. I can check the Times Colonist now"
+ },
+ {
+  "role": "user",
+  "content": "## Now\nSaturday, November 21, 2026 \u00b7 6:10 PM MST\n\n## Room model (live)\nBlind: no room model has been written yet.\n\nRyan: Yes."
+ }
+]
