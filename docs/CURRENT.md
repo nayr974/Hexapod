@@ -2707,6 +2707,9 @@ ritual beat; curiosity budgets are a per-tick offer view; left as views/historie
 residents' voiced lines. Goal steps are ONE shared pressure (2.0, half-life 2.4 h): about 10 a day whatever
 the number of goals (30 goals: 10, was 60), an answered goal (want 3.0) stepping on top; the goals prompt
 shows the freshest 5.
+DECISION 210 (2026-11-22 19:32Z): HIS WISH, speak up more over what it notices, interesting without annoying; three
+proposals put to him (awake while present; remarks on what it notices at a natural break; silent acts while
+muted), HIS GO awaited, nothing briefed.
 Next: 591; the 11-23 08:45Z window read; HIS REPORT whether it now asks him things; 549 on a go; HIS WORD on rest-while-present and the mute damper; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.

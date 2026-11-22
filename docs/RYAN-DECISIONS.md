@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 210. Speak up more over what it notices (his own session, 2026-11-22 19:32Z)
+
+**What.** After 585, 589 and 590 (questions and wants no longer dropped by a count). **His words:** "I would still like the robot to speak up more often over things it notices. How can we make the robot more interesting without making it annoying?" **Effect.** A standing wish, and a question put back to him as three proposals awaiting his go: awake while he is present; a remark on what it notices, at a natural break; silent acts while muted. Nothing briefed until he chooses.
+
 ### 209. A breakdown of the response time (his own session, 2026-11-22 09:44Z)
 
 **What.** After 583 brought the reply's start back to the old shape's. **His words:** "let's do a breakdown of where the response time comes from right now, between the text model generation and tts". **Effect.** Brief 587, a read: one voice turn from his last word to sound at the speaker as spans that add up, his live turns and the bench script; ahead of 585.
