@@ -2688,6 +2688,12 @@ cuts nothing (CAP, `_ageing`, `_spent_reaction` gone); an item leaves by sweep o
 (the 2,900 creates a day were the cap's churn); steady state expected 70-90 items (58 live). The moment is
 offered every due item by want; `mind.say`'s prompt showed the 6 OLDEST, now the 6 highest. Other
 count-based drops listed, none built: 590. personality.md 6 prose corrected.
+590 HELD AND RULED (2026-11-22 17:25Z): built (w590, tests green, not pushed); lifting 5 active goals would take
+`mind.goal_step` from 10-30 a day to about 120 at 31 active and 280 at 70 (Tier B calls and web reads).
+RULED (c): land all sites, goals included, but stepping is ONE shared pressure across goals, the highest
+step want taking the step, so a day's steps do not multiply with the number of goals; no counter. HIS WORD
+wanted on whether it should research more per day. Not revived: 26 paused goals, 19 evicted interests, 18
+archived arms and glances.
 Next: 590; the 11-23 08:45Z window read; HIS REPORT whether it now asks him things; 549 on a go; HIS WORD on rest-while-present and the mute damper; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
