@@ -184,8 +184,11 @@ def test_a_shared_beat_reinforces_instead_of_adding(store):
     assert set(concern["beat_ids"]) == set(ids)
 
 
-def test_the_store_is_capped_by_construction(store):
-    """`preoccupation.py:25,61-87`: "CAP BY CONSTRUCTION" (2026-06-30)."""
+def test_no_count_cuts_the_concerns(store):
+    """BRIEF 590 (was `test_the_store_is_capped_by_construction`,
+    `preoccupation.py:25,61-87`'s "CAP BY CONSTRUCTION"): the write keeps
+    every concern; `prune` lets one go by its fade or staleness and `alive`
+    shows the strongest."""
     write_state(
         store,
         preoccupation.STATE,
@@ -200,8 +203,8 @@ def test_the_store_is_capped_by_construction(store):
     ids = three_beats(store)
     preoccupation.apply(store, NOW, answer(ids), preoccupation.prepare(store, NOW))
     concerns = preoccupation.load(store)["concerns"]
-    assert len(concerns) == 2
-    assert "po-b" not in [c["id"] for c in concerns], "the weakest is dropped on write"
+    assert len(concerns) == 3
+    assert {"po-a", "po-b"} <= {c["id"] for c in concerns}, "nothing is dropped on write"
 
 
 # ----------------------------------------------------------- decay and cool

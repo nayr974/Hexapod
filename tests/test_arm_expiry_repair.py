@@ -41,6 +41,10 @@ import arm_expiry_repair as repair  # noqa: E402
 TZ = ZoneInfo("America/Vancouver")
 NOW = _dt.datetime(2026, 10, 15, 12, 0, tzinfo=TZ).timestamp()
 DAY = 86400.0
+#: The arms each faculty held when 190 ran: loom's and reverie's old caps
+#: (BRIEF 590 removed `ARM_CAP` from both; the fixture keeps the shape).
+LOOM_ARMS = 4
+REVERIE_ARMS = 3
 
 
 def arm(store, faculty: str, arm_id: str, *, at: float) -> str:
@@ -62,9 +66,9 @@ def seeded(tmp_path):
     db = tmp_path / "hexapod.db"
     old = NOW - 6 * DAY
     with Store.open(db) as store:
-        for i in range(loom.ARM_CAP):
+        for i in range(LOOM_ARMS):
             arm(store, "loom", f"loom-{i}", at=old)
-        for i in range(reverie.ARM_CAP):
+        for i in range(REVERIE_ARMS):
             arm(store, "reverie", f"reverie-{i}", at=old)
         for i in range(3):
             arm(store, "preoccupation", f"preoccupation-{i}", at=old)
@@ -90,7 +94,7 @@ def run(db, *extra, copy_dir):
 def test_the_fixture_is_the_pre_178_shape(seeded):
     """The premise, asserted rather than assumed: no arm carries an expiry."""
     with Store.open(seeded) as store:
-        for pfx, cap in (("loom-", loom.ARM_CAP), ("reverie-", reverie.ARM_CAP)):
+        for pfx, cap in (("loom-", LOOM_ARMS), ("reverie-", REVERIE_ARMS)):
             live = residents.live_arms(store, pfx, NOW)
             assert len(live) == cap, f"{pfx} starts at its cap"
             assert all("expires_at" not in r for _k, r in live), "pre-178: no shelf life"
@@ -99,8 +103,8 @@ def test_the_fixture_is_the_pre_178_shape(seeded):
 
 def test_loom_and_reverie_gain_their_expiry_and_free_the_cap(seeded, tmp_path):
     assert run(seeded, "--apply", copy_dir=tmp_path / "copy") == 0
-    for faculty, spec, cap in (("loom", loom.LOOM, loom.ARM_CAP),
-                               ("reverie", reverie.REVERIE, reverie.ARM_CAP)):
+    for faculty, spec, cap in (("loom", loom.LOOM, LOOM_ARMS),
+                               ("reverie", reverie.REVERIE, REVERIE_ARMS)):
         for i in range(cap):
             row = payload(seeded, f"curiosity.{spec.prefix}{i}")
             assert "expires_at" in row, f"{faculty} arm {i} has no expiry after the repair"
@@ -132,7 +136,7 @@ def test_the_population_comes_from_the_specs_not_a_literal(seeded):
     """`specs()` reads `arm_ttl_s` off the faculty's own `Spec`, so a TTL
     changed in `loom.py` moves the repair with it and a faculty with no
     `Spec` is absent rather than defaulted in."""
-    got = {name: ttl for name, _pfx, ttl, _cap in repair.specs()}
+    got = {name: ttl for name, _pfx, ttl in repair.specs()}
     assert got == {"loom": loom.LOOM.arm_ttl_s, "reverie": reverie.REVERIE.arm_ttl_s}
     assert "preoccupation" not in got
     assert preoccupation.ARM_TTL_S == 172800.0, "preoccupation has a TTL but no Spec to read"
@@ -151,7 +155,7 @@ def test_the_dry_run_writes_nothing(seeded, tmp_path):
     assert digest(seeded) == before and seeded.stat().st_size == size
     assert not copy_dir.exists(), "a dry run must not even take a copy"
     with Store.open(seeded) as store:
-        assert len(residents.live_arms(store, "loom-", NOW)) == loom.ARM_CAP
+        assert len(residents.live_arms(store, "loom-", NOW)) == LOOM_ARMS
 
 
 def test_the_apply_takes_a_vacuum_copy_first(seeded, tmp_path):
@@ -162,7 +166,7 @@ def test_the_apply_takes_a_vacuum_copy_first(seeded, tmp_path):
     assert len(copies) == 1, copies
     assert digest(copies[0]) != before, "VACUUM INTO rewrites the page layout"
     with Store.open(copies[0]) as store:
-        assert len(residents.live_arms(store, "loom-", NOW)) == loom.ARM_CAP, (
+        assert len(residents.live_arms(store, "loom-", NOW)) == LOOM_ARMS, (
             "the copy must hold the UNREPAIRED store")
 
 

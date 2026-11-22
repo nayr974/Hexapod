@@ -91,8 +91,9 @@ def test_the_constants():
     assert rituals.CADENCE_MULT == 1.5
     assert (rituals.RETIRE_FADED_BASE_DAYS, rituals.RETIRE_FADED_MULT) == (45, 3)
     assert rituals.HONOR_STARVATION_SKIPS == 7
-    assert (rituals.EVIDENCE_DAYS, rituals.LOG_MAX, rituals.TAIL_PRUNE,
-            rituals.ACTIVE_CAP) == (90, 40, 20, 12)
+    assert (rituals.EVIDENCE_DAYS, rituals.LOG_MAX, rituals.TAIL_PRUNE) == (90, 40, 20)
+    #: BRIEF 590: the active cap of 12 is gone.
+    assert not hasattr(rituals, "ACTIVE_CAP")
     #: BRIEF 486: was the 1800 s window
     assert (rituals.SPACING_W, rituals.SPACING_HL_S) == (2.0, 1800)
     assert rituals.RECONCILE_AFTER_S == 360        # 2 x WAKE_TIMEOUT
@@ -472,18 +473,21 @@ def test_a_fire_id_mismatch_is_a_no_op(store):
 # ------------------------------------------------ propose and reinforce
 
 
-def test_propose_dedupes_and_respects_the_active_cap(store):
+def test_propose_dedupes_and_no_count_refuses(store):
     """[s5] "dedup by (kind, person, slug of prompt); active cap 12; new rows
-    are `candidate`"."""
+    are `candidate`". BRIEF 590 (was
+    `test_propose_dedupes_and_respects_the_active_cap`): no active cap; the
+    two seeded beats, "Tea" and twelve more all stand."""
     first = rituals.propose(store, title="Tea", prompt="Offer tea.",
                             kind="first_presence_in_window", person="sam", now=at(9))
     assert first["status"] == "candidate"
     assert rituals.propose(store, title="Tea again", prompt="Offer tea.",
                            kind="first_presence_in_window", person="sam", now=at(9)) is None
-    for i in range(rituals.ACTIVE_CAP):
-        rituals.propose(store, title=f"t{i}", prompt=f"p{i}",
-                        kind="first_presence_in_window", person="sam", now=at(9))
-    assert len(rituals.active(rituals.load(store))) == rituals.ACTIVE_CAP
+    for i in range(12):
+        assert rituals.propose(store, title=f"t{i}", prompt=f"p{i}",
+                               kind="first_presence_in_window", person="sam",
+                               now=at(9)) is not None
+    assert len(rituals.active(rituals.load(store))) == 2 + 1 + 12
 
 
 def test_reinforce_appends_an_occasion_and_never_mints(store):

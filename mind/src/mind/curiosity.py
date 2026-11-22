@@ -48,9 +48,8 @@ from .common import (
 from .residents import (
     ACTIVE_CAP,
     ARM_SALIENCE,
-    BUDGET_CAPS,
-    BUDGET_DURABLE,
     BUDGET_NAMES,
+    BUDGET_OFFERED_PER_TICK,
     CURIOSITY_CLOSED,
     DECAY_STATE,
     DURABLE_ABANDON_S,
@@ -66,7 +65,6 @@ from .residents import (
     REFLECTIVE_CAP,
     SALIENCE_HALFLIFE_D,
     curiosity_budget,
-    curiosity_keep_rank,
     curiosity_key,
     curiosity_kind,
     drop_curiosity,
@@ -510,14 +508,16 @@ def candidates(store: StoreLike, now: float,
     #: questions, the page's) are priced at each occasion, the most wanted.
     #: The rest stay ARMED and are offered when their want passes one of
     #: these -- the one acted on is spent (`habituate`), and the decay moves
-    #: the others. The other classes are bounded by their own caps.
+    #: the others. BRIEF 590: and so for every class
+    #: (`BUDGET_OFFERED_PER_TICK`): none is archived by count any more, so
+    #: each offers its most wanted, a view of the class and not a cut of it.
     kept: list[Any] = []
-    durable = 0
+    offered: dict[str, int] = {}
     for candidate, (key, row) in ((c, rows_by_key[c.why]) for c in ranked):
-        if curiosity_budget(key, row) == BUDGET_DURABLE:
-            if durable >= DURABLE_OFFERED_PER_TICK:
-                continue
-            durable += 1
+        budget = curiosity_budget(key, row)
+        if offered.get(budget, 0) >= BUDGET_OFFERED_PER_TICK[budget]:
+            continue
+        offered[budget] = offered.get(budget, 0) + 1
         kept.append(candidate)
     return kept
 
@@ -1032,12 +1032,12 @@ def decay_curiosities(store: StoreLike, now: float) -> dict[str, Any]:
     """`curiosity.py:35,41,538-591`: the decay commit and the three budgets.
 
     One pass: decay every open row from its own `last_decay_ts` (durable by a
-    ten-day half-life toward zero, ephemeral by a 2,700 s one), abandon what
-    the staleness rules abandon, then enforce the capped budgets
-    independently (`BUDGET_CAPS`: ephemeral, glance, reflective), each ranked
-    with the overflow abandoned. BRIEF 568: the durable class -- his
-    questions and the page's -- is not capped; it leaves only by staleness
-    and resolution.
+    ten-day half-life toward zero, ephemeral by a 2,700 s one) and abandon what
+    the staleness rules abandon. BRIEF 568: the durable class -- his
+    questions and the page's -- is not capped; BRIEF 590: nor is any other
+    (the ephemeral, glance and reflective budgets archived their overflow by
+    rank). A row leaves only by its own rule: expiry, staleness, a known
+    fixture, resolution.
 
     "repeated commits compose EXACTLY, no double-counting" is why the stamp is
     per row and advances here: two decays 100 s apart and one decay 200 s later
@@ -1132,24 +1132,9 @@ def decay_curiosities(store: StoreLike, now: float) -> dict[str, Any]:
         #: unbudgeted row: the partition is total because this dict has no
         #: default, which is the guard, and the test file asserts the sum.
         by_budget[curiosity_budget(entry[0], entry[1])].append(entry)
-    #: BRIEF 568: the durable class is in the partition and has no cap, so
-    #: nothing of his (or a page's) is archived here by rank against a count.
-    for name, cap in BUDGET_CAPS.items():
-        rows = by_budget[name]
-        #: `curiosity_keep_rank` is salience for three of the four budgets and
-        #: the `first_seen` stamp for the glance budget, where the OLDEST
-        #: glance is the one archived: a glance is about novelty, and age read
-        #: off `updated_at` would be the age of this very pass (brief 284).
-        ranked = sorted(rows, key=lambda t: -curiosity_keep_rank(name, t[1], t[2]))
-        for key, _row, _sal in ranked[cap:]:
-            #: THE KIND IS THE BUDGET'S NAME, not the formatted sentence: the
-            #: row groups by kind and `over the ephemeral budget (10)` would
-            #: make the cap's VALUE part of the key, so a cap change would
-            #: split one series into two with nothing saying so.
-            drop_curiosity(store, key, now, f"over the {name} budget ({cap})")
-            counts["over_cap"] += 1
-            k = f"over_cap:{name}"
-            archived_kinds[k] = archived_kinds.get(k, 0) + 1
+    #: BRIEF 568 -> 590: every class is in the partition and none has a cap,
+    #: so nothing is archived here by rank against a count. `over_cap` stays
+    #: on the rows (always 0 now) so the series reads on across the change.
     write_state(store, DECAY_STATE, {"ts": now, "at": iso(now), **counts}, writer=WRITER)
     #: **ONE LEDGER ROW PER PASS (brief 195).** The state row above is the
     #: "what is it now" surface and the next pass OVERWRITES it every 300 s, so

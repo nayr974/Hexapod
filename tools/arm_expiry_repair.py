@@ -86,8 +86,9 @@ CLOSED = ("archived", "abandoned", "resolved")
 ISO_SQL = "strftime('%Y-%m-%dT%H:%M:%fZ', {expr}, 'unixepoch')"
 
 
-def specs() -> list[tuple[str, str, float, int]]:
-    """`(name, key prefix, arm_ttl_s, arm_cap)` for each faculty WITH a TTL.
+def specs() -> list[tuple[str, str, float]]:
+    """`(name, key prefix, arm_ttl_s)` for each faculty WITH a TTL. BRIEF 590:
+    the arm cap it also carried is gone from the `Spec`.
 
     By import, from the faculty's own `Spec`. A faculty with no `Spec` (today
     that is `preoccupation`, which stamps its own `expires_at` at arm time and
@@ -106,7 +107,7 @@ def specs() -> list[tuple[str, str, float, int]]:
         #: `key_range("curiosity.")` sweep EVERY curiosity row, preoccupation
         #: and OTHER included, which is the population this script refuses.
         assert spec.prefix, f"{spec.name}: empty Spec.prefix would sweep every curiosity row"
-        out.append((spec.name, f"{CURIOSITY_PREFIX}{spec.prefix}", float(ttl), int(spec.arm_cap)))
+        out.append((spec.name, f"{CURIOSITY_PREFIX}{spec.prefix}", float(ttl)))
     if not out:
         raise SystemExit("no faculty spec carries arm_ttl_s: refusing to guess a population")
     return out
@@ -201,7 +202,7 @@ def census(conn: sqlite3.Connection, label: str) -> None:
 def plan(conn: sqlite3.Connection, include_closed: bool) -> list[dict]:
     """What the write would do, per faculty. Counts and timestamps only."""
     out = []
-    for name, prefix, ttl, cap in specs():
+    for name, prefix, ttl in specs():
         where, params = predicate(prefix, include_closed)
         expr = ISO_SQL.format(expr=f"json_extract(json, '$.last_touched_ts') + {ttl!r}")
         row = conn.execute(
@@ -215,7 +216,7 @@ def plan(conn: sqlite3.Connection, include_closed: bool) -> list[dict]:
             f"SELECT COUNT(*) FROM state WHERE {WHERE_NO_BASIS}",  # noqa: S608 -- a constant
             key_range(prefix),
         ).fetchone()[0]
-        out.append({"faculty": name, "prefix": prefix, "ttl_s": ttl, "cap": cap,
+        out.append({"faculty": name, "prefix": prefix, "ttl_s": ttl,
                     "n": row[0], "min_expires_at": row[1], "max_expires_at": row[2],
                     "expired_at_now": row[3] or 0, "no_last_touched_ts": skipped})
     return out
@@ -225,7 +226,7 @@ def show_plan(rows: list[dict]) -> None:
     print("\n--- plan ---")
     for r in rows:
         print(f"  {r['faculty']:9} prefix={r['prefix']:24} ttl={r['ttl_s']:>9.0f}s "
-              f"({r['ttl_s'] / 86400:g} d)  cap={r['cap']}")
+              f"({r['ttl_s'] / 86400:g} d)")
         print(f"            rows to stamp: {r['n']}"
               f"   of which already past their expiry at now: {r['expired_at_now']}")
         print(f"            resulting expires_at: {r['min_expires_at']} .. {r['max_expires_at']}")

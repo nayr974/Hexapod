@@ -221,10 +221,11 @@ def test_staleness_abandons(store, name, ephemeral, age, status):
     assert store.get("state", "curiosity.x")["json"]["status"] == status
 
 
-def test_the_three_budgets_are_separate(store):
-    """`curiosity.py:34,47-59,576-591`: reflective 10, ephemeral 10,
-    "each sorted by salience, overflow abandoned". BRIEF 568: the durable
-    class has no archive cap (his questions stay open, all twelve)."""
+def test_no_budget_archives_by_count(store):
+    """`curiosity.py:34,47-59,576-591` was reflective 10, ephemeral 10, "each
+    sorted by salience, overflow abandoned". BRIEF 568: the durable class has
+    no archive cap; BRIEF 590 (was `test_the_three_budgets_are_separate`):
+    nor has any other, so all twelve of each class stay open."""
     for i in range(12):
         curiosity(store, f"curiosity.d{i}", question=f"d{i}", salience=0.9 - i * 0.01,
                   last_decay_ts=NOW, last_touched_ts=NOW)
@@ -245,8 +246,7 @@ def test_the_three_budgets_are_separate(store):
                if not r.get("ephemeral") and not residents.is_arm(k, r)]
     arms = [k for k, r in open_rows if not r.get("ephemeral") and residents.is_arm(k, r)]
     ephemeral = [k for k, r in open_rows if r.get("ephemeral")]
-    assert (len(durable), len(arms), len(ephemeral)) == (12, 10, 10)
-    assert "curiosity.loom-0" in arms and "curiosity.loom-11" not in arms, "sorted by salience"
+    assert (len(durable), len(arms), len(ephemeral)) == (12, 12, 12)
 
 
 def test_an_expired_arm_is_dropped(store):
@@ -806,6 +806,11 @@ def test_the_drain_over_a_fixture_day_of_replies(store):
 # THE READER'S LIMIT WENT UNDER THE TABLE
 
 
+#: The four loom arms these reads were written around (loom's old `ARM_CAP`,
+#: gone since BRIEF 590).
+LOOM_ARMS = 4
+
+
 def test_the_curiosity_read_is_not_capped_under_its_own_table(store):
     """`read_curiosities` carried `limit=200` with the `curiosity.` prefix as
     its only predicate. On gx10-1 2026-10-15 there were 277 such rows: 77
@@ -818,30 +823,28 @@ def test_the_curiosity_read_is_not_capped_under_its_own_table(store):
     So: more rows than the old cap, with the arms placed where the cut used
     to fall. The read sees all of them and `live_arms` sees the arms.
     """
-    from mind import loom
-
     #: `order="key"` and `z` sorts after `loom-`, so the old `limit=200` cut
     #: here; `curiosity.z...` are not arms and the arms must survive anyway.
     for i in range(300):
         curiosity(store, f"curiosity.z{i:04d}", question=f"z{i}", salience=0.1,
                   last_decay_ts=NOW, last_touched_ts=NOW)
-    for i in range(loom.ARM_CAP):
+    for i in range(LOOM_ARMS):
         residents.arm_curiosity(
             store, now=NOW, faculty="loom", kind="loom", arm_id=f"loom-{i}", question=f"q{i}",
             watch_terms=["kettle"], refractory_s=600.0,
         )
     rows = residents.read_curiosities(store)
-    assert len(rows) == 300 + loom.ARM_CAP, "the whole table, with no cap"
-    assert len(residents.live_arms(store, "loom-", NOW)) == loom.ARM_CAP
+    assert len(rows) == 300 + LOOM_ARMS, "the whole table, with no cap"
+    assert len(residents.live_arms(store, "loom-", NOW)) == LOOM_ARMS
 
     #: And with the arms sorting AFTER the filler, which is the arrangement
     #: the old cap would have silently lost. `a` sorts before `loom-`.
     for i in range(300):
         curiosity(store, f"curiosity.a{i:04d}", question=f"a{i}", salience=0.1,
                   last_decay_ts=NOW, last_touched_ts=NOW)
-    assert len(residents.live_arms(store, "loom-", NOW)) == loom.ARM_CAP, \
+    assert len(residents.live_arms(store, "loom-", NOW)) == LOOM_ARMS, \
         "an arm past the old cut is still its faculty's arm"
-    assert len(residents.read_curiosities(store)) == 600 + loom.ARM_CAP
+    assert len(residents.read_curiosities(store)) == 600 + LOOM_ARMS
 
 
 def test_the_faculty_prefix_goes_into_the_where(store):
@@ -849,19 +852,17 @@ def test_the_faculty_prefix_goes_into_the_where(store):
     caller's own bound then bounds its own population and not everybody's.
     Driven with a limit SMALLER than the filler, which the prefixed read must
     be unaffected by."""
-    from mind import loom
-
     for i in range(50):
         curiosity(store, f"curiosity.a{i:04d}", question=f"a{i}", salience=0.1,
                   last_decay_ts=NOW, last_touched_ts=NOW)
-    for i in range(loom.ARM_CAP):
+    for i in range(LOOM_ARMS):
         residents.arm_curiosity(
             store, now=NOW, faculty="loom", kind="loom", arm_id=f"loom-{i}", question=f"q{i}",
             watch_terms=["kettle"], refractory_s=600.0,
         )
     assert len(residents.read_curiosities(store, limit=10)) == 10, "an unprefixed cap bites"
     narrowed = residents.read_curiosities(store, limit=10, prefix="loom-")
-    assert len(narrowed) == loom.ARM_CAP, "the prefix is in the WHERE, so the cap is not reached"
+    assert len(narrowed) == LOOM_ARMS, "the prefix is in the WHERE, so the cap is not reached"
     assert all(k.startswith("curiosity.loom-") for k, _ in narrowed)
     assert len(residents.read_curiosities(store, prefix="reverie-")) == 0
 

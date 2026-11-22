@@ -98,7 +98,13 @@ DECAY_EVENT = "goals.decay"
 
 #: s12, Caps and staleness: "5 active (stalest paused beyond); active untouched
 #: >14 d -> paused; >45 d -> abandoned; `ongoing` horizon multiplies both by 3".
-ACTIVE_CAP = 5
+#: BRIEF 590: the "5 active" (`ACTIVE_CAP`) is gone (decisions 83 and 187). It
+#: paused the stalest active goal past five, and from 486 the weakest at every
+#: mint: live 2026-11-22, 26 of 31 open goals PAUSED by displacement, every one
+#: of them touched within the last 7 days. A goal leaves ACTIVE by its own
+#: rule -- this staleness ladder, done, abandoned, or the nightly model's word
+#: -- never because a newer one was minted. `META_CAP` (one goal about itself)
+#: is 451's content rule and is unchanged.
 PAUSE_AFTER_D = 14.0
 ABANDON_AFTER_D = 45.0
 ONGOING_MULT = 3.0
@@ -224,8 +230,8 @@ SOURCE_CHARS = 200
 #: the backstop for a goal that says "him" and is titled "my own voice".
 META_CAP = 1
 #: **BRIEF 486 (counts): A CAP IS WHERE COMPETITION BEGINS** (decisions 83 and
-#: 187). `ACTIVE_CAP` and `META_CAP` refused the night's cited newcomer on the
-#: count. Now, at either cap, the newcomer (`NEW_GOAL_CHARGE`, a goal of
+#: 187). `ACTIVE_CAP` (gone since 590) and `META_CAP` refused the night's cited
+#: newcomer on the count. Now, at either cap, the newcomer (`NEW_GOAL_CHARGE`, a goal of
 #: tonight's evidence) competes with the weakest goal it would join by its
 #: own charge (`goal_charge`: its freshness, halving every `PAUSE_AFTER_D`
 #: untouched -- the ladder's own measure); a stronger newcomer is minted and
@@ -688,9 +694,9 @@ def decay_goals(state: dict[str, Any], now: float) -> dict[str, int]:
 
     1. the staleness ladder, abandon before pause, because a goal past 45 days
        is past 14 as well and the first test to match must be the terminal one;
-    2. then the active cap, on what the ladder LEFT active -- running the cap
-       first would pause a goal the ladder was about to abandon and spend the
-       cap's one slot on a row that is leaving.
+    2. BRIEF 590: there is no second step. The active cap (the stalest
+       paused past five) is gone; `over_cap` stays on the counts, always 0, so
+       the `goals.decay` series reads on across the change.
     """
     counts = {"paused": 0, "abandoned": 0, "over_cap": 0}
     kept: list[dict[str, Any]] = []
@@ -720,16 +726,6 @@ def decay_goals(state: dict[str, Any], now: float) -> dict[str, int]:
             counts["paused"] += 1
         kept.append(row)
 
-    #: THE STALEST FIRST, so `[:overflow]` is the ones that go. A goal with no
-    #: stamp sorts as 0 days untouched and is therefore the LAST to be paused:
-    #: a row this faculty has not written yet is not evidence of neglect.
-    active = sorted((g for g in kept if str(g.get("status") or ACTIVE) == ACTIVE
-                     and not is_enrichment(g)),
-                    key=lambda g: -days_untouched(g, now))
-    overflow = len(active) - ACTIVE_CAP
-    for goal in active[:max(0, overflow)]:
-        goal["status"] = PAUSED
-        counts["over_cap"] += 1
     state["goals"] = kept
     state["archived"] = archived
     return counts
@@ -807,18 +803,9 @@ def mint(state: dict[str, Any], *, title: str, now: float, horizon: str = "near"
          origin: str = "pass") -> dict[str, Any] | None:
     """One new goal, or None when there is no title.
 
-    **THE ACTIVE CAP IS NOT CHECKED HERE, AND THAT IS s12's OWN DIVISION.** Its
-    `op_set` -- the live route, a resident setting a goal -- applies no cap at
-    all; only `apply_model` does, and `decay_all` is what enforces it on the
-    whole list afterwards. Keeping the cap out of the writer leaves ONE enforcer
-    (`decay_goals`) for every route into the list, which is the property the
-    sixth-goal rule needs: a sixth active goal can also arrive by a paused goal
-    being worked on again or by the cap itself moving, and a cap applied only at
-    the door would never see either.
-
-    `nightly` below applies it to the MODEL's `new` rows, where it belongs: the
-    night must not spend its one new goal on a row the ladder demotes the same
-    second.
+    BRIEF 590: there is no active cap to check, here or in `decay_goals` (s12's
+    "5 active" is gone); a goal leaves ACTIVE by the staleness ladder, by being
+    done or abandoned, or by the nightly model's word.
     """
     title = truncate(str(title or "").strip(), TITLE_CHARS)
     if not title:
@@ -2449,22 +2436,11 @@ def _take_new(state: dict[str, Any], offered: Any,
                 refused.append(_refused(item, REFUSED_META))
                 continue
             counts["displaced"] = counts.get("displaced", 0) + 1
-        #: s12's `apply_model`: "new goals (respect the active cap)". The
-        #: cap is re-read each time round rather than once before the loop,
-        #: so a `NEW_MAX` above 1 would still stop at the cap.
-        #: BRIEF 478: once this pass has minted a cited goal, the uncited old
-        #: ones are retired NOW (471's rule, which ran only after the loop),
-        #: so four of them do not hold the night's second cited goal off the
-        #: cap of five (11-13: four uncited goals stood).
-        if len(active_goals(state)) >= ACTIVE_CAP and counts["minted"]:
-            counts["uncited_archived"] += retire_uncited(state, now=now)
-        if len(active_goals(state)) >= ACTIVE_CAP:
-            #: BRIEF 486: the newcomer competes with the weakest active goal.
-            pool = [g for g in active_goals(state) if not is_enrichment(g)]
-            if make_room(state, pool, title=str(item.get("title") or ""), now=now) is None:
-                counts["new_over_cap"] = counts.get("new_over_cap", 0) + 1
-                continue
-            counts["displaced"] = counts.get("displaced", 0) + 1
+        #: s12's `apply_model`: "new goals (respect the active cap)". BRIEF
+        #: 590: there is no active cap, so a cited newcomer is minted beside
+        #: the goals already active and pauses none of them (478's early
+        #: retire and 486's `make_room` here answered the cap; 471's retire of
+        #: the uncited after the loop is unchanged). `new_over_cap` stays 0.
         made = mint(state, now=now,
                     title=str(item.get("title") or ""),
                     kind=str(item.get("kind") or ""),
@@ -3761,6 +3737,12 @@ FINDINGS_FIELD = "findings"
 STEPS_DONE_FIELD = "steps_done"
 LOOKUP_FAILED_FIELD = "lookup_failed"
 CAME_TO_FIELD = "came_to"
+#: The trail's length: the steps done, and the TOLD findings -- a HISTORY of
+#: what was said. BRIEF 590: an UNTOLD finding is cut by no count (the goal
+#: kept its last four findings, told or not, so a fifth lookup threw away the
+#: first before it was ever said: live 11-22, two goals at `findings_n` 5 and
+#: 6 holding 4). It leaves by being told (`told`), and only then joins the
+#: trail this keeps.
 FINDINGS_KEEP = 4
 FINDING_CHARS = READ_TEXT_CHARS
 LOOKED_UP_PREFIX = "looked it up: "
@@ -3867,6 +3849,16 @@ def goal_of_key(key: object) -> str:
     if not name.startswith(FINDING_KEY_PREFIX):
         return ""
     return name[len(FINDING_KEY_PREFIX):].rpartition("#")[0]
+
+
+def kept_findings(findings: Sequence[Any]) -> list[Any]:
+    """BRIEF 590: a goal's findings as the row keeps them: EVERY untold one
+    (a thing it means to say), and of the told ones the last `FINDINGS_KEEP`
+    (the history). Row order is kept. Pure."""
+    told = [f for f in findings if isinstance(f, Mapping) and f.get(TOLD_FIELD)]
+    keep = {id(f) for f in told[-FINDINGS_KEEP:]}
+    return [f for f in findings
+            if not (isinstance(f, Mapping) and f.get(TOLD_FIELD)) or id(f) in keep]
 
 
 def _finding_text(found: Sequence[Mapping[str, Any]]) -> str:
@@ -4186,7 +4178,7 @@ def _lookup_onto(store: StoreLike, goal_id: str, held: Mapping[str, Any],
                "by": str(by or ""), "run_id": held.get("run_id"),
                "slot": slot, "kind": kind}
     goal["findings_n"] = n
-    goal[FINDINGS_FIELD] = [*(goal.get(FINDINGS_FIELD) or []), finding][-FINDINGS_KEEP:]
+    goal[FINDINGS_FIELD] = kept_findings([*(goal.get(FINDINGS_FIELD) or []), finding])
     goal[STEPS_DONE_FIELD] = [*(goal.get(STEPS_DONE_FIELD) or []),
                               {"at": iso(now), "step": truncate(step, STEP_CHARS),
                                "finding": n}][-FINDINGS_KEEP:]
@@ -4528,7 +4520,7 @@ def risen_interest(store: StoreLike, *, tried: Mapping[str, Any],
     goals_state = load(store) if state is None else state
     best: dict[str, Any] | None = None
     istate = interests.load(store)
-    for entry in interests.top(istate, interests.CAP):
+    for entry in interests.top(istate, None):
         topic = str(entry.get("topic") or "").strip()
         risen = epoch(entry.get(interests.RISEN_AT_FIELD))
         last = tried.get(slug(topic)) if isinstance(tried, Mapping) else None
@@ -5293,7 +5285,6 @@ __all__ = [
     "stale_s",
     "step_relief",
     "summary",
-    "ACTIVE_CAP",
     "ACTIVE_FALLBACK",
     "ABANDON_AFTER_D",
     "DELTA_CLAMP",

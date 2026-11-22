@@ -135,10 +135,13 @@ PLAIN_WANT = 1.0
 ARMED_WANT = 1.5
 MINT_EXPIRES_DAYS = 14
 MINT_PERSON = "ryan"
-#: s4.5, intents: the durable ledger's own numbers.
+#: s4.5, intents: the durable ledger's own numbers. BRIEF 590: the history
+#: keeps its last ten closed rows (a HISTORY, what was done or let go); the
+#: OPEN rows are cut by no count (it was the last 20: decisions 83 and 187).
+#: An open row leaves by its own rule: it is resolved (the reconcile's
+#: `done`) or it expires at `DURABLE_MAX_AGE_DAYS`.
 DURABLE_MAX_AGE_DAYS = 14
 DURABLE_HISTORY_KEEP = 10
-DURABLE_OPEN_KEEP = 20
 #: The rules do not record `intentions.py`'s model timeout; becoming's 90 s is
 #: used, because the mint runs inside becoming's pass and is priced with it
 #: (`becoming.py:51-52`).
@@ -2289,9 +2292,10 @@ def _expire_durable(rows: Sequence[dict[str, Any]], *, day: str, now: float) -> 
 def _reconcile_onto(store: StoreLike, *, day: str, now: float, done: Sequence[str],
                     due: Sequence[str]) -> dict[str, Any] | None:
     """BRIEF 552: the reconcile as one op on the durable row as it is now:
-    expire, mark the answer's done and due, keep the last 10 history and the
-    last 20 open. A pure function of the row and the answer, so it is applied
-    again to a row that moved, and the model is never asked twice."""
+    expire, mark the answer's done and due, keep the last 10 history and
+    every open row (BRIEF 590: no count cuts an open one). A pure function
+    of the row and the answer, so it is applied again to a row that moved,
+    and the model is never asked twice."""
     def op(state: dict[str, Any]) -> None:
         rows = _durable_entries(state)
         _expire_durable(rows, day=day, now=now)
@@ -2306,7 +2310,7 @@ def _reconcile_onto(store: StoreLike, *, day: str, now: float, done: Sequence[st
                 row["due"] = True
         history = [r for r in rows if r.get("status") != "open"][-DURABLE_HISTORY_KEEP:]
         still_open = [r for r in rows if r.get("status") == "open"]
-        state[DURABLE_MEMBER] = history + still_open[-DURABLE_OPEN_KEEP:]
+        state[DURABLE_MEMBER] = history + still_open
 
     return cas_update(store, DURABLE_STATE, [op], writer=WRITER)
 
@@ -2433,7 +2437,6 @@ __all__ = [
     "DEFAULT_REFRACTORY_S",
     "DURABLE_HISTORY_KEEP",
     "DURABLE_MAX_AGE_DAYS",
-    "DURABLE_OPEN_KEEP",
     "DURABLE_MEMBER",
     "DURABLE_STATE",
     "KEEP_NON_OPEN",

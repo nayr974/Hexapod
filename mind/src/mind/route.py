@@ -113,12 +113,19 @@ FEEL_SALIENCE_DIV = 5.0
 FEEL_SALIENCE_LO, FEEL_SALIENCE_HI = 0.4, 1.4
 #: Rule 145, `inner_voice_route.py:91`: "20 min: a stated intent older than
 #: this can't bind (the decay guard)".
+#: BRIEF 590: `INTENT_MAX` (12) is gone (decisions 83 and 187). A stated
+#: intent leaves by its own rule -- this TTL, or it fires once
+#: (`match_intent`), or the same utterance refreshes it -- never because
+#: others were stated after it.
 INTENT_TTL_S = 1200.0
-INTENT_MAX = 12
 INTENT_KEY_CHARS = 40
 INTENT_TEXT_CHARS = 60
 #: Rule 147, `inner_voice_route.py:136`: "review #16: intent follow-through".
-DURABLE_MAX = 30
+#: BRIEF 590: `DURABLE_MAX` (30) is gone. It cut the ledger at every add,
+#: open rows with it, so the 31st commitment pushed the oldest out unseen --
+#: the very death review #16 named. An open row leaves by its own rule (the
+#: reconcile resolves or expires it, `intentions._reconcile_onto`, which also
+#: keeps the closed history to its last ten).
 DURABLE_TEXT_CHARS = 200
 DURABLE_INTENT_CHARS = 80
 DURABLE_CUES = (
@@ -464,7 +471,8 @@ def add_intent(
     intent: str,
     fulfilling: Sequence[str] = (),
 ) -> dict[str, Any]:
-    """Rule 145: the live ledger, TTL 1200 s, capped at twelve, refreshed by key."""
+    """Rule 145: the live ledger, TTL 1200 s, refreshed by key. BRIEF 590: no
+    count cuts it (it was capped at twelve)."""
     key = intent_key(text)
     intents = [
         i
@@ -484,7 +492,7 @@ def add_intent(
             "_key": key,
         }
     )
-    state["intents"] = intents[-INTENT_MAX:]
+    state["intents"] = intents
     return state
 
 
@@ -548,7 +556,8 @@ def add_durable(
     intent: str,
     when_hint: str,
 ) -> dict[str, Any]:
-    """Rule 147: the durable side ledger, capped at thirty, every row `open`.
+    """Rule 147: the durable side ledger, every new row `open`. BRIEF 590: no
+    count cuts it (it was capped at thirty).
 
     Its reason is recorded as review #16, intent follow-through: a deferred
     commitment "would die there unseen" against the twenty-minute TTL.
@@ -565,7 +574,7 @@ def add_durable(
             "status": "open",
         }
     )
-    durable[DURABLE_MEMBER] = intents[-DURABLE_MAX:]
+    durable[DURABLE_MEMBER] = intents
     return durable
 
 

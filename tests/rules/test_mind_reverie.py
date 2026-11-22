@@ -36,10 +36,11 @@ def beats(store, n=3):
 
 
 def test_constants_carry_verbatim():
-    """s10's table: 1500 s, offset 300 s, three live arms, 10800 s."""
+    """s10's table: 1500 s, offset 300 s, 10800 s. BRIEF 590: its three live
+    arms (`ARM_CAP`) are gone."""
     assert reverie.REFRACTORY_S == 1500.0
     assert reverie.OFFSET_S == 300.0
-    assert reverie.ARM_CAP == 3
+    assert not hasattr(reverie, "ARM_CAP")
     assert reverie.OPPORTUNITY_REFRACTORY_S == 10800.0
     assert reverie.WRITEBACK_DEFAULT is True
     assert (reverie.TIER, reverie.PRIORITY) == ("b", 1)
@@ -64,17 +65,17 @@ def test_it_is_the_same_mechanism_with_a_second_spec():
     assert reverie.SYSTEM != loom.SYSTEM, "two prompts, one mechanism"
 
 
-def test_its_own_arm_cap_is_three(store):
+def test_no_arm_cap_refuses_its_pass(store):
+    """BRIEF 590 (was `test_its_own_arm_cap_is_three`): three live arms, the
+    old cap, and the pass still runs, as loom's does."""
     beats(store, 5)
-    for i in range(reverie.ARM_CAP):
+    for i in range(3):
         residents.arm_curiosity(
             store, now=NOW, faculty="reverie", kind="reverie",
             arm_id=f"reverie-{i}", question=f"q{i}",
             watch_terms=["kettle"], refractory_s=reverie.OPPORTUNITY_REFRACTORY_S,
         )
-    assert reverie.prepare(store, NOW, reverie.REVERIE) is None
-    # A fourth loom arm is still allowed: the caps are per faculty inside the
-    # one REFLECTIVE_CAP budget.
+    assert reverie.prepare(store, NOW, reverie.REVERIE) is not None
     assert loom.prepare(store, NOW, loom.LOOM) is not None
 
 
@@ -97,7 +98,7 @@ def test_the_nightly_is_its_own_faculty(store):
     from mind import nightly as nightly_mod
 
     row = reverie.nightly(store, None, _dt.date(2026, 9, 6))
-    assert row["faculty"] == "reverie" and row["cap"] == 3
+    assert row["faculty"] == "reverie" and "cap" not in row
     nightly_mod.unregister("reverie")
     reverie.register_faculties()
     assert nightly_mod.get("reverie").tier == "b"

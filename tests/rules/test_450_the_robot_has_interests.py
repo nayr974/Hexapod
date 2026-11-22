@@ -377,21 +377,20 @@ WORDS = ("tides", "lichen", "owls", "basalt", "fugues", "moss", "comets", "looms
          "sextants", "marimbas", "obsidian")
 
 
-def test_the_17TH_entry_evicts_the_lowest_charge_and_deletes_nothing():
-    assert len(WORDS) == interests.CAP + 1
+def test_the_17TH_entry_evicts_nothing():
+    """BRIEF 590 (was `test_the_17TH_entry_evicts_the_lowest_charge_and_deletes_nothing`):
+    brief 450's cap of 16 is gone (decisions 83 and 187). The seventeenth
+    entry stands beside the sixteen, the weakest among them still active; an
+    entry leaves by fading under `FADE_UNDER`."""
+    assert len(WORDS) == 17
     state = interests.empty_state()
-    for i, word in enumerate(WORDS[:interests.CAP]):
+    for i, word in enumerate(WORDS):
         #: The fourth is the weakest: one music increment against a topic's.
         source = interests.SOURCE_MUSIC if i == 3 else interests.SOURCE_TOPIC
         assert interests.touch(state, word, source=source, ref="r", now=BASE) == interests.ADDED
-    assert interests.enforce_cap(state, BASE) == 0
-    interests.touch(state, WORDS[-1], source=interests.SOURCE_TOPIC, ref="r", now=BASE)
-    assert interests.enforce_cap(state, BASE) == 1
     live = interests.entries(state)
-    assert len(live) == interests.CAP and WORDS[3] not in [e["topic"] for e in live]
-    gone = interests.find(state, WORDS[3])
-    assert gone["status"] == interests.FADED and gone["evicted"] is True
-    assert len(interests.entries(state, status=None)) == interests.CAP + 1
+    assert len(live) == 17 and WORDS[3] in [e["topic"] for e in live]
+    assert not hasattr(interests, "CAP") and not hasattr(interests, "enforce_cap")
 
 
 # ----------------------------------------------------------- 8. the meta cap

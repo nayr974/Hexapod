@@ -184,10 +184,11 @@ def test_the_same_subject_twice_mints_one(store):
     assert _day_keys(store, later + 3600.0) == []
 
 
-def test_a_full_set_takes_a_stronger_newcomer_and_pauses_its_weakest(store):
-    """Five live goals (the cap), each touched days ago; the day's newcomer
-    competes (486): it is minted and the weakest, touched longest ago, is
-    paused with `displaced_by`. No count refuses it. RED on pre-495 code:
+def test_five_live_goals_and_the_days_newcomer_joins_them(store):
+    """Five live goals (the old cap), each touched days ago; the day's
+    newcomer is minted beside them. BRIEF 590 (was
+    `test_a_full_set_takes_a_stronger_newcomer_and_pauses_its_weakest`): no
+    active cap, so none of the five is paused for it. RED on pre-495 code:
     there was no day door to enter by."""
     wall = seeded_wall(store)
     state = goals.load(store)
@@ -204,7 +205,7 @@ def test_a_full_set_takes_a_stronger_newcomer_and_pauses_its_weakest(store):
         g["cites"] = ["t1"]
         olds.append(g)
     goals.save(store, state, now=wall)
-    assert len(goals.active_goals(goals.load(store))) == goals.ACTIVE_CAP
+    assert len(goals.active_goals(goals.load(store))) == 5
     turn = _his_turn(store, SAID)
 
     _propose(store, wall, _day_keys(store, wall), _new(TITLE, [f"t{turn}"]))
@@ -212,11 +213,10 @@ def test_a_full_set_takes_a_stronger_newcomer_and_pauses_its_weakest(store):
     after = goals.load(store)
     by_title = {g["title"]: g for g in after["goals"]}
     assert by_title[TITLE]["status"] == goals.ACTIVE
-    weakest = by_title[olds[-1]["title"]]
-    assert weakest["status"] == goals.PAUSED and weakest["displaced_by"]["title"] == TITLE
-    assert all(by_title[g["title"]]["status"] == goals.ACTIVE for g in olds[:-1])
+    assert all(by_title[g["title"]]["status"] == goals.ACTIVE for g in olds)
+    assert not any(g.get(goals.DISPLACED_BY_FIELD) for g in after["goals"])
     (row,) = _ledger(store, EVENT_PROPOSED)
-    assert row["displaced"] == 1, row
+    assert row["displaced"] == 0, row
 
 
 # --------------------------------------------- (2) an interest grows

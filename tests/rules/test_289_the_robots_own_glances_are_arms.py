@@ -250,23 +250,20 @@ def test_a_two_word_question_CAN_collide_with_a_hyphenated_prefix(question, pref
 
 def test_the_drop_row_names_the_budget_the_row_was_actually_in(store):
     """`residents.drop_curiosity`'s ledger `budget` field moved with the
-    readers, TWICE, and this arm has been re-aimed each time.
-
-    289 made it red on the pre-289 code, where an overflowing glance was
-    recorded as a `durable` drop, and asserted `reflective`. **295 STEP 2
-    MOVES IT AGAIN, to `glance`**, and the field is read through
+    readers, TWICE, and this arm has been re-aimed each time (289: was
+    `durable`, then `reflective`; 295 step 2: `glance`), read through
     `residents.curiosity_budget` so the enforcer and the record cannot say
-    different words. The series is not renamed at either step: `budget` has
-    always meant "which budget this row was in", and what steps is its
-    POPULATION -- 289 s5 records the first cut and results 295 s12 the second,
-    so a reader of `curiosity.drop` over time knows where both are.
+    different words.
+
+    BRIEF 590: no budget archives by count any more, so the drop is driven by
+    the glance's own staleness rule, and the record still
+    names the budget the row was in.
     """
-    #: Distinct `first_seen` stamps, oldest first: the glance budget sheds by
-    #: AGE, so a fixture whose rows share a stamp would be asserting a stable
-    #: sort rather than the rule.
     keys = [glance(store, "object", f"label-{i}", salience=0.90 - i * 0.01,
                    at=NOW - 60.0 * (residents.GLANCE_CAP + 1 - i))
             for i in range(residents.GLANCE_CAP + 1)]
+    stale = dict(_row(store, keys[0]), last_touched_ts=NOW - residents.DURABLE_ABANDON_S - 1.0)
+    store.set("state", keys[0], {"json": stale}, writer="test")
 
     residents.decay_curiosities(store, NOW + 1.0)
 
@@ -274,8 +271,8 @@ def test_the_drop_row_names_the_budget_the_row_was_actually_in(store):
              if r["json"].get("event") == "curiosity.drop"]
     assert len(drops) == 1, drops
     assert drops[0]["budget"] == "glance"
-    assert drops[0]["kind"] == "over_cap:glance"
-    #: The OLDEST, although it carries the HIGHEST salience of the ten.
+    assert drops[0]["kind"] == ("ephemeral untouched 3 h" if stale.get("ephemeral")
+                                else "durable untouched 30 d")
     assert status_of(store, keys[0]) == "archived"
     assert [k for k in keys[1:] if status_of(store, k) != "open"] == []
     #: And never the key: a `curiosity.<slug>` body is his content.
@@ -352,13 +349,13 @@ def test_the_reflective_budget_has_one_slot_of_designed_headroom(store):
     drives the same shape past the glance cap, and `is_glance` is what both
     read. Results 295 s12.
     """
-    assert (loom.ARM_CAP, reverie.ARM_CAP, preoccupation.MAX_ALIVE) == (4, 3, 2)
-    assert residents.REFLECTIVE_CAP == 10
-    designed = loom.ARM_CAP + reverie.ARM_CAP + preoccupation.MAX_ALIVE
-    assert residents.REFLECTIVE_CAP - designed == 1, "one slot of headroom"
-
+    #: BRIEF 590: the arm caps are gone and `REFLECTIVE_CAP` is the gate's
+    #: per-tick view of the class, never an archive; the fixture keeps the
+    #: designed nine (4 + 3 + 2) it was written around.
+    designed = 4 + 3 + preoccupation.MAX_ALIVE
+    assert residents.REFLECTIVE_CAP - designed == 1
     faculty = []
-    for prefix, n in (("loom-", loom.ARM_CAP), ("reverie-", reverie.ARM_CAP),
+    for prefix, n in (("loom-", 4), ("reverie-", 3),
                       ("preoccupation-", preoccupation.MAX_ALIVE)):
         for i in range(n):
             key = f"{residents.CURIOSITY_PREFIX}{prefix}{i}"

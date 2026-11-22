@@ -436,59 +436,36 @@ def test_an_ONGOING_horizon_TRIPLES_both_rungs(store):
     assert goals.decay_goals(state3, BASE)["abandoned"] == 1
 
 
-def test_a_SIXTH_active_goal_PAUSES_THE_STALEST(store):
-    """Clause 2 and the brief's named arm: "five active, the stalest paused
-    beyond".
+def test_a_SIXTH_active_goal_pauses_nothing(store):
+    """BRIEF 590 (was `test_a_SIXTH_active_goal_PAUSES_THE_STALEST`, clause 2's
+    "five active, the stalest paused beyond"): the active cap is gone
+    (decisions 83 and 187). Six goals inside the 14-day rung all stay active
+    through the ladder, and the model path's seventh is minted beside them,
+    displacing none. A goal leaves ACTIVE by the ladder, done or abandoned.
 
-    THE STALEST IS THE ONE PAUSED, which is why each goal is minted at its own
-    `now`: a cap that paused the newest, or the first in list order, would pass
-    a test that only counted five.
-
-    THE LADDER IS THE ONE ENFORCER, for every route into the list -- which is
-    why `mint` does not cap and `nightly` caps the MODEL's `new` rows only
-    (s12's own division: `op_set` applies no cap, `apply_model` does). A sixth
-    active goal also arrives when a paused goal is worked on again, and a cap
-    applied only at the door would never see that.
-
-    MUTATION IT REDS ON: sort the overflow by `last_progressed` ASCENDING and
-    take `[:overflow]` (the freshest goal is paused); or run the cap before the
-    staleness ladder (a goal about to be abandoned spends the slot); or move the
-    cap back into `mint` (the sixth goal never exists and `over_cap` is 0 --
-    which is how this arm first passed for the wrong reason).
+    MUTATION IT REDS ON: put back the overflow pause in `decay_goals`; or the
+    `make_room` at the active count in the nightly's new-goal loop.
     """
     state = goals.empty_state()
     for n in range(6):
-        #: Goal 0 is the stalest at 6 days, goal 5 the freshest at 1 day -- all
-        #: inside the 14-day pause rung, so the CAP is the only rule that can
-        #: fire here and the arm cannot pass for the ladder's reason.
         goals.mint(state, title=f"Goal number {n}", now=BASE - (6 - n) * DAY,
                    next_step="check it tomorrow")
     counts = goals.decay_goals(state, BASE)
-    assert counts == {"paused": 0, "abandoned": 0, "over_cap": 1}, counts
-    by_id = {g["id"]: g for g in state["goals"]}
-    assert by_id["goal number 0"]["status"] == "paused"
-    assert sum(1 for g in state["goals"] if g["status"] == "active") == goals.ACTIVE_CAP == 5
-    assert all(by_id[f"goal number {n}"]["status"] == "active" for n in range(1, 6))
+    assert counts == {"paused": 0, "abandoned": 0, "over_cap": 0}, counts
+    assert all(g["status"] == "active" for g in state["goals"])
 
-    #: AND THE MODEL PATH'S SIXTH COMPETES (BRIEF 486; was refused on the
-    #: count): the night's cited newcomer is stronger than the stalest active
-    #: goal, which is paused with `displaced_by`, and the active set stays five.
-    assert len([g for g in state["goals"] if g["status"] == "active"]) == 5
     goals.save(store, state, now=BASE)
     cite = seed_interest(store)
     out = goals.nightly(store, ctx(Gateway({"new": [{"title": "A seventh thing",
                                                      "next_step": "check it tomorrow",
                                                      "cites": [cite]}]}),
                                    events=["something happened"]), TARGET)
-    assert out["minted"] == 1 and out["new_over_cap"] == 0 and out["displaced"] == 1, out
+    assert out["minted"] == 1 and out["new_over_cap"] == 0, out
+    assert out.get("displaced", 0) == 0, out
     after = goals.load(store)
     assert goals.find(after, "a seventh thing")["status"] == "active"
-    #: the stalest active one (goal 1, 5 days) was the one displaced; these
-    #: fixture goals cite nothing, so 471's rule then retires them to the archive
-    gone = [g for g in [*after["goals"], *after["archived"]]
-            if g.get(goals.DISPLACED_BY_FIELD)]
-    assert [g["id"] for g in gone] == ["goal number 1"], gone
-    assert gone[0][goals.DISPLACED_BY_FIELD]["title"] == "A seventh thing"
+    assert [g["id"] for g in [*after["goals"], *after["archived"]]
+            if g.get(goals.DISPLACED_BY_FIELD)] == []
 
 
 def test_a_PLUS_0_5_delta_lands_as_PLUS_0_3_and_a_NEGATIVE_one_leaves_last_progressed(store):

@@ -36,7 +36,7 @@ WRITER = "mind.reverie"
 #: `inner_voice.py:420-425,485-488,737-741`.
 REFRACTORY_S = 1500.0
 OFFSET_S = 300.0
-ARM_CAP = 3
+#: BRIEF 590: no arm cap (it was 3; `mind.loom`'s note).
 
 #: **TWO DAYS, AND SHORTER THAN LOOM'S FIVE ON PURPOSE** (task 178). Reverie is
 #: the drifting half -- "what it reminds you of, what it might become, what you
@@ -81,7 +81,6 @@ REVERIE = Spec(
     prefix="reverie-",
     refractory_s=REFRACTORY_S,
     offset_s=OFFSET_S,
-    arm_cap=ARM_CAP,
     opportunity_refractory_s=OPPORTUNITY_REFRACTORY_S,
     arm_ttl_s=ARM_TTL_S,
     system=SYSTEM,
@@ -132,7 +131,6 @@ def register_faculties() -> None:
 
 
 __all__ = [
-    "ARM_CAP",
     "ENABLED_DEFAULT",
     "OFFSET_S",
     "OPPORTUNITY_REFRACTORY_S",

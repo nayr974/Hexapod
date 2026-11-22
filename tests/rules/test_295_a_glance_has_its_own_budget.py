@@ -185,6 +185,11 @@ def test_a_collision_case_is_a_question_on_its_own_row(store, question, key):
     assert residents.is_arm(written, row) is False, "a question of his is never an arm"
 
 
+#: Loom's and reverie's arm caps as 295 knew them (BRIEF 590 removed both);
+#: the fixtures below keep the shape they were written around.
+OLD_ARM_CAPS = {"loom": 4, "reverie": 3}
+
+
 def test_the_three_collisions_stay_durable_under_a_faculty_cap(store):
     """**RED ON THE PRE-FIX CODE**, and it is the behaviour the brief names.
 
@@ -198,7 +203,7 @@ def test_the_three_collisions_stay_durable_under_a_faculty_cap(store):
     his = [write_question(store, q, salience=0.10) for q, _k in COLLISIONS]
 
     faculty = []
-    for prefix, n in (("loom-", loom.ARM_CAP), ("reverie-", reverie.ARM_CAP),
+    for prefix, n in (("loom-", OLD_ARM_CAPS["loom"]), ("reverie-", OLD_ARM_CAPS["reverie"]),
                       ("preoccupation-", preoccupation.MAX_ALIVE)):
         for i in range(n):
             key = f"{residents.CURIOSITY_PREFIX}{prefix}{i}"
@@ -587,7 +592,10 @@ def test_the_four_budgets_are_a_partition_and_the_caps_are_the_constants():
     assert set(residents.BUDGET_NAMES) == {"ephemeral", "glance",
                                            "reflective", "durable"}
     #: BRIEF 568: the durable class is in the partition and has no cap.
-    assert residents.BUDGET_CAPS == {
+    #: BRIEF 590: no class has one; each number is the gate's per-tick view.
+    assert not hasattr(residents, "BUDGET_CAPS")
+    assert residents.BUDGET_OFFERED_PER_TICK == {
+        residents.BUDGET_DURABLE: residents.DURABLE_OFFERED_PER_TICK,
         residents.BUDGET_EPHEMERAL: residents.EPHEMERAL_CAP,
         residents.BUDGET_GLANCE: residents.GLANCE_CAP,
         residents.BUDGET_REFLECTIVE: residents.REFLECTIVE_CAP,
@@ -625,15 +633,13 @@ def test_every_writers_row_lands_in_exactly_one_budget(store):
                                       "reflective": 3, "durable": 1}
 
 
-def test_a_glance_over_its_cap_evicts_a_glance_and_never_a_faculty_arm(store):
-    """**THE RE-AIM 289's HEADROOM ARM POINTS AT.** Nine designed faculty
-    arms, the three faculties' caps exactly, and two more glances than the
-    glance budget holds -- the shape that before this landing cost the loom,
-    the reverie and the preoccupation their places.
-
-    The glances are given the highest salience in the store, so a budget that
-    still ranked them against faculty arms would evict faculty arms. Two
-    glances go and nothing else moves.
+def test_glances_past_the_old_cap_evict_nothing(store):
+    """BRIEF 590 (was `test_a_glance_over_its_cap_evicts_a_glance_and_never_a_faculty_arm`,
+    and `test_the_oldest_glance_goes_and_its_salience_does_not_save_it`, and
+    `test_the_rank_never_reads_a_stamp_the_decay_pass_itself_bumps`): the
+    glance budget archives nothing by count or by age. Nine designed faculty
+    arms and two more glances than the old cap all stay open; a glance
+    leaves by its own rule (30 days untouched, a known fixture, resolved).
     """
     faculty = _nine_designed_arms(store)
     glances = [_glance_aged(store, f"thing-{i}", first_seen_at=NOW - 600.0 * (20 - i),
@@ -642,60 +648,12 @@ def test_a_glance_over_its_cap_evicts_a_glance_and_never_a_faculty_arm(store):
 
     residents.decay_curiosities(store, NOW + 1.0)
 
-    assert [k for k in faculty if status_of(store, k) != "open"] == [], (
-        "a faculty arm paid for a glance")
-    gone = [k for k in glances if status_of(store, k) == "archived"]
-    assert gone == glances[:2], "the two OLDEST glances, and only those"
+    assert [k for k in [*faculty, *glances] if status_of(store, k) != "open"] == []
     row_ = _last_decay_row(store)
-    assert row_["open_by_budget"] == {"ephemeral": 0, "glance": residents.GLANCE_CAP,
+    assert row_["open_by_budget"] == {"ephemeral": 0, "glance": residents.GLANCE_CAP + 2,
                                       "reflective": len(faculty), "durable": 0}
-    assert row_["archived"] == {"over_cap:glance": 2}
-
-
-def test_the_oldest_glance_goes_and_its_salience_does_not_save_it(store):
-    """**A GLANCE IS SHED BY AGE, NOT BY SALIENCE.** The other three budgets
-    keep the most salient, which is right for a question or for a thought the
-    robot keeps returning to; a glance is about novelty, so the one that has
-    been open longest is the one that has most stopped being news.
-
-    The fixture inverts the two orders: the OLDEST glance carries the HIGHEST
-    salience of the ten. A budget that sorted on salience would keep it and
-    shed the newest instead, so this arm distinguishes the two rules rather
-    than agreeing with both.
-    """
-    keys = [_glance_aged(store, f"thing-{i}", first_seen_at=NOW - 600.0 * (20 - i),
-                         salience=0.95 - 0.01 * i)
-            for i in range(residents.GLANCE_CAP + 1)]
-    ranks = [residents.curiosity_keep_rank("glance", payload(store, k), 0.95)
-             for k in keys]
-    assert ranks == sorted(ranks), "the fixture's ages must be strictly ordered"
-    assert ranks[0] < ranks[-1]
-
-    residents.decay_curiosities(store, NOW + 1.0)
-
-    assert status_of(store, keys[0]) == "archived"
-    assert [k for k in keys[1:] if status_of(store, k) != "open"] == []
-
-
-def test_the_rank_never_reads_a_stamp_the_decay_pass_itself_bumps(store):
-    """284's third finding, as an assertion on the rank. `updated_at` and
-    `last_decay_ts` are written on every open row by every 300 s pass, so age
-    read off either is the age of the pass. `first_seen` is the arm's own and
-    `arm_curiosity` preserves it across re-arms.
-    """
-    key = write_glance(store, "object", "lamp_base", at=NOW - 10_000.0)
-    before = residents.curiosity_keep_rank("glance", payload(store, key), 0.5)
-    residents.decay_curiosities(store, NOW + 1.0)
-    after = residents.curiosity_keep_rank("glance", payload(store, key), 0.5)
-    assert after == before, "a decay pass moved the glance's age"
-    #: And the pass DID touch the row, so the equality above is not vacuous.
-    assert payload(store, key)["last_decay_ts"] == NOW + 1.0
-
-    #: A row with no readable `first_seen` ranks oldest, so a gap is shed
-    #: first and is visible, never protective.
-    assert residents.curiosity_keep_rank("glance", {}, 0.99) == 0.0
-    assert residents.curiosity_keep_rank("glance", None, 0.99) == 0.0
-    assert residents.curiosity_keep_rank("durable", None, 0.99) == 0.99
+    assert row_["archived"] == {}
+    assert not hasattr(residents, "curiosity_keep_rank")
 
 
 def test_a_question_of_his_is_never_archived_for_a_glances_sake(store):
@@ -721,29 +679,20 @@ def test_a_question_of_his_is_never_archived_for_a_glances_sake(store):
     residents.decay_curiosities(store, NOW + 1.0)
 
     assert [k for k in his if status_of(store, k) != "open"] == []
-    assert _last_decay_row(store)["archived"] == {"over_cap:glance": 3}
+    #: BRIEF 590: and no glance is archived for anything's sake either.
+    assert _last_decay_row(store)["archived"] == {}
 
 
-def test_the_reflective_budget_is_again_the_three_faculties_with_one_spare(store):
-    """`REFLECTIVE_CAP` stays 10 and is again what it was designed to be when
-    the reflective cap arrived ("26 arms went straight to archived"): loom 4
-    + reverie 3 + preoccupation 2 in ten slots, one spare. 289 put every open
-    glance into that spare slot; step 2 takes them out again without moving
-    the number, which the brief requires.
-    """
-    designed = loom.ARM_CAP + reverie.ARM_CAP + preoccupation.MAX_ALIVE
-    assert (loom.ARM_CAP, reverie.ARM_CAP, preoccupation.MAX_ALIVE) == (4, 3, 2)
-    assert designed == 9
-    assert residents.REFLECTIVE_CAP == 10
-    assert residents.REFLECTIVE_CAP - designed == 1
-
-    #: And no glance can be counted into it, by the field or by the fallback.
-    for key, row_ in (
-            (write_glance(store, "object", "lamp_base"), None),
-            (write_glance(store, "activity", "cooking"), None),
-    ):
+def test_no_glance_is_counted_into_the_reflective_class(store):
+    """BRIEF 590 (was `test_the_reflective_budget_is_again_the_three_faculties_with_one_spare`):
+    the arm caps (4, 3) and the reflective cap's archive are gone;
+    `REFLECTIVE_CAP` is the reflective class's per-tick offer to the gate.
+    What still holds is the partition: no glance is counted into it, by the
+    field or by the fallback."""
+    assert residents.BUDGET_OFFERED_PER_TICK["reflective"] == residents.REFLECTIVE_CAP == 10
+    for key in (write_glance(store, "object", "lamp_base"),
+                write_glance(store, "activity", "cooking")):
         assert residents.curiosity_budget(key, payload(store, key)) == "glance"
-        assert row_ is None
     assert residents.curiosity_budget("curiosity.view.object.old", {}) == "glance"
 
 
@@ -771,12 +720,14 @@ def test_every_budget_overflow_folds_to_its_own_drop_kind():
     """`residents.drop_kind` folded the overflow sentence to a budget name
     off a hand-written tuple of three, so the fourth budget's drops fell
     through to `"other"` -- a cap nobody can see being reached, which is the
-    fault task 190 exists for. It now reads `BUDGET_CAPS`.
+    fault task 190 exists for. It now reads `BUDGET_NAMES`. BRIEF 590: no
+    pass writes the sentence any more; the fold is kept for the rows the old
+    caps wrote, which are read back by `page_cards.arm_missing`.
 
     Driven over every budget there is, including the one that made it red,
     and over a name that is NOT a budget so the fold is seen to refuse.
     """
-    for name, cap in residents.BUDGET_CAPS.items():
+    for name, cap in residents.BUDGET_OFFERED_PER_TICK.items():
         assert residents.drop_kind(f"over the {name} budget ({cap})") == f"over_cap:{name}"
     assert residents.drop_kind("over the imaginary budget (3)") == "other"
     for why in residents.DROP_KINDS:
@@ -790,8 +741,8 @@ def _nine_designed_arms(store) -> list[str]:
     idea of an arm instead of the writers'.
     """
     out = []
-    for kind, write, n in (("loom", write_loom_arm, loom.ARM_CAP),
-                           ("reverie", write_reverie_arm, reverie.ARM_CAP),
+    for kind, write, n in (("loom", write_loom_arm, OLD_ARM_CAPS["loom"]),
+                           ("reverie", write_reverie_arm, OLD_ARM_CAPS["reverie"]),
                            ("preoccupation", write_preoccupation_arm,
                             preoccupation.MAX_ALIVE)):
         first = write(store)
@@ -803,7 +754,7 @@ def _nine_designed_arms(store) -> list[str]:
             seed_row(store, key, **{**body, "salience": residents.ARM_SALIENCE,
                                     "last_decay_ts": NOW, "last_touched_ts": NOW})
             out.append(key)
-    assert len(out) == loom.ARM_CAP + reverie.ARM_CAP + preoccupation.MAX_ALIVE
+    assert len(out) == sum(OLD_ARM_CAPS.values()) + preoccupation.MAX_ALIVE
     assert {residents.curiosity_budget(k, payload(store, k)) for k in out} == {
         "reflective"}
     return out
@@ -836,6 +787,8 @@ PRODUCTION_SRC = ("brain/src", "mind/src", "perception/src", "body/src")
 #: have to touch.
 WATCHED = frozenset({"is_arm", "ARM_PREFIXES", "curiosity_kind",
                      "is_glance", "GLANCE_PREFIXES", "curiosity_budget",
+                     #: BRIEF 590: gone from production; watched so it cannot
+                     #: come back without this list moving.
                      "curiosity_keep_rank"})
 
 
@@ -1007,8 +960,6 @@ EXPECTED_SITES = {
         "step 2's owner of the glance half of the class",
     ("mind/src/mind/residents.py", "<def>", "curiosity_budget"):
         "step 2's ONE owner of which budget a row is counted against",
-    ("mind/src/mind/residents.py", "<def>", "curiosity_keep_rank"):
-        "step 2's owner of what a budget KEEPS when it is over cap",
     ("mind/src/mind/residents.py", "is_arm", "curiosity_kind"):
         "the field first",
     ("mind/src/mind/residents.py", "is_arm", "ARM_PREFIXES"):
@@ -1030,10 +981,8 @@ EXPECTED_SITES = {
         "the pass row's three-state `kind_source` count",
     ("mind/src/mind/curiosity.py", "decay_curiosities", "curiosity_budget"):
         "the partition: every open row classified once, into one of four",
-    ("mind/src/mind/curiosity.py", "decay_curiosities", "curiosity_keep_rank"):
-        "the overflow order: salience for three budgets, age for the glance",
     ("mind/src/mind/curiosity.py", "candidates", "curiosity_budget"):
-        "BRIEF 568: the durable class's per-tick offer to the gate, by want",
+        "BRIEF 568 -> 590: each class's per-tick offer to the gate, by want",
     ("brain/src/brain/console/domain_views.py", "_spec_of", "curiosity_kind"):
         "which census bucket and which item kind the console shows",
     #: BRIEF 369: a glance is not a topic, through the owner.
@@ -1079,7 +1028,6 @@ EXPECTED_READS = {
     ("mind/src/mind/residents.py", "<def>", "is_arm"): 1,
     ("mind/src/mind/residents.py", "<def>", "is_glance"): 1,
     ("mind/src/mind/residents.py", "<def>", "curiosity_budget"): 1,
-    ("mind/src/mind/residents.py", "<def>", "curiosity_keep_rank"): 1,
     ("mind/src/mind/residents.py", "is_arm", "curiosity_kind"): 1,
     ("mind/src/mind/residents.py", "is_arm", "ARM_PREFIXES"): 1,
     ("mind/src/mind/residents.py", "is_glance", "curiosity_kind"): 1,
@@ -1090,7 +1038,6 @@ EXPECTED_READS = {
     ("mind/src/mind/residents.py", "drop_curiosity", "curiosity_budget"): 1,
     ("mind/src/mind/curiosity.py", "decay_curiosities", "curiosity_kind"): 1,
     ("mind/src/mind/curiosity.py", "decay_curiosities", "curiosity_budget"): 1,
-    ("mind/src/mind/curiosity.py", "decay_curiosities", "curiosity_keep_rank"): 1,
     ("mind/src/mind/curiosity.py", "candidates", "curiosity_budget"): 1,
     ("brain/src/brain/console/domain_views.py", "_spec_of", "curiosity_kind"): 1,
     ("mind/src/mind/topics.py", "is_topic", "is_glance"): 1,

@@ -147,9 +147,10 @@ def test_rhythms_candidates_wrap_COMPARES_answers_and_add_nothing():
 # ------------------------------------------------------- the held queue
 
 
-def test_the_queue_caps_at_five_and_drops_the_OLDEST(store):
-    """Not the cheapest: a queue that dropped by value would starve a quiet
-    candidate for ever, and the TTL already removes the stale."""
+def test_the_queue_keeps_every_held_want_oldest_first(store):
+    """BRIEF 590 (was `test_the_queue_caps_at_five_and_drops_the_OLDEST`): no
+    count cuts the queue; seven distinct wants held are seven flushed, oldest
+    first. The TTL removes the stale."""
     now = [1000.0]
     m = moment_mod.Moment(store, clock=lambda: now[0],
                           wall=lambda: BASE_WALL + now[0] - 1000.0)
@@ -159,8 +160,7 @@ def test_the_queue_caps_at_five_and_drops_the_OLDEST(store):
                                         value=float(i), lowest_rung=2,
                                         why=f"q{i}"))
     held = m.flush_held()
-    assert len(held) == cand.QUEUE_CAP
-    assert [e["why"] for e in held] == ["q2", "q3", "q4", "q5", "q6"]
+    assert [e["why"] for e in held] == [f"q{i}" for i in range(7)]
 
 
 def test_an_OBLIGATION_bypasses_the_queue(store):

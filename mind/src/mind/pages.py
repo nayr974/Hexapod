@@ -924,8 +924,7 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     apply(collect_answers(store, held))
     #: Route 3 after route 1, so a page minted tonight is matched tonight.
     apply(collect_matched(store, state, digest, target_date, tz=tz))
-    if counts["minted"]:
-        interests.enforce_cap(state, now)
+    #: BRIEF 590: a page minted tonight cuts no interest (the cap is gone).
     interests.save(store, state, now=now)
     written = 0
     for entry in interests.entries(state, status=None):
@@ -1412,7 +1411,6 @@ def file_written(store: StoreLike, ref: str, *, kind: str, standing: str, now: f
             entry[interests.KIND_FIELD] = interests.KIND_PERSON
             changed = True
         if changed:
-            interests.enforce_cap(state, now)
             interests.save(store, state, now=now)
             entry = interests._merged_target(state, entry)
         ident = str(entry.get(interests.ID_FIELD) or "")

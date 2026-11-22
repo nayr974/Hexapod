@@ -5,7 +5,7 @@ BRIEF 450, serving `personality.md` 6.2 (the interest engine) and section 7
 interests that it actively pursues". `docs/rules/mind-faculties.md` s13 is the
 old rule; this reverses decision 167's "no interest engine".
 
-WHAT LIVES HERE. One row (`state.mind.interests`) of up to `CAP` active
+WHAT LIVES HERE. One row (`state.mind.interests`) of active and faded
 entries `{topic, charge, last, evidence[]}` with a signed charge, and the
 nightly pass that writes it, ORDER 44. **DETERMINISTIC, NO MODEL CALL.** The
 pass reads FOUR SOURCES ONLY, each adding a fixed increment (`INCREMENTS`) and
@@ -101,9 +101,13 @@ LEDGER_SOURCE = "becoming"
 PASS_EVENT = "interests.pass"
 ITEMS_MEMBER = "interests"
 
-#: Brief 450 (1): "up to 16 entries". The cap is on ACTIVE entries; a faded
-#: entry is archived in place and is not counted.
-CAP = 16
+#: BRIEF 590: brief 450's "up to 16 entries" (`CAP`, "the 17th entry evicts
+#: the lowest |charge|") is gone (decisions 83 and 187). It faded an interest
+#: the robot still held by count: live 2026-11-19 to 11-22, 11 evicted, 19 of
+#: the row's 21 faded entries were faded that way, and 20 of them still above
+#: `FADE_UNDER` on 11-22. An entry leaves by its own rule -- its charge decays
+#: under `FADE_UNDER` (`decay_entries`) -- and a reader that shows only some
+#: takes the highest charge first (`top`).
 #: Brief 450 (3): "at most two entries about the robot itself, its memory or
 #: its code". s13's reason: "the list drifts self-referential because the
 #: Becoming digest over-weights its own system events".
@@ -114,7 +118,7 @@ META_CAP = 2
 #: it: its decayed charge plus the source's increment) competes with the
 #: weakest meta entry's |decayed charge|; a stronger newcomer is admitted and
 #: the weakest is faded in place (`evicted`, `displaced_by`), as
-#: `enforce_cap` fades; one no stronger is `meta_refused` as before.
+#: the old count's eviction faded; one no stronger is `meta_refused` as before.
 DISPLACED_BY_FIELD = "displaced_by"
 
 #: s13, Charge model: "|charge| >= 0.5 = core (half-life 56 d), else 4 d; sign
@@ -348,7 +352,6 @@ def save_reapplied(store: StoreLike, state: dict[str, Any],
     from .common import ROW_ATTEMPTS
 
     for _ in range(ROW_ATTEMPTS):
-        enforce_cap(state, now)
         try:
             return save(store, state, now=now)
         except RowMoved:
@@ -735,8 +738,8 @@ def touch(state: dict[str, Any], topic: object, *, source: str, ref: object,
     the entry: nothing added), `meta_refused` (a third self-referential entry)
     or `refused` (no topic, no ref, or a source that is not one of the four).
 
-    The cap is NOT applied here; `enforce_cap` is the one enforcer, after the
-    night's evidence is in -- `goals.mint`'s division.
+    BRIEF 590: no count cuts the row (`CAP` is gone; `META_CAP` below is
+    486's competition, not a cut of the row).
 
     TOPIC PAGES: with `ident` the entry is found BY ITS ID and by nothing
     else (a person's page is named by the person's slug, never by a fuzzy
@@ -836,7 +839,7 @@ def feed(store: StoreLike, subject: object, *, ref: object, now: float,
     belongs to, or mints a weak one (`INCREMENTS[SOURCE_FINDING]`) when none
     does. `subject` is the goal's subject (its own, or the interest it
     cites); `about` (its title) is read when the subject names no entry. The
-    one writer is still `touch`; the cap is `enforce_cap`'s. One
+    one writer is still `touch`. One
     `interests.fed` row. Never raises.
 
     BRIEF 498 (4): the entries are matched by content words too
@@ -868,7 +871,6 @@ def feed(store: StoreLike, subject: object, *, ref: object, now: float,
                           writer=WRITER)
             return out
         result = touch(state, topic, source=SOURCE_FINDING, ref=ref, now=now)
-        enforce_cap(state, now)
         save(store, state, now=now)
         fed = find(state, topic, lex) or {}
         out = {"result": result, "topic": str(fed.get("topic") or topic),
@@ -884,30 +886,16 @@ def feed(store: StoreLike, subject: object, *, ref: object, now: float,
         return {"result": REFUSED, "topic": topic}
 
 
-def enforce_cap(state: dict[str, Any], now: float) -> int:
-    """Brief 450: "the 17th entry evicts the lowest |charge|".
-
-    Evicted is faded in place with `evicted: true`, never deleted. Ties go to
-    the entry touched longest ago.
-    """
-    active = sorted(entries(state), key=lambda e: (abs(as_float(e.get("charge"))),
-                                                   epoch(e.get("last")) or 0.0))
-    over = max(0, len(active) - CAP)
-    for entry in active[:over]:
-        entry["status"] = FADED
-        entry["faded_at"] = iso(now)
-        entry["evicted"] = True
-    return over
-
-
 # ------------------------------------------------------------- the readers
 
 
-def top(state: Mapping[str, Any], n: int = SELF_TOP) -> list[dict[str, Any]]:
-    """The top `n` active entries by charge, positive only: a dislike is not
-    an interest to name or to read about."""
-    liked = [e for e in entries(state) if as_float(e.get("charge")) > 0]
-    return sorted(liked, key=lambda e: -as_float(e.get("charge")))[:max(0, n)]
+def top(state: Mapping[str, Any], n: int | None = SELF_TOP) -> list[dict[str, Any]]:
+    """The top `n` active entries by charge (None: every one), positive only:
+    a dislike is not an interest to name or to read about. BRIEF 590: the
+    view every reader takes; the row itself is cut by no count."""
+    liked = sorted((e for e in entries(state) if as_float(e.get("charge")) > 0),
+                   key=lambda e: -as_float(e.get("charge")))
+    return liked if n is None else liked[:max(0, n)]
 
 
 def render_line(state: Mapping[str, Any]) -> str:
@@ -925,7 +913,7 @@ def top_interest(store: StoreLike | None) -> str:
     if store is None:
         return ""
     try:
-        for entry in top(load(store), CAP):
+        for entry in top(load(store), None):
             if entry.get("evidence") and str(entry.get("topic") or "").strip():
                 return str(entry["topic"]).strip()
     except Exception:  # noqa: BLE001 - a read never costs the deliberation
@@ -1292,7 +1280,9 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     for source, found in by_source.items():
         for topic, ref in found:
             counts[touch(state, topic, source=source, ref=ref, now=now)] += 1
-    counts["evicted"] = enforce_cap(state, now)
+    #: BRIEF 590: nothing is evicted by count; the key stays (0) so the
+    #: `interests.pass` series reads on across the change.
+    counts["evicted"] = 0
 
     found_counts = {f"from_{s}": len(f) for s, f in by_source.items()}
     gap = _gap_of(digest, read_gaps)
@@ -1331,14 +1321,14 @@ __all__ = [
     "NAMES_FIELD", "SOURCE_FILED", "assign_ids", "by_id", "held_apart", "id_slug",
     "parted",
     "kind_of", "new_id",
-    "ACTIVE", "ADDED", "CAP", "CORE_AT", "CORE_HALF_LIFE_D", "FADED", "FADE_UNDER",
+    "ACTIVE", "ADDED", "CORE_AT", "CORE_HALF_LIFE_D", "FADED", "FADE_UNDER",
     "HALF_LIFE_D", "HEALTH_KEYS", "HIS_SOURCES", "INCREMENTS", "ITEMS_MEMBER",
     "LINE_PREFIX", "META_CAP", "DISPLACED_BY_FIELD", "META_REFUSED", "PASS_EVENT", "REINFORCED",
     "FED_EVENT", "RISEN_AT_FIELD", "SOURCE_FINDING", "feed", "subject_entry",
     "RELIEF_EVENT", "REVIVED", "SEEN", "SELF_TOP", "SOURCED_ROUTES", "SOURCE_CURIOSITY",
     "SOURCE_MUSIC", "SOURCE_THEME", "SOURCE_TOPIC", "STATE",
     "TOPIC_NIGHTS", "best_carrier", "carried_by", "curiosity_evidence", "decay_entries",
-    "decayed_charge", "empty_state", "enforce_cap", "entries", "find", "half_life_d",
+    "decayed_charge", "empty_state", "entries", "find", "half_life_d",
     "health", "his_turns", "is_meta", "live_session", "load", "music_evidence",
     "is_subject", "is_workings", "nightly", "register_faculties", "render_line",
     "run_clock", "save",

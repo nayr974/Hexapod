@@ -65,7 +65,11 @@ FAMILY = "preoccupation"
 REFRACTORY_S = 1800.0
 OFFSET_S = 450.0
 ENABLED_DEFAULT = True
-#: `preoccupation.py:22-28`, `inner_voice.py:897-900`.
+#: `preoccupation.py:22-28`, `inner_voice.py:897-900`. BRIEF 590: a VIEW, the
+#: concerns `alive` shows (the brief's `ON MY MIND:`), the strongest first; no
+#: longer what the write keeps. Every concern stays on the row until its own
+#: rule lets it go (`prune`: its strength under `ALIVE_AT`, or `last` older
+#: than `STALE_AFTER_S`).
 MAX_ALIVE = 2
 #: BRIEF 484: no longer a window that refuses; `mind.pursuit` reads it as the
 #: half-life of the last opportunity's pressure, capped at
@@ -498,7 +502,8 @@ def _commit(
     beats: Sequence[residents.Beat],
     watch: Sequence[str],
 ) -> dict[str, Any]:
-    """`preoccupation.py:61-87`: reinforce on a shared beat, else add; cap two."""
+    """`preoccupation.py:61-87`: reinforce on a shared beat, else add. BRIEF
+    590: no count cuts the concerns (it kept the two strongest)."""
     state = load(store)
     concerns = [dict(c) for c in (state.get("concerns") or []) if isinstance(c, Mapping)]
     beat_ids = [b.id for b in beats]
@@ -526,14 +531,15 @@ def _commit(
         ]
         hit["last"] = now
         outcome = "reinforced"
-    # "CAP BY CONSTRUCTION": the write keeps the two strongest and no reader
-    # ever has to enforce a cap. A tie breaks on `last`, so the concern this
-    # pass just wrote survives against an equally strong older one -- the rule
-    # says "the 2 strongest ... at write time" and a write that dropped its own
-    # result would be a pass that ran for nothing, so this pass's concern sorts
-    # first and the rest by decayed strength behind it.
+    #: BRIEF 590: NOTHING IS CUT HERE BY COUNT (decisions 83 and 187). Until
+    #: 590 the write kept the two strongest ("cap by construction"), so a third
+    #: concern the robot still cared about was deleted the moment a newer one
+    #: arrived, while its arm stayed armed with no concern behind it. Every
+    #: concern now stays until `prune` lets it go by its own fade or staleness;
+    #: `alive` shows the strongest as the view. This pass's concern first and
+    #: the rest by decayed strength, the order the row always had.
     concerns.sort(key=lambda c: (c.get("id") != hit["id"], -strength_of(c, now)))
-    state["concerns"] = concerns[:MAX_ALIVE]
+    state["concerns"] = concerns
     save_guarded(store, STATE, state, writer=WRITER)  # BRIEF 552
 
     armed = None

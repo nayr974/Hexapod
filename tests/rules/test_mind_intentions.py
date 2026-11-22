@@ -90,8 +90,9 @@ def test_the_constants():
     assert intentions.MINT_REFRACTORY_S == 86400
     assert intentions.MINT_EXPIRES_DAYS == 14
     assert intentions.MINT_PERSON == "ryan"
-    assert (intentions.DURABLE_MAX_AGE_DAYS, intentions.DURABLE_HISTORY_KEEP,
-            intentions.DURABLE_OPEN_KEEP) == (14, 10, 20)
+    #: BRIEF 590: `DURABLE_OPEN_KEEP` (20) is gone; no count cuts an open row.
+    assert (intentions.DURABLE_MAX_AGE_DAYS, intentions.DURABLE_HISTORY_KEEP) == (14, 10)
+    assert not hasattr(intentions, "DURABLE_OPEN_KEEP")
 
 
 def test_the_two_ledgers_are_kept_apart():
@@ -437,15 +438,17 @@ def test_done_resolves_and_due_flags(store):
     assert rows[-1]["event"] == "reconcile"
 
 
-def test_the_write_keeps_ten_history_and_twenty_open(store):
-    """[s4.5, intents] "write last 10 history + last 20 open"."""
+def test_the_write_keeps_ten_history_and_every_open_row(store):
+    """[s4.5, intents] "write last 10 history + last 20 open". BRIEF 590 (was
+    `test_the_write_keeps_ten_history_and_twenty_open`): every open row is
+    kept; the history stays at its last ten."""
     durable(store, [{"id": f"open-{i}", "ts": NOON - 3600, "status": "open",
                      "intent": f"thing {i}"} for i in range(30)]
             + [{"id": f"done-{i}", "ts": NOON - 3600, "status": "resolved"}
                for i in range(30)])
     intentions.reconcile_durable(store, ctx(Gateway({"done": [], "due": []})), DAY)
     kept = read_state(store, intentions.DURABLE_STATE)["intents"]
-    assert len([r for r in kept if r["status"] == "open"]) == intentions.DURABLE_OPEN_KEEP
+    assert len([r for r in kept if r["status"] == "open"]) == 30
     assert len([r for r in kept if r["status"] != "open"]) == \
         intentions.DURABLE_HISTORY_KEEP
 

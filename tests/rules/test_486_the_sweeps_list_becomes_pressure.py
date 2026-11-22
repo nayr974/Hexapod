@@ -241,7 +241,7 @@ def test_S6_A_SUSTAINED_DEGRADE_AFTER_A_RECOVERY_IS_FELT_BEFORE_THE_OLD_FOUR_HOU
     assert beats[0][0] < recovery_ts + 14400.0, (beats[0][0] - recovery_ts)
 
 
-# ------------------------------------------- counts: goals ACTIVE_CAP 5, META_CAP 1
+# ------------------------- counts: goals META_CAP 1 (ACTIVE_CAP 5 gone, 590)
 
 DAY = 86400.0
 _SOURCES = {"i1": {"kind": "interest", "ref": "barn owls", "text": "barn owls"}}
@@ -266,27 +266,33 @@ def _offer_goal(state, title: str, *, now: float, about: str = "him") -> dict[st
     return counts
 
 
-def test_C1_A_FULL_SET_OF_GOALS_TAKES_A_STRONGER_NEWCOMER_AND_LETS_THE_STALEST_GO(store):
+#: BRIEF 590: the active cap (5) is gone, and with it the competition at it;
+#: the two C1 arms below were `..._TAKES_A_STRONGER_NEWCOMER_AND_LETS_THE_
+#: STALEST_GO` and `..._HOLDS_A_NEWCOMER_THAT_IS_NO_STRONGER`. The meta cap's
+#: competition (the third C1 arm) is unchanged.
+OLD_ACTIVE_CAP = 5
+
+
+def test_C1_FIVE_GOALS_AND_A_NEWCOMER_JOINS_THEM_AND_NONE_IS_PAUSED(store):
     from mind import goals
     now = seeded_now(store)
     state = goals.empty_state()
-    for n in range(goals.ACTIVE_CAP):
+    for n in range(OLD_ACTIVE_CAP):
         _goal(state, f"Watch the owls on night {n}", at=now - (n + 1) * DAY)
     out = _offer_goal(state, "Learn which owl is calling", now=now)
     assert out["minted"] == 1 and not out.get("new_over_cap"), out
-    stalest = goals.find(state, goals.goal_id(f"Watch the owls on night {goals.ACTIVE_CAP - 1}"))
-    assert stalest["status"] == goals.PAUSED and stalest.get(goals.DISPLACED_BY_FIELD), stalest
-    assert len(goals.active_goals(state)) == goals.ACTIVE_CAP
+    assert not any(g.get(goals.DISPLACED_BY_FIELD) for g in state["goals"])
+    assert len(goals.active_goals(state)) == OLD_ACTIVE_CAP + 1
 
 
-def test_C1_A_FULL_SET_OF_FRESH_GOALS_HOLDS_A_NEWCOMER_THAT_IS_NO_STRONGER(store):
+def test_C1_FIVE_FRESH_GOALS_DO_NOT_HOLD_A_NEWCOMER(store):
     from mind import goals
     now = seeded_now(store)
     state = goals.empty_state()
-    for n in range(goals.ACTIVE_CAP):
+    for n in range(OLD_ACTIVE_CAP):
         _goal(state, f"Watch the owls on night {n}", at=now)
     out = _offer_goal(state, "Learn which owl is calling", now=now)
-    assert out["minted"] == 0 and out.get("new_over_cap") == 1, out
+    assert out["minted"] == 1 and not out.get("new_over_cap"), out
 
 
 def test_C1_A_SECOND_SELF_GOAL_COMPETES_WITH_THE_FIRST(store):
@@ -303,44 +309,42 @@ def test_C1_A_SECOND_SELF_GOAL_COMPETES_WITH_THE_FIRST(store):
     assert held["minted"] == 0 and held["refused_rows"] == 1, held
 
 
-# ------------------------------------------------------- counts: rituals ACTIVE_CAP 12
+# ------------------------------------------- counts: rituals (ACTIVE_CAP 12 gone, 590)
 
 
-def test_C2_A_FULL_SET_OF_RITUALS_TAKES_A_STRONGER_NEWCOMER_AND_RETIRES_THE_WEAKEST(store):
+#: BRIEF 590: the rituals' active cap (12) is gone, and its competition; the
+#: two C2 arms were `..._TAKES_A_STRONGER_NEWCOMER_AND_RETIRES_THE_WEAKEST`
+#: and `..._FRESH_RITUALS_HOLDS_A_NEWCOMER`.
+OLD_RITUALS_CAP = 12
+
+
+def test_C2_TWELVE_RITUALS_AND_A_NEWCOMER_JOINS_THEM_AND_NONE_IS_RETIRED(store):
     from mind import rituals
     now = seeded_now(store)
     state = rituals.load(store)
     for row in state["rituals"]:
         row["status"] = "retired"          # the two seeds out of the way
     rituals.save(store, state)
-    for i in range(rituals.ACTIVE_CAP):
+    for i in range(OLD_RITUALS_CAP):
         assert rituals.propose(store, title=f"t{i}", prompt=f"p{i}", person="sam",
                                kind="first_presence_in_window",
                                now=now - (10 + i) * DAY) is not None
-    #: a fresh newcomer against a full set of ten-day-old candidates enters
-    state = rituals.load(store)
-    assert len(rituals.active(state)) == rituals.ACTIVE_CAP
     got = rituals.propose(store, title="Tea", prompt="Offer tea.", person="sam",
                           kind="first_presence_in_window", now=now)
     assert got is not None and got["status"] == "candidate", got
     state = rituals.load(store)
-    assert len(rituals.active(state)) == rituals.ACTIVE_CAP
-    weakest = rituals.find(state, "t11")
-    assert weakest["status"] == "retired" and weakest.get(rituals.DISPLACED_BY_FIELD), weakest
-    #: the remaining ten-day-old rows are still weaker, so a second one enters too
-    assert rituals.propose(store, title="Cake", prompt="Offer cake.", person="sam",
-                           kind="first_presence_in_window", now=now) is not None
+    assert len(rituals.active(state)) == OLD_RITUALS_CAP + 1
+    assert not any(r.get("displaced_by") for r in state["rituals"])
 
 
-def test_C2_A_FULL_SET_OF_FRESH_RITUALS_HOLDS_A_NEWCOMER(store):
+def test_C2_TWELVE_FRESH_RITUALS_DO_NOT_HOLD_A_NEWCOMER(store):
     from mind import rituals
     now = seeded_now(store)
-    for i in range(rituals.ACTIVE_CAP):
+    for i in range(OLD_RITUALS_CAP):
         rituals.propose(store, title=f"t{i}", prompt=f"p{i}", person="sam",
                         kind="first_presence_in_window", now=now)
-    assert len(rituals.active(rituals.load(store))) == rituals.ACTIVE_CAP
     assert rituals.propose(store, title="Tea", prompt="Offer tea.", person="sam",
-                           kind="first_presence_in_window", now=now) is None
+                           kind="first_presence_in_window", now=now) is not None
 
 
 # ------------------------------------------------------ counts: interests META_CAP 2
@@ -371,11 +375,16 @@ def test_C3_A_THIRD_SELF_INTEREST_STRONGER_THAN_THE_WEAKEST_TAKES_ITS_PLACE(stor
                            ref="r", now=now) == interests.META_REFUSED
 
 
-# ----------------------------------------------- counts: loom/reverie ARM_CAP 4/3
+# -------------------------------------- counts: loom/reverie (ARM_CAP 4/3 gone, 590)
+
+
+#: BRIEF 590: the arm caps (4/3) are gone, and the displacement at them; the
+#: C4 arm was `..._A_FULL_SET_OF_ARMS_TAKES_A_NEWCOMER_AND_LETS_THE_WEAKEST_GO`.
+OLD_ARM_CAPS = {"loom": 4, "reverie": 3}
 
 
 @pytest.mark.parametrize("faculty", ["loom", "reverie"])
-def test_C4_A_FULL_SET_OF_ARMS_TAKES_A_NEWCOMER_AND_LETS_THE_WEAKEST_GO(store, faculty):
+def test_C4_A_FULL_SET_OF_FRESH_ARMS_AND_A_NEWCOMER_ARMS_BESIDE_THEM(store, faculty):
     from mind import loom, residents, reverie
     spec = loom.LOOM if faculty == "loom" else reverie.REVERIE
     now = seeded_now(store)
@@ -385,20 +394,15 @@ def test_C4_A_FULL_SET_OF_ARMS_TAKES_A_NEWCOMER_AND_LETS_THE_WEAKEST_GO(store, f
                                     arm_id=f"{spec.prefix}{i}", question=f"q{i}",
                                     watch_terms=["kettle"],
                                     refractory_s=spec.opportunity_refractory_s)
-            for i in range(spec.arm_cap)]
-    #: a full set of fresh arms: no newcomer is stronger, and no call is made
-    assert loom.prepare(store, now, spec) is None
-    #: one arm has faded under a newcomer's salience: the pass runs ...
-    faded = dict(store.get("state", keys[1])["json"], salience=0.2)
-    store.set("state", keys[1], {"json": faded}, writer="test")
+            for i in range(OLD_ARM_CAPS[faculty])]
+    #: the old cap of fresh arms holds no pass back, and the newcomer lets none go
     pass_ = loom.prepare(store, now, spec)
-    assert pass_ is not None and pass_.displace == keys[1], pass_
+    assert pass_ is not None
     out = loom.apply(store, now, {"realization": "he waits for the kettle",
                                   "beat_ids": ids, "watch_terms": ["kettle"]}, pass_)
-    #: ... the newcomer is armed and the weakest is let go, the set still full
-    assert out["armed"] and out.get("displaced") == keys[1], out
-    assert store.get("state", keys[1])["json"]["status"] == "archived"
-    assert len(residents.live_arms(store, spec.prefix, now)) == spec.arm_cap
+    assert out["armed"] and "displaced" not in out, out
+    assert all(store.get("state", k)["json"].get("status") != "archived" for k in keys)
+    assert len(residents.live_arms(store, spec.prefix, now)) == OLD_ARM_CAPS[faculty] + 1
 
 
 # ------------------------------------------------------ counts: curiosity ADD_MAX 3

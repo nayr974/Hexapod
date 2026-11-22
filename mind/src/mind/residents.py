@@ -472,12 +472,23 @@ BUDGET_DURABLE = "durable"
 #: Every class a row can be in (`curiosity_budget`'s answers), the partition
 #: the decay pass and its `open_by_budget` count read.
 BUDGET_NAMES = (BUDGET_EPHEMERAL, BUDGET_GLANCE, BUDGET_REFLECTIVE, BUDGET_DURABLE)
-#: **BRIEF 568: THE DURABLE CLASS HAS NO CAP HERE.** Only the classes whose
-#: overflow is the robot's own passing noise are trimmed by count; his
-#: questions (and the page's) stay armed and leave by the decay's staleness
-#: rules and by resolution. Its per-tick bound is on what is OFFERED
+#: **BRIEF 568: THE DURABLE CLASS HAS NO CAP HERE.** His questions (and the
+#: page's) stay armed and leave by the decay's staleness rules and by
+#: resolution. Its per-tick bound is on what is OFFERED
 #: (`DURABLE_OFFERED_PER_TICK`), never an archive.
-BUDGET_CAPS = {
+#:
+#: **BRIEF 590: NO CLASS HAS ONE.** Until 590 the other three were trimmed by
+#: count, the overflow archived (`over the <name> budget (<cap>)`): live
+#: 2026-11-14 to 11-22, 165 ephemeral wonderings and 45 faculty arms archived
+#: that way, 14 arms and 4 glances of them still inside their own lives on
+#: 11-22. A count threw away what the robot was still wondering (decisions 83
+#: and 187). Each now leaves by its own rule -- the ephemeral untouched 3 h,
+#: an arm at its `expires_at`, any row untouched 30 d, resolved, or a known
+#: fixture -- and each class's number is what it really bounded, as 568 found
+#: for the durable one: how many of its most WANTED rows the gate is offered
+#: per tick (`curiosity.candidates`), a view and never an archive.
+BUDGET_OFFERED_PER_TICK = {
+    BUDGET_DURABLE: DURABLE_OFFERED_PER_TICK,
     BUDGET_EPHEMERAL: EPHEMERAL_CAP,
     BUDGET_GLANCE: GLANCE_CAP,
     BUDGET_REFLECTIVE: REFLECTIVE_CAP,
@@ -575,7 +586,7 @@ KIND_VIEW_OBJECT = "view.object"
 KIND_VIEW_ACTIVITY = "view.activity"
 #: **295 STEP 2 SPLITS THE ARM CLASS, BECAUSE THE TWO HALVES NOW HAVE
 #: SEPARATE BUDGETS.** A faculty arm is something the mind armed out of its
-#: own thinking and holds against that faculty's `ARM_CAP`; a glance is
+#: own thinking (590: no arm cap holds it); a glance is
 #: something the social layer raised from the robot's eyes. Both are arms --
 #: neither is a question of Ryan's -- and from this landing they stop sharing
 #: one cap. `ARM_KINDS` is still the union and still the membership test
@@ -774,30 +785,10 @@ def curiosity_budget(key: str, row: Mapping[str, Any] | None) -> str:
     return BUDGET_DURABLE
 
 
-def curiosity_keep_rank(budget: str, row: Mapping[str, Any] | None,
-                        salience: float) -> float:
-    """What a budget KEEPS when it is over cap: higher survives.
-
-    **A GLANCE IS RANKED BY AGE, NOT BY SALIENCE** (brief 295 step 2: "archives
-    the oldest glance past the cap"). The other three budgets keep the most
-    salient, which is right for a question or a thought the robot keeps
-    returning to. A glance is about NOVELTY -- the whole arming predicate is
-    "a label that has been out of the room longer than `VIEW_NEW_AFTER_S`" --
-    so the glance that has been open longest is the one that has most stopped
-    being news, whatever its salience says.
-
-    The stamp is `first_seen`, which `arm_curiosity` preserves across re-arms,
-    and NEVER `updated_at` or `last_decay_ts`: the 300 s decay pass bumps both
-    on every open row, so age read off either is the age of the pass (brief
-    284's third finding against the console's item list). A row with no
-    readable `first_seen` ranks 0.0 -- the oldest possible, so it is shed
-    first and the gap is visible rather than protective.
-    """
-    if budget != BUDGET_GLANCE:
-        return salience
-    first = epoch(row.get("first_seen")) if row is not None else None
-    return 0.0 if first is None else first
-
+#: BRIEF 590: `curiosity_keep_rank` (what a budget KEPT when over cap: the
+#: most salient, the youngest glance) is gone with the caps it ranked for.
+#: Nothing is archived by rank; the gate's per-tick view takes the most
+#: wanted (`curiosity.candidates`).
 
 def _curiosity_body(key: str) -> str:
     """A `curiosity.` key with its prefix off; any other key unchanged.
@@ -1198,7 +1189,7 @@ def drop_kind(why: str) -> str:
     saying so."""
     if why in DROP_KINDS:
         return why
-    #: **295 STEP 2: THE BUDGET NAMES COME FROM `BUDGET_CAPS`, NOT FROM A
+    #: **295 STEP 2: THE BUDGET NAMES COME FROM `BUDGET_NAMES`, NOT FROM A
     #: SECOND TUPLE HERE.** This list was spelled out as
     #: `("ephemeral", "reflective", "durable")` and the fourth budget's drops
     #: fell straight through it to `"other"` -- found by the re-aimed arm in
@@ -1893,7 +1884,7 @@ __all__ = [
     "ARM_KINDS",
     "ARM_PREFIXES",
     "ARM_SALIENCE",
-    "BUDGET_CAPS",
+    "BUDGET_OFFERED_PER_TICK",
     "BUDGET_DURABLE",
     "BUDGET_NAMES",
     "GAP_FILLED",
@@ -1959,7 +1950,6 @@ __all__ = [
     "arm_curiosity",
     "attempt_key",
     "curiosity_budget",
-    "curiosity_keep_rank",
     "curiosity_key",
     "curiosity_kind",
     "decay_curiosities",

@@ -44,7 +44,8 @@ def test_constants_carry_verbatim():
     opportunity refractory; `iv_loom_writeback` is True in code."""
     assert loom.REFRACTORY_S == 900.0
     assert loom.OFFSET_S == 0.0
-    assert loom.ARM_CAP == 4
+    #: BRIEF 590: the arm cap (4) is gone.
+    assert not hasattr(loom, "ARM_CAP")
     assert loom.OPPORTUNITY_REFRACTORY_S == 10800.0
     assert loom.WRITEBACK_DEFAULT is True
     assert (loom.TIER, loom.PRIORITY) == ("b", 1)
@@ -73,22 +74,24 @@ def test_three_beats_are_enough(store):
     assert pass_.tier == "b" and pass_.priority == 1
 
 
-def test_the_arm_cap_is_checked_before_the_model_call(store):
-    """`curiosity.py:576-591` and the 2026-07-03 REFLECTIVE_CAP reason: "26
-    arms went straight to archived" -- an arm the budget would abandon on
-    write is a call nobody needed."""
+def test_no_arm_cap_refuses_the_pass(store):
+    """BRIEF 590 (was `test_the_arm_cap_is_checked_before_the_model_call`):
+    four live arms, the old cap, and the pass still runs; nothing is
+    abandoned on write either (the reflective budget's ten is gone)."""
     beats(store, 5)
-    for i in range(loom.ARM_CAP):
+    for i in range(4):
         residents.arm_curiosity(
             store, now=NOW, faculty="loom", kind="loom", arm_id=f"loom-{i}", question=f"q{i}",
             watch_terms=["kettle"], refractory_s=loom.OPPORTUNITY_REFRACTORY_S,
         )
-    assert loom.prepare(store, NOW) is None
+    assert loom.prepare(store, NOW) is not None
 
 
 def test_an_archived_arm_does_not_count_against_the_cap(store):
+    """BRIEF 590: there is no cap to count against; an archived arm is still
+    not a live one."""
     beats(store, 5)
-    for i in range(loom.ARM_CAP):
+    for i in range(4):
         residents.arm_curiosity(
             store, now=NOW, faculty="loom", kind="loom", arm_id=f"loom-{i}", question=f"q{i}",
             watch_terms=["kettle"], refractory_s=loom.OPPORTUNITY_REFRACTORY_S,
@@ -217,7 +220,7 @@ def test_the_nightly_counts_the_live_arms_on_the_target_date(store):
     #: so it is live and NOT expired -- an arm with no shelf life is not an
     #: expired arm, which is the distinction `expired_arms` is built on.
     assert row == {"date": "2026-09-06", "faculty": "loom", "live_arms": 1,
-                   "expired_arms": 0, "cap": 4, "arm_ttl_s": loom.ARM_TTL_S}
+                   "expired_arms": 0, "arm_ttl_s": loom.ARM_TTL_S}
     nightly_mod.unregister("loom")
     loom.register_faculties()
     assert nightly_mod.get("loom").tier == "b"
@@ -309,52 +312,21 @@ def test_AN_ARM_CARRIES_THE_FACULTYS_SHELF_LIFE_and_before_178_carried_none(stor
     assert residents.epoch(row["expires_at"]) == pytest.approx(NOW + loom.ARM_TTL_S)
 
 
-def test_THE_CAP_TURNS_OVER_ONCE_THE_SHELF_LIFE_ELAPSES(store):
-    """**THE DEFECT, DRIVEN.** Four arms fill the cap; a fifth pass is refused;
-    the clock advances past the shelf life and the fifth pass is admitted.
-
-    Reverse-apply (drop `expires_in_s=spec.arm_ttl_s` from `apply`) and the
-    last assertion fails: `prepare` returns None at NOW + ARM_TTL_S + 1 and at
-    every later instant short of 30 days, which is the live behaviour gx10-1
-    measured.
+def test_NO_CAP_A_FIFTH_THOUGHT_ARMS_AND_EVERY_ARM_LEAVES_BY_ITS_SHELF_LIFE(store):
+    """BRIEF 590 (was `test_THE_CAP_TURNS_OVER_ONCE_THE_SHELF_LIFE_ELAPSES`):
+    four arms were the cap and a fifth pass was refused. No cap now: the
+    fifth thought arms beside the four, and past the last arm's shelf life
+    none is live and all five are counted expired -- the arm's own rule is
+    what lets it go (178's shelf life, unchanged).
     """
-    #: **FOUR DISTINCT THOUGHTS, AND THAT IS TASK 310's DOING.** This read
-    #: `f"the kettle, a pattern he repeats ({i})"` four times: the index is one
-    #: character and falls out of the tokeniser, so all four were the same
-    #: realization in different words -- which is precisely the shape results
-    #: 309 found filling the live cap, and `apply` now refuses it at the arm.
-    #: Filling the cap takes four thoughts that differ.
     for i, text in enumerate(CAP_FILLERS):
         _arm_through_a_pass(store, NOW + i, text=text)
-    assert len(residents.live_arms(store, "loom-", NOW)) == loom.ARM_CAP
-    #: The cap is full, so the fifth pass is refused -- correctly, and this is
-    #: the one reading that was the same before and after 178.
-    assert loom.prepare(store, NOW + loom.ARM_CAP) is None
-
-    #: PAST THE LAST ARM'S EXPIRY, not the first's. The four are armed one
-    #: second apart, so `NOW + ARM_TTL_S + 1` expires exactly two of them and
-    #: the count read 2 against a cap of 4 -- the test catching its own
-    #: arithmetic rather than the code's.
-    later = NOW + loom.ARM_CAP + loom.ARM_TTL_S + 1.0
+    _arm_through_a_pass(store, NOW + len(CAP_FILLERS),
+                        text="nobody else in the house ever fills the kettle")
+    assert len(residents.live_arms(store, "loom-", NOW + 10)) == len(CAP_FILLERS) + 1
+    later = NOW + len(CAP_FILLERS) + 1 + loom.ARM_TTL_S + 1.0
     assert residents.live_arms(store, "loom-", later) == []
-    assert len(residents.expired_arms(store, "loom-", later)) == loom.ARM_CAP
-
-    #: **`prepare` HAS TWO REFUSAL CLAUSES AND THIS TEST IS ABOUT ONE OF THEM.**
-    #: At `later` the original beats have left the substrate window too --
-    #: necessarily, since loom's shelf life IS `LIVED_S` -- so `prepare` still
-    #: returns None, for the substrate and no longer for the cap. Asserted
-    #: first, so the confound is named rather than discovered:
-    assert loom.prepare(store, later) is None  # the substrate, not the cap
-
-    #: New life happens, which in production is continuous and here is three
-    #: beats. NOW the cap is the only clause left, and it is the one 178
-    #: changed.
-    for i in range(3):
-        residents.admit_moment(store, f"the kettle, later life ({i})",
-                               now=later - 60 * (3 - i), source="felt_unnamed")
-    assert loom.prepare(store, later) is not None, (
-        "the cap never turns over: the arms are live for ever (178's defect)"
-    )
+    assert len(residents.expired_arms(store, "loom-", later)) == len(CAP_FILLERS) + 1
 
 
 def test_A_PASS_LET_THROUGH_BY_AN_EXPIRY_SAYS_SO_ON_ITS_ROW(store):
@@ -369,9 +341,9 @@ def test_A_PASS_LET_THROUGH_BY_AN_EXPIRY_SAYS_SO_ON_ITS_ROW(store):
     #: second apart, so `NOW + ARM_TTL_S + 1` expires exactly two of them and
     #: the count read 2 against a cap of 4 -- the test catching its own
     #: arithmetic rather than the code's.
-    later = NOW + loom.ARM_CAP + loom.ARM_TTL_S + 1.0
+    later = NOW + len(CAP_FILLERS) + loom.ARM_TTL_S + 1.0
     out = _arm_through_a_pass(store, later, text="the kettle again, something new")
-    assert out["expired"] == loom.ARM_CAP, out
+    assert out["expired"] == len(CAP_FILLERS), out
     #: AND ON A PASS THAT FOUND NOTHING, because the audit question is "how
     #: many thoughts expired unspoken" and a pass that expired four arms and
     #: then failed its grounding gate must not drop the four.
@@ -379,7 +351,7 @@ def test_A_PASS_LET_THROUGH_BY_AN_EXPIRY_SAYS_SO_ON_ITS_ROW(store):
     assert pass_ is not None
     empty = loom.apply(store, later + 1.0, {"realization": ""}, pass_)
     assert empty["armed"] is None and empty["why"] == "nothing connected"
-    assert empty["expired"] == loom.ARM_CAP, empty
+    assert empty["expired"] == len(CAP_FILLERS), empty
 
 
 def test_AN_ARM_WITH_NO_EXPIRY_IS_NOT_AN_EXPIRED_ARM(store):
@@ -408,7 +380,7 @@ def test_AN_ARCHIVED_ARM_IS_DISPOSED_OF_AND_NOT_EXPIRED(store):
     #: second apart, so `NOW + ARM_TTL_S + 1` expires exactly two of them and
     #: the count read 2 against a cap of 4 -- the test catching its own
     #: arithmetic rather than the code's.
-    later = NOW + loom.ARM_CAP + loom.ARM_TTL_S + 1.0
+    later = NOW + len(CAP_FILLERS) + loom.ARM_TTL_S + 1.0
     assert residents.expired_arms(store, "loom-", later) == []
 
 

@@ -269,8 +269,11 @@ def test_no_file_names_a_durable_budget_as_a_reason_to_archive() -> None:
     """No source file spells the durable budget, and the budget map the
     decay enforces has no durable entry, so no pass can write "over the
     durable budget" again. Tests and bench keep the phrase only as the
-    historical rows they seed or record. MUTATION: put the durable cap back."""
-    assert residents.BUDGET_DURABLE not in residents.BUDGET_CAPS
+    historical rows they seed or record. MUTATION: put the durable cap back.
+    BRIEF 590: there is no budget map the decay enforces at all
+    (`BUDGET_CAPS` is gone); the per-tick offer view names the durable class
+    and archives nothing."""
+    assert not hasattr(residents, "BUDGET_CAPS")
     assert residents.BUDGET_DURABLE in residents.BUDGET_NAMES
     phrase = re.compile(r"durable\s+budget|over_cap:durable", re.I)
     named = []

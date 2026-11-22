@@ -275,8 +275,9 @@ def test_cold_start_cannot_wake_on_the_first_tick():
 # --------------------------------------------------------------- intents
 
 
-def test_intent_ledger_ttl_cap_and_key():
-    """[rule 145] "20 min: a stated intent older than this can't bind"."""
+def test_intent_ledger_ttl_and_key():
+    """[rule 145] "20 min: a stated intent older than this can't bind". BRIEF
+    590: no count cuts the ledger (it was capped at twelve)."""
     state = {"intents": []}
     route.add_intent(state, now=NOON, speaker="ryan", text="I'll water the plants",
                      intent="water the plants")
@@ -287,7 +288,7 @@ def test_intent_ledger_ttl_cap_and_key():
     for index in range(20):
         route.add_intent(state, now=NOON + 100 + index, speaker="ryan",
                          text=f"thing {index}", intent=f"thing {index}")
-    assert len(state["intents"]) == route.INTENT_MAX
+    assert len(state["intents"]) == 1 + 20
 
     stale = {"intents": [{"ts": NOON - 2000, "_key": "old", "intent": "old", "fired": False}]}
     route.add_intent(stale, now=NOON, speaker="ryan", text="new", intent="new")
@@ -340,13 +341,14 @@ def test_durable_cue(text, cue):
     assert route.has_deferred_cue(text) == cue
 
 
-def test_durable_ledger_caps_at_thirty():
-    """[rule 147] cap 30, status open, the text and intent truncated."""
+def test_durable_ledger_keeps_every_row():
+    """[rule 147] status open, the text and intent truncated. BRIEF 590: no
+    count cuts the ledger (it was capped at thirty)."""
     durable = {}
     for index in range(35):
         route.add_durable(durable, now=NOON + index, date="2026-09-07", speaker="ryan",
                           text="x" * 300, intent="y" * 200, when_hint="tomorrow")
-    assert len(durable["intents"]) == route.DURABLE_MAX
+    assert len(durable["intents"]) == 35
     row = durable["intents"][0]
     assert (len(row["text"]), len(row["intent"])) == (200, 80)
     assert row["status"] == "open"

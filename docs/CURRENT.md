@@ -2694,6 +2694,13 @@ RULED (c): land all sites, goals included, but stepping is ONE shared pressure a
 step want taking the step, so a day's steps do not multiply with the number of goals; no counter. HIS WORD
 wanted on whether it should research more per day. Not revived: 26 paused goals, 19 evicted interests, 18
 archived arms and glances.
+590 BUILT (gx10-2, 2026-11-22, committed on w590; mind and brain, published at gx10-1's next restart after it
+lands): no count drops a wanted thing. Cut by count before, now leaving only by their own rules: the held queue
+(5; a re-held want now replaces its entry), preoccupation's concerns (2), the durable commitments (30 and 20 open),
+stated intents (12), the ephemeral/glance/reflective curiosity budgets (10/9/10), interests (16), active goals (5),
+a goal's untold findings (4), loom/reverie arms (4/3), rituals (12). Views by want: the gate's per-tick curiosity
+offer per class (the old numbers), `interests.top`, the subconscious's 3 goals (it showed the 3 OLDEST). Not revived:
+26 goals paused and 19 interests faded by the old counts. Views and histories left as they were.
 Next: 590; the 11-23 08:45Z window read; HIS REPORT whether it now asks him things; 549 on a go; HIS WORD on rest-while-present and the mute damper; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.

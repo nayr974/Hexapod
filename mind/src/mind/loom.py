@@ -16,18 +16,13 @@ The three rules that make this more than a thought generator:
   anchor id must resolve to a real moment or lived beat, and at least one
   watch term must trace to a real beat's text. "a glib analogy armed on a
   fabricated id can never reach behavior."
-* **The arm cap** (`inner_voice.py:655`, `curiosity.py:50-59`): four live
-  `loom-*` arms, three `reverie-*`, each with a 10,800 s opportunity
-  refractory, inside a `REFLECTIVE_CAP` of ten that keeps them off the real
-  curiosity queue -- added 2026-07-03 after "26 arms went straight to
-  archived, the second loop rendered none yet". **BRIEF 289 PUT THE GLANCE
-  ARMS IN THIS BUDGET TOO** (`view.` joined `residents.ARM_PREFIXES`), so the
-  ten is no longer shared by three faculties alone: 4 + 3 + preoccupation's
-  2 is 9, and every `curiosity.view.*` row the social layer holds open
-  contends for the one slot left. Measured, not asserted, by
-  `tests/rules/test_289_the_robots_own_glances_are_arms.py::
-  test_the_reflective_budget_has_one_slot_of_designed_headroom`; whether ten
-  is still the right number is the planning session's (results 289 s6).
+* **The arm's own life** (task 178): an arm lives `arm_ttl_s` unless it is
+  voiced, resolved or re-armed. BRIEF 590: the arm cap is gone (four live
+  `loom-*` arms, three `reverie-*`, from `inner_voice.py:655`; from 486 the
+  weakest displaced at the cap) and so is the reflective budget's ten
+  (`residents.BUDGET_OFFERED_PER_TICK` is now what the gate is offered per
+  tick, a view). Decisions 83 and 187: no count throws away a realization the
+  robot still holds; it leaves by its shelf life.
 * **The writeback** (`inner_voice.py:515-526`): a realization folds back into
   memory only once it was actually *voiced*, verified by exact run identity.
   "no confab-laundering of glib thoughts." The drain is
@@ -47,7 +42,6 @@ from .common import (
     DEFAULT_TZ,
     StoreLike,
     append_ledger,
-    as_float,
     iso,
     read_state,
     truncate,
@@ -71,15 +65,15 @@ LEDGER_SOURCE = "loom"
 #: arm-and-fire voice paths", which is the live value the port defaults to.
 REFRACTORY_S = 900.0
 OFFSET_S = 0.0
-ARM_CAP = 4
-#: **BRIEF 486 (counts): THE ARM CAP IS WHERE COMPETITION BEGINS** (loom's 4,
-#: reverie's 3). A full set refused the pass outright. Now, at the cap, the
-#: pass runs when the weakest live arm by its own salience is under a
-#: newcomer's (`residents.ARM_SALIENCE`), and the arm it writes lets that
-#: weakest one go (archived, `displaced`); while every live arm is as strong
-#: as a newcomer the call is still not made -- a newcomer could not win, and
-#: the model call is the cost the 2026-07-03 cap was for.
-DISPLACED_WHY = "displaced"
+#: **BRIEF 590: NO ARM CAP** (it was loom's 4 and reverie's 3; decisions 83
+#: and 187). 486 had made the cap a competition -- at the cap the weakest
+#: live arm was archived `displaced` by the newcomer -- and that was still a
+#: count throwing away a realization inside its own life (live 11-15 to
+#: 11-20, 16 reverie arms displaced). Every arm now stands until its own
+#: rule: `arm_ttl_s`, voiced, resolved, or re-armed by a near-duplicate. The
+#: cap seldom held the model call back (it did so only while every live arm
+#: stood at a newcomer's `residents.ARM_SALIENCE`, and the decay pass lowers
+#: an arm within 300 s of its birth), so the pass rate is what it was.
 #: BRIEF 484: no longer a window that refuses; `mind.pursuit` reads it as the
 #: half-life of the last opportunity's pressure.
 OPPORTUNITY_REFRACTORY_S = 10800.0
@@ -150,7 +144,6 @@ class Spec:
     prefix: str
     refractory_s: float
     offset_s: float
-    arm_cap: int
     opportunity_refractory_s: float
     #: Seconds an arm stays live if nothing voices it. REQUIRED, with no
     #: default: a default here would be a shelf life nobody chose, and the
@@ -172,7 +165,6 @@ LOOM = Spec(
     prefix="loom-",
     refractory_s=REFRACTORY_S,
     offset_s=OFFSET_S,
-    arm_cap=ARM_CAP,
     opportunity_refractory_s=OPPORTUNITY_REFRACTORY_S,
     arm_ttl_s=ARM_TTL_S,
     system=SYSTEM,
@@ -191,12 +183,9 @@ class Pass:
     user: str
     schema: dict[str, Any] = field(default_factory=lambda: dict(SCHEMA))
     beats: tuple[residents.Beat, ...] = ()
-    #: How many of this faculty's arms had expired unspoken when the cap was
-    #: checked -- carried from `prepare` to the row so the pass that was LET
-    #: THROUGH by an expiry says so (task 178 step 2).
+    #: How many of this faculty's arms had expired unspoken at `prepare` --
+    #: carried to the row (task 178 step 2).
     expired: int = 0
-    #: BRIEF 486: the live arm a newcomer would displace at the cap, or "".
-    displace: str = ""
     max_tokens: int = MAX_TOKENS
     timeout_s: float = TIMEOUT_S
     tier: str = TIER
@@ -209,23 +198,12 @@ def render(beats: Sequence[residents.Beat]) -> str:
 
 def prepare(store: StoreLike, now: float, spec: Spec = LOOM, *, session_id: str = "",
             his_sources: Sequence[str] = ()) -> Pass | None:
-    """The substrate and the arm cap. `None` when there is nothing to do.
+    """The substrate. `None` when there is nothing to do.
 
-    The cap is checked *before* the model call, not after: an eleventh arm the
-    `REFLECTIVE_CAP` would abandon on write is a call nobody needed
-    (`curiosity.py:576-591`, and the 2026-07-03 reason for the cap).
+    BRIEF 590: no arm cap is checked (it refused the pass or displaced the
+    weakest arm); the substrate and the refractory decide whether it runs.
     """
-    live_now = residents.live_arms(store, spec.prefix, now)
-    displace = ""
-    if len(live_now) >= spec.arm_cap:
-        #: BRIEF 486: the weakest live arm, against a newcomer's salience.
-        key, row = min(live_now, key=lambda kv: (as_float(kv[1].get("salience")),
-                                                 str(kv[1].get("created") or "")))
-        if as_float(row.get("salience")) >= residents.ARM_SALIENCE:
-            return None
-        displace = key
-    #: Counted HERE, at the cap check, and not in `apply`: this is the instant
-    #: the expiry mattered, and a count taken later would be taken after the
+    #: Counted HERE and not in `apply`, so a count is never taken after the
     #: new arm was written.
     expired = len(residents.expired_arms(store, spec.prefix, now))
     beats = residents.substrate(store, now, moments_s=MOMENTS_S, lived_s=LIVED_S,
@@ -251,7 +229,6 @@ def prepare(store: StoreLike, now: float, spec: Spec = LOOM, *, session_id: str 
         user=render(beats) + (f"\n\n{raised}" if raised else ""),
         beats=beats,
         expired=expired,
-        displace=displace,
         max_tokens=spec.max_tokens,
         timeout_s=spec.timeout_s,
         tier=spec.tier,
@@ -293,7 +270,7 @@ def apply(
     #: **RESULTS 309 OPTION 1: THE DEDUP AT THE ARM, BEFORE THE ROW EXISTS.**
     #:
     #: This faculty re-runs every `refractory_s` and arms a NEW curiosity each
-    #: time until it holds `arm_cap`, with nothing comparing a new realization
+    #: time (it was until it held its arm cap), with nothing comparing a new realization
     #: to the live ones -- so four runs in an hour over one evening's material
     #: produce four near-duplicate arms, each its own agenda item under its own
     #: opaque ident. 309 measured 10 of 11 distinct idents in 48 h as two
@@ -355,18 +332,12 @@ def apply(
         expires_in_s=spec.arm_ttl_s,
         beat_ids=[b.id for b in beats],
     )
-    displaced = {}
-    if pass_.displace and key:
-        residents.drop_curiosity(store, pass_.displace, now, DISPLACED_WHY,
-                                 fields={"displaced_by": key})
-        displaced = {"displaced": pass_.displace}
     return _record(
         store,
         now,
         spec,
         {
             "armed": key,
-            **displaced,
             "arm_id": arm_id,
             "realization": realization,
             "watch_terms": watch,
@@ -508,7 +479,6 @@ def nightly_for(store: StoreLike, day: date, spec: Spec) -> dict[str, Any]:
         #: the cap; the digest could not tell a faculty thinking four thoughts
         #: a month from one thinking none, because both read `live_arms: 4`.
         "expired_arms": len(residents.expired_arms(store, spec.prefix, end)),
-        "cap": spec.arm_cap,
         "arm_ttl_s": spec.arm_ttl_s,
     }
     state = read_state(store, f"mind.{spec.name}") or {}
@@ -552,7 +522,6 @@ def register_faculties() -> None:
 
 
 __all__ = [
-    "ARM_CAP",
     "ENABLED_DEFAULT",
     "LIVED_S",
     "LOOM",

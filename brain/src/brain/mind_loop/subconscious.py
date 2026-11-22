@@ -671,7 +671,12 @@ def build_wants(store: Any, now: float) -> list[dict[str, str]]:
     try:
         from mind import goals
 
-        for g in goals.active_goals(goals.load(store))[:3]:
+        #: BRIEF 590: BY WANT. Three of the active goals, and no count keeps
+        #: the active list at five any more (live 11-22: 31 open goals), so
+        #: the first three in row order would be the OLDEST; the freshest by
+        #: the ladder's own measure (`goals.goal_charge`) instead.
+        for g in sorted(goals.active_goals(goals.load(store)),
+                        key=lambda g: -goals.goal_charge(g, now))[:3]:
             step = str(g.get("next_step") or "").strip()
             add("g", f"goal: {g.get('title') or g.get('id')}"
                 + (f" (next: {step})" if step else ""), str(g.get("id") or ""))

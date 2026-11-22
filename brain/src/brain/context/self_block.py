@@ -681,7 +681,8 @@ def _intent(ctx: Ctx) -> str:
     — gently follow up if the moment fits.`, "not quiet; oldest `open` + `due`
     durable intent", one.
 
-    The row is `mind.route_intents_durable` (rule 147, cap 30): `{intents:
+    The row is `mind.route_intents_durable` (rule 147; no count cuts it since
+    590): `{intents:
     [{ts, date, speaker, text, intent, when_hint, status}]}`. "Due" is not
     evaluated here -- `when_hint` is a phrase, not a timestamp, and deciding
     that a deferred commitment has come due is the route's job, not the

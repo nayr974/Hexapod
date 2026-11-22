@@ -55,10 +55,12 @@ RUNG_MIN = 0
 #: ceiling and a candidate that outlived the queue would be unreachable anyway.
 SHELF_LIFE_S = 900.0
 
-#: The queue's shape, from plan D1: five, oldest dropped, flushed at the next
-#: opening with the gates RE-CHECKED -- a held candidate is a thing that was
-#: worth doing then, and the gate it passed may not pass now.
-QUEUE_CAP = 5
+#: The queue's shape, from plan D1: flushed at the next opening with the gates
+#: RE-CHECKED -- a held candidate is a thing that was worth doing then, and the
+#: gate it passed may not pass now. BRIEF 590: no count cuts it (it was five,
+#: the oldest dropped: decisions 83 and 187). A held want leaves by its own
+#: rule -- its shelf runs out (`QUEUE_TTL_S` at most) or a flush takes it --
+#: and the same want held again replaces its older entry (`hold`).
 QUEUE_TTL_S = 900.0
 
 # ----------------------------------------------------------- the pressure, 139.2
@@ -317,10 +319,10 @@ CAUSE_META: tuple[str, ...] = ("store_key",)
 
 
 #: How many hex characters of the ident's sha256 the held row carries. 16 is 64
-#: bits: with a cap of 5 held entries and an agenda of tens of items (no count
-#: cuts it since 589; 58 live on 2026-11-22), a collision is not a practical
-#: concern, and `resolve_refs` fails CLOSED on an ambiguous
-#: ref rather than guessing which want it was.
+#: bits: with a held queue of one entry per distinct want and an agenda of
+#: tens of items (no count cuts either since 589 and 590; 58 live on
+#: 2026-11-22), a collision is not a practical concern, and `resolve_refs`
+#: fails CLOSED on an ambiguous ref rather than guessing which want it was.
 REF_CHARS = 16
 
 
@@ -395,18 +397,31 @@ def resolve_refs(candidates: Sequence[Candidate],
 
 def hold(queue: list[dict[str, Any]], candidate: Candidate, *,
          now: float) -> list[dict[str, Any]]:
-    """Put a candidate on the held queue. Cap 5, the OLDEST dropped.
+    """Put a candidate on the held queue. BRIEF 590: no count cuts it.
 
     An obligation is not held at all -- the caller flushes it immediately -- so
     this never sees one; `hold` raising on it would be a second place that knows
     the rule, and the assertion lives in the gate's own test instead.
     """
     entry = candidate.as_row() | {"held_at": round(float(now), 3)}
-    kept = [e for e in queue if not _entry_expired(e, now=now)]
+    #: BRIEF 590: NOTHING IS CUT BY COUNT. Until 590 the newest five were kept,
+    #: and the five were also all that kept the queue free of repeats: a want
+    #: refused on availability is held again at every tick it is offered (live
+    #: 2026-11-21, 696 holds in a day and 276 in one 900 s window), so with the
+    #: cut gone the same want held again REPLACES its older entry, and the
+    #: queue holds each distinct want once. An entry leaves when its shelf runs
+    #: out (`_entry_expired`) or a flush takes it.
+    want = _held_want(entry)
+    kept = [e for e in queue if not _entry_expired(e, now=now) and _held_want(e) != want]
     kept.append(entry)
-    #: THE OLDEST GOES, not the cheapest: a queue that dropped by value would
-    #: starve a quiet candidate for ever, and the TTL already removes the stale.
-    return kept[-QUEUE_CAP:]
+    return kept
+
+
+def _held_want(entry: Mapping[str, Any]) -> tuple[Any, ...]:
+    """BRIEF 590: which want a held entry is -- its source, target, cause and
+    the identifiers it keeps (`as_row`'s `agenda_ref` and `CAUSE_META`)."""
+    return (entry.get("source"), entry.get("target"), entry.get("why"),
+            entry.get("agenda_ref"), *(entry.get(name) for name in CAUSE_META))
 
 
 def from_row(entry: Mapping[str, Any]) -> Candidate | None:
@@ -472,7 +487,6 @@ __all__ = [
     "PRESSURE_RATE_PER_S",
     "PRESSURE_STAMP_TTL_S",
     "PRESSURE_STEADY_STATE",
-    "QUEUE_CAP",
     "QUEUE_TTL_S",
     "REF_CHARS",
     "RUNG_MIN",
