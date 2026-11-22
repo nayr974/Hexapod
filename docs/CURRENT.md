@@ -2635,7 +2635,13 @@ message, warms repeat until stable. BENCH: 61 scripted turns, 0 cut, 0 unkept; r
 turns: 577's shape 14 cut (reproduces live), new 1, baseline 2. COST: a sub-block tail is prefilled each
 turn, +174 uncached tokens, +50 ms TTFT (412 vs 362 ms): NOW 583. FOR HIM: answer a greeting with "yes";
 ask it to search.
-Next: 583; the 11-22 08:45Z window read; 549 on a go; HIS WORD on rest-while-present and the mute damper; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+583 DONE (2026-11-22 08:18Z; 0c0dc7ab on origin, restart 08:07:19Z 11-22, ten minutes clean). After each reply the
+seal pads system + tail to the 1600 block edge and warms those bytes; the tail rolls into the seal past
+about one block; a turn sends the padded bytes only once their warm completed, else 582's shape
+(BRAIN_TAIL_PAD=1 default). TTFT medians, 61 scripted turns: old 306.7 ms, 582 383.1, 583 300.8; uncached
+68 / 264 / 68; 0 cut, 0 unkept. Replay of his turns: 505.3 / 377.9 / 314.6 ms, 0 cut. The bench now counts
+wordless (stage-tag only) replies apart from cuts. LIVE since 05:46:27Z: 4 replies, 0 cut.
+Next: the 11-22 08:45Z window read; 549 on a go; HIS WORD on rest-while-present and the mute damper; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -3076,7 +3082,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 583 (`docs/tasks/583-the-conversations-tail-is-warm-before-he-speaks.md`): NOW; then the 11-22 08:45Z window read (one message once it closes: the six empty pages' cards and their standing; calls against revisions, empty cards; distinct cards due, written, held, unreached, failed; links proposed/kept/refused and whether running or per night; page questions spoken to him since 568, and why 9 of the 18 were archived; loop_watch count); 549 waits for a go after three full nights of links (0 of 3: the count starts with the first night after 576), when the kept and refused pairs are read. 476-582 LANDED (582: 1616403d; 577 reverted, 578 folded into 582); 518, 523, 524, 529, 558, 565 reads.
+2a. The 11-22 08:45Z window read: NOW (one message once it closes: the six empty pages' cards and their standing; calls against revisions, empty cards; distinct cards due, written, held, unreached, failed; links proposed/kept/refused and whether running or per night; page questions spoken to him since 568, and why 9 of the 18 were archived; loop_watch count); 549 waits for a go after three full nights of links (0 of 3: the count starts with the first night after 576), when the kept and refused pairs are read. 476-583 LANDED (583: 0c0dc7ab; 577 reverted, 578 folded into 582); 518, 523, 524, 529, 558, 565 reads.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
