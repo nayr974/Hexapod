@@ -2666,7 +2666,13 @@ sound; keeps NOT fit for step 9: about 20 of 30 shared keeps rest only on a `day
 vector keeps cite tokens and store no refs, several are guesses ("likely", Work to SACD vs Vinyl): 588.
 The 549 night count restarts after 588 (0 of 3). Odd page names seen ("someone", "Vg", "speaker_1",
 "Ryan's abbreviation VG identity consistency across two dates"): noted, his eyes on the console view.
-Next: 585 -> 588; 549 on a go; HIS WORD on rest-while-present and the mute damper; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+585 DONE (2026-11-22 14:35Z; 0c73bb40 on origin, restart 13:33:19Z 11-22, ten minutes clean, W0 E0). THE BROKEN STEP:
+the agenda cap (`mind/agenda.py` `add()`, CAP 24) counted findings kept until told; from 11-21T02:41Z the
+findings alone filled it, so every curiosity item was cut in the write that added it: 231 created since
+11-20, none raised after 11-20 19:14Z. FIX: the cap counts only items that can age out. Re-arm keeps
+pressure (0.931); dampers unchanged. Hour after: he was not present (0 `person.enter`), 47 created, 0
+raised. The cap itself still stands against decisions 83/187: 589.
+Next: 588 -> 589; HIS REPORT whether it now asks him things; 549 on a go; HIS WORD on rest-while-present and the mute damper; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -3107,7 +3113,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 585 (`docs/tasks/585-an-armed-question-reaches-him.md`): NOW; then 588 (`docs/tasks/588-a-link-between-two-pages-stands-on-a-row-about-both.md`); 549 waits for a go after three full nights of links counted from the first night after 588 (0 of 3), and a second read of the keeps. 476-584 LANDED (584: 74a4175d; 577 reverted, 578 folded into 582); 518, 523, 524, 529, 558, 565, 586, 587 reads; the 11-22 window read.
+2a. 588 (`docs/tasks/588-a-link-between-two-pages-stands-on-a-row-about-both.md`): NOW; then 589 (`docs/tasks/589-the-agenda-has-no-count-that-cuts.md`); 549 waits for a go after three full nights of links counted from the first night after 588 (0 of 3), and a second read of the keeps. 476-585 LANDED (585: 0c73bb40; 577 reverted, 578 folded into 582); 518, 523, 524, 529, 558, 565, 586, 587 reads; the 11-22 window read.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
