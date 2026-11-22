@@ -104,10 +104,12 @@ from .history import (
     DEFAULT_LAYOUT,
     DEFAULT_ROBOT_LABEL,
     HISTORY_TURN_CHARS,
+    NO_TAIL_SESSIONS,
     HistoryReseed,
     HistorySource,
     SessionHistory,
     history_ceiling,
+    tail_messages,
 )
 
 _LOG = logging.getLogger(__name__)
@@ -349,6 +351,10 @@ class CapturedPrompt:
     scene: Mapping[str, Any] | None = dataclasses.field(default=None, repr=False)
     #: What makes two assemblies the same turn. See `PromptRing.record`.
     key: tuple[Any, ...] = dataclasses.field(default=(), repr=False)
+    #: BRIEF 582: the conversation's tail, `(role, text)` oldest first,
+    #: between the system message and the last user message (`user`, which
+    #: carries the tail slots and his words).
+    tail: tuple[tuple[str, str], ...] = dataclasses.field(default=(), repr=False)
 
     def text_of(self, block: PromptBlock) -> str:
         """The block's own text, sliced out of the message it spans."""
@@ -357,8 +363,9 @@ class CapturedPrompt:
 
     @property
     def messages(self) -> tuple[tuple[str, str], ...]:
-        """The two messages, in the order the gateway sends them."""
-        return (("system", self.system), ("user", self.user))
+        """The messages, in the order the gateway sends them (BRIEF 582: the
+        conversation's tail between the system message and the last)."""
+        return (("system", self.system), *self.tail, ("user", self.user))
 
     @property
     def total_tokens(self) -> int:
@@ -811,10 +818,20 @@ class AssembledContext:
     #: BRIEF 556: the bid's cause line this prompt CARRIED (`at`, `state`,
     #: `text`), or None. The engine records it on the request's row.
     bid_cause: Mapping[str, Any] | None = None
+    #: BRIEF 582: the conversation's tail as the message list carries it,
+    #: `(role, text)` oldest first, between the system message and the last
+    #: user message. Empty is the two-message shape.
+    tail: tuple[tuple[str, str], ...] = ()
 
     @property
     def slot_names(self) -> tuple[str, ...]:
         return tuple(s.name for s in self.slots)
+
+    @property
+    def tail_text(self) -> str:
+        """The fitted tail slots as sent: the last message (BRIEF 582: on the
+        conversation shape too, where they share it with his words)."""
+        return self.messages[-1].get("content", "") if len(self.messages) > 1 else ""
 
 
 #: TASK 110 B.2's knob: how many of the region's last lines to repeat
@@ -1241,7 +1258,8 @@ class ContextAssembler:
             self.histories[session_id] = region
         return region
 
-    def refresh_history(self, session_id: str) -> SessionHistory | None:
+    def refresh_history(self, session_id: str, *,
+                        now: float | None = None) -> SessionHistory | None:
         """Read the session's new `turns` rows into its region.
 
         `None` when no `HistorySource` was given, which is the no-history
@@ -1250,7 +1268,16 @@ class ContextAssembler:
         if self.history is None or not session_id:
             return None
         region = self.session_history(session_id)
-        self.history.refresh(region)
+        #: BRIEF 582: `now` for the tail's idle gap, asked only of a source
+        #: that takes it (a double that predates it refreshes as it did).
+        try:
+            takes_now = "now" in inspect.signature(self.history.refresh).parameters
+        except (TypeError, ValueError):
+            takes_now = False
+        if takes_now:
+            self.history.refresh(region, now=now)
+        else:
+            self.history.refresh(region)
         return region
 
     def seal_history(self, session_id: str,
@@ -1446,7 +1473,7 @@ class ContextAssembler:
         #: recap is built from it and must be the region the prompt itself
         #: carries. One call, the same one that was below; nothing is read
         #: twice.
-        region = self.refresh_history(session_id or "")
+        region = self.refresh_history(session_id or "", now=stamp)
         #: BRIEF 463 (5): the line the fitted tail carried, for the row.
         noticed: dict[str, Any] | None = None
         picked: dict[str, Any] | None = None
@@ -1636,6 +1663,28 @@ class ContextAssembler:
                     b.name == BID_CAUSE_SLOT and b.text == bid_cause.get("text")
                     for b in fitted):
                 bid_cause = None
+        #: BRIEF 582: THE END OF THE CONVERSATION AS THE MESSAGES IT WAS, AND
+        #: APPEND-ONLY WITHIN A RUN. With a source that holds the tail
+        #: (`HistorySource(tail=True)`, `BRAIN_CONVERSATION_SHAPE=messages`)
+        #: the region holds what the tail does not, and the tail is the message
+        #: list (`history.tail_messages`: his turns as user messages, the
+        #: robot's delivered lines as assistant messages, well formed for the
+        #: template, faithful to what was generated). The system message is
+        #: then the prefix and the region ONLY -- nothing in it changes between
+        #: two turns of a run -- and everything that changes per turn goes in
+        #: the LAST user message: the tail slots in their order, the directive
+        #: under its own header, then his words (a cut line's note just before
+        #: them). The warm carries the same tail, so the next turn's request is
+        #: the warm's with only his message new. The slots, their order, the
+        #: budget and the fit are unchanged. The inner life's pass never carries
+        #: one; a source that holds nothing builds the two messages it always did.
+        conversation = (region is not None and not inner_life
+                        and bool(getattr(self.history, "holds_tail", False))
+                        and region.session_id not in NO_TAIL_SESSIONS)
+        tail_msgs: list[dict[str, str]] = []
+        owed = ""
+        if conversation:
+            tail_msgs, owed = tail_messages(self.history.tail(region))
         prefix = self.prefix
         history_text = region.region_text() if region is not None else ""
         prefix_tokens = (self.aligned.tokens_after if self.aligned
@@ -1644,7 +1693,6 @@ class ContextAssembler:
             prefix += history_text
             prefix_tokens += (region.sealed_blocks * self.block if region.sealed_blocks
                               else self.count_tokens(history_text))
-        messages = apply_system_context([{"role": "system", "content": prefix}], directive)
         # **THE EMPTY USER MESSAGE IS NOT AN OVERSIGHT AND MUST NOT BE
         # "TIDIED" AWAY.** This template answers `400 "No user query found in
         # messages."` to a system-only list (measured twice on this engine,
@@ -1652,9 +1700,33 @@ class ContextAssembler:
         # user, `SEALED_TAIL_TOKENS` above the boundary and not zero.
         # BRIEF 417: the sealed shape's user turn is the aligner's own
         # (`align.SEAL_USER_TURN`), the one the prefix count also carries.
-        messages.append(seal_user_turn() if sealed_only else {
-            "role": "user",
-            "content": render_tail([b for b in fitted if b.name != SYSTEM_CONTEXT_SLOT])})
+        if conversation:
+            messages = [{"role": "system", "content": prefix}, *(dict(m) for m in tail_msgs)]
+            if sealed_only:
+                if messages[-1]["role"] != "user":
+                    messages.append(seal_user_turn())
+            else:
+                words = render_tail([b for b in fitted if b.name == "user"])
+                said = "\n".join(t for t in (owed, words) if t)
+                if messages[-1]["role"] == "user":
+                    #: His earlier words had no reply delivered: they join his
+                    #: words now, so the list never holds two user messages.
+                    earlier = messages.pop()["content"]
+                    said = f"{earlier}\n{said}" if said else earlier
+                parts = [render_tail([b for b in fitted
+                                      if b.name not in (SYSTEM_CONTEXT_SLOT, "user")])]
+                if directive:
+                    parts.append(SYSTEM_CONTEXT_HEADER + "\n" + directive)
+                parts.append(said)
+                messages.append({"role": "user",
+                                 "content": "\n\n".join(t for t in parts if t)})
+        else:
+            messages = apply_system_context([{"role": "system", "content": prefix}],
+                                            directive)
+            messages.append(seal_user_turn() if sealed_only else {
+                "role": "user",
+                "content": render_tail([b for b in fitted if b.name != SYSTEM_CONTEXT_SLOT])})
+        tail = tuple((m["role"], m["content"]) for m in messages[1:-1])
         if region is not None and region.needs_reseal:
             self._signal_reseed(region)
         self._record_prompt(
@@ -1663,14 +1735,14 @@ class ContextAssembler:
             fitted=fitted, directive=directive, history_text=history_text,
             prefix_tokens=prefix_tokens, tail_tokens=tail_tokens, region=region,
             room=room if not sealed_only else "", room_gist=room_gist,
-            truncated=truncated)
+            truncated=truncated, tail=tail, directive_in_user=conversation)
         return AssembledContext(
             messages=messages, prefix_tokens=prefix_tokens, tail_tokens=tail_tokens,
             slots=tuple(fitted), truncated=tuple(truncated),
             history_tokens=region.tokens if region is not None else 0,
             history_turns=region.turns if region is not None else 0,
             history_blocks=region.blocks if region is not None else 0,
-            noticed=noticed, bid_cause=bid_cause)
+            noticed=noticed, bid_cause=bid_cause, tail=tail)
 
     # -- task 98: what the console shows ------------------------------------
     def _record_prompt(self, *, session_id: str, stamp: float, sealed_only: bool,
@@ -1678,7 +1750,9 @@ class ContextAssembler:
                        directive: str, history_text: str, prefix_tokens: int,
                        tail_tokens: int, region: SessionHistory | None,
                        room: str, room_gist: Mapping[str, Any] | None,
-                       truncated: list[str]) -> None:
+                       truncated: list[str],
+                       tail: tuple[tuple[str, str], ...] = (),
+                       directive_in_user: bool = False) -> None:
         """Put this assembly in the console's ring. Never raises, never logs text.
 
         A prefix warm is counted and not held: it is not a turn, its user
@@ -1711,7 +1785,8 @@ class ContextAssembler:
             previous = ring.baseline(session_id, key)
             blocks = self._prompt_blocks(
                 system=system, user=user, fitted=fitted, directive=directive,
-                history_text=history_text, previous=previous)
+                history_text=history_text, previous=previous,
+                directive_in_user=directive_in_user)
             counted = sum(b.tokens for b in blocks if b.sealed)
             aligned, head = self.aligned, self.bootstrap_aligned
             seal = {
@@ -1755,7 +1830,8 @@ class ContextAssembler:
                 history_turns=region.turns if region is not None else 0,
                 history_blocks=region.blocks if region is not None else 0,
                 truncated=tuple(truncated),
-                scene=self._scene(room_gist, now=stamp, room=room), key=key))
+                scene=self._scene(room_gist, now=stamp, room=room), key=key,
+                tail=tail))
         except Exception as exc:  # noqa: BLE001 - a console view is never a turn
             self.log.debug("context: the prompt ring skipped one assembly (%s)",
                            type(exc).__name__)
@@ -1819,7 +1895,8 @@ class ContextAssembler:
 
     def _prompt_blocks(self, *, system: str, user: str, fitted: list[TailBlock],
                        directive: str, history_text: str,
-                       previous: CapturedPrompt | None) -> tuple[PromptBlock, ...]:
+                       previous: CapturedPrompt | None,
+                       directive_in_user: bool = False) -> tuple[PromptBlock, ...]:
         """The system message split into the parts that built it, then the tail.
 
         The split is a WALK OVER THE MESSAGE THAT WAS SENT, not a second
@@ -1838,7 +1915,7 @@ class ContextAssembler:
         pieces: list[tuple[str, str, str]] = list(self._static_pieces())
         if history_text:
             pieces.append(("history", "session history", history_text))
-        if directive:
+        if directive and not directive_in_user:
             # TWO PIECES, AND THE SPLIT IS THE ARITHMETIC. The delimiter is
             # ours (`SYSTEM_CONTEXT_DELIM`, task 10 Part A.1) and the directive
             # is the slot `fit_tail` budgeted, so charging the header to the
@@ -1848,7 +1925,6 @@ class ContextAssembler:
             pieces.append(("delimiter", "system_context marker",
                            SYSTEM_CONTEXT_HEADER))
             pieces.append(("directive", SYSTEM_CONTEXT_SLOT, directive))
-
         counts = {(kind, name): n for kind, name, _text, n in self._static_counts()}
         blocks: list[PromptBlock] = []
         cursor, after = 0, "the head of the prompt"
@@ -1879,10 +1955,12 @@ class ContextAssembler:
                                           "block boundary"))
 
         for slot in fitted:
-            if slot.name == SYSTEM_CONTEXT_SLOT:
+            if slot.name == SYSTEM_CONTEXT_SLOT and not directive_in_user:
                 continue  # rendered into the system message, blocked above
             text = slot.text or ""
             stripped = text.strip()
+            #: BRIEF 582: on the conversation shape the directive is a span of
+            #: his user message, under its header.
             at = user.find(stripped) if stripped else -1
             blocks.append(PromptBlock(
                 name=slot.name, kind="tail", role="user",

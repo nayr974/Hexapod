@@ -83,7 +83,7 @@ import pathlib
 import re
 import sys
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -963,6 +963,28 @@ def _history_layout(value: str | None) -> str:
     return raw
 
 
+#: BRIEF 582: `BRAIN_CONVERSATION_SHAPE`, read at boot. `messages` (the
+#: default) puts the end of the conversation in the message list
+#: (`context.history.tail_messages`) and holds it out of the region;
+#: `system` is the pre-577 shape, every line in the system message's region,
+#: kept for the bench's baseline (`tools/bench_582.py --shape baseline`).
+CONVERSATION_SHAPES = ("messages", "system")
+DEFAULT_CONVERSATION_SHAPE = "messages"
+
+
+def _conversation_shape(value: str | None) -> str:
+    """`BRAIN_CONVERSATION_SHAPE`, or the default; a typo falls back with a
+    warning (`_history_layout`'s reason)."""
+    raw = (value or "").strip().lower()
+    if not raw:
+        return DEFAULT_CONVERSATION_SHAPE
+    if raw not in CONVERSATION_SHAPES:
+        log.warning("BRAIN_CONVERSATION_SHAPE=%r is not one of %s; using %r",
+                    raw, ", ".join(CONVERSATION_SHAPES), DEFAULT_CONVERSATION_SHAPE)
+        return DEFAULT_CONVERSATION_SHAPE
+    return raw
+
+
 def _positive_seconds(value: str | None, default: float) -> float:
     """A positive, finite seconds knob; unset, empty, junk or <= 0 is the
     default with one line, never a crash (`_int_or_none`'s reason)."""
@@ -1441,6 +1463,8 @@ class Config:
     #: (task 14 Part E.2). Anything else falls back to the default with a
     #: warning -- a typo must not silently change the prompt's shape.
     history_layout: str = HISTORY_LAYOUT
+    #: BRIEF 582: `BRAIN_CONVERSATION_SHAPE` (`_conversation_shape`).
+    conversation_shape: str = DEFAULT_CONVERSATION_SHAPE
     #: `BRAIN_HISTORY_SUMMARY_MAX_TOKENS` / `BRAIN_HISTORY_SUMMARY_DEADLINE_S`:
     #: the bounds on the `per_turn` ceiling's background summary call. Unused
     #: under `spend_down`, which makes no model call at all.
@@ -1686,6 +1710,7 @@ class Config:
             ),
             history_robot_label=get("BRAIN_HISTORY_ROBOT_LABEL", HISTORY_ROBOT_LABEL),
             history_layout=_history_layout(get("BRAIN_HISTORY_LAYOUT")),
+            conversation_shape=_conversation_shape(get("BRAIN_CONVERSATION_SHAPE")),
             history_defer_reseal=_flag(get("BRAIN_HISTORY_DEFER_RESEAL"), False),
             history_summary_max_tokens=max(
                 32, int(get("BRAIN_HISTORY_SUMMARY_MAX_TOKENS",
@@ -2652,7 +2677,10 @@ class Brain:
             # store, scoped to the day boundary, appended to the stable prefix
             # once each run is terminal. `BRAIN_HISTORY=0` hands it `None` and
             # the prompt is the one task 12 sealed.
-            history=(HistorySource(self.store, logger=log, swallowed=self._record_swallow)
+            #: BRIEF 582: the conversation's end is the message list, held out
+            #: of the region until it leaves the tail (`BRAIN_CONVERSATION_SHAPE`).
+            history=(HistorySource(self.store, logger=log, swallowed=self._record_swallow,
+                                   tail=cfg.conversation_shape == "messages")
                      if cfg.history else None),
             history_max_blocks=cfg.history_max_blocks,
             history_robot_label=cfg.history_robot_label,
@@ -6183,7 +6211,26 @@ class Brain:
                                      region.next_fold_at() - time.time()))
             if self._stopped or self._history_owed is None:
                 break
+        #: BRIEF 582: WARM THE CONVERSATION'S SHAPE. With the tail held out of
+        #: the region (`BRAIN_CONVERSATION_SHAPE=messages`) a reply inside a
+        #: run adds nothing to seal, so the reseal above warms nothing; the
+        #: warm here carries the tail through the reply just delivered
+        #: (`build(sealed_only=True)` on this shape), so the next turn's
+        #: request is cached up to his new message. One pass; a reply still
+        #: speaking defers it to its last audio chunk (`_defer_warm`).
+        warmed = any(isinstance(s, Mapping) and "warm" in s
+                     for s in result.get("seals", ()))
+        if (not warmed and not self._stopped and self.config.prefix_warm
+                and self._holds_tail(session_id)):
+            result["warm"] = await self.warm_prefix(session_id)
         return result
+
+    def _holds_tail(self, session_id: str) -> bool:
+        """BRIEF 582: does this session's prompt carry a held tail?"""
+        from .context.history import NO_TAIL_SESSIONS
+
+        source = getattr(self.assembler, "history", None) if self.assembler else None
+        return bool(getattr(source, "holds_tail", False)) and session_id not in NO_TAIL_SESSIONS
 
     async def summarise_history(self, session_id: str) -> dict[str, Any]:
         """The ceiling under `per_turn`: one summary block, written by Tier A.

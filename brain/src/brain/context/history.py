@@ -169,6 +169,7 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 from ..row_keys import (
+    HIS_TURN_SOURCES,
     SWALLOWED_SITE_HISTORY_BOUNDARY,
     TOOL_LOOP_CALLS,
     TOOL_LOOP_EVENT,
@@ -178,7 +179,7 @@ from ..row_keys import (
 )
 from .align import ALIGN_HEAD, AlignedPrefix, PrefixAligner, align_filler
 from .blocks import WORDS_PER_TOKEN
-from .emotion_tags import strip_unknown_brackets
+from .emotion_tags import spoken_len, strip_unknown_brackets
 
 _LOG = logging.getLogger(__name__)
 
@@ -1397,6 +1398,13 @@ class SessionHistory:
         #: the row's own `ts` where that parses, so a brain that restarts into
         #: a quiet room folds at once rather than waiting out its own start.
         self.last_turn_at: float | None = None
+        #: BRIEF 577: the first row id held out of the region for the message
+        #: list's tail (`HistorySource.hold_tail`), 0 for none. Only ever
+        #: moves forward, so a row that left the tail joins the region at its
+        #: end and never leaves it again.
+        self.hold_from = 0
+        #: BRIEF 577: overheard rows inside the held range already taken in.
+        self._early: set[int] = set()
         #: Folds not attempted because the session was still talking, and folds
         #: that ran on the backstop rather than on silence. Both on
         #: `/health.history`, because "the summariser did nothing for an hour"
@@ -1482,6 +1490,8 @@ class SessionHistory:
         self.backstop_folds = 0
         self.fold_wait_until = 0.0
         self.last_turn_at = None
+        self.hold_from = 0
+        self._early = set()
         self.summary_verbatim = []
         self._after_summary = False
         self._sealed_text = ""
@@ -1522,6 +1532,32 @@ class SessionHistory:
         for row in rows:
             row_id = int(row.get("id") or 0)
             if row_id <= self.last_row_id or row_id <= self.boundary_seq:
+                continue
+            if row_id in self._early:
+                #: Taken in early (room speech, below); the cursor passes it
+                #: only once nothing held lies before it.
+                if not self.hold_from or row_id < self.hold_from:
+                    self.last_row_id = row_id
+                continue
+            if self.hold_from and row_id >= self.hold_from:
+                #: BRIEF 577: in the tail, not the region; read again next
+                #: time. The silence timer still hears its reply.
+                if row.get("role") == "assistant":
+                    at = row_epoch(row)
+                    self.last_turn_at = (at if self.last_turn_at is None
+                                         else max(self.last_turn_at, at))
+                elif (row.get("role") == "user" and row.get("run_id") is None
+                      and row.get("source") == OVERHEARD_SOURCE):
+                    #: Room speech is not the conversation: it joins the
+                    #: region at once, as 531 has it, so his arrival never
+                    #: finds it open; the tail never carries it.
+                    self._early.add(row_id)
+                    entry = self._entry(row_id, None, "user", row)
+                    if entry is not None:
+                        self.entries.append(entry)
+                        self.lines_words += entry.words
+                        self._text = None
+                        added += 1
                 continue
             self.last_row_id = row_id
             role = str(row.get("role") or "")
@@ -1583,6 +1619,8 @@ class SessionHistory:
                 # turn, whether or not this region is anywhere near its
                 # ceiling. It is the session's clock, not the fold's.
                 self.last_turn_at = row_epoch(row)
+        if self._early:
+            self._early = {i for i in self._early if i > self.last_row_id}
         return added
 
     def _entry(self, row_id: int, run: str | None, role: str,
@@ -2414,6 +2452,316 @@ class SessionHistory:
         }
 
 
+# =====================================================================
+# BRIEF 582: the end of the conversation, as the messages it was
+# =====================================================================
+
+#: BRIEF 582 (decisions 206, 207; replaces 577 and 578). His report on 577's
+#: shape: "The robot consistantly doesn't seem to use the last thing it said
+#: to me as context when replying" -- the greeting "[EMOTION:happy] Back
+#: again. [LOOK:ryan]" was one line of the region inside the SYSTEM message,
+#: and "Yes, robot." was answered "Yes to what?". 577 made the end of the
+#: conversation real messages and 13 of 33 replies then ended after 11-16
+#: tokens (581, reverted). 582 keeps the messages and changes what they say:
+#:
+#: * FAITHFUL TO WHAT WAS GENERATED. A run that called a tool, or opened on a
+#:   look-it-up promise, is never an assistant message of the tail: the call
+#:   and its result are not on the row, and the spoken words alone ("Searching")
+#:   teach "say Searching and stop". Such a run and everything before it stay
+#:   in the system history (`tail_start`), which already renders it as a line.
+#: * A CUT LINE ends where his barge-in cut it, with NO mark of its own (the
+#:   model never wrote one), and the next user message opens with `CUT_NOTE`:
+#:   an interruption by him, never a way of speaking.
+#: * THE TEMPLATE IS WELL FORMED for every tail (`tail_messages`): it opens on
+#:   a user message, roles alternate, and it ends with his. An unprompted line
+#:   (a greeting, a bid) was never answering anything, so it gets a user-side
+#:   stand-in before it (`STAND_IN_BY_SOURCE`).
+#: * APPEND-ONLY WITHIN A RUN (578). The tail's rows are held out of the region
+#:   (`SessionHistory.hold_from`, forward only) and the hold moves only at the
+#:   idle gap, at his arrival, past a tool run, or when the tail passes
+#:   `TAIL_MAX` (then it keeps the newest `TAIL_KEEP`): between two turns of a
+#:   live exchange the system message does not change and the request for
+#:   turn N+1 is turn N's with the reply and his words appended.
+#:
+#: Left out of the message list as before: a robot path's note row, an
+#: undelivered line (`cancelled`/`silent`), a tag-only wordless act (556's
+#: cause slot carries it), and a run of the inner life or an impulse formed on
+#: the session. Stage tags follow `strip_unknown_brackets`, the rule the
+#: region's replies use (brief 400), which keeps the tags the model wrote.
+TAIL_IDLE_S = 300.0
+TAIL_MAX = 16
+TAIL_KEEP = 8
+#: The rows one tail read takes, newest first: room speech is rows too, and a
+#: song's lyrics overheard after his last turn must not push it out of view.
+TAIL_SCAN = 200
+#: `turns.source` of a run whose reply is never spoken on this session.
+UNSPOKEN_RUN_SOURCES = frozenset({"inner_life", "iv_proposal"})
+#: `speech_outcome` values of a line that never reached the room.
+UNDELIVERED_OUTCOMES = frozenset({"cancelled", "silent"})
+#: The sessions whose region holds no tail: the inner life's and the impulse
+#: proposer's (`mind_loop.deliver.PROPOSER_SESSION`), whose lines are not
+#: speech. Held equal by 582's test.
+NO_TAIL_SESSIONS = frozenset({"reachy-iv"})
+#: The `speech_outcome_set` stamp (`mind_loop.speech_outcome`), spelled here
+#: because that module imports the mind loop; held equal by 582's test.
+SPEECH_OUTCOME_EVENT = "speech_outcome_set"
+SPEECH_OUTCOME_SPOKEN_CHARS = "spoken_chars"
+#: What opens the user message after a line his barge-in cut.
+CUT_NOTE = ("(he talked over you there, so you stopped; he heard only what you had "
+            "said up to that point)")
+#: The user-side stand-in before an unprompted line, by the run's source.
+STAND_IN_UNPROMPTED = "(nobody said anything to you; you spoke up on your own)"
+STAND_IN_BY_SOURCE: dict[str, str] = {
+    "presence": "(he came into the room; nobody had said anything to you yet)",
+    "timer": "(a timer he set went off)",
+}
+#: Appended to his user message when the robot's next line was not an answer
+#: to it (his turn's reply was never delivered, then it spoke up on its own).
+STAND_IN_AFTER_HIM = "(you did not answer that; a little later you spoke up on your own)"
+
+
+def cut_line(text: str, spoken_chars: int | None) -> str:
+    """BRIEF 582: `text` (tags kept) ended where `spoken_chars` of its speech
+    had been said, on a whole word, with no mark. Unknown is the line whole."""
+    words = text.split()
+    if not words:
+        return ""
+    if spoken_chars is None or spoken_chars <= 0:
+        return " ".join(words)
+    kept: list[str] = []
+    for word in words:
+        if kept and spoken_len(" ".join(kept)) >= spoken_chars:
+            break
+        kept.append(word)
+    return " ".join(kept)
+
+
+def said_line(row: Mapping[str, Any], spoken_chars: int | None = None) -> str:
+    """One assistant row as the words that reached the room, or "" when none
+    did. Pure."""
+    if str(row.get("speech_outcome") or "") in UNDELIVERED_OUTCOMES:
+        return ""
+    text = _collapse(strip_unknown_brackets(_collapse(str(row.get("text") or ""))))
+    if not spoken_len(text):
+        return ""
+    if row.get("speech_outcome") == "cut":
+        return cut_line(text, spoken_chars)
+    return text
+
+
+@dataclasses.dataclass(frozen=True)
+class TailLine:
+    """One line of the tail: its row, its run, its role, its words.
+
+    `source` is the run's own `turns.source` (an assistant line's is its run's
+    user row's: `presence`, `social`, `voice` ...); `cut` says his barge-in
+    ended it; `tool` says the run called a tool or opened on a promise."""
+
+    row_id: int
+    run_id: str | None
+    role: str
+    content: str
+    at: float | None
+    his: bool
+    source: str = ""
+    cut: bool = False
+    tool: bool = False
+
+
+def tail_lines(rows: Sequence[Mapping[str, Any]], *, robot_label: str = DEFAULT_ROBOT_LABEL,
+               cut_points: Mapping[int, int] | None = None,
+               tool_runs: frozenset[str] | set[str] = frozenset()) -> list[TailLine]:
+    """`rows` (one session's labelled `turns`, OLDEST FIRST) as the lines they
+    were, oldest first, and nothing for a row that is not a line of the
+    conversation. Pure."""
+    cuts = cut_points or {}
+    sources = {str(r.get("run_id")): str(r.get("source") or "") for r in rows
+               if r.get("role") == "user" and r.get("run_id")}
+    answered = {str(r.get("run_id")) for r in rows
+                if r.get("role") == "assistant" and r.get("run_id")}
+    #: A turn of his whose run wrote no reply and that a later turn of his
+    #: followed was a merge's fragment: the later turn's text carries it.
+    his_runs = [str(r.get("run_id")) for r in rows if r.get("role") == "user"
+                and r.get("run_id") and str(r.get("source") or "") in HIS_TURN_SOURCES]
+    newest_his = his_runs[-1] if his_runs else None
+    out: list[TailLine] = []
+    for row in rows:
+        role = row.get("role")
+        run = str(row["run_id"]) if row.get("run_id") else None
+        row_id = int(row.get("id") or 0)
+        if role == "assistant":
+            source = sources.get(run or "", "")
+            if source in UNSPOKEN_RUN_SOURCES:
+                continue
+            raw = str(row.get("text") or "")
+            line = said_line(row, cuts.get(row_id))
+            if line:
+                tool = bool(run and run in tool_runs) or opens_with_promise(
+                    strip_unknown_brackets(raw))
+                out.append(TailLine(row_id, run, "assistant", line, line_epoch(row), False,
+                                    source=source, cut=row.get("speech_outcome") == "cut",
+                                    tool=tool))
+            continue
+        if role != "user":
+            continue
+        head = row_label(row, robot_label=robot_label)
+        if head.kind != "his":
+            continue  # a robot path's note, or room speech (the region's)
+        text = _collapse(str(row.get("text") or ""))
+        if not text:
+            continue
+        source = str(row.get("source") or "")
+        if (source in HIS_TURN_SOURCES and run and run not in answered
+                and run != newest_his):
+            continue
+        out.append(TailLine(row_id, run, "user", f"{head.label}: {text}", line_epoch(row),
+                            source in HIS_TURN_SOURCES, source=source))
+    return out
+
+
+def in_hand(lines: Sequence[TailLine]) -> int:
+    """How many of `lines`' newest are the turn in hand: his words of the
+    newest run after the robot's last line, which the request carries as its
+    own user message (a merge's earlier fragments never reach here,
+    `tail_lines`)."""
+    n = 0
+    newest = lines[-1].run_id if lines else None
+    for line in reversed(lines):
+        if line.role == "assistant" or not line.his or line.run_id != newest:
+            break
+        n += 1
+    return n
+
+
+def tail_start(rows: Sequence[Mapping[str, Any]], *, now: float,
+               robot_label: str = DEFAULT_ROBOT_LABEL, hold: int = 0,
+               tool_runs: frozenset[str] | set[str] = frozenset()) -> int:
+    """BRIEF 582: the first row id of the tail over `rows` (one session's
+    labelled `turns`, OLDEST FIRST, the newest `TAIL_SCAN`). Every row from it
+    on is held out of the region. Pure.
+
+    Walking back from the newest line: the idle gap, his arrival, the current
+    `hold` and a tool run each end the tail. It is the tail it was (the hold
+    does not move) until one of those happens or it passes `TAIL_MAX` lines,
+    when it keeps the newest `TAIL_KEEP`. It never opens on a reply whose
+    question it left out. With no line, the turn in hand's first row, or the
+    next row id: the next exchange is the tail's.
+    """
+    if not rows:
+        return int(hold)
+    newest = max(int(r.get("id") or 0) for r in rows)
+    arrival = max((int(r.get("id") or 0) for r in rows
+                   if r.get("role") == "user" and r.get("source") == PRESENCE_SOURCE),
+                  default=0)
+    lines = tail_lines(rows, robot_label=robot_label, tool_runs=tool_runs)
+    hand = in_hand(lines)
+    body = lines[:len(lines) - hand] if hand else list(lines)
+    held = lines[len(body):]
+    ref = next((line.at for line in held if line.at is not None), now)
+    kept: list[TailLine] = []
+    for line in reversed(body):
+        if line.row_id < hold or line.row_id < arrival or line.tool:
+            break
+        if line.at is not None and ref - line.at > TAIL_IDLE_S:
+            break
+        kept.append(line)
+        if line.at is not None:
+            ref = line.at
+    kept.reverse()
+    if len(kept) > TAIL_MAX:
+        kept = kept[-TAIL_KEEP:]
+    #: Never open on a reply whose question was left out.
+    asked = {line.run_id for line in kept if line.role == "user" and line.run_id}
+    his_runs = {str(r.get("run_id")) for r in rows if r.get("role") == "user"
+                and r.get("run_id") and str(r.get("source") or "") in HIS_TURN_SOURCES}
+    while kept and kept[0].role == "assistant" and kept[0].run_id in his_runs \
+            and kept[0].run_id not in asked:
+        kept.pop(0)
+    if not kept:
+        return held[0].row_id if held else newest + 1
+    first = kept[0]
+    #: A robot path's line holds its note row with it, so a run is never split.
+    note = min((int(r.get("id") or 0) for r in rows if first.run_id
+                and str(r.get("run_id") or "") == first.run_id), default=first.row_id)
+    return min(first.row_id, note)
+
+
+def tail_messages(lines: Sequence[TailLine]) -> tuple[list[dict[str, str]], str]:
+    """BRIEF 582: the tail's lines as chat messages, and the note owed to the
+    user message that follows them ("" or `CUT_NOTE`). Pure.
+
+    WELL FORMED FOR EVERY TAIL: the list opens on a user message, user and
+    assistant alternate, and it ends on an assistant line or a user message
+    (the caller's final user message merges into a trailing user one). His
+    two turns in a row are one user message; an unprompted line gets its
+    stand-in; a cut line's note opens the next user message.
+    """
+    out: list[dict[str, str]] = []
+    pending = ""
+    for line in lines:
+        if line.role == "user":
+            content = f"{pending}\n{line.content}" if pending else line.content
+            pending = ""
+            if out and out[-1]["role"] == "user":
+                out[-1]["content"] += "\n" + content
+            else:
+                out.append({"role": "user", "content": content})
+            continue
+        unprompted = not line.his and line.source not in HIS_TURN_SOURCES
+        if out and out[-1]["role"] == "user":
+            if unprompted and not pending:
+                out[-1]["content"] += "\n" + STAND_IN_AFTER_HIM
+        else:
+            stand_in = STAND_IN_BY_SOURCE.get(line.source, STAND_IN_UNPROMPTED)
+            out.append({"role": "user",
+                        "content": f"{pending}\n{stand_in}" if pending else stand_in})
+        pending = ""
+        out.append({"role": "assistant", "content": line.content})
+        if line.cut:
+            pending = CUT_NOTE
+    return out, pending
+
+
+def well_formed(messages: Sequence[Mapping[str, Any]]) -> list[str]:
+    """BRIEF 582: what is wrong with `messages` as a chat for this template,
+    or [] -- one system message first, then user and assistant alternating
+    (an assistant message with `tool_calls` may be followed by its `tool`
+    messages and the assistant after them), never an empty assistant message,
+    and it ends on a user message. Pure; the property test's oracle."""
+    faults: list[str] = []
+    if not messages or messages[0].get("role") != "system":
+        return ["the first message is not the system message"]
+    prev = "system"
+    for index, message in enumerate(messages[1:], 1):
+        role = str(message.get("role") or "")
+        if role == "system":
+            faults.append(f"message {index}: a second system message")
+        elif role == "tool":
+            if prev not in ("assistant_calls", "tool"):
+                faults.append(f"message {index}: a tool message with no call before it")
+            role = "tool"
+        elif role == "assistant":
+            if not str(message.get("content") or "").strip() and not message.get("tool_calls"):
+                faults.append(f"message {index}: an empty assistant message")
+            if prev in ("assistant", "assistant_calls"):
+                faults.append(f"message {index}: two assistant messages in a row")
+            if prev == "system":
+                faults.append(f"message {index}: an assistant message right after the system")
+            role = "assistant_calls" if message.get("tool_calls") else "assistant"
+        elif role == "user":
+            if prev == "user":
+                faults.append(f"message {index}: two user messages in a row")
+            if prev == "assistant_calls":
+                faults.append(f"message {index}: a call with no result")
+        else:
+            faults.append(f"message {index}: role {role!r}")
+        prev = role
+    if prev != "user":
+        faults.append("it does not end on a user message (a dangling assistant end)")
+    return faults
+
+
+
 class HistorySource:
     """The `turns` rows and the day boundary the region is built from.
 
@@ -2428,8 +2776,13 @@ class HistorySource:
     def __init__(self, store: Any, *, logger: logging.Logger | None = None,
                  limit: int = 400,
                  swallowed: Callable[[str, BaseException], None] | None = None,
-                 label_for: Callable[[Any, Any, Any], str | None] | None = None) -> None:
+                 label_for: Callable[[Any, Any, Any], str | None] | None = None,
+                 tail: bool = False) -> None:
         self.store = store
+        #: BRIEF 577: hold the conversation's end out of the region for the
+        #: message list (`hold_tail`, `tail`). The brain's own source sets it
+        #: (`Brain.start`); off, the region takes every row, as before 577.
+        self.holds_tail = bool(tail)
         self.log = logger or _LOG
         self.limit = max(1, int(limit))
         #: Task 123: the brain's swallowed-exception recorder, or None.
@@ -2604,7 +2957,7 @@ class HistorySource:
                           history.session_id, covered, upto, len(history.summary))
         return adopted
 
-    def refresh(self, history: SessionHistory) -> int:
+    def refresh(self, history: SessionHistory, *, now: float | None = None) -> int:
         """Bring `history` up to date. Returns the entries it gained.
 
         Idempotent within a turn: the engine calls `build()` once per streaming
@@ -2622,6 +2975,8 @@ class HistorySource:
         # Task 14 Part D.10: the summary a previous process wrote goes back on
         # BEFORE the rows are read, so the turns it covers are never replayed.
         self.adopt_summary(history)
+        #: BRIEF 577: the tail is held out BEFORE the rows are taken in.
+        self.hold_tail(history, now=now)
         try:
             rows = self.store.query(
                 "turns",
@@ -2634,6 +2989,105 @@ class HistorySource:
             return 0
         return history.append_rows(self.labelled(rows),
                                    tool_calls_by_run=self.tool_calls_by_run(rows))
+
+    def hold_tail(self, history: SessionHistory, *, now: float | None = None) -> int:
+        """BRIEF 582: move `history.hold_from` to the tail's start by
+        `tail_start`, never back. One indexed read, and one `tool_calls` probe
+        per reply since the hold. Returns the hold. Never raises: an unread
+        tail holds what it held."""
+        if not self.holds_tail or history.session_id in NO_TAIL_SESSIONS:
+            return history.hold_from
+        try:
+            rows = self.store.query(
+                "turns", where={"session_id": history.session_id,
+                                "id": {">": int(history.boundary_seq)}},
+                order="id desc", limit=TAIL_SCAN)
+        except Exception:  # noqa: BLE001 - a store hiccup must not cost a turn
+            self.log.debug("history: turns unreadable for %s", history.session_id,
+                           exc_info=True)
+            return history.hold_from
+        if not rows:
+            return history.hold_from
+        #: Unlabelled: the bound only asks WHICH rows are his, not his name,
+        #: and a label is a store read per row.
+        ordered = list(reversed(rows))
+        start = tail_start(ordered,
+                           now=time.time() if now is None else float(now),
+                           robot_label=history.robot_label, hold=history.hold_from,
+                           tool_runs=self.tool_runs(ordered, since=history.hold_from))
+        history.hold_from = max(history.hold_from, start, history.last_row_id + 1)
+        return history.hold_from
+
+    def tool_runs(self, rows: Sequence[Mapping[str, Any]], *, since: int = 0) -> set[str]:
+        """BRIEF 582: the runs among `rows`' assistant rows from id `since` on
+        that executed a tool (`tool_calls`, indexed on `run_id`). Never
+        raises: an unread table is a run that called none."""
+        out: set[str] = set()
+        for row in rows:
+            run = row.get("run_id")
+            if row.get("role") != "assistant" or not run or int(row.get("id") or 0) < since:
+                continue
+            try:
+                if self.store.query("tool_calls", where={"run_id": str(run)}, limit=1):
+                    out.add(str(run))
+            except Exception:  # noqa: BLE001 - a store hiccup must not cost a turn
+                self.log.debug("history: tool_calls unreadable for %s", run, exc_info=True)
+        return out
+
+    def tail(self, history: SessionHistory) -> list[TailLine]:
+        """BRIEF 582: the rows held out of the region, as lines, oldest first,
+        without the turn in hand (`tail_messages` makes them messages). Never
+        raises: unread is no tail."""
+        if not history.hold_from:
+            return []
+        try:
+            rows = self.store.query(
+                "turns", where={"session_id": history.session_id,
+                                "id": {">=": int(history.hold_from)}},
+                order="id asc", limit=TAIL_SCAN)
+        except Exception:  # noqa: BLE001 - a store hiccup must not cost a turn
+            self.log.debug("history: turns unreadable for %s", history.session_id,
+                           exc_info=True)
+            return []
+        cut = [r for r in rows if r.get("role") == "assistant"
+               and r.get("speech_outcome") == "cut"]
+        #: Only his rows are named (a store read each); room speech is the
+        #: region's and never a tail line.
+        rows = [self.labelled([r])[0] if r.get("role") == "user"
+                and str(r.get("source") or "") in HIS_TURN_SOURCES else r for r in rows]
+        lines = tail_lines(rows, robot_label=history.robot_label,
+                           cut_points=self.cut_points(cut) if cut else None)
+        hand = in_hand(lines)
+        return lines[:len(lines) - hand] if hand else lines
+
+    def cut_points(self, rows: Sequence[Mapping[str, Any]]) -> dict[int, int]:
+        """BRIEF 577: `turns.id -> spoken_chars` for cut rows, from the
+        newest stamp of each. Never raises."""
+        stamps = sorted(str(r.get("ts")) for r in rows if r.get("ts"))
+        where: dict[str, Any] = {"source": "gateway", "event": SPEECH_OUTCOME_EVENT}
+        if stamps:
+            since = _iso_minus(stamps[0], 1.0)
+            if since:
+                where["ts"] = {">=": since}
+        try:
+            found = self.store.query("ledger", where=where, order="id asc", limit=200)
+        except Exception:  # noqa: BLE001 - an unread cut point is a line marked cut
+            self.log.debug("history: speech outcome stamps unreadable", exc_info=True)
+            return {}
+        wanted = {int(r.get("id") or 0) for r in rows}
+        out: dict[int, int] = {}
+        for entry in found:
+            body = entry.get("json")
+            if not isinstance(body, Mapping) or body.get("outcome") != "cut":
+                continue
+            try:
+                turn_id = int(body.get("turn_id") or 0)
+                chars = body.get(SPEECH_OUTCOME_SPOKEN_CHARS)
+            except (TypeError, ValueError):
+                continue
+            if turn_id in wanted and isinstance(chars, int) and not isinstance(chars, bool):
+                out[turn_id] = chars
+        return out
 
     # -- task 73 D.1 -------------------------------------------------------
     #: How far BEFORE an assistant turn's own `ts` the `tool_loop` row for its
