@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 211. His answers on the three proposals of 210 (his own session, 2026-11-22 19:38Z)
+
+**What.** Awake while present; remarks on what it notices; silent acts while muted. **His words:** "1. I'm not sure I want this, if I stop interacting with it for a long period of time I want it to rest. 2. This was kind of the intention of a novelty measure in the original RRRobot design for the VLM. Something very novel could break the pressure to speak up about it. 3. Something subtle might be okay, but I'm fairly happy with the nonverbal behavior right now." **Effect.** (1) Rest is not changed: after a long time without interaction it rests; the standing question on rest-while-present is closed. (2) Brief 592: a noticed thing carries a novelty that is its want to speak, and enough of it clears the pressure. (3) Nothing built; the nonverbal behaviour stays; the standing question on silent acts under mute is closed.
+
 ### 210. Speak up more over what it notices (his own session, 2026-11-22 19:32Z)
 
 **What.** After 585, 589 and 590 (questions and wants no longer dropped by a count). **His words:** "I would still like the robot to speak up more often over things it notices. How can we make the robot more interesting without making it annoying?" **Effect.** A standing wish, and a question put back to him as three proposals awaiting his go: awake while he is present; a remark on what it notices, at a natural break; silent acts while muted. Nothing briefed until he chooses.
