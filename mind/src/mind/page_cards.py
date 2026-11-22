@@ -1363,6 +1363,35 @@ def lines_wanting(page: Mapping[str, Any], reply: Mapping[str, Any],
             + (f"; refused: {lines}" if lines else ""))
 
 
+#: BRIEF 588: the error class of a reply that keeps a link on no row about
+#: both pages: asked again once (`ask`'s `again`), told each refused pair.
+LINKS_REFUSED = "LinksRefused"
+
+
+def _refused_keeps(page: Mapping[str, Any], reply: Mapping[str, Any],
+                   shown: Sequence[Mapping[str, Any]]) -> list[tuple[str, str, str]]:
+    from . import page_links
+
+    by_token = _by_token(page, shown)
+    return page_links.refused_keeps(page, reply, lambda raw: _cited(raw, by_token))
+
+
+def links_wanting(page: Mapping[str, Any], reply: Mapping[str, Any],
+                  shown: Sequence[Mapping[str, Any]]) -> str:
+    """BRIEF 588: why a reply should be asked again for its link keeps, or
+    "": a keep it made rests on no row shown, or only on a roll-up. Pure."""
+    bad = _refused_keeps(page, reply, shown)
+    return (f"{LINKS_REFUSED}: " + "; ".join(f"the keep of {t} ({why})" for t, _, why in bad)
+            if bad else "")
+
+
+def wanting(page: Mapping[str, Any], reply: Mapping[str, Any],
+            shown: Sequence[Mapping[str, Any]]) -> str:
+    """576's `lines_wanting` and 588's `links_wanting`, as one retry's why."""
+    return "; ".join(w for w in (lines_wanting(page, reply, shown),
+                                 links_wanting(page, reply, shown)) if w)
+
+
 def _span(tokens: Sequence[str]) -> str:
     rows = [t for t in tokens if t.startswith("r")]
     out = [f"r1 to r{len(rows)}"] if len(rows) > 1 else rows
@@ -1376,12 +1405,16 @@ def refusal_note(page: Mapping[str, Any], reply: Mapping[str, Any],
     of them can hold a known line (or that none can, and what the card is
     then). Pure."""
     left = _left(page, reply, shown)
-    _, _, notes = _read(left, reply, shown)
+    card, _, notes = _read(left, reply, shown)
     out = ["What was refused in your last reply:"]
     out += [f"- known line {n} (\"{text}\"): {why}." for n, text, why in notes["lines"]]
     out += [f"- {notes[m]}." for m in ("gist", "summary") if notes[m]]
-    if len(out) == 1:
+    if len(out) == 1 and not card["known"]:
         out.append("- no known line was written.")
+    #: BRIEF 588: each link keep refused for what it rests on, and why.
+    out += [f"- the keep of link {t} (to page {other}): {why}. Keep it only "
+            "citing in refs a row shown for this page that is about both pages, or refuse it."
+            for t, other, why in _refused_keeps(page, reply, shown)]
     tokens = [str(r["token"]) for r in shown] + list(digest_tokens(left))
     out.append(f"The tokens shown for this page: {_span(tokens) or 'none'}. Cite each in "
                "refs as its own item, like \"r3\".")
@@ -1942,7 +1975,8 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
             started=started, check=lambda r, page=page, shown=shown: card_refused(page, r, shown),
             #: BRIEF 576: a card with no line kept is asked again once, told
             #: each refused line's reason and the tokens valid on the page.
-            again=lambda r, page=page, shown=shown: lines_wanting(page, r, shown),
+            #: BRIEF 588: and one keeping a link on no row about both pages.
+            again=lambda r, page=page, shown=shown: wanting(page, r, shown),
             explain=lambda r, page=page, shown=shown: refusal_note(page, r, shown))
         out["calls"] += len(tries)
         waited(tries, pid)

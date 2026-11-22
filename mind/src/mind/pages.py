@@ -71,10 +71,13 @@ EV_REVISED = "page.revised"
 EV_LINK_PROPOSED = "page.link_proposed"
 EV_LINK_KEPT = "page.link_kept"
 EV_LINK_REFUSED = "page.link_refused"
+#: BRIEF 588: a kept link whose stored refs rest on no row about both pages,
+#: taken off `links` (kept whole under `retracted_links`), with its reason.
+EV_LINK_RETRACTED = "page.link_retracted"
 MEMBER_EVENTS: tuple[str, ...] = (EV_FILED, EV_KEPT, EV_UNFILED)
 #: Every event of the series, for the console's review page.
 REVIEW_EVENTS: tuple[str, ...] = (*MEMBER_EVENTS, EV_APART, EV_REVISED, EV_LINK_PROPOSED,
-                                  EV_LINK_KEPT, EV_LINK_REFUSED)
+                                  EV_LINK_KEPT, EV_LINK_REFUSED, EV_LINK_RETRACTED)
 
 VIA_KEY = "key"
 VIA_WRITER = "writer"
@@ -1607,7 +1610,7 @@ def register_faculties() -> None:
 
 __all__ = [
     "EV_APART", "EV_FILED", "EV_KEPT", "EV_REVISED", "EV_UNFILED", "FOUND", "HEARD",
-    "EV_LINK_KEPT", "EV_LINK_PROPOSED", "EV_LINK_REFUSED", "REVIEW_EVENTS",
+    "EV_LINK_KEPT", "EV_LINK_PROPOSED", "EV_LINK_REFUSED", "EV_LINK_RETRACTED", "REVIEW_EVENTS",
     "HELD_CANDIDATE", "HELD_KEPT", "KINDS", "KNOWABLE", "LEDGER_SOURCE", "MINTING",
     "PASS_EVENT", "PASS_STATE", "SEEN", "STANDINGS", "STATE_PREFIX", "THOUGHT", "TOLD",
     "VIA_KEY", "VIA_MATCHED", "VIA_WRITER", "all_pages", "collect_keyed", "counts_of",

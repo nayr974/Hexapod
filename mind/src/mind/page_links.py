@@ -15,6 +15,17 @@ VECTORS ONLY EVER PROPOSE A LINK. Nothing here files a row to a page or
 merges two pages: a filing or a merge must be able to say on what words it
 joined, and a vector cannot.
 
+BRIEF 588: A LINK STANDS ON A ROW ABOUT BOTH. A kept link rests on a stored
+ref to a row that is not a ROLL-UP (`ROLLUP_KINDS`): a turn, a moment, a fact,
+a finding, a question filed under both counts; a day's row (`pages.K_DAY`,
+the robot-day's episode, filed under every page that day touched) does not.
+Eras are not page members, and a page's own digest line resolves to the rows
+under it (`page_cards.digest_tokens`), so the day row is the one roll-up a
+page holds. A shared row that is a roll-up links nothing; a writer's keep
+whose cites resolve to nothing, or only to roll-ups, is a refusal with that
+reason; a link already kept that rests on none is RETRACTED (`retract`):
+moved, never deleted, and it may be proposed and kept again.
+
 A kept link has a STRENGTH: set when kept, raised when another row is shared
 or the writer keeps it again, halving over thirty days. No count: a faded
 link is quiet, not gone, and returns on the next shared row.
@@ -48,6 +59,14 @@ SOURCE_SHARED = "shared"
 SOURCE_VECTOR = "vector"
 SHARED_WHY = "the same row is filed under both"
 WHY_CHARS = 120
+#: BRIEF 588: the member kinds that are ROLL-UPS: a row standing for a stretch
+#: of the robot's life rather than one thing said, seen or found, and so filed
+#: under every page that stretch touched. `pages` mints one: the day's episode.
+ROLLUP_KINDS: frozenset[str] = frozenset({pages.K_DAY})
+#: The ref a day row is filed by (`pages.day_texts`: `day:<robot-day>`), for a
+#: stored ref whose member has since left the page.
+ROLLUP_PREFIXES: tuple[str, ...] = tuple(f"{k}:" for k in sorted(ROLLUP_KINDS))
+ROLLUP_WHY = "a day's digest, filed under every page that day touched"
 PROPOSED_JUMP_WHY = "a proposed link"
 #: BRIEF 548: 3.4's "a proposal adds to the page's want to be revised, so it
 #: is ruled on within a night or two". The draft's jump was one event (1.0),
@@ -97,6 +116,29 @@ def pair_state(page: Mapping[str, Any], other: str) -> str:
     if any(isinstance(p, Mapping) and p.get("to") == other
            for p in (page.get("proposals") or ())):
         return "proposed"
+    return ""
+
+
+def rollup(ref: object, *pages_of: Mapping[str, Any]) -> bool:
+    """BRIEF 588: is this ref a roll-up row (`ROLLUP_KINDS`)? Read from the
+    member's kind on any page given that holds it, else from the ref's own
+    spelling. Pure."""
+    text = str(ref or "")
+    for page in pages_of:
+        m = pages.member(page, text)
+        if m is not None and m.get("kind"):
+            return str(m["kind"]) in ROLLUP_KINDS
+    return text.startswith(ROLLUP_PREFIXES)
+
+
+def unfounded(refs: Sequence[object], *pages_of: Mapping[str, Any]) -> str:
+    """BRIEF 588: why a link on these stored refs does not stand, or "" when
+    one of them is a row that is not a roll-up. Pure."""
+    held = [str(r) for r in refs if str(r or "").strip()]
+    if not held:
+        return "it rests on no stored row"
+    if all(rollup(r, *pages_of) for r in held):
+        return f"it rests only on {', '.join(held)}: {ROLLUP_WHY}"
     return ""
 
 
@@ -164,16 +206,67 @@ def refuse_pair(store: StoreLike, a: dict[str, Any], b: dict[str, Any], *, why: 
 # ------------------------------------------------------- source 1: shared rows
 
 
+def retract(store: StoreLike, held: Mapping[str, dict[str, Any]], *, now: float
+            ) -> set[str]:
+    """BRIEF 588: every kept link between two live pages whose stored refs
+    rest on no row about both (`unfounded`) is RETRACTED: taken off both
+    pages' `links` and kept whole under `retracted_links` with when and why,
+    and ONE `page.link_retracted` row a pair with the reason. Nothing is
+    deleted; the pair is no longer kept, refused or pending, so it may be
+    proposed again and kept on real evidence. Returns the ids changed."""
+    changed: set[str] = set()
+    seen: set[tuple[str, str]] = set()
+    for pid in sorted(held):
+        page = held[pid]
+        if not live(page):
+            continue
+        for link in list(page.get("links") or ()):
+            oid = str(link.get("to")) if isinstance(link, Mapping) else ""
+            other, pair = held.get(oid), (min(pid, oid), max(pid, oid))
+            if other is None or not live(other) or pair in seen:
+                continue
+            seen.add(pair)
+            twin = link_of(other, pid) or {}
+            refs = list(dict.fromkeys(str(r) for r in (*(link.get("refs") or ()),
+                                                       *(twin.get("refs") or ()))))
+            why = unfounded(refs, page, other)
+            if not why:
+                continue
+            for mine, them in ((page, other), (other, page)):
+                record = link_of(mine, str(them["id"]))
+                if record is None:
+                    continue
+                mine["links"] = [x for x in (mine.get("links") or ()) if x is not record]
+                mine["retracted_links"] = [
+                    *(x for x in (mine.get("retracted_links") or ()) if isinstance(x, Mapping)),
+                    {**record, "retracted_at": iso(now), "retracted_why": why}]
+            append_ledger(store, pages.LEDGER_SOURCE, {
+                "event": pages.EV_LINK_RETRACTED, "page": pid, "other": str(other["id"]),
+                "why": why, "refs": refs,
+                "via": str(link.get("source") or ""), "at": round(float(now), 3),
+                "ts": iso(now)}, writer=WRITER)
+            changed |= {pid, str(other["id"])}
+    return changed
+
+
 def shared(store: StoreLike, held: Mapping[str, dict[str, Any]], *, now: float) -> set[str]:
     """Link every two live pages that hold the same KEPT row (a candidate
     counts for nothing). `held` is `{page id: page dict}`; the dicts are
     changed in place and the ids that changed are returned for the caller to
-    save. No model, no vector."""
+    save. No model, no vector.
+
+    BRIEF 588: a ROLL-UP row (a day's digest) links nothing and is put on no
+    link; and first, every kept link that rests on no row about both is
+    retracted (`retract`), so the pages leg's link pass is where 11-22's
+    day-row keeps come off."""
+    changed = retract(store, held, now=now)
     by_ref: dict[str, list[str]] = {}
     for pid, page in held.items():
         if not live(page):
             continue
         for m in pages.members(page, held=pages.HELD_KEPT):
+            if str(m.get("kind") or "") in ROLLUP_KINDS or rollup(m["ref"]):
+                continue
             by_ref.setdefault(str(m["ref"]), []).append(pid)
     pairs: dict[tuple[str, str], list[str]] = {}
     for ref, holders in by_ref.items():
@@ -181,7 +274,6 @@ def shared(store: StoreLike, held: Mapping[str, dict[str, Any]], *, now: float) 
         for i, a in enumerate(ids):
             for b in ids[i + 1:]:
                 pairs.setdefault((a, b), []).append(ref)
-    changed: set[str] = set()
     for (a, b), refs in sorted(pairs.items()):
         if keep_pair(store, held[a], held[b], why=SHARED_WHY, refs=sorted(refs),
                      source=SOURCE_SHARED, now=now):
@@ -203,9 +295,15 @@ def drop_forgotten(held: Mapping[str, dict[str, Any]], forgotten: set[str]) -> s
                  if not (isinstance(x, Mapping) and str(x.get("to")) in forgotten)]
         props = [p for p in _pending(page) if str(p["to"]) not in forgotten]
         refused = [str(x) for x in (page.get("refused_links") or ()) if str(x) not in forgotten]
+        #: BRIEF 588: a retracted link keeps the other page's name and why too.
+        gone = [x for x in (page.get("retracted_links") or ())
+                if not (isinstance(x, Mapping) and str(x.get("to")) in forgotten)]
         if (links != list(page.get("links") or ()) or props != _pending(page)
-                or refused != [str(x) for x in (page.get("refused_links") or ())]):
+                or refused != [str(x) for x in (page.get("refused_links") or ())]
+                or gone != list(page.get("retracted_links") or ())):
             page["links"], page["proposals"], page["refused_links"] = links, props, refused
+            if gone or page.get("retracted_links"):
+                page["retracted_links"] = gone
             changed.add(pid)
     return changed
 
@@ -315,9 +413,10 @@ LINKS_SCHEMA: dict[str, Any] = {"type": "array", "items": {
                    "why": {"type": "string"},
                    "refs": {"type": "array", "items": {"type": "string"}}},
     "required": ["to", "keep", "why"]}}
+#: BRIEF 588: a keep cites a row about both pages, or it is refused.
 RULING_HEADER = ("Proposed links to other pages of mine. Rule on each in `links`: keep it "
-                 "with a reason in one short clause (cite rows in refs where you can), "
-                 "or refuse it:")
+                 "with a reason in one short clause, citing in refs a row shown above that "
+                 "is about both pages (a day's digest is not), or refuse it:")
 
 
 def ruling_tokens(page: Mapping[str, Any]) -> dict[str, str]:
@@ -347,6 +446,47 @@ def ruling_lines(store: StoreLike, page: Mapping[str, Any]) -> list[str]:
     return ["", RULING_HEADER, *out] if out else []
 
 
+def keep_cites(page: Mapping[str, Any], item: Mapping[str, Any], cited: Any
+               ) -> tuple[list[str], str]:
+    """BRIEF 588: a writer's keep, read for what it rests on: `(refs, why)`,
+    `why` "" when it stands. Its cites are every token shown for this page in
+    its refs AND in its reason (`cited`, 576's `_cited`: on 11-22 thirteen
+    keeps named "r46" in the reason and stored nothing). It is refused when
+    they resolve to nothing, or only to roll-ups. Pure."""
+    from . import page_cards
+
+    raw = [*page_cards._ref_items(item.get("refs")), str(item.get("why") or "")]
+    refs = [str(r) for r in cited(raw)]
+    if not refs:
+        named = list(dict.fromkeys(
+            [t for i in raw for t in page_cards._TOKEN_RE.findall(i.lower())]
+            + [i.strip() for i in page_cards._ref_items(item.get("refs")) if i.strip()]))
+        return [], (f"the keep cites {', '.join(named)}, not a row shown for this page"
+                    if named else "the keep cites no row shown for this page")
+    if all(rollup(r, page) for r in refs):
+        return refs, f"the keep rests only on {', '.join(refs)}: {ROLLUP_WHY}"
+    return refs, ""
+
+
+def refused_keeps(page: Mapping[str, Any], reply: Mapping[str, Any], cited: Any
+                  ) -> list[tuple[str, str, str]]:
+    """BRIEF 588: the keeps in this reply `rule` would refuse for what they
+    rest on, as `(token, other page id, why)`, for 576's one retry. Pure."""
+    tokens = ruling_tokens(page)
+    out: list[tuple[str, str, str]] = []
+    for item in reply.get("links") or ():
+        if not isinstance(item, Mapping) or item.get("keep") is not True \
+                or not str(item.get("why") or "").strip():
+            continue
+        token = str(item.get("to") or "").strip().strip("[]").lower()
+        if token not in tokens:
+            continue
+        _, why = keep_cites(page, item, cited)
+        if why:
+            out.append((token, tokens[token], why))
+    return out
+
+
 @interests.one_writer
 def rule(store: StoreLike, page: dict[str, Any], reply: Mapping[str, Any],
          cited: Any, *, now: float) -> dict[str, int]:
@@ -356,7 +496,9 @@ def rule(store: StoreLike, page: dict[str, Any], reply: Mapping[str, Any],
     (BRIEF 548: the draft refused a reasonless keep for good). A proposal
     whose other page is gone, forgotten or merged away is dropped, with no
     refusal written to that page. `cited` maps the reply's row tokens to refs
-    (`page_cards._cited`'s rule). Saves the OTHER pages, read here; the caller
+    (`page_cards._cited`'s rule); BRIEF 588: a keep is read for its cites by
+    `keep_cites`, and one resting on no row or only a roll-up is refused with
+    that reason. Saves the OTHER pages, read here; the caller
     (`page_cards.write_card`, whose run this shares) saves `page`."""
     tokens = ruling_tokens(page)
     out = {"links_kept": 0, "links_refused": 0, "links_unruled": 0}
@@ -375,9 +517,15 @@ def rule(store: StoreLike, page: dict[str, Any], reply: Mapping[str, Any],
             if not why:
                 out["links_unruled"] += 1
                 continue
-            done = keep_pair(store, page, other, why=why, refs=cited(item.get("refs")),
-                             source=SOURCE_VECTOR, now=now)
-            out["links_kept"] += 1 if done else 0
+            refs, unfit = keep_cites(page, item, cited)
+            if unfit:
+                #: BRIEF 588: a keep on no row, or only a roll-up, is refused.
+                done = refuse_pair(store, page, other, why=unfit, now=now)
+                out["links_refused"] += 1 if done else 0
+            else:
+                done = keep_pair(store, page, other, why=why, refs=refs,
+                                 source=SOURCE_VECTOR, now=now)
+                out["links_kept"] += 1 if done else 0
         elif item.get("keep") is False:
             done = refuse_pair(store, page, other, why=why or "refused", now=now)
             out["links_refused"] += 1 if done else 0
@@ -416,8 +564,9 @@ def nudge_linked(store: StoreLike, page: Mapping[str, Any], *, now: float) -> in
 __all__ = [
     "PROPOSED_JUMP", "drop_forgotten", "propose_pair",
     "LINKED_JUMP", "LINKS_SCHEMA", "LINK_FLOOR", "LINK_HL_S", "LINK_MAX",
-    "LINK_QUIET_UNDER", "LINK_RAISE", "LINK_STRENGTH", "RELATED_SHOWN", "SHARED_WHY",
-    "SOURCE_SHARED", "SOURCE_VECTOR", "cosine", "keep_pair", "link_of", "live",
-    "nudge_linked", "pair_state", "propose", "refresh_related", "refuse_pair", "rule",
-    "ruling_lines", "ruling_tokens", "shared", "strength",
+    "LINK_QUIET_UNDER", "LINK_RAISE", "LINK_STRENGTH", "RELATED_SHOWN", "ROLLUP_KINDS",
+    "ROLLUP_PREFIXES", "ROLLUP_WHY", "SHARED_WHY", "SOURCE_SHARED", "SOURCE_VECTOR",
+    "cosine", "keep_cites", "keep_pair", "link_of", "live", "nudge_linked", "pair_state",
+    "propose", "refresh_related", "refuse_pair", "refused_keeps", "retract", "rollup",
+    "rule", "ruling_lines", "ruling_tokens", "shared", "strength", "unfounded",
 ]
