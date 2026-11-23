@@ -4159,8 +4159,11 @@ class InnerLife:
         back in here, and that is one mull). A held want is spent only when
         the mull ran.
         """
-        at = self.now() if now is None else float(now)
         outer = not getattr(self, "_mulling", False)
+        if outer and await self._wait_to_start():
+            #: The mull starts now, after the reply: its instant is this one.
+            now = None
+        at = self.now() if now is None else float(now)
         if outer:
             #: BRIEF 482 (2): what the recent mulls left, read ONCE: the frame
             #: shows it and the pass drops a line that says it again.
@@ -4204,6 +4207,18 @@ class InnerLife:
             if row["ran"]:
                 spend_held(self.store, wants, now=at)
         return got
+
+    async def _wait_to_start(self) -> bool:
+        """BRIEF 596: a mull due while a reply is spoken, or while a voice turn
+        of his is in flight, starts after it. Everything it may do first is a
+        Tier B call on the TTS's box (the goal step, the day proposal, the
+        eyes), so it waits on the one hold (`SpeechHold`, by `until_released`)
+        before any of them, with no bound of its own. The want that raised it
+        is not touched by the wait: it is spent only by the mull that runs.
+        True when it waited."""
+        from ..scheduler.hold import wait_to_start
+
+        return await wait_to_start(getattr(self.mind, "_hold", None))
 
     async def _held_goal_step(self, now: float, wants: list[str]
                               ) -> tuple[dict[str, Any] | None, str]:

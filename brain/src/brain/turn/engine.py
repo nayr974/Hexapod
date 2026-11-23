@@ -413,6 +413,14 @@ Broadcast = Callable[[str, dict[str, Any]], None]
 
 
 
+#: BRIEF 596: the tools whose call is a request to gx10-2's Tier B (the
+#: camera's describe), the GPU the TTS shares. On an inner-life pass such a
+#: call does not START while a reply is spoken or a voice turn of his is in
+#: flight (`RunEngine._wait_to_start`); on any other turn it is the turn's own
+#: path and is never held.
+TIER_B_TOOLS: frozenset[str] = frozenset({"camera"})
+
+
 def _turn_source(turn: Any) -> str | None:
     """The `turns.source` for one turn: a person's channel, one of the robot's
     four internal paths, or nothing.
@@ -5424,6 +5432,9 @@ class RunEngine:
         refusal = self._not_offered(run, call.name)
         if refusal is not None:
             return refusal
+        if (call.name in TIER_B_TOOLS
+                and getattr(run.turn, "trigger", None) == INNER_LIFE_TRIGGER):
+            await self._wait_to_start(session, run)
         context = ToolContext(
             store=self.store,
             gateway=self.gateway,
@@ -5447,6 +5458,34 @@ class RunEngine:
         except Exception as exc:  # noqa: BLE001 - tool errors are results (plan 432)
             log.exception("tool %s failed outside the registry's own guard", call.name)
             return error_result(call.name, f"{type(exc).__name__}: {exc}")
+
+    async def _wait_to_start(self, session: _Session, run: Run) -> None:
+        """BRIEF 596: an inner-life pass's Tier B look waits out the hold.
+
+        The pass is private (`reachy-iv`) and its camera runs at priority 0,
+        which the gateway's hold never covered: 10 of the 21 replies whose TTS
+        first byte passed 1.5 s since 11-17 had such a look on Tier B beside
+        them. So the call waits on the one hold (`SpeechHold`, by
+        `until_released`) before it starts, with no bound of its own. The
+        run's 120 s inactivity watchdog does not run across the wait (a hold
+        is not the pass going quiet, and a pass killed by it would lose the
+        work already paid for); it is armed again the moment the wait ends.
+        Never raises but for the run's own cancel."""
+        from ..scheduler.hold import wait_to_start
+
+        hold = getattr(self.gateway, "ambient_hold", None)
+        try:
+            shut = bool(hold is not None and hold.held())
+        except Exception:  # noqa: BLE001 - an unreadable valve holds nothing
+            shut = False
+        if not shut:
+            return
+        self._disarm_watchdog(run)
+        try:
+            await wait_to_start(hold)
+        finally:
+            if not run.finalized and not self._closed:
+                self._arm_watchdog(session, run)
 
     def _tool_progress(self, session: _Session, run: Run) -> None:
         """`ToolContext.progress`: a running tool saying "still working".

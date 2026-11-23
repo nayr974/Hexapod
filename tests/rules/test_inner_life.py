@@ -1187,7 +1187,8 @@ async def test_A_MULL_ASKS_NO_DOOR_THE_GATE_ALREADY_OWNS(store):
     the time `perform` calls this the gate has ALREADY priced those states:
     speaking is its `speaking` refusal and `W_CONVERSING`, resting is its
     `depth > 0`. A second opinion here would be a second decider, which is
-    exactly what `perform`'s own docstring refuses for speech.
+    exactly what `perform`'s own docstring refuses for speech. BRIEF 596
+    narrows it: the mull waits out the speech hold and then goes through.
 
     Driven against `run()` on the same store in the same breath, so the
     difference is the assertion and not a claim about one path.
@@ -1202,7 +1203,16 @@ async def test_A_MULL_ASKS_NO_DOOR_THE_GATE_ALREADY_OWNS(store):
     #: THE TICK STILL ARMS while the robot speaks -- that is the one thing it
     #: must keep doing, or the edge is lost -- and it refuses nothing.
     assert (await il.InnerLife(loop).run())["armed"] == [il.TRIGGER_ENDED]
-    got = await il.InnerLife(loop).mull("act")
+    #: BRIEF 596: the one thing the mull does ask is the hold itself, and only
+    #: to wait it out: it does not START while the reply is spoken (its first
+    #: calls are on the TTS's Tier B), and it is not refused -- it goes through
+    #: the moment the reply's last audio is out.
+    mull = asyncio.ensure_future(il.InnerLife(loop).mull("act"))
+    for _ in range(50):
+        await asyncio.sleep(0)
+    assert not mull.done(), "the mull started while the robot was speaking"
+    loop._hold.release("audio_end")
+    got = await asyncio.wait_for(mull, 5.0)
     assert got.get("run_id"), "the mull asked a door the gate already owns"
 
 

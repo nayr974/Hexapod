@@ -58,6 +58,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 import time
 from typing import Any
 
@@ -65,7 +66,7 @@ from .. import job_meter
 
 log = logging.getLogger("brain.scheduler")
 
-__all__ = ["HOLD_MAX_S", "AMBIENT_JOBS", "SpeechHold", "until_released"]
+__all__ = ["HOLD_MAX_S", "AMBIENT_JOBS", "SpeechHold", "until_released", "wait_to_start"]
 
 #: The longest a single reply may hold the ambient jobs before the hold is
 #: treated as leaked and released on its own.
@@ -440,6 +441,32 @@ async def until_released(hold: Any, timeout_s: float) -> bool:
         holder = ""
     async with job_meter.waiting(f"the speech hold ({holder or 'held'})"):
         return await _until_released(hold, on_release, timeout_s)
+
+
+async def wait_to_start(hold: Any) -> bool:
+    """BRIEF 596: a daytime inner-life call on gx10-2's Tier B does not START
+    while a reply is being spoken or a voice turn of his is in flight.
+
+    The hold is shut for exactly those two (`SpeechHold.held`: the audio hold
+    from the reply's first token to its last audio chunk, and the task-57
+    admission predicate for his turn). Asked with the valve open this returns
+    False at once and the call goes; shut, it is `until_released` with no
+    bound of the caller's own (no timer, counter or cap: the only re-ask is
+    the hold's leak bound, `max_s`), and True once the valve is open again.
+    Nothing is spent or cancelled here: the caller has not started yet.
+
+    No hold, or one that cannot be read, is never a reason to wait. Never
+    raises."""
+    if hold is None:
+        return False
+    try:
+        shut = bool(hold.held())
+    except Exception:  # noqa: BLE001 - an unreadable valve holds nothing
+        return False
+    if not shut:
+        return False
+    await until_released(hold, math.inf)
+    return True
 
 
 async def _until_released(hold: Any, on_release: Any, timeout_s: float) -> bool:
