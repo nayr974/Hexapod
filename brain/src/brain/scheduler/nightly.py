@@ -577,16 +577,21 @@ class NightlyWindow:
         #: (the draft read the wall clock inside the job).
         done = at or (scheduler.time.now() if scheduler is not None
                       else _dt.datetime.now(_robot_zone()))
-        payload["page_vectors"] = await self._page_vectors(done.timestamp())
+        #: BRIEF 603: each of the brain's own legs below is stamped where the
+        #: pool's legs are (`_brain_leg`), so its result outlives a restart.
+        payload["page_vectors"] = await self._brain_leg(
+            "page_vectors", day, lambda: self._page_vectors(done.timestamp()))
         #: BRIEF 566: the findings' backfill, beside the page vectors and for
         #: the same reason (the children do not import the brain): the
         #: questions' DETAILs written as finding rows once, and a vector for
         #: every finding row with none. Never on a turn.
-        payload["finding_vectors"] = await self._finding_vectors(done.timestamp())
+        payload["finding_vectors"] = await self._brain_leg(
+            "finding_vectors", day, lambda: self._finding_vectors(done.timestamp()))
         #: BRIEF 592: the scene vectors' backfill, the same pattern: a vector
         #: for every stored scene line and spoken line with none, what a
         #: notice's novelty is measured against. Never on a turn.
-        payload["scene_vectors"] = await self._scene_vectors()
+        payload["scene_vectors"] = await self._brain_leg("scene_vectors", day,
+                                                         self._scene_vectors)
         self.last = payload
         states = {f["name"]: f["state"] for f in payload.get("faculties", [])}
         log.info("nightly: window for %s done: %s", day, states)
@@ -603,6 +608,32 @@ class NightlyWindow:
                      "; ".join(f"{d} ({', '.join(names)})"
                                for d, names in sorted(carried.items())))
         return payload
+
+    async def _brain_leg(self, name: str, day: _dt.date,
+                         leg: Callable[[], Any]) -> dict[str, Any]:
+        """BRIEF 603: one of the brain's own legs (they run here, after the
+        pool, and never raise), its result STAMPED AS THE POOL'S LEGS ARE:
+        the `jobs` row `nightly:<name>@<day>` (`mind.nightly.stamp`), written
+        when the leg ends -- whether it completed, yielded at the window's
+        end (`yielded` on its outcome) or failed (`error`). Before, the
+        result lived only in `self.last`, so a restart erased it (11-23: the
+        legs ran 09:15 to 09:28Z and left no row). Off the loop."""
+        from mind.nightly import DONE, FAILED, FacultyRun, stamp
+
+        started = time.time()
+        result = dict(await leg() or {})
+        ended = time.time()
+        run = FacultyRun(name=name, state=FAILED if result.get("error") else DONE,
+                         started=started, ended=ended, ms=(ended - started) * 1000.0,
+                         outcome=result, tier="", priority=0,
+                         detail=str(result.get("error") or ""))
+        try:
+            await asyncio.to_thread(stamp, self.store, run, day,
+                                    writer=getattr(self.pool, "writer", "mind.nightly"),
+                                    window=self.config.window)
+        except Exception:  # noqa: BLE001 - the row never costs the window
+            log.warning("nightly: the %s leg's row was not written", name, exc_info=True)
+        return result
 
     async def _page_vectors(self, now: float) -> dict[str, Any]:
         """Never raises: the window is worth more than a link proposal. `now`

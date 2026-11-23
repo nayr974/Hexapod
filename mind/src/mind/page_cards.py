@@ -1174,8 +1174,18 @@ def _line_why(page: Mapping[str, Any], raw: object, refs: Sequence[str],
             "line alone")
 
 
+def _gone_why(page: Mapping[str, Any], refs: Sequence[str],
+              by_token: Mapping[str, Any]) -> str:
+    """BRIEF 603: which of a line's rows left the page (by this reply's own
+    ruling, or retracted or superseded while the call ran). Pure."""
+    on_page = {m["ref"] for m in pages.members(page)}
+    tokens = [t for t, ref in by_token.items() if isinstance(ref, str) and ref in refs
+              and ref not in on_page]
+    return f"rests on {', '.join(tokens) or 'a row'}, no longer on this page"
+
+
 def _from_why(member: str, named: Sequence[int], kept_from: Sequence[str],
-              any_kept: bool, lines: Sequence[int] = ()) -> str:
+              any_kept: bool, lines: Sequence[int] = (), gone: Sequence[int] = ()) -> str:
     """BRIEF 576: a gist's or summary's OWN check, given what it names.
     Sound ("") when it rests on a kept line, or when no line is kept and it
     names none (it says what this is and what is not known: a page of
@@ -1190,6 +1200,11 @@ def _from_why(member: str, named: Sequence[int], kept_from: Sequence[str],
                 "not exist")
     if kept_from:
         return ""
+    if named and any(n in gone for n in named):
+        #: BRIEF 603: it rested on a line whose row left the page: not the
+        #: reply's fault (`ROWS_GONE`), and the page is asked from what remains.
+        return (f"the {member} rests on known lines {', '.join(map(str, named))}, whose "
+                "rows left the page")
     if named:
         return (f"the {member} rests on known lines {', '.join(map(str, named))}, none of "
                 "which was kept")
@@ -1206,7 +1221,10 @@ def _read(page: Mapping[str, Any], reply: Mapping[str, Any],
     by_token = _by_token(page, shown)
     counts = {"lines_uncited": 0, "lines_unknowable": 0, "gist_refused": 0,
               "summary_refused": 0, "unsure_refused": 0}
-    notes: dict[str, Any] = {"lines": [], "gist": "", "summary": ""}
+    notes: dict[str, Any] = {"lines": [], "gist": "", "summary": "", "gone": [],
+                             "gist_gone": False, "summary_gone": False}
+    on_page = {m["ref"] for m in pages.members(page)}
+    gone: list[int] = []
     known: list[dict[str, Any]] = []
     index: dict[int, str] = {}
     written: list[int] = []
@@ -1221,6 +1239,13 @@ def _read(page: Mapping[str, Any], reply: Mapping[str, Any],
             notes["lines"].append((n, text, _line_why(page, item.get("refs"), refs, by_token)))
             continue
         line = stamp({"text": text, "refs": refs}, page)
+        if line is None and any(r not in on_page for r in refs):
+            #: BRIEF 603: a row it rests on left the page (this reply's own
+            #: ruling, or retracted or superseded while the call ran): the
+            #: line goes with its row, and is not the reply's error.
+            gone.append(n)
+            notes["gone"].append((n, text, _gone_why(page, refs, by_token)))
+            continue
         if line is None:
             counts["lines_unknowable"] += 1
             notes["lines"].append((n, text, _line_why(page, item.get("refs"), refs, by_token)))
@@ -1247,20 +1272,23 @@ def _read(page: Mapping[str, Any], reply: Mapping[str, Any],
         return out
 
     gist, gist_from = _words(reply.get("gist"), GIST_WORDS), rests_on(reply.get("gist_from"))
-    why = _from_why("gist", named(reply.get("gist_from")), gist_from, bool(known), written)
+    why = _from_why("gist", named(reply.get("gist_from")), gist_from, bool(known), written,
+                    gone)
     if gist and gist.endswith("?"):
         why = "the gist is a question"
     if gist and why:
         counts["gist_refused"] += 1
         notes["gist"] = why
+        notes["gist_gone"] = why.endswith(_LEFT_THE_PAGE)
         gist, gist_from = "", []
     summary = _words(reply.get("summary"), SUMMARY_WORDS)
     summary_from = rests_on(reply.get("summary_from"))
     why = _from_why("summary", named(reply.get("summary_from")), summary_from, bool(known),
-                    written)
+                    written, gone)
     if summary and why:
         counts["summary_refused"] += 1
         notes["summary"] = why
+        notes["summary_gone"] = why.endswith(_LEFT_THE_PAGE)
         summary, summary_from = "", []
     unsure = []
     for item in reply.get("unsure") or ():
@@ -1280,6 +1308,13 @@ def _read(page: Mapping[str, Any], reply: Mapping[str, Any],
 
 #: BRIEF 575: the error class a refused card's try carries (`ask`, `card_failed`).
 EMPTY_CARD = "EmptyCard"
+#: BRIEF 603: the class of a reply that is no card ONLY because a row its gist
+#: or summary rested on left the page (its own `not_about` ruling, or a fact
+#: retracted or superseded while the call ran). Never a failed card: its
+#: rulings are applied and the page is asked again from what remains, or is
+#: not due when nothing remains (`apply_reply`, `nightly`).
+ROWS_GONE = "RowsGone"
+_LEFT_THE_PAGE = "whose rows left the page"
 
 
 def _ruled_out(page: Mapping[str, Any], reply: Mapping[str, Any],
@@ -1324,13 +1359,27 @@ def card_refused(page: Mapping[str, Any], reply: Mapping[str, Any],
         if not str(reply.get(member) or "").strip():
             return f"{EMPTY_CARD}: the reply's {member} is empty"
     card, _, notes = _read(_left(page, reply, shown), reply, shown)
+    gone = [m for m in ("gist", "summary") if not card[m].strip() and notes[f"{m}_gone"]]
     for member in ("gist", "summary"):
-        if not card[member].strip():
+        if not card[member].strip() and member not in gone:
             lines = _refused_lines(notes)
             return (f"{EMPTY_CARD}: the reply's {member} was refused "
                     f"({notes[member] or 'it rests on no known line kept'})"
                     + (f"; refused: {lines}" if lines else ""))
+    if gone:
+        #: BRIEF 603: the only thing wrong is a row that left the page.
+        return (f"{ROWS_GONE}: " + "; ".join(notes[m] for m in gone) + "; gone: "
+                + "; ".join(f"known line {n} ({why})" for n, _, why in notes["gone"]))
     return ""
+
+
+def not_a_card(page: Mapping[str, Any], reply: Mapping[str, Any],
+               shown: Sequence[Mapping[str, Any]]) -> str:
+    """BRIEF 603: `ask`'s check. `card_refused`, except that a reply refused
+    only for a row that left the page (`ROWS_GONE`) is an answer: it is not
+    asked again, and its rulings are applied at the write. Pure."""
+    why = card_refused(page, reply, shown)
+    return "" if why.startswith(ROWS_GONE) else why
 
 
 #: BRIEF 576: the error class of a reply that is a card but kept no known
@@ -1606,9 +1655,16 @@ def apply_reply(store: StoreLike, state: dict[str, Any], page: dict[str, Any],
 
     BRIEF 575: A REPLY THAT IS NOT A CARD IS REFUSED HERE (`card_refused`),
     before any ruling or line is applied: the page keeps the card it had,
-    no `page.revised` is written, and the run is `{"refused": why}`."""
+    no `page.revised` is written, and the run is `{"refused": why}`.
+
+    BRIEF 603: A REPLY THAT IS NO CARD ONLY BECAUSE A ROW LEFT THE PAGE
+    (`ROWS_GONE`) has its rulings applied (a card line citing a row ruled
+    out is struck, as any unfiling strikes it) and writes no card: the run
+    is `{"gone": why}` and the page is left due, to be asked from what
+    remains; with no row left it is not due at all (`wants_card`)."""
     refused_why = card_refused(page, reply, shown)
-    if refused_why:
+    gone = refused_why.startswith(ROWS_GONE)
+    if refused_why and not gone:
         return {"at": iso(now), "refused": refused_why}
     by_token = {str(r["token"]): str(r["ref"]) for r in shown}
     run: dict[str, Any] = {"at": iso(now), "unfiled": 0, "not_about_refused": 0,
@@ -1644,10 +1700,15 @@ def apply_reply(store: StoreLike, state: dict[str, Any], page: dict[str, Any],
                 to = ident
                 if _apart(store, state, str(page["id"]), ident, now=now, ops=ops):
                     run["interests_changed"] = True
-        #: `strike=False`: the card is rewritten just below from this reply.
+        #: `strike=False`: the card is rewritten just below from this reply
+        #: (BRIEF 603: unless no card is, `gone`: its struck lines go now).
         if pages.unfile(store, page, ref, why=str(item.get("reason") or "not about this"),
-                        now=now, to=to, strike=False):
+                        now=now, to=to, strike=gone):
             run["unfiled"] += 1
+    if gone:
+        run["gone"] = refused_why
+        page["dirty"] = True
+        return run
     card, refused = read_reply(page, reply, shown)
     run.update(refused)
     #: 3.5: the names the rows use for this subject go on its interest entry
@@ -1861,6 +1922,8 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
                            "written": list(dict.fromkeys(prior.get("written") or ())),
                            "failed": dict(prior.get("failed") or {}), "unreached": [],
                            "held": int(prior.get("held") or 0),
+                           #: BRIEF 603: the pages a row left, with why.
+                           "gone": dict(prior.get("gone") or {}),
                            "passes": int(prior.get("passes") or 0) + 1,
                            "due_ids": due_ids,
                            "held_ids": list(dict.fromkeys(prior.get("held_ids") or ()))}
@@ -1972,7 +2035,7 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
         reply, why, tries = ask(
             digest, messages, schema_for(page), schema_name="page_card",
             max_tokens=card_ceiling(page, sent=len(shown)), consumer=CONSUMER, pid=pid,
-            started=started, check=lambda r, page=page, shown=shown: card_refused(page, r, shown),
+            started=started, check=lambda r, page=page, shown=shown: not_a_card(page, r, shown),
             #: BRIEF 576: a card with no line kept is asked again once, told
             #: each refused line's reason and the tokens valid on the page.
             #: BRIEF 588: and one keeping a link on no row about both pages.
@@ -2015,6 +2078,18 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
             card_failed(store, pid, [*tries, {"why": why, "error": EMPTY_CARD,
                                               "finish_reason": None, "reply_chars": None}],
                         now=now, first=True)
+        elif run is not None and run.get("gone"):
+            #: BRIEF 603: a row it rested on left the page. Never a failure:
+            #: asked again, after the others, from what remains -- a page is
+            #: asked again only once a row has left it, so at most once a row
+            #: -- or, with nothing left, not due at all (`wants_card`).
+            out["gone"][pid] = str(run["gone"])
+            log.info("page_cards: page %s: a row left the page (%s); asked again from what "
+                     "remains", pid, run["gone"])
+            left = pages.load_page(store, pid)
+            if left is not None and {str(r["ref"]) for r in shown} - {
+                    str(m.get("ref")) for m in pages.members(left)}:
+                due.append(pid)
         elif run is not None and pid not in out["written"]:
             out["written"].append(pid)
     #: BRIEF 570: the turn ran out with pages due and the window still open:
@@ -2207,6 +2282,16 @@ def write_card(store: StoreLike, pid: str, reply: Mapping[str, Any],
                       lexicon=lexicon, ops=ops, seen=fact_seen(store, page))
     if run.get("refused"):
         #: BRIEF 575: not a card: nothing is saved (the caller marks it failed).
+        return run
+    if run.get("gone"):
+        #: BRIEF 603: a row left the page: the rulings are saved, no card is
+        #: written, and it is no failed night's mark.
+        changed = bool(run.pop("interests_changed", False))
+        page["card_try"] = attempt_of(tries, "gone", now=now)
+        page.pop("card_failed_at", None)
+        pages.save_page(store, page, now=now)
+        if changed:
+            interests.save_reapplied(store, state, ops, now=now)
         return run
     run["calls"] = 1
     changed = bool(run.pop("interests_changed", False))
@@ -2680,4 +2765,5 @@ __all__ = [
     "FIXED_FIELDS", "NOT_ABOUT_ITEM", "NOT_ABOUT_MAX", "PER_ROW_FIELDS",
     "REPLY_CHARS_PER_TOKEN", "reply_tokens",
     "EMPTY_CARD", "card_refused", "empty_card",
+    "ROWS_GONE", "not_a_card",
 ]
