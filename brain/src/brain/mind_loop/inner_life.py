@@ -3865,18 +3865,50 @@ class InnerLife:
         turn = self.turn(trigger, research=research, max_tool_calls=max_calls,
                          readings=readings, eyes=eyes_block)
         started = time.monotonic()
-        run_id, admission = await self.mind.engine.submit(turn)
-        if trigger.kind == TRIGGER_SCENE:
-            #: BRIEF 384 (2): the day's count moves HERE, when the pass is
-            #: admitted; a refused call took the arming and ran nothing, so it
-            #: is a drop. Both spenders (the tick and the mull) pass this line.
-            _scene_account(self.store, spent=run_id is not None, now=now,
-                           tz=mind_tz(self.mind))
-        if run_id is not None:
-            #: BRIEF 413 (2) and (3): an ADMITTED pass is a turn produced --
-            #: the arrival's key and the topic offered are recorded here and
-            #: nowhere earlier, so a refused call spends neither.
-            self._note_admitted(trigger, offer, now=now)
+        from ..gateway import deferrable
+
+        #: BRIEF 600 (decision 216): THE PASS'S OWN TIER A DRIVE is deferrable
+        #: work, in a scope of its own (`nested`, so a mull that submitted it
+        #: is not run again for it). The drive's task is spawned inside the
+        #: scope and carries it, so its requests (priority 1, `wire_priority`)
+        #: are tracked on it and a reply that becomes certain aborts the one
+        #: in flight (`abort_deferrable`) or the next before it is sent
+        #: (`ModelGateway._register_ambient`). An aborted pass is not a pass:
+        #: nothing it said is applied, nothing is discharged, no row; it waits
+        #: out the reply on the one hold and is submitted again. Measured on
+        #: gx10-1 since 11-09: 34 passes in flight at a reply's start, 29 at
+        #: his voice turns (aborted in 27-48 ms by the voice admission) and 5
+        #: at a greeting or a bid, which ran on 5.4 s to 106.8 s.
+        first = True
+        while True:
+            with deferrable.deferrable("inner_life pass", nested=True) as scope:
+                run_id, admission = await self.mind.engine.submit(turn)
+                if first and trigger.kind == TRIGGER_SCENE:
+                    #: BRIEF 384 (2): the day's count moves HERE, when the pass
+                    #: is admitted; a refused call took the arming and ran
+                    #: nothing, so it is a drop. Both spenders (the tick and the
+                    #: mull) pass this line. BRIEF 600: once, for the first
+                    #: admission; a pass run again after a reply is the same one.
+                    _scene_account(self.store, spent=run_id is not None, now=now,
+                                   tz=mind_tz(self.mind))
+                if first and run_id is not None:
+                    #: BRIEF 413 (2) and (3): an ADMITTED pass is a turn
+                    #: produced -- the arrival's key and the topic offered are
+                    #: recorded here and nowhere earlier, so a refused call
+                    #: spends neither.
+                    self._note_admitted(trigger, offer, now=now)
+                outcome = (None if run_id is None else await deliver.await_terminal(
+                    self.store, run_id, timeout_s=timeout_s))
+            if not scope.lost:
+                break
+            first = False
+            #: A new run for the pass submitted again: the held one's id stays
+            #: its own ABORTED terminal (`RunEngine.submit` keeps a turn's id).
+            turn.run_id = None
+            log.info("inner_life: a %s pass lost its Tier A drive (%s) to a reply coming; "
+                     "nothing is applied and it runs again after the reply",
+                     trigger.kind, ", ".join(scope.lost))
+            await self._wait_to_start()
         if run_id is None:
             value = getattr(admission, "value", str(admission))
             log.info("inner_life: %s", value)
@@ -3891,9 +3923,6 @@ class InnerLife:
                       eyes=eyes)
             return {"trigger": trigger.kind, "admission": str(value),
                     "discharged": False}
-        outcome = await deliver.await_terminal(
-            self.store, run_id, timeout_s=timeout_s
-        )
         _reasoning, effects, _proposal, _tag = deliver.parse_output(
             outcome.text, effect_re=deliver.INNER_LIFE_RE
         )

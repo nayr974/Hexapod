@@ -226,6 +226,14 @@ PREEMPT_READMIT_ATTEMPTS = 8
 #: one `docs/rules/brain-core.md:30` carries as verbatim.
 PREEMPT_REASON = "preempt"
 
+#: BRIEF 600 (planning's ruling 1): the terminal reason of an inner-life pass
+#: whose Tier A drive a reply took (`AmbientAborted` at `abort_deferrable` or
+#: at the gateway's door, `AmbientHeld` at the audio hold). The run ends
+#: ABORTED with this reason, never ERROR, and writes nothing: no observation
+#: row, no assistant row, no `run_aborted` row. The pass is submitted again
+#: after the reply (`InnerLife._pass`), and that run writes the observation.
+HELD_FOR_REPLY_REASON = "held_for_reply"
+
 #: TASK 48 PART B. The reason a run is aborted BY A CONTINUATION of its own
 #: turn. It is the string `_finalize` already special-cases -- "a
 #: superseded-merge abort writes no assistant row, its half-reply stub is
@@ -640,6 +648,12 @@ class RunEngine:
         self.tier = tier
         self.priority = priority
         self.max_tokens = max_tokens
+        #: BRIEF 600 (planning's ruling 2(ii)): each session's last request's
+        #: prompt tokens (the engine's own usage), and the hook a run awaits
+        #: before its first request: the brain's `await_history`, which waits
+        #: only for a history fold at the context's hard edge.
+        self.last_prompt_tokens: dict[str, int] = {}
+        self.history_gate: Any = None
         #: On every request this engine makes, continuous, burst and the
         #: tool loop's continuation alike. They must agree: `enable_thinking`
         #: adds a +38-token preamble at the HEAD of the system message
@@ -2807,11 +2821,19 @@ class RunEngine:
             # because THIS is the path every submitter shares -- the mind
             # loop's tick, the replay gate, and anything later.
             self._note_presence_wake(run)
-            run.user_seq, user_turn_id = self._persist_user_turn(run)
-            # Task 45: if the submitter rewrote a mishearing of the robot's
-            # own name, the microphone's words go to the ledger now that the
-            # row they belong to has an id.
-            self._record_name_fixup(run.turn, user_turn_id, run_id=run.run_id)
+            if run.turn.trigger == INNER_LIFE_TRIGGER:
+                #: BRIEF 600 (planning's ruling 1): a pass's observation is
+                #: written by the run that completes (`_finalize`), so a pass
+                #: a reply took writes nothing. Its prompt is built from the
+                #: turn, never from the row.
+                run.user_turn_deferred = True
+                user_turn_id = None
+            else:
+                run.user_seq, user_turn_id = self._persist_user_turn(run)
+                # Task 45: if the submitter rewrote a mishearing of the
+                # robot's own name, the microphone's words go to the ledger
+                # now that the row they belong to has an id.
+                self._record_name_fixup(run.turn, user_turn_id, run_id=run.run_id)
             # `label_for` reads the binding this turn just wrote, on this
             # turn's key. Nothing else can read it, and it reads nothing else.
             # Task 40 gx10-1 Part B: resolved HERE, once, and kept on the run
@@ -2845,12 +2867,14 @@ class RunEngine:
             # Store contract rule 6: the vector is written AFTER its source
             # row, and it is fire-and-forget -- an embed that fails costs a
             # vector, never the turn (`bench/11/partC/ASSEMBLY-NOTE.md`).
-            self._embed_row(run, user_turn_id, run.turn.text)
+            if user_turn_id is not None:
+                self._embed_row(run, user_turn_id, run.turn.text)
             # Recall: after the ack (so the ack is never delayed by it) and
             # before the first request (so a paced reply's every burst carries
             # the same block). p95 is 7 ms on this store, 60 ms at 50,000 rows,
             # against a 0.4 s budget (`bench/11/partC/recall-timing.txt`).
-            await self._prepare_recall(run, exclude=(("turns", user_turn_id),))
+            await self._prepare_recall(
+                run, exclude=(("turns", user_turn_id),) if user_turn_id is not None else ())
             # Task 32 route 2, the answering half. After recall, so the ack and
             # the `user_message` frame are already out and nothing the person
             # sees waits on it; before `_stream`, because the one system line
@@ -2859,6 +2883,10 @@ class RunEngine:
             #: BRIEF 398: this turn's directives join the vote of every
             #: spoken robot turn for `directive_echo.RECENT_S`, on any session.
             self.recent_directives.note(run.turn.directives)
+            gate = self.history_gate
+            if gate is not None:
+                #: BRIEF 600: the one wait decision 216 allows a reply.
+                await gate(run.session_id)
             state, reason = await self._stream_his(session, run)
             if run.directive_refusal is not None:
                 state, reason = await self._retry_without_directive(
@@ -6000,6 +6028,17 @@ class RunEngine:
         """
         if run.finalized:
             return
+        #: BRIEF 600 (planning's ruling 1): an inner-life pass a reply took is
+        #: held, not failed: ABORTED `held_for_reply`, and it writes nothing.
+        held = self._held_for_reply(run, state)
+        if held:
+            state, reason = RunState.ABORTED, HELD_FOR_REPLY_REASON
+            #: The pass's scope (the drive task carries it) records the loss,
+            #: an `AmbientHeld` included, so `InnerLife._pass` waits out the
+            #: reply and submits it again.
+            scope = deferrable.current()
+            if scope is not None and not scope.lost:
+                scope.lost.append(HELD_FOR_REPLY_REASON)
         # Before the finalized latch, so the emit chokepoint will still take
         # it: the abort and error paths never reach `_terminal_for`, and a
         # head still under classification there is rules 4's M1 case. On an
@@ -6015,8 +6054,16 @@ class RunEngine:
         run.reason = reason
         run.abort_origin = origin
         run.total_ms = int((self.clock.now() - run.started_at) * 1000)
+        if run.prompt_tokens:
+            self.last_prompt_tokens[run.session_id] = int(run.prompt_tokens)
         self._disarm_watchdog(run)
-        if state is not RunState.ABORTED or reason != MERGE_REASON:
+        if run.user_turn_deferred and not held:
+            #: BRIEF 600: the pass's observation row, written once, by the run
+            #: that completes, before its reply's row.
+            run.user_turn_deferred = False
+            run.user_seq, user_turn_id = self._persist_user_turn(run)
+            self._embed_row(run, user_turn_id, run.turn.text)
+        if not held and (state is not RunState.ABORTED or reason != MERGE_REASON):
             # `engine.py:1471-1477`: a superseded-merge abort writes no
             # assistant row -- "its half-reply stub is noise".
             assistant_turn_id = self._persist_assistant_turn(run)
@@ -6027,7 +6074,8 @@ class RunEngine:
         self._record_thinking(run)
         self._record_pacing(run)
         self._record_recall(run)
-        self._record_aborted(run, state, reason, origin)
+        if not held:
+            self._record_aborted(run, state, reason, origin)
         self._append_run_row(run, state)
         if session.active is run:
             session.active = None
@@ -6632,6 +6680,16 @@ class RunEngine:
             )
         except Exception:
             log.exception("the decode_pacing ledger row was not stored")
+
+    @staticmethod
+    def _held_for_reply(run: Run, state: RunState) -> bool:
+        """BRIEF 600: did a reply take this inner-life pass's drive? Its
+        gateway call ended `AmbientAborted` or `AmbientHeld` (the error the
+        stream's handler put on the run)."""
+        if state is not RunState.ERROR or run.turn.trigger != INNER_LIFE_TRIGGER:
+            return False
+        error = str(run.error or "")
+        return error.startswith(("AmbientAborted", "AmbientHeld"))
 
     def _record_aborted(
         self, run: Run, state: RunState, reason: str, origin: str

@@ -21,6 +21,7 @@ import asyncio
 import contextlib
 import json
 import logging
+import threading
 import time
 from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from dataclasses import replace
@@ -485,6 +486,50 @@ class _Ambient:
         }
 
 
+class _EmbedHalt:
+    """BRIEF 600: a yielding embed batch on its deferrable scope, and the
+    flag that stops it between two texts (`deferrable.DeferrableScope.abort`
+    calls `abort`). The thread reads the flag; nothing here waits."""
+
+    __slots__ = ("consumer", "scope", "aborted_by", "tokens", "_stop")
+
+    def __init__(self, consumer: str, scope: Any) -> None:
+        self.consumer = consumer
+        self.scope = scope
+        self.aborted_by: str | None = None
+        self.tokens: int | None = None
+        self._stop = threading.Event()
+
+    def abort(self, reason: str, *, force: bool = False) -> bool:
+        del force
+        if self.aborted_by is not None:
+            return False
+        self.aborted_by = reason or "a reply is coming"
+        self._stop.set()
+        return True
+
+    def stopped(self) -> bool:
+        return self._stop.is_set()
+
+
+def _encode_until(embedder: Any, items: list[str], query: bool,
+                  halt: _EmbedHalt) -> list[list[float]]:
+    """BRIEF 600: `encode`, one text at a time, until `halt` is set. The
+    vectors made, in order; the worker thread's whole body."""
+    out: list[list[float]] = []
+    tokens = 0
+    count = getattr(embedder, "count_tokens", None)
+    for text in items:
+        if halt.stopped():
+            break
+        out.extend(embedder.encode([text], query=query))
+        if callable(count):
+            with contextlib.suppress(Exception):
+                tokens += int(count() or 0)
+    halt.tokens = tokens if callable(count) else None
+    return out
+
+
 class _Budget:
     """The caller's wall-clock deadline, call to last token."""
 
@@ -838,6 +883,21 @@ class ModelGateway:
             scope = None
         if scope is None and not ambient:
             return None
+        if scope is not None and not deferrable.in_reply() and self._reply_coming():
+            #: BRIEF 600: deferrable work that reaches the wire after the reply
+            #: hold rose (`abort_deferrable` fired before it was here to be
+            #: aborted: an inner-life pass's next request after a tool, a call
+            #: whose wait ended a moment before a reply became certain) is
+            #: aborted at once, before a byte is sent, and its scope records
+            #: the loss exactly as `abort_deferrable` would have. No row: no
+            #: call was made.
+            consumer = str((req.tags or {}).get("consumer") or "ambient")
+            scope.lost.append(consumer)
+            self.ambient_aborts[consumer] = self.ambient_aborts.get(consumer, 0) + 1
+            raise AmbientAborted(
+                f"tier {req.tier}: {consumer} is deferrable work and was "
+                f"{AmbientAborted.REASON} (a reply is coming) before it was sent",
+                tier=str(req.tier), priority=int(req.priority), consumer=consumer)
         self._ambient_seq += 1
         key = self._ambient_seq
         entry = _Ambient(method, req)
@@ -846,6 +906,17 @@ class ModelGateway:
             entry.scope = scope
             scope.track(entry)
         return key, entry
+
+    def _reply_coming(self) -> bool:
+        """BRIEF 600: is the reply hold up (598's `SpeechHold.reply_held`)?
+        A hold without one, or one that cannot be read, is not."""
+        reply_held = getattr(self.ambient_hold, "reply_held", None)
+        if not callable(reply_held):
+            return False
+        try:
+            return bool(reply_held())
+        except Exception:  # noqa: BLE001 - an unreadable hold holds nothing
+            return False
 
     def _release_ambient(self, handle: tuple[int, _Ambient] | None) -> None:
         if handle is not None:
@@ -1178,6 +1249,7 @@ class ModelGateway:
         deadline_s: float | None = None,
         priority: int = 1,
         tags: Mapping[str, str] | None = None,
+        yielding: bool = False,
     ) -> list[list[float]]:
         """One 384-float unit vector per text, in order. No engine is called.
 
@@ -1195,18 +1267,54 @@ class ModelGateway:
         way a thread allows -- the *caller* stops waiting and `DeadlineExceeded`
         is raised; the thread finishes its batch and its result is dropped.
         Recall's answer to that is the contract's: "proceed without".
+
+        BRIEF 600 (decision 216): `yielding`, inside a deferrable scope (and
+        outside a reply run's own work), makes a LONG batch cancellable at the
+        hold. The thread encodes text by text and is tracked on the scope, so
+        a reply that becomes certain (`abort_deferrable`) stops it after the
+        text in hand -- the embedder is free within one text's encode -- and
+        `AmbientAborted` carries the vectors made (`partial`, in order); the
+        caller re-queues the rest (`scheduler.hold.embed_deferrable`). The
+        nightly findings backfill's 64-text batch is the 4.8 s end of 599's
+        figures. Without it (every other caller), one batch, as before.
         """
         items = list(texts)
         embedder = self.embedder
         call = _EmbedCall(priority, deadline_s, dict(tags or {}), len(items))
         error: BaseException | None = None
+        scope = deferrable.current() if yielding and not deferrable.in_reply() else None
+        halt: _EmbedHalt | None = None
         try:
             if not items:
                 return []
-            vectors = await asyncio.wait_for(
-                asyncio.to_thread(embedder.encode, items, query=query), deadline_s
-            )
-            call.tokens = getattr(embedder, "count_tokens", lambda: None)()
+            if scope is not None:
+                halt = _EmbedHalt(str(call.tags.get("consumer") or "embed"), scope)
+                if self._reply_coming():
+                    #: `_register_ambient`'s rule: a deferrable call that
+                    #: reaches the gateway after a reply became certain is
+                    #: aborted before it starts.
+                    halt.abort("a reply is coming")
+                    scope.lost.append(halt.consumer)
+                    self.ambient_aborts[halt.consumer] = (
+                        self.ambient_aborts.get(halt.consumer, 0) + 1)
+                else:
+                    scope.track(halt)
+                vectors = await asyncio.wait_for(
+                    asyncio.to_thread(_encode_until, embedder, items, query, halt),
+                    deadline_s)
+                call.tokens = halt.tokens
+                if halt.aborted_by is not None:
+                    stopped = AmbientAborted(
+                        f"embed: {halt.consumer} was {AmbientAborted.REASON} "
+                        f"({halt.aborted_by}) after {len(vectors)} of {len(items)} text(s)",
+                        tier="embed", priority=int(priority), consumer=halt.consumer)
+                    stopped.partial = vectors  # type: ignore[attr-defined]
+                    raise stopped
+            else:
+                vectors = await asyncio.wait_for(
+                    asyncio.to_thread(embedder.encode, items, query=query), deadline_s
+                )
+                call.tokens = getattr(embedder, "count_tokens", lambda: None)()
             for vector in vectors:
                 if len(vector) != EMBED_DIM:
                     raise EngineError(
@@ -1229,6 +1337,8 @@ class ModelGateway:
             error = exc
             raise
         finally:
+            if halt is not None:
+                halt.scope.untrack(halt)
             write_row(self.ledger, call.row(error))
 
     # ---- the one non-streaming round trip -------------------------------

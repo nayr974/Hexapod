@@ -89,6 +89,8 @@ __all__ = [
     "ONSET_REASON_RUN_TERMINAL",
     "ONSET_REASON_SPEECH",
     "ONSET_REASON_START",
+    "ONSET_REPLY_COMING",
+    "ONSET_REPLY_DEADLINE_WALL",
     "ONSET_RUN_ID",
     "ONSET_SCHEMA",
     "ONSET_SEQ",
@@ -1787,12 +1789,26 @@ ONSET_REASON_FIRST_DELTA = "first_delta"
 #: readings and not one.
 ONSET_REASON_START = "writer_start"
 
+#: BRIEF 600: THE REPLY HOLD, published beside the onset for the scene gist
+#: in perception's process. The run ids whose reply is certain
+#: (`SpeechHold.reply_coming`, raised by `RunEngine._reply_coming` from the
+#: run's start to its reply's last audio), sorted; `[]` when none is. It is
+#: NOT `ONSET_BUSY` and moves nothing a reader of `busy` acts on: SEV still
+#: reads his onset alone.
+ONSET_REPLY_COMING = "reply_coming"
+#: The hold's own leak bound, as an instant: the oldest coming reply's rise
+#: plus `scheduler.hold.HOLD_MAX_S`, `None` when nothing is coming. Past it a
+#: reader takes the reply hold as leaked (the brain's `reply_held` drops it at
+#: the same comparison), the onset's `ONSET_DEADLINE_WALL` rule.
+ONSET_REPLY_DEADLINE_WALL = "reply_deadline_wall"
+
 #: Every key of the object, for the round-trip test and for a reader that
 #: wants to check it has them all.
 ONSET_KEYS: frozenset[str] = frozenset({
     ONSET_VERSION, ONSET_BUSY, ONSET_FIRST_VOICED_WALL, ONSET_OPEN_WALL,
     ONSET_WRITTEN_WALL, ONSET_PID, ONSET_DEADLINE_WALL, ONSET_SEQ,
-    ONSET_SESSION_ID, ONSET_RUN_ID, ONSET_REASON,
+    ONSET_SESSION_ID, ONSET_RUN_ID, ONSET_REASON, ONSET_REPLY_COMING,
+    ONSET_REPLY_DEADLINE_WALL,
 })
 
 

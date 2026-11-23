@@ -3257,7 +3257,10 @@ class SevStage:
         # 2,638 ms p50 behind the first voiced frame; this one asks whether he
         # has begun to speak, at the instant the VAD opened.
         state = self._onset_read()
-        if state.busy:
+        #: BRIEF 600 (decision 216): and while a reply the brain holds as
+        #: certain is coming (its reply hold, published beside the onset): a
+        #: greeting or a bid has no onset of his, and shares Tier A with this.
+        if state.busy or state.reply_coming:
             c.held_assemble += 1
             self._hold(HOLD_AT_ASSEMBLE, state, fire_at=fire_at, trigger=trigger,
                        at=now, score=gate)
@@ -3444,7 +3447,11 @@ class SevStage:
                 if flight is None:
                     break
                 state = self._onset_read(watch=True)
-                if state.busy:
+                #: BRIEF 600: or a reply the brain holds as certain (598's
+                #: reply hold): the describe is aborted and the clip dropped,
+                #: Ryan's event-loss rule (`_hold`): SEV's next clip is its
+                #: own due state.
+                if state.busy or state.reply_coming:
                     # He started speaking while this describe was in flight.
                     #
                     # THE ABORT IS TAKEN UNDER `_flight_lock`, and the flight
@@ -3652,7 +3659,7 @@ class SevStage:
         # several milliseconds early.
         messages = clip_messages(clip.mp4)
         state = self._onset_read()
-        if state.busy:
+        if state.busy or state.reply_coming:  # BRIEF 600: as at assembly
             c.held_send += 1
             self._hold(HOLD_AT_SEND, state, fire_at=fire_at, trigger=trigger,
                        at=self._wall(), score=clip_score, clip=clip,

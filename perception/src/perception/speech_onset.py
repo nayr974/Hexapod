@@ -61,6 +61,8 @@ from .row_keys import (
     ONSET_OPEN_WALL,
     ONSET_PID,
     ONSET_REASON,
+    ONSET_REPLY_COMING,
+    ONSET_REPLY_DEADLINE_WALL,
     ONSET_RUN_ID,
     ONSET_SCHEMA,
     ONSET_SEQ,
@@ -147,6 +149,11 @@ class OnsetState:
     #: Wall milliseconds from the FIRST VOICED FRAME to this read. The
     #: onset-to-read latency the task asks for per event; `None` when not busy.
     onset_to_read_ms: float | None = None
+    #: BRIEF 600: the run ids whose reply the brain holds as certain (its
+    #: reply hold, `ONSET_REPLY_COMING`), `()` when none is or when the claim
+    #: is past its leak bound or its writer is gone. Independent of `busy`:
+    #: a greeting's reply is coming with nobody speaking.
+    reply_coming: tuple[str, ...] = ()
 
     def as_row(self) -> dict[str, Any]:
         """The state as it goes onto a `sev_held` / `sev_aborted` row."""
@@ -162,6 +169,7 @@ class OnsetState:
             ONSET_RUN_ID: self.run_id,
             "onset_to_read_ms": self.onset_to_read_ms,
             "read_us": round(self.read_us, 1),
+            ONSET_REPLY_COMING: list(self.reply_coming),
         }
 
 
@@ -238,7 +246,7 @@ class OnsetReader:
             state.busy, state.reason, state.seq, state.pid,
             state.first_voiced_wall, state.open_wall, state.written_wall,
             state.deadline_wall, state.session_id, state.run_id,
-            read_us, onset_ms,
+            read_us, onset_ms, state.reply_coming,
         )
         with self._lock:
             self.reads += 1
@@ -275,14 +283,15 @@ class OnsetReader:
         opened = obj.get(ONSET_OPEN_WALL)
         written = obj.get(ONSET_WRITTEN_WALL)
         deadline = obj.get(ONSET_DEADLINE_WALL)
+        now = float(self._now())
         common = dict(seq=seq, pid=pid, first_voiced_wall=first,
                       open_wall=opened, written_wall=written,
                       deadline_wall=deadline,
                       session_id=obj.get(ONSET_SESSION_ID),
-                      run_id=obj.get(ONSET_RUN_ID))
+                      run_id=obj.get(ONSET_RUN_ID),
+                      reply_coming=self._reply(obj, now, written, pid))
         if not obj.get(ONSET_BUSY):
             return OnsetState(False, NOT_BUSY_QUIET, **common)
-        now = float(self._now())
         # THE CEILING, enforced here and nowhere else: the writer puts the
         # deadline in the object so a state whose run never terminated -- a
         # turn with no run at all, `turn_null_run` -- cannot park SEV silent.
@@ -295,6 +304,26 @@ class OnsetReader:
             if not _pid_alive(pid):
                 return OnsetState(False, NOT_BUSY_STALE, **common)
         return OnsetState(True, str(obj.get(ONSET_REASON) or ""), **common)
+
+    def _reply(self, obj: dict[str, Any], now: float, written: Any,
+               pid: Any) -> tuple[str, ...]:
+        """BRIEF 600: the reply hold off the object, by `busy`'s own rules: a
+        claim, never manufactured. Past `ONSET_REPLY_DEADLINE_WALL` (the
+        brain's leak bound), with none, or old with its writer gone, it is
+        nothing."""
+        ids = obj.get(ONSET_REPLY_COMING)
+        if not isinstance(ids, list) or not ids:
+            return ()
+        deadline = obj.get(ONSET_REPLY_DEADLINE_WALL)
+        try:
+            if deadline is None or now >= float(deadline):
+                return ()
+            if written is not None and (now - float(written)) > self.stale_s \
+                    and not _pid_alive(pid):
+                return ()
+        except (TypeError, ValueError):
+            return ()
+        return tuple(str(i) for i in ids if i)
 
     def describe(self) -> dict[str, Any]:
         with self._lock:

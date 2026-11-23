@@ -114,7 +114,12 @@ TASK 75 (2026-09-23) CHANGED BOTH HALVES OF THAT SENTENCE.
   costs Ryan's first clause (+814 ms) and the ruling of 2026-09-19 allows a
   voice turn to cancel ambient work to avoid a delay of a second or more, so
   an in-flight call is now ABORTED at voice onset (`GistStage.abort_for_voice`)
-  and its slot is skipped, never retried.
+  and its slot is skipped, never retried. **BRIEF 600 (decision 216) changed
+  the second half and widened the first**: a call is aborted too when the
+  brain's reply hold says a reply is certain (598's `SpeechHold.reply_coming`,
+  published beside the onset, `OnsetState.reply_coming`: a greeting or a bid
+  has no onset of his), and an aborted slot is DUE AGAIN, run at the first
+  fresh frame after his turn and the reply's last audio, the grid untouched.
 
 And results 33 A.3.5 found the other half: 869 calls in a day, zero failures,
 median cadence 60.1 s -- **and not one ledger row**. All of that had to be
@@ -1344,6 +1349,15 @@ class GistStage:
         self._lock = threading.Lock()
         self._pending: tuple[Any, str, str | None, str] | None = None
         self._in_flight = False
+        #: BRIEF 600: THE ABORTED SLOT IS DUE AGAIN. Set by the worker when a
+        #: call it had out was aborted (his onset, or a reply the brain holds
+        #: as certain, `OnsetState.reply_coming`), cleared by the handoff that
+        #: runs it and by a skipped slot. While it is set the cadence does not
+        #: hold the slot back: the tick hands it over at the first fresh frame
+        #: with no onset and no reply coming, and the store's yield
+        #: (`SpeechProbe`) is asked as for any due slot. Nothing is spent by an
+        #: abort: the grid (`_next_slot_at`) is where the handoff left it.
+        self._due_again = False
         # -- TASK 75 PART B.1: the onset channel and THE THIRD THREAD -------
         #: The SAME channel SEV reads (`speech_onset.OnsetReader`, task 54
         #: Part B): the gateway writes it at `vad.py:278`, the instant the VAD
@@ -1400,7 +1414,8 @@ class GistStage:
         # every 480 ticks and it is inside the `gist` stage's own ring window
         # on the 480th, which is where a store write belongs: visible.
         self._drain_rows()
-        if self._next_slot_at is not None and now < self._next_slot_at:
+        again = self._due_again
+        if not again and self._next_slot_at is not None and now < self._next_slot_at:
             self.counters.skipped_cadence += 1
             return
         last = getattr(self.faces, "last", None)
@@ -1410,6 +1425,11 @@ class GistStage:
             return
         if self.active_only and not self._room_active():
             self.counters.skipped_idle += 1
+            return
+        if again and self._voice_or_reply():
+            #: BRIEF 600: the aborted slot waits out his turn and the reply,
+            #: on the onset file (one tmpfs read, no store round trip), and
+            #: writes nothing while it waits: it is not a skipped slot.
             return
         # TASK 36 PART B.1: THE YIELD, LAST OF THE FREE CHECKS AND FIRST OF THE
         # COSTLY ONES. It is here and not at the top because it is the only
@@ -1434,7 +1454,11 @@ class GistStage:
             # A REFERENCE, not a copy. See the module docstring.
             self._pending = (frame, utcnow(), getattr(last, "etag", None), tier)
         self.last_handoff_at = now
-        self._next_slot_at = now + self.every_s
+        #: BRIEF 600: a slot run again after its abort keeps the grid its
+        #: first handoff set; only a slot past the grid moves it.
+        if not again or self._next_slot_at is None or self._next_slot_at <= now:
+            self._next_slot_at = now + self.every_s
+        self._due_again = False
         self.counters.handoffs += 1
         self._event.set()
 
@@ -1483,6 +1507,9 @@ class GistStage:
         c = self.counters
         c.skipped_speech += 1
         c.by_reason[reason] = c.by_reason.get(reason, 0) + 1
+        #: BRIEF 600: a slot due again after an abort that the store's yield
+        #: still finds busy is skipped like any due slot, and is spent.
+        self._due_again = False
         base = self._next_slot_at if self._next_slot_at is not None else now
         nxt = base + self.every_s
         self._next_slot_at = nxt if nxt > now else now + self.every_s
@@ -1756,10 +1783,24 @@ class GistStage:
                 if flight is None:
                     break
                 state = self._onset_read()
-                if state.busy:
+                #: BRIEF 600: his onset, or a reply the brain holds as certain
+                #: (598's reply hold, published beside the onset): either ends
+                #: the call, which is then due again.
+                if state.busy or state.reply_coming:
                     self.abort_for_voice(state, flight=flight)
                     break
                 time.sleep(self.onset_watch_s)
+
+    def _voice_or_reply(self) -> bool:
+        """BRIEF 600: is he speaking or is a reply coming? One onset read.
+        An unreadable channel is neither (`OnsetReader`'s fail-open rule)."""
+        if not getattr(self.onset, "enabled", True):
+            return False
+        try:
+            state = self._onset_read()
+        except Exception:  # noqa: BLE001 - an unread onset holds nothing
+            return False
+        return bool(state.busy or getattr(state, "reply_coming", ()))
 
     def abort_for_voice(self, state: OnsetState | None = None, *,
                         flight: dict[str, Any] | None = None) -> bool:
@@ -1780,13 +1821,14 @@ class GistStage:
         call that has already returned finds no socket and counts
         `aborts_missed`.
 
-        THE SLOT IS NOT RETRIED. `__call__` advanced `_next_slot_at` by one
-        period when it handed the job over, and nothing here touches it, so
-        the grid is exactly where it was: the next call is on the minute and
-        no burst follows a reply. That is `_skip_slot`'s rule applied to a
-        slot that was taken rather than skipped, and
+        BRIEF 600 (decision 216): THE SLOT IS DUE AGAIN. It used not to be
+        retried; now the worker marks it `_due_again` and the tick runs it at
+        the first fresh frame with no onset and no reply coming (the reply's
+        last audio, by the brain's reply hold), so nothing an abort ends is
+        spent. The grid is untouched here and by that rerun:
         `tests/rules/test_perception_gist_yield.py` asserts the deadline is
-        untouched across an abort.
+        untouched across an abort. A reply the brain holds as certain aborts
+        exactly as his onset does (`_watch`).
         """
         with self._flight_lock:
             current = self._flight
@@ -1888,6 +1930,8 @@ class GistStage:
             result.aborted = True
             result.call_ms = (time.perf_counter() - t1) * 1000.0
             result.abort = self._abort_block(result)
+            #: BRIEF 600: an aborted call is not spent; its slot is due again.
+            self._due_again = True
             log.info("perception.gist: %s -- %s", REASON_ABORTED_VOICE,
                      json.dumps(result.abort, default=str))
         except Exception as exc:  # noqa: BLE001 -- a blind gist is a fact, never a crash

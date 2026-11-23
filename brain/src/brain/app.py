@@ -2164,6 +2164,12 @@ class Brain:
         #: console's, the mind's `reachy-iv`) that would be two Tier A calls at
         #: priority 1 at once, which is the load D-D1 was made of.
         self._summary_session: str | None = None
+        #: BRIEF 600 (planning's ruling 2(ii)): Tier A's `max_model_len`, off
+        #: the boot probe (`brain_started`), and the fold at the context's hard
+        #: edge while it is in flight: `(session, done)`, awaited by that
+        #: session's next run (`RunEngine.history_gate`).
+        self._tier_a_max_model_len: int | None = None
+        self._edge_fold: tuple[str, asyncio.Event] | None = None
         #: The self-retry for a summary that was deferred (the robot was
         #: speaking) or that failed (the backoff). Without it a region that
         #: reaches its ceiling on the LAST turn of a conversation -- or that is
@@ -3079,6 +3085,9 @@ class Brain:
             # no `enrol_face` either.
             face_binder=self._build_face_binder(cfg),
         )
+        #: BRIEF 600 (planning's ruling 2(ii)): a run waits for its session's
+        #: history fold only at the context's hard edge (`await_history`).
+        self.engine.history_gate = self.await_history
         self.pacing = pacing
         log_decode_pacing(pacing)
         log_send_ahead(cfg.voice)
@@ -4164,6 +4173,11 @@ class Brain:
         self.engine_reverify.start()
         self.scheduler = build_brain_scheduler(self)
         self.scheduler.speech_hold.admission = self.voice_admission.busy
+        #: BRIEF 600: the reply hold is published beside the speech onset, so
+        #: perception's scene gist (its own process, out of reach of
+        #: `abort_deferrable`) aborts a call in flight when a reply becomes
+        #: certain and is due again after its last audio.
+        self.scheduler.speech_hold.publish = onset_writer().note_reply_hold
         # Task 14 Part D.10: `REWRITE-PLAN.md` 6.1's yield rule in its final
         # form. The scheduler holds the jobs it fires; the gateway holds every
         # ambient call to Tier A, whoever issues it -- which is what makes the
@@ -4842,6 +4856,9 @@ class Brain:
         )
         started = rows[0]
         engine = started["engine"]
+        with contextlib.suppress(TypeError, ValueError):
+            self._tier_a_max_model_len = (int(engine["max_model_len"])
+                                          if engine.get("max_model_len") else None)
         log.info(
             "start: commit %s (%s, tree %s, verified false), tier A %s -> %s @ %s (%s), "
             "lock %s @ %s, agrees=%s (snapshot from %s)",
@@ -6330,7 +6347,12 @@ class Brain:
         # that a voice turn cannot abort it once its first token is out. Below
         # the backstop it is abortable exactly as it was.
         exempt = bool(region.at_backstop)
-        if self._speech_held():
+        #: BRIEF 600 (planning's ruling 2(ii)): THE ONE FOLD A REPLY WAITS FOR.
+        edge = self._history_at_hard_edge(session_id)
+        #: BRIEF 600 (decision 216): nor while a reply is coming (598's reply
+        #: hold, from the run's start to its last audio): `_speech_deferring`.
+        #: The hard edge does not defer: see `_history_at_hard_edge`.
+        if not edge and self._speech_deferring():
             # The yield rule, asked before the region is claimed so a deferred
             # call costs nothing at all. The gateway asks it again on the way
             # out (`ModelGateway._check_ambient_hold`), which is the check that
@@ -6366,17 +6388,39 @@ class Brain:
                        "silent_for_s": (None if region.last_turn_at is None
                                         else round(region.silent_for(), 1))})
         self._summary_session = session_id
+        if edge:
+            result["hard_edge"] = True
+            self._edge_fold = (session_id, asyncio.Event())
+            log.info("history: session %s is at the context's hard edge (%s tokens); its "
+                     "fold runs now and its next turn waits for it", session_id,
+                     self._tier_a_max_model_len)
         t0 = time.monotonic()
         usage: Any = None
         error: str | None = None
         chars = 0
         try:
-            completion = await self._summary_completion(
-                # Task 14 Part F.6: the region's own robot label, so the
-                # recap is asked for in the first person as the robot.
-                messages=summary_messages(text, robot=region.robot_label),
-                max_tokens=max_tokens, deadline=deadline,
-                session_id=session_id, exempt=exempt)
+            #: BRIEF 600 (decision 216): the fold is deferrable work, in a scope
+            #: of its own. A reply that becomes certain aborts it in flight
+            #: (`ModelGateway.abort_deferrable`, from `RunEngine._reply_coming`),
+            #: PAST ITS PREFILL OR NOT: the backstop's exemption is the voice
+            #: admission's (`abort_ambient`), and three backstop folds since
+            #: 11-09 ran on 3.0 to 11.1 s into five of his replies. The abort is
+            #: the deferral below: the region kept whole, no backoff, the fold
+            #: due again by its own retry.
+            from .gateway import deferrable as _deferrable
+
+            #: BRIEF 600 (planning's ruling 2(ii)): at the hard edge the fold
+            #: is outside every scope and at the turn's priority: no reply
+            #: aborts or holds it, because without it the next turn fails.
+            with (contextlib.nullcontext() if edge
+                  else _deferrable.deferrable("history_summary", nested=True)):
+                completion = await self._summary_completion(
+                    # Task 14 Part F.6: the region's own robot label, so the
+                    # recap is asked for in the first person as the robot.
+                    messages=summary_messages(text, robot=region.robot_label),
+                    max_tokens=max_tokens, deadline=deadline,
+                    session_id=session_id, exempt=exempt,
+                    priority=0 if edge else 1)
             usage = completion.usage
             # A reply cut at `max_tokens` ends mid-sentence; drop that line
             # rather than put half a sentence in the system prompt.
@@ -6426,6 +6470,9 @@ class Brain:
                         session_id, exc, turns, wait)
         finally:
             self._summary_session = None
+            if edge and self._edge_fold is not None:
+                self._edge_fold[1].set()
+                self._edge_fold = None
         ms = int((time.monotonic() - t0) * 1000)
         result["ms"] = ms
         record = HistorySummary(
@@ -6451,9 +6498,46 @@ class Brain:
             result["reseal"] = await self.reseal_history(session_id, throttle=False)
         return result
 
+    def _history_at_hard_edge(self, session_id: str) -> bool:
+        """BRIEF 600 (planning's ruling 2(ii)): IS THIS SESSION'S HISTORY AT THE
+        CONTEXT'S HARD EDGE? A CORRECTNESS BOUND, NOT A TUNING ONE.
+
+        Decision 216 lets no background work make a reply wait, and the fold
+        is background work: a reply coming aborts it, and it is due again in
+        the gaps. The one exception is the case in which the reply cannot
+        happen at all without it. The session's last request carried
+        `last_prompt_tokens` tokens; the next one carries at least as many plus
+        the reply cap (`RunEngine.max_tokens`), and when that reaches Tier A's
+        `max_model_len` the engine refuses it and the turn FAILS. Then, and only
+        then, the fold is not deferrable: it runs while a reply is coming, at
+        the turn's priority, aborted by nothing, and the session's next run
+        waits for it (`await_history`). No timer, no count, no knob: both
+        numbers are the engine's own (the boot probe's `max_model_len`, the
+        last request's usage). Unknown is not at the edge."""
+        limit = self._tier_a_max_model_len
+        engine = self.engine
+        last = (getattr(engine, "last_prompt_tokens", None) or {}).get(session_id)
+        cap = getattr(engine, "max_tokens", None)
+        if not limit or not last or not cap:
+            return False
+        try:
+            return int(last) + int(cap) >= int(limit)
+        except (TypeError, ValueError):
+            return False
+
+    async def await_history(self, session_id: str) -> None:
+        """BRIEF 600 (planning's ruling 2(ii)): the session's next run waits for
+        a fold at the hard edge in flight (`RunEngine.history_gate`), and for
+        nothing else. Returns at once otherwise. The wait's bound is the
+        fold's own deadline."""
+        edge = self._edge_fold
+        if edge is None or edge[0] != session_id:
+            return
+        await edge[1].wait()
+
     async def _summary_completion(self, *, messages: Any, max_tokens: int,
                                   deadline: float, session_id: str,
-                                  exempt: bool) -> Any:
+                                  exempt: bool, priority: int = 1) -> Any:
         """The summary call itself: one STREAMED Tier A request at priority 1.
 
         **Why it streams** (task 18 Part E). The ruling this part implements
@@ -6500,7 +6584,7 @@ class Brain:
             tags[AMBIENT_EXEMPT_TAG] = EXEMPT_PAST_PREFILL
         req = TurnRequest(
             tier="a",
-            priority=1,
+            priority=priority,
             deadline_s=deadline,
             # Never on. A thinking summary spends the whole `max_tokens`
             # budget reasoning and returns nothing to install, and the decode
@@ -6629,6 +6713,20 @@ class Brain:
             return False
         try:
             return bool(hold.held())
+        except Exception:  # noqa: BLE001 - a valve that cannot be read holds nothing
+            log.debug("history: the yield valve could not be read", exc_info=True)
+        return False
+
+    def _speech_deferring(self) -> bool:
+        """BRIEF 600: `_speech_held`, or a reply coming (598's `deferring()`:
+        the audio hold, his admission, or the reply hold). A valve with no
+        `deferring` is `_speech_held`. Never raises."""
+        hold = self._speech_hold()
+        if hold is None:
+            return False
+        try:
+            deferring = getattr(hold, "deferring", None)
+            return bool(deferring() if callable(deferring) else hold.held())
         except Exception:  # noqa: BLE001 - a valve that cannot be read holds nothing
             log.debug("history: the yield valve could not be read", exc_info=True)
         return False

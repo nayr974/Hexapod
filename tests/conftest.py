@@ -512,6 +512,11 @@ NET_ALLOWLIST: dict[str, str] = {
     "tests/rules/test_sev_speech_onset.py":
         "A local HTTP server standing in for the body, so an abort mid-flight "
         "is a real socket being torn down rather than a mocked exception.",
+    "tests/rules/test_600_what_a_voice_turn_still_waits_behind.py::"
+    "test_a_sev_describe_under_way_when_a_reply_becomes_certain_is_aborted":
+        "The SEV sequence of `test_sev_speech_onset.py` (its local HTTP stand-in "
+        "for Tier A), aborted by the brain's published reply hold instead of an "
+        "onset: the abort is a real socket torn down.",
     "tests/rules/test_context.py":
         "Two of these read a block size off a local /metrics server they start "
         "themselves; two more dial 127.0.0.1:1 to exercise 'no engine and no "

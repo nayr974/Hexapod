@@ -790,10 +790,13 @@ def test_the_aborted_slot_is_skipped_and_the_grid_does_not_shift():
     """B.2's rule applied to a slot that was TAKEN rather than skipped.
 
     `__call__` advanced `_next_slot_at` by exactly one period when it handed
-    the job over, and the abort must not touch it: no retry, no burst behind
-    the reply, and the next call on the same 60 s grid. The live data says the
-    same from the other side -- every gap of 70 s or more between `gist_call`
-    rows is an exact multiple of 60.
+    the job over, and the abort must not touch it: the next call on the same
+    60 s grid. The live data says the same from the other side -- every gap
+    of 70 s or more between `gist_call` rows is an exact multiple of 60.
+
+    BRIEF 600 (decision 216) amends "no retry": the aborted slot is DUE AGAIN
+    (`_due_again`) and runs once his turn and the reply are over, without
+    moving the grid (`test_600_what_a_voice_turn_still_waits_behind`).
     """
     client = _AbortableClient()
     onset = _Onset(busy=False)
@@ -806,7 +809,8 @@ def test_the_aborted_slot_is_skipped_and_the_grid_does_not_shift():
         onset.busy = True
         assert _settle(lambda: stage.counters.aborted == 1)
         assert stage._next_slot_at == due_after_handoff, (
-            "the abort must not retry the slot or move the grid")
+            "the abort must not move the grid")
+        assert stage._due_again, "BRIEF 600: an aborted slot is not spent"
     finally:
         stage.close()
 

@@ -441,6 +441,10 @@ class Run:
     #: The store row's `turn_seq` for this run's user turn, echoed as
     #: `user_message.seq` (contract 4.2).
     user_seq: int | None = None
+    #: BRIEF 600 (planning's ruling 1): an inner-life pass's observation row
+    #: is written at its terminal, by the run that completes, not at its
+    #: drive's start; True until then (`RunEngine._drive_turn`, `_finalize`).
+    user_turn_deferred: bool = False
     #: Task 40 gx10-1 Part B: who the model is told is speaking -- the bound
     #: name for this turn's `<epoch>:<turn_seq>:<speaker_N>` when a
     #: `speaker_bindings` row has one, else the raw diarizer tag, else None

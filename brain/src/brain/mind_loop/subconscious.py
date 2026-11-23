@@ -1637,7 +1637,10 @@ class Subconscious:
             self.reset_stream(state, now)
         names, unknowns = self.present(now)
         named = named_present(read_room(self.store), names, events)
-        talk = exchange(self.store, now, session=self._session())
+        #: BRIEF 600 (decision 216, the loop): his half-hour of turns is read
+        #: and folded on a worker thread. On the loop it held it 269 ms on
+        #: gx10-1 inside a reply (2026-11-23 02:19:57Z, `loop_watch`).
+        talk = await asyncio.to_thread(exchange, self.store, now, session=self._session())
         self.hear_own(state, talk)
         expected, me = self._standing(now)
         #: BRIEF 466 (3): a named person the roster holds in view but the

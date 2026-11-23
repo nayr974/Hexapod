@@ -68,6 +68,8 @@ from .row_keys import (
     ONSET_REASON_RUN_TERMINAL,
     ONSET_REASON_SPEECH,
     ONSET_REASON_START,
+    ONSET_REPLY_COMING,
+    ONSET_REPLY_DEADLINE_WALL,
     ONSET_RUN_ID,
     ONSET_SCHEMA,
     ONSET_SEQ,
@@ -287,6 +289,13 @@ class OnsetWriter:
         #: BRIEF 390: rulings whose submission's words matched no held commit,
         #: so nothing was marked rather than the newest utterance.
         self.ruled_unmatched = 0
+        #: BRIEF 600: THE REPLY HOLD, as `SpeechHold.publish` hands it (run id
+        #: -> the wall instant it rose) and its leak bound. Beside the onset,
+        #: never part of `busy`: the scene gist reads it to abort a call in
+        #: flight when a reply becomes certain, and SEV does not read it.
+        self._reply: dict[str, float] = {}
+        self._reply_max_s = 0.0
+        self.reply_writes = 0
 
     # ---- the writer's two events ------------------------------------
 
@@ -451,6 +460,32 @@ class OnsetWriter:
             self.ruled_overheard += 1
             return True
 
+    def note_reply_hold(self, coming: Any, max_s: float) -> None:
+        """BRIEF 600: the brain's reply hold rose or fell (`SpeechHold.publish`).
+
+        `coming` is the hold's own map, run id -> the wall instant it rose;
+        the file carries the sorted ids and the oldest rise plus `max_s`, the
+        hold's leak bound, as `ONSET_REPLY_DEADLINE_WALL`. Written only when
+        the set of ids changes. Never raises (`_write_locked`)."""
+        if not self.enabled:
+            return
+        try:
+            fresh = {str(k): float(v) for k, v in dict(coming or {}).items()}
+        except Exception:  # noqa: BLE001 - an unreadable map publishes nothing
+            return
+        with self._lock:
+            if set(fresh) == set(self._reply):
+                return
+            self._reply = fresh
+            self._reply_max_s = float(max_s or 0.0)
+            self.reply_writes += 1
+            self._write_locked()
+
+    def _reply_deadline_locked(self) -> float | None:
+        if not self._reply or self._reply_max_s <= 0:
+            return None
+        return min(self._reply.values()) + self._reply_max_s
+
     def _onset_of_locked(self, heard_at: float) -> int | None:
         """BRIEF 389: the seq of the newest onset that began by `heard_at`."""
         own: int | None = None
@@ -516,6 +551,10 @@ class OnsetWriter:
                 ONSET_DEADLINE_WALL: self._deadline,
                 ONSET_SESSION_ID: self._session_id,
                 ONSET_RUN_ID: self._run_id,
+                #: BRIEF 600: the reply hold as last published.
+                ONSET_REPLY_COMING: sorted(self._reply),
+                ONSET_REPLY_DEADLINE_WALL: self._reply_deadline_locked(),
+                "reply_writes": self.reply_writes,
                 "ceiling_s": self.ceiling_s,
                 "end_point": self.end_point,
                 "onsets": self.onsets,
@@ -559,6 +598,8 @@ class OnsetWriter:
             ONSET_DEADLINE_WALL: self._deadline,
             ONSET_SESSION_ID: self._session_id,
             ONSET_RUN_ID: self._run_id,
+            ONSET_REPLY_COMING: sorted(self._reply),
+            ONSET_REPLY_DEADLINE_WALL: self._reply_deadline_locked(),
         }
 
     def _write_locked(self) -> None:

@@ -214,16 +214,18 @@ async def embed_rows(store: Any, gateway: Any, ids: Sequence[int], *,
     wrote = 0
     try:
         rows = await asyncio.to_thread(_rows_to_embed, store, list(ids))
-        from ..scheduler.hold import wait_to_start
+        from ..scheduler.hold import embed_deferrable
 
         for start in range(0, len(rows), EMBED_BATCH):
             batch = rows[start:start + EMBED_BATCH]
             #: BRIEF 599 (decision 216): a batch does not start while a reply
-            #: is coming or being spoken; one in flight is a CPU thread that
-            #: cannot be cancelled and is not.
-            await wait_to_start(getattr(gateway, "ambient_hold", None))
-            vectors = await embed([text for _, text in batch], deadline_s=EMBED_DEADLINE_S,
-                                  priority=priority, tags={"consumer": consumer})
+            #: is coming or being spoken. BRIEF 600: and one in flight is split
+            #: at the hold, the vectors made kept and the rest made after the
+            #: reply (`embed_deferrable`): the nightly backfill's 64-text batch
+            #: ran 4.8 s at p50 on gx10-1 (`findings.backfill`, n=5 since 11-09).
+            vectors = await embed_deferrable(
+                gateway, [text for _, text in batch], f"embed:{consumer}",
+                deadline_s=EMBED_DEADLINE_S, priority=priority, tags={"consumer": consumer})
             wrote += await asyncio.to_thread(_write_vectors, store, batch, list(vectors))
     except Exception as exc:  # noqa: BLE001 - a vector is garnish on a kept row
         log.warning("findings: vectors not written (%s: %s)", type(exc).__name__, exc)

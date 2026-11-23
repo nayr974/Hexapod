@@ -67,8 +67,8 @@ from .. import job_meter
 
 log = logging.getLogger("brain.scheduler")
 
-__all__ = ["HOLD_MAX_S", "AMBIENT_JOBS", "SpeechHold", "ask_deferrable", "until_clear",
-           "until_released", "wait_to_start"]
+__all__ = ["HOLD_MAX_S", "AMBIENT_JOBS", "SpeechHold", "ask_deferrable", "embed_deferrable",
+           "until_clear", "until_released", "wait_to_start"]
 
 #: The longest a single reply may hold the ambient jobs before the hold is
 #: treated as leaked and released on its own.
@@ -180,6 +180,14 @@ class SpeechHold:
         #: `wait_to_start`'s wake-ups: fired, one-shot, at every release of
         #: either hold; the waiter asks `deferring()` again.
         self._clear_waiters: list[Any] = []
+        #: BRIEF 600: the reply hold, PUBLISHED for perception's scene gist (a
+        #: second process, which cannot be reached by `abort_deferrable`).
+        #: `publish(coming, max_s)` is called with a copy of `_coming` (run id
+        #: -> the wall instant it rose) at every rise and fall, and nowhere
+        #: else; `app.py` sets it to the speech-onset writer's
+        #: `note_reply_hold`. None (every test, every box without the
+        #: gateway): nothing is published. Never raises into the hold.
+        self.publish: Any = None
 
     # ----------------------------------------------------------- the valve
 
@@ -284,6 +292,7 @@ class SpeechHold:
             return False
         self._coming[run_id] = self.now()
         log.info("yield: reply hold up for %s", run_id)
+        self._publish()
         return True
 
     def reply_over(self, run_id: str, why: str = "") -> bool:
@@ -295,8 +304,19 @@ class SpeechHold:
             return False
         log.info("yield: reply hold down for %s after %.2fs (%s)",
                  run_id, max(0.0, self.now() - since), why)
+        self._publish()
         self._fire_clear_waiters(why)
         return True
+
+    def _publish(self) -> None:
+        """BRIEF 600: hand the reply hold to `publish`. Never raises."""
+        publish = self.publish
+        if publish is None:
+            return
+        try:
+            publish(dict(self._coming), self.max_s)
+        except Exception:  # noqa: BLE001 - a publication never breaks a reply
+            log.exception("yield: the reply hold could not be published")
 
     def reply_held(self, now: float | None = None) -> bool:
         """Is any reply coming? A reply hold older than `max_s` is a leak (a
@@ -651,6 +671,55 @@ async def ask_deferrable(hold: Any, name: str, ask: Any) -> Any:
             return result
         log.info("yield: %s lost its call to a reply coming; it is due again and is "
                  "asked after the reply", name)
+
+
+async def embed_deferrable(gateway: Any, texts: Any, name: str, **kw: Any) -> list[Any]:
+    """BRIEF 600 (decision 216): `ask_deferrable` for an EMBED BATCH, the one
+    model call that is CPU on a thread rather than a request to cancel.
+
+    Every vector, in order, for `texts`. The batch does not START while a reply
+    is coming (`wait_to_start`); in flight it runs in a nested deferrable scope
+    with `yielding=True`, so a reply becoming certain stops it after the text
+    in hand (`ModelGateway.embed`) and the vectors already made are kept. The
+    rest is RE-QUEUED: it waits out the reply by the same wait and goes again,
+    so no row loses its vector. A reply run's own work never waits. No timer,
+    counter or cap; one INFO line per split. `kw` is `embed`'s."""
+    from ..gateway import deferrable
+    from ..gateway.errors import AmbientAborted
+
+    items = list(texts)
+    if deferrable.in_reply() or not _takes(gateway.embed, "yielding"):
+        #: A reply run's own work, or an embedder that cannot yield (a test
+        #: double): one batch, as before 600.
+        if not deferrable.in_reply():
+            await wait_to_start(getattr(gateway, "ambient_hold", None))
+        return list(await gateway.embed(items, **kw))
+    hold = getattr(gateway, "ambient_hold", None)
+    done: list[Any] = []
+    while len(done) < len(items):
+        await wait_to_start(hold)
+        with deferrable.deferrable(name, nested=True) as scope:
+            try:
+                done.extend(await gateway.embed(items[len(done):], yielding=True, **kw))
+                return done
+            except AmbientAborted as exc:
+                if not scope.lost:
+                    raise
+                done.extend(list(getattr(exc, "partial", None) or []))
+        log.info("yield: %s split its embed batch at a reply coming (%d of %d made); "
+                 "the rest goes after the reply", name, len(done), len(items))
+    return done
+
+
+def _takes(fn: Any, name: str) -> bool:
+    """Does `fn` accept the keyword `name` (or `**kw`)? Never raises."""
+    import inspect
+
+    try:
+        params = inspect.signature(fn).parameters.values()
+    except (TypeError, ValueError):
+        return False
+    return any(p.name == name or p.kind is inspect.Parameter.VAR_KEYWORD for p in params)
 
 
 async def _until_released(hold: Any, on_release: Any, timeout_s: float) -> bool:
