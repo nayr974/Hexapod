@@ -31,6 +31,7 @@ import httpx
 
 from .. import job_meter
 from ..row_keys import SWALLOWED_SITE_AMBIENT_HOLD, system_sha
+from . import deferrable
 from .embed import EMBED_DIM, Embedder, default_embedder
 from .errors import (
     TIER_NOT_ANSWERING,
@@ -414,7 +415,7 @@ class _Ambient:
     """
 
     __slots__ = ("tier", "priority", "consumer", "method", "started", "aborted_by",
-                 "exempt_past_prefill", "past_prefill", "_current")
+                 "exempt_past_prefill", "past_prefill", "scope", "_current")
 
     def __init__(self, method: str, req: Any) -> None:
         self.method = method
@@ -430,6 +431,8 @@ class _Ambient:
         self.exempt_past_prefill = (
             str((req.tags or {}).get(AMBIENT_EXEMPT_TAG) or "") == EXEMPT_PAST_PREFILL)
         self.past_prefill = False
+        #: BRIEF 598: the deferrable scope this Tier B call was made in, or None.
+        self.scope: Any = None
         self._current: Any = None
 
     @property
@@ -818,17 +821,47 @@ class ModelGateway:
         consumer written next week is abortable without registering anywhere,
         and the turn path (`priority=0`) is structurally outside it.
         """
-        if req.tier != "a" or int(req.priority) < AMBIENT_PRIORITY:
+        #: BRIEF 598: a Tier B call made inside a deferrable scope (596's list:
+        #: the mull's calls, an inner-life pass's look), whatever its priority,
+        #: is tracked too, on its scope, so a reply coming can abort it.
+        scope = deferrable.current() if str(req.tier) == "b" else None
+        if scope is None and (req.tier != "a" or int(req.priority) < AMBIENT_PRIORITY):
             return None
         self._ambient_seq += 1
         key = self._ambient_seq
         entry = _Ambient(method, req)
         self._ambient[key] = entry
+        if scope is not None:
+            entry.scope = scope
+            scope.track(entry)
         return key, entry
 
     def _release_ambient(self, handle: tuple[int, _Ambient] | None) -> None:
         if handle is not None:
             self._ambient.pop(handle[0], None)
+            scope = handle[1].scope
+            if scope is not None:
+                scope.untrack(handle[1])
+
+    def abort_deferrable(self, *, reason: str = "a reply is coming") -> list[str]:
+        """BRIEF 598 (decision 215): abort the deferrable Tier B calls in
+        flight. Called by `RunEngine._reply_coming` the moment a reply is
+        certain. Cancels the pending request future, which closes the HTTP
+        connection; vLLM aborts a request whose client disconnected. The
+        caller's scope records the loss and runs the work again after the
+        release. Synchronous and non-blocking. Returns the consumers."""
+        stopped: list[str] = []
+        #: This gateway's own registry first: it reaches a call whose scope's
+        #: owner has already returned (a pass's drive outliving its mull).
+        for entry in list(self._ambient.values()):
+            scope = entry.scope
+            if scope is not None and entry.abort(reason):
+                stopped.append(entry.consumer)
+                scope.lost.append(entry.consumer)
+        stopped.extend(deferrable.abort(reason))
+        for consumer in stopped:
+            self.ambient_aborts[consumer] = self.ambient_aborts.get(consumer, 0) + 1
+        return stopped
 
     def ambient_in_flight(self, tier: str | None = None) -> list[dict[str, Any]]:
         """The live ambient calls, for `/health` and for the tests."""

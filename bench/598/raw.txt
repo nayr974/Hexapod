@@ -1,0 +1,20 @@
+# bench598 start 2026-11-23T02:02:05Z pairs=8 lead_s=0.3 prompt_chars=28700
+{"abort": false, "tts_first_byte_ms": 2845.1, "gpu_free_ms": null, "running_before": 0.0, "ts": "2026-11-23T02:02:08Z"}
+{"abort": true, "tts_first_byte_ms": 592.0, "gpu_free_ms": 67.5, "running_before": 0.0, "ts": "2026-11-23T02:02:12Z"}
+{"abort": true, "tts_first_byte_ms": 571.2, "gpu_free_ms": 70.5, "running_before": 0.0, "ts": "2026-11-23T02:02:16Z"}
+{"abort": false, "tts_first_byte_ms": 2846.9, "gpu_free_ms": null, "running_before": 0.0, "ts": "2026-11-23T02:02:22Z"}
+{"abort": false, "tts_first_byte_ms": 2873.7, "gpu_free_ms": null, "running_before": 0.0, "ts": "2026-11-23T02:02:28Z"}
+{"abort": true, "tts_first_byte_ms": 598.1, "gpu_free_ms": 65.9, "running_before": 0.0, "ts": "2026-11-23T02:02:32Z"}
+{"abort": true, "tts_first_byte_ms": 596.3, "gpu_free_ms": 65.4, "running_before": 0.0, "ts": "2026-11-23T02:02:36Z"}
+{"abort": false, "tts_first_byte_ms": 2876.6, "gpu_free_ms": null, "running_before": 0.0, "ts": "2026-11-23T02:02:42Z"}
+{"abort": false, "tts_first_byte_ms": 2864.4, "gpu_free_ms": null, "running_before": 0.0, "ts": "2026-11-23T02:02:48Z"}
+{"abort": true, "tts_first_byte_ms": 594.3, "gpu_free_ms": 66.4, "running_before": 0.0, "ts": "2026-11-23T02:02:52Z"}
+{"abort": true, "tts_first_byte_ms": 598.2, "gpu_free_ms": 66.3, "running_before": 0.0, "ts": "2026-11-23T02:02:56Z"}
+{"abort": false, "tts_first_byte_ms": 2840.6, "gpu_free_ms": null, "running_before": 0.0, "ts": "2026-11-23T02:03:02Z"}
+{"abort": false, "tts_first_byte_ms": 2877.8, "gpu_free_ms": null, "running_before": 0.0, "ts": "2026-11-23T02:03:08Z"}
+{"abort": true, "tts_first_byte_ms": 631.9, "gpu_free_ms": 11.8, "running_before": 0.0, "ts": "2026-11-23T02:03:12Z"}
+{"abort": true, "tts_first_byte_ms": 587.4, "gpu_free_ms": 65.6, "running_before": 0.0, "ts": "2026-11-23T02:03:16Z"}
+{"abort": false, "tts_first_byte_ms": 2859.6, "gpu_free_ms": null, "running_before": 0.0, "ts": "2026-11-23T02:03:22Z"}
+# abort=False n=8 median_tts_first_byte_ms=2862.0
+# abort=True n=8 median_tts_first_byte_ms=595.3
+# gpu_free n=8 median_ms=66.1 max_ms=70.5

@@ -22,6 +22,7 @@ fixture in
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import socket
 import threading
@@ -1963,3 +1964,32 @@ async def test_a_failed_calls_row_still_carries_the_id_when_one_arrived(
         "the column is on every row, present or None -- a reader must be able "
         "to tell 'no id arrived' from 'this writer does not carry the field'"
     )
+
+
+@pytest.mark.asyncio
+async def test_598_a_deferrable_tier_b_call_is_aborted_when_a_reply_is_coming(
+    stubs: Stubs,
+) -> None:
+    """BRIEF 598 (decision 215): a Tier B call made inside a deferrable scope
+    is tracked, whatever its priority (the mull's eyes go at 0), and
+    `abort_deferrable` cancels its request, closing the connection; the scope
+    records the loss. A Tier B call outside any scope is not touched."""
+    from brain.gateway import deferrable
+
+    stubs.b.state.response_delay_s = 5.0
+    async with make_gateway(stubs) as gw:
+        with deferrable.deferrable("mull") as scope:
+            inside = asyncio.ensure_future(gw.complete(completion(
+                tier="b", priority=0, deadline_s=30.0, tags={"consumer": "mind.eyes"})))
+            await _wait_for(lambda: gw.ambient_in_flight("b"))
+        outside = asyncio.ensure_future(gw.complete(completion(
+            tier="b", priority=1, deadline_s=30.0, tags={"consumer": "nightly.leg"})))
+        await asyncio.sleep(0.1)
+        assert gw.abort_deferrable(reason="reply coming") == ["mind.eyes"]
+        with pytest.raises(AmbientAborted):
+            await inside
+        assert scope.lost == ["mind.eyes"]
+        assert not outside.done(), "a call outside any deferrable scope was aborted"
+        outside.cancel()
+        with contextlib.suppress(BaseException):
+            await outside

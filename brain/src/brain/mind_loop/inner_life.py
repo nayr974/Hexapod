@@ -4160,32 +4160,30 @@ class InnerLife:
         the mull ran.
         """
         outer = not getattr(self, "_mulling", False)
-        if outer and await self._wait_to_start():
-            #: The mull starts now, after the reply: its instant is this one.
+        if not outer:
+            got, _goal = await self._mull_attempt(why, now=now, topic=topic, wants=wants,
+                                                  outer=False)
+            return got
+        from ..gateway import deferrable
+
+        while True:
+            if await self._wait_to_start():
+                #: The mull starts now, after the reply: its instant is this one.
+                now = None
+            #: BRIEF 598 (decision 215): the mull is deferrable work. A reply
+            #: that becomes certain aborts its Tier B call in flight; the mull
+            #: is then due again, nothing is spent or written, and it runs
+            #: again after the reply by the same wait.
+            with deferrable.deferrable("mull") as scope:
+                got, goal = await self._mull_attempt(why, now=now, topic=topic,
+                                                      wants=wants, outer=True)
+            if not scope.lost:
+                break
+            log.info("inner_life: a mull lost its Tier B call(s) (%s) to a reply coming; "
+                     "it is due again and runs after the reply", ", ".join(scope.lost))
             now = None
-        at = self.now() if now is None else float(now)
-        if outer:
-            #: BRIEF 482 (2): what the recent mulls left, read ONCE: the frame
-            #: shows it and the pass drops a line that says it again.
-            self._mull_recent = recent_mull_lefts(self.store, at)
-            #: BRIEF 483: the goal the last mull that ran stepped; not this one.
-            self._mull_last_step = last_step_goal(self.store)
-        self._mulling = True
-        try:
-            wants = [str(w) for w in (wants or ())]
-            got: dict[str, Any] | None = None
-            goal = ""
-            if outer and not str(topic or "").strip():
-                got, goal = await self._held_goal_step(at, wants)
-                if got is None:
-                    #: BRIEF 495: a day want proposes a goal.
-                    got, goal = await self._held_goal_propose(at, wants)
-            if got is None:
-                got = await self._mull(why, now=at, topic=topic)
-        finally:
-            if outer:
-                self._mulling = False
-                self._mull_last_step = ""
+        at = self._mull_at
+        wants = [str(w) for w in (wants or ())]
         if outer:
             recent, self._mull_recent = getattr(self, "_mull_recent", []), []
             step = got.get("goal_step")
@@ -4207,6 +4205,36 @@ class InnerLife:
             if row["ran"]:
                 spend_held(self.store, wants, now=at)
         return got
+
+    async def _mull_attempt(self, why: str, *, now: float | None, topic: str,
+                            wants: Any, outer: bool) -> tuple[dict[str, Any], str]:
+        """One try of `mull`'s work: `(got, goal)`. BRIEF 598: the outer mull
+        runs it again when a reply coming aborted its Tier B call."""
+        at = self.now() if now is None else float(now)
+        if outer:
+            self._mull_at = at
+            #: BRIEF 482 (2): what the recent mulls left, read ONCE: the frame
+            #: shows it and the pass drops a line that says it again.
+            self._mull_recent = recent_mull_lefts(self.store, at)
+            #: BRIEF 483: the goal the last mull that ran stepped; not this one.
+            self._mull_last_step = last_step_goal(self.store)
+        self._mulling = True
+        try:
+            wants = [str(w) for w in (wants or ())]
+            got: dict[str, Any] | None = None
+            goal = ""
+            if outer and not str(topic or "").strip():
+                got, goal = await self._held_goal_step(at, wants)
+                if got is None:
+                    #: BRIEF 495: a day want proposes a goal.
+                    got, goal = await self._held_goal_propose(at, wants)
+            if got is None:
+                got = await self._mull(why, now=at, topic=topic)
+        finally:
+            if outer:
+                self._mulling = False
+                self._mull_last_step = ""
+        return got, goal
 
     async def _wait_to_start(self) -> bool:
         """BRIEF 596: a mull due while a reply is spoken, or while a voice turn

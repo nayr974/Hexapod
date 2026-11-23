@@ -85,7 +85,7 @@ import inspect
 import json
 import logging
 import time
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from typing import Any
 
 from .. import speech_onset
@@ -102,6 +102,7 @@ from ..gateway import (
     ToolCallDelta,
     TurnRequest,
     UsageDelta,
+    deferrable,
 )
 from ..gateway.errors import TIER_NOT_ANSWERING
 from ..row_keys import (
@@ -419,6 +420,13 @@ Broadcast = Callable[[str, dict[str, Any]], None]
 #: flight (`RunEngine._wait_to_start`); on any other turn it is the turn's own
 #: path and is never held.
 TIER_B_TOOLS: frozenset[str] = frozenset({"camera"})
+
+#: BRIEF 598: the runs whose reply is certain from the moment they start, and
+#: so raise the reply hold (`RunEngine._reply_coming`): his voice and web turns
+#: and the robot's turns spoken on his session. The inner life's own pass is
+#: not here (it is private, and its look waits on this hold).
+REPLY_TRIGGERS: frozenset[str] = frozenset(
+    {*speech_onset.VOICE_TRIGGERS, *SPOKEN_ROBOT_TRIGGERS})
 
 
 def _turn_source(turn: Any) -> str | None:
@@ -2687,6 +2695,91 @@ class RunEngine:
     # ------------------------------------------------------------- the drive
 
     async def _drive(self, session: _Session, run: Run) -> None:
+        """The run, inside its reply hold (BRIEF 598, `_reply_coming`)."""
+        with self._reply_coming(session, run):
+            await self._drive_turn(session, run)
+
+    @contextlib.contextmanager
+    def _reply_coming(self, session: _Session, run: Run) -> Iterator[None]:
+        """BRIEF 598: THE REPLY HOLD, raised and lowered here and nowhere else.
+
+        A run whose trigger speaks on the person's session (`REPLY_TRIGGERS`:
+        his voice or web turn, a presence greeting, a social bid, a delivered
+        proposal) raises `SpeechHold.reply_coming` as its drive starts --
+        before its first token, which is when the audio hold rises and which
+        14 of 596's 21 slow first bytes came after a Tier B call had already
+        begun. A tool turn is one run, so the hold stands through the tool's
+        wait and the answer's stream.
+
+        THE ONE PLACE IT IS LOWERED is this `finally`, which every way out of
+        the drive passes -- a terminal, a crash, the abort's cancel:
+
+        * a run that failed, was cancelled or aborted, ended with nothing to
+          say, or has no speaker on its session: lowered now;
+        * a run that ended FINAL with a reply for a speaker: lowered at that
+          reply's last audio, when the outcome recorder says the reply is over
+          (`speech_outcome.RECORDER.when_over`: an audio end after the
+          terminal, a dropped reply, or a terminal with nothing pending). The
+          gap between the terminal and `audio.start`, where the audio hold is
+          down, is covered.
+
+        A reply whose end is never reported is dropped at the hold's own leak
+        bound (`max_s`, `SpeechHold.reply_held`). Only 596's waiters read it
+        (`scheduler.hold.wait_to_start`); nothing on this run waits on it.
+        """
+        hold = getattr(self.gateway, "ambient_hold", None)
+        raise_hold = getattr(hold, "reply_coming", None)
+        raised = False
+        if run.turn.trigger in REPLY_TRIGGERS and callable(raise_hold):
+            try:
+                raised = bool(raise_hold(run.run_id))
+            except Exception:  # noqa: BLE001 - a yield valve never breaks a reply
+                log.exception("yield: could not raise the reply hold for %s", run.run_id)
+        if raised:
+            #: DECISION 215: a deferrable Tier B call already out is aborted,
+            #: so the GPU the TTS shares is free for this reply. Its owner is
+            #: due again and runs after the release (`gateway.deferrable`).
+            abort = getattr(self.gateway, "abort_deferrable", None)
+            if callable(abort):
+                try:
+                    abort(reason=f"reply coming ({run.run_id})")
+                except Exception:  # noqa: BLE001 - an abort never breaks a reply
+                    log.exception("yield: the deferrable abort failed for %s", run.run_id)
+        try:
+            if run.turn.trigger in REPLY_TRIGGERS:
+                #: A reply run's own calls are never deferrable work.
+                with deferrable.outside():
+                    yield
+            else:
+                yield
+        finally:
+            if raised:
+                self._lower_reply_hold(hold, session, run)
+
+    def _lower_reply_hold(self, hold: Any, session: _Session, run: Run) -> None:
+        """`_reply_coming`'s exit: now, or at the reply's last audio. Never
+        raises; a lowering that cannot be deferred happens now."""
+        run_id = run.run_id
+
+        def over() -> None:
+            hold.reply_over(run_id, "last audio")
+
+        try:
+            spoken = (run.finalized and run.state is RunState.FINAL
+                      and bool((run.text or "").strip())
+                      and self._progress_for(session.session_id) is not None)
+            if spoken:
+                from ..mind_loop import speech_outcome
+
+                speech_outcome.RECORDER.when_over(run_id, over)
+                return
+            hold.reply_over(run_id, f"run {run.state.wire}")
+        except Exception:  # noqa: BLE001 - the hold is lowered, never leaked
+            log.exception("yield: lowering the reply hold for %s", run_id)
+            with contextlib.suppress(Exception):
+                hold.reply_over(run_id, "lowered on a fault")
+
+    async def _drive_turn(self, session: _Session, run: Run) -> None:
         """Persist, ack, stream, finalize -- in that order (`engine.py:966-1137`).
 
         A crash anywhere here would otherwise wedge the session's active slot
@@ -5434,7 +5527,22 @@ class RunEngine:
             return refusal
         if (call.name in TIER_B_TOOLS
                 and getattr(run.turn, "trigger", None) == INNER_LIFE_TRIGGER):
-            await self._wait_to_start(session, run)
+            #: BRIEF 598 (decision 215): the look is deferrable work. Aborted
+            #: by a reply coming, it waits out the hold and is asked again.
+            while True:
+                await self._wait_to_start(session, run)
+                with deferrable.deferrable(f"look:{run.run_id}", nested=True) as scope:
+                    result = await self._execute_tool_now(session, run, call)
+                    lost = list(scope.lost)
+                if not lost:
+                    return result
+                log.info("yield: an inner-life look on %s lost its Tier B call (%s) to a "
+                         "reply coming; it is asked again after the reply", run.run_id,
+                         ", ".join(lost))
+        return await self._execute_tool_now(session, run, call)
+
+    async def _execute_tool_now(self, session: _Session, run: Run, call: Any) -> Any:
+        """`_execute_tool`'s body: the context and the registry's call."""
         context = ToolContext(
             store=self.store,
             gateway=self.gateway,
@@ -5475,7 +5583,9 @@ class RunEngine:
 
         hold = getattr(self.gateway, "ambient_hold", None)
         try:
-            shut = bool(hold is not None and hold.held())
+            #: BRIEF 598: the reply hold too, where the valve has one.
+            ask = getattr(hold, "deferring", None) or getattr(hold, "held", None)
+            shut = bool(ask is not None and ask())
         except Exception:  # noqa: BLE001 - an unreadable valve holds nothing
             shut = False
         if not shut:

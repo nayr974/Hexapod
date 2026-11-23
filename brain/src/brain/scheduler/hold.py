@@ -57,6 +57,7 @@ registry (`_register_ambient`) is untouched, so the remark stays abortable.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import math
 import time
@@ -163,6 +164,21 @@ class SpeechHold:
         # Optional task-57 predicate; independent of the audio hold and its knob.
         self.admission: Any = None
         self._admission_was_held = False
+        #: BRIEF 598: THE REPLY HOLD, a second and earlier hold beside the
+        #: audio hold, and NOT part of `held()`. The audio hold rises at a
+        #: reply's first token (and drops at its terminal when no audio is
+        #: open yet, to rise again at `audio.start`); this one is up for every
+        #: run whose reply is certain, from the run's start (his voice turn's
+        #: admission, a greeting's or a bid's drive) to that reply's last
+        #: audio, and is raised and lowered only by `RunEngine._reply_coming`.
+        #: Run id -> the instant it rose. Only `deferring()` reads it, and only
+        #: 596's waiters (`wait_to_start`) ask that: the gateway's ambient
+        #: check, the scheduler's jobs, the deferred warm and seal and the
+        #: nightly waiter all ask `held()`, which this does not touch.
+        self._coming: dict[str, float] = {}
+        #: `wait_to_start`'s wake-ups: fired, one-shot, at every release of
+        #: either hold; the waiter asks `deferring()` again.
+        self._clear_waiters: list[Any] = []
 
     # ----------------------------------------------------------- the valve
 
@@ -219,6 +235,7 @@ class SpeechHold:
         log.info("yield: ambient jobs resumed after %.2fs (%s)", duration, why)
         if not self.held():
             self._fire_release_waiters(why)
+        self._fire_clear_waiters(why)
         return duration
 
     def held(self, now: float | None = None) -> bool:
@@ -238,6 +255,8 @@ class SpeechHold:
             return True
         if released and self.since is None:
             self._fire_release_waiters("voice admission released")
+        if released:
+            self._fire_clear_waiters("voice admission released")
         if self.since is None:
             return False
         at = self.now() if now is None else float(now)
@@ -251,6 +270,72 @@ class SpeechHold:
             self.release(f"expired after {self.max_s:g}s")
             return False
         return True
+
+    # ------------------------------------------------- the reply hold (598)
+
+    def reply_coming(self, run_id: str) -> bool:
+        """BRIEF 598: `run_id`'s reply is certain; raise the reply hold for it.
+
+        Off with the yield knob, as `hold()` is. True when it rose."""
+        if not self.enabled or not isinstance(run_id, str) or not run_id:
+            return False
+        if run_id in self._coming:
+            return False
+        self._coming[run_id] = self.now()
+        log.info("yield: reply hold up for %s", run_id)
+        return True
+
+    def reply_over(self, run_id: str, why: str = "") -> bool:
+        """BRIEF 598: `run_id`'s reply is over (its last audio, or the run
+        failed, was cancelled or had nothing to speak). Idempotent; never
+        raises. The only caller is `RunEngine._reply_coming`'s exit."""
+        since = self._coming.pop(str(run_id), None)
+        if since is None:
+            return False
+        log.info("yield: reply hold down for %s after %.2fs (%s)",
+                 run_id, max(0.0, self.now() - since), why)
+        self._fire_clear_waiters(why)
+        return True
+
+    def reply_held(self, now: float | None = None) -> bool:
+        """Is any reply coming? A reply hold older than `max_s` is a leak (a
+        reply whose last audio was never reported) and is dropped here, the
+        audio hold's own leak bound and the same comparison, not a timer."""
+        if not self._coming:
+            return False
+        at = self.now() if now is None else float(now)
+        for run_id, since in list(self._coming.items()):
+            if at - since > self.max_s:
+                log.warning("yield: reply hold for %s exceeded %.0fs and was dropped as leaked",
+                            run_id, self.max_s)
+                self.reply_over(run_id, f"expired after {self.max_s:g}s")
+        return bool(self._coming)
+
+    def deferring(self, now: float | None = None) -> bool:
+        """BRIEF 598: does deferrable Tier B work wait? `held()` (the audio hold
+        and his turn's admission) or the reply hold. `wait_to_start` is the one
+        reader."""
+        held = self.held(now)
+        return self.reply_held(now) or held
+
+    def on_clear(self, callback: Any) -> bool:
+        """`on_release`'s twin for `deferring()`: run `callback(why)` once, at
+        the next release of either hold. False, registering nothing, when
+        nothing defers. The waiter asks `deferring()` again when woken."""
+        if not self.deferring():
+            return False
+        if callback not in self._clear_waiters:
+            self._clear_waiters.append(callback)
+        return True
+
+    def _fire_clear_waiters(self, why: str) -> None:
+        """Never raises."""
+        waiters, self._clear_waiters = self._clear_waiters, []
+        for callback in waiters:
+            try:
+                callback(why)
+            except Exception:  # noqa: BLE001 - a waiter never breaks a release
+                log.exception("yield: a clear waiter raised")
 
     def holder(self) -> str:
         """BRIEF 482 (1): WHAT shuts the valve, in words, or "" when it is open.
@@ -400,6 +485,8 @@ class SpeechHold:
             "max_s": self.max_s,
             #: Task 18: deferred work waiting for the last audio chunk.
             "release_waiters": len(self._release_waiters),
+            #: BRIEF 598: the runs whose reply is coming (the reply hold).
+            "reply_coming": sorted(self._coming),
         }
 
 
@@ -444,29 +531,62 @@ async def until_released(hold: Any, timeout_s: float) -> bool:
 
 
 async def wait_to_start(hold: Any) -> bool:
-    """BRIEF 596: a daytime inner-life call on gx10-2's Tier B does not START
-    while a reply is being spoken or a voice turn of his is in flight.
+    """BRIEF 596, widened by 598: a daytime inner-life call on gx10-2's Tier B
+    does not START while a reply is coming or being spoken or a voice turn of
+    his is in flight.
 
-    The hold is shut for exactly those two (`SpeechHold.held`: the audio hold
-    from the reply's first token to its last audio chunk, and the task-57
-    admission predicate for his turn). Asked with the valve open this returns
-    False at once and the call goes; shut, it is `until_released` with no
-    bound of the caller's own (no timer, counter or cap: the only re-ask is
-    the hold's leak bound, `max_s`), and True once the valve is open again.
-    Nothing is spent or cancelled here: the caller has not started yet.
+    It waits on `SpeechHold.deferring()`: `held()` (the audio hold, from the
+    reply's first token to its last audio chunk, and the task-57 admission
+    predicate for his turn) or the reply hold (598: from the run's start to its
+    reply's last audio). Asked with nothing deferring this returns False at
+    once and the call goes; otherwise it sleeps on `on_clear` with no bound of
+    the caller's own (no timer, counter or cap: the only re-ask is the hold's
+    leak bound, `max_s`), and returns True once nothing defers. Nothing is
+    spent or cancelled here: the caller has not started yet. A hold with no
+    `deferring` (a double) is 596's wait on `held()` alone.
 
     No hold, or one that cannot be read, is never a reason to wait. Never
-    raises."""
+    raises but for the caller's own cancel."""
     if hold is None:
         return False
+    deferring = getattr(hold, "deferring", None)
+    on_clear = getattr(hold, "on_clear", None)
+    if deferring is None or on_clear is None:
+        try:
+            shut = bool(hold.held())
+        except Exception:  # noqa: BLE001 - an unreadable valve holds nothing
+            return False
+        if not shut:
+            return False
+        await until_released(hold, math.inf)
+        return True
     try:
-        shut = bool(hold.held())
+        shut = bool(deferring())
     except Exception:  # noqa: BLE001 - an unreadable valve holds nothing
         return False
     if not shut:
         return False
-    await until_released(hold, math.inf)
-    return True
+    try:
+        holder = str(hold.holder() or "") if hasattr(hold, "holder") else ""
+    except Exception:  # noqa: BLE001 - a label never stops the wait
+        holder = ""
+    loop = asyncio.get_running_loop()
+    recheck = float(getattr(hold, "max_s", 0.0) or HOLD_MAX_S)
+    async with job_meter.waiting(f"the speech hold ({holder or 'a reply coming'})"):
+        while True:
+            lifted = asyncio.Event()
+
+            def wake(_why: str = "", _lifted: asyncio.Event = lifted) -> None:
+                loop.call_soon_threadsafe(_lifted.set)
+
+            try:
+                if not on_clear(wake):
+                    return True
+            except Exception as exc:  # noqa: BLE001 - an unreadable hold is open
+                log.info("yield: the reply hold could not be awaited (%s)", exc)
+                return True
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(lifted.wait(), timeout=recheck)
 
 
 async def _until_released(hold: Any, on_release: Any, timeout_s: float) -> bool:

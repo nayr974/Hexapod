@@ -180,7 +180,7 @@ def classify(why: str, *, audio_started: bool, spoken_chars: int, emitted_chars:
 class _Audio:
     """One run's audio, as this process saw it."""
 
-    __slots__ = ("chunks", "marked", "opened", "pending", "terminal")
+    __slots__ = ("chunks", "marked", "opened", "over", "over_waiters", "pending", "terminal")
 
     def __init__(self) -> None:
         #: An `audio.start` has been seen for this run. Sticky: it is the
@@ -202,6 +202,13 @@ class _Audio:
         #: ruling 1's reason: reply *n* is still draining when run *n+1* is
         #: acked, and *n*'s outcome is not *n+1*'s terminal's business.
         self.terminal = ""
+        #: BRIEF 598: this reply's last audio has gone, or it will never be
+        #: spoken: an audio end AFTER the run's terminal (an end before it is
+        #: a tool turn's opening line, with the answer still to come), a
+        #: dropped reply, or a terminal with nothing pending. Cleared by more
+        #: audio. `over_waiters` are `when_over`'s one-shot callbacks.
+        self.over = False
+        self.over_waiters: list[Any] = []
 
 
 class SpeechOutcomeRecorder:
@@ -243,18 +250,22 @@ class SpeechOutcomeRecorder:
                 state = self._state(rid)
                 if open_:
                     state.opened = True
+                    state.over = False
                     # v1 sends a pair per clause, so more audio for a run whose
                     # mark was already written re-opens it; the end of THIS
                     # audio writes again, with the reply's whole PCM.
                     state.marked = False
                     return
+                over = self._over(state) if state.terminal else []
                 if state.marked:
                     # Ruling 2: `Session.aclose` cancels unconditionally when
                     # the Pi closes the per-reply socket, seconds after
                     # `audio.end`. That is not a second outcome.
+                    _fire(over, rid)
                     return
                 state.marked = True
                 opened, chunks, terminal = state.opened, state.chunks, state.terminal
+            _fire(over, rid)
             self._write(observer, rid, why, audio_started=opened, spoken_ms=spoken_ms,
                         chunks=chunks or None, terminal=terminal)
         except Exception:  # noqa: BLE001 - recording an outcome never breaks a reply
@@ -311,10 +322,12 @@ class SpeechOutcomeRecorder:
                 return
             with self._lock:
                 state = self._state(rid)
-                if state.marked:
-                    return
-                state.marked = True
+                over = self._over(state)
+                marked, state.marked = state.marked, True
                 chunks = state.chunks
+            _fire(over, rid)
+            if marked:
+                return
             self._write(observer, rid, why or "cancelled", audio_started=False,
                         spoken_ms=None, chunks=chunks or None, outcome="cancelled")
         except Exception:  # noqa: BLE001 - recording an outcome never breaks a reply
@@ -388,15 +401,46 @@ class SpeechOutcomeRecorder:
                 # goes on to write one, so an `audio.end` that arrives after it
                 # is classified against it too.
                 audio.terminal = str(state or "")
+                #: BRIEF 598: the caller has found nothing of this reply still
+                #: pending (or the run ended broken): it is over either way.
+                over = self._over(audio)
                 if audio.opened or audio.marked:
+                    _fire(over, rid)
                     return  # audio opened, or the mark is already written
                 audio.marked = True
                 chunks = audio.chunks
+            _fire(over, rid)
             self._write(observer, rid, f"terminal {state or ''}", audio_started=False,
                         spoken_ms=None, chunks=chunks or None, terminal=str(state or ""),
                         no_audio=True)
         except Exception:  # noqa: BLE001
             log.exception("speech outcome: recording a terminal failed")
+
+    # -- the reply hold's side (brief 598) ---------------------------------
+
+    def when_over(self, run_id: str | None, callback: Any) -> None:
+        """BRIEF 598: call `callback()` once, when this run's reply is over
+        (`_Audio.over`), or now if it already is. `RunEngine._reply_coming`
+        is the one caller, and the callback lowers that run's reply hold.
+        Never raises: a callback that cannot be registered is called now, so
+        the hold is lowered early rather than left up."""
+        try:
+            rid = str(run_id or "")
+            with self._lock:
+                state = self._state(rid)
+                if not state.over:
+                    state.over_waiters.append(callback)
+                    return
+        except Exception:  # noqa: BLE001 - the hold is lowered rather than leaked
+            log.exception("speech outcome: could not wait on run %r's reply", run_id)
+        _fire([callback], str(run_id or ""))
+
+    @staticmethod
+    def _over(state: _Audio) -> list[Any]:
+        """Mark the reply over and take its waiters. Under `_lock`."""
+        state.over = True
+        waiters, state.over_waiters = state.over_waiters, []
+        return waiters
 
     # -- the turn row's side -----------------------------------------------
 
@@ -580,4 +624,13 @@ class SpeechOutcomeRecorder:
 #: The process-wide recorder. `driven.py` and `gateway_voice/session.py` call
 #: it, `brain/turn/engine.py` hands it the row a held mark was waiting for, and
 #: `brain.app` binds the store at start-up.
+def _fire(waiters: list[Any], run_id: str) -> None:
+    """`when_over`'s callbacks, outside the lock. Never raises."""
+    for callback in waiters:
+        try:
+            callback()
+        except Exception:  # noqa: BLE001 - a waiter never breaks a reply
+            log.exception("speech outcome: a reply-over waiter raised for run %r", run_id)
+
+
 RECORDER = SpeechOutcomeRecorder()
