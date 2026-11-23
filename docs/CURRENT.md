@@ -2833,7 +2833,14 @@ five reachy folds 04:56-05:43Z got 23-40 new turns each and returned the 04:41Z 
 `install_summary` took it and popped 157 turns. SINCE 11-17: 102 OF 239 FOLDS WERE ECHOES, 4,703 TURNS DROPPED
 from the prompt's history (rows whole). Now an echo is refused (`SessionHistory.refuse_summary`) and an aborted
 fold writes nothing. Open: nothing makes the next fold succeed; an echo at the hard edge is unbounded: 605.
-Next: 605 -> 603; the 11-24 08:45Z window read (night 2) (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+605 DONE (2026-11-23 21:17Z; d21ca337, restart 20:51:50Z 11-23, ten minutes clean). CAUSE: the prior summary sat on top as
+a full 10-line recap, the thing asked for; priors under 9 lines echoed 0 of 12, 9 or more 102 of 214. NEW SHAPE:
+the note first, marked out of date, then the turns since, the instruction last. A refused fold's rerun folds the
+new turns alone into a joined second block. At the hard edge a refused fold drops its turns from the prompt,
+one WARNING (`SessionHistory.drop_unsummarised`). Echoes on the 102, old to new: Tier A 60 to 2, Tier B 27 to
+1; rerun 0 of 3 (`bench/605/commands.txt`). About 360 bench calls ran on live Tier A over 75 min.
+603 LANDED (3114cf0e, on origin 21:16:38Z 11-23, LIGHT; DONE to come).
+Next: the 603 DONE; 606; the 11-24 08:45Z window read (night 2) (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -3274,7 +3281,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 605 (`docs/tasks/605-the-fold-summarises-what-it-is-given.md`): NOW; then 603 (`docs/tasks/603-the-nights-work-can-be-read-in-the-morning.md`); then the 11-24 08:45Z window read once the window ends (one message: legs, cards due/written/failed, links retracted/kept/refused/proposed, questions created and raised, loop_watch); 549 waits for a go after three full nights of links counted from the first night after 588 (1 of 3: 11-23), and a second read of the keeps. 476-604 LANDED (604: 6a048de4; 594 nothing landed; 577 reverted, 578 folded into 582); 518, 523, 524, 529, 558, 565, 586, 587 reads; the 11-22 and 11-23 window reads.
+2a. 606 (`docs/tasks/606-the-recovery-ladder-says-where-it-ended-and-waits-its-own-worst-case.md`): NOW, its restart outside the nightly window; then the 11-24 08:45Z window read once the window ends (one message: legs, cards due/written/failed, links retracted/kept/refused/proposed, questions created and raised, loop_watch); 549 waits for a go after three full nights of links counted from the first night after 588 (1 of 3: 11-23), and a second read of the keeps. 476-605 LANDED (605: d21ca337; 603: 3114cf0e; 594 nothing landed; 577 reverted, 578 folded into 582); 518, 523, 524, 529, 558, 565, 586, 587 reads; the 11-22 and 11-23 window reads.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
