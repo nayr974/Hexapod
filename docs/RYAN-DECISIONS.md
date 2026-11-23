@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 215. Abort the thinking already under way when a reply is coming (his own session, 2026-11-23 01:54Z)
+
+**What.** 596 found a Tier B call overlapping a reply's start takes the voice's first sound from 582 ms to 1,597 ms, and left a call already running to finish. **His words:** "we can't do an abort on the thinking that's already under way?" **Effect.** Yes: 598 is amended; a running inner-life call is cancelled when a reply becomes certain, the pass stays due with its pressure unspent and runs again after. In line with his word of 2026-09-19 (a voice turn may cancel perception's work to avoid a delay of a second or more).
+
 ### 214. Its own thinking may note curiosities and save facts it works out (his own session, 2026-11-22 23:45Z)
 
 **What.** 595 found 26 tool refusals since 11-17, all in the robot's private inner-life passes (note_curiosity 16, remember_fact 7, deep_think 2, task 1), refused because such a pass is read-only. Asked whether private thinking should note curiosities and save facts it works out, perhaps marked as its own inference. **His words:** "yes I do, I think it should be both able to note curiosities and save facts it works out on its own - given that they can be revised later". **Effect.** Brief 597: the two tools are allowed in an inner-life pass; an inferred fact is stored and shown as the robot's own thought, superseded by his later words, revisable and withdrawable. This revises 569 for inferences only: a told fact still needs his quoted words and outranks an inference. deep_think and task stay refused there (the inner voice never proposes action).

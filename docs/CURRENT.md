@@ -2777,6 +2777,8 @@ since 11-17: no Tier B overlap 582.3 ms (n=336, none over 1.5 s); overlap 1596.8
 1.5 s are overlaps. The mull (before its goal step, day proposal, eyes) and an inner-life camera look now
 wait by `hold.wait_to_start`; reflective and subconscious already did; a running call is left to finish.
 LEFT: 14 of the 21 were greetings whose Tier B call began after the run started and before the hold: 598.
+DECISION 215 (2026-11-23 01:54Z): a running inner-life call is ABORTED when a reply becomes certain (598 amended), the
+pass due again with its pressure unspent.
 Next: 598; the 11-23 08:45Z window read (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
