@@ -2779,6 +2779,9 @@ wait by `hold.wait_to_start`; reflective and subconscious already did; a running
 LEFT: 14 of the 21 were greetings whose Tier B call began after the run started and before the hold: 598.
 DECISION 215 (2026-11-23 01:54Z): a running inner-life call is ABORTED when a reply becomes certain (598 amended), the
 pass due again with its pressure unspent.
+DECISION 216 (2026-11-23 01:55Z), STANDING: "a voice turn absolutely should cancel anything that will cause a delay":
+598 widened to every workload on the turn's path, nightly legs included; every later brief adding model, GPU
+or loop work says how a voice turn cancels it.
 Next: 598; the 11-23 08:45Z window read (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.

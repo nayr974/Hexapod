@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 216. A voice turn cancels anything that will delay it (his own session, 2026-11-23 01:55Z)
+
+**What.** Told that 598 would abort running inner-life thinking when a reply is coming, with the nightly run left alone. **His words:** "a voice turn absolutely should cancel anything that will cause a delay". **Effect.** A STANDING RULE, wider than 2026-09-19's (perception) and 215's (the inner life): every deferrable workload sharing a resource with the turn's path is cancelled when a reply becomes certain and resumes after by its own pressure or due state; the nightly legs included. 598 is amended to list every such workload and its treatment. Any later brief that adds model, GPU or loop work says how a voice turn cancels it.
+
 ### 215. Abort the thinking already under way when a reply is coming (his own session, 2026-11-23 01:54Z)
 
 **What.** 596 found a Tier B call overlapping a reply's start takes the voice's first sound from 582 ms to 1,597 ms, and left a call already running to finish. **His words:** "we can't do an abort on the thinking that's already under way?" **Effect.** Yes: 598 is amended; a running inner-life call is cancelled when a reply becomes certain, the pass stays due with its pressure unspent and runs again after. In line with his word of 2026-09-19 (a voice turn may cancel perception's work to avoid a delay of a second or more).
