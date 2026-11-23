@@ -6379,7 +6379,11 @@ class Brain:
             region.note_backstop_fold()
         blocks_before = region.blocks
         max_tokens = self.config.history_summary_max_tokens
-        input_tokens = approx_region_tokens(text, region.scale)
+        #: BRIEF 605: the request carries the prior summary as the note the
+        #: turns extend (`fold_prior`), so the deadline is sized on both.
+        prior = region.fold_prior
+        input_tokens = approx_region_tokens(f"{prior}\n{text}" if prior else text,
+                                            region.scale)
         deadline = summary_deadline_s(
             input_tokens, max_tokens,
             floor=self.config.history_summary_deadline_s,
@@ -6428,7 +6432,10 @@ class Brain:
                     completion = await self._summary_completion(
                         # Task 14 Part F.6: the region's own robot label, so the
                         # recap is asked for in the first person as the robot.
-                        messages=summary_messages(text, robot=region.robot_label),
+                        #: BRIEF 605: the new turns are what it is asked
+                        #: about; the prior summary is the note they extend.
+                        messages=summary_messages(text, robot=region.robot_label,
+                                                  prior=prior),
                         max_tokens=max_tokens, deadline=deadline,
                         session_id=session_id, exempt=exempt,
                         priority=0 if edge else 1, tier=tier)
@@ -6457,14 +6464,32 @@ class Brain:
             #: written, and the turns stay in the region for the next seal to
             #: fold again (`SessionHistory.refuse_summary`).
             refused = region.summary_refusal(body, upto)
-            if refused is not None:
+            if refused is not None and edge:
+                #: BRIEF 605: AT THE HARD EDGE A REFUSED FOLD'S TURNS LEAVE THE
+                #: PROMPT'S HISTORY UNSUMMARISED -- A CORRECTNESS BOUND, NOT A
+                #: TUNING ONE. Here the next request cannot be made until the
+                #: region is smaller (`_history_at_hard_edge`: the last prompt
+                #: plus the reply cap reaches `max_model_len`), and an echo here
+                #: would have no end: so the oldest turns, the ones this fold
+                #: was given, go from the region without a summary, the rows
+                #: whole and recall reaching them, and the reply is made. The
+                #: only place a turn is dropped unsummarised; one WARNING.
+                dropped = region.drop_unsummarised(upto)
+                error = f"refused: {refused}"
+                result.update({"refused": refused, "dropped_unsummarised": dropped,
+                               "finish_reason": completion.finish_reason})
+                log.warning("history: the fold of session %s at the context's hard edge "
+                            "was refused (%s); %d turn(s) left the prompt's history "
+                            "unsummarised so the reply can be made (their rows are whole "
+                            "and recall reaches them)", session_id, refused, dropped)
+            elif refused is not None:
                 region.refuse_summary()
                 error = f"refused: {refused}"
                 result.update({"refused": refused,
                                "finish_reason": completion.finish_reason})
                 log.info("history: the fold of session %s was not written (%s); its %d "
-                         "turn(s) stay in the region and the next seal folds them",
-                         session_id, refused, turns)
+                         "turn(s) stay in the region and the next seal folds them "
+                         "from the new turns alone", session_id, refused, turns)
             else:
                 folded = region.install_summary(body, upto)
                 if not folded:
@@ -6535,6 +6560,9 @@ class Brain:
                      region.summary[:300].replace("\n", " | "))
             # The region's first bytes have changed, so nothing of it is cached
             # any more: re-seal and re-warm before the next turn arrives.
+            result["reseal"] = await self.reseal_history(session_id, throttle=False)
+        elif result.get("dropped_unsummarised"):
+            #: BRIEF 605: the hard edge's drop moved the region's first bytes too.
             result["reseal"] = await self.reseal_history(session_id, throttle=False)
         return result
 

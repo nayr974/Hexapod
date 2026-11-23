@@ -1557,16 +1557,17 @@ def test_a_re_summary_carries_the_prior_summary_and_the_two_newest_replies(store
     first_verbatim = list(region.summary_verbatim)
     assert first_verbatim
 
-    # The next fold's prompt carries the first summary at the front of it.
+    # The next fold's request carries the first summary: since brief 605 as
+    # the note its turns extend (`fold_prior`), not as part of their text.
     for n in range(5, 9):
         turn_and_seal(asm, store, n)
     region.summary_at = None  # the minute-long floor is not what is under test
     assert region.needs_summary
     sent, upto, _turns = region.begin_summary()
-    assert "First: I asked about gaits." in sent, "the prior summary is folded forward"
-    assert SUMMARY_REGISTER.format(robot=DEFAULT_ROBOT_LABEL) in sent
-    for line in first_verbatim:
-        assert line in sent
+    assert region.fold_prior == "First: I asked about gaits."
+    request = summary_messages(sent, robot=DEFAULT_ROBOT_LABEL, prior=region.fold_prior)
+    assert "First: I asked about gaits." in request[-1]["content"], \
+        "the prior summary is folded forward"
 
     region.install_summary("Second: I answered about the kitchen too.", upto)
     asm.seal_history(SESSION, stub_tokens)

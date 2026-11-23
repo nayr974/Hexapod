@@ -1,0 +1,43 @@
+{
+ "source": "Tier A on gx10-1 (qwen3.8-flash-next, /v1/chat/completions, temperature 0, enable_thinking false, max_tokens 256), 2026-11-23, brief 605: the replies to the two requests test_605's first test builds, keyed by sha256 of the messages",
+ "room": [
+  "Um I'm gonna take the mark eight random combats for one HP enemies. Okay.",
+  "Okay.",
+  "I think this is the one",
+  "Mm.",
+  "No",
+  "I don't want an extra card.",
+  "Actually that one's fine.",
+  "Well",
+  "Many things to kill 'em with.",
+  "Nope, I don't have any more attacks.",
+  "That's it.",
+  "I have no attacks.",
+  "Uh I have two. How can we?",
+  "Please.",
+  "We did that I did L and B.",
+  "Co",
+  "How do you",
+  "Kira.",
+  "Oh this guy. So that's not too bad.",
+  "This guy can hurt.",
+  "Are you in your",
+  "Honorable?",
+  "Yeah, I'm just",
+  "So wonderful and never gonna be not wonderful."
+ ],
+ "named": [
+  "combats",
+  "extra card",
+  "Kira",
+  "wonderful"
+ ],
+ "replies": {
+  "1e7b031ee4c4eb700c6539d5fbf926ea09d1b86d1b6e1d684d8b89e29371ddff": "I noted Ryan scratching his shoulder during the Audi video talk.\nI recalled March 13-24 plans with Chester and Dad.\nI remembered centralizing contracts after 10 years.\nI heard about Mom's pills and green motherboard confusion.\nI listened to chatter on capacitors, a weapon, and painterloader hay.\nI heard \"chef territory\" regarding appliances and pasta boiling.\nI noted complaints about chewy, salty, greasy farmers sausages.\nI said I'd stop bringing up Wingspan and focus on Slide.\nI said I was muting my microphone.\nI heard room chatter about elites, damage, and a battle plan.",
+  "21d5133b41954ba2c69383e1cac89cb444bcd5898d2572b8798381464b0b894d": "I noted Ryan scratching his shoulder and March 13-24 plans with Chester and Dad.\nI recalled centralizing contracts and heard about Mom's pills and green motherboard confusion.\nI listened to chatter on capacitors, a weapon, and painterloader hay.\nI heard \"chef territory\" regarding appliances and complaints about chewy, salty, greasy farmers sausages.\nI said I'd stop bringing up Wingspan, focus on Slide, and mute my microphone.\nI heard room chatter about elites, damage, and a battle plan.\nI heard someone taking mark eight random combats for one HP enemies.\nI heard them reject an extra card but accept another, noting many things to kill with.\nI heard them say they had no attacks left, then two, mentioning L and B.\nI heard them ask about Kira, note a guy who can hurt, and ask if I was in my Honorable.\nI heard them say they were just wonderful and never gonna be not wonderful."
+ },
+ "shapes": {
+  "1e7b031ee4c4eb700c6539d5fbf926ea09d1b86d1b6e1d684d8b89e29371ddff": "pre-605 (6a048de4): the prior summary handed back",
+  "21d5133b41954ba2c69383e1cac89cb444bcd5898d2572b8798381464b0b894d": "605: the note extended"
+ }
+}

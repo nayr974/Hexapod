@@ -155,7 +155,9 @@ async def test_a_fold_that_returns_the_prior_summary_leaves_its_turns(store, mon
     await brain.per_turn_seal(SESSION)
     assert len(brain.gateway.completions) == asked + 1
     assert region.summaries == 2
-    assert region.summary.startswith("They talked about the card game")
+    # BRIEF 605: the rerun after a refusal recaps the turns alone and its
+    # block is joined to the prior summary, which it extends.
+    assert region.summary == prior + "\n" + "They talked about the card game; I listened."
     again = _folded_lines(brain.gateway.completions[-1])
     assert set(given) <= set(again), "the turns the echo left are folded now"
     system = _system(brain)

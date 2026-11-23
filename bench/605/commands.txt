@@ -1,0 +1,19 @@
+Brief 605 bench, raw output only (2026-11-23, gx10-2 worktree w605). Harness scripts kept in
+the session scratch dir, not here. Every request: one at a time, sequential, temperature 0,
+enable_thinking false, max_tokens 256, priority 1, sent directly to the engine; no store write.
+Tier A: gx10-1 127.0.0.1:18300 (qwen3.8-flash-next, argv of container qwen38-flash), via ssh.
+Tier B: 192.168.88.3:8004 (tier-b, Qwen3.6-35B-A3B, unit tier-b-qwen36-a3b); MemAvailable 40.9 GiB
+before and after (floor 20 GiB checked before each request).
+Population: ledger source='gateway' ts>='2026-11-17T00:00:00Z', event history_summary, ok, per session
+in id order; echo = chars and completion_tokens equal the previous fold's and turns>0: 102 of 239.
+Inputs rebuilt from turns rows (ids > 27036, sessions reachy/reachy-iv) with brain's SessionHistory,
+chained by each fold's logged turn count, re-anchored at each "adopted the persisted summary (... up to
+row N)" brain.log line. Priors: exact where known (state rows, logs <=300 chars), else the chain's own
+Tier A regeneration (pass1, old shape); token-exact on 21/249, within 2% on 180/249.
+step1_ablation_tierA.json   five 11-23 reachy echoes (prior = state.history.summary.reachy, exact):
+  A_old 5/5 echo; B_noprior 0/5; C_prior_after 0/5; D_budget20 0/5 (kept all 10 prior lines);
+  E_instr_after 2/5; F_new 0/5.
+pass1_old_shape_chain_tierA.json  old shape, all 249 folds: the 102 echoed inputs echo again 60/102.
+new_shape_tierA.json   new shape (605 summary_messages): 2/102 echo.  First two rows: test fixture.
+old_and_new_shape_tierB.json      old 27/102 echo; new 1/102 echo.
+rerun_alone_*.json     the 605 rerun shape (turns alone) on the 3 new-shape echoes: 0/3 echo.

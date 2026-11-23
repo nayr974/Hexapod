@@ -564,6 +564,40 @@ SUMMARY_INSTRUCTION = (
     "asked to have remembered. Add nothing that is not in it."
 )
 
+#: BRIEF 605: THE FOLD SUMMARISES WHAT IT IS GIVEN. The shape of a fold over a
+#: region that already has a summary. Until 605 the prior summary rode at the
+#: FRONT of the "conversation below", above the new turns, under an instruction
+#: to recap it "oldest first" in at most ten lines: the prior summary is itself
+#: ten such lines, so the recap the model was asked for was the one it had in
+#: front of it, and on gx10-1 102 of 239 folds since 11-17 handed it back
+#: unchanged (on the five 11-23 `reachy` echoes rebuilt from their rows, Tier A
+#: echoed 5 of 5 again; with the prior summary taken out it echoed none, and
+#: with the budget doubled it kept the prior's ten lines and wrote the new
+#: turns after them). Now the prior summary is labelled as MY NOTE SO FAR, the
+#: material to be extended; the new turns follow it under their own heading;
+#: and the instruction comes LAST, asks about the new turns, and splits the
+#: line budget so the note so far is shortened to make room for them. On the
+#: 102 echoed inputs replayed (bench/605): Tier A 60 echoes in the old shape,
+#: 2 in this one; Tier B 27 and 1; the rerun over the turns alone, 0 of 3.
+SUMMARY_PRIOR_HEADING = (
+    "My note so far on this conversation. It covers what was said before the "
+    "lines below, and it is out of date:"
+)
+SUMMARY_SINCE_HEADING = "What has been said since my note, oldest first, one line each:"
+SUMMARY_EXTEND_INSTRUCTION = (
+    "Rewrite my note so it covers what has been said since. At most "
+    "{sentences} short lines, oldest first, in the first person as {robot}: "
+    "shorten the note so far to at most {kept} lines and give the rest to what "
+    "has been said since -- what they said and what I said, both sides, in my "
+    "own voice (\"I asked\", \"they told me\", \"I said\"). Keep names, "
+    "numbers, preferences, commitments and anything the person asked to have "
+    "remembered. Add nothing that is in neither."
+)
+
+#: BRIEF 605: the joint between a summary and the block a refused fold's rerun
+#: wrote from the new turns alone (`SessionHistory.begin_summary`).
+SUMMARY_JOIN = "\n"
+
 #: How many lines the summary may run to, and the token bound on the reply.
 #: `BRAIN_HISTORY_SUMMARY_MAX_TOKENS` is the second one's knob: it has to fit
 #: inside one block (1,568 tokens on gx10-1) with room for the turns that
@@ -1074,7 +1108,8 @@ def _iso_minus(stamp: str, seconds: float) -> str | None:
 
 def summary_messages(region_text: str, *, lines: int = DEFAULT_SUMMARY_LINES,
                      chars: int = SUMMARY_INPUT_CHARS,
-                     robot: str = DEFAULT_ROBOT_LABEL) -> list[dict[str, str]]:
+                     robot: str = DEFAULT_ROBOT_LABEL,
+                     prior: str = "") -> list[dict[str, str]]:
     """The whole summary prompt: the region's text in, a bounded recap out.
 
     Deliberately the smallest faithful thing. No persona file, no tools, no
@@ -1088,9 +1123,27 @@ def summary_messages(region_text: str, *, lines: int = DEFAULT_SUMMARY_LINES,
     the other person. Part F.0 measured what the third-person prompt cost --
     ten summary lines each beginning "Ryan ...", and nine consecutive replies
     of "I hear you."
+
+    BRIEF 605: `prior` is the summary the region already has, when the fold
+    is to extend it (`SessionHistory.fold_prior`). It is then NOT part of the
+    conversation to recap: it goes first as the note so far, the new turns
+    follow under their own heading, and the instruction comes last and asks
+    about them (`SUMMARY_EXTEND_INSTRUCTION`; why at its definition). With no
+    prior -- the day's first fold, or a refused fold's rerun over the new
+    turns alone -- the request is the recap of `region_text` it always was.
     """
     body = (region_text or "")[:chars]
     name = robot or DEFAULT_ROBOT_LABEL
+    note = (prior or "").strip()
+    if note:
+        kept = max(1, int(lines) // 2)
+        return [
+            {"role": "system", "content": SUMMARY_SYSTEM.format(robot=name)},
+            {"role": "user",
+             "content": SUMMARY_PRIOR_HEADING + "\n\n" + note + "\n\n"
+             + SUMMARY_SINCE_HEADING + "\n\n" + body + "\n\n"
+             + SUMMARY_EXTEND_INSTRUCTION.format(sentences=lines, kept=kept, robot=name)},
+        ]
     return [
         {"role": "system", "content": SUMMARY_SYSTEM.format(robot=name)},
         {"role": "user",
@@ -1377,6 +1430,16 @@ class SessionHistory:
         #: `turns.id`, claimed by `begin_summary`. `summary_refusal` accepts an
         #: output only for the region its input was read from.
         self._fold_input: tuple[int, int] | None = None
+        #: BRIEF 605: the summary the fold in flight was asked to EXTEND
+        #: (`summary_messages(prior=)`), or "" when it recaps its turns alone;
+        #: and the input of the last fold that was refused, or None. While a
+        #: refusal stands the next fold is not the request that was refused:
+        #: it is given the new turns ALONE, and its block is joined to the
+        #: summary (`_fold_joins`). Region state, cleared by the fold that
+        #: lands; not a count.
+        self.fold_prior = ""
+        self._fold_refused: tuple[int, int] | None = None
+        self._fold_joins = False
         self.summary_failures = 0
         #: Task 14 Part F.6: the robot's own last replies before the fold,
         #: rendered as quoted lines and kept INSIDE the summary block, so a
@@ -1487,6 +1550,9 @@ class SessionHistory:
         self.summarised = 0
         self.summary_in_flight = False
         self._fold_input = None
+        self.fold_prior = ""
+        self._fold_refused = None
+        self._fold_joins = False
         self.summary_failures = 0
         self.summary_upto = 0
         self.summary_retry_at = 0.0
@@ -2103,16 +2169,29 @@ class SessionHistory:
         never had a chance. Folding the oldest half keeps the prompt bounded
         whatever the ceiling is, keeps the newest half **verbatim**, and leaves
         a region that is the summary block plus the turns nobody has finished
-        talking about. An existing summary rides along at the front of the
-        text, so a second summary condenses the first rather than dropping it.
+        talking about.
+
+        BRIEF 605: the text is the TURNS the fold takes, and nothing else. An
+        existing summary is not in it: it is `fold_prior`, which the request
+        carries as the note the turns extend (`summary_messages(prior=)`), so
+        a second summary still condenses the first rather than dropping it,
+        but the model is asked about the new turns, not handed a recap to
+        recap. And a fold claimed while a refusal stands (`refuse_summary`)
+        is NOT the request that was refused: `fold_prior` is empty, the model
+        recaps the new turns alone, and `install_summary` joins that block to
+        the summary as a second block (`_fold_joins`).
         """
         cut = self.summary_split(fraction)
-        parts = [HISTORY_HEADER, "", HISTORY_INTRO]
-        parts += self.summary_block_lines()
-        parts += [""] + [e.line for e in self.entries[:cut]]
+        lines = [e.line for e in self.entries[:cut]]
+        self._fold_joins = bool(self.summary) and self._fold_refused is not None
+        self.fold_prior = "" if self._fold_joins else self.summary
+        if self.fold_prior:
+            text = "\n".join(lines)
+        else:
+            text = "\n".join([HISTORY_HEADER, "", HISTORY_INTRO, "", *lines])
         self.summary_in_flight = True
         self._fold_input = (self.entries[0].row_id, self.entries[cut - 1].row_id)
-        return "\n".join(parts), self.entries[cut - 1].row_id, cut
+        return text, self.entries[cut - 1].row_id, cut
 
     def summary_refusal(self, text: str, upto_row_id: int) -> str | None:
         """BRIEF 604: why this fold's output may not replace the turns, or None.
@@ -2155,11 +2234,51 @@ class SessionHistory:
         what it was. Not a failure, so no backoff; not a deferral, so no retry
         is armed: the region is still at its ceiling, so the next seal finds
         the fold due again by its own state (`needs_summary`), with whatever
-        the room has said since in its input. No counter, timer or cap."""
+        the room has said since in its input. No counter, timer or cap.
+
+        BRIEF 605: and that next fold is not this request again. The refusal
+        is remembered (`_fold_refused`) until a fold lands, and while it
+        stands `begin_summary` gives the model the new turns alone and the
+        block it writes is joined to the summary."""
         self.summary_in_flight = False
+        self._fold_refused = self._fold_input or self._fold_refused
         self._fold_input = None
         self.summary_retry_at = 0.0
         self.fold_wait_until = 0.0
+
+    def drop_unsummarised(self, upto_row_id: int) -> int:
+        """BRIEF 605: AT THE CONTEXT'S HARD EDGE, A REFUSED FOLD'S TURNS LEAVE
+        THE PROMPT'S HISTORY WITHOUT A SUMMARY. A CORRECTNESS BOUND, NOT A
+        TUNING ONE: at the edge (`Brain._history_at_hard_edge`) the next
+        request cannot be made at all until the region is smaller, and the
+        fold that would have made it smaller was refused (`summary_refusal`),
+        so the oldest turns -- the ones that fold was given, up to
+        `upto_row_id` -- go. THE ONLY PLACE A `per_turn` REGION DROPS A TURN
+        UNSUMMARISED. Nothing is deleted: the `turns` rows are whole and
+        recall reaches them; the summary stays what it was and so does
+        `summary_upto`, because no summary covers them. The seal is cleared,
+        as an install clears it, so the caller re-seals. Returns how many
+        entries left; the caller logs one WARNING with that count."""
+        self.summary_in_flight = False
+        self._fold_input = None
+        self._fold_joins = False
+        self.fold_prior = ""
+        dropped = 0
+        while self.entries and self.entries[0].row_id <= int(upto_row_id):
+            gone = self.entries.pop(0)
+            self.lines_words -= gone.words
+            dropped += 1
+        if dropped:
+            self.dropped += dropped
+            self._sealed_text = ""
+            self.sealed_entries = 0
+            self._seal_marks = []
+            self.sealed_blocks = 0
+            self.sealed_filler_words = 0
+            self.sealed_lines_words = 0
+            self.sealed_tokens = 0
+            self._text = None
+        return dropped
 
     def install_summary(self, text: str, upto_row_id: int,
                         *, now: float | None = None) -> int:
@@ -2183,6 +2302,13 @@ class SessionHistory:
             #: why; this is the guard no caller can skip.
             return 0
         self._fold_input = None
+        if self._fold_joins and self.summary:
+            #: BRIEF 605: a refused fold's rerun recapped the new turns ALONE;
+            #: its block is joined to the summary, which it extends.
+            body = self.summary + SUMMARY_JOIN + body
+        self._fold_refused = None
+        self._fold_joins = False
+        self.fold_prior = ""
         stamp = time.time() if now is None else now
         folded = 0
         replies: list[str] = []
