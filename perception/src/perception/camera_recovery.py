@@ -372,6 +372,14 @@ APP_STATUS_PATH = "/api/apps/current-app-status"
 START_PATH = "/api/apps/start-app/"
 SHELL_STATUS_PATH = "/status"
 
+#: THE APP RUNG 2 STARTS AFTER THE DAEMON RESTART, AND IT IS THE ROUTE'S OWN
+#: STEP (brief 601): `POST <daemon>:8000/api/apps/start-app/body`, the name the
+#: body is deployed under. Rung 1 reads the name off `/status` because it
+#: starts back what it stopped; after a daemon restart `/status` on :8765 has
+#: no app behind it to answer (11-23 07:35:48Z: daemon active, no app, :8765
+#: not listening), so there is nothing to read and the route's name is used.
+BODY_APP = "body"
+
 #: How often a poll is taken while a phase waits, in seconds -- the hand
 #: tool's own `POLL_EVERY_S` (`tools/camera_wayback.sh:108`, default 2). The
 #: tick runs at 15 Hz and the daemon is not polled at 15 Hz.
@@ -529,6 +537,10 @@ _PHASE_AWAIT_STOPPED = "await-stopped"
 _PHASE_START = "start"
 _PHASE_AWAIT_RUNNING = "await-running"
 _PHASE_SSH = "ssh"
+#: RUNG 2, AFTER THE RESTART: wait (inside `DAEMON_CEILING_S`, the deadline set
+#: at firing) for the daemon to answer `current-app-status`, then start the app
+#: unless it already runs (brief 601).
+_PHASE_AWAIT_DAEMON = "await-daemon"
 _PHASE_AWAIT_FRAME = "await-frame"
 
 #: The app states that mean "still on its way" while waiting for a stop, and
@@ -584,8 +596,9 @@ _WALK_FIELDS: tuple[str, ...] = (
 #: `health.fault_since_ts` differs from `_episode`: a new outage resets the
 #: climb. `_episode` is REPLACED there rather than emptied, which is the same
 #: event; `_rungs_done`, `_rowed` and `_blocked` are `.clear()`ed in those same
-#: three lines.
-_EPISODE_FIELDS: tuple[str, ...] = ("_episode", "_rungs_done", "_rowed", "_blocked")
+#: lines and `_needs_person` is set back to None beside them.
+_EPISODE_FIELDS: tuple[str, ...] = (
+    "_episode", "_rungs_done", "_rowed", "_blocked", "_needs_person")
 
 #: THE BOX'S OWN STATE, AND IT DELIBERATELY SURVIVES AN EPISODE: the rate bound
 #: and the cooldown are about this box over the last hour and not about this
@@ -817,6 +830,10 @@ class CameraRecoveryLadder:
         self._attempts: list[float] = []
         #: When the cooldown rung 3 started ends, monotonic.
         self._cooldown_until: float | None = None
+        #: WHICH HALF OF RUNG 2's WAY BACK FAILED, for rung 3's line (brief
+        #: 601): the app START after the daemon restart, or the CAMERA with the
+        #: app running. None until rung 2's walk ends without a frame.
+        self._needs_person: str | None = None
 
         # the walk in flight
         self._phase: str | None = None
@@ -879,6 +896,7 @@ class CameraRecoveryLadder:
             #: second actuator, and last outage's ABSENT reading is not an
             #: answer about this one.
             self._blocked.clear()
+            self._needs_person = None
         if since_ts is None or health.state == CAMERA_OK:
             return None
         if not self._armed():
@@ -1054,13 +1072,17 @@ class CameraRecoveryLadder:
         self._cooldown_until = now + COOLDOWN_S
         self._rungs_done.add(RUNG_GIVE_UP)
         climb = self._climb_words()
+        #: WHICH ONE, ON THE LINE (brief 601): the start after the daemon
+        #: restart, or the camera with the app up. Absent when rung 2 never
+        #: walked past its restart, and then the climb words say why.
+        which = "" if self._needs_person is None else f"; needs a person: {self._needs_person}"
         log.critical(
             "camera recovery: GIVING UP on the head camera: %s, and no fresh frame "
-            "came. It has been faulted (%s) for %.0f s, past %.3f s. Nothing further "
+            "came%s. It has been faulted (%s) for %.0f s, past %.3f s. Nothing further "
             "will be attempted for %.0f s. This needs a person.",
-            climb, health.state, health.fault_s, RUNG3_AFTER_S, COOLDOWN_S)
+            climb, which, health.state, health.fault_s, RUNG3_AFTER_S, COOLDOWN_S)
         return self._row(RUNG_GIVE_UP, OUTCOME_COOLING_DOWN, health,
-                         why=(f"{climb} and no fresh frame came; "
+                         why=(f"{climb} and no fresh frame came{which}; "
                               f"nothing further for {COOLDOWN_S:.0f} s"),
                          extra={"cooldown_left_s": round(COOLDOWN_S, 3)})
 
@@ -1240,12 +1262,22 @@ class CameraRecoveryLadder:
                     url, status, f" ({error})" if error else "",
                     health.state, health.fault_s)
         if error is not None or status is None or status >= 400:
-            return self._verdict(OUTCOME_NO_FRAME, health,
-                                 why=f"the stop POST answered {status} ({error})")
+            #: A STOP IS ALWAYS FOLLOWED BY A START (brief 601): a stop that
+            #: answered badly may still have landed, and a start of an app that
+            #: still runs is refused harmlessly.
+            return self._start_anyway(f"the stop POST answered {status} ({error})")
         self._steps.append("stop posted")
         self._phase = _PHASE_AWAIT_STOPPED
         self._deadline = now + STOP_CEILING_S
         self._next_poll = now + POLL_EVERY_S
+        return None
+
+    def _start_anyway(self, reason: str) -> None:
+        """RUNG 1 NEVER ENDS ON ITS STOP (brief 601). Once the stop has been
+        issued, a failure before the start goes to the start and not to the
+        verdict, so the walk's last request is always the start."""
+        self._steps.append(f"stop not confirmed: {reason}")
+        self._phase = _PHASE_START
         return None
 
     def _fire_daemon(self, health: CameraHealth, now: float) -> dict[str, Any] | None:
@@ -1275,6 +1307,8 @@ class CameraRecoveryLadder:
             return self._step_stop(health, now)
         if phase == _PHASE_SSH:
             return self._step_ssh(health, now)
+        if phase == _PHASE_AWAIT_DAEMON:
+            return self._step_await_daemon(health, now)
         if phase == _PHASE_AWAIT_STOPPED:
             return self._step_await(health, now, stopping=True)
         if phase == _PHASE_START:
@@ -1290,22 +1324,70 @@ class CameraRecoveryLadder:
         log.warning("camera recovery: rung 2, `%s` -> rc %s %s",
                     " ".join(DAEMON_RESTART_COMMAND), rc, text)
         self._rungs_done.add(RUNG_DAEMON_RESTART)
-        if rc != 0:
+        if rc is None:
+            #: A RESTART THAT DID NOT FINISH MAY STILL HAVE HAPPENED (brief 601):
+            #: the daemon may be coming back without its app, so the walk goes
+            #: on to the daemon wait, the start and the frame exactly as after a
+            #: clean exit. Its row stays distinct by its first step.
+            self._steps.append(f"daemon restart timed-out ({text or '<no output>'})")
+        elif rc != 0:
             # A NON-ZERO EXIT AT FIRING TIME IS ITS OWN READING. Step 0's 0 was
             # `sudo -n true`; this is the first exit code of the real command.
             return self._verdict(OUTCOME_REFUSED_FIRING, health,
                                  why=(f"ssh/sudo exited {rc}: {text or '<no output>'}. Step "
                                       "0 proved non-interactive sudo for `true`, not for "
                                       f"`{' '.join(DAEMON_RESTART_COMMAND)}`"))
-        self._steps.append("daemon restart issued")
-        self._phase = _PHASE_AWAIT_FRAME
-        self._deadline = now + CAMERA_CEILING_S
+        else:
+            self._steps.append("daemon restart issued")
+        #: THE RESTART STOPPED THE APP, SO THE WALK STARTS IT (brief 601): on
+        #: 11-23 the daemon came back active with no app, and a frame wait
+        #: alone left the body down for hours. The deadline stays the one
+        #: `_fire_daemon` set, `DAEMON_CEILING_S` from firing.
+        self._app = BODY_APP
+        self._phase = _PHASE_AWAIT_DAEMON
+        self._next_poll = now + POLL_EVERY_S
+        return None
+
+    def _step_await_daemon(self, health: CameraHealth, now: float) -> dict[str, Any] | None:
+        """RUNG 2, AFTER THE RESTART: THE DAEMON ANSWERS, THEN THE START.
+
+        A daemon still coming up refuses the connection, so a non-answer is
+        polled again until `DAEMON_CEILING_S` (from firing) passes; then the
+        start could not be issued and the verdict says so. An app the daemon
+        already runs is not started twice: the walk goes to the frame wait.
+        """
+        if self._deadline is not None and now >= self._deadline:
+            return self._verdict(
+                OUTCOME_NO_FRAME, health,
+                why=(f"ceiling: {DAEMON_CEILING_S:.0f} s passed waiting for the daemon "
+                     f"to answer after its restart, so start-app/{self._app} was never "
+                     "issued"))
+        if now < self._next_poll:
+            return None
+        self._next_poll = now + POLL_EVERY_S
+        status, body, error = self._get(f"{self.daemon_base}{APP_STATUS_PATH}",
+                                        self._cfg.timeout_s)
+        if error is not None or status != 200:
+            return None                          # still coming up
+        state = _app_state(body)
+        if any(s in state for s in _RUNNING_STATES):
+            self._steps.append("app running")
+            self._phase = _PHASE_AWAIT_FRAME
+            self._deadline = now + CAMERA_CEILING_S
+            return None
+        if any(s in state for s in ("starting", "stopping")):
+            return None                          # on its way; poll again
+        self._steps.append(f"daemon answered (state {state!r})")
+        self._phase = _PHASE_START
         return None
 
     def _step_await(self, health: CameraHealth, now: float, *,
                     stopping: bool) -> dict[str, Any] | None:
         ceiling = STOP_CEILING_S if stopping else START_CEILING_S
         if self._deadline is not None and now >= self._deadline:
+            if stopping:
+                return self._start_anyway(
+                    f"ceiling: {ceiling:.0f} s passed waiting for the app to stop")
             return self._verdict(
                 OUTCOME_NO_FRAME, health,
                 why=(f"ceiling: {ceiling:.0f} s passed waiting for the app to "
@@ -1318,11 +1400,16 @@ class CameraRecoveryLadder:
         if error is not None or status != 200:
             # A DAEMON THAT WILL NOT ANSWER IS STATE UNKNOWN, never "not
             # running" -- the hand tool's own rule, and a 400 is state unknown.
+            if stopping:
+                return self._start_anyway(
+                    f"GET {APP_STATUS_PATH} answered {status} ({error}); state UNKNOWN")
             return self._verdict(OUTCOME_NO_FRAME, health,
                                  why=f"GET {APP_STATUS_PATH} answered {status} ({error}); "
                                      "a daemon that will not answer is state UNKNOWN")
         state = _app_state(body)
         if any(bad in state for bad in _ERROR_STATES):
+            if stopping:
+                return self._start_anyway(f"the daemon reports a terminal error state ({state!r})")
             return self._verdict(OUTCOME_NO_FRAME, health,
                                  why=f"the daemon reports a terminal error state ({state!r})")
         if stopping:
@@ -1448,6 +1535,14 @@ class CameraRecoveryLadder:
         if outcome in (OUTCOME_FRAME_RETURNED, OUTCOME_NO_FRAME, OUTCOME_REFUSED_FIRING,
                        OUTCOME_UNAVAILABLE):
             self._rungs_done.add(rung)
+        if rung == RUNG_DAEMON_RESTART and outcome == OUTCOME_NO_FRAME:
+            #: WHICH HALF FAILED, for rung 3's line (brief 601). The frame wait
+            #: is reached only with the app confirmed running; every other
+            #: phase after the restart is the start's.
+            self._needs_person = (
+                f"the CAMERA gave no fresh frame with the app running after the "
+                f"daemon restart ({why})" if self._phase == _PHASE_AWAIT_FRAME else
+                f"the app START after the daemon restart failed ({why})")
         row = self._row(rung, outcome, health, why=why, extra=extra)
         self._clear_walk()
         return row
@@ -1519,6 +1614,7 @@ __all__ = [
     "ATTEMPTS_PER_HOUR",
     "BOUND_RULE",
     "BOUND_S",
+    "BODY_APP",
     "BRAIN_CAMERA_HEAL_WRITER",
     "CAMERA_CEILING_S",
     "COOLDOWN_S",

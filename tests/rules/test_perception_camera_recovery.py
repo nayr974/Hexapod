@@ -1089,6 +1089,172 @@ def test_rung_2_that_fires_clean_waits_for_a_frame_and_rung_3_gives_up(monkeypat
 
 
 # =====================================================================
+# 4b. brief 601: the rung that stops the body starts it again
+# =====================================================================
+
+
+class DaemonRestart(SshRecorder):
+    """Rung 2's spawner, and what the real `systemctl restart` does to the fake.
+
+    The 2026-11-23 07:35:48Z restart left the daemon active with NO app
+    running and :8765 not listening (brief 601): the daemon does not start the
+    app it lost. So a clean exit here also puts the fake daemon into that
+    state -- `current-app-status` answers the bare `null` -- and `wedged`
+    makes the start it is then asked for answer 400, as the real one does.
+    """
+
+    def __init__(self, *, wedged: bool = False, rc: int | None = 0, text: str = "") -> None:
+        super().__init__(rc=rc, text=text)
+        self.bot: FakeRobot | None = None
+        self.wedged = wedged
+
+    def __call__(self, argv: tuple[str, ...], timeout: float) -> tuple[int | None, str]:
+        assert self.bot is not None, "the restart stub was never handed its robot"
+        self.bot.state = None
+        self.bot.app = None
+        self.bot.wedged = self.wedged
+        return super().__call__(argv, timeout)
+
+
+def _restarted_with_no_app(monkeypatch, pi, ssh: DaemonRestart):
+    def build() -> FakeRobot:
+        bot = pi()
+        ssh.bot = bot
+        return bot
+    out = _to_rung_2(monkeypatch, build,
+                     env={SSH_KEY_ENV: "/k", SSH_TARGET_ENV: "pollen@host"}, run_ssh=ssh)
+    assert len(ssh.argvs) == 1, "rung 2 did not fire"
+    return out
+
+
+def _posts(bot: FakeRobot) -> list[str]:
+    return [p for m, p in bot.calls if m == "POST"]
+
+
+def test_601_a_daemon_restarted_with_no_app_is_started_and_passes_on_frames(
+        monkeypatch, pi):
+    """BRIEF 601, ARM 1. The daemon restarted and no app came with it: the
+    ladder issues the route's own start (`start-app/body`) and the rung
+    passes when a fresh frame arrives -- no give-up, nobody needed.
+
+    PRE-FIX: after the restart rung 2 only waited for a frame, so no start was
+    ever posted and the body stayed down (the 11-23 outage)."""
+    ssh = DaemonRestart()
+    bot, ladder, ledger, tick, clock = _restarted_with_no_app(monkeypatch, pi, ssh)
+    _run(tick, clock, 10.0)
+    assert _posts(bot) == [f"{START_PATH}body"], bot.calls
+    assert bot.started == ["body"] and bot.state == "running"
+    fresh = [frame_response(7)]
+    fresh.extend(not_modified(7) for _ in range(40))
+    _install(monkeypatch, _script_factory(fresh))
+    _run(tick, clock, 12.0)
+    rows = [r for r in _rows(ledger) if r["rung"] == RUNG_DAEMON_RESTART]
+    assert [r["outcome"] for r in rows] == [OUTCOME_FRAME_RETURNED], rows
+    assert rows[0]["steps"][:2] == ["daemon restart issued", "daemon answered (state '')"]
+    assert "start posted (body)" in rows[0]["steps"]
+    assert "app running" in rows[0]["steps"]
+    #: the outage closed on that frame, and nobody was called for
+    assert tick.ingest.health.fault_since_ts is None
+    assert [r for r in _rows(ledger) if r["rung"] == RUNG_GIVE_UP] == []
+
+
+def test_601_a_refused_start_needs_a_person_and_the_line_names_the_start(
+        monkeypatch, pi, caplog):
+    """BRIEF 601, ARM 2. The start after the restart is refused (the wedged
+    daemon's 400 "An app is already running"): the ladder ends at "needs a
+    person", and the line says it was the START that failed."""
+    ssh = DaemonRestart(wedged=True)
+    bot, ladder, ledger, tick, clock = _restarted_with_no_app(monkeypatch, pi, ssh)
+    caplog.set_level("CRITICAL", logger=cr.log.name)
+    _run(tick, clock, RUNG3_AFTER_S)
+    assert _posts(bot) == [f"{START_PATH}body"], bot.calls
+    assert bot.start_refusals == 1
+    rung2 = [r for r in _rows(ledger) if r["rung"] == RUNG_DAEMON_RESTART]
+    assert [r["outcome"] for r in rung2] == [OUTCOME_NO_FRAME], rung2
+    assert "the start POST answered 400" in rung2[0]["why"]
+    give_up = [r for r in _rows(ledger) if r["rung"] == RUNG_GIVE_UP]
+    assert [r["outcome"] for r in give_up] == [OUTCOME_COOLING_DOWN], give_up
+    why = give_up[0]["why"]
+    assert "needs a person: the app START after the daemon restart failed" in why, why
+    assert "the start POST answered 400" in why, why
+    assert "CAMERA" not in why, why
+    line = [r.getMessage() for r in caplog.records if "GIVING UP" in r.getMessage()]
+    assert len(line) == 1 and "the app START after the daemon restart failed" in line[0], line
+
+
+def test_601_an_app_up_with_no_frames_needs_a_person_and_the_line_names_the_camera(
+        monkeypatch, pi, caplog):
+    """BRIEF 601, ARM 3. The start lands and the app runs, but the camera
+    delivers no fresh frame: "needs a person", and the line says CAMERA."""
+    ssh = DaemonRestart()
+    bot, ladder, ledger, tick, clock = _restarted_with_no_app(monkeypatch, pi, ssh)
+    caplog.set_level("CRITICAL", logger=cr.log.name)
+    #: the camera stays refused for the whole frame wait and past rung 3
+    _run(tick, clock, RUNG3_AFTER_S)
+    assert _posts(bot) == [f"{START_PATH}body"], bot.calls
+    assert bot.started == ["body"] and bot.state == "running"
+    rung2 = [r for r in _rows(ledger) if r["rung"] == RUNG_DAEMON_RESTART]
+    assert [r["outcome"] for r in rung2] == [OUTCOME_NO_FRAME], rung2
+    assert "app running" in rung2[0]["steps"]
+    give_up = [r for r in _rows(ledger) if r["rung"] == RUNG_GIVE_UP]
+    assert [r["outcome"] for r in give_up] == [OUTCOME_COOLING_DOWN], give_up
+    why = give_up[0]["why"]
+    assert "needs a person: the CAMERA gave no fresh frame with the app running" in why, why
+    assert "START" not in why, why
+    line = [r.getMessage() for r in caplog.records if "GIVING UP" in r.getMessage()]
+    assert len(line) == 1 and "the CAMERA gave no fresh frame" in line[0], line
+
+
+def test_601_a_timed_out_restart_still_starts_the_app_and_its_row_says_timed_out(
+        monkeypatch, pi):
+    """BRIEF 601: a restart whose ssh did not finish (rc None, `_run_ssh`'s
+    timeout) may still have restarted the daemon, which then has no app. The
+    walk goes on to the daemon wait, the start and the frame as after a clean
+    exit; the row is told apart by its first step, `timed-out`, and it is not
+    `refused-at-firing`.
+
+    PRE-FIX: rc None was rowed `refused-at-firing` and no start followed."""
+    ssh = DaemonRestart(rc=None, text="timed out after 10 s")
+    bot, ladder, ledger, tick, clock = _restarted_with_no_app(monkeypatch, pi, ssh)
+    _run(tick, clock, 10.0)
+    assert _posts(bot) == [f"{START_PATH}body"], bot.calls
+    assert bot.started == ["body"] and bot.state == "running"
+    fresh = [frame_response(7)]
+    fresh.extend(not_modified(7) for _ in range(40))
+    _install(monkeypatch, _script_factory(fresh))
+    _run(tick, clock, 12.0)
+    rows = [r for r in _rows(ledger) if r["rung"] == RUNG_DAEMON_RESTART]
+    assert [r["outcome"] for r in rows] == [OUTCOME_FRAME_RETURNED], rows
+    steps = rows[0]["steps"]
+    assert steps[0] == "daemon restart timed-out (timed out after 10 s)", steps
+    assert "daemon restart issued" not in rows[0]["steps"]
+    #: AND A REAL NON-ZERO EXIT KEEPS ITS REFUSAL: covered by
+    #: `test_rung_2_refused_at_firing_is_a_distinct_reading_from_unavailable`.
+
+
+def test_601_rung_1_never_ends_on_a_stop(monkeypatch, pi):
+    """BRIEF 601: "a rung never leaves the body with its app stopped as the
+    last thing it did". A stop that is never confirmed (the fake is not
+    reaped, so it sits at `stopping` to the 60 s ceiling) is still followed
+    by the start, and the row says the stop was not confirmed.
+
+    PRE-FIX: the stop ceiling rowed `fired-and-no-frame` with the stop as the
+    walk's last request."""
+    bot = pi()
+    clock, ledger, stage = FakeClock(), LogLedger(), RecordingStage("detect")
+    ladder, cfg = _ladder(bot, clock, run_ssh=SshRecorder())
+    tick = _tick_with(ladder, cfg, clock, ledger, stage)
+    _frozen_then_refused(monkeypatch, clock, ledger, stage, tick)
+    _run(tick, clock, BOUND_S - tick.ingest.health.fault_s + cr.STOP_CEILING_S + 10.0)
+    assert _posts(bot) == [STOP_PATH, f"{START_PATH}body"], bot.calls
+    rows = _rows(ledger)
+    assert [(r["rung"], r["outcome"]) for r in rows] == [
+        (RUNG_APP_WAY_BACK, OUTCOME_NO_FRAME)], rows
+    assert any(s.startswith("stop not confirmed") for s in rows[0]["steps"]), rows[0]["steps"]
+    assert "the start POST answered 400" in rows[0]["why"]
+
+
+# =====================================================================
 # 5. the flap: the per-hour bound, and it is ON the row
 # =====================================================================
 
@@ -1428,7 +1594,7 @@ def test_every_attribute_of_the_ladder_is_enumerated_with_where_it_is_cleared():
     #: the group sizes the comments claim, so a field moved between groups
     #: without its comment moving is a red and not a silent reclassification
     assert len(cr._WALK_FIELDS) == 12
-    assert len(cr._EPISODE_FIELDS) == 4
+    assert len(cr._EPISODE_FIELDS) == 5
     assert len(cr._BOX_FIELDS) == 2
     #: AND A FRESH LADDER HOLDS NO WALK, which is what makes `not` the right
     #: test for "cleared" in every arm that drives one.
