@@ -6434,18 +6434,45 @@ class Brain:
                         priority=0 if edge else 1, tier=tier)
                 finally:
                     self._fold_scope = None
+            #: BRIEF 604: AN ABORTED FOLD WRITES NOTHING. An abort that lands
+            #: after the last token and before the stream has closed takes the
+            #: call from the scope (`DeferrableScope.lost`: a reply coming, or
+            #: his speech onset) without the stream raising, and the text is
+            #: whole. It is still the abort's: the deferral below, the region
+            #: as it was.
+            lost = list(getattr(scope, "lost", ()) or ())
+            if lost:
+                raise AmbientAborted(
+                    f"tier {tier}: history_summary was {AmbientAborted.REASON} "
+                    f"({', '.join(lost)}) before it was installed",
+                    tier=tier, priority=0 if edge else 1, consumer="history_summary")
             usage = completion.usage
             # A reply cut at `max_tokens` ends mid-sentence; drop that line
             # rather than put half a sentence in the system prompt.
             body = summary_body(completion.text or "",
                                 drop_partial=completion.finish_reason == "length")
-            folded = region.install_summary(body, upto)
-            if not folded:
-                raise RuntimeError("the summary came back empty")
-            chars = len(region.summary)
-            result.update({"ok": True, "folded": folded, "chars": chars,
-                           "finish_reason": completion.finish_reason})
-            self._persist_summary(region)
+            #: BRIEF 604: A FOLD CARRIES THE TURNS IT FOLDS. An output not
+            #: made from the turns it replaces -- the prior summary handed
+            #: back unchanged, as Tier A did five times on 11-23 -- is not
+            #: written, and the turns stay in the region for the next seal to
+            #: fold again (`SessionHistory.refuse_summary`).
+            refused = region.summary_refusal(body, upto)
+            if refused is not None:
+                region.refuse_summary()
+                error = f"refused: {refused}"
+                result.update({"refused": refused,
+                               "finish_reason": completion.finish_reason})
+                log.info("history: the fold of session %s was not written (%s); its %d "
+                         "turn(s) stay in the region and the next seal folds them",
+                         session_id, refused, turns)
+            else:
+                folded = region.install_summary(body, upto)
+                if not folded:
+                    raise RuntimeError("the summary came back empty")
+                chars = len(region.summary)
+                result.update({"ok": True, "folded": folded, "chars": chars,
+                               "finish_reason": completion.finish_reason})
+                self._persist_summary(region)
         except asyncio.CancelledError:
             region.fail_summary()
             raise

@@ -1373,6 +1373,10 @@ class SessionHistory:
         self.summaries = 0
         self.summarised = 0
         self.summary_in_flight = False
+        #: BRIEF 604: the turns the fold in flight was GIVEN, as (first, last)
+        #: `turns.id`, claimed by `begin_summary`. `summary_refusal` accepts an
+        #: output only for the region its input was read from.
+        self._fold_input: tuple[int, int] | None = None
         self.summary_failures = 0
         #: Task 14 Part F.6: the robot's own last replies before the fold,
         #: rendered as quoted lines and kept INSIDE the summary block, so a
@@ -1482,6 +1486,7 @@ class SessionHistory:
         self.summaries = 0
         self.summarised = 0
         self.summary_in_flight = False
+        self._fold_input = None
         self.summary_failures = 0
         self.summary_upto = 0
         self.summary_retry_at = 0.0
@@ -2106,7 +2111,55 @@ class SessionHistory:
         parts += self.summary_block_lines()
         parts += [""] + [e.line for e in self.entries[:cut]]
         self.summary_in_flight = True
+        self._fold_input = (self.entries[0].row_id, self.entries[cut - 1].row_id)
         return "\n".join(parts), self.entries[cut - 1].row_id, cut
+
+    def summary_refusal(self, text: str, upto_row_id: int) -> str | None:
+        """BRIEF 604: why this fold's output may not replace the turns, or None.
+
+        A fold's output is accepted only if it was made from the turns it
+        replaces. Three ways it is not:
+
+        * nothing claimed it: no `begin_summary` gave a model these turns, or
+          the region no longer begins with the turn the input began with (it
+          was reset or rebuilt under the call);
+        * it would pop a turn past the last one its input carried;
+        * it is the prior summary unchanged while it folds turns. On gx10-1
+          on 11-23 (04:41Z to 05:43Z) five `reachy` folds were each given 15
+          to 40 new turns and Tier A handed back the 579-character summary it
+          was given, word for word (139 completion tokens each time); the
+          install popped the turns, and the prompt forgot 157 turns of the
+          evening.
+
+        An empty body is not a refusal here: `install_summary` returns 0 for
+        it and the caller treats it as a failed call, as before.
+        """
+        body = summary_body(text)
+        if not body:
+            return None
+        folds = [e for e in self.entries if e.row_id <= int(upto_row_id)]
+        if not folds:
+            return None
+        claim = self._fold_input
+        if claim is None or self.entries[0].row_id != claim[0]:
+            return "it was not made from the turns the region holds"
+        if int(upto_row_id) > claim[1]:
+            return "it would fold turns its input did not carry"
+        if self.summary and body == self.summary:
+            return "it is the prior summary unchanged"
+        return None
+
+    def refuse_summary(self) -> None:
+        """BRIEF 604: the output was refused (`summary_refusal`). NOTHING IS
+        WRITTEN: the turns stay in the region, verbatim, and the summary stays
+        what it was. Not a failure, so no backoff; not a deferral, so no retry
+        is armed: the region is still at its ceiling, so the next seal finds
+        the fold due again by its own state (`needs_summary`), with whatever
+        the room has said since in its input. No counter, timer or cap."""
+        self.summary_in_flight = False
+        self._fold_input = None
+        self.summary_retry_at = 0.0
+        self.fold_wait_until = 0.0
 
     def install_summary(self, text: str, upto_row_id: int,
                         *, now: float | None = None) -> int:
@@ -2124,6 +2177,12 @@ class SessionHistory:
         body = summary_body(text)
         if not body:
             return 0
+        if self.summary_refusal(body, upto_row_id) is not None:
+            #: BRIEF 604: a fold not made from the turns it replaces takes
+            #: none of them. The caller asks `summary_refusal` first and says
+            #: why; this is the guard no caller can skip.
+            return 0
+        self._fold_input = None
         stamp = time.time() if now is None else now
         folded = 0
         replies: list[str] = []
@@ -2195,6 +2254,7 @@ class SessionHistory:
         """
         at = time.time() if now is None else float(now)
         self.summary_in_flight = False
+        self._fold_input = None
         self.summary_failures += 1
         wait = (SUMMARY_RETRY_MIN_S if self.summary_backoff_s <= 0 else
                 min(SUMMARY_RETRY_MAX_S, self.summary_backoff_s * SUMMARY_RETRY_FACTOR))
@@ -2213,6 +2273,7 @@ class SessionHistory:
         """
         at = time.time() if now is None else float(now)
         self.summary_in_flight = False
+        self._fold_input = None
         self.summary_deferred += 1
         self.summary_retry_at = max(self.summary_retry_at, at + max(0.0, float(wait)))
 

@@ -1948,6 +1948,9 @@ async def test_the_region_never_runs_more_than_one_seal_past_the_backstop(store,
     step = 0
     region = None
     for n in range(1, 21):
+        # BRIEF 604: each fold's recap is its own; the prior one handed back
+        # unchanged is refused and folds nothing.
+        brain.gateway.text = f"I recapped the gait talk up to question {n}."
         say(store, SESSION, f"r{n}", f"question {n} {LONG_TURN}",
             f"answer {n} {LONG_TURN}")
         before = region.sealed_blocks if region is not None else 0
