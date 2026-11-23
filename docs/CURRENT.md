@@ -2813,7 +2813,12 @@ kept, 116 refused; questions 34 armed, 44 rearmed, 0 asked (window: 1 noted, 3 r
 scene-vector leg NOT READABLE (no log on success, result lost at the 13:02Z restart; 104,629 vectors): 603;
 notice items 59 since 11-22 13Z, 2 raised, 56 expired. Camera down all window (268 camera_fault), 19 loop_watch.
 RULED: 11-23 IS NIGHT 1 OF 3 for 549 (the links leg ran whole and does not use the camera).
-Next: 601 -> 602 -> 603; the 11-24 08:45Z window read (night 2) (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+601 LANDED (73f108d3, on origin 16:53:28Z 11-23, FULL receipt; DONE to come). 602 BUILT (89e07f1e, held behind
+601): the fold on Tier B, gx10-2, under 598's hold, 1.1-3.7 s against Tier A 8.8 s p50; Tier A only at the hard
+edge. RULED (2026-11-23 16:54Z): a Tier B fold is aborted at his speech onset too (it shares the GPU with STT) unless the
+rows show STT unchanged under overlap. FOUND: six reachy folds 04:41-05:43Z 11-23 wrote the same 579-char
+summary, newer turns dropped from the prompt's history: 604, before 603.
+Next: the 601 DONE; 602 -> 604 -> 603; the 11-24 08:45Z window read (night 2) (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -3254,7 +3259,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 601 (`docs/tasks/601-the-recovery-that-stops-the-body-starts-it-again.md`): NOW; then 602 (`docs/tasks/602-the-history-fold-neither-delays-a-reply-nor-starves.md`); restarts outside the nightly window (08:45-11:45Z); then 603 (`docs/tasks/603-the-nights-work-can-be-read-in-the-morning.md`); then the 11-24 08:45Z window read once the window ends (one message: legs, cards due/written/failed, links retracted/kept/refused/proposed, questions created and raised, loop_watch); 549 waits for a go after three full nights of links counted from the first night after 588 (1 of 3: 11-23), and a second read of the keeps. 476-600 LANDED (600: af1f75ae; 594 nothing landed; 577 reverted, 578 folded into 582); 518, 523, 524, 529, 558, 565, 586, 587 reads; the 11-22 and 11-23 window reads.
+2a. 601 (`docs/tasks/601-the-recovery-that-stops-the-body-starts-it-again.md`): NOW; then 602 (`docs/tasks/602-the-history-fold-neither-delays-a-reply-nor-starves.md`); restarts outside the nightly window (08:45-11:45Z); then 604 (`docs/tasks/604-a-fold-carries-the-turns-it-folds.md`); then 603 (`docs/tasks/603-the-nights-work-can-be-read-in-the-morning.md`); then the 11-24 08:45Z window read once the window ends (one message: legs, cards due/written/failed, links retracted/kept/refused/proposed, questions created and raised, loop_watch); 549 waits for a go after three full nights of links counted from the first night after 588 (1 of 3: 11-23), and a second read of the keeps. 476-600 LANDED (600: af1f75ae; 594 nothing landed; 577 reverted, 578 folded into 582); 518, 523, 524, 529, 558, 565, 586, 587 reads; the 11-22 and 11-23 window reads.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
