@@ -2840,7 +2840,12 @@ new turns alone into a joined second block. At the hard edge a refused fold drop
 one WARNING (`SessionHistory.drop_unsummarised`). Echoes on the 102, old to new: Tier A 60 to 2, Tier B 27 to
 1; rerun 0 of 3 (`bench/605/commands.txt`). About 360 bench calls ran on live Tier A over 75 min.
 603 LANDED (3114cf0e, on origin 21:16:38Z 11-23, LIGHT; DONE to come).
-Next: the 603 DONE; 606; the 11-24 08:45Z window read (night 2) (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+603 DONE (2026-11-23 21:27Z; restart 21:16:56Z 11-23, clean but one web_fetch WARNING on an outside page): the three
+vector legs stamp their result in the jobs table (`nightly:<leg>@<date>`, outcome, yielded flag) at the end,
+yielded or failed; a night now has 33 leg rows, not 30. The 11-23 EmptyCard: the card's own not_about ruling
+removed its only known line; now no card and no failure. The 11-22 one differs (the model named lines that do
+not exist) and is still a failure; noted, unbriefed.
+Next: 606; the 11-24 08:45Z window read (night 2; 33 legs) (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
