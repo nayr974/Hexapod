@@ -457,20 +457,23 @@ def test_the_rung_budgets_are_the_hand_tools_own_ceilings():
     #: `START_CEILING_S` reused as if it had been measured for this, so a real
     #: measurement lands in one place.
     assert "DAEMON_CEILING_S" in cr.__all__
-    assert cr.RUNG2_BUDGET_S == cr.DAEMON_CEILING_S + cr.CAMERA_CEILING_S == 150.0
+    #: brief 606: AND THE START 601 put between them, so rung 2's budget is its
+    #: walk's three ceilings (240 s), not the daemon and the camera alone (150 s)
+    assert cr.RUNG2_BUDGET_S == (cr.DAEMON_CEILING_S + cr.START_CEILING_S
+                                 + cr.CAMERA_CEILING_S) == 240.0
     #: and each rung waits for the one below to have had its whole budget.
     #: `pytest.approx` ON THE TWO DERIVED THRESHOLDS AND NOT ON THE BOUND, and
     #: the asymmetry is a reading and not a convenience: `BOUND_S` is a 3-dp
     #: literal and is exact, while `205.734 + 210.0` is the double
-    #: 415.73400000000004, so the 415.734 / 565.734 the 16:12Z amendment names
-    #: are the DECIMAL values of the sums and not the doubles. Both halves are
+    #: 415.73400000000004, so the 415.734 the 16:12Z amendment names (and
+    #: brief 606's 655.734) are the DECIMAL values of the sums, not the doubles. Both halves are
     #: asserted -- the derivation exactly, the figure to 1e-6 -- so neither a
     #: changed offset nor a changed bound can pass here.
     assert RUNG1_AFTER_S == BOUND_S == 205.734
     assert RUNG2_AFTER_S == BOUND_S + cr.RUNG1_BUDGET_S
     assert RUNG2_AFTER_S == pytest.approx(415.734)
-    assert RUNG3_AFTER_S == BOUND_S + cr.RUNG1_BUDGET_S + cr.RUNG2_BUDGET_S
-    assert RUNG3_AFTER_S == pytest.approx(565.734)
+    assert RUNG3_AFTER_S == RUNG2_AFTER_S + cr.RUNG2_BUDGET_S
+    assert RUNG3_AFTER_S == pytest.approx(655.734)
 
 
 def test_the_floor_and_the_cap_leave_the_ceiling_reachable():
@@ -1252,6 +1255,218 @@ def test_601_rung_1_never_ends_on_a_stop(monkeypatch, pi):
         (RUNG_APP_WAY_BACK, OUTCOME_NO_FRAME)], rows
     assert any(s.startswith("stop not confirmed") for s in rows[0]["steps"]), rows[0]["steps"]
     assert "the start POST answered 400" in rows[0]["why"]
+
+
+# =====================================================================
+# 4c. brief 606: the ladder says where it ended and waits its own worst case
+# =====================================================================
+
+
+def test_606_a_daemon_restart_that_never_restarted_names_the_daemon_restart(
+        monkeypatch, pi, caplog):
+    """BRIEF 606, ARM 1. Rung 2 never restarts the daemon -- sudo says no at
+    firing, or its key and target are absent so no argv is built -- and the
+    ladder's last line, "needs a person", names THE DAEMON RESTART.
+
+    PRE-FIX: `_needs_person` was set only on a rung-2 `fired-and-no-frame`,
+    so both of these ended on a give-up line with no clause at all."""
+    for env, ssh, said in (
+            ({SSH_KEY_ENV: "/k", SSH_TARGET_ENV: "pollen@host"},
+             SshRecorder(rc=1, text="sudo: a password is required"), "exited 1"),
+            ({}, SshRecorder(rc=0, text=""), "no code default")):
+        caplog.clear()
+        caplog.set_level("CRITICAL", logger=cr.log.name)
+        bot, ladder, ledger, tick, clock = _to_rung_2(monkeypatch, pi, env=env, run_ssh=ssh)
+        _run(tick, clock, RUNG3_AFTER_S)
+        give_up = [r for r in _rows(ledger) if r["rung"] == RUNG_GIVE_UP]
+        assert [r["outcome"] for r in give_up] == [OUTCOME_COOLING_DOWN], give_up
+        why = give_up[0]["why"]
+        assert "needs a person: the DAEMON RESTART" in why, why
+        assert said in why, why
+        assert "START after" not in why and "CAMERA" not in why, why
+        line = [r.getMessage() for r in caplog.records if "GIVING UP" in r.getMessage()]
+        assert len(line) == 1 and "needs a person: the DAEMON RESTART" in line[0], line
+
+
+def test_606_every_end_of_the_ladder_names_its_failed_step():
+    """BRIEF 606: every end names the step that failed -- the stop, the daemon
+    restart, the app start, the camera check -- and the line is built from the
+    walk's own phase, not from which rung happened to be last."""
+    clock = FakeClock()
+    ladder = CameraRecoveryLadder(Config(), clock=clock, get=lambda u, t: (None, "", "x"),
+                                  post=lambda u, t: (None, "x"),
+                                  run_ssh=SshRecorder(), query=_no_heal, arm=True, env={})
+    health = _FaultedHealth(CAMERA_ERROR, RUNG3_AFTER_S + 1.0)
+    cases = (
+        (RUNG_APP_WAY_BACK, None, OUTCOME_UNAVAILABLE, "the STOP"),
+        (RUNG_APP_WAY_BACK, cr._PHASE_START, OUTCOME_NO_FRAME, "the app START"),
+        (RUNG_APP_WAY_BACK, cr._PHASE_AWAIT_RUNNING, OUTCOME_NO_FRAME, "the app START"),
+        (RUNG_APP_WAY_BACK, cr._PHASE_AWAIT_FRAME, OUTCOME_NO_FRAME, "the CAMERA"),
+        (RUNG_DAEMON_RESTART, None, OUTCOME_UNAVAILABLE, "the DAEMON RESTART"),
+        (RUNG_DAEMON_RESTART, cr._PHASE_SSH, OUTCOME_REFUSED_FIRING, "the DAEMON RESTART"),
+        (RUNG_DAEMON_RESTART, cr._PHASE_AWAIT_DAEMON, OUTCOME_NO_FRAME, "the DAEMON RESTART"),
+        (RUNG_DAEMON_RESTART, cr._PHASE_START, OUTCOME_NO_FRAME, "the app START"),
+        (RUNG_DAEMON_RESTART, cr._PHASE_AWAIT_FRAME, OUTCOME_NO_FRAME, "the CAMERA"),
+    )
+    for rung, phase, outcome, named in cases:
+        ladder._needs_person = None
+        ladder._rowed.clear()
+        ladder._rung, ladder._phase = rung, phase
+        ladder._verdict(outcome, health, why="because")
+        assert ladder._needs_person is not None, (rung, phase, outcome)
+        assert ladder._needs_person.startswith(named), (rung, phase, ladder._needs_person)
+        assert "(because)" in ladder._needs_person, ladder._needs_person
+    #: A STOP THAT WAS NOT CONFIRMED IS ON THE LINE TOO, beside the step that ended it
+    ladder._needs_person = None
+    ladder._rowed.clear()
+    ladder._rung, ladder._phase = RUNG_APP_WAY_BACK, cr._PHASE_AWAIT_FRAME
+    ladder._steps = ["app read (body)", "stop not confirmed: the stop POST answered None (x)"]
+    ladder._verdict(OUTCOME_NO_FRAME, health, why="because")
+    assert ladder._needs_person.startswith("the CAMERA"), ladder._needs_person
+    assert "the STOP was not confirmed" in ladder._needs_person, ladder._needs_person
+    #: AND A CLIMB THAT ISSUED NOTHING SAYS SO, rather than ending on no clause
+    fresh = CameraRecoveryLadder(Config(), clock=clock, get=lambda u, t: (None, "", "x"),
+                                 post=lambda u, t: (None, "x"), run_ssh=SshRecorder(),
+                                 query=_no_heal, arm=True, env={})
+    fresh._episode = health.fault_since_ts      # this episode, so the blocks stand
+    fresh._blocked.update({RUNG_APP_WAY_BACK, RUNG_DAEMON_RESTART})
+    row = fresh.consider(health, None)
+    assert row["rung"] == RUNG_GIVE_UP
+    assert "needs a person: no step of the way back was issued" in row["why"], row["why"]
+
+
+def _worst_case_pi(clock: FakeClock, fired_at: float):
+    """Doubles for rung 2 at its WORST CASE, keyed off the fake clock.
+
+    The daemon answers `current-app-status` only at the LAST poll before its
+    ceiling (with no app: the bare `null`), the started app reports `starting`
+    until the last poll before the start's ceiling, and no fresh frame ever
+    comes, so every wait of the walk runs to its own ceiling.
+    """
+    started: list[float] = []
+
+    def get(url: str, timeout: float) -> tuple[int | None, str, str | None]:
+        if url.endswith(SHELL_STATUS_PATH):
+            return 200, json.dumps({"health": {"camera": "fault"}}), None
+        assert url.endswith(APP_STATUS_PATH), url
+        if not started:
+            if clock.t + cr.POLL_EVERY_S < fired_at + cr.DAEMON_CEILING_S:
+                return None, "", "connection refused"
+            return 200, "null", None
+        if clock.t + cr.POLL_EVERY_S < started[0] + cr.START_CEILING_S:
+            return 200, json.dumps({"state": "starting"}), None
+        return 200, json.dumps({"state": "running"}), None
+
+    def post(url: str, timeout: float) -> tuple[int | None, str | None]:
+        assert url.endswith(f"{START_PATH}body"), url
+        started.append(clock.t)
+        return 200, None
+
+    return get, post, started
+
+
+def test_606_rung_3_is_not_due_while_rung_2_at_its_worst_case_is_still_at_work():
+    """BRIEF 606, ARM 2. Rung 2 fires at its threshold and every wait of its
+    walk runs to its ceiling (the daemon, the start, the camera). Rung 3 does
+    not start before rung 2 returns -- and not only because a walk owns the
+    tick: rung 3's OWN threshold is not passed on any tick of that walk, so
+    the decision the ladder would take on it is never "give up".
+
+    PRE-FIX: `RUNG3_AFTER_S` was rung 2's threshold plus 150 s (the daemon and
+    camera ceilings, written before 601 added the start), while this walk takes
+    236 s; from 150 s in, every tick of it was past rung 3's threshold.
+    """
+    clock = FakeClock()
+    step = 0.25                              # binary-exact, so the poll grid is exact
+    fired_at = 2000.0
+    clock.t = fired_at - cr.RUNG1_BUDGET_S   # rung 1's tick, one budget earlier
+    fault_at_fire = RUNG2_AFTER_S + step     # strictly past rung 2's threshold
+    get, post, started = _worst_case_pi(clock, fired_at)
+    ssh = SshRecorder(rc=0, text="")
+    ladder = CameraRecoveryLadder(Config(), clock=clock, get=get, post=post, run_ssh=ssh,
+                                  query=_no_heal, arm=True, env={SSH_KEY_ENV: "/k",
+                                                                 SSH_TARGET_ENV: "pollen@host"})
+
+    def health() -> _FaultedHealth:
+        return _FaultedHealth(CAMERA_ERROR, fault_at_fire + (clock.t - fired_at))
+
+    #: rung 1 is spent by a `/status` with no app name (UNAVAILABLE)
+    rows = [ladder.consider(health(), None)]
+    assert rows[0]["rung"] == RUNG_APP_WAY_BACK and rows[0]["outcome"] == OUTCOME_UNAVAILABLE
+    clock.t = fired_at
+    in_walk: list[float] = []
+    rung2_row = None
+    while rung2_row is None:
+        assert clock.t < fired_at + 3600.0, "rung 2 never returned"
+        h = health()
+        row = ladder.consider(h, None)
+        if ssh.argvs and ladder._phase is not None:
+            in_walk.append(h.fault_s)
+            #: THE DECISION THE LADDER WOULD TAKE IF THE WALK DID NOT OWN THE TICK
+            assert ladder._next_rung(h.fault_s) != RUNG_GIVE_UP, (
+                f"rung 3 was due {clock.t - fired_at:.2f} s into rung 2's walk "
+                f"(fault {h.fault_s:.3f} s past {RUNG3_AFTER_S:.3f} s)")
+        if row is not None:
+            assert row["rung"] == RUNG_DAEMON_RESTART, row
+            rung2_row = row
+        clock.advance(step)
+    assert len(ssh.argvs) == 1 and len(started) == 1
+    assert rung2_row["outcome"] == OUTCOME_NO_FRAME
+    assert "app running" in rung2_row["steps"]
+    #: AT ITS WORST CASE: every ceiling spent, short of it only by the poll grid
+    elapsed = rung2_row["elapsed_s"]
+    walked = cr.DAEMON_CEILING_S + cr.START_CEILING_S + cr.CAMERA_CEILING_S
+    assert walked - 2 * cr.POLL_EVERY_S <= elapsed <= walked, elapsed
+    assert max(in_walk) <= RUNG3_AFTER_S
+    assert elapsed <= RUNG3_AFTER_S - RUNG2_AFTER_S
+    #: and once it has returned, rung 3 comes at its own threshold
+    give_up = None
+    while give_up is None:
+        assert clock.t < fired_at + 3600.0, "rung 3 never came"
+        give_up = ladder.consider(health(), None)
+        clock.advance(step)
+    assert give_up["rung"] == RUNG_GIVE_UP
+    assert give_up["fault_s"] > RUNG3_AFTER_S
+
+
+def test_606_the_wait_before_a_rung_is_computed_from_the_rung_below_it():
+    """BRIEF 606, ARM 3. The two constants cannot disagree: the wait before the
+    next rung is COMPUTED from the rung below's worst case, and that worst case
+    is the sum of the very ceilings its walk waits on -- read off the module's
+    own source, so a second number typed beside them is a red, not a review
+    note.
+
+    PRE-FIX: `RUNG2_BUDGET_S = DAEMON_CEILING_S + CAMERA_CEILING_S`, the
+    daemon and the camera but not the start 601 put between them."""
+    import ast
+    tree = ast.parse(pathlib.Path(cr.__file__).read_text())
+    assigned: dict[str, ast.expr] = {}
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and len(node.targets) == 1 \
+                and isinstance(node.targets[0], ast.Name):
+            assigned[node.targets[0].id] = node.value
+
+    def names(expr: ast.expr) -> list[str]:
+        assert not [n for n in ast.walk(expr) if isinstance(n, ast.Constant)], (
+            f"a literal in {ast.unparse(expr)!r}: a second number that can drift")
+        return sorted(n.id for n in ast.walk(expr) if isinstance(n, ast.Name))
+
+    #: each rung's worst case is the ceilings of the phases its walk waits on
+    assert names(assigned["RUNG1_BUDGET_S"]) == sorted(
+        ["STOP_CEILING_S", "START_CEILING_S", "CAMERA_CEILING_S"])
+    assert names(assigned["RUNG2_BUDGET_S"]) == sorted(
+        ["DAEMON_CEILING_S", "START_CEILING_S", "CAMERA_CEILING_S"])
+    #: and each wait is the rung below's threshold plus its worst case
+    assert names(assigned["RUNG2_AFTER_S"]) == sorted(["RUNG1_AFTER_S", "RUNG1_BUDGET_S"])
+    assert names(assigned["RUNG3_AFTER_S"]) == sorted(["RUNG2_AFTER_S", "RUNG2_BUDGET_S"])
+    assert RUNG3_AFTER_S - RUNG2_AFTER_S == pytest.approx(
+        cr.DAEMON_CEILING_S + cr.START_CEILING_S + cr.CAMERA_CEILING_S)
+    #: the walk's own deadlines are those same names: rung 2 sets its daemon
+    #: deadline from DAEMON_CEILING_S, its start's from START_CEILING_S and its
+    #: frame wait's from CAMERA_CEILING_S
+    src = inspect.getsource(cr.CameraRecoveryLadder)
+    for name in ("DAEMON_CEILING_S", "START_CEILING_S", "CAMERA_CEILING_S"):
+        assert f"now + {name}" in src, name
 
 
 # =====================================================================

@@ -235,16 +235,31 @@ RUNG1_BUDGET_S = STOP_CEILING_S + START_CEILING_S + CAMERA_CEILING_S  # 210.0
 #: real thing lands here and nowhere else.
 DAEMON_CEILING_S = 90.0
 
-#: Rung 2's worst case: the daemon's own ceiling plus the same wait for a
-#: fresh frame rung 1 ends with.
-RUNG2_BUDGET_S = DAEMON_CEILING_S + CAMERA_CEILING_S  # 150.0
+#: Rung 2's worst case: the three ceilings its walk waits on, in series --
+#: the daemon answering after its restart (`DAEMON_CEILING_S`, from firing),
+#: the app it then starts running (`START_CEILING_S`, brief 601) and the fresh
+#: frame rung 1 ends with too (`CAMERA_CEILING_S`). Brief 606: before it this
+#: was the daemon and the camera alone, 150 s, while the walk 601 built takes
+#: 240 s, so rung 3 fell due 90 s before rung 2 could have returned.
+RUNG2_BUDGET_S = DAEMON_CEILING_S + START_CEILING_S + CAMERA_CEILING_S  # 240.0
 
 #: THE THREE THRESHOLDS, BY SHAPE AND NOT BY FIGURE (brief 275's 2026-10-25
 #: 15:37Z amendment). Each rung waits for the one below it to have had its
 #: whole budget, so a rung never fires while the previous one could still be
-#: working: `BOUND_S`, `BOUND_S + 210` (`RUNG1_BUDGET_S`) and `BOUND_S + 360`
+#: working: `BOUND_S`, `BOUND_S + 210` (`RUNG1_BUDGET_S`) and `BOUND_S + 450`
 #: (`RUNG1_BUDGET_S + RUNG2_BUDGET_S`). Not one of the three is a literal, and
-#: the two offsets are the hand tool's own ceilings summed above.
+#: the two offsets are the ceilings each rung's walk waits on, summed above.
+#:
+#: EACH WAIT IS COMPUTED FROM THE RUNG BELOW IT (brief 606): its threshold plus
+#: its worst case, read from the same ceilings its walk sets its deadlines
+#: from, so there is no second number to drift from the first.
+#: `test_606_the_wait_before_a_rung_is_computed_from_the_rung_below_it` reads
+#: these assignments off the source. THIS IS A BOUND THAT EXISTS TO KEEP A
+#: RESTORE CERTAIN, and nothing else: a rung that fell due while the rung below
+#: was still walking would give up on (or act over) a restore that rung could
+#: yet have finished. It holds a ceiling's worth and not the requests' own
+#: seconds or a tick's lag between phases; across those, the walk owning the
+#: tick (`consider`) is what keeps two rungs from overlapping.
 #:
 #: THERE IS NO CENSUS IN THIS COMMENT AND THAT ABSENCE IS THE POINT. `BOUND_S` is
 #: derived in `docs/results/275-the-boxes-fix-the-camera-themselves.md`, part 6 (MERGED
@@ -254,8 +269,8 @@ RUNG2_BUDGET_S = DAEMON_CEILING_S + CAMERA_CEILING_S  # 150.0
 #: twice in one day: a dated figure belongs in the file that dates it, beside its own
 #: denominator.
 RUNG1_AFTER_S = BOUND_S
-RUNG2_AFTER_S = BOUND_S + RUNG1_BUDGET_S
-RUNG3_AFTER_S = BOUND_S + RUNG1_BUDGET_S + RUNG2_BUDGET_S
+RUNG2_AFTER_S = RUNG1_AFTER_S + RUNG1_BUDGET_S
+RUNG3_AFTER_S = RUNG2_AFTER_S + RUNG2_BUDGET_S
 
 #: The three rungs, as numbers that go on the row.
 RUNG_APP_WAY_BACK = 1
@@ -830,9 +845,10 @@ class CameraRecoveryLadder:
         self._attempts: list[float] = []
         #: When the cooldown rung 3 started ends, monotonic.
         self._cooldown_until: float | None = None
-        #: WHICH HALF OF RUNG 2's WAY BACK FAILED, for rung 3's line (brief
-        #: 601): the app START after the daemon restart, or the CAMERA with the
-        #: app running. None until rung 2's walk ends without a frame.
+        #: WHICH STEP FAILED, for rung 3's line (brief 601, widened by 606 to
+        #: every end): the STOP, the DAEMON RESTART, the app START or the
+        #: CAMERA check, of the last walk that ended without a frame. None
+        #: until a walk so ends, and the line then says nothing was issued.
         self._needs_person: str | None = None
 
         # the walk in flight
@@ -943,7 +959,7 @@ class CameraRecoveryLadder:
         per episode, because it spends itself.
 
         THE EARLY `return None` RESTS ON ONE FACT: the thresholds are strictly
-        increasing (`BOUND_S` < `BOUND_S + 210` < `BOUND_S + 360`, the values
+        increasing (`BOUND_S` < `BOUND_S + 210` < `BOUND_S + 450`, the values
         `test_the_rung_budgets_are_the_hand_tools_own_ceilings` pins), so if the
         lowest rung still available is not due, nothing above it is either.
 
@@ -1072,10 +1088,11 @@ class CameraRecoveryLadder:
         self._cooldown_until = now + COOLDOWN_S
         self._rungs_done.add(RUNG_GIVE_UP)
         climb = self._climb_words()
-        #: WHICH ONE, ON THE LINE (brief 601): the start after the daemon
-        #: restart, or the camera with the app up. Absent when rung 2 never
-        #: walked past its restart, and then the climb words say why.
-        which = "" if self._needs_person is None else f"; needs a person: {self._needs_person}"
+        #: WHICH STEP, ON THE LINE, AT EVERY END (briefs 601 and 606): the
+        #: stop, the daemon restart, the app start or the camera check -- and a
+        #: climb that issued nothing says that, rather than ending on no clause.
+        which = ("; needs a person: "
+                 + (self._needs_person or "no step of the way back was issued"))
         log.critical(
             "camera recovery: GIVING UP on the head camera: %s, and no fresh frame "
             "came%s. It has been faulted (%s) for %.0f s, past %.3f s. Nothing further "
@@ -1535,17 +1552,42 @@ class CameraRecoveryLadder:
         if outcome in (OUTCOME_FRAME_RETURNED, OUTCOME_NO_FRAME, OUTCOME_REFUSED_FIRING,
                        OUTCOME_UNAVAILABLE):
             self._rungs_done.add(rung)
-        if rung == RUNG_DAEMON_RESTART and outcome == OUTCOME_NO_FRAME:
-            #: WHICH HALF FAILED, for rung 3's line (brief 601). The frame wait
-            #: is reached only with the app confirmed running; every other
-            #: phase after the restart is the start's.
-            self._needs_person = (
-                f"the CAMERA gave no fresh frame with the app running after the "
-                f"daemon restart ({why})" if self._phase == _PHASE_AWAIT_FRAME else
-                f"the app START after the daemon restart failed ({why})")
+        if outcome in (OUTCOME_NO_FRAME, OUTCOME_REFUSED_FIRING, OUTCOME_UNAVAILABLE):
+            self._needs_person = self._failed_step(rung, outcome, why)
+        elif outcome == OUTCOME_FRAME_RETURNED:
+            self._needs_person = None
         row = self._row(rung, outcome, health, why=why, extra=extra)
         self._clear_walk()
         return row
+
+    def _failed_step(self, rung: int, outcome: str, why: str) -> str:
+        """WHICH STEP OF THIS WALK FAILED, for rung 3's line (briefs 601, 606).
+
+        Read off the phase the walk ended in, so it names the step that was in
+        hand: before rung 1's stop (its app name unreadable) it is the STOP;
+        rung 2 before or at its ssh, or waiting for the daemon to answer after
+        it, is the DAEMON RESTART; the start POST or the wait for `running` is
+        the app START; the frame wait, reached only with the app confirmed
+        running, is the CAMERA. A stop that was never confirmed (rung 1 goes on
+        to the start anyway) rides beside whichever step ended the walk.
+        """
+        phase = self._phase
+        after = "the daemon restart" if rung == RUNG_DAEMON_RESTART else "the stop"
+        if phase == _PHASE_AWAIT_FRAME:
+            step = f"the CAMERA gave no fresh frame with the app running after {after} ({why})"
+        elif phase in (_PHASE_START, _PHASE_AWAIT_RUNNING):
+            step = f"the app START after {after} failed ({why})"
+        elif rung == RUNG_DAEMON_RESTART:
+            step = ("the DAEMON RESTART could not be issued" if outcome == OUTCOME_UNAVAILABLE
+                    else "the DAEMON RESTART left no daemon answering"
+                    if phase == _PHASE_AWAIT_DAEMON else "the DAEMON RESTART was refused")
+            step = f"{step} ({why})"
+        else:
+            step = f"the STOP could not be issued ({why})"
+        unconfirmed = [s for s in self._steps if s.startswith("stop not confirmed")]
+        if unconfirmed:
+            step += f"; the STOP was not confirmed ({unconfirmed[0].partition(': ')[2]})"
+        return step
 
     def _row(self, rung: int, outcome: str, health: CameraHealth, *, why: str,
              extra: dict[str, Any] | None = None) -> dict[str, Any] | None:
