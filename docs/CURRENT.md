@@ -2772,7 +2772,12 @@ people view, the named pass. His words supersede a thought (kept, `was_thought`)
 a thought; on a person's record under `thoughts`, never `facts`. A reachy-iv thought reaches reachy's turns
 only through the recall tool (the session filter): told to him.
 596 LANDED (dbd346e7, on origin 01:23:20Z 11-23), restart and DONE to come.
-Next: the 596 DONE; the 11-23 08:45Z window read (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+596 DONE (2026-11-23 01:34Z; dbd346e7, restart 01:23:35Z 11-23, ten minutes clean, W0 E0). TTS first byte, clause 0,
+since 11-17: no Tier B overlap 582.3 ms (n=336, none over 1.5 s); overlap 1596.8 ms (n=38); all 21 over
+1.5 s are overlaps. The mull (before its goal step, day proposal, eyes) and an inner-life camera look now
+wait by `hold.wait_to_start`; reflective and subconscious already did; a running call is left to finish.
+LEFT: 14 of the 21 were greetings whose Tier B call began after the run started and before the hold: 598.
+Next: 598; the 11-23 08:45Z window read (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -3213,7 +3218,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. The 11-23 08:45Z window read: NEXT, once the window ends (one message: legs, cards due/written/failed, links retracted/kept/refused/proposed, questions created and raised, loop_watch); 549 waits for a go after three full nights of links counted from the first night after 588 (0 of 3), and a second read of the keeps. 476-597 LANDED (596: dbd346e7; 597: 831ad1e3; 594 nothing landed; 577 reverted, 578 folded into 582); 518, 523, 524, 529, 558, 565, 586, 587 reads; the 11-22 window read.
+2a. 598 (`docs/tasks/598-the-hold-is-up-from-the-moment-a-reply-is-coming.md`): NOW, its restart outside the nightly window; then the 11-23 08:45Z window read once the window ends (one message: legs, cards due/written/failed, links retracted/kept/refused/proposed, questions created and raised, loop_watch); 549 waits for a go after three full nights of links counted from the first night after 588 (0 of 3), and a second read of the keeps. 476-597 LANDED (596: dbd346e7; 597: 831ad1e3; 594 nothing landed; 577 reverted, 578 folded into 582); 518, 523, 524, 529, 558, 565, 586, 587 reads; the 11-22 window read.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
