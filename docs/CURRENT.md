@@ -2824,7 +2824,11 @@ included. Noted, unbriefed: no START/CAMERA clause when rung 2 never restarts; R
 2's 240 s worst case. QUESTIONS ASKED since 590's restart (11-22 18:17:41Z): 4 of 10 agenda.raised were
 curiosity (q601.py); 0 before it since 11-19.
 602 LANDED (bc2927ea, on origin 17:19:30Z 11-23, LIGHT; DONE to come).
-Next: the 602 DONE; 604 -> 603; the 11-24 08:45Z window read (night 2) (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+602 DONE (2026-11-23 17:30Z; restart 17:19:50Z 11-23, ten minutes clean): the fold runs on Tier B (`Brain._fold_tier`;
+Tier A only at the hard edge or with no Tier B); his speech onset aborts it and it reruns at the reply's last
+audio; 1.1-3.7 s against 8.8 s p50. Overheard room speech aborts it too (reruns at the next last audio).
+`install_summary` still takes any non-empty body and pops the folded entries: 604.
+Next: 604 -> 603; the 11-24 08:45Z window read (night 2) (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
