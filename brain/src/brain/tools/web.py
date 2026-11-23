@@ -177,6 +177,11 @@ def extract_text(body: str, content_type: str) -> str:
     return _BLANK_LINES.sub("\n\n", text).strip()
 
 
+def _decoded_text(raw: bytes, encoding: str, content_type: str) -> str:
+    """`fetch`'s CPU half: the body decoded and its text extracted."""
+    return extract_text(raw.decode(encoding, errors="replace"), content_type)
+
+
 async def fetch(
     url: str,
     config: ToolsConfig,
@@ -229,8 +234,10 @@ async def fetch(
         log.warning("web_fetch failed for %s: %s", url, exc)
         return {"ok": False, "error": f"fetch failed: {type(exc).__name__}: {exc}"}
 
-    body = raw.decode(encoding, errors="replace")
-    text = extract_text(body, content_type)
+    #: BRIEF 599 (decision 216): the decode and the regex pass over up to
+    #: `web_max_bytes` of HTML run on a worker thread, never on the brain's
+    #: loop, which a voice turn of his shares with every web read.
+    text = await asyncio.to_thread(_decoded_text, raw, encoding, content_type)
     if len(text) > config.web_max_text:
         text = text[: config.web_max_text]
         truncated = True

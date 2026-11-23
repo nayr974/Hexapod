@@ -67,7 +67,8 @@ from .. import job_meter
 
 log = logging.getLogger("brain.scheduler")
 
-__all__ = ["HOLD_MAX_S", "AMBIENT_JOBS", "SpeechHold", "until_released", "wait_to_start"]
+__all__ = ["HOLD_MAX_S", "AMBIENT_JOBS", "SpeechHold", "ask_deferrable", "until_clear",
+           "until_released", "wait_to_start"]
 
 #: The longest a single reply may hold the ambient jobs before the hold is
 #: treated as leaked and released on its own.
@@ -530,6 +531,22 @@ async def until_released(hold: Any, timeout_s: float) -> bool:
         return await _until_released(hold, on_release, timeout_s)
 
 
+async def until_clear(hold: Any, timeout_s: float) -> bool:
+    """BRIEF 599: `until_released`, woken by the release of EITHER hold (598's
+    `on_clear`: the audio hold or the reply hold), for a caller with a bound
+    of its own (the daytime briefing's next fire). A hold with no `on_clear`
+    is `until_released`. True when nothing defers."""
+    on_clear = getattr(hold, "on_clear", None)
+    if hold is None or on_clear is None:
+        return await until_released(hold, timeout_s)
+    try:
+        holder = str(hold.holder() or "") if hasattr(hold, "holder") else ""
+    except Exception:  # noqa: BLE001 - a label never stops the wait
+        holder = ""
+    async with job_meter.waiting(f"the speech hold ({holder or 'a reply coming'})"):
+        return await _until_released(hold, on_clear, timeout_s)
+
+
 async def wait_to_start(hold: Any) -> bool:
     """BRIEF 596, widened by 598: a daytime inner-life call on gx10-2's Tier B
     does not START while a reply is coming or being spoken or a voice turn of
@@ -546,8 +563,13 @@ async def wait_to_start(hold: Any) -> bool:
     `deferring` (a double) is 596's wait on `held()` alone.
 
     No hold, or one that cannot be read, is never a reason to wait. Never
-    raises but for the caller's own cancel."""
+    raises but for the caller's own cancel. BRIEF 599: nor is a reply run's own
+    work (`gateway.deferrable.outside`): it never waits on its own reply."""
     if hold is None:
+        return False
+    from ..gateway import deferrable
+
+    if deferrable.in_reply():
         return False
     deferring = getattr(hold, "deferring", None)
     on_clear = getattr(hold, "on_clear", None)
@@ -587,6 +609,48 @@ async def wait_to_start(hold: Any) -> bool:
                 return True
             with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(lifted.wait(), timeout=recheck)
+
+
+async def ask_deferrable(hold: Any, name: str, ask: Any) -> Any:
+    """BRIEF 599 (decision 216): 598's two things for ONE model call, at its
+    call site, and nothing more: `wait_to_start` and `gateway.deferrable`.
+
+    * It does not START while a reply is coming or being spoken: it waits on
+      the one hold (`wait_to_start`, no bound of its own).
+    * Its call runs inside a deferrable scope of its own (`nested`), so a reply
+      that becomes certain while it is IN FLIGHT aborts it
+      (`ModelGateway.abort_deferrable`, from `RunEngine._reply_coming`). The
+      `AmbientAborted` that abort raises is not the caller's failure: nothing
+      is returned to the caller, so nothing is written, stamped or spent by
+      it; the call waits out the reply by the same wait and is asked again.
+      One INFO line per loss.
+
+    `ask` is a zero-argument callable returning the awaitable call; it is
+    called again for each try. An `AmbientAborted` that this scope did not
+    lose (the voice admission's `abort_ambient` on a Tier A call) is the
+    caller's, as it always was. No timer, counter or cap: the only re-ask is
+    the hold's own leak bound inside `wait_to_start`."""
+    from ..gateway import deferrable
+    from ..gateway.errors import AmbientAborted
+
+    if deferrable.in_reply():
+        #: A reply run's own call: never waits, never deferrable.
+        return await ask()
+    while True:
+        await wait_to_start(hold)
+        with deferrable.deferrable(name, nested=True) as scope:
+            try:
+                result = await ask()
+            except AmbientAborted:
+                if not scope.lost:
+                    raise
+                result = None
+        if not scope.lost:
+            #: A caller that swallows its call's failure (a fail-soft tool)
+            #: is still asked again when the abort was this scope's.
+            return result
+        log.info("yield: %s lost its call to a reply coming; it is due again and is "
+                 "asked after the reply", name)
 
 
 async def _until_released(hold: Any, on_release: Any, timeout_s: float) -> bool:

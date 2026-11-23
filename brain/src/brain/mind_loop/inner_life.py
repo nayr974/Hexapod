@@ -4090,7 +4090,19 @@ class InnerLife:
                                      pressure=held)
         today = eyes_looks_today(state, now=now, tz_name=tz_name)
         try:
-            result = await describe()
+            #: BRIEF 599 (decision 216): the scene pass's look is deferrable
+            #: work. Inside the mull its loss is the mull's (598); the tick's
+            #: own pass is its own owner: it does not start while a reply is
+            #: coming, and aborted in flight it looks again after the reply,
+            #: the state moved once, by the look that answered.
+            from ..gateway import deferrable
+            from ..scheduler.hold import ask_deferrable
+
+            if deferrable.current() is not None:
+                result = await describe()
+            else:
+                result = await ask_deferrable(getattr(self.mind, "_hold", None),
+                                              "mind.eyes", describe)
         except Exception as exc:  # noqa: BLE001 - fail-soft, as the tool's own
             log.warning("inner_life: the look raised", exc_info=True)
             result = {"ok": False, "error": f"{type(exc).__name__}: {exc}"}

@@ -445,14 +445,15 @@ class _Ambient:
         self._current = awaitable
         return awaitable
 
-    def abort(self, reason: str) -> bool:
+    def abort(self, reason: str, *, force: bool = False) -> bool:
         """Cancel what this call is waiting on. Idempotent; never raises.
 
         Task 18 Part E: a call that asked for the past-prefill exemption and
         has had its first token is left alone. Before its first token it is
-        abortable exactly as it always was, and its consumer retries.
+        abortable exactly as it always was, and its consumer retries. BRIEF
+        599: `force` (only `abort_deferrable`) ignores the exemption.
         """
-        if self.aborted_by is not None or self.exempt:
+        if self.aborted_by is not None or (self.exempt and not force):
             return False
         self.aborted_by = reason or "voice"
         current = self._current
@@ -824,8 +825,18 @@ class ModelGateway:
         #: BRIEF 598: a Tier B call made inside a deferrable scope (596's list:
         #: the mull's calls, an inner-life pass's look), whatever its priority,
         #: is tracked too, on its scope, so a reply coming can abort it.
-        scope = deferrable.current() if str(req.tier) == "b" else None
-        if scope is None and (req.tier != "a" or int(req.priority) < AMBIENT_PRIORITY):
+        #: BRIEF 599 (decision 216): and a Tier A call made inside one, so a
+        #: reply coming aborts it on gx10-1 too: an ambient one (priority >= 1)
+        #: whatever its method, and a one-shot call at priority 0 (the scene
+        #: pass's camera describe on `BRAIN_CAMERA_TIER=a`). A Tier A STREAM at
+        #: priority 0 in a scope is a run's own drive (an inner-life pass,
+        #: spawned by the mull), which its engine owns: never tracked here.
+        ambient = str(req.tier) == "a" and int(req.priority) >= AMBIENT_PRIORITY
+        scope = deferrable.current()
+        if scope is not None and str(req.tier) == "a" and not ambient \
+                and method == "stream_turn":
+            scope = None
+        if scope is None and not ambient:
             return None
         self._ambient_seq += 1
         key = self._ambient_seq
@@ -855,7 +866,11 @@ class ModelGateway:
         #: owner has already returned (a pass's drive outliving its mull).
         for entry in list(self._ambient.values()):
             scope = entry.scope
-            if scope is not None and entry.abort(reason):
+            #: BRIEF 599 (decision 216): past its prefill or not. The task-18
+            #: exemption is the VOICE ADMISSION's (`abort_ambient`); deferrable
+            #: work is re-asked after the reply, so its paid prefill is not a
+            #: reason to keep the GPU from the reply.
+            if scope is not None and entry.abort(reason, force=True):
                 stopped.append(entry.consumer)
                 scope.lost.append(entry.consumer)
         stopped.extend(deferrable.abort(reason))
@@ -944,6 +959,10 @@ class ModelGateway:
                 stopped.append(entry.consumer)
                 self.ambient_aborts[entry.consumer] = (
                     self.ambient_aborts.get(entry.consumer, 0) + 1)
+                if entry.scope is not None:
+                    #: BRIEF 599: deferrable work's loss, whichever abort took
+                    #: it, so its owner asks again after the reply.
+                    entry.scope.lost.append(entry.consumer)
         if stopped:
             hold = self.ambient_hold
             #: `aborted`, NOT `consumer`. `consumer` is this method's own

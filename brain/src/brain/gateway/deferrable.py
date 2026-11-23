@@ -27,7 +27,7 @@ from collections.abc import Iterator
 from contextvars import ContextVar
 from typing import Any
 
-__all__ = ["DeferrableScope", "abort", "current", "deferrable", "outside"]
+__all__ = ["DeferrableScope", "abort", "current", "deferrable", "in_reply", "outside"]
 
 
 class DeferrableScope:
@@ -64,12 +64,20 @@ class DeferrableScope:
 
 
 _SCOPE: ContextVar[DeferrableScope | None] = ContextVar("brain_deferrable", default=None)
+#: BRIEF 599: set by `outside()`, so work called from a reply run's own drive
+#: (a tool of his turn) never waits on the hold its own reply raised.
+_REPLY: ContextVar[bool] = ContextVar("brain_deferrable_reply", default=False)
 #: The scopes open now, so `abort` can reach the ones not on the caller's task.
 _OPEN: list[DeferrableScope] = []
 
 
 def current() -> DeferrableScope | None:
     return _SCOPE.get()
+
+
+def in_reply() -> bool:
+    """BRIEF 599: is this a reply run's own work (`outside()`)?"""
+    return _REPLY.get()
 
 
 @contextlib.contextmanager
@@ -97,9 +105,11 @@ def deferrable(name: str = "", *, nested: bool = False) -> Iterator[DeferrableSc
 def outside() -> Iterator[None]:
     """The body is not deferrable work (a reply run's own drive)."""
     token = _SCOPE.set(None)
+    reply = _REPLY.set(True)
     try:
         yield
     finally:
+        _REPLY.reset(reply)
         _SCOPE.reset(token)
 
 

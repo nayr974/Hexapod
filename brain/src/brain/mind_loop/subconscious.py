@@ -99,8 +99,9 @@ from ..context.blocks import (
     NOTICED_RECENT,
     SUBCONSCIOUS_SURFACE_KEY,
 )
-from ..gateway import AmbientAborted, AmbientHeld, BadJson, JsonRequest
+from ..gateway import AmbientAborted, AmbientHeld, BadJson, JsonRequest, deferrable
 from ..row_keys import EYE_A, EYE_B, EYE_NONE, LOOK_EVENT, LOOK_EYE, LOOK_TIER
+from ..scheduler.hold import wait_to_start
 from . import brief as brief_mod
 from . import look as look_mod
 
@@ -1108,7 +1109,10 @@ class Subconscious:
         if gateway is None:
             return look_mod.Look(error="no gateway")
         warm = self._warm_last()
-        got = await look_mod.look(gateway, frame, onset=self.onset)
+        #: BRIEF 599: the Tier A look is deferrable too: a reply coming (not
+        #: only his onset) closes it on gx10-1, and the pass carries its events.
+        with deferrable.deferrable(look_mod.CONSUMER, nested=True):
+            got = await look_mod.look(gateway, frame, onset=self.onset)
         try:
             self._rearm()
             look_mod.note_look(self.store, warm, ended_at=time.time())
@@ -1436,6 +1440,11 @@ class Subconscious:
     async def _chain(self, events: list[Event]) -> None:
         """One pass, then the next while rows wait (each started by its rows)."""
         while True:
+            #: BRIEF 599 (decision 216): a pass does not START while a reply is
+            #: coming or being spoken (598's hold, `wait_to_start`); one a reply
+            #: aborted in flight (its call is deferrable, `_call`) put its
+            #: events back, and its successor waits here and runs after.
+            await wait_to_start(getattr(self.mind, "_hold", None))
             await self.pass_once(self.now(), events)
             if not self.can_start(self.now(), chained=True):
                 return
@@ -1565,7 +1574,10 @@ class Subconscious:
                           messages=messages, schema=schema(), schema_name="subconscious",
                           max_tokens=MAX_TOKENS, temperature=TEMPERATURE,
                           tags={"consumer": SOURCE})
-        call = asyncio.ensure_future(gateway.complete_json(req))
+        #: BRIEF 599: deferrable work, so a reply coming aborts it in flight
+        #: (`ModelGateway.abort_deferrable`); the task carries the scope.
+        with deferrable.deferrable(SOURCE, nested=True):
+            call = asyncio.ensure_future(gateway.complete_json(req))
         watch = asyncio.ensure_future(self._watch_onset(seq0))
         try:
             done, _pending = await asyncio.wait({call, watch}, timeout=max(0.1, budget_s),

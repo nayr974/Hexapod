@@ -1670,7 +1670,7 @@ def summarize_handler(
     from mind.briefing import FRESH_S, NO_NEWS, age_s, cache, items, prompt
 
     from ..scheduler.cron import CronSpec
-    from ..scheduler.hold import until_released
+    from ..scheduler.hold import until_clear
     from ..scheduler.ledger import HELD
 
     now = clock or (lambda: _dt.datetime.now(_dt.UTC))
@@ -1819,13 +1819,28 @@ def summarize_handler(
         while True:
             outcome, why = OUTCOME_SUMMARISED, ""
             try:
-                completion = await gateway.complete(CompletionRequest(
-                    tier="a",
-                    priority=SUMMARY_PRIORITY,
-                    deadline_s=SUMMARY_DEADLINE_S,
-                    tags={"consumer": "briefing_summarize"},
-                    messages=list(messages),
-                ))
+                #: BRIEF 599 (decision 216): the summary does not start while a
+                #: reply is coming (598's reply hold: a hold like 563's, waited
+                #: out below), and one in flight when a reply becomes certain
+                #: (or his voice is admitted) is aborted, which is a hold too
+                #: (`classify_failure`): it is asked again after the reply.
+                from ..gateway import AmbientHeld, deferrable
+
+                hold = getattr(gateway, "ambient_hold", None)
+                coming = getattr(hold, "reply_held", None)
+                if not deferrable.in_reply() and callable(coming) and coming():
+                    raise AmbientHeld("tier a: briefing_summarize waits, a reply is coming",
+                                      tier="a", priority=SUMMARY_PRIORITY,
+                                      consumer="briefing_summarize",
+                                      reason="a reply is coming")
+                with deferrable.deferrable("briefing_summarize", nested=True):
+                    completion = await gateway.complete(CompletionRequest(
+                        tier="a",
+                        priority=SUMMARY_PRIORITY,
+                        deadline_s=SUMMARY_DEADLINE_S,
+                        tags={"consumer": "briefing_summarize"},
+                        messages=list(messages),
+                    ))
                 text = str(getattr(completion, "text", "") or "").strip()
                 if not text:
                     outcome, why = OUTCOME_UNAVAILABLE, "empty reply"
@@ -1847,8 +1862,9 @@ def summarize_handler(
             #: by the next scheduled briefing, then the call again. No counter.
             holds["n"] += 1
             t0 = loop.time()
-            free = await until_released(getattr(gateway, "ambient_hold", None),
-                                        until - loop.time())
+            #: BRIEF 599: on the release of EITHER hold (598's `on_clear`).
+            free = await until_clear(getattr(gateway, "ambient_hold", None),
+                                     until - loop.time())
             holds["waited_s"] = round(holds["waited_s"] + (loop.time() - t0), 3)
             if not free or loop.time() >= until:
                 break

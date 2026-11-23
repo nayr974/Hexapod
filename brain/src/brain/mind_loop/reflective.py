@@ -107,7 +107,8 @@ from mind import replay as replay_engine
 from mind import residents as mind_residents
 from mind import reverie as reverie_engine
 
-from ..gateway import BadJson, JsonRequest
+from ..gateway import AmbientAborted, AmbientHeld, BadJson, JsonRequest, deferrable
+from ..scheduler.hold import ask_deferrable, wait_to_start
 from ..scheduler.jobs import JobSpec
 
 log = logging.getLogger("brain.mind_loop.reflective")
@@ -584,6 +585,18 @@ class ReflectiveJobs:
         if self.held():
             self.note_held(consumer)
             raise _Held
+        #: BRIEF 599 (decision 216): inside an owner's deferrable scope (the
+        #: mull, `run_asked`) the call is the owner's: a reply coming aborts it
+        #: and the owner asks again. A faculty's own fire is its own owner
+        #: (`ask_deferrable`): it does not start while a reply is coming, and
+        #: aborted in flight it is asked again after the reply, unstamped.
+        if deferrable.current() is not None:
+            return await self._complete(pass_, consumer)
+        return await ask_deferrable(getattr(self.mind, "_hold", None), consumer,
+                                    lambda: self._complete(pass_, consumer))
+
+    async def _complete(self, pass_: Any, consumer: str) -> Mapping[str, Any] | None:
+        """`_ask`'s one Tier B `complete_json`."""
         return await self.gateway.complete_json(
             JsonRequest(
                 tier=getattr(pass_, "tier", self.config.tier),
@@ -673,10 +686,13 @@ class ReflectiveJobs:
             return NOTHING_TO_DO, {"skipped": NOTHING_TO_DO}
         try:
             reply = await self._ask(pass_, f"mind.{faculty}")
-        except _Held:
+        except (_Held, AmbientHeld, AmbientAborted):
             # Not a run: the stamp stays where it is and the re-arm below
             # brings the faculty back as soon as the reply is over. BRIEF 482
-            # (1): and WHAT held it, so a mull row can name it.
+            # (1): and WHAT held it, so a mull row can name it. BRIEF 599: the
+            # gateway's own hold, and a call a reply coming aborted (the
+            # owner's scope asks again), are not an unreachable tier either:
+            # no attempt is stamped, so the step is still due when it reruns.
             return HELD, {"skipped": HELD, HELD_BY: self.holder()}
         except BadJson as exc:
             if not unparsed_is_answer:
@@ -1124,9 +1140,9 @@ class ReflectiveJobs:
         budget = float(budget_s)
         box: dict[str, str] = {}
 
-        async def once() -> tuple[str, dict[str, Any]]:
+        async def attempt() -> tuple[str, dict[str, Any]]:
             try:
-                outcome, row = await asyncio.wait_for(
+                return await asyncio.wait_for(
                     self._pass_once(name, prepare, apply, enabled=enabled,
                                     phase=phase,
                                     unparsed_is_answer=unparsed_is_answer,
@@ -1137,8 +1153,24 @@ class ReflectiveJobs:
                 mind_residents.stamp_attempt(
                     self.store, name, self.now(),
                     error=f"no answer within {budget:g} s")
-                outcome, row = UNREACHABLE, {"skipped": UNREACHABLE,
-                                             "timeout_s": budget}
+                return UNREACHABLE, {"skipped": UNREACHABLE, "timeout_s": budget}
+
+        async def once() -> tuple[str, dict[str, Any]]:
+            #: BRIEF 599 (decision 216): 598's two things around the whole
+            #: pass, so the wait is never charged to the budget. It does not
+            #: start while a reply is coming; a reply coming aborts its call in
+            #: flight (HELD, nothing stamped) and it runs again after. Inside
+            #: the mull's scope the loss is the mull's, which reruns (598).
+            outer = deferrable.current() is not None or deferrable.in_reply()
+            while True:
+                if not outer:
+                    await wait_to_start(getattr(self.mind, "_hold", None))
+                with deferrable.deferrable(f"mind.{name}") as scope:
+                    outcome, row = await attempt()
+                if outer or not scope.lost:
+                    break
+                log.info("%s: its call was aborted for a reply coming; it is due "
+                         "again and runs after the reply", name)
             box["outcome"] = outcome
             return outcome, row
 
@@ -1191,29 +1223,18 @@ class ReflectiveJobs:
 
         def recheck(text: str, beats: Any) -> bool | None:
             async def call() -> Mapping[str, Any] | None:
-                if self.held():
+                #: BRIEF 599: the recheck is a call of its pass (`_pass`): a
+                #: reply coming holds it the way `held()` always did, and its
+                #: thread's own timeout is no place to wait. Fail-closed: the
+                #: concern is dropped for this pass, voiced unchecked never.
+                hold = getattr(self.mind, "_hold", None)
+                deferring = getattr(hold, "deferring", None)
+                if self.held() or (callable(deferring) and deferring()):
                     self.note_held(preoccupation_engine.RESOLVED_CHECK_CONSUMER)
                     raise _Held
-                return await self.gateway.complete_json(
-                    JsonRequest(
-                        tier=preoccupation_engine.TIER,
-                        priority=preoccupation_engine.PRIORITY,
-                        deadline_s=preoccupation_engine.RESOLVED_CHECK_TIMEOUT_S,
-                        messages=[
-                            {"role": "system",
-                             "content": preoccupation_engine.RESOLVED_CHECK_SYSTEM},
-                            {"role": "user",
-                             "content": preoccupation_engine.resolution_check_user(
-                                 text, beats)},
-                        ],
-                        schema=preoccupation_engine.RESOLVED_CHECK_SCHEMA,
-                        schema_name="resolved_check",
-                        max_tokens=preoccupation_engine.RESOLVED_CHECK_MAX_TOKENS,
-                        temperature=0.0,
-                        tags={"consumer":
-                              preoccupation_engine.RESOLVED_CHECK_CONSUMER},
-                    )
-                )
+                with deferrable.deferrable(
+                        preoccupation_engine.RESOLVED_CHECK_CONSUMER, nested=True):
+                    return await self._recheck_call(text, beats)
 
             future = asyncio.run_coroutine_threadsafe(call(), loop)
             reply = future.result(
@@ -1223,6 +1244,27 @@ class ReflectiveJobs:
             return bool(reply.get("resolved"))
 
         return recheck
+
+    async def _recheck_call(self, text: str, beats: Any) -> Mapping[str, Any] | None:
+        """The preoccupation recheck's one Tier B call."""
+        return await self.gateway.complete_json(
+            JsonRequest(
+                tier=preoccupation_engine.TIER,
+                priority=preoccupation_engine.PRIORITY,
+                deadline_s=preoccupation_engine.RESOLVED_CHECK_TIMEOUT_S,
+                messages=[
+                    {"role": "system",
+                     "content": preoccupation_engine.RESOLVED_CHECK_SYSTEM},
+                    {"role": "user",
+                     "content": preoccupation_engine.resolution_check_user(text, beats)},
+                ],
+                schema=preoccupation_engine.RESOLVED_CHECK_SCHEMA,
+                schema_name="resolved_check",
+                max_tokens=preoccupation_engine.RESOLVED_CHECK_MAX_TOKENS,
+                temperature=0.0,
+                tags={"consumer": preoccupation_engine.RESOLVED_CHECK_CONSUMER},
+            )
+        )
 
     async def run_belief(self) -> dict[str, Any]:
         """The one faculty with no model call (`beliefs.py`, s10.4).

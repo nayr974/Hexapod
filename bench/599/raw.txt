@@ -1,0 +1,11 @@
+# bench599 start 2026-11-23T03:14:43Z runs=8 words=9000 cut=0.4 poll_s=0.005
+# calibration ttft_s=1.988 (uncached prefill)
+{"in_prefill": true, "cut_s": 0.795, "running_before": 0.0, "running_at_cut": 1.0, "gpu_free_ms": 151.9, "ts": "2026-11-23T03:14:49Z"}
+{"in_prefill": true, "cut_s": 0.795, "running_before": 0.0, "running_at_cut": 1.0, "gpu_free_ms": 172.1, "ts": "2026-11-23T03:14:53Z"}
+{"in_prefill": true, "cut_s": 0.795, "running_before": 0.0, "running_at_cut": 1.0, "gpu_free_ms": 147.1, "ts": "2026-11-23T03:14:57Z"}
+{"in_prefill": true, "cut_s": 0.795, "running_before": 0.0, "running_at_cut": 1.0, "gpu_free_ms": 25.0, "ts": "2026-11-23T03:15:01Z"}
+{"in_prefill": true, "cut_s": 0.795, "running_before": 0.0, "running_at_cut": 1.0, "gpu_free_ms": 156.7, "ts": "2026-11-23T03:15:05Z"}
+{"in_prefill": true, "cut_s": 0.795, "running_before": 0.0, "running_at_cut": 1.0, "gpu_free_ms": 155.1, "ts": "2026-11-23T03:15:09Z"}
+{"in_prefill": true, "cut_s": 0.795, "running_before": 0.0, "running_at_cut": 1.0, "gpu_free_ms": 159.3, "ts": "2026-11-23T03:15:13Z"}
+{"in_prefill": true, "cut_s": 0.795, "running_before": 0.0, "running_at_cut": 1.0, "gpu_free_ms": 58.1, "ts": "2026-11-23T03:15:17Z"}
+# mid-prefill gpu_free n=8 median_ms=153.5 min_ms=25.0 max_ms=172.1

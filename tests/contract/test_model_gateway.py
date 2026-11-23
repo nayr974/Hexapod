@@ -1993,3 +1993,45 @@ async def test_598_a_deferrable_tier_b_call_is_aborted_when_a_reply_is_coming(
         outside.cancel()
         with contextlib.suppress(BaseException):
             await outside
+
+
+@pytest.mark.asyncio
+async def test_599_a_tier_a_call_in_a_deferrable_scope_is_aborted_when_a_reply_is_coming(
+    stubs: Stubs,
+) -> None:
+    """BRIEF 599 (decision 216): on gx10-1 too. A one-shot Tier A call made
+    inside a deferrable scope (the scene pass's describe, at priority 0 on
+    `BRAIN_CAMERA_TIER=a`; the briefing's summary at 1) is tracked and
+    `abort_deferrable` cancels it; the voice admission's `abort_ambient`
+    records its loss on the scope too, so its owner asks again. A Tier A
+    STREAM at priority 0 in a scope is a run's own drive and is not tracked."""
+    from brain.gateway import deferrable
+
+    stubs.a.state.response_delay_s = 5.0
+    async with make_gateway(stubs) as gw:
+        with deferrable.deferrable("scene") as scope:
+            look = asyncio.ensure_future(gw.complete(completion(
+                tier="a", priority=0, deadline_s=30.0, tags={"consumer": "mind.eyes"})))
+            await _wait_for(lambda: gw.ambient_in_flight("a"))
+        assert gw.abort_deferrable(reason="reply coming") == ["mind.eyes"]
+        with pytest.raises(AmbientAborted):
+            await look
+        assert scope.lost == ["mind.eyes"]
+
+        with deferrable.deferrable("briefing") as summary_scope:
+            summary = asyncio.ensure_future(gw.complete(completion(
+                tier="a", priority=1, deadline_s=30.0,
+                tags={"consumer": "briefing_summarize"})))
+            await _wait_for(lambda: gw.ambient_in_flight("a"))
+        assert gw.abort_ambient(tier="a", reason="voice") == ["briefing_summarize"]
+        with pytest.raises(AmbientAborted):
+            await summary
+        assert summary_scope.lost == ["briefing_summarize"], \
+            "the voice abort did not record the deferrable loss"
+
+        assert gw._register_ambient("stream_turn", completion(
+            tier="a", priority=0, deadline_s=30.0)) is None
+        with deferrable.deferrable("mull"):
+            assert gw._register_ambient("stream_turn", completion(
+                tier="a", priority=0, deadline_s=30.0)) is None, \
+                "a run's own Tier A drive was tracked as deferrable"

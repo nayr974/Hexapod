@@ -214,8 +214,14 @@ async def embed_rows(store: Any, gateway: Any, ids: Sequence[int], *,
     wrote = 0
     try:
         rows = await asyncio.to_thread(_rows_to_embed, store, list(ids))
+        from ..scheduler.hold import wait_to_start
+
         for start in range(0, len(rows), EMBED_BATCH):
             batch = rows[start:start + EMBED_BATCH]
+            #: BRIEF 599 (decision 216): a batch does not start while a reply
+            #: is coming or being spoken; one in flight is a CPU thread that
+            #: cannot be cancelled and is not.
+            await wait_to_start(getattr(gateway, "ambient_hold", None))
             vectors = await embed([text for _, text in batch], deadline_s=EMBED_DEADLINE_S,
                                   priority=priority, tags={"consumer": consumer})
             wrote += await asyncio.to_thread(_write_vectors, store, batch, list(vectors))

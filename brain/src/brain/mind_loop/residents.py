@@ -61,9 +61,10 @@ from mind.common import (
 from mind import drives as drive_engine
 from mind import route as route_engine
 
-from ..gateway import AmbientHeld, JsonRequest
+from ..gateway import AmbientAborted, AmbientHeld, JsonRequest
 from ..room_sight import ROOM_FRESH_S, room_sight
 from ..row_keys import HIS_TURN_SOURCES, ROOM_CAMERA_OK, ROOM_UNKNOWNS
+from ..scheduler.hold import ask_deferrable
 
 log = logging.getLogger("brain.mind_loop.residents")
 
@@ -469,8 +470,12 @@ async def extract_intents(
             continue
         try:
             summary["called"] += 1
-            reply = await gateway.complete_json(
-                JsonRequest(
+            #: BRIEF 599 (decision 216): the call does not start while a reply
+            #: is coming or being spoken, and one in flight when a reply
+            #: becomes certain is aborted and asked again after its last audio
+            #: (`ask_deferrable`); the utterance is extracted then.
+            reply = await ask_deferrable(getattr(gateway, "ambient_hold", None), "mind.intent",
+                                         lambda text=text: gateway.complete_json(JsonRequest(
                     tier=tier,
                     priority=1,
                     deadline_s=INTENT_TIMEOUT_S,
@@ -483,9 +488,8 @@ async def extract_intents(
                     max_tokens=INTENT_MAX_TOKENS,
                     temperature=0.0,
                     tags={"consumer": "mind.intent"},
-                )
-            )
-        except AmbientHeld as exc:
+                )))
+        except (AmbientHeld, AmbientAborted) as exc:
             # Task 18's 2026-09-07 ruling brought Tier B's priority-1 calls
             # under the speech hold, so this call can now be refused by the
             # gateway mid-spin: a reply started between the loop's own

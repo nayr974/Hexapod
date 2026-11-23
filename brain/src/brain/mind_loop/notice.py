@@ -260,6 +260,12 @@ async def judge(store: Any, gateway: Any, event: Mapping[str, Any], *, now: floa
         doing = await asyncio.to_thread(doing_of, store, event.get("ledger_id"))
         embed = getattr(gateway, "embed", None)
         if embed is not None and text:
+            #: BRIEF 599 (decision 216): the embed does not start while a reply
+            #: is coming or being spoken (598's hold). One in flight is a CPU
+            #: thread of a few ms and cannot be cancelled; it is not.
+            from ..scheduler.hold import wait_to_start
+
+            await wait_to_start(getattr(gateway, "ambient_hold", None))
             got = await embed([text, *([doing] if doing else [])],
                               deadline_s=EMBED_DEADLINE_S, priority=EMBED_PRIORITY,
                               tags={"consumer": CONSUMER})
