@@ -5172,3 +5172,11 @@ gx10-2 (its own report), landing 470's body fix, ran `make robot-deploy YES=1 AR
 ## 2026-11-17: a wait on the push gate matched itself by pattern and hung two waits (538)
 
 gx10-2's gate-wait used `pgrep -f tools/push_gate.sh`, whose own command line carries that string, so the wait saw itself and never ended; two subagents' waits hung and were stopped by PID. No damage. The rule already stands (PROCESSES: by PID from the thing itself, never by pattern); a wait is on the gate's own PID or lock. Recorded 2026-11-17 22:15Z.
+
+## 2026-11-23 07:28Z: the Pi's camera driver hung and the recovery left the body app stopped for six hours (601)
+
+A V4L2/vc_sm_cma hang put the body's camera thread in D state at 07:28:46Z. Perception's recovery stopped the app (07:32:13Z), restarted the daemon (07:35:48Z) and gave up at 07:38:12Z without starting the app again; the body stayed down until gx10-2 noticed at about 13:15Z and started it by the route's own step on the planning session's word. The 13:02Z brain restart ran the same ladder to the same end. The right antenna logged `Overload Error` 5,610 times from 06:00Z (put to Ryan). The fix is brief 601. Recorded 2026-11-23 13:16Z.
+
+## 2026-11-23 07:00Z: a FULL receipt's engine-free half ran through the nightly window on a wrong hour (600)
+
+gx10-2 gave the nightly window as 09:45 to 12:45Z "under PST" and the planning session wrote that into CURRENT and brief 600 without checking; the box's zone is permanent UTC-7 and the window is 08:45 to 11:45Z. The gates ran 07:00:21 to 09:28:29Z, over the window: all 30 legs finished (09:28:35Z, against 09:09Z the night before) with 19 loop_watch holds against 0. No data lost. A window's hour is read from the unit's own timer on the box, never reasoned from a zone name. Recorded 2026-11-23 13:16Z.

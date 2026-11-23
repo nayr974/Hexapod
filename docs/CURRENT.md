@@ -2796,7 +2796,16 @@ attempt); already: mull, look, gx10-1 ambient Tier A. Not cancellable in flight:
 4.8 s p50; none start under the hold). Runs on: the perception gist (3.9 s p50). Not measured: gx10-1 history
 fold past prefill, a pass's Tier A drive, loop work. Mid-prefill floor 153.5 ms median (n=8). THE NIGHTLY
 WINDOW IS 09:45-12:45Z under PST (was 08:45Z under PDT). 600 closes the remainder.
-Next: 600; the 11-23 09:45Z window read (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+600 DONE (2026-11-23 13:16Z; af1f75ae, FULL receipt on gx10-1, Tier A out 12:50:22-13:01:36Z, 0 of his turns; restart
+13:02:22Z). Closed: gist (shares Tier A), SEV (clip dropped), fold, pass drive, finding_vectors batch (per text
+now), subconscious exchange off the loop. Measured: fold into 5 replies 3.0-11.1 s; pass drives at greetings
+5.4-106.8 s; loop 269 ms max in a reply. The fold is 7.2 s of fixed decode: a smaller slice does not help (602).
+CORRECTION: THE NIGHTLY WINDOW IS 08:45-11:45Z (the box is permanent UTC-7); every 09:45 above is wrong.
+BODY DOWN 07:32Z-about 13:15Z 11-23 (camera driver hang on the Pi; the recovery never restarted the app):
+incidents.md, 601. Right antenna `Overload Error` since 06:00Z: put to Ryan.
+11-23 WINDOW (part): 30 legs done, ended 09:28:35Z, 19 loop_watch holds (the 600 gates overlapped it), 0 ERROR;
+cards, links, questions, scene-vector and notice numbers ASKED FOR; whether it is night 1 of 3 is ruled on them.
+Next: 601 -> 602; the rest of the 11-23 window read (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -3237,7 +3246,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 600 (`docs/tasks/600-what-a-voice-turn-still-waits-behind.md`): NOW, its restart outside the nightly window (09:45-12:45Z); then the 11-23 09:45Z window read once the window ends (one message: legs, cards due/written/failed, links retracted/kept/refused/proposed, questions created and raised, loop_watch); 549 waits for a go after three full nights of links counted from the first night after 588 (0 of 3), and a second read of the keeps. 476-599 LANDED (599: 6f55c243 + 6a448638; 594 nothing landed; 577 reverted, 578 folded into 582); 518, 523, 524, 529, 558, 565, 586, 587 reads; the 11-22 window read.
+2a. 601 (`docs/tasks/601-the-recovery-that-stops-the-body-starts-it-again.md`): NOW; then 602 (`docs/tasks/602-the-history-fold-neither-delays-a-reply-nor-starves.md`); restarts outside the nightly window (08:45-11:45Z); the rest of the 11-23 window read at once (one message: legs, cards due/written/failed, links retracted/kept/refused/proposed, questions created and raised, loop_watch); 549 waits for a go after three full nights of links counted from the first night after 588 (0 of 3), and a second read of the keeps. 476-600 LANDED (600: af1f75ae; 594 nothing landed; 577 reverted, 578 folded into 582); 518, 523, 524, 529, 558, 565, 586, 587 reads; the 11-22 window read.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
