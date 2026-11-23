@@ -777,8 +777,9 @@ def _facts_in_force(
             if isinstance(fact, dict) and fact.get("fact"):
                 if not memory_tool.fact_in_force(fact):
                     continue
+                #: BRIEF 597: its own inference is marked as its thought.
                 hit = dataclasses.replace(hit, text=memory_tool.fact_line(
-                    str(payload["key"]), str(fact["fact"])))
+                    str(payload["key"]), memory_tool.thought_mark(fact), str(fact["fact"])))
         out[k] = hit
     return out
 

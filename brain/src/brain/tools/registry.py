@@ -148,6 +148,28 @@ NOT_ON_OWN_TURN = (
     "for a turn somebody asked for."
 )
 
+#: **BRIEF 597 (DECISION 214): ITS OWN THINKING MAY NOTE AND KEEP.** His
+#: words: "I think it should be both able to note curiosities and save facts
+#: it works out on its own - given that they can be revised later". On an
+#: inner-life pass (`ToolContext.turn_source`, `states.ROBOT_TURN_SOURCES`'s
+#: name for it, held equal by test) these two pass the wall and NOTHING ELSE
+#: does: `deep_think`, `task` and every other writer stay refused there (the
+#: inner voice never proposes action, decision of 2026-10-14), and every
+#: other robot-started turn is refused all of them as before. The tool list
+#: and the sealed prefix are untouched; only the guard's answer changes. A
+#: fact kept so is the robot's own thought (`memory.remember_fact`).
+INNER_LIFE_SOURCE = "inner_life"
+INNER_LIFE_WRITES: frozenset[str] = frozenset({"note_curiosity", "remember_fact"})
+
+
+def refused_on_own_turn(tool: Tool, turn_source: str | None) -> bool:
+    """BRIEF 597: would `execute` refuse `tool` on a read-only turn from
+    `turn_source`? The one answer the wall and the turn's line both read."""
+    if tool.read_only:
+        return False
+    return not (turn_source == INNER_LIFE_SOURCE and tool.name in INNER_LIFE_WRITES)
+
+
 #: **BRIEF 512: THE READ-ONLY TURN IS TOLD, IN ITS TAIL, WHAT WILL BE REFUSED.**
 #: The offer stays the full list (decision 70: the list is the head of the
 #: prompt, and a shorter list is a second prefix family), so the model on a
@@ -660,14 +682,16 @@ class ToolRegistry:
             return None
         return [tool.spec() for tool in sorted(tools, key=lambda t: t.name)]
 
-    def refused_on_read_only(self) -> list[str]:
+    def refused_on_read_only(self, *, turn_source: str | None = None) -> list[str]:
         """BRIEF 512: the names `execute` would refuse on a read-only turn.
 
         Derived from each tool's own `read_only`, the same field the wall
         reads, so the line a read-only turn is told and the refusal it would
-        meet cannot name different tools.
+        meet cannot name different tools. BRIEF 597: by the same
+        `refused_on_own_turn` the wall asks, for the turn's own source.
         """
-        return sorted(t.name for t in self._tools.values() if not t.read_only)
+        return sorted(t.name for t in self._tools.values()
+                      if refused_on_own_turn(t, turn_source))
 
     # ------------------------------------------------------------- execution
 
@@ -700,7 +724,10 @@ class ToolRegistry:
         #: full list from this task, so a filter on the OFFER would guarantee
         #: nothing, and the 2026-09-12 enrolment overwrite is the night that
         #: proves the offer never was the wall.
-        if (context or ToolContext()).read_only and not tool.read_only:
+        own = context or ToolContext()
+        #: BRIEF 597: an inner-life pass may note a curiosity and keep a fact
+        #: it worked out (`refused_on_own_turn`); nothing else changes here.
+        if own.read_only and refused_on_own_turn(tool, own.turn_source):
             #: BRIEF 595: INFO, NOT WARNING. Every refusal on gx10-1 from
             #: 11-17 to 11-22 (26) was the robot's own inner-life pass, none a
             #: turn he addressed: the rule working, not a fault. The offer

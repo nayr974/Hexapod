@@ -60,6 +60,8 @@ from collections.abc import Callable, Mapping, Sequence
 from types import MappingProxyType
 from typing import Any
 
+from mind.people import THOUGHT_MARK, THOUGHTS_FIELD
+
 from mind import route as _route
 
 from ..row_keys import ROOM_CAMERA_OK, ROOM_UNKNOWNS
@@ -324,6 +326,13 @@ def render_people_view(row: Mapping[str, Any] | None, *, now: float) -> str:
         out += ["", "Facts:", *(f"- ({f.get('kind')}/{f.get('provenance')})"
                                 f" {f.get('text')} [{f.get('salience')}]"
                                 for f in facts if isinstance(f, Mapping))] if facts else []
+        #: BRIEF 597: what the robot worked out itself, beside his facts and
+        #: marked as its own thought (`people.THOUGHTS_FIELD`).
+        thoughts = person.get(THOUGHTS_FIELD) or ()
+        out += ["", "My own thoughts:", *(f"- ({t.get('kind')}/{t.get('standing')})"
+                                          f" {t.get('text')} [{THOUGHT_MARK}]"
+                                          for t in thoughts if isinstance(t, Mapping))
+                ] if thoughts else []
         out.append("")
     out += ["## Forgotten", "",
             ", ".join(str(n) for n in (row.get("forgotten") or ())) or "None.", ""]

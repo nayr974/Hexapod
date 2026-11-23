@@ -1659,18 +1659,21 @@ async def test_HIS_OWN_VOICE_TURN_CAN_REMEMBER_A_FACT(store, clock):
 # pinned above by 512's arm), so the refusal is not a WARNING instead.
 
 
-async def test_A_READ_ONLY_REFUSAL_OF_remember_fact_LOGS_NO_WARNING_AND_THE_HEAD_IS_HIS(
+async def test_A_READ_ONLY_REFUSAL_OF_deep_think_LOGS_NO_WARNING_AND_THE_HEAD_IS_HIS(
     store, clock, caplog
 ):
+    #: BRIEF 597: `remember_fact` and `note_curiosity` are allowed on an
+    #: inner-life pass now (decision 214); `deep_think` is still refused, so
+    #: the rule working is shown on it.
     ran: list = []
 
-    async def remember_fact(args, ctx):
+    async def deep_think(args, ctx):
         ran.append(ctx.read_only)
         return {"ok": True}
 
-    registry = ToolRegistry([tool("remember_fact", remember_fact, family="memory")])
+    registry = ToolRegistry([tool("deep_think", deep_think, family="think")])
     gateway = ScriptedGateway([
-        [call("remember_fact"), *text("one moment")],
+        [call("deep_think"), *text("one moment")],
         text("a thought"),
         text("an answer"),
     ])
@@ -1681,13 +1684,13 @@ async def test_A_READ_ONLY_REFUSAL_OF_remember_fact_LOGS_NO_WARNING_AND_THE_HEAD
     await engine.settle()
 
     #: The guard held: nothing was written and the census still counts it.
-    assert ran == [], "a read-only turn wrote a fact"
+    assert ran == [], "a read-only pass ran deep_think"
     assert tool_loop_rows(store)[-1]["refused_read_only"] == 1
     #: THE RULE WORKING IS NOT A WARNING. It is still said, at INFO.
     loud = [r for r in caplog.records
-            if r.levelno >= 30 and "remember_fact" in r.getMessage()]
+            if r.levelno >= 30 and "deep_think" in r.getMessage()]
     assert loud == [], [r.getMessage() for r in loud]
-    assert any("remember_fact" in r.getMessage() and r.levelname == "INFO"
+    assert any("deep_think" in r.getMessage() and r.levelname == "INFO"
                for r in caplog.records)
 
     #: THE HEAD IS HIS: the read-only turn's list equals his ordinary turn's,
@@ -1695,3 +1698,43 @@ async def test_A_READ_ONLY_REFUSAL_OF_remember_fact_LOGS_NO_WARNING_AND_THE_HEAD
     await run_turn(engine)
     own, his = gateway.requests[0], gateway.requests[-1]
     assert own.tools == his.tools
+
+
+# --------------------------------------------------------------------------
+# BRIEF 597: its own thinking may note a curiosity and keep what it works out
+# --------------------------------------------------------------------------
+
+
+async def test_AN_INNER_LIFE_PASS_RUNS_remember_fact_AND_IS_NOT_TOLD_IT_IS_REFUSED(
+    store, clock
+):
+    """Decision 214: the engine hands the pass's source to the wall, so the
+    two writers run there; the tail line names only what is still refused,
+    and the head is still his."""
+    ran: list = []
+
+    async def remember_fact(args, ctx):
+        ran.append((ctx.read_only, ctx.turn_source))
+        return {"ok": True}
+
+    async def deep_think(args, ctx):
+        ran.append("deep_think")
+        return {"ok": True}
+
+    registry = ToolRegistry([tool("remember_fact", remember_fact, family="memory"),
+                             tool("deep_think", deep_think, family="think")])
+    gateway = ScriptedGateway([
+        [call("remember_fact"), *text("kept")],
+        text("a thought"),
+        text("an answer"),
+    ])
+    engine, _ = make_engine(store, gateway, clock, registry)
+    await engine.submit(Turn(text="(the robot's own prompt)", read_only=True,
+                             trigger="inner_life"))
+    await engine.settle()
+    assert ran == [(True, "inner_life")], ran
+    assert tool_loop_rows(store)[-1]["refused_read_only"] == 0
+    line = next(ln for ln in _all_text(gateway.requests[0]).splitlines() if "refused" in ln)
+    assert "deep_think" in line and "remember_fact" not in line, line
+    await run_turn(engine)
+    assert gateway.requests[0].tools == gateway.requests[-1].tools

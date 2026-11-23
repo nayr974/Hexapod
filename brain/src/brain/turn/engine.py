@@ -5338,7 +5338,10 @@ class RunEngine:
         if not self._read_only(run) or self.tools is None:
             return directive
         try:
-            names = list(self.tools.refused_on_read_only())
+            #: BRIEF 597: for this turn's source, so an inner-life pass is
+            #: not told its two allowed writers are refused.
+            names = list(self.tools.refused_on_read_only(
+                turn_source=_turn_source(getattr(run, "turn", None))))
         except Exception:  # noqa: BLE001 - a line is never a lost turn
             log.debug("read-only line: the registry could not name its writers",
                       exc_info=True)

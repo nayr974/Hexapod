@@ -96,6 +96,13 @@ from mind.people import (
     FACT_SLUG_MAX,
     FACT_SUPERSEDED,
     FACT_WITHDRAWN,
+    INFERRED_PROVENANCE,
+    STANDING_FIELD,
+    THOUGHT_MARK,
+    THOUGHT_SOURCE_FIELD,
+    THOUGHT_STANDING,
+    WAS_THOUGHT_FIELD,
+    is_thought,
     key_slug,
     tool_fact_in_force,
 )
@@ -105,7 +112,7 @@ from mind.residents import KIND_FIELD, KIND_QUESTION
 from mind import intentions as mind_intentions
 
 from .config import ToolsConfig
-from .registry import Tool, unknown_arguments
+from .registry import INNER_LIFE_SOURCE, Tool, unknown_arguments
 
 log = logging.getLogger(__name__)
 
@@ -193,6 +200,36 @@ def fact_in_force(payload: Mapping[str, Any], today: _dt.date | None = None) -> 
     """BRIEF 447: not retracted, not superseded, and no `valid_until` before the
     robot's day (`_today`). The one test every reader of `fact.*` rows takes."""
     return tool_fact_in_force(payload, date=(today or _today()).isoformat())
+
+
+def thought_mark(payload: Mapping[str, Any] | None) -> str:
+    """BRIEF 597: `THOUGHT_MARK` for a row the robot worked out itself, else
+    "". Every line that shows a `fact.*` row carries it, so its own inference
+    never reads as his words."""
+    return THOUGHT_MARK if is_thought(payload) else ""
+
+
+def pass_source(store: Any, run_id: str) -> dict[str, Any]:
+    """BRIEF 597: where a pass's inference came from: the pass (its run) and
+    the rows it reasoned from -- its own turn rows (the observation it was
+    handed) and the tool calls it made before the write. Never raises: a
+    source that cannot be read is the pass alone."""
+    from .. import row_keys as rk
+
+    rows: list[str] = []
+    try:
+        for row in store.query("turns", where={"run_id": run_id}, order="id", limit=20):
+            rows.append(f"turn:{row['id']}")
+        #: By the `(source, event, id)` index: a pass's calls are the newest.
+        calls = store.query("ledger", where={"source": rk.TOOL_CALL_SOURCE,
+                                             "event": rk.TOOL_CALL_EVENT},
+                            order="id desc", limit=100)
+        rows += [f"ledger:{r['id']}" for r in reversed(calls)
+                 if isinstance(r.get("json"), Mapping)
+                 and str(r["json"].get(rk.TOOL_CALL_RUN_ID) or "") == run_id]
+    except Exception:  # noqa: BLE001 - the source is a note, never the write
+        log.warning("remember_fact: the pass's rows could not be read", exc_info=True)
+    return {"pass": f"run:{run_id}", "rows": rows}
 
 
 def fact_line(key: str, *parts: str) -> str:
@@ -347,8 +384,9 @@ def _recall_facts(store: Any, query: str, about: str | None,
         names |= _terms(who)
         #: BRIEF 540: a fact he told it in answer to a question names its turn.
         told = str(payload.get("told_in") or "")
+        #: BRIEF 597: the robot's own inference says so, in the told slot.
         rows.append((str(when or ""), who, text, str(row.get("key") or ""),
-                     f"he told me ({told})" if told else ""))
+                     thought_mark(payload) or (f"he told me ({told})" if told else "")))
     subject = want - names
     scored: list[tuple[int, str, str]] = []
     for when, who, text, key, told in rows:
@@ -868,7 +906,8 @@ def _recall_day_stamped(store: Any, source: str, since: str | None,
         #: BRIEF 447: a fact not in force is not what that day remembered.
         if text and inside(when) and fact_in_force(payload, today):
             facts.append((when, fact_line(str(row.get("key") or ""), "fact", when[:16],
-                                          str(payload.get("who") or ""), text)))
+                                          str(payload.get("who") or ""),
+                                          thought_mark(payload), text)))
     moments: list[tuple[str, str]] = []
     for row in store.query("ledger", {"source": source}, order="id desc", limit=500):
         payload = row.get("json") if isinstance(row.get("json"), Mapping) else {}
@@ -1308,9 +1347,13 @@ def _withdraw(store: Any, source: str, key: str, base: Mapping[str, Any], *,
     store.set("state", key, {"json": payload}, writer=WRITER)
     _append_ledger(store, source, entry)
     try:
-        people.withdraw_fact(store, str(payload.get("who") or ""),
-                             str(payload.get("fact") or ""),
-                             date=_today().isoformat(), status=status)
+        if is_thought(payload):
+            #: BRIEF 597: a thought is held beside the facts, never among them.
+            people.withdraw_thought(store, str(payload.get("who") or ""), key)
+        else:
+            people.withdraw_fact(store, str(payload.get("who") or ""),
+                                 str(payload.get("fact") or ""),
+                                 date=_today().isoformat(), status=status)
     except Exception:  # noqa: BLE001 - the mark stands; the nightly also archives the copy
         log.warning("the people copy of %s was not archived", key, exc_info=True)
     #: TOPIC PAGES (3.5): a withdrawn or replaced fact leaves every page at once.
@@ -1890,6 +1933,16 @@ def build(config: ToolsConfig) -> list[Tool]:
             return {"ok": False, "error": str(exc)}
 
         now = _now()
+        turn_source = getattr(ctx, "turn_source", None)
+        #: BRIEF 597 (DECISION 214): A FACT ITS OWN THINKING WORKED OUT. On an
+        #: inner-life pass the row is the robot's inference, whatever the
+        #: model wrote: standing `thought` and provenance `inferred`, SET HERE
+        #: and never by an argument, with its source (the pass and the rows it
+        #: reasoned from, read in `write`). It never overwrites or supersedes
+        #: anything but another thought of its own.
+        mine = turn_source == INNER_LIFE_SOURCE
+        if mine:
+            provenance = INFERRED_PROVENANCE
         payload = {
             "who": who,
             "fact": fact,
@@ -1901,12 +1954,24 @@ def build(config: ToolsConfig) -> list[Tool]:
             "session_id": ctx.session_id,
             "last_seen": now,
         }
+        from mind import pages as mind_pages
+
+        #: A turn's row says what it is too (told, seen, heard), so his words
+        #: can be told from a thought under the same key. A turn's own
+        #: `inferred` is left as it was before this brief (its provenance
+        #: speaks for it); `thought` is the pass's, and only set here.
+        standing = (THOUGHT_STANDING if mine else
+                    mind_pages.fact_standing(payload, str(turn_source or "")))
+        if mine or standing != THOUGHT_STANDING:
+            payload[STANDING_FIELD] = standing
         entry = dict(_base(ctx, "remember_fact"))
         entry.update({"key": key, **{k: v for k, v in payload.items() if k != "last_seen"}})
 
         if replaces:
             entry["replaces"] = replaces
         superseded: list[str] = []
+        #: BRIEF 597: what a thought did not displace, said in the answer.
+        held: list[str] = []
 
         def write() -> dict[str, Any]:
             #: BRIEF 447 (2): what this corrects. `replaces`, and the same
@@ -1926,11 +1991,40 @@ def build(config: ToolsConfig) -> list[Tool]:
             #: the row is rewritten and the old value kept on the ledger row.
             same = ctx.store.get("state", key)
             was = same.get("json") if isinstance(same, Mapping) else None
-            corrected = (isinstance(was, Mapping) and bool(was.get("fact"))
-                         and str(was.get("status") or "") not in FACT_WITHDRAWN
-                         and was.get("valid_until") != valid_until)
-            stored = _upsert_state(ctx.store, key, dict(payload))
+            live = (isinstance(was, Mapping) and bool(was.get("fact"))
+                    and str(was.get("status") or "") not in FACT_WITHDRAWN)
+            if mine:
+                #: BRIEF 597: HIS WORDS OUTRANK IT. A thought supersedes only
+                #: a thought; a row he told (or one seen) is left as it is and
+                #: the thought is kept beside it, or, in his same words, not
+                #: written at all -- never his row rewritten as a thought.
+                if live and not is_thought(was):
+                    held.append(key)
+                    return dict(was)
+                mind_only = []
+                for old in targets:
+                    row = ctx.store.get("state", old)
+                    other_row = row.get("json") if isinstance(row, Mapping) else None
+                    (mind_only if is_thought(other_row) else held).append(old)
+                targets[:] = mind_only
+                payload[THOUGHT_SOURCE_FIELD] = pass_source(ctx.store, str(ctx.run_id or ""))
+                entry[THOUGHT_SOURCE_FIELD] = payload[THOUGHT_SOURCE_FIELD]
+            elif live and is_thought(was):
+                #: BRIEF 597: HIS WORDS ON THE SAME MATTER, IN THE SAME WORDS:
+                #: the row becomes his, and the thought it was is kept on it
+                #: (and on the ledger row below), never deleted.
+                payload[WAS_THOUGHT_FIELD] = [*(was.get(WAS_THOUGHT_FIELD) or ()), {
+                    k: was.get(k) for k in ("fact", "kind", "provenance", STANDING_FIELD,
+                                            THOUGHT_SOURCE_FIELD, "first_seen",
+                                            "last_seen", "run_id", "times")}]
+            corrected = (live and was.get("valid_until") != valid_until)
+            stored = _upsert_state(ctx.store, key, dict(payload), carry=(WAS_THOUGHT_FIELD,))
             _append_ledger(ctx.store, source, entry)
+            if WAS_THOUGHT_FIELD in payload:
+                _append_ledger(ctx.store, source, {
+                    **_base(ctx, FACT_SUPERSEDED_EVENT), "key": key, "who": who,
+                    "superseded_by": key, "was": payload[WAS_THOUGHT_FIELD][-1],
+                    "at": now})
             #: TOPIC PAGES (3.2 route 2): on its page the same minute.
             _file_fact_on_its_page(ctx.store, key, stored,
                                    getattr(ctx, "turn_source", None))
@@ -1951,15 +2045,27 @@ def build(config: ToolsConfig) -> list[Tool]:
         except Exception as exc:  # noqa: BLE001 - a refused write is a fact
             log.warning("remember_fact could not write %s", key, exc_info=True)
             return {"ok": False, "error": f"could not remember that: {type(exc).__name__}: {exc}"}
+        if held == [key]:
+            return {"ok": True, "key": key, "status": "held",
+                    "note": "he already told you this; his words stand as they are."}
         out = {
             "ok": True,
             "key": key,
             "times": stored["times"],
             "note": "stored; you can recall it from here on.",
         }
+        if mine:
+            out["standing"] = THOUGHT_STANDING
+            out["note"] = ("kept as your own thought, not his words; what he says "
+                           "about it later will replace it.")
         if superseded:
             out["superseded"] = superseded
             out["note"] = "stored; the fact it corrects will not be recalled again."
+            if mine:
+                out["note"] = "kept as your own thought; the thought it revises is set aside."
+        if held:
+            out["held"] = held
+            out["note"] += " What he told you stands beside it, unchanged."
         return out
 
     async def forget_fact(arguments: Mapping[str, Any], ctx: Any) -> dict[str, Any]:

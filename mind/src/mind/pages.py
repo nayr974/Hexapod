@@ -370,7 +370,12 @@ def run_source(store: StoreLike, run_id: object, cache: dict[str, str] | None = 
 def fact_standing(payload: Mapping[str, Any], turn_source: str = "") -> str:
     """A fact's standing from its origin. An overheard turn is `heard`
     whatever provenance the model wrote; a pass that is not a turn of his is
-    `thought`; else `stated` is told and `observed` is seen. Pure."""
+    `thought`; else `stated` is told and `observed` is seen. Pure.
+
+    BRIEF 597: a row whose standing was set to `thought` in code (an
+    inner-life pass's inference) is a thought, whoever reads it."""
+    if str(payload.get("standing") or "") == THOUGHT:
+        return THOUGHT
     if turn_source == OVERHEARD_SOURCE:
         return HEARD
     if turn_source and turn_source not in HIS_SOURCES:

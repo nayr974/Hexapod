@@ -192,6 +192,30 @@ def tool_fact_in_force(payload: Mapping[str, Any], *, date: str) -> bool:
     return not (valid_until and valid_until < date)
 
 
+#: **BRIEF 597 (DECISION 214): A FACT THE ROBOT WORKED OUT ITSELF.** A
+#: `fact.*` row an inner-life pass wrote carries `standing: thought` (set in
+#: code by `remember_fact`, never by the model; `pages.THOUGHT`'s word), the
+#: provenance `inferred` whatever the model wrote, and its `source` (the pass
+#: and the rows it reasoned from). It is never `told`: on a person's record
+#: it is held beside his facts under `THOUGHTS_FIELD`, never among them, and
+#: wherever it is shown it reads as `THOUGHT_MARK`.
+STANDING_FIELD = "standing"
+THOUGHT_STANDING = "thought"
+TOLD_STANDING = "told"
+INFERRED_PROVENANCE = "inferred"
+THOUGHTS_FIELD = "thoughts"
+THOUGHT_SOURCE_FIELD = "source"
+#: Its earlier self, on a row his own words rewrote under the same key.
+WAS_THOUGHT_FIELD = "was_thought"
+THOUGHT_MARK = "my own thought, not his words"
+
+
+def is_thought(payload: Mapping[str, Any] | None) -> bool:
+    """BRIEF 597: is this `fact.*` row the robot's own inference? Pure."""
+    return isinstance(payload, Mapping) and str(
+        payload.get(STANDING_FIELD) or "") == THOUGHT_STANDING
+
+
 #: **BRIEF 540: THE `fact.<who>.<kind>.<slug>` GRAMMAR HAS ONE SPELLING, HERE.**
 #: It was `brain/tools/memory.py`'s, and `mind` imports no `brain`; the told
 #: fact below is written from `mind.curiosity.resolve`, so the grammar moved to
@@ -713,6 +737,9 @@ def cited_row(payload: Mapping[str, Any]) -> bool:
     wrote it (`run_id`, `remember_fact`'s). A speculated or inferred row stays
     a row with its standing. Pure."""
     if str(payload.get("provenance") or HIS_PROVENANCE) != HIS_PROVENANCE:
+        return False
+    #: BRIEF 597: a thought is never told, whatever its provenance says.
+    if is_thought(payload):
         return False
     return (str(payload.get("told_in") or "").startswith(TURN_REF_PREFIX)
             or bool(str(payload.get("run_id") or "").strip()))
@@ -1736,6 +1763,12 @@ def add_fact(record: dict[str, Any], text: str, *, kind: str, provenance: str,
     for existing in record.get("facts") or ():
         if slug(existing.get("text")) == slug(body):
             existing["last_confirmed"] = date
+            #: BRIEF 597: his words outrank a weaker copy of the same words
+            #: (only ever raised, never lowered: a thought is never here).
+            if PROVENANCE_SALIENCE.get(provenance, 0.0) > PROVENANCE_SALIENCE.get(
+                    str(existing.get("provenance")), 0.0):
+                existing["provenance"] = provenance
+                existing["salience"] = PROVENANCE_SALIENCE[provenance]
             return None
     record["_seq"] = as_int(record.get("_seq")) + 1
     kind = kind if kind in FACT_HALFLIFE_D else "event"
@@ -1809,6 +1842,11 @@ def adopt_tool_facts(store: StoreLike, record: dict[str, Any], *, date: str) -> 
     added = 0
     pointed: set[str] = set()
     refused: list[str] = []
+    #: BRIEF 597: the robot's own inferences, held BESIDE the facts (his and
+    #: the curator's), marked as thought; rebuilt from the rows in force, so
+    #: one superseded or withdrawn leaves with its row. Never in `facts`, so
+    #: never "He has told me", and never promoted however often it is kept.
+    thoughts: list[dict[str, Any]] = []
     #: BRIEF 569: on a person's record (not his own), only a row he stated
     #: and that is cited; a speculated or inferred row stays a row.
     someone = slug(name) != PRIMARY
@@ -1817,6 +1855,16 @@ def adopt_tool_facts(store: StoreLike, record: dict[str, Any], *, date: str) -> 
         if not isinstance(payload, Mapping):
             continue
         if str(row.get("key") or "") in pointed:
+            continue
+        if is_thought(payload):
+            if tool_fact_in_force(payload, date=date) and payload.get("fact"):
+                thoughts.append({
+                    "key": str(row.get("key") or ""),
+                    "text": truncate(str(payload.get("fact") or "").strip(), 400),
+                    "kind": str(payload.get("kind") or "state"),
+                    STANDING_FIELD: THOUGHT_STANDING,
+                    THOUGHT_SOURCE_FIELD: payload.get(THOUGHT_SOURCE_FIELD),
+                    "learned_at": str(payload.get("first_seen") or "")[:10] or date})
             continue
         if someone and not cited_row(payload):
             refused.append(str(row.get("key") or ""))
@@ -1837,6 +1885,8 @@ def adopt_tool_facts(store: StoreLike, record: dict[str, Any], *, date: str) -> 
         )
         added += 1 if made else 0
         pointed.add(str(row.get("key") or ""))
+    if thoughts or THOUGHTS_FIELD in record:
+        record[THOUGHTS_FIELD] = sorted(thoughts, key=lambda t: t["key"])
     #: BRIEF 567: the record POINTS to the rows it holds (they stay as they
     #: are; nothing is deleted), for a faceless record and an enrolled one.
     if pointed or FACT_KEYS_FIELD in record:
@@ -2013,6 +2063,28 @@ def withdraw_fact(store: StoreLike, who: str, text: str, *, date: str,
                                for f in moved]})
     save(store, state)
     return len(moved)
+
+
+@row_writer
+def withdraw_thought(store: StoreLike, who: str, key: str) -> int:
+    """BRIEF 597: a thought superseded or withdrawn leaves its person's record
+    at once (the `fact.*` row keeps it, marked; nothing is deleted). A
+    thought is never among the record's `facts`, so `withdraw_fact` is not
+    asked: it matches by words, and would take his same words with it."""
+    state = load(store)
+    people = dict(state.get("people") or {})
+    rkey = person_key(people, who) or ""
+    record = people.get(rkey) if rkey else None
+    if not isinstance(record, Mapping):
+        return 0
+    held = list(record.get(THOUGHTS_FIELD) or ())
+    kept = [t for t in held if not (isinstance(t, Mapping) and t.get("key") == key)]
+    if len(kept) == len(held):
+        return 0
+    people[rkey] = {**record, THOUGHTS_FIELD: kept}
+    state["people"] = people
+    save(store, state)
+    return len(held) - len(kept)
 
 
 
@@ -2298,7 +2370,9 @@ def named_sources(store: StoreLike, state: Mapping[str, Any], digest: Any,
         except Exception:  # noqa: BLE001 - by key when it cannot be read
             pass
         entry = out["facts"].setdefault(who, {"name": name, "facts": [], "keys": []})
-        entry["facts"].append(truncate(str(payload["fact"]), 300))
+        #: BRIEF 597: the robot's own inference reads as that, never as his.
+        entry["facts"].append(truncate(str(payload["fact"]), 300)
+                              + (f" ({THOUGHT_MARK})" if is_thought(payload) else ""))
         entry["keys"].append(key)
         shown += 1
     try:
@@ -2788,6 +2862,9 @@ __all__ = [
     "PRIMARY",
     "PROVENANCE_SALIENCE",
     "STATE",
+    "THOUGHTS_FIELD",
+    "THOUGHT_MARK",
+    "THOUGHT_STANDING",
     "TOLD_PROVENANCE",
     "add_fact",
     "adopt_tool_facts",
@@ -2808,6 +2885,7 @@ __all__ = [
     "enrolled",
     "fact_key",
     "familiarity_step",
+    "is_thought",
     "forget",
     "is_faceless",
     "is_stranger_key",
@@ -2835,4 +2913,5 @@ __all__ = [
     "tool_fact_in_force",
     "warmth_step",
     "withdraw_fact",
+    "withdraw_thought",
 ]
