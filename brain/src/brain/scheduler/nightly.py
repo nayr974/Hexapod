@@ -258,6 +258,35 @@ def gateway_caller(
         return reply
 
     async def issue(req: Mapping[str, Any]) -> dict[str, Any]:
+        """BRIEF 599 (decision 216): 598's two things for a nightly call.
+
+        It does not START while a reply is coming or being spoken: refused as
+        a hold (`AmbientHeld`), which the child waits out by its one wait
+        (`becoming.through_holds` -> `hold_waiter`, on the hold's `on_clear`)
+        and then asks again. One IN FLIGHT when a reply becomes certain is
+        deferrable work (`ModelGateway.abort_deferrable`, past its prefill or
+        not): aborted, it reaches the child as a hold too (`failure_reply`),
+        so it is asked again after the reply, and a window that ends first is
+        a held leg (564), never an attempt."""
+        from ..gateway import AmbientHeld, deferrable
+
+        tier = str(req.get("tier") or "a")
+        consumer = str(req.get("consumer") or "nightly")
+        hold = getattr(gateway, "ambient_hold", None)
+        deferring = getattr(hold, "deferring", None)
+        try:
+            shut = bool(callable(deferring) and deferring())
+        except Exception:  # noqa: BLE001 - an unreadable valve holds nothing
+            shut = False
+        if shut:
+            raise AmbientHeld(
+                f"tier {tier}: {consumer} is nightly and a reply is coming",
+                tier=tier, priority=int(req.get("priority", NIGHTLY_PRIORITY)),
+                consumer=consumer, reason="a reply is coming")
+        with deferrable.deferrable(f"nightly:{consumer}", nested=True):
+            return await issue_now(req)
+
+    async def issue_now(req: Mapping[str, Any]) -> dict[str, Any]:
         tier = str(req.get("tier") or "a")
         priority = int(req.get("priority", NIGHTLY_PRIORITY))
         tags = {"consumer": str(req.get("consumer") or "nightly"), "component": "nightly"}
@@ -337,7 +366,10 @@ def hold_waiter(gateway: Any, loop: asyncio.AbstractEventLoop
 
     def wait(timeout_s: float) -> bool:
         hold = gateway.ambient_hold
-        on_release = getattr(hold, "on_release", None)
+        #: BRIEF 599: the release of EITHER hold (598's `on_clear`: the audio
+        #: hold and the reply hold), where the valve has it; else the audio
+        #: hold's own release, as before.
+        on_release = getattr(hold, "on_clear", None) or getattr(hold, "on_release", None)
         if hold is None:
             return True
         if on_release is None:

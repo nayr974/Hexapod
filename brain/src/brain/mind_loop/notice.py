@@ -405,6 +405,12 @@ async def backfill(store: Any, gateway: Any, *, session_id: str,
                 out["yielded"] = True
                 break
             batch = todo[start:start + EMBED_BATCH]
+            #: BRIEF 599 (decision 216): no batch starts while a reply is
+            #: coming or being spoken (598's hold); one in flight is a CPU
+            #: thread that cannot be cancelled and is not.
+            from ..scheduler.hold import wait_to_start
+
+            await wait_to_start(getattr(gateway, "ambient_hold", None))
             vectors = await embed([t[3] for t in batch], deadline_s=BACKFILL_DEADLINE_S,
                                   priority=BACKFILL_PRIORITY,
                                   tags={"consumer": CONSUMER_BACKFILL})

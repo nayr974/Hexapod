@@ -145,6 +145,12 @@ async def embed_pages(store: Any, gateway: Any, *, now: float) -> dict[str, Any]
         rows = await asyncio.to_thread(stale, store)
         rows, out["left"] = rows[:EMBED_BATCH_MAX], max(0, len(rows) - EMBED_BATCH_MAX)
         if rows and gateway is not None:
+            #: BRIEF 599 (decision 216): the batch does not start while a reply
+            #: is coming or being spoken; one in flight is a CPU thread that
+            #: cannot be cancelled and is not.
+            from ..scheduler.hold import wait_to_start
+
+            await wait_to_start(getattr(gateway, "ambient_hold", None))
             made = await gateway.embed([text for _, text, _ in rows],
                                        deadline_s=EMBED_DEADLINE_S, priority=EMBED_PRIORITY,
                                        tags={"consumer": CONSUMER})

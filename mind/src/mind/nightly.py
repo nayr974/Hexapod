@@ -1192,7 +1192,12 @@ def failure_reply(exc: BaseException) -> dict[str, Any]:
     (a `BadJson` carries `raw` and `finish_reason`; anything else, None)."""
     name = type(exc).__name__
     raw = getattr(exc, "raw", None)
-    return {"ok": False, "held": name == "AmbientHeld", "error": f"{name}: {exc}",
+    #: BRIEF 599 (decision 216): a call aborted because a reply was coming
+    #: (or his voice admitted) is the gateway giving his turn the model, as a
+    #: hold is: the child waits it out and asks again, and a window that ends
+    #: first is a held leg, never an attempt (564).
+    held = name in ("AmbientHeld", "AmbientAborted")
+    return {"ok": False, "held": held, "error": f"{name}: {exc}",
             "kind": name, "finish_reason": getattr(exc, "finish_reason", None),
             "reply_chars": len(raw) if isinstance(raw, str) else None}
 
