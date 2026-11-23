@@ -2170,6 +2170,9 @@ class Brain:
         #: session's next run (`RunEngine.history_gate`).
         self._tier_a_max_model_len: int | None = None
         self._edge_fold: tuple[str, asyncio.Event] | None = None
+        #: BRIEF 602: the deferrable scope of a Tier B fold in flight, which
+        #: his speech onset aborts (`_on_speech_onset`); None otherwise.
+        self._fold_scope: Any = None
         #: The self-retry for a summary that was deferred (the robot was
         #: speaking) or that failed (the backoff). Without it a region that
         #: reaches its ceiling on the LAST turn of a conversation -- or that is
@@ -4178,6 +4181,9 @@ class Brain:
         #: `abort_deferrable`) aborts a call in flight when a reply becomes
         #: certain and is due again after its last audio.
         self.scheduler.speech_hold.publish = onset_writer().note_reply_hold
+        #: BRIEF 602: and his onset stops a Tier B fold under way (it shares
+        #: gx10-2's GPU with his STT, which is on the reply's path).
+        onset_writer().on_onset = self._on_speech_onset
         # Task 14 Part D.10: `REWRITE-PLAN.md` 6.1's yield rule in its final
         # form. The scheduler holds the jobs it fires; the gateway holds every
         # ambient call to Tier A, whoever issues it -- which is what makes the
@@ -6412,15 +6418,22 @@ class Brain:
             #: BRIEF 600 (planning's ruling 2(ii)): at the hard edge the fold
             #: is outside every scope and at the turn's priority: no reply
             #: aborts or holds it, because without it the next turn fails.
+            tier = self._fold_tier(edge)
             with (contextlib.nullcontext() if edge
-                  else _deferrable.deferrable("history_summary", nested=True)):
-                completion = await self._summary_completion(
-                    # Task 14 Part F.6: the region's own robot label, so the
-                    # recap is asked for in the first person as the robot.
-                    messages=summary_messages(text, robot=region.robot_label),
-                    max_tokens=max_tokens, deadline=deadline,
-                    session_id=session_id, exempt=exempt,
-                    priority=0 if edge else 1)
+                  else _deferrable.deferrable("history_summary", nested=True)) as scope:
+                #: BRIEF 602: a Tier B fold is also stopped at his speech onset
+                #: (`_on_speech_onset`), not only when the reply is certain.
+                self._fold_scope = scope if tier == "b" else None
+                try:
+                    completion = await self._summary_completion(
+                        # Task 14 Part F.6: the region's own robot label, so the
+                        # recap is asked for in the first person as the robot.
+                        messages=summary_messages(text, robot=region.robot_label),
+                        max_tokens=max_tokens, deadline=deadline,
+                        session_id=session_id, exempt=exempt,
+                        priority=0 if edge else 1, tier=tier)
+                finally:
+                    self._fold_scope = None
             usage = completion.usage
             # A reply cut at `max_tokens` ends mid-sentence; drop that line
             # rather than put half a sentence in the system prompt.
@@ -6498,6 +6511,65 @@ class Brain:
             result["reseal"] = await self.reseal_history(session_id, throttle=False)
         return result
 
+    def _on_speech_onset(self) -> None:
+        """BRIEF 602 (decision 216): HIS SPEECH ONSET STOPS A TIER B FOLD UNDER
+        WAY. The fold on Tier B shares gx10-2's GPU with his STT, and STT is on
+        the reply's path, so it is aborted at his first voiced frame
+        (`OnsetWriter.on_onset`) as well as when the reply becomes certain
+        (`abort_deferrable`): past its prefill or not, as that abort is. The
+        loss is the scope's, so `summarise_history` takes it as a deferral --
+        the region whole, no backoff -- and the per-turn seal at the reply's
+        last audio starts it again. A fold does not START while he is speaking
+        (`_speech_deferring`: his onset is the admission half of the hold).
+        Synchronous, non-blocking, never raises."""
+        scope = self._fold_scope
+        if scope is None:
+            return
+        stopped: list[str] = []
+        for call in list(getattr(scope, "calls", ()) or ()):
+            try:
+                if call.abort("speech onset", force=True):
+                    consumer = str(getattr(call, "consumer", "") or "history_summary")
+                    stopped.append(consumer)
+                    scope.lost.append(consumer)
+            except Exception:  # noqa: BLE001 - an abort never breaks an onset
+                log.debug("history: the fold's onset abort failed", exc_info=True)
+        counts = getattr(self.gateway, "ambient_aborts", None)
+        for consumer in stopped:
+            if isinstance(counts, dict):
+                counts[consumer] = counts.get(consumer, 0) + 1
+        if stopped:
+            log.info("history: his speech onset stopped the Tier B fold (%s); it runs "
+                     "again at the reply's last audio", ", ".join(stopped))
+
+    def _fold_tier(self, edge: bool) -> str:
+        """BRIEF 602: WHICH MODEL WRITES THE FOLD. Tier B, gx10-2's, whenever
+        the brain has one; Tier A only at the hard edge or without a Tier B.
+
+        A fold on Tier A is a fold on the reply's own model: 600 made it
+        deferrable, so a reply coming aborts it, and its fixed summary decode
+        (8.8 s at the median of 292 folds on gx10-1 since 11-09) outlasts the
+        gap between his turns, so in a continuous conversation it was aborted
+        under every reply and the region grew to the hard edge. On Tier B it
+        shares nothing with the reply's decode, it is deferrable Tier B work
+        under 598's hold like the mull (aborted when a reply becomes certain,
+        `abort_deferrable`, so the TTS beside it is free, and at his speech
+        onset, `_on_speech_onset`, so his STT is), and ten real
+        histories folded there in 1.1 to 3.7 s at 68 tok/s (bench 602), which
+        most gaps from a reply's last audio to his next turn hold (p10 3.6 s,
+        p50 6.2 s, n=596 on gx10-1 since 11-09); the per-turn seal at that last
+        audio is what starts it. Its text installs through the same
+        `install_summary`, so the seal, the pad to the block edge and the warm
+        after it (583) are the Tier A fold's exactly.
+
+        At the hard edge (`_history_at_hard_edge`) the reply waits for the fold
+        whatever writes it, and Tier A is the model whose context holds any
+        fold input (Tier B's is 16,384 tokens; `SUMMARY_INPUT_CHARS` is 60,000
+        characters): there it stays as 600 left it."""
+        if edge or not str(getattr(self.config, "tier_b_url", "") or "").strip():
+            return "a"
+        return "b"
+
     def _history_at_hard_edge(self, session_id: str) -> bool:
         """BRIEF 600 (planning's ruling 2(ii)): IS THIS SESSION'S HISTORY AT THE
         CONTEXT'S HARD EDGE? A CORRECTNESS BOUND, NOT A TUNING ONE.
@@ -6537,8 +6609,10 @@ class Brain:
 
     async def _summary_completion(self, *, messages: Any, max_tokens: int,
                                   deadline: float, session_id: str,
-                                  exempt: bool, priority: int = 1) -> Any:
-        """The summary call itself: one STREAMED Tier A request at priority 1.
+                                  exempt: bool, priority: int = 1,
+                                  tier: str = "a") -> Any:
+        """The summary call itself: one STREAMED request at priority 1, on the
+        tier `_fold_tier` names (BRIEF 602: Tier B but at the hard edge).
 
         **Why it streams** (task 18 Part E). The ruling this part implements
         says the backstop fold "runs exempt from the voice abort once past its
@@ -6583,7 +6657,7 @@ class Brain:
         if exempt:
             tags[AMBIENT_EXEMPT_TAG] = EXEMPT_PAST_PREFILL
         req = TurnRequest(
-            tier="a",
+            tier=tier,
             priority=priority,
             deadline_s=deadline,
             # Never on. A thinking summary spends the whole `max_tokens`

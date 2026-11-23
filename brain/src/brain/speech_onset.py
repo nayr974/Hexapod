@@ -296,6 +296,11 @@ class OnsetWriter:
         self._reply: dict[str, float] = {}
         self._reply_max_s = 0.0
         self.reply_writes = 0
+        #: BRIEF 602: called with no argument after each onset is published,
+        #: outside the lock, so work sharing gx10-2's GPU with his STT can stop
+        #: at his first voiced frame (`Brain._on_speech_onset`: the history
+        #: fold on Tier B). None when nothing listens. Never breaks an onset.
+        self.on_onset: Any = None
 
     # ---- the writer's two events ------------------------------------
 
@@ -346,6 +351,12 @@ class OnsetWriter:
             self._reason = ONSET_REASON_SPEECH
             self.onsets += 1
             self._write_locked()
+        listener = self.on_onset
+        if callable(listener):
+            try:
+                listener()
+            except Exception:  # noqa: BLE001 - a listener never breaks an onset
+                log.exception("speech onset: the onset listener raised")
 
     def note_run_state(self, *, run_id: str, session_id: str | None,
                        trigger: str, state: Any) -> None:
