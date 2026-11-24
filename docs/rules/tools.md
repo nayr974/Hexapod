@@ -19,7 +19,7 @@ Section 0 is printed by `tools/tool_inventory.py --write` and held equal to the 
 | `intend` | Keep a plan of your own for the next good opening: when one of the listed things happens, do one act (look, say, tell, ask, play or search). | 5 s | voice turn | - |
 | `task` | Schedule, change, remove or list a task with a time: a reminder or a recurring thing to do, at his request ('give me the briefing every morning', 'remind me Thursday at three to call the vet', 'make it eight', 'stop the morning briefing') or for yourself. | 5 s | voice turn | - |
 | `web_fetch` | Fetch a web page and return its text. | 12 s | voice turn, inner life | - |
-| `web_search` | Search the web and get back the top results, each a title, a short summary and a link. | 12 s | voice turn, inner life | - |
+| `web_search` | Search the web and get back the top results, each a title, a short summary and a link. | 19.5 s | voice turn, inner life | - |
 
 Core families only, at `ToolsConfig()` defaults. The integrations (`home_assistant`, `roon`, `briefing`) register while reachable and are not listed. A voice turn is any turn somebody asked for; the inner life is a turn the robot started itself, where `ToolRegistry.execute` runs only read-only tools; the nightly runs no tool loop. Printed by `tools/tool_inventory.py --write`; `tests/test_401_tool_inventory.py` holds it equal to the registry.
 <!-- tool-inventory:end -->

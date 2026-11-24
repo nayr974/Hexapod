@@ -1,0 +1,13 @@
+BRIEF 620: yahoo's cookie handshake, one search followed hop by hop from gx10-2
+(primp 2.0.0, impersonate random, follow_redirects False, one client so its cookies carry):
+  GET https://search.yahoo.com/search?p=Wingsman+Wingspan+expansion
+at (UTC)                   hop status url                                           bytes ms   set-cookie YBV
+2026-11-24T22:30:46+00:00  0   307    /search?p=Wingsman+Wingspan+expansion          0     133  yes (Max-Age=60)
+                                      -> /_bv/v.gif?orig=%2Fsearch%3Fp%3D...&_bvc=1.8745...
+2026-11-24T22:30:46+00:00  1   307    /_bv/v.gif?orig=...                            0     19   yes
+                                      -> https://search.yahoo.com/search?p=Wingsman+Wingspan+expansion
+2026-11-24T22:30:46+00:00  2   200    /search?p=Wingsman+Wingspan+expansion          194859 615 no
+                                      (text/html; the section.algo layout: tests/fixtures/web_620/yahoo_results_new_layout.html)
+So a 307 to /_bv/ is a handshake every fresh client meets, not a refusal: `web._http` keeps
+cookies and follows it. The same 307 met by a plain client (httpx, User-Agent hexapod-brain/0.1,
+2026-11-24T22:20:19Z) is the identical handshake, not a block.

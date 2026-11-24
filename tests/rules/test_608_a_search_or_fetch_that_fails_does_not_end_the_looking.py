@@ -83,6 +83,11 @@ def seeded_wall(store) -> float:
 # ------------------------------------------------ (1) a refused route falls through
 
 
+#: BRIEF 620: production walks yahoo alone; the walk's fall-through is held
+#: here on a two-route table of its own.
+TWO = ("google", "yahoo")
+
+
 class Routes:
     """A route double: google refuses with a 403, every other route answers."""
 
@@ -90,7 +95,7 @@ class Routes:
         self.dead = dead
         self.asked: list[Any] = []
 
-    def __call__(self, query, *, max_results, timeout_s, route=None):
+    def __call__(self, query, *, max_results, timeout_s, route=None, page=1):
         self.asked.append(route)
         if route is None or route in self.dead:
             raise RuntimeError("HTTP 403 Forbidden")
@@ -101,12 +106,12 @@ class Routes:
 async def test_a_403_from_the_first_route_yields_results_from_the_second():
     """RED on pre-608 code: one ddgs call, its 403 the whole answer."""
     routes = Routes()
-    got = await tools(search=routes)["web_search"].executor({"query": "vector lights"},
-                                                             ToolContext())
+    got = await tools(search=routes, routes=web.SearchRoutes(TWO))["web_search"].executor(
+        {"query": "vector lights"}, ToolContext())
     assert got["ok"] is True, got
     assert got["count"] == 1 and "Green means charged." in got["text"]
-    assert routes.asked[:2] == [web.SEARCH_ROUTES[0], web.SEARCH_ROUTES[1]]
-    assert got["route"] == web.SEARCH_ROUTES[1]
+    assert routes.asked[:2] == [TWO[0], TWO[1]]
+    assert got["route"] == TWO[1]
 
 
 @pytest.mark.asyncio
@@ -115,7 +120,7 @@ async def test_the_dead_route_is_asked_again_by_its_own_pressure_not_every_call(
     the refusal's pressure has fallen to the want (one half-life), it is asked
     in its turn again, and an answer clears it. No timer, no count."""
     now = [1_000_000.0]
-    table = web.SearchRoutes(clock=lambda: now[0])
+    table = web.SearchRoutes(TWO, clock=lambda: now[0])
     routes = Routes()
     search = tools(search=routes, routes=table)["web_search"]
 
@@ -135,25 +140,13 @@ async def test_the_dead_route_is_asked_again_by_its_own_pressure_not_every_call(
 
 
 def test_a_routes_non_200_is_a_refusal_naming_its_status_not_an_empty_page(monkeypatch):
-    """ddgs reads an engine's 403 as an empty page (`BaseSearchEngine.request`
-    returns None), so a dead route looked like an empty index. The route call
-    raises `RouteRefused("HTTP 403")` instead. RED on pre-608 code."""
-    from ddgs.engines import ENGINES
-
-    class Engine:
-        def __init__(self, proxy=None, timeout=None, **_k):
-            self.http_client = SimpleNamespace(
-                request=lambda *a, **k: SimpleNamespace(status_code=403, text=""))
-
-        def request(self, *a, **k):  # ddgs's own: None on a non-200
-            return None
-
-        def search(self, query, **_k):
-            return self.request("GET", "https://route.invalid/", params={"q": query})
-
-    monkeypatch.setitem(ENGINES["text"], "google", Engine)
+    """ddgs read an engine's 403 as an empty page (`BaseSearchEngine.request`
+    returned None), so a dead route looked like an empty index. The route call
+    raises `RouteRefused("HTTP 403")` instead. RED on pre-608 code. BRIEF 620:
+    held on yahoo's own request (`web._http`), which replaced ddgs's engine."""
+    monkeypatch.setattr(web, "_http", lambda *a, **k: web.Page(403, ""))
     with pytest.raises(web.RouteRefused, match="HTTP 403"):
-        web._route_search("x", max_results=5, timeout_s=1.0, route="google")
+        web._route_search("x", max_results=5, timeout_s=1.0, route="yahoo")
 
 
 # ------------------------------------- (2) a failed fetch is a plain result

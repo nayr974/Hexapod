@@ -65,7 +65,7 @@ have done it.
 | `note_curiosity` | Notes a real open question you want to come back to. | `question` (required); `topic`, `why` |
 | `intend` | Keeps a plan of your own for the next opening: when it happens, you do one act. | `do` (required) — starts with look, say, tell, ask, play or search; `when` (required) — `he_arrives`/`he_leaves`/`conversation_ends`/`new_object`/`music_starts`, never a clock time |
 | `enrol_face` | Registers the face in front of you under a name. A voice you know well is still an unregistered face until you call it. Provisional until they confirm it on a later turn. | `name` (required); `confirmed` (only after they agreed, on an earlier turn) |
-| `web_search` | Searches the web; returns titles, summaries and links. | `query` (required); `max_results` |
+| `web_search` | Searches the web; returns titles, summaries and links. `source: "wikipedia"` looks up one Wikipedia page by name. | `query` (required); `max_results`; `source` |
 | `web_fetch` | Fetches one page and returns its text. | `url` (required) |
 
 **Routing — what to reach for:**

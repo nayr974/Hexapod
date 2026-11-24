@@ -1,0 +1,7 @@
+{
+  "what": "BRIEF 620: yahoo's refusal as recorded by 611's bench (bench/611/rerun-129.jsonl, tool_call 3245, yahoo's 25th request at about 3.5 s spacing, 73 ms): HTTP 500. The bench recorded its status, not its body; the body here is empty.",
+  "status": 500,
+  "url": "https://search.yahoo.com/search?p=research+hand+leaving+computer+mouse+pause+attention+resumption+typing+gaze+break",
+  "headers": {},
+  "body": ""
+}

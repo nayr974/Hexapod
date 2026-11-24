@@ -88,9 +88,14 @@ class Routes:
         self.empty = empty
         self.asked: list[Any] = []
 
-    def __call__(self, query, *, max_results, timeout_s, route=None):
+    def __call__(self, query, *, max_results, timeout_s, route=None, page=1):
         self.asked.append(route)
         return [] if route in self.empty else list(HITS)
+
+
+#: BRIEF 620: production walks yahoo alone; an empty answer's fall-through to
+#: the next route is held on a two-route table of its own.
+TWO = ("yahoo", "second")
 
 
 # ------------------------------- (1) an empty first route yields the second's
@@ -99,12 +104,13 @@ class Routes:
 def test_an_empty_first_route_yields_the_second_routes_results():
     """ALREADY TRUE UNDER 608 (`walk` asks the next route on an empty answer);
     a regression test. RED with the empty answer made the walk's last word."""
-    routes = Routes(empty=(web.SEARCH_ROUTES[0],))
-    got = search({"query": QUERY}, routes)
+    routes = Routes(empty=(TWO[0],))
+    got = asyncio.run(tools(search=routes, routes=web.SearchRoutes(TWO))[
+        "web_search"].executor({"query": QUERY}, ToolContext()))
     assert got["ok"] is True and got["count"] == 1, got
     assert "Green means charged." in got["text"]
-    assert routes.asked == [web.SEARCH_ROUTES[0], web.SEARCH_ROUTES[1]]
-    assert got["route"] == web.SEARCH_ROUTES[1]
+    assert routes.asked == [TWO[0], TWO[1]]
+    assert got["route"] == TWO[1]
 
 
 # ------------------------- (2) the empty result names the query, says shorten

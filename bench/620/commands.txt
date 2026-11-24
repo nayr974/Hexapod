@@ -1,0 +1,27 @@
+620 BENCH (gx10-2, worktree w620; primp 2.0.0, ddgs 9.16.0's lxml; no model engine, no store)
+
+ROWS (gx10-1, read-only, ro URI, timeout 120; 2026-11-24T22:18:32Z from the box's clock):
+  SELECT id,ts,result,ms,error FROM tool_calls WHERE id>4674 AND name='web_search' ORDER BY id
+  39 searches since 608 (id > 4674): yahoo answered 30, spaced 5.2 s and more; 10 empty, 1 stopped
+  for a reply. brain.log (.2.gz, .1, current): route refusals duckduckgo 202 x5, brave 429 x5,
+  google 403 x4 (+1 transport), grokipedia 1; yahoo refused none.
+611's bench (bench/611/rerun-129.jsonl): yahoo asked every ~3.5 s (min 2.7): 7 empties at 181-330 ms,
+  then HTTP 500 at its 25th request -> HOST_GAPS search.yahoo.com 6.0 s + 0..1.5 s jitter.
+
+DUCKDUCKGO (22:20:56Z, 22:21:12Z, 22:21:27Z; three requests, 15 s apart):
+  python bench/620/ddg_probe.py <dir>  -> ddg-*.html
+  all three HTTP 202, ~15 KB: "Unfortunately, bots use DuckDuckGo too. Please complete the following
+  challenge ... Select all squares containing a duck" (anomaly.js, cc=sre, the third cc=botnet).
+  A bot challenge on the first request of a session, html POST and lite GET alike: off the walk.
+
+YAHOO HANDSHAKE (22:30:46Z): yahoo-handshake.txt. A 307 to /_bv/ is a cookie handshake, followed.
+
+RE-RUN (611's 129 empty queries, sequential, through web.PACER, each under a deferrable scope
+as a research search, ToolContext session_id bench-620):
+  PYTHONPATH=brain/src:mind/src:body/src:perception/src /home/ryan/repos/Hexapod/.venv/bin/python \
+    bench/620/rerun129.py bench/611/empties-129-sorted.tsv bench/620/rerun-129.jsonl
+  22:33:53Z to 22:48:24Z -> rerun-129.jsonl: 114 of 129 return results (all yahoo, page 1);
+  15 a true no-result (yahoo's results page with no web result); 0 refused; 129 requests,
+  closest 6.04 s apart, median 6.84 s.
+  Two earlier starts were discarded at their first request (22:29:46Z: redirects not followed, so
+  the handshake read as a refusal; 22:32:24Z: yahoo's section.algo layout unread), one request each.

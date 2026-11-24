@@ -4,7 +4,8 @@ version = "0.0.0"
 description = "Turn engine, context, tools, scheduler, store, voice gateway, integrations, nav bridge, console API."
 requires-python = ">=3.12,<3.13"
 dependencies = [
-    # ddgs: `web_search`, DuckDuckGo, NO KEY.
+    # ddgs: `web_search`, NO KEY. BRIEF 620: yahoo through its primp client and
+    # lxml parser (both ddgs dependencies); ddgs's own engines are no longer asked.
     # `docs/rules/archive/tools-rrrobot-2026-09-06.md` section 7
     # settles task 12 Part C.4's question -- RRRobot's `web.py` reads no key
     # from anywhere and `brain/pyproject.toml:14` there says so in a comment.

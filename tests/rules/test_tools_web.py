@@ -297,7 +297,9 @@ async def test_the_search_timeout_is_a_knob_and_reaches_ddgs():
 
     await search({"query": "x"}, searcher, web_search_timeout_s=3.0)
     assert seen["timeout_s"] == pytest.approx(3.0, abs=0.5)
-    assert built(None, search=searcher, web_search_timeout_s=3.0)["web_search"].timeout_s == 7.0
+    #: BRIEF 620: the outer bound also carries one host slot's wait.
+    assert built(None, search=searcher, web_search_timeout_s=3.0)["web_search"].timeout_s \
+        == 7.0 + web_tool.PACE_ALLOWANCE_S
 
 
 @pytest.mark.parametrize("requested,expected", [(1, 1), (12, 12), (99, 20), (0, 1)])
