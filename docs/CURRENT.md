@@ -2943,6 +2943,10 @@ into the slow layer: 626-630 ("All 7, in whatever order you think").
 nothing and warns if set; gist and sev wording no longer state false word counts.
 617 LANDED 0cc6d570 (2026-11-24 19:27Z). DECISION 233 (2026-11-24 19:46Z): CONVERSATION MOMENTUM (632 the level and the decider's bar, 633 the reply, subject fit, mood, gaze).
 DECISION 232: unnamed faces of a known person merge into that person (631).
+618 DONE (restart 21:21:07Z, ten minutes W0 E0, 15044 passed): say.tick's reads, reflective's loads and stamps,
+_scene_tick's bind_event and assembly's LiveBlockSource reads are off the loop; rest_row served from memory. LEFT ON
+THE LOOP: history reads inside a build, the subconscious apply, the mull's reads; the reflective lock has no
+mutation test. Cost was decoding 1.6 MB of JSON, not the query (8 ms).
 618 LANDED 10358fe4 (2026-11-24 21:21Z, LIGHT).
 Next: 622 -> 620 -> 621 -> 625 -> 626 -> 627 -> 628 -> 629 -> 632 -> 633 -> 619 -> 630 -> 631 -> 623 -> 624; the 11-25
 08:45Z window read (night 3; add the in-reply loop holds by frame), then my second read of the keeps before 549's go (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
