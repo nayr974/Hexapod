@@ -380,8 +380,14 @@ GATE_CLOSED = "gate closed"
 #: because `_run_capped` turns it into an ERROR row. Counted here anyway so
 #: the per-faculty counters sum to the number of fires.
 RAISED = "raised"
+#: BRIEF 608: a reading step whose pass found nothing because a page or a
+#: search it read could not be read (`goals.lost_sources`). NOT AN ATTEMPT: no
+#: attempt is stamped, so the step is still due and is taken again by its own
+#: pressure, with the lost page named on the goal (`LOOKUP_FAILED_FIELD`).
+SOURCE_LOST = "source lost"
 OUTCOMES: tuple[str, ...] = (
     RAN, KNOB_OFF, REFRACTORY, NOTHING_TO_DO, HELD, UNREACHABLE, GATE_CLOSED, RAISED,
+    SOURCE_LOST,
 )
 
 #: **How soon a faculty comes back after a fire that reached the tier and got
@@ -1108,6 +1114,15 @@ class ReflectiveJobs:
             got = {"skipped": f"{type(exc).__name__}: {exc}"}
         out = await asyncio.to_thread(record or goals_engine.record_reading, self.store,
                                       goal_id, got, now=now, by=by)
+        if not out.get("advanced") and goals_engine.lost_sources(got):
+            #: BRIEF 608: the pass LOST ITS SOURCE (a page or a search it read
+            #: could not be read) and found nothing else. That is not an attempt
+            #: made: nothing is stamped, the step stays due, and the lost page
+            #: is named on the goal for the pass that takes it again.
+            lost = goals_engine.lost_sources(got)
+            log.info("%s: the reading found nothing; its source could not be read "
+                     "(%s); the step stays due", name, "; ".join(lost)[:300])
+            return SOURCE_LOST, {**out, "lost": lost}
         if not out.get("advanced"):
             mind_residents.stamp_attempt(self.store, name, now,
                                          error=str(out.get("refused") or "")[:120])
@@ -1538,6 +1553,7 @@ __all__ = [
     "LOOM_JOB",
     "NOTHING_TO_DO",
     "OUTCOMES",
+    "SOURCE_LOST",
     "PHASES",
     "PREDICT_JOB",
     "PREDICT_S",

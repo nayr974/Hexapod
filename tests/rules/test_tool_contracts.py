@@ -192,7 +192,7 @@ def web_transport(seams: Seams) -> httpx.MockTransport:
 
 
 def web_searcher(seams: Seams):
-    def search(query, *, max_results, timeout_s):
+    def search(query, *, max_results, timeout_s, route=None):
         seams.read("web.search", query, max_results)
         return [{"title": "T", "href": "https://example.invalid/", "body": "b"}]
 

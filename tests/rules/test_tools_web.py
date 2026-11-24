@@ -270,7 +270,7 @@ async def test_a_search_returns_the_carried_line_format():
     """`web.py:80-83`: `- title: body [href]`."""
     seen = {}
 
-    def searcher(query, *, max_results, timeout_s):
+    def searcher(query, *, max_results, timeout_s, route=None):
         seen.update(query=query, max_results=max_results, timeout_s=timeout_s)
         return hits(2)
 
@@ -282,7 +282,8 @@ async def test_a_search_returns_the_carried_line_format():
     )
     assert seen["query"] == "reachy mini"
     assert seen["max_results"] == 5
-    assert seen["timeout_s"] == config().web_search_timeout_s
+    #: BRIEF 608: the first route is handed what is left of the one budget.
+    assert seen["timeout_s"] == pytest.approx(config().web_search_timeout_s, abs=0.5)
 
 
 async def test_the_search_timeout_is_a_knob_and_reaches_ddgs():
@@ -290,12 +291,12 @@ async def test_the_search_timeout_is_a_knob_and_reaches_ddgs():
     timeout."""
     seen = {}
 
-    def searcher(query, *, max_results, timeout_s):
+    def searcher(query, *, max_results, timeout_s, route=None):
         seen["timeout_s"] = timeout_s
         return hits(1)
 
     await search({"query": "x"}, searcher, web_search_timeout_s=3.0)
-    assert seen["timeout_s"] == 3.0
+    assert seen["timeout_s"] == pytest.approx(3.0, abs=0.5)
     assert built(None, search=searcher, web_search_timeout_s=3.0)["web_search"].timeout_s == 7.0
 
 
@@ -303,7 +304,7 @@ async def test_the_search_timeout_is_a_knob_and_reaches_ddgs():
 async def test_max_results_is_clamped_into_the_schemas_range(requested, expected):
     seen = {}
 
-    def searcher(query, *, max_results, timeout_s):
+    def searcher(query, *, max_results, timeout_s, route=None):
         seen["max_results"] = max_results
         return hits(1)
 
@@ -324,7 +325,7 @@ async def test_max_results_is_clamped_into_the_schemas_range(requested, expected
 async def test_a_bad_search_argument_is_a_result_and_calls_nothing(arguments, expected):
     called = []
 
-    def searcher(query, *, max_results, timeout_s):
+    def searcher(query, *, max_results, timeout_s, route=None):
         called.append(query)
         return hits(1)
 

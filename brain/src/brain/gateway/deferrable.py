@@ -7,7 +7,10 @@ mull (its goal step, goal proposal and eyes) and an inner-life pass's own
 camera look. Those run inside a `deferrable()` scope; a Tier B call the
 gateway makes inside one is registered on it (`ModelGateway._register_ambient`)
 and `ModelGateway.abort_deferrable` cancels it, which closes the HTTP
-connection, and vLLM drops a request whose client went away.
+connection, and vLLM drops a request whose client went away. BRIEF 608: a web
+read made inside one (`brain.tools.web.deferrable_read`: a pass's
+`web_search` or `web_fetch`) is tracked on it the same way and cancelled by
+the same abort.
 
 The scope records what it lost. Its owner (the mull, the pass's tool call)
 reads `lost` when its work returns: a scope that lost a call is due again, is

@@ -1618,6 +1618,35 @@ def stamp_nothing(store: Any, ident: str, *, now: float) -> None:
         log.warning("inner_life: the no-op's pressure was not stamped", exc_info=True)
 
 
+#: BRIEF 608: the web tools whose failed reads a pass's result names.
+WEB_READS = ("web_fetch", "web_search")
+
+
+def unread_of(store: Any, run_id: object) -> list[str]:
+    """BRIEF 608: what the run's web reads could not read, in their own words
+    (each failed read's `unread`, `brain.tools.web.UNREAD`), oldest first. A
+    read a reply stopped is not one (its pass runs again). Never raises: an
+    unreadable table is a run that lost nothing."""
+    from ..tools.web import UNREAD
+
+    if not run_id:
+        return []
+    try:
+        rows = store.query("tool_calls", where={"run_id": str(run_id)}, order="id asc")
+    except Exception:  # noqa: BLE001 - accounting never costs a pass
+        log.debug("inner_life: the run's tool calls were not readable", exc_info=True)
+        return []
+    out: list[str] = []
+    for row in rows:
+        result = row.get("result")
+        if row.get("name") not in WEB_READS or not isinstance(result, Mapping):
+            continue
+        lost = result.get(UNREAD)
+        if result.get("ok") is False and isinstance(lost, str) and lost.strip():
+            out.append(lost.strip())
+    return out
+
+
 def step_found_nothing(got: Mapping[str, Any]) -> bool:
     """BRIEF 492 (2): did the step faculty find nothing to work on? Pure."""
     from .reflective import NOTHING_TO_DO
@@ -4026,7 +4055,11 @@ class InnerLife:
                 "wondered": [str(e.get("text") or "") for e in effects
                              if e.get("kind") == "WONDER"],
                 "noted": [str(e.get("text") or e.get("subject") or "") for e in effects
-                          if e.get("kind") in ("NOTE", "REFLECT", "REMEMBER", "IDEA")]}
+                          if e.get("kind") in ("NOTE", "REFLECT", "REMEMBER", "IDEA")],
+                #: BRIEF 608: the pages (and searches) this pass could not read,
+                #: so a reading step that found nothing can tell a lost source
+                #: from an attempt made (`goals.lost_sources`). The return only.
+                "unread": await asyncio.to_thread(unread_of, self.store, run_id)}
 
     def _count_spoke_instead(self, now: float) -> None:
         """BRIEF 465 (4): the robot-day's count of passes that spoke instead,

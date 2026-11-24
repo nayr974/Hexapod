@@ -3735,6 +3735,23 @@ def findings_of(got: Mapping[str, Any] | None) -> list[dict[str, Any]]:
     return out[:READ_FOUND_MAX]
 
 
+def lost_sources(got: Mapping[str, Any] | None) -> list[str]:
+    """BRIEF 608: the pages (or searches) a reading pass could not read, each
+    in words (`brain.tools.web.UNREAD`: "<url>: <why>"), when the pass found
+    nothing sourced. Empty when it found something or lost nothing. Pure."""
+    if not isinstance(got, Mapping) or findings_of(got):
+        return []
+    return [" ".join(str(u).split()) for u in (got.get(UNREAD_FIELD) or ())
+            if isinstance(u, str) and u.strip()]
+
+
+def _lost_why(held: Mapping[str, Any]) -> str:
+    """BRIEF 608: the lost source, as the goal's `why`, or ""."""
+    lost = lost_sources(held)
+    return truncate("its source could not be read: " + "; ".join(lost),
+                    NOTE_CHARS) if lost else ""
+
+
 def record_reading(store: StoreLike, goal_id: str, got: Mapping[str, Any] | None,
                    *, now: float, by: str = "") -> dict[str, Any]:
     """A reading step's result. Something read: the step is done, its findings
@@ -3747,7 +3764,7 @@ def record_reading(store: StoreLike, goal_id: str, got: Mapping[str, Any] | None
     found = findings_of(held)
     if not found:
         why = str(held.get("admission") or held.get("skipped")
-                  or held.get("declined") or "")
+                  or held.get("declined") or _lost_why(held) or "")
         _row(store, EVENT_READ_NOTHING, {"at": round(now, 3), "goal": goal_id,
                                          "why": why or None,
                                          "state": held.get("state")})
@@ -3788,6 +3805,9 @@ def record_reading(store: StoreLike, goal_id: str, got: Mapping[str, Any] | None
 FINDINGS_FIELD = "findings"
 STEPS_DONE_FIELD = "steps_done"
 LOOKUP_FAILED_FIELD = "lookup_failed"
+#: BRIEF 608: the member of a reading pass's result that names what it could
+#: not read (`brain.tools.web.UNREAD`'s words, one per lost page or search).
+UNREAD_FIELD = "unread"
 CAME_TO_FIELD = "came_to"
 #: The trail's length: the steps done, and the TOLD findings -- a HISTORY of
 #: what was said. BRIEF 590: an UNTOLD finding is cut by no count (the goal
@@ -4216,7 +4236,8 @@ def _lookup_onto(store: StoreLike, goal_id: str, held: Mapping[str, Any],
         slot, step, kind = SLOT_NEXT, " ".join(str(goal.get("next_step") or "").split()), ""
     if not found:
         why = str(held.get("admission") or held.get("skipped") or held.get("declined")
-                  or held.get("refused") or "nothing sourced came back")
+                  or held.get("refused") or _lost_why(held)
+                  or "nothing sourced came back")
         goal[LOOKUP_FAILED_FIELD] = {"at": iso(now), "step": truncate(step, STEP_CHARS),
                                      "why": truncate(why, NOTE_CHARS), "slot": slot}
         save(store, state, now=now)
@@ -5235,6 +5256,7 @@ __all__ = [
     "FINDINGS_FIELD",
     "FINDING_KEY_PREFIX",
     "LOOKUP_FAILED_FIELD",
+    "UNREAD_FIELD",
     "STEPS_DONE_FIELD",
     "apply_next_from_finding",
     "finding_note",
@@ -5318,6 +5340,7 @@ __all__ = [
     "apply_step",
     "fenced_reading",
     "findings_of",
+    "lost_sources",
     "reading_step",
     "record_reading",
     "self_sources",

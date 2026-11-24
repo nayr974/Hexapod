@@ -43,8 +43,11 @@ content type is not text-ish is a clean refusal naming the type.
 thread (`web.py:74`: "sync -> run off the loop"). Cancelling the awaiting
 coroutine -- which is what `Tool.timeout_s` does -- does not stop that thread;
 it finishes on its own and its result is dropped. That is why the inner
-`DDGS(timeout=...)` matters: it, not the registry, is what actually ends the
-work.
+engine timeout matters: it, not the registry, is what actually ends the
+work. BRIEF 608: the search asks its routes one at a time
+(`SEARCH_ROUTES`), each on its own thread under what is left of the one
+budget, so a cancel (the registry's timeout, or a reply coming) ends the
+walk at once and leaves at most one route's thread to finish alone.
 """
 
 from __future__ import annotations
@@ -52,8 +55,10 @@ from __future__ import annotations
 import asyncio
 import html
 import logging
+import os
 import re
-from collections.abc import Callable, Mapping, Sequence
+import time
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -145,6 +150,207 @@ SEARCH_PARAMETERS: Mapping[str, Any] = {
 }
 
 
+#: **BRIEF 608: THE ROUTES `web_search` HAS.** Each is one of ddgs's text
+#: engines, asked on its own and in this order (ddgs's "auto" shuffled them,
+#: asked two at a time and answered with the LAST error it saw, so one dead
+#: engine could end a search the others would have answered, and a refusal --
+#: an engine's non-200, which ddgs reads as an empty page -- was invisible).
+#: Since 11-17 on gx10-1, 9 of 300 searches failed outright, every one on the
+#: last engine's error (grokipedia's TLS alert 6, google's 2, a mojeek timeout
+#: 1), and 129 came back empty with no way to tell an empty index from a
+#: refused one. A route that refuses (a non-200, a TLS alert, a timeout, any
+#: error) is left for the next; one that answers empty is not a refusal, and
+#: the next route is asked too.
+SEARCH_ROUTES = ("google", "duckduckgo", "brave", "mojeek", "yahoo", "startpage",
+                 "wikipedia", "grokipedia")
+#: **A REFUSED ROUTE IS ASKED AGAIN BY ITS OWN PRESSURE**, never on every call
+#: and never by a timer or a count: its refusal is stamped on the route
+#: (`SearchRoutes.refused`) and leaves `ROUTE_REFUSED_W` on it, halving every
+#: `ROUTE_REFUSED_HL_S`; the route is asked in its turn again once that has
+#: fallen to `ROUTE_WANT` (one half-life), and a route that answers clears it.
+#: WORKING VALUES (608): a refusal measured on gx10-1 is a stretch of hours
+#: (google's on 11-23 at 04:03Z and again at 15:55Z), not of seconds.
+ROUTE_REFUSED_W = 2.0
+ROUTE_WANT = 1.0
+ROUTE_REFUSED_HL_S = 1800.0
+
+#: BRIEF 608: the key a failed read carries the page (or the search) it lost,
+#: in words. A reading pass that found nothing and carries one LOST ITS SOURCE
+#: (`mind.goals.lost_sources`): its step is not an attempt made.
+UNREAD = "unread"
+#: BRIEF 608 (decision 216): what a read a reply took returns. The pass that
+#: made it is aborted with it and runs again after the reply (598's scope).
+ABORTED_FOR_REPLY = "stopped: a reply is coming"
+
+
+class RouteRefused(Exception):
+    """BRIEF 608: a search route answered with something other than a page
+    of results (its HTTP status, in words)."""
+
+
+class SearchRoutes:
+    """BRIEF 608: the routes, and each refused one's stamp. Process memory
+    (a restart asks every route again); nothing here waits or keeps time."""
+
+    def __init__(self, routes: Sequence[str] = SEARCH_ROUTES, *,
+                 clock: Callable[[], float] = time.time) -> None:
+        self.routes = tuple(routes)
+        self.clock = clock
+        #: route -> (when it refused, what it said)
+        self.refused: dict[str, tuple[float, str]] = {}
+
+    def pressure(self, route: str, now: float) -> float:
+        from mind.common import pressure
+
+        held = self.refused.get(route)
+        return pressure(None if held is None else held[0], now=now,
+                        weight=ROUTE_REFUSED_W, half_life=ROUTE_REFUSED_HL_S)
+
+    def order(self, now: float) -> list[str]:
+        """The routes to ask now, in order: every route whose refusal has
+        fallen to the want; with none, the least-pressed refused one."""
+        open_ = [r for r in self.routes if self.pressure(r, now) <= ROUTE_WANT]
+        if open_:
+            return open_
+        return sorted(self.routes, key=lambda r: self.pressure(r, now))[:1]
+
+    def refuse(self, route: str, why: str, now: float) -> None:
+        self.refused[route] = (float(now), why)
+
+    def answered(self, route: str) -> None:
+        self.refused.pop(route, None)
+
+
+def _route_search(query: str, *, max_results: int, timeout_s: float,
+                  route: str) -> list[dict[str, Any]]:
+    """BRIEF 608: ONE route, synchronous, on a worker thread; may raise.
+
+    The route's ddgs engine asked alone, its request wrapped so a non-200 is
+    a `RouteRefused` naming the status rather than ddgs's silent empty page.
+    `DDGS_PROXY` reaches it as ddgs's own `DDGS()` would hand it on."""
+    from ddgs.engines import ENGINES
+
+    engine_class = ENGINES.get("text", {}).get(route)
+    if engine_class is None:
+        raise RouteRefused(f"{route} is not a route this ddgs has")
+    engine = engine_class(proxy=os.environ.get("DDGS_PROXY"),
+                          timeout=max(1, int(round(timeout_s))))
+
+    def request(*args: Any, **kwargs: Any) -> str:
+        response = engine.http_client.request(*args, **kwargs)
+        if response.status_code != 200:
+            raise RouteRefused(f"HTTP {response.status_code}")
+        return str(response.text)
+
+    engine.request = request  # type: ignore[method-assign]
+    found = engine.search(query) or []
+    return [dict(vars(hit)) for hit in found][:max_results]
+
+
+class _WebRead:
+    """BRIEF 608 (decision 216): one web read under way for deferrable work,
+    tracked on its `deferrable` scope as a Tier B call is
+    (`DeferrableScope.track`), so a reply that becomes certain
+    (`ModelGateway.abort_deferrable`) cancels it."""
+
+    __slots__ = ("aborted_by", "consumer", "task")
+
+    def __init__(self, consumer: str, task: asyncio.Future[Any]) -> None:
+        self.consumer = consumer
+        self.task = task
+        self.aborted_by: str | None = None
+
+    def abort(self, reason: str, *, force: bool = False) -> bool:
+        del force
+        if self.aborted_by is not None or self.task.done():
+            return False
+        self.aborted_by = reason or "a reply is coming"
+        self.task.cancel()
+        return True
+
+
+def _reply_coming(ctx: Any) -> bool:
+    """Is the reply hold up (598's `SpeechHold.reply_held`)? Unreadable: no."""
+    hold = getattr(getattr(ctx, "gateway", None), "ambient_hold", None)
+    held = getattr(hold, "reply_held", None)
+    if not callable(held):
+        return False
+    try:
+        return bool(held())
+    except Exception:  # noqa: BLE001 - an unreadable hold holds nothing
+        return False
+
+
+async def deferrable_read(consumer: str, ctx: Any,
+                          work: Callable[[], Awaitable[dict[str, Any]]],
+                          what: Mapping[str, Any]) -> dict[str, Any]:
+    """BRIEF 608 (decision 216): a web read is the reply's own when the reply
+    called it (`deferrable.in_reply()`, or no scope: never cancelled here);
+    under an inner-life or research step's scope it is deferrable work: not
+    started while a reply is coming, and cancelled under way when one becomes
+    certain. Either loss is the scope's (`lost`), so its owner runs again after
+    the reply; the read returns `ABORTED_FOR_REPLY`, never a failed page."""
+    from ..gateway import deferrable
+
+    scope = deferrable.current()
+    if scope is None or deferrable.in_reply():
+        return await work()
+    stopped = {"ok": False, **dict(what), "aborted": ABORTED_FOR_REPLY,
+               "error": f"{consumer} was {ABORTED_FOR_REPLY}; nothing was read"}
+    if _reply_coming(ctx):
+        scope.lost.append(consumer)
+        return stopped
+    task = asyncio.ensure_future(work())
+    read = _WebRead(consumer, task)
+    scope.track(read)
+    try:
+        return await task
+    except asyncio.CancelledError:
+        current = asyncio.current_task()
+        if read.aborted_by is not None and task.cancelled() and not (
+                current is not None and current.cancelling()):
+            log.info("%s: stopped under way for a reply coming (%s)", consumer,
+                     read.aborted_by)
+            return stopped
+        task.cancel()
+        raise
+    finally:
+        scope.untrack(read)
+
+
+def _why_unread(status: int | None = None, *, content_type: str = "",
+                exc: BaseException | None = None, timeout_s: float = 0.0) -> str:
+    """BRIEF 608: why a page could not be read, in plain words."""
+    if status is not None:
+        if status in (401, 403):
+            return f"the site refused to serve it (HTTP {status})"
+        if status in (404, 410):
+            return f"the page is not there (HTTP {status})"
+        if status == 429:
+            return f"the site is turning requests away for now (HTTP {status})"
+        if status >= 500:
+            return f"the site failed to serve it (HTTP {status})"
+        return f"the site answered HTTP {status}"
+    if content_type:
+        return f"it is not a text page ({content_type})"
+    if isinstance(exc, httpx.TimeoutException):
+        return f"the site did not answer within {timeout_s:g} s"
+    words = str(exc or "")
+    if "Name or service not known" in words or "nodename nor servname" in words \
+            or "getaddrinfo" in words:
+        return "the site's name does not resolve, so the site may be gone"
+    return f"the connection failed ({type(exc).__name__}: {words})"
+
+
+def unread_page(url: str, error: str, why: str, **extra: Any) -> dict[str, Any]:
+    """BRIEF 608: a fetch that failed, as a plain result the model can act on:
+    which page, and why, and that nothing from it is known."""
+    sentence = f"{url}: {why}"
+    return {"ok": False, **extra, "url": url, "error": error, UNREAD: sentence,
+            "text": (f"Could not read {url}: {why}. Nothing from that page is known; "
+                     "use another result, or say it could not be read.")}
+
+
 def is_text(content_type: str) -> bool:
     """True when the body is worth running the extractor over."""
     kind = (content_type or "").split(";", 1)[0].strip().lower()
@@ -206,18 +412,16 @@ async def fetch(
             async with client.stream("GET", url, headers=headers) as response:
                 content_type = response.headers.get("content-type", "")
                 if response.status_code >= 400:
-                    return {
-                        "ok": False,
-                        "status": response.status_code,
-                        "error": f"fetch returned HTTP {response.status_code}",
-                    }
+                    #: BRIEF 608: which page, and why, in plain words.
+                    return unread_page(
+                        url, f"fetch returned HTTP {response.status_code}",
+                        _why_unread(response.status_code), status=response.status_code)
                 if not is_text(content_type):
-                    return {
-                        "ok": False,
-                        "status": response.status_code,
-                        "content_type": content_type,
-                        "error": f"not text ({content_type.split(';')[0].strip()})",
-                    }
+                    kind = content_type.split(';')[0].strip()
+                    return unread_page(url, f"not text ({kind})",
+                                       _why_unread(content_type=kind),
+                                       status=response.status_code,
+                                       content_type=content_type)
                 chunks: list[bytes] = []
                 size = 0
                 truncated = False
@@ -232,7 +436,8 @@ async def fetch(
                 encoding = response.encoding or "utf-8"
     except (httpx.HTTPError, OSError) as exc:
         log.warning("web_fetch failed for %s: %s", url, exc)
-        return {"ok": False, "error": f"fetch failed: {type(exc).__name__}: {exc}"}
+        return unread_page(url, f"fetch failed: {type(exc).__name__}: {exc}",
+                           _why_unread(exc=exc, timeout_s=config.web_fetch_timeout_s))
 
     #: BRIEF 599 (decision 216): the decode and the regex pass over up to
     #: `web_max_bytes` of HTML run on a worker thread, never on the brain's
@@ -250,14 +455,6 @@ async def fetch(
     }
 
 
-def _ddgs_search(query: str, *, max_results: int, timeout_s: float) -> list[dict[str, Any]]:
-    """The synchronous ddgs call. Runs on a worker thread; may raise."""
-    from ddgs import DDGS
-
-    # ddgs takes whole seconds and applies it per engine wait.
-    return DDGS(timeout=max(1, int(round(timeout_s)))).text(query, max_results=max_results)
-
-
 def format_results(hits: Sequence[Mapping[str, Any]]) -> str:
     """`- title: body [href]` per line -- `web.py:80-83`, carried."""
     lines = []
@@ -269,23 +466,84 @@ def format_results(hits: Sequence[Mapping[str, Any]]) -> str:
     return "\n".join(lines)
 
 
+def _no_results(text: str) -> bool:
+    """ddgs 9.x raises "No results found." where 8.x returned []: an empty
+    answer, not a refusal (`web.py:84`, carried)."""
+    return "no results" in text.lower()
+
+
 def build(
     config: ToolsConfig,
     *,
     transport: httpx.AsyncBaseTransport | None = None,
     search: Callable[..., list[dict[str, Any]]] | None = None,
+    routes: SearchRoutes | None = None,
 ) -> list[Tool]:
     """The web family: `web_fetch` and `web_search`, both read-only.
 
-    `transport` and `search` are the tests' seams; production passes neither.
+    `transport`, `search` (ONE route: `search(query, max_results=,
+    timeout_s=, route=)`) and `routes` are the tests' seams; production
+    passes none of them.
     """
-    searcher = search or _ddgs_search
+    searcher = search or _route_search
+    table = routes if routes is not None else SearchRoutes()
 
     async def web_fetch(arguments: Mapping[str, Any], ctx: Any) -> dict[str, Any]:
         url = arguments.get("url")
         if not isinstance(url, str) or not url.strip():
             return {"ok": False, "error": "url is required"}
-        return await fetch(url.strip(), config, transport=transport)
+        page = url.strip()
+        return await deferrable_read(
+            "web_fetch", ctx, lambda: fetch(page, config, transport=transport),
+            {"url": page})
+
+    async def walk(query: str, limit: int) -> dict[str, Any]:
+        """BRIEF 608: the routes in their order, under the one search budget.
+        The first that answers with results is the answer; a refusal is
+        stamped on its route and the next is asked; an empty answer asks the
+        next too. All empty: no results. Nothing but refusals: unavailable."""
+        budget = float(config.web_search_timeout_s)
+        started = time.monotonic()
+        refused: list[str] = []
+        empty = False
+        for route in table.order(table.clock()):
+            left = budget - (time.monotonic() - started)
+            if left <= 0:
+                refused.append(f"no time left for {route}")
+                break
+            try:
+                hits = await asyncio.to_thread(searcher, query, max_results=limit,
+                                               timeout_s=left, route=route)
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:  # noqa: BLE001 - `web.py:78`: an engine
+                # raises on a refusal, a rate limit, the network, a timeout.
+                message = str(exc)
+                if _no_results(message):
+                    table.answered(route)
+                    empty = True
+                    continue
+                why = f"{type(exc).__name__}: {message}"
+                table.refuse(route, why, table.clock())
+                refused.append(f"{route}: {why}")
+                log.info("web_search: route %s refused (%s); asking the next", route,
+                         why[:200])
+                continue
+            table.answered(route)
+            if hits:
+                return {"ok": True, "count": len(hits), "text": format_results(hits),
+                        "route": route}
+            empty = True
+        if empty or not refused:
+            return {"ok": True, "count": 0, "text": "no results found"}
+        log.warning("web_search failed for %r on every route: %s", query,
+                    "; ".join(refused)[:600])
+        why = "; ".join(refused)
+        return {"ok": False, "query": query, "error": f"search unavailable: {why}",
+                UNREAD: f"the search for {query!r}: every route refused",
+                "text": (f"The search for {query!r} could not be made: every search "
+                         "route refused it. Nothing was found or ruled out; say it "
+                         "could not be looked up.")}
 
     async def web_search(arguments: Mapping[str, Any], ctx: Any) -> dict[str, Any]:
         query = arguments.get("query")
@@ -296,26 +554,9 @@ def build(
         if isinstance(requested, bool) or not isinstance(requested, int):
             return {"ok": False, "error": "max_results must be a whole number"}
         limit = max(1, min(20, requested))
-        try:
-            hits = await asyncio.to_thread(
-                searcher,
-                query.strip(),
-                max_results=limit,
-                timeout_s=config.web_search_timeout_s,
-            )
-        except asyncio.CancelledError:
-            raise
-        except Exception as exc:  # noqa: BLE001 - `web.py:78`, ddgs raises on
-            # rate-limit, network, import -- and, since 9.x, on "no results".
-            message = str(exc)
-            if "no results" in message.lower():
-                # `web.py:84`, carried: an empty search is a fact, not an error.
-                return {"ok": True, "count": 0, "text": "no results found"}
-            log.warning("web_search failed for %r", query, exc_info=True)
-            return {"ok": False, "error": f"search unavailable: {type(exc).__name__}: {message}"}
-        if not hits:
-            return {"ok": True, "count": 0, "text": "no results found"}
-        return {"ok": True, "count": len(hits), "text": format_results(hits)}
+        asked = query.strip()
+        return await deferrable_read("web_search", ctx, lambda: walk(asked, limit),
+                                     {"query": asked})
 
     return [
         Tool(

@@ -982,6 +982,8 @@ async def test_the_counters_name_the_outcome_the_row_names(store):
     assert set(reflective.OUTCOMES) == {
         "ran", "knob off", "refractory", "nothing to work on", "held",
         "model unreachable", "gate closed", "raised",
+        #: BRIEF 608: a reading step that lost its source, not an attempt.
+        "source lost",
     }
 
 
