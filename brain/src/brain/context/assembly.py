@@ -1182,6 +1182,8 @@ class ContextAssembler:
             # Growth in the BOOTSTRAP moves both bases, so the composite's
             # slack is whichever seal runs out first.
             slack=min(head.slack, full.slack),
+            # BRIEF 616: `full` counted this text as `tokens_after`.
+            counted_by=full.counted_by,
         )
         return head, aligned, prelude_skipped
 
@@ -1422,7 +1424,18 @@ class ContextAssembler:
         #
         # One extra `/tokenize` POST per seal, on the worker thread the seal
         # already runs on, against up to ten for the alignment it guards.
-        base_now = counter(self.aligned.text)
+        #
+        # BRIEF 616: and none at all when the counter renders the prompt the
+        # alignment was counted with (`AlignedPrefix.counted_by`, stamped from
+        # `tier_a_counter`'s `prompt_key`): its count of that very text IS
+        # the recorded length, so the per-turn seal after a reply does not ask
+        # the engine a question whose answer it holds. Another rendering (a
+        # tool set that moved) still counts, and still refuses.
+        key = getattr(counter, "prompt_key", "")
+        if isinstance(key, str) and key and key == self.aligned.counted_by:
+            base_now = self.aligned.tokens_after
+        else:
+            base_now = counter(self.aligned.text)
         if base_now != self.aligned.tokens_after:
             raise StaleAlignmentError(
                 f"the aligned prefix counts {base_now} tokens now and was "

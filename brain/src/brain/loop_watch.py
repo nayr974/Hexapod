@@ -28,6 +28,21 @@ WARNING once the brain is ready, INFO before: the boot's own startup work
 (the alignment's `/tokenize` POSTs, the store open) is on the loop by design
 and is a trace, not a fault, and the first-minute WARNING count is read at
 every restart.
+
+BRIEF 616: INSIDE A REPLY THE FLOOR IS ONE AUDIO BLOCK, AND A HOLD IS A ROW.
+612 could count one hold inside 469 replies because nothing under 200 ms was
+seen at all, and a 60 ms hold is two audio blocks late. While
+`SpeechHold.reply_coming` is up for any run, and until that reply's last audio
+(the hold calls `reply_coming(run_ids)` here at every rise and fall), the floor
+is `AUDIO_BLOCK_S` -- one VAD window at the up-path's rate,
+`gateway_voice.cut.FRAME_S`, read and not typed -- and the heartbeat and the
+sampler run at `REPLY_TICK_PARTS` beats a block, so a hold of a block and a
+quarter is always measured as at least a block and its callee is sampled
+inside it. Each such hold is ONE ledger row (`row_keys.LOOP_REPLY_HOLD_EVENT`)
+with the frame it names, handed to `on_reply_hold` on the sampler's thread,
+never on the loop; it is not a log line, however long (a reply's holds would
+otherwise flood the first-minute WARNING count). Outside a reply the tick, the
+floor and the WARNING are exactly as they were.
 """
 
 from __future__ import annotations
@@ -42,6 +57,9 @@ import time
 import traceback
 from collections.abc import Callable
 from typing import Any
+
+from .gateway_voice.cut import FRAME_S
+from .row_keys import EVENT, LOOP_REPLY_HOLD_EVENT
 
 log = logging.getLogger(__name__)
 
@@ -59,6 +77,14 @@ TICK_S = 0.1
 REPORT_MIN_S = 5.0
 #: Frames of the sampled stack kept on the line, innermost last.
 STACK_FRAMES = 12
+#: BRIEF 616: one audio block, s -- the floor while a reply is coming. The VAD
+#: window over the up-path's rate (512 / 16 kHz), the gap 612 bounds a reply's
+#: forwarding by. Read from the constant that defines it.
+AUDIO_BLOCK_S = FRAME_S
+#: BRIEF 616: heartbeats per audio block while a reply is coming. A beat late
+#: by L was held at least L, and a hold of H is seen late by at least
+#: H - block / parts, so every hold of 1 + 1/parts blocks reaches the floor.
+REPLY_TICK_PARTS = 4
 
 _STDLIB = os.path.dirname(os.__file__)
 
@@ -91,9 +117,30 @@ class LoopLagWatch:
     def __init__(self, *, threshold_ms: float = LOOP_LAG_MS, tick_s: float = TICK_S,
                  report_min_s: float = REPORT_MIN_S,
                  ready: Callable[[], bool] = lambda: True,
-                 clock: Callable[[], float] = time.monotonic) -> None:
+                 clock: Callable[[], float] = time.monotonic,
+                 reply_floor_s: float = AUDIO_BLOCK_S,
+                 on_reply_hold: Callable[[dict[str, Any]], Any] | None = None) -> None:
         self.threshold_s = max(0.0, float(threshold_ms)) / 1000.0
         self.tick_s = max(0.01, float(tick_s))
+        #: BRIEF 616: the floor inside a reply, and the row writer each hold
+        #: over it is handed to (on this watch's thread). No writer: no floor.
+        self.reply_floor_s = max(0.0, float(reply_floor_s))
+        self.reply_tick_s = self.reply_floor_s / REPLY_TICK_PARTS
+        self.on_reply_hold = on_reply_hold
+        #: The runs whose reply is coming now (`reply_coming`), and every run
+        #: that was coming at any moment since the last beat: a hold the
+        #: beat measures belongs to the reply that was up while it held.
+        self._replies: tuple[str, ...] = ()
+        self._replies_seen: set[str] = set()
+        #: The tick the pending beat was scheduled with, so its lateness is
+        #: measured against the right one.
+        self._tick_due = self.tick_s
+        #: Rows the beat measured, for the thread to write. Never capped: a
+        #: row is one hold, and each is written.
+        self._rows: list[dict[str, Any]] = []
+        #: Wakes the thread at once when a reply rises (it may be inside a
+        #: whole `tick_s` wait) and at stop.
+        self._nudge = threading.Event()
         self.report_min_s = max(0.0, float(report_min_s))
         self.ready = ready
         self.clock = clock
@@ -131,7 +178,8 @@ class LoopLagWatch:
         self._loop_ident = threading.get_ident()
         self._stop.clear()
         self._beat_at = self.clock()
-        self._handle = self._loop.call_later(self.tick_s, self._beat)
+        self._tick_due = self._tick()
+        self._handle = self._loop.call_later(self._tick_due, self._beat)
         self._thread = threading.Thread(target=self._watch, name="loop-lag-watch",
                                         daemon=True)
         self._thread.start()
@@ -143,6 +191,7 @@ class LoopLagWatch:
 
     def stop(self) -> None:
         self._stop.set()
+        self._nudge.set()
         if self._gc_seen in gc.callbacks:
             gc.callbacks.remove(self._gc_seen)
         if self._handle is not None:
@@ -151,6 +200,35 @@ class LoopLagWatch:
         thread, self._thread = self._thread, None
         if thread is not None:
             thread.join(timeout=1.0)
+        # BRIEF 616: a row the thread had not reached yet is written, not lost.
+        self._write_rows()
+
+    # -- the reply floor (BRIEF 616) -----------------------------------------
+    def _reply_armed(self) -> bool:
+        return self.on_reply_hold is not None and self.reply_floor_s > 0
+
+    def _tick(self) -> float:
+        """The heartbeat's period now: a quarter block while a reply is coming."""
+        if self._replies and self._reply_armed():
+            return min(self.tick_s, self.reply_tick_s)
+        return self.tick_s
+
+    def reply_coming(self, run_ids: Any) -> None:
+        """`SpeechHold`'s rise and fall: the runs whose reply is coming now.
+
+        On the loop, from `SpeechHold.reply_coming` / `reply_over`. At the
+        first rise and at the last fall the pending beat is taken NOW and
+        re-armed at the new tick: the first hold of a reply is measured on the
+        reply's tick, and a hold after its last audio is not counted in it."""
+        was = bool(self._replies)
+        self._replies = tuple(str(r) for r in (run_ids or ()))
+        self._replies_seen.update(self._replies)
+        if was == bool(self._replies) or not self._reply_armed():
+            return
+        self._nudge.set()
+        if self._handle is not None and self._loop is not None and not self._stop.is_set():
+            self._handle.cancel()
+            self._beat()
 
     def _gc_seen(self, phase: str, info: dict[str, Any]) -> None:
         """BRIEF 573: `gc.callbacks`. Two clock reads a collection."""
@@ -166,9 +244,21 @@ class LoopLagWatch:
 
     def _beat(self) -> None:
         now = self.clock()
-        late = now - self._beat_at - self.tick_s
+        late = now - self._beat_at - self._tick_due
         gc_worst, self._gc_worst = self._gc_worst, (0.0, -1)
-        if late >= self.threshold_s:
+        replies, self._replies_seen = self._replies_seen, set(self._replies)
+        if replies and self._reply_armed():
+            if late >= self.reply_floor_s:
+                with self._lock:
+                    sample, self._sample = self._sample, None
+                if gc_worst[0] >= 1.0:
+                    sample = {**(sample or {}), "gc_ms": round(gc_worst[0]),
+                              "gc_gen": gc_worst[1]}
+                self._reply_hold(late, sample, replies)
+            else:
+                with self._lock:
+                    self._sample = None
+        elif late >= self.threshold_s:
             with self._lock:
                 sample, self._sample = self._sample, None
             if gc_worst[0] >= 1.0:
@@ -180,7 +270,42 @@ class LoopLagWatch:
                 self._sample = None
         self._beat_at = now
         if not self._stop.is_set() and self._loop is not None:
-            self._handle = self._loop.call_later(self.tick_s, self._beat)
+            self._tick_due = self._tick()
+            self._handle = self._loop.call_later(self._tick_due, self._beat)
+
+    def _reply_hold(self, late_s: float, sample: dict[str, Any] | None,
+                    replies: set[str]) -> None:
+        """BRIEF 616: one row for one hold inside a reply; no line. A hold over
+        the 200 ms line still counts on `/health` as it always did."""
+        ms = round(late_s * 1000.0)
+        sample = sample or {}
+        if late_s >= self.threshold_s:
+            self.stalls += 1
+            self.worst_ms = max(self.worst_ms, float(ms))
+            self.last = {"ms": ms, "at": time.time(), "task": sample.get("task"),
+                         "callee": sample.get("callee"), "stack": sample.get("stack", []),
+                         "gc_ms": sample.get("gc_ms")}
+        row = {EVENT: LOOP_REPLY_HOLD_EVENT, "ms": ms,
+               "floor_ms": round(self.reply_floor_s * 1000.0),
+               "frame": sample.get("callee"), "task": sample.get("task"),
+               "stack": list(sample.get("stack") or []), "gc_ms": sample.get("gc_ms"),
+               "run_ids": sorted(replies)}
+        with self._lock:
+            self._rows.append(row)
+        self._nudge.set()
+
+    def _write_rows(self) -> None:
+        """Hand the measured rows to `on_reply_hold`, in order. Never raises."""
+        with self._lock:
+            rows, self._rows = self._rows, []
+        writer = self.on_reply_hold
+        for row in rows:
+            if writer is None:
+                return
+            try:
+                writer(row)
+            except Exception:  # noqa: BLE001 - the watch never takes anything down
+                log.warning("loop watch: an in-reply hold row was not stored", exc_info=True)
 
     def _report(self, late_s: float, sample: dict[str, Any] | None) -> None:
         ms = round(late_s * 1000.0)
@@ -211,9 +336,16 @@ class LoopLagWatch:
 
     # -- the thread side -----------------------------------------------------
     def _watch(self) -> None:
-        while not self._stop.wait(self.tick_s):
+        while not self._stop.is_set():
+            self._nudge.wait(self._tick())
+            self._nudge.clear()
+            if self._stop.is_set():
+                return
             try:
-                if self.clock() - self._beat_at < self.threshold_s:
+                self._write_rows()
+                in_reply = bool(self._replies) and self._reply_armed()
+                floor = self.reply_floor_s if in_reply else self.threshold_s
+                if self.clock() - self._beat_at < floor:
                     continue
                 with self._lock:
                     if self._sample is not None:

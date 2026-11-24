@@ -76,6 +76,10 @@ __all__ = [
     "RECALL_UNSCOPED_REFUSED_EVENT",
     "RECALL_UNSCOPED_REFUSED_SOURCE",
     "RECALL_UNSCOPED_REFUSED_WRITES",
+    # -- brief 616, a loop hold inside a reply
+    "LOOP_REPLY_HOLD_SOURCE",
+    "LOOP_REPLY_HOLD_EVENT",
+    "LOOP_REPLY_HOLD_WRITES",
     "ONSET_BUSY",
     "ONSET_DEADLINE_WALL",
     "ONSET_FILENAME",
@@ -3750,6 +3754,35 @@ RECALL_UNSCOPED_REFUSED_EVENT = "recall.unscoped_refused"
 #: `tests/rules/test_recall.py::test_the_refusal_row_is_the_declared_shape`.
 RECALL_UNSCOPED_REFUSED_WRITES: frozenset[str] = frozenset({
     EVENT, "reason", "caller",
+})
+
+
+# =====================================================================
+# BRIEF 616: a hold of the event loop inside a reply, one row per hold
+# =====================================================================
+#
+# `loop_watch.LoopLagWatch` writes it (through `Brain._record_loop_reply_hold`,
+# on the watch's own thread) for every hold of one audio block or more while
+# `SpeechHold.reply_coming` is up, up to that reply's last audio. Outside a
+# reply a hold is still the 200 ms WARNING line and writes no row.
+#
+# BRAIN-ONLY, on 177's precedent (the `TOOL_LOOP_REFUSED_READ_ONLY` note
+# below): perception writes no such row. NOT in `LINTED_EVENTS`.
+
+#: `ledger.source`. The reply hold is the scheduler's (`scheduler.hold`).
+LOOP_REPLY_HOLD_SOURCE = "scheduler"
+
+#: The `$.event` name, keyed on `EVENT` like every other ledger event here.
+LOOP_REPLY_HOLD_EVENT = "loop.reply_hold"
+
+#: Every key the row carries: the hold (`ms`, at least `floor_ms`), the frame
+#: the sampler named inside it (`frame`, the innermost frame of this
+#: repository's code, None when unsampled), the task the loop was stepping,
+#: the sampled stack innermost last, a garbage collection's share when one ran
+#: (`gc_ms`), and the runs whose reply was coming (`run_ids`, for the join to
+#: `turn_marks`).
+LOOP_REPLY_HOLD_WRITES: frozenset[str] = frozenset({
+    EVENT, "ms", "floor_ms", "frame", "task", "stack", "gc_ms", "run_ids",
 })
 
 

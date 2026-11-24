@@ -61,11 +61,23 @@ client is the honest shape for that and keeps the aligner testable with a
 plain callable. It is also called off the event loop by the runtime realign
 (`brain.app.Brain.realign_and_rewarm`, on a worker thread) and by the 04:00
 rebuild.
+
+BRIEF 616: EVERY CALLER IS ON A WORKER THREAD, and the 04:00 rebuild was not:
+`prelude._realign` called `assembler.align` on the loop, which held it 297 ms
+in `_post` at 11:00:00Z on 11-24. It now measures through
+`assembler.prepare_prelude` on `asyncio.to_thread` and installs on the loop.
+And the counter carries `prompt_key`, the rendering it counts (url, model,
+thinking flag, tools), which `PrefixAligner.align` stamps on its seal
+(`AlignedPrefix.counted_by`): a count of that seal's own text by a counter of
+the same rendering is its recorded length, and `seal_history` reads it there
+instead of POSTing it again.
 """
 
 from __future__ import annotations
 
 import functools
+import hashlib
+import json
 import ssl
 from collections.abc import Mapping, Sequence
 from typing import Any
@@ -253,6 +265,12 @@ def tier_a_counter(base_url: str, model: str, *, api_key: str | None = None,
         return tail_count
 
     count.with_after = with_after  # type: ignore[attr-defined]
+    # BRIEF 616: what this counter renders, as one key: two counters with the
+    # same key count the same text the same. `tail_count` renders a tail as
+    # well and carries none, so nothing it counts is read as a known length.
+    count.prompt_key = hashlib.sha256(json.dumps(  # type: ignore[attr-defined]
+        [url, model, bool(enable_thinking), rendered], sort_keys=True,
+        default=str).encode()).hexdigest()
 
     # BRIEF 405: the tokenizer this counter asks, by the engine's model name.
     # `align.filler_for` measures the filler once per name and reads it back

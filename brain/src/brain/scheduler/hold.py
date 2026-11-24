@@ -194,6 +194,11 @@ class SpeechHold:
         #: nowhere else. `serve` makes it (`Brain._lifespan` hands it here); None
         #: (every test that does not wire it): the collector is untouched.
         self.collector: Any = None
+        #: BRIEF 616: the brain's `loop_watch.LoopLagWatch`, told the runs whose
+        #: reply is coming at every rise and fall (`reply_coming(run_ids)`), so
+        #: its floor is one audio block from the rise to the last audio.
+        #: `Brain._wire_reply_watch` sets it; None: the watch is as before.
+        self.loop_watch: Any = None
 
     # ----------------------------------------------------------- the valve
 
@@ -300,6 +305,7 @@ class SpeechHold:
         log.info("yield: reply hold up for %s", run_id)
         if len(self._coming) == 1:
             self._collector("defer")
+        self._tell_watch()
         self._publish()
         return True
 
@@ -314,6 +320,7 @@ class SpeechHold:
                  run_id, max(0.0, self.now() - since), why)
         if not self._coming:
             self._collector("resume", why)
+        self._tell_watch()
         self._publish()
         self._fire_clear_waiters(why)
         return True
@@ -327,6 +334,16 @@ class SpeechHold:
             getattr(collector, step)(*args)
         except Exception:  # noqa: BLE001 - a collector never breaks a reply
             log.exception("yield: the collector could not %s", step)
+
+    def _tell_watch(self) -> None:
+        """BRIEF 616: the runs whose reply is coming, to the loop watch."""
+        watch = self.loop_watch
+        if watch is None:
+            return
+        try:
+            watch.reply_coming(tuple(self._coming))
+        except Exception:  # noqa: BLE001 - a diagnostic never breaks a reply
+            log.exception("yield: the loop watch could not be told of the reply hold")
 
     def _publish(self) -> None:
         """BRIEF 600: hand the reply hold to `publish`. Never raises."""

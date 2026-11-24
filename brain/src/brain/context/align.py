@@ -855,6 +855,11 @@ class AlignedPrefix:
     #: were dropped to do it, so the caller renders the same text.
     elastic_trimmed: int = 0
     elastic_drop: int = 0
+    #: BRIEF 616: the `prompt_key` of the counter that counted `tokens_after`
+    #: of `text` (`tokenizer.tier_a_counter`), "" when it carried none. A
+    #: counter with the same key counts `text` as `tokens_after` exactly, so a
+    #: re-count of it is answered here and not by `/tokenize`.
+    counted_by: str = ""
 
     @property
     def padding_tokens(self) -> int:
@@ -986,6 +991,9 @@ class PrefixAligner:
         if result.skipped > 0 and not structural:
             self._warn_skipped(result, trim, head, reason or (
                 "" if elastic is None else "the elastic span cannot absorb it"))
+        key = getattr(self.count_tokens, "prompt_key", "")
+        if isinstance(key, str) and key:
+            result = dataclasses.replace(result, counted_by=key)
         return result
 
     def _absorb(self, first: AlignedPrefix, trim: int, head: int, minimum: int,

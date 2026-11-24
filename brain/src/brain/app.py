@@ -4188,6 +4188,9 @@ class Brain:
         #: a reply is coming, run when it falls (`scheduler.collector`). Only
         #: `serve` makes one; a brain built anywhere else leaves it None.
         self.scheduler.speech_hold.collector = getattr(self, "collector", None)
+        #: BRIEF 616: and the loop watch's floor is one audio block while a
+        #: reply is coming, each hold over it a row (`_wire_reply_watch`).
+        self._wire_reply_watch()
         #: BRIEF 602: and his onset stops a Tier B fold under way (it shares
         #: gx10-2's GPU with his STT, which is on the reply's path).
         onset_writer().on_onset = self._on_speech_onset
@@ -8891,9 +8894,31 @@ class Brain:
 
         if self.loop_watch is None:
             self.loop_watch = LoopLagWatch(threshold_ms=self.config.loop_lag_ms,
-                                           ready=lambda: bool(self.ready))
+                                           ready=lambda: bool(self.ready),
+                                           on_reply_hold=self._record_loop_reply_hold)
         self.loop_watch.start()
         return self.loop_watch
+
+    def _wire_reply_watch(self) -> None:
+        """BRIEF 616: the speech hold tells the loop watch whose reply is coming,
+        so from a reply's rise to its last audio a hold of one audio block is a
+        row (`_record_loop_reply_hold`). `_lifespan` calls it beside 612's
+        collector. Nothing to wire: nothing changes."""
+        scheduler = getattr(self, "scheduler", None)
+        hold = getattr(scheduler, "speech_hold", None)
+        if hold is not None and self.loop_watch is not None:
+            hold.loop_watch = self.loop_watch
+
+    def _record_loop_reply_hold(self, row: dict[str, Any]) -> None:
+        """BRIEF 616: one `loop.reply_hold` ledger row. On the loop watch's
+        thread, never the loop's; raises to the watch, which logs it."""
+        from .row_keys import LOOP_REPLY_HOLD_SOURCE
+
+        store = self.store
+        if store is None:
+            return
+        store.append("ledger", {"source": LOOP_REPLY_HOLD_SOURCE, "json": row},
+                     writer="brain.loop_watch")
 
     async def stop(self) -> None:
         """Abort every run, close the pools, the socket and the store. Idempotent."""

@@ -63,6 +63,7 @@ is a brain that is unready at breakfast.
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import dataclasses
 import datetime as _dt
@@ -638,6 +639,10 @@ async def rebuild_prelude_and_rewarm(
 
     error: str | None = None
     day = ""
+    #: BRIEF 616: the prelude this rebuild aligns, installed with its seals in
+    #: one step once they are measured off the loop (`_realign`). A failed
+    #: render re-aligns the prelude already there, as it always did.
+    text = before_prelude
     try:
         store = getattr(app_state, "store", None)
         if store is not None:
@@ -647,7 +652,7 @@ async def rebuild_prelude_and_rewarm(
             prelude = render_prelude(memory_root, service_day=_service_day(now),
                                      count_tokens=count)
         day = prelude.service_day.isoformat()
-        assembler.set_prelude(prelude.text)
+        text = prelude.text
         #: BRIEF 502 (1): the items the section held out, for the tail.
         with contextlib.suppress(Exception):
             assembler.on_my_mind_held = prelude.on_my_mind_held
@@ -665,16 +670,19 @@ async def rebuild_prelude_and_rewarm(
         log.warning("prelude: rebuild failed (%s); keeping the previous prelude", exc)
         tokens_after = tokens_before
 
-    changed = (getattr(assembler, "prelude", "") or "") != before_prelude
     aligned_ok, prefix_after, padding_after = False, prefix_before, padding_before
     try:
-        aligned = _realign(app_state, assembler, log)
+        aligned = await _realign(app_state, assembler, log, text)
         if aligned is not None:
             aligned_ok = True
             prefix_after, padding_after = aligned.tokens_after, aligned.padding_tokens
     except Exception as exc:  # noqa: BLE001
         error = error or f"{type(exc).__name__}: {exc}"
         log.warning("prelude: re-alignment failed (%s)", exc)
+        # The prelude is still the day's; it serves on the word budget until
+        # the next seal, as a failed align always left it.
+        assembler.set_prelude(text)
+    changed = (getattr(assembler, "prelude", "") or "") != before_prelude
 
     log.info(
         "prelude: %s for %s -- prelude %d -> %d tokens, prefix %d -> %d "
@@ -701,10 +709,24 @@ async def rebuild_prelude_and_rewarm(
     )
 
 
-def _realign(app_state: Any, assembler: Any, log: logging.Logger) -> Any:
-    """Pad the rebuilt prefix back to a whole block, by Tier A's own count."""
+async def _realign(app_state: Any, assembler: Any, log: logging.Logger,
+                   text: str) -> Any:
+    """Install `text` as the prelude, padded back to a whole block by Tier A's
+    own count.
+
+    BRIEF 616: THE COUNT IS OFF THE LOOP. This called `assembler.align` on the
+    event loop, up to ten synchronous `/tokenize` POSTs (`tokenizer._post`),
+    and held it 297 ms at 11:00:00Z on 11-24. The counter is built here, on
+    the loop that owns the tool registry; the two seals are measured on a
+    worker thread (`asyncio.to_thread`, the brain's default executor) by
+    `prepare_prelude`; and the prelude and both seals are installed on the
+    loop in one step (`install_prelude`), so no turn sees the window where
+    `aligned` is None. Without an alignment or a counter the prelude is set
+    and aligned by word budget, which makes no call.
+    """
     config = getattr(app_state, "config", None)
     if config is not None and not getattr(config, "align", True):
+        assembler.set_prelude(text)
         log.info("prelude: alignment disabled; the prefix is not re-padded")
         return None
     counter = None
@@ -732,7 +754,15 @@ def _realign(app_state: Any, assembler: Any, log: logging.Logger) -> Any:
             log.warning("prelude: Tier A /tokenize is unreachable (%s); "
                         "aligning by word budget", exc)
             counter = None
-    aligned = assembler.align(counter)
+    prepare = getattr(assembler, "prepare_prelude", None)
+    install = getattr(assembler, "install_prelude", None)
+    if counter is not None and callable(prepare) and callable(install):
+        staged = await asyncio.to_thread(prepare, text, counter)
+        install(*staged)
+        aligned = assembler.aligned
+    else:
+        assembler.set_prelude(text)
+        aligned = assembler.align(counter)
     if hasattr(app_state, "aligned"):
         app_state.aligned = aligned
     return aligned

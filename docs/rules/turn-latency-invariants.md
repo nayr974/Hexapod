@@ -1065,6 +1065,20 @@ for on all 108.
     service-quality knob instead of a latency-on-his-turns knob. Before, raising
     it made the stall worse in direct proportion.
 
+    **2026-11-24 (616, gx10-2): THE 04:00 REBUILD WAS STILL ON THE LOOP, AND A
+    HOLD UNDER 200 MS INSIDE A REPLY WAS INVISIBLE.** `loop_watch` named a
+    297 ms hold at 11:00:00Z in `tokenizer._post`: `context.prelude._realign`
+    ran `assembler.align` (nine `/tokenize` POSTs that minute) on the loop,
+    while the tokenizer's own docstring said the rebuild was off it. It now
+    measures on `asyncio.to_thread` (`prepare_prelude`) and installs on the
+    loop; every other `tier_a_counter` caller already did, and the seal's
+    stale-base count is read off `AlignedPrefix.counted_by` when the counter
+    renders the same prompt. **The check:** the watch's in-reply rows,
+    `ledger` `source='scheduler'`, `$.event='loop.reply_hold'`, one per hold
+    of one audio block (32 ms) or more from a reply's rise to its last audio,
+    grouped by `$.frame`; a 200 ms WARNING says nothing about the holds a
+    reply's audio is late by.
+
 17. **A ROBOT-INITIATED TURN SUBMITTED ON THE PERSON'S SESSION PAYS A COLD
     PREFIX, AND IT IS 7.1x HIS OWN TURNS.** Measured 2026-10-14 over 89
     `trigger='proactive'` bids since 2026-10-05 against his 191 voice turns in
