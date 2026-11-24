@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 217. Novelty: old sightings fade slowly, the regular is never novel, cross-reference to active thoughts (his own session, 2026-11-24 19:26Z)
+
+**What.** 614 found the novelty measure of 592 yields about one notice a day and never clears, since nearly every scene has an exact copy among 104,629 stored; the replay shown to him before 592 was wrong. Put to him: let old sightings fade, lower the bar, richer descriptions, or leave it. **His words:** "Old sightings can fade, but things like \"puts down the mug\" should really never be novel so the fade should be slow so things that regularly happen dont' become novel. More detail or a cross-reference to active thoughts or conversations might be useful?" **Effect.** Brief 619: a slow fade in which what recurs on many days keeps its familiarity; a scene's want raised by its closeness to live curiosities, goals, concerns and recent conversation; a closer camera description only for a scene that is already a candidate, cancellable by a voice turn (216). It lands switched on (decision 220).
+
 ### 216. A voice turn cancels anything that will delay it (his own session, 2026-11-23 01:55Z)
 
 **What.** Told that 598 would abort running inner-life thinking when a reply is coming, with the nightly run left alone. **His words:** "a voice turn absolutely should cancel anything that will cause a delay". **Effect.** A STANDING RULE, wider than 2026-09-19's (perception) and 215's (the inner life): every deferrable workload sharing a resource with the turn's path is cancelled when a reply becomes certain and resumes after by its own pressure or due state; the nightly legs included. 598 is amended to list every such workload and its treatment. Any later brief that adds model, GPU or loop work says how a voice turn cancels it.
