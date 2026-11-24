@@ -2900,7 +2900,13 @@ kept, 128 refused; standing 343/60/458. Questions armed 30, rearmed 58, asked 0 
 dropped, 22 refused). Agenda since 11-23 13Z: 38 items, 1 from notice (59 the day before); 3 raised, 30
 expired, 1 answered. One WARNING (loop_watch 297 ms, a tokenizer _post, 11:00:00Z).
 RULED: 11-24 IS NIGHT 2 OF 3 for 549.
-Next: the 613 DONE; 614; the 11-25 08:45Z window read (night 3), then my second read of the keeps before 549's go (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+613 DONE (2026-11-24 12:44Z; restart 12:33:48Z 11-24, ten minutes clean, seal verified): about 30 stated figures now read
+from the real constants; 8 that said words where the code clips characters now say characters (people,
+becoming, reflect, eras, residents, preoccupation, appraiser.md); 11 unenforced limits reworded as advice (the
+4-call frame among them). Sealed prefixes changed: camera tool, AGENTS.md, TOOLS.md, subconscious, appraiser.
+Blocked, noted: history.py's "10/5 lines" (rewording needs 605's fixture re-recorded on Tier A); env vars can
+desync a frame (unset live); the gist's "twenty words". WATCH: prompts that now say characters may shorten.
+Next: 614; the 11-25 08:45Z window read (night 3), then my second read of the keeps before 549's go (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
