@@ -445,14 +445,18 @@ def test_the_prompt_asks_for_hedged_wording_when_no_line_can_be_kept() -> None:
     assert "he has mentioned" in note and "I don't know yet" in note
 
 
-@pytest.mark.parametrize("gist_from", [[2], [1, 5]], ids=["no-such-line", "one-of-two"])
-def test_a_gist_naming_a_known_line_that_does_not_exist_is_refused(gist_from) -> None:
-    """A gist naming line 5 of a reply with one line names a kept line where
-    none exists: refused, even beside a line that was kept. MUTATION: drop
-    the existence check in `_from_why` and the second arm keeps the gist."""
+def test_a_gist_naming_only_a_known_line_that_does_not_exist_is_refused() -> None:
+    """A gist naming line 2 of a reply with one line, beside a kept line,
+    rests on nothing: refused, and the why says the line is not there.
+    BRIEF 607 changed the second arm this test had ([1, 5]): a number past
+    the reply's lines is dropped on its own, so a gist naming line 1 and 5
+    stands on line 1 (`test_607_a_card_that_cites_a_line_that_is_not_there`)."""
     page, shown = shape({("fact", "told"): 2})
-    bad = reply([("a told line", ["r1"])], gist_from=gist_from, summary_from=[1])
+    bad = reply([("a told line", ["r1"])], gist_from=[2], summary_from=[1])
     _, counts = page_cards.read_reply(page, bad, shown)
     assert counts["gist_refused"] == 1
     why = page_cards.card_refused(page, bad, shown)
     assert "does not exist" in why
+    card, counts = page_cards.read_reply(page, reply([("a told line", ["r1"])],
+                                                     gist_from=[1, 5], summary_from=[1]), shown)
+    assert counts["gist_refused"] == 0 and len(card["gist_from"]) == 1

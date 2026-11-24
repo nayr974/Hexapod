@@ -9,7 +9,8 @@ by is then done IN CODE:
   (`goals.cited`'s rule), and so is one resting only on `heard` or `thought`;
 * each kept line is stamped with its standing and "not confirmed" from its
   refs (`stamp`), never by the model;
-* the gist and the summary must name the known lines they rest on;
+* the gist and the summary must name the known lines they rest on (BRIEF
+  607: a number past the reply's lines is dropped on its own, `_from_why`);
 * `short` is CUT from the card, the card's own lines verbatim (`cut_short`);
 * a row the writer rules `not_about` is unfiled with its reason, filed as a
   candidate where it says it belongs, and the two pages held `apart`;
@@ -1192,22 +1193,32 @@ def _from_why(member: str, named: Sequence[int], kept_from: Sequence[str],
     thoughts alone, like thai-food, has nothing to rest on). Refused when it
     names only lines that were refused (it carries what the card refused),
     or names none while lines are kept (3.3: it names what it rests on).
-    Ruling (b): one naming a known line that does not exist in the reply is
-    refused, whatever else it names."""
+
+    **BRIEF 607: A CITATION OF A LINE THAT IS NOT THERE IS DROPPED ON ITS
+    OWN.** 576's ruling (b) refused the whole sentence for naming a known
+    line the reply did not write, whatever else it named: on 11-22 the
+    the-briefing card lost its summary to "known line 5, 6, which does not
+    exist" and went a night without a card. Now a number past the reply's
+    lines (`lines`, the numbers it wrote) is read as no citation at all, and
+    the sentence is judged on the real lines it names (`kept_from` is built
+    from those alone). One that names ONLY lines not there rests on nothing:
+    refused while lines are kept, and its why says which numbers were not
+    there, for the one re-ask (`refusal_note`)."""
     absent = [n for n in named if n not in lines]
-    if absent:
-        return (f"the {member} names known line {', '.join(map(str, absent))}, which does "
-                "not exist")
+    real = [n for n in named if n in lines]
     if kept_from:
         return ""
-    if named and any(n in gone for n in named):
+    if real and any(n in gone for n in real):
         #: BRIEF 603: it rested on a line whose row left the page: not the
         #: reply's fault (`ROWS_GONE`), and the page is asked from what remains.
-        return (f"the {member} rests on known lines {', '.join(map(str, named))}, whose "
+        return (f"the {member} rests on known lines {', '.join(map(str, real))}, whose "
                 "rows left the page")
-    if named:
-        return (f"the {member} rests on known lines {', '.join(map(str, named))}, none of "
+    if real:
+        return (f"the {member} rests on known lines {', '.join(map(str, real))}, none of "
                 "which was kept")
+    if absent and any_kept:
+        return (f"the {member} names known line {', '.join(map(str, absent))}, which does "
+                "not exist, and no known line it rests on")
     if any_kept:
         return f"the {member} names no known line it rests on"
     return ""
@@ -1222,7 +1233,10 @@ def _read(page: Mapping[str, Any], reply: Mapping[str, Any],
     counts = {"lines_uncited": 0, "lines_unknowable": 0, "gist_refused": 0,
               "summary_refused": 0, "unsure_refused": 0}
     notes: dict[str, Any] = {"lines": [], "gist": "", "summary": "", "gone": [],
-                             "gist_gone": False, "summary_gone": False}
+                             "gist_gone": False, "summary_gone": False,
+                             #: BRIEF 607: the numbers of the lines kept, and the
+                             #: numbers each sentence named that were not there.
+                             "kept": [], "gist_absent": [], "summary_absent": []}
     on_page = {m["ref"] for m in pages.members(page)}
     gone: list[int] = []
     known: list[dict[str, Any]] = []
@@ -1271,6 +1285,10 @@ def _read(page: Mapping[str, Any], reply: Mapping[str, Any],
                 out.append(found)
         return out
 
+    notes["kept"] = sorted(index)
+    for member in ("gist", "summary"):
+        notes[f"{member}_absent"] = [n for n in named(reply.get(f"{member}_from"))
+                                     if n not in written]
     gist, gist_from = _words(reply.get("gist"), GIST_WORDS), rests_on(reply.get("gist_from"))
     why = _from_why("gist", named(reply.get("gist_from")), gist_from, bool(known), written,
                     gone)
@@ -1478,6 +1496,19 @@ def refusal_note(page: Mapping[str, Any], reply: Mapping[str, Any],
                    "the gist and summary state nothing as fact: only what was heard, thought "
                    "or is not known, in those terms (\"he has mentioned\", \"I overheard\", "
                    "\"I don't know yet\").")
+    #: BRIEF 607: THE ONE RE-ASK STATES THE LINE NUMBERS THAT EXIST. Asked
+    #: only when a sentence rested on no real line (`card_refused`); the
+    #: numbers are those of the known lines kept from the reply it follows.
+    absent = sorted({n for m in ("gist", "summary") if notes[m]
+                     for n in notes[f"{m}_absent"]})
+    if card["known"] and (absent or any(notes[m] for m in ("gist", "summary"))):
+        valid = ", ".join(map(str, notes["kept"]))
+        out.append(f"The known lines kept from your last reply are numbered {valid}, so "
+                   f"gist_from and summary_from may name only {valid}"
+                   + (f" (it named {', '.join(map(str, absent))}, which do not exist)"
+                      if absent else "")
+                   + ". If you write different known lines, number them from 1 as you "
+                   "write them and name only those numbers.")
     return "\n".join(out)
 
 
@@ -1924,6 +1955,9 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
                            "held": int(prior.get("held") or 0),
                            #: BRIEF 603: the pages a row left, with why.
                            "gone": dict(prior.get("gone") or {}),
+                           #: BRIEF 607: each refused card reply, word for word.
+                           "replies": {k: list(v) for k, v in
+                                       (prior.get("replies") or {}).items()},
                            "passes": int(prior.get("passes") or 0) + 1,
                            "due_ids": due_ids,
                            "held_ids": list(dict.fromkeys(prior.get("held_ids") or ()))}
@@ -2043,6 +2077,14 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
             explain=lambda r, page=page, shown=shown: refusal_note(page, r, shown))
         out["calls"] += len(tries)
         waited(tries, pid)
+        #: BRIEF 607: THE REPLY IS KEPT WITH THE LEG'S ROW. Every reply this
+        #: page's calls got and refused (`ask`'s `check` or `again`) goes on
+        #: the `page_cards.pass` row (`record_pass`, `replies`), with its
+        #: call's number and why, so a failure is read and not guessed.
+        kept_replies = [{"call": n, "why": str(t.get("why") or ""), "reply": t["reply"]}
+                        for n, t in enumerate(tries, 1) if t.get("reply") is not None]
+        if kept_replies:
+            out["replies"].setdefault(pid, []).extend(kept_replies)
         if reply is None and why == HELD_WHY:
             #: BRIEF 561: a hold the window outlasted (or a gateway with no
             #: signal to wait on) leaves the page DUE AND UNCHANGED (no
@@ -2075,6 +2117,8 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
             log.warning("page_cards: the card for page %s was refused at its write: %s",
                         pid, why)
             out["failed"][pid] = why
+            out["replies"].setdefault(pid, []).append(
+                {"call": len(tries), "why": why, "reply": reply, "at_write": True})
             card_failed(store, pid, [*tries, {"why": why, "error": EMPTY_CARD,
                                               "finish_reason": None, "reply_chars": None}],
                         now=now, first=True)
@@ -2440,8 +2484,9 @@ def ask(digest: Any, messages: Sequence[Mapping[str, Any]], schema: Mapping[str,
         got = reply
         bad = check(reply) if reply is not None and check is not None else ""
         if bad:
+            #: BRIEF 607: the reply itself is kept on the try, for the leg's row.
             detail.update({"error": EMPTY_CARD, "reply_chars": len(json.dumps(reply)),
-                           "parse": True})
+                           "parse": True, "reply": got})
             reply, why = None, bad
             _log_failed(consumer, f"page {pid}, call {n + 1}", why, detail)
         short = (again(reply) if reply is not None and again is not None
@@ -2449,7 +2494,7 @@ def ask(digest: Any, messages: Sequence[Mapping[str, Any]], schema: Mapping[str,
         if short:
             #: BRIEF 576: an answer, kept, and asked again once with why.
             detail.update({"error": LINES_REFUSED, "reply_chars": len(json.dumps(reply)),
-                           "parse": True})
+                           "parse": True, "reply": reply})
             kept, reply, why = reply, None, short
             log.warning("page_cards: page %s, call %d: %s; asked again", pid, n + 1, why)
         tries.append({"why": why, **detail})
