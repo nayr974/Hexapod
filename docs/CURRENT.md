@@ -2872,7 +2872,13 @@ for). Its first gate was refused (a clock-span test); re-gating.
 503 is retried; `RoonOutage` back-off by pressure, one WARNING per outage; Roon calls abort on reply_coming;
 his request gets a plain `unreachable` result.
 610 LANDED (d2b048f9, on origin 05:40:45Z 11-24, LIGHT; DONE to come).
-Next: the 610 DONE; 611; the 11-24 08:45Z window read (night 2; 33 legs) (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+610 DONE (2026-11-24 05:52Z; restart 05:41:05Z 11-24, ten minutes clean): 26 such WARNINGs on 23 runs since 11-17, all
+inner-life (recall_memory 15, web_search 8), every one after the tool loop's 8th iteration; the final turn
+carried the voice turn's notice and passes wrote "Sorry, I couldn't finish looking that up." Now the final
+turn of a pass says no lookup is possible (`engine.PASS_NO_LOOKUP`), no apology on a pass, one WARNING a run.
+FOUND: 141 of 314 research passes (45%) hit the engine's 8 while the research frame promises 10 tool calls.
+RULED: one number, the frame reads the engine's (added to 611); whether a pass gets more is PUT TO RYAN.
+Next: 611; the 11-24 08:45Z window read (night 2; 33 legs) (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
