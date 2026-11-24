@@ -409,6 +409,23 @@ TOOLS_FREE_FINAL = "final_tools_free_turn"
 TOOLS_FREE_EMPTY = "empty_registry"
 TOOLS_FREE_LAST_STEP = "no_more_lookups_step"
 
+#: **BRIEF 610: A THINKING PASS THAT REACHES FOR A TOOL IT WAS NOT GIVEN.**
+#: gx10-1's `brain.log` carried the `_consume` warning 26 times on 23 runs
+#: since 11-17, every one an inner-life pass at its eighth tool iteration: the
+#: final tools-free turn told it, in a voice turn's words, to "finish your
+#: reply", it asked for one more lookup, and on the three passes that asked
+#: again on 554's step the observation ended in `LOOKUP_UNFINISHED_LINE` with
+#: no line of the grammar (`r325aacd6f816`, 2026-11-23T21:52:30Z). A private
+#: pass (`Turn.pass_kind`) is told this instead, on its tools-free turns
+#: only: the message after the last result, never the head or the tool list
+#: (decision 70). A call that still arrives ends the pass in the prose it
+#: gave, or in nothing: nobody hears it, so no line is spoken into it.
+PASS_NO_LOOKUP = (
+    "[system] No lookup is possible now: no tool will run on this pass, "
+    "whatever you call. Conclude from what you already have and write your "
+    "lines."
+)
+
 #: Task 10 Part D: the longest the paced path sleeps in one go while the
 #: unspoken buffer drains. The wait is re-computed from `SpeechProgress` after
 #: every nap, so this is only how coarse the re-check is, and it is also the
@@ -3303,7 +3320,8 @@ class RunEngine:
                 #: race the `not with_tools` return above.
                 run.tool_messages.append(
                     {"role": "user",
-                     "content": TOOL_CAP_SPENT.format(
+                     "content": PASS_NO_LOOKUP if run.turn.pass_kind else
+                     TOOL_CAP_SPENT.format(
                          max_iterations=self.max_tool_iterations)})
             # A tool that took seconds is not the provider stalling.
             self._arm_watchdog(session, run)
@@ -3343,7 +3361,9 @@ class RunEngine:
         said = self._written(run)[mark:]
         if said:
             run.tool_messages.append({"role": "assistant", "content": said})
-        run.tool_messages.append({"role": "user", "content": NO_MORE_LOOKUPS})
+        run.tool_messages.append(
+            {"role": "user",
+             "content": PASS_NO_LOOKUP if run.turn.pass_kind else NO_MORE_LOOKUPS})
         run.tool_specs = None
         run.tools_free_cause = TOOLS_FREE_LAST_STEP
         dropped = run.tool_deltas_dropped
@@ -3355,6 +3375,10 @@ class RunEngine:
             return state, reason
         if run.seq and (run.tool_deltas_dropped == dropped
                         or self._written(run)[run.tools_free_call_at:].strip()):
+            return state, reason
+        if run.turn.pass_kind:
+            # BRIEF 610: a private pass is heard by nobody; the prose it gave,
+            # or nothing, is its observation, never a line spoken into it.
             return state, reason
         return self._say_lookup_unfinished(session, run)
 
@@ -4466,13 +4490,17 @@ class RunEngine:
                 # frame stands.
                 run.tool_deltas_dropped += 1
                 run.tools_free_call_at = len(self._written(run))
-                log.warning(
+                # BRIEF 610: ONE warning per run, its first dropped call, with
+                # the pass's kind; a later one on the same run is INFO.
+                log.log(
+                    logging.WARNING if run.tool_deltas_dropped == 1 else logging.INFO,
                     "run %s: the model called %r but this request offered no tools "
                     "(an empty registry, or the tool loop's final tools-free turn); "
-                    "source=%s cause=%s",
+                    "source=%s kind=%s cause=%s",
                     run.run_id,
                     delta.name,
                     _turn_source(run.turn),
+                    run.turn.pass_kind or "-",
                     run.tools_free_cause or TOOLS_FREE_EMPTY,
                 )
         elif isinstance(delta, UsageDelta):

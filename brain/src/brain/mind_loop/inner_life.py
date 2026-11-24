@@ -4750,6 +4750,12 @@ class InnerLife:
             wire_priority=AMBIENT_PRIORITY,
             directives=tuple(d for d in OBSERVATION_DIRECTIVES
                              if d in (trigger.observation or "")),
+            #: BRIEF 610: a private pass, by kind. Its tools-free turns say no
+            #: lookup is possible and to conclude (`engine.PASS_NO_LOOKUP`), a
+            #: call that still arrives leaves no line in the observation, and
+            #: the dropped call's one warning names this kind. The tool list
+            #: and the head are unchanged (decision 70).
+            pass_kind=trigger.kind,
         )
 
     def _frame_for(self, trigger: Trigger, *, research: bool = False,

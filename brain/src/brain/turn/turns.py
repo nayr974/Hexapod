@@ -198,6 +198,15 @@ class Turn:
     #: that restates one (`directive_echo.restates`) and its one retry has
     #: them removed. Empty on every turn a person makes.
     directives: tuple[str, ...] = ()
+    #: BRIEF 610: the kind of private thinking pass this turn is (the inner
+    #: life's trigger: `quiet_pressure`, `expectation`, ...), set by
+    #: `InnerLife.turn` alone; None on every other turn. Nobody hears such a
+    #: run, so its tools-free turns say no lookup is possible
+    #: (`engine.PASS_NO_LOOKUP`) where a voice turn is told to finish its
+    #: reply, a call that still arrives there ends it in no spoken line, and
+    #: the dropped call's warning names the kind. It changes no tool list and
+    #: nothing at the head of the prompt (decision 70).
+    pass_kind: str | None = None
 
     @property
     def priority(self) -> int:
