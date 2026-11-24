@@ -52,7 +52,7 @@ import pathlib
 import sys
 import time
 from collections.abc import Callable
-from typing import Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 log = logging.getLogger(__name__)
 
@@ -298,16 +298,40 @@ class SileroVad:
         return self.last_prob
 
     def feed(self, pcm16: bytes) -> list[VadEvent]:
-        """PCM16LE mono in, events out. Odd trailing byte is the caller's."""
+        """PCM16LE mono in, events out. Odd trailing byte is the caller's.
+
+        `decide(score(pcm16))`: the one synchronous form, for every caller
+        that is not the voice session's loop."""
+        return self.decide(self.score(pcm16))
+
+    def score(self, pcm16: bytes) -> list[tuple[Any, float]]:
+        """BRIEF 612: THE MODEL HALF, `(window, probability)` per whole window.
+
+        Touches only the model's own state (the frame buffer, the 64-sample
+        context, Silero's recurrent state), so the voice session runs it on a
+        worker thread and awaits it (`TurnEndpointer.feed_audio_awaited`):
+        the inference no longer holds the loop. One frame's calls are made in
+        order and one frame at a time -- the socket's frames are awaited in
+        turn -- so the stream-continuous state is advanced exactly as before.
+        """
         np = self._np
         audio = np.frombuffer(pcm16, dtype="<i2").astype(np.float32) / 32768.0
-        events: list[VadEvent] = []
         self._buf = np.concatenate([self._buf, audio])
+        scored: list[tuple[Any, float]] = []
         while len(self._buf) >= WINDOW:
             window, self._buf = self._buf[:WINDOW], self._buf[WINDOW:]
+            scored.append((window, self._prob(window)))
+        return scored
+
+    def decide(self, scored: list[tuple[Any, float]]) -> list[VadEvent]:
+        """BRIEF 612: THE RULES HALF, on the caller's thread (the loop): the
+        audio clock, the runs, the backstops, and both taps (`on_frame`,
+        `on_onset`), which reach the session's own state."""
+        np = self._np
+        events: list[VadEvent] = []
+        for window, prob in scored:
             self._t += WINDOW
             now = self._t / self.sample_rate
-            prob = self._prob(window)
             tap = self.on_frame
             if tap is not None:
                 # TASK 47. The frame's own root-mean-square, in the full-scale
@@ -338,7 +362,9 @@ class SileroVad:
                     # so the GAP between the two is measured consistently and
                     # the ingest latency cancels out of it; what neither stamp
                     # contains is that socket-to-VAD latency itself, which is
-                    # a span nothing on this box has ever measured.
+                    # a span nothing on this box has ever measured. BRIEF 612:
+                    # both are now taken as `decide` reads the window, just
+                    # after the worker thread scored it (one thread hop).
                     self._run_started_wall = time.time()
                 self._speech_run += WINDOW
                 if not self._triggered and self._speech_run >= self.min_speech_samples:

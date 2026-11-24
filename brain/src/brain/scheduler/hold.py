@@ -188,6 +188,12 @@ class SpeechHold:
         #: `note_reply_hold`. None (every test, every box without the
         #: gateway): nothing is published. Never raises into the hold.
         self.publish: Any = None
+        #: BRIEF 612: the process's garbage collector (`collector.CollectorHold`),
+        #: whose FULL collections wait while any reply is coming: `defer()` at
+        #: the first rise, `resume(why)` when the last reply hold falls, and
+        #: nowhere else. `serve` makes it (`Brain._lifespan` hands it here); None
+        #: (every test that does not wire it): the collector is untouched.
+        self.collector: Any = None
 
     # ----------------------------------------------------------- the valve
 
@@ -292,6 +298,8 @@ class SpeechHold:
             return False
         self._coming[run_id] = self.now()
         log.info("yield: reply hold up for %s", run_id)
+        if len(self._coming) == 1:
+            self._collector("defer")
         self._publish()
         return True
 
@@ -304,9 +312,21 @@ class SpeechHold:
             return False
         log.info("yield: reply hold down for %s after %.2fs (%s)",
                  run_id, max(0.0, self.now() - since), why)
+        if not self._coming:
+            self._collector("resume", why)
         self._publish()
         self._fire_clear_waiters(why)
         return True
+
+    def _collector(self, step: str, *args: Any) -> None:
+        """BRIEF 612: `collector.defer()` or `.resume(why)`. Never raises."""
+        collector = self.collector
+        if collector is None:
+            return
+        try:
+            getattr(collector, step)(*args)
+        except Exception:  # noqa: BLE001 - a collector never breaks a reply
+            log.exception("yield: the collector could not %s", step)
 
     def _publish(self) -> None:
         """BRIEF 600: hand the reply hold to `publish`. Never raises."""

@@ -2056,6 +2056,8 @@ class Brain:
         self.periodic_warm: Any = None
         #: BRIEF 488 (2): the event loop's own report of what held it.
         self.loop_watch: Any = None
+        #: BRIEF 612: `scheduler.collector.CollectorHold`, set by `serve` only.
+        self.collector: Any = None
         #: 252: the re-attempt loop for the boot probes a dead engine
         #: defeats. Built beside `periodic_warm` because it waits on the
         #: same thing and runs on the same cadence.
@@ -4181,6 +4183,10 @@ class Brain:
         #: `abort_deferrable`) aborts a call in flight when a reply becomes
         #: certain and is due again after its last audio.
         self.scheduler.speech_hold.publish = onset_writer().note_reply_hold
+        #: BRIEF 612: and the garbage collector's full collections wait while
+        #: a reply is coming, run when it falls (`scheduler.collector`). Only
+        #: `serve` makes one; a brain built anywhere else leaves it None.
+        self.scheduler.speech_hold.collector = getattr(self, "collector", None)
         #: BRIEF 602: and his onset stops a Tier B fold under way (it shares
         #: gx10-2's GPU with his STT, which is on the reply's path).
         onset_writer().on_onset = self._on_speech_onset
@@ -4232,6 +4238,12 @@ class Brain:
                           "NOT registered", type(exc).__name__, exc)
                 self._record_swallow(SWALLOWED_SITE_NIGHTLY_ATTACH, exc)
         await self.scheduler.start()
+        # BRIEF 612: start-up is done; what it built is frozen out of every
+        # later full collection (`CollectorHold.freeze`). On the loop, once,
+        # before the brain is ready -- boot work, as the store open is.
+        collector = getattr(self, "collector", None)
+        if collector is not None:
+            collector.freeze()
         yield
         # Task 36 Part A.2: the teardown runs under ONE deadline, and it
         # always returns. `_lifespan` is inside uvicorn's "Waiting for
@@ -9051,6 +9063,11 @@ async def serve(config: Config) -> None:
     import uvicorn
 
     brain = Brain(config)
+    # BRIEF 612: the process's collector, here and nowhere else: a test that
+    # builds a brain never freezes or retunes its own interpreter's collector.
+    from .scheduler.collector import CollectorHold
+
+    brain.collector = CollectorHold()
     app = await brain.start()
     hosts = _hosts(config.host)
     uconfig = uvicorn.Config(

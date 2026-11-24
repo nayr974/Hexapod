@@ -38,6 +38,7 @@ as the original did.
 
 from __future__ import annotations
 
+import asyncio
 import dataclasses
 import logging
 from collections.abc import Callable
@@ -48,6 +49,11 @@ from .vad import VadEvent, VadVote
 from .vadratio import VAD_TURNS
 
 log = logging.getLogger(__name__)
+
+#: BRIEF 612: the name of the one worker thread every socket's VAD inference
+#: runs on (`read_ahead.own_thread`): one thread keeps each frame's calls in
+#: order, and a socket awaits its frame before it reads the next.
+VAD_THREAD = "vad"
 
 __all__ = [
     "COMMIT_TIMEOUT_S",
@@ -325,7 +331,35 @@ class TurnEndpointer:
         self.audio_s += len(pcm16) / (2.0 * self.sample_rate)
         if self.vad is None:
             return []
-        events = self.vad.feed(pcm16)
+        return self._vote(self.vad.feed(pcm16))
+
+    async def feed_audio_awaited(self, pcm16: bytes) -> list[VadEvent]:
+        """BRIEF 612: `feed_audio` with the VAD's MODEL CALL awaited off the loop.
+
+        The inference runs on the VAD's one worker thread
+        (`read_ahead.own_thread`, the brain's executor for a path whose calls
+        must stay in order) while the loop forwards a reply's audio; the
+        decisions, the timers and the taps stay here, on the loop. A VAD with
+        no model half (`ScriptedVad`, any test double) is fed as before."""
+        if self.closed or not pcm16:
+            return []
+        self.audio_s += len(pcm16) / (2.0 * self.sample_rate)
+        vad = self.vad
+        if vad is None:
+            return []
+        score = getattr(vad, "score", None)
+        decide = getattr(vad, "decide", None)
+        if not (callable(score) and callable(decide)):
+            return self._vote(vad.feed(pcm16))
+        from ..store.read_ahead import own_thread
+
+        scored = await asyncio.get_running_loop().run_in_executor(
+            own_thread(VAD_THREAD), score, pcm16)
+        if self.closed:
+            return []
+        return self._vote(decide(scored))
+
+    def _vote(self, events: list[VadEvent]) -> list[VadEvent]:
         for event in events:
             self._on_vad(event)
         return events

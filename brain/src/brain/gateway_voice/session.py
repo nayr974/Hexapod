@@ -1506,7 +1506,9 @@ class VoiceSession:
             # is the fault, and a counter that only advanced on speech would
             # miss it exactly the way a turn-keyed reset does.
             self._stt_clock.note(len(data))
-        events = self.endpointer.feed_audio(data)
+        # BRIEF 612: the VAD's model call is awaited off the loop; a reply's
+        # audio goes on being forwarded while it runs.
+        events = await self.endpointer.feed_audio_awaited(data)
         for event in events:
             if event.kind == "speech_end":
                 # The end-of-speech anchor of `marks.py`: this frame's arrival

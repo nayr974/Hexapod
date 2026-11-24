@@ -585,9 +585,14 @@ def test_the_tap_is_inside_the_vad_window_loop_not_around_it():
 
     from brain.gateway_voice.vad import SileroVad
 
-    src = inspect.getsource(SileroVad.feed)
+    #: BRIEF 612: the model half (`score`) pairs each window with its own
+    #: probability on the VAD's worker thread; the rules half (`decide`) taps
+    #: that same pair inside its window loop, on the event loop.
+    score = inspect.getsource(SileroVad.score)
+    assert "scored.append((window, self._prob(window)))" in score
+    src = inspect.getsource(SileroVad.decide)
     assert "tap(now, prob," in src
-    assert src.index("prob = self._prob(window)") < src.index("tap(now, prob,")
+    assert src.index("for window, prob in scored:") < src.index("tap(now, prob,")
 
 
 @pytest.mark.asyncio
