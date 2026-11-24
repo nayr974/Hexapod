@@ -2912,7 +2912,10 @@ item, median novelty 0.019, 0 above the clear; neighbours 0% self, 2.4% same day
 backfill landed 11-23 09Z); against the full store 1 of 59 stays at 4 or more. 592's REPLAY (13, 29, 19, 9, 13,
 0 a day) CANNOT BE RECONCILED: no script survives; the full store gives about 1 a day and 0 clears. So novelty
 as built says almost nothing: PUT TO RYAN (decisions 210, 211, 213 wanted it).
-Next: 615; the 11-25 08:45Z window read (night 3), then my second read of the keeps before 549's go (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+615 LANDED (d304d12b, on origin 14:49:30Z 11-24, LIGHT; DONE to come). RULED (b) on the way: "at most 10
+short lines" kept and made true by a clip; the old note cut to its last 5 lines; on the 102, echoes 0 and 0,
+256-token cuts Tier A 1, Tier B 0 (19 and 13 without the line bound).
+Next: the 615 DONE; 616; the 11-25 08:45Z window read (night 3; add the in-reply loop holds by frame), then my second read of the keeps before 549's go (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -3353,7 +3356,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 615 (`docs/tasks/615-the-folds-stated-lines-are-the-lines-it-keeps.md`): NOW, its restart outside the nightly window; then the 11-25 08:45Z window read once the window ends (one message: legs, cards due/written/failed, links retracted/kept/refused/proposed, questions created and raised, loop_watch); 549 waits for a go after three full nights of links counted from the first night after 588 (2 of 3: 11-23, 11-24), and a second read of the keeps. 476-613 LANDED (613: 7a3ae66b; 594 nothing landed; 577 reverted, 578 folded into 582); 518, 523, 524, 529, 558, 565, 586, 587 reads; the 11-22, 11-23 and 11-24 window reads.
+2a. 616 (`docs/tasks/616-a-hold-inside-a-reply-is-seen-and-the-tokenizer-call-leaves-the-loop.md`): NOW, its restart outside the nightly window; then the 11-25 08:45Z window read once the window ends (one message: legs, cards due/written/failed, links retracted/kept/refused/proposed, questions created and raised, loop_watch); 549 waits for a go after three full nights of links counted from the first night after 588 (2 of 3: 11-23, 11-24), and a second read of the keeps. 476-615 LANDED (615: d304d12b; 614 nothing changed; 594 nothing landed; 577 reverted, 578 folded into 582); 518, 523, 524, 529, 558, 565, 586, 587 reads; the 11-22, 11-23 and 11-24 window reads.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
