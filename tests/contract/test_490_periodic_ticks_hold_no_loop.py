@@ -267,7 +267,12 @@ async def test_the_inner_life_reads_his_turn_off_the_loop_for_a_scene_pass(
     mind = types.SimpleNamespace(store=slow, now=time.time, config=None,
                                  engine=object(), asleep=lambda: False)
     life = inner_life.InnerLife(mind)
-    monkeypatch.setattr(life, "_scene_tick", lambda *a, **k: None)
+    async def _no_scene_tick(*_a: Any, **_k: Any) -> None:
+        return None
+
+    #: BRIEF 618: `_scene_tick` is a coroutine now (its bind is awaited off
+    #: the loop), so its stand-in is one too.
+    monkeypatch.setattr(life, "_scene_tick", _no_scene_tick)
     monkeypatch.setattr(life, "_arrival_tick", lambda *a, **k: None)
     await life.run()
     assert passes == [trigger], passes

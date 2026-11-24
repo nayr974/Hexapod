@@ -1073,6 +1073,11 @@ class RestScalar:
         #: (quantized depth, resting) as last broadcast, for the change gate.
         self._sent: tuple[float, bool] | None = None
         self._sent_at = 0.0
+        #: BRIEF 618: `state.rest` as this scalar last wrote it (`save`) or
+        #: restored it (`load`) -- this object is its sole writer, so this IS
+        #: the row the store holds, and `mind_say`'s resting read is answered
+        #: from it (`rest_row`) instead of a `get` on the loop. None: no row.
+        self.saved: dict[str, Any] | None = None
         #: `self_block.py:228-252`: the 90 s groggy window after a wake-from-rest.
         self.woke_from_rest_at = 0.0
         #: Task 43 Part B.3: ("doze"|"drowsy", armed_at) or None -- the one-shot
@@ -1439,10 +1444,19 @@ class RestScalar:
         """Sole writer of `state.rest` (`rest.py:17-18`). Never raises."""
         if store is None:
             return
+        row = self.snapshot()
         try:
-            store.set("state", REST_STATE_KEY, {"json": self.snapshot()}, writer=writer)
+            store.set("state", REST_STATE_KEY, {"json": row}, writer=writer)
         except Exception:
             log.debug("state.rest write failed", exc_info=True)
+            return
+        #: BRIEF 618: refreshed by the write that changes the row, after it
+        #: landed (a refused write leaves the store's row, and so this, as was).
+        self.saved = row
+
+    def rest_row(self) -> dict[str, Any] | None:
+        """BRIEF 618: a copy of `state.rest` as the store holds it, from memory."""
+        return None if self.saved is None else dict(self.saved)
 
     def load(self, store: Any) -> None:
         """Restore W and `resting` across a restart, decayed to now.
@@ -1459,6 +1473,8 @@ class RestScalar:
             payload = (row or {}).get("json")
             if not isinstance(payload, Mapping):
                 return
+            #: BRIEF 618: the row as read, before anything here decays it.
+            self.saved = dict(payload)
             self.w = max(0.0, min(1.0, float(payload.get("w", 1.0))))
             self.resting = bool(payload.get("resting", False))
             self._quiet_latched = bool(payload.get("quiet", False)) and self.enabled

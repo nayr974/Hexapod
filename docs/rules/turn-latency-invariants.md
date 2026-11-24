@@ -1079,6 +1079,21 @@ for on all 108.
     grouped by `$.frame`; a 200 ms WARNING says nothing about the holds a
     reply's audio is late by.
 
+    **2026-11-24 (618, gx10-2): THE DECIDER AND THE LIVE BLOCKS READ ON THE
+    LOOP.** `loop_watch` held the loop 257 ms at 16:13:59Z in `store.query`
+    under `read_curiosities` <- `topics.live` <- `mind_say`'s `due_for`; since
+    11-22, 64 of its 200 ms WARNINGs framed a `store.py` line, 52 of them
+    under `read_curiosities` (28 by `due_for`, 19 by the scene bind; 1,672
+    rows, 1.6 MB of JSON: 8 ms of SQL, the rest decode and the collections
+    it sets off), and 17 of 616's 61
+    `loop.reply_hold` rows were `own_line.ended_after` inside a build. Not an
+    index: the plan is the key's own autoindex. Now `SayTask.tick`'s reads,
+    the scene bind (`bind_event`) and `_pass_once`'s stamps are awaited on
+    `asyncio.to_thread`, `state.rest` is served from `RestScalar.rest_row`,
+    and `RunEngine._take_ahead` reads the live blocks before each build. **The
+    check:** the same two groupings; `history.HistorySource`'s reads inside a
+    build are still on the loop.
+
 17. **A ROBOT-INITIATED TURN SUBMITTED ON THE PERSON'S SESSION PAYS A COLD
     PREFIX, AND IT IS 7.1x HIS OWN TURNS.** Measured 2026-10-14 over 89
     `trigger='proactive'` bids since 2026-10-05 against his 191 voice turns in

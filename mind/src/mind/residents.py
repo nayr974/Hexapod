@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import logging
 import re
+import threading
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -1745,6 +1746,13 @@ def _write_extras(state: dict[str, Any], name: str, extra: Mapping[str, Any]) ->
         state.pop(error_key(name), None)
 
 
+#: BRIEF 618: the `mind.reflective` row's read-modify-writes (`stamp`,
+#: `stamp_attempt`, `seed`) take this, so one on a worker thread (`mind_say`'s
+#: pass, `ReflectiveJobs._pass_once`) and one on the loop never interleave
+#: and neither faculty's stamp is lost. Held for one `get` and one `set`.
+_REFLECTIVE_WRITE = threading.Lock()
+
+
 def stamp(store: StoreLike, name: str, now: float, **extra: Any) -> dict[str, Any]:
     """Advance one faculty's refractory. Written whether the pass produced
     anything or not: a pass that found nothing has still run
@@ -1757,6 +1765,11 @@ def stamp(store: StoreLike, name: str, now: float, **extra: Any) -> dict[str, An
     Extras are written under `<name>_<key>`, and a stamp that carries no
     `error=` clears a previously-set one (`_write_extras`).
     """
+    with _REFLECTIVE_WRITE:
+        return _stamp(store, name, now, **extra)
+
+
+def _stamp(store: StoreLike, name: str, now: float, **extra: Any) -> dict[str, Any]:
     state = load_reflective(store)
     state[run_key(name)] = now
     #: **264: THE REFRACTORY AND THE FIRE MOVE TOGETHER HERE AND NOWHERE
@@ -1789,11 +1802,12 @@ def stamp_attempt(store: StoreLike, name: str, now: float, **extra: Any) -> dict
     the floor being task 18 finding F4's pathology, 116.8 log lines a minute.
     `last_attempt` is the reader.
     """
-    state = load_reflective(store)
-    state[attempt_key(name)] = now
-    _write_extras(state, name, extra)
-    write_state(store, REFLECTIVE_STATE, state, writer=WRITER)
-    return state
+    with _REFLECTIVE_WRITE:
+        state = load_reflective(store)
+        state[attempt_key(name)] = now
+        _write_extras(state, name, extra)
+        write_state(store, REFLECTIVE_STATE, state, writer=WRITER)
+        return state
 
 
 def last_attempt(state: Mapping[str, Any], name: str) -> float | None:
@@ -1818,6 +1832,12 @@ def last_attempt(state: Mapping[str, Any], name: str) -> float | None:
 
 def seed(store: StoreLike, names: Mapping[str, tuple[float, float]], now: float) -> dict[str, Any]:
     """Seed every unseen faculty's stamp so the phase offsets hold from boot."""
+    with _REFLECTIVE_WRITE:
+        return _seed(store, names, now)
+
+
+def _seed(store: StoreLike, names: Mapping[str, tuple[float, float]], now: float
+          ) -> dict[str, Any]:
     state = load_reflective(store)
     changed = False
     #: 264: THE SEED TOUCHES THE REFRACTORY ONLY. `fired_key` is deliberately

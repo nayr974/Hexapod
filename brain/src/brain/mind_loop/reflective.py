@@ -675,7 +675,9 @@ class ReflectiveJobs:
             return KNOB_OFF, {"skipped": KNOB_OFF}
         now = self.now()
         refractory, offset = phase if phase is not None else PHASES[faculty]
-        state = mind_residents.load_reflective(self.store)
+        #: BRIEF 618: the stamp row and every stamp below on a worker thread
+        #: (`mind_say` asks through here, so this is the decider's path).
+        state = await asyncio.to_thread(mind_residents.load_reflective, self.store)
         ready, remaining = mind_residents.due(
             state, faculty, now, refractory_s=refractory, offset_s=offset, want=want
         )
@@ -688,7 +690,7 @@ class ReflectiveJobs:
         if pass_ is None:
             # A pass with nothing to look at has still run: the stamp moves
             # so the faculty does not re-prepare every ten seconds.
-            mind_residents.stamp(self.store, faculty, now)
+            await asyncio.to_thread(mind_residents.stamp, self.store, faculty, now)
             return NOTHING_TO_DO, {"skipped": NOTHING_TO_DO}
         try:
             reply = await self._ask(pass_, f"mind.{faculty}")
@@ -704,8 +706,8 @@ class ReflectiveJobs:
             if not unparsed_is_answer:
                 log.info("%s: model call failed (%s: %s)", faculty,
                          type(exc).__name__, exc)
-                mind_residents.stamp_attempt(
-                    self.store, faculty, now, error=str(exc)[:120])
+                await asyncio.to_thread(mind_residents.stamp_attempt,
+                                        self.store, faculty, now, error=str(exc)[:120])
                 return UNREACHABLE, {"skipped": UNREACHABLE}
             reply = None
         except Exception as exc:  # noqa: BLE001 - a dead tier is not a lost job
@@ -715,9 +717,8 @@ class ReflectiveJobs:
             # is left where it is, so a dead tier does not cost the faculty a
             # full refractory it never spent thinking.
             log.info("%s: model call failed (%s: %s)", faculty, type(exc).__name__, exc)
-            mind_residents.stamp_attempt(
-                self.store, faculty, now, error=str(exc)[:120]
-            )
+            await asyncio.to_thread(mind_residents.stamp_attempt,
+                                    self.store, faculty, now, error=str(exc)[:120])
             return UNREACHABLE, {"skipped": UNREACHABLE}
         out = (
             await asyncio.to_thread(apply, self.store, now, reply, pass_)
@@ -725,7 +726,7 @@ class ReflectiveJobs:
             else await asyncio.to_thread(
                 apply, self.store, now, reply, pass_, recheck=recheck)
         )
-        mind_residents.stamp(self.store, faculty, now)
+        await asyncio.to_thread(mind_residents.stamp, self.store, faculty, now)
         return RAN, out
 
     # ----------------------------------------------------------- the jobs

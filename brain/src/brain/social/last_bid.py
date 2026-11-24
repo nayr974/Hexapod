@@ -585,15 +585,36 @@ def line(row: Mapping[str, Any] | None, *, now: float, window: float | None = No
 def block(store: Any, *, now: float) -> tuple[str, dict[str, Any] | None]:
     """BRIEF 556: the slot's text and what `turn_request` records of it
     (`at`, `state`, `text`), or `("", None)`. Never raises."""
+    return block_from(block_reads(store), now=now)
+
+
+def block_reads(store: Any) -> tuple[dict[str, Any] | None, Any] | None:
+    """BRIEF 618: `block`'s store reads, `(row, agenda)` -- the row, and the
+    agenda's when the row names a topic -- or None when they raised. No clock:
+    the assembler takes them on a worker thread before a turn is built.
+    Never raises."""
     try:
         row = read(store)
-        if row is None:
-            return "", None
         held = None
-        if str(row.get("topic_key") or ""):
+        if row is not None and str(row.get("topic_key") or ""):
             from mind import agenda
 
             held = agenda.load(store)
+        return row, held
+    except Exception:  # noqa: BLE001 - a turn is never lost to the line
+        log.warning("last_bid: the line could not be read for the turn", exc_info=True)
+        return None
+
+
+def block_from(reads: tuple[dict[str, Any] | None, Any] | None, *, now: float
+               ) -> tuple[str, dict[str, Any] | None]:
+    """`block` from its reads (`block_reads`). Reads nothing. Never raises."""
+    if reads is None:
+        return "", None
+    row, held = reads
+    try:
+        if row is None:
+            return "", None
         text = line(row, now=now, agenda=held)
         if not text:
             return "", None

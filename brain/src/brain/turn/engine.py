@@ -794,6 +794,9 @@ class RunEngine:
         self._admit = asyncio.Lock()
         self._watchdogs: dict[str, Any] = {}
         self._background: set[asyncio.Task[None]] = set()
+        #: BRIEF 618: the live-block reads in flight on worker threads
+        #: (`_take_ahead`), which `drain` waits out: a loop yield cannot.
+        self._reading_ahead: set[asyncio.Future[Any]] = set()
         self._closed = False
         # Task 11 Part B.3: the floor gate's classifier runs only when the
         # robot is not mid-reply ("mid-reply = margin only (#29)"), which is
@@ -863,6 +866,12 @@ class RunEngine:
         """
         for _ in range(8):
             await asyncio.sleep(0)
+        #: BRIEF 618: a run awaiting its live-block reads on a worker thread
+        #: is not at its next await until they land.
+        while self._reading_ahead:
+            await asyncio.wait(list(self._reading_ahead))
+            for _ in range(8):
+                await asyncio.sleep(0)
 
     async def settle(self, *, rounds: int = 8, timeout_s: float = 5.0) -> None:
         """`drain`, and then wait for the fire-and-forget work to finish.
@@ -3508,7 +3517,9 @@ class RunEngine:
         starting its answer again from the top. `_EchoGuard` is what stops the
         robot saying it twice when it does (defect D-E2).
         """
-        request = self._request_for(run)
+        ahead = await self._take_ahead(run)
+        request = (self._request_for(run) if ahead is None
+                   else self._request_for(run, ahead=ahead))
         stream = self.gateway.stream_turn(request)
         session.stream = stream
         self._arm_watchdog(session, run)
@@ -3651,7 +3662,7 @@ class RunEngine:
         gated, which is also how the reply keeps flowing if the speaker hangs
         up mid-run instead of waiting out a buffer nobody will drain.
         """
-        base = self._messages_for(run)
+        base = self._messages_for(run, ahead=await self._take_ahead(run))
         prefix = ""
         carry = ""
         budget = max(1, self.max_tokens)
@@ -3817,7 +3828,7 @@ class RunEngine:
         at all never reaches this method -- `_stream` sends it down the
         continuous path, as it does for `paced`.
         """
-        base = self._messages_for(run)
+        base = self._messages_for(run, ahead=await self._take_ahead(run))
         budget = max(1, self.max_tokens)
         take = self._request1_tokens(run, budget)
         run.request1_max_tokens = take
@@ -5033,7 +5044,7 @@ class RunEngine:
         self._record_request(run, request, run.requests_sent)
         return request
 
-    def _request_for(self, run: Run) -> TurnRequest:
+    def _request_for(self, run: Run, ahead: Any = None) -> TurnRequest:
         # Contract 3.1: a model-visible per-turn directive, never persisted.
         # It joins the *leading* system message as a delimited final section
         # and is never a second `system` turn: Qwen3's template answers HTTP
@@ -5049,7 +5060,7 @@ class RunEngine:
             deadline_s=self.deadline_s,
             thinking=self.thinking,
             thinking_budget=self.thinking_budget,
-            messages=self._messages_for(run),
+            messages=self._messages_for(run, ahead=ahead),
             tools=run.tool_specs,
             max_tokens=self.max_tokens,
             # TASK 94 A.1. Empty with the knobs unset; see `self.sampling`.
@@ -5215,7 +5226,26 @@ class RunEngine:
             log.exception("the turn_request ledger row for %s was not stored",
                           run.run_id)
 
-    def _messages_for(self, run: Run) -> list[dict[str, Any]]:
+    async def _take_ahead(self, run: Run) -> Any:
+        """BRIEF 618: the assembler's live-block reads for this run's build,
+        awaited on a worker thread (`ContextAssembler.take_ahead`), so the
+        synchronous build after it reads none of those rows on the loop. None
+        -- an assembler (or double) without it, or reads that raised -- and
+        the build reads them itself, as before."""
+        take = getattr(self.assembler, "take_ahead", None)
+        if take is None:
+            return None
+        reading = asyncio.ensure_future(asyncio.to_thread(take, run.session_id))
+        self._reading_ahead.add(reading)
+        reading.add_done_callback(self._reading_ahead.discard)
+        try:
+            return await reading
+        except Exception:  # noqa: BLE001 - a turn is never lost to a read
+            log.warning("engine: the live reads could not be taken ahead",
+                        exc_info=True)
+            return None
+
+    def _messages_for(self, run: Run, ahead: Any = None) -> list[dict[str, Any]]:
         """The turn's messages, the prefix the paced path reuses every burst.
 
         The tool loop's messages ride on the end, in the order they were made:
@@ -5233,6 +5263,10 @@ class RunEngine:
             #: an assembler double that predates it builds every other turn.
             own_tail = ({"inner_life": True}
                         if run.turn.trigger == INNER_LIFE_TRIGGER else {})
+            #: BRIEF 618: the reads taken ahead, named only when there are
+            #: some, so an assembler double that predates them builds.
+            if ahead is not None:
+                own_tail["ahead"] = ahead
             built = self.assembler.build(
                 user_text,
                 recall=run.recall_block,

@@ -58,6 +58,7 @@ decision 138 hold over it by construction. Pinned by an import boundary
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 import time
@@ -201,16 +202,36 @@ class SayTask:
             self._arrivals[who] = float(at)
             self.counters["arrivals_noted"] += 1
 
-    def _resting(self, now: float) -> bool:
+    def _rest_row(self) -> Any:
+        """`state.rest`, read from the store. Called on a worker thread."""
         try:
             got = self.store.get("state", "rest")
         except Exception:  # noqa: BLE001 - unreadable is not resting
-            return False
-        row = (got or {}).get("json")
+            return None
+        return (got or {}).get("json")
+
+    async def _rest_row_now(self) -> Any:
+        """BRIEF 618: `state.rest` from its sole writer's memory (the loop's
+        `rest_row` door, `RestScalar.rest_row`, refreshed by `RestScalar.save`),
+        or, on a loop built without one, read off the loop."""
+        door = getattr(self.mind, "rest_row", None)
+        if door is None:
+            return await asyncio.to_thread(self._rest_row)
+        try:
+            return door()
+        except Exception:  # noqa: BLE001 - unreadable is not resting
+            log.warning("say: the rest_row read raised", exc_info=True)
+            return None
+
+    @staticmethod
+    def _resting_row(row: Any, now: float) -> bool:
         if not isinstance(row, Mapping) or row.get("resting") is not True:
             return False
         ts = epoch(row.get("ts"))
         return ts is not None and now - ts <= REST_FRESH_S
+
+    def _resting(self, now: float) -> bool:
+        return self._resting_row(self._rest_row(), now)
 
     def known_present(self, now: float) -> list[str]:
         """The roster keys `id:<Name>` admitted now, in roster order.
@@ -256,6 +277,15 @@ class SayTask:
         store. An untargeted want counts as something it already has to say
         to whoever is here. The set-aside counts land on `passed_over`.
         """
+        rows, passed = self._raisable(state, target, now, tz)
+        by = self.counters["passed_over"]
+        for reason, n in passed.items():
+            by[reason] = by.get(reason, 0) + n
+        return rows
+
+    def _raisable(self, state: Mapping[str, Any], target: str, now: float, tz: str
+                  ) -> tuple[list[dict[str, Any]], Mapping[str, int]]:
+        """`agenda.raisable_now` with the topics' worked state read here."""
         worked: set[str] | None = None
 
         def topic_worked(key: str) -> bool:
@@ -271,10 +301,16 @@ class SayTask:
 
         rows, passed = agenda_engine.raisable_now(state, now=now, present=[target],
                                                   tz=tz, topic_worked=topic_worked)
-        by = self.counters["passed_over"]
-        for reason, n in passed.items():
-            by[reason] = by.get(reason, 0) + n
-        return rows
+        return rows, passed
+
+    def _due_reads(self, target: str, now: float, tz: str
+                   ) -> tuple[dict[str, Any], list[dict[str, Any]], dict[str, int]]:
+        """BRIEF 618: the agenda's row and `due_for`'s reads (the live topics,
+        `topics.follow`), ON A WORKER THREAD; the set-aside counts are handed
+        back for the loop to add, so no counter moves off it."""
+        state = agenda_engine.load(self.store)
+        rows, passed = self._raisable(state, target, now, tz)
+        return state, rows, dict(passed)
 
     # -------------------------------------------------------------- tick
 
@@ -285,22 +321,30 @@ class SayTask:
     async def tick(self) -> dict[str, Any]:
         now = self.now()
         tz = self._tz()
+        #: BRIEF 618: THIS TICK READS NOTHING ON THE LOOP. It decides whether
+        #: the robot speaks up, so it runs exactly when a reply may be about to
+        #: start (live 2026-11-24 16:13:59Z: 257 ms in `read_curiosities` under
+        #: `due_for`). Every store read below is awaited on a worker thread
+        #: through the store's read connections, or answered from the rest
+        #: scalar's own memory; the doors and the counters stay on the loop.
         if self._door("asleep"):
             return self._not(NOT_ASLEEP)
-        if self._resting(now):
+        if self._resting_row(await self._rest_row_now(), now):
             return self._not(NOT_RESTING)
         busy = self._door("addressing_in_conversation")
         if busy:
             return self._not(NOT_CONVERSATION, clause=str(busy))
         if self._door("held"):
             return self._not(NOT_VOICE)
-        present = self.known_present(now)
+        present = await asyncio.to_thread(self.known_present, now)
         chosen = self._choose(present, now)
         if chosen is None:
             return self._not(NOT_NOBODY)
         target, trigger = chosen
-        state = agenda_engine.load(self.store)
-        due = self.due_for(state, target, now, tz)
+        state, due, passed = await asyncio.to_thread(self._due_reads, target, now, tz)
+        by = self.counters["passed_over"]
+        for reason, n in passed.items():
+            by[reason] = by.get(reason, 0) + n
         if due:
             first = due[0]
             self.due_item = {"item": str(first.get("id") or ""),
@@ -315,11 +359,12 @@ class SayTask:
         #: BRIEF 484 (9): an arrival is a strong want against the faculty's
         #: own pressure (`ARRIVAL_WANT`); presence a plain one.
         want = ARRIVAL_WANT if trigger.startswith("arrival:") else 1.0
-        ok, why, left = jobs.asked_due(say_engine.NAME, self.phase, now, want=want)
+        ok, why, left = await asyncio.to_thread(jobs.asked_due, say_engine.NAME,
+                                                self.phase, now, want=want)
         if not ok:
             reason = NOT_RETRY if why == "model unreachable" else NOT_REFRACTORY
             return self._not(reason, in_s=round(left, 1))
-        context = self.context(target, trigger, state, now, tz)
+        context = await asyncio.to_thread(self.context, target, trigger, state, now, tz)
         self.counters["asked"] += 1
         self.last_ask_at = now
         if trigger.startswith("arrival:"):
@@ -330,11 +375,38 @@ class SayTask:
             lambda store, at: say_engine.prepare(store, at, context=context),
             say_engine.apply, phase=self.phase, enabled=True,
             budget_s=self.budget_s, unparsed_is_answer=True, want=want)
-        return self._landed(got, target, trigger, now,
-                            latency_s=round(time.monotonic() - t0, 3))
+        return await self._land(got, target, trigger, now,
+                                latency_s=round(time.monotonic() - t0, 3))
+
+    async def _land(self, got: Mapping[str, Any], target: str, trigger: str,
+                    now: float, *, latency_s: float) -> dict[str, Any]:
+        """BRIEF 618: `_landed`, with an item's filing -- the duplicate read
+        and the agenda's offer (its load, add and save) -- awaited on a worker
+        thread first; the outcome and its counters are decided on the loop."""
+        filed: tuple[str | None, str | None, str | None] | None = None
+        if got.get("outcome") == "ran" and got.get("decided") == say_engine.ONE:
+            item = say_engine.agenda_item({**got, "target": target})
+            filed = await asyncio.to_thread(self._file, item, now)
+        return self._landed(got, target, trigger, now, latency_s=latency_s, filed=filed)
+
+    def _file(self, item: agenda_engine.Item, now: float
+              ) -> tuple[str | None, str | None, str | None]:
+        """`(duplicate_of, agenda_ref, error)` for one item: the duplicate
+        rules, then (when it is none) the ONE `agenda.offer`."""
+        dup = self.duplicate_of(item, now)
+        if dup:
+            return dup, None, None
+        try:
+            ref, _created = agenda_engine.offer(self.store, item, now=now)
+        except Exception as exc:  # noqa: BLE001 - the write never costs the tick
+            log.warning("say: the agenda item was not written", exc_info=True)
+            return None, None, f"{type(exc).__name__}: {exc}"
+        return None, ref, None
 
     def _landed(self, got: Mapping[str, Any], target: str, trigger: str,
-                now: float, *, latency_s: float) -> dict[str, Any]:
+                now: float, *, latency_s: float,
+                filed: tuple[str | None, str | None, str | None] | None = None,
+                ) -> dict[str, Any]:
         outcome = str(got.get("outcome") or "")
         row: dict[str, Any] = {"event": say_engine.EVENT, "at": round(now, 3),
                                "ts": iso(now), "trigger": trigger, "target": target,
@@ -367,16 +439,12 @@ class SayTask:
         item = say_engine.agenda_item({**got, "target": target})
         row.update(want=item.subject, moment=item.best_moment,
                    shelf_life_s=item.shelf, sources=got.get("sources") or [])
-        dup = self.duplicate_of(item, now)
+        dup, ref, error = self._file(item, now) if filed is None else filed
         if dup:
             row.update(outcome=DUPLICATE, duplicate_of=dup)
             return self._write(DUPLICATE, row)
-        try:
-            ref, _created = agenda_engine.offer(self.store, item, now=now)
-        except Exception as exc:  # noqa: BLE001 - the write never costs the tick
-            log.warning("say: the agenda item was not written", exc_info=True)
-            ref = None
-            row["error"] = f"{type(exc).__name__}: {exc}"
+        if error is not None:
+            row["error"] = error
         if ref is None:
             row.update(outcome=REFUSED, refused="agenda write failed")
             by = self.counters["refused_by"]

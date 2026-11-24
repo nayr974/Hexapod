@@ -5054,6 +5054,8 @@ class Brain:
                 #: the deliverer, the scene pass, `mind_say`, the activities),
                 #: and decision 176 shuts them all from the first heavy blink.
                 asleep=lambda: self.gates.rest.quiet if self.gates else False,
+                #: BRIEF 618: `state.rest` from its sole writer's memory.
+                rest_row=lambda: self.gates.rest.rest_row() if self.gates else None,
                 #: TASK 210 RULING 1: end sleep on the ARRIVAL EVENT, with no
                 #: turn behind it. THIS LINE IS WHAT MAKES THE FIX REACHABLE --
                 #: `MindLoop` defaults it to None and a loop built without it

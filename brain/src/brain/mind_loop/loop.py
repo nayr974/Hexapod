@@ -671,6 +671,12 @@ class MindLoop:
         #: proposal. A door here means a sleeping robot does not spend those,
         #: and the proposal is still there when it wakes.
         asleep: Any = None,
+        #: BRIEF 618: `() -> dict | None`, `state.rest` as its sole writer (the
+        #: rest scalar, `RestScalar.rest_row`) last wrote it, so `mind_say`
+        #: reads whether the robot rests without a store read on the loop.
+        #: `None` -- a loop built without a gate stack -- and `mind_say` reads
+        #: the row off the loop instead.
+        rest_row: Any = None,
         #: TASK 210 RULING 1: `(reason: str) -> None`, called when an ARRIVAL
         #: wake row is read, named or not, to end sleep on the EVENT.
         #:
@@ -787,6 +793,7 @@ class MindLoop:
         #: never starts a second reading of one task while the first runs.
         self._task_runs: dict[str, asyncio.Task[Any]] = {}
         self.asleep = asleep
+        self.rest_row = rest_row
         self.arrival_wake = arrival_wake
         self.addressing_arrival = addressing_arrival
         self.addressing_in_conversation = addressing_in_conversation

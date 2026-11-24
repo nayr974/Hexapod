@@ -3822,7 +3822,7 @@ class InnerLife:
         #: AFTER the cursor is persisted: the row is a record of an arming that
         #: happened, and an arming that failed to persist did not happen.
         noted = _note_arming(store, readings, before, cursor, now=now, tz=tz)
-        self._scene_tick(readings, before, cursor, now=now)
+        await self._scene_tick(readings, before, cursor, now=now)
         await self._notice_tick(readings, before, cursor, now=now)
         self._arrival_tick(before, cursor)
         out: dict[str, Any] = {"changed": changed, "armed_row": noted}
@@ -3890,10 +3890,15 @@ class InnerLife:
                      "%.2f); arms nothing", entry.get("key"),
                      float(entry.get("pressure") or 0.0), float(entry.get("want") or 0.0))
 
-    def _scene_tick(self, readings: Readings, before: dict[str, Any],
-                    after: dict[str, Any], *, now: float) -> None:
+    async def _scene_tick(self, readings: Readings, before: dict[str, Any],
+                          after: dict[str, Any], *, now: float) -> None:
         """BRIEF 380: a NEW emitted event was judged this fold -- count its
-        verdict and bind it (4). Never raises; nothing here costs the tick."""
+        verdict and bind it (4). Never raises; nothing here costs the tick.
+
+        BRIEF 618: the bind is awaited on a worker thread. It reads every live
+        curiosity (`topics.live` -> `read_curiosities`, 1,672 rows and 1.6 MB
+        of JSON live on 2026-11-24) and held the loop for it up to 257 ms; the
+        counters move here, on the loop, after it."""
         was = (before.get("seen") or {}).get(SCENE_SEEN_KEY)
         seen = after.get("seen") or {}
         if readings.scene_event is None or seen.get(SCENE_SEEN_KEY) == was:
@@ -3902,8 +3907,9 @@ class InnerLife:
         verdicts = self.scene_counts["verdicts"]
         verdicts[verdict] = verdicts.get(verdict, 0) + 1
         try:
-            self.scene_counts["binds"] += len(bind_event(self.store, readings.scene_event,
-                                                         now=now))
+            bound = await asyncio.to_thread(bind_event, self.store, readings.scene_event,
+                                            now=now)
+            self.scene_counts["binds"] += len(bound)
         except Exception:  # noqa: BLE001 - a bind never costs the tick
             log.warning("inner_life: the scene event could not be bound", exc_info=True)
 
@@ -4509,7 +4515,7 @@ class InnerLife:
         if changed:
             write_state(store, STATE, cursor, writer=WRITER)
         _note_arming(store, readings, before, cursor, now=at, tz=tz)
-        self._scene_tick(readings, before, cursor, now=at)
+        await self._scene_tick(readings, before, cursor, now=at)
         await self._notice_tick(readings, before, cursor, now=at)
         self._arrival_tick(before, cursor)
         if getattr(self.mind, "engine", None) is None:
@@ -5091,16 +5097,14 @@ def bind_event(store: Any, ev: SceneEvent, *, now: float) -> list[tuple[str, str
         question = str(row.get("question") or row.get("text") or "")
         if bind_score(referent, question) <= 0.0:
             continue
-        payload = dict(_state(store, key) or row)
-        if not noted(payload):
-            continue
         try:
-            store.set("state", key, {"json": payload}, writer=WRITER)
+            took = _note_curiosity(store, key, row, noted)
         except Exception:  # noqa: BLE001 - one refused note never costs the rest
             log.warning("inner_life: curiosity %s could not take a bind", key,
                         exc_info=True)
             continue
-        bound.append(("curiosity", key))
+        if took:
+            bound.append(("curiosity", key))
     for kind, key in bound:
         append_ledger(store, LEDGER_SOURCE,
                       {"event": BOUND_EVENT, "at": now, "kind": kind, "key": key,
@@ -5108,12 +5112,30 @@ def bind_event(store: Any, ev: SceneEvent, *, now: float) -> list[tuple[str, str
     return bound
 
 
+def _note_curiosity(store: Any, key: str, row: dict[str, Any],
+                    noted: Callable[[dict[str, Any]], bool]) -> bool:
+    """BRIEF 618: one curiosity's bind note, as a compare-and-set
+    (`Store.set_if`) re-run from its read until it lands or the row already
+    carries the note. `bind_event` runs on a worker thread now, so a write
+    to the same row from the loop between this read and this write is
+    re-read and kept, never overwritten."""
+    while True:
+        got = store.get("state", key)  # a fault raises to the caller's warning
+        current = got.get("json") if isinstance(got, Mapping) else None
+        payload = dict(current if isinstance(current, dict) and current else row)
+        if not noted(payload):
+            return False
+        expect = None if got is None else {"json": current}
+        if store.set_if("state", key, {"json": payload}, expect=expect, writer=WRITER):
+            return True
+
+
 @row_writer
 def _bind_intentions(store: Any, referent: set[str],
                      noted: Callable[[dict[str, Any]], bool]) -> list[tuple[str, str]]:
     """`bind_event`'s note on the open intentions, one guarded run (BRIEF 552:
     `mind.intentions` is also the nightly's; re-run from its read when it
-    moved). Runs on the loop: no await inside, one read and one
+    moved). Runs on `bind_event`'s worker thread (BRIEF 618): one read and one
     compare-and-set, as bounded as the `set` it replaced."""
     from mind import intentions as intentions_engine
 

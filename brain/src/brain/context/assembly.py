@@ -48,12 +48,13 @@ what was and was not carried from RRRobot's compaction.
 from __future__ import annotations
 
 import collections
+import contextlib
 import dataclasses
 import inspect
 import logging
 import pathlib
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -598,6 +599,36 @@ def scan_scene_events(store: Any, *, limit: int = SCENE_EVENT_SCAN) -> list[dict
                             order="id desc", limit=int(limit)))
 
 
+#: BRIEF 618: every `state` key `LiveBlockSource` reads for one build, so a
+#: build served from `take_ahead` reads none of them on the loop.
+LIVE_STATE_KEYS: tuple[str, ...] = tuple(dict.fromkeys((
+    "room_now", ENROLMENT_PROVISIONAL_KEY, MIND_INNER_LIFE_STATE_KEY,
+    SUBCONSCIOUS_SURFACE_KEY, SUBCONSCIOUS_CARRIED_KEY,
+    *(key for key, _ in SELF_LINES), *SELF_EXTRA_KEYS)))
+
+
+@dataclasses.dataclass(frozen=True)
+class LiveReads:
+    """BRIEF 618: one build's live-block reads, taken on a worker thread.
+
+    `RunEngine` awaits `ContextAssembler.take_ahead` before it builds a turn's
+    messages and hands the answer to `build`, so the loop renders the blocks
+    from rows already read -- the same rows, read through the store's read
+    connections an `await` before the build, instead of a dozen `get`s and
+    five queries on the loop inside it (live 2026-11-24: 17 of 616's
+    `loop.reply_hold` rows were `own_line.ended_after`'s query, 5 more these
+    `get`s). A read that raised is kept as what the live read made of it
+    (no row, no entities, no line)."""
+
+    session_id: str
+    states: Mapping[str, Any]
+    entities: tuple[dict[str, Any], ...]
+    events: tuple[dict[str, Any], ...]
+    lexicon: Any
+    own_line: str
+    bid: Any
+
+
 class LiveBlockSource:
     """The `state` and `entities` rows the two live blocks are rendered from.
 
@@ -638,8 +669,56 @@ class LiveBlockSource:
         #: there is no conversation history carrying the stale blind sentence, so
         #: there is nothing to correct and the clause would be noise.
         self._blind_since: float | None = None
+        #: BRIEF 618: the reads `take_ahead` took for the build now running
+        #: (`serving`), or None: read live.
+        self._ahead: LiveReads | None = None
+
+    def take_ahead(self, session_id: str | None) -> LiveReads:
+        """BRIEF 618: every read one build makes here, for a worker thread.
+        Reads only: no clock, no render, nothing kept on this object."""
+        states = {key: self._read_state(key) for key in LIVE_STATE_KEYS}
+        try:
+            entities = tuple(scan_entities(self.store, persons=self.person_limit,
+                                           objects=self.entity_limit))
+        except Exception:  # noqa: BLE001
+            self.log.debug("live blocks: entities unreadable", exc_info=True)
+            entities = ()
+        try:
+            events = tuple(scan_scene_events(self.store))
+        except Exception:  # noqa: BLE001 - a store hiccup must not cost a turn
+            self.log.debug("live blocks: scene events unreadable", exc_info=True)
+            events = ()
+        from mind import subject
+
+        from ..social import last_bid as _last_bid
+        from ..social import own_line as _own_line
+
+        session = str(session_id or "")
+        return LiveReads(
+            session_id=session, states=states, entities=entities, events=events,
+            lexicon=subject.lexicon(self.store),
+            own_line=_own_line.block(self.store, session_id=session),
+            bid=_last_bid.block_reads(self.store))
+
+    @contextlib.contextmanager
+    def serving(self, ahead: LiveReads | None) -> Iterator[None]:
+        """BRIEF 618: answer this source's reads from `ahead` until the block
+        ends. On the loop, around one synchronous build: nothing else runs
+        between its set and its clear."""
+        before = self._ahead
+        self._ahead = ahead
+        try:
+            yield
+        finally:
+            self._ahead = before
 
     def _state(self, key: str) -> Any:
+        ahead = self._ahead
+        if ahead is not None and key in ahead.states:
+            return ahead.states[key]
+        return self._read_state(key)
+
+    def _read_state(self, key: str) -> Any:
         try:
             row = self.store.get("state", key)
         except Exception:  # noqa: BLE001 - a store hiccup must not cost a turn
@@ -665,17 +744,21 @@ class LiveBlockSource:
         `tier`, `etag`); `None` when the row carries no fold.
         """
         room = self._state("room_now")
-        try:
-            entities = scan_entities(self.store, persons=self.person_limit,
-                                     objects=self.entity_limit)
-        except Exception:  # noqa: BLE001
-            self.log.debug("live blocks: entities unreadable", exc_info=True)
-            entities = []
-        try:
-            events = scan_scene_events(self.store)
-        except Exception:  # noqa: BLE001 - a store hiccup must not cost a turn
-            self.log.debug("live blocks: scene events unreadable", exc_info=True)
-            events = []
+        ahead = self._ahead
+        if ahead is not None:
+            entities, events = list(ahead.entities), list(ahead.events)
+        else:
+            try:
+                entities = scan_entities(self.store, persons=self.person_limit,
+                                         objects=self.entity_limit)
+            except Exception:  # noqa: BLE001
+                self.log.debug("live blocks: entities unreadable", exc_info=True)
+                entities = []
+            try:
+                events = scan_scene_events(self.store)
+            except Exception:  # noqa: BLE001 - a store hiccup must not cost a turn
+                self.log.debug("live blocks: scene events unreadable", exc_info=True)
+                events = []
         text = render_room(room, entities, now=now,
                            budget=self.room_budget, count_tokens=self.count_tokens,
                            provisional=self._provisional(now),
@@ -758,6 +841,8 @@ class LiveBlockSource:
     def subject_lexicon(self) -> Any:
         """BRIEF 508: the store's lexicon for the one matcher
         (`mind.subject.lexicon`: two state reads). Never raises."""
+        if self._ahead is not None:
+            return self._ahead.lexicon
         from mind import subject
 
         return subject.lexicon(self.store)
@@ -766,6 +851,9 @@ class LiveBlockSource:
         """BRIEF 506 (1): the tail section for the robot's own unprompted line,
         when the turn being built is one of his that it still answers
         (`brain.social.own_line.block`), else "". Read-only; never raises."""
+        ahead = self._ahead
+        if ahead is not None and ahead.session_id == str(session_id or ""):
+            return ahead.own_line
         from ..social import own_line as _own_line
 
         return _own_line.block(self.store, session_id=session_id)
@@ -775,6 +863,8 @@ class LiveBlockSource:
         record (`brain.social.last_bid.block`), or ("", None). Read-only."""
         from ..social import last_bid as _last_bid
 
+        if self._ahead is not None:
+            return _last_bid.block_from(self._ahead.bid, now=now)
         return _last_bid.block(self.store, now=now)
 
     def self_block(self, now: float, prelude: str = "", inner: bool = False,
@@ -1479,13 +1569,26 @@ class ContextAssembler:
         return body
 
     # -- per turn ----------------------------------------------------------
+    def take_ahead(self, session_id: str | None) -> LiveReads | None:
+        """BRIEF 618: the live source's reads for one build of `session_id`,
+        for a worker thread (`asyncio.to_thread`); `build(..., ahead=)` then
+        renders from them. None with no live source (or one that predates
+        this): the build reads as it did."""
+        take = getattr(self.live, "take_ahead", None)
+        return None if take is None else take(session_id)
+
     def build(self, user_text: str, *, recall: str = "", room: str | None = None,
               self_block: str | None = None, speaker: str | None = None,
               now: float | None = None, session_id: str | None = None,
               system_context: str = "",
               sealed_only: bool = False,
-              inner_life: bool = False) -> AssembledContext:
+              inner_life: bool = False,
+              ahead: LiveReads | None = None) -> AssembledContext:
         """One turn's `messages`, with the tail cut to the budget.
+
+        **BRIEF 618: `ahead`** is `take_ahead`'s answer, awaited on a worker
+        thread just before this call: the live blocks are rendered from it,
+        so this synchronous build reads none of their rows on the loop.
 
         The tail is the live blocks in the rules' order, then recall, then the
         user's words. `docs/rules/brain-core.md` section 8: "Live block order
@@ -1568,6 +1671,13 @@ class ContextAssembler:
         message, outside the budget the live blocks share. The prefix and the
         history region are untouched.
         """
+        serving = getattr(self.live, "serving", None)
+        if ahead is not None and serving is not None:
+            with serving(ahead):
+                return self.build(user_text, recall=recall, room=room,
+                                  self_block=self_block, speaker=speaker, now=now,
+                                  session_id=session_id, system_context=system_context,
+                                  sealed_only=sealed_only, inner_life=inner_life)
         stamp = self.clock() if now is None else now
         #: Task 98: `state.room_now.gist` as the live source read it this turn,
         #: for the console's Scene line. None on every path that did not read
