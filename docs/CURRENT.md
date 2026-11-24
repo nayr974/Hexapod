@@ -2900,7 +2900,7 @@ kept, 128 refused; standing 343/60/458. Questions armed 30, rearmed 58, asked 0 
 dropped, 22 refused). Agenda since 11-23 13Z: 38 items, 1 from notice (59 the day before); 3 raised, 30
 expired, 1 answered. One WARNING (loop_watch 297 ms, a tokenizer _post, 11:00:00Z).
 RULED: 11-24 IS NIGHT 2 OF 3 for 549.
-Next: the 613 DONE; the 11-25 08:45Z window read (night 3), then my second read of the keeps before 549's go (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+Next: the 613 DONE; 614; the 11-25 08:45Z window read (night 3), then my second read of the keeps before 549's go (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -3341,7 +3341,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 613 (`docs/tasks/613-a-number-a-prompt-states-is-the-number-the-engine-keeps.md`): NOW, its restart outside the nightly window; then the 11-25 08:45Z window read once the window ends (one message: legs, cards due/written/failed, links retracted/kept/refused/proposed, questions created and raised, loop_watch); 549 waits for a go after three full nights of links counted from the first night after 588 (2 of 3: 11-23, 11-24), and a second read of the keeps. 476-613 LANDED (613: 7a3ae66b; 594 nothing landed; 577 reverted, 578 folded into 582); 518, 523, 524, 529, 558, 565, 586, 587 reads; the 11-22, 11-23 and 11-24 window reads.
+2a. 614 (`docs/tasks/614-why-a-day-of-seeing-made-one-notice.md`): NOW, its restart outside the nightly window; then the 11-25 08:45Z window read once the window ends (one message: legs, cards due/written/failed, links retracted/kept/refused/proposed, questions created and raised, loop_watch); 549 waits for a go after three full nights of links counted from the first night after 588 (2 of 3: 11-23, 11-24), and a second read of the keeps. 476-613 LANDED (613: 7a3ae66b; 594 nothing landed; 577 reverted, 578 folded into 582); 518, 523, 524, 529, 558, 565, 586, 587 reads; the 11-22, 11-23 and 11-24 window reads.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
