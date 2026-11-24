@@ -2846,7 +2846,10 @@ yielded or failed; a night now has 33 leg rows, not 30. The 11-23 EmptyCard: the
 removed its only known line; now no card and no failure. The 11-22 one differs (the model named lines that do
 not exist) and is still a failure; noted, unbriefed.
 606 LANDED (fa1be8d0, on origin 00:26:48Z 11-24, FULL receipt; DONE to come).
-Next: the 606 DONE; 607; the 11-24 08:45Z window read (night 2; 33 legs) (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+606 DONE (2026-11-24 00:37Z; restart 00:27:02Z 11-24, ten minutes clean; Tier A out 00:14:38-00:26:09Z, 0 of his turns):
+`camera_recovery.py` RUNG2_BUDGET_S is the sum of the daemon, start and camera ceilings (240 s, was 150);
+RUNG3_AFTER_S is computed from it; every end of the ladder names the failed step.
+Next: 607; the 11-24 08:45Z window read (night 2; 33 legs) (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
