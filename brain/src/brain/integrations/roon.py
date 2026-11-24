@@ -991,6 +991,13 @@ def keepalive_safe_socket_class(base: type, *, watch: Any = None) -> type:
                 return None
             return super().on_message(w_socket, message)
 
+        def on_error(self, w_socket: Any, error: Any = None) -> Any:
+            """BRIEF 609: the error is kept in words (`socket_error_why`) for
+            the outage the socket's end reports; the library's line stays."""
+            with contextlib.suppress(Exception):
+                self._hexapod_why = socket_error_why(error if error else w_socket)
+            return super().on_error(w_socket, error)
+
         def run(self) -> Any:
             """The library's socket thread, with the unexpected death counted.
 
@@ -1006,6 +1013,12 @@ def keepalive_safe_socket_class(base: type, *, watch: Any = None) -> type:
                     seen = watch if watch is not None else SOCKET_WATCH
                     with contextlib.suppress(Exception):
                         seen.note_disconnect()
+                    #: BRIEF 609: the client's paced reconnect is woken by
+                    #: this end, not by a poll of `failed_state`.
+                    ended = getattr(self, "_hexapod_ended", None)
+                    if callable(ended):
+                        with contextlib.suppress(Exception):
+                            ended(self)
 
     return KeepaliveSafeRoonSocket
 
@@ -1049,8 +1062,10 @@ def install_keepalive_fix(roonapi_mod: Any = None, *,
         #: install would otherwise subclass our own subclass on every connect
         #: and grow a chain one deep per call.
         if getattr(base, "_hexapod_keepalive_safe", False):
+            quiet_library_lines()
             seen.note_install(True)
             return base
+        quiet_library_lines()
         wrapped = keepalive_safe_socket_class(base, watch=watch)
         wrapped._hexapod_keepalive_safe = True  # type: ignore[attr-defined]
         roonapi_mod.RoonApiWebSocket = wrapped
@@ -1286,6 +1301,11 @@ def stop_without_close_wait(api: Any, *, wait_s: float = CLOSE_WAIT_S) -> bool:
         return False
     api._exit = True
     sock._exit = True
+    #: BRIEF 609: the paced reconnect waits on its outage, not on `_exit`.
+    wake = getattr(api, "_hexapod_wake", None)
+    if callable(wake):
+        with contextlib.suppress(Exception):
+            wake()
     close(timeout=float(wait_s))
     return True
 
@@ -1327,6 +1347,314 @@ SILENT_WHY = "the socket was open and the core did not answer a zone read"
 CLOSED_WHY = "the socket to the core is closed; the client is reconnecting"
 NOT_CONNECTED_WHY = "the core has not answered the extension's socket"
 NOT_READ_WHY = "not read since this brain started"
+
+
+#: ======================================================================
+#: BRIEF 609: A ROUTE THAT ANSWERS 503 IS COMING UP OR AWAY, AND SAYS SO
+#:
+#: STEP 1 (gx10-1, its rows and logs since 2026-11-17): 15 Roon tool calls,
+#: every one an inner-life pass's on `reachy-iv` (12 ok, 2 `no_results`, 1
+#: `heading_missing`), none of his and none a 503; the brain's own polls (983
+#: probes, 773 scrobbles) all answered. The only 503s were two WebSocket
+#: handshakes, 2026-11-22T01:17:25Z and 01:17:48Z, made by `roonapi`'s own
+#: reconnect thread after the core reset the socket at 01:17:03Z (the CORE
+#: restarting, 9 min after the brain's 01:08:15Z start); linked again at
+#: 01:18:11Z. That outage of 68 s wrote 12 WARNING and 3 ERROR lines, one set
+#: per 21 s reconnect. And `RoonApi.__init__` starts that reconnect thread only
+#: AFTER its blocking wait for registration, so a FIRST socket that meets a
+#: 503 (the core still coming up when the brain starts) is never retried: the
+#: construction waits for ever and every later call reads unlinked.
+#:
+#: So the reconnect is ours (`paced_api_class`): it starts with the first
+#: socket, is woken by the socket's own end (no 2 s poll), and waits by the
+#: outage's PRESSURE: each failed attempt adds `OUTAGE_W`, halving every
+#: `OUTAGE_HL_S`, and the next attempt is `RETRY_S` times the pressure away,
+#: so a core that stays away is asked less and less often and one that comes
+#: back is asked at the library's own pace. The outage says ONE WARNING, when
+#: its pressure first reaches `OUTAGE_WARN`; a come-up that answers sooner is
+#: INFO, never a fault. No timer, counter or cap.
+#: ======================================================================
+
+#: What one failed attempt adds to the outage's pressure.
+OUTAGE_W = 1.0
+#: The pressure halves every half hour (608's `ROUTE_REFUSED_HL_S`): an
+#: outage that has been quiet that long is asked about at nearly the
+#: library's pace again.
+OUTAGE_HL_S = 1800.0
+#: The pressure at which an outage is a fault worth one WARNING: three failed
+#: attempts close together, about a minute of a core not answering. The
+#: core's own restart on 11-22 (a reset and two 503s, 68 s) stays under it.
+OUTAGE_WARN = 3.0
+#: The next attempt is this many seconds per unit of pressure away: the
+#: library's own measured period (`RECONNECT_PERIOD_S`), so the first retry
+#: is where it always was.
+RETRY_S = RECONNECT_PERIOD_S
+#: Why, when the core answered the handshake 503.
+STARTING_WHY = ("the music system answered 503 (Service Unavailable): it is "
+                "starting up or busy")
+
+
+def socket_error_why(error: Any) -> str:
+    """BRIEF 609: a socket error in words. A handshake 503 is the core coming
+    up; anything else is named by its class."""
+    status = getattr(error, "status_code", None)
+    if status == 503 or "Handshake status 503" in str(error or ""):
+        return STARTING_WHY
+    if status is not None:
+        return f"the music system answered the connection with HTTP {status}"
+    return sanitize_error(f"{type(error).__name__}: {error}") if error else CLOSED_WHY
+
+
+class RoonOutage:
+    """BRIEF 609: one client's outage, as pressure. Thread-safe.
+
+    `failed` is a socket that ended or an attempt that could not open one;
+    `ready` is the core registering the extension. Between them the outage is
+    down, its next attempt is `due`, and a waiter (`wait_ready`, `wait_due`)
+    is woken by either. Nothing here sleeps of its own accord."""
+
+    def __init__(self, address: str = "", *, clock: Any = None,
+                 retry_s: float | None = None) -> None:
+        self.address = address
+        self._clock = clock or time.monotonic
+        self.retry_s = float(RETRY_S if retry_s is None else retry_s)
+        self._cond = threading.Condition()
+        self._p = 0.0
+        self._p_at: float | None = None
+        self.since: float | None = None
+        self.why = ""
+        self.warned = False
+        self.due: float | None = None
+        self.ever_ready = False
+
+    def now(self) -> float:
+        return float(self._clock())
+
+    def pressure(self, now: float | None = None) -> float:
+        from mind.common import pressure
+
+        at = self.now() if now is None else float(now)
+        with self._cond:
+            return pressure(self._p_at, now=at, weight=self._p, half_life=OUTAGE_HL_S)
+
+    def down(self) -> bool:
+        with self._cond:
+            return self.since is not None
+
+    def retry_in(self, now: float | None = None) -> float:
+        at = self.now() if now is None else float(now)
+        with self._cond:
+            return 0.0 if self.due is None else max(0.0, self.due - at)
+
+    def failed(self, why: str, now: float | None = None) -> float:
+        """An attempt failed. Returns the wait until the next one."""
+        at = self.now() if now is None else float(now)
+        p = self.pressure(at) + OUTAGE_W
+        with self._cond:
+            self._p, self._p_at = p, at
+            first = self.since is None
+            if first:
+                self.since = at
+            self.why = why or CLOSED_WHY
+            wait = self.retry_s * p
+            self.due = at + wait
+            warn = not self.warned and p >= OUTAGE_WARN
+            if warn:
+                self.warned = True
+            since = self.since
+            self._cond.notify_all()
+        if warn:
+            log.warning("roon: the music system at %s has not answered for %.0f s (%s); "
+                        "it is asked again less often while it stays away, next in %.0f s",
+                        self.address, at - since, self.why, wait)
+        else:
+            log.info("roon: the music system at %s did not answer (%s)%s; asked again "
+                     "in %.0f s", self.address, self.why,
+                     " -- coming up" if first and not self.ever_ready else "", wait)
+        return wait
+
+    def ready(self, now: float | None = None) -> None:
+        """The core registered us: the outage, if any, is over."""
+        at = self.now() if now is None else float(now)
+        with self._cond:
+            since, self.since = self.since, None
+            self._p, self._p_at, self.due = 0.0, None, None
+            self.warned, self.why = False, ""
+            self.ever_ready = True
+            self._cond.notify_all()
+        if since is not None:
+            log.info("roon: the music system at %s answered again after %.0f s",
+                     self.address, at - since)
+
+    def wake(self) -> None:
+        with self._cond:
+            self._cond.notify_all()
+
+    def wait_due(self, exiting: Any) -> bool:
+        """The reconnect's wait: until an attempt is due (True) or `exiting()`
+        (False). Woken by a failure, a registration and a stop."""
+        with self._cond:
+            while not exiting():
+                if self.due is not None:
+                    left = self.due - self.now()
+                    if left <= 0:
+                        self.due = None
+                        return True
+                    self._cond.wait(left)
+                else:
+                    self._cond.wait()
+            return False
+
+    def wait_ready(self, linked: Any, wait_s: float) -> bool:
+        """His call's wait on the route's own readiness: until `linked()`, or
+        until the wait cannot help (the next attempt is beyond it). Never
+        longer than `wait_s`."""
+        deadline = self.now() + max(0.0, float(wait_s))
+        with self._cond:
+            while not linked():
+                now = self.now()
+                left = deadline - now
+                if left <= 0:
+                    return False
+                if self.due is not None and self.due - now > left:
+                    return False
+                self._cond.wait(left)
+            return True
+
+
+_PACED: dict[type, type] = {}
+
+
+def paced_api_class(base: Any) -> Any:
+    """BRIEF 609: `base` (`roonapi.RoonApi`) with its reconnect paced by the
+    outage's pressure, started with the first socket, and its registration
+    heard. A class without the library's shape (a test's double) is returned
+    as it is."""
+    if not isinstance(base, type) or getattr(base, "_hexapod_paced", False):
+        return base
+    if not all(callable(getattr(base, name, None)) for name in
+               ("_server_setup", "_socket_watcher", "_server_registered")):
+        return base
+    paced = _PACED.get(base)
+    if paced is not None:
+        return paced
+
+    class PacedRoonApi(base):  # type: ignore[valid-type,misc]
+        """`roonapi.RoonApi`, reconnecting by pressure. Brief 609."""
+
+        _hexapod_paced = True
+
+        def _hexapod_outage_for(self, host: Any, port: Any) -> RoonOutage:
+            outage = self.__dict__.get("_hexapod_outage")
+            if outage is None:
+                outage = RoonOutage(sanitize_error(f"{host}:{port}"))
+                self.__dict__["_hexapod_outage"] = outage
+            return outage
+
+        def _server_setup(self, host: Any, port: Any) -> Any:
+            outage = self._hexapod_outage_for(host, port)
+            got = super()._server_setup(host, port)
+            sock = getattr(self, "_roonsocket", None)
+            if sock is not None:
+                with contextlib.suppress(Exception):
+                    sock._hexapod_ended = self._hexapod_ended
+                if getattr(sock, "failed_state", False):
+                    self._hexapod_ended(sock)  # it ended before it was heard
+            if not self.__dict__.get("_hexapod_watching"):
+                #: THE RECONNECT STARTS WITH THE FIRST SOCKET, not after the
+                #: blocking registration the way the library's does, so a
+                #: first socket that meets a 503 is retried.
+                self.__dict__["_hexapod_watching"] = True
+                threading.Thread(target=self._hexapod_watch, args=(outage,),
+                                 name="roon-reconnect", daemon=True).start()
+            return got
+
+        def _socket_watcher(self) -> None:
+            """The library's fixed 21 s reconnect: ours runs instead."""
+            return None
+
+        def _server_registered(self, reginfo: Any) -> Any:
+            got = super()._server_registered(reginfo)
+            self._hexapod_outage_for(self._host, self._port).ready()
+            return got
+
+        def _hexapod_ended(self, sock: Any) -> None:
+            if sock is not getattr(self, "_roonsocket", None) or self._exit:
+                return
+            if getattr(sock, "_hexapod_ended_seen", False):
+                return
+            with contextlib.suppress(Exception):
+                sock._hexapod_ended_seen = True
+            why = str(getattr(sock, "_hexapod_why", "") or "") or CLOSED_WHY
+            self._hexapod_outage_for(self._host, self._port).failed(why)
+
+        def _hexapod_watch(self, outage: RoonOutage) -> None:
+            while outage.wait_due(lambda: bool(self._exit)):
+                if self._exit:
+                    return
+                try:
+                    self._server_setup(self._host, self._port)
+                except Exception as exc:  # noqa: BLE001 - the next attempt is due
+                    outage.failed(sanitize_error(f"{type(exc).__name__}: {exc}"))
+
+        def _hexapod_wake(self) -> None:
+            outage = self.__dict__.get("_hexapod_outage")
+            if outage is not None:
+                outage.wake()
+
+        def stop(self) -> Any:
+            try:
+                return super().stop()
+            finally:
+                self._hexapod_wake()
+
+    PacedRoonApi.__name__ = PacedRoonApi.__qualname__ = f"Paced{base.__name__}"
+    _PACED[base] = PacedRoonApi
+    return PacedRoonApi
+
+
+def outage_of(api: Any) -> RoonOutage | None:
+    """The client's outage, or None (a double, or not built by us)."""
+    got = getattr(api, "__dict__", {}).get("_hexapod_outage") if api is not None else None
+    return got if isinstance(got, RoonOutage) else None
+
+
+#: `roonapi`'s per-cycle lines, which an outage repeated once per reconnect.
+_LIBRARY_LINES = frozenset({
+    "Session unexpectedly disconnected!",
+    "Socket connection lost! Will try to reconnect in 20s",
+    "Connection is not (yet) ready!",
+    "socket is not yet ready",
+})
+
+
+class LibraryLines(logging.Filter):
+    """BRIEF 609: `roonapi`'s and `websocket`'s per-reconnect WARNING and
+    ERROR lines are INFO: the outage itself says its one WARNING
+    (`RoonOutage`). A `websocket` line is touched only on a Roon socket's own
+    thread; every other user of that library keeps its levels."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if record.levelno < logging.WARNING or record.levelno >= logging.CRITICAL:
+            return True
+        if record.name == "websocket":
+            ours = getattr(threading.current_thread(), "_hexapod_keepalive_safe", False)
+        else:
+            ours = str(record.msg) in _LIBRARY_LINES
+        if ours:
+            record.levelno, record.levelname = logging.INFO, "INFO"
+        return True
+
+
+LIBRARY_LINES = LibraryLines()
+
+
+def quiet_library_lines() -> None:
+    """Install `LIBRARY_LINES` on the two loggers. Idempotent."""
+    for name in ("roonapi", "websocket"):
+        logger = logging.getLogger(name)
+        if LIBRARY_LINES not in logger.filters:
+            logger.addFilter(LIBRARY_LINES)
 
 
 class LinkError(RuntimeError):
@@ -1389,12 +1717,18 @@ class MusicLink:
                 self._lost_at = None
         if state == before:
             return
+        #: BRIEF 609: a socket that is down is the client's outage, which
+        #: says its own one WARNING by pressure (`RoonOutage`); the
+        #: scrobbler's sight of it is INFO. A silent socket and a refusal to
+        #: register are this reader's own finding and stay WARNING.
+        say = (log.warning if state == LINK_UNAUTHORISED or why == SILENT_WHY
+               else log.info)
         if state != LINK_LINKED and before == LINK_LINKED:
-            log.warning("roon: lost the core (%s: %s)", state, why)
+            say("roon: lost the core (%s: %s)", state, why)
         elif state == LINK_LINKED and lost_at is not None:
             log.info("roon: regained the core after %.0f s", at - lost_at)
         elif state != LINK_LINKED and before is None:
-            log.warning("roon: the music link reads %s (%s)", state, why)
+            say("roon: the music link reads %s (%s)", state, why)
 
     def reading(self) -> dict[str, Any]:
         with self._lock:
@@ -1489,8 +1823,13 @@ class RoonAdapter:
         #: cleared. Empty is the ordinary state; a present entry is a refusal.
         self._unconfirmed: dict[str, str] = {}
 
-    def connect(self) -> Any:
+    def connect(self, wait_s: float | None = None) -> Any:
         """The live client, built once. Raises if the library is absent.
+
+        BRIEF 609: `wait_s` bounds the wait for a construction still under way
+        (default `REGISTER_WAIT_S`); a construction whose outage has its next
+        attempt beyond that wait is refused at once, because waiting cannot
+        help -- that is how a poll of a route that is down costs nothing.
 
         TASK 222: the keepalive fix is installed BEFORE `RoonApi` is
         constructed, because `RoonApi.__init__` reaches `_server_setup` and
@@ -1509,6 +1848,9 @@ class RoonAdapter:
                     from roonapi import RoonApi as cls  # type: ignore[no-redef]
 
                 install_keepalive_fix()
+                #: BRIEF 609: the library's class with its reconnect paced by
+                #: pressure and started with the first socket.
+                cls = paced_api_class(cls)
                 #: BRIEF 510: THE INSTANCE BEFORE ITS `__init__`, so that while
                 #: the library blocks waiting for the core to register us its
                 #: socket can be read (`link`) and stopped (`close`). Built on
@@ -1520,8 +1862,11 @@ class RoonAdapter:
                 threading.Thread(target=self._construct, args=(cls, api, done),
                                  name="roon-connect", daemon=True).start()
             api, done = self._pending, self._pending_done
-        wait = (self._register_wait_s if self._register_wait_s is not None
-                else REGISTER_WAIT_S)
+        wait = (wait_s if wait_s is not None else self._register_wait_s
+                if self._register_wait_s is not None else REGISTER_WAIT_S)
+        outage = outage_of(api)
+        if outage is not None and outage.down() and outage.retry_in() > float(wait):
+            raise LinkError(LINK_UNLINKED, outage.why)
         if done is None or not done.wait(float(wait)):
             state, why = self._pending_link(api)
             raise LinkError(state, why)
@@ -1563,6 +1908,9 @@ class RoonAdapter:
     @staticmethod
     def _pending_link(api: Any) -> tuple[str, str]:
         """A construction still blocked: refused, or not answering."""
+        outage = outage_of(api)
+        if outage is not None and outage.down():
+            return LINK_UNLINKED, outage.why  # BRIEF 609: coming up, or away
         sock = getattr(api, "_roonsocket", None)
         if sock is not None and getattr(sock, "connected", False):
             return LINK_UNAUTHORISED, UNREGISTERED_WHY
@@ -1583,6 +1931,11 @@ class RoonAdapter:
             return {"state": state, "why": why}
         if self._silent:
             return {"state": LINK_UNLINKED, "why": SILENT_WHY}
+        outage = outage_of(api)
+        if outage is not None and outage.down():
+            #: BRIEF 609: the socket ended and the paced reconnect has not
+            #: been registered again: unlinked, and why (a 503 says coming up).
+            return {"state": LINK_UNLINKED, "why": outage.why}
         sock = getattr(api, "_roonsocket", None)
         connected = getattr(sock, "connected", True) if sock is not None else True
         if not connected:
@@ -1592,6 +1945,32 @@ class RoonAdapter:
             #: refused the extension again.
             return {"state": LINK_UNAUTHORISED, "why": UNREGISTERED_WHY}
         return {"state": LINK_LINKED, "why": ""}
+
+    def wait_ready(self, wait_s: float = REGISTER_WAIT_S) -> dict[str, str]:
+        """BRIEF 609: the link, after waiting on the route's own readiness.
+
+        His call waits here for a client that is coming up -- built, or
+        reconnecting after a 503 -- to be registered, for at most `wait_s`,
+        and not at all when the outage's next attempt is beyond that (waiting
+        would only delay the reply that tells him). The brain's own calls pass
+        0: a route that is down is not waited on. Raises what `connect` raises
+        but `LinkError`. An injected client (a test's, the pairing script's)
+        is its injector's to ready, as it is theirs to stop (`close`)."""
+        if self._api is not None and not self._owned:
+            return {"state": LINK_LINKED, "why": ""}
+        if not self._token:
+            return self.link()
+        deadline = time.monotonic() + max(0.0, float(wait_s))
+        with contextlib.suppress(LinkError):
+            self.connect(wait_s)
+        state = self.link()
+        if state["state"] == LINK_LINKED or self._api is None:
+            return state
+        outage = outage_of(self._api)
+        if outage is not None:
+            outage.wait_ready(lambda: self.link()["state"] == LINK_LINKED,
+                              max(0.0, deadline - time.monotonic()))
+        return self.link()
 
     def listen(self, fn: Any) -> None:
         if fn not in self._listeners:
@@ -3166,17 +3545,33 @@ REASON_ACTION_MISSING = "action_missing"
 #: 293: an action was fired and the core did not answer it. The only slug on
 #: this surface that does not promise nothing happened.
 REASON_PLAY_UNCONFIRMED = "play_unconfirmed"
+#: BRIEF 609: the core could not be reached (its socket down, a 503 while it
+#: comes up). The robot says so plainly; nothing was played or changed.
+REASON_UNREACHABLE = "unreachable"
 REFUSAL_REASONS = frozenset({
     REASON_STALE_KEY, REASON_BAD_TYPE, REASON_BAD_ZONE, REASON_KEY_OR_PATH,
     REASON_BAD_PATH, REASON_BAD_PERCENT, REASON_OVER_CAP, REASON_BAD_ACTION,
     REASON_CORE_REFUSED, REASON_LIBRARY,
     REASON_NO_RESULTS, REASON_TIMEOUT, REASON_HEADING_MISSING,
     REASON_WOULD_PLAY, REASON_ACTION_MISSING, REASON_PLAY_UNCONFIRMED,
+    REASON_UNREACHABLE,
 })
+
+
+def _unreached(why: str) -> dict[str, Any]:
+    """BRIEF 609: the music system could not be reached, as a plain result
+    the model words to him: why, and that nothing was done."""
+    why = sanitize_error(why or NOT_CONNECTED_WHY)
+    return {"ok": False, "reason": REASON_UNREACHABLE, "error": why,
+            "text": ("Could not reach the music system (" + why + "). Nothing was "
+                     "played, changed or read. Tell him plainly that you could not "
+                     "reach the music system; never say that music is playing.")}
 
 
 def _refusal(exc: BaseException) -> dict[str, Any]:
     """Every executor's error shape. `{"ok": false, "error": ...}`, never a raise."""
+    if isinstance(exc, LinkError) and exc.state == LINK_UNLINKED:
+        return _unreached(exc.why)  # BRIEF 609
     return {"ok": False,
             #: ORDER IS BY SPECIFICITY and every one of these is a
             #: `LookupError`, so `isinstance` against the base would swallow
@@ -3209,6 +3604,45 @@ def build_transport(status: IntegrationStatus, address: str, adapter: Any,
 
     async def _call(fn: Any, *args: Any, **kwargs: Any) -> Any:
         return await asyncio.to_thread(fn, *args, **kwargs)
+
+    async def _reach() -> dict[str, Any] | None:
+        """BRIEF 609: None when the route is up; else the plain refusal.
+
+        His call waits on the route's own readiness (`wait_ready`, at most
+        `REGISTER_WAIT_S`, and not when the next attempt is beyond it); the
+        brain's own call (an inner-life pass's, under a deferrable scope)
+        does not wait on a route that is down. An adapter without a link (a
+        double) is up."""
+        from ..gateway import deferrable
+
+        wait = getattr(adapter, "wait_ready", None)
+        if not callable(wait):
+            return None
+        own = deferrable.current() is not None and not deferrable.in_reply()
+        state = await _call(wait, 0.0 if own else REGISTER_WAIT_S)
+        if not isinstance(state, Mapping) or state.get("state") != LINK_UNLINKED:
+            return None
+        return _unreached(str(state.get("why") or ""))
+
+    def _guarded(name: str, executor: Any) -> Any:
+        """BRIEF 609 and decision 216: the readiness gate, then the call; under
+        a deferrable scope (the brain's own call) the whole is tracked on it
+        (`web.deferrable_read`), so a reply that becomes certain cancels it
+        and its pass runs again after; his own call is the reply's and is
+        never cancelled here."""
+        from ..tools.web import deferrable_read
+
+        async def guarded(args: Mapping[str, Any], ctx: ToolContext) -> Any:
+            async def work() -> Any:
+                try:
+                    bad = await _reach()
+                except Exception as exc:  # noqa: BLE001 - a refusal, never the turn
+                    return _refusal(exc)
+                return bad if bad is not None else await executor(args, ctx)
+
+            return await deferrable_read(name, ctx, work, {"tool": name})
+
+        return guarded
 
     async def _zone_for(name: str) -> tuple[str | None, dict[str, Any] | None]:
         names = await _call(adapter.zone_names)
@@ -3456,8 +3890,8 @@ def build_transport(status: IntegrationStatus, address: str, adapter: Any,
             name=name, description=description,
             parameters={"type": "object", "properties": properties,
                         "required": required, "additionalProperties": False},
-            executor=executor, timeout_s=NOW_TIMEOUT_S, family=FAMILY,
-            read_only=read_only)
+            executor=_guarded(name, executor), timeout_s=NOW_TIMEOUT_S,
+            family=FAMILY, read_only=read_only)
 
     zone_arg = {"type": "string", "description": "The zone's name, as Roon shows it."}
     return [
@@ -3769,6 +4203,16 @@ __all__ = [
     "PlayUnconfirmedError",
     "REASON_ACTION_MISSING",
     "REASON_PLAY_UNCONFIRMED",
+    "REASON_UNREACHABLE",
+    "OUTAGE_HL_S",
+    "OUTAGE_W",
+    "OUTAGE_WARN",
+    "RETRY_S",
+    "RoonOutage",
+    "STARTING_WHY",
+    "paced_api_class",
+    "outage_of",
+    "socket_error_why",
     "UNCONFIRMED_LINE",
     "VOLUME_DEFAULTS_OBSERVED",
     "ZONES_OBSERVED",

@@ -68,6 +68,12 @@ class FakeAdapter:
     def link(self):
         return {"state": roon.LINK_LINKED, "why": ""}
 
+    def wait_ready(self, wait_s=roon.REGISTER_WAIT_S):
+        """609: the readiness gate every tool passes first. Up, and not
+        recorded in `calls`, which the arms read as the tool's own calls."""
+        del wait_s
+        return self.link()
+
     def listen(self, fn):
         self.calls.append(("listen",))
 

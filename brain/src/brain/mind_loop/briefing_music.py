@@ -240,7 +240,11 @@ class MusicJobs:
             # integration's own sentence, already sanitised on the way into the
             # row (`brain/integrations/base.py`, `sanitize_error`).
             return self._skip("unreachable", str(status.get("detail") or ""))
-        reading = await self.reader()
+        reading = await self._read()
+        if reading.get("aborted"):
+            #: Nothing was read: not a skip of the core's, so no row.
+            self._bump("deferred")
+            return {"job": SCROBBLE_JOB, "status": "deferred"}
         if not reading.get("ok"):
             #: BRIEF 510: the link says which failure it was -- unlinked or
             #: unauthorised -- where it knows; "no transport" otherwise.
@@ -259,6 +263,36 @@ class MusicJobs:
         return {"job": SCROBBLE_JOB,
                 "status": "scrobbled" if outcome.get("logged") else "no change",
                 **outcome}
+
+    async def _read(self) -> dict[str, Any]:
+        """BRIEF 609 (decision 216): the core's reading, as deferrable work.
+
+        The read runs on a worker thread (`adapter_now_playing`), never on the
+        loop; it is not started while a reply is coming, and one under way
+        when a reply becomes certain is cancelled (`gateway.abort_deferrable`
+        reaches it through its scope, `web.deferrable_read`). A read so lost
+        waits out the hold by 598's wait and is asked again; with no hold to
+        wait on, the tick ends as a skip rather than asking again at once."""
+        from types import SimpleNamespace
+
+        from ..gateway import deferrable
+        from ..scheduler.hold import wait_to_start
+        from ..tools.web import deferrable_read
+
+        gateway = getattr(self.mind, "gateway", None)
+        ctx = SimpleNamespace(gateway=gateway)
+        while True:
+            with deferrable.deferrable(SCROBBLE_JOB, nested=True) as scope:
+                reading = await deferrable_read(
+                    SCROBBLE_JOB, ctx, self.reader,
+                    {"track": None, "reason": "a reply is coming"})
+            if not scope.lost:
+                return reading
+            log.info("music scrobble: the reading gave way to a reply coming; it is "
+                     "asked again after the reply")
+            if not await wait_to_start(getattr(gateway, "ambient_hold", None)):
+                return {"ok": False, "track": None, "aborted": True,
+                        "reason": str(reading.get("error") or "a reply is coming")}
 
     # ------------------------------------------------------------- wiring
 
