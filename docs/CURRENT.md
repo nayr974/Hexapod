@@ -2849,7 +2849,8 @@ not exist) and is still a failure; noted, unbriefed.
 606 DONE (2026-11-24 00:37Z; restart 00:27:02Z 11-24, ten minutes clean; Tier A out 00:14:38-00:26:09Z, 0 of his turns):
 `camera_recovery.py` RUNG2_BUDGET_S is the sum of the daemon, start and camera ceilings (240 s, was 150);
 RUNG3_AFTER_S is computed from it; every end of the ladder names the failed step.
-Next: 607; the 11-24 08:45Z window read (night 2; 33 legs) (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+607 LANDED (22398ea9, on origin 01:28:18Z 11-24, LIGHT; DONE to come).
+Next: the 607 DONE; 608; the 11-24 08:45Z window read (night 2; 33 legs) (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -3290,7 +3291,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 607 (`docs/tasks/607-a-card-that-cites-a-line-that-is-not-there.md`): NOW, its restart outside the nightly window; then the 11-24 08:45Z window read once the window ends (one message: legs, cards due/written/failed, links retracted/kept/refused/proposed, questions created and raised, loop_watch); 549 waits for a go after three full nights of links counted from the first night after 588 (1 of 3: 11-23), and a second read of the keeps. 476-606 LANDED (606: fa1be8d0; 594 nothing landed; 577 reverted, 578 folded into 582); 518, 523, 524, 529, 558, 565, 586, 587 reads; the 11-22 and 11-23 window reads.
+2a. 608 (`docs/tasks/608-a-search-or-fetch-that-fails-does-not-end-the-looking.md`): NOW, its restart outside the nightly window; then the 11-24 08:45Z window read once the window ends (one message: legs, cards due/written/failed, links retracted/kept/refused/proposed, questions created and raised, loop_watch); 549 waits for a go after three full nights of links counted from the first night after 588 (1 of 3: 11-23), and a second read of the keeps. 476-607 LANDED (607: 22398ea9; 594 nothing landed; 577 reverted, 578 folded into 582); 518, 523, 524, 529, 558, 565, 586, 587 reads; the 11-22 and 11-23 window reads.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
