@@ -2938,6 +2938,9 @@ his word; the right antenna is a HARDWARE FAULT, his; it asks TOO FEW questions 
 DECISION 231 (2026-11-24 19:26Z): MOOD is too flat: a fast layer over the slow one, momentum per cause, each exchange
 appraised, shown in voice, body and self block, the dead inputs connected, the 06:00 cliff a ramp, a leak
 into the slow layer: 626-630 ("All 7, in whatever order you think").
+617 DONE (restart 19:26:41Z, ten minutes W0 E0, 15035 passed): the tool-loop figure follows the running engine
+(turn.engine.tool_iterations); TOOLS.md no longer hard-codes the volume cap; BRAIN_MIND_INNER_LIFE_RESEARCH_CALLS caps
+nothing and warns if set; gist and sev wording no longer state false word counts.
 617 LANDED 0cc6d570 (2026-11-24 19:27Z). DECISION 232: unnamed faces of a known person merge into that person (631).
 Next: 618 -> 622 -> 620 -> 621 -> 625 -> 626 -> 627 -> 628 -> 629 -> 619 -> 630 -> 631 -> 623 -> 624; the 11-25
 08:45Z window read (night 3; add the in-reply loop holds by frame), then my second read of the keeps before 549's go (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
