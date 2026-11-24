@@ -2915,7 +2915,10 @@ as built says almost nothing: PUT TO RYAN (decisions 210, 211, 213 wanted it).
 615 LANDED (d304d12b, on origin 14:49:30Z 11-24, LIGHT; DONE to come). RULED (b) on the way: "at most 10
 short lines" kept and made true by a clip; the old note cut to its last 5 lines; on the 102, echoes 0 and 0,
 256-token cuts Tier A 1, Tier B 0 (19 and 13 without the line bound).
-Next: the 615 DONE; 616; the 11-25 08:45Z window read (night 3; add the in-reply loop holds by frame), then my second read of the keeps before 549's go (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+615 DONE (2026-11-24 15:00Z; restart 14:49:52Z 11-24, ten minutes clean, seal verified): SUMMARY_PRIOR_LINES 5,
+SUMMARY_LINES 10, both stated from the constants; 424 bench calls, 0 aborted; the fold's request text changed,
+not the sealed prefix.
+Next: 616; the 11-25 08:45Z window read (night 3; add the in-reply loop holds by frame), then my second read of the keeps before 549's go (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
