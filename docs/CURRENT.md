@@ -2886,7 +2886,8 @@ mojeek/startpage empty even for a plain name (a disguised refusal), wikipedia pa
 result names the query and says fewer words; an all-empty step stamps no source; the research frame's figure
 is the engine's MAX_TOOL_ITERATIONS (8). ONLY YAHOO WORKS TODAY: a search service with a key is PUT TO RYAN.
 Noted: the 4-call frame states a number the engine does not enforce.
-Next: 612; the 11-24 08:45Z window read (night 2; 33 legs) (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+612 LANDED (000a4591, on origin 08:15:11Z 11-24, LIGHT; DONE to come).
+Next: the 612 DONE; 613; the 11-24 08:45Z window read (night 2; 33 legs) (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -3327,7 +3328,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 612 (`docs/tasks/612-nothing-holds-the-brains-loop-while-a-reply-is-spoken.md`): NOW, its restart outside the nightly window; then the 11-24 08:45Z window read once the window ends (one message: legs, cards due/written/failed, links retracted/kept/refused/proposed, questions created and raised, loop_watch); 549 waits for a go after three full nights of links counted from the first night after 588 (1 of 3: 11-23), and a second read of the keeps. 476-611 LANDED (611: 82a902ea; 594 nothing landed; 577 reverted, 578 folded into 582); 518, 523, 524, 529, 558, 565, 586, 587 reads; the 11-22 and 11-23 window reads.
+2a. 613 (`docs/tasks/613-a-number-a-prompt-states-is-the-number-the-engine-keeps.md`): NOW, its restart outside the nightly window; then the 11-24 08:45Z window read once the window ends (one message: legs, cards due/written/failed, links retracted/kept/refused/proposed, questions created and raised, loop_watch); 549 waits for a go after three full nights of links counted from the first night after 588 (1 of 3: 11-23), and a second read of the keeps. 476-612 LANDED (612: 000a4591; 594 nothing landed; 577 reverted, 578 folded into 582); 518, 523, 524, 529, 558, 565, 586, 587 reads; the 11-22 and 11-23 window reads.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.
