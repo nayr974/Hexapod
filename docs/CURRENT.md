@@ -2887,7 +2887,12 @@ result names the query and says fewer words; an all-empty step stamps no source;
 is the engine's MAX_TOOL_ITERATIONS (8). ONLY YAHOO WORKS TODAY: a search service with a key is PUT TO RYAN.
 Noted: the 4-call frame states a number the engine does not enforce.
 612 LANDED (000a4591, on origin 08:15:11Z 11-24, LIGHT; DONE to come).
-Next: the 612 DONE; 613; the 11-24 08:45Z window read (night 2; 33 legs) (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+612 DONE (2026-11-24 08:26Z; restart 08:15:33Z 11-24, ten minutes clean). Holds since 11-17: 847, ONE inside a reply
+(gc, 206 ms); outside replies since 11-22: gc 223 (p50 217 ms, max 352), other 42, store reads 22, inline
+model 19. Built: the collector frozen after start-up (95,146 objects), gen 2 deferred by reply_coming and
+restored at reply_over (`scheduler/collector.CollectorHold`); VAD's score awaited on its own thread.
+loop_watch sees only holds of 200 ms or more, so the in-reply sample is 1.
+Next: 613; the 11-24 08:45Z window read (night 2; 33 legs) (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
