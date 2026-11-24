@@ -64,9 +64,11 @@ def test_prompt_names_what_does_not_earn_a_concern(shape):
 
 
 def test_prompt_keeps_the_rules_it_already_had():
-    """The change is additive: the twenty-word cap, the two-id minimum and the
-    given-ids-only rule are the gate's contract and must survive."""
-    assert "at most twenty words" in preoccupation.SYSTEM
+    """The change is additive: the length cap, the two-id minimum and the
+    given-ids-only rule are the gate's contract and must survive. BRIEF 613:
+    the cap is stated as the clip it is (`CONCERN_CHARS` characters), not as
+    the twenty words nothing kept."""
+    assert f"at most {preoccupation.CONCERN_CHARS} characters" in preoccupation.SYSTEM
     assert "Cite at least two ids" in preoccupation.SYSTEM
     assert "only ids you were given" in preoccupation.SYSTEM
 

@@ -145,7 +145,6 @@ ARCHIVE_SLICE = 12
 MODEL_TIMEOUT_S = 60.0
 MODEL_MAX_TOKENS = 500
 SEEN_RECENT_DAYS = 2
-SUMMARY_WORDS = 24
 SUMMARY_CHARS = 200
 NOTES_RING = 20
 NOTES_KEEP = 3
@@ -2248,7 +2247,9 @@ def curate_messages(record: Mapping[str, Any], *, digest: Digest, note: str,
     system = (
         "You keep one honest page per person. Add only what today actually"
         " shows, drop what is no longer true by id, and write a summary of at"
-        f" most {SUMMARY_WORDS} words. The day is shared context and is not"
+        #: BRIEF 613: the summary is clipped to SUMMARY_CHARS characters, and
+        #: "24 words" was a bound nothing kept.
+        f" most {SUMMARY_CHARS} characters. The day is shared context and is not"
         " necessarily about this person."
     )
     return [{"role": "system", "content": system},

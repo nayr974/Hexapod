@@ -179,7 +179,8 @@ def test_the_digest_has_exactly_the_nine_keys():
 def test_each_field_records_its_type_and_its_consumers():
     """[s4.3] the table's "Type" and "Consumed by" columns, carried as data."""
     by_name = {f.name: f for f in digest_mod.FIELDS}
-    assert by_name["day_summary"].type.startswith("string, 1-2")
+    #: BRIEF 613: the "1-2" count nothing kept, said as the answer's shape.
+    assert by_name["day_summary"].type == "string, a plain sentence or two"
     assert by_name["people"].type == "list of {name, note}"
     assert "mood" in by_name["emotional_texture"].consumed_by
     assert by_name["questions"].consumed_by == ("curiosity",)

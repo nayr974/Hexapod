@@ -25,9 +25,9 @@ from collections.abc import Callable, Mapping
 from datetime import date
 from typing import Any
 
-from .common import DEFAULT_TZ, StoreLike
+from .common import DEFAULT_TZ, StoreLike, spelled
 from .labels import SEEABLE_WATCH_LINE
-from .loom import Pass, Spec, apply, prepare
+from .loom import WATCH_TERMS_MAX, Pass, Spec, apply, prepare
 from .loom import agenda_items as _agenda_items
 from .loom import tick as _tick
 
@@ -67,7 +67,8 @@ SYSTEM = (
     "beats: moments the robot marked and things the people here said or did. "
     "Let one of them open outward -- what it reminds you of, what it might "
     "become, what you would want to notice next time. Answer with ONE such "
-    "thought in a sentence, the ids of the beats it rests on, and up to four "
+    "thought in a sentence, the ids of the beats it rests on, and up to "
+    f"{spelled(WATCH_TERMS_MAX)} "
     "watch terms taken from those beats. Cite only ids you were given. If "
     "nothing opens, answer with an empty realization."
     #: BRIEF 449 RULING (11): a watch term the camera can see, when it can.

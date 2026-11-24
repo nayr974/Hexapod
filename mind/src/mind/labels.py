@@ -132,7 +132,10 @@ _SEEABLE = frozenset({normalise(c) for c in DETECTOR_CLASSES}
 
 #: BRIEF 449 RULING (11): the line the thought writers (loom, reverie,
 #: preoccupation) add to their instructions, naming what the camera can see.
+#: BRIEF 613: it said "make at least one watch term" one, which nothing
+#: checks (`seeable` has no caller in the writers), so it is said as a
+#: preference with no count.
 SEEABLE_WATCH_LINE = (
-    " When the thought is about the room, make at least one watch term a "
-    "thing the camera can see: " + ", ".join(DETECTOR_CLASSES) + "."
+    " When the thought is about the room, prefer watch terms that are "
+    "things the camera can see: " + ", ".join(DETECTOR_CLASSES) + "."
 )

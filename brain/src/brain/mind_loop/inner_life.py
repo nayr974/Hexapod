@@ -47,7 +47,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from mind.agenda import IMMEDIATE_CONVERSATION, IMMEDIATE_STRONG
+from mind.agenda import IMMEDIATE_CONVERSATION, IMMEDIATE_STRONG, REACTION_SHELF_S
 from mind.common import (
     DEFAULT_TZ,
     append_ledger,
@@ -57,6 +57,7 @@ from mind.common import (
     pressure,
     read_state,
     row_writer,
+    spelled,
     write_state,
 )
 from mind.seen_activity import EVENT_RETURNING as ACTIVITY_RETURNING
@@ -536,8 +537,14 @@ OFFERS_STATE = "mind.inner_life.offers"
 #: At most K tool calls in one pass. Four is two searches and two reads, or a
 #: look and a memory search and a fetch: enough to ground an answer, short of
 #: a research session on an engine that serves his voice. It is the engine's
-#: own `max_tool_iterations` (8) halved, and it is a CEILING the prompt states
-#: rather than a budget the model is asked to manage.
+#: own `max_tool_iterations` (8) halved.
+#:
+#: **BRIEF 613: NOTHING APPLIES IT, SO THE FRAME DOES NOT STATE IT.** The
+#: engine stops a run at `max_tool_iterations` and nowhere at four (611's
+#: finding), so the voice-adjacent frame now asks for few lookups in words
+#: and names no number. The figure stays as the pass row's `max_tool_calls`
+#: and the research knob's floor (`loop._research_calls`); making it a cap
+#: would be a new limit, which is Ryan's to rule.
 MAX_TOOL_CALLS = 4
 
 #: **THE RESEARCH BUDGET, AND IT IS RYAN'S POINT ABOUT TIME** (task 258, his
@@ -674,7 +681,9 @@ def scene_lines(arming: dict[str, Any], *, now: float) -> str:
         f"{head}\n"
         "If what he just did is worth a word to him now, write ONE more line:\n"
         "  REACT <what you would say to him about it, in your own words>\n"
-        "It waits about two minutes for a moment to be said and is then let go, "
+        #: BRIEF 613: the wait is the agenda's shelf for a reaction, read.
+        f"It waits about {spelled(REACTION_SHELF_S / 60)} minutes for a moment "
+        "to be said and is then let go, "
         "never said late. If it is not worth a word, write no REACT line."
     )
 
@@ -690,8 +699,9 @@ def frame(max_tool_calls: int = MAX_TOOL_CALLS, *, research: bool = False,
     until the model acts on the stale half.
 
     `research` switches the one paragraph that changes with the budget. The
-    number is interpolated from the argument in both cases, so a frame that
-    said four while the pass had ten could not be written.
+    research paragraph's number is interpolated from the argument, which is
+    the engine's own loop bound (611). BRIEF 613: the voice-adjacent paragraph
+    states no number, because nothing keeps its four.
     """
     if research:
         #: **RYAN'S INTENT, IN HIS ORDER** (task 258, verbatim: "we should also
@@ -714,12 +724,17 @@ def frame(max_tool_calls: int = MAX_TOOL_CALLS, *, research: bool = False,
             f"{max_tool_calls} tool calls.\n"
         )
     else:
+        #: **BRIEF 613: NO NUMBER NOTHING KEEPS.** This said "At most 4 tool
+        #: calls" and nothing applies four: `RunEngine` stops a run at its own
+        #: `max_tool_iterations` (611's finding). The four is advice sized for
+        #: an engine that serves his voice, so it is said as advice; no limit
+        #: is added (a cap is Ryan's to rule).
         tools_para = (
             "USE YOUR TOOLS before you conclude anything: search your memory, "
             "look if it is about what you are seeing, and search or fetch the "
             "web if it is something you could find out. Never say you looked "
-            "something up unless you did it this turn. At most "
-            f"{max_tool_calls} tool calls.\n"
+            "something up unless you did it this turn. Keep it to the few "
+            "lookups the thought needs: the engine serves his voice too.\n"
         )
     text = (
         "You are the robot's inner life: the thinking it does between "

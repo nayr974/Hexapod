@@ -123,6 +123,8 @@ import time
 from collections.abc import Mapping
 from typing import Any
 
+from mind.common import spelled
+
 from ..store.acl import ENROLMENT
 from . import reserved_names
 from .config import ToolsConfig
@@ -190,7 +192,11 @@ PROVISIONAL_PREFIX = "probably "
 #: `presence.vocabulary` returns None -- the wake is consumed and never spoken --
 #: for any name this does not fullmatch. A name enrolled here that fails it
 #: would greet nobody, silently, for as long as the row survived.
-NAME_RE = re.compile(r"[^\W\d_][\w'\-]{0,23}(?: [^\W\d_][\w'\-]{0,23}){0,2}")
+#: BRIEF 613: how many words a greetable name may have, the number the tool
+#: description and the refusal state, read by both and built into the regex.
+NAME_WORDS_MAX = 3
+NAME_RE = re.compile(r"[^\W\d_][\w'\-]{0,23}(?: [^\W\d_][\w'\-]{0,23})"
+                     f"{{0,{NAME_WORDS_MAX - 1}}}")
 
 #: `perception/persons_store.py:ANON_KEY_PREFIX`, and rules 5's key grammar
 #: (`id:<name>` else `anon:<pid>` else `tr:<track_id>`). The label goes on the
@@ -302,7 +308,8 @@ def _name(arguments: Mapping[str, Any]) -> str:
     name = " ".join(value.strip().split())[:MAX_NAME]
     if not NAME_RE.fullmatch(name):
         raise SchemaError(
-            f"{name!r} is not a name this robot can greet: at most three words, "
+            f"{name!r} is not a name this robot can greet: at most "
+            f"{spelled(NAME_WORDS_MAX)} words, "
             "each starting with a letter, letters, digits, apostrophes and hyphens "
             "only. Ask them how they spell it, or leave them unnamed."
         )
@@ -608,7 +615,8 @@ PARAMETERS: Mapping[str, Any] = {
     "properties": {
         "name": {
             "type": "string",
-            "description": "The name they gave, as they gave it. One to three words.",
+            "description": ("The name they gave, as they gave it. One to "
+                            f"{spelled(NAME_WORDS_MAX)} words."),
         },
         "confirmed": {
             "type": "boolean",

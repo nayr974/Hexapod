@@ -90,7 +90,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from mind.common import DEFAULT_TZ
+from mind.common import DEFAULT_TZ, spelled
 from mind.people import (
     FACT_RETRACTED,
     FACT_SLUG_MAX,
@@ -1815,8 +1815,8 @@ SCOPE_LINE_NO_STORY = ("facts and moments are searched across all time; "
                        "yourself comes under its own heading, with its day")
 SCOPE_LINE = (SCOPE_LINE_NO_STORY
               + "; your own days and weeks are searched across all time and "
-                "come last, keeping at least three lines; a day or week asked "
-                "for comes whole")
+                f"come last, keeping at least {spelled(STORY_RESERVE_LINES)} lines; "
+                "a day or week asked for comes whole")
 
 #: **THREE, AGAINST `recall()`'s OWN 24.** That floor's subject is whether an
 #: UTTERANCE is worth a recall on the critical path; this caller's subject is

@@ -249,7 +249,6 @@ FACULTY_TIMEOUT_S = 900.0
 #: which is why the prompt's range and the engine's are allowed to differ.
 DAY_OFFSET_V_PROMPT = (-0.2, 0.12)
 DAY_OFFSET_A_PROMPT = (-0.22, 0.12)
-DAY_OFFSET_WHY_WORDS = 12
 
 #: `prompts/`: the persona files becoming's voice reads. They are placeholders
 #: until Ryan's own land (`prompts/README.md`, and the brief's "Ryan's parts"),
@@ -1421,7 +1420,9 @@ def nightly_mood(store: StoreLike, digest: Any, target_date: _date) -> dict[str,
         "",
         f"Give day_offset_v in [{DAY_OFFSET_V_PROMPT[0]}, {DAY_OFFSET_V_PROMPT[1]}] and",
         f"day_offset_a in [{DAY_OFFSET_A_PROMPT[0]}, {DAY_OFFSET_A_PROMPT[1]}],",
-        f"with why in at most {DAY_OFFSET_WHY_WORDS} words.",
+        #: BRIEF 613: "at most 12 words" was a bound nothing kept; the why is
+        #: clipped to `mood.WHY_CHARS` characters, so that is what is said.
+        f"with why in at most {mood_engine.WHY_CHARS} characters.",
     ]
     messages = [
         {"role": "system", "content": "You set tomorrow's felt baseline from today."},

@@ -258,6 +258,21 @@ def truncate(text: object, limit: int) -> str:
     return str(text or "")[:limit]
 
 
+#: BRIEF 613: the words a prompt spells its figures in, zero to twenty.
+SPELLED = ("zero", "one", "two", "three", "four", "five", "six", "seven", "eight",
+           "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen",
+           "sixteen", "seventeen", "eighteen", "nineteen", "twenty")
+
+
+def spelled(n: float) -> str:
+    """BRIEF 613: a figure a prompt states, read from the constant the code
+    applies and written as the word the prompt already used ("three", not
+    "3"), so reading it from the constant leaves the prompt's bytes alone.
+    Past twenty, or not a whole number, it is the digits."""
+    whole = int(n)
+    return SPELLED[whole] if whole == n and 0 <= whole < len(SPELLED) else f"{n:g}"
+
+
 # --------------------------------------------------------------- local time
 
 

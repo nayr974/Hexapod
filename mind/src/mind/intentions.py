@@ -2090,7 +2090,10 @@ def mint_messages(plans: Sequence[Mapping[str, Any]], digest: Digest) -> list[di
         " answer with null.",
     ]
     return [{"role": "system", "content":
-             "You keep at most one of someone else's stated plans in mind, as a"
+             #: BRIEF 613: "You keep at most one" read as a standing limit, and
+             #: a minted reminder lives MINT_EXPIRES_DAYS while one may be
+             #: minted a day; the one-a-call is the reply's own shape.
+             "You keep someone else's stated plans in mind only as a"
              " quiet reminder to yourself, never as a task you took on."},
             {"role": "user", "content": "\n".join(body)}]
 

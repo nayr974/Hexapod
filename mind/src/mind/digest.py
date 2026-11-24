@@ -73,7 +73,7 @@ class Field:
 FIELDS: tuple[Field, ...] = (
     Field(
         "day_summary",
-        "string, 1-2 plain sentences",
+        "string, a plain sentence or two",
         "what happened today",
         ("mood", "curiosity", "goals", "interests", "intents", "people", "episodic"),
     ),
@@ -160,7 +160,8 @@ PROMPT_RULES: tuple[str, ...] = (
     " not the person repeating themselves.",
     # BRIEF 471 (2): the interest engine's source. The themes came back as
     # sentences about the robot and none was carried by his turns (results 462 B).
-    "`subjects` lists short noun phrases, one to four words, for the things in"
+    #: BRIEF 613: "one to four words" was a bound nothing kept.
+    "`subjects` lists short noun phrases of a few words, for the things in"
     " the world that came up in the person's own turns today (a record, a bin,"
     " his meeting, a game); never the robot's own workings, memory, search or"
     " perception. `themes` stays what the day was about, in sentences.",

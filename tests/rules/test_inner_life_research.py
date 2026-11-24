@@ -130,10 +130,12 @@ def test_THE_FRAME_STATES_THE_BUDGET_THE_PASS_ACTUALLY_HAS():
     """**THE KNOB THE MODEL CANNOT SEE IS THE INERT FLOOR OF BRIEF 255.**
 
     A frame saying four while `_pass` waits five minutes for ten calls is a
-    budget that was raised for nobody. The figure is interpolated from the
-    argument in both arms, so the two cannot drift.
+    budget that was raised for nobody. The research figure is interpolated
+    from the argument, so the two cannot drift. BRIEF 613: the voice-adjacent
+    frame states no count at all, because nothing keeps its four.
     """
-    assert "At most 4 tool calls" in il.frame(4)
+    assert "tool calls" not in il.frame(4)
+    assert "the few lookups the thought needs" in il.frame(4)
     assert "At most 10 tool calls" in il.frame(10, research=True)
     assert "At most 7 tool calls" in il.frame(7, research=True)
     #: and the default constant is DERIVED from the builder, not a copy
@@ -169,7 +171,7 @@ def test_THE_FRAME_THE_PASS_SENDS_IS_BUILT_FROM_THE_BUDGET_IT_RESOLVED(store):
     loop = make_loop(store, inner_life=True, inner_life_research_calls=13)
     life = il.InnerLife(loop)
     trigger = il.quiet_trigger(0.5)
-    assert "At most 4 tool calls" in life._frame_for(trigger, research=False)
+    assert "tool calls" not in life._frame_for(trigger, research=False)
     assert "At most 13 tool calls" in life._frame_for(trigger, research=True)
 
 
@@ -494,7 +496,7 @@ async def test_A_BUSY_ROOM_KEEPS_THE_VOICE_ADJACENT_BUDGET_END_TO_END(store):
     assert got["max_tool_calls"] == il.MAX_TOOL_CALLS
     sent = gateway.requests[0]
     wire = "\n".join(str(getattr(m, "content", m)) for m in sent.messages)
-    assert "At most 4 tool calls" in wire
+    assert "the few lookups the thought needs" in wire and "At most 4 tool calls" not in wire
     assert "NOBODY IS WAITING, SO TAKE THE TIME" not in wire
     #: the DETAIL still lands -- the grammar is not gated on the budget
     assert got["effects"]["DETAIL"] == 1

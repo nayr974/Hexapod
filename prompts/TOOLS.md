@@ -118,7 +118,7 @@ one or two details that matter, not the whole paragraph.
    freshness window is 360 s). The roster is withheld." — **and** the answer
    depends on who or what is actually here.
 3. **One step on an open question or goal of yours** — a "what is X" you are
-   holding, or a goal whose next step is a look. At most once per turn.
+   holding, or a goal whose next step is a look.
 
 **Do not call it to decorate an answer.** Not to confirm something the Room
 model already tells you, not because a reply would sound better with a detail
@@ -253,7 +253,7 @@ there is no remembered level per room — ask him rather than guessing one.
   are not sure it took, and ask him whether he can hear it, or check with
   `roon_now_playing` first.
 
-**Two calls, then tell him.** If music has not started after two tool calls,
+**Do not keep retrying; tell him.** If music has not started after a retry,
 stop and say it did not work. Never end a turn on "one more" — your tool
 calls for a turn are finite and when they run out you are told so; a promise
 you cannot keep leaves him waiting for nothing.

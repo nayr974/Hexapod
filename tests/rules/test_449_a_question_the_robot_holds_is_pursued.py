@@ -271,7 +271,9 @@ def test_THE_THOUGHT_WRITERS_ARE_ASKED_FOR_A_WATCH_TERM_THE_CAMERA_CAN_SEE():
     from mind import loom, preoccupation, reverie
 
     for module in (loom, reverie, preoccupation):
-        assert "a thing the camera can see" in module.SYSTEM, module.__name__
+        #: BRIEF 613: asked as a preference with no count ("at least one" was
+        #: a bound nothing checks).
+        assert "things the camera can see" in module.SYSTEM, module.__name__
         assert "headphones" in module.SYSTEM and "bottle cap" in module.SYSTEM
 
 

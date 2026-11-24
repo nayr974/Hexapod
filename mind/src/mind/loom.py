@@ -44,6 +44,7 @@ from .common import (
     append_ledger,
     iso,
     read_state,
+    spelled,
     truncate,
     write_state,
 )
@@ -104,6 +105,9 @@ LIVED_S = 5 * 86400.0
 ARM_TTL_S = LIVED_S
 SUBSTRATE_MIN = 3
 SUBSTRATE_MAX = 16
+#: BRIEF 613: the watch terms a realization (or a reverie, which `apply`
+#: parses too) keeps: the clip and the prompts' "up to".
+WATCH_TERMS_MAX = 4
 #: `inner_voice.py:472-473`: the LAN Qwen "thinking-off 35B", which 6.4 maps
 #: to Tier B. Nothing in the rules carries a priority (s2, "Priority | none
 #: exists"); 6.4 puts the Tier B consumers at priority 1.
@@ -117,7 +121,7 @@ SYSTEM = (
     "between things that have actually happened here. You are given numbered "
     "beats: moments the robot marked and things the people here said or did. "
     "Answer with ONE realization in a sentence, the ids of the beats it rests "
-    "on, and up to four watch terms -- concrete words from those beats that "
+    f"on, and up to {spelled(WATCH_TERMS_MAX)} watch terms -- concrete words from those beats that "
     "would tell you the thread is live again. Cite only ids you were given. "
     "If nothing connects, answer with an empty realization."
     #: BRIEF 449 RULING (11): a watch term the camera can see, when it can.
@@ -250,7 +254,8 @@ def apply(
     realization = truncate(reply.get("realization"), 400).strip()
     if not realization:
         return _record(store, now, spec, {"armed": None, "why": "nothing connected", **expired})
-    watch = [str(t).strip() for t in (reply.get("watch_terms") or []) if str(t).strip()][:4]
+    watch = [str(t).strip() for t in (reply.get("watch_terms") or [])
+             if str(t).strip()][:WATCH_TERMS_MAX]
     beats, why = residents.grounded(
         store, [str(b) for b in (reply.get("beat_ids") or [])], watch
     )

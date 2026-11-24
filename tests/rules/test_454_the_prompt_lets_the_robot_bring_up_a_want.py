@@ -322,10 +322,12 @@ def test_TOOLS_CAMERA_SECTION_NAMES_THE_THIRD_REASON_and_AGENTS_agrees():
     camera = tools.split("**Three reasons to call it, and no others:**", 1)[1]
     camera = camera.split("**Do not call it to decorate an answer.**", 1)[0]
     third = camera.split("\n3. ", 1)[1]
-    assert "open question or goal" in third and "once per turn" in third
+    #: BRIEF 613: "At most once per turn" was a bound nothing keeps; gone.
+    assert "open question or goal" in third and "once per turn" not in third
     assert "Two reasons to call it" not in tools
     curiosity = _read("AGENTS.md").split("## Curiosity", 1)[1].split("\n## ", 1)[0]
-    assert "at most once a turn" in curiosity and "`camera`" in curiosity
+    assert "one look is one step on it" in curiosity and "`camera`" in curiosity
+    assert "at most once a turn" not in curiosity
 
 
 def test_THE_CAMERA_TOOL_DESCRIPTION_AGREES():

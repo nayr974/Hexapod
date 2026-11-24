@@ -121,7 +121,9 @@ SYSTEM = (
     "about, never the sentence you would say -- and someone else decides whether "
     "and when it is raised, and finds the words then. "
     "Choose the moment that would suit it from the list you are given, how many "
-    "hours it stays worth raising (between 0.5 and 24), and the ids of the things "
+    #: BRIEF 613: the range is the clamp's own (`decide` clamps shelf_hours).
+    f"hours it stays worth raising (between {SHELF_MIN_H:g} and {SHELF_MAX_H:g}), "
+    "and the ids of the things "
     "you were shown that it draws on -- only ids you were shown, or none. "
     "Do not repeat something already on your list for them. "
     "If your answer is nothing, want is an empty string, moment is any, "

@@ -54,6 +54,7 @@ from mind.common import (
     iso,
     local_date,
     read_state,
+    spelled,
     truncate,
     write_state,
 )
@@ -271,6 +272,10 @@ def last_utterance_ts(store: Any) -> float | None:
 
 # ------------------------------------------------------ intent extraction
 
+#: BRIEF 613: how many things may show an intent was acted on: the schema's
+#: `maxItems`, the clip on the reply and the prompt's "up to", read from here.
+FULFILLING_MAX = 4
+
 INTENT_SCHEMA: dict[str, Any] = {
     "type": "object",
     "additionalProperties": False,
@@ -279,13 +284,16 @@ INTENT_SCHEMA: dict[str, Any] = {
         "intent": {
             "type": "string",
             "description": (
-                "What the speaker said they would DO, in under ten words, or an "
+                #: BRIEF 613: the clip is characters (`route.INTENT_TEXT_CHARS`),
+                #: so the bound stated is that one; "under ten words" was not kept.
+                "What the speaker said they would DO, in at most "
+                f"{route_engine.INTENT_TEXT_CHARS} characters, or an "
                 "empty string when the utterance states no intention."
             ),
         },
         "fulfilling": {
             "type": "array",
-            "maxItems": 4,
+            "maxItems": FULFILLING_MAX,
             "items": {"type": "string"},
             "description": "Things whose appearance would show the intent was acted on.",
         },
@@ -329,7 +337,8 @@ INTENT_SYSTEM = (
     "\"not planning to\", \"would rather not\") -- a declined action is not an "
     "intention, and saying one aloud does not create it.\n"
     "Only when the speaker states their own future action, answer with that "
-    "action in under ten words, and up to four concrete things whose "
+    f"action in at most {route_engine.INTENT_TEXT_CHARS} characters, and up to "
+    f"{spelled(FULFILLING_MAX)} concrete things whose "
     "appearance in the room would show they did it. Never invent an intention "
     "that was not stated."
 )
@@ -509,7 +518,7 @@ async def extract_intents(
                             called=True, yielded=bool(intent))
         if not intent:
             continue
-        fulfilling = [str(f) for f in (reply.get("fulfilling") or [])][:4]
+        fulfilling = [str(f) for f in (reply.get("fulfilling") or [])][:FULFILLING_MAX]
         speaker = str(item.get("speaker") or "someone")
         route_engine.add_intent(
             route_state,

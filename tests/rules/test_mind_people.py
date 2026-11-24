@@ -140,7 +140,7 @@ def test_the_constants():
     assert people.FACT_ARCHIVE_FLOOR == 0.15
     assert (people.FACTS_CAP, people.ARCHIVE_CAP, people.ARCHIVE_SLICE) == (50, 2000, 12)
     assert (people.MODEL_TIMEOUT_S, people.SEEN_RECENT_DAYS) == (60.0, 2)
-    assert (people.SUMMARY_WORDS, people.SUMMARY_CHARS) == (24, 200)
+    assert people.SUMMARY_CHARS == 200
     assert (people.NOTES_RING, people.NOTES_KEEP) == (20, 3)
     assert people.CADENCE_WINDOW_DAYS == 90
     assert (people.SEAM_SEEN_DAYS, people.SEAM_MIN_FACTS,

@@ -57,6 +57,7 @@ from .common import (
     read_state,
     row_writer,
     save_guarded,
+    spelled,
     truncate,
 )
 
@@ -282,9 +283,12 @@ def utterance_ts(store: StoreLike, limit: int = 60) -> list[float]:
 # ----------------------------------------------------------------- prompt
 
 SYSTEM = (
-    "You forecast what happens in a home in the next fifteen minutes. You are "
+    #: BRIEF 613: the horizon and the odds' range are the ones the score and
+    #: the clamp apply, read.
+    f"You forecast what happens in a home in the next {spelled(HORIZON_S / 60)} "
+    "minutes. You are "
     "given a deterministic digest of the room and the baseline odds this house "
-    "usually runs at. Answer with a probability between 0.05 and 0.95 for each "
+    f"usually runs at. Answer with a probability between {P_FLOOR:g} and {P_CEIL:g} for each "
     "event you have a reason to move. START from the baseline odds and move UP "
     "or DOWN ONLY when a specific fact in the digest gives a concrete reason. "
     "Never invent an event outside the list."

@@ -1,0 +1,478 @@
+"""BRIEF 613: a number a prompt states is the number the engine keeps.
+
+610 found the research frame promising 10 tool calls where the engine's loop
+stopped at 8 (fixed in 611), and 611 found the voice-adjacent frame stating 4
+calls that nothing enforces. A model told a budget that is not the real one
+stops short of what it has or plans past what it will get. 613 swept the
+prompt sources once: every figure a frame, system text, tool description or
+persona file states about what the model may do (tool calls, words, lines,
+characters, items, minutes) is either READ from the constant the code really
+applies, or, where nothing applies it, reworded as advice with no number.
+
+Two checks, and between them an edit to either side goes red:
+
+* THE REGISTRY (`FIGURES`): each stated figure, the source that states it, a
+  pattern that pulls the figure out, and the constant the code applies to the
+  model's output or actions (the clip, the refusal, the loop bound). The test
+  takes the figure from the prompt and asserts it equals that constant, so
+  moving the constant without the prompt, or writing a different number into
+  the prompt, fails.
+
+* THE SCAN (`test_no_prompt_states_an_unregistered_limit`): every string a
+  prompt module holds (docstrings and log calls aside) and every persona file
+  sent to a model is searched for a BOUND-PHRASED figure ("at most N",
+  "under N", "up to N", "N to M words", "at least N", "once per", "between N
+  and M"). Each one must be a registered figure or an `ALLOWED` phrase with
+  its reason. A literal written back into a frame is unregistered and red.
+  A count given as the shape of the answer ("one line", "a sentence or two",
+  "exactly one word") is not bound-phrased and is not a limit; a value range
+  of a field (a probability, a salience) is out of the sweep unless the scan
+  meets it, and then it is registered. The scan's reach is the prompt modules
+  in `SCAN_DIRS` and the files in `PROMPT_FILES`; a prompt written elsewhere
+  is outside it, which is the one hole this test does not close.
+
+Each test here was seen RED on the pre-613 tree (origin/main 2bd77f8c).
+"""
+
+from __future__ import annotations
+
+import ast
+import dataclasses
+import importlib
+import pathlib
+import re
+from collections.abc import Callable
+
+import pytest
+
+REPO = pathlib.Path(__file__).resolve().parents[2]
+
+#: The prompt modules: everything under these is searched.
+SCAN_DIRS = ("brain/src/brain/mind_loop", "brain/src/brain/social", "brain/src/brain/tools",
+             "brain/src/brain/turn", "brain/src/brain/context", "brain/src/brain/integrations",
+             "brain/src/brain/decision", "mind/src/mind")
+#: The persona and system files a model is sent (`bootstrap.ORDER`, the
+#: subconscious's and the appraiser's), minus the subconscious's builder note,
+#: which its loader strips before sending.
+PROMPT_FILES = ("prompts/SOUL.md", "prompts/IDENTITY.md", "prompts/USER.md",
+                "prompts/AGENTS.md", "prompts/TOOLS.md", "prompts/subconscious.md",
+                "prompts/appraiser.md")
+
+_WORDS = ("zero one two three four five six seven eight nine ten eleven twelve thirteen "
+          "fourteen fifteen sixteen seventeen eighteen nineteen twenty").split()
+_NUM = r"(?:\d+(?:\.\d+)?|\{[^{}!]+\}|" + "|".join(_WORDS) + r")"
+_UNIT = (r"(?:tool calls?|calls?|turns?|words?|lines?|sentences?|seconds?|s\b|items?|tokens?|"
+         r"characters?|chars|searches|minutes?|hours?|steps?|stories|ideas?|goals?|terms?|"
+         r"questions?|paragraphs?|lookups?|looks?|reads?|fetch(?:es)?|times?|clauses?|"
+         r"phrases?|names?|entries|rows?|things|beats?|ids?|plans?|percent)")
+_BOUND = (r"(?:(?:at most|no more than|up to|under|fewer than|at least|more than|maximum of)"
+          r"\s+|<=\s*)")
+LIMIT = re.compile("|".join([
+    _BOUND + _NUM + r"(?:\s+[\w-]+){0,2}?\s+" + _UNIT + r"\b",
+    _BOUND + _NUM + r"(?=\s*[,.;:)])",
+    _BOUND + r"(?:once|twice)\b",
+    r"\bonce (?:per|a) \w+",
+    r"\b" + _NUM + r"\s+" + _UNIT + r"\s+(?:at most|or fewer|or less)\b",
+    r"\b" + _NUM + r"\s*(?:-|to)\s*" + _NUM + r"\s+(?:short\s+|plain\s+)?" + _UNIT + r"\b",
+    r"\b" + _NUM + r"\s+or more\s+" + _UNIT + r"\b",
+    r"\bbetween\s+" + _NUM + r"\s+and\s+" + _NUM,
+]), re.I)
+
+_LOGS = {"debug", "info", "warning", "error", "exception", "critical", "log", "warn"}
+
+
+def _strings(path: pathlib.Path) -> list[tuple[int, str]]:
+    """Every string literal in a module as the model would get it, an
+    f-string's interpolations kept as `{expr}`: docstrings and the arguments of
+    log calls left out, because neither is sent to a model."""
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    skip: set[int] = set()
+    for node in ast.walk(tree):
+        body = getattr(node, "body", None)
+        if isinstance(body, list):
+            for st in body:
+                if isinstance(st, ast.Expr) and isinstance(st.value, (ast.Constant, ast.JoinedStr)):
+                    skip.add(id(st.value))
+        if isinstance(node, ast.Call) and getattr(node.func, "attr", None) in _LOGS:
+            skip.update(id(a) for a in ast.walk(node))
+    out: list[tuple[int, str]] = []
+    for node in ast.walk(tree):
+        if id(node) in skip:
+            continue
+        if isinstance(node, ast.JoinedStr):
+            skip.update(id(v) for v in node.values)
+            out.append((node.lineno, "".join(
+                v.value if isinstance(v, ast.Constant) else "{" + ast.unparse(v.value)
+                + ("" if v.conversion == -1 else "!" + chr(v.conversion)) + "}"
+                for v in node.values)))
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+            out.append((node.lineno, node.value))
+    return out
+
+
+def _file_text(rel: str) -> str:
+    text = (REPO / rel).read_text(encoding="utf-8")
+    return re.sub(r"\A\s*<!--.*?-->\s*", "", text, flags=re.S)
+
+
+def _texts(rel: str) -> list[str]:
+    """What a source says to a model: a module's strings, or a prompt file."""
+    if rel.endswith(".py"):
+        return [s for _ln, s in _strings(REPO / rel)]
+    return [_file_text(rel)]
+
+
+def _module(rel: str):
+    parts = pathlib.PurePosixPath(rel).with_suffix("").parts
+    return importlib.import_module(".".join(parts[parts.index("src") + 1:]))
+
+
+def _number(value) -> float:
+    """A stated figure as a number: digits, or the word the prompt spells."""
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return float(value)
+    word = str(value).strip().lower()
+    return float(_WORDS.index(word)) if word in _WORDS else float(word)
+
+
+@dataclasses.dataclass(frozen=True)
+class Figure:
+    """One stated figure. `pattern` finds it in `source` with a group `n` (a
+    literal) or `expr` (an f-string interpolation, evaluated in the source
+    module's namespace with `env`); `applied` is the constant the code keeps;
+    `where` says where it is kept. `render`, when given, is the text the model
+    is sent and `pattern` is matched there; `covers` is then the source
+    spelling the scan accepts."""
+
+    name: str
+    source: str
+    pattern: str
+    applied: Callable[[], float]
+    where: str
+    render: Callable[[], str] | None = None
+    covers: str | None = None
+    env: Callable[[], dict] | None = None
+
+
+def _m(name: str):
+    return importlib.import_module(name)
+
+
+FIGURES: tuple[Figure, ...] = (
+    # ---- tool calls -----------------------------------------------------
+    Figure("the research frame's tool calls", "brain/src/brain/mind_loop/inner_life.py",
+           r"At most (?P<n>\d+) tool calls",
+           lambda: _m("brain.turn.engine").MAX_TOOL_ITERATIONS,
+           "RunEngine._tool_loop stops at max_tool_iterations (BRAIN_TOOL_MAX_ITERATIONS)",
+           render=lambda: _m("brain.mind_loop.inner_life").frame(
+               _m("brain.mind_loop.inner_life").MAX_TOOL_CALLS_RESEARCH, research=True),
+           covers=r"At most \{max_tool_calls\} tool calls"),
+    # ---- the inner life's own lines ------------------------------------
+    Figure("the thought line's characters", "brain/src/brain/mind_loop/inner_life.py",
+           r"under \{(?P<expr>[^}]+)\} characters",
+           lambda: _m("brain.mind_loop.deliver").THOUGHT_MAX_CHARS,
+           "deliver.thought_line clips to THOUGHT_MAX_CHARS"),
+    Figure("a reaction's wait, minutes", "brain/src/brain/mind_loop/inner_life.py",
+           r"It waits about \{(?P<expr>[^}]+)\} minutes",
+           lambda: _m("mind.agenda").REACTION_SHELF_S / 60.0,
+           "say.reaction_item: shelf_life_s and must_by from agenda.REACTION_SHELF_S"),
+    # ---- the page cards -------------------------------------------------
+    *(Figure(f"page card {label}", "mind/src/mind/page_cards.py",
+             rx, (lambda c=const: getattr(_m("mind.page_cards"), c)), where)
+      for label, rx, const, where in (
+          ("known lines", r"known: at most \{(?P<expr>[^}]+)\} short lines", "KNOWN_MAX",
+           "page_cards._read keeps known lines while fewer than KNOWN_MAX"),
+          ("missing lines", r"missing: at most \{(?P<expr>[^}]+)\} plain lines", "MISSING_MAX",
+           "page_cards._read clips missing to MISSING_MAX"),
+          ("not_about rulings", r"not_about: [^{]*at most \{(?P<expr>[^}]+)\}", "NOT_ABOUT_MAX",
+           "page_cards: the first NOT_ABOUT_MAX rulings are read"),
+          ("gist words", r"gist: one line of at most \{(?P<expr>[^}]+)\} words", "GIST_WORDS",
+           "page_cards._words(gist, GIST_WORDS)"),
+          ("summary words", r"summary: at most \{(?P<expr>[^}]+)\} words", "SUMMARY_WORDS",
+           "page_cards._words(summary, SUMMARY_WORDS)"),
+          ("digest lines", r"into at most \{(?P<expr>[^}]+)\} short lines", "DIGEST_LINES_MAX",
+           "page_cards: digest lines kept while fewer than DIGEST_LINES_MAX"))),
+    # ---- the nightly ---------------------------------------------------
+    Figure("episodic lately words", "mind/src/mind/episodic.py",
+           r"lately in at most \{(?P<expr>[^}]+)\} words",
+           lambda: _m("mind.episodic").LATELY_LINE_WORDS,
+           "episodic: lately_line split()[:LATELY_LINE_WORDS]"),
+    Figure("episodic merges a run", "mind/src/mind/episodic.py",
+           r"at most \{(?P<expr>[^}]+)\}, keeping",
+           lambda: _m("mind.episodic").MERGE_MAX_PER_RUN,
+           "episodic: merges[:MERGE_MAX_PER_RUN]"),
+    Figure("a person's summary characters", "mind/src/mind/people.py",
+           r"summary of at most \{(?P<expr>[^}]+)\} characters",
+           lambda: _m("mind.people").SUMMARY_CHARS,
+           "people.apply_curation: truncate(summary, SUMMARY_CHARS)"),
+    Figure("the day offset's why, characters", "mind/src/mind/becoming.py",
+           r"why in at most \{(?P<expr>[^}]+)\} characters",
+           lambda: _m("mind.mood").WHY_CHARS,
+           "mood: day_offset_why = truncate(why, WHY_CHARS)"),
+    Figure("a weekly nudge's characters", "mind/src/mind/reflect.py",
+           r"nudge` is at most \{(?P<expr>[^}]+)\} characters",
+           lambda: _m("mind.reflect").NUDGE_CHARS,
+           "reflect: nudge = truncate(nudge, NUDGE_CHARS)"),
+    Figure("a closing note's characters", "mind/src/mind/eras.py",
+           r"closing_note` is at most \{(?P<expr>[^}]+)\} characters",
+           lambda: _m("mind.eras").CLOSING_NOTE_CHARS,
+           "eras: closing_note = truncate(closing_note, CLOSING_NOTE_CHARS)"),
+    Figure("a minted intention's action characters", "mind/src/mind/intentions.py",
+           r"action of at most \{(?P<expr>[^}]+)\} characters",
+           lambda: _m("mind.intentions").MINT_ACTION_CHARS,
+           "intentions.accept_mint: truncate(action, MINT_ACTION_CHARS)"),
+    Figure("new goals a night", "mind/src/mind/goals.py",
+           r"`new`: at most \{(?P<expr>[^}]+)\}",
+           lambda: _m("mind.goals").new_max({}),
+           "goals: allowed = new_max(sources) caps the new goals read",
+           env=lambda: {"sources": {}}),
+    Figure("goals about itself", "mind/src/mind/goals.py",
+           r"At most \{(?P<expr>[^}]+)\} active goal",
+           lambda: _m("mind.goals").META_CAP,
+           "goals: a self goal past META_CAP replaces or is refused"),
+    Figure("a goal's plan, fewest steps", "mind/src/mind/relief.py",
+           r"plan of \{(?P<expr>[^}]+)\} to \{[^}]+\} short steps",
+           lambda: _m("mind.relief").PLAN_MIN, "relief.plan_ok: PLAN_MIN <= len(plan)"),
+    Figure("a goal's plan, most steps", "mind/src/mind/relief.py",
+           r"plan of \{[^}]+\} to \{(?P<expr>[^}]+)\} short steps",
+           lambda: _m("mind.relief").PLAN_MAX, "relief.plan_ok: len(plan) <= PLAN_MAX"),
+    Figure("a research plan's reading steps", "mind/src/mind/relief.py",
+           r"has at least \{(?P<expr>[^}]+)\} such step",
+           lambda: _m("mind.relief").RESEARCH_READS_MIN,
+           "relief: a research plan under RESEARCH_READS_MIN reads is refused"),
+    Figure("a deliberation's shelf, fewest hours", "mind/src/mind/say.py",
+           r"between \{(?P<expr>[^}]+)\} and \{[^}]+\}",
+           lambda: _m("mind.say").SHELF_MIN_H, "say: shelf_s clamped to SHELF_MIN_H"),
+    Figure("a deliberation's shelf, most hours", "mind/src/mind/say.py",
+           r"between \{[^}]+\} and \{(?P<expr>[^}]+)\}",
+           lambda: _m("mind.say").SHELF_MAX_H, "say: shelf_s clamped to SHELF_MAX_H"),
+    Figure("a forecast's horizon, minutes", "mind/src/mind/predict.py",
+           r"in the next \{(?P<expr>[^}]+)\} minutes",
+           lambda: _m("mind.predict").HORIZON_S / 60.0,
+           "predict: a forecast is scored over now + HORIZON_S"),
+    Figure("a forecast's lowest probability", "mind/src/mind/predict.py",
+           r"probability between \{(?P<expr>[^}]+)\} and",
+           lambda: _m("mind.predict").P_FLOOR, "predict: clamp(p, P_FLOOR, P_CEIL)"),
+    Figure("a forecast's highest probability", "mind/src/mind/predict.py",
+           r"probability between \{[^}]+\} and \{(?P<expr>[^}]+)\}",
+           lambda: _m("mind.predict").P_CEIL, "predict: clamp(p, P_FLOOR, P_CEIL)"),
+    Figure("a curiosity's adjustment", "mind/src/mind/curiosity.py",
+           r"between \{-?(?P<expr>[^}]+)\} and \{[^}]+\}",
+           lambda: _m("mind.curiosity").ADJUST_CLAMP, "curiosity: clamp to ADJUST_CLAMP"),
+    Figure("a goal's delta", "mind/src/mind/goals.py",
+           r"between \{-?(?P<expr>[^}]+)\} and \{[^}]+\}",
+           lambda: _m("mind.goals").DELTA_CLAMP, "goals: clamp to DELTA_CLAMP"),
+    # ---- the resident and reflective faculties -------------------------
+    Figure("an intent's characters (schema)", "brain/src/brain/mind_loop/residents.py",
+           r"would DO, in at most \{(?P<expr>[^}]+)\} characters",
+           lambda: _m("mind.route").INTENT_TEXT_CHARS,
+           "residents: truncate(intent, route.INTENT_TEXT_CHARS)"),
+    Figure("an intent's characters (system)", "brain/src/brain/mind_loop/residents.py",
+           r"action in at most \{(?P<expr>[^}]+)\} characters",
+           lambda: _m("mind.route").INTENT_TEXT_CHARS,
+           "residents: truncate(intent, route.INTENT_TEXT_CHARS)"),
+    Figure("an intent's fulfilling things", "brain/src/brain/mind_loop/residents.py",
+           r"up to \{(?P<expr>[^}]+)\} concrete things",
+           lambda: _m("brain.mind_loop.residents").FULFILLING_MAX,
+           "residents: fulfilling[:FULFILLING_MAX] and the schema's maxItems"),
+    Figure("a concern's characters", "mind/src/mind/preoccupation.py",
+           r"a sentence of at most \{(?P<expr>[^}]+)\} characters",
+           lambda: _m("mind.preoccupation").CONCERN_CHARS,
+           "preoccupation: truncate(concern, CONCERN_CHARS)"),
+    Figure("a concern's beats", "mind/src/mind/preoccupation.py",
+           r"when \{(?P<expr>[^}]+)\} or more beats",
+           lambda: _m("mind.preoccupation").MIN_BEATS,
+           "preoccupation: fewer than MIN_BEATS distinct cited beats is refused"),
+    Figure("a concern's cited ids", "mind/src/mind/preoccupation.py",
+           r"Cite at least \{(?P<expr>[^}]+)\} ids",
+           lambda: _m("mind.preoccupation").MIN_BEATS,
+           "preoccupation: fewer than MIN_BEATS distinct cited beats is refused"),
+    Figure("a concern's watch terms", "mind/src/mind/preoccupation.py",
+           r"up to \{(?P<expr>[^}]+)\} watch terms",
+           lambda: _m("mind.preoccupation").WATCH_TERMS_MAX,
+           "preoccupation: watch_terms[:WATCH_TERMS_MAX]"),
+    Figure("a realization's watch terms", "mind/src/mind/loom.py",
+           r"up to \{(?P<expr>[^}]+)\} watch terms",
+           lambda: _m("mind.loom").WATCH_TERMS_MAX,
+           "loom (and reverie, which loom parses): watch_terms[:WATCH_TERMS_MAX]"),
+    Figure("a drifting thought's watch terms", "mind/src/mind/reverie.py",
+           r"up to \{(?P<expr>[^}]+)\} watch terms",
+           lambda: _m("mind.loom").WATCH_TERMS_MAX,
+           "loom.apply parses reverie too: watch_terms[:WATCH_TERMS_MAX]"),
+    # ---- tool descriptions and tool results ----------------------------
+    Figure("the room model's freshness (camera)", "brain/src/brain/tools/camera.py",
+           r"freshness window is \{(?P<expr>[^}]+)\} seconds",
+           lambda: _m("brain.room_sight").ROOM_FRESH_S,
+           "the room block is withheld past room_sight.ROOM_FRESH_S"),
+    Figure("a greetable name's words (description)", "brain/src/brain/tools/enrolment.py",
+           r"One to \{(?P<expr>[^}]+)\} words",
+           lambda: _name_words(), "enrolment.NAME_RE refuses a name past NAME_WORDS_MAX words"),
+    Figure("a greetable name's words (refusal)", "brain/src/brain/tools/enrolment.py",
+           r"at most \{(?P<expr>[^}]+)\} words, each",
+           lambda: _name_words(), "enrolment.NAME_RE refuses a name past NAME_WORDS_MAX words"),
+    Figure("recall's own-days lines", "brain/src/brain/tools/memory.py",
+           r"keeping at least \{(?P<expr>[^}]+)\} lines",
+           lambda: _m("brain.tools.memory").STORY_RESERVE_LINES,
+           "memory: keep = RECALL_MAX_LINES - min(STORY_RESERVE_LINES, len(days))"),
+    Figure("a timer's longest", "mind/src/mind/intentions.py",
+           r"at most \{(?P<expr>[^}]+)\} \(a week\)",
+           lambda: _m("mind.intentions").TIMER_MAX_MIN,
+           "intentions: in_minutes over TIMER_MAX_MIN is refused"),
+    # ---- the persona files and the subconscious ------------------------
+    Figure("the room model's freshness (TOOLS.md)", "prompts/TOOLS.md",
+           r"freshness window is (?P<n>\d+) s\)",
+           lambda: _m("brain.room_sight").ROOM_FRESH_S,
+           "the room block is withheld past room_sight.ROOM_FRESH_S"),
+    Figure("the volume ceiling (TOOLS.md)", "prompts/TOOLS.md",
+           r"`roon_volume`, 0 to (?P<n>\d+),",
+           lambda: _m("brain.integrations.roon").VOLUME_CAP_DEFAULT,
+           "roon_volume refuses past volume_cap (ROON_VOLUME_CAP, default VOLUME_CAP_DEFAULT)"),
+    Figure("the appraiser's impulse characters", "prompts/appraiser.md",
+           r"<gut thought, <=(?P<n>\d+) characters>",
+           lambda: _m("brain.mind_loop.appraise").IMPULSE_CHARS,
+           "appraise: truncate(impulse, IMPULSE_CHARS)"),
+    Figure("the appraiser's impulse rule", "prompts/appraiser.md",
+           r"IMPULSE RULE \(<=(?P<n>\d+) characters",
+           lambda: _m("brain.mind_loop.appraise").IMPULSE_CHARS,
+           "appraise: truncate(impulse, IMPULSE_CHARS)"),
+    Figure("the appraiser's felt gist characters", "prompts/appraiser.md",
+           r"<the kind of moment, <=(?P<n>\d+) characters>",
+           lambda: _m("brain.mind_loop.appraise").GIST_CHARS,
+           "appraise: truncate(gist, GIST_CHARS)"),
+    Figure("a subconscious thought's words", "prompts/subconscious.md",
+           r"at most (?P<n>\d+) words, naming",
+           lambda: _m("brain.mind_loop.subconscious").THOUGHT_WORDS,
+           "subconscious: words[:THOUGHT_WORDS]"),
+)
+
+
+def _name_words() -> int:
+    """How many words `NAME_RE` really takes: the longest it accepts."""
+    rx = _m("brain.tools.enrolment").NAME_RE
+    n = 0
+    while rx.fullmatch(" ".join(["Ann"] * (n + 1))) and n < 50:
+        n += 1
+    return n
+
+
+#: Bound-phrased figures that are not a limit nothing keeps, each with why.
+ALLOWED: tuple[tuple[str, str, str], ...] = (
+    ("brain/src/brain/mind_loop/deliver.py", r"at most ONE line `PROPOSE",
+     "the parser keeps one PROPOSE line, the last (`deliver.parse_output`)"),
+    ("mind/src/mind/briefing.py", r"fewer than \{STORIES_MIN\} stories is right",
+     "a permission under Ryan's guide figure (decision 91), not a limit"),
+    ("mind/src/mind/episodic.py", r"same story under two names", "not a bound"),
+    ("prompts/AGENTS.md", r"under one name", "not a bound"),
+    ("mind/src/mind/preoccupation.py", r"^fewer than (two|three) beats",
+     "a row's reason, never sent to a model"),
+    ("mind/src/mind/relief.py", r"reads at least once before it concludes",
+     "a row's refusal reason, never sent to a model"),
+    ("brain/src/brain/turn/fixups.py", r"1 to \{CONSOLE_SIDE_MAX\} characters",
+     "the console API's refusal, never sent to a model"),
+    ("brain/src/brain/integrations/roon.py", r"0 to \{volume_cap\} percent",
+     "interpolated from the cap the executor refuses past (`volume_cap`)"),
+    #: BLOCKED (613): nothing clips the fold to these lines (its output is
+    #: bounded by `DEFAULT_SUMMARY_MAX_TOKENS` alone), so the figure is advice
+    #: and the brief says reword it; but 605's recorded fixture answers the
+    #: fold by the digest of these exact bytes, and re-recording needs Tier A
+    #: on gx10-1. Left, named in the DONE.
+    ("brain/src/brain/context/history.py", r"at most \{sentences\} short lines",
+     "BLOCKED: 605's recorded fixture pins the fold's bytes"),
+    ("brain/src/brain/context/history.py", r"At most \{sentences\} short lines",
+     "BLOCKED: 605's recorded fixture pins the fold's bytes"),
+    ("brain/src/brain/context/history.py", r"at most \{kept\} lines",
+     "BLOCKED: 605's recorded fixture pins the fold's bytes"),
+)
+
+
+def _value(fig: Figure, match: re.Match) -> float:
+    if "expr" in match.groupdict() and match.group("expr") is not None:
+        ns = dict(vars(_module(fig.source)))
+        ns.update(fig.env() if fig.env else {})
+        return _number(eval(match.group("expr"), ns))  # noqa: S307 - our own source
+    return _number(match.group("n"))
+
+
+@pytest.mark.parametrize("fig", FIGURES, ids=[f.name for f in FIGURES])
+def test_each_stated_figure_is_the_constant_the_code_keeps(fig):
+    texts = [fig.render()] if fig.render else _texts(fig.source)
+    found = [m for t in texts for m in re.finditer(fig.pattern, t)]
+    assert found, f"{fig.name}: {fig.source} no longer states it as {fig.pattern!r}"
+    applied = float(fig.applied())
+    for m in found:
+        stated = _value(fig, m)
+        assert stated == applied, (
+            f"{fig.name}: {fig.source} tells the model {m.group(0)!r} ({stated:g}) "
+            f"but the code keeps {applied:g} ({fig.where})")
+
+
+def _hits() -> list[tuple[str, str, str]]:
+    out = []
+    for d in SCAN_DIRS:
+        for path in sorted((REPO / d).rglob("*.py")):
+            rel = path.relative_to(REPO).as_posix()
+            out.extend((rel, s, m.group(0)) for _ln, s in _strings(path)
+                       for m in LIMIT.finditer(s))
+    for rel in PROMPT_FILES:
+        text = _file_text(rel)
+        out.extend((rel, text, m.group(0)) for m in LIMIT.finditer(text))
+    return out
+
+
+def _covered(rel: str, text: str, hit: str) -> bool:
+    at = text.find(hit)
+    span = range(at, at + len(hit))
+    pats = [f.covers or f.pattern for f in FIGURES if f.source == rel]
+    pats += [rx for src, rx, _why in ALLOWED if src == rel]
+    for rx in pats:
+        for m in re.finditer(rx, text, flags=re.M):
+            if m.start() < span.stop and span.start < m.end():
+                return True
+    return False
+
+
+def test_no_prompt_states_an_unregistered_limit():
+    loose = sorted({f"{rel}: {hit!r}" for rel, text, hit in _hits()
+                    if not _covered(rel, text, hit)})
+    assert not loose, ("a prompt states a limit that is neither read from the constant "
+                       "the code keeps (FIGURES) nor allowed with a reason (ALLOWED):\n"
+                       + "\n".join(loose))
+
+
+def test_the_voice_frame_states_no_budget_nothing_keeps():
+    """611's finding: the voice-adjacent frame said "At most 4 tool calls" and
+    nothing keeps four (the engine stops at its own `max_tool_iterations`).
+    The figure is advice, so it says so with no number; no limit is added."""
+    from brain.mind_loop import inner_life
+
+    calls = re.compile(r"\b(?:\d+|" + "|".join(_WORDS) + r")\s+(?:tool calls?|lookups?)", re.I)
+    for text in (inner_life.FRAME, inner_life.frame(inner_life.MAX_TOOL_CALLS)):
+        assert not calls.search(text), calls.search(text).group(0)
+    research = inner_life.frame(inner_life.MAX_TOOL_CALLS_RESEARCH, research=True)
+    assert calls.search(research), "the research frame still states the engine's bound"
+    assert inner_life.MAX_TOOL_CALLS == 4, "no limit is changed by 613"
+
+
+def test_the_intent_schema_bounds_the_things_the_prompt_bounds():
+    from brain.mind_loop import residents
+
+    items = residents.INTENT_SCHEMA["properties"]["fulfilling"]["maxItems"]
+    assert items == residents.FULFILLING_MAX
+
+
+def test_the_figures_read_from_constants_left_the_sealed_head_alone():
+    """Reading a TRUE figure from its constant changes no byte of what the
+    model is sent: the words the prompt used are spelled back."""
+    from brain.tools import camera, enrolment, memory
+
+    from mind import predict
+
+    assert "(the freshness window is 360 seconds)" in camera.description_for(None)
+    assert (enrolment.PARAMETERS["properties"]["name"]["description"]
+            == "The name they gave, as they gave it. One to three words.")
+    with pytest.raises(enrolment.SchemaError, match="at most three words, each"):
+        enrolment._name({"name": "Ann Bea Cat Dee"})
+    assert "keeping at least three lines" in memory.SCOPE_LINE
+    assert predict.SYSTEM.startswith(
+        "You forecast what happens in a home in the next fifteen minutes.")
+    assert "between 0.05 and 0.95" in predict.SYSTEM

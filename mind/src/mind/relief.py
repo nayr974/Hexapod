@@ -71,7 +71,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from . import agenda
-from .common import truncate
+from .common import spelled, truncate
 
 #: The faculty's name in the reflective harness and in `residents`' stamps.
 NAME = "relief"
@@ -215,14 +215,16 @@ SYSTEM = (
     "Make, research, curiosity and remember are things you set out to do and "
     "work on over time, not things done at once: choosing one, say in topic "
     "what you want to make or find out, in why why it appeals now, and give a "
-    "plan of two to four short steps in plan (for a poem: what it is about and "
+    f"plan of {spelled(PLAN_MIN)} to {spelled(PLAN_MAX)} short steps in plan "
+    "(for a poem: what it is about and "
     "its feeling, a draft, a revision; for something to find out: the "
     "question, the looking, what you conclude); you will do the steps later, "
     "one at a time, and text stays empty. "
     #: BRIEF 372: the model marks the steps that read.
     "For research or curiosity, start each step that looks it up -- searches "
     "and reads the web -- with READ: (for example: the question, READ: the "
-    "looking, what you conclude); a research plan has at least one such step, "
+    "looking, what you conclude); a research plan has at least "
+    f"{spelled(RESEARCH_READS_MIN)} such step, "
     "and its last step is what you conclude from what you read. "
     "If you are told of unfinished work "
     "of your own, choosing any of those four goes back to it instead -- one "

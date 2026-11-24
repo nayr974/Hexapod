@@ -55,6 +55,8 @@ REALIGN_MAX = 3
 REALIGN_TTL_D = 10.0
 #: s18 Window: "mood nudges since `last_review`".
 NUDGE_CAP = 60
+#: BRIEF 613: a realignment nudge's characters, the clip and the prompt's bound.
+NUDGE_CHARS = 120
 
 #: s18 "One call": the fields verbatim.
 SCHEMA: dict[str, Any] = {
@@ -153,7 +155,8 @@ def messages(portrait: Mapping[str, Any], nudges: Sequence[Mapping[str, Any]]) -
         "You are looking back over a week of your own life.",
         "Return bare JSON.",
         "`value_drift` is where what you did differs from what you say you value.",
-        "A `nudge` is at most 14 words. `severity` is low or notable.",
+        #: BRIEF 613: the nudge is clipped to NUDGE_CHARS; "14 words" was not kept.
+        f"A `nudge` is at most {NUDGE_CHARS} characters. `severity` is low or notable.",
         "The portrait below is STANDING STATE, not this week's events.",
     ])
     lines = [f"- {truncate(n.get('reason'), 120)}" for n in nudges] or ["(none)"]
@@ -199,7 +202,7 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     drift = [d for d in (payload.get("value_drift") or []) if isinstance(d, Mapping)]
     realign = [
         {"value": str(d.get("value") or ""),
-         "nudge": truncate(d.get("nudge"), 120),
+         "nudge": truncate(d.get("nudge"), NUDGE_CHARS),
          "severity": "notable" if str(d.get("severity")) == "notable" else "low",
          "expires_at": now + REALIGN_TTL_D * 86400.0}
         for d in drift[:REALIGN_MAX]

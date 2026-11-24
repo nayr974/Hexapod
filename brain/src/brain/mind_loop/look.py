@@ -85,10 +85,12 @@ ONSET_POLL_S = 0.05
 #: its task is cancelled outright.
 CLOSE_GRACE_S = 0.5
 
+#: BRIEF 613: "Two to four short sentences" was a count nothing keeps (the
+#: look is bounded by `MAX_TOKENS` alone), so it is said as advice.
 LOOK_SYSTEM = (
     "You are the eyes of a small robot on a desk. Say plainly what is in the "
     "image: who is there and what each person is doing, then the things in view. "
-    "Two to four short sentences, no preamble. Where you cannot tell, say "
+    "A few short sentences, no preamble. Where you cannot tell, say "
     "\"cannot tell\". Never guess: do not name a person, an object or an action "
     "you do not see, and never give anyone a name."
 )

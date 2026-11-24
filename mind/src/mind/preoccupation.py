@@ -45,6 +45,7 @@ from .common import (
     read_state,
     row_writer,
     save_guarded,
+    spelled,
     truncate,
 )
 from .labels import SEEABLE_WATCH_LINE
@@ -78,6 +79,8 @@ OPPORTUNITY_REFRACTORY_S = 21600.0
 ARM_TTL_S = 172800.0
 CONCERN_CHARS = 160
 BEAT_IDS_MAX = 8
+#: BRIEF 613: the watch terms a concern keeps, the clip and the prompt's "up to".
+WATCH_TERMS_MAX = 4
 #: `preoccupation.py:26-27,49-58`: "a preoccupation fades".
 HALF_LIFE_S = 86400.0
 ALIVE_AT = 0.25
@@ -139,11 +142,17 @@ SYSTEM = (
     "- the beats are unrelated to one another;\n"
     "- the thread appears only in your own inner voice, with nothing lived or "
     "sensed behind it.\n"
-    "Raise a concern only when two or more beats from outside your own inner "
+    #: BRIEF 613: the beats and the watch terms are read from what `apply`
+    #: keeps; the concern is clipped to CONCERN_CHARS characters, and "at
+    #: most twenty words" was a bound nothing kept.
+    f"Raise a concern only when {spelled(MIN_BEATS)} or more beats from outside "
+    "your own inner "
     "voice point at the same unfinished thing. Then answer with ONE thing that "
-    "is still unresolved -- a concern, in a sentence of at most twenty words -- "
-    "the ids of the beats it rests on, and up to four watch terms taken from "
-    "those beats. Cite at least two ids, and only ids you were given."
+    "is still unresolved -- a concern, in a sentence of at most "
+    f"{CONCERN_CHARS} characters -- "
+    "the ids of the beats it rests on, and up to "
+    f"{spelled(WATCH_TERMS_MAX)} watch terms taken from "
+    f"those beats. Cite at least {spelled(MIN_BEATS)} ids, and only ids you were given."
     #: BRIEF 449 RULING (11): a watch term the camera can see, when it can.
     + SEEABLE_WATCH_LINE
 )
@@ -464,7 +473,8 @@ def apply(
     text = truncate(reply.get("concern"), CONCERN_CHARS).strip()
     if not text:
         return _record(store, now, {"concern": None, "why": "nothing unresolved"})
-    watch = [str(t).strip() for t in (reply.get("watch_terms") or []) if str(t).strip()][:4]
+    watch = [str(t).strip() for t in (reply.get("watch_terms") or [])
+             if str(t).strip()][:WATCH_TERMS_MAX]
     ids = [str(b) for b in (reply.get("beat_ids") or [])]
     beats = [b for b in (residents.resolve(store, i) for i in ids) if b is not None]
     distinct = {b.id: b for b in beats}

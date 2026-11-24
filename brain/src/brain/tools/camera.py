@@ -88,6 +88,7 @@ from typing import Any
 import httpx
 
 from .. import speech_onset
+from ..room_sight import ROOM_FRESH_S
 from ..row_keys import (
     ONSET_BUSY,
     ONSET_FIRST_VOICED_WALL,
@@ -469,9 +470,12 @@ DESCRIPTION_TEMPLATE = (
     "in full, then the rest of the scene. Three reasons to call it, and no "
     "others: (1) the person asks about what is visible -- 'look at this', "
     "'what am I holding', 'how does this look' -- or (2) your Room model "
-    "block says it is blind or stale (the freshness window is 360 seconds) "
+    #: BRIEF 613: the window is the room block's own, read; and (3) said
+    #: "at most once per turn", which nothing keeps, so it is gone.
+    "block says it is blind or stale (the freshness window is "
+    f"{ROOM_FRESH_S:.0f} seconds) "
     "and the answer depends on who or what is actually here, or (3) one step "
-    "on an open question or goal of yours, at most once per turn. Do NOT call it "
+    "on an open question or goal of yours. Do NOT call it "
     "to decorate an answer, to confirm something the Room model already "
     "says, or because a reply would sound better with a detail in it. It "
     "takes {look} and the person waits through "

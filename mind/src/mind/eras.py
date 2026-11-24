@@ -62,6 +62,8 @@ THEME_JACCARD_MAX = 0.5
 THEME_RETRIES = 1
 #: s17 Transition mint: "backlog cap 8 evicting the oldest unpinned".
 BACKLOG_CAP = 8
+#: BRIEF 613: a closing note's characters, the clip and the prompt's bound.
+CLOSING_NOTE_CHARS = 200
 #: s17: model timeout. s17 gives no number of its own; becoming's 90 s is the
 #: nightly call budget and is what this borrows, recorded rather than invented.
 MODEL_TIMEOUT_S = 90.0
@@ -149,7 +151,8 @@ def messages(era: Mapping[str, Any], pending: Sequence[Mapping[str, Any]]) -> li
         "Return bare JSON.",
         "`action` is close or hold. Prefer hold: a chapter should be obvious in hindsight.",
         "`cite` must be one of the transition ids listed. Never invent one.",
-        "`closing_note` is at most 25 words.",
+        #: BRIEF 613: the note is clipped to CLOSING_NOTE_CHARS; "25 words" was not kept.
+        f"`closing_note` is at most {CLOSING_NOTE_CHARS} characters.",
     ])
     user = "\n".join([
         f"The open chapter: {truncate(era.get('title'), 120)}",
@@ -208,7 +211,7 @@ def weekly(store: StoreLike, digest: Any, target_date: _date, *,
     for entry in state["eras"]:
         if isinstance(entry, Mapping) and entry.get("id") == era.get("id"):
             entry["closed_on"] = target_date.isoformat()
-            entry["closing_note"] = truncate(payload.get("closing_note"), 200)
+            entry["closing_note"] = truncate(payload.get("closing_note"), CLOSING_NOTE_CHARS)
             entry["closed_by_cite"] = cite
     state["eras"].append({
         "id": f"era-{target_date.isoformat()}",

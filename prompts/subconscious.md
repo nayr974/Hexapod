@@ -56,7 +56,7 @@ STRENGTH: how much it matters. This is a SEPARATE judgement from kind; make each
 - 5-6 worth having in mind when he next talks to you.
 - 7+ rare: worth asking, right now, whether to do something about it.
 STAKES ARE NOT WARMTH: a bright mood or a friendly beat does not raise strength.
-A `connect` strength is how closely the change meets the want, 3 to 9. It is not a flat number; claim a connect only when the link is real, and once per want: a want you already connected today is `nothing` until it changes.
+A `connect` strength is how closely the change meets the want, 3 to 9. It is not a flat number; claim a connect only when the link is real: a want you already connected today is `nothing` until it changes.
 - an intention is to ask how the new teapot pours, and he lifts that teapot to pour: the very thing, so 8.
 - a goal is to learn what he builds, and a soldering iron appears on the desk: near the want, not it, so 4.
 
