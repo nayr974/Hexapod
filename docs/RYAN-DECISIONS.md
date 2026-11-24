@@ -13,6 +13,38 @@ each section.
 
 ## Answered
 
+### 228. Closed without change: page names, the work call, clipping, the live noticed lines (his own session, 2026-11-24 19:26Z)
+
+**What.** Four standing questions: odd topic page names ("someone", "Vg", "speaker_1"); whether the robot speaking during his 11-17 work call was unwanted; whether anything seems clipped since 613; whether the noticed lines arrive live after a reload. **His words:** "13. I'm not sure. I'm leaning to leave them as is."; "14. Don't change anything even if it was unwanted."; "10. It seems fine so far, I'm not sure."; "11. Yes". **Effect.** Nothing built on any of the four; all closed.
+
+### 227. It asks too few questions (his own session, 2026-11-24 19:26Z)
+
+**What.** Since 590, 4 of 10 things the robot raised were its own curiosity questions; about 30 stay armed each night and most decay. Asked: too many or too few. **His words:** "Too few." **Effect.** Brief 625: a question's want holds while he is away, it is offered at the pauses and openings, by pressure only.
+
+### 226. The right antenna is a hardware fault, his (his own session, 2026-11-24 19:26Z)
+
+**What.** The right antenna's servo logged `Overload Error` about once a second from 11-21 18:03Z to the 11-23 07:35Z daemon restart. He was asked to look. **His words:** "The right antenna is having issues, I think it's a harware fault." **Effect.** Hardware, his hands; nothing is built and no session touches it. A recurrence is reported as a fact.
+
+### 225. CLAUDE.md's SECRETS rule is edited for decision 195 (his own session, 2026-11-24 19:26Z)
+
+**What.** Decision 195 ("I don't mind secrets in the chat sessions, they are ephemeral") was at odds with the written rule (never in a peer message). Asked whether the rule should be reworded. **His words:** "Edit it." **Effect.** CLAUDE.md's SECRETS line now allows a secret he himself hands to a session to pass between the sessions' chat messages only; every other clause stands (never committed, logged, echoed, in a DONE, or on a command line).
+
+### 224. Music starts at volume 10; look into music started on its own (his own session, 2026-11-24 19:26Z)
+
+**What.** No default music volume or cap had been set. **His words:** "Default volume at 10, I can turn it up if I want to. I've never heard the robot start music on its own, so look into that at the same time (not a priority)." **Effect.** Brief 624, last in the queue: default 10, no cap; a report on whether the robot can start music unasked and what one change would let it (not built without his word).
+
+### 223. No fall override (his own session, 2026-11-24 19:26Z)
+
+**What.** Asked whether a fall should break through and be spoken at once whatever its novelty. **His words:** "A fall override? No this isn't a safety robot. Nobody's falling around it, but a fall should probably be novel enough of a thing for it to speak up." **Effect.** No override is built. A fall is left to the novelty measure of 619, which should find it rare enough on its own.
+
+### 222. Its own worked-out thoughts come up by themselves (his own session, 2026-11-24 19:26Z)
+
+**What.** Since 597 the robot keeps facts it infers, marked as its own thought, reaching a turn only through the recall tool. Asked whether they should come up automatically. **His words:** "Yes." **Effect.** Brief 623: an inferred fact enters a turn as a told one does, marked as its own thought and ranked under his words.
+
+### 221. The `nothing` and `said` entries go back in the log (his own session, 2026-11-24 19:26Z)
+
+**What.** 593 made the noticed lines live and stopped drawing the subconscious entries of kind `nothing` and `said`. Asked whether he wants them back. **His words:** "Yes, I want those entries in the log." **Effect.** Brief 622: every subconscious entry is drawn, live and on load.
+
 ### 230. A research session has 16 lookups (his own session, 2026-11-24 19:26Z)
 
 **What.** Told where the figures came from: 8 is the engine's loop bound for every turn; 10 was set for a quiet-room research pass by task 258 on his 2026-10-23 words and was silently undercut by the 8; 16 and about 24 steps a day were the planning session's proposals. Offered a fixed 16 or a session that runs while it still finds something new. **His words:** "It becomes 16." **Effect.** Brief 621's bound for a research or inner-life pass is 16, his figure. The steps-a-day pressure (about 24) stays the planning session's, unremarked by him.

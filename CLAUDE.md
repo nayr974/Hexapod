@@ -60,7 +60,11 @@ row). `docs/rules/turn-latency-invariants.md` before latency or engine work.
 ## The rules with teeth (damage, not style)
 
 - SECRETS: in gitignored `.env`; never committed, sourced, echoed, grepped or
-  put on a command line or in a peer message; a non-executing parser reads
+  put on a command line; never in a peer message, EXCEPT a secret Ryan himself
+  hands to a session, which may pass between the sessions' chat messages only
+  (decisions 195, 225: the chat sessions are ephemeral) and is still never
+  committed, logged, repeated in a DONE or put on a command line; a
+  non-executing parser reads
   them; `/proc/PID/environ` is read for ONE name and only that name printed;
   `git status` before every push. CONSOLE_TOKEN and the Roon token are never
   printed. A server binds to its consumer's one address, never `0.0.0.0`.
