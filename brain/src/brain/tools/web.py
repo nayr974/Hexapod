@@ -178,6 +178,11 @@ ROUTE_REFUSED_HL_S = 1800.0
 #: in words. A reading pass that found nothing and carries one LOST ITS SOURCE
 #: (`mind.goals.lost_sources`): its step is not an attempt made.
 UNREAD = "unread"
+#: BRIEF 611: the key an EMPTY search carries its query in, in words ("the
+#: search for '<query>' found nothing"). A reading pass whose every search came
+#: back empty and that read nothing else brought nothing back to read
+#: (`inner_life.unread_of`): its step is not an attempt made with a source.
+FOUND_NOTHING = "found_nothing"
 #: BRIEF 608 (decision 216): what a read a reply took returns. The pass that
 #: made it is aborted with it and runs again after the reply (598's scope).
 ABORTED_FOR_REPLY = "stopped: a reply is coming"
@@ -466,6 +471,18 @@ def format_results(hits: Sequence[Mapping[str, Any]]) -> str:
     return "\n".join(lines)
 
 
+def empty_search(query: str) -> dict[str, Any]:
+    """BRIEF 611: a search every route answered empty, as a plain result the
+    model can act on: the query, that it found nothing, and to search again
+    with fewer, plainer words, so the next try differs. `FOUND_NOTHING`
+    carries it in words for the pass's accounting (`inner_life.unread_of`)."""
+    return {"ok": True, "count": 0, "query": query,
+            FOUND_NOTHING: f"the search for {query!r} found nothing",
+            "text": (f"The search for {query!r} found nothing. Search again with fewer, "
+                     "plainer words (a few key words, no quotes, not a whole sentence), "
+                     "or say nothing was found.")}
+
+
 def _no_results(text: str) -> bool:
     """ddgs 9.x raises "No results found." where 8.x returned []: an empty
     answer, not a refusal (`web.py:84`, carried)."""
@@ -501,7 +518,14 @@ def build(
         """BRIEF 608: the routes in their order, under the one search budget.
         The first that answers with results is the answer; a refusal is
         stamped on its route and the next is asked; an empty answer asks the
-        next too. All empty: no results. Nothing but refusals: unavailable."""
+        next too. All empty: no results. Nothing but refusals: unavailable.
+
+        BRIEF 611: an empty answer is NOT stamped on its route. The 129 empty
+        searches re-run from gx10-2 (`bench/611/`) found the routes, not the
+        queries, at fault -- mojeek and startpage empty even for one plain
+        word, yahoo empty on a query it answered two minutes later -- and an
+        empty answer cannot be told from an honest one, so it only asks the
+        next route; all empty is `empty_search`, which names the query."""
         budget = float(config.web_search_timeout_s)
         started = time.monotonic()
         refused: list[str] = []
@@ -535,7 +559,7 @@ def build(
                         "route": route}
             empty = True
         if empty or not refused:
-            return {"ok": True, "count": 0, "text": "no results found"}
+            return empty_search(query)
         log.warning("web_search failed for %r on every route: %s", query,
                     "; ".join(refused)[:600])
         why = "; ".join(refused)

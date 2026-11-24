@@ -335,13 +335,15 @@ async def test_a_bad_search_argument_is_a_result_and_calls_nothing(arguments, ex
     assert called == []
 
 
-async def test_an_empty_result_list_is_ok_with_no_results_found():
+async def test_an_empty_result_list_is_ok_and_says_it_found_nothing():
     """`web.py:84`, carried: an empty search is a fact, not an error."""
     result = await search({"query": "x"}, lambda query, **kw: [])
-    assert result == {"ok": True, "count": 0, "text": "no results found"}
+    #: BRIEF 611: the empty result names its query and says to use fewer words.
+    assert result == web_tool.empty_search("x")
+    assert result["ok"] is True and result["count"] == 0 and "found nothing" in result["text"]
 
 
-async def test_ddgs_9s_no_results_exception_is_also_no_results_found():
+async def test_ddgs_9s_no_results_exception_is_also_found_nothing():
     """ddgs 9.x raises `DDGSException("No results found.")` where 8.x returned
     an empty list. The carried behaviour has to survive that change."""
     from ddgs.exceptions import DDGSException
@@ -350,7 +352,7 @@ async def test_ddgs_9s_no_results_exception_is_also_no_results_found():
         raise DDGSException("No results found.")
 
     result = await search({"query": "x"}, searcher)
-    assert result == {"ok": True, "count": 0, "text": "no results found"}
+    assert result == web_tool.empty_search("x")
 
 
 async def test_any_other_search_failure_is_a_result():

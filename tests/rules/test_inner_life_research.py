@@ -468,7 +468,7 @@ async def test_A_QUIET_PASS_RESEARCHES_AND_ITS_DETAIL_LANDS_ON_THE_ROW(store):
     #: and change nothing about what the model was told.
     sent = gateway.requests[0]
     wire = "\n".join(str(getattr(m, "content", m)) for m in sent.messages)
-    assert "At most 10 tool calls" in wire
+    assert f"At most {il.MAX_TOOL_CALLS_RESEARCH} tool calls" in wire  # 611: the engine's bound
     assert "NOBODY IS WAITING, SO TAKE THE TIME" in wire
     #: and it is still ambient traffic: a longer pass that outranked his
     #: voice would be the opposite of what 258 is for.

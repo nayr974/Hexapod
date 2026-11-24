@@ -1,0 +1,17 @@
+611 STEP 1 (read-only, gx10-1, one query; 2026-11-24T05:43:07.903Z from the box's clock):
+  sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro", uri=True)
+  SELECT id,ts,run_id,name,arguments,result,ms,error FROM tool_calls
+    WHERE name IN ('web_search','web_fetch') AND ts >= '2026-11-17'
+  callers: runs/turns by run_id (indexed runs_run, turns_run); the inner-life pass row
+    SELECT ts,json FROM ledger WHERE source='route' AND ts >= '2026-11-16'
+    (index ledger_source_ts), event mind.inner_life, joined on run_id in Python.
+  307 searches at read time; the 129 empty are those with tool_call id <= 4674 (608's count);
+  2 more empty after (4718, 4719, post-608, every route walked).
+  Empty = result ok true and count 0. No route is recorded on any empty row: pre-608 ddgs
+  "auto" records none, and 608's walk names a route only on an answer.
+re-run (gx10-2, sequential, 2 s pause, 608's production walk via web.build(...)["web_search"],
+  ctx session_id bench-611, a wrapper around web._route_search recording each route's outcome):
+  PYTHONPATH=brain/src:mind/src:body/src:perception/src .venv/bin/python bench611.py empties129.json rerun-129.jsonl
+  ddgs 9.16.0, timeout 8 s, 05:44:08Z to 05:50:10Z -> rerun-129.jsonl
+plain-query probe (4 requests, 05:50:34Z..): web._route_search per route -> probe-plain-queries.jsonl
+empties-129-sorted.tsv: the 129 sorted by caller, then words; now_count/now_route from the re-run.

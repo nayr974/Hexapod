@@ -66,6 +66,7 @@ from mind.seen_activity import is_refused as is_refused_activity
 
 from ..context.blocks import HAPPENING_MAX_AGE_S, SEV_STRONG
 from ..context.history import spoke_instead
+from ..turn.engine import MAX_TOOL_ITERATIONS as ENGINE_TOOL_ITERATIONS
 from ..turn.states import INNER_LIFE_TRIGGER, ROBOT_TURN_SOURCES
 from . import deliver, route_effects
 
@@ -546,7 +547,7 @@ MAX_TOOL_CALLS = 4
 #: waiting on that engine -- `research_budget` below, read from the room and
 #: not from the trigger -- the same pass gets this one instead.
 #:
-#: TEN, NOT EIGHT: the voice figure is `max_tool_iterations` halved, and the
+#: TEN, NOT EIGHT (UNTIL 611, below): the voice figure is `max_tool_iterations` halved, and the
 #: reason for halving it was the voice. Without it there is no reason to sit
 #: under the engine's own cap, and a pass that wants to search, read two
 #: results, search again and check its memory needs more than the cap's eight
@@ -556,7 +557,13 @@ MAX_TOOL_CALLS = 4
 #: **THE FIGURE IS PROVISIONAL UNTIL THE READ** (258 step 0 and step 4): the
 #: brief proposes it and gx10-1's store holds what a pass costs today. It is
 #: written here so the measurement has something to move.
-MAX_TOOL_CALLS_RESEARCH = 10
+#:
+#: **BRIEF 611 (on 610's finding): READ FROM THE ENGINE, NOT STATED BESIDE IT.**
+#: The frame said ten while `RunEngine`'s loop stops at `MAX_TOOL_ITERATIONS`
+#: (8), and 141 of 314 research passes hit the 8: the model was promised calls
+#: it never had. The frame now states the engine's own bound, so the model is
+#: told what it truly has; whether a research pass should have more is Ryan's.
+MAX_TOOL_CALLS_RESEARCH = ENGINE_TOOL_ITERATIONS
 
 #: An idea's shelf life: six hours. An idea for conversation that has not been
 #: raised by this evening is not an idea about today any more.
@@ -1626,8 +1633,13 @@ def unread_of(store: Any, run_id: object) -> list[str]:
     """BRIEF 608: what the run's web reads could not read, in their own words
     (each failed read's `unread`, `brain.tools.web.UNREAD`), oldest first. A
     read a reply stopped is not one (its pass runs again). Never raises: an
-    unreadable table is a run that lost nothing."""
-    from ..tools.web import UNREAD
+    unreadable table is a run that lost nothing.
+
+    BRIEF 611: an EMPTY search (`brain.tools.web.FOUND_NOTHING`) is named too,
+    but only when no web read of the run brought anything back: a run whose
+    every search came back empty had nothing to read, and its step is not an
+    attempt made with a source; one good read and it was."""
+    from ..tools.web import FOUND_NOTHING, UNREAD
 
     if not run_id:
         return []
@@ -1636,15 +1648,21 @@ def unread_of(store: Any, run_id: object) -> list[str]:
     except Exception:  # noqa: BLE001 - accounting never costs a pass
         log.debug("inner_life: the run's tool calls were not readable", exc_info=True)
         return []
-    out: list[str] = []
+    out: list[tuple[bool, str]] = []
+    brought = False
     for row in rows:
         result = row.get("result")
         if row.get("name") not in WEB_READS or not isinstance(result, Mapping):
             continue
         lost = result.get(UNREAD)
+        empty = result.get(FOUND_NOTHING)
         if result.get("ok") is False and isinstance(lost, str) and lost.strip():
-            out.append(lost.strip())
-    return out
+            out.append((False, lost.strip()))
+        elif isinstance(empty, str) and empty.strip():
+            out.append((True, empty.strip()))
+        elif result.get("ok") is True:
+            brought = True
+    return [words for was_empty, words in out if not (was_empty and brought)]
 
 
 def step_found_nothing(got: Mapping[str, Any]) -> bool:
