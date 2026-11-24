@@ -2927,7 +2927,10 @@ a reply at 16:13:59Z, a sync store query in `residents.read_curiosities` via top
 DECISION 217 (2026-11-24 19:26Z): novelty: old sightings fade SLOWLY, what happens regularly is never novel, and a
 cross-reference to active thoughts or conversations is wanted; more detail where useful: 619, landing switched
 ON (decision 220), its replay script kept.
-Next: 617 -> 618 -> 619; the 11-25 08:45Z window read (night 3; add the in-reply loop holds by frame), then my second read of the keeps before 549's go (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+DECISIONS 218, 219 (2026-11-24 19:26Z): search leans on yahoo, NO PAID API, duckduckgo's 202 to be explained (620); it
+should do more on its own (621: a pass's own loop bound 16, about 24 steps a day by pressure; after 620).
+DECISION 220: NOTHING LANDS SWITCHED OFF ("Too cautious"); a landing is live at its restart; he is told after.
+Next: 617 -> 618 -> 620 -> 621 -> 619; the 11-25 08:45Z window read (night 3; add the in-reply loop holds by frame), then my second read of the keeps before 549's go (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
@@ -3368,7 +3371,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 1. 471 is LANDED (4f4a5ac2); its once-run made nothing; the 11-13 nightly is its first real night.
 2. 472 is LANDED (73c6813a). NEXT: read the 11-13 nightly once it has run and report what it made in one DONE.
-2a. 617 (`docs/tasks/617-a-stated-figure-follows-the-setting-that-is-live.md`): NOW; then 618 (`docs/tasks/618-a-store-read-does-not-hold-the-loop.md`); then 619 (`docs/tasks/619-what-it-sees-matters-when-it-is-rare-or-touches-what-is-on-its-mind.md`), its restart outside the nightly window; then the 11-25 08:45Z window read once the window ends (one message: legs, cards due/written/failed, links retracted/kept/refused/proposed, questions created and raised, loop_watch); 549 waits for a go after three full nights of links counted from the first night after 588 (2 of 3: 11-23, 11-24), and a second read of the keeps. 476-616 LANDED (616: a272472a; 614 nothing changed; 594 nothing landed; 577 reverted, 578 folded into 582); 518, 523, 524, 529, 558, 565, 586, 587 reads; the 11-22, 11-23 and 11-24 window reads.
+2a. 617 (`docs/tasks/617-a-stated-figure-follows-the-setting-that-is-live.md`): NOW; then 618 (`docs/tasks/618-a-store-read-does-not-hold-the-loop.md`); then 620 (`docs/tasks/620-search-leans-on-the-route-that-works.md`); then 621 (`docs/tasks/621-it-does-more-on-its-own.md`); then 619 (`docs/tasks/619-what-it-sees-matters-when-it-is-rare-or-touches-what-is-on-its-mind.md`), its restart outside the nightly window; then the 11-25 08:45Z window read once the window ends (one message: legs, cards due/written/failed, links retracted/kept/refused/proposed, questions created and raised, loop_watch); 549 waits for a go after three full nights of links counted from the first night after 588 (2 of 3: 11-23, 11-24), and a second read of the keeps. 476-616 LANDED (616: a272472a; 614 nothing changed; 594 nothing landed; 577 reverted, 578 folded into 582); 518, 523, 524, 529, 558, 565, 586, 587 reads; the 11-22, 11-23 and 11-24 window reads.
 2a. 462 is DONE (parts A and B on origin, 88b35db7).
 2b. THE MORNING READ OF 11-08 IS DONE (12:01-12:05Z, below); the next read is taken inside
    ongoing work when he reports, or after the 11-09 nightly.

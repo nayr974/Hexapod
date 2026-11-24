@@ -13,6 +13,26 @@ each section.
 
 ## Answered
 
+### 230. A research session has 16 lookups (his own session, 2026-11-24 19:26Z)
+
+**What.** Told where the figures came from: 8 is the engine's loop bound for every turn; 10 was set for a quiet-room research pass by task 258 on his 2026-10-23 words and was silently undercut by the 8; 16 and about 24 steps a day were the planning session's proposals. Offered a fixed 16 or a session that runs while it still finds something new. **His words:** "It becomes 16." **Effect.** Brief 621's bound for a research or inner-life pass is 16, his figure. The steps-a-day pressure (about 24) stays the planning session's, unremarked by him.
+
+### 229. A rate limit on searches (his own session, 2026-11-24 19:26Z)
+
+**What.** Told that a research session makes up to 8 lookups (16 proposed) and that duckduckgo answers the robot with a 202. **His words:** "There should probably be a rate limit on searches if we're doing 8-16 lookups? No wonder duck duck go is erroring" **Effect.** Brief 620 carries it: one pacer per search host with a minimum gap between requests across all callers; one route asked per search, the next only on a refusal or an empty; a reply's own search goes ahead of waiting research searches. Whether pacing alone brings duckduckgo back is tested, not assumed.
+
+### 220. Nothing lands switched off (his own session, 2026-11-24 19:26Z)
+
+**What.** Brief 619's safeguards as told to him included landing the reworked novelty behind a switch, off, to be turned on after he had been told what he would see (the practice since decision 181). **His words:** "Re: safeguards. I don't want things landing switched off. Too cautious" **Effect.** A landing is live at its restart. No brief lands a feature behind a switch that is off; 619 is amended. He is still told in plain words what changed, when it is live, not before. This revises 181's telling-before-switch-on.
+
+### 219. It should do more on its own (his own session, 2026-11-24 19:26Z)
+
+**What.** A research session has 8 lookups and 45% of sessions use them all; the robot takes about 10 research steps a day by the planning session's ruling in 590. Asked whether it should have more of either. **His words:** "Yes, I think it should do more on its own." **Effect.** Brief 621: a research or inner-life pass gets its own loop bound of 16 (a voice turn's stays 8); the shared step pressure is raised to about 24 steps a day; a step does not repeat a search that found nothing. The figures are the planning session's, his to change. Lands after 620.
+
+### 218. Search: lean into yahoo, no paid API (his own session, 2026-11-24 19:26Z)
+
+**What.** 611 found 129 of 300 searches empty because the public search routes refuse the robot; only yahoo answers. Offered: a paid API with a key, a self-hosted aggregator, or yahoo alone. **His words:** "Lean into the one that works, yahoo. I want to avoid a paid API. I'm surprised duckduckgo is being blocked?" **Effect.** Brief 620: yahoo first and made robust, paced by pressure; the routes that only refuse leave the walk; what duckduckgo's 202 is, and whether asking it differently works, is answered in the DONE and it is kept only if it returns results. No paid API, no key.
+
 ### 217. Novelty: old sightings fade slowly, the regular is never novel, cross-reference to active thoughts (his own session, 2026-11-24 19:26Z)
 
 **What.** 614 found the novelty measure of 592 yields about one notice a day and never clears, since nearly every scene has an exact copy among 104,629 stored; the replay shown to him before 592 was wrong. Put to him: let old sightings fade, lower the bar, richer descriptions, or leave it. **His words:** "Old sightings can fade, but things like \"puts down the mug\" should really never be novel so the fade should be slow so things that regularly happen dont' become novel. More detail or a cross-reference to active thoughts or conversations might be useful?" **Effect.** Brief 619: a slow fade in which what recurs on many days keeps its familiarity; a scene's want raised by its closeness to live curiosities, goals, concerns and recent conversation; a closer camera description only for a scene that is already a candidate, cancellable by a voice turn (216). It lands switched on (decision 220).
