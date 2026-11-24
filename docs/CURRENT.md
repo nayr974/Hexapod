@@ -2879,7 +2879,14 @@ turn of a pass says no lookup is possible (`engine.PASS_NO_LOOKUP`), no apology 
 FOUND: 141 of 314 research passes (45%) hit the engine's 8 while the research frame promises 10 tool calls.
 RULED: one number, the frame reads the engine's (added to 611); whether a pass gets more is PUT TO RYAN.
 611 LANDED (82a902ea, on origin 06:40:39Z 11-24, LIGHT; DONE to come).
-Next: the 611 DONE; 612; the 11-24 08:45Z window read (night 2; 33 legs) (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+611 DONE (2026-11-24 06:51Z; restart 06:41:02Z 11-24, ten minutes clean). The 129 empty searches: callers 60 curiosity,
+34 goal research, 31 other inner-life, 4 HIS voice turns; query shape explains nothing. CAUSE: THE ROUTES.
+Re-run on a bench session: 10 of 129 return results, all yahoo; google 403, duckduckgo 202, brave 429,
+mojeek/startpage empty even for a plain name (a disguised refusal), wikipedia page names only. Built: an empty
+result names the query and says fewer words; an all-empty step stamps no source; the research frame's figure
+is the engine's MAX_TOOL_ITERATIONS (8). ONLY YAHOO WORKS TODAY: a search service with a key is PUT TO RYAN.
+Noted: the 4-call frame states a number the engine does not enforce.
+Next: 612; the 11-24 08:45Z window read (night 2; 33 legs) (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
