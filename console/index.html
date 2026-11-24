@@ -411,6 +411,7 @@ figure.mint{margin:0 .6rem .4rem 0;display:inline-block;vertical-align:top}
 figure.mint img{max-width:18rem;max-height:14rem;border-radius:6px;display:block}
 .pcard input{min-width:0;flex:1}
 .cols2{display:grid;grid-template-columns:repeat(auto-fit,minmax(16rem,1fr));gap:1rem}
+.mchip.sc.quiet{color:var(--dim2);font-size:10px} .mchip.sc.said{color:var(--dim2);font-style:italic}
 .mchip.bad{color:var(--bad)} .mchip.wake{color:var(--warn)} .mchip.dim{color:var(--dim2)}
 body:not(.chatpinned) main{padding-bottom:4rem}
 body.chatpinned main,body.chatpinned header{padding-right:calc(24rem + .9rem)}
@@ -1560,7 +1561,9 @@ function transcript(log, opts) {
   const atBottom = () => log.scrollHeight - log.scrollTop - log.clientHeight < 60;
   const put = (node, follow) => {
     log.appendChild(node);
-    while (log.children.length > (opts.max || 300)) log.removeChild(log.firstChild);
+    //: 622: the budget is TURNS (`.msg`): a run of noticed lines never costs
+    //: a turn its place; what precedes the oldest kept turn goes with it.
+    while (log.querySelectorAll(":scope > .msg").length > (opts.max || 300)) log.removeChild(log.firstChild);
     if (follow) log.scrollTop = log.scrollHeight;
   };
   const bubble = (role, who, text, cls) => el("div", { class: "msg " + role + (cls ? " " + cls : "") },
@@ -1767,7 +1770,10 @@ function transcript(log, opts) {
         : "reachy" + (row.speech_outcome && row.speech_outcome !== "spoken" ? " · " + row.speech_outcome : "");
       who += " · " + clock(row.ts).slice(11, 19);
       if (opts.detail && row.run_id) who += " · " + String(row.run_id).slice(0, 10);
-      put(bubble(row.role, who, row.text || ""), follow);
+      const node = bubble(row.role, who, row.text || "");
+      //: 622: a `said` entry finds the turn it is tied to by this.
+      if (row.id != null) node.dataset.turn = row.id;
+      put(node, follow);
     },
     onDelta(d) {
       const id = d.run_id || "live";
@@ -1804,12 +1810,21 @@ function transcript(log, opts) {
       return node;
     },
     unpend(node) { t.pending = t.pending.filter(p => p.node !== node); },
-    //: 593: a chip, never a turn row; once per ledger id; `nothing` undrawn.
+    //: 593: a chip, never a turn row; once per entry id. 622: EVERY kind:
+    //: `nothing` one quiet line, `said` beside the turn that spoke it.
     noticed: new Set(),
     onNoticed(sc) {
-      if (!sc || sc.kind === "nothing") return;
+      if (!sc) return;
       if (sc.id != null) { if (t.noticed.has(sc.id)) return; t.noticed.add(sc.id); }
-      put(el("div", { class: "mchip sc", title: sc.filed ? "filed: " + sc.filed : "" },
+      if (sc.kind === "said") {
+        const node = el("div", { class: "mchip sc said", title: "heard into the stream" },
+          "noticed · said · t" + sc.turn_id);
+        const turn = log.querySelector('[data-turn="' + sc.turn_id + '"]');
+        if (turn) turn.after(node); else put(node, atBottom());
+      } else if (sc.kind === "nothing") {
+        put(el("div", { class: "mchip sc quiet" },
+          "noticed nothing" + (sc.filed ? " · filed " + sc.filed : "")), atBottom());
+      } else put(el("div", { class: "mchip sc", title: sc.filed ? "filed: " + sc.filed : "" },
         "noticed · " + (sc.kind || "?") + " " + (sc.strength ?? "?")
           + (sc.touches ? " · " + sc.touches : "") + " · " + (sc.thought || "(nothing)")),
         atBottom());
@@ -1867,7 +1882,7 @@ function transcript(log, opts) {
         //: BRIEF 457: the subconscious's stream, one quiet line per thought,
         //: in time order with the rest. 593: its ledger rows, for this period.
         for (const sc of ((iv || {}).subconscious || []))
-          items.push([sc.at ? new Date(sc.at * 1000).toISOString() : sc.ts, 2,
+          items.push([sc.at && sc.kind !== "said" ? new Date(sc.at * 1000).toISOString() : sc.ts, 2,
                       () => t.onNoticed(sc)]);
         //: Oldest first, and a tie broken by his line ahead of a pass: a pass
         //: is a thought ABOUT what was just said, so on an equal stamp it

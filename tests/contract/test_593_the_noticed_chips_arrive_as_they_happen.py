@@ -108,7 +108,8 @@ def test_an_entry_written_while_a_console_is_connected_is_pushed_ONCE(app, seede
     _write(fac, seeded, state, kind="nothing", strength=0, text=QUIET, now=now + 1)
 
     got = [e for e in _drain(connected) if e.name == "noticed"]
-    assert len(got) == 1, [e.data for e in got]
+    #: BRIEF 622: `nothing` is pushed too, after it (its own test is 622's).
+    assert [e.data["kind"] for e in got] == ["notice", "nothing"], [e.data for e in got]
     pushed = got[0].data
     assert pushed["thought"] == THOUGHT and pushed["kind"] == "notice"
     assert pushed["strength"] == 6 and pushed["at"] == pytest.approx(now)
@@ -139,15 +140,16 @@ def test_after_reset_stream_the_load_still_returns_the_earlier_entries(
 
     got = client.get("/api/mind/inner_life", headers=auth(),
                      params={"session": "inner_life", "limit": 40}).json()
-    chips = got["subconscious"]
-    assert [c["thought"] for c in chips] == [THOUGHT], chips
+    #: BRIEF 622: the robot's spoken turns are `said` entries too (622's).
+    chips = [c for c in got["subconscious"] if c["kind"] != "said"]
+    assert [c["thought"] for c in chips] == [THOUGHT, QUIET], chips
     from brain.console import mind_views
 
     assert (mind_views.NOTICED_SOURCE, mind_views.NOTICED_EVENT) == (
         _sc().LEDGER_SOURCE, _sc().LEDGER_EVENT)
     assert mind_views.NOTICED_NOTHING == _sc().KIND_NOTHING
-    #: `nothing` is not drawn: it is not returned.
-    assert all(c["kind"] != "nothing" for c in chips)
+    #: BRIEF 622: `nothing` is returned, and drawn (622's tests).
+    assert [c["kind"] for c in chips] == ["notice", "nothing"]
     assert chips[0]["at"] == pytest.approx(now) and chips[0]["ts"]
 
 
@@ -178,4 +180,4 @@ def test_an_entry_is_never_returned_by_the_turns_query_nor_drawn_as_one(
     assert "onRow" not in sub and "onNoticed" in sub
     body = page.split("onNoticed(sc) {", 1)[1].split("\n    },", 1)[0]
     assert "mchip sc" in body and "onRow" not in body and "bubble(" not in body
-    assert '"nothing"' in body, "a `nothing` entry is refused by the drawer too"
+    assert '"nothing"' in body, "a `nothing` entry has its own line (622)"
