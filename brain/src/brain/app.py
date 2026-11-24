@@ -90,6 +90,7 @@ from zoneinfo import ZoneInfo
 from . import __version__
 from .boot_probes import BootProbes
 from .context import blocks as _blocks
+from .context import history as _history_mod
 from .context.align import DEFAULT_TIER_A_LOG, AlignmentError, alignment_health
 from .context.emotion_tags import BRACKET_COUNTS
 from .context.history import DEFAULT_FOLD_BACKSTOP_BLOCKS as HISTORY_FOLD_BACKSTOP_BLOCKS
@@ -6468,8 +6469,11 @@ class Brain:
             usage = completion.usage
             # A reply cut at `max_tokens` ends mid-sentence; drop that line
             # rather than put half a sentence in the system prompt.
+            #: BRIEF 615: and keeps its first `SUMMARY_LINES` lines, the
+            #: figure the request states (read at call time).
             body = summary_body(completion.text or "",
-                                drop_partial=completion.finish_reason == "length")
+                                drop_partial=completion.finish_reason == "length",
+                                lines=_history_mod.SUMMARY_LINES)
             #: BRIEF 604: A FOLD CARRIES THE TURNS IT FOLDS. An output not
             #: made from the turns it replaces -- the prior summary handed
             #: back unchanged, as Tier A did five times on 11-23 -- is not

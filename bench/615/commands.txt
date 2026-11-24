@@ -1,0 +1,25 @@
+Brief 615 bench, raw output only (gx10-2 worktree w615, base b8c6658f; the code of planning's
+ruling (b): "at most 10 short lines" read from SUMMARY_LINES and the reply cut to its first 10,
+the note so far cut to its last 5). Harness in the session scratch dir (send615.py, build.py,
+score615.py), not here. One bench session of its own (`user: bench615`), every request ONE at a
+time, sequential, under the brain's published hold (gx10-1 $XDG_RUNTIME_DIR/hexapod/
+speech-onset.json: `busy` or `reply_coming` inside its deadline): none started while it was up;
+one in flight when it rose was to be aborted by closing its connection and re-sent.
+temperature 0, enable_thinking false, max_tokens 256, priority 1; no store write.
+MemAvailable floor 20 GiB checked before each request on each box it read.
+Tier B: 192.168.88.3:8004 (tier-b, Qwen3.6-35B-A3B), sender on gx10-2, hold streamed over ssh.
+  tierB.jsonl  from 13:41:56Z, wall 232.4 s: fixture arm 1 + 102 + rerun-alone 3 = 106 calls,
+  0 aborted.
+Tier A: gx10-1 127.0.0.1:18300 (qwen3.8-flash-next, port from container qwen38-flash's argv),
+  sender piped over ssh to gx10-1's python3, hold read from the file there.
+  tierA.jsonl  from 13:46:03Z, wall 748.1 s: hard-edge fixture arm 1 + 102 + rerun-alone 3 =
+  106 calls, 0 aborted.
+Inputs: 605's 102 echoed inputs (bench/605/commands.txt), the same priors and turn lines, built
+with this tree's summary_messages (robot "Reachy"); rerun-alone on 605's 3 (6653096, 6736429,
+7154997). Echo = 605's rule (body == prior) on the body as the brain now makes it (first 10
+lines), plus body == the note as shown (its last 5 lines).
+  new shape:  Tier A 0/102 echo (605: 2), Tier B 0/102 (605: 1); nothing-new 0 and 0.
+  rerun alone: 0/3 and 0/3.
+  reply cut at 256 tokens: Tier A 1/102 (605: 2), Tier B 0/102 (605: 2).
+  replies over 10 lines (cut to 10 by the clip): Tier A 5/102, Tier B 1/102.
+Fixture (tests/fixtures/fold_605_recorded.json): the two "fixture:" rows, b: and a:.

@@ -24,13 +24,16 @@ prompt's history unsummarised, one WARNING with the count, so the reply can
 be made.
 
 The recorded fixture (`tests/fixtures/fold_605_recorded.json`) holds the
-05:07Z fold's room lines and Tier A's replies (qwen3.8-flash-next on gx10-1,
-temperature 0, thinking off) to the two requests this file's first test
-builds: the pre-605 shape, which Tier A answered with the prior summary
-unchanged, and the 605 shape. The double answers a request by its digest, so
-a change to either shape is a fixture to re-record, never a silent pass. To
-re-record: run the first test with `HEXAPOD_605_DUMP=<file>` set, send each
-dumped request to Tier A, and put the replies under their digests.
+05:07Z fold's room lines and the models' replies (temperature 0, thinking off)
+to the request this file's first test builds, keyed by the tier that writes
+the fold and the request's digest: Tier B's (gx10-2) for the fold in the gaps,
+which is where 602 sends it, and Tier A's (gx10-1) for the hard-edge arm,
+where it stays. The double answers a request by tier and digest, so a change
+to the shape is a fixture to re-record, never a silent pass. To re-record: run
+the first test with `HEXAPOD_605_DUMP=<file>` set, send each dumped request to
+the tier it names, and put the replies under `<tier>:<digest>`. Re-recorded by
+615 (the note so far shown as its last lines); 605's own recording, of the
+pre-605 echo and its fix on Tier A, is in git at d21ca337.
 
 Each test here was seen RED on 6a048de4's code (5c3fc599, origin/main).
 """
@@ -66,9 +69,9 @@ def digest(messages) -> str:
 
 
 def _record(brain) -> None:
-    """The fold's model is the recording: each request is answered by Tier A's
-    reply to that exact request, and an unrecorded one by the prior summary
-    unchanged, so no unrecorded shape can pass."""
+    """The fold's model is the recording: each request is answered by the
+    reply its tier gave to that exact request, and an unrecorded one by the
+    prior summary unchanged, so no unrecorded shape can pass."""
     gw = brain.gateway
     replies = FIXTURE["replies"]
     gw.unrecorded = []
@@ -77,11 +80,12 @@ def _record(brain) -> None:
         if (req.tags or {}).get("consumer") != "history_summary":
             return type(gw).stream_turn(gw, req)
         gw.completions.append(req)
-        key = digest(req.messages)
+        key = f"{req.tier}:{digest(req.messages)}"
         dump = os.environ.get("HEXAPOD_605_DUMP")
         if dump:
             with open(dump, "a", encoding="utf-8") as fh:
-                fh.write(json.dumps({"digest": key, "messages": req.messages}) + "\n")
+                fh.write(json.dumps({"key": key, "tier": req.tier,
+                                     "messages": req.messages}) + "\n")
         if key not in replies:
             gw.unrecorded.append(key)
         gw.text = replies.get(key, PRIOR)
@@ -123,17 +127,25 @@ def _folded(req) -> list[str]:
 
 
 @pytest.mark.asyncio
-async def test_the_reshaped_fold_on_the_recorded_echo_names_the_new_turns(store, monkeypatch):  # noqa: F811
+@pytest.mark.parametrize("edge", [False, True], ids=["tier b, in the gaps", "tier a, hard edge"])
+async def test_the_reshaped_fold_on_the_recorded_echo_names_the_new_turns(
+        store, monkeypatch, edge):  # noqa: F811
     """The 05:07Z echo's input, the model's recorded replies. Before 605 the
     request put the prior summary at the head of the conversation to recap and
-    Tier A handed it back (recorded): refused, nothing learned. Now the turns
-    are what the model is asked about and its recap names them."""
+    Tier A handed it back (recorded at d21ca337): refused, nothing learned. Now
+    the turns are what the model is asked about and its recap names them, on
+    Tier B in the gaps and on Tier A at the hard edge."""
     _seed_prior(store)
-    brain, clock = _brain(store, monkeypatch)
+    brain, clock = _brain(store, monkeypatch, tier_b=True)
+    if edge:
+        brain._tier_a_max_model_len = 131_072
+        brain.engine = SimpleNamespace(last_prompt_tokens={SESSION: 130_500}, max_tokens=1_024)
+        assert brain._history_at_hard_edge(SESSION)
     _record(brain)
     await _prior_then_room(brain, store, clock)
     region = brain.assembler.histories[SESSION]
     req = brain.gateway.completions[-1]
+    assert req.tier == ("a" if edge else "b")
     assert _folded(req), "the fold was given the room's lines"
     assert brain.gateway.unrecorded == [], "a request shape the fixture never recorded"
 

@@ -579,6 +579,17 @@ SUMMARY_INSTRUCTION = (
 #: line budget so the note so far is shortened to make room for them. On the
 #: 102 echoed inputs replayed (bench/605): Tier A 60 echoes in the old shape,
 #: 2 in this one; Tier B 27 and 1; the rerun over the turns alone, 0 of 3.
+#:
+#: BRIEF 615: THE STATED LINES ARE THE LINES IT KEEPS. 605's finding was that a
+#: long prior note is what gets echoed, and its request said "shorten the note
+#: so far to at most 5 lines" while showing the model all of it. Now the note is
+#: CUT to its last `SUMMARY_PRIOR_LINES` lines before it is shown
+#: (`fold_note`), and the request states that constant. And the recap's own
+#: length, by planning's ruling (b): the fold's reply is cut to its FIRST
+#: `SUMMARY_LINES` lines, oldest first, before it is used
+#: (`summary_body(lines=)`, from `Brain.summarise_history`), and both requests
+#: state that constant. Without a stated length, 19 of 102 Tier A folds and 13
+#: of Tier B's ran to the 256-token cut (bench/615 at c5af92d0; 605: 2 and 2).
 SUMMARY_PRIOR_HEADING = (
     "My note so far on this conversation. It covers what was said before the "
     "lines below, and it is out of date:"
@@ -587,18 +598,35 @@ SUMMARY_SINCE_HEADING = "What has been said since my note, oldest first, one lin
 SUMMARY_EXTEND_INSTRUCTION = (
     "Rewrite my note so it covers what has been said since. At most "
     "{sentences} short lines, oldest first, in the first person as {robot}: "
-    "shorten the note so far to at most {kept} lines and give the rest to what "
-    "has been said since -- what they said and what I said, both sides, in my "
+    "keep the note so far to at "
+    "most {kept} lines and give the rest to what has been said since -- what "
+    "they said and what I said, both sides, in my "
     "own voice (\"I asked\", \"they told me\", \"I said\"). Keep names, "
     "numbers, preferences, commitments and anything the person asked to have "
     "remembered. Add nothing that is in neither."
 )
+
+#: BRIEF 615: how much of the note so far a fold is shown, in lines: its LAST
+#: ones, the newest. The clip `fold_note` applies and the figure the request
+#: states ("keep the note so far to at most N lines"). Five is the share 605's
+#: request already asked the model to keep of its ten-line budget.
+SUMMARY_PRIOR_LINES = 5
+
+
+def fold_note(prior: str) -> str:
+    """BRIEF 615: the note so far as a fold is shown it: its last
+    `SUMMARY_PRIOR_LINES` non-blank lines (read at call time)."""
+    lines = [line for line in (prior or "").strip().splitlines() if line.strip()]
+    return "\n".join(lines[-max(1, int(SUMMARY_PRIOR_LINES)):])
+
 
 #: BRIEF 605: the joint between a summary and the block a refused fold's rerun
 #: wrote from the new turns alone (`SessionHistory.begin_summary`).
 SUMMARY_JOIN = "\n"
 
 #: How many lines the summary may run to, and the token bound on the reply.
+#: BRIEF 615: the first is now a clip (`summary_body(lines=)` keeps the
+#: reply's first `SUMMARY_LINES`) and the figure the request states.
 #: `BRAIN_HISTORY_SUMMARY_MAX_TOKENS` is the second one's knob: it has to fit
 #: inside one block (1,568 tokens on gx10-1) with room for the turns that
 #: arrive while the call is in flight, or the summary would not shrink the
@@ -612,7 +640,7 @@ SUMMARY_JOIN = "\n"
 #: 29,692 ms, 10.3 tok/s -- so 384 tokens is **37-40 s of decode alone**
 #: against a 30 s deadline that could never cover it. 256 tokens is ~25-27 s,
 #: and the deadline below now pays for it explicitly rather than hoping.
-DEFAULT_SUMMARY_LINES = 10
+SUMMARY_LINES = 10
 DEFAULT_SUMMARY_MAX_TOKENS = 256
 
 #: `BRAIN_HISTORY_SUMMARY_DEADLINE_S`, and since task 14 Part D.10 it is a
@@ -1106,8 +1134,7 @@ def _iso_minus(stamp: str, seconds: float) -> str | None:
     return lo.strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
 
 
-def summary_messages(region_text: str, *, lines: int = DEFAULT_SUMMARY_LINES,
-                     chars: int = SUMMARY_INPUT_CHARS,
+def summary_messages(region_text: str, *, chars: int = SUMMARY_INPUT_CHARS,
                      robot: str = DEFAULT_ROBOT_LABEL,
                      prior: str = "") -> list[dict[str, str]]:
     """The whole summary prompt: the region's text in, a bounded recap out.
@@ -1131,23 +1158,27 @@ def summary_messages(region_text: str, *, lines: int = DEFAULT_SUMMARY_LINES,
     about them (`SUMMARY_EXTEND_INSTRUCTION`; why at its definition). With no
     prior -- the day's first fold, or a refused fold's rerun over the new
     turns alone -- the request is the recap of `region_text` it always was.
+
+    BRIEF 615: the note is shown as `fold_note` cuts it, its last
+    `SUMMARY_PRIOR_LINES` lines, and the request states that number.
     """
     body = (region_text or "")[:chars]
     name = robot or DEFAULT_ROBOT_LABEL
-    note = (prior or "").strip()
+    note = fold_note(prior)
     if note:
-        kept = max(1, int(lines) // 2)
+        kept = max(1, int(SUMMARY_PRIOR_LINES))
         return [
             {"role": "system", "content": SUMMARY_SYSTEM.format(robot=name)},
             {"role": "user",
              "content": SUMMARY_PRIOR_HEADING + "\n\n" + note + "\n\n"
              + SUMMARY_SINCE_HEADING + "\n\n" + body + "\n\n"
-             + SUMMARY_EXTEND_INSTRUCTION.format(sentences=lines, kept=kept, robot=name)},
+             + SUMMARY_EXTEND_INSTRUCTION.format(sentences=int(SUMMARY_LINES), kept=kept,
+                                                 robot=name)},
         ]
     return [
         {"role": "system", "content": SUMMARY_SYSTEM.format(robot=name)},
         {"role": "user",
-         "content": SUMMARY_INSTRUCTION.format(sentences=lines, robot=name)
+         "content": SUMMARY_INSTRUCTION.format(sentences=int(SUMMARY_LINES), robot=name)
          + "\n\n" + body},
     ]
 
@@ -1187,7 +1218,7 @@ def approx_region_tokens(text: str, scale: float = 1.0) -> int:
 
 
 def summary_body(text: str, *, limit: int = SUMMARY_OUTPUT_CHARS,
-                 drop_partial: bool = False) -> str:
+                 drop_partial: bool = False, lines: int | None = None) -> str:
     """What the model sent back, made safe to put in the system message.
 
     `_collapse` per line -- the same anti-injection guard a replayed turn gets,
@@ -1202,6 +1233,11 @@ def summary_body(text: str, *, limit: int = SUMMARY_OUTPUT_CHARS,
         # the last line is half a sentence. One line of a ten-line
         # condensation is a cheaper loss than a fragment in the system prompt.
         kept = kept[:-1]
+    if lines is not None:
+        #: BRIEF 615, planning's ruling (b): a fold's reply keeps its first
+        #: `lines` lines, oldest first -- the figure its request states. After
+        #: the partial line goes, so a cut reply keeps whole lines.
+        kept = kept[:max(1, int(lines))]
     return _clip("\n".join(kept), limit)
 
 
@@ -2224,7 +2260,9 @@ class SessionHistory:
             return "it was not made from the turns the region holds"
         if int(upto_row_id) > claim[1]:
             return "it would fold turns its input did not carry"
-        if self.summary and body == self.summary:
+        #: BRIEF 615: the model is shown the note cut to its last lines
+        #: (`fold_note`), so that clip handed back is the same echo.
+        if self.summary and body in (self.summary, fold_note(self.summary)):
             return "it is the prior summary unchanged"
         return None
 

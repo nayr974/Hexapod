@@ -318,6 +318,22 @@ FIGURES: tuple[Figure, ...] = (
            r"at most \{(?P<expr>[^}]+)\} \(a week\)",
            lambda: _m("mind.intentions").TIMER_MAX_MIN,
            "intentions: in_minutes over TIMER_MAX_MIN is refused"),
+    # ---- the history fold (615) ----------------------------------------
+    *(Figure(f"the fold's recap lines ({label})", "brain/src/brain/context/history.py",
+             r"[Aa]t most (?P<n>\d+) short lines",
+             lambda: _m("brain.context.history").SUMMARY_LINES,
+             "app: summary_body(lines=SUMMARY_LINES) keeps the reply's first lines",
+             render=(lambda p=prior: _m("brain.context.history").summary_messages(
+                 "reachy: hello", prior=p)[-1]["content"]),
+             covers=r"[Aa]t most \{sentences\} short lines")
+      for label, prior in (("turns alone", ""), ("extending the note", "I noted one thing."))),
+    Figure("the fold's note so far, lines", "brain/src/brain/context/history.py",
+           r"keep the note so far to at most (?P<n>\d+) lines",
+           lambda: _m("brain.context.history").SUMMARY_PRIOR_LINES,
+           "summary_messages shows the prior note cut to its last SUMMARY_PRIOR_LINES",
+           render=lambda: _m("brain.context.history").summary_messages(
+               "reachy: hello", prior="I noted one thing.\nI noted another.")[-1]["content"],
+           covers=r"to at most \{kept\} lines"),
     # ---- the persona files and the subconscious ------------------------
     Figure("the room model's freshness (TOOLS.md)", "prompts/TOOLS.md",
            r"freshness window is (?P<n>\d+) s\)",
@@ -371,17 +387,6 @@ ALLOWED: tuple[tuple[str, str, str], ...] = (
      "the console API's refusal, never sent to a model"),
     ("brain/src/brain/integrations/roon.py", r"0 to \{volume_cap\} percent",
      "interpolated from the cap the executor refuses past (`volume_cap`)"),
-    #: BLOCKED (613): nothing clips the fold to these lines (its output is
-    #: bounded by `DEFAULT_SUMMARY_MAX_TOKENS` alone), so the figure is advice
-    #: and the brief says reword it; but 605's recorded fixture answers the
-    #: fold by the digest of these exact bytes, and re-recording needs Tier A
-    #: on gx10-1. Left, named in the DONE.
-    ("brain/src/brain/context/history.py", r"at most \{sentences\} short lines",
-     "BLOCKED: 605's recorded fixture pins the fold's bytes"),
-    ("brain/src/brain/context/history.py", r"At most \{sentences\} short lines",
-     "BLOCKED: 605's recorded fixture pins the fold's bytes"),
-    ("brain/src/brain/context/history.py", r"at most \{kept\} lines",
-     "BLOCKED: 605's recorded fixture pins the fold's bytes"),
 )
 
 
@@ -476,3 +481,15 @@ def test_the_figures_read_from_constants_left_the_sealed_head_alone():
     assert predict.SYSTEM.startswith(
         "You forecast what happens in a home in the next fifteen minutes.")
     assert "between 0.05 and 0.95" in predict.SYSTEM
+
+
+def test_the_walk_covers_the_history_fold():
+    """BRIEF 615: the fold's figures were the last ones 613 left out (ALLOWED
+    as BLOCKED). The walk now reads them: a registered figure for the note so
+    far, the scan meeting history.py's bound-phrased figures, and no allowance
+    left standing for that module."""
+    rel = "brain/src/brain/context/history.py"
+    assert [f for f in FIGURES if f.source == rel], "no figure of the fold is registered"
+    assert not [a for a in ALLOWED if a[0] == rel], "history.py still has an allowance"
+    hits = [hit for src, _text, hit in _hits() if src == rel]
+    assert hits, "the scan never met the fold's figures"

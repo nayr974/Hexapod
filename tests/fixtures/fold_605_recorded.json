@@ -1,5 +1,5 @@
 {
- "source": "Tier A on gx10-1 (qwen3.8-flash-next, /v1/chat/completions, temperature 0, enable_thinking false, max_tokens 256), 2026-11-23, brief 605: the replies to the two requests test_605's first test builds, keyed by sha256 of the messages",
+ "source": "brief 615 re-recording (bench session bench615, sequential, under the brain's published hold): Tier B on gx10-2 (tier-b, Qwen3.6-35B-A3B, 192.168.88.3:8004) for the fold in the gaps and Tier A on gx10-1 (qwen3.8-flash-next, 127.0.0.1:18300) for the hard-edge arm; /v1/chat/completions, temperature 0, enable_thinking false, max_tokens 256: the replies to the request test_605's first test builds, keyed by <tier>:<sha256 of the messages>. 605's Tier A recording is in git at d21ca337",
  "room": [
   "Um I'm gonna take the mark eight random combats for one HP enemies. Okay.",
   "Okay.",
@@ -33,11 +33,11 @@
   "wonderful"
  ],
  "replies": {
-  "1e7b031ee4c4eb700c6539d5fbf926ea09d1b86d1b6e1d684d8b89e29371ddff": "I noted Ryan scratching his shoulder during the Audi video talk.\nI recalled March 13-24 plans with Chester and Dad.\nI remembered centralizing contracts after 10 years.\nI heard about Mom's pills and green motherboard confusion.\nI listened to chatter on capacitors, a weapon, and painterloader hay.\nI heard \"chef territory\" regarding appliances and pasta boiling.\nI noted complaints about chewy, salty, greasy farmers sausages.\nI said I'd stop bringing up Wingspan and focus on Slide.\nI said I was muting my microphone.\nI heard room chatter about elites, damage, and a battle plan.",
-  "21d5133b41954ba2c69383e1cac89cb444bcd5898d2572b8798381464b0b894d": "I noted Ryan scratching his shoulder and March 13-24 plans with Chester and Dad.\nI recalled centralizing contracts and heard about Mom's pills and green motherboard confusion.\nI listened to chatter on capacitors, a weapon, and painterloader hay.\nI heard \"chef territory\" regarding appliances and complaints about chewy, salty, greasy farmers sausages.\nI said I'd stop bringing up Wingspan, focus on Slide, and mute my microphone.\nI heard room chatter about elites, damage, and a battle plan.\nI heard someone taking mark eight random combats for one HP enemies.\nI heard them reject an extra card but accept another, noting many things to kill with.\nI heard them say they had no attacks left, then two, mentioning L and B.\nI heard them ask about Kira, note a guy who can hurt, and ask if I was in my Honorable.\nI heard them say they were just wonderful and never gonna be not wonderful."
+  "a:98859eef8e1b01820543ea5662a606b9837d7299794d0ec343dedb5e1a7f7492": "I heard \"chef territory\" regarding appliances and pasta boiling.\nI noted complaints about chewy, salty, greasy farmers sausages.\nI said I'd stop bringing up Wingspan and focus on Slide.\nI said I was muting my microphone.\nI heard room chatter about elites, damage, and a battle plan.\nI heard someone taking Mark Eight random combats for one HP enemies.\nI heard debate over an extra card, initially rejected then accepted.\nI heard complaints about having no attacks left.\nI heard mention of L and B moves and a character named Kira.\nI heard someone say they are \"wonderful and never gonna be not wonderful.\"",
+  "b:98859eef8e1b01820543ea5662a606b9837d7299794d0ec343dedb5e1a7f7492": "I noted the shift to Mark 8 random combats for one HP enemies.\nThey confirmed the choice, then rejected an extra card, preferring the current one.\nThey listed many things to kill enemies with, then admitted having no attacks.\nI asked how we could proceed, noting we had done L and B.\nThey identified Kira, noting the enemy is dangerous but manageable."
  },
  "shapes": {
-  "1e7b031ee4c4eb700c6539d5fbf926ea09d1b86d1b6e1d684d8b89e29371ddff": "pre-605 (6a048de4): the prior summary handed back",
-  "21d5133b41954ba2c69383e1cac89cb444bcd5898d2572b8798381464b0b894d": "605: the note extended"
+  "a:98859eef8e1b01820543ea5662a606b9837d7299794d0ec343dedb5e1a7f7492": "615: the note so far as its last lines, Tier A (the hard edge)",
+  "b:98859eef8e1b01820543ea5662a606b9837d7299794d0ec343dedb5e1a7f7492": "615: the note so far as its last lines, Tier B (in the gaps)"
  }
 }
