@@ -2850,7 +2850,11 @@ not exist) and is still a failure; noted, unbriefed.
 `camera_recovery.py` RUNG2_BUDGET_S is the sum of the daemon, start and camera ceilings (240 s, was 150);
 RUNG3_AFTER_S is computed from it; every end of the ladder names the failed step.
 607 LANDED (22398ea9, on origin 01:28:18Z 11-24, LIGHT; DONE to come).
-Next: the 607 DONE; 608; the 11-24 08:45Z window read (night 2; 33 legs) (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+607 DONE (2026-11-24 01:39Z; restart 01:28:37Z 11-24, one loop_watch 202 ms hold): `page_cards.py` drops a citation
+past the known lines and judges a sentence on its real lines; the existing second call names the valid
+numbers; the reply is kept on the `page_cards.pass` row. RULED: re-asking when EITHER gist or summary rests on
+nothing stands (a card needs both, 575).
+Next: 608; the 11-24 08:45Z window read (night 2; 33 legs) (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
