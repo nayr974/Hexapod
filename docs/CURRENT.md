@@ -2855,7 +2855,14 @@ past the known lines and judges a sentence on its real lines; the existing secon
 numbers; the reply is kept on the `page_cards.pass` row. RULED: re-asking when EITHER gist or summary rests on
 nothing stands (a card needs both, 575).
 608 LANDED (40c9dc12, on origin 02:37:16Z 11-24, LIGHT; DONE to come).
-Next: the 608 DONE; 609; the 11-24 08:45Z window read (night 2; 33 legs) (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
+608 DONE (2026-11-24 02:48Z; restart 02:37:42Z 11-24). Since 11-17: searches 300 = 162 results, 129 EMPTY, 9 failed
+(TLS/timeout; no search 403 ever: the brief's premise was wrong); fetches 123 = 97 read, 26 failed (403 x11,
+404 x11, not-text x2, 503, DNS) over 19 hosts; all 28 failing runs were inner-life passes, 17 retried; 2 goal
+lookups lost their source and were stamped as attempts. Now: SEARCH_ROUTES fall through, a refused route
+skipped by pressure; `web.unread_page` plain result; SOURCE_LOST not stamped; `web.deferrable_read` aborts on
+reply_coming. Noted, unbriefed: 129 of 300 searches empty; inner_life WARNING "model called recall_memory but
+this request offered no tools" 13+ times since 11-21.
+Next: 609; the 11-24 08:45Z window read (night 2; 33 legs) (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
