@@ -39,6 +39,7 @@ from __future__ import annotations
 import ast
 import dataclasses
 import importlib
+import os
 import pathlib
 import re
 from collections.abc import Callable
@@ -50,7 +51,11 @@ REPO = pathlib.Path(__file__).resolve().parents[2]
 #: The prompt modules: everything under these is searched.
 SCAN_DIRS = ("brain/src/brain/mind_loop", "brain/src/brain/social", "brain/src/brain/tools",
              "brain/src/brain/turn", "brain/src/brain/context", "brain/src/brain/integrations",
-             "brain/src/brain/decision", "mind/src/mind")
+             "brain/src/brain/decision", "mind/src/mind",
+             #: BRIEF 617: perception's prompt sources (`gist.GIST_SYSTEM`,
+             #: `sev.PROMPT`), and the rest of the package with them, so a
+             #: prompt written in a new perception module is inside the scan.
+             "perception/src/perception")
 #: The persona and system files a model is sent (`bootstrap.ORDER`, the
 #: subconscious's and the appraiser's), minus the subconscious's builder note,
 #: which its loader strips before sending.
@@ -339,10 +344,6 @@ FIGURES: tuple[Figure, ...] = (
            r"freshness window is (?P<n>\d+) s\)",
            lambda: _m("brain.room_sight").ROOM_FRESH_S,
            "the room block is withheld past room_sight.ROOM_FRESH_S"),
-    Figure("the volume ceiling (TOOLS.md)", "prompts/TOOLS.md",
-           r"`roon_volume`, 0 to (?P<n>\d+),",
-           lambda: _m("brain.integrations.roon").VOLUME_CAP_DEFAULT,
-           "roon_volume refuses past volume_cap (ROON_VOLUME_CAP, default VOLUME_CAP_DEFAULT)"),
     Figure("the appraiser's impulse characters", "prompts/appraiser.md",
            r"<gut thought, <=(?P<n>\d+) characters>",
            lambda: _m("brain.mind_loop.appraise").IMPULSE_CHARS,
@@ -387,6 +388,17 @@ ALLOWED: tuple[tuple[str, str, str], ...] = (
      "the console API's refusal, never sent to a model"),
     ("brain/src/brain/integrations/roon.py", r"0 to \{volume_cap\} percent",
      "interpolated from the cap the executor refuses past (`volume_cap`)"),
+    #: BRIEF 617: perception's package is scanned whole; these strings are
+    #: never sent to a model.
+    ("perception/src/perception/objects.py", r"size ratio <= \{OBJECT_MATCH_SIZE_RATIO\}",
+     "the association rule in a `describe()` dict, never sent to a model"),
+    ("perception/src/perception/persistence.py", r"solo <= 1",
+     "a comment-like `why` in a `describe()` dict, never sent to a model"),
+    ("perception/src/perception/replay.py", r"(?:under|at least) \{ANON_WAKE_DWELL_S\} s",
+     "a replay check's verdict text, never sent to a model"),
+    ("perception/src/perception/sev.py", r"<=0\.2 = idle fidgeting",
+     "a band of the SIGNIFICANCE score the model gives (a field's value range), "
+     "not a limit on what it does"),
 )
 
 
@@ -493,3 +505,151 @@ def test_the_walk_covers_the_history_fold():
     assert not [a for a in ALLOWED if a[0] == rel], "history.py still has an allowance"
     hits = [hit for src, _text, hit in _hits() if src == rel]
     assert hits, "the scan never met the fold's figures"
+
+
+# ---- BRIEF 617: a stated figure follows the setting that is live ----------
+#
+# A figure above is read from the constant, but where an environment variable
+# overrides that constant the frame was built from the default while the
+# engine ran on the override. Each such figure is now read from ONE accessor
+# the engine side and the frame side both call; `OVERRIDES` sets each variable
+# in turn and asserts the frame states what the engine runs on.
+
+
+def _pass_frame(tmp_path, *, env: dict | None = None, engine=None) -> str:
+    """The research pass's frame as `InnerLife._frame_for` builds it, from a
+    `MindConfig` read off the environment the way the brain reads it."""
+    from brain.mind_loop import inner_life as il
+    from brain.mind_loop.loop import MindConfig, MindLoop
+    from brain.store import Store
+
+    cfg = MindConfig.from_env(dict(os.environ) if env is None else env)
+    with Store.open(tmp_path / "frame-617.db") as store:
+        loop = MindLoop(store=store, gateway=None, engine=engine, config=cfg,
+                        clock=lambda: 1_788_000_000.0)
+        return il.InnerLife(loop)._frame_for(il.quiet_trigger(0.5), research=True)
+
+
+def _engine_bound() -> int:
+    """What the brain builds `RunEngine` with: `Config.tool_max_iterations`
+    (`app.Brain` passes it as `max_tool_iterations`)."""
+    from brain.app import Config
+
+    return Config.from_env(dict(os.environ)).tool_max_iterations
+
+
+def _calls(text: str) -> int:
+    found = re.findall(r"At most (\d+) tool calls", text)
+    assert len(found) == 1, found
+    return int(found[0])
+
+
+@dataclasses.dataclass(frozen=True)
+class Override:
+    """One environment override of a stated figure: set `env` to `value`,
+    then what the model is told (`stated`) must equal what the code runs on
+    (`applied`), and both must be the override where the override is live."""
+
+    name: str
+    env: str
+    value: str
+    stated: Callable[[pathlib.Path], float]
+    applied: Callable[[], float]
+    follows: bool = True
+
+
+def _volume_stated(_tmp) -> float:
+    rx = r"Set a zone's volume, 0 to (\d+) percent\."
+    tool = _roon_volume()
+    return float(re.fullmatch(rx, tool.description).group(1))
+
+
+def _roon_volume():
+
+    from brain.integrations import roon
+    from brain.integrations.base import IntegrationStatus
+    from brain.integrations.secrets import IntegrationEnv
+
+    cap = roon._volume_cap(IntegrationEnv(dict(os.environ)))
+    return {t.name: t for t in roon.build_transport(
+        IntegrationStatus(name="roon"), "h:9330", None, volume_cap=cap)}["roon_volume"]
+
+
+def _volume_applied() -> float:
+    """The executor's refusal, driven: the highest percent it does not refuse
+    as over the cap."""
+    import asyncio
+
+    from brain.integrations import roon
+
+    tool = _roon_volume()
+    for percent in range(100, -1, -1):
+        got = asyncio.run(tool.executor({"zone": "Office", "percent": percent}, None))
+        if not (isinstance(got, dict) and got.get("reason") == roon.REASON_OVER_CAP):
+            return float(percent)
+    raise AssertionError("every percent refused")
+
+
+OVERRIDES: tuple[Override, ...] = (
+    Override("the research frame's tool calls", "BRAIN_TOOL_MAX_ITERATIONS", "5",
+             lambda tmp: _calls(_pass_frame(tmp)), _engine_bound),
+    #: The research knob sets no figure the engine keeps (nothing stops a
+    #: run at it), so with it set the frame still states the engine's bound.
+    Override("the research knob", "BRAIN_MIND_INNER_LIFE_RESEARCH_CALLS", "13",
+             lambda tmp: _calls(_pass_frame(tmp)), _engine_bound, follows=False),
+    Override("roon_volume's ceiling", "ROON_VOLUME_CAP", "35",
+             _volume_stated, _volume_applied),
+)
+
+
+@pytest.mark.parametrize("ov", OVERRIDES, ids=[o.name for o in OVERRIDES])
+def test_with_an_override_set_the_frame_states_what_the_engine_runs_on(ov, monkeypatch,
+                                                                         tmp_path):
+    monkeypatch.delenv(ov.env, raising=False)
+    default = float(ov.applied())
+    assert float(ov.stated(tmp_path)) == default, f"{ov.name}: unset, the frame is off"
+    monkeypatch.setenv(ov.env, ov.value)
+    applied, stated = float(ov.applied()), float(ov.stated(tmp_path))
+    assert stated == applied, (
+        f"{ov.name}: with {ov.env}={ov.value} the model is told {stated:g} "
+        f"and the code runs on {applied:g}")
+    assert applied == (float(ov.value) if ov.follows else default), (
+        f"{ov.name}: {ov.env}={ov.value} did not reach the code as expected")
+
+
+def test_the_research_frame_states_the_live_engines_bound(tmp_path):
+    """The console's `turn.tool_max_iterations` writes the running engine's
+    attribute; the frame is read from that same attribute, so it follows."""
+
+    class Engine:
+        max_tool_iterations = 3
+
+    assert _calls(_pass_frame(tmp_path, env={}, engine=Engine())) == 3
+
+
+def test_tools_md_states_no_volume_ceiling():
+    """TOOLS.md is a fixed file in the sealed head and cannot follow
+    `ROON_VOLUME_CAP`, so it names no ceiling; the tool's own description is
+    built from the resolved cap and states it."""
+    text = _file_text("prompts/TOOLS.md")
+    line = re.search(r"Volume is `roon_volume`[^.]*", text).group(0)
+    assert not re.search(r"\bto\s+\d+", line), line
+
+
+def test_the_walk_covers_perceptions_prompts():
+    """BRIEF 617: the scan reaches perception's prompt sources, meets their
+    bound-phrased figures, and every one is registered or allowed (the scan
+    test above). The gist states no word count nothing keeps."""
+    from perception import gist, sev
+
+    assert any(d.startswith("perception/") for d in SCAN_DIRS)
+    met = {src for src, _text, _hit in _hits()}
+    assert "perception/src/perception/sev.py" in met, "the scan never met sev's prompt"
+    for text in (gist.GIST_SYSTEM, sev.PROMPT):
+        bound = LIMIT.search(text)
+        assert bound is None or _covered(
+            "perception/src/perception/" + ("gist.py" if text is gist.GIST_SYSTEM
+                                            else "sev.py"), text, bound.group(0)), bound
+    words = re.compile(r"\b(?:\d+|" + "|".join(_WORDS) + r")\s+words?\b", re.I)
+    assert not words.search(gist.GIST_SYSTEM), words.search(gist.GIST_SYSTEM).group(0)
+    assert not words.search(sev.PROMPT), words.search(sev.PROMPT).group(0)

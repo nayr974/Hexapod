@@ -2296,15 +2296,16 @@ def test_a_one_sentence_gist_renders_a_scene_line_that_ends_on_its_full_stop():
     after it. So a single sentence LONGER than `GIST_MAX_CHARS` finds no
     terminator at all and falls through to the word-boundary ellipsis, exactly
     as the old three-sentence prose did. The length has to be asked for as well
-    as the sentence count, which is why `GIST_SYSTEM` says "at most twenty
-    words" and not merely "one sentence". Both halves are asserted below.
+    as the sentence count, which is why `GIST_SYSTEM` says "kept short" and
+    not merely "one sentence" (brief 617: in words, with no count nothing
+    keeps). Both halves are asserted below.
     """
     from brain.context.blocks import _clamp
     from perception.gist import GIST_SYSTEM
 
     # The prompt asks for the two things this render needs, in its own words.
     assert "one plain sentence" in GIST_SYSTEM.lower()
-    assert "twenty words" in GIST_SYSTEM.lower()
+    assert "kept short" in GIST_SYSTEM.lower()
 
     # 1. the answer that prompt asks for: one sentence, twenty words, inside
     #    the bound. It reaches the model whole, ending on its own full stop.

@@ -172,7 +172,12 @@ def test_THE_FRAME_THE_PASS_SENDS_IS_BUILT_FROM_THE_BUDGET_IT_RESOLVED(store):
     life = il.InnerLife(loop)
     trigger = il.quiet_trigger(0.5)
     assert "tool calls" not in life._frame_for(trigger, research=False)
-    assert "At most 13 tool calls" in life._frame_for(trigger, research=True)
+    #: BRIEF 617: the knob is no bound the engine keeps, so the frame states
+    #: the engine's own; with a running engine, that engine's attribute.
+    assert (f"At most {il.MAX_TOOL_CALLS_RESEARCH} tool calls"
+            in life._frame_for(trigger, research=True))
+    loop.engine = type("Engine", (), {"max_tool_iterations": 6})()
+    assert "At most 6 tool calls" in life._frame_for(trigger, research=True)
 
 
 def test_THE_BUDGET_COMES_FROM_THE_CONFIG_AND_FALLS_BACK_TO_THE_CONSTANT(store):
@@ -190,10 +195,11 @@ def test_THE_BUDGET_COMES_FROM_THE_CONFIG_AND_FALLS_BACK_TO_THE_CONSTANT(store):
 
 
 def test_A_CONFIGURED_BUDGET_REACHES_BOTH_THE_CEILING_AND_THE_DEADLINE(store):
-    """Both knobs, read through the one function that resolves them."""
+    """Both knobs, read through the one function that resolves them. BRIEF
+    617: the ceiling is the engine's bound, which the calls knob is not."""
     loop = make_loop(store, inner_life=True, inner_life_research_calls=12,
                      inner_life_research_timeout_s=450.0)
-    assert il.InnerLife(loop)._budget(True) == (12, 450.0)
+    assert il.InnerLife(loop)._budget(True) == (il.MAX_TOOL_CALLS_RESEARCH, 450.0)
 
 
 # -------------------------------------------------------- the DETAIL shape

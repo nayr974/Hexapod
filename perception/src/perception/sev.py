@@ -488,9 +488,13 @@ ROWS_MAX = 64
 #: robot's own pan as something a person did ("Camera pans slowly across a
 #: room...", row 5047662). `classify_doing` below is the guarantee; the clause
 #: only makes the guarantee's job smaller.
+#:
+#: BRIEF 617: the DOING line asked for "<=16 words" and nothing holds it to
+#: sixteen (only `MAX_TOKENS` bounds the reply), so it asks for a short phrase
+#: and states no count (613's rule). No limit is added or changed.
 PROMPT = (
     "Short video clip. Reply with EXACTLY three lines, nothing else:\n"
-    "DOING: <the ongoing activity, <=16 words. Name the specific object/food/device "
+    "DOING: <the ongoing activity, in a short phrase. Name the specific object/food/device "
     "you clearly see ('typing on a laptop', 'drinking from a blue bottle'); stay "
     "general only if you can't tell; or NONE if no one is doing anything. The "
     "camera moving is not an activity.>\n"

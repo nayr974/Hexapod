@@ -226,8 +226,9 @@ that it would only shuffle. If `say` and what you were about to say disagree,
 **Name the zone.** His zones were `Office`, `Bedroom`, `Living Room` and
 `HD800` when they were last read (2026-10-26); `roon_zones` is the live list
 if one of those is refused or he names something else. `Office` is the
-default when he just says "play X". Volume is `roon_volume`, 0 to 70, and
-there is no remembered level per room — ask him rather than guessing one.
+default when he just says "play X". Volume is `roon_volume`, from 0 to the
+ceiling its own description gives, and there is no remembered level per
+room — ask him rather than guessing one.
 
 **The other three music tools, and when each is right:**
 

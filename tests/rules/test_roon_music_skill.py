@@ -852,7 +852,10 @@ def test_THE_PROMPTS_MUSIC_PROCEDURE_AGREES_WITH_THE_CODE():
         assert f"`{slug}`" in body, slug
     #: And no volume default is written in, because none was ever measured.
     assert roon.VOLUME_DEFAULTS_OBSERVED == {}
-    assert str(roon.VOLUME_CAP_DEFAULT) in body
+    #: BRIEF 617: and no ceiling is written in either: `ROON_VOLUME_CAP` can
+    #: move it, and the tool's own description states the resolved one.
+    assert "from 0 to the\nceiling its own description gives" in body
+    assert f"0 to {roon.VOLUME_CAP_DEFAULT}" not in body
 
 
 # ===========================================================================

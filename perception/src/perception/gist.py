@@ -217,7 +217,7 @@ JPEG_QUALITY = 85
 DEADLINE_S = 25.0
 
 #: TASK 88 PART A: THE GIST'S OWN CEILING, and it is a ceiling, not a target.
-#: The one-sentence ask of `GIST_SYSTEM` is about twenty words; 60 tokens is
+#: The one-sentence ask of `GIST_SYSTEM` was about twenty words; 60 tokens is
 #: roughly three times that, so the model stops itself and this number only
 #: catches a runaway. **A cap that cuts a sentence mid-word is the wrong cap**,
 #: which is why it is not 30: the Scene line would then end on an ellipsis on
@@ -613,6 +613,13 @@ ROWS_MAX = 64
 #: words is about 114 characters, which is where the fitting first sentences
 #: already sat (p50 111 chars, `blocks.py`).
 #:
+#: **BRIEF 617: THE LENGTH IS ASKED FOR IN WORDS, WITH NO NUMBER.** Nothing
+#: holds a gist to twenty words: perception applies only `GIST_MAX_TOKENS`, a
+#: runaway catch, and the brain's Scene line clamps CHARACTERS
+#: (`blocks.GIST_MAX_CHARS`). A figure nothing keeps is a limit the model is
+#: told and never held to (613's rule), so the prompt asks for the sentence to
+#: be kept short and states no count. No limit is added or changed.
+#:
 #: THE PERSON COUNT IS ASKED FOR EXPLICITLY. The Scene line renders directly
 #: beside the roster in the same Room block, so a sentence that says "two
 #: people" under a roster of one is a contradiction inside one prompt.
@@ -648,8 +655,8 @@ ROWS_MAX = 64
 #: cut line parses to `None`, which is a NO-ASK -- the ceiling can cost a name
 #: that should have been asked for, never a name asked for wrongly.
 GIST_SYSTEM = (
-    "You are the robot's eyes. In ONE plain sentence of at most twenty "
-    "words, say how many people are in the frame and what they are doing, "
+    "You are the robot's eyes. In ONE plain sentence, kept short, "
+    "say how many people are in the frame and what they are doing, "
     "and add the setting or the light only if the sentence still has room. "
     "If there is nobody in the frame, say the room is empty. Report only "
     "what is visible. One sentence only: no preamble, no list, no second "

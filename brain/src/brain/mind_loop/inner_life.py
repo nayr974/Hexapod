@@ -68,6 +68,7 @@ from mind.seen_activity import is_refused as is_refused_activity
 from ..context.blocks import HAPPENING_MAX_AGE_S, SEV_STRONG
 from ..context.history import spoke_instead
 from ..turn.engine import MAX_TOOL_ITERATIONS as ENGINE_TOOL_ITERATIONS
+from ..turn.engine import tool_iterations
 from ..turn.states import INNER_LIFE_TRIGGER, ROBOT_TURN_SOURCES
 from . import deliver, route_effects
 
@@ -571,6 +572,24 @@ MAX_TOOL_CALLS = 4
 #: it never had. The frame now states the engine's own bound, so the model is
 #: told what it truly has; whether a research pass should have more is Ryan's.
 MAX_TOOL_CALLS_RESEARCH = ENGINE_TOOL_ITERATIONS
+
+
+def research_calls(engine: Any = None) -> int:
+    """The research frame's figure: the bound the engine stops this run at.
+
+    **BRIEF 617: THE LIVE SETTING, NOT THE DEFAULT.** `MAX_TOOL_CALLS_RESEARCH`
+    is the engine's DEFAULT; `BRAIN_TOOL_MAX_ITERATIONS` (and the console's
+    `turn.tool_max_iterations`) set what the running `RunEngine` keeps. So the
+    figure is the running engine's own `max_tool_iterations`, and with no
+    engine (a double) the one accessor that engine is built from
+    (`engine.tool_iterations`). `BRAIN_MIND_INNER_LIFE_RESEARCH_CALLS` is not
+    read here: nothing stops a run at it, so a figure taken from it would be
+    one the engine does not keep (`loop._research_calls` warns when it is set).
+    """
+    live = getattr(engine, "max_tool_iterations", None)
+    if isinstance(live, int) and not isinstance(live, bool):
+        return live
+    return tool_iterations()
 
 #: An idea's shelf life: six hours. An idea for conversation that has not been
 #: raised by this evening is not an idea about today any more.
@@ -4729,8 +4748,8 @@ class InnerLife:
         if not research:
             return MAX_TOOL_CALLS, PASS_TIMEOUT_S
         cfg = getattr(self.mind, "config", None)
-        calls = int(getattr(cfg, "inner_life_research_calls", 0)
-                    or MAX_TOOL_CALLS_RESEARCH)
+        #: BRIEF 617: the bound the engine keeps, as it is set now.
+        calls = research_calls(getattr(self.mind, "engine", None))
         seconds = float(getattr(cfg, "inner_life_research_timeout_s", 0.0)
                         or PASS_TIMEOUT_RESEARCH_S)
         return calls, seconds
@@ -5427,6 +5446,7 @@ __all__ = [
     "JOB",
     "MAX_TOOL_CALLS",
     "MAX_TOOL_CALLS_RESEARCH",
+    "research_calls",
     "PASS_TIMEOUT_RESEARCH_S",
     "research_budget",
     "topic_trigger",

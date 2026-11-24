@@ -261,8 +261,17 @@ def _bounded_number(get: Any, name: str, default: float, floor: float,
 
 
 def _research_calls(get: Any) -> int:
+    """`BRAIN_MIND_INNER_LIFE_RESEARCH_CALLS`, kept on the config and no longer
+    stated. BRIEF 617: nothing stops a run at it -- the engine stops at its own
+    `max_tool_iterations` -- so the research frame states that bound
+    (`inner_life.research_calls`) and a set knob says so once, here."""
     from .inner_life import MAX_TOOL_CALLS, MAX_TOOL_CALLS_RESEARCH
 
+    raw = get("BRAIN_MIND_INNER_LIFE_RESEARCH_CALLS")
+    if raw is not None and str(raw).strip() != "":
+        log.warning("mind: BRAIN_MIND_INNER_LIFE_RESEARCH_CALLS=%s is not a bound the "
+                    "engine keeps; the research frame states the engine's own "
+                    "(BRAIN_TOOL_MAX_ITERATIONS)", raw)
     return int(_bounded_number(get, "BRAIN_MIND_INNER_LIFE_RESEARCH_CALLS",
                                MAX_TOOL_CALLS_RESEARCH, MAX_TOOL_CALLS, int))
 

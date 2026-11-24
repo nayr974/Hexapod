@@ -348,6 +348,26 @@ DEFAULT_THINKING_BUDGET = 21
 #: T2. One constant, one loop, and the cap ends in that final turn here.
 MAX_TOOL_ITERATIONS = 8
 
+#: BRIEF 617: the variable that overrides `MAX_TOOL_ITERATIONS`.
+TOOL_ITERATIONS_ENV = "BRAIN_TOOL_MAX_ITERATIONS"
+
+
+def tool_iterations(env: Mapping[str, str] | None = None) -> int:
+    """The tool loop's bound as the brain resolves it: `BRAIN_TOOL_MAX_ITERATIONS`,
+    or `MAX_TOOL_ITERATIONS` when unset; never below 0 (0 sends no tools).
+
+    **ONE ACCESSOR, BOTH SIDES** (brief 617). `app.Config.from_env` builds the
+    engine's `max_tool_iterations` from it, and the inner life's research frame
+    states it (`inner_life.research_calls`, which reads the running engine's
+    attribute first and this only when there is no engine), so setting the
+    variable cannot leave the frame stating the default. `env` is the mapping
+    the caller resolved; None is the process environment.
+    """
+    import os
+
+    get = (os.environ if env is None else env).get
+    return max(0, int(get(TOOL_ITERATIONS_ENV, str(MAX_TOOL_ITERATIONS))))
+
 #: What the model is told when its own tool call arrived truncated (task 12
 #: Part E turn 6, run `r47c30d30532b`). It is deliberately not the registry's
 #: `arguments are not JSON (...)`: the model did not write bad arguments, it

@@ -155,7 +155,12 @@ from .tools.memory import recall_budgets as _recall_budgets
 from .turn.directive_echo import COUNTS as DIRECTIVE_COUNTS
 from .turn.echo import DEFAULT_HOLD_MS as ECHO_GUARD_HOLD_MS
 from .turn.echo import DEFAULT_SIMILARITY as ECHO_GUARD_SIMILARITY
-from .turn.engine import DEFAULT_THINKING, DEFAULT_THINKING_BUDGET, MAX_TOOL_ITERATIONS
+from .turn.engine import (
+    DEFAULT_THINKING,
+    DEFAULT_THINKING_BUDGET,
+    MAX_TOOL_ITERATIONS,
+    tool_iterations,
+)
 from .turn.gates import GateConfig, read_room
 from .turn.pacing import PROGRESS, PacingConfig
 from .turn.sampling import TurnSampling
@@ -1666,9 +1671,8 @@ class Config:
             silence=_flag(get("BRAIN_GATE_SILENCE"), True),
             recall=_flag(get("BRAIN_RECALL"), True),
             recall_deadline_s=float(get("BRAIN_RECALL_DEADLINE_S", str(RECALL_DEADLINE_S))),
-            tool_max_iterations=max(
-                0, int(get("BRAIN_TOOL_MAX_ITERATIONS", str(MAX_TOOL_ITERATIONS)))
-            ),
+            #: BRIEF 617: the one accessor the research frame states too.
+            tool_max_iterations=tool_iterations(env),
             tool_timeout_s=max(
                 0.1, float(get("BRAIN_TOOL_TIMEOUT_S", str(DEFAULT_TOOL_TIMEOUT_S)))
             ),

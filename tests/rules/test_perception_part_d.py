@@ -882,11 +882,11 @@ def test_the_gist_prompt_and_the_camera_tools_prompt_have_diverged():
     #:
     #: The divergence Ryan asked for stays pinned four ways and in both
     #: directions: the ceilings above, and the prompts' own words below (the gist
-    #: asks for ONE sentence of at most twenty words, the tool for a thorough
-    #: paragraph). Removing this line changes nothing a test can see about the
-    #: ruling, which is the redundancy-versus-depth discriminator saying
-    #: redundancy.
-    assert "at most twenty words" in gist_mod.GIST_SYSTEM.lower(), (
+    #: asks for ONE sentence, kept short, the tool for a thorough paragraph;
+    #: brief 617 took the gist's "twenty words" out, as nothing keeps twenty).
+    #: Removing this line changes nothing a test can see about the ruling,
+    #: which is the redundancy-versus-depth discriminator saying redundancy.
+    assert "one plain sentence, kept short" in gist_mod.GIST_SYSTEM.lower(), (
         "the gist's OUTPUT bound is what diverged from the tool, and it is "
         "stated in the prompt's own words rather than inferred from its length")
 
