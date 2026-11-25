@@ -13,6 +13,22 @@ each section.
 
 ## Answered
 
+### 239. A curiosity he has answered is still held as unresolved (his own session, 2026-11-25 18:07Z)
+
+**What.** A fault he reports. **His words:** "Let's do 1 and 2 and 5. In addition, the robot doesn't seem to be marking its curiosities as resolved. I've answered it's curiosity about the  mouse-charger green-glow twice now, but it's still thinking about it as a unresolved curiosity" **Effect.** Brief 638, next in the queue: the instance is read from the rows first; an answer he gives resolves the curiosity however it came up, closes its duplicates, is stored as his words, and the question is not minted again.
+
+### 238. A rest ends by itself (his own session, 2026-11-25 18:07Z)
+
+**What.** He asked what should wake the robot. Told that only his voice, the console, an arrival or a timer does, and offered five additions: (1) sleep that gets used up, so a daytime nap ends by itself and night sleep lasts until morning; (2) lighter sleep by day; (3) waking on things in the room; (4) waking on its own wants; (5) how it wakes shows in its mood. **His words:** "when the robot goes into a resting state, what should wake it up? We have some bio-rhythms going on so it feels unnatural for it to sleep during the day forever" then "Let's do 1 and 2 and 5." **Effect.** Brief 637. 3 and 4 are not built. The nap length (roughly 20 to 40 minutes by day) and the morning rise are the planning session's figures, unremarked by him. Research while it rests overnight is left as true rest by this choice (the planning session's reading, told to him).
+
+### 237. No bench of the Basalt engine or the Sage model (his own session, 2026-11-25 18:07Z)
+
+**What.** He shared a forum post on the Basalt engine running the robot's model family and the Sage-Interaction model card; a bounded bench of each was offered. **His words:** "no queue on basalt or the model" **Effect.** Neither is queued.
+
+### 236. The right antenna is taken offline (his own session, 2026-11-25 18:07Z)
+
+**What.** Told that the right antenna's motor has logged an overheating error once a second since 07:41Z 11-25 (first seen 11-24 02:27Z), and asked whether to take power off it. **His words:** "the right antenna is not moving at all. Let's take it offline for now" **Effect.** 629b: torque released on that motor at every start and reconnect, one fixed value sent for it, every behaviour on the left antenna and the body; `BODY_RIGHT_ANTENNA=1` brings it back on his word. The motor itself stays his (226).
+
 ### 235. No nothing or said lines in the log (his own session, 2026-11-25 01:52Z)
 
 **What.** 622 put the `nothing` and said entries into the console log on decision 221 and 634 folded their runs. Having seen them live: **His words:** "I don't think I want these noticed said nothing lines at all, I misunderstood what they were in reference to" **Effect.** Decision 221 is withdrawn. Brief 635: the log does not draw `nothing` or said entries. Read by the planning session as those two only: the other thought lines (notice, feel, connect, wonder, mull) stay as they were before 622 unless he says otherwise; told to him. Nothing is removed from the store.
