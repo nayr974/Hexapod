@@ -1768,10 +1768,12 @@ class Subconscious:
 
         effect: dict[str, Any] = {}
         if t.feeling:
+            #: BRIEF 628: a raise like any other (no `refresh`), so a thought
+            #: that keeps returning builds the episode and meets the momentum.
             intensity = FEEL_BASE + FEEL_PER_STRENGTH * t.strength
             effect["feel"] = route_effects.apply_emotion(
                 self.store, t.feeling, intensity, now=now, nuance=t.thought,
-                source=SOURCE, tz=self._tz(), refresh=True)
+                source=SOURCE, tz=self._tz())
         if t.kind == KIND_WONDER:
             from mind import curiosity
 

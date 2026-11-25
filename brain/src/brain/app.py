@@ -3122,6 +3122,9 @@ class Brain:
         self.mind = self._build_mind()
         if self.mind is not None:
             self.mind._hold.admission = self.voice_admission.busy
+        #: BRIEF 628: how each exchange landed reaches the mood -- one Tier B
+        #: appraisal at the reply's last token (decision 220: live, no knob).
+        self.exchange_appraisal = self._build_exchange_appraisal()
         self.hub.on_robot_overflow = self.engine.on_robot_overflow
         closed = self.engine.reconcile_boot()
         log.info("boot reconcile: %d non-terminal run(s) closed as error", len(closed))
@@ -6591,6 +6594,26 @@ class Brain:
             result["reseal"] = await self.reseal_history(session_id, throttle=False)
         return result
 
+    def _build_exchange_appraisal(self) -> Any:
+        """BRIEF 628: the exchange appraisal, wired to the engine's reply
+        terminal, or None in a brain without a mind (the mood is the mind's).
+        Its hold is `_speech_hold`, late-bound: the scheduler's is built at
+        the lifespan, after this."""
+        if self.mind is None or self.engine is None:
+            return None
+        from mind.common import DEFAULT_TZ
+
+        from .mind_loop.exchange_appraisal import ExchangeAppraiser
+
+        cfg = getattr(self.mind, "config", None)
+        appraiser = ExchangeAppraiser(
+            self.store, self.gateway, hold=self._speech_hold,
+            now=getattr(self.mind, "now", time.time),
+            tz=str(getattr(cfg, "tz", "") or DEFAULT_TZ),
+            session_id=str(getattr(cfg, "session_id", "") or "reachy"))
+        self.engine.exchange_done = appraiser.exchange
+        return appraiser
+
     def _on_speech_onset(self) -> None:
         """BRIEF 602 (decision 216): HIS SPEECH ONSET STOPS A TIER B FOLD UNDER
         WAY. The fold on Tier B shares gx10-2's GPU with his STT, and STT is on
@@ -6601,7 +6624,13 @@ class Brain:
         the region whole, no backoff -- and the per-turn seal at the reply's
         last audio starts it again. A fold does not START while he is speaking
         (`_speech_deferring`: his onset is the admission half of the hold).
-        Synchronous, non-blocking, never raises."""
+        Synchronous, non-blocking, never raises.
+
+        BRIEF 628: and the exchange appraisal's call in flight, the same way
+        (`ExchangeAppraiser.on_onset`); the next exchange's covers it."""
+        appraiser = getattr(self, "exchange_appraisal", None)
+        if appraiser is not None:
+            appraiser.on_onset()
         scope = self._fold_scope
         if scope is None:
             return

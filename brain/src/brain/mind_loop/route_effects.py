@@ -321,13 +321,14 @@ def apply_emotion(
     nuance: str = "",
     source: str = "inner_voice",
     tz: str = DEFAULT_TZ,
-    refresh: bool = False,
 ) -> bool:
     """`mood.py emotion`, in process (6.4: "no `/usr/bin/python3` fan-out").
 
-    BRIEF 457 (5): `refresh` -- a same-tag feeling inside a LIVE episode
-    (at or above `mood.EPISODE_FLOOR`) refreshes it, to the larger of the two
-    intensities and stamped now, rather than stacking through rule 31's build.
+    BRIEF 628: there is no `refresh` any more. 457 (5)'s same-tag feeling
+    inside a live episode was refreshed to the larger of the two intensities
+    (max, no stacking) and pushed nothing; it is now a raise like any other
+    -- rule 31's build and 627's fast push for its cause -- so a thought that
+    keeps returning builds.
     """
     state = read_state(store, mood_engine.STATE)
     if not state:
@@ -335,14 +336,6 @@ def apply_emotion(
         # engine's own cold start, so the nudge is dropped and said so.
         log.info("effects: no mood state yet; the %s episode is dropped", tag)
         return False
-    live = (state.get("episodes") or {}).get(tag) if refresh else None
-    if isinstance(live, dict) and as_float(live.get("intensity")) >= mood_engine.EPISODE_FLOOR:
-        episodes = dict(state.get("episodes") or {})
-        episodes[tag] = {**live, "intensity": max(as_float(live.get("intensity")),
-                                                  clamp(intensity, 0.0, 1.0)),
-                         "source": source, "at": now}
-        state["episodes"] = episodes
-        return save_guarded(store, mood_engine.STATE, state, writer=WRITER)
     mood_engine.raise_episode(
         state,
         tag,

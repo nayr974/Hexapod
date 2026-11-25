@@ -1087,6 +1087,66 @@ def push_row(store: StoreLike, now: float, dv: float, da: float, *, cause: str,
     return True
 
 
+# ------------------------------------------- BRIEF 628: how an exchange landed
+
+#: **BRIEF 628, decision 231: "if I do something it dislikes once, more or
+#: less no change, but if I keep doing something it doesn't like it's mood
+#: shift should accellerate".** After each exchange (his turn and the robot's
+#: reply) ONE Tier B judgement of how it landed FOR THE ROBOT
+#: (`brain.mind_loop.exchange_appraisal`): one of these three, how strongly,
+#: the cause in a few words, at most one emotion tag. It is a judgement, not a
+#: word list: nothing here reads his words.
+LANDED_LIKED = "liked"
+LANDED_DISLIKED = "disliked"
+LANDED_NOTHING = "nothing"
+LANDED = (LANDED_LIKED, LANDED_DISLIKED, LANDED_NOTHING)
+#: How strongly, 0 to 2 (nothing, a little, clearly; planning's ruling).
+#: Strength 1 IS 627's unit (`DISLIKE`, `LIKE`): one exchange of strength 1 is
+#: "once, more or less no change"; strength 2 is two units on its trace at
+#: once (a dislike: -0.12 fast valence). An answer above 2 is held at 2.
+EXCHANGE_STRENGTH_MAX = 2
+#: The episode an appraisal names is raised at this much per strength (0.2,
+#: 0.4), under its own source, which takes the default half-life (`EPISODE_HL_MIN`).
+EXCHANGE_EPISODE_PER_STRENGTH = 0.2
+EXCHANGE_SOURCE = "exchange"
+
+
+def exchange_push(landed: str, strength: int) -> tuple[float, float] | None:
+    """BRIEF 628: the (dv, da) one appraisal pushes: `DISLIKE` or `LIKE` times
+    its strength. None for an exchange that landed as nothing, which is the
+    common case and moves nothing."""
+    s = max(0, min(EXCHANGE_STRENGTH_MAX, int(strength)))
+    if s <= 0 or landed not in (LANDED_LIKED, LANDED_DISLIKED):
+        return None
+    unit = DISLIKE if landed == LANDED_DISLIKED else LIKE
+    return unit[0] * s, unit[1] * s
+
+
+@row_writer
+def exchange_row(store: StoreLike, now: float, *, landed: str, strength: int,
+                 cause: str, feeling: str = "", nuance: str = "",
+                 tz: str = DEFAULT_TZ) -> dict[str, Any] | None:
+    """BRIEF 628: one appraisal applied to the mood row -- a `push` for its
+    cause, so the same cause repeated meets the momentum, and the episode it
+    names, if any, raised WITHOUT its own fast push (`feed_fast=False`): the
+    appraisal is one push, not two. Returns what `push` applied; None when the
+    exchange landed as nothing (no row is read or written) or the mood has no
+    row."""
+    dvda = exchange_push(landed, strength)
+    if dvda is None:
+        return None
+    state = read_state(store, STATE)
+    if not state:
+        return None
+    if feeling in EMOTION_TAGS:
+        raise_episode(state, feeling, EXCHANGE_EPISODE_PER_STRENGTH * int(strength), now=now,
+                      nuance=nuance or None, source=EXCHANGE_SOURCE, feed_fast=False, tz=tz)
+    applied = push(state, dvda[0], dvda[1], cause=cause, now=now, tz=tz)
+    state["updated_at"] = now
+    save_guarded(store, STATE, state, writer=WRITER)  # BRIEF 552
+    return applied
+
+
 # ------------------------------------------------- BRIEF 370: the satisfaction
 
 #: **BRIEF 370, decision 144: "then that accomplishment could linger with it's

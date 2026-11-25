@@ -358,16 +358,18 @@ async def test_each_kinds_effect_writes_its_row(store, kind):
         assert il.TRIGGER_SUBCONSCIOUS not in (folded.get("armed") or {})
 
 
-def test_a_same_tag_feeling_inside_a_live_episode_refreshes_it(store):
+def test_a_same_tag_feeling_inside_a_live_episode_builds_it(store):
+    """BRIEF 628 overturned 457 (5)'s refresh (max, no stacking): a same-tag
+    feeling is a raise like any other, rule 31's build
+    (`tests/rules/test_628_a_doubled_thought_stacks.py` holds the push)."""
     from brain.mind_loop import route_effects
 
     now = seeded_now(store)
     write_state(store, "mind.mood", {"episodes": {"curious": {
         "intensity": 0.5, "source": "presence", "at": now - 60}}}, writer="test")
-    route_effects.apply_emotion(store, "curious", 0.3, now=now, source="subconscious",
-                                refresh=True)
+    route_effects.apply_emotion(store, "curious", 0.3, now=now, source="subconscious")
     ep = read_state(store, "mind.mood")["episodes"]["curious"]
-    assert ep["intensity"] == pytest.approx(0.5), "it stacked"
+    assert ep["intensity"] == pytest.approx(0.5 + 0.3 * 0.5), "it did not build"
     assert ep["at"] == now and ep["source"] == "subconscious"
 
 

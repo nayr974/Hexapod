@@ -710,6 +710,11 @@ class RunEngine:
         #: only for a history fold at the context's hard edge.
         self.last_prompt_tokens: dict[str, int] = {}
         self.history_gate: Any = None
+        #: BRIEF 628: the reply's last token hands the finished exchange (his
+        #: turn and the robot's reply) to the brain's appraisal of how it
+        #: landed (`mind_loop.exchange_appraisal.ExchangeAppraiser.exchange`).
+        #: Synchronous and non-blocking; None in a brain without a mind.
+        self.exchange_done: Any = None
         #: On every request this engine makes, continuous, burst and the
         #: tool loop's continuation alike. They must agree: `enable_thinking`
         #: adds a +38-token preamble at the HEAD of the system message
@@ -6187,6 +6192,7 @@ class RunEngine:
             # Rule 6 again, on the reply this time: what the robot said is as
             # recallable as what it was told.
             self._embed_row(run, assistant_turn_id, run.text)
+            self._exchange_done(run, state)
         self._record_thinking(run)
         self._record_pacing(run)
         self._record_recall(run)
@@ -6206,6 +6212,24 @@ class RunEngine:
         self._emit(session, run, frames.run_state(run.run_id, state.wire, reason), terminal=True)
         if promote:
             await self._promote(session)
+
+    def _exchange_done(self, run: Run, state: RunState) -> None:
+        """BRIEF 628: AT THE REPLY'S LAST TOKEN, the exchange to its appraisal.
+
+        His turn only (`turns.source` voice or web) and a reply with words: a
+        FINAL one starts the appraisal; one he cut off (an abort, a barge) is
+        kept, and his next exchange's appraisal covers it. Never before this
+        point -- the reply's model is done with the turn -- and never raises."""
+        hook = self.exchange_done
+        if hook is None or _turn_source(run.turn) not in ("voice", "web") \
+                or state not in (RunState.FINAL, RunState.ABORTED):
+            return
+        try:
+            hook(heard=run.turn.text, said=run.text, who=self._speaker_label(run),
+                 run_id=run.run_id, session_id=run.session_id,
+                 final=state is RunState.FINAL)
+        except Exception:  # noqa: BLE001 - an appraisal never costs the turn
+            log.exception("the exchange of %s could not be handed on", run.run_id)
 
     def _gate_fold(self, from_run_id: str | None, into_run_id: str | None) -> None:
         """BRIEF 502 (4): tell the gate one turn's run was folded into another
