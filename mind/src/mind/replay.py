@@ -291,7 +291,7 @@ def push_residue(
     day_felt" (`IV:745-748`).
 
     The two baselines `mood.nudge` saturates toward are recomputed from the
-    mood row's own stored fields, with `weather=0.0` and `alone=False`: the
+    mood row's own stored fields, with `alone=False`: the
     tick's own inputs are not persisted, and a residue this size cannot cross
     a band either way. Recorded as a difference.
     """
@@ -304,7 +304,6 @@ def push_residue(
     bored = as_float(state.get("bored"))
     frust = as_float(state.get("frustration"))
     vb = mood_engine.valence_baseline(
-        weather=0.0,
         alone=False,
         bored=bored,
         frustration=frust,

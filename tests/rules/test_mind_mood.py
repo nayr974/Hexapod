@@ -55,7 +55,6 @@ def test_core_constants():
     assert mood.HL_OFFSET_MIN == 480
     assert mood.HL_DAY_OFFSET_MIN == 1080
     assert mood.NUDGE_CAP == 0.5
-    assert (mood.OFFSET_MIN, mood.OFFSET_MAX) == (-0.45, 0.15)
     assert mood.DAY_OFFSET_V_RANGE == (-0.20, 0.12)
     assert mood.DAY_OFFSET_A_RANGE == (-0.22, 0.12)
     assert mood.EPISODE_FLOOR == 0.08
@@ -89,23 +88,6 @@ def test_soft_add(cur, d, baseline, expected):
     'restless' (needs v<0.30) was unreachable".
     """
     assert mood.soft_add(cur, d, baseline, mood.V_FLOOR, mood.V_CEIL) == pytest.approx(expected)
-
-
-@pytest.mark.parametrize(
-    ("line", "hour", "expected"),
-    [
-        ("now: sunny, 22C", 12, 0.06),
-        ("now: light rain", 12, -0.04),
-        ("now: sunny with cloud", 12, -0.04),   # gloom is checked first
-        ("now: sunny, 22C", 6, 0.0),            # outside 07..20
-        ("now: sunny, 22C", 21, 0.0),
-        (None, 12, 0.0),
-        ("now: 14C", 12, 0.0),
-    ],
-)
-def test_weather(line, hour, expected):
-    """[rule 11] the two offsets, the daylight window, gloom before sun."""
-    assert mood.weather_offset(line, hour) == pytest.approx(expected)
 
 
 def test_valence_baseline_layers():
@@ -222,13 +204,12 @@ def test_day_dv_never_uses_today_for_a_past_day():
     assert mood.day_dv(state, "2026-09-07", now=AT, vb=0.28) == pytest.approx(1.0)
 
 
-def test_rebalance_and_day_offset_clamps():
-    """[rules 21, 23] the model's two verdicts, clamped and truncated."""
+def test_day_offset_clamps():
+    """[rule 23] Becoming's verdict, clamped and truncated. (Rules 21-22's
+    rebalance was removed by brief 626: it never had a caller.)"""
     state = mood.fresh_state(AT, alone=False)
-    mood.apply_rebalance(state, -9.0, "x" * 200, AT)
-    assert state["valence_baseline_offset"] == mood.OFFSET_MIN
+    mood.apply_day_offset(state, -9.0, 9.0, "x" * 200, AT)
     assert len(state["why"]) == mood.WHY_CHARS
-    mood.apply_day_offset(state, -9.0, 9.0, "flat day", AT)
     assert state["day_offset_v"] == mood.DAY_OFFSET_V_RANGE[0]
     assert state["day_offset_a"] == mood.DAY_OFFSET_A_RANGE[1]
 

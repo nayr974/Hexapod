@@ -741,13 +741,14 @@ def test_mood_tick_writes_the_BASELINE_beside_the_VALENCE(store):
 
     #: **A MOVING CONTROL, NOT A SECOND SPELLING OF RULE 9.** Re-deriving
     #: `valence_baseline(...)` here would be the very duplication the field
-    #: exists to avoid -- and it would read a different `alone` and `weather`
-    #: than the tick did, so it could agree by luck. Instead: move ONE declared
-    #: term (rules 21-22's offset, through `mood.apply_rebalance`, the writer)
-    #: and assert the published baseline moves by exactly that much.
+    #: exists to avoid -- and it would read a different `alone` than the tick
+    #: did, so it could agree by luck. Instead: move ONE declared term (rule
+    #: 7's offset layer, set on the row; brief 626 removed `apply_rebalance`,
+    #: which had no caller) and assert the published baseline moves by exactly
+    #: that much.
     before = row["valence_baseline"]
     moved = dict(stored)
-    mood.apply_rebalance(moved, 0.1, "a steadier week", BASE)
+    moved["valence_baseline_offset"] = 0.1
     store.set("state", "mind.mood", {"json": moved}, writer="test")
     again = mood.tick(store, BASE + 1.0, inputs=mood.MoodInputs(present=()))
     assert again["valence_baseline"] == pytest.approx(before + 0.1, abs=1e-3)

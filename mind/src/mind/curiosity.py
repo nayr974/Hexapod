@@ -118,6 +118,9 @@ RENDER_STATE = "mind.curiosity"
 #: s11, Resolve: "nudges mood (0.15, 0.05)", "emotes happy 0.2"; Progress: "a
 #: real step emotes curious 0.15". Carried verbatim.
 RESOLVE_MOOD = (0.15, 0.05)
+#: BRIEF 626: the source the resolve's nudge and emote carry on the mood row
+#: (rule 32's `curiosity` half-life, 30 minutes).
+MOOD_SOURCE = "curiosity"
 RESOLVE_EMOTE = ("happy", 0.2)
 PROGRESS_EMOTE = ("curious", 0.15)
 #: s11, Resolve: "a person-about curiosity notes into `people.py` with warm 0.05".
@@ -1023,6 +1026,16 @@ def resolve(
 
     if frivolous:
         _stamp_refractory(store, key, question, now)
+    #: BRIEF 626: EVERY PRODUCTION CALLER PASSED NO HOOK, so s11's "nudges
+    #: mood (0.15, 0.05)", "emotes happy 0.2" never reached the mood. With
+    #: none handed in, the hooks are 5.1's own two on the mood row.
+    if mood is None or emote is None:
+        from . import mood as mood_engine
+
+        mood = mood if mood is not None else mood_engine.nudge_hook(
+            store, now=now, source=MOOD_SOURCE)
+        emote = emote if emote is not None else mood_engine.emote_hook(
+            store, now=now, source=MOOD_SOURCE, nuance=f"worked out {truncate(question, 60)}")
     if mood is not None:
         _nudge(mood, *RESOLVE_MOOD, f"resolved: {truncate(question, 60)}")
     if emote is not None:

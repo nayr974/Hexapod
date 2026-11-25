@@ -1192,6 +1192,21 @@ def _asked_together(state: Mapping[str, Any], goal: Mapping[str, Any]) -> list[d
                  or str(g.get(ASKED_BY_FIELD) or "").strip() == asker)]
 
 
+#: BRIEF 626: the source a goal's nudge and emote carry on the mood row (rule
+#: 32's `goals` half-life, 35 minutes; the satisfaction's own source).
+MOOD_SOURCE = "goals"
+
+
+def mood_hooks(store: StoreLike, now: float, *, nuance: str | None = None) -> dict[str, Any]:
+    """BRIEF 626: 5.1's two shared hooks on the mood row, as `archive_closed`
+    takes them. Every caller passed none, so a goal finished never moved the
+    mood. Built per call: `mood.nudge_hook`'s `once` keys are per run."""
+    from . import mood
+
+    return {"mood": mood.nudge_hook(store, now=now, source=MOOD_SOURCE),
+            "emote": mood.emote_hook(store, now=now, source=MOOD_SOURCE, nuance=nuance)}
+
+
 def _hook(hook: Any, what: str, *args: Any) -> None:
     """One of 5.1's shared hooks, called defensively. Never raises."""
     if hook is None:
@@ -2047,7 +2062,7 @@ def _nightly_pass(store: StoreLike, digest: Any, d: Any, target_date: _date, *, 
     #: The archive runs whatever the call did, so a `done` the model set and a
     #: `done` a live caller set leave by the same door and nudge by the same
     #: two hooks.
-    counts["archived"] = len(archive_closed(state, now=now))
+    counts["archived"] = len(archive_closed(state, now=now, **mood_hooks(store, now)))
     #: BRIEF 478: a resend's own refusals are counted once, by the row's list.
     counts["refused"] = sum(1 for r in refused if r.get("why") == REFUSED_UNCITED)
     counts["meta_refused"] = sum(1 for r in refused if r.get("why") == REFUSED_META)
@@ -2857,7 +2872,9 @@ def record_step(store: StoreLike, goal_id: str, text: str, *, now: float,
         goal["progress_note"] = truncate(
             f"made it: the mind.made row of goal {goal['id']}", NOTE_CHARS)
         counts["completed"] += 1
-        archive_closed(state, now=now)
+        #: BRIEF 626: the finish's nudge through 5.1's hook; its emote is the
+        #: satisfaction's (`_complete`), so it is not raised twice.
+        archive_closed(state, now=now, mood=mood_hooks(store, now)["mood"])
     save(store, state, now=now)
     _row(store, EVENT_STEP, {"at": round(now, 3), "goal": goal["id"],
                              "step": len(steps), "planned": len(plan),
@@ -2868,6 +2885,12 @@ def record_step(store: StoreLike, goal_id: str, text: str, *, now: float,
     except Exception:  # noqa: BLE001 - the easing never costs the step
         log.warning("goals: the need was not eased", exc_info=True)
     out["eased"] = eased
+    if not final:
+        #: BRIEF 626: s12's "a positive live delta emotes focused 0.15", which
+        #: nothing raised: a step done is that delta. After the save, beside
+        #: the easing: another row's write is never inside this run's span.
+        working = f"working on {truncate(str(goal.get('title') or ''), 60)}"
+        _hook(mood_hooks(store, now, nuance=working)["emote"], "the step's emote", *STEP_EMOTE)
     if final:
         out.update(_complete(store, goal, text, now=now))
     return out
@@ -4463,7 +4486,7 @@ def record_next_from_finding(store: StoreLike, goal_id: str, reply: Mapping[str,
                            NOTE_CHARS)
         if further:
             goal[FURTHER_FIELD] = further
-        archive_closed(state, now=now)
+        archive_closed(state, now=now, **mood_hooks(store, now))
         save(store, state, now=now)
         _row(store, EVENT_CLOSED, {"at": round(float(now), 3), "goal": goal_id,
                                    "by": str(by or FINDING_BY), "came_to": came_to,
@@ -4908,7 +4931,7 @@ def apply_propose(store: StoreLike, now: float, reply: Mapping[str, Any] | None,
                     g[FOLLOWED_BY_FIELD] = str(made["id"])
         if not state.get("focus_id"):
             state["focus_id"] = str(made["id"])
-    archive_closed(state, now=now)
+    archive_closed(state, now=now, **mood_hooks(store, now))
     save(store, state, now=now)
     why = ("" if made is not None else
            str(refused[0].get("why")) if refused else
