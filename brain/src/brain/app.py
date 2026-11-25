@@ -1222,11 +1222,6 @@ class Config:
     #: code; the way back is removing the env line. See
     #: `brain/body/gaze_policy.py`.
     gaze_policy: bool = False
-    #: Social autonomy A3: `BRAIN_MOOD_ON_CHANGE=1` pushes the `mood` frame when
-    #: `state.mind.mood` changes (at most one per 30 s, the latest pushed when
-    #: the window closes), built by the same method as the connect push. OFF in
-    #: code: a body then hears the mood only when it connects, as before.
-    mood_on_change: bool = False
     #: **RYAN, 2026-10-01: "Looking at people can go on."**
     #: (`docs/RYAN-DECISIONS.md` entry 16.) `BRAIN_LOOK_AT_PERSONS=1` lets a
     #: `[LOOK:<name>]` in a reply resolve a PERSON's bearing and turn the head
@@ -1641,7 +1636,6 @@ class Config:
             gaze_flag_heartbeat_s=_positive_seconds(
                 get("BRAIN_GAZE_FLAG_HEARTBEAT_S"), 1.0),
             gaze_policy=_flag(get("BRAIN_GAZE_POLICY"), False),
-            mood_on_change=_flag(get("BRAIN_MOOD_ON_CHANGE"), False),
             look_at_persons=_flag(get("BRAIN_LOOK_AT_PERSONS"), False),
             # `_on`, not `_flag`: a new knob uses the ALLOWLIST form, so a
             # typo in brain.env leaves the scene off (CLAUDE.md, 2026-10-02).
@@ -2019,7 +2013,7 @@ class Brain:
         #: Task 38 Part E.4: the gaze relay. `None` when `BRAIN_GAZE_RELAY` is
         #: off or before `start()`; `health()` must answer either way.
         self.gaze_relay: Any = None
-        #: Social autonomy A3. `None` unless `BRAIN_MOOD_ON_CHANGE=1`.
+        #: Social autonomy A3; BRIEF 629: always built, no knob (`mood_push.wire`).
         self.mood_push: Any = None
         #: Social autonomy A2. `None` unless `BRAIN_GAZE_POLICY=1`.
         self.orient: Any = None
@@ -2512,7 +2506,7 @@ class Brain:
     async def start(self) -> Any:
         import datetime as _dt
 
-        from .body import BodyTelemetry, BrainIdentity, ConvergeState, Hub, build_app
+        from .body import BodyTelemetry, BrainIdentity, Hub, build_app
         from .body import emotion as body_emotion
         from .body import look as body_look
         from .body import sfx as body_sfx
@@ -3434,26 +3428,25 @@ class Brain:
             "body identity on hello: brain_id=%s instance_id=%s (%s)",
             self.identity.brain_id, self.identity.instance_id, self.identity.source,
         )
-        #: BRIEF 475: `REACHYD_MOODPUSH=0|false|off` is the connect push's off
-        #: switch (`prosody.py:51-55`); nothing passed it, so the mood went to
-        #: every connecting body with the knob set to 0.
-        from .body.server import mood_push_enabled_from
+        #: BRIEF 629 (decision 220): the mood frame goes to the body at every
+        #: connect AND on every change of the mood row, with no knob -- A3's
+        #: on-change switch and 475's connect switch are gone and no env is
+        #: read for either. Built here, attached to the store on the running loop in
+        #: `_lifespan` (the hook posts to that loop).
+        from .body import mood_push
+        from .context import felt_mood
 
-        converge = ConvergeState(
-            self.store,
-            mood_push_enabled=mood_push_enabled_from(os.environ))
-        if cfg.mood_on_change:
-            from .body.mood_push import MoodPusher
-
-            # Built here, attached to the store on the running loop in
-            # `_lifespan` (the hook posts to that loop).
-            self.mood_push = MoodPusher(
-                self.hub, converge, session_id=cfg.session_id,
-                #: TASK 171: a late binding, because `self.gates` is built
-                #: before this line but a lambda keeps the reading at PUSH
-                #: time -- the depth at the instant of the push is the only
-                #: one that answers "is it asleep now".
-                asleep=lambda: self.gates.rest.asleep if self.gates else False)
+        converge, self.mood_push = mood_push.wire(
+            self.store, self.hub, session_id=cfg.session_id,
+            #: TASK 171: a late binding, because `self.gates` is built
+            #: before this line but a lambda keeps the reading at PUSH
+            #: time -- the depth at the instant of the push is the only
+            #: one that answers "is it asleep now".
+            asleep=lambda: self.gates.rest.asleep if self.gates else False)
+        #: BRIEF 629 (1): the felt mood every reply's speech starts from, held
+        #: in memory and kept current by a view hook on the mood row's writes
+        #: (decision 216: the reply's path never reads the store for it).
+        felt_mood.attach(self.store)
         self.app = build_app(
             engine=self.engine,
             hub=self.hub,
@@ -8288,7 +8281,7 @@ class Brain:
                                if self.gaze_relay else None),
                 # Social autonomy A2: `null` when BRAIN_GAZE_POLICY is off.
                 "orient": (self.orient.snapshot() if self.orient else None),
-                # Social autonomy A3: `null` when BRAIN_MOOD_ON_CHANGE is off.
+                # Social autonomy A3: `null` only before the build (629: no knob).
                 "mood_push": (self.mood_push.snapshot()
                               if self.mood_push else None),
                 # Task 39 Part E: the double tap. `detected` beside `fired`

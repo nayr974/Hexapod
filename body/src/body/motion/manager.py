@@ -281,6 +281,8 @@ class MovementManager:
         self._processing_voice = ProcessingVoice()
         self._wobble_voice = SpeechWobbleVoice(emotion_state=self.emotion_state)
         self._mood_voice = MoodVoice(self.emotion_state)
+        #: Body 0.8.22, brief 629: the held mood sets the pace of breathing.
+        self._breathing.pace = self._mood_voice.breath
         # Aesthetic "react to motion" reflex (default-OFF behind MOTION_REACT_ENABLED). Reads the
         # camera tick's frame-diff flick target and adds a brief decaying yaw pull. camera_worker is
         # attached late each tick (like _gaze_voice), since it's set after construction.
@@ -509,12 +511,14 @@ class MovementManager:
         """Brief pitch-dip nod, fires immediately."""
         self._command_queue.put(("nod", None))
 
-    def set_mood(self, tag: str | None, intensity: float = 0.0) -> None:
-        """Ambient mood from the brain's `mood` frame → MoodVoice's
-        sustained low-weight posture. `tag=None` clears. Thread-safe;
-        deliberately does NOT mark activity — ambient mood is idle
-        coloration, not an interaction."""
-        self._command_queue.put(("set_mood", (tag, intensity)))
+    def set_mood(self, tag: str | None, intensity: float = 0.0, *,
+                 valence: float | None = None, arousal: float | None = None) -> None:
+        """Ambient mood from the brain's `mood` frame → MoodVoice: the
+        arrival on a tag change, and (body 0.8.22, brief 629) the posture
+        held for the felt `valence` and `arousal`. `tag=None` clears the tag.
+        Thread-safe; deliberately does NOT mark activity — ambient mood is
+        idle coloration, not an interaction."""
+        self._command_queue.put(("set_mood", (tag, intensity, valence, arousal)))
 
     def set_motion_report(self, callback) -> None:
         """Wire the motion self-noise reporter (commit gate): `callback(wall_t)`
@@ -919,13 +923,14 @@ class MovementManager:
             self.voices.append(NodVoice(t_start=t))
             self._mark_activity(t)
         elif cmd == "set_mood":
-            tag, intensity = payload
-            self._mood_voice.set_mood(tag, intensity, t)
+            tag, intensity, valence, arousal = payload
+            self._mood_voice.set_mood(tag, intensity, t, valence=valence, arousal=arousal)
             # No _mark_activity: ambient mood must not hold is_idle false.
         elif cmd == "set_resting":
             depth, resting, event, reason = payload
             self._resting_voice.set_resting(depth, resting, event, reason, t)
             self._breathing.set_rest_depth(depth)
+            self._mood_voice.set_rest_depth(depth)
             # No _mark_activity: the doze is idle by definition (same as mood).
         elif cmd == "set_listening":
             self._is_listening = bool(payload)

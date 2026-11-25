@@ -21,6 +21,12 @@ semantics. Quick recap:
   - modulate(ch, mass_mul, damping_mul, stiffness_mul): scale the
     channel's physics multiplicatively. Multiple voices' multiplications
     compound.
+  - offset(ch, d): "Hold this channel `d` away from wherever the rest of
+    the bus puts it." Body 0.8.22, brief 629: shifts every target on the
+    channel and its rest by `d`, so the equilibrium moves by exactly `d`
+    whatever the other pulls weigh -- a posture UNDER every other voice,
+    where a pull would be averaged against the look and a gravity divided
+    by however much stiffness happens to be pulling. Summed linearly.
 """
 
 from __future__ import annotations
@@ -37,7 +43,7 @@ class ForceBus:
     __slots__ = (
         "n",
         "target_sum", "weight_sum",
-        "gravity_sum", "impulse_sum",
+        "gravity_sum", "impulse_sum", "offset_sum",
         "mass_mul", "damping_mul", "stiffness_mul",
     )
 
@@ -53,6 +59,8 @@ class ForceBus:
         # acceleration integration step (so an impulse always has the
         # full effect it asked for, independent of dt).
         self.impulse_sum: list[float] = [0.0] * n
+        # Equilibrium offsets (body 0.8.22, brief 629). Summed linearly.
+        self.offset_sum: list[float] = [0.0] * n
         # Modulation multipliers. Default 1.0 = no change. Voices
         # contribute multiplicatively; the integrator clamps to a sane
         # range before using them.
@@ -77,6 +85,7 @@ class ForceBus:
         weight_sum = self.weight_sum
         gravity_sum = self.gravity_sum
         impulse_sum = self.impulse_sum
+        offset_sum = self.offset_sum
         mass_mul = self.mass_mul
         damping_mul = self.damping_mul
         stiffness_mul = self.stiffness_mul
@@ -85,6 +94,7 @@ class ForceBus:
             weight_sum[i] = 0.0
             gravity_sum[i] = 0.0
             impulse_sum[i] = 0.0
+            offset_sum[i] = 0.0
             mass_mul[i] = 1.0
             damping_mul[i] = 1.0
             stiffness_mul[i] = 1.0
@@ -118,6 +128,11 @@ class ForceBus:
         biases like "sad antennas droop" — see §4.2 of the design doc.
         """
         self.gravity_sum[ch] += force
+
+    def offset(self, ch: int, d: float) -> None:
+        """Hold `ch` `d` away from the equilibrium the rest of the bus sets
+        (rad or m, matching the channel). See the module docstring."""
+        self.offset_sum[ch] += d
 
     def modulate(
         self,

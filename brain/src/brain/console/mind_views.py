@@ -34,6 +34,8 @@ from mind.relief import EVENT_MADE
 from mind.route import DURABLE_MEMBER
 from mind.route import DURABLE_STATE as DURABLE_INTENT_STATE
 
+from mind import mood as _mood
+
 from ..mind_loop.presence import WAKE_EVENT
 from ..row_keys import (
     BODY_SPEAKER_EVENT,
@@ -238,9 +240,15 @@ def affect(store: Any, *, days: int = 30) -> dict[str, Any]:
     for key, value in state.items():
         if value is None:
             missing.append(key)
+    #: BRIEF 629 (4): the mood's three layers, its trend and its live causes,
+    #: read off the row AT THIS READ (the fast layer and the traces decayed to
+    #: now by the mind's own `decay_fast`; the row is not written).
+    mood_now = state.get(AFFECT_STATE[0])
+    mood_view = _mood.summary(mood_now, now) if mood_now is not None else None
 
     return {
         "view": "affect",
+        "mood": mood_view,
         "days": days,
         "recent_hours": RECENT_HOURS,
         "recent": recent,

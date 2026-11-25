@@ -182,12 +182,15 @@ def step(
         damping_eff = c_critical * bus.damping_mul[i]
 
         # Forces. Voice spring contributes only if there's any pull
-        # (avoids using an undefined target when weight is 0).
+        # (avoids using an undefined target when weight is 0). `offset`
+        # (body 0.8.22, brief 629) moves every target and the rest by the
+        # same amount, so the equilibrium moves by exactly that amount.
+        offset = bus.offset_sum[i]
         if weight > 0.0:
-            spring = stiffness_eff * weight * (target - ch.p)
+            spring = stiffness_eff * weight * (target + offset - ch.p)
         else:
             spring = 0.0
-        spring += stiffness_eff * ch.rest_weight * (ch.rest - ch.p)
+        spring += stiffness_eff * ch.rest_weight * (ch.rest + offset - ch.p)
         damping_force = -damping_eff * ch.v
         gravity = bus.gravity_sum[i]
 

@@ -83,6 +83,7 @@ WHAT THE ROBOT HAS EXERCISED, BY COUNTER (`/status`, 2026-10-14)
 from __future__ import annotations
 
 import logging
+import math
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -383,10 +384,15 @@ class MotionFrames:
     # -- 4.5, 4.8, 4.9 ------------------------------------------------------
 
     def _on_mood(self, frame: dict) -> bool:
+        """Contract 4.5. Body 0.8.22, brief 629: the frame's `valence` and
+        `arousal` reach the manager too (the held posture); a frame without
+        them, or with one that is not a number, holds none."""
         if self.manager is None:
             return False
         self.manager.set_mood(
-            frame.get("dominant"), float(frame.get("intensity") or 0.0)
+            frame.get("dominant"), float(frame.get("intensity") or 0.0),
+            valence=_finite_or_none(frame.get("valence")),
+            arousal=_finite_or_none(frame.get("arousal")),
         )
         return True
 
@@ -475,6 +481,13 @@ class MotionFrames:
         if isinstance(ts, str) and ts:
             return ts
         return "" if self.clock is None else self.clock.wall_iso()
+
+
+def _finite_or_none(value: Any) -> float | None:
+    """A finite number, or None (a bool is not a number here)."""
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    return float(value) if math.isfinite(value) else None
 
 
 def _contract_pitch_to_turn(pitch_deg: float) -> float:

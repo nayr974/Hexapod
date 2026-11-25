@@ -578,6 +578,9 @@ class BreathingVoice:
         self._rest_depth = 0.0
         self._z_phase = 0.0
         self._ant_phase = 0.0
+        #: Body 0.8.22, brief 629: `() -> (rate_mul, depth_mul)`, the held
+        #: mood's pace of breathing (`MoodVoice.breath`). None is 1x, 1x.
+        self.pace = None
 
     def set_rest_depth(self, depth: float) -> None:
         """0..1 doze depth (tick thread, via the manager's rest dispatch)."""
@@ -592,11 +595,13 @@ class BreathingVoice:
         if my_factor <= 0.0:
             return
         d = self._rest_depth
-        # Integrated phase: continuous through frequency changes.
-        self._z_phase += 2.0 * math.pi * self.Z_FREQUENCY * (1.0 - 0.5 * d) * dt
-        self._ant_phase += 2.0 * math.pi * self.ANT_FREQUENCY * dt
+        rate, depth = self.pace() if self.pace is not None else (1.0, 1.0)
+        # Integrated phase: continuous through frequency changes (the rest
+        # depth's and, since brief 629, the mood's pace).
+        self._z_phase += 2.0 * math.pi * self.Z_FREQUENCY * (1.0 - 0.5 * d) * rate * dt
+        self._ant_phase += 2.0 * math.pi * self.ANT_FREQUENCY * rate * dt
         w = self.WEIGHT * my_factor
-        z = self.Z_AMPLITUDE * (1.0 + 0.5 * d) * math.sin(self._z_phase)
+        z = self.Z_AMPLITUDE * (1.0 + 0.5 * d) * depth * math.sin(self._z_phase)
         bus.pull(CH_HEAD_TZ, target=z, weight=w)
         sway = self.ANT_AMPLITUDE * (1.0 - d) * math.sin(self._ant_phase)
         # Opposing phase between antennas — gentle "alive" wobble.
@@ -605,17 +610,103 @@ class BreathingVoice:
 
 
 # ---------------------------------------------------------------------
-# MoodVoice — ambient mood → a low arrival that fades (brain `mood` frame)
+# The held posture of the felt mood (body 0.8.22, brief 629)
+# ---------------------------------------------------------------------
+
+#: The mind's resting valence (`mind.mood.BASE_V`, rule 1) and the centre of
+#: its arousal (`mind.mood.CIRC_CENTER`, rule 4): the mood that holds no
+#: posture. Carried as numbers (the body imports nothing of the brain's) and
+#: held equal to the mind's by test.
+POSTURE_NEUTRAL_V = 0.28
+POSTURE_NEUTRAL_A = 0.42
+#: The felt scale's ends (`V_FLOOR`/`V_CEIL`, `A_FLOOR`/`A_CEIL`): a valence or
+#: arousal at an end is a full posture that way.
+POSTURE_V_LO, POSTURE_V_HI = -0.5, 1.0
+POSTURE_A_LO, POSTURE_A_HI = 0.0, 1.0
+#: The dominant tag's strength makes a mood plainer: up to this much more.
+POSTURE_TAG_GAIN = 0.5
+#: Carriage (height and pitch) is mostly valence, a little arousal; the lean
+#: is mostly arousal, a little valence: sour and quiet sinks and draws back,
+#: sour and keyed up sinks and leans in, bright and lively rises and leans in.
+POSTURE_CARRIAGE_W = (0.7, 0.3)
+POSTURE_LEAN_W = (0.3, 0.7)
+#: At a full posture (metres, radians). HEIGHT and LEAN carry what reads
+#: across the room; PITCH is held inside decision 185's band ("any persisting
+#: pose needs to be subtle": with no reply emotion the head holds within about
+#: 3 degrees, 0.05 rad, of its look) and roll is never touched (decision 184).
+POSTURE_TZ_M = 0.015
+POSTURE_TX_M = 0.012
+POSTURE_PITCH_RAD = 0.045
+#: The antennas take part and the posture reads without them: a small,
+#: equal and mirrored lift or droop. The right antenna is a hardware fault
+#: (decision 226) and is never driven harder than the left.
+POSTURE_ANT_RAD = 0.25
+#: The pace of idle motion: breathing rate and depth, and the head channels'
+#: damping (a keyed-up head moves briskly, a low one heavily).
+POSTURE_BREATH_RATE = 0.4
+POSTURE_BREATH_DEPTH = 0.3
+POSTURE_DAMPING = 0.25
+POSTURE_DAMPING_RANGE = (0.85, 1.25)
+#: The head channels the posture's pace modulates.
+POSTURE_HEAD_CHANNELS = (CH_HEAD_TX, CH_HEAD_TY, CH_HEAD_TZ,
+                         CH_HEAD_ROLL, CH_HEAD_PITCH, CH_HEAD_YAW)
+
+
+def _unit(x: float, centre: float, lo: float, hi: float) -> float:
+    """`x` as -1..1 around `centre`, each side scaled to its own end."""
+    if x >= centre:
+        return min(1.0, (x - centre) / max(1e-9, hi - centre))
+    return max(-1.0, (x - centre) / max(1e-9, centre - lo))
+
+
+def mood_posture(valence: float, arousal: float, intensity: float = 0.0) -> dict:
+    """BRIEF 629: the posture the felt mood holds, as offsets and paces.
+
+    A function of the felt valence and arousal (each -1..1 around the mind's
+    rest, `_unit`) and the dominant tag's strength (0..1, which makes a mood
+    up to `POSTURE_TAG_GAIN` plainer): carriage `c` raises the head and tips
+    it up (+tz, -pitch, since +pitch is down), the lean `l` brings it forward
+    (+tx), and arousal sets the pace. Linear, so a mild mood is a hint and a
+    strong one plain: a tenth of the valence scale over rest is about 1.5 mm,
+    the floor with low energy and a strong tag is the full 15 mm down, 12 mm
+    back and 2.6 degrees down. Antennas mirrored and equal (decision 226)."""
+    dv = _unit(float(valence), POSTURE_NEUTRAL_V, POSTURE_V_LO, POSTURE_V_HI)
+    da = _unit(float(arousal), POSTURE_NEUTRAL_A, POSTURE_A_LO, POSTURE_A_HI)
+    gain = 1.0 + POSTURE_TAG_GAIN * max(0.0, min(1.0, float(intensity)))
+    cw, ca = POSTURE_CARRIAGE_W
+    lv, la = POSTURE_LEAN_W
+    c = max(-1.0, min(1.0, gain * (cw * dv + ca * da)))
+    lean = max(-1.0, min(1.0, gain * (lv * dv + la * da)))
+    pace = max(-1.0, min(1.0, gain * da))
+    lo, hi = POSTURE_DAMPING_RANGE
+    return {
+        "tz": POSTURE_TZ_M * c,
+        "pitch": -POSTURE_PITCH_RAD * c,
+        "tx": POSTURE_TX_M * lean,
+        "ant_left": POSTURE_ANT_RAD * c,
+        "ant_right": -POSTURE_ANT_RAD * c,
+        "breath_rate": 1.0 + POSTURE_BREATH_RATE * pace,
+        "breath_depth": 1.0 + POSTURE_BREATH_DEPTH * abs(c),
+        "damping": max(lo, min(hi, 1.0 - POSTURE_DAMPING * pace)),
+    }
+
+
+#: The posture with no mood: every offset 0, every pace 1x.
+POSTURE_NONE = mood_posture(POSTURE_NEUTRAL_V, POSTURE_NEUTRAL_A, 0.0)
+
+
+# ---------------------------------------------------------------------
+# MoodVoice — ambient mood → a held posture and a low arrival that fades
 # ---------------------------------------------------------------------
 
 
 class MoodVoice:
-    """The brain's ambient mood, shown as a low ARRIVAL that fades.
+    """The brain's ambient mood: a held POSTURE, and a low ARRIVAL that fades.
 
     The brain broadcasts a `mood` frame (dominant A1 episode tag +
-    intensity) whenever its mood engine writes mood.json (~15 min ticks
-    plus event bumps, and on every change with `BRAIN_MOOD_ON_CHANGE=1`)
-    and on robot connect. This voice evaluates the SAME `EMOTION_SPECS`
+    intensity, and the felt valence and arousal) on robot connect and on
+    every change of its mood row (brief 629: no knob; ~15 min ticks plus
+    every event's push). This voice evaluates the SAME `EMOTION_SPECS`
     entry as a reactive emotion would, scaled down -- but only when the
     dominant mood CHANGES, and only for as long as a reactive emotion's
     decay lasts.
@@ -650,12 +741,37 @@ class MoodVoice:
     The mood's other occasion (467's `mood_emotion`: the brain opens an
     unprompted line with the mood's tag as its `[EMOTION:x]`) is the reactive
     path's, through `EmotionVoice`, and is untouched here.
+
+    AND THE BODY HOLDS A POSTURE FOR THE FELT MOOD (body 0.8.22, brief 629,
+    decision 231: "more noticable"). The frame's valence and arousal, read
+    and dropped until now, and the dominant tag's strength set a posture
+    (`mood_posture`): head height and pitch, a lean, the pace of breathing and
+    of idle motion. It is held, continuously, as an equilibrium OFFSET
+    (`ForceBus.offset`) under every other voice -- the look still aims the
+    head and a reply's emotion still plays, all of it from the posture -- and
+    it is not crossfaded by a reactive emotion. It eases toward each frame
+    over `EASE_S`, fades with the rest depth (a sleeping robot holds the doze
+    pose alone), is suppressed with the rest of this voice by a park, and
+    eases back to none when no frame has come for `STALE_S` (a brain that
+    has gone must not leave the robot slumped). A frame with no valence (a
+    v1 brain) holds none. No roll, pitch inside decision 185's band.
     """
 
     name = "MoodVoice"
 
     # Fraction of a full-intensity emotion at mood intensity 1.0.
     AMBIENT_SCALE = 0.35
+    #: BRIEF 629: the mind's rest, where no posture is held (`mood_posture`).
+    NEUTRAL_VALENCE = POSTURE_NEUTRAL_V
+    NEUTRAL_AROUSAL = POSTURE_NEUTRAL_A
+    #: The posture's time constant toward each frame: a shift reads as a
+    #: settling, not a jump.
+    EASE_S = 3.0
+    #: No frame for this long and the posture eases back to none. The brain
+    #: pushes on every change and the mind ticks every 15 minutes.
+    STALE_S = 45 * 60.0
+    #: Below this on every offset the eased posture IS none.
+    POSTURE_EPS = 1e-5
 
     def __init__(self, emotion_state: "EmotionState") -> None:
         self._emotion_state = emotion_state
@@ -665,11 +781,23 @@ class MoodVoice:
         self._change_t = 0.0       # last dominant-tag change (arrival start)
         # The arrival: a reactive emotion's own decay, bumped at the change.
         self._arrival = EmotionState()
+        #: BRIEF 629: the posture the last frame asked for (None: none), the
+        #: eased posture held now (None: none), when the frame came, and the
+        #: rest depth it fades with.
+        self._posture_target: Optional[dict] = None
+        self._posture: Optional[dict] = None
+        self._posture_t: Optional[float] = None
+        self._rest_depth = 0.0
 
-    def set_mood(self, tag: Optional[str], intensity: float, t: float) -> None:
+    def set_mood(self, tag: Optional[str], intensity: float, t: float,
+                 *, valence: Optional[float] = None,
+                 arousal: Optional[float] = None) -> None:
         """Update the mood. Called on the tick thread via the manager's
         command queue. A change of tag starts one arrival; a refresh of the
-        same tag only updates the stored intensity. `tag=None` clears."""
+        same tag only updates the stored intensity. `tag=None` clears.
+
+        BRIEF 629: `valence` and `arousal` (the frame's felt mood) set the
+        held posture; None for either holds none."""
         try:
             level = max(0.0, min(1.0, float(intensity)))
         except (TypeError, ValueError):
@@ -682,14 +810,74 @@ class MoodVoice:
         self._tag = tag
         self._intensity = level
         self._set_t = t
+        try:
+            v = float(valence) if valence is not None else None
+            a = float(arousal) if arousal is not None else None
+        except (TypeError, ValueError):
+            v = a = None
+        if v is None or a is None or not (math.isfinite(v) and math.isfinite(a)):
+            self._posture_target = None
+        else:
+            self._posture_target = mood_posture(v, a, level if tag is not None else 0.0)
+        self._posture_t = t
+
+    def set_rest_depth(self, depth: float) -> None:
+        """0..1 doze depth (tick thread, the manager's rest dispatch)."""
+        self._rest_depth = max(0.0, min(1.0, float(depth)))
+
+    def posture(self) -> dict:
+        """The posture held now (eased), or `POSTURE_NONE`."""
+        return dict(self._posture) if self._posture is not None else dict(POSTURE_NONE)
+
+    def breath(self) -> tuple[float, float]:
+        """`(rate_mul, depth_mul)` for `BreathingVoice.pace`."""
+        p = self._posture
+        if p is None:
+            return 1.0, 1.0
+        return p["breath_rate"], p["breath_depth"]
 
     def is_alive(self, t: float) -> bool:
         return True   # always registered; silent outside an arrival
 
+    def _ease_posture(self, t: float, dt: float) -> None:
+        target = self._posture_target
+        if (target is not None and self._posture_t is not None
+                and t - self._posture_t > self.STALE_S):
+            target = None
+        if target is None and self._posture is None:
+            return
+        goal = target if target is not None else POSTURE_NONE
+        cur = self._posture if self._posture is not None else dict(POSTURE_NONE)
+        k = 1.0 - math.exp(-max(0.0, dt) / self.EASE_S)
+        self._posture = {key: cur[key] + (goal[key] - cur[key]) * k for key in goal}
+        if target is None and all(
+                abs(self._posture[key] - POSTURE_NONE[key]) < self.POSTURE_EPS
+                for key in POSTURE_NONE):
+            self._posture = None
+
+    def _hold_posture(self, bus: "ForceBus", f: float) -> None:
+        p = self._posture
+        if p is None or f <= 0.0:
+            return
+        bus.offset(CH_HEAD_TZ, p["tz"] * f)
+        bus.offset(CH_HEAD_TX, p["tx"] * f)
+        bus.offset(CH_HEAD_PITCH, p["pitch"] * f)
+        bus.offset(CH_ANT_LEFT, p["ant_left"] * f)
+        bus.offset(CH_ANT_RIGHT, p["ant_right"] * f)
+        damping = 1.0 + (p["damping"] - 1.0) * f
+        if damping != 1.0:
+            for ch in POSTURE_HEAD_CHANNELS:
+                bus.modulate(ch, damping_mul=damping)
+
     def contribute(
         self, t: float, dt: float, bus: "ForceBus", my_factor: float,
     ) -> None:
-        if my_factor <= 0.0 or self._tag is None:
+        if my_factor <= 0.0:
+            return
+        # BRIEF 629: the held posture, under everything, faded by the doze.
+        self._ease_posture(t, dt)
+        self._hold_posture(bus, my_factor * (1.0 - self._rest_depth))
+        if self._tag is None:
             return
         spec = EMOTION_SPECS.get(self._tag)
         if spec is None:

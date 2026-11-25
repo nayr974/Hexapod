@@ -65,7 +65,8 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 from .. import speaking_state, speech_onset
-from ..context.emotion_tags import BRACKET_COUNTS, EmotionSpan, parse_delta
+from ..context import felt_mood
+from ..context.emotion_tags import BRACKET_COUNTS, parse_delta
 from ..mind_loop.speech_outcome import RECORDER
 from ..row_keys import (
     MARKS_CLIP_PATH,
@@ -737,7 +738,7 @@ class VoiceSession:
             first_min_words=config.tts_first_min_words,
             first_min_chars=self._first_cut_min_chars(driven=False),
         )
-        self._span = EmotionSpan()
+        self._span = felt_mood.reply_span()
         #: **Task 32: the reply text after an unmatched `[`, carried into the
         #: next delta so that `parse_tags` sees a tag WHOLE.** `_on_delta` runs
         #: the strip per delta and run `rc6c907da4b13` split `[EMOTION:focused]`
@@ -2072,7 +2073,7 @@ class VoiceSession:
             first_min_words=self.config.tts_first_min_words,
             first_min_chars=self._first_cut_min_chars(driven=True),
         )
-        self._span = EmotionSpan()
+        self._span = felt_mood.reply_span()
 
     def _reply_in_progress(self) -> bool:
         """**Is a reply still in flight on this socket?** One predicate.
@@ -3849,7 +3850,7 @@ class VoiceSession:
             first_min_words=self.config.tts_first_min_words,
             first_min_chars=self._first_cut_min_chars(driven=False),
         )
-        self._span = EmotionSpan()
+        self._span = felt_mood.reply_span()
         self._tag_carry = ""
         self._at_head = True
         self._turn_text = text

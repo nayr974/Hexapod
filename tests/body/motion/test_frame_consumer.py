@@ -47,8 +47,10 @@ class FakeManager:
     def queue_emotion_clear(self):
         self.calls.append(("queue_emotion_clear",))
 
-    def set_mood(self, tag, intensity=0.0):
-        self.calls.append(("set_mood", tag, intensity))
+    def set_mood(self, tag, intensity=0.0, *, valence=None, arousal=None):
+        # `valence`/`arousal` MIRROR the real `MovementManager.set_mood`
+        # (body 0.8.22, brief 629), for the reason `queue_emotion` gives.
+        self.calls.append(("set_mood", tag, intensity, valence, arousal))
 
     def set_resting(self, depth, resting, event=None, reason=""):
         self.calls.append(("set_resting", depth, resting, event, reason))
@@ -314,7 +316,19 @@ def test_mood_reaches_the_mood_voice() -> None:
     assert feed(state, frames, {
         "type": "mood", "ts": TS, "dominant": "curious", "intensity": 0.4,
     }) is True
-    assert manager.calls == [("set_mood", "curious", 0.4)]
+    assert manager.calls == [("set_mood", "curious", 0.4, None, None)]
+
+
+def test_mood_carries_the_felt_valence_and_arousal_to_the_posture() -> None:
+    """Body 0.8.22, brief 629: the frame's felt mood reaches the manager; a
+    value that is not a finite number holds no posture."""
+    state, manager, _, _, frames = rig()
+    feed(state, frames, {"type": "mood", "ts": TS, "dominant": None,
+                         "intensity": 0.0, "valence": -0.4, "arousal": 0.7})
+    feed(state, frames, {"type": "mood", "ts": TS, "dominant": "sad",
+                         "intensity": 0.5, "valence": "low", "arousal": True})
+    assert manager.calls == [("set_mood", None, 0.0, -0.4, 0.7),
+                             ("set_mood", "sad", 0.5, None, None)]
 
 
 def test_a_session_reset_releases_the_hold_and_has_no_bank_to_stop() -> None:

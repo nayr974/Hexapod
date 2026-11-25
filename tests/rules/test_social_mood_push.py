@@ -6,7 +6,7 @@ the shape `test_body_mood_converge.py` pins against `mood.py:1252`), so the
 view hook fires exactly as the store fires it for the live mind, and the frame
 is built by the converge push's own method against the real store. The window
 is shrunk to a fraction of a second so a sequence runs on a real loop in real
-time; the arithmetic is the same at 30 s.
+time; the arithmetic is the same at 2 s (BRIEF 629; A3's was 30 s).
 """
 
 from __future__ import annotations
@@ -16,9 +16,8 @@ import threading
 import time
 
 import pytest
-from brain.app import Config
 from brain.body.hub import Hub
-from brain.body.mood_push import ENABLED_ENV, HOOK_NAME, MIN_INTERVAL_S, MoodPusher
+from brain.body.mood_push import HOOK_NAME, MIN_INTERVAL_S, MoodPusher
 from brain.body.server import ConvergeState
 from brain.store import Store
 from mind.common import write_state
@@ -67,10 +66,15 @@ async def settle(seconds: float = 0.02) -> None:
     await asyncio.sleep(seconds)
 
 
-def test_the_knob_is_off_in_code() -> None:
-    assert Config.from_env({}).mood_on_change is False
-    assert Config.from_env({ENABLED_ENV: "1"}).mood_on_change is True
-    assert MIN_INTERVAL_S == 30.0
+def test_there_is_no_knob_and_the_window_is_short() -> None:
+    """BRIEF 629 (decision 220): no knob; the window is 2 s, not A3's 30 s,
+    because the body now holds a posture from every frame."""
+    import dataclasses
+
+    from brain.app import Config
+
+    assert "mood_on_change" not in {f.name for f in dataclasses.fields(Config)}
+    assert MIN_INTERVAL_S == 2.0
 
 
 def test_a_change_pushes_one_frame_equal_to_what_a_reconnect_would_push(store) -> None:

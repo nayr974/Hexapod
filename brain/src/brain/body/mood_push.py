@@ -12,13 +12,27 @@ THE SHAPE, AND WHY IT CANNOT DIVERGE FROM A RECONNECT. The frame pushed here is
 built by `ConvergeState._mood_frame()`, the same method the connect push
 calls, from the same row. So a body that reconnects converges to exactly what
 the last push said (the systems review's finding 15); there is no second
-builder to drift. `REACHYD_MOODPUSH=0` and the 35-minute freshness rule apply
-here for the same reason: they are inside that method.
+builder to drift. The 35-minute freshness rule applies here for the same
+reason: it is inside that method.
 
-RATE. At most one push per `MIN_INTERVAL_S` (30 s). A change inside the window
-is not dropped: the LATEST row is pushed when the window closes (a trailing
+RATE. At most one push per `MIN_INTERVAL_S`. A change inside the window is
+not dropped: the LATEST row is pushed when the window closes (a trailing
 push), so the body never ends a burst of changes on a stale mood. A row
 rewritten with the same four values pushes nothing.
+
+BRIEF 629: EVERY CHANGE THAT WOULD ALTER THE POSE IS PUSHED. The body now
+holds a posture from the frame's valence, arousal and intensity (body 0.8.22,
+`MoodVoice`), so the frame is no longer a tag change and a gesture: any
+change of the four values moves the pose, and the only filter is the frame's
+own resolution (`v2.build_mood` rounds each to three places; a row whose
+rounded values are the last push's pushes nothing). There is no size
+threshold: a valence step of 0.02 moves the held height about 0.3 mm, which
+the body's 1 mm send dedup already absorbs, so a threshold in the brain would
+only be a second, coarser copy of that one. The window was 30 s, A3's rate
+for a frame that played a gesture; a posture that lags a reply by half a
+minute reads as a different moment, so it is `MIN_INTERVAL_S` 2 s, which
+still folds a burst (628's push and the episode it raises, one row write
+apart) into one frame, and the body eases toward each frame over seconds.
 
 THREADS. A store view hook runs in whatever thread wrote the row, and mind jobs
 can write from an executor. The hook therefore does nothing but hand the event
@@ -29,7 +43,10 @@ LOSSY. `hub.broadcast_robot`: drop-and-count, never an abort (the gaze relay's
 header has the argument). A mood frame that misses a full queue costs one
 posture until the next change or the next connect.
 
-Behind `BRAIN_MOOD_ON_CHANGE`, OFF in code (the plan's knob rule).
+NO KNOB (BRIEF 629, decision 220: nothing lands switched off). The push on change
+was behind A3's switch, off in code, and the connect push behind brief 475's;
+no environment is read for either any more. `wire` is the one way the app
+builds the pair, so a test builds exactly what the brain runs.
 """
 
 from __future__ import annotations
@@ -43,10 +60,8 @@ from ..row_keys import MOOD_STATE_KEY
 
 log = logging.getLogger(__name__)
 
-#: The knob, read by `brain.app.Config.from_env` with this constant as the key.
-ENABLED_ENV = "BRAIN_MOOD_ON_CHANGE"
-#: The plan's A3 rate: one push per 30 s at most.
-MIN_INTERVAL_S = 30.0
+#: BRIEF 629: one push per 2 s at most (A3's was 30 s; see the header).
+MIN_INTERVAL_S = 2.0
 #: The view hook's name on the store.
 HOOK_NAME = "mood_push"
 
@@ -174,4 +189,17 @@ class MoodPusher:
                 "counts": dict(self.counts)}
 
 
-__all__ = ["ENABLED_ENV", "HOOK_NAME", "MIN_INTERVAL_S", "MoodPusher"]
+def wire(store: Any, hub: Any, *, session_id: str,
+         asleep: Any = None) -> tuple[Any, MoodPusher]:
+    """BRIEF 629: the converge state and the pusher, as the brain runs them.
+
+    No environment is read: the connect push and the push on change are both
+    always on. The pusher is attached to the store on the running loop by
+    the caller (`MoodPusher.attach`)."""
+    from .server import ConvergeState
+
+    converge = ConvergeState(store)
+    return converge, MoodPusher(hub, converge, session_id=session_id, asleep=asleep)
+
+
+__all__ = ["HOOK_NAME", "MIN_INTERVAL_S", "MoodPusher", "wire"]

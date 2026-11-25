@@ -4178,8 +4178,23 @@ VIEWS.push({ id: "affect", mode: "home", nav: false, label: "Affect", render(roo
       tile("label", num(now.label)), tile("bored", num(now.bored)),
       tile("points, 24 h", (r.recent || []).length),
       tile("days", (r.daily || []).length)));
+    // 629: the mood's layers now (slow + fast = felt), its trend and its causes
+    const m = r.mood;
+    if (m) {
+      c.appendChild(el("h3", null, "the mood now: slow, fast, felt"));
+      c.appendChild(table(["layer", "valence", "arousal"],
+        ["slow", "fast", "felt"].map(k => Object.assign({ layer: k }, m[k] || {})),
+        (row, col) => el("td", { class: "mono" }, col === "layer" ? row.layer : num(row[col]))));
+      c.appendChild(el("p", { class: "note" }, "trend: " + (m.trend || "steady")));
+      if (m.line) c.appendChild(el("p", { class: "note dim2" }, m.line));
+      c.appendChild(el("h3", null, "live causes (" + (m.causes || []).length + ")"));
+      c.appendChild(table(["cause", "trace", "words"], m.causes || [],
+        (row, col) => el("td", { class: col === "words" ? "wrap" : "mono" }, num(row[col]))));
+    }
     c.appendChild(el("h3", null, "last " + r.recent_hours + " hours, at the engines' cadence"));
-    c.appendChild(spark(r.recent || [], p => p.v, { label: "valence", lo: -1, hi: 1 }));
+    c.appendChild(spark(r.recent || [], p => p.v, { label: "valence (felt)", lo: -1, hi: 1 }));
+    c.appendChild(spark(r.recent || [], p => p.v_slow, { label: "valence (slow)", lo: -1, hi: 1 }));
+    c.appendChild(spark(r.recent || [], p => p.v_fast, { label: "valence (fast)", lo: -1, hi: 1 }));
     c.appendChild(spark(r.recent || [], p => p.a, { label: "arousal", lo: -1, hi: 1 }));
     c.appendChild(el("h3", null, "last " + r.days + " days, one point per service day"));
     c.appendChild(spark(r.daily || [], p => p.v, { label: "valence", lo: -1, hi: 1 }));

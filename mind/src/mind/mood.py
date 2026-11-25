@@ -337,11 +337,11 @@ LABEL_GRID: dict[str, dict[str, tuple[str, tuple[str, ...]]]] = {
         "negative": ("sullen", ("sad",)),
     },
 }
-#: Rule 70, `mood.py:279-297`: when the underneath-label and the leaning are
-#: printed.
-LINE_UNDERNEATH_AT = 0.12
+#: Rule 70, `mood.py:279-297`: when the leaning is printed. (BRIEF 629: the
+#: underneath words are printed always, so `LINE_UNDERNEATH_AT` went.)
 LINE_LEAN_V_AT = 0.3
 LINE_LEAN_A_AT = 0.75
+
 
 # ------------------------------------------- BRIEF 627: the fast layer, momentum
 
@@ -400,6 +400,67 @@ EPISODE_DIRECTION: dict[str, tuple[float, float]] = {
     "angry": (-1.0, 0.8),
     "sleepy": (0.0, -1.0),
 }
+
+# ------------------------------------- BRIEF 629: the line, the trend, the voice
+
+#: **BRIEF 629, decision 231 ("more noticable"): THE LINE IN FINER WORDS.** The
+#: grid above has three valence bands and three energy bands, so a shift rarely
+#: changed a word of the line. The line now names the felt mood by a word per
+#: TENTH of each scale: valence in steps of `FEEL_V_STEP` around the resting
+#: valence `BASE_V` (the scale is 1.5 wide, a tenth of it 0.15, so every
+#: shift of a tenth crosses at least one edge), arousal in steps of
+#: `FEEL_A_STEP` (the scale is 1 wide). The valence word comes from one of two
+#: ladders: under the rest, an activated sour mood is irritation and a
+#: deactivated one sadness (rule 69's own split); over it, an activated bright
+#: mood is cheer and a deactivated one ease. The grid's `label` stays what it
+#: was for every other reader (the inner life's brief, `say`, reach_out).
+FEEL_V_STEP = 0.1
+FEEL_A_STEP = 0.1
+#: The arousal at and above which the sour ladder is irritation, and the
+#: bright ladder is cheer rather than ease.
+FEEL_SOUR_ACTIVE_AT = 0.55
+FEEL_BRIGHT_ACTIVE_AT = 0.5
+#: Index 0 is the resting band; index k is k steps from it.
+FEEL_SOUR_ACTIVE = ("content", "a little prickly", "irritated", "annoyed", "cross",
+                    "angry", "furious", "seething")
+FEEL_SOUR_QUIET = ("content", "a little flat", "out of sorts", "unhappy", "glum",
+                   "sad", "miserable", "desolate")
+FEEL_BRIGHT_ACTIVE = ("content", "pleased", "cheerful", "happy", "bright",
+                      "delighted", "elated", "exhilarated")
+FEEL_BRIGHT_QUIET = ("content", "at ease", "comfortable", "warm", "fond",
+                     "glowing", "serene", "blissful")
+#: One word per tenth of arousal, 0.0 to 1.0.
+FEEL_ENERGY = ("nearly asleep", "drowsy", "sluggish", "quiet", "even", "awake",
+               "lively", "keyed up", "wound up", "buzzing")
+
+#: **BRIEF 629: THE TREND.** While the fast layer is off its rest by at least
+#: `TREND_AT` the line says which way it is going: AWAY from the slow layer
+#: while the last push (`fast_last`) is fresh and went the same way ("getting
+#: irritated", "getting low", "cheering up"; on arousal alone "getting keyed
+#: up", "winding down"), and back toward it otherwise ("settling"). Fresh is
+#: the fast valence's own half-life: past it the push has lost half of itself.
+TREND_AT = 0.03
+TREND_FRESH_S = HL_FAST_VALENCE_MIN * 60.0
+TREND_SOUR_ACTIVE = "getting irritated"
+TREND_SOUR_QUIET = "getting low"
+TREND_BRIGHT = "cheering up"
+TREND_KEYED = "getting keyed up"
+TREND_WINDING = "winding down"
+TREND_SETTLING = "settling"
+#: **BRIEF 629: THE CAUSE**, from 627's traces: the strongest live trace the
+#: same way as the fast layer, in words ("Ryan cut it off"). A trace past this
+#: many units of push is more than one push: "again and again".
+CAUSE_AGAIN_AT = 1.5
+CAUSE_AGAIN = "again and again"
+#: The whos that are kinds of thing, not people, in a cause key.
+CAUSE_THINGS = {"music": "the music", "object": "the"}
+
+#: **BRIEF 629 (1): THE FELT MOOD IN THE VOICE.** Every reply's speech starts
+#: from it (`voice_mood`): the dominant episode's tag and intensity, or, when
+#: the felt valence says more than that, the grid's leaning tag at a strength
+#: of how far the felt valence is from its rest, in units of `VOICE_FULL_V`
+#: (half the scale under the rest: the floor is a full-strength voice).
+VOICE_FULL_V = 0.5
 
 
 # ------------------------------------------------------------------ formulas
@@ -614,35 +675,184 @@ def _energy(arousal: float) -> str:
     return "moderate"
 
 
+def feel_words(valence: float, arousal: float) -> str:
+    """BRIEF 629: the felt mood in words, a word per tenth of each scale
+    (`FEEL_V_STEP` around `BASE_V`, `FEEL_A_STEP` of arousal)."""
+    k = int(round((valence - BASE_V) / FEEL_V_STEP))
+    if k < 0:
+        ladder = FEEL_SOUR_ACTIVE if arousal >= FEEL_SOUR_ACTIVE_AT else FEEL_SOUR_QUIET
+    else:
+        ladder = FEEL_BRIGHT_ACTIVE if arousal >= FEEL_BRIGHT_ACTIVE_AT else FEEL_BRIGHT_QUIET
+    word = ladder[min(abs(k), len(ladder) - 1)]
+    band = int(math.floor(clamp(arousal, A_FLOOR, A_CEIL) / FEEL_A_STEP + 1e-9))
+    return f"{word}, {FEEL_ENERGY[min(band, len(FEEL_ENERGY) - 1)]}"
+
+
 def mood_line(
     *,
     valence: float,
     arousal: float,
-    label: str,
-    energy: str,
     lean: Sequence[str],
     why: str | None,
     episode: tuple[str, str | None] | None,
+    label: str = "",
+    energy: str = "",
+    trend: str = "",
+    cause: str = "",
 ) -> str:
-    """Rule 70 (`mood.py:279-297`): the one line the blocks print."""
+    """Rule 70 (`mood.py:279-297`): the one line the blocks print.
+
+    BRIEF 629: the felt mood in `feel_words` (with an episode, as what is
+    underneath it), then the trend and its cause when the fast layer is
+    moving. `label` and `energy` are the grid's, kept on the row for its
+    other readers and no longer printed here: the finer words say more."""
+    feel = feel_words(valence, arousal)
     if episode is not None:
         tag, nuance = episode
         line = f"Mood: {tag}"
         if nuance:
             line += f" — {nuance}"
-        if label != tag and abs(valence - BASE_V) > LINE_UNDERNEATH_AT:
-            line += f" ({label} underneath)"
-        return line
-    line = f"Mood: {label}, energy {energy}"
-    if why:
-        line += f" — {why}"
-    if (
+        line += f"; underneath, {feel}"
+    else:
+        line = f"Mood: {feel}"
+        if why:
+            line += f" — {why}"
+    if trend:
+        line += f"; {trend}"
+        if cause:
+            line += (", after " if trend == TREND_SETTLING else ": ") + cause
+    if episode is None and (
         abs(valence - BASE_V) > LINE_LEAN_V_AT
         or arousal > LINE_LEAN_A_AT
         or arousal < NIGHT_AROUSAL
     ) and lean:
         line += f" (leaning {lean[0]})"
     return line
+
+
+def trend(state: Mapping[str, Any], now: float) -> str:
+    """BRIEF 629: which way the fast layer is going, in words, or "".
+
+    Away from the slow layer while the last push is fresh and went the way
+    the fast layer lies; back toward it (`TREND_SETTLING`) otherwise. Read off
+    the row as it stands: the caller decays the fast layer first."""
+    fv = as_float(state.get("fast_valence"))
+    fa = as_float(state.get("fast_arousal"))
+    if abs(fv) < TREND_AT and abs(fa) < TREND_AT:
+        return ""
+    last = state.get("fast_last")
+    last = last if isinstance(last, Mapping) else {}
+    fresh = now - as_float(last.get("at"), -math.inf) <= TREND_FRESH_S
+    ldv, lda = as_float(last.get("dv")), as_float(last.get("da"))
+    if fresh and abs(fv) >= TREND_AT and ldv * fv > 0:
+        if fv > 0:
+            return TREND_BRIGHT
+        return TREND_SOUR_ACTIVE if fa > 0 else TREND_SOUR_QUIET
+    if fresh and abs(fv) < TREND_AT and lda * fa > 0:
+        return TREND_KEYED if fa > 0 else TREND_WINDING
+    return TREND_SETTLING
+
+
+def cause_words(cause: str, t: float) -> str:
+    """BRIEF 629: a trace's cause key `"<who>:<what>"` in words."""
+    who, _, what = str(cause).partition(":")
+    who = who.replace("_", " ").strip() or "someone"
+    what = what.replace("_", " ").strip()
+    if who in CAUSE_THINGS:
+        words = f"{CAUSE_THINGS[who]} {what}".strip() if what else CAUSE_THINGS[who]
+    elif what in EMOTION_TAGS:
+        words = f"a {what} moment ({who})"
+    elif what == "arrival":
+        words = f"{_person(who)} arriving"
+    else:
+        words = f"{_person(who)} {what}".strip()
+    if abs(t) >= CAUSE_AGAIN_AT:
+        words += f", {CAUSE_AGAIN}"
+    return words
+
+
+def _person(who: str) -> str:
+    return who if who == "someone" else " ".join(w[:1].upper() + w[1:] for w in who.split())
+
+
+def live_causes(state: Mapping[str, Any], now: float) -> list[dict[str, Any]]:
+    """BRIEF 629: every cause with a live trace at `now`, strongest first."""
+    out = []
+    for cause in (state.get("traces") or {}):
+        t = trace_now(state, cause, now)
+        if abs(t) >= TRACE_FLOOR:
+            out.append({"cause": str(cause), "trace": round(t, 4),
+                        "words": cause_words(str(cause), t)})
+    out.sort(key=lambda c: -abs(c["trace"]))
+    return out
+
+
+def trend_cause(state: Mapping[str, Any], now: float) -> str:
+    """BRIEF 629: the strongest live trace the way the fast layer lies, in
+    words, or "" when none does."""
+    fv = as_float(state.get("fast_valence"))
+    fa = as_float(state.get("fast_arousal"))
+    sign = fv if abs(fv) >= TREND_AT else fa
+    for held in live_causes(state, now):
+        if held["trace"] * sign > 0:
+            return held["words"]
+    return ""
+
+
+def voice_mood(state: Mapping[str, Any] | None) -> tuple[str | None, float]:
+    """BRIEF 629 (1): the felt mood as the voice takes it, `(tag, strength)`.
+
+    The dominant episode at its intensity; or, when the felt valence is
+    further from its rest than that, the grid's leaning tag at that distance
+    in units of `VOICE_FULL_V`. `(None, 0.0)` when neither says anything."""
+    state = state or {}
+    valence = as_float(state.get("valence"), BASE_V)
+    arousal = as_float(state.get("arousal"), CIRC_CENTER)
+    episodes = state.get("episodes") if isinstance(state.get("episodes"), Mapping) else {}
+    top = dominant(episodes)
+    best: tuple[str | None, float] = (None, 0.0)
+    if top is not None:
+        best = (top, clamp(as_float(episodes[top].get("intensity")), 0.0, 1.0))
+    core = clamp(abs(valence - BASE_V) / VOICE_FULL_V, 0.0, 1.0)
+    if core > best[1]:
+        best = (core_tag(valence, arousal), core)
+    return best
+
+
+def core_tag(valence: float, arousal: float) -> str:
+    """BRIEF 629: the tag the felt valence and arousal lean to, by the side of
+    the rest the valence is on (rule 69's split: activated and unpleasant is
+    anger, deactivated and unpleasant sadness). The line's "leaning" and the
+    voice's colour when no episode says more. The grid's `lean` has a neutral
+    band a third of the scale wide that leans `curious` either side of it,
+    which is how a souring mood was printed "leaning curious"."""
+    if arousal < NIGHT_AROUSAL and abs(valence - BASE_V) <= LINE_LEAN_V_AT:
+        return "sleepy"
+    if valence < BASE_V:
+        return "angry" if arousal >= FEEL_SOUR_ACTIVE_AT else "sad"
+    if arousal > ENERGY_LIVELY_ABOVE:
+        return "excited"
+    return "happy" if arousal >= FEEL_BRIGHT_ACTIVE_AT else "affectionate"
+
+
+def summary(state: Mapping[str, Any] | None, now: float) -> dict[str, Any]:
+    """BRIEF 629 (4): the console's mood view, read off the row at `now`: the
+    slow, fast and felt layers (the fast decayed to `now` by `decay_fast`),
+    the trend and the live causes. A copy: the row is not written."""
+    held = dict(state or {})
+    held["traces"] = dict(held.get("traces") or {})
+    decay_fast(held, now)
+    sv, sa = slow_layer(held)
+    fv, fa = felt(held)
+    return {
+        "slow": {"valence": round(sv, 4), "arousal": round(sa, 4)},
+        "fast": {"valence": round(as_float(held.get("fast_valence")), 4),
+                 "arousal": round(as_float(held.get("fast_arousal")), 4)},
+        "felt": {"valence": round(fv, 4), "arousal": round(fa, 4)},
+        "trend": trend(held, now),
+        "causes": live_causes(held, now),
+        "line": str(held.get("mood_line") or ""),
+    }
 
 
 def arrival_preset(warmth: float | None) -> str:
@@ -1019,6 +1229,8 @@ def push(state: dict[str, Any], dv: float, da: float, *, cause: str, now: float,
     else:
         traces.pop(cause, None)
     state["traces"] = traces
+    #: BRIEF 629: what this push moved, for the line's trend (`trend`).
+    state["fast_last"] = {"dv": dv * mult, "da": da * mult, "at": now, "cause": cause}
     derive(state, now, tz=tz)
     return {"cause": cause, "dv": dv * mult, "da": da * mult, "trace": t}
 
@@ -1060,14 +1272,15 @@ def derive(state: dict[str, Any], now: float, *, tz: str = DEFAULT_TZ,
     )
     grid = label_grid(valence, arousal, bored)
     state.update(grid)
+    moving = trend(state, now)
     state["mood_line"] = mood_line(
         valence=valence,
         arousal=arousal,
-        label=grid["label"],
-        energy=grid["energy"],
-        lean=grid["lean"],
+        lean=[core_tag(valence, arousal)],
         why=state.get("why"),
         episode=None if top is None else (top, episodes[top].get("nuance")),
+        trend=moving,
+        cause=trend_cause(state, now) if moving else "",
     )
     return state
 

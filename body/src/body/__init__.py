@@ -2,6 +2,19 @@
 
 REWRITE-PLAN.md section 4.
 
+0.8.22 (brief 629, 2026-11-25) -- THE BODY HOLDS A POSTURE FOR THE FELT MOOD.
+
+  Decision 231 ("more noticable"). The `mood` frame's valence and arousal,
+  read and dropped until now, and the dominant tag's strength set a posture
+  (`voices.mood_posture`): head height up to 15 mm and a lean up to 12 mm
+  either way, pitch up to 2.6 deg (decision 185's 3-degree band), the pace
+  of breathing (0.6x to 1.4x) and of idle motion (head damping 0.85 to 1.25),
+  and a small mirrored antenna lift or droop (0.25 rad, never harder on the
+  right: decision 226). `MoodVoice` holds it continuously as an equilibrium
+  offset (`ForceBus.offset`) under every other voice, eased over 3 s, faded
+  by the rest depth, suppressed by a park, and eased back to none after 45
+  min with no frame. No roll. The arrival gesture on a tag change stays.
+
 0.8.21 (brief 591, 2026-11-22) -- THE LAST BLOCK OF A REPLY IS NOT AN UNDERRUN.
 
   `SpeakerBuffer.pull` counted every partial fill at once, and a reply's last
@@ -303,4 +316,4 @@ RANGES, AND A COMPOSED ACT GIVES UP THE FACING CHANNELS INSTEAD.
     counter, and published 0.32 s for a reply that played in full.
 """
 
-__version__ = "0.8.21"
+__version__ = "0.8.22"

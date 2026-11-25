@@ -624,26 +624,29 @@ def test_restless_needs_all_three_conditions():
     [
         (dict(valence=0.28, arousal=0.5, label="steady", energy="moderate", lean=["curious"],
               why=None, episode=("happy", "a good morning")),
-         "Mood: happy — a good morning"),
+         "Mood: happy — a good morning; underneath, content, awake"),
         (dict(valence=0.6, arousal=0.5, label="content", energy="moderate", lean=["happy"],
               why=None, episode=("happy", None)),
-         "Mood: happy (content underneath)"),
+         "Mood: happy; underneath, happy, awake"),
         (dict(valence=0.28, arousal=0.5, label="steady", energy="moderate", lean=["curious"],
               why="", episode=None),
-         "Mood: steady, energy moderate"),
+         "Mood: content, awake"),
         (dict(valence=0.28, arousal=0.5, label="steady", energy="moderate", lean=["curious"],
               why="nothing's pulling at me", episode=None),
-         "Mood: steady, energy moderate — nothing's pulling at me"),
+         "Mood: content, awake — nothing's pulling at me"),
         (dict(valence=0.7, arousal=0.5, label="content", energy="moderate", lean=["happy"],
               why=None, episode=None),
-         "Mood: content, energy moderate (leaning happy)"),
+         "Mood: bright, awake (leaning happy)"),
         (dict(valence=0.28, arousal=0.1, label="drowsy", energy="winding down", lean=["sleepy"],
               why=None, episode=None),
-         "Mood: drowsy, energy winding down (leaning sleepy)"),
+         "Mood: content, drowsy (leaning sleepy)"),
     ],
 )
 def test_mood_line(kwargs, expected):
-    """[rule 70] the one line the blocks print, in all six of its shapes."""
+    """[rule 70] the one line the blocks print, in all six of its shapes.
+
+    BRIEF 629: in `feel_words` (a word per tenth of each scale) rather than
+    the grid's label and energy, the episode always with what is underneath."""
     assert mood.mood_line(**kwargs) == expected
 
 

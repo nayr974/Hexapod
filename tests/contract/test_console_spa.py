@@ -84,7 +84,10 @@ MAX_BYTES = 384 * 1024
 #: RAISED FOR 634 by the same ruling: a run of the same entry folded into
 #: one counted line that opens to its members (`foldNode`, `onNoticed`'s run)
 #: measured 101,115 B gzipped (327,170 B raw). No slack.
-MAX_GZIP_BYTES = 101_115
+#: RAISED FOR 629 by the same ruling: the Affect view's mood now (slow, fast
+#: and felt, the trend, the live causes) and the slow and fast valence series
+#: measured 101,225 B gzipped (327,544 B raw). No slack.
+MAX_GZIP_BYTES = 101_225
 
 #: The toolchain tripwire the size cap was standing in for. Minified and
 #: vendored JavaScript is long-lined: a library pasted inline arrives as one
