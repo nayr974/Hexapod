@@ -764,8 +764,7 @@ def directed_bid_met(store: Any, now: float, *, tz: str = DEFAULT_TZ) -> bool:
 
 
 def stance_readiness(store: Any) -> float:
-    state = read_state(store, mood_engine.STATE) or {}
-    return as_float((state.get("stance") or {}).get("readiness"))
+    return mood_engine.readiness(read_state(store, mood_engine.STATE))
 
 
 def mood_age_s(store: Any, now: float) -> float | None:

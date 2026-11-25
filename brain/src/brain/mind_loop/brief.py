@@ -50,6 +50,7 @@ from mind.common import (
     truncate,
 )
 
+from mind import mood as mood_engine
 from mind import taste as taste_engine
 
 from ..row_keys import ROOM_CAMERA_OK, ROOM_UNKNOWNS
@@ -620,7 +621,7 @@ def build(store: Any, now: float, *, tz: str = DEFAULT_TZ,
             "live_call": False,
         },
         "mood": {
-            "readiness": as_float(((inp.mood or {}).get("stance") or {}).get("readiness")),
+            "readiness": mood_engine.readiness(inp.mood),
             "label": (inp.mood or {}).get("label"),
         },
         "need_levels": dict((inp.need or {}).get("levels") or {}),

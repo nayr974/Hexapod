@@ -570,6 +570,14 @@ def stance(
     return {"vector": vec, "bands": bands, "line": STANCE_JOIN.join(parts)}
 
 
+def readiness(state: Mapping[str, Any] | None) -> float:
+    """BRIEF 627b: the stance's readiness, where `stance` stores it
+    (`stance.vector.readiness`). The one reader every consumer of the gain's
+    mood term goes through; 0.0 when the row or the field is missing."""
+    vec = ((state or {}).get("stance") or {}).get("vector") or {}
+    return as_float(vec.get("readiness"))
+
+
 def _band(value: float, low: float, high: float) -> str:
     """Rule 63: low at or below `low`, high at or above `high`, else neutral."""
     if value <= low:
@@ -2013,7 +2021,7 @@ def history_row(state: Mapping[str, Any], now: float) -> dict[str, Any]:
         "a_fast": round(as_float(state.get("fast_arousal")), 4),
         "label": state.get("label", ""),
         "bored": round(as_float(state.get("bored")), 4),
-        "r": round(as_float((state.get("stance") or {}).get("vector", {}).get("readiness")), 4),
+        "r": round(readiness(state), 4),
         "drives": dict(state.get("drives") or {}),
         #: **THE NIGHT'S FIGURE, READABLE FROM ROWS** (task 212, item 4). These
         #: rows are append-only and already carry the three levels, so one key
