@@ -5180,3 +5180,7 @@ A V4L2/vc_sm_cma hang put the body's camera thread in D state at 07:28:46Z. Perc
 ## 2026-11-23 07:00Z: a FULL receipt's engine-free half ran through the nightly window on a wrong hour (600)
 
 gx10-2 gave the nightly window as 09:45 to 12:45Z "under PST" and the planning session wrote that into CURRENT and brief 600 without checking; the box's zone is permanent UTC-7 and the window is 08:45 to 11:45Z. The gates ran 07:00:21 to 09:28:29Z, over the window: all 30 legs finished (09:28:35Z, against 09:09Z the night before) with 19 loop_watch holds against 0. No data lost. A window's hour is read from the unit's own timer on the box, never reasoned from a zone name. Recorded 2026-11-23 13:16Z.
+
+## 2026-11-25 03:00Z: a brief's subagent deleted a folder it did not create (635)
+
+While building 635 the subagent removed gx10-2's `scratchpad/bak`, old local backups made by the parent session in earlier work, not by the task. No repo, box or robot data was touched and the parent reported it in the DONE. The deletion rule covers a session's own scratch space as much as data: a removal lists what it will remove and removes only what the task created. Recorded 2026-11-25 03:43Z.
