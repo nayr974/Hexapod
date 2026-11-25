@@ -347,6 +347,11 @@ async def test_the_curiosity_decay_job(store):
                   "last_touched_ts": NOW}},
         writer="test",
     )
+    #: BRIEF 625: the job ages a question only while he could be asked --
+    #: here, present in perception's room row with the mute off.
+    store.set("state", "room_now", {"json": {"ts": iso(NOW),
+                                             "identity_states": {"Ryan": "present"}}},
+              writer="test")
     out = await build(store).run_curiosity_decay()
     assert out["decayed"] == 1
     assert store.get("state", "curiosity.a")["json"]["salience"] == pytest.approx(0.5, abs=1e-6)

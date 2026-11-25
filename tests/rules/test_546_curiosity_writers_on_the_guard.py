@@ -135,7 +135,7 @@ def test_every_curiosity_row_writer_is_a_compare_and_set() -> None:
         src = inspect.getsource(fn)
         assert "cas_row(" in src or "change" in src, fn.__name__
         assert "_write_row(" not in src and "_write(store" not in src, fn.__name__
-    assert "cas_row(store, key, _decayed(now)" in inspect.getsource(
+    assert "cas_row(store, key, _decayed(now, could_ask)" in inspect.getsource(
         curiosity.decay_curiosities)
     src = inspect.getsource(curiosity)
     assert "_write_row" not in src, "a curiosity row written around the guard"

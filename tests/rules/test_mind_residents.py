@@ -1,5 +1,8 @@
 """The loop residents this slice owns, and what the five faculties share.
 
+BRIEF 625: a decay pass that ages a row is one where he could be asked
+(`could_ask=True`); held time is `test_625`'s.
+
 `docs/rules/mind-inner-voice.md` s1.2 (rest beats, the curiosity decay commit,
 the two drains) and `mind-faculties.md` s3 and s11 (the shared vocabulary and
 the three curiosity budgets). Everything here is model-free and every `now` is
@@ -183,12 +186,12 @@ def test_durable_decay_composes_exactly(store):
               last_touched_ts=NOW)
     curiosity(store, "curiosity.b", question="b", salience=1.0, last_decay_ts=NOW,
               last_touched_ts=NOW)
-    residents.decay_curiosities(store, NOW + half / 2.0)
-    residents.decay_curiosities(store, NOW + half)
+    residents.decay_curiosities(store, NOW + half / 2.0, could_ask=True)
+    residents.decay_curiosities(store, NOW + half, could_ask=True)
     once = store.get("state", "curiosity.b")["json"]["salience"]
     curiosity(store, "curiosity.c", question="c", salience=1.0, last_decay_ts=NOW,
               last_touched_ts=NOW)
-    residents.decay_curiosities(store, NOW + half)
+    residents.decay_curiosities(store, NOW + half, could_ask=True)
     twice = store.get("state", "curiosity.c")["json"]["salience"]
     assert once == pytest.approx(0.5, abs=1e-6)
     assert once == pytest.approx(twice, abs=1e-9)
@@ -198,7 +201,7 @@ def test_ephemeral_decays_on_its_own_half_life(store):
     """`curiosity.py:42-46`: 2,700 s, not the durable half-life."""
     curiosity(store, "curiosity.e", question="e", salience=0.95, ephemeral=True,
               last_decay_ts=NOW, last_touched_ts=NOW)
-    residents.decay_curiosities(store, NOW + 2700.0)
+    residents.decay_curiosities(store, NOW + 2700.0, could_ask=True)
     assert store.get("state", "curiosity.e")["json"]["salience"] == pytest.approx(0.475, abs=1e-6)
 
 
@@ -217,7 +220,7 @@ def test_staleness_abandons(store, name, ephemeral, age, status):
     """`curiosity.py:36,569-574`: the two staleness rules."""
     curiosity(store, "curiosity.x", question="x", salience=0.9, ephemeral=ephemeral,
               status="open", last_decay_ts=NOW, last_touched_ts=NOW)
-    residents.decay_curiosities(store, NOW + age)
+    residents.decay_curiosities(store, NOW + age, could_ask=True)
     assert store.get("state", "curiosity.x")["json"]["status"] == status
 
 

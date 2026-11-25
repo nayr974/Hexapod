@@ -154,13 +154,95 @@ def containment(a: set[str], b: set[str]) -> float:
     return len(a & b) / min(len(a), len(b))
 
 
+#: **BRIEF 625: A QUESTION AGES ONLY WHILE IT COULD HAVE BEEN ASKED.** The
+#: chain of the questions armed on 11-23 and 11-24: 104 of 211 were archived
+#: `ephemeral untouched 3 h` before anything put them to him, and 78 % of the
+#: time they aged he was away, the mute was on, or the robot rested. The decay
+#: pass now reads whether he could be asked (`askable`: a known person present
+#: in perception's room row and the mute off); while he cannot, a row's want
+#: and its staleness are HELD -- no decay, no step toward an abandon -- and the
+#: row says so (`HELD_FIELD`), so every reader of `decayed_salience` holds it
+#: too. Pressure only (decisions 83, 187): nothing here counts, caps or times
+#: out; the held seconds are the row's own age clock standing still.
+HELD_FIELD = "held"
+#: Seconds since the last touch the row spent held, and the touch they were
+#: measured from, so a new touch (a re-arm, a spike, progress) starts it over
+#: without any writer knowing about the hold.
+HELD_S_FIELD = "held_s"
+HELD_TOUCH_FIELD = "held_touch"
+#: How fresh perception's room row must be to say he is here:
+#: `brain.room_sight.ROOM_FRESH_S`, the window the brain's own presence readers
+#: use, held equal by test (`mind` does not import `brain`).
+ASKABLE_ROOM_FRESH_S = 360.0
+#: The mute's row: `brain.body.mute`'s `state.mute`, a bare boolean.
+MUTE_STATE_KEY = "mute"
+
+
+def muted(store: StoreLike) -> bool:
+    """Is the mute on? `state.mute`'s bare boolean (`brain.body.mute.muted_from_row`'s
+    reading); no row, or an unreadable one, is not a mute."""
+    try:
+        row = store.get("state", MUTE_STATE_KEY)
+    except Exception:  # noqa: BLE001 - a read must never kill a pass
+        return False
+    return isinstance(row, Mapping) and "json" in row and bool(row["json"])
+
+
+def askable(store: StoreLike, now: float, *,
+            room_fresh_s: float = ASKABLE_ROOM_FRESH_S) -> bool:
+    """BRIEF 625: could a question be put to him now -- a known person present
+    (`reach_out.present` over `state.room_now`) and the mute off. A stale or
+    missing room row is nobody present, so the want holds."""
+    from .common import read_room
+    from .reach_out import present
+
+    try:
+        here = present(read_room(store), now=now, fresh_s=room_fresh_s)
+    except Exception:  # noqa: BLE001 - unreadable is nobody to ask
+        return False
+    return bool(here) and not muted(store)
+
+
+def held_s(row: Mapping[str, Any]) -> float:
+    """Seconds held since the row's last touch (0 once a touch has moved it)."""
+    if row.get(HELD_TOUCH_FIELD) != touched_at(row):
+        return 0.0
+    return max(0.0, as_float(row.get(HELD_S_FIELD), 0.0))
+
+
+def age(row: dict[str, Any], now: float, *, could_ask: bool) -> dict[str, Any]:
+    """BRIEF 625: one decay step on `row`, in place, and the row.
+
+    The interval since the last pass ages the row only when he could be asked
+    now AND could at the last pass (`HELD_FIELD` false); otherwise the want is
+    kept as it stood and the interval is added to the held seconds, which the
+    staleness rules subtract. A straddled interval is held: the error is one
+    pass and toward keeping the question.
+    """
+    last = as_float(row.get("last_decay_ts"), as_float(row.get("last_touched_ts"), now))
+    dt = max(0.0, now - last)
+    if could_ask and row.get(HELD_FIELD) is not True:
+        row["salience"] = round(decayed_salience(row, now), 6)
+    else:
+        row["salience"] = round(as_float(row.get("salience"), ARM_SALIENCE), 6)
+        row[HELD_S_FIELD] = round(held_s(row) + dt, 3)
+        row[HELD_TOUCH_FIELD] = touched_at(row)
+    row[HELD_FIELD] = not could_ask
+    row["last_decay_ts"] = now
+    return row
+
+
 def decayed_salience(row: Mapping[str, Any], now: float) -> float:
     """Salience decayed to `now` without committing it, and WITHOUT habituation.
 
     BRIEF 367: this is what the decay commit writes back (`decay_curiosities`).
     Habituation is a recovering multiplier on top of it and is never committed
     into the stored number, or a glance acted on once would stay halved for good.
+    BRIEF 625: a row the last pass HELD (he could not be asked) reads as it
+    stands until a pass finds him askable again.
     """
+    if row.get(HELD_FIELD) is True:
+        return as_float(row.get("salience"), ARM_SALIENCE)
     last = as_float(row.get("last_decay_ts"), as_float(row.get("last_touched_ts"), now))
     dt = max(0.0, now - last)
     salience = as_float(row.get("salience"), ARM_SALIENCE)
@@ -1016,19 +1098,19 @@ def touched_at(row: Mapping[str, Any]) -> float | None:
     return None
 
 
-def _decayed(now: float) -> Any:
+def _decayed(now: float, could_ask: bool) -> Any:
     """BRIEF 546: the decay commit's change to one row, a pure function of
-    the row (`common.cas_row`): None for a row no longer open."""
+    the row (`common.cas_row`): None for a row no longer open. BRIEF 625:
+    `age`, so the row the store holds is held or aged by the same rule."""
     def change(row: dict[str, Any] | None) -> dict[str, Any] | None:
         if row is None or not is_open(row):
             return None
-        row["salience"] = round(decayed_salience(row, now), 6)
-        row["last_decay_ts"] = now
-        return row
+        return age(row, now, could_ask=could_ask)
     return change
 
 
-def decay_curiosities(store: StoreLike, now: float) -> dict[str, Any]:
+def decay_curiosities(store: StoreLike, now: float, *,
+                      could_ask: bool | None = None) -> dict[str, Any]:
     """`curiosity.py:35,41,538-591`: the decay commit and the three budgets.
 
     One pass: decay every open row from its own `last_decay_ts` (durable by a
@@ -1047,6 +1129,10 @@ def decay_curiosities(store: StoreLike, now: float) -> dict[str, Any]:
     the decay sits beside the operations it decays. `residents.decay_curiosities`
     forwards to this and keeps the 300 s job's name.
     """
+    #: BRIEF 625: read once per pass -- he could be asked now, or every
+    #: open row's want and staleness hold through this interval.
+    if could_ask is None:
+        could_ask = askable(store, now)
     counts = {"decayed": 0, "abandoned": 0, "over_cap": 0}
     #: **295 STEP 1: WHERE EACH ROW'S ARM CLASS CAME FROM, IN THREE STATES.**
     #: `field` is a row the writer marked, `absent` one written before the
@@ -1082,10 +1168,11 @@ def decay_curiosities(store: StoreLike, now: float) -> dict[str, Any]:
         #: every pass and the 3 h / 30 d abandons could never fire) and never
         #: `now`. A row with neither is not aged by these rules at all.
         touched = touched_at(row)
-        stale = None if touched is None else now - touched
-        #: BRIEF 367: the DECAYED number, never the habituated one.
-        row["salience"] = round(decayed_salience(row, now), 6)
-        row["last_decay_ts"] = now
+        #: BRIEF 367: the DECAYED number, never the habituated one. BRIEF 625:
+        #: aged only while he could be asked; staleness is the time since the
+        #: touch less the time held, so an absence moves no row toward an abandon.
+        age(row, now, could_ask=could_ask)
+        stale = None if touched is None else now - touched - held_s(row)
         counts["decayed"] += 1
         expires = epoch(row.get("expires_at"))
         if expires is not None and now >= expires:
@@ -1105,7 +1192,7 @@ def decay_curiosities(store: StoreLike, now: float) -> dict[str, Any]:
         #: and-set), so a row the other process resolved, or touched, since
         #: the pass read it is never written back to open or to the older
         #: touch. A row that closed meanwhile is out of the budgets.
-        landed = cas_row(store, key, _decayed(now), writer=ROW_WRITER)
+        landed = cas_row(store, key, _decayed(now, could_ask), writer=ROW_WRITER)
         if landed is None:
             continue
         live.append((key, landed, landed["salience"]))
@@ -1160,6 +1247,8 @@ def decay_curiosities(store: StoreLike, now: float) -> dict[str, Any]:
             "ts": iso(now),
             **counts,
             "open_before": open_before,
+            #: BRIEF 625: whether this pass aged the open rows or held them.
+            "could_ask": bool(could_ask),
             "open_after": len(live) - counts["over_cap"],
             "archived": dict(sorted(archived_kinds.items())),
             #: 295: three states over `open_before`, never a key.

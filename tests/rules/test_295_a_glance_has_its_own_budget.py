@@ -1,5 +1,8 @@
 """295 step 1: arm-ness is a field the WRITER sets, not a key's spelling.
 
+BRIEF 625: a decay pass that ages a row is one where he could be asked
+(`could_ask=True`); held time is `test_625`'s.
+
 Results 289's 6.1 part found the defect this file closes. `residents.is_arm`
 was `body.startswith(ARM_PREFIXES)` over a key built by `curiosity_key`, which
 slugifies through `common.slug` -- and `slug` joins his words on HYPHENS. So a
@@ -234,7 +237,7 @@ def test_a_dropped_collision_is_recorded_as_a_durable_drop(store):
     #: the subject -- the `budget` field read off the row -- is unchanged.
     weakest = write_question(store, "loom weaving", salience=0.10)
 
-    residents.decay_curiosities(store, NOW + residents.DURABLE_ABANDON_S + 1.0)
+    residents.decay_curiosities(store, NOW + residents.DURABLE_ABANDON_S + 1.0, could_ask=True)
 
     assert status_of(store, weakest) == "archived", "the stale durable row goes"
     drops = [r["json"] for r in store.query("ledger", where={"source": residents.MEMORY_SOURCE})

@@ -1290,7 +1290,8 @@ def _write(store: StoreLike, key: str, payload: Mapping[str, Any]) -> None:
         log.warning("residents: curiosity %s could not be written", key, exc_info=True)
 
 
-def decay_curiosities(store: StoreLike, now: float) -> dict[str, Any]:
+def decay_curiosities(store: StoreLike, now: float, *,
+                      could_ask: bool | None = None) -> dict[str, Any]:
     """The decay commit and the three budgets. MOVED to `mind.curiosity`.
 
     Task 18 built this here, beside the row helpers. Task 20 Part B.4 built the
@@ -1304,7 +1305,8 @@ def decay_curiosities(store: StoreLike, now: float) -> dict[str, Any]:
     """
     from .curiosity import decay_curiosities as _impl
 
-    return _impl(store, now)
+    #: BRIEF 625: `could_ask` None reads whether he could be asked now.
+    return _impl(store, now, could_ask=could_ask)
 
 
 # --------------------------------------------------------------- rest beats

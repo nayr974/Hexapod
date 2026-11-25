@@ -1,5 +1,8 @@
 """Brief 439: an untouched ephemeral question ages out.
 
+BRIEF 625: a decay pass that ages a row is one where he could be asked
+(`could_ask=True`); held time is `test_625`'s.
+
 `decay_curiosities` stamped `last_decay_ts = now` and THEN read
 `touched = last_touched_ts or last_decay_ts`, so a row nobody had touched read
 0 s stale on every pass and neither the 3 h ephemeral abandon nor the 30 d
@@ -70,7 +73,7 @@ def test_AN_EPHEMERAL_ROW_NOBODY_TOUCHED_BORN_4_H_BEFORE_THE_PASS_IS_ARCHIVED(st
     row = _untouched(store, key)
     assert "last_touched_ts" not in row and row.get("ephemeral") is True
 
-    curiosity.decay_curiosities(store, _born(row) + 4 * HOUR)
+    curiosity.decay_curiosities(store, _born(row) + 4 * HOUR, could_ask=True)
 
     assert _status(store, key) in curiosity.CLOSED_STATUSES, _raw(store, key)
     assert _decay_row(store)["archived"] == {"ephemeral untouched 3 h": 1}
@@ -83,12 +86,12 @@ def test_A_ROW_BORN_4_H_AGO_BUT_NOTED_1_H_AGO_SURVIVES_and_ages_from_the_note(st
     route_effects.note_curiosity(store, "what is the hum by the window", now=born + 3 * HOUR)
     assert _raw(store, key)["times"] == 2
 
-    curiosity.decay_curiosities(store, born + 4 * HOUR)
+    curiosity.decay_curiosities(store, born + 4 * HOUR, could_ask=True)
     assert _status(store, key) not in curiosity.CLOSED_STATUSES, _raw(store, key)
     assert _decay_row(store)["archived"] == {}
 
     #: and the clock the re-note started does run out, 3 h after the note
-    curiosity.decay_curiosities(store, born + 6 * HOUR + 1.0)
+    curiosity.decay_curiosities(store, born + 6 * HOUR + 1.0, could_ask=True)
     assert _status(store, key) in curiosity.CLOSED_STATUSES, _raw(store, key)
     assert _decay_row(store)["archived"] == {"ephemeral untouched 3 h": 1}
 
@@ -99,7 +102,7 @@ def test_A_DURABLE_ROW_WITH_NO_TOUCH_FOR_31_D_IS_ARCHIVED(store):
     row = _untouched(store, key)
     assert not row.get("ephemeral") and "first_seen" not in row and row.get("created_at")
 
-    curiosity.decay_curiosities(store, _born(row) + 31 * DAY)
+    curiosity.decay_curiosities(store, _born(row) + 31 * DAY, could_ask=True)
 
     assert _status(store, key) in curiosity.CLOSED_STATUSES, _raw(store, key)
     assert _decay_row(store)["archived"] == {"durable untouched 30 d": 1}
@@ -109,11 +112,11 @@ def test_A_SECOND_PASS_10_MIN_AFTER_THE_FIRST_DOES_NOT_REVIVE_THE_CLOCK(store):
     key = route_effects.note_curiosity(store, "what is the hum by the window", now=time.time())
     born = _born(_untouched(store, key))
 
-    curiosity.decay_curiosities(store, born + 2 * HOUR + 55 * 60.0)
+    curiosity.decay_curiosities(store, born + 2 * HOUR + 55 * 60.0, could_ask=True)
     assert _status(store, key) not in curiosity.CLOSED_STATUSES
     assert _raw(store, key)["last_decay_ts"] == born + 2 * HOUR + 55 * 60.0
 
-    curiosity.decay_curiosities(store, born + 3 * HOUR + 5 * 60.0)
+    curiosity.decay_curiosities(store, born + 3 * HOUR + 5 * 60.0, could_ask=True)
     assert _status(store, key) in curiosity.CLOSED_STATUSES, _raw(store, key)
     assert _decay_row(store)["archived"] == {"ephemeral untouched 3 h": 1}
 
