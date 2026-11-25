@@ -298,10 +298,9 @@ class SearchRoutes:
 
 
 class _Waiter:
-    __slots__ = ("event", "reply", "seq")
+    __slots__ = ("event", "seq")
 
-    def __init__(self, reply: bool, seq: int) -> None:
-        self.reply = reply
+    def __init__(self, seq: int) -> None:
         self.seq = seq
         self.event = asyncio.Event()
 
@@ -309,9 +308,12 @@ class _Waiter:
 class HostPacer:
     """BRIEF 620 (decision 229): ONE PACER PER HOST, PROCESS-WIDE (`PACER`).
     A request to a host waits until `gap + jitter` has passed since the last
-    one to it was let go, whoever made either. A reply's search takes the next
-    slot ahead of every research or inner-life search waiting (decision 216);
-    a waiting deferrable search gives its slot up when `give_up()` (a reply
+    one to it was let go, whoever made either. BRIEF 620b: A REPLY'S SEARCH
+    NEVER WAITS (decision 216): it goes at once, ahead of every research or
+    inner-life search waiting, and still charges the gap, so the next
+    deferrable request waits a full gap from it (two close requests happen
+    only when he asks right after a research search, which is accepted). A
+    waiting deferrable search gives its slot up when `give_up()` (a reply
     coming) is true as it wakes. A courtesy bound on someone else's site: it
     spaces requests, it never counts or refuses them. `clock`, `sleep` and
     `rng` are the tests' seams (a fake clock, no real sleep)."""
@@ -339,6 +341,11 @@ class HostPacer:
         at = self._next.get(host)
         return 0.0 if at is None else max(0.0, at - self.clock())
 
+    def _charge(self, host: str, gap: float) -> None:
+        """A request goes now: the next deferrable one waits `gap` and its
+        jitter from it."""
+        self._next[host] = self.clock() + gap + self.jitter_s * float(self.rng())
+
     def _wake(self, host: str) -> None:
         for waiter in self._waiting.get(host, ()):
             waiter.event.set()
@@ -357,27 +364,31 @@ class HostPacer:
 
     async def slot(self, host: str, *, reply: bool = True,
                    give_up: Callable[[], bool] | None = None) -> None:
-        """Wait for `host`'s next slot and take it. Raises `SlotGivenUp` for a
+        """Take `host`'s next slot: a reply's at once, a deferrable search's
+        when the gap since the last request is out. Raises `SlotGivenUp` for a
         deferrable waiter (`reply` false) whose `give_up()` is true."""
         gap = self.gap(host)
         if gap <= 0:
             return
-        me = _Waiter(bool(reply), next(self._seq))
+        if reply:
+            self._charge(host, gap)
+            self._wake(host)
+            return
+        me = _Waiter(next(self._seq))
         queue = self._waiting.setdefault(host, [])
         queue.append(me)
         self._wake(host)
         try:
             while True:
                 me.event.clear()
-                if not me.reply and give_up is not None and give_up():
+                if give_up is not None and give_up():
                     raise SlotGivenUp(host)
-                head = min(queue, key=lambda w: (not w.reply, w.seq))
+                head = min(queue, key=lambda w: w.seq)
                 wait: float | None = None
                 if head is me:
                     wait = self.ready_in(host)
                     if wait <= 0:
-                        self._next[host] = (self.clock() + gap
-                                            + self.jitter_s * float(self.rng()))
+                        self._charge(host, gap)
                         return
                 await self._nap(me, wait)
         finally:
@@ -789,6 +800,12 @@ def _no_results(text: str) -> bool:
     return "no results" in text.lower()
 
 
+def reply_timeout_s(config: ToolsConfig) -> float:
+    """BRIEF 620b: a reply's search bound, 620's first 12 s (the search budget
+    and 4 s): a reply waits on no gap, so it carries no slot's wait."""
+    return float(config.web_search_timeout_s) + 4.0
+
+
 def resting_search(query: str, route: str, minutes: float) -> dict[str, Any]:
     """BRIEF 620: a deferrable search not made, because the one route turned
     the robot away and is resting by its pressure. Nothing was looked up, so
@@ -922,7 +939,9 @@ def build(
         left = float(config.web_search_timeout_s) - (
             0.0 if started is None else time.monotonic() - started)
         host = ROUTE_HOSTS.get(route, route)
-        if paced.ready_in(host) + 1.0 > left:
+        if reply or paced.ready_in(host) + 1.0 > left:
+            #: BRIEF 620b: a reply's search never waits a gap, so it asks no
+            #: second page (which would be a second request at once).
             return hits
         try:
             more = await ask(route, query, limit, left - paced.ready_in(host),
@@ -963,6 +982,21 @@ def build(
         #: reply's own drive) goes ahead of any deferrable one waiting.
         reply = deferrable.current() is None or deferrable.in_reply()
         give_up = None if reply else (lambda: _reply_coming(ctx))
+        if reply:
+            #: BRIEF 620b: a reply's search keeps 620's first bound; only a
+            #: deferrable one's outer bound carries a slot's wait.
+            bound = reply_timeout_s(config)
+            try:
+                return await asyncio.wait_for(
+                    walk(asked, limit, routes_, reply=True, give_up=None), bound)
+            except TimeoutError:
+                log.warning("web_search: a reply's search timed out after %.3g s", bound)
+                return {"ok": False, "query": asked, "timed_out": True,
+                        "error": f"web_search timed out after {bound:g} s",
+                        UNREAD: f"the search for {asked!r}: it timed out",
+                        "text": (f"The search for {asked!r} timed out after {bound:g} s. "
+                                 "Nothing was found or ruled out; say it could not be "
+                                 "looked up just now.")}
         return await deferrable_read(
             "web_search", ctx,
             lambda: walk(asked, limit, routes_, reply=reply, give_up=give_up),
@@ -993,7 +1027,8 @@ def build(
             family=FAMILY,
             read_only=True,
             # As above. One round trip to yahoo on a thread under an 8 s
-            # timeout, after its host's slot (BRIEF 620).
+            # timeout, after its host's slot (BRIEF 620). This outer bound is a
+            # deferrable search's; a reply's is `reply_timeout_s` (620b).
             expected_s=SEARCH_EXPECTED_S,
             placeholder=SEARCH_PLACEHOLDER,
         ),

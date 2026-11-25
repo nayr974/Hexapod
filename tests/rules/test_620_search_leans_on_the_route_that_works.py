@@ -136,8 +136,12 @@ def test_two_searches_to_one_host_are_never_closer_than_its_gap():
     search = tools(search=rec, pacer=paced)["web_search"].executor
 
     async def run() -> None:
-        await asyncio.gather(*(search({"query": f"at once {i}"}, ToolContext())
-                               for i in range(3)))
+        #: BRIEF 620b: the gap binds research and inner-life searches; a
+        #: reply's goes at once (`test_a_replys_search_issued_...`).
+        with deferrable.deferrable("research-620"):
+            at_once = [asyncio.ensure_future(search({"query": f"at once {i}"}, ToolContext()))
+                       for i in range(3)]
+        await asyncio.gather(*at_once)
         for i in range(3):
             with deferrable.deferrable("research-620"):
                 await search({"query": f"after {i}"}, ToolContext())
@@ -159,9 +163,10 @@ def test_a_search_after_part_of_the_gap_waits_out_the_rest():
     search = tools(search=Recorder(clock), pacer=paced)["web_search"].executor
 
     async def run() -> None:
-        await search({"query": "first"}, ToolContext())
-        clock.now += GAP - 2.0
-        await search({"query": "second"}, ToolContext())
+        with deferrable.deferrable("research-620"):
+            await search({"query": "first"}, ToolContext())
+            clock.now += GAP - 2.0
+            await search({"query": "second"}, ToolContext())
 
     asyncio.run(run())
     assert paced.granted[1] - paced.granted[0] == pytest.approx(GAP)
@@ -178,8 +183,9 @@ def test_the_production_build_shares_one_process_pacer(monkeypatch):
     second = {t.name: t for t in web.build(config())}["web_search"].executor
 
     async def run() -> None:
-        await first({"query": "one"}, ToolContext())
-        await second({"query": "two"}, ToolContext())
+        with deferrable.deferrable("research-620"):
+            await first({"query": "one"}, ToolContext())
+            await second({"query": "two"}, ToolContext())
 
     asyncio.run(run())
     assert [q for _, q, *_ in rec.calls] == ["one", "two"]
@@ -192,7 +198,7 @@ def test_the_production_build_shares_one_process_pacer(monkeypatch):
 
 def test_a_replys_search_passes_a_waiting_research_search():
     """A research search is waiting for yahoo's slot when his reply's search
-    arrives: the reply's request goes first (decision 216)."""
+    arrives: the reply's request goes first (decision 216), at once (620b)."""
 
     async def run() -> list[str]:
         gate = asyncio.Event()
@@ -207,7 +213,7 @@ def test_a_replys_search_passes_a_waiting_research_search():
         with deferrable.outside():
             reply = asyncio.ensure_future(search({"query": "reply"}, ToolContext()))
         await spin()
-        assert rec.calls == []
+        assert [q for _, q, *_ in rec.calls] == ["reply"]
         gate.set()
         await asyncio.gather(research, reply)
         return [q for _, q, *_ in rec.calls]
@@ -370,11 +376,20 @@ def test_a_thin_first_page_asks_the_second_in_its_own_slot():
         return HITS[:1] if page == 1 else HITS[:4]
 
     paced = pacer(clock)
-    got = asyncio.run(tools(search=searcher, pacer=paced)["web_search"].executor(
-        {"query": "thin"}, ToolContext()))
+    search = tools(search=searcher, pacer=paced)["web_search"].executor
+
+    async def research():
+        with deferrable.deferrable("research-620"):
+            return await search({"query": "thin"}, ToolContext())
+
+    got = asyncio.run(research())
     assert [p for _, p in calls] == [1, 2]
     assert paced.granted[1] - paced.granted[0] >= GAP
     assert got["count"] == 4 and got["route"] == "yahoo"
+    #: BRIEF 620b: a reply's search never waits a gap, so it asks no second page.
+    calls.clear()
+    replied = asyncio.run(search({"query": "thin"}, ToolContext()))
+    assert [p for _, p in calls] == [1] and replied["count"] == 1
 
 
 # ------------------------------------------------ (4) the walk: removed routes
@@ -412,7 +427,7 @@ def test_wikipedia_is_a_page_name_lookup_asked_for_by_name():
     asyncio.run(search({"query": "Deerhunter", "source": "wikipedia"}, ToolContext()))
     asyncio.run(search({"query": "Deerhunter"}, ToolContext()))
     bad = asyncio.run(search({"query": "Deerhunter", "source": "google"}, ToolContext()))
-    assert asked == ["wikipedia", "yahoo", "yahoo"]  # the thin page's second
+    assert asked == ["wikipedia", "yahoo"]  # a reply's thin page asks no second (620b)
     assert bad["ok"] is False and "source must be one of" in bad["error"]
     assert web.SEARCH_PARAMETERS["properties"]["source"]["enum"] == ["web", "wikipedia"]
 
@@ -441,3 +456,110 @@ def test_a_refused_route_rests_research_but_not_a_reply():
     replied = asyncio.run(search({"query": "reply"}, ToolContext()))
     assert asked == ["reply"] and replied["ok"] is True
     assert "yahoo" not in table.refused
+
+
+# ------------------- BRIEF 620b: a reply's search does not wait on the gap
+
+
+def test_a_replys_search_issued_1_s_after_a_research_search_is_sent_without_waiting():
+    """His reply's search 1 s after a research search's request goes out at
+    once: no gap, no sleep. Two close yahoo requests happen only so."""
+    clock = Clock()
+    slept: list[float] = []
+    paced = pacer(clock)
+    real_sleep = clock.sleep
+
+    async def sleep(seconds):
+        slept.append(seconds)
+        await real_sleep(seconds)
+
+    paced.inner.sleep = sleep
+    rec = Recorder(clock)
+    search = tools(search=rec, pacer=paced)["web_search"].executor
+
+    async def run() -> None:
+        with deferrable.deferrable("research-620"):
+            await search({"query": "research"}, ToolContext())
+        clock.now += 1.0
+        slept.clear()
+        with deferrable.outside():
+            await search({"query": "reply"}, ToolContext())
+
+    asyncio.run(run())
+    assert [q for _, q, *_ in rec.calls] == ["research", "reply"]
+    assert paced.granted[1] - paced.granted[0] == pytest.approx(1.0)
+    assert slept == []
+
+
+def test_the_next_research_search_after_a_replys_waits_a_full_gap_from_it():
+    """The reply's request still charges the pacer: the next deferrable
+    search waits a full gap from the reply, not from the research before it."""
+    clock = Clock()
+    paced = pacer(clock, rng=lambda: 0.0)
+    search = tools(search=Recorder(clock), pacer=paced)["web_search"].executor
+
+    async def run() -> None:
+        with deferrable.deferrable("research-620"):
+            await search({"query": "research 1"}, ToolContext())
+        clock.now += 1.0
+        await search({"query": "reply"}, ToolContext())
+        with deferrable.deferrable("research-620"):
+            await search({"query": "research 2"}, ToolContext())
+
+    asyncio.run(run())
+    first, reply, second = paced.granted
+    assert reply - first == pytest.approx(1.0)
+    assert second - reply == pytest.approx(GAP)
+
+
+def test_a_replys_search_is_bounded_at_12_s_and_research_keeps_the_longer_bound(monkeypatch):
+    """A reply's search keeps 620's first 12 s (the search budget and 4 s);
+    the tool's outer bound, research's, still carries one slot's wait. A reply
+    search past its bound is a timed-out result, not the registry's later one."""
+    import threading
+
+    cfg = config()
+    assert web.reply_timeout_s(cfg) == 12.0 == cfg.web_search_timeout_s + 4.0
+    assert tools(search=Recorder(Clock()))["web_search"].timeout_s == \
+        12.0 + web.PACE_ALLOWANCE_S
+    release = threading.Event()
+
+    def stuck(query, **_k):
+        release.wait(5.0)
+        return list(HITS)
+
+    monkeypatch.setattr(web, "reply_timeout_s", lambda _cfg: 0.05)
+    search = tools(search=stuck)["web_search"].executor
+
+    async def run():
+        try:
+            return await search({"query": "slow"}, ToolContext())
+        finally:
+            release.set()  # the stuck thread ends before the loop closes
+
+    got = asyncio.run(run())
+    assert got["ok"] is False and got["timed_out"] is True
+    assert "timed out after" in got["error"]
+
+
+def test_waiting_research_searches_go_in_the_order_they_came():
+    """Deferrable searches waiting on one host take their slots first come,
+    first served, each a full gap after the last."""
+
+    async def run() -> list[str]:
+        gate = asyncio.Event()
+        clock = Clock(gate)
+        rec = Recorder(clock)
+        paced = pacer(clock)
+        search = tools(search=rec, pacer=paced)["web_search"].executor
+        await paced.slot(YAHOO)
+        tasks = []
+        for name in ("first", "second", "third"):
+            with deferrable.deferrable("research-620"):
+                tasks.append(asyncio.ensure_future(search({"query": name}, ToolContext())))
+            await spin()
+        gate.set()
+        await asyncio.gather(*tasks)
+        return [q for _, q, *_ in rec.calls]
+
+    assert asyncio.run(run()) == ["first", "second", "third"]
