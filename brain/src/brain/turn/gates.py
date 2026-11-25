@@ -250,6 +250,49 @@ REST_CIRCADIAN_CEILING_MARGIN = 0.2
 #: rather than imported so the gates keep no import edge onto `context`.
 REST_CIRCADIAN_TZ = "America/Vancouver"
 
+#: **BRIEF 637: A REST ENDS BY ITSELF** (decision 238; his words: "it feels
+#: unnatural for it to sleep during the day forever"). ONE quantity, the SLEEP
+#: NEED `need` in [0, 1]: it builds while the robot is not resting and is used
+#: up while it rests; when it is spent the robot surfaces on its own (the rest
+#: beat's cause `rested`). A pressure and no clock (decisions 83, 187): no nap
+#: timer, no wake hour.
+#:
+#: THE RATES. Awake it builds linearly to full in `REST_NEED_BUILD_MIN`;
+#: resting by day it is spent linearly in `REST_NEED_SPEND_MIN`. A full need is
+#: therefore a 30-minute daytime doze (the planning range is 20 to 40). A rest
+#: by decay comes no sooner than `tau * ln(1 / rest_at)` = 114 minutes of quiet
+#: after a full wake at the day's 60-minute tau, and 114 minutes awake build
+#: 114/180 = 0.63 of a need, so the shortest daytime doze by decay is about 19
+#: minutes and one after three hours or more awake is the full 30.
+REST_NEED_BUILD_MIN = 180.0
+REST_NEED_SPEND_MIN = 30.0
+#: THE NIGHT HOLDS IT UNDER. Spending is scaled by `need_spend_factor`, which
+#: reads the SAME divisor the decay already reads (`tau_mult`: the circadian
+#: curve with the knob on, `rest_night_mult` in quiet hours with it off):
+#: 1 by day, falling linearly to 0 at this divisor and 0 above it. The curve
+#: is 2.0 at 23:00, 4.0 from 01:00 to 05:00 and 2.0 again at 07:00, so from
+#: 23:00 to 07:00 nothing is spent and no rest can end by itself; from 07:00
+#: to 08:00 the factor climbs back to 1 and the need left over is spent
+#: quickly -- a full need is spent by 08:00, half of one by 07:42.
+REST_NEED_HOLD_MULT = 2.0
+#: A need restored with no row (the first boot of 637) or out of range.
+REST_NEED_START = 1.0
+#: **BRIEF 637 (2): DEPTH.** Below the resting line W goes on falling, and
+#: `sleep_depth` is how far: `(rest_at - W) / rest_at`, 0 at the line, 1 at
+#: W = 0. By day W is floored at `REST_DOZE_FLOOR_W` times the spend factor
+#: (so 0.10 by day, nothing at night), which bounds a daytime doze at a sleep
+#: depth of (0.15 - 0.10) / 0.15 = 0.33: a doze, never the night's sleep.
+REST_DOZE_FLOOR_W = 0.10
+#: The sleep depth at and past which the robot is DEEPLY asleep: a wake
+#: trigger here is groggy, the body shows the full sleep pose. Over the day's
+#: bound (0.33) so no daytime doze reaches it; at night (tau 15 minutes past
+#: 01:00) W falls from 0.15 to 0.09 in about 8 minutes. A deliberate duplicate
+#: of `body.motion.voices.RestingVoice.DEEP_SLEEP_AT`, held equal by test.
+REST_DEEP_AT = 0.4
+#: BRIEF 637 (5): how it woke, the `on_woke` hook's first argument.
+WOKE_RESTED = "rested"
+WOKE_GROGGY = "groggy"
+
 #: Rules 7, `floor.py:38`: "baseline bar (quiet room); the one bar knob worth
 #: exposing".
 FLOOR_THETA0 = 0.35
@@ -298,6 +341,9 @@ SENTINELS: tuple[str, ...] = (SILENT_SENTINEL,)
 REST_STATE_KEY = "rest"
 #: BRIEF 467 (3): the rest beat's cause when W fell into rest on its own.
 REST_CAUSE_DECAY = "decay"
+#: BRIEF 637: the rest beat's cause, and the wake's reason, when the sleep
+#: need was spent and the robot surfaced on its own.
+REST_CAUSE_RESTED = "rested"
 #: The `writer` on every row this module writes, and the `ledger` source the
 #: contract allows for the brain's own side of the process.
 WRITER = "brain.turn.gates"
@@ -1065,8 +1111,8 @@ class RestScalar:
         self.last_wake_reason: str | None = None
         self.last_wake_at: float | None = None
         #: BRIEF 459: the latch under `quiet`. Set by `_latch_quiet` once depth
-        #: reaches `QUIET_DEPTH`; cleared ONLY by `wake` lifting W above the
-        #: drowsy line. See `quiet`.
+        #: reaches `QUIET_DEPTH`; cleared ONLY by `wake` (or 637's `_self_wake`)
+        #: lifting W above the drowsy line. See `quiet`.
         self._quiet_latched = False
         #: Pending ("wake"|"stir"|"surface"|"settle", reason) for the next frame.
         self._event: tuple[str, str] | None = None
@@ -1083,6 +1129,17 @@ class RestScalar:
         #: Task 43 Part B.3: ("doze"|"drowsy", armed_at) or None -- the one-shot
         #: self-doze the `rest` tool arms and `GateStack.on_terminal` consumes.
         self._doze_intent: tuple[str, float] | None = None
+        #: BRIEF 637 (1): the sleep need, built awake, spent resting.
+        self.need = REST_NEED_START
+        #: BRIEF 637 (5): called as `on_woke(how, reason, who)` when a wake
+        #: SHOWS -- `WOKE_RESTED` for surfacing by itself with the need spent,
+        #: `WOKE_GROGGY` for a trigger out of deep sleep; a wake out of a doze
+        #: calls nothing. The app binds it to the mood's fast layer
+        #: (`mind.mood.woke_row`). Never allowed to raise into the scalar.
+        self.on_woke: Callable[[str, str, str | None], Any] | None = None
+        #: BRIEF 637: the last wake that showed, ("rested"|"groggy", instant).
+        self.last_woke: tuple[str, float] | None = None
+        self.self_wakes = 0
 
     # -- dynamics ---------------------------------------------------------
 
@@ -1098,6 +1155,37 @@ class RestScalar:
             return 0.0
         span = max(1e-6, self.config.rest_drowsy_at - self.config.rest_rest_at)
         return max(0.0, min(1.0, (self.config.rest_drowsy_at - self.w) / span))
+
+    @property
+    def sleep_depth(self) -> float:
+        """BRIEF 637 (2): how far below the resting line W has fallen while
+        resting, `(rest_at - W) / rest_at` in [0, 1]; 0 when not resting.
+        `depth` saturates at 1.0 on the line, so it cannot tell a doze from
+        the night's sleep; this does."""
+        if not self.enabled or not self.resting:
+            return 0.0
+        rest_at = max(1e-6, self.config.rest_rest_at)
+        return max(0.0, min(1.0, (rest_at - self.w) / rest_at))
+
+    @property
+    def deep(self) -> bool:
+        """BRIEF 637 (2): resting at or past `REST_DEEP_AT` -- the night's sleep."""
+        return self.sleep_depth >= REST_DEEP_AT
+
+    def need_spend_factor(self) -> float:
+        """BRIEF 637 (1): the share of the day's spending rate the hour allows.
+
+        1 by day; down linearly to 0 at `REST_NEED_HOLD_MULT` of the same
+        divisor the decay reads (`tau_mult`), 0 above it. No clock of its own:
+        the night is the curve's."""
+        mult = self.tau_mult()
+        span = max(1e-6, REST_NEED_HOLD_MULT - 1.0)
+        return max(0.0, min(1.0, (REST_NEED_HOLD_MULT - mult) / span))
+
+    def doze_floor(self) -> float:
+        """BRIEF 637 (2): the lowest W a rest falls to now -- `REST_DOZE_FLOOR_W`
+        by day, nothing at night, between them with the spend factor."""
+        return REST_DOZE_FLOOR_W * self.need_spend_factor()
 
     @property
     def asleep(self) -> bool:
@@ -1201,7 +1289,9 @@ class RestScalar:
           `rest_drowsy_at` (the drowsy line). Nothing else clears it -- not a
           `stir` (an overheard line still adds its 0.15 and shows its ember),
           not W drifting back over the resting exit, not `surface`/`settle`.
-          The robot counts as awake again only by a wake.
+          The robot counts as awake again only by a wake -- his, or (BRIEF
+          637) its own once the sleep need is spent (`_self_wake`, cause
+          `rested`).
         * A wake is HIS: `on_terminal` wakes only on a `WAKE_TRIGGERS` run
           (voice, web, a presence greeting), the early wake on an admitted turn
           of his, and the arrival wake (`GateStack.wake_now`). A run the robot
@@ -1265,11 +1355,63 @@ class RestScalar:
             self._quiet_latched = False
             self._recompute(now)
             return
+        was = self.w
         self.w = max(0.0, min(1.0, self.w * math.exp(-dt / self.tau_s())))
+        #: BRIEF 637 (2): a rest by day is a doze -- W stops at the floor (and
+        #: one already under it, by the `rest` tool, is never raised by it).
+        if self.resting:
+            self.w = max(self.w, min(was, self.doze_floor()))
+        self._advance_need(dt)
         self._cause = REST_CAUSE_DECAY
         self._recompute(now)
+        #: BRIEF 637 (1): the need spent, the robot surfaces by itself.
+        if self.resting and self.need <= 0.0:
+            self._self_wake(now)
 
-    def wake(self, reason: str, now: float | None = None) -> None:
+    def _advance_need(self, dt: float) -> None:
+        """BRIEF 637 (1): build while not resting, spend while resting (by the
+        hour's spend factor). The state over `dt` is the state before this
+        tick's recompute, as the decay's is."""
+        if dt <= 0.0:
+            return
+        if self.resting:
+            rate = self.need_spend_factor() / max(1.0, REST_NEED_SPEND_MIN * 60.0)
+            self.need = max(0.0, self.need - rate * dt)
+        else:
+            self.need = min(1.0, self.need + dt / max(1.0, REST_NEED_BUILD_MIN * 60.0))
+
+    def _self_wake(self, now: float) -> None:
+        """BRIEF 637 (1, 5): up through `rest_at + HYST_BAND` on its own, to
+        what a wake grants at this hour, its cause `rested`, and the small
+        lift. The quiet latch clears as for any wake over the drowsy line, so
+        the inner life and its passes are open again."""
+        self.w = max(self.w, self.wake_ceiling()) if self.config.rest_circadian else 1.0
+        self.last_tick = now
+        self.last_reset_reason = REST_CAUSE_RESTED
+        self.last_wake_reason = REST_CAUSE_RESTED
+        self.last_wake_at = now
+        self.woke_from_rest_at = now
+        self._event = ("wake", REST_CAUSE_RESTED)
+        if self.w > self.config.rest_drowsy_at:
+            self._quiet_latched = False
+        self._cause = REST_CAUSE_RESTED
+        self.self_wakes += 1
+        self._recompute(now)
+        self._woke(WOKE_RESTED, REST_CAUSE_RESTED, None, now)
+
+    def _woke(self, how: str, reason: str, who: str | None, now: float) -> None:
+        """BRIEF 637 (5): record how a wake showed and hand it to `on_woke`."""
+        self.last_woke = (how, now)
+        hook = self.on_woke
+        if hook is None:
+            return
+        try:
+            hook(how, reason, who)
+        except Exception:  # noqa: BLE001 - a feeling never costs the wake
+            log.warning("rest: the %s wake was not felt", how, exc_info=True)
+
+    def wake(self, reason: str, now: float | None = None, *,
+             who: str | None = None) -> None:
         """`rest.py:157-170`. Full reset; an event only if there was a doze.
 
         A6, knob on: "full" is the circadian `wake_ceiling` (0.6 at 03:00),
@@ -1278,6 +1420,9 @@ class RestScalar:
         is today's `W = 1.0` exactly.
         """
         now = self.clock.now() if now is None else now
+        #: BRIEF 637 (5): out of deep sleep a trigger is groggy; out of a doze
+        #: it is neither. Read before W moves.
+        groggy = self.enabled and self.deep
         if self.resting or self.depth > 0.0:
             self._event = ("wake", reason)
             self.woke_from_rest_at = now
@@ -1293,6 +1438,8 @@ class RestScalar:
             self._quiet_latched = False
         self._cause = reason
         self._recompute(now)
+        if groggy:
+            self._woke(WOKE_GROGGY, reason, who, now)
 
     def stir(self, reason: str, now: float | None = None) -> None:
         """`rest.py:172-180`: "lighten the sleep, don't wake".
@@ -1417,7 +1564,11 @@ class RestScalar:
         self._sent = (depth, self.resting)
         self._sent_at = now
         return frames.rest(
-            depth, self.resting, event[0] if event else None, event[1] if event else ""
+            depth, self.resting, event[0] if event else None, event[1] if event else "",
+            #: BRIEF 637: on every frame (0 when not resting), so the body
+            #: knows from the first drowsy frame that this brain tells a doze
+            #: from deep sleep.
+            sleep=self.sleep_depth,
         )
 
     # -- persistence (`docs/contracts/store.md`, `state.rest`) -------------
@@ -1438,6 +1589,9 @@ class RestScalar:
             #: BRIEF 467 (3): what caused the last `resting` flip (the rest
             #: beat's label); None before the first flip this row has seen.
             "cause": self.flip_cause,
+            #: BRIEF 637: the sleep need and how far under the line it sleeps.
+            "need": round(self.need, 4),
+            "sleep": round(self.sleep_depth, 4),
         }
 
     def save(self, store: Any, *, writer: str = WRITER) -> None:
@@ -1480,10 +1634,19 @@ class RestScalar:
             self._quiet_latched = bool(payload.get("quiet", False)) and self.enabled
             cause = payload.get("cause")
             self.flip_cause = cause if isinstance(cause, str) and cause else None
+            try:
+                need = float(payload.get("need", REST_NEED_START))
+            except (TypeError, ValueError):
+                need = REST_NEED_START
+            self.need = need if 0.0 <= need <= 1.0 else REST_NEED_START
             saved = _epoch(payload.get("ts"))
             if saved is not None and self.enabled:
                 elapsed = max(0.0, self.wall_clock() - saved)
+                was = self.w
                 self.w = max(0.0, min(1.0, self.w * math.exp(-elapsed / self.tau_s())))
+                if self.resting:
+                    self.w = max(self.w, min(was, self.doze_floor()))
+                self._advance_need(elapsed)
             with contextlib.suppress(RuntimeError):
                 self.last_tick = self.clock.now()
             self._recompute(self.last_tick or 0.0)
@@ -2508,12 +2671,13 @@ class GateStack:
         """
         #: BRIEF 535: and a timer, which wakes the robot to do what was asked.
         if turn.trigger in WAKE_TRIGGERS and self.config.rest_mode != MODE_OFF:
-            frame = self.wake_now("name" if name else turn.trigger)
+            frame = self.wake_now("name" if name else turn.trigger,
+                                  who=getattr(turn, "speaker", None))
             if frame is not None:
                 frames_out.append(frame)
         return GateDecision.admitted(" ".join(trace) or "gates:off")
 
-    def wake_now(self, reason: str) -> Any:
+    def wake_now(self, reason: str, *, who: str | None = None) -> Any:
         """Wake the scalar, take the frame, save the row. The frame, or None.
 
         TASK 210 FACTORED THIS OUT OF `_early_wake`, WHICH WAS ITS ONLY
@@ -2536,7 +2700,8 @@ class GateStack:
         above and by the mind loop's own wiring, not here, because this method
         is the mechanism and the policy belongs with each caller.
         """
-        self.rest.wake(reason)
+        #: BRIEF 637: `who` reaches a groggy wake's cause ("<who>:woke it").
+        self.rest.wake(reason, who=who)
         frame = self.rest.take_frame()
         self.rest.save(self.store, writer=self.writer)
         return frame

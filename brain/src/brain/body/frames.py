@@ -112,15 +112,25 @@ def beeps(enabled: bool) -> Frame:
     return {"type": "beeps", "enabled": bool(enabled)}
 
 
-def rest(depth: float, resting: bool, event: str | None = None, reason: str = "") -> Frame:
-    """Contract 4.9. Two decimals (`rest.py:228`); `event` null on connect."""
-    return {
+def rest(depth: float, resting: bool, event: str | None = None, reason: str = "",
+         *, sleep: float | None = None) -> Frame:
+    """Contract 4.9. Two decimals (`rest.py:228`); `event` null on connect.
+
+    BRIEF 637: `sleep`, how far under the resting line (`RestScalar.
+    sleep_depth`, 0 when not resting), rides the scalar's frames so the body can show a doze
+    rather than the full sleep pose, and rouse slowly from deep sleep. Absent
+    when None (the connect push, a brain before 637): the body then shows the
+    full pose, as it always did."""
+    out: Frame = {
         "type": "rest",
         "depth": round(float(depth), 2),
         "resting": bool(resting),
         "event": event,
         "reason": reason,
     }
+    if sleep is not None:
+        out["sleep"] = round(max(0.0, min(1.0, float(sleep))), 2)
+    return out
 
 
 def speaker_relabel(speaker: str, label: str, seq_floor: int) -> Frame:

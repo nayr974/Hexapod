@@ -220,8 +220,10 @@ def test_the_frame_carries_the_scalars_depth_not_zero():
     assert frame["depth"] == pytest.approx(round(scalar.depth, 2), abs=0.01)
     assert frame["depth"] == pytest.approx(0.5, abs=0.06)
     # v1 s4.9 / v2 s4.8 -- the five fields the brain builds (`ts` is added on
-    # the v2 wire, `body/v2.py:build_rest`).
-    assert set(frame) == {"type", "depth", "resting", "event", "reason"}
+    # the v2 wire, `body/v2.py:build_rest`), and BRIEF 637's `sleep` (how far
+    # under the resting line; 0 here, drowsy and not resting).
+    assert set(frame) == {"type", "depth", "resting", "event", "reason", "sleep"}
+    assert frame["sleep"] == 0.0
     # And the STORE row moved with it, because the connect-time push reads the
     # row and not this object (`body/server.py:181-190`).
     assert store.rows[("state", "rest")]["json"]["depth"] == pytest.approx(

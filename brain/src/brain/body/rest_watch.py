@@ -322,6 +322,9 @@ class RestWatcher:
                 #: lift W to (knob off: 1.0).
                 "tau_mult": self._rest_read("tau_mult"),
                 "wake_ceiling": self._rest_read("wake_ceiling"),
+                #: BRIEF 637: the sleep need and how far under the line.
+                "need": self._rest_attr("need"),
+                "sleep": self._rest_attr("sleep_depth"),
             })
             self.rows += 1
         except Exception:  # noqa: BLE001 - the instrument never stops the robot
@@ -349,6 +352,13 @@ class RestWatcher:
     def _rest_read(self, name: str) -> float | None:
         try:
             return round(float(getattr(self.rest, name)()), 4)
+        except Exception:  # noqa: BLE001 - the instrument never stops the robot
+            return None
+
+    def _rest_attr(self, name: str) -> float | None:
+        """BRIEF 637: a scalar's attribute (not a method), rounded, or None."""
+        try:
+            return round(float(getattr(self.rest, name)), 4)
         except Exception:  # noqa: BLE001 - the instrument never stops the robot
             return None
 

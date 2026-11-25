@@ -526,6 +526,7 @@
         "depth": { "type": "number", "minimum": 0, "maximum": 1 },
         "resting": { "type": "boolean" },
         "event": { "$ref": "#/$defs/rest_event" },
+        "sleep": { "type": "number", "minimum": 0, "maximum": 1, "description": "Brief 637: how far under the resting line, (rest_at - W) / rest_at, 2 decimals, 0 when not resting; on every frame the rest scalar emits, absent from the connect push. Absent: the body shows the full sleep pose." },
         "reason": { "type": "string", "description": "Free text naming the cause; '' when event is null. Still not a closed set; see ambiguity 8." }
       },
       "x-emitter-required": ["type", "ts", "depth", "resting", "event", "reason"]

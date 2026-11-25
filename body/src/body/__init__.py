@@ -2,6 +2,19 @@
 
 REWRITE-PLAN.md section 4.
 
+0.8.26 (brief 637, 2026-11-25) -- A DOZE IS NOT THE NIGHT'S SLEEP.
+
+  The brain's `rest` frame now carries `sleep`, how far under the resting
+  line (`RestScalar.sleep_depth`). `RestingVoice` shows a daytime doze (under
+  `DEEP_SLEEP_AT` 0.4, a deliberate duplicate of the brain's `REST_DEEP_AT`)
+  at `DOZE_POSE_FRAC` 0.5 of the sleep pose with no post-sleep antenna
+  surrender, and the full pose from deep sleep, eased between at 0.05/s. A
+  wake trigger out of deep sleep rouses slowly (`ROUSE_GROGGY_S` 6 s) and
+  does not flinch; a self-wake (`rested`) and a doze's wake as before. No new
+  writer: the pose still goes through the voices and `SendLimiter`; the right
+  antenna stays offline (decision 236). A frame with no `sleep` (an older
+  brain, the connect push) shows the full pose as before.
+
 0.8.25 (brief 629c, 2026-11-25) -- THE LAST BOUND BEFORE THE SDK.
 
   Ryan: "the robots head is jerking around quite a bit, I feel like our
@@ -361,4 +374,4 @@ RANGES, AND A COMPOSED ACT GIVES UP THE FACING CHANNELS INSTEAD.
     counter, and published 0.32 s for a reply that played in full.
 """
 
-__version__ = "0.8.25"
+__version__ = "0.8.26"

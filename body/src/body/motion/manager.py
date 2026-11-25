@@ -575,11 +575,14 @@ class MovementManager:
         self._command_queue.put(("set_processing", processing))
 
     def set_resting(self, depth: float, resting: bool,
-                    event: str | None = None, reason: str = "") -> None:
+                    event: str | None = None, reason: str = "",
+                    sleep: float | None = None) -> None:
         """Update the doze body (brain `rest` frame, or the local TTS
         auto-wake). depth 0..1 scales the whole arc; `resting` flips the
-        binary bits; event 'wake'/'stir' shapes the transition."""
-        self._command_queue.put(("set_resting", (depth, resting, event, reason)))
+        binary bits; event 'wake'/'stir' shapes the transition. BRIEF 637:
+        `sleep`, the frame's depth under the resting line, tells a doze from
+        deep sleep (None: the full pose, as before)."""
+        self._command_queue.put(("set_resting", (depth, resting, event, reason, sleep)))
 
     def set_amplitude_source(self, source: Any) -> None:
         """Wire the speech-amplitude getter (T1.2).
@@ -971,8 +974,8 @@ class MovementManager:
             self._mood_voice.set_mood(tag, intensity, t, valence=valence, arousal=arousal)
             # No _mark_activity: ambient mood must not hold is_idle false.
         elif cmd == "set_resting":
-            depth, resting, event, reason = payload
-            self._resting_voice.set_resting(depth, resting, event, reason, t)
+            depth, resting, event, reason, sleep = payload
+            self._resting_voice.set_resting(depth, resting, event, reason, t, sleep=sleep)
             self._breathing.set_rest_depth(depth)
             self._mood_voice.set_rest_depth(depth)
             # No _mark_activity: the doze is idle by definition (same as mood).

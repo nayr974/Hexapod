@@ -988,6 +988,21 @@ class RestingVoice:
     NOD_CATCH_DV = -0.9      # ...then the catch: a quick head-up impulse
 
     YAWN_AT = 0.35           # drowsy onset — one stretch per doze cycle
+
+    #: BRIEF 637 (2): A DAYTIME DOZE IS NOT THE NIGHT'S SLEEP. The frame's
+    #: `sleep` (how far under the resting line, brain `RestScalar.sleep_depth`)
+    #: says which: under `DEEP_SLEEP_AT` the body holds the doze pose -- the
+    #: head and the left antenna at `DOZE_POSE_FRAC` of the sleep pose, no
+    #: post-sleep antenna surrender -- and from it the full pose. A deliberate
+    #: duplicate of brain `gates.REST_DEEP_AT`, held equal by test. A frame
+    #: with no `sleep` (a brain before 637, the connect push) shows the full
+    #: pose, as before. The pose eases between the two at `POSE_FRAC_RATE`/s.
+    DEEP_SLEEP_AT = 0.4
+    DOZE_POSE_FRAC = 0.5
+    POSE_FRAC_RATE = 0.05
+    #: BRIEF 637 (5): woken by a trigger out of deep sleep, the body comes up
+    #: slowly -- groggy -- and does not flinch; out of a doze, as before.
+    ROUSE_GROGGY_S = 6.0
     STALE_AFTER_S = 300.0    # no frame for 5 min → ease awake
     STALE_FADE_RATE = 0.02   # per-second target fade once stale
 
@@ -1025,12 +1040,28 @@ class RestingVoice:
         self._settled = False
         self._startle = False
         self._nod_at: Optional[float] = None
+        # BRIEF 637: the doze/deep split and the groggy rouse
+        self._aware = False           # the last frame carried `sleep`
+        self._deep_seen = False       # deep sleep reached since the body was last up
+        self._pose_frac = 1.0         # eased share of the sleep pose shown
+        self.groggy_rouses = 0
+
+    def _pose_target(self) -> float:
+        """BRIEF 637: the share of the sleep pose to show now."""
+        if not self._aware or self._deep_seen:
+            return 1.0
+        return self.DOZE_POSE_FRAC
 
     # --- input (tick thread, via the manager's command queue) ----------
     def set_resting(self, depth: float, resting: bool,
-                    event: Optional[str], reason: str, t: float) -> None:
+                    event: Optional[str], reason: str, t: float,
+                    sleep: Optional[float] = None) -> None:
         if not self._enabled:
             return
+        was_aware = self._aware
+        self._aware = sleep is not None
+        if self._aware and not was_aware and self._depth <= 0.0:
+            self._pose_frac = self._pose_target()   # a fresh doze starts at its own pose
         self._last_set_t = t
         self._target = max(0.0, min(1.0, float(depth)))
         was_resting = self._resting
@@ -1050,8 +1081,15 @@ class RestingVoice:
             self._surface_at = None
             fast = reason in ("name", "presence", "voice", "web", "speech")
             self._rouse_rate = 1.0 / (self.ROUSE_FAST_S if fast else self.ROUSE_GENTLE_S)
-            if fast and self._depth > 0.9:
+            if self._deep_seen and reason != "rested":
+                # BRIEF 637 (5): a trigger out of deep sleep -- groggy, slow, no flinch.
+                self._rouse_rate = 1.0 / self.ROUSE_GROGGY_S
+                self.groggy_rouses += 1
+            elif fast and self._depth > 0.9:
                 self._startle = True     # woken from far under — a small flinch
+            self._deep_seen = False
+        if self._resting and sleep is not None and float(sleep) >= self.DEEP_SLEEP_AT:
+            self._deep_seen = True
 
     def is_alive(self, t: float) -> bool:
         return True   # always registered; gated by depth
@@ -1091,8 +1129,17 @@ class RestingVoice:
         elif self._surface_level > s_tgt:
             self._surface_level = max(s_tgt, self._surface_level - self.UNSURFACE_RATE * dt)
 
+        # BRIEF 637: ease the doze/deep share of the pose.
+        p_tgt = self._pose_target()
+        if self._pose_frac < p_tgt:
+            self._pose_frac = min(p_tgt, self._pose_frac + self.POSE_FRAC_RATE * dt)
+        elif self._pose_frac > p_tgt:
+            self._pose_frac = max(p_tgt, self._pose_frac - self.POSE_FRAC_RATE * dt)
+
         d = self._depth
         if d <= 0.0:
+            self._deep_seen = False
+            self._pose_frac = self._pose_target()
             self._yawned = self._settled = False       # fully up: re-arm the arc
             self._nod_at = None
             self._surfaced = False; self._surface_level = 0.0; self._surface_at = None
@@ -1110,7 +1157,7 @@ class RestingVoice:
         # The pose, settling progressively with depth. While SURFACED the head/tz targets ease
         # UP toward the drowsy pose (s_scale 1→SURFACE_POSE_FRAC) so she perks partway to think;
         # the antennas below are deliberately NOT surface-scaled — they stay hung.
-        s_scale = 1.0 - self._surface_level * (1.0 - self.SURFACE_POSE_FRAC)
+        s_scale = (1.0 - self._surface_level * (1.0 - self.SURFACE_POSE_FRAC)) * self._pose_frac
         hw = self._head_w * d * my_factor
         aw = self._ant_w * d * my_factor
         bus.pull(CH_HEAD_PITCH, target=self._pitch * s_scale, weight=hw)   # negative = look UP
@@ -1119,8 +1166,8 @@ class RestingVoice:
         # next minutes — the target eases from the doze droop toward the full hang, and the
         # pull firms up with it so the springs actually get there (at the base weight the
         # rest-pose spring dilutes the target; sleep should win it slowly, not instantly).
-        ant_t = self._ant
-        if self._resting and self._resting_since is not None:
+        ant_t = self._ant * self._pose_frac
+        if self._resting and self._resting_since is not None and self._pose_target() >= 1.0:
             k = min(1.0, max(0.0, (t - self._resting_since) / self._ant_settle_s))
             ant_t = self._ant + (self._ant_full - self._ant) * k
             aw *= 1.0 + k

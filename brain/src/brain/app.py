@@ -2758,6 +2758,9 @@ class Brain:
                         mute_by_voice=self._voice_mute,
                         #: BRIEF 511: and his barging words taking it back.
                         mute_taken_back=self._voice_mute_taken_back)
+        #: BRIEF 637 (5): how it woke reaches the mood's fast layer. Bound to
+        #: the ONE scalar, late-bound over `self.mind` for the tz and who.
+        self.gates.rest.on_woke = self._rest_woke
         # TASK 70 PART A.3, why the gate stack and the `rest` family are built
         # ABOVE `_render_prelude`/`_align` and not below them: `rest` is a tool
         # like any other, so registering it after the alignment left the boot
@@ -5257,6 +5260,43 @@ class Brain:
             return {"ok": False, "reason": str(result.error or "")}
         return (dict(result.result) if isinstance(result.result, dict)
                 else {"ok": False, "reason": "the tool answered no object"})
+
+    def _rest_woke(self, how: str, reason: str, who: str | None) -> None:
+        """BRIEF 637 (5): a wake that SHOWS, to 627's fast layer -- the lift of
+        surfacing by itself, or the grogginess of a trigger out of deep sleep.
+
+        `RestScalar.on_woke`, called inside the wake on the event loop, so the
+        mood row's read and write go to a worker thread (618's reason) when a
+        loop is running. A trigger's `who` is usually a diarizer tag; then the
+        first named person present is the one who woke it. Never raises."""
+        store = self.store
+
+        def feel() -> None:
+            from mind.common import DEFAULT_TZ
+
+            from mind import mood as mood_engine
+
+            name = who
+            if how == mood_engine.WOKE_GROGGY and mood_engine.woke_who(name) == "someone":
+                with contextlib.suppress(Exception):
+                    say = getattr(self.mind, "say_task", None)
+                    present = say.known_present(time.time()) if say is not None else []
+                    name = present[0] if present else name
+            cfg = getattr(self.mind, "config", None)
+            tz = str(getattr(cfg, "tz", "") or DEFAULT_TZ)
+            try:
+                applied = mood_engine.woke_row(store, time.time(), how=how, who=name, tz=tz)
+            except Exception:  # noqa: BLE001 - a feeling never costs the wake
+                log.warning("rest: the %s wake (%s) was not felt", how, reason, exc_info=True)
+                return
+            log.info("rest: woke %s (%s): %s", how, reason, applied)
+
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            feel()
+            return
+        loop.run_in_executor(None, feel)
 
     def _arrival_rest_wake(self, reason: str) -> None:
         """TASK 210 RULING 1: a person arrived; wake, and push the awake frame.

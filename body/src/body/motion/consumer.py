@@ -420,9 +420,18 @@ class MotionFrames:
         resting = bool(frame.get("resting"))
         event = frame.get("event") or None
         if self.manager is not None:
-            self.manager.set_resting(
-                depth, resting, event, str(frame.get("reason") or "")
-            )
+            #: BRIEF 637: `sleep` passed only when the frame carries a number
+            #: (a brain before 637 sends none, and the full pose is shown).
+            sleep = _finite_or_none(frame.get("sleep"))
+            if sleep is None:
+                self.manager.set_resting(
+                    depth, resting, event, str(frame.get("reason") or "")
+                )
+            else:
+                self.manager.set_resting(
+                    depth, resting, event, str(frame.get("reason") or ""),
+                    sleep=min(1.0, max(0.0, sleep)),
+                )
         if self.glances is not None:
             self.glances.resting = resting
         if self.eyes is not None:

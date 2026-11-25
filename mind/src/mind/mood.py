@@ -758,7 +758,10 @@ def cause_words(cause: str, t: float) -> str:
     who, _, what = str(cause).partition(":")
     who = who.replace("_", " ").strip() or "someone"
     what = what.replace("_", " ").strip()
-    if who in CAUSE_THINGS:
+    if who == "self":
+        #: BRIEF 637: the robot's own doing (`self:rested`) is its what alone.
+        words = what or "itself"
+    elif who in CAUSE_THINGS:
         words = f"{CAUSE_THINGS[who]} {what}".strip() if what else CAUSE_THINGS[who]
     elif what in EMOTION_TAGS:
         words = f"a {what} moment ({who})"
@@ -1355,6 +1358,70 @@ def exchange_row(store: StoreLike, now: float, *, landed: str, strength: int,
         raise_episode(state, feeling, EXCHANGE_EPISODE_PER_STRENGTH * int(strength), now=now,
                       nuance=nuance or None, source=EXCHANGE_SOURCE, feed_fast=False, tz=tz)
     applied = push(state, dvda[0], dvda[1], cause=cause, now=now, tz=tz)
+    state["updated_at"] = now
+    save_guarded(store, STATE, state, writer=WRITER)  # BRIEF 552
+    return applied
+
+
+# ------------------------------------------------- BRIEF 637: how it woke
+
+#: **BRIEF 637 (5), decision 238: "how it wakes shows".** Through 627's fast
+#: layer and nothing else: one `push` at the wake, faded by the fast layer's
+#: own half-lives (`HL_FAST_VALENCE_MIN` 10, `HL_FAST_AROUSAL_MIN` 12), told
+#: by 629's line (trend and cause) and voice.
+#:
+#: SURFACING BY ITSELF with the sleep need spent: a small lift, a little under
+#: one `LIKE` (strength 0.7), cause `self:rested`.
+RESTED_LIFT = (0.04, 0.03)
+RESTED_CAUSE = "self:rested"
+#: WOKEN BY A TRIGGER OUT OF DEEP SLEEP: groggy -- energy down and a little
+#: sour, cause `"<who>:woke it"`. Strength 1.37, kept under `CAUSE_AGAIN_AT`
+#: so one wake does not read "again and again"; a second within the trace's
+#: half-hour builds on it (627's momentum). The arousal half is under 0.043
+#: after 12 minutes and under 0.022 after 24: "groggy for some minutes". A
+#: wake out of a doze pushes nothing.
+GROGGY_DIP = (-0.035, -0.085)
+GROGGY_WHAT = "woke it"
+WOKE_RESTED = "rested"
+WOKE_GROGGY = "groggy"
+#: A cause's who: a name, or `someone` (a diarizer tag is not a name).
+_WHO_RE = re.compile(r"[a-z][a-z' -]{0,38}")
+
+
+def woke_who(who: str | None) -> str:
+    """The cause key's who for a wake: the lower-cased name, or `someone`."""
+    key = str(who or "").strip().lower()
+    if key.startswith("id:"):
+        key = key[3:]
+    if not key or key.startswith(("speaker", "anon", "tr:", "unknown")) \
+            or not _WHO_RE.fullmatch(key):
+        return "someone"
+    return re.sub(r"[^a-z0-9]+", "_", key).strip("_") or "someone"
+
+
+def woke_push(how: str, who: str | None = None) -> tuple[float, float, str] | None:
+    """BRIEF 637: (dv, da, cause) a wake pushes, or None for one that does not
+    show (a doze, or an unknown how)."""
+    if how == WOKE_RESTED:
+        return RESTED_LIFT[0], RESTED_LIFT[1], RESTED_CAUSE
+    if how == WOKE_GROGGY:
+        return GROGGY_DIP[0], GROGGY_DIP[1], f"{woke_who(who)}:{GROGGY_WHAT}"
+    return None
+
+
+@row_writer
+def woke_row(store: StoreLike, now: float, *, how: str, who: str | None = None,
+             tz: str = DEFAULT_TZ) -> dict[str, Any] | None:
+    """BRIEF 637: how the robot woke, applied to the mood row as one fast push.
+    Returns what `push` applied; None for a wake that does not show or a mood
+    with no row."""
+    got = woke_push(how, who)
+    if got is None:
+        return None
+    state = read_state(store, STATE)
+    if not state:
+        return None
+    applied = push(state, got[0], got[1], cause=got[2], now=now, tz=tz)
     state["updated_at"] = now
     save_guarded(store, STATE, state, writer=WRITER)  # BRIEF 552
     return applied
