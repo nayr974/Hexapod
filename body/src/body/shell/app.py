@@ -1148,6 +1148,10 @@ class BodyShell:
             ),
         }
         if self.motion is not None:
+            # BRIEF 629c: the last bound before the SDK, and whether the head
+            # follows what is sent (counts, once-per-episode state).
+            seam["send_limiter"] = self.motion.send_limiter_detail()
+            seam["head_follow"] = self.motion.head_follow_detail()
             factory = self.motion.head_pose_factory
             seam["robot_sink"] = qualified_name(type(self.motion.current_robot))
             seam["head_pose_factory"] = qualified_name(factory)

@@ -296,7 +296,7 @@ def test_the_same_mood_re_sent_ten_times_yields_one_arrival_gesture():
 # The version, in its four places
 # ---------------------------------------------------------------------
 
-BODY_VERSION = "0.8.24"
+BODY_VERSION = "0.8.25"
 
 
 def test_the_body_version_agrees_in_its_four_places() -> None:

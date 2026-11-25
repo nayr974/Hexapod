@@ -95,6 +95,7 @@ from .emotion import MAX_INTENSITY, PRUNE_THRESHOLD, EmotionState
 from .head import RobotSink, create_head_pose, max_abs_diff, snapshot_head
 from .health import MotionHealth, StallWatch
 from .integrator import TARGET_HZ, step
+from .limiter import FOLLOW_EVERY_TICKS, FollowWatch, SendLimiter
 from .sdk import RIGHT_ANTENNA_HOLD_RAD, release_right_antenna
 from .voices import (
     AttentionVoice,
@@ -164,6 +165,11 @@ _CHANNEL_QUIET_ATOLS: tuple[float, ...] = (
 # voices' equilibria stay consistent with their target values and
 # tests don't need to know about it.
 HEAD_PITCH_OFFSET_RAD = math.radians(5.0)
+#: BRIEF 629c: the start assert's goto pose (`sdk.assert_start_pose`, every
+#: channel 0 and the head level as SENT) in channel terms: where the send
+#: limiter starts.
+START_POSE_CHANNELS: tuple[float, ...] = tuple(
+    -HEAD_PITCH_OFFSET_RAD if i == CH_HEAD_PITCH else 0.0 for i in range(9))
 
 # Realtime scheduling priority for the tick thread on Linux. Soft
 # real-time so the integrator's pacing isn't disturbed by other
@@ -267,6 +273,21 @@ class MovementManager:
         # (`budget.py`), and a knob would be a second place for the value to
         # live and a second thing to read before believing a measurement.
         self._head_budget = HeadSpeedBudget()
+        #: BRIEF 629c: the last bound before the SDK (`limiter.py`). Every
+        #: pose `_assemble_pose` builds is `self._sent`, the limiter's output
+        #: for this tick's channel positions. It starts where the start
+        #: assert's goto ends (`sdk.assert_start_pose`: the neutral pose, SENT
+        #: pitch 0, so channel pitch -HEAD_PITCH_OFFSET_RAD), and the first
+        #: ticks ramp from there to the channels' rest.
+        self._limiter = SendLimiter(self.channels,
+                                    pitch_offset_rad=HEAD_PITCH_OFFSET_RAD,
+                                    caps=self._head_budget.caps)
+        self._limiter.reset(START_POSE_CHANNELS)
+        self._sent: list[float] = list(self._limiter.out)
+        #: BRIEF 629c: whether the head follows what is sent (`FollowWatch`).
+        self._follow = FollowWatch()
+        self._follow_countdown = FOLLOW_EVERY_TICKS
+        self._lease_seen: dict[int, int] = {}
         self.health.attach_head_budget(self._head_budget)
         # Snapshot of channel positions at the last `set_target` call,
         # used by `_channels_quiet_since_last_send` to short-circuit
@@ -678,6 +699,14 @@ class MovementManager:
             "channels": channels_data,
         }
 
+    def send_limiter_detail(self) -> dict:
+        """`/status` `motion_seam.send_limiter` (brief 629c)."""
+        return self._limiter.detail()
+
+    def head_follow_detail(self) -> dict:
+        """`/status` `motion_seam.head_follow` (brief 629c)."""
+        return self._follow.detail()
+
     def get_commanded_head_yaw(self) -> float:
         """Cross-thread getter for camera_worker's body-follow stability
         check (Phase F). Returns the last commanded head.yaw position."""
@@ -707,10 +736,10 @@ class MovementManager:
         A reader that does not know the key is unaffected -- this dict has only
         ever been added to."""
         return {
-            "head_roll_rad": self.channels[CH_HEAD_ROLL].p,
-            "head_yaw_rad": self.channels[CH_HEAD_YAW].p,
-            "head_pitch_rad": self.channels[CH_HEAD_PITCH].p,
-            "body_yaw_rad": self.channels[CH_BODY_YAW].p,
+            "head_roll_rad": self._sent[CH_HEAD_ROLL],
+            "head_yaw_rad": self._sent[CH_HEAD_YAW],
+            "head_pitch_rad": self._sent[CH_HEAD_PITCH],
+            "body_yaw_rad": self._sent[CH_BODY_YAW],
         }
 
     # ------------------------------------------------------------------
@@ -1031,8 +1060,8 @@ class MovementManager:
         last = self._last_commanded_p
         if last is None:
             return False
-        for i, ch in enumerate(self.channels):
-            if abs(ch.p - last[i]) >= _CHANNEL_QUIET_ATOLS[i]:
+        for i, p in enumerate(self._sent):
+            if abs(p - last[i]) >= _CHANNEL_QUIET_ATOLS[i]:
                 return False
         return True
 
@@ -1050,13 +1079,14 @@ class MovementManager:
         inferred from the neutral-pose call. `test_the_pose_factory_is_
         called_with_both_unit_flags_every_tick` reads the recorded call.
         """
+        sent = self._sent
         head_4x4 = self.head_pose_factory(
-            x=self.channels[CH_HEAD_TX].p,
-            y=self.channels[CH_HEAD_TY].p,
-            z=self.channels[CH_HEAD_TZ].p,
-            roll=self.channels[CH_HEAD_ROLL].p,
-            pitch=self.channels[CH_HEAD_PITCH].p + HEAD_PITCH_OFFSET_RAD,
-            yaw=self.channels[CH_HEAD_YAW].p,
+            x=sent[CH_HEAD_TX],
+            y=sent[CH_HEAD_TY],
+            z=sent[CH_HEAD_TZ],
+            roll=sent[CH_HEAD_ROLL],
+            pitch=sent[CH_HEAD_PITCH] + HEAD_PITCH_OFFSET_RAD,
+            yaw=sent[CH_HEAD_YAW],
             degrees=False,
             mm=False,
         )
@@ -1065,11 +1095,11 @@ class MovementManager:
         # physical antennas, matching the integrator's CH_ANT_LEFT /
         # CH_ANT_RIGHT naming.
         antennas = (
-            float(self.channels[CH_ANT_LEFT].p),
-            float(self.channels[CH_ANT_RIGHT].p)
+            float(sent[CH_ANT_LEFT]),
+            float(sent[CH_ANT_RIGHT])
             if self.right_antenna_online else RIGHT_ANTENNA_HOLD_RAD,
         )
-        body_yaw = float(self.channels[CH_BODY_YAW].p)
+        body_yaw = float(sent[CH_BODY_YAW])
         return head_4x4, antennas, body_yaw
 
     def _issue_command(
@@ -1118,11 +1148,7 @@ class MovementManager:
         # Snapshot the channel positions so the next tick's
         # `_channels_quiet_since_last_send` has a reference for the
         # pre-matrix-build short-circuit. First send allocates the list.
-        if self._last_commanded_p is None:
-            self._last_commanded_p = [ch.p for ch in self.channels]
-        else:
-            for i, ch in enumerate(self.channels):
-                self._last_commanded_p[i] = ch.p
+        self._last_commanded_p = list(self._sent)
         self._sends_in_window += 1
         # THE POSE IS COMMITTED, NOT SENT, and the health surface spells the
         # difference. The line above -- the old app's only counter -- is
@@ -1219,7 +1245,7 @@ class MovementManager:
     def _publish_shared(self) -> None:
         """Update shared state for external readers under the tiny lock."""
         with self._shared_lock:
-            self._shared_commanded_head_yaw = self.channels[CH_HEAD_YAW].p
+            self._shared_commanded_head_yaw = self._sent[CH_HEAD_YAW]
             self._shared_last_activity = self._last_activity_time
             self._shared_is_listening = self._is_listening
             self._shared_commanded_head = self._last_sent_head
@@ -1272,6 +1298,19 @@ class MovementManager:
         if probe is not None:
             self._head_pulls = _head_pulls_view(probe)
         self._prune_dead_voices(current_time)
+        # BRIEF 629c: the last bound before the SDK, on every tick (it is
+        # stateful), over the positions every voice just produced. A channel
+        # is leased this tick when the budget counted a lease on it.
+        budget_rows = {} if self._head_budget is None else self._head_budget.per_channel
+        leased = frozenset(i for i, row in budget_rows.items()
+                           if row.leased_ticks > self._lease_seen.get(i, 0))
+        self._lease_seen = {i: row.leased_ticks for i, row in budget_rows.items()}
+        self._sent = self._limiter.apply(
+            [ch.p for ch in self.channels], dt, current_time, leased)
+        self._follow_countdown -= 1
+        if self._follow_countdown <= 0:
+            self._follow_countdown = FOLLOW_EVERY_TICKS
+            self._follow.check(self.current_robot, self._last_sent_head, current_time)
         # Motion self-noise report (commit gate): while the body is moving
         # fast enough to be audible — a recent commanded gesture, or any
         # channel above breathing's effective velocity — stamp the shared

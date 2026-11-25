@@ -321,8 +321,10 @@ def test_dedup_skips_repeat_calls():
     mgr, robot = make_manager()
     run_ticks(mgr, n=10)
     # With BreathingVoice running, head.tz oscillates a tiny bit, so
-    # we might see some sends. But far fewer than 10.
-    assert len(robot.calls) <= 5, (
+    # we might see some sends. But far fewer than 10. Body 0.8.25 (brief
+    # 629c): the first send ramps from the start pose's level head (sent pitch
+    # 0) to the rest's +5 deg under the send limiter, which is one send more.
+    assert len(robot.calls) <= 6, (
         f"Dedup should skip most identical sends; got {len(robot.calls)}"
     )
 

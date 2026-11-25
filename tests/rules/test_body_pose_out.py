@@ -78,6 +78,13 @@ class Rig:
 
     def __init__(self, **reporter_kwargs) -> None:
         self.manager = MovementManager(Sink())
+        # Body 0.8.25 (brief 629c): the send limiter starts at the start
+        # pose's level head and ramps to the rest's +5 deg pitch over the
+        # first ticks. These tests are about moves made AFTER the start, so
+        # the limiter starts at the rest here.
+        rest = [ch.p for ch in self.manager.channels]
+        self.manager._limiter.reset(rest)
+        self.manager._sent = list(rest)
         self.t = 0.0
         self.sent: list[dict] = []
         self.reporter = PoseReporter(
@@ -395,7 +402,9 @@ def test_roll_is_visible_on_the_status_surface_and_a_pin_is_counted() -> None:
     assert still_after_quiet >= 1.0, "a genuinely still roll was not counted as still"
 
     from body.motion.channels import CH_HEAD_ROLL
-    rig.manager.channels[CH_HEAD_ROLL].p = 0.2793   # the pinned 16.0 deg
+    # Body 0.8.25 (brief 629c): the reporter reads the pose SENT, the send
+    # limiter's output, so the pinned roll is written where it is read.
+    rig.manager._sent[CH_HEAD_ROLL] = 0.2793   # the pinned 16.0 deg
     rig.reporter.poll(rig.t)
     moved = rig.reporter.snapshot()
     assert moved["roll_deg"] == pytest.approx(16.0, abs=0.1)
@@ -404,7 +413,7 @@ def test_roll_is_visible_on_the_status_surface_and_a_pin_is_counted() -> None:
     # ... and now it is held there, which is the fault's own signature.
     for _ in range(47 * 3):
         rig.t += TICK_S
-        rig.manager.channels[CH_HEAD_ROLL].p = 0.2793
+        rig.manager._sent[CH_HEAD_ROLL] = 0.2793
         rig.reporter.poll(rig.t)
     pinned = rig.reporter.snapshot()
     assert pinned["roll_deg"] == pytest.approx(16.0, abs=0.1)

@@ -2,6 +2,25 @@
 
 REWRITE-PLAN.md section 4.
 
+0.8.25 (brief 629c, 2026-11-25) -- THE LAST BOUND BEFORE THE SDK.
+
+  Ryan: "the robots head is jerking around quite a bit, I feel like our
+  movement limit / safety is missing". 0.8.21 bounded a pose only inside the
+  integrator; a writer past the springs, a head yaw far from the body and a
+  pose the daemon's IK refuses all reached `set_target`. `motion/limiter.py`'s
+  `SendLimiter` now runs on every tick after every voice and `_assemble_pose`
+  sends only its output: per-axis position bounds (the channels' soft limits,
+  head tx/ty within 10 mm), head yaw within 65 deg of the body (the IK's
+  `max_relative_yaw`), head height held under the measured workspace
+  (`motion/workspace.py`, from the Pi's own IK, `tools/head_workspace_table.py`),
+  and per-channel speed (`rate_limit`; the head-speed budget's 61.25 deg/s on
+  head yaw and the antennas unless leased) and acceleration (`rate_limit /
+  DT_MAX`). The pose reported as commanded (`pose` frame, body-follow) is the
+  pose sent. `FollowWatch` compares the sent head with the measured one and
+  logs one WARNING per episode of a head that does not follow. Both on
+  `/status` `motion_seam.send_limiter` / `head_follow`. The held mood posture
+  stays out (629r). `tests/rules/test_629c_the_send_limiter.py`.
+
 0.8.24 (brief 629r, 2026-11-25) -- THE HELD MOOD POSTURE IS REVERTED.
 
   Ryan, on 0.8.23: "The robot just jerked quickly to an unexpected pose and
@@ -342,4 +361,4 @@ RANGES, AND A COMPOSED ACT GIVES UP THE FACING CHANNELS INSTEAD.
     counter, and published 0.32 s for a reply that played in full.
 """
 
-__version__ = "0.8.24"
+__version__ = "0.8.25"
