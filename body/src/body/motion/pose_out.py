@@ -95,6 +95,8 @@ import math
 import threading
 from typing import Any
 
+from ..frames import iso_ms as frames_iso_ms
+from ..frames import measured_pose
 from .headframe import commanded_pitch_rad, from_channels
 from .integrator import TARGET_HZ
 from .manager import _CHANNEL_QUIET_ATOL, HEAD_PITCH_OFFSET_RAD
@@ -111,6 +113,22 @@ POLL_HZ = TARGET_HZ
 #: The manager's own dedup tolerance, re-exported rather than re-chosen. See
 #: the module docstring: two thresholds that must agree is one too many.
 MOVE_ATOL_RAD = _CHANNEL_QUIET_ATOL
+
+#: BRIEF 639: THE MEASURED HEAD, ITS RATE AND ITS LAG. The reading is
+#: `get_current_head_pose()`: on the robot the SDK's websocket client's last
+#: `head_pose` message (`reachy_mini/io/ws_client.py`), which the daemon
+#: publishes from every pass of its control loop -- motors read, forward
+#: kinematics, publish -- at `control_loop_frequency = 50.0` Hz
+#: (`daemon/backend/robot/backend.py`, read on the Pi, SDK in
+#: `/venvs/mini_daemon`). The message carries no time, so its age when this
+#: reporter reads it is between 0 and one loop period (20 ms) plus a
+#: loopback websocket hop; `MEASURED_LAG_MS` is the middle of that, half a
+#: period, and is what `age_ms` says. It is read when a frame is built, so
+#: the measurement travels at the frame's rate (10 Hz plus the edges), and
+#: perception interpolates between consecutive frames to a camera frame's
+#: instant (`perception/body_pose.py:PoseReader.frame_pose`).
+MEASURED_RATE_HZ = 50.0
+MEASURED_LAG_MS = 0.5 * 1000.0 / MEASURED_RATE_HZ
 
 #: Consecutive quiet polls before a move is called finished. Two, about
 #: 42 ms: one quiet poll inside a slow move must not report a completion that
@@ -184,6 +202,10 @@ class PoseReporter(threading.Thread):
         self._last_roll_rad: float | None = None
         self._roll_still_s = 0.0
         self._last_roll_mono: float | None = None
+        #: BRIEF 639: frames that carried the measured head, and frames that
+        #: could not (`measured: null`).
+        self.measured_reads = 0
+        self.measured_missing = 0
         self.frames_emitted = 0
         self.frames_sent = 0
         self.frames_dropped = 0
@@ -221,8 +243,23 @@ class PoseReporter(threading.Thread):
             yaw_rad=yaw_rad,
             pitch_rad=commanded_pitch_rad(pitch_rad, offset_rad=self.pitch_offset_rad),
         )
-        ts = None if self._now_iso is None else self._now_iso()
-        return self._build(angles.yaw_deg, angles.pitch_deg, self.moving, ts=ts)
+        ts = (frames_iso_ms() if self._now_iso is None else self._now_iso())
+        return self._build(angles.yaw_deg, angles.pitch_deg, self.moving, ts=ts,
+                           measured=self.measure(ts))
+
+    def measure(self, ts: str) -> dict | None:
+        """BRIEF 639: the measured head for the frame stamped `ts`, or None.
+
+        `manager.get_measured_head()` never raises; a manager stand-in
+        without it is a body that cannot measure, and says so with null."""
+        read = getattr(self.manager, "get_measured_head", None)
+        angles = None if read is None else read()
+        if angles is None:
+            self.measured_missing += 1
+            return None
+        self.measured_reads += 1
+        return measured_pose(angles.yaw_deg, angles.pitch_deg, ts=ts,
+                             age_ms=MEASURED_LAG_MS)
 
     # -- one poll -----------------------------------------------------------
 
@@ -312,6 +349,11 @@ class PoseReporter(threading.Thread):
             "completions": self.completions,
             "period_s": self.period_s,
             "last": self.last_frame,
+            #: BRIEF 639: the measured head on the frame, its rate and lag.
+            "measured": {"reads": self.measured_reads,
+                         "missing": self.measured_missing,
+                         "rate_hz": MEASURED_RATE_HZ,
+                         "lag_ms": MEASURED_LAG_MS},
             #: The roll instrument. `roll_deg` is the commanded CHANNEL angle
             #: in degrees -- no pitch-style offset, because roll has none --
             #: and `roll_still_s` is how long it has not moved by
@@ -353,6 +395,8 @@ class PoseReporter(threading.Thread):
 
 
 __all__ = [
+    "MEASURED_LAG_MS",
+    "MEASURED_RATE_HZ",
     "MOVE_ATOL_RAD",
     "POLL_HZ",
     "POSE_PERIOD_S",

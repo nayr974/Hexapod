@@ -125,6 +125,10 @@ from ..row_keys import (
     BODY_SPEAKER_WINDOW_BASE,
     BODY_TOUCH_EVENT,
     EVENT,
+    POSE_MEASURED_AGE_MS,
+    POSE_MEASURED_PITCH_DEG,
+    POSE_MEASURED_TS,
+    POSE_MEASURED_YAW_DEG,
     POSE_MOVING,
     POSE_PITCH_DEG,
     POSE_POLICY,
@@ -401,6 +405,10 @@ def body_pose_row(
     who: str | None = None,
     policy: str | None = None,
     who_at: float | None = None,
+    measured_yaw_deg: float | None = None,
+    measured_pitch_deg: float | None = None,
+    measured_ts: str | None = None,
+    measured_age_ms: float | None = None,
 ) -> dict[str, Any]:
     """The `state.body_pose` payload. THE writer of that surface.
 
@@ -425,7 +433,20 @@ def body_pose_row(
         POSE_WHO: who if isinstance(who, str) and who else None,
         POSE_POLICY: policy if isinstance(policy, str) and policy else None,
         POSE_WHO_AT: float(who_at) if who_at is not None else None,
+        # BRIEF 639: the measured head, all four or none (`row_keys.py`).
+        **_measured_keys(measured_yaw_deg, measured_pitch_deg, measured_ts,
+                         measured_age_ms),
     }
+
+
+def _measured_keys(yaw: float | None, pitch: float | None, ts: str | None,
+                   age_ms: float | None) -> dict[str, Any]:
+    if yaw is None or pitch is None or age_ms is None:
+        return {POSE_MEASURED_YAW_DEG: None, POSE_MEASURED_PITCH_DEG: None,
+                POSE_MEASURED_TS: None, POSE_MEASURED_AGE_MS: None}
+    return {POSE_MEASURED_YAW_DEG: float(yaw), POSE_MEASURED_PITCH_DEG: float(pitch),
+            POSE_MEASURED_TS: ts if isinstance(ts, str) else None,
+            POSE_MEASURED_AGE_MS: float(age_ms)}
 
 
 class BodyTelemetry:
@@ -536,6 +557,10 @@ class BodyTelemetry:
         #: initialiser.
         self._pose_who: str | None = _NO_WHO
         self.poses = 0
+        #: BRIEF 639: pose frames that carried a measured head, and frames
+        #: whose `measured` `v2.parse` refused as malformed.
+        self.measured_poses = 0
+        self.measured_refused = 0
         self.pose_edges = 0
         #: Edges written because the TARGET changed while the head kept
         #: moving, counted apart from `pose_edges` so the two causes can never
@@ -736,6 +761,16 @@ class BodyTelemetry:
         now = self.clock()
         self.poses += 1
         who, policy, who_at = self._gaze_target()
+        measured = data.get("measured") if isinstance(data.get("measured"), dict) else {}
+        if measured:
+            self.measured_poses += 1
+        if data.get("measured_refused"):
+            self.measured_refused += 1
+            if self.measured_refused == 1:
+                # Once per process (10 Hz would flood); the count is on snapshot.
+                log.warning("body telemetry: a pose frame's measured head was "
+                            "refused as malformed; the sent pose is kept and "
+                            "later refusals are counted (`measured_refused`)")
         row = body_pose_row(
             yaw_deg=data.get("yaw_deg") or 0.0,
             pitch_deg=data.get("pitch_deg") or 0.0,
@@ -746,6 +781,10 @@ class BodyTelemetry:
             who=who,
             policy=policy,
             who_at=who_at,
+            measured_yaw_deg=measured.get("yaw_deg"),
+            measured_pitch_deg=measured.get("pitch_deg"),
+            measured_ts=measured.get("ts"),
+            measured_age_ms=measured.get("age_ms"),
         )
         self._set("state", BODY_POSE_STATE_KEY, row)
         self._head_yaw = row[POSE_YAW_DEG]
@@ -994,6 +1033,8 @@ class BodyTelemetry:
         """The counters, for `/health`, a log line and a test."""
         return {
             "poses": self.poses,
+            "measured_poses": self.measured_poses,
+            "measured_refused": self.measured_refused,
             "pose_edges": self.pose_edges,
             "pose_who_edges": self.pose_who_edges,
             #: A reading and not a flag: a relay that never answered and a

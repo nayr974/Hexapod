@@ -93,6 +93,7 @@ from .channels import (
 from .config import MotionConfig
 from .emotion import MAX_INTENSITY, PRUNE_THRESHOLD, EmotionState
 from .head import RobotSink, create_head_pose, max_abs_diff, snapshot_head
+from .headframe import HeadFrameAngles, head_angles_from_matrix
 from .health import MotionHealth, StallWatch
 from .integrator import TARGET_HZ, step
 from .limiter import FOLLOW_EVERY_TICKS, FollowWatch, SendLimiter
@@ -287,6 +288,8 @@ class MovementManager:
         #: BRIEF 629c: whether the head follows what is sent (`FollowWatch`).
         self._follow = FollowWatch()
         self._follow_countdown = FOLLOW_EVERY_TICKS
+        #: BRIEF 639: measured-head reads that failed (`get_measured_head`).
+        self.measured_read_errors = 0
         self._lease_seen: dict[int, int] = {}
         self.health.attach_head_budget(self._head_budget)
         # Snapshot of channel positions at the last `set_target` call,
@@ -715,6 +718,29 @@ class MovementManager:
         check (Phase F). Returns the last commanded head.yaw position."""
         with self._shared_lock:
             return self._shared_commanded_head_yaw
+
+    def get_measured_head(self) -> HeadFrameAngles | None:
+        """BRIEF 639: where the head IS, in contract degrees, or None.
+
+        `current_robot.get_current_head_pose()` -- on the robot the SDK's
+        cached copy of the daemon's `head_pose` message, its forward
+        kinematics of the joints, published every control-loop pass (50 Hz,
+        `daemon/backend/robot/backend.py`) -- decomposed by
+        `headframe.head_angles_from_matrix`. Called by `PoseReporter` on its
+        own thread when it builds a frame (the read is of a cached message, as
+        `touch.py`'s 50 Hz read is). Never raises: a sink without the reader
+        (off the robot), the SDK's assert before its first message, or a
+        matrix it cannot read is None and counted, and the pose frame then
+        says `measured: null` -- perception falls back to the sent pose and
+        marks that it did."""
+        read = getattr(self.current_robot, "get_current_head_pose", None)
+        if read is None:
+            return None
+        try:
+            return head_angles_from_matrix(read())
+        except Exception:  # noqa: BLE001 -- pre-first-message, a shape we were not promised
+            self.measured_read_errors += 1
+            return None
 
     def head_pulls(self) -> dict:
         """Each voice's pull on head roll and pitch at the last probed tick.

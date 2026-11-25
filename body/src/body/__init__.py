@@ -2,6 +2,20 @@
 
 REWRITE-PLAN.md section 4.
 
+0.8.27 (brief 639, 2026-11-25) -- THE POSE FRAME CARRIES WHERE THE HEAD IS.
+
+  On 11-25 perception built a face's direction from the pose the body SENT;
+  with the head frozen the gap between sent and actual was added into the
+  gaze target every frame and the target walked to the limits. The `pose`
+  frame now carries `measured` beside the sent pose: the daemon's forward
+  kinematics of the joints (`get_current_head_pose()`, published at 50 Hz
+  by its control loop), read when the frame is built
+  (`MovementManager.get_measured_head`, `headframe.head_angles_from_matrix`),
+  in contract degrees with its `ts` and `age_ms` (`pose_out.MEASURED_LAG_MS`,
+  half a control period). Null when the head cannot be read. Counts on
+  `/status` `pose_out.measured`. Perception's half is
+  `perception/body_pose.py` and `perception/gaze.py`.
+  `tests/rules/test_639_gaze_works_from_where_the_head_is.py`.
 0.8.26 (brief 637, 2026-11-25) -- A DOZE IS NOT THE NIGHT'S SLEEP.
 
   The brain's `rest` frame now carries `sleep`, how far under the resting
@@ -374,4 +388,4 @@ RANGES, AND A COMPOSED ACT GIVES UP THE FACING CHANNELS INSTEAD.
     counter, and published 0.32 s for a reply that played in full.
 """
 
-__version__ = "0.8.26"
+__version__ = "0.8.27"

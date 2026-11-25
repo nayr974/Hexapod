@@ -582,9 +582,24 @@ both call this frame `pose` and the brief is authoritative (section 8 note 2).
 
 | field | type | meaning |
 |---|---|---|
-| `yaw_deg` | number | head frame, positive left |
-| `pitch_deg` | number | head frame, positive up |
+| `yaw_deg` | number | head frame, positive left: the pose SENT |
+| `pitch_deg` | number | head frame, positive up: the pose SENT |
 | `moving` | boolean | true while a commanded move is in flight |
+| `measured` | object or null | brief 639 (body 0.8.27): the pose the head IS in |
+
+**`measured`** is `{"yaw_deg", "pitch_deg", "ts", "age_ms"}`: the daemon's
+forward kinematics of the joints (`get_current_head_pose()`, published by its
+50 Hz control loop), read when the frame is built; `ts` is the read on the
+body's clock and `age_ms` how old the reading already was then (half a control
+period, `pose_out.MEASURED_LAG_MS`), a duration the brain subtracts from its
+own receive time. Null when the body cannot read its head; absent from a body
+before 0.8.27. The brain refuses a malformed one at `v2.parse_measured` (null,
+counted as `measured_refused`; the sent pose on the frame still lands) and
+writes the four as `measured_*` on `state.body_pose`. Perception builds a
+face's direction from it, interpolated to the camera frame's instant, and falls
+back to the sent pose, marked, only when no measurement is fresh: built from
+the sent pose with a head that does not follow, the gaze target winds to the
+limits (incident 2026-11-25).
 
 **When:** at 10 Hz, and on every commanded move's completion. The second half
 matters more than the rate: a pose sampled at 10 Hz can miss the end of a

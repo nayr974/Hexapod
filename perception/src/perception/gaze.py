@@ -184,6 +184,7 @@ from collections import deque
 from collections.abc import Callable
 from typing import Any, Protocol
 
+from .body_pose import SOURCE_MEASURED, SOURCE_SENT, FramePose
 from .pixel_scale import DECODED_H, DECODED_W, focal_px
 
 log = logging.getLogger(__name__)
@@ -1072,6 +1073,19 @@ class GazeStage:
         self.targets_sent = 0
         self.targets_dropped = 0
         self.targets_no_pose = 0
+        #: BRIEF 639: what each target was built from. `targets_from_measured`
+        #: and `targets_from_sent` partition the targets computed this run;
+        #: `targets_held` were the last good target sent again while the head
+        #: did not follow, and `targets_held_no_good` the frames that had
+        #: nothing good to hold and sent nothing.
+        self.targets_from_measured = 0
+        self.targets_from_sent = 0
+        self.targets_held = 0
+        self.targets_held_no_good = 0
+        self._last_good: tuple[float, float] | None = None
+        self._last_source: str | None = None
+        #: The newest target's marking: `{"source", "held", "age_ms"}`.
+        self.pose_source: dict[str, Any] | None = None
         self.targets_frame_ts_arrival = 0
         self.releases_sent = 0
         self.holds_sent = 0
@@ -1190,9 +1204,30 @@ class GazeStage:
     # -- the three shapes, as behaviour -------------------------------------
 
     def emit_target(self, entity: Any, slot: Any) -> dict[str, Any] | None:
-        """Contract 4.10.1, from one person and this tick's frame."""
-        pose = self.pose.latest()
-        if pose is None:
+        """Contract 4.10.1, from one person and this tick's frame.
+
+        BRIEF 639: THE DIRECTION IS BUILT FROM WHERE THE HEAD IS. The camera
+        sees from the head's MEASURED pose, so the pixel's bearing is added to
+        that pose, interpolated to this frame's instant
+        (`PoseReader.frame_pose`). Built from the pose SENT -- every target
+        before 639 -- the gap between sent and actual is added into the target
+        on every frame, the body drives the sent pose to it, and with a frozen
+        head the target walks to the limits (11-25: yaw -24 to 91.7 deg). So:
+
+          * no target is ever built from this stage's previous target or the
+            pose it commanded: the measured head and this frame's pixel, and
+            nothing else, when a fresh measurement exists;
+          * with none, the sent pose, and the target is MARKED (`pose_source`
+            on `describe`, `targets_from_sent`, one log line per change);
+          * while sent and measured stay apart past 629c's frozen-head bound
+            (`PoseReader.follow.held`), the LAST GOOD target -- the newest one
+            built while they were within the bound -- is sent again instead of
+            a new one, without an `image` hint (the hint is this frame's
+            pixel, not the held aim); targets resume when they agree.
+        """
+        when, _ = self.frame_instant(slot)
+        frame_pose = self._frame_pose(when)
+        if frame_pose is None:
             # NO POSE, NO TARGET. The alternative -- send the camera-frame
             # bearing and call it head-frame -- is the one failure that looks
             # like success: the body would drive its yaw channel to a bearing
@@ -1202,15 +1237,37 @@ class GazeStage:
             # WAITING decay, which is 4.10.5's designed behaviour.
             self.targets_no_pose += 1
             return None
-        x1, y1, x2, y2 = entity.bbox
-        yaw_deg, pitch_deg = head_frame_target(
-            centre_x=(x1 + x2) / 2.0,
-            centre_y=(y1 + y2) / 2.0,
-            head_yaw_deg=pose.yaw_deg,
-            head_pitch_deg=pose.pitch_deg,
-            frame_w=self.frame_w,
-            frame_h=self.frame_h,
-        )
+        measured = frame_pose.source == SOURCE_MEASURED
+        follow = getattr(self.pose, "follow", None)
+        held = bool(measured and follow is not None and follow.held)
+        image: dict[str, float] | None = normalised_bbox(
+            entity.bbox, frame_w=self.frame_w, frame_h=self.frame_h)
+        if held:
+            if self._last_good is None:
+                # Nothing good to hold: silence, and the body's TTL and decay.
+                self.targets_held_no_good += 1
+                self._note_source(frame_pose, held=True)
+                return None
+            yaw_deg, pitch_deg = self._last_good
+            image = None
+            self.targets_held += 1
+        else:
+            x1, y1, x2, y2 = entity.bbox
+            yaw_deg, pitch_deg = head_frame_target(
+                centre_x=(x1 + x2) / 2.0,
+                centre_y=(y1 + y2) / 2.0,
+                head_yaw_deg=frame_pose.yaw_deg,
+                head_pitch_deg=frame_pose.pitch_deg,
+                frame_w=self.frame_w,
+                frame_h=self.frame_h,
+            )
+            if measured:
+                self.targets_from_measured += 1
+                if follow is None or not follow.over:
+                    self._last_good = (yaw_deg, pitch_deg)
+            else:
+                self.targets_from_sent += 1
+        self._note_source(frame_pose, held=held)
         frame_ts, source = self.frame_ts(slot)
         if source == FRAME_TS_ARRIVAL:
             self.targets_frame_ts_arrival += 1
@@ -1222,8 +1279,7 @@ class GazeStage:
             pitch_deg=pitch_deg,
             frame_ts=frame_ts,
             ttl_ms=self.target_ttl_ms,
-            image=normalised_bbox(entity.bbox, frame_w=self.frame_w,
-                                  frame_h=self.frame_h),
+            image=image,
             track_id=self._wire_track_id(entity.track_id),
             label=entity.identity,
             #: TASK 224. The entity's OWN key, never `entity_key(track, now)`
@@ -1258,6 +1314,8 @@ class GazeStage:
         if self._locked is None:
             return None
         self._locked = None
+        # BRIEF 639: a held aim is this person's; nobody in view, nothing held.
+        self._last_good = None
         self.last_target_angles = None
         frame = build_release(ts=iso_ms(self._wall()))
         self.releases_sent += 1
@@ -1419,6 +1477,45 @@ class GazeStage:
 
     # -- internals ----------------------------------------------------------
 
+    def _frame_pose(self, when: float) -> FramePose | None:
+        """`PoseReader.frame_pose`, or -- for a reader without it -- its
+        newest pose, which is the SENT pose and is marked so."""
+        reader = getattr(self.pose, "frame_pose", None)
+        if callable(reader):
+            return reader(when)
+        sent = self.pose.latest()
+        if sent is None:
+            return None
+        return FramePose(yaw_deg=sent.yaw_deg, pitch_deg=sent.pitch_deg,
+                         source=SOURCE_SENT, age_s=0.0)
+
+    def _note_source(self, frame_pose: FramePose, *, held: bool) -> None:
+        """BRIEF 639: what the newest target was built from, and one log line
+        when that changes (a fallback to the sent pose is a fact on the log,
+        not only a counter)."""
+        source = frame_pose.source
+        if source != self._last_source and self._last_source is not None:
+            if source == SOURCE_SENT:
+                log.warning("gaze: no fresh measured head pose; targets are built "
+                            "from the SENT pose (marked `sent`) until one returns")
+            else:
+                log.info("gaze: targets are built from the measured head pose again")
+        self._last_source = source
+        self.pose_source = {"source": source, "held": held,
+                            "age_ms": round(frame_pose.age_s * 1000.0, 1)}
+
+    def frame_instant(self, slot: Any) -> tuple[float, str]:
+        """The frame's instant on gx10-1's clock, and how it was known.
+
+        `frame_ts` below is this instant in the wire's spelling. See there."""
+        arrived = getattr(slot, "frame_arrived_at", None)
+        if arrived is None:
+            arrived = self._wall()
+        age_ms = getattr(slot, "frame_age_ms", None)
+        if age_ms is None:
+            return float(arrived), FRAME_TS_ARRIVAL
+        return float(arrived) - float(age_ms) / 1000.0, FRAME_TS_HEADER
+
     def frame_ts(self, slot: Any) -> tuple[str, str]:
         """Contract 4.10.1's `frame_ts`, on gx10-1's clock. See the docstring.
 
@@ -1429,13 +1526,8 @@ class GazeStage:
         is a quantity; see `body/shell/httpapi.py` for the long form, and
         window 2's p50 of -65.6 ms for what the other construction produced.
         """
-        arrived = getattr(slot, "frame_arrived_at", None)
-        if arrived is None:
-            arrived = self._wall()
-        age_ms = getattr(slot, "frame_age_ms", None)
-        if age_ms is None:
-            return iso_ms(float(arrived)), FRAME_TS_ARRIVAL
-        return iso_ms(float(arrived) - float(age_ms) / 1000.0), FRAME_TS_HEADER
+        when, source = self.frame_instant(slot)
+        return iso_ms(when), source
 
     def _wire_track_id(self, track_id: str | None) -> int | None:
         if track_id is None:
@@ -1506,6 +1598,10 @@ class GazeStage:
                 "which is the quantity E.3 measures"
             ),
             "locked_track": self._locked,
+            #: BRIEF 639: what the newest target was built from (`measured` or
+            #: `sent`, the fallback), whether it was a held one, and how far
+            #: the pose used was from the frame's instant.
+            "pose_source": self.pose_source,
             "hold": None if self._held is None else list(self._held),
             #: BRIEF 391: whether the heartbeat runs off the tick, and its gate.
             "beat": {
@@ -1522,6 +1618,10 @@ class GazeStage:
                 "targets_sent": self.targets_sent,
                 "targets_dropped": self.targets_dropped,
                 "targets_no_pose": self.targets_no_pose,
+                "targets_from_measured": self.targets_from_measured,
+                "targets_from_sent": self.targets_from_sent,
+                "targets_held": self.targets_held,
+                "targets_held_no_good": self.targets_held_no_good,
                 "targets_frame_ts_arrival": self.targets_frame_ts_arrival,
                 "releases_sent": self.releases_sent,
                 "holds_sent": self.holds_sent,

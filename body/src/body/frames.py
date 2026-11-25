@@ -272,7 +272,27 @@ def chat_bind(
     return frame
 
 
-def pose(yaw_deg: float, pitch_deg: float, moving: bool, *, ts: str | None = None) -> Frame:
+def measured_pose(yaw_deg: float, pitch_deg: float, *, ts: str,
+                  age_ms: float) -> dict[str, Any]:
+    """Contract 3.5's `measured` (brief 639): where the head IS.
+
+    `yaw_deg` / `pitch_deg` in the contract's head frame, from the daemon's
+    forward kinematics of the joints (`get_current_head_pose()`); `ts` is
+    when the body read it (this body's wall clock, invariant 14's spelling);
+    `age_ms` is how old the reading already was then -- a DURATION, so the
+    brain can place the measurement on its own clock without differencing
+    two hosts' clocks (`perception/body_pose.py`'s clock rule).
+    """
+    return {
+        "yaw_deg": float(yaw_deg),
+        "pitch_deg": float(pitch_deg),
+        "ts": ts,
+        "age_ms": float(age_ms),
+    }
+
+
+def pose(yaw_deg: float, pitch_deg: float, moving: bool, *, ts: str | None = None,
+         measured: dict[str, Any] | None = None) -> Frame:
     """Contract 3.5. 10 Hz AND on every commanded move's completion.
 
     The second half matters more than the rate: a 10 Hz sample can miss the
@@ -280,6 +300,11 @@ def pose(yaw_deg: float, pitch_deg: float, moving: bool, *, ts: str | None = Non
     perception's camera-motion compensation needs. Until this frame exists,
     perception takes the head as fixed -- "There is no pose to compensate
     with" (`perception/track.py:409-412`).
+
+    BRIEF 639: `yaw_deg` / `pitch_deg` are the pose SENT and `measured`
+    (`measured_pose`) the pose the head is in. The key is ALWAYS present:
+    null says this body could not read its head on this frame, which an
+    absent key (a body older than 0.8.27) cannot say.
     """
     return {
         "type": "pose",
@@ -287,6 +312,7 @@ def pose(yaw_deg: float, pitch_deg: float, moving: bool, *, ts: str | None = Non
         "yaw_deg": float(yaw_deg),
         "pitch_deg": float(pitch_deg),
         "moving": bool(moving),
+        "measured": measured,
     }
 
 

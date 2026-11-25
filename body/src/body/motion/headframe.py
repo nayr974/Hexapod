@@ -117,10 +117,39 @@ def commanded_pitch_rad(channel_pitch_rad: float, *, offset_rad: float) -> float
     return float(channel_pitch_rad) + float(offset_rad)
 
 
+def head_angles_from_matrix(matrix: object) -> HeadFrameAngles:
+    """A MEASURED head 4x4 (`get_current_head_pose()`) in contract degrees.
+
+    BRIEF 639. The daemon's forward kinematics of the joints, as a rotation
+    composed the way `create_head_pose` composes it (extrinsic xyz: Rz Ry Rx),
+    so yaw is `atan2(r10, r00)` and the PHYSICAL pitch is `-asin(r20)` -- the
+    offset already in it, because it is where the head points. Contract pitch
+    is positive UP and the physical pitch positive DOWN, so `pitch_deg` is
+    `+asin(r20)` in degrees: the same quantity `pose` reports for the pose
+    SENT (`commanded_pitch_rad` then `from_channels`), so the two are compared
+    like for like. Raises `ValueError` on a matrix it cannot read (a shape,
+    a NaN), so a caller turns a bad reading into "no measurement", never a
+    zero.
+    """
+    try:
+        r00 = float(matrix[0][0])  # type: ignore[index]
+        r10 = float(matrix[1][0])  # type: ignore[index]
+        r20 = float(matrix[2][0])  # type: ignore[index]
+    except (TypeError, IndexError, KeyError) as exc:
+        raise ValueError(f"not a head pose matrix: {exc}") from exc
+    if not all(math.isfinite(v) for v in (r00, r10, r20)):
+        raise ValueError("a head pose matrix with a non-finite rotation")
+    return HeadFrameAngles(
+        yaw_deg=math.degrees(math.atan2(r10, r00)),
+        pitch_deg=math.degrees(math.asin(max(-1.0, min(1.0, r20)))),
+    )
+
+
 __all__ = [
     "ChannelAngles",
     "HeadFrameAngles",
     "commanded_pitch_rad",
     "from_channels",
+    "head_angles_from_matrix",
     "to_channels",
 ]

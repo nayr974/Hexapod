@@ -194,9 +194,26 @@
         "ts": { "$ref": "#/$defs/ts" },
         "yaw_deg": { "type": "number", "description": "Head frame, positive left." },
         "pitch_deg": { "type": "number", "description": "Head frame, positive up." },
-        "moving": { "type": "boolean", "description": "True while a commanded move is in flight. Rules 4's camera-motion compensation reads it; a detection taken while it is true is taken through a moving camera." }
+        "moving": { "type": "boolean", "description": "True while a commanded move is in flight. Rules 4's camera-motion compensation reads it; a detection taken while it is true is taken through a moving camera." },
+        "measured": {
+          "description": "Brief 639 (body 0.8.27). `yaw_deg`/`pitch_deg` above are the pose SENT; this is the pose the head IS in: the daemon's forward kinematics of the joints (`get_current_head_pose()`, 50 Hz), read when the frame is built. Null when the body cannot read its head on this frame; absent from a body older than 0.8.27. Perception builds a face's direction from this, interpolated to the camera frame's instant, and falls back to the sent pose only when no fresh measurement exists.",
+          "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/measured_pose" }]
+        }
       },
-      "x-emitter-required": ["type", "ts", "yaw_deg", "pitch_deg", "moving"]
+      "x-emitter-required": ["type", "ts", "yaw_deg", "pitch_deg", "moving", "measured"]
+    },
+
+    "measured_pose": {
+      "description": "Brief 639. The measured head, in the head frame. `ts` is when the body read it (the body's clock, shown, never differenced); `age_ms` is how old the reading already was then, a duration (pose_out.MEASURED_LAG_MS, half the daemon's 50 Hz control period). The brain refuses anything else (`v2.parse_measured`).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["yaw_deg", "pitch_deg", "ts", "age_ms"],
+      "properties": {
+        "yaw_deg": { "type": "number", "minimum": -360, "maximum": 360, "description": "Head frame, positive left." },
+        "pitch_deg": { "type": "number", "minimum": -180, "maximum": 180, "description": "Head frame, positive up." },
+        "ts": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/ts" }] },
+        "age_ms": { "type": "number", "minimum": 0, "maximum": 60000 }
+      }
     },
 
     "touch": {

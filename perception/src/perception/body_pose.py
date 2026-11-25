@@ -66,6 +66,13 @@ WHAT READS IT
   * `perception/gaze.py` -- the head-frame target of contract 4.10.1 is the
     camera bearing PLUS the head pose. Without a pose there is no head-frame
     target, only a camera-frame one, which is a different quantity.
+    BRIEF 639: the pose it adds is the MEASURED one (`frame_pose`), the
+    daemon's reading of where the head is, interpolated to the camera
+    frame's instant; the SENT pose only when no measurement is fresh, and
+    then marked. The camera sees from where the head is; a target built from
+    where it was sent adds every gap between the two into the next command,
+    and with a frozen head that walked the target to the limits (incident
+    2026-11-25). `FollowState` is 629c's frozen-head bound on this stream.
   * `HeadPoseMotion` below -- rules 4's camera-motion compensation, whose port
     note has been "re-derive: the plan's head pose comes from the body" since
     the rules file was written, and whose re-derivation came back negative in
@@ -107,6 +114,10 @@ from .persistence import VIEWPOINT_SHIFT_PX
 from .pixel_scale import DECODED_H, DECODED_W, focal_px
 from .row_keys import (
     BODY_POSE_STATE_KEY,
+    POSE_MEASURED_AGE_MS,
+    POSE_MEASURED_PITCH_DEG,
+    POSE_MEASURED_TS,
+    POSE_MEASURED_YAW_DEG,
     POSE_MOVING,
     POSE_PITCH_DEG,
     POSE_RECEIVED_AT,
@@ -143,6 +154,26 @@ POSE_TABLE = "state"
 #: counted separately from `stale_still` for exactly that question.
 POSE_STALE_S = 0.3
 
+#: BRIEF 639: how far from a camera frame's instant a MEASURED head pose may
+#: be and still be that frame's pose. The same three-frames-lost derivation
+#: as `POSE_STALE_S` (the measurement rides the `pose` frame, 10 Hz plus the
+#: move edges), so it is that constant and not a second number.
+MEASURED_STALE_S = POSE_STALE_S
+
+#: What a gaze target was built from (`FramePose.source`).
+SOURCE_MEASURED = "measured"
+SOURCE_SENT = "sent"
+
+#: BRIEF 639: 629c'S FROZEN-HEAD BOUND, mirrored from
+#: `body/motion/limiter.py` (perception may not import the body) and held
+#: equal to it by `tests/rules/test_639_gaze_works_from_where_the_head_is.py`.
+#: The sent and the measured head apart by more than `FOLLOW_GAP_RAD` for
+#: `FOLLOW_HOLD_S` is a head that is not following; under `FOLLOW_CLEAR_RAD`
+#: they agree again.
+FOLLOW_GAP_RAD = 0.25
+FOLLOW_HOLD_S = 1.0
+FOLLOW_CLEAR_RAD = 0.10
+
 #: How many poses to keep. The ring exists so a consumer can ask for the pose
 #: nearest an INSTANT (a frame's arrival) rather than only for the newest one.
 #: 32 at 10 Hz is 3.2 s, comfortably longer than any frame is old by the time
@@ -176,7 +207,9 @@ class HeadPose:
     docstring: it exists to be shown, never to be subtracted.
     """
 
-    __slots__ = ("yaw_deg", "pitch_deg", "moving", "ts", "received_at", "seq")
+    __slots__ = ("yaw_deg", "pitch_deg", "moving", "ts", "received_at", "seq",
+                 "measured_yaw_deg", "measured_pitch_deg", "measured_age_s",
+                 "measured_ts")
 
     def __init__(
         self,
@@ -187,13 +220,36 @@ class HeadPose:
         ts: str | None,
         received_at: float,
         seq: int,
+        measured_yaw_deg: float | None = None,
+        measured_pitch_deg: float | None = None,
+        measured_age_s: float | None = None,
+        measured_ts: str | None = None,
     ) -> None:
+        #: The pose the body SENT (brief 629c: the limiter's output).
         self.yaw_deg = float(yaw_deg)
         self.pitch_deg = float(pitch_deg)
         self.moving = bool(moving)
         self.ts = None if ts is None else str(ts)
         self.received_at = float(received_at)
         self.seq = int(seq)
+        #: BRIEF 639: the pose the head IS in, or all None. `measured_ts` is
+        #: the Pi's and is a string for the reason `ts` is.
+        complete = None not in (measured_yaw_deg, measured_pitch_deg, measured_age_s)
+        self.measured_yaw_deg = float(measured_yaw_deg) if complete else None
+        self.measured_pitch_deg = float(measured_pitch_deg) if complete else None
+        self.measured_age_s = float(measured_age_s) if complete else None
+        self.measured_ts = None if not complete or measured_ts is None else str(measured_ts)
+
+    @property
+    def measured_at(self) -> float | None:
+        """When the head was measured, ON GX10-1's CLOCK: the brain's receive
+        instant less the age the body stated (a duration), so no two hosts'
+        clocks are differenced. The Pi-to-brain link is not subtracted; the
+        camera frame's instant (`gaze.frame_instant`) leaves out its own
+        transport the same way, so the two lean the same way."""
+        if self.measured_age_s is None:
+            return None
+        return self.received_at - self.measured_age_s
 
     @classmethod
     def from_row(cls, row: dict[str, Any] | None) -> HeadPose | None:
@@ -213,6 +269,7 @@ class HeadPose:
         if POSE_YAW_DEG not in payload or POSE_RECEIVED_AT not in payload:
             return None
         try:
+            age_ms = _finite_or_none(payload.get(POSE_MEASURED_AGE_MS))
             return cls(
                 yaw_deg=float(payload.get(POSE_YAW_DEG) or 0.0),
                 pitch_deg=float(payload.get(POSE_PITCH_DEG) or 0.0),
@@ -220,6 +277,10 @@ class HeadPose:
                 ts=payload.get(POSE_TS),
                 received_at=float(payload.get(POSE_RECEIVED_AT) or 0.0),
                 seq=int(payload.get(POSE_SEQ) or 0),
+                measured_yaw_deg=_finite_or_none(payload.get(POSE_MEASURED_YAW_DEG)),
+                measured_pitch_deg=_finite_or_none(payload.get(POSE_MEASURED_PITCH_DEG)),
+                measured_age_s=None if age_ms is None or age_ms < 0.0 else age_ms / 1000.0,
+                measured_ts=payload.get(POSE_MEASURED_TS),
             )
         except (TypeError, ValueError):
             return None
@@ -251,6 +312,119 @@ class HeadPose:
             "age_s": round(self.age_s(now=now), 4),
             "body_ts": self.ts,
             "pose_seq": self.seq,
+            #: BRIEF 639: where the head IS, None when the frame had no reading.
+            "measured_yaw_deg": (None if self.measured_yaw_deg is None
+                                 else round(self.measured_yaw_deg, 3)),
+            "measured_pitch_deg": (None if self.measured_pitch_deg is None
+                                   else round(self.measured_pitch_deg, 3)),
+        }
+
+
+def _finite_or_none(value: Any) -> float | None:
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        out = float(value)
+    except (TypeError, ValueError):
+        return None
+    return out if math.isfinite(out) else None
+
+
+def direction_gap_rad(yaw_a_deg: float, pitch_a_deg: float,
+                      yaw_b_deg: float, pitch_b_deg: float) -> float:
+    """The angle between two head-frame directions, rad.
+
+    629c's `rotation_gap_rad` compares the full rotations; the pose row
+    carries yaw and pitch and no roll, so this is the same angle for a head
+    that does not roll -- the angle between the two directions the head
+    points -- and it is what gaze aims (roll is not a gaze quantity)."""
+    ya, pa, yb, pb = (math.radians(v) for v in (yaw_a_deg, pitch_a_deg,
+                                                 yaw_b_deg, pitch_b_deg))
+    dot = (math.cos(pa) * math.cos(pb) * math.cos(ya - yb)
+           + math.sin(pa) * math.sin(pb))
+    return math.acos(max(-1.0, min(1.0, dot)))
+
+
+class FramePose:
+    """BRIEF 639: the head pose for one camera frame, and what it came from.
+
+    `source` is `SOURCE_MEASURED` (the measured head, interpolated to the
+    frame's instant) or `SOURCE_SENT` (no fresh measurement: the newest sent
+    pose, which is what gaze used for every frame before 639 and is the
+    11-25 loop when the head does not follow -- so it is MARKED, on every
+    target built from it)."""
+
+    __slots__ = ("yaw_deg", "pitch_deg", "source", "age_s")
+
+    def __init__(self, *, yaw_deg: float, pitch_deg: float, source: str,
+                 age_s: float) -> None:
+        self.yaw_deg = float(yaw_deg)
+        self.pitch_deg = float(pitch_deg)
+        self.source = source
+        #: How far the pose used is from the frame's instant, s.
+        self.age_s = float(age_s)
+
+
+class FollowState:
+    """BRIEF 639: 629c's frozen-head bound, on the pose stream.
+
+    Fed one row at a time (each new pose that carries both heads), on the
+    rows' `received_at` (gx10-1's clock). `held` is True once the sent and
+    the measured head have been more than `FOLLOW_GAP_RAD` apart for
+    `FOLLOW_HOLD_S`, and False again once they are under `FOLLOW_CLEAR_RAD`
+    -- the body's `FollowWatch`, read where gaze can act on it. A row with no
+    measurement says nothing about following: the state resets (a hold
+    cannot outlive the evidence for it), and gaze falls back to the sent
+    pose, marked."""
+
+    def __init__(self) -> None:
+        self.held = False
+        self.over = False
+        self.episodes = 0
+        self.gap_deg: float | None = None
+        self._over_since: float | None = None
+
+    def note(self, pose: HeadPose) -> None:
+        if pose.measured_yaw_deg is None or pose.measured_pitch_deg is None:
+            self.held = False
+            self.over = False
+            self.gap_deg = None
+            self._over_since = None
+            return
+        gap = direction_gap_rad(pose.yaw_deg, pose.pitch_deg,
+                                pose.measured_yaw_deg, pose.measured_pitch_deg)
+        self.gap_deg = math.degrees(gap)
+        at = pose.received_at
+        self.over = gap > FOLLOW_GAP_RAD
+        if self.over:
+            if self._over_since is None:
+                self._over_since = at
+            if not self.held and at - self._over_since >= FOLLOW_HOLD_S - 1e-9:
+                self.held = True
+                self.episodes += 1
+                log.warning(
+                    "gaze: the head is %.1f deg from the pose sent and has been for "
+                    "%.1f s -- holding the last good target until they agree; "
+                    "logged once per episode", self.gap_deg, at - self._over_since)
+            return
+        if gap < FOLLOW_CLEAR_RAD:
+            if self.held:
+                log.info("gaze: the head follows again (%.1f deg); targets resume",
+                         self.gap_deg)
+            self.held = False
+            self._over_since = None
+        elif not self.held:
+            self._over_since = None
+
+    def describe(self) -> dict[str, Any]:
+        return {
+            "held": self.held,
+            "over": self.over,
+            "episodes": self.episodes,
+            "gap_deg": None if self.gap_deg is None else round(self.gap_deg, 2),
+            "gap_bound_deg": round(math.degrees(FOLLOW_GAP_RAD), 1),
+            "hold_s": FOLLOW_HOLD_S,
+            "clear_deg": round(math.degrees(FOLLOW_CLEAR_RAD), 1),
         }
 
 
@@ -338,6 +512,11 @@ class PoseReader:
         self.stale_still = 0
         self.stale_moving = 0
         self.last_error: str | None = None
+        #: BRIEF 639: sent against measured, on every new pose.
+        self.follow = FollowState()
+        #: `frame_pose` answers, by what they came from.
+        self.frame_poses_measured = 0
+        self.frame_poses_sent = 0
 
     #: `tick.Stage`'s name. It is FIRST in the stage list, before `detect`,
     #: because everything downstream that uses a pose must use the same one:
@@ -480,6 +659,7 @@ class PoseReader:
         self._last_seq = pose.seq
         self.poses_seen += 1
         self._ring.append(pose)
+        self.follow.note(pose)
         return pose
 
     # -- what consumers ask for ---------------------------------------------
@@ -510,6 +690,31 @@ class PoseReader:
         else:
             self.stale_still += 1
         return None
+
+    def frame_pose(self, when: float) -> FramePose | None:
+        """BRIEF 639: the head pose for a camera frame taken at `when`.
+
+        `when` is the frame's instant on gx10-1's clock (`time.time()` in
+        this process: the arrival less the Pi's stated frame age). The
+        MEASURED head is placed on the same clock (`HeadPose.measured_at`)
+        and interpolated linearly between the two measurements either side
+        of `when`; past the newest it is held (never extrapolated), and the
+        measurement used must be within `MEASURED_STALE_S` of `when`. With no
+        such measurement the answer is the newest SENT pose (`latest`, its
+        own staleness rule), marked `SOURCE_SENT`; with neither, None.
+        """
+        samples = [p for p in self._ring if p.measured_at is not None]
+        chosen = _interpolate(samples, float(when))
+        if chosen is not None:
+            self.frame_poses_measured += 1
+            return chosen
+        sent = self.latest(now=when)
+        if sent is None:
+            return None
+        self.frame_poses_sent += 1
+        return FramePose(yaw_deg=sent.yaw_deg, pitch_deg=sent.pitch_deg,
+                         source=SOURCE_SENT,
+                         age_s=sent.age_s(now=float(when)))
 
     def at(self, when: float) -> HeadPose | None:
         """The held pose nearest an instant ON GX10-1's CLOCK.
@@ -557,7 +762,10 @@ class PoseReader:
                 "ms_last": (None if self.read_ms_last is None
                             else round(self.read_ms_last, 3)),
             },
+            "follow": self.follow.describe(),
             "counters": {
+                "frame_poses_measured": self.frame_poses_measured,
+                "frame_poses_sent": self.frame_poses_sent,
                 "read_age_ms_max_60s": self.read_age_ms_max_60s(),
                 "read_age_ms_max": round(self.read_age_ms_max, 3),
                 "read_ms_max": round(self.read_ms_max, 3),
@@ -574,6 +782,30 @@ class PoseReader:
                 "stale_moving": self.stale_moving,
             },
         }
+
+
+def _interpolate(samples: list[HeadPose], when: float) -> FramePose | None:
+    """The measured head at `when` from `samples` (ring order), or None."""
+    timed = sorted(((p.measured_at, p) for p in samples), key=lambda x: x[0])
+    if not timed:
+        return None
+    before = [x for x in timed if x[0] <= when]
+    after = [x for x in timed if x[0] > when]
+    if before and after:
+        (t0, a), (t1, b) = before[-1], after[0]
+        if min(when - t0, t1 - when) > MEASURED_STALE_S:
+            return None
+        u = (when - t0) / (t1 - t0)
+        return FramePose(
+            yaw_deg=a.measured_yaw_deg + u * (b.measured_yaw_deg - a.measured_yaw_deg),
+            pitch_deg=(a.measured_pitch_deg
+                       + u * (b.measured_pitch_deg - a.measured_pitch_deg)),
+            source=SOURCE_MEASURED, age_s=min(when - t0, t1 - when))
+    t, p = before[-1] if before else after[0]
+    if abs(when - t) > MEASURED_STALE_S:
+        return None
+    return FramePose(yaw_deg=p.measured_yaw_deg, pitch_deg=p.measured_pitch_deg,
+                     source=SOURCE_MEASURED, age_s=abs(when - t))
 
 
 # =========================================================================
@@ -869,9 +1101,17 @@ class HeadPoseMotion:
 
 
 __all__ = [
+    "FOLLOW_CLEAR_RAD",
+    "FOLLOW_GAP_RAD",
+    "FOLLOW_HOLD_S",
+    "MEASURED_STALE_S",
     "POSE_RING",
     "POSE_STALE_S",
     "POSE_TABLE",
+    "SOURCE_MEASURED",
+    "SOURCE_SENT",
+    "FollowState",
+    "FramePose",
     "HeadPose",
     "HeadPoseMotion",
     "PoseReader",

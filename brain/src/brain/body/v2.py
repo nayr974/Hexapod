@@ -52,6 +52,7 @@ from __future__ import annotations
 import datetime as _dt
 import math
 import pathlib
+import re
 from typing import Any, NamedTuple
 
 from . import frames as _frames
@@ -912,6 +913,7 @@ def parse(frame: Any) -> Inbound | None:
             },
         )
     if kind == "pose":
+        measured, refused = parse_measured(frame.get("measured"))
         return Inbound(
             kind,
             {
@@ -919,6 +921,9 @@ def parse(frame: Any) -> Inbound | None:
                 "pitch_deg": _float_or(frame.get("pitch_deg"), 0.0),
                 "moving": bool(frame.get("moving")),
                 "ts": frame.get("ts"),
+                # BRIEF 639: where the head IS, or None; refused when malformed.
+                "measured": measured,
+                "measured_refused": refused,
             },
         )
     if kind == "touch":
@@ -1088,6 +1093,56 @@ def parse(frame: Any) -> Inbound | None:
         }
         return Inbound(kind, data)
     return None  # 2.2: unknown type, no effect, no reply.
+
+
+#: BRIEF 639: the bounds a `pose` frame's `measured` is held to at this
+#: boundary. Wider than any head can reach (yaw within the body's 160 deg
+#: plus the IK's 65, pitch within a hemisphere): they refuse garbage, not a
+#: pose. `age_ms` is a duration the body states; a minute is no measurement.
+MEASURED_KEYS = frozenset({"yaw_deg", "pitch_deg", "ts", "age_ms"})
+MEASURED_MAX_ABS_YAW_DEG = 360.0
+MEASURED_MAX_ABS_PITCH_DEG = 180.0
+MEASURED_MAX_AGE_MS = 60_000.0
+#: Invariant 14's spelling, the schema's `$defs.ts` pattern.
+MEASURED_TS_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$")
+
+
+def _finite_number(value: Any) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    out = float(value)
+    return out if math.isfinite(out) else None
+
+
+def parse_measured(value: Any) -> tuple[dict[str, Any] | None, bool]:
+    """Contract 3.5's `measured` (brief 639): `(measured, refused)`.
+
+    THE NEW INPUT'S BOUNDARY. The frame arrives over the body's websocket,
+    where there is no status code to answer with, so a refusal is the field
+    itself: `None`, and `refused` True for the telemetry to count -- the rest
+    of the frame (the sent pose) still lands. Absent or null is no
+    measurement and is not a refusal. Refused: anything but an object with
+    exactly the four keys; a yaw or pitch that is not a finite number (a
+    bool is not one) or is beyond `MEASURED_MAX_ABS_*`; an `age_ms` that is
+    not a finite number in [0, `MEASURED_MAX_AGE_MS`]; a `ts` that is not a
+    string in invariant 14's spelling (`MEASURED_TS_RE`) or null. The schema
+    (`$defs.measured_pose`) refuses the same shapes.
+    """
+    if value is None:
+        return None, False
+    if not isinstance(value, dict) or set(value) != MEASURED_KEYS:
+        return None, True
+    yaw = _finite_number(value.get("yaw_deg"))
+    pitch = _finite_number(value.get("pitch_deg"))
+    age = _finite_number(value.get("age_ms"))
+    ts = value.get("ts")
+    if (yaw is None or pitch is None or age is None
+            or abs(yaw) > MEASURED_MAX_ABS_YAW_DEG
+            or abs(pitch) > MEASURED_MAX_ABS_PITCH_DEG
+            or not 0.0 <= age <= MEASURED_MAX_AGE_MS
+            or not (ts is None or (isinstance(ts, str) and MEASURED_TS_RE.match(ts)))):
+        return None, True
+    return {"yaw_deg": yaw, "pitch_deg": pitch, "ts": ts, "age_ms": age}, False
 
 
 def _float_or(value: Any, default: float) -> float:

@@ -236,6 +236,10 @@ __all__ = [
     "SFX_SUPPRESSED",
     "SFX_SUPPRESSED_CLOBBERED",
     "SFX_SUPPRESSED_SPEAKING",
+    "POSE_MEASURED_AGE_MS",
+    "POSE_MEASURED_PITCH_DEG",
+    "POSE_MEASURED_TS",
+    "POSE_MEASURED_YAW_DEG",
     "POSE_MOVING",
     "POSE_PITCH_DEG",
     "POSE_POLICY",
@@ -2462,9 +2466,25 @@ POSE_WHO = "who"
 POSE_POLICY = "policy"
 POSE_WHO_AT = "who_at"
 
+#: BRIEF 639: WHERE THE HEAD IS, beside where it was sent. `yaw_deg` and
+#: `pitch_deg` above are the pose the body SENT; these four are the pose the
+#: daemon MEASURED (its forward kinematics of the joints), in the same head
+#: frame. `measured_age_ms` is how old the reading was when the body built
+#: the frame -- a duration, so `received_at - measured_age_ms / 1000` places
+#: the measurement on gx10-1's clock without differencing the Pi's.
+#: `measured_ts` is the Pi's stamp, carried to be shown, never subtracted.
+#: All four are None together: no measurement on this frame (a body older
+#: than 0.8.27, a head it could not read, or one refused at `v2.parse`).
+POSE_MEASURED_YAW_DEG = "measured_yaw_deg"
+POSE_MEASURED_PITCH_DEG = "measured_pitch_deg"
+POSE_MEASURED_TS = "measured_ts"
+POSE_MEASURED_AGE_MS = "measured_age_ms"
+
 BODY_POSE_WRITES: frozenset[str] = frozenset({
     POSE_TS, POSE_YAW_DEG, POSE_PITCH_DEG, POSE_MOVING, POSE_RECEIVED_AT,
     POSE_SEQ, POSE_WHO, POSE_POLICY, POSE_WHO_AT,
+    POSE_MEASURED_YAW_DEG, POSE_MEASURED_PITCH_DEG, POSE_MEASURED_TS,
+    POSE_MEASURED_AGE_MS,
 })
 
 #: What rules 4's camera-motion compensation needs, and nothing else: where
@@ -2473,6 +2493,9 @@ BODY_POSE_WRITES: frozenset[str] = frozenset({
 #: read set until a reader names them.
 BODY_POSE_READS: frozenset[str] = frozenset({
     POSE_TS, POSE_YAW_DEG, POSE_PITCH_DEG, POSE_MOVING,
+    # BRIEF 639: perception's gaze builds direction from the measured head.
+    POSE_MEASURED_YAW_DEG, POSE_MEASURED_PITCH_DEG, POSE_MEASURED_TS,
+    POSE_MEASURED_AGE_MS,
 })
 
 # =====================================================================

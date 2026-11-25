@@ -296,7 +296,7 @@ def test_the_same_mood_re_sent_ten_times_yields_one_arrival_gesture():
 # The version, in its four places
 # ---------------------------------------------------------------------
 
-BODY_VERSION = "0.8.26"
+BODY_VERSION = "0.8.27"
 
 
 def test_the_body_version_agrees_in_its_four_places() -> None:
@@ -319,7 +319,7 @@ def test_the_body_version_agrees_in_its_four_places() -> None:
             r'"body": "([^"]+)"', smoke).group(1),
     }
     assert set(found.values()) == {BODY_VERSION}, found
-    assert body.__doc__ and f"{BODY_VERSION} (brief 637" in body.__doc__
+    assert body.__doc__ and f"{BODY_VERSION} (brief 639" in body.__doc__
 
 
 # ---------------------------------------------------------------------
