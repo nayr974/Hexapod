@@ -1162,10 +1162,30 @@ def noticed_entry(row: Mapping[str, Any]) -> dict[str, Any] | None:
     payload = row.get("json")
     if not isinstance(payload, Mapping) or payload.get("event") != NOTICED_EVENT:
         return None
-    return {"id": row.get("id"), "ts": row.get("ts"), "at": payload.get("at"),
-            "kind": payload.get("kind"), "strength": payload.get("strength"),
-            "touches": payload.get("touches"), "thought": payload.get("thought"),
-            "filed": payload.get("filed")}
+    entry = {"id": row.get("id"), "ts": row.get("ts"), "at": payload.get("at"),
+             "kind": payload.get("kind"), "strength": payload.get("strength"),
+             "touches": payload.get("touches"), "thought": payload.get("thought"),
+             "filed": payload.get("filed")}
+    entry["fold"] = fold_key(entry)
+    return entry
+
+
+def fold_key(entry: Mapping[str, Any]) -> str | None:
+    """BRIEF 634: what makes two consecutive entries THE SAME THING, so the
+    log draws a run of them as one counted line (`onNoticed`, the page's one
+    drawing function for the live push and the load). The same kind, and for
+    a kind whose line carries its text, the same text with whitespace and
+    case normalised: EXACT, no similarity figure (the rows: 2 of 237 adjacent
+    same-kind text pairs differ by a word or two, 1 is exact). `nothing`'s
+    line draws no text, so its kind alone is its key. `said` is tied to its
+    own turn and never folds (None). PURE; drawing only, no row changes."""
+    kind = entry.get("kind")
+    if not isinstance(kind, str) or not kind or kind == NOTICED_SAID:
+        return None
+    if kind == NOTICED_NOTHING:
+        return kind
+    text = " ".join(str(entry.get("thought") or "").split()).casefold()
+    return kind + "\x1f" + text
 
 
 def said_entry(turn_id: Any, at: Any) -> dict[str, Any] | None:
@@ -1175,7 +1195,7 @@ def said_entry(turn_id: Any, at: Any) -> dict[str, Any] | None:
     if not isinstance(turn_id, int) or not isinstance(at, int | float):
         return None
     return {"id": f"said:{turn_id}", "kind": NOTICED_SAID, "turn_id": turn_id,
-            "at": float(at), "ts": iso(float(at))}
+            "at": float(at), "ts": iso(float(at)), "fold": None}
 
 
 def _said_turns(turns: list[dict[str, Any]]) -> list[dict[str, Any]]:

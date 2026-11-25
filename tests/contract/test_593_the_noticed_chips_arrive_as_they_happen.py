@@ -178,6 +178,8 @@ def test_an_entry_is_never_returned_by_the_turns_query_nor_drawn_as_one(
     assert '"noticed"' in listened, "the EventSource must listen for the name"
     (sub,) = re.findall(r'stream\.on\("noticed", keep\(d => ([^)]*\))', page)
     assert "onRow" not in sub and "onNoticed" in sub
-    body = page.split("onNoticed(sc) {", 1)[1].split("\n    },", 1)[0]
+    #: 634: `onNoticed` and the two helpers it draws with.
+    body = page.split("    noticedLine(sc) {", 1)[1].split(
+        "\n    //: TASK 191: THE PASSES", 1)[0]
     assert "mchip sc" in body and "onRow" not in body and "bubble(" not in body
     assert '"nothing"' in body, "a `nothing` entry has its own line (622)"

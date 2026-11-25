@@ -412,6 +412,7 @@ figure.mint img{max-width:18rem;max-height:14rem;border-radius:6px;display:block
 .pcard input{min-width:0;flex:1}
 .cols2{display:grid;grid-template-columns:repeat(auto-fit,minmax(16rem,1fr));gap:1rem}
 .mchip.sc.quiet{color:var(--dim2);font-size:10px} .mchip.sc.said{color:var(--dim2);font-style:italic}
+.mchip.sc.fold{cursor:pointer} .mchip.sc .foldbody{display:none;margin:.15rem 0 .2rem 1rem;border-left:1px dashed var(--line);padding-left:.4rem} .mchip.sc.fold.open .foldbody{display:block}
 .mchip.bad{color:var(--bad)} .mchip.wake{color:var(--warn)} .mchip.dim{color:var(--dim2)}
 body:not(.chatpinned) main{padding-bottom:4rem}
 body.chatpinned main,body.chatpinned header{padding-right:calc(24rem + .9rem)}
@@ -1812,7 +1813,45 @@ function transcript(log, opts) {
     unpend(node) { t.pending = t.pending.filter(p => p.node !== node); },
     //: 593: a chip, never a turn row; once per entry id. 622: EVERY kind:
     //: `nothing` one quiet line, `said` beside the turn that spoke it.
+    //: 634: THE ONE DRAWING FUNCTION for the live push and the load, so they
+    //: cannot differ. An entry whose `fold` (the server's `fold_key`: same
+    //: kind, same normalised text) equals the open run's, while that run is
+    //: still the log's LAST node, raises the run's count in place and adds no
+    //: node; anything drawn after it (a turn, a pass, a chip, a different
+    //: entry) ends the run. Drawing only: every member is kept on the node.
     noticed: new Set(),
+    foldRun: null,
+    noticedLine(sc) {
+      return sc.kind === "nothing" ? "noticed nothing" + (sc.filed ? " · filed " + sc.filed : "")
+        : "noticed · " + (sc.kind || "?") + " " + (sc.strength ?? "?")
+          + (sc.touches ? " · " + sc.touches : "") + " · " + (sc.thought || "(nothing)");
+    },
+    foldNode(sc) {
+      const cls = sc.kind === "nothing"
+        ? "mchip sc quiet" : "mchip sc";
+      const line = el("span", { class: "foldline" }, t.noticedLine(sc));
+      const body = el("div", { class: "foldbody" });
+      const node = el("div", { class: cls, title: sc.filed ? "filed: " + sc.filed : "" }, line, body);
+      const at = (m, to) => clock(m.at ? m.at * 1000 : m.ts).slice(11, to || 19);
+      node.run = { key: sc.fold, node, members: [] };
+      node.run.add = m => {
+        const ms = node.run.members;
+        ms.push(m);
+        if (ms.length < 2) return;
+        //: `nothing ×12, 14:02 to 14:31`: the shared line, the count, the
+        //: first member's time and the last's; each member keeps its own.
+        node.classList.add("fold");
+        line.textContent = (m.kind === "nothing" ? "noticed nothing"
+          : "noticed · " + (m.kind || "?") + " · " + (m.thought || "(nothing)"))
+          + " ×" + ms.length + ", " + at(ms[0], 16) + " to " + at(m, 16);
+        node.title = "click for each of the " + ms.length;
+        body.appendChild(el("div", { class: "foldmember" }, at(m) + " · " + t.noticedLine(m)));
+        if (ms.length === 2) body.prepend(el("div", { class: "foldmember" }, at(ms[0]) + " · " + t.noticedLine(ms[0])));
+      };
+      node.addEventListener("click", () => { if (node.run.members.length > 1) node.classList.toggle("open"); });
+      node.run.add(sc);
+      return node;
+    },
     onNoticed(sc) {
       if (!sc) return;
       if (sc.id != null) { if (t.noticed.has(sc.id)) return; t.noticed.add(sc.id); }
@@ -1821,13 +1860,18 @@ function transcript(log, opts) {
           "noticed · said · t" + sc.turn_id);
         const turn = log.querySelector('[data-turn="' + sc.turn_id + '"]');
         if (turn) turn.after(node); else put(node, atBottom());
-      } else if (sc.kind === "nothing") {
-        put(el("div", { class: "mchip sc quiet" },
-          "noticed nothing" + (sc.filed ? " · filed " + sc.filed : "")), atBottom());
-      } else put(el("div", { class: "mchip sc", title: sc.filed ? "filed: " + sc.filed : "" },
-        "noticed · " + (sc.kind || "?") + " " + (sc.strength ?? "?")
-          + (sc.touches ? " · " + sc.touches : "") + " · " + (sc.thought || "(nothing)")),
-        atBottom());
+        return;
+      }
+      const run = t.foldRun;
+      if (sc.fold && run && run.key === sc.fold && run.node === log.lastElementChild) {
+        const follow = atBottom();
+        run.add(sc);
+        if (follow) log.scrollTop = log.scrollHeight;
+        return;
+      }
+      const node = t.foldNode(sc);
+      put(node, atBottom());
+      t.foldRun = sc.fold ? node.run : null;
     },
     //: TASK 191: THE PASSES, PULLED AND FOLDED INTO THE ENTRIES THEY BELONG
     //: TO. One fetch, `inner_life` as the scope word so the brain resolves the

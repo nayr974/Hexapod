@@ -136,7 +136,9 @@ def _page() -> str:
 def test_the_page_draws_every_kind_and_tells_them_apart() -> None:
     """WHAT REDS THIS: `onNoticed` returned on `nothing` before drawing, and
     had no `said` line."""
-    body = _page().split("onNoticed(sc) {", 1)[1].split("\n    },", 1)[0]
+    #: 634: `onNoticed` and the two helpers it draws with.
+    body = _page().split("    noticedLine(sc) {", 1)[1].split(
+        "\n    //: TASK 191: THE PASSES", 1)[0]
     #: No kind is refused: the only early return is the missing entry, and
     #: the id seen twice.
     assert not re.search(r'kind\s*===\s*"nothing"\s*\)\s*return', body)
@@ -243,5 +245,7 @@ def test_a_long_quiet_stretch_keeps_every_turn_the_log_showed(
     put = _page().split("  const put = (node, follow) => {", 1)[1].split("\n  };", 1)[0]
     (budget,) = re.findall(r"while \((.*)\) log\.removeChild\(log\.firstChild\)", put)
     assert '":scope > .msg"' in budget and "children.length" not in budget, budget
-    body = _page().split("onNoticed(sc) {", 1)[1].split("\n    },", 1)[0]
+    #: 634: `onNoticed` and the two helpers it draws with.
+    body = _page().split("    noticedLine(sc) {", 1)[1].split(
+        "\n    //: TASK 191: THE PASSES", 1)[0]
     assert '"msg' not in body and "bubble(" not in body

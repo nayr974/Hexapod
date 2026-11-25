@@ -81,7 +81,10 @@ MAX_BYTES = 384 * 1024
 #: quiet line, `said` beside its turn, the turn's `data-turn`) and the log's
 #: budget counted in turns measured 100,434 B gzipped (324,832 B raw). No
 #: slack.
-MAX_GZIP_BYTES = 100_434
+#: RAISED FOR 634 by the same ruling: a run of the same entry folded into
+#: one counted line that opens to its members (`foldNode`, `onNoticed`'s run)
+#: measured 101,115 B gzipped (327,170 B raw). No slack.
+MAX_GZIP_BYTES = 101_115
 
 #: The toolchain tripwire the size cap was standing in for. Minified and
 #: vendored JavaScript is long-lined: a library pasted inline arrives as one
