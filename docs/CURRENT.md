@@ -2950,6 +2950,9 @@ mutation test. Cost was decoding 1.6 MB of JSON, not the query (8 ms).
 618 LANDED 10358fe4 (2026-11-24 21:21Z, LIGHT).
 622 LANDED 64f7c251 (2026-11-24 22:45Z, LIGHT): RULED (b): said entries drawn live and derived on load from the robot's own
 turns (no new field, no cap); quiet lines do not crowd turns out of the log. DECISION 234 (2026-11-24 22:55Z): fold them, and anything that repeats back to back (634).
+620 DONE (restart 23:55:41Z, ten minutes W0 E0, 15060 passed): 114 of 611's 129 empty searches now return results,
+15 true no-result, 0 refused (bench/620/). Yahoo gap 6 s + jitter (3.5 s drew a 500 at the 25th request); wikipedia 2 s.
+DUCKDUCKGO'S 202 IS A PICTURE CAPTCHA on the first request by every way of asking, not a rate limit; it stays off.
 620 LANDED f78c94ba (2026-11-24 23:55Z, LIGHT): the walk is yahoo only, one pacer per host (yahoo gap 6 s), web_search gains
 source=web|wikipedia. RULED: 620b, a reply's search never waits on the gap (216) and charges the pacer; reply tool
 timeout back to 12 s.
