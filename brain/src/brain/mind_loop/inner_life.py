@@ -67,7 +67,7 @@ from mind.seen_activity import is_refused as is_refused_activity
 
 from ..context.blocks import HAPPENING_MAX_AGE_S, SEV_STRONG
 from ..context.history import spoke_instead
-from ..tools.web import searched_empty_now
+from ..tools.web import HOST_GAPS, PACE_JITTER_S, searched_empty_now
 from ..turn.engine import MAX_PASS_TOOL_ITERATIONS
 from ..turn.states import INNER_LIFE_TRIGGER, ROBOT_TURN_SOURCES
 from . import deliver, route_effects
@@ -616,7 +616,29 @@ PASS_TIMEOUT_S = 120.0
 #: returns a NON-terminal state, which `DISCHARGING_STATES` already declines
 #: to count as a pass having happened, so an overrun costs the need nothing
 #: and shows up as a timeout in the row rather than as an evening of thinking.
-PASS_TIMEOUT_RESEARCH_S = 300.0
+#:
+#: **BRIEF 621b: THE TIME FOR ITS 16.** 300 s was sized for ten calls and the
+#: pass now has 16 (`MAX_PASS_TOOL_ITERATIONS`). The bound is built from what
+#: one iteration costs on gx10-1 (read-only, 2026-11-25 03:43Z, the last 8
+#: days): a search waits its host's gap and jitter (`HOST_GAPS` yahoo 6 s,
+#: `PACE_JITTER_S` 1.5 s) and takes `PASS_SEARCH_S` (856 `web_search` rows:
+#: p50 2.1 s, p90 2.8 s); each request of the run costs `PASS_MODEL_S` of the
+#: model (365 research passes, pass ms less tool ms over iterations + 1: p50
+#: 10.4 s, p90 19.6 s). Sixteen searches and seventeen requests (the last is
+#: the tools-free one that concludes, 610):
+#:   16 x (6 + 1.5 + 2.8) + 17 x 19.6 = 164.8 + 333.2 = 498.0 s,
+#: times `PASS_TIMEOUT_MARGIN` (1.2) = 597.6 s, rounded up to the minute:
+#: 600 s. Every term at its p90 and the gap counted in full though the model's
+#: own time usually covers it, so it is a SAFETY bound, not a pace. A voice
+#: turn still cancels the pass at once (600's nested scope, decision 216): a
+#: reply does not wait on this.
+PASS_SEARCH_S = 2.8
+PASS_MODEL_S = 19.6
+PASS_TIMEOUT_MARGIN = 1.2
+PASS_TIMEOUT_RESEARCH_S = 60.0 * math.ceil(PASS_TIMEOUT_MARGIN * (
+    MAX_PASS_TOOL_ITERATIONS * (HOST_GAPS["search.yahoo.com"] + PACE_JITTER_S
+                                + PASS_SEARCH_S)
+    + (MAX_PASS_TOOL_ITERATIONS + 1) * PASS_MODEL_S) / 60.0)
 
 #: **THE TERMINALS THAT COUNT AS A PASS HAVING HAPPENED** (202 step 3). The
 #: discharge moves the engagement anchor the restless ramp reads, so it must

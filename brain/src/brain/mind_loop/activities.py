@@ -1586,7 +1586,7 @@ class Activities:
 
         **WHY IT IS A TASK AND NOT AN AWAIT, and this is the one place the
         shape of the whole tick is forced.** A research pass is a model call
-        with `PASS_TIMEOUT_RESEARCH_S` (300 s) behind it. Awaiting it here
+        with `PASS_TIMEOUT_RESEARCH_S` (600 s since 621b) behind it. Awaiting it here
         would cost two things the brief states as requirements:
 
           * the scheduler cancels a handler at `wall_cap_s` and the pass's own
