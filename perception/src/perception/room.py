@@ -122,6 +122,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+from .body_pose import SOURCE_SENT, FramePose
 from .ingest_head import FrameSlot
 from .people import (
     IDENTITY_LINGER_S,
@@ -538,6 +539,11 @@ class RoomStage:
         #: against a body with no motion is the ordinary case and must not
         #: change shape.
         self.pose = pose
+        #: BRIEF 639b: what the bearings this stage published were composed
+        #: with, counted per `_head_pose` call (once per roster entry and once
+        #: per entity-row pass).
+        self.roster_poses_measured = 0
+        self.roster_poses_sent = 0
         #: Task 31 Part D. Rules 9's first row: the render is a pure function
         #: and `load_scene_gist` is the PUBLISHER's disk I/O -- so the fold
         #: happens here, at publish, and never inside the gist worker. Both are
@@ -857,6 +863,7 @@ class RoomStage:
             x1, _, x2, _ = entity.bbox
             bearing = bearing_rad((x1 + x2) / 2.0, self._frame_w)
         head, head_age = self._head_pose(wall)
+        head_source = None if head is None else getattr(head, "source", SOURCE_SENT)
         # TASK 38 PART E.2: the bearing THROUGH the head pose. `bearing_rad` is
         # positive RIGHT and contract 3.5's `yaw_deg` is positive LEFT, so the
         # body-frame angle is `head_yaw - bearing` -- the same subtraction, for
@@ -904,6 +911,8 @@ class RoomStage:
             "yaw_frame": IDENTITY_TF if body_bearing is None else BODY_FRAME,
             "head_yaw_deg": None if head is None else round(head.yaw_deg, 2),
             "pose_age_s": head_age,
+            # BRIEF 639b: `measured`, `sent` (the fallback, marked) or None.
+            "pose_source": head_source,
             # -- TASK 237: THE VOTE, ON THE SURFACE A READER ACTUALLY WATCHES.
             #
             # Three fields and at most ONE of the first two is ever non-null
@@ -943,12 +952,25 @@ class RoomStage:
         }
 
     def _head_pose(self, wall: float) -> tuple[Any, float | None]:
-        """The pose to compensate with, and how old it is. TASK 38 E.2.
+        """The pose to compensate with and how old it is. TASK 38 E.2; BRIEF
+        639b. The pose is a `body_pose.FramePose`, whose `source` says what
+        it came from.
 
-        Returns `(None, None)` with no reader and with a pose past
-        `body_pose.POSE_STALE_S` -- `PoseReader.latest` is the one place that
-        judgement is made, for every consumer, so the roster and the gaze
-        target cannot disagree about whether there was a pose this tick.
+        THE MEASURED HEAD, NOT THE SENT ONE (639b, after 639 fixed gaze). The
+        camera sees from where the head IS, so a bearing composed with the pose
+        the body was SENT is wrong by every degree the head failed to follow --
+        with the head frozen on 11-25 the sent pose walked to 91.7 deg while the
+        head stayed put, and every roster `yaw_deg` would have walked with it.
+        `PoseReader.frame_pose` is the one place the measured pose is chosen
+        (interpolated to `wall`, within `MEASURED_STALE_S`) and the one place
+        the fallback to the SENT pose is made, so the roster and the gaze target
+        cannot disagree about which pose there was; the fallback is MARKED with
+        `pose_source` `sent` on the roster row and counted
+        (`roster_poses_sent`).
+
+        Returns `(None, None)` with no reader and with no pose fresh
+        enough to be one (`PoseReader.latest`'s `POSE_STALE_S` judgement, made
+        inside `frame_pose` for the fallback).
 
         `wall` is this tick's `time.time()` on gx10-1 and is the ONLY clock
         that may be differenced against the row's `received_at`; see
@@ -957,10 +979,21 @@ class RoomStage:
         """
         if self.pose is None:
             return None, None
-        head = self.pose.latest(now=wall)
+        reader = getattr(self.pose, "frame_pose", None)
+        if callable(reader):
+            head = reader(wall)
+        else:
+            sent = self.pose.latest(now=wall)
+            head = (None if sent is None else FramePose(
+                yaw_deg=sent.yaw_deg, pitch_deg=sent.pitch_deg, source=SOURCE_SENT,
+                age_s=sent.age_s(now=wall)))
         if head is None:
             return None, None
-        return head, round(head.age_s(now=wall), 4)
+        if head.source == SOURCE_SENT:
+            self.roster_poses_sent += 1
+        else:
+            self.roster_poses_measured += 1
+        return head, round(head.age_s, 4)
 
     # ---- writing -----------------------------------------------------
 
@@ -1398,7 +1431,10 @@ class RoomStage:
                          "event_every_s": LIGHTING_EVENT_EVERY_S,
                          "luma_stride": LUMA_STRIDE},
             "counters": {**self.counters.__dict__,
-                         "retired_writes": self.counters.retired_writes},
+                         "retired_writes": self.counters.retired_writes,
+                         # BRIEF 639b: the pose the bearings were composed with.
+                         "roster_poses_measured": self.roster_poses_measured,
+                         "roster_poses_sent": self.roster_poses_sent},
             "retired_write_event": RETIRED_WRITE_EVENT,
         }
 

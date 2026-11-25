@@ -374,6 +374,7 @@ __all__ = [
     "ROSTER_PERSISTENCE",
     "ROSTER_HEAD_YAW_DEG",
     "ROSTER_POSE_AGE_S",
+    "ROSTER_POSE_SOURCE",
     "ROSTER_PRESENT_S",
     "ROSTER_YAW_DEG",
     "ROSTER_YAW_FRAME",
@@ -2087,6 +2088,12 @@ ROSTER_YAW_DEG = "yaw_deg"
 ROSTER_YAW_FRAME = "yaw_frame"
 ROSTER_HEAD_YAW_DEG = "head_yaw_deg"
 ROSTER_POSE_AGE_S = "pose_age_s"
+#: BRIEF 639b: what `head_yaw_deg` (and so `yaw_deg`) was taken from:
+#: `measured` (the head's measured pose, `body_pose.PoseReader.frame_pose`),
+#: `sent` (no fresh measurement: the pose the body was SENT, the fallback,
+#: marked), or None with no pose at all. Not in `ROSTER_READS`: nothing reads
+#: it off the roster yet.
+ROSTER_POSE_SOURCE = "pose_source"
 
 ROSTER_WRITES: frozenset[str] = frozenset({
     ROSTER_KEY, ROSTER_IDENTITY, ROSTER_PID, ROSTER_STATUS, ROSTER_ATTENTIVE,
@@ -2094,6 +2101,7 @@ ROSTER_WRITES: frozenset[str] = frozenset({
     ROSTER_ENTERED, ROSTER_CONFIDENCE, ROSTER_PERSISTENCE, ROSTER_BEARING_RAD,
     ROSTER_BEARING_DEG, ROSTER_FRAME,
     ROSTER_YAW_DEG, ROSTER_YAW_FRAME, ROSTER_HEAD_YAW_DEG, ROSTER_POSE_AGE_S,
+    ROSTER_POSE_SOURCE,
     # TASK 237: the vote, on the surface a reader actually watches.
     # Declared under their own names and not `ROSTER_MATCH_*` aliases,
     # because `people._resolution_evidence`'s ledger row and
