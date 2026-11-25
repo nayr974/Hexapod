@@ -1023,18 +1023,18 @@ def resolve(
     #: overheard line reaches this only as his reply inside a raise's window.
     told = None
     if tell and via == ROUTE_ASKED and source.startswith(TOLD_SOURCE_PREFIX) and answer:
-        from . import people
+        from . import people as people_engine
 
-        told = people.told_fact(store, row, str(answer), curiosity=key, source=source,
+        told = people_engine.told_fact(store, row, str(answer), curiosity=key, source=source,
                                 now=now)
         #: BRIEF 569: "who is X to you?" -- his answer is X's relation, with
         #: his words as its source; the row it answers is resolved above.
         triggers = row.get("triggers")
-        whose = str(triggers.get(people.RELATION_OF) or "") \
+        whose = str(triggers.get(people_engine.RELATION_OF) or "") \
             if isinstance(triggers, Mapping) else ""
         if whose:
             try:
-                people.answer_relation(store, whose, str(answer), source=source,
+                people_engine.answer_relation(store, whose, str(answer), source=source,
                                        curiosity=key, now=now)
             except Exception:  # noqa: BLE001 - one answer never costs its resolver
                 log.warning("curiosity: %s's relation was not written", whose,
