@@ -833,7 +833,10 @@ class BodyShell:
         self.robot_sink = robot_sink
         self.gaze = gazemod.GazeConsumer(self.state)
         self.glances = idlemod.GlanceDriver(None)
-        manager_kwargs = {}
+        # BRIEF 629b: the right antenna is offline unless the config says so.
+        manager_kwargs: dict[str, Any] = {
+            "right_antenna_online": self.cfg.right_antenna_enabled,
+        }
         if head_pose_factory is not None:
             manager_kwargs["head_pose_factory"] = head_pose_factory
         manager = MovementManager(robot_sink, camera_worker=self.gaze, **manager_kwargs)
@@ -1124,6 +1127,26 @@ class BodyShell:
                 else self.start_pose.get("automatic_body_yaw")
             ),
         }
+        # BRIEF 629b: whether the right antenna is driven, what the start
+        # assert's torque release did, and how often it was re-issued after
+        # the daemon came back.
+        pose = (self.start_pose or {}).get("pose") or {}
+        seam["right_antenna"] = {
+            "setting": sdkmod.RIGHT_ANTENNA_SETTING,
+            "online": self.cfg.right_antenna_enabled,
+            "hold_rad": (
+                None if self.cfg.right_antenna_enabled
+                else sdkmod.RIGHT_ANTENNA_HOLD_RAD
+            ),
+            "at_start": pose.get("right_antenna"),
+            "reissues": (
+                None if self.motion is None else self.motion.right_antenna_reissues
+            ),
+            "last_reissue": (
+                None if self.motion is None
+                else self.motion.right_antenna_last_reissue
+            ),
+        }
         if self.motion is not None:
             factory = self.motion.head_pose_factory
             seam["robot_sink"] = qualified_name(type(self.motion.current_robot))
@@ -1334,9 +1357,12 @@ class BodyShell:
 
           1. `set_automatic_body_yaw(True)` -- the IK's spill flag, asserted
              rather than inherited (`motion/sdk.py AUTOMATIC_BODY_YAW`).
-          2. `enable_motors()`.
+          2. `enable_motors()`, then (brief 629b, `BODY_RIGHT_ANTENNA` off)
+             `disable_motors(ids=["right_antenna"])` -- after, because the
+             global enable re-enables every motor.
           3. `goto_target(neutral head, antennas [0, 0], body_yaw 0.0,
              duration 2.0)`, then the remainder of that duration as a settle.
+             The right slot is `sdk.RIGHT_ANTENNA_HOLD_RAD` while offline.
 
         WHERE IT SITS IN `start()`: BEFORE `motion.start()`, because the
         manager's first tick always sends and "a 47 Hz stream of `set_target`
@@ -1552,7 +1578,9 @@ class BodyShell:
                 _write(
                     START_POSE_STEP,
                     pose=sdkmod.assert_start_pose(
-                        sink, pose_factory=self._start_pose_factory()
+                        sink,
+                        pose_factory=self._start_pose_factory(),
+                        right_antenna_online=self.cfg.right_antenna_enabled,
                     ),
                 )
             finally:

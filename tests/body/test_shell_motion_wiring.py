@@ -422,6 +422,15 @@ def test_the_status_carries_the_seam_failure_when_there_is_one() -> None:
         # the start assert has not run, so nothing was set and nothing is
         # claimed. `asserted: false` with an error would be a different fact.
         "automatic_body_yaw": None,
+        # Brief 629b: offline by default, nothing released yet, no manager.
+        "right_antenna": {
+            "setting": "BODY_RIGHT_ANTENNA",
+            "online": False,
+            "hold_rad": 0.0,
+            "at_start": None,
+            "reissues": None,
+            "last_reissue": None,
+        },
     }
 
 

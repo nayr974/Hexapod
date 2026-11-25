@@ -269,6 +269,83 @@ START_POSE_GOTO_S = 2.0
 START_POSE_ANTENNAS: list[float] = [0.0, 0.0]
 
 
+#: BRIEF 629b, decision 236 (Ryan: "the right antenna is not moving at all.
+#: Let's take it offline for now"; the daemon logs `Motor 'right_antenna'
+#: hardware errors: ['Overheating Error']` once a second). The setting that
+#: brings it back, read by `shell/config.py` as `right_antenna_enabled`:
+#: `BODY_RIGHT_ANTENNA=1`. Unset, the antenna is OFFLINE.
+RIGHT_ANTENNA_SETTING = "BODY_RIGHT_ANTENNA"
+#: The motor's name as the SDK spells it (`ReachyMini.disable_motors` takes
+#: names from `assets/config/hardware_config.yaml`: id 17 on this robot).
+RIGHT_ANTENNA_MOTOR = "right_antenna"
+#: The right slot of every antenna target while the antenna is offline.
+#:
+#: WHY A VALUE AND NOT AN ABSENCE. The SDK has no one-antenna target:
+#: `ReachyMini.set_target` and `goto_target` take `antennas` as both or
+#: neither (`reachy_mini.py:645` refuses any length but 2, reachy_mini 1.14.0
+#: on the Pi), and the daemon's control loop writes BOTH goal positions from
+#: its stored target on every tick whatever an app sends
+#: (`daemon/backend/robot/backend.py:225-227`). So "the body never addresses
+#: it" is "the body never gives it a new value": one constant, the level
+#: value the start pose has always sent, for the life of the process. With
+#: its torque released (`release_right_antenna`) a goal moves nothing.
+RIGHT_ANTENNA_HOLD_RAD = 0.0
+
+
+def release_right_antenna(sink: Any) -> dict:
+    """Release the right antenna's torque, that motor alone. Never raises.
+
+    `ReachyMini.disable_motors(ids=["right_antenna"])` sends `SetTorqueCmd(
+    on=False, ids=[...])`, which the daemon routes to
+    `set_motor_torque_ids` -> `disable_torque_on_ids([17])` for that one id
+    (`daemon/backend/abstract.py:1885-1887`, `robot/backend.py:649-667`).
+    A global `enable_motors()` (no ids) re-enables every motor, this one
+    included, so the start assert calls this AFTER its enable, and the
+    manager re-issues it whenever its sends come back after failing.
+
+    Returns the record. A refusal is a field, logged at WARNING, never an
+    ERROR and never a raise: the antenna is offline either way, because the
+    body gives it no new target.
+
+    UNTESTED UNTIL THE ROBOT: the call itself (read in the Pi's installed
+    SDK, never made from gx10-1). What IS tested is the record's shapes, the
+    order after the enable and the re-issue, against stand-ins.
+    """
+    record: dict[str, Any] = {
+        "motor": RIGHT_ANTENNA_MOTOR,
+        "released": False,
+        "error": None,
+    }
+    disable = getattr(sink, "disable_motors", None)
+    if disable is None:
+        record["error"] = (
+            "the sink has no disable_motors(); the torque is whatever the "
+            "daemon left it"
+        )
+        log.info("right antenna offline: %s", record["error"])
+        return record
+    try:
+        disable(ids=[RIGHT_ANTENNA_MOTOR])
+    except Exception as exc:  # noqa: BLE001 -- recorded, never raised
+        record["error"] = f"{type(exc).__name__}: {exc}"
+        log.warning(
+            "right antenna offline: the torque release was refused (%s); it "
+            "is still given no new target", record["error"],
+        )
+        return record
+    record["released"] = True
+    log.info("right antenna offline: torque released (%s=0)", RIGHT_ANTENNA_SETTING)
+    return record
+
+
+def start_pose_antennas(right_antenna_online: bool) -> list[float]:
+    """The start pose's antennas: level, the right one held when offline."""
+    antennas = list(START_POSE_ANTENNAS)
+    if not right_antenna_online:
+        antennas[1] = RIGHT_ANTENNA_HOLD_RAD
+    return antennas
+
+
 def assert_automatic_body_yaw(sink: Any, enabled: bool = AUTOMATIC_BODY_YAW) -> dict:
     """Set the IK's automatic-body-yaw flag explicitly. Never raises.
 
@@ -313,6 +390,7 @@ def assert_start_pose(
     goto_s: float | None = None,
     sleep: Any = None,
     monotonic: Any = None,
+    right_antenna_online: bool = False,
 ) -> dict:
     """Enable the motors and command the neutral pose, once, fail-soft.
 
@@ -387,6 +465,9 @@ def assert_start_pose(
         #: this slice keeps finding. `None` means no goto was commanded.
         "settle": None,
         "errors": [],
+        #: BRIEF 629b: the right antenna's torque release, made after the
+        #: enable (which re-enables every motor). `None` when it is online.
+        "right_antenna": None,
     }
 
     def _note(where: str, exc: BaseException) -> None:
@@ -404,6 +485,9 @@ def assert_start_pose(
             record["enabled_motors"] = True
         except Exception as exc:  # noqa: BLE001 -- THE line the daemon left bare
             _note("enable_motors", exc)
+
+    if not right_antenna_online:
+        record["right_antenna"] = release_right_antenna(sink)
 
     goto = getattr(sink, "goto_target", None)
     if goto is None:
@@ -425,7 +509,7 @@ def assert_start_pose(
     try:
         goto(
             head=neutral,
-            antennas=list(START_POSE_ANTENNAS),
+            antennas=start_pose_antennas(right_antenna_online),
             duration=float(goto_s),
             body_yaw=0.0,
         )

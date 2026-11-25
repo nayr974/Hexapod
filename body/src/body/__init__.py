@@ -2,6 +2,20 @@
 
 REWRITE-PLAN.md section 4.
 
+0.8.23 (brief 629b, 2026-11-25) -- THE RIGHT ANTENNA IS OFFLINE.
+
+  Decision 236 ("the right antenna is not moving at all. Let's take it
+  offline for now"; the daemon logs its 'Overheating Error' once a second).
+  With `BODY_RIGHT_ANTENNA` unset or 0 (the default) the body releases that
+  motor's torque alone (`ReachyMini.disable_motors(ids=["right_antenna"])`)
+  in the start assert, after its global `enable_motors()`, and again when the
+  motion sends come back after failing (a daemon reconnect); and every target
+  it sends carries one held value in the right slot (`sdk.RIGHT_ANTENNA_
+  HOLD_RAD`, 0.0) -- the SDK takes both antennas or neither -- so the mood
+  posture, the gestures, the doze and the wake drive the left antenna and the
+  head only. A refused release is a `/status` field (`motion_seam.
+  right_antenna`), never an error. `BODY_RIGHT_ANTENNA=1` brings it back.
+
 0.8.22 (brief 629, 2026-11-25) -- THE BODY HOLDS A POSTURE FOR THE FELT MOOD.
 
   Decision 231 ("more noticable"). The `mood` frame's valence and arousal,
@@ -316,4 +330,4 @@ RANGES, AND A COMPOSED ACT GIVES UP THE FACING CHANNELS INSTEAD.
     counter, and published 0.32 s for a reply that played in full.
 """
 
-__version__ = "0.8.22"
+__version__ = "0.8.23"

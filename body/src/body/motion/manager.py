@@ -95,6 +95,7 @@ from .emotion import MAX_INTENSITY, PRUNE_THRESHOLD, EmotionState
 from .head import RobotSink, create_head_pose, max_abs_diff, snapshot_head
 from .health import MotionHealth, StallWatch
 from .integrator import TARGET_HZ, step
+from .sdk import RIGHT_ANTENNA_HOLD_RAD, release_right_antenna
 from .voices import (
     AttentionVoice,
     BreathingVoice,
@@ -205,8 +206,22 @@ class MovementManager:
         motion_config: MotionConfig | None = None,
         head_pose_factory: Any = create_head_pose,
         health: MotionHealth | None = None,
+        right_antenna_online: bool = False,
     ) -> None:
         self.current_robot = current_robot
+        #: BRIEF 629b (decision 236): the right antenna is OFFLINE unless the
+        #: shell's `BODY_RIGHT_ANTENNA=1` says otherwise. Offline, every pose
+        #: this manager sends carries `RIGHT_ANTENNA_HOLD_RAD` in the right
+        #: slot whatever the voices did to `CH_ANT_RIGHT` (the SDK takes both
+        #: antennas or neither, `sdk.RIGHT_ANTENNA_HOLD_RAD`), and the torque
+        #: release is re-issued when the sends come back after failing.
+        self.right_antenna_online = bool(right_antenna_online)
+        #: How many times the release was re-issued, and the last record.
+        self.right_antenna_reissues = 0
+        self.right_antenna_last_reissue: dict | None = None
+        #: True while `set_target` is raising: the daemon is gone. The next
+        #: acknowledged send is the reconnect.
+        self._sends_failing = False
         # The three injected edges. Defaults are the off-robot ones so a
         # test constructs a manager with a fake sink and nothing else, which
         # is what the 24 lifted manager tests do.
@@ -1051,7 +1066,8 @@ class MovementManager:
         # CH_ANT_RIGHT naming.
         antennas = (
             float(self.channels[CH_ANT_LEFT].p),
-            float(self.channels[CH_ANT_RIGHT].p),
+            float(self.channels[CH_ANT_RIGHT].p)
+            if self.right_antenna_online else RIGHT_ANTENNA_HOLD_RAD,
         )
         body_yaw = float(self.channels[CH_BODY_YAW].p)
         return head_4x4, antennas, body_yaw
@@ -1164,7 +1180,22 @@ class MovementManager:
             )
         except Exception as e:  # noqa: BLE001 — never break the sender thread
             # Not retried (carried). Counted, named and surfaced (new).
+            self._sends_failing = True
             self.health.note_fault("set_target", f"{type(e).__name__}: {e}")
+            return
+        if self._sends_failing:
+            self._sends_failing = False
+            self._on_daemon_back()
+
+    def _on_daemon_back(self) -> None:
+        """BRIEF 629b: the sends came back after failing -- a daemon that
+        restarted its backend re-enables every motor (`daemon.py:527`,
+        `set_motor_control_mode(Enabled)` then `wake_up()`), so the right
+        antenna's release is issued again. Sender thread; never raises."""
+        if self.right_antenna_online:
+            return
+        self.right_antenna_reissues += 1
+        self.right_antenna_last_reissue = release_right_antenna(self.current_robot)
 
     def _sender_loop(self) -> None:
         """Blocking `set_target` sends, off the tick thread (caveat 1).

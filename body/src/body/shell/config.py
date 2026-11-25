@@ -364,6 +364,14 @@ class Config:
     #: `docs/rules/body-motion.md` section 16 asks for on every brain-driven
     #: behaviour.
     motion_enabled: bool = True
+    #: `BODY_RIGHT_ANTENNA`. BRIEF 629b, decision 236 (Ryan: "the right
+    #: antenna is not moving at all. Let's take it offline for now"). OFF by
+    #: default: the body releases that motor's torque at start and after a
+    #: daemon reconnect and gives it no new target (`motion/sdk.py`
+    #: `RIGHT_ANTENNA_HOLD_RAD`); the left antenna and the head move as
+    #: before. `BODY_RIGHT_ANTENNA=1` in the robot's `.env` brings it back
+    #: when it is fixed. Read through `pick`, `BODY_MOTION`'s reason.
+    right_antenna_enabled: bool = False
     #: The `pose` frame's rate. Contract 3.5: 10 Hz AND every completion; the
     #: completion is not a rate and is not configurable.
     pose_period_s: float = 0.1
@@ -543,6 +551,7 @@ class Config:
             "frame_source": self.frame_source,
             "camera_enabled": self.camera_enabled,
             "motion_enabled": self.motion_enabled,
+            "right_antenna_enabled": self.right_antenna_enabled,
             "eyes_enabled": self.eyes_enabled,
             "audio_enabled": self.audio_enabled,
             "touch_enabled": self.touch_enabled,
@@ -658,6 +667,9 @@ def load(environ: dict[str, str] | None = None, *, env_file: str | None = None) 
     # process environment, so a motion switch readable only from `os.environ`
     # could not be set on the robot at all.
     cfg.motion_enabled = _as_bool(pick("BODY_MOTION"), cfg.motion_enabled)
+    cfg.right_antenna_enabled = _as_bool(
+        pick("BODY_RIGHT_ANTENNA"), cfg.right_antenna_enabled
+    )
     cfg.touch_enabled = _as_bool(pick("BODY_TOUCH"), cfg.touch_enabled)
     cfg.touch_hz = _as_float(pick("BODY_TOUCH_HZ"), cfg.touch_hz)
     cfg.pose_period_s = _as_float(
