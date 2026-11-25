@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 235. No nothing or said lines in the log (his own session, 2026-11-25 01:52Z)
+
+**What.** 622 put the `nothing` and said entries into the console log on decision 221 and 634 folded their runs. Having seen them live: **His words:** "I don't think I want these noticed said nothing lines at all, I misunderstood what they were in reference to" **Effect.** Decision 221 is withdrawn. Brief 635: the log does not draw `nothing` or said entries. Read by the planning session as those two only: the other thought lines (notice, feel, connect, wonder, mull) stay as they were before 622 unless he says otherwise; told to him. Nothing is removed from the store.
+
 ### 234. The log folds what repeats (his own session, 2026-11-24 22:55Z)
 
 **What.** 622 put every `nothing` and said entry back in the log; `nothing` is about two thirds of the robot's inner entries. Asked: fold runs of consecutive `nothing` lines into one counted line, or show each. **His words:** "no I would not like consequtive nothing lines or things that repeat over and over" **Effect.** Read by the planning session as: fold them, and fold any entry that repeats back to back. Brief 634: a run of consecutive identical entries is one line with a count and its first and last times, opening on a click; drawing only, nothing removed from the store. Refines 221.
