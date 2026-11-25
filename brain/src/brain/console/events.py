@@ -588,16 +588,10 @@ def store_tap(bus: EventBus, store: Any) -> Callable[[str, str | None], None]:
     at all on any other write. The store fires hooks after the statement and
     logs and swallows their exceptions, so this cannot fail a write either.
     """
-    from .mind_views import NOTICED_STATE
-
-    said = said_tap(bus, store)
 
     def hook(table: str, key: str | None) -> None:
         try:
-            if table == "state" and key == NOTICED_STATE:
-                #: BRIEF 622: the faculty's own row, written once a pass.
-                said()
-            elif table == "turns":
+            if table == "turns":
                 rows = store.query("turns", order="id desc", limit=1)
                 if rows:
                     # TASK 303: the live half of the transcript's label. The
@@ -639,44 +633,6 @@ def store_tap(bus: EventBus, store: Any) -> Callable[[str, str | None], None]:
     return hook
 
 
-def said_tap(bus: EventBus, store: Any) -> Callable[[], None]:
-    """BRIEF 622: `noticed` for each of the robot's spoken lines the
-    subconscious hears into its stream (`Subconscious.hear_own`), once each.
-
-    Called on a write of the faculty's state row, which holds the stream: an
-    entry with a `said` line and a turn id past the last one published is
-    pushed. The cursor starts at what the row holds when the console mounts,
-    so a restart does not push the stream again; `reset_stream` emptying the
-    stream moves nothing, the cursor only rises.
-    """
-    from .mind_views import NOTICED_STATE, said_entry
-
-    def heard() -> list[dict[str, Any]]:
-        row = (store.get("state", NOTICED_STATE) or {}).get("json") or {}
-        return [e for e in row.get("stream") or ()
-                if isinstance(e, dict) and e.get("said") and isinstance(e.get("turn_id"), int)]
-
-    try:
-        through = max((e["turn_id"] for e in heard()), default=0)
-    except Exception:
-        through = 0
-    cursor = {"through": through}
-
-    def push() -> None:
-        try:
-            for e in sorted(heard(), key=lambda e: e["turn_id"]):
-                if e["turn_id"] <= cursor["through"]:
-                    continue
-                cursor["through"] = e["turn_id"]
-                entry = said_entry(e["turn_id"], e.get("at"))
-                if entry is not None:
-                    bus.publish("noticed", entry)
-        except Exception:
-            log.debug("console: the said tap failed", exc_info=True)
-
-    return push
-
-
 def noticed_tap(bus: EventBus, store: Any) -> Callable[[str, Any], None]:
     """BRIEF 593: a `Store` APPEND hook publishing `noticed`, one per entry.
 
@@ -694,7 +650,7 @@ def noticed_tap(bus: EventBus, store: Any) -> Callable[[str, Any], None]:
             return
         try:
             row = store.last_append("ledger")
-            #: BRIEF 622: every kind, `nothing` included.
+            #: BRIEF 635: `nothing` is None here, so it is never pushed.
             entry = noticed_entry(row) if row is not None else None
             if entry is not None:
                 bus.publish("noticed", entry)
@@ -717,7 +673,6 @@ __all__ = [
     "event_session",
     "frame_tap",
     "noticed_tap",
-    "said_tap",
     "parse_last_event_id",
     "sse_stream",
     "store_tap",

@@ -411,7 +411,6 @@ figure.mint{margin:0 .6rem .4rem 0;display:inline-block;vertical-align:top}
 figure.mint img{max-width:18rem;max-height:14rem;border-radius:6px;display:block}
 .pcard input{min-width:0;flex:1}
 .cols2{display:grid;grid-template-columns:repeat(auto-fit,minmax(16rem,1fr));gap:1rem}
-.mchip.sc.quiet{color:var(--dim2);font-size:10px} .mchip.sc.said{color:var(--dim2);font-style:italic}
 .mchip.sc.fold{cursor:pointer} .mchip.sc .foldbody{display:none;margin:.15rem 0 .2rem 1rem;border-left:1px dashed var(--line);padding-left:.4rem} .mchip.sc.fold.open .foldbody{display:block}
 .mchip.bad{color:var(--bad)} .mchip.wake{color:var(--warn)} .mchip.dim{color:var(--dim2)}
 body:not(.chatpinned) main{padding-bottom:4rem}
@@ -1771,10 +1770,7 @@ function transcript(log, opts) {
         : "reachy" + (row.speech_outcome && row.speech_outcome !== "spoken" ? " · " + row.speech_outcome : "");
       who += " · " + clock(row.ts).slice(11, 19);
       if (opts.detail && row.run_id) who += " · " + String(row.run_id).slice(0, 10);
-      const node = bubble(row.role, who, row.text || "");
-      //: 622: a `said` entry finds the turn it is tied to by this.
-      if (row.id != null) node.dataset.turn = row.id;
-      put(node, follow);
+      put(bubble(row.role, who, row.text || ""), follow);
     },
     onDelta(d) {
       const id = d.run_id || "live";
@@ -1811,8 +1807,8 @@ function transcript(log, opts) {
       return node;
     },
     unpend(node) { t.pending = t.pending.filter(p => p.node !== node); },
-    //: 593: a chip, never a turn row; once per entry id. 622: EVERY kind:
-    //: `nothing` one quiet line, `said` beside the turn that spoke it.
+    //: 593: a chip, never a turn row; once per entry id. 635 (decision 235,
+    //: withdrawing 622's): `nothing` and `said` are not drawn, live or on load.
     //: 634: THE ONE DRAWING FUNCTION for the live push and the load, so they
     //: cannot differ. An entry whose `fold` (the server's `fold_key`: same
     //: kind, same normalised text) equals the open run's, while that run is
@@ -1822,27 +1818,23 @@ function transcript(log, opts) {
     noticed: new Set(),
     foldRun: null,
     noticedLine(sc) {
-      return sc.kind === "nothing" ? "noticed nothing" + (sc.filed ? " · filed " + sc.filed : "")
-        : "noticed · " + (sc.kind || "?") + " " + (sc.strength ?? "?")
-          + (sc.touches ? " · " + sc.touches : "") + " · " + (sc.thought || "(nothing)");
+      return "noticed · " + (sc.kind || "?") + " " + (sc.strength ?? "?")
+        + (sc.touches ? " · " + sc.touches : "") + " · " + sc.thought;
     },
     foldNode(sc) {
-      const cls = sc.kind === "nothing"
-        ? "mchip sc quiet" : "mchip sc";
       const line = el("span", { class: "foldline" }, t.noticedLine(sc));
       const body = el("div", { class: "foldbody" });
-      const node = el("div", { class: cls, title: sc.filed ? "filed: " + sc.filed : "" }, line, body);
+      const node = el("div", { class: "mchip sc", title: sc.filed ? "filed: " + sc.filed : "" }, line, body);
       const at = (m, to) => clock(m.at ? m.at * 1000 : m.ts).slice(11, to || 19);
       node.run = { key: sc.fold, node, members: [] };
       node.run.add = m => {
         const ms = node.run.members;
         ms.push(m);
         if (ms.length < 2) return;
-        //: `nothing ×12, 14:02 to 14:31`: the shared line, the count, the
-        //: first member's time and the last's; each member keeps its own.
+        //: `notice · the mug ×12, 14:02 to 14:31`: the shared line, the count,
+        //: the first member's time and the last's; each member keeps its own.
         node.classList.add("fold");
-        line.textContent = (m.kind === "nothing" ? "noticed nothing"
-          : "noticed · " + (m.kind || "?") + " · " + (m.thought || "(nothing)"))
+        line.textContent = "noticed · " + (m.kind || "?") + " · " + m.thought
           + " ×" + ms.length + ", " + at(ms[0], 16) + " to " + at(m, 16);
         node.title = "click for each of the " + ms.length;
         body.appendChild(el("div", { class: "foldmember" }, at(m) + " · " + t.noticedLine(m)));
@@ -1853,15 +1845,9 @@ function transcript(log, opts) {
       return node;
     },
     onNoticed(sc) {
-      if (!sc) return;
+      //: 635: and never a line with no thought ("noticed · said ? · (nothing)").
+      if (!sc || sc.kind === "nothing" || sc.kind === "said" || !String(sc.thought || "").trim()) return;
       if (sc.id != null) { if (t.noticed.has(sc.id)) return; t.noticed.add(sc.id); }
-      if (sc.kind === "said") {
-        const node = el("div", { class: "mchip sc said", title: "heard into the stream" },
-          "noticed · said · t" + sc.turn_id);
-        const turn = log.querySelector('[data-turn="' + sc.turn_id + '"]');
-        if (turn) turn.after(node); else put(node, atBottom());
-        return;
-      }
       const run = t.foldRun;
       if (sc.fold && run && run.key === sc.fold && run.node === log.lastElementChild) {
         const follow = atBottom();
@@ -1926,7 +1912,7 @@ function transcript(log, opts) {
         //: BRIEF 457: the subconscious's stream, one quiet line per thought,
         //: in time order with the rest. 593: its ledger rows, for this period.
         for (const sc of ((iv || {}).subconscious || []))
-          items.push([sc.at && sc.kind !== "said" ? new Date(sc.at * 1000).toISOString() : sc.ts, 2,
+          items.push([sc.at ? new Date(sc.at * 1000).toISOString() : sc.ts, 2,
                       () => t.onNoticed(sc)]);
         //: Oldest first, and a tie broken by his line ahead of a pass: a pass
         //: is a thought ABOUT what was just said, so on an equal stamp it

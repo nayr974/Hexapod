@@ -30,7 +30,6 @@ import logging
 from collections.abc import Mapping
 from typing import Any
 
-from mind.common import epoch, iso
 from mind.relief import EVENT_MADE
 from mind.route import DURABLE_MEMBER
 from mind.route import DURABLE_STATE as DURABLE_INTENT_STATE
@@ -1030,6 +1029,16 @@ def _inner_life_rows(store: Any, run_ids: list[str]) -> dict[str, dict[str, Any]
     return out
 
 
+def _shown_since(store: Any, conversation: str | None, limit: int) -> str | None:
+    """BRIEF 593: the `ts` of the oldest of the conversation's newest `limit`
+    turns -- where the log the page draws beside these chips begins."""
+    if not conversation:
+        return None
+    turns = _rows(store, "turns", where={"session_id": conversation},
+                  order="id desc", limit=limit)
+    return turns[-1].get("ts") if turns else None
+
+
 def inner_life(
     store: Any, *, session: str, limit: int = INNER_LIFE_LIMIT,
     conversation: str | None = None,
@@ -1132,7 +1141,8 @@ def inner_life(
         #: BRIEF 457 (7): the subconscious's stream, oldest first -- what it
         #: noticed (kind, strength, touches, thought). Its own row, read here
         #: so the inner-life panel shows both minds' thinking.
-        "subconscious": _subconscious_stream(store, conversation, capped),
+        "subconscious": _subconscious_stream(store, _shown_since(
+            store, conversation, capped)),
         "missing": missing,
     }
 
@@ -1146,21 +1156,27 @@ NOTICED_MAX = 400
 NOTICED_SOURCE = "appraiser"
 NOTICED_EVENT = "subconscious.thought"
 NOTICED_NOTHING = "nothing"
-#: BRIEF 622: the robot's own spoken line, as the faculty hears it into its
-#: stream (`Subconscious.hear_own`). Not a kind the model writes and not a
-#: row: live it is the stream's own entry (`events.store_tap`), on load the
-#: robot's turn itself.
+#: BRIEF 635: the robot's own spoken line as 622 drew it (`said`). No row
+#: carries it and none is drawn; named so the refusal reads as one.
 NOTICED_SAID = "said"
-#: The faculty's state row, whose `stream` the live `said` is read from.
-NOTICED_STATE = "mind.subconscious"
 
 
 def noticed_entry(row: Mapping[str, Any]) -> dict[str, Any] | None:
     """BRIEF 593: one ledger row as the entry the console draws, or None when
-    the row is another event. BRIEF 622: EVERY kind, `nothing` included. The
-    ONE shape for the live push (`events.noticed_tap`) and the load. PURE."""
+    the row is not a drawn entry (another event, or kind `nothing`). The ONE
+    shape for the live push (`events.noticed_tap`) and the load. PURE.
+    BRIEF 635 (decision 235) withdrew 622's `nothing`: the row is kept, and
+    not drawn. Nor is an entry with no thought or no drawn kind (a `said`, a
+    blank): its line would read "noticed · said ? · (nothing)", the line he
+    saw on a page open from before 622 that the 622 and 634 server fed
+    `said` entries. Refused here, no page of any age can draw one."""
     payload = row.get("json")
     if not isinstance(payload, Mapping) or payload.get("event") != NOTICED_EVENT:
+        return None
+    kind = payload.get("kind")
+    if not isinstance(kind, str) or kind in ("", NOTICED_NOTHING, NOTICED_SAID):
+        return None
+    if not str(payload.get("thought") or "").strip():
         return None
     entry = {"id": row.get("id"), "ts": row.get("ts"), "at": payload.get("at"),
              "kind": payload.get("kind"), "strength": payload.get("strength"),
@@ -1176,72 +1192,28 @@ def fold_key(entry: Mapping[str, Any]) -> str | None:
     drawing function for the live push and the load). The same kind, and for
     a kind whose line carries its text, the same text with whitespace and
     case normalised: EXACT, no similarity figure (the rows: 2 of 237 adjacent
-    same-kind text pairs differ by a word or two, 1 is exact). `nothing`'s
-    line draws no text, so its kind alone is its key. `said` is tied to its
-    own turn and never folds (None). PURE; drawing only, no row changes."""
+    same-kind text pairs differ by a word or two, 1 is exact). An entry with
+    no kind never folds (None). PURE; drawing only, no row changes."""
     kind = entry.get("kind")
-    if not isinstance(kind, str) or not kind or kind == NOTICED_SAID:
+    if not isinstance(kind, str) or not kind:
         return None
-    if kind == NOTICED_NOTHING:
-        return kind
     text = " ".join(str(entry.get("thought") or "").split()).casefold()
     return kind + "\x1f" + text
 
 
-def said_entry(turn_id: Any, at: Any) -> dict[str, Any] | None:
-    """BRIEF 622: one `said` entry, tied to the robot's turn that spoke it by
-    its id and stamped with that turn's instant. The ONE shape for the live
-    push (from the stream) and the load (from `turns`). PURE."""
-    if not isinstance(turn_id, int) or not isinstance(at, int | float):
-        return None
-    return {"id": f"said:{turn_id}", "kind": NOTICED_SAID, "turn_id": turn_id,
-            "at": float(at), "ts": iso(float(at)), "fold": None}
-
-
-def _said_turns(turns: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """BRIEF 622: the robot's own spoken turns among the shown `turns`, as
-    `said` entries: the rule `subconscious.exchange` hears them by (a saved
-    reply with a spoken line, to his turn, unprompted, or to no run)."""
-    try:
-        from ..mind_loop.subconscious import HIS_SOURCES, _unasked_sources, robot_line
-    except Exception:  # noqa: BLE001 - the console must not need the mind loop
-        return []
-    by_run = {r.get("run_id"): str(r.get("source") or "") for r in turns
-              if r.get("role") == "user" and r.get("run_id")}
-    heard = (*_unasked_sources(), *HIS_SOURCES)
-    out = []
-    for row in turns:
-        if row.get("role") != "assistant" or not robot_line(row.get("text")):
-            continue
-        source = by_run.get(row.get("run_id")) if row.get("run_id") else None
-        if source is not None and source not in heard:
-            continue
-        entry = said_entry(row.get("id"), epoch(row.get("ts")))
-        if entry is not None:
-            out.append(entry)
-    return out
-
-
-def _subconscious_stream(store: Any, conversation: str | None,
-                         limit: int) -> list[dict[str, Any]]:
-    """BRIEF 593: the entries of the period the log shows, oldest first, read
+def _subconscious_stream(store: Any, since: str | None = None) -> list[dict[str, Any]]:
+    """BRIEF 593: the chips of the period the log shows, oldest first, read
     from the faculty's own `ledger` rows (one per entry, `Subconscious.apply`)
-    and never from `state`'s stream, which `reset_stream` empties; the period
-    begins at the oldest of the conversation's newest `limit` turns, and with
-    none it is the newest 40. BRIEF 622: no kind is dropped, and the robot's
-    spoken turns of the period are its `said` entries, in time order."""
-    turns = (_rows(store, "turns", where={"session_id": conversation},
-                   order="id desc", limit=limit) if conversation else [])
-    since = turns[-1].get("ts") if turns else None
+    and never from `state`'s stream, which `reset_stream` empties. `since` is
+    the oldest shown turn's `ts`; with none, the newest 40. BRIEF 635: no
+    `said` entry and no `nothing` (`noticed_entry`), as before 622."""
     where: dict[str, Any] = {"source": NOTICED_SOURCE, "event": NOTICED_EVENT}
     if since:
         where["ts"] = {">=": since}
     rows = _rows(store, "ledger", where=where, order="id desc",
                  limit=NOTICED_MAX if since else 40)
-    out = [e for e in (noticed_entry(r) for r in reversed(rows)) if e is not None]
-    out += _said_turns(turns[::-1])
-    return sorted(out, key=lambda e: e["at"] if isinstance(e.get("at"), int | float)
-                  else (epoch(e.get("ts")) or 0.0))
+    out = [e for e in (noticed_entry(r) for r in rows) if e is not None]
+    return out[::-1]
 
 
 __all__ = ["affect", "inner_life", "night", "route", "speech"]

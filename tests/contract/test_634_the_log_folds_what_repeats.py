@@ -7,10 +7,11 @@ same thing is drawn as ONE line with its count and the first and last times;
 any other entry (a turn, a different thought) ends it; nothing is removed
 from the store and no row is changed.
 
-    1  twelve consecutive `nothing` rows draw one line reading 12
+    1  twelve consecutive identical rows draw one line reading 12
     2  a turn in the middle makes two lines
     3  three identical noticed lines fold; two different ones do not
-    4  a live `nothing` after a folded run raises its count, adding no node
+    4  a live entry after a folded run of its like raises its count, adding
+       no node
     5  the load and the live push give the same nodes for the same rows
     6  a click lists the members, each with its time
 
@@ -22,6 +23,10 @@ runs here for real. The page's drawing rule is one comparison (`fold` equal
 and the run still the log's last node), pinned on the page's source below and
 modelled by `_draw`, which these tests drive with the server's real entries.
 Every instant is the clock seam's own step (never a literal); fixture text.
+
+BRIEF 635 (decision 235) stopped drawing `nothing` (its rows were 634's
+measured runs), so the runs here are of a drawn kind; test_635 holds that a
+`nothing` row draws no node and that an identical adjacent pair still folds.
 """
 
 from __future__ import annotations
@@ -40,6 +45,8 @@ from .test_console_api import CONVERSATION_SESSION, REPO_ROOT, auth
 SOURCE = "appraiser"
 EVENT = "subconscious.thought"
 SCENES = [f"he reads line {i} of the page on the screen" for i in range(12)]
+#: One noticed line, repeated: what a run of 634's folds is made of.
+SAME = "he is reading the page on the screen"
 
 
 @pytest.fixture
@@ -117,17 +124,15 @@ def _method(name: str) -> str:
     return _page().split("    " + name + " {", 1)[1].split("\n    },", 1)[0]
 
 
-# --------------------------------------------- 1: twelve nothings, one line
+# --------------------------------------- 1: twelve identical rows, one line
 
 
-def test_twelve_consecutive_nothing_rows_draw_one_line_reading_12(
+def test_twelve_consecutive_identical_rows_draw_one_line_reading_12(
         client, seeded, tick) -> None:
     """WHAT REDS THIS (622's code): each entry drew its own line, so twelve
-    `nothing` rows were twelve lines. Their scene text differs, as the live
-    rows' does (2711 distinct of 3295): `nothing` draws no text, so its kind
-    alone is what repeats."""
+    rows that are the same thing were twelve lines."""
     _turn(seeded)
-    ids = [_entry(seeded, tick, "nothing", SCENES[i]) for i in range(12)]
+    ids = [_entry(seeded, tick, "notice", SAME) for _ in range(12)]
     log = _draw(_merged(*_load(client, turns=1)))
     runs = [n for n in log if "members" in n]
     assert len(runs) == 1, _nodes(log)
@@ -137,7 +142,6 @@ def test_twelve_consecutive_nothing_rows_draw_one_line_reading_12(
     add = _method("foldNode(sc)")
     assert '" ×" + ms.length' in add
     assert 'at(ms[0], 16) + " to " + at(m, 16)' in add
-    assert '"noticed nothing"' in add
 
 
 # -------------------------------------------- 2: a turn ends the run
@@ -145,13 +149,14 @@ def test_twelve_consecutive_nothing_rows_draw_one_line_reading_12(
 
 def test_a_turn_in_the_middle_makes_two_lines(client, seeded, tick) -> None:
     _turn(seeded)
-    first = [_entry(seeded, tick, "nothing", SCENES[i]) for i in range(6)]
+    first = [_entry(seeded, tick, "notice", SAME) for _ in range(6)]
     _turn(seeded, "are you still there")
-    second = [_entry(seeded, tick, "nothing", SCENES[i]) for i in range(6, 12)]
+    second = [_entry(seeded, tick, "notice", SAME) for _ in range(6)]
     turns, entries = _load(client, turns=2)
     log = _draw(_merged(turns, entries))
     older, newer = sorted(t["id"] for t in turns)
-    assert _nodes(log) == [older, ("nothing", first), newer, ("nothing", second)]
+    key = entries[0]["fold"]
+    assert _nodes(log) == [older, (key, first), newer, (key, second)]
     #: The page: a run continues only while it is the LAST node, so a turn's
     #: bubble (or a pass, a chip, any line) drawn after it ends it.
     body = _method("onNoticed(sc)")
@@ -178,27 +183,27 @@ def test_three_identical_noticed_lines_fold_and_two_different_do_not(
     #: The same kind is required as well as the same text.
     assert fold_key({"kind": "feel", "thought": "x"}) != fold_key(
         {"kind": "notice", "thought": "x"})
-    #: A `said` entry never folds: it is tied to its own turn.
-    assert fold_key({"kind": "said", "thought": "x"}) is None
+    #: An entry with no kind never folds.
+    assert fold_key({"thought": "x"}) is None
 
 
-# ------------------------------- 4: a live nothing raises the count in place
+# -------------------------------- 4: a live entry raises the count in place
 
 
 def _live(subscriber) -> list[dict[str, Any]]:
     return [e.data for e in asyncio.run(subscriber.get(0.01)) if e.name == "noticed"]
 
 
-def test_a_live_nothing_after_a_folded_run_raises_its_count(
+def test_a_live_entry_after_a_folded_run_of_its_like_raises_its_count(
         app, client, seeded, tick) -> None:
     connected = app.state.console.bus.subscribe(
         sessions=frozenset({CONVERSATION_SESSION}))
     _turn(seeded)
-    ids = [_entry(seeded, tick, "nothing", SCENES[i]) for i in range(3)]
+    ids = [_entry(seeded, tick, "notice", SAME) for _ in range(3)]
     log = _draw(_merged(*_load(client, turns=1)))
     assert len(log) == 2, _nodes(log)
     _live(connected)
-    late = _entry(seeded, tick, "nothing", SCENES[3])
+    late = _entry(seeded, tick, "notice", SAME)
     (pushed,) = _live(connected)
     assert pushed["id"] == late
     _draw([("noticed", pushed)], log)
@@ -217,9 +222,9 @@ def test_load_and_live_give_the_same_nodes_for_the_same_rows(
     connected = app.state.console.bus.subscribe(
         sessions=frozenset({CONVERSATION_SESSION}))
     _turn(seeded)
-    for kind, text in [("nothing", SCENES[0]), ("nothing", SCENES[1]),
+    for kind, text in [("wonder", SCENES[0]), ("wonder", SCENES[0]),
                        ("notice", "the green mug"), ("notice", "The Green Mug"),
-                       ("feel", "the green mug"), ("nothing", SCENES[2])]:
+                       ("feel", "the green mug"), ("wonder", SCENES[2])]:
         _entry(seeded, tick, kind, text)
     live = _live(connected)
     _, loaded = _load(client, turns=1)
@@ -240,8 +245,8 @@ def test_load_and_live_give_the_same_nodes_for_the_same_rows(
 
 def test_a_click_lists_the_members_with_their_times(client, seeded, tick) -> None:
     _turn(seeded)
-    for i in range(4):
-        _entry(seeded, tick, "nothing", SCENES[i])
+    for _ in range(4):
+        _entry(seeded, tick, "notice", SAME)
     log = _draw(_merged(*_load(client, turns=1)))
     (run,) = [n for n in log if "members" in n]
     ats = [m["at"] for m in run["members"]]
