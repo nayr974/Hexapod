@@ -2968,6 +2968,9 @@ DECISION 235 (2026-11-25 01:52Z) WITHDRAWS 221: no `nothing` or said lines in th
 new data); the page refresh refetches data, not the page. 621 LANDED 2d8b6e75 (2026-11-25 03:43Z, LIGHT). RULED 621b: the
 research-pass timeout (300 s) is raised to fit 16 lookups at the search gap; the per-goal 12 h hold is shortened so
 the goals it has yield about 24 steps a day; the 16-entry de-dup store per goal stands.
+621 DONE (restart 03:42:58Z, W0 E0, 15083 passed): MAX_PASS_TOOL_ITERATIONS 16 (voice stays 8); SET_STEP_HL_S 3600 s.
+BASELINE steps a day 11-17 to 11-24: 18, 13, 14, 19, 13, 12, 4, 4 (the planning session's "about 10" told to Ryan
+was low for the week and high for the last two days); 174 of 327 tool-using passes hit the old bound.
 Next: 621b -> 625 -> 626 -> 627 -> 628 -> 629 -> 632 -> 633 -> 619 -> 630 -> 631 -> 623 -> 624; the 11-25
 08:45Z window read (night 3; add the in-reply loop holds by frame), then my second read of the keeps before 549's go (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
