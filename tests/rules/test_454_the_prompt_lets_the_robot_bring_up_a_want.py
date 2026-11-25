@@ -38,13 +38,23 @@ STEP = "listen for the second click tonight"
 HINT = "a good moment to share/ask if it fits"
 
 
-def _local(hour: int, minute: int = 0, *, days: int = 0) -> float:
-    """Today's local `hour:minute` (plus `days`), off the clock: no date literal."""
+def _zone():
     from zoneinfo import ZoneInfo
 
-    zone = ZoneInfo(DEFAULT_TZ)
-    today = _dt.datetime.fromtimestamp(time.time(), zone).date() + _dt.timedelta(days=days)
-    return _dt.datetime.combine(today, _dt.time(hour, minute), zone).timestamp()
+    return ZoneInfo(DEFAULT_TZ)
+
+
+#: "Today" is read off the clock ONCE, at import, and every `_local()` derives
+#: from it. Reading `time.time()` again per call let a run that crossed local
+#: midnight see "today" move under `AFTERNOON` (computed at import): a real gate
+#: went red at 23:57 to 00:00 MST. Still no date literal.
+TODAY = _dt.datetime.fromtimestamp(time.time(), _zone()).date()
+
+
+def _local(hour: int, minute: int = 0, *, days: int = 0) -> float:
+    """`TODAY`'s local `hour:minute` (plus `days`): one today for every call."""
+    day = TODAY + _dt.timedelta(days=days)
+    return _dt.datetime.combine(day, _dt.time(hour, minute), _zone()).timestamp()
 
 
 AFTERNOON = _local(14)
