@@ -2956,6 +2956,8 @@ DUCKDUCKGO'S 202 IS A PICTURE CAPTCHA on the first request by every way of askin
 620 LANDED f78c94ba (2026-11-24 23:55Z, LIGHT): the walk is yahoo only, one pacer per host (yahoo gap 6 s), web_search gains
 source=web|wikipedia. RULED: 620b, a reply's search never waits on the gap (216) and charges the pacer; reply tool
 timeout back to 12 s.
+620b DONE (restart 00:43:32Z, ten minutes W0 E0, 15069 passed): a reply's search is bounded at 12 s, research 19.5 s;
+grokipedia stays out (no link from it in 189 searches with results).
 620b LANDED 2846e7ef (2026-11-25 00:43Z, LIGHT): a reply's search goes out at once.
 Next: 634 -> 621 -> 625 -> 626 -> 627 -> 628 -> 629 -> 632 -> 633 -> 619 -> 630 -> 631 -> 623 -> 624; the 11-25
 08:45Z window read (night 3; add the in-reply loop holds by frame), then my second read of the keeps before 549's go (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
