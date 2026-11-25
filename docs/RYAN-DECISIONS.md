@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 240. A slight upward bias when it looks around (his own session, 2026-11-25 22:05Z)
+
+**What.** His request, during the body work of 11-25. **His words:** "I'd like to add a slight upward looking bias towards looking around. The robot is usually below any people around it not directly at head-height" and "or some other algorithm for looking up more frequently" **Effect.** Brief 640, after 629c and 639: the centre of where it looks when not tracking a face sits a little above level (about 8 degrees, the planning session's starting figure), and its choice is weighted by where faces have been found before (the planning session's reading of "some other algorithm", told to him); tracking, the rest pose and gestures are unchanged; every pose stays inside 629c's limiter.
+
 ### 239. A curiosity he has answered is still held as unresolved (his own session, 2026-11-25 18:07Z)
 
 **What.** A fault he reports. **His words:** "Let's do 1 and 2 and 5. In addition, the robot doesn't seem to be marking its curiosities as resolved. I've answered it's curiosity about the  mouse-charger green-glow twice now, but it's still thinking about it as a unresolved curiosity" **Effect.** Brief 638, next in the queue: the instance is read from the rows first; an answer he gives resolves the curiosity however it came up, closes its duplicates, is stored as his words, and the question is not minted again.
