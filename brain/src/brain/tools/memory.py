@@ -1009,6 +1009,23 @@ def empty_note(*, query: str, about: str, kind: str, since: str | None,
             "was recorded, not a fact that it never happened.")
 
 
+def _answered(store: Any, question: str) -> tuple[str, str] | None:
+    """BRIEF 638 (4): the answered question that covers `question`, and his
+    answer, or None."""
+    from mind import curiosity
+
+    key = curiosity.answered(store, question)
+    if not key:
+        return None
+    try:
+        got = store.get("state", key)
+    except Exception:  # noqa: BLE001 - the key alone still refuses the note
+        got = None
+    row = got.get("json") if isinstance(got, Mapping) else None
+    answer = str((row or {}).get("answer") or "") if isinstance(row, Mapping) else ""
+    return key, answer[:300]
+
+
 def _rearm_near(store: Any, question: str, key: str) -> str | None:
     """BRIEF 445 (7): the open row `question` near-duplicates, re-armed, or None."""
     from mind import curiosity
@@ -2229,6 +2246,12 @@ def build(config: ToolsConfig) -> list[Tool]:
             return {"ok": False, "error": str(exc)}
 
         key = curiosity_key(question)
+        #: BRIEF 638 (4): a question he has already answered is not noted
+        #: again; the model is told his answer instead.
+        covered = await asyncio.to_thread(_answered, ctx.store, question)
+        if covered is not None:
+            return {"ok": True, "key": covered[0], "status": "answered",
+                    "note": f"he already answered this: {covered[1]}"}
         #: BRIEF 445 (7): 443's overlap check on the tool's path. A question
         #: whose words overlap ANOTHER open row's by more than half re-arms
         #: that row (`curiosity.rearm`) and mints no sibling.

@@ -704,6 +704,13 @@ def add(
     question = truncate(str(question or "").strip(), 300)
     if not question:
         return {"action": "dropped", "why": "empty question", "key": ""}
+    #: BRIEF 638 (4): A QUESTION HE HAS ANSWERED IS NOT ASKED AGAIN, by any
+    #: origin. One his answer already covers is dropped; a new question on
+    #: the topic asks something the answer does not hold, and goes through.
+    covered = answered(store, question)
+    if covered:
+        return {"action": "dropped", "why": f"he already answered it ({covered})",
+                "key": ""}
 
     words = keywords(question)
     if ephemeral:
@@ -953,8 +960,15 @@ def resolve(
     people: Any = None,
     via: str = "",
     source: str | None = "",
+    why: str = "",
+    tell: bool = True,
 ) -> dict[str, Any]:
     """s11's `resolve`: archive, jot, nudge mood, emote, and note the person.
+
+    BRIEF 638: `why` -- the reason, written as `resolved_why` when given (a
+    sibling closed with the question it duplicates says which); `tell=False`
+    keeps his answer off a second `fact.*` row (a sibling's answer is the
+    one already kept for the question it duplicates).
 
     "a resolve with an empty pursuit log stamps a slug+tokens entry (cap 40)" --
     that is the frivolous mark, and it is stamped whether or not the knob is on,
@@ -986,6 +1000,8 @@ def resolve(
             row["resolve_via"] = truncate(via, 40)
         if source:
             row["resolved_source"] = truncate(source, 500)
+        if why:
+            row["resolved_why"] = truncate(str(why), 300)
         row["last_touched_ts"] = now
         return row
 
@@ -1006,7 +1022,7 @@ def resolve(
     #: `inner_life._resolve_curiosity`: `resolve_source`'s `is_his_turn`); an
     #: overheard line reaches this only as his reply inside a raise's window.
     told = None
-    if via == ROUTE_ASKED and source.startswith(TOLD_SOURCE_PREFIX) and answer:
+    if tell and via == ROUTE_ASKED and source.startswith(TOLD_SOURCE_PREFIX) and answer:
         from . import people
 
         told = people.told_fact(store, row, str(answer), curiosity=key, source=source,
@@ -1047,6 +1063,81 @@ def resolve(
     out = {"ok": True, "frivolous": frivolous, "learned": bool(answer)}
     if told:
         out["told"] = told
+    return out
+
+
+# ------------------------------------------- BRIEF 638: what he answered
+
+
+def answered_by_him(row: Mapping[str, Any]) -> bool:
+    """A row resolved by his words: `resolved`, with his turn as its source
+    (`resolve(via="asked", source="turn:<id>")`, every caller of the asked
+    route)."""
+    return (str(row.get("status") or "") == RESOLVED
+            and str(row.get("resolved_source") or "").startswith(TOLD_SOURCE_PREFIX))
+
+
+def answered(store: StoreLike, question: str, *,
+             rows: Sequence[tuple[str, Mapping[str, Any]]] | None = None) -> str:
+    """BRIEF 638 (4): the key of the question he already answered that covers
+    `question`, or "" when none does.
+
+    COVERS is 369's re-derivation test (`topics.adds_something`) directed at
+    the new question: the share of its content words that the answered row
+    already holds -- its question AND his answer -- at or above
+    `topics.similarity_bar()`, with at least `topics.MIN_SHARED` of them. The
+    same question in other words is covered; a new question on the topic
+    (whether the glow is steady or blinking, once he said it is the mouse
+    charger) holds words the answer does not, and is not.
+    """
+    from . import topics
+
+    new = topics.words(question)
+    if len(new) < topics.MIN_SHARED:
+        return ""
+    bar = topics.similarity_bar()
+    pool = read_curiosities(store) if rows is None else rows
+    for key, row in pool:
+        if not isinstance(row, Mapping) or not answered_by_him(row):
+            continue
+        held = topics.words(row.get("question") or "") | topics.words(row.get("answer") or "")
+        shared = new & held
+        if len(shared) >= topics.MIN_SHARED and len(shared) / len(new) >= bar:
+            return str(key)
+    return ""
+
+
+def siblings(store: StoreLike, key: str, *,
+             rows: Sequence[tuple[str, Mapping[str, Any]]] | None = None) -> list[str]:
+    """BRIEF 638 (3): the OPEN rows that ask the same question as `key`.
+
+    310's topic key (`cooling.topic_key`: the same content words in any
+    order), or 369's closeness (`topics.score` at or above
+    `topics.similarity_bar()`, the bar a duplicate topic is merged at), or a
+    row already merged into it (`merged_into`, followed). Glances are not
+    questions (`topics.is_topic`'s reason). Never `key` itself."""
+    from . import cooling, topics
+    from .residents import is_glance
+
+    own = _raw_row(store, key)
+    if own is None:
+        return []
+    question = str(own.get("question") or own.get("text") or "")
+    mine = topics.words(question)
+    tkey = cooling.topic_key(question)
+    bar = topics.similarity_bar()
+    pool = open_rows(store) if rows is None else [
+        (k, r) for k, r in rows if isinstance(r, Mapping) and is_open(r)]
+    out: list[str] = []
+    for other, row in pool:
+        if other == key or is_glance(other, row):
+            continue
+        theirs = str(row.get("question") or row.get("text") or "")
+        merged = str(row.get(topics.MERGED_INTO_FIELD) or "")
+        if (merged and topics.follow(store, merged) == key) \
+                or (tkey and cooling.topic_key(theirs) == tkey) \
+                or topics.score(mine, topics.words(theirs)) >= bar:
+            out.append(str(other))
     return out
 
 
@@ -1344,6 +1435,8 @@ __all__ = [
     "SPIKE_SALIENCE",
     "TRIGGER_REFRACTORY_S",
     "add",
+    "answered",
+    "answered_by_him",
     "containment",
     "decay_curiosities",
     "decayed_salience",
@@ -1358,6 +1451,7 @@ __all__ = [
     "render",
     "resolve",
     "retire",
+    "siblings",
     "spike",
 ]
 

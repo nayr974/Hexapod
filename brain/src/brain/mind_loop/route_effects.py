@@ -378,6 +378,8 @@ def mark_moment(
 WONDER_MINTED = "minted"
 WONDER_REARMED = "rearmed"
 WONDER_REFUSED = "refused"
+#: BRIEF 638 (4): a question he has already answered is not written again.
+WONDER_ANSWERED = "answered"
 
 
 def curiosity_target(store: Any, question: str, *, now: float) -> tuple[str, str]:
@@ -412,7 +414,13 @@ def note_curiosity_outcome(
     """
     if not str(question or "").strip():
         return WONDER_REFUSED, None
-    from mind.curiosity import rearm
+    from mind.curiosity import answered, rearm
+
+    #: BRIEF 638 (4): THE INNER LIFE DOES NOT MINT A QUESTION HE ANSWERED.
+    #: One his stored answer covers (`curiosity.answered`) lands nowhere; a
+    #: new question on the topic asks what the answer does not hold.
+    if answered(store, question):
+        return WONDER_ANSWERED, None
 
     from ..tools.memory import curiosity_key
 

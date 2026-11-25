@@ -343,12 +343,15 @@ def test_add_never_writes_over_a_resolved_question(store) -> None:
     resolved leaves the resolved row as it was (its answer, its source);
     the words still come back (s11's re-add, the refractory off) on a key
     of their own beside it, and a third add reinforces that one. Fails on
-    the pre-545 `add`, which wrote a fresh open row over the resolved one."""
+    the pre-545 `add`, which wrote a fresh open row over the resolved one.
+
+    BRIEF 638 (4): resolved by a LOOKUP here. A question HE answered is not
+    asked again at all (`curiosity.answered`; test_638_*), so the re-add
+    beside a resolved row is the case of an answer that is not his."""
     at = H.wall(store)
     key = H.question(store, "What does Allison do for work?", at=at)
-    turn = H.his_turn(store, "She is a nurse")
-    curiosity.resolve(store, key, "She is a nurse", now=at + 1.0, via="asked",
-                      source=f"turn:{turn}")
+    curiosity.resolve(store, key, "She is a nurse", now=at + 1.0, via="search",
+                      source="https://example.test/allison")
     before = store.get("state", key)["json"]
 
     again = curiosity.add(store, "What does Allison do for work?", now=at + 2.0,

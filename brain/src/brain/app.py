@@ -3119,6 +3119,9 @@ class Brain:
         #: BRIEF 628: how each exchange landed reaches the mood -- one Tier B
         #: appraisal at the reply's last token (decision 220: live, no knob).
         self.exchange_appraisal = self._build_exchange_appraisal()
+        #: BRIEF 638: a curiosity he answers is resolved -- one Tier B
+        #: judgement at the same last token (decision 220: live, no knob).
+        self.curiosity_answers = self._build_curiosity_answers()
         self.hub.on_robot_overflow = self.engine.on_robot_overflow
         closed = self.engine.reconcile_boot()
         log.info("boot reconcile: %d non-terminal run(s) closed as error", len(closed))
@@ -4194,6 +4197,12 @@ class Brain:
         #: BRIEF 602: and his onset stops a Tier B fold under way (it shares
         #: gx10-2's GPU with his STT, which is on the reply's path).
         onset_writer().on_onset = self._on_speech_onset
+        #: BRIEF 638 (5): the answer rule, run once over the curiosities that
+        #: stand (its cursor resumes it; done, it never runs again). After the
+        #: scheduler, so its calls wait on the hold the scheduler owns.
+        judge = getattr(self, "curiosity_answers", None)
+        if judge is not None:
+            judge.start_sweep()
         # Task 14 Part D.10: `REWRITE-PLAN.md` 6.1's yield rule in its final
         # form. The scheduler holds the jobs it fires; the gateway holds every
         # ambient call to Tier A, whoever issues it -- which is what makes the
@@ -6607,6 +6616,31 @@ class Brain:
         self.engine.exchange_done = appraiser.exchange
         return appraiser
 
+    def _build_curiosity_answers(self) -> Any:
+        """BRIEF 638: the answer judgement, on the same reply terminal as 628's
+        appraisal (`exchange_done` calls both, the appraisal first), or None
+        in a brain without a mind. Its one-time pass starts in `_lifespan`."""
+        if self.mind is None or self.engine is None:
+            return None
+        from .mind_loop.curiosity_answers import AnswerJudge
+
+        cfg = getattr(self.mind, "config", None)
+        judge = AnswerJudge(
+            self.store, self.gateway, hold=self._speech_hold,
+            now=getattr(self.mind, "now", time.time),
+            session_id=str(getattr(cfg, "session_id", "") or "reachy"))
+        hooks = [h for h in (self.engine.exchange_done, judge.exchange) if h is not None]
+
+        def exchange_done(**exchange: Any) -> None:
+            for hook in hooks:
+                try:
+                    hook(**exchange)
+                except Exception:  # noqa: BLE001 - one consumer never costs the other
+                    log.exception("the exchange could not be handed to %r", hook)
+
+        self.engine.exchange_done = exchange_done
+        return judge
+
     def _on_speech_onset(self) -> None:
         """BRIEF 602 (decision 216): HIS SPEECH ONSET STOPS A TIER B FOLD UNDER
         WAY. The fold on Tier B shares gx10-2's GPU with his STT, and STT is on
@@ -6624,6 +6658,10 @@ class Brain:
         appraiser = getattr(self, "exchange_appraisal", None)
         if appraiser is not None:
             appraiser.on_onset()
+        #: BRIEF 638: and the answer judgement's, asked again after.
+        judge = getattr(self, "curiosity_answers", None)
+        if judge is not None:
+            judge.on_onset()
         scope = self._fold_scope
         if scope is None:
             return
@@ -8853,8 +8891,11 @@ class Brain:
             # shutdown" open. The cancel lands either in the tick's sleep or
             # in the gateway stream, and `stop()` always returns.
             await self.periodic_warm.stop()
+        judge = getattr(self, "curiosity_answers", None)
         for task in (self._warm_task, self._warm_resume, self._warm_voice_waiter,
-                     self._engine_verify_task, self._boot_tracebacks_task):
+                     self._engine_verify_task, self._boot_tracebacks_task,
+                     #: BRIEF 638: the one-time pass and a judgement in flight.
+                     getattr(judge, "sweep_task", None), getattr(judge, "task", None)):
             # Task 18: the deferred warm's resume task is cancelled with the
             # startup warm, and for the same reason -- a warm in flight must
             # not hold "Waiting for application shutdown" open.

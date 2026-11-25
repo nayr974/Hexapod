@@ -2910,7 +2910,9 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *,
             outcome, landed = route_effects.note_curiosity_outcome(
                 store, text[:500], now=now, why=f"{SOURCE}", topic=None)
             if landed is None:
-                drop("wonder_not_written")
+                #: BRIEF 638 (4): one he already answered is its own drop.
+                drop("wonder_answered" if outcome == route_effects.WONDER_ANSWERED
+                     else "wonder_not_written")
                 continue
             wondered.add(landed)
             if outcome == route_effects.WONDER_REARMED:
@@ -3146,6 +3148,35 @@ def open_questions_block(store: Any, *, limit: int = QUESTIONS_SHOWN) -> str:
         QUESTIONS_HEAD,
         "If he answered one of these in the conversation below, close it: "
         "RESOLVE <key> | turn <id>, with the id of his turn that answered it.",
+        *lines,
+    ])
+
+
+ANSWERED_HEAD = "## Already answered by him"
+
+
+def answered_block(store: Any, *, limit: int = QUESTIONS_SHOWN) -> str:
+    """BRIEF 638 (4): THE PASS IS SHOWN WHAT HE HAS ALREADY ANSWERED, newest
+    first, with his words, so it does not wonder the same thing again. ""
+    when he has answered nothing (the frame is as it was, byte for byte).
+    The mint is refused as well (`curiosity.answered`); this is the pass
+    knowing why."""
+    from mind.common import epoch
+
+    from mind import curiosity as curiosity_engine
+    from mind import residents
+
+    rows = [(k, r) for k, r in residents.read_curiosities(store)
+            if curiosity_engine.answered_by_him(r) and str(r.get("question") or "").strip()]
+    if not rows:
+        return ""
+    rows.sort(key=lambda kr: -(epoch(kr[1].get("resolved_at")) or 0.0))
+    lines = [f"- {str(r.get('question') or '').strip()[:200]} -- he said: "
+             f"\"{str(r.get('answer') or '').strip()[:200]}\"" for _k, r in rows[:limit]]
+    return "\n".join([
+        ANSWERED_HEAD,
+        "Do not wonder these again. A new question on one of them must ask "
+        "something his answer does not cover.",
         *lines,
     ])
 
@@ -4914,6 +4945,11 @@ class InnerLife:
         raised = self._raised_block()
         if raised:
             text = f"{text}\n\n{raised}"
+        #: BRIEF 638 (4): what he has already answered, with his words.
+        #: Appended only when there is one.
+        answered = self._answered_block()
+        if answered:
+            text = f"{text}\n\n{answered}"
         #: BRIEF 482 (2): a mull is shown what its recent mulls left. Only on
         #: a mull with one: every other pass keeps its frame byte for byte.
         recent = (recent_mulls_block(getattr(self, "_mull_recent", ()))
@@ -4944,6 +4980,14 @@ class InnerLife:
         if questions:
             text = f"{text}\n\n{questions}"
         return f"{text}\n\n{block}"
+
+    def _answered_block(self) -> str:
+        """638: `answered_block`, never raising into the frame."""
+        try:
+            return answered_block(self.store)
+        except Exception:  # noqa: BLE001 - a missing block never costs the pass
+            log.warning("inner life: the answered block was not built", exc_info=True)
+            return ""
 
     def _raised_block(self) -> str:
         """368: `mind.agenda.raised_block`, never raising into the frame."""
