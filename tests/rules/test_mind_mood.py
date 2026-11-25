@@ -685,8 +685,10 @@ def test_tick_writes_the_state_row_and_the_history_ledger(store):
     #: the same reason `circadian_mult` is: these inputs were built by hand and
     #: carry none, and a row with no drives row behind it must not publish a
     #: measured-looking empty ledger.
+    #: BRIEF 627: `v`/`a` are the felt mood, and its two layers ride beside.
     assert set(payload) == {"event", "ts", "v", "a", "label", "bored", "r",
-                            "drives", "circadian_mult", "growth_sources"}
+                            "drives", "circadian_mult", "growth_sources",
+                            "v_slow", "a_slow", "v_fast", "a_fast"}
     assert payload["circadian_mult"] is None, payload["circadian_mult"]
     assert payload["growth_sources"] is None, payload["growth_sources"]
     assert payload["drives"] == {"social": 0.4}

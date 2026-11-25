@@ -398,11 +398,18 @@ def test_the_feel_deltas_are_computed_and_ignored(store):
     reads them. They are recorded on the row so the fact is queryable."""
     seed_mood(store)
     got = ap.validate(verdict(drive="play", suggest="feel", salience=5))
-    before = read_state(store, mood_engine.STATE)["valence"]
+    before = mood_engine.slow_layer(read_state(store, mood_engine.STATE))
     done = route_effects.apply(store, got, {"tier": "feel"}, route_effects.LoopContext(now=NOW))
     assert done["feel_deltas_ignored"] == {"dv": 0.2, "da": 0.15}
-    # The valence did not move by dv: only the episode was raised.
-    assert read_state(store, mood_engine.STATE)["valence"] == before
+    # The valence did not move by dv: only the episode was raised. BRIEF 627:
+    # the episode moves the FAST layer by its own push (627's tests); the slow
+    # layer, where a dv would land, is untouched.
+    after = read_state(store, mood_engine.STATE)
+    assert mood_engine.slow_layer(after) == before
+    tag = done["feel"]["tag"]
+    k = mood_engine.FAST_EPISODE_GAIN * done["feel"]["intensity"]
+    assert after["fast_valence"] == pytest.approx(
+        k * mood_engine.EPISODE_DIRECTION[tag][0], abs=1e-3)
     row = store.query("ledger", where={"source": "route"}, order="id desc", limit=1)[0]
     assert row["json"]["effects"]["feel_deltas_ignored"] == {"dv": 0.2, "da": 0.15}
 

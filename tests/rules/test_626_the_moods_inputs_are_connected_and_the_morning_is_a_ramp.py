@@ -5,6 +5,8 @@ the mood. Before 626 none did: the arrival presets had no caller, `read_inputs`
 set `track=None`, and `curiosity.resolve` and `goals.archive_closed` were
 called with `mood=None`. Each now reaches the mood row through the existing
 hooks (`mood.nudge`, the emote) at the size the code already defines.
+BRIEF 627: a nudge is the SLOW layer's, so its size is read there; the felt
+mood also carries the fast layer the emote pushes (627's own tests).
 
 And the morning: boredom and frustration are zero from 21:00 to 06:00 while
 `last_engaged_at` kept ageing, so at 06:00 both jumped to 1.0 and an `angry`
@@ -98,8 +100,9 @@ def test_AN_ARRIVAL_MOVES_THE_MOOD_BY_ITS_PRESET(tmp_path, warmth, preset):
             _room(handle, t0 + 60.0, ["ryan"] if arrives else [])
             moved[arm] = mood.tick(handle, t0 + 60.0)
     dv, da = mood.PRESET_NUDGES[preset]
-    assert moved["came"]["valence"] - moved["twin"]["valence"] == pytest.approx(dv, abs=EXACT)
-    assert moved["came"]["arousal"] - moved["twin"]["arousal"] == pytest.approx(da, abs=EXACT)
+    came, twin = moved["came"], moved["twin"]
+    assert came["slow_valence"] - twin["slow_valence"] == pytest.approx(dv, abs=EXACT)
+    assert came["slow_arousal"] - twin["slow_arousal"] == pytest.approx(da, abs=EXACT)
     tag, strength = mood.ARRIVAL_EPISODES[preset]
     if preset == "arrival_cool":
         #: A cool face in the room is also rule 42's `focused` 0.2, which
@@ -137,9 +140,9 @@ def test_A_TRACK_STARTING_MOVES_THE_MOOD_BY_ITS_TASTE_CHARGE(tmp_path):
                                     "title": second}, t0 + 60.0)
             moved[arm] = mood.tick(handle, t0 + 60.0,
                                    inputs=mood.read_inputs(handle, t0 + 60.0, charge=taste))
-    assert moved["changed"]["valence"] - moved["same"]["valence"] == pytest.approx(
+    assert moved["changed"]["slow_valence"] - moved["same"]["slow_valence"] == pytest.approx(
         charge * mood.MUSIC_V_GAIN, abs=EXACT)
-    assert moved["changed"]["arousal"] - moved["same"]["arousal"] == pytest.approx(
+    assert moved["changed"]["slow_arousal"] - moved["same"]["slow_arousal"] == pytest.approx(
         charge * mood.MUSIC_A_GAIN, abs=EXACT)
     assert asked == ["The Smile — Bending Hectic"]
 
@@ -168,8 +171,8 @@ def test_A_RESOLVED_CURIOSITY_MOVES_THE_MOOD_BY_ITS_NUDGE(store):
     assert curiosity.resolve(store, key, "the compressor", now=t0 + 60.0)["ok"]
     after = _row(store)
     dv, da = curiosity.RESOLVE_MOOD
-    assert after["valence"] - before["valence"] == pytest.approx(dv, abs=EXACT)
-    assert after["arousal"] - before["arousal"] == pytest.approx(da, abs=EXACT)
+    assert after["slow_valence"] - before["slow_valence"] == pytest.approx(dv, abs=EXACT)
+    assert after["slow_arousal"] - before["slow_arousal"] == pytest.approx(da, abs=EXACT)
     tag, strength = curiosity.RESOLVE_EMOTE
     assert after["episodes"][tag]["intensity"] == pytest.approx(strength)
 
@@ -192,15 +195,15 @@ def test_A_FINISHED_GOAL_MOVES_THE_MOOD_AND_A_STEP_EMOTES(store):
     stepped = _row(store)
     tag, strength = goals.STEP_EMOTE
     assert stepped["episodes"][tag]["intensity"] == pytest.approx(strength)
-    assert stepped["valence"] == pytest.approx(before["valence"], abs=EXACT)
+    assert stepped["slow_valence"] == pytest.approx(before["slow_valence"], abs=EXACT)
     goals.record_step(store, made["id"], "a first draft", now=t0 + 120.0)
     out = goals.record_step(store, made["id"], "The kettle hums its one held note.",
                             now=t0 + 180.0)
     assert out["final"] is True
     after = _row(store)
     dv, da = goals.DONE_NUDGE
-    assert after["valence"] - before["valence"] == pytest.approx(dv, abs=EXACT)
-    assert after["arousal"] - before["arousal"] == pytest.approx(da, abs=EXACT)
+    assert after["slow_valence"] - before["slow_valence"] == pytest.approx(dv, abs=EXACT)
+    assert after["slow_arousal"] - before["slow_arousal"] == pytest.approx(da, abs=EXACT)
 
 
 # ------------------------------------------------------------------ the morning

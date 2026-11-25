@@ -233,8 +233,14 @@ def _runs_column(column: str):
 #: not have.
 MOOD_VALENCE_KEY = "v"
 MOOD_AROUSAL_KEY = "a"
+#: BRIEF 627: `v`/`a` are the FELT mood (slow plus fast, clamped), and the row
+#: carries its two layers beside it under these keys, so the console draws
+#: slow, fast and felt from one row.
+MOOD_LAYER_KEYS = {"valence_slow": "v_slow", "valence_fast": "v_fast",
+                   "arousal_slow": "a_slow", "arousal_fast": "a_fast"}
 _mood_valence = _ledger_field("mood", MOOD_VALENCE_KEY)
 _mood_arousal = _ledger_field("mood", MOOD_AROUSAL_KEY)
+_mood_layers = {name: _ledger_field("mood", key) for name, key in MOOD_LAYER_KEYS.items()}
 _run_ttft = _runs_column("ttft_ms")
 _run_total = _runs_column("total_ms")
 
@@ -284,12 +290,34 @@ SERIES: dict[str, dict[str, Any]] = {
     "mood.valence": {
         "rows": _mood_valence[0], "extract": _mood_valence[1], "unit": "ratio_-1_1",
         "scan": DEFAULT_SCAN,
-        "what": "mood valence, -1 to 1", "fields": {},
+        "what": "felt mood valence (slow plus fast), -1 to 1", "fields": {},
     },
     "mood.arousal": {
         "rows": _mood_arousal[0], "extract": _mood_arousal[1], "unit": "ratio_0_1",
         "scan": DEFAULT_SCAN,
-        "what": "mood arousal, 0 to 1", "fields": {},
+        "what": "felt mood arousal (slow plus fast), 0 to 1", "fields": {},
+    },
+    "mood.valence_slow": {
+        "rows": _mood_layers["valence_slow"][0], "extract": _mood_layers["valence_slow"][1],
+        "unit": "ratio_-1_1", "scan": DEFAULT_SCAN,
+        "what": "the slow layer's valence: the day's baseline and its nudges (627)",
+        "fields": {},
+    },
+    "mood.valence_fast": {
+        "rows": _mood_layers["valence_fast"][0], "extract": _mood_layers["valence_fast"][1],
+        "unit": "offset", "scan": DEFAULT_SCAN,
+        "what": "the fast layer's valence offset over the slow one (627)", "fields": {},
+    },
+    "mood.arousal_slow": {
+        "rows": _mood_layers["arousal_slow"][0], "extract": _mood_layers["arousal_slow"][1],
+        "unit": "ratio_0_1", "scan": DEFAULT_SCAN,
+        "what": "the slow layer's arousal: the circadian cosine and its nudges (627)",
+        "fields": {},
+    },
+    "mood.arousal_fast": {
+        "rows": _mood_layers["arousal_fast"][0], "extract": _mood_layers["arousal_fast"][1],
+        "unit": "offset", "scan": DEFAULT_SCAN,
+        "what": "the fast layer's arousal offset over the slow one (627)", "fields": {},
     },
     "run.ttft_ms": {
         "rows": _run_ttft[0], "extract": _run_ttft[1], "unit": "ms",

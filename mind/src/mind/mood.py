@@ -343,6 +343,64 @@ LINE_UNDERNEATH_AT = 0.12
 LINE_LEAN_V_AT = 0.3
 LINE_LEAN_A_AT = 0.75
 
+# ------------------------------------------- BRIEF 627: the fast layer, momentum
+
+#: **BRIEF 627, decision 231: "a second tier of more elastic mood ... [that]
+#: can react and swing more in conversation ... but it reverts somewhat
+#: quickly to the baseline".** The SLOW layer is everything above (rule 13's
+#: half-lives, the circadian baseline, the day offsets, rules 15-18's
+#: saturating nudge), kept on the row as `slow_valence`/`slow_arousal`. Over
+#: it a FAST offset, `fast_valence`/`fast_arousal`, that decays to zero on
+#: these two half-lives, minutes. Valence settles a little faster than
+#: arousal, which is the slow layer's order reversed on purpose: a provocation
+#: leaves the robot keyed up a while after it stops feeling sour. Working
+#: values, chosen so the brief's hour holds after a burst (four dislikes three
+#: minutes apart, about -0.46, are under a hundredth an hour on).
+HL_FAST_VALENCE_MIN = 10.0
+HL_FAST_AROUSAL_MIN = 12.0
+#: The fast layer is wide: it may carry the felt mood across the whole scale,
+#: and no further -- each push is clamped to the room the slow layer leaves,
+#: so `slow + fast` is the felt mood exactly at the push.
+#: **MOMENTUM, decisions 83 and 187: pressure and decay, no counter, no cap.**
+#: Each push leaves a TRACE for its cause, signed by its direction, that halves
+#: every `HL_TRACE_MIN`; a push the same way for that cause is multiplied by
+#: `1 + |trace| + TRACE_CROSS_W * (the same-signed traces of other causes)`,
+#: and then adds its own strength to the trace. A cause lingers longer than the
+#: feeling it caused: three dislikes ten minutes apart still build.
+HL_TRACE_MIN = 30.0
+#: "Traces for different causes add weakly": a quarter of their weight.
+TRACE_CROSS_W = 0.25
+#: A trace under this is gone (decay prunes it; it is not a cap on how many).
+TRACE_FLOOR = 0.02
+#: A cause key's longest spelling on the row.
+CAUSE_CHARS = 80
+#: A turn's-end verdict (628's appraisal) of strength 1, the unit pushes are
+#: measured in: a dislike sours and keys up a little, a like brightens. One
+#: alone is under a tenth of the scale ("once, more or less no change").
+DISLIKE = (-0.06, 0.03)
+LIKE = (0.06, 0.02)
+#: One push of `DISLIKE`'s size is one unit of trace.
+TRACE_UNIT = math.hypot(*DISLIKE)
+#: An episode raised pushes the fast layer by `FAST_EPISODE_GAIN * intensity`
+#: along its tag's direction in (valence, arousal), so the eleven tags and the
+#: two numbers tell one story. The directions follow rule 69's label grid
+#: (angry: activated and unpleasant; sad: deactivated and unpleasant; sleepy:
+#: low energy, no valence) and rule 62's stance deltas.
+FAST_EPISODE_GAIN = 0.15
+EPISODE_DIRECTION: dict[str, tuple[float, float]] = {
+    "happy": (1.0, 0.3),
+    "excited": (0.8, 0.8),
+    "affectionate": (1.0, -0.1),
+    "curious": (0.4, 0.4),
+    "surprised": (0.1, 0.9),
+    "thinking": (0.0, -0.2),
+    "focused": (0.2, 0.3),
+    "confused": (-0.5, 0.2),
+    "sad": (-1.0, -0.5),
+    "angry": (-1.0, 0.8),
+    "sleepy": (0.0, -1.0),
+}
+
 
 # ------------------------------------------------------------------ formulas
 
@@ -616,6 +674,13 @@ def fresh_state(now: float, *, alone: bool, tz: str = DEFAULT_TZ) -> dict[str, A
         "day_offset_at": None,
         "offset_updated_at": None,
         "why": "",
+        #: BRIEF 627: the fast layer at rest and no trace. The slow layer's
+        #: own keys are written by the first `publish_felt`; until then
+        #: `valence`/`arousal` above are it (`slow_layer`).
+        "fast_valence": 0.0,
+        "fast_arousal": 0.0,
+        "fast_at": now,
+        "traces": {},
         "empty_since": now if alone else None,
         "presence_prev": [],
         "recent_nudges": [],
@@ -656,12 +721,9 @@ def decay_state(state: dict[str, Any], now: float, *, vb: float, ab: float) -> d
     why a tick that never ran does not distort the stack.
     """
     dt_min = max(0.0, (now - as_float(state.get("ts"), now)) / 60.0)
-    state["valence"] = clamp(
-        decay(as_float(state.get("valence"), BASE_V), vb, HL_VALENCE_MIN, dt_min), V_FLOOR, V_CEIL
-    )
-    state["arousal"] = clamp(
-        decay(as_float(state.get("arousal"), ab), ab, HL_AROUSAL_MIN, dt_min), A_FLOOR, A_CEIL
-    )
+    sv, sa = slow_layer(state, ab=ab)
+    state["slow_valence"] = clamp(decay(sv, vb, HL_VALENCE_MIN, dt_min), V_FLOOR, V_CEIL)
+    state["slow_arousal"] = clamp(decay(sa, ab, HL_AROUSAL_MIN, dt_min), A_FLOOR, A_CEIL)
     state["valence_baseline_offset"] = decay(
         as_float(state.get("valence_baseline_offset")), 0.0, HL_OFFSET_MIN, dt_min
     )
@@ -672,15 +734,21 @@ def decay_state(state: dict[str, Any], now: float, *, vb: float, ab: float) -> d
         as_float(state.get("day_offset_a")), 0.0, HL_DAY_OFFSET_MIN, dt_min
     )
     state["ts"] = now
+    #: BRIEF 627: the fast layer and its traces decay on their own clocks too
+    #: (time passing, not a push), and the felt mood is republished.
+    decay_fast(state, now)
+    publish_felt(state)
     return state
 
 
 def maybe_clear_why(state: dict[str, Any], vb: float, ab: float) -> None:
     """Rule 14: "clearing here would strip the explanation for a mood that's
-    still visibly shifted"."""
+    still visibly shifted". BRIEF 627: the SLOW layer's shift, which is what
+    `why` (a nudge's reason) explains."""
+    sv, sa = slow_layer(state, ab=0.0)
     if (
-        abs(as_float(state.get("valence"), BASE_V) - vb) < WHY_CLEAR_V
-        and abs(as_float(state.get("arousal")) - ab) < WHY_CLEAR_A
+        abs(sv - vb) < WHY_CLEAR_V
+        and abs(sa - ab) < WHY_CLEAR_A
         and abs(as_float(state.get("valence_baseline_offset"))) < WHY_CLEAR_OFFSET
         and abs(as_float(state.get("day_offset_v"))) < WHY_CLEAR_OFFSET
         and abs(as_float(state.get("day_offset_a"))) < WHY_CLEAR_OFFSET
@@ -707,8 +775,12 @@ def nudge(
     """
     dv = clamp(dv, -NUDGE_CAP, NUDGE_CAP)
     da = clamp(da, -NUDGE_CAP, NUDGE_CAP)
-    state["valence"] = soft_add(as_float(state.get("valence"), BASE_V), dv, vb, V_FLOOR, V_CEIL)
-    state["arousal"] = soft_add(as_float(state.get("arousal"), ab), da, ab, A_FLOOR, A_CEIL)
+    #: BRIEF 627: the nudge and its saturation are the SLOW layer's; the felt
+    #: mood over it is republished.
+    sv, sa = slow_layer(state, ab=ab)
+    state["slow_valence"] = soft_add(sv, dv, vb, V_FLOOR, V_CEIL)
+    state["slow_arousal"] = soft_add(sa, da, ab, A_FLOOR, A_CEIL)
+    publish_felt(state)
     if reason:
         state["why"] = truncate(reason, WHY_CHARS)
     nudges = list(state.get("recent_nudges") or [])
@@ -747,8 +819,18 @@ def raise_episode(
     now: float,
     nuance: str | None = None,
     source: str = "system",
+    cause: str | None = None,
+    feed_fast: bool = True,
+    tz: str = DEFAULT_TZ,
 ) -> dict[str, Any]:
-    """Rule 31: build an episode, keeping the old nuance when none is given."""
+    """Rule 31: build an episode, keeping the old nuance when none is given.
+
+    BRIEF 627: and the episode pushes the fast layer along its tag's direction
+    by its intensity (`episode_push`), for `cause` -- by default
+    `"<source>:<tag>"`, the faculty and the feeling, which is what every
+    episode carries. `feed_fast=False` is the TICK's own appraisals (rules 38
+    and 42-48 re-raise their episode every fifteen minutes; they are a
+    standing state, not an event)."""
     if tag not in EMOTION_TAGS:
         return state
     episodes = dict(state.get("episodes") or {})
@@ -760,6 +842,9 @@ def raise_episode(
         "at": now,
     }
     state["episodes"] = episodes
+    if feed_fast:
+        episode_push(state, tag, intensity, cause=cause or f"{source or 'system'}:{tag}",
+                     now=now, tz=tz)
     return state
 
 
@@ -789,6 +874,209 @@ def decay_episodes(state: dict[str, Any], now: float) -> dict[str, Any]:
         else:
             state.pop(SATISFACTION_FIELD, None)
     return state
+
+
+# ------------------------------------------- BRIEF 627: the two layers and the felt
+
+
+def half_life_factor(dt_s: float, half_life_min: float) -> float:
+    """What is left of a quantity `dt_s` seconds on, halving every
+    `half_life_min` minutes. 1.0 for no elapsed time."""
+    if dt_s <= 0 or half_life_min <= 0:
+        return 1.0
+    return math.pow(0.5, dt_s / 60.0 / half_life_min)
+
+
+def _number_or(value: Any, fallback: Any) -> Any:
+    return value if isinstance(value, int | float) and not isinstance(value, bool) else fallback
+
+
+def slow_layer(state: Mapping[str, Any], *, ab: float = CIRC_CENTER) -> tuple[float, float]:
+    """BRIEF 627: the slow layer's (valence, arousal).
+
+    A row with no `slow_valence` is a row whose fast layer has never moved (a
+    fresh state, or a row written before 627), and there `valence` IS the
+    slow layer: every writer of the fast layer writes the slow keys first
+    (`publish_felt`)."""
+    v = _number_or(state.get("slow_valence"), state.get("valence"))
+    a = _number_or(state.get("slow_arousal"), state.get("arousal"))
+    return as_float(v, BASE_V), as_float(a, ab)
+
+
+def felt(state: Mapping[str, Any]) -> tuple[float, float]:
+    """BRIEF 627: the FELT mood, slow plus fast, clamped to the scale. What the
+    row's `valence` and `arousal` carry, so every reader gets it."""
+    sv, sa = slow_layer(state)
+    return (clamp(sv + as_float(state.get("fast_valence")), V_FLOOR, V_CEIL),
+            clamp(sa + as_float(state.get("fast_arousal")), A_FLOOR, A_CEIL))
+
+
+def publish_felt(state: dict[str, Any]) -> tuple[float, float]:
+    """Write the slow layer to its own keys and the felt mood to `valence` and
+    `arousal`. Every writer of either layer ends here."""
+    state["slow_valence"], state["slow_arousal"] = slow_layer(state)
+    state["valence"], state["arousal"] = felt(state)
+    return state["valence"], state["arousal"]
+
+
+def trace_now(state: Mapping[str, Any], cause: str, now: float) -> float:
+    """BRIEF 627: the signed trace `cause` has left at `now` (negative: the
+    way a dislike pushes), by its own half-life. 0.0 when it has none."""
+    held = (state.get("traces") or {}).get(cause)
+    if not isinstance(held, Mapping):
+        return 0.0
+    return as_float(held.get("t")) * half_life_factor(
+        now - as_float(held.get("at"), now), HL_TRACE_MIN)
+
+
+def decay_fast(state: dict[str, Any], now: float) -> dict[str, Any]:
+    """BRIEF 627: the fast layer and every trace decayed to `now`, each on its
+    own half-life; a trace under `TRACE_FLOOR` is gone. Time alone, no count."""
+    at = as_float(state.get("fast_at"), now)
+    dt = max(0.0, now - at)
+    state["fast_valence"] = as_float(state.get("fast_valence")) * half_life_factor(
+        dt, HL_FAST_VALENCE_MIN)
+    state["fast_arousal"] = as_float(state.get("fast_arousal")) * half_life_factor(
+        dt, HL_FAST_AROUSAL_MIN)
+    kept: dict[str, Any] = {}
+    for cause in (state.get("traces") or {}):
+        left = trace_now(state, cause, now)
+        if abs(left) >= TRACE_FLOOR:
+            kept[cause] = {"t": left, "at": now}
+    state["traces"] = kept
+    state["fast_at"] = max(now, at)
+    return state
+
+
+def strength(dv: float, da: float) -> float:
+    """A push's size in units of one `DISLIKE`: what it adds to its trace."""
+    return math.hypot(dv, da) / TRACE_UNIT
+
+
+def _room_add(cur: float, d: float, slow: float, lo: float, hi: float) -> float:
+    """`cur + d`, held so `slow + fast` stays on the scale -- and never moved
+    AGAINST `d` by that hold (a slow layer that moved since may have left the
+    fast layer past the room; the push then adds nothing, it takes nothing)."""
+    out = cur + d
+    if d < 0:
+        return max(out, min(cur, lo - slow))
+    if d > 0:
+        return min(out, max(cur, hi - slow))
+    return cur
+
+
+def push(state: dict[str, Any], dv: float, da: float, *, cause: str, now: float,
+         tz: str = DEFAULT_TZ) -> dict[str, Any]:
+    """BRIEF 627: one push of the FAST layer, for `cause`, with momentum.
+
+    The cause is `"<who>:<what>"` -- the person (or the faculty, when none)
+    and the kind of thing (a tag, an object, an act, a tone). Its trace is
+    signed by the push's direction (valence, or arousal when valence is 0):
+
+      * the other way: the push SPENDS the trace first, by its own strength,
+        and only what is left over moves the mood;
+      * the same way (or no trace): the push is multiplied by
+        `1 + |trace| + TRACE_CROSS_W * (other causes' same-signed traces)`,
+        then adds its own strength to its trace.
+
+    No `soft_add`: the fast layer does not saturate (rule 16 stays on the
+    slow layer). It is clamped only to the room the slow layer leaves.
+    Returns what was applied. Nothing here fires behaviour: the row's felt
+    mood and its derived lines are rewritten (`derive`), which is colouring.
+    """
+    decay_fast(state, now)
+    cause = truncate(str(cause or "someone:something"), CAUSE_CHARS)
+    s = strength(dv, da)
+    sign = 1.0 if (dv > 0 or (dv == 0 and da > 0)) else -1.0
+    traces = dict(state.get("traces") or {})
+    t = trace_now(state, cause, now)
+    scale, mult = 1.0, 0.0
+    if s > 0 and t * sign < 0:
+        spent = min(abs(t), s)
+        t += sign * spent
+        scale = (s - spent) / s
+        s -= spent
+    if s > 0:
+        others = sum(abs(as_float(held.get("t"))) for key, held in traces.items()
+                     if key != cause and as_float(held.get("t")) * sign > 0)
+        mult = (1.0 + abs(t) + TRACE_CROSS_W * others) * scale
+        sv, sa = slow_layer(state)
+        state["fast_valence"] = _room_add(as_float(state.get("fast_valence")), dv * mult,
+                                          sv, V_FLOOR, V_CEIL)
+        state["fast_arousal"] = _room_add(as_float(state.get("fast_arousal")), da * mult,
+                                          sa, A_FLOOR, A_CEIL)
+        t += sign * s
+    if abs(t) >= TRACE_FLOOR:
+        traces[cause] = {"t": t, "at": now}
+    else:
+        traces.pop(cause, None)
+    state["traces"] = traces
+    derive(state, now, tz=tz)
+    return {"cause": cause, "dv": dv * mult, "da": da * mult, "trace": t}
+
+
+def episode_push(state: dict[str, Any], tag: str, intensity: float, *, cause: str,
+                 now: float, tz: str = DEFAULT_TZ) -> dict[str, Any] | None:
+    """BRIEF 627: an episode raised moves the fast layer along its tag's
+    direction by its intensity (`FAST_EPISODE_GAIN`)."""
+    direction = EPISODE_DIRECTION.get(tag)
+    if direction is None:
+        return None
+    k = FAST_EPISODE_GAIN * clamp(as_float(intensity), 0.0, 1.0)
+    return push(state, k * direction[0], k * direction[1], cause=cause, now=now, tz=tz)
+
+
+def derive(state: dict[str, Any], now: float, *, tz: str = DEFAULT_TZ,
+           hour: float | None = None, bored: float | None = None,
+           frust: float | None = None) -> dict[str, Any]:
+    """The felt mood and everything read off it, in the order the consumers
+    read them: rule 35's suggested emotion, rules 58-64's stance, rules 66-69's
+    label, rule 70's line. The tick calls it with its own terms; an event
+    between ticks (BRIEF 627) with the row's, so a reader never holds a line
+    of one mood beside the numbers of another."""
+    hour = local_hour(now, tz) if hour is None else hour
+    bored = as_float(state.get("bored")) if bored is None else bored
+    frust = as_float(state.get("frustration")) if frust is None else frust
+    valence, arousal = publish_felt(state)
+    episodes = state.get("episodes") or {}
+    top = dominant(episodes)
+    state["suggested_emotion"] = top or ""  # rule 35
+    state["stance"] = stance(
+        valence,
+        arousal,
+        hour=hour,
+        bored=bored,
+        frustration=frust,
+        day_offset_a=as_float(state.get("day_offset_a")),
+        episode=None if top is None else (top, as_float(episodes[top].get("intensity"))),
+    )
+    grid = label_grid(valence, arousal, bored)
+    state.update(grid)
+    state["mood_line"] = mood_line(
+        valence=valence,
+        arousal=arousal,
+        label=grid["label"],
+        energy=grid["energy"],
+        lean=grid["lean"],
+        why=state.get("why"),
+        episode=None if top is None else (top, episodes[top].get("nuance")),
+    )
+    return state
+
+
+@row_writer
+def push_row(store: StoreLike, now: float, dv: float, da: float, *, cause: str,
+             tz: str = DEFAULT_TZ) -> bool:
+    """BRIEF 627: `push`, applied to the mood row at the event -- the entry a
+    turn's end takes (628's appraisal: `DISLIKE`/`LIKE` scaled by how strongly,
+    its cause `"<who>:<what he did>"`). False when the mood has no row."""
+    state = read_state(store, STATE)
+    if not state:
+        return False
+    push(state, dv, da, cause=cause, now=now, tz=tz)
+    state["updated_at"] = now
+    save_guarded(store, STATE, state, writer=WRITER)  # BRIEF 552
+    return True
 
 
 # ------------------------------------------------- BRIEF 370: the satisfaction
@@ -983,6 +1271,7 @@ def nudge_row(store: StoreLike, now: float, dv: float, da: float, *, reason: str
         return False
     vb, ab = _row_baselines(state, now, tz)
     nudge(state, dv, da, now=now, vb=vb, ab=ab, reason=reason, source=source, tz=tz)
+    derive(state, now, tz=tz)  # BRIEF 627: the felt mood's lines with it
     state["updated_at"] = now
     save_guarded(store, STATE, state, writer=WRITER)  # BRIEF 552
     return True
@@ -990,13 +1279,14 @@ def nudge_row(store: StoreLike, now: float, dv: float, da: float, *, reason: str
 
 @row_writer
 def emote_row(store: StoreLike, now: float, tag: str, intensity: float, *,
-              nuance: str | None = None, source: str = "system") -> bool:
+              nuance: str | None = None, source: str = "system",
+              tz: str = DEFAULT_TZ) -> bool:
     """BRIEF 626: rule 31's `raise_episode`, applied to the mood row. False
     when the mood has no row."""
     state = read_state(store, STATE)
     if not state:
         return False
-    raise_episode(state, tag, intensity, now=now, nuance=nuance, source=source)
+    raise_episode(state, tag, intensity, now=now, nuance=nuance, source=source, tz=tz)
     state["updated_at"] = now
     save_guarded(store, STATE, state, writer=WRITER)  # BRIEF 552
     return True
@@ -1209,6 +1499,13 @@ def music_change(
     dv, da = charge * MUSIC_V_GAIN, charge * MUSIC_A_GAIN
     reason = f"into {label}" if charge > 0 else f"put off by {label}"
     nudge(state, dv, da, now=now, vb=vb, ab=ab, reason=reason, source="music")
+    #: BRIEF 627: the one input of 626 that raises no episode pushes the fast
+    #: layer itself, by its charge at the episodes' gain and music's own
+    #: valence-to-arousal ratio, for the ARTIST: a run of one disliked
+    #: artist's tracks builds.
+    k = charge * FAST_EPISODE_GAIN
+    push(state, k, k * MUSIC_A_GAIN / MUSIC_V_GAIN,
+         cause=f"music:{slug(track.split('|', 1)[0]) or slug(label)}", now=now)
     return dv, da
 
 
@@ -1252,7 +1549,8 @@ def object_appraisal(
             abs(charge) * OBJECT_INTENSITY_K, OBJECT_INTENSITY_LO, OBJECT_INTENSITY_HI
         )
         episode = Episode(tag, intensity, f"{cls}", "object")
-        raise_episode(state, tag, intensity, now=now, nuance=cls, source="object")
+        raise_episode(state, tag, intensity, now=now, nuance=cls, source="object",
+                      cause=f"object:{slug(cls)}")
         nudge(
             state,
             charge * OBJECT_V_GAIN,
@@ -1533,7 +1831,7 @@ def _arrive(state: dict[str, Any], inputs: MoodInputs, name: str, *, now: float,
           reason=f"{who} is here", source="presence", tz=tz)
     tag, strength = ARRIVAL_EPISODES[preset]
     raise_episode(state, tag, strength, now=now, nuance=f"{who} is here",
-                  source="presence")
+                  source="presence", cause=f"{slug(who) or 'someone'}:arrival", tz=tz)
 
 
 # --------------------------------------------------------------------- tick
@@ -1625,6 +1923,7 @@ def tick(
             now=now,
             nuance="wound up, nothing's landing",
             source="appraise:frustrated",
+            feed_fast=False,  # BRIEF 627: re-raised every tick, a state
         )
     elif bored >= BORED_LABEL_MIN:
         state["why"] = "nothing's pulling at me"
@@ -1638,6 +1937,7 @@ def tick(
             now=now,
             nuance=verdict.nuance,
             source=verdict.source,
+            feed_fast=False,  # BRIEF 627: re-raised every tick, a state
         )
 
     if inputs.drives is not None:
@@ -1668,34 +1968,9 @@ def tick(
         offset=as_float(state.get("valence_baseline_offset")),
         day_offset_v=as_float(state.get("day_offset_v")),
     )
-    ab = arousal_baseline(
-        hour, bored=bored, frustration=frust, day_offset_a=as_float(state.get("day_offset_a"))
-    )
-    valence = as_float(state.get("valence"), BASE_V)
-    arousal = as_float(state.get("arousal"), ab)
-    top = dominant(state.get("episodes") or {})
-    state["suggested_emotion"] = top or ""  # rule 35
-    episodes = state.get("episodes") or {}
-    state["stance"] = stance(
-        valence,
-        arousal,
-        hour=hour,
-        bored=bored,
-        frustration=frust,
-        day_offset_a=as_float(state.get("day_offset_a")),
-        episode=None if top is None else (top, as_float(episodes[top].get("intensity"))),
-    )
-    grid = label_grid(valence, arousal, bored)
-    state.update(grid)
-    state["mood_line"] = mood_line(
-        valence=valence,
-        arousal=arousal,
-        label=grid["label"],
-        energy=grid["energy"],
-        lean=grid["lean"],
-        why=state.get("why"),
-        episode=None if top is None else (top, episodes[top].get("nuance")),
-    )
+    #: BRIEF 627: from the FELT mood (slow plus fast), by the one derivation
+    #: an event between ticks also uses.
+    derive(state, now, tz=tz, hour=hour, bored=bored, frust=frust)
     #: **TASK 324: THE BASELINE BESIDE THE VALENCE, FROM THIS TICK'S OWN
     #: DERIVATION.** `valence` has always been on the row and `vb` never was,
     #: so "is the mood above its baseline" -- 6.1's "a bright mood", the gate
@@ -1730,6 +2005,12 @@ def history_row(state: Mapping[str, Any], now: float) -> dict[str, Any]:
         "ts": now,
         "v": round(as_float(state.get("valence"), BASE_V), 4),
         "a": round(as_float(state.get("arousal")), 4),
+        #: BRIEF 627: `v`/`a` are the FELT mood; its two layers beside it, so
+        #: the console's series can draw slow, fast and felt from one row.
+        "v_slow": round(slow_layer(state)[0], 4),
+        "a_slow": round(slow_layer(state)[1], 4),
+        "v_fast": round(as_float(state.get("fast_valence")), 4),
+        "a_fast": round(as_float(state.get("fast_arousal")), 4),
         "label": state.get("label", ""),
         "bored": round(as_float(state.get("bored")), 4),
         "r": round(as_float((state.get("stance") or {}).get("vector", {}).get("readiness")), 4),

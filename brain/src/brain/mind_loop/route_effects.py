@@ -350,6 +350,7 @@ def apply_emotion(
         now=now,
         nuance=truncate(nuance, NUANCE_CHARS) or None,
         source=source,
+        tz=tz,  # BRIEF 627: the episode's fast-layer push re-derives the lines
     )
     return save_guarded(store, mood_engine.STATE, state, writer=WRITER)
 

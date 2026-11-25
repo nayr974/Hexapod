@@ -198,6 +198,11 @@ def affect(store: Any, *, days: int = 30) -> dict[str, Any]:
             "source": row.get("source"),
             "v": payload.get("v"),
             "a": payload.get("a"),
+            #: BRIEF 627: `v`/`a` are the felt mood; its slow and fast layers.
+            "v_slow": payload.get("v_slow"),
+            "v_fast": payload.get("v_fast"),
+            "a_slow": payload.get("a_slow"),
+            "a_fast": payload.get("a_fast"),
             "label": payload.get("label"),
             "bored": payload.get("bored"),
             "drives": payload.get("drives"),
