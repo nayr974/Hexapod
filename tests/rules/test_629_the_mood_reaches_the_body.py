@@ -130,18 +130,18 @@ def test_a_mood_change_reaches_the_body_without_the_env(tmp_path, monkeypatch) -
     assert "arousal" in frame
 
 
-def test_the_pose_differs_between_a_sour_and_a_bright_mood() -> None:
-    # the brain's own builder, the frame the push above carries
+def test_629r_the_pose_is_the_same_in_a_sour_and_a_bright_mood() -> None:
+    """ADJUSTED BY BRIEF 629r (body 0.8.24). This was `test_the_pose_differs_
+    between_a_sour_and_a_bright_mood` (head height, lean and pitch apart by
+    more than 10 mm, 2 mm and 0.02 rad). The held posture is reverted
+    (`voices.HOLD_MOOD_POSTURE` is False) after it took the robot to a stuck
+    pose on body 0.8.23, so the same frames through the same path now hold the
+    SAME pose; brief 629c brings the difference back with its fix. Decision
+    185's band and the no-roll rule still hold."""
     sour = _held_pose(v2.build_mood(None, 0.0, SOUR, 0.45))
     bright = _held_pose(v2.build_mood(None, 0.0, BRIGHT, 0.45))
-    # antennas ignored: the head alone must show it
-    dz = bright[CH_HEAD_TZ] - sour[CH_HEAD_TZ]
-    dx = bright[CH_HEAD_TX] - sour[CH_HEAD_TX]
-    dp = sour[CH_HEAD_PITCH] - bright[CH_HEAD_PITCH]  # +pitch is down
-    assert dz > 0.010, f"head height differs by {dz * 1000:.1f} mm only"
-    assert dx > 0.002, f"the lean differs by {dx * 1000:.1f} mm only"
-    assert dp > 0.02, f"pitch differs by {dp:.3f} rad only"
-    # decision 185: what is held stays near the look; no roll at all
+    for ch in sour:
+        assert bright[ch] == pytest.approx(sour[ch], abs=1e-12), ch
     for pose in (sour, bright):
         assert abs(pose[CH_HEAD_PITCH] - LOOK_PITCH) < BAND_RAD
         assert abs(pose[CH_HEAD_ROLL]) < 1e-6

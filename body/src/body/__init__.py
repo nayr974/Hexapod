@@ -2,6 +2,18 @@
 
 REWRITE-PLAN.md section 4.
 
+0.8.24 (brief 629r, 2026-11-25) -- THE HELD MOOD POSTURE IS REVERTED.
+
+  Ryan, on 0.8.23: "The robot just jerked quickly to an unexpected pose and
+  is now stuck looking up and right when a [EMOTION:happy] tag was used".
+  Until the cause is fixed (brief 629c) `MoodVoice` holds no posture
+  (`voices.HOLD_MOOD_POSTURE` is False): no `ForceBus.offset` on any channel,
+  no damping modulation, no breathing pace. The arrival gesture on a tag
+  change plays as on 0.8.21. Kept: the right antenna offline (629b,
+  `BODY_RIGHT_ANTENNA`), the frame's valence and arousal reaching
+  `set_mood`, and everything brain-side of 629.
+  `tests/rules/test_629r_the_held_mood_posture_is_reverted.py`.
+
 0.8.23 (brief 629b, 2026-11-25) -- THE RIGHT ANTENNA IS OFFLINE.
 
   Decision 236 ("the right antenna is not moving at all. Let's take it
@@ -330,4 +342,4 @@ RANGES, AND A COMPOSED ACT GIVES UP THE FACING CHANNELS INSTEAD.
     counter, and published 0.32 s for a reply that played in full.
 """
 
-__version__ = "0.8.23"
+__version__ = "0.8.24"

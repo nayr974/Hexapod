@@ -694,6 +694,16 @@ def mood_posture(valence: float, arousal: float, intensity: float = 0.0) -> dict
 #: The posture with no mood: every offset 0, every pace 1x.
 POSTURE_NONE = mood_posture(POSTURE_NEUTRAL_V, POSTURE_NEUTRAL_A, 0.0)
 
+#: BRIEF 629r (body 0.8.24): the held posture is REVERTED. Ryan, on body
+#: 0.8.23: "The robot just jerked quickly to an unexpected pose and is now
+#: stuck looking up and right when a [EMOTION:happy] tag was used". Until the
+#: cause is fixed (brief 629c) MoodVoice holds no posture: no equilibrium
+#: offset, no damping modulation, no breathing pace; the arrival gesture on a
+#: tag change plays exactly as on body 0.8.21. The frame's valence and
+#: arousal still reach `set_mood` and `mood_posture` still computes, so 629c
+#: brings the posture back by turning this on with its fix.
+HOLD_MOOD_POSTURE = False
+
 
 # ---------------------------------------------------------------------
 # MoodVoice — ambient mood → a held posture and a low arrival that fades
@@ -875,8 +885,12 @@ class MoodVoice:
         if my_factor <= 0.0:
             return
         # BRIEF 629: the held posture, under everything, faded by the doze.
-        self._ease_posture(t, dt)
-        self._hold_posture(bus, my_factor * (1.0 - self._rest_depth))
+        # BRIEF 629r: NOT HELD (`HOLD_MOOD_POSTURE`), so `posture()` stays
+        # `POSTURE_NONE`, no offset reaches the bus and `breath()` is 1x, 1x:
+        # this voice is the arrival alone, as on body 0.8.21.
+        if HOLD_MOOD_POSTURE:
+            self._ease_posture(t, dt)
+            self._hold_posture(bus, my_factor * (1.0 - self._rest_depth))
         if self._tag is None:
             return
         spec = EMOTION_SPECS.get(self._tag)

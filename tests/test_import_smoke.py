@@ -37,7 +37,7 @@ import pytest
 #: only package here with a real version because it is the only one that ships as
 #: a wheel to another machine -- the other three are imported in place and their
 #: 0.0.0 is honest.
-VERSIONS = {"brain": "0.0.0", "mind": "0.0.0", "perception": "0.0.0", "body": "0.8.23"}
+VERSIONS = {"brain": "0.0.0", "mind": "0.0.0", "perception": "0.0.0", "body": "0.8.24"}
 PACKAGES = list(VERSIONS)
 
 
