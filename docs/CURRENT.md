@@ -3009,6 +3009,11 @@ FOR THE 11-26 WINDOW READ: appraisals written, nothing, distinct cause keys, rep
 236; `BODY_RIGHT_ANTENNA=1` restores it); body 0.8.23 is the one deploy for both.
 DECISIONS 237 (no Basalt or Sage bench), 238 (a rest ends by itself: 637), 239 (an answered curiosity stays
 unresolved, a fault: 638).
+629 + 629b DONE: brain 91f55cd6 W0 E0; body 0.8.23 on the Pi 18:07:47Z, camera 200. The voice starts each reply from
+the felt mood; the body holds a mood posture (left antenna only); the mood line carries trend and cause.
+RIGHT ANTENNA: torque released, yet the daemon's overheating line continues (585 per 10 min before, 607 after): the
+servo latches the error until that motor is rebooted or power-cycled, HIS HANDS. No temperature is readable.
+SEEN: one 326 ms loop hold in social-moment _by_initials (subject.py:237), unbriefed.
 Next: 638 -> 637 -> 632 -> 633 -> 619 -> 630 -> 631 -> 636 -> 623 -> 624; the 11-25
 08:45Z window read (night 3; add the in-reply loop holds by frame), then my second read of the keeps before 549's go (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
