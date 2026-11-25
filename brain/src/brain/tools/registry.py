@@ -382,6 +382,11 @@ class ToolContext:
     #: the TIGHT direction: a caller that never sets it is treated as not his
     #: turn, which costs a shorter answer and never a longer prefill.
     turn_source: str | None = None
+    #: BRIEF 621: the searches already made for the goal this run's step is
+    #: on that came back empty or could not be read (`web.search_key` each),
+    #: off the run's `Turn.searched_empty`; `web_search` does not make them
+    #: again. Empty on every turn but a goal's reading pass.
+    searched_empty: tuple[str, ...] = ()
 
 
 #: `registry.py:20`, with the context added: every executor is async, and it

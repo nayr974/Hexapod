@@ -67,8 +67,8 @@ from mind.seen_activity import is_refused as is_refused_activity
 
 from ..context.blocks import HAPPENING_MAX_AGE_S, SEV_STRONG
 from ..context.history import spoke_instead
-from ..turn.engine import MAX_TOOL_ITERATIONS as ENGINE_TOOL_ITERATIONS
-from ..turn.engine import tool_iterations
+from ..tools.web import searched_empty_now
+from ..turn.engine import MAX_PASS_TOOL_ITERATIONS
 from ..turn.states import INNER_LIFE_TRIGGER, ROBOT_TURN_SOURCES
 from . import deliver, route_effects
 
@@ -571,11 +571,22 @@ MAX_TOOL_CALLS = 4
 #: (8), and 141 of 314 research passes hit the 8: the model was promised calls
 #: it never had. The frame now states the engine's own bound, so the model is
 #: told what it truly has; whether a research pass should have more is Ryan's.
-MAX_TOOL_CALLS_RESEARCH = ENGINE_TOOL_ITERATIONS
+#:
+#: **BRIEF 621 (decision 230): IT HAS MORE, ITS OWN 16.** The pass now runs
+#: under the engine's PASS bound (`engine.MAX_PASS_TOOL_ITERATIONS`), not the
+#: voice turn's 8, and the frame states that one constant.
+MAX_TOOL_CALLS_RESEARCH = MAX_PASS_TOOL_ITERATIONS
 
 
 def research_calls(engine: Any = None) -> int:
     """The research frame's figure: the bound the engine stops this run at.
+
+    **BRIEF 621: THE PASS BOUND, NOT THE VOICE BOUND.** A pass's run stops at
+    the engine's `max_pass_tool_iterations` (`RunEngine.iteration_bound`), so
+    that attribute is read; `BRAIN_TOOL_MAX_ITERATIONS` moves the voice bound
+    only and no longer reaches this figure. With no engine (a double) it is
+    the constant the engine is built with, `MAX_PASS_TOOL_ITERATIONS`.
+    The 617 paragraph below is kept as the history of the accessor.
 
     **BRIEF 617: THE LIVE SETTING, NOT THE DEFAULT.** `MAX_TOOL_CALLS_RESEARCH`
     is the engine's DEFAULT; `BRAIN_TOOL_MAX_ITERATIONS` (and the console's
@@ -586,10 +597,10 @@ def research_calls(engine: Any = None) -> int:
     read here: nothing stops a run at it, so a figure taken from it would be
     one the engine does not keep (`loop._research_calls` warns when it is set).
     """
-    live = getattr(engine, "max_tool_iterations", None)
+    live = getattr(engine, "max_pass_tool_iterations", None)
     if isinstance(live, int) and not isinstance(live, bool):
         return live
-    return tool_iterations()
+    return MAX_PASS_TOOL_ITERATIONS
 
 #: An idea's shelf life: six hours. An idea for conversation that has not been
 #: raised by this evening is not an idea about today any more.
@@ -1697,6 +1708,36 @@ def unread_of(store: Any, run_id: object) -> list[str]:
         elif result.get("ok") is True:
             brought = True
     return [words for was_empty, words in out if not (was_empty and brought)]
+
+
+def searched_empty_of(store: Any, run_id: object) -> list[str]:
+    """BRIEF 621: the queries of the run's `web_search` calls that came back
+    EMPTY (611's `FOUND_NOTHING`) or LOST THEIR SOURCE (608's `UNREAD`: every
+    route refused, or it timed out), oldest first, each once. Not a search
+    that was never made (a resting route, one a reply stopped, one already
+    searched for the goal). Never raises."""
+    from ..tools.web import FOUND_NOTHING, REPEATED, UNREAD
+
+    if not run_id:
+        return []
+    try:
+        rows = store.query("tool_calls", where={"run_id": str(run_id)}, order="id asc")
+    except Exception:  # noqa: BLE001 - accounting never costs a pass
+        log.debug("inner_life: the run's tool calls were not readable", exc_info=True)
+        return []
+    out: list[str] = []
+    for row in rows:
+        result = row.get("result")
+        if row.get("name") != "web_search" or not isinstance(result, Mapping):
+            continue
+        if result.get("resting") or result.get("aborted") or result.get(REPEATED):
+            continue
+        query = " ".join(str(result.get("query") or "").split())
+        dead = bool(result.get(FOUND_NOTHING)) or (
+            result.get("ok") is False and bool(result.get(UNREAD)))
+        if dead and query and query not in out:
+            out.append(query)
+    return out
 
 
 def step_found_nothing(got: Mapping[str, Any]) -> bool:
@@ -4117,7 +4158,12 @@ class InnerLife:
                 #: BRIEF 608: the pages (and searches) this pass could not read,
                 #: so a reading step that found nothing can tell a lost source
                 #: from an attempt made (`goals.lost_sources`). The return only.
-                "unread": await asyncio.to_thread(unread_of, self.store, run_id)}
+                "unread": await asyncio.to_thread(unread_of, self.store, run_id),
+                #: BRIEF 621: the searches this pass made that came back empty
+                #: or lost their source, so its goal does not make them again
+                #: (`goals.SEARCHED_EMPTY_FIELD`). The return only.
+                "searched_empty": await asyncio.to_thread(searched_empty_of,
+                                                          self.store, run_id)}
 
     def _count_spoke_instead(self, now: float) -> None:
         """BRIEF 465 (4): the robot-day's count of passes that spoke instead,
@@ -4814,6 +4860,9 @@ class InnerLife:
             #: the dropped call's one warning names this kind. The tool list
             #: and the head are unchanged (decision 70).
             pass_kind=trigger.kind,
+            #: BRIEF 621: a goal step's dead searches, from the step's scope
+            #: (`reflective._reading_once`); () on every other pass.
+            searched_empty=searched_empty_now(),
         )
 
     def _frame_for(self, trigger: Trigger, *, research: bool = False,

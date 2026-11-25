@@ -68,6 +68,7 @@ from .common import (
     read_state,
     row_writer,
     save_guarded,
+    search_words,
     slug,
     truncate,
 )
@@ -3121,7 +3122,18 @@ STEP_REWRITE_AT_FIELD = "step_rewrite_at"
 #: want of `STEP_WANT` (1.0 against 2.0) is clear after one half-life -- about
 #: ten steps a day, five goals' rate, whatever the count; a waiting answer
 #: (`STEP_ANSWER_WANT` 3.0) clears it at once.
-SET_STEP_HL_S = STEP_HL_S / 5
+#:
+#: **BRIEF 621 (decision 219, "it should do more on its own"): ABOUT 24 A DAY.**
+#: Pressure only, no count and no schedule. The newest stamp leaves
+#: `STEP_W x 0.5^(t / h)` and a want of `STEP_WANT` clears it once
+#: `2.0 x 0.5^(t / h) < 1.0`, i.e. once `t > h`: the gap between two steps
+#: is one half-life, so a day holds `86,400 s / h` of them. For 24 a day,
+#: `h = 86,400 / 24 = 3,600 s` (one hour; was 2.4 h, 86,400 / 8,640 = 10).
+#: The mull's tick lands each step a little after the hour, so a day with
+#: that much wanted (twelve or more due goals, each held 12 h by its own
+#: `STEP_HL_S`) takes 23 to 24. A waiting answer still clears it at once;
+#: nothing starts while a reply is coming (`ReflectiveJobs.run_asked`).
+SET_STEP_HL_S = 3600.0
 #: The term's name where a hold is returned.
 STEP_BAR = "step_pressure"
 DAILY_STEP_SYSTEM = (
@@ -3477,8 +3489,10 @@ def _own_due_goal(rows: Sequence[Mapping[str, Any]], now: float,
         #: pass, whoever it is to tell after (`looks_up`). BRIEF 497: so is
         #: any own-hand step (recall, watch), and the own step a question
         #: goal holds while its question waits (`own_work`).
+        #: BRIEF 621 (3): and not resting from a step that found nothing.
         if (doable(goal) or own_work(goal)[0]) \
-                and step_held(goal, now) is None:
+                and step_held(goal, now) is None \
+                and step_held(goal, now, FRUITLESS_AT_FIELD) is None:
             return goal
     return None
 
@@ -3809,6 +3823,25 @@ LOOKUP_FAILED_FIELD = "lookup_failed"
 #: not read (`brain.tools.web.UNREAD`'s words, one per lost page or search).
 UNREAD_FIELD = "unread"
 CAME_TO_FIELD = "came_to"
+#: **BRIEF 621 (3): MORE DOING IS NOT MORE OF THE SAME.** The searches made
+#: for a goal that came back empty (611) or lost their source (608), as the
+#: reading pass's result names them (`inner_life.searched_empty_of`): each
+#: `{"query", "at"}`, newest last, the last `SEARCHED_EMPTY_KEEP` kept. The
+#: next step is told them and its `web_search` does not make one again
+#: (`brain.tools.web.searched_empty`).
+SEARCHED_EMPTY_FIELD = "searched_empty"
+SEARCHED_EMPTY_KEEP = 16
+#: How many of its findings a step is shown, and each one's length.
+STEP_FINDINGS_SHOWN = 4
+STEP_FINDING_CHARS = 240
+#: **BRIEF 621 (3): A GOAL WHOSE STEP FOUND NOTHING RESTS BY ITS OWN PRESSURE.**
+#: A lookup that found nothing (empty, lost, or nothing sourced) stamps this,
+#: and it is priced as a step taken is (`stamp_pressure`: `STEP_W`, halving
+#: every `STEP_HL_S`, faster from his answer), so the goal is not taken again
+#: until its want clears it, and another goal or curiosity takes the turn. Not
+#: a set stamp: a fruitless step does not hold the other goals' steps. Cleared
+#: by a step that finds something.
+FRUITLESS_AT_FIELD = "fruitless_at"
 #: The trail's length: the steps done, and the TOLD findings -- a HISTORY of
 #: what was said. BRIEF 590: an UNTOLD finding is cut by no count (the goal
 #: kept its last four findings, told or not, so a fifth lookup threw away the
@@ -3905,10 +3938,70 @@ def lookup_step(store: StoreLike, goal_id: str) -> dict[str, Any] | None:
     if not slot:
         return None
     title = str(goal.get("title") or "")
+    #: BRIEF 621 (3): offered its findings so far and its dead searches; the
+    #: step's scope keeps the pass from re-issuing them (`searched_empty`).
     return {"goal_id": str(goal["id"]), "step": step, "question": title,
-            "topic": f"{title} -- for this step of it: {step}" + OWN_HOW.get(kind, ""),
+            "topic": f"{title} -- for this step of it: {step}" + OWN_HOW.get(kind, "")
+                     + step_offer_lines(goal),
             "why": f"goal {goal['id']}: {OWN_WHY.get(kind, 'looking it up')}",
-            "slot": slot, "kind": kind}
+            "slot": slot, "kind": kind, SEARCHED_EMPTY_FIELD: searched_empty(goal)}
+
+
+def searched_empty_of(got: Mapping[str, Any] | None) -> list[str]:
+    """BRIEF 621: the queries a reading pass's result names as come back empty
+    or lost (`SEARCHED_EMPTY_FIELD` of the result). Pure."""
+    if not isinstance(got, Mapping):
+        return []
+    return [" ".join(str(q).split()) for q in (got.get(SEARCHED_EMPTY_FIELD) or ())
+            if isinstance(q, str) and q.strip()]
+
+
+def _searched(got: Mapping[str, Any]) -> bool:
+    """BRIEF 621: did the reading pass run and go looking (a run, no refusal)?"""
+    return bool(got.get("run_id")) and not (got.get("admission") or got.get("skipped")
+                                            or got.get("declined"))
+
+
+def _note_searched_empty(goal: dict[str, Any], got: Mapping[str, Any], *,
+                         now: float) -> None:
+    """BRIEF 621: the pass's dead searches onto the goal, each once (by its
+    case- and punctuation-free words), newest last, the last
+    `SEARCHED_EMPTY_KEEP` kept. Mutates `goal`; the caller saves."""
+    fresh = searched_empty_of(got)
+    if not fresh:
+        return
+    held = [e for e in (goal.get(SEARCHED_EMPTY_FIELD) or ()) if isinstance(e, Mapping)]
+    seen = {search_words(e.get("query")) for e in held}
+    for query in fresh:
+        if search_words(query) not in seen:
+            seen.add(search_words(query))
+            held.append({"query": truncate(query, STEP_CHARS), "at": iso(now)})
+    goal[SEARCHED_EMPTY_FIELD] = held[-SEARCHED_EMPTY_KEEP:]
+
+
+def searched_empty(goal: Mapping[str, Any]) -> list[str]:
+    """BRIEF 621: the goal's dead searches, as queries, oldest first. Pure."""
+    return [str(e.get("query")) for e in (goal.get(SEARCHED_EMPTY_FIELD) or ())
+            if isinstance(e, Mapping) and str(e.get("query") or "").strip()]
+
+
+def step_offer_lines(goal: Mapping[str, Any]) -> str:
+    """BRIEF 621 (3): what a step on `goal` is offered besides its step: the
+    goal's findings so far (the last `STEP_FINDINGS_SHOWN`), and the searches
+    already made for it that found nothing, not to be made again. "" when it
+    has neither. Pure."""
+    parts: list[str] = []
+    found = [f for f in (goal.get(FINDINGS_FIELD) or ()) if isinstance(f, Mapping)
+             and str(f.get("text") or "").strip()][-STEP_FINDINGS_SHOWN:]
+    if found:
+        parts.append(" What you have found for it so far: " + "; ".join(
+            _one_line(_unjoined(f.get("text")), STEP_FINDING_CHARS) for f in found) + ".")
+    dead = searched_empty(goal)
+    if dead:
+        parts.append(" Searches already made for it that found nothing, so do not "
+                     "make them again: " + "; ".join(repr(_one_line(q, STEP_CHARS))
+                                                     for q in dead) + ".")
+    return "".join(parts)
 
 
 def finding_key(goal_id: str, n: int) -> str:
@@ -4234,14 +4327,22 @@ def _lookup_onto(store: StoreLike, goal_id: str, held: Mapping[str, Any],
     slot, step, kind = own_work(goal)
     if not slot:
         slot, step, kind = SLOT_NEXT, " ".join(str(goal.get("next_step") or "").split()), ""
+    #: BRIEF 621 (3): its dead searches kept, found or not.
+    _note_searched_empty(goal, held, now=now)
     if not found:
         why = str(held.get("admission") or held.get("skipped") or held.get("declined")
                   or held.get("refused") or _lost_why(held)
                   or "nothing sourced came back")
         goal[LOOKUP_FAILED_FIELD] = {"at": iso(now), "step": truncate(step, STEP_CHARS),
                                      "why": truncate(why, NOTE_CHARS), "slot": slot}
+        if _searched(held):
+            #: BRIEF 621 (3): a step that went looking and found nothing new
+            #: rests its goal by its own pressure. A pass that never ran (a
+            #: refused engine, a reply that took it) went looking for nothing.
+            goal[FRUITLESS_AT_FIELD] = iso(now)
         save(store, state, now=now)
         return {"why": why}
+    goal.pop(FRUITLESS_AT_FIELD, None)
     text = _finding_text(found)
     n = int(goal.get("findings_n") or 0) + 1
     #: BRIEF 494: a flat, de-duplicated list of URLs, one per element.

@@ -207,6 +207,13 @@ class Turn:
     #: the dropped call's warning names the kind. It changes no tool list and
     #: nothing at the head of the prompt (decision 70).
     pass_kind: str | None = None
+    #: BRIEF 621: a goal step's reading pass is handed the searches already
+    #: made for that goal that came back empty or lost their source
+    #: (`brain.tools.web.search_key` each). `InnerLife.turn` reads them off
+    #: the step's scope (`web.searched_empty`); the engine hands them to the
+    #: tool (`ToolContext.searched_empty`) and `web_search` does not re-issue
+    #: one. Empty on every other turn, and nothing at the head of the prompt.
+    searched_empty: tuple[str, ...] = ()
 
     @property
     def priority(self) -> int:

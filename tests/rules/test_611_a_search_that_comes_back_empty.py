@@ -224,7 +224,8 @@ def test_the_research_frame_states_the_engines_own_tool_loop_bound():
     from brain.mind_loop import loop as mind_loop
     from brain.turn import engine
 
-    bound = engine.MAX_TOOL_ITERATIONS
+    #: BRIEF 621: a pass's own bound now (16), not the voice turn's 8.
+    bound = engine.MAX_PASS_TOOL_ITERATIONS
     assert inner_life.MAX_TOOL_CALLS_RESEARCH == bound
     assert f"At most {bound} tool calls" in inner_life.frame(
         inner_life.MAX_TOOL_CALLS_RESEARCH, research=True)

@@ -176,7 +176,8 @@ def test_THE_FRAME_THE_PASS_SENDS_IS_BUILT_FROM_THE_BUDGET_IT_RESOLVED(store):
     #: the engine's own; with a running engine, that engine's attribute.
     assert (f"At most {il.MAX_TOOL_CALLS_RESEARCH} tool calls"
             in life._frame_for(trigger, research=True))
-    loop.engine = type("Engine", (), {"max_tool_iterations": 6})()
+    #: BRIEF 621: a pass's bound on the running engine is its own.
+    loop.engine = type("Engine", (), {"max_pass_tool_iterations": 6})()
     assert "At most 6 tool calls" in life._frame_for(trigger, research=True)
 
 

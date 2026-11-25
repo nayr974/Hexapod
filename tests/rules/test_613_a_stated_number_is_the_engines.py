@@ -167,8 +167,8 @@ FIGURES: tuple[Figure, ...] = (
     # ---- tool calls -----------------------------------------------------
     Figure("the research frame's tool calls", "brain/src/brain/mind_loop/inner_life.py",
            r"At most (?P<n>\d+) tool calls",
-           lambda: _m("brain.turn.engine").MAX_TOOL_ITERATIONS,
-           "RunEngine._tool_loop stops at max_tool_iterations (BRAIN_TOOL_MAX_ITERATIONS)",
+           lambda: _m("brain.turn.engine").MAX_PASS_TOOL_ITERATIONS,
+           "RunEngine._tool_loop stops a pass at max_pass_tool_iterations (BRIEF 621)",
            render=lambda: _m("brain.mind_loop.inner_life").frame(
                _m("brain.mind_loop.inner_life").MAX_TOOL_CALLS_RESEARCH, research=True),
            covers=r"At most \{max_tool_calls\} tool calls"),
@@ -538,6 +538,18 @@ def _engine_bound() -> int:
     return Config.from_env(dict(os.environ)).tool_max_iterations
 
 
+def _pass_bound() -> int:
+    """BRIEF 621: what a pass's run stops at, on the engine the brain builds
+    (`RunEngine.iteration_bound` for a turn with `pass_kind`)."""
+    from types import SimpleNamespace
+
+    from brain.turn import ManualClock, RunEngine, Turn
+
+    engine = RunEngine(store=None, gateway=None, broadcast=lambda s, f: None,
+                       clock=ManualClock(1.0), max_tool_iterations=_engine_bound())
+    return engine.iteration_bound(SimpleNamespace(turn=Turn(text="x", pass_kind="quiet")))
+
+
 def _calls(text: str) -> int:
     found = re.findall(r"At most (\d+) tool calls", text)
     assert len(found) == 1, found
@@ -591,12 +603,14 @@ def _volume_applied() -> float:
 
 
 OVERRIDES: tuple[Override, ...] = (
+    #: BRIEF 621: the variable moves the VOICE bound; a pass keeps its own
+    #: constant, so with it set the frame still states what the pass runs on.
     Override("the research frame's tool calls", "BRAIN_TOOL_MAX_ITERATIONS", "5",
-             lambda tmp: _calls(_pass_frame(tmp)), _engine_bound),
+             lambda tmp: _calls(_pass_frame(tmp)), _pass_bound, follows=False),
     #: The research knob sets no figure the engine keeps (nothing stops a
     #: run at it), so with it set the frame still states the engine's bound.
     Override("the research knob", "BRAIN_MIND_INNER_LIFE_RESEARCH_CALLS", "13",
-             lambda tmp: _calls(_pass_frame(tmp)), _engine_bound, follows=False),
+             lambda tmp: _calls(_pass_frame(tmp)), _pass_bound, follows=False),
     Override("roon_volume's ceiling", "ROON_VOLUME_CAP", "35",
              _volume_stated, _volume_applied),
 )
@@ -622,7 +636,8 @@ def test_the_research_frame_states_the_live_engines_bound(tmp_path):
     attribute; the frame is read from that same attribute, so it follows."""
 
     class Engine:
-        max_tool_iterations = 3
+        #: BRIEF 621: a pass's own bound on the running engine.
+        max_pass_tool_iterations = 3
 
     assert _calls(_pass_frame(tmp_path, env={}, engine=Engine())) == 3
 

@@ -316,7 +316,9 @@ def test_the_writer_writes_exactly_the_keys_it_declares():
     engine = SimpleNamespace(
         store=SimpleNamespace(append=lambda table, row, writer: written.append(
             (table, row, writer))),
-        writer="gateway", max_tool_iterations=8)
+        writer="gateway", max_tool_iterations=8,
+        #: BRIEF 621: the row names the bound THIS run kept.
+        iteration_bound=lambda _run: 8)
     run = SimpleNamespace(
         run_id="r1", session_id=SESSION, tools_offered=9, tool_iterations=0,
         tool_calls_made=0, tool_ms=0, tool_cap_hit=False,

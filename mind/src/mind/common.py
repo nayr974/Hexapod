@@ -156,6 +156,13 @@ def half_life_scale(half_life: float, dt: float) -> float:
     return math.pow(0.5, dt / half_life)
 
 
+def search_words(query: object) -> str:
+    """BRIEF 621: a web query as two searches are compared: case-folded,
+    quotes and punctuation out, whitespace collapsed. The one rule
+    (`brain.tools.web.search_key`, `goals.SEARCHED_EMPTY_FIELD`). Pure."""
+    return " ".join(re.sub(r"[^\w\s]", " ", str(query or "")).casefold().split())
+
+
 def pressure(at: float | None, *, now: float, weight: float, half_life: float,
              answered_at: float | None = None,
              answered_half_life: float | None = None) -> float:

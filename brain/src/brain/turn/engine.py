@@ -351,6 +351,25 @@ MAX_TOOL_ITERATIONS = 8
 #: BRIEF 617: the variable that overrides `MAX_TOOL_ITERATIONS`.
 TOOL_ITERATIONS_ENV = "BRAIN_TOOL_MAX_ITERATIONS"
 
+#: **BRIEF 621 (decision 230, his figure: "It becomes 16."): A PRIVATE PASS
+#: HAS ITS OWN LOOP BOUND.** A run whose turn is an inner-life or research
+#: pass (`Turn.pass_kind`, set by `InnerLife.turn` alone) stops at this many
+#: tool iterations; every other run -- his voice turn first -- stops at
+#: `max_tool_iterations` (`MAX_TOOL_ITERATIONS`, 8), which this does not move.
+#: 610 counted 141 of 314 research passes at the shared 8; 258's 10 for a
+#: quiet-room pass was silently undercut by it. It is still a loop's SAFETY
+#: bound, not a quota: a pass that reaches it is told no lookup is possible
+#: and concludes from what it has (`PASS_NO_LOOKUP`, 610).
+#:
+#: **THE ENV OVERRIDE (617) IS THE VOICE BOUND'S, NOT THIS.**
+#: `BRAIN_TOOL_MAX_ITERATIONS` still sets `max_tool_iterations` for every
+#: non-pass run; the pass bound is this one constant, with no variable of its
+#: own (no new knob, and nothing lands switched off: decision 220). The
+#: research frame states it from the running engine's
+#: `max_pass_tool_iterations` (`inner_life.research_calls`), so the figure the
+#: model is told is the bound its run keeps (613's walk).
+MAX_PASS_TOOL_ITERATIONS = 16
+
 
 def tool_iterations(env: Mapping[str, str] | None = None) -> int:
     """The tool loop's bound as the brain resolves it: `BRAIN_TOOL_MAX_ITERATIONS`,
@@ -752,6 +771,8 @@ class RunEngine:
         #: integration probes do (`REWRITE-PLAN.md:494-496`).
         self.tools = tools
         self.max_tool_iterations = max(0, int(max_tool_iterations))
+        #: BRIEF 621: a private pass's own bound (`iteration_bound`).
+        self.max_pass_tool_iterations = MAX_PASS_TOOL_ITERATIONS
         #: TASK 360: the post-tool re-say guard's two knobs
         #: (`BRAIN_ECHO_GUARD_SIMILARITY`, `BRAIN_ECHO_GUARD_HOLD_MS`) and its
         #: per-process record for `/health.turn.echo_guard`.
@@ -3198,7 +3219,9 @@ class RunEngine:
            the loop goes round.
 
         **The cap, and what RRRobot never did.** `max_tool_iterations` (8)
-        bounds step 4. When it is reached the loop does NOT simply stop with
+        bounds step 4 (BRIEF 621: a private pass's `max_pass_tool_iterations`,
+        16, bounds its own; `iteration_bound`). When it is reached the loop
+        does NOT simply stop with
         whatever was spoken -- which is what both of RRRobot's loops do
         (`docs/rules/archive/tools-rrrobot-2026-09-06.md` T2, `engine.py:1232-1235`,
         `cortex_resident.py:188`) -- it issues one more request with **no
@@ -3253,11 +3276,20 @@ class RunEngine:
             self._record_tool_loop(run)
             self._record_echo_guard(run)
 
+    def iteration_bound(self, run: Run) -> int:
+        """BRIEF 621: the tool loop's bound for THIS run: a private pass's own
+        (`max_pass_tool_iterations`, 16) when its turn is one
+        (`Turn.pass_kind`), else the voice turn's `max_tool_iterations`."""
+        if getattr(getattr(run, "turn", None), "pass_kind", None):
+            return self.max_pass_tool_iterations
+        return self.max_tool_iterations
+
     async def _tool_loop(self, session: _Session, run: Run) -> tuple[RunState, str]:
         """`_stream_once` until the model stops asking for tools, or the cap."""
         specs = run.tool_specs
+        bound = self.iteration_bound(run)
         while True:
-            with_tools = run.tool_iterations < self.max_tool_iterations
+            with_tools = run.tool_iterations < bound
             run.tool_specs = specs if with_tools else None
             run.tools_free_cause = None if with_tools else TOOLS_FREE_FINAL
             mark, dropped = len(self._written(run)), run.tool_deltas_dropped
@@ -3341,7 +3373,7 @@ class RunEngine:
                 )
                 self._record_tool_call(run, call, result)
             self._tell_it_was_said(run, assistant)
-            if run.tool_iterations >= self.max_tool_iterations:
+            if run.tool_iterations >= bound:
                 run.tool_cap_hit = True
                 #: 290 step 3. Appended HERE, with the tool results of the
                 #: iteration that spent the cap, so the final pass's request
@@ -3350,8 +3382,7 @@ class RunEngine:
                 run.tool_messages.append(
                     {"role": "user",
                      "content": PASS_NO_LOOKUP if run.turn.pass_kind else
-                     TOOL_CAP_SPENT.format(
-                         max_iterations=self.max_tool_iterations)})
+                     TOOL_CAP_SPENT.format(max_iterations=bound)})
             # A tool that took seconds is not the provider stalling.
             self._arm_watchdog(session, run)
 
@@ -5668,6 +5699,8 @@ class RunEngine:
             #: BRIEF 406: whose turn asked, by the same column every rule
             #: counts his turns by. `recall_memory` reads it for its budget.
             turn_source=_turn_source(getattr(run, "turn", None)),
+            #: BRIEF 621: its goal's empty or lost searches, not made again.
+            searched_empty=tuple(getattr(run.turn, "searched_empty", ()) or ()),
         )
         try:
             return await self.tools.execute(call.name, call.arguments_json, context)
@@ -5937,7 +5970,8 @@ class RunEngine:
                         #: before it does, so a window spanning the restart
                         #: branches on KEY PRESENCE and never on 0.
                         TOOL_LOOP_REFUSED_READ_ONLY: run.tool_refused_read_only,
-                        "max_iterations": self.max_tool_iterations,
+                        #: BRIEF 621: the bound THIS run kept (a pass's 16).
+                        "max_iterations": self.iteration_bound(run),
                         turn_rows.TOOL_DELTAS_SEEN: run.tool_deltas_seen,
                         turn_rows.TOOL_DELTAS_DROPPED: run.tool_deltas_dropped,
                         turn_rows.REQUEST1_FINISH_REASON: run.request1_finish_reason,

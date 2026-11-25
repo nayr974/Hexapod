@@ -65,7 +65,9 @@ import os
 import random
 import re
 import time
-from collections.abc import Awaitable, Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Any
 from urllib.parse import unquote, urlsplit
 
@@ -794,6 +796,51 @@ def empty_search(query: str) -> dict[str, Any]:
                      "or say nothing was found.")}
 
 
+#: **BRIEF 621: A STEP DOES NOT MAKE ITS GOAL'S DEAD SEARCH AGAIN.** A goal's
+#: reading step runs inside `searched_empty(keys)`, the searches already made
+#: for that goal that came back empty (611) or lost their source (608), each
+#: as `search_key`; `InnerLife.turn` copies them onto the pass's `Turn`, the
+#: engine onto `ToolContext.searched_empty`, and `web_search` answers such a
+#: query with `already_searched` instead of asking a route. A ContextVar for
+#: the hand-off from the step to the turn it builds, as `gateway.deferrable`.
+REPEATED = "repeated"
+_SEARCHED_EMPTY: ContextVar[tuple[str, ...]] = ContextVar("brain_searched_empty",
+                                                          default=())
+
+
+def search_key(query: object) -> str:
+    """BRIEF 621: a query as the de-dup compares it (`mind.common.search_words`,
+    the one rule the goal's record keeps them by). Pure."""
+    from mind.common import search_words
+
+    return search_words(query)
+
+
+@contextmanager
+def searched_empty(keys: Iterable[object]) -> Iterator[tuple[str, ...]]:
+    """BRIEF 621: the body runs with these searches known dead for its goal."""
+    held = tuple(k for k in (search_key(q) for q in (keys or ())) if k)
+    token = _SEARCHED_EMPTY.set(held)
+    try:
+        yield held
+    finally:
+        _SEARCHED_EMPTY.reset(token)
+
+
+def searched_empty_now() -> tuple[str, ...]:
+    """BRIEF 621: the dead searches of the step this code runs under, or ()."""
+    return _SEARCHED_EMPTY.get()
+
+
+def already_searched(query: str) -> dict[str, Any]:
+    """BRIEF 621: the answer to a search this goal already made for nothing.
+    No route is asked; it says so, and to search for something different."""
+    return {"ok": True, "count": 0, "query": query, REPEATED: True,
+            "text": (f"The search for {query!r} was already made for this and found "
+                     "nothing (or could not be read); it was not made again. Search "
+                     "for something different, or conclude from what you have.")}
+
+
 def _no_results(text: str) -> bool:
     """ddgs 9.x raises "No results found." where 8.x returned []: a true
     no-result, not a refusal (`web.py:84`, carried)."""
@@ -975,6 +1022,11 @@ def build(
             return {"ok": False, "error": f"source must be one of {', '.join(SEARCH_SOURCES)}"}
         limit = max(1, min(20, requested))
         asked = query.strip()
+        if search_key(asked) in set(getattr(ctx, "searched_empty", ()) or ()):
+            #: BRIEF 621: its goal already searched this for nothing.
+            log.info("web_search: %r was already searched for nothing for this "
+                     "goal; not made again", asked[:120])
+            return already_searched(asked)
         routes_ = (WIKI_ROUTE,) if source == WIKI_ROUTE else table.routes
         from ..gateway import deferrable
 

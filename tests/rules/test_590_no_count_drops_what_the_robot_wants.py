@@ -723,14 +723,19 @@ def _replay_a_day(state: dict[str, Any], start: float) -> list[str]:
     return stepped
 
 
-def test_thirty_active_goals_take_no_more_steps_in_a_day_than_five(store):
+def test_thirty_active_goals_take_no_more_steps_in_a_day_than_fifteen(store):
     """RED on the per-goal-only gate: each goal was stepped again every
     12 h by its own pressure, so thirty goals took six times five's steps.
-    MUTATION: drop the shared pressure in `daily_step_goal`."""
+    MUTATION: drop the shared pressure in `daily_step_goal`.
+
+    BRIEF 621: the shared half-life is one hour (about 24 a day), so five
+    goals' own 12 h pressures now hold them under it; past the dozen that
+    fills a day, more goals take no more steps -- fifteen and thirty both take
+    the set's day, never more than one per half-life."""
     now = seeded_now(store)
-    five = len(_replay_a_day(_stepping_goals(now, 5), now))
+    fifteen = len(_replay_a_day(_stepping_goals(now, 15), now))
     thirty = len(_replay_a_day(_stepping_goals(now, 30), now))
-    assert 0 < thirty <= five, (five, thirty)
+    assert 0 < thirty <= fifteen <= 86_400.0 / goals.SET_STEP_HL_S, (fifteen, thirty)
 
 
 def test_the_highest_step_want_steps_first(store):

@@ -112,6 +112,9 @@ async def drive(store, script, turn, *, cap: int = 1):
     engine = RunEngine(store=store, gateway=gateway, broadcast=lambda s, f: None,
                        clock=ManualClock(NOW), tools=registry(),
                        max_tool_iterations=cap)
+    #: BRIEF 621: a pass runs under the engine's own pass bound; the arms
+    #: hold it at `cap` the way they hold the voice bound.
+    engine.max_pass_tool_iterations = cap
     run_id, _admission = await engine.submit(turn)
     await engine.settle()
     assert run_id is not None

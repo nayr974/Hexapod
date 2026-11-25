@@ -1106,9 +1106,14 @@ class ReflectiveJobs:
                                          error="no reading pass is wired")
             return UNREACHABLE, {"advanced": False, "goal": goal_id,
                                  "refused": "no reading pass is wired"}
+        from ..tools import web
+
         try:
-            got = await read(why=str(reading.get("why") or ""),
-                             topic=str(reading.get("topic") or ""), now=now)
+            #: BRIEF 621 (3): the pass does not re-issue a search its goal
+            #: already made for nothing (`web.searched_empty`).
+            with web.searched_empty(reading.get(goals_engine.SEARCHED_EMPTY_FIELD) or ()):
+                got = await read(why=str(reading.get("why") or ""),
+                                 topic=str(reading.get("topic") or ""), now=now)
         except Exception as exc:  # noqa: BLE001 - a failed reading is not a step
             log.info("%s: the reading pass failed (%s: %s)", name,
                      type(exc).__name__, exc)
