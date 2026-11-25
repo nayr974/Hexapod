@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import json as _json
 import logging
+import re
 from collections.abc import Mapping
 from typing import Any
 
@@ -141,7 +142,46 @@ def route_of(key: str, row: Mapping[str, Any]) -> str:
         return ROUTE_OBSERVE
     if residents.is_glance(key, row):
         return ROUTE_LOOK
+    #: BRIEF 625b (planning's ruling): a question whose subject is HIM, with
+    #: no route named, is asked of him -- a lookup cannot answer what he
+    #: thinks, does or wants. 11-23/24: 112 such questions were searched and
+    #: never put to him. An arm is never a question for him.
+    if not residents.is_arm(key, row) and subject_is_him(row):
+        return ROUTE_ASKED
     return ROUTE_SEARCH
+
+
+#: BRIEF 482 (3), moved here by 625b so the mull and the route read ONE
+#: spelling (`brain.mind_loop.inner_life` imports these): words that ask
+#: something, and a question for him names him.
+_QUESTION_OPEN_RE = re.compile(
+    r"^\s*(?:what|which|who|whom|whose|why|how|when|where|whether|is|are|was|were|"
+    r"do|does|did|can|could|would|will|should|has|have|had)\b", re.I)
+_FOR_HIM_RE = re.compile(r"\b(?:he|him|his|he's|he'd|ryan|you|your)\b", re.I)
+
+
+def is_question(text: object) -> bool:
+    """BRIEF 482 (3): do these words ask something? Pure."""
+    words = str(text or "").strip()
+    return bool(words) and (words.rstrip().endswith("?")
+                            or bool(_QUESTION_OPEN_RE.match(words)))
+
+
+def question_for_him(text: object) -> bool:
+    """BRIEF 482 (3): a question, and one that names him. Pure."""
+    return is_question(text) and bool(_FOR_HIM_RE.search(str(text or "")))
+
+
+def subject_is_him(row: Mapping[str, Any]) -> bool:
+    """Is this a question about him: its words ask something, and `about`/
+    `topic` `person:<name>` names him or, with no person named, its words do
+    (`question_for_him`, the mull's rule). A note or an idea asks nothing."""
+    text = str(row.get("question") or row.get("text") or "")
+    for name in ("about", "topic"):
+        value = row.get(name)
+        if isinstance(value, str) and value.startswith(PERSON_PREFIX):
+            return is_question(text) and slug(value[len(PERSON_PREFIX):]) == HIM
+    return question_for_him(text)
 
 
 def classes_of(row: Mapping[str, Any]) -> list[str]:

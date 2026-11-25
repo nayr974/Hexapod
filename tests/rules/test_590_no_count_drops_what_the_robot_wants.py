@@ -356,7 +356,9 @@ def test_budget_the_gate_is_offered_the_most_wanted_and_the_rest_stay_armed(stor
     MUTATION: put back the loop; or offer every non-durable row."""
     now = seeded_now(store)
     keys = _class_of(store, budget, now)
-    residents.decay_curiosities(store, now)
+    #: BRIEF 625b: he could be asked (a held row with nobody here is offered
+    #: nothing; `test_625b`'s).
+    residents.decay_curiosities(store, now, could_ask=True)
     offered = [c.why for c in curiosity.candidates(store, now)]
     assert offered == keys[:OLD_CAPS[budget]]
     assert all(_status(store, k) == "open" for k in keys)

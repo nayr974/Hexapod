@@ -60,6 +60,7 @@ from mind.common import (
     spelled,
     write_state,
 )
+from mind.pursuit import is_question, question_for_him
 from mind.seen_activity import EVENT_RETURNING as ACTIVITY_RETURNING
 from mind.seen_activity import EVENTS as ACTIVITY_EVENTS
 from mind.seen_activity import LEDGER_SOURCE as ACTIVITY_SOURCE
@@ -1910,12 +1911,8 @@ _FINDING_EFFECTS = ("RESOLVE", "DETAIL")
 _NOTE_EFFECTS = ("NOTE", "REFLECT", "REMEMBER", "IDEA", "FEEL", "WONDER")
 #: BRIEF 482 (3): a question is a WONDER whose words ask: a `?`, or an
 #: interrogative opening. "He's been losing..." is neither.
-_QUESTION_OPEN_RE = re.compile(
-    r"^\s*(?:what|which|who|whom|whose|why|how|when|where|whether|is|are|was|were|"
-    r"do|does|did|can|could|would|will|should|has|have|had)\b", re.I)
-#: ...and a question FOR HIM names him: the only kind the mull offers the
-#: agenda (`pursuit`'s asked route), so a note is never raised as a question.
-_FOR_HIM_RE = re.compile(r"\b(?:he|him|his|he's|he'd|ryan|you|your)\b", re.I)
+#: BRIEF 625b: the patterns and `is_question`/`question_for_him` live in
+#: `mind.pursuit` now (imported above), one spelling for the mull and the route.
 #: The asked route's word on a curiosity row (`pursuit.route_of` reads it).
 ASK_HIM_VIA = "ask him"
 
@@ -1938,16 +1935,6 @@ MULL_RECENT_HEAD = ("What your recent mulls already left (do not write any of "
                     "these again; if nothing new comes, write nothing):")
 
 
-def is_question(text: object) -> bool:
-    """BRIEF 482 (3): do these words ask something? Pure."""
-    words = str(text or "").strip()
-    return bool(words) and (words.rstrip().endswith("?")
-                            or bool(_QUESTION_OPEN_RE.match(words)))
-
-
-def question_for_him(text: object) -> bool:
-    """BRIEF 482 (3): a question, and one that names him. Pure."""
-    return is_question(text) and bool(_FOR_HIM_RE.search(str(text or "")))
 
 
 def _words_of(text: object) -> set[str]:

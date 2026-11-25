@@ -188,11 +188,28 @@ def muted(store: StoreLike) -> bool:
     return isinstance(row, Mapping) and "json" in row and bool(row["json"])
 
 
+def resting(store: StoreLike, now: float) -> bool:
+    """BRIEF 625b: is the robot resting -- `state.rest`'s `resting`, fresh
+    (`gate.REST_FRESH_S`), `mind_say`'s reading of the row. A stale or
+    missing row is not rest."""
+    from .gate import REST_FRESH_S
+
+    try:
+        row = (store.get("state", "rest") or {}).get("json")
+    except Exception:  # noqa: BLE001 - unreadable is not resting
+        return False
+    if not isinstance(row, Mapping) or row.get("resting") is not True:
+        return False
+    at = epoch(row.get("ts"))
+    return at is not None and now - at <= REST_FRESH_S
+
+
 def askable(store: StoreLike, now: float, *,
             room_fresh_s: float = ASKABLE_ROOM_FRESH_S) -> bool:
     """BRIEF 625: could a question be put to him now -- a known person present
-    (`reach_out.present` over `state.room_now`) and the mute off. A stale or
-    missing room row is nobody present, so the want holds."""
+    (`reach_out.present` over `state.room_now`), the mute off, and (625b) the
+    robot not resting. A stale or missing room row is nobody present, so the
+    want holds."""
     from .common import read_room
     from .reach_out import present
 
@@ -200,7 +217,7 @@ def askable(store: StoreLike, now: float, *,
         here = present(read_room(store), now=now, fresh_s=room_fresh_s)
     except Exception:  # noqa: BLE001 - unreadable is nobody to ask
         return False
-    return bool(here) and not muted(store)
+    return bool(here) and not muted(store) and not resting(store, now)
 
 
 def held_s(row: Mapping[str, Any]) -> float:
@@ -552,8 +569,14 @@ def candidates(store: StoreLike, now: float,
     target = people[0] if len(people) == 1 and isinstance(people[0], str) else None
     out: list[Any] = []
     rows_by_key: dict[str, tuple[str, dict[str, Any]]] = {}
+    #: BRIEF 625b: with no known person here, a HELD row's kept strength is
+    #: kept for him, so it drives no wordless act (`Gate._gain` is only 0
+    #: for nobody; the gate itself does not ask who is there).
+    known_here = any(isinstance(w, str) and w.startswith("id:") for w in people)
     for key, row in open_rows(store):
         rows_by_key[str(key)] = (key, row)
+        if row.get(HELD_FIELD) is True and not known_here:
+            continue
         salience = effective_salience(row, now)
         if salience < PRESSURE_FLOOR_VALUE:
             continue

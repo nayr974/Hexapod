@@ -411,6 +411,9 @@ EXPECTED_SITES = {
     #: BRIEF 449: the asked route's item is a question, never an arm.
     ("mind/src/mind/pursuit.py", "asked_rows", "is_arm"):
         "449: the asked route closes a question, never an arm",
+    #: BRIEF 625b: a question about him is routed to him, never an arm.
+    ("mind/src/mind/pursuit.py", "route_of", "is_arm"):
+        "625b: a question about him is asked of him, never an arm",
     #: BRIEF 541: a topic page files a question of his, never an arm.
     ("mind/src/mind/pages.py", "collect_keyed", "is_arm"):
         "541: a page files his questions, never the arms",
@@ -422,6 +425,7 @@ EXPECTED_READS = {
     ("brain/src/brain/mind_loop/inner_life.py", "open_questions_block", "is_arm"): 1,
     ("mind/src/mind/agenda.py", "resolve_asked", "is_arm"): 1,
     ("mind/src/mind/pursuit.py", "asked_rows", "is_arm"): 1,
+    ("mind/src/mind/pursuit.py", "route_of", "is_arm"): 1,
     ("mind/src/mind/pages.py", "collect_keyed", "is_arm"): 1,
 }
 
