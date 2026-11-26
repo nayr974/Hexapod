@@ -3096,7 +3096,9 @@ contradictions; the memory arm NOT measured (harness refused 57 of 57; re-runnin
 4.7 s, 2 of 27 broken, 2 narrating): NOT landing until the three-arm table is ruled on; leaning early lookups + guard + holding place
 without the fold. Console slices 2 and 3 DRAFTED: draft/console-s2 76c1728aa, draft/console-s3 831dd2961; slice 4 being drafted.
 Recorded 2026-11-26 19:45Z.
-Next: 651 (gating) -> 645 (table, ruling, two fixes, then its gate) -> 650 (LANDED; 645's bench is STOPPED on the worker's own permission refusal, his to answer in that session) -> 651 (decision 252,
+DECISION 253 (2026-11-26 20:19Z, "sounds good"): 645 lands with the WEB FOLD (fact said at 5.6 s against 10.6 s, in 31 replies against 15; cost a
+2.2 s pause and +2 s median reply) and memory results KEPT, never folded (2 of 5 folded confused the reply).
+Next: 651 (gating) -> 645 (5ec8a669 + the memory-not-folded test; then its gate) -> 650 (LANDED; 645's bench is STOPPED on the worker's own permission refusal, his to answer in that session) -> 651 (decision 252,
 2026-11-26 18:51Z: `camera` takes a target and holds the gaze on it until the frame is taken) -> 649 (the worker takes draft/console-s1; slice 2 is
 on draft/console-s2 76c1728aa, slice 3 being drafted) -> 646 -> 640 -> 629d -> 632 -> 633 -> 619 -> 630 -> 631 -> 636 -> 623 -> 624; the 11-25
 08:45Z window read (night 3; add the in-reply loop holds by frame), then my second read of the keeps before 549's go (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
