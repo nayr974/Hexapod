@@ -3141,6 +3141,10 @@ class Brain:
         #: early judgement on Tier B at his turn's commit, its web and memory
         #: lookups, and their holding place (decision 220: live, no knob).
         self.late_context = self._build_late_context()
+        #: BRIEF 646: after a reply it may add one thing -- one Tier B check at
+        #: the same last token, ahead of the appraisal, offering to the agenda
+        #: (decision 220: live, no knob).
+        self.afterthought = self._build_afterthought()
         self.hub.on_robot_overflow = self.engine.on_robot_overflow
         closed = self.engine.reconcile_boot()
         log.info("boot reconcile: %d non-terminal run(s) closed as error", len(closed))
@@ -6777,6 +6781,43 @@ class Brain:
         self.engine.late_context = late
         return late
 
+    def _build_afterthought(self) -> Any:
+        """BRIEF 646: the afterthought check (`turn.afterthought.Afterthought`)
+        on 645's holding place, FIRST on the reply terminal's chain (it is
+        time-bound; the appraisal waits for it), stopped by another reply
+        coming (`RunEngine.afterthought`) and by his onset. None in a brain
+        without a mind (the agenda is the mind's) or an engine."""
+        if self.mind is None or self.engine is None:
+            return None
+        from .turn.afterthought import Afterthought
+
+        cfg = getattr(self.mind, "config", None)
+
+        def resting() -> bool:
+            gates = getattr(self, "gates", None)
+            return bool(gates is not None and gates.rest.quiet)
+
+        after = Afterthought(
+            self.store, self.gateway, getattr(self, "late_context", None),
+            hold=self._speech_hold, resting=resting,
+            now=getattr(self.mind, "now", time.time),
+            session_id=str(getattr(cfg, "session_id", "") or "reachy"))
+        self.engine.afterthought = after
+        appraiser = getattr(self, "exchange_appraisal", None)
+        if appraiser is not None:
+            appraiser.ahead = after.ahead
+        hooks = [h for h in (after.exchange, self.engine.exchange_done) if h is not None]
+
+        def exchange_done(**exchange: Any) -> None:
+            for hook in hooks:
+                try:
+                    hook(**exchange)
+                except Exception:  # noqa: BLE001 - one consumer never costs the other
+                    log.exception("the exchange could not be handed to %r", hook)
+
+        self.engine.exchange_done = exchange_done
+        return after
+
     def _on_speech_onset(self) -> None:
         """BRIEF 602 (decision 216): HIS SPEECH ONSET STOPS A TIER B FOLD UNDER
         WAY. The fold on Tier B shares gx10-2's GPU with his STT, and STT is on
@@ -6798,6 +6839,10 @@ class Brain:
         late = getattr(self, "late_context", None)
         if late is not None:
             late.on_onset()
+        #: BRIEF 646: and the afterthought's check, and an offer not yet said.
+        after = getattr(self, "afterthought", None)
+        if after is not None:
+            after.on_onset()
         #: BRIEF 638: and the answer judgement's, asked again after.
         judge = getattr(self, "curiosity_answers", None)
         if judge is not None:

@@ -5488,7 +5488,35 @@ def _want_subject(candidate: Any) -> str:
         from ..mind_loop.notice import remark
 
         return remark(str(meta.get("event_text")), str(getattr(candidate, "why", "") or ""))
+    #: BRIEF 646: an afterthought is said as the continuation of the reply it
+    #: follows (`afterthought.phrase`: its kind is the item's `why`, its gist
+    #: the verbatim `event_text`).
+    from mind.agenda import AFTERTHOUGHT_ORIGIN
+
+    if str(meta.get("origin") or "") == AFTERTHOUGHT_ORIGIN and str(meta.get("event_text") or ""):
+        from ..turn.afterthought import exchange_of, phrase
+
+        #: The exchange it continues: his turn and the reply as spoken, by the
+        #: reply's run (the item's `event_id`).
+        heard, said = exchange_of(str(meta.get("event_id") or "")) or ("", "")
+        return phrase(str(getattr(candidate, "why", "") or ""), str(meta.get("event_text")),
+                      heard, said)
     return str(meta.get("subject") or "")
+
+
+def continues_exchange(candidate: Any) -> bool:
+    """BRIEF 646: is this want the robot adding to the reply it just gave (an
+    agenda item of origin `afterthought`)? Such a want pays no `W_HIS_TURN`:
+    that damper keeps the robot's OWN subjects off the two minutes after his
+    turn, and an afterthought is that turn's exchange still going -- with the
+    damper it could never clear inside its minute's shelf (22 at his turn, 11
+    a minute later, against a correction's 11 over rung 4's 8)."""
+    if getattr(candidate, "source", "") != "agenda":
+        return False
+    from mind.agenda import AFTERTHOUGHT_ORIGIN
+
+    meta = getattr(candidate, "meta", None) or {}
+    return str(meta.get("origin") or "") == AFTERTHOUGHT_ORIGIN
 
 
 def _look_label(candidate: Any) -> str | None:
@@ -6120,7 +6148,8 @@ class Gate:
         depth = 1.0 - factor
 
         damper_total, damper_why = self._dampers(
-            now=now, muted=muted, unmuted_at=unmuted_at, speaking=speaking)
+            now=now, muted=muted, unmuted_at=unmuted_at, speaking=speaking,
+            his_turn=not continues_exchange(candidate))
         #: **TASK 139.2: THIS WAS THE LITERAL `0.0`.** D1 built the pressure, design
         #: 3.4 says "wants below threshold accumulate rather than vanish", and the one
         #: production call passed zero, so the whole mechanism reached no decision on
@@ -6419,7 +6448,7 @@ class Gate:
         return cause
 
     def _dampers(self, *, now: float, muted: bool, unmuted_at: float | None,
-                 speaking: bool) -> tuple[float, str]:
+                 speaking: bool, his_turn: bool = True) -> tuple[float, str]:
         """The dampers this gate applies, and the one that gets the blame.
 
         `mind/gate.py`'s `dampers` is the mind loop's, keyed to its own state
@@ -6453,7 +6482,8 @@ class Gate:
         #: not left in the inner life, because this gate is now the one place
         #: every want is priced -- a mull included -- and a door inside one
         #: faculty is the second decider 83 removed.
-        his = self._his_turn_damper(now)
+        #: BRIEF 646: not on an afterthought (`continues_exchange`).
+        his = self._his_turn_damper(now) if his_turn else 0.0
         if his > 0.0:
             total += his
             why = why or "his_turn"
