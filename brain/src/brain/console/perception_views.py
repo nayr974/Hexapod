@@ -90,6 +90,8 @@ from ..row_keys import (
     PERSON_LEAVE,
     PERSON_MINTED,
     PERSON_REAPPEAR,
+    POSE_MEASURED_PITCH_DEG,
+    POSE_MEASURED_YAW_DEG,
     POSE_MOVING,
     POSE_PITCH_DEG,
     POSE_RECEIVED_AT,
@@ -1027,15 +1029,27 @@ def _head(store: Any, at: float) -> dict[str, Any]:
     """
     out: dict[str, Any] = {"yaw_deg": None, "pitch_deg": None, "moving": None,
                            "age_s": None, "hfov_deg": HEAD_CAMERA_HFOV_DEG,
-                           "fresh_s": HEAD_POSE_FRESH_S, "absent": None}
+                           "fresh_s": HEAD_POSE_FRESH_S, "absent": None,
+                           "source": None}
     pose = _state(store, BODY_POSE_STATE_KEY, [])
     if pose is None:
         out["absent"] = "state.body_pose has no row: the body has sent no pose"
         return out
     received = _num_or_none(pose.get(POSE_RECEIVED_AT))
     out["age_s"] = None if received is None else round(max(0.0, at - received), 3)
-    out["yaw_deg"] = _num_or_none(pose.get(POSE_YAW_DEG))
-    out["pitch_deg"] = _num_or_none(pose.get(POSE_PITCH_DEG))
+    # BRIEF 639c: where the head IS -- the measured pose on the row -- and the
+    # SENT pose only when the row carries none, marked in `source`. The cone
+    # and the look (`head_yaw_now`) are bearings; composed with the sent pose
+    # they are wrong by every degree the head failed to follow.
+    measured_yaw = _num_or_none(pose.get(POSE_MEASURED_YAW_DEG))
+    measured_pitch = _num_or_none(pose.get(POSE_MEASURED_PITCH_DEG))
+    if measured_yaw is not None and measured_pitch is not None:
+        out["yaw_deg"], out["pitch_deg"] = measured_yaw, measured_pitch
+        out["source"] = "measured"
+    else:
+        out["yaw_deg"] = _num_or_none(pose.get(POSE_YAW_DEG))
+        out["pitch_deg"] = _num_or_none(pose.get(POSE_PITCH_DEG))
+        out["source"] = "sent"
     moving = pose.get(POSE_MOVING)
     out["moving"] = moving if isinstance(moving, bool) else None
     if out["yaw_deg"] is None:

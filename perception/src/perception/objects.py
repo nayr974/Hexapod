@@ -116,6 +116,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
+from .body_pose import SOURCE_SENT, FramePose
 from .detect_objects import DEFAULT_IMGSZ, ObjectDetection, ObjectDetector
 from .ingest_head import FrameSlot
 from .persistence import (
@@ -366,6 +367,10 @@ class ObjectEntity:
     #: Set in exactly the places `head_yaw_deg` is set, for the same reason,
     #: and `None` whenever that is `None`.
     head_pose_age_s: float | None = None
+    #: BRIEF 639c: what `head_yaw_deg` was taken from -- `measured`, `sent`
+    #: (the fallback, marked) or None (no pose, or a rehydrated row, whose
+    #: `entities` columns do not say).
+    head_pose_source: str | None = None
 
     def __post_init__(self) -> None:
         if self.bearing is None:
@@ -381,7 +386,8 @@ class ObjectEntity:
 
     def see(self, det: ObjectDetection, now: float, frame_wh: tuple[int, int],
             *, head_yaw_deg: float | None,
-            head_pose_age_s: float | None = None) -> None:
+            head_pose_age_s: float | None = None,
+            head_pose_source: str | None = None) -> None:
         """One sighting, bookkeeping only. The ramp is the caller's.
 
         `head_yaw_deg` is keyword-only and has NO DEFAULT on purpose (task
@@ -406,6 +412,7 @@ class ObjectEntity:
         #: With the bearing, never apart from it. See the field's comment.
         self.head_yaw_deg = head_yaw_deg
         self.head_pose_age_s = head_pose_age_s
+        self.head_pose_source = head_pose_source
         self.cell = grid_cell(det.bbox, frame_wh)
         self.score = max(self.score, det.score)
         self.head_positions_since_seen = 0
@@ -466,6 +473,10 @@ class ObjectCounters:
     #: first tick. Beside the total and never instead of it
     #: (`row_keys.OBJECT_RE_MINTS_REHYDRATED`).
     re_mints_rehydrated: int = 0
+    #: BRIEF 639c: detector runs composed with the measured head / with the
+    #: sent pose (the fallback), one per `_head_pose` call.
+    poses_measured: int = 0
+    poses_sent: int = 0
     #: BRIEF 414 (4): `ObjectModel.releaves_suppressed`, mirrored -- keys that
     #: came back already forgotten and were forgotten again with no row.
     releaves_suppressed: int = 0
@@ -772,7 +783,8 @@ class ObjectModel:
     def sight(self, detections: list[ObjectDetection], now: float,
               frame_wh: tuple[int, int],
               head_yaw_deg: float | None = None,
-              head_pose_age_s: float | None = None) -> None:
+              head_pose_age_s: float | None = None,
+              head_pose_source: str | None = None) -> None:
         """One detector frame. rules 1, "Per-frame boost once".
 
         TASK 151: `head_yaw_deg` is the head pose THESE detections were taken
@@ -806,11 +818,13 @@ class ObjectModel:
                     frame_w=float(frame_wh[0]),
                     head_yaw_deg=head_yaw_deg,
                     head_pose_age_s=head_pose_age_s,
+                    head_pose_source=head_pose_source,
                 )
                 self.entities[entity.key] = entity
             else:
                 entity.see(det, now, frame_wh, head_yaw_deg=head_yaw_deg,
-                           head_pose_age_s=head_pose_age_s)
+                           head_pose_age_s=head_pose_age_s,
+                           head_pose_source=head_pose_source)
                 if boost:
                     entity.persistence = sight_object(entity.persistence)
             claimed.add(entity.key)
@@ -1162,7 +1176,8 @@ class ObjectsStage:
         head, head_age = self._head_pose(self._wall())
         self.model.sight(found, now, (int(w), int(h)),
                          head_yaw_deg=None if head is None else head.yaw_deg,
-                         head_pose_age_s=None if head is None else head_age)
+                         head_pose_age_s=None if head is None else head_age,
+                         head_pose_source=None if head is None else head.source)
         # BRIEF 414 (4): THE STAGE SAW SOMETHING when an ADMITTED object was
         # sighted on this run -- not on a raw detection: in the 11-08 dark
         # (15:02 to 16:28Z) the detector returned a sparse low-confidence box
@@ -1294,20 +1309,36 @@ class ObjectsStage:
         """The pose to compensate with, and how old it is. TASK 111 D.1.
 
         `room.RoomStage._head_pose`, verbatim in behaviour and for its reason:
-        `PoseReader.latest` is the one place the `POSE_STALE_S` judgement is
-        made, for every consumer. A second staleness rule here is how the
-        roster and the object rows end up disagreeing about whether there was a
-        pose on a tick.
+        `PoseReader.frame_pose` is the one place the pose is chosen (BRIEF
+        639c) -- the MEASURED head, since the camera sees from where the head
+        is and with the head frozen the SENT pose is wrong by every degree it
+        failed to follow; else the sent pose, MARKED (`FramePose.source`, on
+        `ObjectEntity.head_pose_source` and the `room_now.objects[]` row's
+        `pose_source`, counted `poses_measured` / `poses_sent`) -- and
+        `POSE_STALE_S` is judged inside it. A second rule here is how the
+        roster and the object rows end up disagreeing about which pose there
+        was on a tick.
 
         `wall` is this tick's `time.time()` and is the ONLY clock that may be
         differenced against the row's `received_at`; see `body_pose.py`.
         """
         if self.pose is None:
             return None, None
-        head = self.pose.latest(now=wall)
+        reader = getattr(self.pose, "frame_pose", None)
+        if callable(reader):
+            head = reader(wall)
+        else:
+            sent = self.pose.latest(now=wall)
+            head = (None if sent is None else FramePose(
+                yaw_deg=sent.yaw_deg, pitch_deg=sent.pitch_deg, source=SOURCE_SENT,
+                age_s=sent.age_s(now=wall)))
         if head is None:
             return None, None
-        return head, round(head.age_s(now=wall), 4)
+        if head.source == SOURCE_SENT:
+            self.counters.poses_sent += 1
+        else:
+            self.counters.poses_measured += 1
+        return head, round(head.age_s, 4)
 
     def entity_rows(self) -> dict[str, dict[str, Any]]:
         """One row per ADMITTED object. Columns: exactly what the ACL allows.

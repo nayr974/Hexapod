@@ -779,6 +779,8 @@ class RoomStage:
                     "head_yaw_deg": (None if e.head_yaw_deg is None
                                      else round(e.head_yaw_deg, 2)),
                     "pose_age_s": e.head_pose_age_s,
+                    # BRIEF 639c: `measured`, `sent` (marked) or None.
+                    "pose_source": getattr(e, "head_pose_source", None),
                 })
             return out
         except Exception:  # noqa: BLE001

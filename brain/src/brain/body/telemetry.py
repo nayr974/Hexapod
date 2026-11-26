@@ -578,6 +578,7 @@ class BodyTelemetry:
         self.sensors_seen = 0
         self.doas = 0
         self._head_yaw: float | None = None
+        self._head_yaw_source: str | None = None
         self.errors = 0
         #: TASK 145. The `status` frame's head-speed budget, held for
         #: `/health` and for nothing else -- no row is written and no
@@ -787,7 +788,12 @@ class BodyTelemetry:
             measured_age_ms=measured.get("age_ms"),
         )
         self._set("state", BODY_POSE_STATE_KEY, row)
-        self._head_yaw = row[POSE_YAW_DEG]
+        # BRIEF 639c: the DoA's head yaw is where the head IS (a DoA in the head
+        # frame is a bearing only with the head it was heard through), the
+        # sent pose only when the frame carried no measurement -- marked.
+        measured_yaw = row[POSE_MEASURED_YAW_DEG]
+        self._head_yaw = row[POSE_YAW_DEG] if measured_yaw is None else measured_yaw
+        self._head_yaw_source = "sent" if measured_yaw is None else "measured"
         if self.on_pose is not None:
             try:
                 self.on_pose(row[POSE_YAW_DEG], data.get("pitch_deg") or 0.0,
@@ -1021,6 +1027,8 @@ class BodyTelemetry:
             "doa_deg": float(doa),
             "doa_confidence": confidence,
             "head_yaw_deg": self._head_yaw,
+            # BRIEF 639c: `measured`, `sent` (the fallback) or None (no pose).
+            "head_yaw_source": self._head_yaw_source,
         })
         if self.on_doa is not None:
             try:

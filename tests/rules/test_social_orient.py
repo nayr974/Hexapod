@@ -86,8 +86,11 @@ def test_a_sensors_frame_with_a_bearing_writes_one_doa_row(tmp_path) -> None:
     assert row["doa_deg"] == 75.0
     assert row["doa_confidence"] is None
     assert row["head_yaw_deg"] == 12.0, "the bearing is recorded with where the head was"
+    # BRIEF 639c: and which pose that head yaw is (`sent` here: the frame
+    # this test feeds carries no measurement).
     assert set(row) == {bk.EVENT, "session_id", "ts", "doa_deg", "doa_confidence",
-                        "head_yaw_deg"}
+                        "head_yaw_deg", "head_yaw_source"}
+    assert row["head_yaw_source"] == "sent"
     assert telemetry.snapshot()["sensors"] == 1 and telemetry.snapshot()["doas"] == 1
 
 

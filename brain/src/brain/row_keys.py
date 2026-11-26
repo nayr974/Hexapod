@@ -2149,6 +2149,8 @@ ROOM_OBJECTS_WRITES: frozenset[str] = frozenset({
     OBJECT_KEY, OBJECT_LABEL, OBJECT_CONFIDENCE, OBJECT_BEARING_RAD,
     OBJECT_BEARING_DEG, ROSTER_FRAME,
     ROSTER_YAW_DEG, ROSTER_YAW_FRAME, ROSTER_HEAD_YAW_DEG, ROSTER_POSE_AGE_S,
+    # BRIEF 639c: which pose the compensation used, as on `roster[]`.
+    ROSTER_POSE_SOURCE,
 })
 
 #: `console/perception_views.py:room` marks each durable `entities` object row
