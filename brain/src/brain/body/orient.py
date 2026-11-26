@@ -185,7 +185,14 @@ class OrientReflex:
             self.counts["refractory"] += 1
             return False
         target = max(-YAW_MAX_DEG, min(YAW_MAX_DEG, base + heard))
-        if not self.relay.set_policy(Orient(yaw_deg=round(target, 1), ttl_s=ORIENT_TTL_S),
+        #: BRIEF 640: the turn toward a sound searches for a face it cannot see
+        #: yet, so it looks where one would be: the idle head's upward centre,
+        #: weighted by where faces have been found at that bearing.
+        look_pitch = getattr(self.relay.policy, "look_pitch", None)
+        pitch = float(look_pitch(target, at)) if callable(look_pitch) else 0.0
+        if not self.relay.set_policy(Orient(yaw_deg=round(target, 1),
+                                            pitch_deg=round(pitch, 1),
+                                            ttl_s=ORIENT_TTL_S),
                                      now=at):
             return False
         self.last_orient_at = at

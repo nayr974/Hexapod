@@ -3281,6 +3281,18 @@ class Brain:
             #: BRIEF 469: and every pose back to the relay, whose Follow opens
             #: a new look only after the head settled on the last one.
             self.body_telemetry.on_pose = self.gaze_relay.note_pose
+            #: BRIEF 640: the face map reads back the settled looks on a face
+            #: (`body.pose` edge rows) of the last `FACE_MAP_SEED_S`, off the
+            #: loop, so a restart keeps where faces have been found. The live
+            #: learning is `note_pose`'s, just wired above.
+            from .body.gaze_policy import FACE_MAP_SEED_S
+            from .body.telemetry import settled_face_poses
+
+            seed_at = time.time()
+            face_rows = await asyncio.to_thread(
+                settled_face_poses, self.store, seed_at - FACE_MAP_SEED_S)
+            log.info("gaze relay: face map read back %d settled look(s) on a face",
+                     self.gaze_relay.policy.seed_face_map(face_rows, seed_at))
             log.info("gaze relay: policy %s (BRAIN_GAZE_POLICY=%s)",
                      self.gaze_relay.policy.policy.kind,
                      "1" if cfg.gaze_policy else "0")

@@ -227,9 +227,46 @@ POLICY_ENV = "BRAIN_GAZE_POLICY"
 #: The head's reach for an explore target, in degrees either side. `idle.py`'s
 #: `REFRESH_YAW_MAX_RAD` (60 deg), the body's own number for the same job.
 YAW_MAX_DEG = 60.0
-#: The pitch band an explore target is drawn from: a little down to a little
-#: up, so the room is scanned at the height things and people are.
-PITCH_RANGE_DEG = (-6.0, 10.0)
+#: BRIEF 640 (decision 240; Ryan, 2026-11-25: "I'd like to add a slight upward
+#: looking bias towards looking around. The robot is usually below any people
+#: around it not directly at head-height"). THE CENTRE OF EVERY IDLE VERTICAL
+#: CHOICE, in the gaze target's frame (contract 4.10, `+pitch_deg = UP`). In
+#: that frame a pitch is the elevation of the thing looked at: perception sends
+#: a face at its measured elevation (`perception/gaze.py:head_frame_target`,
+#: through the MEASURED pose) and the head is commanded there, so 0.0 is level
+#: and this is 8 degrees above it -- the planning session's starting figure.
+#: The head's own rest pose is the body's and is not this (`SLEEP_PITCH_DEG`).
+#: Against the head camera's vertical field (`camera_vertical_field_deg`,
+#: 65.8 deg, so 32.9 either side of the camera's axis): the head stands lower
+#: than its target by the body's 5 deg pitch offset and 0.95 gain
+#: (`headframe.py`), so at this centre the camera's axis is about 2.6 deg above
+#: level and the frame's top edge about 35.5 deg up, where before 640 (centre
+#: +2) they were 3.1 deg below level and 29.8 up.
+PITCH_CENTRE_DEG = 8.0
+#: The spread about that centre, unchanged: the band before 640 was -6 to +10.
+PITCH_SPREAD_DEG = 16.0
+#: The pitch band an explore target is drawn from before the face map holds
+#: enough (`FaceMap`): 0 to 16 deg, centred `PITCH_CENTRE_DEG` up.
+PITCH_RANGE_DEG = (PITCH_CENTRE_DEG - PITCH_SPREAD_DEG / 2.0,
+                   PITCH_CENTRE_DEG + PITCH_SPREAD_DEG / 2.0)
+#: BRIEF 640: no idle choice, biased or learned, asks for a pitch past this. The
+#: body's limiter (629c) is the authority and clips whatever reaches it; this
+#: keeps the idle head's ASK inside the limiter's position bound, never the
+#: other way round: 30 deg through the body's `TARGET_GAIN` (0.95) is 0.497 rad
+#: of pitch channel, under its 0.6 rad soft limit with the mood posture's
+#: 0.045 on top (`tests/rules/test_640_*` holds it against the body's numbers).
+PITCH_REACH_DEG = 30.0
+
+
+def camera_vertical_field_deg() -> float:
+    """BRIEF 640: the head camera's vertical field, derived, never typed.
+
+    The same 98 deg horizontal field (`frame_half_angle_deg`) over the 16:9
+    frame every branch of the Pi's graph serves (`perception/pixel_scale.py`,
+    2304x1296): `2 atan(tan(49 deg) * 9 / 16)`, 65.8 deg.
+    """
+    half = math.radians(frame_half_angle_deg())
+    return math.degrees(2.0 * math.atan(math.tan(half) * 9.0 / 16.0))
 #: How fast an EXPLORE (or `Away`) target moves: HALF `idle.py`'s
 #: `REFRESH_SLEW_DEG_PER_S` (35 deg/s), which is where this started. The relay
 #: steps the target toward the goal at this rate rather than jumping, so the
@@ -742,7 +779,15 @@ class Buckets:
         if index is not None:
             self.swept_at[index] = at
 
-    def coldest(self, at: float, *, exclude: float | None = None) -> float:
+    def coldest(self, at: float, *, exclude: float | None = None,
+                weight: Callable[[int], float] | None = None) -> float:
+        """The longest un-swept reachable bucket's centre.
+
+        BRIEF 640: `weight` (the face map's `yaw_weight`, or None) multiplies
+        each bucket's age, so a bucket where faces are found wins sooner. It
+        never removes one: an empty bucket still wins once it is old enough,
+        and a never-swept one (age infinite) still wins outright.
+        """
         best: int | None = None
         best_age = -1.0
         for index in range(N_BUCKETS):
@@ -753,6 +798,8 @@ class Buckets:
                 continue
             swept = self.swept_at[index]
             age = math.inf if swept is None else at - swept
+            if weight is not None and math.isfinite(age):
+                age *= weight(index)
             if age > best_age:
                 best, best_age = index, age
         if best is None:
@@ -761,6 +808,130 @@ class Buckets:
             side = -1.0 if (exclude or 0.0) >= 0.0 else 1.0
             return side * YAW_MAX_DEG
         return self.centre(best)
+
+
+#: ---- BRIEF 640: WHERE FACES HAVE BEEN FOUND ----------------------------------
+#:
+#: Ryan's second half of decision 240: "or some other algorithm for looking up
+#: more frequently". The idle head's choice is weighted by a slowly learned,
+#: slowly fading map of the directions and elevations at which the head has
+#: come to rest on a face. THE SOURCE IS THE `body.pose` LEDGER ROW (source
+#: `gateway`, writer `brain.body`, `telemetry.BodyTelemetry.pose`): an edge row
+#: with `moving` false (`edge` "moving": the head came to rest) under policy
+#: `follow` with a `who` is one look that settled on a face, at its `yaw_deg`
+#: and `pitch_deg`. Live, the same edge reaches `GazePolicyDriver.note_pose`
+#: from the same telemetry call; at a start the rows of the last
+#: `FACE_MAP_SEED_S` are read back (`telemetry.settled_face_poses`), so a
+#: restart keeps what was learned.
+#:
+#: A WEIGHTING, NEVER A RULE: no counter, timer or cap decides where the head
+#: may look. The map shifts the centre of the pitch draw (the spread is the
+#: same) and multiplies each yaw bucket's age; the head still goes everywhere
+#: it went before, only more often where faces are.
+
+#: How fast the map fades: each look's weight halves every day, so a robot
+#: moved to a new desk has re-learned most of its map in two days of company.
+FACE_MAP_HALF_LIFE_S = 86400.0
+#: How much the map must hold, in settled looks (faded), before it weighs
+#: anything; below it the upward centre alone applies. Also the weight the
+#: upward centre carries against the map once it does (a prior of this many
+#: looks), so a bucket with a handful of faces moves the centre a little and
+#: one with hundreds moves it to where they were. Live gx10-1 wrote 45,042 such
+#: rows in the four days to 2026-11-26 (about 11,000 a day), so with company
+#: this is minutes; for a robot just unpacked it is a few minutes of faces.
+FACE_MAP_ENOUGH = 50.0
+#: How far back a start reads the rows: four half-lives, past which a look
+#: weighs under a sixteenth.
+FACE_MAP_SEED_S = 4.0 * FACE_MAP_HALF_LIFE_S
+#: A `body.pose` row is the pose the body SENT, offset included
+#: (`body/motion/headframe.py`): `pose = TARGET_GAIN * target - offset`, the
+#: body's `motion/gaze.py:TARGET_GAIN` (0.95) and `motion/manager.py:
+#: HEAD_PITCH_OFFSET_RAD` (5 deg). Declared, not imported (`brain` does not
+#: import `body`), and held equal to the body's by `tests/rules/test_640_*`.
+BODY_TARGET_GAIN = 0.95
+POSE_PITCH_OFFSET_DEG = 5.0
+
+
+def target_of_pose(yaw_deg: float, pitch_deg: float) -> tuple[float, float]:
+    """BRIEF 640: the gaze target (contract 4.10) that put the head at a
+    `body.pose` -- the frame the map learns and the idle head chooses in."""
+    return (float(yaw_deg) / BODY_TARGET_GAIN,
+            (float(pitch_deg) + POSE_PITCH_OFFSET_DEG) / BODY_TARGET_GAIN)
+
+
+class FaceMap:
+    """BRIEF 640: per yaw bucket (`Buckets`'), the faded count of settled
+    looks on a face and the faded sum of their elevations. Fades lazily: every
+    read or write first ages the whole map to its instant."""
+
+    def __init__(self, half_life_s: float = FACE_MAP_HALF_LIFE_S) -> None:
+        self.half_life_s = float(half_life_s)
+        self.weight = [0.0] * N_BUCKETS
+        self.pitch_sum = [0.0] * N_BUCKETS
+        self.at: float | None = None
+        #: Looks learned live and read back at a start, for `/health`.
+        self.learned = 0
+        self.seeded = 0
+
+    def _fade_to(self, at: float) -> None:
+        if self.at is None:
+            self.at = at
+            return
+        if at <= self.at:
+            return
+        k = 0.5 ** ((at - self.at) / self.half_life_s)
+        self.weight = [w * k for w in self.weight]
+        self.pitch_sum = [p * k for p in self.pitch_sum]
+        self.at = at
+
+    def learn(self, yaw_deg: float, pitch_deg: float, at: float) -> bool:
+        """One look that settled on a face, in the gaze target's frame. A look
+        older than the map's clock (a row read back) weighs what it has faded
+        to. False when its bearing is outside every bucket."""
+        index = Buckets.index_for(float(yaw_deg))
+        if index is None or not math.isfinite(pitch_deg):
+            return False
+        self._fade_to(float(at))
+        w = 0.5 ** (max(0.0, float(self.at) - float(at)) / self.half_life_s)
+        pitch = max(-PITCH_REACH_DEG, min(PITCH_REACH_DEG, float(pitch_deg)))
+        self.weight[index] += w
+        self.pitch_sum[index] += w * pitch
+        return True
+
+    def mass(self, at: float) -> float:
+        self._fade_to(float(at))
+        return sum(self.weight)
+
+    def enough(self, at: float) -> bool:
+        return self.mass(at) >= FACE_MAP_ENOUGH
+
+    def centre_deg(self, yaw_deg: float, at: float) -> float:
+        """The centre of the pitch draw at this bearing: `PITCH_CENTRE_DEG`
+        until the map holds enough, then the bucket's faces against the whole
+        map's, each against a prior of `FACE_MAP_ENOUGH` looks."""
+        if not self.enough(at):
+            return PITCH_CENTRE_DEG
+        prior = FACE_MAP_ENOUGH
+        whole = (sum(self.pitch_sum) + prior * PITCH_CENTRE_DEG) / (sum(self.weight) + prior)
+        index = Buckets.index_for(float(yaw_deg))
+        if index is None:
+            return whole
+        return (self.pitch_sum[index] + prior * whole) / (self.weight[index] + prior)
+
+    def yaw_weight(self, at: float) -> Callable[[int], float] | None:
+        """The multiplier on each yaw bucket's age: `1 + n * share`, n the
+        reachable buckets, so an even map changes no choice and a bucket with
+        every face is n + 1 times as eager. None until the map holds enough."""
+        if not self.enough(at):
+            return None
+        total = sum(self.weight)
+        n = sum(1 for i in range(N_BUCKETS) if abs(Buckets.centre(i)) <= YAW_MAX_DEG)
+        weight = list(self.weight)
+        return lambda index: 1.0 + n * weight[index] / total
+
+    def snapshot(self, at: float) -> dict[str, Any]:
+        return {"looks": round(self.mass(at), 1), "enough": self.enough(at),
+                "learned": self.learned, "seeded": self.seeded}
 
 
 @dataclass
@@ -1009,6 +1180,11 @@ class GazePolicyDriver:
         self.claimed_until: float | None = None
         self.counts = DriverCounts()
         self.buckets = Buckets()
+        #: BRIEF 640: where faces have been found. Learned live in `note_pose`
+        #: and read back at a start (`seed_face_map`); weighs every idle choice.
+        self.face_map = FaceMap()
+        #: BRIEF 640: the last pose's `moving`, for the edge a settled look is.
+        self._pose_was_moving: bool | None = None
         self.policy: Policy = policy
         self.previous: Policy = FOLLOW_ANY
         self.since = float(at)
@@ -1516,6 +1692,15 @@ class GazePolicyDriver:
         """
         at = float(at)
         self._pose_seen_at = at
+        #: BRIEF 640: a head that came to rest on a face it was following is
+        #: one look for the face map -- the live twin of the `body.pose` edge
+        #: row `seed_face_map` reads back.
+        was, self._pose_was_moving = self._pose_was_moving, bool(moving)
+        if (was and not moving and isinstance(self.policy, Follow)
+                and self._sent_a_face(at) and yaw_deg is not None
+                and pitch_deg is not None):
+            if self.face_map.learn(*target_of_pose(yaw_deg, pitch_deg), at):
+                self.face_map.learned += 1
         moved = self._follow_moved_at
         if moved is None or self._follow_settled_at is not None or at < moved:
             return
@@ -2208,8 +2393,18 @@ class GazePolicyDriver:
                 # room in the same order when sleepy -- just over a narrower
                 # arc. Each `rng` draw happens before its scaling, so the
                 # sequence a seeded test sees is the sequence at any depth.
-                self.goal_yaw = self.buckets.coldest(at, exclude=exclude) * factor
-                self.goal_pitch = self.rng.uniform(*PITCH_RANGE_DEG) * factor
+                #:
+                #: BRIEF 640: THE ONE IDLE CHOOSER OF A BEARING, shared by
+                #: `Explore`, `Away` and the look aside. The bucket is weighted
+                #: by the face map and the pitch is drawn about the upward
+                #: centre, moved toward where faces were found at that bearing;
+                #: the draw itself (one `rng.uniform` over the same spread) is
+                #: the same draw, so the sequence is the same sequence.
+                full_yaw = self.buckets.coldest(
+                    at, exclude=exclude, weight=self.face_map.yaw_weight(at))
+                self.goal_yaw = full_yaw * factor
+                draw = self.rng.uniform(*PITCH_RANGE_DEG)
+                self.goal_pitch = self._idle_pitch(full_yaw, draw, at) * factor
                 self._next_goal_at = at + self.rng.uniform(*period) / factor
                 #: ONE PER DISTINCT GOAL, AND IT HAS TO BE IN *THIS* BRANCH.
                 #: The enclosing `if` is not "a goal was minted" -- at factor 0
@@ -2238,6 +2433,34 @@ class GazePolicyDriver:
                 if self.policy.kind == "explore":
                     self.counts.explore_goals += 1
         return self._step_and_push(at, factor=factor)
+
+    def _idle_pitch(self, yaw_deg: float, draw: float, at: float) -> float:
+        """BRIEF 640: a pitch drawn about `PITCH_CENTRE_DEG`, its centre moved
+        to the face map's at `yaw_deg`, inside `PITCH_REACH_DEG`."""
+        shifted = draw + self.face_map.centre_deg(yaw_deg, at) - PITCH_CENTRE_DEG
+        return max(-PITCH_REACH_DEG, min(PITCH_REACH_DEG, shifted))
+
+    def look_pitch(self, yaw_deg: float, at: float) -> float:
+        """BRIEF 640: where to look vertically at a bearing chosen without a
+        face -- the orient reflex's turn toward a sound: the centre of the idle
+        draw there, upward and weighted by the face map, inside reach."""
+        centre = self.face_map.centre_deg(float(yaw_deg), float(at))
+        return max(-PITCH_REACH_DEG, min(PITCH_REACH_DEG, centre))
+
+    def seed_face_map(self, rows: Any, at: float) -> int:
+        """BRIEF 640: the start's read-back of settled looks on a face, as
+        `(epoch_s, pose_yaw_deg, pose_pitch_deg)` (`telemetry.
+        settled_face_poses`), each faded to `at`. Returns how many it took."""
+        self.face_map._fade_to(float(at))
+        taken = 0
+        for when, yaw, pitch in rows or ():
+            try:
+                if self.face_map.learn(*target_of_pose(yaw, pitch), float(when)):
+                    taken += 1
+            except (TypeError, ValueError):
+                continue
+        self.face_map.seeded += taken
+        return taken
 
     def _step_and_push(self, at: float, *, factor: float = 1.0,
                        rate: float | None = None) -> Frame | None:
@@ -2293,6 +2516,8 @@ class GazePolicyDriver:
             "glances": self.glances,
             "glances_refused": self.glances_refused,
             "focus_known": len(self._focus_history),
+            #: BRIEF 640: how much the face map holds and whether it weighs.
+            "face_map": self.face_map.snapshot(at),
             "last_error": self.last_error,
         }
 
@@ -2311,6 +2536,16 @@ __all__ = [
     "is_release",
     "GLANCE_KEY_SPACES",
     "EXPLORE_PERIOD_S",
+    "FACE_MAP_ENOUGH",
+    "FACE_MAP_HALF_LIFE_S",
+    "FACE_MAP_SEED_S",
+    "FaceMap",
+    "PITCH_CENTRE_DEG",
+    "PITCH_RANGE_DEG",
+    "PITCH_REACH_DEG",
+    "PITCH_SPREAD_DEG",
+    "camera_vertical_field_deg",
+    "target_of_pose",
     "FOLLOW_ANY",
     "FOLLOW_CAPTURE_SANE_S",
     "FOLLOW_DEADBAND_DEG",

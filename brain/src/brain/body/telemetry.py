@@ -485,6 +485,49 @@ def _measured_keys(yaw: float | None, pitch: float | None, ts: str | None,
             POSE_MEASURED_AGE_MS: float(age_ms)}
 
 
+#: BRIEF 640: the settled looks on a face, read back for the gaze policy's face
+#: map (`gaze_policy.FaceMap`). This module writes the rows, so it reads them.
+#: The id bound comes off `ledger_source_ts` and the scan is
+#: `ledger_source_event_id`'s range (measured on gx10-1 2026-11-26: 45,042 rows
+#: over four days in 0.16 s).
+SETTLED_FACE_SQL = (
+    "SELECT ts, json_extract(json, '$.yaw_deg'), json_extract(json, '$.pitch_deg') "
+    "FROM ledger WHERE source = ? AND json_extract(json, '$.event') = ? AND id >= ? "
+    "AND json_extract(json, '$.moving') = 0 AND json_extract(json, '$.edge') = 'moving' "
+    "AND json_extract(json, '$.policy') = 'follow' "
+    "AND json_extract(json, '$.who') IS NOT NULL ORDER BY id DESC")
+SETTLED_FACE_FROM_SQL = "SELECT min(id) FROM ledger WHERE source = ? AND ts >= ?"
+
+
+def settled_face_poses(store: Any, since: float) -> list[tuple[float, float, float]]:
+    """BRIEF 640: `(epoch_s, yaw_deg, pitch_deg)` of every `body.pose` edge row
+    at or after `since` (epoch seconds) on which the head came to rest
+    following a named face. Empty when there are none or the ledger cannot be
+    read: an empty map is the upward centre alone, never a fault. Not on the
+    loop (`Store.read_sql`)."""
+    import datetime as _dt
+
+    cut = _dt.datetime.fromtimestamp(float(since), tz=_dt.UTC).strftime("%Y-%m-%dT%H:%M:%S")
+    try:
+        first = store.read_sql(SETTLED_FACE_FROM_SQL, (LEDGER_SOURCE, cut))
+        lo = first[0][0] if first else None
+        if lo is None:
+            return []
+        rows = store.read_sql(SETTLED_FACE_SQL, (LEDGER_SOURCE, BODY_POSE_EVENT, lo))
+    except Exception:  # noqa: BLE001 - the map is a weighting, a failed read is none
+        log.warning("body telemetry: the settled face poses could not be read",
+                    exc_info=True)
+        return []
+    out: list[tuple[float, float, float]] = []
+    for ts, yaw, pitch in rows:
+        try:
+            when = _dt.datetime.fromisoformat(str(ts).replace("Z", "+00:00")).timestamp()
+            out.append((when, float(yaw), float(pitch)))
+        except (TypeError, ValueError):
+            continue
+    return out
+
+
 class BodyTelemetry:
     """One per brain process, shared by every connection of every session.
 
@@ -1562,4 +1605,5 @@ __all__ = [
     "BodyTelemetry",
     "body_pose_row",
     "head_speed_counters",
+    "settled_face_poses",
 ]
