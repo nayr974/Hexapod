@@ -119,6 +119,11 @@ ARMS: tuple[tuple[str, str, str, Any], ...] = (
     ("GET", "/api/ledger", "/api/ledger?source=gateway&event=body.doa", None),
     ("GET", "/api/ledger", "/api/ledger?source=gateway&kind=gate", None),
     ("GET", "/api/ledger", "/api/ledger?source=gateway&event=body.doa&days=7", None),
+    #: BRIEF 649 SLICE 4: the four views over the social layer's rows.
+    ("GET", "/api/mind/agenda", "/api/mind/agenda", None),
+    ("GET", "/api/social/speaking_up", "/api/social/speaking_up?limit=10&days=2", None),
+    ("GET", "/api/social/addressing", "/api/social/addressing", None),
+    ("GET", "/api/mind/questions", "/api/mind/questions", None),
     ("GET", "/api/health", "/api/health", None),
     ("GET", "/api/knobs", "/api/knobs", None),
     ("GET", "/api/mind/affect", "/api/mind/affect", None),

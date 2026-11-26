@@ -48,6 +48,10 @@ Every store table (`docs/contracts/store.md`) is readable:
 | `GET /api/turns?session=&since=&limit=` | the transcript. *(task 188)* **One session's, and the conversational one unless asked.** Absent, empty and `conversation` all mean the gateway's own session (`BRAIN_SESSION_ID`); `all` is every session; anything else is that session alone. The answer carries the `session` it read, so a page can show which transcript it is showing. Until 188 an absent `session` meant NO filter, so every one of the store's 36 sessions -- the inner life among them -- rendered in the conversation view |
 | `GET /api/jobs?stamps=` | jobs with schedule, last run, after-guard state. *(task 21 Part D.3, added)* The nightly window's completion stamps (`nightly:<faculty>@<date>`, `weekly:<faculty>@<sunday>`) are **excluded by default**; `?stamps=1` includes them, and `stamps_hidden` counts what was left out |
 | `GET /api/ledger?source=&event=&kind=&days=&since=&limit=` | any ledger source; *(brief 649 slice 3, added)* one source's rows **by event** or **by kind**, with a **count per UTC day** of each named event — see "The ledger by event and by kind" below. An unknown `source` is **400** (it answered an empty page until slice 3) |
+| `GET /api/mind/agenda?limit=&days=` | *(brief 649 slice 4, added)* what it means to bring up: `state.mind.agenda`'s items in the decider's order, each with what holds it down, the families and topics that are cooling, the `agenda.*` and `mind.say` rows, and a count per UTC day — see "The agenda, speaking up, addressing and the questions" below |
+| `GET /api/social/speaking_up?limit=&days=` | *(brief 649 slice 4, added)* what it did unprompted and what it held or declined: the one decider's state and each of its rows as a sentence |
+| `GET /api/social/addressing?limit=&days=` | *(brief 649 slice 4, added)* was that for me, in full: the addressing state with the wall time it was entered, each gate decision as a sentence, today's lines taken and left, the dismissals |
+| `GET /api/mind/questions?limit=&days=` | *(brief 649 slice 4, added)* the questions it keeps for him, every open curiosity by how it will be settled, what it has worked out for itself, the questions he answered and each judgement of his words |
 | `GET /api/mind/affect?days=` | *(task 23 Part A, added)* mood, soma and drives over time: the last 24 h at the engines' own cadence and the last `days` (default 30, 1..365) at one point per service day, plus the events that moved them and the current `state` rows. `days` out of range is 422, not a silent clamp |
 | `GET /api/mind/route?since=&limit=` | *(task 23 Part A, added)* the route decisions with the fields `docs/rules/mind-inner-voice.md` names — floor score, route pressure, identity gates — carried under their own names, each row linked to its `run_id`/`session_id`, plus the durable intents split open/resolved/expired. *(354)* `made`: the newest `mind.made` rows (`at`, `topic`, `text`, `why`), what the robot wrote when it was restless |
 | `GET /api/mind/night?date=` | *(task 23 Part A, added)* one target date: the window table from the `nightly:` stamps (faculty, start, end, ms, calls, tokens, outcome, gaps), any `weekly:` stamp whose week contains that date, the digest's eight fields verbatim, and the `daily_digest` including its spoken-against-attempted line per session. Defaults to today |
@@ -113,10 +117,11 @@ Fields with **no writer in the store today**, and so always `null`:
 * `think.questions_n` *(brief 649 slice 2)* — the questions it keeps for him.
   No row holds the count: they are curiosity records, one `state` row each
   under the `curiosity.` key prefix, and this route reads `state` once by
-  exact key. Counting them is the prefix scan of the plan's 7.10
-  (`docs/tasks/drafts/console-organism-refinement.md`). Served as `null` so
-  the map can say the figure has no source; never a zero, which would say he
-  has been asked nothing.
+  exact key. Served as `null`; never a zero, which would say he has been
+  asked nothing. *(slice 4)* The plan's 7.10 is built as
+  `GET /api/mind/questions`, which counts them through the status index of
+  brief 648 (a second query on `state`, so not this route's), and the map's
+  "questions" figure is fed by that route's card.
 
 Fields **derived rather than stored**, named as such:
 
@@ -286,6 +291,99 @@ read.
 `GET /api/state/ledger?where={"source": ..., "event": ...}` has reached the
 same index since task 112 B.6 and still does; it validates nothing and
 counts nothing.
+
+## The agenda, speaking up, addressing and the questions (brief 649 slice 4)
+
+Four read-only views, one per card of the Organism
+(`brain/console/social_views.py`), the plan's gaps 7.3, 7.4 and 7.10. Each
+reads a few `state` rows by exact key in one query and the `social` ledger
+through the bounded reads of "The ledger by event and by kind" above.
+**No index and no migration**: the ledger reads are migration 0016's event
+index, and the curiosity rows are read through the `curiosity_status`
+expression column of brief 648 (migration 0028), never by the bare
+`curiosity.` prefix.
+
+**Parameters, validated at the boundary.** `limit` is the rows of each list,
+default **40**, 1 to **200**; `days` is the count window in UTC days, default
+**7**, 1 to **31**. Anything else is **400** in the error envelope, before the
+store is read. Each route counts
+or scans, so each goes through the gate `/api/overview`, `/api/series` and the
+ledger's count share and answers **503** with `retry_after_s` rather than
+queue. Every answer carries `absent`, the reason for each thing it could not
+serve; a count of rows that found none is `0`, and a reading whose row was
+never written is `null`.
+
+**Every name is its writer's**, and four of the plan's were not what they
+said (`tests/contract/test_console_social.py` holds each to the writer):
+
+* `social.addressing`'s `since` and `spoke_at` are stamps on the gate's
+  **monotonic** clock. The wall time a state was entered is served as
+  `since_ts` under `state`, the `ts` of the newest `social.addressing` transition row
+  into that state; the seconds left in the reply window stay with the running
+  process (`brain.social.addressing.window_left_s` on `/api/health`), and
+  `reply_window_s` is the window's length, the code's constant.
+* `social.question_left` is the question the room last **emptied on**, not
+  the one holding the floor. Whether a question of the robot's holds the
+  floor is computed for each voice turn and stored in no row: **no source**,
+  and `absent.question_waiting` says so. A gate decision carries that turn's
+  word as `question`.
+* a curiosity's `held` is brief 625's hold (at the last decay pass he could
+  not be asked: nobody known in view, the mute on, or the robot resting), not
+  "kept to ask him". What makes a curiosity a question for him is its route
+  (`mind/pursuit.py:route_of`).
+* a `curiosity.answered` ledger row (`memory` source,
+  `brain/mind_loop/curiosity_answers.py`) is one **judgement** of an
+  exchange, not one answer: it names the curiosities his words answered, the
+  siblings closed with them and the realizations they settled. An answered
+  question is the curiosity row itself, resolved with his turn as its source.
+
+`GET /api/mind/agenda` reads `mind.agenda` and never calls `agenda.load`
+(which writes). `items` is every item in `mind.agenda.by_want`'s order, each
+with `subject`, `origin`, `target`, `best_moment`, `value`, `cooling`, `want`
+(value times cooling now), `raise_pressure`, the shelf it has left, `ref`
+(what a `social` row carries as `agenda_ref`), and `standing`: `waiting`,
+`held`, `superseded` or `expired`, with `held_by`, the decider's own word for
+what holds it (`agenda.due_refusal`, asked at the item's own moment with its
+own person present). `families` (the newest **60**) and `cooling` are what is
+resting after a raise; `raised` is the newest `agenda.raised`, `declined`,
+`taken_up`, `family_cooled`, `answered` and `cooled` rows; `lifecycle` the
+`created`, `expired`, `superseded`, `reopened` and `moment_any` rows; `say`
+the `mind.say` rows; `counts` six of them per day. `summary` is what a card
+draws: counts, the strongest want and its origin, ages.
+
+`GET /api/social/speaking_up` reads `social.moment`, `social.declines`,
+`social.last_bid` and `social.own_line`. `decisions` is the newest
+`social.act`, `social.outcome`, `social.submit` and `social.initiate` rows,
+each with a `standing` (`acted`, `held`, `declined`, `outcome`, or `idle` for
+an occasion nothing was offered at) and a `sentence` built from the row's own
+closed words and numbers: the reason is the field the row carries (`why`,
+`refused`, `held_by`, `shut`), and the gate's draws are the occasion row's
+`welcome`. A sentence never carries a `want` or a cause's words, which ride
+on the row beside it for the page. `snaps` is the `social.decision` rows;
+`openness` the changes; `moment` the decider's state with its durations aged
+from the row's own stamp; `declines` the robot-day's declines before the gate
+was asked, `current` only while the row's day is the robot's day now.
+
+`GET /api/social/addressing` reads `social.addressing`,
+`social.question_left` and `social.moment`'s `withdrawn`. `decisions` is the
+newest gate rows (`gateway`, kind `gate`), each a `sentence` from the row's
+`admit`, `gate`, `reason`, `trace` and `detail.addressing`, with `verdict`,
+and `nobody_in_view` true on a refusal of the empty-room rule
+(`addressing:nobody-visible`). `today` counts taken, left, left by verdict
+and nobody-in-view among the newest 1,000 gate rows; `capped` says when every
+row read was today's and the counts are floors. `transitions` and
+`dismissals` (`social.dismissal`) are sentences too.
+
+`GET /api/mind/questions` reads the live curiosity rows and the resolved
+ones, each under a cap of 2,000 rows that `scan` reports. `by_route` is every
+open question by how it will be settled (`asked`, `search`, `look`,
+`observe`); `questions` the ones asked of him, loudest first
+(`pursuit.asked_rows`' order), each with its text, `held` and `held_s`, and
+`asked_n`, `asked_age_s` and `asked_state` from the agenda's family table;
+`realizations` the open rows of kind `loom` and `reverie`; `answered` the
+rows he answered, with `source` (his turn) and `answer_chars`, the length of
+his answer and never its words; `judgements` the newest `curiosity.answered`
+rows, each a `sentence` of counts, with `counts`, the judgements per day.
 
 ## The mind domains and the object list (task 112 B.3)
 

@@ -898,16 +898,19 @@ def overview(store: Any, *, now: float | None = None,
     put(think, "think", "noticed_day", noticed_day, no_noticed)
     for domain_name, field in DOMAIN_COUNTS["think"]:
         put(think, "think", field, *_population(domain_name, state))
-    #: NO SOURCE THIS ROUTE CAN READ, and so `null` for ever until one exists.
-    #: The questions it keeps for him are curiosity records whose way of being
+    #: NO SOURCE THIS ROUTE CAN READ, and so `null` here for good. The
+    #: questions it keeps for him are curiosity records whose way of being
     #: settled is to ask him: one `state` row each under `curiosity.<slug>`
-    #: (`domain_views.CURIOSITY_PREFIX`), about 170 of them, and counting them
-    #: is a prefix scan -- a second query on `state`. No single row holds the
-    #: count. The plan's 7.10 is the route that will.
+    #: (`domain_views.CURIOSITY_PREFIX`), and counting them is a second query
+    #: on `state`, which this route reads once by exact key. No single row
+    #: holds the count. SLICE 4 (the plan's 7.10): `GET /api/mind/questions`
+    #: counts them (`social_views.questions`, through brief 648's status
+    #: index), and the map's figure is fed by that route's card.
     put(think, "think", "questions_n", None,
         "no row holds it: the questions kept for him are `curiosity.<slug>` "
         "state rows, one each, and this route reads `state` once by exact key; "
-        "counting them needs the prefix scan of the plan's 7.10")
+        "`GET /api/mind/questions` counts them (the plan's 7.10) and its card "
+        "feeds the map's figure")
     #: THE NEWEST PASS, and how it ended: the newest `runs` row on the inner
     #: life's session. Served HERE and not under `act`, which is the fault this
     #: slice fixes (see `act.last_run_state`).

@@ -1206,13 +1206,16 @@ def test_what_it_noticed_is_counted_with_the_day_it_was_counted_on(seeded):
 
 
 def test_the_questions_for_him_have_no_source_this_route_can_read(seeded):
-    """Permanently `null`, with the reason and the gap of the plan that will
-    fill it: `act.robot_app`'s precedent. Not a zero, which would say he has
-    been asked nothing."""
+    """Permanently `null`, with the reason: `act.robot_app`'s precedent. Not a
+    zero, which would say he has been asked nothing. SLICE 4 built the plan's
+    7.10 as a route of its own (`/api/mind/questions`: the curiosity rows are
+    a second query on `state`, which this route does not make), and the
+    reason names it; the map's figure is fed by that route's card."""
     got = overview_views.overview(seeded)
     assert got["think"]["questions_n"] is None
     reason = got["absent"]["think.questions_n"]
     assert "curiosity" in reason and "7.10" in reason
+    assert "/api/mind/questions" in reason
 
 
 # ---- act ------------------------------------------------------------------

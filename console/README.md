@@ -131,7 +131,7 @@ summary) and names the **figure on the map** that carries it:
 | in a section | what it says |
 |---|---|
 | `fig: "<row>"` | the map row that carries this card, one the overview poll feeds (`NODES[...].rows`, read through `CELL`): every five seconds, on every page |
-| `fig: ["<row>", from]` | a map row this card feeds from its own read (`NODES[...].fed`): drawn on Home, every two minutes with the cards. Eleven, each because the poll's reads cannot reach the reading (below) |
+| `fig: ["<row>", from]` | a map row this card feeds from its own read (`NODES[...].fed`): drawn on Home, every two minutes with the cards. Thirteen, each because the poll's reads cannot reach the reading (below) |
 | `nofig: "<why>"` | a card with no figure, with its reason. Two, held by name in the test: Soul and Kinds of thought |
 | `flow: ["<dot>", key]` | *(slice 3)* a dot the map draws when this card's own read holds something newer than its last read did: `key` is the newest row's stamp. Two: Expression (Act out to World) and Recall (Remember back to Think) |
 | `was: [...]` | the addresses of the cards this one took in, which still land here |
@@ -153,8 +153,8 @@ against the night's sleep, the sleep need, the mood's trend; the agenda, its
 own last pass and how it ended, what it noticed; the body app and its last
 status frame, when it last spoke, replies heard today, who the head looks at
 and how far it is from where it was sent, tool calls today; last night's
-steps. Eight figures stayed with their cards, and slice 3 added three more;
-the eleven are held by name in
+steps. Eight figures stayed with their cards, slice 3 added three more and
+slice 4 two; the thirteen are held by name in
 `test_no_map_figure_is_fed_by_a_card_but_the_ones_named`:
 
 | figure | why the poll cannot serve it |
@@ -168,10 +168,13 @@ the eleven are held by name in
 | Remember: store | the size of the database file, which `/api/health` reads |
 | Perceive: senses; Act: expressed; Remember: recalled | *(slice 3)* each is the newest of some `gateway` ledger rows asked for by event, and the poll's one ledger read is perception's newest rows: a second source is a second query on the table |
 
+| Think: questions; Think: spoke up | *(slice 4)* the curiosities it keeps to ask him are `state` rows, one each, read by their status: a second query on `state`. Its newest act of its own is a `social` ledger row |
+
 A figure the API sends as `null` is a dash with the API's reason on hover,
-never a zero. "Questions" on Think is one for now: no row holds the count
-(the plan's 7.10). A brain older than a figure does not send its key at all,
-and the dash then says the brain does not serve it.
+never a zero. A brain older than a figure does not send its key at all, and
+the dash then says the brain does not serve it. ("Questions" on Think was a
+poll row that was a dash for ever: `think.questions_n` stays `null` on the
+overview, and since slice 4 the figure is fed by the Questions for him card.)
 
 The cards, by stage (old addresses in brackets still land):
 
@@ -208,6 +211,42 @@ newest gate decisions and no longer whatever the body's telemetry left of
 the newest rows. A brain older than the filter ignores it; its answer names
 no `filter`, and each card then says the brain does not serve rows by event
 instead of drawing the wrong rows.
+
+**The agenda, speaking up, addressing and the questions (slice 4, the plan's
+7.3, 7.4 and 7.10).** Four cards, each over ONE route of its own
+(`brain/console/social_views.py`; the contract has what each reads): Think ›
+Agenda (`/api/mind/agenda`: what it means to bring up, in the decider's own
+order, each item with what holds it down, what was raised and how he
+answered, what is cooling), Think › Speaking up (`/api/social/speaking_up`:
+each decision of the one decider as a sentence, acted, held or declined, with
+the reason its row carries and the gate's draws), Perceive › Was that for me?
+(`/api/social/addressing`: since when the conversation is open and what
+opened it, each line taken or left as a sentence with the empty-room rule's
+refusals marked, the day's counts, the dismissals; the first version's raw
+gate trace stays on Live) and Think › Questions for him
+(`/api/mind/questions`: the curiosities it will settle by asking him,
+loudest first, which are held while he cannot be asked, which he answered,
+and what it has worked out for itself). The Curiosities page gains how every
+open one will be settled. A sentence is the server's, built from a row's
+closed words; a summary card prints counts, labels and ages, and the pages
+show the words (a subject, a want, a question), as the curiosity pages do.
+
+What the page says plainly: a brain older than these routes answers 404 for
+them, and each card then says the brain does not serve it (not "nothing
+written yet"). The agenda is "switched off" where the brain did not register
+the `mind_agenda` job (it is registered only where the robot may speak up),
+and speaking up where the one decider is not running; both are read from
+`/api/health`. One thing the plan names has no source and says so: the
+question holding the floor (worked out for each line it hears and stored
+nowhere; `social.question_left` is the question the room last emptied on).
+A `curiosity.answered` row is one judgement of an exchange, not one answer:
+the page lists the questions he answered from their own resolved records and
+the judgements beside them.
+The seconds left in the reply window are the running brain's (the state
+row's stamps are on the gate's monotonic clock), so the page reads them from
+`/api/health` and "since when" from the transition row. No setting was added:
+the agenda and the decider have no knob the brain declares, and the four
+gate settings stay beside Was that for me?.
 
 More of the stream moves the map than before: something `noticed` and a pass
 on the robot's own session ring Think (a pass used to draw a reply being
