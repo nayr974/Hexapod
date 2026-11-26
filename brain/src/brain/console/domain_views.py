@@ -384,6 +384,87 @@ def _text_shape(value: Any, now: float, extra: Mapping[str, Any] | None = None,
     return out
 
 
+def _members(spec: Mapping[str, Any],
+             body: Mapping[str, Any]) -> tuple[list[tuple[str | None, Any]], bool]:
+    """A ROW-served domain's items as `(key, item)` pairs, and whether the row
+    carries a container at all.
+
+    BRIEF 649 SLICE 2: lifted out of `mind_domain`, unchanged, so the count it
+    serves as `total` has ONE spelling. `/api/overview` now serves the same
+    populations to the map (`domain_population`) from the row it has already
+    read, and a second copy of these rules -- the dict-keyed containers, a
+    domain served from part of one (`only`), a second container on the same
+    row (`also`) -- would be a second place for them to drift.
+    """
+    raw = body.get(spec["items"])
+    #: A DICT KEYED BY ID IS A COLLECTION TOO. `mind.opinions`
+    #: (`becoming.py:1352`) and `mind.belief`'s `conjectures`
+    #: (`belief.py:115`) are both dicts, and a reader that accepted only a
+    #: list recorded "carries no list" about a row that carried every item
+    #: it asked for. The keys are ids and are not returned -- only the
+    #: values are shaped -- so this adds no text of his to the response.
+    #: **THE KEY IS KEPT.** This read `list(raw.values())` and threw the
+    #: dict key away, which is fine for `opinions` and WRONG for
+    #: `belief`: a conjecture's sentence IS its key until it graduates
+    #: (`mind.belief.cell_sentence`). Pairs go down to `_text_shape` so
+    #: the rule the mind already has can be applied rather than
+    #: reinvented, and a list domain simply has no key to pass.
+    pairs: list[tuple[str | None, Any]] = []
+    if isinstance(raw, dict):
+        pairs = [(str(k), v) for k, v in raw.items()]
+    elif isinstance(raw, list):
+        pairs = [(None, v) for v in raw]
+    #: BRIEF 513 (6): a domain served from part of a container.
+    only = spec.get("only")
+    if only:
+        pairs = [(k, v) for k, v in pairs if only(v)]
+    #: **TASK 324: A SECOND CONTAINER ON THE SAME ROW, declared by the spec
+    #: and not by this function.** `goals` is the only domain with one:
+    #: `state.mind.goals` carries `goals` (active and paused) and
+    #: `archived` (done and let go), and brief 324 asks the console to list
+    #: both. The ACTIVE list comes first because that is what the page is
+    #: asking, and every item carries its own `status`, so the join is on
+    #: the item and not on which list it arrived in.
+    #:
+    #: It extends `pairs` BEFORE the population is taken below, so `total`
+    #: counts both containers -- a population that counted one of two
+    #: containers would be a denominator narrower than its own page.
+    also = spec.get("also")
+    if also:
+        extra = body.get(also)
+        if isinstance(extra, dict):
+            pairs += [(str(k), v) for k, v in extra.items()]
+        elif isinstance(extra, list):
+            pairs += [(None, v) for v in extra]
+    #: PRESENT-BUT-EMPTY IS NOT ABSENT, and the total must keep the two
+    #: apart: a row carrying an empty container has a population of 0,
+    #: which is a reading, and a row carrying no container at all has
+    #: none, which is not. `pairs` is [] in both cases, so the
+    #: discriminator is `raw`, not `pairs`.
+    #: TASK 324: `also` counts toward the discriminator too. Without it a
+    #: row carrying `archived` and no `goals` would answer `total: None`
+    #: beside a non-empty page -- present-but-empty and absent kept apart
+    #: for one container and collapsed for the other.
+    present = isinstance(raw, dict | list) or (
+        bool(also) and isinstance(body.get(also), dict | list))
+    return pairs, present
+
+
+def domain_population(name: str, body: Mapping[str, Any]) -> int | None:
+    """How many items a ROW-served domain holds, from its state payload.
+
+    `mind_domain`'s `total` for the same row, by the same expression. `None`
+    when the row carries no container (0 is a reading: a container that is
+    there and empty), and `None` for a domain served by a prefix scan
+    (`curiosity`, `reverie`), whose items are not on its row at all.
+    """
+    spec = MIND_DOMAINS[name]
+    if spec.get("scan") or not spec["items"]:
+        return None
+    pairs, present = _members(spec, body)
+    return len(pairs) if present else None
+
+
 def mind_domain(store: Any, name: str, *, now: float | None = None,
                 limit: int | None = None) -> dict[str, Any]:
     """One mind domain: how many, how old, how long, **and what it says.**
@@ -464,57 +545,9 @@ def mind_domain(store: Any, name: str, *, now: float | None = None,
         #: this module applies to the sentence fields above.
         absent[f"{name}.{spec['items']}"] = f"not served yet: needs {spec['needs']}"
     if spec["items"]:
-        raw = body.get(spec["items"])
-        #: A DICT KEYED BY ID IS A COLLECTION TOO. `mind.opinions`
-        #: (`becoming.py:1352`) and `mind.belief`'s `conjectures`
-        #: (`belief.py:115`) are both dicts, and a reader that accepted only a
-        #: list recorded "carries no list" about a row that carried every item
-        #: it asked for. The keys are ids and are not returned -- only the
-        #: values are shaped -- so this adds no text of his to the response.
-        #: **THE KEY IS KEPT.** This read `list(raw.values())` and threw the
-        #: dict key away, which is fine for `opinions` and WRONG for
-        #: `belief`: a conjecture's sentence IS its key until it graduates
-        #: (`mind.belief.cell_sentence`). Pairs go down to `_text_shape` so
-        #: the rule the mind already has can be applied rather than
-        #: reinvented, and a list domain simply has no key to pass.
-        pairs: list[tuple[str | None, Any]] = []
-        if isinstance(raw, dict):
-            pairs = [(str(k), v) for k, v in raw.items()]
-        elif isinstance(raw, list):
-            pairs = [(None, v) for v in raw]
-        #: BRIEF 513 (6): a domain served from part of a container.
-        only = spec.get("only")
-        if only:
-            pairs = [(k, v) for k, v in pairs if only(v)]
-        #: **TASK 324: A SECOND CONTAINER ON THE SAME ROW, declared by the spec
-        #: and not by this function.** `goals` is the only domain with one:
-        #: `state.mind.goals` carries `goals` (active and paused) and
-        #: `archived` (done and let go), and brief 324 asks the console to list
-        #: both. The ACTIVE list comes first because that is what the page is
-        #: asking, and every item carries its own `status`, so the join is on
-        #: the item and not on which list it arrived in.
-        #:
-        #: It extends `pairs` BEFORE the population is taken below, so `total`
-        #: counts both containers -- a population that counted one of two
-        #: containers would be a denominator narrower than its own page.
-        also = spec.get("also")
-        if also:
-            extra = body.get(also)
-            if isinstance(extra, dict):
-                pairs += [(str(k), v) for k, v in extra.items()]
-            elif isinstance(extra, list):
-                pairs += [(None, v) for v in extra]
-        #: PRESENT-BUT-EMPTY IS NOT ABSENT, and the total must keep the two
-        #: apart: a row carrying an empty container has a population of 0,
-        #: which is a reading, and a row carrying no container at all has
-        #: none, which is not. `pairs` is [] in both cases, so the
-        #: discriminator is `raw`, not `pairs`.
-        #: TASK 324: `also` counts toward the discriminator too. Without it a
-        #: row carrying `archived` and no `goals` would answer `total: None`
-        #: beside a non-empty page -- present-but-empty and absent kept apart
-        #: for one container and collapsed for the other.
-        present = isinstance(raw, dict | list) or (
-            bool(also) and isinstance(body.get(also), dict | list))
+        #: BRIEF 649 SLICE 2: the pairs and whether a container is there are
+        #: `_members`' now (above), where every rule that shaped them went.
+        pairs, present = _members(spec, body)
         population = len(pairs) if present else None
         if pairs:
             said = spec.get("sentence")

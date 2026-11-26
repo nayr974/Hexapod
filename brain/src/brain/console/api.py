@@ -1130,7 +1130,7 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         """The Organism View's badges in one call, instead of seven.
 
         **THE SEMAPHORE SHEDS RATHER THAN QUEUES, and that is the contract's
-        rule, not a nicety.** This route reads four tables; a page left open in
+        rule, not a nicety.** This route reads seven tables; a page left open in
         a browser tab polls it forever, and several tabs poll it at once. A
         queue would put that behind the robot's own work — the API must never
         block the turn path — so a caller that finds the gate shut is told 503
@@ -1138,6 +1138,14 @@ def build_router(api: ConsoleAPI) -> APIRouter:
 
         `Retry-After: 1` because the poll's own period is seconds; a page that
         obeys it loses one frame of badges, not a session.
+
+        BRIEF 649 SLICE 2 (the plan's 7.1). The read is told the two sessions
+        by the names this API was mounted with, so `act.last_run_state` is the
+        conversation's newest run and a pass on the inner life's session is
+        `think.last_pass_state` (an errored pass used to turn Act red). The
+        body's last status frame is held in memory and in no store row, so it
+        is copied here, on the loop, and handed to the read: three dict reads,
+        no store call, nothing awaited. It takes no parameter of its own.
         """
         api.authorize(request)
         if _overview_gate.locked():
@@ -1150,7 +1158,11 @@ def build_router(api: ConsoleAPI) -> APIRouter:
                  "concurrency": OVERVIEW_CONCURRENCY},
             )
         async with _overview_gate:
-            return await asyncio.to_thread(overview_views.overview, api.store)
+            body = overview_views.body_status(api.brain)
+            return await asyncio.to_thread(
+                overview_views.overview, api.store,
+                conversation=api.session_id or None,
+                inner=api.proposer_session, body=body)
 
     @router.get("/mind/domains", summary="every mind domain, its count and age")
     async def mind_domains(request: Request) -> dict[str, Any]:

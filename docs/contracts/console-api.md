@@ -64,19 +64,24 @@ Every store table (`docs/contracts/store.md`) is readable:
 ## The overview poll (task 112 B.1)
 
 `GET /api/overview` — the Organism View's badges in **one** call instead of
-seven. Read-only. No parameters.
+seven. Read-only. No parameters: a query string is ignored, and the sessions
+the read is scoped to are the two the console was mounted with (see
+"Sessions" below), which a caller cannot ask for or widen.
 
-**Shape.** Seven domain keys, plus `ts`, `window_s` and `absent`:
+**Shape.** Seven domain keys, plus `ts`, `window_s` and `absent`. The first
+line of each row is task 112 B.5's list (with task 228's three under `quiet`);
+the second is *(brief 649 slice 2, added)* the map's new figures, each with
+its source and its null reason in "The map's figures" below:
 
 | key | fields |
 |---|---|
-| `world` | `camera_ok`, `camera_ok_from`, `room_age_s`, `n_present`, `objects_n`, `entities_capped`, `gist_age_s` |
-| `perceive` | `faults`, `sev_last_s`, `describes_per_min` |
-| `feel` | `valence`, `arousal`, `emotion`, `drives`, `resting`, `rest_depth` |
-| `think` | `preoccupation`, `rhythm_cell` |
-| `act` | `runs_today`, `last_run_state`, `muted`, `robot_app` |
-| `remember` | `becoming_date`, `episodes_n`, `people_n` |
-| `quiet` | `engagement`, `resting`, `resting_at`, `muted` |
+| `world` | `camera_ok`, `camera_ok_from`, `room_age_s`, `n_present`, `objects_n`, `entities_capped`, `gist_age_s`<br>*(added)* `named_n`, `unnamed_n`, `arrived_age_s`, `left_age_s`, `music_playing`, `attentive_n`, `scene_activity`, `interruptible`, `scene_age_s` |
+| `perceive` | `faults`, `sev_last_s`, `describes_per_min`<br>*(added)* `heard_age_s` |
+| `feel` | `valence`, `arousal`, `emotion`, `drives`, `resting`, `rest_depth`<br>*(added)* `rest_need`, `rest_sleep`, `rest_deep`, `rest_cause`, `trend`, `opinions_n` |
+| `think` | `preoccupation`, `rhythm_cell`<br>*(added)* `agenda_n`, `agenda_superseded_n`, `agenda_want`, `thought_age_s`, `thought_trigger`, `noticed_n`, `noticed_day`, `goals_n`, `beliefs_n`, `intentions_n`, `questions_n`, `last_pass_state`, `last_pass_age_s` |
+| `act` | `runs_today`, `last_run_state`, `muted`, `robot_app`<br>*(added)* `gaze_who`, `gaze_policy`, `head_gap_deg`, `pose_age_s`, `body_app`, `body_status_age_s`, `head_moving_ticks`, `head_clamped_ticks`, `speaking`, `spoke_age_s`, `last_turn_age_s`, `replies_attempted`, `replies_heard`, `replies_capped`, `tool_calls_today`, `tool_errors_today`, `tool_calls_capped` |
+| `remember` | `becoming_date`, `episodes_n`, `people_n`<br>*(added)* `night_date`, `night_steps`, `night_ok`, `night_failed` |
+| `quiet` | `engagement`, `resting`, `resting_at`, `muted`, *(task 228)* `addressing`, `addressed_by`, `overheard_since_open` |
 
 The table above is **task 112 B.5's** list, not B.1's. B.5 checked every field
 against its writer and the list changed: `think.route_last` and
@@ -99,8 +104,19 @@ because 0 is a reading.
 
 Fields with **no writer in the store today**, and so always `null`:
 
-* `act.robot_app` — nothing records whether the robot app is attached;
-  `/api/health` covers the engines, not the app.
+* `act.robot_app` — nothing in the store records whether the robot app is
+  attached; `/api/health` covers the engines, not the app. *(brief 649 slice
+  2)* It stays `null` with that reason, because the reason is still true of
+  the store. What the map draws instead is `act.body_app` and
+  `act.body_status_age_s`, the body's own status frames as the brain holds
+  them in memory.
+* `think.questions_n` *(brief 649 slice 2)* — the questions it keeps for him.
+  No row holds the count: they are curiosity records, one `state` row each
+  under the `curiosity.` key prefix, and this route reads `state` once by
+  exact key. Counting them is the prefix scan of the plan's 7.10
+  (`docs/tasks/drafts/console-organism-refinement.md`). Served as `null` so
+  the map can say the figure has no source; never a zero, which would say he
+  has been asked nothing.
 
 Fields **derived rather than stored**, named as such:
 
@@ -122,11 +138,64 @@ stamps, labels, lengths, and no text of his anywhere in the response.
 wants "how stale is this", and computing it client-side would put the browser's
 clock in the answer. The raw stamps stay on each domain's own route.
 
-**Bounds.** Four reads, **one query per table at most** — `state` (all keys in
-one `IN`), `entities`, `runs`, `ledger`. Row caps: ledger 4,000, entities
-5,000, runs 2,000. Rates are over a 300 s window, reported as `window_s`.
-Measured **under 50 ms on a seeded store**, asserted by
-`tests/contract/test_console_overview.py`.
+### The map's figures (brief 649 slice 2)
+
+The plan's gap 7.1: the figures the Organism map draws, served by the one
+poll instead of fetched by each card. Additive: no field above was renamed or
+removed. Every one reads a table or `state` key that its writer was read for
+(the writer is named), and each is `null` with the reason shown here when
+that source has nothing to say. A figure that counts the rows of a table that
+answered is `0` on an empty store, which is a reading.
+
+| field | source (and its writer) | `null` when |
+|---|---|---|
+| `world.named_n`, `world.unnamed_n` | `state.room_now` `people` and `unknowns` (`perception/room.py`), the two counts it writes beside `n_present`: how many it can name, and how many it cannot | the row has no such count, or there is no row |
+| `world.arrived_age_s`, `world.left_age_s` | `ledger`, source `perception`, events `person.enter` and `person.leave` (`perception/people.py`): seconds since the newest of each | none among the newest 4,000 perception rows this read takes, which is a window of rows and not of time, and is not "nobody ever came" |
+| `world.music_playing` | `state.mind.music` through the scrobbler's own reader, `mind.music.playing` (its `last_check.state` is `playing` and `last` names a track). As fresh as the scrobbler's tick. The track is not served | the row does not exist. A row whose newest check is not `playing` is `false` |
+| `world.attentive_n`, `world.scene_activity`, `world.interruptible`, `world.scene_age_s` | `state.social.scene` (`brain/social/scene.py:scene_row`): a count of `people[].attentive`; `activity` (perception's closed activity words, or `unknown`) and `interruptible` passed through as the scene carries them (a word, or a number in 0..1); the age of the row's `ts`, which is when the scene last MOVED (it is written on change) | the row does not exist (the social scene has written none, or is switched off), or does not carry that field |
+| `perceive.heard_age_s` | `turns` of the conversation's session: seconds since the newest row with `role = user` and `source` `voice` or `overheard`. A typed message (`web`) is not heard | no such turn among the newest 600 `turns` rows of the session |
+| `feel.rest_need`, `feel.rest_sleep`, `feel.rest_cause` | `state.rest` `need`, `sleep`, `cause` (`turn/gates.py:RestScalar.snapshot`, the sole writer): the sleep need, how far under the resting line it is (0 when it is not resting), and what caused the last flip of `resting` (the gate's own words: `decay`, `rested`, a wake's reason, `self-doze:<variant>`) | no row; a row written before brief 637 has no `need` or `sleep`; `rest_cause` is null until the row has seen a flip |
+| `feel.rest_deep` | the rest gate's own `deep` on that row: `sleep` at or past `REST_DEEP_AT`. With `resting` it tells a doze from the night's sleep, so a page needs no threshold of its own | no row, or the row has no `sleep` |
+| `feel.trend` | `state.mind.mood` through `mind.mood.summary`, the view `/api/mind/affect` serves: the mind's own words for where the fast layer is going. `""` is its reading for "no trend" and is served as such | no mood row |
+| `feel.opinions_n`, `think.goals_n`, `think.beliefs_n`, `think.intentions_n` | `state.mind.opinions`, `.goals`, `.belief`, `.intentions`: the population `/api/mind/domain/{name}` serves as `total`, by the same function (`domain_views.domain_population`). `goals` counts the active and the archived | no row, or the row carries no container. A container that is there and empty is `0` |
+| `think.agenda_n`, `think.agenda_superseded_n`, `think.agenda_want` | `state.mind.agenda` (`mind/agenda.py`): `agenda.count`, the number `/health.mind.agenda.items` reports; how many of them are raw items marked superseded (never raised); and the top of `agenda.by_want`'s order over the rest, an item's value times its cooling now. Counts and one number: no subject, no words | no row (nothing has collected an agenda item, or the collection is switched off); `agenda_want` is null when nothing on it could be raised |
+| `think.thought_age_s`, `think.thought_trigger` | `state.mind.inner_life` `last_thought` (`mind_loop/inner_life.py:note_thought`): seconds since `at`, and `trigger`. Written only by a pass that closed with a line, so this is its last THOUGHT, not its last pass. The thought's text is not served | the row carries no `last_thought` |
+| `think.noticed_n`, `think.noticed_day` | `state.mind.subconscious` `today` (`mind_loop/subconscious.py`): the sum of `today.counts` less the passes that noticed nothing, and `today.day`, the mind's own local day the count is for. The day travels with the count because this route does not know the mind's time zone | the row carries no `today` counts |
+| `think.questions_n` | none (see "no writer" above) | always |
+| `think.last_pass_state`, `think.last_pass_age_s` | `runs`: the newest row on the inner life's session, its `state` and the age of its `ts` | no such row among the newest 2,000 `runs` rows; or the brain has no mind, so no session is the inner life's |
+| `act.gaze_who`, `act.gaze_policy` | `state.body_pose` `who` and `policy` (`body/telemetry.py:body_pose_row`): the roster key the head was last sent to and the gaze policy's kind | no row; or nothing is commanding the head (the writer stores both as null) |
+| `act.head_gap_deg` | the same row: `measured_yaw_deg - yaw_deg`, where the daemon measured the head against where it was sent, in degrees of yaw, left positive | no row; or the frame carried no measurement (a body older than 0.8.27, or a head it could not read) |
+| `act.pose_age_s` | the same row's `received_at`, this box's own clock: seconds since the brain last received a pose | no row |
+| `act.body_app`, `act.body_status_age_s` | NOT THE STORE: the body's last `status` frame as the brain holds it in memory (`BodyTelemetry.motion_detail`, the reader behind `/api/health`'s `brain.body.motion_detail`): its `app_version` and the age of the frame. The body sends one every few seconds while it is connected | the brain holds no body telemetry; no status frame has arrived since it started; the frame carried no version |
+| `act.head_moving_ticks`, `act.head_clamped_ticks` | the same frame's `head_speed` counters, unprocessed: the denominator and what the head-speed limit held back | as above; or the body reports no head-speed budget |
+| `act.speaking` | `state.social.scene` `conversation.speaking`, as of the scene's last change | no scene row, or no such field |
+| `act.spoke_age_s`, `act.last_turn_age_s` | `turns` of the conversation's session: seconds since the newest `assistant` row whose `speech_outcome` is `spoken` or `cut`, and since the newest row of any kind | no such turn among the newest 600 |
+| `act.replies_attempted`, `act.replies_heard`, `act.replies_capped` | the same read, today's rows (UTC, as `runs_today`): `/api/mind/speech`'s `attempted` and `heard` for the conversation, by the same function (`mind_views.reply_counts`). `replies_capped` is true when today runs past the 600 rows read, and both counts are then floors | the `turns` table could not be read |
+| `act.tool_calls_today`, `act.tool_errors_today`, `act.tool_calls_capped` | `tool_calls` rows of today (UTC), every session's (the table has no session column): how many, and how many carry an `error`. Past 200 rows both are floors and `tool_calls_capped` is true | the `tool_calls` table could not be read |
+| `remember.night_date`, `remember.night_steps`, `remember.night_ok`, `remember.night_failed` | `jobs` rows keyed `nightly:<step>@<date>` (`mind.nightly.stamp`): the newest target date among the newest 120 stamps, how many steps it has, how many ended `success` and how many ended `error`, `timeout` or `abandoned`. A `deferred` or `skipped` step is neither | no nightly stamp in `jobs` |
+
+**`act.last_run_state` changed meaning, and that is the fault this slice
+fixed.** It was the newest `runs` row of ANY session, so an errored pass of
+the robot's own thinking (a run on the inner life's session) turned the Act
+stage red, and so did a bench session's. It is the newest run **of the
+conversation's session** now, and the newest pass is `think.last_pass_state`.
+`act.runs_today` is unchanged: every session's `runs` rows of the day.
+
+**Sessions.** The route hands the read the two names the console was mounted
+with: the conversation's (`ConsoleAPI.session_id`) and the inner life's
+(`.proposer_session`, the mind's own config; `None` on a brain with no mind).
+They scope `act.last_run_state`, `think.last_pass_*`, `perceive.heard_age_s`
+and the `act` fields read from `turns`. No parameter selects them and the
+page never spells either.
+
+**Bounds.** Seven reads, **one query per table at most** — `state` (all keys in
+one `IN`), `entities`, `runs`, `ledger`, and *(brief 649 slice 2)* `turns`,
+`jobs` and `tool_calls`. Row caps: ledger 4,000, entities 5,000, runs 2,000,
+turns 600, the nightly stamps 120, today's tool calls 200. Rates are over a
+300 s window, reported as `window_s`. Measured **under 50 ms on a seeded
+store**, asserted by `tests/contract/test_console_overview.py`. The body's
+status is three attribute reads on the event loop before the store read is
+handed to a worker thread; it makes no store call.
 
 **Concurrency: it sheds, it does not queue.** One composite read at a time
 (`OVERVIEW_CONCURRENCY = 1`); a second concurrent caller gets **503** with
