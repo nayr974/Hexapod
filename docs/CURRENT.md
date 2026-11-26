@@ -3072,6 +3072,9 @@ Recorded 2026-11-26 13:50Z.
 not handled and no more is built for it; 647, already built, STAYS on his second word. Recorded 2026-11-26 16:56Z.
 DECISION 248 (2026-11-26 17:06Z): the console moves onto the Organism view on all three levels; catalogue and proposal being
 written to `docs/tasks/drafts/console-organism-refinement.md` by the planning session's subagent, put to him before any brief.
+DECISION 249 (2026-11-26 17:23Z): personality.md is brought up to date by the planning session's subagent on a scratch copy (audit rows cut
+to current state, sections 1 to 13 completed), merged between landings; STANDING: every behaviour-driving landing revises the
+readable sections with its record, and an audit row is replaced by a short entry, never appended to.
 Next: 648 + 641 (ONE LIGHT gate; built cc80602a and 64f1120d on w648) -> 645 (building) -> 646 -> 640 -> 629d -> 632 -> 633 -> 619 -> 630 -> 631 -> 636 -> 623 -> 624; the 11-25
 08:45Z window read (night 3; add the in-reply loop holds by frame), then my second read of the keeps before 549's go (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
