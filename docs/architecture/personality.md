@@ -4,6 +4,8 @@
 how they combine, and why. Present tense throughout, as intention. Section 14 is
 the audit that says what runs today.*
 
+*New here? The [README](../../README.md) is the short overview, with diagrams, and links into the sections below.*
+
 > **Maintenance contract (read before editing).** This is the vision the
 > project builds toward, and it is maintained, not archived. Read it before any
 > brief that touches the mind, the social layer, perception's outputs, the body's
@@ -85,6 +87,7 @@ Everything above perception reasons over rows. Perception's job is to turn the
 camera and the microphones into a small set of rows that are *true*, so nothing
 downstream has to look.
 
+<a id="s2-1"></a>
 **2.1 The room model.** One perception process on the brain's box runs the
 camera at a few frames a second: face detection, embeddings, a tracker with
 hysteresis and resurrection, a gallery of enrolled people and **anonymous
@@ -155,6 +158,7 @@ was never authorised says which (510). That is where "music started" (6.3), the 
 that feeds taste (5.3) and the transcript's label for sound picked up while music
 played (7.1) come from.
 
+<a id="s2-2"></a>
 **2.2 The temporal stream.** The room row says what *is*; two slower readers
 say what is *happening*. The scene-event detector captures a moment on
 ego-compensated motion and asks the vision model to describe it; the **gist**
@@ -191,6 +195,7 @@ item, and one that clears a remark's cost opens an occasion of its own, so the g
 asked at once. While the microphone is muted a notice is measured and remembered and
 writes no item; rest and the mute hold over it as over everything, and nothing counts
 notices.
+<a id="s2-3"></a>
 **2.3 The social scene.** The brain keeps one live model of the room as a
 state rather than a reading taken per turn: who is here and for how long,
 whether anyone is attending to the robot, whether a conversation is over, and
@@ -206,6 +211,7 @@ first thing said to the room after a quiet stretch; an arrival; a task ending),
 written with a hold so the hundred raw attention flips an hour never reach a
 decision.
 
+<a id="s2-4"></a>
 **2.4 Expectation.** Rhythm folds presence, speech and music into weekday and
 half-hour cells nightly so the robot has a sense of normal; a live comparator
 raises "expected but not" when the day departs from it. Prediction forecasts
@@ -216,6 +222,7 @@ is told in words what it expected and did not get, or what surprised it (311). A
 ripened deviation is also a candidate at the moment itself, for a wordless display of
 emotion and nothing spoken (139).
 
+<a id="s2-5"></a>
 **2.5 Hearing.** Speech is transcribed on the speech box and reaches the
 brain as a turn. Every utterance is heard twice: a streaming transcriber gives the
 words as they come, which is what a barge-in rides on, and when the utterance ends a
@@ -250,6 +257,7 @@ or two-word turn whose words the robot itself just spoke is its own echo and cut
 nothing; "Stop" still does (389). A turn of his is never cut by what is not his: a turn
 the robot starts itself (an arrival, a remark, a task, the inner life) waits behind his
 and yields, and only his own barge-in or his own next words end a turn of his (530).
+<a id="s2-6"></a>
 **2.6 The body's senses.** Touch on the head is a mute pair and nothing
 else (RYAN-DECISIONS 20); the direction of a voice may turn the head.
 
@@ -270,6 +278,7 @@ only a face event or an addressed utterance wakes the mind.
  L0  REFLEX               breathing, the relay's gaze, idle, orient, mood posture
 ```
 
+<a id="s3-1"></a>
 **3.1 Reflex and the gaze policy (L0).** The body breathes, blinks and holds a
 posture on its own; the brain's gaze policy chooses *where the head is looking*
 as a policy, not a target: explore the room with check-ins, follow a person,
@@ -324,6 +333,7 @@ hold is a claim on the head, a pressure that halves every three minutes and ends
 the line's speech ends, when he answers or when he leaves; a reply to his own turn is
 unchanged (Ryan, 2026-11-13, decision 182: "It should always attempt to look in the
 direction the person it is addressing was last seen if speaking up"; 473, 474, 493).
+<a id="s3-2"></a>
 **3.2 Openness (the visible state).** One variable, rendered as a motion
 pattern the person can read without asking: *available* (exploring with
 check-ins), *engaged* (following, with glances away: a timed state inside the
@@ -393,6 +403,7 @@ the greeting is no longer owed (Ryan, 2026-10-31, "the camera presence might be
 firing twice"; read: the voice answer and the arrival greeting of one arrival, back
 to back; 357).
 
+<a id="s3-3"></a>
 **3.3 Answering first.** The person's bids come before the robot's own: a turn
 toward the robot is answered with a glance, then antennas if it holds; a
 sentence to the room gets a glance after a quiet stretch and is then
@@ -456,6 +467,7 @@ cost, so they pass or fail on the gate's ordinary terms and are never held (467)
 room-talk opening is fed as well by speech the conversation state dropped as
 overheard (461).
 
+<a id="s3-4"></a>
 **3.4 Motives and the agenda (L2).** A spoken act of the robot's own waits ten
 seconds after its speech ends for his reply, a glance four (Ryan, 2026-10-30,
 decision 127: "four seconds for a reply is too short, make it 10 seconds"; 329).
@@ -515,6 +527,7 @@ the count, and a bid that carries something to say is never held (374).
 That run and the recent want-less acts it counts are state, not memory: a restart
 changes nothing the room would notice, and in its first minute the robot delivers no
 want-less act of any kind while it re-reads the room (387, 389).
+<a id="s3-5"></a>
 **3.5 The moment (L3).** On an opening the gate decides, deterministically:
 
 ```
@@ -570,6 +583,7 @@ duplicate curiosity is refused at the arm, and the raised mark outlives the
 item's daily expiry (Ryan, 2026-10-29: "if I don't respond to it I probably
 don't care about that topic very much"; brief 310).
 
+<a id="s3-6"></a>
 **3.6 Deliberation (L4) and expression (L5).** Only when a rung needs words
 does a language model enter: an abortable job asks for one sentence or
 a question, and may decline. It is paced by pressure and not by a cap: each admitted
@@ -605,6 +619,7 @@ The robot's own unprompted line also holds a protected slot there, with the find
 behind it and its pages, until he changes the subject or the conversation ends, and a
 bare assent from him ("yeah", "go on", "why?") takes the subject up (506, 509; decision 191).
 
+<a id="s3-7"></a>
 **3.7 The decision engine: the snap judgement.** A second, small model on the
 speech box answers the closed questions with a calibrated probability per
 option in a tenth of a second and generates nothing: was that addressed to me;
@@ -625,6 +640,7 @@ not built. A floor that could never clear announces itself: per question the eng
 health shows the floor in force beside the highest confidence it has produced, and one
 row is written when a floor has gone a long run of decisions uncleared (255).
 
+<a id="s3-8"></a>
 **3.8 Learning (L6).** Nightly: two receptivity posteriors per person
 (answered, initiated), never pooled, discounted so they are a window and not a
 count; motive gains as the nightly pass's numeric output, moved only on lived,
@@ -665,6 +681,7 @@ turns when the prompt has reached the model's limit (Ryan, 2026-11-23, decision 
 "a voice turn absolutely should cancel anything that will cause a delay"; 596, 598,
 599, 600).
 
+<a id="s4-1"></a>
 **4.1 Mulling.** Mulling is a want, and the one gate spends it (Ryan,
 RYAN-DECISIONS 83, 2026-10-16: "There should be no hard gate on inner life ...
 No hard counters or timers, only triggers and pressure up or down on needs").
@@ -740,6 +757,7 @@ ride with the pass into its hidden session, whose own rows never carry his
 words (214, 2026-10-17: a pass asked to reflect on a conversation it could not
 see concluded there had been none).
 
+<a id="s4-2"></a>
 **4.2 Research.** The inner life may look things up on its own: a curiosity
 resolved by search with a citation, a briefing item followed, a question Ryan
 asked that it could not answer at the time. Resolution carries provenance
@@ -779,6 +797,7 @@ the goal keeps its dead searches so the next step cannot make the same one, and 
 whose step found nothing rests by its own pressure while another takes the turn (608,
 611, 621).
 
+<a id="s4-3"></a>
 **4.3 The reflective faculties.** Each paced by its own pressure (a pass that ran
 raises the bar for that faculty's next, the raise halving over the faculty's own
 interval), on the same harness: **loom** (realisations about patterns in the lived record), **reverie**
@@ -794,6 +813,7 @@ fades under its own strength or goes stale after seven days, and On my mind show
 two strongest; a realisation or a reverie leaves by its own shelf life (five days and
 two), or by being voiced, resolved or thought again.
 
+<a id="s4-4"></a>
 **4.4 Own activities.** Alone, the robot has its own business: watching the
 room, reading (silent research on its curiosities), dozing, and music for
 itself. Restlessness is deliberated, not executed: when restless, the robot asks itself
@@ -828,6 +848,7 @@ outranks the rule's pressure (Ryan, 2026-10-31; 343). The level is set low befor
 first note and put back after, and a start the player refused is recorded as refused,
 never as music the robot began (318, 351).
 
+<a id="s4-5"></a>
 **4.5 The eyes of the inner life.** A scene interpretation may carry the
 current frame, gated by events and a pressure, and habituates: a sustained oddity is
 noted once and then held at low salience instead of re-alarming every pass. The
@@ -887,6 +908,7 @@ which is sent the mood whenever it changes and shows the change as one low gestu
 that fades, 5.1) and *gain* (the multiplier at the
 gate). Feelings never fire behaviour directly.
 
+<a id="s5-1"></a>
 **5.1 Mood.** Core affect (valence and arousal) decays toward a circadian
 baseline that the nightly pass shifts a little toward yesterday's tenor; named
 emotion episodes flare and decay on half-lives that depend on their source.
@@ -927,6 +949,7 @@ froze the head in an unexpected pose (629r); the mood still reaches the body at 
 connect and on every change, no more often than every two seconds. A wordless display
 of emotion at an opening takes its emotion from the mood, not from a fixed tag (467).
 
+<a id="s5-2"></a>
 **5.2 Needs.** Three homeostatic needs, each a pure function of the ledgers:
 connection (presence-weighted time since a real exchange; busy is not
 neglecting), stimulation (the boredom clock, discharged by an exchange or a
@@ -937,6 +960,7 @@ sleeps they ramp slower, by the same night curve that deepens its rest, a
 gradient and never a clock window, so a robot alone all night is drowsy rather
 than starved (212, ruled by Ryan 2026-10-17, RYAN-DECISIONS 86).
 
+<a id="s5-3"></a>
 **5.3 Tastes and opinions.** The robot's likes are its own, not mirrored from
 Ryan: charges per target with confidence gates, fed by its own voiced
 verdicts, and concept-tastes about kinds of moments, written by day when it voices a
@@ -950,6 +974,7 @@ pinned to the moment that earned them, one from each voiced verdict, deduplicate
 aged by the nightly pass; how Ryan likes things done rides the
 always-loaded context so a request is executed his way without asking.
 
+<a id="s5-4"></a>
 **5.4 The body: soma and rest.** Soma is interoception: five vitals
 (sight, room sense, the engines' reachability, memory, disk) surfacing as a body line
 only when something is off (first-person transition beats are computed and not yet
@@ -991,6 +1016,7 @@ and by the idle mind by day (how often is a pressure, never a count), surfaces
 through the self block and the agenda, and is written by tools the model calls
 as itself.
 
+<a id="s6-1"></a>
 **6.1 Goals.** A few self-set goals with horizons and kinds (project,
 practice, relational), minted by the nightly pass or by the idle mind by day, each
 citing what it grew from (his turns first) and carrying its first step. The night's
@@ -1019,6 +1045,7 @@ cites the finding it grew from; a closed goal is never reopened (495). The focus
 the self block of a turn on its subject and of an inner-life pass; raising a goal
 with Ryan is an agenda item that needs a good moment and a bright mood.
 
+<a id="s6-2"></a>
 **6.2 Curiosity.** The intake queue of real open questions in four kinds
 (durable, ephemeral, a glance at a thing, reflective) so a fleeting wondering cannot
 evict a standing one. A durable question is never archived for being one too many (568):
@@ -1088,6 +1115,7 @@ Nothing caps how many there are, and one that has faded stays in place. The top 
 ride the self block as one line, and when the robot is restless and chooses to read,
 it reads about the top one. Every interest has a topic page (7.2).
 
+<a id="s6-3"></a>
 **6.3 Intentions.** The "when X happens, do Y" ledger, because the model's own
 memory will not hold a plan across a gap. Triggers must be perceivable
 (an arrival, a departure, a conversation ending, an object appearing, music starting);
@@ -1123,6 +1151,7 @@ hours at most, and that an armed intention clears sooner. A plan
 Ryan stated on the record may be asked back in his own words; an unknown actor
 triggers nothing aimed at a person.
 
+<a id="s6-4"></a>
 **6.4 Rituals.** Recurring social beats (the morning greeting, the welcome
 back) grown from observed arrival patterns, confirmed only after the occasion
 recurs across real days, honoured by a claim-and-honour transaction so a beat
@@ -1142,6 +1171,7 @@ about twelve hours, with no midnight reset (486), and no count retires a ritual 
 
 ## 7. Memory and becoming: one continuous character
 
+<a id="s7-1"></a>
 **7.1 The three tiers of context.** Live perception (the room, now, freshness
 gated), live self-state (mood, stance, needs, rest, composed per turn from
 `state`, with its top interests, what it finished, and the focus goal on a turn on that
@@ -1215,6 +1245,7 @@ summary is handed in as the note the new turns extend, and a summary is accepted
 if it was made from the turns it replaces, so one handed back unchanged is refused and
 the turns stay for the next try. Only at the model's context limit does the main model
 write it and the reply wait (602, 604, 605).
+<a id="s7-2"></a>
 **7.2 Recall that arrives on its own, and on request.** Memory reaches
 conversation without a tool call, and the robot can also ask its own memory a
 question when the conversation refers to something the automatic recall did
@@ -1294,6 +1325,7 @@ can ask me for more information."). A goal's step is shown the card of the goal'
 subject, and a step the page already answers is refused (545). He reviews the pages on
 a read-only console page; there is no export (decision 201).
 
+<a id="s7-3"></a>
 **7.3 The nightly becoming.** Once a night the day is comprehended once: the
 deterministic digest (who was around, what played, what the mood did, which
 replies were actually heard), the robot's own notes from the inner life, and
@@ -1334,6 +1366,7 @@ note waiting. A night with only the briefing to report leaves no note (456, 471,
 The day all of this covers is the robot's day, four in the morning to four in the
 morning, local (420).
 
+<a id="s7-4"></a>
 **7.4 The autobiography.** Day episodes, narrative threads woven into the
 story; relationships kept as a warm one-line default, a fuller card and decaying
 facts on a person's record. A record needs no face (567, his word, decision 205: "Should
