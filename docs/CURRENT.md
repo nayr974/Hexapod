@@ -3077,6 +3077,9 @@ to current state, sections 1 to 13 completed), merged between landings; STANDING
 readable sections with its record, and an audit row is replaced by a short entry, never appended to.
 DECISION 250 (2026-11-26 17:34Z): a setting may be edited beside its faculty; the console's size caps are raised; brief 649 = slices 1 and 2
 of `docs/tasks/drafts/console-organism-refinement.md` (no server work), after 645; later slices one brief each.
+DECISION 251 (2026-11-26 17:37Z): the console is DRAFTED ON THE WINDOWS BOX in seven slices, each on `draft/console-sN`; gx10-2 tests, gates and
+lands each draft and does not build the console itself. Slice 1 (= 649) being drafted now. Running switches read 17:4xZ: all six asked
+about ON; off or not enforcing: thinking.enabled, social.addressed_shadow.enabled, gates.floor (shadow).
 Next: 648 + 641 (ONE LIGHT gate; built cc80602a and 64f1120d on w648, with 5c7aed95 registering teensy/) -> 645 (built 977d7713, its bench owed) -> 649 -> 646 -> 640 -> 629d -> 632 -> 633 -> 619 -> 630 -> 631 -> 636 -> 623 -> 624; the 11-25
 08:45Z window read (night 3; add the in-reply loop holds by frame), then my second read of the keeps before 549's go (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
