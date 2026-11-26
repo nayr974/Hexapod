@@ -2101,8 +2101,15 @@ def test_a_pass_on_the_robots_own_session_draws_no_kept_dot(script: str) -> None
     # Learned, never spelt: one writer each, both reading the brain's answer.
     assert script.count("SESSIONS.inner = ") == 1 and "SESSIONS.inner = r.session;" in script
     assert script.count("SESSIONS.conversation = ") == 1
+    #: The conversation's name is the one `/api/turns` answers for the scope
+    #: word, and NOT the store's session the chip shows: on the live brain
+    #: (`/health`, 2026-11-26) that was `2026-11-26` while every turn of the
+    #: conversation was on `reachy`, so a chip-learned name called each of
+    #: his replies a pass until the inner session was learned.
     chip = _fn(script, "function sessionChip(")
-    assert "(h.brain || {}).session_id" in chip and "SESSIONS.conversation = id;" in chip
+    assert "(h.brain || {}).session_id" in chip and "SESSIONS" not in chip
+    assert ('if (want === "conversation" && r && typeof r.session === "string") '
+            "SESSIONS.conversation = r.session;") in script
     # A ring is drawn as a ring: `~` is the organism's own prefix for one.
     org = script.split("function organism(", 1)[1].split("\n}\n", 1)[0]
     assert 'if (name[0] === "~") { nodeFlash(name.slice(1), "ring"); return; }' in org
@@ -2551,3 +2558,25 @@ def test_a_pass_that_failed_is_thinks_figure_and_never_acts_dot(script: str) -> 
     assert "last_pass_state" not in fault
     text = _cell_specs(script)["think"]["own thought"][2]
     assert "d.last_pass_state" in text
+
+
+def test_a_night_step_that_was_given_up_on_is_red(script: str) -> None:
+    """BRIEF 649, read against the live `/health` (2026-11-26): a nightly
+    step's `state` is one of `mind/nightly.py`'s run states, and the page's
+    classifier knew `fail`, `error`, `timeout` and `abort` but not
+    `abandoned`, which the map's night badge (`overview_views._night_badge`)
+    counts as failed. The two views of one night must not disagree, so every
+    run state is classified here by the page's own two patterns."""
+    from mind import nightly
+
+    line = script.split("const nightCls = s => ", 1)[1].split("\n", 1)[0]
+    bad, ok = (re.compile(p, re.I) for p in re.findall(r"/([^/]+)/i\.test\(s\)", line))
+    words = {name: getattr(nightly, name) for name in (
+        "PENDING", "RUNNING", "DONE", "FAILED", "TIMEOUT", "SKIPPED", "DEFERRED", "ABANDONED")}
+
+    def cls(word: str) -> str:
+        return "bad" if bad.search(word) else "ok" if ok.search(word) else ""
+
+    got = {name: cls(word) for name, word in words.items()}
+    assert got == {"PENDING": "", "RUNNING": "", "DONE": "ok", "FAILED": "bad",
+                   "TIMEOUT": "bad", "SKIPPED": "", "DEFERRED": "", "ABANDONED": "bad"}

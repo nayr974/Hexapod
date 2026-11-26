@@ -716,8 +716,8 @@ $("#lock").addEventListener("click", () => { dropTok(); showGate("Locked. The to
 // subresource request and never the document's own address, and nothing here
 // puts it in location, history or the DOM.
 //: BRIEF 649: WHAT THE BRAIN CALLS ITS TWO SESSIONS, LEARNED FROM ITS ANSWERS
-//: and never spelt here (188's rule): `/api/health` names the conversation's
-//: (`sessionChip`) and `/api/mind/inner_life` names the robot's own
+//: and never spelt here (188's rule): `/api/turns` names the conversation's
+//: (the transcript's read) and `/api/mind/inner_life` names the robot's own
 //: (`innerLife`). The stream is scoped to exactly these two, so once either
 //: name is known an event can be told apart: a pass on the robot's own session
 //: is the robot thinking, and the map must not draw it as a reply being kept
@@ -915,9 +915,12 @@ let healthRead = null;
 let healthNow = null;
 //: BRIEF 649: THE SESSION CHIP, FILLED ON EVERY PAGE. Overview alone used to
 //: set it, so every other page read "session -" until Live had been opened.
+//: The chip shows the store's session (`brain.session_id`, the day the 04:00
+//: boundary opened), which on the live brain is NOT the session the
+//: conversation's turns are written on (2026-11-26: `2026-11-26` against
+//: `reachy`), so it teaches `SESSIONS` nothing: `/api/turns` does.
 function sessionChip(h) {
   const id = (h.brain || {}).session_id || null;
-  if (id) SESSIONS.conversation = id;
   const c = $("#c-session");
   if (c) c.textContent = "session " + (id || "-");
 }
@@ -1998,6 +2001,9 @@ function transcript(log, opts) {
       return Promise.all([api("/api/turns" + qs({ limit, session: want })), inner])
         .then(([r, iv]) => {
         if (iv) t.ivScope = iv.session || t.ivScope;
+        //: BRIEF 649: the conversation's own name, as the brain answers it for
+        //: the scope word (188's rule), and only for that word.
+        if (want === "conversation" && r && typeof r.session === "string") SESSIONS.conversation = r.session;
         const items = [];
         for (const row of (r.turns || [])) items.push([row.ts, 0, () => t.onRow(row)]);
         for (const entry of ((iv || {}).passes || []))
@@ -3826,7 +3832,10 @@ function speedPage(root) {
 
 // ---- Remember: last night, the chapters, the links, the store
 const nightOf = h => ((h || {}).brain || {}).nightly;
-const nightCls = s => /fail|error|timeout|abort/i.test(s) ? "bad" : /^(ok|done)/i.test(s) ? "ok" : "";
+//: A step's state is one of the run states `mind/nightly.py` names (live
+//: 2026-11-26: `done` and `pending`); `failed`, `timeout` and `abandoned` are
+//: the three that did not do the job, as the map's night badge counts them.
+const nightCls = s => /fail|error|timeout|abort|abandon/i.test(s) ? "bad" : /^(ok|done)/i.test(s) ? "ok" : "";
 const nightStates = n => {
   const by = {};
   for (const x of (n && n.faculties) || []) {

@@ -106,6 +106,41 @@ def test_it_is_under_fifty_milliseconds_on_a_seeded_store(seeded):
     assert best < 50.0, f"overview took {best:.1f} ms on a seeded store"
 
 
+def test_no_overview_read_sorts_in_a_temporary_b_tree(seeded):
+    """BRIEF 649: THE LIVE STORE'S COST, held where a seeded store cannot show
+    it. The 50 ms above is met by a seeded store and missed by gx10-1's: by
+    `id`, the perception ledger read sorted all 2,680,517 perception rows to
+    take 4,000 (262 ms) and the conversation's turns sorted 38,150 (43 ms),
+    every 5 s (`overview_views.LEDGER_ORDER`'s note). A plan is the same on an
+    empty table as on a full one, so the test reads the plan of every query
+    the route makes, with the conversation named as the route names it."""
+    import contextlib
+
+    issued: list[str] = []
+    real = seeded.reading
+
+    @contextlib.contextmanager
+    def tracing():
+        with real() as conn:
+            conn.set_trace_callback(issued.append)
+            try:
+                yield conn
+            finally:
+                conn.set_trace_callback(None)
+
+    seeded.reading = tracing
+    try:
+        overview_views.overview(seeded, conversation="reachy", inner="reachy-iv")
+    finally:
+        seeded.reading = real
+    selects = [q for q in issued if q.lstrip().upper().startswith("SELECT")]
+    assert len(selects) >= 7, selects
+    with seeded.reading() as conn:
+        for sql in selects:
+            plan = " | ".join(str(r[-1]) for r in conn.execute("EXPLAIN QUERY PLAN " + sql))
+            assert "TEMP B-TREE" not in plan, f"{plan}\n  for {sql[:160]}"
+
+
 def _timed(store) -> float:
     t0 = time.monotonic()
     overview_views.overview(store)
@@ -652,6 +687,7 @@ def test_every_new_state_key_is_its_writers_own_constant():
     )
     from brain.social import rows as social_rows
     from brain.turn.gates import REST_STATE_KEY
+
     from mind import agenda, music, nightly
 
     keys = set(overview_views.STATE_KEYS)
@@ -753,6 +789,10 @@ def test_the_route_names_both_sessions_to_the_read(client, seeded):
     assert (CONVERSATION_SESSION, PROPOSER_SESSION) == (OURS, ITS_OWN)
     seeded.append("runs", {"run_id": "pass-1", "session_id": PROPOSER_SESSION,
                            "state": "ERROR"}, writer="test-649")
+    #: And the newest run of all is a bench session's: a route that named
+    #: only the inner session (the unscoped reading) would serve its ABORTED.
+    seeded.append("runs", {"run_id": "bench-1", "session_id": "bench-649",
+                           "state": "ABORTED"}, writer="test-649")
     body = client.get("/api/overview", headers=auth()).json()
     assert body["act"]["last_run_state"] == "FINAL"
     assert body["think"]["last_pass_state"] == "ERROR"
@@ -762,16 +802,23 @@ def test_the_route_names_both_sessions_to_the_read(client, seeded):
         assert set(fields) <= set(body[domain]), domain
 
 
-def test_the_route_takes_no_parameter_and_ignores_one(client):
+def test_the_route_takes_no_parameter_and_ignores_one(client, seeded):
     """No new input type came with the new fields: the sessions are the
     mount's own and cannot be asked for, so there is nothing to validate and
-    nothing a query string can widen."""
-    from tests.contract.test_console_api import auth
+    nothing a query string can widen. The newest run is an errored PASS, so a
+    route that read every session (before 649), or one a query string could
+    widen to every session, answers ERROR here and fails."""
+    from tests.contract.test_console_api import PROPOSER_SESSION, auth
 
+    seeded.append("runs", {"run_id": "pass-1", "session_id": PROPOSER_SESSION,
+                           "state": "ERROR"}, writer="test-649")
     plain = client.get("/api/overview", headers=auth()).json()
-    asked = client.get("/api/overview?session=all&inner=x", headers=auth())
-    assert asked.status_code == 200
-    assert asked.json()["act"]["last_run_state"] == plain["act"]["last_run_state"]
+    for query in ("session=all", f"session={PROPOSER_SESSION}",
+                  f"conversation={PROPOSER_SESSION}&inner=x"):
+        asked = client.get(f"/api/overview?{query}", headers=auth())
+        assert asked.status_code == 200, query
+        assert asked.json()["act"]["last_run_state"] == "FINAL", query
+    assert plain["act"]["last_run_state"] == "FINAL"
 
 
 # ---- world ----------------------------------------------------------------
@@ -958,8 +1005,9 @@ def test_the_trend_is_the_minds_own_word_for_it(seeded):
     """`mind.mood.trend`, through the same `summary` `/api/mind/affect` serves,
     so the map and the Affect page are one expression. A mood with no fast
     layer has NO trend, which is the mind's `""` and a reading, not a null."""
-    from mind import mood
     from mind.residents import write_state
+
+    from mind import mood
 
     now = 1_790_000_010.0
     row = {"valence": 0.1, "arousal": 0.3, "fast_valence": 0.3, "fast_arousal": 0.0,

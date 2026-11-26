@@ -105,10 +105,10 @@ if SEED:
  _cur.add(store, "why does the hallway lamp flicker when the kettle runs", now=_now)
  _cur.add(store, "looming deadlines in the calendar", now=_now)
  for _f, _id in (("loom", "loom-1a"), ("reverie", "reverie-2b"), ("reverie", "reverie-4d")):
-     _res.arm_curiosity(store, now=_now, faculty=_f, arm_id=_id,
+     _res.arm_curiosity(store, now=_now, faculty=_f, kind=_f, arm_id=_id,
                         question=f"what the lamp is for ({_f})",
                         watch_terms=["lamp"], refractory_s=60.0)
- _res.arm_curiosity(store, now=_now, faculty="loom", arm_id="loom-old",
+ _res.arm_curiosity(store, now=_now, faculty="loom", kind="loom", arm_id="loom-old",
                     question="an older question", watch_terms=["kettle"],
                     refractory_s=60.0)
  _stamp = (now - __import__("datetime").timedelta(days=3)).isoformat(

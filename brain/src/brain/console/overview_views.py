@@ -115,6 +115,21 @@ RATE_WINDOW_S = 300.0
 #: The ledger read's row cap. The window above at a generous 10 rows/s would be
 #: 3,000; 4,000 leaves headroom and still bounds the read.
 LEDGER_CAP = 4000
+#: THE ORDER OF THE TWO READS THAT WERE SORTED ON THE LIVE STORE (brief 649,
+#: measured on gx10-1's store 2026-11-26, sqlite 3.45.1, best of five). By `id`
+#: the perception read could not use an index for its order: the
+#: `(source, event, id)` index sorts by event first, so SQLite gathered every
+#: perception row (2,680,517) into a temporary B-tree to take the newest 4,000,
+#: 262 ms of a poll that runs every 5 s against the route's 50 ms. The store
+#: stamps `ts` itself on every append (`Store.append`), so `ts` then `id` is
+#: the same newest-first order, and `ledger_source_ts` serves it: 5 ms. The
+#: conversation's turns are the same case on `turns_session_seq`: by `id`,
+#: 43 ms sorting its 38,150 turns; by `turn_seq` (the engine's own order for a
+#: session, `TurnEngine._max_turn_seq`) the index serves it, 0.1 ms, and the
+#: newest 600 were the same rows in the same order. Held by
+#: `test_no_overview_read_sorts_in_a_temporary_b_tree`.
+LEDGER_ORDER = "ts desc, id desc"
+TURN_ORDER = "turn_seq desc, id desc"
 #: `entities` and `runs` caps. Both are counted, not listed.
 ENTITY_CAP = 5000
 RUN_CAP = 2000
@@ -510,7 +525,7 @@ def overview(store: Any, *, now: float | None = None,
     entities = _rows(store, "entities", failed, limit=ENTITY_CAP)
     runs = _rows(store, "runs", failed, order="id desc", limit=RUN_CAP)
     ledger = _rows(store, "ledger", failed, where={"source": LEDGER_SOURCE},
-                   order="id desc", limit=LEDGER_CAP)
+                   order=LEDGER_ORDER, limit=LEDGER_CAP)
     #: BRIEF 649 SLICE 2, the three new ones. `turns` is scoped AT THE QUERY
     #: when the conversation is named, so the cap is that many of ITS turns and
     #: not that many of any session's (`mind_views.speech`'s own reason).
@@ -519,7 +534,7 @@ def overview(store: Any, *, now: float | None = None,
     #: `runs_today` below has always meant: UTC's.
     turns = _rows(store, "turns", failed,
                   where={"session_id": conversation} if conversation else None,
-                  order="id desc", limit=TURN_CAP)
+                  order=TURN_ORDER if conversation else "id desc", limit=TURN_CAP)
     jobs = _rows(store, "jobs", failed, where={"key": {"like": NIGHTLY_PREFIX + "%"}},
                  order="id desc", limit=JOB_CAP)
     tool_calls = _rows(store, "tool_calls", failed, where={"ts": {"like": today + "%"}},
