@@ -3088,7 +3088,14 @@ being drafted on draft/console-s2.
 648 + 641 LIVE: brain restarted 18:29:39Z, migration 0028 applied; ten minutes E0 W6, 0 curiosity-ceiling lines (was 981), the live
 curiosity read 2.30 ms against 23.83 ms whole; 641's receipt 8 to 10 of 10 (thought shown) and 3 to 10 of 10 (thought spent). FINDING:
 loop held 324 to 390 ms by the moment's subject matching -> brief 650. Recorded 2026-11-26 18:40Z.
-Next: 645 (built 977d7713, rebased on 6aa71ce4; its bench, then its LIGHT gate) -> 650 (building; 645's bench is STOPPED on the worker's own permission refusal, his to answer in that session) -> 651 (decision 252,
+650 (+ the `held_for_reply` label; + test_528's floor 80 to 40 after the audit table's condensation) LANDED f3731881 (tree bce20a28)
+on origin 19:45:16Z 11-26, LIGHT; restart follows. The 30 of 126 inner-life passes ABORTED 'unknown' in 24 h were 600's deferral to
+a reply, mislabelled: the 2026-10-16 finding is closed. 645's BENCH (843381bf): ordinary first text 1,400 to 1,372 ms median, 0 of 40
+contradictions; the memory arm NOT measured (harness refused 57 of 57; re-running); the FOLD the weaker arm (replies 7.8 s against
+4.7 s, 2 of 27 broken, 2 narrating): NOT landing until the three-arm table is ruled on; leaning early lookups + guard + holding place
+without the fold. Console slices 2 and 3 DRAFTED: draft/console-s2 76c1728aa, draft/console-s3 831dd2961; slice 4 being drafted.
+Recorded 2026-11-26 19:45Z.
+Next: 651 (gating) -> 645 (table, ruling, two fixes, then its gate) -> 650 (LANDED; 645's bench is STOPPED on the worker's own permission refusal, his to answer in that session) -> 651 (decision 252,
 2026-11-26 18:51Z: `camera` takes a target and holds the gaze on it until the frame is taken) -> 649 (the worker takes draft/console-s1; slice 2 is
 on draft/console-s2 76c1728aa, slice 3 being drafted) -> 646 -> 640 -> 629d -> 632 -> 633 -> 619 -> 630 -> 631 -> 636 -> 623 -> 624; the 11-25
 08:45Z window read (night 3; add the in-reply loop holds by frame), then my second read of the keeps before 549's go (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
