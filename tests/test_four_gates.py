@@ -796,6 +796,8 @@ def _sandbox(tmp_path, *, census=None, tracked=()):
     shutil.copy2(REPO / "tools" / "engine_pin.py", root / "tools" / "engine_pin.py")
     #: 425: the receipt's CODE-TREE line is computed by this sibling.
     shutil.copy2(REPO / "tools" / "window_budget.py", root / "tools" / "window_budget.py")
+    #: 647: a red gate's NETWORK label is read by this sibling.
+    shutil.copy2(REPO / "tools" / "network_failure.py", root / "tools" / "network_failure.py")
 
     #: THE STUB'S FORMAT IS THE REAL CENSUS'S, and
     #: `test_THE_STUB_CENSUS_PRINTS_THE_REAL_CENSUS_FORMAT` asserts that
@@ -1459,6 +1461,8 @@ def _plant_census_repo(tmp_path, census_body):
     shutil.copy2(REPO / "tools" / "engine_pin.py", root / "tools" / "engine_pin.py")
     #: 425: the receipt's CODE-TREE line is computed by this sibling.
     shutil.copy2(REPO / "tools" / "window_budget.py", root / "tools" / "window_budget.py")
+    #: 647: a red gate's NETWORK label is read by this sibling.
+    shutil.copy2(REPO / "tools" / "network_failure.py", root / "tools" / "network_failure.py")
     census = root / "tools" / "box_census.sh"
     census.write_text(census_body)
     census.chmod(0o755)
@@ -2732,7 +2736,9 @@ def test_THE_RECEIPT_PROCEEDS_INSIDE_A_RUNNING_CALL_and_names_what_it_kills(tmp_
     #: the weaker check. The assertion is inverted from the arm this replaces,
     #: where the stub must NEVER have been called.
     assert calls.exists(), "no gate ran: the hold is still in the script"
-    assert calls.read_text().count("\n") == 5, calls.read_text()
+    #: 647: five gates and, first, the uv-cache check (not a gate).
+    assert calls.read_text().count("\n") == 6, calls.read_text()
+    assert calls.read_text().startswith("uv-cache-check"), calls.read_text()
 
 
 # ------------------------------------------- 193: the two modes, chosen by the diff
@@ -5518,7 +5524,8 @@ def test_A_LIGHT_RECEIPT_PASSES_REPLAY_GATE_0_TO_THE_test_GATE(tmp_path):
     lines = log.read_text().splitlines()
     #: THE DENOMINATOR FIRST: a `make` that was never called would make every
     #: assertion below vacuously true, which is the empty-instrument shape.
-    assert [ln.split()[0] for ln in lines] == ["lint", "test"], lines
+    #: 647: the uv-cache check is the first `make` call, before any gate.
+    assert [ln.split()[0] for ln in lines] == ["uv-cache-check", "lint", "test"], lines
     assert "test REPLAY_GATE=0" in lines, lines
     #: AND THE OVERRIDE IS ON EVERY INVOCATION, not only the one that reads it:
     #: one `make` call site carries both modes, and `make lint REPLAY_GATE=0`
@@ -5539,7 +5546,7 @@ def test_A_FULL_RECEIPT_STILL_RUNS_THE_REPLAY_INVOCATION(tmp_path):
     assert got.returncode == 0, got.stdout + got.stderr
     lines = log.read_text().splitlines()
     assert [ln.split()[0] for ln in lines] == \
-        ["lint", "test", "test-overlay", "test-orders", "test-clock"], lines
+        ["uv-cache-check", "lint", "test", "test-overlay", "test-orders", "test-clock"], lines
     #: NO OVERRIDE ANYWHERE: FULL stops the engine by design, so the replay arm
     #: is the gate it was always meant to be. Asserted over EVERY line, because
     #: the defect this pins would be the flag leaking into the mode that wants
@@ -5714,7 +5721,7 @@ def test_421_THE_ENGINE_FREE_PHASE_OMITS_ONLY_THE_REPLAY_INVOCATIONS(tmp_path):
     assert got.returncode == 0, got.stdout + got.stderr
     lines = log.read_text().splitlines()
     assert [ln.split()[0] for ln in lines] == \
-        ["lint", "test", "test-overlay", "test-orders", "test-clock"], lines
+        ["uv-cache-check", "lint", "test", "test-overlay", "test-orders", "test-clock"], lines
     assert "test REPLAY_GATE=0" in lines and "test-orders REPLAY_GATE=0" in lines, lines
     text = (out / "receipt.txt").read_text()
     assert "\nphase: engine-free" in text, text
@@ -5727,7 +5734,9 @@ def test_421_THE_WINDOW_PHASE_RUNS_THE_REPLAY_ARMS_ALONE(tmp_path):
     got, out = _receipt(tmp_path, "--phase", "window", env=env, name="win")
     assert got.returncode == 0, got.stdout + got.stderr
     lines = log.read_text().splitlines()
-    assert lines == ["test-replay"], lines
+    #: 647: the replay overlays' cache check, then the one gate.
+    assert lines == ["uv-cache-check UV_CACHE_WHEEL=0 UV_CACHE_OVERLAY=0 UV_CACHE_REPLAY=1",
+                     "test-replay"], lines
     text = (out / "receipt.txt").read_text()
     assert "\nphase: window" in text, text
     assert re.search(r"^GATE test-replay exit 0 ", text, re.M), text
@@ -5820,3 +5829,151 @@ def test_399_NO_PIN_REFUSES_BEFORE_ANY_GATE_RUNS(tmp_path):
     assert "BRAIN_ENGINE_CONTAINER" in got.stdout + got.stderr
     assert not _docker_calls(tmp_path).exists(), _docker_calls(tmp_path).read_text()
     assert not list(out.glob("*.log")) if out.exists() else True
+
+
+# ====================================================================== 647
+#: A GATE DOES NOT NEED THE INTERNET. gates638c2 (gx10-1) lost three
+#: stages to a dropped uplink: `test-overlay` and the body-wheel test asked
+#: pypi.org for an index page and died on "dns error", and `test-clock` called
+#: the wheel test a CALENDAR FINDING. The stages now resolve offline from the uv
+#: cache; `make uv-cache-check` proves the cache before gate 1 (exit 88 and the
+#: fill command when a piece is missing); a red gate whose own log shows a dns
+#: failure is labelled NETWORK, and a receipt whose every red is NETWORK exits 87.
+
+OVERLAY_DNS_LOG = (
+    "error: Request failed after 3 retries in 8.0s\n"
+    "  Caused by: Failed to fetch: `https://pypi.org/simple/opencv-python-headless/`\n"
+    "  Caused by: dns error\n"
+    "  Caused by: failed to lookup address information: Temporary failure in "
+    "name resolution\n")
+
+
+def _stub_make_647(tmp_path, *, outputs: dict[str, tuple[str, int]], mode="FULL"):
+    """`make` answering per target: `outputs[target] = (text, rc)`, every other
+    target `1 passed` and 0, every call's argv recorded. Returns (env, argv log).
+
+    The target is the first non-option word, so `make uv-cache-check
+    UV_CACHE_OVERLAY=1` is keyed `uv-cache-check`.
+    """
+    env = _stub_make(tmp_path, mode=mode)
+    log = tmp_path / "make-argv-647"
+    stub = tmp_path / "bin" / "make"
+    body = ["#!/usr/bin/env bash",
+            f'printf "%s\\n" "$*" >> {_shq(str(log))}',
+            't=""; for a in "$@"; do case "$a" in -*|*=*) ;; *) t=$a; break ;; esac; done',
+            'case "$t" in']
+    for target, (text, rc) in outputs.items():
+        body += [f"  {target}) printf '%s' {_shq(text)}; exit {rc} ;;"]
+    body += ["esac", "echo '1 passed in 0.01s'", "exit 0"]
+    stub.write_text(NL.join(body) + NL)
+    stub.chmod(0o755)
+    return env, log
+
+
+def test_647_A_MISSING_CACHE_PIECE_REFUSES_AT_88_BEFORE_LINT_WITH_THE_FILL_COMMAND(tmp_path):
+    env, argv = _stub_make_647(tmp_path, outputs={"uv-cache-check": (
+        "uv-cache: MISSING hatchling (the body wheel's build backend) -- "
+        "hatchling was not found in the cache\n"
+        "uv-cache: OK overlay opencv-python-headless==5.0.0.93 (offline)\n", 2)})
+    got, out = _receipt(tmp_path, env=env, name="cache647")
+    assert got.returncode == 88, got.stdout + got.stderr
+    calls = argv.read_text().splitlines()
+    assert calls == ["uv-cache-check UV_CACHE_WHEEL=1 UV_CACHE_OVERLAY=1 UV_CACHE_REPLAY=1"], (
+        "the cache check must be the FIRST make call and nothing may follow a "
+        f"refusal: {calls}")
+    text = (out / "receipt.txt").read_text()
+    refused = [ln for ln in text.splitlines() if ln.startswith("REFUSED (exit 88)")]
+    assert len(refused) == 1, text
+    assert "hatchling" in refused[0] and "make uv-cache-fill" in refused[0], refused
+    assert "UV_NO_SYNC=1" in refused[0], refused
+    assert "RECEIPT void" in text and "exit 88" in text, text
+    assert "GATE " not in text, text
+    #: and the one line reaches the caller's log, not only the receipt
+    assert refused[0] in got.stdout, got.stdout
+
+
+def test_647_LIGHT_CHECKS_THE_WHEEL_AND_NOT_THE_OVERLAY_IT_DOES_NOT_RUN(tmp_path):
+    env, argv = _stub_make_647(tmp_path, outputs={}, mode="LIGHT")
+    got, _out = _receipt(tmp_path, env=env, name="light647")
+    assert got.returncode == 0, got.stdout + got.stderr
+    calls = argv.read_text().splitlines()
+    assert calls[0] == "uv-cache-check UV_CACHE_WHEEL=1 UV_CACHE_OVERLAY=0 UV_CACHE_REPLAY=0", calls
+
+
+def test_647_A_GATE_THAT_DIED_ON_DNS_IS_NETWORK_AND_THE_RECEIPT_EXITS_87(tmp_path):
+    env, _argv = _stub_make_647(tmp_path, outputs={
+        "test-overlay": (OVERLAY_DNS_LOG, 2)})
+    got, out = _receipt(tmp_path, env=env, name="net647")
+    text = (out / "receipt.txt").read_text()
+    assert got.returncode == 87, got.stdout + got.stderr + text
+    assert "GATE test-overlay exit 2" in text, text
+    assert "  NETWORK test-overlay: " in text, text
+    assert "NOT a test failure" in text, text
+    assert "network: NETWORK in test-overlay -- 1 of 1 red gate(s)" in text, text
+    assert "sum-of-exits 2" in text, text
+
+
+def test_647_A_REAL_RED_BESIDE_A_NETWORK_GATE_IS_RED_AND_BOTH_ARE_NAMED(tmp_path):
+    env, _argv = _stub_make_647(tmp_path, outputs={
+        "test-overlay": (OVERLAY_DNS_LOG, 2),
+        "test": ("FAILED tests/t.py::test_x - assert 1 == 2\n", 2)})
+    got, out = _receipt(tmp_path, env=env, name="mixed647")
+    text = (out / "receipt.txt").read_text()
+    assert got.returncode == 1, got.stdout + got.stderr + text
+    assert "  NETWORK test-overlay: " in text, text
+    assert "  NETWORK test:" not in text, text
+    assert "1 of 2 red gate(s)" in text, text
+
+
+def test_647_A_RED_GATE_WITHOUT_NETWORK_EVIDENCE_IS_NOT_LABELLED(tmp_path):
+    env, _argv = _stub_make_647(tmp_path, outputs={
+        "test-overlay": ("FAILED tests/rules/test_perception_sev.py::t - x\n", 2)})
+    got, out = _receipt(tmp_path, env=env, name="plain647")
+    text = (out / "receipt.txt").read_text()
+    assert got.returncode == 1, text
+    assert "NETWORK" not in text, text
+
+
+def test_647_THE_OFFLINE_STAGES_CARRY_THE_FLAG_IN_THE_COMMAND():
+    """`make -n` prints each recipe without running it: no uv, no network."""
+    def recipe(target: str) -> str:
+        got = subprocess.run(["make", "-n", "-C", str(REPO), target, "UV=uv"],
+                             capture_output=True, text=True)
+        assert got.returncode == 0, got.stderr
+        return got.stdout
+
+    overlay = recipe("test-overlay")
+    assert "uv run --offline --with opencv-python-headless==" in overlay, overlay
+    check = recipe("uv-cache-check")
+    assert "uv build --offline --wheel" in check, check
+    assert "uv run --offline --with opencv-python-headless==" in check, check
+    fill = recipe("uv-cache-fill")
+    assert "--offline" not in fill, fill  # the one command that runs online
+    assert "uv build --wheel" in fill and "uv run --with opencv-python-headless==" in fill
+
+
+def test_647_THE_PHASES_ASK_FOR_THE_PIECES_THEIR_GATES_USE(tmp_path):
+    """Window: the replay overlays only. Engine-free: the wheel and the cv2
+    overlay, no replay (REPLAY_GATE=0). Seen to fail before the fold-in, when
+    the window phase asked nothing and the replay overlays had no check."""
+    env, argv = _stub_make_647(tmp_path, outputs={})
+    got, _out = _receipt(tmp_path, "--phase", "window", env=env, name="w647")
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert argv.read_text().splitlines()[0] == \
+        "uv-cache-check UV_CACHE_WHEEL=0 UV_CACHE_OVERLAY=0 UV_CACHE_REPLAY=1"
+    argv.unlink()
+    got, _out = _receipt(tmp_path, "--phase", "engine-free", env=env, name="ef647")
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert argv.read_text().splitlines()[0] == \
+        "uv-cache-check UV_CACHE_WHEEL=1 UV_CACHE_OVERLAY=1 UV_CACHE_REPLAY=0"
+
+
+def test_647_A_REPLAY_PIECE_MISSING_IN_THE_WINDOW_PHASE_REFUSES_88(tmp_path):
+    env, argv = _stub_make_647(tmp_path, outputs={"uv-cache-check": (
+        "uv-cache: MISSING tensorrt-cu13-bindings==11.3.0.99 (the perception "
+        "replay overlays: --with tensorrt==11.3.0.99) -- needs to be downloaded\n", 2)})
+    got, out = _receipt(tmp_path, "--phase", "window", env=env, name="wmiss647")
+    assert got.returncode == 88, got.stdout + got.stderr
+    assert argv.read_text().splitlines() == [
+        "uv-cache-check UV_CACHE_WHEEL=0 UV_CACHE_OVERLAY=0 UV_CACHE_REPLAY=1"]
+    assert "lacks tensorrt-cu13-bindings==11.3.0.99" in got.stdout, got.stdout

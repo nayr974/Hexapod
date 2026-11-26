@@ -23,7 +23,7 @@ export RRROBOT_SSH_KEY ?= $(HOME)/.ssh/id_ed25519
 ROBOT_FLAGS := $(if $(DRY),--dry-run,) $(if $(YES),--yes,) $(ARGS)
 
 .DEFAULT_GOAL := help
-.PHONY: help precheck test test-overlay test-orders test-clock test-replay lint shadow shadow-list row-keys row-keys-list models-check models-check-full units-install \
+.PHONY: help precheck test test-overlay uv-cache-check uv-cache-fill test-orders test-clock test-replay lint shadow shadow-list row-keys row-keys-list models-check models-check-full units-install \
         robot-pull-env robot-deploy robot-rollback robot-build-wheel \
         speech-local speech-remote
 
@@ -145,9 +145,75 @@ test-live:  ## the `live` set, ON PURPOSE, with the engine up (task 204 / 162)
 	@echo "--- the live set: these SEND REQUESTS to the serving engine ---"
 	$(UV) run pytest -q -m live --live
 
-test-overlay:  ## the tests that need perception's cv2 overlay (task 42 Part B)
-	$(UV) run --with opencv-python-headless==5.0.0.93 pytest -q \
+# 647: THE OVERLAY RESOLVES OFFLINE, FROM THE BOX'S uv CACHE. gates638c2 lost
+# this stage to a dropped uplink: `uv run --with` revalidated the index page at
+# pypi.org and died on "dns error ... Temporary failure in name resolution". A
+# gate needs no internet; `make uv-cache-check` (the gate's first seconds)
+# proves the cache holds what this line and the body-wheel test need, and
+# `make uv-cache-fill` is the one command that fills it, run while online.
+OVERLAY_PIN := opencv-python-headless==5.0.0.93
+test-overlay:  ## the tests that need perception's cv2 overlay (task 42 Part B), offline from the uv cache (647)
+	$(UV) run --offline --with $(OVERLAY_PIN) pytest -q \
 	    tests/rules/test_perception_sev.py
+
+# 647: EVERY PIECE THE OFFLINE STAGES NEED, CHECKED BY DOING EXACTLY WHAT THEY DO,
+# offline, into a temporary directory: the body wheel's isolated build (its
+# `hatchling` backend, as `tests/body/test_shell_packaging.py` builds it), the
+# overlay's `--with` resolution (as `test-overlay` resolves it), and the
+# perception replay's `--with` overlays (as `tests/replay/test_perception_gate.py`
+# resolves them, read out of `deploy/perception.service` the same way). An exact
+# rehearsal and not a reading of uv's cache layout, which changes between uv
+# versions. `UV_CACHE_WHEEL`, `UV_CACHE_OVERLAY` and `UV_CACHE_REPLAY` pick the
+# pieces a receipt's gates will use (four_gates.sh sets them per mode and phase).
+# The replay overlays are NOT APPLICABLE on a box with no recordings under
+# `REPLAY_ARCHIVE`: the replay arms skip there before they call uv. One
+# `uv-cache: MISSING <piece> (...) -- <uv's own reason>` line per gap; exit 1 if
+# any. No retry, no mirror: a gap is filled by `make uv-cache-fill` online.
+REPLAY_WITH := $(strip $(shell grep -m1 '^ExecStart=.*perception-tick' deploy/perception.service 2>/dev/null | grep -o -- '--with [^ ]*' | tr '\n' ' '))
+REPLAY_ARCHIVE ?= $(HOME)/bench-archive/31
+UV_CACHE_WHEEL ?= 1
+UV_CACHE_OVERLAY ?= 1
+UV_CACHE_REPLAY ?= 0
+uv-cache-check:  ## 647: the uv cache holds what the offline stages resolve; MISSING lines and exit 1 if not
+	@tmp=$$(mktemp -d); rc=0; \
+	why() { tr '\n' ' ' <"$$1" | tr -s ' ' | grep -oE '[A-Za-z0-9_.=-]+ (was not found in the cache|needs to be downloaded from a registry)' | head -1; }; \
+	if [ "$(UV_CACHE_WHEEL)" != 1 ]; then \
+	    echo "uv-cache: wheel build NOT CHECKED (UV_CACHE_WHEEL=$(UV_CACHE_WHEEL): this receipt builds no body wheel)"; \
+	elif $(UV) build --offline --wheel --out-dir $$tmp/wheel body >$$tmp/build.log 2>&1; then \
+	    echo "uv-cache: OK body wheel build (hatchling, offline)"; \
+	else \
+	    echo "uv-cache: MISSING hatchling (the body wheel's build backend) -- $$(why $$tmp/build.log)"; \
+	    sed 's/^/  build: /' $$tmp/build.log | tail -6; rc=1; \
+	fi; \
+	if [ "$(UV_CACHE_OVERLAY)" != 1 ]; then \
+	    echo "uv-cache: overlay NOT CHECKED (UV_CACHE_OVERLAY=$(UV_CACHE_OVERLAY): this receipt runs no test-overlay)"; \
+	elif $(UV) run --offline --with $(OVERLAY_PIN) python -c 'import cv2' >$$tmp/overlay.log 2>&1; then \
+	    echo "uv-cache: OK overlay $(OVERLAY_PIN) (offline)"; \
+	else \
+	    echo "uv-cache: MISSING $(OVERLAY_PIN) (the test-overlay cv2) -- $$(why $$tmp/overlay.log)"; \
+	    sed 's/^/  overlay: /' $$tmp/overlay.log | tail -6; rc=1; \
+	fi; \
+	if [ "$(UV_CACHE_REPLAY)" != 1 ]; then \
+	    echo "uv-cache: replay overlays NOT CHECKED (UV_CACHE_REPLAY=$(UV_CACHE_REPLAY): this receipt runs no replay arm)"; \
+	elif [ ! -d "$(REPLAY_ARCHIVE)" ]; then \
+	    echo "uv-cache: replay overlays NOT APPLICABLE (no recordings at $(REPLAY_ARCHIVE): the replay arms skip before they call uv)"; \
+	elif [ -z "$(strip $(REPLAY_WITH))" ]; then \
+	    echo "uv-cache: MISSING replay-overlay-specs (no --with on deploy/perception.service's perception-tick ExecStart)"; rc=1; \
+	elif $(UV) run --no-sync --offline $(REPLAY_WITH) python -c pass >$$tmp/replay.log 2>&1; then \
+	    echo "uv-cache: OK replay overlays $(strip $(REPLAY_WITH)) (offline)"; \
+	else \
+	    r=$$(why $$tmp/replay.log); \
+	    echo "uv-cache: MISSING $${r%% *} (the perception replay overlays: $(strip $(REPLAY_WITH))) -- $$r"; \
+	    sed 's/^/  replay: /' $$tmp/replay.log | tail -6; rc=1; \
+	fi; \
+	rm -rf "$$tmp"; exit $$rc
+
+uv-cache-fill:  ## 647: ONLINE, put the wheel build's, the overlay's and the replay overlays' pieces into the uv cache
+	@tmp=$$(mktemp -d); \
+	$(UV) build --wheel --out-dir $$tmp/wheel body && \
+	$(UV) run --with $(OVERLAY_PIN) python -c 'import cv2' && \
+	{ [ ! -d "$(REPLAY_ARCHIVE)" ] || $(UV) run --no-sync $(REPLAY_WITH) python -c pass; }; rc=$$?; \
+	rm -rf "$$tmp"; exit $$rc
 
 # WHAT `make test` CANNOT TELL YOU: whether the tests are independent of each
 # other. `make test` runs them in the one order pytest happens to collect, and
@@ -369,7 +435,8 @@ test-clock:  ## the whole suite at +30, +180 and +400 days (task 112 C.10); CLOC
 	else \
 	    echo "test-clock: read the lines above -- a CALENDAR FINDING is a literal"; \
 	    echo "  stamp a TTL, a window or an age is read against; a STALE artefact"; \
-	    echo "  means tools/pytest_clock_shift.py's ARTEFACTS list needs re-deriving."; \
+	    echo "  means tools/pytest_clock_shift.py's ARTEFACTS list needs re-deriving;"; \
+	    echo "  a NETWORK FAILURE died on name resolution and is neither (647)."; \
 	fi; \
 	exit $$rc
 

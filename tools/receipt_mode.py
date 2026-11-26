@@ -120,6 +120,9 @@ SHARED_INFRA = (
     #: receipt certifying its own instrument with `make lint` and one `make
     #: test`, which is the thing rule 3 exists to refuse.
     "tools/window_receipt.sh",
+    #: AND THE NETWORK LABELLER (647): it decides whether a red gate is read
+    #: as the change's fault or as the box's uplink, so it gates on FULL too.
+    "tools/network_failure.py",
 )
 
 

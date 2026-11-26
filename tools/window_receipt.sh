@@ -1158,6 +1158,22 @@ if [ "$MODE" = FULL ] && [ "$WR_PHASE" = window ]; then
   fi
   GUARD_MIN=$WB_GUARD_MIN
 
+  #: ---- (4) 647: THE REPLAY'S OVERLAYS ARE IN THE uv CACHE, OR NO WINDOW (exit 88).
+  #: The window phase runs `make test-replay`, whose arms resolve the perception
+  #: overlays (`deploy/perception.service`'s `--with` pins) OFFLINE from the uv
+  #: cache. Asked here, BEFORE the guard and the stop, by the same rehearsal the
+  #: gates run (`make uv-cache-check`): a gap found after the stop would cost the
+  #: outage and then end red. NOT APPLICABLE on a box with no recordings, where
+  #: the arms skip before they call uv (the target says so itself).
+  UVC_OUT=$(cd "$W" && make uv-cache-check UV_CACHE_WHEEL=0 UV_CACHE_OVERLAY=0 UV_CACHE_REPLAY=1 2>&1)
+  UVC_RC=$?
+  while IFS= read -r _l; do log "  $_l"; done <<<"$UVC_OUT"
+  if [ "$UVC_RC" -ne 0 ]; then
+    _uvc_missing=$(printf '%s\n' "$UVC_OUT" | sed -n 's/^uv-cache: MISSING \([^ ]*\).*/\1/p' | tr '\n' ',' | sed 's/,$//')
+    log "REFUSING (exit 88): the uv cache lacks ${_uvc_missing:-a piece the replay arms need (make uv-cache-check exit $UVC_RC; its lines are above)}; fill it while online with: cd $W && UV_PROJECT_ENVIRONMENT=$UV_PROJECT_ENVIRONMENT UV_NO_SYNC=1 make uv-cache-fill"
+    log "  NOTHING HAS BEEN ARMED OR STOPPED."
+    exit 88
+  fi
 fi
 
 #: ============================================ THE OUTAGE, CONDITIONAL (193/6)
@@ -1423,7 +1439,7 @@ FRC=$?
 #: to `sum-of-exits`: the line is printed from `$rcs` and the status computed
 #: from it, so they are one instrument with two spellings. The line stays the
 #: record because it NAMES THE GATE.
-log "  four_gates.sh exited $FRC  (0 green, 1 a red gate, 94 a stale-infra refusal, 97 a census VOID, 98 a pre-check refusal; the per-gate record is the sum-of-exits line)"
+log "  four_gates.sh exited $FRC  (0 green, 1 a red gate, 87 NETWORK, 88 a uv-cache refusal, 94 a stale-infra refusal, 97 a census VOID, 98 a pre-check refusal; the per-gate record is the sum-of-exits line)"
 #: ============ 638t: WHAT THE GATES' EXIT MEANS, NAMED ONCE AND CARRIED TO THE END
 #: **A REFUSED GATE READ AS A GREEN UNIT.** This script used to end on its DONE
 #: line whatever `$FRC` was, so it exited 0 over a 93 and `arm_watcher.sh`
@@ -1438,6 +1454,11 @@ case "$FRC" in
   0)  FG_CLASS=GREEN; FG_WHY="every gate green" ;;
   1)  FG_CLASS=RED;   FG_WHY="a red gate (the per-gate record is the receipt's sum-of-exits line)" ;;
   97) FG_CLASS=VOID;  FG_WHY="a census VOID (another pytest tree was on the box; neither red nor green)" ;;
+  #: 647: every red gate died on name resolution or an unreachable index (read
+  #: from each gate's own log). Not green and not publishable, and not the change's
+  #: red either: the receipt names each such gate on a `NETWORK <gate>:` line.
+  87) FG_CLASS=NETWORK; FG_WHY="every red gate died on the NETWORK (name resolution or an unreachable index), not on a test or a calendar finding; re-run with the box online" ;;
+  88) FG_WHY="the uv cache lacks a piece the offline stages need (uv-cache refusal, before gate 1; the gates' line names it and the fill command, make uv-cache-fill); no gate ran" ;;
   2)  FG_WHY="a usage or precondition refusal; no gate ran" ;;
   93) FG_WHY="the output directory $GATES_DIR already holds a previous run's files, so nothing was written and no gate ran; arm again with a fresh <archive-dir>" ;;
   94) FG_WHY="shared infrastructure is behind origin/main (stale-infra refusal); no gate ran" ;;
@@ -1564,8 +1585,8 @@ elif [ -f "$R" ]; then
     log "  here. THIS run's record is $GATES_STDOUT; the receipt above"
     log "  belongs to whoever wrote tree ${RTREE:-<none>}. ***"
   else
-    grep -hE '^GATE |sum-of-exits|^TREE|^HEAD|dirty-lines|^VOID|^  CENSUS-PROC|^census (before|during|after) ' "$R" | sed 's/^/    /'
-    grep -hE '^(FAILED|ERROR) ' "$GATES_DIR"/lint.log "$GATES_DIR"/test.log "$GATES_DIR"/test-orders.log "$GATES_DIR"/test-replay.log 2>/dev/null | sort -u | head -6 | sed 's/^/    RED: /'
+    grep -hE '^GATE |^  NETWORK |^network: |sum-of-exits|^TREE|^HEAD|dirty-lines|^VOID|^  CENSUS-PROC|^census (before|during|after) ' "$R" | sed 's/^/    /'
+    grep -hE '^(FAILED|ERROR) ' "$GATES_DIR"/lint.log "$GATES_DIR"/test.log "$GATES_DIR"/test-orders.log "$GATES_DIR"/test-replay.log 2>/dev/null | sort -u | head -6 | sed "s/^/    $([ "$FG_CLASS" = NETWORK ] && echo NETWORK || echo RED): /"
     #: **THE RECEIPT'S OWN MODE, READ BACK OUT OF THE ARTEFACT** -- not a
     #: restatement of `$MODE`. This script and `four_gates.sh` each ask the
     #: classifier once, and a tree that changed between the two calls can make
@@ -1772,6 +1793,7 @@ case "$FG_CLASS" in
   GREEN) exit 0 ;;
   RED)   log "######## RED (four_gates=$FRC: $FG_WHY) -- this unit ends exit $FRC" ;;
   VOID)  log "######## VOID (four_gates=$FRC: $FG_WHY) -- this unit ends exit $FRC" ;;
+  NETWORK) log "######## NETWORK (four_gates=$FRC: $FG_WHY) -- this unit ends exit $FRC" ;;
   *)     log "######## REFUSED (four_gates=$FRC: $FG_WHY) -- this unit ends exit $FRC" ;;
 esac
 exit "$FRC"

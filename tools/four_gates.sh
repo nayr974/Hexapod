@@ -624,6 +624,25 @@ precheck_gate() {
   return 98
 }
 
+#: 647: A RED GATE THAT DIED ON THE NETWORK IS LABELLED NETWORK, read from the
+#: gate's OWN log by `tools/network_failure.py` (per failing test, so one dns line
+#: in a long log cannot relabel a real red beside it; `test-clock` by the clock
+#: check's own verdict). Called after every `GATE <g> exit N` line; prints only on
+#: a NETWORK reading and counts it. The gate stays red: no retry, no mirror.
+network_mark() {
+  local g=$1 rc=$2 log=$3 reading
+  [ "$rc" -eq 0 ] && return 0
+  red_gates=$(( red_gates + 1 ))
+  if [ "$g" = test-clock ]; then
+    reading=$(python3 -B "$HERE/network_failure.py" --clock "$log" 2>&1) || return 0
+  else
+    reading=$(python3 -B "$HERE/network_failure.py" "$log" 2>&1) || return 0
+  fi
+  net_count=$(( net_count + 1 ))
+  net_gates="$net_gates $g"
+  echo "  NETWORK $g: ${reading#network: NETWORK -- } -- NOT a test failure and NOT a calendar finding; the gate is still red"
+}
+
 #: EXIT CODES OF THIS SCRIPT: 0 green, 1 a red gate, 95 a GRID REFUSAL (task 180: a
 #: scheduled model call falls inside the window the caller declared an outage for; a
 #: refusal is neither a red nor a void -- no gate ran at all), 97 a census VOID (including a census
@@ -638,6 +657,12 @@ precheck_gate() {
 #: no occurrence in this file; `~/bench-archive/receipt-template.sh:94` is where it
 #: lives). **A VOID IS NOT A RED**: it says the measurement is void, not that the code
 #: failed, which is why it is its own code and why `$rcs` is not involved.
+#: 88 a uv-CACHE REFUSAL (647: `make uv-cache-check`, before gate 1, found the cache
+#: missing a piece the offline stages need -- the body wheel's `hatchling`, or the
+#: overlay's cv2; the line names it and the `make uv-cache-fill` command; no gate
+#: ran). 87 NETWORK (647: every red gate died on name resolution or an unreachable
+#: index, read from its own log; non-zero and not publishable, but not the change's
+#: red -- one gate red on its own account makes it 1).
 census() {
   local when="$1" gate="$2" tool="$REPO/tools/box_census.sh"
   local mine cg mev _line _match_ev pid ppid etimes a0 a1 a2 rest pslines
@@ -1429,6 +1454,9 @@ if [ -n "$OUTAGES" ]; then
   fi
 fi
 
+#: 647: fd 3 = this script's stdout, kept for the uv-cache refusal's one line
+#: (the block below writes to receipt.txt); closed inside the block before gate 1.
+exec 3>&1
 {
   #: THE MODE AND ITS REASONS ARE THE HEADER'S FIRST LINES (brief 193 step 1), so a
   #: reader knows what this receipt covers before reading what it found.
@@ -1666,6 +1694,10 @@ fi
   #: ruling asked for; their sequence is this file's.
   gate_exits=""
   gate_count=0
+  #: 647: red gates, and how many of them died on the NETWORK (`network_reading`).
+  red_gates=0
+  net_gates=""
+  net_count=0
   #: **THE GATE LIST IS THE MODE'S** (brief 193 step 1). LIGHT is `make lint` and
   #: ONE `make test`; FULL is the five. `test-overlay` is nested inside the loop
   #: after `test`, so it follows automatically.
@@ -1716,6 +1748,46 @@ fi
     #: replay arm has nothing to say about. The omitted set is printed BY COUNT below.
     MAKE_VARS=(REPLAY_GATE=0)
   fi
+  #: ========================================================================
+  #: **647: THE uv CACHE, CHECKED BEFORE GATE 1. A GATE DOES NOT NEED THE INTERNET.**
+  #: gates638c2 (gx10-1) lost three stages to a dropped uplink, two
+  #: hours in: `test-overlay` and the body-wheel test both asked pypi.org for an
+  #: index page and died on "dns error". Both now resolve `--offline` from the
+  #: box's uv cache, so what they need is checked HERE, in the receipt's first
+  #: seconds, by `make uv-cache-check` rehearsing the exact two resolutions
+  #: offline into a temp dir. A gap REFUSES at exit 88 naming the piece and the one
+  #: command that fills it -- never a red stage hours later. No retry, no mirror,
+  #: no waiting for the network. Each piece is checked only where it is used: the
+  #: wheel wherever `make test` runs (not the window phase, which runs `test-replay`
+  #: alone), the cv2 overlay where `test-overlay` runs (FULL, not the window), and
+  #: the perception replay's overlays wherever a replay arm runs (FULL outside the
+  #: engine-free phase, whose REPLAY_GATE=0 omits it). `tools/window_receipt.sh`
+  #: asks the same replay question BEFORE it stops the engine; this is the gates'
+  #: own copy, so a hand-run FULL is covered too.
+  #: NAMED LINE: `make uv-cache-check` is called here and nowhere else in this file.
+  _uvc_wheel=1; _uvc_overlay=0; _uvc_replay=0
+  [ "$GATES" = test-replay ] && _uvc_wheel=0
+  [ "$MODE" = FULL ] && [ "$GATES" != test-replay ] && _uvc_overlay=1
+  [ "$MODE" = FULL ] && [ "$PHASE" != engine-free ] && _uvc_replay=1
+  {
+    UVC_OUT=$(make uv-cache-check UV_CACHE_WHEEL=$_uvc_wheel UV_CACHE_OVERLAY=$_uvc_overlay UV_CACHE_REPLAY=$_uvc_replay 2>&1)
+    UVC_RC=$?
+    printf '%s\n' "$UVC_OUT" | sed 's/^/  /'
+    if [ "$UVC_RC" -ne 0 ]; then
+      _uvc_missing=$(printf '%s\n' "$UVC_OUT" | sed -n 's/^uv-cache: MISSING \([^ ]*\).*/\1/p' | paste -sd, -)
+      _uvc_fill="cd $REPO && UV_PROJECT_ENVIRONMENT=${UV_PROJECT_ENVIRONMENT:-<the live venv>} UV_NO_SYNC=1 make uv-cache-fill"
+      _uvc_line="REFUSED (exit 88): the uv cache lacks ${_uvc_missing:-a piece the offline stages need (make uv-cache-check exit $UVC_RC; its lines are above)}; fill it while online with: $_uvc_fill"
+      echo "$_uvc_line"
+      #: AND ON THE SCRIPT'S OWN STDOUT, so the caller's log (`tools/window_receipt.sh`'s
+      #: "gates said:") carries the piece and the command, not only this receipt.
+      echo "$_uvc_line" >&3
+      echo "RECEIPT void $(date -u +%FT%TZ) exit 88 (the uv cache lacks what the offline stages need; no gate ran)"
+      exit 88
+    fi
+  }
+  #: fd 3 is the script's own stdout, for the refusal above only; closed before any
+  #: gate so no gate's children (the mid-gate sampler) hold the caller's pipe open.
+  exec 3>&-
   #: ========================================================================
   #: **THE SUBJECT SPLIT, ASSERTED BEFORE GATE 1** (results 218 §6.1's owed item,
   #: offered by gx10-1 2026-10-18T00:0xZ and built here because this file is shared
@@ -1822,6 +1894,7 @@ for m in (brain, perception, mind, body):
     gate_exits="$gate_exits $g $rc"
     gate_count=$(( gate_count + 1 ))
     echo "GATE $g exit $rc  $s -> $(date -u +%FT%TZ)"
+    network_mark "$g" "$rc" "$DIR/$g.log"
     #: A VOID HERE STOPS THE RECEIPT, as a pre-gate census void does: if our own pytest
     #: was never seen mid-gate, no census in this receipt can be read.
     midgate_finish "$g" || exit 97
@@ -1829,7 +1902,7 @@ for m in (brain, perception, mind, body):
     echo "  anchored-FAILED $(grep -c '^FAILED ' "$DIR/$g.log")  anchored-ERROR $(grep -c '^ERROR ' "$DIR/$g.log")"
     grep -E '^[0-9]+ (passed|failed)|passed,|=== .* (passed|failed)' "$DIR/$g.log" | tail -4 | sed 's/^/  /'
     if [ "$g" = "test-clock" ]; then
-      grep -E '^=== \+|artefact|known|no literal|CALENDAR' "$DIR/$g.log" | sed 's/^/  CLOCK /'
+      grep -E '^=== \+|artefact|known|no literal|CALENDAR|NETWORK' "$DIR/$g.log" | sed 's/^/  CLOCK /'
       for d in 30 180 400; do cp -f /tmp/test-clock.$d.log "$DIR/test-clock.$d.log" 2>/dev/null; done
     fi
     #: **WHAT THE `test` GATE DID NOT COLLECT, AND THEN THE GATE THAT COLLECTS IT.**
@@ -2140,6 +2213,7 @@ EOF_SPAN
       gate_exits="$gate_exits test-overlay $rc5"
       gate_count=$(( gate_count + 1 ))
       echo "GATE test-overlay exit $rc5  $s5 -> $(date -u +%FT%TZ)"
+      network_mark test-overlay "$rc5" "$DIR/test-overlay.log"
       census after test-overlay
       echo "  anchored-FAILED $(grep -c '^FAILED ' "$DIR/test-overlay.log")  anchored-ERROR $(grep -c '^ERROR ' "$DIR/test-overlay.log")"
       grep -E '^[0-9]+ (passed|failed)|passed,|=== .* (passed|failed)' "$DIR/test-overlay.log" | tail -2 | sed 's/^/  /'
@@ -2176,6 +2250,9 @@ EOF_SPAN
     echo "  nvrm-zero-check: $(journalctl -k -q -o cat --since "$WSTART" 2>/dev/null | wc -l) kernel lines in-window; $(journalctl -k -q -o cat --since "@$(boot_epoch)" 2>/dev/null | wc -l) since boot by the SAME --since mechanism (non-zero there means the bound works and the window really was quiet)"
   fi
   echo "gpu $(nvidia-smi --query-gpu=utilization.gpu,power.draw --format=csv,noheader 2>/dev/null | head -1)"
+  if [ "$net_count" -gt 0 ]; then
+    echo "network: NETWORK in$net_gates -- $net_count of $red_gates red gate(s) died on name resolution or an unreachable index$([ "$net_count" -eq "$red_gates" ] && echo ', so this receipt exits 87, NETWORK, not RED' || echo '; the others are red on their own account, so this receipt is RED')"
+  fi
   echo "RECEIPT end $(date -u +%FT%TZ) sum-of-exits $rcs over $gate_count gates:$gate_exits"
 } > "$DIR/receipt.txt" 2>&1
 
@@ -2227,5 +2304,13 @@ EOF_SPAN
 #: `sum-of-exits` line, which is the record; this is the one-bit answer a chainer
 #: needs, and the two cannot disagree because the line is printed from `$rcs` and
 #: this is computed from it.
+#:
+#: **647: 87 WHEN EVERY RED GATE DIED ON THE NETWORK.** Still non-zero -- nothing
+#: publishes -- but a reader of the unit's exit no longer reads a dropped uplink as
+#: the change's fault. One red gate of its own and the receipt is 1, RED, with the
+#: network gates still labelled on their `NETWORK <gate>:` lines.
+if [ "$rcs" -ne 0 ] && [ "$red_gates" -gt 0 ] && [ "$net_count" -eq "$red_gates" ]; then
+  exit 87
+fi
 test "$rcs" -eq 0 || exit 1
 exit 0

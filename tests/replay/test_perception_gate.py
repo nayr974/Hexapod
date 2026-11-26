@@ -133,6 +133,14 @@ def _stderr_verdict(stderr: str, where: pathlib.Path, *,
 TIMEOUT_S = 600
 
 
+#: 647: THE REPLAY'S OVERLAYS RESOLVE OFFLINE, FROM THE BOX'S uv CACHE. A gate
+#: does not need the internet: `uv run --with` would otherwise ask the index for
+#: each pin, and a dropped uplink would end the replay arm red hours into the
+#: window. `make uv-cache-check UV_CACHE_REPLAY=1` proves the cache holds these
+#: pieces before the engine is stopped; `make uv-cache-fill` fills it online.
+UV_RUN_OFFLINE = ["uv", "run", "--no-sync", "--offline"]
+
+
 def _overlay() -> list[str]:
     """The `--with` flags, read out of the unit file rather than retyped.
 
@@ -184,7 +192,7 @@ def test_the_recorded_sequence_replays_clean(tmp_path, name, frames):
     before = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in watched}
     listing_before = sorted(p.name for p in seq.iterdir())
 
-    cmd = (["uv", "run", "--no-sync", *_overlay(), "perception-tick",
+    cmd = ([*UV_RUN_OFFLINE, *_overlay(), "perception-tick",
             "--replay", str(seq), "--assert-rules", "--report", str(report),
             "--derived-dir", str(derived)])
     run = subprocess.run(cmd, capture_output=True, text=True, timeout=TIMEOUT_S,
@@ -395,7 +403,7 @@ def _replay_cmd(seq: pathlib.Path, report: pathlib.Path,
     tail = ["--replay", str(seq), "--assert-rules", "--report", str(report),
             "--derived-dir", str(derived)]
     if away_min_s is None:
-        return ["uv", "run", "--no-sync", *_overlay(), "perception-tick", *tail]
+        return [*UV_RUN_OFFLINE, *_overlay(), "perception-tick", *tail]
     prelude = (
         "import sys;"
         "import perception.track as _t;"
@@ -405,7 +413,7 @@ def _replay_cmd(seq: pathlib.Path, report: pathlib.Path,
         "from perception.tick import main as _m;"
         "sys.exit(_m())"
     )
-    return ["uv", "run", "--no-sync", *_overlay(), "python", "-c", prelude, *tail]
+    return [*UV_RUN_OFFLINE, *_overlay(), "python", "-c", prelude, *tail]
 
 
 def count_attentive_episodes(report: dict) -> dict[str, float]:
@@ -657,7 +665,7 @@ def test_the_recorded_sequences_carry_the_head_fetch_counter(
 
     report = tmp_path / f"{name}-229.json"
     derived = tmp_path / f"{name}-229-derived"
-    cmd = (["uv", "run", "--no-sync", *_overlay(), "perception-tick",
+    cmd = ([*UV_RUN_OFFLINE, *_overlay(), "perception-tick",
             "--replay", str(seq), "--assert-rules", "--report", str(report),
             "--derived-dir", str(derived)])
     run = subprocess.run(cmd, capture_output=True, text=True, timeout=TIMEOUT_S,

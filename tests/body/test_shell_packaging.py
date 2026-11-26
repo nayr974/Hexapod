@@ -481,6 +481,53 @@ def test_the_daemons_custom_app_url_probe_finds_nothing_to_break_on() -> None:
     assert re.search(pattern, text) is None
 
 
+#: 647: A PROXY NOBODY LISTENS ON. Every HTTP(S) client uv uses honours these,
+#: so a build that tried the network would fail at once with "Connection
+#: refused" instead of passing on a cache that happened to be fresh.
+REFUSED_PROXY = "http://127.0.0.1:9"
+
+
+def network_refused_env() -> dict[str, str]:
+    """This process's env with the network refused to the child (647)."""
+    import os
+
+    env = {k: v for k, v in os.environ.items()
+           if k.lower() not in ("no_proxy", "uv_offline")}
+    for name in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY",
+                 "http_proxy", "https_proxy", "all_proxy"):
+        env[name] = REFUSED_PROXY
+    return env
+
+
+def wheel_build_argv(uv: str, out: str) -> list[str]:
+    """The REAL wheel, built in build isolation, from the box's uv cache.
+
+    647: gates638c2 lost this test to a dropped uplink -- the isolated build
+    fetched `https://pypi.org/simple/hatchling/` and died on "dns error". A gate
+    does not need the internet, so the build is `--offline`: `hatchling` comes
+    from the uv cache (`make uv-cache-check` proves it is there in the gate's
+    first seconds, `make uv-cache-fill` puts it there). Still build isolation,
+    still the real backend: the artefact is the one the robot installs.
+    """
+    return [uv, "build", "--offline", "--wheel", "--out-dir", out,
+            str(REPO / "body")]
+
+
+def test_647_the_wheel_build_is_offline_and_the_network_is_refused_to_it() -> None:
+    """The flag is in the command and the child cannot reach an index.
+
+    SEEN TO FAIL on the pre-647 test, whose argv had no `--offline` and whose
+    child inherited this process's network.
+    """
+    argv = wheel_build_argv("uv", "/out")
+    assert argv[:2] == ["uv", "build"] and "--offline" in argv, argv
+    assert "--no-build-isolation" not in argv, argv
+    env = network_refused_env()
+    for name in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"):
+        assert env[name] == REFUSED_PROXY, name
+    assert "NO_PROXY" not in env and "no_proxy" not in env
+
+
 def test_the_tool_cues_pcm_is_inside_the_BUILT_wheel() -> None:
     """The one packaging claim `sfx_tool_pcm.py` makes, checked on the artefact.
 
@@ -515,10 +562,12 @@ def test_the_tool_cues_pcm_is_inside_the_BUILT_wheel() -> None:
     member = "body/shell/sfx_tool_pcm.py"
     with tempfile.TemporaryDirectory() as out:
         built = subprocess.run(
-            [uv, "build", "--wheel", "--out-dir", out, str(REPO / "body")],
+            wheel_build_argv(uv, out), env=network_refused_env(),
             capture_output=True, text=True, timeout=300,
         )
-        assert built.returncode == 0, built.stderr
+        #: ONE LINE, so `--tb=line` (`make test-clock`) carries uv's whole
+        #: reason and `tools/network_failure.py` can attribute it (647).
+        assert built.returncode == 0, " | ".join(built.stderr.splitlines())
         wheels = sorted(pathlib.Path(out).glob("body-*.whl"))
         assert len(wheels) == 1, wheels
         wheel = wheels[0]

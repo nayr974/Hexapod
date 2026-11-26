@@ -392,6 +392,10 @@ def pre_280_check(tmp_path) -> object:
     out = tmp_path / "pytest_clock_shift_pre280.py"
     out.write_text(head + "    not_derived = []\n" + end + tail,
                    encoding="utf-8")
+    #: 647: the check reads its sibling `network_failure.py` by path.
+    (tmp_path / "network_failure.py").write_text(
+        (TOOL_PATH.parent / "network_failure.py").read_text(encoding="utf-8"),
+        encoding="utf-8")
     spec = importlib.util.spec_from_file_location("clock_shift_pre_280", out)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
@@ -610,3 +614,59 @@ def test_348_A_REAL_SEAM_IS_GREEN_TO_MAKE_TEST_AND_RED_TO_THE_SPAN_CLOCK_RUN(
     assert out.count("1 CALENDAR FINDING(S)") == 3, out
     #: AND NOTHING WAS EXPECTED OF A FILE THE RUN DID NOT COLLECT.
     assert "no longer fail" not in out, out
+
+
+# ====================================================================== 647
+#: A TEST THAT DIED ON THE NETWORK IS NOT A CALENDAR FINDING. gates638c2's
+#: `make test-clock` called the body-wheel test "1 CALENDAR FINDING(S): a literal
+#: the clock has walked past" at every offset; its own failure section, in that
+#: run's per-offset log, read (the shape copied from gx10-1's
+#: `test-clock.30.log`, the path shortened):
+WHEEL = ("tests/body/test_shell_packaging.py::"
+         "test_the_tool_cues_pcm_is_inside_the_BUILT_wheel")
+WHEEL_DNS_SECTION = [
+    "E   AssertionError: Building wheel...",
+    "      error: Failed to build `/home/ryan/build/wt/body`",
+    "        Caused by: Failed to resolve requirements from `build-system.requires`",
+    "        Caused by: Failed to fetch: `https://pypi.org/simple/hatchling/`",
+    "        Caused by: dns error",
+    "        Caused by: failed to lookup address information: Temporary "
+    "failure in name resolution",
+    "    assert 2 == 0",
+    "/home/ryan/build/wt/tests/body/test_shell_packaging.py:521: "
+    "AssertionError: Building wheel...",
+]
+
+
+def test_647_A_TEST_THAT_DIED_ON_DNS_IS_NETWORK_AND_NOT_A_CALENDAR_FINDING():
+    log = _log_with_tb(WHEEL_DNS_SECTION + _all_five_aged(),
+                       sorted(SHIFT.ARTEFACTS) + [WHEEL])
+    code, lines = SHIFT.check(log)
+    joined = "\n".join(lines)
+    assert code == 1, lines  # still a failure
+    assert "CALENDAR FINDING" not in joined, joined
+    assert "1 NETWORK FAILURE(S)" in joined, joined
+    assert any(WHEEL in line for line in lines), joined
+
+
+def test_647_A_REAL_FINDING_BESIDE_A_NETWORK_ONE_IS_STILL_A_CALENDAR_FINDING():
+    """The relabel is per failure: the dns section names the wheel test's file,
+    so it cannot excuse a literal in another file."""
+    log = _log_with_tb(WHEEL_DNS_SECTION + _all_five_aged(),
+                       sorted(SHIFT.ARTEFACTS) + [WHEEL, FINDING])
+    code, lines = SHIFT.check(log)
+    joined = "\n".join(lines)
+    assert code == 1
+    assert "1 CALENDAR FINDING(S)" in joined and "1 NETWORK FAILURE(S)" in joined, joined
+    calendar = joined.split("CALENDAR FINDING", 1)[0]
+    assert FINDING in calendar and WHEEL not in calendar, joined
+
+
+def test_647_THE_SAME_FAILURE_WITHOUT_THE_DNS_LINES_IS_A_CALENDAR_FINDING():
+    """The control: the label comes from the evidence, not from the test's name."""
+    quiet = [ln for ln in WHEEL_DNS_SECTION
+             if "dns" not in ln and "name resolution" not in ln and "fetch" not in ln]
+    code, lines = SHIFT.check(_log_with_tb(quiet + _all_five_aged(),
+                                           sorted(SHIFT.ARTEFACTS) + [WHEEL]))
+    joined = "\n".join(lines)
+    assert "1 CALENDAR FINDING(S)" in joined and "NETWORK" not in joined, joined

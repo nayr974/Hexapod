@@ -208,6 +208,20 @@ mkdir -p "$d"
 exit "${WR_GATES_RC:-0}"
 '''
 
+#: 647: `make`, which the window phase asks `uv-cache-check` of BEFORE the guard
+#: and the stop. `WR_UVC_RC` non-zero plants a gap: the MISSING line the real
+#: target prints, and its exit.
+MAKE_STUB = r'''#!/usr/bin/env bash
+''' + _REC.replace("PROGNAME", "make") + r'''
+if [ "${WR_UVC_RC:-0}" != 0 ]; then
+  m="tensorrt-cu13-bindings==11.3.0.99"
+  echo "uv-cache: MISSING $m (the perception replay overlays) -- $m needs to be downloaded"
+  exit "$WR_UVC_RC"
+fi
+echo "uv-cache: OK replay overlays (stubbed)"
+exit 0
+'''
+
 COST_STUB = r'''#!/usr/bin/env python3
 import sys
 print("stubbed window cost: 0 of his turns (all-time control: 41)")
@@ -260,7 +274,8 @@ def box(tmp_path: Path):
     bindir = tmp_path / "bin"
     bindir.mkdir()
     for name, body in (("docker", DOCKER_STUB), ("systemd-run", SYSTEMD_RUN_STUB),
-                       ("systemctl", SYSTEMCTL_STUB), ("curl", CURL_STUB)):
+                       ("systemctl", SYSTEMCTL_STUB), ("curl", CURL_STUB),
+                       ("make", MAKE_STUB)):
         f = bindir / name
         f.write_text(body)
         f.chmod(0o755)
@@ -2584,7 +2599,9 @@ def test_638t_A_PRE_FILLED_BASE_DIRECTORY_ENDS_THE_UNIT_NON_ZERO_AND_SAYS_REFUSE
 
 
 @pytest.mark.parametrize("gates_rc,word", [("1", "RED"), ("94", "REFUSED"),
-                                           ("98", "REFUSED"), ("97", "VOID")])
+                                           ("98", "REFUSED"), ("97", "VOID"),
+                                           #: 647: the uv-cache refusal, and NETWORK
+                                           ("88", "REFUSED"), ("87", "NETWORK")])
 def test_638t_EVERY_NON_ZERO_GATE_EXIT_ENDS_THE_WRAPPER_NON_ZERO(box, gates_rc, word):
     rc, out = box("--phase", "engine-free", guard_min="derive",
                   WR_MODE="FULL", WR_MODE_RC="1", WR_GATES_RC=gates_rc)
@@ -2593,6 +2610,8 @@ def test_638t_EVERY_NON_ZERO_GATE_EXIT_ENDS_THE_WRAPPER_NON_ZERO(box, gates_rc, 
     #: the wrapper's own last heading (stderr is interleaved into `out`)
     last = [ln for ln in out.splitlines() if "########" in ln][-1]
     assert word in last and f"four_gates={gates_rc}" in last, last
+    #: 647: the CLASS is the heading's first word, not a word anywhere in its reason
+    assert f"######## {word} (four_gates={gates_rc}" in last, last
 
 
 def test_638t_A_GREEN_GATE_STILL_ENDS_ZERO(box):
@@ -2602,3 +2621,42 @@ def test_638t_A_GREEN_GATE_STILL_ENDS_ZERO(box):
                   WR_MODE="FULL", WR_MODE_RC="1")
     assert rc == 0, out
     assert "REFUSED" not in out.split("######## VERDICT", 1)[1], out
+
+
+# ====================================================================== 647
+#: THE REPLAY'S OVERLAYS ARE CHECKED BEFORE THE ENGINE IS STOPPED. The window
+#: phase runs `make test-replay`, whose arms resolve `deploy/perception.service`'s
+#: `--with` pins offline from the uv cache; a gap found after the stop would cost
+#: the outage and then end red, so the wrapper asks `make uv-cache-check` first.
+
+
+def test_647_A_REPLAY_CACHE_GAP_REFUSES_88_BEFORE_THE_GUARD_AND_THE_STOP(box):
+    rc, out = box("--window-minutes", "70", "--engine-outage", "tier-a",
+                  WR_MODE="FULL", WR_MODE_RC="1", WR_UVC_RC="1")
+    assert rc == 88, out
+    lines = box.calls()
+    check = _one(lines, "make uv-cache-check")
+    assert "UV_CACHE_REPLAY=1" in lines[check], lines[check]
+    assert not _calls(lines, "systemd-run "), lines
+    assert not _calls(lines, "docker stop "), lines
+    assert not _calls(lines, "four_gates.sh"), lines
+    refused = [ln for ln in out.splitlines() if "REFUSING (exit 88)" in ln]
+    assert len(refused) == 1, out
+    assert "tensorrt-cu13-bindings==11.3.0.99" in refused[0], refused
+    assert "make uv-cache-fill" in refused[0], refused
+    assert "NOTHING HAS BEEN ARMED OR STOPPED" in out
+
+
+def test_647_THE_REPLAY_CACHE_CHECK_PRECEDES_THE_GUARD_ON_A_GREEN_WINDOW(box):
+    rc, out = box("--window-minutes", "70", "--engine-outage", "tier-a",
+                  WR_MODE="FULL", WR_MODE_RC="1")
+    assert rc == 0, out
+    lines = box.calls()
+    check = _one(lines, "make uv-cache-check")
+    assert check < _one(lines, "systemd-run ") < _one(lines, "docker stop "), lines
+
+
+def test_647_LIGHT_AND_THE_ENGINE_FREE_PHASE_DO_NOT_ASK_THE_REPLAY_QUESTION(box):
+    rc, out = box(WR_MODE="LIGHT", WR_MODE_RC="0")
+    assert rc == 0, out
+    assert not _calls(box.calls(), "make "), box.calls()

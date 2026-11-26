@@ -227,6 +227,19 @@ def _tb_lines(log_text: str, path: str) -> list[str]:
     return [line for line in log_text.splitlines() if want.search(line)]
 
 
+def _network():
+    """`tools/network_failure.py`, loaded by path: this module is itself loaded
+    by path (`tests/test_clock_shift.py`) and as a plugin off `PYTHONPATH=tools`,
+    so a bare import would resolve in one of those and not the other."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "network_failure", pathlib.Path(__file__).with_name("network_failure.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def expected_artefacts(files: list[str] | None = None) -> dict:
     """The artefacts a run over `files` must show, or all of them for None.
 
@@ -274,10 +287,23 @@ def check(log_text: str, files: list[str] | None = None) -> tuple[int, list[str]
               if line.startswith(("FAILED ", "ERROR "))}
     unexpected = sorted(failed - set(expected))
     missing = sorted(set(expected) - failed)
-    out = [f"  {name}" for name in unexpected]
-    if unexpected:
-        out.append(f"  {len(unexpected)} CALENDAR FINDING(S): a literal the "
+    #: 647: A TEST THAT DIED ON THE NETWORK IS NOT A CALENDAR FINDING. gates638c2
+    #: called the body-wheel test "1 CALENDAR FINDING(S)" at every offset while
+    #: its own failure section said `dns error ... Temporary failure in name
+    #: resolution`. Each unexpected failure is attributed by its OWN section
+    #: (`tools/network_failure.py`), and only those are relabelled; it is still
+    #: a non-zero verdict.
+    network = set(_network().classify(log_text)[1]) & set(unexpected)
+    calendar = [name for name in unexpected if name not in network]
+    out = [f"  {name}" for name in calendar]
+    if calendar:
+        out.append(f"  {len(calendar)} CALENDAR FINDING(S): a literal the "
                    f"clock has walked past")
+    if network:
+        out += [f"  {name}" for name in sorted(network)]
+        out.append(f"  {len(network)} NETWORK FAILURE(S): died on name "
+                   f"resolution or an unreachable index, NOT a calendar finding "
+                   f"(the failure section carries the evidence)")
     if missing:
         out.append(f"  {len(missing)} artefact(s) no longer fail, so the list "
                    f"in tools/pytest_clock_shift.py is stale:")
