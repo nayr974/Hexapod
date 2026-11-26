@@ -852,6 +852,10 @@ class BodyShell:
         # `tests/body/test_shell_motion_wiring.py` asserts this by identity AND
         # by behaviour, so the same line cannot be dropped here as redundant.
         self.gaze.bind_head_yaw(manager.get_commanded_head_yaw)
+        # BRIEF 642: the pursuit measures the head's demand from the body's
+        # SENT yaw -- the yaw the limiter's 65 degree bound holds the head
+        # against -- so the body turns with the head before the bound binds.
+        self.gaze.bind_body_yaw(manager.get_commanded_body_yaw)
         if self.eyes is not None:
             # The old app's own wiring (`RRRobot main.py:253`), onto a hook
             # that until now had no writer in this package at all: fired on

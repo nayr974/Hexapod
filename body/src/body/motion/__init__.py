@@ -33,7 +33,6 @@ widened for this lift.
 from .aim import AimClamps, AimSolver, clamp_aim, pixels_from_normalised
 from .attention import AttentionTarget, waiting_weight
 from .bodyfollow import BodyFollow
-from .bodyfollow import arbitrate as arbitrate_body_yaw
 from .bus import ForceBus
 from .channels import (
     CH_ANT_LEFT,
@@ -98,7 +97,6 @@ __all__ = [
     "SfxCounts",
     "StallWatch",
     "TARGET_HZ",
-    "arbitrate_body_yaw",
     "build_default_channels",
     "clamp_aim",
     "create_head_pose",

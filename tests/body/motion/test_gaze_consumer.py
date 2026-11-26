@@ -682,15 +682,10 @@ def test_every_source_the_consumer_can_emit_is_declared() -> None:
     assert seen == set(gz.SOURCES)
 
 
-def test_the_body_spill_rule_is_the_joint_at_its_limit_rule() -> None:
-    """Rules 7: nothing inside the threshold, then a fraction of the demand."""
-    assert gz.body_spill_rad(math.radians(30.0)) == 0.0
-    spill = gz.body_spill_rad(math.radians(70.0))
-    assert 0.0 < spill < math.radians(70.0)
-    assert gz.body_spill_rad(math.radians(-70.0)) == pytest.approx(-spill)
-    far = gz.body_spill_rad(math.radians(120.0))
-    assert far == pytest.approx(math.radians(120.0) * gz.SPILL_MAX_FRACTION)
-    # And a centred target leaves the body alone: "no opinion", not zero.
+def test_a_centred_target_leaves_the_body_alone() -> None:
+    """"No opinion", not zero. (Rules 7's body spill was tested here until
+    brief 642 replaced it with the pursuit in `bodyfollow.py`.)"""
+    assert not hasattr(gz, "body_spill_rad")
     state, c = consumer()
     feed(state, c, target_frame(yaw=-12.4, ts_ms=0))
     c.tick(at(1_000))

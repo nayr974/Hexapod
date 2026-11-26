@@ -55,6 +55,14 @@ command is refused; INFO for speed and acceleration, where it is ramped); the
 episode closes, with one INFO line, after
 `QUIET_S` with that kind not binding. Counts are on `/status`
 (`motion_seam.send_limiter`).
+
+THE RELATIVE-YAW LINE ON THE HEAD IS RANKED (brief 642, the planning session's
+ruling of 11-26). The head held at 65 deg from the body while the body turns
+after it, or while body-follow is inside its hold (`bodyfollow.HOLD_S`) and
+about to act, is the bound doing its job: the episode opens at INFO. Only a
+head that stays on the bound past that hold with no body turn following is a
+fault, and that is one WARNING in the episode, when it becomes true. A body
+held back by the head (the bound on `body.yaw`) is still a WARNING at once.
 """
 
 from __future__ import annotations
@@ -65,6 +73,7 @@ from collections.abc import Iterable, Sequence
 from typing import Any
 
 from . import workspace
+from .bodyfollow import HOLD_S as BODY_FOLLOW_HOLD_S
 from .budget import HeadSpeedBudget
 from .channels import (
     CH_ANT_LEFT,
@@ -103,7 +112,7 @@ _ORDER = (CH_HEAD_YAW, CH_BODY_YAW, CH_HEAD_ROLL, CH_HEAD_PITCH,
 
 class _Episode:
     __slots__ = ("active", "since", "last_bound", "episodes", "ticks",
-                 "worst", "channel")
+                 "worst", "channel", "last_turn", "warned", "warnings")
 
     def __init__(self) -> None:
         self.active = False
@@ -113,6 +122,12 @@ class _Episode:
         self.ticks = 0
         self.worst = 0.0
         self.channel: str | None = None
+        #: Brief 642, the relative-yaw episode on the head only: when the body
+        #: was last sent turning toward the head, whether this episode has
+        #: warned, and how many episodes ever did.
+        self.last_turn = 0.0
+        self.warned = False
+        self.warnings = 0
 
 
 class SendLimiter:
@@ -181,6 +196,9 @@ class SendLimiter:
         dt = min(dt, DT_MAX)
         prev = list(self.out)
         want = [float(x) for x in desired]
+        #: Brief 642: which way the head is held by the relative bound this
+        #: tick (+1 / -1), or 0 when it is not.
+        head_held = 0.0
         # 1. position
         for i in range(self.n):
             clamped = min(self.hi[i], max(self.lo[i], want[i]))
@@ -200,6 +218,8 @@ class SendLimiter:
                 rel = min(hi, max(lo, target))
                 if abs(rel - target) > _EPS:
                     note("relative_yaw", i, target - rel)
+                    if i == CH_HEAD_YAW:
+                        head_held = math.copysign(1.0, target - rel)
                 target = rel
             elif i == CH_HEAD_TZ:
                 # 3. reachability, against the roll, pitch and yaw being sent
@@ -257,7 +277,10 @@ class SendLimiter:
             self.guard_ticks += 1
         self.out = new
         self.vel = vel
-        self._account(bound)
+        # Brief 642: the body is turning toward the held head when its sent
+        # velocity has the sign of the head's excess.
+        turning = head_held != 0.0 and vel[CH_BODY_YAW] * head_held > _EPS
+        self._account(bound, body_turning=turning)
         return list(new)
 
     def _track(self, i: int, p: float, v0: float, target: float, dt: float,
@@ -287,7 +310,8 @@ class SendLimiter:
 
     # -- episodes --------------------------------------------------------------
 
-    def _account(self, bound: dict[str, tuple[int, float]]) -> None:
+    def _account(self, bound: dict[str, tuple[int, float]], *,
+                 body_turning: bool = False) -> None:
         t = self._t
         for kind, ep in self._episodes.items():
             hit = bound.get(kind)
@@ -295,19 +319,42 @@ class SendLimiter:
                 ch, by = hit
                 ep.ticks += 1
                 ep.last_bound = t
+                ranked = kind == "relative_yaw" and ch == CH_HEAD_YAW
                 if not ep.active:
                     ep.active = True
                     ep.since = t
                     ep.episodes += 1
                     ep.worst = by
                     ep.channel = CHANNEL_NAMES[ch]
-                    log.log(
-                        logging.INFO if kind in _RAMPS else logging.WARNING,
-                        "send limiter: the %s bound holds %s (asked %.4f beyond "
-                        "what was sent); logged once per episode",
-                        kind, CHANNEL_NAMES[ch], by)
+                    ep.warned = False
+                    ep.last_turn = t
+                    if ranked:
+                        log.info(
+                            "send limiter: the relative_yaw bound holds head.yaw "
+                            "(asked %.4f beyond what was sent) while %s; logged "
+                            "once per episode, a WARNING only if the head stays "
+                            "on it %.1f s with no body turn following", by,
+                            "the body turns toward it" if body_turning
+                            else "body-follow has its hold to turn the body",
+                            BODY_FOLLOW_HOLD_S)
+                    else:
+                        log.log(
+                            logging.INFO if kind in _RAMPS else logging.WARNING,
+                            "send limiter: the %s bound holds %s (asked %.4f beyond "
+                            "what was sent); logged once per episode",
+                            kind, CHANNEL_NAMES[ch], by)
                 else:
                     ep.worst = max(ep.worst, by)
+                if ranked:
+                    if body_turning:
+                        ep.last_turn = t
+                    elif not ep.warned and t - ep.last_turn >= BODY_FOLLOW_HOLD_S:
+                        ep.warned = True
+                        ep.warnings += 1
+                        log.warning(
+                            "send limiter: the relative_yaw bound has held head.yaw "
+                            "%.1f s with no body turn following (worst %.4f); "
+                            "logged once per episode", t - ep.last_turn, ep.worst)
             elif ep.active and t - ep.last_bound >= QUIET_S:
                 ep.active = False
                 log.info("send limiter: the %s bound released after %.2f s "
@@ -319,7 +366,7 @@ class SendLimiter:
         return {
             kind: {"episodes": ep.episodes, "ticks": ep.ticks,
                    "active": ep.active, "channel": ep.channel,
-                   "worst": round(ep.worst, 4)}
+                   "worst": round(ep.worst, 4), "warnings": ep.warnings}
             for kind, ep in self._episodes.items()
         } | {"guard_ticks": self.guard_ticks}
 

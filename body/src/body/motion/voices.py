@@ -1782,7 +1782,8 @@ class AttentionVoice:
         # for a face off-centre so the HEAD channels get a higher pull
         # weight -> higher spring ω -> faster convergence onto an edge
         # face. Body yaw deliberately stays on the un-boosted `weight` so
-        # body-follow / body-spill and the gaze-vs-emotion body balance
+        # body-follow (`bodyfollow.LEAD_S` is derived from this weight)
+        # and the gaze-vs-emotion body balance
         # are unchanged. getattr defaults to 1.0 for any target without
         # the field (e.g. test fakes), preserving today's behaviour.
         head_weight = weight * (getattr(tgt, "head_gain", 1.0) or 1.0)

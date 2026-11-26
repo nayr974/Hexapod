@@ -2,6 +2,23 @@
 
 REWRITE-PLAN.md section 4.
 
+0.8.28 (brief 642, 2026-11-26) -- THE BODY TURNS WITH THE HEAD.
+
+  Decision 242: "I would like the body to start turning sooner so I can
+  follow a person walking past." `BodyFollow.pursue`: while a target is live,
+  once the head's commanded yaw is `TURN_START_DEG` (25) off the body's SENT
+  yaw (`MovementManager.get_commanded_body_yaw`, bound beside the head's)
+  the body is aimed at where the head is going -- the head plus the target's
+  own angular speed (`GazeConsumer.target_rate_rad_s`, off the targets
+  perception builds from the measured head) times `LEAD_S`, half the body
+  spring's lag -- and keeps turning until that is inside the 5 deg dead
+  zone. Spill and the spill-versus-follow arbitration are gone (spill read
+  the demand from the body's zero, the 65 deg bound holds the head against
+  where the body is, and a sticky follow target on the far side out-ranked
+  it); the 5 s consensus stays for a still target 5 to 25 deg off. The
+  limiter's relative-yaw line on the head opens at INFO and warns once only
+  when the head stays on the bound past `bodyfollow.HOLD_S` with no body
+  turn following. `tests/rules/test_642_the_body_turns_with_the_head.py`.
 0.8.27 (brief 639, 2026-11-25) -- THE POSE FRAME CARRIES WHERE THE HEAD IS.
 
   On 11-25 perception built a face's direction from the pose the body SENT;
@@ -388,4 +405,4 @@ RANGES, AND A COMPOSED ACT GIVES UP THE FACING CHANNELS INSTEAD.
     counter, and published 0.32 s for a reply that played in full.
 """
 
-__version__ = "0.8.27"
+__version__ = "0.8.28"

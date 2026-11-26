@@ -454,15 +454,22 @@ def test_a_following_head_never_warns(caplog) -> None:
 
 
 def test_a_bound_that_binds_is_logged_once_per_episode(caplog) -> None:
-    """The relative-yaw bound held for seconds is one WARNING, not one per
-    tick, and `/status` counts the episode and its ticks."""
+    """The relative-yaw bound held for seconds is one episode, not one line
+    per tick, and `/status` counts the episode and its ticks. Brief 642
+    ranked the head's line: it opens at INFO, and with the body held still
+    it is one WARNING once the head has stayed on the bound past body-
+    follow's hold."""
+    from body.motion.bodyfollow import HOLD_S
+
     caplog.set_level(logging.INFO)
     mgr, sink = rig(Look(yaw=1.5))
-    drive(mgr, sink, 4.0)
+    # the head reaches the bound about a second in (61.25 deg/s to 65 deg)
+    drive(mgr, sink, HOLD_S + 2.0)
     lines = [r for r in caplog.records if "send limiter: the relative_yaw" in r.getMessage()]
-    assert len(lines) == 1 and lines[0].levelno == logging.WARNING
+    assert [r.levelno for r in lines] == [logging.INFO, logging.WARNING]
     detail = mgr.send_limiter_detail()["relative_yaw"]
     assert detail["episodes"] == 1 and detail["ticks"] > 47
+    assert detail["warnings"] == 1
 
 
 def test_the_limiter_alone_passes_ordinary_motion_through_unchanged() -> None:

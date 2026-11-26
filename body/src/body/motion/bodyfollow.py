@@ -1,4 +1,40 @@
-"""Body FOLLOW: the five-second consensus, lifted. Not body spill.
+"""Body FOLLOW: the body turns with the head (brief 642), and the 5 s consensus.
+
+BRIEF 642 (decision 242, his words: "I would like the body to start turning
+sooner so I can follow a person walking past"). THE PURSUIT, `pursue`: while
+a target is live, once the head's commanded yaw is `TURN_START_DEG` off the
+body's SENT yaw the body is aimed at where the head is GOING -- the head
+plus the target's own angular speed times `LEAD_S` -- and keeps turning until
+that is back inside `DEAD_ZONE_DEG`, the head leading and re-centring on the
+body as it catches up. Under the start a glance stays a glance and the body
+is still. It is a pressure, not a schedule: the body channel's spring pulls
+with a force that grows with how far off the head is and how fast the target
+crosses; no counter, timer or cap is added (decisions 83, 187); 629c's
+limiter bounds every send.
+
+WHY SPILL WENT (the 20 relative-yaw episodes after the wake of 11-26 00:47Z,
+read from the body's journal). Spill was a fraction of the head's demand
+measured from the body's ZERO (nothing under 40 deg, at most half), and
+`arbitrate` let the larger magnitude win, sign kept, against the sticky
+consensus target. The 65 deg bound is on the head against where the body IS.
+After the consensus turned the body to -46.3 deg, a target on the other side
+(+48.75, demand +46.3) was 92.6 deg off the body but 46.3 off zero: spill
+asked +2.4 deg, the sticky -46.3 out-ranked it, and the head ran to the bound
+(+19.6, head-body 65.9) and sat there until the consensus re-fired 5 s later.
+19 of the 20 episodes had the follow target on the far side of the head's new
+aim. Neither the fraction nor the spring's lag was the cause: spill and the
+bound read different yaws. The pursuit reads the body's sent yaw, so it is
+the same yaw the bound holds, and it replaces both spill and the arbitration.
+
+WHAT THE 5 S CONSENSUS IS NOW FOR. A still target between the dead zone and
+the start (5 to 25 deg off) is one the pursuit leaves alone on purpose (a
+glance), and the consensus is what squares the body up to it once the head
+has stayed there `HOLD_S`. Past the start the pursuit has already faced it,
+so the consensus finds nothing to do; it is not redundant, but it acts only
+in that band.
+
+THE TEXT BELOW IS THE TASK 39 LIFT, KEPT FOR THE CONSENSUS. Where it speaks of
+spill and of `gaze.body_spill_rad`, that rule is gone (brief 642, above).
 
 WHY THIS IS A SEPARATE THING FROM SPILL, AND WHY BOTH EXIST
 
@@ -149,16 +185,39 @@ HOLD_JITTER_RAD = math.radians(JITTER_DEG)
 DEAD_ZONE_RAD = math.radians(DEAD_ZONE_DEG)
 MAX_RAD = math.radians(MAX_DEG)
 
+#: BRIEF 642. How far the head's yaw demand may be off the body's sent yaw
+#: before the body turns with it. The planning session's starting figure, his
+#: to change: under it a glance stays a glance and the body is still.
+TURN_START_DEG = 25.0
+TURN_START_RAD = math.radians(TURN_START_DEG)
+
+#: BRIEF 642. The body channel's spring (`channels.py`: mass 2, stiffness 8,
+#: rest weight 0.03) under the gaze's pull (`AttentionVoice.BASE_WEIGHT` 1.5)
+#: is critically damped at omega = sqrt(8 * 1.53 / 2) = 2.474 rad/s, so it
+#: trails a target moving at speed v by 2 v / omega. The pursuit aims the body
+#: ahead of the head's demand by the target's own angular speed times
+#: `LEAD_S` = 1 / omega, HALF that lag: the body turns at his speed and stays
+#: v / omega behind, which is exactly the distance a critically damped spring
+#: needs to stop without passing him when he stops (the error
+#: (e0 + (e0 omega - v) t) exp(-omega t) never crosses zero for e0 >= v /
+#: omega). Feeding forward the whole lag would put the body ON him while
+#: walking and past him when he stopped. Held equal to the channel's own
+#: constants by `tests/rules/test_642_the_body_turns_with_the_head.py`.
+BODY_PULL_WEIGHT = 1.5
+LEAD_S = 1.0 / math.sqrt(8.0 * (BODY_PULL_WEIGHT + 0.03) / 2.0)
+
 
 class BodyFollow:
-    """The consensus window and the sticky body target it produces.
+    """The pursuit (brief 642), the consensus window, and the sticky body
+    target both produce.
 
-    Three inputs and one output. The inputs are a source of the COMMANDED
-    head yaw (`MovementManager.get_commanded_head_yaw`, which is the same
-    cross-thread getter the old app's camera worker read), a monotonic clock,
-    and which of four states the gaze slot is in each tick. The output is
-    `target_rad`, which `gaze.GazeConsumer` arbitrates against the per-tick
-    spill.
+    The inputs are a source of the COMMANDED head yaw (`MovementManager.
+    get_commanded_head_yaw`, which is the same cross-thread getter the old
+    app's camera worker read), a source of the body's SENT yaw (`get_commanded_
+    body_yaw`, brief 642), a monotonic clock, the head's demand and the
+    target's angular speed (`pursue`), and which of four states the gaze slot
+    is in each tick. The output is `target_rad`, the one body yaw
+    `gaze.GazeConsumer` hands the attention voice.
 
     `head_yaw_source` is OPTIONAL and `None` is a real state, not a bug: the
     consumer is constructed before the manager exists (`BodyShell.
@@ -174,6 +233,12 @@ class BodyFollow:
 
     __slots__ = (
         "head_yaw_source",
+        "body_yaw_source",
+        "turning",
+        "turns",
+        "_last_demand_rad",
+        "_last_rate_rad_s",
+        "_last_body_rad",
         "_now",
         "_hold_s",
         "target_rad",
@@ -206,6 +271,72 @@ class BodyFollow:
         self.resets = 0
         self.reads_failed = 0
         self._last_head_rad: float | None = None
+        #: BRIEF 642. The body's SENT yaw (`MovementManager.
+        #: get_commanded_body_yaw`), bound by `BodyShell._build_motion` beside
+        #: the head's. `None` is a real state as above: the pursuit then
+        #: measures from the body TARGET, where the body is going.
+        self.body_yaw_source: Any = None
+        #: True while the body is turning with the head: set when the demand
+        #: passes `TURN_START_RAD` off the body, cleared when where the head is
+        #: going is back inside `DEAD_ZONE_RAD`. A latch, not a counter.
+        self.turning = False
+        self.turns = 0
+        self._last_demand_rad: float | None = None
+        self._last_rate_rad_s = 0.0
+        self._last_body_rad: float | None = None
+
+    # -- brief 642: the body turns with the head -----------------------------
+
+    def pursue(self, demand_rad: float, rate_rad_s: float = 0.0) -> float:
+        """A tick with a live target: turn the body with the head. Brief 642.
+
+        The head is the COMMANDED head yaw (`head_yaw_source`, what the
+        limiter last sent), the same yaw the 65 degree bound holds against
+        the body, so the body follows the head and never overtakes it;
+        `demand_rad` (the target through the body's 0.95 margin, what the
+        head channel is pulled to) stands in only when no head source is
+        bound. `rate_rad_s` is the TARGET's own angular speed in the same
+        units (`GazeConsumer` measures it from the targets perception builds
+        off the measured head, brief 639), zero when it is not consistently
+        moving. Returns the body target after this tick.
+
+        The body turns once the head is `TURN_START_RAD` off the body's sent
+        yaw; while it turns the body is aimed at where the head is going,
+        `head + LEAD_S * rate`, through the body channel's spring, so the
+        pull grows with the angle and with the speed; it stops turning when
+        that is back inside `DEAD_ZONE_RAD` of the body, the target held
+        where it was (sticky, as the consensus's is). Clamped to `MAX_RAD`,
+        the body's range: past it the head carries on alone to its own bound.
+        """
+        head = self._read_head_yaw()
+        demand = float(demand_rad) if head is None else head
+        rate = float(rate_rad_s)
+        body = self._read_body_yaw()
+        if body is None:
+            body = self.target_rad
+        self._last_demand_rad = demand
+        self._last_rate_rad_s = rate
+        self._last_body_rad = body
+        going = demand + LEAD_S * rate
+        if not self.turning:
+            if abs(demand - body) <= TURN_START_RAD:
+                return self.target_rad
+            self.turning = True
+            self.turns += 1
+            # The consensus has nothing to say while the body turns; its window
+            # starts again from where the head is once the turn is done.
+            self._stable_since = None
+            log.info(
+                "body follow: turning with the head (head %.1f deg, "
+                "body %.1f deg, %.1f deg off; target crossing at %.1f deg/s)",
+                math.degrees(demand), math.degrees(body),
+                math.degrees(demand - body), math.degrees(rate),
+            )
+        if abs(going - body) <= DEAD_ZONE_RAD:
+            self.turning = False
+            return self.target_rad
+        self.target_rad = max(-MAX_RAD, min(MAX_RAD, going))
+        return self.target_rad
 
     # -- the four things a tick can be ---------------------------------------
 
@@ -215,6 +346,9 @@ class BodyFollow:
         Returns the body target after this tick, so a caller that wants the
         value does not have to reach for the attribute.
         """
+        if self.turning:
+            # Brief 642: the pursuit owns the body target while it turns.
+            return self.target_rad
         head = self._read_head_yaw()
         if head is None:
             return self.target_rad
@@ -299,6 +433,7 @@ class BodyFollow:
             f"body follow: released (target {math.degrees(self.target_rad):.1f} "
             f"deg -> 0.0 deg); the body springs back to centre"
         )
+        self.turning = False
         self.target_rad = 0.0
         self._anchor_rad = 0.0
         self._stable_since = None
@@ -329,6 +464,16 @@ class BodyFollow:
             "fires": self.fires,
             "resets": self.resets,
             "reads_failed": self.reads_failed,
+            #: Brief 642: the pursuit. `body_bound` false means the body's sent
+            #: yaw was never wired and the pursuit measures from its target.
+            "body_bound": self.body_yaw_source is not None,
+            "turning": self.turning,
+            "turns": self.turns,
+            "turn_start_deg": TURN_START_DEG,
+            "lead_s": round(LEAD_S, 3),
+            "pursued_head_deg": _deg_or_none(self._last_demand_rad),
+            "body_deg": _deg_or_none(self._last_body_rad),
+            "rate_deg_s": round(math.degrees(self._last_rate_rad_s), 2),
         }
 
     # -- internals ------------------------------------------------------------
@@ -344,7 +489,13 @@ class BodyFollow:
         is a body-follow that silently never fires, which is precisely the
         shape rules 19.4 warns about for the old app's swallowed gaze read.
         """
-        source = self.head_yaw_source
+        return self._read(self.head_yaw_source)
+
+    def _read_body_yaw(self) -> float | None:
+        """The body's sent yaw, or `None`; the same rule as the head's."""
+        return self._read(self.body_yaw_source)
+
+    def _read(self, source: Any) -> float | None:
         if source is None:
             return None
         try:
@@ -354,37 +505,22 @@ class BodyFollow:
             return None
 
 
-def arbitrate(spill_rad: float, follow_rad: float) -> float:
-    """Spill versus follow: the larger ABSOLUTE wins, sign preserved.
-
-    `camera_worker.py:1694-1700` verbatim in intent: "Use the more aggressive
-    of the two (max absolute value, preserving sign). Spill is per-tick;
-    follow is sticky."
-
-    The obvious-and-wrong forms, both of which a reader reaches for first:
-
-      * `follow if follow else spill` -- follow is sticky, so once it has
-        fired it would pin the body and a head driven to its soft limit would
-        sit there, which is the exact thing spill exists to prevent;
-      * `spill + follow` -- at a sustained off-axis track both are large and
-        the same direction, so their sum runs the body past the clamp that
-        each of them separately respects.
-
-    Both are written out in `tests/body/motion/test_body_follow.py`, where
-    they fail.
-    """
-    return spill_rad if abs(spill_rad) > abs(follow_rad) else follow_rad
+def _deg_or_none(rad: float | None) -> float | None:
+    return None if rad is None else round(math.degrees(rad), 2)
 
 
 __all__ = [
+    "BODY_PULL_WEIGHT",
     "DEAD_ZONE_DEG",
     "DEAD_ZONE_RAD",
     "HOLD_JITTER_RAD",
     "HOLD_S",
     "JITTER_DEG",
+    "LEAD_S",
     "MAX_DEG",
     "MAX_RAD",
     "RETARGET_EPS_RAD",
+    "TURN_START_DEG",
+    "TURN_START_RAD",
     "BodyFollow",
-    "arbitrate",
 ]

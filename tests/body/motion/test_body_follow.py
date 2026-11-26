@@ -10,10 +10,12 @@ THE THREE THINGS THE BRIEF ASKED TO SEE FAIL, each with its own test:
 
   * the consensus does not fire before its window elapses;
   * it does fire after;
-  * spill still wins when the head is at its limit -- the two must not fight.
-
-The third is the one with a trap under it, so the two obvious-and-wrong
-arbitrations are written out here and shown to break the head.
+  * (task 39) spill still wins when the head is at its limit. BRIEF 642
+    REMOVED SPILL AND THE ARBITRATION: spill read the demand from the body's
+    zero while the bound holds the head against where the body is, and the
+    arbitration let a sticky target on the far side out-rank it. The pursuit
+    that replaced both is tested below and in
+    `tests/rules/test_642_the_body_turns_with_the_head.py`.
 """
 
 from __future__ import annotations
@@ -23,7 +25,7 @@ import math
 
 from body.motion import bodyfollow as bf
 from body.motion.channels import CH_BODY_YAW, CH_HEAD_YAW
-from body.motion.gaze import GazeConsumer, body_spill_rad
+from body.motion.gaze import GazeConsumer
 
 from body import frames as protocol
 
@@ -211,79 +213,76 @@ def test_a_source_that_raises_costs_a_tick_and_is_counted() -> None:
 
 
 # ===========================================================================
-# Spill versus follow: they must not fight
+# Brief 642: no spill to arbitrate; the far-side sticky target is turned
 # ===========================================================================
 
-def test_spill_still_wins_when_the_head_is_at_its_limit() -> None:
-    """The brief's third condition, and the reason both rules exist.
+class Body:
+    """The body's SENT yaw, as `MovementManager.get_commanded_body_yaw` gives it."""
 
-    At a head demand of 100 degrees spill asks for 50 degrees of body AT ONCE
-    ("a joint at its limit must not wait on a slow consensus loop"). A
-    consensus that had settled on a smaller body target from an earlier,
-    gentler track must not override that -- follow is sticky, spill is
-    per-tick, and the larger absolute wins.
+    def __init__(self, rad: float = 0.0) -> None:
+        self.rad = rad
+
+    def __call__(self) -> float:
+        return self.rad
+
+
+def test_a_sticky_target_on_the_far_side_no_longer_holds_the_head_on_the_bound() -> None:
+    """The live shape of the 20 episodes after the wake of 11-26, unit-sized.
+
+    The consensus turned the body to -46.3 deg; the next target is on the
+    other side and the head runs toward +46.3. Spill (0.8.27) asked +2.4 deg
+    for that demand, measured from the body's zero, and `arbitrate` let the
+    sticky -46.3 out-rank it, so the head sat on the 65 deg bound at +19.6
+    for 5 s. Now the pursuit reads the head against the body's SENT yaw: the
+    head is 65.9 deg off it, past `TURN_START_DEG`, and the body target turns
+    toward the head at once.
     """
-    demand = math.radians(100.0)
-    spill = body_spill_rad(demand)
-    assert round(math.degrees(spill)) == 50
-
-    follow, head, clock = follower(math.radians(20.0))
+    follow, head, clock = follower(math.radians(-46.3))
+    body = Body()
+    follow.body_yaw_source = body
     follow.update()
-    settle(follow, clock, seconds=6.0)
-    assert round(math.degrees(follow.target_rad)) == 20
+    settle(follow, clock, seconds=5.5)
+    assert round(math.degrees(follow.target_rad), 1) == -46.3
+    body.rad = follow.target_rad
 
-    assert bf.arbitrate(spill, follow.target_rad) == spill
-
-    # And the other way round: once the consensus has settled BEYOND what
-    # spill asks for, the consensus is what the body keeps -- otherwise the
-    # body would fall back toward centre every tick the demand relaxed.
-    follow2, head2, clock2 = follower(math.radians(70.0))
-    follow2.update()
-    settle(follow2, clock2, seconds=6.0)
-    gentle = body_spill_rad(math.radians(45.0))
-    assert abs(gentle) < abs(follow2.target_rad)
-    assert bf.arbitrate(gentle, follow2.target_rad) == follow2.target_rad
+    head.rad = math.radians(19.6)  # on the bound: -46.3 + 65.9
+    follow.pursue(math.radians(46.3))
+    assert follow.turning is True
+    assert round(math.degrees(follow.target_rad), 1) == 19.6
+    assert not hasattr(bf, "arbitrate"), "the spill-versus-follow arbitration is gone"
 
 
-def test_the_sign_is_preserved_on_both_sides() -> None:
-    """"max absolute value, preserving sign". A robot that turned right for a
-    face on its left would be the most visible bug on this page."""
-    assert bf.arbitrate(-1.0, 0.4) == -1.0
-    assert bf.arbitrate(0.2, -0.9) == -0.9
-    assert bf.arbitrate(-0.2, -0.9) == -0.9
+def test_under_the_start_the_pursuit_leaves_the_body_where_it_is() -> None:
+    """A glance: the head 15 deg off the body moves no body target."""
+    follow, head, clock = follower(math.radians(15.0))
+    follow.body_yaw_source = Body()
+    follow.pursue(math.radians(15.0))
+    assert follow.turning is False and follow.target_rad == 0.0
 
 
-def test_the_two_obvious_arbitrations_are_seen_to_fail() -> None:
-    """Both forms a reader reaches for first, written out and broken.
-
-      `follow or spill` -- follow is STICKY, so after one consensus the body
-      is pinned and a head driven to its soft limit sits there. That is
-      exactly the five-second wait spill exists to remove.
-
-      `spill + follow` -- at a sustained off-axis track the two are large,
-      same-signed and additive, so the sum leaves the clamp each of them
-      separately respects.
-    """
-    demand = math.radians(100.0)
-    spill = body_spill_rad(demand)
-    follow, head, clock = follower(math.radians(20.0))
-    follow.update()
-    settle(follow, clock, seconds=6.0)
-
-    sticky_wins = follow.target_rad or spill
-    assert sticky_wins != bf.arbitrate(spill, follow.target_rad)
-    assert abs(sticky_wins) < abs(spill), (
-        "the sticky form leaves the head 30 degrees of unabsorbed demand"
-    )
-
-    summed = spill + follow.target_rad
-    assert abs(summed) > bf.MAX_RAD or abs(summed) > abs(
-        bf.arbitrate(spill, follow.target_rad)
-    ), "the additive form runs past the clamp both halves respect"
+def test_the_pursuit_leads_by_the_targets_speed_and_stops_inside_the_dead_zone() -> None:
+    """While turning the body is aimed where the head is going: the head plus
+    the target's speed times `LEAD_S`; once that is inside the dead zone of
+    the body, the turn ends and the target stays where it was."""
+    follow, head, clock = follower(math.radians(30.0))
+    body = Body()
+    follow.body_yaw_source = body
+    follow.pursue(math.radians(30.0), math.radians(20.0))
+    assert follow.turning is True
+    assert follow.target_rad == math.radians(30.0) + bf.LEAD_S * math.radians(20.0)
+    body.rad = math.radians(28.0)
+    follow.pursue(math.radians(30.0), 0.0)
+    assert follow.turning is False
+    assert follow.target_rad == math.radians(30.0) + bf.LEAD_S * math.radians(20.0)
 
 
 # ===========================================================================
 # Through the gaze consumer: the four phases a tick can be
+#
+# The head here is 20 deg off the body: inside the band (5 to 25 deg) the
+# brief-642 pursuit leaves to the consensus. Past 25 deg the pursuit turns the
+# body at once and the consensus has nothing to do (tested above and in
+# `tests/rules/test_642_the_body_turns_with_the_head.py`).
 # ===========================================================================
 
 def consumer(head_rad: float = 0.0):
@@ -307,13 +306,13 @@ def target_frame(*, yaw=-12.4, pitch=3.1, ttl_ms=400, track_id=17, ts_ms=0.0) ->
 
 
 def test_a_live_target_advances_the_window_and_the_body_turns() -> None:
-    gaze, state, head, clock = consumer(math.radians(45.0))
+    gaze, state, head, clock = consumer(math.radians(20.0))
     for ms in range(0, 6200, 200):
         protocol.apply(state, target_frame(ts_ms=ms))
         clock.advance(0.2)
         gaze.tick(at(ms))
     assert gaze.body_follow.fires == 1
-    assert round(math.degrees(gaze.body_follow.target_rad)) == 45
+    assert round(math.degrees(gaze.body_follow.target_rad)) == 20
 
 
 def test_a_brief_dropout_inside_the_waiting_window_does_not_cost_the_seconds() -> None:
@@ -321,7 +320,7 @@ def test_a_brief_dropout_inside_the_waiting_window_does_not_cost_the_seconds() -
     `face_lost_delay` don't reset the window". In the old app that fell out of
     the call site; here it is a rule with a name (`hold_window`) and a test.
     """
-    gaze, state, head, clock = consumer(math.radians(45.0))
+    gaze, state, head, clock = consumer(math.radians(20.0))
     for ms in range(0, 3000, 200):
         protocol.apply(state, target_frame(ts_ms=ms))
         clock.advance(0.2)
@@ -349,7 +348,7 @@ def test_a_brief_dropout_inside_the_waiting_window_does_not_cost_the_seconds() -
 def test_the_end_of_waiting_centres_the_body() -> None:
     """`_reset_body_follow_state` on the WAITING -> CALM_HOLD transition
     (`camera_worker.py:1836`): "Body returns to centre"."""
-    gaze, state, head, clock = consumer(math.radians(45.0))
+    gaze, state, head, clock = consumer(math.radians(20.0))
     for ms in range(0, 6200, 200):
         protocol.apply(state, target_frame(ts_ms=ms))
         clock.advance(0.2)
@@ -369,7 +368,7 @@ def test_a_hold_centres_the_body_and_closes_the_window() -> None:
     """A hold is an order about where the HEAD points and carries no body
     opinion. Turning the body underneath it would move the held gaze in the
     world, which is what 4.10.3 exists to stop."""
-    gaze, state, head, clock = consumer(math.radians(45.0))
+    gaze, state, head, clock = consumer(math.radians(20.0))
     for ms in range(0, 6200, 200):
         protocol.apply(state, target_frame(ts_ms=ms))
         clock.advance(0.2)
@@ -399,9 +398,9 @@ def test_the_consensus_reaches_the_body_channel_and_not_the_head() -> None:
     from body.motion.channels import N_CHANNELS
     from body.motion.voices import AttentionVoice
 
-    gaze, state, head, clock = consumer(math.radians(45.0))
+    gaze, state, head, clock = consumer(math.radians(20.0))
     for ms in range(0, 6200, 200):
-        protocol.apply(state, target_frame(yaw=45.0, ts_ms=ms))
+        protocol.apply(state, target_frame(yaw=20.0, ts_ms=ms))
         clock.advance(0.2)
         gaze.tick(at(ms))
     assert gaze.body_follow.fires == 1
@@ -413,12 +412,12 @@ def test_the_consensus_reaches_the_body_channel_and_not_the_head() -> None:
     )
     assert bus.weight_sum[CH_BODY_YAW] > 0.0, "the consensus never reached the body"
     body_target, _ = bus.weighted_target(CH_BODY_YAW)
-    assert round(math.degrees(body_target)) == 45
+    assert round(math.degrees(body_target)) == 20
     assert bus.weight_sum[CH_HEAD_YAW] > 0.0, "the head is still aimed by perception"
 
 
 def test_the_snapshot_is_what_a_window_reads_from_gx10_1() -> None:
-    gaze, state, head, clock = consumer(math.radians(45.0))
+    gaze, state, head, clock = consumer(math.radians(20.0))
     for ms in range(0, 6200, 200):
         protocol.apply(state, target_frame(ts_ms=ms))
         clock.advance(0.2)
@@ -427,5 +426,5 @@ def test_the_snapshot_is_what_a_window_reads_from_gx10_1() -> None:
     assert snap["bound"] is True
     assert snap["hold_s"] == bf.HOLD_S
     assert snap["fires"] == 1
-    assert round(snap["target_deg"]) == 45
-    assert round(snap["head_deg"]) == 45
+    assert round(snap["target_deg"]) == 20
+    assert round(snap["head_deg"]) == 20

@@ -116,11 +116,12 @@ UNTESTED UNTIL THE ROBOT (window 3), recorded here and not only in a report
     Ryan's scope correction on 2026-09-15 put the base out of the rewrite,
     so "the body" is the Reachy Mini's own body-yaw servo, and rules 7's
     "re-derive" collapses to a carry. `bodyfollow.BodyFollow` is the
-    five-second consensus; `body_spill_rad` below is still the immediate
-    half; `_body_target` arbitrates them at the one place a body yaw leaves
-    this package. What Ryan reported missing in window 3 -- "standing far
-    off-axis, the head reaches its limit and the body does not slowly
-    rotate to let it re-centre" -- is this.
+    five-second consensus and, since brief 642, the pursuit that turns the
+    body WITH the head (it replaced `body_spill_rad` and the spill-versus-
+    follow arbitration; `bodyfollow.py` says why); `_body_target` is the one
+    place a body yaw leaves this package. What Ryan reported missing in
+    window 3 -- "standing far off-axis, the head reaches its limit and the
+    body does not slowly rotate to let it re-centre" -- is this.
 """
 
 from __future__ import annotations
@@ -131,7 +132,7 @@ from typing import Any
 
 from .. import frames as protocol
 from .attention import FACE_LOST_DELAY_S, AttentionTarget, waiting_weight
-from .bodyfollow import BodyFollow, arbitrate
+from .bodyfollow import BodyFollow
 from .headframe import to_channels
 
 log = logging.getLogger(__name__)
@@ -166,12 +167,13 @@ ACQUIRE_RAMP_S = 0.4
 #: away (phone glance, looking at a screen, side-eye)".
 CALM_HOLD_S = 30.0
 
-#: Rules section 7, `camera_worker.py:140-153`. Body spill: immediate body
-#: rotation once head yaw demand exceeds the threshold, so the head does not
-#: sit at its soft limit waiting for a slow consensus loop.
-SPILL_THRESHOLD_DEG = 40.0
-SPILL_RANGE_DEG = 60.0
-SPILL_MAX_FRACTION = 0.5
+#: BRIEF 642. How many successive target-to-target speeds the target's
+#: angular speed is read over: it counts as moving only when all of them move
+#: the same way, and then at the slowest of them. A glance (one step, then
+#: still) and jitter (alternating signs) read as zero; a walk reads as its
+#: speed within this many frames (about 0.4 s at perception's 7.8 Hz), and a
+#: stop reads as zero on the first still frame.
+RATE_SAMPLES = 3
 
 #: A hold's authority. Taste, with no source in the old app -- there is no
 #: hold there. 1.0 puts it level with a locked face, which is the reading
@@ -255,29 +257,6 @@ def edge_gain_from_image(image: dict[str, float] | None) -> float:
     return edge_gain(2.0 * cx - 1.0, 2.0 * cy - 1.0)
 
 
-def body_spill_rad(head_yaw_rad: float) -> float:
-    """Rules section 7: immediate body rotation when the head demand is far off.
-
-    `alpha = min(1, (|yaw| - threshold) / range) * max_fraction`, and the body
-    target is `head_yaw * alpha`, sign preserved. Zero inside the threshold.
-
-    "IMMEDIATE body rotation when head yaw demand exceeds threshold.
-    Complements the slow-build body-follow stability check above: spill kicks
-    in fast when the head is pointing far off-axis (e.g. a face at the edge
-    of the camera) so the head doesn't sit at its yaw soft limit for 5 seconds
-    waiting for the body to catch up." (`camera_worker.py:140-145`)
-
-    The generalisable rule, and the reason this half is carried while
-    body-follow is not: a joint at its limit must not wait on a slow
-    consensus loop.
-    """
-    deg = math.degrees(abs(head_yaw_rad))
-    if deg <= SPILL_THRESHOLD_DEG:
-        return 0.0
-    alpha = min(1.0, (deg - SPILL_THRESHOLD_DEG) / SPILL_RANGE_DEG) * SPILL_MAX_FRACTION
-    return head_yaw_rad * alpha
-
-
 def _head_xyzrpy(yaw_deg: float, pitch_deg: float) -> tuple[float, ...]:
     """Contract head-frame degrees to `AttentionTarget.head_xyzrpy`.
 
@@ -338,6 +317,7 @@ class GazeConsumer:
         "_look_until_iso",
         "_channels",
         "_body_follow",
+        "_rates",
         "lock_drops",
         "acquires",
         "releases",
@@ -372,6 +352,10 @@ class GazeConsumer:
         #: is bound by `BodyShell._build_motion` one line after the manager
         #: exists, because this consumer is constructed BEFORE it.
         self._body_follow = body_follow if body_follow is not None else BodyFollow()
+        #: BRIEF 642: the last `RATE_SAMPLES` target-to-target speeds of the
+        #: locked track, rad/s of head demand. Emptied on a new track, a
+        #: release and a look, so a speed never spans two people.
+        self._rates: list[float] = []
 
         #: The wire-clock "now" the current tick is evaluating at. Set by
         #: `tick`, read by `get_attention_target`. `None` before the first
@@ -482,6 +466,34 @@ class GazeConsumer:
         """
         self._body_follow.head_yaw_source = source
 
+    def bind_body_yaw(self, source: Any) -> None:
+        """Give the pursuit the body's SENT yaw to measure from. Brief 642.
+
+        `MovementManager.get_commanded_body_yaw` on the robot: what the send
+        limiter last sent, which is the yaw its 65 degree head-to-body bound
+        holds the head against -- so the pursuit and the bound read the same
+        body. Bound beside `bind_head_yaw` by `BodyShell._build_motion`, for
+        the same reason it is not a constructor argument.
+        """
+        self._body_follow.body_yaw_source = source
+
+    def target_rate_rad_s(self) -> float:
+        """The target's own angular speed, rad/s of head demand, or 0.0.
+
+        Brief 642. Read off the targets perception builds from the MEASURED
+        head (brief 639), so it is the person's speed across the room and not
+        the head's: nonzero only when the last `RATE_SAMPLES` speeds all move
+        the same way, and then the slowest of them.
+        """
+        rates = self._rates
+        if len(rates) < RATE_SAMPLES:
+            return 0.0
+        if all(r > 0.0 for r in rates):
+            return min(rates)
+        if all(r < 0.0 for r in rates):
+            return max(rates)
+        return 0.0
+
     @property
     def body_follow(self) -> BodyFollow:
         """The consensus, for `/status` and for the wiring test."""
@@ -545,7 +557,16 @@ class GazeConsumer:
         if self.state.hold is not None:
             self._log_reset(follow.reset())
             return
-        if self.state.target is not None or self._look is not None:
+        target = self.state.target
+        if target is not None or self._look is not None:
+            # Brief 642: the body turns with the head first, on this tick's
+            # demand and the target's speed; the consensus after, and only
+            # when the pursuit is not turning.
+            yaw_deg, pitch_deg = (
+                (target.yaw_deg, target.pitch_deg) if target is not None else self._look
+            )
+            rate = self.target_rate_rad_s() if target is not None else 0.0
+            follow.pursue(_head_xyzrpy(yaw_deg, pitch_deg)[5], rate)
             follow.update()
             return
         if self._waiting_phase() == "waiting":
@@ -644,6 +665,7 @@ class GazeConsumer:
         if kind != "person":
             return False
         self._look = (float(yaw_deg), float(pitch_deg))
+        self._rates = []
         self._look_until_iso = (
             None if hold_ms is None else _iso_plus_ms(now_iso, int(hold_ms))
         )
@@ -831,6 +853,7 @@ class GazeConsumer:
     def _on_new_target(self, target: protocol.Target) -> None:
         """A target the consumer has not seen before: the lock and the ramp."""
         previous = self._last_target
+        self._note_rate(previous, target)
         self._last_target = target
         self._last_pose = (target.yaw_deg, target.pitch_deg)
         self._last_head_gain = edge_gain_from_image(target.image)
@@ -856,6 +879,20 @@ class GazeConsumer:
             self._acquired_at = target.ts
             self.acquires += 1
 
+    def _note_rate(self, previous: protocol.Target | None,
+                   target: protocol.Target) -> None:
+        """One target-to-target speed of the locked track, from the camera
+        frames' own instants (`frame_ts`). Brief 642."""
+        if previous is None or previous.track_id != target.track_id:
+            self._rates = []
+            return
+        elapsed_ms = _ms_between_or_none(previous.frame_ts, target.frame_ts)
+        if elapsed_ms is None or elapsed_ms <= 0.0:
+            return
+        moved = (_head_xyzrpy(target.yaw_deg, target.pitch_deg)[5]
+                 - _head_xyzrpy(previous.yaw_deg, previous.pitch_deg)[5])
+        self._rates = (self._rates + [moved / (elapsed_ms / 1000.0)])[-RATE_SAMPLES:]
+
     def release_target(self, now_iso: str) -> None:
         """Enter WAITING. The release is a DECAY, never a step.
 
@@ -878,6 +915,7 @@ class GazeConsumer:
         self.state.target = None
         self._last_target = None
         self._acquired_at = None
+        self._rates = []
 
     def _release_hold(self, why: str) -> None:
         hold, self.state.hold = self.state.hold, None
@@ -923,23 +961,25 @@ class GazeConsumer:
             head_gain=self._last_head_gain,
         )
 
-    def _body_target(self, head_yaw_rad: float) -> float | None:
-        """The body yaw this tick asks for: spill vs follow, or `None`.
+    def _body_target(self, head_yaw_rad: float) -> float | None:  # noqa: ARG002
+        """The body yaw this tick asks for, or `None`.
 
-        THE ONE PLACE A BODY YAW LEAVES THIS PACKAGE, which is why the
-        arbitration is here and not inside either producer. `head_yaw_rad` is
-        the DEMANDED head yaw of this tick (post-gain, `head[5]`) -- spill is
-        a function of the demand, because a demand the head cannot reach is
-        exactly when the body must help. Follow is a function of the
-        COMMANDED yaw the integrator is actually sending, which
-        `BodyFollow.update` reads for itself.
+        THE ONE PLACE A BODY YAW LEAVES THIS PACKAGE. Since brief 642 it is
+        `BodyFollow.target_rad` and nothing else: the pursuit (the body
+        turning with the head, from the body's SENT yaw) and the consensus
+        both write that one target, so there is no second rule to arbitrate
+        against. The spill this replaced read the head's demand from the
+        body's ZERO while the 65 degree bound holds the head against where the
+        body IS, and the arbitration let a sticky target on the far side
+        out-rank it (`bodyfollow.py`'s docstring has the 20 episodes).
+        `head_yaw_rad` is kept in the signature for the three callers, which
+        still compute it for the head.
 
         `None` is "no opinion", the third state `AttentionTarget.body_yaw`
-        carries: with both at zero the body channel rests on its own spring
-        rather than being pulled to a zero somebody asserted.
+        carries: at zero the body channel rests on its own spring rather than
+        being pulled to a zero somebody asserted.
         """
-        spill = body_spill_rad(head_yaw_rad)
-        value = arbitrate(spill, self._body_follow.target_rad)
+        value = self._body_follow.target_rad
         return None if value == 0.0 else value
 
     def _target_to_attention(self, target: protocol.Target) -> AttentionTarget:
@@ -999,13 +1039,10 @@ __all__ = [
     "FACE_LOST_DELAY_S",
     "HOLD_WEIGHT",
     "LOOK_KINDS",
+    "RATE_SAMPLES",
     "SOURCES",
-    "SPILL_MAX_FRACTION",
-    "SPILL_RANGE_DEG",
-    "SPILL_THRESHOLD_DEG",
     "TARGET_GAIN",
     "GazeConsumer",
-    "body_spill_rad",
     "edge_gain",
     "edge_gain_from_image",
     "smoothstep",

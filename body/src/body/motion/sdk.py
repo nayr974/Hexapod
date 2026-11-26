@@ -232,13 +232,14 @@ def close_robot_sink(sink: Any) -> str:
 #: `AnalyticalKinematics.ik` (`kinematics/analytical_kinematics.py:80-96`),
 #: which with the flag on solves `inverse_kinematics_safe(..., max_relative_
 #: yaw=65deg, max_body_yaw=160deg)` -- it turns the body only far enough to
-#: keep the head REACHABLE. That is the same rule this package's own
-#: `gaze.body_spill_rad` carries ("a joint at its limit must not wait on a
-#: slow consensus loop") and the shell wants both: its own spill starts at 40
-#: degrees of demand and the IK's backstop only engages past 65 degrees of
-#: relative yaw, so the finer one acts first and the coarse one catches what
-#: it misses. Turning the flag OFF would mean a body yaw request the IK must
-#: honour exactly, including one the head cannot be reached from.
+#: keep the head REACHABLE. That is the rule this package's own body
+#: pursuit carries ("a joint at its limit must not wait on a slow consensus
+#: loop"; `bodyfollow.BodyFollow.pursue` since brief 642, which replaced
+#: `gaze.body_spill_rad`) and the shell wants both: the pursuit turns the body
+#: from 25 degrees of head-to-body yaw and the IK's backstop only engages past
+#: 65, so the finer one acts first and the coarse one catches what it misses.
+#: Turning the flag OFF would mean a body yaw request the IK must honour
+#: exactly, including one the head cannot be reached from.
 #:
 #: WHY IT IS ASSERTED AND NOT INHERITED. The SDK constructor's default is
 #: also `True`, so asserting it changes nothing on a fresh client -- and that

@@ -423,6 +423,7 @@ class MovementManager:
         # held during a tick.
         self._shared_lock = threading.Lock()
         self._shared_commanded_head_yaw = 0.0
+        self._shared_commanded_body_yaw = 0.0
         self._shared_last_activity = self._last_activity_time
         self._shared_is_listening = False
         # Touch proprioception snapshot (touch.py): the last SENT head 4×4
@@ -718,6 +719,13 @@ class MovementManager:
         check (Phase F). Returns the last commanded head.yaw position."""
         with self._shared_lock:
             return self._shared_commanded_head_yaw
+
+    def get_commanded_body_yaw(self) -> float:
+        """Cross-thread getter for body-follow's pursuit (brief 642): the
+        body yaw the send limiter last SENT, the yaw its head-to-body bound
+        holds the head against."""
+        with self._shared_lock:
+            return self._shared_commanded_body_yaw
 
     def get_measured_head(self) -> HeadFrameAngles | None:
         """BRIEF 639: where the head IS, in contract degrees, or None.
@@ -1275,6 +1283,7 @@ class MovementManager:
         """Update shared state for external readers under the tiny lock."""
         with self._shared_lock:
             self._shared_commanded_head_yaw = self._sent[CH_HEAD_YAW]
+            self._shared_commanded_body_yaw = self._sent[CH_BODY_YAW]
             self._shared_last_activity = self._last_activity_time
             self._shared_is_listening = self._is_listening
             self._shared_commanded_head = self._last_sent_head
