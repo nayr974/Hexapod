@@ -316,10 +316,10 @@ def test_INTERESTS_is_not_whitelisted_and_GOALS_IS_because_it_has_a_writer(seede
     whitelisted_at_all`, on the premise that "nothing writes `mind.goals` or
     `mind.interests`" -- true of both when task 112 B.5 removed them together,
     and now true of only one. `mind/goals.py` is registered at ORDER 46 and
-    writes `state.mind.goals` on every pass, so the name names a writer; the
-    interests engine is still unported and `becoming`'s own gap text still says
-    so, which is the discriminator this arm turns on rather than a list of two
-    names that happened to move together.
+    writes `state.mind.goals` on every pass, so the name names a writer.
+    BRIEF 653: the interests engine runs too (`state.mind.interests`) and
+    becoming's gap text no longer denies it; its domain is not whitelisted yet,
+    which this arm records until a console brief adds it.
     """
     assert "interests" not in domain_views.MIND_DOMAINS
     assert "interests" not in domain_views.DOMAIN_NAMES

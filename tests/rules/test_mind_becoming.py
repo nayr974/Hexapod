@@ -698,7 +698,8 @@ def test_opinions_archive_when_stale_and_promote_to_taste_once(store):
     second = becoming.nightly_opinions(store, ctx(), DAY)
     assert second["promoted"] == []                      # the re-note guard
     assert taste_engine.load(store)["targets"]["the shelf"]["conf"] == conf
-    assert "no interests engine" in second["gap"]
+    #: BRIEF 653: the gap names only what is unported; the engine runs.
+    assert "USER.md" in second["gap"] and "interests engine" not in second["gap"]
 
 
 # ------------------------------------------------------ the rendered views

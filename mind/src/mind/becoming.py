@@ -2431,8 +2431,8 @@ def opinion_add(state: dict[str, Any], target: str, *, kind: str, subject: str,
 
 
 @row_writer
-def _opinions_pass(store: StoreLike, day: str) -> tuple[list[str], list[str],
-                                                         list[dict[str, Any]], int]:
+def _opinions_pass(store: StoreLike, day: str, *, now: float | None = None
+                   ) -> tuple[list[str], list[str], list[dict[str, Any]], int]:
     """BRIEF 552: `nightly_opinions`' dedup, staleness, archive cap and the
     promotion's marks on `mind.opinions`, one guarded run (the brain's verdict
     miner writes the row too). Returns the archived and promoted keys, the
@@ -2442,7 +2442,7 @@ def _opinions_pass(store: StoreLike, day: str) -> tuple[list[str], list[str],
     rows = dict(state.get("opinions") or {})
     archived = list(state.get("archived") or ())
 
-    strong = _strong_interest_words(store)
+    strong = _strong_interest_words(store, now)
     stale: list[str] = []
     for key, opinion in list(rows.items()):
         if opinion.get("status") != "active":
@@ -2503,18 +2503,20 @@ def nightly_opinions(store: StoreLike, digest: Any, target_date: _date, *,
 
     No model call: "job `opinions` 01:45, deterministic, no model"
     (`opinions.py:295-331`; the job's `model: true` flag is a lie the
-    extraction caught). The A2 exemption reads the interests engine, which this
-    slice does not have, so a stale opinion is archived without the
-    shared-interest reprieve and the gap says so.
+    extraction caught). The A2 exemption reads the interests engine
+    (`mind.interests`, registered at ORDER 44): a stale opinion sharing a word
+    with an active interest whose charge, decayed to tonight, is strong is
+    kept. BRIEF 653: this denied the interests engine while the
+    engine ran; the one gap left is the USER.md prefs promotion, unported.
     """
     del digest
     day = target_date.isoformat()
     now = ref_epoch(target_date, tz=tz)
-    stale, promoted, notes, active = _opinions_pass(store, day)
+    stale, promoted, notes, active = _opinions_pass(store, day, now=now)
     if notes:
         _promote_onto_taste(store, notes, now=now)
-    gap = ("no interests engine in this slice (rules s13): the strong-A2"
-           " exemption and the USER.md prefs promotion do not run")
+    gap = ("the USER.md prefs promotion is not ported (rules s14,"
+           " opinions.py:178-205)")
     record_gap(store, "opinions", gap)
     ledger(store, "opinions", {"date": day, "archived": stale, "promoted": promoted,
                                "active": active})
@@ -2522,15 +2524,25 @@ def nightly_opinions(store: StoreLike, digest: Any, target_date: _date, *,
             "active": active, "gap": gap}
 
 
-def _strong_interest_words(store: StoreLike) -> set[str]:
-    """s13's strong interests (|charge| ≥ 0.5), when there is an engine for them."""
-    row = read_state(store, "mind.interests")
+def _strong_interest_words(store: StoreLike, now: float | None = None) -> set[str]:
+    """s13's strong interests (|charge| ≥ 0.5), read off the interests engine.
+
+    BRIEF 653: written while the engine was believed absent, this read every
+    entry at its stored charge. The engine's row also holds FADED entries
+    (an interest it let go) and a charge last committed at its own pass, so
+    only an ACTIVE entry counts, at its charge decayed to `now`
+    (`interests.decayed_charge`, the engine's own rule).
+    """
+    from . import interests as interests_engine
+
+    row = read_state(store, interests_engine.STATE)
     if not isinstance(row, Mapping):
         return set()
     words: set[str] = set()
-    for interest in row.get("interests") or ():
-        if isinstance(interest, Mapping) and abs(as_float(interest.get("charge"))) \
-                >= OPINION_STRONG_INTEREST:
+    for interest in interests_engine.entries(row):
+        charge = (as_float(interest.get("charge")) if now is None
+                  else interests_engine.decayed_charge(interest, now))
+        if abs(charge) >= OPINION_STRONG_INTEREST:
             words.update(w for w in slug(interest.get("topic")).split() if len(w) > 2)
     return words
 

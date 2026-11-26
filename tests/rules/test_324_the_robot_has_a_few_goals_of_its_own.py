@@ -986,19 +986,33 @@ def test_the_console_lists_ACTIVE_AND_ARCHIVED_goals(store):
 
     `goals` was removed from the whitelist by task 112 B.5 with the right
     reason -- "a whitelisted name that can never fill is worse than a 404" --
-    and it is back because it now names a writer. `interests` stays gone: its
-    gap text still reads "no interests engine in this slice".
+    and it is back because it now names a writer. BRIEF 653: the interests
+    engine RUNS too (ORDER 44, writing `state.mind.interests`), and this test
+    used to pin its absence off becoming's gap text, which denied it. It now
+    pins the engine's presence; whitelisting its console domain is a console
+    brief's.
 
     MUTATION IT REDS ON: drop the `also` branch from `mind_domain` (the archived
     goal is missing and `total` is 1, not 2); or add the domain without `says`
     (a `KeyError` at the first request, which is that function's own guard); or
-    whitelist `interests` too (the second assertion reds).
+    drop `"interests"` from `faculties.ENGINE_MODULES` or its `register(...)`
+    (the engine's pin reds).
     """
     from brain.console import domain_views
 
     assert "goals" in domain_views.MIND_DOMAINS
     assert "goals" in domain_views.DOMAIN_NAMES
-    assert "interests" not in domain_views.MIND_DOMAINS
+    #: BRIEF 653: THE INTERESTS ENGINE IS PRESENT, registered at its slot
+    #: before goals and writing the row becoming's A2 exemption reads.
+    from mind import interests as interests_engine
+
+    registry = {f.name: f for f in faculties.assemble()}
+    assert "interests" not in faculties.skipped(), faculties.skipped()
+    assert registry["interests"].run is interests_engine.nightly
+    assert registry["interests"].order == faculties.ORDER["interests"] < faculties.ORDER["goals"]
+    assert interests_engine.STATE == interests_engine.WRITER == "mind.interests"
+    #: and becoming no longer says otherwise
+    assert "interests engine" not in becoming.nightly_opinions(store, None, TARGET)["gap"]
 
     state = goals.empty_state()
     goals.mint(state, title="Learn his kettle", now=BASE - DAY,

@@ -948,10 +948,62 @@ class MindLoop:
             )
 
     async def tick_soma(self) -> dict[str, Any]:
+        """BRIEF 653 (decision 257): THE BODY'S BEATS ARE ADMITTED.
+
+        Each beat becomes a moment (`soma.tick`, `admit_beats=True`), which
+        reaches `mind_say`'s "what happened today" and so the ordinary agenda
+        route and the one decider; nothing here speaks. Mute and rest HOLD a
+        beat over (`soma_hold`), parked as quiet hours park it and drained once
+        when the hold lifts, so a beat is felt once and never repeated.
+        """
+        now = self.now()
+        #: The doors on the loop (the rest scalar's memory), the store reads
+        #: on a worker thread (BRIEF 618's split).
+        asleep = self._soma_door(self.asleep)
+        rest = self._soma_door(self.rest_row)
+        hold = await asyncio.to_thread(self.soma_hold, now, asleep=asleep, rest=rest)
         async with self._lock:
             return await asyncio.to_thread(
-                soma_engine.tick, self.store, self.now(), tz=self.config.tz
+                soma_engine.tick, self.store, now, tz=self.config.tz,
+                admit_beats=True, hold=bool(hold),
             )
+
+    @staticmethod
+    def _soma_door(door: Any) -> Any:
+        if door is None:
+            return None
+        try:
+            return door()
+        except Exception:  # noqa: BLE001 - an unreadable door holds nothing
+            log.warning("soma: a hold door raised", exc_info=True)
+            return None
+
+    def soma_hold(self, now: float, *, asleep: Any = None, rest: Any = None) -> str:
+        """`"muted"`, `"resting"` or `""`: what holds a body beat over.
+
+        The mute is `body.mute.muted_from_row` over `state.mute` (an unreadable
+        row is not a mute, every mute reader's fail-open). Rest is the rest
+        gate's `asleep` door's answer, else `state.rest` (the `rest_row` door's
+        or the store's) read as `mind_say` reads it (`SayTask._resting_row`).
+        """
+        from ..body.mute import MUTE_STATE_KEY, MUTE_STATE_TABLE, muted_from_row
+        from .say import SayTask
+
+        try:
+            if muted_from_row(self.store.get(MUTE_STATE_TABLE, MUTE_STATE_KEY)) is True:
+                return "muted"
+        except Exception:  # noqa: BLE001 - an unreadable mute is not a mute
+            log.warning("soma: the mute state could not be read", exc_info=True)
+        if asleep:
+            return "resting"
+        try:
+            row = rest if rest is not None else (
+                (self.store.get("state", "rest") or {}).get("json"))
+            if SayTask._resting_row(row, now):
+                return "resting"
+        except Exception:  # noqa: BLE001 - an unreadable rest is not rest
+            log.warning("soma: the rest state could not be read", exc_info=True)
+        return ""
 
     async def tick_drives(self) -> dict[str, Any]:
         """Task 212: the night curve's knob is threaded in beside `tz`.

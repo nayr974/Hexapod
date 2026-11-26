@@ -177,9 +177,10 @@ MIND_DOMAINS: dict[str, dict[str, Any]] = {
     #: than a 404", and it was right on both counts when task 112 B.5 removed
     #: it. `mind/goals.py` is registered at ORDER 46 and writes
     #: `state.mind.goals` on every pass and every live progress, so the name
-    #: now names a writer. **`interests` STAYS GONE** -- `becoming`'s own gap
-    #: text still reads "no interests engine in this slice" -- and the two were
-    #: removed together only because they were absent together.
+    #: now names a writer. `interests` is not whitelisted YET: BRIEF 653 found
+    #: the engine running (`mind/interests.py`, ORDER 44, `state.mind.interests`)
+    #: while `becoming`'s gap text denied it, which is the reason that stood
+    #: here; adding its domain is a console brief's.
     #:
     #: **IT IS THE ONLY DOMAIN WITH TWO CONTAINERS**, and the brief asked for
     #: both: "the console's view lists active and archived goals". `also` is

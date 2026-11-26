@@ -19,10 +19,16 @@ The machine's whole job is to make a fault felt once and a recovery felt once:
   "a {dur} render would claim the QUIET-WINDOW length as darkness ... a spoken
   lie".
 
-`soma_enabled` (section 2 preamble, `soma.py:72-76`) gates **admission only**,
-default False: the default branch runs the machine and writes the row and
-admits nothing. The knob lives in the `knobs` table; the caller passes the
-verdict in, so this module stays free of a knobs reader.
+`soma_enabled` (section 2 preamble, `soma.py:72-76`) gates **admission only**:
+an admitted beat is a MOMENT (`moments.admit(text, ..., source="soma")`,
+`soma.py:481`; here `residents.admit_moment`), the ordinary substrate every
+faculty reads -- the inner life, preoccupation's soma lane, and `mind_say`'s
+"what happened today", whose one agenda offer the one decider raises.
+BRIEF 653 (decision 257, "yes it can talk to it about its own body"): the
+mind loop's tick admits (`admit_beats=True`). The function's own default stays
+False so a bare call admits nothing. `hold` is the caller's mute-or-rest
+verdict and parks a transition exactly as quiet hours do (rule 89), drained
+once when the hold lifts (rule 91): a beat is felt once and never repeated.
 
 State: one `state` row, `mind.soma`, whose payload is `soma.json`'s keys
 (version 3, rule 96). Beats and transitions: `ledger`, `source = "soma"`.
@@ -77,6 +83,8 @@ WRITER = "mind.soma"
 STATE = "mind.soma"
 INTENT_STATE = "mind.robot_intent"
 LEDGER_SOURCE = "soma"
+#: BRIEF 653: the `source` an admitted beat's moment carries (`soma.py:481`).
+MOMENT_SOURCE = "soma"
 #: Rule 96, `soma.py:87`.
 STATE_VERSION = 3
 
@@ -450,7 +458,7 @@ class SomaInputs:
 
     readings: dict[str, Reading]
     quiet: bool = False
-    admit_beats: bool = False  # knob `soma_enabled`, default False
+    admit_beats: bool = False  # `soma_enabled`; the mind loop passes True (653)
 
 
 def read_inputs(
@@ -461,6 +469,7 @@ def read_inputs(
     probe: Callable[[], Reading] | None = None,
     tz: str = DEFAULT_TZ,
     admit_beats: bool = False,
+    hold: bool = False,
 ) -> tuple[SomaInputs, Intent, float | None]:
     """Run the five readers once. Returns the inputs, the intent and the dark clock."""
     state = state or {}
@@ -488,7 +497,9 @@ def read_inputs(
         "disk": read_disk(),
     }
     return (
-        SomaInputs(readings=readings, quiet=quiet_hours(now, tz=tz), admit_beats=admit_beats),
+        #: BRIEF 653: mute and rest hold a beat over as quiet hours do.
+        SomaInputs(readings=readings, quiet=quiet_hours(now, tz=tz) or bool(hold),
+                   admit_beats=admit_beats),
         intent,
         dark_since,
     )
@@ -509,6 +520,7 @@ def tick(
     dark_since: float | None = None,
     tz: str = DEFAULT_TZ,
     admit_beats: bool = False,
+    hold: bool = False,
 ) -> dict[str, Any]:
     """One soma tick. Cadence: every 10 min (`jobs.yaml:41`, doc preamble).
 
@@ -525,7 +537,7 @@ def tick(
     }
     if inputs is None:
         inputs, intent, dark_since = read_inputs(
-            store, now, state=state, tz=tz, admit_beats=admit_beats
+            store, now, state=state, tz=tz, admit_beats=admit_beats, hold=hold
         )
     if intent is None:
         intent = effective_intent(read_state(store, INTENT_STATE), state.get("intent_seen"), now)
@@ -632,6 +644,16 @@ def tick(
     write_state(store, STATE, state, writer=WRITER)
 
     for beat in beats:
+        #: BRIEF 653: AN ADMITTED BEAT IS A MOMENT, written once with the beat
+        #: (the machine yields one beat per transition), and the beat row
+        #: names the moment it became.
+        moment_id = None
+        if inputs.admit_beats:
+            from .residents import admit_moment
+
+            moment_id = admit_moment(store, beat["text"], now=now, source=MOMENT_SOURCE,
+                                     writer=WRITER)
+            beat["moment_id"] = moment_id
         append_ledger(
             store,
             LEDGER_SOURCE,
@@ -641,11 +663,12 @@ def tick(
                 "kind": beat["kind"],
                 "text": beat["text"],
                 "admitted": bool(inputs.admit_beats),
+                "moment_id": moment_id,
                 "ts": now,
             },
             writer=WRITER,
         )
-    state["beats"] = beats  # returned, not persisted: the caller admits them
+    state["beats"] = beats  # returned, not persisted
     return state
 
 

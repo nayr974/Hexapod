@@ -264,10 +264,29 @@ def _observed(store: StoreLike, now: float, *, tz: str = DEFAULT_TZ) -> rhythm.O
     )
 
 
-def last_music_at(store: StoreLike) -> float | None:
-    """When the scrobbler last saw a track change (Part D's `music` faculty)."""
+def music_starts(store: StoreLike) -> list[float]:
+    """Every start of play the scrobbler kept, oldest first (Part D's `music`).
+
+    BRIEF 653: `state.mind.music` carries no top-level `at` or `ts`; its keys
+    are `day`, `last`, `last_check`, `last_skip` and `recent`. A start of play
+    is a scrobble: `last.at` and each `recent[].at` are written only when a
+    new track begins playing (`music.scrobble`). `last_check.at` is the
+    newest READING of the zone, playing or not, and is never a start.
+    """
     state = read_state(store, "mind.music") or {}
-    return epoch(state.get("at")) or (as_float(state.get("ts")) or None)
+    entries = [state.get("last"), *list(state.get("recent") or [])]
+    out = {
+        at
+        for entry in entries
+        if isinstance(entry, Mapping) and (at := epoch(entry.get("at"))) is not None
+    }
+    return sorted(out)
+
+
+def last_music_at(store: StoreLike) -> float | None:
+    """When the scrobbler last saw a track start (the newest of `music_starts`)."""
+    starts = music_starts(store)
+    return starts[-1] if starts else None
 
 
 def utterance_ts(store: StoreLike, limit: int = 60) -> list[float]:
@@ -362,10 +381,12 @@ def truth(store: StoreLike, t0: float, t1: float) -> tuple[set[str], tuple[str, 
         if row.get("role") == "user":
             occurred.add("exchange")
 
-    music = last_music_at(store)
-    if music is not None:
+    #: BRIEF 653: any start inside the window, not only the newest, so a
+    #: later track scrobbled before the row is scored does not hide it.
+    starts = music_starts(store)
+    if starts:
         observable.append("music_start")
-        if t0 <= music < t1:
+        if any(t0 <= at < t1 for at in starts):
             occurred.add("music_start")
 
     people = _perception(store, limit=200)
