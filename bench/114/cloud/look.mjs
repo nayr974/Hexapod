@@ -26,6 +26,16 @@ const PAGES = [
   "think/preoccupation-row", "think/preoccupation",
   "act/conversation", "act/speech-today", "act/runs", "act/first-sound",
   "remember/becoming",
+  // Brief 649: the cards drawn from what was already served, and the pages
+  // Settings shares with a stage. The three addresses above that folded away
+  // (feel/mood-now, think/preoccupation-row, act/first-sound) stay in the
+  // list on purpose: each must still land, on the card that took it in.
+  "world/people", "perceive/was-that-for-me", "feel/mood", "feel/what-moved-it",
+  "think/its-own-thinking", "think/noticed", "think/goals", "think/belief",
+  "think/kinds-of-thought", "act/speed", "act/voice-and-sounds", "act/head-and-gaze",
+  "act/movement-limits", "act/tools", "remember/last-night", "remember/episodes",
+  "remember/links", "remember/store", "think/rhythm-row", "act/body-pose",
+  "remember/chapters",
 ];
 
 const browser = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium-1194/chrome-linux/chrome" })

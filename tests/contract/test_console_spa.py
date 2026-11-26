@@ -47,7 +47,17 @@ TOKEN = "console-token-for-the-tests"
 #: 50,165 B / 14,862 B gzipped when it was written and 92,935 B / 27,390 B at
 #: the end of Part B, which left 5,378 B of gzip -- about 330 lines of JS at
 #: this file's own density -- against a Part C surface several times that.
-MAX_BYTES = 384 * 1024
+#:
+#: RAISED FOR 649 ON RYAN'S RULING (decision 250: "The page size limit can be
+#: raised"). BOTH caps are TWICE what they were, the planning session's figure:
+#: 384 KiB raw becomes 768 KiB, and the gzip cap below, which had been raised
+#: to each landing's measured size with no slack, becomes twice its last
+#: value. The slack is the point: decision 248 puts every robot function on
+#: the Organism at three levels, and a cap with none made each card a ruling.
+#: What the bundle weighs after a landing is that landing's DONE's to say.
+#: Brief 649's draft measured 375,400 B raw and 116,091 B gzipped (LF, as the
+#: repository holds it), against 327,511 B and 101,221 B before it.
+MAX_BYTES = 2 * 384 * 1024
 #: RAISED FOR 543 on planning's ruling ("raised in 543 by what the review
 #: page needs"): the topic pages' card view (every level with each line's
 #: path to its rows, the versions, the nightly run) measured 99,036 B
@@ -87,7 +97,8 @@ MAX_BYTES = 384 * 1024
 #: RAISED FOR 629 by the same ruling: the Affect view's mood now (slow, fast
 #: and felt, the trend, the live causes) and the slow and fast valence series
 #: measured 101,225 B gzipped (327,544 B raw). No slack.
-MAX_GZIP_BYTES = 101_225
+#: RAISED FOR 649 by decision 250, to twice that: see `MAX_BYTES`.
+MAX_GZIP_BYTES = 2 * 101_225
 
 #: The toolchain tripwire the size cap was standing in for. Minified and
 #: vendored JavaScript is long-lined: a library pasted inline arrives as one
@@ -288,6 +299,13 @@ def test_the_bundle_stays_small(source: str) -> None:
     packed = gzip.compress(raw, 9)
     assert len(raw) <= MAX_BYTES, f"{len(raw)} B is over the {MAX_BYTES} B cap"
     assert len(packed) <= MAX_GZIP_BYTES, f"{len(packed)} B gzipped is over the cap"
+
+
+def test_the_caps_are_twice_what_they_were_before_649() -> None:
+    """Decision 250, as numbers: a later edit that tightens either cap again,
+    or raises one past the ruling, is a change to a ruling and not a tidy-up."""
+    assert MAX_BYTES == 786_432
+    assert MAX_GZIP_BYTES == 202_450
 
 
 def test_no_line_is_minified_or_vendored(source: str) -> None:
@@ -557,15 +575,143 @@ def test_an_unwritten_state_key_reads_as_absent_and_not_as_a_fault(
     assert "Nothing has written" in body
 
 
-def test_the_controls_and_the_schedules_live_in_settings_and_nowhere_else(
+#: BRIEF 649, DECISION 250. The views a section under Home may ALSO draw
+#: (`view:`, `also:`): Home's own pages (`nav: false`), the two Live pages the
+#: Organism has always shared (Prompt and the Transcript), and since decision
+#: 250 the four Settings pages that each tune one faculty, with the read-only
+#: schedule. NOT `robot` (the units' start, stop and restart), NOT `danger`,
+#: and not the whole Knobs or Health pages.
+HOME_MAY_DRAW = {
+    "room", "faults", "affect", "route", "nights", "speech", "pages", "soul",
+    "prompt", "live",
+    "people", "speakers", "voice", "hearing", "jobs",
+}
+
+
+def _views_drawn(source: str) -> list[str]:
+    """The views one section draws under its own card: `view:` and `also:`."""
+    out = re.findall(r'\bview:\s*"([a-z]+)"', source)
+    for group in re.findall(r"\balso:\s*\[([^\]]*)\]", source):
+        out += re.findall(r'"([a-z]+)"', group)
+    return out
+
+
+def _knob_names(source: str) -> list[str]:
+    """The settings one section draws beside its faculty: `knobs: [...]`."""
+    found = re.search(r"\bknobs:\s*\[([^\]]*)\]", source)
+    return re.findall(r'"([a-z0-9_.]+)"', found.group(1)) if found else []
+
+
+def test_a_setting_is_edited_beside_its_faculty_through_the_one_control(
     script: str,
 ) -> None:
-    """Task 112 C.2. A control a person has to hunt for in two places is a
-    control they use in the wrong one, so `start`/`stop`/`restart` are in
-    Settings' Robot page ALONE, and the job schedules in Settings' Jobs page
-    alone. Overview keeps the unit table as a READING. Mute and volume are the
-    one exception, on Ryan's word (task 114 Part D, 2026-09-29): they sit in the
-    top bar of every page as well, through the SAME two routes, which
+    """Decision 250 (Ryan): "A setting can be edited beside the function it
+    tunes." This REPLACES `test_the_controls_and_the_schedules_live_in_
+    settings_and_nowhere_else`, which held every control to one place. The rule
+    it asserts now is the ruling's own: ONE control implementation, posting to
+    the same route Settings uses, drawn in both places and kept in step.
+
+    THE MUTANTS THIS CATCHES: a second editor written for a faculty's page (a
+    second write site), a faculty's page that links to Settings instead of
+    drawing the control, a setting drawn beside a faculty that the brain does
+    not declare, and a page that redraws its inputs on every event (which
+    wipes a value being typed, the Speakers page's reason for having no poll).
+    """
+    from brain.console import knobs as knobmod
+
+    # ONE implementation and ONE write site, the route Settings has always used.
+    assert script.count("function knobTable(") == 1
+    table_ = _fn(script, "function knobTable(")
+    assert '"/api/knobs/" + encodeURIComponent(k.key)' in table_
+    assert 'method: "PUT"' in table_ and "readEditor(k, st.input)" in table_
+    assert script.count('"/api/knobs/"') == 1, "a second knob write site"
+    # Settings > Knobs is that function over every knob, and nothing of its own.
+    knobs_view = _view(script, "knobs").split("\nfunction ", 1)[0]
+    assert "return knobTable(c);" in knobs_view
+    for own in ("editorFor(", "fetch(", '"PUT"', "/api/knobs"):
+        assert own not in knobs_view, f"Settings > Knobs still has its own {own}"
+    # A faculty's page is the SAME function over that faculty's names.
+    leaf = script.split("function sectionPage(", 1)[1].split("\nfunction ", 1)[0]
+    assert "keep(knobTable(c, { names: sec.knobs }));" in leaf
+    assert "names.includes(k.key)" in table_, "the names do not narrow the table"
+    # KEPT IN STEP: a `knob` event redraws the value cells in both, and only
+    # those -- never the inputs.
+    assert 'const off = stream.on("knob", sync);' in table_
+    assert "return { stop() { off(); } };" in table_
+    sync = table_.split("const sync = ", 1)[1].split("const off = ", 1)[0]
+    assert "valueCell(k)" in sync and "replaceWith(" in sync
+    assert "editorFor(" not in sync and "draw(" not in sync
+
+    # Every setting drawn beside a faculty is a knob the brain declares, and
+    # it is beside ONE faculty: two homes for one setting is the hunt for a
+    # control this rule exists to end.
+    homes: dict[str, tuple[str, str]] = {}
+    for domain, rows in _domain_sections(script).items():
+        for title, src in rows:
+            for name in _knob_names(src):
+                assert name in knobmod.CATALOGUE_BY_NAME, (
+                    f"{domain} / {title} draws {name}, which is not a declared knob")
+                assert name not in homes, f"{name} is beside {homes[name]} and {title}"
+                homes[name] = (domain, title)
+    assert homes, "no setting is drawn beside any faculty"
+    assert homes["gate.addressing"] == ("perceive", "Was that for me?")
+    # Every declared knob has a home: beside a faculty, or a page a faculty
+    # draws (the voice form), or the top bar (the mic and the volume).
+    elsewhere = {"tts.voice", "tts.speed", "tts.volume", "tts.instruct",
+                 "robot.volume", "robot.mute"}
+    assert set(knobmod.CATALOGUE_BY_NAME) == set(homes) | elsewhere, (
+        set(knobmod.CATALOGUE_BY_NAME) ^ (set(homes) | elsewhere))
+    # And a setting written flashes the stage whose card draws it.
+    stage = _fn(script, "function stageOfKnob(")
+    assert "(s[1].knobs || []).includes(name)" in stage
+
+
+def test_the_settings_pages_a_faculty_draws_are_the_settings_pages_themselves(
+    script: str,
+) -> None:
+    """Decision 250's other half. People, Speakers, Voice, Hearing and the
+    schedule are shown under their stages too, and they are not second copies:
+    the section names the Settings VIEW and the child page calls that view's
+    own `render`, as Prompt and the Transcript have been drawn in two homes
+    since task 114. So both places post to the same routes by construction.
+
+    AND WHAT STAYS IN SETTINGS ALONE: Danger, the units' start, stop and
+    restart, and the token. No section draws those views, and nothing between
+    the Home header and the Live header calls their routes.
+    """
+    sections = _domain_sections(script)
+    drawn: dict[str, list[tuple[str, str]]] = {}
+    for domain, rows in sections.items():
+        for title, src in rows:
+            for vid in _views_drawn(src):
+                drawn.setdefault(vid, []).append((domain, title))
+    for vid, home in (("people", "world"), ("hearing", "perceive"),
+                      ("speakers", "perceive"), ("voice", "act"), ("jobs", "remember")):
+        assert [d for d, _ in drawn.get(vid, [])] == [home], (vid, drawn.get(vid))
+        # Still a Settings page with a tab of its own (no `nav: false`).
+        pushed = r'VIEWS\.push\(\{ id: "' + vid + r'", mode: "settings", label:'
+        assert re.search(pushed, script), vid
+    assert set(drawn) <= HOME_MAY_DRAW, set(drawn) - HOME_MAY_DRAW
+    leaf = script.split("function sectionPage(", 1)[1].split("\nfunction ", 1)[0]
+    assert "for (const id of [].concat(sec.view || [], sec.also || [])) {" in leaf
+    assert "keep(v.render(holder, []));" in leaf
+
+    home = script.split("// HOME MODE: THE ORGANISM", 1)[1].split(
+        "// LIVE MODE: THE DEBUGGING WALL", 1)[0]
+    for settings_only in ("unitBtn(", "actions: true", '"/api/robot/', "/api/danger",
+                          "/api/session/reset", "app_restart", "setTok(", "TOKEN_KEY",
+                          "CONSOLE_TOKEN", "gate-token"):
+        assert settings_only not in home, f"Home reaches {settings_only}"
+
+
+def test_the_wall_reads_and_the_units_buttons_are_the_robot_pages_alone(
+    script: str,
+) -> None:
+    """Task 112 C.2, the half decision 250 left standing. `start`, `stop` and
+    `restart` are in Settings' Robot page ALONE, and the job schedules are the
+    Jobs view (drawn under Remember > Last night as well, by that same view).
+    Overview keeps the unit table as a READING. Mute and volume are the top
+    bar's, on Ryan's word (task 114 Part D, 2026-09-29), which
     `test_the_top_bar_mute_and_volume_use_the_robot_pages_routes` holds."""
     def view(vid: str, mode: str) -> str:
         """One view's own code: up to the next view OR the next top-level
@@ -589,6 +735,7 @@ def test_the_controls_and_the_schedules_live_in_settings_and_nowhere_else(
 
     robot = view("robot", "settings")
     assert "unitsTable(h.units, { actions: true })" in robot and "robotPanel(" in robot
+    assert script.count("actions: true") == 1, "a second page passes the units' buttons"
     table_ = script.split("function unitsTable(", 1)[1].split("\n}\n", 1)[0]
     assert 'unitBtn("stop", u)' in table_ and "opts.actions" in table_
     # Task 117: mute and volume are the top bar's alone (Ryan, task 114 Part D).
@@ -597,6 +744,7 @@ def test_the_controls_and_the_schedules_live_in_settings_and_nowhere_else(
     assert script.count("function unitsTable(") == 1 and script.count("function brainTiles(") == 1
     jobs = view("jobs", "settings")
     assert "/api/jobs" in jobs
+    assert script.count('"/api/jobs"') == 1, "a second reader of the schedule"
 
 
 def test_the_engines_are_readings_beside_the_units_never_buttons(script: str) -> None:
@@ -664,9 +812,18 @@ def test_the_domain_pages_load_their_sections_one_at_a_time(script: str) -> None
     assert "retry_after_s" in loop, "a shed read does not wait what the route asks"
     glances = script.split("function glances(", 1)[1].split("\n}\n", 1)[0]
     assert "loadInTurn(" in glances
-    for fn in ("function domainPage(", "function sectionPage("):
+    for fn in ("function domainPage(", "function bodyCard("):
         body = script.split(fn, 1)[1].split("\nfunction ", 1)[0]
         assert "glances(" in body or "loadInTurn(" in body, f"{fn} reads around the loop"
+    # BRIEF 649: a child page's own read is `bodyCard`'s, so the chain is one
+    # link longer, and a page of several charts (Act > Speed) reads its cards
+    # in turn too, each held until the one before it has answered.
+    leaf = script.split("function sectionPage(", 1)[1].split("\nfunction ", 1)[0]
+    assert "bodyCard(" in leaf and "sec.load()" not in leaf
+    speed = script.split("function speedPage(", 1)[1].split("\n}\n", 1)[0]
+    assert ", true));" in speed and "await b.load();" in speed
+    card_ = script.split("function bodyCard(", 1)[1].split("\n}\n", 1)[0]
+    assert "if (!hold) load();" in card_
     home = script.split('id: "home", mode: "home"', 1)[1].split("VIEWS.push(", 1)[0]
     assert "glances(" in home, "Home reads its summaries around the loop"
 
@@ -1058,7 +1215,7 @@ def test_262_THE_TWO_C6_CARDS_LIST_THE_ITEMS_AND_KEEP_THEIR_COUNTS(
     The counts STAY. They answer what a list of 170 rows does not (how many
     of each kind, how stale), and they are what a results file quotes.
     """
-    cards = script.split('["Curiosities", {', 1)[1].split('["Rhythm row"', 1)[0]
+    cards = script.split('["Curiosities", {', 1)[1].split('["Preoccupation"', 1)[0]
     #: Asserted as fragments that sit inside ONE string literal: the notes are
     #: built by `+` concatenation, so a phrase spanning a boundary is absent
     #: from the source and present on the page, which would fail for the wrong
@@ -1107,7 +1264,7 @@ def test_the_reverie_card_names_the_writer_it_was_told_did_not_exist(
     card carries the writer and the site from the API so the claim on the page
     is checkable, and it distinguishes "the nightly has not run yet" from "there
     is no such row"."""
-    card = script.split('["Reverie", {', 1)[1].split('["Rhythm row"', 1)[0]
+    card = script.split('["Reverie", {', 1)[1].split('["Preoccupation"', 1)[0]
     assert "row.writer" in card and "row.writes" in card
     assert "row.present" in card, "the card cannot tell absent from empty"
     assert "not run yet" in card
@@ -1150,6 +1307,12 @@ def _slug(title: str, source: str) -> str:
     return re.sub(r"^-|-$", "", re.sub(r"[^a-z0-9]+", "-", title.lower()))
 
 
+def _was(source: str) -> list[str]:
+    """The old addresses a section still answers at: `was: [...]` (brief 649)."""
+    found = re.search(r"\bwas:\s*\[([^\]]*)\]", source)
+    return re.findall(r'"([a-z0-9-]+)"', found.group(1)) if found else []
+
+
 def test_the_section_table_is_read_the_way_the_bundle_reads_it(script: str) -> None:
     """The helpers above are the instrument for the next four tests, so they are
     shown a table they must find rows in before their answers are believed: six
@@ -1158,7 +1321,10 @@ def test_the_section_table_is_read_the_way_the_bundle_reads_it(script: str) -> N
     assert tuple(sections) == DOMAIN_IDS
     assert all(sections[d] for d in DOMAIN_IDS), sections
     titles = {t for rows in sections.values() for t, _ in rows}
-    assert {"Curiosities", "Reverie", "Rhythm row", "Mood now", "Runs"} <= titles
+    assert {"Curiosities", "Reverie", "Mood", "Runs", "Was that for me?"} <= titles
+    # BRIEF 649: the end marker two tests above cut their card at.
+    think = [t for t, _ in sections["think"]]
+    assert think[think.index("Reverie") + 1] == "Preoccupation", think
 
 
 def test_every_section_has_a_summary_and_its_own_address(script: str) -> None:
@@ -1179,6 +1345,10 @@ def test_every_section_has_a_summary_and_its_own_address(script: str) -> None:
                 f"{domain} / {title} has no summary to put in its column")
             slugs.append(_slug(title, source))
         assert len(slugs) == len(set(slugs)), f"{domain} has two sections at one address: {slugs}"
+        # BRIEF 649: the address of a card that was taken in (`was`) is an
+        # address too, and may belong to one section only.
+        olds = [old for _, source in rows for old in _was(source)]
+        assert len(olds) == len(set(olds)) and not set(olds) & set(slugs), (domain, olds)
         if domain == "world":
             assert not {"obj", "person"} & set(slugs), slugs
         if domain == "think":
@@ -1596,6 +1766,10 @@ SESSION_SCOPED_ROUTES = ("/api/turns", "/api/runs", "/api/prompt",
 #: name a session" could not see it. Raise it here with the site's reason.
 #: 13 at 188, + 1 at 191 (`transcript().passFetch`, the one site that
 #: fetches the inner life's passes).
+#: STILL 14 AT 649, with two sites MOVED and none added: the inner life's
+#: fetch is `innerLife` now (one site for the chat, Live and the two Think
+#: cards), and the runs read of "Where the time went" went to `SPEED` with its
+#: card.
 SESSION_SCOPED_CALL_SITES = 14
 
 
@@ -1848,3 +2022,327 @@ def test_the_collapsed_line_comes_from_the_server_task_191() -> None:
     assert 'entry.line || "inner life"' in tx
     for word in ("1 note", "feeling", "question", "reflection"):
         assert word not in tx, f"the page composes the line itself: {word}"
+
+
+# ------------- brief 649: the console draws what is already served ----------
+#
+# Decisions 248 and 250. Ryan: "All robot functions should live on the Organism
+# view. As much as possible should live on all three levels, in different
+# levels of detail. Ideally something shouldn't be orphaned on the lowest level
+# without some summary information bubbling up at all levels." The plan is
+# `docs/tasks/drafts/console-organism-refinement.md`; these arms hold its four
+# faults fixed and its three-level rule in force. They read the SOURCE, as the
+# 191 arms above do, for the reason those give: no JavaScript engine on the
+# box that runs this suite.
+
+STORE_SCHEMA = REPO_ROOT / "brain" / "src" / "brain" / "store" / "schema.sql"
+
+
+def _run_states() -> set[str]:
+    """The states a `runs` row can hold, read off the store's own CHECK."""
+    schema = STORE_SCHEMA.read_text(encoding="utf-8")
+    lists = re.findall(r"state\s+TEXT NOT NULL CHECK \(state IN \(([^)]*)\)\)", schema)
+    mine = [found for found in lists if "'STREAMING'" in found]
+    assert len(mine) == 1, lists
+    return set(re.findall(r"'([A-Z]+)'", mine[0]))
+
+
+def test_the_act_stage_turns_red_on_a_run_that_ended_in_error(script: str) -> None:
+    """THE FAULT: the Act stage tested the last run's state against "failed",
+    a word no `runs` row can hold, so its dot could never turn red. The word
+    is the store's own now, and this arm reads the store's CHECK to hold it
+    there: a state renamed in the schema fails here, not on the robot.
+
+    SEEN TO FAIL on the pre-649 bundle (`last_run_state === "failed"`).
+    """
+    states = _run_states()
+    assert states == {"PENDING", "STREAMING", "FINAL", "SILENT", "ABORTED", "ERROR"}, states
+    word = re.search(r'\nconst RUN_ERROR = "([A-Z]+)";', script)
+    assert word and word.group(1) in states, "the page's error word is not a run state"
+    fault = script.split("const FAULT = {", 1)[1].split("\n};", 1)[0]
+    assert "act: d => d.last_run_state === RUN_ERROR" in fault
+    # No comparison of the last run's state to a word the engine never writes,
+    # anywhere in the bundle.
+    compared = set(re.findall(r'last_run_state === "([^"]*)"', script))
+    assert compared <= states, compared - states
+    # The node's class is that predicate's answer, and red wins over green.
+    draw = _fn(script, "function drawNode(")
+    assert "const fault = FAULT[n.id] ? FAULT[n.id](dom) : false;" in draw
+    assert 'c.dot.className = "dot " + (fault ? "bad" :' in draw
+    # The live half reads the same word: an errored run flashes Act red.
+    flow = _fn(script, "function flowFor(")
+    assert 'if (ev.name === "run_state") return d.state === RUN_ERROR ? "!act" : "@act";' in flow
+
+
+def test_a_pass_on_the_robots_own_session_draws_no_kept_dot(script: str) -> None:
+    """THE FAULT: a turn written by a thinking pass drew "Act to Remember", as
+    if a reply had been kept. `turn` now asks whose session the row is on
+    first, and a pass rings Think instead; nothing else of a pass (its deltas,
+    its run states) travels a wire at all, where its deltas used to draw the
+    robot speaking.
+
+    The session's names are LEARNED from the brain's answers (188's rule), so
+    the arm also holds the two places they are learned and that neither is a
+    literal. SEEN TO FAIL on the pre-649 bundle (`return "kept"` for every
+    `turn`).
+    """
+    flow = _fn(script, "function flowFor(")
+    assert 'if (ev.name === "turn") return own ? "~think" : "kept";' in flow
+    assert flow.count('"kept"') == 1, "a second path draws the kept dot"
+    assert flow.index("const own = ownPass(d);") < flow.index('ev.name === "turn"')
+    # Everything else of a pass is refused BEFORE the frame and delta branches.
+    refused = flow.index("if (own) return null;")
+    assert refused < flow.index('ev.name === "frame"') < flow.index('ev.name === "assistant_delta"')
+    assert refused < flow.index('ev.name === "run_state"')
+    own = script.split("const ownPass = d =>", 1)[1].split("\n};", 1)[0]
+    assert "if (s && SESSIONS.inner) return s === SESSIONS.inner;" in own
+    assert "if (s && SESSIONS.conversation) return s !== SESSIONS.conversation;" in own
+    assert "const SESSIONS = { conversation: null, inner: null };" in script
+    # Learned, never spelt: one writer each, both reading the brain's answer.
+    assert script.count("SESSIONS.inner = ") == 1 and "SESSIONS.inner = r.session;" in script
+    assert script.count("SESSIONS.conversation = ") == 1
+    chip = _fn(script, "function sessionChip(")
+    assert "(h.brain || {}).session_id" in chip and "SESSIONS.conversation = id;" in chip
+    # A ring is drawn as a ring: `~` is the organism's own prefix for one.
+    org = script.split("function organism(", 1)[1].split("\n}\n", 1)[0]
+    assert 'if (name[0] === "~") { nodeFlash(name.slice(1), "ring"); return; }' in org
+
+
+def test_the_four_stream_events_that_moved_nothing_move_the_map(script: str) -> None:
+    """THE FAULT: `noticed`, `job`, `knob` and `integration` all arrived on the
+    stream and the map ignored them. Each now moves the stage it belongs to:
+    something noticed rings Think, a job's row (the night's steps among them)
+    flashes Remember, a setting flashes the stage whose card draws it, and an
+    outside service flashes Act, red when it has gone."""
+    from brain.console.events import CONTRACT_EVENTS, EXTRA_EVENTS
+
+    flow = _fn(script, "function flowFor(")
+    listened = script.split('for (const name of ["hello"', 1)[1].split("]) {", 1)[0]
+    for name, moves in (("noticed", 'return "~think";'), ("job", 'return "@remember";'),
+                        ("knob", 'return st ? "@" + st : null;'),
+                        ("integration", '"!act" : "@act";')):
+        assert name in CONTRACT_EVENTS + EXTRA_EVENTS, name
+        assert f'"{name}"' in listened, f"the stream does not listen for {name}"
+        lines = [ln for ln in flow.splitlines() if f'ev.name === "{name}"' in ln]
+        assert len(lines) == 1 and moves in lines[0], (name, lines)
+    assert "const st = stageOfKnob(d.name);" in flow
+    assert "d.reachable === false" in flow
+
+
+def test_the_session_chip_is_filled_on_every_page(script: str) -> None:
+    """THE FAULT: Live > Overview alone set the session chip, so every other
+    page read "session -" until Overview had been opened. The chip is filled
+    by the health dot's own read, which `boot` starts and `every()` repeats on
+    every page (task 120), and Overview sets nothing of its own."""
+    dot_ = _fn(script, "function healthDot(")
+    assert "sessionChip(h);" in dot_
+    assert dot_.index("if (h && !err) {") < dot_.index("sessionChip(h);")
+    chip = _fn(script, "function sessionChip(")
+    assert 'const c = $("#c-session");' in chip
+    assert script.count("#c-session") == 1, "a second writer of the session chip"
+    wall = script.split('id: "overview", mode: "live"', 1)[1].split("VIEWS.push(", 1)[0]
+    assert "c-session" not in wall and "healthDot(h)" in wall
+    start = _fn(script, "function startHealthDot(")
+    assert "pollHealth();" in start and "every(10000, pollHealth)" in start
+
+
+# ------------------------------------------------ 649: the three-level rule
+
+#: The cards with a page and no figure on the map, BY NAME, each with the
+#: reason the bundle gives (`nofig:`). The plan's own two: SOUL.md is a file
+#: read once at boot, and "Kinds of thought" is an index of the other cards.
+#: A third is a ruling, not an edit.
+NO_FIGURE = {("think", "Soul"), ("think", "Kinds of thought")}
+
+#: The two mind-domain pages (`#/think/<domain>`) whose card is not the
+#: domain's own `mindSection`: both are prefix scans with a card of their own.
+MIND_PAGE_CARDS = {"curiosity": "Curiosities", "reverie": "Reverie"}
+
+
+def _node_rows(script: str) -> dict[str, tuple[list[str], list[str]]]:
+    """`{stage: (rows the poll feeds, rows a card feeds)}` out of `NODES`."""
+    block = script.split("const NODES = [", 1)[1].split("\n];", 1)[0]
+    out: dict[str, tuple[list[str], list[str]]] = {}
+    for found in re.finditer(
+            r'\{ id: "([a-z]+)", label: "[A-Za-z]+", rows: \[([^\]]*)\],\s*fed: \[([^\]]*)\] \}',
+            block):
+        out[found.group(1)] = (re.findall(r'"([^"]+)"', found.group(2)),
+                               re.findall(r'"([^"]+)"', found.group(3)))
+    return out
+
+
+def test_every_page_under_home_has_a_card_and_a_map_figure(script: str) -> None:
+    """THE THREE-LEVEL RULE (decision 248), so a future orphan fails the suite.
+
+    Every page under Home is a section of `DOMAINS` (a page) with a summary
+    (a card: `test_every_section_has_a_summary_and_its_own_address`) and it
+    NAMES THE FIGURE ON THE MAP that carries it: `fig: "<row>"` for a row the
+    overview poll feeds, or `fig: ["<row>", from]` for a row the card feeds
+    from its own read. A section with neither fails here unless it is one of
+    the two the plan exempts by name and it says why.
+
+    And the other direction: every figure a card is meant to feed has exactly
+    one feeder, every page that is a view of its own (`nav: false`) hangs
+    under a section, and every mind-domain page has a card.
+    """
+    from brain.console.domain_views import DOMAIN_NAMES
+
+    nodes = _node_rows(script)
+    assert tuple(nodes) == DOMAIN_IDS, "the extraction does not see the six nodes"
+    sections = _domain_sections(script)
+    cells = script.split("const CELL = {", 1)[1].split("\n};", 1)[0]
+    exempt = set()
+    for domain, rows in sections.items():
+        poll, fed = nodes[domain]
+        assert not set(poll) & set(fed), f"{domain}: one label, two sources"
+        cell = cells.split(f"\n  {domain}: {{", 1)[1].split("\n  },", 1)[0].split("\n  }", 1)[0]
+        for label in poll:
+            assert f'"{label}": [' in cell, f"{domain}'s map row {label!r} has no reader"
+        feeders: dict[str, list[str]] = {}
+        for title, src in rows:
+            named = re.search(r'\bfig: "([^"]+)"', src)
+            feeds = re.search(r'\bfig: \["([^"]+)", ', src)
+            if (domain, title) in NO_FIGURE:
+                assert re.search(r'\bnofig: "[^"]{30,}"', src), f"{title} does not say why"
+                assert not named and not feeds, f"{title} is exempt and names a figure"
+                exempt.add((domain, title))
+                continue
+            assert "nofig:" not in src, f"{domain} / {title} exempts itself"
+            assert named or feeds, (
+                f"{domain} / {title} is a page with a card and NO figure on the map: "
+                "name the row that carries it (`fig:`), or it is an orphan")
+            assert not (named and feeds), f"{domain} / {title} names two figures"
+            if named:
+                assert named.group(1) in poll + fed, (
+                    f"{domain} / {title} names {named.group(1)!r}, "
+                    f"which {domain}'s node does not draw")
+            else:
+                assert feeds.group(1) in fed, (
+                    f"{domain} / {title} feeds {feeds.group(1)!r}, "
+                    f"which {domain}'s node does not draw")
+                feeders.setdefault(feeds.group(1), []).append(title)
+        for label in fed:
+            assert len(feeders.get(label, [])) == 1, (
+                f"{domain}'s map row {label!r} is fed by {feeders.get(label, [])}")
+    assert exempt == NO_FIGURE, NO_FIGURE - exempt
+
+    # A fed figure is read where its card is read, handed to the node, and
+    # says so before the read lands rather than showing a dash that reads as
+    # "no such thing".
+    glances = script.split("function glances(", 1)[1].split("\n}\n", 1)[0]
+    assert "if (fed && Array.isArray(sec.fig)) fed(b.domain, sec.fig[0]," in glances
+    home = script.split('id: "home", mode: "home"', 1)[1].split("VIEWS.push(", 1)[0]
+    assert "(domain, label, text) => org.feed(domain, label, text)" in home
+    draw = _fn(script, "function drawNode(")
+    assert "for (const label of n.fed) {" in draw and "not read yet" in draw
+
+    # Level three to level two: a page that is a view of its own hangs under
+    # a section, so it has that section's card and figure.
+    hung = {vid for rows in sections.values() for _, src in rows for vid in _views_drawn(src)}
+    own_pages = re.findall(r'VIEWS\.push\(\{ id: "([a-z]+)", mode: "home", nav: false', script)
+    assert own_pages, "the extraction found no domain pages"
+    for vid in own_pages:
+        assert vid in hung, f"the {vid} page hangs under no card"
+    # And every kind of thought the route serves has a card.
+    block = script.split("const DOMAINS = [", 1)[1].split("\n];", 1)[0]
+    titles = {t for rows in sections.values() for t, _ in rows}
+    for name in DOMAIN_NAMES:
+        assert (f'mindSection("{name}"' in block
+                or MIND_PAGE_CARDS.get(name) in titles), f"#/think/{name} has no card"
+
+
+#: The addresses of the cards 649 folded into another, and the card that
+#: answers at each now. Transcribed, so a `was` dropped later fails here.
+FOLDED = {
+    "feel": {"mood-now": "Mood", "valence": "Mood", "arousal": "Mood"},
+    "think": {"rhythm-row": "Rhythm", "preoccupation-row": "Preoccupation",
+              "domains": "Kinds of thought"},
+    "act": {"first-sound": "Speed", "time-to-first-token": "Speed",
+            "total-run-time": "Speed", "where-the-time-went": "Speed",
+            "body-pose": "Head and gaze"},
+    "remember": {"chapters": "Episodes"},
+}
+
+#: The cards 649 added, by stage: each is "served and not drawn" in the plan.
+ADDED = {
+    "perceive": {"Was that for me?"},
+    "feel": {"What moved it"},
+    "think": {"Its own thinking", "Noticed", "Goals", "Beliefs"},
+    "act": {"Speed", "Voice and sounds", "Head and gaze", "Movement limits", "Tools"},
+    "remember": {"Last night", "Links", "Store"},
+}
+
+
+def test_a_card_that_took_another_in_answers_at_its_old_address(script: str) -> None:
+    """The chart-only cards merged into Mood and Speed; the Rhythm row,
+    Chapters and Body pose folded into the card beside them; the loose Quiet
+    card went. No address is left pointing nowhere: the card that took one in
+    answers at it (`was`), and the router tries a section's own address first."""
+    sections = _domain_sections(script)
+    for domain, olds in FOLDED.items():
+        by_title = dict(sections[domain])
+        slugs = {_slug(title, src) for title, src in sections[domain]}
+        for old, title in olds.items():
+            assert title in by_title, f"{domain} has no {title} card"
+            assert old in _was(by_title[title]), f"#/{domain}/{old} no longer lands on {title}"
+            assert old not in slugs, f"{old} is still a card of its own"
+    for domain, titles in ADDED.items():
+        assert titles <= {t for t, _ in sections[domain]}, (domain, titles)
+    routes = script.split("for (const spec of DOMAINS) {", 1)[1].split("\n}\n", 1)[0]
+    assert "all.find(x => (x.sec.was || []).includes(path[0]))" in routes
+    assert routes.index("x.slug === path[0]") < routes.index("x.sec.was")
+    # The Quiet card is gone from Home, and what it read is drawn by a card.
+    home = script.split('id: "home", mode: "home"', 1)[1].split("VIEWS.push(", 1)[0]
+    assert '"Quiet"' not in home and '"engagement"' not in script
+    glance = _fn(script, "function addressingGlance(")
+    for field in ("addressing", "addressed_by", "overheard_since_open"):
+        assert f'ovRow(o, "quiet", "{field}"' in glance, field
+
+
+def test_a_faculty_that_is_switched_off_says_so_from_the_brains_own_report(
+    script: str,
+) -> None:
+    """A card for a faculty whose switch is off says "switched off", and the
+    switch's state is read from what the running brain reports, never assumed
+    and never a default. Each card below reads one named field of the health
+    reading or of the knobs, and draws the one `offLine`."""
+    from brain.mind_loop import inner_life
+
+    off = script.split("const offLine = why =>", 1)[1].split(";\n", 1)[0]
+    assert '"switched off"' in off
+    # The inner life registers its job only when its switch is on, and the
+    # brain lists what it registered by name: the page holds the WRITER's name.
+    assert f'const INNER_LIFE_JOB = "{inner_life.JOB}";' in script
+    job = _fn(script, "function jobOn(")
+    assert "if (mind.enabled === false) return false;" in job
+    assert "(mind.jobs || {}).registered" in job
+    assert "reg.includes(job) : null;" in job, "an unknown reads as on or as off"
+    for fn, reading in (
+            ("function addressingGlance(", "((healthNow || {}).gates || {}).addressing"),
+            ("function thinkingGlance(", "jobOn(d.health, INNER_LIFE_JOB)"),
+            ("function noticedGlance(", "sub.enabled === false"),
+            ("function headGlance(", "gazeOff()"),
+            ("function nightGlance(", "n.enabled === false"),
+            ("function voiceGlance(", 'knobVal(d, "robot.beeps")')):
+        body = _fn(script, fn)
+        assert reading in body, f"{fn} does not read {reading}"
+        assert "offLine(" in body, f"{fn} cannot say it is switched off"
+    gaze = script.split("const gazeOff = () =>", 1)[1].split("\n};", 1)[0]
+    assert "b.orient === null" in gaze
+    # The health reading the cards consult has ONE writer, the top bar's dot.
+    assert script.count("healthNow = ") == 2, "a second writer of the health reading"
+    dot_ = _fn(script, "function healthDot(")
+    assert "healthNow = h;" in dot_
+
+
+def test_the_inner_life_is_fetched_through_one_function_brief_649(script: str) -> None:
+    """191's rule kept through 649: the chat, Live's transcript and the two
+    Think cards all read the passes through `innerLife`, so there is still one
+    site that names the scope word and one that learns the session's name."""
+    assert script.count("innerLife(") == 2, "a caller beside the transcript and the cards"
+    assert ("return innerLife(limit).then(r => "
+            "{ t.ivScope = r.session || t.ivScope; return r; });") in script
+    assert 'const innerNow = () => cached("inner", 10000, () => innerLife(40));' in script
+    for card_ in ("Its own thinking", "Noticed"):
+        src = dict(_domain_sections(script)["think"])[card_]
+        assert "load: mindLoad" in src and 'route: "/api/mind/inner_life"' in src
