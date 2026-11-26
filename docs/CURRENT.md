@@ -3124,7 +3124,8 @@ DECISION 255 (2026-11-26 22:49Z): a root README.md with the core systems, their 
 anchor; being drafted on draft/readme-architecture; the worker runs the suite on it before main.
 DECISION 256 (2026-11-26 22:50Z): the vague raises: four plain faults found in the rows (a cut-off WONDER minted as a question; a finding filed under
 the wrong goal; his denial stored as his answer and as his words; 19 of 99 agenda items outliving their records) -> brief 654, after
-652b; the wider rule (ask him only what he could answer; weight by connection) is PUT TO HIM and not built.
+652b; the wider rule is NOT built on his word (2026-11-26 22:53Z: "it's fine that it thinks on things I can't answer. Let's see
+how it behaves after the bugs are gone").
 Next: 652a -> 652b -> 654 -> 652 -> console slices 4 and 5 (draft/console-s4 d1a7ccfbc, s5 129ec2784; one landing), then s6 -> 653 -> 646 (STOPS for his reading of twenty pairs),
 as the worker orders them; slice 6 being drafted, slice 7 after -> 650 (LANDED; 645's bench is STOPPED on the worker's own permission refusal, his to answer in that session) -> 651 (decision 252,
 2026-11-26 18:51Z: `camera` takes a target and holds the gaze on it until the frame is taken) -> 649 (the worker takes draft/console-s1; slice 2 is
