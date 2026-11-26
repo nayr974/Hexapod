@@ -1857,6 +1857,35 @@ CURIOSITY_PARAMETERS: Mapping[str, Any] = {
 }
 
 
+#: BRIEF 641 (3): A LOOKUP FOR GOING DEEPER, read-only, for his follow-ups
+#: after he asked what is on its mind ("what else?", "what did you find out
+#: about that?"). The name is checked against `reserved_names` (it refuses
+#: nothing that is not a person's name) and against every registered tool.
+MIND_TOOL = "on_my_mind"
+#: The longest `topic` taken: a phrase, never a paragraph (the schema's
+#: `maxLength` and the executor's refusal both read it).
+MIND_TOPIC_CHARS = 120
+MIND_DESCRIPTION = (
+    "Reads what is on your own mind, in full: the open questions you are "
+    "holding, your goals with their last step, and what you looked into and "
+    "found. For when he asks you to go deeper. Read-only.")
+MIND_PARAMETERS: Mapping[str, Any] = {
+    "type": "object",
+    "properties": {
+        "topic": {
+            "type": "string",
+            "description": "Optional: only what is on your mind about this, "
+                           "e.g. 'the kettle'. Leave it out for everything.",
+            "maxLength": MIND_TOPIC_CHARS,
+        },
+    },
+    "additionalProperties": False,
+}
+#: The refusal for a `topic` that is not a short phrase, in the tool's words.
+MIND_BAD_TOPIC = (f"topic must be a short phrase of 1 to {MIND_TOPIC_CHARS} characters, "
+                  "or left out")
+
+
 #: TASK 77 PART C. What a memory tool answers a session that is not the
 #: robot's own. It is a refusal, not a silent drop: the model called the tool
 #: and must be told the call did not land, the same way `enrol_face`'s refusals
@@ -2645,6 +2674,23 @@ def build(config: ToolsConfig) -> list[Tool]:
                 #: same reason the reach caveat is here.
                 "scope": SCOPE_LINE if story_recall else SCOPE_LINE_NO_STORY}
 
+    async def on_my_mind(arguments: Mapping[str, Any], ctx: Any) -> dict[str, Any]:
+        """BRIEF 641 (3): the open questions, goals and findings, bounded,
+        optionally on one `topic`. Its one argument is validated HERE, at the
+        boundary: anything but a short phrase is refused in its own words."""
+        from ..context.invited import mind_contents
+
+        try:
+            _unknown(arguments, ("topic",))
+        except SchemaError as exc:
+            return {"ok": False, "error": str(exc)}
+        topic = arguments.get("topic")
+        if topic is not None and (not isinstance(topic, str) or not topic.strip()
+                                  or len(topic) > MIND_TOPIC_CHARS):
+            return {"ok": False, "error": MIND_BAD_TOPIC}
+        return await asyncio.to_thread(mind_contents, ctx.store, topic=topic,
+                                       now=time.time())
+
     return [
         Tool(
             name="recall_memory",
@@ -2712,6 +2758,17 @@ def build(config: ToolsConfig) -> list[Tool]:
             timeout_s=5.0,
             family=FAMILY,
             read_only=False,
+        ),
+        #: BRIEF 641 (3). Read-only: local SQLite, no model call, not announced.
+        Tool(
+            name=MIND_TOOL,
+            description=MIND_DESCRIPTION,
+            parameters=MIND_PARAMETERS,
+            executor=on_my_mind,
+            timeout_s=5.0,
+            expected_s=0.1,
+            family=FAMILY,
+            read_only=True,
         ),
         #: BRIEF 445. A write (`state.mind.intentions`), so not read-only: the
         #: inner life's own plans reach the same writer through its WONDER

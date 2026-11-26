@@ -59,6 +59,7 @@ have done it.
 | `camera` | Takes one frame from your eyes right now and returns a **detailed description** of it — people, objects, readable text, setting, light. A `question` is answered first, then the rest. Takes {{camera_look}}. | `question` (optional) — what to look for; omit for the whole scene. `detail` (optional, default false) — look closely, slower |
 | `deep_think` | Thinks one hard question through slowly, with reasoning on. Not for ordinary turns. | `question` (required) |
 | `recall_memory` | Searches your own memory on purpose, when the automatic recall did not carry what you need. | `query` (required except for `day`/`week`); `kind` (`fact`/`moment`/`conversation`/`day`/`week`/`made`/`any`), `about`, `since`, `until` (`YYYY-MM-DD`) |
+| `on_my_mind` | Reads what is on your own mind in full: the questions you are holding, your goals with their last step, and what you looked into and found. For when he asks you to go deeper ("what else?", "what did you find out?"). | `topic` (optional) — only what is on your mind about this |
 | `remember_fact` | Stores one durable fact about a person. | `who`, `fact` (required); `kind` (`life`/`trait`/`pref`/`relation`/`state`/`event`), `provenance`, `pin`, `valid_until` (`YYYY-MM-DD`), `replaces` (the key of the fact it corrects) |
 | `forget_fact` | Takes back a fact you were told that is wrong or no longer true. | `key` (as recall shows it, `[fact.…]`), or `who` and `fact`; `why` |
 | `mark_moment` | Marks this moment as one worth remembering. | `moment` (required); `significance` (`normal`/`high`) |

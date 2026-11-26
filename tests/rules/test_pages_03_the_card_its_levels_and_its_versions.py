@@ -303,7 +303,9 @@ def test_a_read_only_turn_may_call_every_depth_and_a_write_is_still_refused(stor
                      read_only=True, turn_source="inner_life")
         assert got["ok"] is True and got["found"] >= 1, got
     assert by_name["recall_memory"].read_only is True
-    assert [n for n, t in by_name.items() if n != "recall_memory" and t.read_only] == []
+    #: 641 (3): `on_my_mind` is the memory family's second reader.
+    assert [n for n, t in by_name.items() if n != "recall_memory" and t.read_only] == \
+        ["on_my_mind"]
 
 
 def test_a_page_born_today_answers_with_its_rows_and_says_so(store) -> None:

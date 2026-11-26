@@ -1,0 +1,56 @@
+population 5710 matched 54
+{'whats_up': 22, 'up_to': 6, 'on_my_mind': 9, 'what_do_you_want': 7, 'been_doing': 2, 'thinking': 4, 'talk_about': 2, 'curious_about': 1, 'something_to_say': 1}
+3139 2026-09-07 whats_up What's up? Okay.
+6935 2026-09-21 up_to What have you been up to?
+7397 2026-09-23 up_to Um just curious what you're up to.
+7418 2026-09-24 on_my_mind What's on your mind? Robot
+7638 2026-09-28 what_do_you_want Arm on the Okay. What do you want?
+8175 2026-10-05 what_do_you_want What do you want a robot?
+8203 2026-10-05 been_doing Since you're the critic this morning, and what have you been doing to keep busy?
+8557 2026-10-13 up_to What are you up to?
+9423 2026-10-16 whats_up What's up, robot?
+10650 2026-10-22 what_do_you_want What do you want, Robot?
+10803 2026-10-23 whats_up What's up, robot?
+11040 2026-10-24 on_my_mind On your mind robot.
+12343 2026-10-29 on_my_mind anything else on your mind?
+12765 2026-10-30 what_do_you_want what do you want robot
+12820 2026-10-30 thinking what you thinking about robot
+13076 2026-10-31 whats_up what's up robot
+13360 2026-11-01 what_do_you_want What do you want robot?
+13424 2026-11-02 been_doing What have you been doing this morning?
+13475 2026-11-02 whats_up What's up, Robot?
+13601 2026-11-02 whats_up What's up, robot?
+13658 2026-11-02 what_do_you_want What do you want, robot?
+13841 2026-11-03 whats_up What's up robot?
+16864 2026-11-05 talk_about Do you have anything to talk about?
+18423 2026-11-07 on_my_mind What's been on your mind or about
+18435 2026-11-07 what_do_you_want What do you want, robot?
+19586 2026-11-08 on_my_mind What's on your mind today, robot?
+19686 2026-11-08 thinking What have you been thinking about?
+19688 2026-11-08 curious_about Is there anything you're curious about?
+19711 2026-11-08 thinking Just wondering what you've been thinking about.
+19743 2026-11-08 on_my_mind Anything on your mind, robot?
+21849 2026-11-11 thinking What have you been thinking about today?
+22002 2026-11-12 whats_up What's up robot?
+22227 2026-11-12 on_my_mind Oh, what's been on your mind, robot?
+22282 2026-11-12 whats_up What's up, robot?
+22284 2026-11-12 something_to_say You looked at me like you had something to say.
+24418 2026-11-13 whats_up What's up, robot?
+24636 2026-11-14 up_to What have you been up to?
+28895 2026-11-17 whats_up What's up, robot?
+31888 2026-11-18 up_to What are you up to?
+32081 2026-11-18 whats_up What's up, robot?
+32146 2026-11-18 whats_up What's up robot?
+36280 2026-11-20 whats_up What's up, robot?
+37658 2026-11-21 whats_up What's up, robot?
+38104 2026-11-22 whats_up What's up, robot?
+38568 2026-11-22 whats_up What's up, robot?
+38817 2026-11-23 whats_up What's up, robot?
+38966 2026-11-23 on_my_mind Anything on your mind robot?
+38983 2026-11-23 whats_up What's up, robot?
+38995 2026-11-23 whats_up What's up robot?
+40250 2026-11-24 whats_up What's up robot?
+40561 2026-11-24 up_to What have you been up to, little buddy?
+41986 2026-11-25 on_my_mind What's on your mind, robot?
+42081 2026-11-25 talk_about Anything you want to talk about, robot?
+42125 2026-11-26 whats_up Uh what's up robot?

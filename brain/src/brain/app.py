@@ -6016,6 +6016,9 @@ class Brain:
                 #: BRIEF 502 (1): the held items reach the tail whether or
                 #: not the section moved -- a change there costs no re-seal.
                 self.assembler.on_my_mind_held = prelude.on_my_mind_held
+                #: BRIEF 641: and what it carries, for the invited section.
+                self.assembler.on_my_mind_carried = tuple(
+                    prelude.on_my_mind_wording.items())
                 #: TOPIC PAGES (3.7): the in-memory list is refreshed here,
                 #: off the turn, so a page born today reaches a turn on it
                 #: through the tail without moving the seal.
@@ -7495,6 +7498,9 @@ class Brain:
             self.assembler.set_prelude(self.prelude.text)
             #: BRIEF 502 (1): the items the section held out, for the tail.
             self.assembler.on_my_mind_held = self.prelude.on_my_mind_held
+            #: BRIEF 641: and what it carries, for the invited section.
+            self.assembler.on_my_mind_carried = tuple(
+                self.prelude.on_my_mind_wording.items())
             #: TOPIC PAGES (3.7): what a turn on a page is handed, in memory.
             self.assembler.pages_on_turn = self.prelude.pages_on_turn
             self.assembler.pages_lexicon = self.prelude.pages_lexicon

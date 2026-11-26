@@ -656,6 +656,9 @@ async def rebuild_prelude_and_rewarm(
         #: BRIEF 502 (1): the items the section held out, for the tail.
         with contextlib.suppress(Exception):
             assembler.on_my_mind_held = prelude.on_my_mind_held
+            #: BRIEF 641: what the section carries, the invited section's
+            #: last fallback.
+            assembler.on_my_mind_carried = tuple(prelude.on_my_mind_wording.items())
         #: TOPIC PAGES (3.7): what a turn on a page is handed, in memory.
         with contextlib.suppress(Exception):
             assembler.pages_on_turn = prelude.pages_on_turn

@@ -60,6 +60,7 @@ from zoneinfo import ZoneInfo
 
 from ..row_keys import MIND_INNER_LIFE_STATE_KEY, MIND_LAST_THOUGHT, ROOM_GIST
 from . import bootstrap as _bootstrap
+from . import invited as _invited
 from .align import (
     BLOCK_TOKENS,
     AlignedPrefix,
@@ -112,6 +113,7 @@ from .history import (
     history_ceiling,
     tail_messages,
 )
+from .invited import InvitedMind
 
 _LOG = logging.getLogger(__name__)
 
@@ -867,6 +869,11 @@ class LiveBlockSource:
             return _last_bid.block_from(self._ahead.bid, now=now)
         return _last_bid.block(self.store, now=now)
 
+    def invited_reads(self, now: float) -> InvitedMind:
+        """BRIEF 641: what the invited section is made of, read from the store
+        (`invited.read_invited`). For a worker thread; never raises."""
+        return _invited.read_invited(self.store, now=now)
+
     def self_block(self, now: float, prelude: str = "", inner: bool = False,
                    turn: str | None = None) -> str:
         rows = {key: self._state(key) for key, _ in SELF_LINES}
@@ -912,6 +919,11 @@ class AssembledContext:
     #: `(role, text)` oldest first, between the system message and the last
     #: user message. Empty is the two-message shape.
     tail: tuple[tuple[str, str], ...] = ()
+    #: BRIEF 641: on a turn the matcher read as his asking what is on its
+    #: mind, `{phrasing, tokens}` and -- when the fitted section carried one --
+    #: the item (`id`, `text`, `origin`, `store_key`, `mark`); None otherwise.
+    #: The engine raises an agenda item the reply was on (origin `invited`).
+    invited: Mapping[str, Any] | None = None
 
     @property
     def slot_names(self) -> tuple[str, ...]:
@@ -963,6 +975,9 @@ def tail_fingerprint(system: str, tail: list[dict[str, Any]]) -> str:
 THOUGHT_SLOT = "thought"
 #: BRIEF 457 (5): the subconscious's one line, beside the thought.
 NOTICED_SLOT = "noticed"
+#: BRIEF 641: `## He asked what is on my mind`, on a turn of his that asks.
+#: No slot at all otherwise (110 B.2's rule).
+INVITED_SLOT = "invited"
 #: BRIEF 502 (1): the On-my-mind items held out of the seal (the robot spoke
 #: on their subject lately and he had not raised it), given to a turn of his
 #: ON that subject only. No slot at all otherwise (110 B.2's rule).
@@ -1102,6 +1117,11 @@ class ContextAssembler:
         #: gives a turn on one of their subjects that item; the seal is not
         #: touched, so the per-turn choice costs no re-seal.
         self.on_my_mind_held: tuple[tuple[str, str], ...] = ()
+        #: BRIEF 641: `(key, text)` of each item the sealed section CARRIES
+        #: (`Prelude.on_my_mind_wording`), set where `on_my_mind_held` is: the
+        #: invited section's last fallback, so a mind whose only content is
+        #: sealed is never told it is empty.
+        self.on_my_mind_carried: tuple[tuple[str, str], ...] = ()
         #: TOPIC PAGES (3.7): each page's names, gist and `short` form
         #: (`Prelude.pages_on_turn`) and the lexicon read with them, set
         #: wherever the prelude is. The turn matches against THIS list: no
@@ -1583,7 +1603,8 @@ class ContextAssembler:
               system_context: str = "",
               sealed_only: bool = False,
               inner_life: bool = False,
-              ahead: LiveReads | None = None) -> AssembledContext:
+              ahead: LiveReads | None = None,
+              invited: InvitedMind | None = None) -> AssembledContext:
         """One turn's `messages`, with the tail cut to the budget.
 
         **BRIEF 618: `ahead`** is `take_ahead`'s answer, awaited on a worker
@@ -1677,7 +1698,8 @@ class ContextAssembler:
                 return self.build(user_text, recall=recall, room=room,
                                   self_block=self_block, speaker=speaker, now=now,
                                   session_id=session_id, system_context=system_context,
-                                  sealed_only=sealed_only, inner_life=inner_life)
+                                  sealed_only=sealed_only, inner_life=inner_life,
+                                  invited=invited)
         stamp = self.clock() if now is None else now
         #: Task 98: `state.room_now.gist` as the live source read it this turn,
         #: for the console's Scene line. None on every path that did not read
@@ -1692,6 +1714,8 @@ class ContextAssembler:
         noticed: dict[str, Any] | None = None
         picked: dict[str, Any] | None = None
         bid_cause: dict[str, Any] | None = None
+        #: BRIEF 641: the invited section's item, as the fitted tail carried it.
+        asked: dict[str, Any] | None = None
         if sealed_only:
             # TASK 46, the tail item: the prompt ENDS AT THE SEALED BOUNDARY.
             # No live blocks are even rendered -- not trimmed to nothing,
@@ -1796,6 +1820,26 @@ class ContextAssembler:
             if held_on_turn:
                 slots.insert([s.name for s in slots].index("recall"),
                              TailBlock(ON_MY_MIND_TURN_SLOT, held_on_turn))
+            #: **BRIEF 641 (1): HE ASKED WHAT IS ON ITS MIND.** On a turn the
+            #: lexical matcher reads as that invitation, the tail -- never the
+            #: seal, so the prefix is byte-identical either way -- gets its own
+            #: section: the agenda's one item, two findings, the last thoughts
+            #: (`invited.render_invited`). Read on a worker thread while recall
+            #: ran (`RunEngine._drive`) and handed in as `invited`; a caller
+            #: that handed nothing (a test, a bench) is read here. Unprotected
+            #: and fitted by `fit_tail` like any block. No slot otherwise.
+            invited_text = ""
+            phrasing = "" if inner_life else _invited.invitation(user_text)
+            if phrasing:
+                if invited is None:
+                    invited = self.invited_reads(stamp)
+                invited_text, asked = _invited.render_invited(
+                    invited, self.on_my_mind_held, self.on_my_mind_carried,
+                    shown=thought)
+                asked = {**(asked or {}), "phrasing": phrasing}
+            if invited_text:
+                slots.insert([s.name for s in slots].index("recall"),
+                             TailBlock(INVITED_SLOT, invited_text))
             #: BRIEF 457 (5): "Just noticed: ...", beside the thought and
             #: from its own row. No slot at all when there is nothing to show.
             #: BRIEF 463: a fresh thought (strength 3+, made after this
@@ -1872,6 +1916,14 @@ class ContextAssembler:
                            "ledger_id": picked["ledger_id"], "key": picked["key"],
                            "rule": picked["rule"]}
             directive = next((b.text for b in fitted if b.name == SYSTEM_CONTEXT_SLOT), "")
+            #: BRIEF 641: the item is the reply's to raise only if the fitted
+            #: section still carries its words.
+            if asked is not None:
+                carried = next((b.text for b in fitted if b.name == INVITED_SLOT), "")
+                asked["tokens"] = self.count_tokens(carried) if carried else 0
+                if not carried or not asked.get("text") or asked["text"] not in carried:
+                    asked = {k: v for k, v in asked.items()
+                             if k in ("phrasing", "tokens")}
             #: BRIEF 556: recorded only as the fitted tail CARRIED it, whole.
             if bid_cause is not None and not any(
                     b.name == BID_CAUSE_SLOT and b.text == bid_cause.get("text")
@@ -1965,7 +2017,15 @@ class ContextAssembler:
             history_tokens=region.tokens if region is not None else 0,
             history_turns=region.turns if region is not None else 0,
             history_blocks=region.blocks if region is not None else 0,
-            noticed=noticed, bid_cause=bid_cause, tail=tail)
+            noticed=noticed, bid_cause=bid_cause, tail=tail, invited=asked)
+
+    def invited_reads(self, now: float | None = None) -> InvitedMind | None:
+        """BRIEF 641: the invited section's reads (`invited.read_invited`) on
+        the live source's store, for a worker thread; None without one."""
+        read = getattr(self.live, "invited_reads", None)
+        if read is None:
+            return None
+        return read(self.clock() if now is None else now)
 
     # -- task 98: what the console shows ------------------------------------
     def _record_prompt(self, *, session_id: str, stamp: float, sealed_only: bool,

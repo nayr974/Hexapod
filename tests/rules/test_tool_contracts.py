@@ -568,6 +568,13 @@ PROMISES: dict[str, Promise] = {
         own_ledger=True,
         extra={"query": "coffee"},
     ),
+    #: 641 (3): its one argument is optional, so the empty payload reads
+    #: everything; it writes no `state` row and no ledger row of its own.
+    "on_my_mind": Promise(
+        clause="'Reads what is on your own mind, in full: the open questions "
+               "you are holding, your goals with their last step, and what "
+               "you looked into and found ... Read-only.'",
+    ),
     #: 447: its schema requires nothing, because it takes a key OR who and
     #: fact; the empty payload is refused in its own words, and nothing moves.
     "forget_fact": Promise(

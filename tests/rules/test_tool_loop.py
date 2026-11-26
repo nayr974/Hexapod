@@ -1097,8 +1097,9 @@ async def test_the_four_slow_core_tools_are_the_announced_ones(store, clock):
     #: 445: `intend` is one local write, quiet like `note_curiosity`.
     #: 447: `forget_fact` marks one row, quiet like `remember_fact`.
     #: 513: `task` is one local write, quiet like `intend`.
+    #: 641: `on_my_mind` is local reads, quiet like `recall_memory`.
     assert quiet == ["enrol_face", "forget_fact", "intend", "mark_moment", "note_curiosity",
-                     "recall_memory", "remember_fact", "task"]
+                     "on_my_mind", "recall_memory", "remember_fact", "task"]
     # every announced tool says something, and no two of the four say the
     # same thing back to back on different tools
     lines = [registry.get(name).spoken_placeholder for name in announced]

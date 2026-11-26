@@ -1194,6 +1194,62 @@ def item_want(state: Mapping[str, Any], row: Mapping[str, Any], *, now: float) -
     return float(item.value) * cooling_factor(state, row, now=now) / float(base)
 
 
+#: **BRIEF 641 (2): HE ASKED, AND IT IS THE SAME QUEUE.** Asked directly what
+#: is on its mind, the reply is told the ONE item the decider would raise next
+#: (`invited_pick`) and, when the reply is on it, that is recorded as the
+#: agenda raising the item (`mark_raised`, the ledger's `agenda.raised` with
+#: origin `invited`), so the decider does not bring it to him again
+#: unprompted, 310's cooling reads his response to it, and 502's held reading
+#: sees it as spoken (the reply's own `turns` row). Not an item origin: no
+#: item is ever written under it, so it is not in `ORIGINS`.
+INVITED_ORIGIN = "invited"
+#: `{ident: epoch}` of the items an invited reply raised: the pressure
+#: `invited_pick` reads (`RAISE_W`, `RAISE_HL_S`), so the next invitation
+#: offers the next item rather than the one just told. Kept `RAISE_KEPT_S`.
+INVITED_AT_KEY = "invited_at"
+
+
+def invited_pick(state: Mapping[str, Any], *, now: float) -> dict[str, Any] | None:
+    """BRIEF 641 (1): the ONE item the decider would raise next when HE asks:
+    the highest want (`by_want`, the decider's own order), with the items the
+    decider HOLDS included -- the last raise's pressure, a family's hold, a
+    cooling, the opening's moment, since his asking is the moment. Left out:
+    a raw (superseded) item, one past its shelf, a reaction (about what he
+    just did, not his question), and one an invited reply told him lately.
+    PURE; None when there is none."""
+    rows: list[dict[str, Any]] = []
+    for row in state.get("items") or ():
+        if not isinstance(row, Mapping) or is_raw(row):
+            continue
+        item = from_row(row)
+        created = as_float(row.get("created_ts"))
+        if item is None or not created or aged_out(item, created, now) \
+                or is_reaction(item):
+            continue
+        if item.must_by is not None and now >= item.must_by:
+            continue
+        ident = str(row.get("id") or item.ident())
+        told = (state.get(INVITED_AT_KEY) or {}).get(ident)
+        if isinstance(told, (int, float)) and not isinstance(told, bool) and pressure(
+                float(told), now=now, weight=RAISE_W, half_life=RAISE_HL_S) \
+                > item_want(state, row, now=now):
+            continue
+        rows.append(dict(row))
+    ranked = by_want(state, rows, now=now)
+    return ranked[0] if ranked else None
+
+
+def mark_invited(state: dict[str, Any], ident: str, *, now: float) -> dict[str, Any]:
+    """BRIEF 641 (2): an invited reply told him this item (beside
+    `mark_raised`, in the same save). Stamps older than `RAISE_KEPT_S` go."""
+    stamps = {k: v for k, v in (state.get(INVITED_AT_KEY) or {}).items()
+              if isinstance(v, (int, float)) and not isinstance(v, bool)
+              and now - float(v) < RAISE_KEPT_S}
+    stamps[str(ident)] = round(float(now), 3)
+    state[INVITED_AT_KEY] = stamps
+    return state
+
+
 def raise_pressure(state: Mapping[str, Any], row: Mapping[str, Any], *, now: float) -> float:
     """BRIEF 485 (3): the larger of the item's own last raise and its family's
     (`spent_ts`, any wording by any writer), as `mind.common.pressure`. PURE."""
@@ -2454,6 +2510,10 @@ __all__ = [
     "RAISE_KEPT_S",
     "RAISE_W",
     "item_want",
+    "INVITED_AT_KEY",
+    "INVITED_ORIGIN",
+    "invited_pick",
+    "mark_invited",
     "person_pressure",
     "raise_pressure",
     "raised_at",
