@@ -1461,7 +1461,21 @@ state of the news, 514, 517; the calendar shows today and tomorrow, his own firs
 so when it is more than six hours stale, and its link is never written to a row or a
 log; the fetch keeps five items from each source with no cap on the whole, decision
 91), **looking things up** (web search and fetch with citations, routed and paced as
-4.2 describes, a fetch refusing anything that is not text; and for a genuinely hard
+4.2 describes, a fetch refusing anything that is not text, and every word read from
+the web reaching the model as guarded data, never as instruction; a lookup also starts
+EARLY: as his turn is committed, beside the reply and never ahead of it, the second
+model judges whether the turn wants a web lookup and a deeper search of memory and
+starts them, and a web result that lands while the reply is being written is folded in
+at a sentence boundary, what was already handed to the voice standing and the
+unspoken rest written again with the result, so the looked-up fact is said about
+five seconds sooner and in twice as many replies, at the cost of a pause of about two
+seconds inside such a reply; the fact is not stated before the result is in, the
+lookup itself is never spoken of, and a reply never ends silent or on its promise to
+check because a lookup was out; a memory result is never folded into the reply being
+written, it is kept and rides his next turn when that turn is on the same subject;
+his voice cancels the judgement and whatever it started (645; Ryan, decisions 245
+and 253: "can it do it silently without increasing lag?", "let's try it and measure
+the impact"); and for a genuinely hard
 question one call to the robot's own main model with reasoning switched on and a larger
 budget, which lands an answer from the reasoning so far if it runs out of time),
 **the home**

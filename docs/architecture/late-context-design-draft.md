@@ -1,8 +1,23 @@
 # Late context: what reaches a reply after he stops speaking
 
 A design draft by the planning session, on Ryan's word (decisions 245, 246). Drafted 2026-11-26 05:07Z.
-It is the spec behind briefs 645 and 646. It describes intention; nothing here is built yet.
+It is the spec behind briefs 645 and 646. Section 0 says what 645 built and measured; the afterthought (section 6, brief 646) is not built yet.
 Figures marked (P) are the planning session's starting figures and are his to change.
+
+## 0. As built and measured (645 landed 740ba6dd, 2026-11-26 21:27Z; decision 253)
+
+Where a later section differs from this one, this one holds: sections 2, 3 and 5 were written before the code was measured.
+
+- **How a reply is written.** Live, a reply's text is one unpaced continuation, not bursts paced to the voice; it finishes a median 3.7 s before its audio does (p10 2.4, p90 7.5; 232 replies). The fold's window is the writing time, not the speaking time.
+- **When results land.** No result reached the tail before the first request in either bench run. About 70% of web results and 94 to 100% of memory results land after the request has gone and before the first text; about 2 web results per arm land while the text is written; none after.
+- **The web fold lands.** The stream is cut, the unspoken rest of the cut delta dropped, sentences already handed to the voice stand, and the conversation is extended with a synthetic tool lap carrying the guarded result (no declared tool is needed; a lap reads about 1,150 to 1,300 tokens a second; the fold is bounded at 150 tokens). Measured on 40 search turns (today | early only | with fold): the looked-up fact said after 10.6 | 11.3 | 5.6 s, in 15 | 14 | 31 replies; longest pause inside a reply 1.0 | 0.6 | 2.2 s; reply length median 5.6 | 5.1 | 7.6 s, p90 45 | 52 | 29 s. Early lookups without the fold buy nothing.
+- **Memory is not folded.** The deeper lookup found what the quick recall missed in 17 of 20 follow-up turns, but folded into the reply it confused 2 of 5. A memory result goes to the holding place: it rides his next turn's tail when that turn is on the same subject, and is there for the afterthought (646).
+- **Ordinary turns.** First text about 1.4 s in every arm; 0 of 40 replies contradicted their own result.
+- **Two guards added.** A reply that would end silent or at its promise to check while a lookup was out gets one tools-free answer step, else a plain line that the lookup did not finish; the tail line, the in-flight line and every folded result say never to mention the lookup itself.
+- **The second tier.** The early judgement answers in a median 0.77 s (p90 1.17 s); two more calls an exchange is about 15% more load on it.
+- **Closed.** A start from a trusted partial before commit is not built: the engine receives only the committed turn, and a judgement on partials would put the second tier beside his live speech-to-text.
+- **The guard.** Every web result, `web_fetch`'s page text included, passes the recall block's guard.
+- **Still to rule (section 9), all on 646:** whether the afterthought check is the inner voice proposing speech; how soon a follow-up may come; corrections aloud at once.
 
 ## 1. Why
 
