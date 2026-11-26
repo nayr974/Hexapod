@@ -477,4 +477,7 @@ def test_528_THE_PRESENT_SECTION_14_IS_ALL_ON_ORIGIN():
     doc = (repo / rc.DOC).read_text(encoding="utf-8")
     bad, checked = rc.check_audit_hashes_landed(doc, repo)
     assert bad == []
-    assert checked >= 80, checked
+    #: a floor so the check is not vacuous. Decision 249 cut every row to its
+    #: current state with at most three hashes (58 distinct on 6aa71ce4), so
+    #: the old 80 no longer holds; 40 still fails a listing that found none.
+    assert checked >= 40, checked
