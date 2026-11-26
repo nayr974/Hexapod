@@ -108,6 +108,22 @@ _PSEUDO_COLUMNS = {"embeddings": ("k",), "finding_vectors": ("k",),
 #: dict rather than interpolated.
 _EXPR_COLUMNS: dict[tuple[str, str], str] = {
     ("ledger", "event"): "json_extract(json, '$.event')",
+    #: BRIEF 648, migration 0028: a curiosity row's status AS ITS READERS READ
+    #: IT (`mind.curiosity.is_open`: `str(row.get("status") or "open")`), so an
+    #: absent or empty status is `open`. Only meaningful beside a `curiosity.`
+    #: key filter, which every reader of it carries; indexed with `key` second
+    #: (`state_curiosity_status`), so `IN ('open', 'pursuing')` reads the live
+    #: rows and not the ledger's whole history.
+    ("state", "curiosity_status"):
+        "coalesce(nullif(json_extract(json, '$.status'), ''), 'open')",
+    #: BRIEF 648, migration 0028: the JSON TYPE of a field a reader keeps the
+    #: rows that carry -- `mind.topics.MERGED_INTO_FIELD` (the merged count)
+    #: and `resolved_at` (the growth need's resolutions) -- NULL on a row
+    #: without it, each indexed (`state_merged_into`, `state_resolved_at`), so
+    #: the read is of the rows that carry it. An EQUALITY (`IN` of types) on
+    #: purpose: a bound `> ?` range on the value plans as the whole scan.
+    ("state", "merged_into_type"): "json_type(json, '$.merged_into')",
+    ("state", "resolved_at_type"): "json_type(json, '$.resolved_at')",
 }
 
 #: Columns the contract annotates "(json)". The store owns their encoding in

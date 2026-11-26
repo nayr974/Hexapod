@@ -386,6 +386,10 @@ ALLOWED: tuple[tuple[str, str, str], ...] = (
      "a row's refusal reason, never sent to a model"),
     ("brain/src/brain/turn/fixups.py", r"1 to \{CONSOLE_SIDE_MAX\} characters",
      "the console API's refusal, never sent to a model"),
+    #: BRIEF 641 (3): the `on_my_mind` tool's refusal, interpolated from the
+    #: bound its executor and its schema's `maxLength` read.
+    ("brain/src/brain/tools/memory.py", r"1 to \{MIND_TOPIC_CHARS\} characters",
+     "interpolated from the bound the executor refuses past (`MIND_TOPIC_CHARS`)"),
     ("brain/src/brain/integrations/roon.py", r"0 to \{volume_cap\} percent",
      "interpolated from the cap the executor refuses past (`volume_cap`)"),
     #: BRIEF 617: perception's package is scanned whole; these strings are

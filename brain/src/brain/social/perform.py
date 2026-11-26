@@ -1468,7 +1468,8 @@ def _drop_item(store: Any, decision: Mapping[str, Any]) -> bool:
 
 
 def _mark_raised(store: Any, decision: Mapping[str, Any], *, at: float,
-                 session_id: str = "", arm_check: bool = True) -> bool:
+                 session_id: str = "", arm_check: bool = True,
+                 invited: bool = False) -> bool:
     """Spend the agenda item's day and record the raise. Never raises.
 
     Returns whether the state write took, so a caller could branch on it; today
@@ -1493,6 +1494,10 @@ def _mark_raised(store: Any, decision: Mapping[str, Any], *, at: float,
         #: so the mark below spends the FAMILY's day as well as the item's.
         agenda.stamp_families(store, state)
         agenda.mark_raised(state, ident, now=float(at))
+        #: BRIEF 641 (2): an invited reply's raise, in the same save, so the
+        #: next invitation offers the next item (`agenda.invited_pick`).
+        if invited:
+            agenda.mark_invited(state, ident, now=float(at))
         #: **TASK 310 step 3: THE RAISE ARMS ONE RESPONSE CHECK.**
         #:
         #: Here and nowhere else, because this is the one site that knows the
@@ -1549,6 +1554,35 @@ def _mark_raised(store: Any, decision: Mapping[str, Any], *, at: float,
         return False
 
 
+def invited_raise(store: Any, item: Mapping[str, Any], *, at: float, said: str = "",
+                  session_id: str = "", run_id: str = "") -> bool:
+    """BRIEF 641 (2): he asked what is on its mind and the reply told him the
+    agenda's item: THE SAME QUEUE. The raise is `_mark_raised`'s, under origin
+    `invited` (`agenda.INVITED_ORIGIN`): the item's raise pressure (the decider
+    does not bring it to him again unprompted), its family's raise, 310's
+    response check (his reply, or none, cools it as any raise does), the
+    `agenda.raised` row; then 367's spend of a curiosity it is drawn from and,
+    for a goal's finding, 499's told-once. For a worker thread. Never raises."""
+    from mind import agenda
+
+    ident = str(item.get("id") or "")
+    if not ident:
+        return False
+    decision = {"agenda_id": ident, "origin": agenda.INVITED_ORIGIN,
+                "store_key": str(item.get("store_key") or "")}
+    try:
+        raised = _mark_raised(store, decision, at=float(at), session_id=session_id,
+                              invited=True)
+        _habituate(store, decision, at=float(at))
+        if str(item.get("origin") or "") == GOAL_ORIGIN and \
+                _goal_of_store_key(decision["store_key"]):
+            _tell_finding(store, decision, at=float(at), said=said, run_id=run_id)
+        return raised
+    except Exception:  # noqa: BLE001 - a bookkeeping row never costs the reply
+        log.warning("perform: the invited raise was not recorded", exc_info=True)
+        return False
+
+
 def _agenda_ref(ident: str) -> str:
     """The agenda id's ref (`candidates.ref_for`), "" when unhashable: the key a
     reach-out line is stamped with and answered by (`last_bid.take_up_run`)."""
@@ -1575,4 +1609,4 @@ def _iso(epoch: float) -> str:
 
 
 __all__ = ["GOAL_ORIGIN", "INTENTION_ORIGIN", "REFUSALS", "RITUAL_ORIGIN", "WRITER",
-           "address_listener", "address_settled", "perform", "rows_act"]
+           "address_listener", "address_settled", "invited_raise", "perform", "rows_act"]

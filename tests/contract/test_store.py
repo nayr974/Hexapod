@@ -1253,6 +1253,12 @@ def _v10_schema() -> str:
     """
     head = (MIGRATIONS_DIR.parent / "schema.sql").read_text(encoding="utf-8")
 
+    # BRIEF 648: 0028's two `state` indexes were not in v10 (0028 adds them),
+    # and one names the `$.merged_into` path the entity assertion below reads.
+    start = head.index("-- Migration 0028 (BRIEF 648)")
+    end = head.index("-- Replaces reachyd.env tunables", start)
+    head = head[:start] + head[end:]
+
     # `entities` loses 0011's two columns, 0012's `merged_into`, 0015's
     # `retired_reason` and 0017's four -- one contiguous block since task 34
     # Part C, and still one -- and the comma that introduced them.

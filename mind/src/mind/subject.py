@@ -628,11 +628,36 @@ def pressure_on(lines: Sequence[Mapping[str, Any]], offer: Iterable[str], *,
     himself), by the same matcher. Otherwise
     `common.pressure` at `W_SUBJECT`: `SUBJECT_HL_S` ignored,
     `SUBJECT_ANSWERED_HL_S` from his take-up.
+
+    BRIEF 650: the two halves below, unchanged in what they answer: the
+    MATCHING (`subject_matches`, every line against the offer, the cost) and
+    the AGEING (`pressure_from`, arithmetic on what matched, at `now`).
     """
     want = offer if isinstance(offer, frozenset) else frozenset(offer)
     if not want:
         return 0.0, []
-    total, named = 0.0, set()
+    return pressure_from(subject_matches(lines, want, lexicon=lexicon), now=now)
+
+
+#: BRIEF 650: one matched line of `subject_matches`: `(at, answered_at,
+#: subject, cleared_at)` -- the line's instant, his take-up's (or None), the
+#: words it matched the offer on, and the first instant a later turn of his
+#: raised that subject himself (or None).
+SubjectMatch = tuple[float, float | None, frozenset[str], float | None]
+
+
+def subject_matches(lines: Sequence[Mapping[str, Any]], offer: Iterable[str], *,
+                    lexicon: Lexicon | None = None) -> list[SubjectMatch]:
+    """BRIEF 650: the lines on the offer's subject that he did not raise, as
+    `pressure_on` matches them, with no instant in them: each line's
+    `SubjectMatch`, oldest first. Every line is matched (no cap, decisions 83
+    and 187). Pure, and the same for any `now`, so the gate matches once per
+    set of lines -- on the moment's worker thread, ahead of its tick
+    (`brain.social.moment.Gate.ahead_of_tick`) -- and only ages it after."""
+    want = offer if isinstance(offer, frozenset) else frozenset(offer)
+    if not want:
+        return []
+    out: list[SubjectMatch] = []
     for line in lines:
         found = match_words(line.get("words") or (), want, lexicon)
         if not found:
@@ -641,13 +666,26 @@ def pressure_on(lines: Sequence[Mapping[str, Any]], offer: Iterable[str], *,
         if turn_on_words(line.get("his_before") or (), subject, lexicon):
             continue
         later = (line.get("later") or [])[int(line.get("later_from") or 0):]
-        if any(turn_on_words(said, subject, lexicon) for at, said in later if at <= now):
-            continue
+        cleared = min((float(at) for at, said in later
+                       if turn_on_words(said, subject, lexicon)), default=None)
         answered = line.get("answered_at")
-        part = common_pressure(float(line["at"]), now=now, weight=W_SUBJECT,
+        out.append((float(line["at"]), float(answered) if answered is not None else None,
+                    subject, cleared))
+    return out
+
+
+def pressure_from(matches: Iterable[SubjectMatch], *, now: float) -> tuple[float, list[str]]:
+    """BRIEF 650: `pressure_on`'s answer at `now` from `subject_matches`: a
+    line he raised again by `now` counts for nothing, his take-up counts from
+    its instant once it is past. Arithmetic only: no word is matched. Pure."""
+    total, named = 0.0, set()
+    for at, answered, subject, cleared in matches:
+        if cleared is not None and cleared <= now:
+            continue
+        part = common_pressure(at, now=now, weight=W_SUBJECT,
                                half_life=SUBJECT_HL_S,
-                               answered_at=(float(answered) if answered is not None
-                                            and float(answered) <= now else None),
+                               answered_at=(answered if answered is not None
+                                            and answered <= now else None),
                                answered_half_life=SUBJECT_ANSWERED_HL_S)
         if part < SUBJECT_PRUNE:
             continue
@@ -712,7 +750,8 @@ __all__ = ["DISTINCT_MAX", "EMPTY", "HIS_SOURCES", "LOOKBACK_S", "Lexicon",
            "INITIALS_MAX", "INITIALS_MIN", "VIA_INITIALS", "VIA_SHARED", "VIA_WITHIN",
            "Words", "as_lexicon", "assents", "lexicon", "lexicon_from", "match", "match_words",
            "SCAN", "SUBJECT_ANSWERED_HL_S", "SUBJECT_BAR", "SUBJECT_HL_S", "SUBJECT_PRUNE",
-           "W_SUBJECT", "lines_of", "newest_turn_id", "pressure_on",
+           "W_SUBJECT", "SubjectMatch", "lines_of", "newest_turn_id", "pressure_from",
+           "pressure_on", "subject_matches",
            "max_turn_id", "read_turns", "same_question", "session_turns", "shared", "stem",
            "turn_on", "turn_on_words", "union",
            "words"]

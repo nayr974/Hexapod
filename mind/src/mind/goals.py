@@ -1599,10 +1599,11 @@ def mint_sources(store: StoreLike, target_date: _date, *, tz: str = DEFAULT_TZ,
     except Exception:  # noqa: BLE001 - fail-soft, like every corpus leg
         log.warning("goals: the worked topics could not be read", exc_info=True)
     try:
-        from .curiosity import read_curiosities
+        from .residents import read_resolved_curiosities
 
         resolved = []
-        for key, row in read_curiosities(store):
+        #: BRIEF 648: the resolved rows, not the whole ledger.
+        for key, row in read_resolved_curiosities(store):
             at = epoch(row.get("resolved_at"))
             #: Resolved up to the end of the target day and no more than the
             #: window before its noon; a frivolous resolve taught nothing.

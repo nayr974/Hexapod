@@ -44,6 +44,7 @@ from typing import Any
 from .common import (
     INNER_LIFE_SOURCES,
     REFLECTIVE_SOURCES,
+    CeilingWarnings,
     StoreLike,
     append_ledger,
     as_float,
@@ -624,7 +625,28 @@ DECAY_STATE = "mind.curiosity_decay"
 #: Task 190: not a limit, a tripwire. `read_curiosities` reads the whole
 #: `curiosity.*` population with no LIMIT, and this is the count at which it
 #: says so -- the 2026-10-15 fault was a bound nobody could see being reached.
+#: BRIEF 648: said once a boot and again at each doubling (`CeilingWarnings`),
+#: never per read: from 09:30:18Z 11-26 it was said on every read, 981 times
+#: in ten minutes, and buried the boot's real warnings.
 CURIOSITY_SOFT_MAX = 2000
+_CEILING = CeilingWarnings()
+
+#: **BRIEF 648: EACH READER ASKS FOR WHAT IT USES.** A live reader (the open
+#: rows, the arms, the decay, the digest) reads these statuses, as
+#: `curiosity.is_open` reads a row (`str(row.get("status") or "open")`, so an
+#: absent status is `open`); a reader of what was settled reads
+#: `RESOLVED_STATUSES`. Both are a SEARCH of the store's
+#: `state_curiosity_status` index (migration 0028), so the read costs the rows
+#: it returns and not the ledger's whole history. Nothing is deleted, capped
+#: or retracted: the archived and resolved rows stay, and a reader that needs
+#: every one still has `read_curiosities(store)` (decisions 83, 187).
+LIVE_STATUSES = ("open", "pursuing")
+RESOLVED_STATUSES = ("resolved",)
+
+
+def reset_ceiling_warnings() -> None:
+    """A new boot for the ceiling's memory (a test's)."""
+    _CEILING.reset()
 
 
 def curiosity_key(question: str, prefix: str = "") -> str:
@@ -634,9 +656,19 @@ def curiosity_key(question: str, prefix: str = "") -> str:
 
 
 def read_curiosities(
-    store: StoreLike, limit: int | None = None, prefix: str = ""
+    store: StoreLike, limit: int | None = None, prefix: str = "", *,
+    status: Sequence[str] | None = None, carrying: str | None = None,
 ) -> list[tuple[str, dict[str, Any]]]:
     """Every `curiosity.<prefix><slug>` state row, as `(key, payload)`.
+
+    **BRIEF 648: `status` and `carrying` NARROW THE READ IN SQL.** `status` (a
+    tuple of `LIVE_STATUSES`, `RESOLVED_STATUSES`, ...) keeps the rows whose
+    status, read as `is_open` reads it, is one of them; `carrying` (a field of
+    `CARRIED_FIELDS`) the rows that carry that field. Both are expression columns of the
+    store (`store._EXPR_COLUMNS`) on migration 0028's indexes. A store
+    double that ignores the narrowing hands back more rows, never fewer, and
+    every reader still applies its own filter, so the narrowing changes what
+    is read and never what is chosen.
 
     **THE LIMIT WENT UNDER THE TABLE** (task 190). This read carried
     `limit=200` with the prefix as its only predicate, and on gx10-1
@@ -673,7 +705,7 @@ def read_curiosities(
     try:
         rows = store.query(
             "state",
-            where={"key": {"like": f"{CURIOSITY_PREFIX}{prefix}%"}},
+            where=curiosity_where(prefix, status=status, carrying=carrying),
             order="key",
             limit=limit,
         )
@@ -686,10 +718,11 @@ def read_curiosities(
             "rows beyond it are invisible to this caller",
             len(rows), limit, prefix,
         )
-    elif len(rows) >= CURIOSITY_SOFT_MAX:
+    elif _CEILING.crossed(f"{prefix}|{status}|{carrying}", len(rows), CURIOSITY_SOFT_MAX):
         log.warning(
-            "residents: %d curiosity rows read unbounded (prefix=%r), over the %d soft ceiling",
-            len(rows), prefix, CURIOSITY_SOFT_MAX,
+            "residents: %d curiosity rows read unbounded (prefix=%r, status=%r), over the "
+            "%d soft ceiling; said again only when the count doubles",
+            len(rows), prefix, status, CURIOSITY_SOFT_MAX,
         )
     out: list[tuple[str, dict[str, Any]]] = []
     for row in rows:
@@ -697,6 +730,47 @@ def read_curiosities(
         if isinstance(payload, dict):
             out.append((str(row.get("key")), payload))
     return out
+
+
+#: BRIEF 648: the fields a reader may keep the rows that carry, and the
+#: store's expression column of each one's JSON type (migration 0028).
+CARRIED_FIELDS = {"merged_into": "merged_into_type", "resolved_at": "resolved_at_type"}
+#: A carried field's value: a stamp is an ISO string or epoch seconds.
+CARRIED_TYPES = ("text", "integer", "real")
+
+
+def curiosity_where(prefix: str = "", *, status: Sequence[str] | None = None,
+                    carrying: str | None = None) -> dict[str, Any]:
+    """BRIEF 648: the `where` `read_curiosities` reads with, spelled once, so
+    a held read (`brain.social.moment.hold_tick_reads`) is the same call."""
+    where: dict[str, Any] = {"key": {"like": f"{CURIOSITY_PREFIX}{prefix}%"}}
+    if status is not None:
+        where["curiosity_status"] = list(status)
+    if carrying is not None:
+        where[CARRIED_FIELDS[carrying]] = list(CARRIED_TYPES)
+    return where
+
+
+def read_live_curiosities(store: StoreLike, prefix: str = ""
+                          ) -> list[tuple[str, dict[str, Any]]]:
+    """BRIEF 648: the rows still open or being pursued (`LIVE_STATUSES`)."""
+    return read_curiosities(store, prefix=prefix, status=LIVE_STATUSES)
+
+
+def read_resolved_curiosities(store: StoreLike) -> list[tuple[str, dict[str, Any]]]:
+    """BRIEF 648: the rows that were settled (`RESOLVED_STATUSES`)."""
+    return read_curiosities(store, status=RESOLVED_STATUSES)
+
+
+def read_merged_curiosities(store: StoreLike) -> list[tuple[str, dict[str, Any]]]:
+    """BRIEF 648: the rows merged into another topic, whatever their status."""
+    return read_curiosities(store, carrying="merged_into")
+
+
+def read_stamped_curiosities(store: StoreLike) -> list[tuple[str, dict[str, Any]]]:
+    """BRIEF 648: the rows carrying a `resolved_at`, whatever their status
+    now (a resolved row re-opened and later archived keeps its stamp)."""
+    return read_curiosities(store, carrying="resolved_at")
 
 
 def curiosity_kind(row: Mapping[str, Any] | None) -> tuple[str | None, str]:
@@ -803,7 +877,7 @@ def _curiosity_body(key: str) -> str:
 def live_arms(store: StoreLike, prefix: str, now: float) -> list[tuple[str, dict[str, Any]]]:
     """The unarchived arms of one faculty, for its arm cap (`IV:710-741`)."""
     out = []
-    for key, row in read_curiosities(store, prefix=prefix):
+    for key, row in read_live_curiosities(store, prefix=prefix):
         body = key[len(CURIOSITY_PREFIX):]
         if not body.startswith(prefix):
             continue
@@ -833,7 +907,7 @@ def expired_arms(store: StoreLike, prefix: str, now: float) -> list[tuple[str, d
     before 178 it was loom's and reverie's whole population.
     """
     out = []
-    for key, row in read_curiosities(store, prefix=prefix):
+    for key, row in read_live_curiosities(store, prefix=prefix):
         body = key[len(CURIOSITY_PREFIX):]
         if not body.startswith(prefix):
             continue
@@ -1917,7 +1991,11 @@ __all__ = [
     "Beat",
     "CURIOSITY_KINDS",
     "CURIOSITY_PREFIX",
+    "CARRIED_FIELDS",
+    "CARRIED_TYPES",
     "CURIOSITY_SOFT_MAX",
+    "LIVE_STATUSES",
+    "RESOLVED_STATUSES",
     "DECAY_EVERY_S",
     "DURABLE_ABANDON_S",
     "ENTITY_OBJECT_KIND",
@@ -1974,6 +2052,7 @@ __all__ = [
     "curiosity_budget",
     "curiosity_key",
     "curiosity_kind",
+    "curiosity_where",
     "decay_curiosities",
     "decayed",
     "delivered_at_of",
@@ -1996,6 +2075,11 @@ __all__ = [
     "open_row",
     "outside_ground",
     "read_curiosities",
+    "read_live_curiosities",
+    "read_merged_curiosities",
+    "read_resolved_curiosities",
+    "read_stamped_curiosities",
+    "reset_ceiling_warnings",
     "record_reflective_fire",
     "record_refused",
     "resolve",

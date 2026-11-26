@@ -454,6 +454,12 @@ class Run:
     #: BRIEF 556: the bid's cause line this run's prompt carried
     #: (`AssembledContext.bid_cause`), or None; recorded on each request's row.
     bid_cause: dict[str, Any] | None = None
+    #: BRIEF 641: on his turn asking what is on its mind, the invited
+    #: section's reads (`ContextAssembler.invited_reads`), taken on a worker
+    #: thread while recall ran, and what the built prompt carried
+    #: (`AssembledContext.invited`); None on every other turn.
+    invited_mind: Any = None
+    invited: dict[str, Any] | None = None
     #: The store row's `turn_seq` for this run's user turn, echoed as
     #: `user_message.seq` (contract 4.2).
     user_seq: int | None = None

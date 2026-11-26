@@ -551,6 +551,37 @@ class StoreLike(Protocol):
     ) -> list[dict[str, Any]]: ...
 
 
+class CeilingWarnings:
+    """BRIEF 648: a soft ceiling on a read is SAID ONCE A BOOT, not per read.
+
+    `crossed(name, count, ceiling)` is True the first time `count` reaches
+    `ceiling` for `name` in this process, and again each time it reaches
+    double the count it was last said at; never otherwise. A tripwire that
+    fires on every read of a ledger read more than once a second (981 times
+    in ten minutes on 11-26) buries the boot's real warnings, and one that
+    fires never again cannot show the ledger still growing; a doubling is
+    both. A process start is a boot, so the memory is this object's own."""
+
+    def __init__(self) -> None:
+        self._said: dict[str, int] = {}
+        self._lock = threading.Lock()
+
+    def crossed(self, name: str, count: int, ceiling: int) -> bool:
+        if count < ceiling:
+            return False
+        with self._lock:
+            last = self._said.get(name)
+            if last is not None and count < 2 * last:
+                return False
+            self._said[name] = count
+            return True
+
+    def reset(self) -> None:
+        """A new boot, for a test."""
+        with self._lock:
+            self._said.clear()
+
+
 #: `state` keys are dotted names (`docs/contracts/store.md`, Tables). Every row
 #: the mind owns lives under `mind.`, so the console and a human reading the
 #: table can tell the personality's state from the brain's at a glance.

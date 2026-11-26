@@ -309,7 +309,8 @@ def test_steering_adds_no_write_route_for_the_inner_voice() -> None:
     only) and written only by the night's legs and the memory writers."""
     by_name = H.tools()
 
-    assert sorted(n for n, t in by_name.items() if t.read_only) == ["recall_memory"]
+    #: 641 (3): `on_my_mind` reads too, and writes nothing.
+    assert sorted(n for n, t in by_name.items() if t.read_only) == ["on_my_mind", "recall_memory"]
     assert not [n for n in by_name if "page" in n]
 
 

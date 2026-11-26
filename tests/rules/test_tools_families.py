@@ -55,6 +55,8 @@ def test_all_five_families_register_and_the_names_come_back():
         "intend",
         "mark_moment",
         "note_curiosity",
+        #: 641 (3): the memory family's second READ.
+        "on_my_mind",
         #: 254: the memory family's fourth and its first READ.
         "recall_memory",
         "remember_fact",
@@ -69,7 +71,8 @@ def test_every_tool_renders_a_well_formed_function_definition():
     registry = ToolRegistry()
     register_core_families(registry, store=object(), gateway=object(), config=FakeAppConfig())
     specs = registry.specs()
-    assert len(specs) == 12, "254 added recall_memory, 445 intend, 447 forget_fact, 513 task"
+    assert len(specs) == 13, ("254 added recall_memory, 445 intend, 447 forget_fact, 513 task, "
+                              "641 on_my_mind")
     for spec in specs:
         assert spec["type"] == "function"
         function = spec["function"]
@@ -92,7 +95,8 @@ def test_the_read_only_surface_is_camera_web_and_now_memory():
     registry = ToolRegistry()
     register_core_families(registry, store=object(), gateway=object(), config=FakeAppConfig())
     names = [s["function"]["name"] for s in registry.specs(read_only=True)]
-    assert names == ["camera", "recall_memory", "web_fetch", "web_search"]
+    #: 641 (3): `on_my_mind` reads what is on its own mind; it changes nothing.
+    assert names == ["camera", "on_my_mind", "recall_memory", "web_fetch", "web_search"]
 
 
 @pytest.mark.parametrize(
@@ -139,7 +143,8 @@ def test_registering_twice_is_idempotent():
     registry = ToolRegistry()
     register_core_families(registry, store=object(), gateway=object(), config=FakeAppConfig())
     register_core_families(registry, store=object(), gateway=object(), config=FakeAppConfig())
-    assert len(registry) == 12, "254 added recall_memory, 445 intend, 447 forget_fact, 513 task"
+    assert len(registry) == 13, ("254 added recall_memory, 445 intend, 447 forget_fact, "
+                                 "513 task, 641 on_my_mind")
 
 
 def test_build_core_families_answers_without_a_registry():
@@ -155,6 +160,8 @@ def test_build_core_families_answers_without_a_registry():
         "forget_fact",
         "mark_moment",
         "note_curiosity",
+        #: 641 (3): a second read, after the memory writes.
+        "on_my_mind",
         #: 445: a write like the three before it.
         "intend",
         #: 513: tasks with a time, last.

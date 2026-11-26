@@ -143,7 +143,11 @@ whose answer a member read is served exactly (`_from_scan`):
   table's primary key, so the scan holds the one row a `get` returns, or
   shows there is none);
 * `query(table, where={"key": k, **rest}, limit=n)`, no `order`, where the
-  scan's `where` is exactly `rest`: the scan's row under `k`, if any.
+  scan's `where` is exactly `rest`: the scan's row under `k`, if any;
+* BRIEF 648: a get under a NARROWED scan -- `key LIKE 'P%'` AND more (the
+  live curiosity rows, not the ledger's whole history) -- is served the
+  scan's row when the scan holds it; a member it does not hold may still be
+  in the table, so that one is not answered from the scan.
 
 A member is not served from a scan the tick's own write reached (`_touched`
 on the member's own call), nor is it recorded for 498's keep (the scan
@@ -695,7 +699,9 @@ class ReadAhead:
             key = args[1] if len(args) > 1 else kwargs.get("key")
             return bool(own.get(("set", table, key), 0) or own.get(table, 0))
         if own.get(("set", table), 0):
-            prefix = self._key_prefix(call.get("where"))
+            #: BRIEF 648: a narrowed read under a prefix holds only rows under it.
+            prefix = (self._key_prefix(call.get("where"))
+                      or self._narrowed_prefix(call.get("where")))
             if prefix is None:
                 return True
             #: BRIEF 557: a `key LIKE 'prefix%'` read is the tick's own only
@@ -724,6 +730,14 @@ class ReadAhead:
                 or any(c in pattern[:-1] for c in "%_")):
             return None
         return pattern[:-1]
+
+    @classmethod
+    def _narrowed_prefix(cls, where: Any) -> str | None:
+        """BRIEF 648: `P` of a `where` that is `{"key": {"like": "P%"}}` AND
+        at least one more filter (a scan of some of the rows under `P`)."""
+        if not isinstance(where, dict) or "key" not in where or len(where) < 2:
+            return None
+        return cls._key_prefix({"key": where["key"]})
 
     def _own_set_row(self, args: tuple[Any, ...], kwargs: dict[str, Any]) -> Any:
         """BRIEF 557: a `get` of a key the tick itself set: the row its own
@@ -895,6 +909,15 @@ class ReadAhead:
             self._calls.pop(old, None)
         self._calls[key] = (method, copy.deepcopy(args), copy.deepcopy(kwargs))
 
+    def release(self, slot: str) -> None:
+        """BRIEF 650: stop holding `slot` (a call held for a key that is no
+        longer asked, as the moment's offers come and go). The call is dropped
+        unless a recent tick made it or another slot holds it; 498's keep
+        still takes it while ticks make it. Nothing for a slot not held."""
+        old = self._held.pop(slot, None)
+        if old is not None and old not in self._made and old not in self._held.values():
+            self._calls.pop(old, None)
+
     def hold_scan(self, slot: str, table: str, *, where: dict[str, Any],
                   order: str | None = None) -> None:
         """BRIEF 557c: hold `query(table, where=where, order=order,
@@ -935,9 +958,14 @@ class ReadAhead:
             return _MISSING
         for scan_key, (scan_table, scan_where) in self._scans.items():
             prefix = self._key_prefix(scan_where)
+            #: BRIEF 648: a narrowed scan holds SOME of the rows under its
+            #: prefix: a member it holds is served, one it lacks is not known.
+            narrowed = self._narrowed_prefix(scan_where)
             if scan_table != table or not (
                     (not rest and prefix is not None and member.startswith(prefix))
-                    or (rest and prefix is None and scan_where == rest)):
+                    or (rest and prefix is None and scan_where == rest)
+                    or (method == "get" and narrowed is not None
+                        and member.startswith(narrowed))):
                 continue
             if scan_key not in self._ahead or self._touched(method, args, kwargs):
                 #: Not taken yet, or the tick's own write reached this member
@@ -947,6 +975,8 @@ class ReadAhead:
             if taken is _MISSING:
                 return _MISSING
             found = [r for r in taken[1] if isinstance(r, dict) and r.get("key") == member]
+            if narrowed is not None and not found:
+                continue
             #: BRIEF 579: the scan's own frozen row, by reference.
             if method == "get":
                 return found[0] if found else None

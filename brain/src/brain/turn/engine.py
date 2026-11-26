@@ -2945,8 +2945,14 @@ class RunEngine:
             # before the first request (so a paced reply's every burst carries
             # the same block). p95 is 7 ms on this store, 60 ms at 50,000 rows,
             # against a 0.4 s budget (`bench/11/partC/recall-timing.txt`).
+            #: BRIEF 641: his turn asking what is on its mind has its section's
+            #: reads taken on a worker thread WHILE recall runs, so the reply
+            #: waits on nothing but the section's tokens (decision 216).
+            asked = self._start_invited_reads(run)
             await self._prepare_recall(
                 run, exclude=(("turns", user_turn_id),) if user_turn_id is not None else ())
+            if asked is not None:
+                run.invited_mind = await self._invited_reads_done(asked)
             # Task 32 route 2, the answering half. After recall, so the ack and
             # the `user_message` frame are already out and nothing the person
             # sees waits on it; before `_stream`, because the one system line
@@ -5262,6 +5268,61 @@ class RunEngine:
             log.exception("the turn_request ledger row for %s was not stored",
                           run.run_id)
 
+    def _start_invited_reads(self, run: Run) -> asyncio.Future[Any] | None:
+        """BRIEF 641: the invited section's reads, started on a worker thread,
+        on a turn of his (`voice`, `web`) that the matcher reads as asking
+        what is on its mind; None on every other turn (the matcher is pure,
+        a few regexes). Never raises."""
+        read = getattr(self.assembler, "invited_reads", None)
+        if read is None or _turn_source(run.turn) not in ("voice", "web"):
+            return None
+        from ..context.invited import is_invitation
+
+        if not is_invitation(run.turn.text):
+            return None
+        try:
+            return asyncio.ensure_future(asyncio.to_thread(read))
+        except Exception:  # noqa: BLE001 - the build reads them itself
+            log.warning("engine: the invited reads could not start", exc_info=True)
+            return None
+
+    async def _invited_reads_done(self, reading: asyncio.Future[Any]) -> Any:
+        try:
+            return await reading
+        except Exception:  # noqa: BLE001 - a turn is never lost to a read
+            log.warning("engine: the invited reads failed", exc_info=True)
+            return None
+
+    def _raise_invited(self, run: Run, state: RunState) -> None:
+        """BRIEF 641 (2): THE SAME QUEUE. A FINAL reply to his asking what is
+        on its mind, whose prompt carried the agenda's item and whose words
+        are ON it (`mind.subject.turn_on`, the one matcher), is the agenda
+        raising that item, origin `invited` (`social.perform.invited_raise`),
+        on a worker thread after the reply's row: nothing the reply waits on.
+        Never raises."""
+        item = run.invited
+        if not item or not item.get("id") or state is not RunState.FINAL \
+                or not (run.text or "").strip():
+            return
+        try:
+            from mind import subject
+
+            if not subject.turn_on(run.text, str(item.get("text") or "")):
+                return
+        except Exception:  # noqa: BLE001 - an unread match raises nothing
+            log.debug("engine: the invited match failed", exc_info=True)
+            return
+        from ..social.perform import invited_raise
+
+        said, at = run.text, time.time()
+
+        async def _run() -> None:
+            await asyncio.to_thread(invited_raise, self.store, dict(item), at=at,
+                                    said=said, session_id=run.session_id,
+                                    run_id=run.run_id)
+
+        self._spawn(_run(), f"invited:{run.run_id}")
+
     async def _take_ahead(self, run: Run) -> Any:
         """BRIEF 618: the assembler's live-block reads for this run's build,
         awaited on a worker thread (`ContextAssembler.take_ahead`), so the
@@ -5303,6 +5364,9 @@ class RunEngine:
             #: some, so an assembler double that predates them builds.
             if ahead is not None:
                 own_tail["ahead"] = ahead
+            #: BRIEF 641: the invited reads, named only when there are some.
+            if run.invited_mind is not None:
+                own_tail["invited"] = run.invited_mind
             built = self.assembler.build(
                 user_text,
                 recall=run.recall_block,
@@ -5328,6 +5392,9 @@ class RunEngine:
             #: BRIEF 556: and the bid's cause line, the same way.
             why = getattr(built, "bid_cause", None)
             run.bid_cause = dict(why) if isinstance(why, Mapping) else None
+            #: BRIEF 641: what the invited section carried, for the raise.
+            asked = getattr(built, "invited", None)
+            run.invited = dict(asked) if isinstance(asked, Mapping) else None
         else:
             messages = list(
                 apply_system_context([{"role": "user", "content": user_text}], directive)
@@ -6193,6 +6260,7 @@ class RunEngine:
             # recallable as what it was told.
             self._embed_row(run, assistant_turn_id, run.text)
             self._exchange_done(run, state)
+            self._raise_invited(run, state)
         self._record_thinking(run)
         self._record_pacing(run)
         self._record_recall(run)

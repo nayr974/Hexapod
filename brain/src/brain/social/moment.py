@@ -4299,12 +4299,19 @@ class MomentTask:
             return self.tick()
         before = getattr(self, "_before_tick", None)
 
+        gate = getattr(self, "_gate", None)
+
         def ahead_of_tick() -> int:
             #: BRIEF 557: what the tick will read whose ARGUMENT is only known
             #: from a read (the drain's cursor) is placed first, here, on the
             #: worker thread; then the prefetch takes every held and recent call.
             if callable(before):
                 before()
+            #: BRIEF 650: and the gate's subject matching, with its offers'
+            #: note reads held, before the prefetch takes them.
+            prepare = getattr(gate, "ahead_of_tick", None)
+            if callable(prepare):
+                prepare()
             return ahead.prefetch()
 
         await asyncio.to_thread(ahead_of_tick)
@@ -5678,10 +5685,20 @@ def hold_tick_reads(store: Any) -> None:
     store.hold("moment.view_seed", "query", "entities", where={"kind": VIEW_SEED_KIND},
                order="last_seen desc", limit=VIEW_SEED_SCAN + 1)
     #: BRIEF 557c: and a scan, so a curiosity's own row (`note_for_key`, under
-    #: the key a candidate carries) is answered from it.
+    #: the key a candidate carries) is answered from it. BRIEF 648: the scan
+    #: is the LIVE rows (`read_live_curiosities`' own call, which the tick's
+    #: open rows, arms and digest read), not the ledger's whole history --
+    #: a candidate's key is a live row's; a get of a closed one is read by
+    #: its key. The settled, merged and stamped reads are held beside it.
     store.hold_scan("moment.curiosities", "state",
-                    where={"key": {"like": f"{residents.CURIOSITY_PREFIX}%"}},
+                    where=residents.curiosity_where(status=residents.LIVE_STATUSES),
                     order="key")
+    store.hold("moment.curiosities.resolved", "query", "state",
+               where=residents.curiosity_where(status=residents.RESOLVED_STATUSES),
+               order="key", limit=None)
+    for field in residents.CARRIED_FIELDS:
+        store.hold(f"moment.curiosities.{field}", "query", "state",
+                   where=residents.curiosity_where(carrying=field), order="key", limit=None)
     #: BRIEF 557c: every person entity, so the price's person, in the scene
     #: or not, is resolved from it (`people.record_key_read`).
     store.hold_scan("moment.people", people.RECORD_TABLE, where=people.RECORD_WHERE)
@@ -5769,6 +5786,18 @@ EPSILON_PER_PERSON_DAY = 0.05
 EPSILON_W = 2.0
 EPSILON_HL_S = 12 * 3600.0
 EPSILON_WANT = 1.0
+
+
+#: BRIEF 650: the read-ahead slot an offer's curiosity row is held in, by key.
+OFFER_NOTE_SLOT = "moment.offer_note."
+
+
+def _words_sig(offer: frozenset[str]) -> tuple[Any, ...]:
+    """BRIEF 650: an offer's words as a key, its initials and runs with them
+    (`subject.Words` compares as its plain set)."""
+    phrases = getattr(offer, "phrases", None) or {}
+    return (frozenset(offer), frozenset(getattr(offer, "initials", ()) or ()),
+            tuple(sorted(phrases.items())))
 
 
 def gate_rng(seed: int | None = None) -> random.Random:
@@ -6030,6 +6059,21 @@ class Gate:
         self._subject_lexicon: Any = None
         self._subject_newest: tuple[float, int | None] | None = None
         self._offer_words_cache: dict[str, tuple[float, frozenset[str]]] = {}
+        #: BRIEF 650: THE SUBJECT MATCHING IS DONE AHEAD OF THE TICK, on the
+        #: moment's worker thread (`ahead_of_tick`), as 557's reads are: each
+        #: offer's matched lines (`mind.subject.subject_matches`) for the lines
+        #: held now, by the offer's words, emptied when newer lines are read;
+        #: the words of each text an offer is made of; and the offers the last
+        #: pricing tick weighed (the next one weighs them again), with the
+        #: slots that hold their notes' reads in the read-ahead.
+        self._subject_found: dict[tuple[Any, ...], list[Any]] = {}
+        self._text_words: dict[str, frozenset[str]] = {}
+        self._offers_seen: dict[str, Any] = {}
+        self._offers_known: dict[str, Any] = {}
+        self._note_slots: set[str] = set()
+        #: Set by the first `ahead_of_tick`: until then (a plain store, every
+        #: test double) nothing is noted for it, so nothing is kept between ticks.
+        self._matching_ahead = False
         self.draws = 0
         self.refused: dict[str, int] = {}
 
@@ -6475,7 +6519,13 @@ class Gate:
         """BRIEF 500 (1): `(pressure, shared words)` of what the conversation
         has said on this offer's subject (`mind.subject.pressure_on`). Read on
         the WALL clock (the turns are stamped in it). The lines are re-read
-        only when a newer turn has landed. Never raises."""
+        only when a newer turn has landed. Never raises.
+
+        BRIEF 650: the lines matched against the offer's words are the ones
+        `ahead_of_tick` matched on the worker thread (`_subject_found`); here
+        they are only aged (`subject.pressure_from`). An offer nothing matched
+        ahead (one first weighed in this tick, or lines newer than the ones
+        matched) is matched here once and kept for the rest of the tick."""
         from mind import subject
 
         offer = self._offer_words(candidate)
@@ -6484,11 +6534,22 @@ class Gate:
         wall = self._wall()
         try:
             lines = self._conversation_lines(wall)
-            return subject.pressure_on(lines, offer, now=wall,
-                                       lexicon=self._subject_lexicon)
+            return subject.pressure_from(self._matched(lines, offer), now=wall)
         except Exception:  # noqa: BLE001 - a reading never costs a decision
             log.warning("gate: the subject pressure could not be read", exc_info=True)
             return 0.0, []
+
+    def _matched(self, lines: list[dict[str, Any]], offer: frozenset[str]) -> list[Any]:
+        """BRIEF 650: the offer's `subject.subject_matches` over `lines`, kept
+        by the offer's words until newer lines are read. Raises."""
+        from mind import subject
+
+        sig = _words_sig(offer)
+        found = self._subject_found.get(sig)
+        if found is None:
+            found = subject.subject_matches(lines, offer, lexicon=self._subject_lexicon)
+            self._subject_found[sig] = found
+        return found
 
     def _conversation_lines(self, wall: float) -> list[dict[str, Any]]:
         """The live session's lines, cached on its newest turn id. Raises."""
@@ -6505,30 +6566,20 @@ class Gate:
         if held is not None and held[0] == newest:
             return held[1]
         lines = subject.lines_of(subject.read_turns(self._store, now=wall, session=session))
-        self._subject_lines = (newest, lines)
         #: BRIEF 504: the one matcher's lexicon, read when the lines are.
-        self._subject_lexicon = subject.lexicon(self._store)
+        lexicon = subject.lexicon(self._store)
+        #: BRIEF 650: what was matched against the old lines goes with them.
+        self._subject_found = {}
+        self._subject_lexicon = lexicon
+        self._subject_lines = (newest, lines)
         return lines
 
-    def _offer_words(self, candidate: Any) -> frozenset[str]:
-        """BRIEF 500: the content words of what an offer would raise: its
-        subject, the note its row resolves to (`residents.note_for_key`),
-        the event it is bound to and, for a goal, the goal's title, subject
-        and step. Memoised per instant by the offer's key. Never raises."""
-        from mind.candidates import pressure_key
-
-        from mind import subject
-
+    def _offer_texts(self, candidate: Any) -> list[str]:
+        """BRIEF 500: the texts an offer would raise: its subject, the note
+        its row resolves to (`residents.note_for_key`), the event it is bound
+        to and, for a goal, the goal's title, subject and step. Never raises:
+        an unread note is fewer words."""
         meta = getattr(candidate, "meta", None) or {}
-        #: The offer's own identity (its agenda row, its store key, its
-        #: subject); `pressure_key` is per origin and would merge two items.
-        key = "|".join([*(str(meta.get(k) or "") for k in ("agenda_id", "store_key",
-                                                            "subject", "event_text")),
-                        pressure_key(candidate)])
-        wall = self._wall()
-        cached = self._offer_words_cache.get(key)
-        if cached is not None and cached[0] == wall:
-            return cached[1]
         texts = [str(meta.get("subject") or ""), str(meta.get("event_text") or "")]
         try:
             store_key = str(meta.get("store_key") or "")
@@ -6548,11 +6599,132 @@ class Gate:
                                                                 "next_step")]
         except Exception:  # noqa: BLE001 - an unread note is fewer words, not a crash
             log.warning("gate: an offer's words could not be read", exc_info=True)
-        found = subject.union(*(subject.words(t) for t in texts if t))
+        return texts
+
+    @staticmethod
+    def _offer_key(candidate: Any) -> str:
+        """The offer's own identity (its agenda row, its store key, its
+        subject); `pressure_key` is per origin and would merge two items."""
+        from mind.candidates import pressure_key
+
+        meta = getattr(candidate, "meta", None) or {}
+        return "|".join([*(str(meta.get(k) or "") for k in ("agenda_id", "store_key",
+                                                            "subject", "event_text")),
+                         pressure_key(candidate)])
+
+    def _offer_words(self, candidate: Any) -> frozenset[str]:
+        """BRIEF 500: the content words of what an offer would raise
+        (`_offer_texts`). Memoised per instant by the offer's key. Never
+        raises. BRIEF 650: each text's words as `ahead_of_tick` made them on
+        the worker thread (`_text_words`, the same pure `subject.words`), and
+        the offer noted for the next one."""
+        from mind import subject
+
+        key = self._offer_key(candidate)
+        if self._matching_ahead:
+            self._offers_seen[key] = candidate
+        wall = self._wall()
+        cached = self._offer_words_cache.get(key)
+        if cached is not None and cached[0] == wall:
+            return cached[1]
+        found = subject.union(*(self._words_of(t) for t in self._offer_texts(candidate) if t))
         if len(self._offer_words_cache) > 256:
             self._offer_words_cache.clear()
         self._offer_words_cache[key] = (wall, found)
         return found
+
+    def _words_of(self, text: str) -> frozenset[str]:
+        """`subject.words(text)`, from what `ahead_of_tick` made of it."""
+        got = self._text_words.get(text)
+        if got is None:
+            from mind import subject
+
+            got = subject.words(text)
+            if self._matching_ahead:
+                #: Kept for the rest of the tick (price, then decide).
+                self._text_words[text] = got
+        return got
+
+    # ---- BRIEF 650: the subject matching, ahead of the tick ------------
+
+    def ahead_of_tick(self) -> None:
+        """BRIEF 650: on the moment's worker thread, BEFORE the read-ahead's
+        prefetch (`MomentTask._tick_read_ahead`): what the tick's subject
+        pressure would match on the loop, matched here.
+
+        The offers are those the next tick will weigh: the ones the last
+        pricing tick weighed, every agenda item and every held want. For each,
+        its notes' reads are held in the read-ahead (`_hold_offer_notes`, so
+        the tick's `note_for_key` is served -- a closed curiosity's row was
+        read on the loop), its texts' words are made, and the conversation's
+        lines (read here when a newer turn has landed) are matched against
+        its words. The tick then only ages what matched (`_subject_pressure`);
+        its answer is the one it would have computed, since the matching and
+        the words are pure and keyed by what they are made of. Never raises.
+        """
+        try:
+            from mind import subject
+
+            self._matching_ahead = True
+            wall = self._wall()
+            if self._offers_seen:
+                self._offers_known, self._offers_seen = self._offers_seen, {}
+            offers = {**self._offers_known, **self._upcoming_offers(wall)}
+            self._hold_offer_notes(list(offers.values()))
+            lines = self._conversation_lines(wall)
+            made: dict[str, frozenset[str]] = {}
+            for candidate in offers.values():
+                texts = [t for t in self._offer_texts(candidate) if t]
+                for text in texts:
+                    if text not in made:
+                        made[text] = self._text_words.get(text) or subject.words(text)
+                offer = subject.union(*(made[t] for t in texts))
+                if offer:
+                    self._matched(lines, offer)
+            self._text_words = made
+        except Exception:  # noqa: BLE001 - the tick matches what is not ready
+            log.warning("gate: the subject matching could not be done ahead of the tick",
+                        exc_info=True)
+
+    def _upcoming_offers(self, wall: float) -> dict[str, Any]:
+        """BRIEF 650: the wants a tick drains or flushes before it weighs
+        them -- every agenda item as `agenda.to_candidate` makes it, and the
+        held queue as `_initiate` resolves it -- by offer key. Reads only."""
+        from mind.candidates import from_row, resolve_refs
+        from mind.common import read_state
+
+        from mind import agenda
+
+        row = read_state(self._store, agenda.STATE)
+        items = [r for r in ((row or {}).get("items") or ()) if isinstance(r, Mapping)]
+        found = [c for c in (agenda.to_candidate(r, now=wall) for r in items) if c]
+        items = [r for r in items if r.get("id")]
+        held = [c for c in (from_row(e) for e in list(getattr(self._moment, "_held", ())))
+                if c]
+        if held:
+            found += resolve_refs(held, items)
+        return {self._offer_key(c): c for c in found}
+
+    def _hold_offer_notes(self, offers: list[Any]) -> None:
+        """BRIEF 650: hold each offer's curiosity row read (`note_for_key`'s
+        `get`) in the read-ahead, so this tick's prefetch takes it; a slot
+        whose offer is gone is released. Nothing on a plain store."""
+        from ..store.read_ahead import ReadAhead
+
+        if not isinstance(self._store, ReadAhead):
+            return
+        from mind import residents
+
+        want: dict[str, str] = {}
+        for candidate in offers:
+            key = str((getattr(candidate, "meta", None) or {}).get("store_key") or "")
+            if key.startswith(residents.CURIOSITY_PREFIX):
+                want[f"{OFFER_NOTE_SLOT}{key}"] = key
+        for slot in self._note_slots - set(want):
+            self._store.release(slot)
+        for slot, key in want.items():
+            self._store.hold(slot, "get", "state", key)
+        self._note_slots = set(want)
 
     def _his_turn_damper(self, now: float) -> float:
         """`W_HIS_TURN`, fading linearly to nothing by `HIS_TURN_FADE_S`. 202.

@@ -164,7 +164,9 @@ cd "$REPO" || exit 2
 #: declared docs/exempt set, so a new top-level directory reds the gate instead of
 #: being quietly uncertified. A list typed once and never compared to what it covers
 #: is the shape that produced this entry.
-CODE_SUBTREES=(brain mind perception body console tests tools deploy prompts Makefile pyproject.toml uv.lock)
+#: `teensy` (PlatformIO firmware, outside the uv workspace) is certified because
+#: `ruff check .` lints its `tools/echo_check.py`: a change there can red `make lint`.
+CODE_SUBTREES=(brain mind perception body console tests tools deploy prompts teensy Makefile pyproject.toml uv.lock)
 
 say() { printf '%s\n' "$*"; }
 
@@ -306,8 +308,10 @@ prepare_ref_base_for_head() {
 assert_code_subtrees_match() {
   local want="$1" bad=0 a b sub
   for sub in "${CODE_SUBTREES[@]}"; do
-    a=$(git rev-parse "$want:$sub" 2>/dev/null || echo ABSENT-IN-RECEIPTED)
-    b=$(git rev-parse "HEAD:$sub" 2>/dev/null || echo ABSENT-NOW)
+    #: --verify -q: a bare rev-parse echoes an unresolved name to stdout, so a
+    #: subtree absent on both sides compared unequal (teensy/ in a fixture repo).
+    a=$(git rev-parse --verify -q "$want:$sub" || echo ABSENT)
+    b=$(git rev-parse --verify -q "HEAD:$sub" || echo ABSENT)
     if [ "$a" = "$b" ]; then
       say "  same    $sub"
     else

@@ -1752,7 +1752,10 @@ ON_MY_MIND_ITEM_CHARS = 160
 #: by 33 (48 -> 81 by `approx_tokens`) to say a question or a goal may be
 #: raised under the Self hint, so the ceiling grew by the same 32 and the
 #: live-shaped fixture (321 with it) keeps its items; the floor is now 114.
-ON_MY_MIND_BUDGET_TOKENS = 352
+#: BRIEF 641 (1): the asked clause (`ON_MY_MIND_ASKED`) is 53 more by
+#: `approx_tokens` (127 -> 180), so the ceiling grows by the same 53 (454's
+#: rule): the live-shaped fixture keeps its items, and the floor is 167.
+ON_MY_MIND_BUDGET_TOKENS = 352 + 53
 #: The open statuses, `mind.curiosity.OPEN_STATUSES`.
 _CURIOSITY_OPEN = ("open", "pursuing")
 #: A preoccupation's arm IS the preoccupation (printed above it, once), and a
@@ -1785,9 +1788,18 @@ _STOP = frozenset(
 #: step 0 found four replies steered onto the sleeves by this block. It now
 #: says first that a reply answers what he said, and that one of these comes
 #: in only where it bears on his turn.
+#: **BRIEF 641 (1), decision 241: HIS ASKING IS HIS TURN BEARING ON THESE.**
+#: Asked "what's on your mind?" the robot deflected, because nothing here
+#: excepted his asking; the clause after the first sentence (`ON_MY_MIND_ASKED`)
+#: is that exception, a one-time change to the sealed text.
+ON_MY_MIND_ASKED = (
+    "When he asks me directly what I am thinking, what is on my mind, what I "
+    "have been up to or whether I have anything to talk about, that IS his turn "
+    "bearing on these, and I answer from them.")
 ON_MY_MIND_INSTRUCTION = (
     "This is background, not something to say: my reply answers what he just "
-    "said, and I bring one of these in only where it bears on his turn. An "
+    "said, and I bring one of these in only where it bears on his turn. "
+    + ON_MY_MIND_ASKED + " An "
     "intention here reminds me what I meant to do; it is not permission to do "
     "it now. A question or goal here I may raise once, briefly, when my Self "
     "line shows \"a good moment to share/ask if it fits\"; otherwise it waits. "

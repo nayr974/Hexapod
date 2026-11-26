@@ -517,10 +517,12 @@ def agenda_items(store: StoreLike, *, now: float, tz: str = DEFAULT_TZ) -> list[
 def render(store: StoreLike, now: float, *,
            rows: Sequence[tuple[str, dict[str, Any]]] | None = None) -> dict[str, Any]:
     """The counts `/health.mind.topics` carries, written to `state.mind.topics`."""
-    from .curiosity import effective_salience, read_curiosities
+    from .curiosity import effective_salience
+    from .residents import read_merged_curiosities
 
     rows = live(store, now) if rows is None else rows
-    merged = sum(1 for _k, r in read_curiosities(store) if r.get(MERGED_INTO_FIELD))
+    #: BRIEF 648: the merged rows (migration 0028's index), not the ledger.
+    merged = sum(1 for _k, r in read_merged_curiosities(store) if r.get(MERGED_INTO_FIELD))
     raised_map = (agenda.load(store).get("raised") or {})
     raised = sum(1 for ident in raised_map if str(ident).startswith(f"{ORIGIN}:"))
     top = sorted(rows, key=lambda kr: (-work_count(kr[1]),

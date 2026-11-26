@@ -1843,9 +1843,14 @@ class Subconscious:
         """The want's row as it stands NOW, or None when it is gone."""
         try:
             if prefix in ("q", "p"):
-                from mind.curiosity import read_curiosities
+                #: BRIEF 648: the one row, by its key -- it was the whole
+                #: ledger read to pick one entry out of it.
+                from mind.residents import CURIOSITY_PREFIX
 
-                return dict(read_curiosities(self.store)).get(ref)
+                if not ref.startswith(CURIOSITY_PREFIX):
+                    return None
+                payload = (self.store.get("state", ref) or {}).get("json")
+                return payload if isinstance(payload, dict) else None
             if prefix == "g":
                 from mind import goals
 
