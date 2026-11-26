@@ -1037,6 +1037,13 @@ class BodyTelemetry:
                 self.errors += 1
                 log.warning("body telemetry: the DoA consumer raised", exc_info=True)
 
+    @property
+    def head_yaw_deg(self) -> float | None:
+        """652: where the head points now -- the last pose's measured yaw, the
+        sent one when the frame carried no measurement (639c); None before
+        the first pose. The look-back's reading (`GateStack.head_yaw`)."""
+        return self._head_yaw
+
     def snapshot(self) -> dict[str, Any]:
         """The counters, for `/health`, a log line and a test."""
         return {

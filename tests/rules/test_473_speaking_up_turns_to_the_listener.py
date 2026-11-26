@@ -287,7 +287,11 @@ def test_A_REPLY_TO_A_TURN_COMMANDS_NO_SUCH_LOOK(store, rig, spoken):
         return sorted(str(p.relative_to(src)) for p in src.rglob("*.py")
                       if needle in p.read_text())
 
-    assert having("claim_head(") == ["body/gaze_relay.py", "social/bid.py"]
+    #: BRIEF 652 (decision 254): `Brain._look_back` is the second door. When
+    #: his turn arrives while the head is turned away from his last bearing,
+    #: the gaze goes back there to check; it is not a reply's look, and the
+    #: turn engine and the gateways below still name no claim.
+    assert having("claim_head(") == ["app.py", "body/gaze_relay.py", "social/bid.py"]
     assert having("answerer.address(") == ["social/perform.py"]
     for part in ("turn", "gateway_voice", "gateway"):
         for p in ((src / part).rglob("*.py") if (src / part).exists() else ()):

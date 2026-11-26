@@ -113,6 +113,7 @@ from ..row_keys import (
     ROOM_CAMERA_OK,
     ROOM_IDENTITY_STATES,
     ROOM_LAST_PRESENT_TS,
+    ROOM_ROSTER,
     ROOM_STATE_KEY,
     ROOM_UNKNOWNS,
     SWALLOWED_SITE_GATE_ADDRESSED,
@@ -123,6 +124,7 @@ from ..row_keys import (
     SWALLOWED_SITE_GATE_PRESENCE,
     SWALLOWED_SITE_GATE_REST,
 )
+from . import look_back
 from .clock import Clock, LoopClock
 from .fixups import MISHEARD_AS_REACHY
 from .gate import GateDecision
@@ -159,7 +161,17 @@ VOICE_PRESENCE_FRESH_S = 60.0
 #: "committed-tracks-only on a 20s write throttle -- during track churn it can
 #: publish an EMPTY room with people on camera ... (07-04: 10 drops, silent to
 #: a room of guests all evening)". Rule verbatim, value re-derive.
-VOICE_PRESENCE_GRACE_S = 60.0
+#: **652 / DECISION 254: TWO MINUTES, THE "LONGER BUFFER" HE ASKED FOR**
+#: (the planning session's figure), replacing the 60 s this was through 643.
+#: The room is empty only past it AND once the camera has looked back at his
+#: last direction and found nobody (`look_back`); inside it he is held present
+#: (`recent-presence-grace`), counted from the last frame that showed anyone
+#: (652a).
+VOICE_PRESENCE_GRACE_S = 120.0
+#: 652: how often the room is observed off the loop for the look-back's
+#: evidence (`GateStack.room_written`): a sampling rate on perception's own
+#: writes, not a window on anything.
+LOOK_OBSERVE_EVERY_S = 1.0
 #: **643 / DECISION 243: THE ROOM'S WORDS BEYOND `presence_decision`'s.**
 #: `nobody-visible` is that function's own word for a fresh, camera-working
 #: row with nobody in it, and `rows.ADDRESSING_WHY_NOBODY_VISIBLE` is held
@@ -2349,9 +2361,21 @@ class GateStack:
         #: reads, so the grace costs no store query. In memory only: after a
         #: restart there is no turn of his this process admitted.
         self._voice_admitted_at: float | None = None
-        #: Last time a fresh snapshot showed anyone, for the presence grace
-        #: (`engine.py:469-479`).
-        self._presence_last_seen = 0.0
+        #: 652: the last frame that showed anyone (652a: the row's
+        #: `last_present_ts`, or a present reading's instant), the bearing of
+        #: the newest sighting, and whether the camera has looked back there
+        #: since -- the evidence the room is empty on (`look_back`).
+        self._sight = look_back.Sighting()
+        #: 652: the head's yaw now (the body's telemetry), the look back at
+        #: a bearing (the gaze relay's addressing route), and the loop the
+        #: look is sent on; bound by `Brain._attach_look_back`. None: unbound
+        #: -- no yaw means nothing is looked at, no look means none is sent.
+        self.head_yaw: Callable[[], float | None] | None = None
+        self.look: Callable[[str | None, float], bool] | None = None
+        self._look_loop: asyncio.AbstractEventLoop | None = None
+        self._observed_at = float("-inf")
+        self._observe_job: Any = None
+        self.look_counts = {"turn": 0, "buffer": 0, "sent": 0}
         #: Set by `RunEngine` through `bind`: is this session mid-reply?
         #: `engine.py:700-705`: "mid-reply = margin only (#29)".
         self.robot_busy: Callable[[str], bool] | None = None
@@ -2589,6 +2613,14 @@ class GateStack:
         #: now the addressing decision's input (no second enforcing gate).
         room_word = self._room_word(room, wall)
         self._session_seen = turn.session_id
+        #: 652 (2): IT LOOKS BEFORE IT STOPS LISTENING. A voice with nobody in
+        #: the picture and his direction not yet looked at is admitted as
+        #: before (decision 216: nothing waits on this), and the head is sent
+        #: back to where he was last seen so the check happens.
+        if (turn.trigger == "voice"
+                and room_word in (look_back.WORD_GRACE, look_back.WORD_CANNOT_SEE, ROOM_HELD)
+                and look_back.look_wanted(self._sight)):
+            self.send_look("turn")
         #: 643 (c, planning's ruling): A LINE REFUSED AS `nobody-visible`
         #: STIRS NOTHING AND WAKES NOTHING. Judged here, ahead of the rest
         #: stir and the early wake, as the old order had it ("an empty-room
@@ -2807,39 +2839,145 @@ class GateStack:
         `uncertain`, not gone; rulings 94, 103), `recent-presence-grace`
         within `presence_grace_s` of the last frame that showed anyone
         (652a: the row's `last_present_ts`, or a turn's own present reading;
-        `engine.py:469-479`: one stale sample "must never deafen a live conversation") -- and
-        only then `nobody-visible`. Never raises: a fault is `fail-open`,
-        which is not empty.
+        `engine.py:469-479`: one stale sample "must never deafen a live
+        conversation"); 652: past that buffer `cannot-see` while his last
+        direction has not been looked at since (`look_back`: the camera sees
+        only where the head points) -- and only then `nobody-visible`. Never
+        raises: a fault is `fail-open`, which is not empty.
         """
         try:
             respond, reason = presence_decision(
                 room, wall, fresh_s=self.config.presence_fresh_s)
-            if respond:
-                if reason == "present":
-                    self._presence_last_seen = wall
+            if (respond and reason != "present") or not isinstance(room, Mapping):
                 return reason
-            held = room.get(ROOM_IDENTITY_STATES) if isinstance(room, Mapping) else None
+            #: 652: every fresh, camera-working reading is evidence, folded
+            #: into the one sighting: who was seen last and where, and whether
+            #: a frame with nobody in it has since been taken with that
+            #: bearing in the camera's cone.
+            self._sight = look_back.observe(
+                self._sight, frame_at=_epoch(room.get("ts")), nobody=not respond,
+                framed_at=_epoch(room.get(ROOM_LAST_PRESENT_TS)),
+                roster=room.get(ROOM_ROSTER),
+                head_yaw=None if respond else self._head_yaw_now(),
+                present_at=wall if respond else None)
+            if respond:
+                return reason
+            held = room.get(ROOM_IDENTITY_STATES)
             if isinstance(held, Mapping) and held:
                 return ROOM_HELD
             #: 652a: THE GRACE COUNTS FROM THE LAST FRAME THAT SHOWED HIM --
             #: the row's own `last_present_ts` (perception's wall stamp of the
             #: last fresh frame that counted anyone, `perception/room.py`),
             #: read off the row already in hand, so it costs no store read.
-            #: Before, the only stamp was a TURN that read the room present,
-            #: so a man in view and quiet for minutes had none and the first
-            #: glance away refused his next line (21 such since 643 went live).
-            last = self._presence_last_seen
-            framed = _epoch(room.get(ROOM_LAST_PRESENT_TS)) if isinstance(room, Mapping) else None
-            if framed is not None and framed > last:
-                last = framed
-            if (wall - last) < self.config.presence_grace_s:
-                return "recent-presence-grace"
-            return ROOM_NOBODY
+            #: 652: and past it the room is empty only once the camera has
+            #: looked back at his last direction and found nobody there;
+            #: until then it cannot see, which is not empty.
+            return look_back.word(self._sight, wall=wall,
+                                  buffer_s=self.config.presence_grace_s)
         except Exception as exc:
             log.debug("room reading errored (fail-open)", exc_info=True)
             if self._swallowed is not None:
                 self._swallowed(SWALLOWED_SITE_GATE_PRESENCE, exc)
             return "fail-open"
+
+    def _head_yaw_now(self) -> float | None:
+        reader = self.head_yaw
+        if reader is None:
+            return None
+        try:
+            yaw = reader()
+        except Exception:  # noqa: BLE001 - an unread yaw looks at nothing
+            log.debug("look back: the head's yaw was not read", exc_info=True)
+            return None
+        if isinstance(yaw, bool) or not isinstance(yaw, (int, float)):
+            return None
+        return float(yaw)
+
+    # -- 652: it looks before it stops listening ----------------------------
+
+    def bind_look_back(self, *, head_yaw: Callable[[], float | None] | None = None,
+                       look: Callable[[str | None, float], bool] | None = None,
+                       loop: asyncio.AbstractEventLoop | None = None) -> None:
+        """652: wire the head's yaw, the look, and the loop the look runs on."""
+        if head_yaw is not None:
+            self.head_yaw = head_yaw
+        if look is not None:
+            self.look = look
+        if loop is not None:
+            self._look_loop = loop
+
+    def _on_loop(self, fn: Callable[[], Any]) -> None:
+        loop = self._look_loop
+        if loop is None:
+            fn()
+            return
+        try:
+            loop.call_soon_threadsafe(fn)
+        except RuntimeError:
+            log.debug("look back: the loop is closed")
+
+    def send_look(self, why: str) -> bool:
+        """652 (2): turn the head back to his last known direction, so the
+        check happens. `why` is `turn` (a voice turn arrived with nobody in the
+        picture) or `buffer` (the buffer ran out, the direction unlooked-at:
+        asked once per absence by `observe_room`, refused or not). Never
+        raises; True when the gaze route took it."""
+        sight = self._sight
+        if not look_back.look_wanted(sight) or sight.bearing_deg is None:
+            return False
+        self.look_counts[why] = self.look_counts.get(why, 0) + 1
+        if self.look is None:
+            return False
+        try:
+            sent = bool(self.look(sight.who, float(sight.bearing_deg)))
+        except Exception as exc:  # noqa: BLE001 - a look never costs a turn
+            log.debug("look back: the look was not sent", exc_info=True)
+            if self._swallowed is not None:
+                self._swallowed(SWALLOWED_SITE_GATE_PRESENCE, exc)
+            return False
+        if sent:
+            self.look_counts["sent"] += 1
+            log.info("look back (%s): the head goes to %.1f deg, where %s was last seen",
+                     why, sight.bearing_deg, sight.who or "somebody")
+        return sent
+
+    def room_written(self, table: str, key: str | None) -> None:
+        """652: the store's view hook on `state`: at most once a second, the
+        room is observed OFF THE LOOP (`observe_room` on a worker thread), so
+        the camera's look at his direction is seen between his turns. Runs in
+        perception's write path: compare, schedule, return. Never raises."""
+        try:
+            if table != "state" or key != ROOM_STATE_KEY or self._look_loop is None:
+                return
+            job = self._observe_job
+            if job is not None and not job.done():
+                return
+            wall = self.wall_clock()
+            if wall - self._observed_at < LOOK_OBSERVE_EVERY_S:
+                return
+            self._observed_at = wall
+            self._on_loop(self._start_observe)
+        except Exception:  # noqa: BLE001 - a hook never costs a write
+            log.debug("look back: the room hook failed", exc_info=True)
+
+    def _start_observe(self) -> None:
+        loop = self._look_loop
+        if loop is not None:
+            self._observe_job = loop.run_in_executor(None, self.observe_room)
+
+    def observe_room(self) -> str:
+        """652: one observation of the room, and the buffer's look when due.
+        Reads the store: called off the loop (`room_written`) or by a test."""
+        wall = self.wall_clock()
+        word = self._room_word(read_room(self.store), wall)
+        if word == look_back.WORD_CANNOT_SEE and look_back.buffer_look_due(
+                self._sight, wall=wall, buffer_s=self.config.presence_grace_s):
+            #: once per absence, marked here and not at the send, so a second
+            #: observation before the loop sends it cannot ask again
+            self._sight = dataclasses.replace(
+                self._sight, buffer_look_for=self._sight.seen_at)
+            self._on_loop(lambda: self.send_look("buffer"))
+        return word
 
     def _empty_room_ruling(self, turn: Turn, wall: float) -> Ruling | None:
         """643 (4): a robot-own SPOKEN turn into a room with nobody in view.

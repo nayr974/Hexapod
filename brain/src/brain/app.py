@@ -3661,6 +3661,60 @@ class Brain:
         task.bind_addressing(tick=self._addressing_tick,
                              robot_spoke=self._addressing_robot_spoke)
 
+    def _attach_look_back(self, loop: asyncio.AbstractEventLoop) -> bool:
+        """BRIEF 652 (decision 254): looking away is not an empty room.
+
+        The gate stack's look-back gets the head's yaw now (the body's
+        telemetry, `BodyTelemetry.head_yaw_deg`), the look (`_look_back`, the
+        gaze relay's addressing route), the loop the look runs on, and a view
+        hook on `state` that observes the room off the loop once a second
+        (`GateStack.room_written`). Switched on, no knob (decision 220).
+        False when there is no gate stack. Never raises."""
+        gates = self.gates
+        if gates is None:
+            return False
+        try:
+            gates.bind_look_back(
+                head_yaw=lambda: (None if self.body_telemetry is None
+                                  else self.body_telemetry.head_yaw_deg),
+                look=self._look_back, loop=loop)
+            self.store.register_view_hook("look-back", gates.room_written,
+                                          tables=("state",))
+            return True
+        except Exception:  # noqa: BLE001 - a look never costs the start
+            log.warning("look back: not attached", exc_info=True)
+            return False
+
+    def _look_back(self, who: str | None, yaw_deg: float) -> bool:
+        """652 (2): the head back to `yaw_deg`, where `who` was last seen.
+
+        Through the relay's addressing claim (`claim_head`: `Follow(who)` with
+        an `Orient` at the bearing over it, decision 182's route to where a
+        person was last seen; the conversation hold does not refuse a look at
+        the person it is held for), for one orient's length
+        (`orient.ORIENT_TTL_S`), then his face, if it comes, is followed. Not
+        while a claim or a close look (651) already has the head; with no
+        name, a plain `Orient`. Never raises; True when the head was sent."""
+        relay = self.gaze_relay
+        if relay is None:
+            return False
+        try:
+            from .body.gaze_policy import Orient
+            from .body.gaze_relay import CLAIM_ADDRESSING
+            from .body.orient import ORIENT_TTL_S
+
+            if relay.claimed() is not None or relay.looking() is not None:
+                return False
+            if who:
+                return bool(relay.claim_head(who, reason=CLAIM_ADDRESSING,
+                                             half_life_s=ORIENT_TTL_S,
+                                             yaw_deg=float(yaw_deg)))
+            return bool(relay.set_policy(Orient(yaw_deg=float(yaw_deg),
+                                                ttl_s=ORIENT_TTL_S)))
+        except Exception:  # noqa: BLE001 - a look never costs a turn
+            log.warning("look back: the head was not sent", exc_info=True)
+            return False
+
     def _addressing_tick(self, **kw: Any) -> str | None:
         """One social tick's room, to the addressing state machine's timeouts."""
         if self.gates is None:
@@ -4103,6 +4157,8 @@ class Brain:
         # turn -- see `_teardown`'s `gaze_relay` step and task 36 Part A.
         if self.gaze_relay is not None:
             self.gaze_relay.start()
+        #: 652: the look-back's three wires and its once-a-second room hook.
+        self._attach_look_back(asyncio.get_running_loop())
         if self.mood_push is not None:
             self.mood_push.attach(self.store, asyncio.get_running_loop())
         # Task 43 Part A, here for the reason above it: a 20 s timer whose only
