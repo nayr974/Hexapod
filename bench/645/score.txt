@@ -1,0 +1,33 @@
+arm    population   n 1st_delta_med    p90 1st_sent_med    p90 max_gap_med    p90 reply_ms_med folds tierB/turn site
+early  followup   20        1446.5   3104       2423.0   4293       226.5   5324       3612.5     0       1.00    1
+early  ordinary   40          1446   2843         2302  18656        61.5   1321       3880.0     0       1.00    0
+early  search     40          1473   4141         2237   6273      1314.0  16905       8529.5     0       1.00   18
+fold   followup   20        1430.0   1820       1905.0   2627        60.0    613       2428.5     0       1.00    0
+fold   ordinary   40        1372.0   1595       2132.0   3060        58.0    963       2868.5     1       1.00    1
+fold   search     40          1418   3223         2156   4128      1934.0  11755       7835.0    17       1.00   32
+today  followup   20        1343.5   1749       1823.5   2140        57.5   3462       2435.0     0       0.00    0
+today  ordinary   40        1400.5   2841       2159.5   3971        58.5   1385       3486.0     0       0.00    0
+today  search     40        1461.5   3051       2993.0   4400      1279.0   8177       4685.5     0       0.00   11
+
+early lookups, by arm and source: started / in tail / folded / kept / dropped
+  early web: answered the model's own call 4, dropped 5, folded 4, kept 17, started 26
+  early memory: dropped 31, started 31
+  fold web: answered the model's own call 1, dropped 5, folded 19, kept 3, started 27
+  fold memory: dropped 26, started 26
+
+where each lookup's result landed, from the arm's own timings (before the text / while it was written = fold window / after it was finished = kept for 646 / never)
+  early memory: n=31 before_text 0 (0%), while_written 0 (0%), after_written 0 (0%), never 31 (100%)
+  early web: n=26 before_text 20 (77%), while_written 1 (4%), after_written 0 (0%), never 5 (19%)
+  fold memory: n=26 before_text 0 (0%), while_written 0 (0%), after_written 0 (0%), never 26 (100%)
+  fold web: n=27 before_text 18 (67%), while_written 4 (15%), after_written 0 (0%), never 5 (19%)
+
+post-fold requests: n=26 uncached median 1722.5 ttft median 1520.1525000000001 ms, reading 1152 tokens/s
+pairs written to bench/645/pairs.txt
+
+planning's table (ms): first text / first sentence after a result / longest gap / reply; broken (silent, placeholder only); narrates the lookup
+  search   today n=40 first text 1461.5/3051 result sentence None/None (n=0) gap 1279.0/8177 reply 4685.5/27297 silent 0 placeholder 0 narrates 1
+  search   early n=40 first text 1473/4141 result sentence None/None (n=0) gap 1314.0/16905 reply 8529.5/33478 silent 1 placeholder 1 narrates 1
+  search   fold  n=40 first text 1418/3223 result sentence None/None (n=0) gap 1934.0/11755 reply 7835.0/31098 silent 1 placeholder 3 narrates 2
+  followup today n=20 first text 1343.5/1749 result sentence None/None (n=0) gap 57.5/3462 reply 2435.0/6614 silent 0 placeholder 0 narrates 0
+  followup early n=20 first text 1446.5/3104 result sentence None/None (n=0) gap 226.5/5324 reply 3612.5/9598 silent 0 placeholder 0 narrates 0
+  followup fold  n=20 first text 1430.0/1820 result sentence None/None (n=0) gap 60.0/613 reply 2428.5/4434 silent 0 placeholder 0 narrates 0

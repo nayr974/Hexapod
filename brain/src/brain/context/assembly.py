@@ -973,6 +973,8 @@ def tail_fingerprint(system: str, tail: list[dict[str, Any]]) -> str:
 #: `ROOM_SLOT`: `build` writes it, the console's prompt tab shows it under this
 #: name, and nothing spells it twice.
 THOUGHT_SLOT = "thought"
+#: BRIEF 645: what was looked up early for this turn (`turn.late_context`).
+LATE_SLOT = "late_context"
 #: BRIEF 457 (5): the subconscious's one line, beside the thought.
 NOTICED_SLOT = "noticed"
 #: BRIEF 641: `## He asked what is on my mind`, on a turn of his that asks.
@@ -1604,7 +1606,8 @@ class ContextAssembler:
               sealed_only: bool = False,
               inner_life: bool = False,
               ahead: LiveReads | None = None,
-              invited: InvitedMind | None = None) -> AssembledContext:
+              invited: InvitedMind | None = None,
+              late: str = "") -> AssembledContext:
         """One turn's `messages`, with the tail cut to the budget.
 
         **BRIEF 618: `ahead`** is `take_ahead`'s answer, awaited on a worker
@@ -1699,7 +1702,7 @@ class ContextAssembler:
                                   self_block=self_block, speaker=speaker, now=now,
                                   session_id=session_id, system_context=system_context,
                                   sealed_only=sealed_only, inner_life=inner_life,
-                                  invited=invited)
+                                  invited=invited, late=late)
         stamp = self.clock() if now is None else now
         #: Task 98: `state.room_now.gist` as the live source read it this turn,
         #: for the console's Scene line. None on every path that did not read
@@ -1909,6 +1912,15 @@ class ContextAssembler:
                     if section:
                         slots.insert([s.name for s in slots].index("recall"),
                                      TailBlock(PAGE_ON_TURN_SLOT, section))
+            #: BRIEF 645 (spec 3, window 1): what was looked up early for this
+            #: turn, and the one line while a lookup is in flight, read once by
+            #: the engine (`RunEngine._late_tail`). In the TAIL, so the sealed
+            #: prefix never moves; unprotected and under the budget like any
+            #: block, just after recall, so it gives ground after the room,
+            #: the self and recall. No slot when there is nothing.
+            if late and not inner_life:
+                slots.insert([s.name for s in slots].index("recall") + 1,
+                             TailBlock(LATE_SLOT, late))
             fitted, tail_tokens, truncated = fit_tail(
                 slots, budget=budget, count_tokens=self.count_tokens)
             if picked is not None and any(b.name == NOTICED_SLOT for b in fitted):

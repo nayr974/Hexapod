@@ -1,0 +1,30 @@
+arm    population   n 1st_delta_med    p90 1st_sent_med    p90 max_gap_med    p90 reply_ms_med folds tierB/turn site
+early  followup   20        1381.0   3055       2143.0   3747        61.5   1388       3283.5     0       1.00    0
+early  search     40        1465.5   4244         2236   5491       554.5  24832       5119.5     0       1.00    7
+fold   followup   20        1451.5   3318         2303   3758       263.5   2160       3721.0     5       1.00    0
+fold   search     40        1390.0   3276       2087.0   3558      2174.0  11053       7585.0    27       1.00   12
+today  followup   20          1461   7646         2410   8197        64.0   1214       3656.5     0       0.00    0
+today  search     40        1496.5   3575         2094   5626      1048.5  19314       5571.0     0       0.00    9
+
+early lookups, by arm and source: started / in tail / folded / kept / dropped
+  early web: answered the model's own call 5, dropped 6, folded 5, kept 16, started 27
+  early memory: kept 17, started 17
+  fold web: dropped 6, folded 19, kept 1, started 26
+  fold memory: folded 13, kept 4, started 17
+
+where each lookup's result landed, from the arm's own timings (before the text / while it was written = fold window / after it was finished = kept for 646 / never)
+  early memory: n=17 before_text 16 (94%), while_written 1 (6%), after_written 0 (0%), never 0 (0%)
+  early web: n=27 before_text 19 (70%), while_written 2 (7%), after_written 0 (0%), never 6 (22%)
+  fold memory: n=17 before_text 17 (100%), while_written 0 (0%), after_written 0 (0%), never 0 (0%)
+  fold web: n=26 before_text 18 (69%), while_written 2 (8%), after_written 0 (0%), never 6 (23%)
+
+post-fold requests: n=45 uncached median 1694 ttft median 1549.185 ms, reading 1112 tokens/s
+pairs written to /tmp/claude-1000/-home-ryan/e4d14523-303e-4486-b396-5ac43f029c2b/scratchpad/645/run/pairs-mem.txt
+
+planning's table (ms): first text / first sentence after a result / longest gap / reply; broken (silent, placeholder only); narrates the lookup
+  search   today n=40 first text 1496.5/3575 result sentence 10616/21661 (n=15) gap 1048.5/19314 reply 5571.0/45227 silent 0 placeholder 1 narrates 0
+  search   early n=40 first text 1465.5/4244 result sentence 11348.5/27731 (n=14) gap 554.5/24832 reply 5119.5/51947 silent 2 placeholder 2 narrates 0
+  search   fold  n=40 first text 1390.0/3276 result sentence 5646/11284 (n=31) gap 2174.0/11053 reply 7585.0/28756 silent 0 placeholder 3 narrates 0
+  followup today n=20 first text 1461/7646 result sentence 9997/9997 (n=1) gap 64.0/1214 reply 3656.5/10980 silent 1 placeholder 0 narrates 0
+  followup early n=20 first text 1381.0/3055 result sentence 12676/12676 (n=1) gap 61.5/1388 reply 3283.5/5099 silent 0 placeholder 0 narrates 0
+  followup fold  n=20 first text 1451.5/3318 result sentence 5498/8171 (n=5) gap 263.5/2160 reply 3721.0/6467 silent 0 placeholder 0 narrates 0

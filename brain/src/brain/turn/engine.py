@@ -115,12 +115,13 @@ from ..row_keys import (
     TOOL_LOOP_RUN_ID,
     TOOL_LOOP_SOURCE,
 )
-from ..tools import ToolContext, error_result, parse_arguments
+from ..tools import ToolContext, ToolResult, error_result, parse_arguments
 from ..tools import enrolment as _enrolment
 from ..tools.registry import READ_ONLY_TURN_LINE
 from . import binder as _binder
 from . import directive_echo, why
 from . import enrolment_wake as _enrolment_wake
+from . import late_context as _late
 from . import rows as turn_rows
 from .clock import Clock, LoopClock
 from .committed import COMMITS, KEY_UNMATCHED
@@ -143,6 +144,7 @@ from .pacing import (
     PacingConfig,
     SpeechProgress,
     cut_at_first_clause,
+    cut_at_first_sentence,
     cut_at_sentence_end,
 )
 from .played import PLAYED
@@ -439,6 +441,13 @@ NO_MORE_LOOKUPS = (
 )
 #: The plain line a second tools-free call ends in (brief 554).
 LOOKUP_UNFINISHED_LINE = "Sorry, I couldn't finish looking that up."
+#: BRIEF 645, planning's ruling (bench search 25 and 36): a turn whose early
+#: lookup was in flight never ends silent or at its placeholder. The one more
+#: step's instruction; `LOOKUP_UNFINISHED_LINE` if that says nothing either.
+LATE_ANSWER_NOW = (
+    "[system] The lookups for this turn are done. Answer him now, in a sentence "
+    "or two, from what you have. Call no tool, do not say you are checking, and "
+    "do not mention the lookup itself.")
 #: The FINAL terminal's reason when the reply ends in that line.
 LOOKUP_UNFINISHED_REASON = "lookup-unfinished"
 #: Which tools-free request a dropped call arrived on: the warning's `cause=`
@@ -715,6 +724,10 @@ class RunEngine:
         #: landed (`mind_loop.exchange_appraisal.ExchangeAppraiser.exchange`).
         #: Synchronous and non-blocking; None in a brain without a mind.
         self.exchange_done: Any = None
+        #: BRIEF 645: the early judgement, the lookups and their holding place
+        #: (`turn.late_context.LateContext`), wired by `brain.app`; None runs
+        #: every turn as before.
+        self.late_context: Any = None
         #: On every request this engine makes, continuous, burst and the
         #: tool loop's continuation alike. They must agree: `enable_thinking`
         #: adds a +38-token preamble at the HEAD of the system message
@@ -2949,8 +2962,18 @@ class RunEngine:
             #: reads taken on a worker thread WHILE recall runs, so the reply
             #: waits on nothing but the section's tokens (decision 216).
             asked = self._start_invited_reads(run)
+            #: BRIEF 645 (spec 4.1): the early judgement starts HERE, at his
+            #: turn's commit, beside the reply and never ahead of it: nothing
+            #: below waits on it (decision 216). A kept result on this turn's
+            #: subject is read while recall runs.
+            kept = self._start_late(session, run, user_turn_id)
             await self._prepare_recall(
                 run, exclude=(("turns", user_turn_id),) if user_turn_id is not None else ())
+            if self.late_context is not None:
+                self.late_context.recall_done(run)
+            if kept is not None:
+                with contextlib.suppress(Exception):
+                    await kept
             if asked is not None:
                 run.invited_mind = await self._invited_reads_done(asked)
             # Task 32 route 2, the answering half. After recall, so the ack and
@@ -3282,7 +3305,8 @@ class RunEngine:
             return await self._answer_without_tools(
                 session, run, state, reason, mark=mark, dropped=dropped)
         try:
-            return await self._tool_loop(session, run)
+            state, reason = await self._tool_loop(session, run)
+            return await self._late_answer(session, run, state, reason)
         finally:
             self._record_tool_loop(run)
             self._record_echo_guard(run)
@@ -3304,6 +3328,7 @@ class RunEngine:
             run.tool_specs = specs if with_tools else None
             run.tools_free_cause = None if with_tools else TOOLS_FREE_FINAL
             mark, dropped = len(self._written(run)), run.tool_deltas_dropped
+            run.late_pass_mark = mark
             state, reason = await self._stream_once(session, run)
             calls, run.pending_tool_calls = run.pending_tool_calls, []
             if not with_tools:
@@ -3314,6 +3339,20 @@ class RunEngine:
                 run.tool_final_no_tools = True
                 return await self._answer_without_tools(
                     session, run, state, reason, mark=mark, dropped=dropped)
+            if (not calls and run.late_fold is not None and state is not RunState.ERROR
+                    and not run.finalized and not self._closed
+                    and reason != "structural-silence"):
+                #: BRIEF 645 (spec 5): THE FOLD, a tool lap the model did not
+                #: ask for. The stream ended at a sentence boundary; the lap
+                #: is counted against the same bound.
+                if self._fold_lap(run, mark):
+                    if run.tool_iterations >= bound:
+                        run.tool_cap_hit = True
+                        run.tool_messages.append(
+                            {"role": "user",
+                             "content": TOOL_CAP_SPENT.format(max_iterations=bound)})
+                    self._arm_watchdog(session, run)
+                    continue
             if state is RunState.ERROR or run.finalized or self._closed or not calls:
                 return state, reason
             if reason == "structural-silence":
@@ -3562,7 +3601,7 @@ class RunEngine:
         ahead = await self._take_ahead(run)
         request = (self._request_for(run) if ahead is None
                    else self._request_for(run, ahead=ahead))
-        stream = self.gateway.stream_turn(request)
+        stream = self._open_stream(run, request)
         session.stream = stream
         self._arm_watchdog(session, run)
         if run.tool_iterations or run.tools_free_cause == TOOLS_FREE_LAST_STEP:
@@ -3742,7 +3781,7 @@ class RunEngine:
                 run.bursts += 1
                 before = run.completion_tokens or 0
                 before_prompt = run.prompt_tokens or 0
-                stream = self.gateway.stream_turn(request)
+                stream = self._open_stream(run, request)
                 session.stream = stream
                 parts: list[str] = []
                 try:
@@ -3799,7 +3838,7 @@ class RunEngine:
                 else:
                     head, carry = cut_at_sentence_end(carry + text)
                     prefix += head
-                if done:
+                if done or run.late_fold is not None:
                     break
         finally:
             self._disarm_watchdog(run)
@@ -3906,7 +3945,10 @@ class RunEngine:
             # cut off mid-reply, and its usage block never arrived, so
             # `produced` is an estimate and cannot be compared to the ceiling.
             done = not aborted and (not text or produced < take)
-            if done or budget <= 0 or run.finalized or self._closed:
+            if done or budget <= 0 or run.finalized or self._closed \
+                    or run.late_fold is not None:
+                #: BRIEF 645: a fold cut request 1 at a sentence end; the
+                #: tool loop folds and continues (no hold, no request 2).
                 self._release_head_before_tools(run)
                 return self._terminal_for(session, run)
 
@@ -4237,7 +4279,7 @@ class RunEngine:
         run.bursts += 1
         before = run.completion_tokens or 0
         before_prompt = run.prompt_tokens or 0
-        stream = self.gateway.stream_turn(request)
+        stream = self._open_stream(run, request)
         session.stream = stream
         # D-E2: request 2 of the hold path continues an assistant message the
         # engine has already spoken. `continue_final_message` is supposed to
@@ -4866,7 +4908,7 @@ class RunEngine:
         # exactly `calls` being non-empty.
         self._flush_think(session, run)
         declined = self._flush_hold(
-            session, run, mid_run=bool(run.pending_tool_calls))
+            session, run, mid_run=bool(run.pending_tool_calls) or run.late_fold is not None)
         if declined:
             # Rules 4, "Whole-turn SILENT test": the head never became speech.
             # `engine.py:1444-1456`: a SILENT on a direct turn is a misfire,
@@ -5367,6 +5409,11 @@ class RunEngine:
             #: BRIEF 641: the invited reads, named only when there are some.
             if run.invited_mind is not None:
                 own_tail["invited"] = run.invited_mind
+            #: BRIEF 645: what was looked up early, named only when there is
+            #: some, so an assembler double that predates it builds.
+            late = _late_tail_of(self, run)
+            if late:
+                own_tail["late"] = late
             built = self.assembler.build(
                 user_text,
                 recall=run.recall_block,
@@ -5396,6 +5443,9 @@ class RunEngine:
             asked = getattr(built, "invited", None)
             run.invited = dict(asked) if isinstance(asked, Mapping) else None
         else:
+            late = _late_tail_of(self, run)
+            if late:
+                user_text = f"{late}\n\n{user_text}"
             messages = list(
                 apply_system_context([{"role": "user", "content": user_text}], directive)
             )
@@ -5738,6 +5788,9 @@ class RunEngine:
         refusal = self._not_offered(run, call.name)
         if refusal is not None:
             return refusal
+        answered = await self._answered_early(run, call)
+        if answered is not None:
+            return answered
         if (call.name in TIER_B_TOOLS
                 and getattr(run.turn, "trigger", None) == INNER_LIFE_TRIGGER):
             #: BRIEF 598 (decision 215): the look is deferrable work. Aborted
@@ -5756,12 +5809,25 @@ class RunEngine:
 
     async def _execute_tool_now(self, session: _Session, run: Run, call: Any) -> Any:
         """`_execute_tool`'s body: the context and the registry's call."""
-        context = ToolContext(
+        context = self._tool_context(session, run)
+        try:
+            return await self.tools.execute(call.name, call.arguments_json, context)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - tool errors are results (plan 432)
+            log.exception("tool %s failed outside the registry's own guard", call.name)
+            return error_result(call.name, f"{type(exc).__name__}: {exc}")
+
+    def _tool_context(self, session: _Session, run: Run, *, watched: bool = True) -> Any:
+        """The `ToolContext` a call of this run is handed. `watched=False` is
+        BRIEF 645's early lookup: it runs beside the reply, not inside a lap,
+        so it does not re-arm the run's inactivity watchdog."""
+        return ToolContext(
             store=self.store,
             gateway=self.gateway,
             session_id=run.session_id,
             run_id=run.run_id,
-            progress=lambda: self._tool_progress(session, run),
+            progress=(lambda: self._tool_progress(session, run)) if watched else None,
             #: TASK 177: the wall. From this task the OFFER is the full list
             #: on every turn, so this flag is the only thing standing between
             #: a turn the robot started itself and a tool that changes the
@@ -5774,13 +5840,6 @@ class RunEngine:
             #: BRIEF 621: its goal's empty or lost searches, not made again.
             searched_empty=tuple(getattr(run.turn, "searched_empty", ()) or ()),
         )
-        try:
-            return await self.tools.execute(call.name, call.arguments_json, context)
-        except asyncio.CancelledError:
-            raise
-        except Exception as exc:  # noqa: BLE001 - tool errors are results (plan 432)
-            log.exception("tool %s failed outside the registry's own guard", call.name)
-            return error_result(call.name, f"{type(exc).__name__}: {exc}")
 
     async def _wait_to_start(self, session: _Session, run: Run) -> None:
         """BRIEF 596: an inner-life pass's Tier B look waits out the hold.
@@ -6062,6 +6121,205 @@ class RunEngine:
 
     # ---------------------------------------------------------------- recall
 
+    # ------------------------------------------ BRIEF 645: late context
+
+    def _late_serves(self, run: Run) -> bool:
+        """His voice or web turn, asking and not a pass: the turns 645 serves."""
+        turn = run.turn
+        return (_turn_source(turn) in ("voice", "web")
+                and turn.trigger != INNER_LIFE_TRIGGER
+                and not getattr(turn, "pass_kind", None)
+                and not self._read_only(run))
+
+    def _start_late(self, session: _Session, run: Run,
+                    user_turn_id: int | None) -> asyncio.Task[Any] | None:
+        """BRIEF 645 (spec 4.1): the early judgement, started and not awaited.
+        Returns the kept-results read (`LateContext.prepare`) to await after
+        recall, or None. Never raises."""
+        late = self.late_context
+        if late is None or self.tools is None or not self._late_serves(run):
+            return None
+        try:
+            lines = self._late_lines(run.session_id, user_turn_id)
+
+            async def execute(name: str, arguments_json: str) -> Any:
+                return await self.tools.execute(
+                    name, arguments_json, self._tool_context(session, run, watched=False))
+
+            late.start(run, execute=execute, lines=lines)
+            return asyncio.ensure_future(late.prepare(run))
+        except Exception:  # noqa: BLE001 - a lookup never costs the turn
+            log.exception("late context: run %s started no judgement", run.run_id)
+            return None
+
+    def _late_lines(self, session_id: str, user_turn_id: int | None) -> list[str]:
+        """The last few lines of this session's conversation before his turn,
+        oldest first, as the judgement reads them."""
+        try:
+            where: dict[str, Any] = {"session_id": session_id}
+            if user_turn_id is not None:
+                where["id"] = {"<": int(user_turn_id)}
+            rows = self.store.query("turns", where=where, order="id desc",
+                                    limit=_late.HISTORY_LINES)
+        except Exception:  # noqa: BLE001 - no lines is a judgement on his words
+            return []
+        out = []
+        for row in reversed(rows):
+            text = str(row.get("text") or "").strip()
+            if text:
+                who = "the robot" if row.get("role") == "assistant" else "the person"
+                out.append(f"{who}: {text}")
+        return out
+
+    def _open_stream(self, run: Run, request: TurnRequest) -> Any:
+        """The request's stream; while a lookup of this run may still land and
+        a lap is left to fold it into, watched for the fold (`_fold_watch`)."""
+        stream = self.gateway.stream_turn(request)
+        late = self.late_context
+        if (late is None or not run.tool_specs
+                or run.tool_iterations >= self.iteration_bound(run)
+                or not late.active(run)):
+            return stream
+        return self._fold_watch(run, stream)
+
+    async def _fold_watch(self, run: Run, stream: Any) -> Any:
+        """BRIEF 645 (spec 5, the boundary): once a result of this run has
+        landed, the stream is ended at the NEXT SENTENCE BOUNDARY of what is
+        written from then on: the sentence in progress is finished and handed
+        to the voice, the text after the boundary is dropped unspoken, and
+        `run.late_fold` names the result for `_tool_loop`'s fold lap. Every
+        delta before that passes through untouched."""
+        late = self.late_context
+        armed: Any = None
+        acc = ""
+        try:
+            async for delta in stream:
+                if not isinstance(delta, TextDelta):
+                    yield delta
+                    continue
+                if armed is None:
+                    armed = late.fold_due(run) if late is not None else None
+                if armed is None:
+                    yield delta
+                    continue
+                before = acc
+                acc += delta.text
+                head, _rest = cut_at_first_sentence(acc)
+                if not head:
+                    yield delta
+                    continue
+                run.late_fold = armed
+                part = head[len(before):]
+                if part:
+                    yield TextDelta(text=part)
+                return
+        finally:
+            with contextlib.suppress(Exception):
+                await stream.aclose()
+
+    def _fold_lap(self, run: Run, mark: int) -> bool:
+        """BRIEF 645 (spec 5, the mechanism): the conversation extended as a
+        tool lap extends it -- one assistant message with the text written so
+        far and a synthetic `early_lookup` call, one `tool` message with the
+        guarded result -- so the next request is the continuous one a tool lap
+        uses, the cache covers everything before the new messages, and the
+        "already said" line and the echo guard apply unchanged. False when the
+        result was used elsewhere in the meantime (it is never used twice)."""
+        lookup, run.late_fold = run.late_fold, None
+        late = self.late_context
+        text = late.fold(run, lookup) if late is not None else None
+        if not text:
+            return False
+        run.tool_iterations += 1
+        run.late_folds += 1
+        call = ToolCallDelta(
+            id=f"early_{lookup.ident}", name=_late.EARLY_LOOKUP,
+            arguments_json=json.dumps({"source": lookup.source, "query": lookup.query}))
+        assistant = self._assistant_tool_message(run, [call], self._written(run)[mark:])
+        run.tool_messages.append(assistant)
+        run.tool_messages.append({"role": "tool",
+                                  "tool_call_id": _tool_call_id(call, run.tool_iterations, 0),
+                                  "content": text})
+        self._tell_it_was_said(run, assistant)
+        return True
+
+    def _said_nothing(self, run: Run) -> bool:
+        """Nothing spoken, or only the opening promise ("One moment, checking.")."""
+        speech = parse_reply(self._written(run), head=True)[0].strip()
+        if not speech:
+            return True
+        _head, rest = cut_at_first_sentence(speech + " ")
+        if rest.strip():
+            return False
+        #: The tools' own spoken placeholders count ("One moment, checking." is
+        #: `web_search`'s, and `opens_with_promise` does not read it as one).
+        lines = set()
+        for name in (self.tools.names() if self.tools is not None else ()):
+            line = _placeholder_for(self.tools.get(name))
+            if line:
+                lines.add(line.casefold())
+        return opens_with_promise(speech) or speech.casefold() in lines
+
+    async def _late_answer(self, session: _Session, run: Run, state: RunState,
+                           reason: str) -> tuple[RunState, str]:
+        """BRIEF 645, planning's ruling: a turn whose early lookup was in flight
+        never ends silent or at its placeholder (bench search 36: a fold, five
+        laps, SILENT; search 25: seven requests ending at "One moment,
+        checking."). One more tools-free step told to answer now; if it says
+        nothing either, `LOOKUP_UNFINISHED_LINE`. Every other turn, and every
+        turn that said something, is returned as it was."""
+        late = self.late_context
+        if (late is None or state in (RunState.ERROR, RunState.ABORTED) or run.finalized
+                or self._closed or not self._late_serves(run) or not late.wanted(run)
+                or not self._said_nothing(run)):
+            return state, reason
+        said = self._written(run)[run.late_pass_mark:]
+        if said:
+            run.tool_messages.append({"role": "assistant", "content": said})
+        run.tool_messages.append({"role": "user", "content": LATE_ANSWER_NOW})
+        run.tool_specs = None
+        run.tools_free_cause = TOOLS_FREE_LAST_STEP
+        state, reason = await self._stream_continuous(session, run)
+        run.pending_tool_calls = []
+        if state is RunState.ERROR or run.finalized or self._closed:
+            return state, reason
+        if self._said_nothing(run):
+            return self._say_lookup_unfinished(session, run)
+        return state, reason
+
+    async def _answered_early(self, run: Run, call: Any) -> Any:
+        """BRIEF 645 (spec 4.2): the model's own `web_search` for what an early
+        search has in flight or back is handed that search, and no second one
+        is made. None otherwise."""
+        late = self.late_context
+        if late is None or call.name != "web_search":
+            return None
+        t0 = self.clock.now()
+        try:
+            body = await late.answer_call(run, call.name, call.arguments_json)
+        except Exception:  # noqa: BLE001 - the model's own call then runs
+            log.debug("late context: the early search could not answer", exc_info=True)
+            return None
+        if body is None:
+            return None
+        return ToolResult(name=call.name, arguments=call.arguments_json, result=body,
+                          ms=int((self.clock.now() - t0) * 1000))
+
+    def _record_late(self, run: Run) -> None:
+        """BRIEF 645: the reply's last token -- what it did not use is kept
+        (646's window) -- and the run's one `late_context` ledger row."""
+        late = self.late_context
+        if late is None:
+            return
+        try:
+            late.reply_done(run)
+            row = late.row(run)
+            if row is not None:
+                self.store.append("ledger", {"source": _late.LEDGER_SOURCE, "json": row},
+                                  writer=self.writer)
+        except Exception:  # noqa: BLE001 - a record never costs the turn
+            log.exception("late context: the row of %s was not stored", run.run_id)
+
     async def _prepare_recall(
         self, run: Run, *, exclude: tuple[tuple[str, int], ...] = ()
     ) -> None:
@@ -6264,6 +6522,7 @@ class RunEngine:
         self._record_thinking(run)
         self._record_pacing(run)
         self._record_recall(run)
+        self._record_late(run)
         if not held:
             self._record_aborted(run, state, reason, origin)
         self._append_run_row(run, state)
@@ -7072,6 +7331,22 @@ def note_in_instruction_position(turn: Turn) -> tuple[str, str]:
     if not note:
         return "", directive
     return "", f"{note}\n\n{directive}" if directive.strip() else note
+
+
+def _late_tail_of(engine: Any, run: Any) -> str:
+    """BRIEF 645 (spec 3, window 1): the run's late-context tail, read ONCE at
+    its first build, so every request of the reply carries the same tail
+    bytes. Through `getattr`, because `_messages_for` is also called on an
+    engine double and a run double that predate 645 (they get "")."""
+    held = getattr(run, "late_tail", None)
+    if held is None:
+        late = getattr(engine, "late_context", None)
+        serves = getattr(engine, "_late_serves", None)
+        held = (late.tail_for(run) if late is not None and callable(serves)
+                and serves(run) else "")
+        with contextlib.suppress(Exception):
+            run.late_tail = held
+    return held
 
 
 def _speak_any(text: str) -> bool:

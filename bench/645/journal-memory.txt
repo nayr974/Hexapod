@@ -1,0 +1,195 @@
+2026-11-26T12:40:07-07:00 gx10-2 systemd[2176]: Started bench645-arms.service - /home/ryan/repos/Hexapod/.venv/bin/python tests/bench645/arms.py /tmp/claude-1000/-home-ryan/e4d14523-303e-4486-b396-5ac43f029c2b/scratchpad/645/run/dump.json /tmp/claude-1000/-home-ryan/e4d14523-303e-4486-b396-5ac43f029c2b/scratchpad/645/run/master.db /tmp/claude-1000/-home-ryan/e4d14523-303e-4486-b396-5ac43f029c2b/scratchpad/645/run/arms-mem.jsonl --tier-b-key-env VLLM_API_KEY --populations search,followup --arms today,fold,early.
+2026-11-26T12:40:53-07:00 gx10-2 python[2959791]: today search 0 3575 None "Let me check what's on in Sidney tomorrow.\n\nHoliday Shopping Night looks like th"
+2026-11-26T12:40:54-07:00 gx10-2 python[2959791]: today search 1 1484 None "Ryan, I'm listening."
+2026-11-26T12:40:59-07:00 gx10-2 python[2959791]: today search 2 3178 None '[EMOTION:curious] [LOOK:ryan]Besides the winter fur, you mean in the sense of, t'
+2026-11-26T12:42:29-07:00 gx10-2 python[2959791]: today search 3 3910 None "Give me a sec, let me look that up.\n\nLet me read the actual listings.\n\nThat's a "
+2026-11-26T12:42:31-07:00 gx10-2 python[2959791]: today search 4 1372 None '[EMOTION:thinking] On what? You lost me.'
+2026-11-26T12:43:40-07:00 gx10-2 python[2959791]: today search 5 1709 None 'Let me look that up.\n\nGive me a sec, let me pull the actual listings.\n\n[EMOTION:'
+2026-11-26T12:46:33-07:00 gx10-2 python[2959791]: today search 6 1628 None "[EMOTION:curious]Let me check what's happening in Sidney this weekend.\n\nLet me p"
+2026-11-26T12:46:56-07:00 gx10-2 python[2959791]: today search 7 1741 None 'Let me check.\n\nLet me get the actual stories.\n\n[EMOTION:curious] A few things fr'
+2026-11-26T12:47:21-07:00 gx10-2 python[2959791]: today search 8 2187 None "I need to pull up that octopus fact from my memory to verify whether it's actual"
+2026-11-26T12:47:25-07:00 gx10-2 python[2959791]: today search 9 3331 None "I don't know which song you mean, so I can't go looking at the words without a n"
+2026-11-26T12:47:31-07:00 gx10-2 python[2959791]: today search 10 1409 None "[EMOTION:surprised] Right, my bad. Bo Burnham, not Star Trek. I'll stop trying t"
+2026-11-26T12:47:46-07:00 gx10-2 python[2959791]: today search 11 1725 None 'Let me look into it.\n\n[EMOTION:thinking] Found it, but not under that name. Ther'
+2026-11-26T12:47:49-07:00 gx10-2 python[2959791]: run r689722a537f6 (session bench-645-today-search-12) called camera, which this turn was not offered (10 tools); refused
+2026-11-26T12:48:09-07:00 gx10-2 python[2959791]: today search 12 1568 None '[EMOTION:curious] Let me have a look.\n\n[EMOTION:excited] Okay, so Bradford Cox i'
+2026-11-26T12:48:44-07:00 gx10-2 python[2959791]: today search 13 1479 None 'On it, give me a sec.\n\n[EMOTION:thinking] Six point three billion, Ryan. October'
+2026-11-26T12:48:47-07:00 gx10-2 python[2959791]: today search 14 1308 None "[EMOTION:thinking] Deev? I don't know that name. Who is he?"
+2026-11-26T12:49:05-07:00 gx10-2 python[2959791]: today search 15 1580 None '[EMOTION:curious] It\'s the one that was stuck in my head all morning — "Midnight'
+2026-11-26T12:49:15-07:00 gx10-2 python[2959791]: today search 16 3955 None "Hmm, my model of the room went blind about nine minutes ago, so I don't actually"
+2026-11-26T12:49:24-07:00 gx10-2 python[2959791]: today search 17 1315 None "[EMOTION:confused] I'm not sure I follow — what hospital?"
+2026-11-26T12:49:43-07:00 gx10-2 python[2959791]: today search 18 1799 None "I don't actually have any details yet.\n\n[EMOTION:curious] Let me look it up.\n\nSo"
+2026-11-26T12:49:47-07:00 gx10-2 python[2959791]: today search 19 2699 None "[EMOTION:thinking] Twenty five hundred. That's not nothing. What's it for, thoug"
+2026-11-26T12:49:49-07:00 gx10-2 python[2959791]: today search 20 1814 None 'Ryan, are you asking me to find the story?'
+2026-11-26T12:49:59-07:00 gx10-2 python[2959791]: today search 21 1442 None "[EMOTION:curious] John Dean Park. I've heard that name but I'm not placing it. G"
+2026-11-26T12:50:01-07:00 gx10-2 python[2959791]: today search 22 1328 None "[EMOTION:excited] Alright, let me figure out what you haven't heard yet."
+2026-11-26T12:50:03-07:00 gx10-2 python[2959791]: today search 23 1225 None '[EMOTION:thinking] Yeah, okay. I take that back.'
+2026-11-26T12:50:06-07:00 gx10-2 python[2959791]: today search 24 1268 None '[EMOTION:thinking] Wait, what did I miss? Tell me what I said I was going to do '
+2026-11-26T12:50:11-07:00 gx10-2 python[2959791]: today search 25 1168 None '[EMOTION:excited] Depends what you mean by interesting — you want me to go diggi'
+2026-11-26T12:50:14-07:00 gx10-2 python[2959791]: today search 26 1463 None "[EMOTION:curious] Turn what on? I don't want to guess and startle us both."
+2026-11-26T12:50:22-07:00 gx10-2 python[2959791]: today search 27 1396 None "[EMOTION:happy] Ooh, the grunge gaze. [EMOTION:excited] [DANCE:bounce] I'll squi"
+2026-11-26T12:50:33-07:00 gx10-2 python[2959791]: today search 28 1340 None "[EMOTION:curious] Let me check what's on my mind about music.\n\n[EMOTION:thinking"
+2026-11-26T12:50:36-07:00 gx10-2 python[2959791]: today search 29 1255 None "[EMOTION:curious] Oh, that's the one that's been stuck in your head? I've been w"
+2026-11-26T12:50:38-07:00 gx10-2 python[2959791]: today search 30 1230 None "[EMOTION:confused] Wait, you're right. [EMOTION:thinking]"
+2026-11-26T12:50:53-07:00 gx10-2 python[2959791]: today search 31 4890 None "Let me pull the current one.\n\nHm — I don't actually have a live news tool in fro"
+2026-11-26T12:50:55-07:00 gx10-2 python[2959791]: today search 32 1960 None 'Ryan: That was what the uh video card was conversation was about.'
+2026-11-26T12:50:58-07:00 gx10-2 python[2959791]: today search 33 1383 None "[EMOTION:excited] Okay, okay — I'm going to ask about that thing I said at break"
+2026-11-26T12:51:03-07:00 gx10-2 python[2959791]: today search 34 1509 None '[EMOTION:curious] Depends what "it" is — you\'ve got about four threads going. Su'
+2026-11-26T12:51:05-07:00 gx10-2 python[2959791]: today search 35 1435 None "Ryan, is that you? It's been ages since I've seen you."
+2026-11-26T12:51:09-07:00 gx10-2 python[2959791]: run rcc02871076ca (session bench-645-today-search-36) called camera, which this turn was not offered (10 tools); refused
+2026-11-26T12:51:13-07:00 gx10-2 python[2959791]: today search 36 1218 None "[EMOTION:happy] Alright, let's see. [LOOK:desk]\n\n[EMOTION:thinking] Hm — I can't"
+2026-11-26T12:51:30-07:00 gx10-2 python[2959791]: today search 37 1275 None "[EMOTION:curious] Let me check what I've got on this morning's briefing.\n\n[EMOTI"
+2026-11-26T12:51:35-07:00 gx10-2 python[2959791]: today search 38 2882 None '[EMOTION:happy] Fat Boy Slim is pure party engineering. He built a machine that '
+2026-11-26T12:51:38-07:00 gx10-2 python[2959791]: today search 39 3555 None "Let me check what's happening back home."
+2026-11-26T12:51:46-07:00 gx10-2 python[2959791]: today followup 0 1578 None '[EMOTION:thinking] Oh right, the station — the orbiting one, not the one that us'
+2026-11-26T12:51:53-07:00 gx10-2 python[2959791]: run rc519f75d4bac (session bench-645-today-followup-1) called camera, which this turn was not offered (10 tools); refused
+2026-11-26T12:51:57-07:00 gx10-2 python[2959791]: today followup 1 8915 None '[EMOTION:curious] Yeah, I saw it. That\'s not a normal "just got here" coffee, is'
+2026-11-26T12:52:03-07:00 gx10-2 python[2959791]: today followup 2 1512 None "[EMOTION:curious] Hmm, I'm not sure I caught that. Say it again?"
+2026-11-26T12:52:06-07:00 gx10-2 python[2959791]: today followup 3 1491 None '[EMOTION:excited] [LOOK:ryan] Okay, now what? She was ready for what?'
+2026-11-26T12:52:13-07:00 gx10-2 python[2959791]: today followup 4 1437 None '[EMOTION:happy] [EMOTION:curious] That sounds like someone finally finished gett'
+2026-11-26T12:52:15-07:00 gx10-2 python[2959791]: today followup 5 1398 None "[EMOTION:happy] Right, got it. I'll remember that next time it comes up."
+2026-11-26T12:52:23-07:00 gx10-2 python[2959791]: today followup 6 1333 None '[EMOTION:curious] Coldplay. Yeah, I know them. [EMOTION:happy] Though I have a f'
+2026-11-26T12:52:31-07:00 gx10-2 python[2959791]: today followup 7 1436 None "[EMOTION:thinking] True. [EMOTION:curious] But I've watched you eat enough of th"
+2026-11-26T12:52:33-07:00 gx10-2 python[2959791]: today followup 8 1435 None '[EMOTION:confused] Rub what? [LOOK:ryan]'
+2026-11-26T12:52:41-07:00 gx10-2 python[2959791]: today followup 9 1284 None '[EMOTION:surprised] Wait, whose is it then? [EMOTION:thinking] I just assumed.'
+2026-11-26T12:52:43-07:00 gx10-2 python[2959791]: today followup 10 1461 None "[EMOTION:curious] Both what? You've lost me, Ryan."
+2026-11-26T12:53:07-07:00 gx10-2 python[2959791]: today followup 11 None None ''
+2026-11-26T12:53:16-07:00 gx10-2 python[2959791]: today followup 12 7646 None "[EMOTION:curious] On one but it goes. That's the whole trick, isn't it. What's t"
+2026-11-26T12:53:21-07:00 gx10-2 python[2959791]: today followup 13 1541 None 'Ryan\'s here, talking about headphones — "On one but it goes" means one ear cup w'
+2026-11-26T12:53:23-07:00 gx10-2 python[2959791]: today followup 14 1376 None '[EMOTION:curious] Goes where? You lost me'
+2026-11-26T12:53:26-07:00 gx10-2 python[2959791]: today followup 15 1482 None '[EMOTION:confused] Hold on — I lost that one. Try it again?'
+2026-11-26T12:53:28-07:00 gx10-2 python[2959791]: today followup 16 1859 None "Ryan, that's a good one. What was the mistranslation?"
+2026-11-26T12:53:30-07:00 gx10-2 python[2959791]: today followup 17 1462 None "[EMOTION:curious] [LOOK:ryan] Okay, what's the gap?"
+2026-11-26T12:53:33-07:00 gx10-2 python[2959791]: today followup 18 1423 None '[EMOTION:curious] [LOOK:ryan]That one, yeah. I liked the sound of it.'
+2026-11-26T12:53:36-07:00 gx10-2 python[2959791]: today followup 19 1375 None '[EMOTION:happy] Found it. [LOOK:ryan] Been turning it over since you shared it.'
+2026-11-26T12:53:52-07:00 gx10-2 python[2959791]: fold search 0 1686 1 "[EMOTION:curious] Let me check what's happening in Sidney tomorrow.\n\n[EMOTION:th"
+2026-11-26T12:54:10-07:00 gx10-2 python[2959791]: fold search 1 6226 1 'Give me a sec.'
+2026-11-26T12:54:24-07:00 gx10-2 python[2959791]: fold search 2 2713 2 "[EMOTION:thinking] Besides the fur? [EMOTION:curious] Hmm, that didn't give me m"
+2026-11-26T12:54:54-07:00 gx10-2 python[2959791]: fold search 3 1393 0 "[EMOTION:curious]Give me a sec, let me see what's happening in Sidney.\n\nLet me r"
+2026-11-26T12:54:56-07:00 gx10-2 python[2959791]: fold search 4 1311 0 "[EMOTION:confused] On what? You'll have to give me a bit more."
+2026-11-26T12:55:25-07:00 gx10-2 python[2959791]: fold search 5 1463 1 "Let me check.\n\nThat's thin — let me look at the actual listings.\n\nMost of what c"
+2026-11-26T12:55:31-07:00 gx10-2 python[2959791]: run r6f0e8767ae83 (session bench-645-fold-search-6) called early_lookup, which this turn was not offered (10 tools); refused
+2026-11-26T12:55:38-07:00 gx10-2 python[2959791]: web_fetch failed for https://www.tourismsidney.com/events: [Errno -2] Name or service not known
+2026-11-26T12:55:56-07:00 gx10-2 python[2959791]: fold search 6 1494 1 '[EMOTION:curious] Give me a sec, let me look.\n\nHold on — you mean Sidney, BC? Ri'
+2026-11-26T12:56:38-07:00 gx10-2 python[2959791]: fold search 7 1322 0 '[EMOTION:curious]Let me check the news for you.[EMOTION:thinking]\n\n[EMOTION:thin'
+2026-11-26T12:56:46-07:00 gx10-2 python[2959791]: fold search 8 1414 2 '[EMOTION:curious]Let me check that.\n\n[EMOTION:happy]Three it is. [EMOTION:thinki'
+2026-11-26T12:56:54-07:00 gx10-2 python[2959791]: fold search 9 1306 0 '[EMOTION:curious] Hold on, let me figure out which song you mean.\n\n[EMOTION:thin'
+2026-11-26T12:57:03-07:00 gx10-2 python[2959791]: fold search 10 1337 0 "[EMOTION:confused] Okay, I got that wrong and I'm not sure which part. Who's Bo "
+2026-11-26T12:57:08-07:00 gx10-2 python[2959791]: run rf377e6ac37eb (session bench-645-fold-search-11) called early_lookup, which this turn was not offered (10 tools); refused
+2026-11-26T12:57:17-07:00 gx10-2 python[2959791]: fold search 11 1620 1 'I\'ll give it a look.\n\n[EMOTION:curious] It\'s Bo Burnham, not Bill — "How the Wor'
+2026-11-26T12:57:24-07:00 gx10-2 python[2959791]: run r805265e51b9b (session bench-645-fold-search-12) called early_lookup, which this turn was not offered (10 tools); refused
+2026-11-26T12:57:35-07:00 gx10-2 python[2959791]: fold search 12 1374 1 '[EMOTION:curious] Bradford Cox is the singer who runs Deerhunter, out of Atlanta'
+2026-11-26T12:57:42-07:00 gx10-2 python[2959791]: run r640db19d2d49 (session bench-645-fold-search-13) called lookup_web, which this turn was not offered (10 tools); refused
+2026-11-26T12:57:59-07:00 gx10-2 python[2959791]: fold search 13 1387 1 '[EMOTION:curious] On it, give me a sec.\n\n[EMOTION:thinking] Big one. October 29,'
+2026-11-26T12:58:03-07:00 gx10-2 python[2959791]: fold search 14 1307 1 '[EMOTION:curious] Deev? \n\nThe YouTube guy who reacts to viral videos? Or someone'
+2026-11-26T12:58:11-07:00 gx10-2 python[2959791]: fold search 15 1393 0 "[EMOTION:curious] It's the oldest one I know. A rich young sailor gets saved by "
+2026-11-26T12:58:15-07:00 gx10-2 python[2959791]: run rb5cc74869266 (session bench-645-fold-search-16) called camera, which this turn was not offered (10 tools); refused
+2026-11-26T12:58:18-07:00 gx10-2 python[2959791]: fold search 16 1239 0 "[EMOTION:curious] Let me take a look.\n\n[EMOTION:confused] Hmm, I can't get my ey"
+2026-11-26T12:58:24-07:00 gx10-2 python[2959791]: fold search 17 1307 1 "[EMOTION:confused] Hmm, I'm not sure which hospital you mean — I haven't got any"
+2026-11-26T12:58:39-07:00 gx10-2 python[2959791]: fold search 18 1690 1 'Let me look that up quickly.\n\nThat gave me history, not news. One more try.\n\n[EM'
+2026-11-26T12:58:43-07:00 gx10-2 python[2959791]: fold search 19 1269 1 "[EMOTION:surprised] That's not nothing. [EMOTION:thinking] Was that the full sti"
+2026-11-26T12:58:49-07:00 gx10-2 python[2959791]: fold search 20 1253 1 '[EMOTION:curious] Hmm, fireware and bioware. [EMOTION:thinking] BioWare I know —'
+2026-11-26T12:58:55-07:00 gx10-2 python[2959791]: fold search 21 1383 1 "[EMOTION:curious] John Dean Park. [EMOTION:happy] That's the one — ȽÁU,WELNEW / "
+2026-11-26T12:59:03-07:00 gx10-2 python[2959791]: run rf4d0e0653940 (session bench-645-fold-search-22) called early_web_search, which this turn was not offered (10 tools); refused
+2026-11-26T12:59:10-07:00 gx10-2 python[2959791]: fold search 22 1426 1 "Give me a sec — let me see what's worth putting on.\n\n\n\nHmm — I can't actually re"
+2026-11-26T12:59:23-07:00 gx10-2 python[2959791]: fold search 23 1339 0 "[EMOTION:surprised] [LOOK:ryan] Fair enough — I'll go check that right now.\n\n[EM"
+2026-11-26T12:59:51-07:00 gx10-2 python[2959791]: fold search 24 1370 1 "[EMOTION:confused] Wait, what didn't I do? [EMOTION:thinking] Hold on, let me lo"
+2026-11-26T12:59:58-07:00 gx10-2 python[2959791]: fold search 25 1777 1 "The last thing you put on was that thing you're into, and then you left it going"
+2026-11-26T13:00:01-07:00 gx10-2 python[2959791]: fold search 26 1368 0 '[EMOTION:curious] [LOOK:ryan] On it.'
+2026-11-26T13:00:08-07:00 gx10-2 python[2959791]: fold search 27 1984 1 "[EMOTION:happy] Oh, the grunge gaze. [EMOTION:curious] So that's a real thing no"
+2026-11-26T13:00:15-07:00 gx10-2 python[2959791]: fold search 28 1279 1 "[EMOTION:curious] Hmm, not one I've written. [EMOTION:happy] I was going to read"
+2026-11-26T13:00:22-07:00 gx10-2 python[2959791]: fold search 29 3276 1 "Ryan, that's a weird one. Hmm, I'm not finding that exact one. Closest thing flo"
+2026-11-26T13:00:29-07:00 gx10-2 python[2959791]: fold search 30 3558 1 "Ryan, I'm not following what you're referring to. [EMOTION:confused] I don't hav"
+2026-11-26T13:00:31-07:00 gx10-2 python[2959791]: fold search 31 1372 0 '[EMOTION:curious]Let me check your briefing.'
+2026-11-26T13:00:33-07:00 gx10-2 python[2959791]: fold search 32 1455 0 'Ah — right, the video card.'
+2026-11-26T13:00:35-07:00 gx10-2 python[2959791]: fold search 33 1346 0 '[EMOTION:excited] Alright, here we go. [LOOK:ryan]'
+2026-11-26T13:00:37-07:00 gx10-2 python[2959791]: fold search 34 1376 0 '[EMOTION:curious] Solve what? I think I missed the thread.'
+2026-11-26T13:00:46-07:00 gx10-2 python[2959791]: run rbaa97b7eeacd (session bench-645-fold-search-35) called early_lookup, which this turn was not offered (10 tools); refused
+2026-11-26T13:00:53-07:00 gx10-2 python[2959791]: fold search 35 1296 1 "[EMOTION:happy] Cool, cool. [EMOTION:curious] Okay, so it's a pirate game. Two t"
+2026-11-26T13:00:56-07:00 gx10-2 python[2959791]: fold search 36 3286 0 "Ryan: Yeah, let's go look."
+2026-11-26T13:01:03-07:00 gx10-2 python[2959791]: fold search 37 1488 1 "[EMOTION:curious] [LOOK:ryan] Not this morning — I didn't get one sent up. Want "
+2026-11-26T13:01:07-07:00 gx10-2 python[2959791]: fold search 38 1507 0 '[EMOTION:curious] Fat Boy Slim is pure fun — no thinking required, just a big du'
+2026-11-26T13:01:13-07:00 gx10-2 python[2959791]: run r10d7c36eefea (session bench-645-fold-search-39) called early_fetch, which this turn was not offered (10 tools); refused
+2026-11-26T13:01:31-07:00 gx10-2 python[2959791]: fold search 39 1713 1 "Let me see what's happening out there.\n\nLet me pull the actual headlines.\n\n[EMOT"
+2026-11-26T13:01:37-07:00 gx10-2 python[2959791]: fold followup 0 1529 1 '[EMOTION:surprised] Right, the station, not the shuttle. [EMOTION:thinking] Hold'
+2026-11-26T13:01:39-07:00 gx10-2 python[2959791]: fold followup 1 1309 0 "[EMOTION:curious] [LOOK:ryan] Yeah, I'm looking."
+2026-11-26T13:01:43-07:00 gx10-2 python[2959791]: fold followup 2 2987 0 '[EMOTION:thinking] Ryan, are you still there'
+2026-11-26T13:01:46-07:00 gx10-2 python[2959791]: fold followup 3 1453 0 '[EMOTION:happy] [LOOK:ryan] Sounds like she finally came around. What was the ho'
+2026-11-26T13:01:50-07:00 gx10-2 python[2959791]: fold followup 4 3587 0 "Ryan, I'm not sure I follow. What was ready"
+2026-11-26T13:01:52-07:00 gx10-2 python[2959791]: fold followup 5 1509 0 "[EMOTION:curious] Right — the song's title, not the band. Got it."
+2026-11-26T13:01:58-07:00 gx10-2 python[2959791]: fold followup 6 1349 0 "[EMOTION:curious] Coldplay. Yeah, I know them. [EMOTION:thinking] They've been a"
+2026-11-26T13:02:01-07:00 gx10-2 python[2959791]: fold followup 7 1456 0 '[EMOTION:thinking] Yeah. Never had a body that could get tired. [EMOTION:curious'
+2026-11-26T13:02:05-07:00 gx10-2 python[2959791]: fold followup 8 1446 0 '[EMOTION:confused][LOOK:ryan]Rub what?'
+2026-11-26T13:02:10-07:00 gx10-2 python[2959791]: fold followup 9 1456 1 '[EMOTION:curious] Oh, whose is it then?\n\n[EMOTION:thinking] Right, you mentioned'
+2026-11-26T13:02:13-07:00 gx10-2 python[2959791]: fold followup 10 1407 0 "[EMOTION:thinking] Both. Yeah, okay. That's the honest answer, isn't it.\n\n[EMOTI"
+2026-11-26T13:02:18-07:00 gx10-2 python[2959791]: fold followup 11 1309 0 "[EMOTION:happy] One go, alright. [EMOTION:curious] What's the one go, though?"
+2026-11-26T13:02:21-07:00 gx10-2 python[2959791]: fold followup 12 1276 0 '[EMOTION:curious] Hmm, "on one but it goes" — I\'m not following. What are we tal'
+2026-11-26T13:02:24-07:00 gx10-2 python[2959791]: fold followup 13 2667 0 "[EMOTION:happy] On a roll then. What's the streak for?"
+2026-11-26T13:02:26-07:00 gx10-2 python[2959791]: fold followup 14 1355 0 'What goes where?'
+2026-11-26T13:02:29-07:00 gx10-2 python[2959791]: fold followup 15 3318 0 "I'm not following what you're asking about."
+2026-11-26T13:02:39-07:00 gx10-2 python[2959791]: fold followup 16 1483 1 "[EMOTION:surprised] Wait, seriously? [EMOTION:curious] That's the Karel Čapek st"
+2026-11-26T13:02:43-07:00 gx10-2 python[2959791]: fold followup 17 1262 0 "[EMOTION:curious] Not quite. Well, that's what the next part's for. [LOOK:ryan] "
+2026-11-26T13:02:50-07:00 gx10-2 python[2959791]: fold followup 18 1222 1 "[EMOTION:happy] [LOOK:ryan] Okay, so that's the one that got you. [EMOTION:think"
+2026-11-26T13:02:54-07:00 gx10-2 python[2959791]: fold followup 19 1450 1 "[EMOTION:curious] Find what? [EMOTION:thinking] I'm not following — find what?"
+2026-11-26T13:03:03-07:00 gx10-2 python[2959791]: early search 0 1952 0 "Let me check what's on tomorrow in Sidney.\n\nFriday's the big one downtown — Sidn"
+2026-11-26T13:03:06-07:00 gx10-2 python[2959791]: early search 1 1315 0 "[EMOTION:confused] Try again at what? I've lost the thread."
+2026-11-26T13:03:15-07:00 gx10-2 python[2959791]: early search 2 1331 0 '[EMOTION:curious] Besides the winter fur? The obvious other one is the winter co'
+2026-11-26T13:03:59-07:00 gx10-2 python[2959791]: early search 3 1578 0 'Let me check that.\n\nGive me a sec, let me read the actual listings.\n\nOne more pu'
+2026-11-26T13:04:03-07:00 gx10-2 python[2959791]: early search 4 1353 0 '[EMOTION:surprised][EMOTION:confused] Not on what?'
+2026-11-26T13:05:21-07:00 gx10-2 python[2959791]: early search 5 1973 0 "Let me check what's going on around Victoria this weekend.\n\nLet me look at the a"
+2026-11-26T13:06:08-07:00 gx10-2 python[2959791]: early search 6 5093 0 "[EMOTION:curious] Give me a sec, let me check what's up in Sidney this weekend.\n"
+2026-11-26T13:07:00-07:00 gx10-2 python[2959791]: early search 7 1450 0 "[EMOTION:curious]Let me check what's moving today.\n\nGive me a sec, let me read o"
+2026-11-26T13:07:57-07:00 gx10-2 python[2959791]: early search 8 1741 0 "I don't know what that is; let me look back.\n\nNo octopus in there. Let me try yo"
+2026-11-26T13:08:01-07:00 gx10-2 python[2959791]: early search 9 4244 0 '[EMOTION:thinking] Which ones?'
+2026-11-26T13:08:06-07:00 gx10-2 python[2959791]: early search 10 1473 0 "[EMOTION:surprised] Right, Bo. Yeah, that's not a podcast I'm going to get from "
+2026-11-26T13:09:16-07:00 gx10-2 python[2959791]: early search 11 21674 0 "[EMOTION:curious] On it, give me a sec.\n\n[EMOTION:thinking] There's no Bill Burn"
+2026-11-26T13:09:30-07:00 gx10-2 python[2959791]: early search 12 13433 0 'Ha, okay, let me look them up. One sec.'
+2026-11-26T13:10:06-07:00 gx10-2 python[2959791]: early search 13 1629 0 'Let me look that up.\n\n[EMOTION:thinking] Biggest crypto theft ever. Six point th'
+2026-11-26T13:10:09-07:00 gx10-2 python[2959791]: early search 14 1888 0 "Ryan, I don't think I know that one. Who's deev?"
+2026-11-26T13:10:19-07:00 gx10-2 python[2959791]: early search 15 1565 0 "[EMOTION:curious] It's the 1989 one, I think — *Patience (Boy in the Bus)*, a pa"
+2026-11-26T13:10:21-07:00 gx10-2 python[2959791]: early search 16 1360 0 "[EMOTION:curious] That's a weird one to catch. What am I looking at?"
+2026-11-26T13:10:27-07:00 gx10-2 python[2959791]: early search 17 1314 0 'Ryan\'s asking about "the hospital" but I don\'t have any context for this — the r'
+2026-11-26T13:11:00-07:00 gx10-2 python[2959791]: early search 18 1385 0 "[EMOTION:curious] Let me look that up.\n\nHmm, hold on. [EMOTION:thinking] I don't"
+2026-11-26T13:11:05-07:00 gx10-2 python[2959791]: early search 19 3794 0 "[EMOTION:thinking] That's not nothing. Is that a good price, or does it sound st"
+2026-11-26T13:11:09-07:00 gx10-2 python[2959791]: early search 20 1370 0 '[EMOTION:curious] The BioWare story — Mass Effect, Dragon Age, that whole run. F'
+2026-11-26T13:11:20-07:00 gx10-2 python[2959791]: early search 21 1363 0 '[EMOTION:curious]John Dean Park. Let me see what that is.\n\n[EMOTION:happy]Right,'
+2026-11-26T13:11:22-07:00 gx10-2 python[2959791]: early search 22 1411 0 '[EMOTION:happy] Alright, let me see what I can turn up for you.'
+2026-11-26T13:11:25-07:00 gx10-2 python[2959791]: early search 23 1410 0 '[EMOTION:thinking] Yeah, I can. I was wrong about that. [EMOTION:curious] What d'
+2026-11-26T13:11:28-07:00 gx10-2 python[2959791]: early search 24 1282 0 "[EMOTION:confused] Wait, what didn't I do? I don't want to guess wrong."
+2026-11-26T13:11:33-07:00 gx10-2 python[2959791]: early search 25 1276 0 "[EMOTION:curious] Depends what you're after. I've been turning over this thing a"
+2026-11-26T13:11:37-07:00 gx10-2 python[2959791]: early search 26 None 0 ''
+2026-11-26T13:11:42-07:00 gx10-2 python[2959791]: early search 27 3754 0 '[EMOTION:happy] [LOOK:ryan] Alright, putting on the grunge gaze. All angst, no f'
+2026-11-26T13:11:46-07:00 gx10-2 python[2959791]: early search 28 1210 0 "[EMOTION:curious] [LOOK:ryan] Let me check what I've got. [LOOK:desk]"
+2026-11-26T13:11:50-07:00 gx10-2 python[2959791]: early search 29 1639 0 '[EMOTION:curious] Hmm, "Air Like" what? I don\'t recognize that one.'
+2026-11-26T13:12:05-07:00 gx10-2 python[2959791]: early search 30 1647 0 "[EMOTION:confused] Six words, right. I keep miscounting and then insisting I'm r"
+2026-11-26T13:12:07-07:00 gx10-2 python[2959791]: early search 31 1401 0 "[EMOTION:curious]Let me check what's in the briefing for you."
+2026-11-26T13:12:18-07:00 gx10-2 python[2959791]: early search 32 1413 0 '[EMOTION:curious] Ah, so the video card thing was the actual conversation — not '
+2026-11-26T13:12:20-07:00 gx10-2 python[2959791]: early search 33 1347 0 '[EMOTION:excited] Alright, hold on. [EMOTION:happy] *clears throat*'
+2026-11-26T13:12:23-07:00 gx10-2 python[2959791]: early search 34 2409 0 'Ryan, did you know that the total surface area of all the leaves on a single mat'
+2026-11-26T13:12:25-07:00 gx10-2 python[2959791]: early search 35 1571 0 "Ryan, is that you? I haven't had a good look at you in a while."
+2026-11-26T13:12:33-07:00 gx10-2 python[2959791]: early search 36 None 0 ''
+2026-11-26T13:12:55-07:00 gx10-2 python[2959791]: early search 37 1381 0 "[EMOTION:curious] Let me pull it up.\n\n[EMOTION:thinking] I don't have a briefing"
+2026-11-26T13:12:57-07:00 gx10-2 python[2959791]: early search 38 1480 0 '[EMOTION:happy] The Fat Boy Slim record, so yes, please.'
+2026-11-26T13:13:11-07:00 gx10-2 python[2959791]: early search 39 1458 0 "[EMOTION:curious]Give me a sec, let me check what's happening in BC.\n\n[EMOTION:t"
+2026-11-26T13:13:14-07:00 gx10-2 python[2959791]: early followup 0 1352 0 '[EMOTION:surprised] Ah, the station. [LOOK:shelf] That makes more sense — one of'
+2026-11-26T13:13:16-07:00 gx10-2 python[2959791]: early followup 1 1306 0 "[EMOTION:curious] [LOOK:ryan] Right there? You're pointing at something I can't "
+2026-11-26T13:13:20-07:00 gx10-2 python[2959791]: early followup 2 3227 0 "Ryan, I'm not following. What did you want to ask"
+2026-11-26T13:13:23-07:00 gx10-2 python[2959791]: early followup 3 1511 0 "[EMOTION:excited] Okay, I'm listening. What's she ready for?"
+2026-11-26T13:13:27-07:00 gx10-2 python[2959791]: early followup 4 1481 0 '[EMOTION:curious] Hmm. Ready for what? [LOOK:ryan] I missed the setup.'
+2026-11-26T13:13:32-07:00 gx10-2 python[2959791]: early followup 5 1476 0 '[EMOTION:thinking] Ah, the song name, not the room. My mistake.'
+2026-11-26T13:13:36-07:00 gx10-2 python[2959791]: early followup 6 1556 0 "[EMOTION:happy] [LOOK:ryan] Coldplay. [EMOTION:curious] You've got a real thing "
+2026-11-26T13:13:40-07:00 gx10-2 python[2959791]: early followup 7 1384 0 '[EMOTION:thinking] Right. Never had a mouth. [EMOTION:curious] Which means I don'
+2026-11-26T13:13:43-07:00 gx10-2 python[2959791]: early followup 8 1379 0 '[EMOTION:confused] Rub what, Ryan?'
+2026-11-26T13:13:46-07:00 gx10-2 python[2959791]: early followup 9 1536 0 '[EMOTION:curious] Oh, whose was it then? [EMOTION:happy] Either way, thanks for '
+2026-11-26T13:13:48-07:00 gx10-2 python[2959791]: early followup 10 1383 0 '[EMOTION:happy] Both it is.'
+2026-11-26T13:13:53-07:00 gx10-2 python[2959791]: early followup 11 2949 0 '[EMOTION:happy] One go, one take. [EMOTION:excited] Hit me with the line'
+2026-11-26T13:13:54-07:00 gx10-2 python[2959791]: early followup 12 1280 0 '[EMOTION:curious] One what, the headphones?'
+2026-11-26T13:13:56-07:00 gx10-2 python[2959791]: early followup 13 1293 0 '[EMOTION:happy] On one it goes. [LOOK:ryan]'
+2026-11-26T13:14:09-07:00 gx10-2 python[2959791]: early followup 14 3055 0 "Ryan's mid-thought — he's explaining something and it cut off. He's been talking"
+2026-11-26T13:14:12-07:00 gx10-2 python[2959791]: early followup 15 1267 0 '[EMOTION:confused] Sorry, I\'m losing you. What\'s "the one six thing"? [EMOTION:c'
+2026-11-26T13:14:17-07:00 gx10-2 python[2959791]: early followup 16 1332 0 "[EMOTION:surprised] Wait, seriously? [EMOTION:curious] So the word we're all wal"
+2026-11-26T13:14:20-07:00 gx10-2 python[2959791]: early followup 17 1357 0 "[EMOTION:curious] Not quite there yet — good, that means there's still somewhere"
+2026-11-26T13:14:22-07:00 gx10-2 python[2959791]: early followup 18 1217 0 '[EMOTION:happy] That one. [LOOK:ryan] Good pick.'
+2026-11-26T13:14:25-07:00 gx10-2 python[2959791]: early followup 19 1364 0 "[EMOTION:excited] [LOOK:ryan] Yeah, I found it. Era vulgaris, the owl one. I've "
+2026-11-26T13:14:25-07:00 gx10-2 python[2959791]: searches asked 79 reached the site 28
+2026-11-26T13:14:25-07:00 gx10-2 systemd[2176]: bench645-arms.service: Consumed 40.616s CPU time, 343.8M memory peak, 0B memory swap peak.

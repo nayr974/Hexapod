@@ -460,6 +460,16 @@ class Run:
     #: (`AssembledContext.invited`); None on every other turn.
     invited_mind: Any = None
     invited: dict[str, Any] | None = None
+    #: BRIEF 645: the tail block of what was looked up early, read ONCE at the
+    #: run's first build (None until then, "" for nothing); the result a fold
+    #: is due for (set at the sentence boundary the stream was ended on, taken
+    #: by `_tool_loop`); and how many folds the run made.
+    late_tail: str | None = None
+    late_fold: Any = None
+    late_folds: int = 0
+    #: Where the tool loop's latest pass began in the written text (645's
+    #: answer step carries what that pass said).
+    late_pass_mark: int = 0
     #: The store row's `turn_seq` for this run's user turn, echoed as
     #: `user_message.seq` (contract 4.2).
     user_seq: int | None = None

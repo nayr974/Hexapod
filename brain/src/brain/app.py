@@ -3137,6 +3137,10 @@ class Brain:
         #: BRIEF 638: a curiosity he answers is resolved -- one Tier B
         #: judgement at the same last token (decision 220: live, no knob).
         self.curiosity_answers = self._build_curiosity_answers()
+        #: BRIEF 645: a lookup starts early and folds into the reply -- the
+        #: early judgement on Tier B at his turn's commit, its web and memory
+        #: lookups, and their holding place (decision 220: live, no knob).
+        self.late_context = self._build_late_context()
         self.hub.on_robot_overflow = self.engine.on_robot_overflow
         closed = self.engine.reconcile_boot()
         log.info("boot reconcile: %d non-terminal run(s) closed as error", len(closed))
@@ -6696,6 +6700,18 @@ class Brain:
         self.engine.exchange_done = exchange_done
         return judge
 
+    def _build_late_context(self) -> Any:
+        """BRIEF 645: the early judgement, the lookups and the holding place
+        (`turn.late_context.LateContext`), handed to the engine; None in a
+        brain with no engine."""
+        if self.engine is None:
+            return None
+        from .turn.late_context import LateContext
+
+        late = LateContext(self.gateway)
+        self.engine.late_context = late
+        return late
+
     def _on_speech_onset(self) -> None:
         """BRIEF 602 (decision 216): HIS SPEECH ONSET STOPS A TIER B FOLD UNDER
         WAY. The fold on Tier B shares gx10-2's GPU with his STT, and STT is on
@@ -6713,6 +6729,10 @@ class Brain:
         appraiser = getattr(self, "exchange_appraisal", None)
         if appraiser is not None:
             appraiser.on_onset()
+        #: BRIEF 645: and the early judgement and every lookup it started.
+        late = getattr(self, "late_context", None)
+        if late is not None:
+            late.on_onset()
         #: BRIEF 638: and the answer judgement's, asked again after.
         judge = getattr(self, "curiosity_answers", None)
         if judge is not None:

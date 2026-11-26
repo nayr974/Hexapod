@@ -267,7 +267,8 @@ def hits(n: int = 3):
 
 
 async def test_a_search_returns_the_carried_line_format():
-    """`web.py:80-83`: `- title: body [href]`."""
+    """`web.py:80-83`: `- title: body [href]`, under BRIEF 645's guard: the
+    lines are the carried format, after one line saying what they are."""
     seen = {}
 
     def searcher(query, *, max_results, timeout_s, route=None):
@@ -278,7 +279,8 @@ async def test_a_search_returns_the_carried_line_format():
     assert result["ok"] is True
     assert result["count"] == 2
     assert result["text"] == (
-        "- Title 0: Body 0 [https://e/0]\n- Title 1: Body 1 [https://e/1]"
+        web_tool.search_head("reachy mini")
+        + "\n- Title 0: Body 0 [https://e/0]\n- Title 1: Body 1 [https://e/1]"
     )
     assert seen["query"] == "reachy mini"
     assert seen["max_results"] == 5
