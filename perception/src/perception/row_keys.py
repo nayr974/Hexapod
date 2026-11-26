@@ -1920,10 +1920,11 @@ ROSTER_READS: frozenset[str] = frozenset({
     ROSTER_ENTERED, ROSTER_CONFIDENCE, ROSTER_PERSISTENCE, ROSTER_BEARING_RAD,
     ROSTER_FRAME,
     # TASK 38 E.2. `perception/gaze.py` reads the compensated angle and its
-    # age; `body_pose.HeadPoseMotion` reads the pose itself. Declared as read
-    # because they ARE read -- the rule the two modules exist to keep is that a
-    # reader and a writer share one constant, so a read set that lagged the
-    # readers would be the same fault one level up.
+    # age; `body_pose.HeadPoseMotion` reads the pose itself (the MEASURED head,
+    # brief 639d, as `sev._pose_px` does). Declared as read because they ARE
+    # read -- the rule the two modules exist to keep is that a reader and a
+    # writer share one constant, so a read set that lagged the readers would
+    # be the same fault one level up.
     ROSTER_YAW_DEG, ROSTER_YAW_FRAME, ROSTER_HEAD_YAW_DEG, ROSTER_POSE_AGE_S,
 })
 
@@ -2917,6 +2918,10 @@ SWALLOWED_SITE_ONSET_VERDICT = "speech_onset.verdict"
 #: on the gateway's `state.voice.speaking` row, SILENTLY, and DECIDES in the
 #: direction nobody notices -- a torn row reads NOT SPEAKING, so the gist stage
 #: starts a call inside a reply, the fault task 75 fixed.
+#: BRIEF 639d: `sev._pose_px` still hands its caller a value and is still not a
+#: site -- it now reads the MEASURED head (`PoseReader.frame_pose`,
+#: `sent_fallback=False`) and its None also means "no measured pose fresh
+#: enough for the frame", which `score_sequence` sees (`poses_used` unmoved).
 SWALLOWED_SITE_GIST_SPEAKING_VERDICT = "gist.speaking_verdict"
 
 #: **`room.frame_luma` WAS THE EIGHTH AND IS NOT INSTRUMENTED.** It met two of

@@ -760,10 +760,13 @@ class _RealMotion:
 
         def get(table: str, key: str):  # noqa: ARG001
             self.seq += 1
+            # BRIEF 639d: the head follows -- measured with the sent pose --
+            # since `HeadPoseMotion` reads the measured head.
             return {"json": self._row(
                 yaw_deg=self.yaw, pitch_deg=0.0, moving=True,
                 ts="2026-09-26T11:00:00.000Z", received_at=self.wall,
-                seq=self.seq)}
+                seq=self.seq, measured_yaw_deg=self.yaw, measured_pitch_deg=0.0,
+                measured_ts="2026-09-26T11:00:00.000Z", measured_age_ms=0.0)}
 
         self.reader = PoseReader(get, clock=lambda: self.wall)
         self.motion = HeadPoseMotion(self.reader)

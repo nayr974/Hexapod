@@ -1041,9 +1041,13 @@ def _pose_moving(head, *, wall=1_800_000_000.0):
 
     def get(table, key):
         seq[0] += 1
+        # BRIEF 639d: the head is where it was swung -- measured with the
+        # sent pose -- since `HeadPoseMotion` reads the measured head.
         return {"json": body_pose_row(
             yaw_deg=head[0], pitch_deg=0.0, moving=True,
-            ts="2026-09-26T11:00:00.000Z", received_at=wall, seq=seq[0])}
+            ts="2026-09-26T11:00:00.000Z", received_at=wall, seq=seq[0],
+            measured_yaw_deg=head[0], measured_pitch_deg=0.0,
+            measured_ts="2026-09-26T11:00:00.000Z", measured_age_ms=0.0)}
 
     return PoseReader(get, clock=lambda: wall)
 

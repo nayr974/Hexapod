@@ -354,15 +354,19 @@ class FramePose:
     11-25 loop when the head does not follow -- so it is MARKED, on every
     target built from it)."""
 
-    __slots__ = ("yaw_deg", "pitch_deg", "source", "age_s")
+    __slots__ = ("yaw_deg", "pitch_deg", "source", "age_s", "seq")
 
     def __init__(self, *, yaw_deg: float, pitch_deg: float, source: str,
-                 age_s: float) -> None:
+                 age_s: float, seq: int | None = None) -> None:
         self.yaw_deg = float(yaw_deg)
         self.pitch_deg = float(pitch_deg)
         self.source = source
         #: How far the pose used is from the frame's instant, s.
         self.age_s = float(age_s)
+        #: BRIEF 639d: the `pose_seq` of the newest pose frame this was taken
+        #: from, so a reader of DIFFERENCES (`HeadPoseMotion`) can tell "no new
+        #: pose since the last call" from "a new pose, the head still".
+        self.seq = None if seq is None else int(seq)
 
 
 class FollowState:
@@ -517,6 +521,9 @@ class PoseReader:
         #: `frame_pose` answers, by what they came from.
         self.frame_poses_measured = 0
         self.frame_poses_sent = 0
+        #: BRIEF 639d: asked with `sent_fallback=False` and no measurement
+        #: fresh enough for the instant -- the reader took its no-pose path.
+        self.frame_poses_unmeasured = 0
 
     #: `tick.Stage`'s name. It is FIRST in the stage list, before `detect`,
     #: because everything downstream that uses a pose must use the same one:
@@ -691,7 +698,8 @@ class PoseReader:
             self.stale_still += 1
         return None
 
-    def frame_pose(self, when: float) -> FramePose | None:
+    def frame_pose(self, when: float | None = None, *,
+                   sent_fallback: bool = True) -> FramePose | None:
         """BRIEF 639: the head pose for a camera frame taken at `when`.
 
         `when` is the frame's instant on gx10-1's clock (`time.time()` in
@@ -702,12 +710,29 @@ class PoseReader:
         measurement used must be within `MEASURED_STALE_S` of `when`. With no
         such measurement the answer is the newest SENT pose (`latest`, its
         own staleness rule), marked `SOURCE_SENT`; with neither, None.
+
+        BRIEF 639d: `sent_fallback=False` is the measured head or None, for
+        the readers of pose DIFFERENCES (`sev._pose_px`, `HeadPoseMotion`):
+        the picture moves by what the head DID, and a sent pose standing in
+        for a missing measurement counts motion that did not happen (a
+        refused pose, a stalled motor, a limiter clipping). They take their
+        own no-pose path on None. `when` defaults to this reader's clock.
+        And for them the two measurements either side of `when` may be no
+        further apart than `MEASURED_STALE_S` (planning's ruling on 639d): in
+        a wider bracket the head could have gone and come back between them,
+        so the line between the two is not a reading of it, and the answer is
+        None. Gaze's path (`sent_fallback=True`) is unchanged.
         """
+        when = self._clock() if when is None else float(when)
         samples = [p for p in self._ring if p.measured_at is not None]
-        chosen = _interpolate(samples, float(when))
+        chosen = _interpolate(samples, when,
+                              max_bracket_s=None if sent_fallback else MEASURED_STALE_S)
         if chosen is not None:
             self.frame_poses_measured += 1
             return chosen
+        if not sent_fallback:
+            self.frame_poses_unmeasured += 1
+            return None
         sent = self.latest(now=when)
         if sent is None:
             return None
@@ -766,6 +791,7 @@ class PoseReader:
             "counters": {
                 "frame_poses_measured": self.frame_poses_measured,
                 "frame_poses_sent": self.frame_poses_sent,
+                "frame_poses_unmeasured": self.frame_poses_unmeasured,
                 "read_age_ms_max_60s": self.read_age_ms_max_60s(),
                 "read_age_ms_max": round(self.read_age_ms_max, 3),
                 "read_ms_max": round(self.read_ms_max, 3),
@@ -784,8 +810,12 @@ class PoseReader:
         }
 
 
-def _interpolate(samples: list[HeadPose], when: float) -> FramePose | None:
-    """The measured head at `when` from `samples` (ring order), or None."""
+def _interpolate(samples: list[HeadPose], when: float, *,
+                 max_bracket_s: float | None = None) -> FramePose | None:
+    """The measured head at `when` from `samples` (ring order), or None.
+
+    `max_bracket_s` (BRIEF 639d): with it, a `when` between two measurements
+    further apart than it is None -- not interpolated across the gap."""
     timed = sorted(((p.measured_at, p) for p in samples), key=lambda x: x[0])
     if not timed:
         return None
@@ -795,17 +825,19 @@ def _interpolate(samples: list[HeadPose], when: float) -> FramePose | None:
         (t0, a), (t1, b) = before[-1], after[0]
         if min(when - t0, t1 - when) > MEASURED_STALE_S:
             return None
+        if max_bracket_s is not None and t1 - t0 > max_bracket_s:
+            return None
         u = (when - t0) / (t1 - t0)
         return FramePose(
             yaw_deg=a.measured_yaw_deg + u * (b.measured_yaw_deg - a.measured_yaw_deg),
             pitch_deg=(a.measured_pitch_deg
                        + u * (b.measured_pitch_deg - a.measured_pitch_deg)),
-            source=SOURCE_MEASURED, age_s=min(when - t0, t1 - when))
+            source=SOURCE_MEASURED, age_s=min(when - t0, t1 - when), seq=b.seq)
     t, p = before[-1] if before else after[0]
     if abs(when - t) > MEASURED_STALE_S:
         return None
     return FramePose(yaw_deg=p.measured_yaw_deg, pitch_deg=p.measured_pitch_deg,
-                     source=SOURCE_MEASURED, age_s=abs(when - t))
+                     source=SOURCE_MEASURED, age_s=abs(when - t), seq=p.seq)
 
 
 # =========================================================================
@@ -893,11 +925,14 @@ class HeadPoseMotion:
     of one delta is two chances to disagree about whether the head moved.
 
     WITH NO POSE THIS IS `NoCameraMotion` EXACTLY. `shift` returns `(0.0, 0.0)`
-    and `skipped_no_pose` counts it. That is the state this slice was in
-    before the pose existed, it has a measured cost written down in
-    `track.NoCameraMotion` ("tracks fork and re-merge through a head pan ...
-    and re-joins the same pid and fires no second wake"), and it is what a run
-    against a body with no motion will do all day.
+    and `skipped_no_pose` counts it. BRIEF 639d: "no pose" is no MEASURED
+    head pose fresh enough for the instant (`PoseReader.frame_pose` with
+    `sent_fallback=False`); the pose the body was SENT is never the delta.
+    That is the state this slice was in before the pose existed, it has a
+    measured cost written down in `track.NoCameraMotion` ("tracks fork and
+    re-merge through a head pan ... and re-joins the same pid and fires no
+    second wake"), and it is what a run against a body with no motion will do
+    all day.
     """
 
     name = "head_pose"
@@ -922,7 +957,7 @@ class HeadPoseMotion:
         self.objects = objects
         self.frame_w = int(frame_w)
         self.frame_h = int(frame_h)
-        self._last: HeadPose | None = None
+        self._last: FramePose | None = None
         #: TASK 113 B.1: what was measured and not yet big enough to apply.
         #: Carried to the next tick instead of being discarded with the
         #: reference that produced it.
@@ -954,9 +989,18 @@ class HeadPoseMotion:
         Protocol and this must satisfy it.
         """
         self.shifts += 1
-        pose = self.reader.latest()
+        # BRIEF 639d: THE MEASURED HEAD, NOT THE SENT ONE. The picture moves by
+        # what the head DID; the pose the body was SENT differs from it by
+        # every degree the head failed to follow (a refused pose, a stalled
+        # motor, a limiter clipping), so a sent delta is camera motion that did
+        # not happen and misses motion that did. `frame_pose` is the one
+        # reader (639); with no measurement fresh enough for this instant it
+        # answers None and this takes the no-pose path below -- the sent pose
+        # is never a stand-in. The instant is the reader's clock, as
+        # `latest()` used.
+        pose = self.reader.frame_pose(sent_fallback=False)
         if pose is None:
-            # No pose, or one too old to be one. `NoCameraMotion`'s behaviour,
+            # No measured pose, or one too old to be one. `NoCameraMotion`'s behaviour,
             # exactly, and counted so a run cannot claim compensation it did
             # not have. The previous pose is DROPPED as well: resuming from a
             # pose that is 5 s old would deliver 5 s of accumulated rotation as
@@ -972,7 +1016,7 @@ class HeadPoseMotion:
             self.last_delta_deg = (0.0, 0.0)
             return (0.0, 0.0)
         previous, self._last = self._last, pose
-        if previous is None or previous.seq == pose.seq:
+        if previous is None or (pose.seq is not None and previous.seq == pose.seq):
             self.last_shift = (0.0, 0.0)
             self.last_delta_deg = (0.0, 0.0)
             return (0.0, 0.0)
@@ -1079,11 +1123,11 @@ class HeadPoseMotion:
             "last_delta_deg": list(self.last_delta_deg),
             "last_shift_px": [round(self.last_shift[0], 3),
                               round(self.last_shift[1], 3)],
-            "why": ("the head pose from contract 3.5, relayed by the brain into "
-                    "state.body_pose and read back over the store socket "
-                    "(task 38 E.2). With no pose, or one older than "
-                    f"{POSE_STALE_S} s, this is track.NoCameraMotion exactly "
-                    "and skipped_no_pose counts it"),
+            "why": ("the MEASURED head pose from contract 3.5, relayed by the "
+                    "brain into state.body_pose and read back over the store "
+                    "socket (task 38 E.2, brief 639d). With no measured pose, "
+                    f"or one older than {MEASURED_STALE_S} s, this is "
+                    "track.NoCameraMotion exactly and skipped_no_pose counts it"),
             "counters": {
                 "shifts": self.shifts,
                 "skipped_no_pose": self.skipped_no_pose,

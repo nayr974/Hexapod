@@ -72,11 +72,19 @@ def row(*, yaw=0.0, pitch=0.0, moving=False, received_at=0.0, seq=1, ts="x"):
     `brain.body.telemetry.body_pose_row` is the declared writer of this surface
     (`row_keys.SURFACES["body_pose"]`), so a test that typed the dict by hand
     would be testing its own spelling.
+
+    BRIEF 639d: the head FOLLOWS here -- the measured pose is the sent one,
+    measured at the receive instant -- because `HeadPoseMotion` reads the
+    measured head and these tests are about the shift's arithmetic, not about
+    a head that failed to follow (`test_639d_pose_differences_read_where_the_
+    head_is.py` is).
     """
     from brain.body.telemetry import body_pose_row
 
     return {"json": body_pose_row(yaw_deg=yaw, pitch_deg=pitch, moving=moving,
-                                  ts=ts, received_at=received_at, seq=seq)}
+                                  ts=ts, received_at=received_at, seq=seq,
+                                  measured_yaw_deg=yaw, measured_pitch_deg=pitch,
+                                  measured_ts=ts, measured_age_ms=0.0)}
 
 
 # ==========================================================================

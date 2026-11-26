@@ -61,9 +61,10 @@ every consumer this slice has is a row.
 THE ONE TRAP PART A LEFT A SIGN ON. `body_pose.HeadPoseMotion.shift()` returns
 the pose delta SINCE THE LAST CALL and consumes its state; `TrackManager` owns
 the only instance and a second caller would silently steal the face tracker's
-compensation. This stage reads the ring directly through `PoseReader.at()`,
-which is a pure read, and computes its own delta with the module-level
-`pose_shift_px`. **Nothing in this file calls `shift()`.**
+compensation. This stage reads the ring directly through
+`PoseReader.frame_pose` (the measured head, brief 639d), which consumes
+nothing, and computes its own delta with the module-level `pose_shift_px`.
+**Nothing in this file calls `shift()`.**
 """
 
 from __future__ import annotations
@@ -3208,21 +3209,34 @@ class SevStage:
         """What the head pose says the content moved between two frames, in
         GRAY pixels.
 
-        `PoseReader.at()` and NOT `HeadPoseMotion.shift()`. `shift()` returns
-        the delta since the LAST CALL and consumes its state, `TrackManager`
-        owns the only instance, and a second caller would silently steal the
-        face tracker's camera-motion compensation (`body_pose.py:479`,
-        `:489-496`). `at()` is a pure read of the ring. **Nothing in this file
-        calls `shift()`.**
+        `PoseReader.frame_pose` and NOT `HeadPoseMotion.shift()`. `shift()`
+        returns the delta since the LAST CALL and consumes its state,
+        `TrackManager` owns the only instance, and a second caller would
+        silently steal the face tracker's camera-motion compensation
+        (`body_pose.py:479`, `:489-496`). `frame_pose` reads the ring and
+        consumes nothing. **Nothing in this file calls `shift()`.**
+
+        BRIEF 639d: THE MEASURED HEAD AT EACH FRAME'S INSTANT, NOT THE SENT
+        POSE. The picture moved by what the head DID; the pose the body was
+        SENT differs from it by every degree the head failed to follow (a
+        refused pose, a stalled motor, a limiter clipping), so a sent delta
+        promoted a slew that did not happen and missed one that did.
+        `PoseReader.frame_pose` is the one reader (639), interpolated to each
+        frame's `wall_ts`; `sent_fallback=False` because with no measurement
+        fresh enough for either frame the answer is None -- this pair's
+        existing no-pose path (not used, `poses_used` unmoved) -- and never
+        the sent pose as a stand-in. Two frames between the same two
+        measurements get two interpolated poses, so the old same-`seq`
+        refusal (a nearest-pose read could not tell them apart) is gone.
         """
         if self.pose is None:
             return None
         try:
-            p0 = self.pose.at(t0)
-            p1 = self.pose.at(t1)
+            p0 = self.pose.frame_pose(t0, sent_fallback=False)
+            p1 = self.pose.frame_pose(t1, sent_fallback=False)
         except Exception:  # noqa: BLE001 -- a pose never costs a tick
             return None
-        if p0 is None or p1 is None or p0.seq == p1.seq:
+        if p0 is None or p1 is None:
             return None
         from .body_pose import pose_shift_px
         from .pixel_scale import DECODED_W
