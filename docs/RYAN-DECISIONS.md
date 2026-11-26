@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 245. Search results added while it replies, tried and measured (his own session, 2026-11-26 04:41Z)
+
+**What.** He asked whether context can be added to the model while it generates. Told: not mid-word, but at a pause point, which is what a tool call already does; that a search could start as he finishes speaking and its result be folded in between sentences behind the voice, at the cost of some wasted searches and of the facts arriving a sentence or two late; and that the engine's reading speed for such an addition is not yet known. **His words:** "is there a way to add context to the model while it is generating a response?" then "I'm thinking from a search perspective, can we continue to add context from searches. Probably not?" then "can it do it silently without increasing lag?" then "let's try it and measure the impact" and, minutes later, "what about memory searches as well?" **Effect.** Memory is included: a deeper recall alongside the reply, folded in the same way (told to him). Brief 645, after 641: an early search judged from his turn, folded into the reply at a sentence boundary, the looked-up fact not stated before it is in; a bench before and after on his past search turns and ordinary turns, then live.
+
 ### 244. The mute comes off only ten minutes after he leaves (his own session, 2026-11-26 04:30Z)
 
 **What.** Amends decision 188, by which his leaving releases the console mute as soon as the camera's leave event is written (well under a minute out of view). **His words:** "the robot unmutes itself too quickly when I walk away. There should be a good 10 minute cooldown before it unmutes" **Effect.** Brief 644: the mute comes off when he has been gone ten minutes without a break; a return inside that keeps it on and the next leave starts the ten minutes again. The rest of 188 and 190 stands.
