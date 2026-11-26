@@ -113,7 +113,11 @@ Home is RRRobot's web2 console as it was built, not as its spec listed it
 A dot travelling a wire is a message between two layers, drawn from the event
 stream (`run_state`, `assistant_delta`, `frame`, `turn`) or from what changed
 between two overview polls; the stream has no `perception` or `mood`
-producer, and the page says so. A summary whose content changes flashes and
+producer, and the page says so. Since slice 3 there is an eighth wire,
+Remember back to Think, and three dots no stream event carries yet (the
+plan's 7.11): a line heard and left stops at Perceive (the poll's count went
+up), and an emotion or tone played and a recall are drawn when their card's
+own read holds a newer row, so they can be two minutes late. A summary whose content changes flashes and
 sends a dot up to its node. Summaries carry counts, labels, ages and shapes,
 never his words; the pages that show text are the ones that always have.
 
@@ -127,8 +131,9 @@ summary) and names the **figure on the map** that carries it:
 | in a section | what it says |
 |---|---|
 | `fig: "<row>"` | the map row that carries this card, one the overview poll feeds (`NODES[...].rows`, read through `CELL`): every five seconds, on every page |
-| `fig: ["<row>", from]` | a map row this card feeds from its own read (`NODES[...].fed`): drawn on Home, every two minutes with the cards. Eight are left, each because no store row the poll can reach holds the reading (below) |
+| `fig: ["<row>", from]` | a map row this card feeds from its own read (`NODES[...].fed`): drawn on Home, every two minutes with the cards. Eleven, each because the poll's reads cannot reach the reading (below) |
 | `nofig: "<why>"` | a card with no figure, with its reason. Two, held by name in the test: Soul and Kinds of thought |
+| `flow: ["<dot>", key]` | *(slice 3)* a dot the map draws when this card's own read holds something newer than its last read did: `key` is the newest row's stamp. Two: Expression (Act out to World) and Recall (Remember back to Think) |
 | `was: [...]` | the addresses of the cards this one took in, which still land here |
 | `knobs: [...]` | the settings that tune this faculty, drawn on its page by `knobTable()` |
 | `view`, `also` | pages already built for it, drawn under the card by their own `render` (the same component Live or Settings draws) |
@@ -148,8 +153,9 @@ against the night's sleep, the sleep need, the mood's trend; the agenda, its
 own last pass and how it ended, what it noticed; the body app and its last
 status frame, when it last spoke, replies heard today, who the head looks at
 and how far it is from where it was sent, tool calls today; last night's
-steps. Eight figures stay with their cards, held by name in
-`test_no_map_figure_is_fed_by_a_card_but_the_eight_named`:
+steps. Eight figures stayed with their cards, and slice 3 added three more;
+the eleven are held by name in
+`test_no_map_figure_is_fed_by_a_card_but_the_ones_named`:
 
 | figure | why the poll cannot serve it |
 |---|---|
@@ -160,6 +166,7 @@ steps. Eight figures stay with their cards, held by name in
 | Act: voice | a setting's truth is the running process's value, which `/api/knobs` overlays on the stored row |
 | Remember: topic pages, links | one `state` row per page under a key prefix |
 | Remember: store | the size of the database file, which `/api/health` reads |
+| Perceive: senses; Act: expressed; Remember: recalled | *(slice 3)* each is the newest of some `gateway` ledger rows asked for by event, and the poll's one ledger read is perception's newest rows: a second source is a second query on the table |
 
 A figure the API sends as `null` is a dash with the API's reason on hover,
 never a zero. "Questions" on Think is one for now: no row holds the count
@@ -171,11 +178,11 @@ The cards, by stage (old addresses in brackets still land):
 | stage | cards |
 |---|---|
 | World | Room, Objects, People (also Settings › People) |
-| Perceive | Camera, Describes, Hearing (also Settings › Hearing and Speakers), Was that for me? (the four gate settings beside it; also Live's gate trace), Faults |
-| Feel | Mood (`mood-now`, `valence`, `arousal`), What moved it, Drives, Rest, Opinions |
+| Perceive | Camera, Describes, Hearing (the day's lines taken, overheard, dropped and merged; also Settings › Hearing and Speakers), Was that for me? (the four gate settings beside it; also Live's gate trace), Body senses, Faults |
+| Feel | Mood (`mood-now`, `valence`, `arousal`), What moved it (and how each exchange landed), Drives, Rest, Opinions |
 | Think | Decisions, Its own thinking, Noticed, Curiosities, Reverie, Preoccupation (`preoccupation-row`), Goals, Beliefs, Intentions, Tasks, Rhythm (`rhythm-row`), What it was told (the reply settings beside it), Soul, Kinds of thought (`domains`) |
-| Act | Conversation, Speech today, Runs, Speed (`first-sound`, `time-to-first-token`, `total-run-time`, `where-the-time-went`), Voice and sounds (also Settings › Voice; the sound levels beside it), Mute, Head and gaze (`body-pose`), Movement limits (also Settings › Health's Body card), Tools (also Live › Overview's Integrations) |
-| Remember | Last night (the Nights page; also Settings › Jobs), Becoming, Episodes (`chapters`), People, Topic pages, Links, Store (the recall time limit beside it) |
+| Act | Conversation, Speech today, Runs, Speed (`first-sound`, `time-to-first-token`, `total-run-time`, `where-the-time-went`), Voice and sounds (also Settings › Voice; the sound levels beside it), Mute, Head and gaze (`body-pose`), Movement limits (also Settings › Health's Body card), Expression, Tools (also Live › Overview's Integrations) |
+| Remember | Last night (the Nights page; also Settings › Jobs), Becoming, Episodes (`chapters`), People, Topic pages, Links, Recall (its time limit beside it), Store |
 
 A card for a faculty whose switch is off in the running brain says "switched
 off", read from `/api/health` or `/api/knobs` and never assumed; a reading
@@ -183,6 +190,24 @@ that is not served says which gap of the plan
 (`docs/tasks/drafts/console-organism-refinement.md` section 7) it waits on.
 The loose Quiet card is gone: what it read is on Mute, Rest and Was that for
 me?.
+
+**Ledger rows by event (slice 3, the plan's 7.2).** Five cards read
+`GET /api/ledger` by event, with a count per UTC day (`byEvent()`): Body
+senses (`body.doa`, `body.touch`, `body.gesture`), Expression (`body.emotion`,
+`body.sfx`, `body.sfx_suppressed`, and `social.openness`), Recall (`recall`),
+Hearing's lines not taken (`turn_dropped`, `turn_merged`, `stt_name_fixup`,
+`echo_suppressed`) and What moved it (`mood.exchange`). Each event was read
+at its writer, and the card says "no source" for what the writer does not
+record: a bump (nothing in the body sends the frame), the gesture and eyes
+the body played for an emotion (it reports neither back), which clip a tone
+was, and what kind each thing recall found was. Head touch is the body's own
+switch (`BODY_TOUCH`) and its status frame does not carry it, so Body senses
+cannot say "switched off" for touch: with no touch ever recorded it says the
+switch is not reported. The gate trace asks for `kind=gate`, so it is the
+newest gate decisions and no longer whatever the body's telemetry left of
+the newest rows. A brain older than the filter ignores it; its answer names
+no `filter`, and each card then says the brain does not serve rows by event
+instead of drawing the wrong rows.
 
 More of the stream moves the map than before: something `noticed` and a pass
 on the robot's own session ring Think (a pass used to draw a reply being

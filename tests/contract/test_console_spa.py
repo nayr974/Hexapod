@@ -1422,7 +1422,9 @@ def test_pulses_travel_only_on_messages_the_stream_carries(script: str) -> None:
     types = set(re.findall(r'd\.type === "([a-z_]+)"', body))
     assert types and types <= built, types - built
     wires = set(re.findall(r'\{ from: "([a-z]+)", to: "([a-z]+)"', script))
-    assert len(wires) == 7, wires
+    #: Eight since 649 slice 3: Remember back to Think, the plan's new wire.
+    assert len(wires) == 8, wires
+    assert ("remember", "think") in wires
     flow_block = script.split("const FLOWS = {", 1)[1].split("\n};", 1)[0]
     flows = re.findall(r'hops: \[([^\]]+)\]', flow_block)
     assert flows, "the extraction found no flows"
@@ -2265,11 +2267,12 @@ FOLDED = {
 
 #: The cards 649 added, by stage: each is "served and not drawn" in the plan.
 ADDED = {
-    "perceive": {"Was that for me?"},
+    "perceive": {"Was that for me?", "Body senses"},
     "feel": {"What moved it"},
     "think": {"Its own thinking", "Noticed", "Goals", "Beliefs"},
-    "act": {"Speed", "Voice and sounds", "Head and gaze", "Movement limits", "Tools"},
-    "remember": {"Last night", "Links", "Store"},
+    "act": {"Speed", "Voice and sounds", "Head and gaze", "Movement limits", "Tools",
+            "Expression"},
+    "remember": {"Last night", "Links", "Store", "Recall"},
 }
 
 
@@ -2357,11 +2360,24 @@ def test_the_inner_life_is_fetched_through_one_function_brief_649(script: str) -
 # reading is in no store row the poll can reach, by name and with its reason.
 
 #: The figures a card still feeds from its own read, BY NAME, each with why
-#: the overview poll cannot serve it. Transcribed: a ninth is a ruling (or a
+#: the overview poll cannot serve it. Transcribed: another is a ruling (or a
 #: server gap worth closing), not an edit.
+#:
+#: SLICE 3 ADDED THREE, on the brief's own provision ("extend `/api/overview`
+#: additively only if the figure can be had inside its one-query-per-table
+#: rule; otherwise the card feeds it"). Each is the newest of some `gateway`
+#: ledger rows, and the poll's one `ledger` read is perception's newest rows:
+#: a second source is a second query on the table. Hearing's counts of the
+#: day did fit (the poll's one `turns` read) and are poll fields.
+SLICE_3_FED = {
+    "senses": "the body's sound bearings and touches are `gateway` ledger rows, and "
+              "the poll's one ledger read is perception's",
+    "expressed": "the emotions and tones sent to the body are `gateway` ledger rows",
+    "recalled": "a recall is a `gateway` ledger row",
+}
 CARD_FED = {
     "world": {},
-    "perceive": {},
+    "perceive": {"senses": SLICE_3_FED["senses"]},
     "feel": {},
     "think": {
         "decided": "the newest decision is a `route` or `intent` ledger row, and "
@@ -2374,11 +2390,13 @@ CARD_FED = {
         "first sound": "a series drawn from the gateway's ledger rows",
         "voice": "a setting's truth is the running process's value, which "
                  "`/api/knobs` overlays on the stored row",
+        "expressed": SLICE_3_FED["expressed"],
     },
     "remember": {
         "topic pages": "one `state` row per page under a key prefix",
         "links": "the same rows as the topic pages",
         "store": "the size of the database file, which `/api/health` reads",
+        "recalled": SLICE_3_FED["recalled"],
     },
 }
 
@@ -2438,18 +2456,23 @@ def test_the_cell_table_is_read_the_way_the_bundle_reads_it(script: str) -> None
         assert set(poll) == set(cells[stage]), (stage, set(poll) ^ set(cells[stage]))
 
 
-def test_no_map_figure_is_fed_by_a_card_but_the_eight_named(script: str) -> None:
+def test_no_map_figure_is_fed_by_a_card_but_the_ones_named(script: str) -> None:
     """NO FIGURE IS FED BY A CARD'S OWN TIMER EXCEPT THE NAMED EXCEPTIONS.
 
     The fed rows are exactly `CARD_FED`, the page says why for each beside the
     table, each is still fed by one card from that card's own route, and the
     fourteen the poll now serves are poll rows reading the field named here,
     with no card feeding them and the functions that fed them gone.
+
+    Eleven: slice 2's eight, and slice 3's three (`SLICE_3_FED`). The name of
+    this arm said "the eight" until slice 3.
     """
     nodes = _node_rows(script)
     cells = _cell_specs(script)
     sections = _domain_sections(script)
-    assert sum(len(named) for named in CARD_FED.values()) == 8
+    fed_n = sum(len(named) for named in CARD_FED.values())
+    assert fed_n == 8 + len(SLICE_3_FED) == 11
+    assert not set(SLICE_3_FED) & set(MOVED_TO_THE_POLL)
     said = script.split("const NODES = [", 1)[0].rsplit("\n\n", 1)[-1]
     assert said.lstrip().startswith("//: BRIEF 649"), "the comment over NODES moved"
     for stage in DOMAIN_IDS:
@@ -2463,7 +2486,7 @@ def test_no_map_figure_is_fed_by_a_card_but_the_eight_named(script: str) -> None
                        if re.search(r'\bfig: \["' + re.escape(label) + '", ', src)]
             assert len(feeders) == 1, (label, [t for t, _ in feeders])
             assert "/api/overview" not in feeders[0][1], f"{label}'s card reads the poll"
-    assert len(MOVED_TO_THE_POLL) + 8 == 22, "slice 1 fed 22"
+    assert len(MOVED_TO_THE_POLL) + fed_n - len(SLICE_3_FED) == 22, "slice 1 fed 22"
     for label, (stage, field) in MOVED_TO_THE_POLL.items():
         poll, fed = nodes[stage]
         assert label in poll and label not in fed, f"{label} is not a poll row of {stage}"
@@ -2551,3 +2574,388 @@ def test_a_pass_that_failed_is_thinks_figure_and_never_acts_dot(script: str) -> 
     assert "last_pass_state" not in fault
     text = _cell_specs(script)["think"]["own thought"][2]
     assert "d.last_pass_state" in text
+
+
+# ------------------- 649 slice 3: the cards over ledger rows asked by event
+#
+# The plan's 7.2. `/api/ledger` filtered by source and time only, so a card
+# took the newest rows of a source and picked through them, and Live's gate
+# trace could come back nearly empty. `tests/contract/test_console_ledger.py`
+# owns the route; these arms hold the page to it: the gate trace asks by
+# kind, each new card asks for events that have a writer, an older brain's
+# unfiltered answer is never drawn as the event's rows, what has no source
+# says so, and what is switched off says so from the brain's own report.
+
+#: The cards slice 3 added, by stage, each with the map figure its own read
+#: feeds and why the poll cannot (`CARD_FED`).
+SLICE_3_CARDS = {
+    "perceive": {"Body senses": "senses"},
+    "act": {"Expression": "expressed"},
+    "remember": {"Recall": "recalled"},
+}
+
+#: The two cards slice 3 extended, and the read each gained.
+SLICE_3_EXTENDED = {
+    ("perceive", "Hearing"): "gload: hearingLoad, under: hearingUnder",
+    ("feel", "What moved it"): "load: movedLoad",
+}
+
+#: What a card of slice 3 says has NO SOURCE, as `(the glance, the words it
+#: prints, the constant that carries the reason)`.
+NO_SOURCE = (
+    ("function sensesGlance(", "bumps", "NO_BUMP"),
+    ("function expressionGlance(", "gesture, eyes", "NO_BODY_ECHO"),
+    ("function recallGlance(", "what kind each was", "NO_HIT_KINDS"),
+)
+
+
+def _by_event_reads(script: str) -> list[tuple[str, tuple[str, ...], dict[str, int]]]:
+    """Every `byEvent(source, events, {opts})` in the bundle, with a named
+    constant resolved to the string it holds."""
+    out = []
+    for source, literal, name, opts in re.findall(
+            r'byEvent\("([a-z_]+)", (?:"([^"]+)"|([A-Z_]+)), \{([^}]*)\}\)', script):
+        if name:
+            held = re.search(r"\nconst " + name + r' = "([^"]+)";', script)
+            assert held, f"{name} is not a string constant of the bundle"
+            literal = held.group(1)
+        numbers = {k: int(v) for k, v in re.findall(r"(limit|days): (\d+)", opts)}
+        out.append((source, tuple(literal.split(",")), numbers))
+    return out
+
+
+def test_the_gate_trace_asks_for_gate_rows_by_kind(script: str) -> None:
+    """THE FAULT: the trace read the newest rows of the whole `gateway` source
+    and kept the gate rows among them, and the body's telemetry shares that
+    source. It asks for `kind: "gate"` now. The filter over the answer stays,
+    so a brain older than `kind` (which ignores it) still draws what it drew.
+    Both places the trace is drawn read through the one function."""
+    reader = script.split("const gateRows = (limit, n) =>", 1)[1].split(";\n", 1)[0]
+    assert 'qs({ source: "gateway", kind: "gate", limit })' in reader
+    assert '.filter(x => (x.json || {}).kind === "gate")' in reader
+    assert ".slice(0, n)" in reader
+    assert script.count("gateRows(") == 2, "a third reader of the gate trace"
+    assert "await gateRows(40, 12)" in script and "gateRows(200, 20)" in script
+    #: Nothing else in the bundle reads the gateway's rows unfiltered.
+    for read in re.findall(r'qs\(\{ source: "gateway"[^}]*\}', script):
+        assert "kind:" in read or "event:" in read, read
+    card_ = _fn(script, "function gateTraceCard(")
+    assert "asked for by kind" in card_ and "can leave few here" not in card_
+
+
+def test_every_card_over_ledger_rows_asks_for_events_that_have_a_writer(script: str) -> None:
+    """BOTH DIRECTIONS against `test_console_ledger.CARD_EVENTS`, the list
+    held to the writers' own spellings: every event the page asks for is on
+    it under that source, and every event on it is asked for. So a card over
+    an event nothing writes, and a writer's event no card draws, both fail.
+    Each request stays inside the route's own bounds."""
+    from brain.console import ledger_views
+
+    from .test_console_ledger import CARD_EVENTS
+
+    reads = _by_event_reads(script)
+    assert len(reads) == script.count("byEvent(") == 8, (
+        "a by-event read the extraction does not see")
+    known = {(source, event) for source, event, _rel, _spelled in CARD_EVENTS}
+    asked = set()
+    for source, events, numbers in reads:
+        assert source in ledger_views.SOURCES, source
+        assert 1 <= len(events) <= ledger_views.EVENTS_MAX, events
+        assert 1 <= numbers["limit"] <= 1000, numbers
+        assert numbers.get("days", 1) <= ledger_views.DAYS_MAX, numbers
+        for event in events:
+            assert (source, event) in known, f"{source}/{event} is read and has no writer listed"
+            assert (source, event) not in asked, f"{source}/{event} is read twice"
+            asked.add((source, event))
+    assert asked == known, known - asked
+    #: The Describes card asks for its event too, and still filters for a
+    #: brain that ignores the parameter.
+    describes = dict(_domain_sections(script)["perceive"])["Describes"]
+    assert '{ source: "perception", event: "sev_call", limit: 120 }' in describes
+    assert '.filter(x => ((x.json || {}).event) === "sev_call")' in describes
+
+
+def test_an_older_brains_unfiltered_answer_is_never_drawn_as_the_events_rows(
+    script: str,
+) -> None:
+    """THE PAGE AND THE BRAIN LAND APART. A brain older than the filter
+    ignores `event` and answers the newest rows of the whole source, which
+    are mostly some OTHER event's. The route echoes the `filter` it applied;
+    an answer without one is read as no rows at all, and the card says the
+    brain does not serve them. A shed count (503) is thrown so the card is
+    read again, and every other failure leaves the card its other reads."""
+    reader = script.split("const byEvent = (source, event, opts) =>", 1)[1].split(";\n", 1)[0]
+    assert '"/api/ledger" + qs(Object.assign({ source, event }, opts || {}))' in reader
+    assert "r && r.filter ? r : { old: true, ledger: [], counts: null }" in reader
+    assert 'const whyNot = (r, none) => !r ? "the rows could not be read" ' \
+           ": r.old ? NOT_BY_EVENT : none;" in script
+    served = script.split("const notServed = r =>", 1)[1].split(";\n", 1)[0]
+    assert "r.old" in served and "NOT_BY_EVENT" in served
+    assert "does not serve ledger rows by event" in script
+    soft = script.split("const soft = p =>", 1)[1].split(";\n", 1)[0]
+    assert "e instanceof Unauthorized || e.status === 503" in soft and "throw e" in soft
+    assert "return null" in soft
+    #: Every count and every row a summary prints comes through the readers
+    #: that know an old answer from an empty one.
+    for fn in ("function sensesGlance(", "function expressionGlance(",
+               "function recallGlance(", "function hearingUnder(", "function movedGlance("):
+        body = _fn(script, fn)
+        assert "whyNot(" in body, f"{fn} cannot say the brain is older than the filter"
+        assert ".ledger" not in body and ".counts" not in body, (
+            f"{fn} reads the answer around rowsOf/countOf")
+    #: Live's own Ledgers page says when its event box was ignored.
+    ledgers = script.split('id: "ledgers", mode: "live"', 1)[1].split("VIEWS.push(", 1)[0]
+    assert "event: lf.event.value.trim()" in ledgers
+    assert "lf.event.value.trim() && !r.filter" in ledgers
+
+
+def test_each_new_card_names_its_page_its_figure_and_its_read(script: str) -> None:
+    """THE THREE LEVELS for slice 3's cards, by name. Each is a section (a
+    page, at its own address), with a summary and a body, reading the ledger
+    route, and feeding the one map figure named here from that read;
+    `test_every_page_under_home_has_a_card_and_a_map_figure` holds the rest
+    (the figure is a row its stage draws, and has one feeder)."""
+    sections = _domain_sections(script)
+    nodes = _node_rows(script)
+    for domain, cards in SLICE_3_CARDS.items():
+        by_title = dict(sections[domain])
+        for title, figure in cards.items():
+            assert title in by_title, f"{domain} has no {title} card"
+            src = by_title[title]
+            assert 'route: "/api/ledger"' in src, title
+            for part in ("load:", "glance:", "body:"):
+                assert part in src, f"{title} has no {part}"
+            assert f'fig: ["{figure}", ' in src, f"{title} does not feed {figure!r}"
+            assert figure in nodes[domain][1], f"{domain}'s node does not draw {figure!r}"
+            assert figure in CARD_FED[domain], figure
+            assert "over:" not in src and "withOver(" not in src, (
+                f"{title} is drawn from the poll, which does not read its rows")
+    for (domain, title), read in SLICE_3_EXTENDED.items():
+        assert read in dict(sections[domain])[title], f"{title} lost its slice 3 read"
+    hearing = dict(sections["perceive"])["Hearing"]
+    assert 'withOver(seriesPanel("second_pass.ms"), hearingOver)' in hearing
+    assert 'fig: "last heard"' in hearing and "LINES, isLive" in hearing
+    #: The recall time limit moved to the card it tunes; a setting has one home.
+    assert 'knobs: ["turn.recall_deadline_s"]' in dict(sections["remember"])["Recall"]
+    assert "knobs:" not in dict(sections["remember"])["Store"]
+    #: And the notes that said "recorded and not served yet (the plan's 7.2)"
+    #: are gone (read with the string concatenations joined).
+    joined = re.sub(r'"\s*\+\s*"', "", script)
+    assert "not served yet (the plan's 7.2" not in joined
+    assert "plan's 7.2 and 7.4" not in joined
+    for link in ('"#/act/expression"', '"#/remember/recall"', '"#/perceive/hearing"'):
+        assert link in script, f"nothing links to {link}"
+
+
+def test_what_has_no_source_says_so_and_names_why(script: str) -> None:
+    """A CARD NEVER INVENTS A READING. Three things the plan names have no
+    source, each checked against the code that would have written it, and
+    each card says "no source" with the reason behind it."""
+    helper = script.split("const noSource = (what, why) =>", 1)[1].split(";\n", 1)[0]
+    assert 'what + ": no source"' in helper and "title: why" in helper
+    for fn, words, reason in NO_SOURCE:
+        body = _fn(script, fn)
+        assert f'noSource("{words}", {reason})' in body, f"{fn} does not say {words!r}"
+        assert re.search(r"\nconst " + reason + r' = "[^"]{40,}', script), reason
+    #: A BUMP: the body can build the frame and nothing in it sends one.
+    body_src = REPO_ROOT / "body" / "src" / "body"
+    callers = [path.name for path in sorted(body_src.rglob("*.py"))
+               if re.search(r"(?<!def )\bimu_event\(", path.read_text(encoding="utf-8"))]
+    assert callers == [], (
+        f"{callers} sends an imu_event now: bumps have a source and the card must draw them")
+    assert "def imu_event(" in (body_src / "frames.py").read_text(encoding="utf-8")
+    #: THE GESTURE AND THE EYES: the brain's `body.emotion` row is what it
+    #: SENT; the row has no field for what the body played.
+    emotion = (REPO_ROOT / "brain" / "src" / "brain" / "body" / "emotion.py").read_text(
+        encoding="utf-8")
+    row = emotion.split("    def _write_row(", 1)[1].split(
+        "self.ledger({", 1)[1].split("})", 1)[0]
+    assert set(re.findall(r'^ {16}"([a-z_]+)":', row, re.M)) == {
+        "run_id", "session_id", "sent", "tags", "mapped", "dropped", "capped",
+        "anchored", "immediate", "alpha"}
+    #: WHAT KIND EACH RECALLED THING WAS: the recall row counts its hits.
+    engine = (REPO_ROOT / "brain" / "src" / "brain" / "turn" / "engine.py").read_text(
+        encoding="utf-8")
+    recall = engine.split("    def _record_recall(", 1)[1].split("\n    def ", 1)[0]
+    assert '"hits": len(getattr(result, "hits", ()) or ()),' in recall
+    assert '"legs": list(getattr(result, "legs", ()) or ()),' in recall
+    #: The recall card counts by OUTCOME, the kinds the writer does record.
+    outcome = script.split("const outcomeOf = j =>", 1)[1].split(";\n", 1)[0]
+    assert 'j.hits > 0 ? "found"' in outcome and "isLabel(j.reason)" in outcome
+
+
+def test_head_touch_is_never_called_switched_off_on_a_guess(script: str) -> None:
+    """THE PLAN ASKS FOR "switched off" WHEN HEAD TOUCH IS OFF, AND NOTHING
+    THE BRAIN IS TOLD SAYS WHETHER IT IS. The switch is the body's own
+    (`BODY_TOUCH`, off unless set), and the body's status frame does not
+    carry it. So the card never draws `offLine` for touch: with no touch ever
+    recorded it says the switch is not reported, which is the truth, and
+    names the switch. If the body starts reporting it, this arm fails at the
+    frame's signature and the card can say "switched off" from a report."""
+    body_src = REPO_ROOT / "body" / "src" / "body"
+    config = (body_src / "shell" / "config.py").read_text(encoding="utf-8")
+    assert "touch_enabled: bool = False" in config and 'pick("BODY_TOUCH")' in config
+    frames_src = (body_src / "frames.py").read_text(encoding="utf-8")
+    signature = frames_src.split("\ndef status(", 1)[1].split(") -> Frame:", 1)[0]
+    carried = set(re.findall(r"^\s+([a-z_]+):", signature, re.M))
+    assert carried == {"app_version", "uptime_s", "brain_reachable", "camera", "audio",
+                       "motion", "reconnects", "camera_detail", "motion_detail",
+                       "sfx_levels", "ts"}, carried
+    assert not [name for name in carried if "touch" in name or "eyes" in name]
+
+    glance = _fn(script, "function sensesGlance(")
+    for line in glance.splitlines():
+        if "offLine(" in line:
+            assert "touch" not in line.lower(), f"touch is called switched off: {line.strip()}"
+    assert 'neverTouched(d) ? el("div", { class: "dim2", title: TOUCH_SWITCH }' in glance
+    assert '"head touch: on or off is not reported"' in glance
+    never = script.split("const neverTouched = d =>", 1)[1].split(";\n", 1)[0]
+    assert "!d.touch.old" in never, "an older brain's silence is read as never touched"
+    assert '"body.touch"' in never and '"body.gesture"' in never and "newest_ts" in never
+    switch = script.split("const TOUCH_SWITCH =", 1)[1].split(";\n", 1)[0]
+    assert "BODY_TOUCH" in switch and "does not report" in switch
+
+
+def test_a_slice_3_faculty_that_is_switched_off_says_so_from_the_brains_report(
+    script: str,
+) -> None:
+    """What CAN be read: each `offLine` a slice 3 card draws reads one named
+    field of `/api/health`, and that field is one the brain really serves as
+    `null` or `false` when the faculty is not built."""
+    app = (REPO_ROOT / "brain" / "src" / "brain" / "app.py").read_text(encoding="utf-8")
+    for served in ('"sfx": self.sfx.snapshot() if self.sfx else None,',
+                   '"emotion": self.emotion.snapshot() if self.emotion else None,',
+                   'return {"enabled": False,\n'
+                   '                    "reason": "BRAIN_SOCIAL_MOMENT=0 or unavailable",',
+                   '"orient": (self.orient.snapshot() if self.orient else None),'):
+        assert served in app, f"the brain no longer reports: {served[:50]}"
+    assert re.search(r'"telemetry": \(self\.body_telemetry\.snapshot\(\)\s+'
+                     r"if self\.body_telemetry else None\),", app)
+    for fn, readings in (
+            ("function sensesGlance(", ("b && b.telemetry === null", "gazeOff()")),
+            ("function sensesBody(", ("b && b.telemetry === null", "gazeOff()")),
+            ("function expressionGlance(", ("b && b.emotion === null", "b && b.sfx === null",
+                                            "momentOff(d)")),
+            ("function expressionBody(", ("b && b.emotion === null", "b && b.sfx === null",
+                                          "momentOff(d)"))):
+        body = _fn(script, fn)
+        assert "const b = bodyOf(d)" in body, fn
+        for reading in readings:
+            assert reading + " ? offLine(" in body, f"{fn} does not say {reading} is off"
+    assert ("const bodyOf = d => ((d.health || {}).brain || {}).body;") in script
+    moment = script.split("const momentOff = d =>", 1)[1].split(";\n", 1)[0]
+    assert ".social || {}).enabled === false" in moment
+    #: An absent block is not an off switch: `b &&` and `=== null`, so a brain
+    #: that reports no body block at all says nothing rather than "off".
+    assert "b.telemetry == null" not in script and "!b.emotion" not in script
+
+
+def test_a_slice_3_summary_prints_labels_counts_and_ages(script: str) -> None:
+    """The summaries of slice 3 read rows that sit beside his words (a cause,
+    a corrected line), so each is held to counts, ages and the code's own
+    closed words: no prose field is read in a summary, and every word printed
+    from a row has passed `isLabel`."""
+    for fn in ("function sensesGlance(", "function expressionGlance(",
+               "function recallGlance(", "function hearingUnder(", "function movedGlance("):
+        body = _fn(script, fn)
+        for prose in ("cause", "text", "text_raw", "error", "words", "why", "said"):
+            assert not re.search(r"\." + prose + r"\b", body), f"{fn} reads .{prose}"
+    for helper, guard in (("const lastTag = x =>", "isLabel(t)"),
+                          ("const bankOf = j =>", "isLabel(j.bank)"),
+                          ("const sensorOf = b =>", "isLabel(b.sensor)"),
+                          ("const reasonOf = j =>", "isLabel(j.reason)"),
+                          ("const landedOf = x =>", "isLabel(x.landed)"),
+                          ("const outcomeOf = j =>", "isLabel(j.reason)")):
+        body = re.split(r"\n(?:const|function) ", script.split(helper, 1)[1], maxsplit=1)[0]
+        assert guard in body, helper
+    #: The page may show the cause (pages always have); the summary may not.
+    assert "b.cause || b.error" in _fn(script, "function movedBody(")
+
+
+def test_the_days_lines_ride_the_poll_and_the_dropped_ones_the_ledger(script: str) -> None:
+    """Hearing's counts, each from where it is recorded. Taken and overheard
+    are `turns` rows and came inside the poll's one `turns` read, so they are
+    live rows of the card and ride the "last heard" figure; a dropped line
+    has no `turns` row and is counted from the gateway's own. An older brain
+    serves neither, and each prints a dash that says so."""
+    over = script.split("const hearingOver = o =>", 1)[1].split(";\n", 1)[0]
+    for field in ("heard_age_s", "taken_today", "overheard_today"):
+        assert f'ovRow(o, "perceive", "{field}"' in over, field
+    row = _cell_specs(script)["perceive"]["last heard"][2]
+    for guard in ("isNum(d.heard_today)", "d.heard_capped === true",
+                  "isNum(d.taken_today)", "isNum(d.overheard_today)"):
+        assert guard in row, f"last heard prints a sibling it did not test: {guard}"
+    ov = script.split("const ovRow = (o, dom, f, label, fmt) =>", 1)[1].split("\n};", 1)[0]
+    assert ('(v === undefined ? "this brain\'s overview does not serve this figure" '
+            ': "no reason given")') in ov
+    under = _fn(script, "function hearingUnder(")
+    assert 'todayOf(L, "turn_dropped")' in under and 'todayOf(L, "turn_merged")' in under
+    assert 'evOf(x) === "turn_dropped"' in under and "reasonOf(" in under
+    load = script.split("const hearingLoad = () =>", 1)[1].split(";\n", 1)[0]
+    assert "soft(SECOND_PASS.load())" in load and "soft(linesNow())" in load
+    assert load.index("SECOND_PASS.load()") < load.index("linesNow()"), (
+        "the two reads are not one after the other")
+    #: A line heard and left is a dot that stops at Perceive, from the poll.
+    flashes = script.split("const POLL_FLOWS = [", 1)[1].split("\n];", 1)[0]
+    assert ('["overheard", (a, b) => isNum(a.perceive.overheard_today)\n'
+            "                          && b.perceive.overheard_today > "
+            "a.perceive.overheard_today]") in flashes
+
+
+def test_a_cards_own_dot_is_drawn_only_when_its_read_holds_a_newer_row(script: str) -> None:
+    """THREE DOTS NO STREAM EVENT CARRIES YET (the plan's 7.11), and the page
+    does not pretend otherwise. `overheard` is the poll's. `expressed` and
+    `recalled` are their cards': a section's `flow: [name, key]`, drawn when
+    the key (the newest row's stamp) differs from the one the card read last,
+    and never on the first read. The new wire is the plan's Remember to
+    Think."""
+    assert '{ from: "remember", to: "think", arc: 36 }' in script
+    flows = script.split("const FLOWS = {", 1)[1].split("\n};", 1)[0]
+    for name, hops in (("overheard", '["world", "perceive"]'), ("expressed", '["act", "world"]'),
+                       ("recalled", '["remember", "think"]')):
+        assert re.search(r"\n  " + name + r": +\{ hops: " + re.escape(hops), flows), name
+    glances = script.split("function glances(", 1)[1].split("\n}\n", 1)[0]
+    assert "function glances(blocks, changed, fed, flowed) {" in script
+    assert "if (flowed && sec.flow && !err) {" in glances
+    assert "if (key && b.fkey !== undefined && b.fkey !== key) flowed(sec.flow[0]);" in glances
+    assert glances.index("b.fkey !== key") < glances.index("b.fkey = key;")
+    home = script.split('id: "home", mode: "home"', 1)[1].split("VIEWS.push(", 1)[0]
+    assert "name => org.run(name));" in home
+    domain = script.split("function domainPage(", 1)[1].split("\nfunction ", 1)[0]
+    assert "null, name => org.run(name));" in domain
+    named = re.findall(r'\bflow: \["([a-z]+)", ', script.split("const DOMAINS = [", 1)[1])
+    assert sorted(named) == ["expressed", "recalled"], named
+    sections = _domain_sections(script)
+    assert 'flow: ["expressed", ' in dict(sections["act"])["Expression"]
+    assert 'flow: ["recalled", ' in dict(sections["remember"])["Recall"]
+    #: Said on the page: these two can be late, and why.
+    assert "can be two minutes late" in script and "(its card)" in flows
+
+
+def test_a_summary_takes_an_age_out_wherever_it_stands(script: str) -> None:
+    """A FAULT MET WHILE PROVING SLICE 3. A summary's change is measured on its
+    text with the relative ages taken out, and the pattern began at a word
+    boundary. A summary's text is a label and its value run together
+    ("last turn" + "12s ago"), where there is no boundary, so the age stayed
+    in and every card that prints one flashed on every read. The pattern is
+    the bundle's own, run here (it is the same in both regex dialects)."""
+    sig = script.split("const glanceSig = node =>", 1)[1].split(";\n", 1)[0]
+    found = re.search(r'\.replace\(/(.+?)/g, "\$1"\)\s*\.replace\(/(.+?)/g, ""\)', sig, re.S)
+    assert found, "the signature is not the two replacements this arm runs"
+    ages, decimals = found.groups()
+
+    def signature(text: str) -> str:
+        return re.sub(decimals, "", re.sub(ages, r"\1", text))
+
+    #: The fault: a label run into an age.
+    assert signature("last turn12s ago") == signature("last turn3m ago")
+    assert signature("placed47s agosounds today1") == signature("placed2h agosounds today1")
+    assert signature("12s ago") == signature("9d ago") == ""
+    #: A count is not an age, with whatever stands after it.
+    assert signature("sounds today1last touch") != signature("sounds today2last touch")
+    assert signature("tones today1held back today1") != signature("tones today1held back today2")
+    assert signature("dropped today1merged today1") == "dropped today1merged today1"
+    assert signature("second pass950 ms") == "second pass950 ms"
+    assert signature("recalls today2") != signature("recalls today3")
+    #: Decimals still drift without flashing.
+    assert signature("valence+0.21") == signature("valence+0.22")

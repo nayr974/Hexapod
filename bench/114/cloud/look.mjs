@@ -36,6 +36,9 @@ const PAGES = [
   "act/movement-limits", "act/tools", "remember/last-night", "remember/episodes",
   "remember/links", "remember/store", "think/rhythm-row", "act/body-pose",
   "remember/chapters",
+  // Slice 3 (the plan's 7.2): the cards over ledger rows asked for by event.
+  // perceive/hearing above gained the day's lines.
+  "perceive/body-senses", "act/expression", "remember/recall",
 ];
 
 const browser = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium-1194/chrome-linux/chrome" })

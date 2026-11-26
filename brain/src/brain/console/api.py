@@ -57,6 +57,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from ..store.errors import ColumnError, KnobBoundsError, TableKindError, UnknownTableError
 from . import (
     domain_views,
+    ledger_views,
     mind_views,
     overview_views,
     pages_views,
@@ -1427,20 +1428,62 @@ def build_router(api: ConsoleAPI) -> APIRouter:
             "scheduler": scheduler.health() if scheduler is not None else None,
         }
 
-    @router.get("/ledger", summary="any ledger source")
+    @router.get("/ledger", summary="any ledger source, by event or kind, with a count per day")
     async def ledger(request: Request) -> dict[str, Any]:
+        """`?source=&since=&limit=`, and since BRIEF 649 SLICE 3 (the plan's
+        7.2) `?event=`, `?kind=` and `?days=`.
+
+        The route read the newest rows of a whole SOURCE, and gate decisions
+        share `gateway` with all the body's telemetry, so the console's gate
+        trace picked its rows out of whatever the body had left of the newest
+        forty. `event` (up to eight names) and `kind` (the rows that carry no
+        event: a gate decision is `{"kind": "gate"}`) are read through the
+        store's existing event index, and `days` adds a count per UTC day of
+        each named event. `brain/console/ledger_views.py` has the queries and
+        their bounds; this handler is the boundary and the gate.
+
+        **A bad parameter is a 400 before the store is touched**: a source the
+        schema does not have, a name that is not an event's shape or is over
+        long, too many names, a day count outside 1..31, `event` without one
+        source. An unknown source used to answer an empty page, which read as
+        "nothing happened".
+
+        **The count sheds; the page does not.** `days` walks up to 5,000 rows
+        an event, so it goes through the gate `/api/overview` and
+        `/api/series` share and answers 503 rather than queue behind them.
+        Without `days` this is one bounded indexed read, as it always was.
+        Every read is off the loop (brief 490).
+        """
         api.authorize(request)
         params = request.query_params
-        where: dict[str, Any] = {}
-        if params.get("source"):
-            sources = [s for s in params["source"].split(",") if s]
-            where["source"] = sources if len(sources) > 1 else sources[0]
-        if params.get("since"):
-            where["ts"] = {">=": params["since"]}
+        ask = ledger_views.parse(params)
         limit = _limit(params.get("limit"))
-        rows = await asyncio.to_thread(
-            _query, api, "ledger", where, params.get("order") or "id desc", limit)
-        return _page(rows, limit, ledger=rows)
+        if not ask.filtered:
+            where: dict[str, Any] = {}
+            if ask.sources:
+                where["source"] = (list(ask.sources) if len(ask.sources) > 1
+                                   else ask.sources[0])
+            if params.get("since"):
+                where["ts"] = {">=": params["since"]}
+            rows = await asyncio.to_thread(
+                _query, api, "ledger", where, params.get("order") or "id desc", limit)
+            return _page(rows, limit, ledger=rows)
+        if ask.days is None:
+            found = await asyncio.to_thread(ledger_views.read, api.store, ask, limit=limit)
+        else:
+            if _overview_gate.locked():
+                raise ConsoleError(
+                    503,
+                    "a composite read is already in flight; a count sheds "
+                    "rather than queues so it can never block the turn path",
+                    {"why": "a composite read is in flight", "retry_after_s": 1,
+                     "concurrency": OVERVIEW_CONCURRENCY},
+                )
+            async with _overview_gate:
+                found = await asyncio.to_thread(
+                    ledger_views.read, api.store, ask, limit=limit)
+        rows = found.pop("rows")
+        return _page(rows, limit, ledger=rows, **found)
 
     # ------------------------------------------------- the mind's history views
     #

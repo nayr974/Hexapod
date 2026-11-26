@@ -47,6 +47,46 @@ if SEED:
                        "ttft_ms": 940, "total_ms": 2100, "gate": "admit"}, writer="c1-look")
  store.append("ledger", {"source": "perception", "json": {"event": "gist_call", "ms": 210}}, writer="c1-look")
  store.append("ledger", {"source": "perception", "json": {"event": "sev_call", "ms": 88}}, writer="c1-look")
+ # 649 slice 3: rows for the cards that ask the ledger BY EVENT, each in the
+ # shape its writer gives it (the writer is named on the card's own comment in
+ # console/index.html), under a run of the body's pose rows, which is what the
+ # gate trace used to drown in.
+ def gw(payload):
+     store.append("ledger", {"source": "gateway", "json": payload}, writer="c1-look")
+ gw({"kind": "gate", "session_id": "reachy", "speaker": None, "trigger": "voice", "admit": False,
+     "gate": "addressing", "reason": "addressing:nobody-visible", "trace": ["rest", "addressing"],
+     "modes": {"rest": "enforce", "floor": "shadow", "addressing": "enforce"}, "detail": {},
+     "rest": {"w": 0.8, "resting": False}, "ms": 1.2})
+ gw({"event": "turn_dropped", "session_id": "reachy", "reason": "addressing", "phase_idle": True,
+     "text_chars": 31, "text_words": 6, "trigger": "voice", "via": None, "run_id": "rdrop1"})
+ gw({"event": "body.doa", "session_id": "reachy", "doa_deg": 32.0, "doa_confidence": 0.7,
+     "head_yaw_deg": -8.0, "head_yaw_source": "measured"})
+ gw({"event": "body.touch", "session_id": "reachy", "sensor": "head", "touched": True, "held_ms": None})
+ gw({"event": "body.gesture", "session_id": "reachy", "gesture": "double_tap", "fired": True,
+     "suppressed": "", "gap_s": 0.31, "muted": True})
+ gw({"event": "body.emotion", "run_id": "r1", "session_id": "reachy", "sent": 2,
+     "tags": ["happy", "curious"], "mapped": 0, "dropped": 0, "capped": 0, "anchored": 2,
+     "immediate": 0, "alpha": 1.0})
+ gw({"event": "body.sfx", "session_id": "reachy", "run_id": "r1", "bank": "ack", "variant": None,
+     "stop": False, "frame_ts": iso(40)})
+ gw({"event": "body.sfx_suppressed", "session_id": "reachy", "run_id": "r2", "bank": "ack",
+     "suppressed": "speaking", "clobbered_run": None})
+ gw({"event": "recall", "run_id": "r1", "session_id": "reachy", "hits": 3,
+     "legs": ["vec", "turns_fts", "ledger_fts"], "reason": "", "truncated": False, "chars": 412,
+     "embed_ms": 5.9, "query_ms": 1.1, "total_ms": 7.0, "deadline_s": 0.4})
+ gw({"event": "recall", "run_id": "r2", "session_id": "reachy", "hits": 0, "legs": ["turns_fts"],
+     "reason": "short", "truncated": False, "chars": 0, "embed_ms": 0.0, "query_ms": 0.3,
+     "total_ms": 0.3, "deadline_s": 0.4})
+ store.append("ledger", {"source": "mood", "json": {
+     "event": "mood.exchange", "run_ids": ["r1"], "covers": 1, "ms": 420, "tier": "b",
+     "outcome": "appraised", "landed": "liked", "strength": 1, "feeling": "happy",
+     "cause": "someone:thanked it", "pushed": True, "dv": 0.04, "da": 0.02, "trace": 0.3}},
+     writer="c1-look")
+ store.append("ledger", {"source": "social", "json": {
+     "event": "social.openness", "openness": "engaged", "from": "available", "why": "focus",
+     "policy": "follow", "interruptible": "open"}}, writer="c1-look")
+ for i in range(60):
+     gw({"event": "body.pose", "session_id": "reachy", "moving": bool(i % 2), "edge": "moving"})
  store.set("entities", "anon:1", {"kind": "person", "label": "someone", "source": "head"}, writer="c1-look")
  # C.3: a mood series and a run series with real shape, so the sparklines have
  # something to draw that is not a straight line. `mood` ledger rows carry `v`

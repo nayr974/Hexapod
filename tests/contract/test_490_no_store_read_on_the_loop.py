@@ -113,6 +113,12 @@ ARMS: tuple[tuple[str, str, str, Any], ...] = (
     ("GET", "/api/turns", "/api/turns", None),
     ("GET", "/api/jobs", "/api/jobs", None),
     ("GET", "/api/ledger", "/api/ledger", None),
+    #: BRIEF 649 SLICE 3: the route's three new reads, each of which is a
+    #: different store call (`query` by event, `read_sql` by kind, `read_sql`
+    #: in pages for a count).
+    ("GET", "/api/ledger", "/api/ledger?source=gateway&event=body.doa", None),
+    ("GET", "/api/ledger", "/api/ledger?source=gateway&kind=gate", None),
+    ("GET", "/api/ledger", "/api/ledger?source=gateway&event=body.doa&days=7", None),
     ("GET", "/api/health", "/api/health", None),
     ("GET", "/api/knobs", "/api/knobs", None),
     ("GET", "/api/mind/affect", "/api/mind/affect", None),
