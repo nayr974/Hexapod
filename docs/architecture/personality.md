@@ -641,6 +641,21 @@ own reflections. A stance is derived every tick; readiness is the term that
 feeds the gain, and sadness leaves readiness alone, so a sad robot is quieter
 in tone, not unwilling.
 
+Mood moves on two layers. The slow one is the baseline above. The fast one is
+what just happened: each event that touches the robot leaves a trace keyed by
+who did it and what it was, fading over about half an hour, while the felt
+valence and arousal it moved fade in ten to twelve minutes. Traces give mood
+*momentum*: a second kindness from the same person inside the fade lands
+harder than the first, a second slight likewise, and other recent causes in
+the same direction add a little; a cause that has faded is back to its plain
+weight. Nothing counts events; the trace is the only memory. After each
+exchange one second-tier judgement reads what was said and how, and names how
+it landed on the robot and how strongly (most exchanges land as nothing); it
+is deferrable work, started after the reply and dropped the moment Ryan
+speaks. What the robot is told about its own mood is one line: how it feels,
+which way that is moving, and why; and the voice starts each reply from the
+felt mood rather than from neutral.
+
 **5.2 Needs.** Three homeostatic needs, each a pure function of the ledgers:
 connection (presence-weighted time since a real exchange; busy is not
 neglecting), stimulation (the boredom clock, discharged by an exchange or a
@@ -668,6 +683,17 @@ body, and at full depth engages the name gate and the sleep rule (67, 69): no
 initiative, no bid for attention, the head centred, until a new person, its
 name, speech or noise. Being addressed rouses more than overhearing. The robot
 can choose to doze when asked, honoured after the goodnight lands.
+
+A rest also ends by itself. A *sleep need* builds slowly while the robot is
+awake and is spent while it rests; when it is spent, wakefulness rises on its
+own and the robot surfaces. By day that makes a doze of some tens of minutes,
+shallow, shown as a doze and not the full sleep pose, and anything that would
+wake it brings it fully up at once. At night the body-clock curve holds the
+need unspent, so sleep is deep and lasts until the curve lifts in the morning,
+where what is left is spent quickly. It is a pressure with no nap timer and no
+wake hour. How it woke shows through the fast layer of 5.1: surfacing by
+itself, rested, is a small lift; being woken out of deep sleep is groggy for
+some minutes; a wake out of a light doze is neither.
 
 Everything here obeys one law: **modulate, never command.**
 
@@ -975,6 +1001,15 @@ when a peer is down:
 - **The speech box** (gx10-2): transcription, speech synthesis, the second-tier
   model the ambient faculties use, and the decision engine; turn-end detection
   lives here.
+
+Whatever asks the body to move (gaze, a gesture, idle motion, rest), every
+pose passes one limiter at the last point before it is sent to the motors:
+each joint's range, the angle the head may stand off the body, whether the
+head can reach the pose at all (a table taken from the robot's own
+kinematics), and how fast and how sharply it may get there. A pose outside
+them is clipped, never refused silently, and a head that stops following what
+it was sent is noticed and logged. A change to where the head rests is tested
+against that workspace with every gesture on top (incident 2026-11-25).
 
 The boxes and the Pi share one switch; access between the boxes is Ryan's to
 grant, by key, never by an open listener. Everything the robot knows about its

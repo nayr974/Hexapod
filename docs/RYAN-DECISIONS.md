@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 242. The body starts turning sooner, to follow a person walking past (his own session, 2026-11-26 03:35Z)
+
+**What.** Told that when the robot follows something off to one side the head now turns to its 65 degree limit and waits about 5 seconds before the body turns (20 times in 8 minutes after it woke), and asked whether the body should start turning sooner, say when the head passes 50 degrees. **His words:** "I would like the body to start turning sooner so I can follow a person walking past." **Effect.** Brief 642, after 639: the body turns with the head continuously while it tracks something moving, starting at about 25 degrees off (the planning session's starting figure, lower than the 50 offered because a walk past needs it; told to him), faster the further and the faster the person crosses; a glance still moves no body.
+
 ### 241. Asked what is on its mind, it should have an answer (his own session, 2026-11-25 22:45Z)
 
 **What.** His report and question. Told that the prompt already carries an On my mind section but its instruction says it is background and not something to say, with no exception for being asked, that recently spoken items are held out of it, and that research findings never reach a reply. Proposed: (1) his asking is an invitation, giving that turn a fuller picture and a flipped instruction; (2) the answer is the item it was waiting to raise, taken from the same queue so it is not repeated; (3) a lookup tool for follow-ups, secondary. **His words:** "When I ask the robot what it's thinking, what's on its mind, or if it has something to talk about it nearly always does not. How should we change this? Something sitting on the context? A tool or lookup it can use to check it's curiosities? Or, something else?" then "yes". **Effect.** Brief 641, after 639.
