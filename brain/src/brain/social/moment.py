@@ -5678,10 +5678,20 @@ def hold_tick_reads(store: Any) -> None:
     store.hold("moment.view_seed", "query", "entities", where={"kind": VIEW_SEED_KIND},
                order="last_seen desc", limit=VIEW_SEED_SCAN + 1)
     #: BRIEF 557c: and a scan, so a curiosity's own row (`note_for_key`, under
-    #: the key a candidate carries) is answered from it.
+    #: the key a candidate carries) is answered from it. BRIEF 648: the scan
+    #: is the LIVE rows (`read_live_curiosities`' own call, which the tick's
+    #: open rows, arms and digest read), not the ledger's whole history --
+    #: a candidate's key is a live row's; a get of a closed one is read by
+    #: its key. The settled, merged and stamped reads are held beside it.
     store.hold_scan("moment.curiosities", "state",
-                    where={"key": {"like": f"{residents.CURIOSITY_PREFIX}%"}},
+                    where=residents.curiosity_where(status=residents.LIVE_STATUSES),
                     order="key")
+    store.hold("moment.curiosities.resolved", "query", "state",
+               where=residents.curiosity_where(status=residents.RESOLVED_STATUSES),
+               order="key", limit=None)
+    for field in residents.CARRIED_FIELDS:
+        store.hold(f"moment.curiosities.{field}", "query", "state",
+                   where=residents.curiosity_where(carrying=field), order="key", limit=None)
     #: BRIEF 557c: every person entity, so the price's person, in the scene
     #: or not, is resolved from it (`people.record_key_read`).
     store.hold_scan("moment.people", people.RECORD_TABLE, where=people.RECORD_WHERE)

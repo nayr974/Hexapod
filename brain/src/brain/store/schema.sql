@@ -235,6 +235,15 @@ CREATE TABLE IF NOT EXISTS state (
     writer     TEXT NOT NULL,
     json       TEXT NOT NULL
 );
+-- Migration 0028 (BRIEF 648): the curiosity ledger's live, resolved, merged
+-- and resolution-stamped reads as SEARCHes of what they return (the migration's header has why; the
+-- expressions match `store._EXPR_COLUMNS` character for character).
+CREATE INDEX IF NOT EXISTS state_curiosity_status
+    ON state (coalesce(nullif(json_extract(json, '$.status'), ''), 'open'), key);
+CREATE INDEX IF NOT EXISTS state_merged_into
+    ON state (json_type(json, '$.merged_into'));
+CREATE INDEX IF NOT EXISTS state_resolved_at
+    ON state (json_type(json, '$.resolved_at'));
 
 -- Replaces reachyd.env tunables and the three prefs files. `value`, `min` and
 -- `max` are declared with no type on purpose: SQLite's blank affinity stores an

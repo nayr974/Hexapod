@@ -555,7 +555,7 @@ def read_growth(store: StoreLike) -> GrowthSources:
     is the arm.
     """
     from . import goals as goals_engine
-    from .residents import read_curiosities
+    from .residents import read_stamped_curiosities
 
     row = goals_engine.load(store)
     goal_stamps: list[float] = []
@@ -568,7 +568,8 @@ def read_growth(store: StoreLike) -> GrowthSources:
                 goal_stamps.append(at)
 
     resolutions: list[float] = []
-    for _key, payload in read_curiosities(store):
+    #: BRIEF 648: the rows that carry the stamp, not the whole ledger.
+    for _key, payload in read_stamped_curiosities(store):
         at = epoch(payload.get("resolved_at"))
         if at is not None:
             resolutions.append(at)

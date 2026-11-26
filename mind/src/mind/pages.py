@@ -1157,7 +1157,8 @@ def forget_page(store: StoreLike, name: object, *, now: float) -> dict[str, Any]
         save_page(store, others[other], now=now)
     out["unlinked"] = sorted(tied)
     #: Its questions: those filed to it and those that name the person.
-    for key, row in residents.read_curiosities(store):
+    #: BRIEF 648: only a live one is dropped, so the live rows are read.
+    for key, row in residents.read_live_curiosities(store):
         topic = str(row.get("topic") or "")
         about = topic.split(":", 1)[1] if topic.lower().startswith("person:") \
             else str(row.get("about") or "")

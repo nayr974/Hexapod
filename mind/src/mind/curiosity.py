@@ -69,7 +69,9 @@ from .residents import (
     curiosity_kind,
     drop_curiosity,
     known_fixture,
-    read_curiosities,
+    read_curiosities,  # noqa: F401 - re-exported: read as `curiosity.read_curiosities`
+    read_live_curiosities,
+    read_resolved_curiosities,
 )
 from .residents import (
     WRITER as ROW_WRITER,
@@ -367,10 +369,15 @@ def open_rows(store: StoreLike) -> list[tuple[str, dict[str, Any]]]:
     """Every open row, LESS any the seen-activity ledger minted from a null
     observation (brief 396): "No activity observed." is nothing to wonder
     about, so it is no candidate, no arm and no render, whether or not the
-    retraction has archived it yet."""
+    retraction has archived it yet.
+
+    BRIEF 648: read as the live rows (`residents.read_live_curiosities`),
+    never the whole ledger: `is_open` is the same predicate the store's
+    narrowing applies, and it is kept here so a double that does not narrow
+    still answers the same rows."""
     from .seen_activity import is_null_mint
 
-    return [(k, r) for k, r in read_curiosities(store)
+    return [(k, r) for k, r in read_live_curiosities(store)
             if is_open(r) and not is_null_mint(r)]
 
 
@@ -1096,7 +1103,8 @@ def answered(store: StoreLike, question: str, *,
     if len(new) < topics.MIN_SHARED:
         return ""
     bar = topics.similarity_bar()
-    pool = read_curiosities(store) if rows is None else rows
+    #: BRIEF 648: `answered_by_him` is a resolved row: the resolved rows.
+    pool = read_resolved_curiosities(store) if rows is None else rows
     for key, row in pool:
         if not isinstance(row, Mapping) or not answered_by_him(row):
             continue
@@ -1188,7 +1196,8 @@ def told_on(store: StoreLike, text: str, *,
     mine = topics.words(text)
     if len(mine) < topics.MIN_SHARED:
         return []
-    pool = read_curiosities(store) if rows is None else rows
+    #: BRIEF 648: `answered_by_him` is a resolved row: the resolved rows.
+    pool = read_resolved_curiosities(store) if rows is None else rows
     out = []
     for key, row in pool:
         if not isinstance(row, Mapping) or not answered_by_him(row) \
@@ -1252,7 +1261,8 @@ def render(store: StoreLike, now: float | None = None) -> dict[str, Any]:
         if value > best_s:
             best_q, best_s = str(row.get("question") or ""), value
     return {"top_question": best_q, "top_salience": round(best_s, 6),
-            **resolutions(read_curiosities(store), now=now)}
+            #: BRIEF 648: `resolutions` counts resolved rows only.
+            **resolutions(read_resolved_curiosities(store), now=now)}
 
 
 #: BRIEF 449 (4): the window the render counts resolutions over -- the Self
@@ -1367,7 +1377,9 @@ def decay_curiosities(store: StoreLike, now: float, *,
         archived_kinds[kind] = archived_kinds.get(kind, 0) + 1
 
     live: list[tuple[str, dict[str, Any], float]] = []
-    for key, row in read_curiosities(store):
+    #: BRIEF 648: the pass decays the live rows; a closed one was skipped
+    #: below before it was read in SQL, and still is.
+    for key, row in read_live_curiosities(store):
         if row.get("status") in CLOSED_STATUSES:
             continue
         open_before += 1

@@ -994,7 +994,8 @@ def curiosity_evidence(store: StoreLike, *, since: float, now: float
     from . import residents
 
     out: list[tuple[str, str]] = []
-    for key, row in residents.read_curiosities(store):
+    #: BRIEF 648: the resolved rows, not the whole ledger.
+    for key, row in residents.read_resolved_curiosities(store):
         if str(row.get("status") or "") != "resolved":
             continue
         via = str(row.get("resolve_via") or "").strip().lower()

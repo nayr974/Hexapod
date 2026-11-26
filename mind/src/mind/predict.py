@@ -232,7 +232,8 @@ def digest(store: StoreLike, now: float, *, tz: str = DEFAULT_TZ) -> dict[str, A
     ]
     curiosities = [
         truncate(row.get("question"), 90)
-        for _key, row in residents.read_curiosities(store)
+        #: BRIEF 648: the live rows, by key as before, not the whole ledger.
+        for _key, row in residents.read_live_curiosities(store)
         if row.get("status") in (None, "open", "pursuing")
     ][:DIGEST_CURIOSITIES]
     engagement = read_state(store, "mind.engagement") or {}

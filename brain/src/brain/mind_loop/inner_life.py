@@ -3168,7 +3168,8 @@ def answered_block(store: Any, *, limit: int = QUESTIONS_SHOWN) -> str:
 
     #: BRIEF 638c: a realization his words settled is the robot's own
     #: conclusion, not a question he answered; it is not listed.
-    rows = [(k, r) for k, r in residents.read_curiosities(store)
+    #: BRIEF 648: `answered_by_him` is a resolved row: the resolved rows.
+    rows = [(k, r) for k, r in residents.read_resolved_curiosities(store)
             if curiosity_engine.answered_by_him(r) and str(r.get("question") or "").strip()
             and not curiosity_engine.is_realization(k, r)]
     if not rows:
