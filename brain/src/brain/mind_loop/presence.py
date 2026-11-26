@@ -1015,15 +1015,117 @@ def his_leave(store: Any, wake: Wake) -> bool:
     """
     if wake.event != PERSON_LEAVE:
         return False
+    return _names_him(store, wake.payload or {}, row_id=wake.row_id)
+
+
+def _names_him(store: Any, payload: Mapping[str, Any], *, row_id: int) -> bool:
+    """Does this room event name `mind.people.PRIMARY`? Never raises."""
     try:
         from mind import people as mind_people
 
-        name = sighted_name(store, wake.payload or {})
-    except Exception:  # noqa: BLE001 - unknown is not a departure
-        log.warning("presence: the leaver on row %s could not be named",
-                    wake.row_id, exc_info=True)
+        name = sighted_name(store, payload)
+    except Exception:  # noqa: BLE001 - unknown is not him
+        log.warning("presence: the person on row %s could not be named",
+                    row_id, exc_info=True)
         return False
     return bool(name) and str(name).strip().lower() == mind_people.PRIMARY
+
+
+#: BRIEF 644: one page of the walk over his `person.leave` / `person.enter`
+#: rows. Each page is `source` + `event` (+ an `id` bound) ordered by id, the
+#: shape migration 0016's `ledger_source_event_id` serves with no sort.
+LEAVE_PAGE = 64
+
+
+def due_leave(store: Any, *, now: float, after_s: float) -> tuple[Wake, float] | None:
+    """**BRIEF 644 (decision 244): HIS LEAVE THAT IS DUE TO TAKE THE MUTE OFF.**
+
+    Read from rows on every call, so a restart neither releases early nor
+    loses the release. `(leave, gone_s)` when all four hold, else None:
+
+      * the console mute is ON (`state.mute`; off reads nothing more);
+      * his last `person.leave` was stamped at or after the mute was set (the
+        walk goes newest-first and stops at the mute's `updated_at`, so a mute
+        set after he left finds no leave and waits for the next);
+      * that leave is `after_s` old by the row's own store stamp;
+      * no `person.enter` or `person.identity_resolved` of his has been
+        written since it (a return cancels; his next leave is a new last
+        leave, so it starts a fresh wait).
+
+    Never raises: a read that fails is not a departure.
+    """
+    from ..body.mute import MUTE_STATE_KEY, MUTE_STATE_TABLE, muted_from_row
+
+    try:
+        row = store.get(MUTE_STATE_TABLE, MUTE_STATE_KEY)
+        if not muted_from_row(row):
+            return None
+        since = epoch(row.get("updated_at")) if isinstance(row, Mapping) else None
+        leave = _his_last_leave(store, since=since)
+        if leave is None:
+            return None
+        gone_s = float(now) - float(leave.at)
+        if gone_s < float(after_s):
+            return None
+        if _his_enter_after(store, leave.row_id):
+            return None
+    except Exception:  # noqa: BLE001 - a read never costs the tick
+        log.warning("presence: the leave release could not be read", exc_info=True)
+        return None
+    return leave, gone_s
+
+
+def _his_last_leave(store: Any, *, since: float | None) -> Wake | None:
+    """His newest `person.leave` stamped at or after `since`, or None. With no
+    `since` (a store double without `updated_at`) one page is read."""
+    before: int | None = None
+    while True:
+        where: dict[str, Any] = {"source": SOURCE, "event": PERSON_LEAVE}
+        if before is not None:
+            where["id"] = {"<": before}
+        rows = store.query("ledger", where=where, order="id desc", limit=LEAVE_PAGE)
+        for row in rows:
+            row_id = int(row["id"])
+            ts = epoch(row.get("ts")) or 0.0
+            if since is not None and ts < since:
+                return None
+            payload = row.get("json")
+            if isinstance(payload, dict) and _names_him(store, payload, row_id=row_id):
+                return Wake(row_id=row_id, event=PERSON_LEAVE, at=ts, payload=dict(payload))
+        if len(rows) < LEAVE_PAGE or since is None:
+            return None
+        before = int(rows[-1]["id"])
+
+
+#: BRIEF 644, planning's ruling: the room events that say he is BACK. His
+#: `person.enter`, and his `person.identity_resolved` (he came back unnamed and
+#: was named a moment later). An unnamed arrival never resolved to him is not.
+RETURN_EVENTS = (PERSON_ENTER, PERSON_IDENTITY_RESOLVED)
+
+
+def _his_enter_after(store: Any, after_id: int) -> bool:
+    """Has a `RETURN_EVENTS` row naming him been written past ledger id
+    `after_id`? One indexed walk per event (`source` + `event` + `id`, by id),
+    never an `IN` that the index would have to sort."""
+    return any(_his_event_after(store, event, after_id) for event in RETURN_EVENTS)
+
+
+def _his_event_after(store: Any, event: str, after_id: int) -> bool:
+    after = int(after_id)
+    while True:
+        rows = store.query(
+            "ledger",
+            where={"source": SOURCE, "event": event, "id": {">": after}},
+            order="id", limit=LEAVE_PAGE,
+        )
+        for row in rows:
+            payload = row.get("json")
+            if isinstance(payload, dict) and _names_him(store, payload,
+                                                        row_id=int(row["id"])):
+                return True
+        if len(rows) < LEAVE_PAGE:
+            return False
+        after = int(rows[-1]["id"])
 
 
 def note_sighting(store: Any, wake: Wake) -> str | None:
@@ -1296,6 +1398,7 @@ __all__ = [
     "Wake",
     "clear_pending",
     "cursor",
+    "due_leave",
     "dwell_pid",
     "his_leave",
     "last_id",

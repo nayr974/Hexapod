@@ -416,10 +416,18 @@ def test_a_thought_newer_than_his_last_reply_is_rendered_ONCE(store):
     at = a_moment_later()
     assert at > turn_at, "the exchange is behind us"
     il.note_thought(store, THOUGHT_TEXT, trigger="quiet", now=at)
+    #: **THE AGE IS DERIVED FROM THE STAMP THE ROW CARRIES, NOT FROM `at`.**
+    #: `iso()` rounds `at` to the microsecond before cutting it to the
+    #: millisecond, so the stored `at` can be up to half a microsecond LATER
+    #: than the wall-clock reading; `at + 60` was then 59.9999995 s past the
+    #: stamp and rendered "less than a minute ago" (about 4 in 10,000 runs; a
+    #: full suite caught it). Sixty seconds past the stamp itself is exact.
+    stamped = as_epoch((read_state(store, il.STATE) or {})["last_thought"]["at"])
+    assert stamped is not None and stamped > turn_at
     asm = assembler(store)
     asm.align(stub_tokens)
 
-    first = asm.build("and now", now=at + 60, speaker="Ryan",
+    first = asm.build("and now", now=stamped + 60, speaker="Ryan",
                       session_id=SESSION)
     assert THOUGHT_TEXT in tail_of(first)
     from brain.context import blocks

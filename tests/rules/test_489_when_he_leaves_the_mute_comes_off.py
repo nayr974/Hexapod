@@ -8,7 +8,13 @@ THE MUTE is the console's: `state.mute`, whose one writer is
 and the double tap both reach it). THE LEAVE is perception's `person.leave`
 row, consumed by the brain's presence job (`mind_loop/loop.py:tick_presence`);
 its dwell is perception's own leave hold (`perception/people.py:_maybe_leave`,
-`PERSON_LEAVE_HOLD_S`), cancelled by a re-sighting. No new timer.
+`PERSON_LEAVE_HOLD_S`), cancelled by a re-sighting.
+
+AMENDED BY 644 (decision 244): the release now comes on the mind's ordinary
+tick once his last leave is `MUTE_LEAVE_COOLDOWN_S` old with no enter of his
+since (`tests/rules/test_644_...`). Every `tick` below therefore runs the
+presence consumer and the ordinary tick with the loop's clock set that long
+past the newest row the store stamped; 489's own clauses are unchanged.
 
 Everything here runs on doubles: a temp-file store, a list for a hub, the
 perception tracker driven by hand. Nobody unmutes the live mic as a test.
@@ -28,7 +34,7 @@ from brain.body.mute import MUTE_KNOB, MUTE_STATE_KEY, MUTE_STATE_TABLE, MuteSwi
 from brain.mind_loop.loop import MindConfig, MindLoop
 from brain.row_keys import PERSON_ENTER, PERSON_LEAVE
 from brain.store import Store
-from mind.common import iso
+from mind.common import epoch, iso
 from perception.people import PERSON_LEAVE_HOLD_S, PeopleModel
 from perception.persistence import PERSON_TTL_S
 from perception.track import TrackManager
@@ -43,6 +49,7 @@ AT = 1_788_600_000.0
 RELEASED = {"source": "gateway",
             "event": getattr(row_keys, "BODY_MUTE_RELEASED_EVENT", "body.mute_released")}
 SOURCE_LEAVE = getattr(mutemod, "SOURCE_LEAVE", "leave")
+COOLDOWN_S = mutemod.MUTE_LEAVE_COOLDOWN_S
 
 
 class _Hub:
@@ -63,14 +70,17 @@ def rig(tmp_path):
         switch = MuteSwitch(store, broadcast=hub.broadcast, writer="brain.body")
         #: The app's own seam, over a brain-shaped object holding the switch.
         seam = getattr(Brain, "_leave_unmute", None)
+        clock = [0.0]
         kw = {} if seam is None else {
             "leave_unmute": functools.partial(seam, types.SimpleNamespace(mute=switch))}
         loop = MindLoop(store=store, gateway=None, engine=None,
                         config=MindConfig(enabled=True, presence_wakes=True,
                                           intent_enabled=False),
-                        clock=lambda: AT + 5, **kw)
-        asyncio.run(loop.tick_presence())  # the initialising tick
-        yield types.SimpleNamespace(store=store, hub=hub, switch=switch, loop=loop)
+                        clock=lambda: clock[0], **kw)
+        rig = types.SimpleNamespace(store=store, hub=hub, switch=switch, loop=loop,
+                                    clock=clock)
+        tick(rig)  # the initialising tick
+        yield rig
 
 
 def room_event(store: Any, event: str, *, at: float = AT, key: str = KEY,
@@ -86,7 +96,13 @@ def released_rows(store: Any) -> list[dict]:
 
 
 def tick(rig: Any) -> None:
+    """The presence consumer, then the ordinary tick (644's release), with the
+    clock 644's cooldown past the newest stamp in the ledger (derived from the
+    rows, never typed)."""
+    newest = rig.store.query("ledger", order="ts desc", limit=1)
+    rig.clock[0] = float(epoch(newest[0]["ts"]) if newest else 0.0) + COOLDOWN_S
     asyncio.run(rig.loop.tick_presence())
+    asyncio.run(rig.loop.tick_residents())
 
 
 # =========================================================================
@@ -109,8 +125,10 @@ def test_1_muted_his_leave_takes_the_mute_off_and_one_row_names_the_leave(rig):
     line = rows[0]["json"]
     assert line["action"] == "unmute" and line["muted"] is False
     assert line["source"] == SOURCE_LEAVE
+    gone = line["cause"].pop("gone_s")
     assert line["cause"] == {"event": PERSON_LEAVE, "row_id": leave_id,
                              "at": iso(AT), "key": KEY, "identity": "Ryan"}
+    assert gone >= COOLDOWN_S, "644: it comes off once he has been gone ten minutes"
     tick(rig)
     assert len(released_rows(rig.store)) == 1, "a leave is acted on once"
 

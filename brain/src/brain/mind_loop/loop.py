@@ -713,10 +713,11 @@ class MindLoop:
         #: wake unspoken. A callable for `addressing_arrival`'s reason. None
         #: is the pre-357 robot: every arrival into any room is greeted.
         addressing_in_conversation: Any = None,
-        #: **BRIEF 489: `(wake) -> dict | None`, HE LEFT, RELEASE THE MUTE.**
-        #: Called once for each consumed `person.leave` row that names him
-        #: (`presence.his_leave`), at the point the cursor moves past it, so a
-        #: row is acted on once and a mute set after it waits for the next.
+        #: **BRIEF 489: `(wake, gone_s=) -> dict | None`, HE LEFT, RELEASE THE
+        #: MUTE.** BRIEF 644 (decision 244): called from the ordinary tick
+        #: (`tick_residents`, `_leave_release`) once `presence.due_leave` finds
+        #: his last `person.leave` `MUTE_LEAVE_COOLDOWN_S` old with no enter of
+        #: his since -- no longer as the presence cursor passes the row.
         #: `app.py` passes `Brain._leave_unmute`, over the console's own
         #: `MuteSwitch`. None: the pre-489 robot, a leave releases nothing.
         leave_unmute: Any = None,
@@ -1144,6 +1145,10 @@ class MindLoop:
 
     async def tick_residents(self) -> dict[str, Any]:
         now = self.now()
+        #: BRIEF 644: the ordinary tick's row-derived mute release, first and
+        #: under its own guard, so nothing later in the spin can starve it.
+        async with self._lock:
+            await asyncio.to_thread(self._leave_release, now)
         async with self._lock:
             mined = await asyncio.to_thread(residents.mine_utterances, self.store, now)
             await asyncio.to_thread(route_effects.capture_told_silent, self.store, now)
@@ -1572,18 +1577,28 @@ class MindLoop:
 
     # ------------------------------------------------------ presence wakes
 
-    def _leave_unmute(self, wake: Any) -> Any:
-        """BRIEF 489: hand his consumed `person.leave` to the mute's release.
+    def _leave_release(self, now: float) -> Any:
+        """BRIEF 644 (decision 244, amends 489): the mute comes off only once he
+        has been gone `MUTE_LEAVE_COOLDOWN_S` without a break.
 
-        Never raises: a release that failed is logged and the cursor still
-        moves, because re-reading the same leave later would release a mute
-        set after he had already gone.
+        Derived from rows on every ordinary tick (`presence.due_leave`: the
+        mute on, set before his last `person.leave`, no `person.enter` of his
+        since, that leave old enough), nothing held in memory, so a restart
+        inside the wait neither releases early nor loses the release. Once it
+        has come off the mute reads off and the next tick reads nothing more,
+        so the release is one row. Never raises.
         """
-        if self.leave_unmute is None or not presence.his_leave(self.store, wake):
+        if self.leave_unmute is None:
             return None
+        from ..body.mute import MUTE_LEAVE_COOLDOWN_S
+
+        due = presence.due_leave(self.store, now=now, after_s=MUTE_LEAVE_COOLDOWN_S)
+        if due is None:
+            return None
+        wake, gone_s = due
         try:
-            return self.leave_unmute(wake)
-        except Exception:  # noqa: BLE001 - a release never costs the consumer
+            return self.leave_unmute(wake, gone_s=gone_s)
+        except Exception:  # noqa: BLE001 - a release never costs the tick
             log.warning("presence: the mute release on leave row %s raised",
                         wake.row_id, exc_info=True)
             return None
@@ -1766,9 +1781,8 @@ class MindLoop:
                 #: sighting, stamped on `mind.people` as it is consumed.
                 if await asyncio.to_thread(presence.note_sighting, self.store, wake):
                     self.counters.presence_sightings += 1
-                #: BRIEF 489: his leave, as the cursor passes it, releases a
-                #: console mute that is on. Perception's hold is the dwell.
-                await asyncio.to_thread(self._leave_unmute, wake)
+                #: BRIEF 489's release on his leave is no longer here: 644
+                #: moved it to the ordinary tick, ten minutes after the leave.
                 last, consumed = wake.row_id, consumed + 1
                 continue
             age = now - wake.at

@@ -47,6 +47,7 @@ log = logging.getLogger(__name__)
 
 __all__ = [
     "MUTE_KNOB",
+    "MUTE_LEAVE_COOLDOWN_S",
     "MUTE_STATE_KEY",
     "MUTE_STATE_TABLE",
     "MUTE_SOURCES",
@@ -118,6 +119,14 @@ SOURCE_LEAVE = "leave"
 SOURCE_VOICE = "voice"
 MUTE_SOURCES: tuple[str, ...] = (SOURCE_CONSOLE, SOURCE_GESTURE, SOURCE_LEAVE,
                                  SOURCE_VOICE)
+
+#: BRIEF 644 (decision 244, amends 188/489): how long he has been gone, without
+#: a break, before his leave takes the console mute off. His figure: "There
+#: should be a good 10 minute cooldown before it unmutes". Measured from his
+#: last `person.leave` row's store stamp; a `person.enter` of his since cancels
+#: it, and his next leave starts a fresh one. Derived from rows on the mind's
+#: ordinary tick (`presence.due_leave`), never held in memory. No switch.
+MUTE_LEAVE_COOLDOWN_S = 600.0
 
 
 class MuteSwitch:
@@ -268,8 +277,15 @@ class MuteSwitch:
         row_id: int,
         ts: float | None,
         session: str | None = None,
+        gone_s: float | None = None,
     ) -> dict[str, Any] | None:
         """**BRIEF 489: HE LEFT, SO THE CONSOLE MUTE COMES OFF.** Decision 188.
+
+        **BRIEF 644 (decision 244): ONLY ONCE HE HAS BEEN GONE TEN MINUTES.**
+        The caller is no longer the presence consumer at the leave's row but
+        the mind's ordinary tick, once `presence.due_leave` finds his last
+        leave `MUTE_LEAVE_COOLDOWN_S` old with no enter of his since; `gone_s`
+        (how long he was gone) rides on the cause.
 
         `leave` is perception's `person.leave` row (`perception/room.py:
         _ledger_event`) as the brain's presence consumer read it, `row_id` its
@@ -287,7 +303,7 @@ class MuteSwitch:
             for the NEXT leave. A store with no `updated_at` (a double) skips
             the comparison.
 
-        The dwell is perception's, not ours: `person.leave` is only written
+        Perception's dwell comes first: `person.leave` is only written
         once `perception/people.py:_maybe_leave` has held the departure for
         `PERSON_LEAVE_HOLD_S`, and a re-sighting inside it cancels the hold, so
         a retracted leave is a row that never exists. Nothing here re-mutes on
@@ -323,6 +339,8 @@ class MuteSwitch:
         cause = {"event": leave.get("event"), "row_id": int(row_id),
                  "at": leave.get("at"), "key": leave.get("key"),
                  "identity": leave.get("identity")}
+        if gone_s is not None:
+            cause["gone_s"] = round(float(gone_s), 3)
         return MuteSwitch(self.store, broadcast=self.broadcast, writer=self.writer,
                           ledger=ledger).set(False, source=SOURCE_LEAVE,
                                              session=session, cause=cause)

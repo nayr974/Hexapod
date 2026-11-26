@@ -2438,8 +2438,10 @@ class Brain:
                         exc_info=True)
             return None
 
-    def _leave_unmute(self, wake: Any) -> dict[str, Any] | None:
-        """BRIEF 489 (decision 188): his `person.leave` releases the console mute.
+    def _leave_unmute(self, wake: Any, gone_s: float | None = None) -> dict[str, Any] | None:
+        """BRIEF 489 (decision 188): his `person.leave` releases the console mute;
+        BRIEF 644 (decision 244): called by the mind's ordinary tick once he has
+        been gone `MUTE_LEAVE_COOLDOWN_S`, with `gone_s` for the row's cause.
 
         Late-bound over `self.mute`, the ONE `MuteSwitch` the double tap holds
         and the switch the console's button reaches the same state through;
@@ -2449,7 +2451,8 @@ class Brain:
         mute = self.mute
         if mute is None:
             return None
-        return mute.release_on_leave(wake.payload or {}, row_id=wake.row_id, ts=wake.at)
+        return mute.release_on_leave(wake.payload or {}, row_id=wake.row_id, ts=wake.at,
+                                     gone_s=gone_s)
 
     def _voice_mute(self, cause: Any) -> dict[str, Any] | None:
         """BRIEF 501 (decision 190): his "mute yourself" sets the console mute.
