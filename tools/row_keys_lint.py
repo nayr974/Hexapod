@@ -141,6 +141,11 @@ REGISTRY: dict[str, Reg] = {
     "brain/src/brain/console/perception_views.py": Reg(
         BRAIN_KEYS, ("room_now", "room_roster", "room_objects"),
         "the console's room and camera panels; the widest reader of `room_now`"),
+    "brain/src/brain/console/world_views.py": Reg(
+        BRAIN_KEYS, ("room_now", "room_roster"),
+        "brief 649 slice 5: the console's scene, faces and comings-and-goings "
+        "views read `room_now`'s gist, doing and roster and nine perception "
+        "event names. Registered the day the reader was written"),
     "brain/src/brain/turn/gates.py": Reg(
         BRAIN_KEYS, ("room_now",),
         "the room reading (643: the addressing decision's input) and the floor "

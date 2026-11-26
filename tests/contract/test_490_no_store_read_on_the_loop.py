@@ -124,6 +124,16 @@ ARMS: tuple[tuple[str, str, str, Any], ...] = (
     ("GET", "/api/social/speaking_up", "/api/social/speaking_up?limit=10&days=2", None),
     ("GET", "/api/social/addressing", "/api/social/addressing", None),
     ("GET", "/api/mind/questions", "/api/mind/questions", None),
+    #: BRIEF 649 SLICE 5: the seven views of rest, the mute, the scene, faces,
+    #: comings and goings, music and tools. The mute's asks the mind's own
+    #: `presence.due_leave`, which reads the store: off the loop with the rest.
+    ("GET", "/api/body/rest", "/api/body/rest", None),
+    ("GET", "/api/body/mute", "/api/body/mute?limit=10&days=2", None),
+    ("GET", "/api/perception/scene", "/api/perception/scene", None),
+    ("GET", "/api/perception/identities", "/api/perception/identities", None),
+    ("GET", "/api/perception/comings", "/api/perception/comings", None),
+    ("GET", "/api/mind/music", "/api/mind/music", None),
+    ("GET", "/api/tools/usage", "/api/tools/usage?days=2", None),
     ("GET", "/api/health", "/api/health", None),
     ("GET", "/api/knobs", "/api/knobs", None),
     ("GET", "/api/mind/affect", "/api/mind/affect", None),

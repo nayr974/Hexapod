@@ -131,7 +131,7 @@ summary) and names the **figure on the map** that carries it:
 | in a section | what it says |
 |---|---|
 | `fig: "<row>"` | the map row that carries this card, one the overview poll feeds (`NODES[...].rows`, read through `CELL`): every five seconds, on every page |
-| `fig: ["<row>", from]` | a map row this card feeds from its own read (`NODES[...].fed`): drawn on Home, every two minutes with the cards. Thirteen, each because the poll's reads cannot reach the reading (below) |
+| `fig: ["<row>", from]` | a map row this card feeds from its own read (`NODES[...].fed`): drawn on Home, every two minutes with the cards. Fifteen, each because the poll's reads cannot reach the reading (below) |
 | `nofig: "<why>"` | a card with no figure, with its reason. Two, held by name in the test: Soul and Kinds of thought |
 | `flow: ["<dot>", key]` | *(slice 3)* a dot the map draws when this card's own read holds something newer than its last read did: `key` is the newest row's stamp. Two: Expression (Act out to World) and Recall (Remember back to Think) |
 | `was: [...]` | the addresses of the cards this one took in, which still land here |
@@ -153,8 +153,8 @@ against the night's sleep, the sleep need, the mood's trend; the agenda, its
 own last pass and how it ended, what it noticed; the body app and its last
 status frame, when it last spoke, replies heard today, who the head looks at
 and how far it is from where it was sent, tool calls today; last night's
-steps. Eight figures stayed with their cards, slice 3 added three more and
-slice 4 two; the thirteen are held by name in
+steps. Eight figures stayed with their cards, slice 3 added three more,
+slice 4 two and slice 5 two; the fifteen are held by name in
 `test_no_map_figure_is_fed_by_a_card_but_the_ones_named`:
 
 | figure | why the poll cannot serve it |
@@ -169,6 +169,7 @@ slice 4 two; the thirteen are held by name in
 | Perceive: senses; Act: expressed; Remember: recalled | *(slice 3)* each is the newest of some `gateway` ledger rows asked for by event, and the poll's one ledger read is perception's newest rows: a second source is a second query on the table |
 
 | Think: questions; Think: spoke up | *(slice 4)* the curiosities it keeps to ask him are `state` rows, one each, read by their status: a second query on `state`. Its newest act of its own is a `social` ledger row |
+| Act: release; Perceive: new ids | *(slice 5)* the countdown to the mute coming off is the brain's own derivation from his last departure, walked by event and stored nowhere. The face ids created today are one event's rows counted by the day, where the poll's one ledger read is minutes of everything perception wrote |
 
 A figure the API sends as `null` is a dash with the API's reason on hover,
 never a zero. A brain older than a figure does not send its key at all, and
@@ -180,19 +181,19 @@ The cards, by stage (old addresses in brackets still land):
 
 | stage | cards |
 |---|---|
-| World | Room, Objects, People (also Settings › People) |
-| Perceive | Camera, Describes, Hearing (the day's lines taken, overheard, dropped and merged; also Settings › Hearing and Speakers), Was that for me? (the four gate settings beside it; also Live's gate trace), Body senses, Faults |
-| Feel | Mood (`mood-now`, `valence`, `arousal`), What moved it (and how each exchange landed), Drives, Rest, Opinions |
+| World | Room, Comings and goings, Objects, People (also Settings › People), Music |
+| Perceive | Camera, Faces, Scene (`describes`), Hearing (the day's lines taken, overheard, dropped and merged; also Settings › Hearing and Speakers), Was that for me? (the four gate settings beside it; also Live's gate trace), Body senses, Faults |
+| Feel | Mood (`mood-now`, `valence`, `arousal`), What moved it (and how each exchange landed), Drives, Rest and sleep (`rest`), Opinions |
 | Think | Decisions, Its own thinking, Noticed, Curiosities, Reverie, Preoccupation (`preoccupation-row`), Goals, Beliefs, Intentions, Tasks, Rhythm (`rhythm-row`), What it was told (the reply settings beside it), Soul, Kinds of thought (`domains`) |
-| Act | Conversation, Speech today, Runs, Speed (`first-sound`, `time-to-first-token`, `total-run-time`, `where-the-time-went`), Voice and sounds (also Settings › Voice; the sound levels beside it), Mute, Head and gaze (`body-pose`), Movement limits (also Settings › Health's Body card), Expression, Tools (also Live › Overview's Integrations) |
+| Act | Conversation, Speech today, Runs, Speed (`first-sound`, `time-to-first-token`, `total-run-time`, `where-the-time-went`), Voice and sounds (also Settings › Voice; the sound levels beside it), Mute, Head and gaze (`body-pose`), Movement limits (also Settings › Health's Body card), Expression, Tools (per tool and day; the outside services) |
 | Remember | Last night (the Nights page; also Settings › Jobs), Becoming, Episodes (`chapters`), People, Topic pages, Links, Recall (its time limit beside it), Store |
 
 A card for a faculty whose switch is off in the running brain says "switched
 off", read from `/api/health` or `/api/knobs` and never assumed; a reading
 that is not served says which gap of the plan
 (`docs/tasks/drafts/console-organism-refinement.md` section 7) it waits on.
-The loose Quiet card is gone: what it read is on Mute, Rest and Was that for
-me?.
+The loose Quiet card is gone: what it read is on Mute, Rest and sleep and Was
+that for me?.
 
 **Ledger rows by event (slice 3, the plan's 7.2).** Five cards read
 `GET /api/ledger` by event, with a count per UTC day (`byEvent()`): Body
@@ -247,6 +248,38 @@ row's stamps are on the gate's monotonic clock), so the page reads them from
 `/api/health` and "since when" from the transition row. No setting was added:
 the agenda and the decider have no knob the brain declares, and the four
 gate settings stay beside Was that for me?.
+
+**Rest and the mute; the scene, faces, comings and goings, music, tools
+(slice 5, the plan's 7.5, 7.6 and 7.8).** Seven cards, each over ONE route of
+its own (`brain/console/rest_views.py`, `world_views.py`; the contract has
+what each reads), through the same reader as slice 4's. Where the poll
+already serves the live reading the card's top rows are the poll's and the
+route's part is under them:
+
+| card | the poll's rows | from its route | its page |
+|---|---|---|---|
+| Feel › Rest and sleep (`/api/body/rest`) | awake, dozing or asleep; the sleep need; depth | since when, what last changed it, the day as a small ribbon | the last 24 hours as one ribbon of awake, dozing, asleep and "no reading"; each change in a sentence with its cause; the sleep need over the day |
+| Act › Mute (`/api/body/mute`) | muted or live | who set it, since when, the countdown | each mute and release in a sentence (the console, two knocks, his voice, his leaving); the rule of the release in words |
+| World › Comings and goings (`/api/perception/comings`) | the last arrival and departure | arrivals and departures today, people seen | who was in view when, a strip a person; each arrival, departure and return |
+| World › Music (`/api/mind/music`) | playing or not | the last track's age, tracks and artists today, the scrobbler's last look, the music service | the day's listening by title, the last night's summary |
+| Perceive › Scene (`/api/perception/scene`) | the description's age, the describe rate | the activity word, scene events and describes today | the description in words, what is happening, the scene events, and the describes' timing table (the Describes card it took in) |
+| Perceive › Faces (`/api/perception/identities`) | | faces in view; ids created, recognised and re-keyed today | each as a sentence, linked to its person |
+| Act › Tools (`/api/tools/usage`) | | calls and failures today, the busiest tools, services up | per tool and day, the outside services, and the newest calls |
+
+What the page says plainly. SINCE WHEN the robot has been asleep is the
+stamp of the `body.rest` row that first shows it: no state row holds it, and
+the top bar's rest chip no longer says "since" about `mind.rest_beats`'
+stamp, which is when that job last looked. THE CAUSE of a change is the rest
+beat's, so a change with no beat beside it names none. THE COUNTDOWN is the
+brain's own (`presence.due_leave`), counted down on the page from the
+brain's figure by time passed since the read; a card re-reads every two
+minutes, so the page also prints the clock time it comes off. The map's
+"release" figure and Faces' "new ids" are fed by their cards. A merge of two
+face ids has no event and says "no source". The rest gate's mode stays
+beside the gates (a setting has one home), and the Rest page links to it;
+the mute's switch stays the top bar's. "Switched off" is said for the rest
+gate (`gate.rest` off holds it awake), the rest watcher, the mind's tick
+that takes the mute off, and the scrobbler, each from `/api/health`.
 
 More of the stream moves the map than before: something `noticed` and a pass
 on the robot's own session ring Think (a pass used to draw a reply being

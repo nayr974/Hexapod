@@ -52,6 +52,13 @@ Every store table (`docs/contracts/store.md`) is readable:
 | `GET /api/social/speaking_up?limit=&days=` | *(brief 649 slice 4, added)* what it did unprompted and what it held or declined: the one decider's state and each of its rows as a sentence |
 | `GET /api/social/addressing?limit=&days=` | *(brief 649 slice 4, added)* was that for me, in full: the addressing state with the wall time it was entered, each gate decision as a sentence, today's lines taken and left, the dismissals |
 | `GET /api/mind/questions?limit=&days=` | *(brief 649 slice 4, added)* the questions it keeps for him, every open curiosity by how it will be settled, what it has worked out for itself, the questions he answered and each judgement of his words |
+| `GET /api/body/rest?limit=` | *(brief 649 slice 5, added)* awake, dozing or asleep and since when; the last 24 hours as stretches read off the `body.rest` rows, each change with the cause its rest beat names; the sleep need over the day |
+| `GET /api/body/mute?limit=&days=` | *(brief 649 slice 5, added)* the mute: who set it and since when, each mute and release as a sentence, and the countdown to its release when one is running (the mind's own derivation, asked and not copied) |
+| `GET /api/perception/scene?limit=&days=` | *(brief 649 slice 5, added)* the scene description and what it is seen doing, off `state.room_now`; the newest scene events; a count per UTC day of events, describes and descriptions |
+| `GET /api/perception/identities?limit=&days=` | *(brief 649 slice 5, added)* faces in view, and the face ids created, recognised and re-keyed, each as a sentence, with a count per UTC day |
+| `GET /api/perception/comings?limit=&days=` | *(brief 649 slice 5, added)* arrivals, departures and returns as sentences with a count per UTC day, and who was in view when over the last 24 hours, a strip a person |
+| `GET /api/mind/music?limit=&days=` | *(brief 649 slice 5, added)* what it heard playing: now, the robot's day of tracks, the last night's summary, and whether the music service is reachable |
+| `GET /api/tools/usage?limit=&days=` | *(brief 649 slice 5, added)* calls and failures per tool and UTC day (one bounded aggregate over `tool_calls`; no argument or result is read) and each outside service's state |
 | `GET /api/mind/affect?days=` | *(task 23 Part A, added)* mood, soma and drives over time: the last 24 h at the engines' own cadence and the last `days` (default 30, 1..365) at one point per service day, plus the events that moved them and the current `state` rows. `days` out of range is 422, not a silent clamp |
 | `GET /api/mind/route?since=&limit=` | *(task 23 Part A, added)* the route decisions with the fields `docs/rules/mind-inner-voice.md` names — floor score, route pressure, identity gates — carried under their own names, each row linked to its `run_id`/`session_id`, plus the durable intents split open/resolved/expired. *(354)* `made`: the newest `mind.made` rows (`at`, `topic`, `text`, `why`), what the robot wrote when it was restless |
 | `GET /api/mind/night?date=` | *(task 23 Part A, added)* one target date: the window table from the `nightly:` stamps (faculty, start, end, ms, calls, tokens, outcome, gaps), any `weekly:` stamp whose week contains that date, the digest's eight fields verbatim, and the `daily_digest` including its spoken-against-attempted line per session. Defaults to today |
@@ -98,6 +105,13 @@ was derived from and a capped count must say it was capped. The removals keep
 their `absent` entries (`think.route_last` has one) so a reader who asks for the
 old name is told why it is not there. Asserted field by field in
 `tests/contract/test_console_overview.py`.
+
+*(brief 649 slice 5, a fault recorded and not a field changed.)*
+`quiet.resting_at` is `mind.rest_beats`' own `at`, and
+`mind/residents.py:rest_beats` rewrites that row on **every** run of its
+ten-second job: it is when the job last looked, never when the robot fell
+asleep or woke. The page's rest chip said "since" about it and no longer
+does. Since when is `now.since_ts` on `GET /api/body/rest`, below.
 
 **`absent` is part of the contract, not a debug aid.** Every `null` above
 appears in `absent` keyed `"<domain>.<field>"` with the reason it is null. A
@@ -384,6 +398,130 @@ open question by how it will be settled (`asked`, `search`, `look`,
 rows he answered, with `source` (his turn) and `answer_chars`, the length of
 his answer and never its words; `judgements` the newest `curiosity.answered`
 rows, each a `sentence` of counts, with `counts`, the judgements per day.
+
+## Rest and sleep, and the mute (brief 649 slice 5)
+
+Two read-only views, one per card of the Organism
+(`brain/console/rest_views.py`), the plan's gap 7.5. Each reads one or two
+`state` rows by exact key and ledger rows through the bounded reads of "The
+ledger by event and by kind" above. **No index and no migration.** `limit`
+(default **40**, 1 to **200**) is the rows of each list and `days` (default
+**7**, 1 to **31**) the count window, validated as slice 4's are: anything
+else is **400** before the store is read. Each walks a day of rows, so each
+goes through the gate the overview shares and answers **503** with
+`retry_after_s` rather than queue. Every answer carries `absent`.
+
+**Every name is its writer's**
+(`tests/contract/test_console_rest.py` holds each to the writer), and the
+plan's leads were wrong in four places:
+
+* `mind.rest_beats` does not say since when: its row is rewritten on every
+  run of the job. `state.rest` holds no since-when either (the gate's `since`
+  is on its monotonic clock). `since_ts` is the stamp of the `body.rest` row
+  that first shows the state; `since_at_least` is true where that stretch
+  opens on a silence in the rows and not on a change.
+* a `body.rest` row does not carry what caused a change. Its `reason` is why
+  the row was written (`cadence`, `resting`, `quiet`, `depth`), and a restart
+  mid-doze writes a `resting` row with nothing changed, so a change is two
+  consecutive rows disagreeing. The cause is the rest beat's: a `memory`
+  `mark_moment` row whose `source` is `rest` and whose text is the code's own
+  phrase with the cause in brackets. A beat is matched to the change within
+  90 s of it; `cause_from` says `rest beat`, `state.rest` (the newest change,
+  from the gate's own row) or nothing.
+* the mute's history is five kinds of row: `body.mute_released`,
+  `body.mute_by_voice` and `body.mute_taken_back` (the plan's three), the
+  console's own `robot_action` rows whose `action` is `mute` or `unmute`, and
+  a `body.gesture` row that fired (two knocks on the head).
+* the countdown is stored nowhere. `release` is
+  `due_leave` (`brain/mind_loop/presence.py`) asked with no minimum age: the
+  mute on, his last `person.leave` stamped at or after the mute was set, no
+  `person.enter` or `person.identity_resolved` of his since. `release_ts` is
+  `MUTE_LEAVE_COOLDOWN_S` after that leave, the age the mind's own tick
+  (`mind_residents`) asks the same function for. The view holds no copy of
+  the rule.
+
+`GET /api/body/rest` reads `state.rest` and `mind.rest_beats`, the newest
+2,000 `body.rest` rows and the newest 400 moments. `now` is the state
+(`awake`, `dozing`, `asleep`; `resting` for a row from before brief 637,
+which cannot tell a doze from sleep), `need`, `depth`, `sleep`, `cause` and
+`cause_words`, `since_ts` and `since_at_least`. `ribbon` is the last **24**
+hours as `stretches`, each `{state, from_ts, to_ts, s, open, opened, cause,
+cause_from}`; a silence between two rows longer than two cadences and a tick
+is a stretch of `unread`, because nothing says what the robot was then.
+`totals_s` sums each state. `changes` is each change newest first with a
+`sentence` built from the states, the duration and the cause's closed word;
+`need.points` is the sleep need at each cadence row. Dozing against asleep
+is the rest gate's own `REST_DEEP_AT`, read through the overview's reader.
+`days` is taken and unused: the ribbon is a day.
+
+`GET /api/body/mute` reads `state.mute` through the writer's own reader
+(`muted_from_row`: the json is the bare boolean). `since_ts` is the row's
+`updated_at`. `set_by` is the newest history row that set the mute to what
+it is now, only when that row stands within 10 s of the state's own last
+write; otherwise `null` with its reason. `history` is each row newest first
+with `by` (`console`, `gesture`, `voice`, `leave`), `action`, `muted`, `set`
+and a `sentence` of the row's closed words; the console's and the gesture's
+rows share their event with rows that are not mutes, so each is looked
+through under its own scan (400 and 200). `release` is `null`, or `{leave_ts,
+leave_row, who, gone_s, after_s, left_s, due, release_ts, released_by}`;
+`left_s` is never negative and `due` is true once the wait has passed.
+`absent.release` says why none is running: the mute is off, he has not left
+since it was set, or he came back. `counts` is the three `body.mute_*` events
+per day.
+
+## The scene, faces, comings and goings, music and tools (brief 649 slice 5)
+
+Five read-only views, one per card (`brain/console/world_views.py`), the
+plan's gaps 7.6 and 7.8, with slice 4's parameters, **400** and **503**.
+**No index and no migration.** The room's keys and the perception events are
+read through `brain/row_keys.py`, and `tools/row_keys_lint.py` holds the
+module to them (`tests/contract/test_console_world.py` holds the rest).
+
+`GET /api/perception/scene` reads `room_now`'s `gist` (`text`, `age_s`,
+`activity`, `interruptible`, `people_in_frame`, `tier`) and `doing`, the
+newest `sev_event` rows (`text`, `doing`, `actor`, `trigger`, `emitted`,
+`confirmed`, `salience`, `clip_s`) and a count per day of `sev_event`,
+`sev_call` and `gist_call`. Perception leaves the description off the room
+row once it is older than its own bound: a `null` `gist` is "none fresh
+enough" (withheld), which `absent.gist` says, and is not "never described".
+`summary` carries ages, the activity word and counts, never the words.
+
+`GET /api/perception/identities` reads the roster for the faces in view and
+the newest `person.minted`, `person.identity_resolved` and
+`person.key_migrated` rows, each with a `sentence` of keys, names, counts
+and scores, and `key`, the person page's. `down_today` counts the
+re-keyings read here that stepped down the ladder (`direction: down`).
+No event records two ids becoming one: a merge is `merged_into` on the
+person's `entities` row, so nothing here counts merges.
+
+`GET /api/perception/comings` reads the newest `person.enter`,
+`person.leave` and `person.reappear` rows as sentences, with a count per
+day. `strip` is the last **24** hours, a row a person: a closed stretch is
+one `person.leave` row (it ends at the row's stamp and began its own
+`present_s` before), read from the newest 600 leaves; an open one is a
+roster entry of `room_now`, only while that row is inside the brain's own
+bound on its age (`gates.room_age`). A key migrates while a person is in
+view, so a name gathers the keys it was seen under and an unnamed key is a
+row of its own. At most **24** people are listed, the named first.
+
+`GET /api/mind/music` reads `mind.music` through the scrobbler's own reader
+(`mind.music.playing`), the day's `scrobble` rows through
+`mind.music.played` (the robot's day, 04:00 to 04:00 in the mind's default
+zone, which the answer names), the last night's `day` summary, and
+`state.integration.roon`. `summary` is playing or not, ages and counts; a
+track's title is on `now`, `last` and `today.tracks` only.
+
+`GET /api/tools/usage` counts `tool_calls` per tool and UTC day over the
+last `days` days in one GROUP BY over the newest 5,000 rows by id (the
+table has no index on its stamp or name, so the bound is a row cap);
+`arguments` and `result` are not selected. `by_day` is `{day, tool, n,
+failed, ms_mean, ms_max}` and `tools` the same per tool, busiest first, cut
+to `limit`. When the window's start is still behind the scan, `scan.capped`
+is true, `floor_day` is the day the scan stopped in (a floor) and the days
+before it are left out, never drawn as zero. `services` is one entry per
+integration (`home_assistant`, `roon`, `briefing`) from its
+`state.integration.<name>` row: `reachable` is `null`, not `false`, where
+no row has been written.
 
 ## The mind domains and the object list (task 112 B.3)
 
