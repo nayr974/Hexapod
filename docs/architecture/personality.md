@@ -274,7 +274,14 @@ or on a confirmed dismissal, which also wins over the name said in the same
 breath. Closed, the robot overhears and answers nothing without its name, with one
 exception: a question the robot has itself put to him leaves the floor open to his
 answer until he answers, changes the subject or the conversation ends, never over a
-mute or "be quiet" of his and never to another speaker's voice (520, decision 194). A
+mute or "be quiet" of his and never to another speaker's voice (520, decision 194).
+When the room has just been seen, the camera is working and nobody is in view, none
+of that admits a voice: it is answered only when it carries the robot's name, each
+time, and no reply window opens behind it; a question waiting on him ends when he
+leaves and goes back among the unasked ones, and nothing is said unprompted to an
+empty room. A camera that is dark or stale is "cannot see" and changes nothing (643;
+Ryan, 2026-11-26, decision 243: "there should have been logic that keeps is silent if
+nobody is being tracked"). A
 lost camera track is "cannot see", never "left" (228, 259, 260; Ryan's rulings
 94, 103). The eyes say which mode the robot is in: while the conversation is closed
 and it only overhears, they rest at a paler, very slightly dimmer shade, half-way from
@@ -895,7 +902,9 @@ one-shot on the strongest model for a genuinely hard question), **the home**
 through Roon, distinct from the hard-bounded solo player), and the
 **self-controls** (rest on request; mute, timed brain-side because a deaf
 robot cannot hear "unmute"; "mute yourself" by voice, held to his next words when he
-speaks over the acknowledgement, 501, 511), and **tasks** (reminders with a time, 6.3).
+speaks over the acknowledgement, 501, 511; a mute left on comes off by itself only
+when he has been gone ten minutes without a break, and a return inside that keeps it
+on, 644, decision 244), and **tasks** (reminders with a time, 6.3).
 Utility is not a separate mode: a request rides
 the same turn engine as a greeting, and the useful work becomes lived
 material (the track asked for becomes a taste receipt, the person introduced a
@@ -1010,6 +1019,14 @@ kinematics), and how fast and how sharply it may get there. A pose outside
 them is clipped, never refused silently, and a head that stops following what
 it was sent is noticed and logged. A change to where the head rests is tested
 against that workspace with every gesture on top (incident 2026-11-25).
+What the robot sees is placed from where the head is, not where it was sent:
+gaze, each person's bearing, each object's bearing and how far the picture
+moved between frames all read the measured pose (639, 639d). The body turns
+with the head, not after it: while the gaze follows something moving the body
+starts to turn well before the head nears its bound off the body, sooner and
+faster the further off and the faster the thing moves, and a glance moves no
+body (642; Ryan, 2026-11-26, decision 242: "I would like the body to start
+turning sooner so I can follow a person walking past").
 
 The boxes and the Pi share one switch; access between the boxes is Ryan's to
 grant, by key, never by an open listener. Everything the robot knows about its
