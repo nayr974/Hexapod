@@ -2535,8 +2535,23 @@ const POLL_FLOWS = [
                           || a.remember.people_n !== b.remember.people_n],
   ["@remember", (a, b) => a.remember.night_date !== b.remember.night_date
                           || a.remember.night_ok !== b.remember.night_ok
-                          || a.remember.night_failed !== b.remember.night_failed]
+                          || a.remember.night_failed !== b.remember.night_failed],
+  //: SLICE 6 (the plan's 7.9): a new thing seen done; a vital crossing its
+  //: line, a taste or an interest gained or lost; an activity of its own
+  //: begun or ended, a ritual given, a surprise; a note left or taken up.
+  //: An age that only grows is not a change: a NEWER one is.
+  ["@world", (a, b) => a.world.seen_phrases_n !== b.world.seen_phrases_n],
+  ["@feel", (a, b) => a.feel.vitals_degraded_n !== b.feel.vitals_degraded_n
+                      || a.feel.tastes_n !== b.feel.tastes_n
+                      || a.feel.interests_n !== b.feel.interests_n],
+  ["@think", (a, b) => a.think.activity !== b.think.activity
+                       || a.think.rituals_n !== b.think.rituals_n
+                       || newer(a.think.ritual_given_age_s, b.think.ritual_given_age_s)
+                       || newer(a.think.surprise_age_s, b.think.surprise_age_s)],
+  ["@remember", (a, b) => a.remember.note_waiting !== b.remember.note_waiting]
 ];
+//: An age that dropped between two polls (or appeared): something newer happened.
+const newer = (was, now) => typeof now === "number" && (typeof was !== "number" || now < was);
 
 //: One stream event to at most one flow, or to a flash of one node ("@id"), or
 //: nothing. Reads `type` and `trigger` and `state` -- labels, never words.
@@ -2761,26 +2776,32 @@ const FAULT = {
 //:   new ids       the face ids created today are one event's rows counted
 //:                 by the day; the poll's one ledger read is the newest rows
 //:                 of everything perception wrote, minutes of them, not a day
+//: SLICE 6 (the plan's 7.9) ADDS ONE. Nine of its eleven cards name figures
+//: the poll serves from this slice (seen doing, body feel, tastes, interests,
+//: rituals, doing, expectation, note) or already served (people, agenda):
+//:   realizations  the loom's open realizations are `state` rows, one each
+//:                 under a key prefix, as the curiosities are: a scan
 //: `test_no_map_figure_is_fed_by_a_card_but_the_ones_named` holds that list,
 //: and `test_every_page_under_home_has_a_card_and_a_map_figure` holds every
 //: section to one of these labels and every `fed` label to one feeder.
 const NODES = [
   { id: "world", label: "World", rows: ["camera", "people", "objects", "room", "gist", "arrived",
-                                        "left", "music", "attentive"],
+                                        "left", "music", "attentive", "seen doing"],
     fed: [] },
   { id: "perceive", label: "Perceive", rows: ["faults", "last describe", "describes", "conversation",
                                               "last heard"],
     fed: ["senses", "new ids"] },
   { id: "feel", label: "Feel", rows: ["emotion", "valence", "arousal", "drives", "rest", "trend",
-                                      "opinions"],
+                                      "opinions", "body feel", "tastes", "interests"],
     fed: [] },
   { id: "think", label: "Think", rows: ["preoccupied", "rhythm cell", "agenda", "own thought",
-                                        "noticed", "goals", "beliefs", "intentions"],
-    fed: ["decided", "told", "curiosities", "questions", "spoke up"] },
+                                        "noticed", "goals", "beliefs", "intentions", "rituals",
+                                        "doing", "expectation"],
+    fed: ["decided", "told", "curiosities", "questions", "spoke up", "realizations"] },
   { id: "act", label: "Act", rows: ["runs today", "last run", "mic", "body", "last spoke", "heard",
                                     "looking at", "head gap", "held back", "tools"],
     fed: ["first sound", "voice", "expressed", "release"] },
-  { id: "remember", label: "Remember", rows: ["becoming", "episodes", "people", "last night"],
+  { id: "remember", label: "Remember", rows: ["becoming", "episodes", "people", "last night", "note"],
     fed: ["topic pages", "links", "store", "recalled"] }
 ];
 
@@ -2808,7 +2829,10 @@ const CELL = {
                   (v, d) => "how many are attending to it"
                     + (d.interruptible === null || d.interruptible === undefined ? ""
                        : "; interruptible: " + d.interruptible)
-                    + (isNum(d.scene_age_s) ? "; the scene last moved " + agoS(d.scene_age_s) : "")]
+                    + (isNum(d.scene_age_s) ? "; the scene last moved " + agoS(d.scene_age_s) : "")],
+    //: SLICE 6: what it has seen him doing, as the phrases it knows him by.
+    "seen doing": ["seen_phrases_n", v => v + " known",
+                   () => "phrases it knows what he does by, today's sightings counted"]
   },
   perceive: {
     "faults": ["faults", v => String(v)],
@@ -2847,7 +2871,13 @@ const CELL = {
                         d.rest_cause ? "last changed by: " + d.rest_cause : ""].filter(Boolean).join("; ")],
     //: The mind's own word; its empty word is "no trend", which is a reading.
     "trend": ["trend", v => v === "" ? "steady" : String(v)],
-    "opinions": ["opinions_n", v => String(v)]
+    "opinions": ["opinions_n", v => String(v)],
+    //: SLICE 6: its vitals, and two more kinds of thought counted by the poll.
+    "body feel": ["vitals_degraded_n", (v, d) => v ? v + " of " + d.vitals_n + " degraded"
+                    : "all " + d.vitals_n + " ok",
+                  () => "its five vitals: sight, room sense, mind, memory pressure, disk"],
+    "tastes": ["tastes_n", v => String(v)],
+    "interests": ["interests_n", v => String(v)]
   },
   think: {
     "preoccupied": ["preoccupation", v => v.present
@@ -2870,7 +2900,18 @@ const CELL = {
                 () => "what the subconscious noticed, on the mind's own day as it counted it"],
     "goals": ["goals_n", v => String(v)],
     "beliefs": ["beliefs_n", v => String(v)],
-    "intentions": ["intentions_n", v => String(v)]
+    "intentions": ["intentions_n", v => String(v)],
+    //: SLICE 6. `activity` is the empty word when nothing of its own is in
+    //: force, which is a reading and not a dash.
+    "rituals": ["rituals_n", (v, d) => v + (isNum(d.ritual_given_age_s)
+                  ? " \u00b7 given " + agoS(d.ritual_given_age_s) : ""),
+                () => "the rituals it keeps, and when one was last given"],
+    "doing": ["activity", (v, d) => (v || "nothing")
+                + (isNum(d.activity_age_s) ? " \u00b7 " + agoS(d.activity_age_s) : ""),
+              () => "what it is doing for itself, and since when"],
+    "expectation": ["forecasts_open_n", (v, d) => v + " open" + (isNum(d.surprise_age_s)
+                      ? " \u00b7 surprised " + agoS(d.surprise_age_s) : ""),
+                    () => "forecasts of the next fifteen minutes not yet scored, and its newest surprise"]
   },
   act: {
     "runs today": ["runs_today", v => String(v)],
@@ -2901,7 +2942,11 @@ const CELL = {
     "people": ["people_n", v => String(v)],
     "last night": ["night_steps", (v, d) => d.night_failed ? d.night_failed + " failed of " + v
                      : d.night_ok === v ? "done, " + v + " steps" : d.night_ok + " of " + v + " done",
-                   (v, d) => d.night_date ? "the night that worked on " + d.night_date : ""]
+                   (v, d) => d.night_date ? "the night that worked on " + d.night_date : ""],
+    //: SLICE 6: the note the night left, while it waits for him.
+    "note": ["note_waiting", (v, d) => v ? "waiting" + (isNum(d.note_things)
+               ? " \u00b7 " + d.note_things + " things" : "") : "none waiting",
+             () => "the night's note to him, until six hours after he is back"]
   }
 };
 const isNum = v => typeof v === "number";
@@ -3814,9 +3859,9 @@ function headBody(p, kv) {
       tile("looking at", p.who || "—"), tile("policy", p.policy || "—"),
       tile("moving", p.moving === undefined ? "—" : String(p.moving)),
       tile("measured", p.measured_age_ms === null || p.measured_age_ms === undefined ? "—" : ms(p.measured_age_ms))),
+    noSource("a chart of the gap", NO_GAP_HISTORY),
     el("p", { class: "note dim2" }, "The gap is where the head is against where it was sent, left positive. A "
-      + "chart of it needs a series the brain does not serve yet (the plan's 7.7), and a frozen head is "
-      + "flagged only on the Pi's own status page (7.12). The record as stored:"),
+      + "frozen head is flagged only on the Pi's own status page (the plan's 7.12). The record as stored:"),
     kv);
 }
 const headSpeedOf = h => ((((h || {}).brain || {}).body || {}).motion_detail || {}).head_speed;
@@ -3891,19 +3936,16 @@ function whereBody(r) {
 }
 const SPEED = [
   ["Time to first sound", seriesPanel("first_sound.speech_end")],
+  //: SLICE 6 (the plan's 7.7): the same span from the other anchor, a series
+  //: that had no card. It understates the true leg and is never pooled with it.
+  ["Time to first sound, measured from attach", seriesPanel("first_sound.attach")],
   ["Time to first token", seriesPanel("run.ttft_ms")],
   ["Total run time", seriesPanel("run.total_ms")],
   ["Where the time went", {
     route: "/api/runs", body: whereBody,
     load: () => api("/api/runs" + qs({ limit: 60, session: "conversation" })) }]
 ];
-function speedPage(root) {
-  let live = true;
-  const boxes = SPEED.map(([title, sec]) => bodyCard("Act › " + title, sec, () => live, true));
-  for (const b of boxes) root.appendChild(b);
-  (async () => { for (const b of boxes) { if (!live) return; await b.load(); } })();
-  return { stop() { live = false; } };
-}
+const speedPage = root => chartCards(root, "Act", SPEED);
 
 // ---- Remember: last night, the chapters, the links, the store
 const nightOf = h => ((h || {}).brain || {}).nightly;
@@ -3959,13 +4001,17 @@ const CHAPTERS = stateRow("mind.episodic_archive", (a, kv) => el("div", null,
           .sort((x, y) => String(y.date || "").localeCompare(String(x.date || ""))),
         (r, c) => c === "day" ? el("td", { class: "mono" }, r.date || "?")
                               : el("td", { class: "wrap" }, r.summary || "")),
+  noSource("eras, the longer stretches its life falls into", NO_ERAS),
   kv));
 function chaptersUnder(r) {
   const a = ((r && r.row) || {}).json;
-  if (!a) return el("span", { class: "dim2" }, "no chapters written yet");
+  if (!a) return el("div", null, el("span", { class: "dim2" }, "no chapters written yet"),
+    noSource("eras", NO_ERAS));
   const n = v => Array.isArray(v) ? v.length : null;
-  return glRows([["chapters", n(a.chapters), "the archive carries no chapters"],
-                 ["vivid days", n(a.vivid_days), "the archive carries no vivid days"]]);
+  return el("div", null,
+    glRows([["chapters", n(a.chapters), "the archive carries no chapters"],
+            ["vivid days", n(a.vivid_days), "the archive carries no vivid days"]]),
+    noSource("eras", NO_ERAS));
 }
 function linksBody(r) {
   const t = (r && r.links) || {};
@@ -5287,6 +5333,537 @@ const CALLS = {
       : el("td", { class: "mono dim2" }, String(x.run_id || "").slice(0, 12)))
 };
 
+// ------------------------------- BRIEF 649 SLICE 6 (the plan's 7.9 and 7.7):
+// eleven more kinds of thought, each with a card, a page and a figure on the
+// map: rituals, its own activities, what it has seen him doing, tastes,
+// interests, body feel, expectation, realizations, which of its reasons for
+// speaking up he answers, the note the night left and the people it knows.
+// Each is a domain of `GET /api/mind/domain/{name}`
+// (`brain/console/faculty_views.py`), read through `socialRead`, so a brain
+// older than the name is said to be older. The route's `summary` is what a
+// card draws (counts, labels, ages); its `items` are the page's, and may be
+// words. The page is the domain's own (`mindDomainPage`), which draws a
+// faculty's block (`FACULTY`) where it has one. And the charts the plan's 7.7
+// asked for, on the pages of the cards they belong to (`chartCards`).
+
+const facultyRead = name => socialRead("dom." + name, "/api/mind/domain/" + name + qs({ limit: 40 }));
+const sumOf = v => (v && v.summary) || {};
+const agoOrNull = s => (isNum(s) ? agoS(s) : null);
+const two = v => (isNum(v) ? v.toFixed(2) : "—");
+const tally = by => el("div", { class: "row" }, Object.keys(by || {}).sort().filter(labelOf)
+  .map(k => badge(k + " ×" + by[k])));
+//: A table from `[heading, what a row shows, the cell's class]` a column.
+const colTable = (spec, rows) => table(spec.map(c => c[0]), rows || [], (x, c) => {
+  const col = spec.find(k => k[0] === c), v = col[1](x);
+  return el("td", { class: col[2] || "" }, v === null || v === undefined || v === "" ? "—" : v);
+});
+//: Whether a reflective faculty's own switch is on, from the map the brain
+//: reports of them (`/api/health`'s `mind.reflective.enabled`). Its JOB is
+//: registered either way, so the job list cannot say.
+const reflectiveOff = (h, name) => ((((h || {}).mind || {}).reflective || {}).enabled || {})[name] === false;
+
+// ---- Think: rituals
+//: `state.mind.rituals` (`mind/rituals.py`): the standing occasions it keeps,
+//: and when each was last GIVEN (a spoken line; a claim that stayed silent is
+//: not a day given). No switch of its own: it is claimed where it speaks up.
+const ritualsLoad = facultyRead("rituals");
+function ritualsGlance(d) {
+  const v = viewOf(d), s = sumOf(v), none = whyNo(d, absentOf(v, "rituals", "no ritual is kept yet"));
+  return el("div", null,
+    oldLine(d),
+    glRows([["rituals", s.n, none], ["kept alive", s.live, none],
+            ["last given", agoOrNull(s.last_honored_age_s), whyNo(d, isNum(s.n) ? "none has been given yet" : none)],
+            ["last claimed", agoOrNull(s.last_fired_age_s),
+             whyNo(d, isNum(s.n) ? "none has been claimed yet" : none)]]),
+    tally(s.by_status));
+}
+
+// ---- Think: its own activities
+//: `state.mind.activity` (`brain/mind_loop/activities.py`): what it is doing
+//: for itself, since when and why it began or stopped. What it is doing is the
+//: poll's; why, and what came before, are under it. The six reasons are the
+//: writer's closed set; one is his hand stopping its music, which holds the
+//: music off for the rest of the evening.
+const ACTIVITIES_SWITCH = "its own activities (BRAIN_MIND_ACTIVITIES)";
+const ACTIVITY_REASONS = ["chosen", "conversation opened", "rule expired", "rest", "stopped by hand", "play refused"];
+const reasonWord = v => (ACTIVITY_REASONS.includes(v) ? v : null);
+const activitiesOff = h => (((h || {}).mind || {}).activities || {}).enabled === false;
+const activityLoad = facultyRead("activity");
+const activityOver = o => glRows([
+  ovRow(o, "think", "activity", "doing", v => v || "nothing of its own"),
+  ovRow(o, "think", "activity_age_s", "since", agoS)]);
+function activityUnder(d) {
+  const v = viewOf(d), s = sumOf(v);
+  const none = whyNo(d, absentOf(v, "activity", "it has begun nothing of its own yet"));
+  return el("div", null,
+    activitiesOff((d || {}).health) ? offLine(ACTIVITIES_SWITCH) : null,
+    oldLine(d),
+    glRows([["because", reasonWord(s.reason), none],
+            ["before that", labelOf(s.was), whyNo(d, isNum(s.done) ? "nothing ended before it" : none)],
+            ["kinds it has done", s.done, none]]),
+    isNum(s.music_held_for_s) ? el("div", { class: "warn" }, "music held off for " + spanS(s.music_held_for_s)) : null);
+}
+//: Each start and stop, from the `social` rows its picker writes.
+const DOING_EVENTS = "activity.start,activity.stop";
+const doingsNow = () => cached("doings", 20000, () => byEvent("social", DOING_EVENTS, { limit: 60, days: 7 }));
+function doingsBody(r) {
+  return el("div", null, notServed(r),
+    dayTable((r || {}).counts, [["activity.start", "begun"], ["activity.stop", "ended"]]),
+    el("h3", null, "the newest of them (" + rowsOf(r).length + ")"),
+    table(["at", "what", "why", "lasted"], rowsOf(r), (x, c) => {
+      const b = x.json || {}, began = evOf(x) === "activity.start";
+      return c === "at" ? el("td", { class: "dim", title: clock(x.ts) }, ago(x.ts))
+        : c === "what" ? el("td", null, badge((began ? "began " : "ended ") + (labelOf(b.activity) || "?"), began ? "ok" : ""))
+        : c === "why" ? el("td", { class: "wrap dim" }, num(began ? b.why : b.reason))
+        : el("td", { class: "mono" }, isNum(b.held_s) ? spanS(b.held_s) : "—");
+    }),
+    el("p", { class: "note dim2" }, "A start says what the picker saw in it; an end says which of its "
+      + "reasons ended it and how long it had lasted. Choosing nothing writes no row."));
+}
+const DOINGS = { route: "/api/ledger", load: doingsNow, body: doingsBody };
+
+// ---- World: what it has seen him doing
+//: `state.mind.seen_activity` (`mind/seen_activity.py`): the phrases it knows
+//: him by, hour by hour. A sighting is confirmed by two looks; the night folds
+//: a closed day into the ledger, so the list on the page is up to last night
+//: and the counts here include today. It rides the mind's rhythm tick.
+const SEEN_JOB = "mind_rhythm";
+const SEEN_SWITCH = "noticing what he is doing (it rides the " + SEEN_JOB + " job)";
+const seenOff = h => jobOn(h, SEEN_JOB) === false;
+const seenLoad = facultyRead("seen_activity");
+function seenGlance(d) {
+  const v = viewOf(d), s = sumOf(v), t = s.today || {};
+  const none = whyNo(d, absentOf(v, "seen_activity", "no sighting has been confirmed yet"));
+  return el("div", null,
+    seenOff((d || {}).health) ? offLine(SEEN_SWITCH) : null,
+    oldLine(d),
+    glRows([["phrases it knows", s.phrases, none], ["sightings", s.sightings, none],
+            ["confirmed today", t.confirmed, none], ["new today", t.novel, none],
+            ["returning today", t.returning, none], ["waiting for a second look", s.pending, none],
+            ["last folded", labelOf(s.last_fold), whyNo(d, "no night has folded a day yet")]]));
+}
+//: What surfaced as new or as returning, from its own `rhythm` rows.
+const SEEN_EVENTS = "seen_activity.novel,seen_activity.returning";
+const sightingsNow = () => cached("sightings", 20000, () => byEvent("rhythm", SEEN_EVENTS, { limit: 60, days: 7 }));
+function sightingsBody(r) {
+  return el("div", null, notServed(r),
+    dayTable((r || {}).counts, [["seen_activity.novel", "new"], ["seen_activity.returning", "returning"]]),
+    el("h3", null, "the newest of them (" + rowsOf(r).length + ")"),
+    table(["at", "what", "seen as", "who", "looks"], rowsOf(r), (x, c) => {
+      const b = x.json || {}, novel = evOf(x) === "seen_activity.novel";
+      return c === "at" ? el("td", { class: "dim", title: clock(x.ts) }, ago(x.ts))
+        : c === "what" ? el("td", null, badge(novel ? "new" : "back after " + num(b.gap_days) + " d", novel ? "acc" : ""))
+        : c === "seen as" ? el("td", { class: "wrap" }, num(b.text || b.phrase))
+        : c === "who" ? el("td", { class: "dim" }, num(b.who))
+        : el("td", { class: "mono" }, num(b.count));
+    }),
+    el("p", { class: "note dim2" }, "New is a doing no phrase it knows comes near, by three votes; returning "
+      + "is one it had seen at least three times and not for two weeks. Each leaves a pressure on the next, "
+      + "so a burst of them is held back and the ledger still learns."));
+}
+const SIGHTINGS = { route: "/api/ledger", load: sightingsNow, body: sightingsBody };
+
+// ---- Feel: body feel, tastes, interests
+//: `state.mind.soma` (`mind/soma.py`): five vitals, each ok, degraded, unknown
+//: or off, read every ten minutes by the `mind_soma` job.
+const SOMA_JOB = "mind_soma";
+const SOMA_SWITCH = "reading its own vitals (the " + SOMA_JOB + " job)";
+const somaOff = h => jobOn(h, SOMA_JOB) === false;
+const somaLoad = facultyRead("soma");
+function somaGlance(d) {
+  const v = viewOf(d), s = sumOf(v), none = whyNo(d, absentOf(v, "soma", "its vitals have not been read yet"));
+  const rows = ((v && v.items) || []).filter(x => labelOf(x.item_key))
+    .map(x => [x.item_key, labelOf(x.status), "no reading"]);
+  return el("div", null,
+    somaOff((d || {}).health) ? offLine(SOMA_SWITCH) : null,
+    oldLine(d),
+    s.stale === true ? el("div", { class: "warn" }, "not read for " + spanS(s.tick_age_s)) : null,
+    glRows(rows.length ? rows : [["vitals", null, none]]),
+    glRows([["read", agoOrNull(s.tick_age_s), none]]));
+}
+//: `state.mind.taste` (`mind/taste.py`): what it likes and dislikes. A taste
+//: is FELT only once its confidence passes the faculty's gate. The nightly
+//: updates it; the miner that reads his verdicts is a switch of its own.
+const TASTE_JOB = "mind_taste";
+const TASTE_SWITCH = "reading his verdicts for what it likes (BRAIN_MIND_TASTE_VERDICTS); the night still "
+  + "updates its tastes";
+const tasteOff = h => jobOn(h, TASTE_JOB) === false;
+const tasteLoad = facultyRead("taste");
+function tasteGlance(d) {
+  const v = viewOf(d), s = sumOf(v), none = whyNo(d, absentOf(v, "taste", "it has formed no taste yet"));
+  return el("div", null,
+    tasteOff((d || {}).health) ? offLine(TASTE_SWITCH) : null,
+    oldLine(d),
+    glRows([["likes", s.likes, none], ["dislikes", s.dislikes, none], ["not yet felt", s.unfelt, none],
+            ["themes", s.concepts, none], ["newest", agoOrNull(s.newest_age_s), none]]));
+}
+//: `state.mind.interests` (`mind/interests.py`, brief 450): what it keeps
+//: coming back to, by a rule and no model. It has no switch.
+const interestsLoad = facultyRead("interests");
+function interestsGlance(d) {
+  const v = viewOf(d), s = sumOf(v), p = s.last_pass || {};
+  const none = whyNo(d, absentOf(v, "interests", "it has taken up no interest yet"));
+  return el("div", null,
+    oldLine(d),
+    glRows([["it holds", s.active, none], ["at its core", s.core, none], ["about itself", s.meta, none],
+            ["faded", s.faded, none],
+            ["last night's pass", labelOf(p.date), whyNo(d, isNum(s.n) ? "no nightly pass has run yet" : none)]]));
+}
+
+// ---- Think: expectation, realizations, which of its reasons he answers
+//: `state.mind.predict` (`mind/predict.py`): a forecast of the next fifteen
+//: minutes every five while someone is here, scored against a forecaster that
+//: only knows what this house usually does. A surprise is something that
+//: happened against a chance it had put at next to nothing.
+const PREDICT_SWITCH = "forecasting the next fifteen minutes (BRAIN_MIND_PREDICT)";
+const EXPECTATION_SWITCH = "what surprises it reaching its agenda and its thinking (BRAIN_MIND_EXPECTATION)";
+const predictOff = h => reflectiveOff(h, "predict");
+const expectationOff = h => (((h || {}).mind || {}).expectation || {}).enabled === false;
+const predictLoad = facultyRead("predict");
+const scoreWord = s => (s.better === true ? "closer than the usual day" : s.better === false
+  ? "no closer than the usual day" : null);
+function predictGlance(d) {
+  const v = viewOf(d), s = sumOf(v), none = whyNo(d, absentOf(v, "predict", "it has made no forecast yet"));
+  return el("div", null,
+    predictOff((d || {}).health) ? offLine(PREDICT_SWITCH) : null,
+    oldLine(d),
+    glRows([["forecasts open", s.open_n, none],
+            ["last made", agoOrNull(s.last_forecast_age_s), whyNo(d, isNum(s.open_n) ? "none is open" : none)],
+            ["scored", s.scored_n, whyNo(d, isNum(s.open_n) ? "none has been scored yet" : none)],
+            ["so far", scoreWord(s), whyNo(d, isNum(s.open_n) ? "none has been scored yet" : none)],
+            ["surprises kept", s.surprises_n, none],
+            ["last surprise", agoOrNull(s.last_surprise_age_s),
+             whyNo(d, isNum(s.surprises_n) ? "nothing has surprised it" : none)]]));
+}
+//: `curiosity.loom-<id>` rows and `state.mind.loom` (`mind/loom.py`): what it
+//: worked out for itself from moments it lived. Reverie's twin; the card
+//: beside it is the idle one's.
+const LOOM_SWITCH = "the loom, which works these out (BRAIN_MIND_LOOM)";
+const loomOff = h => reflectiveOff(h, "loom");
+const loomLoad = facultyRead("loom");
+function loomGlance(d) {
+  const v = viewOf(d), s = sumOf(v), first = ((v && v.items) || [])[0] || {};
+  const night = whyNo(d, absentOf(v, "loom", "no night has counted them yet"));
+  return el("div", null,
+    loomOff((d || {}).health) ? offLine(LOOM_SWITCH) : null,
+    oldLine(d),
+    glRows([["open now", v ? v.total : null, whyNo(d, "not counted")],
+            ["newest", agoOrNull(first.arm_age_s), whyNo(d, "none is open")],
+            ["open last night", s.live_arms, night], ["lapsed last night", s.expired_arms, night]]));
+}
+const loomFig = d => {
+  const v = viewOf(d);
+  return v && isNum(v.total) ? v.total + " open" : null;
+};
+//: `state.mind.motive_gains` (`mind/motive_gains.py`): each reason it has for
+//: bringing something up, and whether he answers it, as a gain on what that
+//: reason is worth. Held at 1 until ten answered outcomes are in.
+const GAINS_SWITCH = "spending what it learned on what it brings up (BRAIN_MIND_MOTIVE_GAINS); the night still learns";
+const gainsLoad = facultyRead("motive_gains");
+function gainsGlance(d) {
+  const v = viewOf(d), s = sumOf(v);
+  const none = whyNo(d, absentOf(v, "motive_gains", "no night has folded an answer yet"));
+  return el("div", null,
+    s.enabled === false ? offLine(GAINS_SWITCH) : null,
+    oldLine(d),
+    glRows([["reasons followed", s.n, none], ["learned", s.learned, none], ["still on the prior", s.held, none],
+            ["he answers more", s.raised, none], ["he answers less", s.lowered, none]]));
+}
+
+// ---- Remember: the note the night left, the people it knows
+//: `state.mind.correspond` (`mind/correspond.py`): one note, gathered by
+//: template from what it did while he was out. It waits for him until six
+//: hours after he is back; the brain says whether it still does.
+const NO_DAY_NOTES = "a day note is a file the mind writes beside its store; no row records one, and the console "
+  + "reads the store";
+const noteLoad = facultyRead("correspond");
+function noteGlance(d) {
+  const v = viewOf(d), s = sumOf(v), none = whyNo(d, absentOf(v, "correspond", "no night has left a note yet"));
+  const kinds = Object.keys(s.counts || {}).filter(k => s.counts[k] > 0 && labelOf(k)).sort();
+  return el("div", null,
+    oldLine(d),
+    glRows([["a note waits", s.waiting === true ? "yes" : s.waiting === false ? "no" : null, none],
+            ["things in it", s.things, none], ["written", agoOrNull(s.written_age_s), none],
+            ["he has been back", isNum(s.returned_age_s) ? agoS(s.returned_age_s)
+              : isNum(s.things) ? "not since" : null, none]]),
+    el("div", { class: "row" }, kinds.map(k => badge(k + " ×" + s.counts[k]))),
+    noSource("day notes", NO_DAY_NOTES));
+}
+//: `state.mind.people` (`mind/people.py`): a record a person, with what it
+//: knows of them and how its acts have landed with them. How many people it
+//: has seen is the poll's; the records are under it.
+const peopleLoad = facultyRead("people");
+const peopleOver = o => glRows([ovRow(o, "remember", "people_n", "people")]);
+function peopleUnder(d) {
+  const v = viewOf(d), s = sumOf(v), none = whyNo(d, absentOf(v, "people", "it keeps no record of anyone yet"));
+  return el("div", null,
+    oldLine(d),
+    glRows([["it keeps a record of", s.n, none], ["facts kept", s.facts_n, none],
+            ["newest fact", labelOf(s.newest_fact_on), whyNo(d, isNum(s.n) ? "no fact is kept yet" : none)],
+            ["last saw one", agoOrNull(s.last_seen_age_s), whyNo(d, isNum(s.n) ? "none has been seen live" : none)],
+            ["spoken of, never seen", s.faceless, none]]),
+    tally(s.by_status));
+}
+
+// ---- what each of these pages holds
+//: `off(h, d)`: why the faculty is switched off, from the health reading
+//: (`healthNow`) or the route's own answer, or null. `body(d)`: the page,
+//: from the domain's answer. `list`: its members are the plain list every
+//: domain page draws. `order`: the word for how its members are ordered.
+const landsOf = (r, need) => !r ? "—" : Math.round(r.mean * 100) + "%"
+  + (r.own ? " over " + Math.round(r.rows) + " outcomes"
+     : " (the shared prior: " + Math.round(r.rows) + " of the " + num(need) + " outcomes its own needs)");
+const chanceOf = o => Object.keys(o.p || {}).sort().filter(k => o.p[k] !== (o.null || {})[k])
+  .map(k => k.replace(/_/g, " ") + " " + two(o.p[k]) + " (usually " + two((o.null || {})[k]) + ")").join(" · ");
+const FACULTY = {
+  rituals: { body: d => {
+    const s = sumOf(d);
+    return el("div", null,
+      el("div", { class: "tiles" },
+        tile("rituals", num(s.n)), tile("kept alive", num(s.live)), tile("last given", ageOr(s.last_honored_age_s)),
+        tile("last claimed", ageOr(s.last_fired_age_s)), tile("raised", num(s.raised)),
+        tile("refused: the occasion had passed", num(s.refused_condition))),
+      colTable([
+        ["ritual", x => x.text, "wrap"],
+        ["status", x => badge(x.status || "?", x.status === "confirmed" ? "ok" : "")],
+        ["comes round on", x => [x.trigger, x.person].filter(Boolean).join(", for "), "dim"],
+        ["last given", x => ageOr(x.last_honored_age_s), "dim"],
+        ["last claimed", x => ageOr(x.last_fired_age_s), "dim"],
+        ["days given", x => x.honored_days, "mono"], ["days it came round", x => x.occasion_days, "mono"],
+        ["silent lately", x => x.skipped, "mono"]], d.items),
+      el("p", { class: "note dim2" }, "Given is a line it spoke for the ritual. Claimed is the ritual taken "
+        + "up, which a reply that stayed silent does not turn into a day given. A ritual needs its occasion "
+        + "on a spread of days before it is confirmed, and one it stops living fades and is retired."));
+  } },
+  activity: { off: h => (activitiesOff(h) ? ACTIVITIES_SWITCH : null), body: d => {
+    const s = sumOf(d), m = s.music;
+    return el("div", null,
+      el("div", { class: "tiles" },
+        tile("doing", s.activity || "nothing of its own"), tile("since", ageOr(s.since_age_s)),
+        tile("because", s.reason || "—"), tile("before that", s.was || "—"),
+        tile("its head", s.signature || "—"), tile("how much it wanted to", isNum(s.pressure) ? two(s.pressure) : "—")),
+      m ? el("p", { class: "note" }, "Music in " + num(m.zone) + ", at volume " + num(m.volume) + ".") : null,
+      isNum(s.music_held_for_s) ? el("p", { class: "note warn" }, "He stopped its music by hand, so it "
+        + "will not start music again for " + spanS(s.music_held_for_s) + ".") : null,
+      colTable([["activity", x => x.text], ["last begun or ended", x => ageOr(x.last_age_s), "dim"],
+                ["now", x => (x.in_force ? badge("in force", "ok") : "")]], d.items),
+      el("p", { class: "note dim2" }, "It picks one of four by how restless it is and how long since each: "
+        + "watching the room, reading, dozing, and music (in the office, in the evening, by his rule). A "
+        + "conversation opening ends whatever it was doing."));
+  } },
+  seen_activity: { off: h => (seenOff(h) ? SEEN_SWITCH : null), order: "most recently seen ", body: d => {
+    const s = sumOf(d), t = s.today || {};
+    return el("div", null,
+      el("div", { class: "tiles" },
+        tile("phrases it knows", num(s.phrases)), tile("sightings", num(s.sightings)),
+        tile("looks today", num(t.observed)), tile("confirmed today", num(t.confirmed)),
+        tile("new today", num(t.novel)), tile("returning today", num(t.returning)),
+        tile("waiting for a second look", num(s.pending)), tile("last folded", num(s.last_fold))),
+      colTable([["seen doing", x => x.text, "wrap"], ["hour", x => x.cell, "mono dim"],
+                ["times", x => x.count, "mono"], ["first seen", x => ageOr(x.first_seen_age_s), "dim"],
+                ["last seen", x => ageOr(x.last_seen_age_s), "dim"]], d.items),
+      el("p", { class: "note dim2" }, "The list is what the night has folded in (" + num(s.folded)
+        + " rows, up to " + num(s.last_fold) + "); the figures above count today's sightings too. A phrase is "
+        + "the describer's words for what he is doing with the small words dropped, kept by the hour of the "
+        + "week it was seen in. A sighting needs " + num(s.confirm_count) + " looks to count."));
+  } },
+  soma: { off: h => (somaOff(h) ? SOMA_SWITCH : null), body: d => {
+    const s = sumOf(d);
+    return el("div", null,
+      s.stale === true ? el("p", { class: "note warn" }, "Not read for " + spanS(s.tick_age_s) + ": past "
+        + spanS(s.stale_after_s) + " it is told nothing of its body, whatever the vitals say.") : null,
+      el("div", { class: "tiles" },
+        tile("vitals", num(s.n)), tile("ok", num(s.ok)),
+        tile("degraded", num((s.degraded || []).length), (s.degraded || []).length ? "warn" : ""),
+        tile("read", ageOr(s.tick_age_s)), tile("the camera is meant to be", s.intended || "—")),
+      colTable([["vital", x => x.text],
+                ["is", x => badge(x.status || "?", x.status === "ok" ? "ok" : x.status === "degraded" ? "bad" : "")],
+                ["since", x => ageOr(x.since_age_s), "dim"], ["reading", x => x.reason, "wrap dim"],
+                ["value", x => (isNum(x.value) ? fmtNum(x.value) : x.value), "mono"],
+                ["what it is told", x => x.line, "wrap"],
+                ["held", x => [x.owed ? "a degrade owed" : "", x.parked ? "parked for quiet hours" : ""]
+                  .filter(Boolean).join(", "), "dim2"]], d.items),
+      el("p", { class: "note dim2" }, "A vital needs three bad readings to degrade and two good ones to "
+        + "recover (sight degrades on the first), so a flicker is not a fault. A degraded vital puts its line "
+        + "in what it is told about itself. The moment of the change itself is recorded and not admitted as "
+        + "a felt beat: this brain's tick does not ask for that."));
+  } },
+  taste: { off: h => (tasteOff(h) ? TASTE_SWITCH : null), order: "strongest ", body: d => {
+    const s = sumOf(d);
+    return el("div", null,
+      el("div", { class: "tiles" },
+        tile("likes", num(s.likes)), tile("dislikes", num(s.dislikes)), tile("not yet felt", num(s.unfelt)),
+        tile("themes", num(s.concepts)), tile("newest", ageOr(s.newest_age_s))),
+      colTable([["what", x => x.text, "wrap"], ["kind", x => (x.concept ? "theme" : x.kind), "dim"],
+                ["felt", x => (isNum(x.felt) ? sign(x.felt) : null), "mono"],
+                ["charge", x => (isNum(x.charge) ? sign(x.charge) : null), "mono dim"],
+                ["confidence", x => two(x.conf), "mono dim"], ["times", x => x.seen, "mono"],
+                ["from", x => x.src, "dim"], ["last", x => ageOr(x.last_age_s), "dim"]], d.items),
+      el("p", { class: "note dim2" }, "Felt is the charge it is allowed to act on: a liking needs less "
+        + "confidence than a dislike, and one that has not earned it is held at 0. A charge that is not "
+        + "renewed halves in three weeks."));
+  } },
+  interests: { order: "strongest ", body: d => {
+    const s = sumOf(d), p = s.last_pass;
+    return el("div", null,
+      el("div", { class: "tiles" },
+        tile("it holds", num(s.active)), tile("at its core", num(s.core)), tile("about itself", num(s.meta)),
+        tile("faded", num(s.faded)), tile("last night's pass", p ? num(p.date) : "—")),
+      p ? el("p", { class: "note" }, "The last pass: " + ["added", "reinforced", "revived", "faded"]
+        .map(k => num(p[k]) + " " + k).join(", ") + ".") : null,
+      colTable([["interest", x => x.text, "wrap"],
+                ["is", x => badge(x.status || "?", x.status === "active" ? "ok" : "")],
+                ["now", x => (isNum(x.charge_now) ? sign(x.charge_now) : null), "mono"],
+                ["when last touched", x => (isNum(x.charge) ? sign(x.charge) : null), "mono dim"],
+                ["", x => [x.core ? "core" : "", x.meta ? "about itself" : ""].filter(Boolean).join(", "), "dim"],
+                ["from", x => x.source, "dim"], ["evidence", x => x.evidence_n, "mono"],
+                ["last touched", x => ageOr(x.last_age_s), "dim"]], d.items),
+      el("p", { class: "note dim2" }, "An interest rises only on evidence: a topic it worked on for nights, a "
+        + "question it settled with a source, music it chose, a subject he brought up. It decays from the last "
+        + "touch (a core one over eight weeks, the rest over four days) and fades in place; it is never "
+        + "deleted, and a later touch revives it."));
+  } },
+  predict: { off: h => (predictOff(h) ? PREDICT_SWITCH : null), body: d => {
+    const s = sumOf(d);
+    return el("div", null,
+      expectationOff(healthNow) ? offLine(EXPECTATION_SWITCH) : null,
+      el("div", { class: "tiles" },
+        tile("forecasts open", num(s.open_n)), tile("scored", num(s.scored_n)),
+        tile("its score", isNum(s.llm_brier) ? s.llm_brier.toFixed(3) : "—"),
+        tile("the usual day's", isNum(s.null_brier) ? s.null_brier.toFixed(3) : "—"),
+        tile("surprises kept", num(s.surprises_n)), tile("last surprise", ageOr(s.last_surprise_age_s))),
+      el("p", { class: "note" }, s.consume === true ? (s.eligible ? "Its forecasts are in use." : "Its forecasts "
+        + "are switched on and not yet in use: they have not beaten the usual day over enough of them.")
+        : "Its forecasts are scored and not used for anything yet (the consume switch is off)."),
+      el("h3", null, "what it expects of the next " + spanS(s.horizon_s)),
+      colTable([["made", x => ageOr(x.made_age_s), "dim"],
+                ["falls due", x => (isNum(x.due_in_s) ? (x.due_in_s > 0 ? "in " + spanS(x.due_in_s) : "now") : null), "dim"],
+                ["hour", x => x.cell, "mono dim"],
+                ["where it differs from the usual day", x => chanceOf(x) || "nowhere: it expects the usual", "wrap"]],
+        s.open),
+      el("h3", null, "what surprised it"),
+      colTable([["when", x => ageOr(x.age_s), "dim"], ["what happened", x => x.sentence, "wrap"]], s.surprises),
+      el("h3", null, "what happened against what it expected"),
+      colTable([["scored", x => ageOr(x.scored_age_s), "dim"], ["hour", x => x.cell, "mono dim"],
+                ["", x => x.sentence, "wrap"]], d.items),
+      el("p", { class: "note dim2" }, "A score is the squared miss over the events it can observe, lower "
+        + "is closer. The usual day's is a forecaster that only knows this hour of the week. A surprise is "
+        + "an event it had given next to no chance; it keeps the last five."));
+  } },
+  loom: { off: h => (loomOff(h) ? LOOM_SWITCH : null), list: true, body: d => {
+    const s = sumOf(d);
+    return el("div", null,
+      el("div", { class: "tiles" },
+        tile("open last night", num(s.live_arms)), tile("lapsed last night", num(s.expired_arms)),
+        tile("counted for", num(s.night)), tile("each is kept", isNum(s.arm_ttl_s) ? spanS(s.arm_ttl_s) : "—")),
+      el("p", { class: "note dim2" }, "A realization is a thought it worked out from moments it lived, "
+        + "kept as an open question of its own until it is voiced, settled or lapses. The ones it had while "
+        + "idle are on ", el("a", { href: "#/think/reverie-arms" }, "Reverie"), "; which are open and which "
+        + "he answered is on ", el("a", { href: "#/think/questions-for-him" }, "Questions for him"), "."));
+  } },
+  motive_gains: { off: (h, d) => (sumOf(d).enabled === false ? GAINS_SWITCH : null),
+    body: d => {
+      const s = sumOf(d);
+      return el("div", null,
+        el("div", { class: "tiles" },
+          tile("reasons followed", num(s.n)), tile("learned", num(s.learned)),
+          tile("still on the prior", num(s.held)), tile("he answers more", num(s.raised)),
+          tile("he answers less", num(s.lowered))),
+        colTable([["its reason for speaking up", x => x.text],
+                  ["worth", x => (isNum(x.gain) ? "×" + x.gain.toFixed(2) : null), "mono"],
+                  ["he answers", x => (isNum(x.mean) ? Math.round(x.mean * 100) + "%" : null), "mono"],
+                  ["answered outcomes", x => (isNum(x.rows) ? x.rows.toFixed(1) : null), "mono dim"],
+                  ["", x => (x.held ? "held at 1 until " + num(s.rows_to_learn) + " are in" : "learned"), "dim"],
+                  ["since", x => ageOr(x.since_age_s), "dim"]], d.items),
+        el("p", { class: "note dim2" }, "A reason is where something it means to bring up came from. When "
+          + "he takes such a thing up, its reason is worth more the next time; when he lets it drop, less. "
+          + "An outcome he did not react to moves nothing, and every night the old ones count for a little "
+          + "less. What it means to bring up is on ", el("a", { href: "#/think/agenda" }, "Agenda"), "."));
+    } },
+  correspond: { body: d => {
+    const s = sumOf(d), it = (d.items || [])[0];
+    return el("div", null,
+      el("div", { class: "tiles" },
+        tile("a note waits", s.waiting === true ? "yes" : s.waiting === false ? "no" : "—"),
+        tile("for the night of", num(s.date)), tile("things in it", num(s.things)),
+        tile("written", ageOr(s.written_age_s)),
+        tile("he has been back", isNum(s.returned_age_s) ? agoS(s.returned_age_s) : "not since")),
+      it ? el("p", null, el("strong", null, it.text))
+        : el("p", { class: "note" }, s.empty === true ? "The night had nothing of its own to tell him, so it "
+          + "wrote no note." : "No note."),
+      s.gap ? el("p", { class: "note warn" }, "The night could not do everything it meant to; the row "
+        + "says what (its `gap`), in the raw answer below.") : null,
+      colTable([["what it did while he was out", x => x[0]], ["how many", x => x[1], "mono"]],
+        Object.keys(s.counts || {}).map(k => [k, s.counts[k]])),
+      el("p", { class: "note dim2" }, "One note, written by template from the rows of what it did since he "
+        + "left, " + num(s.rows_n) + " of them, and no model: it cannot say a thing the rows do not. It is "
+        + "one of the things it means to bring up, and it waits until " + spanS(s.shelf_s) + " after he is "
+        + "back. ", noSource("day notes", NO_DAY_NOTES)));
+  } },
+  people: { order: "closest ", body: d => {
+    const s = sumOf(d);
+    return el("div", null,
+      el("div", { class: "tiles" },
+        tile("records", num(s.n)), tile("facts kept", num(s.facts_n)), tile("newest fact", num(s.newest_fact_on)),
+        tile("last saw one", ageOr(s.last_seen_age_s)), tile("spoken of, never seen", num(s.faceless)),
+        tile("forgotten", num(s.forgotten))),
+      colTable([
+        ["who", x => el("span", null, el("strong", null, x.name), x.relation ? " · " + x.relation : "",
+                        x.faceless ? badge("never seen") : null)],
+        ["is", x => x.status, "dim"], ["familiarity", x => two(x.familiarity), "mono"],
+        ["warmth", x => two(x.warmth), "mono"],
+        ["last seen", x => (isNum(x.last_seen_age_s) ? agoS(x.last_seen_age_s) : x.last_seen), "dim"],
+        ["what it knows", x => el("details", null, el("summary", null, num(x.facts_n) + " facts"),
+          x.says_field === "summary" ? el("p", { class: "note" }, x.text) : null,
+          (x.facts || []).map(f => el("div", { class: "wrap" }, f.text, el("span", { class: "dim2" },
+            " · " + [f.kind, f.provenance, f.learned_at].filter(Boolean).join(", "))))), "wrap"],
+        ["its answers land well", x => landsOf((x.receptivity || {}).answered, s.own_after_rows), "dim"],
+        ["its approaches land well", x => landsOf((x.receptivity || {}).initiated, s.own_after_rows), "dim"]],
+        d.items),
+      el("p", { class: "note dim2" }, "Familiarity grows on a day the person was here and decays when they "
+        + "were not; a fact fades by its kind unless he stated it. Up to twelve facts a person are listed, "
+        + "strongest first. Their faces, the gallery and the page for each are on ",
+        el("a", { href: "#/world/people" }, "World › People"), "."));
+  } }
+};
+
+// ---- the charts the plan's 7.7 asked for
+//: A page's charts, each a series, READ ONE AT A TIME: `/api/series` sheds
+//: rather than queues (`loadInTurn` says why), so cards that each read at once
+//: would refuse each other.
+function chartCards(root, stage, list) {
+  let live = true;
+  const boxes = list.map(([title, sec]) => bodyCard(stage + " › " + title, sec, () => live, true));
+  for (const b of boxes) root.appendChild(b);
+  (async () => { for (const b of boxes) { if (!live) return; await b.load(); } })();
+  return { stop() { live = false; } };
+}
+const UNIT = { lo: 0, hi: 1 };
+//: The four layers under the felt mood, which had a series each and no card.
+const MOOD_LAYERS = [
+  ["Valence, the slow layer", seriesPanel("mood.valence_slow", { lo: -1, hi: 1, zero: true })],
+  ["Valence, the fast layer over it", seriesPanel("mood.valence_fast", { zero: true })],
+  ["Arousal, the slow layer", seriesPanel("mood.arousal_slow", UNIT)],
+  ["Arousal, the fast layer over it", seriesPanel("mood.arousal_fast", { zero: true })]
+];
+//: The three needs over time. The names are the mind's own (`drives.DRIVES`).
+const NEED_CHARTS = ["social", "restless", "competence"].map(n =>
+  ["The " + n + " need", seriesPanel("drive." + n, UNIT)]);
+const REST_CHARTS = [
+  ["How deep it rests", seriesPanel("rest.depth", UNIT)],
+  ["The sleep need", seriesPanel("rest.need", UNIT)]
+];
+const REPLY_CHARTS = [
+  ["Replies heard, a day", seriesPanel("replies.heard", { lo: 0 })],
+  ["Replies it tried to speak, a day", seriesPanel("replies.attempted", { lo: 0 })]
+];
+//: What the plan's 7.7 also asked for and no row keeps.
+const NO_GAP_HISTORY = "the measured head is kept only as it is now (the pose row is overwritten by every pose "
+  + "frame); the pose rows the ledger keeps carry the angle it was sent to and no measurement";
+//: An era of its life: the plan lists `mind.eras` among the kinds of thought.
+const NO_ERAS = "nothing opens a first era: the mind's weekly close is the only writer of that row and it does "
+  + "nothing until an era is open";
+
 const DOMAINS = [
   { id: "world", label: "World",
     what: "what is out there: the room, the people in it, the objects placed in it",
@@ -5352,7 +5929,17 @@ const DOMAINS = [
       ["Music", {
         route: "/api/mind/music", load: musicLoad, fig: "music",
         over: musicOver, gload: musicLoad, under: musicUnder, body: musicBody
-      }]
+      }],
+      //: SLICE 6 (the plan's 7.9): what it has seen him doing, phrase by
+      //: phrase. How many phrases it knows is the poll's figure; the card
+      //: counts today's sightings; the page lists what the night has folded
+      //: in, and under it what surfaced as new or as returning.
+      ["Seen activities", Object.assign(mindSection("seen_activity", "world"), {
+        load: seenLoad, glance: seenGlance, fig: "seen doing",
+        more: (root, isLive) => {
+          root.appendChild(bodyCard("World › New and returning", SIGHTINGS, isLive));
+        }
+      })]
     ] },
   { id: "perceive", label: "Perceive",
     what: "what it makes of the world: the camera, what it describes, what it hears, its faults",
@@ -5474,9 +6061,12 @@ const DOMAINS = [
       //: overview's; the trend and the chart under them are the Affect
       //: route's, read with the cards; the page is the mood record and the
       //: Affect page, which draws the felt, slow and fast layers.
+      //: SLICE 6 (the plan's 7.7): and the slow and fast layers, four series
+      //: that had no card, as charts on the page.
       ["Mood", withOver(Object.assign(stateRow("mind.mood"), {
         view: "affect", was: ["mood-now", "valence", "arousal"], fig: "emotion",
-        gload: affectNow, under: moodUnder }), o => glRows([
+        gload: affectNow, under: moodUnder,
+        more: root => chartCards(root, "Feel", MOOD_LAYERS) }), o => glRows([
         ovRow(o, "feel", "emotion", "emotion"),
         ovRow(o, "feel", "valence", "valence", sign),
         ovRow(o, "feel", "arousal", "arousal", sign)]))],
@@ -5487,6 +6077,8 @@ const DOMAINS = [
         route: "/api/mind/affect", load: movedLoad, fig: "trend",
         glance: movedGlance, body: movedBody
       }],
+      //: SLICE 6 (the plan's 7.7): and each need over time, from the mood's
+      //: own history rows, as charts on the page.
       ["Drives", Object.assign(withOver(stateRow("mind.drives", (j, kv) => el("div", null,
         microbars(j.levels || {}),
         el("p", { class: "note dim2" }, "0 to 1, as the row stores them"), kv)), o => {
@@ -5494,17 +6086,29 @@ const DOMAINS = [
           return v === null || v === undefined
             ? glRows([["drives", null, (o.absent || {})["feel.drives"] || "no reason given"]])
             : microbars(v);
-        }), { fig: "drives" })],
+        }), { fig: "drives", more: root => chartCards(root, "Feel", NEED_CHARTS) })],
       //: SLICE 5 (the plan's 7.5): was Rest, whose page was the rest-beat
       //: job's own row field by field. The state and the sleep need are the
       //: poll's; since when and the day's ribbon are under them; the page is
       //: the ribbon, each change with what caused it, and the need over the
       //: day. Its one setting, the rest gate's mode, stays beside the gates.
+      //: SLICE 6 (the plan's 7.7): and its depth and sleep need as far back
+      //: as the rest watcher's rows reach, under the day.
       ["Rest and sleep", {
         route: "/api/body/rest", load: restLoad, was: ["rest"], fig: "rest",
-        over: restOver, gload: restLoad, under: restUnder, body: restBody
+        over: restOver, gload: restLoad, under: restUnder, body: restBody,
+        more: root => chartCards(root, "Feel", REST_CHARTS)
       }],
-      ["Opinions", Object.assign(mindSection("opinions", "feel"), { fig: "opinions" })]
+      //: SLICE 6 (the plan's 7.9): how its body feels to it, what it likes
+      //: and what it keeps coming back to. Three kinds of thought the domain
+      //: route did not serve; each count is a figure the poll serves now.
+      ["Body feel", Object.assign(mindSection("soma", "feel"), {
+        load: somaLoad, glance: somaGlance, fig: "body feel" })],
+      ["Opinions", Object.assign(mindSection("opinions", "feel"), { fig: "opinions" })],
+      ["Tastes", Object.assign(mindSection("taste", "feel"), {
+        load: tasteLoad, glance: tasteGlance, fig: "tastes" })],
+      ["Interests", Object.assign(mindSection("interests", "feel"), {
+        load: interestsLoad, glance: interestsGlance, fig: "interests" })]
     ] },
   { id: "think", label: "Think",
     what: "what it is working on. Counts, ages and labels only: what a curiosity "
@@ -5523,6 +6127,11 @@ const DOMAINS = [
         route: "/api/social/speaking_up", load: speakingLoad, glance: speakingGlance,
         body: speakingBody, fig: ["spoke up", d => atOf(lastActOf(d))]
       }],
+      //: SLICE 6 (the plan's 7.9): which of its reasons for bringing a thing
+      //: up he answers. The gain is spent where the agenda prices a want, so
+      //: the agenda's figure is the one that carries it.
+      ["What he answers", Object.assign(mindSection("motive_gains", "think"), {
+        load: gainsLoad, glance: gainsGlance, fig: "agenda" })],
       //: What the mind decided, tick by tick: the lane, the tier, what the
       //: appraiser suggested. RRRobot's "unconscious thoughts". The summary
       //: counts labels; `why` is prose and stays on the child page.
@@ -5724,6 +6333,11 @@ const DOMAINS = [
         was: ["preoccupation-row"], fig: "preoccupied" }), o => glRows([
         ovRow(o, "think", "preoccupation", "on its mind", v => v.present ? v.n + (v.n === 1 ? " concern" : " concerns") : "nothing"),
         ovRow(o, "think", "preoccupation", "newest", v => v.present && v.age_s !== null ? agoS(v.age_s) : "—")]))],
+      //: SLICE 6 (the plan's 7.9): the loom's realizations, reverie's twin.
+      //: Each is a `state` row of its own under a key prefix, so how many are
+      //: open is a figure this card feeds.
+      ["Realizations", Object.assign(mindSection("loom", "think"), {
+        load: loomLoad, glance: loomGlance, fig: ["realizations", loomFig] })],
       //: BRIEF 649: goals and beliefs had pages reached only from a row in
       //: the index table below.
       ["Goals", Object.assign(mindSection("goals", "think"), { fig: "goals" })],
@@ -5731,6 +6345,18 @@ const DOMAINS = [
       ["Intentions", Object.assign(mindSection("intentions", "think"), { fig: "intentions" })],
       //: BRIEF 513 (6): the tasks with a time, from the same row.
       ["Tasks", Object.assign(mindSection("tasks", "think"), { fig: "intentions" })],
+      //: SLICE 6 (the plan's 7.9): its rituals and when each was last given,
+      //: and what it does for itself when alone. What it is doing now is the
+      //: poll's, every five seconds; why is under it, and each start and stop
+      //: is the page's second card.
+      ["Rituals", Object.assign(mindSection("rituals", "think"), {
+        load: ritualsLoad, glance: ritualsGlance, fig: "rituals" })],
+      ["Its own activities", Object.assign(mindSection("activity", "think"), {
+        load: activityLoad, fig: "doing", over: activityOver, gload: activityLoad, under: activityUnder,
+        more: (root, isLive) => {
+          root.appendChild(bodyCard("Think › What it began and ended", DOINGS, isLive));
+        }
+      })],
       //: BRIEF 649: Rhythm takes in the Rhythm row card, whose page was the
       //: stored record of the one cell this card already shows.
       ["Rhythm", {
@@ -5791,6 +6417,10 @@ const DOMAINS = [
         },
         was: ["rhythm-row"], fig: "rhythm cell"
       }],
+      //: SLICE 6 (the plan's 7.9): what it expected against what happened,
+      //: beside the rhythm it is scored against.
+      ["Expectation", Object.assign(mindSection("predict", "think"), {
+        load: predictLoad, glance: predictGlance, fig: "expectation" })],
       //: What the robot was TOLD on its last turn. RRRobot's "live brief". The
       //: summary is sizes and an age; the turn's own words stay on the child
       //: page, where the Prompt view has always shown them.
@@ -5887,6 +6517,8 @@ const DOMAINS = [
             glRows([["cut", t.cut], ["silent", t.silent], ["no run", t.no_run]]));
         },
         view: "speech",
+        //: SLICE 6 (the plan's 7.7): the day's two counts, a point a day.
+        more: root => chartCards(root, "Act", REPLY_CHARTS),
         fig: "heard"
       }],
       ["Runs", Object.assign(Object.assign(listRows("/api/runs", { limit: 25 }, r => r.runs,
@@ -6016,8 +6648,16 @@ const DOMAINS = [
           root.appendChild(bodyCard("Remember \u203a Chapters", CHAPTERS, isLive));
         }
       })],
-      ["People", Object.assign(withOver(stateRow("mind.people"), o => glRows([
-        ovRow(o, "remember", "people_n", "people")])), { fig: "people" })],
+      //: SLICE 6 (the plan's 7.9): was People, whose page was the stored row
+      //: field by field. How many people it has seen is the poll's; the
+      //: records it keeps and the facts in them are under it; the page is a
+      //: person a row, with what it knows and how its acts land with them.
+      ["People it knows", Object.assign(withOver(mindSection("people", "remember"), peopleOver), {
+        was: ["people"], fig: "people", gload: peopleLoad, under: peopleUnder })],
+      //: SLICE 6 (the plan's 7.9): the note the night left for him, and
+      //: whether it still waits.
+      ["Notes", Object.assign(mindSection("correspond", "remember"), {
+        load: noteLoad, glance: noteGlance, fig: "note" })],
       //: Topic pages (541, design 3.8): the read-only review page.
       ["Topic pages", {
         route: "/api/mind/pages", view: "pages", load: pagesNow,
@@ -6472,9 +7112,14 @@ function mindDomainPage(name, root, back) {
     el("a", { href: "#/" + home.id }, "‹ " + home.label), " · ",
     el("span", { class: "mono" }, "/api/mind/domain/" + name)));
   box.appendChild(slot);
+  //: SLICE 6: a kind of thought with a block of its own (`FACULTY`): whether
+  //: it is switched off, its figures and its members in its own columns.
+  const fac = FACULTY[name];
   api("/api/mind/domain/" + encodeURIComponent(name)).then(d => {
     slot.textContent = "";
     slot.appendChild(el("p", { class: "note" }, d.what || ""));
+    const off = fac && fac.off ? fac.off(healthNow, d) : null;
+    if (off) slot.appendChild(offLine(off));
     //: 269 STEPS 3 AND 4. `tile("items", d.n)` drew a dash on every
     //: ROW-SERVED domain the moment step 4 removed the `n` that meant the
     //: page there; `total` is the population and is what an "items" tile is
@@ -6494,17 +7139,25 @@ function mindDomainPage(name, root, back) {
     //: domain is the one that reaches the bound today -- `ITEM_LIMIT` is 200
     //: against ~170 rows and climbing -- and the list under the Curiosities
     //: card is where the rest of them are, paged.
+    //: SLICE 6: a faculty's members are in ITS order (`order`), which is not
+    //: always newest first; one past the bound keeps the rest on its row.
+    const order = fac ? fac.order || "" : "newest ";
     slot.appendChild(el("p", { class: "note" + (d.truncated ? " warn" : " dim2") },
       d.total === null || d.total === undefined
-        ? "newest " + (d.returned === undefined ? "?" : d.returned)
+        ? order + (d.returned === undefined ? "?" : d.returned)
           + " of an unknown total"
-        : "newest " + d.returned + " of " + d.total,
+        : order + d.returned + " of " + d.total,
       d.truncated && d.cap
-        ? el("span", null, " — stopped by ", el("code", null, d.cap.name),
-             " = " + d.cap.value + "; the rest are under ",
-             el("a", { href: "#/think/curiosities" }, "the faculty's own card"),
-             ", which pages by offset")
+        ? el("span", null, " — stopped by ", el("code", null, d.cap.name), " = " + d.cap.value,
+             fac && !fac.list ? "; the row itself holds the rest"
+               : el("span", null, "; the rest are under ",
+                   el("a", { href: "#/think/curiosities" }, "the faculty's own card"),
+                   ", which pages by offset"))
         : null));
+    if (fac) {
+      try { slot.appendChild(fac.body(d)); }
+      catch (e) { slot.appendChild(el("div", { class: "err" }, String(e))); }
+    }
     //: 262: THE WORDS, which this table withheld until Ryan asked for them.
     //: `text` is the writer's own string; `label` stays beside it because it
     //: is the robot's enumeration and answers a different question, and
@@ -6512,7 +7165,7 @@ function mindDomainPage(name, root, back) {
     //: A row renders against the EMPTY store too -- `table` draws a
     //: placeholder `<tr>` for an empty list, which is CLAUDE.md's rule and
     //: the reason this is a table and not a list of divs.
-    slot.appendChild(table(["label", "what it says", "age", "length"], d.items || [],
+    if (!fac || fac.list) slot.appendChild(table(["label", "what it says", "age", "length"], d.items || [],
       (it, c) => {
         if (c === "label") return el("td", null, it.label || it.key || "—");
         if (c === "what it says") return el("td", { class: "wrap" },
@@ -6542,7 +7195,7 @@ function mindDomainPage(name, root, back) {
     //: 262 REPLACED THE NOTE THAT STOOD HERE, which read: "This route serves
     //: counts, ages and labels. It does not serve the words, and a console
     //: that could show them would be a console that had them." It had them.
-    slot.appendChild(el("p", { class: "note dim2" },
+    if (!fac || fac.list) slot.appendChild(el("p", { class: "note dim2" },
       "The words are the writer's own, as stored. ",
       el("code", null, "length"),
       " is kept beside them because a results file or a log line quotes the "
@@ -6552,6 +7205,9 @@ function mindDomainPage(name, root, back) {
   }).catch(e => {
     slot.textContent = "";
     if (e instanceof Unauthorized) return;
+    //: SLICE 6: a name this page knows and the brain refuses is a brain older
+    //: than the name, which is not a fault.
+    if (fac && e.status === 404) { slot.appendChild(el("p", { class: "note warn" }, NOT_SERVED + ".")); return; }
     slot.appendChild(el("div", { class: "err" }, (e.status || "") + " " + (e.message || e)));
   });
   return null;

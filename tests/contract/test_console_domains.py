@@ -308,28 +308,40 @@ def test_a_domain_needing_a_capability_IS_NOW_SERVED_BY_IT(seeded):
     assert domain_views.mind_domain(seeded, "curiosity")["n"] == 1
 
 
-def test_INTERESTS_is_not_whitelisted_and_GOALS_IS_because_it_has_a_writer(seeded):
+def test_GOALS_and_INTERESTS_are_whitelisted_because_each_has_a_writer(seeded):
     """A whitelisted name that can never fill is worse than a 404: the 404 names
     what exists, an empty page implies a writer.
 
-    **TASK 324 SPLIT THIS PAIR.** It was `test_goals_and_interests_are_not_
-    whitelisted_at_all`, on the premise that "nothing writes `mind.goals` or
-    `mind.interests`" -- true of both when task 112 B.5 removed them together,
-    and now true of only one. `mind/goals.py` is registered at ORDER 46 and
-    writes `state.mind.goals` on every pass, so the name names a writer; the
-    interests engine is still unported and `becoming`'s own gap text still says
-    so, which is the discriminator this arm turns on rather than a list of two
-    names that happened to move together.
+    **TASK 324 SPLIT THIS PAIR, AND BRIEF 649 SLICE 6 CLOSED IT.** It was
+    `test_goals_and_interests_are_not_whitelisted_at_all`, on the premise that
+    "nothing writes `mind.goals` or `mind.interests`": true of both when task
+    112 B.5 removed them together. `mind/goals.py` then wrote the first (task
+    324), and this arm held `interests` out on `becoming`'s gap text ("no
+    interests engine in this slice"), which is the opinions pass speaking of
+    an exemption it does not run and was never a statement about the row.
+    Brief 450 built the engine: `mind/interests.py` is registered and its one
+    write path writes `state.mind.interests`. The discriminator was always
+    "does a faculty write the key", and it is asserted for both.
     """
-    assert "interests" not in domain_views.MIND_DOMAINS
-    assert "interests" not in domain_views.DOMAIN_NAMES
-    #: THE WRITER IS THE REASON, and it is asserted rather than assumed: the
-    #: domain is whitelisted iff a faculty writes its key.
+    from mind import faculties
     from mind import goals as goals_engine
+    from mind import interests as interests_engine
 
     assert "goals" in domain_views.MIND_DOMAINS
     assert domain_views.MIND_DOMAINS["goals"]["key"] == goals_engine.STATE
     assert goals_engine.WRITER == "mind.goals"
+    #: THE WRITER IS THE REASON, and it is run rather than assumed: `touch`
+    #: and `save` put the row there, under the faculty's own writer name.
+    assert "interests" in domain_views.MIND_DOMAINS
+    assert "interests" in domain_views.DOMAIN_NAMES
+    assert domain_views.MIND_DOMAINS["interests"]["key"] == interests_engine.STATE
+    assert "interests" in faculties.ENGINE_MODULES
+    state = interests_engine.load(seeded)
+    interests_engine.touch(state, "bird song", source=interests_engine.SOURCE_CURIOSITY,
+                           ref="row:1", now=1_790_000_000.0)
+    interests_engine.save(seeded, state, now=1_790_000_000.0)
+    assert seeded.get("state", interests_engine.STATE)["writer"] == interests_engine.WRITER
+    assert domain_views.mind_domain(seeded, "interests")["total"] == 1
 
 
 # ------------------------------------------- task 112 C.5: the rhythm grid

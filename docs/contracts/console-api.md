@@ -39,11 +39,11 @@ Every store table (`docs/contracts/store.md`) is readable:
 | `GET /api/mind/domains` | every mind domain, its count and age — counts only (task 112 B.3) |
 | `GET /api/mind/curiosities` | *(task 112 C.6, added)* **the `curiosity.` prefix census: counts and ages by prefix, never a key.** A curiosity is one `state` row keyed `curiosity.<slug>` and the slug is made from his words, so this route returns no key, no question and no payload value. `total` and each `buckets[]` entry carry `n`, `newest_age_s`, `oldest_age_s`, `last_day` and `no_stamp`; the buckets are the plain `curiosity.<slug>` rows, the two glance families (`view.object.`, `view.activity.`, task 284) and the three mind arm prefixes (`loom-`, `reverie-`, `preoccupation-`), plus `belief-` and `replay-`, **which answer `n: null` and a `reason` because nothing writes them** — no writer sets a `kind` of `belief` or `replay` (`residents.CURIOSITY_KINDS` holds neither), `residents.ARM_PREFIXES` holds neither `belief-` nor `replay-`, and `belief.py` and `replay.py` call `arm_curiosity` zero times, so a 0 there would be a reading of a number nobody writes. (It held exactly three until task 289 added `view.`, which is why this sentence names the absent prefixes rather than a count.) **Since task 295 a row is bucketed by the `kind` FIELD ITS WRITER SET** — `loom`, `reverie`, `preoccupation`, `view.object`, `view.activity`, or `question` for a curiosity Ryan asked or the live path noted — and the prefixes above are the DATED FALLBACK for rows written before the field existed. The reason is that `curiosity.<slug>` is slugified on hyphens, so a question whose first word is a faculty name (`loom weaving` → `curiosity.loom-weaving`) had been counted in that faculty's bucket; a question of his is never an arm. `row_writers` is **not** the faculty: every one of these rows goes through `residents._write`, which calls `store.set` with `writer="mind.residents"` so the key keeps the memory tool's grammar, so the writer column reads `mind.residents` for a loom arm, a reverie arm and a live curiosity alike; the faculty is the prefix and each bucket's `faculty`/`writes` name the arm site in source. `render_rows` is the two rows the faculties write themselves — `mind.curiosity` and `mind.reverie`, **which does exist**: `reverie.py:87` hands `REVERIE` to `loom.nightly_for`, whose `write_state` at `loom.py:287` writes it — with their presence, age and **top-level field names only**, because `top_question` is his words and `resolved_refractory` is keyed by slug. One bounded scan (`scan.cap` 5000) and two keyed reads; `scan.capped` says when a count is the scan's and not the population's |
 | `GET /api/mind/curiosities/items` | *(262, added)* **the curiosities themselves, newest first, bounded.** The census above counts by prefix and returns no key; this returns the rows, because Ryan asked for them (2026-10-23: *"the console may list my curiosities and the other items. This is a personal hobby project for myself and only I have access to the console"*). Each item carries `key`, `slug`, `text` as the writer stored it, `chars`, `words`, `bucket`, `writer`, `age_s` (the payload's own stamp) and `row_age_s` (the state row's `updated_at`, its last write) — two different questions, so two fields — plus `fields`, every other payload key **by name and type**, dumped rather than whitelisted so a writer that grows a column shows up without this route being edited. Each item also carries `kind` (task 284), which since **295** is the row's own `kind` field and no longer a label computed from the key's prefix: `question` for a plain row where 284 said `free-text`, and the two glance kinds unchanged because those were already the writer's. Ordered by `updated_at` falling back to `ts`, **an undated row sorting last** because an unknown age is not a fresh one. `limit` (default 50, max 500) and `offset` are refused out of range as **422** — `_int_param`'s spelling, the one this API already uses — never clamped; an offset past the end is an empty page and not an error. `n` is the population, `returned` this page, `more` whether another exists. One bounded scan (`scan.cap` 5000) with `scan.capped` when the page came from a capped scan |
-| `GET /api/mind/domain/{name}?limit=` | one mind domain: how many, how old, how long, **and what it says** *(262 reversed the count-only rule; this row said “never the words” until 269 step 5 caught it)*. `returned` is the page, `total` the population, `cap` the bound that stopped the page by name and value |
+| `GET /api/mind/domain/{name}?limit=` | one mind domain: how many, how old, how long, **and what it says** *(262 reversed the count-only rule; this row said “never the words” until 269 step 5 caught it)*. `returned` is the page, `total` the population, `cap` the bound that stopped the page by name and value. *(brief 649 slice 6)* nineteen names, eleven of them new, each of those with a `summary` its card draws — see "More kinds of thought" below |
 | `GET /api/mind/rhythm` | *(task 112 C.5, added)* **the rhythm baseline as a grid, and where the robot is in it.** `cells` is every cell of `state.mind.rhythm_baseline.cells_coarse` with its three probabilities and the count beside each (`presence_p`/`n`, `music_p`/`music_n`, `heard_per_hr`/`heard_n`), `now` is `state.mind.rhythm_now`'s cell, its confidence source and how many deviations are ripe, `days_folded` is how many days the nightly faculty has folded, and `absent` says why anything is missing. **The grid is `2 x 24`, not `7 x 48`**: `mind/rhythm.py:116`'s `cell_key` is `f"{'wknd' if weekday >= 5 else 'wkdy'}:{hour}"`, so weekdays fold together and hours are whole — RRRobot's heatmap was day-of-week by half-hours and the shape did not come across with the idea. **A cell never folded is `null`, never `0.0`**: a probability of zero is a reading ("this hour has been seen and he was not here") and an unfolded hour is not that; `n` is 0 for both, so the value is the only place the difference can live, and a heat row that drew them alike would be lying in a colour. Bounded by construction rather than by a cap — the writer makes exactly 48 cells, so there is no limit to get wrong and no scan to shed — and it is two `state` reads. **Counts and probabilities only**: a deviation carries its `kind` and its cell, which are labels, and the route serves neither those words nor any others |
 | `GET /api/perception/objects?limit=` | located objects, map-frame pose; robot-relative bearing is `null` with its reason |
 | `GET /api/series` | the series catalogue: names, units, scan caps (task 112 B.2) |
-| `GET /api/series/{name}?since=&limit=` | one bounded, whitelisted time series — see below |
+| `GET /api/series/{name}?since=&limit=` | one bounded, whitelisted time series — see below. *(brief 649 slice 6)* eighteen names, seven of them new; a `since` that is not a time is **400** |
 | `GET /api/runs?session=&since=&limit=` | the run ledger with gate decisions and timings. *(task 188)* **One session: the conversational one unless asked.** `?session=all` is every session, `?session=conversation` is the gateway's own (`BRAIN_SESSION_ID`) said explicitly, and any other value is that session alone. The answer carries the `session` it read |
 | `GET /api/turns?session=&since=&limit=` | the transcript. *(task 188)* **One session's, and the conversational one unless asked.** Absent, empty and `conversation` all mean the gateway's own session (`BRAIN_SESSION_ID`); `all` is every session; anything else is that session alone. The answer carries the `session` it read, so a page can show which transcript it is showing. Until 188 an absent `session` meant NO filter, so every one of the store's 36 sessions -- the inner life among them -- rendered in the conversation view |
 | `GET /api/jobs?stamps=` | jobs with schedule, last run, after-guard state. *(task 21 Part D.3, added)* The nightly window's completion stamps (`nightly:<faculty>@<date>`, `weekly:<faculty>@<sunday>`) are **excluded by default**; `?stamps=1` includes them, and `stamps_hidden` counts what was left out |
@@ -192,6 +192,13 @@ answered is `0` on an empty store, which is a reading.
 | `act.spoke_age_s`, `act.last_turn_age_s` | `turns` of the conversation's session: seconds since the newest `assistant` row whose `speech_outcome` is `spoken` or `cut`, and since the newest row of any kind | no such turn among the newest 600 |
 | `act.replies_attempted`, `act.replies_heard`, `act.replies_capped` | the same read, today's rows (UTC, as `runs_today`): `/api/mind/speech`'s `attempted` and `heard` for the conversation, by the same function (`mind_views.reply_counts`). `replies_capped` is true when today runs past the 600 rows read, and both counts are then floors | the `turns` table could not be read |
 | `act.tool_calls_today`, `act.tool_errors_today`, `act.tool_calls_capped` | `tool_calls` rows of today (UTC), every session's (the table has no session column): how many, and how many carry an `error`. Past 200 rows both are floors and `tool_calls_capped` is true | the `tool_calls` table could not be read |
+| `world.seen_phrases_n` | *(slice 6)* `state.mind.seen_activity` and `state.mind.seen_activity_day` (`mind/seen_activity.py`: the nightly's ledger and the tick's day row): how many phrases it knows him by, through the faculty's own table over both (`seen_activity.known`), so today's sightings count | neither row exists |
+| `feel.tastes_n`, `feel.interests_n`, `think.rituals_n` | *(slice 6)* `state.mind.taste`, `.interests`, `.rituals`: the population `/api/mind/domain/{name}` serves as `total`, by the same function (`domain_views.domain_population`). Interests counts the faded with the held | no row, or the row carries no such container |
+| `feel.vitals_n`, `feel.vitals_degraded_n` | *(slice 6)* `state.mind.soma` `vitals` (`mind/soma.py:tick`): how many vitals it keeps and how many are `degraded`, the count `/api/mind/domain/soma`'s summary serves | no row, or the row carries no `vitals` |
+| `think.ritual_given_age_s` | *(slice 6)* `state.mind.rituals`: seconds since the newest `last_honored` among its rituals, a ritual GIVEN with a spoken line (`rituals.honor`) | no row; or no ritual has been given yet |
+| `think.activity`, `think.activity_age_s` | *(slice 6)* `state.mind.activity` (`mind_loop/activities.py`): the activity in force and seconds since `since_ts`. `activity` is `""` when the row says nothing is in force, which is a reading (the age is then since it ended) | no row: it has begun nothing of its own in this store |
+| `think.forecasts_open_n`, `think.surprise_age_s` | *(slice 6)* `state.mind.predict` (`mind/predict.py`): how many forecasts are not yet scored, and seconds since the newest of the surprises it keeps (the last five) | no row; `surprise_age_s` also when none it scored surprised it |
+| `remember.note_waiting`, `remember.note_things` | *(slice 6)* `state.mind.correspond` (`mind/correspond.py:compose`): whether the night's note is still on its shelf, by `correspond.shelf_end` from the return the row carries (`returned_ts`, which the agenda's collect writes), and how many things it reports | no row: no night has composed a note |
 | `remember.night_date`, `remember.night_steps`, `remember.night_ok`, `remember.night_failed` | `jobs` rows keyed `nightly:<step>@<date>` (`mind.nightly.stamp`): the newest target date among the newest 120 stamps, how many steps it has, how many ended `success` and how many ended `error`, `timeout` or `abandoned`. A `deferred` or `skipped` step is neither | no nightly stamp in `jobs` |
 
 **`act.last_run_state` changed meaning, and that is the fault this slice
@@ -209,7 +216,10 @@ and the `act` fields read from `turns`. No parameter selects them and the
 page never spells either.
 
 **Bounds.** Seven reads, **one query per table at most** — `state` (all keys in
-one `IN`), `entities`, `runs`, `ledger`, and *(brief 649 slice 2)* `turns`,
+one `IN`: *(slice 6)* nine more keys ride that one query, and the figures they
+feed are computed by the functions the domain pages serve their summaries
+with, a row that will not summarise costing its own figure and nothing else),
+`entities`, `runs`, `ledger`, and *(brief 649 slice 2)* `turns`,
 `jobs` and `tool_calls`. Row caps: ledger 4,000, entities 5,000, runs 2,000,
 turns 600, the nightly stamps 120, today's tool calls 200. Rates are over a
 300 s window, reported as `window_s`. Measured **under 50 ms on a seeded
@@ -532,12 +542,17 @@ it is present. **No items.**
 `{chars, words, age_s}` plus short enumerated labels (`label`, `kind`,
 `topic`, `state`, `status`) and an `id`. Whitelist; an unknown name is 404
 naming what exists. Domains: `preoccupation`, `curiosity`, `opinions`,
-`intentions`, `reverie`, `belief`, `goals`. **`interests` is gone**
-(task 112 B.5 group 4): nothing in this store writes `mind.interests`, and a
-whitelisted name that can never fill is worse than a 404, because the 404
-names what exists and the empty page implies a writer. **`goals` was gone for
-the same reason and came back in task 324, because `mind/goals.py` now writes
-`state.mind.goals`.** It is the only domain with TWO containers: `goals`
+`intentions`, `tasks`, `reverie`, `belief`, `goals`, and the eleven of brief
+649 slice 6 ("More kinds of thought" below). **A name is whitelisted only when
+a faculty writes its key**: a whitelisted name that can never fill is worse
+than a 404, because the 404
+names what exists and the empty page implies a writer. **`goals` and
+`interests` were both gone for that reason** (task 112 B.5 group 4) **and each
+came back the day it had a writer**: `goals` in task 324 (`mind/goals.py`
+writes `state.mind.goals`), `interests` in brief 649 slice 6 (`mind/interests.py`,
+brief 450, has written `state.mind.interests` since it was built; this
+paragraph and the route's own comment said "nothing writes it" until then).
+`goals` is the only domain with TWO containers: `goals`
 (active and paused) then `archived` (done and let go), active first because
 that is what the page asks, and every item carries its own `status` so a
 reader tells them apart off the item rather than off its position. Its `total`
@@ -587,6 +602,68 @@ current `yaw_deg`.
 > derivable here. A plausible-looking number would be the worst kind of wrong,
 > because it would be plotted. `GET /api/perception/object_bearing` asks the
 > Pi, which knows its own pose, and is where a real bearing comes from.
+
+### More kinds of thought (brief 649 slice 6)
+
+The plan's gap 7.9. Eleven more names on the same route, each read from the
+one `state` row its faculty writes (`brain/console/faculty_views.py` has the
+specs and the writer each field was read at; `loom` is declared beside
+`reverie`). Everything above holds for them: the whitelist, `returned`,
+`total`, `cap`, `truncated`, `absent`, the item shape. Three things are new,
+and only these eleven carry them:
+
+* **`summary`**: what the faculty's card draws. Counts, labels, ages and
+  numbers; never a sentence. `null` where the row has never been written (a
+  count of 0 is a reading, and a row nobody wrote holds none), and `null`
+  with `absent.summary` where it could not be built. The eight older domains
+  serve no `summary` key at all. `GET /api/mind/domains` builds none.
+* **each item's own fields** beside `text`, typed and aged (the table).
+* **`updated_age_s` is the row's last write** (the store's `updated_at`),
+  because these payloads carry no stamp of one name. The eight keep their
+  payload's `ts`.
+
+A row that is **written and empty** is not a row nobody wrote: the gains row
+is an empty mapping until an origin has an answered outcome, and it answers
+`total: 0`, a `summary` of zeros and `absent` saying "is written and holds
+nothing yet". A row never written answers `total: null`, `summary: null` and
+"has no row yet".
+
+| name | `state` key (writer) | items, in this order | what an item adds | `summary` |
+|---|---|---|---|---|
+| `rituals` | `mind.rituals` (`mind/rituals.py`) | each ritual, as stored; `text` is its title | `trigger`, `person`, `origin`, `live`, `honored_days`, `occasion_days`, `last_honored_age_s` (GIVEN: a spoken line), `last_fired_age_s` (claimed), `skipped`, `pending` | `n`, `live`, `by_status`, `last_honored_age_s`, `last_fired_age_s`, `pending`, `raised`, `refused_condition` |
+| `taste` | `mind.taste` (`mind/taste.py`) | each target, strongest FELT first; `text` is its label | `charge`, `conf`, `felt` (the faculty's own gate, `taste.gated`: 0 until the confidence earns it), `seen`, `src`, `concept`, `last_age_s` | `n`, `likes`, `dislikes`, `unfelt`, `concepts`, `newest_age_s` |
+| `interests` | `mind.interests` (`mind/interests.py`) | each entry, the held first by strength, then the faded; `text` is its topic | `charge` (as of its last touch), `charge_now` (`interests.decayed_charge`), `core`, `meta`, `source`, `evidence_n`, `last_age_s` | `n`, `active`, `faded`, `core`, `meta`, `last_pass` (`date`, `age_s`, and that pass's `added`, `reinforced`, `revived`, `faded`) |
+| `soma` | `mind.soma` (`mind/soma.py`) | the five vitals in the faculty's order; `text` is the vital's name | `status` (`ok`, `degraded`, `unknown`, `off`), `since_age_s`, `reason`, `value`, `line` (what it is told about itself, there only while degraded), `streak_bad`, `streak_good`, `owed`, `parked` | `n`, `ok`, `degraded` (names), `by_status`, `tick_age_s`, `stale` and `stale_after_s` (the consumer's own freshness bound), `intended` |
+| `predict` | `mind.predict` (`mind/predict.py`) | each SCORED forecast, newest first; `text` is its id | `scored_age_s`, `cell`, `llm`, `null` (the two Brier scores), `occurred`, `disagree`, `sentence` | `open_n`, `last_forecast_age_s`, `scored_n`, `llm_brier`, `null_brier`, `better`, `disagree`, `surprises_n`, `last_surprise_age_s`, `consume`, `eligible`, `below_skill_gate`, `published_age_s`, `horizon_s`; `open` (at most six: `id`, `made_age_s`, `due_in_s`, `cell`, `p`, `null`) and `surprises` (`event`, `age_s`, `p`, `sentence`) |
+| `loom` | `mind.loom` (`mind/loom.py:nightly_for`) | **scan-served**, as `reverie`: the `curiosity.loom-<id>` rows, newest armed first | the curiosity item's own fields | `night`, `live_arms`, `expired_arms`, `arm_ttl_s`: last night's count |
+| `motive_gains` | `mind.motive_gains` (`mind/motive_gains.py`) | one an origin (the row IS the mapping), the learned first; `text` is the origin | `gain`, `mean`, `rows`, `held`, `since_age_s` | `n`, `learned`, `held`, `raised`, `lowered`, `rows_to_learn`, `enabled` (`BRAIN_MIND_MOTIVE_GAINS`, through the faculty's own reader in the running brain) |
+| `activity` | `mind.activity` (`brain/mind_loop/activities.py`) | each activity it has begun or ended (the row's `last`), newest first; `text` is its word | `last_age_s`, `in_force` | `activity` (null when nothing is in force), `since_age_s`, `reason` (one of the writer's six), `was`, `signature`, `pressure`, `music` (`zone`, `volume`), `music_held_for_s`, `done` |
+| `seen_activity` | `mind.seen_activity` (`mind/seen_activity.py:nightly`) | each `phrase@cell` the night has folded in, most recently seen first; `text` is the phrase | `cell`, `count`, `first_seen_age_s`, `last_seen_age_s`, `who_n` | `folded`, and from the faculty's own `health()` over this row AND the tick's day row: `phrases`, `keys`, `sightings`, `pending`, `unfolded_days`, `last_fold`, `today`, `confirm_count`, `returning_gap_days`. Built without this row once the day row exists |
+| `correspond` | `mind.correspond` (`mind/correspond.py`) | the one note, when it has words; `text` is the note | `date`, `written_age_s`, `things` | `date`, `written_age_s`, `things`, `empty`, `waiting`, `counts`, `rows_n`, `returned_age_s`, `gap`, `shelf_s` |
+| `people` | `mind.people` (`mind/people.py`; the posteriors inside it are `mind/receptivity.py`'s) | each record, him first, then by familiarity; `text` is the one-line summary, or the key | `name`, `familiarity`, `warmth`, `first_met`, `last_seen`, `last_seen_age_s`, `faceless`, `relation`, `aliases_n`, `facts_n`, `facts` (at most twelve, strongest first: `text`, `kind`, `provenance`, `salience`, `learned_at`), `receptivity` (`answered` and `initiated`: `rows`, `wins`, `losses`, `own`, `mean`) | `n`, `by_status`, `faceless`, `facts_n`, `newest_fact_on`, `last_seen_age_s`, `forgotten`, `own_after_rows` |
+
+`mind.eras` is **not served**, though the plan lists it: its one write is
+inside `mind/eras.py:weekly`, which does nothing until an era is open, and
+nothing in the tree opens the first. A request for `eras` is the 404 that
+names what exists.
+
+**A `sentence`** (a scored forecast's, a surprise's) is built on the server
+from the row's closed words and its numbers. **`receptivity.mean`** adds the
+shared prior to the person's own wins and losses once there are
+`receptivity.PER_PERSON_ROWS` of them and is the prior alone before that
+(`own` says which), which is `receptivity.posterior`'s arithmetic; the
+per-context cells are not served. **`waiting`** is `correspond.agenda_items`'
+own three tests and its own shelf; it does not look for his return itself
+(the agenda's collect does, and saves it on the row), so between his coming
+back and that collect it reads as the agenda holds it.
+
+**Bounds.** One `state` row read by exact key a request; `seen_activity`'s
+summary reads one more by exact key through `seen_activity.health`; `loom` is
+the bounded prefix scan `reverie` has always been. Nothing here writes: no
+`load()` that seeds or saves is called (`rituals.load` would hand back the
+two seed rituals for a store that holds none). No parameter is new; `limit`
+is refused out of range as it always was (422, this route's `_int_param`).
+Off the event loop.
 
 ### `/api/runs` gains two derived fields (task 112 B.3)
 
@@ -649,6 +726,30 @@ the sweep cannot reach instead of losing it.
 | `mood.arousal` | `ratio_0_1` | mood arousal (the row's key is **`a`**) | 91 | 8,000 |
 | `run.ttft_ms` | `ms` | time to first token per run | 46 | 8,000 |
 | `run.total_ms` | `ms` | total run time | 46 | 8,000 |
+| `mood.valence_slow`, `mood.arousal_slow` | `ratio_-1_1`, `ratio_0_1` | *(627; in the route since then and missing from this table until slice 6)* the slow layer under the felt mood, off the same row (`v_slow`, `a_slow`) | as `mood.valence` | 8,000 |
+| `mood.valence_fast`, `mood.arousal_fast` | `offset` | *(627)* the fast layer's offset over the slow one (`v_fast`, `a_fast`) | as `mood.valence` | 8,000 |
+| `drive.social`, `drive.restless`, `drive.competence` | `ratio_0_1` | *(649 slice 6)* each need's level at each mood tick: the `drives` the `mood_history` row carries (`mind/mood.py:history_row`), since `state.mind.drives` is overwritten and keeps no history. One series a name of `mind.drives.DRIVES` | not measured | 8,000 |
+| `rest.depth`, `rest.need` | `ratio_0_1` | *(649 slice 6)* the rest gate's depth and its sleep need at each `body.rest` row the rest watcher wrote (`body/rest_watch.py`: one every five minutes, one a change, one a step of depth) | not measured | 8,000 |
+| `replies.heard`, `replies.attempted` | `count_per_day` | *(649 slice 6)* **one point a UTC day**: the conversation's replies heard and attempted on it, by the Speech page's rule (`mind_views.reply_counts`). Each point also carries `day: "utc"`; the newest is the day so far | not measured | 3,000 turns |
+
+**The seven of slice 6 (the plan's 7.7), and the one it could not add.** The
+three ledger-fed kinds filter by SOURCE and EVENT before the cap, as the
+`turn_marks` series do. The two over `turns` are **scoped**: the route hands
+the read the conversation's session by the name the console was mounted with
+(as `/api/overview`'s is), the response says which (`session`), and no
+parameter selects it. They are **folded**: the scanned turns become one row
+a day after the scan is measured, so `scanned_rows`, `cap` and `truncated`
+still describe the read; a day inside the scan with no reply is a `0`, and
+the oldest day of a scan that hit its cap is left out, because the scan
+stopped inside it and its count would be a floor. **The head's gap (sent
+against measured) is not a series**: the measured head is on `state.body_pose`
+alone, overwritten by every pose frame, and the `body.pose` ledger row carries
+the angle it was sent to and no measurement. `act.head_gap_deg` on the poll is
+the one value there is.
+
+**`since` is validated** *(649 slice 6)*. A `since` that is not an ISO time is
+**400** before the gate and the store. It used to be dropped, and the whole
+window was then served as if it had been asked for.
 
 **The unit is a DAY, not an hour, and that is not a formatting choice.** These
 counts are gx10-1's measurement over the 24 h to 2026-09-25 18:39Z on the live

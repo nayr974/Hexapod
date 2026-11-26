@@ -1201,6 +1201,13 @@ def build_router(api: ConsoleAPI) -> APIRouter:
 
         `returned` is the page and `total` the population, with the bound
         that stopped the page disclosed on `cap` by name and value.
+
+        BRIEF 649 SLICE 6 (the plan's 7.9): eleven more names, each with a
+        `summary` its card draws and its items' own fields
+        (`brain/console/faculty_views.py`). The whitelist is still the only
+        door: a name with no writer is not on it (`eras`) and is this 404.
+        Each is one `state` row by exact key, or the bounded prefix scan
+        `reverie` has always been (`loom`); nothing is written.
         """
         api.authorize(request)
         if name not in domain_views.MIND_DOMAINS:
@@ -1301,6 +1308,14 @@ def build_router(api: ConsoleAPI) -> APIRouter:
 
         Same gate as `/api/overview`: it sheds with 503 rather than queueing,
         because the API must never block the turn path.
+
+        BRIEF 649 SLICE 6 (the plan's 7.7). A `since` that is not a time is a
+        **400** before the gate and the store (`series_views.window_floor`);
+        it was dropped silently and the whole window served. The read is told
+        the conversation's session by the name this API was mounted with, as
+        `/api/overview`'s is, so the two series over `turns` count the
+        conversation's replies and not a bench session's; it takes no
+        parameter for it.
         """
         api.authorize(request)
         if name not in series_views.SERIES:
@@ -1309,6 +1324,10 @@ def build_router(api: ConsoleAPI) -> APIRouter:
                 {"why": "the series list is a whitelist, not a query",
                  "series": list(series_views.NAMES)},
             )
+        params = request.query_params
+        series_views.window_floor(params.get("since"))
+        limit = _int_param(params.get("limit"), series_views.DEFAULT_LIMIT,
+                           1, series_views.MAX_LIMIT)
         if _overview_gate.locked():
             raise ConsoleError(
                 503,
@@ -1317,13 +1336,11 @@ def build_router(api: ConsoleAPI) -> APIRouter:
                 {"why": "a composite read is in flight", "retry_after_s": 1,
                  "concurrency": OVERVIEW_CONCURRENCY},
             )
-        params = request.query_params
         async with _overview_gate:
             return await asyncio.to_thread(
                 series_views.series, api.store, name,
-                since=params.get("since"),
-                limit=_int_param(params.get("limit"), series_views.DEFAULT_LIMIT,
-                                 1, series_views.MAX_LIMIT),
+                since=params.get("since"), limit=limit,
+                session=api.session_id or None,
             )
 
     @router.get("/runs", summary="the run ledger with gate decisions and timings")

@@ -106,6 +106,10 @@ ARMS: tuple[tuple[str, str, str, Any], ...] = (
     ("GET", "/api/mind/curiosities", "/api/mind/curiosities", None),
     ("GET", "/api/mind/curiosities/items", "/api/mind/curiosities/items", None),
     ("GET", "/api/mind/domain/{name}", "/api/mind/domain/curiosity", None),
+    #: BRIEF 649 SLICE 6: a domain whose summary reads a second row through
+    #: its faculty's own reader, and a series over `turns`.
+    ("GET", "/api/mind/domain/{name}", "/api/mind/domain/seen_activity", None),
+    ("GET", "/api/series/{name}", "/api/series/replies.heard", None),
     ("GET", "/api/mind/rhythm", "/api/mind/rhythm", None),
     ("GET", "/api/perception/objects", "/api/perception/objects", None),
     ("GET", "/api/series/{name}", "/api/series/second_pass.ms", None),

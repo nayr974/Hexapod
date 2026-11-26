@@ -986,19 +986,18 @@ def test_the_console_lists_ACTIVE_AND_ARCHIVED_goals(store):
 
     `goals` was removed from the whitelist by task 112 B.5 with the right
     reason -- "a whitelisted name that can never fill is worse than a 404" --
-    and it is back because it now names a writer. `interests` stays gone: its
-    gap text still reads "no interests engine in this slice".
+    and it is back because it now names a writer. (`interests` stayed gone here
+    until brief 649 slice 6: brief 450 gave it a writer, `mind/interests.py`,
+    and the console serves it; `test_console_domains.py` holds that.)
 
     MUTATION IT REDS ON: drop the `also` branch from `mind_domain` (the archived
     goal is missing and `total` is 1, not 2); or add the domain without `says`
-    (a `KeyError` at the first request, which is that function's own guard); or
-    whitelist `interests` too (the second assertion reds).
+    (a `KeyError` at the first request, which is that function's own guard).
     """
     from brain.console import domain_views
 
     assert "goals" in domain_views.MIND_DOMAINS
     assert "goals" in domain_views.DOMAIN_NAMES
-    assert "interests" not in domain_views.MIND_DOMAINS
 
     state = goals.empty_state()
     goals.mint(state, title="Learn his kettle", now=BASE - DAY,

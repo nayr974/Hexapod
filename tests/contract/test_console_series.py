@@ -490,3 +490,280 @@ def test_one_row_past_the_cap_IS_truncated(seeded, monkeypatch):
     monkeypatch.setattr(seeded, "query", query)
     body = series_views.series(seeded, "first_sound.speech_end")
     assert body["truncated"] == "scan"
+
+
+# ==========================================================================
+# BRIEF 649 SLICE 6 (the plan's 7.7): seven more series, and a window that is
+# validated. The clock of every arm below is the store's own, moved by hand
+# (`test_console_rest.StoreClock`), and every day is derived from it.
+# ==========================================================================
+
+#: The seven, transcribed. The head gap the plan also asked for is not one,
+#: and `test_no_series_is_drawn_from_a_value_no_row_keeps` holds why.
+SLICE_6_SERIES = ("drive.social", "drive.restless", "drive.competence",
+                  "rest.depth", "rest.need", "replies.heard", "replies.attempted")
+
+#: A reply's words, as the fixtures write them. No series carries them.
+REPLY_TEXT = "the reply it spoke aloud"
+
+
+def _midday() -> float:
+    """The middle of the UTC day the clock is in, so no arm that counts a UTC
+    day stands near its edge whenever it runs. Arithmetic, and no date."""
+    return time.time() // 86400 * 86400 + 12 * 3600.0
+
+
+def _replies(store, clock, at, outcomes, *, session="reachy", start=100):
+    """Assistant turns stamped at `at` by the store, one per outcome."""
+    clock.set(at)
+    for i, outcome in enumerate(outcomes):
+        store.append("turns", {"session_id": session, "turn_seq": start + i,
+                               "role": "assistant", "text": REPLY_TEXT,
+                               "speech_outcome": outcome}, writer="test-649")
+
+
+def _day_of(at: float) -> str:
+    import datetime as _dt
+
+    return _dt.datetime.fromtimestamp(at, _dt.UTC).date().isoformat()
+
+
+def test_the_new_series_are_declared_like_the_eleven_before_them():
+    """An unknown name is still refused, every one has a unit, a sentence and
+    a scan cap no larger than the ledger's, and the catalogue names them."""
+    from mind.drives import DRIVES
+
+    assert set(SLICE_6_SERIES) <= set(series_views.NAMES)
+    assert len(series_views.NAMES) == 11 + len(SLICE_6_SERIES)
+    assert {f"drive.{name}" for name in DRIVES} == {
+        n for n in series_views.NAMES if n.startswith("drive.")}
+    listed = {s["name"]: s for s in series_views.catalogue()["series"]}
+    for name in SLICE_6_SERIES:
+        spec = series_views.SERIES[name]
+        assert spec["unit"] and len(spec["what"]) > 20, name
+        assert 0 < spec["scan"] <= series_views.DEFAULT_SCAN, name
+        assert callable(spec["rows"]) and callable(spec["extract"]), name
+        assert listed[name]["scan_cap"] == spec["scan"] and listed[name]["unit"] == spec["unit"]
+    for name in ("replies.heard", "replies.attempted"):
+        spec = series_views.SERIES[name]
+        assert spec["scoped"] is True and callable(spec["fold"])
+        assert spec["scan"] == series_views.REPLY_SCAN < series_views.DEFAULT_SCAN
+        assert spec["unit"] == "count_per_day" and spec["fields"] == {"day": "utc"}
+    #: Nothing else is scoped or folded: the eleven read as they always have.
+    for name in set(series_views.NAMES) - {"replies.heard", "replies.attempted"}:
+        assert not series_views.SERIES[name].get("scoped"), name
+        assert not series_views.SERIES[name].get("fold"), name
+    try:
+        series_views.series(None, "head.gap_deg")
+    except KeyError:
+        pass
+    else:
+        raise AssertionError("an unknown series name was served")
+
+
+def test_no_series_is_drawn_from_a_value_no_row_keeps():
+    """THE HEAD GAP IS NOT A SERIES. The plan asked for sent against measured
+    over time; the measured head is on `state.body_pose` alone (overwritten by
+    every pose frame), and the `body.pose` LEDGER row, the only history, is
+    built without it. Held to the writer: its row carries the yaw it was sent
+    to and no measured key."""
+    from pathlib import Path
+
+    from brain import row_keys
+
+    assert not [n for n in series_views.NAMES if "head" in n or "gap" in n or "pose" in n]
+    source = (Path(__file__).resolve().parents[2]
+              / "brain/src/brain/body/telemetry.py").read_text(encoding="utf-8")
+    edge = source.split("EVENT: BODY_POSE_EVENT,", 1)[1].split("})", 1)[0]
+    assert "POSE_YAW_DEG: row[POSE_YAW_DEG]," in edge
+    assert "MEASURED" not in edge, "the pose edge row carries the measured head now"
+    assert row_keys.POSE_MEASURED_YAW_DEG in row_keys.BODY_POSE_WRITES
+
+
+def test_the_new_series_read_what_their_writers_write(seeded, monkeypatch):
+    """THE QUIETEST FAILURE, AGAIN: a key spelled wrong is an empty chart for
+    ever. The mood row is built by `mood.history_row` and the rest row is in
+    the keys `RestWatcher._write_row` writes (held to that writer in
+    `test_console_rest.py`); each produces exactly its one point."""
+    from brain.body import rest_watch
+    from brain.row_keys import BODY_REST_EVENT
+    from mind.drives import DRIVES
+
+    from mind import mood
+
+    from .test_console_rest import _rest_row
+
+    now = time.time()
+    levels = {"social": 0.31, "restless": 0.62, "competence": 0.05}
+    assert set(levels) == set(DRIVES)
+    row = mood.history_row({"valence": 0.1, "arousal": 0.2, "drives": levels}, now - 60.0)
+    assert row["event"] == series_views.MOOD_HISTORY_EVENT
+    assert row[series_views.MOOD_DRIVES_KEY] == levels
+    assert series_views.MOOD_SOURCE == mood.LEDGER_SOURCE
+    seeded.append("ledger", {"source": mood.LEDGER_SOURCE, "json": row}, writer="test")
+    #: A row of another event on the same source is not a point.
+    seeded.append("ledger", {"source": mood.LEDGER_SOURCE, "json": {
+        "event": "mood.exchange", "drives": {"social": 0.99}}}, writer="test")
+    for name in DRIVES:
+        body = series_views.series(seeded, f"drive.{name}")
+        assert [p["v"] for p in body["points"]] == [levels[name]], name
+        assert body["points"][0]["unit"] == body["unit"] == "ratio_0_1"
+        assert body["truncated"] is None and body["total"] == 1
+        assert "session" not in body, "a ledger series was handed a session"
+
+    assert series_views.REST_SOURCE == rest_watch.LEDGER_SOURCE
+    rest = _rest_row(0, now, resting=True, sleep=0.6, need=0.3)["json"]
+    assert rest["event"] == BODY_REST_EVENT
+    assert set(series_views.REST_FIELDS.values()) <= set(rest)
+    seeded.append("ledger", {"source": rest_watch.LEDGER_SOURCE, "json": rest}, writer="test")
+    assert [p["v"] for p in series_views.series(seeded, "rest.depth")["points"]] == [
+        rest["depth"]]
+    assert [p["v"] for p in series_views.series(seeded, "rest.need")["points"]] == [0.3]
+
+    #: A STORE THAT CANNOT TAKE THE EVENT PREDICATE answers every row of the
+    #: source (`_event_rows`' fallback), and each series still takes only its
+    #: own event's rows: the other mood row is not a need's point, and a
+    #: gateway row of another event is not a depth.
+    seeded.append("ledger", {"source": rest_watch.LEDGER_SOURCE, "json": {
+        "event": "body.pose", "depth": 0.77, "need": 0.77}}, writer="test")
+    real = seeded.query
+
+    def no_predicate(table, **kw):
+        if series_views.EVENT_KEY in (kw.get("where") or {}):
+            raise RuntimeError("no such column: event")
+        return real(table, **kw)
+
+    monkeypatch.setattr(seeded, "query", no_predicate)
+    assert [p["v"] for p in series_views.series(seeded, "drive.social")["points"]] == [
+        levels["social"]]
+    assert [p["v"] for p in series_views.series(seeded, "rest.depth")["points"]] == [
+        rest["depth"]]
+
+
+def test_the_new_series_are_empty_and_say_so_on_an_empty_store(store):
+    for name in SLICE_6_SERIES:
+        body = series_views.series(store, name, session="reachy")
+        assert body["points"] == [] and body["returned"] == 0 and body["total"] == 0, name
+        assert body["truncated"] is None and body["scanned_from"] is None, name
+        assert body["cap"]["value"] == series_views.SERIES[name]["scan"], name
+
+
+def test_replies_a_day_are_the_conversations_and_count_as_the_map_does(seeded, monkeypatch):
+    """ONE RULE FOR "HEARD" (`mind_views.reply_counts`): the chart's newest day
+    is the figure `/api/overview` serves the map for today, a day with no
+    reply inside the scan is a zero, and another session's replies are not
+    the conversation's."""
+    from brain.console import overview_views
+
+    from .test_console_rest import StoreClock
+
+    noon = _midday()
+    clock = StoreClock(monkeypatch, noon)
+    _replies(seeded, clock, noon - 2 * 86400, ("spoken", "spoken", "silent"), start=100)
+    _replies(seeded, clock, noon - 600, ("cut", "spoken", "cancelled", None), start=200)
+    _replies(seeded, clock, noon - 300, ("spoken",) * 5, session="bench-7", start=1)
+    clock.set(noon)
+
+    heard = series_views.series(seeded, "replies.heard", session="reachy")
+    tried = series_views.series(seeded, "replies.attempted", session="reachy")
+    days = [_day_of(noon - 2 * 86400), _day_of(noon - 86400), _day_of(noon)]
+    assert [p["ts"][:10] for p in heard["points"]] == days
+    assert [p["v"] for p in heard["points"]] == [2, 0, 2]
+    assert [p["v"] for p in tried["points"]] == [2, 0, 3]
+    assert all(p["unit"] == "count_per_day" and p["day"] == "utc" for p in heard["points"])
+    assert heard["session"] == "reachy" and heard["truncated"] is None
+    #: The scan counted the TURNS it read, not the days it made of them.
+    assert heard["scanned_rows"] == 8 and heard["cap"]["scanned"] == 8
+    poll = overview_views.overview(seeded, now=noon, conversation="reachy")["act"]
+    assert (poll["replies_heard"], poll["replies_attempted"]) == (
+        heard["points"][-1]["v"], tried["points"][-1]["v"])
+    #: Unscoped (a script, a test), every session's replies are counted.
+    assert series_views.series(seeded, "replies.heard")["points"][-1]["v"] == 7
+    #: A window is a window of days, and no reply's words are on a point.
+    recent = series_views.series(seeded, "replies.heard", session="reachy",
+                                 since=days[1] + "T00:00:00Z")
+    assert [p["ts"][:10] for p in recent["points"]] == days[1:]
+    assert REPLY_TEXT not in repr(heard) and REPLY_TEXT not in repr(tried)
+
+
+def test_a_capped_replies_scan_drops_the_day_it_stopped_inside(seeded, monkeypatch):
+    """THE SCAN'S CAP FALLS INSIDE A DAY, so that day's count is a floor, and
+    a floor drawn as a point reads as a quiet day. It is dropped, and the
+    response says the scan stopped it. At exactly the cap nothing is dropped."""
+    from .test_console_rest import StoreClock
+
+    noon = _midday()
+    clock = StoreClock(monkeypatch, noon)
+    _replies(seeded, clock, noon - 86400, ("spoken",) * 3, session="s6", start=1)
+    _replies(seeded, clock, noon - 60, ("spoken",) * 2, session="s6", start=10)
+    clock.set(noon)
+    for name in ("replies.heard", "replies.attempted"):
+        monkeypatch.setitem(series_views.SERIES[name], "scan", 3)
+    cut = series_views.series(seeded, "replies.heard", session="s6")
+    assert cut["truncated"] == "scan" and cut["total"] is None
+    assert [(p["ts"][:10], p["v"]) for p in cut["points"]] == [(_day_of(noon), 2)]
+    assert cut["scanned_rows"] == 4, "the row past the cap is the proof, and is counted"
+
+    for name in ("replies.heard", "replies.attempted"):
+        monkeypatch.setitem(series_views.SERIES[name], "scan", 5)
+    whole = series_views.series(seeded, "replies.heard", session="s6")
+    assert whole["truncated"] is None
+    assert [p["v"] for p in whole["points"]] == [3, 2]
+
+
+def test_since_is_refused_when_it_is_not_a_time(seeded, monkeypatch):
+    """`since` WAS DROPPED WHEN IT WOULD NOT PARSE, and the whole window was
+    served as if it had been asked for. It is a 400 now, raised before the
+    store is touched; no `since` at all is still the whole window."""
+    from brain.console.errors import ConsoleError
+
+    assert series_views.window_floor(None) is None
+    assert series_views.window_floor("") is None
+    assert series_views.window_floor("2026-01-31T00:00:00Z") is not None
+
+    def touched(*a, **k):
+        raise AssertionError("the store was read for a window that is not a time")
+
+    monkeypatch.setattr(seeded, "query", touched)
+    for bad in ("last tuesday", "0", "2026-13-45", "T", " "):
+        for name in ("rest.need", "mood.valence", "replies.heard"):
+            try:
+                series_views.series(seeded, name, since=bad)
+            except ConsoleError as refused:
+                assert refused.status == 400, (bad, refused.status)
+                assert "since" in refused.detail, refused.detail
+            else:
+                raise AssertionError(f"since={bad!r} was served")
+
+
+def test_the_route_refuses_a_bad_window_before_the_gate_and_the_store(client, monkeypatch):
+    from brain.console import api as apimod
+
+    monkeypatch.setattr(apimod._overview_gate, "locked", lambda: True)
+    got = client.get("/api/series/rest.need?since=yesterday", headers=auth())
+    assert got.status_code == 400, got.json()
+    assert got.json()["error"]["code"] == 400 and "since" in got.json()["error"]["message"]
+    #: The row cap keeps its own refusal (this route's 422), and a good
+    #: request still sheds while the gate is held.
+    assert client.get("/api/series/drive.social?limit=0", headers=auth()).status_code == 422
+    assert client.get("/api/series/drive.social?limit=2001", headers=auth()).status_code == 422
+    assert client.get("/api/series/drive.social", headers=auth()).status_code == 503
+    #: A name that is not on the list is 404 naming what is, the gap among them.
+    got = client.get("/api/series/head.gap_deg", headers=auth())
+    assert got.status_code == 404
+    assert set(got.json()["error"]["detail"]["series"]) == set(series_views.NAMES)
+
+
+def test_the_route_serves_each_new_series_and_names_the_conversation(client, monkeypatch):
+    """The session a `scoped` series reads is the one the console was mounted
+    with (`test_console_api.CONVERSATION_SESSION`), handed in by the route and
+    never a parameter of the request."""
+    from .test_console_api import CONVERSATION_SESSION
+
+    for name in SLICE_6_SERIES:
+        got = client.get(f"/api/series/{name}?limit=10", headers=auth())
+        assert got.status_code == 200, (name, got.json())
+        assert got.json()["name"] == name and got.json()["limit"] == 10
+    body = client.get("/api/series/replies.heard?session=bench-7", headers=auth()).json()
+    assert body["session"] == CONVERSATION_SESSION
+    assert "session" not in client.get("/api/series/rest.depth", headers=auth()).json()
