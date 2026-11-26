@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 247. The offline case is not handled (his own session, 2026-11-26 16:18Z)
+
+**What.** Told that a gate had gone red when gx10-1 lost its network for two hours, and that brief 647 would make the gate run without the internet. **His words:** "we don't need to handle the offline case, development can't happen offline and last night the power happened to go off which is an exception" **Effect.** Brief 647 is withdrawn. It was already built and inside 639d's gate when he ruled, so that gate is left to finish rather than thrown away, and the whole of 647 (the offline flags, the cache check, the NETWORK class, its make targets and exit codes, its tests) is reverted in the next FULL landing. The night's outage was a power cut, not a fault of the box's Wi-Fi. A network failure during a gate is re-armed and nothing more.
+
 ### 246. A follow-up after replying, and one spec for it and the lookups together (his own session, 2026-11-26 05:07Z)
 
 **What.** After 245 he proposed a second mechanism and asked for a spec of the whole. **His words:** "maybe a complimentary or alternative system is to have the robot think to quickly itself after replying to see if it wants to add something to what it just said as a followup" then "I think they deserve a detailed brief / spec for how they work together" (and, of memory and web lookups, "it feels like there's overlap there") **Effect.** `docs/architecture/late-context-design-draft.md`: early lookups for web and memory, the fold, and an afterthought check that offers one follow-up to the agenda's decider, routed by when a result lands so nothing is said twice. Brief 645 respecified to build the lookups and the fold; brief 646 builds the afterthought and stops for his reading of twenty sample follow-ups before it lands. Four points in the spec's section 9 wait on him: whether the check counts as the inner voice proposing speech (the planning session reads it as no), how soon a follow-up may come, whether a wrong statement is corrected aloud at once, and which arms go live.

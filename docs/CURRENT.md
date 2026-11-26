@@ -3067,7 +3067,9 @@ a return or identity_resolved cancels; 642's cause: spill read the head's demand
 bound holds against where the body is, and the sticky 5 s target out-ranked it (19 of 20 episodes). FINDING: 981 WARNINGs
 in ten minutes, mind.residents "2029 curiosity rows read unbounded, over 2000 soft ceiling", since 09:30:18Z -> brief 648.
 Recorded 2026-11-26 13:50Z.
-Next: 639d + 647 (ONE gate; built bb658811 and 1f55e956, GATING since 14:04Z as cdf3de22 + f4494e18 on c72bcb90) -> 648 + 641 (one gate) -> 645 -> 646 -> 640 -> 629d -> 632 -> 633 -> 619 -> 630 -> 631 -> 636 -> 623 -> 624; the 11-25
+Next: 639d + 647 (ONE gate; built bb658811 and 1f55e956, GATING since 14:04Z as cdf3de22 + f4494e18 on c72bcb90; DECISION 247 (2026-11-26 16:18Z): the offline case is not handled,
+647 WITHDRAWN; the gate finishes, and 647 is reverted whole in the next FULL landing, never forcing a LIGHT one to FULL)
+-> 648 + 641 (one gate; built cc80602a and 64f1120d) -> 645 (building) -> 646 -> 640 -> 629d -> 632 -> 633 -> 619 -> 630 -> 631 -> 636 -> 623 -> 624; the 11-25
 08:45Z window read (night 3; add the in-reply loop holds by frame), then my second read of the keeps before 549's go (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
