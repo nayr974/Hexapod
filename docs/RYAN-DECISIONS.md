@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 243. With nobody tracked the robot stays silent (his own session, 2026-11-26 03:58Z)
+
+**What.** A fault he reports. The worker's read: 14 voice replies between 03:17Z and 03:52Z 11-26 with the room reading nobody, most to a voice bound to no one; the nobody-visible check has only ever recorded and never acted; a question the robot asked at 01:34Z held the conversation open until something was heard, and each reply kept it open. **His words:** "the robot keeps responding when nobody is there, there should have been logic that keeps is silent if nobody is being tracked" **Effect.** Brief 643: with a working camera and nobody in view an utterance is answered only if it carries the robot's name, each time; a robot that cannot see still answers; a question it asked stops holding the conversation open when he leaves and is asked again when he is back. The name exception (so "Reachy, mute yourself" works from out of view) and needing the name every time are the planning session's reading, told to him. About 20 turns in 8 days that the robot took for his voice came with nobody in view; under this they need the name.
+
 ### 242. The body starts turning sooner, to follow a person walking past (his own session, 2026-11-26 03:35Z)
 
 **What.** Told that when the robot follows something off to one side the head now turns to its 65 degree limit and waits about 5 seconds before the body turns (20 times in 8 minutes after it woke), and asked whether the body should start turning sooner, say when the head passes 50 degrees. **His words:** "I would like the body to start turning sooner so I can follow a person walking past." **Effect.** Brief 642, after 639: the body turns with the head continuously while it tracks something moving, starting at about 25 degrees off (the planning session's starting figure, lower than the 50 offered because a walk past needs it; told to him), faster the further and the faster the person crosses; a glance still moves no body.
