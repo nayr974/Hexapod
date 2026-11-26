@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 250. The console: settings beside their functions, and the size limit raised (his own session, 2026-11-26 17:34Z)
+
+**What.** The catalogue and proposal (`docs/tasks/drafts/console-organism-refinement.md`) were put to him: 108 items catalogued, 48 orphans, 35 robot functions not shown, nine build slices, and two rulings his to make. **His words:** "A setting can be edited beside the function it tunes. The page size limit can be raised." **Effect.** A control may appear beside the faculty it tunes as well as in Settings (one implementation, one route); the page's size caps are raised. Brief 649 builds the first two slices (the faults, and everything already served but not drawn); the later slices are briefed one at a time as each lands.
+
 ### 249. The architecture document is brought up to date, and kept so at every change to what drives behaviour (his own session, 2026-11-26 17:23Z)
 
 **What.** He asked: "with all of these changes we've made over the past weeks, has the architecture.md document been kept up to date?" Told: partly. `docs/architecture/personality.md` (the document he means; it is not renamed) has its audit table moved at every landing but that table is nine tenths of the file with rows up to 85,000 characters, and the readable sections 1 to 13 lag in places (nothing on the links between memories, the pacing of web lookups or the tones; a passing mention each for reminders, music and the calendar). **His words:** "I want a subagent on this box to do it. From now on, architecture.md should be revised after every change that changes the systems that drive behavior." **Effect.** A subagent of the planning session, on the Windows box, revises a scratch copy: each audit row cut to its current state, sections 1 to 13 brought up to date from the rows and the code; the planning session merges it between landings. STANDING from now: every landing that changes a system driving behaviour revises the readable sections in the same step as the landing's record (the planning session), and the worker's audit row is REPLACED by a short current-state entry, never appended to.
