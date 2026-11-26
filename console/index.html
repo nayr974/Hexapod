@@ -223,6 +223,12 @@ section.card > p.note.mono{font-size:11px;color:var(--dim2);margin:-.3rem 0 .5re
 .ribbon i{display:block;height:100%;background:var(--idle);
   border-right:1px solid var(--bg)}
 .ribbon i.ok{background:var(--ok)} .ribbon i.bad{background:var(--bad)}
+.ribbon i.warn{background:var(--warn)} .ribbon i.acc{background:var(--accent)}
+/* Slice 5. A stretch nothing was read for is hatched, as an absent heat cell
+   is; the time between two sightings of a person is left empty. */
+.ribbon i.none{background:repeating-linear-gradient(45deg,var(--panel2),
+  var(--panel2) 2px,var(--line) 2px,var(--line) 4px)}
+.ribbon i.gap{background:transparent;border-right:0}
 .ribbon i:last-child{border-right:0}
 .rlegend{margin-top:.3rem}
 /* C.5: the rhythm grid. One heat row per class, hours left to right. */
@@ -859,8 +865,14 @@ function strip(o) {
   mutedNow = muted === true ? true : muted === false ? false : null;
   const rest = o && o.quiet ? o.quiet.resting : undefined;
   set("#c-rest", rest === true ? "resting" : rest === false ? "awake" : "rest —",
+      //: SLICE 5, A FAULT MET WHILE BUILDING REST AND SLEEP: this read "since"
+      //: and `resting_at`, which is the rest-beat job's own stamp. That job
+      //: rewrites its row on every ten-second run, so the stamp is when it
+      //: last LOOKED and was never more than seconds old. Since when is on
+      //: the card, from the row that first shows the state.
       rest === null || rest === undefined ? why("quiet.resting")
-        : (o.quiet.resting_at ? "since " + o.quiet.resting_at : ""), "");
+        : "as the mind last looked" + (o.quiet.resting_at ? ", " + o.quiet.resting_at : "")
+          + "; since when is on Feel \u203a Rest and sleep", "");
 }
 $("#pause").addEventListener("click", () => hub.setPaused(!hub.paused));
 
@@ -1356,12 +1368,15 @@ function ribbon(spans, opts) {
   const counts = {};
   for (const s of segs) counts[s.state] = (counts[s.state] || 0) + 1;
   const cls = s => (opts && opts.cls ? opts.cls(s) : "");
+  //: SLICE 5: a span may bring its own hover (a stretch of a day is not read
+  //: in milliseconds), and a row of ribbons shares one legend or none.
   return el("div", null,
     el("div", { class: "ribbon" }, segs.map(s => el("i", {
       class: cls(s.state), style: "width:" + (100 * s.ms / total).toFixed(2) + "%",
-      title: s.state + " " + Math.round(s.ms) + " ms" }))),
-    el("div", { class: "row rlegend" }, Object.keys(counts).sort().map(k =>
-      badge(k + " ×" + counts[k], cls(k)))));
+      title: s.title || s.state + " " + Math.round(s.ms) + " ms" }))),
+    opts && opts.legend === false ? null
+      : el("div", { class: "row rlegend" }, Object.keys(counts).sort().map(k =>
+          badge(k + " ×" + counts[k], cls(k)))));
 }
 
 // -------------------------------------------------------- a shared poller
@@ -2742,6 +2757,16 @@ const FAULT = {
 //:                 key. It was a poll row that was a dash for ever
 //:   spoke up      its newest act of its own is a `social` ledger row
 //: The agenda's count and strongest want are the poll's (slice 2).
+//: SLICE 5 (the plan's 7.5 and 7.6) ADDS TWO. Its other five cards name
+//: figures the poll has served since slice 2 (rest, arrived, music, last
+//: describe, tools):
+//:   release       the countdown to the mute coming off is the brain's own
+//:                 derivation from his last departure, walked by event on
+//:                 every tick and stored nowhere: queries the poll does not
+//:                 make. "mic" beside it is the poll's
+//:   new ids       the face ids created today are one event's rows counted
+//:                 by the day; the poll's one ledger read is the newest rows
+//:                 of everything perception wrote, minutes of them, not a day
 //: `test_no_map_figure_is_fed_by_a_card_but_the_ones_named` holds that list,
 //: and `test_every_page_under_home_has_a_card_and_a_map_figure` holds every
 //: section to one of these labels and every `fed` label to one feeder.
@@ -2751,7 +2776,7 @@ const NODES = [
     fed: [] },
   { id: "perceive", label: "Perceive", rows: ["faults", "last describe", "describes", "conversation",
                                               "last heard"],
-    fed: ["senses"] },
+    fed: ["senses", "new ids"] },
   { id: "feel", label: "Feel", rows: ["emotion", "valence", "arousal", "drives", "rest", "trend",
                                       "opinions"],
     fed: [] },
@@ -2760,7 +2785,7 @@ const NODES = [
     fed: ["decided", "told", "curiosities", "questions", "spoke up"] },
   { id: "act", label: "Act", rows: ["runs today", "last run", "mic", "body", "last spoke", "heard",
                                     "looking at", "head gap", "held back", "tools"],
-    fed: ["first sound", "voice", "expressed"] },
+    fed: ["first sound", "voice", "expressed", "release"] },
   { id: "remember", label: "Remember", rows: ["becoming", "episodes", "people", "last night"],
     fed: ["topic pages", "links", "store", "recalled"] }
 ];
@@ -3848,43 +3873,6 @@ function voiceBody(d) {
       el("a", { href: "#/act/expression" }, "Expression"), "."));
 }
 const toolName = n => String(n || "tool").replace(/^mcp__\w+__/, "");
-const toolsLoad = withHealth(() => api("/api/state/tool_calls" + qs({ order: "id desc", limit: 100 }))
-  .then(r => (r && r.rows) || []), "calls");
-const servicesOf = d => (((d.health || {}).integrations || {}).integrations) || [];
-function toolsGlance(d) {
-  const t = (d.health || {}).tools || {}, calls = d.calls || [], ints = servicesOf(d);
-  const by = {};
-  for (const c of calls) by[toolName(c.name)] = (by[toolName(c.name)] || 0) + 1;
-  const bad = calls.filter(c => c.error).length;
-  return el("div", null,
-    glRows([["offered", t.count, "the brain reports no tools block"],
-            ["last call", calls.length ? agoOf(calls[0].ts) : null, "no call in the store"],
-            ["failed", calls.length ? bad + " of " + calls.length : null, "no call in the store"],
-            ["services up", ints.length ? ints.filter(x => x.reachable).length + " of " + ints.length : null,
-             "no outside service is reported"]]),
-    el("div", { class: "row" }, Object.keys(by).sort((a, b) => by[b] - by[a]).slice(0, 4)
-      .map(k => badge(k + " ×" + by[k]))),
-    calls.length ? el("div", { class: "dim2" }, "over the newest " + calls.length + " calls") : null);
-}
-function toolsBody(d) {
-  const t = (d.health || {}).tools || {}, calls = d.calls || [];
-  return el("div", null,
-    el("div", { class: "tiles" }, tile("offered", num(t.count)), tile("families", (t.families || []).length),
-      tile("rounds a turn", num(t.max_iterations)), tile("calls read", calls.length)),
-    el("p", { class: "note mono" }, (t.names || []).map(toolName).join(", ") || "no tool is offered"),
-    el("h3", null, "the newest calls"),
-    table(["at", "tool", "ms", "error", "run"], calls, (x, c) =>
-      c === "at" ? el("td", { class: "dim" }, ago(x.ts))
-      : c === "tool" ? el("td", null, el("strong", { class: "mono" }, toolName(x.name)))
-      : c === "ms" ? el("td", { class: "mono" }, x.ms === null || x.ms === undefined ? "—" : ms(x.ms))
-      : c === "error" ? el("td", { class: "wrap bad" }, x.error || "")
-      : el("td", { class: "mono dim2" }, String(x.run_id || "").slice(0, 12))),
-    el("h3", null, "outside services"),
-    integrationsTable(servicesOf(d)),
-    el("p", { class: "note dim2" }, "The plain table: the newest 100 calls, whatever the day. Counts by tool "
-      + "and day, what a web lookup asked and what music it heard are not served yet (the plan's 7.8). What "
-      + "each call was given and answered is in the raw rows below."));
-}
 //: The four charts of Act > Speed, read ONE AT A TIME: `/api/series` sheds
 //: rather than queues (`loadInTurn` says why), so four cards that each read
 //: at once would refuse each other.
@@ -4839,6 +4827,487 @@ function questionsBody(d) {
     absentList(v));
 }
 
+// ------------------------------- BRIEF 649 SLICE 5 (the plan's 7.5, 7.6 and
+// 7.8): rest and sleep with its day ribbon, the mute with its history and its
+// countdown, the scene, faces, comings and goings, music, and what its tools
+// were used for. Each card reads ONE route of its own
+// (`brain/console/rest_views.py`, `world_views.py`) through `socialRead`, so
+// a brain older than the route is said to be older and a shed read is read
+// again. Where the overview poll already serves the live reading (the state,
+// the mic, the last arrival, playing or not) the card's top rows are the
+// poll's, every five seconds, and the route's part is under them. A summary
+// is states, counts, labels, ages and shapes; a page may show the words (the
+// description, a scene event, a track's title). A SENTENCE is the server's.
+
+//: A length of time for a countdown and a stretch, in the units the summary's
+//: change test takes out (`glanceSig`): a countdown that ticks is not news.
+const spanS = s => !isNum(s) ? "—" : s < 90 ? Math.round(s) + "s" : s < 5400 ? Math.round(s / 60) + "m"
+  : Math.round(s / 360) / 10 + "h";
+const hhmm = t => { const c = clock(t); return c.length > 16 ? c.slice(11, 16) + " UTC" : c; };
+
+// ---- Feel: rest and sleep
+//: `state.rest` (the rest gate's own row) and the `body.rest` rows its watcher
+//: writes, read as stretches of awake, dozing and asleep. WHAT CAUSED a change
+//: is on the rest beat (a moment the mind's `mind_rest_beats` job admits), so
+//: a change with no beat beside it names none. SINCE WHEN is the stamp of the
+//: row that first shows the state: `state.rest` holds none, and
+//: `mind.rest_beats` is rewritten every ten seconds (its `at` is when the job
+//: last looked, which is what the top bar's chip said "since" about until now).
+const REST_GATE_OFF = "the rest gate is off (gate.rest), so it is held awake";
+const REST_WATCH_OFF = "the rest watcher is not running in this brain, so no row of the day is being written";
+const restLoad = socialRead("rest", "/api/body/rest" + qs({ limit: 60, days: 1 }));
+const restGateOff = () => ((healthNow || {}).gates || {}).rest === "off";
+const restWord = (v, d) => (!v ? "awake" : d.rest_deep === true ? "asleep" : d.rest_deep === false ? "dozing"
+  : "resting");
+const REST_CLS = { awake: "ok", dozing: "warn", asleep: "acc", resting: "acc", "no reading": "none" };
+//: The day as one ribbon: a span a stretch, its width its share of the day,
+//: its hover the hours it ran and what began it.
+function dayRibbon(rb, small) {
+  const spans = (rb.stretches || []).map(s => ({
+    state: s.state === "unread" ? "no reading" : s.state, ms: s.s * 1000,
+    title: (s.state === "unread" ? "no reading" : s.state) + ", " + hhmm(s.from_ts) + " to "
+      + (s.open ? "now" : hhmm(s.to_ts)) + " (" + spanS(s.s) + ")"
+      + (labelOf(s.cause) ? ", began by: " + s.cause : "") }));
+  return el("div", null,
+    ribbon(spans, { cls: k => REST_CLS[k] || "", legend: !small }),
+    small ? null : el("div", { class: "spark" }, el("div", { class: "axis" }, el("span", null, rb.hours + " h ago"),
+      el("span", { class: "mid" }, "each stretch is as wide as it was long"), el("span", null, "now"))));
+}
+const restOver = o => el("div", null,
+  restGateOff() ? offLine(REST_GATE_OFF) : null,
+  glRows([
+    ovRow(o, "feel", "resting", "state", restWord),
+    ovRow(o, "feel", "rest_need", "sleep need", v => Number(v).toFixed(2)),
+    ovRow(o, "feel", "rest_depth", "depth", v => Number(v).toFixed(2))]));
+function restUnder(d) {
+  const v = viewOf(d), n = (v && v.now) || {}, rb = v && v.ribbon;
+  return el("div", null,
+    oldLine(d),
+    glRows([
+      ["since", isNum(n.since_age_s) ? (n.since_at_least ? "over " : "") + agoS(n.since_age_s) : null,
+       whyNo(d, absentOf(v, "now.since_ts", absentOf(v, "now", "not read")))],
+      ["last changed by", labelOf(n.cause), whyNo(d, absentOf(v, "now", "the rest gate has seen no change yet"))]]),
+    rb && (rb.stretches || []).length ? dayRibbon(rb, true) : null);
+}
+function restBody(d) {
+  const v = viewOf(d), b = bodyOf(d || {});
+  if (!v) return el("div", null, restGateOff() ? offLine(REST_GATE_OFF) : null, unserved(d));
+  const n = v.now || {}, rb = v.ribbon || {}, tot = rb.totals_s || {}, beats = v.beats;
+  const hours = k => (isNum(tot[k]) ? (tot[k] / 3600).toFixed(1) + " h" : "—");
+  return el("div", null,
+    restGateOff() ? offLine(REST_GATE_OFF) : null,
+    b && b.rest_watch === null ? offLine(REST_WATCH_OFF) : null,
+    el("div", { class: "tiles" },
+      tile("now", n.state || "—"),
+      tile("since", n.since_ts ? (n.since_at_least ? "over " : "") + ago(n.since_ts) : "—"),
+      tile("sleep need", isNum(n.need) ? n.need.toFixed(2) : "—"),
+      tile("depth", isNum(n.depth) ? n.depth.toFixed(2) : "—"),
+      tile("under the line", isNum(n.sleep) ? n.sleep.toFixed(2) : "—"),
+      tile("last changed by", n.cause || "—")),
+    n.cause_words ? el("p", { class: "note" }, "What last changed it: " + n.cause_words + ".") : null,
+    el("h3", null, "the last " + num(rb.hours) + " hours"),
+    (rb.stretches || []).length ? dayRibbon(rb) : el("p", { class: "dim2" }, absentOf(v, "ribbon", "no rows")),
+    el("div", { class: "tiles" }, tile("awake", hours("awake")), tile("dozing", hours("dozing")),
+      tile("asleep", hours("asleep")), tile("no reading", hours("unread"))),
+    el("p", { class: "note dim2" }, "Awake, dozing and asleep are the rest gate's own: resting or not, and a "
+      + "doze against the night's sleep by how far under its line it is. A stretch begins at the row that "
+      + "first shows it (a change is caught within twenty seconds; a doze deepening into sleep within five "
+      + "minutes). Where no row was written for over " + spanS(rb.gap_s) + " nothing is said: no row says "
+      + "what it was then (the brain was not running, or its rest watcher was not writing)."),
+    el("h3", null, "each change (" + num(v.changes_n) + ")"),
+    table(["at", "what happened", "cause read from"], v.changes || [], (x, c) =>
+      c === "at" ? el("td", { class: "dim", title: clock(x.ts) }, ago(x.ts))
+        : c === "what happened" ? el("td", { class: "wrap" }, x.sentence)
+        : el("td", { class: "dim2" }, x.cause_from || "no beat beside it")),
+    el("p", { class: "note dim2" }, "The cause of a change is the rest beat's, a moment the mind's own job "
+      + "admits when it sees the change" + (beats ? " (it last looked " + ageOr(beats.looked_age_s) + ", and "
+        + num(beats.found) + " beats stand in this day)" : "") + ". A change with no beat within "
+      + (beats ? spanS(beats.match_s) : "a minute and a half") + " of it names none."),
+    el("h3", null, "the sleep need over the day"),
+    sparkline((v.need || {}).points, { lo: 0, hi: 1, label: "sleep need" }),
+    el("p", { class: "note dim2" }, "It builds while it is awake and is spent while it rests; spent, it "
+      + "surfaces by itself. The rest gate's mode (off holds it awake) is set beside the gates, on ",
+      el("a", { href: "#/perceive/was-that-for-me" }, "Was that for me?"), "."),
+    absentList(v));
+}
+
+// ---- Act: the mute
+//: `state.mute` and when it was set; the row that set it (the console, two
+//: knocks on its head, his voice, his leaving); and THE COUNTDOWN to its
+//: release, which the brain derives from his last departure on every tick and
+//: stores nowhere: the route asks that same function. The switch stays the top
+//: bar's mic button; this page reads.
+const BY_WORDS = { console: "the console", gesture: "two knocks", voice: "his voice", leave: "his leaving" };
+const RELEASE_JOB = "mind_residents";
+const NO_RELEASER = "the mind's tick (the " + RELEASE_JOB + " job) is not running in this brain, so nothing "
+  + "will take the mute off when the wait ends";
+const muteLoad = socialRead("mute", "/api/body/mute" + qs({ limit: 60, days: 7 }));
+//: The answer keeps the moment it was read, so a countdown is counted down
+//: from the brain's own figure by time passed here and by no clock's date.
+const muteNow = () => muteLoad().then(d => { if (d && !d.at) d.at = Date.now(); return d; });
+const leftOf = d => {
+  const r = (viewOf(d) || {}).release;
+  return r && isNum(r.left_s) ? Math.max(0, r.left_s - (Date.now() - (d.at || Date.now())) / 1000) : null;
+};
+const releaseWord = d => { const s = leftOf(d); return s === null ? null : s <= 0 ? "due now" : "in " + spanS(s); };
+const muteOver = o => glRows([
+  ovRow(o, "act", "muted", "mic", v => v ? "muted" : "live"),
+  ovRow(o, "act", "body_app", "body app")]);
+function muteUnder(d) {
+  const v = viewOf(d), by = v && v.set_by, r = v && v.release;
+  return el("div", null,
+    oldLine(d),
+    glRows([
+      ["set by", by && BY_WORDS[by.by] ? BY_WORDS[by.by] : null, whyNo(d, absentOf(v, "set_by", "never set"))],
+      ["since", v && isNum(v.since_age_s) ? agoS(v.since_age_s) : null, whyNo(d, absentOf(v, "muted", "not read"))],
+      ["comes off", releaseWord(d), whyNo(d, absentOf(v, "release", "no countdown is running"))]]),
+    r && jobOn(d.health, RELEASE_JOB) === false ? offLine(NO_RELEASER) : null);
+}
+function muteBody(d) {
+  const v = viewOf(d);
+  if (!v) return el("div", null, unserved(d));
+  const by = v.set_by, r = v.release, s = v.summary || {}, mins = spanS(v.cooldown_s);
+  return el("div", null,
+    el("div", { class: "tiles" },
+      tile("mic", v.muted === true ? "muted" : v.muted === false ? "live" : "—"),
+      tile("set by", by ? (BY_WORDS[by.by] || by.by) : "—"),
+      tile("since", v.since_ts ? ago(v.since_ts) : "—"),
+      tile("comes off", releaseWord(d) || "—"),
+      tile("mutes today", num(s.mutes_today)), tile("unmutes today", num(s.unmutes_today))),
+    r ? el("p", { class: "note" }, "He left " + ago(r.leave_ts) + " and has not come back. The mute comes off at "
+        + hhmm(r.release_ts) + ", " + mins + " after he left"
+        + (r.due ? ": that has passed, and the mind's next tick takes it off." : "."))
+      : el("p", { class: "note dim2" }, absentOf(v, "release", "no countdown is running") + "."),
+    r && jobOn(d.health, RELEASE_JOB) === false ? offLine(NO_RELEASER) : null,
+    el("p", { class: "note dim2" }, "A mute comes off by itself once he has been out of view " + mins
+      + " without a break. Coming back inside that cancels the wait, and his next leaving starts a new one. "
+      + "A mute set while he is already away waits for the next time he leaves. The countdown is worked out "
+      + "by the brain from his last departure, the way it decides the release itself, and is stored nowhere."),
+    el("h3", null, "each mute and release (" + (v.history || []).length + ")"),
+    v.history ? table(["at", "by", "what happened"], v.history, (x, c) =>
+      c === "at" ? el("td", { class: "dim", title: clock(x.ts) }, ago(x.ts))
+        : c === "by" ? el("td", null, badge(BY_WORDS[x.by] || num(x.by), x.muted === true ? "warn" : ""))
+        : el("td", { class: "wrap" }, x.sentence))
+      : el("p", { class: "note bad" }, absentOf(v, "history", "not read")),
+    el("h3", null, "a day"),
+    dayTable(v.counts, [["body.mute_released", "released by his leaving"], ["body.mute_by_voice", "muted by voice"],
+      ["body.mute_taken_back", "taken back"]]),
+    el("p", { class: "note dim2" }, "The switch is the mic button in the top bar: one mute, whoever asks. "
+      + "This page reads it and never writes it."),
+    absentList(v));
+}
+
+// ---- Perceive: the scene
+//: `state.room_now`'s description (`gist`) and what it is seen doing, and the
+//: scene events (`sev_event`). Perception leaves the description off the room
+//: row once it is older than its own bound, so a missing one is "none fresh
+//: enough". The describes' timing table is the second card of the page.
+const sceneLoad = socialRead("scene", "/api/perception/scene" + qs({ limit: 40, days: 7 }));
+const sceneOver = o => glRows([
+  ovRow(o, "world", "gist_age_s", "described", agoS),
+  ovRow(o, "perceive", "sev_last_s", "last describe", agoS),
+  ovRow(o, "perceive", "describes_per_min", "rate", v => v.toFixed(2) + "/min")]);
+function sceneUnder(d) {
+  const v = viewOf(d), s = (v && v.summary) || {};
+  return el("div", null,
+    oldLine(d),
+    glRows([
+      ["seen doing", labelOf(s.activity), whyNo(d, absentOf(v, "gist", absentOf(v, "room_now", "no activity word")))],
+      ["scene events today", s.events_today, whyNo(d, "not counted")],
+      ["describes today", s.describes_today, whyNo(d, "not counted")]]));
+}
+function sceneBody(d) {
+  const v = viewOf(d);
+  if (!v) return el("div", null, unserved(d));
+  const g = v.gist, doing = v.doing, s = v.summary || {};
+  return el("div", null,
+    el("div", { class: "tiles" },
+      tile("described", g ? ageOr(g.age_s) : "—"), tile("seen doing", (g && g.activity) || "—"),
+      tile("can be interrupted", g && isNum(g.interruptible) ? g.interruptible.toFixed(2) : "—"),
+      tile("people in the frame", g && isNum(g.people_in_frame) ? g.people_in_frame : "—"),
+      tile("scene events today", num(s.events_today)), tile("describes today", num(s.describes_today))),
+    el("h3", null, "what it sees"),
+    g ? el("p", null, g.text) : el("p", { class: "dim2" }, absentOf(v, "gist", absentOf(v, "room_now", "nothing"))),
+    el("h3", null, "what is happening"),
+    doing ? el("p", null, doing.text, " ", el("span", { class: "dim2" }, ageOr(doing.age_s)
+        + (doing.actor ? " · " + doing.actor : "") + (doing.confirmed ? " · confirmed" : "")))
+      : el("p", { class: "dim2" }, absentOf(v, "doing", absentOf(v, "room_now", "nothing"))),
+    el("h3", null, "scene events (" + (v.events || []).length + ")"),
+    v.events ? table(["at", "what", "who", "trigger", ""], v.events, (x, c) =>
+      c === "at" ? el("td", { class: "dim", title: clock(x.ts) }, ago(x.ts))
+        : c === "what" ? el("td", { class: "wrap" }, x.text)
+        : c === "who" ? el("td", { class: "dim" }, x.actor || "someone")
+        : c === "trigger" ? el("td", { class: "dim" }, num(x.trigger))
+        : el("td", null, x.emitted ? badge("told", "ok") : badge("kept back"),
+            x.confirmed ? [" ", badge("confirmed")] : null))
+      : el("p", { class: "note bad" }, absentOf(v, "events", "not read")),
+    el("p", { class: "note dim2" }, "An event that did not pass the detector's floor is recorded too, and "
+      + "is marked kept back: it was not put in front of the robot."),
+    el("h3", null, "a day"),
+    dayTable(v.counts, [["sev_event", "scene events"], ["sev_call", "describes"], ["gist_call", "descriptions"]]),
+    absentList(v));
+}
+//: SLICE 3 asked for the describes by event; the filter stays for a brain
+//: older than `event`. The table is the Scene page's second card.
+const DESCRIBES = listRows("/api/ledger", { source: "perception", event: "sev_call", limit: 120 }, r => (r.ledger || [])
+    .filter(x => ((x.json || {}).event) === "sev_call"),
+  ["at", "ms", "row"],
+  (s, c) => {
+    const b = s.json || {};
+    if (c === "at") return el("td", { class: "dim" }, ago(s.ts));
+    if (c === "ms") return el("td", { class: "mono" }, b.ms === undefined ? "—" : ms(b.ms));
+    return el("td", { class: "wrap dim2" }, j0(b).slice(0, 160));
+  });
+
+// ---- Perceive: faces
+//: The ids perception creates for a face, recognises as somebody and re-keys
+//: (`person.minted`, `person.identity_resolved`, `person.key_migrated`). Two
+//: ids found to be one person is a pointer on the person's own row and no
+//: event, so nothing here counts a merge.
+const NO_MERGE_ROW = "two ids found to be one person is a pointer on the person's own row (merged_into); "
+  + "perception writes no event for it, so there is nothing to count by the day";
+const facesLoad = socialRead("faces", "/api/perception/identities" + qs({ limit: 60, days: 7 }));
+function facesGlance(d) {
+  const v = viewOf(d), s = (v && v.summary) || {}, none = whyNo(d, "not counted");
+  return el("div", null,
+    oldLine(d),
+    glRows([
+      ["in view", s.in_view, whyNo(d, absentOf(v, "room_now", "no room reading"))],
+      ["new ids today", s.created_today, none],
+      ["recognised today", s.recognised_today, none],
+      ["re-keyed today", s.rekeyed_today, none]]),
+    s.down_today ? el("div", { class: "bad" }, s.down_today + " stepped down a rung") : null,
+    noSource("merges", NO_MERGE_ROW));
+}
+function facesBody(d) {
+  const v = viewOf(d);
+  if (!v) return el("div", null, unserved(d));
+  const s = v.summary || {};
+  return el("div", null,
+    el("div", { class: "tiles" },
+      tile("in view", num(s.in_view)), tile("present", num(s.present)), tile("not named", num(s.unnamed)),
+      tile("new ids today", num(s.created_today)), tile("recognised today", num(s.recognised_today)),
+      tile("re-keyed today", num(s.rekeyed_today))),
+    s.down_today ? el("p", { class: "note bad" }, s.down_today + " of today's re-keyings read here stepped "
+      + "DOWN the ladder (a named person back to an unnamed id), which should not happen.") : null,
+    el("h3", null, "ids created, recognised and re-keyed (" + (v.events || []).length + ")"),
+    v.events ? table(["at", "what happened", "person"], v.events, (x, c) =>
+      c === "at" ? el("td", { class: "dim", title: clock(x.ts) }, ago(x.ts))
+        : c === "what happened" ? el("td", { class: "wrap" }, x.sentence)
+        : el("td", null, x.key ? el("a", { class: "mono", href: "#/world/person/" + encodeURIComponent(x.key) },
+            x.key) : el("span", { class: "dim2" }, "—")))
+      : el("p", { class: "note bad" }, absentOf(v, "events", "not read")),
+    el("p", { class: "note dim2" }, "A face is a track (tr:) until it has been seen enough to be given an id "
+      + "(anon:), and a name (id:) once it is recognised or he names it. Re-keyed is one key moving along "
+      + "that ladder. New ids are mostly his own face under other light; the gallery is where they are named."),
+    noSource("merges", NO_MERGE_ROW),
+    el("h3", null, "a day"),
+    dayTable(v.counts, [["person.minted", "new ids"], ["person.identity_resolved", "recognised"],
+      ["person.key_migrated", "re-keyed"]]),
+    absentList(v));
+}
+
+// ---- World: comings and goings
+//: Arrivals, departures and returns (`person.enter`, `person.leave`,
+//: `person.reappear`), and who was in view when: a departure's own row says
+//: how long that person had been there, and who is in view now is the room's
+//: roster. A key changes while a person is in view, so a strip gathers a
+//: named person's keys under the name.
+const comingsLoad = socialRead("comings", "/api/perception/comings" + qs({ limit: 60, days: 7 }));
+const comingsOver = o => glRows([
+  ovRow(o, "world", "arrived_age_s", "last arrival", agoS),
+  ovRow(o, "world", "left_age_s", "last departure", agoS)]);
+function comingsUnder(d) {
+  const v = viewOf(d), s = (v && v.summary) || {}, none = whyNo(d, "not counted");
+  return el("div", null,
+    oldLine(d),
+    glRows([
+      ["arrivals today", s.arrivals_today, none],
+      ["departures today", s.departures_today, none],
+      ["people seen, 24 h", isNum(s.people_seen) ? s.people_seen + (isNum(s.named_seen)
+        ? " (" + s.named_seen + " named)" : "") : null, whyNo(d, absentOf(v, "strip", "not read"))]]));
+}
+//: One person's day as a ribbon: in view, and the gaps between.
+function personStrip(p, strip) {
+  const t0 = Date.parse(strip.from_ts), t1 = Date.parse(strip.to_ts), spans = [];
+  let at = t0;
+  for (const s of p.stretches || []) {
+    const a = Date.parse(s.from_ts), b = Date.parse(s.to_ts);
+    if (a > at) spans.push({ state: "away", ms: a - at, title: "not in view" });
+    spans.push({ state: "in view", ms: b - a, title: "in view " + hhmm(s.from_ts) + " to "
+      + (s.open ? "now" : hhmm(s.to_ts)) + " (" + spanS(s.s) + ")" });
+    at = Math.max(at, b);
+  }
+  if (t1 > at) spans.push({ state: "away", ms: t1 - at, title: "not in view" });
+  return ribbon(spans, { cls: k => (k === "in view" ? "ok" : "gap"), legend: false });
+}
+function comingsBody(d) {
+  const v = viewOf(d);
+  if (!v) return el("div", null, unserved(d));
+  const s = v.summary || {}, st = v.strip || {};
+  return el("div", null,
+    el("div", { class: "tiles" },
+      tile("present now", num(s.present)), tile("last arrival", ageOr(s.last_arrival_age_s)),
+      tile("last departure", ageOr(s.last_departure_age_s)), tile("arrivals today", num(s.arrivals_today)),
+      tile("departures today", num(s.departures_today)), tile("returns today", num(s.returns_today))),
+    el("h3", null, "who was in view when, the last " + num(st.hours) + " hours (" + num(st.people_n) + ")"),
+    (st.people || []).length ? table(["who", "the day", "in view for"], st.people, (p, c) =>
+      c === "who" ? el("td", null, p.key ? el("a", { href: "#/world/person/" + encodeURIComponent(p.key) }, p.who)
+          : p.who, p.in_view ? [" ", badge("here", "ok")] : null)
+        : c === "the day" ? el("td", { style: "min-width:16rem" }, personStrip(p, st))
+        : el("td", { class: "mono dim" }, spanS(p.seen_s)))
+      : el("p", { class: "dim2" }, "Nobody left in this day, and nobody is in view."),
+    el("p", { class: "note dim2" }, "Left to right is " + num(st.hours) + " hours ago to now. A stretch is "
+      + "drawn when its person leaves (the departure's own row says how long they had been there) or while "
+      + "they are in view now. An unnamed id is a row of its own until it is recognised."
+      + (num(st.people_n) > (st.people || []).length ? " The " + (st.people || []).length + " seen last are listed." : "")),
+    el("h3", null, "arrivals and departures (" + (v.events || []).length + ")"),
+    v.events ? table(["at", "what happened"], v.events, (x, c) =>
+      c === "at" ? el("td", { class: "dim", title: clock(x.ts) }, ago(x.ts))
+        : el("td", { class: "wrap" }, x.key ? el("a", { href: "#/world/person/" + encodeURIComponent(x.key) },
+            x.sentence) : x.sentence))
+      : el("p", { class: "note bad" }, absentOf(v, "events", "not read")),
+    el("h3", null, "a day"),
+    dayTable(v.counts, [["person.enter", "arrivals"], ["person.leave", "departures"],
+      ["person.reappear", "returns"]]),
+    absentList(v));
+}
+
+// ---- World: music
+//: What the scrobbler heard playing (`state.mind.music`, its `scrobble` rows)
+//: and whether the music service is reachable. A day here is the robot's own,
+//: 04:00 to 04:00. The scrobbler reads the service on its own schedule, so
+//: "playing" is as fresh as its last look and no fresher.
+const SCROBBLE_SWITCH = "the scrobbler (BRAIN_MIND_SCROBBLE)";
+const musicLoad = socialRead("music", "/api/mind/music" + qs({ limit: 60, days: 7 }));
+const scrobbleOff = d => ((((d || {}).health || {}).mind || {}).music || {}).enabled === false;
+const reachWord = v => (v === true ? "reachable" : v === false ? "unreachable" : null);
+const checkWord = v => (labelOf(v) ? v.replace(/_/g, " ") : null);
+const musicOver = o => glRows([
+  ovRow(o, "world", "music_playing", "now", v => v ? "playing" : "not playing")]);
+function musicUnder(d) {
+  const v = viewOf(d), s = (v && v.summary) || {};
+  return el("div", null,
+    scrobbleOff(d) ? offLine(SCROBBLE_SWITCH) : null,
+    oldLine(d),
+    glRows([
+      ["last track", isNum(s.last_age_s) ? agoS(s.last_age_s) : null,
+       whyNo(d, absentOf(v, "mind.music", "it has heard no track in this store"))],
+      ["tracks today", s.tracks_today, whyNo(d, absentOf(v, "today", "not counted"))],
+      ["artists today", s.artists_today, whyNo(d, absentOf(v, "today", "not counted"))],
+      ["last look", checkWord(s.check_reason) || checkWord(s.check_status),
+       whyNo(d, absentOf(v, "mind.music", "the scrobbler has not looked"))],
+      ["music service", reachWord(s.service_reachable),
+       whyNo(d, absentOf(v, "integration.roon", "not probed"))]]));
+}
+function musicBody(d) {
+  const v = viewOf(d);
+  if (!v) return el("div", null, scrobbleOff(d) ? offLine(SCROBBLE_SWITCH) : null, unserved(d));
+  const s = v.summary || {}, t = v.today, chk = v.last_check, svc = v.service || {}, night = v.night;
+  const song = x => x.title + (x.artist ? " — " + x.artist : "");
+  return el("div", null,
+    scrobbleOff(d) ? offLine(SCROBBLE_SWITCH + " is off in this brain. What is listed is what the store "
+      + "still holds") : null,
+    el("div", { class: "tiles" },
+      tile("now", v.playing === true ? "playing" : v.playing === false ? "not playing" : "—"),
+      tile("last track", ageOr(s.last_age_s)), tile("tracks today", num(s.tracks_today)),
+      tile("artists today", num(s.artists_today)),
+      tile("music service", reachWord(svc.reachable) || "not probed")),
+    v.now ? el("p", null, "Playing: ", el("strong", null, song(v.now)))
+      : v.last ? el("p", { class: "note" }, "The last it heard, " + ageOr(v.last.age_s) + ": " + song(v.last))
+      : el("p", { class: "dim2" }, absentOf(v, "mind.music", "it has heard nothing")),
+    chk ? el("p", { class: "note dim2" }, "The scrobbler last looked " + ageOr(chk.age_s) + ": "
+      + [checkWord(chk.status), checkWord(chk.reason), chk.zone].filter(Boolean).join(", ") + "."
+      + (svc.last_error ? " The music service's last error: " + svc.last_error + "." : "")) : null,
+    el("h3", null, "today's listening" + (t ? " (" + num(t.n) + (t.capped ? "+" : "") + " tracks, "
+      + (t.artists || []).length + " artists)" : "")),
+    t ? table(["at", "title", "artist", "album"], t.tracks || [], (x, c) =>
+      c === "at" ? el("td", { class: "dim" }, ageOr(x.age_s))
+        : c === "title" ? el("td", { class: "wrap" }, x.title)
+        : c === "artist" ? el("td", { class: "wrap dim" }, x.artist)
+        : el("td", { class: "wrap dim2" }, x.album))
+      : el("p", { class: "note bad" }, absentOf(v, "today", "not read")),
+    t ? el("p", { class: "note dim2" }, "Its day is " + num(t.day) + ", 04:00 to 04:00 (" + num(t.tz)
+      + "). A track is logged when it changes; a pause logs nothing.") : null,
+    night ? el("p", { class: "note" }, "The last night's summary, for " + num(night.date) + ": "
+      + num(night.tracks) + " tracks" + ((night.artists || []).length ? ", by " + night.artists.join(", ") : "")
+      + ".") : null,
+    el("h3", null, "a day"),
+    dayTable(v.counts, [["scrobble", "tracks logged"]]),
+    absentList(v));
+}
+
+// ---- Act: tools
+//: Calls and failures per tool and day, counted on the brain over its
+//: `tool_calls` table without reading what any call was given or answered,
+//: and each outside service's state from its own row. The newest calls
+//: themselves are the page's second card.
+const usageLoad = socialRead("usage", "/api/tools/usage" + qs({ limit: 60, days: 7 }));
+const upWord = x => (x.reachable === true ? "reachable" : x.reachable === false ? "unreachable" : "not probed");
+function usageGlance(d) {
+  const v = viewOf(d), s = (v && v.summary) || {}, t = ((d || {}).health || {}).tools || {};
+  const busy = ((v && v.tools) || []).filter(x => x.today > 0 && labelOf(toolName(x.tool))).slice(0, 4);
+  const none = whyNo(d, absentOf(v, "tools", "not counted"));
+  return el("div", null,
+    oldLine(d),
+    glRows([
+      ["calls today", isNum(s.calls_today) ? s.calls_today + ((v.scan || {}).capped ? "+" : "")
+        + (s.failed_today ? ", " + s.failed_today + " failed" : "") : null, none],
+      ["last call", isNum(s.last_call_age_s) ? agoS(s.last_call_age_s) : null,
+       whyNo(d, "no call in the days read")],
+      ["offered", t.count, "the brain reports no tools block"],
+      ["services up", v && s.services_probed ? s.services_up + " of " + s.services_probed : null,
+       whyNo(d, "no outside service has been probed in this store")]]),
+    el("div", { class: "row" }, busy.map(x => badge(toolName(x.tool) + " ×" + x.today, x.failed_today ? "warn" : ""))));
+}
+function usageBody(d) {
+  const v = viewOf(d), t = ((d || {}).health || {}).tools || {};
+  if (!v) return el("div", null, unserved(d));
+  const s = v.summary || {}, scan = v.scan || {};
+  const days = [];
+  for (let day = new Date(v.to + "T00:00:00Z"); days.length < v.days; day = new Date(day - 86400000))
+    days.unshift(day.toISOString().slice(0, 10));
+  return el("div", null,
+    el("div", { class: "tiles" },
+      tile("calls today", num(s.calls_today)), tile("failed today", num(s.failed_today)),
+      tile("tools used today", num(s.tools_today)), tile("calls, " + num(v.days) + " days", num(s.calls)),
+      tile("offered", num(t.count)), tile("rounds a turn", num(t.max_iterations))),
+    el("h3", null, "by tool, the last " + num(v.days) + " days (UTC)"),
+    v.by_day ? table(["tool", "today", "all", "failed", "the days", "last call"], v.tools || [], (x, c) =>
+      c === "tool" ? el("td", null, el("strong", { class: "mono" }, toolName(x.tool)))
+        : c === "today" ? el("td", { class: "mono" }, x.today + (x.failed_today ? " (" + x.failed_today + " failed)" : ""))
+        : c === "all" ? el("td", { class: "mono" }, x.n)
+        : c === "failed" ? el("td", { class: "mono" + (x.failed ? " bad" : " dim2") }, x.failed)
+        : c === "the days" ? el("td", { style: "min-width:9rem" }, heatRow(days.map(day => ({
+            v: scan.floor_day && day < scan.floor_day ? null : (x.by_day[day] || 0), label: day }))))
+        : el("td", { class: "dim" }, ageOr(x.newest_age_s)))
+      : el("p", { class: "note bad" }, absentOf(v, "tools", "not read")),
+    scan.capped ? el("p", { class: "note bad" }, "More calls than one count takes (" + num(scan.value)
+      + "): " + num(scan.floor_day) + " is a floor and the days before it were not reached.") : null,
+    el("p", { class: "note mono" }, (t.names || []).length ? "offered now: " + t.names.map(toolName).join(", ")
+      : "the brain reports no tool it offers"),
+    el("h3", null, "outside services"),
+    table(["service", "state", "since", "last error"], v.services || [], (x, c) =>
+      c === "service" ? el("td", null, el("strong", null, x.name))
+        : c === "state" ? el("td", null, badge(upWord(x), x.reachable === true ? "ok" : x.reachable === false ? "bad" : ""))
+        : c === "since" ? el("td", { class: "dim" }, ageOr(x.since_age_s))
+        : el("td", { class: "wrap dim" }, x.last_error || "")),
+    el("p", { class: "note dim2" }, "A service that has never been probed in this store is not down: it is "
+      + "not set up, or the brain has not looked. What each service says of itself now is on Live › Overview."),
+    absentList(v));
+}
+//: The newest calls themselves, whatever the day, with what failed.
+const CALLS = {
+  route: "/api/state/tool_calls",
+  load: () => api("/api/state/tool_calls" + qs({ order: "id desc", limit: 100 })).then(r => (r && r.rows) || []),
+  body: calls => table(["at", "tool", "ms", "error", "run"], calls || [], (x, c) =>
+    c === "at" ? el("td", { class: "dim" }, ago(x.ts))
+      : c === "tool" ? el("td", null, el("strong", { class: "mono" }, toolName(x.name)))
+      : c === "ms" ? el("td", { class: "mono" }, x.ms === null || x.ms === undefined ? "—" : ms(x.ms))
+      : c === "error" ? el("td", { class: "wrap bad" }, x.error || "")
+      : el("td", { class: "mono dim2" }, String(x.run_id || "").slice(0, 12)))
+};
+
 const DOMAINS = [
   { id: "world", label: "World",
     what: "what is out there: the room, the people in it, the objects placed in it",
@@ -4863,6 +5332,14 @@ const DOMAINS = [
           ovRow(o, "world", "room_age_s", "room read", agoS),
           ovRow(o, "world", "camera_ok", "camera", v => v ? "ok" : "fault")]),
         fig: "people"
+      }],
+      //: SLICE 5 (the plan's 7.6): arrivals and departures were the foot of
+      //: the Room page. The newest of each is the poll's; the day's counts
+      //: are under them, and the page is each in a sentence with one strip
+      //: of the day a person.
+      ["Comings and goings", {
+        route: "/api/perception/comings", load: comingsLoad, fig: "arrived",
+        over: comingsOver, gload: comingsLoad, under: comingsUnder, body: comingsBody
       }],
       ["Objects", Object.assign(listRows("/api/perception/objects", { limit: 50 }, r => r.objects,
         ["key", "label", "frame", "x", "y", "bearing", "seen"],
@@ -4889,7 +5366,14 @@ const DOMAINS = [
           if (c === "source") return el("td", { class: "dim" }, p.source || "—");
           if (c === "seen") return el("td", { class: "dim" }, p.last_seen ? ago(p.last_seen) : "—");
           return el("td", { class: "mono" }, p.confidence === null ? "—" : p.confidence);
-        }), { view: "people", fig: "people" })]
+        }), { view: "people", fig: "people" })],
+      //: SLICE 5 (the plan's 7.8): what it heard playing. Playing or not is
+      //: the poll's; the last track's age and the day's counts are under it,
+      //: and the titles are on the page.
+      ["Music", {
+        route: "/api/mind/music", load: musicLoad, fig: "music",
+        over: musicOver, gload: musicLoad, under: musicUnder, body: musicBody
+      }]
     ] },
   { id: "perceive", label: "Perceive",
     what: "what it makes of the world: the camera, what it describes, what it hears, its faults",
@@ -4933,19 +5417,28 @@ const DOMAINS = [
         },
         fig: "faults"
       }],
-      //: SLICE 3: asked for by event. The filter stays for a brain older than
-      //: `event`, which answers the newest rows of everything perception wrote.
-      ["Describes", Object.assign(withOver(listRows("/api/ledger", { source: "perception", event: "sev_call", limit: 120 }, r => (r.ledger || [])
-          .filter(x => ((x.json || {}).event) === "sev_call"),
-        ["at", "ms", "row"],
-        (s, c) => {
-          const b = s.json || {};
-          if (c === "at") return el("td", { class: "dim" }, ago(s.ts));
-          if (c === "ms") return el("td", { class: "mono" }, b.ms === undefined ? "—" : ms(b.ms));
-          return el("td", { class: "wrap dim2" }, j0(b).slice(0, 160));
-        }), o => glRows([
-          ovRow(o, "perceive", "sev_last_s", "last describe", agoS),
-          ovRow(o, "perceive", "describes_per_min", "rate", v => v.toFixed(2) + "/min")])), { fig: "last describe" })],
+      //: SLICE 5 (the plan's 7.6): the face ids it creates, recognises and
+      //: re-keys, which only one person's page showed. How many were created
+      //: today is a figure this card feeds.
+      ["Faces", {
+        route: "/api/perception/identities", load: facesLoad, glance: facesGlance, body: facesBody,
+        fig: ["new ids", d => {
+          const n = ((viewOf(d) || {}).summary || {}).created_today;
+          return isNum(n) ? n + " today" : null;
+        }]
+      }],
+      //: SLICE 5: replaces Describes. The description itself was on Live ›
+      //: Prompt alone; its age and the describe rate are the poll's, the
+      //: activity word and the day's counts are under them, and the page is
+      //: the description, the scene events, and the describes' timing table
+      //: (the card this one took in).
+      ["Scene", {
+        route: "/api/perception/scene", load: sceneLoad, was: ["describes"], fig: "last describe",
+        over: sceneOver, gload: sceneLoad, under: sceneUnder, body: sceneBody,
+        more: (root, isLive) => {
+          root.appendChild(bodyCard("Perceive › Describes", DESCRIBES, isLive));
+        }
+      }],
       //: BRIEF 649: also Settings › Hearing (the fixes, the names it answers
       //: to) and Speakers (voices and the names given), under the chart.
       //: SLICE 3: the day's lines. Taken and overheard are the poll's; dropped
@@ -5023,9 +5516,15 @@ const DOMAINS = [
             ? glRows([["drives", null, (o.absent || {})["feel.drives"] || "no reason given"]])
             : microbars(v);
         }), { fig: "drives" })],
-      ["Rest", Object.assign(withOver(stateRow("mind.rest_beats"), o => glRows([
-        ovRow(o, "feel", "resting", "state", v => v ? "resting" : "awake"),
-        ovRow(o, "feel", "rest_depth", "depth", v => Number(v).toFixed(2))])), { fig: "rest" })],
+      //: SLICE 5 (the plan's 7.5): was Rest, whose page was the rest-beat
+      //: job's own row field by field. The state and the sleep need are the
+      //: poll's; since when and the day's ribbon are under them; the page is
+      //: the ribbon, each change with what caused it, and the need over the
+      //: day. Its one setting, the rest gate's mode, stays beside the gates.
+      ["Rest and sleep", {
+        route: "/api/body/rest", load: restLoad, was: ["rest"], fig: "rest",
+        over: restOver, gload: restLoad, under: restUnder, body: restBody
+      }],
       ["Opinions", Object.assign(mindSection("opinions", "feel"), { fig: "opinions" })]
     ] },
   { id: "think", label: "Think",
@@ -5457,11 +5956,14 @@ const DOMAINS = [
           return typeof v === "string" && v && isLabel(v) ? v : null;
         }]
       }],
-      ["Mute", Object.assign(withOver(stateRow("mute", (j, kv) => el("div", null, kv,
-        el("p", { class: "note" }, "Shown, not switched. The microphone's switch is ",
-          el("strong", null, "Ryan's"), "; the console reads this row and never writes it."))), o => glRows([
-        ovRow(o, "act", "muted", "mic", v => v ? "muted" : "live"),
-        ovRow(o, "act", "body_app", "body app")])), { fig: "mic" })],
+      //: SLICE 5 (the plan's 7.5): its page was the mute's row, a bare yes or
+      //: no. Muted or live is the poll's; who set it, since when and the
+      //: countdown to its release are under it, and the countdown is a
+      //: figure this card feeds. The switch stays the top bar's.
+      ["Mute", {
+        route: "/api/body/mute", load: muteNow, fig: ["release", releaseWord],
+        over: muteOver, gload: muteNow, under: muteUnder, body: muteBody
+      }],
       //: BRIEF 649: replaces Body pose, whose page was the stored record
       //: field by field: where the head is against where it was sent, and
       //: who it is looking at under which policy.
@@ -5486,11 +5988,16 @@ const DOMAINS = [
         fig: ["expressed", d => atOf(newestOf(d.emotion, d.tones))],
         flow: ["expressed", d => newestOf(d.emotion, d.tones)]
       }],
-      //: BRIEF 649, the plain table: what it can call, what it called, and
-      //: the outside services (Live › Overview's Integrations card).
+      //: BRIEF 649: what it can call, what it called, and the outside
+      //: services. SLICE 5 (the plan's 7.8): the counts are per tool and day,
+      //: taken on the brain, where slice 1 counted the newest hundred calls;
+      //: those calls are the page's second card.
       ["Tools", {
-        route: "/api/state/tool_calls", load: toolsLoad, glance: toolsGlance, body: toolsBody,
-        fig: "tools"
+        route: "/api/tools/usage", load: usageLoad, glance: usageGlance, body: usageBody,
+        fig: "tools",
+        more: (root, isLive) => {
+          root.appendChild(bodyCard("Act › The newest calls", CALLS, isLive));
+        }
       }]
     ] },
   { id: "remember", label: "Remember",

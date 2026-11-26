@@ -98,6 +98,16 @@ CONTRACT_ROUTES: tuple[tuple[str, str], ...] = (
     ("GET", "/api/social/speaking_up"),
     ("GET", "/api/social/addressing"),
     ("GET", "/api/mind/questions"),
+    # Brief 649 slice 5: rest and the mute (`tests/contract/test_console_rest.py`);
+    # the scene, faces, comings and goings, music and tools
+    # (`tests/contract/test_console_world.py`).
+    ("GET", "/api/body/rest"),
+    ("GET", "/api/body/mute"),
+    ("GET", "/api/perception/scene"),
+    ("GET", "/api/perception/identities"),
+    ("GET", "/api/perception/comings"),
+    ("GET", "/api/mind/music"),
+    ("GET", "/api/tools/usage"),
     ("GET", "/api/health"),
     ("GET", "/api/knobs"),  # task 13 Part A addition, in the contract's table
     # Task 98: the Prompt view. One in-memory ring, three read routes, no

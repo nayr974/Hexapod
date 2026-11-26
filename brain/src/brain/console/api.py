@@ -62,8 +62,10 @@ from . import (
     overview_views,
     pages_views,
     perception_views,
+    rest_views,
     series_views,
     social_views,
+    world_views,
 )
 from . import knobs as knobmod
 from . import prompt_views as promptmod
@@ -1548,6 +1550,72 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         words (`curiosity.answered`) with a count per UTC day. The curiosity
         rows are read through brief 648's status index, never the prefix."""
         return await _social_view(request, social_views.questions)
+
+    # ----------- rest and the mute; the scene, faces, comings, music, tools
+    #
+    # BRIEF 649 SLICE 5 (the plan's 7.5, 7.6 and 7.8). Seven views, one per
+    # card of the Organism: `brain/console/rest_views.py` and
+    # `brain/console/world_views.py` have the reads, their bounds and the
+    # writer each name was read from. Each takes `limit` and `days` as the
+    # four above do (refused out of range as 400 before the store is touched)
+    # and each walks some events per day or a day of rows, so each goes
+    # through the same gate and sheds with 503. Read-only, off the loop.
+
+    @router.get("/body/rest", summary="awake, dozing or asleep, and the last day as a ribbon")
+    async def body_rest(request: Request) -> dict[str, Any]:
+        """`?limit=`. `state.rest` (the state, the sleep need, the cause of the
+        last change), the last 24 hours as stretches of awake, dozing and
+        asleep read off the `body.rest` rows, each change with the cause its
+        rest beat names, and the need over the day. Since-when is the stamp
+        of the row that first shows the state; no state row holds it."""
+        return await _social_view(request, rest_views.rest)
+
+    @router.get("/body/mute", summary="the mute: who set it, since when, and its release")
+    async def body_mute(request: Request) -> dict[str, Any]:
+        """`?limit=&days=`. `state.mute` and when it was set, the row that set
+        it (the console, two knocks on the head, his voice, his leaving), each
+        mute and release as a sentence, and the countdown to the release when
+        one is running: `mind_loop/presence.py:due_leave`'s own derivation
+        from his last `person.leave`, never a second copy of it."""
+        return await _social_view(request, rest_views.mute)
+
+    @router.get("/perception/scene", summary="the scene description and the scene events")
+    async def perception_scene(request: Request) -> dict[str, Any]:
+        """`?limit=&days=`. `state.room_now`'s `gist` and `doing`, the newest
+        `sev_event` rows, and a count per UTC day of scene events, describes
+        and descriptions."""
+        return await _social_view(request, world_views.scene)
+
+    @router.get("/perception/identities",
+                summary="face ids created, recognised and re-keyed")
+    async def perception_identities(request: Request) -> dict[str, Any]:
+        """`?limit=&days=`. Faces in view from the room's roster, and the
+        `person.minted`, `person.identity_resolved` and `person.key_migrated`
+        rows, each as a sentence, with a count per UTC day."""
+        return await _social_view(request, world_views.identities)
+
+    @router.get("/perception/comings", summary="arrivals and departures, and who was in view when")
+    async def perception_comings(request: Request) -> dict[str, Any]:
+        """`?limit=&days=`. The `person.enter`, `person.leave` and
+        `person.reappear` rows as sentences with a count per UTC day, and the
+        last 24 hours as one strip a person, from each leave's own
+        `present_s` and the room's roster."""
+        return await _social_view(request, world_views.comings)
+
+    @router.get("/mind/music", summary="what it heard playing: now, today, last night")
+    async def mind_music(request: Request) -> dict[str, Any]:
+        """`?limit=&days=`. `state.mind.music` through the scrobbler's own
+        reader, the robot's day of scrobbles through `mind.music.played`, the
+        last night's summary, the music service's state and a count per UTC
+        day."""
+        return await _social_view(request, world_views.music)
+
+    @router.get("/tools/usage", summary="calls and failures per tool and day; the outside services")
+    async def tools_usage(request: Request) -> dict[str, Any]:
+        """`?limit=&days=`. One bounded aggregate over `tool_calls` (the
+        newest rows by id, grouped by tool and UTC day; no argument or result
+        is read) and each `state.integration.<name>` row."""
+        return await _social_view(request, world_views.tools)
 
     # ------------------------------------------------- the mind's history views
     #

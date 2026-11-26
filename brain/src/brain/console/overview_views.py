@@ -1119,6 +1119,13 @@ def overview(store: Any, *, now: float | None = None,
     quiet = {
         "engagement": None,
         "resting": bool(resting) if isinstance(resting, bool) else None,
+        #: BRIEF 649 SLICE 5, A FAULT RECORDED AND THE FIELD LEFT AS IT IS: this
+        #: is NOT since when. `mind/residents.py:rest_beats` rewrites its row on
+        #: every run of its ten-second job, so `at` is when the job last
+        #: looked. The page's rest chip said "since" about it and no longer
+        #: does; since when is `now.since_ts` on `GET /api/body/rest`
+        #: (`rest_views.rest`), the stamp of the `body.rest` row that first
+        #: shows the state.
         "resting_at": beats.get("at") if isinstance(beats.get("at"), str) else None,
         "muted": act["muted"],
         "addressing": (addressing_row.get("state")
