@@ -439,6 +439,22 @@ def _in_week(day: str, sunday: str) -> bool:
 # ------------------------------------------------------------ 4. a day's speech
 
 
+def reply_counts(outcome: Any) -> tuple[bool, bool]:
+    """`(attempted, heard)` for one assistant turn's `speech_outcome`.
+
+    BRIEF 649 SLICE 2: the rule `speech` below has always applied, as ONE
+    expression, because `/api/overview` now serves the day's replies heard
+    out of attempted to the map and a second spelling of "heard" would let the
+    map and the Speech page disagree. A reply was ATTEMPTED unless it was
+    `silent`; it was HEARD when its audio reached the room at all (`spoken`,
+    or `cut` part-way). Anything outside migration 0009's vocabulary -- a
+    turn that never reached the voice gateway is NULL -- is neither.
+    """
+    if outcome not in _OUTCOMES:
+        return False, False
+    return outcome != "silent", outcome in ("spoken", "cut")
+
+
 def speech(store: Any, *, date: str | None = None,
            session: str | None = None) -> dict[str, Any]:
     """Every assistant turn of one day with what became of its audio, and
@@ -546,10 +562,9 @@ def speech(store: Any, *, date: str | None = None,
             # `heard` is derived and `spoken` is an outcome name: keeping them
             # separate keys is the whole point, since a page that adds a spoken
             # reply into both reports more heard than were ever attempted.
-            if outcome != "silent":
-                bucket["attempted"] += 1
-            if outcome in ("spoken", "cut"):
-                bucket["heard"] += 1
+            attempted, heard = reply_counts(outcome)
+            bucket["attempted"] += attempted
+            bucket["heard"] += heard
             bucket[outcome] += 1
 
     for entry, sid in _null_run_entries(gateway, day):

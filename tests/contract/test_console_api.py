@@ -2602,6 +2602,13 @@ BODY_SIDE_SESSION_READERS = frozenset({"speaker_relabel", "session_reset", "_rob
 #:                     these would change what an operator's dashboard counts
 #:                     without making anything private, so they are left as
 #:                     they are and recorded here as considered.
+#:                     BRIEF 649 SLICE 2: the overview's `runs` read is STILL
+#:                     one unscoped query, because it answers three figures:
+#:                     `runs_today` (every session, as before), and the
+#:                     newest run of the conversation and the newest pass of
+#:                     the inner life, each picked out of the rows by the
+#:                     session name the ROUTE hands the read (no parameter).
+#:                     Its new `turns` read is scoped in the query itself.
 UNSCOPED_TABLE_READERS = frozenset({
     ("domain_views.py", "run_derivations"),
     ("events.py", "hook"),

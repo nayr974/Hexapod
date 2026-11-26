@@ -2346,3 +2346,208 @@ def test_the_inner_life_is_fetched_through_one_function_brief_649(script: str) -
     for card_ in ("Its own thinking", "Noticed"):
         src = dict(_domain_sections(script)["think"])[card_]
         assert "load: mindLoad" in src and 'route: "/api/mind/inner_life"' in src
+
+
+# ------------------------------- 649 slice 2: the one poll serves the map
+#
+# Slice 1 drew 22 of the map's figures from the cards' own reads, every two
+# minutes and on Home only, because `/api/overview` served none of them. The
+# plan's 7.1 widened the poll; these arms hold the page to it: a figure the
+# poll serves is read from the poll, and a card feeds one only where the
+# reading is in no store row the poll can reach, by name and with its reason.
+
+#: The figures a card still feeds from its own read, BY NAME, each with why
+#: the overview poll cannot serve it. Transcribed: a ninth is a ruling (or a
+#: server gap worth closing), not an edit.
+CARD_FED = {
+    "world": {},
+    "perceive": {},
+    "feel": {},
+    "think": {
+        "decided": "the newest decision is a `route` or `intent` ledger row, and "
+                   "the poll's one ledger read is perception's",
+        "told": "the last prompt is held in memory by the assembler, in no store row",
+        "curiosities": "one `state` row each under a key prefix: a scan, where the "
+                       "poll reads `state` once by exact key",
+    },
+    "act": {
+        "first sound": "a series drawn from the gateway's ledger rows",
+        "voice": "a setting's truth is the running process's value, which "
+                 "`/api/knobs` overlays on the stored row",
+    },
+    "remember": {
+        "topic pages": "one `state` row per page under a key prefix",
+        "links": "the same rows as the topic pages",
+        "store": "the size of the database file, which `/api/health` reads",
+    },
+}
+
+#: The fourteen figures slice 1 fed from a card that the poll serves now:
+#: the map row, its stage, and the overview field the row reads. Two took the
+#: plan's own name on the way: Hearing's figure was "second pass" (a latency,
+#: which stays on its card) and is "last heard"; Conversation's was "last
+#: turn" and is "last spoke".
+MOVED_TO_THE_POLL = {
+    "last heard": ("perceive", "heard_age_s"),
+    "trend": ("feel", "trend"),
+    "opinions": ("feel", "opinions_n"),
+    "own thought": ("think", "last_pass_age_s"),
+    "noticed": ("think", "noticed_n"),
+    "goals": ("think", "goals_n"),
+    "beliefs": ("think", "beliefs_n"),
+    "intentions": ("think", "intentions_n"),
+    "last spoke": ("act", "spoke_age_s"),
+    "heard": ("act", "replies_heard"),
+    "looking at": ("act", "gaze_who"),
+    "held back": ("act", "head_clamped_ticks"),
+    "tools": ("act", "tool_calls_today"),
+    "last night": ("remember", "night_steps"),
+}
+
+OVERVIEW_KEYS = (*DOMAIN_IDS, "quiet")
+
+
+def _cell_specs(script: str) -> dict[str, dict[str, tuple[str, str, str]]]:
+    """`{stage: {map row: (the overview field it reads, the overview key that
+    field is under, the row's whole source)}}` out of `CELL`."""
+    cells = script.split("const CELL = {", 1)[1].split("\n};", 1)[0]
+    out: dict[str, dict[str, tuple[str, str, str]]] = {}
+    for stage in DOMAIN_IDS:
+        block = cells.split(f"\n  {stage}: {{", 1)[1].split("\n  }", 1)[0]
+        heads = list(re.finditer(r'\n    "([^"]+)": \["([a-z_]+)"', block))
+        rows: dict[str, tuple[str, str, str]] = {}
+        for index, head in enumerate(heads):
+            end = heads[index + 1].start() if index + 1 < len(heads) else len(block)
+            text = block[head.start():end]
+            other = re.search(r', "(' + "|".join(OVERVIEW_KEYS) + r')"\],?\s*$', text)
+            rows[head.group(1)] = (head.group(2), other.group(1) if other else stage, text)
+        out[stage] = rows
+    return out
+
+
+def test_the_cell_table_is_read_the_way_the_bundle_reads_it(script: str) -> None:
+    """The instrument for the three arms below, shown rows it must find before
+    its answers are believed: a row every stage has had since task 112, and
+    the one row that reads another stage's key."""
+    cells = _cell_specs(script)
+    assert tuple(cells) == DOMAIN_IDS
+    assert cells["world"]["camera"][:2] == ("camera_ok", "world")
+    assert cells["act"]["mic"][:2] == ("muted", "act")
+    assert cells["perceive"]["conversation"][:2] == ("addressing", "quiet")
+    for stage, (poll, _fed) in _node_rows(script).items():
+        assert set(poll) == set(cells[stage]), (stage, set(poll) ^ set(cells[stage]))
+
+
+def test_no_map_figure_is_fed_by_a_card_but_the_eight_named(script: str) -> None:
+    """NO FIGURE IS FED BY A CARD'S OWN TIMER EXCEPT THE NAMED EXCEPTIONS.
+
+    The fed rows are exactly `CARD_FED`, the page says why for each beside the
+    table, each is still fed by one card from that card's own route, and the
+    fourteen the poll now serves are poll rows reading the field named here,
+    with no card feeding them and the functions that fed them gone.
+    """
+    nodes = _node_rows(script)
+    cells = _cell_specs(script)
+    sections = _domain_sections(script)
+    assert sum(len(named) for named in CARD_FED.values()) == 8
+    said = script.split("const NODES = [", 1)[0].rsplit("\n\n", 1)[-1]
+    assert said.lstrip().startswith("//: BRIEF 649"), "the comment over NODES moved"
+    for stage in DOMAIN_IDS:
+        _poll, fed = nodes[stage]
+        assert set(fed) == set(CARD_FED[stage]), (
+            f"{stage}: the cards feed {sorted(fed)}, the named exceptions are "
+            f"{sorted(CARD_FED[stage])}")
+        for label in fed:
+            assert label in said, f"the page does not say why {label!r} stays with its card"
+            feeders = [(title, src) for title, src in sections[stage]
+                       if re.search(r'\bfig: \["' + re.escape(label) + '", ', src)]
+            assert len(feeders) == 1, (label, [t for t, _ in feeders])
+            assert "/api/overview" not in feeders[0][1], f"{label}'s card reads the poll"
+    assert len(MOVED_TO_THE_POLL) + 8 == 22, "slice 1 fed 22"
+    for label, (stage, field) in MOVED_TO_THE_POLL.items():
+        poll, fed = nodes[stage]
+        assert label in poll and label not in fed, f"{label} is not a poll row of {stage}"
+        assert cells[stage][label][0] == field, (label, cells[stage][label][0])
+        assert not re.search(r'\bfig: \["' + re.escape(label) + '", ', script), (
+            f"a card still feeds {label!r} from its own read")
+        named = [title for title, src in sections[stage]
+                 if re.search(r'\bfig: "' + re.escape(label) + '"', src)]
+        assert named, f"no card names {label!r} as its figure"
+    #: What fed four of them from a card's read is gone with the feeding.
+    for gone in ('fig: ["second pass"', 'fig: ["last turn"', "nightFig", "totalOf"):
+        assert gone not in script, f"{gone} is still in the bundle"
+    #: The cards still read on their own timer: their summaries need it.
+    assert "const GLANCE_EVERY_MS = 120000;" in script
+
+
+def test_every_map_figure_reads_a_field_the_overview_serves(script: str, seeded: Any) -> None:
+    """EACH MAP FIGURE READS A POLL FIELD THAT EXISTS, asserted against the
+    route's own answer and not against a list of names: the row's field, every
+    sibling its formatter reads (`d.<name>`), every field a poll flash
+    compares, and every field a card's live rows read (`ovRow`). A name typed
+    wrong here is a figure that is a dash for ever with a reason that is
+    false, which is what `/api/overview`'s own B.5 was about."""
+    from brain.console import overview_views
+
+    body = overview_views.overview(seeded, conversation="reachy", inner="reachy-iv")
+    nodes = _node_rows(script)
+    cells = _cell_specs(script)
+    checked = 0
+    for stage in DOMAIN_IDS:
+        for label in nodes[stage][0]:
+            field, key, text = cells[stage][label]
+            assert field in body[key], f"{stage} / {label} reads {key}.{field}, which is not served"
+            for sibling in set(re.findall(r"\bd\.([a-z_]+)\b", text)):
+                assert sibling in body[key], (
+                    f"{stage} / {label}'s formatter reads {key}.{sibling}, which is not served")
+                checked += 1
+    assert checked >= 25, f"the extraction found only {checked} formatter reads"
+    flashes = script.split("const POLL_FLOWS = [", 1)[1].split("\n];", 1)[0]
+    compared = set(re.findall(r"\b[ab]\.(" + "|".join(OVERVIEW_KEYS) + r")\.([a-z_]+)", flashes))
+    assert len(compared) > 15, compared
+    for key, field in compared:
+        assert field in body[key], f"a poll flash compares {key}.{field}, which is not served"
+    rows = set(re.findall(r'ovRow\(o, "([a-z]+)", "([a-z_]+)"', script))
+    assert len(rows) > 15, rows
+    for key, field in rows:
+        assert field in body[key], f"a card's live row reads {key}.{field}, which is not served"
+
+
+def test_a_figure_an_older_brain_does_not_serve_is_a_dash_that_says_so(script: str) -> None:
+    """THE PAGE AND THE BRAIN LAND APART (a landing is published at the brain's
+    next restart), so the page must draw against an overview that carries none
+    of slice 2's fields. A key the response does not carry is `undefined`: the
+    row is a dash that says the brain does not serve it, never a zero and
+    never the API's "no reason given"; and a formatter that reads a sibling
+    tests it before it prints it."""
+    body = script.split("function field(", 1)[1].split("\n}", 1)[0]
+    assert ('(v === undefined ? "this brain\'s overview does not serve this figure" '
+            ': "no reason given")') in body
+    assert body.index("v === undefined ?") < body.index("spec[1](")
+    cells = _cell_specs(script)
+    #: The three rows that existed before slice 2 and read new siblings now.
+    for stage, label, guards in (
+            ("world", "people", ("isNum(d.named_n)", "isNum(d.unnamed_n)")),
+            ("feel", "rest", ("d.rest_deep === true", "d.rest_deep === false",
+                              "isNum(d.rest_need)", "isNum(d.rest_depth)")),
+            ("act", "last spoke", ("d.speaking === true",))):
+        text = cells[stage][label][2]
+        for guard in guards:
+            assert guard in text, f"{stage} / {label} prints a sibling it did not test: {guard}"
+    assert "const isNum = v => typeof v === \"number\";" in script
+    #: A flash compares two reads of one field, so two brains that do not
+    #: serve it compare `undefined` with `undefined` and nothing fires.
+    flashes = script.split("const POLL_FLOWS = [", 1)[1].split("\n];", 1)[0]
+    assert "||" in flashes and "!==" in flashes and " === undefined" not in flashes
+
+
+def test_a_pass_that_failed_is_thinks_figure_and_never_acts_dot(script: str) -> None:
+    """The server half is `test_console_overview`'s: `act.last_run_state` is
+    the conversation's run and the newest pass is `think.last_pass_state`.
+    The page half: Act's dot still reads only the conversation's run, and the
+    pass's state is printed on Think's own row."""
+    fault = script.split("const FAULT = {", 1)[1].split("\n};", 1)[0]
+    assert "act: d => d.last_run_state === RUN_ERROR" in fault
+    assert "last_pass_state" not in fault
+    text = _cell_specs(script)["think"]["own thought"][2]
+    assert "d.last_pass_state" in text

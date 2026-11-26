@@ -126,8 +126,8 @@ summary) and names the **figure on the map** that carries it:
 
 | in a section | what it says |
 |---|---|
-| `fig: "<row>"` | the map row that carries this card, one the overview poll feeds (`NODES[...].rows`, read through `CELL`) |
-| `fig: ["<row>", from]` | a map row this card feeds from its own read (`NODES[...].fed`): drawn on Home, every two minutes with the cards, where `/api/overview` serves no reading yet |
+| `fig: "<row>"` | the map row that carries this card, one the overview poll feeds (`NODES[...].rows`, read through `CELL`): every five seconds, on every page |
+| `fig: ["<row>", from]` | a map row this card feeds from its own read (`NODES[...].fed`): drawn on Home, every two minutes with the cards. Eight are left, each because no store row the poll can reach holds the reading (below) |
 | `nofig: "<why>"` | a card with no figure, with its reason. Two, held by name in the test: Soul and Kinds of thought |
 | `was: [...]` | the addresses of the cards this one took in, which still land here |
 | `knobs: [...]` | the settings that tune this faculty, drawn on its page by `knobTable()` |
@@ -137,6 +137,34 @@ summary) and names the **figure on the map** that carries it:
 `test_every_page_under_home_has_a_card_and_a_map_figure` fails on a section
 with no figure, a figure with no feeder, a `nav: false` page under no card, or
 a kind of thought with no card.
+
+**The one poll feeds the map (slice 2, the plan's 7.1).** Slice 1 drew 22
+figures from the cards' own reads because `/api/overview` served none of
+them. The poll serves fourteen now (`docs/contracts/console-api.md`, "The
+map's figures") and the map reads those from it, with the new figures the
+plan lists for each stage: who is here by name, the last arrival and
+departure, music, who is attentive; when it last heard something; a doze
+against the night's sleep, the sleep need, the mood's trend; the agenda, its
+own last pass and how it ended, what it noticed; the body app and its last
+status frame, when it last spoke, replies heard today, who the head looks at
+and how far it is from where it was sent, tool calls today; last night's
+steps. Eight figures stay with their cards, held by name in
+`test_no_map_figure_is_fed_by_a_card_but_the_eight_named`:
+
+| figure | why the poll cannot serve it |
+|---|---|
+| Think: decided | the newest decision is a `route` or `intent` ledger row, and the poll's one ledger read is perception's |
+| Think: told | the last prompt is held in memory by the assembler |
+| Think: curiosities | one `state` row each under a key prefix: a scan, where the poll reads `state` once by exact key |
+| Act: first sound | a series drawn from the gateway's ledger rows |
+| Act: voice | a setting's truth is the running process's value, which `/api/knobs` overlays on the stored row |
+| Remember: topic pages, links | one `state` row per page under a key prefix |
+| Remember: store | the size of the database file, which `/api/health` reads |
+
+A figure the API sends as `null` is a dash with the API's reason on hover,
+never a zero. "Questions" on Think is one for now: no row holds the count
+(the plan's 7.10). A brain older than a figure does not send its key at all,
+and the dash then says the brain does not serve it.
 
 The cards, by stage (old addresses in brackets still land):
 
@@ -160,7 +188,9 @@ More of the stream moves the map than before: something `noticed` and a pass
 on the robot's own session ring Think (a pass used to draw a reply being
 kept), a `job` row flashes Remember, a `knob` flashes the stage whose card
 draws that setting, and an `integration` flashes Act. The Act stage turns red
-when the last run's state is `ERROR`, the store's own word for it. The
+when the last run's state is `ERROR`, the store's own word for it, and since
+slice 2 that run is the conversation's own: a pass of the robot's thinking
+that failed is printed on Think's "own thought" row and leaves Act alone. The
 session chip in the top bar is filled by the health dot's read on every
 page.
 

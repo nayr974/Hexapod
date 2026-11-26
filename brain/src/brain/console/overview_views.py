@@ -12,7 +12,9 @@ today that costs a page seven or eight separate calls. This is the one call.
   number is worse than a badge showing nothing, because 0 is a reading.
 * **One query per table at most.** The `state` table's many keys arrive in a
   single `IN` read, not one read per key; `entities`, `runs` and `ledger` are
-  one each. Four queries answer seven domains.
+  one each. Four queries answered seven domains; BRIEF 649 SLICE 2 (the plan's
+  7.1) added three tables, `turns`, `jobs` and `tool_calls`, one query each, so
+  seven queries answer them now and no table is read twice.
 * **Read-only, and it never blocks the turn path.** No write, not even a
   `source: console` row on the way out, and the caller holds a `Semaphore` that
   sheds with 503 rather than queueing behind the robot's own work.
@@ -53,7 +55,33 @@ STATE_KEYS = (
     "mind.episodic", "mind.people", "mind.rest_beats",
     #: `mind.engagement` was here and is gone: nothing writes it, so it only
     #: ever widened this query's `where` for a row that cannot exist.
+    #:
+    #: BRIEF 649 SLICE 2, the plan's 7.1: the map's new figures, each from a
+    #: row its writer was read for. Spelled here because this tuple is the
+    #: query; `tests/contract/test_console_overview.py` holds every one equal
+    #: to its writer's own constant, so a renamed key fails there and not as a
+    #: figure that went quietly null. In the order they are spelled below:
+    #: `brain/social/rows.py:SCENE_STATE`; `mind/agenda.py:STATE`;
+    #: `brain/mind_loop/inner_life.py:STATE` (its `last_thought`);
+    #: `brain/mind_loop/subconscious.py:STATE` (its `today` counts);
+    #: `mind/music.py:MUSIC_STATE` (the scrobbler's `last_check`); and the four
+    #: row-served kinds of thought of `domain_views.MIND_DOMAINS`, whose
+    #: populations were figures a card fetched every two minutes.
+    "social.scene", "mind.agenda", "mind.inner_life", "mind.subconscious",
+    "mind.music",
+    "mind.opinions", "mind.goals", "mind.belief", "mind.intentions",
 )
+
+#: BRIEF 649 SLICE 2: the row-served kinds of thought whose population is a map
+#: figure, by the stage that draws it, as `(domain, field)`. `curiosity` and
+#: `reverie` are NOT here and cannot be: their items are one `state` row each
+#: under a key prefix (`domain_views.CURIOSITY_PREFIX`), and a prefix scan is a
+#: second query on `state`, which this route does not make.
+DOMAIN_COUNTS: dict[str, tuple[tuple[str, str], ...]] = {
+    "feel": (("opinions", "opinions_n"),),
+    "think": (("goals", "goals_n"), ("belief", "beliefs_n"),
+              ("intentions", "intentions_n")),
+}
 
 #: The ledger SOURCE whose rows carry these events. `ledger`'s columns are
 #: `id, ts, writer, source, json` -- there is NO `event` column, the event name
@@ -73,7 +101,12 @@ LEDGER_SOURCE = "perception"
 #: a name that cannot occur and published 0.0 as a rate. SEV's describe writes
 #: `sev_call` (results 106's per-describe row), which is already in this list, so
 #: the rate reads THAT.
-LEDGER_EVENTS = ("gist_call", "sev_call", "sev_event", "camera_fault")
+#: BRIEF 649 SLICE 2: `person.enter` and `person.leave` are perception's own
+#: rows for an arrival and a departure (`perception/people.py`, the two
+#: `Event(...)` it emits; `brain/row_keys.py:PERSON_ENTER`), under the same
+#: source, so "when did somebody last come or go" costs no query.
+LEDGER_EVENTS = ("gist_call", "sev_call", "sev_event", "camera_fault",
+                 "person.enter", "person.leave")
 
 #: How far back the rate fields look. A minute is too short to be stable and a
 #: day is not "now"; five minutes is what the map's badge means by "lately".
@@ -85,6 +118,23 @@ LEDGER_CAP = 4000
 #: `entities` and `runs` caps. Both are counted, not listed.
 ENTITY_CAP = 5000
 RUN_CAP = 2000
+#: BRIEF 649 SLICE 2, the three new reads' caps. `turns`: the newest rows of
+#: the conversation's session, for when it last heard and last spoke and for
+#: today's replies; a day past this many turns is a floor and says so
+#: (`act.replies_capped`). `jobs`: the newest nightly stamps, about five nights
+#: at the 22 faculties a night that `api.py`'s note on `STAMP_PREFIXES` counts;
+#: only the newest night is read out of them. `tool_calls`: today's rows, which carry each
+#: call's arguments and result, so the cap is small and the count past it is a
+#: floor that says so (`act.tool_calls_capped`).
+TURN_CAP = 600
+JOB_CAP = 120
+TOOL_CAP = 200
+
+#: `turns.source` values that are a line the robot HEARD: one it took as a turn
+#: and one it heard and left (`schema.sql`'s CHECK on `turns.source`;
+#: `turn/engine.py:_turn_source`, `context/history.py:OVERHEARD_SOURCE`). `web`
+#: is typed, not heard, and the robot's own paths are not a person at all.
+HEARD_SOURCES = ("voice", "overheard")
 
 
 def _rows(store: Any, table: str, failed: set[str], **kw: Any) -> list[dict[str, Any]]:
@@ -195,21 +245,285 @@ def _muted_of(state_rows: Any) -> bool | None:
     return None
 
 
-def overview(store: Any, *, now: float | None = None) -> dict[str, Any]:
-    """One key per domain, every field sourced or `null` with its reason."""
+# ==========================================================================
+# BRIEF 649 SLICE 2 (the plan's 7.1): the map's new figures
+# ==========================================================================
+#
+# Each helper below reads a row THIS ROUTE HAS ALREADY READ and answers through
+# the writer's own reader or constant wherever one exists, imported where it is
+# used as `_muted_of` does. None of them touches the store: the reads are the
+# seven in `overview`, and a helper that fetched for itself would be the second
+# query on a table this module exists not to make.
+
+
+def _count(value: Any) -> int | None:
+    """A whole count a writer stored, or None. A bool is not a count."""
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    return int(value)
+
+
+def _word(value: Any, limit: int = 64) -> str | None:
+    """A short string a writer chose (a state, a cause, a roster key), or None.
+
+    Bounded so that a field which is a label by its writer's own declaration
+    cannot carry a sentence through this route if that writer ever changes.
+    """
+    return value if isinstance(value, str) and 0 < len(value) <= limit else None
+
+
+class _Held:
+    """The `state` rows this route read, as the store a mind reader asks.
+
+    The mind's readers take a store and call `store.get("state", key)`
+    (`mind.common.read_state`). Handing them this lets the WRITER'S OWN READER
+    answer from the one `IN` read (`mind.music.playing` is the first) instead
+    of this module holding a copy of its rule or paying a second query.
+    """
+
+    def __init__(self, state_rows: Any) -> None:
+        self._rows = {row.get("key"): row for row in state_rows or ()}
+
+    def get(self, table: str, key: str) -> Any:
+        return self._rows.get(key) if table == "state" else None
+
+
+def body_status(brain: Any) -> dict[str, Any]:
+    """The body's last `status` frame as the brain holds it, for `overview`.
+
+    IN MEMORY AND IN NO STORE ROW: `BodyTelemetry.note_status` "writes no row"
+    (`body/telemetry.py`), which is why `act.robot_app` has been `null` since
+    B.1 with "nothing in the store records" as its reason. The plan's 7.1 asks
+    for the app's version and the age of its last status frame, so the route
+    copies them here and hands them to the read. `motion_detail()` is the same
+    reader `/api/health` uses for `body.motion_detail`.
+
+    Always a dict: the reading, or `{"why": ...}` naming which of the three
+    absences it is -- no telemetry on this brain, a read that raised, or no
+    status frame since the brain started -- because they are different facts
+    and the map's dash must say which.
+    """
+    telemetry = getattr(brain, "body_telemetry", None)
+    if telemetry is None:
+        return {"why": "this brain holds no body telemetry, so no status frame is kept"}
+    try:
+        detail = telemetry.motion_detail()
+    except Exception:  # noqa: BLE001 - a badge shows what it can and says the rest
+        log.warning("console: the body's status could not be read for the overview",
+                    exc_info=True)
+        return {"why": "the body's status frames could not be read"}
+    if not isinstance(detail, Mapping):
+        return {"why": "no status frame has reached this brain since it started"}
+    speed = detail.get("head_speed")
+    return {
+        "app_version": detail.get("app_version"),
+        "last_status_age_s": detail.get("last_status_age_s"),
+        "head_speed": dict(speed) if isinstance(speed, Mapping) else None,
+    }
+
+
+def _music_playing(state_rows: Any) -> bool | None:
+    """Is music playing, by the scrobbler's own reader. None: no row to ask.
+
+    `mind.music.playing` is the one spelling of the rule (the newest check read
+    `playing` and names a track); it is as fresh as the scrobbler's tick and no
+    fresher, which its own docstring says. The track's title is not served.
+    """
+    from mind import music as _music
+
+    held = _Held(state_rows)
+    if held.get("state", _music.MUSIC_STATE) is None:
+        return None
+    return _music.playing(held) is not None
+
+
+def _rest_deep(rest: Mapping[str, Any]) -> bool | None:
+    """The rest gate's own `deep` (`RestScalar.deep`) on the row it stored.
+
+    `sleep` is the gate's `sleep_depth` as `snapshot()` wrote it, already 0
+    when it is not resting, and `deep` is that at or past `REST_DEEP_AT`: "the
+    night's sleep", against a doze. None when the row carries no `sleep` (one
+    written before brief 637), never False: False is a reading.
+    """
+    from ..turn.gates import REST_DEEP_AT
+
+    sleep = rest.get("sleep")
+    if isinstance(sleep, bool) or not isinstance(sleep, int | float):
+        return None
+    return float(sleep) >= REST_DEEP_AT
+
+
+def _trend(mood: Mapping[str, Any], now: float) -> str | None:
+    """Which way the mood is going, in the mind's own words (`mood.trend`).
+
+    Through `mood.summary`, the console's own mood view and the one
+    `/api/mind/affect` serves, so the map and the Affect page cannot disagree:
+    it decays the fast layer to `now` on a copy and writes nothing. `""` is the
+    mind's reading for "no trend" and is served as such; None is no mood row.
+    """
+    if not mood:
+        return None
+    from mind import mood as _mood
+
+    try:
+        return str(_mood.summary(mood, now)["trend"])
+    except Exception:  # noqa: BLE001 - a badge shows what it can and says the rest
+        log.warning("console: the mood's trend could not be read", exc_info=True)
+        return None
+
+
+def _population(name: str, state: Mapping[str, Any]) -> tuple[int | None, str]:
+    """`(how many, why null)` for one row-served kind of thought.
+
+    `domain_views.domain_population` is the count `/api/mind/domain/{name}`
+    serves as `total`, on the row this route already read, so the map's figure
+    and the domain's own page are one expression.
+    """
+    from . import domain_views
+
+    spec = domain_views.MIND_DOMAINS[name]
+    row = state.get(spec["key"]) or {}
+    if not row:
+        return None, f"state {spec['key']} has no row yet"
+    return (domain_views.domain_population(name, row),
+            f"state {spec['key']} carries no `{spec['items']}` list or dict")
+
+
+def _agenda_badge(row: Mapping[str, Any], now: float) -> dict[str, Any] | None:
+    """How many things it means to bring up, and how much it wants the first.
+
+    `n` is `mind.agenda.count`, the number `/health.mind.agenda.items` reports;
+    `superseded` is that reading's own second count (raw items kept and never
+    raised). `want` is the top of `agenda.by_want`'s order -- an item's value
+    times its cooling now -- over the items not superseded, or None when there
+    is none. Counts and one number: an item's subject is a slug and its words
+    are its faculty's, and neither is a badge. None: the row holds no `items`.
+    """
+    from mind import agenda as _agenda
+
+    items = row.get("items")
+    if not isinstance(items, list):
+        return None
+    want: float | None = None
+    superseded = 0
+    for item_row in items:
+        if not isinstance(item_row, Mapping):
+            continue
+        if item_row.get(_agenda.SUPERSEDED_FIELD):
+            superseded += 1
+            continue
+        try:
+            item = _agenda.from_row(item_row)
+            if item is None:
+                continue
+            got = float(item.value) * _agenda.cooling_factor(row, item_row, now=now)
+        except Exception:  # noqa: BLE001 - an item the mind cannot price is skipped
+            log.warning("console: an agenda item could not be priced", exc_info=True)
+            continue
+        want = got if want is None else max(want, got)
+    return {"n": _agenda.count(row), "superseded": superseded,
+            "want": None if want is None else round(want, 3)}
+
+
+def _noticed(row: Mapping[str, Any]) -> tuple[int | None, str | None]:
+    """`(how many it noticed, on which of its days)` from the faculty's row.
+
+    `Subconscious.apply` keeps `today: {day, counts: {kind: n}}` on
+    `state.mind.subconscious` and starts it afresh when its local day turns.
+    The count leaves out the passes that noticed nothing (`KIND_NOTHING`), as
+    the Noticed card does. THE DAY TRAVELS WITH THE COUNT because this route
+    does not know the mind's time zone: a count from yesterday's row is then
+    visibly yesterday's rather than served as today's.
+    """
+    from ..mind_loop.subconscious import KIND_NOTHING
+
+    today = row.get("today")
+    counts = today.get("counts") if isinstance(today, Mapping) else None
+    if not isinstance(counts, Mapping):
+        return None, None
+    n = sum(int(v) for k, v in counts.items()
+            if k != KIND_NOTHING and _count(v) is not None)
+    return n, _word(today.get("day"), 10)
+
+
+def _night_badge(jobs: list[dict[str, Any]], prefix: str) -> dict[str, Any] | None:
+    """The newest night's steps: its date, how many, how many done or failed.
+
+    A nightly step's completion is one `jobs` row keyed `nightly:<step>@<date>`
+    (`mind.nightly.stamp_name`) whose `last_status` is one of `STATUS`'s six
+    words. "Done" is the one word the resume guard accepts; "failed" is a step
+    that ran and did not do its job, timed out, or was given up on. A deferred
+    or skipped step is neither, and is the remainder of `steps`. None: no
+    stamp among the rows read.
+    """
+    from mind import nightly as _nightly
+
+    done = _nightly.STATUS[_nightly.DONE]
+    failed = {_nightly.STATUS[name] for name in
+              (_nightly.FAILED, _nightly.TIMEOUT, _nightly.ABANDONED)}
+    nights: dict[str, list[Any]] = {}
+    for row in jobs:
+        key = str(row.get("key") or "")
+        if not key.startswith(prefix) or "@" not in key:
+            continue
+        day = key.rsplit("@", 1)[-1]
+        try:
+            _dt.date.fromisoformat(day)
+        except ValueError:
+            continue
+        nights.setdefault(day, []).append(row.get("last_status"))
+    if not nights:
+        return None
+    day = max(nights)                                # ISO dates order as text
+    states = nights[day]
+    return {"date": day, "steps": len(states),
+            "ok": sum(1 for s in states if s == done),
+            "failed": sum(1 for s in states if s in failed)}
+
+
+def overview(store: Any, *, now: float | None = None,
+             conversation: str | None = None, inner: str | None = None,
+             body: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    """One key per domain, every field sourced or `null` with its reason.
+
+    BRIEF 649 SLICE 2. `conversation` and `inner` are the two session names
+    the console was mounted with (`ConsoleAPI.session_id` and
+    `.proposer_session`, the mind's own config), handed in by the route and
+    spelled nowhere in this module. With `conversation` named, every
+    session-scoped field reads that session alone. A caller that names none
+    (a test, a script) reads every session's rows, less the inner life's when
+    that one is named; the route always names both. `body` is `body_status()`'s
+    answer, the one reading here that is in no store row.
+    """
+    from .mind_views import NIGHTLY_PREFIX, reply_counts
+
     now = float(now if now is not None else _dt.datetime.now(_dt.UTC).timestamp())
+    today = _dt.datetime.fromtimestamp(now, _dt.UTC).date().isoformat()
     absent: dict[str, str] = {}
     #: Tables whose read did not happen, so a count over them is `null` and
     #: never 0.
     failed: set[str] = set()
 
-    # ---- the four reads -------------------------------------------------
+    # ---- the seven reads ------------------------------------------------
     state_rows = _rows(store, "state", failed, where={"key": list(STATE_KEYS)})
     state = {r.get("key"): _payload(r) for r in state_rows}
     entities = _rows(store, "entities", failed, limit=ENTITY_CAP)
     runs = _rows(store, "runs", failed, order="id desc", limit=RUN_CAP)
     ledger = _rows(store, "ledger", failed, where={"source": LEDGER_SOURCE},
                    order="id desc", limit=LEDGER_CAP)
+    #: BRIEF 649 SLICE 2, the three new ones. `turns` is scoped AT THE QUERY
+    #: when the conversation is named, so the cap is that many of ITS turns and
+    #: not that many of any session's (`mind_views.speech`'s own reason).
+    #: `jobs` takes the nightly stamps by their key prefix, newest first.
+    #: `tool_calls` takes today's rows by their stamp's date, the day
+    #: `runs_today` below has always meant: UTC's.
+    turns = _rows(store, "turns", failed,
+                  where={"session_id": conversation} if conversation else None,
+                  order="id desc", limit=TURN_CAP)
+    jobs = _rows(store, "jobs", failed, where={"key": {"like": NIGHTLY_PREFIX + "%"}},
+                 order="id desc", limit=JOB_CAP)
+    tool_calls = _rows(store, "tool_calls", failed, where={"ts": {"like": today + "%"}},
+                       order="id desc", limit=TOOL_CAP)
     for table in sorted(failed):
         absent[f"_table.{table}"] = (
             f"the `{table}` table could not be read, so every field derived "
@@ -254,6 +568,25 @@ def overview(store: Any, *, now: float | None = None) -> dict[str, Any]:
 
     #: True when the entity scan hit its cap, so every `kind_n` is a floor.
     entities_capped = "entities" not in failed and len(entities) >= ENTITY_CAP
+
+    def put(domain: dict[str, Any], prefix: str, name: str, value: Any, why: str) -> None:
+        """BRIEF 649 SLICE 2: one new field, or `null` WITH ITS REASON. The
+        rule every field above obeys by hand, as one call, so a field added
+        here cannot be null and unexplained."""
+        domain[name] = value
+        if value is None:
+            absent[f"{prefix}.{name}"] = why
+
+    def unread(table: str, otherwise: str) -> str:
+        """Why a field over `table` is null: the table did not read, or `otherwise`."""
+        return absent.get(f"_table.{table}", otherwise)
+
+    def ours(row: Mapping[str, Any]) -> bool:
+        """Is this row on the conversation's session? (`overview`'s docstring.)"""
+        session = row.get("session_id")
+        if conversation:
+            return session == conversation
+        return not inner or session != inner
 
     # ---- world ----------------------------------------------------------
     room = state.get("room_now") or {}
@@ -321,6 +654,47 @@ def overview(store: Any, *, now: float | None = None) -> dict[str, Any]:
     if world["objects_n"] is None:
         absent["world.objects_n"] = absent["_table.entities"]
 
+    #: BRIEF 649 SLICE 2. `people` and `unknowns` are the two counts the room
+    #: writes beside `n_present` (`perception/room.py`: `people = len(names)`,
+    #: `"unknowns": unknowns`), so "who is here" can say how many it can name.
+    no_room = "state.room_now carries no such count (or has no row yet)"
+    put(world, "world", "named_n", _count(room.get("people")), no_room)
+    put(world, "world", "unnamed_n", _count(room.get("unknowns")), no_room)
+    #: The newest arrival and departure AMONG THE ROWS THIS READ REACHED. A
+    #: null is "none in the newest LEDGER_CAP perception rows", which is a
+    #: window of rows and not of time, and is not "nobody ever came"; the
+    #: reason says so.
+    for field, event in (("arrived_age_s", "person.enter"), ("left_age_s", "person.leave")):
+        put(world, "world", field, _age((newest(event) or {}).get("ts"), now),
+            unread("ledger", f"no {event} row among the newest {LEDGER_CAP} "
+                             "perception rows this read takes"))
+    put(world, "world", "music_playing", _music_playing(state_rows),
+        "state mind.music has no row yet: the scrobbler has not read the music "
+        "service in this store")
+    #: THE SOCIAL SCENE, as `brain/social/scene.py:scene_row` writes it ON
+    #: CHANGE: who is attentive (a count of `people[].attentive`), what he is
+    #: seen doing (perception's closed `gist.ACTIVITIES`, or `unknown`) and
+    #: whether he can be interrupted, both passed through as the scene carries
+    #: them. `scene_age_s` is when the scene last MOVED, which is the row's
+    #: `ts` by the writer's own rule and is not how long ago it was looked at.
+    scene = state.get("social.scene") or {}
+    no_scene = ("state social.scene has no row yet: the social scene writes it "
+                "on change, and nothing has since this store began (or the "
+                "scene is switched off)")
+    people = scene.get("people")
+    put(world, "world", "attentive_n",
+        sum(1 for p in people if isinstance(p, Mapping) and p.get("attentive") is True)
+        if isinstance(people, list) else None,
+        "state social.scene carries no `people` list" if scene else no_scene)
+    put(world, "world", "scene_activity", _word(scene.get("activity")),
+        "state social.scene carries no `activity` word" if scene else no_scene)
+    can = scene.get("interruptible")
+    put(world, "world", "interruptible",
+        float(can) if isinstance(can, int | float) and not isinstance(can, bool) else _word(can),
+        "state social.scene carries no `interruptible`" if scene else no_scene)
+    put(world, "world", "scene_age_s", _age(scene.get("ts"), now),
+        "state social.scene carries no `ts`" if scene else no_scene)
+
     # ---- perceive -------------------------------------------------------
     sev = newest("sev_event") or newest("sev_call")
     if sev is None:
@@ -335,6 +709,19 @@ def overview(store: Any, *, now: float | None = None) -> dict[str, Any]:
         #: this comment pins.
         "describes_per_min": None if "ledger" in failed else rate_per_min("sev_call"),
     }
+
+    # ---- the conversation's turns (BRIEF 649 SLICE 2) --------------------
+    #: One read, four figures: when it last HEARD something (here), and under
+    #: `act` when it last spoke, the newest turn of any kind, and today's
+    #: replies heard out of attempted. `said` is newest first, as read.
+    said = [t for t in turns if ours(t)]
+    no_turn = unread("turns", f"no such turn among the newest {TURN_CAP} `turns` "
+                              "rows of the conversation's session")
+    heard = next((t for t in said if t.get("role") == "user"
+                  and t.get("source") in HEARD_SOURCES), None)
+    #: A line it took as a turn (`voice`) or heard and left (`overheard`): the
+    #: map's "last heard". A typed message is not heard and is not counted.
+    put(perceive, "perceive", "heard_age_s", _age((heard or {}).get("ts"), now), no_turn)
 
     # ---- feel -----------------------------------------------------------
     mood = state.get("mind.mood") or {}
@@ -373,6 +760,31 @@ def overview(store: Any, *, now: float | None = None) -> dict[str, Any]:
                 else "state mind.mood has no such field yet")
     if feel["drives"] is None:
         absent["feel.drives"] = "state mind.drives carries no `levels`"
+
+    #: BRIEF 649 SLICE 2: the rest of the row the rest gate writes
+    #: (`turn/gates.py:RestScalar.snapshot`), which this route has read since
+    #: B.5 and served two fields of. `need` is the sleep need (brief 637),
+    #: `sleep` how far under the resting line it is (0 when it is not resting),
+    #: `cause` what caused the last flip of `resting` (the gate's own words:
+    #: `decay`, `rested`, a wake's reason, `self-doze:<variant>`; null before
+    #: the first flip the row has seen). `rest_deep` is the gate's `deep`, so
+    #: a page can tell a doze from the night's sleep without a threshold of
+    #: its own.
+    no_rest = "state rest has no row yet"
+    put(feel, "feel", "rest_need", _num(rest.get("need")),
+        "state rest carries no `need` (a row from before brief 637)" if rest else no_rest)
+    put(feel, "feel", "rest_sleep", _num(rest.get("sleep")),
+        "state rest carries no `sleep` (a row from before brief 637)" if rest else no_rest)
+    put(feel, "feel", "rest_deep", _rest_deep(rest),
+        "state rest carries no `sleep` (a row from before brief 637)" if rest else no_rest)
+    put(feel, "feel", "rest_cause", _word(rest.get("cause")),
+        "the row has seen no flip of `resting` yet, so it names no cause"
+        if rest else no_rest)
+    put(feel, "feel", "trend", _trend(mood, now),
+        "the mood's trend could not be read off its row" if mood
+        else "state mind.mood has no row yet")
+    for domain_name, field in DOMAIN_COUNTS["feel"]:
+        put(feel, "feel", field, *_population(domain_name, state))
 
     # ---- think ----------------------------------------------------------
     #: TASK 112 B.5. `mind.route` HAS a row and NOT a `route` field: its keys are
@@ -415,12 +827,71 @@ def overview(store: Any, *, now: float | None = None) -> dict[str, Any]:
     if think["rhythm_cell"] is None:
         absent["think.rhythm_cell"] = "state mind.rhythm_now has no `cell` yet"
 
+    #: BRIEF 649 SLICE 2: the agenda (`_agenda_badge`).
+    agenda_row = state.get("mind.agenda") or {}
+    agenda = _agenda_badge(agenda_row, now) or {}
+    no_agenda = ("state mind.agenda carries no `items` list" if agenda_row else
+                 "state mind.agenda has no row yet: nothing has collected an "
+                 "agenda item in this store (the collection may be switched off)")
+    put(think, "think", "agenda_n", agenda.get("n"), no_agenda)
+    put(think, "think", "agenda_superseded_n", agenda.get("superseded"), no_agenda)
+    put(think, "think", "agenda_want", agenda.get("want"),
+        "the agenda holds no item it could raise, so there is no strongest want"
+        if agenda else no_agenda)
+    #: ITS OWN THINKING, from two rows. The STATE row is the plan's:
+    #: `mind.inner_life` keeps `last_thought` (`{text, at, trigger}`,
+    #: `inner_life.note_thought`), written only by a pass that closed WITH a
+    #: line -- so `thought_age_s` is its last thought, not its last pass, and
+    #: the text is the robot's own words and is not a badge. The RUNS rows
+    #: (below, with Act's) carry the newest pass itself and how it ended.
+    from ..row_keys import MIND_INNER_LIFE_STATE_KEY, MIND_LAST_THOUGHT
+
+    thought = (state.get(MIND_INNER_LIFE_STATE_KEY) or {}).get(MIND_LAST_THOUGHT)
+    thought = thought if isinstance(thought, Mapping) else {}
+    no_thought = ("state mind.inner_life carries no `last_thought`: no pass has "
+                  "closed with a line (or the inner life is switched off)")
+    put(think, "think", "thought_age_s", _age(thought.get("at"), now), no_thought)
+    put(think, "think", "thought_trigger", _word(thought.get("trigger")), no_thought)
+    noticed_n, noticed_day = _noticed(state.get("mind.subconscious") or {})
+    no_noticed = ("state mind.subconscious carries no `today` counts: the "
+                  "subconscious has made no pass in this store (or is switched off)")
+    put(think, "think", "noticed_n", noticed_n, no_noticed)
+    put(think, "think", "noticed_day", noticed_day, no_noticed)
+    for domain_name, field in DOMAIN_COUNTS["think"]:
+        put(think, "think", field, *_population(domain_name, state))
+    #: NO SOURCE THIS ROUTE CAN READ, and so `null` for ever until one exists.
+    #: The questions it keeps for him are curiosity records whose way of being
+    #: settled is to ask him: one `state` row each under `curiosity.<slug>`
+    #: (`domain_views.CURIOSITY_PREFIX`), about 170 of them, and counting them
+    #: is a prefix scan -- a second query on `state`. No single row holds the
+    #: count. The plan's 7.10 is the route that will.
+    put(think, "think", "questions_n", None,
+        "no row holds it: the questions kept for him are `curiosity.<slug>` "
+        "state rows, one each, and this route reads `state` once by exact key; "
+        "counting them needs the prefix scan of the plan's 7.10")
+    #: THE NEWEST PASS, and how it ended: the newest `runs` row on the inner
+    #: life's session. Served HERE and not under `act`, which is the fault this
+    #: slice fixes (see `act.last_run_state`).
+    a_pass = next((r for r in runs if inner and r.get("session_id") == inner), None)
+    no_pass = unread("runs", (
+        f"no run on the inner life's session among the newest {RUN_CAP} `runs` rows"
+        if inner else
+        "this read was named no inner-life session (a brain with no mind has "
+        "none), so no run can be called a pass"))
+    put(think, "think", "last_pass_state", _word((a_pass or {}).get("state")), no_pass)
+    put(think, "think", "last_pass_age_s", _age((a_pass or {}).get("ts"), now), no_pass)
+
     # ---- act ------------------------------------------------------------
-    today = _dt.datetime.fromtimestamp(now, _dt.UTC).date().isoformat()
+    #: BRIEF 649 SLICE 2, THE FAULT: `last_run_state` was `runs[0]`, the newest
+    #: row of ANY session, so an errored pass of the robot's own thinking (a
+    #: run on the inner life's session) turned the Act stage red, and so did a
+    #: bench session's. It is the newest run OF THE CONVERSATION now; the
+    #: newest pass is `think.last_pass_state` above.
+    our_run = next((r for r in runs if ours(r)), None)
     act = {
         "runs_today": None if "runs" in failed
         else sum(1 for r in runs if str(r.get("ts") or "")[:10] == today),
-        "last_run_state": (runs[0].get("state") if runs else None),
+        "last_run_state": (our_run.get("state") if our_run else None),
         #: TASK 112 B.5, AND THIS ONE WAS LIVE: it read
         #: `bool((state.get("mute") or {}).get("muted"))`, a key no writer has
         #: ever written, on a `_payload` that had already turned the bare
@@ -440,7 +911,10 @@ def overview(store: Any, *, now: float | None = None) -> dict[str, Any]:
     if act["runs_today"] is None:
         absent["act.runs_today"] = absent["_table.runs"]
     if act["last_run_state"] is None:
-        absent["act.last_run_state"] = "no runs rows yet"
+        absent["act.last_run_state"] = unread("runs", (
+            f"no run of the conversation's session among the newest {RUN_CAP} "
+            "`runs` rows: every one of them belongs to another session"
+            if runs else "no runs rows yet"))
     if act["muted"] is None:
         #: Only ever "no row". A written `False` is now a value and not an
         #: absence, which is the distinction the old reader could not make.
@@ -448,6 +922,91 @@ def overview(store: Any, *, now: float | None = None) -> dict[str, Any]:
     absent["act.robot_app"] = (
         "no writer: nothing in the store records the robot app's attachment; "
         "/api/health covers the engines, not the app")
+
+    #: BRIEF 649 SLICE 2: THE HEAD, from the pose row this route has read and
+    #: served nothing of (`body/telemetry.py:body_pose_row`). `who` is
+    #: the roster key the head was last SENT to and `policy` the gaze policy's
+    #: kind, both null when nothing is commanding it. The gap is where the
+    #: daemon MEASURED the head against where it was sent, in degrees of yaw,
+    #: left positive -- `measured_yaw_deg - yaw_deg`, the page's own
+    #: subtraction -- and null on a frame with no measurement (a body older
+    #: than 0.8.27). `pose_age_s` is how long ago the brain last received a
+    #: pose at all, from `received_at`, which is this box's own clock.
+    pose = state.get("body_pose") or {}
+    no_pose = "state body_pose has no row yet: no pose frame has reached the brain"
+    put(act, "act", "gaze_who", _word(pose.get("who")),
+        "nothing is commanding the head: the pose row's `who` is null" if pose else no_pose)
+    put(act, "act", "gaze_policy", _word(pose.get("policy")),
+        "nothing is commanding the head: the pose row's `policy` is null"
+        if pose else no_pose)
+    sent, measured = _num(pose.get("yaw_deg")), _num(pose.get("measured_yaw_deg"))
+    put(act, "act", "head_gap_deg",
+        None if sent is None or measured is None else round(measured - sent, 1),
+        "the pose row carries no measured head (a body older than 0.8.27, or a "
+        "head it could not read)" if pose else no_pose)
+    put(act, "act", "pose_age_s", _age(pose.get("received_at"), now),
+        "the pose row carries no `received_at`" if pose else no_pose)
+
+    #: THE BODY'S APP, from its status frames IN MEMORY (`body_status`): the
+    #: one reading here that is in no store row, which is why `robot_app` above
+    #: stays null with its reason and these two are new fields beside it.
+    #: `head_*_ticks` are the head-speed budget's own two counters from the
+    #: same frame, the denominator and what the limit held back, unprocessed.
+    no_body = ("this read was handed no body status: it is held in memory from "
+               "the body's status frames and is in no store row"
+               if body is None else _word(body.get("why"), 200))
+    frame = body if body is not None and no_body is None else {}
+    put(act, "act", "body_app", _word(frame.get("app_version")),
+        no_body or "the last status frame carried no app_version")
+    put(act, "act", "body_status_age_s", _num(frame.get("last_status_age_s")),
+        no_body or "the last status frame carries no age")
+    speed = frame.get("head_speed") if isinstance(frame.get("head_speed"), Mapping) else {}
+    no_speed = no_body or ("the body's status carries no head-speed budget, or not "
+                           "this counter of it (`motion_detail.head_speed`)")
+    put(act, "act", "head_moving_ticks", _count(speed.get("moving_ticks")), no_speed)
+    put(act, "act", "head_clamped_ticks", _count(speed.get("clamped_ticks")), no_speed)
+
+    #: SPEAKING, AND WHEN IT LAST DID. `speaking` is the scene's own reading
+    #: (`social/scene.py:conversation_block`), as of the scene's last change.
+    #: `spoke_age_s` is the newest reply of the conversation whose audio was
+    #: heard at all, by the Speech page's own rule (`mind_views.reply_counts`);
+    #: `last_turn_age_s` the newest turn of any kind. `replies_*` are today's
+    #: (UTC, as `runs_today`) and are `/api/mind/speech`'s `attempted` and
+    #: `heard` for the conversation, over the turns this read reached:
+    #: `replies_capped` says when the day runs past that reach.
+    talk = scene.get("conversation")
+    put(act, "act", "speaking",
+        talk.get("speaking") if isinstance(talk, Mapping)
+        and isinstance(talk.get("speaking"), bool) else None,
+        "state social.scene carries no `conversation.speaking`" if scene else no_scene)
+    spoke = next((t for t in said if t.get("role") == "assistant"
+                  and reply_counts(t.get("speech_outcome"))[1]), None)
+    put(act, "act", "spoke_age_s", _age((spoke or {}).get("ts"), now), no_turn)
+    put(act, "act", "last_turn_age_s", _age((said[0] if said else {}).get("ts"), now), no_turn)
+    attempted = heard_n = 0
+    for turn in said:
+        if turn.get("role") == "assistant" and str(turn.get("ts") or "")[:10] == today:
+            was_attempted, was_heard = reply_counts(turn.get("speech_outcome"))
+            attempted += was_attempted
+            heard_n += was_heard
+    turns_read = "turns" not in failed
+    put(act, "act", "replies_attempted", attempted if turns_read else None, no_turn)
+    put(act, "act", "replies_heard", heard_n if turns_read else None, no_turn)
+    put(act, "act", "replies_capped",
+        (len(turns) >= TURN_CAP and str(turns[-1].get("ts") or "")[:10] == today)
+        if turns_read else None, no_turn)
+
+    #: TOOL CALLS TODAY (UTC), every session's: `tool_calls` has no session
+    #: column, only a `run_id`. `tool_errors_today` counts the rows whose
+    #: `error` is set. Past `TOOL_CAP` rows both are floors and
+    #: `tool_calls_capped` says so.
+    tools_read = "tool_calls" not in failed
+    no_tools = unread("tool_calls", "the tool_calls table did not read")
+    put(act, "act", "tool_calls_today", len(tool_calls) if tools_read else None, no_tools)
+    put(act, "act", "tool_errors_today",
+        sum(1 for c in tool_calls if c.get("error")) if tools_read else None, no_tools)
+    put(act, "act", "tool_calls_capped",
+        len(tool_calls) >= TOOL_CAP if tools_read else None, no_tools)
 
     # ---- remember -------------------------------------------------------
     becoming = state.get("mind.becoming") or {}
@@ -478,6 +1037,16 @@ def overview(store: Any, *, now: float | None = None) -> dict[str, Any]:
     for name in ("people_n",):
         if remember[name] is None:
             absent[f"remember.{name}"] = absent["_table.entities"]
+
+    #: BRIEF 649 SLICE 2: LAST NIGHT'S STEPS, from the stamps that decide
+    #: whether a step runs again (`_night_badge`). `night_date` is the night's
+    #: TARGET date, the day it worked on, as the stamp's key carries it.
+    night = _night_badge(jobs, NIGHTLY_PREFIX) or {}
+    no_night = unread("jobs", f"no `{NIGHTLY_PREFIX}<step>@<date>` row in `jobs`: "
+                              "no nightly step has been stamped in this store")
+    for field, key in (("night_date", "date"), ("night_steps", "steps"),
+                       ("night_ok", "ok"), ("night_failed", "failed")):
+        put(remember, "remember", field, night.get(key), no_night)
 
     # ---- quiet ----------------------------------------------------------
     #: TASK 112 B.5. Both fields here were wrong, in the two different ways this
