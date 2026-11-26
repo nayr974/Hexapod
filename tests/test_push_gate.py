@@ -436,7 +436,8 @@ NOT_CERTIFIED = {
     "docs/": "the record",
     #: top-level prose, which the docs-only rule names explicitly
     "AGENTS.md": "prose", "CLAUDE.md": "prose", "DESIGN-SUMMARY.md": "prose",
-    "REWRITE-PLAN.md": "prose", "RRROBOT-ONDEVICE-REVIEW.md": "prose",
+    "README.md": "prose", "REWRITE-PLAN.md": "prose",
+    "RRROBOT-ONDEVICE-REVIEW.md": "prose",
     #: placeholders: five files, four of them `.gitkeep`, no unit reads them
     "base/": "a placeholder tree for the ROS2 base; nothing serves it",
     #: git's own metadata. NOT prose and NOT nothing -- `.gitignore` decides
