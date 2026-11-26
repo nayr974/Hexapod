@@ -85,8 +85,12 @@ def test_a_diarizer_tag_is_nobody_by_name():
     assert mood.woke_who(None) == "someone"
 
 
-def test_the_app_hook_feels_it_and_names_who_is_present(store):
+def test_the_app_hook_feels_it_and_names_who_is_present(store, monkeypatch):
     t0 = _start(store)
+    # The hook stamps the wake with the app's own clock; it is this test's
+    # instant, not the wall clock's, or before 14:00 local the wake lands
+    # earlier than the anchor's tick and nothing shows.
+    monkeypatch.setattr("brain.app.time", SimpleNamespace(time=lambda: t0 + 60))
     say = SimpleNamespace(known_present=lambda now: ["id:Ryan"])
     app = SimpleNamespace(store=store, mind=SimpleNamespace(say_task=say, config=None))
     Brain._rest_woke(app, mood.WOKE_GROGGY, "voice", "speaker_1")
