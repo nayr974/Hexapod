@@ -52,6 +52,24 @@ judged, so a restart resumes it rather than repeating it, and `done` stops
 it for good. Nothing is deleted: a row is resolved, its reason on the row and
 on the ledger (`curiosity.answered`, one row per judgement).
 
+BRIEF 638c: A REALIZATION HIS ANSWER SETTLES CLOSES WITH IT. After 638's
+pass nineteen rows about the glow stood after "It's a mouse charger":
+fourteen were the loom's realizations -- statements, which 638 only ever
+asked whether his words ANSWER -- and five distinct questions his answer
+does not settle. The loom and reverie rows close to the exchange (sharing
+`topics.MIN_SHARED` content words with it: a long sentence never reaches
+`bind_score`'s floor against a whole exchange) are shown to the same one
+judgement as the robot's own CONCLUSIONS, apart from the questions, and it
+names the ones his words settle or contradict (a told fact outranks an
+inference, decision 214). Each closes through `curiosity.resolve` with his
+words, his turn as its source and `curiosity.SETTLED_WHY` as its reason;
+no fact is written for it (it is not a question he answered) and no lift
+is felt. The loom and reverie are shown what he told on their beats' topic
+(`curiosity.told_block`). Run once over what stands as 638 was: the
+`settle` pass, after 638's, judges his turns again for the realizations
+alone, from the five days of beats before the oldest live one
+(`loom.LIVED_S`), with its own cursor.
+
 Decision 220: it lands live; there is no switch. No counter, timer or cap
 decides anything here: the judgement decides.
 """
@@ -100,6 +118,11 @@ QUESTION_CHARS = 240
 
 PASS_EXCHANGE = "exchange"
 PASS_SWEEP = "sweep"
+#: BRIEF 638c: the one-time pass for the realizations, after 638's.
+PASS_SETTLE = "settle"
+#: The one-time passes, in order; each keeps its cursor under its own name
+#: in `STATE`.
+SWEEPS = (PASS_SWEEP, PASS_SETTLE)
 
 JUDGED = "judged"
 FAILED = "failed"
@@ -114,35 +137,62 @@ SYSTEM = (
     "subject, asks something back, only mentions the topic, or when the "
     "answer is the robot's own guess rather than what he said. A question "
     "that asks something more than his words settle is not answered.\n"
+    "Then the robot's own conclusions may follow, numbered on: statements it "
+    "drew itself, not questions. A conclusion is SETTLED when his words, read "
+    "with the exchange, decide it -- they confirm it, or they contradict it "
+    "(what he says outranks what the robot inferred). It is not settled when "
+    "his words only touch its topic.\n"
     "Answer with `answered`: the numbers of the questions his words answer, "
-    "or an empty list."
+    "and `settled`: the numbers of the conclusions his words settle or "
+    "contradict; either may be an empty list."
 )
 
 
-def schema(n: int) -> dict[str, Any]:
+def schema(n: int, questions: int | None = None) -> dict[str, Any]:
+    """`questions` of the `n` are questions (numbered first); the rest are
+    conclusions (638c). All questions when not given."""
+    q = n if questions is None else questions
     return {
         "type": "object",
         "additionalProperties": False,
-        "required": ["answered"],
+        "required": ["answered", "settled"],
         "properties": {
             "answered": {"type": "array",
-                         "items": {"type": "integer", "minimum": 1, "maximum": max(1, n)}},
+                         "items": {"type": "integer", "minimum": 1, "maximum": max(1, q)}},
+            "settled": {"type": "array",
+                        "items": {"type": "integer", "minimum": q + 1,
+                                  "maximum": max(q + 1, n)}},
         },
     }
 
 
-def validate(reply: Any, n: int) -> list[int] | None:
-    """The 0-based indices his words answer, or None for a reply that is not
-    an answer. Out-of-range numbers are not answers; repeats count once."""
-    if not isinstance(reply, dict) or not isinstance(reply.get("answered"), list):
-        return None
+def _numbers(items: Any, low: int, high: int) -> list[int] | None:
     out: list[int] = []
-    for item in reply["answered"]:
+    for item in items:
         if isinstance(item, bool) or not isinstance(item, int):
             return None
-        if 1 <= item <= n and item - 1 not in out:
+        if low <= item <= high and item - 1 not in out:
             out.append(item - 1)
     return out
+
+
+def validate(reply: Any, n: int,
+             questions: int | None = None) -> tuple[list[int], list[int]] | None:
+    """The 0-based indices his words answer (of the questions) and settle (of
+    the conclusions, 638c), or None for a reply that is not an answer.
+    Out-of-range numbers are not answers; repeats count once; a reply with
+    no `settled` settles nothing."""
+    q = n if questions is None else questions
+    if not isinstance(reply, dict) or not isinstance(reply.get("answered"), list):
+        return None
+    settled = reply.get("settled", [])
+    if not isinstance(settled, list):
+        return None
+    answered = _numbers(reply["answered"], 1, q)
+    closed = _numbers(settled, q + 1, n)
+    if answered is None or closed is None:
+        return None
+    return answered, closed
 
 
 # ------------------------------------------------------------ the exchange
@@ -200,13 +250,18 @@ def robot_before(store: Any, session_id: str, turn_id: int) -> str:
 
 
 def candidates(store: Any, texts: Sequence[str], *, who: str = "",
-               now: float) -> list[tuple[str, dict[str, Any], float]]:
-    """The live curiosities close to the exchange, closest first.
+               now: float, questions: bool = True) -> list[tuple[str, dict[str, Any], float]]:
+    """The live curiosities close to the exchange: the questions closest
+    first, then the realizations (638c) closest first.
 
     The exchange's content words less the speaker's name (`event_referent`'s
     rule: a name shared with every question about him is not a referent),
     against each live topic's question by `bind_score` -- `bind_event`'s own
-    match."""
+    match. A REALIZATION (`curiosity.is_realization`) is a long sentence, and
+    against a whole exchange it never reaches `bind_score`'s floor, so it is
+    close when it shares `topics.MIN_SHARED` content words with it: the
+    judgement, not the match, decides whether his words settle it.
+    `questions=False` takes the realizations alone (the `settle` pass)."""
     from .inner_life import bind_score
 
     referent: set[str] = set()
@@ -215,13 +270,30 @@ def candidates(store: Any, texts: Sequence[str], *, who: str = "",
     referent -= topics.words(who)
     if not referent:
         return []
-    out = []
+    asks, thoughts = [], []
     for key, row in topics.live(store, now):
-        score = bind_score(referent, str(row.get("question") or row.get("text") or ""))
-        if score > 0.0:
-            out.append((key, row, score))
-    out.sort(key=lambda kr: -kr[2])
-    return out
+        question = str(row.get("question") or row.get("text") or "")
+        if curiosity_engine.is_realization(key, row):
+            theirs = topics.words(question)
+            if len(referent & theirs) >= topics.MIN_SHARED:
+                thoughts.append((key, row, topics.score(referent, theirs)))
+        elif questions:
+            score = bind_score(referent, question)
+            if score > 0.0:
+                asks.append((key, row, score))
+    asks.sort(key=lambda kr: -kr[2])
+    thoughts.sort(key=lambda kr: -kr[2])
+    return asks + thoughts
+
+
+def split(pool: Sequence[tuple[str, Mapping[str, Any], float]]) -> int:
+    """How many of the pool are questions: `candidates` puts them first."""
+    return sum(1 for key, row, _score in pool
+               if not curiosity_engine.is_realization(key, row))
+
+
+#: BRIEF 638c: the realizations' section of the prompt.
+CONCLUSIONS_HEAD = "The robot's own conclusions (statements it drew itself, not questions):"
 
 
 def user_message(asked: str, heard: str, said: str,
@@ -232,13 +304,24 @@ def user_message(asked: str, heard: str, said: str,
     lines.append(f"The person said: \"{_clip(heard)}\"")
     if said:
         lines.append(f"The robot replied: \"{_clip(said)}\"")
-    lines.append("")
-    lines.append("The robot's open questions:")
+    q = split(pool)
+    if q:
+        lines.append("")
+        lines.append("The robot's open questions:")
     for n, (_key, row, _score) in enumerate(pool, start=1):
+        if n == q + 1:
+            lines.append("")
+            lines.append(CONCLUSIONS_HEAD)
         question = str(row.get("question") or row.get("text") or "")
         lines.append(f"{n}. {_clip(question, QUESTION_CHARS)}")
     lines.append("")
-    lines.append("Which of these do the person's words answer?")
+    if q == len(pool):
+        lines.append("Which of these do the person's words answer?")
+    elif not q:
+        lines.append("Which of these do the person's words settle or contradict?")
+    else:
+        lines.append("Which questions do the person's words answer, and which "
+                     "conclusions do they settle or contradict?")
     return "\n".join(lines)
 
 
@@ -279,6 +362,28 @@ def close(store: Any, keys: Sequence[str], *, answer: str, turn_id: int,
     return closed
 
 
+def settle(store: Any, keys: Sequence[str], *, answer: str, turn_id: int,
+           now: float) -> list[str]:
+    """BRIEF 638c: close each realization his words settled or contradicted,
+    with his words, his turn as the source and `SETTLED_WHY` as the reason.
+
+    A realization is the robot's own conclusion, not a question he answered:
+    no `fact.*` row is written for it (his answer's fact is the question's)
+    and no lift is felt. A row no longer open is left as it is."""
+    source = f"{curiosity_engine.TOLD_SOURCE_PREFIX}{int(turn_id)}"
+    out: list[str] = []
+    for key in keys:
+        row = curiosity_engine._raw_row(store, key)
+        if key in out or row is None or not curiosity_engine.is_open(row):
+            continue
+        got = curiosity_engine.resolve(
+            store, key, answer, now=now, via=curiosity_engine.ROUTE_ASKED, source=source,
+            why=curiosity_engine.SETTLED_WHY, tell=False, mood=_quiet, emote=_quiet)
+        if got.get("ok"):
+            out.append(key)
+    return out
+
+
 # ------------------------------------------------------------ the faculty
 
 
@@ -302,7 +407,7 @@ class AnswerJudge:
         self.scopes: list[deferrable.DeferrableScope] = []
         self.counters: dict[str, int] = {
             "exchanges": 0, "no_candidates": 0, JUDGED: 0, "answered": 0, "closed": 0,
-            FAILED: 0, "aborted_onset": 0, "aborted_reply": 0, "swept": 0}
+            "settled": 0, FAILED: 0, "aborted_onset": 0, "aborted_reply": 0, "swept": 0}
 
     # -- the two entries --------------------------------------------------
 
@@ -373,7 +478,7 @@ class AnswerJudge:
             #: The reads (every curiosity row, scored) and below the writes (a
             #: resolve re-renders, a sibling scan reads them all again) are on
             #: a worker thread: 618's reason, the loop is the reply's.
-            prepared = await asyncio.to_thread(self.prepare, ex)
+            prepared = await asyncio.to_thread(self.prepare, ex, pass_name=pass_name)
             if prepared is None:
                 return None
             turn_id, heard, asked, pool = prepared
@@ -410,9 +515,11 @@ class AnswerJudge:
             return await asyncio.to_thread(self.apply, ex, turn_id, heard, pool, reply,
                                            error=error, ms=ms, pass_name=pass_name)
 
-    def prepare(self, ex: Exchange) -> tuple[int, str, str, list[Any]] | None:
+    def prepare(self, ex: Exchange, *,
+                pass_name: str = PASS_EXCHANGE) -> tuple[int, str, str, list[Any]] | None:
         """His turn, the robot's line before it, and the curiosities close to
-        the exchange; None when there is nothing to ask."""
+        the exchange; None when there is nothing to ask. The `settle` pass
+        (638c) asks about the realizations alone: the questions had 638's."""
         turn_id, heard = ex.turn_id, ex.heard
         if not turn_id:
             found = his_turn(self.store, ex.run_id)
@@ -421,7 +528,8 @@ class AnswerJudge:
             turn_id, heard = found
         asked = ex.asked if ex.asked is not None else robot_before(
             self.store, ex.session_id, turn_id)
-        pool = candidates(self.store, [heard, ex.said, asked], who=ex.who, now=self.now())
+        pool = candidates(self.store, [heard, ex.said, asked], who=ex.who, now=self.now(),
+                          questions=pass_name != PASS_SETTLE)
         if not pool:
             self.counters["no_candidates"] += 1
             return None
@@ -435,7 +543,7 @@ class AnswerJudge:
             tier=TIER, priority=PRIORITY, deadline_s=DEADLINE_S,
             messages=[{"role": "system", "content": SYSTEM},
                       {"role": "user", "content": user_message(asked, heard, said, pool)}],
-            schema=schema(len(pool)), schema_name="curiosity_answer",
+            schema=schema(len(pool), split(pool)), schema_name="curiosity_answer",
             max_tokens=MAX_TOKENS_BASE + MAX_TOKENS_PER * len(pool),
             temperature=TEMPERATURE, tags={"consumer": CONSUMER})
         return await asyncio.wait_for(self.gateway.complete_json(req), DEADLINE_S + 1.0)
@@ -448,7 +556,7 @@ class AnswerJudge:
               pass_name: str = PASS_EXCHANGE) -> dict[str, Any]:
         """One judgement: what it closed, and its ledger row."""
         now = self.now()
-        picked = None if error else validate(reply, len(pool))
+        picked = None if error else validate(reply, len(pool), split(pool))
         row: dict[str, Any] = {
             "event": LEDGER_EVENT, "at": iso(now), "pass": pass_name, "run_id": ex.run_id,
             "turn": int(turn_id), "candidates": len(pool), "ms": ms, "tier": TIER}
@@ -458,51 +566,70 @@ class AnswerJudge:
             append_ledger(self.store, LEDGER_SOURCE, row, writer=WRITER)
             return row
         self.counters[JUDGED] += 1
-        keys = [pool[i][0] for i in picked]
+        keys = [pool[i][0] for i in picked[0]]
         closed = close(self.store, keys, answer=heard, turn_id=turn_id, now=now) \
             if keys else []
+        #: BRIEF 638c: the realizations his words settled or contradicted.
+        settled = settle(self.store, [pool[i][0] for i in picked[1]], answer=heard,
+                         turn_id=turn_id, now=now) if picked[1] else []
         self.counters["answered"] += len(keys)
         self.counters["closed"] += len(closed)
-        row.update(outcome=JUDGED, answered=keys, closed=closed)
+        self.counters["settled"] += len(settled)
+        row.update(outcome=JUDGED, answered=keys, closed=closed, settled=settled)
         append_ledger(self.store, LEDGER_SOURCE, row, writer=WRITER)
-        if closed:
-            log.info("answers: his turn %s answered %d curiosity(ies); %d closed",
-                     turn_id, len(keys), len(closed))
+        if closed or settled:
+            log.info("answers: his turn %s answered %d curiosity(ies); %d closed, %d "
+                     "realization(s) settled", turn_id, len(keys), len(closed), len(settled))
         return row
 
     # -- the one-time pass (5) ----------------------------------------------
 
     def start_sweep(self) -> asyncio.Task[Any] | None:
-        """Start the one-time pass on the running loop, in a fresh context.
-        Never raises."""
+        """Start the one-time passes on the running loop, in a fresh context:
+        638's, then 638c's. Never raises."""
         try:
             if self.sweep_task is not None and not self.sweep_task.done():
                 return self.sweep_task
             loop = asyncio.get_running_loop()
-            self.sweep_task = loop.create_task(self.sweep(), context=contextvars.Context())
+            self.sweep_task = loop.create_task(self._sweeps(), context=contextvars.Context())
             return self.sweep_task
         except Exception:  # noqa: BLE001 - a pass not started is a pass at the next boot
             log.exception("answers: the one-time pass could not start")
             return None
 
-    def _sweep_state(self) -> dict[str, Any]:
+    async def _sweeps(self) -> None:
+        for pass_name in SWEEPS:
+            await self.sweep(pass_name=pass_name)
+
+    def _sweep_state(self, pass_name: str = PASS_SWEEP) -> dict[str, Any]:
         state = read_state(self.store, STATE) or {}
-        sweep = state.get("sweep")
+        sweep = state.get(pass_name)
         return dict(sweep) if isinstance(sweep, Mapping) else {}
 
-    def _save_sweep(self, sweep: Mapping[str, Any]) -> None:
+    def _save_sweep(self, sweep: Mapping[str, Any], pass_name: str = PASS_SWEEP) -> None:
         state = dict(read_state(self.store, STATE) or {})
-        state["sweep"] = dict(sweep)
+        state[pass_name] = dict(sweep)
         write_state(self.store, STATE, state, writer=WRITER)
 
-    def sweep_turns(self, *, after: int, upto: int | None) -> list[Exchange]:
+    def sweep_turns(self, *, after: int, upto: int | None,
+                    pass_name: str = PASS_SWEEP) -> list[Exchange]:
         """His voice and web turns on the robot's session since the oldest live
         curiosity was born, after `after` and through `upto`, oldest first,
-        each as the hook would have handed it on."""
+        each as the hook would have handed it on.
+
+        BRIEF 638c: the `settle` pass reaches back from the oldest live
+        REALIZATION by the five days of beats it may rest on (`loom.LIVED_S`):
+        a realization is drawn after what he said, so its own birth would
+        start the window past the words that settle it."""
+        from mind.loom import LIVED_S
+
         now = self.now()
-        born = [epoch(r.get("first_seen")) or epoch(r.get("created_at"))
-                for _k, r in topics.live(self.store, now)]
-        born = [b for b in born if b is not None]
+        live = topics.live(self.store, now)
+        if pass_name == PASS_SETTLE:
+            live = [(k, r) for k, r in live if curiosity_engine.is_realization(k, r)]
+        born = [epoch(r.get("first_seen")) or epoch(r.get("created_at")) for _k, r in live]
+        born = [b - LIVED_S if pass_name == PASS_SETTLE else b
+                for b in born if b is not None]
         if not born:
             return []
         where: dict[str, Any] = {"session_id": self.session_id, "role": "user",
@@ -526,10 +653,12 @@ class AnswerJudge:
                 asked=robot_before(self.store, self.session_id, int(turn["id"]))))
         return out
 
-    async def sweep(self) -> dict[str, Any]:
+    async def sweep(self, *, pass_name: str = PASS_SWEEP) -> dict[str, Any]:
         """BRIEF 638 (5): the rule, run once over what stands. Resumes from its
-        cursor; does nothing once done."""
-        sweep = self._sweep_state()
+        cursor; does nothing once done. BRIEF 638c: `pass_name=PASS_SETTLE`
+        is the same, once more, for the realizations alone, under its own
+        cursor."""
+        sweep = self._sweep_state(pass_name)
         if sweep.get("done"):
             return sweep
         if "upto" not in sweep:
@@ -537,25 +666,27 @@ class AnswerJudge:
                                     order="id desc", limit=1)
             sweep = {"upto": int(last[0]["id"]) if last else 0, "through": 0,
                      "judged": 0, "closed": 0, "started": iso(self.now())}
-            self._save_sweep(sweep)
+            self._save_sweep(sweep, pass_name)
         todo = await asyncio.to_thread(self.sweep_turns, after=int(sweep.get("through") or 0),
-                                       upto=int(sweep.get("upto") or 0))
+                                       upto=int(sweep.get("upto") or 0), pass_name=pass_name)
         for ex in todo:
-            row = await self.judge(ex, pass_name=PASS_SWEEP)
+            row = await self.judge(ex, pass_name=pass_name)
             if row is not None:
                 sweep["judged"] = int(sweep.get("judged") or 0) + 1
-                sweep["closed"] = int(sweep.get("closed") or 0) + len(row.get("closed") or ())
+                sweep["closed"] = int(sweep.get("closed") or 0) + len(row.get("closed") or ()) \
+                    + len(row.get("settled") or ())
                 self.counters["swept"] += 1
             sweep["through"] = ex.turn_id
-            self._save_sweep(sweep)
+            self._save_sweep(sweep, pass_name)
         sweep["done"] = True
         sweep["finished"] = iso(self.now())
-        self._save_sweep(sweep)
+        self._save_sweep(sweep, pass_name)
         append_ledger(self.store, LEDGER_SOURCE, {
-            "event": SWEEP_EVENT, "at": sweep["finished"], "upto": sweep.get("upto"),
-            "judged": sweep.get("judged"), "closed": sweep.get("closed")}, writer=WRITER)
-        log.info("answers: the one-time pass judged %s turn(s) and closed %s row(s)",
-                 sweep.get("judged"), sweep.get("closed"))
+            "event": SWEEP_EVENT, "at": sweep["finished"], "pass": pass_name,
+            "upto": sweep.get("upto"), "judged": sweep.get("judged"),
+            "closed": sweep.get("closed")}, writer=WRITER)
+        log.info("answers: the one-time %s pass judged %s turn(s) and closed %s row(s)",
+                 pass_name, sweep.get("judged"), sweep.get("closed"))
         return sweep
 
     def health(self) -> dict[str, Any]:
@@ -566,7 +697,7 @@ class AnswerJudge:
 
 
 __all__ = [
-    "CONSUMER", "LEDGER_EVENT", "LEDGER_SOURCE", "STATE", "SYSTEM", "TIER", "AnswerJudge",
-    "Exchange", "candidates", "close", "his_turn", "robot_before", "schema", "user_message",
-    "validate",
+    "CONCLUSIONS_HEAD", "CONSUMER", "LEDGER_EVENT", "LEDGER_SOURCE", "PASS_SETTLE", "STATE",
+    "SYSTEM", "TIER", "AnswerJudge", "Exchange", "candidates", "close", "his_turn",
+    "robot_before", "schema", "settle", "split", "user_message", "validate",
 ]

@@ -227,10 +227,16 @@ def prepare(store: StoreLike, now: float, spec: Spec = LOOM, *, session_id: str 
     #: from the same record. "" when nothing was raised: the prompt is then
     #: exactly what it was.
     raised = agenda.raised_block(store, now=now)
+    #: BRIEF 638c: AND WHAT HE HAS TOLD IT ON THE BEATS' TOPIC, in his words,
+    #: so it stops circling a question he settled (the glow he said is a
+    #: mouse charger drew fourteen realizations after his answer). "" when he
+    #: told nothing on it: the prompt is then exactly what it was.
+    text = render(beats)
+    told = curiosity.told_block(store, text)
     return Pass(
         spec=spec,
         system=spec.system,
-        user=render(beats) + (f"\n\n{raised}" if raised else ""),
+        user=text + (f"\n\n{told}" if told else "") + (f"\n\n{raised}" if raised else ""),
         beats=beats,
         expired=expired,
         max_tokens=spec.max_tokens,

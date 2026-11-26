@@ -1141,6 +1141,89 @@ def siblings(store: StoreLike, key: str, *,
     return out
 
 
+# ------------------------------------------- BRIEF 638c: what he told settles
+
+#: The reason a realization closes with what he told it: settled by his
+#: words, or contradicted by them (a told fact outranks an inference,
+#: decision 214).
+SETTLED_WHY = "settled by what he told me"
+TOLD_HEAD = "## What he has told me"
+#: The told answers shown on the beats' topic, newest first.
+TOLD_SHOWN = 6
+TOLD_CHARS = 200
+
+
+def is_realization(key: str, row: Mapping[str, Any] | None) -> bool:
+    """BRIEF 638c: a loom or reverie row -- the robot's own conclusion, a
+    statement, not a question he could answer. The writer's `kind` answers
+    first, the key's prefix only for a row written before the field
+    (`residents.is_arm`'s rule)."""
+    from .residents import (
+        CURIOSITY_PREFIX,
+        FACULTY_PREFIXES,
+        KIND_FROM_FIELD,
+        KIND_LOOM,
+        KIND_REVERIE,
+        curiosity_kind,
+    )
+
+    kinds = (KIND_LOOM, KIND_REVERIE)
+    kind, source = curiosity_kind(row)
+    if source == KIND_FROM_FIELD:
+        return kind in kinds
+    body = key[len(CURIOSITY_PREFIX):] if key.startswith(CURIOSITY_PREFIX) else key
+    #: The owner's prefixes (289: no second copy), the two faculties' own.
+    return body.startswith(tuple(p for p in FACULTY_PREFIXES if p.rstrip("-") in kinds))
+
+
+def told_on(store: StoreLike, text: str, *,
+            rows: Sequence[tuple[str, Mapping[str, Any]]] | None = None
+            ) -> list[tuple[str, Mapping[str, Any]]]:
+    """BRIEF 638c: the questions he answered ON THE TOPIC OF `text`, newest
+    first: his answer and its question share at least `topics.MIN_SHARED`
+    content words with it. A realization his words settled is not one (it
+    is the robot's conclusion, not his answer)."""
+    from . import topics
+
+    mine = topics.words(text)
+    if len(mine) < topics.MIN_SHARED:
+        return []
+    pool = read_curiosities(store) if rows is None else rows
+    out = []
+    for key, row in pool:
+        if not isinstance(row, Mapping) or not answered_by_him(row) \
+                or is_realization(str(key), row):
+            continue
+        held = topics.words(row.get("question") or "") | topics.words(row.get("answer") or "")
+        if len(mine & held) >= topics.MIN_SHARED:
+            out.append((str(key), row))
+    out.sort(key=lambda kr: -(epoch(kr[1].get("resolved_at")) or 0.0))
+    return out
+
+
+def told_block(store: StoreLike, text: str, *, limit: int = TOLD_SHOWN) -> str:
+    """BRIEF 638c: THE LOOM AND REVERIE ARE SHOWN WHAT HE TOLD ON THE TOPIC
+    OF THEIR BEATS, in his words, so a thought does not circle a question he
+    has settled or contradict his answer. "" when he told nothing on it (the
+    prompt is then as it was). Never raises."""
+    try:
+        got = told_on(store, text)[:limit]
+    except Exception:  # noqa: BLE001 - a missing block never costs the pass
+        log.warning("curiosity: the told block was not built", exc_info=True)
+        return ""
+    if not got:
+        return ""
+    lines = [f"- {truncate(str(r.get('question') or '').strip(), TOLD_CHARS)} -- he said: "
+             f"\"{truncate(str(r.get('answer') or '').strip(), TOLD_CHARS)}\""
+             for _k, r in got]
+    return "\n".join([
+        TOLD_HEAD,
+        "He settled these himself. What he said outranks what you inferred: do "
+        "not wonder them again or conclude against his answer.",
+        *lines,
+    ])
+
+
 @row_writer
 def _stamp_refractory(store: StoreLike, key: str, question: str, now: float) -> None:
     """#31's slug+tokens entry, cap 40, oldest dropped."""
@@ -1444,6 +1527,7 @@ __all__ = [
     "habituate",
     "habituation",
     "habituation_factor",
+    "is_realization",
     "keywords",
     "open_rows",
     "armed",
@@ -1453,6 +1537,8 @@ __all__ = [
     "retire",
     "siblings",
     "spike",
+    "told_block",
+    "told_on",
 ]
 
 

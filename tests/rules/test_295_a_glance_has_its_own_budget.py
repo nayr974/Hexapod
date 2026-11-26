@@ -1011,6 +1011,10 @@ EXPECTED_SITES = {
     #: BRIEF 638: a glance is no sibling of a question he answered.
     ("mind/src/mind/curiosity.py", "siblings", "is_glance"):
         "638: an answer closes the open siblings of its question, never a glance",
+    #: BRIEF 638c: a loom or reverie row is the robot's own conclusion,
+    #: settled by what he told it rather than answered.
+    ("mind/src/mind/curiosity.py", "is_realization", "curiosity_kind"):
+        "638c: a realization his answer settles closes with it",
     #: BRIEF 449: a glance with no route of its own resolves by looking, and
     #: the asked route closes a question, never an arm (440's rule).
     ("mind/src/mind/pursuit.py", "route_of", "is_glance"):
@@ -1057,6 +1061,7 @@ EXPECTED_READS = {
     ("mind/src/mind/agenda.py", "resolve_asked", "is_arm"): 1,
     ("mind/src/mind/curiosity.py", "near_open", "is_glance"): 1,
     ("mind/src/mind/curiosity.py", "siblings", "is_glance"): 1,
+    ("mind/src/mind/curiosity.py", "is_realization", "curiosity_kind"): 1,
     ("mind/src/mind/pursuit.py", "route_of", "is_glance"): 1,
     ("mind/src/mind/pursuit.py", "asked_rows", "is_arm"): 1,
     ("mind/src/mind/pursuit.py", "route_of", "is_arm"): 1,
