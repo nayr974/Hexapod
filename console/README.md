@@ -56,9 +56,9 @@ console had two of something, the Organism's is the one that stayed.
 
 | mode | tabs | notes |
 |---|---|---|
-| **Home** | Organism, World, Perceive, Feel, Think, Act, Remember | the map and the six domain pages. Room, Faults, Affect, Route, Speech and Nights are a domain section's own page (`nav: false`); their old `#/room`-style addresses still land, drawn under the map |
+| **Home** | Organism, World, Perceive, Feel, Think, Act, Remember | the map and the six domain pages. Room, Faults, Affect, Route, Speech, Nights, Topic pages and Soul are a domain section's own page (`nav: false`); their old `#/room`-style addresses still land, drawn under the map |
 | **Live** | Overview, Transcript, Prompt, Ledgers | the debugging wall. Transcript is the view `#/live` (`GET /api/events`, `/api/turns`, `/api/runs`, the gate trace) |
-| **Settings** | Robot, People, Speakers, Voice, Hearing, Danger, Jobs, Knobs, Health | every control is here or in the top bar; the Robot page's "Not built here" card names what is still not built |
+| **Settings** | Robot, People, Speakers, Voice, Hearing, Danger, Jobs, Knobs, Health | the switchboard: every control is here. Since brief 649 (decision 250) a setting is ALSO edited beside the faculty it tunes, through the same component; Danger, the units' start, stop and restart, and the token are here alone. The Robot page's "Not built here" card names what is still not built |
 
 One of each, since task 117:
 
@@ -75,6 +75,16 @@ One of each, since task 117:
   Health. Tier A, Tier B, TTS and STT are read at the addresses the brain's
   config names, and have no buttons (task 118);
 - **a mute and volume**: the top bar;
+- **a knob control**: `knobTable()`. Settings › Knobs draws every declared knob
+  through it, and a faculty's page draws the few that tune it (the section's
+  `knobs`): one editor, one `PUT /api/knobs/{name}`, and a `knob` event on the
+  stream redraws the value in both (brief 649, decision 250);
+- **a gate trace**: `gateRows()` and `gateTrace()`, on Live › Transcript and on
+  Perceive › Was that for me?;
+- **an outside-services table**: `integrationsTable()`, on Live › Overview and
+  on Act › Tools;
+- **an inner-life fetch**: `innerLife()`, for the chat, Live's transcript and
+  the two Think cards;
 - **a health dot**: the top bar's, the worst of every reading `/api/health`
   carries (brain, store, units, engines), polled on every page, with a
   popover listing each (task 120);
@@ -97,7 +107,7 @@ Home is RRRobot's web2 console as it was built, not as its spec listed it
 |---|---|
 | `#/home` | the map (WORLD, PERCEIVE, FEEL, THINK, ACT, REMEMBER), and under every node a column of summaries, one per child page |
 | `#/<domain>` | the map with that node active and one column per child page hanging off it |
-| `#/<domain>/<page>` | a child page: the map as the way back, the sibling pages, the section in full with its raw JSON, and where one exists the full page (Room, Faults, Affect, Route, Prompt, Transcript, Speech, Nights) |
+| `#/<domain>/<page>` | a child page: the map as the way back, the sibling pages, the section in full with its raw JSON, the settings that tune it, and where one exists the full page (Room, Faults, Affect, Route, Prompt, Transcript, Speech, Nights, Topic pages, Soul; and the Settings pages People, Hearing, Speakers, Voice and Jobs) |
 | `#/world/obj/<key>`, `#/world/person/<key>`, `#/think/<mind domain>` | entity and mind domain pages, under the map |
 
 A dot travelling a wire is a message between two layers, drawn from the event
@@ -106,6 +116,53 @@ between two overview polls; the stream has no `perception` or `mood`
 producer, and the page says so. A summary whose content changes flashes and
 sends a dot up to its node. Summaries carry counts, labels, ages and shapes,
 never his words; the pages that show text are the ones that always have.
+
+### Three levels (brief 649, decisions 248 and 250)
+
+Ryan: "All robot functions should live on the Organism view. As much as
+possible should live on all three levels, in different levels of detail." So
+every section of the `DOMAINS` table is a **page**, has a **card** (its
+summary) and names the **figure on the map** that carries it:
+
+| in a section | what it says |
+|---|---|
+| `fig: "<row>"` | the map row that carries this card, one the overview poll feeds (`NODES[...].rows`, read through `CELL`) |
+| `fig: ["<row>", from]` | a map row this card feeds from its own read (`NODES[...].fed`): drawn on Home, every two minutes with the cards, where `/api/overview` serves no reading yet |
+| `nofig: "<why>"` | a card with no figure, with its reason. Two, held by name in the test: Soul and Kinds of thought |
+| `was: [...]` | the addresses of the cards this one took in, which still land here |
+| `knobs: [...]` | the settings that tune this faculty, drawn on its page by `knobTable()` |
+| `view`, `also` | pages already built for it, drawn under the card by their own `render` (the same component Live or Settings draws) |
+| `over`, `under`, `gload` | the live rows from the poll, a slower part under them, and the read that part needs |
+
+`test_every_page_under_home_has_a_card_and_a_map_figure` fails on a section
+with no figure, a figure with no feeder, a `nav: false` page under no card, or
+a kind of thought with no card.
+
+The cards, by stage (old addresses in brackets still land):
+
+| stage | cards |
+|---|---|
+| World | Room, Objects, People (also Settings › People) |
+| Perceive | Camera, Describes, Hearing (also Settings › Hearing and Speakers), Was that for me? (the four gate settings beside it; also Live's gate trace), Faults |
+| Feel | Mood (`mood-now`, `valence`, `arousal`), What moved it, Drives, Rest, Opinions |
+| Think | Decisions, Its own thinking, Noticed, Curiosities, Reverie, Preoccupation (`preoccupation-row`), Goals, Beliefs, Intentions, Tasks, Rhythm (`rhythm-row`), What it was told (the reply settings beside it), Soul, Kinds of thought (`domains`) |
+| Act | Conversation, Speech today, Runs, Speed (`first-sound`, `time-to-first-token`, `total-run-time`, `where-the-time-went`), Voice and sounds (also Settings › Voice; the sound levels beside it), Mute, Head and gaze (`body-pose`), Movement limits (also Settings › Health's Body card), Tools (also Live › Overview's Integrations) |
+| Remember | Last night (the Nights page; also Settings › Jobs), Becoming, Episodes (`chapters`), People, Topic pages, Links, Store (the recall time limit beside it) |
+
+A card for a faculty whose switch is off in the running brain says "switched
+off", read from `/api/health` or `/api/knobs` and never assumed; a reading
+that is not served says which gap of the plan
+(`docs/tasks/drafts/console-organism-refinement.md` section 7) it waits on.
+The loose Quiet card is gone: what it read is on Mute, Rest and Was that for
+me?.
+
+More of the stream moves the map than before: something `noticed` and a pass
+on the robot's own session ring Think (a pass used to draw a reply being
+kept), a `job` row flashes Remember, a `knob` flashes the stage whose card
+draws that setting, and an `integration` flashes Act. The Act stage turns red
+when the last run's state is `ERROR`, the store's own word for it. The
+session chip in the top bar is filled by the health dot's read on every
+page.
 
 `bench/114/cloud/look.mjs` renders every page headless against a seeded and
 an empty throwaway brain (`look_server.py`, loopback only); it uses node, which
@@ -122,7 +179,8 @@ On every page (task 114 Part D, Ryan 2026-09-29):
 The frame is shown as a `blob:` URL, so the CSP's `img-src` carries `blob:`;
 before that, the Room view's thumbnail was refused and had never shown.
 
-Settings also holds (task 116):
+Settings also holds (task 116). People, Speakers, Voice and Hearing are drawn
+under their stages as well since brief 649, by the same view:
 
 | page | what |
 |---|---|

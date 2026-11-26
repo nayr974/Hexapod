@@ -174,7 +174,10 @@ def test_the_route_the_card_reads_is_behind_the_token(client) -> None:
 @pytest.fixture()
 def card() -> str:
     source = BUNDLE.read_text(encoding="utf-8")
-    return code(source.split('["Reverie", {', 1)[1].split('["Rhythm row"', 1)[0])
+    #: BRIEF 649: the card after Reverie is Preoccupation now (the Rhythm row
+    #: card folded into Rhythm), and a missing marker cuts nothing at all.
+    assert '["Preoccupation"' in source
+    return code(source.split('["Reverie", {', 1)[1].split('["Preoccupation"', 1)[0])
 
 
 def test_the_reverie_card_reads_the_domain_route_and_filters_nothing(
