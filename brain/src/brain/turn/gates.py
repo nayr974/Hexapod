@@ -112,6 +112,7 @@ from ..row_keys import (
     FLOOR_INERT_EVENT,
     ROOM_CAMERA_OK,
     ROOM_IDENTITY_STATES,
+    ROOM_LAST_PRESENT_TS,
     ROOM_STATE_KEY,
     ROOM_UNKNOWNS,
     SWALLOWED_SITE_GATE_ADDRESSED,
@@ -2804,8 +2805,9 @@ class GateStack:
         held present -- `held` when the room's tri-state names somebody
         (perception's `identity_states`: a face lost within its linger is
         `uncertain`, not gone; rulings 94, 103), `recent-presence-grace`
-        within `presence_grace_s` of a present reading (`engine.py:469-479`:
-        one stale sample "must never deafen a live conversation") -- and
+        within `presence_grace_s` of the last frame that showed anyone
+        (652a: the row's `last_present_ts`, or a turn's own present reading;
+        `engine.py:469-479`: one stale sample "must never deafen a live conversation") -- and
         only then `nobody-visible`. Never raises: a fault is `fail-open`,
         which is not empty.
         """
@@ -2819,7 +2821,18 @@ class GateStack:
             held = room.get(ROOM_IDENTITY_STATES) if isinstance(room, Mapping) else None
             if isinstance(held, Mapping) and held:
                 return ROOM_HELD
-            if (wall - self._presence_last_seen) < self.config.presence_grace_s:
+            #: 652a: THE GRACE COUNTS FROM THE LAST FRAME THAT SHOWED HIM --
+            #: the row's own `last_present_ts` (perception's wall stamp of the
+            #: last fresh frame that counted anyone, `perception/room.py`),
+            #: read off the row already in hand, so it costs no store read.
+            #: Before, the only stamp was a TURN that read the room present,
+            #: so a man in view and quiet for minutes had none and the first
+            #: glance away refused his next line (21 such since 643 went live).
+            last = self._presence_last_seen
+            framed = _epoch(room.get(ROOM_LAST_PRESENT_TS)) if isinstance(room, Mapping) else None
+            if framed is not None and framed > last:
+                last = framed
+            if (wall - last) < self.config.presence_grace_s:
                 return "recent-presence-grace"
             return ROOM_NOBODY
         except Exception as exc:
