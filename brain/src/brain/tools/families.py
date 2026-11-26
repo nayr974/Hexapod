@@ -68,7 +68,7 @@ _BUILDERS: dict[str, Any] = {
 
 def build_core_families(
     config: ToolsConfig, *, have_store: bool = True, have_gateway: bool = True,
-    camera_look_ms: float | None = None,
+    camera_look_ms: float | None = None, camera_close_look: Any = None,
 ) -> dict[str, list[Tool]]:
     """The families this configuration can build, in `CORE_FAMILIES` order.
 
@@ -76,6 +76,7 @@ def build_core_families(
     slice's "what tools would this brain have") can ask without mutating a
     registry. `camera_look_ms` is brief 430's boot read
     (`camera.look_median_ms`); None is "no look recorded".
+    `camera_close_look` is brief 651's `CloseLook` (or a reader of one).
     """
     built: dict[str, list[Tool]] = {}
     wanted = [name for name in CORE_FAMILIES if name in config.families]
@@ -90,7 +91,8 @@ def build_core_families(
             log.info("tools: family %s not registered (no store)", name)
             continue
         if name == "camera":
-            built[name] = list(builder(config, look_ms=camera_look_ms))
+            built[name] = list(builder(config, look_ms=camera_look_ms,
+                                       close_look=camera_close_look))
         else:
             built[name] = list(builder(config))
     return built
@@ -98,7 +100,7 @@ def build_core_families(
 
 def register_core_families(
     registry: ToolRegistry, *, store: Any, gateway: Any, config: Any,
-    camera_look_ms: float | None = None,
+    camera_look_ms: float | None = None, camera_close_look: Any = None,
 ) -> list[str]:
     """Register camera, deep_think, enrolment, memory and web. Returns the names.
 
@@ -110,7 +112,7 @@ def register_core_families(
     resolved = ToolsConfig.resolve(config)
     built = build_core_families(
         resolved, have_store=store is not None, have_gateway=gateway is not None,
-        camera_look_ms=camera_look_ms,
+        camera_look_ms=camera_look_ms, camera_close_look=camera_close_look,
     )
     registered: list[str] = []
     for name, tools in built.items():

@@ -8,7 +8,7 @@ Section 0 is printed by `tools/tool_inventory.py --write` and held equal to the 
 <!-- tool-inventory:begin -->
 | Tool | What the model is told (first sentence) | Timeout | Called on | Brief |
 |---|---|---|---|---|
-| `camera` | Look through the robot's eyes: take one frame from the camera now and return a detailed description of what is in it -- every person and what they are doing, the objects and where they sit, any readable text, the setting and the light. | 32 s | voice turn, inner life | - |
+| `camera` | Look through the robot's eyes: take one frame from the camera now and return a detailed description of what is in it -- every person and what they are doing, the objects and where they sit, any readable text, the setting and the light. | 36 s | voice turn, inner life | - |
 | `deep_think` | Think a hard question through properly: one slow, deliberate pass with reasoning switched on and room to use it. | 215 s | voice turn | - |
 | `enrol_face` | Registers the face currently in view under a name. | 10 s | voice turn | - |
 | `recall_memory` | Search your own memory on purpose, when the automatic recall has not already given you what you need. | 10 s | voice turn, inner life | - |

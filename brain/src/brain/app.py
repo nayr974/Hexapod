@@ -2646,9 +2646,16 @@ class Brain:
             log.warning("tools: no core families (%s)", exc)
             self.tool_families = []
         else:
+            #: BRIEF 651: the camera's closer look, bound to the gaze relay and
+            #: the look tap by READERS -- both are built further down.
+            from .body.close_look import CloseLook
+
+            self.close_look = CloseLook(self.store, relay=lambda: self.gaze_relay,
+                                        tap=lambda: self.look_at)
             self.tool_families = register_core_families(
                 self.tools, store=self.store, gateway=self.gateway, config=cfg,
                 camera_look_ms=self.camera_look_ms,
+                camera_close_look=self.close_look,
             )
             log.info(
                 "tools: %d core famil%s registered (%s), %d tool(s): %s",

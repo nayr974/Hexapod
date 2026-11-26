@@ -433,6 +433,10 @@ class LookAtTap:
         self._text: OrderedDict[str, str] = OrderedDict()
         #: run_ids that have already spent their one look.
         self._looked: set[str] = set()
+        #: BRIEF 651: run_id -> the `look_at` this run's tag sent, until the
+        #: run's terminal. A bare `camera` later in the same reply photographs
+        #: what this look turned to (`look_of`).
+        self._sent: dict[str, Frame] = {}
         self.asks = 0
         self.sent = 0
         self.unresolved = 0
@@ -465,6 +469,7 @@ class LookAtTap:
             # for, it has asked.
             self._text.pop(run_id, None)
             self._looked.discard(run_id)
+            self._sent.pop(run_id, None)
             return
         if kind != "assistant_delta" or not run_id or run_id in self._looked:
             return
@@ -476,6 +481,7 @@ class LookAtTap:
         while len(self._text) > self.max_runs:
             dropped, _ = self._text.popitem(last=False)
             self._looked.discard(dropped)
+            self._sent.pop(dropped, None)
         ref = self._first_look(text)
         if ref is None:
             return
@@ -494,7 +500,19 @@ class LookAtTap:
         self.sent += 1
         log.info("look_at: [LOOK:%s] -> %s deg (%s) on run %s",
                  ref, frame_out["yaw_deg"], frame_out["kind"], run_id)
+        self._sent[run_id] = frame_out
         self.downstream(session_id, frame_out)
+
+    def look_of(self, run_id: str) -> Frame | None:
+        """BRIEF 651: the `look_at` this run's `[LOOK:]` sent, or None.
+
+        Asked by `camera` with no target: a reply that tagged a look and then
+        called the camera photographs what the look turned to. None for a run
+        with no look, one whose look resolved to nothing, and one past its
+        terminal.
+        """
+        frame = self._sent.get(str(run_id or ""))
+        return None if frame is None else dict(frame)
 
     @staticmethod
     def _first_look(text: str) -> str | None:

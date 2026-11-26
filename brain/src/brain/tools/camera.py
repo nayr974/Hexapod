@@ -481,7 +481,9 @@ DESCRIPTION_TEMPLATE = (
     "takes {look} and the person waits through "
     "them, so say a short line before you call it. Set detail=true "
     "only when asked to look closely at something small or to read text in "
-    "the scene."
+    "the scene. To look at a thing, pass it as target and the head turns "
+    "to it and holds there until the frame is taken; do not turn first and "
+    "then call."
 )
 
 
@@ -509,6 +511,18 @@ PARAMETERS: Mapping[str, Any] = {
                 "Look closely, with the larger model. Only when the person "
                 "has asked you to read something in the scene or to examine "
                 "something small; it is slower. Default false."
+            ),
+        },
+        #: BRIEF 651 (decision 252): the closer look. Validated at the
+        #: boundary by `close_look.CloseLook.resolve`; a name that is none of
+        #: the three forms is refused before anything moves.
+        "target": {
+            "type": "string",
+            "description": (
+                "Optional: what to turn to and hold the head on until the "
+                "frame is taken -- an object name from your Room model "
+                "roster, a person who is here, or left, right, up, down, "
+                "front. Omit to take the frame where the head is."
             ),
         },
     },
@@ -627,9 +641,17 @@ def describe_messages(jpeg: bytes, question: str) -> list[dict[str, Any]]:
     ]
 
 
+def _looked_at(aimed: Any, pointed: dict[str, Any] | None,
+               result: dict[str, Any]) -> dict[str, Any]:
+    """BRIEF 651: every result of an aimed look says what it was aimed at."""
+    if aimed is not None and pointed is not None:
+        result["pointed"] = pointed
+    return result
+
+
 def build(
     config: ToolsConfig, *, transport: httpx.AsyncBaseTransport | None = None,
-    look_ms: float | None = None,
+    look_ms: float | None = None, close_look: Any = None,
 ) -> list[Tool]:
     """The camera family: one tool.
 
@@ -639,10 +661,46 @@ def build(
     `look_ms` is brief 430's median (`look_median_ms`), read once at boot by
     the caller; it fixes the description's duration and `expected_s` for the
     life of this `Tool`. None is "no look recorded".
+
+    `close_look` is BRIEF 651's `brain.body.close_look.CloseLook`, or a
+    zero-argument reader of one (late-bound: `brain/app.py` builds the gaze
+    relay after the tools). None: no head to turn, and a `target` is refused.
     """
+    from ..body import close_look as cl
+    from ..body.gaze_relay import (
+        LOOK_ENDED_CANCELLED,
+        LOOK_ENDED_FAILED,
+        LOOK_ENDED_FRAME,
+        LOOK_ENDED_VOICE,
+    )
     from ..gateway import CompletionRequest
 
+    def _close() -> Any:
+        if close_look is None or isinstance(close_look, cl.CloseLook):
+            return close_look
+        try:
+            return close_look()
+        except Exception:  # noqa: BLE001 - a reader never stops a look
+            return None
+
     async def camera(arguments: Mapping[str, Any], ctx: Any) -> dict[str, Any]:
+        # BRIEF 651: THE TARGET IS CHECKED FIRST, at the boundary, and a bad
+        # one is refused before anything moves or any frame is taken.
+        looker = _close()
+        aim = None
+        source = "target"
+        if "target" in arguments and arguments.get("target") is not None:
+            if looker is None or looker.relay() is None:
+                return {"ok": False, "refused": True,
+                        "error": "the head cannot be turned from here; call "
+                                 "camera without a target"}
+            aim, why = looker.resolve(arguments.get("target"))
+            if aim is None:
+                return {"ok": False, "refused": True, "error": why}
+        elif looker is not None and looker.relay() is not None:
+            # (2) THE OLD ORDER: a `[LOOK:]` this reply sent, then a bare call.
+            aim = looker.from_tag(getattr(ctx, "run_id", "") or "")
+            source = "look"
         question = str(arguments.get("question") or "").strip()
         # `detail` is the one argument that changes where the frame goes. Only
         # a literal `true` counts: the model writes `"detail": "false"` often
@@ -658,11 +716,43 @@ def build(
         # opens while it is out.
         onset_writer = speech_onset.writer()
         _busy_at_start, onset_seq, _state_at_start = onset_state(onset_writer)
-        t0 = time.monotonic()
+        pointed: dict[str, Any] | None = None
+        settle = None
+        if aim is not None:
+            # BRIEF 651: TURN, HOLD, WAIT FOR THE MEASURED HEAD, FRAME,
+            # RELEASE. The hold's wire TTL is this call's own deadline (the
+            # registry's), the backstop for a brain that dies mid-act; the
+            # release below is the event that ends it.
+            settle = await looker.arm(aim, ttl_ms=int(float(ctx.timeout_s) * 1000))
+
+        def heard() -> dict[str, Any] | None:
+            busy, seq, state = onset_state(onset_writer)
+            return state if is_new_onset(busy, seq, onset_seq) else None
+
+        ended = LOOK_ENDED_CANCELLED
         try:
-            frame = await fetch_frame(config, transport=transport)
-        except CameraError as exc:
-            return {"ok": False, "error": str(exc)}
+            if settle is not None:
+                waited = await looker.wait(settle, voice=heard,
+                                           bound_s=config.camera_fetch_timeout_s)
+                pointed = settle.pointed(source=source)
+                if waited.voice is not None:
+                    ended = LOOK_ENDED_VOICE
+                    log.info("camera: close look %s before the frame (%s)",
+                             REASON_ABORTED_VOICE, waited.voice)
+                    return _looked_at(aim, pointed,
+                                      aborted_result(waited.voice, look_ms=0))
+            t0 = time.monotonic()
+            try:
+                frame = await fetch_frame(config, transport=transport)
+            except CameraError as exc:
+                ended = LOOK_ENDED_FAILED
+                return _looked_at(aim, pointed, {"ok": False, "error": str(exc)})
+            ended = LOOK_ENDED_FRAME
+        finally:
+            # ONE RELEASE, on the event that ended the hold: the frame, the
+            # fetch failing, his voice, or the call cancelled under it.
+            if settle is not None:
+                looker.release(ended)
         fetch_ms = int((time.monotonic() - t0) * 1000)
 
         t1 = time.monotonic()
@@ -675,7 +765,8 @@ def build(
             )
         except Exception as exc:  # noqa: BLE001 - a bad frame is a fact, not a crash
             log.warning("camera frame would not decode", exc_info=True)
-            return {"ok": False, "error": f"camera frame would not decode: {exc}"}
+            return _looked_at(aim, pointed,
+                              {"ok": False, "error": f"camera frame would not decode: {exc}"})
         downscale_ms = int((time.monotonic() - t1) * 1000)
 
         t2 = time.monotonic()
@@ -688,7 +779,7 @@ def build(
         if is_new_onset(busy, seq, onset_seq):
             log.info("camera: look %s before the describe went out (%s)",
                      REASON_ABORTED_VOICE, state)
-            return aborted_result(state, look_ms=0)
+            return _looked_at(aim, pointed, aborted_result(state, look_ms=0))
         look = asyncio.ensure_future(
             ctx.gateway.complete(
                 CompletionRequest(
@@ -734,19 +825,21 @@ def build(
             state = watch.result()
             log.info("camera: look %s after %d ms on tier %s (%s)",
                      REASON_ABORTED_VOICE, describe_ms, tier, state)
-            return aborted_result(state, look_ms=describe_ms)
+            return _looked_at(aim, pointed, aborted_result(state, look_ms=describe_ms))
         try:
             completion = look.result()
         except asyncio.CancelledError:
             raise
         except Exception as exc:  # noqa: BLE001 - fail-soft, `camera.py:1-11`
             log.warning("camera describe call failed", exc_info=True)
-            return {"ok": False, "error": f"could not look: {type(exc).__name__}: {exc}"}
+            return _looked_at(aim, pointed, {
+                "ok": False, "error": f"could not look: {type(exc).__name__}: {exc}"})
 
         description = (completion.text or "").strip()
         if not description:
-            return {"ok": False, "error": "the frame came back with no description"}
-        return {
+            return _looked_at(aim, pointed, {
+                "ok": False, "error": "the frame came back with no description"})
+        return _looked_at(aim, pointed, {
             "ok": True,
             "description": description,
             "tier": tier,
@@ -758,7 +851,7 @@ def build(
                 f"fetch {fetch_ms} ms, downscale {downscale_ms} ms, "
                 f"look {describe_ms} ms on tier {tier}"
             ),
-        }
+        })
 
     return [
         Tool(
@@ -768,7 +861,9 @@ def build(
             executor=camera,
             # The fetch and the describe call each carry their own budget; the
             # registry's timeout is the backstop over both plus the decode.
-            timeout_s=config.camera_fetch_timeout_s + config.camera_deadline_s + 3.0,
+            # BRIEF 651: and the head's turn, bounded by the fetch's own budget.
+            timeout_s=(2.0 * config.camera_fetch_timeout_s
+                       + config.camera_deadline_s + 3.0),
             family=FAMILY,
             read_only=True,
             # Task 12, closing addition 3: over `SLOW_TOOL_S`, so the engine

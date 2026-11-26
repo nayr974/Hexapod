@@ -217,7 +217,11 @@ __all__ = [
     "GAZE_HOLD_EXPIRED",
     "GAZE_HOLD_FLAG",
     "GAZE_HOLD_GLANCES",
+    "GAZE_HOLD_ENDED",
     "GAZE_HOLD_LEFT_S",
+    "GAZE_HOLD_REASON",
+    "GAZE_HOLD_REASON_CONVERSATION",
+    "GAZE_HOLD_REASON_LOOK",
     "GAZE_HOLD_RELEASE",
     "GAZE_HOLD_WRITES",
     "BODY_GAZE_DROP_EVENT",
@@ -3732,9 +3736,19 @@ GAZE_HOLD_EXPIRED = "expired"
 GAZE_HOLD_FLAG = "conversation"
 #: Glances spent in this episode at the edge.
 GAZE_HOLD_GLANCES = "glances"
+#: BRIEF 651: WHICH HOLD. `conversation` is 378's hold on the person he is
+#: talking with; `look` is the camera's closer look, held on a thing from the
+#: turn to the frame (`GazeRelay.hold_look`).
+GAZE_HOLD_REASON = "reason"
+GAZE_HOLD_REASON_CONVERSATION = "conversation"
+GAZE_HOLD_REASON_LOOK = "look"
+#: BRIEF 651: on a look's release, the event that ended it (`frame`, `failed`,
+#: `voice`, `cancelled`); null on every arm and on a conversation release.
+GAZE_HOLD_ENDED = "ended"
 GAZE_HOLD_WRITES: frozenset[str] = frozenset({
     EVENT, GAZE_HOLD_EDGE, GAZE_HOLD_EPISODE, GAZE_HOLD_LEFT_S,
     GAZE_HOLD_EXPIRED, GAZE_HOLD_FLAG, GAZE_HOLD_GLANCES,
+    GAZE_HOLD_REASON, GAZE_HOLD_ENDED,
 })
 
 BODY_EVENTS: frozenset[str] = frozenset({

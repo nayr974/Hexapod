@@ -768,6 +768,54 @@ class ConversationHold:
         }
 
 
+# =========================================================================
+# BRIEF 651: THE CLOSER LOOK HOLDS THE HEAD ON A THING UNTIL THE FRAME
+# =========================================================================
+#
+# Decision 252 (Ryan, 2026-11-26: "The robot tries to look at objects, and
+# then use its camera, but by the time the camera activates the head usually
+# turns back to the person it's tracking ... should hold the gaze until the
+# camera picture is taken"). `camera(target=...)` -- or a bare `camera` after
+# a `[LOOK:]` of the same reply -- turns the head here and holds it here for
+# the whole act: contract 4.10.3's `gaze.hold` goes to the body (it outranks
+# the body's tracker and every attention target, `GazeConsumer`'s branch 1),
+# and while it stands this relay pushes NO other gaze frame (perception's
+# faces and holds, the policy's explore and orient targets) and `set_policy`
+# refuses every writer. One hold, armed and released here, one
+# `body.gaze_hold` row per edge with `reason: look`.
+#
+# IT HAS NO TIMER (decisions 83, 187). It ends on the frame, on the camera
+# failing, or on his voice (`brain/tools/camera.py`, which owns the act). The
+# hold frame's `ttl_ms` is the camera call's own deadline, the backstop
+# invariant 17 requires of every hold on the wire for a brain that died
+# mid-act; a living brain releases it on its event long before.
+
+#: `GAZE_HOLD_ENDED` values on a look's release row.
+LOOK_ENDED_FRAME = "frame"
+LOOK_ENDED_FAILED = "failed"
+LOOK_ENDED_VOICE = "voice"
+LOOK_ENDED_CANCELLED = "cancelled"
+LOOK_ENDS = frozenset({LOOK_ENDED_FRAME, LOOK_ENDED_FAILED, LOOK_ENDED_VOICE,
+                       LOOK_ENDED_CANCELLED})
+
+
+@dataclass
+class LookHold:
+    """The closer look in force: what it is held on, and since when."""
+
+    label: str
+    kind: str
+    yaw_deg: float
+    pitch_deg: float
+    #: The relay-clock reading it was armed at.
+    at: float
+
+    def snapshot(self, at: float) -> dict[str, Any]:
+        """`/health`'s `body.gaze_relay.look_hold`. No angle: see SNAPSHOT_KEYS."""
+        return {"label": self.label, "kind": self.kind,
+                "held_s": round(max(0.0, float(at) - self.at), 3)}
+
+
 
 def default_gaze_path() -> pathlib.Path:
     """`$XDG_RUNTIME_DIR/hexapod-perception/gaze.json`, else the state dir.
@@ -1595,6 +1643,12 @@ class RelayCounters:
     claim_refused: int = 0
     claim_released: int = 0
     claim_expired: int = 0
+    #: BRIEF 651: closer looks held and released, gaze frames NOT pushed while
+    #: one stood (perception's, the policy's), and policy offers it refused.
+    look_holds: int = 0
+    look_releases: int = 0
+    look_withheld: int = 0
+    look_refused: int = 0
 
     def as_dict(self) -> dict[str, int]:
         return asdict(self)
@@ -1726,6 +1780,8 @@ class GazeRelay:
         self._reading: asyncio.Future[Any] | None = None
         #: BRIEF 473: the addressing claim in force, or None.
         self.claim: GazeClaim | None = None
+        #: BRIEF 651: the closer look in force, or None.
+        self.look: LookHold | None = None
         #: The last refusal the HOLD made, as `<reason> (<kind>)`. Kept apart
         #: from `last_refusal`, which is the document's, because the two
         #: answer different questions and one overwriting the other would make
@@ -1974,6 +2030,12 @@ class GazeRelay:
         where a census can read it off `/health` rather than in three places.
         """
         at = self._clock() if now is None else float(now)
+        #: BRIEF 651: A CLOSER LOOK OUTRANKS EVERY WRITER. The head is on a
+        #: thing until its frame is taken; nothing changed is the refusal.
+        if self.look is not None:
+            self.counters.look_refused += 1
+            self.last_hold_refusal = f"look ({getattr(policy, 'kind', '?')})"
+            return False
         #: BRIEF 473: AN ADDRESSING CLAIM IS ASKED FIRST. While the robot
         #: speaks up to somebody nothing but a voice onset or that person's
         #: own track takes the head; the refusal is "nothing changed", as the
@@ -2242,7 +2304,9 @@ class GazeRelay:
         #: even when the level's own expiry has lapsed.
         return self.hold.who if self.conversation_flag() else None
 
-    def _hold_row(self, edge: str, at: float, *, expired: bool | None = None) -> None:
+    def _hold_row(self, edge: str, at: float, *, expired: bool | None = None,
+                  reason: str = row_keys.GAZE_HOLD_REASON_CONVERSATION,
+                  ended: str | None = None) -> None:
         """BRIEF 378: one `body.gaze_hold` row per arm and per release. Never raises.
 
         No person key, the hold's own rule: the row carries the episode number,
@@ -2261,6 +2325,8 @@ class GazeRelay:
             row_keys.GAZE_HOLD_EXPIRED: expired,
             row_keys.GAZE_HOLD_FLAG: self.conversation_flag(),
             row_keys.GAZE_HOLD_GLANCES: self.hold.glances,
+            row_keys.GAZE_HOLD_REASON: reason,
+            row_keys.GAZE_HOLD_ENDED: ended,
         }
         try:
             self.ledger(row)
@@ -2269,6 +2335,63 @@ class GazeRelay:
             self.counters.hold_row_errors += 1
             self._log_once("hold:row", logging.ERROR,
                            "gaze relay: a hold row could not be written")
+
+    # ---- the closer look (brief 651) --------------------------------
+
+    def hold_look(self, *, label: str, kind: str, yaw_deg: float,
+                  pitch_deg: float, ttl_ms: int, now: float | None = None) -> bool:
+        """BRIEF 651: turn the head to `(yaw_deg, pitch_deg)` and HOLD it there.
+
+        One `gaze.hold` (contract 4.10.3) to the body, sent once on the edge
+        (`perception.gaze.build_hold`'s rule: a hold re-sent would refresh its
+        TTL), and from here until `release_look` no other gaze frame leaves
+        this relay and `set_policy` refuses. A second arm re-aims the one hold.
+        `ttl_ms` is the caller's own deadline (see the block above). True when
+        the frame reached a robot queue. Never raises.
+        """
+        at = self._clock() if now is None else float(now)
+        try:
+            frame = v2.build_gaze_hold(yaw_deg=float(yaw_deg),
+                                       pitch_deg=float(pitch_deg),
+                                       ttl_ms=max(1, int(ttl_ms)))
+            fresh = self.look is None
+            self.look = LookHold(label=str(label), kind=str(kind),
+                                 yaw_deg=float(yaw_deg), pitch_deg=float(pitch_deg),
+                                 at=at)
+            if fresh:
+                self.counters.look_holds += 1
+                self._hold_row(row_keys.GAZE_HOLD_ARM, at,
+                               reason=row_keys.GAZE_HOLD_REASON_LOOK)
+            return self._push(frame, at, own=True) > 0
+        except Exception as exc:  # noqa: BLE001 - a look never stops the relay
+            self.last_error = f"hold_look: {type(exc).__name__}: {exc}"
+            return False
+
+    def release_look(self, *, ended: str, now: float | None = None) -> bool:
+        """BRIEF 651: let the closer look go, on the event that ended it.
+
+        `ended` is one of `LOOK_ENDS`. Idempotent: False when no look stood,
+        so a caller's `finally` after an earlier release writes nothing. The
+        body is sent the hold's release (4.10.3's fourth shape), and the
+        policy's and perception's next frames take the head back. Never raises.
+        """
+        at = self._clock() if now is None else float(now)
+        if self.look is None:
+            return False
+        self.look = None
+        self.counters.look_releases += 1
+        why = ended if ended in LOOK_ENDS else LOOK_ENDED_FAILED
+        self._hold_row(row_keys.GAZE_HOLD_RELEASE, at, expired=False,
+                       reason=row_keys.GAZE_HOLD_REASON_LOOK, ended=why)
+        try:
+            self._push(v2.build_gaze_hold_release(), at, own=True)
+        except Exception as exc:  # noqa: BLE001
+            self.last_error = f"release_look: {type(exc).__name__}: {exc}"
+        return True
+
+    def looking(self) -> LookHold | None:
+        """BRIEF 651: the closer look in force, or None."""
+        return self.look
 
     def release_head(self, *, now: float | None = None) -> None:
         """Let the head go. Idempotent; called every tick the hold is not armed.
@@ -2576,7 +2699,7 @@ class GazeRelay:
         self.cursor = max(self.cursor, doc_seq)
         return pushed
 
-    def _push(self, frame: Frame, at: float) -> int:
+    def _push(self, frame: Frame, at: float, *, own: bool = False) -> int:
         """Hand one frame to the hub. Returns the number of client queues that
         took it, which is the only thing that makes `delivered` a reading --
         see `_reach_verdict`: pushed is not delivered.
@@ -2589,7 +2712,15 @@ class GazeRelay:
         reading that says it arrived is `delivered`, one field over, and
         conflating the two would make a dropped frame look like a head that
         was never aimed.
+
+        BRIEF 651: while a closer look stands this is where every other gaze
+        frame stops -- the one door to the head, so perception's faces and
+        holds and every policy's target are withheld here and counted. `own`
+        is the look's own hold and release.
         """
+        if self.look is not None and not own:
+            self.counters.look_withheld += 1
+            return 0
         self._note_target(frame, at)
         if self.conversation is not None:
             frame = stamp_conversation(frame, self.conversation)
@@ -2948,6 +3079,7 @@ class GazeRelay:
         "last_hold_refusal",
         "last_push_age_s",
         "last_refusal",
+        "look_hold",
         "max_per_poll",
         "path",
         "path_source",
@@ -3040,6 +3172,8 @@ class GazeRelay:
             #: here is a key on a page.
             "hold": self.hold.snapshot(at),
             "last_hold_refusal": self.last_hold_refusal,
+            #: BRIEF 651: the closer look in force (label, kind, held_s) or null.
+            "look_hold": None if self.look is None else self.look.snapshot(at),
         }
 
 
@@ -3073,6 +3207,11 @@ __all__ = [
     "HOLD_REFUSAL_COUNTERS",
     "HOLD_REFUSES",
     "HOLD_UNTARGETED",
+    "LOOK_ENDED_CANCELLED",
+    "LOOK_ENDED_FAILED",
+    "LOOK_ENDED_FRAME",
+    "LOOK_ENDED_VOICE",
+    "LOOK_ENDS",
     "MAX_FRAMES_PER_POLL",
     "MAX_HORIZON_MS",
     "PATH_ENV",
@@ -3096,6 +3235,7 @@ __all__ = [
     "DropWatch",
     "FeedCondition",
     "GazeRelay",
+    "LookHold",
     "ReachWindow",
     "RelayCounters",
     "WRITER",
