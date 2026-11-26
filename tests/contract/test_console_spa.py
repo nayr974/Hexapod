@@ -2644,12 +2644,13 @@ def _by_event_reads(script: str) -> list[tuple[str, tuple[str, ...], dict[str, i
     out = []
     for source, literal, name, opts in re.findall(
             r'byEvent\("([a-z_]+)", (?:"([^"]+)"|([A-Z_]+)), \{([^}]*)\}\)', script):
+        events = literal
         if name:
             held = re.search(r"\nconst " + name + r' = "([^"]+)";', script)
             assert held, f"{name} is not a string constant of the bundle"
-            literal = held.group(1)
+            events = held.group(1)
         numbers = {k: int(v) for k, v in re.findall(r"(limit|days): (\d+)", opts)}
-        out.append((source, tuple(literal.split(",")), numbers))
+        out.append((source, tuple(events.split(",")), numbers))
     return out
 
 
@@ -2988,3 +2989,22 @@ def test_a_summary_takes_an_age_out_wherever_it_stands(script: str) -> None:
     assert signature("recalls today2") != signature("recalls today3")
     #: Decimals still drift without flashing.
     assert signature("valence+0.21") == signature("valence+0.22")
+
+
+def test_a_sound_bearing_is_read_as_the_body_sends_it(script: str) -> None:
+    """SLICE 3, Body senses. The contract says `doa_deg` is "positive left";
+    the body sends the array's angle in degrees with no sign change
+    (`body/shell/audio.py:maybe_send_sensors`), 0 to 180 with 90 straight
+    ahead and 0 to the left (RRRobot's coordinator: "0 rad -> +max yaw
+    (left), pi/2 -> 0, pi -> -max (right)"), and the live rows have never been
+    negative (`gaze_policy.py`). The page says which way a bearing points
+    and does not repeat the contract's sign."""
+    import inspect
+
+    from body.shell import audio
+
+    sender = inspect.getsource(audio.AudioService.maybe_send_sensors)
+    assert "angle_rad * 180.0 / 3.141592653589793" in sender and "-angle_rad" not in sender
+    body = _fn(script, "function sensesBody(")
+    assert "90\\u00b0 straight ahead" in body
+    assert "under 90\\u00b0 to its left" in body and "over 90\\u00b0 to its right" in body

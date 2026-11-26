@@ -508,7 +508,22 @@ def test_the_count_sheds_and_the_page_does_not(
     from brain.console import api as apimod
 
     _busy_body(seeded, poses=5)
-    monkeypatch.setattr(apimod._overview_gate, "locked", lambda: True)
+
+    class _Shut:
+        """A gate that is shut and REFUSES to be queued on: a route that
+        skipped the shed check and waited would otherwise hang this test
+        (a real `Semaphore` waits for ever on `locked()`), not fail it."""
+
+        def locked(self) -> bool:
+            return True
+
+        async def __aenter__(self) -> None:
+            raise AssertionError("the count queued behind the gate instead of shedding")
+
+        async def __aexit__(self, *exc: object) -> None:
+            return None
+
+    monkeypatch.setattr(apimod, "_overview_gate", _Shut())
     shed = client.get("/api/ledger?source=gateway&event=body.doa&days=1", headers=auth())
     assert shed.status_code == 503
     assert shed.json()["error"]["detail"]["retry_after_s"] == 1

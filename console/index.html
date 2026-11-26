@@ -4076,7 +4076,11 @@ function storeBody(h) {
 // ---- Perceive: the body's own senses
 //: `gateway` rows `brain/body/telemetry.py` writes from the body's frames:
 //: `body.doa` (`doa_deg`, `doa_confidence`, `head_yaw_deg`, `head_yaw_source`:
-//: a bearing in the head's frame, at most one a second, on change),
+//: a bearing in the head's frame, at most one a second, on change; the
+//: ReSpeaker's angle in degrees, 0..180 with 90 ahead and 0 to the left, by
+//: `body/shell/audio.py:maybe_send_sensors` (radians to degrees, no sign
+//: change) and RRRobot's `audio_coordinator` map "0 rad -> left, pi/2 -> 0,
+//: pi -> right"; live rows have never been negative, `gaze_policy.py`),
 //: `body.touch` (`sensor`, `touched`, `held_ms`: one row per edge) and
 //: `body.imu_event` (`kind`, `magnitude`); and `body.gesture`, the double tap
 //: `brain/body/gesture.py` recognises in the touches (`fired`, `suppressed`,
@@ -4146,7 +4150,9 @@ function sensesBody(d) {
         : c === "head at" ? el("td", { class: "mono" }, degree(j.head_yaw_deg) || "—")
         : el("td", { class: "dim" }, num(j.head_yaw_source));
     }),
-    el("p", { class: "note dim2" }, "A bearing is in the head's own frame, as the body reports it, so it is "
+    el("p", { class: "note dim2" }, "A bearing is the array's own reading in the head's frame, as the body "
+      + "sends it: 0\u00b0 to 180\u00b0, 90\u00b0 straight ahead, under 90\u00b0 to its left and over 90\u00b0 to its right "
+      + "(never negative, whatever the contract's \"positive left\" says), so it is "
       + "a direction in the room only together with where the head pointed. At most one a second, and only "
       + "when it changes; the newest forty are listed."),
     el("h3", null, "touches and double taps (" + touches.length + ")"),
