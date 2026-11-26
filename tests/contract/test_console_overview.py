@@ -593,13 +593,15 @@ CONTRACT_FILE = Path(__file__).resolve().parents[2] / "docs" / "contracts" / "co
 OURS = "reachy"
 ITS_OWN = "reachy-iv"
 
-#: Every field slice 2 added, by domain. TRANSCRIBED, not read off the
-#: response, for `test_console_api.py`'s reason: a test that reads the list it
-#: is checking asserts nothing.
+#: Every field slice 2 added, by domain, and slice 3's four under `perceive`
+#: (the day's lines). TRANSCRIBED, not read off the response, for
+#: `test_console_api.py`'s reason: a test that reads the list it is checking
+#: asserts nothing.
 NEW_FIELDS = {
     "world": ("named_n", "unnamed_n", "arrived_age_s", "left_age_s", "music_playing",
               "attentive_n", "scene_activity", "interruptible", "scene_age_s"),
-    "perceive": ("heard_age_s",),
+    "perceive": ("heard_age_s",
+                 "taken_today", "overheard_today", "heard_today", "heard_capped"),
     "feel": ("rest_need", "rest_sleep", "rest_deep", "rest_cause", "trend", "opinions_n"),
     "think": ("agenda_n", "agenda_superseded_n", "agenda_want", "thought_age_s",
               "thought_trigger", "noticed_n", "noticed_day", "goals_n", "beliefs_n",
@@ -617,6 +619,7 @@ NEW_FIELDS = {
 COUNTED_ON_AN_EMPTY_STORE = {
     "replies_attempted": 0, "replies_heard": 0, "replies_capped": False,
     "tool_calls_today": 0, "tool_errors_today": 0, "tool_calls_capped": False,
+    "taken_today": 0, "overheard_today": 0, "heard_today": 0, "heard_capped": False,
 }
 
 
@@ -631,7 +634,7 @@ def _clock(store, table: str) -> float:
 def test_an_empty_store_serves_every_new_field_as_null_with_its_reason(store):
     """NOTHING SEEDED, NOTHING INVENTED. `store` is the bare fixture: migrated,
     one day boundary, no row of any faculty. Every new figure is `null` and
-    says why, except the six that count rows of a table that answered."""
+    says why, except the ones that count rows of a table that answered."""
     body = overview_views.overview(store, conversation=OURS, inner=ITS_OWN)
     for domain, fields in NEW_FIELDS.items():
         for field in fields:
@@ -953,6 +956,65 @@ def test_last_heard_is_a_line_it_heard_and_not_one_typed_to_it(seeded):
     body = overview_views.overview(seeded, now=now, conversation=OURS, inner=ITS_OWN)
     assert body["perceive"]["heard_age_s"] == 7.0
     assert set(overview_views.HEARD_SOURCES) == {"voice", "overheard"}
+
+
+def _line(seeded, seq: int, source: str, *, session: str = OURS, role: str = "user") -> None:
+    seeded.append("turns", {"session_id": session, "turn_seq": seq, "role": role,
+                            "text": f"line {seq}", "source": source}, writer="test-649-s3")
+
+
+def test_the_days_lines_are_counted_from_the_one_turns_read(seeded):
+    """BRIEF 649 SLICE 3. Today's lines, from the `turns` read slice 2 already
+    makes: taken is a `voice` turn of his, overheard a line it heard and kept
+    without answering, heard the two together. A typed message, another
+    session's line and its own reply are none of them. The day is the rows'
+    own (UTC), so a day later the same rows count for nothing."""
+    for seq, source in enumerate(("voice", "voice", "overheard", "web"), start=10):
+        _line(seeded, seq, source)
+    _line(seeded, 20, "voice", session="bench-649")
+    _line(seeded, 21, "voice", session=ITS_OWN)
+    _reply(seeded, 22, "spoken")
+    now = _clock(seeded, "turns")
+    perceive = overview_views.overview(seeded, now=now, conversation=OURS,
+                                       inner=ITS_OWN)["perceive"]
+    #: The seeded store's own first turn came by voice, and is today's.
+    assert perceive["taken_today"] == 3
+    assert perceive["overheard_today"] == 1
+    assert perceive["heard_today"] == 4
+    assert perceive["heard_capped"] is False
+
+    tomorrow = overview_views.overview(seeded, now=now + 86400.0, conversation=OURS,
+                                       inner=ITS_OWN)
+    assert tomorrow["perceive"]["heard_today"] == 0, "yesterday's lines counted as today's"
+    assert tomorrow["perceive"]["taken_today"] == 0
+    assert "perceive.heard_today" not in tomorrow["absent"], "a zero is a reading"
+
+
+def test_a_day_of_lines_past_the_turn_cap_is_a_floor_and_says_so(seeded, monkeypatch):
+    """The same rule as `act.replies_capped`, on the same read."""
+    monkeypatch.setattr(overview_views, "TURN_CAP", 3)
+    for seq in range(10, 15):
+        _line(seeded, seq, "overheard")
+    perceive = overview_views.overview(seeded, now=_clock(seeded, "turns"),
+                                       conversation=OURS, inner=ITS_OWN)["perceive"]
+    assert perceive["heard_capped"] is True
+    assert perceive["overheard_today"] == 3, "the newest three, which is the floor"
+
+
+def test_unreadable_turns_leave_the_days_lines_null_and_never_zero(seeded, monkeypatch):
+    """A count over a table that did not read is `null` with the reason."""
+    real = seeded.query
+
+    def refuse(table, *a, **kw):
+        if table == "turns":
+            raise RuntimeError("the turns table is gone")
+        return real(table, *a, **kw)
+
+    monkeypatch.setattr(seeded, "query", refuse)
+    body = overview_views.overview(seeded, conversation=OURS, inner=ITS_OWN)
+    for field in ("taken_today", "overheard_today", "heard_today", "heard_capped"):
+        assert body["perceive"][field] is None, field
+        assert "turns" in body["absent"][f"perceive.{field}"], field
 
 
 # ---- feel -----------------------------------------------------------------

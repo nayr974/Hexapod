@@ -737,6 +737,30 @@ def overview(store: Any, *, now: float | None = None,
     #: A line it took as a turn (`voice`) or heard and left (`overheard`): the
     #: map's "last heard". A typed message is not heard and is not counted.
     put(perceive, "perceive", "heard_age_s", _age((heard or {}).get("ts"), now), no_turn)
+    #: BRIEF 649 SLICE 3: TODAY'S LINES, from the same read (no query added).
+    #: `taken_today` is the lines it took as a turn (`source = voice`) and
+    #: `overheard_today` the lines it heard and kept without answering
+    #: (`overheard`, `RunEngine.overheard`); `heard_today` is the two together,
+    #: the population `heard_age_s` is the newest of. Today is UTC's, as
+    #: `runs_today`. A line it DROPPED and did not keep is a `turn_dropped`
+    #: ledger row on the `gateway` source and has no `turns` row at all, so it
+    #: is not here: `GET /api/ledger?source=gateway&event=turn_dropped&days=1`
+    #: counts those. `heard_capped` says when today runs past the rows read,
+    #: and the three counts are then floors (`act.replies_capped`'s rule).
+    lines = dict.fromkeys(HEARD_SOURCES, 0)
+    for turn in said:
+        if (turn.get("role") == "user" and turn.get("source") in lines
+                and str(turn.get("ts") or "")[:10] == today):
+            lines[turn.get("source")] += 1
+    lines_read = "turns" not in failed
+    put(perceive, "perceive", "taken_today", lines["voice"] if lines_read else None, no_turn)
+    put(perceive, "perceive", "overheard_today",
+        lines["overheard"] if lines_read else None, no_turn)
+    put(perceive, "perceive", "heard_today",
+        sum(lines.values()) if lines_read else None, no_turn)
+    put(perceive, "perceive", "heard_capped",
+        (len(turns) >= TURN_CAP and str(turns[-1].get("ts") or "")[:10] == today)
+        if lines_read else None, no_turn)
 
     # ---- feel -----------------------------------------------------------
     mood = state.get("mind.mood") or {}

@@ -2239,10 +2239,14 @@ function integrationsTable(ints) {
 }
 
 //: BRIEF 649: the gate trace, ONE reader and one drawing, for Live's Transcript
-//: and for Perceive > "Was that for me?". The rows are picked out of the newest
-//: `limit` rows of the WHOLE gateway source, which the body's telemetry shares,
-//: so a busy body can leave few gate rows in the read (the plan's 7.2).
-const gateRows = (limit, n) => api("/api/ledger" + qs({ source: "gateway", limit }))
+//: and for Perceive > "Was that for me?".
+//: SLICE 3 (the plan's 7.2): IT ASKS FOR GATE ROWS BY KIND. A gate decision is
+//: a `gateway` row whose payload is `{kind: "gate"}`, and the body's telemetry
+//: shares that source, so the newest `limit` rows of the source could hold
+//: few of them or none. `kind=gate` makes the read the newest `limit` GATE
+//: rows. The filter below stays for a brain older than `kind`, which ignores
+//: it and answers the source's newest rows as before.
+const gateRows = (limit, n) => api("/api/ledger" + qs({ source: "gateway", kind: "gate", limit }))
   .then(r => (r.ledger || []).filter(x => (x.json || {}).kind === "gate").slice(0, n));
 function gateTrace(box, rows) {
   box.textContent = "";
@@ -2433,12 +2437,15 @@ function robotPanel() {
 //: what the robot says goes from ACT back out into the WORLD, which is the
 //: loop that makes this an organism rather than a conveyor. `arc` is how high
 //: a skipping wire rises over the nodes it passes, in px.
+//: SLICE 3: an eighth, the plan's new wire. What recall brings into a reply
+//: goes from REMEMBER back to THINK, over ACT.
 const WIRES = [
   { from: "world", to: "perceive" }, { from: "perceive", to: "feel" },
   { from: "feel", to: "think" }, { from: "think", to: "act" },
   { from: "act", to: "remember" },
   { from: "perceive", to: "think", arc: 26 },
-  { from: "act", to: "world", arc: 46 }
+  { from: "act", to: "world", arc: 46 },
+  { from: "remember", to: "think", arc: 36 }
 ];
 
 //: WHAT MOVES A PULSE, drawn only from messages the stream really carries.
@@ -2469,7 +2476,19 @@ const FLOWS = {
   says:    { hops: ["act", "world"], cls: "out",
              what: "speech going out into the room (assistant_delta, at most one a second)" },
   kept:    { hops: ["act", "remember"], cls: "keep",
-             what: "a turn written into the store (turn)" }
+             what: "a turn written into the store (turn)" },
+  //: SLICE 3. THREE THAT NO STREAM EVENT CARRIES YET (the plan's 7.11), so
+  //: none is drawn from the stream. `overheard` is the poll's: today's count
+  //: of lines heard and left went up, and the dot stops at Perceive.
+  //: `expressed` and `recalled` are their CARDS': the newest row the card
+  //: read is newer than the one it read last (a section's `flow`), so each is
+  //: up to two minutes late and is one dot for however many there were.
+  overheard: { hops: ["world", "perceive"], cls: "in",
+               what: "a line heard and not taken: overheard today went up (poll)" },
+  expressed: { hops: ["act", "world"], cls: "out",
+               what: "an emotion or a tone played since the card last read (its card)" },
+  recalled:  { hops: ["remember", "think"], cls: "keep",
+               what: "recall ran for a reply since the card last read (its card)" }
 };
 
 //: The poll's half: what changed between two overview reads, and which flow or
@@ -2489,6 +2508,9 @@ const POLL_FLOWS = [
   ["@world", (a, b) => a.world.music_playing !== b.world.music_playing
                        || a.world.attentive_n !== b.world.attentive_n],
   ["@perceive", (a, b) => a.perceive.faults !== b.perceive.faults],
+  //: SLICE 3: a line heard and left. A taken line is the stream's `heard`.
+  ["overheard", (a, b) => isNum(a.perceive.overheard_today)
+                          && b.perceive.overheard_today > a.perceive.overheard_today],
   ["@perceive", (a, b) => a.quiet.addressing !== b.quiet.addressing
                           || a.quiet.addressed_by !== b.quiet.addressed_by],
   ["@feel", (a, b) => a.feel.resting !== b.feel.resting
@@ -2664,8 +2686,12 @@ const flashOn = (node, cls) => {
 //: the decimals taken out, so "12s ago" becoming "17s ago", or a valence
 //: creeping by a thousandth, is not a change and does not flash. A new label,
 //: a new count or a new row is.
+//: SLICE 3: an age is taken out WHEREVER IT STANDS. The pattern began at a word
+//: boundary, and a summary's text is its label and its value run together
+//: ("last turn" and "12s ago" read "last turn12s ago"), where there is none:
+//: so the age stayed in, and every card that prints one flashed on every read.
 const glanceSig = node => (node && node.textContent || "")
-  .replace(/\b\d+(?:\.\d+)?\s*[smhd]\b(\s+ago)?/g, "")
+  .replace(/(^|[^\d.])\d+(?:\.\d+)?\s*[smhd]\b(\s+ago)?/g, "$1")
   .replace(/[-+]?\b\d+\.\d+\b/g, "");
 
 //: What counts as a FAULT, per domain: the field and the reading that is one.
@@ -2699,7 +2725,16 @@ const FAULT = {
 //:                 `/api/knobs` overlays on the stored row
 //:   topic pages, links   one `state` row per page under a key prefix
 //:   store         the size of the database file, which `/api/health` reads
-//: `test_no_map_figure_is_fed_by_a_card_but_the_eight_named` holds that list,
+//: SLICE 3 (the plan's 7.2) ADDS THREE, each a card over `gateway` ledger rows
+//: asked for by event. The poll reads `ledger` once and that read is
+//: perception's newest rows, so a second source is a second query on the
+//: table, which the poll does not make:
+//:   senses        the newest sound bearing or touch (`body.doa`, `body.touch`)
+//:   expressed     the newest emotion or tone it played (`body.emotion`, `body.sfx`)
+//:   recalled      the newest recall (`recall`)
+//: Hearing's counts of the day did fit the poll (its one `turns` read), and
+//: ride the "last heard" row.
+//: `test_no_map_figure_is_fed_by_a_card_but_the_ones_named` holds that list,
 //: and `test_every_page_under_home_has_a_card_and_a_map_figure` holds every
 //: section to one of these labels and every `fed` label to one feeder.
 const NODES = [
@@ -2708,7 +2743,7 @@ const NODES = [
     fed: [] },
   { id: "perceive", label: "Perceive", rows: ["faults", "last describe", "describes", "conversation",
                                               "last heard"],
-    fed: [] },
+    fed: ["senses"] },
   { id: "feel", label: "Feel", rows: ["emotion", "valence", "arousal", "drives", "rest", "trend",
                                       "opinions"],
     fed: [] },
@@ -2717,9 +2752,9 @@ const NODES = [
     fed: ["decided", "told", "curiosities"] },
   { id: "act", label: "Act", rows: ["runs today", "last run", "mic", "body", "last spoke", "heard",
                                     "looking at", "head gap", "held back", "tools"],
-    fed: ["first sound", "voice"] },
+    fed: ["first sound", "voice", "expressed"] },
   { id: "remember", label: "Remember", rows: ["becoming", "episodes", "people", "last night"],
-    fed: ["topic pages", "links", "store"] }
+    fed: ["topic pages", "links", "store", "recalled"] }
 ];
 
 //: How each row of each node is read out of the domain's own object. A field
@@ -2755,13 +2790,17 @@ const CELL = {
                   (v, d, o) => "over the last " + Math.round(o.window_s) + " s"],
     //: BRIEF 649: served under `quiet` since task 228 and never drawn. The
     //: fourth element names the overview key a row reads when it is not its
-    //: own stage's.
+    //: own stage's. (SLICE 3: "last heard" below carries the day's lines,
+    //: where the brain counts them.)
     "conversation": ["addressing", (v, d) => String(v)
                        + (d.addressed_by ? " · " + (isLabel(d.addressed_by) ? d.addressed_by : "someone") : ""),
                      (v, d) => typeof d.overheard_since_open === "number"
                        ? d.overheard_since_open + " overheard since it opened" : "", "quiet"],
-    "last heard": ["heard_age_s", v => agoS(v),
-                   () => "a line it took as a turn, or heard and left; a typed message is not heard"]
+    "last heard": ["heard_age_s", (v, d) => agoS(v) + (isNum(d.heard_today)
+                     ? " · " + d.heard_today + (d.heard_capped === true ? "+" : "") + " today" : ""),
+                   (v, d) => "a line it took as a turn, or heard and left; a typed message is not heard"
+                     + (isNum(d.taken_today) && isNum(d.overheard_today)
+                        ? ". Today (UTC): " + d.taken_today + " taken, " + d.overheard_today + " overheard" : "")]
   },
   feel: {
     "emotion": ["emotion", v => String(v)],
@@ -2972,8 +3011,12 @@ function figOf(sec, data) {
 //: for a part that needs a read (the chart under Mood), read through `gload`
 //: when the page's own `load` is a different route. And a section whose `fig`
 //: is a pair hands the map its figure from the same read (`fed`).
+//: SLICE 3: and a section whose `flow` is a pair names a dot the map draws when
+//: the card's own read holds something NEWER than its last read did
+//: (`flowed`): `flow: [name, key]`, where `key` is the newest row's stamp. The
+//: first read draws nothing, as a first summary flashes nothing.
 const GLANCE_EVERY_MS = 120000;
-function glances(blocks, changed, fed) {
+function glances(blocks, changed, fed, flowed) {
   let live = true;
   //: A section with a `live` part (the camera strip and radar) mounts it once,
   //: above its summary, and it runs on its own polls until the page goes.
@@ -2992,6 +3035,12 @@ function glances(blocks, changed, fed) {
                           : setGlance(b, err ? glanceErr(err) : glanceOf(sec, data));
     if (hit) changed(b);
     if (fed && Array.isArray(sec.fig)) fed(b.domain, sec.fig[0], err ? null : figOf(sec, data));
+    if (flowed && sec.flow && !err) {
+      let key = null;
+      try { key = sec.flow[1](data) || null; } catch (e) { key = null; }
+      if (key && b.fkey !== undefined && b.fkey !== key) flowed(sec.flow[0]);
+      b.fkey = key;
+    }
   });
   refresh();
   const stopTimer = every(GLANCE_EVERY_MS, refresh);
@@ -3168,11 +3217,11 @@ function organism(root, opts) {
 
 //: The colour key for the pulses, the same on every page that has the wires.
 const flowKey = () => el("div", { class: "flowkey" },
-  el("span", null, el("i", { class: "in" }), "coming in: heard, arrived, seen"),
+  el("span", null, el("i", { class: "in" }), "coming in: heard, arrived, seen; a line heard and left stops at Perceive"),
   el("span", null, el("i"), "deciding: a run answers or calls a tool; the mood feeds the turn"),
   el("span", null, "a ring on Think: a pass of its own thinking, or something it noticed"),
-  el("span", null, el("i", { class: "out" }), "going out: the robot speaking"),
-  el("span", null, el("i", { class: "keep" }), "kept: a turn written to the store"));
+  el("span", null, el("i", { class: "out" }), "going out: the robot speaking, an emotion or a tone it played"),
+  el("span", null, el("i", { class: "keep" }), "kept: a turn written to the store; and back to Think, what recall brought in"));
 
 //: The map alone, above a page it is the way back from: a child page, an
 //: entity page, a mind domain page. The page draws itself under it.
@@ -3209,7 +3258,9 @@ VIEWS.push({ id: "home", mode: "home", label: "Organism", render(root) {
     el("strong", null, "the stream carries no perception or mood event today"),
     ", so World, Perceive and Feel move from the poll. A block whose summary changes flashes ",
     "and sends a dot up to its node. A node's figures come from the one poll; its last few ",
-    "come from their cards' own reads, every two minutes, where no store row holds them. The node's dot is ",
+    "come from their cards' own reads, every two minutes, where the poll's reads cannot reach them. ",
+    "An emotion or a tone it played and a recall are dots from their cards' reads too, so they ",
+    "can be two minutes late. The node's dot is ",
     el("strong", null, "red on a fault, green when the domain has a reading, grey when nothing in it is written yet"),
     " — not a judgement that the robot is well. A dash is a field with no reading; hover it for the API's reason.");
   const foot = el("p", { class: "fresh" }, "waiting for the first poll");
@@ -3221,7 +3272,7 @@ VIEWS.push({ id: "home", mode: "home", label: "Organism", render(root) {
   //: Mute, resting on Feel's Rest, and who it is talking with on Perceive's
   //: "Was that for me?". `engagement` has no writer and was a permanent dash.
   const g = glances(blocks, b => { flashOn(b.a, "flash"); org.climb(b.domain, b.wire); },
-                    (domain, label, text) => org.feed(domain, label, text));
+                    (domain, label, text) => org.feed(domain, label, text), name => org.run(name));
   const unsub = hub.sub((o, h) => {
     if (h.err) { foot.textContent = "poll failed: " + (h.err.status || "") + " " + (h.err.message || h.err); }
     else if (h.paused) { foot.textContent = "paused" + (o ? " — showing the poll from " + o.ts : ""); }
@@ -3312,7 +3363,10 @@ function glRows(pairs) {
 //: `/api/overview` gives for it in `absent`.
 const ovRow = (o, dom, f, label, fmt) => {
   const v = (o[dom] || {})[f];
-  const why = (o.absent || {})[dom + "." + f] || "no reason given";
+  //: SLICE 3: as `field()` reads it. A key the poll does not carry at all is
+  //: a brain older than the figure, which is not the API declining to say.
+  const why = (o.absent || {})[dom + "." + f]
+    || (v === undefined ? "this brain's overview does not serve this figure" : "no reason given");
   if (v === null || v === undefined) return [label, null, why];
   let text;
   try { text = fmt ? fmt(v, o[dom]) : String(v); } catch (e) { text = String(v); }
@@ -3484,6 +3538,51 @@ const latestMs = r => {
 const withHealth = (first, key) => () => first().then(got =>
   healthOnce().catch(() => null).then(h => ({ [key]: got, health: h })));
 
+//: SLICE 3 (the plan's 7.2): LEDGER ROWS ASKED FOR BY EVENT, with a count per
+//: UTC day when `days` is given (`GET /api/ledger?source=&event=&days=`).
+//: A BRAIN OLDER THAN THE FILTER ignores `event` and answers the newest rows
+//: of the whole source. Its answer does not echo the `filter` it applied, so
+//: such an answer is NOT this event's rows and is never drawn as them: the
+//: read comes back `old`, with no rows and no counts, and the card says the
+//: brain does not serve it.
+const byEvent = (source, event, opts) =>
+  api("/api/ledger" + qs(Object.assign({ source, event }, opts || {})))
+    .then(r => (r && r.filter ? r : { old: true, ledger: [], counts: null }));
+//: One of a card's several reads. A shed read (503: a count goes through the
+//: gate the poll holds) is thrown, so `loadInTurn` waits and reads the card
+//: again; any other failure leaves the card its other reads and this one `null`.
+const soft = p => p.catch(e => { if (e instanceof Unauthorized || e.status === 503) throw e; return null; });
+const rowsOf = r => (r && r.ledger) || [];
+const evOf = x => (x.json || {}).event;
+const countOf = (r, event) => (((r && r.counts) || {}).events || {})[event] || null;
+//: Why a reading from such a read is a dash: the read failed, the brain is
+//: older than the filter, or (`none`) the ledger holds no such row.
+const NOT_BY_EVENT = "this brain does not serve ledger rows by event (it is older than this page)";
+const whyNot = (r, none) => !r ? "the rows could not be read" : r.old ? NOT_BY_EVENT : none;
+const notServed = r => !r ? el("p", { class: "note bad" }, "the rows could not be read")
+  : r.old ? el("p", { class: "note warn" }, NOT_BY_EVENT + ".") : null;
+//: Today's count of one event (UTC, the brain's own day), with a "+" when the
+//: day ran past the rows a count walks; the rows of today among those read;
+//: and how long ago the event last happened at all.
+const todayOf = (r, event) => {
+  const c = countOf(r, event);
+  return c && isNum(c.today) ? c.today + (c.capped ? "+" : "") : null;
+};
+const todays = r => {
+  const day = ((r && r.counts) || {}).to;
+  return day ? rowsOf(r).filter(x => String(x.ts).slice(0, 10) === day) : [];
+};
+const lastOf = (r, event) => {
+  const c = countOf(r, event);
+  return c && isNum(c.newest_age_s) ? agoS(c.newest_age_s) : null;
+};
+//: The newest stamp among several reads' newest rows: what a card hands the
+//: map as its figure (`{at}`) and as the key of its dot.
+const newestOf = (...reads) => reads.map(r => (rowsOf(r)[0] || {}).ts).filter(Boolean).sort().pop() || null;
+const atOf = ts => (ts ? { at: ts } : null);
+//: What a source that does not exist says, in the words every such card uses.
+const noSource = (what, why) => el("div", { class: "dim2", title: why }, what + ": no source");
+
 // ---- Perceive: "Was that for me?", first version
 function addressingGlance(o) {
   const mode = ((healthNow || {}).gates || {}).addressing;
@@ -3530,16 +3629,18 @@ function addressingBody(h) {
     Object.keys(counts).length ? kvOf(counts) : el("p", { class: "dim" }, "none reported"),
     el("h3", null, "the state as the brain holds it"),
     el("pre", null, j(soc.addressing === undefined ? null : soc.addressing)),
-    el("p", { class: "note dim2" }, "First version: the state, the gates and their counts. Each decision in a "
-      + "sentence, the time left in the reply window, the question it is waiting on and the day's taken and "
-      + "dropped counts are recorded and not served yet (the plan's 7.2 and 7.4)."));
+    el("p", { class: "note dim2" }, "First version: the state, the gates and their counts. The day's lines "
+      + "taken, overheard and dropped are on ", el("a", { href: "#/perceive/hearing" }, "Hearing"),
+      ". Each decision in a sentence, the time left in the reply window and the question it is waiting on "
+      + "are recorded and not served yet (the plan's 7.4)."));
 }
 function gateTraceCard(root) {
-  const c = card("The last decisions it can read"), box = el("div", { class: "scroll" });
+  const c = card("Its last decisions"), box = el("div", { class: "scroll" });
   root.appendChild(c);
   fill(c, el("p", { class: "note" }, "Admit or drop, which gate, and its reason: the same rows as Live › "
-    + "Transcript's gate trace, picked out of the newest 200 rows the gateway wrote. The body's telemetry "
-    + "shares those rows, so a busy body can leave few here."), box);
+    + "Transcript's gate trace, the newest twenty gate decisions, asked for by kind. A brain older than "
+    + "that filter answers the newest rows of everything the gateway wrote, and few of those are decisions."),
+    box);
   const pull = () => gateRows(200, 20).then(rows => gateTrace(box, rows))
     .catch(e => { if (!(e instanceof Unauthorized)) box.textContent = e.message; });
   pull();
@@ -3641,19 +3742,41 @@ const trendOf = r => {
   const t = ((r && r.mood) || {}).trend;
   return typeof t === "string" && isLabel(t) ? t : null;
 };
+//: SLICE 3 (the plan's 7.2): HOW EACH EXCHANGE LANDED, the `mood.exchange`
+//: rows the appraisal writes on the `mood` source
+//: (`mind_loop/exchange_appraisal.py:apply`): `outcome` (appraised or failed),
+//: `landed` (liked, disliked, nothing), `strength`, `feeling`, and on one that
+//: moved the mood its `cause` and what it applied (`dv`, `da`, `trace`). The
+//: card prints the verdict's label and counts; the cause is words and is on
+//: the page.
+const exchangesNow = () => cached("exchanges", 20000, () => byEvent("mood", "mood.exchange", { limit: 40, days: 1 }));
+const movedLoad = () => affectNow().then(aff => soft(exchangesNow())
+  .then(ex => Object.assign({}, aff, { exchanges: ex })));
+const landedOf = x => x.outcome === "failed" ? "not judged"
+  : typeof x.landed === "string" && isLabel(x.landed) ? x.landed : null;
 function movedGlance(r) {
-  const m = r && r.mood;
-  if (!m) return el("span", { class: "dim2" }, "no mood row yet");
-  const cs = m.causes || [];
+  const m = r && r.mood, ex = r && r.exchanges;
+  const cs = (m && m.causes) || [];
   const wakes = ((r && r.marks) || []).filter(x => Date.now() / 1000 - x.ts < 86400).length;
-  return glRows([["live causes", cs.length],
-                 ["strongest", cs.length && typeof cs[0].trace === "number" ? sign(cs[0].trace) : null,
-                  "nothing is moving it now"],
-                 ["trend", trendOf(r), "no trend on the row"],
-                 ["wakes, 24 h", wakes]]);
+  const last = rowsOf(ex)[0], by = {};
+  for (const x of todays(ex)) {
+    const l = landedOf(x.json || {}) || "?";
+    by[l] = (by[l] || 0) + 1;
+  }
+  return el("div", null,
+    m ? null : el("div", { class: "dim2" }, "no mood row yet"),
+    glRows([["live causes", m ? cs.length : null, "no mood row yet"],
+            ["strongest", cs.length && typeof cs[0].trace === "number" ? sign(cs[0].trace) : null,
+             "nothing is moving it now"],
+            ["trend", trendOf(r), "no trend on the row"],
+            ["wakes, 24 h", wakes],
+            ["last exchange", last ? landedOf(last.json || {}) : null, whyNot(ex, "no exchange has been judged")],
+            ["judged", last ? agoOf(last.ts) : null, whyNot(ex, "no exchange has been judged")],
+            ["exchanges today", todayOf(ex, "mood.exchange"), whyNot(ex, "not counted")]]),
+    el("div", { class: "row" }, Object.keys(by).sort().map(k => badge(k + " ×" + by[k]))));
 }
 function movedBody(r) {
-  const m = r && r.mood;
+  const m = r && r.mood, ex = r && r.exchanges;
   return el("div", null, missingNote(r),
     m ? el("div", null,
         el("p", { class: "note" }, "trend: " + (m.trend || "steady")),
@@ -3661,13 +3784,26 @@ function movedBody(r) {
         table(["cause", "trace", "words"], m.causes || [],
           (row, col) => el("td", { class: col === "words" ? "wrap" : "mono" }, num(row[col]))))
       : el("p", { class: "note" }, "no mood row yet"),
+    el("h3", null, "how each exchange landed (" + rowsOf(ex).length + ")"),
+    notServed(ex),
+    table(["at", "landed", "strength", "feeling", "cause", "moved it", "dv", "da", "covers", "ms"], rowsOf(ex),
+      (x, col) => {
+        const b = x.json || {};
+        if (col === "at") return el("td", { class: "dim" }, ago(x.ts));
+        if (col === "landed") return el("td", null, badge(landedOf(b) || "?",
+          b.landed === "liked" ? "ok" : b.landed === "disliked" || b.outcome === "failed" ? "bad" : ""));
+        if (col === "cause") return el("td", { class: "wrap" }, b.cause || b.error || "");
+        if (col === "moved it") return el("td", { class: "dim" }, b.pushed === undefined ? "" : b.pushed ? "yes" : "no");
+        return el("td", { class: "mono" }, num(b[col]));
+      }),
     el("h3", null, "what woke it (" + ((r && r.marks) || []).length + ")"),
     table(["at", "source", "event", "reason"], ((r && r.marks) || []).slice().reverse(),
       (x, col) => col === "reason" ? el("td", { class: "wrap" }, num(x.reason))
         : el("td", { class: "mono dim" }, num(x[col]))),
     el("p", { class: "note dim2" }, "A cause carries its strength now and no time of its own, so the card "
-      + "cannot say when the newest landed. How each exchange landed is recorded and not served yet (the "
-      + "plan's 7.2). The charts are on ", el("a", { href: "#/feel/mood" }, "Mood"), "."));
+      + "cannot say when the newest landed. An exchange is judged after the reply, one judgement for every "
+      + "exchange not yet judged (covers); one that lands as nothing moves nothing. The newest forty are "
+      + "listed. The charts are on ", el("a", { href: "#/feel/mood" }, "Mood"), "."));
 }
 
 // ---- Act: the head, the limits on its movement, the voice, the tools
@@ -3752,7 +3888,8 @@ function voiceBody(d) {
     el("p", { class: "note" }, "The voice is chosen in the form below, the same one as Settings › Voice, and "
       + "the sound levels are the settings under this card. The speaker's own figures for its last reply:"),
     playbackPanel(((d.health || {}).brain || {}).body),
-    el("p", { class: "note dim2" }, "The sounds it played are recorded and not served yet (the plan's 7.2)."));
+    el("p", { class: "note dim2" }, "The tones it played, and the ones it held back, are on ",
+      el("a", { href: "#/act/expression" }, "Expression"), "."));
 }
 const toolName = n => String(n || "tool").replace(/^mcp__\w+__/, "");
 const toolsLoad = withHealth(() => api("/api/state/tool_calls" + qs({ order: "id desc", limit: 100 }))
@@ -3925,9 +4062,339 @@ function storeBody(h) {
     el("h3", null, "the store"), kvOf((h && h.store) || {}),
     el("h3", null, "recall: what it pulls into a turn"), kvOf((h && h.recall) || {}),
     el("p", { class: "note dim2" }, "How many turns it keeps is not served: the table route pages and has no "
-      + "count. What a recall found and how long it took are recorded and not served yet (the plan's 7.2); "
-      + "its time limit is the setting below."));
+      + "count. What each recall found and how long it took, and the setting for its time limit, are on ",
+      el("a", { href: "#/remember/recall" }, "Recall"), "."));
 }
+
+// ------------------------------- BRIEF 649 SLICE 3 (the plan's 7.2): the cards
+// over ledger rows asked for by event. Each names the WRITER whose rows it
+// reads; a field the writer does not record is "no source" on the card and is
+// never filled in. A summary is counts, labels and ages: a tag, a bank, a
+// sensor and a gate's reason are closed words of the code's, checked with
+// `isLabel` all the same.
+
+// ---- Perceive: the body's own senses
+//: `gateway` rows `brain/body/telemetry.py` writes from the body's frames:
+//: `body.doa` (`doa_deg`, `doa_confidence`, `head_yaw_deg`, `head_yaw_source`:
+//: a bearing in the head's frame, at most one a second, on change),
+//: `body.touch` (`sensor`, `touched`, `held_ms`: one row per edge) and
+//: `body.imu_event` (`kind`, `magnitude`); and `body.gesture`, the double tap
+//: `brain/body/gesture.py` recognises in the touches (`fired`, `suppressed`,
+//: `muted`). TWO THINGS HAVE NO SOURCE. Nothing in the body sends an
+//: `imu_event`, so a bump is never recorded. And head touch is the body's own
+//: switch (`BODY_TOUCH`, off unless set on the Pi) which its status frame does
+//: not carry: the brain cannot tell "switched off" from "nobody touched it",
+//: and this card does not pretend to.
+const TOUCH_SWITCH = "Head touch is switched on in the body's own settings (BODY_TOUCH, off unless set "
+  + "on the Pi). The body does not report that switch to the brain, so no touch here is either "
+  + "\"switched off\" or \"nobody touched it\", and nothing served can say which.";
+const NO_BUMP = "the body can build a bump frame and nothing in it sends one, so none is ever recorded";
+const TOUCH_EVENTS = "body.touch,body.gesture,body.imu_event";
+const sensesLoad = () => cached("senses", 20000, async () => {
+  const doa = await soft(byEvent("gateway", "body.doa", { limit: 40, days: 1 }));
+  const touch = await soft(byEvent("gateway", TOUCH_EVENTS, { limit: 40, days: 1 }));
+  return { doa, touch, health: await healthOnce().catch(() => null) };
+});
+const bodyOf = d => ((d.health || {}).brain || {}).body;
+const degree = v => typeof v === "number" ? Math.round(v) + "°" : null;
+const sensorOf = b => typeof b.sensor === "string" && isLabel(b.sensor) ? b.sensor.replace(/_/g, " ") : "somewhere";
+const neverTouched = d => !!d.touch && !d.touch.old
+  && !(countOf(d.touch, "body.touch") || {}).newest_ts && !(countOf(d.touch, "body.gesture") || {}).newest_ts;
+function sensesGlance(d) {
+  const b = bodyOf(d);
+  const sound = rowsOf(d.doa)[0], touch = rowsOf(d.touch).find(x => evOf(x) === "body.touch");
+  const tap = rowsOf(d.touch).find(x => evOf(x) === "body.gesture");
+  return el("div", null,
+    b && b.telemetry === null ? offLine("this brain keeps nothing the body senses") : null,
+    gazeOff() ? offLine("turning toward a voice (the gaze policy)") : null,
+    glRows([
+      ["sound from", sound ? degree((sound.json || {}).doa_deg) : null, whyNot(d.doa, "no sound has been placed")],
+      ["placed", sound ? agoOf(sound.ts) : lastOf(d.doa, "body.doa"), whyNot(d.doa, "no sound has been placed")],
+      ["sounds today", todayOf(d.doa, "body.doa"), whyNot(d.doa, "not counted")],
+      ["last touch", touch ? sensorOf(touch.json || {}) + " · " + agoOf(touch.ts) : lastOf(d.touch, "body.touch"),
+       whyNot(d.touch, "no touch has reached the brain")],
+      ["touches today", todayOf(d.touch, "body.touch"), whyNot(d.touch, "not counted")],
+      ["double tap", tap ? agoOf(tap.ts) + ((tap.json || {}).fired ? "" : " · held back")
+        : lastOf(d.touch, "body.gesture"), whyNot(d.touch, "none recognised")]]),
+    neverTouched(d) ? el("div", { class: "dim2", title: TOUCH_SWITCH },
+      "head touch: on or off is not reported") : null,
+    noSource("bumps", NO_BUMP));
+}
+function sensesBody(d) {
+  const b = bodyOf(d), tel = (b && b.telemetry) || null;
+  const sounds = rowsOf(d.doa), touches = rowsOf(d.touch);
+  const what = { "body.touch": "touch", "body.gesture": "double tap", "body.imu_event": "bump" };
+  return el("div", null,
+    b && b.telemetry === null ? offLine("this brain keeps nothing the body senses (no body telemetry)") : null,
+    gazeOff() ? offLine("turning toward a voice: the gaze policy is not running in this brain, so a "
+      + "bearing is recorded and not acted on") : null,
+    el("div", { class: "tiles" },
+      tile("sounds placed today", todayOf(d.doa, "body.doa") || "—"),
+      tile("last sound from", (sounds[0] && degree((sounds[0].json || {}).doa_deg)) || "—"),
+      tile("touches today", todayOf(d.touch, "body.touch") || "—"),
+      tile("double taps today", todayOf(d.touch, "body.gesture") || "—"),
+      tile("since the brain started", tel ? num(tel.doas) + " sounds, " + num(tel.touches) + " touches, "
+        + num(tel.imu_events) + " bumps" : "—")),
+    el("h3", null, "where sounds came from (" + sounds.length + ")"),
+    notServed(d.doa),
+    table(["at", "bearing", "confidence", "head at", "head read from"], sounds, (x, c) => {
+      const j = x.json || {};
+      return c === "at" ? el("td", { class: "dim" }, ago(x.ts))
+        : c === "bearing" ? el("td", { class: "mono" }, degree(j.doa_deg) || "—")
+        : c === "confidence" ? el("td", { class: "mono" }, typeof j.doa_confidence === "number"
+            ? j.doa_confidence.toFixed(2) : "—")
+        : c === "head at" ? el("td", { class: "mono" }, degree(j.head_yaw_deg) || "—")
+        : el("td", { class: "dim" }, num(j.head_yaw_source));
+    }),
+    el("p", { class: "note dim2" }, "A bearing is in the head's own frame, as the body reports it, so it is "
+      + "a direction in the room only together with where the head pointed. At most one a second, and only "
+      + "when it changes; the newest forty are listed."),
+    el("h3", null, "touches and double taps (" + touches.length + ")"),
+    notServed(d.touch),
+    table(["at", "what", "where", "state", "held", "mic after"], touches, (x, c) => {
+      const j = x.json || {}, ev = evOf(x);
+      if (c === "at") return el("td", { class: "dim" }, ago(x.ts));
+      if (c === "what") return el("td", null, what[ev] || num(ev));
+      if (c === "where") return el("td", { class: "dim" }, ev === "body.touch" ? sensorOf(j) : "");
+      if (c === "state") return el("td", null,
+        ev === "body.touch" ? (j.touched ? "touched" : "released")
+        : ev === "body.gesture" ? (j.fired ? badge("fired", "ok") : badge("held back: " + num(j.suppressed), "warn"))
+        : num(j.kind));
+      if (c === "held") return el("td", { class: "mono" }, j.held_ms === null || j.held_ms === undefined ? "" : ms(j.held_ms));
+      return el("td", { class: "dim" }, ev !== "body.gesture" || j.muted === null || j.muted === undefined
+        ? "" : j.muted ? "muted" : "live");
+    }),
+    neverTouched(d) ? el("p", { class: "note warn" }, "No touch has ever reached this brain. " + TOUCH_SWITCH) : null,
+    el("p", { class: "note dim2" }, "A double tap on the head switches the microphone; one held back was "
+      + "inside the warm-up or the cooldown. Bumps have no source: " + NO_BUMP + "."));
+}
+
+// ---- Act: what the body last expressed
+//: `gateway` rows: `body.emotion`, one per reply that carried an emotion tag
+//: (`brain/body/emotion.py:_write_row`: `tags`, `sent`, `mapped`, `dropped`,
+//: `capped`, `anchored`, `run_id`), and `body.sfx` / `body.sfx_suppressed`,
+//: one per tone frame sent and one per acknowledgement held back
+//: (`brain/body/sfx.py`: `bank`, `stop`, `suppressed`, `run_id`). And on the
+//: `social` source `social.openness`, written on change by the one decider of
+//: its own acts (`brain/social/moment.py`: `openness`, `from`, `why`,
+//: `policy`, `interruptible`), which exists only where that decider runs.
+//: NO SOURCE: the body plays an emotion's gesture and lights its eyes from the
+//: one emotion frame and reports neither back, and it picks the clip of a
+//: tone itself (`variant` is null on every row).
+const NO_BODY_ECHO = "the body plays the gesture and lights the eyes from the emotion frame it is sent, "
+  + "and reports neither back to the brain (its eyes are on the Pi's own status page only)";
+const TONE_EVENTS = "body.sfx,body.sfx_suppressed";
+const expressionLoad = () => cached("expression", 20000, async () => {
+  const emotion = await soft(byEvent("gateway", "body.emotion", { limit: 40, days: 1 }));
+  const tones = await soft(byEvent("gateway", TONE_EVENTS, { limit: 60, days: 1 }));
+  const open = await soft(byEvent("social", "social.openness", { limit: 20 }));
+  return { emotion, tones, open, health: await healthOnce().catch(() => null) };
+});
+const momentOff = d => (((d.health || {}).brain || {}).social || {}).enabled === false;
+const lastTag = x => {
+  const tags = ((x || {}).json || {}).tags;
+  const t = Array.isArray(tags) && tags.length ? tags[tags.length - 1] : null;
+  return typeof t === "string" && isLabel(t) ? t : null;
+};
+const bankOf = j => typeof j.bank === "string" && isLabel(j.bank) ? j.bank : "a tone";
+function expressionGlance(d) {
+  const b = bodyOf(d), emo = rowsOf(d.emotion)[0], state = rowsOf(d.open)[0];
+  const tone = rowsOf(d.tones).find(x => evOf(x) === "body.sfx");
+  const word = state && typeof (state.json || {}).openness === "string" && isLabel(state.json.openness)
+    ? state.json.openness : null;
+  return el("div", null,
+    b && b.emotion === null ? offLine("emotion frames (this brain builds no emotion tap)") : null,
+    b && b.sfx === null ? offLine("tones (this brain builds no sound tap)") : null,
+    glRows([
+      ["last emotion", emo ? (lastTag(emo) || "a tag") + " · " + agoOf(emo.ts) : lastOf(d.emotion, "body.emotion"),
+       whyNot(d.emotion, "no reply has carried an emotion")],
+      ["replies with one today", todayOf(d.emotion, "body.emotion"), whyNot(d.emotion, "not counted")],
+      ["last tone", tone ? bankOf(tone.json || {}) + ((tone.json || {}).stop ? " stopped" : "") + " · " + agoOf(tone.ts)
+        : lastOf(d.tones, "body.sfx"), whyNot(d.tones, "no tone has been sent")],
+      ["tones today", todayOf(d.tones, "body.sfx"), whyNot(d.tones, "not counted")],
+      ["held back today", todayOf(d.tones, "body.sfx_suppressed"), whyNot(d.tones, "not counted")]]),
+    momentOff(d) ? offLine("openness (its decider, BRAIN_SOCIAL_MOMENT)")
+      : glRows([["openness", word ? word + " · " + agoOf(state.ts) : null,
+                 whyNot(d.open, "no change of openness has been recorded")]]),
+    noSource("gesture, eyes", NO_BODY_ECHO));
+}
+function expressionBody(d) {
+  const b = bodyOf(d), emos = rowsOf(d.emotion), tones = rowsOf(d.tones), opens = rowsOf(d.open);
+  const run = j => el("td", { class: "mono dim2" }, String(j.run_id || "").slice(0, 12));
+  return el("div", null,
+    b && b.emotion === null ? offLine("emotion frames: this brain builds no emotion tap, so a tag steers the "
+      + "voice and never the body") : null,
+    b && b.sfx === null ? offLine("tones: this brain builds no sound tap") : null,
+    el("div", { class: "tiles" },
+      tile("last emotion", lastTag(emos[0]) || "—"),
+      tile("replies with one today", todayOf(d.emotion, "body.emotion") || "—"),
+      tile("tones today", todayOf(d.tones, "body.sfx") || "—"),
+      tile("held back today", todayOf(d.tones, "body.sfx_suppressed") || "—"),
+      tile("openness", (opens[0] && num((opens[0].json || {}).openness)) || "—")),
+    el("h3", null, "emotions sent to the body (" + emos.length + " replies)"),
+    notServed(d.emotion),
+    table(["at", "emotions", "sent", "mapped", "dropped", "past the cap", "timed to the voice", "run"], emos, (x, c) => {
+      const j = x.json || {};
+      return c === "at" ? el("td", { class: "dim" }, ago(x.ts))
+        : c === "emotions" ? el("td", null, (Array.isArray(j.tags) ? j.tags : []).map(t => [badge(String(t)), " "]))
+        : c === "run" ? run(j)
+        : el("td", { class: "mono" }, num(j[c === "past the cap" ? "capped" : c === "timed to the voice" ? "anchored" : c]));
+    }),
+    el("p", { class: "note dim2" }, "One row a reply that carried a tag. Mapped is a tag the prompt's near-miss "
+      + "table had to turn into one of the eleven; dropped is one outside them, an expression the robot never "
+      + "made. What the body did with each has no source: " + NO_BODY_ECHO + "."),
+    el("h3", null, "tones (" + tones.length + ")"),
+    notServed(d.tones),
+    table(["at", "what", "tone", "why not", "run"], tones, (x, c) => {
+      const j = x.json || {}, held = evOf(x) === "body.sfx_suppressed";
+      return c === "at" ? el("td", { class: "dim" }, ago(x.ts))
+        : c === "what" ? el("td", null, held ? badge("held back", "warn") : j.stop ? "stopped" : "played")
+        : c === "tone" ? el("td", { class: "mono" }, bankOf(j))
+        : c === "why not" ? el("td", { class: "dim" }, held ? num(j.suppressed) : "")
+        : run(j);
+    }),
+    el("p", { class: "note dim2" }, "A tone is the bank the brain asked for; the body picks the clip and does "
+      + "not say which. Held back is an acknowledgement it did not play: it was already speaking, or his "
+      + "words cut the reply it belonged to."),
+    el("h3", null, "openness (" + opens.length + " changes)"),
+    momentOff(d) ? offLine("the one decider of its own acts (BRAIN_SOCIAL_MOMENT) is not running in this "
+      + "brain, so nothing writes a change of openness") : notServed(d.open),
+    table(["at", "became", "from", "because", "gaze policy", "interruptible"], opens, (x, c) => {
+      const j = x.json || {};
+      return c === "at" ? el("td", { class: "dim" }, ago(x.ts))
+        : c === "became" ? el("td", null, badge(num(j.openness)))
+        : el("td", { class: "dim" }, num(j[c === "because" ? "why" : c === "gaze policy" ? "policy" : c]));
+    }));
+}
+
+// ---- Remember: what recall brought into a reply
+//: `gateway` rows with event `recall`, one per turn that ran recall whatever
+//: it found (`brain/turn/engine.py:_record_recall`): `hits` (how many rows it
+//: put in front of the model), `legs` (which searches ran), `reason` (why
+//: nothing: `short`, `empty`, `deadline`, `leg-error`), `truncated`, `chars`,
+//: `embed_ms`, `query_ms`, `total_ms`, `deadline_s`, `run_id`. NO SOURCE: a
+//: row counts its hits and does not say what kind each was (a turn, a ledger
+//: row, a vector match), so "by kind" here is by OUTCOME, the kinds the
+//: writer does record.
+const NO_HIT_KINDS = "a recall row counts what it found and names the searches that ran; it does not record "
+  + "what kind each thing it found was";
+const recallLoad = () => cached("recall", 20000, async () => {
+  const recall = await soft(byEvent("gateway", "recall", { limit: 60, days: 1 }));
+  return { recall, health: await healthOnce().catch(() => null) };
+});
+const outcomeOf = j => j.hits > 0 ? "found" : typeof j.reason === "string" && j.reason && isLabel(j.reason)
+  ? j.reason : "nothing";
+function recallGlance(d) {
+  const rc = (d.health || {}).recall, all = rowsOf(d.recall), day = todays(d.recall), by = {};
+  for (const x of day) { const o = outcomeOf(x.json || {}); by[o] = (by[o] || 0) + 1; }
+  const slow = day.map(x => (x.json || {}).total_ms).filter(isNum).sort((a, b) => b - a)[0];
+  return el("div", null,
+    rc && rc.available === false ? el("div", { class: "warn" }, "no embedder: word search only") : null,
+    glRows([
+      ["recalls today", todayOf(d.recall, "recall"), whyNot(d.recall, "not counted")],
+      ["found something", day.length ? (by.found || 0) + " of " + day.length : null,
+       whyNot(d.recall, "no recall today among the rows read")],
+      ["slowest today", isNum(slow) ? ms(slow) : null, whyNot(d.recall, "no recall today among the rows read")],
+      ["last", all[0] ? agoOf(all[0].ts) : lastOf(d.recall, "recall"), whyNot(d.recall, "recall has not run")]]),
+    el("div", { class: "row" }, Object.keys(by).sort().map(k => badge(k + " ×" + by[k], k === "found" ? "ok" : ""))),
+    noSource("what kind each was", NO_HIT_KINDS));
+}
+function recallBody(d) {
+  const rc = (d.health || {}).recall, all = rowsOf(d.recall), day = todays(d.recall);
+  const found = day.filter(x => (x.json || {}).hits > 0).length;
+  return el("div", null,
+    rc && rc.available === false ? el("p", { class: "note warn" }, "This brain has no embedder, so recall "
+      + "runs its word searches only.") : null,
+    el("div", { class: "tiles" },
+      tile("recalls today", todayOf(d.recall, "recall") || "—"),
+      tile("found something", day.length ? found + " of " + day.length : "—"),
+      tile("time limit", all[0] && isNum((all[0].json || {}).deadline_s) ? all[0].json.deadline_s + " s" : "—"),
+      tile("model", rc ? num(rc.model) : "—")),
+    el("h3", null, "each recall (" + all.length + ")"),
+    notServed(d.recall),
+    table(["at", "found", "searches", "why nothing", "chars", "embed", "search", "total", "limit", "run"], all, (x, c) => {
+      const j = x.json || {};
+      return c === "at" ? el("td", { class: "dim" }, ago(x.ts))
+        : c === "found" ? el("td", { class: "mono" }, num(j.hits) + (j.truncated ? " (cut to fit)" : ""))
+        : c === "searches" ? el("td", { class: "dim" }, (Array.isArray(j.legs) ? j.legs : []).join(", "))
+        : c === "why nothing" ? el("td", { class: "dim" }, j.hits > 0 ? "" : num(j.reason))
+        : c === "chars" ? el("td", { class: "mono" }, num(j.chars))
+        : c === "limit" ? el("td", { class: "mono" }, isNum(j.deadline_s) ? j.deadline_s + " s" : "—")
+        : c === "run" ? el("td", { class: "mono dim2" }, String(j.run_id || "").slice(0, 12))
+        : el("td", { class: "mono" }, ms(j[c === "embed" ? "embed_ms" : c === "search" ? "query_ms" : "total_ms"]));
+    }),
+    el("p", { class: "note dim2" }, "One row a turn that ran recall, whatever it found: found is how many "
+      + "rows it put in front of the model for that reply, and chars the size of the block they made. A turn "
+      + "that never ran recall writes no row. What kind each was has no source: " + NO_HIT_KINDS
+      + ". The newest sixty are listed; the time limit is the setting below."));
+}
+
+// ---- Perceive: the lines it heard, today
+//: The live rows are the poll's (`perceive.taken_today`, `overheard_today`:
+//: `turns` rows of the day). A line it DROPPED and did not keep has no `turns`
+//: row: it is a `gateway` ledger row, `turn_dropped`
+//: (`brain/turn/rows.py:build_turn_dropped_row`: `reason`, the gate's name or
+//: `empty`; `trigger`, `via`, `text_chars`, `text_words`, `phase_idle`), read
+//: here with the three that sit beside it: `turn_merged` (a continuation
+//: folded into the turn in flight), `stt_name_fixup` (its name corrected in
+//: what was heard) and `echo_suppressed` (its own voice, heard back and cut).
+const NOT_TAKEN_EVENTS = "turn_dropped,turn_merged,stt_name_fixup,echo_suppressed";
+const NOT_TAKEN = NOT_TAKEN_EVENTS.split(",");
+const linesNow = () => cached("lines", 20000, () => byEvent("gateway", NOT_TAKEN_EVENTS, { limit: 60, days: 7 }));
+const SECOND_PASS = seriesPanel("second_pass.ms");
+const hearingLoad = () => soft(SECOND_PASS.load())
+  .then(series => soft(linesNow()).then(lines => ({ series, lines })));
+//: A day's count from the poll, with a "+" when today runs past the turns read.
+const dayCount = (v, d) => v + (d.heard_capped === true ? "+" : "");
+const hearingOver = o => glRows([
+  ovRow(o, "perceive", "heard_age_s", "last heard", agoS),
+  ovRow(o, "perceive", "taken_today", "taken today", dayCount),
+  ovRow(o, "perceive", "overheard_today", "overheard today", dayCount)]);
+const reasonOf = j => typeof j.reason === "string" && isLabel(j.reason) ? j.reason : "?";
+function hearingUnder(d) {
+  const L = d.lines, pts = ((d.series || {}).points) || [], by = {};
+  for (const x of todays(L)) if (evOf(x) === "turn_dropped") {
+    const r = reasonOf(x.json || {});
+    by[r] = (by[r] || 0) + 1;
+  }
+  return el("div", null,
+    glRows([["dropped today", todayOf(L, "turn_dropped"), whyNot(L, "not counted")],
+            ["merged today", todayOf(L, "turn_merged"), whyNot(L, "not counted")],
+            ["second pass", latestMs(d.series), "no points in this window"]]),
+    el("div", { class: "row" }, Object.keys(by).sort().map(k => badge(k + " ×" + by[k]))),
+    pts.length ? sparkline(pts, { label: "second_pass.ms", h: 28 }) : null);
+}
+function linesBody(r) {
+  const days = Object.keys((countOf(r, "turn_dropped") || {}).by_day || {}).sort().reverse();
+  const words = { turn_dropped: "dropped", turn_merged: "merged", stt_name_fixup: "name fixed", echo_suppressed: "echo cut" };
+  const dayCell = (e, day) => {
+    const c = countOf(r, e), n = c ? c.by_day[day] : undefined;
+    return n === undefined ? "—" : n + (c.capped && day === c.floor_day ? "+" : "");
+  };
+  return el("div", null, notServed(r),
+    el("h3", null, "a day, by what became of the line"),
+    table(["day (UTC)"].concat(NOT_TAKEN.map(e => words[e])), days, (day, c) =>
+      c === "day (UTC)" ? el("td", { class: "mono" }, day)
+        : el("td", { class: "mono" }, dayCell(NOT_TAKEN.find(e => words[e] === c), day))),
+    el("h3", null, "the newest of them (" + rowsOf(r).length + ")"),
+    table(["at", "what", "why", "came by", "chars", "words"], rowsOf(r), (x, c) => {
+      const j = x.json || {}, ev = evOf(x);
+      const n = isNum(j.text_chars) ? j.text_chars : isNum(j.joined_chars) ? j.joined_chars
+        : isNum(j.chars) ? j.chars : null;
+      return c === "at" ? el("td", { class: "dim" }, ago(x.ts))
+        : c === "what" ? el("td", null, badge(words[ev] || num(ev), ev === "turn_dropped" ? "warn" : ""))
+        : c === "why" ? el("td", { class: "dim" }, ev === "turn_dropped" ? reasonOf(j)
+            + (j.phase_idle === false ? " (a reply was in flight)" : "") : "")
+        : c === "came by" ? el("td", { class: "dim" }, [j.trigger, j.via].filter(Boolean).join(" / "))
+        : c === "chars" ? el("td", { class: "mono" }, num(n))
+        : el("td", { class: "mono" }, num(isNum(j.text_words) ? j.text_words : j.joined_words));
+    }),
+    el("p", { class: "note dim2" }, "Dropped is a line a gate refused, with the gate's name as the reason "
+      + "(empty is a line with no words in it); a dropped line it kept without answering is counted as "
+      + "overheard above as well. A row carries the line's length and never its words. Taken and overheard "
+      + "are counted from the conversation's turns, by the poll."));
+}
+const LINES = { route: "/api/ledger", load: linesNow, body: linesBody };
 
 const DOMAINS = [
   { id: "world", label: "World",
@@ -4023,7 +4490,9 @@ const DOMAINS = [
         },
         fig: "faults"
       }],
-      ["Describes", Object.assign(withOver(listRows("/api/ledger", { source: "perception", limit: 120 }, r => (r.ledger || [])
+      //: SLICE 3: asked for by event. The filter stays for a brain older than
+      //: `event`, which answers the newest rows of everything perception wrote.
+      ["Describes", Object.assign(withOver(listRows("/api/ledger", { source: "perception", event: "sev_call", limit: 120 }, r => (r.ledger || [])
           .filter(x => ((x.json || {}).event) === "sev_call"),
         ["at", "ms", "row"],
         (s, c) => {
@@ -4036,8 +4505,16 @@ const DOMAINS = [
           ovRow(o, "perceive", "describes_per_min", "rate", v => v.toFixed(2) + "/min")])), { fig: "last describe" })],
       //: BRIEF 649: also Settings › Hearing (the fixes, the names it answers
       //: to) and Speakers (voices and the names given), under the chart.
-      ["Hearing", Object.assign(seriesPanel("second_pass.ms"), {
-        view: "hearing", also: ["speakers"], fig: "last heard" })],
+      //: SLICE 3: the day's lines. Taken and overheard are the poll's; dropped
+      //: and merged are counted from the gateway's own rows, under them with
+      //: the chart; the page lists the lines it did not take and why.
+      ["Hearing", Object.assign(withOver(seriesPanel("second_pass.ms"), hearingOver), {
+        view: "hearing", also: ["speakers"], fig: "last heard",
+        gload: hearingLoad, under: hearingUnder,
+        more: (root, isLive) => {
+          root.appendChild(bodyCard("Perceive › Lines it did not take", LINES, isLive));
+        }
+      })],
       //: BRIEF 649, first version: who it takes itself to be talking with,
       //: from the three fields the overview has served since task 228, with
       //: the gates' modes from the health reading and the four gate settings
@@ -4046,6 +4523,12 @@ const DOMAINS = [
         route: "/api/health", load: healthOnce, fig: "conversation",
         knobs: ["gate.addressing", "gate.rest", "gate.floor", "gate.floor_theta0"],
         over: addressingGlance, body: addressingBody, more: gateTraceCard
+      }],
+      //: SLICE 3: where a sound came from and when its head was touched. Not
+      //: shown anywhere before this.
+      ["Body senses", {
+        route: "/api/ledger", load: sensesLoad, glance: sensesGlance, body: sensesBody,
+        fig: ["senses", d => atOf(newestOf(d.doa, d.touch))]
       }],
       //: The fault line over a day, by EPISODE: a fault is re-reported every
       //: ten seconds while it stands, so a count of reports is not the number a
@@ -4082,8 +4565,9 @@ const DOMAINS = [
         ovRow(o, "feel", "arousal", "arousal", sign)]))],
       //: BRIEF 649: the causes holding the mood where it is, which were at
       //: the foot of the Affect page and nowhere above it.
+      //: SLICE 3: and how each exchange landed, from the appraisal's own rows.
       ["What moved it", {
-        route: "/api/mind/affect", load: affectNow, fig: "trend",
+        route: "/api/mind/affect", load: movedLoad, fig: "trend",
         glance: movedGlance, body: movedBody
       }],
       ["Drives", Object.assign(withOver(stateRow("mind.drives", (j, kv) => el("div", null,
@@ -4524,6 +5008,13 @@ const DOMAINS = [
         route: "/api/health", load: healthOnce, glance: limitsGlance, body: limitsBody,
         fig: "held back"
       }],
+      //: SLICE 3: the emotions and tones it sent its body, and its openness.
+      //: A new one since the card last read is a dot from Act out to the World.
+      ["Expression", {
+        route: "/api/ledger", load: expressionLoad, glance: expressionGlance, body: expressionBody,
+        fig: ["expressed", d => atOf(newestOf(d.emotion, d.tones))],
+        flow: ["expressed", d => newestOf(d.emotion, d.tones)]
+      }],
       //: BRIEF 649, the plain table: what it can call, what it called, and
       //: the outside services (Live › Overview's Integrations card).
       ["Tools", {
@@ -4591,11 +5082,20 @@ const DOMAINS = [
           return n === undefined || n === null ? null : n + " kept";
         }]
       }],
-      //: BRIEF 649: also Live › Overview's database figure, with recall and
-      //: its time limit beside it.
+      //: SLICE 3: what recall brought into each reply and how long it took,
+      //: with its time limit beside it (the setting was on Store). A recall
+      //: since the card last read is a dot from Remember back to Think.
+      ["Recall", {
+        route: "/api/ledger", load: recallLoad, glance: recallGlance, body: recallBody,
+        knobs: ["turn.recall_deadline_s"],
+        fig: ["recalled", d => atOf(newestOf(d.recall))],
+        flow: ["recalled", d => newestOf(d.recall)]
+      }],
+      //: BRIEF 649: also Live › Overview's database figure, with the recall
+      //: model beside it.
       ["Store", {
         route: "/api/health", load: healthOnce, glance: storeGlance, body: storeBody,
-        knobs: ["turn.recall_deadline_s"], fig: ["store", h => mib(((h || {}).store || {}).bytes)]
+        fig: ["store", h => mib(((h || {}).store || {}).bytes)]
       }]
     ] }
 ];
@@ -4931,7 +5431,8 @@ function domainPage(spec, root) {
   const org = organism(box, { active: spec.id, rows: 3,
                               fan: blocks.map(b => ({ col: b.col, live: !!b.s.sec.over })) });
   box.appendChild(flowKey());
-  const g = glances(blocks, b => { flashOn(b.a, "flash"); org.climb(spec.id, b.wire); });
+  const g = glances(blocks, b => { flashOn(b.a, "flash"); org.climb(spec.id, b.wire); },
+                    null, name => org.run(name));
   const unsub = hub.sub(o => { if (o) g.draw(o); });
   return { stop() { g.stop(); org.stop(); unsub(); } };
 }
@@ -6176,15 +6677,22 @@ VIEWS.push({ id: "ledgers", mode: "live", label: "Ledgers", render(root) {
     source: el("select", null, [el("option", { value: "" }, "every source")].concat(
       ["console", "gateway", "model_gateway", "integration", "scheduler", "memory",
        "perception", "mood", "soma", "appraiser", "becoming"].map(s => el("option", { value: s }, s)))),
+    //: SLICE 3 (the plan's 7.2): one source's rows BY EVENT, so a rare row is
+    //: not buried under the source's newest. The brain refuses an event with
+    //: no source chosen (400), and the refusal is printed.
+    event: el("input", { type: "text", placeholder: "event, e.g. turn_dropped (needs a source)" }),
     since: el("input", { type: "text", placeholder: "2026-09-06T00:00:00Z" }),
     limit: el("input", { type: "number", min: 1, max: 1000, value: 50 })
   };
   const ledBody = el("div");
   const loadLedger = async () => {
     try {
-      const r = await api("/api/ledger" + qs({ source: lf.source.value, since: lf.since.value.trim(), limit: lf.limit.value }));
+      const r = await api("/api/ledger" + qs({ source: lf.source.value, event: lf.event.value.trim(),
+                                               since: lf.since.value.trim(), limit: lf.limit.value }));
       ledBody.textContent = "";
-      ledBody.appendChild(el("p", { class: "note" }, r.count + " row(s)"));
+      ledBody.appendChild(el("p", { class: "note" }, r.count + " row(s)"
+        + (lf.event.value.trim() && !r.filter ? " — this brain is older than the event filter and "
+           + "ignored it: these are the source's newest rows" : "")));
       ledBody.appendChild(table(["ts", "source", "writer", "json"], r.ledger || [], (x, c) =>
         c === "ts" ? el("td", { class: "mono dim" }, clock(x.ts)) :
         c === "source" ? el("td", null, badge(x.source, x.source === "console" ? "acc" : "")) :
@@ -6192,7 +6700,7 @@ VIEWS.push({ id: "ledgers", mode: "live", label: "Ledgers", render(root) {
         el("td", { class: "wrap mono", style: "font-size:11.5px" }, j(x.json).slice(0, 900))));
     } catch (e) { ledBody.textContent = ""; fail(ledBody, e); }
   };
-  fill(ledCard, el("div", { class: "filters" }, lab("source", lf.source), lab("since (ISO)", lf.since),
+  fill(ledCard, el("div", { class: "filters" }, lab("source", lf.source), lab("event", lf.event), lab("since (ISO)", lf.since),
     lab("limit", lf.limit), el("button", { class: "p", onclick: loadLedger }, "apply")), ledBody);
   loadLedger();
   return null;

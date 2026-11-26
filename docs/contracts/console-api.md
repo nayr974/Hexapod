@@ -47,7 +47,7 @@ Every store table (`docs/contracts/store.md`) is readable:
 | `GET /api/runs?session=&since=&limit=` | the run ledger with gate decisions and timings. *(task 188)* **One session: the conversational one unless asked.** `?session=all` is every session, `?session=conversation` is the gateway's own (`BRAIN_SESSION_ID`) said explicitly, and any other value is that session alone. The answer carries the `session` it read |
 | `GET /api/turns?session=&since=&limit=` | the transcript. *(task 188)* **One session's, and the conversational one unless asked.** Absent, empty and `conversation` all mean the gateway's own session (`BRAIN_SESSION_ID`); `all` is every session; anything else is that session alone. The answer carries the `session` it read, so a page can show which transcript it is showing. Until 188 an absent `session` meant NO filter, so every one of the store's 36 sessions -- the inner life among them -- rendered in the conversation view |
 | `GET /api/jobs?stamps=` | jobs with schedule, last run, after-guard state. *(task 21 Part D.3, added)* The nightly window's completion stamps (`nightly:<faculty>@<date>`, `weekly:<faculty>@<sunday>`) are **excluded by default**; `?stamps=1` includes them, and `stamps_hidden` counts what was left out |
-| `GET /api/ledger?source=&since=&limit=` | any ledger source |
+| `GET /api/ledger?source=&event=&kind=&days=&since=&limit=` | any ledger source; *(brief 649 slice 3, added)* one source's rows **by event** or **by kind**, with a **count per UTC day** of each named event — see "The ledger by event and by kind" below. An unknown `source` is **400** (it answered an empty page until slice 3) |
 | `GET /api/mind/affect?days=` | *(task 23 Part A, added)* mood, soma and drives over time: the last 24 h at the engines' own cadence and the last `days` (default 30, 1..365) at one point per service day, plus the events that moved them and the current `state` rows. `days` out of range is 422, not a silent clamp |
 | `GET /api/mind/route?since=&limit=` | *(task 23 Part A, added)* the route decisions with the fields `docs/rules/mind-inner-voice.md` names — floor score, route pressure, identity gates — carried under their own names, each row linked to its `run_id`/`session_id`, plus the durable intents split open/resolved/expired. *(354)* `made`: the newest `mind.made` rows (`at`, `topic`, `text`, `why`), what the robot wrote when it was restless |
 | `GET /api/mind/night?date=` | *(task 23 Part A, added)* one target date: the window table from the `nightly:` stamps (faculty, start, end, ms, calls, tokens, outcome, gaps), any `weekly:` stamp whose week contains that date, the digest's eight fields verbatim, and the `daily_digest` including its spoken-against-attempted line per session. Defaults to today |
@@ -76,7 +76,7 @@ its source and its null reason in "The map's figures" below:
 | key | fields |
 |---|---|
 | `world` | `camera_ok`, `camera_ok_from`, `room_age_s`, `n_present`, `objects_n`, `entities_capped`, `gist_age_s`<br>*(added)* `named_n`, `unnamed_n`, `arrived_age_s`, `left_age_s`, `music_playing`, `attentive_n`, `scene_activity`, `interruptible`, `scene_age_s` |
-| `perceive` | `faults`, `sev_last_s`, `describes_per_min`<br>*(added)* `heard_age_s` |
+| `perceive` | `faults`, `sev_last_s`, `describes_per_min`<br>*(added)* `heard_age_s`<br>*(slice 3, added)* `taken_today`, `overheard_today`, `heard_today`, `heard_capped` |
 | `feel` | `valence`, `arousal`, `emotion`, `drives`, `resting`, `rest_depth`<br>*(added)* `rest_need`, `rest_sleep`, `rest_deep`, `rest_cause`, `trend`, `opinions_n` |
 | `think` | `preoccupation`, `rhythm_cell`<br>*(added)* `agenda_n`, `agenda_superseded_n`, `agenda_want`, `thought_age_s`, `thought_trigger`, `noticed_n`, `noticed_day`, `goals_n`, `beliefs_n`, `intentions_n`, `questions_n`, `last_pass_state`, `last_pass_age_s` |
 | `act` | `runs_today`, `last_run_state`, `muted`, `robot_app`<br>*(added)* `gaze_who`, `gaze_policy`, `head_gap_deg`, `pose_age_s`, `body_app`, `body_status_age_s`, `head_moving_ticks`, `head_clamped_ticks`, `speaking`, `spoke_age_s`, `last_turn_age_s`, `replies_attempted`, `replies_heard`, `replies_capped`, `tool_calls_today`, `tool_errors_today`, `tool_calls_capped` |
@@ -154,6 +154,7 @@ answered is `0` on an empty store, which is a reading.
 | `world.music_playing` | `state.mind.music` through the scrobbler's own reader, `mind.music.playing` (its `last_check.state` is `playing` and `last` names a track). As fresh as the scrobbler's tick. The track is not served | the row does not exist. A row whose newest check is not `playing` is `false` |
 | `world.attentive_n`, `world.scene_activity`, `world.interruptible`, `world.scene_age_s` | `state.social.scene` (`brain/social/scene.py:scene_row`): a count of `people[].attentive`; `activity` (perception's closed activity words, or `unknown`) and `interruptible` passed through as the scene carries them (a word, or a number in 0..1); the age of the row's `ts`, which is when the scene last MOVED (it is written on change) | the row does not exist (the social scene has written none, or is switched off), or does not carry that field |
 | `perceive.heard_age_s` | `turns` of the conversation's session: seconds since the newest row with `role = user` and `source` `voice` or `overheard`. A typed message (`web`) is not heard | no such turn among the newest 600 `turns` rows of the session |
+| `perceive.taken_today`, `perceive.overheard_today`, `perceive.heard_today`, `perceive.heard_capped` | *(slice 3)* the same `turns` read, today's `user` rows (UTC, as `runs_today`): the lines it took as a turn (`source = voice`), the lines it heard and kept without answering (`overheard`, `turn/engine.py:RunEngine.overheard`), and the two together. No query was added. `heard_capped` is true when today runs past the 600 rows read, and the three counts are then floors. A line it **dropped** and did not keep has no `turns` row: it is a `turn_dropped` ledger row, counted by `GET /api/ledger?source=gateway&event=turn_dropped&days=1` | the `turns` table could not be read. On a store with no turn they are `0` and `false`, which is a reading |
 | `feel.rest_need`, `feel.rest_sleep`, `feel.rest_cause` | `state.rest` `need`, `sleep`, `cause` (`turn/gates.py:RestScalar.snapshot`, the sole writer): the sleep need, how far under the resting line it is (0 when it is not resting), and what caused the last flip of `resting` (the gate's own words: `decay`, `rested`, a wake's reason, `self-doze:<variant>`) | no row; a row written before brief 637 has no `need` or `sleep`; `rest_cause` is null until the row has seen a flip |
 | `feel.rest_deep` | the rest gate's own `deep` on that row: `sleep` at or past `REST_DEEP_AT`. With `resting` it tells a doze from the night's sleep, so a page needs no threshold of its own | no row, or the row has no `sleep` |
 | `feel.trend` | `state.mind.mood` through `mind.mood.summary`, the view `/api/mind/affect` serves: the mind's own words for where the fast layer is going. `""` is its reading for "no trend" and is served as such | no mood row |
@@ -204,6 +205,87 @@ turn path, and a queue of polls from several open browser tabs would sit in
 front of the robot's own store work. Two concurrent reads of the same four
 tables would return the same badges a moment apart, so the second buys nothing
 and costs the turn path.
+
+## The ledger by event and by kind (brief 649 slice 3)
+
+The plan's gap 7.2 (`docs/tasks/drafts/console-organism-refinement.md`).
+`GET /api/ledger` read the newest rows of a whole **source**, so a card had
+to take them and pick through. Gate decisions share `gateway` with all the
+body's telemetry, so the console's gate trace (the newest 40 gateway rows)
+could come back nearly empty. Three parameters were added. Without any of
+them the route answers as it always has, except that an unknown `source` is
+now refused.
+
+| parameter | what it does | bound |
+|---|---|---|
+| `source` | *(as before)* one source, or several separated by commas | *(slice 3)* each must be one of the store's 26 (`brain/console/ledger_views.py:SOURCES`, held equal to `schema.sql`'s CHECK by test) |
+| `event` | the rows whose payload `event` is this. Up to **8** names separated by commas: the page is the newest `limit` rows across them | one indexed query a name, each `LIMIT limit`; `limit` is 1..1000 as before |
+| `kind` | the rows that carry **no** `event` and whose payload `kind` is this. One name. A gate decision is `{"kind": "gate", ...}` (`turn/gates.py:_record`), so `?source=gateway&kind=gate` is the gate trace | the kind is tested over the source's newest **4,000** no-event rows (`KIND_SCAN`); `scan` in the answer says how many there were and whether that bound was reached |
+| `days` | adds `counts`: rows per **UTC day** of each named `event`, over the last `days` days, today last. 1..**31** | walks back from the event's newest row, 500 at a time, until it leaves the window or has read **5,000** rows of that event (`COUNT_SCAN`) |
+| `since` | *(as before)* rows at or after this stamp | with `event` or `kind` it is applied to the rows read, newest first, and not in the query, where it would make the read walk every older row of the event |
+
+**Every query is the existing event index and nothing else**:
+`ledger_source_event_id (source, json_extract(json, '$.event'), id DESC)`,
+migration 0016's, the one `/api/series` has read through since task 112 B.6.
+`event` is `source = ? AND <event> = ? ORDER BY id DESC LIMIT ?` through the
+store's own `event` key; `kind` is the same index's NULL-event range, newest
+first; a count's pages add `id < ?`. No index and no migration were added.
+What it cannot do without one, a `kind` inside one EVENT's rows, is refused.
+
+**400, before the store is touched**, with the reason and the bound in
+`detail`:
+
+* a `source` that is not one of the 26;
+* an `event` or `kind` that is not the shape of a name the writers use (lower
+  case letters, digits, `.`, `_`, `:`, `-`), or is longer than **64**
+  characters; more than 8 events, or more than one kind;
+* `event`, `kind` or `days` without **exactly one** `source` (the index leads
+  with it);
+* `event` and `kind` together; `days` without `event`;
+* `days` that is not a whole number in 1..31;
+* with `event` or `kind`, an `order` other than `id desc`.
+
+`limit` is still refused with **422** by the bound every paged route shares.
+**An event name is checked by shape, not against a list**: the code has no
+registry of event names to check against. A name of the right shape that
+nothing writes answers an empty page and a zero count, which is the truth
+about the store, and the answer echoes the `filter` it applied.
+
+**Shape.** The route's own envelope (`count`, `returned`, `total: null`,
+`limit`, `ledger`), and with `event` or `kind`:
+
+| key | what |
+|---|---|
+| `filter` | `{source, event: [...], kind, since}`: what was applied. **A page with no `filter` did not filter**: a brain older than slice 3 ignores `event` and answers the source's newest rows, and the console reads the absence as that |
+| `scan` | with `kind`: `{name: "KIND_SCAN", value, scanned, capped}`. `capped` true means the source holds more no-event rows than were searched, so an older row of this kind may exist |
+| `counts` | with `days`: `{day: "utc", days, from, to, cap, events, unread}` |
+
+`counts.events[<event>]` is `{total, today, by_day, newest_ts, newest_age_s,
+scanned, capped, floor_day}`. `by_day` has every day of the window, a day
+with no row as `0`. `newest_ts` and `newest_age_s` are the event's newest row
+at ANY age, so "when did it last happen" is answered for an event with
+nothing in the window; both are `null` for an event with no row at all.
+`capped` true means the walk read 5,000 rows without reaching the start of
+the window: `floor_day` is the day it stopped in, whose count is then a
+floor, and the days before it are **left out** of `by_day` rather than
+served as zero. An event whose count could not be read is `null` under
+`events` with its reason under `unread`.
+
+**The count sheds; the page does not.** A request with `days` goes through
+the gate `/api/overview` and `/api/series` share (`OVERVIEW_CONCURRENCY`)
+and answers **503** with `retry_after_s: 1` rather than queue behind them.
+Without `days` it is one bounded read, as the route always was. Every read
+is off the event loop (brief 490). Read-only: no ledger row is written for a
+read.
+
+**What reads it.** The console's cards over `gateway` rows (`body.doa`,
+`body.touch`, `body.gesture`, `body.emotion`, `body.sfx`,
+`body.sfx_suppressed`, `recall`, `turn_dropped`, `turn_merged`,
+`stt_name_fixup`, `echo_suppressed`), `mood` rows (`mood.exchange`) and
+`social` rows (`social.openness`), and its gate trace (`kind=gate`).
+`GET /api/state/ledger?where={"source": ..., "event": ...}` has reached the
+same index since task 112 B.6 and still does; it validates nothing and
+counts nothing.
 
 ## The mind domains and the object list (task 112 B.3)
 
@@ -727,6 +809,14 @@ where a byte cap would not stop one wrong key.
   not a JPEG, and refuses one older than `FRAME_STALE_S` -- each asserted
   against a real file, because a bound only the writer checks is a bound
   nobody checks.
+- *(brief 649 slice 3)* `tests/contract/test_console_ledger.py`: a seeded
+  ledger with mixed events returns only the asked event of the asked source;
+  the gate trace's defect is driven through the route (three gate rows under
+  sixty rows of body telemetry, found by `kind` and by nothing else); the
+  count per day, its cap and its floor; **the query plans are read**, so each
+  query is held to the existing event index; every bad parameter is a 400;
+  the row cap holds; the count sheds and the page does not; and a read with
+  none of the three parameters is the route as it was.
 
 ## Differences recorded by task 13 Part A
 
