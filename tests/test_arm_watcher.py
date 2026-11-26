@@ -767,20 +767,23 @@ def test_ARM_WATCHER_ALLOWS_THE_SAME_OUTAGE_THROUGH_THE_TRACKED_WRAPPER(box):
     assert "--engine-outage" in tail and "tier-a" in tail, tail
 
 
-def test_ARM_WATCHER_STILL_ALLOWS_THE_GATES_WITH_NO_OUTAGE_DECLARED(box):
+def test_ARM_WATCHER_STILL_ALLOWS_THE_GATES_WITH_NO_OUTAGE_DECLARED(box, tmp_path):
     """The negative control: the refusal is about the DECLARATION, not the gates.
 
     A LIGHT receipt arms `four_gates.sh` directly and declares nothing, which is
     gx10-2's documented launch line. If this arm ever goes red the refusal has
     become a blanket ban on the tool it was meant to protect.
     """
+    #: HOME=tmp (638t): an empty archive, so no derivation sits above the typed
+    #: 5100 -- this arm's subject is the outage filter, not the ceiling rule.
     rc, out = box("--task", "99", "--unit", "g3", "--ceiling", "5100", "--",
-                  "bash", "tools/four_gates.sh", "--window-minutes", "70", "/tmp/out")
+                  "bash", "tools/four_gates.sh", "--window-minutes", "70", "/tmp/out",
+                  HOME=str(tmp_path))
     assert rc == 0, out
     assert "tools/four_gates.sh" in box.argv()
 
 
-def test_THE_EQUALS_FORM_IS_LEFT_TO_THE_GATES_OWN_USAGE_REFUSAL(box):
+def test_THE_EQUALS_FORM_IS_LEFT_TO_THE_GATES_OWN_USAGE_REFUSAL(box, tmp_path):
     """`--engine-outage=tier-a` is not a form the gates' parser accepts.
 
     Left alone deliberately, so their own "unknown flag" refusal speaks rather
@@ -788,7 +791,8 @@ def test_THE_EQUALS_FORM_IS_LEFT_TO_THE_GATES_OWN_USAGE_REFUSAL(box):
     same choice `window_receipt.sh` makes about its own argv filter.
     """
     rc, out = box("--task", "99", "--unit", "g4", "--ceiling", "5100", "--",
-                  "bash", "tools/four_gates.sh", "--engine-outage=tier-a", "/tmp/out")
+                  "bash", "tools/four_gates.sh", "--engine-outage=tier-a", "/tmp/out",
+                  HOME=str(tmp_path))
     assert rc == 0, out
     assert "--engine-outage=tier-a" in box.argv()
 
@@ -2771,11 +2775,13 @@ def test_421_CEILING_WINDOW_IS_THE_BUDGETS_UNIT_CEILING_AND_IS_HANDED_TO_THE_UNI
     assert f"ceiling derivation (421, --ceiling window): unit_s {unit_s}" in out, out
 
 
-def test_421_THE_ENGINE_FREE_PHASE_KEEPS_A_DERIVED_OR_TYPED_CEILING(box):
+def test_421_THE_ENGINE_FREE_PHASE_KEEPS_A_DERIVED_OR_TYPED_CEILING(box, tmp_path):
+    #: HOME=tmp (638t): with no derivation a typed number stands; one below a
+    #: derivation is refused (the 638t arms).
     rc, out = box("--task", "99", "--unit", "g421f", "--ceiling", "9000",
                   "--workdir", str(REPO), "--",
                   "tools/window_receipt.sh", "/tmp/w", "/tmp/o", "derive",
-                  "--phase", "engine-free")
+                  "--phase", "engine-free", HOME=str(tmp_path))
     assert rc == 0, out
     argv = box.argv().splitlines()
     assert "--property=RuntimeMaxSec=9000" in argv, argv
@@ -2813,3 +2819,102 @@ def test_421_DERIVE_SKIPS_A_WINDOW_PHASE_RECEIPT(box, tmp_path: Path):
     assert rc == 0, out
     #: longest of the three whole runs is 110 min = 6600 s; 6600 * 1.25 = 8250 -> 8257
     assert "ceiling derivation: DERIVED 8257 longest 6600 over 3 FULL receipt(s)" in out, out
+
+
+# --------------------------------------------------------------------------
+# 638t: a refused gate no longer reads as success.
+# --------------------------------------------------------------------------
+
+def test_638t_A_UNIT_THAT_EXITED_NON_ZERO_IS_REPORTED_FAILED_AND_NEVER_DONE(box):
+    """`window_receipt.sh` now ends with the gates' status (93 over a pre-filled
+    base directory), so systemd hands `--end` `SERVICE_RESULT=exit-code`,
+    `EXIT_CODE=exited`, `EXIT_STATUS=93`. That run reached its own end and was
+    NOT killed, so it is neither DONE nor a lost measurement: it is FAILED, and
+    `--status` says so with a non-zero exit and the result systemd gave."""
+    log = box.archive / "639" / "gates-x.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    log.write_text("######## DONE (mode=FULL phase=engine-free guard=nas ceiling=nas "
+                   "four_gates=93 engine=na)\n"
+                   "######## REFUSED (four_gates=93: the output directory already "
+                   "holds a previous run's files) -- this unit ends exit 93\n")
+    notice = log.parent / "gates-x.notice"
+    rc, _ = box("--end", "--unit", "gates-x", "--log", str(log), "--take-ref", "none",
+                "--notice-file", str(notice),
+                SERVICE_RESULT="exit-code", EXIT_CODE="exited", EXIT_STATUS="93")
+    assert rc == 0
+    text = log.read_text()
+    assert "ARM_WATCHER FAILED unit=gates-x result=exit-code exit=exited status=93" in text, text
+    assert "ARM_WATCHER DONE" not in text, text
+    assert "result=success" not in text, text
+    rc, out = box("--status", "--unit", "gates-x", "--log", str(log), state="inactive")
+    assert rc != 0, out
+    assert "ARM_WATCHER FAILED" in out and "result=exit-code" in out and "status=93" in out, out
+    assert "success" not in out, out
+    n = notice.read_text()
+    assert "verdict=FAILED green=NOT GREEN" in n, n
+    assert "exited 93" in n, n
+
+
+def _three_hour_receipts(home: Path) -> int:
+    """Three FULL receipts of one hour each: the derivation is 25% over, 4507 s.
+    The stamps are relative (only their differences are read), so no date is typed."""
+    import datetime as _dt
+    base = _dt.datetime.now(_dt.UTC).replace(microsecond=0)
+    for i in range(3):
+        start = base - _dt.timedelta(days=i + 1)
+        _plant_full_receipt(home, f"t{i}", f"g{i}",
+                            start.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                            (start + _dt.timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ"))
+    got = _derive(home)
+    assert got.stdout.startswith("DERIVED "), got.stdout
+    return int(got.stdout.split()[1])
+
+
+ENGINE_FREE = ("tools/window_receipt.sh", "/tmp/w", "/tmp/o", "derive", "--phase", "engine-free")
+
+
+def test_638t_A_GATES_RUN_WITH_A_CEILING_BELOW_THE_DERIVED_ONE_IS_REFUSED(box, tmp_path):
+    """The operator's dodge: the grid refused `derive` over a timer, and a typed
+    number under the derivation was passed to fit in front of it; the run was
+    killed short of its end. A ceiling is the derived one."""
+    derived = _three_hour_receipts(tmp_path)
+    rc, out = box("--task", "99", "--unit", "c638", "--ceiling", str(derived - 600),
+                  "--workdir", str(REPO), "--", *ENGINE_FREE, HOME=str(tmp_path))
+    assert rc == 8, out
+    assert f"BELOW the derived ceiling {derived}s" in out, out
+    assert "start after that timer" in " ".join(out.split()), out
+    assert box.argv() == "", "a refused arm armed something"
+    #: and four_gates.sh armed directly gets the same rule
+    rc, out = box("--task", "99", "--unit", "c638g", "--ceiling", str(derived - 600), "--",
+                  "bash", "tools/four_gates.sh", "/tmp/out", HOME=str(tmp_path))
+    assert rc == 8, out
+
+
+def test_638t_THE_DERIVED_CEILING_OR_LONGER_IS_TAKEN_AND_OTHER_JOBS_ARE_UNTOUCHED(box, tmp_path):
+    derived = _three_hour_receipts(tmp_path)
+    rc, out = box("--task", "99", "--unit", "c638d", "--ceiling", "derive",
+                  "--workdir", str(REPO), "--", *ENGINE_FREE, HOME=str(tmp_path))
+    assert rc == 0, out
+    assert f"--property=RuntimeMaxSec={derived}" in box.argv().splitlines()
+    rc, out = box("--task", "99", "--unit", "c638l", "--ceiling", str(derived + 100),
+                  "--workdir", str(REPO), "--", *ENGINE_FREE, HOME=str(tmp_path))
+    assert rc == 0, out
+    #: a job that is not a gates run is not bounded by the gates' derivation
+    rc, out = box("--task", "99", "--unit", "c638e", "--ceiling", "30", "--",
+                  "/bin/echo", "x", HOME=str(tmp_path))
+    assert rc == 0, out
+
+
+def test_638t_THE_TIMER_REFUSAL_SAYS_START_AFTER_IT_AND_NEVER_TO_SHORTEN(box, gate_now):
+    """The collision refusal used to offer "shorten the ceiling below its next
+    elapse" -- the advice that produced the short kill."""
+    box.add_timer("hexapod-logrotate.timer", manager="user",
+                  FragmentPath="/home/ryan/.config/systemd/user/hexapod-logrotate.timer",
+                  NextElapseUSecRealtime=_systemd_stamp(gate_now() + 300))
+    rc, out = box("--task", "99", "--unit", "t638", "--ceiling", "5100",
+                  "--", "/bin/echo", "x")
+    assert rc == 9, out
+    flat = " ".join(out.split())
+    assert "shorten the ceiling below" not in flat, out
+    assert "Start after that timer has elapsed" in flat, out
+    assert "Never shorten the ceiling" in flat, out

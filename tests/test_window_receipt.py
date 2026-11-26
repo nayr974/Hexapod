@@ -1606,12 +1606,13 @@ def test_THE_VERDICT_BLOCK_DOES_NOT_QUOTE_A_PREVIOUS_RUNS_RECEIPT(
                   WR_MODE="FULL", WR_MODE_RC="1", WR_GATES_RC="93")
     #: the subject: the gates refused and wrote nothing
     assert "four_gates.sh exited 93" in out, out
-    #: the assertion fired, and it says whose receipt it is NOT
-    assert "the receipt in the output directory is NOT this run's" in _flat(out), out
-    assert "QUOTING NOTHING" in out, out
-    assert _tree(box.worktree) in out, (
-        "the verdict must print THIS run's tree beside the foreign one, or the "
-        "reader cannot check the discrimination:\n" + out)
+    #: 638t: A REFUSAL QUOTES NO RECEIPT AT ALL, so the 93 is answered before
+    #: the TREE comparison is reached (which still guards a receipt that is
+    #: present on a non-refusal exit). The mutation that reds this arm now is
+    #: dropping the REFUSED branch at the head of the VERDICT block.
+    assert rc == 93, out
+    assert "REFUSED, NO VERDICT: four_gates.sh exit 93" in out, out
+    assert "nothing of it is quoted" in _flat(out), out
     #: **AND NOT ONE FIGURE OUT OF IT.** The point is not that a warning was
     #: printed; it is that the four reads below produced nothing.
     #: UNDER THE VERDICT HEADING: since 421 the run prints its own engine-free
@@ -2551,3 +2552,53 @@ def test_425_WITH_NO_WINDOW_OF_ITS_OWN_ON_ORIGIN_NOTHING_IS_RELEASED(box, tmp_pa
     assert rc == 0, out
     assert _remote_refs(bare) == {refs["ef_done"], refs["peer_done"], refs["other_done"]}, out
     assert "NOT RELEASED: no window take ref at origin on this run's HEAD" in _flat(out), out
+
+
+# ====================================================================== 638t
+#: A REFUSED GATE READ AS A GREEN UNIT. The engine-free phase was armed a second
+#: time with a base directory whose `engine-free/` already held the previous
+#: run's files. `four_gates.sh` refused correctly (exit 93, "ALREADY HOLDS"),
+#: and this wrapper then printed the OLD receipt's size as "a GREEN-path
+#: figure", quoted its gates (same commit, so the same TREE line passed the
+#: whose-receipt check), wrote its DONE line and EXITED 0 -- so the unit read
+#: `result=success`. The fixture's default state is exactly that base
+#: directory: `out/engine-free/receipt.txt` is a green receipt for THIS tree.
+
+
+def test_638t_A_PRE_FILLED_BASE_DIRECTORY_ENDS_THE_UNIT_NON_ZERO_AND_SAYS_REFUSED(box):
+    old = box.out / "engine-free" / "receipt.txt"
+    assert old.is_file() and f"TREE {_tree(box.worktree)}" in old.read_text()
+    rc, out = box("--phase", "engine-free", guard_min="derive",
+                  WR_MODE="FULL", WR_MODE_RC="1", WR_GATES_RC="93")
+    assert "four_gates.sh exited 93" in out, out
+    #: the subject: the unit's result is not success
+    assert rc == 93, out
+    refused = [ln for ln in out.splitlines() if "REFUSED" in ln and "93" in ln]
+    assert refused, out
+    assert "ALREADY HOLDS" in refused[-1] or "already holds" in refused[-1], refused
+    #: and the previous run's receipt is not presented as this run's verdict
+    verdict = out.split("######## VERDICT", 1)[1]
+    assert "GREEN-path" not in verdict, verdict
+    assert "GATE lint exit 0" not in verdict, verdict
+    assert "sum-of-exits" not in verdict, verdict
+
+
+@pytest.mark.parametrize("gates_rc,word", [("1", "RED"), ("94", "REFUSED"),
+                                           ("98", "REFUSED"), ("97", "VOID")])
+def test_638t_EVERY_NON_ZERO_GATE_EXIT_ENDS_THE_WRAPPER_NON_ZERO(box, gates_rc, word):
+    rc, out = box("--phase", "engine-free", guard_min="derive",
+                  WR_MODE="FULL", WR_MODE_RC="1", WR_GATES_RC=gates_rc)
+    assert f"four_gates.sh exited {gates_rc}" in out, out
+    assert rc == int(gates_rc), out
+    #: the wrapper's own last heading (stderr is interleaved into `out`)
+    last = [ln for ln in out.splitlines() if "########" in ln][-1]
+    assert word in last and f"four_gates={gates_rc}" in last, last
+
+
+def test_638t_A_GREEN_GATE_STILL_ENDS_ZERO(box):
+    (box.out / "engine-free" / "receipt.txt").unlink()
+    (box.out / "engine-free").rmdir()
+    rc, out = box("--phase", "engine-free", guard_min="derive",
+                  WR_MODE="FULL", WR_MODE_RC="1")
+    assert rc == 0, out
+    assert "REFUSED" not in out.split("######## VERDICT", 1)[1], out

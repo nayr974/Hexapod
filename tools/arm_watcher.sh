@@ -427,6 +427,9 @@ _derive_ceiling() {
 }
 
 CEILING_FROM_WINDOW=no
+#: 638t: a TYPED ceiling and the derivation beside it, kept for the arm's
+#: below-the-derived refusal (a gates run only; see that block).
+CEILING_TYPED=no CEILING_DERIVED_S=""
 _timer_assert_ceiling() {
   test -n "$CEILING" ||
     die "--ceiling is required (seconds; a waiter without one is the nine-day waiter)"
@@ -462,6 +465,10 @@ $_wb" ;;
   else
     local _d; _d=$(_derive_ceiling) || true
     echo "ceiling derivation (for comparison; $CEILING was given explicitly): $_d"
+    if [ "$CEILING_FROM_WINDOW" = no ]; then
+      CEILING_TYPED=yes
+      case "$_d" in DERIVED\ *) CEILING_DERIVED_S=$(printf '%s' "$_d" | awk '{print $2}') ;; esac
+    fi
   fi
   case "$CEILING" in
     ''|*[!0-9]*) die "--ceiling must be whole seconds, got: $CEILING" ;;
@@ -803,8 +810,9 @@ $hit_lines
 
 $counts
   NOTHING HAS BEEN ARMED, no window take ref was taken, and the log has not
-  been touched. Wait for the timer, stop it by name, or shorten the ceiling
-  below its next elapse." "$TIMER_RC"
+  been touched. Start after that timer has elapsed (or stop it by name). Never
+  shorten the ceiling to fit in front of it: a ceiling is the derived one, and a
+  shortened one kills the run short of its end." "$TIMER_RC"
   fi
 
   printf '%s' "$counts"
@@ -1279,8 +1287,14 @@ if [ "$MODE" = end ]; then
   #: stayed deaf 22 s. `$EXIT_CODE` is the discriminator -- `exited` for a
   #: process that ran to its own end, `killed` for one that was stopped,
   #: timed out or signalled.
+  #: 638t: AND A PROCESS THAT RAN TO ITS OWN END WITH A NON-ZERO STATUS IS
+  #: NEITHER. Since `window_receipt.sh` exits with the gates' status, a refused
+  #: or red receipt arrives here as `exit-code`/`exited`: nothing killed it and
+  #: nothing was lost -- it said no. FAILED is its word, and it is never DONE.
   if [ "$result" = success ] && [ "$code" = exited ]; then
     verdict="DONE"
+  elif [ "$result" = exit-code ] && [ "$code" = exited ]; then
+    verdict="FAILED"
   else
     verdict="LOST MEASUREMENT"
   fi
@@ -1319,7 +1333,8 @@ if [ "$MODE" = end ]; then
   #: (`result=success` and `code=exited`) in the function that releases."
   #: That pair tells a run that reached its own end from one that was
   #: killed -- which is the paragraph above, and it is a different question.
-  #: `window_receipt.sh` exits 0 whether its gates were green or red, so BOTH
+  #: `window_receipt.sh` exited 0 whether its gates were green or red (until
+  #: 638t, which ends it with the gates' status), so BOTH
   #: of these produced the identical terminal line on this box:
   #:
   #:   gates255f  sum-of-exits 2 over 2 gates  ->  DONE result=success exit=exited status=0
@@ -1405,6 +1420,10 @@ if [ "$MODE" = end ]; then
       elif [ "$verdict" = DONE ]; then
         printf '  next  the receipt ran to its own end and is NOT green: read the log,\n'
         printf '        fix, re-receipt. Nothing to push.\n'
+      elif [ "$verdict" = FAILED ]; then
+        printf '  next  FAILED: the unit ran to its own end and exited %s (a refusal or a\n' \
+          "${EXIT_STATUS:-none}"
+        printf '        red; its last line says which and why). Nothing to push; read %s.\n' "$LOG"
       else
         printf '  next  LOST MEASUREMENT (%s/%s): the window did not finish. Nothing\n' \
           "$result" "$code"
@@ -1480,7 +1499,7 @@ if [ "$MODE" = status ]; then
   fi
   #: THE LAST terminal line, not the first: a unit name can be reused and the log
   #: appended to, and the oldest verdict is the one a `-m1` would return.
-  terminal=$(grep -a '^ARM_WATCHER \(DONE\|LOST MEASUREMENT\)' "$LOG" | tail -1)
+  terminal=$(grep -a '^ARM_WATCHER \(DONE\|FAILED\|LOST MEASUREMENT\)' "$LOG" | tail -1)
   if [ -n "$terminal" ]; then
     say "$terminal"
     case "$terminal" in
@@ -1584,6 +1603,23 @@ if [ "$_declares_outage" = 1 ] && [ "$_names_gates" = 1 ] && [ "$_via_wrapper" =
   takes no outage is unaffected: drop the flag and this refusal does not fire.)" 8
 fi
 
+#: ======== 638t: A GATES RUN'S CEILING IS NEVER SHORTER THAN THE DERIVED ONE
+#: A typed number below the derivation is how a run is fitted in front of a
+#: timer the grid check refused: on gx10-1 the operator passed 9200 under a
+#: derived 11247 to dodge hexapod-logrotate.timer, and the engine-free unit was
+#: killed a minute short after two and a half hours. A ceiling is the derived
+#: one; a run that does not fit starts after the timer. A typed number AT OR
+#: ABOVE it is still taken (longer only costs a later kill), and with fewer than
+#: three archived FULL receipts there is no derivation and a typed number stands.
+if [ "$CEILING_TYPED" = yes ] && [ -n "$CEILING_DERIVED_S" ] &&
+   { [ "$_via_wrapper" = 1 ] || [ "$_names_gates" = 1 ]; } &&
+   [ "$CEILING" -lt "$CEILING_DERIVED_S" ]; then
+  die "REFUSING: --ceiling $CEILING is BELOW the derived ceiling ${CEILING_DERIVED_S}s for a gates
+  run. A ceiling is the derived one and is never shortened -- a shortened ceiling kills
+  the run short of its end. Arm with --ceiling derive; if a timer elapses inside the
+  derived span, start after that timer has elapsed. NOTHING HAS BEEN ARMED and the log
+  has not been touched." 8
+fi
 #: THE PROGRAM IS RESOLVED TO AN ABSOLUTE PATH HERE (clause 6), so the failure is a
 #: readable message now rather than exit 127 inside a unit that --collect then reaps.
 WORKDIR=${WORKDIR:-$REPO}
@@ -1771,7 +1807,7 @@ if [ -n "$TAKE_REF" ]; then
     #: provably nothing running against the tree and nothing left to hold. That
     #: is a different reading from an empty stamp with no terminal line, not a
     #: default in place of one, which is why it is a branch and not a fallback.
-    ended=$(grep -a -m1 '^ARM_WATCHER \(DONE\|LOST MEASUREMENT\)' "$LOG" 2>/dev/null) || ended=""
+    ended=$(grep -a -m1 '^ARM_WATCHER \(DONE\|FAILED\|LOST MEASUREMENT\)' "$LOG" 2>/dev/null) || ended=""
     if [ -n "$ended" ]; then
       say "window   NOT RE-STAMPED: the unit finished and was collected before its start"
       say "         stamp could be read, so nothing is running against the tree and its own"
@@ -1908,7 +1944,7 @@ first=""
 while [ "$(date +%s)" -lt "$deadline" ]; do
   first=$(grep -a -v '^ARM_WATCHER ' "$LOG" | head -1)
   test -z "$first" || break
-  terminal=$(grep -a -m1 '^ARM_WATCHER \(DONE\|LOST MEASUREMENT\)' "$LOG" || true)
+  terminal=$(grep -a -m1 '^ARM_WATCHER \(DONE\|FAILED\|LOST MEASUREMENT\)' "$LOG" || true)
   if [ -n "$terminal" ]; then
     say "first    (none: the unit finished before writing output)"
     say "$terminal"

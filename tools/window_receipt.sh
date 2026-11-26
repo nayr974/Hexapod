@@ -1424,6 +1424,32 @@ FRC=$?
 #: from it, so they are one instrument with two spellings. The line stays the
 #: record because it NAMES THE GATE.
 log "  four_gates.sh exited $FRC  (0 green, 1 a red gate, 94 a stale-infra refusal, 97 a census VOID, 98 a pre-check refusal; the per-gate record is the sum-of-exits line)"
+#: ============ 638t: WHAT THE GATES' EXIT MEANS, NAMED ONCE AND CARRIED TO THE END
+#: **A REFUSED GATE READ AS A GREEN UNIT.** This script used to end on its DONE
+#: line whatever `$FRC` was, so it exited 0 over a 93 and `arm_watcher.sh`
+#: reported `result=success` for a run that ran no gate. The class decides two
+#: things below: whether the VERDICT block may quote a receipt at all (never on a
+#: refusal: the gates wrote nothing, and a `receipt.txt` in the directory is the
+#: previous run's -- on the same commit its TREE line even matches), and this
+#: script's own exit status, which is `$FRC` itself whenever it is not 0. The
+#: codes are `tools/four_gates.sh`'s table (beside its exit-93 refusal).
+FG_CLASS=REFUSED
+case "$FRC" in
+  0)  FG_CLASS=GREEN; FG_WHY="every gate green" ;;
+  1)  FG_CLASS=RED;   FG_WHY="a red gate (the per-gate record is the receipt's sum-of-exits line)" ;;
+  97) FG_CLASS=VOID;  FG_WHY="a census VOID (another pytest tree was on the box; neither red nor green)" ;;
+  2)  FG_WHY="a usage or precondition refusal; no gate ran" ;;
+  93) FG_WHY="the output directory $GATES_DIR already holds a previous run's files, so nothing was written and no gate ran; arm again with a fresh <archive-dir>" ;;
+  94) FG_WHY="shared infrastructure is behind origin/main (stale-infra refusal); no gate ran" ;;
+  95) FG_WHY="the job grid holds this run (grid refusal); no gate ran" ;;
+  98) FG_WHY="no pre-check certifies this tree (pre-check refusal); no gate ran" ;;
+  90|91|92) FG_WHY="a wrapper-level refusal code ($FRC) returned by the gates; no gate verdict" ;;
+  *)  FG_WHY="an exit code with no documented meaning; no gate verdict" ;;
+esac
+if [ "$FG_CLASS" = REFUSED ]; then
+  log "  REFUSED: four_gates.sh exit $FRC -- $FG_WHY"
+  awk '/REFUSING|REFUSED/ { print "    gates said: " $0; exit }' "$GATES_STDOUT" 2>/dev/null
+fi
 if [ "$FRC" -eq 97 ]; then
   log "######## RECEIPT VOID (census, exit 97)"
   log "  another pytest tree was on the box; NOTHING PUBLISHES. Re-run on a still"
@@ -1486,7 +1512,13 @@ fi
 
 log "######## VERDICT"
 R="$GATES_DIR/receipt.txt"
-if [ -f "$R" ]; then
+if [ "$FG_CLASS" = REFUSED ]; then
+  #: 638t: NO RECEIPT IS QUOTED OVER A REFUSAL, not even one whose TREE matches:
+  #: the gates wrote nothing this run, so any file here is another run's record.
+  log "  REFUSED, NO VERDICT: four_gates.sh exit $FRC -- $FG_WHY."
+  log "  Nothing in $GATES_DIR is this run's and nothing of it is quoted; this run's"
+  log "  record is $GATES_STDOUT."
+elif [ -f "$R" ]; then
   #: THE 800-BYTE FLOOR IS A GREEN-PATH CHECK. A census VOID stops after the
   #: first gate, so a void receipt is legitimately shorter; it is comfortably
   #: over 800 today, and if that ever stops being true a short VOID would read
@@ -1666,7 +1698,9 @@ fi
 #: completed, and the consequence here is worse than gx10-2's because the guard's
 #: clean-finish disarm sits on that path. **So `Result=success` is not the
 #: instrument; the line below is**, because only a shell that reached the end can
-#: print it, and it carries the mode and both exit codes. Should a future version
+#: print it, and it carries the mode and both exit codes. (Since 638t this script
+#: also EXITS with the gates' status, so a red, void or refused run is
+#: `Result=exit-code` and never `success`.) Should a future version
 #: ever branch on a unit's result, it must require `EXIT_CODE=exited` and never
 #: trust `result=success`.
 #: ============ 425: THE WINDOW RELEASES THE ENGINE-FREE DONE REF IT CONSUMED
@@ -1730,3 +1764,14 @@ WR_PUSH_TAKE=${WR_PUSH_TAKE:-$SELF_REPO/tools/push_take.py}
 if [ "${EF_CONSUMED:-no}" = yes ]; then release_consumed_ef_done; fi
 
 log "######## DONE (mode=$MODE phase=$WR_PHASE guard=${WB_GUARD_S:-na}s ceiling=${WB_CEILING_S:-na}s four_gates=$FRC engine=$ERC)"
+#: 638t: THE UNIT'S RESULT IS THE GATES' RESULT. A non-zero `$FRC` ends this
+#: script with that same status, so systemd records `exit-code` and
+#: `arm_watcher.sh --end` writes FAILED, never DONE/success. The last line says
+#: which of the three it is and why, for the reader who reads only the tail.
+case "$FG_CLASS" in
+  GREEN) exit 0 ;;
+  RED)   log "######## RED (four_gates=$FRC: $FG_WHY) -- this unit ends exit $FRC" ;;
+  VOID)  log "######## VOID (four_gates=$FRC: $FG_WHY) -- this unit ends exit $FRC" ;;
+  *)     log "######## REFUSED (four_gates=$FRC: $FG_WHY) -- this unit ends exit $FRC" ;;
+esac
+exit "$FRC"
