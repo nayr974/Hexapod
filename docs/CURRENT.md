@@ -3054,7 +3054,8 @@ rulings before it lands). 643 built e681473f (drops 79 of the 80 empty-room turn
 BRAIN_GATE_PRESENCE removed), 644 built 643fe77d (MUTE_LEAVE_COOLDOWN_S 600; identity_resolved also cancels), both
 waiting on 639's gate.
 639 + 639b + 639c LANDED 2e2f0537 on origin 06:22:42Z 11-26 (the worker's line; FULL window cost 0 of his turns, 0
-faculty passes, 11 tier-A gateway errors against 1 in the control); restart and body 0.8.27 deploy follow. Recorded 2026-11-26 06:23Z.
+faculty passes, 11 tier-A gateway errors against 1 in the control); LIVE: brain restarted 06:23:01Z (socket answered after 1.289 s), body 0.8.27 on the Pi 06:23:29Z (/status reads
+0.8.27), by the worker's step line. Recorded 2026-11-26 06:23Z.
 Next: ONE GATE for 638c + the gate exit-code fix + 643 + 644 (one branch, combined suite 15274 passed 0 failed, lint
 clean, by the worker's line) -> 642 -> 641 -> 645 -> 646 -> 640 -> 629d -> 632 -> 633 -> 619 -> 630 -> 631 -> 636 -> 623 -> 624; the 11-25
 08:45Z window read (night 3; add the in-reply loop holds by frame), then my second read of the keeps before 549's go (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
