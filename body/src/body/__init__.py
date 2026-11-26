@@ -2,6 +2,13 @@
 
 REWRITE-PLAN.md section 4.
 
+0.8.29 (brief 652c, 2026-11-26) -- THE SIDE OF A VOICE IS NAMED IN WORDS.
+
+  Docstring only: `AudioService.maybe_send_sensors` said `doa_deg` was "in
+  the head frame, positive left"; the body sends the array's angle with no
+  sign change, 0 to 180 with 90 ahead, and brief 652c proved BELOW 90 is the
+  robot's left (`90 - doa_deg` positive left; contract 3.9). No behaviour
+  changes; the wheel does, so the version moves.
 0.8.28 (brief 642, 2026-11-26) -- THE BODY TURNS WITH THE HEAD.
 
   Decision 242: "I would like the body to start turning sooner so I can
@@ -405,4 +412,4 @@ RANGES, AND A COMPOSED ACT GIVES UP THE FACING CHANNELS INSTEAD.
     counter, and published 0.32 s for a reply that played in full.
 """
 
-__version__ = "0.8.28"
+__version__ = "0.8.29"

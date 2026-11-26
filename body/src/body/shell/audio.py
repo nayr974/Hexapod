@@ -4339,9 +4339,12 @@ class AudioService:
     def maybe_send_sensors(self) -> bool:
         """Contract 3.9: on change, at most 1 Hz. Called from the pose poll.
 
-        `doa_deg` is degrees in the head frame, positive left, from a reading
-        in radians. Null until the array is measured to expose one -- which on
-        this body it has not been, from this box (see `DoAPoller`).
+        `doa_deg` is the array's angle in degrees from a reading in radians,
+        no sign change: 0 to 180 with 90 straight ahead of the head and BELOW
+        90 the robot's LEFT (the head-frame bearing, positive left, is
+        `90 - doa_deg`; brief 652c's proof, contract 3.9). Null until the
+        array is measured to expose one -- which on this body it has not
+        been, from this box (see `DoAPoller`).
         """
         angle_rad = self.doa.recent_angle_rad() if self.doa is not None else None
         doa_deg = None if angle_rad is None else round(angle_rad * 180.0 / 3.141592653589793, 1)

@@ -4079,9 +4079,9 @@ function storeBody(h) {
 //: a bearing in the head's frame, at most one a second, on change; the
 //: ReSpeaker's angle in degrees, 0..180 with 90 straight ahead, by
 //: `body/shell/audio.py:maybe_send_sensors` (radians to degrees, no sign
-//: change); BRIEF 652b: his in-view voice turns settle 90 as ahead and do NOT
-//: settle which end is left (RRRobot's `audio_coordinator` says 0 is left;
-//: the rows split 7 to 5), so the card prints how far off ahead, never a side),
+//: change); BRIEF 652b: his in-view voice turns settle 90 as ahead; BRIEF
+//: 652c: with him ~85 deg to the robot's left by the camera's follow pose,
+//: the reading sat LOW, so below 90 is left and the card prints the side),
 //: `body.touch` (`sensor`, `touched`, `held_ms`: one row per edge) and
 //: `body.imu_event` (`kind`, `magnitude`); and `body.gesture`, the double tap
 //: `brain/body/gesture.py` recognises in the touches (`fired`, `suppressed`,
@@ -4102,8 +4102,10 @@ const sensesLoad = () => cached("senses", 20000, async () => {
 });
 const bodyOf = d => ((d.health || {}).brain || {}).body;
 const degree = v => typeof v === "number" ? Math.round(v) + "°" : null;
-//: BRIEF 652b: a `body.doa` reading as the one proven half: how far from straight ahead.
-const soundFrom = v => typeof v === "number" ? Math.round(Math.abs(v - 90)) + "° off ahead" : null;
+//: BRIEF 652b/652c: a `body.doa` reading as where the sound is: 90 is straight ahead and
+//: below 90 is the robot's LEFT (652c's proof), within AHEAD_WITHIN degrees it is "ahead".
+const AHEAD_WITHIN = 5;
+const soundFrom = v => typeof v === "number" ? (Math.round(Math.abs(v - 90)) <= AHEAD_WITHIN ? "ahead" : Math.round(Math.abs(v - 90)) + (v < 90 ? "° left of ahead" : "° right of ahead")) : null;
 const sensorOf = b => typeof b.sensor === "string" && isLabel(b.sensor) ? b.sensor.replace(/_/g, " ") : "somewhere";
 const neverTouched = d => !!d.touch && !d.touch.old
   && !(countOf(d.touch, "body.touch") || {}).newest_ts && !(countOf(d.touch, "body.gesture") || {}).newest_ts;
@@ -4154,10 +4156,10 @@ function sensesBody(d) {
         : c === "head at" ? el("td", { class: "mono" }, degree(j.head_yaw_deg) || "—")
         : el("td", { class: "dim" }, num(j.head_yaw_source));
     }),
-    el("p", { class: "note dim2" }, "A bearing is how far the sound came from straight ahead of the head, "
-      + "either side. The array reads 0\u00b0 to 180\u00b0 with 90\u00b0 straight ahead (the column beside it); "
-      + "which end is the robot's left is not yet proven, so no side is named and the head does not "
-      + "turn toward a sound far off. It is a direction in the room only together with where the head pointed. At most one a second, and only "
+    el("p", { class: "note dim2" }, "A bearing is which side of straight ahead of the head the sound came from, "
+      + "and how far. The array reads 0\u00b0 to 180\u00b0 with 90\u00b0 straight ahead (the column beside it); "
+      + "below 90\u00b0 is the robot's left and above it the right (652c, proven against the camera's pose on "
+      + "him), and the head turns toward a sound far off to a side. It is a direction in the room only together with where the head pointed. At most one a second, and only "
       + "when it changes; the newest forty are listed."),
     el("h3", null, "touches and double taps (" + touches.length + ")"),
     notServed(d.touch),

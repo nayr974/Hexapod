@@ -44,23 +44,29 @@ THE RULE, as the plan states it, and where this module departs from it:
     NEW: a bearing elsewhere, the source falling silent for
     `SOURCE_QUIET_S`, or a face (an arrival) clearing it.
 
-BRIEF 652b: 90 IS AHEAD, AND WHICH END IS LEFT IS UNPROVEN. The body sends
-the ReSpeaker's angle in degrees with no sign change (`body/shell/audio.py:
-maybe_send_sensors`): 0 to 180, never negative. This module read it as the
-contract then said, zero ahead and positive left, so a voice from straight
-in front (~90) passed `MIN_OFF_DEG` and the head was sent to `head_yaw + ~90`,
-clamped, turning away from him as he spoke (brief 652b's count: 149
-orients on 11-26, 26 of them out of `follow`). The live rows (580 of his
-in-view voice turns, 11-19 to 11-26, against his bearing from the settled
-`follow` pose) settle AHEAD: with his face within 10 deg of the head's line
-the median reading is 88 and 557 of 569 lie within `MIN_OFF_DEG` of 90. They
-do NOT settle the side: 7 of the 12 turns with his face 8 deg or more off the
-line agree with `90 - doa_deg`. So `DOA_LEFT_END` is None and a reading far
-off turns nothing (`side_unknown`) until a proof names the end;
-`head_bearing_deg` is the one place it is read. Whether the reading turns
-with the head is not proven either (it correlates 0.05 with his head-frame
-bearing and 0.07 with his body-frame one); `HEAD_RELATIVE` stays as contract
-3.9 says.
+BRIEF 652b: 90 IS AHEAD. The body sends the ReSpeaker's angle in degrees
+with no sign change (`body/shell/audio.py:maybe_send_sensors`): 0 to 180,
+never negative. This module read it as the contract then said, zero ahead and
+positive left, so a voice from straight in front (~90) passed `MIN_OFF_DEG`
+and the head was sent to `head_yaw + ~90`, clamped, turning away from him as
+he spoke (149 orients on 11-26, 26 of them out of `follow`). His in-view
+voice turns 11-19..11-26 settled AHEAD (with his face within 10 deg of the
+head's line the median reading is 88 and 557 of 569 lie within `MIN_OFF_DEG`
+of 90) but not the side, so 652b left `DOA_LEFT_END` None.
+
+BRIEF 652c: LOW IS THE ROBOT'S LEFT, so `DOA_LEFT_END` is "low" and the full
+reflex turns again (`head_bearing_deg` is the one place the end is read).
+The proof (`tests/fixtures/doa_side_652c.json`, read on gx10-1 at
+2026-11-26T23:00:27Z, every voice turn of his since 22:54Z): he stood to one
+side on purpose; 8 turns, each with a `body.doa` row within 0.51 s and
+`n_present` 1. His side comes from the camera's settled `follow` pose on
+`id:Ryan` (head yaw +78.9 to +89.5, positive left), not his word: ~85 deg to
+the robot's left. The five turns with the head on him (H +78 to +85) read 93,
+94, 85, 64, 84: ahead. The three with the head toward ahead read LOW while he
+stood far left: 22:58:10 H -41.8 doa 48, 22:58:26 H -6.8 doa 21, 22:58:55
+H +3.7 doa 25. So the bearing, positive left, is `90 - doa_deg`.
+`HEAD_RELATIVE` stays as contract 3.9 says (with the head on him the reading
+is ahead; with it turned away, off to the side: it turns with the head).
 
 Only when `BRAIN_GAZE_POLICY=1`: the reflex sets a gaze policy, and with the
 knob off the relay's policy is today's `Follow(None)`, which this must not
@@ -81,10 +87,13 @@ FACE_RECENT_S = 1.0
 MIN_OFF_DEG = 60.0
 #: BRIEF 652b: the reading the body sends for a sound straight ahead of the head.
 DOA_AHEAD_DEG = 90.0
-#: BRIEF 652b: which end of 0..180 is the robot's LEFT: "low" (the bearing is
-#: `90 - doa_deg`, positive left), "high" (`doa_deg - 90`), or None while the
-#: rows have not proved it -- and then no far reading turns the head.
-DOA_LEFT_END: str | None = None
+#: BRIEF 652b/652c: which end of 0..180 is the robot's LEFT: "low" (the bearing
+#: is `90 - doa_deg`, positive left), "high" (`doa_deg - 90`), or None (no far
+#: reading turns the head). PROVEN "low" by 652c (module header): Ryan ~85 deg
+#: to the robot's left by the camera's follow pose (+78.9..+89.5), 22:54-23:00Z
+#: 11-26; with the head toward ahead his voice read 48, 21, 25 (H -41.8, -6.8,
+#: +3.7), and with the head on him 93, 94, 85, 64, 84 (ahead).
+DOA_LEFT_END: str | None = "low"
 #: Two consecutive samples agree when they are within this of each other.
 AGREE_DEG = 20.0
 #: ... and when the second arrives within this of the first (the body sends
@@ -109,8 +118,8 @@ def off_ahead_deg(doa_deg: float) -> float:
 
 
 def head_bearing_deg(doa_deg: float) -> float | None:
-    """BRIEF 652b: a body reading as a head-frame bearing, positive left, or
-    None while `DOA_LEFT_END` is unproven."""
+    """BRIEF 652b/652c: a body reading as a head-frame bearing, positive left
+    (`90 - doa_deg` under the proven "low"), or None if no end is named."""
     if DOA_LEFT_END == "low":
         return DOA_AHEAD_DEG - float(doa_deg)
     if DOA_LEFT_END == "high":

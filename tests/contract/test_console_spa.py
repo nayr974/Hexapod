@@ -2996,9 +2996,8 @@ def test_a_sound_bearing_is_read_as_the_body_sends_it(script: str) -> None:
     the body sends the array's angle in degrees with no sign change
     (`body/shell/audio.py:maybe_send_sensors`), 0 to 180 with 90 straight
     ahead, and the live rows have never been negative (`gaze_policy.py`).
-    BRIEF 652b: the rows settle 90 as ahead and NOT which end is left
-    (RRRobot's coordinator says 0 is; his off-centre turns split 7 to 5), so
-    the page prints how far off ahead and names no side."""
+    BRIEF 652b: the rows settle 90 as ahead; BRIEF 652c proved below 90 is
+    the robot's left, so the page prints the side ("N° left of ahead")."""
     import inspect
 
     from body.shell import audio
@@ -3009,3 +3008,4 @@ def test_a_sound_bearing_is_read_as_the_body_sends_it(script: str) -> None:
     assert "90\\u00b0 straight ahead" in body
     assert "to its left" not in body and "to its right" not in body
     assert "soundFrom(j.doa_deg)" in body
+    assert "below 90\\u00b0 is the robot's left" in body and "not yet proven" not in body

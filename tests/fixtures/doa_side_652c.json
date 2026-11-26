@@ -1,0 +1,13 @@
+{
+ "_about": "BRIEF 652c: the proof that low doa_deg is the robot's LEFT. Read-only from gx10-1's store (scratchpad 652b/proof.py, since 2026-11-26T22:54Z, read 23:00:27Z and re-read 23:01:56Z): every one of Ryan's voice turns on session reachy in the window, each against the nearest body.doa row (gap s), n_present on turn_admitted, H the head's measured yaw on the doa row and P the head's yaw in the last settled follow pose on id:Ryan (body.pose.yaw_deg, positive left: where the head points when it holds his face; null when no settled follow pose was within 30 s). He stood ~85 deg to the robot's left on purpose; his side is read from the camera's follow pose (P +78.9..+89.5), not his word.",
+ "rows": [
+  {"ts": "2026-11-26T22:54:27.248Z", "src": "voice", "gap": 0.16, "doa": 93.0, "H": 85.1, "hsrc": "measured", "P": 86.6, "page": 2.5, "n_present": 1},
+  {"ts": "2026-11-26T22:54:44.141Z", "src": "voice", "gap": 0.11, "doa": 94.0, "H": 83.3, "hsrc": "measured", "P": 88.8, "page": 0.13, "n_present": 1},
+  {"ts": "2026-11-26T22:55:04.112Z", "src": "voice", "gap": 0.18, "doa": 85.0, "H": 77.9, "hsrc": "measured", "P": 78.9, "page": 1.38, "n_present": 1},
+  {"ts": "2026-11-26T22:58:10.233Z", "src": "voice", "gap": 0.51, "doa": 48.0, "H": -41.8, "hsrc": "measured", "P": null, "page": null, "n_present": 1},
+  {"ts": "2026-11-26T22:58:26.924Z", "src": "voice", "gap": 0.1, "doa": 21.0, "H": -6.8, "hsrc": "measured", "P": null, "page": null, "n_present": 1},
+  {"ts": "2026-11-26T22:58:55.406Z", "src": "voice", "gap": 0.37, "doa": 25.0, "H": 3.7, "hsrc": "measured", "P": null, "page": null, "n_present": 1},
+  {"ts": "2026-11-26T22:59:13.087Z", "src": "voice", "gap": 0.43, "doa": 64.0, "H": 78.8, "hsrc": "measured", "P": 83.3, "page": 1.29, "n_present": 1},
+  {"ts": "2026-11-26T22:59:27.785Z", "src": "voice", "gap": 0.03, "doa": 84.0, "H": 84.0, "hsrc": "measured", "P": 89.5, "page": 1.59, "n_present": 1}
+ ]
+}

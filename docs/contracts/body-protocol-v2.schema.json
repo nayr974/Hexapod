@@ -275,7 +275,7 @@
       "properties": {
         "type": { "const": "sensors" },
         "ts": { "$ref": "#/$defs/ts" },
-        "doa_deg": { "type": ["number", "null"], "description": "Direction of arrival as the array gives it, degrees 0 to 180 with 90 straight ahead of the head; which end is left is unproven (brief 652b, contract 3.9). Null when the array exposes none (slice 3, list item 10)." },
+        "doa_deg": { "type": ["number", "null"], "description": "Direction of arrival as the array gives it, degrees 0 to 180 with 90 straight ahead of the head; BELOW 90 is the robot's LEFT (bearing, positive left, = 90 - doa_deg; brief 652c's proof, contract 3.9). Null when the array exposes none (slice 3, list item 10)." },
         "doa_confidence": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
         "battery_pct": { "type": ["number", "null"], "minimum": 0, "maximum": 100 },
         "battery_charging": { "type": ["boolean", "null"] }

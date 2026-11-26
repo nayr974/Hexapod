@@ -75,11 +75,11 @@ def reflex_rig(tmp_path):
 
 @pytest.fixture(autouse=True)
 def _a_side_named(monkeypatch):
-    """BRIEF 652b: the body's reading is 0..180 with 90 ahead, and which end
-    is left is unproven (`orient.DOA_LEFT_END` None turns nothing far off).
-    These tests drive the reflex's own mechanics, so they name a side, `low`,
-    and write each sound as the head-frame bearing it was (positive left)
-    converted to the body's reading by `raw`."""
+    """BRIEF 652b: the body's reading is 0..180 with 90 ahead; BRIEF 652c
+    proved the low end is left (`orient.DOA_LEFT_END` "low"). These tests
+    drive the reflex's own mechanics, so they pin that side, and write each
+    sound as the head-frame bearing it was (positive left) converted to the
+    body's reading by `raw`."""
     monkeypatch.setattr(orient, "DOA_LEFT_END", "low")
 
 
