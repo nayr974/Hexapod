@@ -909,6 +909,15 @@ class ReadAhead:
             self._calls.pop(old, None)
         self._calls[key] = (method, copy.deepcopy(args), copy.deepcopy(kwargs))
 
+    def release(self, slot: str) -> None:
+        """BRIEF 650: stop holding `slot` (a call held for a key that is no
+        longer asked, as the moment's offers come and go). The call is dropped
+        unless a recent tick made it or another slot holds it; 498's keep
+        still takes it while ticks make it. Nothing for a slot not held."""
+        old = self._held.pop(slot, None)
+        if old is not None and old not in self._made and old not in self._held.values():
+            self._calls.pop(old, None)
+
     def hold_scan(self, slot: str, table: str, *, where: dict[str, Any],
                   order: str | None = None) -> None:
         """BRIEF 557c: hold `query(table, where=where, order=order,

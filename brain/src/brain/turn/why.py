@@ -102,6 +102,9 @@ WHY_SESSION_RESET = "session_reset"
 #: the count of these rows is the finding, and the fix is the Pi sending a
 #: reason.
 WHY_BODY_ABORT = "body_abort"
+#: BRIEF 650 (with 600's ruling 1): an inner-life pass a reply took -- held
+#: for his reply, resubmitted (`engine.HELD_FOR_REPLY_REASON`), never lost.
+WHY_HELD_FOR_REPLY = "held_for_reply"
 #: Anything else. The raw `reason` is on the row beside it.
 WHY_UNKNOWN = "unknown"
 
@@ -116,6 +119,7 @@ WHYS = (
     WHY_SHUTDOWN,
     WHY_SESSION_RESET,
     WHY_BODY_ABORT,
+    WHY_HELD_FOR_REPLY,
     WHY_UNKNOWN,
 )
 
@@ -180,6 +184,9 @@ _REASON_WHY: dict[str, str] = {
     "shutdown": WHY_SHUTDOWN,
     "reset": WHY_SESSION_RESET,
     "daily-reset": WHY_SESSION_RESET,
+    #: BRIEF 650: `engine.HELD_FOR_REPLY_REASON`, spelled here because this
+    #: module imports nothing from the engine.
+    "held_for_reply": WHY_HELD_FOR_REPLY,
 }
 
 
@@ -695,6 +702,7 @@ __all__ = [
     "WHY_BODY_ABORT",
     "WHY_CONSOLE_CANCEL",
     "WHY_DRIVE_SOCKET",
+    "WHY_HELD_FOR_REPLY",
     "WHY_QUEUE_AGE_CAP",
     "WHY_SESSION_RESET",
     "WHY_SHUTDOWN",
