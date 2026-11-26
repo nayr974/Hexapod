@@ -92,6 +92,12 @@ CONTRACT_ROUTES: tuple[tuple[str, str], ...] = (
     ("GET", "/api/turns"),
     ("GET", "/api/jobs"),
     ("GET", "/api/ledger"),
+    # Brief 649 slice 4: the agenda, speaking up, addressing in full and the
+    # questions kept for him (`tests/contract/test_console_social.py`).
+    ("GET", "/api/mind/agenda"),
+    ("GET", "/api/social/speaking_up"),
+    ("GET", "/api/social/addressing"),
+    ("GET", "/api/mind/questions"),
     ("GET", "/api/health"),
     ("GET", "/api/knobs"),  # task 13 Part A addition, in the contract's table
     # Task 98: the Prompt view. One in-memory ring, three read routes, no

@@ -2232,8 +2232,9 @@ function integrationsTable(ints) {
   });
 }
 
-//: BRIEF 649: the gate trace, ONE reader and one drawing, for Live's Transcript
-//: and for Perceive > "Was that for me?".
+//: BRIEF 649: the gate trace, ONE reader and one drawing, for Live's Transcript.
+//: (SLICE 4: Perceive > "Was that for me?" drew it too, as raw rows; its page
+//: is each decision in a sentence now, from the addressing route.)
 //: SLICE 3 (the plan's 7.2): IT ASKS FOR GATE ROWS BY KIND. A gate decision is
 //: a `gateway` row whose payload is `{kind: "gate"}`, and the body's telemetry
 //: shares that source, so the newest `limit` rows of the source could hold
@@ -2728,6 +2729,13 @@ const FAULT = {
 //:   recalled      the newest recall (`recall`)
 //: Hearing's counts of the day did fit the poll (its one `turns` read), and
 //: ride the "last heard" row.
+//: SLICE 4 (the plan's 7.3 and 7.10) ADDS TWO, for the same two reasons:
+//:   questions     the curiosities it keeps to ask him are `state` rows, one
+//:                 each, read by their status (brief 648's index): a second
+//:                 query on `state`, where the poll reads it once by exact
+//:                 key. It was a poll row that was a dash for ever
+//:   spoke up      its newest act of its own is a `social` ledger row
+//: The agenda's count and strongest want are the poll's (slice 2).
 //: `test_no_map_figure_is_fed_by_a_card_but_the_ones_named` holds that list,
 //: and `test_every_page_under_home_has_a_card_and_a_map_figure` holds every
 //: section to one of these labels and every `fed` label to one feeder.
@@ -2742,8 +2750,8 @@ const NODES = [
                                       "opinions"],
     fed: [] },
   { id: "think", label: "Think", rows: ["preoccupied", "rhythm cell", "agenda", "own thought",
-                                        "noticed", "goals", "beliefs", "intentions", "questions"],
-    fed: ["decided", "told", "curiosities"] },
+                                        "noticed", "goals", "beliefs", "intentions"],
+    fed: ["decided", "told", "curiosities", "questions", "spoke up"] },
   { id: "act", label: "Act", rows: ["runs today", "last run", "mic", "body", "last spoke", "heard",
                                     "looking at", "head gap", "held back", "tools"],
     fed: ["first sound", "voice", "expressed"] },
@@ -2837,8 +2845,7 @@ const CELL = {
                 () => "what the subconscious noticed, on the mind's own day as it counted it"],
     "goals": ["goals_n", v => String(v)],
     "beliefs": ["beliefs_n", v => String(v)],
-    "intentions": ["intentions_n", v => String(v)],
-    "questions": ["questions_n", v => String(v)]
+    "intentions": ["intentions_n", v => String(v)]
   },
   act: {
     "runs today": ["runs_today", v => String(v)],
@@ -3577,7 +3584,9 @@ const atOf = ts => (ts ? { at: ts } : null);
 //: What a source that does not exist says, in the words every such card uses.
 const noSource = (what, why) => el("div", { class: "dim2", title: why }, what + ": no source");
 
-// ---- Perceive: "Was that for me?", first version
+// ---- Perceive: "Was that for me?": the live rows, from the poll. Slice 4's
+// page and the day's counts under these rows are further down, with the other
+// three cards over the social layer.
 function addressingGlance(o) {
   const mode = ((healthNow || {}).gates || {}).addressing;
   return el("div", null,
@@ -3588,59 +3597,6 @@ function addressingGlance(o) {
       ovRow(o, "quiet", "addressed_by", "with", v => isLabel(v) ? v : "someone"),
       ovRow(o, "quiet", "overheard_since_open", "overheard", v => String(v))]));
 }
-function addressingBody(h) {
-  const g = (h && h.gates) || {}, q = (hub.data || {}).quiet || {}, why = (hub.data || {}).absent || {};
-  const soc = ((h && h.brain) || {}).social || {}, shadow = soc.addressed_shadow || {};
-  const counts = Object.assign({}, g.addressing_counts || {},
-    Object.keys(g.asleep_refusals || {}).length ? { refused_while_asleep: g.asleep_refusals } : {});
-  const dash = k => el("span", { class: "dim2", title: why["quiet." + k] || "no reading" }, "—");
-  const mode = (label, m) => tile(label, m === undefined || m === null ? "—" : m,
-    m === "enforce" ? "ok" : m === "off" ? "bad" : "warn");
-  const inShadow = name => el("p", { class: "note warn" },
-    "The " + name + " gate is in shadow: it records its ruling and lets the line through anyway.");
-  return el("div", null,
-    g.addressing === "off" ? offLine("the addressing gate (gate.addressing) is off, so nothing is asked") : null,
-    el("div", { class: "tiles" },
-      tile("conversation", q.addressing || dash("addressing")),
-      tile("with", q.addressed_by || dash("addressed_by")),
-      tile("overheard since it opened", typeof q.overheard_since_open === "number"
-        ? q.overheard_since_open : dash("overheard_since_open")),
-      mode("addressing gate", g.addressing), mode("floor gate", g.floor), mode("rest gate", g.rest),
-      tile("asleep", g.asleep === null || g.asleep === undefined ? "—" : g.asleep ? "yes" : "no")),
-    g.addressing === "shadow" ? inShadow("addressing") : null,
-    g.floor === "shadow" ? inShadow("floor") : null,
-    shadow.enabled === false
-      ? el("p", { class: "note" }, "The second opinion on each line of his (social.addressed_shadow) is ",
-          el("strong", null, "switched off"), ".")
-      : shadow.enabled === true
-        ? el("p", { class: "note" }, "The second opinion on each line of his has been asked " + num(shadow.asked)
-            + " times since the brain started (" + num(shadow.written) + " written, " + num(shadow.failed) + " failed).")
-        : null,
-    el("h3", null, "what opens a conversation"),
-    el("p", { class: "mono" }, (g.addressing_openers || []).join(", ") || "—"),
-    el("p", { class: "note dim2" }, "It answers to: " + ((g.wake_names || []).join(", ") || "—") + "."),
-    el("h3", null, "counts since the brain started"),
-    Object.keys(counts).length ? kvOf(counts) : el("p", { class: "dim" }, "none reported"),
-    el("h3", null, "the state as the brain holds it"),
-    el("pre", null, j(soc.addressing === undefined ? null : soc.addressing)),
-    el("p", { class: "note dim2" }, "First version: the state, the gates and their counts. The day's lines "
-      + "taken, overheard and dropped are on ", el("a", { href: "#/perceive/hearing" }, "Hearing"),
-      ". Each decision in a sentence, the time left in the reply window and the question it is waiting on "
-      + "are recorded and not served yet (the plan's 7.4)."));
-}
-function gateTraceCard(root) {
-  const c = card("Its last decisions"), box = el("div", { class: "scroll" });
-  root.appendChild(c);
-  fill(c, el("p", { class: "note" }, "Admit or drop, which gate, and its reason: the same rows as Live › "
-    + "Transcript's gate trace, the newest twenty gate decisions, asked for by kind. A brain older than "
-    + "that filter answers the newest rows of everything the gateway wrote, and few of those are decisions."),
-    box);
-  const pull = () => gateRows(200, 20).then(rows => gateTrace(box, rows))
-    .catch(e => { if (!(e instanceof Unauthorized)) box.textContent = e.message; });
-  pull();
-  return { stop: every(15000, pull) };
-}
-
 // ---- Think: its own thinking, and what it noticed
 const mindLoad = withHealth(() => innerNow().catch(() => null), "passes");
 function thinkingGlance(d) {
@@ -4387,6 +4343,481 @@ function linesBody(r) {
 }
 const LINES = { route: "/api/ledger", load: linesNow, body: linesBody };
 
+// ------------------------------- BRIEF 649 SLICE 4 (the plan's 7.3, 7.4 and
+// 7.10): the agenda, speaking up, addressing in full, the questions kept for
+// him. Each card reads ONE route of its own (`brain/console/social_views.py`),
+// which reads the state rows and the `social` ledger rows named there, each
+// name its writer's. A summary is counts, labels and ages; the page may show
+// the words (an item's subject, a want, a question), as the curiosity pages
+// have since 262. A SENTENCE is the server's, built from a row's closed words.
+//: A BRAIN OLDER THAN THESE ROUTES answers 404 for them. That is not "nothing
+//: written yet" (what a 404 means on a state row), so it is read as `old` and
+//: the card says the brain does not serve it. A shed read (503: each of these
+//: counts, behind the gate the poll holds) is thrown and read again.
+const NOT_SERVED = "this brain does not serve this yet (it is older than this page)";
+const served = p => p.catch(e => { if (e && e.status === 404) return { old: true }; throw e; });
+const socialRead = (key, path) => () => cached(key, 20000, async () => {
+  const view = await soft(served(api(path)));
+  return { view, health: await healthOnce().catch(() => null) };
+});
+const viewOf = d => (d && d.view && !d.view.old ? d.view : null);
+const whyNo = (d, none) => !d || !d.view ? "the route could not be read" : d.view.old ? NOT_SERVED : none;
+const unserved = d => !d || !d.view ? el("p", { class: "note bad" }, "the route could not be read")
+  : d.view.old ? el("p", { class: "note warn" }, NOT_SERVED + ".") : null;
+//: The same, on a summary card: one dim line over its dashes.
+const oldLine = d => (d && d.view && d.view.old ? el("div", { class: "dim2" }, "not served by this brain yet") : null);
+const absentOf = (v, key, otherwise) => ((v && v.absent) || {})[key] || otherwise;
+const absentList = v => Object.keys((v && v.absent) || {}).length
+  ? el("ul", { class: "note absent" }, Object.keys(v.absent).sort().map(k =>
+      el("li", null, el("code", null, k), " ", v.absent[k]))) : null;
+const ageOr = (s, dash) => isNum(s) ? agoS(s) : (dash || "—");
+const lastsOf = s => !isNum(s) ? "—" : s < 90 ? Math.round(s) + " s" : s < 5400 ? Math.round(s / 60) + " min"
+  : s < 172800 ? Math.round(s / 3600) + " h" : Math.round(s / 86400) + " d";
+const labelOf = v => (typeof v === "string" && v && isLabel(v) ? v : null);
+//: A count per UTC day of some events, newest day first: the route's own
+//: `counts`, a "+" on the day a count stopped at its cap.
+function dayTable(counts, cols) {
+  const evs = (counts && counts.events) || {}, first = evs[cols[0][0]] || {};
+  const days = Object.keys(first.by_day || {}).sort().reverse();
+  return table(["day (UTC)"].concat(cols.map(c => c[1])), days, (day, c) => {
+    if (c === "day (UTC)") return el("td", { class: "mono" }, day);
+    const e = evs[cols.find(x => x[1] === c)[0]], n = e ? e.by_day[day] : undefined;
+    return el("td", { class: "mono" }, n === undefined ? "—" : n + (e.capped && day === e.floor_day ? "+" : ""));
+  });
+}
+//: A want as a shape: a bar against the strongest on the page, and its number.
+const wantBar = (v, hi) => el("div", { class: "bar", style: "grid-template-columns:1fr 2.6rem" },
+  el("div", { class: "bt" },
+    el("i", { style: "width:" + (Math.max(0, Math.min(1, v / (hi || 1))) * 100).toFixed(1) + "%" })),
+  el("div", { class: "bv mono" }, Number(v).toFixed(1)));
+//: What tunes these faculties is not a knob: each has a start-up switch the
+//: brain reports on /api/health, and no row in `/api/knobs`.
+const NO_KNOB = "No setting in Settings › Knobs tunes this. Its switch is one of the brain's own start-up "
+  + "settings, and the page reads whether it is on from what the running brain reports.";
+
+// ---- Think: the agenda
+//: `state.mind.agenda` (`mind/agenda.py`), priced and ordered by the agenda's
+//: own functions on the server, and the `social` rows `agenda.*` and
+//: `mind.say`. It is collected by the `mind_agenda` job, which the mind
+//: registers only where the robot may speak up (BRAIN_SOCIAL_SPEECH): the
+//: brain lists the jobs it registered, and the page holds the job's name.
+const AGENDA_JOB = "mind_agenda";
+const AGENDA_SWITCH = "collecting what to bring up (the mind_agenda job, registered only where it may "
+  + "speak up: BRAIN_SOCIAL_SPEECH)";
+const agendaOff = d => jobOn((d || {}).health, AGENDA_JOB) === false;
+const agendaLoad = socialRead("agenda", "/api/mind/agenda" + qs({ limit: 60, days: 7 }));
+function agendaGlance(d) {
+  const v = viewOf(d), s = (v && v.summary) || {}, by = {};
+  for (const it of (v && v.items) || []) {
+    const o = it.standing === "waiting" && labelOf(it.origin);
+    if (o) by[o] = (by[o] || 0) + 1;
+  }
+  return el("div", null,
+    agendaOff(d) ? offLine(AGENDA_SWITCH) : null,
+    oldLine(d),
+    glRows([
+      ["waiting", s.waiting, whyNo(d, absentOf(v, "items", "not counted"))],
+      ["strongest", isNum(s.strongest_want) ? s.strongest_want.toFixed(1)
+        + (labelOf(s.strongest_origin) ? " · " + s.strongest_origin : "") : null,
+       whyNo(d, "it holds nothing it could raise now")],
+      ["held back", s.held, whyNo(d, absentOf(v, "items", "not counted"))],
+      ["last raised", isNum(s.last_raised_age_s) ? agoS(s.last_raised_age_s) : null,
+       whyNo(d, "it has raised nothing in this store")],
+      ["raised today", s.raised_today, whyNo(d, "not counted")]]),
+    el("div", { class: "row" }, Object.keys(by).sort().map(k => badge(k + " ×" + by[k]))));
+}
+const RAISE_WORDS = { "agenda.raised": "raised it", "agenda.declined": "wanted to and was refused",
+  "agenda.taken_up": "he took it up", "agenda.family_cooled": "not taken up: it rests longer",
+  "agenda.answered": "he replied inside the window", "agenda.cooled": "no reply: it cooled" };
+const standingBadge = it => badge(it.standing + (it.held_by && it.standing === "held" ? ": " + it.held_by : ""),
+  it.standing === "waiting" ? "ok" : it.standing === "held" ? "warn" : "");
+function agendaBody(d) {
+  const v = viewOf(d);
+  if (!v) return el("div", null, agendaOff(d) ? offLine(AGENDA_SWITCH) : null, unserved(d));
+  const s = v.summary || {}, items = v.items || [], refs = {};
+  for (const it of items) refs[it.ref] = it;
+  const hi = items.reduce((m, it) => Math.max(m, it.want || 0), 0);
+  const keeps = it => it.until_told ? "until he is told"
+    : isNum(it.must_by_in_s) ? "must by " + lastsOf(Math.max(0, it.must_by_in_s))
+    : isNum(it.shelf_left_s) ? lastsOf(it.shelf_left_s) + " more" : "—";
+  const ofRef = b => refs[b.agenda_ref] ? refs[b.agenda_ref].subject
+    : b.agenda_ref ? el("span", { class: "mono dim2", title: "no longer on the list" }, b.agenda_ref)
+    : el("span", { class: "mono dim2" }, num(b.family || b.topic_key));
+  const fam = (v.families || {}).rows || [], cool = v.cooling || {};
+  return el("div", null,
+    agendaOff(d) ? offLine(AGENDA_SWITCH + ". What is listed is what the store still holds") : null,
+    el("div", { class: "tiles" },
+      tile("waiting", num(s.waiting)), tile("held back", num(s.held)),
+      tile("raw, never raised", num(s.superseded)),
+      tile("strongest want", isNum(s.strongest_want) ? s.strongest_want.toFixed(1) : "—"),
+      tile("raised today", num(s.raised_today)), tile("taken up today", num(s.taken_up_today)),
+      tile("asked what it wants, today", num(s.asked_today))),
+    el("h3", null, "what it means to bring up, in the order it would (" + items.length + ")"),
+    table(["want", "what", "from", "for", "when", "keeps", "now"], items, (it, c) =>
+      c === "want" ? el("td", { style: "min-width:8rem", title: "value " + it.value + " × cooling " + it.cooling
+            + "; a raise still presses " + it.raise_pressure + " against " + it.want_ratio },
+            wantBar(it.want, hi))
+        : c === "what" ? el("td", { class: "wrap" }, it.subject,
+            it.obligation ? [" ", badge("promised", "warn")] : null,
+            it.immediate ? [" ", badge("at once")] : null)
+        : c === "from" ? el("td", null, badge(num(it.origin)))
+        : c === "for" ? el("td", { class: "dim" }, it.target || "anyone")
+        : c === "when" ? el("td", { class: "dim" }, num(it.best_moment))
+        : c === "keeps" ? el("td", { class: "dim", title: "made " + ageOr(it.created_age_s) }, keeps(it))
+        : el("td", null, standingBadge(it), isNum(it.raised_age_s)
+            ? el("div", { class: "dim2" }, "raised " + agoS(it.raised_age_s)) : null)),
+    el("p", { class: "note dim2" }, "The order is the decider's own (value times cooling now, a promise first "
+      + "at equal value). Waiting is an item nothing holds down: it is raised when its moment comes and its "
+      + "person is there. Held names what holds it, in the decider's word; a raw item (a thought not yet "
+      + "worked into a topic) is kept and never raised."),
+    el("h3", null, "what was raised, and how he answered"),
+    v.raised ? table(["at", "what", "item", "from", "detail"], v.raised, (x, c) => {
+      const b = x.json || {};
+      return c === "at" ? el("td", { class: "dim" }, ago(x.ts))
+        : c === "what" ? el("td", null, RAISE_WORDS[b.event] || num(b.event))
+        : c === "item" ? el("td", { class: "wrap" }, ofRef(b))
+        : c === "from" ? el("td", { class: "dim" }, num(b.origin))
+        : el("td", { class: "mono dim2" }, [isNum(b.step) ? "step " + b.step : "", b.state || "",
+            isNum(b.factor) ? "want ×" + b.factor : "", isNum(b.unanswered) ? b.unanswered + " unanswered" : ""]
+            .filter(Boolean).join(" · "));
+    }) : el("p", { class: "note bad" }, absentOf(v, "raised", "not read")),
+    el("h3", null, "what is cooling (" + num((v.families || {}).holding) + " subjects held down, "
+      + num(cool.cooled) + " topics cooled, " + num(cool.pending) + " replies awaited)"),
+    table(["subject", "state", "step", "raised", "rests", "pressure", "holds now"], fam, (r, c) =>
+      c === "subject" ? el("td", { class: "mono wrap" }, r.family)
+        : c === "state" ? el("td", null, badge(num(r.state), r.state === "taken_up" ? "ok" : ""))
+        : c === "step" ? el("td", { class: "mono" }, num(r.step))
+        : c === "raised" ? el("td", { class: "dim" }, ageOr(r.raised_age_s) + (r.raises ? " (×" + r.raises + ")" : ""))
+        : c === "rests" ? el("td", { class: "dim" }, isNum(r.until_in_s) ? lastsOf(r.until_in_s) + " more" : "—")
+        : c === "pressure" ? el("td", { class: "mono" }, num(r.pressure))
+        : el("td", null, r.holds ? badge("yes", "warn") : el("span", { class: "dim2" }, "no"))),
+    el("h3", null, "asked what it wants to say"),
+    v.say ? table(["at", "answer", "asked on", "for", "what"], v.say, (x, c) => {
+      const b = x.json || {};
+      return c === "at" ? el("td", { class: "dim" }, ago(x.ts))
+        : c === "answer" ? el("td", null, badge(num(b.outcome), b.outcome === "item" ? "ok" : ""))
+        : c === "asked on" ? el("td", { class: "dim" }, num(b.trigger))
+        : c === "for" ? el("td", { class: "dim" }, num(b.target))
+        : el("td", { class: "wrap" }, b.want || b.thought || b.refused || b.why_not || "");
+    }) : el("p", { class: "note bad" }, absentOf(v, "say", "not read")),
+    el("h3", null, "items made and let go"),
+    v.lifecycle ? table(["at", "what", "item", "from", "moment"], v.lifecycle, (x, c) => {
+      const b = x.json || {};
+      return c === "at" ? el("td", { class: "dim" }, ago(x.ts))
+        : c === "what" ? el("td", null, String(b.event || "").replace("agenda.", "").replace(/_/g, " "))
+        : c === "item" ? el("td", { class: "wrap" }, ofRef(b))
+        : c === "from" ? el("td", { class: "dim" }, num(b.origin))
+        : el("td", { class: "dim" }, num(b.best_moment));
+    }) : el("p", { class: "note bad" }, absentOf(v, "lifecycle", "not read")),
+    el("h3", null, "a day"),
+    dayTable(v.counts, [["agenda.created", "made"], ["agenda.raised", "raised"], ["agenda.taken_up", "taken up"],
+      ["agenda.declined", "refused"], ["agenda.expired", "expired"], ["mind.say", "asked what it wants"]]),
+    el("p", { class: "note dim2" }, NO_KNOB + " The agenda is collected by the " + AGENDA_JOB
+      + " job (BRAIN_SOCIAL_SPEECH)."),
+    absentList(v));
+}
+
+// ---- Think: speaking up
+//: The one decider of its own acts (`brain/social/moment.py`): its state
+//: (`social.moment`, `social.declines`, `social.last_bid`, `social.own_line`)
+//: and the rows it writes (`social.act`, `social.outcome`, `social.submit`,
+//: `social.initiate`), with the small decision model's `social.decision`. It
+//: runs only where BRAIN_SOCIAL_MOMENT is on, which `/api/health` reports.
+const MOMENT_SWITCH = "the one decider of its own acts (BRAIN_SOCIAL_MOMENT)";
+const speakingLoad = socialRead("speaking", "/api/social/speaking_up" + qs({ limit: 80, days: 7 }));
+const standingCls = s => (s === "acted" ? "ok" : s === "held" ? "warn" : s === "declined" ? "bad" : "");
+const lastActOf = d => {
+  const acts = ((viewOf(d) || {}).decisions || []).filter(x => x.event === "social.act");
+  return acts.length ? acts[0].ts : null;
+};
+function speakingGlance(d) {
+  const v = viewOf(d), s = (v && v.summary) || {}, m = (v && v.moment) || null;
+  const counts = ((v && v.declines) || {}).counts || {};
+  const now = v && v.declines && v.declines.current ? Object.keys(counts).sort().filter(k => isLabel(k)) : [];
+  return el("div", null,
+    momentOff(d) ? offLine(MOMENT_SWITCH) : null,
+    oldLine(d),
+    glRows([
+      ["acts today", s.acts_today, whyNo(d, "not counted")],
+      ["declines today", s.declines_today, whyNo(d, absentOf(v, "social.declines", "not counted"))],
+      ["last decision", labelOf(s.last_standing) ? s.last_standing + " · " + ageOr(s.last_age_s) : null,
+       whyNo(d, "the decider has written no row in this store")],
+      ["wants held", m ? m.held_n : null, whyNo(d, absentOf(v, "social.moment", "no state"))],
+      ["openness", m && labelOf(m.openness) ? m.openness : null,
+       whyNo(d, absentOf(v, "social.moment", "no state"))]]),
+    el("div", { class: "row" }, now.map(k => badge(k + " ×" + counts[k]))));
+}
+function speakingBody(d) {
+  const v = viewOf(d);
+  if (!v) return el("div", null, momentOff(d) ? offLine(MOMENT_SWITCH) : null, unserved(d));
+  const s = v.summary || {}, m = v.moment, bid = v.last_bid, own = v.own_line, dec = v.declines;
+  const none = key => el("p", { class: "dim2" }, absentOf(v, key, "nothing recorded"));
+  const left = list => (list || []).map(w => num(w.who) + " for " + lastsOf(w.left_s) + " more").join(", ")
+    || "nobody";
+  return el("div", null,
+    momentOff(d) ? offLine(MOMENT_SWITCH + " is not running in this brain. What is listed is what the store "
+      + "still holds") : null,
+    el("div", { class: "tiles" },
+      tile("acts today", num(s.acts_today)), tile("how they landed, today", num(s.outcomes_today)),
+      tile("occasions today", num(s.occasions_today)), tile("declines today", num(s.declines_today)),
+      tile("wants held", m ? m.held_n : "—"), tile("openness", (m && m.openness) || "—")),
+    el("h3", null, "its last act of its own"),
+    bid ? el("div", null,
+      el("p", null, badge(num(bid.kind)), " ", ageOr(bid.age_s), bid.who ? " toward " + bid.who : "",
+        isNum(bid.rung) ? " (rung " + bid.rung + ")" : "", ". ",
+        bid.taken_up ? badge("he took it up " + ageOr(bid.taken_up_age_s), "ok") : badge("not taken up")),
+      bid.said ? el("p", { class: "note" }, "It said: “" + bid.said + "”") : null,
+      bid.want ? el("p", { class: "note" }, "It was for: " + bid.want) : null,
+      bid.words ? el("p", { class: "note dim2" }, "Its reason: " + bid.words) : null) : none("social.last_bid"),
+    own ? el("p", { class: "note" }, "The last line it spoke unprompted, " + ageOr(own.age_s) + ": “" + own.said
+      + "”" + (isNum(own.taken_up_age_s) ? " (answered " + agoS(own.taken_up_age_s) + ")" : "")) : null,
+    el("h3", null, "each decision (" + (v.decisions || []).length + ")"),
+    v.decisions ? table(["at", "", "what happened", "the gate's draws", "in its words"], v.decisions, (x, c) => {
+      const b = x.json || {}, cause = b.cause || {};
+      return c === "at" ? el("td", { class: "dim" }, ago(x.ts))
+        : c === "" ? el("td", null, badge(num(x.standing), standingCls(x.standing)))
+        : c === "what happened" ? el("td", { class: "wrap" }, x.sentence)
+        : c === "the gate's draws" ? el("td", { class: "mono dim" },
+            (Array.isArray(b.welcome) ? b.welcome : []).map(w => Number(w).toFixed(2)).join(" "))
+        : el("td", { class: "wrap dim" }, [b.want, cause.why].filter(Boolean).join(" · "));
+    }) : el("p", { class: "note bad" }, absentOf(v, "decisions", "not read")),
+    el("p", { class: "note dim2" }, "Acted is an act it made or a line it put forward; held is an occasion a "
+      + "pressure held back (the term is named); declined is the gate refusing, or the robot asleep, speaking "
+      + "or keeping quiet before the gate was asked. A draw is the welcome the gate drew for each decision of "
+      + "an occasion. An act that answered his look says so: it was not unprompted."),
+    el("h3", null, "what holds it back now"),
+    m ? el("div", null,
+      el("p", null, "It is ", badge(num(m.openness)), isNum(m.openness_for_s) ? " and has been for "
+        + lastsOf(m.openness_for_s) : "", ". Turned away from: " + left(m.withdrawn) + ". Resting after an act: "
+        + left(m.cooldowns) + ". As its state stood " + ageOr(m.age_s) + "."),
+      Object.keys(m.pressure || {}).length ? kvOf(m.pressure) : el("p", { class: "dim2" }, "no pressure recorded"))
+      : none("social.moment"),
+    dec ? el("p", { class: "note" }, "Declined before the gate was asked, on " + num(dec.day)
+      + (dec.current ? " (today, as it counts its day): " : " (an earlier day): ")
+      + (Object.keys(dec.counts || {}).sort().map(k => k + " ×" + dec.counts[k]).join(", ") || "none")) : null,
+    el("h3", null, "snap judgements (" + (v.snaps || []).length + ")"),
+    v.snaps ? table(["at", "what was asked and answered", "took"], v.snaps, (x, c) =>
+      c === "at" ? el("td", { class: "dim" }, ago(x.ts))
+        : c === "took" ? el("td", { class: "mono" }, ms((x.json || {}).latency_ms))
+        : el("td", { class: "wrap" }, x.sentence))
+      : el("p", { class: "note bad" }, absentOf(v, "snaps", "not read")),
+    el("h3", null, "openness"),
+    table(["at", "became", "from", "because"], v.openness || [], (x, c) => {
+      const b = x.json || {};
+      return c === "at" ? el("td", { class: "dim" }, ago(x.ts))
+        : c === "became" ? el("td", null, badge(num(b.openness)))
+        : el("td", { class: "dim" }, num(b[c === "because" ? "why" : "from"]));
+    }),
+    el("h3", null, "a day"),
+    dayTable(v.counts, [["social.act", "acts"], ["social.outcome", "how they landed"],
+      ["social.submit", "lines put forward"], ["social.initiate", "occasions"]]),
+    el("p", { class: "note dim2" }, NO_KNOB + " The decider runs where BRAIN_SOCIAL_MOMENT is on, and speaks "
+      + "a line of its own only where BRAIN_SOCIAL_SPEECH is."),
+    absentList(v));
+}
+
+// ---- Perceive: was that for me, in full
+//: `state.social.addressing` and its transition rows, the gate's own rows
+//: (`gateway`, kind `gate`), `social.dismissal`, and the question the room
+//: last emptied on (`social.question_left`). TWO THINGS ARE NOT IN THE STORE.
+//: The state row's stamps are on the gate's monotonic clock, so the seconds
+//: left in the reply window come from the running brain (`/api/health`),
+//: and "since when" from the transition row. And whether a question of the
+//: robot's holds the floor is computed for each turn and stored nowhere.
+const NO_FLOOR_ROW = "whether a question of its own holds the floor is worked out for each line it hears, from "
+  + "the conversation's turns, and is stored in no row; a decision below carries that line's word for it";
+const addressingLoad = socialRead("addressing", "/api/social/addressing" + qs({ limit: 60, days: 7 }));
+const dayN = (t, n) => (isNum(n) ? n + (t.capped ? "+" : "") : null);
+function addressingUnder(d) {
+  const v = viewOf(d), t = (v && v.today) || {}, by = t.left_by_verdict || {};
+  const none = whyNo(d, absentOf(v, "decisions", "not counted"));
+  const word = k => String(k).replace(/^addressing:/, "");
+  return el("div", null,
+    oldLine(d),
+    glRows([["taken today", dayN(t, t.taken), none], ["left today", dayN(t, t.left), none],
+            ["nobody in view", dayN(t, t.nobody_in_view), none]]),
+    el("div", { class: "row" }, Object.keys(by).sort().filter(k => isLabel(word(k)))
+      .map(k => badge(word(k) + " ×" + by[k]))));
+}
+function addressingBody(d) {
+  const h = d && d.health, v = viewOf(d);
+  const g = (h && h.gates) || {}, q = (hub.data || {}).quiet || {}, why = (hub.data || {}).absent || {};
+  const soc = ((h && h.brain) || {}).social || {}, shadow = soc.addressed_shadow || {}, live = soc.addressing || {};
+  const counts = Object.assign({}, g.addressing_counts || {},
+    Object.keys(g.asleep_refusals || {}).length ? { refused_while_asleep: g.asleep_refusals } : {});
+  const dash = k => el("span", { class: "dim2", title: why["quiet." + k] || "no reading" }, "—");
+  const mode = (label, m) => tile(label, m === undefined || m === null ? "—" : m,
+    m === "enforce" ? "ok" : m === "off" ? "bad" : "warn");
+  const inShadow = name => el("p", { class: "note warn" },
+    "The " + name + " gate is in shadow: it records its ruling and lets the line through anyway.");
+  const st = (v && v.state) || null, t = (v && v.today) || {}, ql = v && v.question_left;
+  return el("div", null,
+    g.addressing === "off" ? offLine("the addressing gate (gate.addressing) is off, so nothing is asked") : null,
+    el("div", { class: "tiles" },
+      tile("conversation", q.addressing || dash("addressing")),
+      tile("with", q.addressed_by || dash("addressed_by")),
+      tile("overheard since it opened", typeof q.overheard_since_open === "number"
+        ? q.overheard_since_open : dash("overheard_since_open")),
+      mode("addressing gate", g.addressing), mode("floor gate", g.floor), mode("rest gate", g.rest),
+      tile("asleep", g.asleep === null || g.asleep === undefined ? "—" : g.asleep ? "yes" : "no")),
+    g.addressing === "shadow" ? inShadow("addressing") : null,
+    g.floor === "shadow" ? inShadow("floor") : null,
+    unserved(d),
+    st ? el("p", null, "The conversation has been ", badge(num(st.state)), " since ",
+      st.since_ts ? ago(st.since_ts)
+        : el("span", { class: "dim2", title: absentOf(v, "state.since_ts", "") }, "—"),
+      st.opened_by ? ", opened by " + st.opened_by + (st.token ? " (“" + st.token + "”)" : "") : "", ".") : null,
+    v ? el("p", { class: "note" }, "The reply window is "
+      + (isNum(v.reply_window_s) ? Math.round(v.reply_window_s) + " s" : "of a length this brain does not report")
+      + " from the end of its own speech. Left in it now: ",
+      isNum(live.window_left_s) ? el("strong", null, Math.round(live.window_left_s) + " s")
+        : el("span", { class: "dim2", title: "from the running brain's own clock, on /api/health" },
+            live.window_left_s === null ? "no window is running" : "not reported"), ".") : null,
+    v && v.withdrawn && v.withdrawn.length ? el("p", { class: "note warn" }, "Told to be quiet: turned away from "
+      + v.withdrawn.map(w => num(w.who) + " for " + lastsOf(w.left_s) + " more").join(", ") + ".") : null,
+    ql ? el("p", { class: "note" }, "The room last emptied on a question of its own " + ageOr(ql.age_s)
+      + " (turn " + num(ql.turn_id) + ")" + (ql.curiosity ? ", which it kept to ask him: " : "."),
+      ql.curiosity ? el("a", { href: "#/think/questions-for-him" }, ql.curiosity) : null) : null,
+    noSource("the question holding the floor", NO_FLOOR_ROW),
+    v ? el("div", { class: "tiles" },
+      tile("taken today", dayN(t, t.taken) || "—"), tile("left today", dayN(t, t.left) || "—"),
+      tile("nobody in view, no name", dayN(t, t.nobody_in_view) || "—")) : null,
+    v ? el("h3", null, "each line, taken or left (" + (v.decisions || []).length + ")") : null,
+    v && v.decisions ? table(["at", "", "why", "marks", "took"], v.decisions, (x, c) =>
+      c === "at" ? el("td", { class: "dim" }, ago(x.ts))
+        : c === "" ? el("td", null, badge(x.admit ? "taken" : "left", x.admit ? "ok" : "bad"))
+        : c === "why" ? el("td", { class: "wrap", title: num(x.verdict) }, x.sentence)
+        : c === "marks" ? el("td", null, x.nobody_in_view ? badge("nobody in view", "warn") : null,
+            x.question && x.question !== "no_question" ? [" ", badge("its own question: " + x.question)] : null)
+        : el("td", { class: "mono dim2" }, ms(x.ms)))
+      : v ? el("p", { class: "note bad" }, absentOf(v, "decisions", "not read")) : null,
+    v ? el("p", { class: "note dim2" }, "One row a line it heard by voice, from the gate's own record of it; a row "
+      + "carries no word of the line. Nobody in view is the empty-room rule: with nobody in view it answers "
+      + "only to its name. Its own question is what it made of a question it had asked, for that line "
+      + "(question: the line was taken as the answer). The same rows, with the path through each gate, are Live › ",
+      el("a", { href: "#/live" }, "Transcript"), "'s gate trace; the day's lines by what became of them are on ",
+      el("a", { href: "#/perceive/hearing" }, "Hearing"), ".") : null,
+    v ? el("h3", null, "told to be quiet (" + (v.dismissals || []).length + ")") : null,
+    v ? table(["at", "what happened"], v.dismissals || [], (x, c) =>
+      c === "at" ? el("td", { class: "dim" }, ago(x.ts)) : el("td", { class: "wrap" }, x.sentence)) : null,
+    v ? el("h3", null, "the conversation opening and closing (" + (v.transitions || []).length + ")") : null,
+    v ? table(["at", "change"], v.transitions || [], (x, c) =>
+      c === "at" ? el("td", { class: "dim" }, ago(x.ts)) : el("td", { class: "wrap" }, x.sentence)) : null,
+    v ? dayTable(v.counts, [["social.addressing", "changes"], ["social.dismissal", "be-quiet phrases"],
+      ["social.question_left", "questions left"]]) : null,
+    shadow.enabled === false
+      ? el("p", { class: "note" }, "The second opinion on each line of his (social.addressed_shadow) is ",
+          el("strong", null, "switched off"), ".")
+      : shadow.enabled === true
+        ? el("p", { class: "note" }, "The second opinion on each line of his has been asked " + num(shadow.asked)
+            + " times since the brain started (" + num(shadow.written) + " written, " + num(shadow.failed) + " failed).")
+        : null,
+    el("h3", null, "what opens a conversation"),
+    el("p", { class: "mono" }, (g.addressing_openers || []).join(", ") || "—"),
+    el("p", { class: "note dim2" }, "It answers to: " + ((g.wake_names || []).join(", ") || "—") + "."),
+    el("h3", null, "counts since the brain started"),
+    Object.keys(counts).length ? kvOf(counts) : el("p", { class: "dim" }, "none reported"),
+    absentList(v));
+}
+
+// ---- Think: the questions it keeps for him
+//: The open `curiosity.` rows by how each will be settled
+//: (`mind/pursuit.py:route_of`), the ones to be asked of him, what it has
+//: worked out for itself (kinds loom and reverie), and the questions he
+//: answered. `held` is the mind's own hold (brief 625): while he cannot be
+//: asked a question does not age. A `curiosity.answered` ledger row is one
+//: JUDGEMENT of an exchange (did his words answer anything close to them),
+//: not one answer; an answered question is the resolved row itself.
+const ROUTE_WORDS = { asked: "ask him", search: "search", look: "look", observe: "watch" };
+const HELD_WHY = "at the mind's last pass he could not be asked (nobody it knows in view, the mute on, or the "
+  + "robot resting), so the question's want and its age stand still";
+const questionsLoad = socialRead("questions", "/api/mind/questions" + qs({ limit: 100, days: 7 }));
+const routeBadges = v => el("div", { class: "row" }, Object.keys(ROUTE_WORDS).map(k =>
+  (isNum((v.by_route || {})[k]) ? badge(ROUTE_WORDS[k] + " ×" + v.by_route[k]) : null)));
+function questionsGlance(d) {
+  const v = viewOf(d), s = (v && v.summary) || {};
+  const none = whyNo(d, absentOf(v, "live", "not counted"));
+  return el("div", null,
+    agendaOff(d) ? offLine("putting them to him (the agenda, which carries a question to him, is not collected)")
+      : null,
+    oldLine(d),
+    glRows([
+      ["for him", s.for_him, none],
+      ["held, he cannot be asked", s.held, none],
+      ["oldest", isNum(s.oldest_age_s) ? agoS(s.oldest_age_s) : null, whyNo(d, "it keeps no question for him")],
+      ["put to him so far", s.asked, none],
+      ["realizations open", s.realizations, none],
+      ["answered", s.answered, whyNo(d, absentOf(v, "resolved", "not counted"))]]),
+    v && v.by_route ? routeBadges(v) : null);
+}
+function settledBody(d) {
+  const v = viewOf(d);
+  if (!v) return el("div", null, unserved(d));
+  return el("div", null,
+    v.by_route ? routeBadges(v) : el("p", { class: "dim2" }, absentOf(v, "live", "not counted")),
+    el("p", { class: "note dim2" }, "Every open question by how it will be settled: asked of him, searched for, "
+      + "looked at, or watched over time. " + num(v.arms) + " more open rows are glances and arms, which are "
+      + "not questions. The ones for him are on ",
+      el("a", { href: "#/think/questions-for-him" }, "Questions for him"), "."));
+}
+const SETTLED = { route: "/api/mind/questions", load: questionsLoad, body: settledBody };
+const settledMore = (root, isLive) => {
+  root.appendChild(bodyCard("Think › How each will be settled", SETTLED, isLive));
+};
+function questionsBody(d) {
+  const v = viewOf(d);
+  if (!v) return el("div", null, unserved(d));
+  const s = v.summary || {}, asked = v.questions || [], real = v.realizations || {};
+  const hi = asked.reduce((m, x) => Math.max(m, x.salience || 0), 0);
+  const scan = v.scan || {};
+  return el("div", null,
+    agendaOff(d) ? offLine("putting them to him: the agenda, which carries a question to him, is not collected "
+      + "in this brain (BRAIN_SOCIAL_SPEECH), so a question waits") : null,
+    el("div", { class: "tiles" },
+      tile("for him", num(s.for_him)), tile("held, he cannot be asked", num(s.held)),
+      tile("oldest", ageOr(s.oldest_age_s)), tile("put to him so far", num(s.asked)),
+      tile("answered", num(s.answered)), tile("realizations open", num(s.realizations))),
+    el("h3", null, "the questions for him, the one it would ask first at the top (" + asked.length + ")"),
+    table(["want", "the question", "since", "now", "put to him"], asked, (x, c) =>
+      c === "want" ? el("td", { style: "min-width:7rem" }, wantBar(x.salience || 0, hi))
+        : c === "the question" ? el("td", { class: "wrap" }, x.text,
+            el("div", { class: "dim2 mono", style: "font-size:11px" }, x.key))
+        : c === "since" ? el("td", { class: "dim" }, ageOr(x.arm_age_s))
+        : c === "now" ? el("td", null, x.held ? badge("held " + lastsOf(x.held_s), "warn") : badge("ageing"))
+        : el("td", { class: "dim" }, x.asked_n ? "×" + x.asked_n + ", last " + ageOr(x.asked_age_s)
+            + (x.asked_state ? " (" + String(x.asked_state).replace(/_/g, " ") + ")" : "") : "not yet")),
+    el("p", { class: "note dim2" }, "Held: " + HELD_WHY + ". Put to him is when the agenda last raised it, and "
+      + "what became of that: cooling is not taken up, taken up is done for a fortnight."),
+    el("h3", null, "how every open question will be settled"),
+    v.by_route ? routeBadges(v) : null,
+    el("h3", null, "asked and answered (" + (v.answered || []).length + ")"),
+    table(["the question", "answered", "by", "his answer"], v.answered || [], (x, c) =>
+      c === "the question" ? el("td", { class: "wrap" }, x.text)
+        : c === "answered" ? el("td", { class: "dim" }, ageOr(x.answered_age_s))
+        : c === "by" ? el("td", { class: "mono dim" }, num(x.source))
+        : el("td", { class: "mono dim" }, num(x.answer_chars) + " chars")),
+    el("p", { class: "note dim2" }, "His answer is on the question's own record and is not copied here; its "
+      + "length is."),
+    el("h3", null, "each time his words were weighed (" + (v.judgements || []).length + ")"),
+    v.judgements ? table(["at", "what it found", "took"], v.judgements, (x, c) =>
+      c === "at" ? el("td", { class: "dim" }, ago(x.ts))
+        : c === "took" ? el("td", { class: "mono dim2" }, ms((x.json || {}).ms))
+        : el("td", { class: "wrap" }, x.sentence))
+      : el("p", { class: "note bad" }, absentOf(v, "judgements", "not read")),
+    dayTable(v.counts, [["curiosity.answered", "times his words were weighed"]]),
+    el("p", { class: "note dim2" }, "After each exchange of his, the open questions close to what was said are "
+      + "put to one judgement of whether his words answer them. A row is one judgement, whatever it found."),
+    el("h3", null, "what it has worked out for itself (" + num(real.n) + ")"),
+    el("div", { class: "row" }, Object.keys(real.by_kind || {}).sort().map(k => badge(k + " ×" + real.by_kind[k]))),
+    table(["kind", "what", "opened"], real.items || [], (x, c) =>
+      c === "kind" ? el("td", null, badge(num(x.kind)))
+        : c === "what" ? el("td", { class: "wrap" }, x.text)
+        : el("td", { class: "dim" }, ageOr(x.arm_age_s))),
+    (scan.live || {}).capped || (scan.resolved || {}).capped ? el("p", { class: "note bad" },
+      "More rows than one read takes: these counts are the read's, not the store's.") : null,
+    absentList(v));
+}
+
 const DOMAINS = [
   { id: "world", label: "World",
     what: "what is out there: the room, the people in it, the objects placed in it",
@@ -4506,14 +4937,16 @@ const DOMAINS = [
           root.appendChild(bodyCard("Perceive › Lines it did not take", LINES, isLive));
         }
       })],
-      //: BRIEF 649, first version: who it takes itself to be talking with,
-      //: from the three fields the overview has served since task 228, with
-      //: the gates' modes from the health reading and the four gate settings
-      //: beside them. The Quiet card on Home ignored all three.
+      //: BRIEF 649: who it takes itself to be talking with, from the three
+      //: fields the overview has served since task 228 (the Quiet card on Home
+      //: ignored all three). SLICE 4 (the plan's 7.4): the day's lines taken
+      //: and left sit under them, and the page is the addressing route's:
+      //: since when, each decision in a sentence, the dismissals, with the
+      //: gates' modes from the health reading and the four gate settings.
       ["Was that for me?", {
-        route: "/api/health", load: healthOnce, fig: "conversation",
+        route: "/api/social/addressing", load: addressingLoad, fig: "conversation",
         knobs: ["gate.addressing", "gate.rest", "gate.floor", "gate.floor_theta0"],
-        over: addressingGlance, body: addressingBody, more: gateTraceCard
+        over: addressingGlance, gload: addressingLoad, under: addressingUnder, body: addressingBody
       }],
       //: SLICE 3: where a sound came from and when its head was touched. Not
       //: shown anywhere before this.
@@ -4578,6 +5011,19 @@ const DOMAINS = [
     what: "what it is working on. Counts, ages and labels only: what a curiosity "
         + "or a preoccupation SAYS is his and the robot's, and is not a badge.",
     sections: [
+      //: SLICE 4 (the plan's 7.3): what it means to bring up. The summary is
+      //: counts, the strongest want and an age; an item's own words are on
+      //: the page, in the order the decider would raise them.
+      ["Agenda", {
+        route: "/api/mind/agenda", load: agendaLoad, glance: agendaGlance, body: agendaBody,
+        fig: "agenda"
+      }],
+      //: SLICE 4: the one decider of its own acts, what it did and what it
+      //: held or declined. Its newest act is a figure this card feeds.
+      ["Speaking up", {
+        route: "/api/social/speaking_up", load: speakingLoad, glance: speakingGlance,
+        body: speakingBody, fig: ["spoke up", d => atOf(lastActOf(d))]
+      }],
       //: What the mind decided, tick by tick: the lane, the tier, what the
       //: appraiser suggested. RRRobot's "unconscious thoughts". The summary
       //: counts labels; `why` is prose and stays on the child page.
@@ -4613,6 +5059,17 @@ const DOMAINS = [
       ["Noticed", {
         route: "/api/mind/inner_life", load: mindLoad, glance: noticedGlance, body: noticedBody,
         fig: "noticed"
+      }],
+      //: SLICE 4 (the plan's 7.10): the curiosities it will settle by asking
+      //: him, and what it has worked out for itself. How many wait for him is
+      //: a figure this card feeds; what each asks is on the page.
+      ["Questions for him", {
+        route: "/api/mind/questions", load: questionsLoad, glance: questionsGlance,
+        body: questionsBody,
+        fig: ["questions", d => {
+          const n = ((viewOf(d) || {}).summary || {}).for_him;
+          return isNum(n) ? String(n) : null;
+        }]
       }],
       //: Both cards below are drawn from ONE route. A curiosity is one `state`
       //: row keyed `curiosity.<slug>`, the slug is made from his own words, and
@@ -4688,6 +5145,8 @@ const DOMAINS = [
                   el("li", null, el("code", null, k), " ", r.absent[k])))
               : null);
         },
+        //: SLICE 4: and, under the list, how each open one will be settled.
+        more: settledMore,
         fig: ["curiosities", r => {
           const n = ((r && r.total) || {}).n;
           return n === null || n === undefined ? null : String(n);

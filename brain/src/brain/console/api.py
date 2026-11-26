@@ -63,6 +63,7 @@ from . import (
     pages_views,
     perception_views,
     series_views,
+    social_views,
 )
 from . import knobs as knobmod
 from . import prompt_views as promptmod
@@ -1484,6 +1485,69 @@ def build_router(api: ConsoleAPI) -> APIRouter:
                     ledger_views.read, api.store, ask, limit=limit)
         rows = found.pop("rows")
         return _page(rows, limit, ledger=rows, **found)
+
+    # ------------------- the agenda, speaking up, addressing, the questions
+    #
+    # BRIEF 649 SLICE 4 (the plan's 7.3, 7.4 and 7.10). Four views over a few
+    # `state` rows and the `social` ledger, one per card of the Organism:
+    # `brain/console/social_views.py` has the reads, their bounds and the
+    # writer each name was read from. Each counts some events per day and
+    # one scans the curiosity rows, so each goes through the gate the overview,
+    # the series and the ledger's count share, and sheds with 503 rather than
+    # queue behind them. `limit` and `days` are refused out of range as 400
+    # before the store is touched. Read-only, and every read off the loop.
+
+    async def _social_view(request: Request, view: Any) -> dict[str, Any]:
+        api.authorize(request)
+        ask = social_views.parse(request.query_params)
+        if _overview_gate.locked():
+            raise ConsoleError(
+                503,
+                "a composite read is already in flight; this route sheds "
+                "rather than queues so it can never block the turn path",
+                {"why": "a composite read is in flight", "retry_after_s": 1,
+                 "concurrency": OVERVIEW_CONCURRENCY},
+            )
+        async with _overview_gate:
+            return await asyncio.to_thread(view, api.store, limit=ask.limit, days=ask.days)
+
+    @router.get("/mind/agenda", summary="what it means to bring up, in the decider's order")
+    async def mind_agenda(request: Request) -> dict[str, Any]:
+        """`?limit=&days=`. `state.mind.agenda`'s items priced and ordered by
+        the agenda's own functions (each with what holds it down, if anything),
+        the families and topics that are cooling, the `agenda.*` and `mind.say`
+        rows, and a count per UTC day."""
+        return await _social_view(request, social_views.agenda)
+
+    @router.get("/social/speaking_up",
+                summary="what it did unprompted, and what it held or declined")
+    async def social_speaking_up(request: Request) -> dict[str, Any]:
+        """`?limit=&days=`. The one decider's state (`social.moment`,
+        `social.declines`, `social.last_bid`, `social.own_line`) and its rows
+        (`social.act`, `social.outcome`, `social.submit`, `social.initiate`),
+        each as a sentence built from the row's own closed words; the small
+        decision model's rows; changes of openness; a count per UTC day."""
+        return await _social_view(request, social_views.speaking_up)
+
+    @router.get("/social/addressing", summary="was that for me, in full")
+    async def social_addressing(request: Request) -> dict[str, Any]:
+        """`?limit=&days=`. `state.social.addressing` with the wall time its
+        state was entered, each gate decision as a sentence (the nobody-in-view
+        rule's refusals marked), today's lines taken and left, the dismissals,
+        and the question the room last emptied on. The seconds left in the
+        reply window are the running process's and stay on `/api/health`."""
+        return await _social_view(request, social_views.addressing)
+
+    @router.get("/mind/questions",
+                summary="the questions kept for him, and what it has worked out")
+    async def mind_questions(request: Request) -> dict[str, Any]:
+        """`?limit=&days=`. The open curiosities by how each will be settled,
+        the ones to be asked of him (loudest first, each with whether it is
+        held while he cannot be asked and when it was last put to him), the
+        realizations, the questions he answered, and each judgement of his
+        words (`curiosity.answered`) with a count per UTC day. The curiosity
+        rows are read through brief 648's status index, never the prefix."""
+        return await _social_view(request, social_views.questions)
 
     # ------------------------------------------------- the mind's history views
     #

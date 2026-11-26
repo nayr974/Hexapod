@@ -147,6 +147,11 @@ CONTRACT_PATHS = {
     "/api/turns",
     "/api/jobs",
     "/api/ledger",
+    # Brief 649 slice 4: the agenda, speaking up, addressing, the questions.
+    "/api/mind/agenda",
+    "/api/social/speaking_up",
+    "/api/social/addressing",
+    "/api/mind/questions",
     "/api/health",
     "/api/knobs",
     "/api/knobs/{}",
@@ -2269,7 +2274,8 @@ FOLDED = {
 ADDED = {
     "perceive": {"Was that for me?", "Body senses"},
     "feel": {"What moved it"},
-    "think": {"Its own thinking", "Noticed", "Goals", "Beliefs"},
+    "think": {"Its own thinking", "Noticed", "Goals", "Beliefs",
+              "Agenda", "Speaking up", "Questions for him"},
     "act": {"Speed", "Voice and sounds", "Head and gaze", "Movement limits", "Tools",
             "Expression"},
     "remember": {"Last night", "Links", "Store", "Recall"},
@@ -2375,11 +2381,22 @@ SLICE_3_FED = {
     "expressed": "the emotions and tones sent to the body are `gateway` ledger rows",
     "recalled": "a recall is a `gateway` ledger row",
 }
+#: SLICE 4 ADDED TWO, on the same provision. "questions" was a poll ROW that
+#: was a dash for ever (`think.questions_n` is `null` with its reason): the
+#: count is a second query on `state`, so its route's card feeds it.
+SLICE_4_FED = {
+    "questions": "the curiosities it keeps to ask him are `state` rows, one each, read "
+                 "by their status: a second query on `state`, where the poll reads it "
+                 "once by exact key",
+    "spoke up": "its newest act of its own is a `social` ledger row, and the poll's "
+                "one ledger read is perception's",
+}
 CARD_FED = {
     "world": {},
     "perceive": {"senses": SLICE_3_FED["senses"]},
     "feel": {},
     "think": {
+        **SLICE_4_FED,
         "decided": "the newest decision is a `route` or `intent` ledger row, and "
                    "the poll's one ledger read is perception's",
         "told": "the last prompt is held in memory by the assembler, in no store row",
@@ -2464,15 +2481,16 @@ def test_no_map_figure_is_fed_by_a_card_but_the_ones_named(script: str) -> None:
     fourteen the poll now serves are poll rows reading the field named here,
     with no card feeding them and the functions that fed them gone.
 
-    Eleven: slice 2's eight, and slice 3's three (`SLICE_3_FED`). The name of
-    this arm said "the eight" until slice 3.
+    Thirteen: slice 2's eight, slice 3's three (`SLICE_3_FED`) and slice 4's
+    two (`SLICE_4_FED`). The name of this arm said "the eight" until slice 3.
     """
     nodes = _node_rows(script)
     cells = _cell_specs(script)
     sections = _domain_sections(script)
     fed_n = sum(len(named) for named in CARD_FED.values())
-    assert fed_n == 8 + len(SLICE_3_FED) == 11
-    assert not set(SLICE_3_FED) & set(MOVED_TO_THE_POLL)
+    later = {**SLICE_3_FED, **SLICE_4_FED}
+    assert fed_n == 8 + len(later) == 13
+    assert not set(later) & set(MOVED_TO_THE_POLL)
     said = script.split("const NODES = [", 1)[0].rsplit("\n\n", 1)[-1]
     assert said.lstrip().startswith("//: BRIEF 649"), "the comment over NODES moved"
     for stage in DOMAIN_IDS:
@@ -2486,7 +2504,7 @@ def test_no_map_figure_is_fed_by_a_card_but_the_ones_named(script: str) -> None:
                        if re.search(r'\bfig: \["' + re.escape(label) + '", ', src)]
             assert len(feeders) == 1, (label, [t for t, _ in feeders])
             assert "/api/overview" not in feeders[0][1], f"{label}'s card reads the poll"
-    assert len(MOVED_TO_THE_POLL) + fed_n - len(SLICE_3_FED) == 22, "slice 1 fed 22"
+    assert len(MOVED_TO_THE_POLL) + fed_n - len(later) == 22, "slice 1 fed 22"
     for label, (stage, field) in MOVED_TO_THE_POLL.items():
         poll, fed = nodes[stage]
         assert label in poll and label not in fed, f"{label} is not a poll row of {stage}"
@@ -2629,18 +2647,19 @@ def test_the_gate_trace_asks_for_gate_rows_by_kind(script: str) -> None:
     and kept the gate rows among them, and the body's telemetry shares that
     source. It asks for `kind: "gate"` now. The filter over the answer stays,
     so a brain older than `kind` (which ignores it) still draws what it drew.
-    Both places the trace is drawn read through the one function."""
+    SLICE 4: the trace is Live's alone. Perceive's page drew the same raw
+    rows until its decisions became sentences from the addressing route,
+    which reads the gate's rows by kind on the server."""
     reader = script.split("const gateRows = (limit, n) =>", 1)[1].split(";\n", 1)[0]
     assert 'qs({ source: "gateway", kind: "gate", limit })' in reader
     assert '.filter(x => (x.json || {}).kind === "gate")' in reader
     assert ".slice(0, n)" in reader
-    assert script.count("gateRows(") == 2, "a third reader of the gate trace"
-    assert "await gateRows(40, 12)" in script and "gateRows(200, 20)" in script
+    assert script.count("gateRows(") == 1, "a second reader of the gate trace"
+    assert "await gateRows(40, 12)" in script
     #: Nothing else in the bundle reads the gateway's rows unfiltered.
     for read in re.findall(r'qs\(\{ source: "gateway"[^}]*\}', script):
         assert "kind:" in read or "event:" in read, read
-    card_ = _fn(script, "function gateTraceCard(")
-    assert "asked for by kind" in card_ and "can leave few here" not in card_
+    assert "function gateTraceCard(" not in script and "can leave few here" not in script
 
 
 def test_every_card_over_ledger_rows_asks_for_events_that_have_a_writer(script: str) -> None:
@@ -2959,3 +2978,212 @@ def test_a_summary_takes_an_age_out_wherever_it_stands(script: str) -> None:
     assert signature("recalls today2") != signature("recalls today3")
     #: Decimals still drift without flashing.
     assert signature("valence+0.21") == signature("valence+0.22")
+
+
+# ----------- 649 slice 4: the agenda, speaking up, addressing, the questions
+#
+# The plan's 7.3, 7.4 and 7.10. `tests/contract/test_console_social.py` owns
+# the four routes and holds every state key and event they read to its writer;
+# these arms hold the page to them: each card is a page with a summary and a
+# figure on the map, reads its one route inside the route's bounds, says so
+# when the brain is older than the route, when its faculty is switched off and
+# when a thing has no source, prints no word of his in a summary, and edits no
+# setting the brain does not declare.
+
+#: The cards slice 4 added under Think, each with the route it reads, the
+#: reader that asks it and the map figure that carries it (`None`: a figure
+#: the poll serves; a name: one the card feeds, in `CARD_FED`).
+SLICE_4_CARDS = {
+    "Agenda": ("/api/mind/agenda", "agendaLoad", "agenda", None),
+    "Speaking up": ("/api/social/speaking_up", "speakingLoad", None, "spoke up"),
+    "Questions for him": ("/api/mind/questions", "questionsLoad", None, "questions"),
+}
+
+SLICE_4_GLANCES = ("function agendaGlance(", "function speakingGlance(",
+                   "function addressingUnder(", "function questionsGlance(")
+
+
+def _social_reads(script: str) -> dict[str, tuple[str, dict[str, int]]]:
+    """`{reader: (route, {limit, days})}` for every `socialRead(...)`."""
+    out = {}
+    for name, route, opts in re.findall(
+            r'\nconst ([a-z]+Load) = socialRead\("[a-z]+", "(/api/[a-z_/]+)" '
+            r"\+ qs\(\{([^}]*)\}\)\);", script):
+        out[name] = (route, {k: int(v) for k, v in re.findall(r"(limit|days): (\d+)", opts)})
+    return out
+
+
+def test_each_slice_4_card_names_its_page_its_figure_and_its_route(script: str) -> None:
+    """THE THREE LEVELS for slice 4's cards, by name: a section (a page at
+    its own address) with a summary and a body, reading its one route with a
+    `limit` and `days` the route takes, and naming the figure that carries it.
+    `test_every_page_under_home_has_a_card_and_a_map_figure` holds the rest."""
+    from brain.console import social_views
+
+    sections = _domain_sections(script)
+    nodes = _node_rows(script)
+    reads = _social_reads(script)
+    assert set(reads) == {"agendaLoad", "speakingLoad", "addressingLoad", "questionsLoad"}
+    assert script.count("socialRead(") == len(reads), "a social read the extraction misses"
+    for name, (_route, numbers) in reads.items():
+        assert 1 <= numbers["limit"] <= social_views.ROWS_MAX, (name, numbers)
+        assert 1 <= numbers["days"] <= social_views.DAYS_MAX, (name, numbers)
+    think = dict(sections["think"])
+    for title, (route, reader, polled, fed) in SLICE_4_CARDS.items():
+        src = think[title]
+        assert f'route: "{route}"' in src and f"load: {reader}" in src, title
+        assert reads[reader][0] == route, (title, reads[reader])
+        assert "glance:" in src and "body:" in src, title
+        assert "over:" not in src and "knobs:" not in src, title
+        if polled:
+            assert f'fig: "{polled}"' in src and polled in nodes["think"][0], title
+        else:
+            assert f'fig: ["{fed}", ' in src and fed in nodes["think"][1], title
+            assert fed in CARD_FED["think"], fed
+    #: The questions' figure was a poll row that was a dash for ever.
+    assert "questions" not in nodes["think"][0] and '"questions_n"' not in script
+    titles = [title for title, _ in sections["think"]]
+    assert titles[:2] == ["Agenda", "Speaking up"], titles[:4]
+    #: "Was that for me?" keeps its live rows and its four settings; its page
+    #: and the day's counts under the rows are the addressing route's.
+    heard = dict(sections["perceive"])["Was that for me?"]
+    assert reads["addressingLoad"][0] == "/api/social/addressing"
+    for part in ('route: "/api/social/addressing"', "load: addressingLoad",
+                 "over: addressingGlance", "gload: addressingLoad", "under: addressingUnder",
+                 "body: addressingBody", 'fig: "conversation"'):
+        assert part in heard, part
+    assert "gateTraceCard" not in script and "healthOnce, fig:" not in heard
+    #: The curiosities' split by how each will be settled, on their own page.
+    assert "more: settledMore," in think["Curiosities"]
+    assert 'const SETTLED = { route: "/api/mind/questions", load: questionsLoad' in script
+    #: And the first version's note that this was recorded and not served.
+    joined = re.sub(r'"\s*\+\s*"', "", script)
+    assert "not served yet (the plan's 7.4)" not in joined and "First version:" not in joined
+    for link in ('"#/think/questions-for-him"', '"#/perceive/hearing"'):
+        assert link in script, f"nothing links to {link}"
+
+
+def test_a_brain_older_than_slice_4s_routes_is_said_to_be_older(script: str) -> None:
+    """THE PAGE AND THE BRAIN LAND APART. A brain without these routes answers
+    404, which on a state row means "nothing written yet" and is drawn so. On
+    these it is read as `old`: every reading is a dash that says the brain
+    does not serve it, the card says so in words, and no page reads through
+    an answer that is not there. A shed read (503) is thrown and read again;
+    the health reading failing leaves the card its route."""
+    served = script.split("const served = p =>", 1)[1].split(";\n", 1)[0]
+    assert "e.status === 404" in served and "{ old: true }" in served and "throw e" in served
+    read = script.split("const socialRead = (key, path) =>", 1)[1].split("\n});", 1)[0]
+    assert "await soft(served(api(path)))" in read
+    assert "healthOnce().catch(() => null)" in read
+    assert read.index("served(api(path))") < read.index("healthOnce()")
+    assert "const viewOf = d => (d && d.view && !d.view.old ? d.view : null);" in script
+    why = script.split("const whyNo = (d, none) =>", 1)[1].split(";\n", 1)[0]
+    assert "d.view.old ? NOT_SERVED : none" in why
+    assert "does not serve this yet" in script.split("const NOT_SERVED =", 1)[1].split(";\n", 1)[0]
+    for fn in SLICE_4_GLANCES:
+        body = _fn(script, fn)
+        assert "const v = viewOf(d)" in body and "whyNo(d, " in body, fn
+        assert "oldLine(d)," in body, f"{fn} does not say the brain is older in words"
+        assert "d.view." not in body, f"{fn} reads the answer around viewOf"
+    for fn in ("function agendaBody(", "function speakingBody(", "function questionsBody(",
+               "function settledBody("):
+        body = _fn(script, fn)
+        assert "const v = viewOf(d);\n  if (!v) return el(" in body and "unserved(d)" in body, fn
+    #: The addressing page still draws the gates' modes from the health
+    #: reading for an older brain, and guards every part that is the route's.
+    page = _fn(script, "function addressingBody(")
+    assert "unserved(d)," in page and "const h = d && d.health, v = viewOf(d);" in page
+    assert page.count("v ? ") + page.count("v && ") >= 8
+
+
+def test_a_slice_4_faculty_that_is_switched_off_says_so_from_the_brains_report(
+    script: str,
+) -> None:
+    """The agenda is collected by one job, which the mind registers only
+    where the robot may speak up, and the brain lists the jobs it registered:
+    the page holds the WRITER's name for it. The decider of its own acts is
+    the switch slice 3 already reads. Each card and page draws the one
+    `offLine`; an unknown (no mind block, no job list) is not "off"."""
+    from brain.mind_loop import loop
+
+    assert f'const AGENDA_JOB = "{loop.AGENDA_JOB}";' in script
+    source = (REPO_ROOT / "brain" / "src" / "brain" / "mind_loop" / "loop.py").read_text(
+        encoding="utf-8")
+    knob_jobs = source.split("    def knob_jobs(self)", 1)[1].split("\n    def ", 1)[0]
+    assert ("        if self.config.social_speech:\n"
+            "            out.append(JobSpec(name=AGENDA_JOB,") in knob_jobs
+    assert 'social_speech=flag("BRAIN_SOCIAL_SPEECH", False),' in source
+    off = script.split("const agendaOff = d =>", 1)[1].split(";\n", 1)[0]
+    assert "jobOn((d || {}).health, AGENDA_JOB) === false" in off
+    assert "BRAIN_SOCIAL_SPEECH" in script.split("const AGENDA_SWITCH =", 1)[1].split(";\n", 1)[0]
+    assert "BRAIN_SOCIAL_MOMENT" in script.split("const MOMENT_SWITCH =", 1)[1].split(";\n", 1)[0]
+    for fn, reading in (("function agendaGlance(", "agendaOff(d) ? offLine(AGENDA_SWITCH)"),
+                        ("function agendaBody(", "agendaOff(d) ? offLine(AGENDA_SWITCH"),
+                        ("function speakingGlance(", "momentOff(d) ? offLine(MOMENT_SWITCH)"),
+                        ("function speakingBody(", "momentOff(d) ? offLine(MOMENT_SWITCH"),
+                        ("function questionsGlance(", "agendaOff(d) ? offLine("),
+                        ("function questionsBody(", "agendaOff(d) ? offLine(")):
+        assert reading in _fn(script, fn), f"{fn} cannot say it is switched off"
+    #: A page whose faculty is off still lists what the store holds.
+    assert "What is listed is what the store still holds" in _fn(script, "function agendaBody(")
+
+
+def test_what_slice_4_says_has_no_source_and_no_setting(script: str) -> None:
+    """One thing the plan names has no source, and its page says so with the
+    reason (`test_console_social.py` checks the tree for a writer): the
+    question holding the floor. And no setting is invented: the agenda and
+    the decider have no knob the brain declares, their pages say so, and the
+    four gate settings stay beside the gates' own page."""
+    from brain.console import knobs as knobmod
+
+    for fn, words, reason in (
+            ("function addressingBody(", "the question holding the floor", "NO_FLOOR_ROW"),):
+        assert f'noSource("{words}", {reason})' in _fn(script, fn), fn
+        assert re.search(r"\nconst " + reason + r' = "[^"]{40,}', script), reason
+    #: An answered question has a source (its resolved row, and the judgement
+    #: rows beside it): no card says otherwise.
+    assert "answers as events" not in script
+    assert "x.sentence" in _fn(script, "function questionsBody(")
+    names = set(knobmod.CATALOGUE_BY_NAME)
+    assert not [n for n in names if n.split(".")[0] in ("agenda", "social", "mind", "moment")], (
+        "a knob for the agenda or the decider exists now: draw it beside its faculty")
+    assert "No setting in Settings › Knobs tunes this." in script
+    for fn in ("function agendaBody(", "function speakingBody("):
+        assert "NO_KNOB + " in _fn(script, fn), fn
+    heard = dict(_domain_sections(script)["perceive"])["Was that for me?"]
+    assert set(_knob_names(heard)) == {n for n in names if n.startswith("gate.")}
+
+
+def test_a_slice_4_summary_prints_counts_labels_and_ages(script: str) -> None:
+    """These routes carry words for the pages (an item's subject, a want, a
+    question, what it said), so each SUMMARY is held to counts, ages and the
+    code's closed words: it reads no field that carries prose, and every word
+    it prints from a row has passed the label test. The pages print the
+    server's sentence and the words, as pages have since 262."""
+    for fn in SLICE_4_GLANCES:
+        body = _fn(script, fn)
+        for prose in ("subject", "text", "why", "want", "said", "words", "sentence",
+                      "question", "answer", "thought", "key", "family", "target"):
+            assert not re.search(r"\." + prose + r"\b", body), f"{fn} reads .{prose}"
+    for fn, guards in (
+            ("function agendaGlance(", ("labelOf(it.origin)", "labelOf(s.strongest_origin)")),
+            ("function speakingGlance(", ("labelOf(s.last_standing)", "labelOf(m.openness)",
+                                          "filter(k => isLabel(k))")),
+            ("function addressingUnder(", ("isLabel(word(k))",))):
+        for guard in guards:
+            assert guard in _fn(script, fn), (fn, guard)
+    assert 'const labelOf = v => (typeof v === "string" && v && isLabel(v) ? v : null);' in script
+    #: The pages: the sentence is the server's, never rebuilt from the row.
+    #: One for each list a page draws (decisions and snap judgements; gate
+    #: decisions, dismissals and transitions; the judgements of his words).
+    for fn, lists in (("function speakingBody(", 2), ("function addressingBody(", 3),
+                      ("function questionsBody(", 1)):
+        assert _fn(script, fn).count("x.sentence") == lists, fn
+    page = _fn(script, "function addressingBody(")
+    assert 'x.nobody_in_view ? badge("nobody in view", "warn")' in page
+    #: The seconds left in the reply window are the running brain's, and the
+    #: window's length is the route's.
+    assert "live = soc.addressing || {}" in page and "isNum(live.window_left_s)" in page
+    assert "isNum(v.reply_window_s)" in page and "st.since_ts ? ago(st.since_ts)" in page
+    #: His answer is not on the route; the page prints its length.
+    assert 'num(x.answer_chars) + " chars"' in _fn(script, "function questionsBody(")
