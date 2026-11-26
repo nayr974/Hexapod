@@ -3120,6 +3120,8 @@ quarter-turn away (149 orients today); the convention is proved from his in-view
 (its bench of twenty pairs waits on his permission in the worker's session). Console slice 6 DRAFTED draft/console-s6 2d31e7317;
 slice 7 (the last) being drafted. Brief 653: three faults slice 6 met (predict never sees music start; soma beats never admitted;
 becoming denies the interests engine).
+DECISION 255 (2026-11-26 22:49Z): a root README.md with the core systems, their interactions and diagrams, linking into personality.md by
+anchor; being drafted on draft/readme-architecture; the worker runs the suite on it before main.
 Next: 652a -> 652b -> 652 -> console slices 4 and 5 (draft/console-s4 d1a7ccfbc, s5 129ec2784; one landing), then s6 -> 653 -> 646 (STOPS for his reading of twenty pairs),
 as the worker orders them; slice 6 being drafted, slice 7 after -> 650 (LANDED; 645's bench is STOPPED on the worker's own permission refusal, his to answer in that session) -> 651 (decision 252,
 2026-11-26 18:51Z: `camera` takes a target and holds the gaze on it until the frame is taken) -> 649 (the worker takes draft/console-s1; slice 2 is
