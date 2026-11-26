@@ -387,6 +387,13 @@ on the row beside it for the page. `snaps` is the `social.decision` rows;
 `openness` the changes; `moment` the decider's state with its durations aged
 from the row's own stamp; `declines` the robot-day's declines before the gate
 was asked, `current` only while the row's day is the robot's day now.
+*(Brief 649 slice 7, added)* `score` is how its acts of the count's window
+landed: `{ days, from, acts, judged, positive, neutral, negative, capped,
+cap }`, the `social.outcome` rows' own `verdict` tallied over the newest
+**400** of them (`SCORE_ROWS`) from the window's first UTC day on. `acts` is
+the count's total of `social.act` rows; an act with no outcome row reached no
+body or has not been judged yet. `capped` true means the read stopped inside
+the window and the tallies are floors.
 
 `GET /api/social/addressing` reads `social.addressing`,
 `social.question_left` and `social.moment`'s `withdrawn`. `decisions` is the
@@ -951,9 +958,9 @@ JSON `data`. Names and payloads:
 | `job` | a `jobs` row change | scheduler |
 | `knob` | `{ name, value, writer }` | store |
 | `health` | the health object when any component changes state | health monitor |
-| `perception` | `{ kind: "presence" | "wake" | "gaze" , ... }` | perception |
+| `perception` | *(brief 649 slice 7: it has a producer, and this is its payload)* `{ id, kind: "enter" | "leave" | "reappear" | "scene" | "describe", who, named }` | perception's rows, as the brain takes them in |
 | `integration` | `{ name, reachable, detail }` | integrations |
-| `mood` | the body-protocol `mood` frame | mind |
+| `mood` | *(brief 649 slice 7: it has a producer)* `{ id, kind: "moved" | "exchange", emotion, valence, arousal, landed, strength, feeling }`; a body-protocol `mood` frame that passed the engine's broadcast would arrive under this name too, and none does | the mood row's write; the exchange appraisal's row |
 
 The stream sends a `heartbeat` event every 15 s. Clients reconnect with
 `Last-Event-ID`; the brain replays from an in-memory ring of the last 1,000
@@ -983,7 +990,7 @@ Task 13 Part A, additions to this table, all recorded in
 
 | event | payload | why |
 |---|---|---|
-| `hello` | `{ ring, first_id, last_id, last_event_id, replayed_from, gap, heartbeat_s }` | the first event of every stream. `gap: true` says the client's `Last-Event-ID` had already fallen off the back of the ring, so the replay is partial. Replay past the ring is **not** an error: there is nowhere else to get those events (replay is "not from the store"), so the client is given what the ring still holds and told what it missed |
+| `hello` | `{ ring, first_id, last_id, last_event_id, replayed_from, gap, heartbeat_s, sessions, dots }` | the first event of every stream. `gap: true` says the client's `Last-Event-ID` had already fallen off the back of the ring, so the replay is partial. Replay past the ring is **not** an error: there is nowhere else to get those events (replay is "not from the store"), so the client is given what the ring still holds and told what it missed |
 | `frame` | any body-protocol frame the three named events do not cover, plus `session` | `user_message`, `user_message_ack`, `tool_call`, `rest`, `mute`, `beeps`, `speaker_relabel`, `session_reset`, `wake`. The transcript and tool views need them and the table above has no name for them. A client that only knows this file's names ignores `frame` and sees exactly this file's stream |
 
 `hello` and `heartbeat` carry no `id:` field, so neither advances a client's
@@ -996,6 +1003,77 @@ The SSE connection accepts the token as `?token=` as well as
 `Authorization: Bearer`, because `EventSource` cannot set a request header.
 `brain.app.install_token_masking` already scrubs `token=<value>` and
 `Bearer <value>` from every log line, so the query carrier leaks nothing.
+
+## The map's dots as events (brief 649 slice 7)
+
+The plan's gap 7.11. A dot travelling a wire of the console's map is a claim
+that a message passed between two stages. The stream had no `perception` and
+no `mood` producer, so three stages moved from the difference between two
+five-second polls, and an emotion played or a recall drew its dot from a
+card's read up to two minutes late. Seven events now carry them, two the
+table above always declared and five new:
+
+| event | published when | payload |
+|---|---|---|
+| `perception` | a `perception` ledger row is appended: `person.enter`, `person.leave`, `person.reappear`, a `sev_event` that survived its filters (`emitted`), a `gist_call` that came back `ok` | `id`, `kind` (`enter`, `leave`, `reappear`, `scene`, `describe`), `who` (the name perception gave, or the roster key; null when it is more than a word), `named` |
+| `mood` | the `mind.mood` state row is written and has moved; or a `mood.exchange` row lands with `pushed` true | `id`, `kind` (`moved` or `exchange`), `emotion`, `valence`, `arousal` (a `moved`); `landed`, `strength`, `feeling` (an `exchange`) |
+| `gate` | a gate decision's row is appended (`gateway`, `kind: "gate"`, no `event`) | `session`, `id`, `admit`, `gate`, `why` (the verdict the "Was that for me?" page reads off the same row, split at its colon) |
+| `pass` | a `mind.inner_life` row of a pass that RAN is appended (`route`; a row with no `run_id` is a pass refused or declined, and is not one) | `id`, `trigger` |
+| `act` | a `social.act` row is appended; or a `social.initiate` row of an occasion it held, was refused at, or declined | `id`, `did`, `kind` (the act's kind; or `held`, `refused`, `declined`), `rung`, `delivered`, `why` (the leading reason of the occasion's own counts) |
+| `recall` | a `recall` row is appended (`gateway`) | `session`, `id`, `run_id`, `hits`, `reason`, `ms` |
+| `expression` | a `body.emotion` row with a frame sent, or a `body.sfx` row that is not a stop, is appended (`gateway`) | `session`, `id`, `run_id`, `kind` (`emotion` or `tone`), `tag` (the first emotion tag, or the tone's bank), `n` |
+
+`id` is the ledger row's, so one row is one event. `hello` gains `dots`: the
+names of the dot events this brain's taps publish (all seven on a brain with
+the console mounted, `[]` on a bus with no tap), so a page stops inferring a
+dot from its polls the moment it connects; a brain from before this slice
+sends no `dots` key and the page goes on as it did.
+
+**How they are published: `noticed`'s pattern, unchanged.** One `Store`
+append hook (`console.dots`, `events.dots_tap`) and one more branch of the
+existing `state` view hook (`events.store_tap`). The store calls a hook after
+the statement has committed, outside its lock, and logs and swallows what it
+raises; each tap catches its own; `publish` is a `deque` append that never
+waits. So a publish never raises into the writer and no writer was edited.
+The hook runs on the writer's own thread, once the row is in: the gate's
+decision and the recall's row are appended inside a voice turn, so those two
+appends return some microseconds later than they did, and nothing else of a
+turn is touched. A
+ledger row of a source no dot is drawn from costs one dict lookup; a row of
+`gateway`, `perception`, `route`, `social` or `mood` costs `last_append`, the
+thread's own write decoded once, and no `SELECT`. The mood row's write reads
+`last_set`, what its upsert returned.
+
+**Perception is another process.** Its rows are published where the brain
+takes them in: it writes through the store socket, which is `Store.append` in
+the brain, on the socket's own thread. Nothing was added to perception.
+
+**No event carries a word: labels, counts and ids only.** Every payload is
+exactly the keys above (`dot_events.DOT_KEYS`), and every value is a closed
+word of the code's (no whitespace, 48 characters at most; 64 for a run id), a
+number, a flag or null. A scene event's text, an act's want, a cause, a
+speaker tag and a drop's reason sentence are on the rows and are never read.
+Nothing of a pass streams: `pass` says that a pass ended and what triggered
+it, not its closing thought, its effects or how it ended.
+
+**Scope.** `gate`, `recall` and `expression` are about one conversation's
+turn and carry the row's session as `session`, so the stream's server-side
+scope applies to them as to a frame; one whose row names no session is not
+published at all. `perception`, `mood`, `pass` and `act` are about the brain
+and reach every stream.
+
+**The mood row is rewritten on every tick**, so a `moved` is sent when the
+emotion word changes, or valence or arousal has moved 0.05 from the reading
+the LAST `moved` carried (the page's own rule for the same dot from the
+poll). The first write a brain sees after it starts is the baseline and is
+not sent. A drift therefore adds up to one event, and a rewrite of the same
+values is none.
+
+**What is not an event.** A sight that moves the mood (an object, music, an
+arrival) writes no row of its own, so Perceive to Feel is drawn for an
+exchange only. A line refused before the gates (an empty final) is a
+`turn_dropped` row and no gate decision. The body's own readings (7.12) are
+not on the brain at all.
 
 ## Integration status (task 12 Part D)
 

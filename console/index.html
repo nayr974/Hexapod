@@ -278,6 +278,8 @@ section.card > p.note.mono{font-size:11px;color:var(--dim2);margin:-.3rem 0 .5re
 .wires circle.pd.in{fill:var(--ok)} .wires circle.pd.out{fill:var(--warn)}
 .wires circle.pd.keep{fill:#a78bda}
 .wires circle.pd.halo{opacity:.28}
+/* SLICE 7: a line heard and left. It stops at Perceive, and is dim. */
+.wires circle.pd.dim{opacity:.5} .wires circle.pd.halo.dim{opacity:.14}
 .ocol{border:1px solid var(--line);border-radius:9px;padding:.45rem;min-width:0;
   display:flex;flex-direction:column;gap:.4rem;background:transparent;z-index:2}
 .ocol > .ot{margin:0;text-align:center;font-size:11px;font-weight:700;
@@ -324,7 +326,17 @@ a.oblk.flash{animation:oflash .7s ease-out}
 .flowkey i{display:inline-block;width:.6rem;height:.6rem;border-radius:50%;margin-right:.3rem;
   vertical-align:0;background:var(--accent)}
 .flowkey i.in{background:var(--ok)} .flowkey i.out{background:var(--warn)}
-.flowkey i.keep{background:#a78bda}
+.flowkey i.keep{background:#a78bda} .flowkey i.dim{opacity:.5}
+/* SLICE 7: "Just now". What it is doing, then what just happened, an age a line. */
+.jn{margin:.1rem 0 .45rem}
+.jnl{list-style:none;margin:0 0 .4rem;padding:0;font-size:12.5px}
+.jnl li{display:flex;gap:.6rem;padding:.14rem 0;border-top:1px solid var(--line)}
+.jnl li .t{flex:0 0 4.4rem;color:var(--dim2);font:11px/1.7 var(--mono)}
+.jnl li.poll{color:var(--dim2)}
+/* SLICE 7: a card whose reading is not being refreshed. The words are CSS's, so
+   the card's text, which is what a change is measured on, is as it was read. */
+a.oblk.stale{opacity:.55}
+a.oblk.stale .k::after{content:" \00b7  not refreshed";color:var(--dim2);font-weight:400}
 /* A domain page's columns: one per child page, hanging off the active node. */
 .dcols{display:grid;gap:.9rem;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));
   align-items:start;position:relative;z-index:2}
@@ -763,7 +775,7 @@ const stream = {
     es.addEventListener("error", () => { this.setState(es.readyState === 2 ? "closed" : "retrying"); });
     for (const name of ["hello", "heartbeat", "run_state", "assistant_delta", "turn", "job",
                         "knob", "health", "integration", "mood", "perception", "frame",
-                        "noticed"]) {
+                        "noticed", "gate", "pass", "act", "recall", "expression"]) {
       es.addEventListener(name, m => {
         if (m.lastEventId) this.last = Math.max(this.last, parseInt(m.lastEventId, 10) || 0);
         let data = null;
@@ -776,6 +788,12 @@ const stream = {
     }
   },
   stop() { if (this.es) { this.es.close(); this.es = null; } this.setState("off"); },
+  //: SLICE 7 (the plan's 7.11): WHETHER THIS BRAIN SENDS A DOT AS AN EVENT.
+  //: `hello.dots` is the brain naming the events its taps publish
+  //: (`events.EventBus.produces`). A brain from before the slice names none,
+  //: and for it the page goes on inferring that dot from its polls and its
+  //: cards' reads, as it did. Asked at the moment of drawing, never cached.
+  makes(name) { const d = (this.hello || {}).dots; return Array.isArray(d) && d.includes(name); },
   setState(s) {
     this.state = s;
     const d = $("#d-stream"), c = $("#c-stream");
@@ -848,6 +866,311 @@ const hub = {
   }
 };
 
+// ------------------------------------------------------------- "JUST NOW"
+//: SLICE 7 (the plan's section 5, its first addition; his question: "what is
+//: it doing right now?"). WHAT IT IS DOING THIS MOMENT, AND THE LAST TEN
+//: THINGS THAT HAPPENED, in plain labels. The second half is the stream's own
+//: events, each a line as it arrives; the first is the poll's reading of the
+//: mic, rest, the conversation and the head, with "speaking" and "working on
+//: a reply" brought forward by the stream between two polls.
+//:
+//: IT IS KEPT HERE, NOT IN THE VIEW, so the lines gathered while another page
+//: was open are there when Home is. Nothing is stored: a reload starts empty
+//: and the poll's "last time" rows fill it until events arrive.
+//:
+//: NO WORD OF HIS OR OF A PASS: every line is built from an event's closed
+//: words and counts (`dot_events.DOT_KEYS`) through `word`, which is the
+//: summary cards' own label test. A frame's text and a turn's are never read.
+const JUST_MAX = 10;
+//: Why the addressing gate took or left a line, as a person says it: the
+//: brain's own table (`social_views.ADDRESSING_WORDS`), which the "Was that
+//: for me?" page's sentences are built from. `test_console_spa` holds the two
+//: equal, so the strip and the page cannot give one decision two reasons.
+const WHY_WORDS = {
+  "name": "it heard its name",
+  "open": "the conversation was open",
+  "in_flight": "it continued a line already being answered",
+  "reply": "it was his reply to what the robot had just said",
+  "question": "it answered a question the robot had asked",
+  "spoke": "the robot had just spoken to him",
+  "addressed": "it was judged to be addressed to the robot",
+  "remark": "it followed a remark of the robot's own",
+  "arrival": "he had just arrived",
+  "wake": "it woke the robot",
+  "cannot_tell": "the room could not be read, so it was let through",
+  "overheard": "it was not addressed to the robot, and was kept as overheard",
+  "closed": "the conversation was closed and nothing in the line opened it",
+  "no_who": "it read as a reply and there was nobody it could be from",
+  "nobody-visible": "nobody was in view and the line did not carry its name",
+  "dismissal": "he had told it to be quiet",
+  "fail-open": "the gate faulted and let it through",
+  "off": "the addressing gate is off"
+};
+//: `social_views.GATE_NAMES` and `ACT_WORDS`, held equal the same way.
+const GATE_WORDS = { "addressing": "the addressing gate", "rest": "the rest gate",
+                     "floor": "the floor gate", "gateway": "the gateway" };
+const ACT_WORDS = { "glance": "a glance", "emotion": "an emotion", "composed": "a composed gesture",
+                    "remark": "a spoken line", "open": "an opening line", "mull": "a mull" };
+//: How a run of the conversation's ended (`store/schema.sql`'s four terminal
+//: states; the one `run_state` frame of a run is its terminal one).
+const RUN_ENDS = { FINAL: "finished a reply", SILENT: "chose to stay silent",
+                   ABORTED: "was cut short", ERROR: "a reply failed" };
+//: A closed word of the code's, underscores read as spaces, or null for
+//: anything that is not one (`isLabel`: 24 characters, no space).
+const word = v => (typeof v === "string" && v && isLabel(v) ? v.replace(/_/g, " ") : null);
+
+//: One stream event as `[key, line]`, or null for one that is no line. The
+//: key is what a repeat is folded on: the same thing again raises a count.
+function justOf(ev) {
+  const d = ev.data || {}, own = ownPass(d);
+  const who = word(d.who) ? d.who : "someone";
+  switch (ev.name) {
+    case "gate": {
+      //: "WHY NOT?" (section 5): the reason beside every line it did not take.
+      const why = WHY_WORDS[d.why] || word(d.why);
+      const gate = d.gate === "addressing" ? null : GATE_WORDS[d.gate] || word(d.gate);
+      const tail = (why ? ": " + why : "") + (gate ? " (" + gate + ")" : "");
+      return d.admit === true ? ["took:" + d.why, "heard a line and took it" + tail]
+        : ["left:" + d.gate + ":" + d.why, "heard a line and left it" + tail];
+    }
+    case "perception":
+      return d.kind === "enter" ? ["enter:" + who, who + " arrived"]
+        : d.kind === "leave" ? ["leave:" + who, who + " left"]
+        : d.kind === "reappear" ? ["back:" + who, who + " came back into view"]
+        : d.kind === "scene" ? ["scene", "saw something happen in the room"]
+        : d.kind === "describe" ? ["describe", "looked at the room and described it"] : null;
+    case "mood":
+      if (d.kind === "exchange") {
+        return ["exchange:" + d.landed, "an exchange landed: " + (word(d.landed) || "?")
+          + (d.strength === 2 ? ", clearly" : d.strength === 1 ? ", a little" : "")
+          + (word(d.feeling) ? ", and left it " + word(d.feeling) : "")];
+      }
+      return ["mood", "its mood moved" + (word(d.emotion) ? ": " + word(d.emotion) : "")
+        + (isNum(d.valence) ? ", valence " + sign(d.valence) : "")];
+    case "noticed":
+      return word(d.kind) && d.kind !== "nothing" && d.kind !== "said"
+        ? ["noticed:" + d.kind, "noticed something (" + word(d.kind) + ")"] : null;
+    case "pass":
+      return ["pass", "finished a pass of its own thinking"
+        + (word(d.trigger) ? ", set off by " + word(d.trigger) : "")];
+    //: A brain that sends no `pass` event: a pass's own turn is the sign of it.
+    case "turn":
+      return own && !stream.makes("pass") ? ["pass", "thought to itself (a pass of its own)"] : null;
+    case "act":
+      //: "WHY NOT?", the other half: each time it wanted to act and did not.
+      if (d.did === false) {
+        return ["held:" + d.kind + ":" + d.why, "wanted to act and "
+          + (d.kind === "held" ? "held back" : d.kind === "declined" ? "declined" : "was refused")
+          + (word(d.why) ? ": " + word(d.why) : "")];
+      }
+      return ["act:" + d.kind, "acted on its own: " + (ACT_WORDS[d.kind] || word(d.kind) || "an act")
+        + (d.delivered === true ? "" : ", which reached no body")];
+    case "recall":
+      return isNum(d.hits) && d.hits > 0
+        ? ["recall", "recalled " + d.hits + (d.hits === 1 ? " thing" : " things") + " for a reply"]
+        : ["recall0", "recall found nothing" + (word(d.reason) ? " (" + word(d.reason) + ")" : "")];
+    case "expression":
+      return d.kind === "tone" ? ["tone:" + d.tag, "played a tone" + (word(d.tag) ? ": " + word(d.tag) : "")]
+        : ["emotion:" + d.tag, "showed an emotion" + (word(d.tag) ? ": " + word(d.tag) : "")];
+    case "frame":
+      if (own) return null;
+      if (d.type === "user_message") {
+        //: A brain that sends `gate` says a taken line there, with its reason.
+        if (d.trigger === "voice") return stream.makes("gate") ? null : ["took:", "heard him speak"];
+        if (d.trigger === "presence") return ["wake:presence", "woke to someone arriving"];
+        return ["msg:" + d.trigger, "took a message that was not spoken"
+          + (word(d.trigger) ? " (" + word(d.trigger) + ")" : "")];
+      }
+      if (d.type === "tool_call") {
+        const name = String(d.name || "").replace(/^mcp__\w+__/, "");
+        return ["tool:" + name, "called a tool" + (word(name) ? ": " + name : "")];
+      }
+      if (d.type === "wake") return ["wake:" + d.kind, "woke" + (word(d.kind) ? " (" + word(d.kind) + ")" : "")];
+      if (d.type === "mute" && typeof d.muted === "boolean") {
+        return ["mute:" + d.muted, d.muted ? "its mic was muted" : "its mic came back on"];
+      }
+      return null;
+    case "run_state":
+      return own || !RUN_ENDS[d.state] ? null : ["run:" + d.state, RUN_ENDS[d.state]];
+    case "knob":
+      return ["knob:" + d.name, "a setting was written" + (word(d.name) ? ": " + d.name : "")];
+    case "integration":
+      return word(d.name) ? ["svc:" + d.name + ":" + d.reachable,
+        d.name + (d.reachable === false ? " went out of reach" : " is in reach")] : null;
+    case "job": {
+      //: The night's steps only: the mind's own jobs run every few seconds.
+      const m = /^nightly:([a-z_]+)@/.exec(String(d.key || ""));
+      return m && word(d.last_status) && d.last_status !== "running"
+        ? ["night:" + m[1], "a step of the night ended: " + m[1].replace(/_/g, " ") + " (" + d.last_status + ")"]
+        : null;
+    }
+  }
+  return null;
+}
+
+const just = {
+  rows: [],            // newest first: { key, text, t, local, n, why }
+  subs: new Set(),
+  //: The smallest (this page's clock less an event's stamp) seen: the two
+  //: clocks' difference plus the wire. An age is taken against it, so a
+  //: replayed event is as old as it is and no clock's date is trusted alone.
+  skew: null,
+  saidAt: 0, askedAt: 0, passAt: 0, prev: null,
+  sub(fn) { this.subs.add(fn); return () => this.subs.delete(fn); },
+  tell() { for (const fn of Array.from(this.subs)) { try { fn(); } catch (e) { console.error(e); } } },
+  add(key, text, t, local, why) {
+    const top = this.rows[0];
+    if (top && top.key === key) { top.n += 1; top.t = t; top.local = !!local; }
+    else {
+      this.rows.unshift({ key, text, t, local: !!local, n: 1, why: why || "" });
+      if (this.rows.length > JUST_MAX) this.rows.length = JUST_MAX;
+    }
+    this.tell();
+  },
+  ageOf(e) { return Math.max(0, (Date.now() - (e.local ? e.t : e.t + (this.skew || 0))) / 1000); },
+  on(ev) {
+    const d = ev.data || {}, t = Date.parse(ev.ts), own = ownPass(d);
+    if (!isNaN(t)) { const lag = Date.now() - t; if (this.skew === null || lag < this.skew) this.skew = lag; }
+    if (ev.name === "hello" || ev.name === "heartbeat") return;
+    //: What the poll cannot see between two reads: speech going out, a reply
+    //: being worked on, a pass of its own under way.
+    if (ev.name === "assistant_delta") { if (own) this.passAt = Date.now(); else this.saidAt = Date.now(); }
+    if (ev.name === "frame" && d.type === "user_message" && !own) this.askedAt = Date.now();
+    if (ev.name === "turn" && own) this.passAt = Date.now();
+    if (ev.name === "run_state") { if (own) this.passAt = 0; else this.askedAt = 0; }
+    if (ev.name === "pass") this.passAt = 0;
+    let got = null;
+    try { got = justOf(ev); } catch (e) { got = null; }
+    if (got) this.add(got[0], got[1], isNaN(t) ? Date.now() : t, isNaN(t));
+  },
+  //: The poll's half. What no event says is read from the difference between
+  //: two polls, and so is what a brain from before slice 7 sends no event
+  //: for: a line left, a coming or going, the mood. Never on the first read.
+  poll(o) {
+    const p = this.prev;
+    if (!o || (p && p.ts === o.ts)) return;
+    this.prev = o;
+    if (!p) return;
+    const a = { world: p.world || {}, perceive: p.perceive || {}, feel: p.feel || {},
+                think: p.think || {}, act: p.act || {} };
+    const b = { world: o.world || {}, perceive: o.perceive || {}, feel: o.feel || {},
+                think: o.think || {}, act: o.act || {} };
+    const say = (key, text) => this.add(key, text, Date.now(), true,
+      "read from the difference between two polls, so up to five seconds late");
+    if (b.act.gaze_who && b.act.gaze_who !== a.act.gaze_who) {
+      say("gaze:" + b.act.gaze_who, "turned to look at " + (word(b.act.gaze_who) ? b.act.gaze_who : "someone"));
+    }
+    if (typeof b.think.activity === "string" && typeof a.think.activity === "string"
+        && b.think.activity !== a.think.activity) {
+      say("doing:" + b.think.activity, b.think.activity
+        ? "began something of its own: " + (word(b.think.activity) || "an activity")
+        : "stopped what it was doing for itself");
+    }
+    if (typeof b.feel.resting === "boolean" && typeof a.feel.resting === "boolean"
+        && b.feel.resting !== a.feel.resting) {
+      say("rest:" + b.feel.resting, b.feel.resting ? "went to rest" : "came out of rest");
+    }
+    if (!stream.makes("gate") && isNum(a.perceive.overheard_today)
+        && b.perceive.overheard_today > a.perceive.overheard_today) say("left::", "heard a line and left it");
+    if (!stream.makes("perception") && isNum(a.world.n_present) && isNum(b.world.n_present)
+        && a.world.n_present !== b.world.n_present) {
+      say("present:" + (b.world.n_present > a.world.n_present), b.world.n_present > a.world.n_present
+        ? "someone arrived" : "someone left");
+    }
+    if (!stream.makes("mood") && b.feel.emotion && a.feel.emotion !== b.feel.emotion) {
+      say("mood", "its mood moved" + (word(b.feel.emotion) ? ": " + word(b.feel.emotion) : ""));
+    }
+  },
+  //: The last time each of these happened, at any age, from the poll's own
+  //: ages: what fills the strip before ten events have arrived.
+  lasts(o, at) {
+    const late = (Date.now() - (at || Date.now())) / 1000, out = [];
+    for (const [text, dom, f] of [["last heard a line", "perceive", "heard_age_s"],
+                                  ["last spoke", "act", "spoke_age_s"],
+                                  ["someone last arrived", "world", "arrived_age_s"],
+                                  ["someone last left", "world", "left_age_s"],
+                                  ["last described the room", "perceive", "sev_last_s"],
+                                  ["last pass of its own thinking", "think", "last_pass_age_s"]]) {
+      const v = (o[dom] || {})[f];
+      if (isNum(v)) out.push([text, v + late]);
+    }
+    return out.sort((x, y) => x[1] - y[1]);
+  }
+};
+stream.on("*", ev => just.on(ev));
+const justPoll = o => just.poll(o);
+
+//: What it is doing this moment, as `[label, class, hover]` chips.
+function nowWords(o) {
+  const act = o.act || {}, feel = o.feel || {}, quiet = o.quiet || {}, think = o.think || {};
+  const out = [], t = Date.now();
+  if (feel.resting === true) {
+    out.push([feel.rest_deep === true ? "asleep" : feel.rest_deep === false ? "dozing" : "resting", "warn",
+              "the rest gate's own reading"]);
+  } else if (feel.resting === false) out.push(["awake", "", "the rest gate's own reading"]);
+  if (act.muted === true) out.push(["not listening: the mic is muted", "warn", ""]);
+  else if (act.muted === false) out.push(["listening", "", "the mic is live"]);
+  if (act.speaking === true || t - just.saidAt < 2500) {
+    out.push(["speaking", "ok", "the poll's reading, or speech on the stream in the last seconds"]);
+  } else if (just.askedAt && t - just.askedAt < 60000) {
+    out.push(["working on a reply", "acc", "a line was taken and its run has not ended"]);
+  }
+  if (just.passAt && t - just.passAt < 30000) {
+    out.push(["thinking to itself", "acc", "a pass of its own is under way"]);
+  }
+  if (typeof quiet.addressing === "string" && quiet.addressing) {
+    out.push(["conversation " + quiet.addressing
+      + (word(quiet.addressed_by) ? " with " + quiet.addressed_by : ""), "", "who it takes itself to be talking with"]);
+  }
+  if (act.gaze_who) {
+    out.push(["looking at " + (word(act.gaze_who) ? act.gaze_who : "someone"), "",
+              "who the head was last sent to" + (act.gaze_policy ? ", under " + act.gaze_policy : "")]);
+  }
+  if (typeof think.activity === "string" && think.activity) {
+    out.push(["doing: " + (word(think.activity) || "something of its own"), "", "an activity of its own"]);
+  }
+  if (!out.length) out.push(["no reading of what it is doing", "dim", "the poll served none of these fields"]);
+  return out;
+}
+
+//: The strip, drawn on Home. Redrawn when a line arrives, on every poll, and
+//: every two seconds so the ages move.
+function justStrip() {
+  const now = el("div", { class: "row jn" }), list = el("ul", { class: "jnl" });
+  const say = el("p", { class: "note" });
+  const box = card("Just now", now, list, say);
+  const draw = () => {
+    const o = hub.data;
+    now.textContent = ""; list.textContent = "";
+    for (const [text, cls, why] of (o ? nowWords(o) : [["waiting for the first poll", "dim", ""]])) {
+      now.appendChild(el("span", { class: "b " + cls, title: why }, text));
+    }
+    const rows = just.rows.map(e => ({ age: just.ageOf(e), text: e.text + (e.n > 1 ? " ×" + e.n : ""),
+                                       cls: "", why: e.why }));
+    for (const [text, age] of (o ? just.lasts(o, hub.at) : [])) {
+      if (rows.length >= JUST_MAX) break;
+      rows.push({ age, text, cls: "poll", why: "from the poll: the last time it happened, at any age" });
+    }
+    if (!rows.length) list.appendChild(el("li", { class: "poll" }, "nothing has reached this page yet"));
+    for (const r of rows) {
+      list.appendChild(el("li", { class: r.cls, title: r.why },
+        el("span", { class: "t" }, agoS(r.age)), el("span", null, r.text)));
+    }
+    const sends = ["gate", "perception", "mood"].filter(n => stream.makes(n)).length === 3;
+    say.textContent = (!stream.hello ? "The stream has not yet said which events it sends. " : sends
+      ? "Each line is an event the brain sent as it wrote the row behind it: labels and counts, "
+        + "never a word of his and nothing of a pass. "
+      : "This brain's stream sends no gate, perception or mood event, so a line left, a coming or "
+        + "going and the mood are read here from the difference between two polls: up to five "
+        + "seconds late, and one line for however many there were. ")
+      + "The same thing again raises a count. Grey lines are the poll's: the last time each happened."
+      + (stream.state === "open" ? "" : " The stream is " + stream.state + ", so nothing new arrives.");
+  };
+  const offs = [just.sub(draw), hub.sub(draw), stream.on("hello", draw), every(2000, draw)];
+  draw();
+  return { box, stop() { for (const off of offs) off(); } };
+}
+
 // The status strip. It is the one permanent subscriber, so the poll runs while
 // any page is open, and it READS mute -- never writes it (see the markup).
 function strip(o) {
@@ -859,9 +1182,15 @@ function strip(o) {
   };
   const why = f => ((o && o.absent) || {})[f] || "";
   const muted = o && o.act ? o.act.muted : undefined;
-  set("#c-mute", muted === true ? "mic muted" : muted === false ? "mic live" : "mic —",
+  //: SLICE 7 (section 5, "will it un-mute by itself?"): the countdown to the
+  //: mute coming off, beside the word, on every page.
+  const off = micRelease(muted);
+  set("#c-mute", muted === true ? "mic muted" + (off ? " \u00b7 off " + off : "")
+        : muted === false ? "mic live" : "mic —",
       muted === null || muted === undefined ? why("act.muted")
-        : "click to " + (muted ? "unmute" : "mute"), muted ? "warn" : "");
+        : "click to " + (muted ? "unmute" : "mute")
+          + (off ? "; it comes off by itself " + off + ", ten minutes after he leaves" : ""),
+      muted ? "warn" : "");
   mutedNow = muted === true ? true : muted === false ? false : null;
   const rest = o && o.quiet ? o.quiet.resting : undefined;
   set("#c-rest", rest === true ? "resting" : rest === false ? "awake" : "rest —",
@@ -873,6 +1202,25 @@ function strip(o) {
       rest === null || rest === undefined ? why("quiet.resting")
         : "as the mind last looked" + (o.quiet.resting_at ? ", " + o.quiet.resting_at : "")
           + "; since when is on Feel \u203a Rest and sleep", "");
+}
+//: SLICE 7: THE MUTE'S COUNTDOWN ON THE MIC BUTTON. The countdown is the
+//: brain's own derivation, served by `/api/body/mute` and by nothing the poll
+//: reads (slice 5's card feeds the map from it). So while the mic is muted,
+//: and only then, that route is read once a minute, and the time left is
+//: counted down between reads from the brain's own figure (`leftOf`). Not
+//: muted, no countdown running, or a brain without the route: no words.
+const RELEASE_EVERY_MS = 60000;
+const micHeld = { d: null, asked: 0, busy: false };
+function micRelease(muted) {
+  if (muted !== true) { micHeld.d = null; micHeld.asked = 0; return null; }
+  if (!micHeld.busy && !hub.paused && Date.now() - micHeld.asked >= RELEASE_EVERY_MS) {
+    micHeld.busy = true; micHeld.asked = Date.now();
+    muteNow().then(d => { micHeld.d = d; }, () => { micHeld.d = null; })
+      .then(() => { micHeld.busy = false; });
+  }
+  let said = null;
+  try { said = micHeld.d ? releaseWord(micHeld.d) : null; } catch (e) { said = null; }
+  return said;
 }
 $("#pause").addEventListener("click", () => hub.setPaused(!hub.paused));
 
@@ -2461,13 +2809,18 @@ const WIRES = [
 //: WHAT MOVES A PULSE, drawn only from messages the stream really carries.
 //: `brain/console/events.py` is the census: the engine's frame tap publishes
 //: `run_state`, `assistant_delta` and `frame` (user_message, tool_call, wake,
-//: ...), the store tap `turn`, `job`, `knob`, `integration`. **`perception`
-//: and `mood` have no producer on the stream** -- the first is a reserved
-//: name, the second reaches the robot on connect and not through the tap -- so
-//: they are listened for (a producer that arrives is drawn at once) and never
-//: counted on: WORLD, PERCEIVE and FEEL move from the poll instead, by the diff
-//: in `POLL_FLOWS`. Every pulse is a TYPE of message and a route; no text of
-//: his is read, only the frame's `type` and `trigger`.
+//: ...), the store tap `turn`, `job`, `knob`, `integration`. Every pulse is a
+//: TYPE of message and a route; no text of his is read, only an event's
+//: closed words.
+//:
+//: SLICE 7 (the plan's 7.11): **`perception` AND `mood` HAVE PRODUCERS, AND
+//: FIVE EVENTS JOIN THEM** (`gate`, `pass`, `act`, `recall`, `expression`):
+//: `brain/console/dot_events.py` publishes one as each row is written, so a
+//: dot is the row it stands for and not the difference between two polls.
+//: A BRAIN FROM BEFORE THE SLICE SENDS NONE, and says so by naming no `dots`
+//: on `hello`: for it, and only for it, WORLD, PERCEIVE and FEEL still move
+//: from the poll (`POLL_FLOWS`' third element names the event that replaces
+//: a rule) and an emotion and a recall from their cards (a section's `flow`).
 //:
 //: A flow is a list of hops. A pulse rides each hop's wire and the node it
 //: reaches flashes as it lands, so a heard sentence visibly goes room, ear,
@@ -2478,40 +2831,50 @@ const FLOWS = {
   arrival: { hops: ["world", "perceive", "think"], cls: "in",
              what: "someone arrived: a user_message whose trigger is presence" },
   looked:  { hops: ["world", "perceive"], cls: "in",
-             what: "the camera described the room, or who is present changed (poll)" },
+             what: "someone came or went, a scene event, a new description of the room (perception)" },
+  //: SLICE 7: the plan's Perceive to Feel. Only an exchange has a row that
+  //: says it moved the mood; a sight that moves it shows as `felt` alone.
+  moved:   { hops: ["perceive", "feel"], cls: "in",
+             what: "an exchange was judged to have moved the mood (mood, kind exchange)" },
   felt:    { hops: ["feel", "think"], cls: "",
-             what: "the mood moved, and the mood goes into the next turn (poll)" },
+             what: "the mood moved, and the mood goes into the next turn (mood)" },
   acts:    { hops: ["think", "act"], cls: "",
              what: "a run starts answering, or calls a tool" },
+  bid:     { hops: ["think", "act"], cls: "",
+             what: "an act of its own that it decided and tried (act)" },
   says:    { hops: ["act", "world"], cls: "out",
              what: "speech going out into the room (assistant_delta, at most one a second)" },
   kept:    { hops: ["act", "remember"], cls: "keep",
              what: "a turn written into the store (turn)" },
-  //: SLICE 3. THREE THAT NO STREAM EVENT CARRIES YET (the plan's 7.11), so
-  //: none is drawn from the stream. `overheard` is the poll's: today's count
-  //: of lines heard and left went up, and the dot stops at Perceive.
-  //: `expressed` and `recalled` are their CARDS': the newest row the card
-  //: read is newer than the one it read last (a section's `flow`), so each is
-  //: up to two minutes late and is one dot for however many there were.
-  overheard: { hops: ["world", "perceive"], cls: "in",
-               what: "a line heard and not taken: overheard today went up (poll)" },
+  //: SLICE 3 drew these three with no stream event behind them: `overheard`
+  //: from the poll's count, `expressed` and `recalled` from their cards'
+  //: reads, up to two minutes late. SLICE 7: each is its event's now (`gate`
+  //: with `admit` false, `expression`, `recall`), and the late way is kept
+  //: only for a brain whose `hello` names no such event.
+  overheard: { hops: ["world", "perceive"], cls: "in dim",
+               what: "a line heard and left: a gate decision that did not admit it (gate)" },
   expressed: { hops: ["act", "world"], cls: "out",
-               what: "an emotion or a tone played since the card last read (its card)" },
+               what: "an emotion or a tone sent to the body (expression)" },
   recalled:  { hops: ["remember", "think"], cls: "keep",
-               what: "recall ran for a reply since the card last read (its card)" }
+               what: "recall ran for a reply (recall)" }
 };
 
 //: The poll's half: what changed between two overview reads, and which flow or
 //: which node that is. A number that merely drifts is not a message, so the
-//: mood's two floats need to move by 0.05 before it counts, as RRRobot's did.
+//: mood's two floats need to move by 0.05 before it counts, as RRRobot's did
+//: (and as the brain's own `mood` event does: `dot_events.MOOD_STEP`).
+//: SLICE 7: a rule's THIRD element names the stream event that draws the same
+//: dot. Where this brain sends it (`stream.makes`), the rule is skipped: the
+//: event has drawn the dot already, at the write, and the poll would draw it
+//: again up to five seconds later.
 const POLL_FLOWS = [
-  ["looked", (a, b) => a.world.n_present !== b.world.n_present],
+  ["looked", (a, b) => a.world.n_present !== b.world.n_present, "perception"],
   ["looked", (a, b) => typeof b.perceive.sev_last_s === "number"
                        && typeof a.perceive.sev_last_s === "number"
-                       && b.perceive.sev_last_s < a.perceive.sev_last_s],
+                       && b.perceive.sev_last_s < a.perceive.sev_last_s, "perception"],
   ["felt", (a, b) => a.feel.emotion !== b.feel.emotion
                      || Math.abs((b.feel.valence || 0) - (a.feel.valence || 0)) >= 0.05
-                     || Math.abs((b.feel.arousal || 0) - (a.feel.arousal || 0)) >= 0.05],
+                     || Math.abs((b.feel.arousal || 0) - (a.feel.arousal || 0)) >= 0.05, "mood"],
   ["@world", (a, b) => a.world.objects_n !== b.world.objects_n],
   //: BRIEF 649 SLICE 2: the poll serves these since the plan's 7.1. On a brain
   //: that does not, both sides are `undefined` and nothing fires.
@@ -2520,7 +2883,7 @@ const POLL_FLOWS = [
   ["@perceive", (a, b) => a.perceive.faults !== b.perceive.faults],
   //: SLICE 3: a line heard and left. A taken line is the stream's `heard`.
   ["overheard", (a, b) => isNum(a.perceive.overheard_today)
-                          && b.perceive.overheard_today > a.perceive.overheard_today],
+                          && b.perceive.overheard_today > a.perceive.overheard_today, "gate"],
   ["@perceive", (a, b) => a.quiet.addressing !== b.quiet.addressing
                           || a.quiet.addressed_by !== b.quiet.addressed_by],
   ["@feel", (a, b) => a.feel.resting !== b.feel.resting
@@ -2585,7 +2948,23 @@ function flowFor(ev, seen) {
   if (ev.name === "job") return "@remember";
   if (ev.name === "knob") { const st = stageOfKnob(d.name); return st ? "@" + st : null; }
   if (ev.name === "integration") return d.reachable === false ? "!act" : "@act";
+  //: SLICE 7 (the plan's 7.11): THE DOTS' OWN EVENTS, each one row as the
+  //: brain wrote it. A pass ending rings Think, as its turn does. A coming, a
+  //: going, a scene event or a new description goes World to Perceive. An
+  //: exchange that moved the mood goes Perceive to Feel, and the mood moving
+  //: goes on from Feel to Think. An act of its own goes Think to Act, and an
+  //: occasion it held or was refused flashes Think, where it stayed. A
+  //: recall comes back from Remember to Think, a pass's own among them.
+  if (ev.name === "pass") return "~think";
+  if (ev.name === "perception") return "looked";
+  if (ev.name === "mood") return d.kind === "exchange" ? "moved" : "felt";
+  if (ev.name === "act") return d.did === false ? "@think" : "bid";
+  if (ev.name === "recall") return "recalled";
   if (own) return null;
+  //: A line left stops at Perceive, dim. A line TAKEN draws nothing here:
+  //: its `user_message` frame is the dot that goes on to Think.
+  if (ev.name === "gate") return d.admit === false ? "overheard" : null;
+  if (ev.name === "expression") return "expressed";
   if (ev.name === "frame") {
     if (d.type === "user_message") {
       if (d.trigger === "voice") return "heard";
@@ -2613,8 +2992,6 @@ function flowFor(ev, seen) {
     return "says";
   }
   if (ev.name === "run_state") return d.state === RUN_ERROR ? "!act" : "@act";
-  if (ev.name === "mood") return "felt";
-  if (ev.name === "perception") return "looked";
   return null;
 }
 
@@ -3086,7 +3463,17 @@ function figOf(sec, data) {
 //: the card's own read holds something NEWER than its last read did
 //: (`flowed`): `flow: [name, key]`, where `key` is the newest row's stamp. The
 //: first read draws nothing, as a first summary flashes nothing.
+//: SLICE 7: `flow`'s third element names the stream event that draws the same
+//: dot as the row is written. Where this brain sends it, the card draws none:
+//: the late dot is a brain's from before the slice, and nobody else's.
+//: SLICE 7 (section 5, "is this number current?"): A CARD WHOSE READING IS NOT
+//: BEING REFRESHED IS DIMMED (`stale`). A card drawn from the poll is stale
+//: when the poll is paused, failing, or three periods late; a card with its
+//: own read, when that read failed or is `STALE_AFTER` old. It is about the
+//: READ, which the page knows, and not about how old the thing read is,
+//: which each card says itself.
 const GLANCE_EVERY_MS = 120000;
+const STALE_AFTER = 2.5 * GLANCE_EVERY_MS;
 function glances(blocks, changed, fed, flowed) {
   let live = true;
   //: A section with a `live` part (the camera strip and radar) mounts it once,
@@ -3105,16 +3492,31 @@ function glances(blocks, changed, fed, flowed) {
     const hit = sec.under ? setUnder(b, err ? glanceErr(err) : underOf(sec, data))
                           : setGlance(b, err ? glanceErr(err) : glanceOf(sec, data));
     if (hit) changed(b);
+    //: A 404 is an absence ("nothing written yet"), which is a reading.
+    b.readAt = Date.now(); b.readErr = !!err && err.status !== 404;
     if (fed && Array.isArray(sec.fig)) fed(b.domain, sec.fig[0], err ? null : figOf(sec, data));
     if (flowed && sec.flow && !err) {
       let key = null;
       try { key = sec.flow[1](data) || null; } catch (e) { key = null; }
-      if (key && b.fkey !== undefined && b.fkey !== key) flowed(sec.flow[0]);
+      if (key && b.fkey !== undefined && b.fkey !== key && !stream.makes(sec.flow[2])) flowed(sec.flow[0]);
       b.fkey = key;
     }
+    mark();
   });
+  //: SLICE 7: dim what is not being refreshed. A card not read yet is not
+  //: stale: it says so itself.
+  const mark = () => {
+    const now = Date.now();
+    const pollOld = hub.paused || !!hub.err || (hub.at > 0 && now - hub.at > 3 * hub.every);
+    for (const b of blocks) {
+      const own = slow.includes(b);
+      const old = hub.paused || (own ? b.readErr === true || (b.readAt > 0 && now - b.readAt > STALE_AFTER)
+                                     : pollOld);
+      b.a.classList.toggle("stale", !!old);
+    }
+  };
   refresh();
-  const stopTimer = every(GLANCE_EVERY_MS, refresh);
+  const stopTimer = every(GLANCE_EVERY_MS, refresh), stopMark = every(15000, mark);
   return {
     draw(o) {
       for (const b of blocks) {
@@ -3123,9 +3525,11 @@ function glances(blocks, changed, fed, flowed) {
         try { node = b.s.sec.over(o); } catch (e) { node = glanceErr(e); }
         if (setGlance(b, node)) changed(b);
       }
+      mark();
     },
+    mark,
     stop() {
-      live = false; stopTimer();
+      live = false; stopTimer(); stopMark();
       for (const m of mounted) { try { if (m && m.stop) m.stop(); } catch (e) {} }
     }
   };
@@ -3263,7 +3667,9 @@ function organism(root, opts) {
     // first, which has nothing to differ from.
     if (prev && prev.ts !== o.ts) {
       const a = norm(prev), z = norm(o), fired = new Set();
-      for (const [name, test] of POLL_FLOWS) {
+      for (const [name, test, sent] of POLL_FLOWS) {
+        //: SLICE 7: the event has drawn this dot already, at the write.
+        if (sent && stream.makes(sent)) continue;
         let hit = false;
         try { hit = test(a, z); } catch (e) { hit = false; }
         if (hit && !fired.has(name)) { fired.add(name); run(name); }
@@ -3288,8 +3694,9 @@ function organism(root, opts) {
 
 //: The colour key for the pulses, the same on every page that has the wires.
 const flowKey = () => el("div", { class: "flowkey" },
-  el("span", null, el("i", { class: "in" }), "coming in: heard, arrived, seen; a line heard and left stops at Perceive"),
-  el("span", null, el("i"), "deciding: a run answers or calls a tool; the mood feeds the turn"),
+  el("span", null, el("i", { class: "in" }), "coming in: heard, arrived, seen; on to Feel, an exchange that moved the mood"),
+  el("span", null, el("i", { class: "in dim" }), "a line heard and left stops at Perceive"),
+  el("span", null, el("i"), "deciding: a run answers or calls a tool, or it acts on its own; the mood feeds the turn"),
   el("span", null, "a ring on Think: a pass of its own thinking, or something it noticed"),
   el("span", null, el("i", { class: "out" }), "going out: the robot speaking, an emotion or a tone it played"),
   el("span", null, el("i", { class: "keep" }), "kept: a turn written to the store; and back to Think, what recall brought in"));
@@ -3318,20 +3725,52 @@ VIEWS.push({ id: "home", mode: "home", label: "Organism", render(root) {
     }
     lanes[n.id] = col;
   }
+  //: SLICE 7 (the plan's section 5): what it is doing this moment and what
+  //: just happened, above the map, where a glance at the page lands first.
+  //: (The plan says under the map; on Home the map and its columns of cards
+  //: are one grid, so under it is the foot of the page.)
+  const jn = justStrip();
+  root.appendChild(jn.box);
   const box = el("section", { class: "card" }, el("h2", null, "The organism"));
   root.appendChild(box);
   const org = organism(box, { lanes });
+  //: SLICE 7: WHERE THE DOTS COME FROM, SAID FOR THE BRAIN IT IS TALKING TO.
+  //: The page said flatly that the stream carried no perception or mood
+  //: event. A brain that sends the dots' own events names them on `hello`;
+  //: one that does not still gets the old sentence, which is still true of it.
+  const dotsSay = el("span");
+  const sayDots = () => {
+    dotsSay.textContent = "";
+    const missing = ["perception", "mood", "gate", "pass", "act", "recall", "expression"]
+      .filter(n => !stream.makes(n));
+    if (!stream.hello) {
+      dotsSay.appendChild(document.createTextNode("The stream has not yet said which of them it sends."));
+    } else if (!missing.length) {
+      dotsSay.appendChild(document.createTextNode(
+        "Each is drawn from an event the brain sends as it writes the row the dot stands for: "
+        + "someone arriving or leaving, a scene event, a new description, a line taken or left, "
+        + "the mood moving, a pass of its own thinking ending, an act of its own, a recall, an "
+        + "emotion or a tone. One dot is still partial: a sight that moves the mood has no row of "
+        + "its own, so Perceive to Feel is drawn for an exchange only."));
+    } else {
+      dotsSay.appendChild(el("strong", null, "This brain's stream carries no "
+        + missing.join(", ") + " event"));
+      dotsSay.appendChild(document.createTextNode(
+        ", so World, Perceive and Feel move from what changed between two polls, and an emotion "
+        + "or a tone it played and a recall are dots from their cards' reads, which can be two "
+        + "minutes late."));
+    }
+  };
+  sayDots();
+  const offHello = stream.on("hello", sayDots);
   const legend = el("p", { class: "note" },
     "Left to right is the progression of inputs to outputs. Under each domain are its ",
     "child pages in summary; a block opens its page and the domain's name opens the domain. ",
-    "A dot travelling a wire is a message between two layers, drawn from the event stream or ",
-    "from what changed between two polls; ",
-    el("strong", null, "the stream carries no perception or mood event today"),
-    ", so World, Perceive and Feel move from the poll. A block whose summary changes flashes ",
+    "A dot travelling a wire is a message between two layers. ", dotsSay,
+    " A block whose summary changes flashes ",
     "and sends a dot up to its node. A node's figures come from the one poll; its last few ",
     "come from their cards' own reads, every two minutes, where the poll's reads cannot reach them. ",
-    "An emotion or a tone it played and a recall are dots from their cards' reads too, so they ",
-    "can be two minutes late. The node's dot is ",
+    "A card that is not being refreshed is dimmed. The node's dot is ",
     el("strong", null, "red on a fault, green when the domain has a reading, grey when nothing in it is written yet"),
     " — not a judgement that the robot is well. A dash is a field with no reading; hover it for the API's reason.");
   const foot = el("p", { class: "fresh" }, "waiting for the first poll");
@@ -3352,10 +3791,11 @@ VIEWS.push({ id: "home", mode: "home", label: "Organism", render(root) {
       foot.textContent = "polled " + o.ts + " every " + (h.every / 1000) + " s"
         + (h.shed && Date.now() - h.shed < 15000 ? " — a read shed (503) and it waited" : "");
     }
-    if (!o) return;
+    //: SLICE 7: a pause or a failed poll dims the cards with no new read.
+    if (!o) { g.mark(); return; }
     g.draw(o);
   });
-  return { stop() { g.stop(); org.stop(); unsub(); } };
+  return { stop() { g.stop(); org.stop(); unsub(); offHello(); jn.stop(); } };
 }});
 
 // -------------------------------------------------------- 0b. THE DOMAIN PAGES
@@ -4578,8 +5018,20 @@ function speakingGlance(d) {
        whyNo(d, "the decider has written no row in this store")],
       ["wants held", m ? m.held_n : null, whyNo(d, absentOf(v, "social.moment", "no state"))],
       ["openness", m && labelOf(m.openness) ? m.openness : null,
-       whyNo(d, absentOf(v, "social.moment", "no state"))]]),
+       whyNo(d, absentOf(v, "social.moment", "no state"))],
+      //: SLICE 7 (section 5, "is it pestering or welcome?").
+      ["taken well", takenWord(v), whyNo(d, absentOf(v, "score", "this brain serves no score"))]]),
     el("div", { class: "row" }, now.map(k => badge(k + " ×" + counts[k]))));
+}
+//: SLICE 7: how its acts of the last days landed, as the brain tallied the
+//: outcome rows' own verdicts (`score`). An act with no outcome was not
+//: judged: it reached no body, or its window has not closed.
+function takenWord(v) {
+  const sc = v && v.score;
+  if (!sc || !isNum(sc.judged)) return null;
+  const plus = sc.capped ? "+" : "";
+  return (sc.judged ? sc.positive + plus + " of " + sc.judged + plus + " judged" : "none judged")
+    + (isNum(sc.acts) ? ", " + sc.acts + " acts" : "") + (isNum(sc.days) ? " in " + sc.days + " d" : "");
 }
 function speakingBody(d) {
   const v = viewOf(d);
@@ -4595,6 +5047,13 @@ function speakingBody(d) {
       tile("acts today", num(s.acts_today)), tile("how they landed, today", num(s.outcomes_today)),
       tile("occasions today", num(s.occasions_today)), tile("declines today", num(s.declines_today)),
       tile("wants held", m ? m.held_n : "—"), tile("openness", (m && m.openness) || "—")),
+    //: SLICE 7: the score, with all three verdicts, under the tiles.
+    v.score && isNum(v.score.judged) ? el("p", { class: "note" },
+      "Over the last " + num(v.score.days) + " days (UTC) it acted on its own " + num(v.score.acts)
+      + " times. Of the " + v.score.judged + " that were judged: " + v.score.positive
+      + " he took well, " + v.score.neutral + " drew nothing, " + v.score.negative
+      + " he did not welcome." + (v.score.capped ? " The read stopped at its cap, so these are floors." : "")
+      + " An act with no verdict reached no body, or its window had not closed.") : null,
     el("h3", null, "its last act of its own"),
     bid ? el("div", null,
       el("p", null, badge(num(bid.kind)), " ", ageOr(bid.age_s), bid.who ? " toward " + bid.who : "",
@@ -6593,11 +7052,13 @@ const DOMAINS = [
         fig: "held back"
       }],
       //: SLICE 3: the emotions and tones it sent its body, and its openness.
-      //: A new one since the card last read is a dot from Act out to the World.
+      //: SLICE 7: the dot from Act out to the World is the `expression`
+      //: event's, as each is sent; from this card's read (a new one since it
+      //: last read) only on a brain that sends no such event.
       ["Expression", {
         route: "/api/ledger", load: expressionLoad, glance: expressionGlance, body: expressionBody,
         fig: ["expressed", d => atOf(newestOf(d.emotion, d.tones))],
-        flow: ["expressed", d => newestOf(d.emotion, d.tones)]
+        flow: ["expressed", d => newestOf(d.emotion, d.tones), "expression"]
       }],
       //: BRIEF 649: what it can call, what it called, and the outside
       //: services. SLICE 5 (the plan's 7.8): the counts are per tool and day,
@@ -6680,13 +7141,14 @@ const DOMAINS = [
         }]
       }],
       //: SLICE 3: what recall brought into each reply and how long it took,
-      //: with its time limit beside it (the setting was on Store). A recall
-      //: since the card last read is a dot from Remember back to Think.
+      //: with its time limit beside it (the setting was on Store). SLICE 7:
+      //: the dot from Remember back to Think is the `recall` event's; from
+      //: this card's read only on a brain that sends no such event.
       ["Recall", {
         route: "/api/ledger", load: recallLoad, glance: recallGlance, body: recallBody,
         knobs: ["turn.recall_deadline_s"],
         fig: ["recalled", d => atOf(newestOf(d.recall))],
-        flow: ["recalled", d => newestOf(d.recall)]
+        flow: ["recalled", d => newestOf(d.recall), "recall"]
       }],
       //: BRIEF 649: also Live › Overview's database figure, with the recall
       //: model beside it.
@@ -9098,6 +9560,7 @@ function boot() {
   if (!location.hash) location.replace("#/home");
   stream.start();
   hub.sub(strip);          // the strip is the permanent subscriber: see `hub`
+  hub.sub(justPoll);       // slice 7: "Just now" reads the poll on every page
   hub.setPaused(false);
   readVolume();
   startHealthDot();        // task 120: the top bar's worst-of, on every page

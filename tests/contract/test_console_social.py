@@ -433,6 +433,67 @@ def test_each_decision_is_a_sentence_from_its_own_row(seeded: Any) -> None:
     assert got["moment"] is None and got["last_bid"] is None
 
 
+def test_the_score_is_how_its_acts_of_the_window_landed(
+        seeded: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    """BRIEF 649 SLICE 7 (the plan's section 5, "is it pestering or
+    welcome?"): of the acts of its own over the count's window, how many were
+    judged and how each landed, from the outcome rows' own `verdict`. An
+    outcome from before the window is not counted; a read that stops at its
+    cap inside the window says its tallies are floors. Counts only."""
+    from brain.social import bid, rows
+
+    assert set(social_views.VERDICT_WORDS) == set(rows.OUTCOME_VERDICTS)
+    assert social_views.speaking_up(seeded, now=_clock(seeded))["score"] == {
+        "days": social_views.DAYS_DEFAULT, "from": social_views.speaking_up(
+            seeded, now=_clock(seeded))["counts"]["from"],
+        "acts": 0, "judged": 0, "positive": 0, "neutral": 0, "negative": 0, "capped": False,
+        "cap": {"name": "SCORE_ROWS", "value": social_views.SCORE_ROWS}}
+
+    def outcome(verdict: str) -> None:
+        at = _clock(seeded)
+        _led(seeded, "social", bid.act_row(
+            ts=_iso(at), kind=rows.ACT_GLANCE, rung=rows.RUNG_GLANCE, who="id:ryan",
+            why=rows.WHY_SCENE_ARM, opening=rows.OPENING_ATTENTIVE, delivered=True, clients=1,
+            openness=rows.OPENNESS_AVAILABLE, f=0.4, want=WANT))
+        _led(seeded, "social", bid.outcome_row(
+            ts=_iso(at), act="a", kind=rows.ACT_GLANCE, rung=rows.RUNG_GLANCE, who="id:ryan",
+            verdict=verdict, level=0.5, window_s=4.0, posterior=rows.POSTERIOR_INITIATED,
+            window_from=rows.OUTCOME_FROM_ACT, verdict_by=rows.OUTCOME_BY_LEVEL))
+
+    for verdict in (rows.OUTCOME_POSITIVE, rows.OUTCOME_POSITIVE, rows.OUTCOME_NEUTRAL,
+                    rows.OUTCOME_NEGATIVE):
+        outcome(verdict)
+    #: An act that reached no body has no outcome: tried, never judged.
+    _led(seeded, "social", bid.act_row(
+        ts=_iso(_clock(seeded)), kind=rows.ACT_WORDS, rung=rows.RUNG_WORDS, who=None,
+        why="agenda", opening=None, delivered=False, clients=0,
+        openness=rows.OPENNESS_AVAILABLE, f=None))
+    now = _clock(seeded)
+    got = social_views.speaking_up(seeded, now=now)
+    score = got["score"]
+    assert (score["acts"], score["judged"]) == (5, 4)
+    assert (score["positive"], score["neutral"], score["negative"]) == (2, 1, 1)
+    assert score["capped"] is False and score["from"] == got["counts"]["from"]
+    assert WANT not in str(score)
+    #: The window is the count's: read from a week on, every row above is
+    #: before it and none is counted.
+    later = social_views.speaking_up(seeded, now=now + 9 * 86400.0)["score"]
+    assert (later["acts"], later["judged"], later["positive"]) == (0, 0, 0)
+    assert later["capped"] is False
+    #: A read that stops at its cap inside the window says so.
+    monkeypatch.setattr(social_views, "SCORE_ROWS", 3)
+    floor = social_views.speaking_up(seeded, now=now)["score"]
+    assert floor["judged"] == 3 and floor["capped"] is True
+    assert floor["cap"] == {"name": "SCORE_ROWS", "value": 3}
+    monkeypatch.undo()
+    #: The contract says the key, its fields and its bound.
+    text = CONTRACT.read_text(encoding="utf-8")
+    assert "`score` is how its acts of the count's window" in text
+    assert f"**{social_views.SCORE_ROWS}** of them (`SCORE_ROWS`)" in text
+    for field in score:
+        assert field in text.split("`score` is how its acts", 1)[1].split("\n\n", 1)[0], field
+
+
 def test_an_answer_to_his_look_and_a_snap_judgement_say_which_they_are(seeded: Any) -> None:
     from brain.decision.rows import decision_row
     from brain.social import bid, rows

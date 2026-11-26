@@ -1450,9 +1450,14 @@ def test_pulses_travel_only_on_messages_the_stream_carries(script: str) -> None:
         ids = re.findall(r'"([a-z]+)"', hops)
         for a, b in zip(ids, ids[1:], strict=False):
             assert (a, b) in wires, f"a flow hops {a} to {b}, and no wire joins them"
-    # The two names with no producer are said so on the page, not silently
-    # counted on to move World and Feel.
-    assert "the stream carries no perception or mood event today" in script
+    # A name with no producer is said so on the page, not silently counted on
+    # to move World and Feel. SLICE 7: both have one, so the sentence is said
+    # only of a brain whose `hello` names no such event, and names the ones
+    # it lacks.
+    assert "the stream carries no perception or mood event today" not in script
+    home = script.split('id: "home", mode: "home"', 1)[1].split("VIEWS.push(", 1)[0]
+    assert '"This brain\'s stream carries no "' in home
+    assert '+ missing.join(", ") + " event"' in home
     polls = re.findall(r'\["(@?[a-z]+)", \(a, b\) =>', script)
     assert polls, "the extraction found no poll flows"
     flow_names = set(re.findall(r'\n  ([a-z]+): +\{ hops:', script))
@@ -2962,19 +2967,23 @@ def test_the_days_lines_ride_the_poll_and_the_dropped_ones_the_ledger(script: st
     assert "soft(SECOND_PASS.load())" in load and "soft(linesNow())" in load
     assert load.index("SECOND_PASS.load()") < load.index("linesNow()"), (
         "the two reads are not one after the other")
-    #: A line heard and left is a dot that stops at Perceive, from the poll.
+    #: A line heard and left is a dot that stops at Perceive: from the poll on
+    #: a brain that sends no `gate` event (slice 7 names it as the third
+    #: element), from the event on one that does.
     flashes = script.split("const POLL_FLOWS = [", 1)[1].split("\n];", 1)[0]
     assert ('["overheard", (a, b) => isNum(a.perceive.overheard_today)\n'
             "                          && b.perceive.overheard_today > "
-            "a.perceive.overheard_today]") in flashes
+            'a.perceive.overheard_today, "gate"]') in flashes
 
 
 def test_a_cards_own_dot_is_drawn_only_when_its_read_holds_a_newer_row(script: str) -> None:
-    """THREE DOTS NO STREAM EVENT CARRIES YET (the plan's 7.11), and the page
-    does not pretend otherwise. `overheard` is the poll's. `expressed` and
-    `recalled` are their cards': a section's `flow: [name, key]`, drawn when
-    the key (the newest row's stamp) differs from the one the card read last,
-    and never on the first read. The new wire is the plan's Remember to
+    """THREE DOTS NO STREAM EVENT CARRIED (the plan's 7.11) until slice 7.
+    `overheard` was the poll's. `expressed` and `recalled` were their cards':
+    a section's `flow: [name, key]`, drawn when the key (the newest row's
+    stamp) differs from the one the card read last, and never on the first
+    read. SLICE 7: each has its event, and the late way is kept for a brain
+    that sends none (`flow`'s third element names the event; the card draws
+    nothing where `stream.makes` it). The new wire is the plan's Remember to
     Think."""
     assert '{ from: "remember", to: "think", arc: 36 }' in script
     flows = script.split("const FLOWS = {", 1)[1].split("\n};", 1)[0]
@@ -2984,7 +2993,8 @@ def test_a_cards_own_dot_is_drawn_only_when_its_read_holds_a_newer_row(script: s
     glances = script.split("function glances(", 1)[1].split("\n}\n", 1)[0]
     assert "function glances(blocks, changed, fed, flowed) {" in script
     assert "if (flowed && sec.flow && !err) {" in glances
-    assert "if (key && b.fkey !== undefined && b.fkey !== key) flowed(sec.flow[0]);" in glances
+    assert ("if (key && b.fkey !== undefined && b.fkey !== key && !stream.makes(sec.flow[2])) "
+            "flowed(sec.flow[0]);") in glances
     assert glances.index("b.fkey !== key") < glances.index("b.fkey = key;")
     home = script.split('id: "home", mode: "home"', 1)[1].split("VIEWS.push(", 1)[0]
     assert "name => org.run(name));" in home
@@ -2993,10 +3003,14 @@ def test_a_cards_own_dot_is_drawn_only_when_its_read_holds_a_newer_row(script: s
     named = re.findall(r'\bflow: \["([a-z]+)", ', script.split("const DOMAINS = [", 1)[1])
     assert sorted(named) == ["expressed", "recalled"], named
     sections = _domain_sections(script)
-    assert 'flow: ["expressed", ' in dict(sections["act"])["Expression"]
-    assert 'flow: ["recalled", ' in dict(sections["remember"])["Recall"]
-    #: Said on the page: these two can be late, and why.
-    assert "can be two minutes late" in script and "(its card)" in flows
+    assert ('flow: ["expressed", d => newestOf(d.emotion, d.tones), "expression"]'
+            in dict(sections["act"])["Expression"])
+    assert 'flow: ["recalled", d => newestOf(d.recall), "recall"]' in dict(
+        sections["remember"])["Recall"]
+    #: Said on the page, of the brain it is true of: these two can be late.
+    home = script.split('id: "home", mode: "home"', 1)[1].split("VIEWS.push(", 1)[0]
+    assert "are dots from their cards' reads, which can be two " in home
+    assert '"minutes late."' in home
 
 
 def test_a_summary_takes_an_age_out_wherever_it_stands(script: str) -> None:
@@ -3891,3 +3905,268 @@ def test_every_series_the_brain_serves_has_a_chart_on_a_cards_page(script: str) 
     panel = script.split("const seriesPanel = (name, opts) =>", 1)[1].split("\n});", 1)[0]
     assert 'qs({ limit: 400 })' in panel and 400 <= series_views.MAX_LIMIT
     assert "since" not in panel, "a chart asks for a window the page would have to spell"
+
+
+# ---------------------------------------------------------------- slice 7
+
+
+def test_each_dot_is_drawn_from_the_event_of_the_row_it_stands_for(
+        script: str, source: str) -> None:
+    """BRIEF 649 SLICE 7 (the plan's 7.11). The stream had no `perception` and
+    no `mood` producer, so World, Perceive and Feel moved from the difference
+    between two polls, and an emotion and a recall drew a dot from a card's
+    read up to two minutes late. Each of the seven events
+    (`brain/console/dot_events.py`) is listened for and moves the map by the
+    plan's own table: World to Perceive; a line left stops at Perceive, dim;
+    Perceive to Feel for an exchange that moved the mood, and Feel to Think
+    for the mood moving; a ring on Think for a pass ending; Think to Act for
+    an act of its own; Act to World for an expression; Remember to Think for
+    a recall."""
+    from brain.console import dot_events
+    from brain.console.events import CONTRACT_EVENTS, EXTRA_EVENTS
+
+    flow = _fn(script, "function flowFor(")
+    listened = script.split('for (const name of ["hello"', 1)[1].split("]) {", 1)[0]
+    for name, moves in (
+            ("pass", 'return "~think";'),
+            ("perception", 'return "looked";'),
+            ("mood", 'return d.kind === "exchange" ? "moved" : "felt";'),
+            ("act", 'return d.did === false ? "@think" : "bid";'),
+            ("recall", 'return "recalled";'),
+            ("gate", 'return d.admit === false ? "overheard" : null;'),
+            ("expression", 'return "expressed";')):
+        assert name in dot_events.DOT_EVENTS and name in CONTRACT_EVENTS + EXTRA_EVENTS, name
+        assert f'"{name}"' in listened, f"the stream does not listen for {name}"
+        lines = [ln for ln in flow.splitlines() if f'ev.name === "{name}"' in ln]
+        assert len(lines) == 1 and moves in lines[0], (name, lines)
+    assert set(re.findall(r'ev\.name === "([a-z_]+)"', flow)) >= set(dot_events.DOT_EVENTS)
+    #: A turn's events of a PASS are not a reply's: a gate decision and an
+    #: expression come after the pass test; a recall into a pass is still
+    #: memory feeding thought, and comes before it.
+    own = flow.index("if (own) return null;")
+    assert flow.index('ev.name === "recall"') < own < flow.index('ev.name === "gate"')
+    assert own < flow.index('ev.name === "expression"')
+    flows = script.split("const FLOWS = {", 1)[1].split("\n};", 1)[0]
+    for name, hops, cls in (("looked", '["world", "perceive"]', "in"),
+                            ("moved", '["perceive", "feel"]', "in"),
+                            ("felt", '["feel", "think"]', ""),
+                            ("bid", '["think", "act"]', ""),
+                            ("overheard", '["world", "perceive"]', "in dim"),
+                            ("expressed", '["act", "world"]', "out"),
+                            ("recalled", '["remember", "think"]', "keep")):
+        assert re.search(r"\n  " + name + r": +\{ hops: " + re.escape(hops)
+                         + r', cls: "' + cls + '"', flows), name
+    #: Dim is drawn dim, and the key under the map says what it is.
+    assert ".wires circle.pd.dim{opacity:.5}" in source
+    key = script.split("const flowKey = () =>", 1)[1].split(";\n", 1)[0]
+    assert 'el("i", { class: "in dim" }), "a line heard and left stops at Perceive"' in key
+    #: The payload's own keys, and no other, are what a rule reads.
+    read = set(re.findall(r"\bd\.([a-z_]+)\b", flow.split("SLICE 7 (the plan's 7.11)", 1)[1]
+                          .split('if (ev.name === "frame")', 1)[0]))
+    assert read == {"kind", "did", "admit"}, read
+    assert read <= set().union(*dot_events.DOT_KEYS.values())
+
+
+def test_a_dot_the_brain_sends_is_never_inferred_as_well(script: str) -> None:
+    """THE FALLBACK, AND ITS END. A brain that publishes the dots' events
+    names them on `hello` (`dots`), and for it the poll's rule for the same
+    dot is skipped and the card's late dot is not drawn: the event has drawn
+    it already, at the write. A brain from before the slice names none, and
+    the page goes on as it did. Asked when the dot would be drawn, so a brain
+    restarted into the slice is believed from its next `hello`."""
+    from brain.console import dot_events
+
+    stream = script.split("const stream = {", 1)[1].split("\n};", 1)[0]
+    assert ("makes(name) { const d = (this.hello || {}).dots; "
+            "return Array.isArray(d) && d.includes(name); },") in stream
+    assert 'if (name === "hello") { this.hello = data; this.setState("open"); }' in stream
+    flashes = script.split("const POLL_FLOWS = [", 1)[1].split("\n];", 1)[0]
+    rules = re.findall(r'\["(@?[a-z]+)", \(a, b\) => (?:[^\[\]]|\[[^\]]*\])*?(?:, "([a-z]+)")?\]',
+                       flashes)
+    replaced = sorted((name, sent) for name, sent in rules if sent)
+    assert replaced == [("felt", "mood"), ("looked", "perception"), ("looked", "perception"),
+                        ("overheard", "gate")], replaced
+    #: Every rule for those three flows names its event: none is left to
+    #: draw a second dot.
+    for name, sent in rules:
+        assert bool(sent) == (name in ("felt", "looked", "overheard")), (name, sent)
+    org = script.split("function organism(", 1)[1].split("\n}\n", 1)[0]
+    assert "for (const [name, test, sent] of POLL_FLOWS) {" in org
+    assert "if (sent && stream.makes(sent)) continue;" in org
+    named = re.findall(r'\bflow: \["([a-z]+)", [^\n]*, "([a-z]+)"\]',
+                       script.split("const DOMAINS = [", 1)[1])
+    assert sorted(named) == [("expressed", "expression"), ("recalled", "recall")], named
+    for _flow, sent in replaced + named:
+        assert sent in dot_events.DOT_EVENTS, sent
+    #: The page says which it is looking at, in three states.
+    home = script.split('id: "home", mode: "home"', 1)[1].split("VIEWS.push(", 1)[0]
+    assert "if (!stream.hello) {" in home and "} else if (!missing.length) {" in home
+    assert 'const offHello = stream.on("hello", sayDots);' in home and "offHello();" in home
+    assert sorted(re.findall(r'"([a-z]+)"', home.split("const missing = [", 1)[1]
+                             .split("]", 1)[0])) == sorted(dot_events.DOT_EVENTS)
+    #: One dot is still partial, and the page says so rather than drawing it.
+    assert "a sight that moves the mood has no row of " in home
+
+
+def _js_table(script: str, name: str) -> dict[str, str]:
+    block = script.split(f"const {name} = {{", 1)[1].split("};", 1)[0]
+    return dict(re.findall(r'"?([A-Za-z_-]+)"?: "([^"]+)"', block))
+
+
+def test_the_just_now_strip_says_what_it_is_doing_and_what_just_happened(script: str) -> None:
+    """Section 5's first addition, and his question: "what is it doing right
+    now?". Above the map on Home: what it is doing this moment (the poll's
+    mic, rest, conversation, gaze and activity, with speaking and a reply
+    under way brought forward by the stream), then the last ten things that
+    happened, each a line built from one stream event's closed words, with
+    its age. Kept outside the view so lines gathered on another page are
+    there; nothing is stored."""
+    from brain.console import dot_events, social_views
+
+    assert "const JUST_MAX = 10;" in script
+    home = script.split('id: "home", mode: "home"', 1)[1].split("VIEWS.push(", 1)[0]
+    assert "const jn = justStrip();" in home and "jn.stop();" in home
+    assert home.index("root.appendChild(jn.box);") < home.index("organism(box, { lanes })")
+    #: It listens on every page, from boot, and reads the poll the same way.
+    assert 'stream.on("*", ev => just.on(ev));' in script
+    boot = _fn(script, "function boot() {")
+    assert "hub.sub(justPoll);" in boot
+    just_of = _fn(script, "function justOf(ev) {")
+    #: A line for each of the seven events, and for the frames every brain
+    #: sends; the labels are the ones the smoke run reads back.
+    for name in dot_events.DOT_EVENTS:
+        assert f'case "{name}":' in just_of, name
+    for case in ("noticed", "turn", "frame", "run_state", "knob", "integration", "job"):
+        assert f'case "{case}":' in just_of, case
+    for label in ('"heard a line and took it"', '"heard a line and left it"', '" arrived"',
+                  '" left"', '"saw something happen in the room"', '"its mood moved"',
+                  '"an exchange landed: "', '"finished a pass of its own thinking"',
+                  '"wanted to act and "', '"acted on its own: "', '"recalled "',
+                  '"recall found nothing"', '"played a tone"', '"showed an emotion"',
+                  '"called a tool"', '"heard him speak"'):
+        assert label in just_of, label
+    #: NO WORD OF HIS OR OF A PASS. A line reads an event's declared keys and
+    #: a frame's type, trigger, name, kind and flags: never a text, and every
+    #: string it prints goes through `word`, the summary cards' label test.
+    read = set(re.findall(r"\bd\.([a-z_]+)\b", just_of))
+    frame_fields = {"type", "trigger", "name", "muted", "state", "reachable", "key",
+                    "last_status"}
+    assert read <= set().union(*dot_events.DOT_KEYS.values()) | frame_fields, (
+        read - set().union(*dot_events.DOT_KEYS.values()) - frame_fields)
+    for wordy in ("text", "thought", "args", "gist", "want", "cause", "transcript"):
+        assert wordy not in read, wordy
+    assert ("const word = v => (typeof v === \"string\" && v && isLabel(v) "
+            "? v.replace(/_/g, \" \") : null);") in script
+    #: "WHY NOT?": the reason beside each line it left and each time it held
+    #: back, in the brain's own words for the same closed reasons.
+    assert _js_table(script, "WHY_WORDS") == social_views.ADDRESSING_WORDS
+    assert _js_table(script, "GATE_WORDS") == social_views.GATE_NAMES
+    assert _js_table(script, "ACT_WORDS") == social_views.ACT_WORDS
+    assert "const why = WHY_WORDS[d.why] || word(d.why);" in just_of
+    #: The same thing again raises a count, and the list is ten long.
+    store = script.split("const just = {", 1)[1].split("\n};", 1)[0]
+    assert "if (top && top.key === key) { top.n += 1; top.t = t; top.local = !!local; }" in store
+    assert "if (this.rows.length > JUST_MAX) this.rows.length = JUST_MAX;" in store
+    #: An age is against the stream's own clock difference, never a bare date.
+    assert "if (this.skew === null || lag < this.skew) this.skew = lag;" in store
+    #: What a brain that sends no event for is read from two polls, and said.
+    for sent in ("gate", "perception", "mood"):
+        assert f'if (!stream.makes("{sent}")' in store, sent
+    drawn = _fn(script, "function justStrip() {")
+    assert "This brain's stream sends no gate, perception or mood event" in drawn
+    assert "never a word of his and nothing of a pass" in drawn
+    #: What it is doing now: each chip from a field the poll serves.
+    now = _fn(script, "function nowWords(o) {")
+    for field in ("feel.resting", "feel.rest_deep", "act.muted", "act.speaking",
+                  "quiet.addressing", "quiet.addressed_by", "act.gaze_who", "think.activity"):
+        assert field in now, field
+    for chip in ('"asleep"', '"dozing"', '"awake"', '"listening"', '"speaking"',
+                 '"working on a reply"', '"thinking to itself"', '"looking at "'):
+        assert chip in now, chip
+    #: Nothing is kept past the tab: no storage of any kind in the strip.
+    for block in (store, drawn, just_of, now):
+        assert "Storage" not in block and "cookie" not in block
+
+
+def test_the_strips_poll_fields_are_served(seeded: Any, script: str) -> None:
+    """Every field the strip reads off the poll is one `/api/overview`
+    serves, by the real view over a seeded store: a strip over a field
+    nothing serves is a dash for ever."""
+    from brain.console import overview_views
+
+    body = overview_views.overview(seeded, conversation="reachy", inner="reachy-iv")
+    store = script.split("const just = {", 1)[1].split("\n};", 1)[0]
+    lasts = re.findall(r'\["[a-z ]+", "([a-z]+)", "([a-z_]+)"\]', store)
+    assert len(lasts) == 6, lasts
+    for key, field in lasts:
+        assert field in body[key], f"the strip reads {key}.{field}, which is not served"
+    now = _fn(script, "function nowWords(o) {")
+    for key, field in set(re.findall(r"\b(act|feel|quiet|think)\.([a-z_]+)\b", now)):
+        assert field in body[key], f"the strip reads {key}.{field}, which is not served"
+    for key, field in set(re.findall(r"\b[ab]\.(world|perceive|feel|think|act)\.([a-z_]+)\b",
+                                     store)):
+        assert field in body[key], f"the strip compares {key}.{field}, which is not served"
+
+
+def test_a_card_that_is_not_being_refreshed_is_dimmed(script: str, source: str) -> None:
+    """Section 5, "is this number current?". A card drawn from the poll is
+    stale when the poll is paused, failing or three periods late; a card with
+    its own read, when that read failed or is `STALE_AFTER` old. A 404 is an
+    absence and a reading; a card not read yet says so itself. The mark is a
+    class and CSS's words, so the card's text, which is what a change is
+    measured on, is as it was read."""
+    assert "const STALE_AFTER = 2.5 * GLANCE_EVERY_MS;" in script
+    glances = script.split("function glances(", 1)[1].split("\n}\n", 1)[0]
+    assert "b.readAt = Date.now(); b.readErr = !!err && err.status !== 404;" in glances
+    assert ("const pollOld = hub.paused || !!hub.err || (hub.at > 0 && now - hub.at > "
+            "3 * hub.every);") in glances
+    assert "b.readErr === true || (b.readAt > 0 && now - b.readAt > STALE_AFTER)" in glances
+    assert 'b.a.classList.toggle("stale", !!old);' in glances
+    assert "stopMark = every(15000, mark);" in glances and "stopMark();" in glances
+    assert "a.oblk.stale{opacity:.55}" in source
+    assert 'a.oblk.stale .k::after{content:" \\00b7  not refreshed"' in source
+    #: A pause reaches the cards at once, on Home and on a stage's page.
+    home = script.split('id: "home", mode: "home"', 1)[1].split("VIEWS.push(", 1)[0]
+    assert "if (!o) { g.mark(); return; }" in home
+    #: Still one interval on the page: the mark rides `every`.
+    assert script.count("setInterval(") == 1
+
+
+def test_the_mic_button_counts_down_to_the_mute_coming_off(script: str) -> None:
+    """Section 5, "will it un-mute by itself?". The countdown is the brain's
+    own (`/api/body/mute`, slice 5), read once a minute while the mic is
+    muted and at no other time, counted down between reads by `leftOf`, and
+    printed beside the word on every page. The button's click is unchanged:
+    one mute path."""
+    strip = _fn(script, "function strip(o) {")
+    assert "const off = micRelease(muted);" in strip
+    assert '"mic muted" + (off ? " \\u00b7 off " + off : "")' in strip
+    held = _fn(script, "function micRelease(muted) {")
+    assert "if (muted !== true) { micHeld.d = null; micHeld.asked = 0; return null; }" in held
+    assert "Date.now() - micHeld.asked >= RELEASE_EVERY_MS" in held and "!hub.paused" in held
+    assert "muteNow().then(" in held and "releaseWord(micHeld.d)" in held
+    assert "const RELEASE_EVERY_MS = 60000;" in script
+    assert ('$("#c-mute").addEventListener("click", () => { if (mutedNow !== null) '
+            "setMute(!mutedNow); });") in script
+
+
+def test_speaking_up_says_how_its_acts_landed(seeded: Any, script: str) -> None:
+    """Section 5, "is it pestering or welcome?". Of its acts of the week, how
+    many were judged and how many he took well: one row on the card, all
+    three verdicts on the page, from the `score` the brain tallies
+    (`social_views._score`). Every field the page reads is one the view
+    serves; a brain that serves no score is a dash that says so."""
+    from brain.console import social_views
+
+    served = social_views.speaking_up(seeded)["score"]
+    glance = _fn(script, "function speakingGlance(d) {")
+    assert ('["taken well", takenWord(v), whyNo(d, absentOf(v, "score", '
+            '"this brain serves no score"))]') in glance
+    word = _fn(script, "function takenWord(v) {")
+    assert "if (!sc || !isNum(sc.judged)) return null;" in word
+    body = _fn(script, "function speakingBody(d) {")
+    read = set(re.findall(r"\bsc\.([a-z_]+)\b", word)) | set(
+        re.findall(r"\bv\.score\.([a-z_]+)\b", body))
+    assert {"judged", "positive", "neutral", "negative", "acts", "days", "capped"} <= read
+    assert read <= set(served), read - set(served)
+

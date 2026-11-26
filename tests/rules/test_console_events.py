@@ -44,7 +44,9 @@ def test_the_contract_names_the_events_the_module_declares() -> None:
         "integration",
         "mood",
     )
-    assert set(EXTRA_EVENTS) == {"heartbeat", "frame", "hello", "noticed"}
+    #: BRIEF 649 SLICE 7: and the five dot events (`console/dot_events.py`).
+    assert set(EXTRA_EVENTS) == {"heartbeat", "frame", "hello", "noticed",
+                                 "gate", "pass", "act", "recall", "expression"}
     assert RING_MAX == 1000 and HEARTBEAT_S == 15.0
 
 
@@ -240,4 +242,6 @@ def test_the_store_tap_swallows_a_broken_store() -> None:
     hook("turns", None)
     hook("knobs", "gate.floor")
     hook("state", "integration.roon")
+    #: SLICE 7: the mood row's write asks for `last_set`, which this has not.
+    hook("state", "mind.mood")
     assert bus.last_id == 0  # nothing published, and nothing raised

@@ -322,6 +322,43 @@ sleep, replies heard and attempted a day on Speech today, and the
 attach-anchored first sound on Speed. The felt mood's two series stay the
 Affect page's, drawn from its own route.
 
+**Real dots, "Just now", and four smaller things (slice 7, the plan's 7.11
+and its section 5).** A dot on a wire is drawn from the event of the row it
+stands for, as the brain writes it: `perception` (someone arriving, leaving
+or coming back, a scene event, a new description) goes World to Perceive;
+`gate` with a line left stops at Perceive, dim (a line taken is its
+`user_message` frame, as before); `mood` goes Perceive to Feel for an
+exchange judged to have moved it and Feel to Think when the mood row moves;
+`pass` rings Think; `act` goes Think to Act, or flashes Think for an occasion
+it held or was refused at; `expression` goes Act to World; `recall` comes
+back from Remember to Think. The brain names the events it sends on `hello`
+(`dots`), and for a brain that names them the poll's rule for the same dot
+and the Expression and Recall cards' late dots are not drawn. A brain from
+before the slice names none: the page says which events it lacks and goes on
+inferring those dots from two polls and from the cards' reads. One dot is
+partial and the page says so: a sight that moves the mood has no row of its
+own.
+
+| on Home | what | from |
+|---|---|---|
+| Just now (above the map) | what it is doing this moment: awake, dozing or asleep; listening or muted; speaking, or working on a reply; thinking to itself; who the conversation is open with; who the head looks at; what it is doing for itself | the poll, with speech and a reply under way brought forward by the stream |
+| | the last ten things that happened, each with its age: a line taken or left and why, someone arriving or leaving, a scene event, the mood moving, something noticed (its kind), a pass ending (its trigger), an act of its own or one it held and why, a recall, an emotion or a tone, a tool called (its name), a reply ending, a setting written | one stream event a line; the same thing again raises a count; grey lines are the poll's "last time" |
+
+The strip prints an event's closed words and counts and nothing else: never
+a word of his, a tool's arguments or anything of a pass. It is kept outside
+the view, so lines gathered on another page are there on Home; nothing is
+stored. Its reasons for a line left are the brain's own table
+(`social_views.ADDRESSING_WORDS`), held equal by test, which is the plan's
+"Why not?" for hearing; an occasion it held or was refused at carries its
+leading reason, which is "Why not?" for speaking up.
+
+Also from section 5: a card whose reading is not being refreshed is dimmed
+(the poll paused, failing or late; a card's own read failed or five minutes
+old); the mic button counts down to the mute coming off (`/api/body/mute`,
+read once a minute while muted and at no other time); Think > Speaking up
+gains a score, of its acts of the week how many were judged and how they
+landed (`score` on `/api/social/speaking_up`).
+
 More of the stream moves the map than before: something `noticed` and a pass
 on the robot's own session ring Think (a pass used to draw a reply being
 kept), a `job` row flashes Remember, a `knob` flashes the stage whose card

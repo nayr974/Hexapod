@@ -66,8 +66,14 @@ contract's table that has a producer in this phase:
     those three tables, and only those three.
 
 `health` is published by `brain.console.health.HealthMonitor` when a
-component's one-word state changes. `perception` has no producer in this phase
-and its name is reserved.
+component's one-word state changes.
+
+**BRIEF 649 SLICE 7 (the plan's 7.11): `perception` AND `mood` HAVE PRODUCERS,
+and five names join them** (`gate`, `pass`, `act`, `recall`, `expression`), so
+a dot on the console's map is drawn from the row it stands for and not from
+the difference between two polls. `dots_tap` below is `noticed_tap`'s pattern
+over more rows; `store_tap` gains the mood row. What each carries, and the
+rule that none carries a word, is `brain.console.dot_events`.
 """
 
 from __future__ import annotations
@@ -82,6 +88,7 @@ from collections import deque
 from collections.abc import AsyncIterator, Callable, Iterable, Mapping
 from typing import Any
 
+from ..row_keys import MOOD_STATE_KEY
 from ..turn import binder as _binder
 
 log = logging.getLogger("brain.console.events")
@@ -110,7 +117,11 @@ CONTRACT_EVENTS = (
 #: and tells the client where the ring starts, which is how a client detects
 #: that its `Last-Event-ID` fell off the back of the ring.
 #: `noticed` (BRIEF 593) is one subconscious entry, as it is written.
-EXTRA_EVENTS = ("heartbeat", "frame", "hello", "noticed")
+#: SLICE 7: and the five of `dot_events.NEW_EVENTS`, each one ledger row as it
+#: is written. Spelled out here because this tuple is the stream's register
+#: of names; `tests/contract/test_console_dots.py` holds the two equal.
+EXTRA_EVENTS = ("heartbeat", "frame", "hello", "noticed",
+                "gate", "pass", "act", "recall", "expression")
 
 #: The three frame types the contract's table maps to an event of their own.
 FRAME_EVENTS = {"run_state": "run_state", "assistant_delta": "assistant_delta", "mood": "mood"}
@@ -309,6 +320,13 @@ class EventBus:
         self.closing = False
         #: Streams ended by `close_streams`, for the outgoing child's own line.
         self.streams_closed = 0
+        #: SLICE 7: the dot events a tap on this bus can publish
+        #: (`dots_tap`, `store_tap`), said on `hello` as `dots`. A page drew
+        #: these dots from its polls and its cards' reads because the stream
+        #: had no such event; with the names in hand it stops the moment it
+        #: connects, and a brain from before this slice says nothing and the
+        #: page goes on inferring. Empty until a tap is built.
+        self.produces: set[str] = set()
 
     # ----------------------------------------------------------- stopping
 
@@ -505,6 +523,10 @@ async def sse_stream(
                 #: policy is how 188's browser filter came to be the only
                 #: one. `["all"]` is the widened stream said out loud.
                 "sessions": ["all"] if sessions is None else sorted(sessions),
+                #: SLICE 7: the dot events this brain's taps publish
+                #: (`EventBus.produces`), so a page knows which of the map's
+                #: dots it need not infer. `[]` is a bus with no tap.
+                "dots": sorted(getattr(bus, "produces", ())),
             },
         }
         yield f"event: hello\ndata: {json.dumps(hello['data'])}\n\n".encode()
@@ -551,6 +573,19 @@ def frame_tap(bus: EventBus, downstream: Callable[[str, dict[str, Any]], None]):
     return broadcast
 
 
+def _says_it_sends(bus: Any, names: Iterable[str]) -> None:
+    """SLICE 7: record on the bus the dot events a tap publishes, for `hello`.
+
+    Never raises. `mount_console` registers each tap under
+    `contextlib.suppress`, so a raise while one is being BUILT would leave the
+    console without that tap and with nothing in the log: a bus that cannot
+    hold the names still gets its tap, and its `hello` names fewer dots,
+    which costs a page nothing but the old inference.
+    """
+    with contextlib.suppress(Exception):
+        bus.produces.update(names)
+
+
 def with_speaker_label(store: Any, row: Mapping[str, Any]) -> dict[str, Any]:
     """TASK 303: a `turns` row plus the NAME the brain bound to its voice.
 
@@ -587,7 +622,22 @@ def store_tap(bus: EventBus, store: Any) -> Callable[[str, str | None], None]:
     it costs one indexed `SELECT` on a write to one of those three and nothing
     at all on any other write. The store fires hooks after the statement and
     logs and swallows their exceptions, so this cannot fail a write either.
+
+    SLICE 7 (the plan's 7.11): AND `mood`, WHEN THE MOOD ROW MOVES. The mood
+    reaches the body by `body/mood_push.py`'s own hook on this same write,
+    through `hub.broadcast_robot`, which the frame tap does not see; so the
+    contract's `mood` event had no producer and Feel moved from the poll. The
+    row is `store.last_set`, what this thread's upsert returned, so a write of
+    the mood row reads nothing here, and `dot_events.mood_moved` decides
+    whether it moved far enough to be a message (the row is rewritten on
+    every tick). A write of any other `state` key costs one string compare
+    more than it did.
     """
+    from .dot_events import MOOD_DOT, mood_moved
+
+    _says_it_sends(bus, (MOOD_DOT,))
+    #: The reading the last `mood` event carried, or the first one seen.
+    held: dict[str, Any] = {"last": None}
 
     def hook(table: str, key: str | None) -> None:
         try:
@@ -627,6 +677,10 @@ def store_tap(bus: EventBus, store: Any) -> Callable[[str, str | None], None]:
                         "last_error": row.get("last_error"),
                     },
                 )
+            elif table == "state" and key == MOOD_STATE_KEY:
+                payload, held["last"] = mood_moved(store.last_set("state", key), held["last"])
+                if payload is not None:
+                    bus.publish(MOOD_DOT, payload)
         except Exception:
             log.debug("console: the store tap failed on %s/%s", table, key, exc_info=True)
 
@@ -660,6 +714,41 @@ def noticed_tap(bus: EventBus, store: Any) -> Callable[[str, Any], None]:
     return hook
 
 
+def dots_tap(bus: EventBus, store: Any) -> Callable[[str, Any], None]:
+    """SLICE 7 (the plan's 7.11): a `Store` APPEND hook publishing the map's
+    dots, one per row that is one: `perception`, `gate`, `recall`,
+    `expression`, `pass`, `act`, and `mood` for an exchange that moved it.
+
+    `noticed_tap`'s pattern, line for line. The store calls this ON THE
+    WRITER'S THREAD, after the row has committed and outside its lock, and
+    logs and swallows a raise: so it cannot fail a write, and what it adds to
+    the `append` call is this function's own time and nothing it waits for
+    (`publish` is a `deque` append). A row of a source no dot is drawn from
+    (most of them) costs the one dict lookup below; a row of the five that
+    are costs `last_append`, this thread's own write decoded once, and no
+    `SELECT`. TWO OF THE ROWS ARE WRITTEN INSIDE A VOICE TURN (the gate's
+    decision and the recall's), so those two appends each return some
+    microseconds later than they did; measured with the row's INSERT beside
+    it in the slice's DONE. Perception's rows arrive here too: it writes
+    through the store's socket, which is `Store.append` in this process.
+    """
+    from .dot_events import DOT_EVENTS, LEDGER_DOTS, ledger_dots
+
+    _says_it_sends(bus, DOT_EVENTS)
+
+    def hook(table: str, source: Any) -> None:
+        if table != "ledger" or source not in LEDGER_DOTS:
+            return
+        try:
+            found = ledger_dots(source, store.last_append("ledger"))
+            if found is not None:
+                bus.publish(*found)
+        except Exception:
+            log.debug("console: the dots tap failed", exc_info=True)
+
+    return hook
+
+
 __all__ = [
     "CONTRACT_EVENTS",
     "EXTRA_EVENTS",
@@ -670,6 +759,7 @@ __all__ = [
     "Event",
     "EventBus",
     "Subscriber",
+    "dots_tap",
     "event_session",
     "frame_tap",
     "noticed_tap",
