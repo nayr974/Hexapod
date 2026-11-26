@@ -121,7 +121,6 @@ def scalar(clock, *, localtime=never_quiet, **knobs) -> RestScalar:
 
 def make_engine(store, clock, wall, *, text: str = "hi", **knobs):
     """RRRobot's `_engine(tmp_path, text, **knobs)`, with the gates wired."""
-    knobs.setdefault("presence_mode", MODE_OFF)
     knobs.setdefault("floor_mode", MODE_OFF)
     knobs.setdefault("rest_mode", MODE_ENFORCE)
     knobs.setdefault("wake_names", NAMES)
@@ -578,9 +577,10 @@ async def test_final_spoken_run_wakes_silent_does_not(store, clock, wall):
 async def test_presence_gate_runs_before_rest_gate(store, clock, wall):
     """CARRIED from `test_rest_gate.py::test_presence_gate_runs_before_rest_gate`.
 
-    Empty-room speech (TV) is dropped by the PRESENCE gate and must NOT stir
+    Empty-room speech (TV) is dropped ahead of the rest gate and must NOT stir
     the sleeper (`engine.py:494`: rest "runs AFTER the presence gate so an
-    empty-room drop (TV) never stirs").
+    empty-room drop (TV) never stirs"). 643: the drop is the addressing
+    decision's `nobody-visible`, which replaced the presence gate.
     """
     store.set(
         "state",
@@ -589,7 +589,7 @@ async def test_presence_gate_runs_before_rest_gate(store, clock, wall):
         writer="perception.room",
     )
     engine, _gateway, _sink, stack = make_engine(
-        store, clock, wall, presence_mode=MODE_ENFORCE
+        store, clock, wall, addressing_mode=MODE_ENFORCE
     )
     force_resting(stack)
     w_before = stack.rest.w

@@ -115,7 +115,8 @@ def main() -> int:
         print("No turn of the ten queued in this arm (no `runs.gate` mentions `queued`).")
     for r in q:
         gate = r["gate"] or ""
-        ok = gate.endswith(QUEUED_MARKER) and gate.split()[0].startswith("presence:")
+        #: 643: a trace written since opens with `rest:` (no presence token).
+        ok = gate.endswith(QUEUED_MARKER) and gate.split()[0].startswith(("presence:", "rest:"))
         print(f"- `{r['run']}`: `{gate}` -- "
               f"{'**full trace + admission:queued**' if ok else '**BARE / UNEXPECTED**'}")
     # every queued run in the whole snapshot, not only the ten

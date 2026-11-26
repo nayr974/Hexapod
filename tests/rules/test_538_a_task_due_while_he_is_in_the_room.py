@@ -148,8 +148,8 @@ def engine_for(store, gateway, *, gate=None):
 
 def gates(store, wall: float) -> GateStack:
     return GateStack(config=dataclasses.replace(
-        GateConfig(), addressing_mode=MODE_OFF, rest_mode=MODE_ENFORCE,
-        presence_mode=MODE_ENFORCE), store=store, clock=ManualClock(), wall_clock=lambda: wall)
+        GateConfig(), addressing_mode=MODE_OFF, rest_mode=MODE_ENFORCE),
+        store=store, clock=ManualClock(), wall_clock=lambda: wall)
 
 
 def task(store, do: str = "tell him to call the vet", *, hhmm: str = "14:00",

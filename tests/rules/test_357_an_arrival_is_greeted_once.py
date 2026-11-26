@@ -79,7 +79,7 @@ class Room:
         #: by twice the gate's freshness window, which is the roster's
         #: "cannot tell" word and admits a voice turn WITHOUT opening.
         cfg = dataclasses.replace(
-            GateConfig(), presence_mode=MODE_OFF, rest_mode=MODE_OFF,
+            GateConfig(), rest_mode=MODE_OFF,
             floor_mode=MODE_OFF, addressing_mode=MODE_ENFORCE, **knobs)
         room_ts = self.at if room_fresh else self.at - 2 * cfg.floor_n_present_fresh_s
         store.set("state", "room_now",

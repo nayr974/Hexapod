@@ -50,7 +50,6 @@ from brain.turn import why as why_module
 from brain.turn.gates import (
     MODE_ENFORCE,
     MODE_OFF,
-    MODE_SHADOW,
     REST_REST_AT,
     GateConfig,
     GateStack,
@@ -250,57 +249,54 @@ class Outcome:
     engaged: bool = False
 
 
-ENFORCE_ALL = {"presence_mode": MODE_ENFORCE, "rest_mode": MODE_ENFORCE,
-               "floor_mode": MODE_ENFORCE}
+ENFORCE_ALL = {"rest_mode": MODE_ENFORCE, "floor_mode": MODE_ENFORCE}
 
 OUTCOMES = [
-    # -- gate 1, voice presence
-    Outcome("presence drops an empty room", "hello", "presence:empty-room", False,
-            {"presence_mode": MODE_ENFORCE, "rest_mode": MODE_OFF, "floor_mode": MODE_OFF},
+    # -- the room (643: the presence gate is the addressing decision's input)
+    Outcome("an empty room overhears a nameless line", "hello", "addressing:nobody-visible",
+            False, {"addressing_mode": MODE_ENFORCE, "rest_mode": MODE_OFF,
+                    "floor_mode": MODE_OFF},
             room={"people": 0, "unknowns": 0}),
-    Outcome("presence admits a room with someone in it", "hello", "presence:present", True,
-            {"presence_mode": MODE_ENFORCE, "rest_mode": MODE_OFF, "floor_mode": MODE_OFF},
-            room={"people": 1}),
-    Outcome("presence in shadow admits and says so", "hello", "presence:shadow:empty-room", True,
-            {"presence_mode": MODE_SHADOW, "rest_mode": MODE_OFF, "floor_mode": MODE_OFF},
+    Outcome("an empty room answers the name", "reachy, hello", "addressing:name", True,
+            {"addressing_mode": MODE_ENFORCE, "rest_mode": MODE_OFF, "floor_mode": MODE_OFF},
             room={"people": 0, "unknowns": 0}),
     # -- gate 2, the rest name-gate
     Outcome("rest stirs on a nameless line to a sleeping robot", "did you see the game",
             "rest:stir", False,
-            {"presence_mode": MODE_OFF, "rest_mode": MODE_ENFORCE, "floor_mode": MODE_OFF},
+            {"rest_mode": MODE_ENFORCE, "floor_mode": MODE_OFF},
             resting=True),
     Outcome("rest wakes on the name", "reachy wake up", "rest:wake:name", True,
-            {"presence_mode": MODE_OFF, "rest_mode": MODE_ENFORCE, "floor_mode": MODE_OFF},
+            {"rest_mode": MODE_ENFORCE, "floor_mode": MODE_OFF},
             resting=True),
     # -- gate 3, the floor
     Outcome("floor lets a solo speaker through", "what time is it", "floor:solo", True,
-            {"presence_mode": MODE_OFF, "rest_mode": MODE_OFF, "floor_mode": MODE_ENFORCE},
+            {"rest_mode": MODE_OFF, "floor_mode": MODE_ENFORCE},
             room={"people": 1}),
     Outcome("floor lets the name through in a crowd", "reachy, what time is it",
             "floor:name", True,
-            {"presence_mode": MODE_OFF, "rest_mode": MODE_OFF, "floor_mode": MODE_ENFORCE},
+            {"rest_mode": MODE_OFF, "floor_mode": MODE_ENFORCE},
             room={"people": 4}),
     Outcome("floor drops on the classifier's SILENT", "hmm okay, but why though?",
             "floor:classifier:ambient", False,
-            {"presence_mode": MODE_OFF, "rest_mode": MODE_OFF, "floor_mode": MODE_ENFORCE},
+            {"rest_mode": MODE_OFF, "floor_mode": MODE_ENFORCE},
             room={"people": 4}, gateway=ClassifierGateway("SILENT"), engaged=True),
     Outcome("floor admits on the classifier's RESPOND", "hmm okay, but why though?",
             "floor:classifier:respond", True,
-            {"presence_mode": MODE_OFF, "rest_mode": MODE_OFF, "floor_mode": MODE_ENFORCE},
+            {"rest_mode": MODE_OFF, "floor_mode": MODE_ENFORCE},
             room={"people": 4}, gateway=ClassifierGateway("RESPOND")),
     Outcome("floor drops on the margin when the classifier is down",
             "hmm okay, but why though?", "floor:margin:ambient", False,
-            {"presence_mode": MODE_OFF, "rest_mode": MODE_OFF, "floor_mode": MODE_ENFORCE},
+            {"rest_mode": MODE_OFF, "floor_mode": MODE_ENFORCE},
             room={"people": 4},
             gateway=ClassifierGateway(error=TierUnavailable("tier b down", tier="b"))),
     Outcome("floor admits on the margin when the classifier is down",
             "hmm okay, but why though?", "floor:margin:respond", True,
-            {"presence_mode": MODE_OFF, "rest_mode": MODE_OFF, "floor_mode": MODE_ENFORCE},
+            {"rest_mode": MODE_OFF, "floor_mode": MODE_ENFORCE},
             room={"people": 4}, engaged=True,
             gateway=ClassifierGateway(error=TierUnavailable("tier b down", tier="b"))),
     # -- all three at once, the shape the deployed brain runs in
     Outcome("the whole stack admits a solo speaker", "what time is it",
-            "presence:present rest:awake floor:solo", True, ENFORCE_ALL, room={"people": 1}),
+            "rest:awake floor:solo", True, ENFORCE_ALL, room={"people": 1}),
 ]
 
 
@@ -393,7 +389,7 @@ async def test_the_default_turn_is_recorded_by_the_gate_not_the_submitter(store,
     assert Turn().records_null_run is False
     assert Turn().gate_outcome is None
 
-    stack = make_stack(store, clock, wall, presence_mode=MODE_ENFORCE,
+    stack = make_stack(store, clock, wall, addressing_mode=MODE_ENFORCE,
                        rest_mode=MODE_OFF, floor_mode=MODE_OFF)
     write_room(store, wall, people=0)
     turn = Turn(text="hello", session_id="reachy")
@@ -405,7 +401,7 @@ async def test_the_default_turn_is_recorded_by_the_gate_not_the_submitter(store,
     claimed = Turn(text="hello", session_id="reachy", records_null_run=True)
     await stack.decide(claimed)
     assert len(null_run_rows(store)) == 1, "the claimed turn's row is the submitter's to write"
-    assert claimed.gate_outcome.gate == "presence:empty-room"
+    assert claimed.gate_outcome.gate == "addressing:nobody-visible"
 
 
 # ==========================================================================
@@ -443,7 +439,7 @@ async def test_one_row_per_outcome_and_only_for_the_drops(case, store, clock, wa
     assert row["session_id"] == "reachy"
     assert row["speaker"] == "ryan"
     assert row["trigger"] == "voice"
-    assert set(case.which.split(":")[:1]) <= {"presence", "rest", "floor"}
+    assert set(case.which.split(":")[:1]) <= {"rest", "floor", "addressing"}
 
 
 @pytest.mark.asyncio
@@ -455,7 +451,7 @@ async def test_the_row_is_source_gateway_with_no_migration(store, clock, wall):
     read back through `json_extract` in raw sqlite3 -- the query the reporting
     script uses.
     """
-    stack = make_stack(store, clock, wall, presence_mode=MODE_ENFORCE,
+    stack = make_stack(store, clock, wall, addressing_mode=MODE_ENFORCE,
                        rest_mode=MODE_OFF, floor_mode=MODE_OFF)
     write_room(store, wall, people=0)
     await stack.decide(Turn(text="hello", session_id="reachy"))
@@ -477,7 +473,7 @@ async def test_the_row_is_source_gateway_with_no_migration(store, clock, wall):
                 "from ledger where source='gateway' "
                 "and json_extract(json,'$.event')='turn_null_run'"
             ).fetchall()
-        assert found == [("presence:empty-room", raw[0]["json"]["reason"])]
+        assert found == [("addressing:nobody-visible", raw[0]["json"]["reason"])]
 
 
 @pytest.mark.asyncio
@@ -493,8 +489,8 @@ async def test_n_present_is_recorded_as_the_gate_saw_it_not_as_a_bare_count(
     row beside it. Name the number, not the event.
     """
     gateway = ClassifierGateway(error=TierUnavailable("tier b down", tier="b"))
-    stack = make_stack(store, clock, wall, gateway=gateway, presence_mode=MODE_OFF,
-                       rest_mode=MODE_OFF, floor_mode=MODE_ENFORCE)
+    stack = make_stack(store, clock, wall, gateway=gateway, rest_mode=MODE_OFF,
+                       floor_mode=MODE_ENFORCE)
 
     # (a) a fresh snapshot of four people
     write_room(store, wall, people=4)
@@ -511,8 +507,7 @@ async def test_n_present_is_recorded_as_the_gate_saw_it_not_as_a_bare_count(
     # room the stack read is recorded all the same.
     age = GateConfig().floor_n_present_fresh_s + 30.0
     wall.advance(age)
-    resting = make_stack(store, clock, wall, presence_mode=MODE_OFF,
-                         rest_mode=MODE_ENFORCE, floor_mode=MODE_OFF)
+    resting = make_stack(store, clock, wall, rest_mode=MODE_ENFORCE, floor_mode=MODE_OFF)
     resting.rest.tick(clock.now())
     resting.rest.w = REST_REST_AT - 0.01
     resting.rest._recompute(clock.now())
@@ -533,7 +528,7 @@ async def test_the_join_never_guesses_when_the_transcripts_disagree(store, clock
     recency-only lookup would staple a drop to the previous turn's marks row,
     and a wrong join is worse than an absent one.
     """
-    stack = make_stack(store, clock, wall, presence_mode=MODE_ENFORCE,
+    stack = make_stack(store, clock, wall, addressing_mode=MODE_ENFORCE,
                        rest_mode=MODE_OFF, floor_mode=MODE_OFF)
     write_room(store, wall, people=0)
 
@@ -566,8 +561,7 @@ async def test_hey_rich_the_turn_results_28_could_not_explain(store, clock, wall
     gate's behaviour here is the finding to state, not to fix: this test pins
     what the record now says about it, not a new decision.
     """
-    stack = make_stack(store, clock, wall, presence_mode=MODE_OFF,
-                       rest_mode=MODE_ENFORCE, floor_mode=MODE_OFF)
+    stack = make_stack(store, clock, wall, rest_mode=MODE_ENFORCE, floor_mode=MODE_OFF)
     stack.rest.tick(clock.now())
     stack.rest.w = REST_REST_AT - 0.01
     stack.rest._recompute(clock.now())

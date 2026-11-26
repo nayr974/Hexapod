@@ -739,7 +739,9 @@ log lines, and this makes it a `select count(*)`.
 ### `runs.gate`: the trace, and the admission marker (task 11 addendum)
 
 `gate` is TEXT and its shape is a **space-joined list of `name:verdict`
-tokens**, not JSON -- `presence:present rest:awake floor:shadow:margin:ambient`
+tokens**, not JSON -- `rest:awake floor:shadow:margin:ambient addressing:open`
+(before 643, a leading `presence:<word>` token; the room's word is now the
+gate row's `detail.addressing.room`)
 -- written by `brain.turn.gates.GateStack` (`" ".join(trace)`), with
 `gates:off`, `gates:not-voice` and `gates:fail-open` as the single-token
 forms. A reader should split on whitespace and then on the first colon; it

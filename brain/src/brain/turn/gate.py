@@ -78,9 +78,13 @@ class GateDecision:
 #: arrived while a reply was running. The trace is a space-joined list of
 #: `name:verdict` tokens (`gates.GateStack._early_wake`), not JSON, so the
 #: queue state is one more token on the end of it and needs no migration:
-#: `presence:present rest:awake floor:solo admission:queued`. `gate LIKE
-#: '%admission:queued%'` is the query for "this turn waited", and every
-#: existing `gate LIKE 'presence:%'` query keeps working.
+#: `rest:awake floor:solo addressing:open admission:queued`. `gate LIKE
+#: '%admission:queued%'` is the query for "this turn waited". 643: the trace
+#: has no `presence:` token any more (the presence gate is the addressing
+#: decision's input), so a `gate LIKE 'presence:%'` query matches only rows
+#: written before it; an empty room's refusal is `addressing:nobody-visible`
+#: and the room's word for every voice turn is the gate row's
+#: `detail.addressing.room`.
 QUEUED_MARKER = "admission:queued"
 
 

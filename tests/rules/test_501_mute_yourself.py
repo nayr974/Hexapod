@@ -71,8 +71,7 @@ def rig(tmp_path):
         hub = _Hub()
         switch = MuteSwitch(store, broadcast=hub.broadcast, writer="brain.body")
         withdrawn: list[tuple[str, float]] = []
-        cfg = dataclasses.replace(GateConfig(), presence_mode=MODE_OFF,
-                                  rest_mode=MODE_OFF, floor_mode=MODE_OFF,
+        cfg = dataclasses.replace(GateConfig(), rest_mode=MODE_OFF, floor_mode=MODE_OFF,
                                   addressing_mode=MODE_ENFORCE)
         stack = GateStack(config=cfg, store=store, clock=ManualClock(T0),
                           wall_clock=lambda: WALL)

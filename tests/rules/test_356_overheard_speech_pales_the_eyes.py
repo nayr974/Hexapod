@@ -450,7 +450,7 @@ def stack_for(store, mode: str) -> GateStack:
     store.set("state", "room_now",
               {"json": {"ts": at, "people": ["id:Ryan"], "n_present": 1}},
               writer="perception.room")
-    cfg = dataclasses.replace(GateConfig(), presence_mode=MODE_OFF, rest_mode=MODE_OFF,
+    cfg = dataclasses.replace(GateConfig(), rest_mode=MODE_OFF,
                               floor_mode=MODE_OFF, addressing_mode=mode)
     return GateStack(config=cfg, store=store, clock=ManualClock(at),
                      wall_clock=lambda: at)

@@ -4250,6 +4250,9 @@ SWALLOWED_SITE_HISTORY_BOUNDARY = "history.boundary"
 #: ruling `<gate>:fail-open`; the exception itself went to DEBUG, which the
 #: deployed brain does not emit. The ruling says a gate failed, the row says
 #: which exception.
+#: 643: the presence gate is gone; this site is its room reading
+#: (`GateStack._room_word`), now the addressing decision's input. The value
+#: is kept so the swallow census reads one site across the change.
 SWALLOWED_SITE_GATE_PRESENCE = "turn.gate.presence"
 SWALLOWED_SITE_GATE_REST = "turn.gate.rest"
 SWALLOWED_SITE_GATE_FLOOR = "turn.gate.floor"

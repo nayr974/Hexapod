@@ -9,9 +9,16 @@ dropped. Full mapping in `bench/13/golden/dispositions.tsv`.
 The pure decision is the same function under a new name
 (`voice_presence_decision` -> `brain.turn.gates.presence_decision`). The engine
 wiring moved from an env var read per turn and a `state/room_now.json` file to
-`GateConfig.presence_mode` and the store's `state.room_now` row
-(`docs/contracts/store.md`), which is the port note on that rule, so the
-fixtures move and the assertions do not.
+the store's `state.room_now` row (`docs/contracts/store.md`), which is the port
+note on that rule, so the fixtures move and the assertions do not.
+
+**643 (decision 243) RE-DERIVED THE ENGINE WIRING.** The presence gate and its
+`off | shadow | enforce` knob are gone: its reading is the addressing
+decision's input, and with nobody visible only the robot's name is answered
+(no second enforcing gate). So `enforce` drops become the addressing
+decision's `nobody-visible` overhearing, the name is answered in an empty
+room, the shadow arm has no knob to test, and `off` is the addressing gate's.
+The pure decision's arms are unchanged.
 """
 
 from __future__ import annotations
@@ -25,7 +32,6 @@ from brain.turn import Admission, ManualClock, RunEngine, Turn
 from brain.turn.gates import (
     MODE_ENFORCE,
     MODE_OFF,
-    MODE_SHADOW,
     VOICE_PRESENCE_GRACE_S,
     GateConfig,
     GateStack,
@@ -104,12 +110,9 @@ def make_engine(store, clock, wall, **knobs):
     """RRRobot's `_engine(tmp_path)`: engine + provider, with the gates wired."""
     knobs.setdefault("rest_mode", MODE_OFF)
     knobs.setdefault("floor_mode", MODE_OFF)
-    #: TASK 228: THIS HARNESS IS ABOUT ANOTHER GATE, so it pins the
-    #: addressing gate OFF rather than inheriting the live default, which is
-    #: `enforce`. 195's lesson in one line: an arm that drives a
-    #: mode-selected feature pins its mode, or its coverage is a property of
-    #: whatever the tree currently defaults to.
-    knobs.setdefault("addressing_mode", MODE_OFF)
+    #: 643: the empty room is the addressing decision's now, so this harness
+    #: pins that gate ENFORCING (195's lesson: an arm pins its mode).
+    knobs.setdefault("addressing_mode", MODE_ENFORCE)
     stack = GateStack(
         config=dataclasses.replace(GateConfig(), **knobs),
         store=store,
@@ -192,27 +195,30 @@ async def test_decision_ms_timestamp_tolerated():
 
 
 async def test_enforce_drops_when_nobody_visible(store, clock, wall):
-    """CARRIED from `test_voice_presence_gate.py::test_enforce_drops_when_nobody_visible`.
+    """CARRIED from `test_voice_presence_gate.py::test_enforce_drops_when_nobody_visible`,
+    RE-DERIVED by 643: the addressing decision's `nobody-visible`.
 
-    DROPPED, the provider never streamed, and nothing was persisted
-    (`docs/rules/brain-core.md` section 3, "Dropped turn", verbatim).
+    DROPPED, the provider never streamed, no run; the line is kept as room
+    speech (`overheard`), never as a turn of his.
     """
     write_room(store, wall)  # camera_ok, fresh, nobody
-    engine, gateway, _ = make_engine(store, clock, wall, presence_mode=MODE_ENFORCE)
+    engine, gateway, _ = make_engine(store, clock, wall)
     run_id, admission = await engine.submit(Turn(text="anyone there?", trigger="voice"))
     await engine.settle()
 
     assert admission is Admission.DROPPED
     assert run_id is None
     assert gateway.calls == 0
-    assert turns_of(store) == []
+    assert [t["source"] for t in turns_of(store)] == ["overheard"]
     assert store.query("runs") == []
+    rows = [r for r in store.query("ledger") if r["json"].get("kind") == "gate"]
+    assert rows[-1]["json"]["gate"] == "addressing:nobody-visible"
 
 
 async def test_enforce_responds_when_person_present(store, clock, wall):
     """CARRIED from `test_voice_presence_gate.py::test_enforce_responds_when_person_present`."""
     write_room(store, wall, people=["ryan"])
-    engine, gateway, sink = make_engine(store, clock, wall, presence_mode=MODE_ENFORCE)
+    engine, gateway, sink = make_engine(store, clock, wall)
     _run_id, admission = await engine.submit(Turn(text="hi reachy", trigger="voice"))
     await engine.settle()
 
@@ -222,40 +228,41 @@ async def test_enforce_responds_when_person_present(store, clock, wall):
 
 
 async def test_enforce_responds_when_camera_dead(store, clock, wall):
-    """CARRIED from `test_voice_presence_gate.py::test_enforce_responds_when_camera_dead`."""
-    write_room(store, wall, camera_ok=False)  # feed unreachable -> respond anyway
-    engine, gateway, _ = make_engine(store, clock, wall, presence_mode=MODE_ENFORCE)
-    _run_id, admission = await engine.submit(Turn(text="you still with me?", trigger="voice"))
-    await engine.settle()
-
-    assert admission is Admission.RUN_NOW
-    assert gateway.calls == 1
-
-
-async def test_shadow_responds_but_logs(store, clock, wall):
-    """CARRIED from `test_voice_presence_gate.py::test_shadow_responds_but_logs`.
-
-    Nobody visible -- would drop -- but shadow forwards. The "logs" half is
-    re-derived onto the `ledger` row the stack writes per gated turn
-    (`docs/contracts/store.md`, `runs.gate`), which is where the decision is
-    recorded now that there is no logger to assert against.
-    """
-    write_room(store, wall)
-    engine, gateway, _ = make_engine(store, clock, wall, presence_mode=MODE_SHADOW)
-    _run_id, admission = await engine.submit(Turn(text="testing shadow", trigger="voice"))
+    """CARRIED from `test_voice_presence_gate.py::test_enforce_responds_when_camera_dead`,
+    RE-DERIVED by 643: a dark camera is not an empty room, so the line meets
+    the ordinary addressing rules (here the name) and the row says `camera-dark`."""
+    write_room(store, wall, camera_ok=False)  # feed unreachable -> not "nobody"
+    engine, gateway, _ = make_engine(store, clock, wall)
+    _run_id, admission = await engine.submit(Turn(text="reachy, you still with me?",
+                                                  trigger="voice"))
     await engine.settle()
 
     assert admission is Admission.RUN_NOW
     assert gateway.calls == 1
     rows = [r for r in store.query("ledger") if r["json"].get("kind") == "gate"]
-    assert rows and rows[-1]["json"]["gate"] == "presence:shadow:empty-room"
-    assert rows[-1]["json"]["admit"] is True
+    assert rows[-1]["json"]["detail"]["addressing"]["room"] == "camera-dark"
+
+
+async def test_the_name_is_answered_with_nobody_visible(store, clock, wall):
+    """643, in place of the shadow arm (there is no knob to shadow): with
+    nobody visible the robot's name is answered, and the row says why."""
+    write_room(store, wall)
+    engine, gateway, _ = make_engine(store, clock, wall)
+    _run_id, admission = await engine.submit(Turn(text="reachy, testing", trigger="voice"))
+    await engine.settle()
+
+    assert admission is Admission.RUN_NOW
+    assert gateway.calls == 1
+    rows = [r for r in store.query("ledger") if r["json"].get("kind") == "gate"]
+    assert rows[-1]["json"]["gate"] == "addressing:name"
+    assert rows[-1]["json"]["detail"]["addressing"]["room"] == "nobody-visible"
 
 
 async def test_off_disables_gate(store, clock, wall):
-    """CARRIED from `test_voice_presence_gate.py::test_off_disables_gate`."""
+    """CARRIED from `test_voice_presence_gate.py::test_off_disables_gate`:
+    643, the addressing gate's `off`."""
     write_room(store, wall)  # nobody, but gate off -> respond
-    engine, gateway, _ = make_engine(store, clock, wall, presence_mode=MODE_OFF)
+    engine, gateway, _ = make_engine(store, clock, wall, addressing_mode=MODE_OFF)
     _run_id, admission = await engine.submit(Turn(text="gate off", trigger="voice"))
     await engine.settle()
 
@@ -270,7 +277,7 @@ async def test_web_turn_never_gated(store, clock, wall):
     for `trigger == 'voice'`".
     """
     write_room(store, wall)
-    engine, gateway, _ = make_engine(store, clock, wall, presence_mode=MODE_ENFORCE)
+    engine, gateway, _ = make_engine(store, clock, wall)
     _run_id, admission = await engine.submit(
         Turn(text="typed message", trigger="web", via="web")
     )
@@ -287,7 +294,7 @@ async def test_no_perception_row_fails_open(store, clock, wall):
     service-absent safety). RRRobot's "no workspace" is "no `state.room_now`
     row" here; the failure mode is the same one.
     """
-    engine, gateway, _ = make_engine(store, clock, wall, presence_mode=MODE_ENFORCE)
+    engine, gateway, _ = make_engine(store, clock, wall)
     _run_id, admission = await engine.submit(Turn(text="dev box", trigger="voice"))
     await engine.settle()
 
@@ -301,21 +308,21 @@ async def test_grace_recent_presence_overrides_empty_snapshot(store, clock, wall
 
     (07-05 full-room-mute fix) an empty churn snapshot must NOT drop voice
     turns within the grace window of the last seen-person snapshot; an expired
-    grace still drops.
+    grace still drops (643: the addressing decision's `nobody-visible`).
     """
-    engine, _gateway, _ = make_engine(store, clock, wall, presence_mode=MODE_ENFORCE)
+    engine, _gateway, _ = make_engine(store, clock, wall)
     stack = engine.gate
 
     write_room(store, wall, people=1)  # present -> responds + remembers seen-ts
-    assert (await stack.decide(Turn(text="hi", trigger="voice"))).admit
+    assert (await stack.decide(Turn(text="hi reachy", trigger="voice"))).admit
 
     write_room(store, wall)  # churn-empty snapshot, fresh
     decision = await stack.decide(Turn(text="still here", trigger="voice"))
     assert decision.admit  # graced
-    assert decision.which == "presence:recent-presence-grace"
+    assert decision.which == "addressing:open"
 
     wall.advance(VOICE_PRESENCE_GRACE_S + 5)
     write_room(store, wall)
     decision = await stack.decide(Turn(text="anyone?", trigger="voice"))
     assert not decision.admit  # grace expired -> drops
-    assert decision.which == "presence:empty-room"
+    assert decision.which == "addressing:nobody-visible"

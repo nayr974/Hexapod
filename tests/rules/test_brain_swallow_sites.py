@@ -44,7 +44,9 @@ def stack_for(gate: str, rec: Recorder, store: Any = None) -> GateStack:
     knobs = {f"{g}_mode": (MODE_ENFORCE if g == gate else MODE_OFF)
              #: TASK 228: `addressing` JOINS THE FOUR, which is what pins it off
              #: for the other three gates' arms and gives the new gate its own.
-             for g in ("presence", "rest", "floor", "addressing")}
+             #: 643: the presence gate's knob is gone; its reading's fault
+             #: site is the addressing arm's (`_room_word`).
+             for g in ("rest", "floor", "addressing")}
     return GateStack(config=dataclasses.replace(GateConfig(), **knobs), store=store,
                      clock=ManualClock(1_000.0), wall_clock=time.time, swallowed=rec)
 
@@ -59,10 +61,13 @@ def store(tmp_path):
 
 
 def test_the_presence_gate_fails_open_and_says_which_exception(store, monkeypatch):
+    """643: the room reading (the old presence gate's, now the addressing
+    decision's input) fails open -- not an empty room -- and says which."""
     rec = Recorder()
     monkeypatch.setattr(gates_mod, "presence_decision", boom)
-    decision = asyncio.run(stack_for("presence", rec, store).decide(Turn(text="hello")))
-    assert decision.admit and "presence:fail-open" in decision.which
+    decision = asyncio.run(stack_for("addressing", rec, store).decide(
+        Turn(text="hello reachy")))
+    assert decision.admit and decision.which == "addressing:name"
     assert rec == [(bk.SWALLOWED_SITE_GATE_PRESENCE, "RuntimeError")]
 
 

@@ -141,7 +141,6 @@ class Rig:
     """
 
     def __init__(self, store, **knobs):
-        knobs.setdefault("presence_mode", MODE_OFF)
         knobs.setdefault("rest_mode", MODE_OFF)
         knobs.setdefault("floor_mode", MODE_OFF)
         knobs.setdefault("addressing_mode", MODE_ENFORCE)

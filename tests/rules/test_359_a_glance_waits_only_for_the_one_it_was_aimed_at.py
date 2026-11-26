@@ -84,7 +84,7 @@ class Rig:
         self.elapsed = 0.0
         self.clock = ManualClock(self.at)
         cfg = dataclasses.replace(
-            GateConfig(), presence_mode=MODE_OFF, rest_mode=MODE_OFF,
+            GateConfig(), rest_mode=MODE_OFF,
             floor_mode=MODE_OFF, addressing_mode=MODE_ENFORCE,
             wake_names=("Reggie", "Reachy"), wake_aliases=(),
             floor_classifier=False)

@@ -148,9 +148,8 @@ async def test_the_null_run_record_does_not_hold_the_loop(store) -> None:
                                              "people": 0, "unknowns": 0}},
               writer="perception.room")
     stack = GateStack(
-        config=dataclasses.replace(GateConfig(), presence_mode=MODE_ENFORCE,
-                                   rest_mode=MODE_OFF, floor_mode=MODE_OFF,
-                                   addressing_mode=MODE_OFF),
+        config=dataclasses.replace(GateConfig(), rest_mode=MODE_OFF,
+                                   floor_mode=MODE_OFF, addressing_mode=MODE_ENFORCE),
         store=store, gateway=None, clock=ManualClock(1_000.0),
         wall_clock=lambda: wall_at)
     spy = LedgerSpy(store)
@@ -158,7 +157,7 @@ async def test_the_null_run_record_does_not_hold_the_loop(store) -> None:
 
     decision = await stack.decide(Turn(text="hello", speaker="ryan", session_id="reachy"))
 
-    assert not decision.admit and decision.which == "presence:empty-room"
+    assert not decision.admit and decision.which == "addressing:nobody-visible"
     nulls = [r for r in store.query("ledger", order="id")
              if (r.get("json") or {}).get("event") == NULL_RUN_EVENT]
     assert len(nulls) == 1, "the row is written before decide returns"

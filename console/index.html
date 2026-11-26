@@ -2123,7 +2123,7 @@ function brainTiles(h) {
     tile("ring", (h.events || {}).buffered + "/" + (h.events || {}).ring),
     tile("subscribers", (h.events || {}).subscribers),
     tile("db", (h.store || {}).bytes ? (h.store.bytes / 1048576).toFixed(2) + " MiB" : "-"),
-    tile("gates", (h.gates || {}).presence + "/" + (h.gates || {}).rest + "/" + (h.gates || {}).floor));
+    tile("gates", (h.gates || {}).rest + "/" + (h.gates || {}).floor));
 }
 
 function unitBtn(action, u) {

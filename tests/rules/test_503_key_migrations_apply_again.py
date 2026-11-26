@@ -339,7 +339,7 @@ def _his(text: str, n: int) -> Turn:
 @pytest.mark.parametrize("where", ["admission", "promotion"])
 async def test_mute_yourself_dropped_at_the_age_cap_still_mutes(store, where):
     switch = MuteSwitch(store, broadcast=_Hub().broadcast, writer="brain.body")
-    cfg = dataclasses.replace(GateConfig(), presence_mode=MODE_OFF, rest_mode=MODE_OFF,
+    cfg = dataclasses.replace(GateConfig(), rest_mode=MODE_OFF,
                               floor_mode=MODE_OFF, addressing_mode=MODE_ENFORCE)
     clock = ManualClock(T0)
     stack = GateStack(config=cfg, store=store, clock=clock,

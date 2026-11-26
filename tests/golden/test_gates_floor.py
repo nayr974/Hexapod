@@ -147,7 +147,6 @@ def write_room(store, wall, *, n_people=2, unknowns=0, gaze=None, names=None, ts
 
 def make_engine(store, clock, wall, *, gateway=None, **knobs):
     """RRRobot's `_engine(tmp_path, text, **knobs)`, floor enforcing."""
-    knobs.setdefault("presence_mode", MODE_OFF)
     knobs.setdefault("rest_mode", MODE_OFF)
     knobs.setdefault("floor_mode", MODE_ENFORCE)
     knobs.setdefault("wake_names", NAMES)

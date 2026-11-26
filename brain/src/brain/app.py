@@ -2732,6 +2732,8 @@ class Brain:
             gateway=self.gateway,
             clock=clock,
             swallowed=self._record_swallow,
+            #: 643: whose waiting question the room's emptying ends.
+            session_id=cfg.session_id,
         )
         #: TASK 228: the dismissal's thirty minutes (fifteen until
         #: RYAN-DECISIONS 98 amended it), wired LATE-BOUND for
@@ -2905,10 +2907,10 @@ class Brain:
 
         gate_cfg = self.gates.config
         log.info(
-            "gates: presence=%s rest=%s floor=%s (wake names: %s), silence hold %s",
-            gate_cfg.presence_mode,
+            "gates: rest=%s floor=%s addressing=%s (wake names: %s), silence hold %s",
             gate_cfg.rest_mode,
             gate_cfg.floor_mode,
+            gate_cfg.addressing_mode,
             ", ".join(gate_cfg.wake_names),
             "on" if cfg.silence else "off",
         )
@@ -8502,7 +8504,6 @@ class Brain:
             # Task 11 Part B: which gates are live, and in which mode. A
             # `shadow` gate records its ruling and admits the turn anyway.
             "gates": {
-                "presence": self.gates.config.presence_mode if self.gates else None,
                 "rest": self.gates.config.rest_mode if self.gates else None,
                 "floor": self.gates.config.floor_mode if self.gates else None,
                 #: TASK 228: the fourth gate, beside its three siblings, so a

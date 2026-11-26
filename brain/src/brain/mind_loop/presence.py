@@ -7,7 +7,8 @@ carries `get/set/append/query` and no fifth call, every wake the brain runs is
 an in-process `engine.submit` a second process cannot reach -- and so no `Turn`
 in the repo was ever built with `trigger="presence"` though the admission
 priority has been declared and unused since task 11 (`brain/turn/states.py:72`,
-`"presence": 30`) and the gate stack already understands `presence:*` verdicts.
+`"presence": 30`). (643: the gate stack's own `presence:*` verdicts are gone;
+the room is the addressing decision's input, `addressing:nobody-visible`.)
 
 **The transport is the ledger, read by a scheduler job.** Perception already
 writes its wakes and its room events there as `source = "perception"` rows,

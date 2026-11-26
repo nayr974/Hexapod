@@ -60,6 +60,13 @@ his turn whatever the addressed score says (`addressing.step_voice`'s
   content words) the one matcher does not join to the question's
   (`subject.turn_on_words`, 506's rule) (`subject`).
 
+* **643 / decision 243: he left.** When the room empties (the addressing
+  state's `absent_for` past `ABSENCE_HYSTERESIS_S`, the room row fresh, the
+  camera working, nobody in view or held present), `left` marks the question
+  and it holds the floor no longer (`left`); its words go back among the
+  questions the robot keeps for him (625's curiosity rows, routed `asked`),
+  to be put to him when he is there. An event, not a timer.
+
 No clock of its own (decisions 83 and 187). The read is bounded by rows
 (`SCAN`), never by time. `floor` is pure; `read` takes the store and never
 raises -- a fault is no floor, and the ordinary rules judge the line.
@@ -88,11 +95,23 @@ WHY_MUTED = "muted"
 WHY_TOLD_SILENT = "told_silent"
 WHY_OTHER_SPEAKER = "other_speaker"
 WHY_UNREAD = "unread"
+#: 643: the room emptied while the question waited (`left`).
+WHY_LEFT = "left"
 WHYS: frozenset[str] = frozenset({
     WHY_QUESTION, WHY_SPOKE, WHY_WINDOW, WHY_NO_QUESTION, WHY_ANSWERED, WHY_SUBJECT,
     WHY_CONVERSATION,
-    WHY_MUTED, WHY_TOLD_SILENT, WHY_OTHER_SPEAKER, WHY_UNREAD,
+    WHY_MUTED, WHY_TOLD_SILENT, WHY_OTHER_SPEAKER, WHY_UNREAD, WHY_LEFT,
 })
+#: 643: the question the room emptied on -- `{turn_id, ts}`, one row,
+#: overwritten by the next -- and the ledger event that records it.
+WRITER = "brain.social.question_floor"
+LEFT_STATE_KEY = "social.question_left"
+EVENT_LEFT = "social.question_left"
+#: How the question goes back among the ones kept for him: asked of him
+#: (`pursuit.route_of` reads "ask ..."), and an ephemeral add, so a question
+#: already kept is re-armed rather than written twice (`curiosity.add`).
+LEFT_RESOLVE_VIA = "ask him"
+LEFT_ORIGIN = "live"
 #: Whether the question was the robot's reply to him or a line it raised.
 KIND_REPLY = "reply"
 KIND_UNPROMPTED = "unprompted"
@@ -132,11 +151,13 @@ def floor(turns: Sequence[Mapping[str, Any]], *, text: str, speaker: str | None,
           speaker_epoch: str | None, n_present: int, muted: bool | None = False,
           ended: Sequence[float] = (), about: Any = None,
           lexicon: Any = None, age_s: float | None = None,
-          window_s: float | None = None) -> tuple[bool, str, dict[str, Any]]:
+          window_s: float | None = None,
+          left_turn: Any = None) -> tuple[bool, str, dict[str, Any]]:
     """`(open, why, detail)` for his line `text`. `turns` are the session's
     rows oldest first, ending before this line; `ended` the conversation-end
     instants after the robot's line; `age_s` seconds since that line ended
-    (None: not known, no bound). Pure: the caller reads the clock."""
+    (None: not known, no bound); `left_turn` the turn id the room last
+    emptied on (643). Pure: the caller reads the clock."""
     from mind import subject
 
     from .addressing import dismissal_candidate_in
@@ -164,6 +185,8 @@ def floor(turns: Sequence[Mapping[str, Any]], *, text: str, speaker: str | None,
         return False, WHY_TOLD_SILENT, detail
     if any(_his(t) for t in after):
         return False, WHY_ANSWERED, detail
+    if left_turn is not None and left_turn == asked.get("id"):
+        return False, WHY_LEFT, detail
     if not question and age_s is not None:
         from .addressing import REPLY_WINDOW_S
 
@@ -233,13 +256,70 @@ def read(store: Any, *, session_id: str, text: str, speaker: str | None,
             lexicon = subject.lexicon(store)
         return floor(turns, text=text, speaker=speaker, speaker_epoch=speaker_epoch,
                      n_present=n_present, muted=muted, ended=ended, about=about,
-                     lexicon=lexicon, age_s=age_s)
+                     lexicon=lexicon, age_s=age_s, left_turn=_left_turn(store))
     except Exception:  # noqa: BLE001 - a fault is no floor; the ordinary rules judge
         log.warning("question_floor: the robot's line was not read", exc_info=True)
         return False, WHY_UNREAD, {}
 
 
-__all__ = ["ENDED_EDGES", "KIND_REPLY", "KIND_UNPROMPTED", "SCAN", "WHYS", "WHY_ANSWERED",
+def _left_turn(store: Any) -> Any:
+    row = store.get("state", LEFT_STATE_KEY)
+    payload = (row or {}).get("json")
+    return payload.get("turn_id") if isinstance(payload, Mapping) else None
+
+
+_SENTENCE = re.compile(r"(?<=[.!?])\s+")
+
+
+def question_words(text: Any) -> str:
+    """The sentences of the robot's line that ask, tags stripped: what goes
+    back among the questions kept for him. The whole line when none does."""
+    words = " ".join(_TAG.sub("", str(text or "")).split())
+    asked = [part for part in _SENTENCE.split(words) if "?" in part]
+    return " ".join(asked) if asked else words
+
+
+def left(store: Any, *, session_id: str, wall: float) -> dict[str, Any] | None:
+    """643: the room has emptied. A question of the robot's still waiting
+    for his answer (`read` says `question`) stops holding the floor, and its
+    words go back among the questions kept for him (`curiosity.add`, asked
+    of him), to be put to him when he is there. Returns what it did, None
+    when nothing was waiting. Store work: call it off the loop. Never raises.
+    """
+    try:
+        from mind.common import iso
+
+        from mind import curiosity
+
+        from . import rows
+
+        waiting, why, detail = read(store, session_id=session_id, text="", speaker=None,
+                                    speaker_epoch=None, n_present=1, wall=wall)
+        if not waiting or why != WHY_QUESTION:
+            return None
+        turn_id = detail.get("question_turn")
+        got = store.query("turns", where={"id": turn_id}, limit=1) if turn_id else []
+        if not got:
+            return None
+        store.set("state", LEFT_STATE_KEY, {"json": {"turn_id": turn_id, "ts": iso(wall)}},
+                  writer=WRITER)
+        #: At a spike's strength: what `add` gives a near-duplicate it
+        #: re-arms, so a question he left mid-air is wanted as one kept is.
+        kept = curiosity.add(store, question_words(got[0].get("text")), now=wall,
+                             resolve_via=LEFT_RESOLVE_VIA, ephemeral=True,
+                             origin=LEFT_ORIGIN, salience=curiosity.SPIKE_SALIENCE)
+        done = {"event": EVENT_LEFT, "question_turn": turn_id,
+                "kind": detail.get("kind"), "curiosity": kept.get("key") or None,
+                "action": kept.get("action"), "why": kept.get("why")}
+        store.append("ledger", {"source": rows.SOURCE, "json": done}, writer=WRITER)
+        return done
+    except Exception:  # noqa: BLE001 - a missed return costs one question, not the tick
+        log.warning("question_floor: the question he left was not kept", exc_info=True)
+        return None
+
+
+__all__ = ["ENDED_EDGES", "EVENT_LEFT", "KIND_REPLY", "LEFT_STATE_KEY", "WHY_LEFT",
+           "WRITER", "left", "question_words", "KIND_UNPROMPTED", "SCAN", "WHYS", "WHY_ANSWERED",
            "WHY_CONVERSATION", "WHY_MUTED", "WHY_NO_QUESTION", "WHY_OTHER_SPEAKER",
            "WHY_QUESTION", "WHY_SPOKE", "WHY_SUBJECT", "WHY_TOLD_SILENT", "WHY_UNREAD",
            "WHY_WINDOW", "asks",

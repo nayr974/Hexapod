@@ -111,7 +111,6 @@ class Sink:
 def gates(store, **knobs) -> GateStack:
     knobs.setdefault("addressing_mode", MODE_OFF)
     knobs.setdefault("rest_mode", MODE_ENFORCE)
-    knobs.setdefault("presence_mode", MODE_ENFORCE)
     return GateStack(config=dataclasses.replace(GateConfig(), **knobs), store=store,
                      clock=ManualClock(), wall_clock=lambda: T0)
 

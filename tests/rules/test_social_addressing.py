@@ -1077,7 +1077,6 @@ def write_room(store, wall, *, n_people=1, ts=None, gaze=None):
 def make_engine(store, clock, wall, **knobs):
     """The addressing gate enforcing and the other three off, so an arm's
     verdict is this gate's and not three gates' sum."""
-    knobs.setdefault("presence_mode", MODE_OFF)
     knobs.setdefault("rest_mode", MODE_OFF)
     knobs.setdefault("floor_mode", MODE_OFF)
     knobs.setdefault("addressing_mode", MODE_ENFORCE)

@@ -255,7 +255,7 @@ T0 = 1_000.0
 def rig(store):
     hub = _Hub()
     switch = MuteSwitch(store, broadcast=hub.broadcast, writer="brain.body")
-    cfg = dataclasses.replace(GateConfig(), presence_mode=MODE_OFF, rest_mode=MODE_OFF,
+    cfg = dataclasses.replace(GateConfig(), rest_mode=MODE_OFF,
                               floor_mode=MODE_OFF, addressing_mode=MODE_ENFORCE)
     clock = ManualClock(T0)
     stack = GateStack(config=cfg, store=store, clock=clock,

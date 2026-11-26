@@ -100,7 +100,6 @@ def decision(chosen: str, p: float) -> Decision:
 
 
 def stack_for(store, *, ask=None, shadow=True, **knobs) -> GateStack:
-    knobs.setdefault("presence_mode", MODE_OFF)
     knobs.setdefault("rest_mode", MODE_OFF)
     knobs.setdefault("floor_mode", MODE_OFF)
     knobs.setdefault("addressing_mode", MODE_ENFORCE)
@@ -185,17 +184,22 @@ def test_THE_RULING_CANNOT_SEE_THE_SHADOWS_ANSWER():
         p.arg for p in args.kwonlyargs]
     #: 520's `question` is argued here: it is the robot's own last spoken
     #: question, read from the turns rows (`question_floor`), never anything
-    #: the shadow ask produces.
+    #: the shadow ask produces. 643's `room_word` is the room as `_decide`
+    #: read it (`_room_word`), also never the shadow's.
     assert params == ["self", "turn", "room", "now", "wall", "details",
-                      "dismissal_confirmed", "question"], params
+                      "dismissal_confirmed", "question", "room_word"], params
     calls = [n for n in ast.walk(fns["_decide"])
              if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
              and n.func.attr == "_addressing"]
-    assert len(calls) == 1, "one call site, or this census is partial"
-    handed = [ast.unparse(a) for a in calls[0].args] + [
-        ast.unparse(k.value) for k in calls[0].keywords]
-    assert handed == ["turn", "room", "now", "wall", "details", "confirmed",
-                      "question"]
+    #: 643 (c): two call sites -- the empty room's refusal ahead of the rest
+    #: gate, and the ordinary one -- and neither is handed the shadow's answer.
+    calls.sort(key=lambda c: c.lineno)
+    assert len(calls) == 2, "two call sites, or this census is partial"
+    handed = [[ast.unparse(a) for a in c.args] + [ast.unparse(k.value) for k in c.keywords]
+              for c in calls]
+    assert handed == [["turn", "room", "now", "wall", "details", "room_word"],
+                      ["turn", "room", "now", "wall", "details", "confirmed",
+                       "question", "room_word"]]
     #: And nothing the shadow ask produces is in scope at the call: the name
     #: the pre-335 code bound its answer to is gone from `_decide` entirely.
     assert not [n for n in ast.walk(fns["_decide"])

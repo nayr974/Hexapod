@@ -6,8 +6,14 @@ the rules table:
 
     presence -> rest -> floor -> early `rest.wake`
 
-* the **presence gate** runs first, so "an empty-room drop (TV) never stirs"
-  the sleeper (`engine.py:494`);
+* the **presence gate** ran first, so "an empty-room drop (TV) never stirs"
+  the sleeper (`engine.py:494`). **643 (decision 243) folded it into the
+  addressing decision**, the one gate that enforces who is answered: the
+  room is still read first (`GateStack._room_word`, `presence_decision`'s
+  words), and with nobody in view only the robot's name is admitted. Its
+  `BRAIN_GATE_PRESENCE` knob is gone: `enforce` would have been a second
+  enforcing gate refusing even the name, and `shadow` only recorded what
+  the addressing row now says (`detail.addressing.room`);
 * the **floor gate** runs last of the three "and BEFORE the early rest.wake
   below: an un-addressed group line must neither wake the doze nor become a
   turn (plan #6)" (`engine.py:760-761`);
@@ -30,7 +36,7 @@ What a decision produces
 * `which` -- the trace that lands in `runs.gate`, "which of the three gates
   decided, and how" (`docs/contracts/store.md`). For an admitted turn it is
   the space-joined verdict of every gate that ran, e.g.
-  `presence:present rest:awake floor:solo`, so one column answers all three.
+  `rest:awake floor:solo addressing:open`, so one column answers all of them.
 * `frames` -- the `rest` frames the decision earned. `engine.py:756-759`
   pushes the stir "after a stir drop" ("the body eases up, eyes ember") and
   `engine.py:765-768` pushes the early wake "before any speech".
@@ -46,11 +52,12 @@ often did the floor gate drop a turn, and on whose margin".
 Modes
 -----
 
-Each gate has an `off | shadow | enforce` knob, all three defaulting to
+Each gate has an `off | shadow | enforce` knob, rest and floor defaulting to
 **shadow** -- "log the decision, admit the turn" (task 11 Part B.1, and Part
-F runs the robot with "the gates in shadow mode"). `off` skips the gate's
-signal reads entirely (`floor.py:15-16`, "clean bypass"). A shadow ruling is
-recorded as `presence:shadow:empty-room` and the turn is admitted, so the
+F runs the robot with "the gates in shadow mode"), addressing to `enforce`.
+`off` skips the gate's signal reads entirely (`floor.py:15-16`, "clean
+bypass"). A shadow ruling is recorded as `floor:shadow:margin:ambient` and
+the turn is admitted, so the
 `ledger` rows measure what enforcement would have done before it is turned
 on. A shadow gate emits no frames: a stir the turn did not actually take is
 not a body event.
@@ -104,6 +111,7 @@ from ..row_keys import (
     DECISION_SOURCE,
     FLOOR_INERT_EVENT,
     ROOM_CAMERA_OK,
+    ROOM_IDENTITY_STATES,
     ROOM_STATE_KEY,
     ROOM_UNKNOWNS,
     SWALLOWED_SITE_GATE_ADDRESSED,
@@ -117,7 +125,7 @@ from ..row_keys import (
 from .clock import Clock, LoopClock
 from .fixups import MISHEARD_AS_REACHY
 from .gate import GateDecision
-from .states import ROBOT_TRIGGERS, WAKE_TRIGGERS, RunState
+from .states import ROBOT_TRIGGERS, SPOKEN_ROBOT_TRIGGERS, WAKE_TRIGGERS, RunState
 from .turns import Run, Turn
 from .why import GateOutcome, RoomSeen, build_null_run_row, find_turn_marks_id, write_row
 
@@ -151,6 +159,20 @@ VOICE_PRESENCE_FRESH_S = 60.0
 #: publish an EMPTY room with people on camera ... (07-04: 10 drops, silent to
 #: a room of guests all evening)". Rule verbatim, value re-derive.
 VOICE_PRESENCE_GRACE_S = 60.0
+#: **643 / DECISION 243: THE ROOM'S WORDS BEYOND `presence_decision`'s.**
+#: `nobody-visible` is that function's own word for a fresh, camera-working
+#: row with nobody in it, and `rows.ADDRESSING_WHY_NOBODY_VISIBLE` is held
+#: equal to it by test; `held` is a room whose tri-state still names
+#: somebody with no face counted (a face lost is not gone: rulings 94, 103).
+ROOM_NOBODY = "nobody-visible"
+ROOM_HELD = "held"
+#: 643 (4): the robot's own turns that are SPOKEN to the room, refused when
+#: nobody is in view: the spoken robot triggers that are its own impulse
+#: (`presence` is an arrival, a person reaching for it) and `ritual`, which
+#: `think_filter.SPOKEN_TRIGGERS` names spoken too. Never `timer` (his).
+UNPROMPTED_SPOKEN_TRIGGERS: tuple[str, ...] = tuple(
+    t for t in (*SPOKEN_ROBOT_TRIGGERS, "ritual")
+    if t in ROBOT_TRIGGERS and t not in WAKE_TRIGGERS)
 
 #: Rules 3, "Wake names": `REST_NAMES`, word-boundary, case-insensitive. Task
 #: 11 Part B.2 seeds the knob with RRRobot's two spoken names.
@@ -439,7 +461,8 @@ class GateConfig:
     plus a restart, so a per-turn `os.environ` read would buy nothing.
     """
 
-    presence_mode: str = MODE_SHADOW
+    #: 643: the room reading's windows (`_room_word`); the presence gate's
+    #: mode knob is gone, its reading now the addressing decision's input.
     presence_fresh_s: float = VOICE_PRESENCE_FRESH_S
     presence_grace_s: float = VOICE_PRESENCE_GRACE_S
 
@@ -588,7 +611,6 @@ class GateConfig:
     def from_env(cls, env: Mapping[str, str] | None = None) -> GateConfig:
         get = (os.environ if env is None else env).get
         return cls(
-            presence_mode=_mode(get("BRAIN_GATE_PRESENCE"), MODE_SHADOW),
             presence_fresh_s=_float(get("BRAIN_GATE_PRESENCE_FRESH_S"), VOICE_PRESENCE_FRESH_S),
             presence_grace_s=_float(get("BRAIN_GATE_PRESENCE_GRACE_S"), VOICE_PRESENCE_GRACE_S),
             rest_mode=_mode(get("BRAIN_GATE_REST"), MODE_SHADOW),
@@ -2255,8 +2277,18 @@ class GateStack:
         writer: str = WRITER,
         localtime: Callable[[], time.struct_time] | None = None,
         swallowed: Callable[[str, BaseException], None] | None = None,
+        session_id: str | None = None,
     ) -> None:
         self.config = config or GateConfig()
+        #: 643: the robot's conversational session, whose waiting question
+        #: the room's emptying ends (`_note_room_left`); the last voice
+        #: turn's session when the app named none.
+        self.session_id = session_id
+        self._session_seen: str | None = None
+        #: 643: this absence's emptying was acted on (reset by a present
+        #: tick), and the worker-thread job that acted on it.
+        self._left_noted = False
+        self._question_left_job: Any = None
         #: Task 123: the brain's swallowed-exception recorder, or None. The
         #: three fail-open gates ADMIT the turn on an exception and keep only
         #: the ruling string; the row keeps which exception.
@@ -2517,6 +2549,14 @@ class GateStack:
                 stands = self._apply(asleep, self.config.rest_mode, trace)
                 if stands is not None:
                     return stands
+            #: 643 (4): NO UNPROMPTED SPEECH TO AN EMPTY ROOM. The robot's
+            #: own spoken turns, with the room fresh and nobody in view or
+            #: held present: refused under the addressing gate's own mode.
+            empty = self._empty_room_ruling(turn, wall)
+            if empty is not None:
+                stands = self._apply(empty, self.config.addressing_mode, trace)
+                if stands is not None:
+                    return stands
             #: 228 STEP 1b, OPENER 3: the console, and ONLY the console.
             #: `web` is a person reaching for the robot by
             #: `states.WAKE_TRIGGERS`' own declaration, so it opens the
@@ -2544,11 +2584,25 @@ class GateStack:
         # would change a verdict.
         seen.append(self._room_seen(room, wall))
 
-        ruling = self._presence(turn, room, wall)
-        stands = self._apply(ruling, self.config.presence_mode, trace)
-        if stands is not None:
-            frames_out.extend(ruling.frames)
-            return stands
+        #: 643: the room, read once and first -- the presence gate's reading,
+        #: now the addressing decision's input (no second enforcing gate).
+        room_word = self._room_word(room, wall)
+        self._session_seen = turn.session_id
+        #: 643 (c, planning's ruling): A LINE REFUSED AS `nobody-visible`
+        #: STIRS NOTHING AND WAKES NOTHING. Judged here, ahead of the rest
+        #: stir and the early wake, as the old order had it ("an empty-room
+        #: drop never stirs the sleeper", `engine.py:494`). Only when the
+        #: addressing gate enforces and the line carries no name: a named
+        #: line goes on to the name gate's wake as always, and in shadow the
+        #: ordinary order runs and the addressing row records the ruling.
+        if (room_word == ROOM_NOBODY
+                and self.config.addressing_mode == MODE_ENFORCE
+                and not turn.supersedes_run_id
+                and not name_in(turn.text or "", self.config.all_names)):
+            ruling = self._addressing(turn, room, now, wall, details, room_word=room_word)
+            stands = self._apply(ruling, self.config.addressing_mode, trace)
+            if stands is not None:
+                return stands
 
         wake_on_name = False
         ruling = self._rest(turn, now)
@@ -2606,9 +2660,12 @@ class GateStack:
         #: BRIEF 520: whether a question the robot put to him is pending.
         #: Its store reads run off the loop (494's idiom), and only when the
         #: state is not OPEN -- an open conversation admits him already.
-        question = await self._question_floor(turn, room, wall)
+        #: 643: not read with nobody in view, where no question admits.
+        question = (None if room_word == ROOM_NOBODY
+                    else await self._question_floor(turn, room, wall))
         ruling = self._addressing(turn, room, now, wall, details,
-                                  dismissal_confirmed=confirmed, question=question)
+                                  dismissal_confirmed=confirmed, question=question,
+                                  room_word=room_word)
         stands = self._apply(ruling, self.config.addressing_mode, trace)
         #: AFTER `_apply` AND ABOVE ITS RETURN, so the ask still happens on
         #: every turn that reached this gate -- including the ones the gate
@@ -2735,34 +2792,59 @@ class GateStack:
             False, ruling.verdict, ruling.reason, overhear=ruling.overhear
         )
 
-    # -- gate 1: voice presence -------------------------------------------
+    # -- the room: who is in view (643 folded gate 1 into addressing) ------
 
-    def _presence(self, turn: Turn, room: Mapping[str, Any] | None, now: float) -> Ruling:
-        if self.config.presence_mode == MODE_OFF:
-            return Ruling(False, "presence:off")
+    def _room_word(self, room: Mapping[str, Any] | None, wall: float) -> str:
+        """643: one word for the room, the addressing decision's input.
+
+        `presence_decision`'s words, as the presence gate recorded them:
+        `present`; the blind three (`no-perception`, `daemon-stale`,
+        `camera-dark`), which are NOT an empty room and admit as before; and
+        for a fresh, camera-working row with nobody counted, who is still
+        held present -- `held` when the room's tri-state names somebody
+        (perception's `identity_states`: a face lost within its linger is
+        `uncertain`, not gone; rulings 94, 103), `recent-presence-grace`
+        within `presence_grace_s` of a present reading (`engine.py:469-479`:
+        one stale sample "must never deafen a live conversation") -- and
+        only then `nobody-visible`. Never raises: a fault is `fail-open`,
+        which is not empty.
+        """
         try:
             respond, reason = presence_decision(
-                room, now, fresh_s=self.config.presence_fresh_s
-            )
-            if respond and reason == "present":
-                self._presence_last_seen = now
-            elif not respond and (now - self._presence_last_seen) < self.config.presence_grace_s:
-                # `engine.py:469-479`: one stale sample "must never deafen a
-                # live conversation".
-                respond, reason = True, "recent-presence-grace"
+                room, wall, fresh_s=self.config.presence_fresh_s)
+            if respond:
+                if reason == "present":
+                    self._presence_last_seen = wall
+                return reason
+            held = room.get(ROOM_IDENTITY_STATES) if isinstance(room, Mapping) else None
+            if isinstance(held, Mapping) and held:
+                return ROOM_HELD
+            if (wall - self._presence_last_seen) < self.config.presence_grace_s:
+                return "recent-presence-grace"
+            return ROOM_NOBODY
         except Exception as exc:
-            log.debug("presence gate errored (fail-open)", exc_info=True)
+            log.debug("room reading errored (fail-open)", exc_info=True)
             if self._swallowed is not None:
                 self._swallowed(SWALLOWED_SITE_GATE_PRESENCE, exc)
-            return Ruling(False, "presence:fail-open")
-        if respond:
-            return Ruling(False, f"presence:{reason}")
-        return Ruling(
-            True,
-            "presence:empty-room",
-            f"camera ok, nobody visible, no presence within {self.config.presence_grace_s:.0f}s",
-            detail={"reason": reason},
-        )
+            return "fail-open"
+
+    def _empty_room_ruling(self, turn: Turn, wall: float) -> Ruling | None:
+        """643 (4): a robot-own SPOKEN turn into a room with nobody in view.
+
+        `UNPROMPTED_SPOKEN_TRIGGERS`; never his timer (535: "even if nobody is
+        around") or an arrival greeting, which are a person reaching for the
+        robot, and never the inner life, which is not spoken. None when the
+        turn is not one of those or the room is not read empty.
+        """
+        if turn.trigger not in UNPROMPTED_SPOKEN_TRIGGERS:
+            return None
+        if self.config.addressing_mode == MODE_OFF:
+            return None
+        word = self._room_word(read_room(self.store), wall)
+        if word != ROOM_NOBODY:
+            return None
+        return Ruling(True, f"addressing:{ROOM_NOBODY}",
+                      "nobody in view to speak to", detail={"room": word})
 
     # -- the asleep refusal (task 171) ------------------------------------
 
@@ -3141,8 +3223,15 @@ class GateStack:
         *,
         dismissal_confirmed: bool = False,
         question: tuple[bool, str, Mapping[str, Any]] | None = None,
+        room_word: str | None = None,
     ) -> Ruling:
         """Is this utterance the robot's to answer? Design 3.2, brief 228.
+
+        **643: `room_word`** is `_room_word`'s reading, taken at the top of
+        `_decide`; `nobody-visible` there admits only the robot's name
+        (`all_names`, the sleep name gate's list), and the word rides the
+        row as `detail.addressing.room` whatever it is, so a blind room's
+        admission says which blindness it was.
 
         THE GATE READS; THE STATE MACHINE DECIDES. Everything this method does
         is fetch facts (the wake list, the roster's freshness word, whether the
@@ -3209,6 +3298,9 @@ class GateStack:
                 #: 532: or a line it spoke that asked nothing, in its window.
                 question=floor_why is not None and floor_why != WHY_SPOKE,
                 spoke=floor_why == WHY_SPOKE,
+                #: 643: nobody in view or held present -- only the name.
+                nobody=room_word == ROOM_NOBODY,
+                robot_names=self.config.all_names,
             )
             if step.why == _social_rows().ADDRESSING_WHY_NO_WHO:
                 self._addressing_counts["reply_refused_no_who"] += 1
@@ -3225,6 +3317,8 @@ class GateStack:
                 "roster": word,
                 "overheard": step.state.overheard,
                 "window_left_s": step.state.window_left(now),
+                #: 643: the room as the decision read it.
+                "room": room_word,
             }
             if question is not None:
                 #: 520: the floor's word on the gate row, and the question's
@@ -4062,16 +4156,64 @@ class GateStack:
         if self.config.addressing_mode == MODE_OFF:
             return None
         try:
+            now = self.clock.now()
             step = _addressing_mod().step_tick(
-                self.addressing, now=self.clock.now(), best_f=best_f,
+                self.addressing, now=now, best_f=best_f,
                 follow_f=follow_f, present=present, muted=muted)
             self._addressing_apply(step)
+            self._note_room_left(present=present, now=now, step=step)
             return str(step.why)
         except Exception as exc:  # noqa: BLE001
             log.debug("addressing: the tick did not close anything", exc_info=True)
             if self._swallowed is not None:
                 self._swallowed(SWALLOWED_SITE_GATE_ADDRESSING, exc)
             return None
+
+    def _note_room_left(self, *, present: bool, now: float, step: Any) -> None:
+        """643 (3): THE ROOM HAS EMPTIED -- an event, not a timer.
+
+        The addressing state's own absence clock (`absent_for`, kept in every
+        state since 643) past `ABSENCE_HYSTERESIS_S`, or the departure close
+        itself, with the room read fresh and empty (`_room_word`: a blind or
+        held room is no departure). Once per absence: the robot's question
+        still waiting for him stops holding the floor and goes back among the
+        questions kept for him (`question_floor.left`), on a worker thread
+        because `curiosity.add` reads every open row (618's loop hold).
+        """
+        if present:
+            self._left_noted = False
+            return
+        if self._left_noted or self.store is None:
+            return
+        mod = _addressing_mod()
+        departed = (step.transition is not None
+                    and step.transition.reason == _social_rows().ADDRESSING_BY_DEPARTURE)
+        absent = self.addressing.absent_for(now)
+        if not departed and (absent is None or absent < mod.ABSENCE_HYSTERESIS_S):
+            return
+        wall = self.wall_clock()
+        if self._room_word(read_room(self.store), wall) != ROOM_NOBODY:
+            return
+        self._left_noted = True
+        session = self.session_id or self._session_seen
+        if not session:
+            return
+        from ..social import question_floor
+
+        def job() -> Any:
+            return question_floor.left(self.store, session_id=session, wall=wall)
+
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            job()
+            return
+        self._question_left_job = loop.run_in_executor(None, job)
+
+    async def settle_question_left(self) -> Any:
+        """643: await the room-emptied job, if one is running; its result."""
+        job, self._question_left_job = self._question_left_job, None
+        return None if job is None else await job
 
     def note_wake(self, who: str | None, *, speaks_first: bool = False) -> str | None:
         """OPENER 3: a console action. The touch half does not exist.
@@ -4521,7 +4663,6 @@ class GateStack:
                         "reason": decision.reason,
                         "trace": trace,
                         "modes": {
-                            "presence": self.config.presence_mode,
                             "rest": self.config.rest_mode,
                             "floor": self.config.floor_mode,
                             "addressing": self.config.addressing_mode,

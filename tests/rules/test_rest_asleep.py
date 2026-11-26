@@ -322,8 +322,7 @@ async def test_a_PRESENCE_turn_still_wakes_the_robot(store):
 async def test_a_VOICE_turn_is_the_rest_gates_own_business_and_not_this_clause(store):
     """His voice goes to the name-gate and the stir, which are gate 2's --
     unchanged by 171. The refusal must not reach it."""
-    stack = make_stack(store, rest_mode=MODE_ENFORCE, presence_mode=MODE_OFF,
-                       floor_mode=MODE_OFF)
+    stack = make_stack(store, rest_mode=MODE_ENFORCE, floor_mode=MODE_OFF)
     rest_sink_to(stack.rest, 1.0)
     stack.rest.resting = True
 

@@ -751,6 +751,8 @@ def step_voice(
     run_id: str | None = None,
     question: bool = False,
     spoke: bool = False,
+    nobody: bool = False,
+    robot_names: Sequence[str] | None = None,
 ) -> Step:
     """A `voice` turn arrives. The one question this module exists to answer.
 
@@ -807,6 +809,18 @@ def step_voice(
     caused and this turn merely discovered: a key on that row would credit
     his turn with a timeout that had already happened.
 
+    **643 / DECISION 243: `nobody`** is the caller's reading that the room
+    row is fresh, the camera working, and nobody is in view or held present
+    (`rows.ADDRESSING_WHY_NOBODY_VISIBLE`). There an utterance is admitted
+    only when it carries the robot's NAME -- `robot_names`, the sleep name
+    gate's list (`GateConfig.all_names`; `names` when None), through the one
+    matcher (`name_token`). Read right after `in_flight` and before
+    everything else, so a waiting question, an open conversation and a reply
+    window admit nothing; the line is overheard, why `nobody-visible`. A
+    named line is admitted and OPENS NOTHING -- no transition, the state as
+    it was -- so in a room still empty the next line needs the name again.
+    A confirmed dismissal that names the robot still closes, as below.
+
     **ONLY A CONFIRMED ONE WINS.** An unconfirmed candidate still falls
     through to the name, exactly as before: 253 put the engine between a
     candidate phrase and a close precisely because "I'm busy" is a thing
@@ -850,6 +864,14 @@ def step_voice(
     #: answer at all is RYAN-DECISIONS 105, asked 2026-10-23 20:07Z and
     #: open**; this change does not pre-empt it.
     token = name_token(text, names)
+    if nobody and name_token(text, names if robot_names is None else robot_names) is None:
+        return Step(
+            state=dataclasses.replace(state, overheard=state.overheard + 1),
+            transition=None,
+            admit=False,
+            why=rows.ADDRESSING_WHY_NOBODY_VISIBLE,
+            overhear=True,
+        )
     if dismissal_confirmed and dismissal_candidate_in(text) is not None:
         return _close(
             state,
@@ -862,6 +884,11 @@ def step_voice(
             token=token,
             run_id=run_id,
         )
+
+    if nobody:
+        #: 643: named, in a room with nobody in view: answered, and no
+        #: conversation or window is opened by it.
+        return Step(state=state, admit=True, why=rows.ADDRESSING_BY_NAME)
 
     if token is not None:
         return _open(
@@ -1256,6 +1283,14 @@ def step_tick(
     `best_f is None` closes nothing: an absent reading is not a low one.
     """
     if state.state == rows.ADDRESSING_CLOSED:
+        #: **643: THE ABSENCE CLOCK RUNS IN CLOSED TOO**, still with no row:
+        #: `absent_for` is how the gate learns the room has emptied, and the
+        #: robot's own question (520) waits on that event whatever state the
+        #: conversation is in (`GateStack._note_room_left`).
+        if not present and state.absent_since is None:
+            state = dataclasses.replace(state, absent_since=now)
+        elif present and state.absent_since is not None:
+            state = dataclasses.replace(state, absent_since=None)
         return Step(state=state, admit=True, why=rows.ADDRESSING_WHY_CLOSED)
 
     #: RYAN'S HAND, AND IT STAYS IMMEDIATE. 103 is about the room's readings

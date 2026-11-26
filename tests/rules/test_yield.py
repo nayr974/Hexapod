@@ -791,7 +791,7 @@ async def test_a_held_scheduler_still_lets_a_turns_gate_call_run(store):
     wall = Clock(1_700_000_000.0)
     stack = GateStack(
         config=dataclasses.replace(
-            GateConfig(), presence_mode=MODE_OFF, rest_mode=MODE_OFF,
+            GateConfig(), rest_mode=MODE_OFF,
             floor_mode=MODE_ENFORCE,
             #: TASK 228: pinned off -- this arm is about the yield path.
             addressing_mode=MODE_OFF,

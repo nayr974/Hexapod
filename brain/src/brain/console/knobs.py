@@ -88,13 +88,6 @@ def _spec(name: str, **kw: Any) -> KnobSpec:
 CATALOGUE: tuple[KnobSpec, ...] = (
     # --- the three gates (task 11 Part B). Live: GateStack re-reads config.
     _spec(
-        "gate.presence",
-        type="enum",
-        value="shadow",
-        choices=GATE_MODES,
-        description="Presence gate: off, shadow (decide and record, admit anyway), enforce.",
-    ),
-    _spec(
         "gate.rest",
         type="enum",
         value="shadow",
@@ -340,7 +333,6 @@ def _unavailable(what: str) -> ConsoleError:
 #: ROUTE sends it, a knob write does not, and the knob row is the console's
 #: mirror of `state.volume`.
 APPLIERS: dict[str, Applier] = {
-    "gate.presence": _gate_field("presence_mode"),
     "gate.rest": _gate_field("rest_mode"),
     "gate.floor": _gate_field("floor_mode"),
     "gate.floor_theta0": _gate_field("floor_theta0"),
@@ -442,7 +434,6 @@ def overlay_body(out: dict[str, Any], report: Mapping[str, Any] | None) -> dict[
 #: display has to be read from the live object or it goes stale again on the
 #: first write. The seeder uses this map too, so a fresh store starts true.
 LIVE_FROM_CONFIG: dict[str, str] = {
-    "gate.presence": "presence_mode",
     "gate.rest": "rest_mode",
     "gate.floor": "floor_mode",
     "gate.addressing": "addressing_mode",

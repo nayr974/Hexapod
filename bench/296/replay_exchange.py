@@ -52,7 +52,7 @@ async def main() -> int:
         clock = ManualClock(T0 + START_S)
         stack = GateStack(
             config=dataclasses.replace(
-                GateConfig(), presence_mode=MODE_OFF, rest_mode=MODE_OFF,
+                GateConfig(), rest_mode=MODE_OFF,
                 floor_mode=MODE_OFF, addressing_mode=MODE_ENFORCE),
             store=store, clock=clock, wall_clock=lambda: WALL)
         speaking = SpeakingWriter(store, now=lambda: WALL)

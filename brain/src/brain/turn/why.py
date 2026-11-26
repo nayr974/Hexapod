@@ -16,7 +16,7 @@ is why the brief says "no migration"):
 
 ``turn_null_run``
     One per turn that ended without a run. `gate` is **the deciding gate's own
-    name** in `GateStack`'s vocabulary -- `presence:empty-room`, `rest:stir`,
+    name** in `GateStack`'s vocabulary -- `addressing:nobody-visible`, `rest:stir`,
     `floor:margin:ambient`, `floor:classifier:ambient` -- and `reason` is that
     gate's own reason string, not a paraphrase. A field that said "dropped"
     would be the bug this fixes.

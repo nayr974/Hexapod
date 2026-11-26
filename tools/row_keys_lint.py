@@ -143,8 +143,8 @@ REGISTRY: dict[str, Reg] = {
         "the console's room and camera panels; the widest reader of `room_now`"),
     "brain/src/brain/turn/gates.py": Reg(
         BRAIN_KEYS, ("room_now",),
-        "the presence and floor gates: a missed key here decides whether the "
-        "robot answers"),
+        "the room reading (643: the addressing decision's input) and the floor "
+        "gate: a missed key here decides whether the robot answers"),
     "brain/src/brain/context/blocks.py": Reg(
         BRAIN_KEYS, ("room_now", "room_roster"), "the room block in the prompt"),
     "brain/src/brain/context/views.py": Reg(

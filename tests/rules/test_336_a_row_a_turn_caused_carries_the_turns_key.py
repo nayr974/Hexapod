@@ -124,7 +124,6 @@ def write_room(store, wall, *, n_people=1):
 def make_engine(store, clock, wall, **knobs):
     """The addressing gate enforcing and the other three off, with the shadow
     ask ON -- 255's knob, which is what writes the `social.decision` row."""
-    knobs.setdefault("presence_mode", MODE_OFF)
     knobs.setdefault("rest_mode", MODE_OFF)
     knobs.setdefault("floor_mode", MODE_OFF)
     knobs.setdefault("addressing_mode", MODE_ENFORCE)

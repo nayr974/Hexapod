@@ -210,8 +210,9 @@ async def test_a_wired_turn_records_the_gates_the_embeddings_and_the_recall(wire
     rows = [r for r in store.query("runs", order="id asc") if r["run_id"] == run_id]
     assert rows[-1]["state"] == RunState.FINAL.stored
     trace = rows[-1]["gate"].split()
+    #: 643: the presence gate is the addressing decision's input now.
     assert [part.split(":")[0] for part in trace] == [
-        "presence", "rest", "floor", "addressing",
+        "rest", "floor", "addressing",
     ], trace
 
     # -- the gates: one ledger row per gated voice turn, admitted ones too
@@ -219,15 +220,15 @@ async def test_a_wired_turn_records_the_gates_the_embeddings_and_the_recall(wire
     assert len(gate_rows) == 1
     assert gate_rows[0]["admit"] is True
     assert gate_rows[0]["trace"] == trace
+    #: 643: no presence knob, so no presence mode on the row.
     assert gate_rows[0]["modes"] == {
-        "presence": MODE_SHADOW,
         "rest": MODE_SHADOW,
         "floor": MODE_SHADOW,
         #: TASK 228: THE ONE GATE THAT SHIPS ENFORCING, pinned here because
         #: this arm is the suite's only reading of the LIVE stack's modes --
         #: so a default flipped by accident reds this line and nothing else.
         "addressing": MODE_ENFORCE,
-    }, "three gates decide and admit; the fourth decides and enforces"
+    }, "two gates decide and admit; the third decides and enforces"
     #: TASK 228, from the census: the floor gate's numbers are PERSISTED now
     #: (A, theta, margin, n_present, ...), which eight days of shadow rows
     #: carried a verdict without. `{}` would mean no gate computed one.

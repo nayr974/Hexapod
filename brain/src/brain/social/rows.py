@@ -639,10 +639,20 @@ ADDRESSING_WHY_CANNOT_TELL = "cannot_tell"
 #: speaker_1 line, 63.5 s on, as its `reply`. A window aimed at nobody has
 #: nobody to answer it; the line stays overheard and the window stands.
 ADDRESSING_WHY_NO_WHO = "no_who"
+#: **643 / DECISION 243: WITH NOBODY IN VIEW IT ANSWERS ONLY TO ITS NAME.** A
+#: fresh room row, the camera working, nobody in it and nobody held present
+#: (`turn.gates.GateStack._room_word`): a line without the robot's name is
+#: overheard whatever else would have admitted it -- a waiting question, an
+#: open conversation, a reply window. At 03:17:51Z on 2026-11-26 a nameless
+#: "Okay." in such a room was answered as the reply to a question 1 h 43 m
+#: old. Also the word a robot-own spoken turn is refused by in such a room.
+#: It is `presence_decision`'s own word, so the room reading and the verdict
+#: say the same thing.
+ADDRESSING_WHY_NOBODY_VISIBLE = "nobody-visible"
 ADDRESSING_WHYS: frozenset[str] = frozenset({
     ADDRESSING_WHY_IN_FLIGHT, ADDRESSING_WHY_OPEN, ADDRESSING_WHY_CLOSED,
     ADDRESSING_WHY_OVERHEARD, ADDRESSING_WHY_CANNOT_TELL,
-    ADDRESSING_WHY_NO_WHO,
+    ADDRESSING_WHY_NO_WHO, ADDRESSING_WHY_NOBODY_VISIBLE,
 })
 
 #: THE STATE ROW'S FIELDS (`state.social.addressing`).
@@ -1545,6 +1555,7 @@ __all__ = [
     "ADDRESSING_BY_UNANSWERED",
     "ADDRESSING_BY_ARRIVAL",
     "ADDRESSING_WHY_NO_WHO",
+    "ADDRESSING_WHY_NOBODY_VISIBLE",
     "ADDRESSING_BY_DECAY",
     "ADDRESSING_BY_DEPARTURE",
     "ADDRESSING_BY_DISMISSAL",

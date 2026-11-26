@@ -233,53 +233,48 @@ async def test_presence_grace_holds_a_live_conversation_through_a_stale_empty_sa
 ):
     """`engine.py:469-479`: occupancy is committed-tracks-only on a write
     throttle, so "one stale sample must never deafen a live conversation
-    (07-04: 10 drops, silent to a room of guests all evening)"."""
-    stack = make_stack(store, clock, wall, presence_mode=MODE_ENFORCE, rest_mode=MODE_OFF,
-                       floor_mode=MODE_OFF)
+    (07-04: 10 drops, silent to a room of guests all evening)". 643: the
+    grace is the addressing decision's now -- inside it an empty sample is
+    not "nobody in view"; past it only the name is answered."""
+    stack = make_stack(store, clock, wall, rest_mode=MODE_OFF, floor_mode=MODE_OFF,
+                       addressing_mode=MODE_ENFORCE)
     write_room(store, wall, people=1)
-    assert (await stack.decide(Turn(text="hi"))).admit, "someone is visible"
+    assert (await stack.decide(Turn(text="Reachy, hi"))).admit, "someone is visible"
 
     write_room(store, wall, people=0)
     wall.advance(VOICE_PRESENCE_GRACE_S - 1.0)
+    write_room(store, wall, people=0)
     decision = await stack.decide(Turn(text="still here"))
     assert decision.admit
-    assert decision.which == "presence:recent-presence-grace"
+    assert decision.which == "addressing:open"
 
     wall.advance(2.0)
     write_room(store, wall, people=0)
     decision = await stack.decide(Turn(text="anyone?"))
     assert not decision.admit
-    assert decision.which == "presence:empty-room"
+    assert decision.which == "addressing:nobody-visible"
 
 
-@pytest.mark.parametrize(
-    ("mode", "admit", "which"),
-    [
-        (MODE_OFF, True, "gates:off"),
-        (MODE_SHADOW, True, "presence:shadow:empty-room"),
-        (MODE_ENFORCE, False, "presence:empty-room"),
-    ],
-)
-async def test_presence_mode_knob(store, clock, wall, mode, admit, which):
-    """Task 11 Part B.1: "Mode knob: off, shadow, enforce; default shadow (log
-    the decision, admit the turn) until perception exists"."""
-    stack = make_stack(store, clock, wall, presence_mode=mode, rest_mode=MODE_OFF,
-                       floor_mode=MODE_OFF)
+async def test_there_is_no_presence_knob_and_no_second_enforcing_gate(store, clock, wall):
+    """643 (decision 243): the presence gate's `off | shadow | enforce` knob
+    is gone. `enforce` refused every voice turn in an empty room, the name
+    too -- a second enforcing gate beside addressing -- and `shadow` only
+    recorded what the addressing row now says. An env that still sets it
+    changes nothing: in an empty room the name is answered."""
+    cfg = GateConfig.from_env({"BRAIN_GATE_PRESENCE": "enforce"})
+    assert not hasattr(cfg, "presence_mode")
+    stack = GateStack(config=dataclasses.replace(cfg, rest_mode=MODE_OFF, floor_mode=MODE_OFF),
+                      store=store, clock=clock, wall_clock=wall)
     write_room(store, wall, people=0)
-    decision = await stack.decide(Turn(text="hello"))
-    assert decision.admit is admit
-    assert decision.which == which
-
-
-async def test_presence_defaults_to_shadow():
-    """The brief's default, asserted on the knob reader itself."""
-    assert GateConfig.from_env({}).presence_mode == MODE_SHADOW
+    decision = await stack.decide(Turn(text="Reachy, hello"))
+    assert decision.admit
+    assert decision.which == "addressing:name"
 
 
 async def test_presence_gate_is_voice_only(store, clock, wall):
     """`engine.py:777`: all three gates run for `trigger == "voice"` only."""
-    stack = make_stack(store, clock, wall, presence_mode=MODE_ENFORCE, rest_mode=MODE_OFF,
-                       floor_mode=MODE_OFF)
+    stack = make_stack(store, clock, wall, rest_mode=MODE_OFF, floor_mode=MODE_OFF,
+                       addressing_mode=MODE_ENFORCE)
     write_room(store, wall, people=0)
     decision = await stack.decide(Turn(text="hello", trigger="web", via="web"))
     assert decision.admit
@@ -304,7 +299,7 @@ async def test_a_gate_that_raises_fails_open(store, clock, wall):
         def set(self, *a, **k):
             raise RuntimeError("store on fire")
 
-    stack = make_stack(Exploding(), clock, wall, presence_mode=MODE_ENFORCE,
+    stack = make_stack(Exploding(), clock, wall, addressing_mode=MODE_ENFORCE,
                        rest_mode=MODE_ENFORCE, floor_mode=MODE_ENFORCE)
     decision = await stack.decide(Turn(text="hello"))
     assert decision.admit, "a dead store must never deafen the robot"
@@ -317,7 +312,7 @@ async def test_a_gate_that_raises_fails_open(store, clock, wall):
 
 def resting_stack(store, clock, wall, **knobs) -> GateStack:
     """A stack whose rest scalar has already fallen into the resting band."""
-    stack = make_stack(store, clock, wall, presence_mode=MODE_OFF, floor_mode=MODE_OFF, **knobs)
+    stack = make_stack(store, clock, wall, floor_mode=MODE_OFF, **knobs)
     stack.rest.tick(clock.now())
     stack.rest.w = REST_REST_AT - 0.01
     stack.rest._recompute(clock.now())
@@ -543,8 +538,7 @@ async def test_the_stir_drop_writes_its_ledger_row_with_the_reason(store, clock,
 async def test_rest_survives_a_restart_through_the_state_row(store, clock, wall):
     """`docs/contracts/store.md`, `state.rest`; `rest.py:257-282`, "survive a
     reachyd restart mid-doze"."""
-    first = make_stack(store, clock, wall, rest_mode=MODE_ENFORCE, presence_mode=MODE_OFF,
-                       floor_mode=MODE_OFF)
+    first = make_stack(store, clock, wall, rest_mode=MODE_ENFORCE, floor_mode=MODE_OFF)
     first.rest.tick(clock.now())
     first.rest.w = 0.12
     first.rest._recompute(clock.now())
@@ -554,8 +548,7 @@ async def test_rest_survives_a_restart_through_the_state_row(store, clock, wall)
     assert row["writer"] == "brain.turn.gates", "the sole writer of state.rest"
     assert row["json"]["resting"] is True
 
-    second = make_stack(store, clock, wall, rest_mode=MODE_ENFORCE, presence_mode=MODE_OFF,
-                        floor_mode=MODE_OFF)
+    second = make_stack(store, clock, wall, rest_mode=MODE_ENFORCE, floor_mode=MODE_OFF)
     assert second.rest.resting is True
     assert second.rest.w == pytest.approx(0.12, abs=1e-3)
 
@@ -700,8 +693,8 @@ async def test_floor_name_bypass_skips_the_classifier(store, clock, wall):
     """Rules 3, "Name bypass": "Two absolutes clear any bar with zero added
     latency: the robot's NAME, and a SOLO room" (`floor.py:9`)."""
     gateway = ClassifierGateway("SILENT")
-    stack = make_stack(store, clock, wall, gateway=gateway, presence_mode=MODE_OFF,
-                       rest_mode=MODE_OFF, floor_mode=MODE_ENFORCE)
+    stack = make_stack(store, clock, wall, gateway=gateway, rest_mode=MODE_OFF,
+                       floor_mode=MODE_ENFORCE)
     write_room(store, wall, people=4)
     decision = await stack.decide(Turn(text="reachy, what time is it", speaker="ryan"))
     assert decision.admit
@@ -711,8 +704,8 @@ async def test_floor_name_bypass_skips_the_classifier(store, clock, wall):
 
 async def test_floor_solo_bypass_skips_the_classifier(store, clock, wall):
     gateway = ClassifierGateway("SILENT")
-    stack = make_stack(store, clock, wall, gateway=gateway, presence_mode=MODE_OFF,
-                       rest_mode=MODE_OFF, floor_mode=MODE_ENFORCE)
+    stack = make_stack(store, clock, wall, gateway=gateway, rest_mode=MODE_OFF,
+                       floor_mode=MODE_ENFORCE)
     write_room(store, wall, people=1)
     decision = await stack.decide(Turn(text="what time is it", speaker="ryan"))
     assert decision.admit
@@ -724,8 +717,8 @@ async def test_continuations_are_never_re_gated(store, clock, wall):
     """Rules 3, "Continuations never re-gated" (`engine.py:674-680`): a
     supersede resend "would vanish" if a stale gaze AMBIENT-dropped it."""
     gateway = ClassifierGateway("SILENT")
-    stack = make_stack(store, clock, wall, gateway=gateway, presence_mode=MODE_OFF,
-                       rest_mode=MODE_OFF, floor_mode=MODE_ENFORCE)
+    stack = make_stack(store, clock, wall, gateway=gateway, rest_mode=MODE_OFF,
+                       floor_mode=MODE_ENFORCE)
     write_room(store, wall, people=4)
     decision = await stack.decide(
         Turn(text="and the other thing", speaker="ryan", supersedes_run_id="rabc123456789")
@@ -754,7 +747,6 @@ def _busy_room_stack(store, clock, wall, gateway, engaged: bool, **knobs) -> Gat
     which is as comfortably under it. So each row below is unambiguous about
     which way the deterministic layer would have gone.
     """
-    knobs.setdefault("presence_mode", MODE_OFF)
     knobs.setdefault("rest_mode", MODE_OFF)
     knobs.setdefault("floor_mode", MODE_ENFORCE)
     stack = make_stack(store, clock, wall, gateway=gateway, **knobs)
@@ -910,14 +902,16 @@ async def test_observe_not_log_counts_the_speech_that_is_dropped(store, clock, w
 
 
 async def test_the_gate_order_is_presence_then_rest_then_floor(store, clock, wall):
-    """Rules 3, "Gate order": presence -> rest -> floor -> early `rest.wake`.
+    """Rules 3, "Gate order": the room (643: the addressing decision's
+    `nobody-visible`, which replaced the presence gate) -> rest -> floor ->
+    early `rest.wake`.
 
-    An empty room with a dozing body: the presence gate decides, and the rest
-    scalar is untouched, because `engine.py:494` says rest "Runs AFTER the
-    presence gate so an empty-room drop (TV) never stirs".
+    An empty room with a dozing body: the empty-room refusal decides, and the
+    rest scalar is untouched, because `engine.py:494` says rest "Runs AFTER
+    the presence gate so an empty-room drop (TV) never stirs".
     """
     gateway = ClassifierGateway("RESPOND")
-    stack = make_stack(store, clock, wall, gateway=gateway, presence_mode=MODE_ENFORCE,
+    stack = make_stack(store, clock, wall, gateway=gateway, addressing_mode=MODE_ENFORCE,
                        rest_mode=MODE_ENFORCE, floor_mode=MODE_ENFORCE)
     stack.rest.tick(clock.now())
     stack.rest.w = REST_REST_AT - 0.01
@@ -926,8 +920,9 @@ async def test_the_gate_order_is_presence_then_rest_then_floor(store, clock, wal
     before = stack.rest.w
 
     decision = await stack.decide(Turn(text="a voice from the television", speaker="tv"))
-    assert decision.which == "presence:empty-room"
+    assert decision.which == "addressing:nobody-visible"
     assert stack.rest.w == before, "an empty-room drop never stirs the sleeper"
+    assert decision.frames == (), "and pushes no rest frame"
     assert gateway.calls == [], "the floor gate never ran"
 
 
@@ -951,11 +946,11 @@ async def test_an_admitted_turn_traces_every_gate_that_ran(store, clock, wall):
     the whole trace (`docs/contracts/store.md`, "which of the three gates
     decided, and how")."""
     gateway = ClassifierGateway("RESPOND")
-    stack = make_stack(store, clock, wall, gateway=gateway, presence_mode=MODE_ENFORCE,
+    stack = make_stack(store, clock, wall, gateway=gateway,
                        rest_mode=MODE_ENFORCE, floor_mode=MODE_ENFORCE)
     write_room(store, wall, people=1)
     decision = await stack.decide(Turn(text="what time is it", speaker="ryan"))
-    assert decision.which == "presence:present rest:awake floor:solo"
+    assert decision.which == "rest:awake floor:solo"
 
 
 # ==========================================================================
@@ -967,7 +962,7 @@ async def test_a_drop_is_recorded_on_the_ledger_and_writes_no_runs_row(store, cl
     """`engine.py:239`: a dropped turn is "no run, nothing persisted", so
     `runs.gate` cannot hold its decision. The `ledger` does, `source='gateway'`.
     """
-    stack = make_stack(store, clock, wall, presence_mode=MODE_ENFORCE, rest_mode=MODE_OFF,
+    stack = make_stack(store, clock, wall, addressing_mode=MODE_ENFORCE, rest_mode=MODE_OFF,
                        floor_mode=MODE_OFF)
     write_room(store, wall, people=0)
     await stack.decide(Turn(text="hello", speaker="tv", session_id="reachy"))
@@ -979,16 +974,18 @@ async def test_a_drop_is_recorded_on_the_ledger_and_writes_no_runs_row(store, cl
     assert rows[0]["source"] == "gateway"
     assert rows[0]["writer"] == "brain.turn.gates"
     assert payload["admit"] is False
-    assert payload["gate"] == "presence:empty-room"
-    assert payload["trace"] == ["presence:empty-room"]
-    assert payload["modes"]["presence"] == MODE_ENFORCE
+    assert payload["gate"] == "addressing:nobody-visible"
+    assert payload["trace"] == ["addressing:nobody-visible"]
+    assert payload["modes"]["addressing"] == MODE_ENFORCE
+    #: 643: the presence knob is gone, and so is its mode on the row.
+    assert "presence" not in payload["modes"]
 
 
 async def test_an_admitted_turns_gate_trace_lands_on_the_runs_row(store, clock, wall):
     """The other half: an admitted turn becomes a run, and the run's `gate`
     column carries the same trace the ledger row does."""
     gateway = ClassifierGateway("RESPOND")
-    gates = make_stack(store, clock, wall, gateway=gateway, presence_mode=MODE_ENFORCE,
+    gates = make_stack(store, clock, wall, gateway=gateway,
                        rest_mode=MODE_OFF, floor_mode=MODE_ENFORCE)
     write_room(store, wall, people=1)
 
@@ -998,7 +995,7 @@ async def test_an_admitted_turns_gate_trace_lands_on_the_runs_row(store, clock, 
     await engine.drain()
     assert admission is Admission.RUN_NOW
     rows = [r for r in store.query("runs", order="id asc") if r["run_id"] == run_id]
-    assert rows[0]["gate"] == "presence:present floor:solo"
+    assert rows[0]["gate"] == "floor:solo"
     assert rows[-1]["state"] == RunState.FINAL.stored
 
 
@@ -1029,7 +1026,7 @@ class _ScriptedGateway:
 async def test_gate_dropped_turn_is_a_null_run_ack_and_no_terminal(store, clock, wall):
     """Contract 4.1 and invariant 11: "a gate-dropped `chat.send` has no run
     and therefore no `run_state`; its null-`run_id` ack is the only frame"."""
-    gates = make_stack(store, clock, wall, presence_mode=MODE_ENFORCE, rest_mode=MODE_OFF,
+    gates = make_stack(store, clock, wall, addressing_mode=MODE_ENFORCE, rest_mode=MODE_OFF,
                        floor_mode=MODE_OFF)
     write_room(store, wall, people=0)
     sink = Sink()
@@ -1047,7 +1044,9 @@ async def test_gate_dropped_turn_is_a_null_run_ack_and_no_terminal(store, clock,
         "run_id": None,
     }
     assert store.query("runs") == []
-    assert store.query("turns") == [], "nothing persisted"
+    #: 643: the empty room's drop is the addressing gate's, which keeps the
+    #: line as room speech -- never as a turn of his.
+    assert [t["source"] for t in store.query("turns")] == ["overheard"]
 
 
 async def test_a_stir_drop_acks_null_then_pushes_the_rest_frame(store, clock, wall):
@@ -1089,7 +1088,7 @@ async def test_the_early_wake_frame_precedes_any_speech(store, clock, wall):
 async def test_a_final_run_marks_engagement_and_a_silent_one_does_not(store, clock, wall):
     """Rules 7, "Engagement is marked on FINAL only": "a SILENT decline or an
     abort is not an exchange" (`engine.py:1483-1490`)."""
-    gates = make_stack(store, clock, wall, presence_mode=MODE_OFF, rest_mode=MODE_OFF,
+    gates = make_stack(store, clock, wall, rest_mode=MODE_OFF,
                        floor_mode=MODE_OFF)
     engine = RunEngine(store=store, gateway=_ScriptedGateway(["hi"]), broadcast=Sink(),
                        clock=clock, gate=gates)
