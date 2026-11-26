@@ -3059,7 +3059,9 @@ faculty passes, 11 tier-A gateway errors against 1 in the control); LIVE: brain 
 pose; ten minutes clean after the restart (1276 lines, 0 warnings, 0 errors beyond the window's own); LEFT: `sev._pose_px`
 and `body_pose.HeadPoseMotion` still difference the SENT pose -> brief 639d, after 642. Recorded 2026-11-26 06:23Z.
 Next: ONE GATE for 638c + the gate exit-code fix + 643 + 644 (one branch, combined suite 15274 passed 0 failed, lint
-clean, by the worker's line) -> 642 -> 639d -> 641 -> 645 -> 646 -> 640 -> 629d -> 632 -> 633 -> 619 -> 630 -> 631 -> 636 -> 623 -> 624; the 11-25
+clean, by the worker's line; first gate RED 07:27Z on 637's wall-clock test, not the change: 637b 2ce0853a rides, re-gating,
+earliest clear about 10:30Z, the engine-stopped half and the restart not inside the nightly window; 642 BUILT ea2863f9,
+body 0.8.28, joins this gate if it had only just started, else gates next with 639d) -> 642 -> 639d -> 641 -> 645 -> 646 -> 640 -> 629d -> 632 -> 633 -> 619 -> 630 -> 631 -> 636 -> 623 -> 624; the 11-25
 08:45Z window read (night 3; add the in-reply loop holds by frame), then my second read of the keeps before 549's go (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
