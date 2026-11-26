@@ -361,7 +361,9 @@ time, and no reply window opens behind it; a question waiting on him ends when h
 leaves and goes back among the unasked ones, and nothing is said unprompted to an
 empty room. A camera that is dark or stale is "cannot see" and changes nothing (643;
 Ryan, 2026-11-26, decision 243: "there should have been logic that keeps is silent if
-nobody is being tracked"). A
+nobody is being tracked"). He counts as in view for a minute after the camera
+last saw him, by the camera's own record and not by when he last spoke, so a glance
+away or a restart of the brain does not empty the room (652a). A
 lost camera track is "cannot see", never "left" (228, 259, 260; Ryan's rulings
 94, 103). The eyes say which mode the robot is in: while the conversation is closed
 and it only overhears, they rest at a paler, very slightly dimmer shade, half-way from
