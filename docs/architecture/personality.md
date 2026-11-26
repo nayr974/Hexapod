@@ -1438,7 +1438,14 @@ through recall; a fact can replace an earlier one and can be withdrawn, 447, dec
 169), **eyes on demand** (the current frame to any turn, looking is
 not acting; it has three stated reasons, that he asks about what is visible, that the
 room block is blind or stale and the answer depends on who is here, or one step on a
-question or goal of its own, and a look is cancelled when he speaks, 454), **naming a
+question or goal of its own, and a look is cancelled when he speaks, 454; to look
+closely at a thing the same tool is given it as a target, an object it knows, a person
+present or a direction, and it turns there, waits until the head has arrived, takes the
+frame and only then lets the gaze go back, with nothing taking the head away in
+between; the hold ends on the frame, a failure or his voice and has no timer of its
+own, and the result says what it was pointed at and whether the head got there, 651;
+Ryan, 2026-11-26, decision 252: "by the time the camera activates the head usually
+turns back to the person it's tracking"), **naming a
 face** (a name is put on a face by a tool, and one hearing is never enough: the first
 call holds the name as provisional, the robot says it back, and only his confirmation
 on a later turn of the same conversation keeps it; it needs exactly one unknown person
