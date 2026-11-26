@@ -1566,6 +1566,21 @@ console chat and the spoken conversation are one conversation. The chat panel
 renders what is being streamed, and a reply that errors is labelled, never
 quietly removed.
 
+**Every function of the robot is on the map, at three depths.** The map of the six
+stages is on every page with a figure for each thing a stage does; under each stage
+sits a column of summaries, one per faculty, carrying counts, labels, ages and shapes
+and flashing when they change; behind each summary is the faculty's full page. Nothing
+lives only on a deep page: a page under the map names its summary and its figure, and
+a test holds that, so a new orphan fails the suite. A faculty that is switched off, or
+a thing with no source of data, says so plainly and is never a placeholder. A setting
+may be edited beside the faculty it tunes as well as in Settings, through one control
+and one route, while the dangerous controls, the units' buttons and the token stay in
+Settings alone. The debugging wall and Settings remain, and being on them never excuses
+a function from the map (649 and the slices after it; Ryan, 2026-11-26, decisions 248
+and 250: "All robot functions should live on the Organism view. As much as possible
+should live on all three levels, in different levels of detail." and "A setting can
+be edited beside the function it tunes.").
+
 **The one channel is scoped by session, on the server.** A client says which
 sessions it is for and the brain sends it those and the events that belong to
 no session at all; the default is the conversation, and every session has to
