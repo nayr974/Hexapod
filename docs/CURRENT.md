@@ -3070,6 +3070,8 @@ Recorded 2026-11-26 13:50Z.
 639d + 647 LANDED f4494e18 (tree e01db145) on origin 16:55:56Z 11-26, FULL gate gates639d (engine-free 14:04 to 16:42Z, window
 16:43 to 16:55Z, both four_gates=0; 0 of his turns, 6 tier-A errors against 0); restart follows. DECISION 247: the offline case is
 not handled and no more is built for it; 647, already built, STAYS on his second word. Recorded 2026-11-26 16:56Z.
+DECISION 248 (2026-11-26 17:06Z): the console moves onto the Organism view on all three levels; catalogue and proposal being
+written to `docs/tasks/drafts/console-organism-refinement.md` by the planning session's subagent, put to him before any brief.
 Next: 648 + 641 (ONE LIGHT gate; built cc80602a and 64f1120d on w648) -> 645 (building) -> 646 -> 640 -> 629d -> 632 -> 633 -> 619 -> 630 -> 631 -> 636 -> 623 -> 624; the 11-25
 08:45Z window read (night 3; add the in-reply loop holds by frame), then my second read of the keeps before 549's go (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
 the mute's 12 s and unnamed leaves.
