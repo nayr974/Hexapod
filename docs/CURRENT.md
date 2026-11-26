@@ -3089,7 +3089,8 @@ being drafted on draft/console-s2.
 curiosity read 2.30 ms against 23.83 ms whole; 641's receipt 8 to 10 of 10 (thought shown) and 3 to 10 of 10 (thought spent). FINDING:
 loop held 324 to 390 ms by the moment's subject matching -> brief 650. Recorded 2026-11-26 18:40Z.
 650 (+ the `held_for_reply` label; + test_528's floor 80 to 40 after the audit table's condensation) LANDED f3731881 (tree bce20a28)
-on origin 19:45:16Z 11-26, LIGHT; restart follows. The 30 of 126 inner-life passes ABORTED 'unknown' in 24 h were 600's deferral to
+on origin 19:45:16Z 11-26, LIGHT; LIVE: restart 19:45:39Z, ten minutes W0 E0 and 0 loop_watch lines (was 6 in ten minutes); pass
+aborts now read 'held_for_reply' (3) and 'unknown' 0. The 30 of 126 inner-life passes ABORTED 'unknown' in 24 h were 600's deferral to
 a reply, mislabelled: the 2026-10-16 finding is closed. 645's BENCH (843381bf): ordinary first text 1,400 to 1,372 ms median, 0 of 40
 contradictions; the memory arm NOT measured (harness refused 57 of 57; re-running); the FOLD the weaker arm (replies 7.8 s against
 4.7 s, 2 of 27 broken, 2 narrating): NOT landing until the three-arm table is ruled on; leaning early lookups + guard + holding place
