@@ -3105,7 +3105,11 @@ drafted on draft/console-s5 (carries a merge of main). Recorded 2026-11-26 20:52
 40da8268) on origin 21:26:20Z 11-26, LIGHT: early web and memory lookups, the guard on all web text, the web fold, memory kept and
 never folded, the late-answer step; restart follows; personality.md section 9 and the spec's new section 0 revised with it.
 Recorded 2026-11-26 21:27Z.
-Next: 649 + console slices 2, 3 (and 4 after a rebase) from the draft branches -> 650 (LANDED; 645's bench is STOPPED on the worker's own permission refusal, his to answer in that session) -> 651 (decision 252,
+645 LIVE 21:26:36Z (W0 E0; no voice turn in the first ten minutes, so no late_context row yet; on ordinary turns at most 1 wasted web
+search and 7 to 8 memory reads in 40, a wasted search delaying only the next research search by up to 7.5 s). Console slice 5 DRAFTED:
+draft/console-s5 129ec2784; slice 6 being drafted. The worker's rebase of w649 was refused by its own permission check: HIS to answer
+in that session. Recorded 2026-11-26 21:37Z.
+Next: 646 (building while the console waits; STOPS for his reading of twenty pairs) -> 649 + console slices 2 to 5 from the draft branches -> 650 (LANDED; 645's bench is STOPPED on the worker's own permission refusal, his to answer in that session) -> 651 (decision 252,
 2026-11-26 18:51Z: `camera` takes a target and holds the gaze on it until the frame is taken) -> 649 (the worker takes draft/console-s1; slice 2 is
 on draft/console-s2 76c1728aa, slice 3 being drafted) -> 646 -> 640 -> 629d -> 632 -> 633 -> 619 -> 630 -> 631 -> 636 -> 623 -> 624; the 11-25
 08:45Z window read (night 3; add the in-reply loop holds by frame), then my second read of the keeps before 549's go (add: the scene-vector leg's time, notice items made and said); 549 on a go; HIS REPORT after living with it; his eyes on the head at rest, the camera thoughts, and
