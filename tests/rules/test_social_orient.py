@@ -17,7 +17,8 @@ import random
 
 import brain.row_keys as bk
 import jsonschema
-from brain.body import BodyTelemetry
+import pytest
+from brain.body import BodyTelemetry, orient
 from brain.body.gaze_policy import Explore, GazePolicyDriver, Orient
 from brain.body.gaze_relay import GazeRelay
 from brain.body.hub import Hub
@@ -72,6 +73,21 @@ def reflex_rig(tmp_path):
     return clock, relay, OrientReflex(relay)
 
 
+@pytest.fixture(autouse=True)
+def _a_side_named(monkeypatch):
+    """BRIEF 652b: the body's reading is 0..180 with 90 ahead, and which end
+    is left is unproven (`orient.DOA_LEFT_END` None turns nothing far off).
+    These tests drive the reflex's own mechanics, so they name a side, `low`,
+    and write each sound as the head-frame bearing it was (positive left)
+    converted to the body's reading by `raw`."""
+    monkeypatch.setattr(orient, "DOA_LEFT_END", "low")
+
+
+def raw(head_deg: float) -> float:
+    """A head-frame bearing (positive left) as the body's reading, under `low`."""
+    return orient.DOA_AHEAD_DEG - head_deg
+
+
 # ---- the frame reaches the store -------------------------------------------
 
 
@@ -119,9 +135,9 @@ def test_the_doa_consumer_raising_is_counted_and_the_row_still_lands(tmp_path) -
 
 def test_two_agreeing_samples_far_off_turn_the_head_once_toward_the_sound(tmp_path) -> None:
     clock, relay, reflex = reflex_rig(tmp_path)
-    assert reflex.feed(80.0, None, 0.0, clock.at) is False, "one sample is not enough"
+    assert reflex.feed(raw(80.0), None, 0.0, clock.at) is False, "one sample is not enough"
     clock.at += 1.0
-    assert reflex.feed(76.0, None, 0.0, clock.at) is True
+    assert reflex.feed(raw(76.0), None, 0.0, clock.at) is True
     policy = relay.policy.policy
     assert isinstance(policy, Orient)
     assert policy.yaw_deg == 60.0, "clamped to the head's reach"
@@ -142,48 +158,48 @@ def test_two_agreeing_samples_far_off_turn_the_head_once_toward_the_sound(tmp_pa
 
 def test_a_sound_near_the_front_or_samples_that_disagree_do_nothing(tmp_path) -> None:
     clock, relay, reflex = reflex_rig(tmp_path)
-    reflex.feed(MIN_OFF_DEG - 5, None, 0.0, clock.at)
+    reflex.feed(raw(MIN_OFF_DEG - 5), None, 0.0, clock.at)
     clock.at += 1.0
-    assert reflex.feed(MIN_OFF_DEG - 5, None, 0.0, clock.at) is False
+    assert reflex.feed(raw(MIN_OFF_DEG - 5), None, 0.0, clock.at) is False
     # the discriminating pair: the first far, the second near but agreeing
     # within AGREE_DEG. Only the near check refuses it.
-    reflex.feed(MIN_OFF_DEG + 2, None, 0.0, clock.at)
+    reflex.feed(raw(MIN_OFF_DEG + 2), None, 0.0, clock.at)
     clock.at += 1.0
-    assert reflex.feed(MIN_OFF_DEG - 5, None, 0.0, clock.at) is False
-    reflex.feed(80.0, None, 0.0, clock.at)
+    assert reflex.feed(raw(MIN_OFF_DEG - 5), None, 0.0, clock.at) is False
+    reflex.feed(raw(80.0), None, 0.0, clock.at)
     clock.at += 1.0
-    assert reflex.feed(-80.0, None, 0.0, clock.at) is False, "two sounds, two sides"
-    reflex.feed(80.0, None, 0.0, clock.at)
+    assert reflex.feed(raw(-80.0), None, 0.0, clock.at) is False, "two sounds, two sides"
+    reflex.feed(raw(80.0), None, 0.0, clock.at)
     clock.at += 5.0
-    assert reflex.feed(80.0, None, 0.0, clock.at) is False, "too far apart in time"
+    assert reflex.feed(raw(80.0), None, 0.0, clock.at) is False, "too far apart in time"
     assert reflex.counts["orients"] == 0
 
 
 def test_a_low_confidence_when_one_is_sent_is_refused(tmp_path) -> None:
     clock, relay, reflex = reflex_rig(tmp_path)
-    reflex.feed(80.0, 0.3, 0.0, clock.at)
+    reflex.feed(raw(80.0), 0.3, 0.0, clock.at)
     clock.at += 1.0
-    assert reflex.feed(80.0, 0.3, 0.0, clock.at) is False
-    reflex.feed(80.0, 0.9, 0.0, clock.at)
+    assert reflex.feed(raw(80.0), 0.3, 0.0, clock.at) is False
+    reflex.feed(raw(80.0), 0.9, 0.0, clock.at)
     clock.at += 1.0
-    assert reflex.feed(80.0, 0.9, 0.0, clock.at) is True
+    assert reflex.feed(raw(80.0), 0.9, 0.0, clock.at) is True
 
 
 def test_the_refractory_holds_between_orients(tmp_path) -> None:
     clock, relay, reflex = reflex_rig(tmp_path)
-    reflex.feed(80.0, None, 0.0, clock.at)
+    reflex.feed(raw(80.0), None, 0.0, clock.at)
     clock.at += 1.0
-    assert reflex.feed(80.0, None, 0.0, clock.at) is True
+    assert reflex.feed(raw(80.0), None, 0.0, clock.at) is True
     clock.at += ORIENT_TTL_S + 0.5
     relay.poll()                                 # the orient ends
-    reflex.feed(-80.0, None, 0.0, clock.at)
+    reflex.feed(raw(-80.0), None, 0.0, clock.at)
     clock.at += 1.0
-    assert reflex.feed(-80.0, None, 0.0, clock.at) is False
+    assert reflex.feed(raw(-80.0), None, 0.0, clock.at) is False
     assert reflex.counts["refractory"] == 1
     clock.at += REFRACTORY_S
-    reflex.feed(-80.0, None, 0.0, clock.at)
+    reflex.feed(raw(-80.0), None, 0.0, clock.at)
     clock.at += 1.0
-    assert reflex.feed(-80.0, None, 0.0, clock.at) is True
+    assert reflex.feed(raw(-80.0), None, 0.0, clock.at) is True
 
 
 def test_no_orient_while_a_face_is_tracked_even_when_explore_drops_it(tmp_path) -> None:
@@ -203,7 +219,7 @@ def test_no_orient_while_a_face_is_tracked_even_when_explore_drops_it(tmp_path) 
         rig.poll()
         rig.drain()
         if i % 8 == 0:
-            orients += reflex.feed(85.0, None, 0.0, rig.wall[0])
+            orients += reflex.feed(raw(85.0), None, 0.0, rig.wall[0])
     assert rig.relay.counters.policy_dropped > 0, "explore was not dropping the face"
     assert orients == 0
     assert reflex.counts["face_on_slot"] > 0
@@ -212,9 +228,9 @@ def test_no_orient_while_a_face_is_tracked_even_when_explore_drops_it(tmp_path) 
         rig.tick([])
         rig.poll()
         rig.drain()
-    reflex.feed(85.0, None, 0.0, rig.wall[0])
+    reflex.feed(raw(85.0), None, 0.0, rig.wall[0])
     rig.wall[0] += 1.0
-    assert reflex.feed(85.0, None, 0.0, rig.wall[0]) is True
+    assert reflex.feed(raw(85.0), None, 0.0, rig.wall[0]) is True
 
 
 def test_telemetry_feeds_the_reflex_end_to_end(tmp_path) -> None:
@@ -222,9 +238,9 @@ def test_telemetry_feeds_the_reflex_end_to_end(tmp_path) -> None:
     with Store.open(tmp_path / "hexapod.db") as store:
         telemetry = BodyTelemetry(store, clock=clock, on_doa=reflex.feed)
         feed(store, telemetry, bframes.pose(-10.0, 0.0, False))
-        feed(store, telemetry, sensors(-85.0))
+        feed(store, telemetry, sensors(raw(-85.0)))
         clock.at += 1.0
-        feed(store, telemetry, sensors(-82.0))
+        feed(store, telemetry, sensors(raw(-82.0)))
     policy = relay.policy.policy
     assert isinstance(policy, Orient)
     assert policy.yaw_deg == -60.0

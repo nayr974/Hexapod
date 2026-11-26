@@ -705,8 +705,13 @@ this is the position.
  "battery_pct": 78.0, "battery_charging": false}
 ```
 
-On change, at most 1 Hz. `doa_deg` is in the head frame, positive left, and is
-**null until the array is measured to expose one** (slice 3, Pi-side item 10).
+On change, at most 1 Hz. `doa_deg` is the array's angle in degrees as the
+ReSpeaker gives it, **0 to 180 with 90 straight ahead of the head** (brief
+652b: never negative; his in-view voice turns put 557 of 569 within 60 of 90).
+Which end is the robot's left is NOT yet proven (the rows split; RRRobot's
+coordinator says 0 is left), so a reader takes `|doa_deg - 90|` as how far off
+ahead and names no side until it is (`brain/body/orient.py:DOA_LEFT_END`). It
+is **null until the array is measured to expose one** (slice 3, Pi-side item 10).
 A null here is the honest value; a zero would be a bearing.
 
 ### 3.10 `status`

@@ -17,8 +17,9 @@ THE RULE, as the plan states it, and where this module departs from it:
     would turn the head off them. The acceptance line is "zero orients while
     a face is tracked", and this is that;
   * **two consecutive samples >= 60 deg off the current yaw**: the DoA is in
-    the head frame (contract 3.9), so "off the current yaw" is `|doa_deg|`
-    itself, and the two samples must agree within `AGREE_DEG`;
+    the head frame, and "off the current yaw" is `off_ahead_deg(doa_deg)`,
+    `|doa_deg - 90|` (BRIEF 652b, below), and the two samples must agree
+    within `AGREE_DEG`;
   * **confidence >= 0.6**: DEPARTED FROM. The body sends `doa_confidence`
     null on every frame (`body/shell/audio.py`, `maybe_send_sensors` passes
     `doa_deg` alone), so a rule requiring 0.6 could never fire. A confidence
@@ -43,11 +44,23 @@ THE RULE, as the plan states it, and where this module departs from it:
     NEW: a bearing elsewhere, the source falling silent for
     `SOURCE_QUIET_S`, or a face (an arrival) clearing it.
 
-UNTESTED UNTIL A PI READING (the results file lists it): that the body's
-`doa_deg` is non-null at all (contract 3.9 says it is null "until the array is
-measured to expose one"), and that its zero is the head's forward direction
-rather than the body's. If it is body-relative, `target_yaw` below is wrong by
-the head's yaw and `HEAD_RELATIVE` flips.
+BRIEF 652b: 90 IS AHEAD, AND WHICH END IS LEFT IS UNPROVEN. The body sends
+the ReSpeaker's angle in degrees with no sign change (`body/shell/audio.py:
+maybe_send_sensors`): 0 to 180, never negative. This module read it as the
+contract then said, zero ahead and positive left, so a voice from straight
+in front (~90) passed `MIN_OFF_DEG` and the head was sent to `head_yaw + ~90`,
+clamped, turning away from him as he spoke (brief 652b's count: 149
+orients on 11-26, 26 of them out of `follow`). The live rows (580 of his
+in-view voice turns, 11-19 to 11-26, against his bearing from the settled
+`follow` pose) settle AHEAD: with his face within 10 deg of the head's line
+the median reading is 88 and 557 of 569 lie within `MIN_OFF_DEG` of 90. They
+do NOT settle the side: 7 of the 12 turns with his face 8 deg or more off the
+line agree with `90 - doa_deg`. So `DOA_LEFT_END` is None and a reading far
+off turns nothing (`side_unknown`) until a proof names the end;
+`head_bearing_deg` is the one place it is read. Whether the reading turns
+with the head is not proven either (it correlates 0.05 with his head-frame
+bearing and 0.07 with his body-frame one); `HEAD_RELATIVE` stays as contract
+3.9 says.
 
 Only when `BRAIN_GAZE_POLICY=1`: the reflex sets a gaze policy, and with the
 knob off the relay's policy is today's `Follow(None)`, which this must not
@@ -66,6 +79,12 @@ from .gaze_policy import YAW_MAX_DEG, Glance, Orient
 FACE_RECENT_S = 1.0
 #: A bearing this far off the head's forward direction or more is worth a turn.
 MIN_OFF_DEG = 60.0
+#: BRIEF 652b: the reading the body sends for a sound straight ahead of the head.
+DOA_AHEAD_DEG = 90.0
+#: BRIEF 652b: which end of 0..180 is the robot's LEFT: "low" (the bearing is
+#: `90 - doa_deg`, positive left), "high" (`doa_deg - 90`), or None while the
+#: rows have not proved it -- and then no far reading turns the head.
+DOA_LEFT_END: str | None = None
 #: Two consecutive samples agree when they are within this of each other.
 AGREE_DEG = 20.0
 #: ... and when the second arrives within this of the first (the body sends
@@ -84,6 +103,21 @@ HEAD_RELATIVE = True
 SOURCE_QUIET_S = 15.0
 
 
+def off_ahead_deg(doa_deg: float) -> float:
+    """BRIEF 652b: how far a body reading lies from straight ahead, either side."""
+    return abs(float(doa_deg) - DOA_AHEAD_DEG)
+
+
+def head_bearing_deg(doa_deg: float) -> float | None:
+    """BRIEF 652b: a body reading as a head-frame bearing, positive left, or
+    None while `DOA_LEFT_END` is unproven."""
+    if DOA_LEFT_END == "low":
+        return DOA_AHEAD_DEG - float(doa_deg)
+    if DOA_LEFT_END == "high":
+        return float(doa_deg) - DOA_AHEAD_DEG
+    return None
+
+
 class OrientReflex:
     """Fed one DoA reading at a time by `BodyTelemetry.sensors`."""
 
@@ -91,13 +125,13 @@ class OrientReflex:
         self.relay = relay
         self._prev: tuple[float, float] | None = None   # (doa_deg, at)
         self.last_orient_at: float | None = None
-        #: BRIEF 469 (2): the sound last turned to, as `(doa_deg, body-frame
-        #: bearing)`, and when a reading of it was last heard. None: no source.
+        #: BRIEF 469 (2): the sound last turned to, as `(head-frame bearing,
+        #: body-frame bearing)`, and when a reading of it was last heard. None: no source.
         self._source: tuple[float, float] | None = None
         self._source_heard_at: float | None = None
         self.counts = {"samples": 0, "low_confidence": 0, "near": 0, "face_on_slot": 0,
                        "busy": 0, "refractory": 0, "unpaired": 0, "orients": 0,
-                       "same_source": 0}
+                       "same_source": 0, "side_unknown": 0}
 
     def feed(self, doa_deg: float, confidence: float | None,
              head_yaw_deg: float | None, at: float) -> bool:
@@ -108,11 +142,11 @@ class OrientReflex:
             self.counts["low_confidence"] += 1
             self._prev = None
             return False
-        if abs(doa_deg) < MIN_OFF_DEG:
+        if off_ahead_deg(doa_deg) < MIN_OFF_DEG:
             self.counts["near"] += 1
             return False
         if prev is None or at - prev[1] > PAIR_WINDOW_S \
-                or abs(prev[0]) < MIN_OFF_DEG or abs(prev[0] - doa_deg) > AGREE_DEG:
+                or off_ahead_deg(prev[0]) < MIN_OFF_DEG or abs(prev[0] - doa_deg) > AGREE_DEG:
             self.counts["unpaired"] += 1
             return False
         seen = [t for t in (getattr(self.relay, "last_face_push_at", None),
@@ -123,8 +157,15 @@ class OrientReflex:
             # BRIEF 469 (2): a face is an arrival, and an arrival is new.
             self._source = None
             return False
+        # BRIEF 652b: the reading as a bearing, positive left, or no side.
+        now_deg = head_bearing_deg(doa_deg)
+        heard = head_bearing_deg((float(doa_deg) + prev[0]) / 2.0)
+        if now_deg is None or heard is None:
+            self.counts["side_unknown"] += 1
+            self._prev = None
+            return False
         base = (head_yaw_deg or 0.0) if HEAD_RELATIVE else 0.0
-        if self._same_source(float(doa_deg), base + float(doa_deg), float(at)):
+        if self._same_source(now_deg, base + now_deg, float(at)):
             self.counts["same_source"] += 1
             self._prev = None
             return False
@@ -134,26 +175,25 @@ class OrientReflex:
         if self.last_orient_at is not None and at - self.last_orient_at < REFRACTORY_S:
             self.counts["refractory"] += 1
             return False
-        target = max(-YAW_MAX_DEG, min(YAW_MAX_DEG, base + (doa_deg + prev[0]) / 2.0))
+        target = max(-YAW_MAX_DEG, min(YAW_MAX_DEG, base + heard))
         if not self.relay.set_policy(Orient(yaw_deg=round(target, 1), ttl_s=ORIENT_TTL_S),
                                      now=at):
             return False
         self.last_orient_at = at
         self._prev = None
-        heard = (doa_deg + prev[0]) / 2.0
         self._source = (heard, base + heard)
         self._source_heard_at = at
         self.counts["orients"] += 1
         return True
 
-    def _same_source(self, doa_deg: float, bearing: float, at: float) -> bool:
+    def _same_source(self, head_deg: float, bearing: float, at: float) -> bool:
         """BRIEF 469 (2): is this reading the sound already turned to?"""
         if self._source is None or self._source_heard_at is None:
             return False
         if at - self._source_heard_at > SOURCE_QUIET_S:
             self._source = None
             return False
-        if abs(doa_deg - self._source[0]) <= AGREE_DEG \
+        if abs(head_deg - self._source[0]) <= AGREE_DEG \
                 or abs(bearing - self._source[1]) <= AGREE_DEG:
             self._source_heard_at = at
             return True
@@ -163,5 +203,6 @@ class OrientReflex:
         return {"counts": dict(self.counts), "last_orient_at": self.last_orient_at}
 
 
-__all__ = ["AGREE_DEG", "CONFIDENCE_FLOOR", "FACE_RECENT_S", "MIN_OFF_DEG", "ORIENT_TTL_S",
-           "REFRACTORY_S", "SOURCE_QUIET_S", "OrientReflex"]
+__all__ = ["AGREE_DEG", "CONFIDENCE_FLOOR", "DOA_AHEAD_DEG", "DOA_LEFT_END", "FACE_RECENT_S",
+           "MIN_OFF_DEG", "ORIENT_TTL_S", "REFRACTORY_S", "SOURCE_QUIET_S", "OrientReflex",
+           "head_bearing_deg", "off_ahead_deg"]

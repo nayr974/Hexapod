@@ -2995,10 +2995,10 @@ def test_a_sound_bearing_is_read_as_the_body_sends_it(script: str) -> None:
     """SLICE 3, Body senses. The contract says `doa_deg` is "positive left";
     the body sends the array's angle in degrees with no sign change
     (`body/shell/audio.py:maybe_send_sensors`), 0 to 180 with 90 straight
-    ahead and 0 to the left (RRRobot's coordinator: "0 rad -> +max yaw
-    (left), pi/2 -> 0, pi -> -max (right)"), and the live rows have never been
-    negative (`gaze_policy.py`). The page says which way a bearing points
-    and does not repeat the contract's sign."""
+    ahead, and the live rows have never been negative (`gaze_policy.py`).
+    BRIEF 652b: the rows settle 90 as ahead and NOT which end is left
+    (RRRobot's coordinator says 0 is; his off-centre turns split 7 to 5), so
+    the page prints how far off ahead and names no side."""
     import inspect
 
     from body.shell import audio
@@ -3007,4 +3007,5 @@ def test_a_sound_bearing_is_read_as_the_body_sends_it(script: str) -> None:
     assert "angle_rad * 180.0 / 3.141592653589793" in sender and "-angle_rad" not in sender
     body = _fn(script, "function sensesBody(")
     assert "90\\u00b0 straight ahead" in body
-    assert "under 90\\u00b0 to its left" in body and "over 90\\u00b0 to its right" in body
+    assert "to its left" not in body and "to its right" not in body
+    assert "soundFrom(j.doa_deg)" in body

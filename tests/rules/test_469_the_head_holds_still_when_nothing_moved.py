@@ -23,7 +23,7 @@ import random
 
 import brain.body.gaze_policy as gp
 import brain.body.gaze_relay as gr
-from brain.body import v2
+from brain.body import orient, v2
 from brain.body.gaze_policy import Explore, Follow, GazePolicyDriver, Orient
 from brain.body.gaze_relay import GazeRelay
 from brain.body.hub import Hub
@@ -140,7 +140,11 @@ def test_a_simulated_head_with_the_camera_on_it_settles_inside_two_moves():
 # ---- (2) no flip in an empty room -----------------------------------------
 
 
-def test_an_empty_room_with_a_steady_sound_orients_once(tmp_path):
+def test_an_empty_room_with_a_steady_sound_orients_once(tmp_path, monkeypatch):
+    # BRIEF 652b: the body reads 0..180 with 90 ahead and the side unproven;
+    # this drives the mechanics, so it names one (`low`: 90 - reading is left).
+    monkeypatch.setattr(orient, "DOA_LEFT_END", "low")
+    ahead = orient.DOA_AHEAD_DEG
     at = [T0]
     relay = GazeRelay(Hub(), session_id=SESSION, path=tmp_path / "absent.json",
                       clock=lambda: at[0],
@@ -151,16 +155,16 @@ def test_an_empty_room_with_a_steady_sound_orients_once(tmp_path):
         at[0] += 0.125
         relay.poll()
         if i % 8 == 0:                      # the body's DoA, 1 Hz, one source
-            reflex.feed(80.0 + (1.0 if (i // 8) % 2 else -1.0), None, 0.0, at[0])
+            reflex.feed(ahead - 80.0 + (1.0 if (i // 8) % 2 else -1.0), None, 0.0, at[0])
         kind = relay.policy.policy.kind
         if not kinds or kinds[-1] != kind:
             kinds.append(kind)
     assert kinds.count("orient") == 1, f"the policy flipped: {kinds}"
     assert isinstance(relay.policy.policy, Explore), "it rests in Explore"
     # something NEW -- a sound from the other side -- is still oriented to
-    reflex.feed(-80.0, None, 0.0, at[0])
+    reflex.feed(ahead + 80.0, None, 0.0, at[0])
     at[0] += 1.0
-    assert reflex.feed(-79.0, None, 0.0, at[0]) is True
+    assert reflex.feed(ahead + 79.0, None, 0.0, at[0]) is True
     assert isinstance(relay.policy.policy, Orient)
 
 

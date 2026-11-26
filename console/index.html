@@ -4077,10 +4077,11 @@ function storeBody(h) {
 //: `gateway` rows `brain/body/telemetry.py` writes from the body's frames:
 //: `body.doa` (`doa_deg`, `doa_confidence`, `head_yaw_deg`, `head_yaw_source`:
 //: a bearing in the head's frame, at most one a second, on change; the
-//: ReSpeaker's angle in degrees, 0..180 with 90 ahead and 0 to the left, by
+//: ReSpeaker's angle in degrees, 0..180 with 90 straight ahead, by
 //: `body/shell/audio.py:maybe_send_sensors` (radians to degrees, no sign
-//: change) and RRRobot's `audio_coordinator` map "0 rad -> left, pi/2 -> 0,
-//: pi -> right"; live rows have never been negative, `gaze_policy.py`),
+//: change); BRIEF 652b: his in-view voice turns settle 90 as ahead and do NOT
+//: settle which end is left (RRRobot's `audio_coordinator` says 0 is left;
+//: the rows split 7 to 5), so the card prints how far off ahead, never a side),
 //: `body.touch` (`sensor`, `touched`, `held_ms`: one row per edge) and
 //: `body.imu_event` (`kind`, `magnitude`); and `body.gesture`, the double tap
 //: `brain/body/gesture.py` recognises in the touches (`fired`, `suppressed`,
@@ -4101,6 +4102,8 @@ const sensesLoad = () => cached("senses", 20000, async () => {
 });
 const bodyOf = d => ((d.health || {}).brain || {}).body;
 const degree = v => typeof v === "number" ? Math.round(v) + "°" : null;
+//: BRIEF 652b: a `body.doa` reading as the one proven half: how far from straight ahead.
+const soundFrom = v => typeof v === "number" ? Math.round(Math.abs(v - 90)) + "° off ahead" : null;
 const sensorOf = b => typeof b.sensor === "string" && isLabel(b.sensor) ? b.sensor.replace(/_/g, " ") : "somewhere";
 const neverTouched = d => !!d.touch && !d.touch.old
   && !(countOf(d.touch, "body.touch") || {}).newest_ts && !(countOf(d.touch, "body.gesture") || {}).newest_ts;
@@ -4112,7 +4115,7 @@ function sensesGlance(d) {
     b && b.telemetry === null ? offLine("this brain keeps nothing the body senses") : null,
     gazeOff() ? offLine("turning toward a voice (the gaze policy)") : null,
     glRows([
-      ["sound from", sound ? degree((sound.json || {}).doa_deg) : null, whyNot(d.doa, "no sound has been placed")],
+      ["sound from", sound ? soundFrom((sound.json || {}).doa_deg) : null, whyNot(d.doa, "no sound has been placed")],
       ["placed", sound ? agoOf(sound.ts) : lastOf(d.doa, "body.doa"), whyNot(d.doa, "no sound has been placed")],
       ["sounds today", todayOf(d.doa, "body.doa"), whyNot(d.doa, "not counted")],
       ["last touch", touch ? sensorOf(touch.json || {}) + " · " + agoOf(touch.ts) : lastOf(d.touch, "body.touch"),
@@ -4134,26 +4137,27 @@ function sensesBody(d) {
       + "bearing is recorded and not acted on") : null,
     el("div", { class: "tiles" },
       tile("sounds placed today", todayOf(d.doa, "body.doa") || "—"),
-      tile("last sound from", (sounds[0] && degree((sounds[0].json || {}).doa_deg)) || "—"),
+      tile("last sound from", (sounds[0] && soundFrom((sounds[0].json || {}).doa_deg)) || "—"),
       tile("touches today", todayOf(d.touch, "body.touch") || "—"),
       tile("double taps today", todayOf(d.touch, "body.gesture") || "—"),
       tile("since the brain started", tel ? num(tel.doas) + " sounds, " + num(tel.touches) + " touches, "
         + num(tel.imu_events) + " bumps" : "—")),
     el("h3", null, "where sounds came from (" + sounds.length + ")"),
     notServed(d.doa),
-    table(["at", "bearing", "confidence", "head at", "head read from"], sounds, (x, c) => {
+    table(["at", "bearing", "array read", "confidence", "head at", "head read from"], sounds, (x, c) => {
       const j = x.json || {};
       return c === "at" ? el("td", { class: "dim" }, ago(x.ts))
-        : c === "bearing" ? el("td", { class: "mono" }, degree(j.doa_deg) || "—")
+        : c === "bearing" ? el("td", { class: "mono" }, soundFrom(j.doa_deg) || "—")
+        : c === "array read" ? el("td", { class: "mono dim" }, degree(j.doa_deg) || "—")
         : c === "confidence" ? el("td", { class: "mono" }, typeof j.doa_confidence === "number"
             ? j.doa_confidence.toFixed(2) : "—")
         : c === "head at" ? el("td", { class: "mono" }, degree(j.head_yaw_deg) || "—")
         : el("td", { class: "dim" }, num(j.head_yaw_source));
     }),
-    el("p", { class: "note dim2" }, "A bearing is the array's own reading in the head's frame, as the body "
-      + "sends it: 0\u00b0 to 180\u00b0, 90\u00b0 straight ahead, under 90\u00b0 to its left and over 90\u00b0 to its right "
-      + "(never negative, whatever the contract's \"positive left\" says), so it is "
-      + "a direction in the room only together with where the head pointed. At most one a second, and only "
+    el("p", { class: "note dim2" }, "A bearing is how far the sound came from straight ahead of the head, "
+      + "either side. The array reads 0\u00b0 to 180\u00b0 with 90\u00b0 straight ahead (the column beside it); "
+      + "which end is the robot's left is not yet proven, so no side is named and the head does not "
+      + "turn toward a sound far off. It is a direction in the room only together with where the head pointed. At most one a second, and only "
       + "when it changes; the newest forty are listed."),
     el("h3", null, "touches and double taps (" + touches.length + ")"),
     notServed(d.touch),

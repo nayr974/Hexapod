@@ -56,6 +56,7 @@ import math
 import textwrap
 
 import pytest
+from brain.body import orient
 from brain.body.gaze_policy import Away, Explore, Follow, Glance, Orient
 from brain.body.gaze_relay import (
     HOLD_BUDGETED,
@@ -205,9 +206,15 @@ def _offer_orient(rig, *, bearing: float = MIN_OFF_DEG * 1.5):
     (`orient.py:22-27`). Thresholds read from the module, never typed.
     """
     reflex = OrientReflex(rig.relay)
-    reflex.feed(bearing, None, 0.0, rig.clock.at)
-    rig.clock.advance(0.5)
-    took = reflex.feed(bearing + AGREE_DEG / 4.0, None, 0.0, rig.clock.at)
+    # BRIEF 652b: the body reads 0..180 with 90 ahead and the side unproven, so
+    # a side is named (`low`: 90 - reading is left) and the head-frame bearing
+    # is written as the body's reading. `bearing` capped so it stays in 0..180.
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(orient, "DOA_LEFT_END", "low")
+        reading = orient.DOA_AHEAD_DEG - min(bearing, orient.DOA_AHEAD_DEG - AGREE_DEG / 4.0)
+        reflex.feed(reading, None, 0.0, rig.clock.at)
+        rig.clock.advance(0.5)
+        took = reflex.feed(reading - AGREE_DEG / 4.0, None, 0.0, rig.clock.at)
     return took, reflex
 
 
