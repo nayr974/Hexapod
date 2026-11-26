@@ -83,6 +83,15 @@ DIRECTIVE = (
     "no longer seems worth saying, stay silent.)"
 )
 
+#: BRIEF 646 (planning's ruling): AN AFTERTHOUGHT'S OWN DIRECTIVE. It is not
+#: the robot speaking first: it has just answered him and continues that
+#: answer. `DIRECTIVE` above is every other remark's, byte for byte.
+AFTERTHOUGHT_DIRECTIVE = (
+    "(you have just finished answering him -- continue that answer now with the "
+    "one thing to add, in a sentence or two. If it is no longer worth adding, "
+    "stay silent.)"
+)
+
 #: Every refusal this module can return, so a census can enumerate them rather
 #: than discovering them. The order is the order they are checked in.
 REFUSALS: tuple[str, ...] = (
@@ -191,7 +200,7 @@ def _tts_ok(probe: Callable[[], bool] | None) -> bool:
 
 
 def remark_turn(*, session_id: str = "reachy", agenda_id: str = "",
-                system_context: str | None = None) -> Any:
+                system_context: str | None = None, directive: str = DIRECTIVE) -> Any:
     """The turn a remark is. `trigger` 20, wire priority ambient, no speaker.
 
     `via` stays None, as the inner voice's does: `via` names the channel a PERSON
@@ -203,7 +212,7 @@ def remark_turn(*, session_id: str = "reachy", agenda_id: str = "",
     from ..turn.turns import Turn
 
     return Turn(
-        text=DIRECTIVE,
+        text=directive,
         session_id=session_id,
         trigger=TRIGGER,
         via=None,
@@ -216,7 +225,7 @@ def remark_turn(*, session_id: str = "reachy", agenda_id: str = "",
         wire_priority=AMBIENT_PRIORITY,
         read_only=True,
         #: BRIEF 398: the preamble is an instruction, never a line to say.
-        directives=(DIRECTIVE,),
+        directives=(directive,),
     )
 
 
@@ -229,7 +238,9 @@ async def submit(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
                  hold: Any = None, tts_ok: Callable[[], bool] | None = None,
                  session_id: str = "reachy", agenda_id: str = "", why: str = "",
                  system_context: str | None = None,
-                 now: float | None = None) -> dict[str, Any]:
+                 now: float | None = None,
+                 #: BRIEF 646: an afterthought's own (`AFTERTHOUGHT_DIRECTIVE`).
+                 directive: str = DIRECTIVE) -> dict[str, Any]:
     """Say something first, or say why not. Never raises.
 
     Returns a row with `delivered`, a `reason` on every refusal, and the
@@ -264,7 +275,7 @@ async def submit(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
     #: submitter stays ignorant of them -- it carries the frame and reads nothing in
     #: the reply, so one module decides what the outs ARE.
     turn = remark_turn(session_id=session_id, agenda_id=agenda_id,
-                       system_context=system_context)
+                       system_context=system_context, directive=directive)
     try:
         run_id, admission = await engine.submit(turn)
     except Exception:  # noqa: BLE001 - a failed submit is a refusal, not a crash
@@ -321,6 +332,7 @@ def _record(store: Any, row: dict[str, Any]) -> dict[str, Any]:
 
 
 __all__ = [
+    "AFTERTHOUGHT_DIRECTIVE",
     "DIRECTIVE",
     "REFUSALS",
     "RUNS_WINDOW_S",

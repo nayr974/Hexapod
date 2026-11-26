@@ -81,6 +81,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import dataclasses
+import functools
 import inspect
 import json
 import logging
@@ -728,6 +729,10 @@ class RunEngine:
         #: (`turn.late_context.LateContext`), wired by `brain.app`; None runs
         #: every turn as before.
         self.late_context: Any = None
+        #: BRIEF 646: the afterthought check (`turn.afterthought.Afterthought`),
+        #: wired by `brain.app`: started from `exchange_done`, stopped here when
+        #: another reply becomes certain (`_reply_coming`). None: no check.
+        self.afterthought: Any = None
         #: On every request this engine makes, continuous, burst and the
         #: tool loop's continuation alike. They must agree: `enable_thinking`
         #: adds a +38-token preamble at the HEAD of the system message
@@ -2834,6 +2839,13 @@ class RunEngine:
                 raised = bool(raise_hold(run.run_id))
             except Exception:  # noqa: BLE001 - a yield valve never breaks a reply
                 log.exception("yield: could not raise the reply hold for %s", run.run_id)
+        if raised and self.afterthought is not None:
+            #: BRIEF 646 (decision 216): the afterthought check of an earlier
+            #: exchange is stopped when this reply becomes certain.
+            try:
+                self.afterthought.on_reply_coming(run.run_id)
+            except Exception:  # noqa: BLE001 - an abort never breaks a reply
+                log.exception("afterthought: the stop failed for %s", run.run_id)
         if raised:
             #: DECISION 215: a deferrable Tier B call already out is aborted,
             #: so the GPU the TTS shares is free for this reply. Its owner is
@@ -4759,6 +4771,15 @@ class RunEngine:
                 #: ordinary one, and every other reply is released whole.
                 factory = _directive_hold
             hold = factory() if factory is not None else None
+            #: BRIEF 646: an afterthought's follow-up is judged at the terminal
+            #: (empty, a tag alone, a greeting or farewell, a repeat: dropped).
+            if hold is not None and hasattr(hold, "guard") \
+                    and run.turn.trigger == SOCIAL_TRIGGER and self.afterthought is not None:
+                try:
+                    if self.afterthought.is_follow_up(run.turn):
+                        hold.guard = functools.partial(self.afterthought.guard, run.run_id)
+                except Exception:  # noqa: BLE001 - no guard is the hold as it was
+                    log.debug("afterthought: no guard for %s", run.run_id, exc_info=True)
             self._holds[run.run_id] = hold
         return hold
 

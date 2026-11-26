@@ -6,6 +6,11 @@ A harness, not a test (no `test_` prefix, so pytest does not collect it).
   early   early lookups only: the judgement and its lookups; a result rides
           the tail or answers the model's own call, and is never folded
   fold    early lookups with the fold (645 as it lands)
+  afterthought  (646) early lookups, no fold, and the afterthought check at
+          the reply's end; a yes is offered to the copy's agenda, priced, and
+          its follow-up written by the words job's own frame (a remark turn on
+          the same bench session), then withdrawn
+  both    (646) the fold and the afterthought together
 
 Every turn of every population (`dump.py`) is replayed through THIS TREE's
 `RunEngine` and `ContextAssembler` on a bench session of its own,
@@ -61,7 +66,9 @@ from brain.turn import late_context as late_mod
 from brain.turn.turns import Turn
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
-ARMS = ("today", "early", "fold")
+ARMS = ("today", "early", "fold", "afterthought", "both")
+#: BRIEF 646: the arms that run the afterthought check.
+AFTER_ARMS = ("afterthought", "both")
 BENCH_PREFIX = "bench-645"
 PRIORITY = 2
 LANDING_WAIT_S = 20.0
@@ -148,6 +155,9 @@ class DryGateway:
     async def _run(self, req):
         session = str((req.tags or {}).get("session") or "")
         reply = self.replies.get(session, "All right.")
+        if "A follow-up to what you just said" in json.dumps(req.messages):
+            #: BRIEF 646: the dry words job's follow-up.
+            reply = "Oh, and one more thing."
         for k, part in enumerate(reply.replace(". ", ".\n").splitlines()):
             yield TextDelta(text=part + " ")
             DRY_STREAMING.set()
@@ -160,6 +170,14 @@ class DryGateway:
 
     async def complete_json(self, req):
         content = req.messages[-1]["content"]
+        if req.schema_name == "afterthought":
+            #: BRIEF 646's dry check: an addition when a result is in, else none.
+            found = content.split("Found for this exchange", 1)[-1]
+            line = next((ln.strip("- ") for ln in found.splitlines()[1:]
+                         if ln.startswith("- ")), "")
+            if line:
+                return {"kind": "addition", "gist": line[:120], "agenda_item": False}
+            return {"kind": "none", "gist": "", "agenda_item": False}
         heard = content.rsplit("latest turn:", 1)[-1].strip(' "')
         earlier = [ln.split(":", 1)[1].strip() for ln in content.splitlines()
                    if ln.startswith("- the person:")]
@@ -327,6 +345,67 @@ def first_sentence_at(deltas, t0) -> int | None:
     return None
 
 
+async def afterthought_of(after, engine, store, stamps, session, *,
+                          his_turn_at: float) -> dict | None:
+    """BRIEF 646: the check's record for this turn; for a yes, the item's
+    price against rung 4's cost, twice: WITH the gate's skip of the his-turn
+    damper for an afterthought (`would_speak`, as built) and WITHOUT it
+    (`would_speak_damped`: `W_HIS_TURN` faded linearly over
+    `HIS_TURN_FADE_S` from his turn's submit to the offer, the gate's own
+    arithmetic). The gate's other terms (said, subject, episode, recent act,
+    gain, welcome) are the live room's and are not on the bench, so both are
+    the item's own value against its rung; and the follow-up written by
+    the words job's frame on the same bench session. The item is then
+    withdrawn, so the next turn's check starts from the copy's agenda."""
+    from brain.social.l4 import directive_for, words_frame
+    from brain.social.moment import RUNG_COST
+    from brain.social.submit import remark_turn
+    from brain.turn import afterthought as after_mod
+
+    from mind import agenda
+
+    await after.drain()
+    rec = dict(after.last or {})
+    if rec.get("outcome") != after_mod.OFFERED:
+        return rec or None
+    state = agenda.load(store)
+    row = next((r for r in state.get("items") or () if r.get("id") == rec.get("agenda_id")),
+               None)
+    if row is not None:
+        factor = agenda.cooling_factor(state, row, now=after.now())
+        rec["value"] = round(float(row.get("value") or 0.0) * factor, 3)
+        from brain.social.moment import HIS_TURN_FADE_S, W_HIS_TURN
+
+        cost = RUNG_COST[agenda.RUNG_RAISE]
+        rec["would_speak"] = rec["value"] > cost
+        since = time.monotonic() - float(his_turn_at)
+        damper = W_HIS_TURN * max(0.0, 1.0 - since / HIS_TURN_FADE_S)
+        rec["since_his_turn_s"] = round(since, 2)
+        rec["his_turn_damper"] = round(damper, 3)
+        rec["would_speak_damped"] = rec["value"] - damper > cost
+    kind = str(rec.get("kind") or "")
+    if row is None:
+        return rec
+    #: The words call's subject as production builds it: the decider's
+    #: candidate for the row, through `moment._want_subject` (his turn, the
+    #: reply as spoken, the gist), never a phrase built here.
+    from brain.social.moment import _want_subject
+
+    candidate = agenda.to_candidate(row, now=after.now())
+    frame = words_frame(subject=_want_subject(candidate), origin=after_mod.ORIGIN, why=kind)
+    rec["frame_carries_exchange"] = "You replied, aloud:" in frame
+    run_id, _adm = await engine.submit(remark_turn(session_id=session,
+                                                   agenda_id=str(rec.get("agenda_id") or ""),
+                                                   system_context=frame,
+                                                   directive=directive_for(after_mod.ORIGIN)))
+    await engine.settle(timeout_s=300.0)
+    rec["follow_up"] = "".join(text for _t, text in stamps.t.get(run_id or "", []))
+    rec["follow_up_state"] = stamps.states.get(run_id or "")
+    after.on_onset()
+    await after.drain()
+    return rec
+
+
 async def one_arm(arm, dump, master, out, args, cache) -> None:
     work = pathlib.Path(tempfile.mkdtemp(prefix=f"b645-{arm}-", dir=str(out.parent)))
     db = work / "arm.db"
@@ -363,7 +442,7 @@ async def one_arm(arm, dump, master, out, args, cache) -> None:
         asm = ContextAssembler(REPO / "prompts", count_tokens=approx_tokens,
                                live=LiveBlockSource(store), history=HistorySource(store))
         asm.align(approx_tokens)
-        cls = EarlyOnly if arm == "early" else RunEngine
+        cls = EarlyOnly if arm in ("early", "afterthought") else RunEngine
         engine = cls(store=store, gateway=gateway, assembler=asm, broadcast=stamps,
                      tools=registry, recall=recall_for_turn, priority=PRIORITY,
                      merge_window_s=0.0)
@@ -371,6 +450,17 @@ async def one_arm(arm, dump, master, out, args, cache) -> None:
         engine.late_context = late
         if args.dry:
             gateway.late = late
+        after = None
+        if arm in AFTER_ARMS:
+            from brain.turn import afterthought as after_mod
+
+            #: The bench has no room, no rest and no social layer: somebody is
+            #: in view, awake, in an open conversation, the reply's audio over.
+            after = after_mod.Afterthought(
+                store, gateway, late, hold=lambda: None, resting=lambda: False,
+                in_view=lambda _wall: True, in_conversation=lambda: True)
+            engine.afterthought = after
+            engine.exchange_done = after.exchange
         for population, items in dump["populations"].items():
             if args.populations and population not in args.populations.split(","):
                 continue
@@ -381,6 +471,9 @@ async def one_arm(arm, dump, master, out, args, cache) -> None:
                 if args.dry:
                     gateway.replies[session] = item.get("reply") or "All right."
                     gateway.population = population
+                if after is not None:
+                    after.session_id = session
+                    after.last = None
                 ledger_mark = len(getattr(gateway, "ledger", ()) or ())
                 DRY_STREAMING.clear()
                 asked0, reached0 = cache.asked, cache.reached
@@ -389,6 +482,9 @@ async def one_arm(arm, dump, master, out, args, cache) -> None:
                                                         via="voice", speaker="Ryan"))
                 await engine.settle(timeout_s=300.0)
                 t_end = time.monotonic()
+                follow = await afterthought_of(after, engine, store, stamps, session,
+                                               his_turn_at=t0) \
+                    if after is not None else None
                 windows = []
                 if late is not None:
                     #: Nothing of this turn may still be out when the next starts.
@@ -435,6 +531,9 @@ async def one_arm(arm, dump, master, out, args, cache) -> None:
                         deltas, sends.sent.get(run_id or "", []), t0),
                     "request_sent_ms": [int((t - t0) * 1000)
                                         for t in sends.sent.get(run_id or "", [])],
+                    #: BRIEF 646: the check's verdict, the decider's price and
+                    #: the follow-up as the words job wrote it.
+                    "afterthought": follow,
                 })
                 print(arm, population, i, rows[-1]["first_delta_ms"],
                       (late_row or {}).get("folds"), repr(reply[:80]), flush=True)

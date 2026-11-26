@@ -60,7 +60,7 @@ import contextvars
 import logging
 import re
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -280,8 +280,12 @@ class ExchangeAppraiser:
 
     def __init__(self, store: Any, gateway: Any, *, hold: Callable[[], Any] | None = None,
                  now: Callable[[], float] = time.time, tz: str = DEFAULT_TZ,
-                 session_id: str = "reachy") -> None:
+                 session_id: str = "reachy",
+                 ahead: Callable[[], Awaitable[None]] | None = None) -> None:
         self.store = store
+        #: BRIEF 646: the afterthought check is time-bound and goes first; the
+        #: appraisal is not, and waits for it (`Afterthought.ahead`).
+        self.ahead = ahead
         self.gateway = gateway
         self._hold = hold or (lambda: getattr(gateway, "ambient_hold", None))
         self.now = now
@@ -358,6 +362,9 @@ class ExchangeAppraiser:
     async def _appraise(self) -> dict[str, Any] | None:
         while True:
             await wait_to_start(self._hold())
+            if self.ahead is not None:
+                with contextlib.suppress(Exception):
+                    await self.ahead()
             batch = list(self.pending)
             if not batch:
                 return None

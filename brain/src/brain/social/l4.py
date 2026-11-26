@@ -634,6 +634,31 @@ CAUSE_FRAME = (
 )
 
 
+#: BRIEF 646 (planning's ruling): AN AFTERTHOUGHT'S OWN FRAME, by a branch on
+#: the origin in `words_frame`; every other remark's frame is `WORDS_FRAME`
+#: and the frames after it, byte for byte. The robot is not speaking first:
+#: it has just answered him, and this continues that answer.
+AFTERTHOUGHT_ORIGIN = "afterthought"
+AFTERTHOUGHT_FRAME = (
+    "You have just finished answering him, and what you say now continues that "
+    "answer: one or two sentences, no greeting, no farewell, no emotion tag alone, "
+    "not a new subject. If it is a correction, say plainly what was wrong and what "
+    "is right. And never mention a lookup or a search: say what you know. If it is "
+    "no longer worth adding, reply exactly STAY_SILENT."
+    "\n\nWhat to add, and the exchange it continues:\n  \u201c{subject}\u201d"
+)
+
+
+def directive_for(origin: str) -> str:
+    """The remark turn's directive for this origin: an afterthought's own
+    (`submit.AFTERTHOUGHT_DIRECTIVE`), every other remark's `DIRECTIVE`."""
+    from . import submit as submit_mod
+
+    if str(origin or "") == AFTERTHOUGHT_ORIGIN:
+        return submit_mod.AFTERTHOUGHT_DIRECTIVE
+    return submit_mod.DIRECTIVE
+
+
 def _times(n: int) -> str:
     return "once" if n == 1 else ("twice" if n == 2 else f"{n} times")
 
@@ -676,6 +701,9 @@ def words_frame(*, subject: str = "", origin: str = "", why: str = "",
     -- "because gate" reads as a sentence the model might try to complete.
     """
     quoted = want_text(subject=subject, note=note, store_key=store_key)
+    if str(origin or "") == AFTERTHOUGHT_ORIGIN and quoted:
+        #: BRIEF 646: its own frame, and nothing of the speak-first one.
+        return AFTERTHOUGHT_FRAME.format(subject=quoted)
     if not quoted:
         return WORDS_FRAME + NO_WANT_FRAME
     where = str(origin or "").strip() or "your own reflection"
@@ -907,7 +935,7 @@ async def words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
         engine, store, enabled=enabled, rest_factor=rest_factor, asleep=asleep,
         hold=hold,
         tts_ok=tts_ok, session_id=session_id, agenda_id=agenda_id, why=why,
-        system_context=frame, now=at)
+        system_context=frame, now=at, directive=directive_for(origin))
     if not sent.get("delivered"):
         #: E2's own refusal, carried through with ITS reason rather than renamed:
         #: `resting`, `speaking`, `run_in_flight`, `tts_down`, `busy`. A census that
@@ -936,6 +964,18 @@ async def words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
     #: call the engine's `RemarkHold` made at this run's terminal a moment ago
     #: (`app.py` wires it `speakable`). So the row below and what the speaker
     #: received cannot disagree: one function, two callers.
+    if str(origin or "") == AFTERTHOUGHT_ORIGIN:
+        #: BRIEF 646: the hold dropped this follow-up at its terminal (empty, a
+        #: tag alone, a greeting or farewell, a repeat): nothing was spoken,
+        #: and it is recorded as the drop it was, never as words.
+        from ..turn.afterthought import dropped
+
+        reason = dropped(run_id)
+        if reason:
+            return _record(store, rows.L4_WORDS, gate, ts=at, admitted=True,
+                           reason=f"afterthought_{reason}", run_id=run_id, who=who,
+                           call_ms=call_ms, subject_chars=len(subject or ""),
+                           origin=origin, want=want)
     outcome_kind, rung = remark_verdict(text)
     if outcome_kind == OVERLONG:
         #: **THE REPLY WAS A DELIBERATION AND NOBODY HEARD IT.** The hold

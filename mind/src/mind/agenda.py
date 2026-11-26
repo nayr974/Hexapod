@@ -257,8 +257,19 @@ SHELF_LIFE_S: dict[str, float] = {
     #: robot just saw (`brain.mind_loop.notice`, its one writer); said later it
     #: is about nothing, and an ordinary one simply ages out unsaid.
     "notice": 120.0,
+    #: BRIEF 646: A MINUTE, the planning session's figure (spec section 6). An
+    #: afterthought adds to the reply just given; past the exchange's moment
+    #: it is about nothing, is dropped, and its result stays kept for his next
+    #: turn (`brain.turn.afterthought`, its one writer).
+    "afterthought": 60.0,
 }
 DEFAULT_SHELF_LIFE_S = DAY_S
+#: BRIEF 646: the cooling key every afterthought carries (`Item.topic_key`):
+#: ONE topic, so a follow-up he leaves unanswered cools the next follow-up
+#: whatever it is about. Spelled here, its one speller; the writer
+#: (`brain.turn.afterthought`) reads it.
+AFTERTHOUGHT_ORIGIN = "afterthought"
+AFTERTHOUGHT_TOPIC_KEY = cooling.topic_key("afterthought follow-up to its own reply")
 #: BRIEF 380 (3): the reaction origin, its shelf, and how long a spent one is
 #: kept. `mind.say.reaction_item` is its one writer; `brain.mind_loop.say.
 #: offer_reaction` its one caller, from a scene pass of the inner life.
@@ -378,6 +389,12 @@ VALUE_BY_ORIGIN: dict[str, float] = {
     #: said is worth what a promise is and the tenth sight of the mug is worth
     #: nothing; this entry declares the origin and is its `item_want` scale.
     "notice": 12.0,
+    #: BRIEF 646: ELEVEN, A CORRECTION'S, the top of its kinds. The writer
+    #: (`brain.turn.afterthought.VALUE_BY_KIND`) prices each item by its kind,
+    #: a correction most (11), an addition less (9), a question least (7);
+    #: this entry declares the origin and is its `item_want` scale, under an
+    #: intention's 12 (a promise).
+    "afterthought": 11.0,
 }
 DEFAULT_VALUE = 4.0
 #: Design section 7: "an obligation 30" -- "value enough to clear any availability
@@ -1223,7 +1240,11 @@ def sweep(state: dict[str, Any], *, now: float, tz: str = DEFAULT_TZ) -> list[st
                             and (k in live_ids or now - float(v) < RAISE_KEPT_S)}
     #: TASK 310: the cooling table is bounded the same way -- by what is still
     #: live or still being watched, never by the life of the process.
-    cooling.prune(state, [str(r.get("topic_key") or "") for r in kept])
+    #: BRIEF 646: and the afterthought's one key, which every follow-up shares
+    #: and none outlives by more than its minute: it is the follow-ups' own
+    #: record of going unanswered, so it is kept between them.
+    cooling.prune(state, [*(str(r.get("topic_key") or "") for r in kept),
+                          AFTERTHOUGHT_TOPIC_KEY])
     return dropped
 
 
@@ -2637,6 +2658,8 @@ __all__ = [
     "item_want",
     "INVITED_AT_KEY",
     "INVITED_ORIGIN",
+    "AFTERTHOUGHT_ORIGIN",
+    "AFTERTHOUGHT_TOPIC_KEY",
     "invited_pick",
     "mark_invited",
     "person_pressure",
