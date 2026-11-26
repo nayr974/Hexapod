@@ -324,7 +324,7 @@ def test_resting_comes_from_the_writers_own_key(seeded):
 
     quiet = overview_views.overview(seeded)["quiet"]
     assert quiet["resting"] is True
-    assert quiet["resting_at"] == "2026-09-25T10:00:00.000Z"
+    assert quiet["rest_looked_at"] == "2026-09-25T10:00:00.000Z"
 
 
 def test_a_resting_false_row_is_a_VALUE_and_not_an_absence(seeded):
@@ -663,9 +663,13 @@ def test_the_additions_removed_and_renamed_nothing(seeded):
         "think": {"preoccupation", "rhythm_cell"},
         "act": {"runs_today", "last_run_state", "muted", "robot_app"},
         "remember": {"becoming_date", "episodes_n", "people_n"},
-        "quiet": {"engagement", "resting", "resting_at", "muted", "addressing",
+        "quiet": {"engagement", "resting", "rest_looked_at", "muted", "addressing",
                   "addressed_by", "overheard_since_open"},
     }
+    #: THE ONE RENAME (brief 649 slice 5): `quiet.resting_at` was never since
+    #: when, so it is served under what it is and the old name says why.
+    assert "resting_at" not in body["quiet"]
+    assert "rest_looked_at" in body["absent"]["quiet.resting_at"]
     for domain, fields in was.items():
         assert fields <= set(body[domain]), fields - set(body[domain])
         assert set(body[domain]) == fields | set(NEW_FIELDS.get(domain, ())), (

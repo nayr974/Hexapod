@@ -866,12 +866,12 @@ function strip(o) {
   const rest = o && o.quiet ? o.quiet.resting : undefined;
   set("#c-rest", rest === true ? "resting" : rest === false ? "awake" : "rest —",
       //: SLICE 5, A FAULT MET WHILE BUILDING REST AND SLEEP: this read "since"
-      //: and `resting_at`, which is the rest-beat job's own stamp. That job
+      //: and `resting_at` (now `rest_looked_at`), the rest-beat job's own stamp. That job
       //: rewrites its row on every ten-second run, so the stamp is when it
       //: last LOOKED and was never more than seconds old. Since when is on
       //: the card, from the row that first shows the state.
       rest === null || rest === undefined ? why("quiet.resting")
-        : "as the mind last looked" + (o.quiet.resting_at ? ", " + o.quiet.resting_at : "")
+        : "as the mind last looked" + (o.quiet.rest_looked_at ? ", " + o.quiet.rest_looked_at : "")
           + "; since when is on Feel \u203a Rest and sleep", "");
 }
 $("#pause").addEventListener("click", () => hub.setPaused(!hub.paused));
@@ -4388,8 +4388,11 @@ const labelOf = v => (typeof v === "string" && v && isLabel(v) ? v : null);
 function dayTable(counts, cols) {
   const evs = (counts && counts.events) || {}, first = evs[cols[0][0]] || {};
   const days = Object.keys(first.by_day || {}).sort().reverse();
-  return table(["day (UTC)"].concat(cols.map(c => c[1])), days, (day, c) => {
-    if (c === "day (UTC)") return el("td", { class: "mono" }, day);
+  //: The day the brain counted on (`counts.day`): UTC's, or the robot's own
+  //: (04:00 to 04:00 local) where a card's other figure is a robot-day count.
+  const head = counts && counts.day === "robot" ? "robot day" : "day (UTC)";
+  return table([head].concat(cols.map(c => c[1])), days, (day, c) => {
+    if (c === head) return el("td", { class: "mono" }, day);
     const e = evs[cols.find(x => x[1] === c)[0]], n = e ? e.by_day[day] : undefined;
     return el("td", { class: "mono" }, n === undefined ? "—" : n + (e.capped && day === e.floor_day ? "+" : ""));
   });
@@ -4570,6 +4573,8 @@ function speakingBody(d) {
       tile("acts today", num(s.acts_today)), tile("how they landed, today", num(s.outcomes_today)),
       tile("occasions today", num(s.occasions_today)), tile("declines today", num(s.declines_today)),
       tile("wants held", m ? m.held_n : "—"), tile("openness", (m && m.openness) || "—")),
+    (v.counts || {}).day === "robot" ? el("p", { class: "note dim2" }, "Today here is the robot's own day, "
+      + "04:00 to 04:00 local, the day its declines are counted on.") : null,
     el("h3", null, "its last act of its own"),
     bid ? el("div", null,
       el("p", null, badge(num(bid.kind)), " ", ageOr(bid.age_s), bid.who ? " toward " + bid.who : "",

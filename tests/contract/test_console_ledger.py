@@ -48,14 +48,34 @@ def _row(store: Any, source: str, payload: dict[str, Any]) -> int:
     return store.append("ledger", {"source": source, "json": payload}, writer=WRITER)
 
 
+class ShutGate:
+    """The composite gate, shut, and REFUSING to be queued on: a route that
+    skipped its shed check and waited would otherwise hang the test that
+    patches `locked()` (a real `Semaphore` then waits for ever), not fail it."""
+
+    def locked(self) -> bool:
+        return True
+
+    async def __aenter__(self) -> None:
+        raise AssertionError("a read queued behind the gate instead of shedding")
+
+    async def __aexit__(self, *exc: object) -> None:
+        return None
+
+
 def _busy_body(store: Any, poses: int = 60) -> dict[str, list[int]]:
     """A gateway source as the robot leaves it: a few rows a person asks
     about, then a run of the body's own telemetry on top of them."""
     ids: dict[str, list[int]] = {"gate": [], "doa": [], "dropped": [], "asleep": []}
     for index in range(3):
         ids["gate"].append(_row(store, "gateway", {
-            "kind": "gate", "admit": index != 1, "gate": "addressing",
-            "reason": "name", "trace": ["addressing"], "ms": 1.0}))
+            #: `turn/gates.py:_record`'s shape: `gate` is the deciding verdict,
+            #: `reason` its prose, `trace` each gate's verdict in order.
+            "kind": "gate", "admit": index != 1,
+            "gate": "addressing:name" if index != 1 else "rest:asleep",
+            "reason": "" if index != 1 else "asleep: only its name wakes it",
+            "trace": ["rest:awake", "addressing:name"] if index != 1 else ["rest:asleep"],
+            "ms": 1.0}))
         ids["doa"].append(_row(store, "gateway", {
             "event": "body.doa", "doa_deg": 10.0 * index, "doa_confidence": 0.5}))
         ids["dropped"].append(_row(store, "gateway", {
@@ -508,22 +528,7 @@ def test_the_count_sheds_and_the_page_does_not(
     from brain.console import api as apimod
 
     _busy_body(seeded, poses=5)
-
-    class _Shut:
-        """A gate that is shut and REFUSES to be queued on: a route that
-        skipped the shed check and waited would otherwise hang this test
-        (a real `Semaphore` waits for ever on `locked()`), not fail it."""
-
-        def locked(self) -> bool:
-            return True
-
-        async def __aenter__(self) -> None:
-            raise AssertionError("the count queued behind the gate instead of shedding")
-
-        async def __aexit__(self, *exc: object) -> None:
-            return None
-
-    monkeypatch.setattr(apimod, "_overview_gate", _Shut())
+    monkeypatch.setattr(apimod, "_overview_gate", ShutGate())
     shed = client.get("/api/ledger?source=gateway&event=body.doa&days=1", headers=auth())
     assert shed.status_code == 503
     assert shed.json()["error"]["detail"]["retry_after_s"] == 1

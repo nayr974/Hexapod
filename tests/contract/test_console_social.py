@@ -124,10 +124,10 @@ def test_every_name_a_view_reads_is_its_writers_own() -> None:
     the constant of the module that writes it, each event is found spelled in
     that module's file and is a name `/api/ledger` would take, and the list
     above is exactly what the views read."""
-    from brain import row_keys
     from brain.social import last_bid, moment, own_line, question_floor, rows
     from brain.turn import gates
 
+    from brain import row_keys
     from mind import agenda, cooling, say
 
     assert social_views.SOURCE == rows.SOURCE == agenda.LEDGER_SOURCE == cooling.LEDGER_SOURCE
@@ -261,8 +261,9 @@ def test_the_agenda_is_the_deciders_order_with_what_holds_each_item(seeded: Any)
     """Every item, in `agenda.by_want`'s order, priced by the agenda's own
     functions; an item a raise still presses on says so in the decider's own
     word; a `social` row's `agenda_ref` resolves to its item."""
-    from mind import agenda
     from mind.candidates import ref_for
+
+    from mind import agenda
 
     now = _clock(seeded)
     ids = _an_agenda(seeded, now)
@@ -465,7 +466,6 @@ def test_the_deciders_state_is_aged_from_its_own_stamp(seeded: Any) -> None:
     the row's day is the robot's day now. The last bid's words are on the
     answer for the page and in no summary field."""
     from brain.social import moment, rows
-
     from mind.common import DEFAULT_TZ
     from mind.reach_out import robot_day
 
@@ -566,8 +566,10 @@ def test_each_gate_decision_is_a_sentence_and_the_empty_room_rule_is_marked(
     #: the three under the body's telemetry among them.
     day = got["today"]
     assert (day["taken"], day["left"], day["nobody_in_view"]) == (4, 3, 1)
-    assert day["left_by_verdict"] == {"addressing": 1, "addressing:nobody-visible": 1,
-                                      "rest:asleep": 1}
+    #: Every verdict is `<gate>:<word>`, as the gate writes it: the busy
+    #: body's drop is a `rest:asleep` (its fixture once said bare `addressing`,
+    #: the plan's swap of `gate` and `reason`).
+    assert day["left_by_verdict"] == {"addressing:nobody-visible": 1, "rest:asleep": 2}
     assert day["capped"] is False and got["scan"]["capped"] is False
 
 
@@ -941,7 +943,9 @@ def test_the_four_routes_answer_behind_the_token(client: Any, seeded: Any) -> No
             assert key in body, (route, key)
         assert body["limit"] == 3
         if "counts" in wanted:
-            assert body["counts"]["days"] == 2 and body["counts"]["day"] == "utc"
+            #: Speaking up counts on the robot's day, as its declines are.
+            day = "robot" if route == "/api/social/speaking_up" else "utc"
+            assert body["counts"]["days"] == 2 and body["counts"]["day"] == day, route
     assert len(client.get("/api/mind/agenda", headers=auth()).json()["items"]) == 3
     spoke = client.get("/api/social/speaking_up?limit=2", headers=auth()).json()
     assert len(spoke["decisions"]) == 2
@@ -965,7 +969,9 @@ def test_the_routes_shed_rather_than_queue(
     behind them; released, the next read is answered."""
     from brain.console import api as apimod
 
-    monkeypatch.setattr(apimod._overview_gate, "locked", lambda: True)
+    from .test_console_ledger import ShutGate
+
+    monkeypatch.setattr(apimod, "_overview_gate", ShutGate())
     for route in ROUTES:
         shed = client.get(route, headers=auth())
         assert shed.status_code == 503, route
@@ -1003,3 +1009,48 @@ def test_the_contract_carries_the_four_routes_and_their_bounds() -> None:
         assert f"**{value}**" in body, value
     for scanned in (social_views.GATE_COUNT_ROWS, social_views.CURIOSITY_SCAN):
         assert f"{scanned:,}" in body, scanned
+
+
+def test_speaking_up_counts_its_acts_on_the_day_its_declines_are_counted_on(seeded: Any) -> None:
+    """ONE CARD, ONE DAY. `declines_today` is the moment's own robot-day count
+    (`state.social.declines`, 04:00 to 04:00 local) and no ledger row recounts
+    it per UTC day, so the card's acts are counted on the robot's day too,
+    and the answer says so. The arm's day is its own row's, read back."""
+    from mind.common import DEFAULT_TZ
+    from mind.reach_out import robot_day
+
+    _led(seeded, social_views.SOURCE, {"event": social_views.ACT_EVENT})
+    now = _clock(seeded)
+    got = social_views.speaking_up(seeded, now=now)
+    assert got["counts"]["day"] == "robot"
+    assert got["counts"]["to"] == robot_day(now, DEFAULT_TZ)
+    assert got["summary"]["acts_today"] == 1
+    assert ledger_views.robot_day_of(_iso(now)) == robot_day(now, DEFAULT_TZ)
+    assert ledger_views.counts(seeded, social_views.SOURCE, (social_views.ACT_EVENT,), 1,
+                               now=now)["day"] == "utc"
+
+
+def test_a_robot_day_count_is_on_the_robot_day_where_the_two_days_part(seeded: Any) -> None:
+    """The robot's day (04:00 to 04:00 local) and UTC's part for some hours
+    of every day. The arm's `now` is found from its own row's stamp: the
+    first hour at or after it where the two days differ, so the arm tests the
+    parting whatever the clock says when it runs."""
+    from mind.common import DEFAULT_TZ
+    from mind.reach_out import robot_day
+
+    _led(seeded, social_views.SOURCE, {"event": social_views.ACT_EVENT})
+    at = _clock(seeded)
+    utc_day = lambda t: time.strftime("%Y-%m-%d", time.gmtime(t))  # noqa: E731
+    now = next(at + h * 3600.0 for h in range(48)
+               if utc_day(at + h * 3600.0) != robot_day(at + h * 3600.0, DEFAULT_TZ))
+    robot = ledger_views.counts(seeded, social_views.SOURCE, (social_views.ACT_EVENT,), 2,
+                                now=now, robot_day=True)
+    utc = ledger_views.counts(seeded, social_views.SOURCE, (social_views.ACT_EVENT,), 2,
+                              now=now)
+    assert (robot["day"], robot["to"]) == ("robot", robot_day(now, DEFAULT_TZ))
+    assert (utc["day"], utc["to"]) == ("utc", utc_day(now))
+    assert robot["to"] != utc["to"]
+    #: The row is counted on its own robot day in the one, its UTC day in the other.
+    assert robot["events"][social_views.ACT_EVENT]["by_day"].get(
+        robot_day(at, DEFAULT_TZ)) == 1
+    assert utc["events"][social_views.ACT_EVENT]["by_day"].get(utc_day(at)) == 1

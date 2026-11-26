@@ -1528,7 +1528,8 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         `social.declines`, `social.last_bid`, `social.own_line`) and its rows
         (`social.act`, `social.outcome`, `social.submit`, `social.initiate`),
         each as a sentence built from the row's own closed words; the small
-        decision model's rows; changes of openness; a count per UTC day."""
+        decision model's rows; changes of openness; a count per ROBOT day
+        (04:00 to 04:00 local), the day its declines are counted on."""
         return await _social_view(request, social_views.speaking_up)
 
     @router.get("/social/addressing", summary="was that for me, in full")

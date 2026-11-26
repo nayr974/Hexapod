@@ -96,12 +96,12 @@ def test_every_name_a_view_reads_is_its_writers_own() -> None:
     """THE PLAN'S NAMES WERE LEADS. Each state key, source and event is held
     equal to the constant of the module that writes it, and each event is a
     name `/api/ledger` would take."""
-    from brain import row_keys
     from brain.body import mute, rest_watch, telemetry
     from brain.console import api as apimod
     from brain.mind_loop import loop
     from brain.turn import gates
 
+    from brain import row_keys
     from mind import residents
 
     assert rest_views.REST_STATE == gates.REST_STATE_KEY == residents.REST_ROW
@@ -760,7 +760,9 @@ def test_the_routes_shed_rather_than_queue(
     shares and answers 503 rather than wait; released, it answers."""
     from brain.console import api as apimod
 
-    monkeypatch.setattr(apimod._overview_gate, "locked", lambda: True)
+    from .test_console_ledger import ShutGate
+
+    monkeypatch.setattr(apimod, "_overview_gate", ShutGate())
     for route in ROUTES:
         shed = client.get(route, headers=auth())
         assert shed.status_code == 503, route

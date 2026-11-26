@@ -3416,7 +3416,8 @@ def test_the_day_ribbon_is_the_servers_stretches_drawn_to_scale(
     #: Nothing on the page works out a state or a since-when for itself.
     for fn in ("function restUnder(", "function restBody(", "function dayRibbon("):
         body = _fn(script, fn)
-        for own in ("rest_beats", "resting_at", ">= 0.4", "REST_DEEP", ".resting"):
+        for own in ("rest_beats", "resting_at", "rest_looked_at", ">= 0.4", "REST_DEEP",
+                    ".resting"):
             assert own not in body, f"{fn} derives a state from {own}"
     under = _fn(script, "function restUnder(")
     assert 'n.since_at_least ? "over " : ""' in under and "agoS(n.since_age_s)" in under
@@ -3438,6 +3439,7 @@ def test_the_top_bar_no_longer_says_since_about_the_jobs_last_look(script: str) 
     `test_console_rest.py`), so the stamp is when it last looked."""
     strip_ = _fn(script, "function strip(")
     assert '"since " + o.quiet.resting_at' not in strip_
+    assert "o.quiet.resting_at" not in strip_ and "o.quiet.rest_looked_at" in strip_
     assert '"as the mind last looked"' in strip_
     assert "since when is on Feel" in strip_
 

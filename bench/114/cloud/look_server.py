@@ -53,8 +53,12 @@ if SEED:
  # gate trace used to drown in.
  def gw(payload):
      store.append("ledger", {"source": "gateway", "json": payload}, writer="c1-look")
+ # A gate row as `turn/gates.py:_record` writes it: `gate` is the deciding
+ # VERDICT (`decision.which`, `<gate>:<word>`), `reason` its prose, `trace`
+ # each gate's verdict in order (a live drop, gx10-1 2026-11-26).
  gw({"kind": "gate", "session_id": "reachy", "speaker": None, "trigger": "voice", "admit": False,
-     "gate": "addressing", "reason": "addressing:nobody-visible", "trace": ["rest", "addressing"],
+     "gate": "addressing:nobody-visible", "reason": "not addressed to the robot; stored as overheard",
+     "trace": ["rest:awake", "addressing:nobody-visible"],
      "modes": {"rest": "enforce", "floor": "shadow", "addressing": "enforce"}, "detail": {},
      "rest": {"w": 0.8, "resting": False}, "ms": 1.2})
  gw({"event": "turn_dropped", "session_id": "reachy", "reason": "addressing", "phase_idle": True,

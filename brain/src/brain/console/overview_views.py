@@ -1119,14 +1119,13 @@ def overview(store: Any, *, now: float | None = None,
     quiet = {
         "engagement": None,
         "resting": bool(resting) if isinstance(resting, bool) else None,
-        #: BRIEF 649 SLICE 5, A FAULT RECORDED AND THE FIELD LEFT AS IT IS: this
-        #: is NOT since when. `mind/residents.py:rest_beats` rewrites its row on
-        #: every run of its ten-second job, so `at` is when the job last
-        #: looked. The page's rest chip said "since" about it and no longer
-        #: does; since when is `now.since_ts` on `GET /api/body/rest`
-        #: (`rest_views.rest`), the stamp of the `body.rest` row that first
-        #: shows the state.
-        "resting_at": beats.get("at") if isinstance(beats.get("at"), str) else None,
+        #: BRIEF 649 SLICE 5, RENAMED FROM `resting_at`, which it never was:
+        #: `mind/residents.py:rest_beats` rewrites its row on every run of its
+        #: ten-second job, so `at` is when the job last LOOKED. The old name
+        #: keeps an `absent` entry saying so. Since when is `now.since_ts` on
+        #: `GET /api/body/rest` (`rest_views.rest`), the stamp of the
+        #: `body.rest` row that first shows the state.
+        "rest_looked_at": beats.get("at") if isinstance(beats.get("at"), str) else None,
         "muted": act["muted"],
         "addressing": (addressing_row.get("state")
                        if isinstance(addressing_row.get("state"), str) else None),
@@ -1166,8 +1165,12 @@ def overview(store: Any, *, now: float | None = None,
             )
     if quiet["resting"] is None:
         absent["quiet.resting"] = "state mind.rest_beats has no row yet"
-    if quiet["resting_at"] is None:
-        absent["quiet.resting_at"] = (
+    absent["quiet.resting_at"] = (
+        "renamed `quiet.rest_looked_at` (brief 649 slice 5): it is when the "
+        "rest-beat job last looked, rewritten every ten seconds, and was never "
+        "since when; since when is `now.since_ts` on GET /api/body/rest")
+    if quiet["rest_looked_at"] is None:
+        absent["quiet.rest_looked_at"] = (
             "state mind.rest_beats has no row yet"
             if quiet["resting"] is None
             else "state mind.rest_beats carries no `at` stamp"

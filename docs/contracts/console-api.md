@@ -92,7 +92,7 @@ its source and its null reason in "The map's figures" below:
 | `think` | `preoccupation`, `rhythm_cell`<br>*(added)* `agenda_n`, `agenda_superseded_n`, `agenda_want`, `thought_age_s`, `thought_trigger`, `noticed_n`, `noticed_day`, `goals_n`, `beliefs_n`, `intentions_n`, `questions_n`, `last_pass_state`, `last_pass_age_s` |
 | `act` | `runs_today`, `last_run_state`, `muted`, `robot_app`<br>*(added)* `gaze_who`, `gaze_policy`, `head_gap_deg`, `pose_age_s`, `body_app`, `body_status_age_s`, `head_moving_ticks`, `head_clamped_ticks`, `speaking`, `spoke_age_s`, `last_turn_age_s`, `replies_attempted`, `replies_heard`, `replies_capped`, `tool_calls_today`, `tool_errors_today`, `tool_calls_capped` |
 | `remember` | `becoming_date`, `episodes_n`, `people_n`<br>*(added)* `night_date`, `night_steps`, `night_ok`, `night_failed` |
-| `quiet` | `engagement`, `resting`, `resting_at`, `muted`, *(task 228)* `addressing`, `addressed_by`, `overheard_since_open` |
+| `quiet` | `engagement`, `resting`, `rest_looked_at` *(649 slice 5: was `resting_at`)*, `muted`, *(task 228)* `addressing`, `addressed_by`, `overheard_since_open` |
 
 The table above is **task 112 B.5's** list, not B.1's. B.5 checked every field
 against its writer and the list changed: `think.route_last` and
@@ -106,8 +106,8 @@ their `absent` entries (`think.route_last` has one) so a reader who asks for the
 old name is told why it is not there. Asserted field by field in
 `tests/contract/test_console_overview.py`.
 
-*(brief 649 slice 5, a fault recorded and not a field changed.)*
-`quiet.resting_at` is `mind.rest_beats`' own `at`, and
+*(brief 649 slice 5, a field renamed.)* `quiet.resting_at` is now
+`quiet.rest_looked_at`, and the old name answers in `absent` with why. It is `mind.rest_beats`' own `at`, and
 `mind/residents.py:rest_beats` rewrites that row on **every** run of its
 ten-second job: it is when the job last looked, never when the robot fell
 asleep or woke. The page's rest chip said "since" about it and no longer
@@ -376,7 +376,10 @@ closed words and numbers: the reason is the field the row carries (`why`,
 on the row beside it for the page. `snaps` is the `social.decision` rows;
 `openness` the changes; `moment` the decider's state with its durations aged
 from the row's own stamp; `declines` the robot-day's declines before the gate
-was asked, `current` only while the row's day is the robot's day now.
+was asked, `current` only while the row's day is the robot's day now. So
+that one card says one day, this route's `counts` (and the summary's
+`*_today`) are on that same robot day, 04:00 to 04:00 local, and say so
+(`counts.day: "robot"`); every other count route is UTC's (`"utc"`).
 
 `GET /api/social/addressing` reads `social.addressing`,
 `social.question_left` and `social.moment`'s `withdrawn`. `decisions` is the

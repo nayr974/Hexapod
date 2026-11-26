@@ -109,10 +109,10 @@ def test_every_name_a_view_reads_is_its_writers_own() -> None:
     to its writer's constant; each event is found spelled in the file that
     writes it and is a name `/api/ledger` would take; and the list above is
     exactly what the views read."""
-    from brain import row_keys as brain_keys
     from brain.console import perception_views
     from brain.integrations import base
 
+    from brain import row_keys as brain_keys
     from mind import music
     from perception import row_keys as keys
 
@@ -440,10 +440,10 @@ def test_musics_day_is_the_scrobblers_own_through_the_rows_it_wrote(
     again (no row), then reads the zone stopped. The view asks the
     scrobbler's own readers: `playing` for now, `played` for the robot's day."""
     from brain.integrations.base import IntegrationStatus
-
-    from mind import daynotes, music
     from mind.common import DEFAULT_TZ
     from mind.reach_out import robot_day
+
+    from mind import daynotes, music
 
     #: The middle of the robot's own day (04:00 to 04:00, the scrobbler's
     #: selection), so the tracks below are in one day whenever this is run.
@@ -702,7 +702,9 @@ def test_the_routes_shed_rather_than_queue(
         client: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     from brain.console import api as apimod
 
-    monkeypatch.setattr(apimod._overview_gate, "locked", lambda: True)
+    from .test_console_ledger import ShutGate
+
+    monkeypatch.setattr(apimod, "_overview_gate", ShutGate())
     for route in ROUTES:
         shed = client.get(route, headers=auth())
         assert shed.status_code == 503, route

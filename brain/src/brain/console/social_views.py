@@ -241,8 +241,9 @@ def _events(store: Any, events: Sequence[str], limit: int, absent: dict[str, str
         return None
 
 
-def _counts(store: Any, events: Sequence[str], days: int, now: float) -> dict[str, Any]:
-    return ledger_views.counts(store, SOURCE, events, days, now=now)
+def _counts(store: Any, events: Sequence[str], days: int, now: float, *,
+            robot_day: bool = False) -> dict[str, Any]:
+    return ledger_views.counts(store, SOURCE, events, days, now=now, robot_day=robot_day)
 
 
 def _today(counts: Mapping[str, Any], event: str) -> int | None:
@@ -379,9 +380,10 @@ def agenda(store: Any, *, limit: int = ROWS_DEFAULT, days: int = DAYS_DEFAULT,
            now: float | None = None) -> dict[str, Any]:
     """What it means to bring up: every item in the decider's order, what was
     raised and how he answered, and what is cooling. The plan's 7.3."""
+    from mind.candidates import ref_for
+
     from mind import agenda as agenda_mod
     from mind import cooling as cooling_mod
-    from mind.candidates import ref_for
 
     now = _now(now)
     absent: dict[str, str] = {}
@@ -677,7 +679,11 @@ def speaking_up(store: Any, *, limit: int = ROWS_DEFAULT, days: int = DAYS_DEFAU
                   "sentence": snap_sentence(r["json"] if isinstance(r.get("json"), Mapping)
                                             else {}),
                   "json": r.get("json")} for r in snaps]
-    counts = _counts(store, DECISION_EVENTS, days, now)
+    #: ONE CARD, ONE DAY: the declines are the moment's own robot-day count
+    #: (`MomentTask._robot_day`, 04:00 to 04:00 local), and no ledger row can
+    #: recount them per UTC day, so the card's acts, outcomes and occasions
+    #: are counted on the robot's day too, and the answer says so (`day`).
+    counts = _counts(store, DECISION_EVENTS, days, now, robot_day=True)
     declines = _declines(states.get(DECLINES_STATE), now)
     newest = (decisions or [None])[0]
     return {
@@ -1009,10 +1015,11 @@ def questions(store: Any, *, limit: int = ROWS_DEFAULT, days: int = DAYS_DEFAULT
     """The questions it keeps for him, every open curiosity by how it will be
     settled, what it has worked out for itself, and what he answered. The
     plan's 7.10."""
+    from mind.seen_activity import is_null_mint
+
     from mind import agenda as agenda_mod
     from mind import curiosity as curiosity_mod
     from mind import pursuit, residents
-    from mind.seen_activity import is_null_mint
 
     now = _now(now)
     absent: dict[str, str] = {}

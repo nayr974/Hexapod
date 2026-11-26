@@ -571,9 +571,10 @@ def music(store: Any, *, limit: int = ROWS_DEFAULT, days: int = DAYS_DEFAULT,
     """Playing or not, the last track and when, the day's listening, the last
     night's summary and whether the music service is reachable. The plan's
     7.8."""
-    from mind import music as music_mod
     from mind.common import DEFAULT_TZ
     from mind.reach_out import robot_day
+
+    from mind import music as music_mod
 
     from .overview_views import _Held
 

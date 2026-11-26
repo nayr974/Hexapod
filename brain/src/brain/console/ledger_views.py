@@ -282,8 +282,13 @@ def _epoch(value: Any) -> float | None:
         return None
 
 
+def _utc_day(stamp: str) -> str:
+    """A stamp's UTC day: the store's stamps are UTC, so its first ten."""
+    return stamp[:10]
+
+
 def _count_event(store: Any, source: str, event: str, window: list[str],
-                 now: float) -> dict[str, Any]:
+                 now: float, day_of: Any = _utc_day) -> dict[str, Any]:
     """One event's rows per day of `window` (oldest day first), newest back."""
     by_day = dict.fromkeys(window, 0)
     first = window[0]
@@ -298,15 +303,16 @@ def _count_event(store: Any, source: str, event: str, window: list[str],
         for row in page:
             stamp = str(row["ts"] or "")
             newest = newest or stamp
-            if stamp[:10] < first:
+            day = day_of(stamp) if stamp else ""
+            if day < first:
                 left = True
                 break
             scanned += 1
             oldest = stamp
             #: A stamp past today (a clock that stepped back since) is in no
             #: day of the window and is counted in none.
-            if stamp[:10] in by_day:
-                by_day[stamp[:10]] += 1
+            if day in by_day:
+                by_day[day] += 1
         if len(page) < want:
             break
         cursor = int(page[-1]["id"])
@@ -314,7 +320,7 @@ def _count_event(store: Any, source: str, event: str, window: list[str],
     #: day it stopped in is a floor, and the days before that were not reached
     #: and are left out. A zero there would say nothing happened.
     capped = scanned >= COUNT_SCAN and not left
-    floor_day = oldest[:10] if capped and oldest else None
+    floor_day = day_of(oldest) if capped and oldest else None
     if floor_day is not None:
         by_day = {day: n for day, n in by_day.items() if day >= floor_day}
     at = _epoch(newest)
@@ -333,29 +339,43 @@ def _count_event(store: Any, source: str, event: str, window: list[str],
     }
 
 
+def robot_day_of(stamp: str) -> str:
+    """A stamp's ROBOT day (`mind.reach_out.robot_day`: 04:00 to 04:00 in the
+    robot's zone), the day `state.social.declines` is counted on."""
+    from mind.common import DEFAULT_TZ
+    from mind.reach_out import robot_day
+
+    at = _epoch(stamp)
+    return "" if at is None else robot_day(at, DEFAULT_TZ)
+
+
 def counts(store: Any, source: str, events: Sequence[str], days: int, *,
-           now: float | None = None) -> dict[str, Any]:
+           now: float | None = None, robot_day: bool = False) -> dict[str, Any]:
     """Rows per UTC day for each event, over the last `days` days, today last.
 
     UTC's day, the one `/api/overview`'s `runs_today` has always meant; the
-    answer says so (`day`). An event whose read failed is `null` under
-    `events` with its reason under `unread`, never a zero.
+    answer says so (`day`). `robot_day` counts on the robot's own day instead
+    (`robot_day_of`), for a card whose other figure is a writer's robot-day
+    count, so one card says one day. An event whose read failed is `null`
+    under `events` with its reason under `unread`, never a zero.
     """
     now = float(now if now is not None else _dt.datetime.now(_dt.UTC).timestamp())
-    today = _dt.datetime.fromtimestamp(now, _dt.UTC).date()
+    day_of = robot_day_of if robot_day else _utc_day
+    today = _dt.date.fromisoformat(day_of(_dt.datetime.fromtimestamp(
+        now, _dt.UTC).isoformat().replace("+00:00", "Z")))
     window = [(today - _dt.timedelta(days=back)).isoformat()
               for back in range(days - 1, -1, -1)]
     out: dict[str, Any] = {}
     unread: dict[str, str] = {}
     for event in events:
         try:
-            out[event] = _count_event(store, source, event, window, now)
+            out[event] = _count_event(store, source, event, window, now, day_of)
         except Exception as exc:  # noqa: BLE001 - a card shows what it can and says the rest
             log.warning("console: %s/%s could not be counted", source, event, exc_info=True)
             out[event] = None
             unread[event] = f"the count could not be read: {type(exc).__name__}"
     return {
-        "day": "utc",
+        "day": "robot" if robot_day else "utc",
         "days": days,
         "from": window[0],
         "to": window[-1],
