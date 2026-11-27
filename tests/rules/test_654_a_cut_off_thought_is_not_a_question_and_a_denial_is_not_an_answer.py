@@ -35,6 +35,7 @@ from brain.social import perform
 from brain.social import rows as social_rows
 from brain.store import Store
 from brain.turn import ManualClock, RunEngine
+from brain.turn import engine as engine_mod
 from mind.candidates import Candidate
 from mind.common import epoch
 
@@ -74,30 +75,35 @@ def store(tmp_path):
 
 
 class _Gateway:
-    """One scripted reply, with the usage the engine reads its tokens from."""
+    """One scripted reply, with the usage the engine reads its tokens from.
+    BRIEF 657: a reply at its bound is given one closing step, and `then` is
+    that step's reply, here cut at its own bound in turn."""
 
-    def __init__(self, reply: str, completion_tokens: int) -> None:
-        self.reply, self.made = reply, completion_tokens
+    def __init__(self, reply: str, completion_tokens: int,
+                 then: tuple[str, int] = ("", 0)) -> None:
+        self.replies = [(reply, completion_tokens), then]
 
     def stream_turn(self, req):
-        return self._run()
+        return self._run(*(self.replies.pop(0) if self.replies else ("", 0)))
 
-    async def _run(self):
-        yield TextDelta(text=self.reply)
-        yield UsageDelta(prompt_tokens=10, cached_tokens=0, completion_tokens=self.made)
+    async def _run(self, reply: str, made: int):
+        yield TextDelta(text=reply)
+        yield UsageDelta(prompt_tokens=10, cached_tokens=0, completion_tokens=made)
 
     async def aclose(self) -> None:
         pass
 
 
-def _mind(store, reply: str, completion_tokens: int):
+def _mind(store, reply: str, completion_tokens: int, then: tuple[str, int] = ("", 0)):
     from brain.mind_loop.loop import MindConfig, MindLoop
 
     asm = assembler(store)
     asm.align(lambda t: int(round(len(t.split()) / 0.75)))
-    engine = RunEngine(store=store, gateway=_Gateway(reply, completion_tokens),
+    engine = RunEngine(store=store, gateway=_Gateway(reply, completion_tokens, then),
                        assembler=asm, broadcast=lambda s, f: None,
                        clock=ManualClock(1000.0), merge_window_s=0.0, max_tokens=BOUND)
+    #: BRIEF 657: the pass's own bound, held at 654's figure here
+    engine.max_pass_tokens = BOUND
     return MindLoop(store=store, gateway=None, engine=engine,
                     config=MindConfig(enabled=True, inner_life=True), clock=time.time)
 
@@ -122,7 +128,10 @@ def _facts(store) -> list[tuple[str, dict]]:
 
 @pytest.mark.asyncio
 async def test_a_cut_off_wonder_mints_nothing(store):
-    got = await il.InnerLife(_mind(store, CUT_OUTPUT, BOUND)).mull("act")
+    #: BRIEF 657: the pass at its bound is given its closing step, and the
+    #: step is cut inside the same half line: that line still mints nothing
+    cut_again = (CUT_OUTPUT.rpartition("\n")[2], engine_mod.PASS_CLOSING_TOKENS)
+    got = await il.InnerLife(_mind(store, CUT_OUTPUT, BOUND, cut_again)).mull("act")
     #: the half line is never a question
     assert _row(store, CUT_KEY) is None
     assert got["effects"]["WONDER"] == 0

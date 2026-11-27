@@ -574,6 +574,15 @@ class Run:
     #: `lost_line:<cause>` when `LOST_LINE` was its reply. The FINAL `runs`
     #: row's `error`; None on every run that did not fail.
     recovered: str | None = None
+    #: BRIEF 657: the latest request's own `completion_tokens` (None until its
+    #: usage arrives), whether it ended on its bound, whether the run is in a
+    #: private pass's one closing step (`RunEngine._close_pass`), and the
+    #: FINAL row's `error` for a pass that reached its bound
+    #: (`engine.TOKEN_BOUND_CLOSED` / `TOKEN_BOUND_CUT`).
+    request_completion: int | None = None
+    request_at_bound: bool = False
+    pass_closing: bool = False
+    bound_reason: str | None = None
 
     @property
     def priority(self) -> int:

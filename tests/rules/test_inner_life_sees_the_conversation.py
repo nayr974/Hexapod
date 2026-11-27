@@ -164,12 +164,15 @@ def ended_trigger(store, *, now: float = NOW) -> il.Trigger:
 
 
 def frame_for(store, trigger, **kw) -> str:
-    """The pass's frame, without 465's closing grammar sentence (asserted here
-    on every call, so it is never silently absent)."""
+    """The pass's frame, without 465's closing grammar sentence and 657's room
+    line (asserted here on every call, so neither is silently absent)."""
     context = il.InnerLife(make_loop(store, **kw)).turn(trigger).system_context or ""
     close = "\n\n" + il.FRAME_CLOSE
     assert context.endswith(close)
-    return context[:-len(close)]
+    #: BRIEF 657: and the room line before it, asserted the same way.
+    frame, _sep, room = context[:-len(close)].rpartition("\n\n")
+    assert room.startswith("You have room for about ")
+    return frame
 
 
 # ------------------------------------------------------------------ arm (a)
