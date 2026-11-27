@@ -3172,7 +3172,10 @@ vital read "my right antenna motor reports overheating" at 08:09Z, its beat park
 at 250 ms (the running child's environ). INCIDENT 12:19Z 11-27: gx10-2's root disk FILLED during 646's gate; the voice was down 15:22 to
 17:55Z; the worker did not report the red gate for nine hours; he rebooted the box at 17:47Z. 646 NOT landed (w646 61bdeef5 intact).
 Brief 661 FIRST. Recorded 2026-11-27 17:56Z.
-Next: 661 (a gate checks its room, owns its temp tree, reports its end; the speech box's disk a vital; the big directories listed for him) ->
+DECISION 261 (2026-11-27 18:00Z): gx10-2's three September downloads under /var/tmp (440 G), docker's unused images and the reclaimable build cache
+are deleted on his word, by the deletion rule, after 661's measuring suite; nothing else. The worker removed ten of its own landed
+worktrees (56 G free). The nightly start timeout is to be derived (the suite now takes 2 h 20 to 25 m against a fixed 2 h 30 m).
+Next: 661 (building: a gate checks its room, owns its temp tree, reports its end; the speech box's disk a vital) ->
 646 (re-gate) -> console s6, s7 (the body_status cards wired with s7) -> 646 (RULED, decision 260 2026-11-27 08:02Z: CORRECTIONS ONLY go live, straight after the reply and at once; additions and questions unspoken and
 recorded) -> 659 -> 657 -> 660 (the other follow-ups improved; stops for his reading) -> console s6, s7 -> 657 -> 646 -> console slices 4 and 5 (draft/console-s4 d1a7ccfbc, s5 129ec2784; one landing), then s6 -> s7 -> the README draft -> 653 -> 656 -> 657 -> 646 -> 640 -> 629d (655 rides its body release) (STOPS for his reading of twenty pairs),
 as the worker orders them; slice 6 being drafted, slice 7 after -> 650 (LANDED; 645's bench is STOPPED on the worker's own permission refusal, his to answer in that session) -> 651 (decision 252,
