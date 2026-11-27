@@ -3147,7 +3147,11 @@ DECISION 258 (2026-11-27 01:30Z): asked for an artist it plays an album and name
 652 LANDED 6d5b7094, LIVE 02:10:10Z 11-27, LIGHT (the room is empty only after two minutes unseen AND a look at his last direction
 finding nobody; Brain._look_back is claim_head's third door); personality.md 3.2 revised with it. The right antenna's fault logs are
 being gathered read-only for him (bench/656-antenna/). Recorded 2026-11-27 02:10Z.
-Next: 658 (music: an album, not a shuffle) -> console slices 4 and 5 (draft/console-s4 d1a7ccfbc, s5 129ec2784; one landing), then s6 -> s7 -> the README draft -> 653 -> 656 -> 657 -> 646 -> 640 -> 629d (655 rides its body release) (STOPS for his reading of twenty pairs),
+658 LANDED 372e778d with the right antenna's fault report (bench/656-antenna/), LIVE 02:43:17Z 11-27, LIGHT; personality.md section 9
+revised with it. 652 DEFECT: a restart restarts perception, which forgets when and where it last saw anyone, so after the 02:10Z restart
+12 of 47 refusals fell inside the two minutes and the look back never fired (no bearing); 652d BUILT ed87ca27 (stamp and bearing seeded
+from the store; with nothing to seed the buffer counts from the process start; FULL: perception). Recorded 2026-11-27 02:43Z.
+Next: ONE FULL GATE: 652d + 653 (0785916d) + 640 (c8ee70c2) + console s4+s5 + the README draft, whatever is green in one merged make test -> console slices 4 and 5 (draft/console-s4 d1a7ccfbc, s5 129ec2784; one landing), then s6 -> s7 -> the README draft -> 653 -> 656 -> 657 -> 646 -> 640 -> 629d (655 rides its body release) (STOPS for his reading of twenty pairs),
 as the worker orders them; slice 6 being drafted, slice 7 after -> 650 (LANDED; 645's bench is STOPPED on the worker's own permission refusal, his to answer in that session) -> 651 (decision 252,
 2026-11-26 18:51Z: `camera` takes a target and holds the gaze on it until the frame is taken) -> 649 (the worker takes draft/console-s1; slice 2 is
 on draft/console-s2 76c1728aa, slice 3 being drafted) -> 646 -> 640 -> 629d -> 632 -> 633 -> 619 -> 630 -> 631 -> 636 -> 623 -> 624; the 11-25

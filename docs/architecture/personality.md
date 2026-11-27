@@ -1508,7 +1508,11 @@ budget, which lands an answer from the reasoning so far if it runs out of time),
 (lights, climate, media, done the way he likes; the tools exist only while the house
 answers, and what they may change is a closed list, with sensors and people read and
 never changed), **music** (asked-for play
-through Roon, distinct from the hard-bounded solo player; below), and the
+through Roon, distinct from the hard-bounded solo player; asked for an artist with no
+album named it plays ONE album from its first track, one of that artist's he has played
+before or else a main album, and says which; it shuffles or starts a radio only when his
+words ask for that, 658, decision 258: "I want it to play an album by default, not
+shuffle unless directly asked"; below), and the
 **self-controls** (rest on request; the mute is one state with four askers, the
 console's button, two knocks on the head, "mute yourself" by voice, and his having
 left, and it has no timer of its own; "mute yourself" is held to his next words when he
