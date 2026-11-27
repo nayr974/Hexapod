@@ -378,7 +378,10 @@ empty room. A camera that is dark or stale is "cannot see" and changes nothing (
 Ryan, 2026-11-26, decision 243: "there should have been logic that keeps is silent if
 nobody is being tracked"). He counts as in view for a minute after the camera
 last saw him, by the camera's own record and not by when he last spoke, so a glance
-away or a restart of the brain does not empty the room (652a). And the room counts
+away or a restart of the brain does not empty the room: when and where he was last
+seen are read back from the store at every start, and with nothing to read the buffer
+counts from the start itself, so knowing nothing is never taken for an empty room
+(652a, 652d). And the room counts
 as empty only on evidence, because the camera sees only where the head points: nobody
 seen for two minutes, and the camera having since looked at his last known direction
 and found nobody there. Until both hold his voice is answered as before, and a turn
@@ -990,10 +993,19 @@ aged by the nightly pass; how Ryan likes things done rides the
 always-loaded context so a request is executed his way without asking.
 
 <a id="s5-4"></a>
-**5.4 The body: soma and rest.** Soma is interoception: five vitals
-(sight, room sense, the engines' reachability, memory, disk) surfacing as a body line
-only when something is off (first-person transition beats are computed and not yet
-admitted: audit 5.4); a deliberate camera-off reads as sleep, not injury.
+**5.4 The body: soma and rest.** Soma is interoception: nine vitals (sight, room
+sense, the engines' reachability, memory, disk, and of the physical body its motion,
+a motor reporting overheating, any other motor fault, and the head not following where
+it is sent) surfacing as a body line only when something is off. A vital is felt when
+its state changes, once when a fault appears and once when it clears, never on every
+tick; a fault already standing is felt once at the first look. Each such beat is
+admitted as a moment of its day, so the agenda may offer it and the one decider may
+let the robot speak of its own body, in its own words, with no alarm and no repeat
+(653, 656, 655; Ryan, 2026-11-26, decision 257: "yes it can talk to it about its own
+body"). The engines are probed where they run; the motors' faults reach it from the
+body, which reads them from the motor service's own log because that service offers
+them no other way, and no temperature is available. A deliberate camera-off reads as
+sleep, not injury.
 **Rest** is a wakefulness scalar that decays on a time constant (faster at
 night) into a continuous depth: it slows cadences, damps the gate, slumps the
 body, and at full depth engages the name gate and the sleep rule (67, 69): no
