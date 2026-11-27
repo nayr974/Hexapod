@@ -42,11 +42,18 @@ Type=oneshot
 WorkingDirectory=/home/ryan/repos/Hexapod
 ExecStart=/home/ryan/repos/Hexapod/tools/nightly_receipt.sh
 
-# A CEILING THE MANAGER OWNS, not a loop that dies with its shell. Five gates run
-# about 60 minutes here; 150 minutes is well clear and still bounded, so a wedged
-# run is killed and reported rather than polling for nine days (the 2026-09-27
-# waiter).
-TimeoutStartSec=9000
+# A CEILING THE MANAGER OWNS, not a loop that dies with its shell, so a wedged run
+# is killed and reported rather than polling for nine days (the 2026-09-27 waiter).
+#
+# DERIVED, NOT TYPED (661). It was 9000 (150 min, when five gates ran about 60) and
+# the suite grew into it: 11-23 ran 8395 s, 11-24 8548 s, 11-25 8711 s, and 11-27
+# was terminated at 9000. The figure is `tools/nightly_receipt.sh --derive-timeout`
+# (the `arm_watcher.sh --ceiling derive` rule: the last three COMPLETED nightlies,
+# 25% over the longest, off a round ten with a trailing 7), read 2026-11-27:
+#   DERIVED 10887 longest 8711 over 3 nightlies: 8711=2026-11-25 8548=2026-11-24 8395=2026-11-23
+# Every nightly prints this line beside the derivation and says TIMEOUT BELOW
+# DERIVED when this is the smaller; re-derive then, never round it.
+TimeoutStartSec=10887
 
 # NO HARDENING DIRECTIVES THAT A USER MANAGER CANNOT PERFORM. On 2026-10-10 the
 # logrotate unit carried ProtectKernelTunables/ProtectKernelModules, which imply a

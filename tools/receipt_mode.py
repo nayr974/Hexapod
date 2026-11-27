@@ -123,6 +123,9 @@ SHARED_INFRA = (
     #: AND THE NETWORK LABELLER (647): it decides whether a red gate is read
     #: as the change's fault or as the box's uplink, so it gates on FULL too.
     "tools/network_failure.py",
+    #: AND THE GATES' ROOM, TEMP TREE AND END LINE (661): sourced by four_gates.sh,
+    #: so a change to it is a change to the gates.
+    "tools/gate_room.sh",
 )
 
 

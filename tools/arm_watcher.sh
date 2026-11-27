@@ -1411,6 +1411,10 @@ if [ "$MODE" = end ]; then
         "$UNIT" "$verdict" "$([ "$green" = yes ] && echo GREEN || echo "NOT GREEN")" \
         "$(date -u +%FT%TZ)"
       printf '  log   %s\n' "$LOG"
+      #: 661: THE GATE'S OWN END LINE (unit, exit, class, first red), when the
+      #: armed command is a gate that printed one (`tools/gate_room.sh`).
+      _gate_end=$(grep '^GATE_END ' "$LOG" 2>/dev/null | tail -n 1)
+      [ -n "$_gate_end" ] && printf '  %s\n' "$_gate_end"
       #: 323: THE ENGINE DECISION IN THE WAKEUP, so a reader can tell a
       #: skipped outage from a confirmed one without opening the log.
       printf '  engine %s\n' "${engine_word:-UNREAD}"

@@ -8,6 +8,12 @@
 #
 # Usage:
 #   tools/nightly_receipt.sh [--date YYYY-MM-DD] [--keep]
+#   tools/nightly_receipt.sh --derive-timeout
+#       READ-ONLY: the unit's start timeout derived from this box's last three
+#       COMPLETED nightlies (661), the way `arm_watcher.sh --ceiling derive` derives
+#       a gates ceiling: 25% over the longest of the three, then off a round ten
+#       with a trailing 7. Prints `DERIVED <s> longest <s> over 3 nightlies: ...`,
+#       exit 0; `DERIVE-UNAVAILABLE <n>` and exit 1 with fewer than three.
 #
 # **WHY IT RUNS IN A WORKTREE WITH NO `.venv`, AND WHY THAT IS ASSERTED.**
 # On 2026-10-15 gx10-2 pushed two test files that were green on gx10-2 and TEN
@@ -43,14 +49,65 @@ ARCHIVE=${NIGHTLY_ARCHIVE:-$HOME/bench-archive/nightly}
 WORKTREE_ROOT=${NIGHTLY_WORKTREE_ROOT:-/dev/shm}
 GIT=${NIGHTLY_GIT:-git}
 
-DATE="" KEEP=0
+DATE="" KEEP=0 DERIVE_ONLY=0
 while [ $# -gt 0 ]; do
   case "$1" in
+    --derive-timeout) DERIVE_ONLY=1; shift ;;
     --date) DATE="${2-}"; shift 2 || { echo "--date needs a value"; exit 2; } ;;
     --keep) KEEP=1; shift ;;
     *) echo "usage: $0 [--date YYYY-MM-DD] [--keep]"; exit 2 ;;
   esac
 done
+
+#: ---- 661: THE START TIMEOUT IS DERIVED FROM THE SUITE'S MEASURED TIME
+#: **MEASURED: 2026-11-27's nightly was terminated on `TimeoutStartSec=9000`** (2 h
+#: 30 min, typed once when five gates ran "about 60 minutes"), after 11-23 ran 2 h
+#: 19 min 55 s, 11-24 2 h 22 min 28 s and 11-25 2 h 25 min 11 s: the suite grew into
+#: a round number, the shape `arm_watcher.sh`'s `_derive_ceiling` exists for
+#: (gates253, killed at 3,600 s). So the figure has the same derivation: the last
+#: three COMPLETED nightlies in this archive (a `NIGHTLY start` and a `NIGHTLY end`
+#: line with a GREEN or RED verdict between them; an ABORT, a SKIP or a run killed
+#: before its end line has no duration to read), 25% over the longest, a trailing 7.
+#: A unit file cannot compute, so the number in it is this function's output and
+#: every nightly prints the two side by side, and says TIMEOUT BELOW DERIVED when
+#: the installed one is the smaller -- the morning reader re-derives, the unit
+#: never silently ages into a kill again.
+_derive_timeout() {
+  local v s e st en secs
+  local -a durs=()
+  while read -r st secs; do durs+=("$secs"); done < <(
+    for v in "$ARCHIVE"/*/verdict.txt; do
+      [ -f "$v" ] || continue
+      grep -qE '^NIGHTLY (GREEN|RED) ' "$v" || continue
+      s=$(grep -m1 '^NIGHTLY start ' "$v" | awk '{print $3}')
+      e=$(grep '^NIGHTLY end ' "$v" | tail -n 1 | awk '{print $3}')
+      [ -n "$s" ] && [ -n "$e" ] || continue
+      st=$(date -u -d "$s" +%s 2>/dev/null) && en=$(date -u -d "$e" +%s 2>/dev/null) || continue
+      printf '%s %s %s\n' "$s" "$(( en - st ))" "$(basename -- "$(dirname -- "$v")")"
+    done | sort -r | head -3 | awk '{print $1, $2 "=" $3}'
+  )
+  if [ "${#durs[@]}" -lt 3 ]; then
+    echo "DERIVE-UNAVAILABLE ${#durs[@]}"
+    return 1
+  fi
+  local longest=0 d n
+  for d in "${durs[@]}"; do n=${d%%=*}; [ "$n" -gt "$longest" ] && longest=$n; done
+  echo "DERIVED $(( (longest * 125 / 100 / 10) * 10 + 7 )) longest $longest over 3 nightlies: ${durs[*]}"
+}
+if [ "$DERIVE_ONLY" = 1 ]; then
+  _derive_timeout; exit $?
+fi
+#: The installed unit's figure, read from the file systemd loaded it from (a linked
+#: unit's FragmentPath is this repo's file). `NIGHTLY_UNIT_FILE` is a test's seam.
+_unit_timeout() {
+  local f=${NIGHTLY_UNIT_FILE:-}
+  if [ -z "$f" ]; then
+    f=$(systemctl --user show hexapod-nightly-receipt.service -p FragmentPath --value 2>/dev/null)
+  fi
+  [ -n "$f" ] && [ -f "$f" ] || f="$REPO/deploy/gx10-2/hexapod-nightly-receipt.service"
+  awk -F= '/^TimeoutStartSec=/ { print $2; exit }' "$f" 2>/dev/null
+}
+
 DATE=${DATE:-$(date -u +%F)}
 OUT="$ARCHIVE/$DATE"
 mkdir -p "$OUT" || { echo "cannot make $OUT"; exit 2; }
@@ -60,6 +117,16 @@ say() { printf '%s\n' "$*" | tee -a "$VERDICT"; }
 
 : > "$VERDICT"
 say "NIGHTLY start $(date -u +%FT%TZ)  box $(hostname)  date $DATE"
+_dt=$(_derive_timeout); _ut=$(_unit_timeout)
+say "timeout: unit TimeoutStartSec=${_ut:-UNREAD}  derivation: $_dt"
+case "$_dt" in
+  DERIVED\ *)
+    _dv=$(printf '%s' "$_dt" | awk '{print $2}')
+    case "$_ut" in
+      ''|*[!0-9]*) say "  TIMEOUT UNCOMPARED: the unit's figure is not whole seconds (${_ut:-unread})" ;;
+      *) [ "$_ut" -lt "$_dv" ] && say "  TIMEOUT BELOW DERIVED: the unit's ${_ut}s is under the derived ${_dv}s -- this run may be killed short; set TimeoutStartSec=$_dv (tools/nightly_receipt.sh --derive-timeout)" ;;
+    esac ;;
+esac
 
 #: ---- A RECEIPT AND THIS NIGHTLY DO NOT SHARE A BOX (246 step 5)
 #:
@@ -125,6 +192,9 @@ WT="$WORKTREE_ROOT/nightly-$DATE-$$"
 "$GIT" -C "$REPO" worktree add --quiet --detach "$WT" origin/main || {
   say "NIGHTLY ABORT: worktree add failed"; exit 3; }
 cleanup() {
+  #: 661: the run's own temp tree goes first and always, `--keep` or not: it is
+  #: pytest's basetemp root and the suite's tempfiles, never evidence.
+  gate_tmp_remove | tee -a "$VERDICT"
   if [ "$KEEP" = 1 ]; then
     say "worktree KEPT at $WT"
   else
@@ -132,6 +202,23 @@ cleanup() {
   fi
 }
 trap cleanup EXIT
+
+#: ---- 661: THE NIGHTLY'S OWN TEMP TREE, the gates' rule (`tools/gate_room.sh`).
+#: Until 661 its five gates wrote pytest's trees into /tmp/pytest-of-<user>/, where
+#: pytest keeps the newest three sessions (about 4.3 GB each, measured) for ever,
+#: and a run killed on its start timeout (2026-11-27 12:00Z) left the rest too. Now
+#: TMPDIR is `<root>/hg-nt-<pid>`, made here and removed by `cleanup` above, green
+#: or red; and a SIGKILLed nightly's tree is swept by the next one, by pid.
+# shellcheck source=tools/gate_room.sh
+. "$HERE/gate_room.sh"
+gate_tmp_sweep nt | tee -a "$VERDICT"
+#: Redirected, never piped: a pipe would run `gate_tmp_make` in a subshell and the
+#: TMPDIR it exports would never reach the gates below.
+if ! gate_tmp_choose >/dev/null || ! gate_tmp_make nt >> "$VERDICT" || [ -z "$GATE_TMP" ]; then
+  say "NIGHTLY ABORT: no temp tree could be made (candidates ${GATE_TMP_ROOTS:-/tmp /var/tmp})"
+  exit 3
+fi
+tail -n 1 "$VERDICT"
 
 #: **THE SHAPE, ASSERTED BOTH SIDES.** A `.venv` here would silently turn this
 #: into a second run of the main-checkout shape.

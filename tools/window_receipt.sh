@@ -1460,6 +1460,7 @@ case "$FRC" in
   87) FG_CLASS=NETWORK; FG_WHY="every red gate died on the NETWORK (name resolution or an unreachable index), not on a test or a calendar finding; re-run with the box online" ;;
   88) FG_WHY="the uv cache lacks a piece the offline stages need (uv-cache refusal, before gate 1; the gates' line names it and the fill command, make uv-cache-fill); no gate ran" ;;
   2)  FG_WHY="a usage or precondition refusal; no gate ran" ;;
+  86) FG_WHY="a filesystem the gates write to is under the gate's room floor (661, tools/gate_room.sh; the gates' line names it and its free figure); no gate ran" ;;
   93) FG_WHY="the output directory $GATES_DIR already holds a previous run's files, so nothing was written and no gate ran; arm again with a fresh <archive-dir>" ;;
   94) FG_WHY="shared infrastructure is behind origin/main (stale-infra refusal); no gate ran" ;;
   95) FG_WHY="the job grid holds this run (grid refusal); no gate ran" ;;

@@ -3394,6 +3394,14 @@ def recbin(tmp_path: pathlib.Path) -> tuple[pathlib.Path, pathlib.Path]:
         #: that must prove no gate ran before the nightly's run finished.
         + 'if [ -n "${MAKE_TIMES_LOG:-}" ]; then printf "%s %s' + chr(92)
         + 'n" "$(date -u +%s)" "$1" >> "$MAKE_TIMES_LOG"; fi' + NL
+        #: 661: WHERE each gate's temp tree was, and a file written into it, for
+        #: the arms that prove the land removes its own tree green and red; and
+        #: one target made RED with an anchored id, for the end line's first red.
+        + 'if [ -n "${MAKE_TMPDIR_LOG:-}" ]; then printf "%s' + chr(92)
+        + 'n" "${TMPDIR:-}" >> "$MAKE_TMPDIR_LOG";'
+        + ' : > "${TMPDIR:-/nonexistent}/written-by-$1"; fi' + NL
+        + 'if [ -n "${MAKE_RED:-}" ] && [ "$1" = "$MAKE_RED" ]; then'
+        + ' echo "FAILED tests/test_x.py::test_red_one - boom"; exit 2; fi' + NL
         + 'if [ "$1" = test-clock ] && [ -n "${CLOCK_STUB_LOG:-}" ]; then' + NL
         + '  for a in "$@"; do case "$a" in CLOCK_LOG=*) cl=${a#CLOCK_LOG=} ;; esac; done' + NL
         + '  for d in 30 180 400; do cp "$CLOCK_STUB_LOG" "$cl.$d.log"; done' + NL
@@ -5499,3 +5507,82 @@ def test_433_AN_EMPTY_LISTING_AT_EXIT_0_IS_STILL_NO_HOLDS(work, tmp_path):
     assert got.returncode == 0, out
     assert "YIELD none" in out, out
     assert "origin unreadable" not in out, out
+
+
+# ------------------------------------------ 661: the land's room, temp tree, end
+def _df_target(path: pathlib.Path) -> str:
+    out = subprocess.run(["df", "--output=target", str(path)],
+                         capture_output=True, text=True, check=True).stdout
+    return out.splitlines()[-1].strip()
+
+
+def test_661_A_LAND_WITH_TOO_LITTLE_ROOM_ENDS_REFUSED_IN_ITS_FIRST_SECONDS(work, tmp_path):
+    """**2026-11-27: a LIGHT land filled gx10-2's root.** Now its first act is to
+    read every filesystem it writes to; under the floor it ends REFUSED at 86,
+    naming the filesystem and the figure, with no gate run and nothing made."""
+    land_probe(work, four_inside(work))
+    commit_code(work, "a LIGHT change")
+    roots = tmp_path / "roots"
+    roots.mkdir()
+    import time as _t
+    t0 = _t.monotonic()
+    got, calls = land(work, tmp_path, "LIGHT", GATE_ROOM_FREE_BYTES="2000000000",
+                      GATE_TMP_ROOTS=str(roots))
+    took = _t.monotonic() - t0
+    text = got.stdout + got.stderr
+    assert got.returncode == 86, text
+    assert took < 20, took
+    assert f"REFUSED (exit 86): filesystem {_df_target(work)} has 2.0 GB free" in text, text
+    assert make_calls(calls) == [], calls
+    assert list(roots.iterdir()) == []
+    last = got.stdout.strip().splitlines()[-1]
+    assert last.startswith("GATE_END gate=land ") and " exit=86 class=REFUSED " in last, last
+
+
+@pytest.mark.parametrize("red", [None, "test"])
+def test_661_THE_LANDS_TEMP_TREE_IS_GONE_AFTER_A_GREEN_AND_A_RED(work, tmp_path, red):
+    land_probe(work, four_inside(work))
+    commit_code(work, "a LIGHT change")
+    roots = tmp_path / "roots"
+    roots.mkdir()
+    log = tmp_path / "tmpdirs.log"
+    extra = {"GATE_ROOM_FREE_BYTES": str(10**15), "GATE_TMP_ROOTS": str(roots),
+             "MAKE_TMPDIR_LOG": str(log)}
+    if red:
+        extra["MAKE_RED"] = red
+    got, calls = land(work, tmp_path, "LIGHT", **extra)
+    assert got.returncode == (0 if red is None else 10), got.stdout + got.stderr
+    seen = set(log.read_text().split())
+    assert len(seen) == 1, seen
+    tree = pathlib.Path(seen.pop())
+    assert tree.parent == roots and tree.name.startswith("hg-ld-"), tree
+    assert len(tree.name) <= 13, tree.name  # hg-xx- + a pid of up to 7 digits
+    assert not tree.exists(), f"the land left its temp tree {tree}"
+    assert list(roots.iterdir()) == []
+    last = got.stdout.strip().splitlines()[-1]
+    want = ("exit=0 class=GREEN first_red=-" if red is None
+            else "exit=10 class=RED first_red=tests/test_x.py::test_red_one")
+    assert last.startswith("GATE_END gate=land ") and want in last, last
+    gitdir = git(work, "rev-parse", "--absolute-git-dir")
+    assert (pathlib.Path(gitdir) / "gate-end.txt").read_text().strip() == last
+
+
+def test_661_A_LAND_SWEEPS_ITS_OWN_DEAD_TREES_AND_NOTHING_ELSE(work, tmp_path):
+    land_probe(work, four_inside(work))
+    commit_code(work, "a LIGHT change")
+    roots = tmp_path / "roots"
+    roots.mkdir()
+    p = subprocess.Popen(["true"])
+    p.wait()
+    stale = roots / f"hg-ld-{p.pid}"
+    stale.mkdir()
+    import os
+    live = roots / f"hg-ld-{os.getpid()}"
+    live.mkdir()
+    other = roots / f"hg-fg-{p.pid}"
+    other.mkdir()
+    got, _ = land(work, tmp_path, "LIGHT", GATE_ROOM_FREE_BYTES=str(10**15),
+                  GATE_TMP_ROOTS=str(roots))
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert not stale.exists() and f"stale sweep: removing {stale} " in got.stdout, got.stdout
+    assert live.is_dir() and other.is_dir()

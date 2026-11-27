@@ -1050,6 +1050,41 @@ fi
 #: where the honest answer is the usage refusal the next line already prints.
 DIR="${1:-}"
 test -n "$DIR" || { echo "usage: $0 [grid flags] <output-dir>  (see --help in the header)"; exit 2; }
+#: ---------------------- 661: THE ROOM FIRST, THE TEMP TREE OURS, THE END A LINE
+#: `tools/gate_room.sh` holds the three rules and their derivation (the floor is
+#: measured, not chosen). In this script's FIRST SECONDS, before the output directory
+#: is looked at or made: the temp root is chosen (the box's own filesystem with the
+#: most room, RAM excluded), then every filesystem this run writes to -- the tree's,
+#: the temp tree's, the archive's -- is read, and one under the floor ends the run
+#: REFUSED at exit 86 naming it and its figure, having created nothing. The EXIT trap
+#: removes the temp tree (asserted to be this run's) and prints the GATE_END line on
+#: every ending, green, red or refused.
+# shellcheck source=tools/gate_room.sh
+. "$HERE/gate_room.sh"
+FG_DIR_OURS=no
+_fg_exit() {
+  local rc=$1 class red="-" endf=""
+  gate_tmp_remove
+  case "$rc" in
+    0) class=GREEN ;;
+    1) class=RED
+       red=$(gate_first_red_in "$DIR/lint.log" "$DIR/test.log" "$DIR/test-overlay.log" \
+             "$DIR/test-orders.log" "$DIR/test-clock.log") \
+         || red=$(awk '/^GATE [^ ]+ exit [1-9]/ { print $2 "(no_test_id)"; exit }' "$DIR/receipt.txt" 2>/dev/null)
+       ;;
+    87) class=NETWORK ;;
+    97) class=VOID ;;
+    *) class=REFUSED ;;
+  esac
+  #: The file only in a directory THIS run made or found empty: a refusal over an
+  #: occupied archive (93) writes nothing into it.
+  [ "$FG_DIR_OURS" = yes ] && endf="$DIR/gate-end.txt"
+  gate_end_line four_gates "$rc" "$class" "${red:--}" "$endf"
+}
+trap '_fg_exit $?' EXIT
+gate_tmp_sweep fg
+gate_tmp_choose || { echo "REFUSED (exit $GATE_ROOM_EXIT): no temp root on a filesystem of the box's own (${GATE_TMP_ROOTS:-\$TMPDIR /var/tmp /tmp}); nothing was run"; exit "$GATE_ROOM_EXIT"; }
+gate_room_check "room:" "$REPO" "$GATE_TMP_ROOT" "$DIR" || exit "$GATE_ROOM_EXIT"
 #: ---------------------- AN OUTPUT DIRECTORY THAT ALREADY HOLDS ARTEFACTS IS REFUSED
 #: **THE ONLY COPY OF A PREVIOUS RUN'S EVIDENCE LIVES IN THIS DIRECTORY, and until
 #: now this script wrote over it without looking.**
@@ -1171,6 +1206,10 @@ mkdir -p "$DIR"
 #: `$MODE_TOOL` is overridable so the TESTS can stub the classifier the way they
 #: stub `make`; an operator who points it at something else is choosing to, and the
 #: line below prints what answered.
+#: 661: the output directory is this run's now (the end line may go in it), and
+#: the temp tree is made: TMPDIR for every gate below.
+FG_DIR_OURS=yes
+gate_tmp_make fg || { echo "REFUSED (exit $GATE_ROOM_EXIT): could not make the temp tree under $GATE_TMP_ROOT"; exit "$GATE_ROOM_EXIT"; }
 MODE_TOOL=${FOUR_GATES_MODE_TOOL:-$REPO/tools/receipt_mode.py}
 MODE_OUT=$(python3 "$MODE_TOOL" --repo "$REPO" 2>&1)
 MODE_RC=$?

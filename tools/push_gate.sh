@@ -1747,7 +1747,7 @@ take_origin() {
       say "         reader can see an instant with neither."
       TAKEN_REF="$ref"
       WINDOW_TO_RELEASE=""
-      trap 'release_origin' EXIT
+      trap '_pg_rc=$?; release_origin; ${PG_EXIT_HOOK:-:} $_pg_rc' EXIT
       return 0
     fi
     say "ATOMIC SWAP FAILED  $WINDOW_TO_RELEASE -> $ref -- the done ref STANDS and still"
@@ -1756,7 +1756,7 @@ take_origin() {
   fi
   if git push --quiet origin "HEAD:$ref" 2>/dev/null; then
     TAKEN_REF="$ref"
-    trap 'release_origin' EXIT
+    trap '_pg_rc=$?; release_origin; ${PG_EXIT_HOOK:-:} $_pg_rc' EXIT
     say "TAKEN  $ref  for ${TAKE_TTL_S}s -- a docs push on the other box now yields"
   else
     say "TAKE FAILED (origin refused the marker ref); continuing without it"
@@ -2576,6 +2576,7 @@ land_clock_span() {
   say "test-clock-span $rc"
   if [ "$rc" -ne 0 ]; then
     imported_reds "$dir"/test-clock.*.log
+    GATE_FIRST_RED=$(gate_first_red_in "$dir"/test-clock.*.log) || GATE_FIRST_RED="test-clock-span(no_test_id)"
     say "REFUSING: test-clock-span is RED (exit $rc) -- a test this span reaches fails"
     say "  under the clock shift. NOTHING WAS PUSHED. (exit 20)"
     exit 20
@@ -2830,9 +2831,40 @@ land_timer_gate() {
   done
 }
 
+#: ---------------------- 661: THE ROOM FIRST, THE TEMP TREE OURS, THE END A LINE
+#: `tools/gate_room.sh` (sourced, one copy for both gates) holds the rules and the
+#: floor's derivation. `_pg_land_exit` is the land's EXIT hook: it removes the temp
+#: tree (asserted to be this run's) and prints the GATE_END line, on every ending.
+#: `take_origin` re-traps EXIT for its release and CALLS this hook after it, through
+#: PG_EXIT_HOOK, so the release cannot displace the end line.
+# shellcheck source=tools/gate_room.sh
+. "$HERE/gate_room.sh"
+PG_EXIT_HOOK=""
+_pg_land_exit() {
+  local rc=$1 class endf
+  gate_tmp_remove
+  case "$rc" in
+    0) class=GREEN ;;
+    7|10|20) class=RED ;;
+    *) class=REFUSED ;;
+  esac
+  endf=$(git -C "$REPO" rev-parse --absolute-git-dir 2>/dev/null)
+  gate_end_line land "$rc" "$class" "${GATE_FIRST_RED:--}" "${endf:+$endf/gate-end.txt}"
+}
+
 do_land() {
   local mode venv src out rc head
   local -a guards
+  #: 661: IN THE LAND'S FIRST SECONDS, before the tree or the classifier is asked:
+  #: the temp root is chosen and every filesystem the land writes to (the tree's,
+  #: the temp tree's) is read; under the floor it ends REFUSED at 86, the
+  #: filesystem and the figure named, nothing created.
+  PG_EXIT_HOOK=_pg_land_exit
+  trap '_pg_land_exit $?' EXIT
+  gate_tmp_sweep ld
+  gate_tmp_choose || { say "REFUSED (exit $GATE_ROOM_EXIT): no temp root on a filesystem of the box's own; nothing was run"; exit "$GATE_ROOM_EXIT"; }
+  gate_room_check "room:" "$REPO" "$GATE_TMP_ROOT" || exit "$GATE_ROOM_EXIT"
+  gate_tmp_make ld || { say "REFUSED (exit $GATE_ROOM_EXIT): could not make the temp tree under $GATE_TMP_ROOT"; exit "$GATE_ROOM_EXIT"; }
   assert_clean
   mode=$(land_mode)
   say "mode     $mode   (asked of $RECEIPT_MODE_TOOL; the mode is the classifier's)"
@@ -2898,13 +2930,14 @@ do_land() {
   out=$(env "${guards[@]}" make lint 2>&1)
   rc=$?
   printf '%s\n' "$out"
-  test "$rc" -eq 0 || { say "REFUSING: make lint is RED (exit $rc)"; exit 7; }
+  test "$rc" -eq 0 || { GATE_FIRST_RED=lint; say "REFUSING: make lint is RED (exit $rc)"; exit 7; }
   out=$(env "${guards[@]}" make test 2>&1)
   rc=$?
   printf '%s\n' "$out"
   if [ "$rc" -ne 0 ]; then
     printf '%s\n' "$out" > "${TMPDIR:-/tmp}/land-test.$$.log"
     imported_reds "${TMPDIR:-/tmp}/land-test.$$.log"
+    GATE_FIRST_RED=$(gate_first_red_in "${TMPDIR:-/tmp}/land-test.$$.log") || GATE_FIRST_RED="test(no_test_id)"
     say "REFUSING: make test is RED (exit $rc)"; exit 10
   fi
   #: 348: THE CLOCK SHIFT OVER THE SPAN'S OWN TEST FILES, after the suite and

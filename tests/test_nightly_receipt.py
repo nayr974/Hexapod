@@ -76,10 +76,11 @@ def _refuse_the_real_work(env) -> None:
             "which is not `_stub_make`'s stub, so the five gates would be real.")
 
 
-def _nightly(env, *, cwd=None):
-    """THE ONE PLACE THIS FILE STARTS THE SCRIPT (410): guarded, and under a ceiling."""
+def _nightly(env, *, cwd=None, args=("--date", "2026-01-02")):
+    """THE ONE PLACE THIS FILE STARTS THE SCRIPT (410): guarded, and under a ceiling.
+    `args` is the argv after the script (661's arms pass `--derive-timeout`)."""
     _refuse_the_real_work(env)
-    return subprocess.run(["bash", str(SCRIPT), "--date", "2026-01-02"],
+    return subprocess.run(["bash", str(SCRIPT), *args],
                           capture_output=True, text=True, env=env,
                           cwd=None if cwd is None else str(cwd),
                           timeout=RUN_CEILING_S)
@@ -135,7 +136,10 @@ def _stub_make(tmp_path, *, red_gate=None, logs=None):
     a real night's logs rather than one planted line."""
     stub = tmp_path / "bin"
     stub.mkdir(exist_ok=True)
-    body = ["#!/usr/bin/env bash", STUB_MAKE_MARK]
+    body = ["#!/usr/bin/env bash", STUB_MAKE_MARK,
+            #: 661: where each gate's TMPDIR was, and a file written into it.
+            'if [ -n "${MAKE_TMPDIR_LOG:-}" ]; then echo "${TMPDIR:-}" >> "$MAKE_TMPDIR_LOG";'
+            ' : > "${TMPDIR:-/nonexistent}/written-by-$1"; fi']
     if logs:
         src = tmp_path / "stub-logs"
         src.mkdir(exist_ok=True)
@@ -722,3 +726,114 @@ def test_410_A_DOUBLE_SOURCED_AFTER_THE_PROBE_REFUSES(tmp_path):
     assert got.returncode == 98, got.stdout + got.stderr
     assert "installed AFTER the probe ran" in got.stdout, got.stdout
     assert not calls.exists()
+
+
+# ------------------------------------- 661: the start timeout is DERIVED
+def _plant_nightly(arch: Path, day: str, start: str, end: str | None, verdict: str) -> None:
+    d = arch / day
+    d.mkdir(parents=True, exist_ok=True)
+    lines = [f"NIGHTLY start {start}  box gx10-2  date {day}"]
+    if verdict:
+        lines.append(f"NIGHTLY {verdict} {day} tree x sum-of-exits 0 over 5 gates:")
+    if end:
+        lines.append(f"NIGHTLY end {end}")
+    (d / "verdict.txt").write_text("\n".join(lines) + "\n")
+
+
+def test_661_THE_START_TIMEOUT_IS_DERIVED_FROM_THE_LAST_THREE_COMPLETED_NIGHTLIES(tmp_path):
+    """11-27's nightly was killed on a typed 9000 s after three nights of 8395,
+    8548 and 8711 s. The figure is 25% over the longest of the last three that
+    COMPLETED (an abort, or a run killed before its end line, is not read), off a
+    round ten with a trailing 7 -- `arm_watcher.sh`'s `--ceiling derive` rule."""
+    arch = tmp_path / "arch"
+    _plant_nightly(arch, "2026-11-22", "2026-11-22T09:30:02Z", "2026-11-22T11:49:03Z", "GREEN")
+    _plant_nightly(arch, "2026-11-23", "2026-11-23T09:30:58Z", "2026-11-23T11:50:53Z", "GREEN")
+    _plant_nightly(arch, "2026-11-24", "2026-11-24T09:30:02Z", "2026-11-24T11:52:30Z", "RED")
+    _plant_nightly(arch, "2026-11-25", "2026-11-25T09:30:58Z", "2026-11-25T11:56:09Z", "GREEN")
+    _plant_nightly(arch, "2026-11-26", "2026-11-26T09:30:58Z", None, "")
+    _plant_nightly(arch, "2026-11-27", "2026-11-27T09:30:02Z", None, "")
+    env, _calls, _wire = _routing_env(tmp_path)
+    env["NIGHTLY_ARCHIVE"] = str(arch)
+    got = _nightly(env, args=("--derive-timeout",))
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert got.stdout.startswith("DERIVED 10887 longest 8711 over 3 nightlies: "), got.stdout
+    assert not (arch / "2026-01-02").exists(), "--derive-timeout wrote an archive dir"
+    #: AND THE UNIT CARRIES AT LEAST THAT FIGURE: the live archive read 10887 on
+    #: 2026-11-27, the same three nights.
+    unit_s = int(next(ln.split("=", 1)[1] for ln in UNIT.read_text().splitlines()
+                      if ln.startswith("TimeoutStartSec=")))
+    assert unit_s >= 10887 and unit_s % 10 == 7, unit_s
+
+
+def test_661_FEWER_THAN_THREE_COMPLETED_NIGHTLIES_DERIVE_NOTHING(tmp_path):
+    arch = tmp_path / "arch"
+    _plant_nightly(arch, "2026-11-25", "2026-11-25T09:30:58Z", "2026-11-25T11:56:09Z", "GREEN")
+    env, _calls, _wire = _routing_env(tmp_path)
+    env["NIGHTLY_ARCHIVE"] = str(arch)
+    got = _nightly(env, args=("--derive-timeout",))
+    assert got.returncode == 1 and got.stdout.strip() == "DERIVE-UNAVAILABLE 1", got.stdout
+
+
+def test_661_A_NIGHTLY_SAYS_WHEN_ITS_UNITS_TIMEOUT_IS_BELOW_THE_DERIVED(tmp_path):
+    env, _calls, _wire = _routing_env(tmp_path)
+    env["NIGHTLY_GATES_PROBE"] = ""
+    arch = Path(env["NIGHTLY_ARCHIVE"])
+    for day, s, e in (("2026-11-23", "2026-11-23T09:30:58Z", "2026-11-23T11:50:53Z"),
+                      ("2026-11-24", "2026-11-24T09:30:02Z", "2026-11-24T11:52:30Z"),
+                      ("2026-11-25", "2026-11-25T09:30:58Z", "2026-11-25T11:56:09Z")):
+        _plant_nightly(arch, day, s, e, "GREEN")
+    unit = tmp_path / "old.service"
+    unit.write_text("[Service]\nTimeoutStartSec=9000\n")
+    env["NIGHTLY_UNIT_FILE"] = str(unit)
+    got = _nightly(env)
+    assert "timeout: unit TimeoutStartSec=9000  derivation: DERIVED 10887" in got.stdout, got.stdout
+    assert "TIMEOUT BELOW DERIVED" in got.stdout, got.stdout
+    unit.write_text("[Service]\nTimeoutStartSec=10887\n")
+    got = _nightly(env, args=("--date", "2026-01-03"))
+    assert "TIMEOUT BELOW DERIVED" not in got.stdout, got.stdout
+
+
+# ------------------------------------- 661: the nightly's own temp tree
+@pytest.mark.parametrize("red_gate", [None, "test"])
+def test_661_THE_NIGHTLYS_TEMP_TREE_IS_ITS_OWN_AND_GONE_GREEN_OR_RED(planted, tmp_path, red_gate):
+    """Until 661 the nightly's gates wrote pytest's trees to /tmp, where the newest
+    three sessions (about 4.3 GB each) stay for ever and a killed run left the rest.
+    Now every gate gets one TMPDIR, `hg-nt-<pid>`, removed at the end green or red."""
+    roots = tmp_path / "roots"
+    roots.mkdir()
+    log = tmp_path / "tmpdirs.log"
+    got, text = _run(planted, tmp_path, red_gate=red_gate,
+                     extra_env={"GATE_TMP_ROOTS": str(roots), "MAKE_TMPDIR_LOG": str(log)})
+    assert got.returncode == (0 if red_gate is None else 1), got.stdout + got.stderr
+    seen = set(log.read_text().split())
+    assert len(seen) == 1, seen
+    tree = Path(seen.pop())
+    assert tree.parent == roots and tree.name.startswith("hg-nt-"), tree
+    assert not tree.exists(), f"the nightly left its temp tree {tree}"
+    assert list(roots.iterdir()) == []
+    assert f"temp tree {tree} removed" in text, text
+
+
+def test_661_A_NIGHTLY_SWEEPS_ITS_OWN_DEAD_TREES_AND_NOTHING_ELSE(planted, tmp_path):
+    roots = tmp_path / "roots"
+    roots.mkdir()
+    dead = _dead_pid()
+    stale = roots / f"hg-nt-{dead}"
+    (stale / "pytest-of-x").mkdir(parents=True)
+    live = roots / f"hg-nt-{os.getpid()}"
+    live.mkdir()
+    other = roots / f"hg-fg-{dead}"
+    other.mkdir()
+    stranger = roots / "pytest-of-ryan"
+    stranger.mkdir()
+    got, text = _run(planted, tmp_path, extra_env={"GATE_TMP_ROOTS": str(roots)})
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert not stale.exists() and f"stale sweep: removing {stale}" in text, text
+    assert live.is_dir() and other.is_dir() and stranger.is_dir()
+
+
+def _dead_pid() -> int:
+    """A pid that is not alive: a child that has exited and been reaped."""
+    p = subprocess.Popen(["true"])
+    p.wait()
+    return p.pid

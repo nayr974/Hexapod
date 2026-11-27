@@ -798,6 +798,8 @@ def _sandbox(tmp_path, *, census=None, tracked=()):
     shutil.copy2(REPO / "tools" / "window_budget.py", root / "tools" / "window_budget.py")
     #: 647: a red gate's NETWORK label is read by this sibling.
     shutil.copy2(REPO / "tools" / "network_failure.py", root / "tools" / "network_failure.py")
+    #: 661: the room check, the temp tree and the end line are this sourced sibling.
+    shutil.copy2(REPO / "tools" / "gate_room.sh", root / "tools" / "gate_room.sh")
 
     #: THE STUB'S FORMAT IS THE REAL CENSUS'S, and
     #: `test_THE_STUB_CENSUS_PRINTS_THE_REAL_CENSUS_FORMAT` asserts that
@@ -1091,6 +1093,10 @@ def _stub_make(tmp_path, *, red_gate=None, mode="FULL", docker=DOCKER_STOPPED):
     #: so no existing arm's environment changes.
     body = ["#!/usr/bin/env bash",
             'if [ -n "${MAKE_ARGV:-}" ]; then printf \'%s\\n\' "$*" >>"$MAKE_ARGV"; fi',
+            #: 661: where the gate's temp tree was, and a file written into it.
+            'if [ -n "${MAKE_TMPDIR_LOG:-}" ]; then'
+            ' printf \'%s\\n\' "${TMPDIR:-}" >>"$MAKE_TMPDIR_LOG";'
+            ' : > "${TMPDIR:-/nonexistent}/written-by-$1"; fi',
             "echo '1 passed in 0.01s'"]
     if red_gate is not None:
         body += [f'if [ "$1" = "{red_gate}" ]; then echo "FAILED x"; exit 2; fi']
@@ -1463,6 +1469,8 @@ def _plant_census_repo(tmp_path, census_body):
     shutil.copy2(REPO / "tools" / "window_budget.py", root / "tools" / "window_budget.py")
     #: 647: a red gate's NETWORK label is read by this sibling.
     shutil.copy2(REPO / "tools" / "network_failure.py", root / "tools" / "network_failure.py")
+    #: 661: the room check, the temp tree and the end line are this sourced sibling.
+    shutil.copy2(REPO / "tools" / "gate_room.sh", root / "tools" / "gate_room.sh")
     census = root / "tools" / "box_census.sh"
     census.write_text(census_body)
     census.chmod(0o755)
@@ -5977,3 +5985,149 @@ def test_647_A_REPLAY_PIECE_MISSING_IN_THE_WINDOW_PHASE_REFUSES_88(tmp_path):
     assert argv.read_text().splitlines() == [
         "uv-cache-check UV_CACHE_WHEEL=0 UV_CACHE_OVERLAY=0 UV_CACHE_REPLAY=1"]
     assert "lacks tensorrt-cu13-bindings==11.3.0.99" in got.stdout, got.stdout
+
+
+# ------------------------------------------ 661: the room, the temp tree, the end
+#
+# 2026-11-27 12:19Z gx10-2's root filled during a gate whose pytest tree sat in
+# /tmp on that filesystem; the voice failed on the full disk at 15:22Z and the
+# gate's exit 1 was read by nobody for nine hours (`docs/rules/incidents.md`).
+
+
+def _df_target(path: pathlib.Path) -> str:
+    out = subprocess.run(["df", "--output=target", str(path)],
+                         capture_output=True, text=True, check=True).stdout
+    return out.splitlines()[-1].strip()
+
+
+def _room_env(tmp_path, free_bytes=None, **extra):
+    roots = tmp_path / "roots"
+    roots.mkdir(exist_ok=True)
+    env = {**_stub_make(tmp_path), "GATE_TMP_ROOTS": str(roots),
+           "MAKE_TMPDIR_LOG": str(tmp_path / "tmpdirs.log"), **extra}
+    if free_bytes is not None:
+        env["GATE_ROOM_FREE_BYTES"] = str(free_bytes)
+    return env, roots
+
+
+def test_661_A_GATE_WITH_TOO_LITTLE_ROOM_ENDS_REFUSED_IN_ITS_FIRST_SECONDS(tmp_path):
+    """**THE FILESYSTEM AND THE FIGURE NAMED, NOTHING RUN, NOTHING CREATED.**
+
+    The free figure is faked through the gate's one test seam (no disk is filled);
+    the filesystem is df's own, so the refusal must name the real mount."""
+    env, roots = _room_env(tmp_path, free_bytes=1_000_000_000)
+    import time as _t
+    t0 = _t.monotonic()
+    got, out = _receipt(tmp_path, env=env, name="room")
+    took = _t.monotonic() - t0
+    text = got.stdout + got.stderr
+    assert got.returncode == 86, text
+    assert took < 20, f"the refusal took {took:.1f}s -- it is a first-seconds check"
+    assert f"REFUSED (exit 86): filesystem {_df_target(tmp_path)} has 1.0 GB free" in text, text
+    assert "FAKED" in text, text
+    assert not out.exists(), "a refused gate created its output directory"
+    assert not (tmp_path / "tmpdirs.log").exists(), "a refused gate ran make"
+    assert list(roots.iterdir()) == [], list(roots.iterdir())
+    last = got.stdout.strip().splitlines()[-1]
+    assert last.startswith("GATE_END gate=four_gates "), last
+    assert " exit=86 class=REFUSED " in last, last
+
+
+def test_661_A_GATE_WITH_ROOM_IS_NOT_REFUSED_AND_SAYS_ITS_ROOM(tmp_path):
+    """The other side of the floor: one byte over it proceeds."""
+    floor = int(subprocess.run(
+        ["bash", "-c", f". {REPO}/tools/gate_room.sh; echo $GATE_ROOM_FLOOR_BYTES"],
+        capture_output=True, text=True, check=True).stdout)
+    env, _ = _room_env(tmp_path, free_bytes=floor + 1)
+    got, out = _receipt(tmp_path, env=env, name="roomy")
+    assert got.returncode != 86, got.stdout + got.stderr
+    assert "room: room " in got.stdout, got.stdout
+    assert out.is_dir()
+
+
+@pytest.mark.parametrize("red_gate", [None, "test"])
+def test_661_THE_TEMP_TREE_IS_THE_GATES_OWN_AND_IS_GONE_AFTER_A_GREEN_AND_A_RED(
+        tmp_path, red_gate):
+    """**EVERY GATE SAW ONE TMPDIR, NAMED FOR THIS RUN, AND IT IS GONE AT THE END.**
+
+    The stub `make` writes a file into the TMPDIR it was handed, so the tree is
+    a real one with content when the gate removes it."""
+    env, roots = _room_env(tmp_path, free_bytes=10**15)
+    env = {**env, **{k: v for k, v in _stub_make(tmp_path, red_gate=red_gate).items()
+                     if k == "PATH"}}
+    got, out = _receipt(tmp_path, env=env, name=f"tt-{red_gate}")
+    assert got.returncode == (0 if red_gate is None else 1), got.stdout + got.stderr
+    seen = set((tmp_path / "tmpdirs.log").read_text().split())
+    assert len(seen) == 1, seen
+    tree = pathlib.Path(seen.pop())
+    assert tree.parent == roots and tree.name.startswith("hg-fg-"), tree
+    #: SHORT: a unix socket under the tree is capped at 107 bytes (661 measured
+    #: two arms failing `AF_UNIX path too long` under a 39-char TMPDIR).
+    assert len(tree.name) <= 13, tree.name  # hg-xx- + a pid of up to 7 digits
+    assert not tree.exists(), f"the gate left its temp tree {tree}"
+    assert list(roots.iterdir()) == [], list(roots.iterdir())
+    assert f"temp tree {tree} removed" in got.stdout, got.stdout
+    last = got.stdout.strip().splitlines()[-1]
+    want = "class=GREEN first_red=-" if red_gate is None else "class=RED first_red=x"
+    assert last.startswith("GATE_END gate=four_gates ") and want in last, last
+    assert (out / "gate-end.txt").read_text().strip() == last
+
+
+def test_661_A_REFUSAL_OVER_AN_OCCUPIED_ARCHIVE_WRITES_NO_END_FILE_INTO_IT(tmp_path):
+    env, _ = _room_env(tmp_path, free_bytes=10**15)
+    occupied = tmp_path / "occ"
+    occupied.mkdir()
+    (occupied / "test.log").write_text("a previous run's" + NL)
+    got, _ = _receipt(tmp_path, env=env, name="occ")
+    assert got.returncode == 93, got.stdout
+    assert sorted(p.name for p in occupied.iterdir()) == ["test.log"]
+    assert "GATE_END gate=four_gates" in got.stdout.strip().splitlines()[-1]
+
+
+def test_661_THE_TEMP_ROOT_SKIPS_RAM_AND_TAKES_THE_MOST_ROOM():
+    """tmpfs is memory, not room: a gate tree there is memory pressure."""
+    if not pathlib.Path("/dev/shm").is_dir():
+        pytest.skip("no /dev/shm on this box")
+    got = subprocess.run(
+        ["bash", "-c", f". {REPO}/tools/gate_room.sh; GATE_TMP_ROOTS='/dev/shm /var/tmp' "
+                       "gate_tmp_choose; echo CHOSE=$GATE_TMP_ROOT"],
+        capture_output=True, text=True)
+    fstype = subprocess.run(["df", "--output=fstype", "/dev/shm"], capture_output=True,
+                            text=True).stdout.split()[-1]
+    if fstype == "tmpfs":
+        assert "RAM and not room, skipped" in got.stdout, got.stdout
+        assert "CHOSE=/var/tmp" in got.stdout, got.stdout
+
+
+def _dead_pid() -> int:
+    """A pid that is not alive: a child that has exited and been reaped."""
+    p = subprocess.Popen(["true"])
+    p.wait()
+    return p.pid
+
+
+def test_661_A_GATE_SWEEPS_ITS_OWN_DEAD_TREES_AND_NOTHING_ELSE(tmp_path):
+    """**A SIGKILLed run never reaches its EXIT trap**, so its tree would sit in
+    /tmp for the next gate to trip on. At its start the gate removes every tree of
+    its OWN naming whose pid is dead, listing each by path; a live pid's tree,
+    another gate's label and a name that is not `hg-*` all stay."""
+    env, roots = _room_env(tmp_path, free_bytes=10**15)
+    dead = _dead_pid()
+    stale = roots / f"hg-fg-{dead}"
+    (stale / "pytest-of-x" / "pytest-0").mkdir(parents=True)
+    (stale / "pytest-of-x" / "pytest-0" / "f").write_text("x")
+    live = roots / f"hg-fg-{os.getpid()}"
+    live.mkdir()
+    other = roots / f"hg-ld-{dead}"
+    other.mkdir()
+    stranger = roots / "pytest-of-ryan"
+    stranger.mkdir()
+    oddname = roots / f"hg-fg-{dead}x"
+    oddname.mkdir()
+    got, _ = _receipt(tmp_path, env=env, name="sweep")
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert not stale.exists(), got.stdout
+    assert f"stale sweep: removing {stale} " in got.stdout, got.stdout
+    assert f"stale sweep: {live} KEPT" in got.stdout, got.stdout
+    assert live.is_dir() and other.is_dir() and stranger.is_dir() and oddname.is_dir()
+    assert "stale sweep: 1 stale hg-fg-* tree(s) removed" in got.stdout, got.stdout
