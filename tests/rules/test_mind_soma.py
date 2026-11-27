@@ -62,9 +62,10 @@ def run(store, script, *, start=AT, step=TICK, quiet=False, vital="disk", others
 
 def test_vitals_set_and_order():
     """[rule 72] "The 5 vitals ... No more in v1" (Ryan, 2026-07-03); brief 656
-    (decision 257) appends the body's `motion`, the five keeping their order."""
+    (decision 257) appends the body's `motion` and brief 655 its motors' `heat`
+    and `motor-fault` and its `head-follow`, the five keeping their order."""
     assert vitals.VITALS == ("sight", "room-sense", "mind", "memory-pressure", "disk",
-                             "motion")
+                             "motion", "heat", "motor-fault", "head-follow")
 
 
 def test_constants():

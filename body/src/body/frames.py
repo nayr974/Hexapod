@@ -106,6 +106,21 @@ MOTION_DETAIL_REQUIRED: tuple[str, ...] = (
 #: Contract 3.10. Every 5 s and on change.
 STATUS_PERIOD_S = 5.0
 
+#: BRIEF 655 (contract 3.10, CHANGE-LOG 2026-11-26): the optional objects
+#: that carry what only the Pi's `/status` showed. Each is ABSENT, never
+#: empty, when the body has nothing to read it from (`camera_detail`'s rule),
+#: and each is passed through as its producer built it. Spelled once, here,
+#: and read by the builder, the status thread and the conformance test.
+STATUS_DETAIL_OBJECTS: tuple[str, ...] = (
+    "motor_detail",
+    "touch_detail",
+    "emotion_detail",
+    "eyes_detail",
+    "tone_detail",
+)
+#: BRIEF 655: the three objects added INSIDE `motion_detail`, optional there.
+MOTION_DETAIL_OPTIONAL: tuple[str, ...] = ("head_follow", "send_limiter", "body_follow")
+
 #: Contract 4.0: what this body acts on.
 ROBOT_FRAMES: tuple[str, ...] = (
     "hello",
@@ -630,8 +645,12 @@ def status(
     motion_detail: dict[str, Any] | None = None,
     sfx_levels: dict[str, float] | None = None,
     ts: str | None = None,
+    **details: dict[str, Any] | None,
 ) -> Frame:
     """Contract 3.10. Every 5 s and on change.
+
+    `details` are brief 655's `STATUS_DETAIL_OBJECTS`, each added when it is
+    an object and absent when None; any other name is refused here.
 
     The three fault fields default to `unknown`, never `ok`: a checker that
     has not run must not report health. That is CLAUDE.md's rule about a run
@@ -699,6 +718,14 @@ def status(
         # Brief 536 (body 0.8.20): the scales the banks HOLD, absent -- not
         # defaulted -- when there is no audio service, `camera_detail`'s rule.
         frame["sfx_levels"] = {name: float(sfx_levels[name]) for name in SFX_LEVEL_FIELDS}
+    for name, value in details.items():
+        if name not in STATUS_DETAIL_OBJECTS:
+            raise TypeError(f"status has no field {name!r}")
+        if value is None:
+            continue
+        if not isinstance(value, dict):
+            raise ValueError(f"status {name} must be an object: {type(value).__name__}")
+        frame[name] = dict(value)
     return frame
 
 
@@ -1108,6 +1135,7 @@ __all__ = [
     "ABORT_REASONS",
     "CAMERA_DETAIL_REQUIRED",
     "CONVERSATION_FIELD",
+    "MOTION_DETAIL_OPTIONAL",
     "MOTION_DETAIL_REQUIRED",
     "AUTH_FAIL_WINDOW_S",
     "BACKOFF_MAX_S",
@@ -1130,6 +1158,7 @@ __all__ = [
     "SPEAKER_END_REASONS",
     "VOLUME_MAX",
     "VOLUME_MIN",
+    "STATUS_DETAIL_OBJECTS",
     "STATUS_PERIOD_S",
     "TOUCH_SENSORS",
     "Target",

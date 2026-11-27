@@ -754,8 +754,9 @@ def test_the_router_still_answers_false_when_it_has_no_collaborators() -> None:
 def test_the_status_block_says_which_of_the_three_reasons_it_is() -> None:
     """What a window reads on the local `/status` under `eyes`.
 
-    Not on the wire: `health()` is the frozen v2 `status` frame's and it must
-    not gain a field for this (the `sfx` counter's reasoning exactly).
+    Brief 655: a SELECTION is now on the wire (`status.eyes_detail`, the
+    console's Expression card being a lasting reader); the full block, port
+    and device included, stays local.
     """
     app = shell(sink=Sink())
     detail = app.snapshot()["eyes"]
@@ -766,9 +767,10 @@ def test_the_status_block_says_which_of_the_three_reasons_it_is() -> None:
         "state", "started", "opened", "port", "device", "error", "writes",
         "write_errors", "last_write_error", "last_rgb", "last_emotion", "counts",
     }
-    # and nothing reached the wire
+    # the wire carries the state and the last colour, never the port
     assert "eyes" not in app.health()
-    assert "eyes_detail" not in app.health()
+    wire = app.health()["eyes_detail"]
+    assert wire["state"] == "unknown" and "last_rgb" in wire and "port" not in wire
 
 
 def test_the_status_block_is_honest_when_the_switch_is_off() -> None:

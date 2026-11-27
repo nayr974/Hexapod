@@ -300,7 +300,12 @@
         "reconnects": { "type": "integer", "minimum": 0, "description": "How many times this process has reconnected to the brain. The counter Part C reads the backoff out of." },
         "camera_detail": { "$ref": "#/$defs/camera_detail" },
         "motion_detail": { "$ref": "#/$defs/motion_detail" },
-        "sfx_levels": { "$ref": "#/$defs/sfx_level_set", "description": "OPTIONAL, added by brief 536 (body 0.8.20; contract 3.10 and the CHANGE-LOG). The three filler-sound scales the body HOLDS now (`SfxBanks.scales()`), so the console shows what is true and not what was sent. ABSENT, never defaulted, from a body that predates it or has no audio service; the brain then says the console's levels are not applied." }
+        "sfx_levels": { "$ref": "#/$defs/sfx_level_set", "description": "OPTIONAL, added by brief 536 (body 0.8.20; contract 3.10 and the CHANGE-LOG). The three filler-sound scales the body HOLDS now (`SfxBanks.scales()`), so the console shows what is true and not what was sent. ABSENT, never defaulted, from a body that predates it or has no audio service; the brain then says the console's levels are not applied." },
+        "motor_detail": { "$ref": "#/$defs/motor_detail" },
+        "touch_detail": { "type": "object", "additionalProperties": true, "required": ["enabled"], "description": "OPTIONAL, added by brief 655 (body 0.8.30). Whether head touch is switched on (`BODY_TOUCH`, `shell/config.py:touch_enabled`) -- present on every 0.8.30 body -- and, only while the touch reporter runs, its counters and channel states (`samples`, `spikes`, `frames_sent`, `frames_dropped`, `read_errors`, `pose_only_ignored`, `imu`, `pose`).", "properties": { "enabled": { "type": "boolean" } } },
+        "emotion_detail": { "type": "object", "additionalProperties": true, "description": "OPTIONAL, added by brief 655 (body 0.8.30). The gesture and emotion last played (`last_tag`, null after a clear) with `applied`, `cleared`, `unknown_tag`, `facing_off`, `facing_bad` (`motion/consumer.py:emotion_detail`). ABSENT from a body with no motion system.", "properties": { "last_tag": { "type": ["string", "null"] }, "applied": { "type": "integer", "minimum": 0 } } },
+        "eyes_detail": { "type": "object", "additionalProperties": true, "description": "OPTIONAL, added by brief 655 (body 0.8.30). The eyes' `state` (ok, fault, disabled, unknown), `awake`, `resting`, `last_rgb` (the last colour COMMANDED), `last_emotion`, `writes`, `write_errors`, `last_write_error`: a selection of the local `/status` `eyes`, no port or device path. ABSENT when `BODY_EYES` is off.", "properties": { "state": { "type": "string" }, "last_rgb": { "type": ["array", "null"], "items": { "type": "integer" } } } },
+        "tone_detail": { "type": "object", "additionalProperties": true, "required": ["plays", "last"], "description": "OPTIONAL, added by brief 655 (body 0.8.30). Which tone clip was played: `plays` counts every clip `SfxBanks.pick` handed to a play site since the process started, and `last` is the last one's `bank`, `variant` (the index RESOLVED, a random pick's included) and `of` (the bank's size), null before the first. ABSENT from a body with no audio service.", "properties": { "plays": { "type": "integer", "minimum": 0 }, "last": { "type": ["object", "null"] } } }
       },
       "x-emitter-required": ["type", "ts", "app_version", "uptime_s", "brain_reachable", "camera", "audio", "motion", "reconnects"]
     },
@@ -395,7 +400,27 @@
             "peak_refused_deg_per_s": { "type": "number", "minimum": 0, "description": "The fastest instantaneous speed the cap has ever been ASKED for and refused, deg/s. A magnitude, never a direction. TWO UNIT TRAPS, both of them live. (1) It is not what the head WOULD have reached without the cap: the cap acts on every tick, so the velocity never accumulates to its unbounded peak -- 2026-10-06's 63 deg step is 144.4 deg/s unbounded and reads ~106.7 here, the single-tick offer against a cap already holding. (2) It is an instantaneous post-integration velocity, while results 144's deg/s figures are a move's amplitude over its `held_s` from the `body.pose` completion row -- an AVERAGE, about 1.58x smaller. The same event is 144.4, 106.7 and 91.2 in three honest instruments; a reader who mixes them under-reports by a third." },
             "last_reason": { "type": ["string", "null"], "description": "The last refusal in words -- '<channel> <speed> deg/s over the <cap> deg/s cap' -- or null when nothing has been refused. Magnitudes and a channel name; never a position, a target or an origin." }
           }
-        }
+        },
+        "head_follow": { "type": "object", "additionalProperties": true, "description": "OPTIONAL inside motion_detail, added by brief 655 (body 0.8.30). The frozen-head watch (`motion/limiter.py:FollowWatch.detail()`): `available` (the measured head pose can be read), `episodes` (a head more than `gap_bound_deg` from the pose SENT for `hold_s`, with the sends acknowledged), `active`, `last_gap_deg`, `worst_gap_deg`, `read_errors`. Advisory: `motion` is the health flag.", "properties": { "episodes": { "type": "integer", "minimum": 0 }, "active": { "type": "boolean" }, "available": { "type": ["boolean", "null"] } } },
+        "send_limiter": { "type": "object", "additionalProperties": true, "description": "OPTIONAL inside motion_detail, added by brief 655 (body 0.8.30). The send limiter's episodes per kind (`SendLimiter.detail()`): for each bound kind `episodes`, `ticks`, `active`, `channel`, `worst`, `warnings`, and `guard_ticks`. Counts and magnitudes only." },
+        "body_follow": { "type": "object", "additionalProperties": true, "description": "OPTIONAL inside motion_detail, added by brief 655 (body 0.8.30). Body-follow's COUNTERS (`BodyFollow.snapshot()` selected): `bound`, `turns`, `fires`, `resets`, `turning`, `stable_for_s`, `reads_failed`. Never its angles: a bearing is a person's position." }
+      }
+    },
+
+    "motor_detail": {
+      "description": "Body to brain, OPTIONAL on status. Added by brief 655 (body 0.8.30; contract 3.10 and the CHANGE-LOG). Each motor's hardware error flags AS THE DAEMON'S API GIVES THEM: the daemon reads every motor's Hardware Error Status once a second and only LOGS it (`Motor 'right_antenna' hardware errors: ['Overheating Error']`), and its `/logs/ws/daemon` stream is the one place its API serves that, so the body reads the stream and sends no packet of its own on the motor bus. NO TEMPERATURE: the daemon exposes none per motor, so none is sent. ABSENT from a body with no motion system.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["connected", "errors"],
+      "properties": {
+        "source": { "const": "daemon_log" },
+        "connected": { "type": "boolean", "description": "Whether the body is reading the daemon's log stream now. False means the flags are UNREAD -- never 'no motor faulted'." },
+        "errors": { "type": "object", "description": "Motor name (the daemon's, `right_antenna`) to its standing flags, each one of 'Input Voltage Error', 'Overheating Error', 'Electrical Shock Error', 'Overload Error'. A motor whose flags the daemon has not logged for 5 s (it re-reads every second) is absent.", "additionalProperties": { "type": "array", "items": { "type": "string" } } },
+        "reports": { "type": "integer", "minimum": 0 },
+        "lines": { "type": "integer", "minimum": 0 },
+        "connects": { "type": "integer", "minimum": 0 },
+        "stream_errors": { "type": "integer", "minimum": 0 },
+        "last_stream_error": { "type": ["string", "null"] }
       }
     },
 

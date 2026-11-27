@@ -101,6 +101,7 @@ from ..motion import consumer as motionframes
 from ..motion import gaze as gazemod
 from ..motion import head as headmod
 from ..motion import idle as idlemod
+from ..motion import motors as motorsmod
 from ..motion import sdk as sdkmod
 from ..motion.manager import MovementManager
 from ..motion.pose_out import PoseReporter
@@ -515,6 +516,19 @@ TEARDOWN_BOUNDS_S: dict[str, float] = {
 }
 
 
+#: BRIEF 655: the `status` frame's selections, by name, off the local
+#: surface's objects. Body-follow's COUNTERS (never its angles); the touch
+#: reporter's counters and channel states; the eyes' state and last colour.
+BODY_FOLLOW_KEYS: tuple[str, ...] = (
+    "bound", "turns", "fires", "resets", "turning", "stable_for_s", "reads_failed")
+TOUCH_KEYS: tuple[str, ...] = (
+    "samples", "spikes", "frames_sent", "frames_dropped", "read_errors",
+    "pose_only_ignored", "imu", "pose")
+EYES_KEYS: tuple[str, ...] = (
+    "state", "awake", "resting", "last_rgb", "last_emotion", "writes",
+    "write_errors", "last_write_error")
+
+
 class BodyShell:
     """One instance per process. `start()` is non-blocking, `wait()` blocks."""
 
@@ -596,6 +610,11 @@ class BodyShell:
         self.motion_frames: motionframes.MotionFrames | None = None
         self.pose_out: PoseReporter | None = None
         self.touch_out: TouchReporter | None = None
+        #: BRIEF 655: each motor's hardware error flags, read off the
+        #: daemon's own log stream (`motion/motors.py` says why that is the
+        #: one place its API gives them). Built with the motion system, so
+        #: None on a body with no daemon to read.
+        self.motor_errors: motorsmod.MotorErrorWatch | None = None
         #: Why the seam is not there, when `main()` tried to build one and
         #: could not. `None` means either "motion is off" or "it worked" --
         #: `motion_seam()` reports those two apart, this string only carries
@@ -865,6 +884,8 @@ class BodyShell:
             # guards the callback, and `express` is a bounded enqueue that
             # cannot raise -- two layers, because this runs on the frame path.
             manager.set_on_emotion(self.eyes.express)
+        self.motor_errors = motorsmod.MotorErrorWatch(
+            motorsmod.daemon_log_url(self.cfg.daemon_base))
         self.motion_frames = motionframes.MotionFrames(
             manager=manager,
             gaze=self.gaze,
@@ -1082,11 +1103,41 @@ class BodyShell:
         if self.camera is not None:
             health["camera_detail"] = self.camera.health.detail()
         if self.motion is not None:
-            health["motion_detail"] = self.motion.health.detail()
+            motion = self.motion.health.detail()
+            # BRIEF 655: what only `/status` showed rides the frame. The
+            # frozen-head watch and the send limiter's episodes per kind
+            # (`motion_seam.head_follow` / `send_limiter`), and body-follow's
+            # counters -- counts only, never its angles: a bearing is a
+            # person's position (contract 3.10 head_speed rule 5).
+            motion["head_follow"] = self.motion.head_follow_detail()
+            motion["send_limiter"] = self.motion.send_limiter_detail()
+            if self.gaze is not None:
+                follow = self.gaze.body_follow.snapshot()
+                motion["body_follow"] = {k: follow.get(k) for k in BODY_FOLLOW_KEYS}
+            health["motion_detail"] = motion
         if self.audio is not None:
             # Brief 536 (body 0.8.20): the filler-sound scales the banks HOLD,
             # so the brain's console shows what is true. Absent with no audio.
             health["sfx_levels"] = self.audio.banks.scales()
+            # BRIEF 655: which clip was played, bank and variant.
+            health["tone_detail"] = self.audio.banks.played()
+        if self.motor_errors is not None:
+            health["motor_detail"] = self.motor_errors.table.detail()
+        # BRIEF 655: whether head touch is switched on is a fact on every
+        # body; its counters exist only when the reporter runs.
+        touch: dict[str, Any] = {"enabled": bool(self.cfg.touch_enabled)}
+        if self.touch_out is not None:
+            snap = self.touch_out.snapshot()
+            touch.update({k: snap.get(k) for k in TOUCH_KEYS})
+        health["touch_detail"] = touch
+        if self.motion_frames is not None:
+            health["emotion_detail"] = self.motion_frames.emotion_detail()
+        if self.eyes is not None:
+            # BRIEF 655: no longer local only. `eyes.py`'s reason was the
+            # contract's price against a reader that was one window; the
+            # console's Expression card is a lasting reader, so it is paid.
+            eyes = self.eyes.snapshot()
+            health["eyes_detail"] = {k: eyes.get(k) for k in EYES_KEYS}
         return health
 
     def motion_seam(self) -> dict:
@@ -1167,14 +1218,13 @@ class BodyShell:
     def eyes_detail(self) -> dict:
         """What a window reads to know whether the eyes are alive.
 
-        ON THE LOCAL SURFACE ONLY, and deliberately not a field on the frozen
-        v2 `status` frame. The `sfx` counter's reasoning applies exactly
-        (`motion/consumer.py`): a frozen-contract field costs schema, prose,
-        conformance in both directions and a CHANGE-LOG line, which is the
-        right price for a health surface that outlives the slice and the wrong
-        price for one whose job is to tell window 5 that the eyes lit. So this
-        rides beside `camera_pipeline`, `motion_seam` and `pose_out`, and
-        `health()` -- which IS the wire's -- is untouched.
+        ON THE LOCAL SURFACE IN FULL; since brief 655 a selection of it is
+        `status.eyes_detail` (`EYES_KEYS`; `health()` says why). Until then it
+        was deliberately not a field on the frozen v2 `status` frame, for the
+        `sfx` counter's reasoning (`motion/consumer.py`): a frozen-contract
+        field costs schema, prose, conformance in both directions and a
+        CHANGE-LOG line, the wrong price for a surface whose one reader was a
+        window checking that the eyes lit. The console is a lasting reader.
 
             curl -s http://192.168.88.2:8765/status | \\
                 python3 -c 'import json,sys; print(json.load(sys.stdin)["eyes"])'
@@ -1704,6 +1754,8 @@ class BodyShell:
         if self.motion is not None:
             log.info("motion seam: %s", self.motion_seam())
             self.motion.start()
+        if self.motor_errors is not None:
+            self.motor_errors.start()
         if self.eyes is not None:
             # Non-blocking BY CONSTRUCTION: the port is resolved, opened,
             # handshaken and configured on the eyes' own worker thread, so
@@ -1809,6 +1861,10 @@ class BodyShell:
             # before the sink is disconnected; before interpreter exit, which is
             # the whole point. `close_robot_sink` explains why this is
             # `client.disconnect()` and not the context manager's `__exit__`.
+            # BRIEF 655: the daemon's log stream goes with the client that
+            # reads the same daemon -- an `Event.set()` and a close, no join.
+            if self.motor_errors is not None:
+                self.motor_errors.stop()
             log.info("teardown: %s", close_robot_sink(self.robot_sink))
 
         def _step(name: str, owner, call, **kw) -> teardownmod.Step:

@@ -177,6 +177,10 @@ __all__ = [
     "APP_RESTART_REQUESTED",
     "BODY_EVENTS",
     "BODY_DOA_EVENT",
+    "BODY_HEAD_FOLLOW_EVENT",
+    "BODY_MOTOR_FAULT_EVENT",
+    "BODY_STATUS_STATE_KEY",
+    "BODY_TONE_EVENT",
     "BODY_IMU_EVENT",
     "BODY_POSE_EVENT",
     "BODY_POSE_READS",
@@ -2445,6 +2449,13 @@ TICK_FAULT_WRITES: frozenset[str] = frozenset({
 #: here, in `brain/body/telemetry.py` and in the results, not only in a
 #: report.
 BODY_POSE_STATE_KEY = "body_pose"
+#: BRIEF 655. `state.body_status`, replaced by every v2 `status` frame that
+#: carries any of brief 655's readings (contract 3.10): the motors' error
+#: flags, the frozen-head watch, the send limiter's episodes, body-follow's
+#: counters, the touch switch and its counters, the last emotion, the eyes'
+#: state and colour, the last tone. Written by `brain/body/telemetry.py:
+#: BodyTelemetry.note_status`; one row of current values, never a history.
+BODY_STATUS_STATE_KEY = "body_status"
 
 POSE_TS = "ts"
 POSE_YAW_DEG = "yaw_deg"
@@ -3394,6 +3405,13 @@ BODY_IMU_EVENT = "body.imu_event"
 #: (contract 3.9: on change, at most 1 Hz). Keys: `event`, `session_id`, `ts`,
 #: `doa_deg`, `doa_confidence`, `head_yaw_deg` (the last pose at receipt).
 BODY_DOA_EVENT = "body.doa"
+#: BRIEF 655. EVENTS off the `status` frame, never one row per frame: a
+#: motor's error flags appearing, changing or clearing (`motor`, `flags`,
+#: `kind`); a frozen-head episode starting (`episodes`, `new`, the gaps);
+#: a tone played since the last frame (`bank`, `variant`, `plays`, `new`).
+BODY_MOTOR_FAULT_EVENT = "body.motor_fault"
+BODY_HEAD_FOLLOW_EVENT = "body.head_follow"
+BODY_TONE_EVENT = "body.tone"
 #: TASK 39 PART E. One row per DETECTED double tap, fired or suppressed.
 #: Separate from `body.touch`, which is the raw edge: a reader asking "did the
 #: gesture work" must not have to re-run the detector over the edges to find
@@ -3760,6 +3778,7 @@ BODY_EVENTS: frozenset[str] = frozenset({
     CAMERA_HEAL_DECIDED_EVENT, CAMERA_HEAL_OUTCOME_EVENT,
     DAEMON_STOPPED_APP_EVENT,
     BODY_GAZE_DROP_EVENT, BODY_GAZE_ASIDES_EVENT, BODY_GAZE_HOLD_EVENT,
+    BODY_MOTOR_FAULT_EVENT, BODY_HEAD_FOLLOW_EVENT, BODY_TONE_EVENT,
 })
 
 # =====================================================================

@@ -1,4 +1,4 @@
-"""Soma: interoception. Six vitals, one transition machine, one beat at a time.
+"""Soma: interoception. Nine vitals, one transition machine, one beat at a time.
 
 `docs/rules/mind-affect.md` section 2 (rules 72-96). Rules 80-92 are the
 machine and carry **verbatim**; every reader is a re-derive and lives in
@@ -72,8 +72,11 @@ from .vitals import (
     Reading,
     perception_heartbeat,
     read_disk,
+    read_head_follow,
+    read_heat,
     read_memory,
     read_motion,
+    read_motor_fault,
     read_room_sense,
     read_sight,
 )
@@ -123,7 +126,11 @@ SOMA_STALE_S = 1500.0
 #: watch's verdict, not a flicker, and a fault standing when this landed
 #: (or at any boot with no beat yet) is felt at the FIRST tick, never
 #: grandfathered by thirty minutes of streak.
-IMMEDIATE_DEGRADE = frozenset({"sight", "motion"})
+#: BRIEF 655: and the three body vitals it adds -- a latched motor flag is
+#: the servo's own verdict and the frozen-head watch already holds its
+#: second, so each is felt at the first tick (the right antenna's standing
+#: fault included), once, and once when it clears.
+IMMEDIATE_DEGRADE = frozenset({"sight", "motion", "heat", "motor-fault", "head-follow"})
 
 
 # ----------------------------------------------------------------- durations
@@ -198,6 +205,22 @@ BEAT_TEMPLATES: dict[str, dict[str, str]] = {
         "degraded": "Something is wrong in how I move ({reason}), {dur} now.",
         "recovered": "I'm moving properly again, after {dur}.",
         "spanning": "I'm moving properly again.",
+    },
+    #: BRIEF 655: the joint named in `{reason}` (`vitals.read_heat` & co.).
+    "heat": {
+        "degraded": "I'm running hot: {reason}, {dur} now.",
+        "recovered": "My motors have cooled, after {dur}.",
+        "spanning": "My motors have cooled.",
+    },
+    "motor-fault": {
+        "degraded": "A motor of mine reports a fault ({reason}), {dur} now.",
+        "recovered": "My motors report no fault again, after {dur}.",
+        "spanning": "My motors report no fault again.",
+    },
+    "head-follow": {
+        "degraded": "My head is not going where I send it ({reason}), {dur} now.",
+        "recovered": "My head follows what I send it again, after {dur}.",
+        "spanning": "My head follows what I send it again.",
     },
 }
 
@@ -466,7 +489,7 @@ def drain(
 
 @dataclass
 class SomaInputs:
-    """The six readings, plus what quiet hours and admission need."""
+    """The nine readings, plus what quiet hours and admission need."""
 
     readings: dict[str, Reading]
     quiet: bool = False
@@ -484,7 +507,7 @@ def read_inputs(
     hold: bool = False,
     body: Mapping[str, Any] | None = None,
 ) -> tuple[SomaInputs, Intent, float | None]:
-    """Run the six readers once. Returns the inputs, the intent and the dark clock."""
+    """Run the nine readers once. Returns the inputs, the intent and the dark clock."""
     state = state or {}
     room = read_room(store)
     intent = effective_intent(read_state(store, INTENT_STATE), state.get("intent_seen"), now)
@@ -510,6 +533,10 @@ def read_inputs(
         "disk": read_disk(),
         #: BRIEF 656: the body's status frame as the brain holds it.
         "motion": read_motion(body, now),
+        #: BRIEF 655: the same frame's motor flags and frozen-head watch.
+        "heat": read_heat(body, now),
+        "motor-fault": read_motor_fault(body, now),
+        "head-follow": read_head_follow(body, now),
     }
     return (
         #: BRIEF 653: mute and rest hold a beat over as quiet hours do.

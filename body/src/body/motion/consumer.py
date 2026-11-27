@@ -457,17 +457,22 @@ class MotionFrames:
 
     # -- the surface --------------------------------------------------------
 
+    def emotion_detail(self) -> dict[str, Any]:
+        """`/status` `motion.emotion`, and since brief 655 `status.
+        emotion_detail`: the gesture and emotion last played, with counts."""
+        return {
+            "applied": self.emotion.applied,
+            "cleared": self.emotion.cleared,
+            "unknown_tag": self.emotion.unknown_tag,
+            "last_tag": self.emotion.last_tag,
+            "facing_off": self.emotion.facing_off,
+            "facing_bad": self.emotion.facing_bad,
+        }
+
     def snapshot(self) -> dict[str, Any]:
         out: dict[str, Any] = {
             "sfx": self.sfx.detail(),
-            "emotion": {
-                "applied": self.emotion.applied,
-                "cleared": self.emotion.cleared,
-                "unknown_tag": self.emotion.unknown_tag,
-                "last_tag": self.emotion.last_tag,
-                "facing_off": self.emotion.facing_off,
-                "facing_bad": self.emotion.facing_bad,
-            },
+            "emotion": self.emotion_detail(),
             "look_at": {
                 "as_target": self.looks_as_target,
                 "open_loop": self.looks_open_loop,

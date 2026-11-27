@@ -448,6 +448,8 @@ class StatusReporter(threading.Thread):
             camera_detail=health.get("camera_detail"),
             motion_detail=health.get("motion_detail"),
             sfx_levels=health.get("sfx_levels"),
+            # BRIEF 655: what only `/status` showed, at this frame's rate.
+            **{name: health.get(name) for name in frames.STATUS_DETAIL_OBJECTS},
         )
         self.emitted += 1
         self.last_frame = frame

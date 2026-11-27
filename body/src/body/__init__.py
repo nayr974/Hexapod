@@ -2,6 +2,18 @@
 
 REWRITE-PLAN.md section 4.
 
+0.8.30 (brief 655, 2026-11-26) -- THE BODY REPORTS WHAT ONLY THE PI SHOWED.
+
+  The v2 `status` frame gains six optional objects (contract 3.10):
+  `motor_detail`, each motor's hardware error flags as the daemon's API
+  gives them -- its `/logs/ws/daemon` stream, read by `motion/motors.py`,
+  since the SDK client exposes none and the daemon only logs them; no
+  temperature, which it does not expose; no packet on the motor bus --
+  and `touch_detail` (the switch and counters), `emotion_detail`,
+  `eyes_detail` (no longer local only), `tone_detail` (`SfxBanks.pick` now
+  records the clip it played), and in `motion_detail` the frozen-head watch,
+  the send limiter's episodes and body-follow's counters. Same 5 s rate.
+  Nothing moves differently.
 0.8.29 (brief 652c, 2026-11-26) -- THE SIDE OF A VOICE IS NAMED IN WORDS.
 
   Docstring only: `AudioService.maybe_send_sensors` said `doa_deg` was "in
@@ -412,4 +424,4 @@ RANGES, AND A COMPOSED ACT GIVES UP THE FACING CHANNELS INSTEAD.
     counter, and published 0.32 s for a reply that played in full.
 """
 
-__version__ = "0.8.29"
+__version__ = "0.8.30"

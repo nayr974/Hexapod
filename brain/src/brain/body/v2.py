@@ -1090,6 +1090,11 @@ def parse(frame: Any) -> Inbound | None:
             # that predates the field, or one with no audio) or malformed --
             # never defaults, which would read as "the body took 1.0".
             "sfx_levels": _sfx_levels(frame.get("sfx_levels")),
+            # BRIEF 655 (body 0.8.30): what only the Pi's `/status` showed.
+            # Each None when absent (an older body, or nothing to read it
+            # from) or malformed; never defaulted.
+            "motor_detail": _motor_detail(frame.get("motor_detail")),
+            **{name: _plain_object(frame.get(name)) for name in STATUS_PLAIN_OBJECTS},
         }
         return Inbound(kind, data)
     return None  # 2.2: unknown type, no effect, no reply.
@@ -1228,6 +1233,59 @@ def _sfx_levels(value: Any) -> dict[str, float] | None:
     return out
 
 
+#: BRIEF 655: the status objects passed through as objects (contract 3.10):
+#: counts, a switch, the last emotion tag, the eyes' state and colour, the
+#: last tone. Nothing is derived from them here; a reader that wants a field
+#: types it where it reads it.
+STATUS_PLAIN_OBJECTS: tuple[str, ...] = (
+    "touch_detail", "emotion_detail", "eyes_detail", "tone_detail")
+#: Bounds on a hostile frame: a status object is a few dozen keys at most.
+STATUS_OBJECT_MAX_KEYS = 64
+#: `body/motion/motors.py:LINE_RE`'s motor names are the daemon's
+#: (`hardware_config.yaml`): nine motors on this robot.
+MOTOR_MAX = 32
+MOTOR_FLAGS_MAX = 8
+
+
+def _plain_object(value: Any) -> dict[str, Any] | None:
+    """An object of at most `STATUS_OBJECT_MAX_KEYS` string keys, or None."""
+    if not isinstance(value, dict) or len(value) > STATUS_OBJECT_MAX_KEYS:
+        return None
+    if not all(isinstance(key, str) for key in value):
+        return None
+    return dict(value)
+
+
+def _motor_detail(value: Any) -> dict[str, Any] | None:
+    """BRIEF 655: `status.motor_detail`, the daemon's per-motor error flags.
+
+    VALIDATED, not passed through, because soma reads it: `connected` a
+    boolean (False means the flags are UNREAD, never "none"), `errors` an
+    object of motor name to a list of flag strings. Anything else is None.
+    """
+    if not isinstance(value, dict):
+        return None
+    connected = value.get("connected")
+    errors = value.get("errors")
+    if not isinstance(connected, bool) or not isinstance(errors, dict):
+        return None
+    if len(errors) > MOTOR_MAX:
+        return None
+    clean: dict[str, list[str]] = {}
+    for motor, flags in errors.items():
+        if not isinstance(motor, str) or not motor or not isinstance(flags, list):
+            return None
+        if len(flags) > MOTOR_FLAGS_MAX or not all(isinstance(f, str) for f in flags):
+            return None
+        clean[motor[:64]] = [f[:64] for f in flags]
+    out: dict[str, Any] = {"connected": connected, "errors": clean}
+    for key in ("source", "reports", "lines", "connects", "stream_errors",
+                "last_stream_error"):
+        if key in value:
+            out[key] = value[key]
+    return out
+
+
 def _camera_detail(value: Any) -> dict[str, Any] | None:
     """Contract 3.10's optional camera object, or None.
 
@@ -1313,9 +1371,16 @@ def _motion_detail(value: Any) -> dict[str, Any] | None:
         # Passed through unvalidated like its six neighbours above: `motion`
         # is the health flag and a reader derives nothing from this object.
         "head_speed",
+        # BRIEF 655 (body 0.8.30): the frozen-head watch, the send limiter's
+        # episodes per kind and body-follow's counters, optional inside this
+        # object and passed through as objects for `head_speed`'s reason.
+        "head_follow", "send_limiter", "body_follow",
     ):
         if key in value:
             out[key] = value[key]
+    for key in ("head_follow", "send_limiter", "body_follow"):
+        if key in out and _plain_object(out[key]) is None:
+            del out[key]
     return out
 
 

@@ -67,6 +67,16 @@ WHERE EACH FRAME GOES, AND WHO READS IT
                    `request_success_total{finished_reason="abort"}`,
                    registered and exported and never incremented.
 
+                   BRIEF 655 (body 0.8.30) ADDS ONE STATE ROW AND THREE
+                   EVENTS: `state.body_status`, replaced by every frame that
+                   carries any of what only the Pi's `/status` showed (the
+                   motors' error flags, the frozen-head watch, the send
+                   limiter, body-follow, touch, emotion, eyes, tone), and a
+                   ledger row only for an EVENT -- a motor's flags appearing,
+                   changing or clearing (`body.motor_fault`), a frozen-head
+                   episode starting (`body.head_follow`), a tone played
+                   (`body.tone`). Still never a row per frame in the ledger.
+
   `speaker_report` -> one `ledger` row per REPLY (3.11, added 2026-09-24,
                    body 0.8.3). The body sends exactly one, at the instant the
                    device finished playing that reply, with every count
@@ -116,13 +126,17 @@ from ..gateway_voice.floor import SPEECH_COUNTS
 from ..gateway_voice.playback import device_ms
 from ..row_keys import (
     BODY_DOA_EVENT,
+    BODY_HEAD_FOLLOW_EVENT,
     BODY_IMU_EVENT,
+    BODY_MOTOR_FAULT_EVENT,
     BODY_POSE_EVENT,
     BODY_POSE_STATE_KEY,
     BODY_SPEAKER_EVENT,
     BODY_SPEAKER_PLAYED_S,
     BODY_SPEAKER_SAMPLES_OUT,
     BODY_SPEAKER_WINDOW_BASE,
+    BODY_STATUS_STATE_KEY,
+    BODY_TONE_EVENT,
     BODY_TOUCH_EVENT,
     EVENT,
     POSE_MEASURED_AGE_MS,
@@ -197,6 +211,18 @@ SFX_LEVELS_SINCE = "0.8.20"
 #: BRIEF 656: the `status.motion_detail` keys whose words a `motion` beat's
 #: reason is made of (`mind.vitals.motion_reason`). Never health: the flag is.
 MOTION_WORDS: tuple[str, ...] = ("dead", "stalled", "last_fault")
+#: BRIEF 655: the `state.body_status` row's readings and where each is on
+#: the parsed frame: `(row key, top-level field, inside motion_detail)`.
+BODY_STATUS_READINGS: tuple[tuple[str, str | None, str | None], ...] = (
+    ("motors", "motor_detail", None),
+    ("head_follow", None, "head_follow"),
+    ("send_limiter", None, "send_limiter"),
+    ("body_follow", None, "body_follow"),
+    ("touch", "touch_detail", None),
+    ("emotion", "emotion_detail", None),
+    ("eyes", "eyes_detail", None),
+    ("tone", "tone_detail", None),
+)
 
 #: The budget's counters, SELECTED BY NAME off the wire and in the body's own
 #: spelling (`body/src/body/motion/budget.py:detail`). Selected and not copied
@@ -302,6 +328,13 @@ def _version_tuple(value: Any) -> tuple[int, ...] | None:
     if not all(part.isdigit() for part in parts):
         return None
     return tuple(int(part) for part in parts)
+
+
+def _count(value: Any) -> int | None:
+    """A non-negative int off the wire, or None."""
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        return None
+    return value
 
 
 def _age(at: float, then: float | None) -> float | None:
@@ -607,6 +640,18 @@ class BodyTelemetry:
         #: motion reached nothing.
         self.status_motion: str | None = None
         self.status_motion_words: dict[str, Any] | None = None
+        #: BRIEF 655: the readings only the Pi's `/status` showed, REPLACED
+        #: by every frame (an older body reads as none); `state.body_status`
+        #: is written from them, and the three event baselines below decide
+        #: the ledger rows. A baseline of None is "no frame has said yet":
+        #: the first reading sets it and writes no event, because nothing
+        #: says when what it counts happened.
+        self.status_readings: dict[str, Any] = {}
+        self._motor_flags: dict[str, list[str]] | None = None
+        self._head_follow_episodes: int | None = None
+        self._tone_plays: int | None = None
+        self.status_rows = 0
+        self.status_events = 0
         #: The counters themselves, REPLACED BY EVERY STATUS FRAME including
         #: one that carries no budget. A reading that outlived the frames
         #: that produced it would survive a Pi rolled back to 0.8.7 and show
@@ -1090,7 +1135,8 @@ class BodyTelemetry:
         session_id: str = "",
         now: float | None = None,
     ) -> None:
-        """Contract 3.10's `status`, kept for `/health`. Writes no row.
+        """Contract 3.10's `status`, kept for `/health`; brief 655's readings
+        are the one state row and the event rows (`_note_readings`).
 
         `data` is `v2.parse`'s OUTPUT and not the raw frame, deliberately:
         `_motion_detail` returns `None` for an object missing a required key,
@@ -1116,6 +1162,8 @@ class BodyTelemetry:
         self.status_motion_words = (
             {k: detail.get(k) for k in MOTION_WORDS if k in detail}
             if isinstance(detail, dict) else None)
+        self._note_readings(data, detail if isinstance(detail, dict) else {}, at,
+                            session_id=session_id)
         raw = detail.get("head_speed") if isinstance(detail, dict) else None
         reading = head_speed_counters(raw)
         if reading is None:
@@ -1132,6 +1180,88 @@ class BodyTelemetry:
         self.head_speed_at = at
         self.head_speed_frames += 1
 
+    def _note_readings(self, data: dict[str, Any], motion: dict[str, Any], at: float,
+                       *, session_id: str) -> None:
+        """BRIEF 655: one state row of current values; a ledger row per EVENT.
+
+        The row is written only when the frame carries at least one reading,
+        so an older body writes none and leaves the console's "no source".
+        """
+        readings: dict[str, Any] = {}
+        for key, top, inner in BODY_STATUS_READINGS:
+            value = data.get(top) if top is not None else motion.get(inner or "")
+            readings[key] = dict(value) if isinstance(value, dict) else None
+        self.status_readings = readings
+        if not any(v is not None for v in readings.values()):
+            return
+        self._set("state", BODY_STATUS_STATE_KEY, {
+            "at": at, "ts": data.get("ts"), "app_version": self.status_app_version,
+            **readings})
+        self.status_rows += 1
+        self._motor_events(readings["motors"], session_id)
+        self._head_follow_events(readings["head_follow"], session_id)
+        self._tone_events(readings["tone"], session_id)
+
+    def _event(self, payload: dict[str, Any]) -> None:
+        self.status_events += 1
+        self._append(payload)
+
+    def _motor_events(self, motors: dict[str, Any] | None, session_id: str) -> None:
+        """A motor's flags appearing, changing or clearing. Unread flags (the
+        daemon's stream not connected) move no baseline: unknown is no edge."""
+        if motors is None or motors.get("connected") is not True:
+            return
+        now = {str(m): list(f) for m, f in (motors.get("errors") or {}).items() if f}
+        before = self._motor_flags or {}
+        for motor in sorted(set(now) | set(before)):
+            flags, was = now.get(motor), before.get(motor)
+            if flags == was:
+                continue
+            kind = "appeared" if was is None else "cleared" if flags is None else "changed"
+            self._event({EVENT: BODY_MOTOR_FAULT_EVENT, "session_id": session_id,
+                         "motor": motor, "kind": kind, "flags": flags or [],
+                         "previous": was or []})
+        self._motor_flags = now
+
+    def _head_follow_events(self, watch: dict[str, Any] | None, session_id: str) -> None:
+        """A frozen-head episode STARTING: the watch's episode count rising."""
+        episodes = _count(watch.get("episodes")) if watch else None
+        if episodes is None:
+            return
+        before, self._head_follow_episodes = self._head_follow_episodes, episodes
+        if before is None:
+            return
+        new = episodes - before if episodes >= before else episodes  # a body restart
+        if new > 0:
+            self._event({EVENT: BODY_HEAD_FOLLOW_EVENT, "session_id": session_id,
+                         "episodes": episodes, "new": new, "active": watch.get("active"),
+                         "last_gap_deg": watch.get("last_gap_deg"),
+                         "worst_gap_deg": watch.get("worst_gap_deg")})
+
+    def _tone_events(self, tone: dict[str, Any] | None, session_id: str) -> None:
+        """A tone played since the last frame: the body's play count rising."""
+        plays = _count(tone.get("plays")) if tone else None
+        if plays is None:
+            return
+        before, self._tone_plays = self._tone_plays, plays
+        if before is None:
+            return
+        new = plays - before if plays >= before else plays
+        if new > 0:
+            last = tone.get("last") if isinstance(tone.get("last"), dict) else {}
+            self._event({EVENT: BODY_TONE_EVENT, "session_id": session_id,
+                         "bank": last.get("bank"), "variant": last.get("variant"),
+                         "of": last.get("of"), "plays": plays, "new": new})
+
+    def body_status(self) -> dict[str, Any] | None:
+        """BRIEF 655: the readings the last frame carried, for a reader on
+        this process; None before any frame or when it carried none."""
+        if self.statuses == 0 or not any(
+                v is not None for v in self.status_readings.values()):
+            return None
+        return {"at": self.status_at, "app_version": self.status_app_version,
+                **self.status_readings}
+
     def motion_health(self) -> dict[str, Any] | None:
         """BRIEF 656: soma's `motion` vital's source (`mind.vitals.read_motion`).
 
@@ -1144,7 +1274,11 @@ class BodyTelemetry:
             return None
         return {"motion": self.status_motion,
                 "detail": dict(self.status_motion_words or {}),
-                "at": self.status_at}
+                "at": self.status_at,
+                #: BRIEF 655: soma's heat, motor-fault and head-follow vitals'
+                #: sources (`mind.vitals.read_heat` and its two neighbours).
+                "motors": self.status_readings.get("motors"),
+                "head_follow": self.status_readings.get("head_follow")}
 
     def sfx_levels(self, *, now: float | None = None) -> dict[str, Any]:
         """Brief 536: what the body says it holds, for the console's knobs.

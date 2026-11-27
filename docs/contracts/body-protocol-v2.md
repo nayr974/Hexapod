@@ -37,6 +37,15 @@ its test and its reason. Every entry here is optional on the wire, absent
 from frames that predate it, and lands in one change with its prose, its
 schema, its conformance test in both directions, and this line.
 
+* **2026-11-26 — `status` carries what only the Pi's `/status` showed (brief
+  655, body 0.8.30).** Six optional objects (3.10): `motor_detail` (each
+  motor's hardware error flags as the daemon's log stream gives them; no
+  temperature, which the daemon does not expose), `touch_detail`,
+  `emotion_detail`, `eyes_detail`, `tone_detail`, and inside `motion_detail`
+  `head_follow`, `send_limiter` and `body_follow`. Each is absent, never
+  empty, when the body has nothing to read it from, and an older body sends
+  none, which the brain reads as "no source". Same 5 s rate; no change key.
+
 * **2026-11-17 — the `sfx_levels` frame and `status.sfx_levels` (brief 536,
   body 0.8.20).** The third additive FRAME since the freeze (4.16):
   `{"type": "sfx_levels", "ts", "beep", "chirp", "thinking"}`, each a number
@@ -744,6 +753,45 @@ body's banks HOLD now (`SfxBanks.scales()`), each 0 to 4 -- not what the brain
 last sent. Absent, never defaulted, when the body has no audio service or
 predates the field; the brain's parser takes all three or none. A change of
 them is a status "change" and is reported at once.
+
+**Brief 655's objects, optional, added 2026-11-26 (body 0.8.30; see
+CHANGE-LOG).** What only the Pi's local `/status` showed, at this frame's rate:
+
+```json
+{"type": "status", "…": "…",
+ "motor_detail": {"source": "daemon_log", "connected": true,
+                  "errors": {"right_antenna": ["Overheating Error"]},
+                  "reports": 412, "lines": 530, "connects": 1,
+                  "stream_errors": 0, "last_stream_error": null},
+ "touch_detail": {"enabled": true, "samples": 90211, "spikes": 3, "frames_sent": 6, "…": "…"},
+ "emotion_detail": {"last_tag": "happy", "applied": 41, "cleared": 2, "…": "…"},
+ "eyes_detail": {"state": "ok", "last_rgb": [0, 80, 255], "last_emotion": "happy", "…": "…"},
+ "tone_detail": {"plays": 118, "last": {"bank": "ack", "variant": 2, "of": 4}},
+ "motion_detail": {"…": "…",
+                   "head_follow": {"available": true, "episodes": 2, "active": false,
+                                   "last_gap_deg": 1.2, "worst_gap_deg": 31.0, "…": "…"},
+                   "send_limiter": {"relative_yaw": {"episodes": 9, "active": false, "…": "…"}},
+                   "body_follow": {"bound": true, "turns": 14, "fires": 3, "resets": 20,
+                                   "turning": false, "stable_for_s": 4.1, "reads_failed": 0}}}
+```
+
+`motor_detail` is each motor's flags AS THE DAEMON'S API GIVES THEM. The SDK
+client exposes none (`ReachyMini` has no such method; the daemon status's
+`backend_status` is a loop-rate, a read-error count and a control mode); the
+daemon reads every motor's Hardware Error Status once a second and only LOGS
+it, and its `/logs/ws/daemon` stream serves that log. The body reads that
+stream (`body/motion/motors.py`) and sends no packet of its own on the motor
+bus. A motor is listed while the daemon keeps logging it (it re-reads every
+second; unseen for 5 s is cleared). `connected: false` is flags UNREAD, never
+"none". There is NO TEMPERATURE: the daemon exposes no per-motor reading, and
+"Overheating Error" is the servo's own verdict that it passed its limit.
+`touch_detail.enabled` is present on every 0.8.30 body; the counters only
+while the reporter runs. `eyes_detail` was local-only for the price of a
+frozen field against a one-window reader; the console is a lasting reader.
+`tone_detail` is the clip `SfxBanks.pick` resolved, recorded nowhere before.
+Body-follow carries its counters, never its angles. Each object is absent,
+never empty, when nothing on the body reads it, and a reader never derives
+`motion` health from any of them.
 
 **`camera_detail`, optional, added 2026-09-14 (see CHANGE-LOG).**
 

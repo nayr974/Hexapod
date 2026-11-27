@@ -85,6 +85,7 @@ from __future__ import annotations
 import array
 import math
 import random
+import threading
 
 from . import sfx_tool_pcm
 
@@ -324,6 +325,15 @@ class SfxBanks:
         #: runtime" is a number a window can read rather than an inference.
         self.renders = 0
         self.banks: dict[str, list[bytes]] = self._render()
+        #: BRIEF 655: WHICH CLIP WAS PLAYED. `pick` chose a variant and
+        #: recorded none, so a tone was a counter with no name. Every clip
+        #: handed to a play site is counted here with its bank and the
+        #: variant RESOLVED (a `cue: null` pick's random index included), and
+        #: `played()` is `status.tone_detail`. A pick that returns no bytes
+        #: (an absent bank) plays nothing and is not recorded.
+        self._played_lock = threading.Lock()
+        self.plays = 0
+        self.last_played: dict[str, object] | None = None
 
     # -- the balance, at runtime --------------------------------------------
 
@@ -618,8 +628,21 @@ class SfxBanks:
         if not clips:
             return b""
         if variant is None:
-            return clips[random.randrange(len(clips))]  # noqa: S311 -- not crypto
-        return clips[int(variant) % len(clips)]
+            index = random.randrange(len(clips))  # noqa: S311 -- not crypto
+        else:
+            index = int(variant) % len(clips)
+        with self._played_lock:
+            self.plays += 1
+            self.last_played = {"bank": bank, "variant": index, "of": len(clips)}
+        return clips[index]
+
+    def played(self) -> dict[str, object]:
+        """BRIEF 655: `status.tone_detail` -- how many clips were handed to a
+        play site, and the last one's bank and variant (`of` is the bank's
+        size). `last` is None until the first."""
+        with self._played_lock:
+            last = None if self.last_played is None else dict(self.last_played)
+            return {"plays": self.plays, "last": last}
 
     def total_bytes(self) -> int:
         return sum(len(clip) for clips in self.banks.values() for clip in clips)

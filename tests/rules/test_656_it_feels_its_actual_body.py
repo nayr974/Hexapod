@@ -90,7 +90,9 @@ def test_the_telemetry_holds_the_frames_motion_flag_and_its_words():
                                                                    "send": True})
     assert got == {"motion": "fault", "at": 100.0,
                    "detail": {"dead": "sdk: daemon gone", "last_fault": None,
-                              "stalled": {"tick": False, "send": True}}}
+                              "stalled": {"tick": False, "send": True}},
+                   #: Brief 655's two readings; this frame carries neither.
+                   "motors": None, "head_follow": None}
 
 
 def test_the_reader_takes_health_from_the_flag_and_words_from_the_detail():

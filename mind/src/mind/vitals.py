@@ -38,14 +38,19 @@ log = logging.getLogger("mind.soma")
 
 #: Rule 72, `soma.py:68`: the order is precedence, and the self block prints
 #: the degraded lines in it (`mind-inner-voice.md` section 6, row 4).
-VITALS = ("sight", "room-sense", "mind", "memory-pressure", "disk", "motion")
+VITALS = ("sight", "room-sense", "mind", "memory-pressure", "disk", "motion",
+          "heat", "motor-fault", "head-follow")
 #: BRIEF 656 (decision 257, "yes it can talk to it about its own body"): the
 #: sixth, `motion`, is THE PHYSICAL BODY as the brain already hears it -- the
 #: v2 status frame's `motion` flag (contract 3.10), with `motion_detail`'s
 #: words for the reason. Last in the order: the five keep their precedence.
-#: The frame carries no motor temperature, no per-motor error and no
-#: frozen-head watch (brief 655's list), so there is no vital for those: a
-#: reader with no source is a switch that is off (decision 220).
+#: BRIEF 655 appends three, from what the body 0.8.30 frame now carries:
+#: `heat` and `motor-fault` from `status.motor_detail` (each motor's hardware
+#: error flags as the daemon logs them -- NO temperature is exposed, so the
+#: servo's own "Overheating Error" flag is the one heat reading, and it is
+#: `heat`'s alone: `motor-fault` reads every OTHER flag, so one fault is felt
+#: once), and `head-follow` from `motion_detail.head_follow` (the body's
+#: frozen-head watch). An older body sends none and each reads `unknown`.
 
 #: Rule 73, `soma.py:54`: "30 min continuous; robot reboots + prompt deploy
 #: relaunches don't beat".
@@ -406,6 +411,87 @@ def read_motion(body: Any, now: float) -> Reading:
     if flag != "fault":
         return Reading("unknown", "the body has not looked at its motion")
     return Reading("bad", motion_reason(body.get("detail")))
+
+
+#: BRIEF 655: the daemon's spelling of its one heat flag
+#: (`reachy_mini/daemon/backend/robot/backend.py:697`).
+HEAT_FLAG = "Overheating Error"
+
+
+def _body_reading(body: Any, now: float, key: str, what: str) -> Any:
+    """The object `key` off `BodyTelemetry.motion_health()`, or a Reading
+    `unknown` saying why there is none (no frame, a stale frame, an older
+    body that sends no such object)."""
+    if not isinstance(body, dict):
+        return Reading("unknown", "no status frame from the body")
+    at = as_float(body.get("at"), 0.0)
+    if now - at > BODY_STATUS_STALE_S:
+        return Reading("unknown", "the body has not reported", round(now - at, 1))
+    got = body.get(key)
+    if not isinstance(got, dict):
+        return Reading("unknown", f"the body reports no {what}")
+    return got
+
+
+def joint_words(motor: str) -> str:
+    """`right_antenna` -> `right antenna`: the joint in its own words."""
+    return str(motor).replace("_", " ").strip()[:40]
+
+
+def _motor_flags(body: Any, now: float) -> Any:
+    motors = _body_reading(body, now, "motors", "motor flags")
+    if isinstance(motors, Reading):
+        return motors
+    if motors.get("connected") is not True:
+        return Reading("unknown", "the daemon's motor flags are unread")
+    errors = motors.get("errors")
+    if not isinstance(errors, dict):
+        return Reading("unknown", "the body reports no motor flags")
+    return {str(m): [str(f) for f in flags] for m, flags in sorted(errors.items())
+            if isinstance(flags, list)}
+
+
+def read_heat(body: Any, now: float) -> Reading:
+    """BRIEF 655: a motor reporting overheating, by name. Fail open."""
+    flags = _motor_flags(body, now)
+    if isinstance(flags, Reading):
+        return flags
+    hot = [m for m, f in flags.items() if HEAT_FLAG in f]
+    if not hot:
+        return Reading("ok", "no motor reports overheating")
+    names = ", ".join(joint_words(m) for m in hot)
+    return Reading("bad", f"my {names} {'motor reports' if len(hot) == 1 else 'motors report'}"
+                          " overheating", hot)
+
+
+def read_motor_fault(body: Any, now: float) -> Reading:
+    """BRIEF 655: a motor reporting any flag but heat, by name. Fail open."""
+    flags = _motor_flags(body, now)
+    if isinstance(flags, Reading):
+        return flags
+    faults = {m: [x for x in f if x != HEAT_FLAG] for m, f in flags.items()}
+    faults = {m: f for m, f in faults.items() if f}
+    if not faults:
+        return Reading("ok", "no motor reports a fault")
+    words = "; ".join(f"my {joint_words(m)}: {', '.join(f).lower()}"
+                      for m, f in faults.items())
+    return Reading("bad", words[:160], sorted(faults))
+
+
+def read_head_follow(body: Any, now: float) -> Reading:
+    """BRIEF 655: the body's frozen-head watch (`limiter.FollowWatch`):
+    `active` is a head that has stayed away from the pose sent for longer
+    than its hold, with the sends acknowledged. Fail open."""
+    watch = _body_reading(body, now, "head_follow", "head-follow watch")
+    if isinstance(watch, Reading):
+        return watch
+    if watch.get("available") is not True:
+        return Reading("unknown", "the body cannot read where its head is")
+    if watch.get("active") is True:
+        gap = watch.get("last_gap_deg")
+        far = f"{float(gap):.0f} degrees" if isinstance(gap, (int, float)) else "far"
+        return Reading("bad", f"it is {far} from where I sent it", watch.get("episodes"))
+    return Reading("ok", "the head follows")
 
 
 def motion_reason(detail: Any) -> str:

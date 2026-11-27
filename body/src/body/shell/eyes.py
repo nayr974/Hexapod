@@ -137,15 +137,20 @@ WHAT IS NOT THE OLD APP'S, AND WHY
       counter keeps apart between "the brain told me not to" and "I cannot";
     * `snapshot()`, because a window has to be able to read this without ssh.
 
-WHERE THE STATE IS READ, AND WHY IT IS NOT ON THE WIRE
+WHERE THE STATE IS READ, AND WHY IT IS NOW ON THE WIRE
 
   `snapshot()` rides on the LOCAL `/status` under `eyes`, beside
-  `camera_pipeline`, `motion_seam` and `pose_out`. It is deliberately NOT a
-  field on the frozen v2 `status` frame. The `sfx` counter's reasoning
-  applies exactly (`motion/consumer.py`): a frozen-contract field costs
-  schema, prose, conformance in both directions and a CHANGE-LOG line, which
-  is the right price for a health surface that outlives the slice and the
-  wrong price for one that exists so a window can see whether the eyes lit.
+  `camera_pipeline`, `motion_seam` and `pose_out`. It was deliberately NOT a
+  field on the frozen v2 `status` frame, for the `sfx` counter's reasoning
+  (`motion/consumer.py`): a frozen-contract field costs schema, prose,
+  conformance in both directions and a CHANGE-LOG line, which is the right
+  price for a health surface that outlives the slice and the wrong price for
+  one that exists so a window can see whether the eyes lit.
+
+  BRIEF 655: THAT REASON NO LONGER HOLDS. The reader is no longer a window
+  but the console's Expression card, which outlives every slice, so the
+  price is paid: `status.eyes_detail` carries the state and the last colour
+  (`shell/app.py:EYES_KEYS`, a selection: no port or device path).
 
 UNTESTED UNTIL THE ROBOT
 

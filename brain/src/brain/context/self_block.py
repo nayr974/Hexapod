@@ -175,9 +175,10 @@ NEED_KEYS: tuple[str, ...] = ("mind.need_lane", "mind.route")
 NEED_BAND_FIELDS: tuple[str, ...] = ("bands", "need_bands")
 
 #: `mind/vitals.py:41`, which is rule 72's order and §6 line 4's: "order sight,
-#: room-sense, mind, memory-pressure, disk"; brief 656 appends `motion`.
+#: room-sense, mind, memory-pressure, disk"; brief 656 appends `motion`, brief
+#: 655 `heat`, `motor-fault` and `head-follow`.
 VITALS: tuple[str, ...] = ("sight", "room-sense", "mind", "memory-pressure", "disk",
-                         "motion")
+                         "motion", "heat", "motor-fault", "head-follow")
 
 #: `mind/drives.py:75` (`LANE_OF_DRIVE`): social -> connection, restless ->
 #: stimulation, competence -> growth. The order the lanes are named in, so
