@@ -3151,7 +3151,13 @@ being gathered read-only for him (bench/656-antenna/). Recorded 2026-11-27 02:10
 revised with it. 652 DEFECT: a restart restarts perception, which forgets when and where it last saw anyone, so after the 02:10Z restart
 12 of 47 refusals fell inside the two minutes and the look back never fired (no bearing); 652d BUILT ed87ca27 (stamp and bearing seeded
 from the store; with nothing to seed the buffer counts from the process start; FULL: perception). Recorded 2026-11-27 02:43Z.
-Next: ONE FULL GATE: 652d + 653 (0785916d) + 640 (c8ee70c2) + console s4+s5 + the README draft, whatever is green in one merged make test -> console slices 4 and 5 (draft/console-s4 d1a7ccfbc, s5 129ec2784; one landing), then s6 -> s7 -> the README draft -> 653 -> 656 -> 657 -> 646 -> 640 -> 629d (655 rides its body release) (STOPS for his reading of twenty pairs),
+658 LIVE: 0 nobody-visible refusals in the two minutes after its restart. THE FULL GATE IS RUNNING on 130edb51 (tree d699fefc): 652d +
+653 + console s4/s5 + the README draft (640 left out: its orient.py meets 652b/c; it rebases after). 656 BUILT 30a2adc5 (a `motion` vital
+from the frame's motion flag; the `mind` vital probes each engine's /health), LIGHT, after the FULL gate; the antenna's fault still
+cannot be felt (no per-motor error or temperature in the frame) -> 655 AMENDED: its own body release, after 656. RESEARCH for him:
+`docs/tasks/drafts/qwen-personality-research.md` (how to get more voice out of the model; nothing queued, it is his call).
+Recorded 2026-11-27 04:05Z.
+Next: the FULL gate -> 656 -> 655 (own body release) -> 640 -> console s6, s7 -> 657 -> 646 -> console slices 4 and 5 (draft/console-s4 d1a7ccfbc, s5 129ec2784; one landing), then s6 -> s7 -> the README draft -> 653 -> 656 -> 657 -> 646 -> 640 -> 629d (655 rides its body release) (STOPS for his reading of twenty pairs),
 as the worker orders them; slice 6 being drafted, slice 7 after -> 650 (LANDED; 645's bench is STOPPED on the worker's own permission refusal, his to answer in that session) -> 651 (decision 252,
 2026-11-26 18:51Z: `camera` takes a target and holds the gaze on it until the frame is taken) -> 649 (the worker takes draft/console-s1; slice 2 is
 on draft/console-s2 76c1728aa, slice 3 being drafted) -> 646 -> 640 -> 629d -> 632 -> 633 -> 619 -> 630 -> 631 -> 636 -> 623 -> 624; the 11-25
