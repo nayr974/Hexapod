@@ -51,6 +51,7 @@ from brain.turn.gates import (
     MODE_ENFORCE,
     MODE_OFF,
     REST_REST_AT,
+    VOICE_PRESENCE_GRACE_S,
     GateConfig,
     GateStack,
 )
@@ -184,6 +185,8 @@ def make_stack(store, clock, wall, gateway=None, **knobs) -> GateStack:
         gateway=gateway,
         clock=clock,
         wall_clock=wall,
+        #: 652d: up past its buffer -- an empty room here is evidence
+        started_at=wall() - VOICE_PRESENCE_GRACE_S - 1.0,
     )
 
 

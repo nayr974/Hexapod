@@ -3680,6 +3680,9 @@ class Brain:
                 look=self._look_back, loop=loop)
             self.store.register_view_hook("look-back", gates.room_written,
                                           tables=("state",))
+            #: 652d: the start's one read -- who was last seen, when and where
+            #: -- so a restart does not forget that he was just here.
+            gates.seed_look_back()
             return True
         except Exception:  # noqa: BLE001 - a look never costs the start
             log.warning("look back: not attached", exc_info=True)

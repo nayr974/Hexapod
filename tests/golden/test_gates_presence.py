@@ -118,6 +118,8 @@ def make_engine(store, clock, wall, **knobs):
         store=store,
         clock=clock,
         wall_clock=wall,
+        #: 652d: up past its buffer -- an empty room here is evidence
+        started_at=wall() - VOICE_PRESENCE_GRACE_S - 1.0,
     )
     gateway = ScriptedGateway()
     sink = Sink()

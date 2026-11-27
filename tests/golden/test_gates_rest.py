@@ -30,6 +30,7 @@ from brain.turn.gates import (
     MODE_OFF,
     REST_STIR,
     SEEDED_WAKE_ALIASES,
+    VOICE_PRESENCE_GRACE_S,
     GateConfig,
     GateStack,
     RestScalar,
@@ -137,6 +138,8 @@ def make_engine(store, clock, wall, *, text: str = "hi", **knobs):
         clock=clock,
         wall_clock=wall,
         localtime=never_quiet,
+        #: 652d: up past its buffer -- an empty room here is evidence
+        started_at=wall() - VOICE_PRESENCE_GRACE_S - 1.0,
     )
     gateway = ScriptedGateway(text)
     sink = Sink()

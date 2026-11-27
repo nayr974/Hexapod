@@ -81,6 +81,11 @@ class Sighting:
     looked_at: float | None = None
     #: The `seen_at` the buffer's own look was sent for: once per absence.
     buffer_look_for: float | None = None
+    #: 652d: with nobody EVER seen (no `seen_at`), when the empty room's
+    #: evidence starts: the process's own start, moved on by a blind reading
+    #: (a frame that was not fresh is no evidence). "I know nothing" is not
+    #: "the room is empty": the buffer counts from here. None: unknown, held.
+    empty_from: float | None = None
 
 
 def wall_of(value: Any) -> float | None:
@@ -154,12 +159,49 @@ def observe(s: Sighting, *, frame_at: float | None, nobody: bool,
 
 
 def word(s: Sighting, *, wall: float, buffer_s: float) -> str:
-    """The room's word for a fresh, camera-working row with nobody counted."""
+    """The room's word for a fresh, camera-working row with nobody counted.
+
+    652d: with no sighting at all, the buffer counts from `empty_from` (the
+    process's start, or its last blind reading), never from nothing."""
     if s.seen_at is not None and wall - s.seen_at < buffer_s:
+        return WORD_GRACE
+    if s.seen_at is None and (s.empty_from is None or wall - s.empty_from < buffer_s):
         return WORD_GRACE
     if s.bearing_deg is None or s.looked_at is not None:
         return WORD_NOBODY
     return WORD_CANNOT_SEE
+
+
+def blind(s: Sighting, *, at: float) -> Sighting:
+    """652d: a reading that saw nothing (no perception, a stale row, a dark
+    camera): with nobody ever seen, the empty room's evidence starts again."""
+    if s.seen_at is not None:
+        return s
+    return dataclasses.replace(s, empty_from=at)
+
+
+def seeded(s: Sighting, *, seen_at: float | None, who: str | None = None,
+           bearing_deg: float | None = None, bearing_at: float | None = None,
+           wall: float, buffer_s: float) -> Sighting:
+    """652d: the sighting a restart would otherwise forget, from the store.
+
+    `seen_at` (the newest person `entities` row's `last_seen`, else the newest
+    `person.enter`/`person.leave`) is taken when later than the one held. The
+    bearing is taken only when its sighting is inside the buffer at the start:
+    an absence older than the buffer had its buffer and its look in the
+    process that saw it, and a bearing from then would hold the room present
+    on a direction nobody here will look at for him."""
+    if seen_at is None or seen_at > wall:
+        return s
+    out = s
+    if out.seen_at is None or seen_at > out.seen_at:
+        out = dataclasses.replace(out, seen_at=seen_at, looked_at=None)
+    if (bearing_deg is not None and bearing_at is not None and bearing_at <= wall
+            and wall - bearing_at < buffer_s
+            and (out.bearing_at is None or bearing_at > out.bearing_at)):
+        out = dataclasses.replace(out, who=who, bearing_deg=float(bearing_deg),
+                                  bearing_at=bearing_at)
+    return out
 
 
 def look_wanted(s: Sighting) -> bool:
@@ -175,5 +217,5 @@ def buffer_look_due(s: Sighting, *, wall: float, buffer_s: float) -> bool:
 
 
 __all__ = ["BODY_FRAME", "WORD_CANNOT_SEE", "WORD_GRACE", "WORD_NOBODY", "Sighting",
-           "buffer_look_due", "in_cone_deg", "look_wanted", "newest_bearing", "observe",
-           "wall_of", "word"]
+           "blind", "buffer_look_due", "in_cone_deg", "look_wanted", "newest_bearing",
+           "observe", "seeded", "wall_of", "word"]

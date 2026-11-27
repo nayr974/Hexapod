@@ -673,7 +673,7 @@ def test_the_declared_read_legs_are_the_sites_in_the_tree():
     #     method the sinks do not have, and every name distinct.
     assert {leg.method for leg in READ_LEGS} == readers
     names = [leg.name for leg in READ_LEGS]
-    assert len(names) == len(set(names)) == 7, names
+    assert len(names) == len(set(names)) == 8, names
     for leg in READ_LEGS:
         assert hasattr(StoreSocketLedger, leg.method), leg
         assert leg.reader and leg.counted, leg
@@ -681,7 +681,7 @@ def test_the_declared_read_legs_are_the_sites_in_the_tree():
     # (d) the two legs that read ONCE are named as such, because `bound ==
     #     legs` must not be read as "every leg holds the store's answer".
     assert sorted(leg.name for leg in READ_LEGS if not leg.follows) == [
-        "anon_ledger", "objects_rehydrate"]
+        "anon_ledger", "objects_rehydrate", "room_seed"]
 
 
 def test_a_degraded_read_refuses_rather_than_answering_empty(tmp_path):
@@ -1040,12 +1040,12 @@ def test_the_first_tick_summary_says_whether_every_read_leg_is_on_the_store(
     assert legs[pk.READ_LEGS_STORE_BOUND] is False
     assert legs[pk.READ_LEGS_SINK] == "RetryingLogLedger"
     assert legs[pk.READ_LEGS_BOUND] == 0
-    assert legs[pk.READ_LEGS_N] == len(READ_LEGS) == 7
+    assert legs[pk.READ_LEGS_N] == len(READ_LEGS) == 8
     # Every leg's METHOD resolves (that is this task's fix); none is on the
     # store yet (that is the sink's state). The two readings are distinct and
     # the row carries both.
     assert legs[pk.READ_LEGS_UNBOUND] == []
-    assert legs[pk.READ_LEGS_ONCE] == ["anon_ledger", "objects_rehydrate"]
+    assert legs[pk.READ_LEGS_ONCE] == ["anon_ledger", "objects_rehydrate", "room_seed"]
     assert legs[pk.READ_LEGS_WHY] == "the socket was not there"
 
     # NO INSTANT AND NO AGE. The sink's `store_upgraded` row carries
@@ -1062,7 +1062,7 @@ def test_the_first_tick_summary_says_whether_every_read_leg_is_on_the_store(
     tick.ledger = StoreSocketLedger(str(tmp_path / "no.sock"))
     after = tick.summary_row()[pk.TICK_READ_LEGS]
     assert after[pk.READ_LEGS_STORE_BOUND] is True
-    assert after[pk.READ_LEGS_BOUND] == 7
+    assert after[pk.READ_LEGS_BOUND] == 8
     assert after[pk.READ_LEGS_SINK] == "StoreSocketLedger"
 
 
@@ -1117,7 +1117,7 @@ def test_the_read_legs_reading_is_not_a_stage_counter():
               if isinstance(v, bool) or not isinstance(v, (int, float))}
     assert set(dropped) - {"n", "paths"} == expect, (dropped, expect)
     assert dropped["n"] == len(expect) == 7, dropped
-    assert counters["legs"] == {pk.READ_LEGS_N: 7, pk.READ_LEGS_BOUND: 0}
+    assert counters["legs"] == {pk.READ_LEGS_N: 8, pk.READ_LEGS_BOUND: 0}
     for key in (pk.READ_LEGS_UNBOUND, pk.READ_LEGS_ONCE, pk.READ_LEGS_STORE_BOUND):
         assert f"legs.{key}" in dropped, (key, dropped)
     # Which is why the real row carries it at the top level, beside `store`.

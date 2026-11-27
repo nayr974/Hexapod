@@ -296,6 +296,19 @@ RETIRED_KEYS_IN_ROW = 20
 ABSENT_CONFIDENCE = 0.0
 
 
+def _epoch_of(value: Any) -> float | None:
+    """Seconds since the epoch from a row's ISO 8601 UTC stamp, or None."""
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        parsed = dt.datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=dt.UTC)
+    return parsed.timestamp()
+
+
 def _iso(epoch_s: float) -> str:
     """UTC ISO 8601 with milliseconds -- `store.md`: "All timestamps are UTC
     ISO 8601 with milliseconds"."""
@@ -586,6 +599,56 @@ class RoomStage:
         self._redirected_entity_writes = 0
         self._redirected_events = 0
         self._redirect_reported_at: float | None = None
+
+    # ---- 652d: a restart does not forget that he was just here ------
+
+    def seed_last_present(self) -> dict[str, Any]:
+        """BRIEF 652d: `last_present_ts` survives a restart.
+
+        `_last_present_ts` starts None in every process, and
+        `tools/restart_ordered.py` restarts perception with the brain, so a
+        restart used to publish "nobody since I started" two minutes after he
+        was in the picture, and the brain's grace (652a) counted that as an
+        empty room. ONE read at start, before the first tick, off the frame
+        loop: the store's `state.room_now` row (the last process's
+        `last_present_ts`) and the newest person `entities` row's `last_seen`;
+        the later of the two is the seed. A newer present frame replaces it
+        as before. Never raises; returns what it did (`tick_started.room_seed`).
+        """
+        record: dict[str, Any] = {"seeded": None, "from": None, "error": None}
+        store = self.store
+        if store is None or self._last_present_ts is not None:
+            return record
+        if not (callable(getattr(store, "get", None))
+                and callable(getattr(store, "query", None))):
+            record["error"] = "the sink reads nothing (log only)"
+            return record
+        found: list[tuple[float, str, str]] = []
+        try:
+            row = store.get("state", ROOM_STATE_KEY)
+            payload = row.get("json") if isinstance(row, Mapping) else None
+            stamp = payload.get("last_present_ts") if isinstance(payload, Mapping) else None
+            at = _epoch_of(stamp)
+            if at is not None:
+                found.append((at, "room_now", _iso(at)))
+            rows = store.query("entities", where={"kind": ENTITY_KIND},
+                               order="last_seen desc", limit=1)
+            for entity in rows or ():
+                at = _epoch_of(entity.get("last_seen") if isinstance(entity, Mapping)
+                               else None)
+                if at is not None:
+                    found.append((at, "entities", _iso(at)))
+        except Exception as exc:  # noqa: BLE001 -- an unread seed is no presence
+            record["error"] = f"{type(exc).__name__}: {exc}"
+            log.warning("perception.room: the last-present seed was not read: %s",
+                        record["error"])
+        now = self._wall()
+        found = [f for f in found if f[0] <= now]
+        if found:
+            at, source, iso = max(found)
+            self._last_present_ts = iso
+            record.update(seeded=iso, **{"from": source})
+        return record
 
     # ---- the stage ---------------------------------------------------
 

@@ -110,6 +110,8 @@ from ..gateway import GatewayError, JsonRequest
 from ..row_keys import (
     DECISION_SOURCE,
     FLOOR_INERT_EVENT,
+    PERSON_ENTER,
+    PERSON_LEAVE,
     ROOM_CAMERA_OK,
     ROOM_IDENTITY_STATES,
     ROOM_LAST_PRESENT_TS,
@@ -168,6 +170,12 @@ VOICE_PRESENCE_FRESH_S = 60.0
 #: (`recent-presence-grace`), counted from the last frame that showed anyone
 #: (652a).
 VOICE_PRESENCE_GRACE_S = 120.0
+#: 652d: the start's one read for the sighting a restart would forget: the
+#: newest person `entities` rows (how many, for the newest with a body-frame
+#: bearing), and perception's ledger source for `person.enter`/`person.leave`.
+SEED_ENTITY_KIND = "person"
+SEED_ENTITY_ROWS = 5
+SEED_PERCEPTION_SOURCE = "perception"
 #: 652: how often the room is observed off the loop for the look-back's
 #: evidence (`GateStack.room_written`): a sampling rate on perception's own
 #: writes, not a window on anything.
@@ -2291,8 +2299,13 @@ class GateStack:
         localtime: Callable[[], time.struct_time] | None = None,
         swallowed: Callable[[str, BaseException], None] | None = None,
         session_id: str | None = None,
+        started_at: float | None = None,
     ) -> None:
         self.config = config or GateConfig()
+        #: 652d: this process's start on the wall clock, from which the buffer
+        #: counts while nobody has been seen (None: `wall_clock()` now; a test
+        #: names an earlier instant for a stack that has been up a while).
+        self._started_at = started_at
         #: 643: the robot's conversational session, whose waiting question
         #: the room's emptying ends (`_note_room_left`); the last voice
         #: turn's session when the app named none.
@@ -2365,7 +2378,10 @@ class GateStack:
         #: `last_present_ts`, or a present reading's instant), the bearing of
         #: the newest sighting, and whether the camera has looked back there
         #: since -- the evidence the room is empty on (`look_back`).
-        self._sight = look_back.Sighting()
+        #: 652d: with nobody ever seen, the buffer counts from this process's
+        #: own start (`empty_from`), never from nothing.
+        self._sight = look_back.Sighting(
+            empty_from=started_at if started_at is not None else self._start_wall())
         #: 652: the head's yaw now (the body's telemetry), the look back at
         #: a bearing (the gaze relay's addressing route), and the loop the
         #: look is sent on; bound by `Brain._attach_look_back`. None: unbound
@@ -2849,6 +2865,8 @@ class GateStack:
             respond, reason = presence_decision(
                 room, wall, fresh_s=self.config.presence_fresh_s)
             if (respond and reason != "present") or not isinstance(room, Mapping):
+                #: 652d: a blind reading is no evidence of an empty room
+                self._sight = look_back.blind(self._sight, at=wall)
                 return reason
             #: 652: every fresh, camera-working reading is evidence, folded
             #: into the one sighting: who was seen last and where, and whether
@@ -2879,6 +2897,77 @@ class GateStack:
             if self._swallowed is not None:
                 self._swallowed(SWALLOWED_SITE_GATE_PRESENCE, exc)
             return "fail-open"
+
+    def _start_wall(self) -> float | None:
+        try:
+            return float(self.wall_clock())
+        except Exception:  # noqa: BLE001 - a rig's clock not wired yet: held
+            return None
+
+    def seed_look_back(self) -> dict[str, Any]:
+        """BRIEF 652d: a restart does not forget that he was just here.
+
+        ONE read of the store at the start (`Brain._attach_look_back`): the
+        newest person `entities` rows (their `last_seen`, and the newest
+        body-frame bearing, `body_yaw_deg`/`yaw_frame`, 639's measured pose)
+        and, when no row has a `last_seen`, the newest `person.enter` /
+        `person.leave` row's own instant. Folded into the sighting by
+        `look_back.seeded`, so the grace counts from when he was last seen and
+        the look has a direction to go to. Never raises; returns what it did.
+        """
+        record: dict[str, Any] = {"seen_at": None, "bearing_deg": None,
+                                  "from": None, "error": None}
+        store = self.store
+        if store is None:
+            return record
+        seen_at: float | None = None
+        source: str | None = None
+        bearing: tuple[str | None, float, float] | None = None
+        try:
+            rows = store.query("entities", where={"kind": SEED_ENTITY_KIND},
+                               order="last_seen desc", limit=SEED_ENTITY_ROWS)
+            for row in rows or ():
+                if not isinstance(row, Mapping):
+                    continue
+                at = look_back.wall_of(row.get("last_seen"))
+                if at is None:
+                    continue
+                if seen_at is None or at > seen_at:
+                    seen_at, source = at, "entities"
+                yaw = row.get("body_yaw_deg")
+                if (bearing is None and row.get("yaw_frame") == look_back.BODY_FRAME
+                        and isinstance(yaw, (int, float)) and not isinstance(yaw, bool)):
+                    key = row.get("key")
+                    bearing = (key if isinstance(key, str) and key else None,
+                               float(yaw), at)
+            if seen_at is None:
+                events = store.query("ledger", {"source": SEED_PERCEPTION_SOURCE,
+                                                "event": [PERSON_ENTER, PERSON_LEAVE]},
+                                     "id desc", 1)
+                for row in events or ():
+                    payload = row.get("json") if isinstance(row, Mapping) else None
+                    payload = payload if isinstance(payload, Mapping) else {}
+                    at = look_back.wall_of(payload.get("at")) or look_back.wall_of(
+                        row.get("ts"))
+                    if at is not None:
+                        seen_at, source = at, str(payload.get("event") or "ledger")
+        except Exception as exc:  # noqa: BLE001 - an unread seed is no presence
+            record["error"] = f"{type(exc).__name__}: {exc}"
+            log.warning("look back: the sighting was not seeded: %s", record["error"])
+            return record
+        wall = self.wall_clock()
+        self._sight = look_back.seeded(
+            self._sight, seen_at=seen_at,
+            who=None if bearing is None else bearing[0],
+            bearing_deg=None if bearing is None else bearing[1],
+            bearing_at=None if bearing is None else bearing[2],
+            wall=wall, buffer_s=self.config.presence_grace_s)
+        record.update(seen_at=self._sight.seen_at, bearing_deg=self._sight.bearing_deg,
+                      **{"from": source})
+        log.info("look back: seeded from %s (last seen %s s ago, bearing %s)", source,
+                 None if seen_at is None else round(wall - seen_at, 1),
+                 self._sight.bearing_deg)
+        return record
 
     def _head_yaw_now(self) -> float | None:
         reader = self.head_yaw

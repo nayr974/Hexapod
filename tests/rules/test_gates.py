@@ -916,6 +916,8 @@ async def test_the_gate_order_is_presence_then_rest_then_floor(store, clock, wal
     stack.rest.tick(clock.now())
     stack.rest.w = REST_REST_AT - 0.01
     stack.rest._recompute(clock.now())
+    #: 652d: an empty room is evidence only once the buffer has run since start
+    wall.advance(VOICE_PRESENCE_GRACE_S + 1.0)
     write_room(store, wall, people=0)
     before = stack.rest.w
 
@@ -964,6 +966,8 @@ async def test_a_drop_is_recorded_on_the_ledger_and_writes_no_runs_row(store, cl
     """
     stack = make_stack(store, clock, wall, addressing_mode=MODE_ENFORCE, rest_mode=MODE_OFF,
                        floor_mode=MODE_OFF)
+    #: 652d: an empty room is evidence only once the buffer has run since start
+    wall.advance(VOICE_PRESENCE_GRACE_S + 1.0)
     write_room(store, wall, people=0)
     await stack.decide(Turn(text="hello", speaker="tv", session_id="reachy"))
 

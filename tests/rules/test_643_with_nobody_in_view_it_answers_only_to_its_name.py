@@ -96,6 +96,12 @@ class Room(Rig):
         return self.at + self.elapsed
 
 
+def started_long_ago(rig: Room) -> None:
+    """652d: an empty room is evidence only once the buffer has run since the
+    stack's start (nobody seen, "I know nothing" is not "empty")."""
+    rig.advance(VOICE_PRESENCE_GRACE_S + 1.0)
+
+
 def question_waiting(store) -> None:
     seed(store, [
         {"role": "user", "text": HIS, "source": "voice", "speaker": "speaker_1",
@@ -164,6 +170,7 @@ async def test_robot_is_not_its_name(store):
     """The name is the sleep gate's list (`all_names`); 228's `robot` opener
     is not the robot's name."""
     rig = Room(store)
+    started_long_ago(rig)
     rig.empty()
     assert await rig.say("okay robot") is Admission.DROPPED
 
@@ -242,6 +249,7 @@ async def test_after_a_name_admitted_reply_in_an_empty_room_the_next_needs_the_n
     nameless line was admitted inside it. MUTATION: let the name open in an
     empty room."""
     rig = Room(store)
+    started_long_ago(rig)
     rig.empty()
     assert await rig.say("Reachy, what's the weather?") is not Admission.DROPPED
     assert not rig.stack.addressing.open
@@ -262,7 +270,9 @@ async def _leave(rig: Room) -> None:
     job it starts off the loop is awaited."""
     rig.empty()
     rig.stack.note_tick(present=False)
-    rig.advance(addr.ABSENCE_HYSTERESIS_S + 1.0)
+    #: 652d: past the hysteresis AND the buffer -- the room is empty only on
+    #: evidence (his direction never known here, so the buffer alone decides)
+    rig.advance(max(addr.ABSENCE_HYSTERESIS_S, VOICE_PRESENCE_GRACE_S) + 1.0)
     rig.empty()
     rig.stack.note_tick(present=False)
     settle = getattr(rig.stack, "settle_question_left", None)  # absent before 643
@@ -355,6 +365,7 @@ async def test_no_unprompted_speech_to_an_empty_room(store, trigger):
     its own, and `ritual`) are refused while the room reads fresh and empty,
     why `nobody-visible`; with him there, or the room unseen, they run."""
     rig = Room(store)
+    started_long_ago(rig)
     rig.empty()
     decision = await rig.stack.decide(Turn(text="(speak first)", trigger=trigger))
     assert decision.admit is False
@@ -399,10 +410,14 @@ def _dozing(store, *, rest_mode: str = "enforce"):
 
     at = qf_seed_wall(store)
     clock = ManualClock(at)
+    #: 652d: the stack started the buffer before the row, so the empty room
+    #: is evidence and not "I know nothing"
+    now = [at - VOICE_PRESENCE_GRACE_S - 1.0]
     stack = GateStack(config=dataclasses.replace(
         GateConfig(), rest_mode=rest_mode, floor_mode="off", addressing_mode="enforce",
         wake_names=("Reggie", "Reachy"), wake_aliases=()),
-        store=store, clock=clock, wall_clock=lambda: at)
+        store=store, clock=clock, wall_clock=lambda: now[0])
+    now[0] = at
     stack.rest.tick(clock.now())
     stack.rest.w = REST_REST_AT - 0.01
     stack.rest._recompute(clock.now())

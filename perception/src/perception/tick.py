@@ -1047,9 +1047,10 @@ class ReadLeg:
 #:     being called anywhere in `perception/src`: `sink.query` at the
 #:     `StoreIdleProbe` in `main`.
 #:
-#: `RoomStage` takes the sink and has `set`/`append` only, so it is not a read
-#: leg; `people`/`persons_store`'s many `ledger.` reads are the `AnonLedger`,
-#: a different object that shares the word.
+#: `RoomStage` takes the sink and writes with `set`/`append`; its one read is
+#: `seed_last_present` at start (652d, `room_seed` below);
+#: `people`/`persons_store`'s many `ledger.` reads are the `AnonLedger`, a
+#: different object that shares the word.
 READ_LEGS: tuple[ReadLeg, ...] = (
     ReadLeg("pose", "get", "body_pose.PoseReader",
             "pose.absent / pose.errors on tick_summary.stage_counters", True),
@@ -1065,6 +1066,8 @@ READ_LEGS: tuple[ReadLeg, ...] = (
             "persons_store.load.error and .failures (ONE read, at start)", False),
     ReadLeg("objects_rehydrate", "query", "objects.ObjectsStage",
             "objects.rehydrate.error (ONE read, on the first tick)", False),
+    ReadLeg("room_seed", "query", "room.RoomStage.seed_last_present",
+            "tick_started.room_seed.error (ONE read, at start; 652d)", False),
 )
 
 
@@ -2555,6 +2558,12 @@ def build_stages(
     load_record: dict[str, Any] = {"loaded": False, "why": "persist=False"}
     if persist:
         load_record = ledger_store.load(persons.ledger, clock())
+    # BRIEF 652d: the last process's `last_present_ts`, read ONCE here beside
+    # the ledger's load -- before tick 1, off the frame loop -- so a restart
+    # does not publish "nobody since I started" a moment after he was here.
+    room_seed: dict[str, Any] = {"seeded": None, "why": "persist=False"}
+    if persist:
+        room_seed = room.seed_last_present()
 
     persons.ledger.on_consolidate = consolidate_hook(
         ledger_store, persons.ledger, faces, persist=persist)
@@ -2569,6 +2578,7 @@ def build_stages(
         "faces": faces.describe(),
         "feed": feed.describe(),
         "persons_store": {**ledger_store.describe(), "load": load_record},
+        "room_seed": room_seed,
         "identity_seed": seed_record,
         "objects": object_record,
         "gist": gist_record,

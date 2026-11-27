@@ -35,7 +35,7 @@ from brain.social import rows
 from brain.store import Store
 from brain.store.read_ahead import _on_loop, _stack
 from brain.turn import ManualClock, Turn
-from brain.turn.gates import MODE_ENFORCE, MODE_OFF, GateConfig, GateStack
+from brain.turn.gates import MODE_ENFORCE, MODE_OFF, VOICE_PRESENCE_GRACE_S, GateConfig, GateStack
 from brain.turn.why import NULL_RUN_EVENT
 from mind.common import epoch
 
@@ -151,7 +151,9 @@ async def test_the_null_run_record_does_not_hold_the_loop(store) -> None:
         config=dataclasses.replace(GateConfig(), rest_mode=MODE_OFF,
                                    floor_mode=MODE_OFF, addressing_mode=MODE_ENFORCE),
         store=store, gateway=None, clock=ManualClock(1_000.0),
-        wall_clock=lambda: wall_at)
+        wall_clock=lambda: wall_at,
+        #: 652d: up past its buffer -- an empty room here is evidence
+        started_at=wall_at - VOICE_PRESENCE_GRACE_S - 1.0)
     spy = LedgerSpy(store)
     stack.store = spy
 
