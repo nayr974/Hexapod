@@ -69,7 +69,7 @@ from mind.seen_activity import is_refused as is_refused_activity
 from ..context.blocks import HAPPENING_MAX_AGE_S, SEV_STRONG
 from ..context.history import spoke_instead
 from ..tools.web import HOST_GAPS, PACE_JITTER_S, searched_empty_now
-from ..turn.engine import MAX_PASS_TOOL_ITERATIONS
+from ..turn.engine import MAX_PASS_TOOL_ITERATIONS, PASS_MAX_TOKENS, TOKEN_BOUND_CUT
 from ..turn.states import INNER_LIFE_TRIGGER, ROBOT_TURN_SOURCES
 from . import deliver, route_effects
 
@@ -893,6 +893,24 @@ PRIVATE_TAG = "[inner life; private; nobody is here to answer]"
 #: the frame gathers (the eyes, the scene, the agenda, the conversation): the
 #: grammar, said once more, and what is not in it.
 FRAME_CLOSE = "Write only the lines above; a greeting or a reply is not one of them."
+
+
+def room_line(engine: Any = None, frame_text: str = "") -> str:
+    """BRIEF 657 (2): the frame's one line on how much room the pass has, and
+    to leave the last of it for the lines it wants kept. The figure is the
+    running engine's own pass bound (`RunEngine.max_pass_tokens`, the
+    constant with no engine), so the frame states the bound its run keeps;
+    the kept lines are named from the parser (`deliver.INNER_LIFE_KINDS` and
+    the THOUGHT line), those of them this frame offers. The order of a pass
+    is unchanged: its reasoning first (Ryan, 2026-11-27 02:01Z)."""
+    bound = int(getattr(engine, "max_pass_tokens", 0) or PASS_MAX_TOKENS)
+    offered = frame_text or FRAME
+    kinds = [k for k in (*deliver.INNER_LIFE_KINDS, "THOUGHT")
+             if re.search(rf"(?m)^\s*{k}\b", offered)]
+    return (f"You have room for about {bound:,} tokens of output in this pass. "
+            "Think it through first, as you do, and leave the last of that room "
+            f"for the lines you want kept ({', '.join(kinds)}): a line the room "
+            "runs out inside is lost.")
 
 
 # --------------------------------------------------------------- the readings
@@ -4150,14 +4168,17 @@ class InnerLife:
             return {"trigger": trigger.kind, "admission": str(value),
                     "discharged": False}
         #: BRIEF 654 (1): THE LINE THE OUTPUT ENDED INSIDE MINTS NOTHING. An
-        #: output its token bound stopped (`deliver.was_cut`: the terminal
-        #: row's `completion_tokens` at the engine's `max_tokens`) loses its
-        #: last line before anything is parsed, so a half WONDER, NOTE or
-        #: DETAIL (or a half THOUGHT) is never applied; counted on the row.
+        #: output its token bound stopped loses its last line before anything
+        #: is parsed, so a half WONDER, NOTE or DETAIL (or a half THOUGHT) is
+        #: never applied; counted on the row. BRIEF 657: the stop is the run
+        #: row's own reason now: a pass at its bound was given a closing step
+        #: (`RunEngine._close_pass`, which takes the first cut line off the
+        #: record), and only a closing step cut in turn (`TOKEN_BOUND_CUT`)
+        #: ends inside a line. The token count is no longer the test: a pass
+        #: has its own bound and a closed one ends inside it.
         text = str(outcome.text or "")
         cut = ""
-        if deliver.was_cut(getattr(outcome, "completion_tokens", None),
-                           getattr(getattr(self.mind, "engine", None), "max_tokens", None)):
+        if getattr(outcome, "reason", "") == TOKEN_BOUND_CUT:
             cut = deliver.cut_line(text)
             text = deliver.without_cut_line(text)
             log.info("inner_life: a %s pass ended on its token bound inside %r; that "
@@ -4969,9 +4990,11 @@ class InnerLife:
             #: said and gets `FRAME` alone.
             #: BRIEF 465 (1): the frame ends on the grammar sentence, after
             #: every block `_frame_for` appends.
-            system_context=self._frame_for(
+            #: BRIEF 657 (2): the room line, after every block and before the
+            #: close, so the frame above it is byte for byte what it was.
+            system_context=self._with_room(self._frame_for(
                 trigger, research=research, max_tool_calls=max_tool_calls,
-                readings=readings, eyes=eyes) + "\n\n" + FRAME_CLOSE,
+                readings=readings, eyes=eyes)) + "\n\n" + FRAME_CLOSE,
             read_only=True,
             #: BRIEF 665: behind the warm of his prefix (`WARM_PRIORITY`, 1)
             #: at the engine, which serves lower first: the inner life yields
@@ -4990,6 +5013,10 @@ class InnerLife:
             #: (`reflective._reading_once`); () on every other pass.
             searched_empty=searched_empty_now(),
         )
+
+    def _with_room(self, text: str) -> str:
+        """657: the frame and its room line (`room_line`)."""
+        return f"{text}\n\n{room_line(getattr(self.mind, 'engine', None), text)}"
 
     def _frame_for(self, trigger: Trigger, *, research: bool = False,
                    max_tool_calls: int | None = None,

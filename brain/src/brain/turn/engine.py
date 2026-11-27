@@ -378,6 +378,30 @@ TOOL_ITERATIONS_ENV = "BRAIN_TOOL_MAX_ITERATIONS"
 #: model is told is the bound its run keeps (613's walk).
 MAX_PASS_TOOL_ITERATIONS = 16
 
+#: **BRIEF 657: A PRIVATE THOUGHT IS NOT CUT OFF MID-LINE.** A private pass
+#: (`Turn.pass_kind`) writes its reasoning first and the lines it wants kept
+#: last (Ryan, 2026-11-27 02:01Z: "shouldn't the reasoning go first?"), and
+#: at the voice turn's 512-token bound 22 of 97 passes in 24 h (22.7%) ended
+#: inside it, losing the kept lines. A pass request is bounded at this many
+#: output tokens instead (the planning session's figure, twice the old one);
+#: a voice turn keeps `max_tokens`. A pass request that still ends AT it is
+#: given ONE closing step (`_close_pass`, 645's late-answer shape): its own
+#: text, `PASS_CLOSE_NOW`, and `PASS_CLOSING_TOKENS` of room. Both requests
+#: are the pass's own deferrable drive, so a voice turn aborts either at once
+#: (decision 216); nothing a reply waits on is added, and no switch (220).
+PASS_MAX_TOKENS = 1024
+PASS_CLOSING_TOKENS = 160
+PASS_CLOSE_NOW = (
+    "[system] That is the end of your room for this pass, and your last line was "
+    "cut off. Finish with your kept lines now: write each line you want kept, "
+    "whole and on its own line, the cut one again if you want it, and your THOUGHT "
+    "line last. Reason no further and call no tool.")
+#: The FINAL row's `runs.error` for a pass that reached its bound (657 (3):
+#: runs carry no finish reason, so the reason is said where 534's is): its
+#: closing step ended inside its own bound, or that step was cut too.
+TOKEN_BOUND_CLOSED = "token_bound:closed"
+TOKEN_BOUND_CUT = "token_bound:cut"
+
 
 def tool_iterations(env: Mapping[str, str] | None = None) -> int:
     """The tool loop's bound as the brain resolves it: `BRAIN_TOOL_MAX_ITERATIONS`,
@@ -692,6 +716,9 @@ def _run_row_error(run: Run, state: RunState) -> str | None:
         # BRIEF 534: `retried:<cause>` or `lost_line:<cause>`, so the row of a
         # turn that was answered after a failure still names the failure.
         return run.recovered
+    if run.bound_reason is not None and state in (RunState.FINAL, RunState.SILENT):
+        # BRIEF 657 (3): a private pass that reached its token bound.
+        return run.bound_reason
     if state is RunState.ABORTED:
         return why.abort_cause(run.reason, origin=run.abort_origin,
                                by_trigger=run.aborted_by_trigger)
@@ -871,6 +898,8 @@ class RunEngine:
         self.max_tool_iterations = max(0, int(max_tool_iterations))
         #: BRIEF 621: a private pass's own bound (`iteration_bound`).
         self.max_pass_tool_iterations = MAX_PASS_TOOL_ITERATIONS
+        #: BRIEF 657: a private pass's own token bound (`token_bound`).
+        self.max_pass_tokens = PASS_MAX_TOKENS
         #: TASK 360: the post-tool re-say guard's two knobs
         #: (`BRAIN_ECHO_GUARD_SIMILARITY`, `BRAIN_ECHO_GUARD_HOLD_MS`) and its
         #: per-process record for `/health.turn.echo_guard`.
@@ -3421,17 +3450,31 @@ class RunEngine:
             run.tools_free_cause = TOOLS_FREE_EMPTY
             mark, dropped = len(self._written(run)), run.tool_deltas_dropped
             state, reason = await self._stream_once(session, run)
-            return await self._answer_without_tools(
+            state, reason = await self._answer_without_tools(
                 session, run, state, reason, mark=mark, dropped=dropped)
+            return await self._close_pass(session, run, state, reason)
         try:
             state, reason = await self._tool_loop(session, run)
             state, reason = await self._late_answer(session, run, state, reason)
-            return await self._answer_after_calls(session, run, state, reason)
+            #: BRIEF 670 serves his turns only (`_late_serves`), 657 a
+            #: private pass only, so at most one of the two steps is taken.
+            state, reason = await self._answer_after_calls(session, run, state, reason)
+            return await self._close_pass(session, run, state, reason)
         finally:
             self._continuing.discard(run.run_id)
             self._record_tool_loop(run)
             self._record_promise(run)
             self._record_echo_guard(run)
+
+    def token_bound(self, run: Run) -> int:
+        """BRIEF 657: a request's `max_tokens` for THIS run: a private pass's
+        own (`max_pass_tokens`, 1,024), its closing step's (160), else the
+        voice turn's `max_tokens`, which this does not move."""
+        if getattr(run, "pass_closing", False):
+            return PASS_CLOSING_TOKENS
+        if getattr(getattr(run, "turn", None), "pass_kind", None):
+            return self.max_pass_tokens
+        return self.max_tokens
 
     def iteration_bound(self, run: Run) -> int:
         """BRIEF 621: the tool loop's bound for THIS run: a private pass's own
@@ -3739,7 +3782,12 @@ class RunEngine:
         stream = self._open_stream(run, request)
         session.stream = stream
         self._arm_watchdog(session, run)
-        if (run.tool_iterations or run.tools_free_cause == TOOLS_FREE_LAST_STEP
+        run.request_completion = None
+        if run.pass_closing:
+            # BRIEF 657: the closing step re-writes a line it was cut inside,
+            # on purpose; nobody hears a pass, so no re-say guard.
+            self._arm_echo(run, "")
+        elif (run.tool_iterations or run.tools_free_cause == TOOLS_FREE_LAST_STEP
                 or run.promise_continued):
             # TASK 360: the POST-TOOL continuation, and only it, is judged by
             # similarity as well as bytes (`turn/echo.py`). The first-audible-
@@ -3754,6 +3802,10 @@ class RunEngine:
                 self._arm_watchdog(session, run)  # inactivity timer, 6.1 as corrected
                 self._consume(session, run, delta)
             self._finish_echo(session, run)
+            # BRIEF 657: did this request end ON its bound? The finish reason
+            # seen from its own usage (the deltas carry none).
+            run.request_at_bound = (run.request_completion is not None
+                                    and run.request_completion >= int(request.max_tokens))
         except GatewayError as exc:
             # "No error is ever raised as a bare exception to the turn
             # engine's emit path" (model-gateway contract, Errors).
@@ -3882,7 +3934,7 @@ class RunEngine:
         base = self._messages_for(run, ahead=await self._take_ahead(run))
         prefix = ""
         carry = ""
-        budget = max(1, self.max_tokens)
+        budget = max(1, self.token_bound(run))
         # `paced_first_clause`: the opening stage. `opening_left` is what the
         # opening burst may still spend (it is extended once, and the total is
         # capped at the burst-token knob); `opening` is False the moment the
@@ -4048,7 +4100,7 @@ class RunEngine:
         #: BRIEF 672: a base the speculation may serve reads no live blocks.
         ahead = None if self._speculation_may_serve(run) else await self._take_ahead(run)
         base = self._messages_for(run, ahead=ahead)
-        budget = max(1, self.max_tokens)
+        budget = max(1, self.token_bound(run))
         take = self._request1_tokens(run, budget)
         run.request1_max_tokens = take
         self._arm_watchdog(session, run)
@@ -4849,6 +4901,7 @@ class RunEngine:
                     run.tools_free_cause or TOOLS_FREE_EMPTY,
                 )
         elif isinstance(delta, UsageDelta):
+            run.request_completion = delta.completion_tokens
             if add_usage:
                 run.prompt_tokens = _add(run.prompt_tokens, delta.prompt_tokens)
                 run.cached_tokens = _add(run.cached_tokens, delta.cached_tokens)
@@ -5406,7 +5459,7 @@ class RunEngine:
             thinking_budget=self.thinking_budget,
             messages=messages,
             tools=run.tool_specs,
-            max_tokens=self.max_tokens,
+            max_tokens=self.token_bound(run),
             # TASK 94 A.1. Empty with the knobs unset; see `self.sampling`.
             **self.sampling.as_request_kwargs(),
             ledger_extra=self._finish_probe(run, run.requests_sent),
@@ -6784,6 +6837,43 @@ class RunEngine:
             return state, reason
         if self._said_nothing(run):
             return self._say_lookup_unfinished(session, run)
+        return state, reason
+
+    async def _close_pass(self, session: _Session, run: Run, state: RunState,
+                          reason: str) -> tuple[RunState, str]:
+        """BRIEF 657 (2): a private pass whose last request ended ON its bound
+        is given ONE closing step, 645's late-answer shape: what that request
+        wrote as its own assistant message, `PASS_CLOSE_NOW`, no tools, and
+        `PASS_CLOSING_TOKENS` of room. The order of the pass is unchanged: the
+        reasoning it wrote stays first and the kept lines follow it.
+
+        The line the bound ended inside is taken off the run's RECORD before
+        the step (the model is still handed it, whole, as its own text), so
+        the stored output never carries a half line for the parser to mint;
+        the step writes it again if it wants it kept. `bound_reason` says on
+        the FINAL row which way the step ended. Every other run, and a pass
+        that ended inside its bound, is returned as it was."""
+        if (not run.turn.pass_kind or not run.request_at_bound or run.pass_closing
+                or state in (RunState.ERROR, RunState.ABORTED) or run.finalized
+                or self._closed or reason == "structural-silence"):
+            return state, reason
+        said = self._written(run)[run.late_pass_mark:]
+        if said:
+            run.tool_messages.append({"role": "assistant", "content": said})
+        run.tool_messages.append({"role": "user", "content": PASS_CLOSE_NOW})
+        head, newline, cut = run.text.rpartition("\n")
+        run.text = head + newline
+        log.info("run %s: a %s pass ended on its %d-token bound inside %r; one "
+                 "closing step", run.run_id, run.turn.pass_kind,
+                 self.token_bound(run), cut[:80])
+        run.tool_specs = None
+        run.pass_closing = True
+        run.late_pass_mark = len(self._written(run))
+        state, reason = await self._stream_continuous(session, run)
+        run.pending_tool_calls = []
+        if state in (RunState.ERROR, RunState.ABORTED) or run.finalized or self._closed:
+            return state, reason
+        run.bound_reason = TOKEN_BOUND_CUT if run.request_at_bound else TOKEN_BOUND_CLOSED
         return state, reason
 
     async def _answered_early(self, run: Run, call: Any) -> Any:

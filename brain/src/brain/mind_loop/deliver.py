@@ -1052,6 +1052,9 @@ class RunOutcome:
     #: pass can tell an output its token bound ended (`cut_line`). None when
     #: the row carried none.
     completion_tokens: int | None = None
+    #: BRIEF 657 (3): the terminal row's `error`, which names a private pass
+    #: that reached its token bound (`engine.TOKEN_BOUND_*`); "" for none.
+    reason: str = ""
 
 
 #: BRIEF 654 (1): A CUT-OFF THOUGHT IS NOT A QUESTION. Inner-life pass
@@ -1108,6 +1111,7 @@ async def await_terminal(
     deadline = started + timeout_s
     state = "PENDING"
     made: int | None = None
+    reason = ""
     while time.monotonic() < deadline:
         try:
             rows = await asyncio.to_thread(
@@ -1119,6 +1123,7 @@ async def await_terminal(
             if state in TERMINALS:
                 got = rows[0].get("completion_tokens")
                 made = int(got) if isinstance(got, int) and not isinstance(got, bool) else None
+                reason = str(rows[0].get("error") or "")
                 break
         await asyncio.sleep(poll_s)
     text = ""
@@ -1132,7 +1137,7 @@ async def await_terminal(
         text = ""
     return RunOutcome(
         run_id=run_id, state=state, text=text, ms=int((time.monotonic() - started) * 1000),
-        completion_tokens=made,
+        completion_tokens=made, reason=reason,
     )
 
 
