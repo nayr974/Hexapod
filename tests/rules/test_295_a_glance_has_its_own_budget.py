@@ -1027,6 +1027,11 @@ EXPECTED_SITES = {
     #: BRIEF 541: a topic page files a question of his, never an arm.
     ("mind/src/mind/pages.py", "collect_keyed", "is_arm"):
         "541: a page files his questions, never the arms",
+    #: CONSOLE SLICE 4: the Questions card names each row's kind and sets arms apart.
+    ("brain/src/brain/console/social_views.py", "questions", "curiosity_kind"):
+        "slice 4: the Questions card names a realization's kind",
+    ("brain/src/brain/console/social_views.py", "questions", "is_arm"):
+        "slice 4: the Questions card counts arms apart from his questions",
 }
 
 #: The per-site read COUNT, because a set alone loses a second read at one
@@ -1066,6 +1071,8 @@ EXPECTED_READS = {
     ("mind/src/mind/pursuit.py", "asked_rows", "is_arm"): 1,
     ("mind/src/mind/pursuit.py", "route_of", "is_arm"): 1,
     ("mind/src/mind/pages.py", "collect_keyed", "is_arm"): 1,
+    ("brain/src/brain/console/social_views.py", "questions", "curiosity_kind"): 1,
+    ("brain/src/brain/console/social_views.py", "questions", "is_arm"): 1,
 }
 
 #: **AN IMPORT IS NOT A READ AND IS NOT COUNTED, EITHER WAY ROUND.** A plain

@@ -417,6 +417,9 @@ EXPECTED_SITES = {
     #: BRIEF 541: a topic page files a question of his, never an arm.
     ("mind/src/mind/pages.py", "collect_keyed", "is_arm"):
         "541: a page files his questions, never the arms",
+    #: CONSOLE SLICE 4: the questions view counts an arm apart, never as a question.
+    ("brain/src/brain/console/social_views.py", "questions", "is_arm"):
+        "slice 4: the Questions card counts arms apart from his questions",
 }
 
 EXPECTED_READS = {
@@ -427,6 +430,7 @@ EXPECTED_READS = {
     ("mind/src/mind/pursuit.py", "asked_rows", "is_arm"): 1,
     ("mind/src/mind/pursuit.py", "route_of", "is_arm"): 1,
     ("mind/src/mind/pages.py", "collect_keyed", "is_arm"): 1,
+    ("brain/src/brain/console/social_views.py", "questions", "is_arm"): 1,
 }
 
 PRODUCTION_SRC = ("brain/src", "mind/src", "perception/src", "body/src")

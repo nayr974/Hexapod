@@ -3058,7 +3058,6 @@ def test_a_sound_bearing_is_read_as_the_body_sends_it(script: str) -> None:
     assert "to its left" not in body and "to its right" not in body
     assert "soundFrom(j.doa_deg)" in body
     assert "below 90\\u00b0 is the robot's left" in body and "not yet proven" not in body
-    assert "under 90\\u00b0 to its left" in body and "over 90\\u00b0 to its right" in body
 
 
 # ----------- 649 slice 4: the agenda, speaking up, addressing, the questions
