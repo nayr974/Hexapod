@@ -5110,6 +5110,18 @@ class Brain:
         return self.embedder
 
     # ------------------------------------------------- task 12 Part D
+    def _soma_engine_probe(self) -> Any:
+        """BRIEF 656: the `mind` vital's probe over the engines this brain USES:
+        `console/health.py:engines_from` (Tier A, Tier B, TTS, STT from the
+        running config), each its `/health` (`health_url`), the read
+        `/api/health` makes. Read on every probe, never captured."""
+        from mind.vitals import EngineProbe
+
+        from .console.health import engines_from, health_url
+
+        return EngineProbe(lambda: tuple(
+            {"name": e["name"], "url": health_url(e["url"])} for e in engines_from(self)))
+
     def _build_mind(self) -> Any:
         """The inner-voice loop, or None. Task 14 Part C.
 
@@ -5198,6 +5210,13 @@ class Brain:
                 withdrawn=lambda who: bool(
                     getattr(self, "social_moment", None) is not None
                     and self.social_moment.withdrawn_from(who)),
+                #: BRIEF 656: soma feels the body the brain hears (the status
+                #: frame's `motion`) and probes the engines where the running
+                #: config says they are; late-bound for `_arrival_rest_wake`'s
+                #: reason.
+                body_status=lambda: (None if self.body_telemetry is None
+                                     else self.body_telemetry.motion_health()),
+                soma_probe=self._soma_engine_probe(),
             )
             #: TASK 215 step 4: THE SCROBBLER'S SOURCE, AND IT HAD NO WRITER.
             #: `briefing_music.py:129` reads `mind.roon_now_playing` and

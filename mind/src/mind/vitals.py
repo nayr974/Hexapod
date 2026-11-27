@@ -38,7 +38,14 @@ log = logging.getLogger("mind.soma")
 
 #: Rule 72, `soma.py:68`: the order is precedence, and the self block prints
 #: the degraded lines in it (`mind-inner-voice.md` section 6, row 4).
-VITALS = ("sight", "room-sense", "mind", "memory-pressure", "disk")
+VITALS = ("sight", "room-sense", "mind", "memory-pressure", "disk", "motion")
+#: BRIEF 656 (decision 257, "yes it can talk to it about its own body"): the
+#: sixth, `motion`, is THE PHYSICAL BODY as the brain already hears it -- the
+#: v2 status frame's `motion` flag (contract 3.10), with `motion_detail`'s
+#: words for the reason. Last in the order: the five keep their precedence.
+#: The frame carries no motor temperature, no per-motor error and no
+#: frozen-head watch (brief 655's list), so there is no vital for those: a
+#: reader with no source is a switch that is off (decision 220).
 
 #: Rule 73, `soma.py:54`: "30 min continuous; robot reboots + prompt deploy
 #: relaunches don't beat".
@@ -95,11 +102,24 @@ MIND_TIMEOUT_S = 6.0
 #:
 #: A box whose engines really are systemd units passes them in: the machinery
 #: below is unchanged and correct, it just has nothing to read by default.
+#:
+#: BRIEF 656 WIRED IT: the brain hands soma an `EngineProbe` over the four
+#: endpoints its running config names (`Brain._soma_engine_probe`), so on the
+#: brain the `mind` vital reads the engines and this empty default is only a
+#: bare `soma.tick`'s.
 MIND_UNITS: tuple[str, ...] = ()
 #: The probe is a subprocess, and soma ticks every 10 min while a consumer may
 #: read more often; one cached answer per this many seconds is plenty and keeps
 #: `systemctl` off the critical path.
 MIND_CACHE_S = 60.0
+#: BRIEF 656: one engine `/health` GET's bound, the console's own
+#: (`brain/console/health.py:PROBE_TIMEOUT_S`): four in a row stay under
+#: `MIND_TIMEOUT_S` plus a margin even when every one times out.
+ENGINE_PROBE_TIMEOUT_S = 1.5
+#: BRIEF 656: a status frame arrives every 5 s (`body/frames.py:STATUS_PERIOD_S`);
+#: one older than this says the body is not talking, which is not a reading
+#: of its motion (and the link going down is not a motor fault).
+BODY_STATUS_STALE_S = 60.0
 
 #: Rule 78, re-derived. `/proc/meminfo` on this box, not a macOS sysctl.
 #:
@@ -301,6 +321,108 @@ class MindProbe:
         if proc.returncode != 0:
             return None
         return proc.stdout.strip() or None
+
+
+class EngineProbe(MindProbe):
+    """BRIEF 656: the `mind` vital probes THE ENGINES WHERE THEY NOW ARE.
+
+    `engines` is a callable returning `({"name", "url"}, ...)`: the four the
+    brain talks to (Tier A, Tier B, speech out, speech in), built by the brain
+    from its RUNNING config (`brain/console/health.py:engines_from`, each
+    URL already its `/health`), read on every probe so a moved engine is
+    probed where it moved to. One GET each, `ENGINE_PROBE_TIMEOUT_S`, the
+    same read `/api/health` makes. Any that does not answer 2xx is
+    `unreachable`; none configured is `unknown` (task 77's no-claim rule).
+    Cached `MIND_CACHE_S` like the unit probe it replaces on the brain.
+    """
+
+    def __init__(
+        self,
+        engines: Any,
+        *,
+        getter: Any = None,
+        cache_s: float = MIND_CACHE_S,
+        clock: Any = time.monotonic,
+    ) -> None:
+        super().__init__((), cache_s=cache_s, clock=clock)
+        self.engines = engines
+        self._get = getter or self._http_ok
+
+    def targets(self) -> list[dict[str, str]]:
+        try:
+            listed = list(self.engines() or ())
+        except Exception:  # noqa: BLE001 - an unreadable config is no claim
+            log.warning("soma: the engine list could not be read", exc_info=True)
+            return []
+        return [{"name": str(e.get("name") or ""), "url": str(e.get("url") or "")}
+                for e in listed if isinstance(e, dict) and e.get("url")]
+
+    def _probe(self) -> Reading:
+        targets = self.targets()
+        if not targets:
+            return Reading("unknown", "no engines are configured")
+        started = time.monotonic()
+        down = [t["name"] for t in targets if not self._get(t["url"])]
+        rtt = time.monotonic() - started
+        value = {"engines": [t["name"] for t in targets], "rtt_s": round(rtt, 3)}
+        if down:
+            return Reading("bad", f"unreachable: {', '.join(down)}", value)
+        if rtt > MIND_SLOW_S:
+            return Reading("bad", "slow", value)
+        return Reading("ok", "engines up", value)
+
+    @staticmethod
+    def _http_ok(url: str) -> bool:
+        """One GET, never raises: True on a 2xx (vLLM's empty 200 is health)."""
+        import urllib.error
+        import urllib.request
+
+        try:
+            with urllib.request.urlopen(url, timeout=ENGINE_PROBE_TIMEOUT_S) as resp:  # noqa: S310
+                return 200 <= int(resp.status) < 300
+        except (OSError, ValueError, urllib.error.URLError):
+            return False
+
+
+# ------------------------------------------------------------------ motion
+
+
+def read_motion(body: Any, now: float) -> Reading:
+    """BRIEF 656: the body's motion, from the status frame the brain holds.
+
+    `body` is `BodyTelemetry.motion_health()`: `{"motion", "detail", "at"}`
+    or None. HEALTH IS THE FLAG (contract 3.10: "a reader never derives
+    health from" the detail); the detail only supplies the reason's words.
+    Fail open: no frame, a stale frame or `unknown` read `unknown`.
+    """
+    if not isinstance(body, dict):
+        return Reading("unknown", "no status frame from the body")
+    at = as_float(body.get("at"), 0.0)
+    if now - at > BODY_STATUS_STALE_S:
+        return Reading("unknown", "the body has not reported", round(now - at, 1))
+    flag = body.get("motion")
+    if flag == "ok":
+        return Reading("ok", "motion ok")
+    if flag != "fault":
+        return Reading("unknown", "the body has not looked at its motion")
+    return Reading("bad", motion_reason(body.get("detail")))
+
+
+def motion_reason(detail: Any) -> str:
+    """The fault in the body's own words, most specific first."""
+    detail = detail if isinstance(detail, dict) else {}
+    dead = detail.get("dead")
+    if dead:
+        return f"my motion has stopped: {str(dead)[:120]}"
+    stalled = detail.get("stalled") if isinstance(detail.get("stalled"), dict) else {}
+    if stalled.get("send"):
+        return "my head is not taking what it is sent"
+    if stalled.get("tick"):
+        return "my motion loop has stalled"
+    last = detail.get("last_fault")
+    if isinstance(last, str) and last:
+        return f"a motion fault: {last[:120]}"
+    return "my motion reports a fault"
 
 
 # ------------------------------------------------------------------ memory

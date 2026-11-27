@@ -194,6 +194,9 @@ HEAD_SPEED_SINCE = "0.8.8"
 #: an older body predates the frame; a newer one without the field has no
 #: audio service. Pinned against `body.__version__` by the brief 536 test.
 SFX_LEVELS_SINCE = "0.8.20"
+#: BRIEF 656: the `status.motion_detail` keys whose words a `motion` beat's
+#: reason is made of (`mind.vitals.motion_reason`). Never health: the flag is.
+MOTION_WORDS: tuple[str, ...] = ("dead", "stalled", "last_fault")
 
 #: The budget's counters, SELECTED BY NAME off the wire and in the body's own
 #: spelling (`body/src/body/motion/budget.py:detail`). Selected and not copied
@@ -598,6 +601,12 @@ class BodyTelemetry:
         #: filler-sound scales the body holds -- REPLACED by every frame, so a
         #: body rolled back to one that sends none reads as none.
         self.status_sfx_levels: dict[str, float] | None = None
+        #: BRIEF 656: the frame's `motion` flag and the words of its
+        #: `motion_detail`, held for soma's `motion` vital (`motion_health`).
+        #: Parsed and dropped before 656, so the body's own verdict on its
+        #: motion reached nothing.
+        self.status_motion: str | None = None
+        self.status_motion_words: dict[str, Any] | None = None
         #: The counters themselves, REPLACED BY EVERY STATUS FRAME including
         #: one that carries no budget. A reading that outlived the frames
         #: that produced it would survive a Pi rolled back to 0.8.7 and show
@@ -1102,6 +1111,11 @@ class BodyTelemetry:
         levels = data.get("sfx_levels")
         self.status_sfx_levels = dict(levels) if isinstance(levels, dict) else None
         detail = data.get("motion_detail")
+        flag = data.get("motion")
+        self.status_motion = flag if isinstance(flag, str) else None
+        self.status_motion_words = (
+            {k: detail.get(k) for k in MOTION_WORDS if k in detail}
+            if isinstance(detail, dict) else None)
         raw = detail.get("head_speed") if isinstance(detail, dict) else None
         reading = head_speed_counters(raw)
         if reading is None:
@@ -1117,6 +1131,20 @@ class BodyTelemetry:
         self._head_speed = reading
         self.head_speed_at = at
         self.head_speed_frames += 1
+
+    def motion_health(self) -> dict[str, Any] | None:
+        """BRIEF 656: soma's `motion` vital's source (`mind.vitals.read_motion`).
+
+        `None` before any status frame. `motion` is the body's three-valued
+        flag (the health); `detail` carries only `MOTION_WORDS`, the words a
+        reason is made of; `at` is when the frame arrived, so a body that
+        stopped talking reads stale and not healthy.
+        """
+        if self.statuses == 0 or self.status_at is None:
+            return None
+        return {"motion": self.status_motion,
+                "detail": dict(self.status_motion_words or {}),
+                "at": self.status_at}
 
     def sfx_levels(self, *, now: float | None = None) -> dict[str, Any]:
         """Brief 536: what the body says it holds, for the console's knobs.

@@ -779,6 +779,12 @@ class MindLoop:
         #: of a task the robot set itself keeps to it; one he asked for does
         #: not. None reads not withdrawn.
         withdrawn: Any = None,
+        #: BRIEF 656: soma's two body sources. `body_status` is a door
+        #: returning `BodyTelemetry.motion_health()` (the `motion` vital);
+        #: `soma_probe` is the `mind` vital's probe (`mind.vitals.EngineProbe`
+        #: over the running config's engines). None reads `unknown` for each.
+        body_status: Any = None,
+        soma_probe: Any = None,
     ) -> None:
         self.store = store
         self.gateway = gateway
@@ -788,6 +794,8 @@ class MindLoop:
         #: BRIEF 538: set by `room_tasks.register_jobs` at attach.
         self.room_task_raiser: Any = None
         self.withdrawn = withdrawn
+        self.body_status = body_status
+        self.soma_probe = soma_probe
         self.config = config or MindConfig()
         #: Built once, by `_verdict_classifier`, and only behind the knob.
         self._taste_classifier: Any = None
@@ -961,11 +969,15 @@ class MindLoop:
         #: on a worker thread (BRIEF 618's split).
         asleep = self._soma_door(self.asleep)
         rest = self._soma_door(self.rest_row)
+        #: BRIEF 656: the body as the brain hears it, read on the loop.
+        body = self._soma_door(self.body_status)
         hold = await asyncio.to_thread(self.soma_hold, now, asleep=asleep, rest=rest)
         async with self._lock:
             return await asyncio.to_thread(
                 soma_engine.tick, self.store, now, tz=self.config.tz,
                 admit_beats=True, hold=bool(hold),
+                body=body if isinstance(body, dict) else None,
+                probe=self.soma_probe,
             )
 
     @staticmethod

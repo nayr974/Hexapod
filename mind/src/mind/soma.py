@@ -1,4 +1,4 @@
-"""Soma: interoception. Five vitals, one transition machine, one beat at a time.
+"""Soma: interoception. Six vitals, one transition machine, one beat at a time.
 
 `docs/rules/mind-affect.md` section 2 (rules 72-96). Rules 80-92 are the
 machine and carry **verbatim**; every reader is a re-derive and lives in
@@ -73,6 +73,7 @@ from .vitals import (
     perception_heartbeat,
     read_disk,
     read_memory,
+    read_motion,
     read_room_sense,
     read_sight,
 )
@@ -118,7 +119,11 @@ REBOUND_SUSTAIN_S = REBOUND_S
 SOMA_STALE_S = 1500.0
 
 #: Rule 85: sight is the one vital that degrades on the first bad reading.
-IMMEDIATE_DEGRADE = frozenset({"sight"})
+#: BRIEF 656: and `motion` -- the body's own flag is already its stall
+#: watch's verdict, not a flicker, and a fault standing when this landed
+#: (or at any boot with no beat yet) is felt at the FIRST tick, never
+#: grandfathered by thirty minutes of streak.
+IMMEDIATE_DEGRADE = frozenset({"sight", "motion"})
 
 
 # ----------------------------------------------------------------- durations
@@ -186,6 +191,13 @@ BEAT_TEMPLATES: dict[str, dict[str, str]] = {
         "degraded": "I'm nearly out of room to keep things — {dur} now.",
         "recovered": "I have somewhere to put things again, after {dur}.",
         "spanning": "I have somewhere to put things again.",
+    },
+    #: BRIEF 656: a fact about itself in its own words, never a request for
+    #: service; `{reason}` is the body's (`vitals.motion_reason`).
+    "motion": {
+        "degraded": "Something is wrong in how I move ({reason}), {dur} now.",
+        "recovered": "I'm moving properly again, after {dur}.",
+        "spanning": "I'm moving properly again.",
     },
 }
 
@@ -454,7 +466,7 @@ def drain(
 
 @dataclass
 class SomaInputs:
-    """The five readings, plus what quiet hours and admission need."""
+    """The six readings, plus what quiet hours and admission need."""
 
     readings: dict[str, Reading]
     quiet: bool = False
@@ -470,8 +482,9 @@ def read_inputs(
     tz: str = DEFAULT_TZ,
     admit_beats: bool = False,
     hold: bool = False,
+    body: Mapping[str, Any] | None = None,
 ) -> tuple[SomaInputs, Intent, float | None]:
-    """Run the five readers once. Returns the inputs, the intent and the dark clock."""
+    """Run the six readers once. Returns the inputs, the intent and the dark clock."""
     state = state or {}
     room = read_room(store)
     intent = effective_intent(read_state(store, INTENT_STATE), state.get("intent_seen"), now)
@@ -495,6 +508,8 @@ def read_inputs(
         "mind": (probe or _default_probe)(),
         "memory-pressure": read_memory(),
         "disk": read_disk(),
+        #: BRIEF 656: the body's status frame as the brain holds it.
+        "motion": read_motion(body, now),
     }
     return (
         #: BRIEF 653: mute and rest hold a beat over as quiet hours do.
@@ -521,6 +536,8 @@ def tick(
     tz: str = DEFAULT_TZ,
     admit_beats: bool = False,
     hold: bool = False,
+    body: Mapping[str, Any] | None = None,
+    probe: Callable[[], Reading] | None = None,
 ) -> dict[str, Any]:
     """One soma tick. Cadence: every 10 min (`jobs.yaml:41`, doc preamble).
 
@@ -537,7 +554,8 @@ def tick(
     }
     if inputs is None:
         inputs, intent, dark_since = read_inputs(
-            store, now, state=state, tz=tz, admit_beats=admit_beats, hold=hold
+            store, now, state=state, tz=tz, admit_beats=admit_beats, hold=hold,
+            body=body, probe=probe,
         )
     if intent is None:
         intent = effective_intent(read_state(store, INTENT_STATE), state.get("intent_seen"), now)
