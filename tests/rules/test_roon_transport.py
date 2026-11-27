@@ -162,8 +162,9 @@ class FakeAdapter:
     #: into its result rather than a bare True -- `play_key`'s bare True is
     #: the thing 293 replaced.
     def play_music(self, zone, query, kind, action=roon.ACTION_PLAY_NOW, *,
-                   marks=None):
+                   marks=None, shuffle=False, history=()):
         self.calls.append(("play_music", zone, query, kind, action))
+        self.play_kwargs = {"shuffle": shuffle, "history": list(history)}
         self._mark(marks)
         if self.fail == "play_music_unconfirmed":
             raise roon.PlayUnconfirmedError("sent and not answered")

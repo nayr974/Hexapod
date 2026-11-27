@@ -330,6 +330,102 @@ def played(
     return out
 
 
+#: BRIEF 658: how far back the album history looks, in rows of each kind.
+#: The scrobble log is walked through the `(source, event, id)` index; the
+#: play rows are the newest `roon_play_music` calls (`tool_calls`, by name).
+ALBUM_SCAN = 2000
+PLAY_SCAN = 500
+#: The play tool's name and the `tool_calls` columns it is read by, spelled
+#: here because `mind` imports no `brain` (`intentions.TOOL_CALL_SOURCE`'s
+#: reason).
+PLAY_TOOL = "roon_play_music"
+
+
+def albums_played(store: StoreLike, *, scan: int = ALBUM_SCAN,
+                  play_scan: int = PLAY_SCAN) -> list[dict[str, Any]]:
+    """BRIEF 658: the albums he has played, MOST PLAYED FIRST, TIE TO MOST RECENT.
+
+    Two sources, counted together: this module's own scrobbles (the
+    `scrobble` ledger rows `scrobble()` writes, plus `state.mind.music`'s
+    `recent` and `last`, deduplicated by `at`/title/artist) where a track
+    carried its album, and the play rows -- `roon_play_music` calls that
+    answered `ok` for an album (`type: album`, the album in `title` and its
+    artist in `subtitle`) or for an artist that played one (`album`,
+    `artist`, brief 658's own answer). Each row is one play.
+
+    Returns `[{album, artist, plays, last}]` (`last` an epoch). Never
+    raises: an unread source is no history, and the play falls back to the
+    artist's main album.
+    """
+    tally: dict[str, dict[str, Any]] = {}
+
+    def note(album: Any, artist: Any, at: Any) -> None:
+        name = " ".join(str(album or "").split())
+        if not name:
+            return
+        key = name.casefold()
+        when = epoch(at) or 0.0
+        row = tally.setdefault(key, {"album": name, "artist": "", "plays": 0,
+                                     "last": 0.0})
+        row["plays"] += 1
+        if when >= row["last"]:
+            row["last"] = when
+            row["album"] = name
+            row["artist"] = " ".join(str(artist or "").split()) or row["artist"]
+
+    seen: set[tuple[str, str, str]] = set()
+
+    def scrobbled(payload: Mapping[str, Any]) -> None:
+        mark = (str(payload.get("at") or ""), str(payload.get("title") or ""),
+                str(payload.get("artist") or ""))
+        if mark in seen:
+            return
+        seen.add(mark)
+        note(payload.get("album"), payload.get("artist"), payload.get("at"))
+
+    try:
+        cursor = None
+        read = 0
+        while read < scan:
+            where: dict[str, Any] = {"source": LEDGER_SOURCE, "event": "scrobble"}
+            if cursor is not None:
+                where["id"] = {"<": cursor}
+            want = min(500, scan - read)
+            page = store.query("ledger", where=where, order="id desc",
+                               limit=want)
+            for row in page:
+                payload = row.get("json")
+                if isinstance(payload, Mapping):
+                    scrobbled(payload)
+            read += len(page)
+            cursor = page[-1].get("id") if page else None
+            if cursor is None or len(page) < want:
+                break
+    except Exception:  # noqa: BLE001 - an unread log is no history
+        pass
+    try:
+        state = state_row(store)
+        for entry in [*(state.get("recent") or ()), state.get("last")]:
+            if isinstance(entry, Mapping):
+                scrobbled(entry)
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        calls = store.query("tool_calls", where={"name": PLAY_TOOL},
+                            order="id desc", limit=play_scan)
+    except Exception:  # noqa: BLE001
+        calls = []
+    for call in calls:
+        result = call.get("result")
+        if not isinstance(result, Mapping) or result.get("ok") is not True:
+            continue
+        if result.get("album"):
+            note(result.get("album"), result.get("artist"), call.get("ts"))
+        elif str(result.get("type") or "") == "album":
+            note(result.get("title"), result.get("subtitle"), call.get("ts"))
+    return sorted(tally.values(), key=lambda r: (-r["plays"], -r["last"]))
+
+
 def digest_row(tracks: list[dict[str, Any]]) -> list[str]:
     """s20 / s4.2 §4: the Music row, `title — artist`, last twelve."""
     return [f"{t.get('title')} — {t.get('artist')}" for t in tracks[-DIGEST_ROWS:]]

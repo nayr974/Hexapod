@@ -35,6 +35,7 @@ import dataclasses
 import logging
 import os
 import pathlib
+import re
 import stat
 import threading
 import time
@@ -504,13 +505,18 @@ ACTION_TITLES_OBSERVED = (ACTION_PLAY_NOW, "Add Next", "Queue", "Start Radio")
 #: `Shuffle` and `Start Radio` and NO `Play Now` -- a real absence, not a cut
 #: page: the whole refusal was 129 characters against a 200-character limit.
 ACTION_SHUFFLE = "Shuffle"
-#: **WHAT "PLAY THIS" IS CALLED, IN THE ORDER A PLAY TOOL MAY TAKE THEM, AND
-#: THE LIST IS SHORT ON PURPOSE.** `roon_play` is handed a key for a thing
-#: Ryan has been shown and has picked, with no `action` argument to say what
-#: to do with it, so the tool has to know which titles MEAN "play it now".
-#: `Play Now` does. `Shuffle` does, for the pages that offer nothing else --
-#: the planning session's correction of 2026-10-29 04:28Z: "an artist page
-#: offering only Shuffle means artist play IS Shuffle chosen by title".
+#: **WHAT "PLAY THIS" IS CALLED ON THE KEY PATH, IN ORDER, AND THE LIST IS
+#: SHORT ON PURPOSE.** `roon_play` is handed a key for a thing Ryan has been
+#: shown and has picked, with no `action` argument to say what to do with
+#: it, so the tool has to know which titles MEAN "play it now". `Play Now`
+#: does. `Shuffle` does there, for the pages that offer nothing else (293's
+#: correction of 2026-10-29 04:28Z). **BRIEF 658 (decision 258) TOOK THAT
+#: READING OFF THE ONE-CALL PATH**: "I want it to play an album by default,
+#: not shuffle unless directly asked". Shuffling is no longer how an artist
+#: plays: `roon_play_music` asked for an artist goes to one of the artist's
+#: albums and fires that album's `Play Now`, shuffles only on `shuffle: true`
+#: (his words said shuffle or mix), and falls back to `Shuffle` only for an
+#: artist page with no albums, saying why.
 #:
 #: `Start Radio`, `Queue` and `Add Next` are NEVER chosen unasked. Each of
 #: them answers a different question from the one he asked, and a tool that
@@ -519,8 +525,9 @@ ACTION_SHUFFLE = "Shuffle"
 PLAY_ACTION_PREFERENCE = (ACTION_PLAY_NOW, ACTION_SHUFFLE)
 #: **WHAT THE ROBOT SAYS IT DID, KEYED BY THE TITLE THE CORE OFFERED.**
 #: 293's correction of 2026-10-29 04:28Z asks for the artist leg with "the
-#: reply saying so" -- `Shuffle` is the artist's play and the robot must not
-#: report it as `Play Now`, which is the half of Ryan's 2026-10-29 turn that
+#: reply saying so" -- a `Shuffle` (since brief 658, only when he asked for
+#: one or the artist had no albums) must not be reported as `Play Now`, the
+#: half of Ryan's 2026-10-29 turn that
 #: WAS a fault of ours to fix ("it kept offering me shuffle instead of just
 #: playing it" was the model's own reading of a refusal, and the tool gave
 #: it no word for the action it did fire). The verb is DATA here rather than
@@ -530,6 +537,38 @@ PLAY_ACTION_PREFERENCE = (ACTION_PLAY_NOW, ACTION_SHUFFLE)
 ACTION_SAID = {ACTION_PLAY_NOW: "playing", ACTION_SHUFFLE: "shuffling",
                "Add Next": "queued next", "Queue": "queued",
                "Start Radio": "starting radio for"}
+#: ==========================================================================
+#: BRIEF 658 (decision 258): ASKED FOR AN ARTIST, IT PLAYS AN ALBUM.
+#: ==========================================================================
+#:
+#: The artist's own page is the measured one (results 293's 11.4a part, row
+#: 1188/1189, Ryan's `Neil Young`): `Play Artist` (hint `action_list`, whose
+#: actions are `Shuffle` and `Start Radio` -- rows 1187 and 6062/6064) among
+#: the artist's albums, every one hint `list`, in the core's own order. An
+#: album's page is entered through its `Play Album` action list (row 1190
+#: played `Harvest` through it), whose `Play Now` plays from track one.
+ARTIST_ENTRY_TITLE = "Play Artist"
+ALBUM_ENTRY_TITLE = "Play Album"
+#: The play tool's argument: True only when his words said shuffle or mix.
+SHUFFLE_ARG = "shuffle"
+#: The answer's keys for the album leg: which album, whose, and why that one.
+ALBUM_KEY = "album"
+ARTIST_KEY = "artist"
+CHOSEN_BY_KEY = "chosen_by"
+#: Why the answer is not the default (an artist page with no albums).
+WHY_KEY = "why"
+#: `chosen_by`: one he has played before (most played, tie to most recent),
+#: else the first main album as Roon lists them, else the first album at all.
+CHOSEN_PLAYED = "played_before"
+CHOSEN_MAIN = "main_album"
+CHOSEN_FIRST = "first_listed"
+#: **WHERE THE PAGE TELLS THEM APART.** Roon's artist page carries a title
+#: and a subtitle per album and no release-type field, so a single, an EP, a
+#: compilation or a live record is told apart only by what those two say.
+NOT_A_MAIN_ALBUM = re.compile(
+    r"\bsingles?\b|\b(?:ep|e\.p\.)\b|\bcompilations?\b|\bgreatest hits\b"
+    r"|\bbest of\b|\banthology\b|\bthe essential\b|[(\[]\s*live\b|\blive\s*[)\]]"
+    r"|^live\b|\blive (?:at|in|from|on)\b|\(live\)", re.IGNORECASE)
 #: The key that carries it on `play_music`'s answer, beside `action`: the
 #: title is for the record and the row, this is for his ears.
 SAY_KEY = "say"
@@ -2647,7 +2686,8 @@ class RoonAdapter:
 
     def play_music(self, zone: str, query: str, kind: str,
                    action: str = ACTION_PLAY_NOW,
-                   *, marks: BrowseMarks | None = None) -> dict[str, Any]:
+                   *, marks: BrowseMarks | None = None, shuffle: bool = False,
+                   history: Sequence[Mapping[str, Any]] = ()) -> dict[str, Any]:
         """**SEARCH, DESCEND AND ACT, IN ONE CALL AND ONE BROWSE SESSION.** 293.
 
         RRRobot's skill did this (`roon play "<zone>" "<query>" --type album
@@ -2671,11 +2711,22 @@ class RoonAdapter:
         routed through the re-reader, which is the carve-out 287 pinned by a
         source assertion: fewer tool calls, not fewer guarantees.
 
+        **BRIEF 658 (decision 258): AN ARTIST PLAYS AN ALBUM.** "when playing
+        music the robot still always defaults to shuffling an artist. I want
+        it to play an album by default, not shuffle unless directly asked."
+        Asked for an artist with the default action and no `shuffle`, the
+        walk goes from the artist's page to one of its albums
+        (`_play_artist_album`) and fires that album's `Play Now`. `shuffle`
+        fires `Shuffle` by title (his words said shuffle or mix); an action
+        he named (`Start Radio` for radio or "something like") is matched
+        exactly. The default is `Play Now` and nothing else: `Shuffle` is
+        never the fallback for a missing `Play Now` on this path.
+
         Returns the chosen item, the action title fired, `action_state`
         (`confirmed` or `unconfirmed`) and `say` -- the words for the action
-        that fired, because for an ARTIST the title is `Shuffle` and a reply
-        that calls it "playing" is wrong in the one way Ryan noticed (293's
-        correction of 04:28Z). It does not return a bare `True`:
+        that fired, so a shuffle is never reported as "playing" (293's
+        correction of 04:28Z) and an album says which album it is. It does
+        not return a bare `True`:
         that was `play_key`'s answer and it was the same word for "the core
         took it" and "we never heard back".
         """
@@ -2695,34 +2746,45 @@ class RoonAdapter:
         zid = self._require_zone(api, zone)
         opts = {"hierarchy": hierarchy, "zone_or_output_id": zid,
                 "multi_session_key": str(zid), "item_key": item_key}
-        actions = self.walk_to_actions(api, opts, zid, hierarchy,
-                                       first["title"], marks)
+        asked_for_a_verb = (str(action).strip().lower()
+                            != ACTION_PLAY_NOW.lower())
+        if kind == "artist" and not shuffle and not asked_for_a_verb:
+            return self._play_artist_album(zone, api, opts, zid, hierarchy,
+                                           first, history, marks)
+        #: 658: an ALBUM's page is `Play Album` among its tracks, every one
+        #: an `action_list` (rows 1207 and 1315, Ryan's own core), so the
+        #: single-action-list rule refused it (row 1315's `action_missing`);
+        #: its entry is taken by title.
+        if kind == "album":
+            actions = self._album_actions(api, opts, zid, hierarchy,
+                                          first["title"], marks)
+        else:
+            actions = self.walk_to_actions(api, opts, zid, hierarchy,
+                                           first["title"], marks)
         #: **BY TITLE, AND A MISSING TITLE IS NEVER THE FIRST ONE INSTEAD.**
         #: `Play Now` sat at index 0 in all three of gx10-1's runs, so falling
         #: back to position would work today and would play `Add Next` the
         #: first day a core orders them differently. `_choose_action` is the
         #: one chooser both play paths use (293's amendment).
         #:
-        #: **AND `Play Now` IS A VERB HE DID NOT SPELL, SO THE PAGE DECIDES
-        #: WHICH TITLE IT IS** (293's correction of 04:28Z: "an artist page
-        #: offering only Shuffle means artist play IS Shuffle chosen by
-        #: title"). Row 1187 is an ARTIST page -- `Shuffle` and
-        #: `Start Radio`, no `Play Now`, a real absence against a 200-char
-        #: cut the 129-char refusal never reached -- so the default action
-        #: cannot play an artist at all while it means that one title and
-        #: nothing else. The default walks `PLAY_ACTION_PREFERENCE`, the
-        #: same order `play_key` takes; a title he ASKED for (`Queue`,
-        #: `Add Next`, `Start Radio`) is matched exactly and a miss is a
-        #: refusal, because substituting the next plausible title for a verb
-        #: he named is the guess this whole leg exists to remove.
-        asked_for_a_verb = (str(action).strip().lower()
-                            != ACTION_PLAY_NOW.lower())
-        if asked_for_a_verb:
+        #: **AND THE DEFAULT IS `Play Now`, NOT A PREFERENCE THAT ENDS IN A
+        #: SHUFFLE** (brief 658, decision 258: "not shuffle unless directly
+        #: asked"). 293's correction read row 1187's artist page -- `Shuffle`
+        #: and `Start Radio`, no `Play Now` -- as "artist play IS Shuffle";
+        #: an artist now plays an album above, so the one-call default names
+        #: one title. `shuffle` names `Shuffle`; a title he ASKED for
+        #: (`Queue`, `Add Next`, `Start Radio`) is matched exactly, and a
+        #: miss is a refusal, because substituting the next plausible title
+        #: for a verb is the guess this whole leg exists to remove.
+        if shuffle:
+            chosen = self._choose_action(actions, ACTION_SHUFFLE)
+            wanted = repr(ACTION_SHUFFLE)
+        elif asked_for_a_verb:
             chosen = self._choose_action(actions, action)
             wanted = repr(str(action))
         else:
-            chosen = self._choose_action_preferred(actions)
-            wanted = " or ".join(repr(t) for t in PLAY_ACTION_PREFERENCE)
+            chosen = self._choose_action(actions, ACTION_PLAY_NOW)
+            wanted = repr(ACTION_PLAY_NOW)
         if chosen is None:
             #: The page is already on the row: `walk_to_actions` records the
             #: level it stopped on whether it plays or not, so the refusal
@@ -2744,6 +2806,200 @@ class RoonAdapter:
         return {"title": first["title"], "subtitle": first["subtitle"],
                 "action": fired, "action_state": state,
                 SAY_KEY: say_action(fired, first["title"])}
+
+    @staticmethod
+    def _is_main_album(item: Mapping[str, Any]) -> bool:
+        """Not a single, an EP, a compilation or a live record, as far as the
+        page's own title and subtitle say. 658."""
+        text = f"{item.get('title') or ''} | {item.get('subtitle') or ''}"
+        return NOT_A_MAIN_ALBUM.search(text) is None
+
+    @classmethod
+    def _pick_album(cls, albums: Sequence[Mapping[str, Any]], artist: str,
+                    history: Sequence[Mapping[str, Any]],
+                    ) -> tuple[Mapping[str, Any], str]:
+        """WHICH ALBUM, AND WHY. 658.
+
+        One of the artist's he has played before -- `history` is
+        `mind.music.albums_played`, most played first, tie to most recent,
+        and an album counts here when its title is on THIS artist's page
+        and its artist (when the row named one) is this artist -- else the
+        first main album in the order Roon lists them, else the first album.
+        """
+        on_page: dict[str, Mapping[str, Any]] = {}
+        for album in albums:
+            on_page.setdefault(
+                " ".join(str(album.get("title") or "").split()).casefold(), album)
+        who = " ".join(str(artist).split()).casefold()
+        for row in history:
+            title = " ".join(str(row.get("album") or "").split()).casefold()
+            by = " ".join(str(row.get("artist") or "").split()).casefold()
+            if by and who and who not in by and by not in who:
+                continue
+            if title and title in on_page:
+                return on_page[title], CHOSEN_PLAYED
+        main = [a for a in albums if cls._is_main_album(a)]
+        if main:
+            return main[0], CHOSEN_MAIN
+        return albums[0], CHOSEN_FIRST
+
+    def _album_actions(self, api: Any, opts: Mapping[str, Any], zid: Any,
+                       hierarchy: str, title: str,
+                       marks: BrowseMarks) -> list[dict[str, Any]]:
+        """From an album on the artist's page to its `Play Album` actions. 658.
+
+        The album's page lists `Play Album` (hint `action_list`) and its
+        tracks, which may be action lists too -- so the entry is taken BY
+        TITLE, and only failing that by `walk_to_actions`' rule (the one
+        action list on the level, or the measured one-item repeat). Every
+        call is a read, read twice; no action is browsed here.
+        """
+        seen = str(title)
+        for _ in range(PLAY_DESCENT_MAX):
+            answer = read_twice(api.browse_browse, opts, marks)
+            if answer is None:
+                raise BrowseTimeoutError(
+                    f"the core did not answer the browse into {seen!r} in "
+                    f"{BROWSE_ATTEMPTS} readings ({BROWSE_CEILING_S:g} s)")
+            items = self._load_checked(
+                api, zid, hierarchy=hierarchy, item_key=opts.get("item_key"),
+                session=str(zid), marks=marks, what=seen)
+            actions = [i for i in items if str(i.get("hint") or "") == "action"]
+            if actions:
+                marks.note_offered(actions)
+                marks.offered_count = _level_count(answer)
+                return actions
+            entries = [i for i in items
+                       if str(i.get("hint") or "") == "action_list"]
+            only = next((i for i in entries
+                         if str(i.get("title") or "").strip().casefold()
+                         == ALBUM_ENTRY_TITLE.casefold()), None)
+            if only is None and len(entries) == 1:
+                only = entries[0]
+            if only is None and len(items) == 1 and (
+                    str(items[0].get("title") or "").strip().casefold()
+                    == seen.strip().casefold()):
+                only = items[0]
+            if only is None:
+                marks.note_offered(items)
+                marks.offered_count = _level_count(answer)
+                raise ActionMissingError(
+                    f"the album {title!r} offered no {ALBUM_ENTRY_TITLE!r}: "
+                    f"{self._shape(items)}")
+            opts = {**opts, "item_key": only.get("item_key")}
+            seen = str(only.get("title") or seen)
+        raise ActionMissingError(
+            f"the album {title!r} kept handing back {seen!r} for "
+            f"{PLAY_DESCENT_MAX} descents without offering an action")
+
+    def _play_artist_album(self, zone: str, api: Any, opts: Mapping[str, Any],
+                           zid: Any, hierarchy: str, first: Mapping[str, str],
+                           history: Sequence[Mapping[str, Any]],
+                           marks: BrowseMarks) -> dict[str, Any]:
+        """**BRIEF 658: THE ARTIST'S PAGE, ONE OF ITS ALBUMS, THAT ALBUM'S
+        `Play Now`.** Decision 258.
+
+        Reads the artist's page (descending the measured one-item repeat),
+        takes its albums (hint `list`, in the core's order), picks one
+        (`_pick_album`), enters it to its `Play Album` actions and fires
+        `Play Now` by title, once. **An artist page with no albums** -- a
+        page that is already `Shuffle`/`Start Radio` (row 1187), or only
+        `Play Artist` (row 6062's "0 Albums") -- falls back to `Shuffle` and
+        the answer says why (`why`). Nothing else ever shuffles here.
+        """
+        artist = str(first.get("title") or "")
+        seen = artist
+        items: list[dict[str, Any]] = []
+        answer: Any = None
+        for _ in range(PLAY_DESCENT_MAX):
+            answer = read_twice(api.browse_browse, opts, marks)
+            if answer is None:
+                raise BrowseTimeoutError(
+                    f"the core did not answer the browse into {seen!r} in "
+                    f"{BROWSE_ATTEMPTS} readings ({BROWSE_CEILING_S:g} s)")
+            items = self._load_checked(
+                api, zid, hierarchy=hierarchy, item_key=opts.get("item_key"),
+                session=str(zid), marks=marks, what=seen)
+            repeat = (len(items) == 1
+                      and str(items[0].get("hint") or "") != "action"
+                      and str(items[0].get("title") or "").strip().casefold()
+                      == seen.strip().casefold())
+            if not repeat:
+                break
+            opts = {**opts, "item_key": items[0].get("item_key")}
+        else:
+            raise ActionMissingError(
+                f"the core kept handing back {seen!r} for {PLAY_DESCENT_MAX} "
+                f"descents without showing the artist's page")
+        albums = [i for i in items if str(i.get("hint") or "") == "list"]
+        if not albums:
+            return self._shuffle_artist(zone, api, opts, zid, hierarchy,
+                                        first, items, answer, marks)
+        album, chosen_by = self._pick_album(albums, artist, history)
+        name = str(album.get("title") or "")
+        album_opts = {**opts, "item_key": album.get("item_key")}
+        actions = self._album_actions(api, album_opts, zid, hierarchy, name,
+                                      marks)
+        chosen = self._choose_action(actions, ACTION_PLAY_NOW)
+        if chosen is None:
+            raise ActionMissingError(
+                f"the core offered no {ACTION_PLAY_NOW!r} for the album "
+                f"{name!r}: {self._shape(actions)}")
+        state = self._fire(zone, api, album_opts, chosen,
+                           f"{ACTION_PLAY_NOW} {name}")
+        marks.action_fired = ACTION_PLAY_NOW
+        if state == ACTION_UNCONFIRMED:
+            raise PlayUnconfirmedError(
+                f"{ACTION_PLAY_NOW!r} was sent for the album {name!r} in "
+                f"{zone!r} and {UNCONFIRMED_LINE}")
+        return {"title": name, "subtitle": artist,
+                "action": ACTION_PLAY_NOW, "action_state": state,
+                ALBUM_KEY: name, ARTIST_KEY: artist, CHOSEN_BY_KEY: chosen_by,
+                SAY_KEY: f"{say_action(ACTION_PLAY_NOW, name)} by {artist}"}
+
+    def _shuffle_artist(self, zone: str, api: Any, opts: Mapping[str, Any],
+                        zid: Any, hierarchy: str, first: Mapping[str, str],
+                        items: Sequence[Mapping[str, Any]], answer: Any,
+                        marks: BrowseMarks) -> dict[str, Any]:
+        """658's one fallback: the artist's page listed no albums, so it
+        shuffles the artist, by title, and says why."""
+        artist = str(first.get("title") or "")
+        actions = [dict(i) for i in items if str(i.get("hint") or "") == "action"]
+        fire_opts = dict(opts)
+        if actions:
+            marks.note_offered(actions)
+            marks.offered_count = _level_count(answer)
+        else:
+            entries = [i for i in items
+                       if str(i.get("hint") or "") == "action_list"]
+            if len(entries) != 1:
+                marks.note_offered(items)
+                marks.offered_count = _level_count(answer)
+                raise ActionMissingError(
+                    f"the core offered no albums and no {ARTIST_ENTRY_TITLE!r} "
+                    f"under {artist!r}: {self._shape(items)}")
+            fire_opts = {**opts, "item_key": entries[0].get("item_key")}
+            actions = self.walk_to_actions(
+                api, fire_opts, zid, hierarchy,
+                str(entries[0].get("title") or artist), marks)
+        chosen = self._choose_action(actions, ACTION_SHUFFLE)
+        if chosen is None:
+            raise ActionMissingError(
+                f"the core listed no albums for {artist!r} and offered no "
+                f"{ACTION_SHUFFLE!r}: {self._shape(actions)}")
+        state = self._fire(zone, api, fire_opts, chosen,
+                           f"{ACTION_SHUFFLE} {artist}")
+        marks.action_fired = ACTION_SHUFFLE
+        if state == ACTION_UNCONFIRMED:
+            raise PlayUnconfirmedError(
+                f"{ACTION_SHUFFLE!r} was sent for {artist!r} in {zone!r} and "
+                f"{UNCONFIRMED_LINE}")
+        return {"title": artist, "subtitle": str(first.get("subtitle") or ""),
+                "action": ACTION_SHUFFLE, "action_state": state,
+                ALBUM_KEY: None, ARTIST_KEY: artist,
+                SAY_KEY: say_action(ACTION_SHUFFLE, artist),
+                WHY_KEY: (f"{artist}'s page in Roon lists no albums, so this "
+                          f"is a shuffle of the artist")}
 
     def play_key(self, zone: str, key: str,
                  *, marks: BrowseMarks | None = None) -> bool:
@@ -3511,6 +3767,9 @@ REASON_BAD_PATH = "bad_path"
 REASON_BAD_PERCENT = "bad_percent"
 REASON_OVER_CAP = "over_cap"
 REASON_BAD_ACTION = "bad_action"
+#: BRIEF 658: `shuffle` on `roon_play_music` was not a boolean, or came with
+#: another verb. Its own slug so a census can see the new argument misused.
+REASON_BAD_SHUFFLE = "bad_shuffle"
 REASON_CORE_REFUSED = "core_refused"
 REASON_LIBRARY = "library"
 #: **256 STEP 3b: THREE SLUGS OUT OF ONE.** Every search failure in the record
@@ -3551,7 +3810,7 @@ REASON_UNREACHABLE = "unreachable"
 REFUSAL_REASONS = frozenset({
     REASON_STALE_KEY, REASON_BAD_TYPE, REASON_BAD_ZONE, REASON_KEY_OR_PATH,
     REASON_BAD_PATH, REASON_BAD_PERCENT, REASON_OVER_CAP, REASON_BAD_ACTION,
-    REASON_CORE_REFUSED, REASON_LIBRARY,
+    REASON_BAD_SHUFFLE, REASON_CORE_REFUSED, REASON_LIBRARY,
     REASON_NO_RESULTS, REASON_TIMEOUT, REASON_HEADING_MISSING,
     REASON_WOULD_PLAY, REASON_ACTION_MISSING, REASON_PLAY_UNCONFIRMED,
     REASON_UNREACHABLE,
@@ -3589,6 +3848,17 @@ def _refusal(exc: BaseException) -> dict[str, Any]:
                        if isinstance(exc, HeadingMissingError)
                        else REASON_LIBRARY),
             "error": sanitize_error(f"{type(exc).__name__}: {exc}")}
+
+
+def _albums_played(store: Any) -> list[dict[str, Any]]:
+    """BRIEF 658: `mind.music.albums_played`, or no history if it raises."""
+    try:
+        from mind import music as mind_music
+
+        return list(mind_music.albums_played(store))
+    except Exception:  # noqa: BLE001 - no history is a main album, not a refusal
+        log.warning("roon: the album history could not be read", exc_info=True)
+        return []
 
 
 def build_transport(status: IntegrationStatus, address: str, adapter: Any,
@@ -3762,21 +4032,48 @@ def build_transport(status: IntegrationStatus, address: str, adapter: Any,
         the same closed set the split tools answer with, plus the two this
         shape makes possible: `action_missing` and `play_unconfirmed`.
         """
-        del ctx
         marks = BrowseMarks()
         kind = str(args.get("type") or "")
         if kind not in SEARCH_TYPES:
             return {"ok": False, "reason": REASON_BAD_TYPE,
                     "error": f"type must be one of {', '.join(SEARCH_TYPES)}",
                     **marks.row()}
-        action = str(args.get("action") or ACTION_PLAY_NOW)
+        #: BRIEF 658: BOTH VERBS ARE VALIDATED HERE, AT THE BOUNDARY, AND A
+        #: MALFORMED ONE IS REFUSED (the 400 of a tool), never coerced: a
+        #: `"shuffle": "yes"` read for truth would shuffle on a string.
+        raw_action = args.get("action", ACTION_PLAY_NOW)
+        action = next((t for t in ACTION_TITLES_OBSERVED
+                       if isinstance(raw_action, str)
+                       and t.casefold() == raw_action.strip().casefold()), None)
+        if action is None:
+            return {"ok": False, "reason": REASON_BAD_ACTION,
+                    "error": ("action must be one of "
+                              f"{', '.join(ACTION_TITLES_OBSERVED)}"),
+                    **marks.row()}
+        shuffle = args.get(SHUFFLE_ARG, False)
+        if not isinstance(shuffle, bool):
+            return {"ok": False, "reason": REASON_BAD_SHUFFLE,
+                    "error": "shuffle must be true or false",
+                    **marks.row()}
+        if shuffle and action != ACTION_PLAY_NOW:
+            return {"ok": False, "reason": REASON_BAD_SHUFFLE,
+                    "error": (f"shuffle cannot go with action {action!r}: "
+                              "shuffle is its own verb"),
+                    **marks.row()}
         try:
             zone, bad = await _zone_for(str(args.get("zone") or ""))
             if bad:
                 return {**bad, **marks.row()}
+            #: 658: the albums he has played, read only for the album leg.
+            history: list[dict[str, Any]] = []
+            store = getattr(ctx, "store", None)
+            if (kind == "artist" and not shuffle and action == ACTION_PLAY_NOW
+                    and store is not None):
+                history = await _call(_albums_played, store)
             played = await _call(adapter.play_music, zone,
                                  str(args.get("query") or ""), kind, action,
-                                 marks=marks)
+                                 marks=marks, shuffle=shuffle,
+                                 history=history)
             return {"ok": True, "zone": zone, "type": kind, **played,
                     **marks.row()}
         except Exception as exc:  # noqa: BLE001 - a refusal, never the turn
@@ -3907,10 +4204,13 @@ def build_transport(status: IntegrationStatus, address: str, adapter: Any,
               "Neil Young\"), and the type. It answers with the title and "
               "subtitle it chose, so say back what you started. It also "
               "answers with the action the core offered and this fired, and "
-              "`say` is the words for it: an artist's page often offers only "
-              "Shuffle, which IS how an artist plays, so use `say` -- "
-              "\"shuffling Neil Young\" -- and never report it as Play Now. "
-              "Use this "
+              "`say` is the words for it -- say that. Asked for an artist, "
+              "it plays ONE of the artist's albums from track one (one he has "
+              "played before, else a main album) and `say` names the album. "
+              "shuffle is true ONLY when his words say shuffle or mix; radio "
+              "(action Start Radio) only when he asks for radio or "
+              "\"something like\" it. An artist with no albums is shuffled "
+              "and `why` says so: tell him. Use this "
               "first and nearly always; roon_search and roon_play are for "
               "showing him a list and playing what he then picks. If it "
               "refuses, tell him what it said -- do not try a second route "
@@ -3923,7 +4223,11 @@ def build_transport(status: IntegrationStatus, address: str, adapter: Any,
                "action": {"type": "string",
                           "enum": list(ACTION_TITLES_OBSERVED),
                           "description": "What to do with it. Play Now "
-                                         "unless he asked to queue it."}},
+                                         "unless he asked to queue it or "
+                                         "for radio."},
+               SHUFFLE_ARG: {"type": "boolean",
+                             "description": "True only if he said shuffle "
+                                            "or mix."}},
               ["zone", "query", "type"], roon_play_music, read_only=False),
         _tool("roon_zones", "List the music zones and what each is playing.",
               {}, [], roon_zones, read_only=True),

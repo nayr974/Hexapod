@@ -917,21 +917,25 @@ def test_AN_action_list_THE_CORE_NAMED_IS_ENTERED_EVEN_WITH_SIBLINGS():
     level an action list; entering it is a read, there is nothing to pick,
     and `roon_play_music(type="artist")` could not play anything at all
     while this refused.
+
+    BRIEF 658: an artist's DEFAULT play now goes to an album, so this walk
+    is the one radio (and shuffle) take -- driven here by `Start Radio`.
     """
     api = GeneratedRoonApi(loads=[SEARCH_PAGE, _items(
         {"title": "Neil Young", "item_key": "ar1", "hint": "list"}),
         ROW_1188_ARTIST_PAGE, TRACK_ACTIONS])
     marks = roon.BrowseMarks()
-    got = played_in_one_call(api, "artist", marks=marks, query="Neil Young")
+    got = played_in_one_call(api, "artist", action="Start Radio", marks=marks,
+                             query="Neil Young")
 
-    assert got["action"] == "Play Now" and got["title"] == "Neil Young"
+    assert got["action"] == "Start Radio" and got["title"] == "Neil Young"
     #: It entered the action list the core named, and then fired by title.
-    assert browsed_keys(api) == [None, "cat-artist", "ar1", "pa", "a-now"]
+    assert browsed_keys(api) == [None, "cat-artist", "ar1", "pa", "a-radio"]
     #: And the level that played is on the row, which is the half of this
     #: leg that makes the next album ask a measurement.
     assert [i["title"] for i in marks.row()[roon.OFFERED_KEY]] == [
         "Play Now", "Add Next", "Queue", "Start Radio"]
-    assert marks.row()[roon.ACTION_FIRED_KEY] == "Play Now"
+    assert marks.row()[roon.ACTION_FIRED_KEY] == "Start Radio"
 
 
 def test_TWO_ACTION_LISTS_ON_ONE_LEVEL_ARE_AN_AMBIGUITY_AND_REFUSE():
@@ -947,7 +951,8 @@ def test_TWO_ACTION_LISTS_ON_ONE_LEVEL_ARE_AN_AMBIGUITY_AND_REFUSE():
         TWO_ACTION_LISTS, TRACK_ACTIONS])
     marks = roon.BrowseMarks()
     with pytest.raises(roon.ActionMissingError) as caught:
-        played_in_one_call(api, "artist", marks=marks, query="Neil Young")
+        played_in_one_call(api, "artist", action="Start Radio", marks=marks,
+                           query="Neil Young")
     assert browsed_keys(api) == [None, "cat-artist", "ar1"], "neither entered"
     assert "'Play Artist' (hint 'action_list')" in str(caught.value)
     assert [i["title"] for i in marks.row()[roon.OFFERED_KEY]] == [
@@ -1032,16 +1037,18 @@ def test_AN_ARTIST_PLAYS_BY_Shuffle_IN_ONE_CALL_AND_THE_ANSWER_SAYS_SO():
 
 
 def test_Start_Radio_AND_Queue_ARE_NEVER_CHOSEN_UNASKED_IN_ONE_CALL():
-    """`PLAY_ACTION_PREFERENCE` is two titles long on purpose: each of the
-    others answers a different question from the one he asked, and reaching
-    for the next plausible title is the guess a positional pick was making
-    silently. The refusal names what it was looking for and fires nothing."""
+    """The one-call default is `Play Now` and nothing else (brief 658: not
+    `Shuffle` either, unless he asked): each other title answers a different
+    question from the one he asked, and reaching for the next plausible
+    title is the guess a positional pick was making silently. The refusal
+    names what it was looking for and fires nothing."""
     api = GeneratedRoonApi(loads=[SEARCH_PAGE, TRACKS_LEVEL_1, TRACK_LEVEL_2,
                                   NOTHING_THAT_PLAYS])
     marks = roon.BrowseMarks()
     with pytest.raises(roon.ActionMissingError) as caught:
         played_in_one_call(api, marks=marks)
-    assert "'Play Now' or 'Shuffle'" in str(caught.value)
+    assert "no 'Play Now' for" in str(caught.value)
+    assert "Shuffle" not in str(caught.value)
     assert browsed_keys(api)[-1] == "t1r", "nothing was fired"
     assert marks.row()[roon.ACTION_FIRED_KEY] is None
     assert [i["title"] for i in marks.row()[roon.OFFERED_KEY]] == [
@@ -1112,5 +1119,7 @@ def test_THE_PROMPT_TELLS_HIM_WHICH_ACTION_FIRED_AND_THE_CODE_AGREES():
     body = (pathlib.Path(__file__).resolve().parents[2]
             / "prompts" / "TOOLS.md").read_text()
     assert f"`{roon.SAY_KEY}`" in body
-    assert roon.ACTION_SHUFFLE in body
     assert roon.say_action(roon.ACTION_SHUFFLE, "Neil Young") in body
+    #: BRIEF 658: and the album's words, as `_play_artist_album` builds them.
+    assert (roon.say_action(roon.ACTION_PLAY_NOW, "Harvest") + " by Neil Young"
+            in body)
