@@ -251,7 +251,12 @@ nothing; "Stop" still does (389). A turn of his is never cut by what is not his:
 the robot starts itself (an arrival, a remark, a task, the inner life) waits behind his
 and yields, and only his own barge-in or his own next words end a turn of his (530).
 **2.6 The body's senses.** Touch on the head is a mute pair and nothing
-else (RYAN-DECISIONS 20); the direction of a voice may turn the head.
+else (RYAN-DECISIONS 20); the direction of a voice may turn the head. The body
+reports that direction on a scale of 0 to 180, with 90 straight ahead and the low end
+to the robot's left: a voice from ahead turns nothing, and a voice from one side turns
+the head toward that side (652b, 652c; the side was settled from Ryan standing to its
+left on 2026-11-26, after the reading had been taken as centred on zero, which turned
+the head away from a voice in front of it).
 
 The rule with teeth: perception makes zero model calls on its hot path, and
 only a face event or an addressed utterance wakes the mind.
@@ -1067,6 +1072,17 @@ it up.
 
 His answer closes the question, however it came up (440, 540, 638; Ryan, 2026-11-25,
 decision 239: "the robot doesn't seem to be marking its curiosities as resolved").
+A reply that does not recognise the subject (a denial, a "what?", a rebuff) is not an
+answer: nothing is kept as his words, the question is closed as not his to answer and is
+not raised to him again, its family cools as on any rebuff, and nothing noticed in that
+exchange arms a new want on the same subject. A thought the model did not finish
+writing mints no question, note or finding; a finding is filed where its own tag says or
+nowhere; and a thing to bring up leaves the agenda when the record it came from is
+settled, withdrawn or merged. What the robot inferred is marked as its own wherever it
+is spoken, a raise included (654; Ryan, 2026-11-26, decision 256: "the robot should not
+fixate on a random sentance or phrase that was said unless it is more meaningful for
+some reason"; the wider question of which thoughts deserve raising is left as it is on
+his word: "it's fine that it thinks on things I can't answer").
 After every exchange, once the reply is out, one second-tier judgement is shown his
 words, the reply and the robot's line before it beside the open questions close to
 them, and names the ones his words answer. Each is resolved as asked, with his turn as
