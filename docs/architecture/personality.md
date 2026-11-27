@@ -368,7 +368,15 @@ empty room. A camera that is dark or stale is "cannot see" and changes nothing (
 Ryan, 2026-11-26, decision 243: "there should have been logic that keeps is silent if
 nobody is being tracked"). He counts as in view for a minute after the camera
 last saw him, by the camera's own record and not by when he last spoke, so a glance
-away or a restart of the brain does not empty the room (652a). A
+away or a restart of the brain does not empty the room (652a). And the room counts
+as empty only on evidence, because the camera sees only where the head points: nobody
+seen for two minutes, and the camera having since looked at his last known direction
+and found nobody there. Until both hold his voice is answered as before, and a turn
+that arrives while he is out of the picture is answered at once while the gaze goes
+back to where he was; seeing him there resets it (652; Ryan, 2026-11-26, decision 254:
+"If the robot glances away for a few seconds, it does not reply. There should be a
+longer buffer, and maybe a check for a last known person's direction to see if they're
+still there before the stop listening behavior is triggered"). A
 lost camera track is "cannot see", never "left" (228, 259, 260; Ryan's rulings
 94, 103). The eyes say which mode the robot is in: while the conversation is closed
 and it only overhears, they rest at a paler, very slightly dimmer shade, half-way from
