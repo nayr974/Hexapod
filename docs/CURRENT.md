@@ -3142,7 +3142,7 @@ body 0.8.29: the turn toward a voice restored, low doa = the robot's left. 654 L
 revised with them. 653 built whole 0785916d (soma beats admitted). Recorded 2026-11-27 01:17Z.
 654 LIVE 01:17:38Z 11-27 (W0 E0): its start sweep retracted 53 records minted from cut-off lines and re-closed 6 denials stored as answers;
 38 of 140 agenda items drop as closed-source. COUNT: 22 of 97 inner-life passes in 24 h reached the 512-token bound -> brief 657 (the
-bound to 1,024, the kept lines first), put to him. Recorded 2026-11-27 01:29Z.
+bound to 1,024; reasoning stays FIRST on his word, a cut pass gets one short closing step for its kept lines). Recorded 2026-11-27 01:29Z.
 DECISION 258 (2026-11-27 01:30Z): asked for an artist it plays an album and names it; shuffle only when asked (brief 658, after 652).
 Next: 652 (fbd0c0d7: the two-minute buffer and the look back; doa left out; gating) -> 658 -> console slices 4 and 5 (draft/console-s4 d1a7ccfbc, s5 129ec2784; one landing), then s6 -> s7 -> the README draft -> 653 -> 656 -> 657 -> 646 -> 640 -> 629d (655 rides its body release) (STOPS for his reading of twenty pairs),
 as the worker orders them; slice 6 being drafted, slice 7 after -> 650 (LANDED; 645's bench is STOPPED on the worker's own permission refusal, his to answer in that session) -> 651 (decision 252,
