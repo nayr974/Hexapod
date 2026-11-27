@@ -31,7 +31,13 @@ from typing import Any
 import httpx
 
 from .. import job_meter
-from ..row_keys import SWALLOWED_SITE_AMBIENT_HOLD, system_sha
+from ..row_keys import (
+    SWALLOWED_SITE_AMBIENT_HOLD,
+    UNCACHED_DERIVED,
+    UNCACHED_DERIVED_FROM,
+    UNCACHED_DERIVED_TTFT,
+    system_sha,
+)
 from . import deferrable
 from .embed import EMBED_DIM, Embedder, default_embedder
 from .errors import (
@@ -77,6 +83,13 @@ BODY_SNIPPET = 2000
 #: `ambient_hold` installed, a Tier A request at this priority or worse does
 #: not leave the process while the robot is speaking.
 AMBIENT_PRIORITY = 1
+
+#: BRIEF 665: the inner life's lane, one behind `AMBIENT_PRIORITY`, so the warm
+#: of his prefix (`app.WARM_PRIORITY`, 1) is served ahead of its passes by the
+#: engine's `--scheduling-policy priority` (lower first). Its passes made 20 to
+#: 57 calls of 48 to 68 thousand tokens in the quiet before his slow answers to
+#: a bid, and evicted his prefix. Still ambient: his voice aborts it.
+INNER_LIFE_WIRE_PRIORITY = AMBIENT_PRIORITY + 1
 
 #: The tiers the speech hold covers, task 18's 2026-09-07 ruling. Part D.10
 #: shipped the hold as "Tier A at `priority >= 1`", and the engine-contention
@@ -324,7 +337,7 @@ class _Call:
         )
 
     def row(self, error: BaseException | None) -> LedgerRow:
-        return _with_extra(self.req, self._row(error))
+        return _with_derived_uncached(_with_extra(self.req, self._row(error)))
 
     def _row(self, error: BaseException | None) -> LedgerRow:
         return LedgerRow(
@@ -354,6 +367,48 @@ class _Call:
             error_message=None if error is None else str(error)[:BODY_SNIPPET],
             tags=dict(self.req.tags),
         )
+
+
+#: BRIEF 665 (c): the engine's first-token cost, `TTFT = 237.9 ms + 0.4715 ms
+#: per uncached token` (results 69, `docs/results/69-performance-baseline.md`
+#: :177, 2,121 tok/s). The two numbers `derived_uncached` reads backwards.
+PREFILL_FIXED_MS = 237.9
+PREFILL_MS_PER_TOKEN = 0.4715
+
+
+
+def derived_uncached(ttft_ms: float | None, prompt_tokens: int | None) -> int | None:
+    """Uncached tokens read back from a first-token time, clamped to the prompt.
+
+    An UPPER bound when the engine was shared in that window (another
+    request's prefill adds to the time and not to this prompt), and `None`
+    when there is no first token or no prompt count to clamp to.
+    """
+    if ttft_ms is None or prompt_tokens is None:
+        return None
+    estimate = round((float(ttft_ms) - PREFILL_FIXED_MS) / PREFILL_MS_PER_TOKEN)
+    return max(0, min(int(prompt_tokens), int(estimate)))
+
+
+def _with_derived_uncached(row: LedgerRow) -> LedgerRow:
+    """BRIEF 665 (c): a call that ended early carries the derived uncached.
+
+    `cached_tokens` arrives only on the stream's terminal usage chunk
+    (`--enable-prompt-tokens-details` is not honoured earlier on this engine,
+    measured 2026-09-18), so a first call cut at its first clause, or aborted,
+    has none: 637 of 1,092 first calls read `None`. `continuous_usage_stats`
+    does give it `prompt_tokens`, and the first token gives `ttft_ms`, so the
+    uncached count is written beside the null, marked as derived and from what.
+    """
+    if row.cached_tokens is not None or row.error is None:
+        return row
+    uncached = derived_uncached(row.ttft_ms, row.prompt_tokens)
+    if uncached is None:
+        return row
+    extra = dict(row.extra or {})
+    extra.setdefault(UNCACHED_DERIVED, uncached)
+    extra.setdefault(UNCACHED_DERIVED_FROM, UNCACHED_DERIVED_TTFT)
+    return replace(row, extra=extra)
 
 
 def _with_extra(req: Any, row: LedgerRow) -> LedgerRow:

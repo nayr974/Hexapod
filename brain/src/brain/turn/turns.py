@@ -348,6 +348,9 @@ class Run:
     tool_specs: Any = None
     pending_tool_calls: list[Any] = dataclasses.field(default_factory=list)
     tool_messages: list[dict[str, Any]] = dataclasses.field(default_factory=list)
+    #: BRIEF 665: `(key, messages)` -- the assembled base this run's requests
+    #: share, so its steps append (`RunEngine._messages_for`).
+    prompt_base: Any = None
     #: Counters for the per-turn `tool_loop` ledger row. `tool_iterations` is
     #: how many times tools were executed and the turn re-opened (cap eight),
     #: `tool_calls_made` the number of individual calls across them,

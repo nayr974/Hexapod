@@ -2860,6 +2860,10 @@ class MomentTask:
         #: `BRAIN_MIND_INNER_LIFE` off, since `perform` then records
         #: `no_muller` rather than guessing at a faculty.
         self._muller: Any = None
+        #: BRIEF 665: the warm of his prefix a bid waits for (`Brain.
+        #: restore_prefix`), bound by `bind_restore`; None on a task built
+        #: without a brain, and then a bid waits for nothing.
+        self._restore: Any = None
         #: 228 STEP 1b: the addressing state machine's TICK and REMARK
         #: producers, injected by `Brain._bind_social_addressing` and None on
         #: a task built without a brain. Two callables and not a gate-stack
@@ -3095,6 +3099,12 @@ class MomentTask:
         than captured as `None`.
         """
         self._muller = muller
+
+    def bind_restore(self, restore: Any) -> None:
+        """BRIEF 665: what a bid awaits before it goes out -- the warm of his
+        prefix, so his answer to it meets a resident prefix. An async callable
+        taking no arguments."""
+        self._restore = restore
 
     def bind_deciders(self, *, worth: Any = None, response: Any = None) -> None:
         """TASK 158: the two decision-engine consumers. A SEAM WITH A TEST ON IT.
@@ -4393,6 +4403,10 @@ class MomentTask:
             openness=self._moment.openness,
             #: TASK 202: rung 6's performer, resolved at the act by `perform`.
             muller=self._muller,
+            #: BRIEF 665: the bid goes out when this warm has finished.
+            #: Through `getattr`: a task assembled without `__init__` (the
+            #: social tests' doubles) has no binding and waits for nothing.
+            restore=getattr(self, "_restore", None),
             #: TASK 164. The read is the LAST TICK'S, taken microseconds ago by
             #: `_run`'s own await, and it is the freshest reading that exists:
             #: the scene row is only re-read on the next tick, so there is no

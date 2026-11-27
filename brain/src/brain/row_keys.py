@@ -467,6 +467,10 @@ __all__ = [
     "WARM_PERIODIC",
     "WARM_SEALED_TAIL",
     "WARM_TAIL_FALLBACK",
+    "WARM_TRIGGER",
+    "UNCACHED_DERIVED",
+    "UNCACHED_DERIVED_FROM",
+    "UNCACHED_DERIVED_TTFT",
     "WARM_UNCACHED",
     "WARM_UNCACHED_CLEAN",
     "SYSTEM_SHA_CHARS",
@@ -2893,6 +2897,20 @@ WARM_SEALED_TAIL = "sealed_tail"
 #: token count on the box ran low for a day. A fallback that writes nothing to
 #: the durable series is how that happens twice.
 WARM_TAIL_FALLBACK = "sealed_tail_refused"
+
+#: BRIEF 665: why the loop sent this warm -- `periodic` (the interval),
+#: `burst_end` (the other sessions' passes have just ended) or `bid` (the
+#: decider chose to bid and the bid waits for it). On every loop-issued warm.
+WARM_TRIGGER = "warm_trigger"
+
+#: BRIEF 665 (c): on a model-gateway row whose call ended early (cut at its
+#: first clause, aborted) and so carries `cached_tokens: null`, the uncached
+#: count read back from `ttft_ms` on results 69's fit, clamped to
+#: `prompt_tokens` -- and the marker naming it DERIVED and from what. An upper
+#: bound when the engine was shared. `cached_tokens` stays the engine's own.
+UNCACHED_DERIVED = "uncached_derived"
+UNCACHED_DERIVED_FROM = "uncached_derived_from"
+UNCACHED_DERIVED_TTFT = "ttft_fit_results_69"
 
 
 # =====================================================================

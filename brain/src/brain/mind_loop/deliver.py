@@ -1146,7 +1146,7 @@ def proposer_turn(
 ) -> Any:
     """The `iv_proposal` turn: the frame and the grounding block on
     `system_context`, the observation as the text (5.3's message layout)."""
-    from ..gateway import AMBIENT_PRIORITY
+    from ..gateway import INNER_LIFE_WIRE_PRIORITY
     from ..turn.turns import Turn
 
     parts = [p for p in (grounding_block(store, now, grounding_session),
@@ -1169,7 +1169,8 @@ def proposer_turn(
         # `history_summary`, the appraiser and the `mind.*` faculties already
         # use. It is named HERE and not on the engine because the engine is
         # shared: its default is what Ryan's turn rides.
-        wire_priority=AMBIENT_PRIORITY,
+        # BRIEF 665: one lane further back, behind the warm of his prefix.
+        wire_priority=INNER_LIFE_WIRE_PRIORITY,
     )
 
 

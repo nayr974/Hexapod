@@ -49,6 +49,7 @@ from .gateway import (
     HELD_TIERS,
     HOLD_EXEMPT_TAG,
     HOLD_EXEMPT_TURN_PATH,
+    INNER_LIFE_WIRE_PRIORITY,
     TURN_PATH_KINDS,
     ModelGateway,
 )
@@ -81,6 +82,7 @@ from .types import (
 __all__ = [
     "AMBIENT_EXEMPT_TAG",
     "AMBIENT_PRIORITY",
+    "INNER_LIFE_WIRE_PRIORITY",
     "EMBED_DIM",
     "EXEMPT_PAST_PREFILL",
     "HELD_TIERS",

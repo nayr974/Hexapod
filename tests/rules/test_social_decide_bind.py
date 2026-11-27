@@ -355,3 +355,22 @@ def test_THE_TASK_PASSES_THE_MULLER_THROUGH_TO_PERFORM(store):
               for kw in node.keywords if kw.arg == "muller"]
     assert len(passed) == 1, "`_perform` does not forward the muller to `perform`"
     assert ast.unparse(passed[0].value) == "self._muller"
+
+
+def test_BRIEF_665_THE_BIND_GIVES_THE_TASK_THE_BRAINS_RESTORE(store):
+    """665: a bid awaits the warm of his prefix, and `_bind_social_mull` is
+    where the task is given it. A brain that has `restore_prefix` hands that
+    very callable over; one without it (the stub above) binds nothing."""
+    task, _moment = _task(store)
+
+    async def restore():
+        return {"ok": True}
+
+    brain = _MindBrain(mind=types.SimpleNamespace())
+    brain.restore_prefix = restore
+    Brain._bind_social_mull(brain, task)
+    assert task._restore is restore
+
+    bare, _m = _task(store)
+    Brain._bind_social_mull(_MindBrain(mind=None), bare)
+    assert getattr(bare, "_restore", None) is None

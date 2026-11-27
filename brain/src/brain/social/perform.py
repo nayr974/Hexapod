@@ -147,9 +147,20 @@ async def perform(decision: Mapping[str, Any], *, store: Any, engine: Any = None
                   #: it drops a ritual raise, which is correct: a beat about a
                   #: named person cannot be claimed for nobody.
                   present: Sequence[str] = (),
+                  #: BRIEF 665: an async callable, the warm of his prefix.
+                  restore: Any = None,
                   now: float | None = None,
                   wall: float | None = None) -> dict[str, Any]:
     """Perform one gate decision. Returns what happened; never raises.
+
+    **BRIEF 665: A BID, SPOKEN OR WORDLESS, GOES OUT WHEN THE WARM OF HIS PREFIX
+    HAS FINISHED.** His answer to a bid took 13 to 21 s to first token when the
+    inner voice's passes had evicted his prefix. The robot chooses the moment
+    of a bid and arriving a few seconds later costs nothing, so `restore` is
+    awaited here, before any rung is routed, and the wait is that warm's own
+    length and nothing else (p50 256 ms on a held prefix). Rung 6 (a mull)
+    says nothing to him and does not wait. A warm that fails costs the bid
+    nothing: it goes out anyway.
 
     **A decision the gate REFUSED is not performed and not re-judged here.** Its
     reason is returned as the gate wrote it: this function has no opinion about the
@@ -192,6 +203,14 @@ async def perform(decision: Mapping[str, Any], *, store: Any, engine: Any = None
     #: message" rule.
     if rung == rows.RUNG_MULL:
         return await _mull(decision, rung=rung, muller=muller, at=at)
+
+    if restore is not None:
+        try:
+            await restore()
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001 - a warm never costs the bid
+            log.warning("perform: the warm before the bid raised", exc_info=True)
 
     if rung in (rows.RUNG_WORDS, rows.RUNG_OPEN):
         return await _words(decision, rung=rung, who=who, store=store, engine=engine,

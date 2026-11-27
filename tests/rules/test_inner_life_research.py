@@ -23,7 +23,7 @@ fixture would have agreed with whichever reader wrote it.
 from __future__ import annotations
 
 import pytest
-from brain.gateway import AMBIENT_PRIORITY, TextDelta
+from brain.gateway import AMBIENT_PRIORITY, INNER_LIFE_WIRE_PRIORITY, TextDelta
 from brain.mind_loop import deliver, route_effects
 from brain.mind_loop import inner_life as il
 from brain.mind_loop.loop import MindConfig, MindLoop
@@ -481,7 +481,8 @@ async def test_A_QUIET_PASS_RESEARCHES_AND_ITS_DETAIL_LANDS_ON_THE_ROW(store):
     assert "NOBODY IS WAITING, SO TAKE THE TIME" in wire
     #: and it is still ambient traffic: a longer pass that outranked his
     #: voice would be the opposite of what 258 is for.
-    assert sent.priority == AMBIENT_PRIORITY
+    #: BRIEF 665: one lane behind the warm of his prefix, still ambient.
+    assert sent.priority == INNER_LIFE_WIRE_PRIORITY > AMBIENT_PRIORITY
 
 
 async def test_A_BUSY_ROOM_KEEPS_THE_VOICE_ADJACENT_BUDGET_END_TO_END(store):

@@ -3656,6 +3656,26 @@ class Brain:
         has registered by then, including `None` on a box with the knob off.
         """
         task.bind_mull(lambda: getattr(self.mind, "inner_life", None))
+        #: BRIEF 665: and the warm a bid waits for. Bound beside the mull,
+        #: resolved at the act for the same reason: `periodic_warm` is built
+        #: later in `_lifespan`.
+        bind_restore = getattr(task, "bind_restore", None)
+        restore = getattr(self, "restore_prefix", None)
+        if callable(bind_restore) and callable(restore):
+            bind_restore(restore)
+
+    async def restore_prefix(self) -> dict[str, Any] | None:
+        """BRIEF 665: warm his prefix now, for a bid; returns when it is done.
+
+        `PeriodicWarm.restore` with the `bid` trigger, or `None` when the loop
+        is off -- and then the bid waits for nothing, as it did before.
+        """
+        from .context.warm_loop import TRIGGER_BID
+
+        loop = getattr(self, "periodic_warm", None)
+        if loop is None:
+            return None
+        return await loop.restore(TRIGGER_BID)
 
     def _bind_social_addressing(self, task: Any) -> None:
         """228 step 1b: give the social task the two addressing producers.
@@ -4405,8 +4425,18 @@ class Brain:
                           seal_first: bool = False,
                           repeat: bool = False,
                           resumed: bool = False,
-                          ledger_extra: Any = None) -> dict[str, Any]:
+                          ledger_extra: Any = None,
+                          audio_ok: bool = False) -> dict[str, Any]:
         """Warm the aligned prefix, then `/health` is ready.
+
+        **BRIEF 665: `audio_ok`** is the periodic loop's (`PeriodicWarm`): the
+        robot's audio does not defer this warm, and the request is on his
+        turn's path for the speech hold (`HOLD_EXEMPT_TAG`). The read: a bid's
+        audio deferred the warm of his prefix and his onset then dropped it,
+        and he paid a cold prefill. The voice model is on gx10-2, so the audio
+        shares nothing with Tier A; a reply's own decode is a run on his
+        session, which the loop's `hold()` already refuses to warm beside.
+        His voice still aborts it (`voice_admission.run_warm`).
 
         Startup and reseals repeat to observed cache stability, at most three
         requests. Ordinary/periodic warms keep one pass and their shape retry.
@@ -4522,10 +4552,12 @@ class Brain:
             TurnRequest,
             UsageDelta,
         )
+        from .gateway.gateway import HOLD_EXEMPT_TAG, HOLD_EXEMPT_TURN_PATH
 
         repeat = (repeat or seal_first) and self.config.prefix_warm_max_passes > 1
         session = session_id or self.config.session_id
-        if self._defer_warm(session, seal_first=seal_first, repeat=repeat):
+        if not audio_ok and self._defer_warm(session, seal_first=seal_first,
+                                             repeat=repeat):
             # Task 18's 2026-09-07 ruling: deferred, not skipped and not
             # aborted. `_defer_warm` has the pending record and the wake-up;
             # this is what the caller (`reseal_history`, and through it the
@@ -4686,7 +4718,8 @@ class Brain:
                 messages=built.messages,
                 tools=specs,
                 max_tokens=self.config.prefix_warm_max_tokens,
-                tags={"consumer": "warm"},
+                tags=({"consumer": "warm", HOLD_EXEMPT_TAG: HOLD_EXEMPT_TURN_PATH}
+                      if audio_ok else {"consumer": "warm"}),
                 # TASK 46 ITEM 3. Resolved by the gateway at ledger-row time,
                 # which is the only moment at which this call is over and its
                 # row is not yet written. See `context/warm_loop.row_provider`.

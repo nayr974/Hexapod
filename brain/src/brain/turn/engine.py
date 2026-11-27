@@ -5417,6 +5417,31 @@ class RunEngine:
         """
         user_text, directive = note_in_instruction_position(run.turn)
         directive = self._with_read_only_line(run, directive)
+        #: BRIEF 665: THE STEPS OF A RUN APPEND. The tail (`## Now`, the room,
+        #: `## Self`, the reads taken ahead) was rendered again for every
+        #: request of the run, and it sits AHEAD of the tool messages, so a
+        #: clock or a room line that moved re-prefilled every tool result
+        #: after it: on `reachy-iv` 1,354 later steps cached exactly what the
+        #: run's first step cached (30,400 / 32,000 / 33,600) while the prompt
+        #: grew to 64k, and one pass re-prefilled ~15k tokens per step. The
+        #: base is now built once per run and reused while what the run itself
+        #: says (its words, its directive, its late tail, its invited reads)
+        #: is unchanged; a changed one rebuilds, as before.
+        key = (user_text, directive, _late_tail_of(self, run),
+               id(getattr(run, "invited_mind", None)))
+        held = getattr(run, "prompt_base", None)
+        if held is not None and held[0] == key:
+            return list(held[1]) + [dict(m) for m in run.tool_messages]
+        #: Through the class, as `_messages_for` itself is driven on engine
+        #: doubles (`tests/rules/test_promise_and_scene_instruments.py`).
+        messages = RunEngine._build_base(self, run, user_text, directive, ahead)
+        with contextlib.suppress(Exception):
+            run.prompt_base = (key, list(messages))
+        return messages + [dict(m) for m in run.tool_messages]
+
+    def _build_base(self, run: Run, user_text: str, directive: str,
+                    ahead: Any) -> list[dict[str, Any]]:
+        """The assembled messages ahead of the tool transcript (`_messages_for`)."""
         if self.assembler is not None:
             #: BRIEF 465 (1): the inner life's pass gets its own tail (no line
             #: for the speaking self, the frame last). Named only when true, so
@@ -5470,7 +5495,7 @@ class RunEngine:
             messages = list(
                 apply_system_context([{"role": "user", "content": user_text}], directive)
             )
-        return messages + [dict(m) for m in run.tool_messages]
+        return messages
 
     def _note_room_block(self, run: Run, built: Any) -> None:
         """TASK 104 ITEM 4: what the room-and-scene block WAS, never what it said.

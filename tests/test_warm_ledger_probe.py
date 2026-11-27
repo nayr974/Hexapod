@@ -230,7 +230,8 @@ async def test_a_periodic_warm_writes_the_five_probe_fields_to_the_ledger(
     assert row["prompt_tokens"] == PROMPT_TOKENS
     assert row["cached_tokens"] == CACHED_TOKENS
     assert row["method"] == "stream_turn" and row["tier"] == "a"
-    assert row["tags"] == {"consumer": "warm"}
+    #: BRIEF 665: the loop's warm is on his turn's path for the speech hold.
+    assert row["tags"] == {"consumer": "warm", "hold_exempt": "turn_path"}
     assert row["system_sha"]
 
     # the probe read the engine's own page, twice, around the one call

@@ -33,10 +33,11 @@ WHY THIS CANNOT DELAY A TURN'S FIRST TOKEN. Four independent structures, none
 of them new here, and the first three are the reason this module reuses
 `Brain.warm_prefix` rather than writing a second warm path:
 
-  1. **It is not issued while a run is live.** `hold()` refuses to fire while
-     any session has an active or queued run (`RunEngine.active_run_id` /
+  1. **It is not issued while his run is live.** `hold()` refuses to fire
+     while HIS session has an active or queued run (`RunEngine.active_run_id` /
      `queued_run_id`), and the check fails CLOSED: a registry that cannot be
-     read counts as busy.
+     read counts as busy. BRIEF 665: another session's run (the inner voice's)
+     no longer holds it -- that burst is what evicted his prefix.
   2. **A turn that arrives after it aborts it.** The request carries
      `WARM_PRIORITY` (1) and `tags={"consumer": "warm"}`, so it is registered
      in `ModelGateway._ambient`; `RunEngine.submit` calls
@@ -104,6 +105,7 @@ from ..row_keys import (
     WARM_CACHE_QUERIES,
     WARM_PERIODIC,
     WARM_SEALED_TAIL,
+    WARM_TRIGGER,
     WARM_UNCACHED,
     WARM_UNCACHED_CLEAN,
 )
@@ -115,7 +117,25 @@ log = logging.getLogger(__name__)
 #: decay curve: the gain was intact at 101 s and gone by 757 s (n=2 pairs, one
 #: box, one prefix). 120 s is the first round number past the last point where
 #: the gain was still whole. `BRAIN_PREFIX_WARM_PERIOD_S`; 0 turns it off.
-PREFIX_WARM_PERIOD_S = 120.0
+#:
+#: BRIEF 665: 60 s, read from the engine. The pool is 508 blocks of 1,600
+#: tokens shared by one attention and three Mamba groups, so a fresh prefill
+#: writes 4 blocks per 1,600 tokens and evicts the least recently used. After a
+#: warm his blocks sit about 440 blocks from the head; the engine's full
+#: prefill rate (2,121 tok/s, 5.3 blocks/s) turns that over in >= 83 s and a
+#: measured inner-voice burst (~1.5k fresh tok/s) in ~120 s. 60 s is inside
+#: both. A warm on a held prefix is 17 tokens, p50 256 ms (n=10,790), so this
+#: costs about 15 s of engine time an hour.
+PREFIX_WARM_PERIOD_S = 60.0
+
+#: BRIEF 665: why a warm was sent, on its row and on `/health`. `periodic` is
+#: the interval; the other two are the moments his prefix can be needed: a
+#: burst of the other sessions' passes has just ended (their prefill is what
+#: pushed his blocks to the head of the engine's LRU queue), and the decider
+#: has chosen to bid (his answer comes next).
+TRIGGER_PERIODIC = "periodic"
+TRIGGER_BURST_END = "burst_end"
+TRIGGER_BID = "bid"
 
 #: How often the guards are re-asked. NOT how often a warm is sent. A tick is
 #: four comparisons and two integer reads, and a cadence shorter than the
@@ -265,6 +285,13 @@ class PeriodicWarm:
         self._counters = counters
         self._started_at = clock()
         self._task: asyncio.Task[None] | None = None
+        #: BRIEF 665: were the OTHER sessions' runs in flight at the last tick?
+        #: Its fall from true to false is the end of a burst.
+        self._others_busy = False
+        #: BRIEF 665: the warm in flight, so a bid and a burst end that meet
+        #: share one request rather than sending two.
+        self._inflight: asyncio.Task[Any] | None = None
+        self.triggers: dict[str, int] = {}
         #: `/health.prefix_warm_periodic`.
         self.ticks = 0
         self.warms = 0
@@ -275,7 +302,7 @@ class PeriodicWarm:
 
     # -- the guard ---------------------------------------------------------
 
-    def hold(self, now: float | None = None) -> str | None:
+    def hold(self, now: float | None = None, *, interval: bool = True) -> str | None:
         """Why this tick must NOT warm, or `None` if it may. Never raises.
 
         The order is deliberate -- cheapest first, and `HELD_INTERVAL` last so
@@ -327,6 +354,10 @@ class PeriodicWarm:
             return "voice_admission"
         if self.runs_in_flight() > 0:
             return HELD_RUN_IN_FLIGHT
+        if not interval:
+            # BRIEF 665: a burst end or a bid. Its moment is the reason, so the
+            # interval is not asked; the guards above still are.
+            return None
         last = getattr(self.brain, "_warm_last_at", None)
         since = at - (self._started_at if last is None else float(last))
         if since < self.period_s:
@@ -372,8 +403,38 @@ class PeriodicWarm:
         except Exception:  # noqa: BLE001 - a registry that cannot be read is no session
             return 0
 
+    def own_session(self) -> str | None:
+        """BRIEF 665: the session whose prefix this loop keeps. `None` when the
+        brain names none (a bare double), which keeps the old reading: every
+        session counts."""
+        name = getattr(getattr(self.brain, "config", None), "session_id", None)
+        return str(name) if name else None
+
+    def _busy_sessions(self) -> list[str]:
+        engine = getattr(self.brain, "engine", None)
+        if engine is None:
+            return []
+        return [session_id for session_id in engine.sessions()
+                if engine.active_run_id(session_id) or engine.queued_run_id(session_id)]
+
+    def others_in_flight(self) -> int:
+        """BRIEF 665: sessions OTHER than his with a run active or queued -- the
+        inner voice's passes, a probe. Read only to see a burst end; it never
+        holds a warm. An unreadable registry reads 0 here: the burst end it
+        would miss is caught by the next periodic warm."""
+        own = self.own_session()
+        try:
+            return sum(1 for s in self._busy_sessions() if own is None or s != own)
+        except Exception:  # noqa: BLE001 - a reading, never a guard
+            return 0
+
     def runs_in_flight(self) -> int:
-        """Sessions with a run active or queued. **Fails closed.**
+        """HIS session's run active or queued. **Fails closed.**
+
+        BRIEF 665: until it, this counted every session, so the inner voice's
+        run on `reachy-iv` stopped the warm of his prefix for the whole of its
+        burst -- the 20 to 57 passes that evicted it. A run on his own session
+        still holds it: that run's own prefill is on his prefix.
 
         `RunEngine.active_run_id` is `session.active is not None and not
         finalized` (`engine.py:4108`), which is the same test the floor gate's
@@ -382,15 +443,9 @@ class PeriodicWarm:
         is to keep a warm off a busy engine, so the unreadable case must be
         the busy one.
         """
-        engine = getattr(self.brain, "engine", None)
-        if engine is None:
-            return 0
+        own = self.own_session()
         try:
-            return sum(
-                1
-                for session_id in engine.sessions()
-                if engine.active_run_id(session_id) or engine.queued_run_id(session_id)
-            )
+            return sum(1 for s in self._busy_sessions() if own is None or s == own)
         except Exception:  # noqa: BLE001 - see the docstring: unreadable is busy
             log.debug("periodic warm: the engine's run registry could not be read",
                       exc_info=True)
@@ -405,12 +460,53 @@ class PeriodicWarm:
         .prefix_warm` points at -- with this module's four keys added to it.
         """
         self.ticks += 1
-        reason = self.hold(now)
+        #: BRIEF 665: THE END OF A BURST. The other sessions' runs (the inner
+        #: voice's passes) were in flight at the last tick and are not now:
+        #: their prefill is what moved his blocks toward the head of the
+        #: engine's LRU queue, so his prefix is warmed now, not at the interval.
+        others = self.others_in_flight()
+        burst_end = self._others_busy and others == 0
+        self._others_busy = others > 0
+        reason = self.hold(now, interval=not burst_end)
+        if reason is not None:
+            self.held[reason] = self.held.get(reason, 0) + 1
+            self.last_hold = reason
+            if burst_end:
+                # Not owed later: a hold here is his own run (its prefill is
+                # on his prefix) or his voice (his turn's prefill is).
+                self._others_busy = False
+            return None
+        self.last_hold = None
+        return await self._shared(TRIGGER_BURST_END if burst_end else TRIGGER_PERIODIC)
+
+    async def restore(self, trigger: str = TRIGGER_BID) -> dict[str, Any] | None:
+        """BRIEF 665: warm his prefix NOW, and return when that warm has finished.
+
+        The decider's bid awaits this before anything goes out, so his answer
+        meets a resident prefix and the bid's only wait is this warm's own
+        length (p50 256 ms when his prefix is held, the full prefill when it
+        is not -- which is then paid before he speaks rather than after).
+        `None` without a request when a guard holds: his own run in flight
+        (its prefill is on his prefix), his voice, the brain not ready, the
+        loop off. A warm already in flight is shared, never doubled.
+        """
+        reason = self.hold(interval=False)
         if reason is not None:
             self.held[reason] = self.held.get(reason, 0) + 1
             self.last_hold = reason
             return None
-        self.last_hold = None
+        return await self._shared(trigger)
+
+    async def _shared(self, trigger: str) -> dict[str, Any] | None:
+        task = self._inflight
+        if task is None or task.done():
+            task = asyncio.get_running_loop().create_task(self._warm(trigger))
+            self._inflight = task
+        return await asyncio.shield(task)
+
+    async def _warm(self, trigger: str) -> dict[str, Any] | None:
+        """One warm of his prefix, with the probe around it."""
+        self.triggers[trigger] = self.triggers.get(trigger, 0) + 1
         before = await self._read_counters()
         #: What the gateway resolved from the provider below, at ledger-row
         #: time. Empty means the row was never built -- a warm that was
@@ -421,7 +517,11 @@ class PeriodicWarm:
                                 periodic=True, seen=seen)
         row: dict[str, Any] | None = None
         try:
-            row = await self.brain.warm_prefix(ledger_extra=provider)
+            #: BRIEF 665: `audio_ok` -- the robot's audio (a bid's, a reply's)
+            #: does not defer this warm. The voice model is on gx10-2; the
+            #: reply's own Tier A decode is a run on his session, and
+            #: `hold()` already refuses while one is in flight.
+            row = await self.brain.warm_prefix(ledger_extra=provider, audio_ok=True)
         except asyncio.CancelledError:
             raise
         except Exception as exc:  # noqa: BLE001 - `warm_prefix` swallows its own
@@ -437,6 +537,7 @@ class PeriodicWarm:
                 seen[WARM_PERIODIC] = True
                 seen.update(cache_deltas(before, after, row.get("prompt_tokens")))
             row.update(seen)
+            row[WARM_TRIGGER] = trigger
             self.last = {
                 "at": time.time(),
                 "ok": bool(row.get("ok")),
@@ -451,6 +552,7 @@ class PeriodicWarm:
                 #: `~310 + the eviction` and a resident prefix is
                 #: indistinguishable from an evicted one.
                 WARM_SEALED_TAIL: row.get(WARM_SEALED_TAIL),
+                WARM_TRIGGER: trigger,
             }
         self.warms += 1
         if isinstance(row, dict) and row.get("ok"):
@@ -558,6 +660,8 @@ class PeriodicWarm:
             #: Why the ticks that did nothing did nothing, by reason. This is
             #: the field that answers "it has never fired" without a log dive.
             "held": dict(self.held),
+            #: BRIEF 665: warms sent, by why (periodic, burst_end, bid).
+            "triggers": dict(self.triggers),
             "last_hold": self.last_hold,
             #: TASK 143 ITEM 4: a READING now, not a guard. The loop warms with
             #: this at 0 -- that is the whole of the change -- and a reader

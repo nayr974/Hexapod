@@ -449,9 +449,10 @@ async def test_the_seventy_minute_window_that_ordered_this_warms():
     #: **THE INTERVAL IS THE ONLY THING THAT EVER HELD**, asserted as the WHOLE
     #: dict rather than as the absence of one key: the struck `HELD_NO_VOICE`
     #: cannot come back under another spelling without reding this line, which
-    #: an `x not in held` could not say. 840 ticks, 35 of them due.
+    #: an `x not in held` could not say. 840 ticks, 35 of them due (`loop_for`
+    #: pins the night's own 120 s; the default is 60 s since BRIEF 665).
     assert loop.held == {HELD_INTERVAL: 840 - 35}, loop.held
-    assert loop.warms == QUIET_S_TOTAL / PREFIX_WARM_PERIOD_S == 35, (
+    assert loop.warms == QUIET_S_TOTAL / loop.period_s == 35, (
         "70 minutes at one warm per 120 s")
     assert brain.calls == 35
 
@@ -514,11 +515,16 @@ async def test_no_warm_with_a_run_in_flight():
     assert loop.hold() == HELD_RUN_IN_FLIGHT
     assert await loop.tick() is None
 
-    # NEGATIVE: a run on ANOTHER session -- the engine is one engine.
+    # BRIEF 665: a run on ANOTHER session does NOT hold the warm of his
+    # prefix (the inner voice's burst is what evicted it); his own does.
     brain.engine.queued["robot"] = None
+    brain.config.session_id = "robot"
     brain.engine.active["probe-session"] = "run-3"
+    assert loop.hold() is None
+    brain.engine.active["robot"] = "run-4"
     assert loop.hold() == HELD_RUN_IN_FLIGHT
     assert await loop.tick() is None
+    brain.engine.active["robot"] = None
 
     # NEGATIVE: the registry raised. The guard fails CLOSED.
     brain.engine.active.clear()
@@ -630,7 +636,7 @@ async def test_a_failed_warm_still_holds_the_interval():
 
 
 def test_the_period_is_env_tunable_and_zero_turns_the_loop_off():
-    assert Config.from_env({}).prefix_warm_period_s == PREFIX_WARM_PERIOD_S == 120.0
+    assert Config.from_env({}).prefix_warm_period_s == PREFIX_WARM_PERIOD_S == 60.0
     assert Config.from_env(
         {"BRAIN_PREFIX_WARM_PERIOD_S": "45"}).prefix_warm_period_s == 45.0
     assert Config.from_env(

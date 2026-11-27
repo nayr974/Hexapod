@@ -4912,7 +4912,7 @@ class InnerLife:
         changes the world. That is the whole of why this faculty can be given
         `web_search` and `camera` without being able to speak or move.
         """
-        from ..gateway import AMBIENT_PRIORITY
+        from ..gateway import INNER_LIFE_WIRE_PRIORITY
         from ..turn.turns import Turn
 
         return Turn(
@@ -4945,7 +4945,11 @@ class InnerLife:
                 trigger, research=research, max_tool_calls=max_tool_calls,
                 readings=readings, eyes=eyes) + "\n\n" + FRAME_CLOSE,
             read_only=True,
-            wire_priority=AMBIENT_PRIORITY,
+            #: BRIEF 665: behind the warm of his prefix (`WARM_PRIORITY`, 1)
+            #: at the engine, which serves lower first: the inner life yields
+            #: to that warm as it yields to his voice. Still ambient (>= 1),
+            #: so his voice still aborts it.
+            wire_priority=INNER_LIFE_WIRE_PRIORITY,
             directives=tuple(d for d in OBSERVATION_DIRECTIVES
                              if d in (trigger.observation or "")),
             #: BRIEF 610: a private pass, by kind. Its tools-free turns say no

@@ -806,7 +806,8 @@ async def test_ONE_PASS_END_TO_END_lands_its_effects_and_writes_ONE_ROW(store):
     (request,) = gateway.requests
     turn = il.InnerLife(loop).turn(il.Trigger("k", "w", "o"))
     assert turn.session_id == "reachy-iv" and turn.read_only is True
-    assert turn.via is None and turn.wire_priority == 1
+    #: BRIEF 665: one lane behind the warm of his prefix (1).
+    assert turn.via is None and turn.wire_priority == 2
 
     #: ONE ROW, and it carries counts and NEVER a word of what was thought.
     rows = [json.loads(r["json"]) if isinstance(r["json"], str) else r["json"]

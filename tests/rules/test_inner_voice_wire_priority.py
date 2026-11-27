@@ -23,7 +23,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from brain.gateway import AMBIENT_PRIORITY, TextDelta
+from brain.gateway import AMBIENT_PRIORITY, INNER_LIFE_WIRE_PRIORITY, TextDelta
 from brain.mind_loop import deliver
 from brain.store import Store
 from brain.turn import ManualClock, RunEngine, Turn
@@ -88,11 +88,10 @@ async def test_the_inner_voice_is_ambient_on_the_wire_and_ryan_is_not(store):
         f"{voice.priority}; vLLM serves lower-first, so this would put Ryan "
         "behind every ambient call the brain makes"
     )
-    assert inner.priority == AMBIENT_PRIORITY, (
+    assert inner.priority == INNER_LIFE_WIRE_PRIORITY > AMBIENT_PRIORITY, (
         "the inner voice reached vLLM at wire priority "
-        f"{inner.priority}, which is Ryan's own; it must be "
-        f"{AMBIENT_PRIORITY}, the ambient lane `warm`, `history_summary` and "
-        "the appraiser already use"
+        f"{inner.priority}; it must be {INNER_LIFE_WIRE_PRIORITY}, behind "
+        "the warm of his prefix (BRIEF 665) and still ambient"
     )
     assert voice.priority < inner.priority
 
@@ -136,5 +135,5 @@ async def test_the_admission_priority_is_not_the_wire_priority(store):
     """
     proposer = deliver.proposer_turn(store, now=1_000.0, observation="quiet")
     assert proposer.priority == 40, "the admission priority of `iv_proposal`"
-    assert proposer.wire_priority == AMBIENT_PRIORITY
+    assert proposer.wire_priority == INNER_LIFE_WIRE_PRIORITY
     assert proposer.priority != proposer.wire_priority
