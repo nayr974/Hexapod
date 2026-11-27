@@ -40,6 +40,7 @@ from brain.gateway_voice import (
 )
 from brain.gateway_voice.diarization import SpeakerWord
 from brain.gateway_voice.stt import SttEvent
+from brain.gateway_voice.tts import CLAUSE_TRIM_HEAD_ENV
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
@@ -721,8 +722,18 @@ def test_tts_cancel_after_audio_start_yields_audio_cancelled() -> None:
     assert frame == {"type": "audio.cancelled"}
 
 
-def _cancel_a_queued_clause():
-    """The scenario: two clauses, a cancel before the second one is spoken."""
+def _cancel_a_queued_clause(monkeypatch):
+    """The scenario: two clauses, a cancel before the second one is spoken.
+
+    BRIEF 662: the head hold is PINNED OFF here. `StubTtsEngine` makes pure
+    silence, so under the first clause's hold the whole of "First." is one
+    held head released at its stream's end -- `audio.start`, its PCM and its
+    `audio.end` then go out together and the cancel lands BETWEEN the two
+    clauses, where nothing is speaking and no `audio.cancelled` is owed. That
+    is the stub having no onset, not the contract; the contract this pins is
+    what a cancel does to the QUEUED clause, and the hold is not part of it.
+    """
+    monkeypatch.setenv(CLAUSE_TRIM_HEAD_ENV, "0")
     app, _, stt, tts = build(tts=StubTtsEngine(delay_s=0.05))
     with TestClient(app) as client, client.websocket_connect("/v1/realtime") as ws:
         ws.send_json({"type": "tts", "text": "First.", "flush": True})
@@ -737,7 +748,7 @@ def _cancel_a_queued_clause():
     return messages, [text for text, _ in tts.requests]
 
 
-def test_tts_cancel_before_any_audio_start_says_nothing() -> None:
+def test_tts_cancel_before_any_audio_start_says_nothing(monkeypatch) -> None:
     """Contract 4.3: queued clauses vanish with no message (ambiguity 9).
 
     **THE STRONG CLAIM, RESTORED.** This read `tts.requests == ["First."]`
@@ -761,7 +772,7 @@ def test_tts_cancel_before_any_audio_start_says_nothing() -> None:
     gone it was this test, word for word, and it went with the feature rather
     than leaving two spellings of one claim.
     """
-    messages, requests = _cancel_a_queued_clause()
+    messages, requests = _cancel_a_queued_clause(monkeypatch)
     assert types(messages) == ["final", "turn_end"]
     assert requests == ["First."], requests
 

@@ -1001,23 +1001,15 @@ CLAUSE_TRIM_LEVEL_DBFS = -50.0
 CLAUSE_TRIM_MEASURE_DBFS = -70.0
 #: Kept BEFORE the crossing: the attack straddles it (see 3 above).
 CLAUSE_TRIM_PREROLL_MS = 40
-#: **The head bound, and TASK 80 made it a bound on the CUT.** The longest
-#: head measured was 990 ms. Up to this the cut is the onset's own
-#: position less the pre-roll; past it the scan STOPS, the clause is
-#: released, and what is cut is this bound less the pre-roll -- never
-#: zero, and never past an onset, since an onset not found inside the
-#: bound lies at or after it.
-#:
-#: It used to bound only the SCAN: the release on that path was
-#: `_release_head(0)`, so a head past the bound was sent WHOLE and
-#: `head_trim_bounded = True` recorded a cut that had not happened. The
-#: clause the bound exists to protect was the one clause that got no trim
-#: at all. And the ceiling was not a ceiling: `_scan_head` scanned
-#: everything already buffered before testing the bound, so a clause the
-#: engine handed over in ONE write was cut at whatever position its onset
-#: sat at, with no bound on it whatever. Stopping the scan at the bound
-#: fixes both, and makes the cut the same for a clause however it was
-#: delivered -- the chunking invariance the live record rests on.
+#: **The head bound: a bound on the HOLD, and since brief 662 never a cut.**
+#: The longest head measured was 990 ms. Up to this the cut is the onset's
+#: own position less the pre-roll; past it with no onset the scan STOPS and
+#: the clause is released WHOLE. Task 80 had cut such a clause to the bound
+#: less the pre-roll; brief 662 put it back to whole, because a head with no
+#: frame over the threshold in 1.2 s is the one place a word quieter than the
+#: threshold can be hiding. The scan still stops at the bound (task 80's
+#: other half), so the answer is the same however the engine delivered the
+#: clause -- the chunking invariance the live record rests on.
 CLAUSE_TRIM_HEAD_MAX_MS = 1200
 #: **The bound on the MEASURED tail**, and no longer a bound on anything held:
 #: the trailing run is read off what the socket already has and subtracted
@@ -1048,70 +1040,48 @@ CLAUSE_TRIM_FIELDS = (
 #: The kill switch, for the same reason the trace has one: this is the live
 #: speech path. Default ON -- the trim is the fix, not an experiment.
 CLAUSE_TRIM_ENV = "BRAIN_CLAUSE_TRIM"
-#: **The HEAD HOLD's own switch, and it is OFF by default.** The tail costs
-#: nothing at all now -- it is measured off what has already gone, never held
-#: for (see `ClauseSilenceTrim`) -- but the head trim can
-#: only work by HOLDING the clause's first chunks until the onset is found,
-#: and that changes an ordering this repo asserts as a rule:
-#: `tests/rules/test_tool_turn_lookahead.py` requires the filler clause's first
-#: PCM to reach the socket before the tool runs ("the promise being kept
-#: audible rather than the robot going quiet"), and under the hold it does not.
+#: **The HEAD HOLD's own switch. ON, for the reply's FIRST clause only (brief
+#: 662).** The tail costs nothing -- it is measured off what has already gone,
+#: never held for (see `ClauseSilenceTrim`) -- but the head trim can only work
+#: by HOLDING the clause's first chunks until the onset is found. It was off
+#: from task 74 to brief 662 because its safety against the body client was
+#: unestablished; brief 662 established it by test, and the three readings
+#: are these (`body/src/body/shell/audio.py`, body 0.8.21):
 #:
-#: That test's engine yields `b"\x00\x00"` and nothing else, so to a
-#: LEVEL-keyed trim its whole clause is a head and is held to the end -- which
-#: makes the failure an artefact of the harness and not of speech. But it is a
-#: rule test over a failure Ryan heard, it is not this task's to rewrite, and
-#: the reading that would settle it is of the robot, not of this box.
+#:   * **Nothing reaches the Pi during the hold, `audio.start` included.**
+#:     `VoiceSession._speak` sends `audio.start` with the first piece the trim
+#:     RELEASES, not on the engine's first chunk. So the body's
+#:     `_on_audio_start` -- which rebases `origin_sample`, arms the
+#:     first-speech stamp and flushes the filler -- runs at the onset. The
+#:     FILLER keeps playing through the hold instead of being dropped onto an
+#:     empty device, and no gap opens between the flush and the first PCM.
+#:     This is also what keeps anchors right on the body: `played_stream_
+#:     samples` counts device samples from `origin_sample`, so a gap between
+#:     `audio.start` and the first PCM would have been counted as played and
+#:     fired every anchor of the reply that much EARLY.
+#:   * **`SpeakerBuffer`'s prefill is untouched.** The flush at `audio.start`
+#:     empties the buffer and `drop_filler` re-arms `_priming`, so `pull`
+#:     plays zeros until `PREFILL_MS` (80 ms) of the reply is queued -- the
+#:     same cushion as before the hold, now built from the pre-roll and the
+#:     onset instead of from the engine's silence. A zero-fill there is a
+#:     SILENT CALLBACK, never an underrun, exactly as before.
+#:   * **The timers never see the hold.** `END_IDLE_GRACE_S` (10 s) counts
+#:     from `audio.start`, which now comes after it; `UNSTARTED_RUN_DEADLINE_S`
+#:     (15 s) bounds attach to `audio.start`, and the hold is at most
+#:     `CLAUSE_TRIM_HEAD_MAX_MS` of audio, about 0.8 s of wall clock at the
+#:     engine's 1.49x.
 #:
-#: **THE CLIENT THIS WAS ESTABLISHED AGAINST IS NOT THE ONE THAT RUNS, AND
-#: THE CONCLUSION DOES NOT SURVIVE THE MOVE (2026-09-24).**
+#: A barge during the hold cancels the clause with nothing on the wire (the
+#: held head goes with the trim). The decode pacing's `audio_sent` release
+#: does NOT move: it is still taken on the engine's first chunk, so request 2
+#: is asked for exactly when it was before the hold.
+#: `tests/rules/test_first_clip_onset.py` holds all of it.
 #:
-#: What it said, kept because it carries the argument: "What IS established
-#: here, by reading the Pi's own client
-#: (`RRRobot/robot/src/rrrobot/voice/cortex_client.py`): the gap the hold opens
-#: between `audio.start` and the first PCM frame is safe there. `audio.start`
-#: resets `_last_audio_t` (:549), the end watchdog only arms after `send_end()`
-#: and grants 3.0 s (10.0 s driven, :63/:67), and the speaker pump does not
-#: open a stream on `audio.start` at all -- it starts on the first chunk off
-#: `audio_chunks()` (`audio_subprocess.py:862`), so a later first chunk starts
-#: the speaker later with speech in it rather than starving one already open."
-#:
-#: **The Pi has run `body` since task 37 and the RRRobot app was removed from
-#: it entirely on Ryan's word**, so none of the above is evidence about the
-#: client that is on the other end of this socket. Re-read against
-#: `body/src/body/shell/audio.py`, it comes out HALF true:
-#:
-#:   * **The TIMERS do tolerate the gap.** `_on_audio_start` stamps
-#:     `run.last_audio_mono` and sets `run.started = True` (:2988-2991), and
-#:     the end backstop fires only on `clock.mono() - run.last_audio_mono >
-#:     END_IDLE_GRACE_S`, which is **10.0 s** in driven mode (:337, the test
-#:     at :3534-3543). `CLAUSE_TRIM_HEAD_MAX_MS` is 1.2 s, eight seconds
-#:     inside it. `UNSTARTED_RUN_DEADLINE_S` (15.0 s, :377) bounds ATTACH to
-#:     `audio.start`, not `audio.start` to first PCM, and `started` is true by
-#:     then, so the hold cannot trip that one either.
-#:
-#:   * **The SPEAKER half does not carry, and is the opposite shape.** This
-#:     body does not open a stream per reply: `AudioBackend.start` opens one
-#:     `sd.RawOutputStream` for the life of the process (:770-781) and the
-#:     thinking/filler loop is already feeding it. `_on_audio_start` then
-#:     calls `_flush_filler("audio.start")` (:2999), which deterministically
-#:     drops the queued filler. So the hold's gap lands on a device that is
-#:     ALREADY OPEN and has just had its filler taken away -- starving one
-#:     already open, which is exactly the case the old client did not have.
-#:     Worse for the reading: `SpeakerBuffer.pull` zero-fills a wholly empty
-#:     block and counts it as a SILENT CALLBACK rather than an underrun, on
-#:     purpose (:1311-1330, "the zero-fill below is a SILENT CALLBACK, not an
-#:     underrun"), so the counters would not register the gap at all. Only the
-#:     one partial block at its edge would.
-#:
-#: **So the safety of the hold is UNESTABLISHED for the current client.** It
-#: is not refuted either -- 1.2 s of added silence between the flush and the
-#: first PCM may well be inaudible against the clause it buys. What is owed is
-#: a reading of the robot with the hold on, and nothing above should be read
-#: as clearance to turn it on without one.
+#: **LATER CLAUSES ARE NOT HELD.** Their leading silence is the inter-clause
+#: pause the listener hears, the pause accounting (`pause_after`) is built on
+#: it, and nothing here shows the trim safe there.
 CLAUSE_TRIM_HEAD_ENV = "BRAIN_CLAUSE_TRIM_HEAD"
 _FALSE = ("0", "false", "no", "off")
-_TRUE_WORDS = ("1", "true", "yes", "on")
 
 
 def clause_trim_enabled(env: Any = None) -> bool:
@@ -1121,9 +1091,10 @@ def clause_trim_enabled(env: Any = None) -> bool:
 
 
 def clause_trim_head_enabled(env: Any = None) -> bool:
-    """`BRAIN_CLAUSE_TRIM_HEAD`. **Off** unless told otherwise; see above."""
+    """`BRAIN_CLAUSE_TRIM_HEAD`. **On** unless told otherwise (brief 662); it
+    applies to a reply's first clause only, see above."""
     value = (env if env is not None else os.environ).get(CLAUSE_TRIM_HEAD_ENV, "")
-    return str(value).strip().lower() in _TRUE_WORDS
+    return str(value).strip().lower() not in _FALSE
 
 
 def _frame_dbfs(frame: bytes, floor_peak: int) -> float | None:
@@ -1264,8 +1235,8 @@ class ClauseSilenceTrim:
         #: Hold the first chunks until the onset? With this off the clause is
         #: never withheld: the frames are still measured, so `onset_level_db`
         #: and the tail trim are exactly what they would be, and the head is
-        #: simply let through. `CLAUSE_TRIM_HEAD_ENV` says why that is the
-        #: deployed default.
+        #: simply let through. `CLAUSE_TRIM_HEAD_ENV` says when it is on: a
+        #: reply's first clause, and no other (brief 662).
         self.head = bool(head)
         self.head_trim_ms = 0.0
         #: **The trailing silent run, measured at `flush()` off bytes already
@@ -1279,9 +1250,10 @@ class ClauseSilenceTrim:
         #: without one.
         self.pause_applied_ms: int | None = None
         self.onset_level_db: float | None = None
-        #: **The bound CUT to the bound**, since task 80. `True` means the
-        #: head ran past `CLAUSE_TRIM_HEAD_MAX_MS` and the cut was limited
-        #: to it, not that nothing was cut.
+        #: The head ran past `CLAUSE_TRIM_HEAD_MAX_MS` with no onset in it,
+        #: and so -- since brief 662 -- the clause went out WHOLE (task 80
+        #: had cut it to the bound; the brief keeps the hold's bound as a
+        #: bound on the HOLD and never on a word).
         self.head_trim_bounded = False
         #: TASK 80. The onset's position in this clause's own stream, in
         #: ms, counting the dropped bytes -- so the cut is exactly
@@ -1447,15 +1419,16 @@ class ClauseSilenceTrim:
                     self._head_levels.append((start, level))
             self._scanned += 1
         if self._scanned * self._frame >= self._head_max:
-            # **The bound, and it cuts TO the bound.** No onset was found
-            # inside it, so the onset is at or after it; cutting the bound
-            # less the pre-roll therefore leaves at least
-            # `CLAUSE_TRIM_PREROLL_MS` of audio in front of wherever the
-            # onset turns out to be -- the same guarantee the onset path
-            # gives, made without knowing the onset. It used to cut zero,
-            # which left the one clause the bound exists for untrimmed.
+            # **The bound, and past it the clause goes out WHOLE** (brief
+            # 662, reverting task 80's cut-to-the-bound). No frame inside
+            # `CLAUSE_TRIM_HEAD_MAX_MS` crossed the threshold, so whatever is
+            # there is not an onset this detector can see -- and the one
+            # thing a head trim must never do is eat a word quieter than its
+            # threshold. So the hold ends, nothing is dropped, and the row
+            # says the bound was reached. The scan still stops here, so the
+            # answer is the same however the engine delivered the clause.
             self.head_trim_bounded = True
-            return self._release_head(max(0, self._head_max - self._preroll))
+            return self._release_head(0)
         if final:
             # The stream ENDED with no onset in it at all: no speech, so
             # nothing to trim to and the clause goes out whole. This is
@@ -1464,6 +1437,21 @@ class ClauseSilenceTrim:
             # longer one is bounded above before it can end.
             return self._release_head(0)
         return None
+
+    @property
+    def sent_onset_ms(self) -> float | None:
+        """**Where the onset sits in what was SENT**, in ms. Brief 662.
+
+        `onset_ms` counts the dropped bytes; this does not: it is how far into
+        the clause's audio, as the Pi received it, the first frame over the
+        threshold lies -- the pre-roll (40 ms) on a trimmed clause, the whole
+        head on an untrimmed one, 0.0 on a clause that opens on its first
+        sample. `None` when no onset was found. `first_audible` is
+        `first_heard` plus this, for clip 0.
+        """
+        if self.onset_ms is None:
+            return None
+        return round(max(0.0, self.onset_ms - self.head_trim_ms), 3)
 
     def _release_head(self, drop: int) -> list[bytes]:
         """Let the held chunks go, less `drop` bytes off the front.

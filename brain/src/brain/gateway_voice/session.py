@@ -114,7 +114,12 @@ from .gates import (
     decide_barge,
 )
 from .ingest import INGEST, build_mic_ingest_row
-from .marks import FIRST_HEARD, build_diarization_row, build_turn_marks_row
+from .marks import (
+    FIRST_AUDIBLE,
+    FIRST_HEARD,
+    build_diarization_row,
+    build_turn_marks_row,
+)
 from .marks import _iso as marks_iso
 from .playback import PLAYBACK
 from .speech_end_registry import SPEECH_ENDS
@@ -769,10 +774,20 @@ class VoiceSession:
         #: an experiment -- and the knob exists because this is the live
         #: speech path and a kill switch here must not need an edit.
         self._clause_trim_on = clause_trim_enabled()
-        #: The HEAD HOLD, separately and OFF by default -- see
-        #: `CLAUSE_TRIM_HEAD_ENV` for the rule test it moves and for the
-        #: reading of the Pi's client that says the hold itself is safe there.
+        #: The HEAD HOLD, separately: ON, and for a reply's FIRST clause only
+        #: (brief 662) -- see `CLAUSE_TRIM_HEAD_ENV` for the body readings
+        #: that establish it safe and `_clause_trim` for the scope.
         self._clause_trim_head = clause_trim_head_enabled()
+        #: BRIEF 662: where clip 0's onset sits in what was SENT, in ms --
+        #: `ClauseSilenceTrim.sent_onset_ms` of the first clause that put
+        #: PCM on the socket. `_heard_block` adds it to `first_heard` to make
+        #: `first_audible`. `_first_clip_seen` separates "clip 0 had no onset"
+        #: (None, seen) from "no clip yet". Both per reply, reset with `marks`.
+        self._first_clip_onset_ms: float | None = None
+        self._first_clip_seen = False
+        #: BRIEF 662 PART 5: the run whose FIRST `[EMOTION:x]` this socket has
+        #: already taken. A tag for any other run is that run's first.
+        self._first_tag_run: str | None = None
         #: The row's own per-turn state, reset with `marks`.
         self._pcm_bytes = 0  #: bytes of PCM actually handed to `send_bytes`
         #: TASK 83 PART B. **This socket's send-ahead bound, in seconds**, and
@@ -2144,7 +2159,15 @@ class VoiceSession:
             self._turn_run_id = run_id
         elif run_id != self._turn_run_id:
             return
-        self.marks.setdefault("first_delta", time.monotonic())
+        # BRIEF 662: the ENGINE's first delta, as the observer saw it come
+        # off the hub -- the run's STREAMING instant -- and not this call,
+        # which is the attach for every delta that arrived before the Pi's
+        # driven request did (245-445 ms on 2026-11-27's eight turns). The
+        # attach has its own mark.
+        seen = getattr(self._observer, "first_delta_at", None)
+        self.marks.setdefault(
+            "first_delta", seen if isinstance(seen, float) else time.monotonic()
+        )
         if self._queued:
             # Part C item 1: "its text accumulates". Not cut, not synthesised,
             # not counted as emitted -- the session's `SpeechProgress` belongs
@@ -2675,26 +2698,49 @@ class VoiceSession:
         token = current_trace.set(trace) if trace is not None else None
         failure: str | None = None
         # TASK 74: the clause silence trim, between the engine and the socket.
-        trim = self._clause_trim()
+        trim = self._clause_trim(first=self._clause_index == 0)
+
+        async def emit(piece: bytes) -> None:
+            # BRIEF 662: `audio.start` goes with the first piece the trim
+            # RELEASES, not with the engine's first chunk. On a clause the
+            # head hold is not holding the two are the same instant, which is
+            # every clause after the first. On clause 0 the head is held until
+            # its onset, and nothing -- not this frame either -- may reach the
+            # Pi before it: the body flushes its filler and rebases its
+            # playback origin on `audio.start` (`CLAUSE_TRIM_HEAD_ENV`).
+            nonlocal started
+            if not started:
+                started = True
+                await self._begin_audio()
+            await self._send_trimmed(piece, trace)
+
         try:
             stream = self.tts_engine.stream(item.text, item.instruct)
             async for pcm in stream:
                 if self._cancel_epoch != epoch or self.closed:
                     return
-                if not started:
-                    # TASK 74: on the ENGINE's chunk and not on the trim's
-                    # output, for the reason in the sender's `not rec.pcm`
-                    # note: `audio.start` keeps the timing it always had.
-                    started = True
-                    await self._begin_audio()
+                if not started and pcm:
+                    # BRIEF 662: the decode pacing's `audio_sent` release keeps
+                    # the instant it always had -- the engine's first chunk --
+                    # though `audio.start` now waits for the onset. Moving it
+                    # with `audio.start` delayed request 2 by the whole head
+                    # hold (`test_the_filler_is_heard_whole_at_the_live_state`
+                    # read 0.457 s against 0.25 s), a cost on the gap after
+                    # clip 0 for nothing the listener hears. Idempotent.
+                    self._note_engine_audio()
                 for piece in trim.feed(pcm):
-                    await self._send_trimmed(piece, trace)
+                    await emit(piece)
             # The head, if this clause was short enough to still be inside
             # it, and the tail's MEASUREMENT. BEFORE the anchors below and
             # before the trailing pause, because both of those read
             # `_pcm_bytes` as the clause's final count, and because the pause
             # is now decided by what the measurement found.
-            await self._flush_trim(trim, trace, epoch)
+            await self._flush_trim(trim, emit, epoch)
+            if started and not self._first_clip_seen:
+                # BRIEF 662: clip 0 is the first clause that put audio on the
+                # socket, and `first_heard` is its first sample.
+                self._first_clip_seen = True
+                self._first_clip_onset_ms = trim.sent_onset_ms
             # TASK 44: the clause's own bytes are final HERE -- the stream is
             # exhausted and the trailing pause has not been sent -- so this is
             # where a mid-clause tag can be interpolated. See
@@ -2717,7 +2763,7 @@ class VoiceSession:
             # test below, so the wire order is unchanged (audio.start, the
             # clause's bytes, then the error) and a clause that produced audio
             # is still owed its `audio.end`.
-            await self._flush_trim(trim, trace, epoch)
+            await self._flush_trim(trim, emit, epoch)
             await self.send_error(protocol.ERROR_TTS_BACKEND, str(exc), exc.status)
             if not started:
                 # The backend refused the clause before any PCM: no
@@ -2725,7 +2771,7 @@ class VoiceSession:
                 return
         except Exception as exc:  # noqa: BLE001
             failure = f"TTS failed: {exc}"
-            await self._flush_trim(trim, trace, epoch)
+            await self._flush_trim(trim, emit, epoch)
             await self.send_error(protocol.ERROR_TTS_BACKEND, f"TTS failed: {exc}")
             if not started:
                 return
@@ -2760,6 +2806,12 @@ class VoiceSession:
             # frame anyway (`cortex_client.py:545-547`), and it is owed the one
             # `audio.end` its single `tts` request bought.
             await self._end_audio()
+
+    def _note_engine_audio(self) -> None:
+        """The pacing's first-audio mark, on the engine's first chunk."""
+        progress = self._progress_if_speaker()
+        if progress is not None:
+            progress.note_first_audio_sent()
 
     def _trace_clause_start(self, item: _TtsItem) -> TtsTrace | None:
         """The reply's trace, opened on its first clause. `None` with the knob
@@ -2932,20 +2984,29 @@ class VoiceSession:
     def _silence(self, ms: int) -> bytes:
         return b"\x00\x00" * int(self.tts_engine.sample_rate * ms / 1000)
 
-    def _clause_trim(self) -> ClauseSilenceTrim:
+    def _clause_trim(self, *, first: bool = False) -> ClauseSilenceTrim:
         """TASK 74: one trim per clause, at this engine's rate.
 
         Per clause and never shared, because it carries that clause's onset,
         its held head and its four recorded numbers, and a shared one would
         carry the previous clause's into this one's row.
+
+        BRIEF 662: the head is HELD only on the reply's first clause. A later
+        clause's leading silence is part of the pause between two clauses the
+        listener hears, and keeps it.
         """
         rate = int(getattr(self.tts_engine, "sample_rate", 0) or TTS_SAMPLE_RATE)
         return ClauseSilenceTrim(
-            sample_rate=rate, enabled=self._clause_trim_on, head=self._clause_trim_head
+            sample_rate=rate,
+            enabled=self._clause_trim_on,
+            head=self._clause_trim_head and first,
         )
 
     async def _flush_trim(
-        self, trim: ClauseSilenceTrim, trace: TtsTrace | None, epoch: int
+        self,
+        trim: ClauseSilenceTrim,
+        emit: Callable[[bytes], Awaitable[None]],
+        epoch: int,
     ) -> None:
         """What the trim still holds, to the socket. Serial path.
 
@@ -2958,7 +3019,7 @@ class VoiceSession:
         if self._cancel_epoch != epoch or self.closed:
             return
         for piece in trim.flush():
-            await self._send_trimmed(piece, trace)
+            await emit(piece)
 
     def _pause_after(self, trim: ClauseSilenceTrim, item: _TtsItem) -> int:
         """The pause this clause is still owed, recorded on the item.
@@ -4140,10 +4201,54 @@ class VoiceSession:
             # run's tags arriving on this socket. Declining hands the frame
             # back to the immediate path rather than growing a list.
             return self._decline("cap", run_id, mine, tag)
-        self._pending_anchors.append(
-            _Anchor(str(run_id or ""), str(tag), int(spoken_offset), emit)
-        )
+        anchor = _Anchor(str(run_id or ""), str(tag), int(spoken_offset), emit)
+        if anchor.run_id != self._first_tag_run:
+            # BRIEF 662 PART 5, on Ryan's word: "Only the first one would get
+            # pulled to the front." The reply's FIRST tag is never held to its
+            # character offset: known before the reply's first sample has gone
+            # out it fires AT that sample (anchor 0); known after, it fires at
+            # once. Every later tag is dated where it stands, as before.
+            # Nothing here waits on anything, so speech never waits on a tag.
+            self._first_tag_run = anchor.run_id
+            if self._first_audio_out(anchor.run_id):
+                self._fire_on_arrival(anchor)
+                return True
+            anchor.offset = 0
+            if self._anchor_is_this_reply(anchor) and self._clause_index >= 0:
+                # Clause 0 of this reply has already passed its start, so the
+                # start path will not see offset 0 again: date it at the
+                # reply's first sample now. The body holds it until its device
+                # position leaves zero, which is that sample being heard.
+                self._emit_anchor(anchor, 0, "first")
+                return True
+        self._pending_anchors.append(anchor)
         return True
+
+    def _first_audio_out(self, run_id: str) -> bool:
+        """Has this run's first PCM already gone to the socket?"""
+        return (
+            "first_audio" in self.marks
+            and self._audio_run_id is not None
+            and str(self._audio_run_id) == run_id
+        )
+
+    def _fire_on_arrival(self, anchor: _Anchor) -> None:
+        """BRIEF 662: the reply's first tag, arriving after first audio. It
+        goes now, unanchored -- the body applies it on receipt."""
+        try:
+            anchor.emit(None)
+        except Exception:  # noqa: BLE001 - an expression never breaks a reply
+            log.exception("voice: emitting [EMOTION:%s] on arrival failed", anchor.tag)
+            return
+        self._anchor_log.append({
+            "tag": anchor.tag,
+            "run_id": anchor.run_id,
+            "char_offset": anchor.offset,
+            "clause": self._clause_index,
+            "anchor_samples": None,
+            "how": "first_on_arrival",
+            "sent_at": time.monotonic(),
+        })
 
     def _anchor_run_ok(self, run_id: str | None) -> bool:
         """Is this tag's run one this socket can still date?
@@ -4255,7 +4360,10 @@ class VoiceSession:
             "clause": self._clause_index,
             "anchor_samples": at,
             #: `start` is exact, `interpolated` is the approximation, `flush`
-            #: is a tag past the last clause dated at the end of the reply.
+            #: is a tag past the last clause dated at the end of the reply;
+            #: `first` is brief 662's first tag dated at the reply's first
+            #: sample (`first_on_arrival`, its unanchored twin, is written by
+            #: `_fire_on_arrival`).
             "how": how,
             "sent_at": time.monotonic(),
         })
@@ -4470,6 +4578,15 @@ class VoiceSession:
                 "lead_ms_min": None,
             }
         self.marks.setdefault(FIRST_HEARD, first.at)
+        if self._first_clip_onset_ms is not None:
+            # BRIEF 662: the first AUDIBLE sample. `first_heard` is the first
+            # sample the device was handed after the prefill, and on clip 0
+            # that is the clause's first SENT sample, which sits this far
+            # ahead of its onset (the pre-roll when trimmed, the whole head
+            # when not). Derived, on the same clock, never measured twice.
+            self.marks.setdefault(
+                FIRST_AUDIBLE, first.at + self._first_clip_onset_ms / 1000.0
+            )
         rate = first.sample_rate or int(
             getattr(self.tts_engine, "sample_rate", 24000) or 24000
         )
@@ -4477,7 +4594,7 @@ class VoiceSession:
         leads: list[float] = []
         for entry in anchors:
             row = {k: v for k, v in entry.items() if k != "sent_at"}
-            if rate > 0:
+            if rate > 0 and entry["anchor_samples"] is not None:
                 # When the anchor becomes audible, on the brain's own clock:
                 # the first sample was heard at `first.at`, and the anchor is
                 # that many samples further into the same stream.
@@ -4689,6 +4806,8 @@ class VoiceSession:
             marks, self.marks = self.marks, {}
         pcm_bytes, self._pcm_bytes = self._pcm_bytes, 0
         self._clause_index = -1
+        self._first_clip_onset_ms = None
+        self._first_clip_seen = False
         # TASK 44: the anchor axis and its ledger are per REPLY, taken here
         # with everything else. A held anchor at this point has already been
         # flushed or dropped (`_maybe_finish_turn`, `_cancel_tts`); clearing

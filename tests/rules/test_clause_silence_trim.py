@@ -26,13 +26,11 @@ What that measurement found, and why each test below exists:
 The pass-through is the shape that must not be touched at all: a clause that
 starts on its first sample comes out byte for byte.
 
-**TASK 80 made the bound a bound on the CUT.** It used to bound only the
-SCAN -- past `CLAUSE_TRIM_HEAD_MAX_MS` the clause went out as it came with
-the overrun recorded, which meant the one clause the bound exists to protect
-was the one clause that got no trim at all, and `head_trim_bounded = True`
-was a record of a cut that had not happened. A head past the bound is now
-cut TO the bound, less the pre-roll, and the scan stops there too, so the
-cut no longer depends on how much of the clause the engine had delivered.
+**The bound is a bound on the HOLD.** Task 80 made it cut to the bound;
+brief 662 put a head past `CLAUSE_TRIM_HEAD_MAX_MS` with no onset back to
+going out WHOLE, keeping task 80's other half: the scan stops at the bound,
+so the answer does not depend on how much of the clause the engine had
+delivered.
 Task 80 also added the two fields that describe what a cut REMOVED rather
 than where it fired: `head_max_db`, the loudest 10 ms frame among the bytes
 actually dropped, and `onset_ms`, the onset's position, recorded whether or
@@ -222,26 +220,14 @@ def test_a_clause_with_no_head_passes_through_unchanged() -> None:
 # --------------------------------------------------------------------------
 
 
-#: What the bound cuts: the bound itself, less the pre-roll that is kept
-#: in front of an onset nobody has found yet.
-BOUND_CUT_MS = CLAUSE_TRIM_HEAD_MAX_MS - CLAUSE_TRIM_PREROLL_MS
+def test_a_head_past_the_bound_is_sent_whole() -> None:
+    """**BRIEF 662: past the bound with no onset, the clause goes out WHOLE.**
 
-
-def test_a_head_past_the_bound_is_cut_to_the_bound_and_not_to_zero() -> None:
-    """**TASK 80: the bound must CUT to the bound.**
-
-    Before task 80 this path was `_release_head(0)`: the clause went out
-    whole, `head_trim_ms` stayed at its initialised 0.0, and
-    `head_trim_bounded = True` recorded a cut that had not happened -- so
-    the one clause the bound exists to protect was the one clause that got
-    no trim at all. The invariant now is
-
-        cut = max(0, min(onset, CLAUSE_TRIM_HEAD_MAX_MS) - PREROLL)
-
-    and the pre-roll guarantee survives the onset being unknown: no frame
-    inside the bound crossed the threshold, so the onset is at or after the
-    bound, so cutting the bound less the pre-roll leaves at least
-    `CLAUSE_TRIM_PREROLL_MS` of audio in front of it wherever it is.
+    Task 80 made this path cut to the bound less the pre-roll. Brief 662
+    keeps the hold's bound as a bound on the HOLD and never on a word: a head
+    with no frame over the threshold in `CLAUSE_TRIM_HEAD_MAX_MS` is where a
+    word quieter than the threshold could be, so nothing is dropped and
+    `head_trim_bounded` says the bound was reached.
     """
     over = 300
     head = quiet(CLAUSE_TRIM_HEAD_MAX_MS + over)
@@ -250,58 +236,37 @@ def test_a_head_past_the_bound_is_cut_to_the_bound_and_not_to_zero() -> None:
     out = feed_all(trim, head + body)
 
     assert trim.head_trim_bounded is True
-    # Cut to the bound. Not to zero, which is what it used to be.
-    assert trim.head_trim_ms == pytest.approx(BOUND_CUT_MS, abs=0.5)
-    assert out == (head + body)[ms_bytes(BOUND_CUT_MS) :]
-    assert len(out) == len(head + body) - ms_bytes(BOUND_CUT_MS)
-    # ...and not past the onset, which the sniff found after the release:
-    # the pre-roll is intact without the scan ever having reached it.
+    assert trim.head_trim_ms == 0.0
+    assert out == head + body
+    # The onset is still recorded where it really was, and nothing was cut.
     assert trim.onset_ms == pytest.approx(CLAUSE_TRIM_HEAD_MAX_MS + over, abs=0.5)
-    assert trim.onset_ms - trim.head_trim_ms >= CLAUSE_TRIM_PREROLL_MS
-    # What was cut was true silence, and the row says so rather than
-    # leaving a reader to assume it.
     assert trim.head_max_db is None
 
 
-def test_the_bound_is_the_same_cut_however_the_clause_was_delivered() -> None:
-    """**The scan ceiling, and it is a ceiling now.**
-
-    `_scan_head` scanned everything already buffered before testing the
-    bound, so a clause the engine handed over in ONE write was cut at
-    whatever position its onset sat at -- 3,910 ms here -- while the same
-    waveform delivered in 640 ms pieces was not cut at all. Two different
-    cuts for one waveform, decided by the transport. The scan stops at the
-    bound now, so both are the bound.
-    """
+def test_the_bound_is_the_same_answer_however_the_clause_was_delivered() -> None:
+    """**The scan ceiling, and it is still a ceiling.** One write or many
+    pieces, a head past the bound is the same answer: sent whole."""
     pcm = quiet(3950) + quiet(300, SPEECH)
     one = new_trim()
     one_out = b"".join(one.feed(pcm)) + b"".join(one.flush())
     chunked = new_trim()
     chunked_out = feed_all(chunked, pcm)
 
-    assert one.head_trim_ms == pytest.approx(BOUND_CUT_MS, abs=0.5)
+    assert one.head_trim_ms == 0.0
     assert chunked.head_trim_ms == one.head_trim_ms
     assert one.head_trim_bounded is True
     assert chunked.head_trim_bounded is True
-    assert one_out == pcm[ms_bytes(BOUND_CUT_MS) :]
+    assert one_out == pcm
     assert chunked_out == one_out
-    # The onset is recorded where it really was, 2.7 s past the bound, so
-    # the row says how far out the clause was and not merely that it was.
     assert one.onset_ms == pytest.approx(3950, abs=0.5)
     assert chunked.onset_ms == one.onset_ms
 
 
 def test_a_clause_with_no_onset_is_bounded_only_when_it_outruns_the_bound() -> None:
-    """The no-onset case, on both sides of the bound.
-
-    A silent clause SHORTER than the bound still goes out byte for byte --
-    the stream ended with no onset anywhere in it, so there is no speech to
-    trim to and nothing is cut. That is what keeps `StubTtsEngine`'s
-    clauses what they were. A silent clause LONGER than the bound cannot
-    wait for an end that may never come, so the bound releases it and cuts
-    to the bound: what is thrown away is 1,160 ms in which no 10 ms frame
-    reached -70 dBFS, and `head_max_db` is the field that says so.
-    """
+    """The no-onset case, on both sides of the bound, and both go out whole:
+    shorter than the bound the stream ended with no onset; longer, the bound
+    released it (brief 662) -- which is what keeps `StubTtsEngine`'s silent
+    clauses byte for byte whatever their length."""
     short = new_trim()
     pcm = quiet(360)
     assert feed_all(short, pcm) == pcm
@@ -312,14 +277,11 @@ def test_a_clause_with_no_onset_is_bounded_only_when_it_outruns_the_bound() -> N
     silence = quiet(CLAUSE_TRIM_HEAD_MAX_MS + 500)
     out = feed_all(long, silence)
     assert long.head_trim_bounded is True
-    assert long.head_trim_ms == pytest.approx(BOUND_CUT_MS, abs=0.5)
-    assert out == silence[ms_bytes(BOUND_CUT_MS) :]
-    # No onset anywhere in the clause, so none is claimed -- and no
-    # trailing run either, since there was no speech for one to trail.
+    assert long.head_trim_ms == 0.0
+    assert out == silence
     assert long.tail_ms == 0.0
     assert long.onset_ms is None
     assert long.head_max_db is None
-    # ...and the clause that never reached the bound claims neither.
     assert short.onset_ms is None
     assert short.head_max_db is None
 
@@ -703,25 +665,22 @@ async def test_a_backend_failure_with_the_head_still_held_loses_no_audio(
 
 
 # --------------------------------------------------------------------------
-# the head hold's own switch, and what it is OFF by default
+# the head hold's own switch, and what it is ON by default (brief 662)
 # --------------------------------------------------------------------------
 
 
-def test_the_head_hold_is_off_unless_the_environment_says_on(monkeypatch) -> None:
-    """The deployed default, asserted rather than described.
-
-    The tail trim withholds nothing the socket would otherwise have had; the
-    head trim can only work by HOLDING the clause's first chunks, and that
-    hold moves the one ordering `tests/rules/test_tool_turn_lookahead.py`
-    asserts as a rule. Until that is settled on the robot the hold is opt-in
-    and this is what says so.
-    """
+def test_the_head_hold_is_on_unless_the_environment_says_off(monkeypatch) -> None:
+    """The deployed default, asserted rather than described. Brief 662 turned
+    it on for a reply's first clause, with its safety against the body client
+    established in `tests/rules/test_first_clip_onset.py`."""
     monkeypatch.delenv(CLAUSE_TRIM_HEAD_ENV, raising=False)
+    assert clause_trim_head_enabled() is True
+    monkeypatch.setenv(CLAUSE_TRIM_HEAD_ENV, "0")
     assert clause_trim_head_enabled() is False
-    for value in ("1", "true", "ON", " yes "):
+    for value in ("1", "true", "ON", " yes ", ""):
         monkeypatch.setenv(CLAUSE_TRIM_HEAD_ENV, value)
         assert clause_trim_head_enabled() is True
-    for value in ("0", "", "off", "no"):
+    for value in ("0", "off", "no", " FALSE "):
         monkeypatch.setenv(CLAUSE_TRIM_HEAD_ENV, value)
         assert clause_trim_head_enabled() is False
 

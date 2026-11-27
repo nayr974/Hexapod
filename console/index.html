@@ -3873,7 +3873,7 @@ function voiceBody(d) {
       el("a", { href: "#/act/expression" }, "Expression"), "."));
 }
 const toolName = n => String(n || "tool").replace(/^mcp__\w+__/, "");
-//: The four charts of Act > Speed, read ONE AT A TIME: `/api/series` sheds
+//: The charts of Act > Speed, read ONE AT A TIME: `/api/series` sheds
 //: rather than queues (`loadInTurn` says why), so four cards that each read
 //: at once would refuse each other.
 function whereBody(r) {
@@ -3897,6 +3897,8 @@ function whereBody(r) {
 }
 const SPEED = [
   ["Time to first sound", seriesPanel("first_sound.speech_end")],
+  //: BRIEF 662: text to voice, first_delta to first_audible off the row.
+  ["Text to voice", seriesPanel("text_to_voice")],
   ["Time to first token", seriesPanel("run.ttft_ms")],
   ["Total run time", seriesPanel("run.total_ms")],
   ["Where the time went", {

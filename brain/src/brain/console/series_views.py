@@ -153,6 +153,20 @@ def _first_sound(anchor: str):
     return extract
 
 
+def _chain_field(field: str):
+    """A point per reply from one span of the row's `chain`."""
+
+    def extract(row: Mapping[str, Any]) -> tuple[float, float] | None:
+        if not _is_marks(row):
+            return None
+        body = _payload(row)
+        ts = _epoch(body.get("anchor_ts") or row.get("ts"))
+        v = _num((body.get("chain") or {}).get(field))
+        return (ts, v) if ts is not None and v is not None else None
+
+    return extract
+
+
 def _marks_field(field: str):
     def extract(row: Mapping[str, Any]) -> tuple[float, float] | None:
         if not _is_marks(row):
@@ -280,6 +294,19 @@ SERIES: dict[str, dict[str, Any]] = {
         "what": "the same span anchored on `attach`, which UNDERSTATES the true "
                 "leg by ~1.4 s (results 95). Never pooled with the above.",
         "fields": {"anchor": "attach"},
+    },
+    #: BRIEF 662: the latency view's text-to-voice. `first_delta` is the
+    #: engine's first delta (the run's STREAMING instant) and `first_audible`
+    #: is `first_heard` plus clip 0's onset offset as sent, so this is the
+    #: model's first text to the first sound in the room. Rows from before 662
+    #: carry no `first_audible` and give no point, rather than the attach-
+    #: stamped `first_delta` under the new name.
+    "text_to_voice": {
+        "rows": _marks_rows, "extract": _chain_field("first_delta_to_first_audible_ms"),
+        "unit": "ms", "scan": DEFAULT_SCAN,
+        "what": "the model's first text (first_delta, the STREAMING instant) to the "
+                "first audible sample (first_heard + clip 0's onset as sent), brief 662",
+        "fields": {},
     },
     "second_pass.ms": {
         "rows": _marks_rows, "extract": _marks_field("second_pass_ms"), "unit": "ms",

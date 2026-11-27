@@ -88,6 +88,7 @@ import asyncio
 import contextlib
 import inspect
 import logging
+import time
 from collections.abc import Callable
 from typing import Any, Protocol
 
@@ -229,6 +230,12 @@ class RunObserver:
         self.text = ""
         #: Characters already handed to some sink. The attach point.
         self.consumed = 0
+        #: BRIEF 662: `time.monotonic()` at the current run's first non-empty
+        #: `assistant_delta` -- the engine's first delta, the run's STREAMING
+        #: row, seen off the hub. A driven socket that attaches late stamps
+        #: its `first_delta` mark with THIS, not with its own attach. None
+        #: until the run has streamed; reset by `_begin`.
+        self.first_delta_at: float | None = None
         #: The run's terminal state, or None while it is still streaming.
         self.done: str | None = None
         #: BRIEF 423: the current run's `user_message.via`, and the task
@@ -484,6 +491,8 @@ class RunObserver:
             # socket is open on, which is the only session this observer
             # exists for.
             self._speech(True, f"first token of {run_id}", str(run_id))
+            if self.first_delta_at is None:
+                self.first_delta_at = time.monotonic()
             self.text += text
             if self._sinks:
                 self.consumed = len(self.text)
@@ -738,6 +747,7 @@ class RunObserver:
         self.run_id = run_id
         self.text = ""
         self.consumed = 0
+        self.first_delta_at = None
         self.done = None
         self.via = None
 

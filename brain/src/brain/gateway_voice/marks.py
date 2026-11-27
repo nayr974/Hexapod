@@ -88,6 +88,7 @@ __all__ = [
     "DIARIZATION_EVENT",
     "LEDGER_SOURCE",
     "MARK_NAMES",
+    "FIRST_AUDIBLE",
     "FIRST_HEARD",
     "TURN_MARKS_EVENT",
     "WRITER",
@@ -115,6 +116,13 @@ WRITER = "brain.gateway_voice"
 #: `gateway_voice/session.py:_heard_block` and READ here, in `MARK_NAMES` and
 #: in `_CHAIN`'s two spans; it was three string literals in two files.
 FIRST_HEARD = "first_heard"
+#: BRIEF 662: the first AUDIBLE sample, derived and never measured: `first_heard`
+#: plus clip 0's onset offset as SENT (`ClauseSilenceTrim.sent_onset_ms`).
+#: `first_heard` is the first sample the device was handed after the prefill,
+#: which is silence whenever the clip still carries a head. Written in
+#: `session.py:_heard_block` beside `first_heard`; absent when clip 0 had no
+#: onset the trim could see, or no first_heard.
+FIRST_AUDIBLE = "first_audible"
 
 #: TASK 95 B.5: the reply row's name for the `speech_end` mark it answers.
 #: FROM `row_keys.py` AND RE-EXPORTED, like the two event discriminators above
@@ -168,6 +176,7 @@ MARK_NAMES = (
     #: for the body's own wall clock, which is a different host's and is
     #: carried rather than converted.
     FIRST_HEARD,
+    FIRST_AUDIBLE,
 )
 
 #: The anchor's preference order (see the docstring).
@@ -211,6 +220,11 @@ _CHAIN = (
     # body's queue, the unflushed filler ahead of it and the ALSA buffer.
     ("eos_to_first_heard_ms", "eos", FIRST_HEARD),
     ("first_audio_to_first_heard_ms", "first_audio", FIRST_HEARD),
+    # BRIEF 662: text to voice. `first_delta` is the engine's first delta and
+    # `first_audible` the first sound in the room, so this is the span the
+    # console's latency view and `bench/291/legs.py` read as text-to-voice.
+    ("first_delta_to_first_audible_ms", "first_delta", FIRST_AUDIBLE),
+    ("eos_to_first_audible_ms", "eos", FIRST_AUDIBLE),
     ("audio_ms", "first_audio", "last_audio"),
 )
 
@@ -367,7 +381,9 @@ def build_turn_marks_row(
     # Excluding it from candidacy is what the brief's "behind speech_end"
     # needs to mean, because ordering it last still lets it win when it is
     # alone.
-    candidates = {n: v for n, v in present.items() if n != FIRST_HEARD}
+    # BRIEF 662: nor is `first_audible`, which is `first_heard` plus an offset.
+    candidates = {n: v for n, v in present.items()
+                  if n not in (FIRST_HEARD, FIRST_AUDIBLE)}
     anchor_name = next((name for name in _ANCHOR_ORDER if name in candidates), None)
     if anchor_name is None and candidates:
         anchor_name = min(candidates, key=lambda name: candidates[name])

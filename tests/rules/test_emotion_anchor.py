@@ -203,20 +203,22 @@ async def test_clause_start_anchor_is_the_sum_of_the_clauses_before_it():
     must be part of the anchor. At `PAUSE_SENTENCE_MS` it is not a rounding
     error -- it is a fifth of a second of face that would be early.
     """
+    # BRIEF 662: the reply's FIRST tag is pulled to its first sample, so the
+    # tag under test here is the SECOND one, which is dated where it stands.
     h = Harness()
     try:
-        await h.deliver("One two three. ", "[EMOTION:curious]Four five six.")
+        await h.deliver("[EMOTION:happy]One two three. ", "[EMOTION:curious]Four five six.")
         await h.finish()
     finally:
         h.close()
 
-    assert h.anchors == [clause_samples(shape_text("One two three."))
+    assert h.anchors == [0, clause_samples(shape_text("One two three."))
                          + silence_samples(pause_ms_for("One two three. "))]
     # ...and the pause is genuinely in it: strictly more than the text alone.
-    assert h.anchors[0] > clause_samples(shape_text("One two three."))
+    assert h.anchors[1] > clause_samples(shape_text("One two three."))
     # The frame went out before the clause it marks made a sound: the bytes on
     # the socket when it was emitted are exactly the clauses before it.
-    assert h.emitted[0][1] // 2 == h.anchors[0]
+    assert h.emitted[1][1] // 2 == h.anchors[1]
 
 
 # --------------------------------------------------------------------------
@@ -263,7 +265,9 @@ async def test_a_mid_clause_tag_is_interpolated_and_emitted_at_clause_end():
     """
     h = Harness()
     try:
-        await h.deliver("Hello there[EMOTION:curious] friend, how are you?")
+        # BRIEF 662: a leading tag, so the one under test is not the reply's
+        # first (which is pulled to sample 0) but an inline one.
+        await h.deliver("[EMOTION:happy]Hello there[EMOTION:curious] friend, how are you?")
         await h.finish()
     finally:
         h.close()
@@ -274,13 +278,13 @@ async def test_a_mid_clause_tag_is_interpolated_and_emitted_at_clause_end():
     before = len("Hello there")
     expected = round(clause_samples(shaped) * before / total)
 
-    assert h.anchors == [expected]
+    assert h.anchors == [0, expected]
     # Not at a boundary, and not at zero: it really is inside the clause.
     assert 0 < expected < clause_samples(shaped)
     # **Emitted at clause end**: the whole clause's PCM was already on the
     # socket when the frame went out. This is the assertion that separates
     # interpolation from the exact path.
-    assert h.emitted[0][1] // 2 >= clause_samples(shaped)
+    assert h.emitted[1][1] // 2 >= clause_samples(shaped)
 
 
 # --------------------------------------------------------------------------

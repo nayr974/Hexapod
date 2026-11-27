@@ -57,7 +57,12 @@ LEGS = [
     ("L4 TTS first byte -> first chunk whole", "t_tts_first_byte", "t_tts_first_chunk"),
     ("L5 first chunk -> first frame on socket", "t_tts_first_chunk", "t_frame_sent"),
     ("L6 first frame -> first audible frame", "t_frame_sent", "t_first_heard"),
-    ("TOTAL first token -> first audible", "t_first_delta", "t_first_heard"),
+    ("TOTAL first token -> first heard", "t_first_delta", "t_first_heard"),
+    # BRIEF 662: text to voice. `first_delta` is the engine's first delta (the
+    # run's STREAMING row) since 662 and `first_audible` is first_heard plus
+    # clip 0's onset offset as sent; rows before 662 carry neither and read
+    # ABSENT here, never the attach-stamped number under the new name.
+    ("TEXT TO VOICE first token -> first audible", "t_first_delta", "t_first_audible"),
 ]
 
 
@@ -103,7 +108,8 @@ def rows(conn, since, until):
             for name, key in (("first_delta", "t_first_delta"),
                               ("first_clause", "t_first_clause"),
                               ("first_audio", "t_audio_start_sent"),
-                              ("first_heard", "t_first_heard")):
+                              ("first_heard", "t_first_heard"),
+                              ("first_audible", "t_first_audible")):
                 v = marks.get(name)
                 rec[key] = None if v is None else anchor + v / 1000.0
         rec["heard_source"] = heard.get("source")
@@ -207,7 +213,8 @@ def main() -> int:
                 "filler_ahead_ms", "first_chunk_bytes", "underruns", "behind_ms",
                 "speaker_frame_ts_pi"]
         stamps = ["t_first_delta", "t_first_clause", "t_tts_request", "t_tts_first_byte",
-                  "t_tts_first_chunk", "t_audio_start_sent", "t_frame_sent", "t_first_heard"]
+                  "t_tts_first_chunk", "t_audio_start_sent", "t_frame_sent", "t_first_heard",
+                  "t_first_audible"]
         legs = [l for l, _, _ in LEGS] + ["audio.start minus first frame (ms)"]
         with open(a.csv, "w", newline="") as fh:
             w = csv.writer(fh, lineterminator="\n")
