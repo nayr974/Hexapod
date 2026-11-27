@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 258. Asked for an artist, it plays an album; it shuffles only when asked (his own session, 2026-11-27 01:30Z)
+
+**What.** His report and his rule. **His words:** "when playing music the robot still always defaults to shuffling an artist. I want it to play an album by default, not shuffle unless directly asked." **Effect.** Brief 658: a request by artist with no album named plays ONE album from its first track (one of that artist's he has played before, else a main album), and the reply says which; shuffle and radio only when his words ask for them. Roon's artist page offers only Shuffle, which is why it shuffled every time; the code had recorded that as how an artist plays.
+
 ### 257. It may talk to him about its own body (his own session, 2026-11-26 23:54Z)
 
 **What.** 653's part (2) stopped for him: the notes the robot's body-feeling faculty writes are recorded and never admitted; admitted, each becomes a moment the agenda may raise to him unprompted. He was also told that the faculty watches sight, room-sense, the models, memory pressure and disk but NOT the physical body, and that its check on the models has been broken since 2026-10-24; asked (1) may it mention these to him unprompted and (2) should it gain a real sense of its body (motor heat and errors, the antenna fault). **His words:** "yes it can talk to it about its own body" **Effect.** (1) Yes: 653's part (2) is built, beats are admitted. (2) The planning session reads his answer as covering the body sense too, since without it there is no body to speak of, and has told him so: brief 656 adds vitals for the motors' heat, a motor fault and the head not following, and mends the models' check. A standing fault is felt once when it appears and once when it clears; it speaks through the ordinary decider, with no alarm and no repeat.
